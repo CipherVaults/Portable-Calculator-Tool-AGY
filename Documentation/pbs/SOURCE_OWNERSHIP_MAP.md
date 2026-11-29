@@ -1,0 +1,21 @@
+# Source & Ownership Map — Portable Calculator Tool (Antigravity Edition)
+
+**Last updated:** 2026-11-29
+
+| Question / Domain | Single Authoritative Owner | Supporting / Derived Files |
+|---|---|---|
+| Persistent engineering rules & verification commands | `AGENTS.md` | `.github/workflows/ci.yml`, `scripts/*.mjs` |
+| Accepted present state & verified branch SHAs | `Documentation/pbs/CURRENT_STATE.md` | `HANDOFF.md` |
+| Exact unfinished work & next permitted step | `Documentation/pbs/CONTINUATION_STATE.md` | `HANDOFF.md` |
+| Project mission, provenance & non-negotiables | `Documentation/1- PROJECT_CONTEXT.md` | `README.md`, `LICENSE` |
+| System architecture, API contract & 10-point UI Fidelity Contract | `Documentation/2- ARCHITECTURE.md` | `crates/*/src/lib.rs`, `src-tauri/tauri.conf.json` |
+| Milestone roadmap (`v0.1.0-dev` → `v1.0.0` → `v2.0.0`) | `Documentation/3- ROADMAP.md` | `Documentation/pbs/CURRENT_STATE.md` |
+| Chronological work log, commands, counts & SHAs | `Documentation/pbs/EXECUTION_AND_CODING_LEDGER.md` | `Documentation/4- SESSION_SUMMARY.md` |
+| Session narrative & continuity handoff | `Documentation/4- SESSION_SUMMARY.md` | `HANDOFF.md` |
+| Failures, near-misses & prevention rules | `Documentation/pbs/FAILURE_INTELLIGENCE.md` | `scripts/check-*.mjs`, crate tests |
+| Threat model, CSP, capabilities, unsafe & storage controls | `Documentation/pbs/SECURITY_HARDENING_DOSSIER.md` | `scripts/check-unsafe.mjs`, `src-tauri/capabilities/default.json` |
+| Owner acceptance status & release approvals | `Documentation/pbs/ACCEPTANCE_RECORD.md` | `Documentation/pbs/CURRENT_STATE.md` |
+| Pure date engine & inherited golden fixtures | `crates/date-core/` | `crates/date-core/tests/fixtures/{vectors,golden}.json` |
+| Pure percentage engine & inherited golden fixture | `crates/percent-core/` | `crates/percent-core/tests/fixtures/golden.json` |
+| Unified closed-op JSON API & store validators | `crates/pcalc-api/` | `crates/pcalc-wasm/` |
+| Cross-platform atomic durable store | `crates/pcalc-store/` | `src-tauri/src/commands.rs` |

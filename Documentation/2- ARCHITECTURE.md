@@ -1,0 +1,74 @@
+# 2. Architecture — Portable Calculator Tool (Antigravity Edition)
+
+**App Identifier:** `com.portablecalculator.tool`
+**App Version:** `0.1.0` (decoupled from engine crate versions)
+**Engine Crates (M1):** `date-core` `1.0.0`, `percent-core` `2.3.0`
+**Last updated:** 2026-11-29
+
+## 1. Layered Workspace Topology
+
+```
+Portable-Calculator-Tool/
+├── crates/
+│   ├── date-core/       Pure deterministic date engine (#![forbid(unsafe_code)], serde-only, v1.0.0)
+│   ├── percent-core/    Pure deterministic percentage engine (#![forbid(unsafe_code)], serde-only, v2.3.0)
+│   ├── pcalc-api/       Unified closed-op JSON dispatcher + store/history validators (#![forbid(unsafe_code)], v0.1.0)
+│   ├── pcalc-wasm/      Raw-ABI WebAssembly cdylib (pc_abi, pc_in, pc_call, pc_out; zero wasm-bindgen, v0.1.0)
+│   └── pcalc-store/     Cross-platform Windows/Linux atomic DocStore + notes/ directory + docs.lock (v0.1.0)
+├── src-tauri/           Minimal Tauri v2 desktop shell (permissions: [], connect-src 'none', --smoke-test, v0.1.0)
+├── web/                 Shared phone-first & desktop UI (M1 minimal placeholder; full shell in M2+)
+├── scripts/             Zero-dependency Node 20+ build, hygiene, and parity scripts
+├── .github/workflows/   SHA-pinned CI workflow (dev only until M10 release)
+└── Documentation/       AI PBS v1.1 governance & architecture records
+```
+
+## 2. Unified API Contract (`pcalc-api`)
+
+- **Entry points:** `pub fn call(op: &str, req: &str) -> String` and `pub fn call_bytes(op: &[u8], req: &[u8]) -> String`.
+- **Closed `Op` enum:**
+  - `date.days_between`, `date.add_subtract`, `date.business_days`, `date.age`, `date.date_info`, `date.countdown`, `date.holidays_in_range`, `date.month_grid`, `date.validate_calendar` (all 9 `date-core` ops).
+  - `percent.change`, `percent.percent`, `percent.what`, `percent.discount`, `percent.base`, `percent.markup`, `percent.tax`, `percent.tip` (all 8 `percent-core` ops wrapped in the unified `Outcome<T>` envelope).
+  - `history.validate_entry`, `history.validate_doc`, `settings.validate`, `state.validate`, `countdowns.validate`, `notes.validate` (incremental per-entry validation built in from Day 1 so history saves stay < 50 ms).
+  - `meta.versions` → `{"api":1,"app":"0.1.0","engines":{"dateCore":"1.0.0","percentCore":"2.3.0"}}`.
+- **Envelope:**
+  - Success: `{"ok":"true","result":...}`
+  - Error: `{"ok":"false","error":{"code":"...","field":null|"...","message":"..."}}`
+- **Pre-parse Request Size Caps (checked BEFORE JSON parsing):**
+  - Calc / Date / Percent / Meta / `history.validate_entry`: `64 KiB` (`65_536` B)
+  - `settings.validate`, `state.validate`, `countdowns.validate`: `256 KiB` (`262_144` B)
+  - `history.validate_doc`: `4.5 MiB` (`4_718_592` B)
+  - `notes.validate`: `6.5 MiB` (`6_815_744` B)
+  - Import cap constant (`CAP_IMPORT` / `MAX_REQUEST_BYTES`): `8 MiB` (`8_388_608` B)
+  - Exceeding any cap returns `{"ok":"false","error":{"code":"request_too_large",...}}`.
+- **Float Determinism:** `serde_json = { version = "1", features = ["float_roundtrip"] }` ensures IEEE-754 bit-identical parsing across native x86_64/arm64 and `wasm32-unknown-unknown`.
+
+## 3. Raw-ABI WebAssembly (`pcalc-wasm`)
+
+- No `wasm-bindgen`, no generated JS glue to audit.
+- Exports: `pc_abi() -> u32`, `pc_in(len: u32) -> u32`, `pc_call(op_len: u32, req_len: u32) -> u32`, `pc_out() -> u32`.
+- Memory capped via linker flag `--max-memory=67108864` (64 MiB).
+- Built with `[profile.wasm]` (`opt-level = "z"`, `lto = true`, `codegen-units = 1`, `panic = "abort"`, `strip = true`) through `scripts/build-wasm.mjs` with `--remap-path-prefix` so zero local user paths leak into the binary, verified by deterministic double-build SHA-256 comparison and a 1.5 MB size budget.
+
+## 4. Cross-Platform Atomic Store (`pcalc-store`)
+
+- Stores `settings.json`, `state.json`, `history.json`, `countdowns.json`, and per-note files in `notes/<id>.json`.
+- **Cross-process locking:** Exclusive OS file lock on `docs.lock` around every mutating operation (`save`, `save_if`, `clear`, note writes/deletes).
+- **Symlink & non-regular refusal:** Rejects symlinks, directories, FIFOs, and device files on read and write.
+- **Raw `schemaVersion`-first check:** Inspects `schemaVersion` before full validation; any document with `schemaVersion > CURRENT_SCHEMA_VERSION` loads as `Status::Newer` (read-only, untouched, never backed up, never cleared).
+- **Clock-setback-safe backups (FI-05):** Timestamped `.bak` files retain the newest 3 backups without ever pruning the backup just created, even if the system clock moved backward.
+- **Re-validating `clear()` (FI-13):** Inside `clear()`, re-reads and re-validates the document under lock; if valid again, refuses deletion with `StoreError::Recovered`; if newer, refuses with `StoreError::ReadOnly`; otherwise verifies the written backup byte-for-byte before removing the broken file.
+
+## 5. 10-Point UI Fidelity Contract (M2–M10)
+
+Every UI milestone must satisfy all 10 invariants:
+
+1. **Unified Tokenized Skins:** All colors, borders, radii, spacing, and typography derive strictly from CSS custom properties (`tokens.css`); Terminal, Daylight, and Retro share one structure and pass WCAG AA.
+2. **Zero Flash of Wrong Theme & Zero Layout Shift:** Pre-paint theme application prevents theme flash; deterministic structural sizing prevents CLS.
+3. **Phone-First Responsive Ergonomics:** Clean, usable layouts at 360px / 390px / 440px (portrait & landscape) with one-handed bottom navigation below desktop widths and docked/rail layouts on desktop.
+4. **Structured Live Trace Console:** Every calculator outputs `[{kind, text}]` trace rows with `aria-hidden` symbols and plain-text Copy Steps (preserving LTR numeric runs in RTL locales).
+5. **Action-Bound History Recording (FI-15):** Live preview never pollutes history; explicit Save/Calculate captures the exact inputs and outputs of that action without racing subsequent edits.
+6. **Zero Unsafe DOM Sinks:** `textContent`, `createElement`, `replaceChildren` only; zero `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`, and zero runtime `.style` writes.
+7. **Strict Cross-Surface CSP:** Desktop enforces `connect-src 'none'` with zero `unsafe-*`; web builds SHA-256-pin inline scripts/styles, enforce Trusted Types, and omit `frame-ancestors` in `<meta>` CSP.
+8. **Logical CSS & Day-1 i18n/RTL Readiness:** Logical properties only (`margin-inline-start`, `inset-inline-end`, `text-align: start`); all UI strings from `web/i18n/<lang>.json` with CLDR plurals; table-driven formatting (never `Intl`).
+9. **Zero Motion / Deterministic Transitions:** No `@keyframes`, `animation`, `element.animate()`, or smooth scrolling; micro-transitions strictly bounded to `var(--transition)`.
+10. **Keyboard & Screen-Reader Accessibility:** Complete keyboard operation (shortcuts, focus management, visible focus rings), one polite `aria-live` region per tool, and programmatically associated labels and field errors.
