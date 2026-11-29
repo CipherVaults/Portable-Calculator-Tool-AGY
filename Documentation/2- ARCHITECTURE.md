@@ -1,8 +1,8 @@
 # 2. Architecture — Portable Calculator Tool (Antigravity Edition)
 
 **App Identifier:** `com.portablecalculator.tool`
-**App Version:** `1.1.0` (decoupled from engine crate versions)
-**Engine Crates:** `date-core` `1.0.0`, `percent-core` `2.3.0`
+**App Version:** `1.1.0` (decoupled from engine crate versions; M4-B bumps to `1.2.0` with UI & mini pop-out)
+**Engine Crates:** `date-core` `1.0.0`, `percent-core` `2.3.0`, `calc-num` `1.0.0`, `calc-core` `1.0.0`
 **Last updated:** 2026-11-29
 
 ## 1. Layered Workspace Topology
@@ -10,29 +10,32 @@
 ```
 Portable-Calculator-Tool/
 ├── crates/
+│   ├── calc-num/        Pure deterministic 34-digit decimal128-class engine + 63-digit transcendental working precision (#![forbid(unsafe_code)], serde-only, v1.0.0)
+│   ├── calc-core/       Pure Standard (Windows % / immediate exec / repeat = / 20-slot memory) & Scientific expression/keypad engines (#![forbid(unsafe_code)], v1.0.0)
 │   ├── date-core/       Pure deterministic date engine (#![forbid(unsafe_code)], serde-only, v1.0.0)
 │   ├── percent-core/    Pure deterministic percentage engine (#![forbid(unsafe_code)], serde-only, v2.3.0)
-│   ├── pcalc-api/       Unified closed-op JSON dispatcher + store/history validators (#![forbid(unsafe_code)], v0.1.0)
-│   ├── pcalc-wasm/      Raw-ABI WebAssembly cdylib (pc_abi, pc_in, pc_call, pc_out; zero wasm-bindgen, v0.1.0)
-│   └── pcalc-store/     Cross-platform Windows/Linux atomic DocStore + notes/ directory + docs.lock (v0.1.0)
-├── src-tauri/           Minimal Tauri v2 desktop shell (permissions: [], connect-src 'none', frontendDist: ../target/web, --smoke-test, v0.1.0)
+│   ├── pcalc-api/       Unified closed-op JSON dispatcher (29 ops) + store/history validators (#![forbid(unsafe_code)], v1.1.0)
+│   ├── pcalc-wasm/      Raw-ABI WebAssembly cdylib (pc_abi, pc_in, pc_call, pc_out; zero wasm-bindgen, v1.1.0)
+│   └── pcalc-store/     Cross-platform Windows/Linux atomic DocStore + notes/ directory + docs.lock (v1.1.0)
+├── src-tauri/           Minimal Tauri v2 desktop shell (permissions: [], connect-src 'none', frontendDist: ../target/web, --smoke-test, v1.1.0)
 ├── web/                 Faithful dark-terminal UI (role-tokenized logical CSS, 6 Date + 8 Percentage cards, Web Worker WASM host, i18n, PWA/SW)
-├── scripts/             Zero-dependency Node 20+ build, hygiene, parity, web audit, loopback server, CDP browser-boot & visual QA scripts
-├── .github/workflows/   SHA-pinned CI workflow (dev only until M10 release)
+├── scripts/             Zero-dependency Node 20+ & Python 3 build, hygiene, parity, 60-digit oracle, web audit, loopback server, CDP browser-boot & visual QA scripts
+├── .github/workflows/   SHA-pinned CI, release, and Pages workflows
 └── Documentation/       AI PBS v1.1 governance & architecture records
 ```
 
 ## 2. Unified API Contract (`pcalc-api`)
 
 - **Entry points:** `pub fn call(op: &str, req: &str) -> String` and `pub fn call_bytes(op: &[u8], req: &[u8]) -> String`.
-- **Closed `Op` enum:**
+- **Closed `Op` enum (29 ops):**
   - `date.days_between`, `date.add_subtract`, `date.business_days`, `date.age`, `date.date_info`, `date.countdown`, `date.holidays_in_range`, `date.month_grid`, `date.validate_calendar` (all 9 `date-core` ops).
   - `percent.change`, `percent.percent`, `percent.what`, `percent.discount`, `percent.base`, `percent.markup`, `percent.tax`, `percent.tip` (all 8 `percent-core` ops wrapped in the unified `Outcome<T>` envelope).
+  - `calc.standard.press`, `calc.standard.eval`, `calc.scientific.eval`, `calc.scientific.press`, `calc.memory` (all 5 `calc-core` / `calc-num` Standard, Scientific, and 20-slot memory ops).
   - `history.validate_entry`, `history.validate_doc`, `settings.validate`, `state.validate`, `countdowns.validate`, `notes.validate` (incremental per-entry validation built in from Day 1 so history saves stay < 50 ms).
-  - `meta.versions` → `{"api":1,"app":"0.1.0","engines":{"dateCore":"1.0.0","percentCore":"2.3.0"}}`.
+  - `meta.versions` → `{"api":1,"app":"1.1.0","engines":{"dateCore":"1.0.0","percentCore":"2.3.0","calcNum":"1.0.0","calcCore":"1.0.0"}}`.
 - **Envelope:**
   - Success: `{"ok":"true","result":...}`
-  - Error: `{"ok":"false","error":{"code":"...","field":null|"...","message":"..."}}`
+  - Error: `{"ok":"false","error":{"code":"...","field":null|"...","message":"..."}}` (plus optional `"span":{"start":...,"end":...}` for expression errors).
 - **Pre-parse Request Size Caps (checked BEFORE JSON parsing):**
   - Calc / Date / Percent / Meta / `history.validate_entry`: `64 KiB` (`65_536` B)
   - `settings.validate`, `state.validate`, `countdowns.validate`: `256 KiB` (`262_144` B)

@@ -38,6 +38,40 @@ export function initModals({
   const historyModeManualBtn = byId("historyModeManualBtn");
   const historyRetentionSelect = byId("historyRetentionSelect");
   const historySettingsHint = byId("historySettingsHint");
+  const desktopAppKeyBox = byId("desktopAppKeyBox");
+  const appKey18Checkbox = byId("appKey18Checkbox");
+  const appKey18Status = byId("appKey18Status");
+
+  async function syncDesktopAppKeyUi() {
+    const invoke = window.__TAURI__?.core?.invoke;
+    if (!desktopAppKeyBox || typeof invoke !== "function") return;
+    try {
+      const st = await invoke("appkey_status");
+      if (st && st.supported) {
+        desktopAppKeyBox.classList.remove("hidden");
+        if (appKey18Checkbox) appKey18Checkbox.checked = Boolean(st.enabled);
+        if (appKey18Status && st.message) appKey18Status.textContent = st.message;
+      } else {
+        desktopAppKeyBox.classList.add("hidden");
+      }
+    } catch {
+      desktopAppKeyBox.classList.add("hidden");
+    }
+  }
+
+  appKey18Checkbox?.addEventListener("change", async () => {
+    const invoke = window.__TAURI__?.core?.invoke;
+    if (typeof invoke !== "function") return;
+    const desired = Boolean(appKey18Checkbox.checked);
+    try {
+      const st = await invoke("appkey_set_enabled", { enabled: desired });
+      if (appKey18Checkbox) appKey18Checkbox.checked = Boolean(st.enabled);
+      if (appKey18Status && st.message) appKey18Status.textContent = st.message;
+    } catch (err) {
+      appKey18Checkbox.checked = !desired;
+      if (appKey18Status) appKey18Status.textContent = String(err);
+    }
+  });
 
   let lastTrigger = null;
 
@@ -123,6 +157,7 @@ export function initModals({
         ? t("modal.settings.historyAutoHint")
         : t("modal.settings.historyManualHint");
     }
+    syncDesktopAppKeyUi();
   }
 
   function renderCustomHolidayList(items) {
@@ -294,6 +329,10 @@ export function initModals({
       pill.textContent =
         "v" +
         meta.app +
+        " · calc-num " +
+        (meta.engines.calcNum || "1.0.0") +
+        " · calc-core " +
+        (meta.engines.calcCore || "1.0.0") +
         " · date-core " +
         meta.engines.dateCore +
         " · percent-core " +

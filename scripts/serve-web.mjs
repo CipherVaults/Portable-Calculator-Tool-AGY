@@ -21,7 +21,7 @@ const MIME = {
   ".ico": "image/x-icon",
 };
 
-export function startStaticServer({ dir = DEFAULT_DIR, port = 0 } = {}) {
+export function startStaticServer({ dir = DEFAULT_DIR, port = 0, extraHeaders = {} } = {}) {
   const baseDir = resolve(dir);
   const server = createServer((req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") {
@@ -46,6 +46,7 @@ export function startStaticServer({ dir = DEFAULT_DIR, port = 0 } = {}) {
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",
       "Cache-Control": "no-store",
+      ...extraHeaders,
     });
     if (req.method === "HEAD") res.end();
     else res.end(body);

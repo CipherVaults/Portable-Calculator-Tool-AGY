@@ -1,20 +1,21 @@
 # Continuation State — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-11-29
-**Status:** M0, M1, M2-A verified PASS; **M2-B (`v1.0.0` Release Preparation)** complete and CI-green on `dev` (`4d0c55a452fe3b0eb9311e9c2ceb19c71b542cd2`, CI run `46293946269` with Ubuntu Xvfb + Windows `--smoke-test`); awaiting independent `@verifier` sign-off before coordinator promotes `dev` → `main` via PR and tags `v1.0.0`.
+**Last updated:** 2026-11-30
+**Status:** M0, M1, M2-A, M2-B (`v1.0.0`), M3 (`v1.1.0`, `main` = `29152b5`), M4-A (`cf584ed`), and **M4-B (`v1.2.0` — P0 Desktop Fixes, Custom Icon Set, Spacious Notebook UX, Standard & Scientific UI, Mini Pop-Out + Single-Instance + Windows AppKey 18, and Real Windows `.exe` Visual QA)** implemented and verified locally on `dev`.
 
-## Remaining Work Before `v1.0.0` Tag & Live Release
+## Next Work (Release Promotion `v1.2.0`)
 
-1. Independent `@verifier` check of M2-B on `dev`:
-   - Verify every `uses:` entry in `.github/workflows/{ci,release,pages}.yml` is 40-char SHA-pinned with `persist-credentials: false` and least-privilege `permissions`.
-   - Verify version bump `app=1.0.0`, `date-core=1.0.0`, `percent-core=2.3.0` (`node scripts/check-versions.mjs`) and `Cargo.lock` (`--locked`).
-   - Verify CI run `46293946269` (Ubuntu Xvfb `--smoke-test` + Windows `--smoke-test`) and tip CI green on `dev`.
-   - Re-run local gates on `dev` tip and confirm `main` remains untouched (`3882e61ed6e63a7d132c4edd6653703cb201b67e`).
-2. Coordinator promotes `dev` → `main` via PR, tags `v1.0.0`, and verifies live `release.yml` (Windows NSIS/MSI/Portable + Linux `.deb`/`.AppImage` + Web PWA `.zip` + Single-File HTML + `SHA256SUMS.txt`) and `pages.yml` (`target/web/`).
+1. Independent `@verifier` sign-off on M4-B (`dev`):
+   - Rust fmt/clippy/tests (including `appkey::tests::appkey_temp_subkey_round_trip_and_restore`), WASM double-build determinism & 250k parity, 60-digit Python oracle.
+   - `check-web.mjs`, `check-i18n.mjs` (zero-fetch `i18n-en.js` sync), `check-unsafe.mjs`, `check-unicode.mjs`, `check-versions.mjs` (`app=1.2.0`).
+   - `browser-boot.mjs` (including Desktop `connect-src 'none'` zero-raw-key gate), `safety-eval.mjs`, dual-OS Ubuntu + Windows CI GREEN.
+   - Visual inspection of the 5 real Windows release `.exe` PNGs (`target/visual-qa/desktop-exe-*.png`) + 13 web/phone/Mini PNGs.
+2. Coordinator promotes `dev` → `main` via verified PR and tags `v1.2.0`.
 
 ## Do Not Repeat (Inherited & Local Guardrails)
 
 - Never push directly to `main`; promote `dev` → `main` via verified PR.
+- Never fetch i18n JSON at runtime — `src-tauri/tauri.conf.json` enforces `connect-src 'none'`; always keep `web/src/i18n-en.js` synced from `web/i18n/en.json` via `scripts/build-web.mjs`.
 - Never build shippable `engine.wasm` with bare `cargo build`; always use `scripts/build-wasm.mjs`.
 - Always run `node scripts/build-web.mjs` before `cargo clippy --workspace` / `cargo test --workspace` / Tauri builds (`frontendDist: "../target/web"`).
 - Always pin every GitHub Action in `.github/workflows/*.yml` to a verified 40-char commit SHA.

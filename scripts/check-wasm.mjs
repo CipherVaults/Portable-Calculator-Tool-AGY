@@ -25,6 +25,8 @@ const BRIDGE_BIN = join(
 const TIME_ZONES = ["UTC", "America/New_York", "Africa/Cairo"];
 const RANDOM_COUNT = 200_000;
 const RANDOM_SEED = 20261129;
+const CALC_RANDOM_COUNT = 50_000;
+const CALC_RANDOM_SEED = 20261204;
 
 const DATE_OP_MAP = {
   calc_days_between: "date.days_between",
@@ -360,6 +362,156 @@ function generateRandomRequests(count, seed) {
   return out;
 }
 
+function getCalcGoldenCases() {
+  return [
+    // Exact 34-digit decimal arithmetic & half-even rounding
+    { op: "calc.scientific.eval", req: '{"expression":"0.1 + 0.2","angleUnit":"deg"}', expectOk: true, expectValue: "0.3" },
+    { op: "calc.scientific.eval", req: '{"expression":"1 / 3","angleUnit":"deg"}', expectOk: true, expectValue: "0.3333333333333333333333333333333333" },
+    { op: "calc.scientific.eval", req: '{"expression":"2 / 3","angleUnit":"deg"}', expectOk: true, expectValue: "0.6666666666666666666666666666666667" },
+    { op: "calc.scientific.eval", req: '{"expression":"sqrt(2)","angleUnit":"deg"}', expectOk: true, expectValue: "1.414213562373095048801688724209698" },
+    { op: "calc.scientific.eval", req: '{"expression":"cbrt(-8)","angleUnit":"deg"}', expectOk: true, expectValue: "-2" },
+    { op: "calc.scientific.eval", req: '{"expression":"2^3^2","angleUnit":"deg"}', expectOk: true, expectValue: "512" },
+    { op: "calc.scientific.eval", req: '{"expression":"-2^2","angleUnit":"deg"}', expectOk: true, expectValue: "-4" },
+    { op: "calc.scientific.eval", req: '{"expression":"3(4+5)","angleUnit":"deg"}', expectOk: true, expectValue: "27" },
+    { op: "calc.scientific.eval", req: '{"expression":"2sin(30)","angleUnit":"deg"}', expectOk: true, expectValue: "1" },
+    // Exact trig reduction (Deg & Grad) + poles
+    { op: "calc.scientific.eval", req: '{"expression":"sin(30)","angleUnit":"deg"}', expectOk: true, expectValue: "0.5" },
+    { op: "calc.scientific.eval", req: '{"expression":"cos(90)","angleUnit":"deg"}', expectOk: true, expectValue: "0" },
+    { op: "calc.scientific.eval", req: '{"expression":"sin(180)","angleUnit":"deg"}', expectOk: true, expectValue: "0" },
+    { op: "calc.scientific.eval", req: '{"expression":"tan(45)","angleUnit":"deg"}', expectOk: true, expectValue: "1" },
+    { op: "calc.scientific.eval", req: '{"expression":"cos(100)","angleUnit":"grad"}', expectOk: true, expectValue: "0" },
+    { op: "calc.scientific.eval", req: '{"expression":"tan(50)","angleUnit":"grad"}', expectOk: true, expectValue: "1" },
+    { op: "calc.scientific.eval", req: '{"expression":"asin(0.5)","angleUnit":"deg"}', expectOk: true, expectValue: "30" },
+    { op: "calc.scientific.eval", req: '{"expression":"atan(1)","angleUnit":"deg"}', expectOk: true, expectValue: "45" },
+    { op: "calc.scientific.eval", req: '{"expression":"tan(90)","angleUnit":"deg"}', expectOk: false, expectCode: "domain_error" },
+    { op: "calc.scientific.eval", req: '{"expression":"tan(100)","angleUnit":"grad"}', expectOk: false, expectCode: "domain_error" },
+    // Transcendentals, combinatorics & Ans
+    { op: "calc.scientific.eval", req: '{"expression":"exp(1)","angleUnit":"rad"}', expectOk: true, expectValue: "2.718281828459045235360287471352662" },
+    { op: "calc.scientific.eval", req: '{"expression":"log10(1000)","angleUnit":"rad"}', expectOk: true, expectValue: "3" },
+    { op: "calc.scientific.eval", req: '{"expression":"log2(1024)","angleUnit":"rad"}', expectOk: true, expectValue: "10" },
+    { op: "calc.scientific.eval", req: '{"expression":"20!","angleUnit":"rad"}', expectOk: true, expectValue: "2432902008176640000" },
+    { op: "calc.scientific.eval", req: '{"expression":"0.5!","angleUnit":"rad"}', expectOk: true, expectValue: "0.8862269254527580136490837416705726" },
+    { op: "calc.scientific.eval", req: '{"expression":"nPr(10, 3)","angleUnit":"rad"}', expectOk: true, expectValue: "720" },
+    { op: "calc.scientific.eval", req: '{"expression":"nCr(52, 5)","angleUnit":"rad"}', expectOk: true, expectValue: "2598960" },
+    { op: "calc.scientific.eval", req: '{"expression":"Ans + 8","angleUnit":"deg","ans":"34"}', expectOk: true, expectValue: "42" },
+    // Overflow, underflow, divide-by-zero, depth cap
+    { op: "calc.scientific.eval", req: '{"expression":"1e9999 * 10","angleUnit":"deg"}', expectOk: false, expectCode: "overflow" },
+    { op: "calc.scientific.eval", req: '{"expression":"1e-9999 / 10","angleUnit":"deg"}', expectOk: false, expectCode: "underflow" },
+    { op: "calc.scientific.eval", req: '{"expression":"1 / 0","angleUnit":"deg"}', expectOk: false, expectCode: "divide_by_zero" },
+    { op: "calc.scientific.eval", req: '{"expression":"sqrt(-9)","angleUnit":"deg"}', expectOk: false, expectCode: "domain_error" },
+    { op: "calc.scientific.eval", req: JSON.stringify({ expression: "(".repeat(70) + "1" + ")".repeat(70), angleUnit: "deg" }), expectOk: false, expectCode: "expression_too_deep" },
+    // Standard calculator Windows %, immediate execution, repeat =, unary & memory
+    { op: "calc.standard.eval", req: '{"keys":["2","0","0","add","1","0","percent","equals"]}', expectOk: true, expectDisplay: "220" },
+    { op: "calc.standard.eval", req: '{"keys":["2","0","0","mul","1","0","percent","equals"]}', expectOk: true, expectDisplay: "20" },
+    { op: "calc.standard.eval", req: '{"keys":["5","0","percent"]}', expectOk: true, expectDisplay: "0.5" },
+    { op: "calc.standard.eval", req: '{"keys":["2","add","3","mul","4","equals"]}', expectOk: true, expectDisplay: "20" },
+    { op: "calc.standard.eval", req: '{"keys":["5","add","3","equals","equals","equals"]}', expectOk: true, expectDisplay: "14" },
+    { op: "calc.standard.eval", req: '{"keys":["4","reciprocal"]}', expectOk: true, expectDisplay: "0.25" },
+    { op: "calc.standard.eval", req: '{"keys":["4","2","ms","clear","mr"]}', expectOk: true, expectDisplay: "42" },
+    { op: "calc.standard.press", req: '{"key":"9"}', expectOk: true, expectDisplay: "9" },
+    { op: "calc.scientific.press", req: '{"key":{"type":"set_expression","expression":"sin(30)"}}', expectOk: true },
+    { op: "calc.memory", req: '{"action":"ms","value":"3.14159","label":"approx"}', expectOk: true },
+  ];
+}
+
+function generateRandomCalcRequests(count, seed) {
+  const rng = makeRng(seed);
+  const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+  const randInt = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+  const randNum = () => {
+    const mode = Math.floor(rng() * 5);
+    if (mode === 0) return String(randInt(-500, 500));
+    if (mode === 1) return `${randInt(-99, 99)}.${String(randInt(0, 9999)).padStart(4, "0")}`;
+    if (mode === 2) return pick(["0", "1", "-1", "0.5", "-0.5", "30", "45", "60", "90", "100", "180", "pi", "e", "1e9999", "1e-9999"]);
+    if (mode === 3) return `${randInt(1, 9)}.${randInt(1, 999)}e${randInt(-20, 20)}`;
+    return String(randInt(0, 35));
+  };
+  const units = ["deg", "rad", "grad"];
+  const unaryFns = [
+    "sin", "cos", "tan", "asin", "acos", "atan",
+    "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
+    "ln", "log", "log2", "exp", "sqrt", "cbrt", "abs", "floor", "ceil", "round"
+  ];
+  const binOps = ["+", "-", "*", "/", "^", " mod "];
+  const stdKeys = [
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+    "decimal", "add", "sub", "mul", "div", "percent",
+    "equals", "negate", "reciprocal", "square", "sqrt",
+    "clear_entry", "backspace", "ms", "mr", "m_plus", "m_minus"
+  ];
+
+  const out = new Array(count);
+  for (let i = 0; i < count; i++) {
+    const kind = i % 10;
+    if (kind < 6) {
+      // Scientific expressions: binary, nested, implicit mul, functions, combinatorics, edge syntax
+      let expr;
+      if (kind === 0) {
+        expr = `${randNum()} ${pick(binOps)} ${randNum()} ${pick(binOps)} ${randNum()}`;
+      } else if (kind === 1) {
+        expr = `${pick(unaryFns)}(${randNum()})`;
+      } else if (kind === 2) {
+        expr = `${randInt(1, 9)}(${randNum()} + ${randNum()}) - ${pick(unaryFns)}(${randNum()})`;
+      } else if (kind === 3) {
+        expr = `${randInt(0, 25)}! + nCr(${randInt(0, 20)}, ${randInt(0, 10)})`;
+      } else if (kind === 4) {
+        expr = `(${randNum()})^(${randInt(-4, 5)}) + √(${randInt(-5, 100)})`;
+      } else {
+        expr = pick([
+          `2pi * ${randNum()}`,
+          `Ans * ${randNum()} + ${randNum()}`,
+          `nPr(${randInt(0, 15)}, ${randInt(0, 10)})`,
+          `pow(${randNum()}, ${randInt(-3, 4)})`,
+          `(${randNum()} + )`,
+          `tan(${pick(["90", "100", "45", "180", "270"])})`,
+        ]);
+      }
+      out[i] = {
+        op: "calc.scientific.eval",
+        req: JSON.stringify({
+          expression: expr,
+          angleUnit: pick(units),
+          ans: String(randInt(-50, 50)),
+        }),
+      };
+    } else if (kind < 8) {
+      // Standard calculator key sequences
+      const len = randInt(4, 14);
+      const keys = [];
+      for (let k = 0; k < len; k++) {
+        keys.push(pick(stdKeys));
+      }
+      keys.push("equals");
+      out[i] = {
+        op: "calc.standard.eval",
+        req: JSON.stringify({ keys }),
+      };
+    } else if (kind === 8) {
+      out[i] = {
+        op: "calc.scientific.press",
+        req: JSON.stringify({
+          key: pick([
+            { type: "insert", text: randNum() },
+            { type: "func", name: pick(["sin", "cos", "ln", "sqrt", "ten_pow"]) },
+            { type: "constant", name: pick(["pi", "e", "ans"]) },
+            { type: "set_angle_unit", angleUnit: pick(units) },
+            { type: "equals" },
+          ]),
+        }),
+      };
+    } else {
+      out[i] = {
+        op: "calc.memory",
+        req: JSON.stringify({
+          action: pick(["ms", "mr", "mc", "m_plus", "m_minus", "list"]),
+          value: String(randInt(-999, 999)),
+        }),
+      };
+    }
+  }
+  return out;
+}
+
 async function main() {
   if (!existsSync(ENGINE_WASM)) {
     throw new Error(`Missing ${ENGINE_WASM}; run node scripts/build-wasm.mjs first`);
@@ -385,10 +537,11 @@ async function main() {
     ...mapPercentGoldenToApi(c),
     want: c.r,
   }));
+  const calcGoldens = getCalcGoldenCases();
 
   const tzDigests = [];
 
-  // 1. Replay 100% of date-core (13,965) + percent-core (10,661) golden cases in 3 TZs
+  // 1. Replay 100% of date-core (13,965) + percent-core (10,661) + calc-num/calc-core golden cases in 3 TZs
   for (const tz of TIME_ZONES) {
     process.env.TZ = tz;
     const wasm = new WasmEngine(await WebAssembly.instantiate(wasmMod, {}));
@@ -464,6 +617,42 @@ async function main() {
       }
     }
 
+    const calcNativeOuts = await bridge.callBatch(calcGoldens);
+    for (let j = 0; j < calcGoldens.length; j++) {
+      const item = calcGoldens[j];
+      const wasmOut = wasm.call(item.op, item.req);
+      const natOut = calcNativeOuts[j];
+      if (wasmOut !== natOut) {
+        throw new Error(
+          `calc golden #${j} (${item.op}, TZ=${tz}) native != WASM:\n native: ${natOut}\n wasm:   ${wasmOut}`
+        );
+      }
+      const parsed = JSON.parse(wasmOut);
+      if (item.expectOk) {
+        if (parsed.ok !== "true") {
+          throw new Error(`calc golden #${j} expected ok:true, got ${wasmOut}`);
+        }
+        if (item.expectValue !== undefined && parsed.result.value !== item.expectValue) {
+          throw new Error(
+            `calc golden #${j} value mismatch: want ${item.expectValue}, got ${parsed.result.value}`
+          );
+        }
+        if (item.expectDisplay !== undefined && parsed.result.display !== item.expectDisplay) {
+          throw new Error(
+            `calc golden #${j} display mismatch: want ${item.expectDisplay}, got ${parsed.result.display}`
+          );
+        }
+      } else {
+        if (parsed.ok !== "false" || parsed.error.code !== item.expectCode) {
+          throw new Error(
+            `calc golden #${j} error mismatch: want ${item.expectCode}, got ${wasmOut}`
+          );
+        }
+      }
+      hash.update(wasmOut);
+      hash.update("\n");
+    }
+
     await bridge.close();
     const digest = hash.digest("hex");
     tzDigests.push({ tz, digest });
@@ -477,10 +666,10 @@ async function main() {
     }
   }
   console.log(
-    `check-wasm: golden parity OK (${dateItems.length} date + ${pctItems.length} percent = ${dateItems.length + pctItems.length} cases x ${TIME_ZONES.length} TZs, digest=${tzDigests[0].digest.slice(0, 16)}...).`
+    `check-wasm: golden parity OK (${dateItems.length} date + ${pctItems.length} percent + ${calcGoldens.length} calc = ${dateItems.length + pctItems.length + calcGoldens.length} cases x ${TIME_ZONES.length} TZs, digest=${tzDigests[0].digest.slice(0, 16)}...).`
   );
 
-  // 2. 200,000 seeded random requests (seed=20261129)
+  // 2. 200,000 seeded random date/percent requests + 50,000 seeded random calc.* requests
   const wasm = new WasmEngine(await WebAssembly.instantiate(wasmMod, {}));
   const bridge = new NativeBridge("UTC");
   const randomItems = generateRandomRequests(RANDOM_COUNT, RANDOM_SEED);
@@ -498,13 +687,35 @@ async function main() {
     }
   }
   console.log(
-    `check-wasm: ${RANDOM_COUNT} seeded random requests (seed=${RANDOM_SEED}) 100% byte-identical native vs WASM.`
+    `check-wasm: ${RANDOM_COUNT} seeded random date/percent requests (seed=${RANDOM_SEED}) 100% byte-identical native vs WASM.`
+  );
+
+  const calcRandomItems = generateRandomCalcRequests(CALC_RANDOM_COUNT, CALC_RANDOM_SEED);
+  for (let i = 0; i < calcRandomItems.length; i += RAND_BATCH) {
+    const slice = calcRandomItems.slice(i, i + RAND_BATCH);
+    const nativeOuts = await bridge.callBatch(slice);
+    for (let j = 0; j < slice.length; j++) {
+      const wasmOut = wasm.call(slice[j].op, slice[j].req);
+      if (wasmOut !== nativeOuts[j]) {
+        throw new Error(
+          `calc random #${i + j} (${slice[j].op} ${slice[j].req}) mismatch:\n native: ${nativeOuts[j]}\n wasm:   ${wasmOut}`
+        );
+      }
+    }
+  }
+  console.log(
+    `check-wasm: ${CALC_RANDOM_COUNT} seeded random calc.* requests (seed=${CALC_RANDOM_SEED}) 100% byte-identical native vs WASM.`
   );
 
   // 3. Cap and cap+1 edges for every op class
   const capCases = [
     ["date.days_between", 64 * 1024],
     ["percent.change", 64 * 1024],
+    ["calc.standard.press", 64 * 1024],
+    ["calc.standard.eval", 64 * 1024],
+    ["calc.scientific.eval", 64 * 1024],
+    ["calc.scientific.press", 64 * 1024],
+    ["calc.memory", 64 * 1024],
     ["meta.versions", 64 * 1024],
     ["history.validate_entry", 64 * 1024],
     ["settings.validate", 256 * 1024],

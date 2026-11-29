@@ -85,3 +85,14 @@
   - `node scripts/browser-boot.mjs` & `node scripts/visual-qa.mjs`: PASS (7 PNGs, Countdown calendar `508..759px <= 800px`, 0 errors, 0 overflow).
 - **GitHub Actions CI Evidence:**
   - Run `46293946269` (`https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/46293946269`) on `4d0c55a452fe3b0eb9311e9c2ceb19c71b542cd2`: **SUCCESS** (`Rust, WASM Determinism, Web UI, Smoke & Hygiene (Ubuntu)` job `141443563783` in 2m6s including real Xvfb `--smoke-test` + `Rust Tests, WASM Parity, Web UI, Smoke & Hygiene (Windows)` job `141443564034` in 4m7s including real Windows `--smoke-test`).
+
+---
+
+## E-05 — 2026-11-29 — M3 `v1.1.0` & M4-A Pure-Rust Calculator Engine (`calc-num` + `calc-core` + 60-Digit Oracle)
+
+- **M3 (`v1.1.0`):** Merged to `main` via PR #2 (`29152b5`) and tagged `v1.1.0`.
+- **M4-A Scope (on `dev`, app version held at `1.1.0` for M4-B UI):**
+  - Added pure-Rust `crates/calc-num` (`1.0.0`, `#![forbid(unsafe_code)]`, serde-only, 0 panicking calls in `src/`, 0 `f32`/`f64`): 34-digit IEEE-754 decimal128-class `Dec` (`±9999`, half-even rounding, explicit `DivideByZero`/`Overflow`/`Underflow`/`Domain`/`Parse`), 63-digit base-`10^9` `WorkDec` internal working precision for transcendentals (`exp`, `ln`, `log10`, `log2`, `pow`, `pow_int`, `sqrt`, `cbrt`, `sin`/`cos`/`tan`/`asin`/`acos`/`atan` with exact `Deg`/`Grad` reduction + 108-digit `HALF_PI` radian reduction, `sinh`/`cosh`/`tanh`/`asinh`/`acosh`/`atanh`, `factorial`/Stirling-Gamma, `nPr`, `nCr`, `PI`, `E`).
+  - Added pure-Rust `crates/calc-core` (`1.0.0`, `#![forbid(unsafe_code)]`, 0 panicking calls in `src/`): Standard state machine (Windows `%` semantics, immediate execution, repeat `=`, `1/x`, `x²`, `√x`, `±`, `CE`, `C`, `⌫`, 20-slot memory, live expression & trace steps) and Scientific recursive-descent evaluator + keypad reducer (full precedence, implicit multiplication, right-associative `^`, `Deg`/`Rad`/`Grad`, bounded depth 64 / token cap 1024 / byte cap 4096, `Ans`, 20-slot memory, structured `steps` and byte-span errors).
+  - Wired 5 closed ops into `crates/pcalc-api` (`calc.standard.press`, `calc.standard.eval`, `calc.scientific.eval`, `calc.scientific.press`, `calc.memory` — 29 total ops, all `CAP_ENGINE` = 64 KiB, `#[serde(deny_unknown_fields)]`, `meta.versions` reports `calcNum` & `calcCore`).
+  - Added independent 60+ digit Python `decimal` oracle (`scripts/check-calc-oracle.py`, 729 checks), expanded `scripts/check-wasm.mjs` with 42 `calc.*` goldens × 3 TZs + 50,000 seeded random `calc.*` requests (250,000 total random requests) + 5 new `cap`/`cap+1` pairs, updated `scripts/check-unsafe.mjs`, `scripts/check-versions.mjs`, and `.github/workflows/ci.yml`.

@@ -6,6 +6,7 @@
 //! `{"ok":"false","error":{"code":"...","field":null|"...","message":"..."}}`.
 #![forbid(unsafe_code)]
 
+pub mod calc;
 pub mod percent;
 pub mod store;
 
@@ -63,6 +64,12 @@ pub enum Op {
     PercentMarkup,
     PercentTax,
     PercentTip,
+    // Calculator engine (5 ops)
+    CalcStandardPress,
+    CalcStandardEval,
+    CalcScientificEval,
+    CalcScientificPress,
+    CalcMemory,
     // Incremental & document store validators (6 ops)
     HistoryValidateEntry,
     HistoryValidateDoc,
@@ -76,7 +83,7 @@ pub enum Op {
 
 impl Op {
     /// Complete closed list of operations.
-    pub const ALL: [Op; 24] = [
+    pub const ALL: [Op; 29] = [
         Op::DateDaysBetween,
         Op::DateAddSubtract,
         Op::DateBusinessDays,
@@ -94,6 +101,11 @@ impl Op {
         Op::PercentMarkup,
         Op::PercentTax,
         Op::PercentTip,
+        Op::CalcStandardPress,
+        Op::CalcStandardEval,
+        Op::CalcScientificEval,
+        Op::CalcScientificPress,
+        Op::CalcMemory,
         Op::HistoryValidateEntry,
         Op::HistoryValidateDoc,
         Op::SettingsValidate,
@@ -123,6 +135,11 @@ impl Op {
             Op::PercentMarkup => "percent.markup",
             Op::PercentTax => "percent.tax",
             Op::PercentTip => "percent.tip",
+            Op::CalcStandardPress => "calc.standard.press",
+            Op::CalcStandardEval => "calc.standard.eval",
+            Op::CalcScientificEval => "calc.scientific.eval",
+            Op::CalcScientificPress => "calc.scientific.press",
+            Op::CalcMemory => "calc.memory",
             Op::HistoryValidateEntry => "history.validate_entry",
             Op::HistoryValidateDoc => "history.validate_doc",
             Op::SettingsValidate => "settings.validate",
@@ -153,6 +170,11 @@ impl Op {
             "percent.markup" => Some(Op::PercentMarkup),
             "percent.tax" => Some(Op::PercentTax),
             "percent.tip" => Some(Op::PercentTip),
+            "calc.standard.press" => Some(Op::CalcStandardPress),
+            "calc.standard.eval" => Some(Op::CalcStandardEval),
+            "calc.scientific.eval" => Some(Op::CalcScientificEval),
+            "calc.scientific.press" => Some(Op::CalcScientificPress),
+            "calc.memory" => Some(Op::CalcMemory),
             "history.validate_entry" => Some(Op::HistoryValidateEntry),
             "history.validate_doc" => Some(Op::HistoryValidateDoc),
             "settings.validate" => Some(Op::SettingsValidate),
@@ -184,6 +206,11 @@ impl Op {
             | Op::PercentMarkup
             | Op::PercentTax
             | Op::PercentTip
+            | Op::CalcStandardPress
+            | Op::CalcStandardEval
+            | Op::CalcScientificEval
+            | Op::CalcScientificPress
+            | Op::CalcMemory
             | Op::HistoryValidateEntry
             | Op::MetaVersions => CAP_ENGINE,
             Op::SettingsValidate | Op::StateValidate | Op::CountdownsValidate => CAP_STORE,
@@ -210,6 +237,8 @@ pub struct ApiError {
     pub code: &'static str,
     pub field: Option<String>,
     pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub span: Option<calc_core::CalcSpan>,
 }
 
 impl ApiError {
@@ -237,6 +266,7 @@ impl ApiError {
             code,
             field,
             message: message.into(),
+            span: None,
         }
     }
 
@@ -260,6 +290,7 @@ impl StaticError {
             code: self.code,
             field: None,
             message: self.message.to_string(),
+            span: None,
         };
         serialize_err(&err)
     }
@@ -320,6 +351,8 @@ struct EmptyRequest {}
 struct EngineVersions {
     date_core: &'static str,
     percent_core: &'static str,
+    calc_num: &'static str,
+    calc_core: &'static str,
 }
 
 #[derive(Debug, Serialize)]
@@ -343,6 +376,8 @@ fn call_meta_versions(req: &str) -> String {
         engines: EngineVersions {
             date_core: date_core::ENGINE_VERSION,
             percent_core: percent_core::ENGINE_VERSION,
+            calc_num: calc_num::ENGINE_VERSION,
+            calc_core: calc_core::ENGINE_VERSION,
         },
     };
     serialize_ok(&result)
@@ -388,6 +423,11 @@ fn dispatch(op: Op, req: &str) -> String {
         Op::PercentMarkup => percent::call_markup(req),
         Op::PercentTax => percent::call_tax(req),
         Op::PercentTip => percent::call_tip(req),
+        Op::CalcStandardPress => calc::call_standard_press(req),
+        Op::CalcStandardEval => calc::call_standard_eval(req),
+        Op::CalcScientificEval => calc::call_scientific_eval(req),
+        Op::CalcScientificPress => calc::call_scientific_press(req),
+        Op::CalcMemory => calc::call_memory(req),
         Op::HistoryValidateEntry => store::call_validate_history_entry(req),
         Op::HistoryValidateDoc => store::call_validate_doc(Doc::History, req),
         Op::SettingsValidate => store::call_validate_doc(Doc::Settings, req),
@@ -443,6 +483,8 @@ mod tests {
         assert_eq!(out["result"]["app"], env!("CARGO_PKG_VERSION"));
         assert_eq!(out["result"]["engines"]["dateCore"], "1.0.0");
         assert_eq!(out["result"]["engines"]["percentCore"], "2.3.0");
+        assert_eq!(out["result"]["engines"]["calcNum"], "1.0.0");
+        assert_eq!(out["result"]["engines"]["calcCore"], "1.0.0");
 
         let bad = parse_json(&call("meta.versions", r#"{"extra":1}"#));
         assert_eq!(bad["ok"], "false");
@@ -469,6 +511,11 @@ mod tests {
         let cases: &[(&str, usize)] = &[
             ("date.days_between", CAP_ENGINE),
             ("percent.change", CAP_ENGINE),
+            ("calc.standard.press", CAP_ENGINE),
+            ("calc.standard.eval", CAP_ENGINE),
+            ("calc.scientific.eval", CAP_ENGINE),
+            ("calc.scientific.press", CAP_ENGINE),
+            ("calc.memory", CAP_ENGINE),
             ("meta.versions", CAP_ENGINE),
             ("history.validate_entry", CAP_ENGINE),
             ("settings.validate", CAP_STORE),
@@ -574,5 +621,73 @@ mod tests {
             let out = parse_json(&call(op, req));
             assert_eq!(out["ok"], "true", "{op} failed: {out}");
         }
+    }
+
+    #[test]
+    fn calc_standard_scientific_and_memory_ops_dispatch() {
+        // Standard eval: 200 + 10% = 220
+        let std_eval = parse_json(&call(
+            "calc.standard.eval",
+            r#"{"keys":["2","0","0","add","1","0","percent","equals"]}"#,
+        ));
+        assert_eq!(std_eval["ok"], "true");
+        assert_eq!(std_eval["result"]["display"], "220");
+
+        // Standard press: single key
+        let std_press = parse_json(&call("calc.standard.press", r#"{"key":"7"}"#));
+        assert_eq!(std_press["ok"], "true");
+        assert_eq!(std_press["result"]["display"], "7");
+
+        // Scientific eval: exact sin(30 deg) = 0.5, span error on tan(90 deg)
+        let sci_ok = parse_json(&call(
+            "calc.scientific.eval",
+            r#"{"expression":"sin(30) + cos(90) + tan(45)","angleUnit":"deg"}"#,
+        ));
+        assert_eq!(sci_ok["ok"], "true");
+        assert_eq!(sci_ok["result"]["value"], "1.5");
+
+        let sci_err = parse_json(&call(
+            "calc.scientific.eval",
+            r#"{"expression":"tan(90)","angleUnit":"deg"}"#,
+        ));
+        assert_eq!(sci_err["ok"], "false");
+        assert_eq!(sci_err["error"]["code"], "domain_error");
+        assert_eq!(sci_err["error"]["span"]["start"], 0);
+        assert_eq!(sci_err["error"]["span"]["end"], 7);
+
+        // Scientific press
+        let sci_p = parse_json(&call(
+            "calc.scientific.press",
+            r#"{"key":{"type":"set_expression","expression":"3(4+5)"}}"#,
+        ));
+        assert_eq!(sci_p["ok"], "true");
+        let state_json = sci_p["result"].to_string();
+        let sci_eq = parse_json(&call(
+            "calc.scientific.press",
+            &format!(r#"{{"state":{state_json},"key":{{"type":"equals"}}}}"#),
+        ));
+        assert_eq!(sci_eq["ok"], "true");
+        assert_eq!(sci_eq["result"]["display"], "27");
+
+        // Memory op: MS + M+ + MR + deny_unknown_fields
+        let mem1 = parse_json(&call(
+            "calc.memory",
+            r#"{"action":"ms","value":"100","label":"base"}"#,
+        ));
+        assert_eq!(mem1["ok"], "true");
+        let bank_json = mem1["result"]["memory"].to_string();
+        let mem2 = parse_json(&call(
+            "calc.memory",
+            &format!(r#"{{"memory":{bank_json},"action":"m_plus","value":"23.5"}}"#),
+        ));
+        assert_eq!(mem2["ok"], "true");
+        assert_eq!(mem2["result"]["recalled"], "123.5");
+
+        let bad_field = parse_json(&call(
+            "calc.scientific.eval",
+            r#"{"expression":"1+1","unknownField":true}"#,
+        ));
+        assert_eq!(bad_field["ok"], "false");
+        assert_eq!(bad_field["error"]["code"], "invalid_request");
     }
 }

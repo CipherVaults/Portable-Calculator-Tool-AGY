@@ -36,7 +36,7 @@ function eventToSignature(ev) {
   const mods = [];
   if (ev.ctrlKey || ev.metaKey) mods.push("mod");
   if (ev.altKey) mods.push("alt");
-  if (ev.shiftKey && rawKey.length > 1) mods.push("shift");
+  if (ev.shiftKey && (rawKey.length > 1 || ev.ctrlKey || ev.metaKey || ev.altKey)) mods.push("shift");
   mods.sort();
   return [...mods, rawKey].join("+");
 }

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Captures all 9 visual QA screenshots into target/visual-qa/ using local Chrome/Edge CDP
+// Captures all 13 visual QA screenshots into target/visual-qa/ using local Chrome/Edge CDP
 // against served target/web/, verifying zero console/page errors, zero horizontal overflow,
-// Countdown mini calendar above the fold at 1280x800, plus M3 History+Notes and Shortcuts Modal.
+// Countdown mini calendar above the fold at 1280x800, Standard/Scientific/Mini views,
+// tool-scoped History + Notes, Shortcuts Modal, and phone responsive views.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,7 +35,7 @@ async function main() {
   try {
     const page = await browser.newPage();
 
-    // 1. desktop-date-countdown-1280x800.png (with named mark + mini calendar above fold)
+    // 1. desktop-date-countdown-1280x800.png (notebook rail + From->Target + mini calendar above fold)
     await page.setViewport({ width: 1280, height: 800, mobile: false, deviceScaleFactor: 1 });
     await page.goto(`${server.url}/index.html`);
     await page.waitFor(`document.documentElement.dataset.engineReady === "true"`);
@@ -90,7 +91,32 @@ async function main() {
     await page.waitFor(`document.getElementById("betweenResult").textContent.includes("1,063 days")`);
     captured.push(await saveShot(page, "desktop-date-diff-1280x800.png"));
 
-    // 3. desktop-percent-change-1280x800.png
+    // 3. desktop-standard-1280x800.png (34-digit Standard + Windows % + Memory slot + Live Formula)
+    await page.evaluate(`(() => {
+      document.getElementById("tabStandardBtn").click();
+      for (const k of ["2", "0", "0", "add", "1", "0", "percent", "equals"]) {
+        document.querySelector('#tool-standard [data-std-key="' + k + '"]').click();
+      }
+      window.scrollTo(0, 0);
+    })()`);
+    await page.waitFor(`document.getElementById("stdDisplay").textContent.trim() === "220"`);
+    await page.evaluate(`document.getElementById("stdMemMs").click()`);
+    await page.waitFor(`document.getElementById("stdMemoryCount").textContent.includes("1 / 20")`);
+    captured.push(await saveShot(page, "desktop-standard-1280x800.png"));
+
+    // 4. desktop-scientific-1280x800.png (34-digit Scientific + DEG + trace steps)
+    await page.evaluate(`(() => {
+      document.getElementById("tabScientificBtn").click();
+      const inp = document.getElementById("sciExprInput");
+      inp.value = "sin(30) + cos(90) + tan(45) + sqrt(2)";
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      document.getElementById("sciEvalBtn").click();
+      window.scrollTo(0, 0);
+    })()`);
+    await page.waitFor(`document.getElementById("sciDisplay").textContent.includes("2.91421356")`);
+    captured.push(await saveShot(page, "desktop-scientific-1280x800.png"));
+
+    // 5. desktop-percent-change-1280x800.png
     await page.evaluate(`(() => {
       document.getElementById("tabPercentBtn").click();
       const a = document.getElementById("changeOrig");
@@ -105,7 +131,7 @@ async function main() {
     await page.waitFor(`document.getElementById("changeResult").textContent.includes("20.00% increase")`);
     captured.push(await saveShot(page, "desktop-percent-change-1280x800.png"));
 
-    // 4. desktop-percent-tip-1280x800.png
+    // 6. desktop-percent-tip-1280x800.png
     await page.evaluate(`(() => {
       const bill = document.getElementById("tipBill");
       const tip = document.getElementById("tipPercent");
@@ -122,7 +148,7 @@ async function main() {
     await page.waitFor(`document.getElementById("tipResult").textContent.includes("Each: 48.00")`);
     captured.push(await saveShot(page, "desktop-percent-tip-1280x800.png"));
 
-    // 5. desktop-history-notes-1280x800.png (M3 History-First: pin, note chip, Show Working, lineage)
+    // 7. desktop-history-notes-1280x800.png (Tool-scoped History + pin, note chip, Show Working + Footer)
     await page.evaluate(`(() => {
       const rows = document.querySelectorAll("#historyList .history-item");
       if (rows.length > 0) {
@@ -141,12 +167,14 @@ async function main() {
       b.dispatchEvent(new Event("input", { bubbles: true }));
       document.getElementById("saveNoteBtn").click();
     })()`);
-    await page.waitFor(`document.getElementById("noteModal").classList.contains("hidden") && document.getElementById("historyList").textContent.includes("Team dinner split")`);
+    await page.waitFor(
+      `document.getElementById("noteModal").classList.contains("hidden") && document.getElementById("historyList").textContent.includes("Team dinner split")`
+    );
     await page.evaluate(`document.getElementById("historySection").scrollIntoView({ block: "start" })`);
     await new Promise((r) => setTimeout(r, 120));
     captured.push(await saveShot(page, "desktop-history-notes-1280x800.png"));
 
-    // 6. desktop-shortcuts-modal-1280x800.png (M3 Unified Shortcut Registry '? / F1' modal)
+    // 8. desktop-shortcuts-modal-1280x800.png
     await page.evaluate(`(() => {
       window.scrollTo(0, 0);
       document.activeElement?.blur?.();
@@ -158,44 +186,75 @@ async function main() {
     await page.evaluate(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
     await page.waitFor(`document.getElementById("shortcutsModal").classList.contains("hidden")`);
 
-    // 7. phone-date-countdown-390x844.png
+    // 9. phone-standard-390x844.png
     await page.setViewport({ width: 390, height: 844, mobile: true, deviceScaleFactor: 2 });
+    await page.evaluate(`(() => {
+      document.getElementById("tabStandardBtn").click();
+      window.scrollTo(0, 0);
+    })()`);
+    await new Promise((r) => setTimeout(r, 120));
+    assert(
+      await page.evaluate(`document.documentElement.scrollWidth <= window.innerWidth`),
+      "Horizontal overflow on phone-standard-390x844"
+    );
+    captured.push(await saveShot(page, "phone-standard-390x844.png"));
+
+    // 10. phone-date-countdown-390x844.png
     await page.evaluate(`(() => {
       document.getElementById("tabDateBtn").click();
       window.scrollTo(0, 0);
     })()`);
     await new Promise((r) => setTimeout(r, 120));
-    const phoneDateOverflow = await page.evaluate(
-      `document.documentElement.scrollWidth <= window.innerWidth`
+    assert(
+      await page.evaluate(`document.documentElement.scrollWidth <= window.innerWidth`),
+      "Horizontal overflow on phone-date-countdown-390x844"
     );
-    assert(phoneDateOverflow, "Horizontal overflow on phone-date-countdown-390x844");
     captured.push(await saveShot(page, "phone-date-countdown-390x844.png"));
 
-    // 8. phone-percent-change-390x844.png
+    // 11. phone-percent-change-390x844.png
     await page.evaluate(`(() => {
       document.getElementById("tabPercentBtn").click();
       window.scrollTo(0, 0);
     })()`);
     await new Promise((r) => setTimeout(r, 120));
-    const phonePct390Overflow = await page.evaluate(
-      `document.documentElement.scrollWidth <= window.innerWidth`
+    assert(
+      await page.evaluate(`document.documentElement.scrollWidth <= window.innerWidth`),
+      "Horizontal overflow on phone-percent-change-390x844"
     );
-    assert(phonePct390Overflow, "Horizontal overflow on phone-percent-change-390x844");
     captured.push(await saveShot(page, "phone-percent-change-390x844.png"));
 
-    // 9. phone-percent-change-360x780.png
+    // 12. phone-percent-change-360x780.png
     await page.setViewport({ width: 360, height: 780, mobile: true, deviceScaleFactor: 2 });
     await page.evaluate(`window.scrollTo(0, 0)`);
     await new Promise((r) => setTimeout(r, 120));
-    const phonePct360Overflow = await page.evaluate(
-      `document.documentElement.scrollWidth <= window.innerWidth`
+    assert(
+      await page.evaluate(`document.documentElement.scrollWidth <= window.innerWidth`),
+      "Horizontal overflow on phone-percent-change-360x780"
     );
-    assert(phonePct360Overflow, "Horizontal overflow on phone-percent-change-360x780");
     captured.push(await saveShot(page, "phone-percent-change-360x780.png"));
 
     const errs = page.getErrors();
     assert(errs.length === 0, `Visual QA console/page errors:\n${errs.join("\n")}`);
     await page.close();
+
+    // 13. desktop-mini-390x600.png (Mini Pop-Out view)
+    const miniPage = await browser.newPage();
+    await miniPage.setViewport({ width: 390, height: 600, mobile: false, deviceScaleFactor: 1 });
+    await miniPage.goto(`${server.url}/index.html?mini=1`);
+    await miniPage.waitFor(`document.documentElement.dataset.engineReady === "true" && document.body.classList.contains("is-mini-mode")`);
+    await miniPage.evaluate(`(() => {
+      for (const k of ["1", "2", "5", "mul", "8", "equals"]) {
+        document.querySelector('#tool-standard [data-std-key="' + k + '"]').click();
+      }
+    })()`);
+    await miniPage.waitFor(`document.getElementById("stdDisplay").textContent.trim() === "1,000"`);
+    assert(
+      await miniPage.evaluate(`document.documentElement.scrollWidth <= window.innerWidth`),
+      "Horizontal overflow on desktop-mini-390x600"
+    );
+    captured.push(await saveShot(miniPage, "desktop-mini-390x600.png"));
+    assert(miniPage.getErrors().length === 0, `Mini Visual QA console errors:\n${miniPage.getErrors().join("\n")}`);
+    await miniPage.close();
 
     console.log(
       `visual-qa OK: captured ${captured.length} screenshots (Countdown calendar above fold: top=${cdLayout.calTop}px, bottom=${cdLayout.calBottom}px <= 800px; 0 console/page errors; 0 horizontal overflow):`

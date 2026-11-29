@@ -996,8 +996,23 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
     return null;
   }
 
+  async function acceptHandoffValue(rawVal) {
+    const clean = String(rawVal ?? "").trim();
+    if (!clean) return;
+    changeOrig.value = clean;
+    if (!changeNew.value) changeNew.value = "";
+    await runChange(false);
+    const card = byId("card-change");
+    if (card) {
+      card.classList.remove("card-collapsed");
+      card.scrollIntoView({ block: "nearest" });
+    }
+    changeNew.focus();
+  }
+
   return {
     clearAll,
     restoreEntry,
+    acceptHandoffValue,
   };
 }

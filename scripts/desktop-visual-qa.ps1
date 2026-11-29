@@ -1,0 +1,267 @@
+<#
+.SYNOPSIS
+  Real Native Windows Desktop .exe Visual QA for Portable Calculator Tool.
+.DESCRIPTION
+  Builds the release Windows desktop binary (unless -SkipBuild is passed),
+  launches the ACTUAL compiled target\release\portable-calculator-tool.exe
+  in deterministic view modes (--view=date|percent|standard|scientific and --mini),
+  locates the visible Tauri WebView2 top-level window, captures it into
+  target/visual-qa/desktop-exe-*.png via Win32 PrintWindow / DWM screen compositor,
+  verifies each capture has real rendered content, and terminates cleanly.
+#>
+[CmdletBinding()]
+param(
+  [switch]$SkipBuild,
+  [int]$SettleMs = 2400
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
+
+$Root = Split-Path -Parent $PSScriptRoot
+$OutDir = Join-Path $Root "target\visual-qa"
+$ExePath = Join-Path $Root "target\release\portable-calculator-tool.exe"
+
+Push-Location $Root
+try {
+  if (-not $SkipBuild) {
+    Write-Host "desktop-visual-qa: building release portable-calculator-tool.exe..."
+    cargo build --release -p portable-calculator-tool --locked
+    if ($LASTEXITCODE -ne 0) {
+      throw "cargo build --release failed with exit code $LASTEXITCODE"
+    }
+  }
+  if (-not (Test-Path $ExePath)) {
+    throw "Missing release binary at $ExePath"
+  }
+
+  New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+
+  Add-Type -AssemblyName System.Drawing
+  if (-not ("PcalcWinCaptureV2" -as [type])) {
+    Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class PcalcWinCaptureV2 {
+  [StructLayout(LayoutKind.Sequential)]
+  public struct RECT {
+    public int Left;
+    public int Top;
+    public int Right;
+    public int Bottom;
+  }
+
+  private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+  [DllImport("user32.dll")]
+  private static extern bool SetProcessDpiAwarenessContext(IntPtr dpiContext);
+
+  [DllImport("user32.dll")]
+  private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+  [DllImport("user32.dll")]
+  private static extern bool IsWindowVisible(IntPtr hWnd);
+
+  [DllImport("user32.dll")]
+  private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+  private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+
+  [DllImport("user32.dll")]
+  private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+  [DllImport("user32.dll")]
+  private static extern bool PrintWindow(IntPtr hWnd, IntPtr hdcBlt, uint nFlags);
+
+  [DllImport("user32.dll")]
+  private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+  [DllImport("user32.dll")]
+  private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+  [DllImport("user32.dll")]
+  private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+  [DllImport("dwmapi.dll")]
+  private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out RECT pvAttribute, int cbAttribute);
+
+  private const uint PW_RENDERFULLCONTENT = 2;
+  private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+  private const int SW_RESTORE = 9;
+  private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+  private static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
+  private const uint SWP_NOSIZE = 0x0001;
+  private const uint SWP_NOMOVE = 0x0002;
+  private const uint SWP_SHOWWINDOW = 0x0040;
+
+  public static void InitDpi() {
+    try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch {}
+  }
+
+  public static IntPtr FindVisibleWindowForPid(uint targetPid) {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows((hWnd, lParam) => {
+      if (!IsWindowVisible(hWnd)) return true;
+      uint pid;
+      GetWindowThreadProcessId(hWnd, out pid);
+      if (pid != targetPid) return true;
+      var sb = new StringBuilder(256);
+      GetWindowText(hWnd, sb, sb.Capacity);
+      string title = sb.ToString();
+      RECT r;
+      GetWindowRect(hWnd, out r);
+      int w = r.Right - r.Left;
+      int h = r.Bottom - r.Top;
+      if (w >= 200 && h >= 200 && title.IndexOf("Portable Calculator", StringComparison.OrdinalIgnoreCase) >= 0) {
+        found = hWnd;
+        return false;
+      }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+
+  private static int SampleDistinctColors(Bitmap bmp) {
+    var distinct = new HashSet<int>();
+    int stepX = Math.Max(1, bmp.Width / 32);
+    int stepY = Math.Max(1, bmp.Height / 32);
+    for (int y = 0; y < bmp.Height; y += stepY) {
+      for (int x = 0; x < bmp.Width; x += stepX) {
+        distinct.Add(bmp.GetPixel(x, y).ToArgb());
+      }
+    }
+    return distinct.Count;
+  }
+
+  public static int[] CaptureWindow(IntPtr hWnd, string outPath) {
+    InitDpi();
+    ShowWindow(hWnd, SW_RESTORE);
+    SetWindowPos(hWnd, HWND_TOPMOST, 32, 32, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW);
+    SetForegroundWindow(hWnd);
+    System.Threading.Thread.Sleep(250);
+
+    RECT fullRect;
+    GetWindowRect(hWnd, out fullRect);
+    int fullW = Math.Max(1, fullRect.Right - fullRect.Left);
+    int fullH = Math.Max(1, fullRect.Bottom - fullRect.Top);
+
+    RECT dwmRect;
+    int hr = DwmGetWindowAttribute(hWnd, DWMWA_EXTENDED_FRAME_BOUNDS, out dwmRect, Marshal.SizeOf(typeof(RECT)));
+    RECT targetRect = (hr == 0 && dwmRect.Right > dwmRect.Left && dwmRect.Bottom > dwmRect.Top) ? dwmRect : fullRect;
+    int w = Math.Max(1, targetRect.Right - targetRect.Left);
+    int h = Math.Max(1, targetRect.Bottom - targetRect.Top);
+
+    // 1. Try PrintWindow with PW_RENDERFULLCONTENT
+    using (Bitmap raw = new Bitmap(fullW, fullH, PixelFormat.Format32bppArgb)) {
+      using (Graphics g = Graphics.FromImage(raw)) {
+        IntPtr hdc = g.GetHdc();
+        try {
+          PrintWindow(hWnd, hdc, PW_RENDERFULLCONTENT);
+        } finally {
+          g.ReleaseHdc(hdc);
+        }
+      }
+      int cropX = Math.Max(0, targetRect.Left - fullRect.Left);
+      int cropY = Math.Max(0, targetRect.Top - fullRect.Top);
+      int cropW = Math.Min(w, fullW - cropX);
+      int cropH = Math.Min(h, fullH - cropY);
+      if (cropW > 0 && cropH > 0) {
+        using (Bitmap cropped = raw.Clone(new Rectangle(cropX, cropY, cropW, cropH), PixelFormat.Format32bppArgb)) {
+          int c = SampleDistinctColors(cropped);
+          if (c >= 12) {
+            cropped.Save(outPath, ImageFormat.Png);
+            SetWindowPos(hWnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
+            return new int[] { cropped.Width, cropped.Height, c, 1 };
+          }
+        }
+      }
+    }
+
+    // 2. Capture live DWM composited window pixels via CopyFromScreen (required for WebView2 GPU DirectComposition)
+    using (Bitmap screenBmp = new Bitmap(w, h, PixelFormat.Format32bppArgb)) {
+      using (Graphics g = Graphics.FromImage(screenBmp)) {
+        g.CopyFromScreen(targetRect.Left, targetRect.Top, 0, 0, new Size(w, h), CopyPixelOperation.SourceCopy);
+      }
+      int c = SampleDistinctColors(screenBmp);
+      screenBmp.Save(outPath, ImageFormat.Png);
+      SetWindowPos(hWnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
+      return new int[] { screenBmp.Width, screenBmp.Height, c, 2 };
+    }
+  }
+}
+"@
+  }
+
+  [PcalcWinCaptureV2]::InitDpi()
+
+  $Targets = @(
+    @{ Name = "desktop-exe-date.png";       Args = @("--view=date", "--no-single-instance") },
+    @{ Name = "desktop-exe-percent.png";    Args = @("--view=percent", "--no-single-instance") },
+    @{ Name = "desktop-exe-standard.png";   Args = @("--view=standard", "--no-single-instance") },
+    @{ Name = "desktop-exe-scientific.png"; Args = @("--view=scientific", "--no-single-instance") },
+    @{ Name = "desktop-exe-mini.png";       Args = @("--mini", "--no-single-instance") }
+  )
+
+  $Captured = @()
+  foreach ($t in $Targets) {
+    $outFile = Join-Path $OutDir $t.Name
+    if (Test-Path $outFile) { Remove-Item -Force $outFile }
+
+    $proc = Start-Process -FilePath $ExePath -ArgumentList $t.Args -PassThru
+    try {
+      $deadline = (Get-Date).AddSeconds(20)
+      $hwnd = [IntPtr]::Zero
+      while ((Get-Date) -lt $deadline) {
+        if ($proc.HasExited) {
+          throw "Process exited early (code $($proc.ExitCode)) for $($t.Name)"
+        }
+        $hwnd = [PcalcWinCaptureV2]::FindVisibleWindowForPid([uint32]$proc.Id)
+        if ($hwnd -ne [IntPtr]::Zero) {
+          break
+        }
+        Start-Sleep -Milliseconds 120
+      }
+      if ($hwnd -eq [IntPtr]::Zero) {
+        throw "Timed out waiting for visible Portable Calculator window for $($t.Name)"
+      }
+
+      # Allow WebView2 + Rust IPC boot + initial paint to complete
+      Start-Sleep -Milliseconds $SettleMs
+      $stats = [PcalcWinCaptureV2]::CaptureWindow($hwnd, $outFile)
+      $w = $stats[0]
+      $h = $stats[1]
+      $colors = $stats[2]
+      $method = if ($stats[3] -eq 1) { "PrintWindow" } else { "DWM-Screen" }
+      if ($colors -lt 8) {
+        Start-Sleep -Milliseconds 1500
+        $stats = [PcalcWinCaptureV2]::CaptureWindow($hwnd, $outFile)
+        $w = $stats[0]
+        $h = $stats[1]
+        $colors = $stats[2]
+        $method = if ($stats[3] -eq 1) { "PrintWindow" } else { "DWM-Screen" }
+      }
+      if ($colors -lt 8) {
+        throw "Captured window for $($t.Name) appears blank ($colors distinct sampled colors)."
+      }
+      $Captured += "$outFile (${w}x${h}, $colors colors, $method)"
+    } finally {
+      if (-not $proc.HasExited) {
+        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+        $proc.WaitForExit(3000) | Out-Null
+      }
+    }
+  }
+
+  Write-Host "desktop-visual-qa OK: captured $($Captured.Count) real native Windows .exe screenshots:"
+  foreach ($line in $Captured) {
+    Write-Host "  - $line"
+  }
+} finally {
+  Pop-Location
+}

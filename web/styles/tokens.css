@@ -12,6 +12,9 @@
   --bg-surface-hover: #1b202d;
   --bg-well: #0E0F12;
   --bg-weekend: #11131a;
+  --bg-key: #1b1e2b;
+  --bg-key-hover: #24293a;
+  --bg-key-op: #131620;
   --bg-backdrop: rgba(8, 9, 12, 0.80);
 
   /* Text (all >= 4.5:1 against both --bg-canvas and --bg-surface) */
@@ -69,13 +72,13 @@
   --radius-pill: 999px;
 
   /* Spacing & Layout */
-  --app-max-width: 1180px;
-  --card-pad-block: 0.95rem;
-  --card-pad-inline: 1.35rem;
-  --grid-gap: 1.5rem;
-  --control-height: 2.1rem;
-  --btn-height: 2rem;
-  --cal-cell-height: 1.65rem;
+  --app-max-width: 1320px;
+  --card-pad-block: 0.85rem;
+  --card-pad-inline: 1.25rem;
+  --grid-gap: 1.35rem;
+  --control-height: 2.05rem;
+  --btn-height: 1.95rem;
+  --cal-cell-height: 1.62rem;
 
   /* Deterministic micro-transitions (zero @keyframes) */
   --transition: 0.1s ease;

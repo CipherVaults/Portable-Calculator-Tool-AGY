@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Headless Chrome/Edge CDP verification (zero external dependencies):
 // 1. Served PWA boot via 127.0.0.1 loopback server (dedicated Web Worker WASM)
-// 2. Live Date ops (Countdown + 42-cell mini calendar, Date Difference) & Percentage ops (Change, Tip)
-// 3. Zero console errors, zero uncaught page errors, zero duplicate '->' lines
-// 4. Zero horizontal overflow at 360px, 390px, 440px, and 1280px on BOTH Date & Percentage views
-// 5. Single-file offline HTML boot via file:// with live Date & Percentage ops
-// 6. No-WASM rescue view verification when WebAssembly is unavailable
+// 2. Live Standard (200+10%=220, 20-slot memory, handoff), Scientific (sin(30)+cos(90)+tan(45)=1.5, span error),
+//    Date (Countdown + 42-cell mini calendar, Date Difference), Percentage (Change, Tip, ± toggle), Tool-Scoped History
+// 3. Zero console errors, zero uncaught page errors, zero duplicate '->' lines, ZERO raw i18n dotted keys
+// 4. Zero horizontal overflow at 360px, 390px, 440px, and 1280px on ALL 4 tabs + Mini mode (390x600)
+// 5. Hard Desktop-CSP (`connect-src 'none'`) simulation asserting 0 CSP errors & 0 raw i18n keys across all 4 tabs
+// 6. Single-file offline HTML boot via file:// with live Standard, Scientific, Date & Percentage ops
+// 7. No-WASM rescue view verification when WebAssembly is unavailable
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,6 +18,8 @@ import { startStaticServer } from "./serve-web.mjs";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_WEB = join(ROOT, "target", "web");
 const OUT_SINGLE = join(ROOT, "target", "web-single", "portable-calculator-tool.html");
+const RAW_I18N_KEY_EXPR =
+  String.raw`/\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci)\.[a-zA-Z0-9_.]+\b/`;
 
 export function findLocalBrowser() {
   const candidates =
@@ -233,11 +237,33 @@ function assert(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 
+async function assertZeroRawI18nKeys(page, contextLabel) {
+  const tabs = ["tabStandardBtn", "tabScientificBtn", "tabDateBtn", "tabPercentBtn"];
+  for (const tab of tabs) {
+    await page.evaluate(`document.getElementById("${tab}")?.click()`);
+    const leak = await page.evaluate(`(() => {
+      const text = document.body.innerText || "";
+      const m = text.match(${RAW_I18N_KEY_EXPR});
+      return m ? m[0] : null;
+    })()`);
+    assert(!leak, `${contextLabel} (${tab}): leaked raw i18n key "${leak}" into rendered DOM!`);
+  }
+}
+
 async function runBootTests() {
   assert(existsSync(join(OUT_WEB, "index.html")), "Missing target/web/index.html — run build-web.mjs first");
   assert(existsSync(OUT_SINGLE), "Missing target/web-single/portable-calculator-tool.html");
 
   const server = await startStaticServer({ dir: OUT_WEB, port: 0 });
+  // Hard Desktop-CSP simulation server enforcing connect-src 'none' (matching src-tauri/tauri.conf.json)
+  const desktopCspServer = await startStaticServer({
+    dir: OUT_WEB,
+    port: 0,
+    extraHeaders: {
+      "Content-Security-Policy":
+        "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+    },
+  });
   const browser = await launchCdpBrowser();
 
   try {
@@ -250,8 +276,47 @@ async function runBootTests() {
     const engineMode = await page.evaluate(`document.documentElement.dataset.engineMode`);
     assert(engineMode === "worker", `Expected served engineMode="worker", got "${engineMode}"`);
 
+    // Assert zero raw i18n dotted keys across all 4 tabs on Served PWA
+    await assertZeroRawI18nKeys(page, "Served PWA");
+
+    // Verify Tool-Scoped History Default ("This tool" active by default)
+    const defaultHistScope = await page.evaluate(
+      `document.getElementById("historyModeFilter").value === "current" && document.getElementById("historyScopeThisBtn").classList.contains("active")`
+    );
+    assert(defaultHistScope, "History must default to 'This tool' scope");
+
+    // Test Standard Calculator (200 + 10% = 220, MS memory, handoff)
+    await page.evaluate(`(() => {
+      document.getElementById("tabStandardBtn").click();
+      for (const k of ["2", "0", "0", "add", "1", "0", "percent", "equals"]) {
+        document.querySelector('#tool-standard [data-std-key="' + k + '"]').click();
+      }
+    })()`);
+    await page.waitFor(`document.getElementById("stdDisplay").textContent.trim() === "220"`);
+    await page.evaluate(`document.getElementById("stdMemMs").click()`);
+    await page.waitFor(`document.getElementById("stdMemoryCount").textContent.includes("1 / 20")`);
+
+    // Test Scientific Calculator (sin(30) + cos(90) + tan(45) = 1.5, plus span error on tan(90))
+    await page.evaluate(`(() => {
+      document.getElementById("tabScientificBtn").click();
+      const inp = document.getElementById("sciExprInput");
+      inp.value = "sin(30) + cos(90) + tan(45)";
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      document.getElementById("sciEvalBtn").click();
+    })()`);
+    await page.waitFor(`document.getElementById("sciDisplay").textContent.trim() === "1.5"`);
+
+    await page.evaluate(`(() => {
+      const inp = document.getElementById("sciExprInput");
+      inp.value = "tan(90)";
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      document.getElementById("sciEvalBtn").click();
+    })()`);
+    await page.waitFor(`!document.getElementById("sciError").classList.contains("hidden") && document.getElementById("sciExprInput").getAttribute("aria-invalid") === "true"`);
+
     // Test Countdown + 42-cell mini calendar
     await page.evaluate(`(() => {
+      document.getElementById("tabDateBtn").click();
       const t = document.getElementById("cdTarget");
       t.value = "2026-12-28";
       t.dispatchEvent(new Event("input", { bubbles: true }));
@@ -286,7 +351,7 @@ async function runBootTests() {
     const dupCheck = await page.evaluate(`document.querySelectorAll("#card-change .live-result").length`);
     assert(dupCheck === 1, `Expected exactly 1 .live-result in Percentage Change card, found ${dupCheck}`);
 
-    // M3: verify ± sign toggle + inline field-level error (aria-invalid + aria-describedby, preserving input)
+    // Verify ± sign toggle + inline field-level error (aria-invalid + aria-describedby, preserving input)
     await page.evaluate(`(() => {
       const a = document.getElementById("changeOrig");
       a.value = "0";
@@ -304,12 +369,12 @@ async function runBootTests() {
     })()`);
     await page.waitFor(`document.getElementById("changeNew").value === "-180" && document.getElementById("changeResult").textContent.includes("280.00% decrease")`);
 
-    // M3: verify '?' opens Shortcuts modal and Esc closes it
+    // Verify '?' opens Shortcuts modal and Esc closes it
     await page.evaluate(`(() => {
       document.activeElement?.blur?.();
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "?", bubbles: true }));
     })()`);
-    await page.waitFor(`!document.getElementById("shortcutsModal").classList.contains("hidden") && document.querySelectorAll("#shortcutsList .shortcut-row").length >= 6`);
+    await page.waitFor(`!document.getElementById("shortcutsModal").classList.contains("hidden") && document.querySelectorAll("#shortcutsList .shortcut-row").length >= 8`);
     await page.evaluate(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
     await page.waitFor(`document.getElementById("shortcutsModal").classList.contains("hidden")`);
 
@@ -326,7 +391,11 @@ async function runBootTests() {
     })()`);
     await page.waitFor(`document.getElementById("tipResult").textContent.includes("Each: 40.00")`);
 
-    // Check zero horizontal overflow across 360, 390, 440, 1280 on BOTH tabs
+    // Verify App Footer is visible and contains v1.2.0
+    const footerText = await page.evaluate(`document.getElementById("appFooter")?.textContent || ""`);
+    assert(footerText.includes("Portable Calculator Tool") && footerText.includes("1.2.0"), `Footer missing expected text: "${footerText}"`);
+
+    // Check zero horizontal overflow across 360, 390, 440, 1280 on ALL 4 tabs
     for (const vp of [
       { width: 360, height: 780, mobile: true },
       { width: 390, height: 844, mobile: true },
@@ -334,7 +403,7 @@ async function runBootTests() {
       { width: 1280, height: 800, mobile: false },
     ]) {
       await page.setViewport(vp);
-      for (const tabBtn of ["tabDateBtn", "tabPercentBtn"]) {
+      for (const tabBtn of ["tabStandardBtn", "tabScientificBtn", "tabDateBtn", "tabPercentBtn"]) {
         await page.evaluate(`document.getElementById("${tabBtn}").click()`);
         const overflow = await page.evaluate(
           `({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth })`
@@ -350,11 +419,63 @@ async function runBootTests() {
     assert(servedErrors.length === 0, `Served PWA console/page errors:\n${servedErrors.join("\n")}`);
     await page.close();
 
-    // 2. Single-file offline HTML boot via file://
+    // 2. Mini Pop-Out mode (?mini=1 at 390x600)
+    const miniPage = await browser.newPage();
+    await miniPage.setViewport({ width: 390, height: 600, mobile: false });
+    await miniPage.goto(`${server.url}/index.html?mini=1`);
+    await miniPage.waitFor(`document.documentElement.dataset.engineReady === "true" && document.body.classList.contains("is-mini-mode")`);
+    await miniPage.evaluate(`(() => {
+      for (const k of ["9", "mul", "7", "equals"]) {
+        document.querySelector('#tool-standard [data-std-key="' + k + '"]').click();
+      }
+    })()`);
+    await miniPage.waitFor(`document.getElementById("stdDisplay").textContent.trim() === "63"`);
+    const miniOverflow = await miniPage.evaluate(`document.documentElement.scrollWidth <= window.innerWidth`);
+    assert(miniOverflow, "Horizontal overflow in Mini Pop-Out mode at 390x600");
+    assert(miniPage.getErrors().length === 0, `Mini Pop-Out errors:\n${miniPage.getErrors().join("\n")}`);
+    await miniPage.close();
+
+    // 3. HARD Desktop-CSP (`connect-src 'none'`) simulation + zero-raw-key DOM assertion
+    const desktopCspPage = await browser.newPage();
+    await desktopCspPage.setViewport({ width: 1280, height: 800 });
+    await desktopCspPage.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `window.__TAURI__ = {
+        core: {
+          invoke: async (cmd, args) => {
+            if (cmd === "get_launch_config") return { mini: false, view: "date", alwaysOnTop: false };
+            if (cmd === "is_smoke_test") return null;
+            if (cmd === "appkey_status") return { supported: true, enabled: false, command: null, message: "Default" };
+            if (cmd === "store_load") return { name: args?.name || "doc", status: "empty", readOnly: false, doc: null };
+            if (cmd === "store_save") return { ok: true, doc: args?.json || "{}" };
+            if (cmd === "engine_call" && args?.op === "meta.versions") {
+              return JSON.stringify({ ok: "true", result: { api: 1, app: "1.2.0", engines: { dateCore: "1.0.0", percentCore: "2.3.0", calcNum: "1.0.0", calcCore: "1.0.0" } } });
+            }
+            return JSON.stringify({ ok: "false", error: { code: "stub", field: null, message: "stub" } });
+          }
+        }
+      };`,
+    });
+    await desktopCspPage.goto(`${desktopCspServer.url}/index.html`);
+    await desktopCspPage.waitFor(`document.documentElement.dataset.engineReady === "true" && document.documentElement.dataset.engineMode === "tauri"`);
+    await assertZeroRawI18nKeys(desktopCspPage, "Desktop CSP connect-src 'none'");
+    const cspErrors = desktopCspPage.getErrors();
+    assert(cspErrors.length === 0, `Desktop CSP connect-src 'none' console/CSP errors:\n${cspErrors.join("\n")}`);
+    await desktopCspPage.close();
+
+    // 4. Single-file offline HTML boot via file://
     const singlePage = await browser.newPage();
     await singlePage.setViewport({ width: 1280, height: 800 });
     await singlePage.goto(pathToFileURL(OUT_SINGLE).href);
     await singlePage.waitFor(`document.documentElement.dataset.engineReady === "true"`);
+    await assertZeroRawI18nKeys(singlePage, "Single-File HTML");
+
+    await singlePage.evaluate(`(() => {
+      document.getElementById("tabStandardBtn").click();
+      for (const k of ["4", "2", "add", "8", "equals"]) {
+        document.querySelector('#tool-standard [data-std-key="' + k + '"]').click();
+      }
+    })()`);
+    await singlePage.waitFor(`document.getElementById("stdDisplay").textContent.trim() === "50"`);
 
     await singlePage.evaluate(`(() => {
       document.getElementById("tabPercentBtn").click();
@@ -382,7 +503,7 @@ async function runBootTests() {
     assert(singleErrors.length === 0, `Single-file HTML console/page errors:\n${singleErrors.join("\n")}`);
     await singlePage.close();
 
-    // 3. No-WASM rescue view verification
+    // 5. No-WASM rescue view verification
     const rescuePage = await browser.newPage();
     await rescuePage.setViewport({ width: 1280, height: 800 });
     await rescuePage.send("Page.addScriptToEvaluateOnNewDocument", {
@@ -397,10 +518,11 @@ async function runBootTests() {
     await rescuePage.close();
 
     console.log(
-      "browser-boot OK: served PWA (Web Worker WASM) + single-file file:// HTML + live Date/Percent ops + 0 overflow (360/390/440/1280px) + 0 console/page errors + no-WASM rescue view verified."
+      "browser-boot OK: served PWA (Web Worker WASM) + Desktop-CSP connect-src 'none' (0 raw i18n keys) + Mini Pop-Out + single-file file:// HTML + live Standard/Scientific/Date/Percent ops + 0 overflow (360/390/440/1280px) + 0 console/page errors + no-WASM rescue view verified."
     );
   } finally {
     await browser.close();
+    await desktopCspServer.close();
     await server.close();
   }
 }

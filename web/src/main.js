@@ -1,9 +1,10 @@
-/* Portable Calculator Tool — Main Application Bootstrap (M3 v1.1.0)
+/* Portable Calculator Tool — Main Application Bootstrap (M4-B v1.2.0)
+ * - Zero-fetch static i18n (Desktop connect-src 'none' proof)
+ * - 4 Mode Tabs: Standard | Scientific | Date | Percentage + Mini Pop-Out (Ctrl+Shift+M)
+ * - Spacious Notebook-Inspired Desktop Sidebar Rail + Tool-Scoped History Default
  * - Sub-50ms Incremental IndexedDB History (2,000 unprotected + 2,000 protected caps)
- * - Coalesced ~800ms Auto-Save + Manual Save + Retention (30d/90d/1y/forever)
- * - Search, mode filter, pin/protect, Edit & Re-run (parentId lineage), Show Working (ref-anchored)
- * - Two-Store Undo Toast (entry + linked note), Shared Note Modal, JSON Bundle Export/Import & CSV Formula Defense
- * - Unified Conflict-Free Shortcut Registry (? / F1, 1/2, Alt+H, Alt+S, Ctrl+Z, Esc)
+ * - Coalesced ~800ms Auto-Save + Manual Save + Retention + BroadcastChannel live sync
+ * - Two-Store Undo Toast, Shared Note Modal, JSON Bundle Export/Import & CSV Formula Defense
  */
 
 import { engineCall, getEngineMeta, getEngineMode, initEngine } from "./engine.js";
@@ -42,36 +43,61 @@ import {
 import { getMarkMeta } from "./marks.js";
 import { createShortcutRegistry } from "./shortcuts.js";
 import { initNoteModal } from "./notes-ui.js";
+import { initStandardTool } from "./tools/standard.js";
+import { initScientificTool } from "./tools/scientific.js";
 import { initDateTool } from "./tools/date.js";
 import { initPercentTool } from "./tools/percent.js";
 import { initModals } from "./modals.js";
 
 const AUTO_SAVE_DEBOUNCE_MS = 800;
 const HISTORY_PAGE_SIZE = 60;
+const RAW_I18N_KEY_RE =
+  /\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci)\.[a-zA-Z0-9_.]+\b/;
+
+const STANDARD_NAV = [
+  { href: "#card-standard", key: "nav.standard", calc: "standard", dot: "" },
+  { href: "#stdMemoryPanel", key: "nav.stdMemory", calc: "stdMemory", dot: "rail-dot-green" },
+  { href: "#historySection", key: "nav.history", calc: "history", dot: "rail-dot-milestone" },
+];
+
+const SCIENTIFIC_NAV = [
+  { href: "#card-scientific", key: "nav.scientific", calc: "scientific", dot: "" },
+  { href: "#sciMemoryPanel", key: "nav.sciMemory", calc: "sciMemory", dot: "rail-dot-green" },
+  { href: "#historySection", key: "nav.history", calc: "history", dot: "rail-dot-milestone" },
+];
 
 const DATE_NAV = [
-  { href: "#card-countdown", key: "nav.countdown", calc: "countdown" },
-  { href: "#card-between", key: "nav.between", calc: "between" },
-  { href: "#card-add", key: "nav.add", calc: "add" },
-  { href: "#card-business", key: "nav.business", calc: "business" },
-  { href: "#card-age", key: "nav.age", calc: "age" },
-  { href: "#card-info", key: "nav.info", calc: "info" },
-  { href: "#historySection", key: "nav.history", calc: "history" },
+  { href: "#card-countdown", key: "nav.countdown", calc: "countdown", dot: "" },
+  { href: "#card-between", key: "nav.between", calc: "between", dot: "rail-dot-green" },
+  { href: "#card-add", key: "nav.add", calc: "add", dot: "rail-dot-milestone" },
+  { href: "#card-business", key: "nav.business", calc: "business", dot: "rail-dot-work" },
+  { href: "#card-age", key: "nav.age", calc: "age", dot: "rail-dot-personal" },
+  { href: "#card-info", key: "nav.info", calc: "info", dot: "rail-dot-green" },
+  { href: "#historySection", key: "nav.history", calc: "history", dot: "rail-dot-milestone" },
 ];
 
 const PERCENT_NAV = [
-  { href: "#card-change", key: "nav.change", calc: "change" },
-  { href: "#card-percent", key: "nav.percent", calc: "percent" },
-  { href: "#card-what", key: "nav.what", calc: "what" },
-  { href: "#card-discount", key: "nav.discount", calc: "discount" },
-  { href: "#card-base", key: "nav.base", calc: "base" },
-  { href: "#card-markup", key: "nav.markup", calc: "markup" },
-  { href: "#card-tax", key: "nav.tax", calc: "tax" },
-  { href: "#card-tip", key: "nav.tip", calc: "tip" },
-  { href: "#historySection", key: "nav.history", calc: "history" },
+  { href: "#card-change", key: "nav.change", calc: "change", dot: "" },
+  { href: "#card-percent", key: "nav.percent", calc: "percent", dot: "rail-dot-green" },
+  { href: "#card-what", key: "nav.what", calc: "what", dot: "rail-dot-milestone" },
+  { href: "#card-discount", key: "nav.discount", calc: "discount", dot: "rail-dot-personal" },
+  { href: "#card-base", key: "nav.base", calc: "base", dot: "rail-dot-work" },
+  { href: "#card-markup", key: "nav.markup", calc: "markup", dot: "rail-dot-green" },
+  { href: "#card-tax", key: "nav.tax", calc: "tax", dot: "" },
+  { href: "#card-tip", key: "nav.tip", calc: "tip", dot: "rail-dot-milestone" },
+  { href: "#historySection", key: "nav.history", calc: "history", dot: "rail-dot-milestone" },
 ];
 
+const TOOL_LABEL_KEYS = {
+  standard: "tool.standard",
+  scientific: "tool.scientific",
+  date: "tool.date",
+  percent: "tool.percent",
+};
+
 const CALC_LABELS = {
+  standard: "standard",
+  scientific: "scientific",
   countdown: "countdown",
   between: "date diff",
   add: "add / sub",
@@ -88,6 +114,8 @@ const CALC_LABELS = {
   tip: "tip & split",
 };
 
+const VALID_TOOLS = new Set(["standard", "scientific", "date", "percent"]);
+
 function makeEntryId() {
   return "h-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
 }
@@ -100,6 +128,33 @@ function showRescueView(reason) {
   if (rescue) rescue.classList.remove("hidden");
   if (main) main.classList.add("hidden");
   document.documentElement.dataset.engineReady = "error";
+}
+
+async function detectLaunchContext() {
+  const params = new URLSearchParams(window.location.search || "");
+  let mini = params.get("mini") === "1" || params.get("mini") === "true";
+  const rawView = (params.get("view") || "").trim().toLowerCase();
+  let view = VALID_TOOLS.has(rawView) ? rawView : null;
+  let alwaysOnTop = mini;
+
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (typeof invoke === "function") {
+    try {
+      const cfg = await invoke("get_launch_config");
+      if (cfg && typeof cfg === "object") {
+        if (cfg.mini) mini = true;
+        if (typeof cfg.view === "string" && VALID_TOOLS.has(cfg.view)) {
+          view = cfg.view;
+        }
+        if (typeof cfg.alwaysOnTop === "boolean") {
+          alwaysOnTop = cfg.alwaysOnTop;
+        }
+      }
+    } catch {
+      // ignore if command unavailable
+    }
+  }
+  return { mini, view, alwaysOnTop };
 }
 
 async function runTauriSmokeTestIfRequested() {
@@ -118,6 +173,16 @@ async function runTauriSmokeTestIfRequested() {
       originalValue: 150,
       newValue: 180,
     });
+    const stdCheck = await engineCall("calc.standard.eval", {
+      keys: ["2", "0", "0", "add", "1", "0", "percent", "equals"],
+    });
+    const sciCheck = await engineCall("calc.scientific.eval", {
+      expression: "sin(30) + cos(90) + tan(45)",
+      angleUnit: "deg",
+    });
+    const bodyText = document.body?.innerText || "";
+    const rawKeyMatch = bodyText.match(RAW_I18N_KEY_RE);
+    const i18nClean = !rawKeyMatch;
     const ok =
       sentinel === "portable-calc-smoke-test" &&
       versions.ok === "true" &&
@@ -125,12 +190,17 @@ async function runTauriSmokeTestIfRequested() {
       dateCheck.ok === "true" &&
       dateCheck.result?.totalDays === 365 &&
       pctCheck.ok === "true" &&
-      pctCheck.result?.label === "20.00% increase";
+      pctCheck.result?.label === "20.00% increase" &&
+      stdCheck.ok === "true" &&
+      stdCheck.result?.display === "220" &&
+      sciCheck.ok === "true" &&
+      sciCheck.result?.value === "1.5" &&
+      i18nClean;
     await invoke("report_smoke_result", {
       ok,
       detail: ok
-        ? "app=" + versions.result.app + " date=365d pct=20.00%"
-        : JSON.stringify({ versions, dateCheck, pctCheck }),
+        ? "app=" + versions.result.app + " date=365d pct=20.00% std=220 sci=1.5 i18n=clean"
+        : JSON.stringify({ versions, dateCheck, pctCheck, stdCheck, sciCheck, rawKeyMatch }),
     });
   } catch (err) {
     try {
@@ -155,6 +225,12 @@ async function boot() {
   await loadI18n();
   applyI18nToDom(document);
   document.title = t("app.pageTitle");
+
+  const launch = await detectLaunchContext();
+  const isMiniMode = Boolean(launch.mini);
+  let miniPinned = Boolean(launch.alwaysOnTop);
+  document.body.classList.toggle("is-mini-mode", isMiniMode);
+  document.documentElement.dataset.surface = isMiniMode ? "mini" : "main";
 
   try {
     await initEngine();
@@ -184,7 +260,13 @@ async function boot() {
     }
   }
 
-  let activeTool = state.lastRoute === "percent" ? "percent" : "date";
+  let activeTool = isMiniMode
+    ? launch.view === "scientific"
+      ? "scientific"
+      : "standard"
+    : launch.view || (VALID_TOOLS.has(state.lastRoute) ? state.lastRoute : "date");
+
+  let sharedMemoryBank = { slots: [] };
   let historyVisibleLimit = HISTORY_PAGE_SIZE;
   const expandedWorkingIds = new Set();
   const pendingParentByCard = new Map();
@@ -192,12 +274,49 @@ async function boot() {
   let pendingUndo = null;
   let undoHideTimer = null;
 
-  // Footer version line
+  // Cross-window live history sync (Web/PWA BroadcastChannel)
+  let syncChannel = null;
+  if (typeof BroadcastChannel === "function") {
+    try {
+      syncChannel = new BroadcastChannel("pcalc-sync-v1");
+      syncChannel.addEventListener("message", async (ev) => {
+        if (ev.data && ev.data.type === "history_updated") {
+          const reloaded = await loadHistoryEntries();
+          historyEntries = reloaded.entries;
+          renderHistory();
+        }
+      });
+    } catch {
+      syncChannel = null;
+    }
+  }
+
+  function notifyHistorySync() {
+    try {
+      syncChannel?.postMessage({ type: "history_updated", ts: Date.now() });
+    } catch {
+      // ignore
+    }
+  }
+
+  // On Desktop Tauri, reload history when main window regains focus after Mini activity
+  if (window.__TAURI__) {
+    window.addEventListener("focus", async () => {
+      if (isMiniMode) return;
+      const reloaded = await loadHistoryEntries();
+      if (reloaded && Array.isArray(reloaded.entries)) {
+        historyEntries = reloaded.entries;
+        renderHistory();
+      }
+    });
+  }
+
+  // Always-visible precision terminal App Footer
   const meta = getEngineMeta();
   const mode = getEngineMode();
   const footer = byId("appFooter");
   if (footer && meta) {
-    const label = mode === "tauri" ? "Desktop v" + meta.app : "v" + meta.app + " · WASM";
+    const label = mode === "tauri" ? "v" + meta.app + " · Native Rust" : "v" + meta.app + " · WASM";
     footer.textContent = t("app.footer", { version: label });
   }
 
@@ -275,11 +394,9 @@ async function boot() {
     hideUndoToast();
     if (getStoreStatus("history").readOnly) return false;
 
-    // 1. Restore linked notes into separate `notes` store
     for (const noteDoc of snap.notes || []) {
       await saveNote(noteDoc);
     }
-    // 2. Restore history entries into `history_entries` store
     const byIdMap = new Map(historyEntries.map((e) => [e.id, e]));
     for (const entry of snap.entries || []) {
       byIdMap.set(entry.id, entry);
@@ -287,6 +404,7 @@ async function boot() {
     historyEntries = [...byIdMap.values()].sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0));
     await putHistoryEntriesBatch(snap.entries || []);
     renderHistory();
+    notifyHistorySync();
     return true;
   }
 
@@ -302,12 +420,19 @@ async function boot() {
   const historySection = byId("historySection");
   const historyList = byId("historyList");
   const historyCount = byId("historyCount");
+  const historyScopeBadge = byId("historyScopeBadge");
   const historyAutoBadge = byId("historyAutoBadge");
   const historySearch = byId("historySearch");
   const historyModeFilter = byId("historyModeFilter");
   const historyFilter = byId("historyFilter");
   const historyImportStatus = byId("historyImportStatus");
   const importFileInput = byId("importFileInput");
+  const scopeThisBtn = byId("historyScopeThisBtn");
+  const scopeAllBtn = byId("historyScopeAllBtn");
+  const scopePinnedBtn = byId("historyScopePinnedBtn");
+
+  // Default to tool-scoped history ("current" = This tool)
+  if (historyModeFilter) historyModeFilter.value = "current";
 
   function syncHistoryModeBadge() {
     if (!historyAutoBadge) return;
@@ -316,15 +441,70 @@ async function boot() {
     historyAutoBadge.classList.toggle("is-auto", isAuto);
   }
 
+  function syncHistoryScopeButtons() {
+    const scope = historyModeFilter?.value || "current";
+    if (scopeThisBtn) {
+      const on = scope === "current";
+      scopeThisBtn.classList.toggle("active", on);
+      scopeThisBtn.setAttribute("aria-pressed", String(on));
+    }
+    if (scopeAllBtn) {
+      const on = scope === "all";
+      scopeAllBtn.classList.toggle("active", on);
+      scopeAllBtn.setAttribute("aria-pressed", String(on));
+    }
+    if (scopePinnedBtn) {
+      const on = scope === "pinned";
+      scopePinnedBtn.classList.toggle("active", on);
+      scopePinnedBtn.setAttribute("aria-pressed", String(on));
+    }
+    if (historyScopeBadge) {
+      if (scope === "current") {
+        historyScopeBadge.textContent = t(TOOL_LABEL_KEYS[activeTool] || "tool.date");
+      } else if (scope === "all") {
+        historyScopeBadge.textContent = t("history.scopeAllTools");
+      } else if (scope === "pinned") {
+        historyScopeBadge.textContent = t("history.scopePinned");
+      } else {
+        historyScopeBadge.textContent = t(TOOL_LABEL_KEYS[scope] || "tool.date");
+      }
+    }
+  }
+
+  function setHistoryScope(nextScope) {
+    if (!historyModeFilter) return;
+    historyModeFilter.value = nextScope;
+    historyVisibleLimit = HISTORY_PAGE_SIZE;
+    syncHistoryScopeButtons();
+    syncHistoryFilterOptions();
+    renderHistory();
+  }
+
+  scopeThisBtn?.addEventListener("click", () => setHistoryScope("current"));
+  scopeAllBtn?.addEventListener("click", () => setHistoryScope("all"));
+  scopePinnedBtn?.addEventListener("click", () => setHistoryScope("pinned"));
+
   function syncHistoryFilterOptions() {
-    const scope = historyModeFilter?.value || "all";
+    const rawScope = historyModeFilter?.value || "current";
+    const effectiveScope = rawScope === "current" ? activeTool : rawScope;
     const opts = [el("option", { value: "all", text: t("label.allCalculators") })];
-    const items =
-      scope === "date"
-        ? DATE_NAV
-        : scope === "percent"
-          ? PERCENT_NAV
-          : [...DATE_NAV.filter((x) => x.calc !== "history"), ...PERCENT_NAV];
+    let items = [];
+    if (effectiveScope === "date") {
+      items = DATE_NAV;
+    } else if (effectiveScope === "percent") {
+      items = PERCENT_NAV;
+    } else if (effectiveScope === "standard") {
+      items = [{ calc: "standard", key: "tool.standard" }];
+    } else if (effectiveScope === "scientific") {
+      items = [{ calc: "scientific", key: "tool.scientific" }];
+    } else {
+      items = [
+        { calc: "standard", key: "tool.standard" },
+        { calc: "scientific", key: "tool.scientific" },
+        ...DATE_NAV.filter((x) => x.calc !== "history"),
+        ...PERCENT_NAV.filter((x) => x.calc !== "history"),
+      ];
+    }
     for (const item of items) {
       if (item.calc === "history") continue;
       opts.push(el("option", { value: item.calc, text: t(item.key) }));
@@ -366,7 +546,10 @@ async function boot() {
 
   function renderWorkingPanel(entry) {
     const ref = entry.ref && typeof entry.ref === "object" ? entry.ref : null;
-    const lines = Array.isArray(ref?.traceLines) && ref.traceLines.length > 0 ? ref.traceLines : [entry.expression + " → " + entry.result];
+    const lines =
+      Array.isArray(ref?.traceLines) && ref.traceLines.length > 0
+        ? ref.traceLines
+        : [entry.expression + " → " + entry.result];
     const listItems = lines.map((line) => el("li", { className: "num-ltr", text: String(line) }));
     const metaNodes = [];
     if (ref?.clockAnchor) {
@@ -401,9 +584,12 @@ async function boot() {
   }
 
   function renderHistory() {
-    const modeFilter = historyModeFilter?.value || "all";
+    const rawModeFilter = historyModeFilter?.value || "current";
+    const modeFilter = rawModeFilter === "current" ? activeTool : rawModeFilter;
     const calcFilter = historyFilter.value || "all";
     const query = (historySearch?.value || "").trim().toLowerCase();
+
+    syncHistoryScopeButtons();
 
     let protectedTotal = 0;
     let unprotectedTotal = 0;
@@ -412,9 +598,11 @@ async function boot() {
       if (isProtectedEntry(e)) protectedTotal += 1;
       else unprotectedTotal += 1;
 
-      if (modeFilter === "date" && e.tool !== "date") continue;
-      if (modeFilter === "percent" && e.tool !== "percent") continue;
-      if (modeFilter === "pinned" && !isProtectedEntry(e)) continue;
+      if (modeFilter === "pinned") {
+        if (!isProtectedEntry(e)) continue;
+      } else if (modeFilter !== "all") {
+        if (e.tool !== modeFilter) continue;
+      }
       if (calcFilter !== "all" && e.calculator !== calcFilter) continue;
       if (query) {
         const hay =
@@ -504,10 +692,11 @@ async function boot() {
         }
         const cardKey = entry.tool + ":" + entry.calculator;
         pendingParentByCard.set(cardKey, entry);
-        const cardId =
-          entry.tool === "date"
-            ? await dateTool.restoreEntry(entry)
-            : await percentTool.restoreEntry(entry);
+        let cardId = null;
+        if (entry.tool === "date") cardId = await dateTool.restoreEntry(entry);
+        else if (entry.tool === "percent") cardId = await percentTool.restoreEntry(entry);
+        else if (entry.tool === "standard") cardId = await standardTool.restoreEntry(entry);
+        else if (entry.tool === "scientific") cardId = await scientificTool.restoreEntry(entry);
         if (cardId) {
           setCardLineageIndicator(cardId, entry);
           const card = byId(cardId);
@@ -573,14 +762,12 @@ async function boot() {
         expandedWorkingIds.delete(entry.id);
         await deleteHistoryEntry(entry.id);
         renderHistory();
+        notifyHistorySync();
         showUndoToast({
           kind: "delete",
           entries: [entry],
           notes: notesSnap,
-          label:
-            notesSnap.length > 0
-              ? t("undo.deletedWithNote")
-              : t("undo.deletedEntry"),
+          label: notesSnap.length > 0 ? t("undo.deletedWithNote") : t("undo.deletedEntry"),
         });
       });
 
@@ -673,7 +860,17 @@ async function boot() {
     historyList.replaceChildren(...rows);
   }
 
-  async function recordHistory({ tool, calculator, expression, result, inputs, ref = null, mark = null, savedBy = "manual" }) {
+  async function recordHistory({
+    tool,
+    calculator,
+    expression,
+    result,
+    inputs,
+    ref = null,
+    mark = null,
+    savedBy = "manual",
+    surface = isMiniMode ? "mini" : "main",
+  }) {
     if (getStoreStatus("history").readOnly) return null;
     const t0 = performance.now();
     const cardKey = tool + ":" + calculator;
@@ -689,7 +886,7 @@ async function boot() {
       pinned: false,
       mark: mark || null,
       savedBy: savedBy === "auto" ? "auto" : "manual",
-      surface: "main",
+      surface: surface === "mini" ? "mini" : "main",
       parentId: parentEntry ? parentEntry.id : null,
       note: null,
       ref: ref || null,
@@ -725,6 +922,7 @@ async function boot() {
       await deleteHistoryEntriesBatch(capped.evictedIds);
     }
     renderHistory();
+    notifyHistorySync();
 
     const elapsedMs = Math.round((performance.now() - t0) * 100) / 100;
     if (historySection) {
@@ -758,6 +956,7 @@ async function boot() {
   });
   historyModeFilter?.addEventListener("change", () => {
     historyVisibleLimit = HISTORY_PAGE_SIZE;
+    syncHistoryScopeButtons();
     syncHistoryFilterOptions();
     renderHistory();
   });
@@ -783,7 +982,7 @@ async function boot() {
   async function handleExportJson() {
     const notesMap = await loadAllNotesMap();
     const bundle = buildExportBundle({
-      appVersion: meta?.app || "1.1.0",
+      appVersion: meta?.app || "1.2.0",
       settings,
       countdowns: countdownsDoc,
       historyEntries,
@@ -808,11 +1007,7 @@ async function boot() {
     const notesMap = await loadAllNotesMap();
     const csv = buildHistoryCsv(historyEntries, notesMap);
     const stamp = new Date().toISOString().slice(0, 10);
-    downloadTextFile(
-      "portable-calculator-history-" + stamp + ".csv",
-      csv,
-      "text/csv;charset=utf-8"
-    );
+    downloadTextFile("portable-calculator-history-" + stamp + ".csv", csv, "text/csv;charset=utf-8");
     showImportStatus(t("export.csvDone", { count: historyEntries.length }));
   }
 
@@ -837,7 +1032,6 @@ async function boot() {
       return;
     }
     const b = validated.bundle;
-    // Atomic apply after complete pre-validation
     if (b.settings && !getStoreStatus("settings").readOnly) {
       settings = b.settings;
       await saveDoc("settings", settings);
@@ -864,6 +1058,7 @@ async function boot() {
       historyEntries = capped.kept;
       await replaceAllHistoryEntries(historyEntries);
       renderHistory();
+      notifyHistorySync();
     }
     showImportStatus(
       t("import.done", {
@@ -894,18 +1089,17 @@ async function boot() {
     clearHistoryBtn.classList.remove("hidden");
     if (getStoreStatus("history").readOnly) return;
 
-    const scope = historyModeFilter?.value || "all";
+    const rawScope = historyModeFilter?.value || "current";
+    const scope = rawScope === "current" ? activeTool : rawScope;
     const toDelete = historyEntries.filter((e) => {
-      if (scope === "date") return e.tool === "date" && !e.pinned;
-      if (scope === "percent") return e.tool === "percent" && !e.pinned;
       if (scope === "pinned") return isProtectedEntry(e);
+      if (scope !== "all") return e.tool === scope && !e.pinned;
       return !e.pinned;
     });
-    // If every entry is pinned and user explicitly confirmed clear, clear matching scope completely
     const targets =
       toDelete.length > 0
         ? toDelete
-        : historyEntries.filter((e) => (scope === "date" || scope === "percent" ? e.tool === scope : true));
+        : historyEntries.filter((e) => (scope !== "all" && scope !== "pinned" ? e.tool === scope : true));
 
     if (targets.length === 0) return;
 
@@ -921,6 +1115,7 @@ async function boot() {
     historyEntries = historyEntries.filter((e) => !dropSet.has(e.id));
     await deleteHistoryEntriesBatch([...dropSet]);
     renderHistory();
+    notifyHistorySync();
 
     showUndoToast({
       kind: "clear",
@@ -930,7 +1125,7 @@ async function boot() {
     });
   });
 
-  // Card Collapse & Accessible Reorder per Tool
+  // Card Collapse & Accessible Reorder per Tool (Date & Percentage)
   function applyCardLayout(tool) {
     const container = byId(tool === "date" ? "dateCardsContainer" : "percentCardsContainer");
     if (!container) return;
@@ -994,7 +1189,7 @@ async function boot() {
         if (delta < 0) container.insertBefore(card, siblings[targetIdx]);
         else container.insertBefore(card, siblings[targetIdx].nextSibling);
         await saveCardLayout(tool);
-        renderQuickNav();
+        renderNavigation();
         const title = card.querySelector(".section-title")?.textContent || card.dataset.calc;
         if (liveStatus) liveStatus.textContent = t("status.cardMoved", { card: title });
       }
@@ -1030,69 +1225,185 @@ async function boot() {
     });
   }
 
-  // Quick-jump bar synced to active tool and card order
-  function renderQuickNav() {
+  function updateRailMemoryStat() {
+    const stat = byId("railMemoryStat");
+    if (stat) {
+      const count = Array.isArray(sharedMemoryBank?.slots) ? sharedMemoryBank.slots.length : 0;
+      stat.textContent = t("rail.memorySlots", { count });
+    }
+  }
+
+  // Sync both the Desktop Left Notebook Rail AND the Mobile/Tablet Horizontal Quick-Jump Bar
+  function renderNavigation() {
     const nav = byId("quickNav");
-    const defs = activeTool === "date" ? DATE_NAV : PERCENT_NAV;
-    const container = byId(activeTool === "date" ? "dateCardsContainer" : "percentCardsContainer");
-    const domOrder = [...container.querySelectorAll(".calc-section")].map((c) => c.dataset.calc);
-    const sorted = [...defs].sort((a, b) => {
-      if (a.calc === "history") return 1;
-      if (b.calc === "history") return -1;
-      return domOrder.indexOf(a.calc) - domOrder.indexOf(b.calc);
-    });
-    const links = sorted.map((item) => {
-      const link = el("a", {
-        className: "quick-link",
-        href: item.href,
-        text: t(item.key),
-        dataset: { calc: item.calc },
+    const railList = byId("railNavList");
+    const railCdBlock = byId("railCountdownsBlock");
+    const railMemBlock = byId("railMemoryBlock");
+
+    let defs = DATE_NAV;
+    if (activeTool === "percent") defs = PERCENT_NAV;
+    else if (activeTool === "standard") defs = STANDARD_NAV;
+    else if (activeTool === "scientific") defs = SCIENTIFIC_NAV;
+
+    let sorted = [...defs];
+    if (activeTool === "date" || activeTool === "percent") {
+      const container = byId(activeTool === "date" ? "dateCardsContainer" : "percentCardsContainer");
+      const domOrder = [...container.querySelectorAll(".calc-section")].map((c) => c.dataset.calc);
+      sorted.sort((a, b) => {
+        if (a.calc === "history") return 1;
+        if (b.calc === "history") return -1;
+        return domOrder.indexOf(a.calc) - domOrder.indexOf(b.calc);
       });
-      link.addEventListener("click", () => {
-        if (item.calc !== "history") {
-          const targetCard = byId("card-" + item.calc);
-          if (targetCard && targetCard.classList.contains("card-collapsed")) {
-            targetCard.classList.remove("card-collapsed");
-            const btn = targetCard.querySelector(".collapse-btn");
-            if (btn) {
-              btn.setAttribute("aria-expanded", "true");
-              btn.textContent = t("action.collapse");
-            }
-            saveCardLayout(activeTool);
+    }
+
+    function expandIfCollapsed(item) {
+      if (item.calc !== "history" && (activeTool === "date" || activeTool === "percent")) {
+        const targetCard = byId("card-" + item.calc);
+        if (targetCard && targetCard.classList.contains("card-collapsed")) {
+          targetCard.classList.remove("card-collapsed");
+          const btn = targetCard.querySelector(".collapse-btn");
+          if (btn) {
+            btn.setAttribute("aria-expanded", "true");
+            btn.textContent = t("action.collapse");
           }
+          saveCardLayout(activeTool);
         }
+      }
+    }
+
+    if (nav) {
+      const links = sorted.map((item) => {
+        const link = el("a", {
+          className: "quick-link",
+          href: item.href,
+          text: t(item.key),
+          dataset: { calc: item.calc },
+        });
+        link.addEventListener("click", () => expandIfCollapsed(item));
+        return link;
       });
-      return link;
-    });
-    nav.replaceChildren(...links);
+      nav.replaceChildren(...links);
+    }
+
+    if (railList) {
+      const railItems = sorted.map((item) => {
+        const dot = el("span", {
+          className: item.dot ? "rail-dot " + item.dot : "rail-dot",
+          attrs: { "aria-hidden": "true" },
+        });
+        const a = el("a", { className: "rail-nav-link", href: item.href, dataset: { calc: item.calc } }, [
+          dot,
+          el("span", { text: t(item.key) }),
+        ]);
+        a.addEventListener("click", () => expandIfCollapsed(item));
+        return el("li", {}, [a]);
+      });
+      railList.replaceChildren(...railItems);
+    }
+
+    railCdBlock?.classList.toggle("hidden", activeTool !== "date");
+    railMemBlock?.classList.toggle("hidden", activeTool !== "standard" && activeTool !== "scientific");
+    updateRailMemoryStat();
   }
 
   function setActiveTool(nextTool, persist = true) {
-    activeTool = nextTool === "percent" ? "percent" : "date";
-    const dateView = byId("tool-date");
-    const percentView = byId("tool-percent");
-    const dateTab = byId("tabDateBtn");
-    const percentTab = byId("tabPercentBtn");
+    const normalized = VALID_TOOLS.has(nextTool) ? nextTool : "date";
+    activeTool = isMiniMode && normalized !== "standard" && normalized !== "scientific" ? "standard" : normalized;
 
-    dateView.classList.toggle("hidden", activeTool !== "date");
-    percentView.classList.toggle("hidden", activeTool !== "percent");
-    dateTab.classList.toggle("active", activeTool === "date");
-    dateTab.setAttribute("aria-selected", String(activeTool === "date"));
-    percentTab.classList.toggle("active", activeTool === "percent");
-    percentTab.setAttribute("aria-selected", String(activeTool === "percent"));
+    const views = {
+      standard: [byId("tool-standard"), byId("tabStandardBtn")],
+      scientific: [byId("tool-scientific"), byId("tabScientificBtn")],
+      date: [byId("tool-date"), byId("tabDateBtn")],
+      percent: [byId("tool-percent"), byId("tabPercentBtn")],
+    };
 
-    renderQuickNav();
+    for (const [key, [viewEl, tabEl]] of Object.entries(views)) {
+      const active = key === activeTool;
+      viewEl?.classList.toggle("hidden", !active);
+      tabEl?.classList.toggle("active", active);
+      tabEl?.setAttribute("aria-selected", String(active));
+    }
+
+    const miniStdBtn = byId("miniTabStandardBtn");
+    const miniSciBtn = byId("miniTabScientificBtn");
+    miniStdBtn?.classList.toggle("active", activeTool === "standard");
+    miniStdBtn?.setAttribute("aria-selected", String(activeTool === "standard"));
+    miniSciBtn?.classList.toggle("active", activeTool === "scientific");
+    miniSciBtn?.setAttribute("aria-selected", String(activeTool === "scientific"));
+
+    renderNavigation();
     syncHistoryFilterOptions();
     renderHistory();
 
-    if (persist) {
+    if (persist && !isMiniMode) {
       state.lastRoute = activeTool;
       saveDoc("state", state);
     }
   }
 
-  byId("tabDateBtn").addEventListener("click", () => setActiveTool("date"));
-  byId("tabPercentBtn").addEventListener("click", () => setActiveTool("percent"));
+  // Mini Pop-Out Launcher (Tauri native window OR Web popup window)
+  async function launchMiniPopout() {
+    const invoke = window.__TAURI__?.core?.invoke;
+    if (typeof invoke === "function") {
+      try {
+        await invoke("open_mini_window");
+      } catch {
+        // non-fatal
+      }
+      return;
+    }
+    const url = new URL("./index.html?mini=1", window.location.href).href;
+    window.open(url, "pcalc-mini", "width=400,height=620,resizable=yes,scrollbars=yes");
+  }
+
+  byId("miniPopoutBtn")?.addEventListener("click", launchMiniPopout);
+  byId("miniTabStandardBtn")?.addEventListener("click", () => setActiveTool("standard", false));
+  byId("miniTabScientificBtn")?.addEventListener("click", () => setActiveTool("scientific", false));
+
+  const miniPinBtn = byId("miniPinBtn");
+  function syncMiniPinBtn() {
+    if (!miniPinBtn) return;
+    if (!window.__TAURI__) {
+      miniPinBtn.classList.add("hidden");
+      return;
+    }
+    miniPinBtn.classList.toggle("is-pinned", miniPinned);
+    miniPinBtn.setAttribute("aria-pressed", String(miniPinned));
+  }
+  syncMiniPinBtn();
+
+  miniPinBtn?.addEventListener("click", async () => {
+    const invoke = window.__TAURI__?.core?.invoke;
+    if (typeof invoke !== "function") return;
+    try {
+      miniPinned = Boolean(await invoke("set_always_on_top", { onTop: !miniPinned }));
+      syncMiniPinBtn();
+    } catch {
+      // ignore
+    }
+  });
+
+  byId("miniFullAppBtn")?.addEventListener("click", async () => {
+    const invoke = window.__TAURI__?.core?.invoke;
+    if (typeof invoke === "function") {
+      try {
+        await invoke("open_main_window");
+      } catch {
+        // ignore
+      }
+      return;
+    }
+    if (window.opener && !window.opener.closed) {
+      window.opener.focus();
+    } else {
+      window.location.href = "./index.html";
+    }
+  });
+
+  byId("tabStandardBtn")?.addEventListener("click", () => setActiveTool("standard"));
+  byId("tabScientificBtn")?.addEventListener("click", () => setActiveTool("scientific"));
+  byId("tabDateBtn")?.addEventListener("click", () => setActiveTool("date"));
+  byId("tabPercentBtn")?.addEventListener("click", () => setActiveTool("percent"));
 
   // Unified Shortcut Registry (single source of truth for bindings + cheat-sheet modal)
   const shortcuts = createShortcutRegistry();
@@ -1105,7 +1416,11 @@ async function boot() {
       settings = next;
       await saveDoc("settings", settings);
       syncHistoryModeBadge();
-      if (prevRetention !== settings.historyRetentionDays && settings.historyRetentionDays && !getStoreStatus("history").readOnly) {
+      if (
+        prevRetention !== settings.historyRetentionDays &&
+        settings.historyRetentionDays &&
+        !getStoreStatus("history").readOnly
+      ) {
         const pruned = pruneHistoryByRetention(historyEntries, settings.historyRetentionDays);
         if (pruned.prunedIds.length > 0) {
           historyEntries = pruned.kept;
@@ -1120,7 +1435,7 @@ async function boot() {
       await saveDoc("settings", settings);
       applyCardLayout("date");
       applyCardLayout("percent");
-      renderQuickNav();
+      renderNavigation();
     },
     getShortcutBindings: () => shortcuts.listBindings(),
     onExportJson: handleExportJson,
@@ -1128,7 +1443,7 @@ async function boot() {
     onTriggerImport: triggerImportJson,
   });
 
-  // Register all conflict-free shortcuts
+  // Register conflict-free shortcuts (1/2/3/4 defer to digits when Standard pad is active; Alt+1..4 always switch!)
   shortcuts.register({
     id: "shortcuts-help",
     chords: ["?", "f1"],
@@ -1141,22 +1456,68 @@ async function boot() {
     },
   });
   shortcuts.register({
+    id: "tool-standard",
+    chords: ["1", "alt+1"],
+    displayKeys: ["1", "Alt+1"],
+    labelKey: "shortcut.switchStandard",
+    category: "navigation",
+    allowInInput: false,
+    handler: (ev) => {
+      if (activeTool === "standard" && !ev.altKey) return false;
+      setActiveTool("standard");
+      return true;
+    },
+  });
+  shortcuts.register({
+    id: "tool-scientific",
+    chords: ["2", "alt+2"],
+    displayKeys: ["2", "Alt+2"],
+    labelKey: "shortcut.switchScientific",
+    category: "navigation",
+    allowInInput: false,
+    handler: (ev) => {
+      if (activeTool === "standard" && !ev.altKey) return false;
+      setActiveTool("scientific");
+      return true;
+    },
+  });
+  shortcuts.register({
     id: "tool-date",
-    chords: "1",
-    displayKeys: ["1"],
+    chords: ["3", "alt+3"],
+    displayKeys: ["3", "Alt+3"],
     labelKey: "shortcut.switchDate",
     category: "navigation",
     allowInInput: false,
-    handler: () => setActiveTool("date"),
+    handler: (ev) => {
+      if (activeTool === "standard" && !ev.altKey) return false;
+      setActiveTool("date");
+      return true;
+    },
   });
   shortcuts.register({
     id: "tool-percent",
-    chords: "2",
-    displayKeys: ["2"],
+    chords: ["4", "alt+4"],
+    displayKeys: ["4", "Alt+4"],
     labelKey: "shortcut.switchPercent",
     category: "navigation",
     allowInInput: false,
-    handler: () => setActiveTool("percent"),
+    handler: (ev) => {
+      if (activeTool === "standard" && !ev.altKey) return false;
+      setActiveTool("percent");
+      return true;
+    },
+  });
+  shortcuts.register({
+    id: "open-mini",
+    chords: "mod+shift+m",
+    displayKeys: ["Ctrl+Shift+M"],
+    labelKey: "shortcut.openMini",
+    category: "navigation",
+    allowInInput: true,
+    handler: () => {
+      launchMiniPopout();
+      return true;
+    },
   });
   shortcuts.register({
     id: "jump-history",
@@ -1212,6 +1573,26 @@ async function boot() {
   });
   shortcuts.attach(document);
 
+  let standardTool = null;
+  let scientificTool = null;
+
+  function setSharedMemoryBank(nextBank) {
+    if (nextBank && Array.isArray(nextBank.slots)) {
+      sharedMemoryBank = { slots: nextBank.slots.map((s) => ({ ...s })) };
+    } else {
+      sharedMemoryBank = { slots: [] };
+    }
+    standardTool?.onMemoryUpdated();
+    scientificTool?.onMemoryUpdated();
+    updateRailMemoryStat();
+  }
+
+  const percentTool = initPercentTool({
+    recordHistory,
+    scheduleAutoSave,
+    cancelAutoSave,
+  });
+
   const dateTool = initDateTool({
     getSettings: () => settings,
     getCountdowns: () => countdownsDoc,
@@ -1226,14 +1607,41 @@ async function boot() {
     openNoteEditor: noteModal.openNoteEditor,
   });
 
-  const percentTool = initPercentTool({
+  standardTool = initStandardTool({
+    getMemoryBank: () => sharedMemoryBank,
+    setMemoryBank: setSharedMemoryBank,
     recordHistory,
-    scheduleAutoSave,
-    cancelAutoSave,
+    isToolActive: () => activeTool === "standard",
+    handoffToPercent: async (val) => {
+      setActiveTool("percent");
+      await percentTool.acceptHandoffValue(val);
+    },
+    handoffToScientific: async (val) => {
+      setActiveTool("scientific");
+      await scientificTool.insertValue(val);
+    },
+    surface: isMiniMode ? "mini" : "main",
+  });
+
+  scientificTool = initScientificTool({
+    getMemoryBank: () => sharedMemoryBank,
+    setMemoryBank: setSharedMemoryBank,
+    recordHistory,
+    handoffToPercent: async (val) => {
+      setActiveTool("percent");
+      await percentTool.acceptHandoffValue(val);
+    },
+    handoffToStandard: async (val) => {
+      setActiveTool("standard");
+      await standardTool.setInitialValue(val);
+    },
+    surface: isMiniMode ? "mini" : "main",
   });
 
   byId("clearAllBtn").addEventListener("click", () => {
-    if (activeTool === "date") dateTool.clearAll();
+    if (activeTool === "standard") standardTool.clearAll();
+    else if (activeTool === "scientific") scientificTool.clearAll();
+    else if (activeTool === "date") dateTool.clearAll();
     else percentTool.clearAll();
   });
 

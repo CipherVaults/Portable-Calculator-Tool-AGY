@@ -1,21 +1,24 @@
 # Portable Calculator Tool (Antigravity Edition)
 
-**v1.0.0** — Offline dark-terminal Date & Percentage Calculator for Windows, Linux, and mobile/web PWA, powered by a single pure Rust calculation engine and raw-ABI WebAssembly.
+**v1.2.0** — Offline dark-terminal **Standard**, **Scientific**, **Date**, and **Percentage** Calculator for Windows, Linux, and mobile/web PWA, powered by a single deterministic 34-digit Rust calculation engine and raw-ABI WebAssembly, with a compact **Mini Pop-Out** window and optional Windows Calculator key (`AppKey 18`) binding.
 
 ## Features
 
-- **100% Offline & Private:** Zero telemetry, zero network calls, strict CSP (`connect-src 'none'` on desktop and single-file HTML; SHA-256 hashed Service Worker for PWA), and least-privilege Tauri v2 capabilities (`permissions: []`).
-- **Date Calculator (6 cards, `date-core` `1.0.0`):**
-  - **Countdown:** Live 1-second timer, multiple saved countdowns, quick pills (`new year`, `+30d`, `+100d`), and interactive 42-cell mini calendar above the fold.
-  - **Date Difference:** Exact years/months/days breakdown plus totals in days, weeks, hours, minutes, and seconds.
-  - **Add / Subtract:** Calendar and business-day arithmetic with month-end clamping (`Jan 31 + 1 month = Feb 28/29`).
-  - **Business Days:** Custom weekends, US/UK/Egypt holiday presets, Hijri offset adjustment, custom holidays, interactive range picker mini calendar, and holiday hit list.
-  - **Age:** Exact age, lifetime totals, Feb 29 birthday rule (`Feb 28` / `Mar 1`), and next birthday countdown.
-  - **Date Info:** Weekday, ISO week, day of year, quarter, leap year, Unix timestamp, Julian day number, and interactive mini calendar.
+- **100% Offline & Private:** Zero telemetry, zero network calls, zero-fetch static i18n (`web/src/i18n-en.js`), strict CSP (`connect-src 'none'` on desktop and single-file HTML; SHA-256 hashed Service Worker for PWA), and least-privilege Tauri v2 capabilities (`permissions: []`).
+- **Standard Calculator (`calc-num` + `calc-core` `1.0.0`):**
+  - 34-digit IEEE-754 decimal precision (`±9999` exponent range), Windows Calculator `%` semantics, immediate execution, repeat `=`, unary ops (`1/x`, `x²`, `√x`, `±`), shared 20-slot Memory Bank (`MC`/`MR`/`M+`/`M-`/`MS`/`M▾`), recessed `LIVE FORMULA` trace, and typed handoff (`→ Percentage`, `→ Scientific`).
+- **Scientific Calculator (`calc-num` + `calc-core` `1.0.0`):**
+  - Full operator precedence, right-associative `^`, implicit multiplication (`2pi`, `3(4+5)`), `DEG | RAD | GRAD` exact special-angle reduction, `2nd` inverse/hyperbolic/exp keypad, inline byte-span syntax/domain errors, `Ans`, shared 20-slot Memory Bank, and typed handoff (`→ Percentage`, `→ Standard`).
+- **Mini Calculator Pop-Out & Windows AppKey 18:**
+  - Compact Mini window (`Mini ↗`, `Ctrl+Shift+M`, or `--mini` CLI flag) with `Standard | Scientific` switcher, desktop `Pin on top`, single-instance focus routing, live history sync, and optional Windows Calculator hardware key (`AppKey 18`) binding with automatic prior-handler backup & restore.
+- **Spacious Notebook-Inspired Desktop Layout & Date Calculator (6 cards, `date-core` `1.0.0`):**
+  - Sticky left notebook sidebar rail (`>= 1100px`, collapsing smoothly on phones with zero horizontal overflow) showing color-coded sections and Saved Countdowns.
+  - **Countdown:** Clear `From: Now (live local clock)` → `Target / Finish date` flow, 8 WCAG AA-safe named marks, plain-English actions (`+ New`, `Duplicate`, `Attach Note`, `Delete`), quick pills (`new year`, `+30d`, `+100d`), and 42-cell mini calendar above the fold at `1280×800`.
+  - **Date Difference**, **Add / Subtract**, **Business Days** (US/UK/Egypt/custom holidays + range calendar), **Age**, and **Date Info**.
 - **Percentage Calculator (8 cards, `percent-core` `2.3.0`):**
-  - **Percentage Change**, **X Is What % of Y**, **X% of Y**, **Discount**, **Reverse % (Original Value)**, **Markup & Profit Margin**, **Tax / VAT** (`add` / `extract`), and **Tip & Bill Split** (with `10%` / `15%` / `18%` / `20%` presets).
-- **Single Deterministic Engine:** Native desktop IPC and Web Worker raw-ABI WASM (`pc_abi`, `pc_in`, `pc_call`, `pc_out` — zero `wasm-bindgen`) share 100% byte-identical outputs across `UTC`, `America/New_York`, and `Africa/Cairo`.
-- **Hardened Local Storage (`pcalc-store`):** Cross-platform atomic writes, exclusive `docs.lock`, symlink refusal, `schemaVersion`-first read-only protection for newer files, and clock-setback-safe backups.
+  - **Percentage Change**, **X Is What % of Y**, **X% of Y**, **Discount**, **Reverse % (Original Value)**, **Markup & Profit Margin**, **Tax / VAT** (`add` / `extract`), and **Tip & Bill Split** (with `10%`/`15%`/`18%`/`20%` presets).
+- **Tool-Scoped History, Notes & Hardened Storage (`pcalc-store` + IndexedDB v2):**
+  - Defaults to **`This tool`** with segmented **`This tool | All tools | Pinned`** toggle, 2,000 standard + 2,000 protected caps, sub-50ms incremental writes, Show Working, Two-Store Undo, separate 6 MiB-guarded Notes, JSON bundle Export/Import, and formula-injection-safe CSV export.
 
 ## Downloads & Web App
 
@@ -24,7 +27,7 @@
 
 ## Building & Verifying Locally
 
-Requires Rust (`rust-toolchain.toml` + `wasm32-unknown-unknown` target) and Node.js 20+. On Windows, run Cargo/Tauri commands from PowerShell.
+Requires Rust (`rust-toolchain.toml` + `wasm32-unknown-unknown` target), Node.js 20+, and Python 3 (for the 60-digit oracle and icon generator). On Windows, run Cargo/Tauri commands from PowerShell.
 
 ```powershell
 # 1. Build deterministic raw-ABI WASM & dual web bundles (PWA + single-file HTML)
@@ -38,18 +41,21 @@ node scripts/check-unsafe.mjs
 node scripts/check-unicode.mjs
 node scripts/check-versions.mjs
 
-# 3. Run Rust formatting, clippy (native + wasm32), workspace tests, and golden parity
+# 3. Run Rust formatting, clippy (native + wasm32), workspace tests, golden & 60-digit oracle
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo clippy -p date-core -p percent-core -p pcalc-api -p pcalc-wasm --target wasm32-unknown-unknown --locked -- -D warnings
+cargo clippy -p calc-num -p calc-core -p date-core -p percent-core -p pcalc-api -p pcalc-wasm --target wasm32-unknown-unknown --locked -- -D warnings
 cargo test --workspace --locked
 cargo run -p date-core --example gen_golden --locked -- --check
+python scripts/check-calc-oracle.py
 node scripts/check-wasm.mjs
 
-# 4. Run real Tauri window smoke test, CDP browser boot, and visual QA
+# 4. Run real Tauri smoke test, CDP browser boot (incl. connect-src 'none'), safety-eval, Web & Desktop .exe visual QA
 cargo run -p portable-calculator-tool --locked -- --smoke-test
 node scripts/browser-boot.mjs
+node scripts/safety-eval.mjs
 node scripts/visual-qa.mjs
+powershell -ExecutionPolicy Bypass -File scripts/desktop-visual-qa.ps1
 ```
 
 To preview the built PWA locally on loopback (`127.0.0.1`):
@@ -60,7 +66,7 @@ node scripts/serve-web.mjs 4173
 
 ## Branching & Governance
 
-Active development takes place on `dev`. Releases are promoted to `main` via verified pull requests and tagged (`v1.0.0`). See `Documentation/` for AI PBS v1.1 architecture, roadmap, security dossier, and verification records.
+Active development takes place on `dev`. Releases are promoted to `main` via verified pull requests and tagged (`v1.2.0`). See `Documentation/` for AI PBS v1.1 architecture, roadmap, security dossier, and verification records.
 
 ## License
 

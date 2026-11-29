@@ -1,22 +1,86 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![forbid(unsafe_code)]
 
+mod appkey;
 mod commands;
 
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use commands::{
-    engine_call, is_smoke_test, note_delete, note_list, note_load, note_save, report_smoke_result,
+    appkey_set_enabled, appkey_status, engine_call, get_launch_config, is_smoke_test, note_delete,
+    note_list, note_load, note_save, open_main_window, open_mini_window, open_or_focus_main_window,
+    open_or_focus_mini_window, parse_valid_view, report_smoke_result, set_always_on_top,
     store_clear, store_load, store_save, store_save_if, AppState, SMOKE_SENTINEL,
 };
 use pcalc_store::DocStore;
-use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::Manager;
+
+struct CliFlags {
+    smoke_test: bool,
+    mini: bool,
+    view: Option<String>,
+    no_single_instance: bool,
+    uninstall_restore_appkey: bool,
+}
+
+fn parse_cli_flags(args: &[String]) -> CliFlags {
+    let mut flags = CliFlags {
+        smoke_test: false,
+        mini: false,
+        view: None,
+        no_single_instance: false,
+        uninstall_restore_appkey: false,
+    };
+    let mut i = 1usize;
+    while i < args.len() {
+        let arg = args[i].as_str();
+        if arg == "--smoke-test" {
+            flags.smoke_test = true;
+        } else if arg == "--mini" {
+            flags.mini = true;
+        } else if arg == "--no-single-instance" {
+            flags.no_single_instance = true;
+        } else if arg == "--uninstall-restore-appkey" {
+            flags.uninstall_restore_appkey = true;
+        } else if let Some(val) = arg.strip_prefix("--view=") {
+            flags.view = parse_valid_view(val);
+        } else if arg == "--view" && i + 1 < args.len() {
+            flags.view = parse_valid_view(&args[i + 1]);
+            i += 1;
+        }
+        i += 1;
+    }
+    flags
+}
 
 fn main() {
-    let smoke_test = std::env::args().any(|arg| arg == "--smoke-test");
+    let raw_args: Vec<String> = std::env::args().collect();
+    let flags = parse_cli_flags(&raw_args);
 
-    tauri::Builder::default()
+    if flags.uninstall_restore_appkey {
+        let _ = appkey::set_enabled(false);
+        return;
+    }
+
+    let smoke_test = flags.smoke_test;
+    let start_mini = flags.mini && !smoke_test;
+    let initial_view = flags.view.clone();
+
+    let mut builder = tauri::Builder::default();
+
+    if !smoke_test && !flags.no_single_instance {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            let second = parse_cli_flags(&argv);
+            if second.mini {
+                let _ = open_or_focus_mini_window(app);
+            } else {
+                let _ = open_or_focus_main_window(app, false);
+            }
+        }));
+    }
+
+    builder
         .setup(move |app| {
             let store = if smoke_test {
                 DocStore::memory()
@@ -28,22 +92,15 @@ fn main() {
                 DocStore::in_dir(data_dir)
             };
 
-            let state = AppState::new(store, smoke_test);
+            let state = AppState::new(store, smoke_test, initial_view.clone());
             let reported = state.smoke_reported.clone();
             app.manage(state);
 
-            let title = if smoke_test {
-                format!("Portable Calculator Tool ({SMOKE_SENTINEL})")
+            if start_mini {
+                open_or_focus_mini_window(app.handle())?;
             } else {
-                "Portable Calculator Tool".to_string()
-            };
-
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title(title)
-                .inner_size(1120.0, 860.0)
-                .min_inner_size(360.0, 560.0)
-                .visible(!smoke_test)
-                .build()?;
+                open_or_focus_main_window(app.handle(), smoke_test)?;
+            }
 
             if smoke_test {
                 let handle = app.handle().clone();
@@ -60,6 +117,12 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             engine_call,
+            get_launch_config,
+            open_mini_window,
+            open_main_window,
+            set_always_on_top,
+            appkey_status,
+            appkey_set_enabled,
             store_load,
             store_save,
             store_save_if,

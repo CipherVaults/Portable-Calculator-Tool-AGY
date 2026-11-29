@@ -170,6 +170,17 @@ export function initDateTool({
   const cdLiveResult = byId("cdLiveResult");
   const cdResult = byId("cdResult");
   const cdCopyStepsBtn = byId("copyStepsCdBtn");
+  const cdFromNowClock = byId("cdFromNowClock");
+  const railCountdownsList = byId("railCountdownsList");
+  const railNewCountdownBtn = byId("railNewCountdownBtn");
+
+  function updateFromNowClock() {
+    if (!cdFromNowClock) return;
+    const now = getLocalNowMoment();
+    cdFromNowClock.textContent = t("date.countdown.fromNow") + " · " + now.date + " " + now.time;
+  }
+  updateFromNowClock();
+  window.setInterval(updateFromNowClock, 1000);
 
   function populateMarkSelect() {
     if (!cdMarkSelect) return;
@@ -287,7 +298,53 @@ export function initDateTool({
     if (cdDupBtn) cdDupBtn.disabled = !hasItems;
     if (cdNoteBtn) cdNoteBtn.disabled = !hasItems;
     syncActiveCountdownBadge();
+    renderRailCountdowns(items);
   }
+
+  function renderRailCountdowns(items) {
+    if (!railCountdownsList) return;
+    if (!items || items.length === 0) {
+      railCountdownsList.replaceChildren(
+        el("div", { className: "rail-cd-empty", text: t("rail.noSavedCountdowns") })
+      );
+      return;
+    }
+    const rows = items.map((item) => {
+      const meta = getMarkMeta(item.mark);
+      const isActive = item.id === activeCountdownId;
+      const metaParts = [
+        el("span", { className: "num-ltr", text: item.targetDate + (item.targetTime ? " " + item.targetTime : "") }),
+      ];
+      if (meta) {
+        metaParts.unshift(
+          el("span", { className: meta.className, text: meta.glyph + " " + t(meta.labelKey) })
+        );
+      }
+      const btn = el(
+        "button",
+        {
+          type: "button",
+          className: isActive ? "rail-cd-item is-active" : "rail-cd-item",
+        },
+        [
+          el("span", { className: "rail-cd-title", text: item.title }),
+          el("span", { className: "rail-cd-meta" }, metaParts),
+        ]
+      );
+      btn.addEventListener("click", () => {
+        cdSelect.value = item.id;
+        cdSelect.dispatchEvent(new Event("change", { bubbles: true }));
+        byId("card-countdown")?.scrollIntoView({ block: "nearest" });
+      });
+      return btn;
+    });
+    railCountdownsList.replaceChildren(...rows);
+  }
+
+  railNewCountdownBtn?.addEventListener("click", () => {
+    cdNewBtn?.click();
+    byId("card-countdown")?.scrollIntoView({ block: "nearest" });
+  });
 
   async function persistActiveCountdown(overrideFields = {}) {
     const targetDate = cdTarget.value.trim();
@@ -501,6 +558,7 @@ export function initDateTool({
     syncDateEmptyClass(cdTarget);
     syncDateEmptyClass(cdTime);
     syncActiveCountdownBadge();
+    renderRailCountdowns(items);
     runCountdown(false);
   });
 

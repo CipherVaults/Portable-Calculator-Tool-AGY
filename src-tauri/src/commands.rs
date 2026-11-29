@@ -1,4 +1,5 @@
-//! Thin Tauri IPC command layer exposing `pcalc-api`, `pcalc-store`, and `--smoke-test`.
+//! Thin Tauri IPC command layer exposing `pcalc-api`, `pcalc-store`, Mini pop-out,
+//! Windows AppKey 18, and `--smoke-test`.
 #![forbid(unsafe_code)]
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -7,7 +8,9 @@ use std::sync::Arc;
 use pcalc_api::store::Doc;
 use pcalc_store::{DocStore, LoadOutcome, StoreError};
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+
+use crate::appkey::{self, AppKeyStatus};
 
 /// Sentinel string identifying a Portable Calculator smoke-test run.
 pub const SMOKE_SENTINEL: &str = "portable-calc-smoke-test";
@@ -17,16 +20,26 @@ pub struct AppState {
     pub store: DocStore,
     pub smoke_test: bool,
     pub smoke_reported: Arc<AtomicBool>,
+    pub initial_view: Option<String>,
 }
 
 impl AppState {
-    pub fn new(store: DocStore, smoke_test: bool) -> Self {
+    pub fn new(store: DocStore, smoke_test: bool, initial_view: Option<String>) -> Self {
         Self {
             store,
             smoke_test,
             smoke_reported: Arc::new(AtomicBool::new(false)),
+            initial_view,
         }
     }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LaunchConfig {
+    pub mini: bool,
+    pub view: Option<String>,
+    pub always_on_top: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -67,10 +80,100 @@ impl StoreMutationOutcome {
     }
 }
 
+/// Validates an optional `--view=<tool>` argument against the closed tool list.
+pub fn parse_valid_view(raw: &str) -> Option<String> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "standard" => Some("standard".to_string()),
+        "scientific" => Some("scientific".to_string()),
+        "date" => Some("date".to_string()),
+        "percent" => Some("percent".to_string()),
+        _ => None,
+    }
+}
+
+/// Helper to create or focus the compact Mini calculator pop-out window.
+pub fn open_or_focus_mini_window(app: &AppHandle) -> Result<(), String> {
+    if let Some(win) = app.get_webview_window("mini") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+        return Ok(());
+    }
+    WebviewWindowBuilder::new(app, "mini", WebviewUrl::App("index.html".into()))
+        .title("Portable Calculator — Mini")
+        .inner_size(396.0, 610.0)
+        .min_inner_size(340.0, 500.0)
+        .resizable(true)
+        .always_on_top(true)
+        .build()
+        .map_err(|e| format!("failed to open mini window: {e}"))?;
+    Ok(())
+}
+
+/// Helper to create or focus the full desktop main window.
+pub fn open_or_focus_main_window(app: &AppHandle, smoke_test: bool) -> Result<(), String> {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+        return Ok(());
+    }
+    let title = if smoke_test {
+        format!("Portable Calculator Tool ({SMOKE_SENTINEL})")
+    } else {
+        "Portable Calculator Tool".to_string()
+    };
+    WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+        .title(title)
+        .inner_size(1280.0, 840.0)
+        .min_inner_size(360.0, 560.0)
+        .visible(!smoke_test)
+        .build()
+        .map_err(|e| format!("failed to open main window: {e}"))?;
+    Ok(())
+}
+
 /// Executes any closed-list operation in `pcalc-api`.
 #[tauri::command]
 pub fn engine_call(op: String, req: String) -> String {
     pcalc_api::call(&op, &req)
+}
+
+#[tauri::command]
+pub fn get_launch_config(window: WebviewWindow, state: State<'_, AppState>) -> LaunchConfig {
+    LaunchConfig {
+        mini: window.label() == "mini",
+        view: state.initial_view.clone(),
+        always_on_top: window.is_always_on_top().unwrap_or(false),
+    }
+}
+
+#[tauri::command]
+pub fn open_mini_window(app: AppHandle) -> Result<(), String> {
+    open_or_focus_mini_window(&app)
+}
+
+#[tauri::command]
+pub fn open_main_window(app: AppHandle) -> Result<(), String> {
+    open_or_focus_main_window(&app, false)
+}
+
+#[tauri::command]
+pub fn set_always_on_top(window: WebviewWindow, on_top: bool) -> Result<bool, String> {
+    window
+        .set_always_on_top(on_top)
+        .map_err(|e| format!("failed to set always-on-top: {e}"))?;
+    Ok(on_top)
+}
+
+#[tauri::command]
+pub fn appkey_status() -> AppKeyStatus {
+    appkey::current_status()
+}
+
+#[tauri::command]
+pub fn appkey_set_enabled(enabled: bool) -> Result<AppKeyStatus, String> {
+    appkey::set_enabled(enabled)
 }
 
 #[tauri::command]
@@ -171,7 +274,7 @@ mod tests {
     use serde_json::Value;
 
     #[test]
-    fn engine_call_dispatches_date_percent_and_meta() {
+    fn engine_call_dispatches_date_percent_calc_and_meta() {
         let meta: Value =
             serde_json::from_str(&engine_call("meta.versions".to_string(), "{}".to_string()))
                 .unwrap();
@@ -185,10 +288,26 @@ mod tests {
         .unwrap();
         assert_eq!(pct["ok"], "true");
         assert_eq!(pct["result"]["label"], "25.00% increase");
+
+        let sci: Value = serde_json::from_str(&engine_call(
+            "calc.scientific.eval".to_string(),
+            r#"{"expression":"sin(30)+cos(60)","angleUnit":"deg"}"#.to_string(),
+        ))
+        .unwrap();
+        assert_eq!(sci["ok"], "true");
+        assert_eq!(sci["result"]["value"], "1");
     }
 
     #[test]
-    fn smoke_sentinel_constant_matches_contract() {
+    fn smoke_sentinel_and_view_parser_match_contract() {
         assert_eq!(SMOKE_SENTINEL, "portable-calc-smoke-test");
+        assert_eq!(parse_valid_view("standard").as_deref(), Some("standard"));
+        assert_eq!(
+            parse_valid_view("SCIENTIFIC").as_deref(),
+            Some("scientific")
+        );
+        assert_eq!(parse_valid_view("date").as_deref(), Some("date"));
+        assert_eq!(parse_valid_view("percent").as_deref(), Some("percent"));
+        assert_eq!(parse_valid_view("../evil"), None);
     }
 }
