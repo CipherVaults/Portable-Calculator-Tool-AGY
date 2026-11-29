@@ -1,0 +1,667 @@
+//! Strict document and incremental entry validators shared by `pcalc-store` (desktop)
+//! and IndexedDB (web/mobile).
+//!
+//! Raw `schemaVersion` is always inspected FIRST: any document with
+//! `schemaVersion > CURRENT_SCHEMA_VERSION` is classified as [`Checked::Newer`]
+//! (read-only, never backed up, never cleared), even if it contains future fields.
+#![forbid(unsafe_code)]
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::{parse_strict_json, serialize_ok, ApiError, Op};
+
+/// Current supported schema version for all stored documents.
+pub const CURRENT_SCHEMA_VERSION: u64 = 1;
+
+/// Maximum length of a document/entry/countdown/note identifier.
+pub const MAX_ID_BYTES: usize = 128;
+
+/// Maximum length of a single-line note headline.
+pub const MAX_HEADLINE_BYTES: usize = 240;
+
+/// Maximum length of a stored expression or result string in a history entry.
+pub const MAX_ENTRY_TEXT_BYTES: usize = 4096;
+
+/// Maximum entries in a history document.
+pub const MAX_HISTORY_ENTRIES: usize = 10_000;
+
+/// Maximum countdown items in a countdowns document.
+pub const MAX_COUNTDOWNS: usize = 200;
+
+/// Maximum note body size (6 MiB).
+pub const MAX_NOTE_BODY_BYTES: usize = 6 * 1024 * 1024;
+
+/// Named stored documents.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Doc {
+    Settings,
+    State,
+    History,
+    Countdowns,
+    Notes,
+}
+
+impl Doc {
+    /// Canonical wire/file stem name.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Doc::Settings => "settings",
+            Doc::State => "state",
+            Doc::History => "history",
+            Doc::Countdowns => "countdowns",
+            Doc::Notes => "notes",
+        }
+    }
+
+    /// Parse a document name.
+    pub fn parse(name: &str) -> Option<Doc> {
+        match name {
+            "settings" => Some(Doc::Settings),
+            "state" => Some(Doc::State),
+            "history" => Some(Doc::History),
+            "countdowns" => Some(Doc::Countdowns),
+            "notes" => Some(Doc::Notes),
+            _ => None,
+        }
+    }
+
+    /// Pre-parse byte cap for reading/validating this document.
+    pub const fn read_cap(self) -> usize {
+        Op::for_doc(self).request_cap()
+    }
+}
+
+/// Classification produced by [`check`] for `pcalc-store`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Checked {
+    /// Valid current-schema document serialized in canonical form.
+    Ok(String),
+    /// Document carries `schemaVersion > CURRENT_SCHEMA_VERSION`.
+    Newer(u64),
+    /// Raw bytes exceed the document's read cap.
+    TooLarge,
+    /// Invalid UTF-8, invalid JSON, or schema violation.
+    Corrupt {
+        field: Option<String>,
+        message: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NoteLink {
+    pub headline: String,
+    pub has_body: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HistoryEntry {
+    pub id: String,
+    pub tool: String,
+    pub calculator: String,
+    pub expression: String,
+    pub result: String,
+    pub timestamp_ms: i64,
+    #[serde(default)]
+    pub pinned: bool,
+    #[serde(default)]
+    pub mark: Option<String>,
+    #[serde(default = "default_saved_by")]
+    pub saved_by: String,
+    #[serde(default = "default_surface")]
+    pub surface: String,
+    #[serde(default)]
+    pub parent_id: Option<String>,
+    #[serde(default)]
+    pub note: Option<NoteLink>,
+    #[serde(rename = "ref", default)]
+    pub clock_ref: Option<Value>,
+    #[serde(default)]
+    pub inputs: Option<Value>,
+}
+
+fn default_saved_by() -> String {
+    "manual".to_string()
+}
+
+fn default_surface() -> String {
+    "main".to_string()
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HistoryDoc {
+    pub schema_version: u64,
+    pub entries: Vec<HistoryEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SettingsDoc {
+    pub schema_version: u64,
+    #[serde(default = "default_theme")]
+    pub theme: String,
+    #[serde(default = "default_language")]
+    pub language: String,
+    #[serde(default = "default_digits")]
+    pub digits: String,
+    #[serde(default = "default_history_mode")]
+    pub history_mode: String,
+    #[serde(default)]
+    pub history_retention_days: Option<u32>,
+    #[serde(default)]
+    pub date_calendar: Option<Value>,
+    #[serde(default)]
+    pub card_layouts: BTreeMap<String, Value>,
+}
+
+fn default_theme() -> String {
+    "terminal".to_string()
+}
+
+fn default_language() -> String {
+    "en".to_string()
+}
+
+fn default_digits() -> String {
+    "latin".to_string()
+}
+
+fn default_history_mode() -> String {
+    "auto".to_string()
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StateDoc {
+    pub schema_version: u64,
+    #[serde(default)]
+    pub last_route: Option<String>,
+    #[serde(default)]
+    pub sidebar_open: bool,
+    #[serde(default)]
+    pub history_open: bool,
+    #[serde(default)]
+    pub tool_states: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CountdownItem {
+    pub id: String,
+    pub title: String,
+    pub target_date: String,
+    #[serde(default)]
+    pub target_time: Option<String>,
+    #[serde(default)]
+    pub target_utc_offset_minutes: Option<i32>,
+    #[serde(default)]
+    pub saved_at_ms: i64,
+    #[serde(default)]
+    pub finished_seen_at_ms: Option<i64>,
+    #[serde(default)]
+    pub mark: Option<String>,
+    #[serde(default)]
+    pub note: Option<NoteLink>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CountdownsDoc {
+    pub schema_version: u64,
+    pub items: Vec<CountdownItem>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NoteDoc {
+    pub schema_version: u64,
+    pub id: String,
+    pub headline: String,
+    pub body: String,
+    pub updated_at_ms: i64,
+}
+
+/// Validates a safe identifier (ASCII alphanumeric, `-`, `_`, length 1..=128).
+pub fn is_valid_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= MAX_ID_BYTES
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+fn is_valid_mark(mark: &str) -> bool {
+    matches!(
+        mark,
+        "amber" | "blue" | "green" | "red" | "purple" | "teal" | "slate"
+    )
+}
+
+fn validate_note_link(link: &NoteLink, prefix: &str) -> Result<(), ApiError> {
+    if link.headline.len() > MAX_HEADLINE_BYTES || link.headline.contains(['\n', '\r']) {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some(format!("{prefix}.headline")),
+            "Note headline must be a single line within the byte limit.",
+        ));
+    }
+    Ok(())
+}
+
+/// Validate a single [`HistoryEntry`] in isolation (O(1), enabling < 50 ms saves).
+pub fn validate_history_entry_struct(entry: &HistoryEntry, prefix: &str) -> Result<(), ApiError> {
+    if !is_valid_id(&entry.id) {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some(format!("{prefix}id")),
+            "History entry id must be 1..=128 ASCII alphanumeric, '-', or '_' characters.",
+        ));
+    }
+    if !matches!(
+        entry.tool.as_str(),
+        "date" | "percent" | "standard" | "scientific" | "programmer" | "converters" | "graphing"
+    ) {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some(format!("{prefix}tool")),
+            "Unknown tool identifier in history entry.",
+        ));
+    }
+    if entry.calculator.is_empty() || entry.calculator.len() > 64 {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some(format!("{prefix}calculator")),
+            "History entry calculator name must be 1..=64 bytes.",
+        ));
+    }
+    if entry.expression.is_empty() || entry.expression.len() > MAX_ENTRY_TEXT_BYTES {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some(format!("{prefix}expression")),
+            "History entry expression must be non-empty and within the byte limit.",
+        ));
+    }
+    if entry.result.is_empty() || entry.result.len() > MAX_ENTRY_TEXT_BYTES {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some(format!("{prefix}result")),
+            "History entry result must be non-empty and within the byte limit.",
+        ));
+    }
+    if entry.timestamp_ms < 0 {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some(format!("{prefix}timestampMs")),
+            "History entry timestampMs cannot be negative.",
+        ));
+    }
+    if !matches!(entry.saved_by.as_str(), "auto" | "manual") {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some(format!("{prefix}savedBy")),
+            "savedBy must be \"auto\" or \"manual\".",
+        ));
+    }
+    if !matches!(entry.surface.as_str(), "main" | "mini") {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some(format!("{prefix}surface")),
+            "surface must be \"main\" or \"mini\".",
+        ));
+    }
+    if let Some(mark) = entry.mark.as_deref() {
+        if !is_valid_mark(mark) {
+            return Err(ApiError::new(
+                "invalid_document",
+                Some(format!("{prefix}mark")),
+                "Unknown mark palette name.",
+            ));
+        }
+    }
+    if let Some(pid) = entry.parent_id.as_deref() {
+        if !is_valid_id(pid) {
+            return Err(ApiError::new(
+                "invalid_document",
+                Some(format!("{prefix}parentId")),
+                "parentId must be a valid identifier.",
+            ));
+        }
+    }
+    if let Some(link) = &entry.note {
+        validate_note_link(link, &format!("{prefix}note"))?;
+    }
+    Ok(())
+}
+
+/// Inspect raw JSON for a top-level `schemaVersion` BEFORE strict struct parsing.
+/// Returns `Some(version)` if `version > CURRENT_SCHEMA_VERSION`.
+fn detect_newer_schema(req: &str) -> Option<u64> {
+    let val: Value = serde_json::from_str(req).ok()?;
+    let obj = val.as_object()?;
+    let sv = obj.get("schemaVersion")?.as_u64()?;
+    if sv > CURRENT_SCHEMA_VERSION {
+        Some(sv)
+    } else {
+        None
+    }
+}
+
+fn check_schema_version_exact(sv: u64) -> Result<(), ApiError> {
+    if sv == CURRENT_SCHEMA_VERSION {
+        Ok(())
+    } else {
+        Err(ApiError::new(
+            "invalid_document",
+            Some("schemaVersion".to_string()),
+            "schemaVersion must equal 1.",
+        ))
+    }
+}
+
+fn validate_settings(req: &str) -> Result<String, ApiError> {
+    let doc: SettingsDoc = parse_strict_json(req)?;
+    check_schema_version_exact(doc.schema_version)?;
+    if !matches!(
+        doc.theme.as_str(),
+        "terminal" | "daylight" | "retro" | "system"
+    ) {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some("theme".to_string()),
+            "Unsupported theme name.",
+        ));
+    }
+    if doc.language.is_empty() || doc.language.len() > 16 {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some("language".to_string()),
+            "Invalid language tag.",
+        ));
+    }
+    if !matches!(doc.digits.as_str(), "latin" | "arabic") {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some("digits".to_string()),
+            "digits must be \"latin\" or \"arabic\".",
+        ));
+    }
+    if !matches!(doc.history_mode.as_str(), "auto" | "manual") {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some("historyMode".to_string()),
+            "historyMode must be \"auto\" or \"manual\".",
+        ));
+    }
+    serde_json::to_string(&doc)
+        .map_err(|_| ApiError::new("internal_error", None, "Failed to canonicalize settings."))
+}
+
+fn validate_state(req: &str) -> Result<String, ApiError> {
+    let doc: StateDoc = parse_strict_json(req)?;
+    check_schema_version_exact(doc.schema_version)?;
+    if let Some(route) = doc.last_route.as_deref() {
+        if route.len() > 128 {
+            return Err(ApiError::new(
+                "invalid_document",
+                Some("lastRoute".to_string()),
+                "lastRoute exceeds max length.",
+            ));
+        }
+    }
+    serde_json::to_string(&doc)
+        .map_err(|_| ApiError::new("internal_error", None, "Failed to canonicalize state."))
+}
+
+fn validate_history_doc(req: &str) -> Result<String, ApiError> {
+    let doc: HistoryDoc = parse_strict_json(req)?;
+    check_schema_version_exact(doc.schema_version)?;
+    if doc.entries.len() > MAX_HISTORY_ENTRIES {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some("entries".to_string()),
+            "History entry count exceeds maximum allowed.",
+        ));
+    }
+    for (idx, entry) in doc.entries.iter().enumerate() {
+        validate_history_entry_struct(entry, &format!("entries[{idx}]."))?;
+    }
+    serde_json::to_string(&doc)
+        .map_err(|_| ApiError::new("internal_error", None, "Failed to canonicalize history."))
+}
+
+fn validate_countdowns(req: &str) -> Result<String, ApiError> {
+    let doc: CountdownsDoc = parse_strict_json(req)?;
+    check_schema_version_exact(doc.schema_version)?;
+    if doc.items.len() > MAX_COUNTDOWNS {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some("items".to_string()),
+            "Countdown count exceeds maximum allowed.",
+        ));
+    }
+    for (idx, item) in doc.items.iter().enumerate() {
+        let pfx = format!("items[{idx}].");
+        if !is_valid_id(&item.id) {
+            return Err(ApiError::new(
+                "invalid_document",
+                Some(format!("{pfx}id")),
+                "Countdown id must be a valid identifier.",
+            ));
+        }
+        if item.title.is_empty() || item.title.len() > 200 {
+            return Err(ApiError::new(
+                "invalid_document",
+                Some(format!("{pfx}title")),
+                "Countdown title must be 1..=200 bytes.",
+            ));
+        }
+        if item.target_date.len() != 10 {
+            return Err(ApiError::new(
+                "invalid_document",
+                Some(format!("{pfx}targetDate")),
+                "Countdown targetDate must be YYYY-MM-DD.",
+            ));
+        }
+        if let Some(mark) = item.mark.as_deref() {
+            if !is_valid_mark(mark) {
+                return Err(ApiError::new(
+                    "invalid_document",
+                    Some(format!("{pfx}mark")),
+                    "Unknown mark palette name.",
+                ));
+            }
+        }
+        if let Some(link) = &item.note {
+            validate_note_link(link, &format!("{pfx}note"))?;
+        }
+    }
+    serde_json::to_string(&doc)
+        .map_err(|_| ApiError::new("internal_error", None, "Failed to canonicalize countdowns."))
+}
+
+fn validate_notes(req: &str) -> Result<String, ApiError> {
+    let doc: NoteDoc = parse_strict_json(req)?;
+    check_schema_version_exact(doc.schema_version)?;
+    if !is_valid_id(&doc.id) {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some("id".to_string()),
+            "Note id must be a valid identifier.",
+        ));
+    }
+    if doc.headline.len() > MAX_HEADLINE_BYTES || doc.headline.contains(['\n', '\r']) {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some("headline".to_string()),
+            "Note headline must be a single line within the byte limit.",
+        ));
+    }
+    if doc.body.len() > MAX_NOTE_BODY_BYTES {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some("body".to_string()),
+            "Note body exceeds maximum byte limit.",
+        ));
+    }
+    if doc.updated_at_ms < 0 {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some("updatedAtMs".to_string()),
+            "updatedAtMs cannot be negative.",
+        ));
+    }
+    serde_json::to_string(&doc)
+        .map_err(|_| ApiError::new("internal_error", None, "Failed to canonicalize note."))
+}
+
+/// Validate raw bytes of a document using `schemaVersion`-first semantics.
+pub fn check(doc: Doc, raw: &[u8]) -> Checked {
+    if raw.len() > doc.read_cap() {
+        return Checked::TooLarge;
+    }
+    let Ok(text) = std::str::from_utf8(raw) else {
+        return Checked::Corrupt {
+            field: None,
+            message: "Document is not valid UTF-8.".to_string(),
+        };
+    };
+    if let Some(newer_version) = detect_newer_schema(text) {
+        return Checked::Newer(newer_version);
+    }
+    let res = match doc {
+        Doc::Settings => validate_settings(text),
+        Doc::State => validate_state(text),
+        Doc::History => validate_history_doc(text),
+        Doc::Countdowns => validate_countdowns(text),
+        Doc::Notes => validate_notes(text),
+    };
+    match res {
+        Ok(canonical) => Checked::Ok(canonical),
+        Err(err) => Checked::Corrupt {
+            field: err.field,
+            message: err.message,
+        },
+    }
+}
+
+pub(crate) fn call_validate_history_entry(req: &str) -> String {
+    let entry: HistoryEntry = match parse_strict_json(req) {
+        Ok(v) => v,
+        Err(e) => return e.to_json(),
+    };
+    if let Err(err) = validate_history_entry_struct(&entry, "") {
+        return err.to_json();
+    }
+    serialize_ok(&entry)
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ValidatedDocResult {
+    schema_version: u64,
+    doc: Value,
+}
+
+pub(crate) fn call_validate_doc(doc: Doc, req: &str) -> String {
+    match check(doc, req.as_bytes()) {
+        Checked::Ok(canonical) => match serde_json::from_str::<Value>(&canonical) {
+            Ok(parsed) => serialize_ok(&ValidatedDocResult {
+                schema_version: CURRENT_SCHEMA_VERSION,
+                doc: parsed,
+            }),
+            Err(_) => ApiError::new("internal_error", None, "Canonical JSON parse failed.").to_json(),
+        },
+        Checked::Newer(sv) => ApiError::new(
+            "newer_schema",
+            Some("schemaVersion".to_string()),
+            format!("Document schemaVersion {sv} is newer than supported version {CURRENT_SCHEMA_VERSION}."),
+        )
+        .to_json(),
+        Checked::TooLarge => ApiError::REQUEST_TOO_LARGE.to_json(),
+        Checked::Corrupt { field, message } => {
+            ApiError::new("invalid_document", field, message).to_json()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::call;
+
+    #[test]
+    fn newer_schema_is_detected_before_strict_struct_parsing() {
+        let future = r#"{"schemaVersion":99,"futureFieldOnlyInV99":[1,2,3]}"#;
+        assert_eq!(check(Doc::History, future.as_bytes()), Checked::Newer(99));
+        assert_eq!(check(Doc::Settings, future.as_bytes()), Checked::Newer(99));
+        assert_eq!(check(Doc::Notes, future.as_bytes()), Checked::Newer(99));
+
+        let resp: Value = serde_json::from_str(&call("history.validate_doc", future)).unwrap();
+        assert_eq!(resp["ok"], "false");
+        assert_eq!(resp["error"]["code"], "newer_schema");
+    }
+
+    #[test]
+    fn incremental_history_entry_validation_works() {
+        let valid = r#"{
+            "id": "entry-001",
+            "tool": "percent",
+            "calculator": "change",
+            "expression": "150 -> 180",
+            "result": "20.00% increase",
+            "timestampMs": 1700000000000,
+            "pinned": true,
+            "mark": "amber",
+            "savedBy": "manual",
+            "surface": "main",
+            "parentId": null,
+            "note": {"headline": "Q4 bump", "hasBody": true},
+            "ref": null,
+            "inputs": {"originalValue": 150, "newValue": 180}
+        }"#;
+        let out: Value = serde_json::from_str(&call("history.validate_entry", valid)).unwrap();
+        assert_eq!(out["ok"], "true");
+        assert_eq!(out["result"]["id"], "entry-001");
+
+        let bad_tool = valid.replace(r#""percent""#, r#""unknown_tool""#);
+        let err: Value = serde_json::from_str(&call("history.validate_entry", &bad_tool)).unwrap();
+        assert_eq!(err["ok"], "false");
+        assert_eq!(err["error"]["code"], "invalid_document");
+        assert_eq!(err["error"]["field"], "tool");
+    }
+
+    #[test]
+    fn all_five_doc_validators_accept_valid_and_reject_unknown_fields() {
+        let docs = [
+            (
+                "settings.validate",
+                r#"{"schemaVersion":1,"theme":"terminal"}"#,
+            ),
+            (
+                "state.validate",
+                r#"{"schemaVersion":1,"lastRoute":"/date"}"#,
+            ),
+            (
+                "history.validate_doc",
+                r#"{"schemaVersion":1,"entries":[]}"#,
+            ),
+            ("countdowns.validate", r#"{"schemaVersion":1,"items":[]}"#),
+            (
+                "notes.validate",
+                r#"{"schemaVersion":1,"id":"note-1","headline":"Hello","body":"World","updatedAtMs":100}"#,
+            ),
+        ];
+        for (op, payload) in docs {
+            let ok: Value = serde_json::from_str(&call(op, payload)).unwrap();
+            assert_eq!(ok["ok"], "true", "{op} rejected valid doc: {ok}");
+            let bad_payload = payload.replacen("}", r#","bogusField":1}"#, 1);
+            let bad: Value = serde_json::from_str(&call(op, &bad_payload)).unwrap();
+            assert_eq!(bad["ok"], "false", "{op} accepted unknown field: {bad}");
+        }
+    }
+}

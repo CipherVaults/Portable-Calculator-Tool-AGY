@@ -1,0 +1,578 @@
+//! Unified closed-op JSON API for Portable Calculator Tool.
+//!
+//! Every desktop (Tauri) and web/mobile (WASM) surface calls [`call`] or
+//! [`call_bytes`]. Every response uses the unified `Outcome` envelope:
+//! `{"ok":"true","result":...}` or
+//! `{"ok":"false","error":{"code":"...","field":null|"...","message":"..."}}`.
+#![forbid(unsafe_code)]
+
+pub mod percent;
+pub mod store;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Deserializer;
+
+use crate::store::Doc;
+
+/// Wire API schema version reported by `meta.versions`.
+pub const API_VERSION: u32 = 1;
+
+/// App version (decoupled from engine crate versions).
+pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Maximum byte length of any valid operation name.
+pub const MAX_OP_BYTES: usize = 64;
+
+/// Pre-parse request byte cap for engine ops (`date.*`, `percent.*`, `meta.*`, `history.validate_entry`): 64 KiB.
+pub const CAP_ENGINE: usize = 64 * 1024;
+
+/// Pre-parse request byte cap for `settings`, `state`, and `countdowns` validation: 256 KiB.
+pub const CAP_STORE: usize = 256 * 1024;
+
+/// Pre-parse request byte cap for `history.validate_doc`: 4.5 MiB.
+pub const CAP_HISTORY: usize = 4_718_592;
+
+/// Pre-parse request byte cap for `notes.validate`: 6.5 MiB.
+pub const CAP_NOTES: usize = 6_815_744;
+
+/// Pre-parse request byte cap for import payloads: 8 MiB.
+pub const CAP_IMPORT: usize = 8 * 1024 * 1024;
+
+/// Largest request payload accepted across the entire API.
+pub const MAX_REQUEST_BYTES: usize = CAP_IMPORT;
+
+/// Closed list of supported API operations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Op {
+    // Date engine (9 ops)
+    DateDaysBetween,
+    DateAddSubtract,
+    DateBusinessDays,
+    DateAge,
+    DateDateInfo,
+    DateCountdown,
+    DateHolidaysInRange,
+    DateMonthGrid,
+    DateValidateCalendar,
+    // Percentage engine (8 ops)
+    PercentChange,
+    PercentPercent,
+    PercentWhat,
+    PercentDiscount,
+    PercentBase,
+    PercentMarkup,
+    PercentTax,
+    PercentTip,
+    // Incremental & document store validators (6 ops)
+    HistoryValidateEntry,
+    HistoryValidateDoc,
+    SettingsValidate,
+    StateValidate,
+    CountdownsValidate,
+    NotesValidate,
+    // Metadata (1 op)
+    MetaVersions,
+}
+
+impl Op {
+    /// Complete closed list of operations.
+    pub const ALL: [Op; 24] = [
+        Op::DateDaysBetween,
+        Op::DateAddSubtract,
+        Op::DateBusinessDays,
+        Op::DateAge,
+        Op::DateDateInfo,
+        Op::DateCountdown,
+        Op::DateHolidaysInRange,
+        Op::DateMonthGrid,
+        Op::DateValidateCalendar,
+        Op::PercentChange,
+        Op::PercentPercent,
+        Op::PercentWhat,
+        Op::PercentDiscount,
+        Op::PercentBase,
+        Op::PercentMarkup,
+        Op::PercentTax,
+        Op::PercentTip,
+        Op::HistoryValidateEntry,
+        Op::HistoryValidateDoc,
+        Op::SettingsValidate,
+        Op::StateValidate,
+        Op::CountdownsValidate,
+        Op::NotesValidate,
+        Op::MetaVersions,
+    ];
+
+    /// Canonical wire name of this operation.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Op::DateDaysBetween => "date.days_between",
+            Op::DateAddSubtract => "date.add_subtract",
+            Op::DateBusinessDays => "date.business_days",
+            Op::DateAge => "date.age",
+            Op::DateDateInfo => "date.date_info",
+            Op::DateCountdown => "date.countdown",
+            Op::DateHolidaysInRange => "date.holidays_in_range",
+            Op::DateMonthGrid => "date.month_grid",
+            Op::DateValidateCalendar => "date.validate_calendar",
+            Op::PercentChange => "percent.change",
+            Op::PercentPercent => "percent.percent",
+            Op::PercentWhat => "percent.what",
+            Op::PercentDiscount => "percent.discount",
+            Op::PercentBase => "percent.base",
+            Op::PercentMarkup => "percent.markup",
+            Op::PercentTax => "percent.tax",
+            Op::PercentTip => "percent.tip",
+            Op::HistoryValidateEntry => "history.validate_entry",
+            Op::HistoryValidateDoc => "history.validate_doc",
+            Op::SettingsValidate => "settings.validate",
+            Op::StateValidate => "state.validate",
+            Op::CountdownsValidate => "countdowns.validate",
+            Op::NotesValidate => "notes.validate",
+            Op::MetaVersions => "meta.versions",
+        }
+    }
+
+    /// Maps an exact wire name to its [`Op`], or `None` for any unknown name.
+    pub fn parse(name: &str) -> Option<Op> {
+        match name {
+            "date.days_between" => Some(Op::DateDaysBetween),
+            "date.add_subtract" => Some(Op::DateAddSubtract),
+            "date.business_days" => Some(Op::DateBusinessDays),
+            "date.age" => Some(Op::DateAge),
+            "date.date_info" => Some(Op::DateDateInfo),
+            "date.countdown" => Some(Op::DateCountdown),
+            "date.holidays_in_range" => Some(Op::DateHolidaysInRange),
+            "date.month_grid" => Some(Op::DateMonthGrid),
+            "date.validate_calendar" => Some(Op::DateValidateCalendar),
+            "percent.change" => Some(Op::PercentChange),
+            "percent.percent" => Some(Op::PercentPercent),
+            "percent.what" => Some(Op::PercentWhat),
+            "percent.discount" => Some(Op::PercentDiscount),
+            "percent.base" => Some(Op::PercentBase),
+            "percent.markup" => Some(Op::PercentMarkup),
+            "percent.tax" => Some(Op::PercentTax),
+            "percent.tip" => Some(Op::PercentTip),
+            "history.validate_entry" => Some(Op::HistoryValidateEntry),
+            "history.validate_doc" => Some(Op::HistoryValidateDoc),
+            "settings.validate" => Some(Op::SettingsValidate),
+            "state.validate" => Some(Op::StateValidate),
+            "countdowns.validate" => Some(Op::CountdownsValidate),
+            "notes.validate" => Some(Op::NotesValidate),
+            "meta.versions" => Some(Op::MetaVersions),
+            _ => None,
+        }
+    }
+
+    /// Pre-parse request byte cap for this operation.
+    pub const fn request_cap(self) -> usize {
+        match self {
+            Op::DateDaysBetween
+            | Op::DateAddSubtract
+            | Op::DateBusinessDays
+            | Op::DateAge
+            | Op::DateDateInfo
+            | Op::DateCountdown
+            | Op::DateHolidaysInRange
+            | Op::DateMonthGrid
+            | Op::DateValidateCalendar
+            | Op::PercentChange
+            | Op::PercentPercent
+            | Op::PercentWhat
+            | Op::PercentDiscount
+            | Op::PercentBase
+            | Op::PercentMarkup
+            | Op::PercentTax
+            | Op::PercentTip
+            | Op::HistoryValidateEntry
+            | Op::MetaVersions => CAP_ENGINE,
+            Op::SettingsValidate | Op::StateValidate | Op::CountdownsValidate => CAP_STORE,
+            Op::HistoryValidateDoc => CAP_HISTORY,
+            Op::NotesValidate => CAP_NOTES,
+        }
+    }
+
+    /// The store validator op corresponding to a [`Doc`].
+    pub const fn for_doc(doc: Doc) -> Op {
+        match doc {
+            Doc::Settings => Op::SettingsValidate,
+            Doc::State => Op::StateValidate,
+            Doc::History => Op::HistoryValidateDoc,
+            Doc::Countdowns => Op::CountdownsValidate,
+            Doc::Notes => Op::NotesValidate,
+        }
+    }
+}
+
+/// Structured error body returned inside `{"ok":"false","error":{...}}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ApiError {
+    pub code: &'static str,
+    pub field: Option<String>,
+    pub message: String,
+}
+
+impl ApiError {
+    /// Static unknown-op error descriptor.
+    pub const UNKNOWN_OP: StaticError = StaticError {
+        code: "unknown_op",
+        message: "Unknown operation.",
+    };
+
+    /// Static invalid-request error descriptor.
+    pub const INVALID_REQUEST: StaticError = StaticError {
+        code: "invalid_request",
+        message: "Request must be valid UTF-8 JSON matching the operation schema.",
+    };
+
+    /// Static request-too-large error descriptor.
+    pub const REQUEST_TOO_LARGE: StaticError = StaticError {
+        code: "request_too_large",
+        message: "Request exceeds the maximum allowed byte size for this operation.",
+    };
+
+    /// Construct a structured error with optional field path.
+    pub fn new(code: &'static str, field: Option<String>, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            field,
+            message: message.into(),
+        }
+    }
+
+    /// Serialize this error in the unified `Outcome` envelope without panicking.
+    pub fn to_json(&self) -> String {
+        serialize_err(self)
+    }
+}
+
+/// Compile-time static error helper for zero-allocation common envelopes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StaticError {
+    pub code: &'static str,
+    pub message: &'static str,
+}
+
+impl StaticError {
+    /// Serialize into the unified `Outcome` error envelope.
+    pub fn to_json(self) -> String {
+        let err = ApiError {
+            code: self.code,
+            field: None,
+            message: self.message.to_string(),
+        };
+        serialize_err(&err)
+    }
+}
+
+/// Unified response envelope matching `date-core::Outcome<T>`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "ok")]
+pub enum ApiOutcome<T> {
+    #[serde(rename = "true")]
+    Ok { result: T },
+    #[serde(rename = "false")]
+    Err { error: ApiError },
+}
+
+pub(crate) fn serialize_ok<T: Serialize>(result: &T) -> String {
+    let envelope = ApiOutcome::Ok { result };
+    serde_json::to_string(&envelope).unwrap_or_else(|_| {
+        r#"{"ok":"false","error":{"code":"internal_error","field":null,"message":"Failed to serialize response."}}"#.to_string()
+    })
+}
+
+pub(crate) fn serialize_err(error: &ApiError) -> String {
+    let envelope: ApiOutcome<()> = ApiOutcome::Err {
+        error: error.clone(),
+    };
+    serde_json::to_string(&envelope).unwrap_or_else(|_| {
+        r#"{"ok":"false","error":{"code":"internal_error","field":null,"message":"Failed to serialize error."}}"#.to_string()
+    })
+}
+
+/// Parse a strict JSON payload (rejecting trailing bytes) without panicking.
+pub(crate) fn parse_strict_json<T: for<'de> Deserialize<'de>>(req: &str) -> Result<T, ApiError> {
+    let mut de = Deserializer::from_str(req);
+    let value = T::deserialize(&mut de).map_err(|_| {
+        ApiError::new(
+            "invalid_request",
+            None,
+            "Request must be valid JSON matching the operation schema.",
+        )
+    })?;
+    if de.end().is_err() {
+        return Err(ApiError::new(
+            "invalid_request",
+            None,
+            "Request contains trailing data after the JSON value.",
+        ));
+    }
+    Ok(value)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EmptyRequest {}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EngineVersions {
+    date_core: &'static str,
+    percent_core: &'static str,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MetaVersionsResult {
+    api: u32,
+    app: &'static str,
+    engines: EngineVersions,
+}
+
+fn call_meta_versions(req: &str) -> String {
+    let trimmed = req.trim();
+    if !trimmed.is_empty() {
+        if let Err(err) = parse_strict_json::<EmptyRequest>(trimmed) {
+            return err.to_json();
+        }
+    }
+    let result = MetaVersionsResult {
+        api: API_VERSION,
+        app: APP_VERSION,
+        engines: EngineVersions {
+            date_core: date_core::ENGINE_VERSION,
+            percent_core: percent_core::ENGINE_VERSION,
+        },
+    };
+    serialize_ok(&result)
+}
+
+fn call_date(date_op: date_core::api::Op, req: &str) -> String {
+    let mut de = Deserializer::from_str(req);
+    let resp = date_core::api::call(date_op, &mut de);
+    if matches!(
+        resp,
+        date_core::api::Response::DaysBetween(date_core::Outcome::Ok { .. })
+            | date_core::api::Response::AddSubtract(date_core::Outcome::Ok { .. })
+            | date_core::api::Response::BusinessDays(date_core::Outcome::Ok { .. })
+            | date_core::api::Response::Age(date_core::Outcome::Ok { .. })
+            | date_core::api::Response::DateInfo(date_core::Outcome::Ok { .. })
+            | date_core::api::Response::Countdown(date_core::Outcome::Ok { .. })
+            | date_core::api::Response::HolidaysInRange(date_core::Outcome::Ok { .. })
+            | date_core::api::Response::MonthGrid(date_core::Outcome::Ok { .. })
+            | date_core::api::Response::ValidateCalendar(date_core::Outcome::Ok { .. })
+    ) && de.end().is_err()
+    {
+        return ApiError::INVALID_REQUEST.to_json();
+    }
+    serde_json::to_string(&resp).unwrap_or_else(|_| ApiError::INVALID_REQUEST.to_json())
+}
+
+fn dispatch(op: Op, req: &str) -> String {
+    match op {
+        Op::DateDaysBetween => call_date(date_core::api::Op::CalcDaysBetween, req),
+        Op::DateAddSubtract => call_date(date_core::api::Op::CalcAddSubtract, req),
+        Op::DateBusinessDays => call_date(date_core::api::Op::CalcBusinessDays, req),
+        Op::DateAge => call_date(date_core::api::Op::CalcAge, req),
+        Op::DateDateInfo => call_date(date_core::api::Op::CalcDateInfo, req),
+        Op::DateCountdown => call_date(date_core::api::Op::CalcCountdown, req),
+        Op::DateHolidaysInRange => call_date(date_core::api::Op::HolidaysInRange, req),
+        Op::DateMonthGrid => call_date(date_core::api::Op::MonthGrid, req),
+        Op::DateValidateCalendar => call_date(date_core::api::Op::ValidateCalendar, req),
+        Op::PercentChange => percent::call_change(req),
+        Op::PercentPercent => percent::call_percent(req),
+        Op::PercentWhat => percent::call_what(req),
+        Op::PercentDiscount => percent::call_discount(req),
+        Op::PercentBase => percent::call_base(req),
+        Op::PercentMarkup => percent::call_markup(req),
+        Op::PercentTax => percent::call_tax(req),
+        Op::PercentTip => percent::call_tip(req),
+        Op::HistoryValidateEntry => store::call_validate_history_entry(req),
+        Op::HistoryValidateDoc => store::call_validate_doc(Doc::History, req),
+        Op::SettingsValidate => store::call_validate_doc(Doc::Settings, req),
+        Op::StateValidate => store::call_validate_doc(Doc::State, req),
+        Op::CountdownsValidate => store::call_validate_doc(Doc::Countdowns, req),
+        Op::NotesValidate => store::call_validate_doc(Doc::Notes, req),
+        Op::MetaVersions => call_meta_versions(req),
+    }
+}
+
+/// Primary API entry point operating on raw UTF-8 byte slices (used by WASM & IPC).
+///
+/// Order of checks:
+/// 1. Validate `op` UTF-8 and lookup in closed [`Op`] enum (`unknown_op`).
+/// 2. Enforce per-op byte cap BEFORE parsing (`request_too_large`).
+/// 3. Validate `req` UTF-8 (`invalid_request`).
+/// 4. Parse and execute the operation.
+pub fn call_bytes(op: &[u8], req: &[u8]) -> String {
+    let Ok(op_str) = std::str::from_utf8(op) else {
+        return ApiError::INVALID_REQUEST.to_json();
+    };
+    let Some(parsed_op) = Op::parse(op_str) else {
+        return ApiError::UNKNOWN_OP.to_json();
+    };
+    if req.len() > parsed_op.request_cap() {
+        return ApiError::REQUEST_TOO_LARGE.to_json();
+    }
+    let Ok(req_str) = std::str::from_utf8(req) else {
+        return ApiError::INVALID_REQUEST.to_json();
+    };
+    dispatch(parsed_op, req_str)
+}
+
+/// Primary string API entry point.
+pub fn call(op: &str, req: &str) -> String {
+    call_bytes(op.as_bytes(), req.as_bytes())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::Value;
+
+    fn parse_json(s: &str) -> Value {
+        serde_json::from_str(s).unwrap()
+    }
+
+    #[test]
+    fn meta_versions_returns_expected_structure() {
+        let out = parse_json(&call("meta.versions", "{}"));
+        assert_eq!(out["ok"], "true");
+        assert_eq!(out["result"]["api"], 1);
+        assert_eq!(out["result"]["app"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(out["result"]["engines"]["dateCore"], "1.0.0");
+        assert_eq!(out["result"]["engines"]["percentCore"], "2.3.0");
+
+        let bad = parse_json(&call("meta.versions", r#"{"extra":1}"#));
+        assert_eq!(bad["ok"], "false");
+        assert_eq!(bad["error"]["code"], "invalid_request");
+    }
+
+    #[test]
+    fn unknown_op_and_invalid_utf8_never_panic() {
+        let out = parse_json(&call("nonexistent.op", "{}"));
+        assert_eq!(out["ok"], "false");
+        assert_eq!(out["error"]["code"], "unknown_op");
+
+        let bad_op = parse_json(&call_bytes(b"\xFF\xFE", b"{}"));
+        assert_eq!(bad_op["ok"], "false");
+        assert_eq!(bad_op["error"]["code"], "invalid_request");
+
+        let bad_req = parse_json(&call_bytes(b"percent.change", b"\xFF"));
+        assert_eq!(bad_req["ok"], "false");
+        assert_eq!(bad_req["error"]["code"], "invalid_request");
+    }
+
+    #[test]
+    fn cap_and_cap_plus_one_edges_for_every_op_class() {
+        let cases: &[(&str, usize)] = &[
+            ("date.days_between", CAP_ENGINE),
+            ("percent.change", CAP_ENGINE),
+            ("meta.versions", CAP_ENGINE),
+            ("history.validate_entry", CAP_ENGINE),
+            ("settings.validate", CAP_STORE),
+            ("state.validate", CAP_STORE),
+            ("countdowns.validate", CAP_STORE),
+            ("history.validate_doc", CAP_HISTORY),
+            ("notes.validate", CAP_NOTES),
+        ];
+
+        for &(op, cap) in cases {
+            // Exactly cap bytes: must NOT return request_too_large.
+            let mut at_cap = String::with_capacity(cap);
+            at_cap.push_str("{}");
+            while at_cap.len() < cap {
+                at_cap.push(' ');
+            }
+            assert_eq!(at_cap.len(), cap);
+            let res_at = parse_json(&call(op, &at_cap));
+            assert_ne!(
+                res_at["error"]["code"], "request_too_large",
+                "op {op} rejected exact cap ({cap})"
+            );
+
+            // cap + 1 bytes: MUST return request_too_large even for invalid JSON / invalid UTF-8!
+            let over = vec![b'\xFF'; cap + 1];
+            let res_over = parse_json(&call_bytes(op.as_bytes(), &over));
+            assert_eq!(res_over["ok"], "false");
+            assert_eq!(
+                res_over["error"]["code"], "request_too_large",
+                "op {op} did not return request_too_large at cap+1"
+            );
+        }
+    }
+
+    #[test]
+    fn unknown_op_precedes_request_too_large() {
+        let huge = vec![b'a'; CAP_IMPORT + 1024];
+        let res = parse_json(&call_bytes(b"does.not.exist", &huge));
+        assert_eq!(res["ok"], "false");
+        assert_eq!(res["error"]["code"], "unknown_op");
+    }
+
+    #[test]
+    fn float_roundtrip_preserves_last_bit_exact_values() {
+        // Values sensitive to last-bit float parsing (shortest/exact IEEE-754 decimal).
+        let exact_inputs = [
+            "0.49999999999999994",
+            "0.30000000000000004",
+            "1.005",
+            "562949953421312.1",
+            "2.2250738585072014e-308",
+            "5e-324",
+            "9007199254740991",
+            "1.7976931348623157e308",
+        ];
+        for raw in exact_inputs {
+            let expected: f64 = raw.parse().unwrap();
+            let req = format!(r#"{{"percent":100,"number":{raw}}}"#);
+            let out = parse_json(&call("percent.what", &req));
+            assert_eq!(out["ok"], "true", "failed for {raw}: {out}");
+            let got = out["result"]["value"].as_f64().unwrap();
+            assert_eq!(
+                got.to_bits(),
+                expected.to_bits(),
+                "last-bit mismatch for {raw}: got {got:?} vs expected {expected:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn all_nine_date_ops_and_eight_percent_ops_dispatch() {
+        let date_ok = parse_json(&call(
+            "date.days_between",
+            r#"{"startDate":"2024-01-01","endDate":"2024-12-31","includeEndDay":false}"#,
+        ));
+        assert_eq!(date_ok["ok"], "true");
+        assert_eq!(date_ok["result"]["totalDays"], 365);
+
+        let trailing = parse_json(&call(
+            "date.days_between",
+            r#"{"startDate":"2024-01-01","endDate":"2024-12-31","includeEndDay":false}{}"#,
+        ));
+        assert_eq!(trailing["ok"], "false");
+        assert_eq!(trailing["error"]["code"], "invalid_request");
+
+        let pct_ops = [
+            ("percent.change", r#"{"originalValue":150,"newValue":180}"#),
+            ("percent.percent", r#"{"part":50,"total":200}"#),
+            ("percent.what", r#"{"percent":20,"number":500}"#),
+            (
+                "percent.discount",
+                r#"{"price":79.99,"discountPercent":20}"#,
+            ),
+            ("percent.base", r#"{"value":50,"percent":25}"#),
+            ("percent.markup", r#"{"cost":80,"sellingPrice":100}"#),
+            (
+                "percent.tax",
+                r#"{"amount":100,"ratePercent":15,"mode":"add"}"#,
+            ),
+            ("percent.tip", r#"{"bill":100,"tipPercent":20,"people":3}"#),
+        ];
+        for (op, req) in pct_ops {
+            let out = parse_json(&call(op, req));
+            assert_eq!(out["ok"], "true", "{op} failed: {out}");
+        }
+    }
+}

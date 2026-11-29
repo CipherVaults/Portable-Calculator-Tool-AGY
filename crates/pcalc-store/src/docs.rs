@@ -1,0 +1,1040 @@
+//! Atomic durable document store (`settings`, `state`, `history`, `countdowns`)
+//! and per-note files (`notes/<id>.json`).
+#![forbid(unsafe_code)]
+
+use std::collections::{HashMap, HashSet};
+use std::fs::File;
+use std::path::PathBuf;
+use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use pcalc_api::store::{check, is_valid_id, Checked, Doc};
+use serde::Serialize;
+
+use crate::fs::{
+    acquire_exclusive_lock, ensure_private_dir, move_aside, path_is_missing,
+    read_regular_file_limited, write_atomic_private, ReadError,
+};
+
+/// Cross-process lock file inside the store directory.
+pub const LOCK_FILE: &str = "docs.lock";
+
+/// Subdirectory holding per-note files (`notes/<id>.json`).
+pub const NOTES_DIR: &str = "notes";
+
+/// Maximum number of timestamped `.bak` files kept per document.
+pub const BACKUPS_KEPT: usize = 3;
+
+/// Maximum bytes written per document.
+pub const fn write_cap(doc: Doc) -> usize {
+    match doc {
+        Doc::Settings | Doc::Countdowns => 64 * 1024,
+        Doc::State => pcalc_api::CAP_STORE,
+        Doc::History => 4 * 1024 * 1024,
+        Doc::Notes => pcalc_api::CAP_NOTES,
+    }
+}
+
+/// Maximum bytes read per document (matches `pcalc-api` validator cap).
+pub const fn read_cap(doc: Doc) -> usize {
+    doc.read_cap()
+}
+
+/// Outcome status of a load operation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Status {
+    Empty,
+    Ok,
+    Newer,
+    Corrupt,
+    Unreadable,
+    TooLarge,
+}
+
+/// Result returned by [`DocStore::load`] and [`DocStore::load_note`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoadOutcome {
+    pub name: String,
+    pub status: Status,
+    pub read_only: bool,
+    pub doc: Option<String>,
+    pub schema_version: Option<u64>,
+    pub backup: Option<String>,
+    pub field: Option<String>,
+}
+
+/// Structured error codes for store mutations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StoreError {
+    UnknownDoc,
+    InvalidId,
+    ReadOnly,
+    Invalid,
+    TooLarge,
+    WriteFailed,
+    Conflict,
+    Recovered,
+}
+
+impl StoreError {
+    pub const fn code(self) -> &'static str {
+        match self {
+            StoreError::UnknownDoc => "unknown_doc",
+            StoreError::InvalidId => "invalid_id",
+            StoreError::ReadOnly => "read_only",
+            StoreError::Invalid => "invalid",
+            StoreError::TooLarge => "too_large",
+            StoreError::WriteFailed => "write_failed",
+            StoreError::Conflict => "conflict",
+            StoreError::Recovered => "recovered",
+        }
+    }
+}
+
+enum Raw {
+    Missing,
+    Bytes(Vec<u8>),
+    TooLarge,
+    Unreadable,
+}
+
+enum Backend {
+    Dir(PathBuf),
+    Memory(Mutex<HashMap<String, Vec<u8>>>),
+}
+
+struct DirLock(#[allow(dead_code)] Option<File>);
+
+/// Thread-safe, cross-process-locked document and notes store.
+pub struct DocStore {
+    backend: Backend,
+    read_only: Mutex<HashMap<String, Status>>,
+    loaded: Mutex<HashSet<String>>,
+    writes: Mutex<()>,
+    clock: fn() -> u64,
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Formats `secs` since Unix epoch as UTC `yyyymmdd-hhmmss`.
+pub fn stamp(secs: u64) -> String {
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}{m:02}{d:02}-{:02}{:02}{:02}",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
+}
+
+/// Parses `<stem>.<yyyymmdd-hhmmss>[-n].bak` into a sortable key.
+pub(crate) fn backup_key(stem: &str, file: &str) -> Option<(String, u32)> {
+    let rest = file
+        .strip_prefix(stem)?
+        .strip_prefix('.')?
+        .strip_suffix(".bak")?;
+    let (ts, seq) = match rest.split_once('-') {
+        Some((date, tail)) => match tail.split_once('-') {
+            Some((time, n)) => (format!("{date}-{time}"), n.parse::<u32>().ok()?),
+            None => (format!("{date}-{tail}"), 0),
+        },
+        None => return None,
+    };
+    let b = ts.as_bytes();
+    let valid = b.len() == 15
+        && b.iter().enumerate().all(|(i, c)| {
+            if i == 8 {
+                *c == b'-'
+            } else {
+                c.is_ascii_digit()
+            }
+        });
+    valid.then_some((ts, seq))
+}
+
+impl DocStore {
+    /// Disk-backed store in `dir`.
+    pub fn in_dir(dir: impl Into<PathBuf>) -> Self {
+        Self {
+            backend: Backend::Dir(dir.into()),
+            read_only: Mutex::new(HashMap::new()),
+            loaded: Mutex::new(HashSet::new()),
+            writes: Mutex::new(()),
+            clock: now_secs,
+        }
+    }
+
+    /// In-memory store (used by `--smoke-test` so real user AppData is never touched).
+    pub fn memory() -> Self {
+        Self {
+            backend: Backend::Memory(Mutex::new(HashMap::new())),
+            read_only: Mutex::new(HashMap::new()),
+            loaded: Mutex::new(HashSet::new()),
+            writes: Mutex::new(()),
+            clock: now_secs,
+        }
+    }
+
+    /// Test helper: override UTC clock provider.
+    #[cfg(test)]
+    pub(crate) fn with_clock(mut self, clock: fn() -> u64) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    fn acquire_dir_lock(&self) -> Result<DirLock, StoreError> {
+        match &self.backend {
+            Backend::Memory(_) => Ok(DirLock(None)),
+            Backend::Dir(dir) => {
+                let lock_path = dir.join(LOCK_FILE);
+                let file =
+                    acquire_exclusive_lock(&lock_path).map_err(|_| StoreError::WriteFailed)?;
+                Ok(DirLock(Some(file)))
+            }
+        }
+    }
+
+    fn doc_file_name(doc: Doc) -> String {
+        format!("{}.json", doc.name())
+    }
+
+    fn note_rel_key(id: &str) -> String {
+        format!("{NOTES_DIR}/{id}.json")
+    }
+
+    fn read_raw(&self, rel_key: &str, max_bytes: usize) -> Raw {
+        match &self.backend {
+            Backend::Memory(map) => {
+                let Ok(guard) = map.lock() else {
+                    return Raw::Unreadable;
+                };
+                match guard.get(rel_key) {
+                    None => Raw::Missing,
+                    Some(bytes) if bytes.len() > max_bytes => Raw::TooLarge,
+                    Some(bytes) => Raw::Bytes(bytes.clone()),
+                }
+            }
+            Backend::Dir(dir) => {
+                let path = dir.join(rel_key);
+                match read_regular_file_limited(&path, max_bytes, rel_key) {
+                    Ok(bytes) => Raw::Bytes(bytes),
+                    Err(ReadError::NotFound) => Raw::Missing,
+                    Err(ReadError::TooLarge) => Raw::TooLarge,
+                    Err(ReadError::Other(_)) => Raw::Unreadable,
+                }
+            }
+        }
+    }
+
+    fn write_raw(&self, rel_key: &str, data: &[u8]) -> Result<(), StoreError> {
+        match &self.backend {
+            Backend::Memory(map) => {
+                let mut guard = map.lock().map_err(|_| StoreError::WriteFailed)?;
+                guard.insert(rel_key.to_string(), data.to_vec());
+                Ok(())
+            }
+            Backend::Dir(dir) => {
+                let path = dir.join(rel_key);
+                write_atomic_private(&path, data).map_err(|_| StoreError::WriteFailed)
+            }
+        }
+    }
+
+    fn remove_raw(&self, rel_key: &str) -> Result<(), StoreError> {
+        match &self.backend {
+            Backend::Memory(map) => {
+                let mut guard = map.lock().map_err(|_| StoreError::WriteFailed)?;
+                guard.remove(rel_key);
+                Ok(())
+            }
+            Backend::Dir(dir) => {
+                let path = dir.join(rel_key);
+                match std::fs::remove_file(&path) {
+                    Ok(()) => Ok(()),
+                    Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                    Err(_) => Err(StoreError::WriteFailed),
+                }
+            }
+        }
+    }
+
+    /// Writes a timestamped `.bak` copy of `bytes` under `dir_prefix` ("" for root docs, "notes" for notes),
+    /// deduplicating against existing kept backups and pruning to [`BACKUPS_KEPT`] while
+    /// **never** pruning the backup just created (FI-05 clock-setback protection).
+    fn write_backup(
+        &self,
+        dir_prefix: &str,
+        stem: &str,
+        bytes: &[u8],
+        max_bytes: usize,
+    ) -> Option<String> {
+        let ts = stamp((self.clock)());
+        match &self.backend {
+            Backend::Memory(map) => {
+                let mut guard = map.lock().ok()?;
+                let key_prefix = if dir_prefix.is_empty() {
+                    String::new()
+                } else {
+                    format!("{dir_prefix}/")
+                };
+                // Deduplicate against existing backups for this stem
+                let mut existing: Vec<(String, (String, u32))> = guard
+                    .keys()
+                    .filter_map(|k| {
+                        let fname = k.strip_prefix(&key_prefix)?;
+                        if fname.contains('/') {
+                            return None;
+                        }
+                        let bk = backup_key(stem, fname)?;
+                        Some((fname.to_string(), bk))
+                    })
+                    .collect();
+                for (fname, _) in &existing {
+                    let full = format!("{key_prefix}{fname}");
+                    if guard.get(&full).is_some_and(|b| b.as_slice() == bytes) {
+                        return Some(full);
+                    }
+                }
+                let chosen = (0..1000u32).find_map(|seq| {
+                    let fname = if seq == 0 {
+                        format!("{stem}.{ts}.bak")
+                    } else {
+                        format!("{stem}.{ts}-{seq}.bak")
+                    };
+                    let full = format!("{key_prefix}{fname}");
+                    (!guard.contains_key(&full)).then_some((fname, full))
+                })?;
+                guard.insert(chosen.1.clone(), bytes.to_vec());
+                if let Some(bk) = backup_key(stem, &chosen.0) {
+                    existing.push((chosen.0.clone(), bk));
+                }
+                // Prune oldest backups beyond BACKUPS_KEPT, NEVER pruning chosen.0 (FI-05).
+                existing.sort_by(|a, b| a.1.cmp(&b.1));
+                let mut to_remove = existing.len().saturating_sub(BACKUPS_KEPT);
+                for (fname, _) in existing {
+                    if to_remove == 0 {
+                        break;
+                    }
+                    if fname == chosen.0 {
+                        continue;
+                    }
+                    guard.remove(&format!("{key_prefix}{fname}"));
+                    to_remove -= 1;
+                }
+                Some(chosen.1)
+            }
+            Backend::Dir(root) => {
+                let dir = if dir_prefix.is_empty() {
+                    root.clone()
+                } else {
+                    root.join(dir_prefix)
+                };
+                if ensure_private_dir(&dir).is_err() {
+                    return None;
+                }
+                let mut existing: Vec<(String, (String, u32))> = std::fs::read_dir(&dir)
+                    .ok()?
+                    .filter_map(Result::ok)
+                    .filter_map(|entry| {
+                        let fname = entry.file_name().to_str()?.to_string();
+                        let bk = backup_key(stem, &fname)?;
+                        Some((fname, bk))
+                    })
+                    .collect();
+
+                for (fname, _) in &existing {
+                    let p = dir.join(fname);
+                    if let Ok(prev) = read_regular_file_limited(&p, max_bytes, fname) {
+                        if prev == bytes {
+                            return Some(if dir_prefix.is_empty() {
+                                fname.clone()
+                            } else {
+                                format!("{dir_prefix}/{fname}")
+                            });
+                        }
+                    }
+                }
+
+                let chosen_name = (0..1000u32).find_map(|seq| {
+                    let fname = if seq == 0 {
+                        format!("{stem}.{ts}.bak")
+                    } else {
+                        format!("{stem}.{ts}-{seq}.bak")
+                    };
+                    path_is_missing(&dir.join(&fname)).then_some(fname)
+                })?;
+
+                let chosen_path = dir.join(&chosen_name);
+                write_atomic_private(&chosen_path, bytes).ok()?;
+
+                if let Some(bk) = backup_key(stem, &chosen_name) {
+                    existing.push((chosen_name.clone(), bk));
+                }
+                // Sort oldest-first; prune strictly older ones while NEVER pruning chosen_name (FI-05).
+                existing.sort_by(|a, b| a.1.cmp(&b.1));
+                let mut to_remove = existing.len().saturating_sub(BACKUPS_KEPT);
+                for (fname, _) in existing {
+                    if to_remove == 0 {
+                        break;
+                    }
+                    if fname == chosen_name {
+                        continue;
+                    }
+                    let _ = std::fs::remove_file(dir.join(&fname));
+                    to_remove -= 1;
+                }
+
+                Some(if dir_prefix.is_empty() {
+                    chosen_name
+                } else {
+                    format!("{dir_prefix}/{chosen_name}")
+                })
+            }
+        }
+    }
+
+    fn verify_backup_bytes(&self, rel_backup: &str, expected: &[u8], max_bytes: usize) -> bool {
+        match self.read_raw(rel_backup, max_bytes) {
+            Raw::Bytes(actual) => actual == expected,
+            _ => false,
+        }
+    }
+
+    fn set_state(&self, key: &str, ro: Option<Status>) {
+        if let Ok(mut loaded) = self.loaded.lock() {
+            loaded.insert(key.to_string());
+        }
+        if let Ok(mut map) = self.read_only.lock() {
+            match ro {
+                Some(status) => {
+                    map.insert(key.to_string(), status);
+                }
+                None => {
+                    map.remove(key);
+                }
+            }
+        }
+    }
+
+    fn load_inner(&self, doc: Doc, rel_key: &str, dir_prefix: &str, stem: &str) -> LoadOutcome {
+        let cap = read_cap(doc);
+        match self.read_raw(rel_key, cap) {
+            Raw::Missing => {
+                self.set_state(rel_key, None);
+                LoadOutcome {
+                    name: stem.to_string(),
+                    status: Status::Empty,
+                    read_only: false,
+                    doc: None,
+                    schema_version: None,
+                    backup: None,
+                    field: None,
+                }
+            }
+            Raw::Unreadable => {
+                self.set_state(rel_key, Some(Status::Unreadable));
+                LoadOutcome {
+                    name: stem.to_string(),
+                    status: Status::Unreadable,
+                    read_only: true,
+                    doc: None,
+                    schema_version: None,
+                    backup: None,
+                    field: None,
+                }
+            }
+            Raw::TooLarge => {
+                self.set_state(rel_key, Some(Status::TooLarge));
+                LoadOutcome {
+                    name: stem.to_string(),
+                    status: Status::TooLarge,
+                    read_only: true,
+                    doc: None,
+                    schema_version: None,
+                    backup: None,
+                    field: None,
+                }
+            }
+            Raw::Bytes(bytes) => match check(doc, &bytes) {
+                Checked::Ok(canonical) => {
+                    self.set_state(rel_key, None);
+                    LoadOutcome {
+                        name: stem.to_string(),
+                        status: Status::Ok,
+                        read_only: false,
+                        doc: Some(canonical),
+                        schema_version: Some(pcalc_api::store::CURRENT_SCHEMA_VERSION),
+                        backup: None,
+                        field: None,
+                    }
+                }
+                Checked::Newer(sv) => {
+                    // Newer schema: read-only, untouched, NEVER backed up.
+                    self.set_state(rel_key, Some(Status::Newer));
+                    LoadOutcome {
+                        name: stem.to_string(),
+                        status: Status::Newer,
+                        read_only: true,
+                        doc: None,
+                        schema_version: Some(sv),
+                        backup: None,
+                        field: None,
+                    }
+                }
+                Checked::TooLarge => {
+                    self.set_state(rel_key, Some(Status::TooLarge));
+                    LoadOutcome {
+                        name: stem.to_string(),
+                        status: Status::TooLarge,
+                        read_only: true,
+                        doc: None,
+                        schema_version: None,
+                        backup: None,
+                        field: None,
+                    }
+                }
+                Checked::Corrupt { field, .. } => {
+                    let backup = self.write_backup(dir_prefix, stem, &bytes, cap);
+                    self.set_state(rel_key, Some(Status::Corrupt));
+                    LoadOutcome {
+                        name: stem.to_string(),
+                        status: Status::Corrupt,
+                        read_only: true,
+                        doc: None,
+                        schema_version: None,
+                        backup,
+                        field,
+                    }
+                }
+            },
+        }
+    }
+
+    /// Loads and validates one of the four root documents (`settings`, `state`, `history`, `countdowns`).
+    pub fn load(&self, doc: Doc) -> Result<LoadOutcome, StoreError> {
+        if doc == Doc::Notes {
+            return Err(StoreError::UnknownDoc);
+        }
+        let rel = Self::doc_file_name(doc);
+        Ok(self.load_inner(doc, &rel, "", doc.name()))
+    }
+
+    /// Saves a root document atomically under the process and cross-process locks.
+    pub fn save(&self, doc: Doc, json: &str) -> Result<String, StoreError> {
+        if doc == Doc::Notes {
+            return Err(StoreError::UnknownDoc);
+        }
+        let _w = self.writes.lock().map_err(|_| StoreError::WriteFailed)?;
+        let _dir_lock = self.acquire_dir_lock()?;
+        self.save_locked(doc, &Self::doc_file_name(doc), "", doc.name(), json, None)
+    }
+
+    /// Compare-and-save for multi-window / multi-process concurrency (FI-12):
+    /// writes `next_json` only if the current stored canonical document equals `expected`.
+    pub fn save_if(
+        &self,
+        doc: Doc,
+        expected: Option<&str>,
+        next_json: &str,
+    ) -> Result<String, StoreError> {
+        if doc == Doc::Notes {
+            return Err(StoreError::UnknownDoc);
+        }
+        let _w = self.writes.lock().map_err(|_| StoreError::WriteFailed)?;
+        let _dir_lock = self.acquire_dir_lock()?;
+        self.save_locked(
+            doc,
+            &Self::doc_file_name(doc),
+            "",
+            doc.name(),
+            next_json,
+            Some(expected),
+        )
+    }
+
+    fn save_locked(
+        &self,
+        doc: Doc,
+        rel_key: &str,
+        dir_prefix: &str,
+        stem: &str,
+        json: &str,
+        compare_expected: Option<Option<&str>>,
+    ) -> Result<String, StoreError> {
+        let already_loaded = self
+            .loaded
+            .lock()
+            .map(|set| set.contains(rel_key))
+            .unwrap_or(false);
+        if !already_loaded {
+            let outcome = self.load_inner(doc, rel_key, dir_prefix, stem);
+            if outcome.read_only {
+                return Err(StoreError::ReadOnly);
+            }
+        } else if self
+            .read_only
+            .lock()
+            .map(|m| m.contains_key(rel_key))
+            .unwrap_or(true)
+        {
+            return Err(StoreError::ReadOnly);
+        }
+
+        if let Some(expected) = compare_expected {
+            let current = self.load_inner(doc, rel_key, dir_prefix, stem);
+            if current.read_only {
+                return Err(StoreError::ReadOnly);
+            }
+            if current.doc.as_deref() != expected {
+                return Err(StoreError::Conflict);
+            }
+        }
+
+        let canonical = match check(doc, json.as_bytes()) {
+            Checked::Ok(c) => c,
+            Checked::TooLarge => return Err(StoreError::TooLarge),
+            Checked::Newer(_) | Checked::Corrupt { .. } => return Err(StoreError::Invalid),
+        };
+        if canonical.len() > write_cap(doc) {
+            return Err(StoreError::TooLarge);
+        }
+
+        self.write_raw(rel_key, canonical.as_bytes())?;
+        self.set_state(rel_key, None);
+        Ok(canonical)
+    }
+
+    /// Explicitly clears a broken document ("Start fresh") with FI-05 and FI-13 protections:
+    /// - Re-reads and re-validates on disk under lock.
+    /// - Refuses newer schemas (`StoreError::ReadOnly`).
+    /// - Refuses documents that now validate cleanly (`StoreError::Recovered`, FI-13).
+    /// - For corrupt files, writes backup and reads it back byte-for-byte before removing.
+    pub fn clear(&self, doc: Doc) -> Result<Option<String>, StoreError> {
+        if doc == Doc::Notes {
+            return Err(StoreError::UnknownDoc);
+        }
+        let _w = self.writes.lock().map_err(|_| StoreError::WriteFailed)?;
+        let _dir_lock = self.acquire_dir_lock()?;
+        self.clear_locked(doc, &Self::doc_file_name(doc), "", doc.name())
+    }
+
+    fn clear_locked(
+        &self,
+        doc: Doc,
+        rel_key: &str,
+        dir_prefix: &str,
+        stem: &str,
+    ) -> Result<Option<String>, StoreError> {
+        let cap = read_cap(doc);
+        match self.read_raw(rel_key, cap) {
+            Raw::Missing => {
+                self.set_state(rel_key, None);
+                Ok(None)
+            }
+            Raw::Bytes(bytes) => match check(doc, &bytes) {
+                Checked::Newer(_) => {
+                    self.set_state(rel_key, Some(Status::Newer));
+                    Err(StoreError::ReadOnly)
+                }
+                Checked::Ok(_) => {
+                    // FI-13: document became valid again; refuse wipe!
+                    self.set_state(rel_key, None);
+                    Err(StoreError::Recovered)
+                }
+                Checked::TooLarge => {
+                    self.set_state(rel_key, Some(Status::TooLarge));
+                    Err(StoreError::ReadOnly)
+                }
+                Checked::Corrupt { .. } => {
+                    let backup = self
+                        .write_backup(dir_prefix, stem, &bytes, cap)
+                        .ok_or(StoreError::WriteFailed)?;
+                    // FI-05: confirm backup exists and matches byte-for-byte before removal.
+                    if !self.verify_backup_bytes(&backup, &bytes, cap) {
+                        return Err(StoreError::WriteFailed);
+                    }
+                    self.remove_raw(rel_key)?;
+                    self.set_state(rel_key, None);
+                    Ok(Some(backup))
+                }
+            },
+            Raw::TooLarge => {
+                // Never delete an oversized document automatically without moving aside cleanly
+                // or keep it read-only.
+                self.set_state(rel_key, Some(Status::TooLarge));
+                Err(StoreError::ReadOnly)
+            }
+            Raw::Unreadable => match &self.backend {
+                Backend::Dir(root) => {
+                    let path = root.join(rel_key);
+                    let moved = move_aside(&path).map_err(|_| StoreError::WriteFailed)?;
+                    let name = moved
+                        .file_name()
+                        .and_then(|s| s.to_str())
+                        .map(str::to_string);
+                    self.set_state(rel_key, None);
+                    Ok(name)
+                }
+                Backend::Memory(_) => Err(StoreError::WriteFailed),
+            },
+        }
+    }
+
+    /// Loads a single note from `notes/<id>.json`.
+    pub fn load_note(&self, id: &str) -> Result<LoadOutcome, StoreError> {
+        if !is_valid_id(id) {
+            return Err(StoreError::InvalidId);
+        }
+        let rel = Self::note_rel_key(id);
+        Ok(self.load_inner(Doc::Notes, &rel, NOTES_DIR, id))
+    }
+
+    /// Saves a single note atomically to `notes/<id>.json`.
+    pub fn save_note(&self, id: &str, json: &str) -> Result<String, StoreError> {
+        if !is_valid_id(id) {
+            return Err(StoreError::InvalidId);
+        }
+        let _w = self.writes.lock().map_err(|_| StoreError::WriteFailed)?;
+        let _dir_lock = self.acquire_dir_lock()?;
+        let rel = Self::note_rel_key(id);
+        self.save_locked(Doc::Notes, &rel, NOTES_DIR, id, json, None)
+    }
+
+    /// Deletes a note file `notes/<id>.json` under lock (refusing `Newer` notes).
+    pub fn delete_note(&self, id: &str) -> Result<(), StoreError> {
+        if !is_valid_id(id) {
+            return Err(StoreError::InvalidId);
+        }
+        let _w = self.writes.lock().map_err(|_| StoreError::WriteFailed)?;
+        let _dir_lock = self.acquire_dir_lock()?;
+        let rel = Self::note_rel_key(id);
+        if let Raw::Bytes(bytes) = self.read_raw(&rel, read_cap(Doc::Notes)) {
+            if matches!(check(Doc::Notes, &bytes), Checked::Newer(_)) {
+                self.set_state(&rel, Some(Status::Newer));
+                return Err(StoreError::ReadOnly);
+            }
+        }
+        self.remove_raw(&rel)?;
+        self.set_state(&rel, None);
+        Ok(())
+    }
+
+    /// Lists valid note IDs present in `notes/`.
+    pub fn list_notes(&self) -> Result<Vec<String>, StoreError> {
+        match &self.backend {
+            Backend::Memory(map) => {
+                let guard = map.lock().map_err(|_| StoreError::WriteFailed)?;
+                let prefix = format!("{NOTES_DIR}/");
+                let mut ids: Vec<String> = guard
+                    .keys()
+                    .filter_map(|k| {
+                        let rest = k.strip_prefix(&prefix)?;
+                        let id = rest.strip_suffix(".json")?;
+                        is_valid_id(id).then(|| id.to_string())
+                    })
+                    .collect();
+                ids.sort();
+                Ok(ids)
+            }
+            Backend::Dir(root) => {
+                let notes_dir = root.join(NOTES_DIR);
+                if path_is_missing(&notes_dir) {
+                    return Ok(Vec::new());
+                }
+                let entries = std::fs::read_dir(&notes_dir).map_err(|_| StoreError::WriteFailed)?;
+                let mut ids: Vec<String> = entries
+                    .filter_map(Result::ok)
+                    .filter_map(|e| {
+                        let name = e.file_name().to_str()?.to_string();
+                        let id = name.strip_suffix(".json")?;
+                        is_valid_id(id).then(|| id.to_string())
+                    })
+                    .collect();
+                ids.sort();
+                Ok(ids)
+            }
+        }
+    }
+}
+
+/// Inspects a directory's non-hidden files for tests.
+#[cfg(test)]
+pub(crate) fn list_bak_files(dir: &std::path::Path, stem: &str) -> Vec<String> {
+    let mut out: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter_map(|e| {
+            let name = e.file_name().to_str()?.to_string();
+            backup_key(stem, &name).map(|_| name)
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct TestDir(PathBuf);
+
+    impl TestDir {
+        fn new(tag: &str) -> Self {
+            static COUNTER: AtomicU64 = AtomicU64::new(0);
+            let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+            let dir =
+                std::env::temp_dir().join(format!("pcalc-store-{tag}-{}-{n}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+
+        fn path(&self) -> &std::path::Path {
+            &self.0
+        }
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    static FAKE_CLOCK: AtomicU64 = AtomicU64::new(1_700_000_000);
+
+    fn mock_clock() -> u64 {
+        FAKE_CLOCK.load(Ordering::SeqCst)
+    }
+
+    #[test]
+    fn a_clock_set_back_never_prunes_the_new_backup() {
+        let dir = TestDir::new("clock-setback");
+        let store = DocStore::in_dir(dir.path()).with_clock(mock_clock);
+        let target = dir.path().join("history.json");
+
+        // Create 3 distinct backups at timestamps T+100, T+200, T+300.
+        for (i, ts) in [1_700_000_100u64, 1_700_000_200, 1_700_000_300]
+            .into_iter()
+            .enumerate()
+        {
+            FAKE_CLOCK.store(ts, Ordering::SeqCst);
+            std::fs::write(&target, format!("corrupt-{i}")).unwrap();
+            let out = store.load(Doc::History).unwrap();
+            assert_eq!(out.status, Status::Corrupt);
+            assert!(out.backup.is_some());
+        }
+        assert_eq!(list_bak_files(dir.path(), "history").len(), 3);
+
+        // Now set the clock BACKWARDS to year 2001 (far earlier than all 3 existing backups)!
+        FAKE_CLOCK.store(1_000_000_000, Ordering::SeqCst);
+        let fresh_corrupt = b"corrupt-after-clock-setback";
+        std::fs::write(&target, fresh_corrupt).unwrap();
+        let cleared_backup = store.clear(Doc::History).unwrap().unwrap();
+
+        // The just-written backup MUST still exist and match byte-for-byte!
+        let baks = list_bak_files(dir.path(), "history");
+        assert_eq!(baks.len(), 3);
+        assert!(
+            baks.contains(&cleared_backup),
+            "new backup {cleared_backup} was pruned! remaining: {baks:?}"
+        );
+        assert_eq!(
+            std::fs::read(dir.path().join(&cleared_backup)).unwrap(),
+            fresh_corrupt
+        );
+        assert!(!target.exists());
+    }
+
+    #[test]
+    fn a_newer_document_is_never_cleared() {
+        let dir = TestDir::new("newer-schema");
+        let store = DocStore::in_dir(dir.path());
+        let target = dir.path().join("history.json");
+        let future_bytes = br#"{"schemaVersion":99,"futureFeature":true}"#;
+        std::fs::write(&target, future_bytes).unwrap();
+
+        // Load detects Newer, read-only, ZERO backups created.
+        let out = store.load(Doc::History).unwrap();
+        assert_eq!(out.status, Status::Newer);
+        assert!(out.read_only);
+        assert_eq!(out.schema_version, Some(99));
+        assert!(out.backup.is_none());
+        assert!(list_bak_files(dir.path(), "history").is_empty());
+
+        // Save refused.
+        assert_eq!(
+            store.save(Doc::History, r#"{"schemaVersion":1,"entries":[]}"#),
+            Err(StoreError::ReadOnly)
+        );
+        // Clear refused; file remains untouched.
+        assert_eq!(store.clear(Doc::History), Err(StoreError::ReadOnly));
+        assert_eq!(std::fs::read(&target).unwrap(), future_bytes);
+        assert!(list_bak_files(dir.path(), "history").is_empty());
+    }
+
+    #[test]
+    fn a_valid_recovered_document_is_never_cleared() {
+        let dir = TestDir::new("fi13-recovered");
+        let store = DocStore::in_dir(dir.path());
+        let target = dir.path().join("settings.json");
+
+        // First load sees corrupt file -> read-only banner shown.
+        std::fs::write(&target, b"{bad").unwrap();
+        let out = store.load(Doc::Settings).unwrap();
+        assert_eq!(out.status, Status::Corrupt);
+        assert!(out.read_only);
+
+        // Another window or transient recovery restores a valid file on disk.
+        let good = r#"{"schemaVersion":1,"theme":"terminal"}"#;
+        std::fs::write(&target, good).unwrap();
+
+        // User clicks stale "Start fresh" -> clear() MUST re-validate and return Recovered!
+        assert_eq!(store.clear(Doc::Settings), Err(StoreError::Recovered));
+        assert!(target.exists());
+        let reloaded = store.load(Doc::Settings).unwrap();
+        assert_eq!(reloaded.status, Status::Ok);
+        assert!(!reloaded.read_only);
+    }
+
+    #[test]
+    fn compare_and_save_detects_concurrent_conflict() {
+        let dir = TestDir::new("save-if");
+        let store = DocStore::in_dir(dir.path());
+
+        let v1 = store
+            .save_if(Doc::History, None, r#"{"schemaVersion":1,"entries":[]}"#)
+            .unwrap();
+        // Stale caller still expecting None must receive Conflict.
+        assert_eq!(
+            store.save_if(Doc::History, None, r#"{"schemaVersion":1,"entries":[]}"#),
+            Err(StoreError::Conflict)
+        );
+        // Caller passing exact v1 succeeds.
+        assert!(store
+            .save_if(
+                Doc::History,
+                Some(&v1),
+                r#"{"schemaVersion":1,"entries":[]}"#
+            )
+            .is_ok());
+    }
+
+    #[test]
+    fn save_before_load_never_overwrites_unseen_corrupt_or_newer() {
+        let dir = TestDir::new("save-before-load");
+        let target = dir.path().join("settings.json");
+        std::fs::write(&target, b"corrupt-unseen").unwrap();
+
+        let store = DocStore::in_dir(dir.path());
+        assert_eq!(
+            store.save(Doc::Settings, r#"{"schemaVersion":1,"theme":"daylight"}"#),
+            Err(StoreError::ReadOnly)
+        );
+        assert_eq!(std::fs::read(&target).unwrap(), b"corrupt-unseen");
+    }
+
+    #[test]
+    fn too_large_document_is_read_only_and_never_backed_up() {
+        let dir = TestDir::new("too-large");
+        let target = dir.path().join("settings.json");
+        std::fs::write(&target, vec![b' '; read_cap(Doc::Settings) + 1]).unwrap();
+
+        let store = DocStore::in_dir(dir.path());
+        let out = store.load(Doc::Settings).unwrap();
+        assert_eq!(out.status, Status::TooLarge);
+        assert!(out.read_only);
+        assert!(out.backup.is_none());
+        assert!(list_bak_files(dir.path(), "settings").is_empty());
+    }
+
+    #[test]
+    fn directory_target_is_unreadable_and_refuses_overwrite() {
+        let dir = TestDir::new("dir-target");
+        std::fs::create_dir(dir.path().join("state.json")).unwrap();
+        let store = DocStore::in_dir(dir.path());
+        let out = store.load(Doc::State).unwrap();
+        assert_eq!(out.status, Status::Unreadable);
+        assert!(out.read_only);
+        assert_eq!(
+            store.save(Doc::State, r#"{"schemaVersion":1}"#),
+            Err(StoreError::ReadOnly)
+        );
+    }
+
+    #[test]
+    fn notes_dir_crud_and_path_traversal_refusal() {
+        let dir = TestDir::new("notes-crud");
+        let store = DocStore::in_dir(dir.path());
+
+        // Path traversal rejected immediately
+        assert_eq!(store.load_note("../escape"), Err(StoreError::InvalidId));
+        assert_eq!(store.save_note("a/b", "{}"), Err(StoreError::InvalidId));
+        assert_eq!(store.delete_note(""), Err(StoreError::InvalidId));
+
+        let note_json = r#"{"schemaVersion":1,"id":"note-1","headline":"Budget","body":"Line 1\nLine 2","updatedAtMs":42}"#;
+        let saved = store.save_note("note-1", note_json).unwrap();
+        assert!(dir.path().join("notes").join("note-1.json").is_file());
+        assert_eq!(store.list_notes().unwrap(), vec!["note-1".to_string()]);
+
+        let loaded = store.load_note("note-1").unwrap();
+        assert_eq!(loaded.status, Status::Ok);
+        assert_eq!(loaded.doc.as_deref(), Some(saved.as_str()));
+
+        store.delete_note("note-1").unwrap();
+        assert!(store.list_notes().unwrap().is_empty());
+    }
+
+    #[test]
+    fn docs_lock_file_is_created_and_enforces_exclusivity() {
+        let dir = TestDir::new("docs-lock");
+        let store = DocStore::in_dir(dir.path());
+        store
+            .save(Doc::State, r#"{"schemaVersion":1,"lastRoute":"/date"}"#)
+            .unwrap();
+        let lock_path = dir.path().join(LOCK_FILE);
+        assert!(lock_path.is_file());
+
+        // Hold an exclusive lock on docs.lock directly and confirm a second try_lock fails.
+        let held = acquire_exclusive_lock(&lock_path).unwrap();
+        let second = File::options()
+            .read(true)
+            .write(true)
+            .open(&lock_path)
+            .unwrap();
+        assert!(second.try_lock().is_err());
+        drop(held);
+        assert!(second.try_lock().is_ok());
+    }
+
+    #[test]
+    fn memory_store_supports_smoke_test_without_disk() {
+        let store = DocStore::memory();
+        let empty = store.load(Doc::History).unwrap();
+        assert_eq!(empty.status, Status::Empty);
+        let saved = store
+            .save(Doc::History, r#"{"schemaVersion":1,"entries":[]}"#)
+            .unwrap();
+        let loaded = store.load(Doc::History).unwrap();
+        assert_eq!(loaded.status, Status::Ok);
+        assert_eq!(loaded.doc.as_deref(), Some(saved.as_str()));
+    }
+}

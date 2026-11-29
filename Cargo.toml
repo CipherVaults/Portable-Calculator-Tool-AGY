@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/date-core",
+    "crates/percent-core",
+    "crates/pcalc-api",
+    "crates/pcalc-wasm",
+    "crates/pcalc-store",
+    "src-tauri",
+]
+
+[profile.wasm]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
