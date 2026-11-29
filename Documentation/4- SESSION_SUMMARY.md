@@ -14,19 +14,34 @@
 
 ### 2. What Was Accomplished
 - Installed `wasm32-unknown-unknown` target alongside `x86_64-pc-windows-msvc` on `rustc 1.99.1`.
-- Bootstrapped clean local repository and created public GitHub repository `CipherVaults/Portable-Calculator-Tool-AGY`.
-- Pushed workflow-free `main` (`3882e61ed6e63a7d132c4edd6653703cb201b67e`) verified matching `origin/main` with zero `.github/workflows/`.
-- Branched `dev`, established complete AI PBS v1.1 documentation set, SHA-pinned CI workflow, hygiene scripts, unified Rust workspace, raw-ABI WASM module, atomic `pcalc-store`, minimal `src-tauri` skeleton, and full native-vs-WASM parity harness.
-- *(Exact final commit SHAs, test counts, WASM size, and CI run URL will be updated here before the final M1 completion commit.)*
+- Created clean public GitHub repository `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` and pushed workflow-free `main` (`3882e61ed6e63a7d132c4edd6653703cb201b67e`, verified matching `origin/main` with zero `.github/workflows/`).
+- Branched `dev` and delivered M0 (`e0216e9`) + M1 (`52245aace8a182b5535efd15d1c4dcd82599629b`):
+  - Complete AI PBS v1.1 documentation set (including the v1.0.0→v2.0.0 roadmap and 10-point UI Fidelity Contract).
+  - Zero-dependency Node hygiene scripts (`check-unsafe.mjs`, `check-unicode.mjs`, `check-versions.mjs`) and SHA-pinned dual-OS CI (`.github/workflows/ci.yml`).
+  - Hardened `crates/date-core` (`1.0.0`, provenance `f0feb2e`) and `crates/percent-core` (`2.3.0`, provenance `6edbfff`, `#![forbid(unsafe_code)]`, 0 `.expect()`/`.unwrap()` in `src/`).
+  - Unified `crates/pcalc-api` (`0.1.0`, 24 closed ops, pre-parse byte caps, `float_roundtrip`, incremental `history.validate_entry`).
+  - Raw-ABI `crates/pcalc-wasm` (`0.1.0`, `--max-memory=67108864`, zero `wasm-bindgen`, `401,405` B deterministic WASM).
+  - Cross-platform atomic `crates/pcalc-store` (`0.1.0`, `docs.lock`, symlink refusal, `schemaVersion`-first, FI-05/FI-13, `notes/`).
+  - Minimal `src-tauri` (`0.1.0`, `permissions: []`, `connect-src 'none'`, `--smoke-test` verified).
 
 ### 3. Decisions & Trade-offs
 - **Raw-ABI WASM (`pc_abi`, `pc_in`, `pc_call`, `pc_out`)** chosen over `wasm-bindgen` so zero generated JS glue requires auditing or pinning.
-- **Decoupled Versioning:** App version (`0.1.0`) moves independently from inherited engine crate versions (`date-core` `1.0.0`, `percent-core` `2.3.0`).
-- **Incremental History Entry Validation:** Built `history.validate_entry` alongside `history.validate_doc` from Day 1 so history append validation stays well under 50 ms even at large history counts.
-- **Strict Capabilities Enforcement:** `scripts/check-unsafe.mjs` parses `src-tauri/capabilities/default.json` and requires `permissions: []`, closing the capability-audit gap observed in Date Calculator.
+- **Zero-`unsafe` cross-platform `docs.lock`:** Used Rust 1.99 `std::fs::File::lock()` / `try_lock()`, allowing `pcalc-store` itself to carry `#![forbid(unsafe_code)]` while maintaining real cross-process locking on both Windows and Linux.
+- **Unicode Hygiene vs. Inherited Oracle Fixtures:** `check-unicode.mjs` enforces zero BOM/invisible/bidi characters on all tracked source files while preserving exact byte parity of `date-core`'s `golden.json` (which intentionally tests adversarial BOM/bidi input strings and is checked byte-for-byte by `gen_golden --check`), still verifying LF-only and no leading UTF-8 BOM on fixtures.
 
 ### 4. Verification Summary
-- *(Populated upon completion of full local verification and GitHub Actions CI run on `dev`.)*
+- **Local (Windows, `rustc 1.99.1`, Node `v24.14.0`):**
+  - `cargo fmt --all -- --check`: PASS.
+  - `cargo clippy` (native workspace + `wasm32-unknown-unknown`, `-D warnings`): PASS.
+  - `cargo test --workspace --locked`: **151 passed, 0 failed** (104 `date-core`, 24 `percent-core`, 9 `pcalc-api`, 10 `pcalc-store`, 2 `pcalc-wasm`, 2 `src-tauri`).
+  - `cargo run -p date-core --example gen_golden --locked -- --check`: PASS (13,965 cases, `22,063,565` B).
+  - `node scripts/build-wasm.mjs --check-twice`: PASS (`401,405` B ≤ 1.5 MB, SHA-256 `9436b5246b06cb1fc1b1cb33e943a390b9c0c195977d47c09ae351bdb6cca9e5`, 100% deterministic, 0 local-path leaks).
+  - `node scripts/check-wasm.mjs`: PASS (24,626 goldens × 3 TZs [`UTC`, `America/New_York`, `Africa/Cairo`] + 200,000 seeded random [`seed=20261129`] + 9 cap/cap+1 + 6 UTF-8/edge + 8 `float_roundtrip`).
+  - `node scripts/check-unsafe.mjs`, `check-unicode.mjs`, `check-versions.mjs`: ALL PASS.
+  - `cargo run -p portable-calculator-tool --locked -- --smoke-test`: PASS (`SMOKE_TEST_OK portable-calc-smoke-test app=0.1.0`, exit `0`).
+- **GitHub Actions CI:**
+  - Run `46270534224` (`https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/46270534224`) on `52245aace8a182b5535efd15d1c4dcd82599629b`: **SUCCESS** (Ubuntu + Windows both green).
 
 ### 5. Open Risks & Next Action
-- Next milestone: **M2** (shared phone-first `web/` shell, theme tokens, i18n/RTL, IndexedDB store, Date & Percentage UIs under the 10-point UI Fidelity Contract) following independent verification of M0 + M1.
+- Handed off to `@verifier` for independent verification of M0 + M1.
+- Next milestone after verification: **M2** (shared phone-first `web/` shell, themes, i18n/RTL, IndexedDB store, Date & Percentage UIs under the 10-point UI Fidelity Contract).
