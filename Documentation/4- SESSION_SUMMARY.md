@@ -45,3 +45,23 @@
 ### 5. Open Risks & Next Action
 - Handed off to `@verifier` for independent verification of M0 + M1.
 - Next milestone after verification: **M2** (shared phone-first `web/` shell, themes, i18n/RTL, IndexedDB store, Date & Percentage UIs under the 10-point UI Fidelity Contract).
+
+---
+
+## Session 2 — 2026-11-29 — M2-A Faithful Dark-Terminal UI & M2-B `v1.0.0` Release Preparation
+
+### 1. Session Metadata
+- **Date:** 2026-11-29
+- **Role / Executor:** `m2-ui-builder` (Antigravity swarm worker), verified by `verifier` and audited by `coordinator`
+- **Authorized Scope:** M2-A (Faithful Dark-Terminal UI, 6 Date + 8 Percentage cards, Web Worker WASM host, dual PWA/single-file build, static/CSP/WCAG/i18n/browser/visual-QA scripts, Tauri `frontendDist` wiring) and M2-B (`v1.0.0` version bump, Ubuntu Xvfb + Windows `--smoke-test` in `ci.yml`, SHA-pinned `release.yml` & `pages.yml`, `README.md` & PBS v1.1 readiness).
+
+### 2. What Was Accomplished
+- **M2-A (`107bc39`, `f43e46c`, `941747b` — Verified PASS):**
+  - Built 100% fresh role-tokenized logical CSS (`web/styles/{tokens,base,shell,components,tools}.css`) preserving all 10 iconic visual fidelity rules (gold left rail, wide centered desktop layout, compact desktop density vs `>= 44px` mobile targets, inline `=` primary row, single `→` result inside dark formula well, `LIVE FORMULA` + compact `copy steps` inside well, horizontal quick-jump bar, Countdown mini calendar above the fold at 1280×800, clean `offline · local` header, Dedicated Web Worker WASM host).
+  - Wired all 6 Date cards (`Countdown`, `Date Difference`, `Add / Subtract`, `Business Days`, `Age`, `Date Info`) and all 8 Percentage cards (`Percentage Change`, `X Is What % of Y`, `X% of Y`, `Discount`, `Reverse %`, `Markup & Profit Margin`, `Tax / VAT`, `Tip & Bill Split`) directly to M1 `pcalc-api` ops with zero DOM sinks, zero `.style` writes, and a No-WASM rescue view.
+  - Added `scripts/{build-web,check-web,check-i18n,serve-web,browser-boot,visual-qa}.mjs`, wired `src-tauri/tauri.conf.json` `frontendDist: "../target/web"`, verified all 16 local gates + 7 visually inspected PNG screenshots + dual-OS GitHub Actions CI (`46292145492`, `46292573648`).
+- **M2-B (`v1.0.0` Release Preparation on `dev`):**
+  - Bumped app version `0.1.0` → `1.0.0` across `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `crates/pcalc-api/Cargo.toml`, `crates/pcalc-wasm/Cargo.toml`, `crates/pcalc-store/Cargo.toml`, and `Cargo.lock` (preserving `date-core=1.0.0`, `percent-core=2.3.0`).
+  - Enhanced `.github/workflows/ci.yml` to run real Tauri `--smoke-test` on Ubuntu (`xvfb-run`) and Windows (`Start-Process -Wait -PassThru`).
+  - Added 40-char SHA-pinned `.github/workflows/release.yml` (Windows NSIS/MSI/Portable + Linux `.deb`/`.AppImage` + Web PWA `.zip` + Single-File HTML + verified `SHA256SUMS.txt`) and `.github/workflows/pages.yml` (`target/web/`).
+  - Updated `README.md` and AI PBS v1.1 continuity records for `v1.0.0` release verification and PR promotion to `main`.

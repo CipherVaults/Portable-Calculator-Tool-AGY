@@ -1,8 +1,8 @@
 # 2. Architecture — Portable Calculator Tool (Antigravity Edition)
 
 **App Identifier:** `com.portablecalculator.tool`
-**App Version:** `0.1.0` (decoupled from engine crate versions)
-**Engine Crates (M1):** `date-core` `1.0.0`, `percent-core` `2.3.0`
+**App Version:** `1.0.0` (decoupled from engine crate versions)
+**Engine Crates:** `date-core` `1.0.0`, `percent-core` `2.3.0`
 **Last updated:** 2026-11-29
 
 ## 1. Layered Workspace Topology

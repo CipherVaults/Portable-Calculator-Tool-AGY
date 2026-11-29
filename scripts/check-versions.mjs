@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Enforces decoupled app version (0.1.0 across tauri.conf.json, src-tauri,
+// Enforces decoupled app version (across tauri.conf.json, src-tauri,
 // pcalc-api, pcalc-wasm, pcalc-store) separately from engine crate versions
 // (date-core 1.0.0, percent-core 2.3.0).
 import { readFileSync } from "node:fs";
