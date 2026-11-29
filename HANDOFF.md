@@ -7,25 +7,25 @@
 
 ## 1. Current Purpose & Authority
 
-Build **Portable Calculator Tool (Antigravity Edition)** — an offline all-in-one calculator for Windows, Linux, and phone/web backed by a single pure Rust engine (`date-core`, `percent-core`, and planned `calc-num`, `calc-core`, `units-core`, `graph-core`), unified API (`pcalc-api`), raw-ABI WASM module (`pcalc-wasm`), hardened atomic document store (`pcalc-store`), Tauri v2 desktop shell (`src-tauri`), and faithful dark-terminal web/PWA UI (`web/`).
+Build **Portable Calculator Tool (Antigravity Edition)** — an offline dark-terminal Date & Percentage Calculator for Windows, Linux, and mobile/web PWA backed by a single pure Rust engine (`date-core` `1.0.0`, `percent-core` `2.3.0`), unified API (`pcalc-api` `1.0.0`), raw-ABI WASM module (`pcalc-wasm` `1.0.0`), hardened atomic document store (`pcalc-store` `1.0.0`), Tauri v2 desktop shell (`src-tauri` `1.0.0`), and faithful dark-terminal web/PWA UI (`web/`).
 
-Current completed scope: **M0 (`v0.1.0-dev` Bootstrap)**, **M1 (Unified Rust Engine, Raw-ABI WASM & Atomic Store)**, and **M2-A (Faithful Dark-Terminal UI, 6 Date + 8 Percentage Cards, Web Worker WASM Host, Dual PWA/Single-File Build, Audits, CDP Visual QA & Tauri Wiring)** on `dev`.
+Current completed scope: **M0**, **M1**, **M2-A** (all verified PASS), and **M2-B (`v1.0.0` Release Preparation)** on `dev`.
 
 ## 2. Live State Summary
 
-- **`main` branch:** Workflow-free root (`3882e61ed6e63a7d132c4edd6653703cb201b67e`, matches `origin/main`). Zero `.github/workflows/` on `main`.
-- **`dev` branch:** Carries M0 + M1 + M2-A (`f43e46c415ba1f864f6a7a2c34f7e040c90b75cc`, CI run `46292145492` GREEN on Ubuntu + Windows) plus updated AI PBS v1.1 records.
-- **Visual QA artifacts (local `target/visual-qa/`, untracked build output):** 7 crisp PNG screenshots captured and inspected against legacy gold-standard baselines (`desktop-date-countdown-1280x800.png`, `desktop-date-diff-1280x800.png`, `desktop-percent-change-1280x800.png`, `desktop-percent-tip-1280x800.png`, `phone-date-countdown-390x844.png`, `phone-percent-change-390x844.png`, `phone-percent-change-360x780.png`).
+- **`main` branch:** Workflow-free root (`3882e61ed6e63a7d132c4edd6653703cb201b67e`, matches `origin/main`). Untouched; ready for PR promotion from `dev`.
+- **`dev` branch:** Carries verified M0 + M1 + M2-A + M2-B (`4d0c55a452fe3b0eb9311e9c2ceb19c71b542cd2`, CI run `46293946269` GREEN on Ubuntu with Xvfb `--smoke-test` + Windows with `--smoke-test`) plus final PBS continuity records.
+- **Release & Pages Workflows:** `.github/workflows/ci.yml`, `.github/workflows/release.yml`, and `.github/workflows/pages.yml` are all 40-char SHA-pinned with `persist-credentials: false` and least-privilege `permissions`.
 - See [Current State](Documentation/pbs/CURRENT_STATE.md) and [Execution & Coding Ledger](Documentation/pbs/EXECUTION_AND_CODING_LEDGER.md) for exact verified commit SHAs, test counts, WASM sizes, and CI run links.
 
 ## 3. Exact Next Steps
 
-1. Independent `@verifier` verification of M2-A (re-run M0/M1 + M2 gates and visually inspect all 7 PNG screenshots in `target/visual-qa/` against the legacy baselines).
-2. Proceed to subsequent milestones (`Daylight`/`Retro` skins, Arabic/RTL i18n, and additional calculator engines) upon coordinator authorization.
+1. Independent `@verifier` check of M2-B (`40-char` SHA pins across `ci.yml`/`release.yml`/`pages.yml`, `v1.0.0` version bump, dual-OS smoke CI green, and local gates).
+2. Coordinator promotes `dev` → `main` via PR, tags `v1.0.0`, and verifies live `release.yml` (Windows/Linux/Web PWA/Single-File + `SHA256SUMS.txt`) and `pages.yml` (`target/web/`).
 
 ## 4. Continuity & Guardrails
 
 - Do not modify sibling repositories (`Date-Calculator-Tool`, `Percentage-Calculator-Tool`) from this workspace.
-- Do not add `.github/workflows/` directly to `main` outside an approved release PR.
+- Never push directly to `main`; use PR promotion from `dev`.
 - Never write local paths, personal emails, or credentials into tracked files.
-- Always run `node scripts/build-wasm.mjs` and `node scripts/build-web.mjs` before desktop/Tauri tests (`src-tauri/tauri.conf.json` points `frontendDist` to `../target/web`).
+- Always run `node scripts/build-wasm.mjs` and `node scripts/build-web.mjs` before desktop/Tauri builds (`src-tauri/tauri.conf.json` points `frontendDist` to `../target/web`).

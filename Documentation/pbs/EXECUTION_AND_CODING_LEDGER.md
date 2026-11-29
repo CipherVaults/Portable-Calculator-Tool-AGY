@@ -63,3 +63,25 @@
   - `node scripts/visual-qa.mjs`: PASS (7 PNGs captured in `target/visual-qa/` and visually inspected against legacy baselines; Countdown mini calendar above fold at 1280×800: `top=508px, bottom=759px <= 800px`; 0 console/page errors; 0 horizontal overflow).
 - **GitHub Actions CI Evidence:**
   - Run `46292145492` (`https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/46292145492`) on `f43e46c415ba1f864f6a7a2c34f7e040c90b75cc`: **SUCCESS** (`Rust, WASM Determinism, Web UI & Hygiene (Ubuntu)` job `141437913746` in 2m17s + `Rust Tests, WASM Parity, Web UI & Hygiene (Windows)` job `141437913943` in 3m0s).
+  - Run `46292573648` (`https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/46292573648`) on `941747b425b4b58183f578d89351076acdbb5f8f`: **SUCCESS** (`@verifier` & `@coordinator` 10/10 visual audit PASS).
+
+---
+
+## E-04 — 2026-11-29 — M2-B `v1.0.0` Release Preparation (Version Bump, Dual-OS Smoke CI, `release.yml`, `pages.yml`, `README.md`)
+
+- **Scope:** Bumped app version `0.1.0` → `1.0.0` across `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `crates/pcalc-api/Cargo.toml`, `crates/pcalc-wasm/Cargo.toml`, `crates/pcalc-store/Cargo.toml`, `Cargo.lock`, and `web/index.html` fallback (preserving `date-core=1.0.0` and `percent-core=2.3.0`); set `tauri.conf.json` `bundle.targets: "all"`; enhanced `.github/workflows/ci.yml` to run real Tauri `--smoke-test` on Ubuntu (Xvfb) and Windows plus full Windows clippy/parity/hygiene; added 40-char SHA-pinned `.github/workflows/release.yml` (Windows NSIS/MSI/Portable + Linux `.deb`/`.AppImage` + Web PWA `.zip` + Single-File HTML + verified `SHA256SUMS.txt` + `gh release create`) and `.github/workflows/pages.yml` (`target/web/`); updated `README.md` and AI PBS v1.1 records.
+- **Commit:**
+  - `dev` (M2-B implementation): `4d0c55a452fe3b0eb9311e9c2ceb19c71b542cd2` (verified `git ls-remote origin dev` == local `HEAD`).
+- **Local Verification Results (Windows, `rustc 1.99.1`, Node `v24.14.0`, local Chrome CDP):**
+  - 40-char workflow SHA-pin audit across `ci.yml`, `release.yml`, `pages.yml`: PASS (0 unpinned `uses:`).
+  - `cargo fmt --all -- --check`, native + `wasm32-unknown-unknown` `clippy -D warnings`: PASS (0 warnings).
+  - `cargo test --workspace --locked`: **151 passed, 0 failed**.
+  - `cargo run -p date-core --example gen_golden --locked -- --check`: PASS (13,965 cases).
+  - `node scripts/build-wasm.mjs --check-twice`: PASS (`401,397` B <= 1.5 MB, `maxMemory=67,108,864` B, `abi=1`, byte-identical SHA-256 `d580c61ca7ac16202368e5ffcf25099ca561bd3ebb303f128b97564b472704c2`).
+  - `node scripts/check-wasm.mjs`: PASS (24,626 goldens × 3 TZs + 200,000 seeded random + 9 cap/cap+1 + 6 UTF-8/edge + 8 `float_roundtrip`).
+  - `node scripts/build-web.mjs`: PASS (`target/web/` 22 assets, cache `pcalc-20b527c32dd6`; `target/web-single/portable-calculator-tool.html` `785,695` B).
+  - `node scripts/check-web.mjs`, `check-i18n.mjs` (203 keys), `check-unsafe.mjs`, `check-unicode.mjs` (115 files), `check-versions.mjs` (`app=1.0.0`, `date-core=1.0.0`, `percent-core=2.3.0`): ALL PASS.
+  - `cargo run -p portable-calculator-tool --locked -- --smoke-test`: PASS (`SMOKE_TEST_OK portable-calc-smoke-test app=1.0.0 date=365d pct=20.00%`).
+  - `node scripts/browser-boot.mjs` & `node scripts/visual-qa.mjs`: PASS (7 PNGs, Countdown calendar `508..759px <= 800px`, 0 errors, 0 overflow).
+- **GitHub Actions CI Evidence:**
+  - Run `46293946269` (`https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/46293946269`) on `4d0c55a452fe3b0eb9311e9c2ceb19c71b542cd2`: **SUCCESS** (`Rust, WASM Determinism, Web UI, Smoke & Hygiene (Ubuntu)` job `141443563783` in 2m6s including real Xvfb `--smoke-test` + `Rust Tests, WASM Parity, Web UI, Smoke & Hygiene (Windows)` job `141443564034` in 4m7s including real Windows `--smoke-test`).
