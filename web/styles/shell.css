@@ -1,0 +1,206 @@
+/* Portable Calculator Tool — Application Shell, Header, Tool Tabs & Quick Nav */
+
+.app {
+  max-width: var(--app-max-width);
+  margin-inline: auto;
+  width: 100%;
+}
+
+/* Iconic Dark-Terminal Header */
+.header {
+  padding-block-end: 0.75rem;
+  margin-block-end: 0.75rem;
+  border-block-end: 1px solid var(--border-default);
+}
+
+.header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.header-brand {
+  min-width: 0;
+}
+
+.header-brand h1 {
+  font-size: var(--text-title);
+  font-weight: 500;
+  color: var(--accent-gold);
+  line-height: 1.2;
+}
+
+.header-tagline {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  margin-block-start: 0.2rem;
+}
+
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* Tool Switcher Tabs (Date / Percentage) */
+.tool-tabs {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-well);
+}
+
+.tool-tab {
+  background: transparent;
+  border: none;
+  color: var(--text-label);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  padding-block: 0.36rem;
+  padding-inline: 0.85rem;
+  min-height: var(--btn-height);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--transition), color var(--transition);
+}
+
+.tool-tab + .tool-tab {
+  border-inline-start: 1px solid var(--border-strong);
+}
+
+.tool-tab:hover {
+  color: var(--text-primary);
+}
+
+.tool-tab.active {
+  background: var(--accent-gold);
+  color: var(--text-on-accent);
+  font-weight: 600;
+}
+
+.header-actions {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* Horizontal Quick-Jump Card Bar */
+.quick-nav {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  padding-block-end: 0.65rem;
+  margin-block-end: 0.9rem;
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.quick-link {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  color: var(--text-label);
+  text-decoration: none;
+  font-size: var(--text-xs);
+  padding-block: 0.34rem;
+  padding-inline: 0.68rem;
+  min-height: 1.9rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color var(--transition), color var(--transition);
+}
+
+.quick-link:hover,
+.quick-link:focus-visible {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.quick-link.is-active {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+/* Runtime status / No-WASM Rescue View */
+.rescue-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-inline-start: 3px solid var(--accent-gold);
+  padding-block: 1.25rem;
+  padding-inline: 1.4rem;
+  margin-block-end: 1.5rem;
+}
+
+.rescue-title {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--accent-gold);
+  text-transform: uppercase;
+  margin-block-end: 0.5rem;
+}
+
+.rescue-body {
+  font-size: var(--text-base);
+  color: var(--text-secondary);
+  margin-block-end: 0.75rem;
+}
+
+.rescue-detail {
+  background: var(--bg-well);
+  border: 1px solid var(--border-default);
+  padding-block: 0.6rem;
+  padding-inline: 0.8rem;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  word-break: break-word;
+}
+
+/* Tool Panels */
+.tool-view {
+  display: block;
+}
+
+/* Footer */
+.app-footer {
+  margin-block-start: 1.75rem;
+  padding-block-start: 0.9rem;
+  border-block-start: 1px solid var(--border-default);
+  font-size: var(--text-xs);
+  color: var(--text-subtle);
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .header-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .header-controls {
+    justify-content: flex-start;
+  }
+
+  .header-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 680px) {
+  .quick-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-block-end: 0.55rem;
+  }
+
+  .quick-link {
+    min-height: var(--btn-height);
+    padding-inline: 0.85rem;
+    font-size: var(--text-sm);
+  }
+}
