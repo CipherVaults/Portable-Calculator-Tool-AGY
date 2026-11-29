@@ -1,0 +1,294 @@
+name: Release — Desktop (Windows + Linux), Web PWA & Single-File HTML
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-web:
+    name: Build & Verify Web PWA + Single-File HTML
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # toolchain from rust-toolchain.toml
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Build deterministic engine.wasm & dual web bundles
+        run: |
+          node scripts/build-wasm.mjs --check-twice
+          node scripts/build-web.mjs
+          node scripts/check-web.mjs
+          node scripts/check-i18n.mjs
+          node scripts/check-unsafe.mjs
+          node scripts/check-unicode.mjs
+          node scripts/check-versions.mjs
+          node scripts/check-wasm.mjs
+
+      - name: Stage Web PWA zip & Single-File HTML
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("src-tauri/tauri.conf.json","utf8")).version)')
+          TAG="v${VER}"
+          if [[ "${GITHUB_REF}" == refs/tags/v* && "${GITHUB_REF_NAME}" != "${TAG}" ]]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match app version ${TAG}." >&2
+            exit 1
+          fi
+          mkdir -p dist-web
+          (cd target/web && zip -r "../../dist-web/portable-calculator-tool-${TAG}-web-pwa.zip" .)
+          cp target/web-single/portable-calculator-tool.html "dist-web/portable-calculator-tool-${TAG}-single-file.html"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          ls -lh dist-web
+
+      - name: Upload Web release artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-web
+          path: dist-web/*
+          if-no-files-found: error
+
+  build-windows:
+    name: Build & Smoke-Test Windows (NSIS + MSI + Portable)
+    needs: build-web
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # toolchain from rust-toolchain.toml
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Build engine.wasm and web frontendDist
+        run: |
+          node scripts/build-wasm.mjs
+          node scripts/build-web.mjs
+
+      - name: Run workspace tests (Windows)
+        run: cargo test --workspace --locked
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "=2.12.4" --locked
+
+      - name: Build Windows Tauri v2 bundles (NSIS + MSI)
+        run: cargo tauri build --bundles nsis,msi -- --locked
+
+      - name: Run release Windows Tauri smoke test
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "smoke-stdout.txt"
+          $err = Join-Path $env:RUNNER_TEMP "smoke-stderr.txt"
+          $p = Start-Process -FilePath .\target\release\portable-calculator-tool.exe -ArgumentList '--smoke-test' -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          Get-Content $out, $err -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) {
+            Write-Error "Windows release smoke test failed with exit code $($p.ExitCode)."
+            exit 1
+          }
+          if (-not (Select-String -Path $out -SimpleMatch 'SMOKE_TEST_OK' -Quiet)) {
+            Write-Error "Windows release smoke test exited 0 without SMOKE_TEST_OK."
+            exit 1
+          }
+
+      - name: Stage Windows installers and portable zip
+        shell: pwsh
+        env:
+          TAG: ${{ needs.build-web.outputs.tag }}
+          VER: ${{ needs.build-web.outputs.version }}
+        run: |
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue dist-windows
+          New-Item -ItemType Directory -Force -Path dist-windows | Out-Null
+          $nsis = Get-ChildItem -Path "target/release/bundle/nsis" -Filter "*${env:VER}*setup*.exe" -File
+          $msi = Get-ChildItem -Path "target/release/bundle/msi" -Filter "*${env:VER}*.msi" -File
+          if ($nsis.Count -ne 1 -or $msi.Count -ne 1) {
+            throw "Expected 1 NSIS setup and 1 MSI installer for $env:VER (got nsis=$($nsis.Count), msi=$($msi.Count))."
+          }
+          Copy-Item $nsis[0].FullName "dist-windows/portable-calculator-tool-${env:TAG}-windows-x64-setup.exe"
+          Copy-Item $msi[0].FullName "dist-windows/portable-calculator-tool-${env:TAG}-windows-x64.msi"
+          Compress-Archive -Path "target/release/portable-calculator-tool.exe" -DestinationPath "dist-windows/portable-calculator-tool-${env:TAG}-windows-portable.zip" -Force
+          Get-ChildItem dist-windows
+
+      - name: Upload Windows release artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-windows
+          path: dist-windows/*
+          if-no-files-found: error
+
+  build-linux:
+    name: Build & Smoke-Test Linux (.deb + .AppImage)
+    needs: build-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install Tauri Linux bundle libraries and Xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            pkg-config \
+            patchelf \
+            squashfs-tools \
+            xvfb
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # toolchain from rust-toolchain.toml
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Build engine.wasm and web frontendDist
+        run: |
+          node scripts/build-wasm.mjs
+          node scripts/build-web.mjs
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "=2.12.4" --locked
+
+      - name: Build Linux Tauri v2 bundles (.deb + .AppImage)
+        env:
+          NO_STRIP: "true"
+        run: cargo tauri build --bundles deb,appimage -- --locked
+
+      - name: Run release Linux Tauri smoke test (Xvfb)
+        timeout-minutes: 5
+        run: |
+          set -o pipefail
+          WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 \
+            xvfb-run --auto-servernum --server-args="-screen 0 1280x800x24" \
+            ./target/release/portable-calculator-tool --smoke-test | tee /tmp/smoke-linux-release.txt
+          grep -q "SMOKE_TEST_OK" /tmp/smoke-linux-release.txt
+
+      - name: Stage Linux .deb and .AppImage
+        shell: bash
+        env:
+          TAG: ${{ needs.build-web.outputs.tag }}
+        run: |
+          set -euo pipefail
+          rm -rf dist-linux
+          mkdir -p dist-linux
+          shopt -s nullglob
+          DEBS=(target/release/bundle/deb/*.deb)
+          APPS=(target/release/bundle/appimage/*.AppImage)
+          test "${#DEBS[@]}" -eq 1
+          test "${#APPS[@]}" -eq 1
+          cp "${DEBS[0]}" "dist-linux/portable-calculator-tool-${TAG}-linux-amd64.deb"
+          cp "${APPS[0]}" "dist-linux/portable-calculator-tool-${TAG}-linux-x86_64.AppImage"
+          ls -lh dist-linux
+
+      - name: Upload Linux release artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-linux
+          path: dist-linux/*
+          if-no-files-found: error
+
+  publish:
+    name: Generate SHA256SUMS & Publish GitHub Release
+    needs: [build-web, build-windows, build-linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Download Web artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-web
+          path: dist
+
+      - name: Download Windows artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-windows
+          path: dist
+
+      - name: Download Linux artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-linux
+          path: dist
+
+      - name: Generate and verify SHA256SUMS.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          LC_ALL=C sha256sum $(ls -1 | sort) > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload combined release bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Portable-Calculator-Tool-${{ needs.build-web.outputs.tag }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release on v* tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.build-web.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_NAME}" != "${TAG}" ]]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match expected ${TAG}; aborting." >&2
+            exit 1
+          fi
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists; preserving immutable tag and assets."
+            exit 0
+          fi
+          gh release create "${TAG}" dist/* \
+            --target "${GITHUB_SHA}" \
+            --title "Portable Calculator Tool ${TAG}" \
+            --generate-notes

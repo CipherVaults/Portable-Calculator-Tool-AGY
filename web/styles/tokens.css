@@ -1,0 +1,93 @@
+/* Portable Calculator Tool — Role-Based Design Tokens (Dark Terminal Skin)
+ * All raw color values live exclusively in this file.
+ * Every foreground/background pair meets WCAG AA (>= 4.5:1).
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg-canvas: #0E0F12;
+  --bg-surface: #161822;
+  --bg-surface-hover: #1b202d;
+  --bg-well: #0E0F12;
+  --bg-weekend: #11131a;
+  --bg-backdrop: rgba(8, 9, 12, 0.80);
+
+  /* Text (all >= 4.5:1 against both --bg-canvas and --bg-surface) */
+  --text-primary: #eef2ff;
+  --text-body: #e2e4e8;
+  --text-secondary: #cbd5e6;
+  --text-label: #a3adc2;
+  --text-muted: #8f9aaf;
+  --text-subtle: #828ea6;
+  --text-on-accent: #0E0F12;
+
+  /* Accents */
+  --accent-gold: #E9A715;
+  --accent-green: #94C59A;
+  --accent-gold-tint: rgba(233, 167, 21, 0.14);
+  --accent-gold-tint-strong: rgba(233, 167, 21, 0.22);
+  --accent-gold-border: rgba(233, 167, 21, 0.45);
+  --accent-green-tint: rgba(148, 197, 154, 0.14);
+  --accent-green-tint-soft: rgba(148, 197, 154, 0.08);
+  --accent-green-border: rgba(148, 197, 154, 0.45);
+  --accent-danger: #f08a8a;
+  --accent-danger-tint: rgba(240, 138, 138, 0.12);
+
+  /* Borders */
+  --border-subtle: #1e222d;
+  --border-default: #2a2d35;
+  --border-input: #2d313c;
+  --border-strong: #3a3f4c;
+
+  /* Shadows */
+  --shadow-modal: 0 20px 50px rgba(0, 0, 0, 0.65);
+
+  /* Typography */
+  --font-mono: 'SF Mono', 'Fira Code', 'Cascadia Code', 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --text-xs: 0.68rem;
+  --text-sm: 0.74rem;
+  --text-base: 0.82rem;
+  --text-md: 0.9rem;
+  --text-lg: 1.04rem;
+  --text-title: 1.48rem;
+  --text-clock: 1.75rem;
+
+  /* Radii (crisp terminal edges) */
+  --radius-none: 0px;
+  --radius-pill: 999px;
+
+  /* Spacing & Layout */
+  --app-max-width: 1180px;
+  --card-pad-block: 0.95rem;
+  --card-pad-inline: 1.35rem;
+  --grid-gap: 1.5rem;
+  --control-height: 2.1rem;
+  --btn-height: 2rem;
+  --cal-cell-height: 1.65rem;
+
+  /* Deterministic micro-transitions (zero @keyframes) */
+  --transition: 0.1s ease;
+}
+
+@media (max-width: 680px) {
+  :root {
+    --card-pad-block: 0.9rem;
+    --card-pad-inline: 0.85rem;
+    --grid-gap: 1rem;
+    --text-title: 1.25rem;
+    --text-clock: 1.48rem;
+    --control-height: 44px;
+    --btn-height: 44px;
+    --cal-cell-height: 44px;
+  }
+}
+
+@media (pointer: coarse) {
+  :root {
+    --control-height: 44px;
+    --btn-height: 44px;
+    --cal-cell-height: 44px;
+  }
+}

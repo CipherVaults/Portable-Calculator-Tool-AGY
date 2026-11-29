@@ -1,0 +1,1201 @@
+/* Portable Calculator Tool — Date Tool (All 6 M1 Date Cards)
+ * Cards: Countdown (multi-countdown + mini calendar), Date Difference,
+ * Add / Subtract, Business Days (mini calendar + holiday hits), Age, Date Info (mini calendar).
+ */
+
+import { engineCall } from "../engine.js";
+import {
+  byId,
+  copyToClipboard,
+  el,
+  renderErrorResult,
+  renderInlineResult,
+  renderSingleLiveResult,
+  renderTraceList,
+} from "../dom.js";
+import { t } from "../i18n.js";
+import { createMiniCalendar } from "../calendar-ui.js";
+import { extractCalendarSpec, formatCalendarSummary } from "../storage.js";
+
+function pad2(n) {
+  return String(n).padStart(2, "0");
+}
+
+function pad4(n) {
+  return String(n).padStart(4, "0");
+}
+
+export function getLocalTodayIso() {
+  const d = new Date();
+  return pad4(d.getFullYear()) + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+}
+
+function getLocalNowMoment() {
+  const d = new Date();
+  return {
+    date: pad4(d.getFullYear()) + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()),
+    time: pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds()),
+    utcOffsetMinutes: -Math.round(d.getTimezoneOffset()),
+  };
+}
+
+function getTargetUtcOffsetMinutes(dateIso, timeStr) {
+  const parts = dateIso.split("-").map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) {
+    return -Math.round(new Date().getTimezoneOffset());
+  }
+  const timeParts = (timeStr || "00:00:00").split(":").map(Number);
+  const d = new Date(2000, 0, 1, timeParts[0] || 0, timeParts[1] || 0, timeParts[2] || 0, 0);
+  d.setFullYear(parts[0], parts[1] - 1, parts[2]);
+  if (Number.isNaN(d.getTime())) {
+    return -Math.round(new Date().getTimezoneOffset());
+  }
+  return -Math.round(d.getTimezoneOffset());
+}
+
+function syncDateEmptyClass(input) {
+  if (!input) return;
+  input.classList.toggle("date-empty", !input.value);
+}
+
+function addDaysToIso(baseIso, deltaDays) {
+  const [y, m, d] = baseIso.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return pad4(dt.getUTCFullYear()) + "-" + pad2(dt.getUTCMonth() + 1) + "-" + pad2(dt.getUTCDate());
+}
+
+function makeCountdownId() {
+  return "cd-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+}
+
+export function initDateTool({
+  getSettings,
+  getCountdowns,
+  saveCountdowns,
+  recordHistory,
+  openSettings,
+}) {
+  const copyTexts = {
+    countdown: "",
+    between: "",
+    add: "",
+    business: "",
+    age: "",
+    info: "",
+  };
+  const stepTexts = {
+    countdown: "",
+    between: "",
+    add: "",
+    business: "",
+    age: "",
+    info: "",
+  };
+
+  let addMode = "add";
+  let ageLeapRule = "feb28";
+  let bizPickTarget = "start";
+  let activeCountdownId = null;
+  let countdownRestored = false;
+  let countdownTimer = null;
+  let countdownSeq = 0;
+
+  // Bind all "today" buttons inside Date view
+  document.querySelectorAll("#tool-date .today-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetId = btn.dataset.target;
+      const input = byId(targetId);
+      if (!input) return;
+      input.value = getLocalTodayIso();
+      syncDateEmptyClass(input);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  });
+
+  // Update date-empty visual class on all date/time inputs
+  document.querySelectorAll("#tool-date input[type='date'], #tool-date input[type='time']").forEach((inp) => {
+    syncDateEmptyClass(inp);
+    inp.addEventListener("input", () => syncDateEmptyClass(inp));
+    inp.addEventListener("change", () => syncDateEmptyClass(inp));
+  });
+
+  function refreshCalendarSummaries() {
+    const summary = formatCalendarSummary(getSettings());
+    const addText = byId("addCalendarSummaryText");
+    const bizText = byId("bizCalendarSummaryText");
+    if (addText) addText.textContent = summary;
+    if (bizText) bizText.textContent = summary;
+  }
+
+  byId("addCalendarEditBtn")?.addEventListener("click", openSettings);
+  byId("bizCalendarEditBtn")?.addEventListener("click", openSettings);
+
+  // =========================================================================
+  // 1. COUNTDOWN (Multi-countdown + Live Tick + Mini Calendar)
+  // =========================================================================
+  const cdSelect = byId("cdSavedSelect");
+  const cdNewBtn = byId("cdNewBtn");
+  const cdForgetBtn = byId("cdForgetBtn");
+  const cdLabel = byId("cdLabel");
+  const cdTarget = byId("cdTarget");
+  const cdTime = byId("cdTime");
+  const cdClock = byId("cdClock");
+  const cdPhase = byId("cdPhase");
+  const cdStatus = byId("cdStatus");
+  const cdTrace = byId("cdTrace");
+  const cdLiveResult = byId("cdLiveResult");
+  const cdResult = byId("cdResult");
+  const cdCopyStepsBtn = byId("copyStepsCdBtn");
+
+  const cdCal = createMiniCalendar({
+    titleEl: byId("cdCalTitle"),
+    weekdaysEl: byId("cdCalWeekdays"),
+    gridEl: byId("cdCalGrid"),
+    prevBtn: byId("cdCalPrevBtn"),
+    nextBtn: byId("cdCalNextBtn"),
+    todayBtn: byId("cdCalTodayBtn"),
+    getSettings,
+    getTodayIso: getLocalTodayIso,
+    getSelection: () => ({
+      singleDate: cdTarget.value || null,
+      rangeStart: cdTarget.value || null,
+      rangeEnd: cdTarget.value || null,
+    }),
+    onPickDate: (dateIso) => {
+      cdTarget.value = dateIso;
+      syncDateEmptyClass(cdTarget);
+      countdownRestored = false;
+      persistActiveCountdown();
+      runCountdown(false);
+    },
+  });
+
+  function renderCountdownSelect() {
+    const doc = getCountdowns();
+    const items = Array.isArray(doc.items) ? doc.items : [];
+    const options = [];
+    if (items.length === 0) {
+      options.push(el("option", { value: "", text: "No saved countdowns" }));
+    } else {
+      for (const item of items) {
+        const suffix = item.targetTime ? " " + item.targetTime : "";
+        options.push(
+          el("option", {
+            value: item.id,
+            text: item.title + " · " + item.targetDate + suffix,
+          })
+        );
+      }
+    }
+    cdSelect.replaceChildren(...options);
+    if (activeCountdownId && items.some((it) => it.id === activeCountdownId)) {
+      cdSelect.value = activeCountdownId;
+    } else if (items.length > 0) {
+      activeCountdownId = items[0].id;
+      cdSelect.value = activeCountdownId;
+    } else {
+      activeCountdownId = null;
+    }
+    cdForgetBtn.disabled = items.length === 0;
+  }
+
+  async function persistActiveCountdown() {
+    const targetDate = cdTarget.value.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) return;
+    const title = (cdLabel.value.trim() || "Countdown " + targetDate).slice(0, 120);
+    const targetTime = cdTime.value.trim() || null;
+    const doc = getCountdowns();
+    const items = Array.isArray(doc.items) ? [...doc.items] : [];
+    const entry = {
+      id: activeCountdownId || makeCountdownId(),
+      title,
+      targetDate,
+      targetTime,
+      targetUtcOffsetMinutes: getTargetUtcOffsetMinutes(targetDate, targetTime || "00:00:00"),
+      savedAtMs: Date.now(),
+      finishedSeenAtMs: null,
+      mark: null,
+      note: null,
+    };
+    const idx = items.findIndex((it) => it.id === entry.id);
+    if (idx >= 0) items[idx] = entry;
+    else items.unshift(entry);
+    activeCountdownId = entry.id;
+    const nextDoc = { schemaVersion: 1, items: items.slice(0, 200) };
+    const validated = await engineCall("countdowns.validate", nextDoc);
+    if (validated.ok === "true") {
+      await saveCountdowns(nextDoc);
+      renderCountdownSelect();
+    }
+  }
+
+  function stopCountdownTimer() {
+    if (countdownTimer !== null) {
+      window.clearInterval(countdownTimer);
+      countdownTimer = null;
+    }
+  }
+
+  function startCountdownTimer() {
+    if (countdownTimer !== null) return;
+    countdownTimer = window.setInterval(() => {
+      if (cdTarget.value) {
+        runCountdown(false, true);
+      } else {
+        stopCountdownTimer();
+      }
+    }, 1000);
+  }
+
+  async function runCountdown(record = false, isTick = false) {
+    const seq = ++countdownSeq;
+    const targetDate = cdTarget.value.trim();
+    const targetTime = cdTime.value.trim();
+    if (!targetDate) {
+      stopCountdownTimer();
+      cdClock.textContent = "—";
+      cdClock.className = "countdown-big is-idle num-ltr";
+      cdPhase.classList.add("hidden");
+      cdStatus.textContent = t("date.countdown.idle");
+      renderTraceList(cdTrace, [t("date.countdown.hint")], true);
+      renderSingleLiveResult(cdLiveResult, "—");
+      renderInlineResult(cdResult, null);
+      copyTexts.countdown = "";
+      stepTexts.countdown = "";
+      cdCopyStepsBtn.disabled = true;
+      cdCal.render();
+      return;
+    }
+
+    const now = getLocalNowMoment();
+    const req = {
+      now,
+      target: {
+        date: targetDate,
+        time: targetTime,
+        utcOffsetMinutes: getTargetUtcOffsetMinutes(targetDate, targetTime),
+      },
+    };
+    const resp = await engineCall("date.countdown", req);
+    if (seq !== countdownSeq) return;
+    if (resp.ok !== "true") {
+      stopCountdownTimer();
+      renderErrorResult(cdResult, resp.error?.message || "Invalid countdown target.");
+      renderSingleLiveResult(cdLiveResult, "—");
+      copyTexts.countdown = "";
+      stepTexts.countdown = "";
+      cdCopyStepsBtn.disabled = true;
+      return;
+    }
+
+    const r = resp.result;
+    cdClock.textContent = r.clockText;
+    cdClock.className =
+      r.status === "past"
+        ? "countdown-big is-past num-ltr"
+        : "countdown-big num-ltr";
+
+    cdPhase.classList.remove("hidden", "is-finished");
+    if (r.status === "now") {
+      cdPhase.textContent = t("date.countdown.phaseNow");
+      cdPhase.classList.add("is-finished");
+    } else if (r.status === "past") {
+      cdPhase.textContent = t("date.countdown.phaseElapsed");
+    } else if (countdownRestored) {
+      cdPhase.textContent = t("date.countdown.phaseRestored");
+    } else {
+      cdPhase.textContent = t("date.countdown.phaseActive");
+    }
+
+    const titlePrefix = cdLabel.value.trim() ? cdLabel.value.trim() + ": " : "";
+    cdStatus.textContent = titlePrefix + r.summaryText;
+    renderTraceList(cdTrace, r.traceLines);
+    renderSingleLiveResult(cdLiveResult, r.text);
+
+    // Optional business days left calculation
+    const subLines = [];
+    if (r.status === "future" && r.targetDate >= r.nowDate) {
+      const bizResp = await engineCall("date.business_days", {
+        startDate: r.nowDate,
+        endDate: r.targetDate,
+        includeEndDay: false,
+        calendar: extractCalendarSpec(getSettings()),
+      });
+      if (seq !== countdownSeq) return;
+      if (bizResp.ok === "true") {
+        subLines.push(
+          "business days left: " +
+            bizResp.result.businessDays +
+            " (" +
+            formatCalendarSummary(getSettings()) +
+            ")"
+        );
+      }
+    }
+    subLines.push(
+      Math.abs(r.totalSeconds).toLocaleString("en-US") +
+        " seconds · " +
+        Math.abs(r.totalMinutes).toLocaleString("en-US") +
+        " minutes · " +
+        Math.abs(r.totalHours).toLocaleString("en-US") +
+        " hours"
+    );
+    subLines.push(
+      "Target: " + r.targetDate + " " + r.targetTime + " (" + r.targetWeekday + "), local clock."
+    );
+
+    renderInlineResult(cdResult, r.summaryText, subLines);
+    copyTexts.countdown = r.copyText;
+    stepTexts.countdown = r.traceLines.join("\n") + "\n-> " + r.text;
+    cdCopyStepsBtn.disabled = false;
+
+    if (!isTick) {
+      cdCal.focusDate(r.targetDate);
+    }
+    startCountdownTimer();
+
+    if (record) {
+      await persistActiveCountdown();
+      await recordHistory({
+        tool: "date",
+        calculator: "countdown",
+        expression: (cdLabel.value.trim() ? cdLabel.value.trim() + " · " : "") + r.targetDate + (targetTime ? " " + targetTime : ""),
+        result: r.text,
+        inputs: {
+          label: cdLabel.value.trim(),
+          targetDate,
+          targetTime,
+        },
+      });
+    }
+  }
+
+  cdSelect.addEventListener("change", () => {
+    const items = getCountdowns().items || [];
+    const found = items.find((it) => it.id === cdSelect.value);
+    if (!found) return;
+    activeCountdownId = found.id;
+    countdownRestored = true;
+    cdLabel.value = found.title || "";
+    cdTarget.value = found.targetDate || "";
+    cdTime.value = found.targetTime || "";
+    syncDateEmptyClass(cdTarget);
+    syncDateEmptyClass(cdTime);
+    runCountdown(false);
+  });
+
+  cdNewBtn.addEventListener("click", () => {
+    activeCountdownId = makeCountdownId();
+    countdownRestored = false;
+    cdLabel.value = "";
+    cdTarget.value = addDaysToIso(getLocalTodayIso(), 30);
+    cdTime.value = "18:00";
+    syncDateEmptyClass(cdTarget);
+    syncDateEmptyClass(cdTime);
+    persistActiveCountdown();
+    runCountdown(false);
+    cdLabel.focus();
+  });
+
+  cdForgetBtn.addEventListener("click", async () => {
+    const doc = getCountdowns();
+    const remaining = (doc.items || []).filter((it) => it.id !== activeCountdownId);
+    const nextDoc = { schemaVersion: 1, items: remaining };
+    await saveCountdowns(nextDoc);
+    if (remaining.length > 0) {
+      activeCountdownId = remaining[0].id;
+      cdLabel.value = remaining[0].title || "";
+      cdTarget.value = remaining[0].targetDate || "";
+      cdTime.value = remaining[0].targetTime || "";
+      countdownRestored = true;
+    } else {
+      activeCountdownId = null;
+      cdLabel.value = "";
+      cdTarget.value = "";
+      cdTime.value = "";
+      countdownRestored = false;
+    }
+    syncDateEmptyClass(cdTarget);
+    syncDateEmptyClass(cdTime);
+    renderCountdownSelect();
+    runCountdown(false);
+  });
+
+  cdLabel.addEventListener("change", () => {
+    if (cdTarget.value) {
+      persistActiveCountdown();
+      runCountdown(false);
+    }
+  });
+  cdTarget.addEventListener("input", () => {
+    countdownRestored = false;
+    runCountdown(false);
+  });
+  cdTime.addEventListener("input", () => {
+    countdownRestored = false;
+    runCountdown(false);
+  });
+
+  document.querySelectorAll("#card-countdown .quick-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const kind = btn.dataset.quick;
+      const today = getLocalTodayIso();
+      if (kind === "newYear") {
+        const nextYear = Number(today.slice(0, 4)) + 1;
+        cdTarget.value = pad4(nextYear) + "-01-01";
+        if (!cdTime.value) cdTime.value = "00:00";
+      } else if (kind === "plus30") {
+        cdTarget.value = addDaysToIso(today, 30);
+      } else if (kind === "plus100") {
+        cdTarget.value = addDaysToIso(today, 100);
+      }
+      countdownRestored = false;
+      syncDateEmptyClass(cdTarget);
+      syncDateEmptyClass(cdTime);
+      persistActiveCountdown();
+      runCountdown(false);
+    });
+  });
+
+  byId("calcCdBtn").addEventListener("click", () => runCountdown(true));
+  byId("resetCdBtn").addEventListener("click", () => {
+    cdLabel.value = "";
+    cdTarget.value = "";
+    cdTime.value = "";
+    countdownRestored = false;
+    syncDateEmptyClass(cdTarget);
+    syncDateEmptyClass(cdTime);
+    runCountdown(false);
+  });
+  byId("copyCdBtn").addEventListener("click", async () => {
+    if (!copyTexts.countdown) await runCountdown(false);
+    if (copyTexts.countdown) {
+      await copyToClipboard(copyTexts.countdown, byId("copyCdBtn"), t("action.copy"), t("action.copied"));
+      await runCountdown(true);
+    }
+  });
+  cdCopyStepsBtn.addEventListener("click", () =>
+    copyToClipboard(stepTexts.countdown, cdCopyStepsBtn, t("action.copySteps"), t("action.copied"))
+  );
+
+  // =========================================================================
+  // 2. DATE DIFFERENCE / DAYS BETWEEN (date.days_between)
+  // =========================================================================
+  const betweenStart = byId("betweenStart");
+  const betweenEnd = byId("betweenEnd");
+  const betweenIncludeEnd = byId("betweenIncludeEnd");
+  const betweenResult = byId("betweenResult");
+  const betweenTrace = byId("betweenTrace");
+  const betweenLiveResult = byId("betweenLiveResult");
+  const copyStepsBetweenBtn = byId("copyStepsBetweenBtn");
+
+  async function runBetween(record = false) {
+    const startDate = betweenStart.value.trim();
+    const endDate = betweenEnd.value.trim();
+    if (!startDate || !endDate) {
+      renderInlineResult(betweenResult, null);
+      renderTraceList(betweenTrace, [t("date.between.hint")], true);
+      renderSingleLiveResult(betweenLiveResult, "—");
+      copyTexts.between = "";
+      stepTexts.between = "";
+      copyStepsBetweenBtn.disabled = true;
+      return;
+    }
+    const resp = await engineCall("date.days_between", {
+      startDate,
+      endDate,
+      includeEndDay: betweenIncludeEnd.checked,
+    });
+    if (resp.ok !== "true") {
+      renderErrorResult(betweenResult, resp.error?.message || "Invalid date.");
+      renderSingleLiveResult(betweenLiveResult, "—");
+      copyTexts.between = "";
+      stepTexts.between = "";
+      copyStepsBetweenBtn.disabled = true;
+      return;
+    }
+    const r = resp.result;
+    const dirNote = r.direction === "backward" ? " (earlier end date)" : "";
+    renderInlineResult(betweenResult, r.breakdownText + dirNote, [
+      r.summaryText + " · " + r.weeksText,
+      r.totalHours.toLocaleString("en-US") +
+        " hours · " +
+        r.totalMinutes.toLocaleString("en-US") +
+        " minutes · " +
+        r.totalSeconds.toLocaleString("en-US") +
+        " seconds",
+      r.startDate + " (" + r.startWeekday + ") → " + r.endDate + " (" + r.endWeekday + ")",
+    ]);
+    renderTraceList(betweenTrace, r.traceLines);
+    renderSingleLiveResult(betweenLiveResult, r.summaryText);
+    copyTexts.between = r.copyText;
+    stepTexts.between = r.traceLines.join("\n") + "\n-> " + r.summaryText;
+    copyStepsBetweenBtn.disabled = false;
+
+    if (record) {
+      await recordHistory({
+        tool: "date",
+        calculator: "between",
+        expression: r.startDate + " → " + r.endDate + (r.includeEndDay ? " (+1d)" : ""),
+        result: r.summaryText,
+        inputs: { startDate, endDate, includeEndDay: betweenIncludeEnd.checked },
+      });
+    }
+  }
+
+  betweenStart.addEventListener("input", () => runBetween(false));
+  betweenEnd.addEventListener("input", () => runBetween(false));
+  betweenIncludeEnd.addEventListener("change", () => runBetween(false));
+  byId("swapBetweenBtn").addEventListener("click", () => {
+    const tmp = betweenStart.value;
+    betweenStart.value = betweenEnd.value;
+    betweenEnd.value = tmp;
+    syncDateEmptyClass(betweenStart);
+    syncDateEmptyClass(betweenEnd);
+    runBetween(false);
+  });
+  byId("calcBetweenBtn").addEventListener("click", () => runBetween(true));
+  byId("resetBetweenBtn").addEventListener("click", () => {
+    betweenStart.value = "";
+    betweenEnd.value = "";
+    betweenIncludeEnd.checked = false;
+    syncDateEmptyClass(betweenStart);
+    syncDateEmptyClass(betweenEnd);
+    runBetween(false);
+  });
+  byId("copyBetweenBtn").addEventListener("click", async () => {
+    if (!copyTexts.between) await runBetween(false);
+    if (copyTexts.between) {
+      await copyToClipboard(copyTexts.between, byId("copyBetweenBtn"), t("action.copy"), t("action.copied"));
+      await runBetween(true);
+    }
+  });
+  copyStepsBetweenBtn.addEventListener("click", () =>
+    copyToClipboard(stepTexts.between, copyStepsBetweenBtn, t("action.copySteps"), t("action.copied"))
+  );
+
+  // =========================================================================
+  // 3. ADD / SUBTRACT (date.add_subtract)
+  // =========================================================================
+  const addStart = byId("addStart");
+  const addYears = byId("addYears");
+  const addMonths = byId("addMonths");
+  const addWeeks = byId("addWeeks");
+  const addDays = byId("addDays");
+  const addBusiness = byId("addBusiness");
+  const addBusinessNote = byId("addBusinessNote");
+  const addCalendarSummary = byId("addCalendarSummary");
+  const addResult = byId("addResult");
+  const addTrace = byId("addTrace");
+  const addLiveResult = byId("addLiveResult");
+  const copyStepsAddBtn = byId("copyStepsAddBtn");
+
+  function setAddMode(next) {
+    addMode = next === "subtract" ? "subtract" : "add";
+    byId("addModeAddBtn").classList.toggle("active", addMode === "add");
+    byId("addModeAddBtn").setAttribute("aria-pressed", String(addMode === "add"));
+    byId("addModeSubtractBtn").classList.toggle("active", addMode === "subtract");
+    byId("addModeSubtractBtn").setAttribute("aria-pressed", String(addMode === "subtract"));
+    runAdd(false);
+  }
+
+  byId("addModeAddBtn").addEventListener("click", () => setAddMode("add"));
+  byId("addModeSubtractBtn").addEventListener("click", () => setAddMode("subtract"));
+
+  addBusiness.addEventListener("change", () => {
+    addBusinessNote.classList.toggle("hidden", !addBusiness.checked);
+    addCalendarSummary.classList.toggle("hidden", !addBusiness.checked);
+    refreshCalendarSummaries();
+    runAdd(false);
+  });
+
+  async function runAdd(record = false) {
+    const date = addStart.value.trim();
+    if (!date) {
+      renderInlineResult(addResult, null);
+      renderTraceList(addTrace, [t("date.add.hint")], true);
+      renderSingleLiveResult(addLiveResult, "—");
+      copyTexts.add = "";
+      stepTexts.add = "";
+      copyStepsAddBtn.disabled = true;
+      return;
+    }
+    const resp = await engineCall("date.add_subtract", {
+      date,
+      operation: addMode,
+      years: addYears.value.trim(),
+      months: addMonths.value.trim(),
+      weeks: addWeeks.value.trim(),
+      days: addDays.value.trim(),
+      businessDays: addBusiness.checked,
+      calendar: extractCalendarSpec(getSettings()),
+    });
+    if (resp.ok !== "true") {
+      renderErrorResult(addResult, resp.error?.message || "Invalid input.");
+      renderSingleLiveResult(addLiveResult, "—");
+      copyTexts.add = "";
+      stepTexts.add = "";
+      copyStepsAddBtn.disabled = true;
+      return;
+    }
+    const r = resp.result;
+    const subLines = [
+      r.resultDate + " · " + (r.calendarDaysDelta >= 0 ? "+" : "") + r.calendarDaysDelta + " calendar days",
+    ];
+    if (r.monthClamped) subLines.push("Clamped to month end.");
+    if (r.businessDays && r.skippedWeekendDays !== null) {
+      subLines.push(
+        "Skipped " + r.skippedWeekendDays + " weekend days and " + (r.skippedHolidays || 0) + " holidays."
+      );
+    }
+    const warn = r.warnings.length > 0 ? "Range extends outside 1900–2199 holiday window." : null;
+    renderInlineResult(addResult, r.resultLongText, subLines, warn);
+    renderTraceList(addTrace, r.traceLines);
+    renderSingleLiveResult(addLiveResult, r.resultLongText);
+    copyTexts.add = r.copyText;
+    stepTexts.add = r.traceLines.join("\n") + "\n-> " + r.resultLongText;
+    copyStepsAddBtn.disabled = false;
+
+    if (record) {
+      await recordHistory({
+        tool: "date",
+        calculator: "add",
+        expression: r.expressionText,
+        result: r.resultDate,
+        inputs: {
+          date,
+          operation: addMode,
+          years: addYears.value.trim(),
+          months: addMonths.value.trim(),
+          weeks: addWeeks.value.trim(),
+          days: addDays.value.trim(),
+          businessDays: addBusiness.checked,
+        },
+      });
+    }
+  }
+
+  [addStart, addYears, addMonths, addWeeks, addDays].forEach((inp) =>
+    inp.addEventListener("input", () => runAdd(false))
+  );
+  byId("calcAddBtn").addEventListener("click", () => runAdd(true));
+  byId("resetAddBtn").addEventListener("click", () => {
+    addStart.value = "";
+    addYears.value = "";
+    addMonths.value = "";
+    addWeeks.value = "";
+    addDays.value = "";
+    addBusiness.checked = false;
+    addBusinessNote.classList.add("hidden");
+    addCalendarSummary.classList.add("hidden");
+    syncDateEmptyClass(addStart);
+    setAddMode("add");
+  });
+  byId("copyAddBtn").addEventListener("click", async () => {
+    if (!copyTexts.add) await runAdd(false);
+    if (copyTexts.add) {
+      await copyToClipboard(copyTexts.add, byId("copyAddBtn"), t("action.copy"), t("action.copied"));
+      await runAdd(true);
+    }
+  });
+  copyStepsAddBtn.addEventListener("click", () =>
+    copyToClipboard(stepTexts.add, copyStepsAddBtn, t("action.copySteps"), t("action.copied"))
+  );
+
+  // =========================================================================
+  // 4. BUSINESS DAYS (date.business_days + date.month_grid)
+  // =========================================================================
+  const bizStart = byId("bizStart");
+  const bizEnd = byId("bizEnd");
+  const bizIncludeEnd = byId("bizIncludeEnd");
+  const bizResult = byId("bizResult");
+  const bizTrace = byId("bizTrace");
+  const bizLiveResult = byId("bizLiveResult");
+  const bizHolidayHits = byId("bizHolidayHits");
+  const bizHolidayList = byId("bizHolidayList");
+  const bizHolidayMore = byId("bizHolidayMore");
+  const bizCalHint = byId("bizCalHint");
+  const copyStepsBizBtn = byId("copyStepsBizBtn");
+
+  const bizCal = createMiniCalendar({
+    titleEl: byId("bizCalTitle"),
+    weekdaysEl: byId("bizCalWeekdays"),
+    gridEl: byId("bizCalGrid"),
+    prevBtn: byId("bizCalPrevBtn"),
+    nextBtn: byId("bizCalNextBtn"),
+    todayBtn: byId("bizCalTodayBtn"),
+    getSettings,
+    getTodayIso: getLocalTodayIso,
+    getSelection: () => ({
+      rangeStart: bizStart.value || null,
+      rangeEnd: bizEnd.value || null,
+    }),
+    onPickDate: (dateIso) => {
+      if (bizPickTarget === "start") {
+        bizStart.value = dateIso;
+        syncDateEmptyClass(bizStart);
+        bizPickTarget = "end";
+        byId("bizPickEnd").checked = true;
+        bizCalHint.textContent = t("date.business.pickEndHint");
+      } else {
+        bizEnd.value = dateIso;
+        syncDateEmptyClass(bizEnd);
+        bizPickTarget = "start";
+        byId("bizPickStart").checked = true;
+        bizCalHint.textContent = t("date.business.pickStartHint");
+      }
+      runBusiness(false);
+    },
+  });
+
+  byId("bizPickStart").addEventListener("change", () => {
+    bizPickTarget = "start";
+    bizCalHint.textContent = t("date.business.pickStartHint");
+  });
+  byId("bizPickEnd").addEventListener("change", () => {
+    bizPickTarget = "end";
+    bizCalHint.textContent = t("date.business.pickEndHint");
+  });
+
+  async function runBusiness(record = false) {
+    const startDate = bizStart.value.trim();
+    const endDate = bizEnd.value.trim();
+    if (!startDate || !endDate) {
+      renderInlineResult(bizResult, null);
+      renderTraceList(bizTrace, [t("date.business.hint")], true);
+      renderSingleLiveResult(bizLiveResult, "—");
+      bizHolidayHits.classList.add("hidden");
+      copyTexts.business = "";
+      stepTexts.business = "";
+      copyStepsBizBtn.disabled = true;
+      bizCal.render();
+      return;
+    }
+    const resp = await engineCall("date.business_days", {
+      startDate,
+      endDate,
+      includeEndDay: bizIncludeEnd.checked,
+      calendar: extractCalendarSpec(getSettings()),
+    });
+    if (resp.ok !== "true") {
+      renderErrorResult(bizResult, resp.error?.message || "Invalid date range.");
+      renderSingleLiveResult(bizLiveResult, "—");
+      bizHolidayHits.classList.add("hidden");
+      copyTexts.business = "";
+      stepTexts.business = "";
+      copyStepsBizBtn.disabled = true;
+      return;
+    }
+    const r = resp.result;
+    const warn = r.warnings.length > 0 ? "Range extends outside 1900–2199 holiday window." : null;
+    renderInlineResult(bizResult, r.summaryText, [r.breakdownText, r.formulaText], warn);
+    renderTraceList(bizTrace, r.traceLines);
+    renderSingleLiveResult(bizLiveResult, r.summaryText);
+    copyTexts.business = r.copyText;
+    stepTexts.business = r.traceLines.join("\n") + "\n-> " + r.summaryText;
+    copyStepsBizBtn.disabled = false;
+
+    if (r.holidays.length > 0) {
+      bizHolidayHits.classList.remove("hidden");
+      const items = r.holidays.map((h) =>
+        el("li", {}, [
+          el("span", { className: "holiday-hit-date", text: h.date }),
+          el("span", { className: "holiday-hit-name", text: h.name }),
+          h.approximate ? el("span", { className: "approx-tag", text: "~est" }) : null,
+        ])
+      );
+      bizHolidayList.replaceChildren(...items);
+      if (r.holidaysTruncated) {
+        bizHolidayMore.textContent = "Showing first " + r.holidays.length + " of " + r.holidayDays + " holiday dates.";
+        bizHolidayMore.classList.remove("hidden");
+      } else {
+        bizHolidayMore.classList.add("hidden");
+      }
+    } else {
+      bizHolidayHits.classList.add("hidden");
+    }
+
+    bizCal.focusDate(r.startDate);
+
+    if (record) {
+      await recordHistory({
+        tool: "date",
+        calculator: "business",
+        expression: r.startDate + " → " + r.endDate + (r.includeEndDay ? " (+1d)" : ""),
+        result: r.summaryText,
+        inputs: { startDate, endDate, includeEndDay: bizIncludeEnd.checked },
+      });
+    }
+  }
+
+  bizStart.addEventListener("input", () => runBusiness(false));
+  bizEnd.addEventListener("input", () => runBusiness(false));
+  bizIncludeEnd.addEventListener("change", () => runBusiness(false));
+  byId("swapBizBtn").addEventListener("click", () => {
+    const tmp = bizStart.value;
+    bizStart.value = bizEnd.value;
+    bizEnd.value = tmp;
+    syncDateEmptyClass(bizStart);
+    syncDateEmptyClass(bizEnd);
+    runBusiness(false);
+  });
+  byId("calcBizBtn").addEventListener("click", () => runBusiness(true));
+  byId("resetBizBtn").addEventListener("click", () => {
+    bizStart.value = "";
+    bizEnd.value = "";
+    bizIncludeEnd.checked = false;
+    syncDateEmptyClass(bizStart);
+    syncDateEmptyClass(bizEnd);
+    runBusiness(false);
+  });
+  byId("copyBizBtn").addEventListener("click", async () => {
+    if (!copyTexts.business) await runBusiness(false);
+    if (copyTexts.business) {
+      await copyToClipboard(copyTexts.business, byId("copyBizBtn"), t("action.copy"), t("action.copied"));
+      await runBusiness(true);
+    }
+  });
+  copyStepsBizBtn.addEventListener("click", () =>
+    copyToClipboard(stepTexts.business, copyStepsBizBtn, t("action.copySteps"), t("action.copied"))
+  );
+
+  // =========================================================================
+  // 5. AGE (date.age)
+  // =========================================================================
+  const ageBirth = byId("ageBirth");
+  const ageAsOf = byId("ageAsOf");
+  const ageResult = byId("ageResult");
+  const ageTrace = byId("ageTrace");
+  const ageLiveResult = byId("ageLiveResult");
+  const copyStepsAgeBtn = byId("copyStepsAgeBtn");
+
+  function setAgeLeapRule(next) {
+    ageLeapRule = next === "mar1" ? "mar1" : "feb28";
+    byId("ageLeapFeb28Btn").classList.toggle("active", ageLeapRule === "feb28");
+    byId("ageLeapFeb28Btn").setAttribute("aria-pressed", String(ageLeapRule === "feb28"));
+    byId("ageLeapMar1Btn").classList.toggle("active", ageLeapRule === "mar1");
+    byId("ageLeapMar1Btn").setAttribute("aria-pressed", String(ageLeapRule === "mar1"));
+    runAge(false);
+  }
+
+  byId("ageLeapFeb28Btn").addEventListener("click", () => setAgeLeapRule("feb28"));
+  byId("ageLeapMar1Btn").addEventListener("click", () => setAgeLeapRule("mar1"));
+
+  async function runAge(record = false) {
+    const birthDate = ageBirth.value.trim();
+    if (!birthDate) {
+      renderInlineResult(ageResult, null);
+      renderTraceList(ageTrace, [t("date.age.hint")], true);
+      renderSingleLiveResult(ageLiveResult, "—");
+      copyTexts.age = "";
+      stepTexts.age = "";
+      copyStepsAgeBtn.disabled = true;
+      return;
+    }
+    const asOfDate = ageAsOf.value.trim() || getLocalTodayIso();
+    const resp = await engineCall("date.age", {
+      birthDate,
+      asOfDate,
+      leapDayRule: ageLeapRule,
+    });
+    if (resp.ok !== "true") {
+      renderErrorResult(ageResult, resp.error?.message || "Invalid birth or as-of date.");
+      renderSingleLiveResult(ageLiveResult, "—");
+      copyTexts.age = "";
+      stepTexts.age = "";
+      copyStepsAgeBtn.disabled = true;
+      return;
+    }
+    const r = resp.result;
+    const subLines = [
+      "Born on " + r.bornWeekday + " · " + r.totalDays.toLocaleString("en-US") + " days (" + r.totalWeeks.toLocaleString("en-US") + " weeks, " + r.weekRemainderDays + " days)",
+    ];
+    if (r.nextBirthday) {
+      subLines.push(
+        r.nextBirthday.isToday
+          ? "Birthday today! Turning " + r.nextBirthday.turningAge + " (" + r.nextBirthday.longText + ")."
+          : "Next birthday: " + r.nextBirthday.longText + " (in " + r.nextBirthday.untilText + ", turning " + r.nextBirthday.turningAge + ")."
+      );
+    }
+    renderInlineResult(ageResult, r.ageText, subLines);
+    renderTraceList(ageTrace, r.traceLines);
+    renderSingleLiveResult(ageLiveResult, r.ageText);
+    copyTexts.age = r.copyText;
+    stepTexts.age = r.traceLines.join("\n") + "\n-> " + r.ageText;
+    copyStepsAgeBtn.disabled = false;
+
+    if (record) {
+      await recordHistory({
+        tool: "date",
+        calculator: "age",
+        expression: "born " + r.birthDate + " as of " + r.asOfDate,
+        result: r.ageText,
+        inputs: { birthDate, asOfDate: ageAsOf.value.trim(), leapDayRule: ageLeapRule },
+      });
+    }
+  }
+
+  ageBirth.addEventListener("input", () => runAge(false));
+  ageAsOf.addEventListener("input", () => runAge(false));
+  byId("calcAgeBtn").addEventListener("click", () => runAge(true));
+  byId("resetAgeBtn").addEventListener("click", () => {
+    ageBirth.value = "";
+    ageAsOf.value = "";
+    syncDateEmptyClass(ageBirth);
+    syncDateEmptyClass(ageAsOf);
+    setAgeLeapRule("feb28");
+  });
+  byId("copyAgeBtn").addEventListener("click", async () => {
+    if (!copyTexts.age) await runAge(false);
+    if (copyTexts.age) {
+      await copyToClipboard(copyTexts.age, byId("copyAgeBtn"), t("action.copy"), t("action.copied"));
+      await runAge(true);
+    }
+  });
+  copyStepsAgeBtn.addEventListener("click", () =>
+    copyToClipboard(stepTexts.age, copyStepsAgeBtn, t("action.copySteps"), t("action.copied"))
+  );
+
+  // =========================================================================
+  // 6. DATE INFO (date.date_info + date.month_grid)
+  // =========================================================================
+  const infoDate = byId("infoDate");
+  const infoResult = byId("infoResult");
+  const infoTrace = byId("infoTrace");
+  const infoLiveResult = byId("infoLiveResult");
+  const copyStepsInfoBtn = byId("copyStepsInfoBtn");
+
+  const infoCal = createMiniCalendar({
+    titleEl: byId("infoCalTitle"),
+    weekdaysEl: byId("infoCalWeekdays"),
+    gridEl: byId("infoCalGrid"),
+    prevBtn: byId("infoCalPrevBtn"),
+    nextBtn: byId("infoCalNextBtn"),
+    todayBtn: byId("infoCalTodayBtn"),
+    getSettings,
+    getTodayIso: getLocalTodayIso,
+    getSelection: () => ({
+      singleDate: infoDate.value || null,
+      rangeStart: infoDate.value || null,
+      rangeEnd: infoDate.value || null,
+    }),
+    onPickDate: (dateIso) => {
+      infoDate.value = dateIso;
+      syncDateEmptyClass(infoDate);
+      runInfo(false);
+    },
+  });
+
+  async function runInfo(record = false) {
+    const date = infoDate.value.trim();
+    if (!date) {
+      renderInlineResult(infoResult, null);
+      renderTraceList(infoTrace, [t("date.info.hint")], true);
+      renderSingleLiveResult(infoLiveResult, "—");
+      copyTexts.info = "";
+      stepTexts.info = "";
+      copyStepsInfoBtn.disabled = true;
+      infoCal.render();
+      return;
+    }
+    const resp = await engineCall("date.date_info", {
+      date,
+      today: getLocalTodayIso(),
+    });
+    if (resp.ok !== "true") {
+      renderErrorResult(infoResult, resp.error?.message || "Invalid date.");
+      renderSingleLiveResult(infoLiveResult, "—");
+      copyTexts.info = "";
+      stepTexts.info = "";
+      copyStepsInfoBtn.disabled = true;
+      return;
+    }
+    const r = resp.result;
+    const rows = [
+      ["ISO week", r.isoWeekText + " (" + r.isoWeeksInYear + " wks)"],
+      ["Day of year", r.dayOfYear + " / " + r.daysInYear + " (" + r.daysRemainingInYear + " left)"],
+      ["Quarter", "Q" + r.quarter + " · " + (r.isLeapYear ? "Leap year" : "Common year")],
+      ["Epoch / JDN", "Unix " + r.unixTimestamp + " · JDN " + r.julianDayNumber],
+    ];
+    if (r.relativeText) rows.push(["Relative", r.relativeText]);
+
+    const grid = el("div", { className: "info-rows" });
+    for (const [k, v] of rows) {
+      grid.appendChild(el("span", { className: "info-key", text: k }));
+      grid.appendChild(el("span", { className: "info-val num-ltr", text: v }));
+    }
+
+    infoResult.replaceChildren(
+      el("div", { className: "result-primary" }, [
+        el("span", { className: "result-prefix", text: "=", attrs: { "aria-hidden": "true" } }),
+        el("span", { className: "result-value num-ltr", text: r.longText }),
+      ]),
+      grid
+    );
+    renderTraceList(infoTrace, r.traceLines);
+    renderSingleLiveResult(infoLiveResult, r.longText);
+    copyTexts.info = r.copyText;
+    stepTexts.info = r.traceLines.join("\n") + "\n-> " + r.longText;
+    copyStepsInfoBtn.disabled = false;
+    infoCal.focusDate(r.date);
+
+    if (record) {
+      await recordHistory({
+        tool: "date",
+        calculator: "info",
+        expression: r.date,
+        result: r.longText,
+        inputs: { date },
+      });
+    }
+  }
+
+  infoDate.addEventListener("input", () => runInfo(false));
+  byId("calcInfoBtn").addEventListener("click", () => runInfo(true));
+  byId("resetInfoBtn").addEventListener("click", () => {
+    infoDate.value = "";
+    syncDateEmptyClass(infoDate);
+    runInfo(false);
+  });
+  byId("copyInfoBtn").addEventListener("click", async () => {
+    if (!copyTexts.info) await runInfo(false);
+    if (copyTexts.info) {
+      await copyToClipboard(copyTexts.info, byId("copyInfoBtn"), t("action.copy"), t("action.copied"));
+      await runInfo(true);
+    }
+  });
+  copyStepsInfoBtn.addEventListener("click", () =>
+    copyToClipboard(stepTexts.info, copyStepsInfoBtn, t("action.copySteps"), t("action.copied"))
+  );
+
+  // Enter key submits active card
+  const enterMap = [
+    ["card-countdown", () => runCountdown(true)],
+    ["card-between", () => runBetween(true)],
+    ["card-add", () => runAdd(true)],
+    ["card-business", () => runBusiness(true)],
+    ["card-age", () => runAge(true)],
+    ["card-info", () => runInfo(true)],
+  ];
+  for (const [cardId, fn] of enterMap) {
+    byId(cardId)?.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" && ev.target instanceof HTMLInputElement) {
+        ev.preventDefault();
+        fn();
+      }
+    });
+  }
+
+  // Initial load: restore saved countdown (or initialize mini calendars)
+  function bootDateState() {
+    refreshCalendarSummaries();
+    renderCountdownSelect();
+    const items = getCountdowns().items || [];
+    if (items.length > 0) {
+      const first = items[0];
+      activeCountdownId = first.id;
+      countdownRestored = true;
+      cdLabel.value = first.title || "";
+      cdTarget.value = first.targetDate || "";
+      cdTime.value = first.targetTime || "";
+      syncDateEmptyClass(cdTarget);
+      syncDateEmptyClass(cdTime);
+      runCountdown(false);
+    } else {
+      cdCal.render();
+    }
+    bizCal.render();
+    infoCal.render();
+  }
+
+  function onSettingsChanged() {
+    refreshCalendarSummaries();
+    if (cdTarget.value) runCountdown(false);
+    else cdCal.render();
+    if (addStart.value) runAdd(false);
+    if (bizStart.value && bizEnd.value) runBusiness(false);
+    else bizCal.render();
+    infoCal.render();
+  }
+
+  function clearAll() {
+    byId("resetCdBtn").click();
+    byId("resetBetweenBtn").click();
+    byId("resetAddBtn").click();
+    byId("resetBizBtn").click();
+    byId("resetAgeBtn").click();
+    byId("resetInfoBtn").click();
+  }
+
+  async function restoreEntry(entry) {
+    const inp = entry.inputs || {};
+    if (entry.calculator === "countdown") {
+      cdLabel.value = inp.label || "";
+      cdTarget.value = inp.targetDate || "";
+      cdTime.value = inp.targetTime || "";
+      syncDateEmptyClass(cdTarget);
+      syncDateEmptyClass(cdTime);
+      await runCountdown(false);
+      return "card-countdown";
+    }
+    if (entry.calculator === "between") {
+      betweenStart.value = inp.startDate || "";
+      betweenEnd.value = inp.endDate || "";
+      betweenIncludeEnd.checked = Boolean(inp.includeEndDay);
+      syncDateEmptyClass(betweenStart);
+      syncDateEmptyClass(betweenEnd);
+      await runBetween(false);
+      return "card-between";
+    }
+    if (entry.calculator === "add") {
+      addStart.value = inp.date || "";
+      addYears.value = inp.years || "";
+      addMonths.value = inp.months || "";
+      addWeeks.value = inp.weeks || "";
+      addDays.value = inp.days || "";
+      addBusiness.checked = Boolean(inp.businessDays);
+      addBusinessNote.classList.toggle("hidden", !addBusiness.checked);
+      addCalendarSummary.classList.toggle("hidden", !addBusiness.checked);
+      syncDateEmptyClass(addStart);
+      setAddMode(inp.operation || "add");
+      return "card-add";
+    }
+    if (entry.calculator === "business") {
+      bizStart.value = inp.startDate || "";
+      bizEnd.value = inp.endDate || "";
+      bizIncludeEnd.checked = Boolean(inp.includeEndDay);
+      syncDateEmptyClass(bizStart);
+      syncDateEmptyClass(bizEnd);
+      await runBusiness(false);
+      return "card-business";
+    }
+    if (entry.calculator === "age") {
+      ageBirth.value = inp.birthDate || "";
+      ageAsOf.value = inp.asOfDate || "";
+      syncDateEmptyClass(ageBirth);
+      syncDateEmptyClass(ageAsOf);
+      setAgeLeapRule(inp.leapDayRule || "feb28");
+      return "card-age";
+    }
+    if (entry.calculator === "info") {
+      infoDate.value = inp.date || "";
+      syncDateEmptyClass(infoDate);
+      await runInfo(false);
+      return "card-info";
+    }
+    return null;
+  }
+
+  bootDateState();
+
+  return {
+    onSettingsChanged,
+    clearAll,
+    restoreEntry,
+    refreshCalendars: () => {
+      cdCal.render();
+      bizCal.render();
+      infoCal.render();
+    },
+  };
+}

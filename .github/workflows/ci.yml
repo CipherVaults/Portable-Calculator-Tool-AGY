@@ -1,0 +1,164 @@
+name: CI — Rust Engine, Raw-ABI WASM, Web UI & Hygiene
+
+on:
+  push:
+    branches: ["dev", "main"]
+  pull_request:
+    branches: ["main", "dev"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rust-and-wasm:
+    name: Rust, WASM Determinism, Web UI, Smoke & Hygiene (Ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install Tauri Linux system libraries and Xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            pkg-config \
+            xvfb
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # toolchain from rust-toolchain.toml
+        with:
+          targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+
+      - name: Build engine.wasm twice and verify byte-identical determinism
+        run: node scripts/build-wasm.mjs --check-twice
+
+      - name: Build served PWA (target/web) and single-file HTML (target/web-single)
+        run: node scripts/build-web.mjs
+
+      - name: Audit web DOM sinks, CSS tokens/logical/WCAG AA, CSP hashes & URLs
+        run: node scripts/check-web.mjs
+
+      - name: Validate i18n catalog keys and placeholders
+        run: node scripts/check-i18n.mjs
+
+      - name: Clippy (native workspace)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Clippy (wasm32-unknown-unknown)
+        run: cargo clippy -p date-core -p percent-core -p pcalc-api -p pcalc-wasm --target wasm32-unknown-unknown --locked -- -D warnings
+
+      - name: Run full workspace tests
+        run: cargo test --workspace --locked
+
+      - name: Verify date-core golden.json is up to date
+        run: cargo run -p date-core --example gen_golden --locked -- --check
+
+      - name: Run full native vs WASM parity suite (3 time zones + 200k random + edges)
+        run: node scripts/check-wasm.mjs
+
+      - name: Run real Tauri window smoke test (Ubuntu Xvfb)
+        timeout-minutes: 5
+        run: |
+          cargo build -p portable-calculator-tool --locked
+          set -o pipefail
+          WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 \
+            xvfb-run --auto-servernum --server-args="-screen 0 1280x800x24" \
+            ./target/debug/portable-calculator-tool --smoke-test | tee /tmp/smoke-ubuntu.txt
+          grep -q "SMOKE_TEST_OK" /tmp/smoke-ubuntu.txt
+
+      - name: Check unsafe containment and Tauri permissions
+        run: node scripts/check-unsafe.mjs
+
+      - name: Check Unicode / invisible / bidi hygiene
+        run: node scripts/check-unicode.mjs
+
+      - name: Check decoupled app and engine versions
+        run: node scripts/check-versions.mjs
+
+  windows-checks:
+    name: Rust Tests, WASM Parity, Web UI, Smoke & Hygiene (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # toolchain from rust-toolchain.toml
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Build engine.wasm and verify determinism (Windows)
+        run: node scripts/build-wasm.mjs --check-twice
+
+      - name: Build served PWA (target/web) and single-file HTML (target/web-single)
+        run: node scripts/build-web.mjs
+
+      - name: Audit web DOM sinks, CSS tokens/logical/WCAG AA, CSP hashes & URLs
+        run: node scripts/check-web.mjs
+
+      - name: Validate i18n catalog keys and placeholders
+        run: node scripts/check-i18n.mjs
+
+      - name: Clippy (Windows workspace)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Run full workspace tests (Windows)
+        run: cargo test --workspace --locked
+
+      - name: Run full native vs WASM parity suite (Windows)
+        run: node scripts/check-wasm.mjs
+
+      - name: Run real Tauri window smoke test (Windows)
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          cargo build -p portable-calculator-tool --locked
+          $out = Join-Path $env:RUNNER_TEMP "smoke-stdout.txt"
+          $err = Join-Path $env:RUNNER_TEMP "smoke-stderr.txt"
+          $p = Start-Process -FilePath .\target\debug\portable-calculator-tool.exe -ArgumentList '--smoke-test' -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          Get-Content $out, $err -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) {
+            Write-Error "Smoke test failed with exit code $($p.ExitCode)."
+            exit 1
+          }
+          if (-not (Select-String -Path $out -SimpleMatch 'SMOKE_TEST_OK' -Quiet)) {
+            Write-Error "Smoke test exited 0 but did not print SMOKE_TEST_OK."
+            exit 1
+          }
+
+      - name: Check unsafe containment and Tauri permissions
+        run: node scripts/check-unsafe.mjs
+
+      - name: Check Unicode / invisible / bidi hygiene
+        run: node scripts/check-unicode.mjs
+
+      - name: Check decoupled app and engine versions
+        run: node scripts/check-versions.mjs
