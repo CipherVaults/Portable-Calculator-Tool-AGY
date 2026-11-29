@@ -19,8 +19,11 @@ pub const CURRENT_SCHEMA_VERSION: u64 = 1;
 /// Maximum length of a document/entry/countdown/note identifier.
 pub const MAX_ID_BYTES: usize = 128;
 
-/// Maximum length of a single-line note headline.
-pub const MAX_HEADLINE_BYTES: usize = 240;
+/// Maximum character count of a single-line note headline.
+pub const MAX_HEADLINE_CHARS: usize = 120;
+
+/// Maximum UTF-8 byte length of a single-line note headline (120 4-byte scalars).
+pub const MAX_HEADLINE_BYTES: usize = 480;
 
 /// Maximum length of a stored expression or result string in a history entry.
 pub const MAX_ENTRY_TEXT_BYTES: usize = 4096;
@@ -238,16 +241,33 @@ pub fn is_valid_id(id: &str) -> bool {
 fn is_valid_mark(mark: &str) -> bool {
     matches!(
         mark,
-        "amber" | "blue" | "green" | "red" | "purple" | "teal" | "slate"
+        "star"
+            | "milestone"
+            | "deadline"
+            | "event"
+            | "work"
+            | "personal"
+            | "urgent"
+            | "general"
+            | "amber"
+            | "blue"
+            | "green"
+            | "red"
+            | "purple"
+            | "teal"
+            | "slate"
     )
 }
 
 fn validate_note_link(link: &NoteLink, prefix: &str) -> Result<(), ApiError> {
-    if link.headline.len() > MAX_HEADLINE_BYTES || link.headline.contains(['\n', '\r']) {
+    if link.headline.len() > MAX_HEADLINE_BYTES
+        || link.headline.chars().count() > MAX_HEADLINE_CHARS
+        || link.headline.contains(['\n', '\r'])
+    {
         return Err(ApiError::new(
             "invalid_document",
             Some(format!("{prefix}.headline")),
-            "Note headline must be a single line within the byte limit.",
+            "Note headline must be a single line within 120 characters.",
         ));
     }
     Ok(())
@@ -494,11 +514,14 @@ fn validate_notes(req: &str) -> Result<String, ApiError> {
             "Note id must be a valid identifier.",
         ));
     }
-    if doc.headline.len() > MAX_HEADLINE_BYTES || doc.headline.contains(['\n', '\r']) {
+    if doc.headline.len() > MAX_HEADLINE_BYTES
+        || doc.headline.chars().count() > MAX_HEADLINE_CHARS
+        || doc.headline.contains(['\n', '\r'])
+    {
         return Err(ApiError::new(
             "invalid_document",
             Some("headline".to_string()),
-            "Note headline must be a single line within the byte limit.",
+            "Note headline must be a single line within 120 characters.",
         ));
     }
     if doc.body.len() > MAX_NOTE_BODY_BYTES {
@@ -663,5 +686,52 @@ mod tests {
             let bad: Value = serde_json::from_str(&call(op, &bad_payload)).unwrap();
             assert_eq!(bad["ok"], "false", "{op} accepted unknown field: {bad}");
         }
+    }
+
+    #[test]
+    fn m3_eight_named_marks_and_note_limits_are_enforced() {
+        let marks = [
+            "star",
+            "milestone",
+            "deadline",
+            "event",
+            "work",
+            "personal",
+            "urgent",
+            "general",
+        ];
+        for mark in marks {
+            let cd = format!(
+                r#"{{"schemaVersion":1,"items":[{{"id":"cd-1","title":"Launch","targetDate":"2026-12-28","mark":"{mark}"}}]}}"#
+            );
+            let out: Value = serde_json::from_str(&call("countdowns.validate", &cd)).unwrap();
+            assert_eq!(out["ok"], "true", "mark {mark} rejected: {out}");
+        }
+        let bad_cd = r#"{"schemaVersion":1,"items":[{"id":"cd-1","title":"Launch","targetDate":"2026-12-28","mark":"neon_pink"}]}"#;
+        let bad_out: Value = serde_json::from_str(&call("countdowns.validate", bad_cd)).unwrap();
+        assert_eq!(bad_out["ok"], "false");
+
+        let ok_headline = "a".repeat(MAX_HEADLINE_CHARS);
+        let ok_note = format!(
+            r#"{{"schemaVersion":1,"id":"note-lim","headline":"{ok_headline}","body":"ok","updatedAtMs":1}}"#
+        );
+        let ok_res: Value = serde_json::from_str(&call("notes.validate", &ok_note)).unwrap();
+        assert_eq!(ok_res["ok"], "true");
+
+        let long_headline = "a".repeat(MAX_HEADLINE_CHARS + 1);
+        let bad_note = format!(
+            r#"{{"schemaVersion":1,"id":"note-lim","headline":"{long_headline}","body":"ok","updatedAtMs":1}}"#
+        );
+        let bad_res: Value = serde_json::from_str(&call("notes.validate", &bad_note)).unwrap();
+        assert_eq!(bad_res["ok"], "false");
+        assert_eq!(bad_res["error"]["field"], "headline");
+
+        let over_body = "x".repeat(MAX_NOTE_BODY_BYTES + 1);
+        let big_note = format!(
+            r#"{{"schemaVersion":1,"id":"note-big","headline":"Big","body":"{over_body}","updatedAtMs":1}}"#
+        );
+        let big_res: Value = serde_json::from_str(&call("notes.validate", &big_note)).unwrap();
+        assert_eq!(big_res["ok"], "false");
+        assert_eq!(big_res["error"]["field"], "body");
     }
 }

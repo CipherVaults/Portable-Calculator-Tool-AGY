@@ -1,4 +1,6 @@
-/* Portable Calculator Tool — Reusable 42-Cell Mini Calendar backed by date.month_grid */
+/* Portable Calculator Tool — Reusable 42-Cell Mini Calendar backed by date.month_grid
+ * Supports optional date marks (8 WCAG AA-safe named glyphs/tokens) for saved countdowns.
+ */
 
 import { engineCall } from "./engine.js";
 import { el } from "./dom.js";
@@ -14,6 +16,7 @@ export function createMiniCalendar({
   getSettings,
   getTodayIso,
   getSelection,
+  getDateMarks,
   onPickDate,
 }) {
   const todayParts = getTodayIso().split("-").map(Number);
@@ -26,6 +29,7 @@ export function createMiniCalendar({
     const settings = getSettings();
     const firstDayOfWeek = settings?.dateCalendar?.firstDayOfWeek === "sunday" ? "sunday" : "monday";
     const selection = getSelection() || {};
+    const dateMarks = typeof getDateMarks === "function" ? getDateMarks() : null;
     const req = {
       year: viewYear,
       month: viewMonth,
@@ -69,17 +73,42 @@ export function createMiniCalendar({
         if (cell.isRangeEnd) classes.push("pick-end", "endpoint");
       }
 
-      const btn = el("button", {
-        type: "button",
-        className: classes.join(" "),
-        text: String(cell.day),
-        attrs: {
-          "aria-label": cell.label,
-          title: cell.holidayNames.length > 0 ? cell.holidayNames.join(" / ") : cell.date,
-          disabled: cell.outOfRange ? "true" : null,
+      const markInfo = dateMarks instanceof Map ? dateMarks.get(cell.date) : null;
+      if (markInfo) {
+        classes.push("has-mark");
+      }
+
+      const titleParts = [];
+      if (cell.holidayNames.length > 0) titleParts.push(cell.holidayNames.join(" / "));
+      if (markInfo && markInfo.title) titleParts.push(markInfo.title);
+      const titleText = titleParts.length > 0 ? titleParts.join(" · ") : cell.date;
+      const ariaLabel = markInfo && markInfo.title ? cell.label + ", " + markInfo.title : cell.label;
+
+      const children = [el("span", { className: "cal-cell-num", text: String(cell.day) })];
+      if (markInfo && markInfo.glyph) {
+        children.push(
+          el("span", {
+            className: "cal-cell-mark " + (markInfo.className || ""),
+            text: markInfo.glyph,
+            attrs: { "aria-hidden": "true" },
+          })
+        );
+      }
+
+      const btn = el(
+        "button",
+        {
+          type: "button",
+          className: classes.join(" "),
+          attrs: {
+            "aria-label": ariaLabel,
+            title: titleText,
+            disabled: cell.outOfRange ? "true" : null,
+          },
+          dataset: { date: cell.date },
         },
-        dataset: { date: cell.date },
-      });
+        children
+      );
       if (!cell.outOfRange) {
         btn.addEventListener("click", () => {
           onPickDate(cell.date);

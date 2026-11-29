@@ -286,6 +286,33 @@ async function runBootTests() {
     const dupCheck = await page.evaluate(`document.querySelectorAll("#card-change .live-result").length`);
     assert(dupCheck === 1, `Expected exactly 1 .live-result in Percentage Change card, found ${dupCheck}`);
 
+    // M3: verify ± sign toggle + inline field-level error (aria-invalid + aria-describedby, preserving input)
+    await page.evaluate(`(() => {
+      const a = document.getElementById("changeOrig");
+      a.value = "0";
+      a.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+    await page.waitFor(`document.getElementById("changeOrig").getAttribute("aria-invalid") === "true" && Boolean(document.getElementById("changeOrig-error")?.textContent)`);
+    const preservedZero = await page.evaluate(`document.getElementById("changeOrig").value`);
+    assert(preservedZero === "0", `Field error must preserve typed input value, got "${preservedZero}"`);
+
+    await page.evaluate(`(() => {
+      const a = document.getElementById("changeOrig");
+      a.value = "100";
+      a.dispatchEvent(new Event("input", { bubbles: true }));
+      document.querySelector('[data-sign-target="changeNew"]').click();
+    })()`);
+    await page.waitFor(`document.getElementById("changeNew").value === "-180" && document.getElementById("changeResult").textContent.includes("280.00% decrease")`);
+
+    // M3: verify '?' opens Shortcuts modal and Esc closes it
+    await page.evaluate(`(() => {
+      document.activeElement?.blur?.();
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "?", bubbles: true }));
+    })()`);
+    await page.waitFor(`!document.getElementById("shortcutsModal").classList.contains("hidden") && document.querySelectorAll("#shortcutsList .shortcut-row").length >= 6`);
+    await page.evaluate(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+    await page.waitFor(`document.getElementById("shortcutsModal").classList.contains("hidden")`);
+
     await page.evaluate(`(() => {
       const bill = document.getElementById("tipBill");
       const tip = document.getElementById("tipPercent");

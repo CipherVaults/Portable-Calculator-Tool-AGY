@@ -185,26 +185,78 @@ input[type="time"]::-webkit-date-and-time-value {
 /* Multi-Countdown Compact Bar (fits cleanly above fold at 1280x800) */
 .cd-multi-bar {
   display: flex;
-  gap: 0.35rem;
+  gap: 0.3rem;
   align-items: stretch;
-  margin-block-end: 0.55rem;
+  flex-wrap: wrap;
+  margin-block-end: 0.45rem;
 }
 
 .cd-multi-select {
-  flex: 1 1 auto;
+  flex: 1 1 160px;
   min-width: 0;
   background: var(--bg-well);
   border: 1px solid var(--border-input);
   color: var(--text-primary);
   font-size: var(--text-xs);
-  padding-block: 0.3rem;
-  padding-inline: 0.55rem;
+  padding-block: 0.28rem;
+  padding-inline: 0.5rem;
   min-height: var(--control-height);
 }
 
 .cd-multi-select:focus {
   border-color: var(--accent-green);
   outline: none;
+}
+
+.cd-label-mark-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 9.2rem);
+  gap: 0.45rem;
+  align-items: start;
+}
+
+.cd-mark-badge {
+  display: inline-block;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  font-size: 0.64rem;
+  line-height: 1.45;
+  padding-inline: 0.42rem;
+  white-space: nowrap;
+}
+
+.cd-note-chip {
+  align-self: flex-start;
+  background: var(--bg-well);
+  border: 1px solid var(--border-default);
+  border-inline-start: 2px solid var(--accent-gold);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  padding-block: 0.16rem;
+  padding-inline: 0.5rem;
+  margin-block-end: 0.4rem;
+  cursor: pointer;
+  max-width: 100%;
+  word-break: break-word;
+  text-align: start;
+}
+
+.cd-note-chip:hover {
+  border-color: var(--accent-gold);
+  color: var(--text-primary);
+}
+
+.cal-cell-num {
+  line-height: 1;
+}
+
+.cal-cell-mark {
+  position: absolute;
+  inset-block-start: 1px;
+  inset-inline-start: 2px;
+  font-size: 0.56rem;
+  line-height: 1;
+  pointer-events: none;
 }
 
 .cd-label-row {
@@ -776,6 +828,14 @@ input[type="time"]::-webkit-date-and-time-value {
 
   .weekday-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .cd-label-mark-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cd-multi-select {
+    flex: 1 1 100%;
   }
 }
 

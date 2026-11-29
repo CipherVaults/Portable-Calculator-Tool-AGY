@@ -35,6 +35,16 @@
   --accent-danger: #f08a8a;
   --accent-danger-tint: rgba(240, 138, 138, 0.12);
 
+  /* 8 WCAG AA-Safe Named Marks (each >= 4.5:1 on all dark surfaces) */
+  --mark-star: #E9A715;
+  --mark-milestone: #6FC8F2;
+  --mark-deadline: #F28B82;
+  --mark-event: #94C59A;
+  --mark-work: #C5A3FF;
+  --mark-personal: #F5B971;
+  --mark-urgent: #FF8A9E;
+  --mark-general: #B6C2D9;
+
   /* Borders */
   --border-subtle: #1e222d;
   --border-default: #2a2d35;

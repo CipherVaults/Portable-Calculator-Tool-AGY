@@ -103,6 +103,84 @@ export function renderSingleLiveResult(node, text) {
   );
 }
 
+/**
+ * Field-level inline error bound via aria-describedby, preserving typed input value.
+ */
+export function setFieldError(inputEl, message) {
+  if (!inputEl || !inputEl.id) return;
+  const errId = inputEl.id + "-error";
+  let errEl = document.getElementById(errId);
+  if (!errEl) {
+    errEl = el("div", {
+      id: errId,
+      className: "field-error",
+      attrs: { role: "alert" },
+    });
+    const row = inputEl.closest(".input-row") || inputEl.parentElement;
+    if (row) row.appendChild(errEl);
+  }
+  errEl.textContent = String(message || "");
+  errEl.classList.remove("hidden");
+  inputEl.classList.add("is-invalid");
+  inputEl.setAttribute("aria-invalid", "true");
+  inputEl.setAttribute("aria-describedby", errId);
+}
+
+export function clearFieldError(inputEl) {
+  if (!inputEl || !inputEl.id) return;
+  const errId = inputEl.id + "-error";
+  const errEl = document.getElementById(errId);
+  if (errEl) {
+    errEl.textContent = "";
+    errEl.classList.add("hidden");
+  }
+  inputEl.classList.remove("is-invalid");
+  inputEl.removeAttribute("aria-invalid");
+  if (inputEl.getAttribute("aria-describedby") === errId) {
+    inputEl.removeAttribute("aria-describedby");
+  }
+}
+
+export function clearCardFieldErrors(cardEl) {
+  if (!cardEl) return;
+  cardEl.querySelectorAll("input, select, textarea").forEach((inp) => clearFieldError(inp));
+}
+
+/**
+ * Toggles the leading minus sign on a numeric or signed-text input and dispatches 'input'.
+ */
+export function toggleInputSign(inputEl) {
+  if (!inputEl) return;
+  const raw = String(inputEl.value ?? "").trim();
+  if (!raw) {
+    inputEl.value = "-";
+  } else if (raw === "-") {
+    inputEl.value = "";
+  } else if (raw.startsWith("-")) {
+    inputEl.value = raw.slice(1);
+  } else if (raw.startsWith("+")) {
+    inputEl.value = "-" + raw.slice(1);
+  } else {
+    inputEl.value = "-" + raw;
+  }
+  inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+  inputEl.focus();
+}
+
+export function downloadTextFile(filename, content, mimeType = "application/json;charset=utf-8") {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = el("a", {
+    href: url,
+    className: "sr-only",
+    attrs: { download: filename },
+  });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export async function copyToClipboard(text, btn, defaultLabel, copiedLabel) {
   if (!text) return false;
   let ok = false;

@@ -76,6 +76,9 @@ jobs:
       - name: Run full native vs WASM parity suite (3 time zones + 200k random + edges)
         run: node scripts/check-wasm.mjs
 
+      - name: Run M3 safety-eval (CSV formula defense, 6 MiB note guard, caps, schema guard & mutant proofs)
+        run: node scripts/safety-eval.mjs --ci
+
       - name: Run real Tauri window smoke test (Ubuntu Xvfb)
         timeout-minutes: 5
         run: |
@@ -135,6 +138,9 @@ jobs:
 
       - name: Run full native vs WASM parity suite (Windows)
         run: node scripts/check-wasm.mjs
+
+      - name: Run M3 safety-eval (Windows)
+        run: node scripts/safety-eval.mjs --ci
 
       - name: Run real Tauri window smoke test (Windows)
         shell: pwsh
