@@ -1,4 +1,4 @@
-name: CI — Rust Engine, Raw-ABI WASM & Hygiene
+name: CI — Rust Engine, Raw-ABI WASM, Web UI & Hygiene
 
 on:
   push:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   rust-and-wasm:
-    name: Rust, WASM Determinism, Parity & Hygiene (Ubuntu)
+    name: Rust, WASM Determinism, Web UI & Hygiene (Ubuntu)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -48,6 +48,18 @@ jobs:
       - name: Check Rust formatting
         run: cargo fmt --all -- --check
 
+      - name: Build engine.wasm twice and verify byte-identical determinism
+        run: node scripts/build-wasm.mjs --check-twice
+
+      - name: Build served PWA (target/web) and single-file HTML (target/web-single)
+        run: node scripts/build-web.mjs
+
+      - name: Audit web DOM sinks, CSS tokens/logical/WCAG AA, CSP hashes & URLs
+        run: node scripts/check-web.mjs
+
+      - name: Validate i18n catalog keys and placeholders
+        run: node scripts/check-i18n.mjs
+
       - name: Clippy (native workspace)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
@@ -59,9 +71,6 @@ jobs:
 
       - name: Verify date-core golden.json is up to date
         run: cargo run -p date-core --example gen_golden --locked -- --check
-
-      - name: Build engine.wasm twice and verify byte-identical determinism
-        run: node scripts/build-wasm.mjs --check-twice
 
       - name: Run full native vs WASM parity suite (3 time zones + 200k random + edges)
         run: node scripts/check-wasm.mjs
@@ -76,7 +85,7 @@ jobs:
         run: node scripts/check-versions.mjs
 
   windows-checks:
-    name: Rust Tests, WASM Parity & Hygiene (Windows)
+    name: Rust Tests, WASM Parity, Web UI & Hygiene (Windows)
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -95,11 +104,20 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Run full workspace tests (Windows)
-        run: cargo test --workspace --locked
-
       - name: Build engine.wasm and verify determinism (Windows)
         run: node scripts/build-wasm.mjs --check-twice
+
+      - name: Build served PWA (target/web) and single-file HTML (target/web-single)
+        run: node scripts/build-web.mjs
+
+      - name: Audit web DOM sinks, CSS tokens/logical/WCAG AA, CSP hashes & URLs
+        run: node scripts/check-web.mjs
+
+      - name: Validate i18n catalog keys and placeholders
+        run: node scripts/check-i18n.mjs
+
+      - name: Run full workspace tests (Windows)
+        run: cargo test --workspace --locked
 
       - name: Run full native vs WASM parity suite (Windows)
         run: node scripts/check-wasm.mjs

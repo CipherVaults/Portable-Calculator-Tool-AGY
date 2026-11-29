@@ -378,23 +378,19 @@
 }
 
 .result-primary {
-  display: flex;
-  align-items: baseline;
-  gap: 0.45rem;
-  flex-wrap: wrap;
+  display: block;
+  line-height: 1.4;
 }
 
 .result-prefix {
   color: var(--accent-gold);
   font-weight: 600;
-  flex-shrink: 0;
+  margin-inline-end: 0.45rem;
 }
 
 .result-value {
   color: var(--text-primary);
   font-weight: 500;
-  min-width: 0;
-  flex: 1 1 auto;
 }
 
 .result-sub {

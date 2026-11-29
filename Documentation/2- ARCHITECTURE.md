@@ -15,9 +15,9 @@ Portable-Calculator-Tool/
 │   ├── pcalc-api/       Unified closed-op JSON dispatcher + store/history validators (#![forbid(unsafe_code)], v0.1.0)
 │   ├── pcalc-wasm/      Raw-ABI WebAssembly cdylib (pc_abi, pc_in, pc_call, pc_out; zero wasm-bindgen, v0.1.0)
 │   └── pcalc-store/     Cross-platform Windows/Linux atomic DocStore + notes/ directory + docs.lock (v0.1.0)
-├── src-tauri/           Minimal Tauri v2 desktop shell (permissions: [], connect-src 'none', --smoke-test, v0.1.0)
-├── web/                 Shared phone-first & desktop UI (M1 minimal placeholder; full shell in M2+)
-├── scripts/             Zero-dependency Node 20+ build, hygiene, and parity scripts
+├── src-tauri/           Minimal Tauri v2 desktop shell (permissions: [], connect-src 'none', frontendDist: ../target/web, --smoke-test, v0.1.0)
+├── web/                 Faithful dark-terminal UI (role-tokenized logical CSS, 6 Date + 8 Percentage cards, Web Worker WASM host, i18n, PWA/SW)
+├── scripts/             Zero-dependency Node 20+ build, hygiene, parity, web audit, loopback server, CDP browser-boot & visual QA scripts
 ├── .github/workflows/   SHA-pinned CI workflow (dev only until M10 release)
 └── Documentation/       AI PBS v1.1 governance & architecture records
 ```
@@ -58,7 +58,17 @@ Portable-Calculator-Tool/
 - **Clock-setback-safe backups (FI-05):** Timestamped `.bak` files retain the newest 3 backups without ever pruning the backup just created, even if the system clock moved backward.
 - **Re-validating `clear()` (FI-13):** Inside `clear()`, re-reads and re-validates the document under lock; if valid again, refuses deletion with `StoreError::Recovered`; if newer, refuses with `StoreError::ReadOnly`; otherwise verifies the written backup byte-for-byte before removing the broken file.
 
-## 5. 10-Point UI Fidelity Contract (M2–M10)
+## 5. Faithful Dark-Terminal Web & Desktop UI (M2-A)
+
+- **Role-Tokenized Logical CSS (`web/styles/`):** `tokens.css` (sole home of hex/rgba palette colors; all 37 foreground/background pairs verified >= 4.5:1 WCAG AA), `base.css`, `shell.css`, `components.css`, and `tools.css` using logical properties only (`border-inline-start`, `margin-block-end`, `padding-inline`, `inset-inline-end`) and zero `@keyframes`.
+- **10 Visual Fidelity Rules Preserved:** Gold `2px` left accent rail on cards, wide centered desktop layout (`1180px`, no bulky sidebar), compact desktop mouse density vs `>= 44px` phone touch targets (`@media (pointer: coarse)` / `<= 680px`), inline `=` result on the primary row, single `→` result line inside the dark recessed well, `LIVE FORMULA` + compact `copy steps` inside the well, horizontal quick-jump card bar, Countdown mini calendar visible above the fold at `1280x800`, clean `offline · local` brand header, and non-blocking Dedicated Web Worker WASM host (`web/src/worker/engine-worker.js`).
+- **Date (6 cards) & Percentage (8 cards):** `Countdown` (multi-countdown + live tick + mini calendar), `Date Difference`, `Add / Subtract`, `Business Days` (mini calendar + holiday hits), `Age`, `Date Info` (mini calendar); `Percentage Change`, `X Is What % of Y`, `X% of Y`, `Discount`, `Reverse %`, `Markup & Profit Margin`, `Tax / VAT`, `Tip & Bill Split` — all wired 100% to `pcalc-api` ops with zero-sink DOM (`createElement`/`textContent`/`replaceChildren`), zero `.style` writes, and a No-WASM Rescue View.
+- **Dual Web Outputs (`scripts/build-web.mjs`):**
+  - Served PWA & Tauri `frontendDist` in `target/web/` (including `engine.wasm`, icons, `manifest.webmanifest`, and atomic SHA-256 `sw.js`).
+  - Self-contained offline single-file HTML in `target/web-single/portable-calculator-tool.html` with exact SHA-256 CSP hashes on inlined `<style>` and `<script>` (`default-src 'none'`, `connect-src 'none'`, zero `'unsafe-inline'`, zero `'unsafe-eval'`, zero external URLs).
+- **Automated Web & Visual QA Gates:** `scripts/check-web.mjs`, `scripts/check-i18n.mjs`, `scripts/serve-web.mjs` (127.0.0.1 loopback only), `scripts/browser-boot.mjs` (local Chrome/Edge CDP boot, live Date/Percent ops, zero overflow at 360/390/440/1280px, single-file `file://` boot, no-WASM rescue view), and `scripts/visual-qa.mjs` (7 screenshots in `target/visual-qa/`).
+
+## 6. 10-Point UI Fidelity Contract (M2–M10)
 
 Every UI milestone must satisfy all 10 invariants:
 
