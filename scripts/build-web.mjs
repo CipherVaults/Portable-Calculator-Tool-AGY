@@ -35,6 +35,7 @@ const CSS_ORDER = [
 // Topological ES module order for zero-dependency single-file bundle
 const JS_BUNDLE_ORDER = [
   "src/dom.js",
+  "src/i18n-en.js",
   "src/i18n.js",
   "src/storage-core.js",
   "src/storage.js",
@@ -43,11 +44,28 @@ const JS_BUNDLE_ORDER = [
   "src/shortcuts.js",
   "src/notes-ui.js",
   "src/calendar-ui.js",
+  "src/tools/standard.js",
+  "src/tools/scientific.js",
   "src/tools/date.js",
   "src/tools/percent.js",
   "src/modals.js",
   "src/main.js",
 ];
+
+function syncStaticI18nModule() {
+  const raw = readFileSync(join(WEB_SRC, "i18n", "en.json"), "utf8");
+  const parsed = JSON.parse(raw);
+  const content =
+    "/* AUTO-GENERATED from web/i18n/en.json by scripts/build-web.mjs — DO NOT EDIT DIRECTLY */\n" +
+    "export const EN_CATALOG = Object.freeze(" +
+    JSON.stringify(parsed, null, 2) +
+    ");\n";
+  const dst = join(WEB_SRC, "src", "i18n-en.js");
+  const prev = existsSync(dst) ? readFileSync(dst, "utf8") : null;
+  if (prev !== content) {
+    writeFileSync(dst, content, "utf8");
+  }
+}
 
 function sha256Hex(buf) {
   return createHash("sha256").update(buf).digest("hex");
@@ -101,8 +119,9 @@ function buildServedPwa() {
   // Copy PWA icons from src-tauri/icons
   const iconsDir = join(OUT_WEB, "icons");
   mkdirSync(iconsDir, { recursive: true });
-  copyFileSync(join(ROOT, "src-tauri", "icons", "128x128.png"), join(iconsDir, "128x128.png"));
-  copyFileSync(join(ROOT, "src-tauri", "icons", "icon.png"), join(iconsDir, "icon.png"));
+  for (const iconName of ["128x128.png", "192x192.png", "512x512.png", "icon.png"]) {
+    copyFileSync(join(ROOT, "src-tauri", "icons", iconName), join(iconsDir, iconName));
+  }
 
   // Compute deterministic SHA-256 asset list for Service Worker
   const files = walkFiles(OUT_WEB)
@@ -160,6 +179,7 @@ function buildSingleFileHtml() {
   const i18nEn = readFileSync(join(WEB_SRC, "i18n", "en.json"), "utf8").trim();
   const workerSrc = readFileSync(join(WEB_SRC, "src", "worker", "engine-worker.js"), "utf8").trim();
   const wasmB64 = readFileSync(ENGINE_WASM).toString("base64");
+  const icon128B64 = readFileSync(join(ROOT, "src-tauri", "icons", "128x128.png")).toString("base64");
 
   const styleHash = sha256Base64(cssCombined);
   const scriptHash = sha256Base64(jsBundle);
@@ -181,7 +201,8 @@ function buildSingleFileHtml() {
   let outHtml = rawHtml
     .replace(/^\s*<meta\s+http-equiv="Content-Security-Policy"[^>]*>\r?\n/gm, "")
     .replace(/^\s*<link\s+rel="(?:manifest|icon|stylesheet)"[^>]*>\r?\n/gm, "")
-    .replace(/^\s*<script\s+type="module"[^>]*><\/script>\r?\n/gm, "");
+    .replace(/^\s*<script\s+type="module"[^>]*><\/script>\r?\n/gm, "")
+    .replace(/src="\.\/icons\/128x128\.png"/g, `src="data:image/png;base64,${icon128B64}"`);
 
   const headInject =
     `  <meta http-equiv="Content-Security-Policy" content="${singleCsp}">\n` +
@@ -210,6 +231,7 @@ function main() {
     console.error("build-web FAIL: missing target/engine/engine.wasm — run `node scripts/build-wasm.mjs` first.");
     process.exit(1);
   }
+  syncStaticI18nModule();
   const pwa = buildServedPwa();
   const single = buildSingleFileHtml();
   console.log(

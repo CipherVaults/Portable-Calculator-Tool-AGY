@@ -22,15 +22,21 @@
   <header class="header">
     <div class="header-row">
       <div class="header-brand">
-        <h1 data-i18n="app.title">Portable Calculator Tool</h1>
-        <p class="header-tagline" data-i18n="app.tagline">offline · local</p>
+        <img class="header-logo" src="./icons/128x128.png" width="34" height="34" alt="" aria-hidden="true">
+        <div class="header-brand-text">
+          <h1 data-i18n="app.title">Portable Calculator Tool</h1>
+          <p class="header-tagline" data-i18n="app.tagline">offline · local · 34-digit Rust engine</p>
+        </div>
       </div>
       <div class="header-controls">
         <div class="tool-tabs" role="tablist" aria-label="Calculator tool">
+          <button class="tool-tab" id="tabStandardBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-standard" data-i18n="tool.standard">Standard</button>
+          <button class="tool-tab" id="tabScientificBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-scientific" data-i18n="tool.scientific">Scientific</button>
           <button class="tool-tab active" id="tabDateBtn" type="button" role="tab" aria-selected="true" aria-controls="tool-date" data-i18n="tool.date">Date</button>
           <button class="tool-tab" id="tabPercentBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-percent" data-i18n="tool.percent">Percentage</button>
         </div>
         <div class="header-actions">
+          <button class="utility-btn mini-launch-btn" id="miniPopoutBtn" type="button" title="Open Mini Calculator Pop-Out (Ctrl+Shift+M)" data-i18n="action.mini">Mini ↗</button>
           <button class="utility-btn" id="clearAllBtn" type="button" data-i18n="action.clearAll">clear all</button>
           <button class="utility-btn" id="settingsBtn" type="button" data-i18n="action.settings">settings</button>
           <button class="utility-btn" id="shortcutsBtn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (? / F1)" data-i18n="action.shortcuts">?</button>
@@ -39,6 +45,18 @@
       </div>
     </div>
   </header>
+
+  <!-- Compact Mini Pop-Out Header (visible only in Mini mode) -->
+  <div class="mini-header-bar" id="miniHeaderBar">
+    <div class="tool-tabs" role="tablist" aria-label="Mini calculator mode">
+      <button class="tool-tab active" id="miniTabStandardBtn" type="button" role="tab" aria-selected="true" data-i18n="tool.standard">Standard</button>
+      <button class="tool-tab" id="miniTabScientificBtn" type="button" role="tab" aria-selected="false" data-i18n="tool.scientific">Scientific</button>
+    </div>
+    <div class="mini-header-actions">
+      <button class="utility-btn mini-pin-btn" id="miniPinBtn" type="button" aria-pressed="true" data-i18n="action.keepOnTop">Pin on top</button>
+      <button class="utility-btn" id="miniFullAppBtn" type="button" data-i18n="action.fullApp">Full App ↗</button>
+    </div>
+  </div>
 
   <section class="rescue-panel hidden" id="rescuePanel" role="alert">
     <h2 class="rescue-title" data-i18n="rescue.title">WebAssembly Engine Unavailable</h2>
@@ -52,6 +70,254 @@
 
     <div class="sr-only" id="layoutLiveStatus" role="status" aria-live="polite" aria-atomic="true"></div>
 
+    <div class="workspace-shell">
+      <aside class="notebook-rail" id="notebookRail" aria-label="Notebook navigation">
+        <div class="rail-block">
+          <div class="rail-block-header">
+            <div class="rail-title" data-i18n="rail.sections">Sections</div>
+          </div>
+          <ul class="rail-nav-list" id="railNavList"></ul>
+        </div>
+        <div class="rail-block rail-block-countdowns" id="railCountdownsBlock">
+          <div class="rail-block-header">
+            <div class="rail-title" data-i18n="rail.savedCountdowns">Saved Countdowns</div>
+          </div>
+          <button class="calc-btn rail-new-btn" id="railNewCountdownBtn" type="button" data-i18n="rail.newCountdown">+ New Countdown</button>
+          <div class="rail-cd-list" id="railCountdownsList"></div>
+        </div>
+        <div class="rail-block hidden" id="railMemoryBlock">
+          <div class="rail-block-header">
+            <div class="rail-title" data-i18n="rail.memoryStatus">Memory Bank</div>
+          </div>
+          <div class="rail-memory-stat num-ltr" id="railMemoryStat">0 / 20 slots used</div>
+        </div>
+      </aside>
+
+      <div class="workspace-content">
+    <!-- =================================================================== -->
+    <!-- STANDARD CALCULATOR VIEW (34-DIGIT RUST DECIMAL ENGINE)             -->
+    <!-- =================================================================== -->
+    <section class="tool-view hidden" id="tool-standard" role="tabpanel" aria-labelledby="tabStandardBtn">
+      <div class="cards-container" id="standardCardsContainer">
+        <article class="calc-section" id="card-standard" data-calc="standard">
+          <div class="calc-card-header">
+            <div class="calc-card-heading">
+              <div class="section-title" data-i18n="std.title">Standard Calculator</div>
+              <div class="section-subtitle" data-i18n="std.subtitle">34-digit IEEE-754 decimal precision · Windows Calculator % rules · immediate execution &amp; repeat =.</div>
+            </div>
+          </div>
+          <div class="calc-card-body">
+            <div class="calc-grid">
+              <div class="left-panel">
+                <div class="calc-screen">
+                  <div class="calc-expr-line num-ltr" id="stdExprLine">&nbsp;</div>
+                  <div class="calc-display-value num-ltr" id="stdDisplay" role="status" aria-live="polite">0</div>
+                  <div class="calc-screen-error hidden" id="stdError" role="alert"></div>
+                </div>
+                <div class="calc-mem-bar" role="group" aria-label="Standard memory toolbar">
+                  <button class="calc-mem-btn" id="stdMemMc" type="button" data-std-key="mc" disabled>MC</button>
+                  <button class="calc-mem-btn" id="stdMemMr" type="button" data-std-key="mr" disabled>MR</button>
+                  <button class="calc-mem-btn" id="stdMemMPlus" type="button" data-std-key="m_plus">M+</button>
+                  <button class="calc-mem-btn" id="stdMemMMinus" type="button" data-std-key="m_minus">M−</button>
+                  <button class="calc-mem-btn" id="stdMemMs" type="button" data-std-key="ms">MS</button>
+                  <button class="calc-mem-btn" id="stdMemDrawerBtn" type="button" aria-expanded="false">M▾ (0)</button>
+                </div>
+                <div class="std-keypad" role="group" aria-label="Standard calculator keypad">
+                  <button class="calc-key calc-key-op" type="button" data-std-key="percent" aria-label="Percent">%</button>
+                  <button class="calc-key calc-key-op" type="button" data-std-key="clear_entry" aria-label="Clear entry">CE</button>
+                  <button class="calc-key calc-key-op" type="button" data-std-key="clear" aria-label="Clear all">C</button>
+                  <button class="calc-key calc-key-op" type="button" data-std-key="backspace" aria-label="Backspace">⌫</button>
+
+                  <button class="calc-key calc-key-op" type="button" data-std-key="reciprocal" aria-label="Reciprocal">1/x</button>
+                  <button class="calc-key calc-key-op" type="button" data-std-key="square" aria-label="Square">x²</button>
+                  <button class="calc-key calc-key-op" type="button" data-std-key="sqrt" aria-label="Square root">√x</button>
+                  <button class="calc-key calc-key-op" type="button" data-std-key="div" aria-label="Divide">÷</button>
+
+                  <button class="calc-key" type="button" data-std-key="7">7</button>
+                  <button class="calc-key" type="button" data-std-key="8">8</button>
+                  <button class="calc-key" type="button" data-std-key="9">9</button>
+                  <button class="calc-key calc-key-op" type="button" data-std-key="mul" aria-label="Multiply">×</button>
+
+                  <button class="calc-key" type="button" data-std-key="4">4</button>
+                  <button class="calc-key" type="button" data-std-key="5">5</button>
+                  <button class="calc-key" type="button" data-std-key="6">6</button>
+                  <button class="calc-key calc-key-op" type="button" data-std-key="sub" aria-label="Subtract">−</button>
+
+                  <button class="calc-key" type="button" data-std-key="1">1</button>
+                  <button class="calc-key" type="button" data-std-key="2">2</button>
+                  <button class="calc-key" type="button" data-std-key="3">3</button>
+                  <button class="calc-key calc-key-op" type="button" data-std-key="add" aria-label="Add">+</button>
+
+                  <button class="calc-key" type="button" data-std-key="negate" aria-label="Negate">±</button>
+                  <button class="calc-key" type="button" data-std-key="0">0</button>
+                  <button class="calc-key" type="button" data-std-key="decimal" aria-label="Decimal point">.</button>
+                  <button class="calc-key calc-key-eq" id="stdEqualsBtn" type="button" data-std-key="equals" aria-label="Equals">=</button>
+                </div>
+              </div>
+              <div class="right-panel">
+                <div class="formula-well-header">
+                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
+                  <div class="calc-well-actions">
+                    <button class="well-copy-btn" id="stdCopyBtn" type="button" data-i18n="action.copy">copy</button>
+                    <button class="well-copy-btn" id="stdCopyStepsBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
+                  </div>
+                </div>
+                <ul class="live-formula" id="stdTrace" aria-label="Standard calculation trace">
+                  <li class="trace-hint" data-i18n="std.hint">Type digits or click keys · % uses Windows Calculator semantics · Enter evaluates</li>
+                </ul>
+                <div class="live-result" id="stdLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>0</span></div>
+                <div class="handoff-bar">
+                  <span class="handoff-label" data-i18n="std.handoffLabel">Use result in…</span>
+                  <div class="handoff-actions">
+                    <button class="link-btn" id="stdToPercentBtn" type="button" data-i18n="std.toPercent">→ Percentage</button>
+                    <button class="link-btn" id="stdToSciBtn" type="button" data-i18n="std.toScientific">→ Scientific</button>
+                  </div>
+                </div>
+                <div class="mem-panel" id="stdMemoryPanel">
+                  <div class="mem-panel-header">
+                    <div class="mem-panel-title" data-i18n="std.memoryTitle">Memory Bank (20 slots)</div>
+                    <span class="mem-panel-count num-ltr" id="stdMemoryCount">(0 / 20)</span>
+                  </div>
+                  <div class="mem-list" id="stdMemoryList"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SCIENTIFIC CALCULATOR VIEW (34-DIGIT EXPRESSION EVALUATOR)          -->
+    <!-- =================================================================== -->
+    <section class="tool-view hidden" id="tool-scientific" role="tabpanel" aria-labelledby="tabScientificBtn">
+      <div class="cards-container" id="scientificCardsContainer">
+        <article class="calc-section" id="card-scientific" data-calc="scientific">
+          <div class="calc-card-header">
+            <div class="calc-card-heading">
+              <div class="section-title" data-i18n="sci.title">Scientific Calculator</div>
+              <div class="section-subtitle" data-i18n="sci.subtitle">34-digit decimal expression evaluator · full operator precedence, implicit multiplication &amp; DEG / RAD / GRAD.</div>
+            </div>
+          </div>
+          <div class="calc-card-body">
+            <div class="calc-grid">
+              <div class="left-panel">
+                <div class="sci-topbar">
+                  <div class="sci-topbar-left">
+                    <div class="mode-toggle" role="group" aria-label="Angle unit">
+                      <button class="mode-btn active" id="sciAngleDegBtn" type="button" data-sci-angle="deg" aria-pressed="true">DEG</button>
+                      <button class="mode-btn" id="sciAngleRadBtn" type="button" data-sci-angle="rad" aria-pressed="false">RAD</button>
+                      <button class="mode-btn" id="sciAngleGradBtn" type="button" data-sci-angle="grad" aria-pressed="false">GRAD</button>
+                    </div>
+                    <button class="mode-btn sci-second-btn" id="sciSecondBtn" type="button" aria-pressed="false" data-i18n="sci.secondMode">2nd</button>
+                  </div>
+                  <span class="sci-ans-badge num-ltr" id="sciAnsBadge">Ans = 0</span>
+                </div>
+                <div class="sci-expr-row">
+                  <label class="sr-only" for="sciExprInput" data-i18n="sci.exprLabel">Expression</label>
+                  <input class="sci-expr-input num-ltr" type="text" id="sciExprInput" autocomplete="off" spellcheck="false" data-i18n-placeholder="sci.exprPlaceholder" placeholder="e.g., sin(30) + 3(4+5) + sqrt(2)">
+                  <button class="calc-btn" id="sciEvalBtn" type="button" data-i18n="sci.evalBtn">= Evaluate</button>
+                </div>
+                <div class="calc-screen">
+                  <div class="calc-display-value num-ltr" id="sciDisplay" role="status" aria-live="polite">0</div>
+                  <div class="calc-screen-error hidden" id="sciError" role="alert"></div>
+                </div>
+                <div class="calc-mem-bar calc-mem-bar-5" role="group" aria-label="Scientific memory toolbar">
+                  <button class="calc-mem-btn" id="sciMemMc" type="button" data-sci-action="mc" disabled>MC</button>
+                  <button class="calc-mem-btn" id="sciMemMr" type="button" data-sci-action="mr" disabled>MR</button>
+                  <button class="calc-mem-btn" id="sciMemMPlus" type="button" data-sci-action="m_plus">M+</button>
+                  <button class="calc-mem-btn" id="sciMemMMinus" type="button" data-sci-action="m_minus">M−</button>
+                  <button class="calc-mem-btn" id="sciMemMs" type="button" data-sci-action="ms">MS</button>
+                </div>
+                <div class="sci-keypad" role="group" aria-label="Scientific calculator keypad">
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="func" data-sci-value="sin" data-sci-alt-action="func" data-sci-alt-value="asin" data-sci-primary-label="sin" data-sci-alt-label="asin">sin</button>
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="func" data-sci-value="cos" data-sci-alt-action="func" data-sci-alt-value="acos" data-sci-primary-label="cos" data-sci-alt-label="acos">cos</button>
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="func" data-sci-value="tan" data-sci-alt-action="func" data-sci-alt-value="atan" data-sci-primary-label="tan" data-sci-alt-label="atan">tan</button>
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="func" data-sci-value="sinh" data-sci-alt-action="func" data-sci-alt-value="asinh" data-sci-primary-label="sinh" data-sci-alt-label="asinh">sinh</button>
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="func" data-sci-value="cosh" data-sci-alt-action="func" data-sci-alt-value="acosh" data-sci-primary-label="cosh" data-sci-alt-label="acosh">cosh</button>
+
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="func" data-sci-value="tanh" data-sci-alt-action="func" data-sci-alt-value="atanh" data-sci-primary-label="tanh" data-sci-alt-label="atanh">tanh</button>
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="func" data-sci-value="ln" data-sci-alt-action="func" data-sci-alt-value="exp" data-sci-primary-label="ln" data-sci-alt-label="e^x">ln</button>
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="func" data-sci-value="log" data-sci-alt-action="func" data-sci-alt-value="pow10" data-sci-primary-label="log" data-sci-alt-label="10^x">log</button>
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="func" data-sci-value="log2" data-sci-alt-action="func" data-sci-alt-value="exp2" data-sci-primary-label="log2" data-sci-alt-label="2^x">log2</button>
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="insert" data-sci-value="^">x^y</button>
+
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="func" data-sci-value="sqrt" data-sci-alt-action="postfix" data-sci-alt-value="^2" data-sci-primary-label="√" data-sci-alt-label="x²">√</button>
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="func" data-sci-value="cbrt" data-sci-alt-action="postfix" data-sci-alt-value="^3" data-sci-primary-label="∛" data-sci-alt-label="x³">∛</button>
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="postfix" data-sci-value="!">n!</button>
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="func" data-sci-value="abs">abs</button>
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="func" data-sci-value="mod">mod</button>
+
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="constant" data-sci-value="pi">π</button>
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="constant" data-sci-value="e">e</button>
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="constant" data-sci-value="ans">Ans</button>
+                  <button class="calc-key calc-key-op" type="button" data-sci-action="insert" data-sci-value="(">(</button>
+                  <button class="calc-key calc-key-op" type="button" data-sci-action="insert" data-sci-value=")">)</button>
+
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="func" data-sci-value="floor">floor</button>
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="func" data-sci-value="ceil">ceil</button>
+                  <button class="calc-key calc-key-op" type="button" data-sci-action="clear_entry">CE</button>
+                  <button class="calc-key calc-key-op" type="button" data-sci-action="clear">C</button>
+                  <button class="calc-key calc-key-op" type="button" data-sci-action="backspace" aria-label="Backspace">⌫</button>
+
+                  <button class="calc-key" type="button" data-sci-action="insert" data-sci-value="7">7</button>
+                  <button class="calc-key" type="button" data-sci-action="insert" data-sci-value="8">8</button>
+                  <button class="calc-key" type="button" data-sci-action="insert" data-sci-value="9">9</button>
+                  <button class="calc-key calc-key-op" type="button" data-sci-action="insert" data-sci-value="/">÷</button>
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="func" data-sci-value="inv">1/x</button>
+
+                  <button class="calc-key" type="button" data-sci-action="insert" data-sci-value="4">4</button>
+                  <button class="calc-key" type="button" data-sci-action="insert" data-sci-value="5">5</button>
+                  <button class="calc-key" type="button" data-sci-action="insert" data-sci-value="6">6</button>
+                  <button class="calc-key calc-key-op" type="button" data-sci-action="insert" data-sci-value="*">×</button>
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="postfix" data-sci-value="%">%</button>
+
+                  <button class="calc-key" type="button" data-sci-action="insert" data-sci-value="1">1</button>
+                  <button class="calc-key" type="button" data-sci-action="insert" data-sci-value="2">2</button>
+                  <button class="calc-key" type="button" data-sci-action="insert" data-sci-value="3">3</button>
+                  <button class="calc-key calc-key-op" type="button" data-sci-action="insert" data-sci-value="-">−</button>
+                  <button class="calc-key calc-key-op" type="button" data-sci-action="negate">±</button>
+
+                  <button class="calc-key" type="button" data-sci-action="insert" data-sci-value="0">0</button>
+                  <button class="calc-key" type="button" data-sci-action="insert" data-sci-value=".">.</button>
+                  <button class="calc-key calc-key-fn" type="button" data-sci-action="insert" data-sci-value=",">,</button>
+                  <button class="calc-key calc-key-op" type="button" data-sci-action="insert" data-sci-value="+">+</button>
+                  <button class="calc-key calc-key-eq" id="sciEqualsBtn" type="button" data-sci-action="equals" aria-label="Equals">=</button>
+                </div>
+              </div>
+              <div class="right-panel">
+                <div class="formula-well-header">
+                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
+                  <div class="calc-well-actions">
+                    <button class="well-copy-btn" id="sciCopyBtn" type="button" data-i18n="action.copy">copy</button>
+                    <button class="well-copy-btn" id="sciCopyStepsBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
+                  </div>
+                </div>
+                <ul class="live-formula" id="sciTrace" aria-label="Scientific calculation steps">
+                  <li class="trace-hint" data-i18n="sci.hint">sin/cos/tan · asin/acos/atan · sinh/cosh/tanh · ln/log/log2 · exp · √ · ∛ · n! · π · e · Ans · mod · abs · floor · ceil</li>
+                </ul>
+                <div class="live-result" id="sciLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>0</span></div>
+                <div class="handoff-bar">
+                  <span class="handoff-label" data-i18n="std.handoffLabel">Use result in…</span>
+                  <div class="handoff-actions">
+                    <button class="link-btn" id="sciToPercentBtn" type="button" data-i18n="sci.toPercent">→ Percentage</button>
+                    <button class="link-btn" id="sciToStdBtn" type="button" data-i18n="sci.toStandard">→ Standard</button>
+                  </div>
+                </div>
+                <div class="mem-panel" id="sciMemoryPanel">
+                  <div class="mem-panel-header">
+                    <div class="mem-panel-title" data-i18n="std.memoryTitle">Memory Bank (20 slots)</div>
+                    <span class="mem-panel-count num-ltr" id="sciMemoryCount">(0 / 20)</span>
+                  </div>
+                  <div class="mem-list" id="sciMemoryList"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
     <!-- =================================================================== -->
     <!-- DATE CALCULATOR VIEW (6 CARDS)                                      -->
     <!-- =================================================================== -->
@@ -64,33 +330,39 @@
             <button class="drag-handle" type="button" aria-label="Move Countdown" title="Reorder card">⠿</button>
             <div class="calc-card-heading">
               <div class="section-title" id="cdTitle" data-i18n="date.countdown.title">Countdown</div>
-              <div class="section-subtitle" data-i18n="date.countdown.subtitle">Live time left until a target date and optional local time, with saved countdowns and mini calendar.</div>
+              <div class="section-subtitle" data-i18n="date.countdown.subtitle">Live time remaining from now until a target date and optional local time, with saved countdowns and mini calendar.</div>
             </div>
             <button class="collapse-btn" type="button" aria-expanded="true" aria-controls="card-countdown-body" aria-label="Collapse Countdown">[ − ]</button>
           </div>
           <div class="calc-card-body" id="card-countdown-body">
             <div class="calc-grid">
               <div class="left-panel">
-                <div class="cd-multi-bar">
+                <div class="cd-action-bar">
                   <select class="cd-multi-select" id="cdSavedSelect" aria-label="Saved countdown"></select>
-                  <button class="today-btn" id="cdNewBtn" type="button" data-i18n="action.new">+ new</button>
-                  <button class="today-btn" id="cdDuplicateBtn" type="button" disabled data-i18n="action.duplicate">dup</button>
-                  <button class="today-btn" id="cdNoteBtn" type="button" disabled data-i18n="action.note">note</button>
-                  <button class="today-btn" id="cdForgetBtn" type="button" data-i18n="action.forget">forget</button>
+                  <span class="cd-action-divider" aria-hidden="true"></span>
+                  <button class="cd-action-btn cd-action-btn-new" id="cdNewBtn" type="button" data-i18n="action.new">+ New</button>
+                  <button class="cd-action-btn" id="cdDuplicateBtn" type="button" disabled data-i18n="action.duplicate">Duplicate</button>
+                  <span class="cd-action-divider" aria-hidden="true"></span>
+                  <button class="cd-action-btn" id="cdNoteBtn" type="button" disabled data-i18n="action.note">Attach Note</button>
+                  <button class="cd-action-btn cd-action-btn-danger" id="cdForgetBtn" type="button" data-i18n="action.forget">Delete</button>
                 </div>
                 <button class="cd-note-chip hidden" id="cdNoteChip" type="button"></button>
                 <div class="cd-label-mark-row">
                   <div class="input-row">
-                    <label for="cdLabel" data-i18n="date.countdown.nameLabel">Label (optional)</label>
-                    <input type="text" id="cdLabel" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-placeholder="date.countdown.namePlaceholder" placeholder="e.g., Release day">
+                    <label for="cdLabel" data-i18n="date.countdown.nameLabel">Countdown name</label>
+                    <input type="text" id="cdLabel" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-placeholder="date.countdown.namePlaceholder" placeholder="e.g., Release day or Milestone">
                   </div>
                   <div class="input-row">
                     <label for="cdMarkSelect" data-i18n="date.countdown.markLabel">Mark</label>
                     <select id="cdMarkSelect" aria-label="Countdown mark"></select>
                   </div>
                 </div>
+                <div class="cd-from-box">
+                  <span class="cd-from-label" data-i18n="date.countdown.fromLabel">From</span>
+                  <span class="cd-from-clock num-ltr" id="cdFromNowClock" data-i18n="date.countdown.fromNow">Now (live local clock)</span>
+                </div>
                 <div class="input-row">
-                  <label for="cdTarget" data-i18n="date.countdown.targetDate">Target date</label>
+                  <label for="cdTarget" data-i18n="date.countdown.targetDate">Target / Finish date</label>
                   <div class="date-row">
                     <input class="date-input date-empty" type="date" id="cdTarget" min="0001-01-01" max="9999-12-31">
                     <button class="today-btn" type="button" data-target="cdTarget" data-i18n="action.today">today</button>
@@ -912,19 +1184,25 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- PERSISTENT HISTORY TAPE (M3: INCREMENTAL + NOTES + EXPORT/IMPORT)   -->
+    <!-- PERSISTENT HISTORY TAPE (TOOL-SCOPED DEFAULT + NOTES + EXPORT)      -->
     <!-- =================================================================== -->
     <section class="calc-section history-section" id="historySection">
       <div class="history-header">
         <div>
           <div class="section-title">
             <span data-i18n="label.history">History</span>
+            <span class="history-scope-badge" id="historyScopeBadge">Date</span>
             <span class="history-count" id="historyCount">(0 · 0/2000 std · 0/2000 prot)</span>
             <span class="history-mode-badge is-auto" id="historyAutoBadge" data-i18n="history.modeAutoBadge">auto-save</span>
           </div>
-          <div class="section-subtitle" data-i18n="label.historySubtitle">Incremental local store · 2,000 standard + 2,000 protected · ↺ edit &amp; re-run · steps to inspect working.</div>
+          <div class="section-subtitle" data-i18n="label.historySubtitle">Scoped to active tool by default · 2,000 standard + 2,000 protected · ↺ edit &amp; re-run · steps to inspect working.</div>
         </div>
         <div class="history-actions">
+          <div class="history-scope-toggle" role="group" aria-label="History scope">
+            <button class="history-scope-btn active" id="historyScopeThisBtn" type="button" aria-pressed="true" data-i18n="history.scopeThisTool">This tool</button>
+            <button class="history-scope-btn" id="historyScopeAllBtn" type="button" aria-pressed="false" data-i18n="history.scopeAllTools">All tools</button>
+            <button class="history-scope-btn" id="historyScopePinnedBtn" type="button" aria-pressed="false" data-i18n="history.scopePinned">Pinned</button>
+          </div>
           <div class="history-data-actions">
             <button class="utility-btn" id="exportJsonBtn" type="button" data-i18n="action.exportJson">export json</button>
             <button class="utility-btn" id="exportCsvBtn" type="button" data-i18n="action.exportCsv">export csv</button>
@@ -942,7 +1220,10 @@
       <div class="history-toolbar">
         <input class="history-search" id="historySearch" type="search" autocomplete="off" spellcheck="false" aria-label="Search history and notes" data-i18n-placeholder="label.historySearchPlaceholder" placeholder="Search history &amp; notes...">
         <select class="history-filter" id="historyModeFilter" aria-label="Filter history by mode">
+          <option value="current" data-i18n="history.scopeThisTool">This tool</option>
           <option value="all" data-i18n="label.allTools">all tools</option>
+          <option value="standard" data-i18n="tool.standard">Standard</option>
+          <option value="scientific" data-i18n="tool.scientific">Scientific</option>
           <option value="date" data-i18n="tool.date">Date</option>
           <option value="percent" data-i18n="tool.percent">Percentage</option>
           <option value="pinned" data-i18n="label.pinnedOnly">pinned / protected</option>
@@ -954,9 +1235,11 @@
         <div class="history-empty" data-i18n="label.historyEmpty">No calculations recorded yet. Press calculate, Enter, copy, or pause typing in auto-save mode.</div>
       </div>
     </section>
+      </div>
+    </div>
   </main>
 
-  <footer class="app-footer" id="appFooter">Mohamed Sayed · Ahmed Emara · Antigravity · 2026</footer>
+  <footer class="app-footer" id="appFooter">Portable Calculator Tool · v1.2.0 · offline · local · Mohamed Sayed · Ahmed Emara · Antigravity</footer>
 </div>
 
 <!-- Two-Store Undo Toast (Restores deleted entry/entries + linked notes) -->
@@ -979,7 +1262,7 @@
       <div class="about-icon-badge" aria-hidden="true">±%</div>
       <div>
         <div class="about-app-name" data-i18n="app.title">Portable Calculator Tool</div>
-        <div class="about-version-pill" id="aboutVersionPill">v1.1.0 · Local Rust / WASM</div>
+        <div class="about-version-pill" id="aboutVersionPill">v1.2.0 · Local Rust / WASM</div>
       </div>
     </div>
     <div class="about-box">
@@ -1135,6 +1418,15 @@
         <button class="utility-btn" id="settingsImportJsonBtn" type="button" data-i18n="action.importJson">import json</button>
       </div>
       <div class="settings-status hidden" id="settingsImportStatus" role="status" aria-live="polite"></div>
+    </div>
+
+    <div class="about-box desktop-appkey-box hidden" id="desktopAppKeyBox">
+      <div class="about-box-title" data-i18n="modal.settings.desktop">DESKTOP &amp; CALCULATOR KEY</div>
+      <label class="settings-toggle-row" for="appKey18Checkbox">
+        <input class="settings-checkbox" type="checkbox" id="appKey18Checkbox">
+        <span data-i18n="modal.settings.appkeyToggle">Open Mini Pop-Out with the keyboard Calculator key</span>
+      </label>
+      <p class="settings-hint" id="appKey18Status" data-i18n="modal.settings.appkeyHint">Backs up your prior Windows calculator binding and restores it when disabled or uninstalled.</p>
     </div>
 
     <div class="about-box">

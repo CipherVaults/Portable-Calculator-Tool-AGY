@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Validates web/i18n/en.json schema, placeholder syntax, and every key referenced
 // by web/index.html and web/src/**/*.js.
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CATALOG_PATH = join(ROOT, "web", "i18n", "en.json");
@@ -97,11 +97,28 @@ for (const file of walkJs(SRC_DIR)) {
   }
 }
 
+// Verify static zero-fetch ES module web/src/i18n-en.js is in sync with web/i18n/en.json
+const staticModPath = join(SRC_DIR, "i18n-en.js");
+if (!existsSync(staticModPath)) {
+  errors.push("web/src/i18n-en.js missing — run `node scripts/build-web.mjs` to generate it from web/i18n/en.json");
+} else {
+  const { EN_CATALOG } = await import(pathToFileURL(staticModPath).href);
+  if (JSON.stringify(EN_CATALOG) !== JSON.stringify(catalog)) {
+    errors.push("web/src/i18n-en.js is out of sync with web/i18n/en.json — run `node scripts/build-web.mjs`");
+  }
+}
+const i18nLoaderSrc = readFileSync(join(SRC_DIR, "i18n.js"), "utf8")
+  .replace(/\/\*[\s\S]*?\*\//g, "")
+  .replace(/(^|[^:\\])\/\/[^\n]*/g, "$1");
+if (/\bfetch\s*\(/.test(i18nLoaderSrc)) {
+  errors.push("web/src/i18n.js must NOT call fetch() — Desktop CSP enforces connect-src 'none'");
+}
+
 if (errors.length > 0) {
   for (const e of errors) console.error(`check-i18n FAIL: ${e}`);
   process.exit(1);
 }
 
 console.log(
-  `check-i18n OK: ${Object.keys(catalog).length} keys in web/i18n/en.json, ${referenced.size} referenced keys and placeholders verified.`
+  `check-i18n OK: ${Object.keys(catalog).length} keys in web/i18n/en.json, ${referenced.size} referenced keys & placeholders verified, static zero-fetch web/src/i18n-en.js synced.`
 );
