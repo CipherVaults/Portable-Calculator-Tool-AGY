@@ -166,6 +166,14 @@ let contrastChecked = 0;
     "--accent-gold",
     "--accent-green",
     "--accent-danger",
+    "--mark-star",
+    "--mark-milestone",
+    "--mark-deadline",
+    "--mark-event",
+    "--mark-work",
+    "--mark-personal",
+    "--mark-urgent",
+    "--mark-general",
   ];
   const bgTokens = ["--bg-canvas", "--bg-surface", "--bg-well", "--bg-weekend"];
   for (const fg of fgTokens) {

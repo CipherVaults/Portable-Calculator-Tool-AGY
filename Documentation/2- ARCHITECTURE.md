@@ -1,7 +1,7 @@
 # 2. Architecture — Portable Calculator Tool (Antigravity Edition)
 
 **App Identifier:** `com.portablecalculator.tool`
-**App Version:** `1.0.0` (decoupled from engine crate versions)
+**App Version:** `1.1.0` (decoupled from engine crate versions)
 **Engine Crates:** `date-core` `1.0.0`, `percent-core` `2.3.0`
 **Last updated:** 2026-11-29
 

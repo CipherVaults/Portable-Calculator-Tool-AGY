@@ -36,8 +36,12 @@ const CSS_ORDER = [
 const JS_BUNDLE_ORDER = [
   "src/dom.js",
   "src/i18n.js",
+  "src/storage-core.js",
   "src/storage.js",
   "src/engine.js",
+  "src/marks.js",
+  "src/shortcuts.js",
+  "src/notes-ui.js",
   "src/calendar-ui.js",
   "src/tools/date.js",
   "src/tools/percent.js",

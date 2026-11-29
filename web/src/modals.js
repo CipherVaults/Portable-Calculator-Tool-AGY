@@ -1,13 +1,24 @@
-/* Portable Calculator Tool — Settings & About Modals (Zero External URLs) */
+/* Portable Calculator Tool — Settings, About & Keyboard Shortcuts Modals (Zero External URLs) */
 
 import { engineCall, getEngineMeta, getEngineMode } from "./engine.js";
 import { byId, el } from "./dom.js";
 import { t } from "./i18n.js";
 import { extractCalendarSpec, formatCalendarSummary } from "./storage.js";
 
-export function initModals({ getSettings, updateSettings, resetCardLayouts }) {
+export function initModals({
+  getSettings,
+  updateSettings,
+  resetCardLayouts,
+  getShortcutBindings,
+  onExportJson,
+  onExportCsv,
+  onTriggerImport,
+}) {
   const settingsModal = byId("settingsModal");
   const aboutModal = byId("aboutModal");
+  const shortcutsModal = byId("shortcutsModal");
+  const shortcutsList = byId("shortcutsList");
+
   const weekendCustomFieldset = byId("weekendCustomFieldset");
   const weekendNote = byId("weekendNote");
   const weekendError = byId("weekendError");
@@ -23,9 +34,15 @@ export function initModals({ getSettings, updateSettings, resetCardLayouts }) {
   const customList = byId("customHolidayList");
   const customCount = byId("customHolidayCount");
 
+  const historyModeAutoBtn = byId("historyModeAutoBtn");
+  const historyModeManualBtn = byId("historyModeManualBtn");
+  const historyRetentionSelect = byId("historyRetentionSelect");
+  const historySettingsHint = byId("historySettingsHint");
+
   let lastTrigger = null;
 
   function openModal(modal, trigger) {
+    if (!modal) return;
     lastTrigger = trigger || document.activeElement;
     modal.classList.remove("hidden");
     const closeBtn = modal.querySelector(".modal-close-x");
@@ -33,10 +50,31 @@ export function initModals({ getSettings, updateSettings, resetCardLayouts }) {
   }
 
   function closeModal(modal) {
+    if (!modal || modal.classList.contains("hidden")) return false;
     modal.classList.add("hidden");
     if (lastTrigger && typeof lastTrigger.focus === "function") {
       lastTrigger.focus();
     }
+    return true;
+  }
+
+  function renderShortcutsModal() {
+    if (!shortcutsList || typeof getShortcutBindings !== "function") return;
+    const bindings = getShortcutBindings();
+    const rows = bindings.map((b) => {
+      const keyNodes = [];
+      b.displayKeys.forEach((k, i) => {
+        if (i > 0) {
+          keyNodes.push(el("span", { className: "shortcut-sep", text: " / " }));
+        }
+        keyNodes.push(el("kbd", { className: "kbd-pill", text: k }));
+      });
+      return el("li", { className: "shortcut-row" }, [
+        el("span", { className: "shortcut-desc", text: t(b.labelKey) }),
+        el("span", { className: "shortcut-keys" }, keyNodes),
+      ]);
+    });
+    shortcutsList.replaceChildren(...rows);
   }
 
   function syncSettingsUi() {
@@ -67,6 +105,24 @@ export function initModals({ getSettings, updateSettings, resetCardLayouts }) {
     firstDaySelect.value = settings?.dateCalendar?.firstDayOfWeek === "sunday" ? "sunday" : "monday";
     calendarStatusText.textContent = formatCalendarSummary(settings);
     renderCustomHolidayList(spec.customHolidays);
+
+    // History Auto-Save & Retention controls
+    const isAuto = settings.historyMode !== "manual";
+    if (historyModeAutoBtn && historyModeManualBtn) {
+      historyModeAutoBtn.classList.toggle("active", isAuto);
+      historyModeAutoBtn.setAttribute("aria-pressed", String(isAuto));
+      historyModeManualBtn.classList.toggle("active", !isAuto);
+      historyModeManualBtn.setAttribute("aria-pressed", String(!isAuto));
+    }
+    if (historyRetentionSelect) {
+      const ret = settings.historyRetentionDays;
+      historyRetentionSelect.value = ret === 30 || ret === 90 || ret === 365 ? String(ret) : "forever";
+    }
+    if (historySettingsHint) {
+      historySettingsHint.textContent = isAuto
+        ? t("modal.settings.historyAutoHint")
+        : t("modal.settings.historyManualHint");
+    }
   }
 
   function renderCustomHolidayList(items) {
@@ -88,7 +144,9 @@ export function initModals({ getSettings, updateSettings, resetCardLayouts }) {
         await updateSettings(next);
         syncSettingsUi();
       });
-      const dateText = h.yearly ? String(h.month).padStart(2, "0") + "-" + String(h.day).padStart(2, "0") + " (yearly)" : h.date || "";
+      const dateText = h.yearly
+        ? String(h.month).padStart(2, "0") + "-" + String(h.day).padStart(2, "0") + " (yearly)"
+        : h.date || "";
       return el("li", { className: "custom-holiday-row" }, [
         el("span", { className: "holiday-hit-name", text: h.name + " · " + dateText }),
         delBtn,
@@ -162,6 +220,38 @@ export function initModals({ getSettings, updateSettings, resetCardLayouts }) {
     syncSettingsUi();
   });
 
+  historyModeAutoBtn?.addEventListener("click", async () => {
+    const next = structuredClone(getSettings());
+    next.historyMode = "auto";
+    await updateSettings(next);
+    syncSettingsUi();
+  });
+
+  historyModeManualBtn?.addEventListener("click", async () => {
+    const next = structuredClone(getSettings());
+    next.historyMode = "manual";
+    await updateSettings(next);
+    syncSettingsUi();
+  });
+
+  historyRetentionSelect?.addEventListener("change", async () => {
+    const val = historyRetentionSelect.value;
+    const next = structuredClone(getSettings());
+    next.historyRetentionDays = val === "forever" ? null : Number(val);
+    await updateSettings(next);
+    syncSettingsUi();
+  });
+
+  byId("settingsExportJsonBtn")?.addEventListener("click", () => {
+    if (typeof onExportJson === "function") onExportJson();
+  });
+  byId("settingsExportCsvBtn")?.addEventListener("click", () => {
+    if (typeof onExportCsv === "function") onExportCsv();
+  });
+  byId("settingsImportJsonBtn")?.addEventListener("click", () => {
+    if (typeof onTriggerImport === "function") onTriggerImport();
+  });
+
   byId("addCustomHolidayBtn").addEventListener("click", async () => {
     const name = customName.value.trim();
     const dateVal = customDate.value.trim();
@@ -202,7 +292,14 @@ export function initModals({ getSettings, updateSettings, resetCardLayouts }) {
     if (pill && meta) {
       const host = mode === "tauri" ? "Desktop Tauri v2 + Rust" : "Web Worker + Raw-ABI WASM";
       pill.textContent =
-        "v" + meta.app + " · date-core " + meta.engines.dateCore + " · percent-core " + meta.engines.percentCore + " · " + host;
+        "v" +
+        meta.app +
+        " · date-core " +
+        meta.engines.dateCore +
+        " · percent-core " +
+        meta.engines.percentCore +
+        " · " +
+        host;
     }
   }
 
@@ -214,11 +311,17 @@ export function initModals({ getSettings, updateSettings, resetCardLayouts }) {
     syncAboutUi();
     openModal(aboutModal, ev.currentTarget);
   });
+  byId("shortcutsBtn")?.addEventListener("click", (ev) => {
+    renderShortcutsModal();
+    openModal(shortcutsModal, ev.currentTarget);
+  });
 
   byId("closeSettingsXBtn").addEventListener("click", () => closeModal(settingsModal));
   byId("closeSettingsBtn").addEventListener("click", () => closeModal(settingsModal));
   byId("closeAboutXBtn").addEventListener("click", () => closeModal(aboutModal));
   byId("closeAboutBtn").addEventListener("click", () => closeModal(aboutModal));
+  byId("closeShortcutsXBtn")?.addEventListener("click", () => closeModal(shortcutsModal));
+  byId("closeShortcutsBtn")?.addEventListener("click", () => closeModal(shortcutsModal));
 
   settingsModal.addEventListener("click", (ev) => {
     if (ev.target === settingsModal) closeModal(settingsModal);
@@ -226,19 +329,33 @@ export function initModals({ getSettings, updateSettings, resetCardLayouts }) {
   aboutModal.addEventListener("click", (ev) => {
     if (ev.target === aboutModal) closeModal(aboutModal);
   });
-
-  document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape") {
-      if (!settingsModal.classList.contains("hidden")) closeModal(settingsModal);
-      if (!aboutModal.classList.contains("hidden")) closeModal(aboutModal);
-    }
+  shortcutsModal?.addEventListener("click", (ev) => {
+    if (ev.target === shortcutsModal) closeModal(shortcutsModal);
   });
+
+  function closeAnyModal() {
+    let closed = false;
+    if (closeModal(shortcutsModal)) closed = true;
+    if (closeModal(settingsModal)) closed = true;
+    if (closeModal(aboutModal)) closed = true;
+    return closed;
+  }
 
   return {
     openSettings: () => {
       syncSettingsUi();
       openModal(settingsModal, document.activeElement);
     },
+    openShortcuts: () => {
+      if (shortcutsModal && !shortcutsModal.classList.contains("hidden")) {
+        closeModal(shortcutsModal);
+        return;
+      }
+      renderShortcutsModal();
+      openModal(shortcutsModal, document.activeElement);
+    },
+    closeAnyModal,
     syncAboutUi,
+    syncSettingsUi,
   };
 }

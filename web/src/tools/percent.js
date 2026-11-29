@@ -1,28 +1,29 @@
-/* Portable Calculator Tool — Percentage Tool (All 8 M1 Percentage Cards)
- * 1. Percentage Change (percent.change)
- * 2. X Is What % of Y (percent.percent)
- * 3. X% of Y (percent.what)
- * 4. Discount (percent.discount)
- * 5. Reverse % / Find Original Value (percent.base)
- * 6. Markup & Profit Margin (percent.markup)
- * 7. Tax / VAT (percent.tax)
- * 8. Tip & Bill Split (percent.tip)
+/* Portable Calculator Tool — Percentage Tool (All 8 M1 Percentage Cards + M3 Upgrades)
+ * M3 Upgrades:
+ * - Field-level inline errors (aria-describedby, preserving typed value)
+ * - Compact ± sign toggle on signed numeric inputs
+ * - Coalesced ~800ms auto-save hook + ref-anchored Show Working traceLines
  */
 
 import { engineCall } from "../engine.js";
 import {
   byId,
+  clearCardFieldErrors,
+  clearFieldError,
   copyToClipboard,
   renderErrorResult,
   renderInlineResult,
   renderSingleLiveResult,
   renderTraceList,
+  setFieldError,
+  toggleInputSign,
 } from "../dom.js";
 import { t } from "../i18n.js";
 
 function parseNum(raw) {
   const s = String(raw ?? "").trim();
   if (!s) return null;
+  if (s === "-" || s === "+" || s === "." || s === "-." || s === "+.") return NaN;
   const n = Number(s);
   return Number.isFinite(n) ? n : NaN;
 }
@@ -32,7 +33,20 @@ function fmtIn(raw, fallback) {
   return s || fallback;
 }
 
-export function initPercentTool({ recordHistory }) {
+function validateNumericFields(pairs) {
+  let hasNaN = false;
+  for (const [inp, val] of pairs) {
+    if (Number.isNaN(val)) {
+      setFieldError(inp, t("error.invalidNumber"));
+      hasNaN = true;
+    } else {
+      clearFieldError(inp);
+    }
+  }
+  return !hasNaN;
+}
+
+export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSave }) {
   const copyTexts = {
     change: "",
     percent: "",
@@ -54,6 +68,14 @@ export function initPercentTool({ recordHistory }) {
     tip: "",
   };
   let taxMode = "add";
+
+  // Bind all ± sign toggle buttons inside Percentage view
+  document.querySelectorAll("#tool-percent .sign-toggle-btn[data-sign-target]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const inp = byId(btn.dataset.signTarget);
+      toggleInputSign(inp);
+    });
+  });
 
   function bindSwap(btnId, aId, bId, runFn) {
     byId(btnId).addEventListener("click", () => {
@@ -80,25 +102,40 @@ export function initPercentTool({ recordHistory }) {
     const a = parseNum(changeOrig.value);
     const b = parseNum(changeNew.value);
     const exprLine =
-      "((" + fmtIn(changeNew.value, "new") + " − " + fmtIn(changeOrig.value, "original") + ") / " + fmtIn(changeOrig.value, "original") + ") × 100";
-    if (a === null || b === null) {
-      renderInlineResult(changeResult, null);
-      renderTraceList(changeTrace, [a === null && b === null ? t("percent.change.hint") : exprLine], a === null && b === null);
+      "((" +
+      fmtIn(changeNew.value, "new") +
+      " − " +
+      fmtIn(changeOrig.value, "original") +
+      ") / " +
+      fmtIn(changeOrig.value, "original") +
+      ") × 100";
+    if (!validateNumericFields([[changeOrig, a], [changeNew, b]])) {
+      renderErrorResult(changeResult, t("error.invalidNumber"));
       renderSingleLiveResult(changeLiveResult, "—");
       copyTexts.change = "";
       stepTexts.change = "";
       copyStepsChangeBtn.disabled = true;
       return;
     }
-    if (Number.isNaN(a) || Number.isNaN(b)) {
-      renderErrorResult(changeResult, "Enter valid numbers.");
+    if (a === null || b === null) {
+      renderInlineResult(changeResult, null);
+      renderTraceList(
+        changeTrace,
+        [a === null && b === null ? t("percent.change.hint") : exprLine],
+        a === null && b === null
+      );
       renderSingleLiveResult(changeLiveResult, "—");
+      copyTexts.change = "";
+      stepTexts.change = "";
       copyStepsChangeBtn.disabled = true;
       return;
     }
     const resp = await engineCall("percent.change", { originalValue: a, newValue: b });
     if (resp.ok !== "true") {
-      renderErrorResult(changeResult, resp.error?.message || "Invalid input.");
+      const msg = resp.error?.message || "Invalid input.";
+      const targetInp = resp.error?.field === "newValue" ? changeNew : changeOrig;
+      setFieldError(targetInp, msg);
+      renderErrorResult(changeResult, msg);
       renderTraceList(changeTrace, [exprLine]);
       renderSingleLiveResult(changeLiveResult, "—");
       copyTexts.change = "";
@@ -114,14 +151,19 @@ export function initPercentTool({ recordHistory }) {
     stepTexts.change = exprLine + "\n-> " + r.liveResult;
     copyStepsChangeBtn.disabled = false;
 
+    const payload = {
+      tool: "percent",
+      calculator: "change",
+      expression: a + " → " + b,
+      result: r.label,
+      ref: { traceLines: [exprLine, "→ " + r.liveResult] },
+      inputs: { originalValue: changeOrig.value.trim(), newValue: changeNew.value.trim() },
+    };
     if (record) {
-      await recordHistory({
-        tool: "percent",
-        calculator: "change",
-        expression: a + " → " + b,
-        result: r.label,
-        inputs: { originalValue: changeOrig.value.trim(), newValue: changeNew.value.trim() },
-      });
+      cancelAutoSave("percent:change");
+      await recordHistory({ ...payload, savedBy: "manual" });
+    } else {
+      scheduleAutoSave("percent:change", payload);
     }
   }
 
@@ -130,6 +172,8 @@ export function initPercentTool({ recordHistory }) {
   bindSwap("swapChangeBtn", "changeOrig", "changeNew", runChange);
   byId("calcChangeBtn").addEventListener("click", () => runChange(true));
   byId("resetChangeBtn").addEventListener("click", () => {
+    cancelAutoSave("percent:change");
+    clearCardFieldErrors(byId("card-change"));
     changeOrig.value = "";
     changeNew.value = "";
     runChange(false);
@@ -159,24 +203,33 @@ export function initPercentTool({ recordHistory }) {
     const x = parseNum(isWhatX.value);
     const y = parseNum(isWhatY.value);
     const exprLine = "(" + fmtIn(isWhatX.value, "X") + " / " + fmtIn(isWhatY.value, "Y") + ") × 100";
-    if (x === null || y === null) {
-      renderInlineResult(percentResult, null);
-      renderTraceList(percentTrace, [x === null && y === null ? t("percent.percent.hint") : exprLine], x === null && y === null);
+    if (!validateNumericFields([[isWhatX, x], [isWhatY, y]])) {
+      renderErrorResult(percentResult, t("error.invalidNumber"));
       renderSingleLiveResult(percentLiveResult, "—");
       copyTexts.percent = "";
       stepTexts.percent = "";
       copyStepsPercentBtn.disabled = true;
       return;
     }
-    if (Number.isNaN(x) || Number.isNaN(y)) {
-      renderErrorResult(percentResult, "Enter valid numbers.");
+    if (x === null || y === null) {
+      renderInlineResult(percentResult, null);
+      renderTraceList(
+        percentTrace,
+        [x === null && y === null ? t("percent.percent.hint") : exprLine],
+        x === null && y === null
+      );
       renderSingleLiveResult(percentLiveResult, "—");
+      copyTexts.percent = "";
+      stepTexts.percent = "";
       copyStepsPercentBtn.disabled = true;
       return;
     }
     const resp = await engineCall("percent.percent", { part: x, total: y });
     if (resp.ok !== "true") {
-      renderErrorResult(percentResult, resp.error?.message || "Invalid input.");
+      const msg = resp.error?.message || "Invalid input.";
+      const targetInp = resp.error?.field === "part" ? isWhatX : isWhatY;
+      setFieldError(targetInp, msg);
+      renderErrorResult(percentResult, msg);
       renderTraceList(percentTrace, [exprLine]);
       renderSingleLiveResult(percentLiveResult, "—");
       copyTexts.percent = "";
@@ -192,14 +245,19 @@ export function initPercentTool({ recordHistory }) {
     stepTexts.percent = exprLine + "\n-> " + r.liveResult;
     copyStepsPercentBtn.disabled = false;
 
+    const payload = {
+      tool: "percent",
+      calculator: "percent",
+      expression: x + " of " + y,
+      result: r.label,
+      ref: { traceLines: [exprLine, "→ " + r.liveResult] },
+      inputs: { part: isWhatX.value.trim(), total: isWhatY.value.trim() },
+    };
     if (record) {
-      await recordHistory({
-        tool: "percent",
-        calculator: "percent",
-        expression: x + " of " + y,
-        result: r.label,
-        inputs: { part: isWhatX.value.trim(), total: isWhatY.value.trim() },
-      });
+      cancelAutoSave("percent:percent");
+      await recordHistory({ ...payload, savedBy: "manual" });
+    } else {
+      scheduleAutoSave("percent:percent", payload);
     }
   }
 
@@ -208,6 +266,8 @@ export function initPercentTool({ recordHistory }) {
   bindSwap("swapPercentBtn", "isWhatX", "isWhatY", runPercent);
   byId("calcPercentBtn").addEventListener("click", () => runPercent(true));
   byId("resetPercentBtn").addEventListener("click", () => {
+    cancelAutoSave("percent:percent");
+    clearCardFieldErrors(byId("card-percent"));
     isWhatX.value = "";
     isWhatY.value = "";
     runPercent(false);
@@ -237,24 +297,33 @@ export function initPercentTool({ recordHistory }) {
     const p = parseNum(whatX.value);
     const n = parseNum(whatY.value);
     const exprLine = "(" + fmtIn(whatX.value, "X") + " / 100) × " + fmtIn(whatY.value, "Y");
-    if (p === null || n === null) {
-      renderInlineResult(whatResult, null);
-      renderTraceList(whatTrace, [p === null && n === null ? t("percent.what.hint") : exprLine], p === null && n === null);
+    if (!validateNumericFields([[whatX, p], [whatY, n]])) {
+      renderErrorResult(whatResult, t("error.invalidNumber"));
       renderSingleLiveResult(whatLiveResult, "—");
       copyTexts.what = "";
       stepTexts.what = "";
       copyStepsWhatBtn.disabled = true;
       return;
     }
-    if (Number.isNaN(p) || Number.isNaN(n)) {
-      renderErrorResult(whatResult, "Enter valid numbers.");
+    if (p === null || n === null) {
+      renderInlineResult(whatResult, null);
+      renderTraceList(
+        whatTrace,
+        [p === null && n === null ? t("percent.what.hint") : exprLine],
+        p === null && n === null
+      );
       renderSingleLiveResult(whatLiveResult, "—");
+      copyTexts.what = "";
+      stepTexts.what = "";
       copyStepsWhatBtn.disabled = true;
       return;
     }
     const resp = await engineCall("percent.what", { percent: p, number: n });
     if (resp.ok !== "true") {
-      renderErrorResult(whatResult, resp.error?.message || "Invalid input.");
+      const msg = resp.error?.message || "Invalid input.";
+      const targetInp = resp.error?.field === "number" ? whatY : whatX;
+      setFieldError(targetInp, msg);
+      renderErrorResult(whatResult, msg);
       renderSingleLiveResult(whatLiveResult, "—");
       copyStepsWhatBtn.disabled = true;
       return;
@@ -267,14 +336,19 @@ export function initPercentTool({ recordHistory }) {
     stepTexts.what = exprLine + "\n-> " + r.liveResult;
     copyStepsWhatBtn.disabled = false;
 
+    const payload = {
+      tool: "percent",
+      calculator: "what",
+      expression: p + "% of " + n,
+      result: r.label,
+      ref: { traceLines: [exprLine, "→ " + r.liveResult] },
+      inputs: { percent: whatX.value.trim(), number: whatY.value.trim() },
+    };
     if (record) {
-      await recordHistory({
-        tool: "percent",
-        calculator: "what",
-        expression: p + "% of " + n,
-        result: r.label,
-        inputs: { percent: whatX.value.trim(), number: whatY.value.trim() },
-      });
+      cancelAutoSave("percent:what");
+      await recordHistory({ ...payload, savedBy: "manual" });
+    } else {
+      scheduleAutoSave("percent:what", payload);
     }
   }
 
@@ -283,6 +357,8 @@ export function initPercentTool({ recordHistory }) {
   bindSwap("swapWhatBtn", "whatX", "whatY", runWhat);
   byId("calcWhatBtn").addEventListener("click", () => runWhat(true));
   byId("resetWhatBtn").addEventListener("click", () => {
+    cancelAutoSave("percent:what");
+    clearCardFieldErrors(byId("card-what"));
     whatX.value = "";
     whatY.value = "";
     runWhat(false);
@@ -317,24 +393,33 @@ export function initPercentTool({ recordHistory }) {
       "final = " + pTxt + " × (1 − " + dTxt + " / 100)",
       "saved = " + pTxt + " × (" + dTxt + " / 100)",
     ];
-    if (price === null || pct === null) {
-      renderInlineResult(discountResult, null);
-      renderTraceList(discountTrace, price === null && pct === null ? [t("percent.discount.hint")] : lines, price === null && pct === null);
+    if (!validateNumericFields([[discountPrice, price], [discountPercent, pct]])) {
+      renderErrorResult(discountResult, t("error.invalidNumber"));
       renderSingleLiveResult(discountLiveResult, "—");
       copyTexts.discount = "";
       stepTexts.discount = "";
       copyStepsDiscountBtn.disabled = true;
       return;
     }
-    if (Number.isNaN(price) || Number.isNaN(pct)) {
-      renderErrorResult(discountResult, "Enter valid numbers.");
+    if (price === null || pct === null) {
+      renderInlineResult(discountResult, null);
+      renderTraceList(
+        discountTrace,
+        price === null && pct === null ? [t("percent.discount.hint")] : lines,
+        price === null && pct === null
+      );
       renderSingleLiveResult(discountLiveResult, "—");
+      copyTexts.discount = "";
+      stepTexts.discount = "";
       copyStepsDiscountBtn.disabled = true;
       return;
     }
     const resp = await engineCall("percent.discount", { price, discountPercent: pct });
     if (resp.ok !== "true") {
-      renderErrorResult(discountResult, resp.error?.message || "Invalid input.");
+      const msg = resp.error?.message || "Invalid input.";
+      const targetInp = resp.error?.field === "discountPercent" ? discountPercent : discountPrice;
+      setFieldError(targetInp, msg);
+      renderErrorResult(discountResult, msg);
       renderSingleLiveResult(discountLiveResult, "—");
       copyStepsDiscountBtn.disabled = true;
       return;
@@ -348,14 +433,19 @@ export function initPercentTool({ recordHistory }) {
     stepTexts.discount = lines.join("\n") + "\n-> " + live;
     copyStepsDiscountBtn.disabled = false;
 
+    const payload = {
+      tool: "percent",
+      calculator: "discount",
+      expression: price + " − " + pct + "%",
+      result: live,
+      ref: { traceLines: [...lines, "→ " + live] },
+      inputs: { price: discountPrice.value.trim(), discountPercent: discountPercent.value.trim() },
+    };
     if (record) {
-      await recordHistory({
-        tool: "percent",
-        calculator: "discount",
-        expression: price + " − " + pct + "%",
-        result: live,
-        inputs: { price: discountPrice.value.trim(), discountPercent: discountPercent.value.trim() },
-      });
+      cancelAutoSave("percent:discount");
+      await recordHistory({ ...payload, savedBy: "manual" });
+    } else {
+      scheduleAutoSave("percent:discount", payload);
     }
   }
 
@@ -364,6 +454,8 @@ export function initPercentTool({ recordHistory }) {
   bindSwap("swapDiscountBtn", "discountPrice", "discountPercent", runDiscount);
   byId("calcDiscountBtn").addEventListener("click", () => runDiscount(true));
   byId("resetDiscountBtn").addEventListener("click", () => {
+    cancelAutoSave("percent:discount");
+    clearCardFieldErrors(byId("card-discount"));
     discountPrice.value = "";
     discountPercent.value = "";
     runDiscount(false);
@@ -393,24 +485,33 @@ export function initPercentTool({ recordHistory }) {
     const val = parseNum(baseX.value);
     const pct = parseNum(baseY.value);
     const exprLine = fmtIn(baseX.value, "X") + " / (" + fmtIn(baseY.value, "Y") + " / 100)";
-    if (val === null || pct === null) {
-      renderInlineResult(baseResult, null);
-      renderTraceList(baseTrace, [val === null && pct === null ? t("percent.base.hint") : exprLine], val === null && pct === null);
+    if (!validateNumericFields([[baseX, val], [baseY, pct]])) {
+      renderErrorResult(baseResult, t("error.invalidNumber"));
       renderSingleLiveResult(baseLiveResult, "—");
       copyTexts.base = "";
       stepTexts.base = "";
       copyStepsBaseBtn.disabled = true;
       return;
     }
-    if (Number.isNaN(val) || Number.isNaN(pct)) {
-      renderErrorResult(baseResult, "Enter valid numbers.");
+    if (val === null || pct === null) {
+      renderInlineResult(baseResult, null);
+      renderTraceList(
+        baseTrace,
+        [val === null && pct === null ? t("percent.base.hint") : exprLine],
+        val === null && pct === null
+      );
       renderSingleLiveResult(baseLiveResult, "—");
+      copyTexts.base = "";
+      stepTexts.base = "";
       copyStepsBaseBtn.disabled = true;
       return;
     }
     const resp = await engineCall("percent.base", { value: val, percent: pct });
     if (resp.ok !== "true") {
-      renderErrorResult(baseResult, resp.error?.message || "Invalid input.");
+      const msg = resp.error?.message || "Invalid input.";
+      const targetInp = resp.error?.field === "value" ? baseX : baseY;
+      setFieldError(targetInp, msg);
+      renderErrorResult(baseResult, msg);
       renderTraceList(baseTrace, [exprLine]);
       renderSingleLiveResult(baseLiveResult, "—");
       copyTexts.base = "";
@@ -426,14 +527,19 @@ export function initPercentTool({ recordHistory }) {
     stepTexts.base = exprLine + "\n-> " + r.liveResult;
     copyStepsBaseBtn.disabled = false;
 
+    const payload = {
+      tool: "percent",
+      calculator: "base",
+      expression: val + " is " + pct + "% of",
+      result: r.label,
+      ref: { traceLines: [exprLine, "→ " + r.liveResult] },
+      inputs: { value: baseX.value.trim(), percent: baseY.value.trim() },
+    };
     if (record) {
-      await recordHistory({
-        tool: "percent",
-        calculator: "base",
-        expression: val + " is " + pct + "% of",
-        result: r.label,
-        inputs: { value: baseX.value.trim(), percent: baseY.value.trim() },
-      });
+      cancelAutoSave("percent:base");
+      await recordHistory({ ...payload, savedBy: "manual" });
+    } else {
+      scheduleAutoSave("percent:base", payload);
     }
   }
 
@@ -442,6 +548,8 @@ export function initPercentTool({ recordHistory }) {
   bindSwap("swapBaseBtn", "baseX", "baseY", runBase);
   byId("calcBaseBtn").addEventListener("click", () => runBase(true));
   byId("resetBaseBtn").addEventListener("click", () => {
+    cancelAutoSave("percent:base");
+    clearCardFieldErrors(byId("card-base"));
     baseX.value = "";
     baseY.value = "";
     runBase(false);
@@ -477,24 +585,33 @@ export function initPercentTool({ recordHistory }) {
       "markup = (profit / " + cTxt + ") × 100",
       "margin = (profit / " + pTxt + ") × 100",
     ];
-    if (cost === null || price === null) {
-      renderInlineResult(markupResult, null);
-      renderTraceList(markupTrace, cost === null && price === null ? [t("percent.markup.hint")] : lines, cost === null && price === null);
+    if (!validateNumericFields([[markupCost, cost], [markupPrice, price]])) {
+      renderErrorResult(markupResult, t("error.invalidNumber"));
       renderSingleLiveResult(markupLiveResult, "—");
       copyTexts.markup = "";
       stepTexts.markup = "";
       copyStepsMarkupBtn.disabled = true;
       return;
     }
-    if (Number.isNaN(cost) || Number.isNaN(price)) {
-      renderErrorResult(markupResult, "Enter valid numbers.");
+    if (cost === null || price === null) {
+      renderInlineResult(markupResult, null);
+      renderTraceList(
+        markupTrace,
+        cost === null && price === null ? [t("percent.markup.hint")] : lines,
+        cost === null && price === null
+      );
       renderSingleLiveResult(markupLiveResult, "—");
+      copyTexts.markup = "";
+      stepTexts.markup = "";
       copyStepsMarkupBtn.disabled = true;
       return;
     }
     const resp = await engineCall("percent.markup", { cost, sellingPrice: price });
     if (resp.ok !== "true") {
-      renderErrorResult(markupResult, resp.error?.message || "Invalid input.");
+      const msg = resp.error?.message || "Invalid input.";
+      const targetInp = resp.error?.field === "sellingPrice" ? markupPrice : markupCost;
+      setFieldError(targetInp, msg);
+      renderErrorResult(markupResult, msg);
       renderTraceList(markupTrace, lines);
       renderSingleLiveResult(markupLiveResult, "—");
       copyTexts.markup = "";
@@ -512,14 +629,19 @@ export function initPercentTool({ recordHistory }) {
     stepTexts.markup = lines.join("\n") + "\n-> " + r.liveResult;
     copyStepsMarkupBtn.disabled = false;
 
+    const payload = {
+      tool: "percent",
+      calculator: "markup",
+      expression: "cost " + cost + " / sell " + price,
+      result: r.liveResult,
+      ref: { traceLines: [...lines, "→ " + r.liveResult] },
+      inputs: { cost: markupCost.value.trim(), sellingPrice: markupPrice.value.trim() },
+    };
     if (record) {
-      await recordHistory({
-        tool: "percent",
-        calculator: "markup",
-        expression: "cost " + cost + " / sell " + price,
-        result: r.liveResult,
-        inputs: { cost: markupCost.value.trim(), sellingPrice: markupPrice.value.trim() },
-      });
+      cancelAutoSave("percent:markup");
+      await recordHistory({ ...payload, savedBy: "manual" });
+    } else {
+      scheduleAutoSave("percent:markup", payload);
     }
   }
 
@@ -528,6 +650,8 @@ export function initPercentTool({ recordHistory }) {
   bindSwap("swapMarkupBtn", "markupCost", "markupPrice", runMarkup);
   byId("calcMarkupBtn").addEventListener("click", () => runMarkup(true));
   byId("resetMarkupBtn").addEventListener("click", () => {
+    cancelAutoSave("percent:markup");
+    clearCardFieldErrors(byId("card-markup"));
     markupCost.value = "";
     markupPrice.value = "";
     runMarkup(false);
@@ -577,6 +701,14 @@ export function initPercentTool({ recordHistory }) {
       taxMode === "add"
         ? ["tax = " + aTxt + " × (" + rTxt + " / 100)", "total = " + aTxt + " + tax"]
         : ["net = " + aTxt + " / (1 + " + rTxt + " / 100)", "tax = " + aTxt + " − net"];
+    if (!validateNumericFields([[taxAmount, amount], [taxRate, rate]])) {
+      renderErrorResult(taxResult, t("error.invalidNumber"));
+      renderSingleLiveResult(taxLiveResult, "—");
+      copyTexts.tax = "";
+      stepTexts.tax = "";
+      copyStepsTaxBtn.disabled = true;
+      return;
+    }
     if (amount === null || rate === null) {
       renderInlineResult(taxResult, null);
       renderTraceList(
@@ -592,15 +724,12 @@ export function initPercentTool({ recordHistory }) {
       copyStepsTaxBtn.disabled = true;
       return;
     }
-    if (Number.isNaN(amount) || Number.isNaN(rate)) {
-      renderErrorResult(taxResult, "Enter valid numbers.");
-      renderSingleLiveResult(taxLiveResult, "—");
-      copyStepsTaxBtn.disabled = true;
-      return;
-    }
     const resp = await engineCall("percent.tax", { amount, ratePercent: rate, mode: taxMode });
     if (resp.ok !== "true") {
-      renderErrorResult(taxResult, resp.error?.message || "Invalid input.");
+      const msg = resp.error?.message || "Invalid input.";
+      const targetInp = resp.error?.field === "amount" ? taxAmount : taxRate;
+      setFieldError(targetInp, msg);
+      renderErrorResult(taxResult, msg);
       renderTraceList(taxTrace, lines);
       renderSingleLiveResult(taxLiveResult, "—");
       copyTexts.tax = "";
@@ -624,14 +753,19 @@ export function initPercentTool({ recordHistory }) {
     stepTexts.tax = lines.join("\n") + "\n-> " + r.liveResult;
     copyStepsTaxBtn.disabled = false;
 
+    const payload = {
+      tool: "percent",
+      calculator: "tax",
+      expression: (taxMode === "add" ? "+tax " : "extract ") + amount + " @ " + rate + "%",
+      result: r.liveResult,
+      ref: { traceLines: [...lines, "→ " + r.liveResult] },
+      inputs: { amount: taxAmount.value.trim(), ratePercent: taxRate.value.trim(), mode: taxMode },
+    };
     if (record) {
-      await recordHistory({
-        tool: "percent",
-        calculator: "tax",
-        expression: (taxMode === "add" ? "+tax " : "extract ") + amount + " @ " + rate + "%",
-        result: r.liveResult,
-        inputs: { amount: taxAmount.value.trim(), ratePercent: taxRate.value.trim(), mode: taxMode },
-      });
+      cancelAutoSave("percent:tax");
+      await recordHistory({ ...payload, savedBy: "manual" });
+    } else {
+      scheduleAutoSave("percent:tax", payload);
     }
   }
 
@@ -640,6 +774,8 @@ export function initPercentTool({ recordHistory }) {
   bindSwap("swapTaxBtn", "taxAmount", "taxRate", runTax);
   byId("calcTaxBtn").addEventListener("click", () => runTax(true));
   byId("resetTaxBtn").addEventListener("click", () => {
+    cancelAutoSave("percent:tax");
+    clearCardFieldErrors(byId("card-tax"));
     taxAmount.value = "";
     taxRate.value = "";
     setTaxMode("add");
@@ -678,24 +814,34 @@ export function initPercentTool({ recordHistory }) {
       "total = " + bTxt + " + tip",
       "each (÷" + pTxt + ") = total / " + pTxt,
     ];
-    if (bill === null || pct === null || people === null) {
-      renderInlineResult(tipResult, null);
-      renderTraceList(tipTrace, bill === null && pct === null ? [t("percent.tip.hint")] : lines, bill === null && pct === null);
+    if (!validateNumericFields([[tipBill, bill], [tipPercent, pct], [tipPeople, people]])) {
+      renderErrorResult(tipResult, t("error.invalidNumber"));
       renderSingleLiveResult(tipLiveResult, "—");
       copyTexts.tip = "";
       stepTexts.tip = "";
       copyStepsTipBtn.disabled = true;
       return;
     }
-    if (Number.isNaN(bill) || Number.isNaN(pct) || Number.isNaN(people)) {
-      renderErrorResult(tipResult, "Enter valid numbers.");
+    if (bill === null || pct === null || people === null) {
+      renderInlineResult(tipResult, null);
+      renderTraceList(
+        tipTrace,
+        bill === null && pct === null ? [t("percent.tip.hint")] : lines,
+        bill === null && pct === null
+      );
       renderSingleLiveResult(tipLiveResult, "—");
+      copyTexts.tip = "";
+      stepTexts.tip = "";
       copyStepsTipBtn.disabled = true;
       return;
     }
     const resp = await engineCall("percent.tip", { bill, tipPercent: pct, people });
     if (resp.ok !== "true") {
-      renderErrorResult(tipResult, resp.error?.message || "Invalid input.");
+      const msg = resp.error?.message || "Invalid input.";
+      const field = resp.error?.field;
+      const targetInp = field === "bill" ? tipBill : field === "tipPercent" ? tipPercent : tipPeople;
+      setFieldError(targetInp, msg);
+      renderErrorResult(tipResult, msg);
       renderTraceList(tipTrace, lines);
       renderSingleLiveResult(tipLiveResult, "—");
       copyTexts.tip = "";
@@ -713,18 +859,23 @@ export function initPercentTool({ recordHistory }) {
     stepTexts.tip = lines.join("\n") + "\n-> " + r.liveResult;
     copyStepsTipBtn.disabled = false;
 
+    const payload = {
+      tool: "percent",
+      calculator: "tip",
+      expression: "bill " + bill + " + " + pct + "% ÷ " + people,
+      result: r.liveResult,
+      ref: { traceLines: [...lines, "→ " + r.liveResult] },
+      inputs: {
+        bill: tipBill.value.trim(),
+        tipPercent: tipPercent.value.trim(),
+        people: tipPeople.value.trim(),
+      },
+    };
     if (record) {
-      await recordHistory({
-        tool: "percent",
-        calculator: "tip",
-        expression: "bill " + bill + " + " + pct + "% ÷ " + people,
-        result: r.liveResult,
-        inputs: {
-          bill: tipBill.value.trim(),
-          tipPercent: tipPercent.value.trim(),
-          people: tipPeople.value.trim(),
-        },
-      });
+      cancelAutoSave("percent:tip");
+      await recordHistory({ ...payload, savedBy: "manual" });
+    } else {
+      scheduleAutoSave("percent:tip", payload);
     }
   }
 
@@ -742,6 +893,8 @@ export function initPercentTool({ recordHistory }) {
 
   byId("calcTipBtn").addEventListener("click", () => runTip(true));
   byId("resetTipBtn").addEventListener("click", () => {
+    cancelAutoSave("percent:tip");
+    clearCardFieldErrors(byId("card-tip"));
     tipBill.value = "";
     tipPercent.value = "";
     tipPeople.value = "1";

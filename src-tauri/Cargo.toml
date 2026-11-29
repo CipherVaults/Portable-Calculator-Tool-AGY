@@ -1,6 +1,6 @@
 [package]
 name = "portable-calculator-tool"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 description = "Offline desktop Portable Calculator Tool (Antigravity Edition) built with Tauri v2 and Rust."
 authors = ["Mohamed Sayed", "Ahmed Emara", "Antigravity"]

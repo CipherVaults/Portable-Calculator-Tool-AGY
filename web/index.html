@@ -33,6 +33,7 @@
         <div class="header-actions">
           <button class="utility-btn" id="clearAllBtn" type="button" data-i18n="action.clearAll">clear all</button>
           <button class="utility-btn" id="settingsBtn" type="button" data-i18n="action.settings">settings</button>
+          <button class="utility-btn" id="shortcutsBtn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (? / F1)" data-i18n="action.shortcuts">?</button>
           <button class="utility-btn" id="aboutBtn" type="button" data-i18n="action.about">about</button>
         </div>
       </div>
@@ -46,6 +47,7 @@
   </section>
 
   <main id="mainWorkspace">
+    <div class="store-safety-banner hidden" id="storeSafetyBanner" role="alert"></div>
     <nav class="quick-nav" id="quickNav" aria-label="Jump to calculator"></nav>
 
     <div class="sr-only" id="layoutLiveStatus" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -72,11 +74,20 @@
                 <div class="cd-multi-bar">
                   <select class="cd-multi-select" id="cdSavedSelect" aria-label="Saved countdown"></select>
                   <button class="today-btn" id="cdNewBtn" type="button" data-i18n="action.new">+ new</button>
+                  <button class="today-btn" id="cdDuplicateBtn" type="button" disabled data-i18n="action.duplicate">dup</button>
+                  <button class="today-btn" id="cdNoteBtn" type="button" disabled data-i18n="action.note">note</button>
                   <button class="today-btn" id="cdForgetBtn" type="button" data-i18n="action.forget">forget</button>
                 </div>
-                <div class="input-row">
-                  <label for="cdLabel" data-i18n="date.countdown.nameLabel">Label (optional)</label>
-                  <input type="text" id="cdLabel" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-placeholder="date.countdown.namePlaceholder" placeholder="e.g., Release day">
+                <button class="cd-note-chip hidden" id="cdNoteChip" type="button"></button>
+                <div class="cd-label-mark-row">
+                  <div class="input-row">
+                    <label for="cdLabel" data-i18n="date.countdown.nameLabel">Label (optional)</label>
+                    <input type="text" id="cdLabel" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-placeholder="date.countdown.namePlaceholder" placeholder="e.g., Release day">
+                  </div>
+                  <div class="input-row">
+                    <label for="cdMarkSelect" data-i18n="date.countdown.markLabel">Mark</label>
+                    <select id="cdMarkSelect" aria-label="Countdown mark"></select>
+                  </div>
                 </div>
                 <div class="input-row">
                   <label for="cdTarget" data-i18n="date.countdown.targetDate">Target date</label>
@@ -109,7 +120,10 @@
                   <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
                   <button class="well-copy-btn" id="copyStepsCdBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
                 </div>
-                <div class="cd-phase-row"><span class="cd-phase hidden" id="cdPhase" aria-hidden="true"></span></div>
+                <div class="cd-phase-row">
+                  <span class="cd-phase hidden" id="cdPhase" aria-hidden="true"></span>
+                  <span class="cd-mark-badge hidden" id="cdMarkBadge"></span>
+                </div>
                 <div class="countdown-big is-idle num-ltr" id="cdClock" role="timer" aria-labelledby="cdTitle">—</div>
                 <div class="countdown-status" id="cdStatus" data-i18n="date.countdown.idle">Pick a target date to start the countdown.</div>
                 <ul class="live-formula" id="cdTrace" aria-label="Countdown calculation steps">
@@ -224,19 +238,31 @@
                 <div class="amount-grid">
                   <div class="input-row">
                     <label for="addYears" data-i18n="date.add.years">Years</label>
-                    <input type="text" inputmode="numeric" id="addYears" placeholder="0" autocomplete="off" spellcheck="false" maxlength="16">
+                    <div class="num-input-wrap">
+                      <input type="text" inputmode="numeric" id="addYears" placeholder="0" autocomplete="off" spellcheck="false" maxlength="16">
+                      <button class="sign-toggle-btn" type="button" data-sign-target="addYears" aria-label="Toggle sign for Years">±</button>
+                    </div>
                   </div>
                   <div class="input-row">
                     <label for="addMonths" data-i18n="date.add.months">Months</label>
-                    <input type="text" inputmode="numeric" id="addMonths" placeholder="0" autocomplete="off" spellcheck="false" maxlength="16">
+                    <div class="num-input-wrap">
+                      <input type="text" inputmode="numeric" id="addMonths" placeholder="0" autocomplete="off" spellcheck="false" maxlength="16">
+                      <button class="sign-toggle-btn" type="button" data-sign-target="addMonths" aria-label="Toggle sign for Months">±</button>
+                    </div>
                   </div>
                   <div class="input-row">
                     <label for="addWeeks" data-i18n="date.add.weeks">Weeks</label>
-                    <input type="text" inputmode="numeric" id="addWeeks" placeholder="0" autocomplete="off" spellcheck="false" maxlength="16">
+                    <div class="num-input-wrap">
+                      <input type="text" inputmode="numeric" id="addWeeks" placeholder="0" autocomplete="off" spellcheck="false" maxlength="16">
+                      <button class="sign-toggle-btn" type="button" data-sign-target="addWeeks" aria-label="Toggle sign for Weeks">±</button>
+                    </div>
                   </div>
                   <div class="input-row">
                     <label for="addDays" data-i18n="date.add.days">Days</label>
-                    <input type="text" inputmode="numeric" id="addDays" placeholder="0" autocomplete="off" spellcheck="false" maxlength="16">
+                    <div class="num-input-wrap">
+                      <input type="text" inputmode="numeric" id="addDays" placeholder="0" autocomplete="off" spellcheck="false" maxlength="16">
+                      <button class="sign-toggle-btn" type="button" data-sign-target="addDays" aria-label="Toggle sign for Days">±</button>
+                    </div>
                   </div>
                 </div>
                 <label class="check-row" for="addBusiness">
@@ -498,14 +524,20 @@
               <div class="left-panel">
                 <div class="input-row">
                   <label for="changeOrig" data-i18n="percent.change.orig">Original value</label>
-                  <input type="number" id="changeOrig" placeholder="e.g., 150" step="any">
+                  <div class="num-input-wrap">
+                    <input type="text" inputmode="decimal" id="changeOrig" placeholder="e.g., 150" autocomplete="off" spellcheck="false">
+                    <button class="sign-toggle-btn" type="button" data-sign-target="changeOrig" aria-label="Toggle sign for Original value">±</button>
+                  </div>
                 </div>
                 <div class="swap-row">
                   <button class="swap-btn" id="swapChangeBtn" type="button" data-i18n="action.swapValues">⇅ swap values</button>
                 </div>
                 <div class="input-row">
                   <label for="changeNew" data-i18n="percent.change.new">New value</label>
-                  <input type="number" id="changeNew" placeholder="e.g., 180" step="any">
+                  <div class="num-input-wrap">
+                    <input type="text" inputmode="decimal" id="changeNew" placeholder="e.g., 180" autocomplete="off" spellcheck="false">
+                    <button class="sign-toggle-btn" type="button" data-sign-target="changeNew" aria-label="Toggle sign for New value">±</button>
+                  </div>
                 </div>
                 <div class="button-group">
                   <button class="calc-btn" id="calcChangeBtn" type="button" data-i18n="action.calculate">calculate</button>
@@ -543,14 +575,20 @@
               <div class="left-panel">
                 <div class="input-row">
                   <label for="isWhatX" data-i18n="percent.percent.part">X (part)</label>
-                  <input type="number" id="isWhatX" placeholder="e.g., 50" step="any">
+                  <div class="num-input-wrap">
+                    <input type="text" inputmode="decimal" id="isWhatX" placeholder="e.g., 50" autocomplete="off" spellcheck="false">
+                    <button class="sign-toggle-btn" type="button" data-sign-target="isWhatX" aria-label="Toggle sign for X (part)">±</button>
+                  </div>
                 </div>
                 <div class="swap-row">
                   <button class="swap-btn" id="swapPercentBtn" type="button" data-i18n="action.swapValues">⇅ swap values</button>
                 </div>
                 <div class="input-row">
                   <label for="isWhatY" data-i18n="percent.percent.total">Y (total)</label>
-                  <input type="number" id="isWhatY" placeholder="e.g., 200" step="any">
+                  <div class="num-input-wrap">
+                    <input type="text" inputmode="decimal" id="isWhatY" placeholder="e.g., 200" autocomplete="off" spellcheck="false">
+                    <button class="sign-toggle-btn" type="button" data-sign-target="isWhatY" aria-label="Toggle sign for Y (total)">±</button>
+                  </div>
                 </div>
                 <div class="button-group">
                   <button class="calc-btn" id="calcPercentBtn" type="button" data-i18n="action.calculate">calculate</button>
@@ -588,14 +626,20 @@
               <div class="left-panel">
                 <div class="input-row">
                   <label for="whatX" data-i18n="percent.what.percent">X (percent)</label>
-                  <input type="number" id="whatX" placeholder="e.g., 20" step="any">
+                  <div class="num-input-wrap">
+                    <input type="text" inputmode="decimal" id="whatX" placeholder="e.g., 20" autocomplete="off" spellcheck="false">
+                    <button class="sign-toggle-btn" type="button" data-sign-target="whatX" aria-label="Toggle sign for X (percent)">±</button>
+                  </div>
                 </div>
                 <div class="swap-row">
                   <button class="swap-btn" id="swapWhatBtn" type="button" data-i18n="action.swapValues">⇅ swap values</button>
                 </div>
                 <div class="input-row">
                   <label for="whatY" data-i18n="percent.what.number">Y (number)</label>
-                  <input type="number" id="whatY" placeholder="e.g., 500" step="any">
+                  <div class="num-input-wrap">
+                    <input type="text" inputmode="decimal" id="whatY" placeholder="e.g., 500" autocomplete="off" spellcheck="false">
+                    <button class="sign-toggle-btn" type="button" data-sign-target="whatY" aria-label="Toggle sign for Y (number)">±</button>
+                  </div>
                 </div>
                 <div class="button-group">
                   <button class="calc-btn" id="calcWhatBtn" type="button" data-i18n="action.calculate">calculate</button>
@@ -633,14 +677,14 @@
               <div class="left-panel">
                 <div class="input-row">
                   <label for="discountPrice" data-i18n="percent.discount.price">Original price</label>
-                  <input type="number" id="discountPrice" placeholder="e.g., 79.99" step="any">
+                  <input type="text" inputmode="decimal" id="discountPrice" placeholder="e.g., 79.99" autocomplete="off" spellcheck="false">
                 </div>
                 <div class="swap-row">
                   <button class="swap-btn" id="swapDiscountBtn" type="button" data-i18n="action.swapValues">⇅ swap values</button>
                 </div>
                 <div class="input-row">
                   <label for="discountPercent" data-i18n="percent.discount.percent">Discount (%)</label>
-                  <input type="number" id="discountPercent" placeholder="e.g., 20" step="any">
+                  <input type="text" inputmode="decimal" id="discountPercent" placeholder="e.g., 20" autocomplete="off" spellcheck="false">
                 </div>
                 <div class="button-group">
                   <button class="calc-btn" id="calcDiscountBtn" type="button" data-i18n="action.calculate">calculate</button>
@@ -678,14 +722,20 @@
               <div class="left-panel">
                 <div class="input-row">
                   <label for="baseX" data-i18n="percent.base.value">X (value)</label>
-                  <input type="number" id="baseX" placeholder="e.g., 50" step="any">
+                  <div class="num-input-wrap">
+                    <input type="text" inputmode="decimal" id="baseX" placeholder="e.g., 50" autocomplete="off" spellcheck="false">
+                    <button class="sign-toggle-btn" type="button" data-sign-target="baseX" aria-label="Toggle sign for X (value)">±</button>
+                  </div>
                 </div>
                 <div class="swap-row">
                   <button class="swap-btn" id="swapBaseBtn" type="button" data-i18n="action.swapValues">⇅ swap values</button>
                 </div>
                 <div class="input-row">
                   <label for="baseY" data-i18n="percent.base.percent">Y (percent)</label>
-                  <input type="number" id="baseY" placeholder="e.g., 25" step="any">
+                  <div class="num-input-wrap">
+                    <input type="text" inputmode="decimal" id="baseY" placeholder="e.g., 25" autocomplete="off" spellcheck="false">
+                    <button class="sign-toggle-btn" type="button" data-sign-target="baseY" aria-label="Toggle sign for Y (percent)">±</button>
+                  </div>
                 </div>
                 <div class="button-group">
                   <button class="calc-btn" id="calcBaseBtn" type="button" data-i18n="action.calculate">calculate</button>
@@ -723,14 +773,14 @@
               <div class="left-panel">
                 <div class="input-row">
                   <label for="markupCost" data-i18n="percent.markup.cost">Cost</label>
-                  <input type="number" id="markupCost" placeholder="e.g., 80" step="any">
+                  <input type="text" inputmode="decimal" id="markupCost" placeholder="e.g., 80" autocomplete="off" spellcheck="false">
                 </div>
                 <div class="swap-row">
                   <button class="swap-btn" id="swapMarkupBtn" type="button" data-i18n="action.swapValues">⇅ swap values</button>
                 </div>
                 <div class="input-row">
                   <label for="markupPrice" data-i18n="percent.markup.selling">Selling price</label>
-                  <input type="number" id="markupPrice" placeholder="e.g., 100" step="any">
+                  <input type="text" inputmode="decimal" id="markupPrice" placeholder="e.g., 100" autocomplete="off" spellcheck="false">
                 </div>
                 <div class="button-group">
                   <button class="calc-btn" id="calcMarkupBtn" type="button" data-i18n="action.calculate">calculate</button>
@@ -774,14 +824,14 @@
               <div class="left-panel">
                 <div class="input-row">
                   <label for="taxAmount" id="taxAmountLabel" data-i18n="percent.tax.amountAdd">Net amount (before tax)</label>
-                  <input type="number" id="taxAmount" placeholder="e.g., 100" step="any">
+                  <input type="text" inputmode="decimal" id="taxAmount" placeholder="e.g., 100" autocomplete="off" spellcheck="false">
                 </div>
                 <div class="swap-row">
                   <button class="swap-btn" id="swapTaxBtn" type="button" data-i18n="action.swapValues">⇅ swap values</button>
                 </div>
                 <div class="input-row">
                   <label for="taxRate" data-i18n="percent.tax.rate">Tax / VAT rate (%)</label>
-                  <input type="number" id="taxRate" placeholder="e.g., 15" step="any">
+                  <input type="text" inputmode="decimal" id="taxRate" placeholder="e.g., 15" autocomplete="off" spellcheck="false">
                 </div>
                 <div class="button-group">
                   <button class="calc-btn" id="calcTaxBtn" type="button" data-i18n="action.calculate">calculate</button>
@@ -819,14 +869,14 @@
               <div class="left-panel">
                 <div class="input-row">
                   <label for="tipBill" data-i18n="percent.tip.bill">Bill amount</label>
-                  <input type="number" id="tipBill" placeholder="e.g., 100" step="any">
+                  <input type="text" inputmode="decimal" id="tipBill" placeholder="e.g., 100" autocomplete="off" spellcheck="false">
                 </div>
                 <div class="swap-row">
                   <button class="swap-btn" id="swapTipBtn" type="button" data-i18n="action.swapValues">⇅ swap values</button>
                 </div>
                 <div class="input-row">
                   <label for="tipPercent" data-i18n="percent.tip.percent">Tip %</label>
-                  <input type="number" id="tipPercent" placeholder="e.g., 20" step="any">
+                  <input type="text" inputmode="decimal" id="tipPercent" placeholder="e.g., 20" autocomplete="off" spellcheck="false">
                 </div>
                 <div class="preset-row" role="group" aria-label="Tip percentage presets">
                   <button class="preset-btn" type="button" data-tip="10">10%</button>
@@ -836,7 +886,7 @@
                 </div>
                 <div class="input-row">
                   <label for="tipPeople" data-i18n="percent.tip.people">People count</label>
-                  <input type="number" id="tipPeople" step="1" min="1" value="1">
+                  <input type="text" inputmode="numeric" id="tipPeople" value="1" autocomplete="off" spellcheck="false">
                 </div>
                 <div class="button-group">
                   <button class="calc-btn" id="calcTipBtn" type="button" data-i18n="action.calculate">calculate</button>
@@ -862,31 +912,58 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- PERSISTENT HISTORY TAPE                                             -->
+    <!-- PERSISTENT HISTORY TAPE (M3: INCREMENTAL + NOTES + EXPORT/IMPORT)   -->
     <!-- =================================================================== -->
     <section class="calc-section history-section" id="historySection">
       <div class="history-header">
         <div>
-          <div class="section-title"><span data-i18n="label.history">History</span> <span class="history-count" id="historyCount">(0 / 500)</span></div>
-          <div class="section-subtitle" data-i18n="label.historySubtitle">Saved locally on this device · newest first · press ↺ to restore inputs.</div>
+          <div class="section-title">
+            <span data-i18n="label.history">History</span>
+            <span class="history-count" id="historyCount">(0 · 0/2000 std · 0/2000 prot)</span>
+            <span class="history-mode-badge is-auto" id="historyAutoBadge" data-i18n="history.modeAutoBadge">auto-save</span>
+          </div>
+          <div class="section-subtitle" data-i18n="label.historySubtitle">Incremental local store · 2,000 standard + 2,000 protected · ↺ edit &amp; re-run · steps to inspect working.</div>
         </div>
         <div class="history-actions">
-          <select class="history-filter" id="historyFilter" aria-label="Filter history by calculator"></select>
+          <div class="history-data-actions">
+            <button class="utility-btn" id="exportJsonBtn" type="button" data-i18n="action.exportJson">export json</button>
+            <button class="utility-btn" id="exportCsvBtn" type="button" data-i18n="action.exportCsv">export csv</button>
+            <button class="utility-btn" id="importJsonBtn" type="button" data-i18n="action.importJson">import json</button>
+            <input class="sr-only" id="importFileInput" type="file" accept=".json,application/json" aria-label="Import JSON bundle file">
+          </div>
           <button class="reset-btn" id="clearHistoryBtn" type="button" data-i18n="action.clearHistory">clear history</button>
           <div class="confirm-group hidden" id="clearHistoryConfirm">
-            <span class="confirm-label" data-i18n="label.clearHistoryConfirm">clear all saved history?</span>
+            <span class="confirm-label" data-i18n="label.clearHistoryConfirm">clear matching history?</span>
             <button class="calc-btn" id="confirmClearHistoryBtn" type="button" data-i18n="action.yesClear">yes, clear</button>
             <button class="reset-btn" id="cancelClearHistoryBtn" type="button" data-i18n="action.cancel">cancel</button>
           </div>
         </div>
       </div>
+      <div class="history-toolbar">
+        <input class="history-search" id="historySearch" type="search" autocomplete="off" spellcheck="false" aria-label="Search history and notes" data-i18n-placeholder="label.historySearchPlaceholder" placeholder="Search history &amp; notes...">
+        <select class="history-filter" id="historyModeFilter" aria-label="Filter history by mode">
+          <option value="all" data-i18n="label.allTools">all tools</option>
+          <option value="date" data-i18n="tool.date">Date</option>
+          <option value="percent" data-i18n="tool.percent">Percentage</option>
+          <option value="pinned" data-i18n="label.pinnedOnly">pinned / protected</option>
+        </select>
+        <select class="history-filter" id="historyFilter" aria-label="Filter history by calculator"></select>
+      </div>
+      <div class="history-import-status hidden" id="historyImportStatus" role="status" aria-live="polite"></div>
       <div class="history-list" id="historyList">
-        <div class="history-empty" data-i18n="label.historyEmpty">No calculations recorded yet. Press calculate, Enter, or copy on any card to save to history.</div>
+        <div class="history-empty" data-i18n="label.historyEmpty">No calculations recorded yet. Press calculate, Enter, copy, or pause typing in auto-save mode.</div>
       </div>
     </section>
   </main>
 
   <footer class="app-footer" id="appFooter">Mohamed Sayed · Ahmed Emara · Antigravity · 2026</footer>
+</div>
+
+<!-- Two-Store Undo Toast (Restores deleted entry/entries + linked notes) -->
+<div class="undo-toast hidden" id="undoToast" role="status" aria-live="polite">
+  <span class="undo-toast-msg" id="undoToastMsg"></span>
+  <button class="calc-btn" id="undoToastBtn" type="button" data-i18n="action.undo">undo [ctrl+z]</button>
+  <button class="reset-btn" id="undoToastDismissBtn" type="button" aria-label="Dismiss undo notice">×</button>
 </div>
 
 <!-- ===================================================================== -->
@@ -902,7 +979,7 @@
       <div class="about-icon-badge" aria-hidden="true">±%</div>
       <div>
         <div class="about-app-name" data-i18n="app.title">Portable Calculator Tool</div>
-        <div class="about-version-pill" id="aboutVersionPill">v1.0.0 · Local Rust / WASM</div>
+        <div class="about-version-pill" id="aboutVersionPill">v1.1.0 · Local Rust / WASM</div>
       </div>
     </div>
     <div class="about-box">
@@ -1034,6 +1111,33 @@
     </div>
 
     <div class="about-box">
+      <div class="about-box-title" data-i18n="modal.settings.history">HISTORY, AUTO-SAVE &amp; PORTABILITY</div>
+      <div class="settings-field">
+        <span class="settings-label" data-i18n="modal.settings.historyMode">Recording mode</span>
+        <div class="mode-toggle" role="group" aria-label="History recording mode">
+          <button class="mode-btn active" id="historyModeAutoBtn" type="button" aria-pressed="true" data-i18n="modal.settings.modeAuto">Auto-Save (~800ms)</button>
+          <button class="mode-btn" id="historyModeManualBtn" type="button" aria-pressed="false" data-i18n="modal.settings.modeManual">Manual Save</button>
+        </div>
+        <p class="settings-hint" id="historySettingsHint" data-i18n="modal.settings.historyAutoHint">Coalesced ~800ms auto-save after valid edits, plus instant manual save on Calculate / Enter / Copy.</p>
+      </div>
+      <div class="settings-field">
+        <label class="settings-label" for="historyRetentionSelect" data-i18n="modal.settings.retention">Unprotected entry retention</label>
+        <select class="history-filter" id="historyRetentionSelect">
+          <option value="30" data-i18n="modal.settings.retention30d">30 days</option>
+          <option value="90" data-i18n="modal.settings.retention90d">90 days</option>
+          <option value="365" data-i18n="modal.settings.retention1y">1 year</option>
+          <option value="forever" selected data-i18n="modal.settings.retentionForever">Forever</option>
+        </select>
+      </div>
+      <div class="settings-data-row">
+        <button class="utility-btn" id="settingsExportJsonBtn" type="button" data-i18n="action.exportJson">export json</button>
+        <button class="utility-btn" id="settingsExportCsvBtn" type="button" data-i18n="action.exportCsv">export csv</button>
+        <button class="utility-btn" id="settingsImportJsonBtn" type="button" data-i18n="action.importJson">import json</button>
+      </div>
+      <div class="settings-status hidden" id="settingsImportStatus" role="status" aria-live="polite"></div>
+    </div>
+
+    <div class="about-box">
       <div class="about-box-title" data-i18n="modal.settings.layout">LAYOUT</div>
       <button class="utility-btn" id="resetLayoutBtn" type="button" data-i18n="action.resetLayout">reset card order &amp; expand all</button>
       <div class="settings-status" id="layoutStatusText" data-i18n="modal.settings.layoutHint">Card order and collapsed cards are saved locally on this device.</div>
@@ -1041,6 +1145,62 @@
 
     <div class="modal-footer">
       <button class="calc-btn" id="closeSettingsBtn" type="button" data-i18n="action.closeEsc">close [esc]</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- SHARED NOTE EDITOR MODAL (HISTORY & COUNTDOWNS · SEPARATE STORE)      -->
+<!-- ===================================================================== -->
+<div class="modal-backdrop hidden" id="noteModal" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">
+  <div class="modal-card modal-card-wide">
+    <div class="modal-header">
+      <div class="modal-title" id="noteModalTitle" data-i18n="note.modalTitle">NOTE // ATTACHED RECORD</div>
+      <button class="modal-close-x" id="closeNoteXBtn" type="button" aria-label="Close Note editor">[ × ]</button>
+    </div>
+    <div class="note-target-title num-ltr" id="noteModalTargetTitle"></div>
+    <div class="input-row">
+      <div class="note-field-header">
+        <label for="noteHeadlineInput" data-i18n="note.headlineLabel">Headline (single line, max 120 chars)</label>
+        <span class="note-counter num-ltr" id="noteHeadlineCount">0 / 120</span>
+      </div>
+      <input type="text" id="noteHeadlineInput" maxlength="120" autocomplete="off" data-i18n-placeholder="note.headlinePlaceholder" placeholder="Short summary shown in History &amp; Countdowns">
+    </div>
+    <div class="settings-field">
+      <span class="settings-label" data-i18n="note.presetLabel">Length guide</span>
+      <div class="mode-toggle" id="notePresetGroup" role="group" aria-label="Note length presets"></div>
+    </div>
+    <div class="input-row">
+      <div class="note-field-header">
+        <label for="noteBodyInput" data-i18n="note.bodyLabel">Body (stored separately, 6 MiB guard)</label>
+        <span class="note-counter num-ltr" id="noteBodyStats">0 words · 0 B / 6.00 MiB</span>
+      </div>
+      <textarea class="note-textarea" id="noteBodyInput" data-i18n-placeholder="note.bodyPlaceholder" placeholder="Add detailed working notes, assumptions, or context..."></textarea>
+    </div>
+    <p class="settings-error hidden" id="noteModalError" role="alert"></p>
+    <div class="note-modal-actions">
+      <button class="reset-btn hidden" id="deleteNoteBtn" type="button" data-i18n="action.deleteNote">delete note</button>
+      <div class="note-modal-actions-right">
+        <button class="reset-btn" id="cancelNoteBtn" type="button" data-i18n="action.cancel">cancel</button>
+        <button class="calc-btn" id="saveNoteBtn" type="button" data-i18n="action.saveNote">save note</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- KEYBOARD SHORTCUTS CHEAT-SHEET MODAL (? / F1)                         -->
+<!-- ===================================================================== -->
+<div class="modal-backdrop hidden" id="shortcutsModal" role="dialog" aria-modal="true" aria-labelledby="shortcutsModalTitle">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-title" id="shortcutsModalTitle" data-i18n="modal.shortcuts.title">KEYBOARD SHORTCUTS // UNIFIED REGISTRY</div>
+      <button class="modal-close-x" id="closeShortcutsXBtn" type="button" aria-label="Close Keyboard Shortcuts dialog">[ × ]</button>
+    </div>
+    <p class="settings-hint" data-i18n="modal.shortcuts.subtitle">Conflict-free shortcuts across Date, Percentage, History, and Modals.</p>
+    <ul class="shortcuts-list" id="shortcutsList"></ul>
+    <div class="modal-footer">
+      <button class="calc-btn" id="closeShortcutsBtn" type="button" data-i18n="action.closeEsc">close [esc]</button>
     </div>
   </div>
 </div>
