@@ -1,0 +1,29 @@
+# Enforce LF line endings across all text files so CSP hashes, WASM hashes,
+# fixtures, and SHA256SUMS are byte-identical on Windows, Linux, and macOS.
+* text=auto eol=lf
+
+web/** text eol=lf
+scripts/** text eol=lf
+crates/**/fixtures/** text eol=lf
+.github/** text eol=lf
+
+*.rs text eol=lf
+*.toml text eol=lf
+*.lock text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.mjs text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.webmanifest text eol=lf
+*.svg text eol=lf
+
+*.png binary
+*.ico binary
+*.icns binary
+*.wasm binary
+*.exe binary
+*.msi binary

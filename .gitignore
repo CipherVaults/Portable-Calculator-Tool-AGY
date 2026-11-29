@@ -1,0 +1,29 @@
+# Build outputs
+/target/
+/dist/
+/src-tauri/target/
+/src-tauri/gen/
+
+# Rust / MSVC scratch
+**/*.rs.bk
+*.pdb
+
+# Node / Web
+node_modules/
+npm-debug.log*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Local secrets, logs, backups
+.env
+.env.*
+*.log
+*.tmp
+*.bak
