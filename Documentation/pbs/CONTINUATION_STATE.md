@@ -1,16 +1,15 @@
 # Continuation State — Portable Calculator Tool (Antigravity Edition)
 
 **Last updated:** 2026-11-29
-**Status:** M0, M1, M2-A verified PASS; **M2-B (`v1.0.0` Release Preparation)** complete and CI-green on `dev` (`4d0c55a452fe3b0eb9311e9c2ceb19c71b542cd2`, CI run `46293946269` with Ubuntu Xvfb + Windows `--smoke-test`); awaiting independent `@verifier` sign-off before coordinator promotes `dev` → `main` via PR and tags `v1.0.0`.
+**Status:** M0, M1, M2-A, M2-B (`v1.0.0`), and M3 (`v1.1.0`, `main` = `29152b5`) released and verified PASS; **M4-A (`v1.2.0` Pure-Rust Engine Slice: `calc-num` + `calc-core` + `pcalc-api` + `pcalc-wasm` + 60-digit Oracle)** implemented on `dev` (app version kept at `1.1.0` for M4-B UI & Mini Pop-out).
 
-## Remaining Work Before `v1.0.0` Tag & Live Release
+## Next Work (M4-B — `v1.2.0` Standard & Scientific UI + Mini Pop-Out)
 
-1. Independent `@verifier` check of M2-B on `dev`:
-   - Verify every `uses:` entry in `.github/workflows/{ci,release,pages}.yml` is 40-char SHA-pinned with `persist-credentials: false` and least-privilege `permissions`.
-   - Verify version bump `app=1.0.0`, `date-core=1.0.0`, `percent-core=2.3.0` (`node scripts/check-versions.mjs`) and `Cargo.lock` (`--locked`).
-   - Verify CI run `46293946269` (Ubuntu Xvfb `--smoke-test` + Windows `--smoke-test`) and tip CI green on `dev`.
-   - Re-run local gates on `dev` tip and confirm `main` remains untouched (`3882e61ed6e63a7d132c4edd6653703cb201b67e`).
-2. Coordinator promotes `dev` → `main` via PR, tags `v1.0.0`, and verifies live `release.yml` (Windows NSIS/MSI/Portable + Linux `.deb`/`.AppImage` + Web PWA `.zip` + Single-File HTML + `SHA256SUMS.txt`) and `pages.yml` (`target/web/`).
+1. Independent `@verifier` sign-off on M4-A (`dev`):
+   - `#![forbid(unsafe_code)]` + 0 panicking calls on `crates/calc-num` and `crates/calc-core`.
+   - 60-digit independent Python `decimal` oracle (`scripts/check-calc-oracle.py`) and 250,000-request native=WASM parity (`scripts/check-wasm.mjs`).
+   - Deterministic WASM double-build (`<= 1.5 MB`) and dual-OS Ubuntu + Windows CI GREEN.
+2. M4-B UI builder builds the Standard & Scientific calculator UI + 20-slot memory drawer + desktop mini pop-out wired to `calc.standard.*`, `calc.scientific.*`, and `calc.memory`, bumps app version `1.1.0` → `1.2.0`, and runs visual QA.
 
 ## Do Not Repeat (Inherited & Local Guardrails)
 

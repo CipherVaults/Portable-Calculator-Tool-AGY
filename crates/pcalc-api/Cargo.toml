@@ -8,6 +8,8 @@ license = "UNLICENSED"
 publish = false
 
 [dependencies]
+calc-core = { path = "../calc-core" }
+calc-num = { path = "../calc-num" }
 date-core = { path = "../date-core" }
 percent-core = { path = "../percent-core" }
 serde = { version = "1", features = ["derive"] }

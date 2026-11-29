@@ -1,0 +1,11 @@
+[package]
+name = "calc-num"
+version = "1.0.0"
+edition = "2021"
+description = "Pure, deterministic 34-digit IEEE-754 decimal128-class numeric engine with 63-digit transcendental working precision."
+authors = ["Mohamed Sayed", "Ahmed Emara", "Antigravity"]
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
