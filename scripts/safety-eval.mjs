@@ -25,6 +25,7 @@ import {
 import { createShortcutRegistry } from "../web/src/shortcuts.js";
 import { startStaticServer } from "./serve-web.mjs";
 import { launchCdpBrowser } from "./browser-boot.mjs";
+import { isDeepStrictEqual } from "node:util";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_WASM = join(ROOT, "target", "engine", "engine.wasm");
@@ -33,6 +34,20 @@ const CI_ONLY = process.argv.includes("--ci") || process.argv.includes("--unit-o
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);
+}
+
+function casioEntry(id) {
+  const expression = "det(A) " + id;
+  return {
+    id, tool: "scientific", calculator: "scientific", expression, result: "23/6",
+    timestampMs: Date.now(), savedBy: "manual", surface: "mini",
+    casioState: {
+      version: 1, mode: "matrix",
+      settings: { angleUnit: "grad", numberFormat: "FIX", complexMode: "rect", resultFormat: "exact" },
+      inputs: { op: "det", fields: { a11: "1/3", a12: "-2", a21: "1.5", a22: "2.5" } },
+      result: "23/6", steps: [expression, "(1/3)(5/2) + 3", "23/6"],
+    },
+  };
 }
 
 async function loadWasmCaller() {
@@ -219,6 +234,14 @@ async function runDeterministicSafetyChecks() {
   const importOk = await validateImportBundle(JSON.stringify(bundle), async (op, p) => wasmCall(op, p));
   assert(importOk.ok === true && importOk.counts.history === 1 && importOk.counts.notes === 2, "Valid bundle must pass atomic validation");
 
+  const richRow = casioEntry("casio-export");
+  const richBundle = buildExportBundle({ appVersion: "1.6.0", historyEntries: [richRow] });
+  const reimported = await validateImportBundle(JSON.stringify(richBundle), wasmCall);
+  assert(reimported.ok && isDeepStrictEqual(reimported.bundle.historyEntries[0].casioState, richRow.casioState),
+    "Validated JSON export/import must preserve every Casio snapshot field");
+  const csv = buildHistoryCsv([richRow]);
+  assert(csv.includes("casioState\r\n") && csv.includes('""a11"":""1/3""'), "CSV must quote structured Casio inputs");
+
   // Atomic rejection on newer schema bundle
   const newerBundle = { ...bundle, schemaVersion: 99 };
   const importNewer = await validateImportBundle(JSON.stringify(newerBundle), async (op, p) => wasmCall(op, p));
@@ -357,21 +380,69 @@ async function runBrowserSafetyAndPerf() {
         };
       })()`);
       timings.push(wallMs);
+      assert(wallMs.total === prevCount + 1 && wallMs.internal > 0,
+        `Sample failed to commit one record: ${JSON.stringify(wallMs)}`);
     }
 
     await perfPage.send("Emulation.setCPUThrottlingRate", { rate: 1 });
     const internalSorted = timings.map((t) => t.internal).sort((a, b) => a - b);
     const medianInternal = internalSorted[Math.floor(internalSorted.length / 2)];
     const maxInternal = internalSorted[internalSorted.length - 1];
+    assert(medianInternal < 50,
+      `2,200-row record latency under 4x CPU throttle missed median < 50 ms: ${JSON.stringify(timings)}`);
     assert(
       maxInternal < 100,
       `2,200-row record latency under 4x CPU throttle exceeded 100 ms: max=${maxInternal}ms, samples=${JSON.stringify(timings)}`
     );
     assert(perfPage.getErrors().length === 0, `Perf page errors: ${perfPage.getErrors().join("; ")}`);
 
-    // B. Two-Store Undo (History Entry + Linked Note) in Real Browser
+    // B. Concurrent imports from Main and Mini must keep both windows' rich rows and enforce the shared cap.
+    const peer = await browser.newPage();
+    await peer.goto(`${server.url}/index.html?mini=1&view=scientific`);
+    await peer.waitFor(`document.documentElement.dataset.engineReady === "true"`);
+    const imports = [perfPage, peer].map((page, writer) => {
+      const rows = Array.from({ length: 100 }, (_, i) => casioEntry("casio-" + writer + "-" + i));
+      const data = JSON.stringify(buildExportBundle({ appVersion: "1.6.0", historyEntries: rows }));
+      return page.evaluate(`(() => {
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([${JSON.stringify(data)}], "calculations.json", { type: "application/json" }));
+        const input = document.getElementById("importFileInput");
+        input.files = transfer.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      })()`);
+    });
+    await Promise.all(imports);
+    for (const page of [perfPage, peer]) {
+      await page.waitFor(`document.getElementById("historySection").dataset.totalEntries === "2400"`);
+      await page.evaluate(`document.getElementById("historyScopeAllBtn").click()`);
+    }
+    const preserved = await perfPage.evaluate(`(async () => {
+      const db = await new Promise((res, rej) => {
+        const req = indexedDB.open("portable-calculator-tool-v1", 2);
+        req.onsuccess = () => res(req.result);
+        req.onerror = () => rej(req.error);
+      });
+      const rows = await new Promise((res, rej) => {
+        const req = db.transaction("history_entries").objectStore("history_entries").getAll();
+        req.onsuccess = () => res(req.result);
+        req.onerror = () => rej(req.error);
+      });
+      db.close();
+      return {
+        rich: rows.filter(row => row.casioState?.mode === "matrix").length,
+        pinned: rows.filter(row => row.pinned).length,
+        oldestUnprotected: rows.filter(row => !row.pinned && row.id.startsWith("seed-"))
+          .sort((a, b) => a.timestampMs - b.timestampMs)[0].id,
+      };
+    })()`);
+    assert(preserved.rich === 200 && preserved.pinned === 400 && preserved.oldestUnprotected === "seed-405",
+      `Concurrent rich history and cap allocation: ${JSON.stringify(preserved)}`);
+    assert(peer.getErrors().length === 0, "Mini import console errors: " + peer.getErrors().join("; "));
+    await peer.close();
+
+    // C. Two-Store Undo (Rich History Entry + Linked Note) in Real Browser
     await perfPage.evaluate(`(() => {
-      document.getElementById("historySearch").value = "190 → 270";
+      document.getElementById("historySearch").value = "det(A) casio-1-99";
       document.getElementById("historySearch").dispatchEvent(new Event("input", { bubbles: true }));
     })()`);
     await perfPage.waitFor(`document.querySelectorAll("#historyList .history-item").length === 1`);
@@ -428,11 +499,23 @@ async function runBrowserSafetyAndPerf() {
       return { hRec, nRec };
     })()`);
     assert(
-      afterUndo.hRec?.id === targetId && afterUndo.nRec?.body === "Full linked body in separate notes store",
+      afterUndo.hRec?.id === targetId && isDeepStrictEqual(afterUndo.hRec.casioState, casioEntry(targetId).casioState) &&
+      afterUndo.nRec?.body === "Full linked body in separate notes store",
       "Two-store Undo failed to restore both history entry and linked note"
     );
 
-    // C. Newer-schema Read-Only Guard in Real Browser
+    // Search-scoped clear must remove only the matching row and Undo must restore it.
+    await perfPage.evaluate(`(() => {
+      document.getElementById("clearHistoryBtn").click();
+      document.getElementById("confirmClearHistoryBtn").click();
+    })()`);
+    await perfPage.waitFor(`document.getElementById("historySection").dataset.totalEntries === "2399" &&
+      !document.getElementById("undoToast").classList.contains("hidden")`);
+    await perfPage.evaluate(`document.getElementById("undoToastBtn").click()`);
+    await perfPage.waitFor(`document.getElementById("historySection").dataset.totalEntries === "2400" &&
+      document.getElementById("historyList").textContent.includes("Undo test headline")`);
+
+    // D. Newer-schema Read-Only Guard in Real Browser
     await perfPage.evaluate(`(async () => {
       const db = await new Promise((res, rej) => {
         const r = indexedDB.open("portable-calculator-tool-v1", 2);
@@ -452,7 +535,7 @@ async function runBrowserSafetyAndPerf() {
     })`);
     assert(newerBannerState.text.includes("v99") && !newerBannerState.hasStartFresh, `Newer schema must be read-only without Start Fresh button: ${JSON.stringify(newerBannerState)}`);
 
-    // D. Corrupt Store Backup & Explicit Recovery in Real Browser
+    // E. Corrupt Store Backup & Explicit Recovery in Real Browser
     await perfPage.evaluate(`(async () => {
       const db = await new Promise((res, rej) => {
         const r = indexedDB.open("portable-calculator-tool-v1", 2);
@@ -509,7 +592,7 @@ async function main() {
   }
   const perf = await runBrowserSafetyAndPerf();
   console.log(
-    `safety-eval OK (FULL): app=${det.wasmVersion}, 2,200-row 4x-CPU-throttled record latency median=${perf.medianInternal}ms / max=${perf.maxInternal}ms (< 100ms, target < 50ms), two-store Undo, newer-schema read-only guard, corrupt backup/recovery, CSV formula defense, 6 MiB note guard & ${det.mutantProofs.length} mutant proofs PASS.`
+    `safety-eval OK (FULL): app=${det.wasmVersion}, 2,200-row 4x-CPU-throttled record latency median=${perf.medianInternal}ms / max=${perf.maxInternal}ms (median < 50ms, max < 100ms), samples=${JSON.stringify(perf.timings)}, two-store Undo, newer-schema read-only guard, corrupt backup/recovery, CSV formula defense, 6 MiB note guard & ${det.mutantProofs.length} mutant proofs PASS.`
   );
 }
 

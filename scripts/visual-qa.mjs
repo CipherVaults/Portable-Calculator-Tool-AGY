@@ -3,7 +3,7 @@
 // against served target/web/, verifying zero console/page errors, zero horizontal overflow,
 // Countdown mini calendar above the fold at 1280x800, Standard/Scientific/Mini views,
 // tool-scoped History + Notes, Shortcuts Modal, and phone responsive views.
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startStaticServer } from "./serve-web.mjs";
@@ -22,6 +22,38 @@ async function saveShot(page, name) {
   const outPath = join(OUT_QA, name);
   writeFileSync(outPath, Buffer.from(b64, "base64"));
   return outPath;
+}
+
+async function checkLocalizedViews(page, url) {
+  const locales = ["en", "ar", "de", "es", "fr", "it", "ja", "ko", "pt-BR", "ru", "tr", "zh-Hans"];
+  for (const lang of locales) {
+    const catalog = JSON.parse(readFileSync(join(ROOT, "web", "i18n", lang + ".json"), "utf8"));
+    for (const theme of ["terminal", "daylight", "retro"]) {
+      await page.goto(`${url}/index.html?theme=${theme}&lang=${lang}&digits=arabic-indic&view=date`);
+      await page.waitFor('document.documentElement.dataset.engineReady === "true" && cdCalWeekdays.children.length === 7');
+      const wrong = await page.evaluate(`(async () => {
+        const root = document.documentElement;
+        if (root.lang !== ${JSON.stringify(lang)} || root.dataset.theme !== ${JSON.stringify(theme)}) return "launch";
+        if (![...cdCalWeekdays.children].every(el => ${JSON.stringify(catalog["cal.shortWeekdays"].split("|"))}.includes(el.textContent))) return "weekdays";
+        cdDetailsBtn.click();
+        if (cdDetails.hidden || cdDetailsBtn.getAttribute("aria-expanded") !== "true") return "show details";
+        cdDetailsBtn.click();
+        if (!cdDetails.hidden) return "hide details";
+        for (const id of ["Standard", "Scientific", "Programmer", "Units", "Date", "Percent"]) {
+          document.getElementById("tab" + id + "Btn").click();
+          await new Promise(requestAnimationFrame);
+          if (!document.getElementById("tool-" + id.toLowerCase()).getBoundingClientRect().height || root.scrollWidth > innerWidth) return id;
+        }
+        aboutBtn.click();
+        if (aboutModal.classList.contains("hidden") || aboutEngines.children.length !== 6 ||
+            !aboutVersionPill.textContent.includes("WASM") || aboutRepository.textContent !== ${JSON.stringify(catalog["modal.about.repository"])}) return "About";
+        closeAboutBtn.click();
+        return "";
+      })()`);
+      assert(!wrong, `${lang}/${theme}: ${wrong}`);
+    }
+  }
+  console.log("visual-qa: 216 phone mode/locale/theme combinations, calendar headings, Countdown disclosure and localized About checked.");
 }
 
 async function main() {
@@ -439,6 +471,7 @@ async function main() {
     assert(await m7Page.evaluate(`document.documentElement.scrollWidth <= window.innerWidth`), "Overflow on phone-japanese-390x844");
     captured.push(await saveShot(m7Page, "phone-japanese-390x844.png"));
 
+    await checkLocalizedViews(m7Page, server.url);
     assert(m7Page.getErrors().length === 0, `M7 Visual QA console/page errors:\n${m7Page.getErrors().join("\n")}`);
     await m7Page.close();
 

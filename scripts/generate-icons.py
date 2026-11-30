@@ -157,8 +157,45 @@ def generate_all(master: Image.Image) -> None:
     build_icns(master, TAURI_ICONS / "icon.icns")
 
 
+def check_icons(master: Image.Image) -> None:
+    """Decode every packaged size and compare its RGBA pixels with the master."""
+    if master.size != (1024, 1024) or master.getchannel("A").getextrema() != (0, 255):
+        raise ValueError("Expected a 1024px master with transparent and opaque pixels")
+
+    def compare(image: Image.Image, size: int, label: str) -> None:
+        expected = master.resize((size, size), Image.Resampling.LANCZOS)
+        if image.size != expected.size or image.convert("RGBA").tobytes() != expected.tobytes():
+            raise ValueError(f"Artwork differs at {label}")
+
+    for filename, size in PNG_TARGETS.items():
+        with Image.open(TAURI_ICONS / filename) as image:
+            compare(image, size, filename)
+    with Image.open(TAURI_ICONS / "icon.ico") as image:
+        if image.ico.sizes() != {(s, s) for s in ICO_SIZES}:
+            raise ValueError("Incomplete ICO directory")
+        for size in ICO_SIZES:
+            compare(image.ico.getimage((size, size)), size, f"ICO {size}")
+    with (TAURI_ICONS / "icon.icns").open("rb") as handle:
+        magic, length = struct.unpack(">4sI", handle.read(8))
+        if magic != b"icns" or length != (TAURI_ICONS / "icon.icns").stat().st_size:
+            raise ValueError("Invalid ICNS header")
+        for tag, size in ICNS_ENTRIES:
+            chunk, length = struct.unpack(">4sI", handle.read(8))
+            if chunk != tag or length <= 8:
+                raise ValueError("Invalid ICNS directory")
+            with Image.open(BytesIO(handle.read(length - 8))) as image:
+                compare(image, size, f"ICNS {size}")
+        if handle.read(1):
+            raise ValueError("Unexpected ICNS data")
+    for size in (192, 512):
+        with Image.open(ROOT / "target" / "web" / "icons" / f"{size}x{size}.png") as image:
+            compare(image, size, f"PWA {size}")
+    print("icons OK: 1024px master, 17 PNGs, 7 ICO frames, 7 ICNS chunks and 2 built PWA icons")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate Portable Calculator Tool icons.")
+    parser.add_argument("--check", action="store_true", help="Verify committed and built web artwork without writing files")
     parser.add_argument(
         "--from-raw",
         type=Path,
@@ -166,6 +203,13 @@ def main() -> None:
         help="Optional raw square image to extract into assets/icon-master.png first.",
     )
     args = parser.parse_args()
+
+    if args.check:
+        if args.from_raw is not None:
+            parser.error("--check uses the committed master")
+        with Image.open(ASSETS_MASTER) as source:
+            check_icons(source.convert("RGBA"))
+        return
 
     if args.from_raw is not None:
         master = extract_master_from_raw(args.from_raw)

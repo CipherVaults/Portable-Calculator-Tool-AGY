@@ -89,6 +89,66 @@ public static class PcalcWinCaptureV2 {
   private static extern bool SetForegroundWindow(IntPtr hWnd);
 
   [DllImport("user32.dll")]
+  private static extern bool PostMessage(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam);
+
+  [DllImport("user32.dll")]
+  private static extern IntPtr SendMessage(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam);
+
+  public static string CloseAppWindows(uint appPid) {
+    var minis = new List<KeyValuePair<IntPtr,string>>();
+    var main = new List<KeyValuePair<IntPtr,string>>();
+    EnumWindows((window, unused) => {
+      uint pid;
+      GetWindowThreadProcessId(window, out pid);
+      if (pid != appPid) return true;
+      var caption = new StringBuilder(256);
+      GetWindowText(window, caption, caption.Capacity);
+      string title = caption.ToString();
+      var item = new KeyValuePair<IntPtr,string>(window, title);
+      if (title.StartsWith("Portable Calculator \u2014 Mini", StringComparison.Ordinal)) minis.Add(item);
+      if (title == "Portable Calculator Tool") main.Add(item);
+      return true;
+    }, IntPtr.Zero);
+    if (main.Count != 1) throw new InvalidOperationException("Expected one native Main window, found " + main.Count);
+    minis.AddRange(main);
+    var closed = new List<string>();
+    foreach (var item in minis) {
+      if (!PostMessage(item.Key, 0x0010, IntPtr.Zero, IntPtr.Zero))
+        throw new InvalidOperationException("Could not send WM_CLOSE to " + item.Value);
+      var timer = System.Diagnostics.Stopwatch.StartNew();
+      uint owner;
+      while (GetWindowThreadProcessId(item.Key, out owner) != 0 && owner == appPid) {
+        if (timer.ElapsedMilliseconds > 10000)
+          throw new InvalidOperationException("WM_CLOSE left the native window open: " + item.Value);
+        System.Threading.Thread.Sleep(40);
+      }
+      closed.Add(item.Value);
+    }
+    return String.Join(" -> ", closed);
+  }
+
+  public static double IconDifference(IntPtr window, string reference) {
+    // WM_GETICON obtains the window's actual caption icon. Compare after compositing
+    // both versions over white to tolerate native DPI resampling on transparent edges.
+    IntPtr handle = SendMessage(window, 0x007F, IntPtr.Zero, IntPtr.Zero);
+    if (handle == IntPtr.Zero) handle = SendMessage(window, 0x007F, new IntPtr(1), IntPtr.Zero);
+    if (handle == IntPtr.Zero) throw new InvalidOperationException("Window has no icon.");
+    using (Bitmap native = Icon.FromHandle(handle).ToBitmap())
+    using (Bitmap source = new Bitmap(reference))
+    using (Bitmap actual = new Bitmap(32,32))
+    using (Bitmap expected = new Bitmap(32,32)) {
+      using (Graphics a = Graphics.FromImage(actual)) { a.Clear(Color.White); a.DrawImage(native,0,0,32,32); }
+      using (Graphics b = Graphics.FromImage(expected)) { b.Clear(Color.White); b.DrawImage(source,0,0,32,32); }
+      long difference = 0;
+      for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
+        Color a = actual.GetPixel(x,y), b = expected.GetPixel(x,y);
+        difference += Math.Abs(a.R-b.R) + Math.Abs(a.G-b.G) + Math.Abs(a.B-b.B);
+      }
+      return difference / (32.0*32*3);
+    }
+  }
+
+  [DllImport("user32.dll")]
   private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
 
   [DllImport("dwmapi.dll")]
@@ -205,6 +265,8 @@ public static class PcalcWinCaptureV2 {
 
   $Targets = @(
     @{ Name = "desktop-exe-mini.png";       Args = @("--view=standard", "--no-single-instance") },
+    @{ Name = "desktop-exe-mini-casio.png"; Args = @("--view=standard", "--no-single-instance") },
+    @{ Name = "desktop-exe-about.png";      Args = @("--view=standard", "--no-single-instance") },
     @{ Name = "desktop-exe-date.png";       Args = @("--view=date", "--no-single-instance") },
     @{ Name = "desktop-exe-percent.png";    Args = @("--view=percent", "--no-single-instance") },
     @{ Name = "desktop-exe-standard.png";   Args = @("--view=standard", "--no-single-instance") },
@@ -251,7 +313,7 @@ public static class PcalcWinCaptureV2 {
       if ($LASTEXITCODE -ne 0) { throw "Release WebView2 UI check failed for $scene." }
       $deadline = (Get-Date).AddSeconds(20)
       $hwnd = [IntPtr]::Zero
-      $expectedTitle = if ($scene -eq "mini") { "Portable Calculator " + [char]0x2014 + " Mini" } else { "Portable Calculator Tool" }
+      $expectedTitle = if ($scene.StartsWith("mini")) { "Portable Calculator " + [char]0x2014 + " Mini" } else { "Portable Calculator Tool" }
       while ((Get-Date) -lt $deadline) {
         if ($proc.HasExited) {
           throw "Process exited early (code $($proc.ExitCode)) for $($t.Name)"
@@ -267,6 +329,8 @@ public static class PcalcWinCaptureV2 {
       }
 
       # Allow WebView2 + Rust IPC boot + initial paint to complete
+      $iconError = [PcalcWinCaptureV2]::IconDifference($hwnd, (Join-Path $Root "src-tauri/icons/32x32.png"))
+      if ($iconError -gt 30) { throw "Title-bar artwork differs from the project icon ($iconError mean RGB difference)." }
       Start-Sleep -Milliseconds $SettleMs
       $stats = [PcalcWinCaptureV2]::CaptureWindow($hwnd, $outFile)
       $w = $stats[0]
@@ -285,6 +349,17 @@ public static class PcalcWinCaptureV2 {
         throw "Captured window for $($t.Name) appears blank ($colors distinct sampled colors)."
       }
       $Captured += "$outFile (${w}x${h}, $colors colors, $method)"
+      $closed = [PcalcWinCaptureV2]::CloseAppWindows([uint32]$proc.Id)
+      Write-Host "desktop-visual-qa closed $scene HWNDs in order: $closed"
+      if (!$proc.WaitForExit(10000)) { throw "Closing all $scene windows did not exit the application." }
+      $deadline = (Get-Date).AddSeconds(12)
+      do {
+        $orphans = @(Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" | Where-Object {
+          $_.CommandLine -and $_.CommandLine.Contains($env:WEBVIEW2_USER_DATA_FOLDER)
+        })
+        if ($orphans.Count -gt 0) { Start-Sleep -Milliseconds 200 }
+      } while ($orphans.Count -gt 0 -and (Get-Date) -lt $deadline)
+      if ($orphans.Count -gt 0) { throw "WebView2 processes survived closing $scene." }
     } finally {
       if (-not $proc.HasExited) {
         Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue

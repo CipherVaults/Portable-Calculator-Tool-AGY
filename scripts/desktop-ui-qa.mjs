@@ -44,6 +44,30 @@ try {
     await verifyConcurrentHistory(main, mini);
     await mini.send("Page.bringToFront");
     mini.disconnect();
+  } else if (scene === "mini-casio") {
+    await main.evaluate(`settingsBtn.click(); settingsMiniModeSelect.value = "scientific";
+      settingsMiniModeSelect.dispatchEvent(new Event("change", { bubbles: true })); closeSettingsBtn.click();`);
+    await main.waitFor(`window.__TAURI__.core.invoke("store_load", {name:"settings"}).then(s => JSON.parse(s.doc).miniDefaultMode === "scientific")`);
+    await main.evaluate('miniPopoutBtn.click()', true);
+    const mini = await browser.waitForPage(t => new URL(t.url).searchParams.get("mini") === "1");
+    try {
+      await mini.waitFor('document.documentElement?.dataset.engineReady === "true" && sciExprInput.getBoundingClientRect().width > 0');
+      await mini.evaluate('sciExprInput.value = "7/3"; sciExprInput.dispatchEvent(new Event("input", { bubbles: true })); sciEvalBtn.click(); window.scrollTo(0,0)');
+      await mini.waitFor('sciDisplay.textContent.includes("2.333") && document.documentElement.scrollWidth <= innerWidth');
+      assert.deepEqual(mini.getErrors(), []);
+      await mini.send("Page.bringToFront");
+    } finally {
+      mini.disconnect();
+    }
+  } else if (scene === "about") {
+    await main.evaluate("aboutBtn.click()");
+    await main.waitFor('!aboutModal.classList.contains("hidden") && aboutVersionPill.textContent.includes("v1.6.0 · Native Rust")');
+    const engines = await main.evaluate('[...aboutEngines.children].map(n => n.textContent).sort()');
+    assert.deepEqual(engines, ["calc-core 1.0.0", "calc-num 1.0.0", "date-core 1.0.0", "graph-core 1.0.0", "percent-core 2.3.0", "units-core 1.0.0"]);
+    assert.deepEqual(await main.evaluate('[...aboutModal.querySelectorAll("a")].map(n => n.href)'), [
+      "https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/",
+      "https://github.com/CipherVaults/Portable-Calculator-Tool-AGY",
+    ]);
   } else if (scene === "date" || scene === "arabic-rtl") {
     await main.evaluate(`(() => {
       document.getElementById("cdLabel").value = "Release review";
