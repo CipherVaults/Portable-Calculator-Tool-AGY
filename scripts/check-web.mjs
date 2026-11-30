@@ -174,6 +174,12 @@ let contrastChecked = 0;
     "--mark-personal",
     "--mark-urgent",
     "--mark-general",
+    "--graph-curve-1",
+    "--graph-curve-2",
+    "--graph-curve-3",
+    "--graph-curve-4",
+    "--graph-curve-5",
+    "--graph-curve-6",
   ];
   const bgTokens = ["--bg-canvas", "--bg-surface", "--bg-well", "--bg-weekend"];
   for (const fg of fgTokens) {

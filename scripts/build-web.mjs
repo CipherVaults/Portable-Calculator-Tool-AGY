@@ -48,6 +48,7 @@ const JS_BUNDLE_ORDER = [
   "src/tools/scientific.js",
   "src/tools/programmer.js",
   "src/tools/units.js",
+  "src/tools/graphing.js",
   "src/tools/date.js",
   "src/tools/percent.js",
   "src/modals.js",

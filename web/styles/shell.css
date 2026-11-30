@@ -60,7 +60,7 @@
   justify-content: flex-end;
 }
 
-/* Tool Switcher Tabs (Standard / Scientific / Programmer / Units / Date / Percentage) */
+/* Tool Switcher Tabs (Standard / Scientific / Programmer / Units / Graphing / Date / Percentage) */
 .tool-tabs {
   display: inline-flex;
   border: 1px solid var(--border-strong);
@@ -74,7 +74,7 @@
   font-size: var(--text-sm);
   font-weight: 500;
   padding-block: 0.34rem;
-  padding-inline: 0.62rem;
+  padding-inline: 0.52rem;
   min-height: var(--btn-height);
   cursor: pointer;
   white-space: nowrap;
@@ -204,7 +204,8 @@
   padding-inline: 0.78rem;
 }
 
-.rail-block-countdowns {
+.rail-block-countdowns,
+.rail-block-graph {
   border-inline-start-color: var(--accent-gold);
 }
 
@@ -224,7 +225,8 @@
   letter-spacing: 0.04em;
 }
 
-.rail-block-countdowns .rail-title {
+.rail-block-countdowns .rail-title,
+.rail-block-graph .rail-title {
   color: var(--accent-gold);
 }
 
@@ -507,6 +509,10 @@ body.is-mini-mode .calc-grid {
 
   .tool-tab:nth-child(n + 4) {
     border-block-start: 1px solid var(--border-strong);
+  }
+
+  .tool-tab:nth-child(7) {
+    grid-column: 1 / -1;
   }
 }
 

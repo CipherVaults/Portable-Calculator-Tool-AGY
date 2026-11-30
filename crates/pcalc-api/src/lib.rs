@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 pub mod calc;
+pub mod graph;
 pub mod percent;
 pub mod prog;
 pub mod store;
@@ -79,6 +80,10 @@ pub enum Op {
     // Units converter engine (2 ops)
     UnitsCatalog,
     UnitsConvert,
+    // Graphing engine (3 ops)
+    GraphSample,
+    GraphTrace,
+    GraphTable,
     // Incremental & document store validators (6 ops)
     HistoryValidateEntry,
     HistoryValidateDoc,
@@ -92,7 +97,7 @@ pub enum Op {
 
 impl Op {
     /// Complete closed list of operations.
-    pub const ALL: [Op; 34] = [
+    pub const ALL: [Op; 37] = [
         Op::DateDaysBetween,
         Op::DateAddSubtract,
         Op::DateBusinessDays,
@@ -120,6 +125,9 @@ impl Op {
         Op::ProgToggleBit,
         Op::UnitsCatalog,
         Op::UnitsConvert,
+        Op::GraphSample,
+        Op::GraphTrace,
+        Op::GraphTable,
         Op::HistoryValidateEntry,
         Op::HistoryValidateDoc,
         Op::SettingsValidate,
@@ -159,6 +167,9 @@ impl Op {
             Op::ProgToggleBit => "prog.toggle_bit",
             Op::UnitsCatalog => "units.catalog",
             Op::UnitsConvert => "units.convert",
+            Op::GraphSample => "graph.sample",
+            Op::GraphTrace => "graph.trace",
+            Op::GraphTable => "graph.table",
             Op::HistoryValidateEntry => "history.validate_entry",
             Op::HistoryValidateDoc => "history.validate_doc",
             Op::SettingsValidate => "settings.validate",
@@ -199,6 +210,9 @@ impl Op {
             "prog.toggle_bit" => Some(Op::ProgToggleBit),
             "units.catalog" => Some(Op::UnitsCatalog),
             "units.convert" => Some(Op::UnitsConvert),
+            "graph.sample" => Some(Op::GraphSample),
+            "graph.trace" => Some(Op::GraphTrace),
+            "graph.table" => Some(Op::GraphTable),
             "history.validate_entry" => Some(Op::HistoryValidateEntry),
             "history.validate_doc" => Some(Op::HistoryValidateDoc),
             "settings.validate" => Some(Op::SettingsValidate),
@@ -240,6 +254,9 @@ impl Op {
             | Op::ProgToggleBit
             | Op::UnitsCatalog
             | Op::UnitsConvert
+            | Op::GraphSample
+            | Op::GraphTrace
+            | Op::GraphTable
             | Op::HistoryValidateEntry
             | Op::MetaVersions => CAP_ENGINE,
             Op::SettingsValidate | Op::StateValidate | Op::CountdownsValidate => CAP_STORE,
@@ -383,6 +400,7 @@ struct EngineVersions {
     calc_num: &'static str,
     calc_core: &'static str,
     units_core: &'static str,
+    graph_core: &'static str,
 }
 
 #[derive(Debug, Serialize)]
@@ -409,6 +427,7 @@ fn call_meta_versions(req: &str) -> String {
             calc_num: calc_num::ENGINE_VERSION,
             calc_core: calc_core::ENGINE_VERSION,
             units_core: units_core::ENGINE_VERSION,
+            graph_core: graph_core::ENGINE_VERSION,
         },
     };
     serialize_ok(&result)
@@ -464,6 +483,9 @@ fn dispatch(op: Op, req: &str) -> String {
         Op::ProgToggleBit => prog::call_toggle_bit(req),
         Op::UnitsCatalog => units::call_catalog(req),
         Op::UnitsConvert => units::call_convert(req),
+        Op::GraphSample => graph::call_sample(req),
+        Op::GraphTrace => graph::call_trace(req),
+        Op::GraphTable => graph::call_table(req),
         Op::HistoryValidateEntry => store::call_validate_history_entry(req),
         Op::HistoryValidateDoc => store::call_validate_doc(Doc::History, req),
         Op::SettingsValidate => store::call_validate_doc(Doc::Settings, req),
@@ -522,6 +544,7 @@ mod tests {
         assert_eq!(out["result"]["engines"]["calcNum"], "1.0.0");
         assert_eq!(out["result"]["engines"]["calcCore"], "1.0.0");
         assert_eq!(out["result"]["engines"]["unitsCore"], "1.0.0");
+        assert_eq!(out["result"]["engines"]["graphCore"], "1.0.0");
 
         let bad = parse_json(&call("meta.versions", r#"{"extra":1}"#));
         assert_eq!(bad["ok"], "false");
@@ -558,6 +581,9 @@ mod tests {
             ("prog.toggle_bit", CAP_ENGINE),
             ("units.catalog", CAP_ENGINE),
             ("units.convert", CAP_ENGINE),
+            ("graph.sample", CAP_ENGINE),
+            ("graph.trace", CAP_ENGINE),
+            ("graph.table", CAP_ENGINE),
             ("meta.versions", CAP_ENGINE),
             ("history.validate_entry", CAP_ENGINE),
             ("settings.validate", CAP_STORE),
@@ -770,5 +796,42 @@ mod tests {
         ));
         assert_eq!(conv_bad["ok"], "false");
         assert_eq!(conv_bad["error"]["code"], "invalid_request");
+    }
+
+    #[test]
+    fn graph_ops_dispatch_and_deny_unknown_fields() {
+        let samp = parse_json(&call(
+            "graph.sample",
+            r#"{"functions":[{"id":"f1","expression":"x^2 - 4","enabled":true}],"xMin":-10,"xMax":10,"yMin":-10,"yMax":10,"pixelWidth":400}"#,
+        ));
+        assert_eq!(samp["ok"], "true");
+        assert_eq!(
+            samp["result"]["curves"][0]["roots"]
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+
+        let tr = parse_json(&call(
+            "graph.trace",
+            r#"{"functions":[{"id":"f1","expression":"x^2 - 4","enabled":true}],"x":2}"#,
+        ));
+        assert_eq!(tr["ok"], "true");
+        assert_eq!(tr["result"]["values"][0]["y"], 0.0);
+
+        let tb = parse_json(&call(
+            "graph.table",
+            r#"{"functions":[{"id":"f1","expression":"2x + 1","enabled":true}],"xStart":0,"xStep":1,"count":3}"#,
+        ));
+        assert_eq!(tb["ok"], "true");
+        assert_eq!(tb["result"]["rows"].as_array().unwrap().len(), 3);
+
+        let bad = parse_json(&call(
+            "graph.sample",
+            r#"{"functions":[],"xMin":-1,"xMax":1,"yMin":-1,"yMax":1,"extra":true}"#,
+        ));
+        assert_eq!(bad["ok"], "false");
+        assert_eq!(bad["error"]["code"], "invalid_request");
     }
 }

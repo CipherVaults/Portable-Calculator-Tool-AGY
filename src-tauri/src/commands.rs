@@ -87,6 +87,7 @@ pub fn parse_valid_view(raw: &str) -> Option<String> {
         "scientific" => Some("scientific".to_string()),
         "programmer" => Some("programmer".to_string()),
         "units" => Some("units".to_string()),
+        "graphing" => Some("graphing".to_string()),
         "date" => Some("date".to_string()),
         "percent" => Some("percent".to_string()),
         _ => None,
@@ -315,6 +316,7 @@ mod tests {
             Some("programmer")
         );
         assert_eq!(parse_valid_view("units").as_deref(), Some("units"));
+        assert_eq!(parse_valid_view("graphing").as_deref(), Some("graphing"));
         assert_eq!(parse_valid_view("../evil"), None);
     }
 }

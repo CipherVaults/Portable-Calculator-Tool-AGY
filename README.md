@@ -1,6 +1,6 @@
 # Portable Calculator Tool (Antigravity Edition)
 
-**v1.3.0** — Offline dark-terminal **Standard**, **Scientific**, **Programmer**, **Unit Converter (12 NIST SP 811 categories)**, **Date**, and **Percentage** Calculator for Windows, Linux, and mobile/web PWA, powered by a single deterministic 34-digit Rust calculation engine and raw-ABI WebAssembly, with a compact **Mini Pop-Out** window and optional Windows Calculator key (`AppKey 18`) binding.
+**v1.4.0** — Offline dark-terminal **Standard**, **Scientific**, **Programmer**, **Unit Converter (12 NIST SP 811 categories)**, **Interactive Graphing**, **Date**, and **Percentage** Calculator for Windows, Linux, and mobile/web PWA, powered by a single deterministic Rust calculation engine (`34-digit decimal` + `libm`-only bytecode graphing) and raw-ABI WebAssembly, with a compact **Mini Pop-Out** window and optional Windows Calculator key (`AppKey 18`) binding.
 
 ## Features
 
@@ -13,6 +13,8 @@
   - Exact masked two's-complement integer arithmetic across **QWORD (64-bit), DWORD (32-bit), WORD (16-bit), BYTE (8-bit)** with simultaneous clickable **HEX / DEC (signed & unsigned) / OCT / BIN** readouts, safe `INT_MIN ÷ −1` / `÷ 0` handling, bitwise ops (`AND`, `OR`, `XOR`, `NOT`, `NAND`, `NOR`), **non-wrapping shifts** (`LSH`, arithmetic/logical `RSH`), circular rotates (`ROL`, `ROR`), **rotate-through-carry** (`RoL C`, `RoR C` with explicit 1-bit `CF`), interactive **64-bit Bit-Toggle Keypad**, and `LIVE FORMULA` trace.
 - **12 NIST SP 811 Unit Converters (`units-core` `1.0.0`):**
   - Exact 34-digit decimal conversions (zero float drift) across **Length**, **Mass / Weight**, **Temperature** (exact affine `°C`/`°F`/`K`/`°R`), **Area**, **Volume**, **Speed**, **Time**, **Data Storage** (SI decimal `1000^n` & IEC binary `1024^n` + bits), **Energy**, **Power**, **Pressure**, and **Angle**, with `⇅ swap units`, all-units comparison strip, `A → SI base → B` `LIVE FORMULA`, and typed handoff (`→ Standard`, `→ Percentage`, `→ Scientific`).
+- **Interactive Graphing Calculator (`graph-core` `1.0.0`):**
+  - Pure-Rust `#![forbid(unsafe_code)]`, `libm`-only stack bytecode compiler & adaptive sampler guaranteeing **100% bit-identical native = WASM** math across up to **6 simultaneous `y = f(x)` curves** with WCAG AA-safe curve colors, automatic **vertical asymptote/pole, step-jump & domain-boundary splitting** (`1/x`, `tan(x)`, `sqrt(x)`, `ln(x)`, `floor(x)`), visible **roots, y-intercepts & pairwise intersections**, high-DPI Canvas 2D **affine drag/pan, wheel/pinch zoom + 120 ms debounced settle resample**, **keyboard & pointer trace cursor** (`f(x)`, `dy/dx`, feature snap), **offline SVG & PNG export**, and an accessible **Table of Values** (up to 200 rows + formula-safe CSV copy).
 - **Mini Calculator Pop-Out & Windows AppKey 18:**
   - Compact Mini window (`Mini ↗`, `Ctrl+Shift+M`, or `--mini` CLI flag) with `Standard | Scientific` switcher, desktop `Pin on top`, single-instance focus routing, live history sync, and optional Windows Calculator hardware key (`AppKey 18`) binding with automatic prior-handler backup & restore.
 - **Spacious Notebook-Inspired Desktop Layout & Date Calculator (6 cards, `date-core` `1.0.0`):**
@@ -48,11 +50,12 @@ node scripts/check-versions.mjs
 # 3. Run Rust formatting, clippy (native + wasm32), workspace tests, golden & 60-digit oracle
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo clippy -p calc-num -p calc-core -p units-core -p date-core -p percent-core -p pcalc-api -p pcalc-wasm --target wasm32-unknown-unknown --locked -- -D warnings
+cargo clippy -p calc-num -p calc-core -p units-core -p graph-core -p date-core -p percent-core -p pcalc-api -p pcalc-wasm --target wasm32-unknown-unknown --locked -- -D warnings
 cargo test --workspace --locked
 cargo run -p date-core --example gen_golden --locked -- --check
 python scripts/check-calc-oracle.py
 node scripts/check-prog-units-oracle.mjs
+node scripts/check-graph-oracle.mjs
 node scripts/check-wasm.mjs
 
 # 4. Run real Tauri smoke test, CDP browser boot (incl. connect-src 'none'), safety-eval, Web & Desktop .exe visual QA
@@ -71,7 +74,7 @@ node scripts/serve-web.mjs 4173
 
 ## Branching & Governance
 
-Active development takes place on `dev`. Releases are promoted to `main` via verified pull requests and tagged (`v1.3.0`). See `Documentation/` for AI PBS v1.1 architecture, roadmap, security dossier, and verification records.
+Active development takes place on `dev`. Releases are promoted to `main` via verified pull requests and tagged (`v1.4.0`). See `Documentation/` for AI PBS v1.1 architecture, roadmap, security dossier, and verification records.
 
 ## License
 

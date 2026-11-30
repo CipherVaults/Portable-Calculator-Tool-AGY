@@ -1,0 +1,228 @@
+//! Pure, deterministic `libm`-only Interactive Graphing engine for Portable Calculator Tool.
+//!
+//! Guarantees:
+//! - `#![forbid(unsafe_code)]`, zero panicking calls in non-test `src/`.
+//! - Depends exclusively on `libm` and `serde`.
+//! - Uses exclusively `libm::*` transcendentals so native x86_64/arm64 and
+//!   `wasm32-unknown-unknown` produce 100% bit-identical IEEE-754 outputs.
+//! - Supports up to 6 simultaneous `y = f(x)` functions with bytecode compilation,
+//!   discontinuity / pole / domain boundary detection, roots, y-intercepts,
+//!   pairwise intersections, cursor trace (`dy/dx`), and deterministic Table of Values.
+#![forbid(unsafe_code)]
+
+pub mod compiler;
+pub mod sampler;
+
+pub use compiler::{
+    compile, AngleUnit, CompiledProgram, GraphError, GraphSpan, OpCode, MAX_DEPTH, MAX_EXPR_BYTES,
+    MAX_OPS, MAX_STACK, MAX_TOKENS,
+};
+pub use sampler::{
+    sample, table, trace, CurveSample, FunctionSpec, IntersectionPoint, SampleRequest,
+    SampleResult, TableColumn, TableRequest, TableResult, TableRow, TraceRequest, TraceResult,
+    TraceSnap, TraceValue, DEFAULT_PIXEL_WIDTH, MAX_FUNCTIONS, MAX_PIXEL_WIDTH, MAX_TABLE_ROWS,
+    MIN_PIXEL_WIDTH,
+};
+
+/// Decoupled engine crate version reported by `meta.versions`.
+pub const ENGINE_VERSION: &str = "1.0.0";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fn_spec(id: &str, expr: &str) -> FunctionSpec {
+        FunctionSpec {
+            id: id.to_string(),
+            expression: expr.to_string(),
+            enabled: true,
+        }
+    }
+
+    #[test]
+    fn bytecode_compiler_handles_precedence_implicit_mul_and_angle_units() {
+        let p = compile("2x^2 - 3x + 1", AngleUnit::Rad).unwrap();
+        assert!((p.eval(3.0) - 10.0).abs() < 1e-12);
+
+        let neg_sq = compile("-x^2", AngleUnit::Rad).unwrap();
+        assert_eq!(neg_sq.eval(3.0), -9.0);
+
+        let imp = compile("3sin(x)", AngleUnit::Deg).unwrap();
+        assert!((imp.eval(30.0) - 1.5).abs() < 1e-12);
+
+        let grad = compile("cos(x)", AngleUnit::Grad).unwrap();
+        assert_eq!(grad.eval(100.0), 0.0);
+
+        let damped = compile("exp(-x^2/4)*cos(4x)", AngleUnit::Rad).unwrap();
+        assert!((damped.eval(0.0) - 1.0).abs() < 1e-12);
+
+        let lhs = compile("y = 2x + 5", AngleUnit::Rad).unwrap();
+        assert_eq!(lhs.eval(4.0), 13.0);
+    }
+
+    #[test]
+    fn compiler_enforces_depth_length_and_reports_exact_span() {
+        let deep = "(".repeat(MAX_DEPTH + 5) + "x" + &")".repeat(MAX_DEPTH + 5);
+        let err = compile(&deep, AngleUnit::Rad).unwrap_err();
+        assert_eq!(err.code, "expression_too_deep");
+
+        let long = "x+".repeat(MAX_EXPR_BYTES);
+        let err = compile(&long, AngleUnit::Rad).unwrap_err();
+        assert_eq!(err.code, "expression_too_long");
+
+        let bad = compile("sin(x) + bogus(x)", AngleUnit::Rad).unwrap_err();
+        assert_eq!(bad.code, "unknown_identifier");
+        assert_eq!(bad.span, Some(GraphSpan { start: 9, end: 14 }));
+    }
+
+    #[test]
+    fn reciprocal_and_tan_split_at_poles_without_bogus_vertical_lines() {
+        let res = sample(&SampleRequest {
+            functions: vec![fn_spec("f1", "1/x")],
+            x_min: -10.0,
+            x_max: 10.0,
+            y_min: -10.0,
+            y_max: 10.0,
+            pixel_width: 1200,
+            angle_unit: AngleUnit::Rad,
+        })
+        .unwrap();
+        let c = &res.curves[0];
+        assert!(c.error.is_none());
+        assert_eq!(
+            c.segments.len(),
+            2,
+            "1/x should split into 2 segments around x=0"
+        );
+        // No segment should ever cross x=0!
+        for seg in &c.segments {
+            let min_x = seg.iter().map(|p| p[0]).fold(f64::INFINITY, f64::min);
+            let max_x = seg.iter().map(|p| p[0]).fold(f64::NEG_INFINITY, f64::max);
+            assert!(
+                max_x < 0.0 || min_x > 0.0,
+                "segment crossed pole x=0: [{min_x}, {max_x}]"
+            );
+        }
+
+        // tan(x) over [-4, 4] has poles at -pi/2 (-1.5708) and +pi/2 (+1.5708) -> 3 branches
+        let tan_res = sample(&SampleRequest {
+            functions: vec![fn_spec("f1", "tan(x)")],
+            x_min: -4.0,
+            x_max: 4.0,
+            y_min: -10.0,
+            y_max: 10.0,
+            pixel_width: 1200,
+            angle_unit: AngleUnit::Rad,
+        })
+        .unwrap();
+        let tc = &tan_res.curves[0];
+        assert!(tc.segments.len() >= 3);
+        let half_pi = core::f64::consts::FRAC_PI_2;
+        for seg in &tc.segments {
+            for win in seg.windows(2) {
+                assert!(
+                    !(win[0][0] < half_pi && win[1][0] > half_pi),
+                    "tan(x) crossed pole +pi/2"
+                );
+                assert!(
+                    !(win[0][0] < -half_pi && win[1][0] > -half_pi),
+                    "tan(x) crossed pole -pi/2"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn domain_boundaries_step_jumps_roots_and_intersections_work() {
+        // sqrt(x) domain [0, inf)
+        let sq = sample(&SampleRequest {
+            functions: vec![fn_spec("f1", "sqrt(x)")],
+            x_min: -5.0,
+            x_max: 10.0,
+            y_min: -5.0,
+            y_max: 5.0,
+            pixel_width: 600,
+            angle_unit: AngleUnit::Rad,
+        })
+        .unwrap();
+        let c_sq = &sq.curves[0];
+        assert_eq!(c_sq.segments.len(), 1);
+        assert!(c_sq.segments[0][0][0] >= 0.0 && c_sq.segments[0][0][0] <= 1e-4);
+
+        // floor(x) step jumps on [-3, 3] -> splits at integer steps
+        let fl = sample(&SampleRequest {
+            functions: vec![fn_spec("f1", "floor(x)")],
+            x_min: -3.0,
+            x_max: 3.0,
+            y_min: -5.0,
+            y_max: 5.0,
+            pixel_width: 600,
+            angle_unit: AngleUnit::Rad,
+        })
+        .unwrap();
+        assert!(
+            fl.curves[0].segments.len() >= 6,
+            "floor(x) on [-3, 3] should split into >= 6 horizontal steps, got {}",
+            fl.curves[0].segments.len()
+        );
+
+        // Roots of x^2 - 4 at -2, +2 and intersections of x^2 and 2x + 3 at (-1, 1) and (3, 9)
+        let ri = sample(&SampleRequest {
+            functions: vec![
+                fn_spec("f1", "x^2 - 4"),
+                fn_spec("f2", "x^2"),
+                fn_spec("f3", "2x + 3"),
+            ],
+            x_min: -10.0,
+            x_max: 10.0,
+            y_min: -10.0,
+            y_max: 12.0,
+            pixel_width: 1200,
+            angle_unit: AngleUnit::Rad,
+        })
+        .unwrap();
+        let r0 = &ri.curves[0].roots;
+        assert_eq!(r0.len(), 2);
+        assert!((r0[0] - (-2.0)).abs() < 1e-7);
+        assert!((r0[1] - 2.0).abs() < 1e-7);
+        assert_eq!(ri.curves[0].y_intercept, Some(-4.0));
+
+        let f2_f3: Vec<&IntersectionPoint> = ri
+            .intersections
+            .iter()
+            .filter(|p| p.fn_a == "f2" && p.fn_b == "f3")
+            .collect();
+        assert_eq!(f2_f3.len(), 2);
+        assert!((f2_f3[0].x - (-1.0)).abs() < 1e-7 && (f2_f3[0].y - 1.0).abs() < 1e-7);
+        assert!((f2_f3[1].x - 3.0).abs() < 1e-7 && (f2_f3[1].y - 9.0).abs() < 1e-7);
+    }
+
+    #[test]
+    fn trace_and_table_compute_exact_values_and_derivatives() {
+        let tr = trace(&TraceRequest {
+            functions: vec![fn_spec("f1", "x^2 - 4")],
+            x: 2.0,
+            angle_unit: AngleUnit::Rad,
+            snap_x_range: Some([-10.0, 10.0]),
+        })
+        .unwrap();
+        assert_eq!(tr.values[0].y, Some(0.0));
+        assert!((tr.values[0].dy_dx.unwrap() - 4.0).abs() < 1e-6);
+
+        let tb = table(&TableRequest {
+            functions: vec![fn_spec("f1", "2x + 1"), fn_spec("f2", "1/x")],
+            x_start: -1.0,
+            x_step: 1.0,
+            count: 3,
+            angle_unit: AngleUnit::Rad,
+        })
+        .unwrap();
+        assert_eq!(tb.rows.len(), 3);
+        assert_eq!(tb.rows[0].x, -1.0);
+        assert_eq!(tb.rows[0].values, vec![Some(-1.0), Some(-1.0)]);
+        assert_eq!(tb.rows[1].x, 0.0);
+        assert_eq!(tb.rows[1].values, vec![Some(1.0), None]);
+        assert_eq!(tb.rows[2].x, 1.0);
+        assert_eq!(tb.rows[2].values, vec![Some(3.0), Some(1.0)]);
+    }
+}

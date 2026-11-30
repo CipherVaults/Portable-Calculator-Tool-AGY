@@ -29,6 +29,8 @@ const CALC_RANDOM_COUNT = 50_000;
 const CALC_RANDOM_SEED = 20261204;
 const M5_RANDOM_COUNT = 20_000;
 const M5_RANDOM_SEED = 20261205;
+const M6_RANDOM_COUNT = 5_000;
+const M6_RANDOM_SEED = 20261206;
 
 const DATE_OP_MAP = {
   calc_days_between: "date.days_between",
@@ -431,7 +433,99 @@ function getCalcGoldenCases() {
     { op: "units.convert", req: '{"category":"pressure","from":"atm","to":"Torr","value":"1"}', expectOk: true, expectValue: "760" },
     { op: "units.convert", req: '{"category":"angle","from":"deg","to":"grad","value":"90"}', expectOk: true, expectValue: "100" },
     { op: "units.convert", req: '{"category":"unknown","from":"m","to":"km","value":"1"}', expectOk: false, expectCode: "unknown_category" },
+    // M6 Interactive Graphing goldens (bit-identical libm transcendentals, poles, roots, intersections, trace, table)
+    { op: "graph.sample", req: '{"functions":[{"id":"f1","expression":"sin(x)","enabled":true},{"id":"f2","expression":"x^2 - 4","enabled":true}],"xMin":-10,"xMax":10,"yMin":-10,"yMax":10,"pixelWidth":400,"angleUnit":"rad"}', expectOk: true },
+    { op: "graph.sample", req: '{"functions":[{"id":"f1","expression":"tan(x)","enabled":true},{"id":"f2","expression":"1/x","enabled":true}],"xMin":-6,"xMax":6,"yMin":-10,"yMax":10,"pixelWidth":400,"angleUnit":"rad"}', expectOk: true },
+    { op: "graph.sample", req: '{"functions":[{"id":"f1","expression":"exp(-x^2/4)*cos(4x)","enabled":true},{"id":"f2","expression":"ln(x)","enabled":true},{"id":"f3","expression":"sqrt(x)","enabled":true}],"xMin":-5,"xMax":10,"yMin":-5,"yMax":5,"pixelWidth":300,"angleUnit":"rad"}', expectOk: true },
+    { op: "graph.sample", req: '{"functions":[{"id":"f1","expression":"floor(x)","enabled":true}],"xMin":-3,"xMax":3,"yMin":-5,"yMax":5,"pixelWidth":300,"angleUnit":"rad"}', expectOk: true },
+    { op: "graph.trace", req: '{"functions":[{"id":"f1","expression":"x^2 - 4","enabled":true},{"id":"f2","expression":"sin(x)","enabled":true}],"x":2,"angleUnit":"rad","snapXRange":[-10,10]}', expectOk: true },
+    { op: "graph.table", req: '{"functions":[{"id":"f1","expression":"2x + 1","enabled":true},{"id":"f2","expression":"1/x","enabled":true}],"xStart":-2,"xStep":1,"count":5,"angleUnit":"rad"}', expectOk: true },
+    { op: "graph.sample", req: '{"functions":[],"xMin":5,"xMax":5,"yMin":-1,"yMax":1}', expectOk: false, expectCode: "invalid_bounds" },
   ];
+}
+
+function generateRandomM6Requests(count, seed) {
+  const rng = makeRng(seed);
+  const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+  const randInt = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+  const units = ["rad", "deg", "grad"];
+  const exprs = [
+    "sin(x)",
+    "cos(2x)",
+    "tan(x)",
+    "1/x",
+    "1/(x - 2)",
+    "x^2 - 4",
+    "2x + 3",
+    "sqrt(x)",
+    "ln(x)",
+    "log10(x + 5)",
+    "log2(abs(x) + 1)",
+    "exp(-x^2/4)*cos(4x)",
+    "sinh(x/3)",
+    "cosh(x/4)",
+    "tanh(x)",
+    "asin(x/5)",
+    "acos(x/5)",
+    "atan(x)",
+    "cbrt(x)",
+    "floor(x)",
+    "ceil(x)",
+    "sign(x)",
+    "abs(x - 1) - 2",
+    "3sin(x) + 2cos(x/2)",
+    "x^3 - 3x",
+  ];
+  const out = new Array(count);
+  for (let i = 0; i < count; i++) {
+    const kind = i % 3;
+    const fnCount = randInt(1, 3);
+    const functions = [];
+    for (let f = 0; f < fnCount; f++) {
+      functions.push({ id: "f" + (f + 1), expression: pick(exprs), enabled: true });
+    }
+    const angleUnit = pick(units);
+    if (kind === 0) {
+      const xMin = randInt(-15, -1);
+      const xMax = xMin + randInt(2, 30);
+      const yMin = randInt(-15, -1);
+      const yMax = yMin + randInt(2, 30);
+      out[i] = {
+        op: "graph.sample",
+        req: JSON.stringify({
+          functions,
+          xMin,
+          xMax,
+          yMin,
+          yMax,
+          pixelWidth: pick([32, 64, 96, 128]),
+          angleUnit,
+        }),
+      };
+    } else if (kind === 1) {
+      out[i] = {
+        op: "graph.trace",
+        req: JSON.stringify({
+          functions,
+          x: Number(((rng() - 0.5) * 20).toFixed(4)),
+          angleUnit,
+          snapXRange: [-10, 10],
+        }),
+      };
+    } else {
+      out[i] = {
+        op: "graph.table",
+        req: JSON.stringify({
+          functions,
+          xStart: randInt(-10, 5),
+          xStep: pick([0.25, 0.5, 1, 2]),
+          count: randInt(2, 16),
+          angleUnit,
+        }),
+      };
+    }
+  }
+  return out;
 }
 
 function generateRandomM5Requests(count, seed) {
@@ -818,6 +912,24 @@ async function main() {
     `check-wasm: ${M5_RANDOM_COUNT} seeded random prog.*/units.* requests (seed=${M5_RANDOM_SEED}) 100% byte-identical native vs WASM.`
   );
 
+  const m6RandomItems = generateRandomM6Requests(M6_RANDOM_COUNT, M6_RANDOM_SEED);
+  const M6_BATCH = 500;
+  for (let i = 0; i < m6RandomItems.length; i += M6_BATCH) {
+    const slice = m6RandomItems.slice(i, i + M6_BATCH);
+    const nativeOuts = await bridge.callBatch(slice);
+    for (let j = 0; j < slice.length; j++) {
+      const wasmOut = wasm.call(slice[j].op, slice[j].req);
+      if (wasmOut !== nativeOuts[j]) {
+        throw new Error(
+          `m6 random #${i + j} (${slice[j].op} ${slice[j].req}) mismatch:\n native: ${nativeOuts[j].slice(0, 300)}\n wasm:   ${wasmOut.slice(0, 300)}`
+        );
+      }
+    }
+  }
+  console.log(
+    `check-wasm: ${M6_RANDOM_COUNT} seeded random graph.* requests (seed=${M6_RANDOM_SEED}) 100% byte-identical native vs WASM.`
+  );
+
   // 3. Cap and cap+1 edges for every op class
   const capCases = [
     ["date.days_between", 64 * 1024],
@@ -832,6 +944,9 @@ async function main() {
     ["prog.toggle_bit", 64 * 1024],
     ["units.catalog", 64 * 1024],
     ["units.convert", 64 * 1024],
+    ["graph.sample", 64 * 1024],
+    ["graph.trace", 64 * 1024],
+    ["graph.table", 64 * 1024],
     ["meta.versions", 64 * 1024],
     ["history.validate_entry", 64 * 1024],
     ["settings.validate", 256 * 1024],

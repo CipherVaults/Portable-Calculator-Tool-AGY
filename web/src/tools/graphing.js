@@ -1,0 +1,1292 @@
+/* Portable Calculator Tool — Interactive Graphing Calculator UI (M6 v1.4.0)
+ * - High-DPI HTML5 Canvas 2D Plotter with affine pan/zoom + 120ms debounced Rust settle resample
+ * - Up to 6 simultaneous y = f(x) curves using WCAG AA-safe CSS custom property tokens
+ * - Keyboard & Pointer Trace Cursor (f(x), dy/dx, roots/intersections snap)
+ * - Offline SVG & PNG export + Accessible Table of Values + Formula-Safe CSV Copy
+ * - Zero DOM sinks, zero .style writes, zero raw hex literals in JS
+ */
+
+import { engineCall } from "../engine.js";
+import { byId, copyToClipboard, downloadTextFile, el } from "../dom.js";
+import { t } from "../i18n.js";
+import { escapeCsvRow } from "../storage-core.js";
+
+const MAX_FUNCTIONS = 6;
+const SETTLE_RESAMPLE_MS = 120;
+const EXPR_DEBOUNCE_MS = 220;
+const TRACE_DEBOUNCE_MS = 35;
+
+const PRESETS = Object.freeze([
+  {
+    id: "sin",
+    label: "sin(x)",
+    angleUnit: "rad",
+    bounds: [-10, 10, -4, 4],
+    functions: [{ expression: "sin(x)", enabled: true }],
+  },
+  {
+    id: "parabola",
+    label: "x^2 - 4",
+    angleUnit: "rad",
+    bounds: [-8, 8, -8, 12],
+    functions: [{ expression: "x^2 - 4", enabled: true }],
+  },
+  {
+    id: "tan",
+    label: "tan(x)",
+    angleUnit: "rad",
+    bounds: [-6, 6, -10, 10],
+    functions: [{ expression: "tan(x)", enabled: true }],
+  },
+  {
+    id: "reciprocal",
+    label: "1/x",
+    angleUnit: "rad",
+    bounds: [-10, 10, -10, 10],
+    functions: [{ expression: "1/x", enabled: true }],
+  },
+  {
+    id: "damped",
+    label: "exp(-x^2/4)*cos(4x)",
+    angleUnit: "rad",
+    bounds: [-6, 6, -1.6, 1.6],
+    functions: [{ expression: "exp(-x^2/4)*cos(4x)", enabled: true }],
+  },
+  {
+    id: "intersect",
+    label: "x^2 & 2x + 3",
+    angleUnit: "rad",
+    bounds: [-6, 6, -4, 12],
+    functions: [
+      { expression: "x^2", enabled: true },
+      { expression: "2x + 3", enabled: true },
+    ],
+  },
+]);
+
+function readGraphPalette() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (name) => cs.getPropertyValue(name).trim();
+  return {
+    bg: v("--bg-well"),
+    surface: v("--bg-surface"),
+    gridMinor: v("--graph-grid-minor"),
+    gridMajor: v("--graph-grid-major"),
+    axis: v("--graph-axis"),
+    textMuted: v("--text-muted"),
+    textPrimary: v("--text-primary"),
+    gold: v("--accent-gold"),
+    crosshair: v("--graph-crosshair"),
+    fontMono: v("--font-mono") || "monospace",
+    curves: [
+      v("--graph-curve-1"),
+      v("--graph-curve-2"),
+      v("--graph-curve-3"),
+      v("--graph-curve-4"),
+      v("--graph-curve-5"),
+      v("--graph-curve-6"),
+    ],
+  };
+}
+
+function formatNum(val, sig = 5) {
+  if (val === null || val === undefined || !Number.isFinite(val)) return "—";
+  if (Math.abs(val) < 1e-12) return "0";
+  const abs = Math.abs(val);
+  if (abs >= 1e6 || abs < 1e-4) {
+    return Number(val.toPrecision(sig)).toExponential();
+  }
+  const rounded = Number(val.toPrecision(sig));
+  return String(rounded);
+}
+
+function formatTick(val) {
+  if (Math.abs(val) < 1e-12) return "0";
+  const abs = Math.abs(val);
+  if (abs >= 1e5 || abs < 1e-3) return val.toExponential(1);
+  return String(Number(val.toPrecision(4)));
+}
+
+function niceStep(span, targetTicks = 8) {
+  if (!Number.isFinite(span) || span <= 0) return 1;
+  const raw = span / Math.max(2, targetTicks);
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const norm = raw / mag;
+  if (norm < 1.5) return 1 * mag;
+  if (norm < 3.5) return 2 * mag;
+  if (norm < 7.5) return 5 * mag;
+  return 10 * mag;
+}
+
+function xmlEscape(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+export function initGraphingTool({ recordHistory, scheduleAutoSave, surface = "main" }) {
+  const canvas = byId("graphCanvas");
+  const boundsBadge = byId("graphBoundsBadge");
+  const perfBadge = byId("graphPerfBadge");
+  const traceXEl = byId("graphTraceX");
+  const traceReadoutEl = byId("graphTraceReadout");
+  const featuresRow = byId("graphFeaturesRow");
+  const fnListEl = byId("graphFnList");
+  const addFnBtn = byId("graphAddFnBtn");
+  const presetsBar = byId("graphPresetsBar");
+  const railPresetsList = byId("railGraphPresetsList");
+
+  const xMinInput = byId("graphXMin");
+  const xMaxInput = byId("graphXMax");
+  const yMinInput = byId("graphYMin");
+  const yMaxInput = byId("graphYMax");
+  const applyBoundsBtn = byId("graphApplyBoundsBtn");
+  const boundsErrorEl = byId("graphBoundsError");
+
+  const tableStartInput = byId("graphTableStart");
+  const tableStepInput = byId("graphTableStep");
+  const tableCountInput = byId("graphTableCount");
+  const tableUpdateBtn = byId("graphTableUpdateBtn");
+  const tableCopyCsvBtn = byId("graphTableCopyCsvBtn");
+  const tableErrorEl = byId("graphTableError");
+  const tableHeadEl = byId("graphTableHead");
+  const tableBodyEl = byId("graphTableBody");
+
+  const angleBtns = [
+    byId("graphAngleRadBtn"),
+    byId("graphAngleDegBtn"),
+    byId("graphAngleGradBtn"),
+  ].filter(Boolean);
+
+  let nextSlotId = 3;
+  let slots = [
+    { id: "f1", colorIdx: 0, expression: "sin(x)", enabled: true, error: null },
+    { id: "f2", colorIdx: 1, expression: "x^2 / 4 - 2", enabled: true, error: null },
+  ];
+  let angleUnit = "rad";
+  let view = { xMin: -10, xMax: 10, yMin: -6, yMax: 6 };
+  let lastSample = null;
+  let lastTable = null;
+  let traceX = 0;
+  let traceActive = false;
+  let lastTrace = null;
+  let resampleTimer = null;
+  let exprTimer = null;
+  let traceTimer = null;
+  let sampleSeq = 0;
+  let traceSeq = 0;
+
+  // Pointer drag / pinch state
+  let isDragging = false;
+  let dragStart = null;
+  const activePointers = new Map();
+  let pinchStart = null;
+
+  function syncAngleButtons() {
+    for (const btn of angleBtns) {
+      const on = btn.dataset.graphAngle === angleUnit;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    }
+  }
+
+  function syncBoundsInputs() {
+    if (xMinInput) xMinInput.value = formatTick(view.xMin);
+    if (xMaxInput) xMaxInput.value = formatTick(view.xMax);
+    if (yMinInput) yMinInput.value = formatTick(view.yMin);
+    if (yMaxInput) yMaxInput.value = formatTick(view.yMax);
+    if (boundsBadge) {
+      boundsBadge.textContent =
+        "x: [" +
+        formatTick(view.xMin) +
+        ", " +
+        formatTick(view.xMax) +
+        "] · y: [" +
+        formatTick(view.yMin) +
+        ", " +
+        formatTick(view.yMax) +
+        "]";
+    }
+  }
+
+  function getColorIdxForId(id) {
+    const found = slots.find((s) => s.id === id);
+    return found ? found.colorIdx : 0;
+  }
+
+  function toApiFunctions() {
+    return slots.map((s) => ({
+      id: s.id,
+      expression: s.expression,
+      enabled: Boolean(s.enabled),
+    }));
+  }
+
+  function worldToPx(x, y, width, height) {
+    const px = ((x - view.xMin) / (view.xMax - view.xMin)) * width;
+    const py = ((view.yMax - y) / (view.yMax - view.yMin)) * height;
+    return [px, py];
+  }
+
+  function pxToWorld(px, py, width, height) {
+    const x = view.xMin + (px / Math.max(1, width)) * (view.xMax - view.xMin);
+    const y = view.yMax - (py / Math.max(1, height)) * (view.yMax - view.yMin);
+    return [x, y];
+  }
+
+  function renderCanvas() {
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const cssW = Math.max(240, Math.round(rect.width || 680));
+    const cssH = Math.max(220, Math.round(rect.height || 390));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.round(cssW * dpr);
+    const targetH = Math.round(cssH * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const pal = readGraphPalette();
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    // 1. Obsidian background
+    ctx.fillStyle = pal.bg;
+    ctx.fillRect(0, 0, cssW, cssH);
+
+    // 2. Grid lines (minor + major)
+    const xSpan = view.xMax - view.xMin;
+    const ySpan = view.yMax - view.yMin;
+    const xStep = niceStep(xSpan, Math.max(5, Math.floor(cssW / 90)));
+    const yStep = niceStep(ySpan, Math.max(4, Math.floor(cssH / 65)));
+
+    const drawGridLines = (stepX, stepY, color, widthPx) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = widthPx;
+      ctx.beginPath();
+      const firstX = Math.ceil(view.xMin / stepX) * stepX;
+      for (let gx = firstX; gx <= view.xMax + stepX * 0.001; gx += stepX) {
+        const [px] = worldToPx(gx, 0, cssW, cssH);
+        const rx = Math.round(px) + 0.5;
+        ctx.moveTo(rx, 0);
+        ctx.lineTo(rx, cssH);
+      }
+      const firstY = Math.ceil(view.yMin / stepY) * stepY;
+      for (let gy = firstY; gy <= view.yMax + stepY * 0.001; gy += stepY) {
+        const [, py] = worldToPx(0, gy, cssW, cssH);
+        const ry = Math.round(py) + 0.5;
+        ctx.moveTo(0, ry);
+        ctx.lineTo(cssW, ry);
+      }
+      ctx.stroke();
+    };
+
+    drawGridLines(xStep / 2, yStep / 2, pal.gridMinor, 1);
+    drawGridLines(xStep, yStep, pal.gridMajor, 1);
+
+    // 3. Axes (x = 0 and y = 0)
+    ctx.strokeStyle = pal.axis;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    let axisY = cssH - 22;
+    if (view.yMin <= 0 && view.yMax >= 0) {
+      const [, py0] = worldToPx(0, 0, cssW, cssH);
+      axisY = Math.min(Math.max(py0, 14), cssH - 20);
+      ctx.moveTo(0, Math.round(py0) + 0.5);
+      ctx.lineTo(cssW, Math.round(py0) + 0.5);
+    }
+    let axisX = 12;
+    if (view.xMin <= 0 && view.xMax >= 0) {
+      const [px0] = worldToPx(0, 0, cssW, cssH);
+      axisX = Math.min(Math.max(px0, 38), cssW - 14);
+      ctx.moveTo(Math.round(px0) + 0.5, 0);
+      ctx.lineTo(Math.round(px0) + 0.5, cssH);
+    }
+    ctx.stroke();
+
+    // 4. Axis tick labels
+    ctx.font = "11px " + pal.fontMono;
+    ctx.fillStyle = pal.textMuted;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    const firstX = Math.ceil(view.xMin / xStep) * xStep;
+    for (let gx = firstX; gx <= view.xMax + xStep * 0.001; gx += xStep) {
+      if (Math.abs(gx) < xStep * 1e-6) continue;
+      const [px] = worldToPx(gx, 0, cssW, cssH);
+      if (px < 24 || px > cssW - 24) continue;
+      ctx.fillText(formatTick(gx), px, Math.min(cssH - 14, axisY + 4));
+    }
+
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    const firstY = Math.ceil(view.yMin / yStep) * yStep;
+    for (let gy = firstY; gy <= view.yMax + yStep * 0.001; gy += yStep) {
+      if (Math.abs(gy) < yStep * 1e-6) continue;
+      const [, py] = worldToPx(0, gy, cssW, cssH);
+      if (py < 12 || py > cssH - 16) continue;
+      ctx.fillText(formatTick(gy), Math.max(34, axisX - 6), py);
+    }
+
+    // 5. Function curves (uses affine worldToPx transform automatically during pan/zoom!)
+    if (lastSample && Array.isArray(lastSample.curves)) {
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      for (const curve of lastSample.curves) {
+        if (!curve.enabled || curve.error || !Array.isArray(curve.segments)) continue;
+        const color = pal.curves[getColorIdxForId(curve.id) % pal.curves.length];
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.25;
+        for (const seg of curve.segments) {
+          if (!Array.isArray(seg) || seg.length < 2) continue;
+          ctx.beginPath();
+          let started = false;
+          for (let i = 0; i < seg.length; i++) {
+            const [wx, wy] = seg[i];
+            const [px, py] = worldToPx(wx, wy, cssW, cssH);
+            if (!started) {
+              ctx.moveTo(px, py);
+              started = true;
+            } else {
+              ctx.lineTo(px, py);
+            }
+          }
+          ctx.stroke();
+        }
+
+        // Visible root markers on x-axis
+        if (Array.isArray(curve.roots) && view.yMin <= 0 && view.yMax >= 0) {
+          for (const rx of curve.roots) {
+            if (rx < view.xMin || rx > view.xMax) continue;
+            const [px, py] = worldToPx(rx, 0, cssW, cssH);
+            ctx.beginPath();
+            ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+            ctx.fillStyle = pal.bg;
+            ctx.fill();
+            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = color;
+            ctx.stroke();
+          }
+        }
+      }
+
+      // 6. Pair intersections (crisp gold diamonds)
+      if (Array.isArray(lastSample.intersections)) {
+        for (const pt of lastSample.intersections) {
+          if (pt.x < view.xMin || pt.x > view.xMax || pt.y < view.yMin || pt.y > view.yMax) continue;
+          const [px, py] = worldToPx(pt.x, pt.y, cssW, cssH);
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = pal.bg;
+          ctx.strokeStyle = pal.gold;
+          ctx.lineWidth = 1.8;
+          ctx.fillRect(-4, -4, 8, 8);
+          ctx.strokeRect(-4, -4, 8, 8);
+          ctx.restore();
+        }
+      }
+    }
+
+    // 7. Trace crosshair + active trace points
+    if (traceActive && Number.isFinite(traceX) && traceX >= view.xMin && traceX <= view.xMax) {
+      const [tx] = worldToPx(traceX, 0, cssW, cssH);
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = pal.crosshair;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(Math.round(tx) + 0.5, 0);
+      ctx.lineTo(Math.round(tx) + 0.5, cssH);
+      ctx.stroke();
+      ctx.restore();
+
+      if (lastTrace && Array.isArray(lastTrace.values)) {
+        for (const tv of lastTrace.values) {
+          if (!tv.enabled || tv.y === null || tv.y === undefined || !Number.isFinite(tv.y)) continue;
+          if (tv.y < view.yMin || tv.y > view.yMax) continue;
+          const [px, py] = worldToPx(lastTrace.x, tv.y, cssW, cssH);
+          const color = pal.curves[getColorIdxForId(tv.id) % pal.curves.length];
+          ctx.beginPath();
+          ctx.arc(px, py, 5, 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.fill();
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = pal.bg;
+          ctx.stroke();
+        }
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function renderFeaturesChips() {
+    if (!featuresRow) return;
+    if (!lastSample) {
+      featuresRow.replaceChildren();
+      return;
+    }
+    const chips = [];
+    for (const pt of (lastSample.intersections || []).slice(0, 6)) {
+      const btn = el("button", {
+        type: "button",
+        className: "graph-feature-chip is-intersection num-ltr",
+        text: "∩ " + pt.fnA + "=" + pt.fnB + " (" + formatNum(pt.x, 4) + ", " + formatNum(pt.y, 4) + ")",
+      });
+      btn.addEventListener("click", () => {
+        traceActive = true;
+        traceX = pt.x;
+        runTrace(pt.x);
+      });
+      chips.push(btn);
+    }
+    for (const c of lastSample.curves || []) {
+      if (!c.enabled || c.error) continue;
+      for (const r of (c.roots || []).slice(0, 4)) {
+        const btn = el("button", {
+          type: "button",
+          className: "graph-feature-chip num-ltr",
+          text: c.id + " root: x=" + formatNum(r, 4),
+        });
+        btn.addEventListener("click", () => {
+          traceActive = true;
+          traceX = r;
+          runTrace(r);
+        });
+        chips.push(btn);
+      }
+      if (c.yIntercept !== null && c.yIntercept !== undefined && Number.isFinite(c.yIntercept)) {
+        const btn = el("button", {
+          type: "button",
+          className: "graph-feature-chip num-ltr",
+          text: c.id + "(0)=" + formatNum(c.yIntercept, 4),
+        });
+        btn.addEventListener("click", () => {
+          traceActive = true;
+          traceX = 0;
+          runTrace(0);
+        });
+        chips.push(btn);
+      }
+    }
+    if (chips.length === 0) {
+      featuresRow.replaceChildren(
+        el("span", { className: "graph-table-undef", text: t("graph.featuresNone") })
+      );
+      return;
+    }
+    featuresRow.replaceChildren(...chips);
+  }
+
+  function renderTraceReadout() {
+    if (!traceXEl || !traceReadoutEl) return;
+    if (!traceActive || !lastTrace) {
+      traceXEl.textContent = "x = " + formatNum(traceX, 5);
+      traceReadoutEl.textContent = t("graph.traceIdle");
+      return;
+    }
+    traceXEl.textContent = "x = " + formatNum(lastTrace.x, 6);
+    const items = [];
+    for (const tv of lastTrace.values || []) {
+      if (!tv.enabled || tv.error) continue;
+      const swatch = el("span", {
+        className: "graph-swatch graph-swatch-" + ((getColorIdxForId(tv.id) % 6) + 1),
+        attrs: { "aria-hidden": "true" },
+      });
+      const yText = tv.y === null || tv.y === undefined ? "undef" : formatNum(tv.y, 6);
+      const dyText =
+        tv.dyDx === null || tv.dyDx === undefined ? "" : " · dy/dx=" + formatNum(tv.dyDx, 4);
+      const snapText = tv.snap ? " [" + tv.snap.kind + " @ " + formatNum(tv.snap.x, 4) + "]" : "";
+      items.push(
+        el("span", { className: "graph-trace-item" }, [
+          swatch,
+          el("span", { text: tv.id + "(" + formatNum(lastTrace.x, 4) + ") = " + yText + dyText + snapText }),
+        ])
+      );
+    }
+    if (items.length === 0) {
+      traceReadoutEl.textContent = t("graph.traceIdle");
+    } else {
+      traceReadoutEl.replaceChildren(...items);
+    }
+  }
+
+  async function runTrace(x) {
+    const seq = ++traceSeq;
+    const res = await engineCall("graph.trace", {
+      functions: toApiFunctions(),
+      x,
+      angleUnit,
+      snapXRange: [view.xMin, view.xMax],
+    });
+    if (seq !== traceSeq) return;
+    if (res.ok === "true" && res.result) {
+      lastTrace = res.result;
+      renderTraceReadout();
+      renderCanvas();
+    }
+  }
+
+  function scheduleTrace(x) {
+    traceX = x;
+    traceActive = true;
+    renderCanvas();
+    if (traceTimer) window.clearTimeout(traceTimer);
+    traceTimer = window.setTimeout(() => {
+      traceTimer = null;
+      runTrace(traceX);
+    }, TRACE_DEBOUNCE_MS);
+  }
+
+  function syncFunctionErrorDom() {
+    if (!fnListEl) return;
+    for (const slot of slots) {
+      const row = fnListEl.querySelector('[data-fn-id="' + slot.id + '"]');
+      if (!row) continue;
+      const inp = row.querySelector(".graph-fn-input");
+      const errBox = row.querySelector(".graph-fn-error");
+      row.classList.toggle("has-error", Boolean(slot.error));
+      if (inp) {
+        if (slot.error) inp.setAttribute("aria-invalid", "true");
+        else inp.removeAttribute("aria-invalid");
+      }
+      if (errBox) {
+        if (slot.error) {
+          const msg = slot.error.span
+            ? t("graph.errorSpan", {
+                start: slot.error.span.start + 1,
+                end: Math.max(slot.error.span.end, slot.error.span.start + 1),
+                message: slot.error.message,
+              })
+            : slot.error.message;
+          errBox.textContent = msg;
+          errBox.classList.remove("hidden");
+        } else {
+          errBox.textContent = "";
+          errBox.classList.add("hidden");
+        }
+      }
+    }
+  }
+
+  function renderFunctionList() {
+    if (!fnListEl) return;
+    const nodes = slots.map((slot) => {
+      const toggle = el("input", {
+        type: "checkbox",
+        className: "graph-fn-toggle",
+        attrs: { "aria-label": t("graph.toggleFunction") + " " + slot.id },
+      });
+      toggle.checked = Boolean(slot.enabled);
+      toggle.addEventListener("change", () => {
+        slot.enabled = toggle.checked;
+        row.classList.toggle("is-disabled", !slot.enabled);
+        resampleAndTable(true);
+      });
+
+      const swatch = el("span", {
+        className: "graph-swatch graph-swatch-" + ((slot.colorIdx % 6) + 1),
+        attrs: { "aria-hidden": "true" },
+      });
+
+      const label = el("label", {
+        className: "graph-fn-label num-ltr",
+        htmlFor: "graphExpr-" + slot.id,
+        text: slot.id + "(x) =",
+      });
+
+      const input = el("input", {
+        type: "text",
+        id: "graphExpr-" + slot.id,
+        className: "graph-fn-input num-ltr",
+        value: slot.expression,
+        attrs: {
+          autocomplete: "off",
+          spellcheck: "false",
+          placeholder: t("graph.exprPlaceholder"),
+        },
+      });
+      input.addEventListener("input", () => {
+        slot.expression = input.value;
+        if (exprTimer) window.clearTimeout(exprTimer);
+        exprTimer = window.setTimeout(() => {
+          exprTimer = null;
+          resampleAndTable(true);
+        }, EXPR_DEBOUNCE_MS);
+      });
+      input.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          if (exprTimer) {
+            window.clearTimeout(exprTimer);
+            exprTimer = null;
+          }
+          resampleAndTable(false);
+          saveCurrentPlot("manual");
+        }
+      });
+
+      const removeBtn = el("button", {
+        type: "button",
+        className: "graph-fn-remove",
+        text: "×",
+        attrs: { "aria-label": t("graph.removeFunction") + " " + slot.id },
+      });
+      removeBtn.disabled = slots.length <= 1;
+      removeBtn.addEventListener("click", () => {
+        if (slots.length <= 1) return;
+        slots = slots.filter((s) => s.id !== slot.id);
+        renderFunctionList();
+        resampleAndTable(true);
+      });
+
+      const errBox = el("div", {
+        className: "graph-fn-error hidden",
+        attrs: { role: "alert" },
+      });
+
+      const row = el(
+        "div",
+        {
+          className: slot.enabled ? "graph-fn-row" : "graph-fn-row is-disabled",
+          dataset: { fnId: slot.id },
+        },
+        [el("div", { className: "graph-fn-top" }, [toggle, swatch, label, input, removeBtn]), errBox]
+      );
+      return row;
+    });
+
+    fnListEl.replaceChildren(...nodes);
+    if (addFnBtn) addFnBtn.disabled = slots.length >= MAX_FUNCTIONS;
+    syncFunctionErrorDom();
+  }
+
+  async function runSample() {
+    const seq = ++sampleSeq;
+    const rect = canvas?.getBoundingClientRect();
+    const cssW = Math.round(rect?.width || 800);
+    const pixelWidth = Math.max(240, Math.min(1400, cssW));
+
+    const t0 = performance.now();
+    const res = await engineCall("graph.sample", {
+      functions: toApiFunctions(),
+      xMin: view.xMin,
+      xMax: view.xMax,
+      yMin: view.yMin,
+      yMax: view.yMax,
+      pixelWidth,
+      angleUnit,
+    });
+    const elapsed = performance.now() - t0;
+    if (seq !== sampleSeq) return null;
+
+    if (perfBadge) {
+      perfBadge.textContent = elapsed.toFixed(1) + " ms · " + pixelWidth + " px";
+    }
+    if (res.ok === "true" && res.result) {
+      lastSample = res.result;
+      for (const slot of slots) {
+        const match = res.result.curves.find((c) => c.id === slot.id);
+        slot.error = match?.error || null;
+      }
+      syncFunctionErrorDom();
+      renderFeaturesChips();
+      renderCanvas();
+      if (traceActive) {
+        runTrace(traceX);
+      }
+      return res.result;
+    }
+    return null;
+  }
+
+  function scheduleSettleResample() {
+    renderCanvas();
+    syncBoundsInputs();
+    if (resampleTimer) window.clearTimeout(resampleTimer);
+    resampleTimer = window.setTimeout(() => {
+      resampleTimer = null;
+      runSample();
+    }, SETTLE_RESAMPLE_MS);
+  }
+
+  async function runTable() {
+    if (!tableHeadEl || !tableBodyEl) return;
+    const xStart = Number(tableStartInput?.value);
+    const xStep = Number(tableStepInput?.value);
+    const count = parseInt(tableCountInput?.value || "11", 10);
+
+    if (!Number.isFinite(xStart) || !Number.isFinite(xStep) || xStep === 0 || !Number.isInteger(count) || count < 1 || count > 200) {
+      if (tableErrorEl) {
+        tableErrorEl.textContent = "x start must be finite, step non-zero, and rows 1–200.";
+        tableErrorEl.classList.remove("hidden");
+      }
+      return;
+    }
+    if (tableErrorEl) {
+      tableErrorEl.textContent = "";
+      tableErrorEl.classList.add("hidden");
+    }
+
+    const res = await engineCall("graph.table", {
+      functions: toApiFunctions(),
+      xStart,
+      xStep,
+      count,
+      angleUnit,
+    });
+    if (res.ok !== "true" || !res.result) {
+      if (tableErrorEl) {
+        tableErrorEl.textContent = res.error?.message || "Table evaluation failed.";
+        tableErrorEl.classList.remove("hidden");
+      }
+      return;
+    }
+    lastTable = res.result;
+
+    const activeCols = res.result.columns
+      .map((col, idx) => ({ col, idx }))
+      .filter(({ col }) => col.enabled && col.expression.trim().length > 0 && !col.error);
+
+    if (activeCols.length === 0) {
+      tableHeadEl.replaceChildren();
+      tableBodyEl.replaceChildren(
+        el("tr", {}, [
+          el("td", { className: "graph-table-undef", text: t("graph.tableEmpty") }),
+        ])
+      );
+      return;
+    }
+
+    const headerCells = [
+      el("th", { attrs: { scope: "col" }, text: "x" }),
+      ...activeCols.map(({ col }) =>
+        el("th", { attrs: { scope: "col" }, text: col.id + "(x) = " + col.expression })
+      ),
+    ];
+    tableHeadEl.replaceChildren(el("tr", {}, headerCells));
+
+    const bodyRows = res.result.rows.map((row) => {
+      const cells = [
+        el("td", { className: "num-ltr", text: formatNum(row.x, 6) }),
+        ...activeCols.map(({ idx }) => {
+          const val = row.values[idx];
+          if (val === null || val === undefined || !Number.isFinite(val)) {
+            return el("td", { className: "graph-table-undef", text: "—" });
+          }
+          return el("td", { className: "num-ltr", text: formatNum(val, 6) });
+        }),
+      ];
+      return el("tr", {}, cells);
+    });
+    tableBodyEl.replaceChildren(...bodyRows);
+  }
+
+  function buildPlotHistoryPayload() {
+    const active = slots.filter((s) => s.enabled && s.expression.trim().length > 0 && !s.error);
+    if (active.length === 0) return null;
+    const exprText = active.map((s) => s.id + "(x)=" + s.expression.trim()).join("; ");
+    const rootCount = (lastSample?.curves || []).reduce((acc, c) => acc + (c.roots?.length || 0), 0);
+    const interCount = lastSample?.intersections?.length || 0;
+    const resText =
+      active.length +
+      " curve" +
+      (active.length === 1 ? "" : "s") +
+      " · " +
+      rootCount +
+      " root" +
+      (rootCount === 1 ? "" : "s") +
+      " · " +
+      interCount +
+      " intersection" +
+      (interCount === 1 ? "" : "s");
+    const traceLines = [
+      "Viewport: x in [" + formatTick(view.xMin) + ", " + formatTick(view.xMax) + "], y in [" + formatTick(view.yMin) + ", " + formatTick(view.yMax) + "] (" + angleUnit.toUpperCase() + ")",
+      ...active.map((s) => s.id + "(x) = " + s.expression.trim()),
+    ];
+    if (lastSample?.intersections?.length) {
+      traceLines.push(
+        "Intersections: " +
+          lastSample.intersections
+            .slice(0, 6)
+            .map((p) => "(" + formatNum(p.x, 4) + ", " + formatNum(p.y, 4) + ")")
+            .join(", ")
+      );
+    }
+    return {
+      tool: "graphing",
+      calculator: "graphing",
+      expression: exprText,
+      result: resText,
+      inputs: {
+        functions: slots.map((s) => ({ id: s.id, expression: s.expression, enabled: s.enabled, colorIdx: s.colorIdx })),
+        view: { ...view },
+        angleUnit,
+      },
+      ref: { traceLines },
+      surface,
+    };
+  }
+
+  async function saveCurrentPlot(savedBy = "manual") {
+    const payload = buildPlotHistoryPayload();
+    if (!payload) return;
+    if (savedBy === "auto") {
+      scheduleAutoSave("graphing:graphing", payload);
+    } else {
+      await recordHistory({ ...payload, savedBy: "manual" });
+    }
+  }
+
+  async function resampleAndTable(autoSave = false) {
+    await runSample();
+    await runTable();
+    if (autoSave) {
+      saveCurrentPlot("auto");
+    }
+  }
+
+  function zoomBy(factor, cx = (view.xMin + view.xMax) / 2, cy = (view.yMin + view.yMax) / 2) {
+    const xMin = cx + (view.xMin - cx) * factor;
+    const xMax = cx + (view.xMax - cx) * factor;
+    const yMin = cy + (view.yMin - cy) * factor;
+    const yMax = cy + (view.yMax - cy) * factor;
+    const xSpan = xMax - xMin;
+    const ySpan = yMax - yMin;
+    if (!Number.isFinite(xSpan) || !Number.isFinite(ySpan) || xSpan < 1e-6 || xSpan > 1e8 || ySpan < 1e-6 || ySpan > 1e8) {
+      return;
+    }
+    view = { xMin, xMax, yMin, yMax };
+    scheduleSettleResample();
+  }
+
+  function resetViewport() {
+    view = { xMin: -10, xMax: 10, yMin: -10, yMax: 10 };
+    syncBoundsInputs();
+    runSample();
+  }
+
+  function applyPreset(preset) {
+    angleUnit = preset.angleUnit || "rad";
+    syncAngleButtons();
+    view = {
+      xMin: preset.bounds[0],
+      xMax: preset.bounds[1],
+      yMin: preset.bounds[2],
+      yMax: preset.bounds[3],
+    };
+    slots = preset.functions.map((f, idx) => ({
+      id: "f" + (idx + 1),
+      colorIdx: idx % 6,
+      expression: f.expression,
+      enabled: f.enabled !== false,
+      error: null,
+    }));
+    nextSlotId = slots.length + 1;
+    traceActive = false;
+    lastTrace = null;
+    syncBoundsInputs();
+    renderFunctionList();
+    renderTraceReadout();
+    resampleAndTable(true);
+  }
+
+  function buildSvgExport() {
+    const w = 960;
+    const h = 540;
+    const pal = readGraphPalette();
+    const xStep = niceStep(view.xMax - view.xMin, 10);
+    const yStep = niceStep(view.yMax - view.yMin, 8);
+    const svgNs = ["http", "://www.w3.org/2000/svg"].join("");
+    const lines = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<svg xmlns="' + svgNs + '" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + " " + h + '">',
+      '  <rect width="100%" height="100%" fill="' + xmlEscape(pal.bg) + '"/>',
+    ];
+
+    const firstX = Math.ceil(view.xMin / xStep) * xStep;
+    for (let gx = firstX; gx <= view.xMax + xStep * 0.001; gx += xStep) {
+      const [px] = worldToPx(gx, 0, w, h);
+      lines.push(
+        '  <line x1="' + px.toFixed(1) + '" y1="0" x2="' + px.toFixed(1) + '" y2="' + h + '" stroke="' + xmlEscape(pal.gridMajor) + '" stroke-width="1"/>'
+      );
+    }
+    const firstY = Math.ceil(view.yMin / yStep) * yStep;
+    for (let gy = firstY; gy <= view.yMax + yStep * 0.001; gy += yStep) {
+      const [, py] = worldToPx(0, gy, w, h);
+      lines.push(
+        '  <line x1="0" y1="' + py.toFixed(1) + '" x2="' + w + '" y2="' + py.toFixed(1) + '" stroke="' + xmlEscape(pal.gridMajor) + '" stroke-width="1"/>'
+      );
+    }
+
+    if (view.yMin <= 0 && view.yMax >= 0) {
+      const [, py0] = worldToPx(0, 0, w, h);
+      lines.push(
+        '  <line x1="0" y1="' + py0.toFixed(1) + '" x2="' + w + '" y2="' + py0.toFixed(1) + '" stroke="' + xmlEscape(pal.axis) + '" stroke-width="1.5"/>'
+      );
+    }
+    if (view.xMin <= 0 && view.xMax >= 0) {
+      const [px0] = worldToPx(0, 0, w, h);
+      lines.push(
+        '  <line x1="' + px0.toFixed(1) + '" y1="0" x2="' + px0.toFixed(1) + '" y2="' + h + '" stroke="' + xmlEscape(pal.axis) + '" stroke-width="1.5"/>'
+      );
+    }
+
+    for (const curve of lastSample?.curves || []) {
+      if (!curve.enabled || curve.error) continue;
+      const color = pal.curves[getColorIdxForId(curve.id) % pal.curves.length];
+      for (const seg of curve.segments || []) {
+        if (seg.length < 2) continue;
+        const pts = seg
+          .map(([wx, wy]) => {
+            const [px, py] = worldToPx(wx, wy, w, h);
+            return px.toFixed(2) + "," + py.toFixed(2);
+          })
+          .join(" ");
+        lines.push(
+          '  <polyline fill="none" stroke="' + xmlEscape(color) + '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="' + pts + '"/>'
+        );
+      }
+    }
+
+    // Legend watermark
+    let ly = 22;
+    for (const slot of slots) {
+      if (!slot.enabled || !slot.expression.trim() || slot.error) continue;
+      const color = pal.curves[slot.colorIdx % pal.curves.length];
+      lines.push(
+        '  <text x="16" y="' + ly + '" fill="' + xmlEscape(color) + '" font-family="monospace" font-size="13">' + xmlEscape(slot.id + "(x) = " + slot.expression.trim()) + "</text>"
+      );
+      ly += 18;
+    }
+
+    lines.push("</svg>\n");
+    return lines.join("\n");
+  }
+
+  function exportPng() {
+    if (!canvas) return;
+    renderCanvas();
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (typeof canvas.toBlob === "function") {
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const a = el("a", {
+          href: url,
+          className: "sr-only",
+          attrs: { download: "portable-calculator-graph-" + stamp + ".png" },
+        });
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }, "image/png");
+    }
+  }
+
+  // Render presets in both toolbar & left notebook rail
+  function renderPresets() {
+    if (presetsBar) {
+      const lbl = presetsBar.querySelector(".graph-presets-label");
+      const btns = PRESETS.map((p) => {
+        const b = el("button", {
+          type: "button",
+          className: "graph-preset-btn num-ltr",
+          text: p.label,
+          dataset: { graphPreset: p.id },
+        });
+        b.addEventListener("click", () => applyPreset(p));
+        return b;
+      });
+      presetsBar.replaceChildren(...(lbl ? [lbl] : []), ...btns);
+    }
+    if (railPresetsList) {
+      const railBtns = PRESETS.map((p) => {
+        const b = el("button", {
+          type: "button",
+          className: "rail-preset-btn num-ltr",
+          text: p.label,
+          dataset: { graphPreset: p.id },
+        });
+        b.addEventListener("click", () => applyPreset(p));
+        return b;
+      });
+      railPresetsList.replaceChildren(...railBtns);
+    }
+  }
+
+  // Wire toolbar buttons
+  for (const btn of angleBtns) {
+    btn.addEventListener("click", () => {
+      angleUnit = btn.dataset.graphAngle || "rad";
+      syncAngleButtons();
+      resampleAndTable(false);
+    });
+  }
+
+  byId("graphZoomInBtn")?.addEventListener("click", () => zoomBy(0.7));
+  byId("graphZoomOutBtn")?.addEventListener("click", () => zoomBy(1 / 0.7));
+  byId("graphResetViewBtn")?.addEventListener("click", resetViewport);
+  byId("graphExportSvgBtn")?.addEventListener("click", () => {
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadTextFile("portable-calculator-graph-" + stamp + ".svg", buildSvgExport(), "image/svg+xml;charset=utf-8");
+  });
+  byId("graphExportPngBtn")?.addEventListener("click", exportPng);
+  byId("graphSaveHistoryBtn")?.addEventListener("click", () => saveCurrentPlot("manual"));
+
+  addFnBtn?.addEventListener("click", () => {
+    if (slots.length >= MAX_FUNCTIONS) return;
+    const usedColors = new Set(slots.map((s) => s.colorIdx));
+    let colorIdx = 0;
+    for (let i = 0; i < MAX_FUNCTIONS; i++) {
+      if (!usedColors.has(i)) {
+        colorIdx = i;
+        break;
+      }
+    }
+    const id = "f" + nextSlotId++;
+    slots.push({ id, colorIdx, expression: "", enabled: true, error: null });
+    renderFunctionList();
+    byId("graphExpr-" + id)?.focus();
+  });
+
+  applyBoundsBtn?.addEventListener("click", () => {
+    const xMin = Number(xMinInput?.value);
+    const xMax = Number(xMaxInput?.value);
+    const yMin = Number(yMinInput?.value);
+    const yMax = Number(yMaxInput?.value);
+    if (!Number.isFinite(xMin) || !Number.isFinite(xMax) || !Number.isFinite(yMin) || !Number.isFinite(yMax) || xMin >= xMax || yMin >= yMax) {
+      if (boundsErrorEl) {
+        boundsErrorEl.textContent = t("graph.errorInvalidBounds");
+        boundsErrorEl.classList.remove("hidden");
+      }
+      return;
+    }
+    if (boundsErrorEl) {
+      boundsErrorEl.textContent = "";
+      boundsErrorEl.classList.add("hidden");
+    }
+    view = { xMin, xMax, yMin, yMax };
+    syncBoundsInputs();
+    runSample();
+  });
+
+  tableUpdateBtn?.addEventListener("click", () => runTable());
+  tableCopyCsvBtn?.addEventListener("click", () => {
+    if (!lastTable || !Array.isArray(lastTable.rows)) return;
+    const activeCols = lastTable.columns
+      .map((col, idx) => ({ col, idx }))
+      .filter(({ col }) => col.enabled && col.expression.trim().length > 0 && !col.error);
+    if (activeCols.length === 0) return;
+    const header = ["x", ...activeCols.map(({ col }) => col.id + "(x)=" + col.expression.trim())];
+    const lines = [escapeCsvRow(header)];
+    for (const row of lastTable.rows) {
+      lines.push(
+        escapeCsvRow([
+          String(row.x),
+          ...activeCols.map(({ idx }) => (row.values[idx] === null ? "" : String(row.values[idx]))),
+        ])
+      );
+    }
+    copyToClipboard(lines.join("\r\n") + "\r\n", tableCopyCsvBtn, t("graph.tableCopyCsv"), t("action.copied"));
+  });
+
+  // Canvas pointer pan, pinch zoom, wheel zoom, hover/click trace, and keyboard trace
+  if (canvas) {
+    canvas.addEventListener(
+      "wheel",
+      (ev) => {
+        ev.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        const [wx, wy] = pxToWorld(ev.clientX - rect.left, ev.clientY - rect.top, rect.width, rect.height);
+        const factor = ev.deltaY > 0 ? 1.15 : 1 / 1.15;
+        zoomBy(factor, wx, wy);
+      },
+      { passive: false }
+    );
+
+    canvas.addEventListener("pointerdown", (ev) => {
+      canvas.setPointerCapture?.(ev.pointerId);
+      activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+
+      if (activePointers.size === 2) {
+        const pts = [...activePointers.values()];
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        const rect = canvas.getBoundingClientRect();
+        const midX = (pts[0].x + pts[1].x) / 2 - rect.left;
+        const midY = (pts[0].y + pts[1].y) / 2 - rect.top;
+        pinchStart = {
+          dist: Math.max(10, dist),
+          view: { ...view },
+          center: pxToWorld(midX, midY, rect.width, rect.height),
+        };
+        isDragging = false;
+        return;
+      }
+
+      isDragging = true;
+      dragStart = {
+        clientX: ev.clientX,
+        clientY: ev.clientY,
+        moved: false,
+        view: { ...view },
+      };
+    });
+
+    canvas.addEventListener("pointermove", (ev) => {
+      if (activePointers.has(ev.pointerId)) {
+        activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      }
+      const rect = canvas.getBoundingClientRect();
+      if (activePointers.size === 2 && pinchStart) {
+        const pts = [...activePointers.values()];
+        const dist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        const scale = pinchStart.dist / dist;
+        const [cx, cy] = pinchStart.center;
+        view = {
+          xMin: cx + (pinchStart.view.xMin - cx) * scale,
+          xMax: cx + (pinchStart.view.xMax - cx) * scale,
+          yMin: cy + (pinchStart.view.yMin - cy) * scale,
+          yMax: cy + (pinchStart.view.yMax - cy) * scale,
+        };
+        scheduleSettleResample();
+        return;
+      }
+
+      if (isDragging && dragStart) {
+        const dxPx = ev.clientX - dragStart.clientX;
+        const dyPx = ev.clientY - dragStart.clientY;
+        if (Math.hypot(dxPx, dyPx) > 3) {
+          dragStart.moved = true;
+        }
+        if (dragStart.moved) {
+          const dxWorld = (dxPx / Math.max(1, rect.width)) * (dragStart.view.xMax - dragStart.view.xMin);
+          const dyWorld = (dyPx / Math.max(1, rect.height)) * (dragStart.view.yMax - dragStart.view.yMin);
+          view = {
+            xMin: dragStart.view.xMin - dxWorld,
+            xMax: dragStart.view.xMax - dxWorld,
+            yMin: dragStart.view.yMin + dyWorld,
+            yMax: dragStart.view.yMax + dyWorld,
+          };
+          scheduleSettleResample();
+          return;
+        }
+      }
+
+      if (ev.pointerType === "mouse") {
+        const [wx] = pxToWorld(ev.clientX - rect.left, ev.clientY - rect.top, rect.width, rect.height);
+        scheduleTrace(wx);
+      }
+    });
+
+    const endPointer = (ev) => {
+      activePointers.delete(ev.pointerId);
+      if (activePointers.size < 2) {
+        pinchStart = null;
+      }
+      if (isDragging && dragStart && !dragStart.moved) {
+        const rect = canvas.getBoundingClientRect();
+        const [wx] = pxToWorld(ev.clientX - rect.left, ev.clientY - rect.top, rect.width, rect.height);
+        traceActive = true;
+        traceX = wx;
+        runTrace(wx);
+      }
+      isDragging = false;
+      dragStart = null;
+    };
+    canvas.addEventListener("pointerup", endPointer);
+    canvas.addEventListener("pointercancel", endPointer);
+
+    canvas.addEventListener("keydown", (ev) => {
+      const span = view.xMax - view.xMin;
+      const step = span / (ev.shiftKey ? 240 : 60);
+      if (ev.key === "ArrowLeft") {
+        ev.preventDefault();
+        const nextX = traceActive ? traceX - step : (view.xMin + view.xMax) / 2 - step;
+        traceActive = true;
+        traceX = Math.max(view.xMin, Math.min(view.xMax, nextX));
+        runTrace(traceX);
+      } else if (ev.key === "ArrowRight") {
+        ev.preventDefault();
+        const nextX = traceActive ? traceX + step : (view.xMin + view.xMax) / 2 + step;
+        traceActive = true;
+        traceX = Math.max(view.xMin, Math.min(view.xMax, nextX));
+        runTrace(traceX);
+      } else if (ev.key === "+" || ev.key === "=") {
+        ev.preventDefault();
+        zoomBy(0.75);
+      } else if (ev.key === "-") {
+        ev.preventDefault();
+        zoomBy(1 / 0.75);
+      } else if (ev.key === "0") {
+        ev.preventDefault();
+        resetViewport();
+      }
+    });
+  }
+
+  window.addEventListener("resize", () => {
+    if (canvas && canvas.getBoundingClientRect().width > 0) {
+      renderCanvas();
+    }
+  });
+
+  // Initial setup
+  renderPresets();
+  syncAngleButtons();
+  syncBoundsInputs();
+  renderFunctionList();
+  renderTraceReadout();
+
+  return {
+    onActivated: () => {
+      renderCanvas();
+      resampleAndTable(false);
+    },
+    clearAll: () => {
+      angleUnit = "rad";
+      view = { xMin: -10, xMax: 10, yMin: -6, yMax: 6 };
+      slots = [
+        { id: "f1", colorIdx: 0, expression: "sin(x)", enabled: true, error: null },
+        { id: "f2", colorIdx: 1, expression: "x^2 / 4 - 2", enabled: true, error: null },
+      ];
+      nextSlotId = 3;
+      traceActive = false;
+      lastTrace = null;
+      syncAngleButtons();
+      syncBoundsInputs();
+      renderFunctionList();
+      renderTraceReadout();
+      resampleAndTable(false);
+    },
+    restoreEntry: async (entry) => {
+      const inp = entry?.inputs;
+      if (inp && Array.isArray(inp.functions) && inp.functions.length > 0) {
+        slots = inp.functions.slice(0, MAX_FUNCTIONS).map((f, idx) => ({
+          id: String(f.id || "f" + (idx + 1)),
+          colorIdx: typeof f.colorIdx === "number" ? f.colorIdx : idx % 6,
+          expression: String(f.expression || ""),
+          enabled: f.enabled !== false,
+          error: null,
+        }));
+        nextSlotId = slots.length + 1;
+        if (inp.view && Number.isFinite(inp.view.xMin) && Number.isFinite(inp.view.xMax)) {
+          view = { ...inp.view };
+        }
+        if (inp.angleUnit) angleUnit = inp.angleUnit;
+        syncAngleButtons();
+        syncBoundsInputs();
+        renderFunctionList();
+        await resampleAndTable(false);
+      }
+      return "card-graph-plot";
+    },
+  };
+}

@@ -11,6 +11,7 @@ const PURE_CRATES = [
   "crates/calc-num",
   "crates/calc-core",
   "crates/units-core",
+  "crates/graph-core",
   "crates/date-core",
   "crates/percent-core",
   "crates/pcalc-api",

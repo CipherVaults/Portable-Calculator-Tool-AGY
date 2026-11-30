@@ -48,6 +48,18 @@
   --mark-urgent: #FF8A9E;
   --mark-general: #B6C2D9;
 
+  /* 6 WCAG AA-Safe Graphing Curve Colors (each >= 4.5:1 on all dark surfaces) */
+  --graph-curve-1: #E9A715;
+  --graph-curve-2: #6FC8F2;
+  --graph-curve-3: #94C59A;
+  --graph-curve-4: #C5A3FF;
+  --graph-curve-5: #FF8A9E;
+  --graph-curve-6: #F5B971;
+  --graph-grid-minor: #191d28;
+  --graph-grid-major: #252b3a;
+  --graph-axis: #7a869f;
+  --graph-crosshair: #cbd5e6;
+
   /* Borders */
   --border-subtle: #1e222d;
   --border-default: #2a2d35;
