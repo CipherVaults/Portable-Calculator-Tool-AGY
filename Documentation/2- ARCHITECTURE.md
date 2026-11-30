@@ -1,9 +1,18 @@
 # 2. Architecture — Portable Calculator Tool (Antigravity Edition)
 
 **App Identifier:** `com.portablecalculator.tool`
-**App Version:** `1.1.0` (decoupled from engine crate versions; M4-B bumps to `1.2.0` with UI & mini pop-out)
-**Engine Crates:** `date-core` `1.0.0`, `percent-core` `2.3.0`, `calc-num` `1.0.0`, `calc-core` `1.0.0`
-**Last updated:** 2026-11-29
+**App version** · 1.6.0 candidate. The engine crates date-core, calc-num, calc-core, units-core and graph-core report 1.0.0. Percent-core reports 2.3.0.
+**Last updated** · 2026-11-30
+
+## Current desktop and web architecture
+
+The 43 operations in `pcalc-api` serve both Tauri IPC and the WASM worker. About reads `meta.versions` from the active runtime. The two About links are user-activated destinations. Desktop opens the selected fixed destination with the OS browser handler.
+
+Main and each numbered Mini run the same tool modules. A desktop reservation covers the interval between choosing a label and finishing WebView construction. Web Locks coordinate named pop-outs in the same browser origin. The launching surface reads the saved default mode. Switching modes inside a window affects its own workspace.
+
+Advanced History entries add an optional `casioState` object. Version 1 carries the active sub-mode, settings, operation inputs, display result and steps within a 48 KiB UTF-8 budget. The enclosing single-entry operation retains its 64 KiB cap. Existing rows use their original restoration path. Native writes use DocStore compare-and-save. Browser writes update individual rows and enforce retention caps in an IndexedDB transaction. BroadcastChannel notifies open surfaces after a successful write.
+
+The following sections preserve the milestone architecture and the governing UI contract.
 
 ## 1. Layered Workspace Topology
 

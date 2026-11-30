@@ -3,7 +3,7 @@
 // against served target/web/, verifying zero console/page errors, zero horizontal overflow,
 // Countdown mini calendar above the fold at 1280x800, Standard/Scientific/Mini views,
 // tool-scoped History + Notes, Shortcuts Modal, and phone responsive views.
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startStaticServer } from "./serve-web.mjs";
@@ -22,6 +22,38 @@ async function saveShot(page, name) {
   const outPath = join(OUT_QA, name);
   writeFileSync(outPath, Buffer.from(b64, "base64"));
   return outPath;
+}
+
+async function checkLocalizedViews(page, url) {
+  const locales = ["en", "ar", "de", "es", "fr", "it", "ja", "ko", "pt-BR", "ru", "tr", "zh-Hans"];
+  for (const lang of locales) {
+    const catalog = JSON.parse(readFileSync(join(ROOT, "web", "i18n", lang + ".json"), "utf8"));
+    for (const theme of ["terminal", "daylight", "retro"]) {
+      await page.goto(`${url}/index.html?theme=${theme}&lang=${lang}&digits=arabic-indic&view=date`);
+      await page.waitFor('document.documentElement.dataset.engineReady === "true" && cdCalWeekdays.children.length === 7');
+      const wrong = await page.evaluate(`(async () => {
+        const root = document.documentElement;
+        if (root.lang !== ${JSON.stringify(lang)} || root.dataset.theme !== ${JSON.stringify(theme)}) return "launch";
+        if (![...cdCalWeekdays.children].every(el => ${JSON.stringify(catalog["cal.shortWeekdays"].split("|"))}.includes(el.textContent))) return "weekdays";
+        cdDetailsBtn.click();
+        if (cdDetails.hidden || cdDetailsBtn.getAttribute("aria-expanded") !== "true") return "show details";
+        cdDetailsBtn.click();
+        if (!cdDetails.hidden) return "hide details";
+        for (const id of ["Standard", "Scientific", "Programmer", "Units", "Date", "Percent"]) {
+          document.getElementById("tab" + id + "Btn").click();
+          await new Promise(requestAnimationFrame);
+          if (!document.getElementById("tool-" + id.toLowerCase()).getBoundingClientRect().height || root.scrollWidth > innerWidth) return id;
+        }
+        aboutBtn.click();
+        if (aboutModal.classList.contains("hidden") || aboutEngines.children.length !== 6 ||
+            !aboutVersionPill.textContent.includes("WASM") || aboutRepository.textContent !== ${JSON.stringify(catalog["modal.about.repository"])}) return "About";
+        closeAboutBtn.click();
+        return "";
+      })()`);
+      assert(!wrong, `${lang}/${theme}: ${wrong}`);
+    }
+  }
+  console.log("visual-qa: 216 phone mode/locale/theme combinations, calendar headings, Countdown disclosure and localized About checked.");
 }
 
 async function main() {
@@ -75,6 +107,11 @@ async function main() {
       cdLayout.calTop < 800 && cdLayout.calBottom <= 800,
       `Countdown mini calendar must be visible above the fold at 1280x800 (top=${cdLayout.calTop}, bottom=${cdLayout.calBottom})`
     );
+    assert(await page.evaluate(`(() => {
+      const title = document.querySelector(".header-brand").getBoundingClientRect();
+      const tabs = document.querySelector(".header-controls .tool-tabs").getBoundingClientRect();
+      return tabs.top < title.bottom && document.querySelectorAll(".header-controls .tool-tab").length === 6;
+    })()`), "Six English tool tabs should share the brand row at 1280px");
     captured.push(await saveShot(page, "desktop-date-countdown-1280x800.png"));
 
     // 2. desktop-date-diff-1280x800.png
@@ -108,12 +145,19 @@ async function main() {
     await page.evaluate(`(() => {
       document.getElementById("tabScientificBtn").click();
       const inp = document.getElementById("sciExprInput");
-      inp.value = "sin(30) + cos(90) + tan(45) + sqrt(2)";
+      inp.value = "sqrt(8)/3 + 2^3";
       inp.dispatchEvent(new Event("input", { bubbles: true }));
       document.getElementById("sciEvalBtn").click();
       window.scrollTo(0, 0);
     })()`);
-    await page.waitFor(`document.getElementById("sciDisplay").textContent.includes("2.91421356")`);
+    await page.waitFor(`document.getElementById("sciDisplay").textContent.includes("8.942809")`);
+    await page.evaluate('document.getElementById("sciExactToggle").click()');
+    await page.waitFor(`(() => {
+      const exact = document.getElementById("sciExactDisplay");
+      const fraction = exact.querySelector(".book-fraction");
+      return !exact.hidden && exact.textContent.startsWith("8 + ") &&
+        fraction?.firstElementChild?.textContent === "2 × √2" && fraction?.lastElementChild?.textContent === "3";
+    })()`);
     captured.push(await saveShot(page, "desktop-scientific-1280x800.png"));
 
     // 4b. desktop-programmer-1280x800.png (DWORD 0xDEAD BEEF + bit toggle + carry + Live Formula)
@@ -154,14 +198,37 @@ async function main() {
 
     // 4d. desktop-graphing-1280x800.png (Multi-curve Graphing workspace + roots, intersections & active trace)
     await page.evaluate(`(() => {
-      document.getElementById("tabGraphingBtn").click();
+      document.getElementById("tabScientificBtn").click();
+      document.getElementById("sciSoft2").click();
       window.scrollTo(0, 0);
     })()`);
     await page.waitFor(`document.querySelectorAll("#graphFeaturesRow .graph-feature-chip").length >= 2 && document.querySelectorAll("#graphTableBody tr").length === 11`);
     await page.evaluate(`document.querySelector("#graphFeaturesRow .graph-feature-chip.is-intersection")?.click()`);
     await page.waitFor(`document.getElementById("graphTraceReadout").textContent.includes("dy/dx=")`);
     await new Promise((r) => setTimeout(r, 180));
+    await page.evaluate("document.querySelector('[data-solve=integral]').click()");
+    await page.waitFor('document.getElementById("graphSolveResult").textContent.includes("∫ =")');
     captured.push(await saveShot(page, "desktop-graphing-1280x800.png"));
+
+    // Capture the table and each solver with a real result on the display.
+    await page.evaluate('document.getElementById("sciSoft3").click()');
+    await page.waitFor('document.getElementById("graphTableHead").textContent.includes("dY1/dx")');
+    captured.push(await saveShot(page, "desktop-scientific-table-1280x800.png"));
+    for (const [softkey, panel, action, expected] of [
+      [4, "equation", "quadratic", ".book-results"],
+      [5, "matrix", "inverse", ".book-matrix"],
+      [6, "stat", "summary", ".book-stats"],
+    ]) {
+      await page.evaluate(`(() => {
+        document.getElementById("sciSoft" + ${softkey}).click();
+        const action = document.getElementById("sci-" + "${panel}" + "-action");
+        action.value = "${action}";
+        action.dispatchEvent(new Event("change", { bubbles:true }));
+        document.getElementById("sci-" + "${panel}" + "-submit").click();
+      })()`);
+      await page.waitFor(`Boolean(document.querySelector("#sciWorkResult ${expected}"))`);
+      captured.push(await saveShot(page, `desktop-scientific-${panel}-1280x800.png`));
+    }
 
     // 5. desktop-percent-change-1280x800.png
     await page.evaluate(`(() => {
@@ -272,7 +339,8 @@ async function main() {
 
     // 9d. phone-graphing-390x844.png
     await page.evaluate(`(() => {
-      document.getElementById("tabGraphingBtn").click();
+      document.getElementById("tabScientificBtn").click();
+      document.getElementById("sciSoft2").click();
       window.scrollTo(0, 0);
     })()`);
     await new Promise((r) => setTimeout(r, 180));
@@ -403,6 +471,7 @@ async function main() {
     assert(await m7Page.evaluate(`document.documentElement.scrollWidth <= window.innerWidth`), "Overflow on phone-japanese-390x844");
     captured.push(await saveShot(m7Page, "phone-japanese-390x844.png"));
 
+    await checkLocalizedViews(m7Page, server.url);
     assert(m7Page.getErrors().length === 0, `M7 Visual QA console/page errors:\n${m7Page.getErrors().join("\n")}`);
     await m7Page.close();
 

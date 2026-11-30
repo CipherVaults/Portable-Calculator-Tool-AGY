@@ -96,3 +96,112 @@
   - Added pure-Rust `crates/calc-core` (`1.0.0`, `#![forbid(unsafe_code)]`, 0 panicking calls in `src/`): Standard state machine (Windows `%` semantics, immediate execution, repeat `=`, `1/x`, `x²`, `√x`, `±`, `CE`, `C`, `⌫`, 20-slot memory, live expression & trace steps) and Scientific recursive-descent evaluator + keypad reducer (full precedence, implicit multiplication, right-associative `^`, `Deg`/`Rad`/`Grad`, bounded depth 64 / token cap 1024 / byte cap 4096, `Ans`, 20-slot memory, structured `steps` and byte-span errors).
   - Wired 5 closed ops into `crates/pcalc-api` (`calc.standard.press`, `calc.standard.eval`, `calc.scientific.eval`, `calc.scientific.press`, `calc.memory` — 29 total ops, all `CAP_ENGINE` = 64 KiB, `#[serde(deny_unknown_fields)]`, `meta.versions` reports `calcNum` & `calcCore`).
   - Added independent 60+ digit Python `decimal` oracle (`scripts/check-calc-oracle.py`, 729 checks), expanded `scripts/check-wasm.mjs` with 42 `calc.*` goldens × 3 TZs + 50,000 seeded random `calc.*` requests (250,000 total random requests) + 5 new `cap`/`cap+1` pairs, updated `scripts/check-unsafe.mjs`, `scripts/check-versions.mjs`, and `.github/workflows/ci.yml`.
+
+---
+
+## E-06 — 2026-11-30 — v1.6.0 Scientific, Mini and Countdown candidate
+
+Development started on `dev` at `85b36adafd19da0eb9a3af8128ebc90371adc2be`. The engine and independent oracle are in `01a888d69ad4139bb7961d7ea54527d1aabb8bb7`. The tested implementation, including the desktop driver, browser code, locales, packaging and CI, is `ecffb620cc2834e38443ce91f93e4f296f0577b6`. Its successor adds the documentation and the screenshots copied from these runs. The checks covered the integrated source on Windows with Rust 1.99.1, Node 24.14.0 and Python 3.14.3.
+
+### Build identity
+
+| Artifact | Verified output |
+|---|---|
+| Engine | 1,097,017 bytes, ABI 1, four exports, 64 MiB maximum memory. SHA-256 `cd0d542786facf481a85bbc1e01800922b627445f0908f03cf633be20f16c2cc`. |
+| Offline web | 51 PWA assets, cache `pcalc-57a9f4251f9a`, single-file HTML 2,464,833 bytes. |
+| Windows | Release executable 12,217,856 bytes. SHA-256 `9b4af1f04d81b1677b873805a0b58405d85ef82efe5302e4543238a270d1c814`. |
+
+### Local verification
+
+All 21 commands exited 0. Native and WASM comparisons below cover the full serialized response, including structured errors.
+
+| Command | Observed result |
+|---|---|
+| `cargo fmt --all -- --check` | Clean. |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings` | Passed on Windows. |
+| `cargo clippy -p date-core -p percent-core -p calc-num -p calc-core -p units-core -p graph-core -p pcalc-api -p pcalc-wasm --target wasm32-unknown-unknown --locked -- -D warnings` | Passed for all eight packages. |
+| `cargo test --workspace --locked` | 177 passed, zero failed. |
+| `cargo run -p date-core --example gen_golden --locked -- --check` | 13,965 cases, 22,063,565 bytes matched the inherited fixture. |
+| `node scripts/build-wasm.mjs --check-twice` | Two clean builds produced the engine hash above, within the 1.5 MB limit. |
+| `node scripts/build-web.mjs` | Packaged the PWA and self-contained HTML and regenerated the static catalogs. |
+| `node scripts/check-wasm.mjs` | 24,691 goldens in each of UTC, New York and Cairo. All 275,000 seeded requests, 28 byte-cap pairs, six malformed-input cases and eight last-bit cases matched. |
+| `python scripts/check-calc-oracle.py` | 729 checks against an independent 60+ digit decimal oracle. |
+| `node scripts/check-prog-units-oracle.mjs` | 423 integer operations and 524 unit checks. |
+| `node scripts/check-graph-oracle.mjs` | 68 analytic and parity checks. Four-curve sampling medians were 3.87 ms in WASM and 2.45 ms over native IPC. |
+| `node scripts/check-casio-oracle.mjs` | 550 analytic and rejection cases across exact forms, calculus, complex arithmetic, equations, matrices, vectors, statistics, distributions and projected graphs. All native and WASM responses matched byte for byte. |
+| `node scripts/check-web.mjs` | 26 JS and six CSS files. All 291 contrast pairs passed. Terminal minimum 5.36:1, Daylight 5.09:1, Retro 5.02:1. DOM sinks, style writes, keyframes and external URL checks passed. |
+| `node scripts/check-i18n.mjs` | All 12 locales matched on 489 shared keys and four plural groups. Checked 433 UI keys, static catalog sync, zero runtime fetch and zero Intl use. |
+| `node scripts/check-unsafe.mjs` | Enforced pure-crate safety, panic restrictions, graph libm usage, four WASM ABI exports, empty permissions for Main and Mini, and desktop CSP. |
+| `node scripts/check-unicode.mjs` | Passed forbidden-code-point and line-ending checks, including the Windows QA script. |
+| `node scripts/check-versions.mjs` | App 1.6.0 across Tauri config and four crates. Percent engine 2.3.0, other calculation engines 1.0.0. |
+| `node scripts/browser-boot.mjs` | Worker/WASM, single-file HTML, restrictive CSP, real Mini popup, six Scientific panels and no-WASM fallback passed. Zero raw keys on the CSP check, zero console/page errors and zero horizontal overflow at 360, 390, 440 and 1280 CSS px. |
+| `node scripts/safety-eval.mjs` | Four mutation proofs, CSV defense, recovery, note guard and two-store Undo passed. With 2,200 rows and 4× CPU throttling, the frozen run measured 55.3 ms median and 59.0 ms maximum. The enforced limit is 100 ms. The median exceeded the 50 ms target. An earlier run measured 41.7 ms median and 62.4 ms maximum. |
+| `node scripts/visual-qa.mjs` | 30 browser captures. Countdown's calendar occupied y=290–538 at 1280×800. Zero page/console errors and zero horizontal overflow. |
+| `powershell -ExecutionPolicy Bypass -File scripts/desktop-visual-qa.ps1` | Built the release executable, verified its 1.6.0 smoke result and captured 11 native windows through PrintWindow. Main and Mini passed focus, shortcut, pin state, concurrent writes, import, clear and Undo checks against their shared native store. |
+
+### Observations for review
+
+The Windows run exposed a lost-history race, insufficient contrast in the pinned state, and a stale formula after selecting a graph preset. The final native run checks each behavior. F2 displays the curve x² − 4 and shades its integral from 0 to 2, reporting −5.33333333333. The Chromium smoke process emitted Windows diagnostic 1412 during window-class teardown. Its exit code, application smoke result and subsequent 11 WebView checks all passed.
+
+An early double-build spanned a change to derivative handling. The accepted comparison used the frozen source for both builds. The numerical calculus, graph and probability routines use deterministic binary64. The algebra and Run-Mat engines use 34-significant-digit decimal arithmetic. S⇔D uses a symbolic result when the exact evaluator can establish it.
+
+All [41 original PNGs](../qa/v1.6.0/) matched the local capture files by SHA-256. The four primary native views are [Countdown](../qa/v1.6.0/desktop-exe-date.png), [Run-Mat](../qa/v1.6.0/desktop-exe-scientific.png), [Graph](../qa/v1.6.0/desktop-exe-graphing.png) and [Mini](../qa/v1.6.0/desktop-exe-mini.png). The coordinator owns independent visual acceptance and promotion after reviewing CI on the pushed revision.
+
+## E-07 · v1.6.0 Pass 2
+
+30 November 2026. Pass 1 base `7203f80d4b20f7248fec44c9a4075a7ba8ffa215`. The frozen product tree is in `f5d1b80ad75505cab25b8ecf83d20c7dca6033f7`. The final QA scripts are in `560eb9874bde100ee61782da82a4472a8d97b2e4`. The checks ran on the local Windows working tree that produced these revisions. The native capture was repeated with the final harness and the same executable.
+
+| Local gate | Result |
+|---|---|
+| `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` | Passed. |
+| `cargo clippy -p calc-num -p calc-core -p date-core -p percent-core -p units-core -p graph-core -p pcalc-api -p pcalc-wasm --target wasm32-unknown-unknown --locked -- -D warnings` | Passed. |
+| `cargo test --workspace --locked` | 180 passed, 0 failed. Includes independent native store reopening, Casio bounds, numeral preference migration and the Mini allocator boundary. |
+| `cargo run -p date-core --example gen_golden --locked -- --check` | 13,965 cases and 22,063,565 bytes matched the fixture. |
+| `node scripts/build-wasm.mjs --check-twice` | Two byte-identical builds. 1,110,693 bytes against the 1,500,000-byte ceiling. SHA-256 `d7e7507f218f509055d32293ce2b72522d31244206acd9c3e121298a9a48b2b8`. |
+| `node scripts/build-web.mjs` | 54 served assets, cache `pcalc-69b44b318097`, 2,566,041-byte standalone HTML. The 12 static catalogs were regenerated. |
+| `node scripts/check-wasm.mjs` | 24,691 goldens in each of three time zones, 275,000 seeded requests, 28 cap boundary pairs, 6 malformed input cases and 8 float round-trip checks passed. |
+| `python scripts/check-calc-oracle.py`, `node scripts/check-prog-units-oracle.mjs` | 729 decimal, 423 Programmer and 524 unit checks passed. |
+| `node scripts/check-graph-oracle.mjs`, `node scripts/check-casio-oracle.mjs` | 68 graph checks and 550 Casio cases passed. Four-curve graph medians were 3.65 ms on WASM and 2.43 ms through the native bridge. |
+| `node scripts/check-web.mjs`, `node scripts/check-i18n.mjs` | All 291 audited contrast pairs met 4.5:1. Theme minima were 5.36:1 Terminal, 5.09:1 Daylight and 5.02:1 Retro. 526 shared keys and four plural groups passed across 12 locales. The two About links passed the offline resource check. |
+| `node scripts/check-unsafe.mjs`, `node scripts/check-unicode.mjs`, `node scripts/check-versions.mjs` | Passed. Desktop capabilities have empty permissions. About reads the active application and six actual engine versions. |
+| `python scripts/generate-icons.py --check` | Decoded and compared the 1024px master, 17 native PNGs, seven ICO frames, seven ICNS chunks and the two built PWA icons. The native harness additionally compared the icon obtained from each captured window with the project artwork. |
+| `node scripts/browser-boot.mjs` | Served PWA, strict desktop CSP, standalone file, no-WASM recovery, multi-Mini launch, cross-window replay and slot reuse passed. The final CDP helper also rejects pending requests when a closing target disconnects. |
+| `node scripts/safety-eval.mjs` | Full suite passed, including concurrent imports of 200 rich rows, pinned-row retention, JSON/CSV output, filtered clear and linked-note Undo. The five samples are recorded below. |
+| `node scripts/visual-qa.mjs` | 30 captures. The six tools opened at phone width in all 36 language/theme combinations. Countdown calendar bounds were y=290–538 at 1280 × 800. The suite reported zero page errors and zero horizontal overflow. |
+| `powershell -ExecutionPolicy Bypass -File scripts/desktop-visual-qa.ps1` | Release build, native smoke, 13 captures, multi-Mini creation, shared history, pin, closure and slot reuse passed. A second run with `-SkipBuild` confirmed the final harness, closed the owned HWNDs and found zero surviving WebView2 processes in the isolated profiles. Executable SHA-256 `28167944721c85614734e20a88b36dba41ca9fb7c955b88864e6c102085851c1`. |
+
+**History timing.** Under 4× CPU throttling, the benchmark seeded 2,200 rows and recorded five writes. Internal record-to-DOM times were 36.6, 37.7, 32.1, 8.3 and 40.0 ms. Median 36.6 ms, down from Pass 1's 55.3 ms. The outer click-to-observed-count times were 84.4, 66.0, 34.4, 64.6 and 109.0 ms, with a median of 66.0 ms. The benchmark asserts internal median <50 ms and maximum <100 ms. A preliminary build had a 20.6 ms internal median.
+
+**Review boundaries.** The native allocator test fills all 50 slots with alternating live and in-flight reservations, verifies refusal, then reuses a closed slot. Separate tests drive actual native windows. The browser harness exercises independent launchers, nested Full App navigation, and two real Minis with 48 occupied Web Locks for the refusal case. Advanced Mini was exercised at 440 × 680 in the six soft-key panels for all 12 locales and three themes. The Windows hardware key was left configured as found.
+
+**50 live browser Minis.** A separate served Chromium run opened 50 actual Basic Mini windows through the UI. All 50 reached engine-ready state under their expected names. The 51st click displayed the refusal and the count stayed at 50. Ctrl+W closed slot 25. The next click created a new target named `pcalc-mini-25`. Chromium used a four-renderer process limit for this run. All eight owned browser processes exited.
+
+**QA corrections.** Running multiple consumers while the native oracle bridge was being relinked initially hit a Windows binary lock. The final oracle runs used the rebuilt bridge. An older CDP driver could hang when a popup closed before replying. The final driver handles that disconnect and independently checks that the target disappeared. Two interrupted runs left temporary test profiles outside the checkout. Their processes exited. The Windows capture harness now closes the Mini HWNDs before Main and waits for each to disappear. A contrast probe found a brief low-contrast frame during a tab color transition in Daylight. Tab selection now changes its colors immediately.
+
+The [43 archived Pass 2 PNGs](../qa/v1.6.0/pass-2/) matched the capture output by SHA-256 and decoded successfully. Claude CLI owns the independent audit. Coordinator acceptance and release promotion are outstanding.
+
+## E-08 · v1.6.0 independent audit
+
+30 November 2026. Claude CLI Opus 5.5 audited `dev` at `fb5d643563ad6be7b3e25ae8462f3a437e858afd` against `origin/main` `85b36adafd19da0eb9a3af8128ebc90371adc2be`, covering 172 files and 6 commits. **Verdict: zero open security findings.** The controls reviewed are in [Security Hardening Dossier §6](SECURITY_HARDENING_DOSSIER.md#6-v160-independent-security--hygiene-audit-30-november-2026). The CI run `46481437517` on `fb5d643` passed on Ubuntu and Windows.
+
+**Fix FI-16.** `web/src/prepaint.js` resolved URL and storage values with `TABLE[key] || null`. `?theme=constructor&lang=__proto__` therefore wrote the `Object` function source and `[object Object]` into `data-theme` and `lang` until `main.js` replaced them. The behavior dates from v1.5.0, was not a script sink and could not run code. Lookups are now own-property only. `scripts/check-web.mjs` executes the script in a Node `vm` sandbox with inherited names. It failed on the prior file and passes on the fix. [Failure record](FAILURE_INTELLIGENCE.md)
+
+**Housekeeping.** The interrupted QA runs had left browser profiles in the Windows user temp directory. 68 project-generated directories (`pcalc-cdp-*`, `pcalc-boot-*`, `pcalc-dl-*` and `pcalc-exe-qa-*`, 934 MB) were removed after confirming that no process used them. Audit scratch files stayed outside the checkout.
+
+Run 1 executed the 19 gates on the unmodified `fb5d643` tree and all passed. Run 2 below repeated them on the final tree with the fix, then added the full browser safety evaluation and the native capture suite.
+
+| Local gate (run 2, final tree) | Result |
+|---|---|
+| `cargo fmt --all -- --check`, native and wasm32 `cargo clippy ... -D warnings` | Passed. |
+| `cargo test --workspace --locked` | 180 passed, 0 failed. |
+| `cargo run -p date-core --example gen_golden --locked -- --check` | 13,965 cases and 22,063,565 bytes matched. |
+| `node scripts/build-wasm.mjs --check-twice` | Byte-identical. 1,110,693 bytes, SHA-256 `d7e7507f218f509055d32293ce2b72522d31244206acd9c3e121298a9a48b2b8`. |
+| `node scripts/build-web.mjs`, `check-web.mjs`, `check-i18n.mjs` | 54 assets, cache `pcalc-ccb20092e446`, 2,566,192-byte standalone HTML. CSP hashes valid on both outputs, 291 contrast pairs, pre-paint allowlist check passed. 12 locales with 526 keys, 0 `fetch()`, 0 `Intl`. |
+| `node scripts/check-wasm.mjs` | 24,691 goldens × 3 time zones, 275,000 seeded requests, 28 cap pairs, 6 malformed inputs and 8 float round-trips, all byte-identical. |
+| `check-calc-oracle.py`, `check-prog-units-oracle.mjs`, `check-graph-oracle.mjs`, `check-casio-oracle.mjs` | 729 decimal, 423 Programmer, 524 unit, 68 graph and 550 Casio checks passed. |
+| `node scripts/safety-eval.mjs --ci` and full `node scripts/safety-eval.mjs` | Passed. At 2,200 rows under 4× CPU throttling the record median was 34.5 ms and the maximum 43.3 ms. |
+| `node scripts/browser-boot.mjs` | Passed, including zero-flash pre-paint, strict desktop CSP, multi-Mini and slot reuse. |
+| `powershell -ExecutionPolicy Bypass -File scripts/desktop-visual-qa.ps1` | Release build, `SMOKE_TEST_OK ... app=1.6.0 ... i18n=clean`, 13 native captures in `target/visual-qa`. Executable SHA-256 `a71ec3a329d313a7ae1b44c35236e3f497b4ca22cc2e451da6d59ae72dfa143f`. |
+| `check-unsafe.mjs`, `check-unicode.mjs`, `check-versions.mjs` | Passed. App 1.6.0, six engine versions unchanged. |
+
+The owner authorized promotion through PR #7 to `main`, the `v1.6.0` tag, the release and Pages.

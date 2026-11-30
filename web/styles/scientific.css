@@ -1,0 +1,387 @@
+/* The Scientific display uses the same ink, paper, and accent pairs as the
+ * shell. Math remains left-to-right inside the mirrored Arabic workspace. */
+.sci-bezel {
+  background: var(--bg-well);
+  border: 1px solid var(--border-strong);
+  border-block-start: 2px solid var(--accent-gold);
+  box-shadow: var(--bevel-sunken);
+  min-inline-size: 0;
+}
+.sci-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.55rem;
+  border-block-end: 1px solid var(--border-default);
+  padding: 0.33rem 0.65rem;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+.sci-status button {
+  color: var(--text-label);
+  background: var(--bg-well);
+  border: 1px solid var(--border-default);
+  font: inherit;
+  padding: 0.15rem 0.4rem;
+  cursor: pointer;
+}
+.sci-status button:hover {
+  color: var(--accent-gold);
+  border-color: var(--accent-gold-border);
+}
+.sci-status .mode-btn.active {
+  background: var(--accent-gold);
+  color: var(--text-on-accent);
+}
+.sci-status .mode-btn,
+.sci-run-modes .mode-btn {
+  transition: none;
+}
+#tool-scientific input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+.sci-status .sci-ans-badge {
+  margin-inline-start: auto;
+  overflow-wrap: anywhere;
+}
+.sci-display-body {
+  padding: 0.6rem 0.85rem;
+}
+.sci-controls {
+  border-block-start: 1px solid var(--border-default);
+  padding: 0.35rem 0.55rem;
+}
+.sci-control-row,
+.sci-catalog-items {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.sci-cursor-pad {
+  display: inline-flex;
+  margin-inline-start: auto;
+  gap: 0.1rem;
+}
+.sci-controls .mode-btn {
+  font-size: var(--text-xs);
+  min-inline-size: 2em;
+}
+.sci-drawer:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  align-items: start;
+  gap: 0.4rem 0.8rem;
+  margin-block-start: 0.5rem;
+}
+.sci-drawer summary {
+  color: var(--text-label);
+  cursor: pointer;
+}
+.sci-catalog-items {
+  padding-block: 0.3rem;
+}
+.sci-display-body .sci-expr-row {
+  margin: 0.45rem 0 0;
+}
+.sci-bezel .calc-screen {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.sci-digits {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+.sci-natural,
+.sci-math-answer {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.35rem;
+  color: var(--text-primary);
+  font:
+    1.32rem/1.35 "Cambria Math",
+    Cambria,
+    Georgia,
+    serif;
+  direction: ltr;
+  text-align: start;
+  unicode-bidi: isolate;
+}
+.sci-natural {
+  flex: 1 1 45%;
+}
+.sci-math-answer {
+  flex: 0 1 auto;
+  color: var(--accent-gold);
+  text-align: end;
+  font-size: 1.48rem;
+}
+.sci-math-answer .calc-display-value {
+  font-size: inherit;
+  color: var(--accent-gold);
+  word-break: normal;
+  white-space: nowrap;
+}
+.sci-math-answer .calc-display-value.is-xlong {
+  font-size: 1.04rem;
+}
+.sci-math-answer .calc-display-value.is-long {
+  font-size: 1.18rem;
+}
+.book-row {
+  display: inline-block;
+  white-space: pre;
+}
+.book-row sup {
+  font-size: 0.7em;
+  vertical-align: super;
+}
+.book-row sub {
+  font-size: 0.7em;
+  vertical-align: sub;
+}
+.book-fraction,
+.book-bounds {
+  display: inline-grid;
+  justify-items: stretch;
+  text-align: center;
+  vertical-align: middle;
+  line-height: 1.15;
+  margin-inline: 0.12em;
+}
+.book-fraction > span {
+  padding: 0.05em 0.16em;
+}
+.book-fraction > span:first-child {
+  border-block-end: 1px solid currentColor;
+}
+.book-radicand {
+  display: inline-block;
+  border-block-start: 1px solid currentColor;
+  padding-inline: 0.08em;
+}
+.book-bounds > span:first-child,
+.book-bounds > span:last-child {
+  font-size: 0.55em;
+}
+.book-bounds > span:nth-child(2) {
+  font-size: 1.4em;
+}
+.book-matrix {
+  display: inline-table;
+  border-inline: 2px solid currentColor;
+  vertical-align: middle;
+}
+.book-matrix-row {
+  display: table-row;
+}
+.book-matrix-row > span {
+  display: table-cell;
+  padding: 0.1em 0.35em;
+  text-align: center;
+}
+.book-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2em 0.8em;
+}
+.book-stats {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  margin: 0;
+  text-align: start;
+  gap: 0.2em 0.6em;
+  font: var(--text-base)/1.4 var(--font-mono);
+}
+.book-stats dt {
+  color: var(--text-label);
+}
+.book-stats dd {
+  margin: 0;
+}
+.sci-softbar {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1px;
+  border-block-start: 1px solid var(--border-strong);
+  background: var(--border-default);
+}
+.sci-softkey {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.12rem 0.42rem;
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  border: 0;
+  border-block-end: 2px solid transparent;
+  font: var(--text-sm)/1.35 var(--font-mono);
+  padding: 0.52rem 0.5rem;
+  cursor: pointer;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.sci-softkey > b {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.sci-softkey[aria-selected="true"] {
+  border-color: var(--accent-gold);
+  background: var(--bg-well);
+}
+.sci-softkey[aria-selected="true"],
+.sci-softkey[aria-selected="true"] > b {
+  color: var(--accent-gold);
+}
+.sci-softkey:hover {
+  color: var(--accent-green);
+}
+.sci-subpanel {
+  padding-block-start: 0.65rem;
+  min-inline-size: 0;
+}
+.sci-bezel [hidden],
+.sci-subpanel[hidden],
+.sci-subpanel [hidden] {
+  display: none;
+}
+.sci-subpanel .graph-card {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  background: var(--bg-surface);
+}
+.sci-subpanel .graph-card > .calc-card-header {
+  display: none;
+}
+.sci-run-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-block-end: 0.55rem;
+}
+.sci-run-modes .mode-btn[aria-pressed="true"] {
+  color: var(--accent-gold);
+  border-color: var(--accent-gold-border);
+}
+.sci-run-modes .sci-second-btn.active {
+  background: var(--accent-gold);
+  color: var(--text-on-accent);
+}
+.sci-fields,
+.sci-form-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-block-end: 0.75rem;
+}
+.sci-field {
+  display: grid;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+.sci-field > span,
+.sci-grid-field legend {
+  color: var(--text-label);
+  font-size: var(--text-sm);
+}
+.sci-workform input,
+.sci-workform select {
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--bg-well);
+  border: 1px solid var(--border-input);
+  padding: 0.38rem 0.52rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+}
+.sci-fields > .sci-field {
+  flex: 1 1 7rem;
+}
+.sci-form-controls > .sci-field {
+  flex: 0 1 auto;
+}
+.sci-grid-field {
+  border: 1px solid var(--border-default);
+  margin: 0;
+  padding: 0.5rem;
+  min-inline-size: 0;
+  flex: 0 1 18rem;
+}
+.sci-matrix-input {
+  display: grid;
+  gap: 0.3rem;
+}
+.sci-matrix-input-row {
+  display: flex;
+  gap: 0.3rem;
+}
+.sci-matrix-input-row > input {
+  inline-size: 0;
+  flex: 1 1 0;
+  text-align: center;
+}
+.sci-workform .field-error:empty {
+  display: none;
+}
+.sci-combinatorics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.32rem;
+  margin-block: 0.35rem;
+}
+body.is-mini-mode .sci-status {
+  gap: 0.15rem 0.3rem;
+}
+body.is-mini-mode .sci-status button {
+  padding: 0.1rem 0.25rem;
+}
+body.is-mini-mode .sci-softkey {
+  padding: 0.22rem 0.3rem;
+}
+body.is-mini-mode .sci-bezel .sci-expr-row {
+  margin-block-start: 0.12rem;
+}
+body.is-mini-mode .sci-bezel .sci-expr-row .calc-btn {
+  inline-size: auto;
+  min-inline-size: 0;
+}
+body.is-mini-mode .sci-run-modes,
+body.is-mini-mode .sci-combinatorics {
+  margin-block: 0.2rem;
+}
+body.is-mini-mode .sci-keypad .calc-key,
+body.is-mini-mode .sci-combinatorics .calc-key {
+  min-block-size: 1.8rem;
+  min-height: 1.8rem;
+}
+@media (max-width: 680px) {
+  .sci-softbar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sci-softkey {
+    padding: 0.35rem 0.45rem;
+  }
+  .sci-status {
+    gap: 0.15rem 0.35rem;
+    padding: 0.25rem 0.4rem;
+  }
+  .sci-display-body {
+    padding: 0.4rem;
+  }
+  .sci-digits {
+    flex-wrap: wrap;
+    gap: 0.1rem 0.4rem;
+  }
+  .sci-math-answer {
+    margin-inline-start: auto;
+  }
+}

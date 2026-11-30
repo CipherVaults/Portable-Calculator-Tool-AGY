@@ -1,7 +1,7 @@
-/* Portable Calculator Tool — Settings, About & Keyboard Shortcuts Modals (Zero External URLs) */
+/* Portable Calculator Tool — Settings, About & Keyboard Shortcuts Modals */
 
 import { engineCall, getEngineMeta, getEngineMode } from "./engine.js";
-import { byId, el } from "./dom.js";
+import { byId, copyToClipboard, el } from "./dom.js";
 import {
   LOCALE_META,
   PSEUDO_LOCALES,
@@ -141,6 +141,7 @@ export function initModals({
 
   function syncSettingsUi() {
     const settings = getSettings();
+    byId("settingsMiniModeSelect").value = settings.miniDefaultMode || "standard";
     const themePref = settings.theme || getThemePreference() || "terminal";
     document.querySelectorAll("#settingsThemeToggle [data-theme-choice]").forEach((btn) => {
       const on = btn.dataset.themeChoice === themePref;
@@ -266,6 +267,11 @@ export function initModals({
     if (typeof onSelectLocale === "function") {
       await onSelectLocale(settingsLangSelect.value);
     }
+    syncSettingsUi();
+  });
+
+  byId("settingsMiniModeSelect").addEventListener("change", async (event) => {
+    await updateSettings({ ...getSettings(), miniDefaultMode: event.target.value });
     syncSettingsUi();
   });
 
@@ -405,25 +411,26 @@ export function initModals({
     const mode = getEngineMode();
     const pill = byId("aboutVersionPill");
     if (pill && meta) {
-      const host = mode === "tauri" ? "Desktop Tauri v2 + Rust" : "Web Worker + Raw-ABI WASM";
-      pill.textContent =
-        "v" +
-        meta.app +
-        " · calc-num " +
-        (meta.engines.calcNum || "1.0.0") +
-        " · calc-core " +
-        (meta.engines.calcCore || "1.0.0") +
-        " · units-core " +
-        (meta.engines.unitsCore || "1.0.0") +
-        " · graph-core " +
-        (meta.engines.graphCore || "1.0.0") +
-        " · date-core " +
-        meta.engines.dateCore +
-        " · percent-core " +
-        meta.engines.percentCore +
-        " · " +
-        host;
+      pill.textContent = "v" + meta.app + " · " + (mode === "tauri" ? t("modal.about.native") : "WASM");
+      byId("aboutEngines").replaceChildren(...Object.entries(meta.engines).map(([id, version]) =>
+        el("span", { className: "credit-pill credit-pill-slate", text: id.replace(/[A-Z]/g, c => "-" + c.toLowerCase()) + " " + version })
+      ));
     }
+  }
+
+  for (const button of aboutModal.querySelectorAll("[data-copy-link]")) {
+    const link = byId(button.dataset.copyLink);
+    button.addEventListener("click", () => copyToClipboard(link.href, button, t("action.copy"), t("action.copied")));
+    link.addEventListener("click", async (event) => {
+      if (getEngineMode() !== "tauri") return;
+      event.preventDefault();
+      try {
+        await window.__TAURI__.core.invoke("open_project_link", { destination: link.id });
+      } catch {
+        // Keep the destination selectable on systems without a registered browser.
+        link.textContent = link.href;
+      }
+    });
   }
 
   byId("settingsBtn").addEventListener("click", (ev) => {

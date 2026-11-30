@@ -40,6 +40,7 @@ const TEXT_EXTENSIONS = new Set([
   ".yml",
   ".yaml",
   ".mjs",
+  ".ps1",
   ".js",
   ".css",
   ".html",

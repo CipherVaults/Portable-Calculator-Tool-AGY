@@ -4,7 +4,7 @@
 
 import { engineCall } from "./engine.js";
 import { el } from "./dom.js";
-import { localizeDigits } from "./i18n.js";
+import { localizeDigits, t } from "./i18n.js";
 import { extractCalendarSpec } from "./storage.js";
 
 export function createMiniCalendar({
@@ -44,16 +44,20 @@ export function createMiniCalendar({
     if (seq !== renderSeq || resp.ok !== "true") return;
     const grid = resp.result;
 
-    titleEl.textContent = grid.title;
+    titleEl.textContent = t("cal.monthYear", {
+      month: t("cal.months").split("|")[viewMonth - 1],
+      year: localizeDigits(viewYear),
+    });
     prevBtn.disabled = viewYear <= 1 && viewMonth <= 1;
     nextBtn.disabled = viewYear >= 9999 && viewMonth >= 12;
 
     const weekendSet = new Set(req.calendar.weekend || [6, 7]);
-    const headerNodes = grid.weekdayHeaders.map((label, idx) => {
+    const weekdays = t("cal.shortWeekdays").split("|");
+    const headerNodes = grid.weekdayHeaders.map((_, idx) => {
       const isoDow = firstDayOfWeek === "sunday" ? (idx === 0 ? 7 : idx) : idx + 1;
       return el("span", {
         className: weekendSet.has(isoDow) ? "mini-cal-dow weekend" : "mini-cal-dow",
-        text: label,
+        text: weekdays[isoDow - 1],
       });
     });
     weekdaysEl.replaceChildren(...headerNodes);

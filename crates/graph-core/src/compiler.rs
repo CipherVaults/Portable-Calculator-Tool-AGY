@@ -191,9 +191,9 @@ fn tokenize(input: &str) -> Result<Vec<Token>, GraphError> {
             continue;
         }
 
-        if ch == 'π' {
+        if ch == 'π' || ch == 'θ' {
             tokens.push(Token {
-                kind: TokenKind::Ident("pi".to_string()),
+                kind: TokenKind::Ident(if ch == 'θ' { "theta" } else { "pi" }.to_string()),
                 span: GraphSpan {
                     start: i,
                     end: i + ch_len,
@@ -571,7 +571,7 @@ impl CompiledProgram {
     }
 }
 
-fn eval_sin(v: f64, unit: AngleUnit) -> f64 {
+pub(crate) fn eval_sin(v: f64, unit: AngleUnit) -> f64 {
     match unit {
         AngleUnit::Rad => libm::sin(v),
         AngleUnit::Deg => {
@@ -593,7 +593,7 @@ fn eval_sin(v: f64, unit: AngleUnit) -> f64 {
     }
 }
 
-fn eval_cos(v: f64, unit: AngleUnit) -> f64 {
+pub(crate) fn eval_cos(v: f64, unit: AngleUnit) -> f64 {
     match unit {
         AngleUnit::Rad => libm::cos(v),
         AngleUnit::Deg => {
@@ -1027,7 +1027,7 @@ impl<'a> Compiler<'a> {
                 }
             }
             TokenKind::Ident(name) => {
-                if name == "x" {
+                if matches!(name.as_str(), "x" | "theta" | "t" | "k") {
                     self.emit(OpCode::PushX, tok.span)?;
                     return Ok(tok.span);
                 }

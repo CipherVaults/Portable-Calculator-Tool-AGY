@@ -59,6 +59,9 @@ const MUST_TRANSLATE_KEYS = [
   "modal.settings.appearance",
   "modal.settings.language",
   "specimen.title",
+  "sci.tableRange",
+  "date.countdown.showDetails",
+  "graph.plotType",
 ];
 
 const errors = [];

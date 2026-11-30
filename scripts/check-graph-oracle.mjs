@@ -43,9 +43,9 @@ function assertClose(actual, expected, tol, label) {
 // 1. Static libm-only purity audit on crates/graph-core/src/*.rs
 function auditLibmPurity() {
   const srcDir = join(ROOT, "crates", "graph-core", "src");
-  const files = readdirSync(srcDir).filter((f) => f.endsWith(".rs"));
+  const files = readdirSync(srcDir, { recursive: true }).filter((f) => f.endsWith(".rs"));
   const forbiddenMethodRe =
-    /\.(?:sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|ln|log|log10|log2|exp|exp2|powf|powi|sqrt|cbrt|floor|ceil|round|trunc|hypot)\s*\(/;
+    /(?:\.|\bf64::)(?:sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|ln|log|log10|log2|exp|exp2|powf|powi|sqrt|cbrt|floor|ceil|round|trunc|hypot)\s*\(/;
   for (const f of files) {
     const raw = readFileSync(join(srcDir, f), "utf8");
     const nonTestIdx = raw.search(/^#\[cfg\(test\)\]/m);

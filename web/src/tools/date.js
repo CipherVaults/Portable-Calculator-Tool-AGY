@@ -19,7 +19,7 @@ import {
   setFieldError,
   toggleInputSign,
 } from "../dom.js";
-import { t } from "../i18n.js";
+import { formatLocaleNumber, localizeDigits, t } from "../i18n.js";
 import { createMiniCalendar } from "../calendar-ui.js";
 import { NAMED_MARKS, formatMarkOptionLabel, getMarkMeta } from "../marks.js";
 import { extractCalendarSpec, formatCalendarSummary, deleteNote, loadNote, saveNote } from "../storage.js";
@@ -167,7 +167,15 @@ export function initDateTool({
   const cdMarkBadge = byId("cdMarkBadge");
   const cdStatus = byId("cdStatus");
   const cdTrace = byId("cdTrace");
-  const cdLiveResult = byId("cdLiveResult");
+  const cdDetails = byId("cdDetails");
+  const cdDetailsBtn = byId("cdDetailsBtn");
+  cdDetailsBtn.addEventListener("click", () => {
+    cdDetails.hidden = !cdDetails.hidden;
+    cdDetailsBtn.setAttribute("aria-expanded", String(!cdDetails.hidden));
+    const key = cdDetails.hidden ? "date.countdown.showDetails" : "date.countdown.hideDetails";
+    cdDetailsBtn.dataset.i18n = key;
+    cdDetailsBtn.textContent = t(key);
+  });
   const cdResult = byId("cdResult");
   const cdCopyStepsBtn = byId("copyStepsCdBtn");
   const cdFromNowClock = byId("cdFromNowClock");
@@ -411,7 +419,7 @@ export function initDateTool({
       cdPhase.classList.add("hidden");
       cdStatus.textContent = t("date.countdown.idle");
       renderTraceList(cdTrace, [t("date.countdown.hint")], true);
-      renderSingleLiveResult(cdLiveResult, "—");
+      cdStatus.dataset.i18n = "date.countdown.idle";
       renderInlineResult(cdResult, null);
       copyTexts.countdown = "";
       stepTexts.countdown = "";
@@ -440,7 +448,11 @@ export function initDateTool({
         setFieldError(cdTarget, msg);
       }
       renderErrorResult(cdResult, msg);
-      renderSingleLiveResult(cdLiveResult, "—");
+      cdClock.textContent = "—";
+      cdPhase.classList.add("hidden");
+      cdStatus.textContent = msg;
+      delete cdStatus.dataset.i18n;
+      cdTrace.replaceChildren();
       copyTexts.countdown = "";
       stepTexts.countdown = "";
       cdCopyStepsBtn.disabled = true;
@@ -448,7 +460,12 @@ export function initDateTool({
     }
 
     const r = resp.result;
-    cdClock.textContent = r.clockText;
+    cdClock.textContent = t("date.countdown.clock", {
+      d: formatLocaleNumber(r.days),
+      h: localizeDigits(String(r.hours).padStart(2, "0")),
+      m: localizeDigits(String(r.minutes).padStart(2, "0")),
+      s: localizeDigits(String(r.seconds).padStart(2, "0")),
+    });
     cdClock.className =
       r.status === "past" ? "countdown-big is-past num-ltr" : "countdown-big num-ltr";
 
@@ -465,10 +482,13 @@ export function initDateTool({
     }
     syncActiveCountdownBadge();
 
-    const titlePrefix = cdLabel.value.trim() ? cdLabel.value.trim() + ": " : "";
-    cdStatus.textContent = titlePrefix + r.summaryText;
+    const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    const day = t("date.weekdays").split("|")[weekdays.indexOf(r.targetWeekday)] || r.targetWeekday;
+    const target = t("date.countdown.untilTarget", { date: localizeDigits(r.targetDate), time: localizeDigits(r.targetTime), day });
+    const label = cdLabel.value.trim();
+    delete cdStatus.dataset.i18n;
+    cdStatus.textContent = label ? label + " · " + target : target;
     renderTraceList(cdTrace, r.traceLines);
-    renderSingleLiveResult(cdLiveResult, r.text);
 
     const subLines = [];
     if (r.status === "future" && r.targetDate >= r.nowDate) {

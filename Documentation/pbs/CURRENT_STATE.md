@@ -4,12 +4,30 @@
 **PBS Version:** AI PBS v1.1
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
 
-## Current Authority
+## v1.6.0 candidate on dev · 30 November 2026
+
+Release baseline `85b36adafd19da0eb9a3af8128ebc90371adc2be`. The owner authorized Pass 2 from `7203f80d4b20f7248fec44c9a4075a7ba8ffa215` on `dev`. Product changes are at `f5d1b80` and their QA harness at `560eb98`. The independent security and hygiene audit of `fb5d643` found zero open security findings. One pre-existing hygiene defect in the pre-paint allowlist was fixed with a regression check. See [the dossier](SECURITY_HARDENING_DOSSIER.md#6-v160-independent-security--hygiene-audit-30-november-2026) and [E-08](EXECUTION_AND_CODING_LEDGER.md#e-08--v160-independent-audit). The owner authorized promotion to `main` and the `v1.6.0` tag on 30 November 2026.
+
+| Component | Candidate state |
+|---|---|
+| Desktop and web | Settings persists the new Mini's default. Up to 50 numbered Minis share History and restore advanced calculations. About displays the live runtime, engine versions and both project links. Desktop plugin permissions are empty. |
+| Date | Countdown shows the state and mark, ticking duration, target line and full calendar. Its timestamp arithmetic expands on request and remains available to Copy Steps. |
+| Scientific | Six soft keys cover seven editable history sub-modes. FORMAT includes mixed fractions and engineering notation. Catalog, Tools, cursor controls and EXE work in Main and Advanced Mini. Legacy graph routes remain supported. |
+| History performance | At 2,200 rows and 4× CPU throttling the final five-record median was 36.6 ms and the maximum was 40.0 ms. The separate click-to-observed-count median was 66.0 ms. |
+| Engines | The unified API has 43 operations. Existing engine version numbers stay decoupled from the 1.6.0 app crates. Numerical calculus, probability and graphing use deterministic binary64. Algebra and the Run-Mat decimal evaluator use 34 significant digits. |
+| Security audit | Zero open security findings across 172 changed files. Fixed FI-16: pre-paint now ignores inherited object names such as `constructor`. `check-web` executes the script to enforce this. |
+| Evidence and next step | The command results and capture locations are in [the execution ledger](EXECUTION_AND_CODING_LEDGER.md). Release promotion is in [Continuation State](CONTINUATION_STATE.md). |
+
+## Historical v1.5.0 checkpoint
+
+The following tables record the prior milestone at the time of its handoff.
+
+### v1.5.0 authority
 
 - **Completed bounded scope:** **M0 (`v0.1.0-dev`)**, **M1 (Unified Rust Engine, Raw-ABI WASM & Atomic Store)**, **M2-A/M2-B (`v1.0.0`, `main` = `f885877`)**, **M3 (`v1.1.0`, `main` = `29152b5`)**, **M4-A/M4-B (`v1.2.0`, `main` = `6acc696`, tagged `v1.2.0`)**, **M5 (`v1.3.0`, `main` = `f31605e`, tagged `v1.3.0`)**, **M6 (`v1.4.0`, `main` = `acd24dd`, tagged `v1.4.0`)**, and **M7 (`v1.5.0` — 3 Complete WCAG AA Themes [Terminal / Daylight / Retro + System + Zero-Flash Pre-Paint], 12 Built-In Languages incl. Mirrored Arabic RTL, Western `0-9` / Arabic-Indic `٠-٩` Numeral Toggle, Table-Driven CLDR Plurals, Pseudo-Locales `en-XA`/`ar-XB` & Live `#/specimen` Route)** on branch `dev`.
 - **Out of scope:** Modifying sibling repositories, directly pushing to `main`, creating release tags, or deploying Pages without coordinator promotion.
 
-## Branch & Repository Identity
+### Branches at v1.5.0 handoff
 
 | Branch | Verified SHA | Remote (`origin`) | Notes |
 |---|---|---|---|
@@ -17,7 +35,7 @@
 | `dev` (M0–M6) | `acd24dd` | Merged into `main` | Full `v1.0.0` → `v1.1.0` → `v1.2.0` → `v1.3.0` → `v1.4.0` release chain |
 | `dev` (M7) | Active on `dev` | Pushed on `origin/dev` | `v1.5.0` — 3 WCAG AA >= 4.5:1 themes (279 token pairs audited: Terminal min `5.36:1`, Daylight min `5.09:1`, Retro min `5.02:1`), `System` live `matchMedia`, synchronous `prepaint.js` zero-flash bootstrap (SHA-256 CSP on single-file), Canvas 2D Graphing theme re-render, 12 statically bundled zero-fetch locales (`web/src/i18n-catalogs.js`, 450 shared keys + 4 CLDR plural groups, 0 `fetch()`, 0 `Intl`), Mirrored Arabic RTL + LTR math/keypad isolation, `0-9`/`٠-٩` numeral toggle, `en-XA`/`ar-XB` pseudo-locales, live `#/specimen` route, `--theme=` & `--lang=` desktop CLI flags, 26 web/phone/Mini + 11 real Windows `.exe` visual QA captures |
 
-## Verified Component Status
+### v1.5.0 component status
 
 | Component | Version | Status | Verified Evidence |
 |---|---|---|---|
@@ -34,7 +52,7 @@
 | `web/` & Dual Bundles | `1.5.0` | Verified locally + CI | 3 WCAG AA themes (279 token pairs >= 4.5:1), `System` option, synchronous `prepaint.js` zero-flash bootstrap (SHA-256 CSP), 12 statically bundled zero-fetch locales (`web/src/i18n-catalogs.js`, 450 shared keys + 4 CLDR plural groups, 0 `fetch()`, 0 `Intl`), Mirrored Arabic RTL + LTR math/keypad isolation, `0-9`/`٠-٩` toggle, `en-XA`/`ar-XB` pseudo-locales, live `#/specimen` route, 0 DOM sinks / `.style` writes / `@keyframes`, 26 web/phone/Mini + 11 real Windows `.exe` visual QA PNGs |
 | `scripts/safety-eval.mjs` | `1.5.0` | Verified locally + CI | 2,200-row 4x-CPU latency median=26.6ms / max=41.4ms (< 50ms target), two-store Undo, newer-schema read-only guard, corrupt backup/recovery, CSV formula defense, 6 MiB note guard, 4 mutant proofs |
 
-## Acceptance Posture
+### v1.5.0 acceptance posture
 
 - **Engineering verification:** M7 (`v1.5.0`) passed all local Rust, WASM, graphing/prog/units/calc oracles, 275k native=WASM parity, 3-theme 279-pair WCAG AA web audit, 12-locale CLDR i18n audit, browser-boot (3 themes + `ar`/`de`/`ja` 390px 0-overflow + `connect-src 'none'` zero-raw-key gate across `en`/`ar`/`de`/`ja`/`en-XA`/`ar-XB` + `#/specimen` + zero-flash prepaint), safety-eval, 26-shot web/phone/Mini visual QA, and 11-shot real Windows release `.exe` visual QA + `--smoke-test`; pushing `dev` for Ubuntu + Windows CI and handing off to `@verifier`.
 - **Owner acceptance:** Pending `@verifier` sign-off and coordinator PR promotion to `main` + `v1.5.0` tag.

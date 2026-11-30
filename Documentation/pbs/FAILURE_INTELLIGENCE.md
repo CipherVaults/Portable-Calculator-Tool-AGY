@@ -1,9 +1,11 @@
 # Failure Intelligence — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-11-29
+**Last updated:** 2026-11-30
 **Scope:** Inherited high-consequence failure prevention rules from CipherVaults sibling projects (`Date-Calculator-Tool`, `Percentage-Calculator-Tool`, and prior Portable Calculator engineering) enforced from Day 1 in this clean repository, plus any new incidents encountered here.
 
 ## Inherited & Enforced Failure Controls (Day 1)
+
+Pass 1 measured a 55.3 ms History record median under 4× CPU throttling. The regression gate now times the validated write and list update against a 2,200-row store. It asserts the median directly. Row reuse avoids rebuilding the visible list for a single append. Concurrent import, cap eviction, pinning and undo are exercised separately so a faster write cannot hide lost rows. See [the execution ledger](EXECUTION_AND_CODING_LEDGER.md).
 
 | ID | Failure Pattern | Root Cause Prevented | Day-1 Control in This Repo | Verification Proof |
 |---|---|---|---|---|
@@ -17,4 +19,6 @@
 
 ## Local Incidents (This Repository)
 
-- None recorded yet.
+| ID | Failure Pattern | Root Cause | Control | Verification Proof |
+|---|---|---|---|---|
+| **FI-16** | A URL value matching an inherited object name escapes an allowlist | Since v1.5.0, `web/src/prepaint.js` used `TABLE[key] \|\| null` on plain objects. `?theme=constructor&lang=__proto__` wrote the `Object` function source and `[object Object]` into `data-theme` and `lang` before `main.js` corrected them. This was not a script sink and could not run code. Found in the v1.6.0 independent audit. | Pre-paint uses own-property lookups only. Allowlists elsewhere keyed by untrusted input use `Set`, `Map` or `includes`. | `node scripts/check-web.mjs` runs `prepaint.js` in a Node `vm` sandbox with inherited names and fails on any value outside the allowlist. The check failed on the prior file and passes on the fix. |

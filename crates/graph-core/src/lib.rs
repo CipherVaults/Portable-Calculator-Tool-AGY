@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 
 pub mod compiler;
+pub mod numerical;
 pub mod sampler;
 
 pub use compiler::{
@@ -36,6 +37,7 @@ mod tests {
             id: id.to_string(),
             expression: expr.to_string(),
             enabled: true,
+            x_expression: None,
         }
     }
 
@@ -83,6 +85,11 @@ mod tests {
             x_max: 10.0,
             y_min: -10.0,
             y_max: 10.0,
+            plot_type: Default::default(),
+            parameter_min: None,
+            parameter_max: None,
+            integral: None,
+            extrema: false,
             pixel_width: 1200,
             angle_unit: AngleUnit::Rad,
         })
@@ -111,6 +118,11 @@ mod tests {
             x_max: 4.0,
             y_min: -10.0,
             y_max: 10.0,
+            plot_type: Default::default(),
+            parameter_min: None,
+            parameter_max: None,
+            integral: None,
+            extrema: false,
             pixel_width: 1200,
             angle_unit: AngleUnit::Rad,
         })
@@ -141,6 +153,11 @@ mod tests {
             x_max: 10.0,
             y_min: -5.0,
             y_max: 5.0,
+            plot_type: Default::default(),
+            parameter_min: None,
+            parameter_max: None,
+            integral: None,
+            extrema: false,
             pixel_width: 600,
             angle_unit: AngleUnit::Rad,
         })
@@ -156,6 +173,11 @@ mod tests {
             x_max: 3.0,
             y_min: -5.0,
             y_max: 5.0,
+            plot_type: Default::default(),
+            parameter_min: None,
+            parameter_max: None,
+            integral: None,
+            extrema: false,
             pixel_width: 600,
             angle_unit: AngleUnit::Rad,
         })
@@ -177,6 +199,11 @@ mod tests {
             x_max: 10.0,
             y_min: -10.0,
             y_max: 12.0,
+            plot_type: Default::default(),
+            parameter_min: None,
+            parameter_max: None,
+            integral: None,
+            extrema: false,
             pixel_width: 1200,
             angle_unit: AngleUnit::Rad,
         })
@@ -203,6 +230,7 @@ mod tests {
             functions: vec![fn_spec("f1", "x^2 - 4")],
             x: 2.0,
             angle_unit: AngleUnit::Rad,
+            plot_type: Default::default(),
             snap_x_range: Some([-10.0, 10.0]),
         })
         .unwrap();
@@ -213,6 +241,7 @@ mod tests {
             functions: vec![fn_spec("f1", "2x + 1"), fn_spec("f2", "1/x")],
             x_start: -1.0,
             x_step: 1.0,
+            derivatives: false,
             count: 3,
             angle_unit: AngleUnit::Rad,
         })

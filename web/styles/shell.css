@@ -72,12 +72,17 @@
   justify-content: flex-end;
 }
 
-/* Tool Switcher Tabs (Standard / Scientific / Programmer / Units / Graphing / Date / Percentage) */
+/* Tool Switcher Tabs (Standard / Scientific / Programmer / Units / Date / Percentage) */
 .tool-tabs {
   display: inline-flex;
   border: 1px solid var(--border-strong);
   background: var(--bg-well);
   box-shadow: var(--bevel-sunken);
+}
+
+.header-controls > .tool-tabs {
+  display: inline-grid;
+  grid-template-columns: repeat(6, 1fr);
 }
 
 .tool-tab {
@@ -91,7 +96,6 @@
   min-height: var(--btn-height);
   cursor: pointer;
   white-space: nowrap;
-  transition: background var(--transition), color var(--transition);
 }
 
 .tool-tab + .tool-tab {
@@ -128,6 +132,7 @@
 /* Compact Mini Pop-Out Header (shown only in body.is-mini-mode) */
 .mini-header-bar {
   display: none;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.45rem;
@@ -139,8 +144,8 @@
 .mini-header-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.35rem;
-  flex-shrink: 0;
 }
 
 .mini-header-actions .utility-btn {
@@ -148,7 +153,7 @@
   padding-inline: 0.6rem;
 }
 
-.mini-pin-btn.is-pinned {
+#miniPinBtn[aria-pressed="true"] {
   background: var(--accent-gold);
   border-color: var(--accent-gold);
   color: var(--text-on-accent);
@@ -443,10 +448,10 @@ body.is-mini-mode {
 body.is-mini-mode .header,
 body.is-mini-mode .notebook-rail,
 body.is-mini-mode .quick-nav,
-body.is-mini-mode #historySection,
 body.is-mini-mode .app-footer,
+body.is-mini-mode #sciToPercentBtn,
 body.is-mini-mode .calc-card-header,
-body.is-mini-mode .right-panel {
+body.is-mini-mode #tool-standard .right-panel {
   display: none;
 }
 
@@ -470,6 +475,10 @@ body.is-mini-mode .calc-grid {
 }
 
 /* Responsive Breakpoints */
+@media (min-width: 1100px) and (max-width: 1350px) {
+  .header-controls .tool-tab { padding-inline: .15rem; }
+}
+
 @media (max-width: 1099px) {
   .workspace-shell {
     grid-template-columns: minmax(0, 1fr);
@@ -501,7 +510,7 @@ body.is-mini-mode .calc-grid {
     justify-content: flex-start;
   }
 
-  .tool-tabs {
+  .tool-tabs, .header-controls > .tool-tabs {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;
@@ -553,3 +562,5 @@ body.is-mini-mode .calc-grid {
     font-size: var(--text-sm);
   }
 }
+
+.mini-header-bar .tool-tabs { display: inline-grid; grid-template-columns: repeat(2, auto); inline-size: auto; }

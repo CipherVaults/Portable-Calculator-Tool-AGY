@@ -2,7 +2,13 @@
 
 **Repository:** `CipherVaults/Portable-Calculator-Tool-AGY`
 **Branching:** `dev` (active milestones) → `main` (PR-gated releases)
-**Last updated:** 2026-11-29
+**Last updated:** 2026-11-30
+
+## v1.6.0 development candidate
+
+The owner extended the Scientific, Mini and Countdown milestone on 30 November. Pass 2 covers numbered Mini windows, Basic and Advanced launch preferences, replayable Casio History, display controls, About and the non-security sweep. The acceptance gate includes a 2,200-row History record median below 50 ms under 4× CPU throttling and real Windows capture of Advanced Mini and About. [Execution ledger](pbs/EXECUTION_AND_CODING_LEDGER.md)
+
+Claude CLI Opus 5.5 High owns the independent security and hygiene audit. Coordinator sign-off precedes release promotion.
 
 ## v0.1.0-dev → v1.0.0 Release Track
 

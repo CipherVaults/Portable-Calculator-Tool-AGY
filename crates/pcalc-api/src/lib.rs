@@ -10,6 +10,7 @@ pub mod calc;
 pub mod graph;
 pub mod percent;
 pub mod prog;
+mod scientific;
 pub mod store;
 pub mod units;
 
@@ -67,12 +68,18 @@ pub enum Op {
     PercentMarkup,
     PercentTax,
     PercentTip,
-    // Calculator engine (5 ops)
+    // Calculator engine (11 ops)
     CalcStandardPress,
     CalcStandardEval,
     CalcScientificEval,
     CalcScientificPress,
     CalcMemory,
+    CalcCalculus,
+    CalcComplex,
+    CalcEquation,
+    CalcMatrix,
+    CalcVector,
+    CalcStats,
     // Programmer engine (3 ops)
     ProgPress,
     ProgEval,
@@ -97,7 +104,7 @@ pub enum Op {
 
 impl Op {
     /// Complete closed list of operations.
-    pub const ALL: [Op; 37] = [
+    pub const ALL: [Op; 43] = [
         Op::DateDaysBetween,
         Op::DateAddSubtract,
         Op::DateBusinessDays,
@@ -120,6 +127,12 @@ impl Op {
         Op::CalcScientificEval,
         Op::CalcScientificPress,
         Op::CalcMemory,
+        Op::CalcCalculus,
+        Op::CalcComplex,
+        Op::CalcEquation,
+        Op::CalcMatrix,
+        Op::CalcVector,
+        Op::CalcStats,
         Op::ProgPress,
         Op::ProgEval,
         Op::ProgToggleBit,
@@ -161,6 +174,12 @@ impl Op {
             Op::CalcStandardEval => "calc.standard.eval",
             Op::CalcScientificEval => "calc.scientific.eval",
             Op::CalcScientificPress => "calc.scientific.press",
+            Op::CalcCalculus => "calc.calculus",
+            Op::CalcComplex => "calc.complex",
+            Op::CalcEquation => "calc.equation",
+            Op::CalcMatrix => "calc.matrix",
+            Op::CalcVector => "calc.vector",
+            Op::CalcStats => "calc.stats",
             Op::CalcMemory => "calc.memory",
             Op::ProgPress => "prog.press",
             Op::ProgEval => "prog.eval",
@@ -204,6 +223,12 @@ impl Op {
             "calc.standard.eval" => Some(Op::CalcStandardEval),
             "calc.scientific.eval" => Some(Op::CalcScientificEval),
             "calc.scientific.press" => Some(Op::CalcScientificPress),
+            "calc.calculus" => Some(Op::CalcCalculus),
+            "calc.complex" => Some(Op::CalcComplex),
+            "calc.equation" => Some(Op::CalcEquation),
+            "calc.matrix" => Some(Op::CalcMatrix),
+            "calc.vector" => Some(Op::CalcVector),
+            "calc.stats" => Some(Op::CalcStats),
             "calc.memory" => Some(Op::CalcMemory),
             "prog.press" => Some(Op::ProgPress),
             "prog.eval" => Some(Op::ProgEval),
@@ -248,6 +273,12 @@ impl Op {
             | Op::CalcStandardEval
             | Op::CalcScientificEval
             | Op::CalcScientificPress
+            | Op::CalcCalculus
+            | Op::CalcComplex
+            | Op::CalcEquation
+            | Op::CalcMatrix
+            | Op::CalcVector
+            | Op::CalcStats
             | Op::CalcMemory
             | Op::ProgPress
             | Op::ProgEval
@@ -477,6 +508,12 @@ fn dispatch(op: Op, req: &str) -> String {
         Op::CalcStandardEval => calc::call_standard_eval(req),
         Op::CalcScientificEval => calc::call_scientific_eval(req),
         Op::CalcScientificPress => calc::call_scientific_press(req),
+        Op::CalcCalculus => scientific::apply(req, graph_core::numerical::calculus),
+        Op::CalcComplex => scientific::apply(req, calc_core::algebra::complex),
+        Op::CalcEquation => scientific::apply(req, scientific::equation),
+        Op::CalcMatrix => scientific::apply(req, calc_core::algebra::matrix),
+        Op::CalcVector => scientific::apply(req, calc_core::algebra::vector),
+        Op::CalcStats => scientific::apply(req, graph_core::numerical::stats),
         Op::CalcMemory => calc::call_memory(req),
         Op::ProgPress => prog::call_press(req),
         Op::ProgEval => prog::call_eval(req),

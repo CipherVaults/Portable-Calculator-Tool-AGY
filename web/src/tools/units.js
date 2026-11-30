@@ -5,7 +5,7 @@
 
 import { engineCall } from "../engine.js";
 import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList } from "../dom.js";
-import { t } from "../i18n.js";
+import { getCurrentLocale, localizeDigits, t } from "../i18n.js";
 
 export const UNIT_CATEGORY_DOTS = {
   length: "",
@@ -62,6 +62,17 @@ export function initUnitsTool({
     return categories.find((c) => c.id === activeCategoryId) || categories[0] || null;
   }
 
+  function categoryName(cat) {
+    if (getCurrentLocale() === "en") return cat.name;
+    return t("nav.unit" + cat.id[0].toUpperCase() + cat.id.slice(1));
+  }
+
+  function renderBadge(cat) {
+    if (catBadgeEl && cat) {
+      catBadgeEl.textContent = categoryName(cat) + " · " + t("units.unitCount", { n: localizeDigits(cat.units.length) });
+    }
+  }
+
   function setValueError(msg) {
     if (!valueInput || !valueErrorEl) return;
     if (msg) {
@@ -101,7 +112,7 @@ export function initUnitsTool({
         },
         [
           el("span", { className: dotClass ? "rail-dot " + dotClass : "rail-dot", attrs: { "aria-hidden": "true" } }),
-          el("span", { text: cat.name }),
+          el("span", { text: categoryName(cat) }),
         ]
       );
       btn.addEventListener("click", () => selectCategory(cat.id, true));
@@ -123,9 +134,7 @@ export function initUnitsTool({
     toSelect.replaceChildren(...mkOpts());
     fromSelect.value = fromOverride || cat.defaultFrom || cat.units[0]?.id || "";
     toSelect.value = toOverride || cat.defaultTo || cat.units[1]?.id || cat.units[0]?.id || "";
-    if (catBadgeEl) {
-      catBadgeEl.textContent = cat.name + " · " + cat.units.length + " units";
-    }
+    renderBadge(cat);
   }
 
   function renderAllUnitsGrid(allUnits, activeToId) {
@@ -148,8 +157,8 @@ export function initUnitsTool({
           },
         },
         [
-          el("span", { className: "units-tile-sym", text: item.symbol }),
-          el("span", { className: "units-tile-val num-ltr", text: item.display }),
+          el("bdi", { className: "units-tile-sym", text: item.symbol }),
+          el("bdi", { className: "units-tile-val num-ltr", text: localizeDigits(item.display) }),
           el("span", { className: "units-tile-name", text: item.name }),
         ]
       );
@@ -363,6 +372,11 @@ export function initUnitsTool({
 
   return {
     ready: readyPromise,
+    onLocaleChanged() {
+      renderCategoryPills();
+      renderBadge(currentCategory());
+      if (lastResult) renderAllUnitsGrid(lastResult.allUnits, lastResult.to);
+    },
     getCategories: () => categories,
     getActiveCategory: () => activeCategoryId,
     selectCategory: async (catId) => {

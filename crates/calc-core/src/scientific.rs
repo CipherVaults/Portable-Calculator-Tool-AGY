@@ -8,6 +8,8 @@
 //! - 20-slot memory integration and interactive keypad reducer (`scientific_press`).
 #![forbid(unsafe_code)]
 
+mod exact;
+
 use calc_num::{AngleUnit, Dec, NumError};
 use serde::{Deserialize, Serialize};
 
@@ -1189,6 +1191,32 @@ impl<'a> Parser<'a> {
                 );
                 Ok(r)
             }
+            (op @ ("gcd" | "lcm"), 2) => {
+                if !args[0].is_integer() || !args[1].is_integer() {
+                    return Err(map_err(NumError::Domain(
+                        "Integer operands are required.".to_string(),
+                    )));
+                }
+                let (mut a, mut b) = (args[0].abs(), args[1].abs());
+                while !b.is_zero() {
+                    let rem = a.rem(b).map_err(map_err)?;
+                    (a, b) = (b, rem);
+                }
+                let result = if op == "gcd" || a.is_zero() {
+                    a
+                } else {
+                    args[0]
+                        .abs()
+                        .div(a)
+                        .and_then(|v| v.mul(args[1].abs()))
+                        .map_err(map_err)?
+                };
+                self.push_step(
+                    StepKind::Step,
+                    format!("{op}({}, {}) = {result}", args[0], args[1]),
+                );
+                Ok(result)
+            }
             ("npr" | "perm", 2) => {
                 let (n, r_arg) = (args[0], args[1]);
                 let r = Dec::npr(n, r_arg).map_err(map_err)?;
@@ -1293,6 +1321,7 @@ impl<'a> Parser<'a> {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SciEvalResult {
+    pub exact: Option<String>,
     /// Trimmed input expression.
     pub expression: String,
     /// Angle unit used for evaluation.
@@ -1365,6 +1394,7 @@ pub fn scientific_eval(
     });
 
     Ok(SciEvalResult {
+        exact: exact::evaluate(&tokens, ans, angle_unit),
         expression: trimmed.to_string(),
         angle_unit,
         value: canon,
@@ -1416,6 +1446,8 @@ pub enum SciKey {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SciState {
     #[serde(default)]
+    pub exact: Option<String>,
+    #[serde(default)]
     pub expression: String,
     #[serde(default)]
     pub angle_unit: AngleUnit,
@@ -1442,6 +1474,7 @@ fn default_zero() -> String {
 impl Default for SciState {
     fn default() -> Self {
         Self {
+            exact: None,
             expression: String::new(),
             angle_unit: AngleUnit::Deg,
             ans: "0".to_string(),
@@ -1650,6 +1683,7 @@ pub fn scientific_press(mut state: SciState, key: &SciKey) -> Result<SciState, C
                     state.ans = res.value.clone();
                     state.display = res.value;
                     state.display_grouped = res.display;
+                    state.exact = res.exact;
                     state.steps = res.steps;
                     state.just_evaluated = true;
                     state.error = None;
@@ -1707,5 +1741,8 @@ pub fn scientific_press(mut state: SciState, key: &SciKey) -> Result<SciState, C
         },
     }
 
+    if !state.just_evaluated {
+        state.exact = None;
+    }
     Ok(state)
 }

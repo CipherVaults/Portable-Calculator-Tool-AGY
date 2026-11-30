@@ -162,6 +162,7 @@ export function escapeCsvRow(cells) {
 }
 
 export function buildHistoryCsv(entries, notesById = new Map()) {
+  const includeCasioState = entries.some((entry) => entry.casioState);
   const header = [
     "id",
     "timestampIso",
@@ -176,10 +177,12 @@ export function buildHistoryCsv(entries, notesById = new Map()) {
     "noteHeadline",
     "noteBody",
   ];
+  if (includeCasioState) header.push("casioState");
   const lines = [escapeCsvRow(header)];
   for (const e of entries) {
     const noteDoc = notesById instanceof Map ? notesById.get(e.id) : null;
-    const iso = Number.isFinite(e.timestampMs) ? new Date(e.timestampMs).toISOString() : "";
+    const date = new Date(e.timestampMs);
+    const iso = Number.isFinite(e.timestampMs) && Number.isFinite(date.getTime()) ? date.toISOString() : "";
     lines.push(
       escapeCsvRow([
         e.id || "",
@@ -194,6 +197,7 @@ export function buildHistoryCsv(entries, notesById = new Map()) {
         e.parentId || "",
         noteDoc?.headline ?? e.note?.headline ?? "",
         noteDoc?.body ?? "",
+        ...(includeCasioState ? [e.casioState ? JSON.stringify(e.casioState) : ""] : []),
       ])
     );
   }

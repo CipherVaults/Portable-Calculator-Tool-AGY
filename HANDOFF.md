@@ -1,29 +1,28 @@
 # Handoff Record — Portable Calculator Tool (Antigravity Edition)
 
 **Repository:** `CipherVaults/Portable-Calculator-Tool-AGY` (public)
-**Active branch:** `dev` (`main` is workflow-free PR base)
-**PBS Method:** AI PBS v1.1
-**Last updated:** 2026-11-29
+**Active branch** · `dev`
 
-## 1. Current Purpose & Authority
+**PBS method** · v1.1
 
-Build **Portable Calculator Tool (Antigravity Edition)** — an offline dark-terminal Date, Percentage, Standard & Scientific Calculator for Windows, Linux, and mobile/web PWA backed by pure Rust engines (`date-core` `1.0.0`, `percent-core` `2.3.0`, `calc-num` `1.0.0`, `calc-core` `1.0.0`), unified API (`pcalc-api` `1.1.0`, 29 closed ops), raw-ABI WASM module (`pcalc-wasm` `1.1.0`), hardened atomic document store (`pcalc-store` `1.1.0`), Tauri v2 desktop shell (`src-tauri` `1.1.0`), and faithful dark-terminal web/PWA UI (`web/`).
+**Candidate** · v1.6.0, 30 November 2026
 
-Current completed scope: **M0**, **M1**, **M2-A**, **M2-B (`v1.0.0`)**, **M3 (`v1.1.0`)**, and **M4-A (`v1.2.0` Pure-Rust Calculator Engine Slice)** on `dev`.
+## Independent audit complete · release promotion
 
-## 2. Live State Summary
+Claude CLI Opus 5.5 audited `fb5d643` (172 changed files since `85b36ad`) and found zero open security findings. It fixed one pre-existing hygiene defect: the pre-paint script ignores inherited object names (FI-16), enforced by `check-web`. All local gates and the dual-OS CI passed. The owner authorized promotion through PR #7 to `main`, the `v1.6.0` tag, the release and Pages. See [the dossier](Documentation/pbs/SECURITY_HARDENING_DOSSIER.md#6-v160-independent-security--hygiene-audit-30-november-2026), [E-08](Documentation/pbs/EXECUTION_AND_CODING_LEDGER.md#e-08--v160-independent-audit) and [Continuation State](Documentation/pbs/CONTINUATION_STATE.md).
 
-- **`main` branch:** Released `v1.1.0` (`29152b5`, matches `origin/main`). Untouched during M4-A.
-- **`dev` branch:** Carries M4-A (`calc-num` 34-digit decimal + 63-digit transcendentals, `calc-core` Standard & Scientific + 20-slot memory, 29 `pcalc-api` ops, `engine.wasm` 660 KB <= 1.5 MB byte-identical rebuild, 60-digit Python decimal oracle, 250k random native=WASM parity) while keeping app version at `1.1.0` for M4-B UI & Mini Pop-out.
-- **Release & Pages Workflows:** `.github/workflows/ci.yml`, `.github/workflows/release.yml`, and `.github/workflows/pages.yml` are all 40-char SHA-pinned with `persist-credentials: false` and least-privilege `permissions`.
-- See [Current State](Documentation/pbs/CURRENT_STATE.md) and [Execution & Coding Ledger](Documentation/pbs/EXECUTION_AND_CODING_LEDGER.md) for exact verified commit SHAs, test counts, WASM sizes, and CI run links.
+## Pass 2 handoff to Claude CLI and the coordinator
 
-## 3. Exact Next Steps
+The owner authorized Pass 2 from `7203f80`. Product revision `f5d1b80` adds up to 50 Mini slots, a saved Basic/Casio preference, editable Casio history and the FORMAT, Catalog and Tools controls. QA revision `560eb98` exercises the shared history, native lifecycle and locale paths. The local 2,200-row record median was 36.6 ms at 4× CPU throttling. The separate click-to-observed-count median was 66.0 ms.
 
-1. Independent `@verifier` check of M4-A on `dev`.
-2. M4-B UI builder builds the Standard & Scientific calculator UI + 20-slot memory drawer + desktop mini pop-out, bumps app version to `1.2.0`, and verifies visual QA + dual-OS CI.
+1. [Current State](Documentation/pbs/CURRENT_STATE.md) records the baseline, delivered scope and ownership.
+2. [Execution & Coding Ledger](Documentation/pbs/EXECUTION_AND_CODING_LEDGER.md) records the tested source, command results, precision and screenshot evidence.
+3. [Continuation State](Documentation/pbs/CONTINUATION_STATE.md) gives Claude CLI Opus 5.5 High the next independent security and hygiene review and records coordinator ownership of release promotion.
+4. [Pass 2 screenshots](Documentation/qa/v1.6.0/pass-2/) include 13 Windows captures and 30 browser captures. Start with [Advanced Mini](Documentation/qa/v1.6.0/pass-2/desktop-exe-mini-casio.png) and [About](Documentation/qa/v1.6.0/pass-2/desktop-exe-about.png). The parent folder preserves the Pass 1 captures.
 
-## 4. Continuity & Guardrails
+The [README](README.md) describes the tools, numerical conventions and rebuild commands. Release and visual acceptance remain with the coordinator.
+
+## Continuity and guardrails
 
 - Do not modify sibling repositories (`Date-Calculator-Tool`, `Percentage-Calculator-Tool`) from this workspace.
 - Never push directly to `main`; use PR promotion from `dev`.

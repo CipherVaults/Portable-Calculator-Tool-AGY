@@ -1,6 +1,6 @@
 # Source & Ownership Map — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-11-29
+**Last updated:** 2026-11-30
 
 | Question / Domain | Single Authoritative Owner | Supporting / Derived Files |
 |---|---|---|
@@ -19,3 +19,6 @@
 | Pure percentage engine & inherited golden fixture | `crates/percent-core/` | `crates/percent-core/tests/fixtures/golden.json` |
 | Unified closed-op JSON API & store validators | `crates/pcalc-api/` | `crates/pcalc-wasm/` |
 | Cross-platform atomic durable store | `crates/pcalc-store/` | `src-tauri/src/commands.rs` |
+| Mini launch, slot ownership and default mode | `src-tauri/src/commands.rs`, `web/src/mini-windows.js` | `web/src/main.js`, `web/src/modals.js`, `scripts/browser-boot.mjs` |
+| Casio history wire format and replay | `crates/pcalc-api/src/store.rs`, `web/src/tools/scientific.js` | `web/src/tools/scientific-panels.js`, `web/src/tools/graphing.js`, `web/src/storage.js` |
+| Product artwork and Windows rendering | `assets/icon-master.png`, `scripts/generate-icons.py` | `src-tauri/icons/`, `scripts/desktop-visual-qa.ps1` |

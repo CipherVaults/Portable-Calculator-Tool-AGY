@@ -22,6 +22,9 @@ $Root = Split-Path -Parent $PSScriptRoot
 $OutDir = Join-Path $Root "target\visual-qa"
 $ExePath = Join-Path $Root "target\release\portable-calculator-tool.exe"
 
+$QaTemp = Join-Path ([IO.Path]::GetTempPath()) ("pcalc-exe-qa-" + [guid]::NewGuid().ToString("N"))
+$PreviousProfile = $env:WEBVIEW2_USER_DATA_FOLDER
+$PreviousArguments = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
 Push-Location $Root
 try {
   if (-not $SkipBuild) {
@@ -86,6 +89,66 @@ public static class PcalcWinCaptureV2 {
   private static extern bool SetForegroundWindow(IntPtr hWnd);
 
   [DllImport("user32.dll")]
+  private static extern bool PostMessage(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam);
+
+  [DllImport("user32.dll")]
+  private static extern IntPtr SendMessage(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam);
+
+  public static string CloseAppWindows(uint appPid) {
+    var minis = new List<KeyValuePair<IntPtr,string>>();
+    var main = new List<KeyValuePair<IntPtr,string>>();
+    EnumWindows((window, unused) => {
+      uint pid;
+      GetWindowThreadProcessId(window, out pid);
+      if (pid != appPid) return true;
+      var caption = new StringBuilder(256);
+      GetWindowText(window, caption, caption.Capacity);
+      string title = caption.ToString();
+      var item = new KeyValuePair<IntPtr,string>(window, title);
+      if (title.StartsWith("Portable Calculator \u2014 Mini", StringComparison.Ordinal)) minis.Add(item);
+      if (title == "Portable Calculator Tool") main.Add(item);
+      return true;
+    }, IntPtr.Zero);
+    if (main.Count != 1) throw new InvalidOperationException("Expected one native Main window, found " + main.Count);
+    minis.AddRange(main);
+    var closed = new List<string>();
+    foreach (var item in minis) {
+      if (!PostMessage(item.Key, 0x0010, IntPtr.Zero, IntPtr.Zero))
+        throw new InvalidOperationException("Could not send WM_CLOSE to " + item.Value);
+      var timer = System.Diagnostics.Stopwatch.StartNew();
+      uint owner;
+      while (GetWindowThreadProcessId(item.Key, out owner) != 0 && owner == appPid) {
+        if (timer.ElapsedMilliseconds > 10000)
+          throw new InvalidOperationException("WM_CLOSE left the native window open: " + item.Value);
+        System.Threading.Thread.Sleep(40);
+      }
+      closed.Add(item.Value);
+    }
+    return String.Join(" -> ", closed);
+  }
+
+  public static double IconDifference(IntPtr window, string reference) {
+    // WM_GETICON obtains the window's actual caption icon. Compare after compositing
+    // both versions over white to tolerate native DPI resampling on transparent edges.
+    IntPtr handle = SendMessage(window, 0x007F, IntPtr.Zero, IntPtr.Zero);
+    if (handle == IntPtr.Zero) handle = SendMessage(window, 0x007F, new IntPtr(1), IntPtr.Zero);
+    if (handle == IntPtr.Zero) throw new InvalidOperationException("Window has no icon.");
+    using (Bitmap native = Icon.FromHandle(handle).ToBitmap())
+    using (Bitmap source = new Bitmap(reference))
+    using (Bitmap actual = new Bitmap(32,32))
+    using (Bitmap expected = new Bitmap(32,32)) {
+      using (Graphics a = Graphics.FromImage(actual)) { a.Clear(Color.White); a.DrawImage(native,0,0,32,32); }
+      using (Graphics b = Graphics.FromImage(expected)) { b.Clear(Color.White); b.DrawImage(source,0,0,32,32); }
+      long difference = 0;
+      for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
+        Color a = actual.GetPixel(x,y), b = expected.GetPixel(x,y);
+        difference += Math.Abs(a.R-b.R) + Math.Abs(a.G-b.G) + Math.Abs(a.B-b.B);
+      }
+      return difference / (32.0*32*3);
+    }
+  }
+
+  [DllImport("user32.dll")]
   private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
 
   [DllImport("dwmapi.dll")]
@@ -104,7 +167,7 @@ public static class PcalcWinCaptureV2 {
     try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch {}
   }
 
-  public static IntPtr FindVisibleWindowForPid(uint targetPid) {
+  public static IntPtr FindVisibleWindowForPid(uint targetPid, string expectedTitle) {
     IntPtr found = IntPtr.Zero;
     EnumWindows((hWnd, lParam) => {
       if (!IsWindowVisible(hWnd)) return true;
@@ -118,7 +181,7 @@ public static class PcalcWinCaptureV2 {
       GetWindowRect(hWnd, out r);
       int w = r.Right - r.Left;
       int h = r.Bottom - r.Top;
-      if (w >= 200 && h >= 200 && title.IndexOf("Portable Calculator", StringComparison.OrdinalIgnoreCase) >= 0) {
+      if (w >= 200 && h >= 200 && title == expectedTitle) {
         found = hWnd;
         return false;
       }
@@ -201,6 +264,9 @@ public static class PcalcWinCaptureV2 {
   [PcalcWinCaptureV2]::InitDpi()
 
   $Targets = @(
+    @{ Name = "desktop-exe-mini.png";       Args = @("--view=standard", "--no-single-instance") },
+    @{ Name = "desktop-exe-mini-casio.png"; Args = @("--view=standard", "--no-single-instance") },
+    @{ Name = "desktop-exe-about.png";      Args = @("--view=standard", "--no-single-instance") },
     @{ Name = "desktop-exe-date.png";       Args = @("--view=date", "--no-single-instance") },
     @{ Name = "desktop-exe-percent.png";    Args = @("--view=percent", "--no-single-instance") },
     @{ Name = "desktop-exe-standard.png";   Args = @("--view=standard", "--no-single-instance") },
@@ -208,26 +274,51 @@ public static class PcalcWinCaptureV2 {
     @{ Name = "desktop-exe-programmer.png"; Args = @("--view=programmer", "--no-single-instance") },
     @{ Name = "desktop-exe-units.png";      Args = @("--view=units", "--no-single-instance") },
     @{ Name = "desktop-exe-graphing.png";   Args = @("--view=graphing", "--no-single-instance") },
-    @{ Name = "desktop-exe-mini.png";       Args = @("--mini", "--no-single-instance") },
     @{ Name = "desktop-exe-daylight.png";   Args = @("--view=graphing", "--theme=daylight", "--no-single-instance") },
     @{ Name = "desktop-exe-retro.png";      Args = @("--view=standard", "--theme=retro", "--no-single-instance") },
     @{ Name = "desktop-exe-arabic-rtl.png"; Args = @("--view=date", "--lang=ar", "--no-single-instance") }
   )
 
   $Captured = @()
+  New-Item -ItemType Directory -Path $QaTemp | Out-Null
+  $env:WEBVIEW2_USER_DATA_FOLDER = $QaTemp
+  $smokeOut = Join-Path $QaTemp "smoke.log"
+  $smoke = Start-Process -FilePath $ExePath -ArgumentList "--smoke-test" -WindowStyle Hidden -RedirectStandardOutput $smokeOut -PassThru
+  $null = $smoke.Handle
+  if (-not $smoke.WaitForExit(45000)) {
+    Stop-Process -Id $smoke.Id -Force
+    throw "Release executable --smoke-test timed out."
+  }
+  $smokeText = Get-Content -Raw -LiteralPath $smokeOut
+  $version = (Get-Content -Encoding utf8 -Raw -LiteralPath "src-tauri/tauri.conf.json" | ConvertFrom-Json).version
+  $expectedSmoke = "SMOKE_TEST_OK portable-calc-smoke-test app=" + $version + " "
+  if ($smoke.ExitCode -ne 0 -or !$smokeText -or !$smokeText.Contains($expectedSmoke)) {
+    throw "Release executable --smoke-test failed (exit $($smoke.ExitCode)): $smokeText"
+  }
+  Write-Host $smokeText
+
   foreach ($t in $Targets) {
     $outFile = Join-Path $OutDir $t.Name
-    if (Test-Path $outFile) { Remove-Item -Force $outFile }
-
-    $proc = Start-Process -FilePath $ExePath -ArgumentList $t.Args -PassThru
+    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    $listener.Start()
+    $port = $listener.LocalEndpoint.Port
+    $listener.Stop()
+    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$port --remote-debugging-address=127.0.0.1"
+    $scene = $t.Name.Substring("desktop-exe-".Length).Replace(".png", "")
+    # Each process has a fresh WebView2 browser and an in-memory Rust DocStore.
+    $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $QaTemp $scene
+    $proc = Start-Process -FilePath $ExePath -ArgumentList ($t.Args + "--visual-qa") -PassThru
     try {
+      node scripts/desktop-ui-qa.mjs $port $scene
+      if ($LASTEXITCODE -ne 0) { throw "Release WebView2 UI check failed for $scene." }
       $deadline = (Get-Date).AddSeconds(20)
       $hwnd = [IntPtr]::Zero
+      $expectedTitle = if ($scene.StartsWith("mini")) { "Portable Calculator " + [char]0x2014 + " Mini" } else { "Portable Calculator Tool" }
       while ((Get-Date) -lt $deadline) {
         if ($proc.HasExited) {
           throw "Process exited early (code $($proc.ExitCode)) for $($t.Name)"
         }
-        $hwnd = [PcalcWinCaptureV2]::FindVisibleWindowForPid([uint32]$proc.Id)
+        $hwnd = [PcalcWinCaptureV2]::FindVisibleWindowForPid([uint32]$proc.Id, $expectedTitle)
         if ($hwnd -ne [IntPtr]::Zero) {
           break
         }
@@ -238,6 +329,8 @@ public static class PcalcWinCaptureV2 {
       }
 
       # Allow WebView2 + Rust IPC boot + initial paint to complete
+      $iconError = [PcalcWinCaptureV2]::IconDifference($hwnd, (Join-Path $Root "src-tauri/icons/32x32.png"))
+      if ($iconError -gt 30) { throw "Title-bar artwork differs from the project icon ($iconError mean RGB difference)." }
       Start-Sleep -Milliseconds $SettleMs
       $stats = [PcalcWinCaptureV2]::CaptureWindow($hwnd, $outFile)
       $w = $stats[0]
@@ -256,6 +349,17 @@ public static class PcalcWinCaptureV2 {
         throw "Captured window for $($t.Name) appears blank ($colors distinct sampled colors)."
       }
       $Captured += "$outFile (${w}x${h}, $colors colors, $method)"
+      $closed = [PcalcWinCaptureV2]::CloseAppWindows([uint32]$proc.Id)
+      Write-Host "desktop-visual-qa closed $scene HWNDs in order: $closed"
+      if (!$proc.WaitForExit(10000)) { throw "Closing all $scene windows did not exit the application." }
+      $deadline = (Get-Date).AddSeconds(12)
+      do {
+        $orphans = @(Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" | Where-Object {
+          $_.CommandLine -and $_.CommandLine.Contains($env:WEBVIEW2_USER_DATA_FOLDER)
+        })
+        if ($orphans.Count -gt 0) { Start-Sleep -Milliseconds 200 }
+      } while ($orphans.Count -gt 0 -and (Get-Date) -lt $deadline)
+      if ($orphans.Count -gt 0) { throw "WebView2 processes survived closing $scene." }
     } finally {
       if (-not $proc.HasExited) {
         Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
@@ -269,5 +373,14 @@ public static class PcalcWinCaptureV2 {
     Write-Host "  - $line"
   }
 } finally {
+  $env:WEBVIEW2_USER_DATA_FOLDER = $PreviousProfile
+  $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $PreviousArguments
+  if (Test-Path -LiteralPath $QaTemp) {
+    $qaPath = (Resolve-Path -LiteralPath $QaTemp).Path
+    $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
+    if ((Split-Path -Parent $qaPath) -eq $tempRoot -and (Split-Path -Leaf $qaPath) -match '^pcalc-exe-qa-[0-9a-f]{32}$') {
+      Remove-Item -LiteralPath $qaPath -Recurse -Force -ErrorAction SilentlyContinue
+    }
+  }
   Pop-Location
 }

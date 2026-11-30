@@ -28,6 +28,9 @@ pub const MAX_HEADLINE_BYTES: usize = 480;
 /// Maximum length of a stored expression or result string in a history entry.
 pub const MAX_ENTRY_TEXT_BYTES: usize = 4096;
 
+/// Compact Casio snapshot, leaving space for the envelope in a 64 KiB entry request.
+pub const MAX_CASIO_STATE_BYTES: usize = 48 * 1024;
+
 /// Maximum entries in a history document.
 pub const MAX_HISTORY_ENTRIES: usize = 10_000;
 
@@ -102,6 +105,26 @@ pub struct NoteLink {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CasioSettings {
+    pub angle_unit: String,
+    pub number_format: String,
+    pub complex_mode: String,
+    pub result_format: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CasioState {
+    pub version: u32,
+    pub mode: String,
+    pub settings: CasioSettings,
+    pub inputs: BTreeMap<String, Value>,
+    pub result: String,
+    pub steps: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct HistoryEntry {
     pub id: String,
     pub tool: String,
@@ -125,6 +148,8 @@ pub struct HistoryEntry {
     pub clock_ref: Option<Value>,
     #[serde(default)]
     pub inputs: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub casio_state: Option<CasioState>,
 }
 
 fn default_saved_by() -> String {
@@ -146,6 +171,8 @@ pub struct HistoryDoc {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SettingsDoc {
     pub schema_version: u64,
+    #[serde(default)]
+    pub mini_default_mode: MiniDefaultMode,
     #[serde(default = "default_theme")]
     pub theme: String,
     #[serde(default = "default_language")]
@@ -160,6 +187,14 @@ pub struct SettingsDoc {
     pub date_calendar: Option<Value>,
     #[serde(default)]
     pub card_layouts: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MiniDefaultMode {
+    #[default]
+    Standard,
+    Scientific,
 }
 
 fn default_theme() -> String {
@@ -362,19 +397,56 @@ pub fn validate_history_entry_struct(entry: &HistoryEntry, prefix: &str) -> Resu
     if let Some(link) = &entry.note {
         validate_note_link(link, &format!("{prefix}note"))?;
     }
+    if let Some(state) = &entry.casio_state {
+        let settings = &state.settings;
+        if !matches!(entry.tool.as_str(), "scientific" | "graphing")
+            || state.version != 1
+            || !matches!(
+                state.mode.as_str(),
+                "runmat" | "graph" | "table" | "equation" | "matrix" | "vector" | "stats"
+            )
+            || !matches!(settings.angle_unit.as_str(), "deg" | "rad" | "grad")
+            || !matches!(
+                settings.number_format.as_str(),
+                "NORM" | "FIX" | "SCI" | "ENG"
+            )
+            || !matches!(settings.complex_mode.as_str(), "real" | "rect" | "polar")
+            || !matches!(
+                settings.result_format.as_str(),
+                "auto" | "exact" | "mixed" | "decimal" | "eng" | "sci"
+            )
+            || !serde_json::to_vec(state).is_ok_and(|bytes| bytes.len() <= MAX_CASIO_STATE_BYTES)
+        {
+            return Err(ApiError::new(
+                "invalid_document",
+                Some(format!("{prefix}casioState")),
+                "Invalid or oversized Casio snapshot.",
+            ));
+        }
+    }
     Ok(())
 }
 
 /// Inspect raw JSON for a top-level `schemaVersion` BEFORE strict struct parsing.
 /// Returns `Some(version)` if `version > CURRENT_SCHEMA_VERSION`.
-fn detect_newer_schema(req: &str) -> Option<u64> {
+fn detect_newer_schema(doc: Doc, req: &str) -> Option<u64> {
     let val: Value = serde_json::from_str(req).ok()?;
     let obj = val.as_object()?;
     let sv = obj.get("schemaVersion")?.as_u64()?;
     if sv > CURRENT_SCHEMA_VERSION {
         Some(sv)
     } else {
-        None
+        (doc == Doc::History)
+            .then(|| {
+                obj.get("entries")?.as_array()?.iter().find_map(|entry| {
+                    entry
+                        .get("casioState")?
+                        .get("version")?
+                        .as_u64()
+                        .filter(|&v| v > 1)
+                })
+            })
+            .flatten()
     }
 }
 
@@ -391,7 +463,7 @@ fn check_schema_version_exact(sv: u64) -> Result<(), ApiError> {
 }
 
 fn validate_settings(req: &str) -> Result<String, ApiError> {
-    let doc: SettingsDoc = parse_strict_json(req)?;
+    let mut doc: SettingsDoc = parse_strict_json(req)?;
     check_schema_version_exact(doc.schema_version)?;
     if !matches!(
         doc.theme.as_str(),
@@ -410,11 +482,14 @@ fn validate_settings(req: &str) -> Result<String, ApiError> {
             "Invalid language tag.",
         ));
     }
-    if !matches!(doc.digits.as_str(), "latin" | "arabic") {
+    if doc.digits == "arabic" {
+        doc.digits = "arabic-indic".to_string();
+    }
+    if !matches!(doc.digits.as_str(), "latin" | "arabic-indic") {
         return Err(ApiError::new(
             "invalid_document",
             Some("digits".to_string()),
-            "digits must be \"latin\" or \"arabic\".",
+            "digits must be \"latin\" or \"arabic-indic\".",
         ));
     }
     if !matches!(doc.history_mode.as_str(), "auto" | "manual") {
@@ -560,7 +635,7 @@ pub fn check(doc: Doc, raw: &[u8]) -> Checked {
             message: "Document is not valid UTF-8.".to_string(),
         };
     };
-    if let Some(newer_version) = detect_newer_schema(text) {
+    if let Some(newer_version) = detect_newer_schema(doc, text) {
         return Checked::Newer(newer_version);
     }
     let res = match doc {
@@ -634,6 +709,16 @@ mod tests {
         let resp: Value = serde_json::from_str(&call("history.validate_doc", future)).unwrap();
         assert_eq!(resp["ok"], "false");
         assert_eq!(resp["error"]["code"], "newer_schema");
+    }
+
+    #[test]
+    fn arabic_digits_accept_current_and_historical_preferences() {
+        for spelling in ["arabic", "arabic-indic"] {
+            let raw = serde_json::json!({"schemaVersion": 1, "digits": spelling});
+            let doc: Value =
+                serde_json::from_str(&validate_settings(&raw.to_string()).unwrap()).unwrap();
+            assert_eq!(doc["digits"], "arabic-indic");
+        }
     }
 
     #[test]

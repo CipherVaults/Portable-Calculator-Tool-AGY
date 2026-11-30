@@ -13,7 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const ENGINE_WASM = join(ROOT, "target", "engine", "engine.wasm");
+export const ENGINE_WASM = join(ROOT, "target", "engine", "engine.wasm");
 const BRIDGE_BIN = join(
   ROOT,
   "target",
@@ -47,7 +47,7 @@ const DATE_OP_MAP = {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8");
 
-class WasmEngine {
+export class WasmEngine {
   constructor(instance) {
     this.exports = instance.exports;
     if (this.exports.pc_abi() !== 1) {
@@ -86,7 +86,7 @@ class WasmEngine {
   }
 }
 
-class NativeBridge {
+export class NativeBridge {
   constructor(tz) {
     this.proc = spawn(BRIDGE_BIN, [], {
       cwd: ROOT,
@@ -132,7 +132,7 @@ class NativeBridge {
   }
 }
 
-function buildBridge() {
+export function buildBridge() {
   const r = spawnSync(
     "cargo",
     ["build", "-p", "pcalc-api", "--release", "--example", "api_bridge", "--locked"],
@@ -947,6 +947,12 @@ async function main() {
     ["graph.sample", 64 * 1024],
     ["graph.trace", 64 * 1024],
     ["graph.table", 64 * 1024],
+    ["calc.calculus", 64 * 1024],
+    ["calc.complex", 64 * 1024],
+    ["calc.equation", 64 * 1024],
+    ["calc.matrix", 64 * 1024],
+    ["calc.vector", 64 * 1024],
+    ["calc.stats", 64 * 1024],
     ["meta.versions", 64 * 1024],
     ["history.validate_entry", 64 * 1024],
     ["settings.validate", 256 * 1024],
@@ -1040,7 +1046,7 @@ async function main() {
   console.log("check-wasm OK: ALL PARITY CHECKS PASSED.");
 }
 
-main().catch((err) => {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((err) => {
   console.error(`check-wasm FAIL: ${err.message}`);
   process.exit(1);
 });

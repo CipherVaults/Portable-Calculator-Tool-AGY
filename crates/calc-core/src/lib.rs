@@ -6,6 +6,7 @@
 //! - Zero system I/O, clock, time zone, or locale access
 #![forbid(unsafe_code)]
 
+pub mod algebra;
 pub mod memory;
 pub mod prog;
 pub mod scientific;

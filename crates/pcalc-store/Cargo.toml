@@ -1,6 +1,6 @@
 [package]
 name = "pcalc-store"
-version = "1.5.0"
+version = "1.6.0"
 edition = "2021"
 description = "Cross-platform atomic offline document and notes store for Portable Calculator Tool."
 authors = ["Mohamed Sayed", "Ahmed Emara", "Antigravity"]

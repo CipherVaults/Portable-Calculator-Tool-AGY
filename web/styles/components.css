@@ -827,6 +827,16 @@
   margin-block-end: 0.55rem;
 }
 
+.about-links > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.about-links > div + div { margin-block-start: 0.45rem; }
+.about-links a { color: var(--text-primary); }
+
 .credits-row {
   display: flex;
   align-items: center;

@@ -3,6 +3,32 @@
 **Project:** Portable Calculator Tool (`CipherVaults/Portable-Calculator-Tool-AGY`)
 **PBS Format:** AI PBS v1.1
 
+## 30 November 2026 · v1.6.0 Pass 2
+
+### 1. Session Metadata
+
+The owner authorized Codex to continue on `dev` from the verified Pass 1 tip `7203f80`. The scope included product changes, local Windows and browser QA, PBS reconciliation and a verified push to `origin/dev`. Claude CLI Opus 5.5 High and the coordinator retain the independent audit and release decisions.
+
+### 2. What Was Accomplished
+
+Basic and Advanced Mini share editable Casio calculations across independently numbered windows. Settings persists the launch preference, the shell reuses closed slots, and the real Windows title bars carry the project artwork. FORMAT, Catalog, Tools and the cursor pad operate in Main and Mini. Versioned history restores original operands, including the value of Ans, graph inputs and bounds, table settings, matrices, vectors and statistics data.
+
+The sweep fixed concurrent record eviction and field updates, filtered clear/Undo, an immediate graph-save race, Arabic numeral preference persistence, and untranslated calendar headings and unit chips. About now presents actual engine versions, runtime and both copyable project links. All six tools were exercised across the requested languages and themes.
+
+### 3. Decisions & Trade-offs
+
+Opening the primary Mini again focuses its working calculation. **+ New Mini** creates a window using the current default. Modern browsers coordinate slot ownership with Web Locks and synchronize committed IDB updates through BroadcastChannel. Unsupported browsers receive a localized status. The app follows the owner's five-position FORMAT shortcut. Fractional and mixed forms depend on the exact representation available from the evaluator.
+
+The two user-activated About links are exempted specifically by the offline resource audit. Data and calculations remain local. The native caption artwork is checked after Windows DPI resampling, and the packaged icon files are checked at pixel level.
+
+### 4. Verification Summary
+
+Product revision `f5d1b80` and QA revision `560eb98` have a deterministic 1,110,693-byte WASM build, 180 passing Rust tests, 275,000 seeded parity requests and 43 archived desktop/browser captures. History's final 2,200-row record-to-DOM median was 36.6 ms at 4× CPU throttling. Timing boundaries, individual samples, retry history and command results are in [E-07](pbs/EXECUTION_AND_CODING_LEDGER.md#e-07--v160-pass-2).
+
+### 5. Open Risks & Next Action
+
+Review the pushed revision and CI jobs, then run the independent security and hygiene audit. A browser run opened 50 actual Minis, refused the 51st and reused a closed slot. The native test used real simultaneous windows for behavior and a deterministic allocator test for all 50 slots. Physical AppKey input and coordinator visual acceptance remain outside the observed results. [Continuation State](pbs/CONTINUATION_STATE.md)
+
 ---
 
 ## Session 1 — 2026-11-29 — M0 Bootstrap (`v0.1.0-dev`) & M1 Unified Engine, Raw-ABI WASM, and Hardened Store
