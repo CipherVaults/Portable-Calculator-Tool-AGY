@@ -5,9 +5,13 @@
 
 **PBS method** · v1.1
 
-**Candidate** · v1.6.0, 30 November 2026
+**Release** · v1.6.0, 30 November 2026
 
-## Independent audit complete · release promotion
+## v1.6.0 released
+
+[PR #7](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/pull/7) merged as `5c85732`, and the `v1.6.0` tag points to it. The [release](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/tag/v1.6.0) has 8 assets and the [Web App](https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/) is live.
+
+## Independent audit complete
 
 Claude CLI Opus 5.5 audited `fb5d643` (172 changed files since `85b36ad`) and found zero open security findings. It fixed one pre-existing hygiene defect: the pre-paint script ignores inherited object names (FI-16), enforced by `check-web`. All local gates and the dual-OS CI passed. The owner authorized promotion through PR #7 to `main`, the `v1.6.0` tag, the release and Pages. See [the dossier](Documentation/pbs/SECURITY_HARDENING_DOSSIER.md#6-v160-independent-security--hygiene-audit-30-november-2026), [E-08](Documentation/pbs/EXECUTION_AND_CODING_LEDGER.md#e-08--v160-independent-audit) and [Continuation State](Documentation/pbs/CONTINUATION_STATE.md).
 

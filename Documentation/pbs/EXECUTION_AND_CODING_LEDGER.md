@@ -205,3 +205,5 @@ Run 1 executed the 19 gates on the unmodified `fb5d643` tree and all passed. Run
 | `check-unsafe.mjs`, `check-unicode.mjs`, `check-versions.mjs` | Passed. App 1.6.0, six engine versions unchanged. |
 
 The owner authorized promotion through PR #7 to `main`, the `v1.6.0` tag, the release and Pages.
+
+**Promotion.** The audit commit `d6a9830` passed CI on Ubuntu and Windows in push run `46485694837` and PR run `46486737371`. [PR #7](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/pull/7) merged as `5c857324b691bb21f169432141cf32b27278bcee`, with tree `3d715ca` identical to `d6a9830`. `dev` was fast-forwarded. The annotated tag `v1.6.0` (`90a8c09`) points to the merge. `git ls-remote` showed `main`, `dev` and `v1.6.0^{}` at `5c85732`. CI on `main` (`46487927250`) and `dev` (`46487950932`), Pages (`46487927331`) and Release (`46488018498`, 4 of 4 jobs) all succeeded. The release has 8 assets. The single-file HTML, PWA zip and Windows setup were downloaded and matched `SHA256SUMS.txt`. The live site returned HTTP 200 for v1.6.0, including the FI-16 pre-paint change.

@@ -4,7 +4,11 @@
 **PBS Version:** AI PBS v1.1
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
 
-## v1.6.0 candidate on dev · 30 November 2026
+## v1.6.0 released · 30 November 2026
+
+`main` and `dev` are at `5c857324b691bb21f169432141cf32b27278bcee` (PR #7 merge). The annotated tag `v1.6.0` points to that commit. The [GitHub Release](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/tag/v1.6.0) has 8 assets, including `SHA256SUMS.txt`. The [live Web App](https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/) serves v1.6.0. Release run `46488018498`, Pages run `46487927331` and the CI on `main` and `dev` all succeeded.
+
+### Candidate record
 
 Release baseline `85b36adafd19da0eb9a3af8128ebc90371adc2be`. The owner authorized Pass 2 from `7203f80d4b20f7248fec44c9a4075a7ba8ffa215` on `dev`. Product changes are at `f5d1b80` and their QA harness at `560eb98`. The independent security and hygiene audit of `fb5d643` found zero open security findings. One pre-existing hygiene defect in the pre-paint allowlist was fixed with a regression check. See [the dossier](SECURITY_HARDENING_DOSSIER.md#6-v160-independent-security--hygiene-audit-30-november-2026) and [E-08](EXECUTION_AND_CODING_LEDGER.md#e-08--v160-independent-audit). The owner authorized promotion to `main` and the `v1.6.0` tag on 30 November 2026.
 
