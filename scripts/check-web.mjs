@@ -185,6 +185,7 @@ const themeSummaries = [];
     "--mark-personal",
     "--mark-urgent",
     "--mark-general",
+    "--graph-crosshair",
     "--graph-curve-1",
     "--graph-curve-2",
     "--graph-curve-3",

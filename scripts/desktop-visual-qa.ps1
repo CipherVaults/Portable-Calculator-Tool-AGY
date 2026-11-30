@@ -22,6 +22,9 @@ $Root = Split-Path -Parent $PSScriptRoot
 $OutDir = Join-Path $Root "target\visual-qa"
 $ExePath = Join-Path $Root "target\release\portable-calculator-tool.exe"
 
+$QaTemp = Join-Path ([IO.Path]::GetTempPath()) ("pcalc-exe-qa-" + [guid]::NewGuid().ToString("N"))
+$PreviousProfile = $env:WEBVIEW2_USER_DATA_FOLDER
+$PreviousArguments = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
 Push-Location $Root
 try {
   if (-not $SkipBuild) {
@@ -104,7 +107,7 @@ public static class PcalcWinCaptureV2 {
     try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch {}
   }
 
-  public static IntPtr FindVisibleWindowForPid(uint targetPid) {
+  public static IntPtr FindVisibleWindowForPid(uint targetPid, string expectedTitle) {
     IntPtr found = IntPtr.Zero;
     EnumWindows((hWnd, lParam) => {
       if (!IsWindowVisible(hWnd)) return true;
@@ -118,7 +121,7 @@ public static class PcalcWinCaptureV2 {
       GetWindowRect(hWnd, out r);
       int w = r.Right - r.Left;
       int h = r.Bottom - r.Top;
-      if (w >= 200 && h >= 200 && title.IndexOf("Portable Calculator", StringComparison.OrdinalIgnoreCase) >= 0) {
+      if (w >= 200 && h >= 200 && title == expectedTitle) {
         found = hWnd;
         return false;
       }
@@ -201,6 +204,7 @@ public static class PcalcWinCaptureV2 {
   [PcalcWinCaptureV2]::InitDpi()
 
   $Targets = @(
+    @{ Name = "desktop-exe-mini.png";       Args = @("--view=standard", "--no-single-instance") },
     @{ Name = "desktop-exe-date.png";       Args = @("--view=date", "--no-single-instance") },
     @{ Name = "desktop-exe-percent.png";    Args = @("--view=percent", "--no-single-instance") },
     @{ Name = "desktop-exe-standard.png";   Args = @("--view=standard", "--no-single-instance") },
@@ -208,26 +212,51 @@ public static class PcalcWinCaptureV2 {
     @{ Name = "desktop-exe-programmer.png"; Args = @("--view=programmer", "--no-single-instance") },
     @{ Name = "desktop-exe-units.png";      Args = @("--view=units", "--no-single-instance") },
     @{ Name = "desktop-exe-graphing.png";   Args = @("--view=graphing", "--no-single-instance") },
-    @{ Name = "desktop-exe-mini.png";       Args = @("--mini", "--no-single-instance") },
     @{ Name = "desktop-exe-daylight.png";   Args = @("--view=graphing", "--theme=daylight", "--no-single-instance") },
     @{ Name = "desktop-exe-retro.png";      Args = @("--view=standard", "--theme=retro", "--no-single-instance") },
     @{ Name = "desktop-exe-arabic-rtl.png"; Args = @("--view=date", "--lang=ar", "--no-single-instance") }
   )
 
   $Captured = @()
+  New-Item -ItemType Directory -Path $QaTemp | Out-Null
+  $env:WEBVIEW2_USER_DATA_FOLDER = $QaTemp
+  $smokeOut = Join-Path $QaTemp "smoke.log"
+  $smoke = Start-Process -FilePath $ExePath -ArgumentList "--smoke-test" -WindowStyle Hidden -RedirectStandardOutput $smokeOut -PassThru
+  $null = $smoke.Handle
+  if (-not $smoke.WaitForExit(45000)) {
+    Stop-Process -Id $smoke.Id -Force
+    throw "Release executable --smoke-test timed out."
+  }
+  $smokeText = Get-Content -Raw -LiteralPath $smokeOut
+  $version = (Get-Content -Encoding utf8 -Raw -LiteralPath "src-tauri/tauri.conf.json" | ConvertFrom-Json).version
+  $expectedSmoke = "SMOKE_TEST_OK portable-calc-smoke-test app=" + $version + " "
+  if ($smoke.ExitCode -ne 0 -or !$smokeText -or !$smokeText.Contains($expectedSmoke)) {
+    throw "Release executable --smoke-test failed (exit $($smoke.ExitCode)): $smokeText"
+  }
+  Write-Host $smokeText
+
   foreach ($t in $Targets) {
     $outFile = Join-Path $OutDir $t.Name
-    if (Test-Path $outFile) { Remove-Item -Force $outFile }
-
-    $proc = Start-Process -FilePath $ExePath -ArgumentList $t.Args -PassThru
+    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    $listener.Start()
+    $port = $listener.LocalEndpoint.Port
+    $listener.Stop()
+    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$port --remote-debugging-address=127.0.0.1"
+    $scene = $t.Name.Substring("desktop-exe-".Length).Replace(".png", "")
+    # Each process has a fresh WebView2 browser and an in-memory Rust DocStore.
+    $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $QaTemp $scene
+    $proc = Start-Process -FilePath $ExePath -ArgumentList ($t.Args + "--visual-qa") -PassThru
     try {
+      node scripts/desktop-ui-qa.mjs $port $scene
+      if ($LASTEXITCODE -ne 0) { throw "Release WebView2 UI check failed for $scene." }
       $deadline = (Get-Date).AddSeconds(20)
       $hwnd = [IntPtr]::Zero
+      $expectedTitle = if ($scene -eq "mini") { "Portable Calculator " + [char]0x2014 + " Mini" } else { "Portable Calculator Tool" }
       while ((Get-Date) -lt $deadline) {
         if ($proc.HasExited) {
           throw "Process exited early (code $($proc.ExitCode)) for $($t.Name)"
         }
-        $hwnd = [PcalcWinCaptureV2]::FindVisibleWindowForPid([uint32]$proc.Id)
+        $hwnd = [PcalcWinCaptureV2]::FindVisibleWindowForPid([uint32]$proc.Id, $expectedTitle)
         if ($hwnd -ne [IntPtr]::Zero) {
           break
         }
@@ -269,5 +298,14 @@ public static class PcalcWinCaptureV2 {
     Write-Host "  - $line"
   }
 } finally {
+  $env:WEBVIEW2_USER_DATA_FOLDER = $PreviousProfile
+  $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $PreviousArguments
+  if (Test-Path -LiteralPath $QaTemp) {
+    $qaPath = (Resolve-Path -LiteralPath $QaTemp).Path
+    $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
+    if ((Split-Path -Parent $qaPath) -eq $tempRoot -and (Split-Path -Leaf $qaPath) -match '^pcalc-exe-qa-[0-9a-f]{32}$') {
+      Remove-Item -LiteralPath $qaPath -Recurse -Force -ErrorAction SilentlyContinue
+    }
+  }
   Pop-Location
 }

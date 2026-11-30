@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Least-privilege capability for the main window: zero plugin permissions; only application-owned commands.",
-  "windows": ["main"],
+  "description": "Application-owned commands for the main and Mini calculator windows, with zero plugin permissions.",
+  "windows": ["main", "mini"],
   "permissions": []
 }

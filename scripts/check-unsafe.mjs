@@ -66,6 +66,12 @@ for (const crateRel of NO_UNSAFE_CRATES) {
     const raw = readFileSync(file, "utf8");
     const nonTest = nonTestSlice(raw);
     const code = stripComments(nonTest);
+    if (crateRel === "crates/graph-core") {
+      const transcendental = /(?:\.|\bf64::)(?:sin|cos|sin_cos|tan|asin|acos|atan2?|sinh|cosh|tanh|asinh|acosh|atanh|pow[fi]|exp2?|exp_m1|ln|ln_1p|log(?:2|10)?|sqrt|cbrt|hypot)\s*\(/;
+      if (transcendental.test(code)) {
+        errors.push(`${relative(ROOT, file)}: graph transcendental functions must use libm for native/WASM parity`);
+      }
+    }
     // Allow pcalc-store to use unsafe only if needed in future; for PURE_CRATES and src-tauri ban any unsafe keyword in code.
     if (crateRel !== "crates/pcalc-store") {
       if (/\bunsafe\b/.test(code.replace(/#!\[forbid\(unsafe_code\)\]/g, ""))) {
@@ -118,7 +124,7 @@ for (const crateRel of [...PURE_CRATES, "crates/pcalc-wasm"]) {
   }
 }
 
-// 4. Parse src-tauri/capabilities/default.json and assert permissions is [].
+// 4. Only the two calculator windows, both with zero plugin permissions.
 {
   const capPath = join(ROOT, "src-tauri/capabilities/default.json");
   let cap;
@@ -128,6 +134,10 @@ for (const crateRel of [...PURE_CRATES, "crates/pcalc-wasm"]) {
     errors.push(`src-tauri/capabilities/default.json: invalid JSON (${err.message})`);
   }
   if (cap) {
+    if (!Array.isArray(cap.windows) || cap.windows.length !== 2 ||
+        !cap.windows.includes("main") || !cap.windows.includes("mini")) {
+      errors.push("src-tauri/capabilities/default.json: windows must contain exactly main and mini");
+    }
     if (!Array.isArray(cap.permissions) || cap.permissions.length !== 0) {
       errors.push(
         `src-tauri/capabilities/default.json: permissions must be [] (found ${JSON.stringify(cap.permissions)})`
@@ -155,5 +165,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  "check-unsafe OK: #![forbid(unsafe_code)] on pure crates + store + src-tauri, 0 panicking calls in engine src/, pcalc-wasm unsafe strictly on 4 C ABI exports, Tauri capabilities permissions === [], CSP connect-src 'none'."
+  "check-unsafe OK: #![forbid(unsafe_code)] on pure crates + store + src-tauri, 0 panicking calls in engine src/, graph transcendentals use libm, pcalc-wasm unsafe strictly on 4 C ABI exports, main + mini permissions === [], CSP connect-src 'none'."
 );

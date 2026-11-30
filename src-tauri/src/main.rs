@@ -19,6 +19,7 @@ use tauri::Manager;
 
 struct CliFlags {
     smoke_test: bool,
+    visual_qa: bool,
     mini: bool,
     view: Option<String>,
     theme: Option<String>,
@@ -30,6 +31,7 @@ struct CliFlags {
 fn parse_cli_flags(args: &[String]) -> CliFlags {
     let mut flags = CliFlags {
         smoke_test: false,
+        visual_qa: false,
         mini: false,
         view: None,
         theme: None,
@@ -42,6 +44,8 @@ fn parse_cli_flags(args: &[String]) -> CliFlags {
         let arg = args[i].as_str();
         if arg == "--smoke-test" {
             flags.smoke_test = true;
+        } else if arg == "--visual-qa" {
+            flags.visual_qa = true;
         } else if arg == "--mini" {
             flags.mini = true;
         } else if arg == "--no-single-instance" {
@@ -79,18 +83,20 @@ fn main() {
     }
 
     let smoke_test = flags.smoke_test;
+    let ephemeral_store = smoke_test || flags.visual_qa;
     let start_mini = flags.mini && !smoke_test;
     let initial_view = flags.view.clone();
     let initial_theme = flags.theme.clone();
     let initial_lang = flags.lang.clone();
 
-    let mut builder = tauri::Builder::default();
+    let mut builder = tauri::Builder::default().invoke_system(include_str!("ipc.js"));
 
-    if !smoke_test && !flags.no_single_instance {
+    if !ephemeral_store && !flags.no_single_instance {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             let second = parse_cli_flags(&argv);
             if second.mini {
-                let _ = open_or_focus_mini_window(app);
+                let _ =
+                    open_or_focus_mini_window(app, second.theme.as_deref(), second.lang.as_deref());
             } else {
                 let _ = open_or_focus_main_window(app, false);
             }
@@ -99,7 +105,7 @@ fn main() {
 
     builder
         .setup(move |app| {
-            let store = if smoke_test {
+            let store = if ephemeral_store {
                 DocStore::memory()
             } else {
                 let data_dir = app
@@ -120,7 +126,11 @@ fn main() {
             app.manage(state);
 
             if start_mini {
-                open_or_focus_mini_window(app.handle())?;
+                open_or_focus_mini_window(
+                    app.handle(),
+                    initial_theme.as_deref(),
+                    initial_lang.as_deref(),
+                )?;
             } else {
                 open_or_focus_main_window(app.handle(), smoke_test)?;
             }

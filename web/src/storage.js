@@ -10,6 +10,7 @@
 import {
   CURRENT_SCHEMA_VERSION,
   checkNoteLimits,
+  enforceHistoryCaps,
   inspectRawSchemaVersion,
 } from "./storage-core.js";
 
@@ -71,8 +72,6 @@ export const DEFAULT_COUNTDOWNS = Object.freeze({
 
 const storeStatuses = new Map();
 let cachedDbPromise = null;
-let desktopHistoryCache = [];
-let desktopHistoryFlushTimer = null;
 
 function getStorageTauriInvoke() {
   return window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === "function"
@@ -111,11 +110,6 @@ export function getAllStoreStatuses() {
 export function resetStorageCacheForTest() {
   cachedDbPromise = null;
   storeStatuses.clear();
-  desktopHistoryCache = [];
-  if (desktopHistoryFlushTimer) {
-    window.clearTimeout(desktopHistoryFlushTimer);
-    desktopHistoryFlushTimer = null;
-  }
 }
 
 function openIdb() {
@@ -426,24 +420,25 @@ function isStructurallyValidHistoryRecord(rec) {
   );
 }
 
-function scheduleDesktopHistoryFlush() {
-  if (desktopHistoryFlushTimer) window.clearTimeout(desktopHistoryFlushTimer);
-  desktopHistoryFlushTimer = window.setTimeout(() => {
-    desktopHistoryFlushTimer = null;
-    flushDesktopHistoryNow();
-  }, 120);
-}
-
-async function flushDesktopHistoryNow() {
-  const invoke = getStorageTauriInvoke();
-  if (!invoke || getStoreStatus("history").readOnly) return false;
+// Mini and Main can save at the same time. Apply each row-level change to the
+// latest canonical document and let the native lock compare the exact snapshot.
+async function mutateDesktopHistory(invoke, edit) {
   try {
-    const json = JSON.stringify({
-      schemaVersion: CURRENT_SCHEMA_VERSION,
-      entries: desktopHistoryCache,
-    });
-    const res = await invoke("store_save", { name: "history", json });
-    return Boolean(res && res.ok);
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const snapshot = await invoke("store_load", { name: "history" });
+      if (snapshot.status !== "ok" && snapshot.status !== "empty") {
+        setStoreStatus("history", snapshot);
+        return false;
+      }
+      const expected = snapshot.doc ?? null;
+      const current = expected === null ? [] : JSON.parse(expected).entries;
+      const { kept } = enforceHistoryCaps(edit(current));
+      const json = JSON.stringify({ schemaVersion: CURRENT_SCHEMA_VERSION, entries: kept });
+      const result = await invoke("store_save_if", { name: "history", expected, json });
+      if (result.ok) return true;
+      if (result.error !== "conflict") return false;
+    }
+    return false;
   } catch {
     return false;
   }
@@ -456,7 +451,6 @@ export async function loadHistoryEntries() {
     const st = getStoreStatus("history");
     const entries = Array.isArray(doc.entries) ? [...doc.entries] : [];
     entries.sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0));
-    desktopHistoryCache = entries;
     return { entries, status: st };
   }
 
@@ -575,11 +569,7 @@ export async function putHistoryEntry(entry) {
   if (getStoreStatus("history").readOnly) return false;
   const invoke = getStorageTauriInvoke();
   if (invoke) {
-    const idx = desktopHistoryCache.findIndex((e) => e.id === entry.id);
-    if (idx >= 0) desktopHistoryCache[idx] = entry;
-    else desktopHistoryCache.unshift(entry);
-    scheduleDesktopHistoryFlush();
-    return true;
+    return putHistoryEntriesBatch([entry]);
   }
   try {
     const db = await openIdb();
@@ -597,10 +587,11 @@ export async function putHistoryEntriesBatch(entries) {
   if (!Array.isArray(entries) || entries.length === 0) return true;
   const invoke = getStorageTauriInvoke();
   if (invoke) {
-    const byId = new Map(desktopHistoryCache.map((e) => [e.id, e]));
-    for (const e of entries) byId.set(e.id, e);
-    desktopHistoryCache = [...byId.values()].sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0));
-    return flushDesktopHistoryNow();
+    return mutateDesktopHistory(invoke, (current) => {
+      const byId = new Map(current.map((e) => [e.id, e]));
+      for (const entry of entries) byId.set(entry.id, entry);
+      return [...byId.values()];
+    });
   }
   try {
     const db = await openIdb();
@@ -626,9 +617,7 @@ export async function deleteHistoryEntriesBatch(ids) {
   const invoke = getStorageTauriInvoke();
   if (invoke) {
     const drop = new Set(ids);
-    desktopHistoryCache = desktopHistoryCache.filter((e) => !drop.has(e.id));
-    scheduleDesktopHistoryFlush();
-    return true;
+    return mutateDesktopHistory(invoke, (current) => current.filter((e) => !drop.has(e.id)));
   }
   try {
     const db = await openIdb();
@@ -648,8 +637,7 @@ export async function replaceAllHistoryEntries(entries) {
   if (getStoreStatus("history").readOnly) return false;
   const invoke = getStorageTauriInvoke();
   if (invoke) {
-    desktopHistoryCache = [...entries].sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0));
-    return flushDesktopHistoryNow();
+    return mutateDesktopHistory(invoke, () => entries);
   }
   try {
     const db = await openIdb();

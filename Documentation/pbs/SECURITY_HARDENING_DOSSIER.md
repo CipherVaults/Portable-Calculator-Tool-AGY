@@ -1,7 +1,7 @@
 # Security Hardening Dossier — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-11-29
-**Scope:** Threat model and enforced security controls for M0 + M1 (`v0.1.0-dev`), closing known gaps from prior standalone tools.
+**Last updated:** 2026-11-30
+**Scope:** M0 and M1 hardening controls, with the v1.6.0 desktop window, IPC and shared-history controls below.
 
 ## 1. Memory Safety & `unsafe` Containment
 
@@ -12,7 +12,8 @@
 
 ## 2. Least-Privilege Desktop Capabilities & CSP (Closing Date Dossier Gap)
 
-- **Capability Lock:** `src-tauri/capabilities/default.json` enforces `"permissions": []`. Unlike earlier manual reviews, `scripts/check-unsafe.mjs` parses `src-tauri/capabilities/default.json` directly on every run and fails CI if `permissions` is non-empty or malformed.
+- **Capability lock.** The only window labels are `main` and `mini`. Both use the same empty plugin permission list. `scripts/check-unsafe.mjs` checks both the labels and the list.
+- **Authenticated local IPC.** Tauri 2.13 initially tries to fetch an IPC URL. The desktop CSP rejects that attempt before Tauri retries with WebView messaging. The app now selects that local transport directly using `tauri::Builder::invoke_system` and `src-tauri/src/ipc.js` on Windows and Linux. Tauri supplies the per-runtime invoke key, validates it on receipt, dispatches only registered commands, and routes replies to its original callback or error ID. All application command payloads are JSON. The `customProtocolIpcBlocked` flag selects Tauri's built-in callback reply path even for larger response objects. The corresponding upstream implementation in the locked `tauri` crate is in `src/app.rs` (`invoke_system`), `scripts/ipc-protocol.js` and `src/ipc/protocol.rs`.
 - **Strict Desktop CSP:** `src-tauri/tauri.conf.json` sets:
   `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
   No `'unsafe-inline'`, no `'unsafe-eval'`, no `'wasm-unsafe-eval'`, no external origins.
@@ -35,6 +36,7 @@
 - **Symlink & Non-Regular File Refusal:** Uses metadata/open checks to refuse symlinks, directories, and special device files so an attacker cannot redirect writes via link attacks.
 - **Atomic Private Writes:** Writes to a unique sibling temp file, calls `sync_all()`, restricts Unix permissions (`0o600`), and atomically renames over the target.
 - **Cross-Process Lock:** Exclusive OS lock on `docs.lock` serializes writes and clears across processes.
+- **Shared Mini history.** Both windows compare their canonical history snapshot under that lock through `store_save_if`. An interleaved edit retries against the newer snapshot. The frontend waits for the write before it notifies the other window.
 - **Data-Loss Prevention:** Raw `schemaVersion`-first check (`Status::Newer` is read-only, never backed up, never cleared); clock-setback-safe backup pruning (FI-05); re-validating `clear()` returning `Recovered` if valid again (FI-13).
 
 ## 5. Supply-Chain & Source Integrity

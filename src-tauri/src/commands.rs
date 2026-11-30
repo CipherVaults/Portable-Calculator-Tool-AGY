@@ -139,14 +139,30 @@ pub fn parse_valid_lang(raw: &str) -> Option<String> {
 }
 
 /// Helper to create or focus the compact Mini calculator pop-out window.
-pub fn open_or_focus_mini_window(app: &AppHandle) -> Result<(), String> {
+pub fn open_or_focus_mini_window(
+    app: &AppHandle,
+    theme: Option<&str>,
+    lang: Option<&str>,
+) -> Result<(), String> {
     if let Some(win) = app.get_webview_window("mini") {
-        let _ = win.unminimize();
-        let _ = win.show();
-        let _ = win.set_focus();
-        return Ok(());
+        return win
+            .unminimize()
+            .and_then(|()| win.show())
+            .and_then(|()| win.set_focus())
+            .map_err(|e| format!("failed to focus mini window: {e}"));
     }
-    WebviewWindowBuilder::new(app, "mini", WebviewUrl::App("index.html".into()))
+    // Both parameters are selected from closed, URL-safe lists. The prepaint script
+    // reads them before the first frame, including for non-persisted CLI overrides.
+    let mut path = String::from("index.html?mini=1");
+    if let Some(pref) = theme.and_then(parse_valid_theme) {
+        path.push_str("&theme=");
+        path.push_str(&pref);
+    }
+    if let Some(locale) = lang.and_then(parse_valid_lang) {
+        path.push_str("&lang=");
+        path.push_str(&locale);
+    }
+    WebviewWindowBuilder::new(app, "mini", WebviewUrl::App(path.into()))
         .title("Portable Calculator — Mini")
         .inner_size(396.0, 610.0)
         .min_inner_size(340.0, 500.0)
@@ -160,10 +176,11 @@ pub fn open_or_focus_mini_window(app: &AppHandle) -> Result<(), String> {
 /// Helper to create or focus the full desktop main window.
 pub fn open_or_focus_main_window(app: &AppHandle, smoke_test: bool) -> Result<(), String> {
     if let Some(win) = app.get_webview_window("main") {
-        let _ = win.unminimize();
-        let _ = win.show();
-        let _ = win.set_focus();
-        return Ok(());
+        return win
+            .unminimize()
+            .and_then(|()| win.show())
+            .and_then(|()| win.set_focus())
+            .map_err(|e| format!("failed to focus main window: {e}"));
     }
     let title = if smoke_test {
         format!("Portable Calculator Tool ({SMOKE_SENTINEL})")
@@ -198,12 +215,16 @@ pub fn get_launch_config(window: WebviewWindow, state: State<'_, AppState>) -> L
 }
 
 #[tauri::command]
-pub fn open_mini_window(app: AppHandle) -> Result<(), String> {
-    open_or_focus_mini_window(&app)
+pub async fn open_mini_window(
+    app: AppHandle,
+    theme: Option<String>,
+    lang: Option<String>,
+) -> Result<(), String> {
+    open_or_focus_mini_window(&app, theme.as_deref(), lang.as_deref())
 }
 
 #[tauri::command]
-pub fn open_main_window(app: AppHandle) -> Result<(), String> {
+pub async fn open_main_window(app: AppHandle) -> Result<(), String> {
     open_or_focus_main_window(&app, false)
 }
 

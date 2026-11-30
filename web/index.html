@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="./styles/shell.css">
   <link rel="stylesheet" href="./styles/components.css">
   <link rel="stylesheet" href="./styles/tools.css">
+  <link rel="stylesheet" href="./styles/scientific.css">
   <script type="module" src="./src/main.js"></script>
 </head>
 <body>
@@ -35,7 +36,6 @@
           <button class="tool-tab" id="tabScientificBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-scientific" data-i18n="tool.scientific">Scientific</button>
           <button class="tool-tab" id="tabProgrammerBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-programmer" data-i18n="tool.programmer">Programmer</button>
           <button class="tool-tab" id="tabUnitsBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-units" data-i18n="tool.units">Units</button>
-          <button class="tool-tab" id="tabGraphingBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-graphing" data-i18n="tool.graphing">Graphing</button>
           <button class="tool-tab active" id="tabDateBtn" type="button" role="tab" aria-selected="true" aria-controls="tool-date" data-i18n="tool.date">Date</button>
           <button class="tool-tab" id="tabPercentBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-percent" data-i18n="tool.percent">Percentage</button>
         </div>
@@ -561,7 +561,7 @@
     <!-- =================================================================== -->
     <!-- INTERACTIVE GRAPHING CALCULATOR VIEW (LIBM BYTECODE SAMPLER)        -->
     <!-- =================================================================== -->
-    <section class="tool-view hidden" id="tool-graphing" role="tabpanel" aria-labelledby="tabGraphingBtn">
+    <section class="tool-view hidden" id="tool-graphing">
       <div class="cards-container" id="graphingCardsContainer">
         <article class="calc-section graph-card" id="card-graph-plot" data-calc="graphing">
           <div class="calc-card-header">
@@ -590,6 +590,33 @@
               </div>
             </div>
 
+            <div class="graph-solve-bar">
+              <label for="graphType" data-i18n="graph.plotType">Plot type</label>
+              <select id="graphType">
+                <option value="rect" data-i18n="graph.rect">Rectangular</option>
+                <option value="polar" data-i18n="graph.polar">Polar</option>
+                <option value="parametric" data-i18n="graph.parametric">Parametric</option>
+              </select>
+              <div class="graph-param-range hidden" id="graphParameterRange">
+                <label for="graphParameterMin">t₀</label><input id="graphParameterMin" type="number" step="any" value="0">
+                <label for="graphParameterMax">t₁</label><input id="graphParameterMax" type="number" step="any" value="6.283185307179586">
+              </div>
+              <div class="graph-solve-actions" id="graphSolveBar" role="group" aria-label="G-Solv">
+                <strong>G-Solv</strong>
+                <button class="utility-btn" type="button" data-solve="root" data-i18n="graph.root">Root</button>
+                <button class="utility-btn" type="button" data-solve="max">Max</button>
+                <button class="utility-btn" type="button" data-solve="min">Min</button>
+                <button class="utility-btn" type="button" data-solve="intercept" data-i18n="graph.intercept">Y-Icpt</button>
+                <button class="utility-btn" type="button" data-solve="intersect" data-i18n="graph.intersect">Intersect</button>
+                <button class="utility-btn" type="button" data-solve="integral">∫dx</button>
+              </div>
+              <div id="graphIntegralControls" class="graph-param-range hidden">
+                <label for="graphIntegralCurve">Y</label><select id="graphIntegralCurve"></select>
+                <label for="graphIntegralA">a</label><input id="graphIntegralA" type="number" step="any" value="0">
+                <label for="graphIntegralB">b</label><input id="graphIntegralB" type="number" step="any" value="2">
+              </div>
+              <output id="graphSolveResult" class="math-ltr" aria-live="polite"></output>
+            </div>
             <div class="graph-presets-bar" id="graphPresetsBar" role="group" aria-label="Graph preset expressions">
               <span class="graph-presets-label" data-i18n="graph.presetsLabel">Presets</span>
             </div>
@@ -666,8 +693,8 @@
                 <input class="num-ltr" type="text" id="graphTableStep" value="1" inputmode="decimal" autocomplete="off">
               </div>
               <div class="input-row">
-                <label for="graphTableCount" data-i18n="graph.tableRows">rows (1–200)</label>
-                <input class="num-ltr" type="number" id="graphTableCount" value="11" min="1" max="200" step="1">
+                <label for="graphTableEnd" data-i18n="sci.tableEnd">x end</label>
+                <input class="num-ltr" type="text" id="graphTableEnd" value="5" inputmode="decimal" autocomplete="off">
               </div>
               <button class="calc-btn" id="graphTableUpdateBtn" type="button" data-i18n="graph.tableGenerate">update table</button>
               <button class="copy-btn" id="graphTableCopyCsvBtn" type="button" data-i18n="graph.tableCopyCsv">copy CSV</button>
@@ -756,7 +783,10 @@
               <div class="right-panel">
                 <div class="formula-well-header">
                   <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
-                  <button class="well-copy-btn" id="copyStepsCdBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
+                  <div class="cd-formula-actions">
+                    <button class="well-copy-btn" id="cdDetailsBtn" type="button" aria-expanded="false" aria-controls="cdDetails" data-i18n="date.countdown.showDetails">Show details ▾</button>
+                    <button class="well-copy-btn" id="copyStepsCdBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
+                  </div>
                 </div>
                 <div class="cd-phase-row">
                   <span class="cd-phase hidden" id="cdPhase" aria-hidden="true"></span>
@@ -764,10 +794,11 @@
                 </div>
                 <div class="countdown-big is-idle num-ltr" id="cdClock" role="timer" aria-labelledby="cdTitle">—</div>
                 <div class="countdown-status" id="cdStatus" data-i18n="date.countdown.idle">Pick a target date to start the countdown.</div>
-                <ul class="live-formula" id="cdTrace" aria-label="Countdown calculation steps">
-                  <li class="trace-hint" data-i18n="date.countdown.hint">target − now = days, hours, minutes, seconds</li>
-                </ul>
-                <div class="live-result" id="cdLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>—</span></div>
+                <div id="cdDetails" hidden>
+                  <ul class="live-formula" id="cdTrace">
+                    <li class="trace-hint" data-i18n="date.countdown.hint">target − now = days, hours, minutes, seconds</li>
+                  </ul>
+                </div>
 
                 <div class="mini-cal" id="cdCal">
                   <div class="mini-cal-head">
@@ -1624,7 +1655,7 @@
     </div>
   </main>
 
-  <footer class="app-footer" id="appFooter">Portable Calculator Tool · v1.5.0 · offline · local · Mohamed Sayed · Ahmed Emara · Antigravity</footer>
+  <footer class="app-footer" id="appFooter">Portable Calculator Tool · v1.6.0 · offline · local · Mohamed Sayed · Ahmed Emara · Antigravity</footer>
 </div>
 
 <!-- Two-Store Undo Toast (Restores deleted entry/entries + linked notes) -->
@@ -1647,7 +1678,7 @@
       <div class="about-icon-badge" aria-hidden="true">±%</div>
       <div>
         <div class="about-app-name" data-i18n="app.title">Portable Calculator Tool</div>
-        <div class="about-version-pill" id="aboutVersionPill">v1.5.0 · Local Rust / WASM</div>
+        <div class="about-version-pill" id="aboutVersionPill">v1.6.0 · Local Rust / WASM</div>
       </div>
     </div>
     <div class="about-box">

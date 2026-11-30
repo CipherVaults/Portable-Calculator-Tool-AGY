@@ -46,6 +46,7 @@ const CSS_ORDER = [
   "styles/shell.css",
   "styles/components.css",
   "styles/tools.css",
+  "styles/scientific.css",
 ];
 
 // Topological ES module order for zero-dependency single-file bundle
@@ -63,6 +64,8 @@ const JS_BUNDLE_ORDER = [
   "src/calendar-ui.js",
   "src/specimen.js",
   "src/tools/standard.js",
+  "src/tools/textbook.js",
+  "src/tools/scientific-panels.js",
   "src/tools/scientific.js",
   "src/tools/programmer.js",
   "src/tools/units.js",

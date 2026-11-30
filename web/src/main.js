@@ -52,7 +52,7 @@ import {
   saveNote,
 } from "./storage.js";
 import { getMarkMeta } from "./marks.js";
-import { createShortcutRegistry } from "./shortcuts.js";
+import { createShortcutRegistry, isEditableTarget } from "./shortcuts.js";
 import { initNoteModal } from "./notes-ui.js";
 import { initStandardTool } from "./tools/standard.js";
 import { initScientificTool } from "./tools/scientific.js";
@@ -214,11 +214,11 @@ async function detectLaunchContext() {
         if (typeof cfg.view === "string" && VALID_TOOLS.has(cfg.view)) {
           view = cfg.view;
         }
-        if (typeof cfg.theme === "string") {
+        if (!theme && typeof cfg.theme === "string") {
           const parsedTheme = normalizeThemePreference(cfg.theme);
           if (parsedTheme) theme = parsedTheme;
         }
-        if (typeof cfg.lang === "string") {
+        if (!lang && typeof cfg.lang === "string") {
           const parsedLang = normalizeLocale(cfg.lang);
           if (parsedLang) lang = parsedLang;
         }
@@ -393,14 +393,24 @@ async function boot() {
 
   // Cross-window live history sync (Web/PWA BroadcastChannel)
   let syncChannel = null;
+  async function reloadSharedHistory() {
+    const reloaded = await loadHistoryEntries();
+    historyEntries = reloaded.entries;
+    renderHistory();
+  }
   if (typeof BroadcastChannel === "function") {
     try {
       syncChannel = new BroadcastChannel("pcalc-sync-v1");
       syncChannel.addEventListener("message", async (ev) => {
+        if (isMiniMode && ev.data?.type === "mini_preferences") {
+          const theme = normalizeThemePreference(ev.data.theme);
+          const lang = normalizeLocale(ev.data.lang);
+          if (theme) applyTheme(theme, { persistLocal: false });
+          if (lang) setLocale(lang, { persistLocal: false });
+          refreshLocalizedUi();
+        }
         if (ev.data && ev.data.type === "history_updated") {
-          const reloaded = await loadHistoryEntries();
-          historyEntries = reloaded.entries;
-          renderHistory();
+          await reloadSharedHistory();
         }
       });
     } catch {
@@ -416,15 +426,10 @@ async function boot() {
     }
   }
 
-  // On Desktop Tauri, reload history when main window regains focus after Mini activity
+  // Reload on focus as well, including if the other desktop window closed before broadcasting.
   if (window.__TAURI__) {
     window.addEventListener("focus", async () => {
-      if (isMiniMode) return;
-      const reloaded = await loadHistoryEntries();
-      if (reloaded && Array.isArray(reloaded.entries)) {
-        historyEntries = reloaded.entries;
-        renderHistory();
-      }
+      await reloadSharedHistory();
     });
   }
 
@@ -522,7 +527,10 @@ async function boot() {
       byIdMap.set(entry.id, entry);
     }
     historyEntries = [...byIdMap.values()].sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0));
-    await putHistoryEntriesBatch(snap.entries || []);
+    if (!await putHistoryEntriesBatch(snap.entries || [])) {
+      await reloadSharedHistory();
+      return false;
+    }
     renderHistory();
     notifyHistorySync();
     return true;
@@ -616,7 +624,7 @@ async function boot() {
     } else if (effectiveScope === "standard") {
       items = [{ calc: "standard", key: "tool.standard" }];
     } else if (effectiveScope === "scientific") {
-      items = [{ calc: "scientific", key: "tool.scientific" }];
+      items = [{ calc: "scientific", key: "tool.scientific" }, { calc: "graphing", key: "tool.graphing" }];
     } else if (effectiveScope === "programmer") {
       items = [{ calc: "programmer", key: "tool.programmer" }];
     } else if (effectiveScope === "units") {
@@ -730,7 +738,7 @@ async function boot() {
       if (modeFilter === "pinned") {
         if (!isProtectedEntry(e)) continue;
       } else if (modeFilter !== "all") {
-        if (e.tool !== modeFilter) continue;
+        if (e.tool !== modeFilter && !(e.tool === "graphing" && modeFilter === "scientific")) continue;
       }
       if (calcFilter !== "all" && e.calculator !== calcFilter) continue;
       if (query) {
@@ -787,8 +795,9 @@ async function boot() {
       pinBtn.addEventListener("click", async () => {
         if (getStoreStatus("history").readOnly) return;
         entry.pinned = !entry.pinned;
-        await putHistoryEntry(entry);
+        if (!await putHistoryEntry(entry)) return reloadSharedHistory();
         renderHistory();
+        notifyHistorySync();
       });
 
       const workingBtn = el("button", {
@@ -856,13 +865,15 @@ async function boot() {
           trigger: ev.currentTarget,
           onSaved: async (_id, link) => {
             entry.note = link;
-            await putHistoryEntry(entry);
+            if (!await putHistoryEntry(entry)) return reloadSharedHistory();
             renderHistory();
+            notifyHistorySync();
           },
           onDeleted: async () => {
             entry.note = null;
-            await putHistoryEntry(entry);
+            if (!await putHistoryEntry(entry)) return reloadSharedHistory();
             renderHistory();
+            notifyHistorySync();
           },
         });
       });
@@ -888,11 +899,11 @@ async function boot() {
         if (entry.note) {
           const fullNote = await loadNote(entry.id);
           if (fullNote && !fullNote._readOnly) notesSnap.push(fullNote);
-          await deleteNote(entry.id);
         }
         historyEntries = historyEntries.filter((x) => x.id !== entry.id);
         expandedWorkingIds.delete(entry.id);
-        await deleteHistoryEntry(entry.id);
+        if (!await deleteHistoryEntry(entry.id)) return reloadSharedHistory();
+        if (entry.note) await deleteNote(entry.id);
         renderHistory();
         notifyHistorySync();
         showUndoToast({
@@ -1049,8 +1060,14 @@ async function boot() {
     const capped = enforceHistoryCaps(historyEntries);
     historyEntries = capped.kept;
 
-    await putHistoryEntry(entry);
-    if (capped.evictedIds.length > 0) {
+    if (!await putHistoryEntry(entry)) {
+      await reloadSharedHistory();
+      return null;
+    }
+    if (window.__TAURI__) {
+      // Native compare-and-save enforces caps against both windows' committed rows.
+      await reloadSharedHistory();
+    } else if (capped.evictedIds.length > 0) {
       await deleteHistoryEntriesBatch(capped.evictedIds);
     }
     renderHistory();
@@ -1188,7 +1205,15 @@ async function boot() {
       for (const e of b.historyEntries) mergedHist.set(e.id, e);
       const capped = enforceHistoryCaps([...mergedHist.values()]);
       historyEntries = capped.kept;
-      await replaceAllHistoryEntries(historyEntries);
+      const saved = window.__TAURI__
+        ? await putHistoryEntriesBatch(b.historyEntries)
+        : await replaceAllHistoryEntries(historyEntries);
+      if (!saved) {
+        await reloadSharedHistory();
+        showImportStatus(t("import.errorFailed", { reason: t("store.historyWriteFailed") }), true);
+        return;
+      }
+      if (window.__TAURI__) await reloadSharedHistory();
       renderHistory();
       notifyHistorySync();
     }
@@ -1240,12 +1265,14 @@ async function boot() {
       if (e.note) {
         const fullNote = await loadNote(e.id);
         if (fullNote && !fullNote._readOnly) notesSnap.push(fullNote);
-        await deleteNote(e.id);
       }
     }
     const dropSet = new Set(targets.map((e) => e.id));
     historyEntries = historyEntries.filter((e) => !dropSet.has(e.id));
-    await deleteHistoryEntriesBatch([...dropSet]);
+    if (!await deleteHistoryEntriesBatch([...dropSet])) return reloadSharedHistory();
+    for (const e of targets) {
+      if (e.note) await deleteNote(e.id);
+    }
     renderHistory();
     notifyHistorySync();
 
@@ -1376,10 +1403,12 @@ async function boot() {
     let defs = DATE_NAV;
     if (activeTool === "percent") defs = PERCENT_NAV;
     else if (activeTool === "standard") defs = STANDARD_NAV;
-    else if (activeTool === "scientific") defs = SCIENTIFIC_NAV;
+    else if (activeTool === "scientific") {
+      defs = ["graph", "table"].includes(scientificMode) ? GRAPHING_NAV : SCIENTIFIC_NAV;
+      if (scientificMode !== "run") defs = defs.filter((item) => item.calc !== "sciMemory");
+    }
     else if (activeTool === "programmer") defs = PROGRAMMER_NAV;
     else if (activeTool === "units") defs = UNITS_NAV;
-    else if (activeTool === "graphing") defs = GRAPHING_NAV;
 
     let sorted = [...defs];
     if (activeTool === "date" || activeTool === "percent") {
@@ -1393,6 +1422,9 @@ async function boot() {
     }
 
     function onNavItemClick(ev, item) {
+      if (activeTool === "scientific" && item.calc.startsWith("graph-")) {
+        scientificTool.setMode(item.calc === "graph-table" ? "table" : "graph");
+      }
       if (activeTool === "units" && item.calc !== "history") {
         ev.preventDefault();
         unitsTool?.selectCategory(item.calc);
@@ -1452,14 +1484,15 @@ async function boot() {
     }
 
     railCdBlock?.classList.toggle("hidden", activeTool !== "date");
-    railMemBlock?.classList.toggle("hidden", activeTool !== "standard" && activeTool !== "scientific");
-    railGraphBlock?.classList.toggle("hidden", activeTool !== "graphing");
+    railMemBlock?.classList.toggle("hidden", activeTool !== "standard" && !(activeTool === "scientific" && scientificMode === "run"));
+    railGraphBlock?.classList.toggle("hidden", activeTool !== "scientific" || scientificMode !== "graph");
     updateRailMemoryStat();
   }
 
   function setActiveTool(nextTool, persist = true, { keepSpecimen = false } = {}) {
     if (!keepSpecimen) specimenOpen = false;
-    const normalized = VALID_TOOLS.has(nextTool) ? nextTool : "date";
+    const routed = nextTool === "graphing" ? "scientific" : nextTool;
+    const normalized = VALID_TOOLS.has(routed) ? routed : "date";
     activeTool = isMiniMode && normalized !== "standard" && normalized !== "scientific" ? "standard" : normalized;
 
     const specimenViewEl = byId("tool-specimen");
@@ -1468,7 +1501,6 @@ async function boot() {
       scientific: [byId("tool-scientific"), byId("tabScientificBtn")],
       programmer: [byId("tool-programmer"), byId("tabProgrammerBtn")],
       units: [byId("tool-units"), byId("tabUnitsBtn")],
-      graphing: [byId("tool-graphing"), byId("tabGraphingBtn")],
       date: [byId("tool-date"), byId("tabDateBtn")],
       percent: [byId("tool-percent"), byId("tabPercentBtn")],
     };
@@ -1483,8 +1515,9 @@ async function boot() {
     historySection?.classList.toggle("hidden", specimenOpen);
     if (specimenOpen) {
       specimenView?.render();
-    } else if (activeTool === "graphing") {
-      graphingTool?.onActivated?.();
+    } else if (activeTool === "scientific") {
+      if (nextTool === "graphing") scientificTool?.setMode("graph");
+      else scientificTool?.onActivated?.();
     }
 
     const miniStdBtn = byId("miniTabStandardBtn");
@@ -1505,18 +1538,24 @@ async function boot() {
   }
 
   // Mini Pop-Out Launcher (Tauri native window OR Web popup window)
+  let miniPopup = null;
   async function launchMiniPopout() {
+    if (isMiniMode) return;
+    const theme = document.documentElement.dataset.themePref;
+    const lang = document.documentElement.lang;
+    syncChannel?.postMessage({ type: "mini_preferences", theme, lang });
     const invoke = window.__TAURI__?.core?.invoke;
     if (typeof invoke === "function") {
-      try {
-        await invoke("open_mini_window");
-      } catch {
-        // non-fatal
-      }
+      await invoke("open_mini_window", { theme, lang });
       return;
     }
-    const url = new URL("./index.html?mini=1", window.location.href).href;
-    window.open(url, "pcalc-mini", "width=400,height=620,resizable=yes,scrollbars=yes");
+    if (!miniPopup || miniPopup.closed) {
+      const url = new URL(window.location.href);
+      url.hash = "";
+      url.search = new URLSearchParams({ mini: "1", theme, lang }).toString();
+      miniPopup = window.open(url.href, "pcalc-mini", "width=400,height=620,resizable=yes,scrollbars=yes");
+    }
+    miniPopup?.focus();
   }
 
   byId("miniPopoutBtn")?.addEventListener("click", launchMiniPopout);
@@ -1530,7 +1569,6 @@ async function boot() {
       miniPinBtn.classList.add("hidden");
       return;
     }
-    miniPinBtn.classList.toggle("is-pinned", miniPinned);
     miniPinBtn.setAttribute("aria-pressed", String(miniPinned));
   }
   syncMiniPinBtn();
@@ -1538,11 +1576,12 @@ async function boot() {
   miniPinBtn?.addEventListener("click", async () => {
     const invoke = window.__TAURI__?.core?.invoke;
     if (typeof invoke !== "function") return;
+    miniPinBtn.disabled = true;
     try {
       miniPinned = Boolean(await invoke("set_always_on_top", { onTop: !miniPinned }));
       syncMiniPinBtn();
-    } catch {
-      // ignore
+    } finally {
+      miniPinBtn.disabled = false;
     }
   });
 
@@ -1559,7 +1598,9 @@ async function boot() {
     if (window.opener && !window.opener.closed) {
       window.opener.focus();
     } else {
-      window.location.href = "./index.html";
+      const url = new URL(window.location.href);
+      url.searchParams.delete("mini");
+      window.location.assign(url.href);
     }
   });
 
@@ -1567,7 +1608,6 @@ async function boot() {
   byId("tabScientificBtn")?.addEventListener("click", () => { specimenOpen = false; setActiveTool("scientific"); });
   byId("tabProgrammerBtn")?.addEventListener("click", () => { specimenOpen = false; setActiveTool("programmer"); });
   byId("tabUnitsBtn")?.addEventListener("click", () => { specimenOpen = false; setActiveTool("units"); });
-  byId("tabGraphingBtn")?.addEventListener("click", () => { specimenOpen = false; setActiveTool("graphing"); });
   byId("tabDateBtn")?.addEventListener("click", () => { specimenOpen = false; setActiveTool("date"); });
   byId("tabPercentBtn")?.addEventListener("click", () => { specimenOpen = false; setActiveTool("percent"); });
 
@@ -1580,6 +1620,7 @@ async function boot() {
   let programmerTool = null;
   let unitsTool = null;
   let graphingTool = null;
+  let scientificMode = "run";
   let dateToolRef = null;
 
   function refreshLocalizedUi() {
@@ -1592,6 +1633,7 @@ async function boot() {
     renderHistory();
     standardTool?.onLocaleChanged?.();
     scientificTool?.onLocaleChanged?.();
+    graphingTool?.onLocaleChanged?.();
     dateToolRef?.onSettingsChanged?.();
     if (specimenOpen) specimenView?.render();
   }
@@ -1715,96 +1757,27 @@ async function boot() {
       modals.openShortcuts();
     },
   });
-  shortcuts.register({
-    id: "tool-standard",
-    chords: ["1", "alt+1"],
-    displayKeys: ["1", "Alt+1"],
-    labelKey: "shortcut.switchStandard",
-    category: "navigation",
-    allowInInput: false,
-    handler: (ev) => {
-      if (isKeypadActive() && !ev.altKey) return false;
-      setActiveTool("standard");
-      return true;
-    },
-  });
-  shortcuts.register({
-    id: "tool-scientific",
-    chords: ["2", "alt+2"],
-    displayKeys: ["2", "Alt+2"],
-    labelKey: "shortcut.switchScientific",
-    category: "navigation",
-    allowInInput: false,
-    handler: (ev) => {
-      if (isKeypadActive() && !ev.altKey) return false;
-      setActiveTool("scientific");
-      return true;
-    },
-  });
-  shortcuts.register({
-    id: "tool-programmer",
-    chords: ["3", "alt+3"],
-    displayKeys: ["3", "Alt+3"],
-    labelKey: "shortcut.switchProgrammer",
-    category: "navigation",
-    allowInInput: false,
-    handler: (ev) => {
-      if (isKeypadActive() && !ev.altKey) return false;
-      setActiveTool("programmer");
-      return true;
-    },
-  });
-  shortcuts.register({
-    id: "tool-units",
-    chords: ["4", "alt+4"],
-    displayKeys: ["4", "Alt+4"],
-    labelKey: "shortcut.switchUnits",
-    category: "navigation",
-    allowInInput: false,
-    handler: (ev) => {
-      if (isKeypadActive() && !ev.altKey) return false;
-      setActiveTool("units");
-      return true;
-    },
-  });
-  shortcuts.register({
-    id: "tool-graphing",
-    chords: ["5", "alt+5"],
-    displayKeys: ["5", "Alt+5"],
-    labelKey: "shortcut.switchGraphing",
-    category: "navigation",
-    allowInInput: false,
-    handler: (ev) => {
-      if (isKeypadActive() && !ev.altKey) return false;
-      setActiveTool("graphing");
-      return true;
-    },
-  });
-  shortcuts.register({
-    id: "tool-date",
-    chords: ["6", "alt+6"],
-    displayKeys: ["6", "Alt+6"],
-    labelKey: "shortcut.switchDate",
-    category: "navigation",
-    allowInInput: false,
-    handler: (ev) => {
-      if (isKeypadActive() && !ev.altKey) return false;
-      setActiveTool("date");
-      return true;
-    },
-  });
-  shortcuts.register({
-    id: "tool-percent",
-    chords: ["7", "alt+7"],
-    displayKeys: ["7", "Alt+7"],
-    labelKey: "shortcut.switchPercent",
-    category: "navigation",
-    allowInInput: false,
-    handler: (ev) => {
-      if (isKeypadActive() && !ev.altKey) return false;
-      setActiveTool("percent");
-      return true;
-    },
+  const modeShortcuts = [
+    ["standard", "shortcut.switchStandard"], ["scientific", "shortcut.switchScientific"],
+    ["programmer", "shortcut.switchProgrammer"], ["units", "shortcut.switchUnits"],
+    ["date", "shortcut.switchDate"], ["percent", "shortcut.switchPercent"],
+  ];
+  modeShortcuts.forEach(([mode, labelKey], index) => {
+    const digit = String(index + 1);
+    shortcuts.register({
+      id: "tool-" + mode,
+      chords: [digit, "alt+" + digit],
+      displayKeys: [digit, "Alt+" + digit],
+      labelKey,
+      category: "navigation",
+      allowInInput: true,
+      handler: (ev) => {
+        if (!ev.altKey && (isKeypadActive() || isEditableTarget(ev.target))) return false;
+        if (isMiniMode && mode !== "standard" && mode !== "scientific") return false;
+        setActiveTool(mode);
+        return true;
+      },
+    });
   });
   shortcuts.register({
     id: "open-mini",
@@ -1921,6 +1894,11 @@ async function boot() {
   });
 
   scientificTool = initScientificTool({
+    onSubmodeChanged: (mode) => {
+      scientificMode = mode;
+      if (mode === "graph" || mode === "table") graphingTool?.onActivated();
+      renderNavigation();
+    },
     getMemoryBank: () => sharedMemoryBank,
     setMemoryBank: setSharedMemoryBank,
     recordHistory,
@@ -1981,10 +1959,10 @@ async function boot() {
 
   byId("clearAllBtn").addEventListener("click", () => {
     if (activeTool === "standard") standardTool.clearAll();
+    else if (activeTool === "scientific" && ["graph", "table"].includes(scientificMode)) graphingTool.clearAll();
     else if (activeTool === "scientific") scientificTool.clearAll();
     else if (activeTool === "programmer") programmerTool.clearAll();
     else if (activeTool === "units") unitsTool.clearAll();
-    else if (activeTool === "graphing") graphingTool.clearAll();
     else if (activeTool === "date") dateTool.clearAll();
     else percentTool.clearAll();
   });

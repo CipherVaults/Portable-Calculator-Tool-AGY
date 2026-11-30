@@ -85,6 +85,9 @@ jobs:
       - name: Run analytic discontinuity, pole, root, intersection & perf oracle for graph-core
         run: node scripts/check-graph-oracle.mjs
 
+      - name: Verify scientific mathematics and native/WASM parity
+        run: node scripts/check-casio-oracle.mjs
+
       - name: Run M3 safety-eval (CSV formula defense, 6 MiB note guard, caps, schema guard & mutant proofs)
         run: node scripts/safety-eval.mjs --ci
 
@@ -156,6 +159,9 @@ jobs:
 
       - name: Run analytic discontinuity, pole, root, intersection & perf oracle for graph-core (Windows)
         run: node scripts/check-graph-oracle.mjs
+
+      - name: Verify scientific mathematics and native/WASM parity
+        run: node scripts/check-casio-oracle.mjs
 
       - name: Run M3 safety-eval (Windows)
         run: node scripts/safety-eval.mjs --ci

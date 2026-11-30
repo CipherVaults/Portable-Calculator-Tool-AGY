@@ -75,6 +75,11 @@ async function main() {
       cdLayout.calTop < 800 && cdLayout.calBottom <= 800,
       `Countdown mini calendar must be visible above the fold at 1280x800 (top=${cdLayout.calTop}, bottom=${cdLayout.calBottom})`
     );
+    assert(await page.evaluate(`(() => {
+      const title = document.querySelector(".header-brand").getBoundingClientRect();
+      const tabs = document.querySelector(".header-controls .tool-tabs").getBoundingClientRect();
+      return tabs.top < title.bottom && document.querySelectorAll(".header-controls .tool-tab").length === 6;
+    })()`), "Six English tool tabs should share the brand row at 1280px");
     captured.push(await saveShot(page, "desktop-date-countdown-1280x800.png"));
 
     // 2. desktop-date-diff-1280x800.png
@@ -108,12 +113,19 @@ async function main() {
     await page.evaluate(`(() => {
       document.getElementById("tabScientificBtn").click();
       const inp = document.getElementById("sciExprInput");
-      inp.value = "sin(30) + cos(90) + tan(45) + sqrt(2)";
+      inp.value = "sqrt(8)/3 + 2^3";
       inp.dispatchEvent(new Event("input", { bubbles: true }));
       document.getElementById("sciEvalBtn").click();
       window.scrollTo(0, 0);
     })()`);
-    await page.waitFor(`document.getElementById("sciDisplay").textContent.includes("2.91421356")`);
+    await page.waitFor(`document.getElementById("sciDisplay").textContent.includes("8.942809")`);
+    await page.evaluate('document.getElementById("sciExactToggle").click()');
+    await page.waitFor(`(() => {
+      const exact = document.getElementById("sciExactDisplay");
+      const fraction = exact.querySelector(".book-fraction");
+      return !exact.hidden && exact.textContent.startsWith("8 + ") &&
+        fraction?.firstElementChild?.textContent === "2 × √2" && fraction?.lastElementChild?.textContent === "3";
+    })()`);
     captured.push(await saveShot(page, "desktop-scientific-1280x800.png"));
 
     // 4b. desktop-programmer-1280x800.png (DWORD 0xDEAD BEEF + bit toggle + carry + Live Formula)
@@ -154,14 +166,37 @@ async function main() {
 
     // 4d. desktop-graphing-1280x800.png (Multi-curve Graphing workspace + roots, intersections & active trace)
     await page.evaluate(`(() => {
-      document.getElementById("tabGraphingBtn").click();
+      document.getElementById("tabScientificBtn").click();
+      document.getElementById("sciSoft2").click();
       window.scrollTo(0, 0);
     })()`);
     await page.waitFor(`document.querySelectorAll("#graphFeaturesRow .graph-feature-chip").length >= 2 && document.querySelectorAll("#graphTableBody tr").length === 11`);
     await page.evaluate(`document.querySelector("#graphFeaturesRow .graph-feature-chip.is-intersection")?.click()`);
     await page.waitFor(`document.getElementById("graphTraceReadout").textContent.includes("dy/dx=")`);
     await new Promise((r) => setTimeout(r, 180));
+    await page.evaluate("document.querySelector('[data-solve=integral]').click()");
+    await page.waitFor('document.getElementById("graphSolveResult").textContent.includes("∫ =")');
     captured.push(await saveShot(page, "desktop-graphing-1280x800.png"));
+
+    // Capture the table and each solver with a real result on the display.
+    await page.evaluate('document.getElementById("sciSoft3").click()');
+    await page.waitFor('document.getElementById("graphTableHead").textContent.includes("dY1/dx")');
+    captured.push(await saveShot(page, "desktop-scientific-table-1280x800.png"));
+    for (const [softkey, panel, action, expected] of [
+      [4, "equation", "quadratic", ".book-results"],
+      [5, "matrix", "inverse", ".book-matrix"],
+      [6, "stat", "summary", ".book-stats"],
+    ]) {
+      await page.evaluate(`(() => {
+        document.getElementById("sciSoft" + ${softkey}).click();
+        const action = document.getElementById("sci-" + "${panel}" + "-action");
+        action.value = "${action}";
+        action.dispatchEvent(new Event("change", { bubbles:true }));
+        document.getElementById("sci-" + "${panel}" + "-submit").click();
+      })()`);
+      await page.waitFor(`Boolean(document.querySelector("#sciWorkResult ${expected}"))`);
+      captured.push(await saveShot(page, `desktop-scientific-${panel}-1280x800.png`));
+    }
 
     // 5. desktop-percent-change-1280x800.png
     await page.evaluate(`(() => {
@@ -272,7 +307,8 @@ async function main() {
 
     // 9d. phone-graphing-390x844.png
     await page.evaluate(`(() => {
-      document.getElementById("tabGraphingBtn").click();
+      document.getElementById("tabScientificBtn").click();
+      document.getElementById("sciSoft2").click();
       window.scrollTo(0, 0);
     })()`);
     await new Promise((r) => setTimeout(r, 180));
