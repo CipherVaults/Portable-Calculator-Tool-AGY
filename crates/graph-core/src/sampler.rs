@@ -2,6 +2,7 @@
 //! detector, root & pair-intersection finder, cursor trace, and Table of Values.
 #![forbid(unsafe_code)]
 
+mod projected;
 use serde::{Deserialize, Serialize};
 
 use crate::compiler::{compile, AngleUnit, CompiledProgram, GraphError};
@@ -48,10 +49,37 @@ fn clean_zero(v: f64) -> f64 {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PlotType {
+    #[default]
+    Rect,
+    Polar,
+    Parametric,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IntegralRange {
+    pub id: String,
+    pub a: f64,
+    pub b: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct IntegralArea {
+    pub a: f64,
+    pub b: f64,
+    pub value: f64,
+    pub segments: Vec<Vec<[f64; 2]>>,
+}
+
 /// Specification of a single `y = f(x)` slot.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FunctionSpec {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x_expression: Option<String>,
     pub id: String,
     pub expression: String,
     #[serde(default = "default_true")]
@@ -62,6 +90,13 @@ pub struct FunctionSpec {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SampleRequest {
+    #[serde(default)]
+    pub plot_type: PlotType,
+    pub parameter_min: Option<f64>,
+    pub parameter_max: Option<f64>,
+    #[serde(default)]
+    pub extrema: bool,
+    pub integral: Option<IntegralRange>,
     pub functions: Vec<FunctionSpec>,
     pub x_min: f64,
     pub x_max: f64,
@@ -77,6 +112,12 @@ pub struct SampleRequest {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CurveSample {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub minima: Vec<[f64; 2]>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub maxima: Vec<[f64; 2]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub integral: Option<IntegralArea>,
     pub id: String,
     pub expression: String,
     pub enabled: bool,
@@ -117,6 +158,8 @@ pub struct SampleResult {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TraceRequest {
+    #[serde(default)]
+    pub plot_type: PlotType,
     pub functions: Vec<FunctionSpec>,
     pub x: f64,
     #[serde(default)]
@@ -138,6 +181,8 @@ pub struct TraceSnap {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TraceValue {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub x_coordinate: Option<f64>,
     pub id: String,
     pub expression: String,
     pub enabled: bool,
@@ -162,6 +207,8 @@ pub struct TraceResult {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TableRequest {
+    #[serde(default)]
+    pub derivatives: bool,
     pub functions: Vec<FunctionSpec>,
     pub x_start: f64,
     pub x_step: f64,
@@ -185,6 +232,8 @@ pub struct TableColumn {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableRow {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub derivatives: Option<Vec<Option<f64>>>,
     pub x: f64,
     pub values: Vec<Option<f64>>,
 }
@@ -557,6 +606,21 @@ pub fn sample(req: &SampleRequest) -> Result<SampleResult, GraphError> {
         ));
     }
 
+    if !(req.x_max - req.x_min).is_finite() || !(req.y_max - req.y_min).is_finite() {
+        return Err(crate::numerical::domain(
+            "Viewport span exceeds the finite range.",
+        ));
+    }
+    if let Some(range) = &req.integral {
+        if !req.functions.iter().any(|s| s.enabled && s.id == range.id) {
+            return Err(crate::numerical::domain(
+                "Select an enabled function for integration.",
+            ));
+        }
+    }
+    if req.plot_type != PlotType::Rect {
+        return projected::sample(req);
+    }
     let n = req.pixel_width as usize;
     let x_span = req.x_max - req.x_min;
     let y_span = req.y_max - req.y_min;
@@ -584,6 +648,9 @@ pub fn sample(req: &SampleRequest) -> Result<SampleResult, GraphError> {
         let trimmed = spec.expression.trim();
         if !spec.enabled || trimmed.is_empty() {
             curves.push(CurveSample {
+                minima: Vec::new(),
+                maxima: Vec::new(),
+                integral: None,
                 id: spec.id.clone(),
                 expression: spec.expression.clone(),
                 enabled: spec.enabled,
@@ -600,6 +667,9 @@ pub fn sample(req: &SampleRequest) -> Result<SampleResult, GraphError> {
             Ok(p) => p,
             Err(err) => {
                 curves.push(CurveSample {
+                    minima: Vec::new(),
+                    maxima: Vec::new(),
+                    integral: None,
                     id: spec.id.clone(),
                     expression: spec.expression.clone(),
                     enabled: spec.enabled,
@@ -852,6 +922,9 @@ pub fn sample(req: &SampleRequest) -> Result<SampleResult, GraphError> {
         };
 
         curves.push(CurveSample {
+            minima: Vec::new(),
+            maxima: Vec::new(),
+            integral: None,
             id: spec.id.clone(),
             expression: spec.expression.clone(),
             enabled: spec.enabled,
@@ -861,6 +934,39 @@ pub fn sample(req: &SampleRequest) -> Result<SampleResult, GraphError> {
             y_intercept,
             discontinuities,
         });
+
+        if let Some(curve) = curves.last_mut() {
+            if req.extrema {
+                for i in 1..n {
+                    if broken[i - 1] || broken[i] {
+                        continue;
+                    }
+                    let (l, m, r) = (ys[i - 1], ys[i], ys[i + 1]);
+                    let high = m >= l && m > r;
+                    let low = m <= l && m < r;
+                    if !(high || low)
+                        || !m.is_finite()
+                        || (high && curve.maxima.len() >= 64)
+                        || (low && curve.minima.len() >= 64)
+                    {
+                        continue;
+                    }
+                    let t = projected::extreme(xs[i - 1], xs[i + 1], high, |x| prog.eval(x));
+                    let point = [t, prog.eval(t)];
+                    if point[1].is_finite() {
+                        if high {
+                            curve.maxima.push(point);
+                        } else {
+                            curve.minima.push(point);
+                        }
+                    }
+                }
+            }
+            if let Some(range) = req.integral.as_ref().filter(|range| range.id == spec.id) {
+                let value = crate::numerical::integral(&prog, range.a, range.b)?;
+                curve.integral = Some(projected::area(range, value, |x| [x, prog.eval(x)])?);
+            }
+        }
 
         active_grids.push(SampledGrid {
             id: spec.id.clone(),
@@ -959,6 +1065,9 @@ pub fn trace(req: &TraceRequest) -> Result<TraceResult, GraphError> {
         None => None,
     };
 
+    if req.plot_type != PlotType::Rect {
+        return projected::trace(req);
+    }
     let x = clean_zero(req.x);
     let h = 1e-6 * (1.0 + libm::fabs(x));
     let mut values = Vec::with_capacity(req.functions.len());
@@ -967,6 +1076,7 @@ pub fn trace(req: &TraceRequest) -> Result<TraceResult, GraphError> {
         let trimmed = spec.expression.trim();
         if !spec.enabled || trimmed.is_empty() {
             values.push(TraceValue {
+                x_coordinate: None,
                 id: spec.id.clone(),
                 expression: spec.expression.clone(),
                 enabled: spec.enabled,
@@ -982,6 +1092,7 @@ pub fn trace(req: &TraceRequest) -> Result<TraceResult, GraphError> {
             Ok(p) => p,
             Err(err) => {
                 values.push(TraceValue {
+                    x_coordinate: None,
                     id: spec.id.clone(),
                     expression: spec.expression.clone(),
                     enabled: spec.enabled,
@@ -1075,6 +1186,7 @@ pub fn trace(req: &TraceRequest) -> Result<TraceResult, GraphError> {
         };
 
         values.push(TraceValue {
+            x_coordinate: None,
             id: spec.id.clone(),
             expression: spec.expression.clone(),
             enabled: spec.enabled,
@@ -1177,7 +1289,21 @@ pub fn table(req: &TableRequest) -> Result<TableResult, GraphError> {
             };
             vals.push(v);
         }
+        if !xk.is_finite() {
+            return Err(crate::numerical::domain(
+                "Table abscissa exceeds the finite range.",
+            ));
+        }
         rows.push(TableRow {
+            derivatives: req.derivatives.then(|| {
+                programs
+                    .iter()
+                    .map(|p| {
+                        p.as_ref()
+                            .and_then(|p| crate::numerical::derivative(p, xk).ok())
+                    })
+                    .collect()
+            }),
             x: xk,
             values: vals,
         });

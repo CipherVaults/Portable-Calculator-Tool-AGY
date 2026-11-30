@@ -412,6 +412,44 @@ impl Dec {
         from_u256_round(neg, prod, exp)
     }
 
+    /// Compute a*b-c*d without rounding nearly equal products before cancellation.
+    /// The full 68-digit products fit in U256. When exponents are very different
+    /// use the guarded working format to align the terms.
+    pub fn difference_of_products(a: Self, b: Self, c: Self, d: Self) -> Result<Self, NumError> {
+        let (ea, ec) = (a.exp + b.exp, c.exp + d.exp);
+        let common = ea.min(ec);
+        let lhs = U256::mul_u128(a.coeff, b.coeff);
+        let rhs = U256::mul_u128(c.coeff, d.coeff);
+        if lhs.is_zero() {
+            return c.mul(d).map(Self::neg);
+        }
+        if rhs.is_zero() {
+            return a.mul(b);
+        }
+        let signs = (a.neg ^ b.neg, c.neg ^ d.neg);
+        if let (Some(x), Some(y)) = (
+            lhs.mul_pow10((ea - common) as u32),
+            rhs.mul_pow10((ec - common) as u32),
+        ) {
+            if signs.0 == signs.1 {
+                let (mag, negative) = if x.cmp_val(y).is_lt() {
+                    (y.sub(x).0, !signs.0)
+                } else {
+                    (x.sub(y).0, signs.0)
+                };
+                return from_u256_round(negative, mag, common);
+            }
+            let (mag, carry) = x.add(y);
+            if !carry {
+                return from_u256_round(signs.0, mag, common);
+            }
+        }
+        use crate::work::WorkDec;
+        let lhs = WorkDec::from_dec(a).mul(WorkDec::from_dec(b))?;
+        let rhs = WorkDec::from_dec(c).mul(WorkDec::from_dec(d))?;
+        lhs.sub(rhs)?.to_dec()
+    }
+
     /// Exact division with half-even rounding to 34 significant digits.
     #[allow(clippy::should_implement_trait)]
     pub fn div(self, other: Self) -> Result<Self, NumError> {
