@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Application-owned commands for the main and Mini calculator windows, with zero plugin permissions.",
-  "windows": ["main", "mini"],
+  "windows": ["main", "mini", "mini-*"],
   "permissions": []
 }

@@ -96,7 +96,6 @@
   min-height: var(--btn-height);
   cursor: pointer;
   white-space: nowrap;
-  transition: background var(--transition), color var(--transition);
 }
 
 .tool-tab + .tool-tab {
@@ -133,6 +132,7 @@
 /* Compact Mini Pop-Out Header (shown only in body.is-mini-mode) */
 .mini-header-bar {
   display: none;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.45rem;
@@ -144,8 +144,8 @@
 .mini-header-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.35rem;
-  flex-shrink: 0;
 }
 
 .mini-header-actions .utility-btn {
@@ -448,10 +448,10 @@ body.is-mini-mode {
 body.is-mini-mode .header,
 body.is-mini-mode .notebook-rail,
 body.is-mini-mode .quick-nav,
-body.is-mini-mode #historySection,
 body.is-mini-mode .app-footer,
+body.is-mini-mode #sciToPercentBtn,
 body.is-mini-mode .calc-card-header,
-body.is-mini-mode .right-panel {
+body.is-mini-mode #tool-standard .right-panel {
   display: none;
 }
 

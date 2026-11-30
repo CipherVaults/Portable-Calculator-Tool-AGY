@@ -208,7 +208,7 @@ export function formatLocaleNumber(value, { grouping = true } = {}) {
 }
 
 export function setDigitsMode(mode, { persistLocal = true } = {}) {
-  const next = mode === "arabic-indic" ? "arabic-indic" : "latin";
+  const next = mode === "arabic-indic" || mode === "arabic" ? "arabic-indic" : "latin";
   const changed = next !== currentDigitsMode;
   currentDigitsMode = next;
   if (typeof document !== "undefined") {

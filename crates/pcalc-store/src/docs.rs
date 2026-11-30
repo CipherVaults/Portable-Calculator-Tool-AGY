@@ -916,6 +916,48 @@ mod tests {
     }
 
     #[test]
+    fn casio_history_round_trips_and_enforces_the_byte_boundary() {
+        use pcalc_api::store::MAX_CASIO_STATE_BYTES;
+        use serde_json::{json, Value};
+
+        let dir = TestDir::new("casio-history");
+        let store = DocStore::in_dir(dir.path());
+        let mut snapshot = json!({
+            "version": 1, "mode": "matrix",
+            "settings": { "angleUnit": "grad", "numberFormat": "FIX", "complexMode": "rect", "resultFormat": "mixed" },
+            "inputs": { "fields": { "a11": "1/3", "a12": "-2", "a21": "0", "a22": "3" } },
+            "result": "1", "steps": ["det(A)"]
+        });
+        let padding = MAX_CASIO_STATE_BYTES - snapshot.to_string().len();
+        snapshot["result"] = json!("x".repeat(1 + padding));
+        let mut doc = json!({"schemaVersion":1,"entries":[{
+            "id":"mat", "tool":"scientific", "calculator":"scientific", "expression":"det(A)",
+            "result":"1", "timestampMs": 10, "casioState":snapshot
+        }]});
+        let canonical = store.save_if(Doc::History, None, &doc.to_string()).unwrap();
+        let loaded = DocStore::in_dir(dir.path()).load(Doc::History).unwrap();
+        let value: Value = serde_json::from_str(&loaded.doc.unwrap()).unwrap();
+        assert_eq!(value["entries"][0]["casioState"], snapshot);
+
+        doc["entries"][0]["casioState"]["result"] = json!("x".repeat(2 + padding));
+        assert_eq!(
+            store.save(Doc::History, &doc.to_string()),
+            Err(StoreError::Invalid)
+        );
+        assert_eq!(
+            store.load(Doc::History).unwrap().doc.as_deref(),
+            Some(canonical.as_str())
+        );
+
+        doc["entries"][0]["casioState"] = json!({ "version": 2 });
+        std::fs::write(dir.path().join("history.json"), doc.to_string()).unwrap();
+        let future = store.load(Doc::History).unwrap();
+        assert_eq!(future.status, Status::Newer);
+        assert!(future.read_only);
+        assert!(future.backup.is_none());
+    }
+
+    #[test]
     fn compare_and_save_detects_concurrent_conflict() {
         let dir = TestDir::new("save-if");
         let store = DocStore::in_dir(dir.path());

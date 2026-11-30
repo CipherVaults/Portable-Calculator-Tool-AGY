@@ -7,7 +7,7 @@
 // 5. Logical CSS lint: zero physical directional properties in web/styles/*.css
 // 6. WCAG AA (>= 4.5:1) contrast audit on ALL 3 THEMES (Terminal, Daylight, Retro) in tokens.css
 // 7. Strict SHA-256 CSP verification on target/web/index.html & target/web-single/portable-calculator-tool.html
-// 8. Zero external URLs (http:// or https://) in web/, target/web/, and target/web-single/
+// 8. Only the two user-activated project links in About may reference external sites.
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";
@@ -239,12 +239,25 @@ const themeSummaries = [];
   }
 }
 
-// 7. Zero external URLs across web/, target/web/, and target/web-single/
+// Preserve the offline-resource check. Exempt one exact href on each About anchor.
 const EXTERNAL_URL_RE = /\bhttps?:\/\//i;
+function hasExternalResource(source, html) {
+  if (html) {
+    for (const [id, url] of [
+      ["aboutWebApp", "https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/"],
+      ["aboutRepository", "https://github.com/CipherVaults/Portable-Calculator-Tool-AGY"],
+    ]) {
+      const anchor = `<a id="${id}" href="${url}" target="_blank" rel="noopener noreferrer"`;
+      if (!source.includes(anchor)) return true;
+      source = source.replace(anchor, "<a");
+    }
+  }
+  return EXTERNAL_URL_RE.test(source);
+}
 for (const file of textWebFiles) {
   const rel = relative(ROOT, file).replace(/\\/g, "/");
   const text = readFileSync(file, "utf8");
-  if (EXTERNAL_URL_RE.test(text)) {
+  if (hasExternalResource(text, file === join(WEB_SRC, "index.html"))) {
     errors.push(`${rel}: external URL (http:// or https://) detected`);
   }
 }
@@ -272,7 +285,7 @@ if (!existsSync(join(OUT_WEB, "index.html"))) {
   if (!existsSync(join(OUT_WEB, "sw.js"))) {
     errors.push("target/web/sw.js missing");
   }
-  if (EXTERNAL_URL_RE.test(servedHtml)) {
+  if (hasExternalResource(servedHtml, true)) {
     errors.push("target/web/index.html: external URL detected");
   }
 }
@@ -316,7 +329,7 @@ if (!existsSync(OUT_SINGLE)) {
       }
     }
   }
-  if (EXTERNAL_URL_RE.test(singleHtml)) {
+  if (hasExternalResource(singleHtml, true)) {
     errors.push("target/web-single/portable-calculator-tool.html: external URL detected");
   }
 }
@@ -327,5 +340,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `check-web OK: ${jsFiles.length} JS + ${cssFiles.length} CSS files clean (0 DOM sinks, 0 .style writes, 0 @keyframes, role-token & logical CSS verified, ${contrastChecked} WCAG AA >= 4.5:1 token pairs verified across 3 themes [${themeSummaries.join(", ")}], SHA-256 CSP & 0 external URLs verified on served + single-file outputs).`
+  `check-web OK: ${jsFiles.length} JS + ${cssFiles.length} CSS files clean (0 DOM sinks, 0 .style writes, 0 @keyframes, role-token & logical CSS verified, ${contrastChecked} WCAG AA >= 4.5:1 token pairs verified across 3 themes [${themeSummaries.join(", ")}], SHA-256 CSP, two About links and zero external resources verified on served + single-file outputs).`
 );

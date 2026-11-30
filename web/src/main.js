@@ -9,6 +9,7 @@
 
 import { engineCall, getEngineMeta, getEngineMode, initEngine } from "./engine.js";
 import { byId, copyToClipboard, downloadTextFile, el } from "./dom.js";
+import { focusWebMain, openWebMini, registerWebMini } from "./mini-windows.js";
 import {
   applyI18nToDom,
   formatLocalTimeHHMM,
@@ -26,7 +27,6 @@ import {
   MAX_HISTORY_UNPROTECTED,
   buildExportBundle,
   buildHistoryCsv,
-  enforceHistoryCaps,
   isProtectedEntry,
   pruneHistoryByRetention,
   validateImportBundle,
@@ -45,9 +45,10 @@ import {
   loadDoc,
   loadHistoryEntries,
   loadNote,
+  patchHistoryEntry,
   putHistoryEntriesBatch,
   putHistoryEntry,
-  replaceAllHistoryEntries,
+  readChangedHistory,
   saveDoc,
   saveNote,
 } from "./storage.js";
@@ -141,43 +142,25 @@ const TOOL_LABEL_KEYS = {
   percent: "tool.percent",
 };
 
-const CALC_LABELS = {
-  standard: "standard",
-  scientific: "scientific",
-  programmer: "programmer",
-  length: "length",
-  mass: "mass",
-  temperature: "temp",
-  area: "area",
-  volume: "volume",
-  speed: "speed",
-  time: "time",
-  data: "data",
-  energy: "energy",
-  power: "power",
-  pressure: "pressure",
-  angle: "angle",
-  graphing: "graphing",
-  countdown: "countdown",
-  between: "date diff",
-  add: "add / sub",
-  business: "business",
-  age: "age",
-  info: "date info",
-  change: "% change",
-  percent: "% of total",
-  what: "x% of y",
-  discount: "discount",
-  base: "reverse %",
-  markup: "markup",
-  tax: "tax / vat",
-  tip: "tip & split",
+const HISTORY_LABEL_KEYS = new Map(
+  [...UNITS_NAV, ...DATE_NAV, ...PERCENT_NAV].map(({ calc, key }) => [calc, key])
+);
+const CASIO_LABEL_KEYS = {
+  runmat: "sci.run", graph: "sci.graph", table: "sci.table", equation: "sci.equation",
+  matrix: "sci.matrix", vector: "sci.matrix", stats: "sci.stat",
 };
+
+function historyLabel(entry) {
+  const key = CASIO_LABEL_KEYS[entry.casioState?.mode] ||
+    HISTORY_LABEL_KEYS.get(entry.calculator) || TOOL_LABEL_KEYS[entry.calculator];
+  return key ? t(key) : entry.calculator;
+}
 
 const VALID_TOOLS = new Set(["standard", "scientific", "programmer", "units", "graphing", "date", "percent"]);
 
 function makeEntryId() {
-  return "h-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+  return "h-" + Array.from(crypto.getRandomValues(new Uint32Array(4)), (word) =>
+    word.toString(16).padStart(8, "0")).join("");
 }
 
 function showRescueView(reason) {
@@ -211,7 +194,7 @@ async function detectLaunchContext() {
       const cfg = await invoke("get_launch_config");
       if (cfg && typeof cfg === "object") {
         if (cfg.mini) mini = true;
-        if (typeof cfg.view === "string" && VALID_TOOLS.has(cfg.view)) {
+        if (!view && typeof cfg.view === "string" && VALID_TOOLS.has(cfg.view)) {
           view = cfg.view;
         }
         if (!theme && typeof cfg.theme === "string") {
@@ -332,6 +315,21 @@ async function boot() {
   let specimenOpen = Boolean(launch.specimen) && !isMiniMode;
   document.body.classList.toggle("is-mini-mode", isMiniMode);
   document.documentElement.dataset.surface = isMiniMode ? "mini" : "main";
+  function showMiniLaunchStatus(error) {
+    const status = byId("miniLaunchStatus");
+    const reason = String(error?.message || error);
+    const key = { mini_limit: "mini.limit", mini_locks: "mini.lockSupport" }[reason];
+    status.textContent = t(key || "mini.unavailable");
+    status.classList.remove("hidden");
+  }
+  if (isMiniMode && !window.__TAURI__) {
+    try {
+      await registerWebMini();
+    } catch (error) {
+      showMiniLaunchStatus(error);
+      return;
+    }
+  }
 
   try {
     await initEngine();
@@ -353,6 +351,7 @@ async function boot() {
   if (!settings.theme) settings.theme = "terminal";
   if (!settings.language) settings.language = "en";
   if (!settings.digits) settings.digits = "latin";
+  if (!settings.miniDefaultMode) settings.miniDefaultMode = "standard";
   if (!Array.isArray(countdownsDoc.items)) countdownsDoc.items = [];
 
   // Apply persisted theme/language/digits unless explicitly overridden by CLI/query flag
@@ -378,9 +377,7 @@ async function boot() {
   }
 
   let activeTool = isMiniMode
-    ? launch.view === "scientific"
-      ? "scientific"
-      : "standard"
+    ? (launch.view || settings.miniDefaultMode) === "scientific" ? "scientific" : "standard"
     : launch.view || (VALID_TOOLS.has(state.lastRoute) ? state.lastRoute : "date");
 
   let sharedMemoryBank = { slots: [] };
@@ -393,15 +390,41 @@ async function boot() {
 
   // Cross-window live history sync (Web/PWA BroadcastChannel)
   let syncChannel = null;
-  async function reloadSharedHistory() {
+  let historyRefresh = Promise.resolve();
+  function mergeChangedRows(ids, rows) {
+    const replaced = new Set(ids);
+    historyEntries = historyEntries.filter((row) => !replaced.has(row.id));
+    for (const row of rows) {
+      // A clock change or a concurrent save can put a new row behind the newest row.
+      const index = historyEntries.findIndex((item) => item.timestampMs <= row.timestampMs);
+      historyEntries.splice(index < 0 ? historyEntries.length : index, 0, row);
+    }
+    renderHistory(true);
+  }
+  async function refreshHistory(ids) {
+    if (ids && !window.__TAURI__ && !getStoreStatus("history").readOnly) {
+      try {
+        mergeChangedRows(ids, await readChangedHistory(ids));
+        return;
+      } catch {
+        // Recheck store status with the normal load path after a failed read.
+      }
+    }
     const reloaded = await loadHistoryEntries();
     historyEntries = reloaded.entries;
     renderHistory();
+  }
+  function reloadSharedHistory(ids) {
+    historyRefresh = historyRefresh.then(() => refreshHistory(ids), () => refreshHistory(ids));
+    return historyRefresh;
   }
   if (typeof BroadcastChannel === "function") {
     try {
       syncChannel = new BroadcastChannel("pcalc-sync-v1");
       syncChannel.addEventListener("message", async (ev) => {
+        if (ev.data?.type === "mini_default" && ["standard", "scientific"].includes(ev.data.mode)) {
+          settings.miniDefaultMode = ev.data.mode;
+        }
         if (isMiniMode && ev.data?.type === "mini_preferences") {
           const theme = normalizeThemePreference(ev.data.theme);
           const lang = normalizeLocale(ev.data.lang);
@@ -410,7 +433,8 @@ async function boot() {
           refreshLocalizedUi();
         }
         if (ev.data && ev.data.type === "history_updated") {
-          await reloadSharedHistory();
+          const ids = ev.data.ids;
+          await reloadSharedHistory(Array.isArray(ids) && ids.length <= 64 && ids.every((id) => typeof id === "string") ? ids : null);
         }
       });
     } catch {
@@ -418,9 +442,9 @@ async function boot() {
     }
   }
 
-  function notifyHistorySync() {
+  function notifyHistorySync(ids) {
     try {
-      syncChannel?.postMessage({ type: "history_updated", ts: Date.now() });
+      syncChannel?.postMessage({ type: "history_updated", ids });
     } catch {
       // ignore
     }
@@ -520,18 +544,19 @@ async function boot() {
     if (getStoreStatus("history").readOnly) return false;
 
     for (const noteDoc of snap.notes || []) {
-      await saveNote(noteDoc);
+      if (!(await saveNote(noteDoc)).ok) {
+        showImportStatus(t("note.errorSaveFailed"), true);
+        showUndoToast(snap);
+        return false;
+      }
     }
-    const byIdMap = new Map(historyEntries.map((e) => [e.id, e]));
-    for (const entry of snap.entries || []) {
-      byIdMap.set(entry.id, entry);
-    }
-    historyEntries = [...byIdMap.values()].sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0));
     if (!await putHistoryEntriesBatch(snap.entries || [])) {
+      showImportStatus(t("store.historyWriteFailed"), true);
+      showUndoToast(snap);
       await reloadSharedHistory();
       return false;
     }
-    renderHistory();
+    await reloadSharedHistory();
     notifyHistorySync();
     return true;
   }
@@ -683,7 +708,7 @@ async function boot() {
 
   function renderWorkingPanel(entry) {
     const ref = entry.ref && typeof entry.ref === "object" ? entry.ref : null;
-    const lines =
+    const lines = entry.casioState?.steps?.length ? entry.casioState.steps :
       Array.isArray(ref?.traceLines) && ref.traceLines.length > 0
         ? ref.traceLines
         : [entry.expression + " → " + entry.result];
@@ -720,7 +745,9 @@ async function boot() {
     ]);
   }
 
-  function renderHistory() {
+  let visibleHistoryRows = new Map();
+  let matchingHistoryEntries = [];
+  function renderHistory(reuseRows = false) {
     const rawModeFilter = historyModeFilter?.value || "current";
     const modeFilter = rawModeFilter === "current" ? activeTool : rawModeFilter;
     const calcFilter = historyFilter.value || "all";
@@ -747,7 +774,7 @@ async function boot() {
           " " +
           (e.result || "").toLowerCase() +
           " " +
-          (CALC_LABELS[e.calculator] || e.calculator || "").toLowerCase() +
+          historyLabel(e).toLowerCase() +
           " " +
           (e.note?.headline || "").toLowerCase();
         if (!hay.includes(query)) continue;
@@ -755,6 +782,7 @@ async function boot() {
       matched.push(e);
     }
 
+    matchingHistoryEntries = matched;
     historyCount.textContent = t("label.historyCountCap", {
       total: historyEntries.length,
       prot: protectedTotal,
@@ -767,6 +795,7 @@ async function boot() {
     }
 
     if (matched.length === 0) {
+      visibleHistoryRows.clear();
       historyList.replaceChildren(
         el("div", {
           className: "history-empty",
@@ -777,7 +806,14 @@ async function boot() {
     }
 
     const slice = matched.slice(0, historyVisibleLimit);
+    const nextVisibleRows = new Map();
     const rows = slice.map((entry) => {
+      // Saving one calculation leaves the other visible entries and their controls intact.
+      const previous = reuseRows && visibleHistoryRows.get(entry);
+      if (previous) {
+        nextVisibleRows.set(entry, previous);
+        return previous;
+      }
       const isExpanded = expandedWorkingIds.has(entry.id);
       const isProtected = isProtectedEntry(entry);
       const markMeta = getMarkMeta(entry.mark);
@@ -794,9 +830,8 @@ async function boot() {
       });
       pinBtn.addEventListener("click", async () => {
         if (getStoreStatus("history").readOnly) return;
-        entry.pinned = !entry.pinned;
-        if (!await putHistoryEntry(entry)) return reloadSharedHistory();
-        renderHistory();
+        if (!await patchHistoryEntry(entry.id, { pinned: !entry.pinned })) return reloadSharedHistory();
+        await reloadSharedHistory();
         notifyHistorySync();
       });
 
@@ -820,10 +855,11 @@ async function boot() {
         className: "reset-btn",
         text: t("action.restore"),
         attrs: {
-          "aria-label": t("action.editRerunAria", { calc: CALC_LABELS[entry.calculator] || entry.calculator }),
+          "aria-label": t("action.editRerunAria", { calc: historyLabel(entry) }),
           title: t("action.editRerun"),
         },
       });
+      restoreBtn.disabled = isMiniMode && !["standard", "scientific", "graphing"].includes(entry.tool);
       restoreBtn.addEventListener("click", async () => {
         if (entry.tool !== activeTool) {
           setActiveTool(entry.tool, true);
@@ -844,6 +880,10 @@ async function boot() {
           if (card) {
             card.classList.remove("card-collapsed");
             card.scrollIntoView({ block: "nearest" });
+            const editor = Array.from(card.querySelectorAll("input:not([disabled]), textarea:not([disabled]), select:not([disabled])"))
+              .find((field) => field.getClientRects().length > 0);
+            if (!editor) card.tabIndex = -1;
+            (editor || card).focus({ preventScroll: true });
             card.classList.add("card-restored");
             window.setTimeout(() => card.classList.remove("card-restored"), 900);
           }
@@ -860,19 +900,17 @@ async function boot() {
         noteModal.openNoteEditor({
           targetType: "history",
           id: entry.id,
-          targetTitle: (CALC_LABELS[entry.calculator] || entry.calculator) + " · " + entry.expression,
+          targetTitle: historyLabel(entry) + " · " + entry.expression,
           existingLink: entry.note,
           trigger: ev.currentTarget,
           onSaved: async (_id, link) => {
-            entry.note = link;
-            if (!await putHistoryEntry(entry)) return reloadSharedHistory();
-            renderHistory();
+            if (!await patchHistoryEntry(entry.id, { note: link })) return reloadSharedHistory();
+            await reloadSharedHistory();
             notifyHistorySync();
           },
           onDeleted: async () => {
-            entry.note = null;
-            if (!await putHistoryEntry(entry)) return reloadSharedHistory();
-            renderHistory();
+            if (!await patchHistoryEntry(entry.id, { note: null })) return reloadSharedHistory();
+            await reloadSharedHistory();
             notifyHistorySync();
           },
         });
@@ -884,7 +922,7 @@ async function boot() {
         text: t("action.copy"),
       });
       copyBtn.addEventListener("click", () =>
-        copyToClipboard(entry.result, copyBtn, t("action.copy"), t("action.copied"))
+        copyToClipboard(entry.casioState?.result ?? entry.result, copyBtn, t("action.copy"), t("action.copied"))
       );
 
       const delBtn = el("button", {
@@ -898,7 +936,8 @@ async function boot() {
         const notesSnap = [];
         if (entry.note) {
           const fullNote = await loadNote(entry.id);
-          if (fullNote && !fullNote._readOnly) notesSnap.push(fullNote);
+          if (fullNote?._readOnly) return showImportStatus(t("note.errorReadOnly"), true);
+          if (fullNote) notesSnap.push(fullNote);
         }
         historyEntries = historyEntries.filter((x) => x.id !== entry.id);
         expandedWorkingIds.delete(entry.id);
@@ -916,7 +955,7 @@ async function boot() {
 
       const mainChildren = [
         el("span", { className: "history-time num-ltr", text: formatLocalTimeHHMM(entry.timestampMs) }),
-        el("span", { className: "history-calc", text: CALC_LABELS[entry.calculator] || entry.calculator }),
+        el("span", { className: "history-calc", text: historyLabel(entry) }),
       ];
       if (markMeta) {
         mainChildren.push(
@@ -976,7 +1015,7 @@ async function boot() {
         rowBody.push(renderWorkingPanel(entry));
       }
 
-      return el(
+      const row = el(
         "div",
         {
           className: isProtected ? "history-item is-protected" : "history-item",
@@ -984,7 +1023,10 @@ async function boot() {
         },
         rowBody
       );
+      nextVisibleRows.set(entry, row);
+      return row;
     });
+    visibleHistoryRows = nextVisibleRows;
 
     if (matched.length > slice.length) {
       const remaining = matched.length - slice.length;
@@ -1000,7 +1042,20 @@ async function boot() {
       rows.push(moreBtn);
     }
 
-    historyList.replaceChildren(...rows);
+    if (reuseRows) {
+      let next = historyList.firstChild;
+      for (const row of rows) {
+        if (row === next) next = next.nextSibling;
+        else historyList.insertBefore(row, next);
+      }
+      while (next) {
+        const stale = next;
+        next = next.nextSibling;
+        stale.remove();
+      }
+    } else {
+      historyList.replaceChildren(...rows);
+    }
   }
 
   async function recordHistory({
@@ -1009,6 +1064,7 @@ async function boot() {
     expression,
     result,
     inputs,
+    casioState = null,
     ref = null,
     mark = null,
     savedBy = "manual",
@@ -1023,8 +1079,8 @@ async function boot() {
       id: makeEntryId(),
       tool,
       calculator,
-      expression: String(expression).slice(0, 512),
-      result: String(result).slice(0, 512),
+      expression: Array.from(String(expression)).slice(0, 512).join(""),
+      result: Array.from(String(result)).slice(0, 512).join(""),
       timestampMs: Date.now(),
       pinned: false,
       mark: mark || null,
@@ -1032,12 +1088,17 @@ async function boot() {
       surface: surface === "mini" ? "mini" : "main",
       parentId: parentEntry ? parentEntry.id : null,
       note: null,
-      ref: ref || null,
-      inputs: inputs || null,
+      ref: casioState ? null : ref || null,
+      inputs: casioState ? null : inputs || null,
+      ...(casioState ? { casioState } : {}),
     };
 
     const check = await engineCall("history.validate_entry", entry);
-    if (check.ok !== "true") return null;
+    if (check.ok !== "true") {
+      showImportStatus(t("store.historyWriteFailed"), true);
+      return null;
+    }
+    if (casioState) entry.casioState = check.result.casioState;
 
     const latest = historyEntries[0];
     if (
@@ -1046,6 +1107,7 @@ async function boot() {
       latest.calculator === entry.calculator &&
       latest.expression === entry.expression &&
       latest.result === entry.result &&
+      JSON.stringify(latest.casioState || null) === JSON.stringify(entry.casioState || null) &&
       !entry.parentId
     ) {
       return latest;
@@ -1056,22 +1118,20 @@ async function boot() {
       setCardLineageIndicator("card-" + calculator, null);
     }
 
-    historyEntries.unshift(entry);
-    const capped = enforceHistoryCaps(historyEntries);
-    historyEntries = capped.kept;
-
-    if (!await putHistoryEntry(entry)) {
+    const evictedIds = [];
+    if (!await putHistoryEntry(entry, evictedIds)) {
+      showImportStatus(t("store.historyWriteFailed"), true);
       await reloadSharedHistory();
       return null;
     }
     if (window.__TAURI__) {
       // Native compare-and-save enforces caps against both windows' committed rows.
       await reloadSharedHistory();
-    } else if (capped.evictedIds.length > 0) {
-      await deleteHistoryEntriesBatch(capped.evictedIds);
+    } else {
+      await historyRefresh;
+      mergeChangedRows([entry.id, ...evictedIds], evictedIds.includes(entry.id) ? [] : [entry]);
     }
-    renderHistory();
-    notifyHistorySync();
+    notifyHistorySync([entry.id, ...evictedIds]);
 
     const elapsedMs = Math.round((performance.now() - t0) * 100) / 100;
     if (historySection) {
@@ -1131,7 +1191,7 @@ async function boot() {
   async function handleExportJson() {
     const notesMap = await loadAllNotesMap();
     const bundle = buildExportBundle({
-      appVersion: meta?.app || "1.4.0",
+      appVersion: meta?.app || "1.6.0",
       settings,
       countdowns: countdownsDoc,
       historyEntries,
@@ -1181,40 +1241,45 @@ async function boot() {
       return;
     }
     const b = validated.bundle;
-    if (b.settings && !getStoreStatus("settings").readOnly) {
+    if (b.settings) {
+      if (!await saveDoc("settings", b.settings)) {
+        showImportStatus(t("import.errorFailed", { reason: t("action.settings") }), true);
+        return;
+      }
       settings = b.settings;
-      await saveDoc("settings", settings);
-      dateTool.onSettingsChanged();
-      syncHistoryModeBadge();
+      applyTheme(settings.theme, { persistLocal: true });
+      setLocale(settings.language, { persistLocal: true });
+      setDigitsMode(settings.digits, { persistLocal: true });
+      refreshLocalizedUi();
       modals.syncSettingsUi();
     }
-    if (b.countdowns && !getStoreStatus("countdowns").readOnly) {
+    if (b.countdowns?.items.length) {
       const mergedCd = new Map((countdownsDoc.items || []).map((it) => [it.id, it]));
       for (const it of b.countdowns.items || []) mergedCd.set(it.id, it);
-      countdownsDoc = { schemaVersion: 1, items: [...mergedCd.values()].slice(0, 200) };
-      await saveDoc("countdowns", countdownsDoc);
+      const nextDoc = { schemaVersion: 1, items: [...mergedCd.values()] };
+      if (nextDoc.items.length > 200 || !await saveDoc("countdowns", nextDoc)) {
+        showImportStatus(t("import.errorFailed", { reason: t("nav.countdown") }), true);
+        return;
+      }
+      countdownsDoc = nextDoc;
       dateTool.onCountdownsReplaced();
     }
     if (b.notes.length > 0) {
       for (const noteDoc of b.notes) {
-        await saveNote(noteDoc);
+        if (!(await saveNote(noteDoc)).ok) {
+          showImportStatus(t("import.errorFailed", { reason: t("note.errorSaveFailed") }), true);
+          return;
+        }
       }
     }
-    if (b.historyEntries.length > 0 && !getStoreStatus("history").readOnly) {
-      const mergedHist = new Map(historyEntries.map((e) => [e.id, e]));
-      for (const e of b.historyEntries) mergedHist.set(e.id, e);
-      const capped = enforceHistoryCaps([...mergedHist.values()]);
-      historyEntries = capped.kept;
-      const saved = window.__TAURI__
-        ? await putHistoryEntriesBatch(b.historyEntries)
-        : await replaceAllHistoryEntries(historyEntries);
+    if (b.historyEntries.length > 0) {
+      const saved = await putHistoryEntriesBatch(b.historyEntries);
       if (!saved) {
         await reloadSharedHistory();
         showImportStatus(t("import.errorFailed", { reason: t("store.historyWriteFailed") }), true);
         return;
       }
-      if (window.__TAURI__) await reloadSharedHistory();
-      renderHistory();
+      await reloadSharedHistory();
       notifyHistorySync();
     }
     showImportStatus(
@@ -1246,17 +1311,8 @@ async function boot() {
     clearHistoryBtn.classList.remove("hidden");
     if (getStoreStatus("history").readOnly) return;
 
-    const rawScope = historyModeFilter?.value || "current";
-    const scope = rawScope === "current" ? activeTool : rawScope;
-    const toDelete = historyEntries.filter((e) => {
-      if (scope === "pinned") return isProtectedEntry(e);
-      if (scope !== "all") return e.tool === scope && !e.pinned;
-      return !e.pinned;
-    });
-    const targets =
-      toDelete.length > 0
-        ? toDelete
-        : historyEntries.filter((e) => (scope !== "all" && scope !== "pinned" ? e.tool === scope : true));
+    const pinnedScope = historyModeFilter.value === "pinned";
+    const targets = matchingHistoryEntries.filter((entry) => pinnedScope || !entry.pinned);
 
     if (targets.length === 0) return;
 
@@ -1264,7 +1320,8 @@ async function boot() {
     for (const e of targets) {
       if (e.note) {
         const fullNote = await loadNote(e.id);
-        if (fullNote && !fullNote._readOnly) notesSnap.push(fullNote);
+        if (fullNote?._readOnly) return showImportStatus(t("note.errorReadOnly"), true);
+        if (fullNote) notesSnap.push(fullNote);
       }
     }
     const dropSet = new Set(targets.map((e) => e.id));
@@ -1538,27 +1595,31 @@ async function boot() {
   }
 
   // Mini Pop-Out Launcher (Tauri native window OR Web popup window)
-  let miniPopup = null;
-  async function launchMiniPopout() {
-    if (isMiniMode) return;
+  async function launchMiniPopout(newWindow = false) {
     const theme = document.documentElement.dataset.themePref;
     const lang = document.documentElement.lang;
     syncChannel?.postMessage({ type: "mini_preferences", theme, lang });
     const invoke = window.__TAURI__?.core?.invoke;
-    if (typeof invoke === "function") {
-      await invoke("open_mini_window", { theme, lang });
-      return;
+    byId("miniLaunchStatus").classList.add("hidden");
+    try {
+      if (typeof invoke === "function") {
+        await invoke(newWindow ? "open_new_mini_window" : "open_mini_window", { theme, lang });
+      } else {
+        let mode = settings.miniDefaultMode;
+        try { mode = localStorage.getItem("pcalc:mini-default") || mode; } catch { /* IDB preference remains available */ }
+        await openWebMini({ newWindow, theme, lang, mode: mode === "scientific" ? "scientific" : "standard" });
+      }
+    } catch (error) {
+      showMiniLaunchStatus(error);
     }
-    if (!miniPopup || miniPopup.closed) {
-      const url = new URL(window.location.href);
-      url.hash = "";
-      url.search = new URLSearchParams({ mini: "1", theme, lang }).toString();
-      miniPopup = window.open(url.href, "pcalc-mini", "width=400,height=620,resizable=yes,scrollbars=yes");
-    }
-    miniPopup?.focus();
   }
 
-  byId("miniPopoutBtn")?.addEventListener("click", launchMiniPopout);
+  byId("miniPopoutBtn")?.addEventListener("click", () => launchMiniPopout());
+  byId("miniNewBtn")?.addEventListener("click", () => launchMiniPopout(true));
+  byId("miniHistoryBtn")?.addEventListener("click", () => {
+    historySection.scrollIntoView({ block: "start" });
+    byId("historySearch")?.focus();
+  });
   byId("miniTabStandardBtn")?.addEventListener("click", () => setActiveTool("standard", false));
   byId("miniTabScientificBtn")?.addEventListener("click", () => setActiveTool("scientific", false));
 
@@ -1595,13 +1656,7 @@ async function boot() {
       }
       return;
     }
-    if (window.opener && !window.opener.closed) {
-      window.opener.focus();
-    } else {
-      const url = new URL(window.location.href);
-      url.searchParams.delete("mini");
-      window.location.assign(url.href);
-    }
+    focusWebMain();
   });
 
   byId("tabStandardBtn")?.addEventListener("click", () => { specimenOpen = false; setActiveTool("standard"); });
@@ -1634,6 +1689,7 @@ async function boot() {
     standardTool?.onLocaleChanged?.();
     scientificTool?.onLocaleChanged?.();
     graphingTool?.onLocaleChanged?.();
+    unitsTool?.onLocaleChanged?.();
     dateToolRef?.onSettingsChanged?.();
     if (specimenOpen) specimenView?.render();
   }
@@ -1710,8 +1766,12 @@ async function boot() {
     getSettings: () => settings,
     updateSettings: async (next) => {
       const prevRetention = settings.historyRetentionDays;
+      const previousMode = settings.miniDefaultMode;
       settings = next;
-      await saveDoc("settings", settings);
+      const saved = await saveDoc("settings", settings);
+      if (saved && previousMode !== settings.miniDefaultMode) {
+        syncChannel?.postMessage({ type: "mini_default", mode: settings.miniDefaultMode });
+      }
       syncHistoryModeBadge();
       if (
         prevRetention !== settings.historyRetentionDays &&
@@ -1745,6 +1805,18 @@ async function boot() {
   });
 
   // Register conflict-free shortcuts (1..6 defer to digits when Standard/Programmer pad is active; Alt+1..6 always switch!)
+  if (isMiniMode) {
+    shortcuts.register({
+      id: "close-mini", chords: "mod+w", displayKeys: ["Ctrl+W"], labelKey: "mini.close",
+      category: "navigation", allowInInput: true,
+      handler: () => {
+        const invoke = window.__TAURI__?.core?.invoke;
+        if (invoke) invoke("close_mini_window").catch(showMiniLaunchStatus);
+        else window.close();
+        return true;
+      },
+    });
+  }
   const isKeypadActive = () => activeTool === "standard" || activeTool === "programmer";
   shortcuts.register({
     id: "shortcuts-help",
@@ -1787,7 +1859,7 @@ async function boot() {
     category: "navigation",
     allowInInput: true,
     handler: () => {
-      launchMiniPopout();
+      launchMiniPopout(isMiniMode);
       return true;
     },
   });
@@ -1894,6 +1966,7 @@ async function boot() {
   });
 
   scientificTool = initScientificTool({
+    moveGraphCursor: (direction) => graphingTool?.moveCursor(direction),
     onSubmodeChanged: (mode) => {
       scientificMode = mode;
       if (mode === "graph" || mode === "table") graphingTool?.onActivated();
@@ -1952,6 +2025,8 @@ async function boot() {
   });
 
   graphingTool = initGraphingTool({
+    casioSettings: () => scientificTool.settings(),
+    restoreCasioMode: (mode, settings) => { scientificTool.applySettings(settings); scientificTool.setMode(mode); },
     recordHistory,
     scheduleAutoSave,
     surface: isMiniMode ? "mini" : "main",

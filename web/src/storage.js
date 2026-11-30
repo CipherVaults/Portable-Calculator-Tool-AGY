@@ -9,9 +9,13 @@
 
 import {
   CURRENT_SCHEMA_VERSION,
+  MAX_HISTORY_UNPROTECTED,
+  MAX_HISTORY_PROTECTED,
+  byteLengthUtf8,
   checkNoteLimits,
   enforceHistoryCaps,
   inspectRawSchemaVersion,
+  isProtectedEntry,
 } from "./storage-core.js";
 
 const DB_NAME = "portable-calculator-tool-v1";
@@ -21,6 +25,7 @@ const HISTORY_STORE = "history_entries";
 const NOTES_STORE = "notes";
 const BACKUPS_STORE = "backups";
 const HISTORY_META_KEY = "history_meta";
+const HISTORY_COUNTS_KEY = "history_counts";
 const LS_PREFIX = "pcalc:v1:";
 const MAX_BACKUPS_PER_STEM = 3;
 
@@ -40,6 +45,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   theme: "terminal",
   language: "en",
   digits: "latin",
+  miniDefaultMode: "standard",
   historyMode: "auto",
   historyRetentionDays: null,
   dateCalendar: {
@@ -333,7 +339,13 @@ export async function saveDoc(name, doc) {
       return false;
     }
   }
-  return idbDocsSet(name, json);
+  const saved = await idbDocsSet(name, json);
+  if (saved && name === "settings") {
+    try {
+      localStorage.setItem("pcalc:mini-default", doc.miniDefaultMode === "scientific" ? "scientific" : "standard");
+    } catch { /* The preference remains in IndexedDB. */ }
+  }
+  return saved;
 }
 
 export async function clearCorruptDoc(name) {
@@ -379,6 +391,7 @@ export async function clearCorruptDoc(name) {
       }
       const txClear = db.transaction([HISTORY_STORE, DOCS_STORE], "readwrite");
       txClear.objectStore(HISTORY_STORE).clear();
+      txClear.objectStore(DOCS_STORE).put({ total: 0, protected: 0 }, HISTORY_COUNTS_KEY);
       txClear.objectStore(DOCS_STORE).put(JSON.stringify({ schemaVersion: CURRENT_SCHEMA_VERSION }), HISTORY_META_KEY);
       await idbTxDone(txClear);
     } catch {
@@ -416,15 +429,28 @@ function isStructurallyValidHistoryRecord(rec) {
     typeof rec.expression === "string" &&
     typeof rec.result === "string" &&
     typeof rec.timestampMs === "number" &&
-    Number.isFinite(rec.timestampMs)
+    Number.isFinite(rec.timestampMs) &&
+    (!rec.casioState || (
+      ["scientific", "graphing"].includes(rec.tool) &&
+      rec.casioState.version === 1 &&
+      ["runmat", "graph", "table", "equation", "matrix", "vector", "stats"].includes(rec.casioState.mode) &&
+      ["deg", "rad", "grad"].includes(rec.casioState.settings?.angleUnit) &&
+      ["NORM", "FIX", "SCI", "ENG"].includes(rec.casioState.settings?.numberFormat) &&
+      ["real", "rect", "polar"].includes(rec.casioState.settings?.complexMode) &&
+      ["auto", "exact", "mixed", "decimal", "eng", "sci"].includes(rec.casioState.settings?.resultFormat) &&
+      rec.casioState.inputs && typeof rec.casioState.inputs === "object" && !Array.isArray(rec.casioState.inputs) &&
+      typeof rec.casioState.result === "string" &&
+      Array.isArray(rec.casioState.steps) && rec.casioState.steps.every((step) => typeof step === "string") &&
+      byteLengthUtf8(JSON.stringify(rec.casioState)) <= 48 * 1024
+    ))
   );
 }
 
 // Mini and Main can save at the same time. Apply each row-level change to the
 // latest canonical document and let the native lock compare the exact snapshot.
 async function mutateDesktopHistory(invoke, edit) {
-  try {
-    for (let attempt = 0; attempt < 8; attempt++) {
+  async function compareAndSave() {
+    for (let attempt = 0; attempt <= 50; attempt++) {
       const snapshot = await invoke("store_load", { name: "history" });
       if (snapshot.status !== "ok" && snapshot.status !== "empty") {
         setStoreStatus("history", snapshot);
@@ -439,6 +465,10 @@ async function mutateDesktopHistory(invoke, edit) {
       if (result.error !== "conflict") return false;
     }
     return false;
+  }
+  try {
+    if (navigator.locks) return await navigator.locks.request("pcalc-desktop-history", compareAndSave);
+    return await compareAndSave();
   } catch {
     return false;
   }
@@ -492,7 +522,8 @@ export async function loadHistoryEntries() {
       });
       return { entries: [], status: getStoreStatus("history") };
     }
-    if (lv.status === "corrupt" || !Array.isArray(lv.parsed.entries)) {
+    if (lv.status === "corrupt" || !Array.isArray(lv.parsed.entries) ||
+        !lv.parsed.entries.every(isStructurallyValidHistoryRecord)) {
       const bak = await writeWebBackup("history", legacyRaw);
       setStoreStatus("history", {
         status: "corrupt",
@@ -508,9 +539,7 @@ export async function loadHistoryEntries() {
       const tx = db.transaction([HISTORY_STORE, DOCS_STORE], "readwrite");
       const hs = tx.objectStore(HISTORY_STORE);
       for (const entry of lv.parsed.entries) {
-        if (isStructurallyValidHistoryRecord(entry)) {
-          hs.put(entry);
-        }
+        hs.put(entry);
       }
       tx.objectStore(DOCS_STORE).delete("history");
       tx.objectStore(DOCS_STORE).put(
@@ -526,15 +555,21 @@ export async function loadHistoryEntries() {
   // 3. Load incremental records from `history_entries`
   try {
     const db = await openIdb();
-    const tx = db.transaction(HISTORY_STORE, "readonly");
-    const rows = await idbReq(tx.objectStore(HISTORY_STORE).getAll());
+    // Repair/initialize the counts with the same snapshot used to load pre-Pass-2 records.
+    const tx = db.transaction([HISTORY_STORE, DOCS_STORE], "readwrite");
+    const docs = tx.objectStore(DOCS_STORE);
+    const [rows, counts] = await Promise.all([
+      idbReq(tx.objectStore(HISTORY_STORE).getAll()),
+      idbReq(docs.get(HISTORY_COUNTS_KEY)),
+    ]);
     for (const row of rows) {
-      if (row && typeof row.schemaVersion === "number" && row.schemaVersion > CURRENT_SCHEMA_VERSION) {
+      const future = Math.max(row?.schemaVersion || 0, row?.casioState?.version || 0);
+      if (future > CURRENT_SCHEMA_VERSION) {
         setStoreStatus("history", {
           status: "newer",
           readOnly: true,
-          schemaVersion: row.schemaVersion,
-          message: "History contains records from schemaVersion " + row.schemaVersion + ".",
+          schemaVersion: future,
+          message: "History contains records from schemaVersion " + future + ".",
         });
         return { entries: [], status: getStoreStatus("history") };
       }
@@ -549,6 +584,11 @@ export async function loadHistoryEntries() {
         return { entries: [], status: getStoreStatus("history") };
       }
     }
+    const protectedCount = rows.reduce((n, row) => n + Number(isProtectedEntry(row)), 0);
+    if (counts?.total !== rows.length || counts.protected !== protectedCount) {
+      docs.put({ total: rows.length, protected: protectedCount }, HISTORY_COUNTS_KEY);
+    }
+    await idbTxDone(tx);
     if (metaRaw === null || metaRaw === undefined) {
       await idbDocsSet(HISTORY_META_KEY, JSON.stringify({ schemaVersion: CURRENT_SCHEMA_VERSION }));
     }
@@ -560,21 +600,64 @@ export async function loadHistoryEntries() {
     });
     return { entries: rows, status: getStoreStatus("history") };
   } catch {
-    setStoreStatus("history", { status: "ok", readOnly: false, schemaVersion: CURRENT_SCHEMA_VERSION });
+    setStoreStatus("history", { status: "unreadable", readOnly: true });
     return { entries: [], status: getStoreStatus("history") };
   }
 }
 
-export async function putHistoryEntry(entry) {
-  if (getStoreStatus("history").readOnly) return false;
-  const invoke = getStorageTauriInvoke();
-  if (invoke) {
-    return putHistoryEntriesBatch([entry]);
-  }
+// IndexedDB serializes overlapping readwrite transactions across the entire origin.
+// Maintain the two cap counts with the rows, then evict oldest-first only on overflow.
+async function mutateWebHistory(entries, deletedIds, evictedIds = [], patchExisting = false) {
   try {
     const db = await openIdb();
-    const tx = db.transaction(HISTORY_STORE, "readwrite");
-    tx.objectStore(HISTORY_STORE).put(entry);
+    const tx = db.transaction([HISTORY_STORE, DOCS_STORE], "readwrite");
+    const store = tx.objectStore(HISTORY_STORE);
+    const docs = tx.objectStore(DOCS_STORE);
+    const changes = new Map(entries.map((entry) => [entry.id, entry]));
+    for (const id of deletedIds) changes.set(id, null);
+    const [counts, oldRows] = await Promise.all([
+      idbReq(docs.get(HISTORY_COUNTS_KEY)),
+      Promise.all(Array.from(changes.keys(), (id) => idbReq(store.get(id)))),
+    ]);
+    let { total, protected: protectedCount } = counts ?? { total: 0, protected: 0 };
+    for (const row of oldRows) {
+      if (!row) {
+        if (patchExisting) return false;
+        continue;
+      }
+      if (patchExisting) changes.set(row.id, { ...row, ...changes.get(row.id) });
+      total--;
+      if (isProtectedEntry(row)) protectedCount--;
+    }
+    for (const [id, entry] of changes) {
+      if (entry) {
+        store.put(entry);
+        total++;
+        if (isProtectedEntry(entry)) protectedCount++;
+      } else store.delete(id);
+    }
+    if (protectedCount > MAX_HISTORY_PROTECTED || total - protectedCount > MAX_HISTORY_UNPROTECTED) {
+      const cursorRequest = store.index("by_timestamp").openCursor();
+      await new Promise((resolve, reject) => {
+        cursorRequest.onerror = () => reject(cursorRequest.error);
+        cursorRequest.onsuccess = () => {
+          const cursor = cursorRequest.result;
+          if (!cursor || (protectedCount <= MAX_HISTORY_PROTECTED && total - protectedCount <= MAX_HISTORY_UNPROTECTED)) {
+            resolve();
+            return;
+          }
+          const protectedRow = isProtectedEntry(cursor.value);
+          if (protectedRow ? protectedCount > MAX_HISTORY_PROTECTED : total - protectedCount > MAX_HISTORY_UNPROTECTED) {
+            evictedIds.push(cursor.primaryKey);
+            cursor.delete();
+            total--;
+            if (protectedRow) protectedCount--;
+          }
+          cursor.continue();
+        };
+      });
+    }
+    docs.put({ total, protected: protectedCount }, HISTORY_COUNTS_KEY);
     await idbTxDone(tx);
     return true;
   } catch {
@@ -582,7 +665,31 @@ export async function putHistoryEntry(entry) {
   }
 }
 
-export async function putHistoryEntriesBatch(entries) {
+export async function putHistoryEntry(entry, evictedIds) {
+  return putHistoryEntriesBatch([entry], evictedIds);
+}
+
+// Follow a web Mini's change notification with a fresh read of just the affected keys.
+export async function readChangedHistory(ids) {
+  const db = await openIdb();
+  const store = db.transaction(HISTORY_STORE).objectStore(HISTORY_STORE);
+  const rows = (await Promise.all(ids.map((id) => idbReq(store.get(id))))).filter(Boolean);
+  if (!rows.every(isStructurallyValidHistoryRecord)) throw new Error("History needs a full reload");
+  return rows;
+}
+
+// A pin or note link edits only that field, even when another Mini edited the same row.
+export async function patchHistoryEntry(id, fields) {
+  if (getStoreStatus("history").readOnly) return false;
+  const invoke = getStorageTauriInvoke();
+  if (invoke) {
+    return mutateDesktopHistory(invoke, (current) =>
+      current.map((row) => row.id === id ? { ...row, ...fields } : row));
+  }
+  return mutateWebHistory([{ id, ...fields }], [], [], true);
+}
+
+export async function putHistoryEntriesBatch(entries, evictedIds) {
   if (getStoreStatus("history").readOnly) return false;
   if (!Array.isArray(entries) || entries.length === 0) return true;
   const invoke = getStorageTauriInvoke();
@@ -593,18 +700,7 @@ export async function putHistoryEntriesBatch(entries) {
       return [...byId.values()];
     });
   }
-  try {
-    const db = await openIdb();
-    const tx = db.transaction(HISTORY_STORE, "readwrite");
-    const store = tx.objectStore(HISTORY_STORE);
-    for (const entry of entries) {
-      store.put(entry);
-    }
-    await idbTxDone(tx);
-    return true;
-  } catch {
-    return false;
-  }
+  return mutateWebHistory(entries, [], evictedIds);
 }
 
 export async function deleteHistoryEntry(id) {
@@ -619,39 +715,7 @@ export async function deleteHistoryEntriesBatch(ids) {
     const drop = new Set(ids);
     return mutateDesktopHistory(invoke, (current) => current.filter((e) => !drop.has(e.id)));
   }
-  try {
-    const db = await openIdb();
-    const tx = db.transaction(HISTORY_STORE, "readwrite");
-    const store = tx.objectStore(HISTORY_STORE);
-    for (const id of ids) {
-      store.delete(id);
-    }
-    await idbTxDone(tx);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export async function replaceAllHistoryEntries(entries) {
-  if (getStoreStatus("history").readOnly) return false;
-  const invoke = getStorageTauriInvoke();
-  if (invoke) {
-    return mutateDesktopHistory(invoke, () => entries);
-  }
-  try {
-    const db = await openIdb();
-    const tx = db.transaction(HISTORY_STORE, "readwrite");
-    const store = tx.objectStore(HISTORY_STORE);
-    store.clear();
-    for (const entry of entries) {
-      store.put(entry);
-    }
-    await idbTxDone(tx);
-    return true;
-  } catch {
-    return false;
-  }
+  return mutateWebHistory([], ids);
 }
 
 /* ========================================================================= */

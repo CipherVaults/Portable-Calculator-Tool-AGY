@@ -3,9 +3,9 @@
 #![forbid(unsafe_code)]
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
-use pcalc_api::store::Doc;
+use pcalc_api::store::{Doc, MiniDefaultMode, SettingsDoc};
 use pcalc_store::{DocStore, LoadOutcome, StoreError};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
@@ -14,6 +14,7 @@ use crate::appkey::{self, AppKeyStatus};
 
 /// Sentinel string identifying a Portable Calculator smoke-test run.
 pub const SMOKE_SENTINEL: &str = "portable-calc-smoke-test";
+const MINI_LIMIT: usize = 50;
 
 /// Shared application state injected into Tauri commands.
 pub struct AppState {
@@ -23,6 +24,7 @@ pub struct AppState {
     pub initial_view: Option<String>,
     pub initial_theme: Option<String>,
     pub initial_lang: Option<String>,
+    opening_minis: Mutex<[bool; MINI_LIMIT]>,
 }
 
 impl AppState {
@@ -40,6 +42,7 @@ impl AppState {
             initial_view,
             initial_theme,
             initial_lang,
+            opening_minis: Mutex::new([false; MINI_LIMIT]),
         }
     }
 }
@@ -138,22 +141,62 @@ pub fn parse_valid_lang(raw: &str) -> Option<String> {
     }
 }
 
-/// Helper to create or focus the compact Mini calculator pop-out window.
-pub fn open_or_focus_mini_window(
+/// Reserve labels while WebView2 is starting. Never hold the mutex across a GUI operation.
+fn reserve_mini_slot(
+    opening: &mut [bool; MINI_LIMIT],
+    live: impl Fn(&str) -> bool,
+) -> Result<usize, &'static str> {
+    let slot = (0..MINI_LIMIT)
+        .find(|i| !opening[*i] && !live(&format!("mini-{}", i + 1)))
+        .ok_or("mini_limit")?;
+    opening[slot] = true;
+    Ok(slot)
+}
+
+pub fn launch_mini_window(
     app: &AppHandle,
     theme: Option<&str>,
     lang: Option<&str>,
+    view: Option<&str>,
+    new_window: bool,
 ) -> Result<(), String> {
-    if let Some(win) = app.get_webview_window("mini") {
-        return win
-            .unminimize()
-            .and_then(|()| win.show())
-            .and_then(|()| win.set_focus())
-            .map_err(|e| format!("failed to focus mini window: {e}"));
-    }
-    // Both parameters are selected from closed, URL-safe lists. The prepaint script
-    // reads them before the first frame, including for non-persisted CLI overrides.
-    let mut path = String::from("index.html?mini=1");
+    let state = app.state::<AppState>();
+    let slot = {
+        let mut opening = state.opening_minis.lock().map_err(|_| "mini_unavailable")?;
+        let windows = app.webview_windows();
+        if !new_window {
+            if let Some(win) = (1..=MINI_LIMIT).find_map(|n| windows.get(&format!("mini-{n}"))) {
+                drop(opening);
+                return win
+                    .unminimize()
+                    .and_then(|()| win.show())
+                    .and_then(|()| win.set_focus())
+                    .map_err(|_| "mini_unavailable".to_string());
+            }
+            if opening.contains(&true) {
+                return Ok(());
+            }
+        }
+        reserve_mini_slot(&mut opening, |label| windows.contains_key(label))?
+    };
+    let mode = match view {
+        Some("standard") => MiniDefaultMode::Standard,
+        Some("scientific") => MiniDefaultMode::Scientific,
+        _ => state
+            .store
+            .load(Doc::Settings)
+            .ok()
+            .and_then(|v| v.doc)
+            .and_then(|json| serde_json::from_str::<SettingsDoc>(&json).ok())
+            .map(|settings| settings.mini_default_mode)
+            .unwrap_or_default(),
+    };
+    let (route, width, height) = match mode {
+        MiniDefaultMode::Standard => ("standard", 396.0, 610.0),
+        MiniDefaultMode::Scientific => ("scientific", 440.0, 680.0),
+    };
+    let number = slot + 1;
+    let mut path = format!("index.html?mini=1&slot={number}&view={route}");
     if let Some(pref) = theme.and_then(parse_valid_theme) {
         path.push_str("&theme=");
         path.push_str(&pref);
@@ -162,15 +205,31 @@ pub fn open_or_focus_mini_window(
         path.push_str("&lang=");
         path.push_str(&locale);
     }
-    WebviewWindowBuilder::new(app, "mini", WebviewUrl::App(path.into()))
-        .title("Portable Calculator — Mini")
-        .inner_size(396.0, 610.0)
-        .min_inner_size(340.0, 500.0)
-        .resizable(true)
-        .always_on_top(true)
-        .build()
-        .map_err(|e| format!("failed to open mini window: {e}"))?;
-    Ok(())
+    let title = if number == 1 {
+        "Portable Calculator — Mini".to_string()
+    } else {
+        format!("Portable Calculator — Mini {number}")
+    };
+    let builder =
+        WebviewWindowBuilder::new(app, format!("mini-{number}"), WebviewUrl::App(path.into()))
+            .title(title)
+            .inner_size(width, height)
+            .min_inner_size(340.0, 500.0)
+            .resizable(true)
+            .always_on_top(true);
+    let built = with_app_icon(app, builder).and_then(|builder| builder.build());
+    state.opening_minis.lock().map_err(|_| "mini_unavailable")?[slot] = false;
+    built.map(|_| ()).map_err(|_| "mini_unavailable".into())
+}
+
+fn with_app_icon<'a>(
+    app: &'a AppHandle,
+    builder: WebviewWindowBuilder<'a, tauri::Wry, AppHandle>,
+) -> tauri::Result<WebviewWindowBuilder<'a, tauri::Wry, AppHandle>> {
+    match app.default_window_icon() {
+        Some(icon) => builder.icon(icon.clone()),
+        None => Ok(builder),
+    }
 }
 
 /// Helper to create or focus the full desktop main window.
@@ -187,12 +246,13 @@ pub fn open_or_focus_main_window(app: &AppHandle, smoke_test: bool) -> Result<()
     } else {
         "Portable Calculator Tool".to_string()
     };
-    WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+    let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title(title)
         .inner_size(1280.0, 840.0)
         .min_inner_size(360.0, 560.0)
-        .visible(!smoke_test)
-        .build()
+        .visible(!smoke_test);
+    with_app_icon(app, builder)
+        .and_then(|builder| builder.build())
         .map_err(|e| format!("failed to open main window: {e}"))?;
     Ok(())
 }
@@ -206,7 +266,7 @@ pub fn engine_call(op: String, req: String) -> String {
 #[tauri::command]
 pub fn get_launch_config(window: WebviewWindow, state: State<'_, AppState>) -> LaunchConfig {
     LaunchConfig {
-        mini: window.label() == "mini",
+        mini: window.label() == "mini" || window.label().starts_with("mini-"),
         view: state.initial_view.clone(),
         theme: state.initial_theme.clone(),
         lang: state.initial_lang.clone(),
@@ -220,12 +280,29 @@ pub async fn open_mini_window(
     theme: Option<String>,
     lang: Option<String>,
 ) -> Result<(), String> {
-    open_or_focus_mini_window(&app, theme.as_deref(), lang.as_deref())
+    launch_mini_window(&app, theme.as_deref(), lang.as_deref(), None, false)
+}
+
+#[tauri::command]
+pub async fn open_new_mini_window(
+    app: AppHandle,
+    theme: Option<String>,
+    lang: Option<String>,
+) -> Result<(), String> {
+    launch_mini_window(&app, theme.as_deref(), lang.as_deref(), None, true)
 }
 
 #[tauri::command]
 pub async fn open_main_window(app: AppHandle) -> Result<(), String> {
     open_or_focus_main_window(&app, false)
+}
+
+#[tauri::command]
+pub async fn close_mini_window(window: WebviewWindow) -> Result<(), String> {
+    if !window.label().starts_with("mini-") {
+        return Err("mini_unavailable".into());
+    }
+    window.close().map_err(|_| "mini_unavailable".into())
 }
 
 #[tauri::command]
@@ -342,6 +419,31 @@ pub fn report_smoke_result(app: AppHandle, state: State<'_, AppState>, ok: bool,
 mod tests {
     use super::*;
     use serde_json::Value;
+
+    #[test]
+    fn fifty_minis_include_pending_windows_and_reuse_closed_slots() {
+        let mut opening = [false; MINI_LIMIT];
+        let mut live = std::collections::HashSet::new();
+        for slot in 0..MINI_LIMIT {
+            assert_eq!(
+                reserve_mini_slot(&mut opening, |label| live.contains(label)),
+                Ok(slot)
+            );
+            if slot % 2 == 0 {
+                live.insert(format!("mini-{}", slot + 1));
+                opening[slot] = false;
+            }
+        }
+        assert_eq!(
+            reserve_mini_slot(&mut opening, |label| live.contains(label)),
+            Err("mini_limit")
+        );
+        live.remove("mini-7");
+        assert_eq!(
+            reserve_mini_slot(&mut opening, |label| live.contains(label)),
+            Ok(6)
+        );
+    }
 
     #[test]
     fn engine_call_dispatches_date_percent_calc_and_meta() {

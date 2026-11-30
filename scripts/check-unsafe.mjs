@@ -124,7 +124,7 @@ for (const crateRel of [...PURE_CRATES, "crates/pcalc-wasm"]) {
   }
 }
 
-// 4. Only the two calculator windows, both with zero plugin permissions.
+// 4. Only Main and the Mini family, all with zero plugin permissions.
 {
   const capPath = join(ROOT, "src-tauri/capabilities/default.json");
   let cap;
@@ -134,9 +134,10 @@ for (const crateRel of [...PURE_CRATES, "crates/pcalc-wasm"]) {
     errors.push(`src-tauri/capabilities/default.json: invalid JSON (${err.message})`);
   }
   if (cap) {
-    if (!Array.isArray(cap.windows) || cap.windows.length !== 2 ||
-        !cap.windows.includes("main") || !cap.windows.includes("mini")) {
-      errors.push("src-tauri/capabilities/default.json: windows must contain exactly main and mini");
+    const windows = ["main", "mini", "mini-*"];
+    if (!Array.isArray(cap.windows) || cap.windows.length !== windows.length ||
+        !windows.every(label => cap.windows.includes(label))) {
+      errors.push("src-tauri/capabilities/default.json: windows must contain exactly main, mini, and mini-*");
     }
     if (!Array.isArray(cap.permissions) || cap.permissions.length !== 0) {
       errors.push(

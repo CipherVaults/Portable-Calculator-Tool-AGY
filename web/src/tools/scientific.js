@@ -6,8 +6,10 @@
 import { engineCall } from "../engine.js";
 import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList } from "../dom.js";
 import { localizeDigits, normalizeAsciiDigits, t } from "../i18n.js";
-import { textbookExpression, textbookDecimal } from "./textbook.js";
+import { textbookExpression, textbookDecimal, textbookMixed } from "./textbook.js";
 import { mountScienceForm } from "./scientific-panels.js";
+import { mountCasioControls } from "./casio-controls.js";
+import { reduceCatalogExpression } from "./casio-catalog.js";
 
 function sciDefaultState() {
   return {
@@ -30,6 +32,7 @@ export function initScientificTool({
   handoffToPercent,
   handoffToStandard,
   onSubmodeChanged,
+  moveGraphCursor,
   surface = "main",
 }) {
   let state = sciDefaultState();
@@ -62,7 +65,11 @@ export function initScientificTool({
   let mode = "run";
   let runKind = "real";
   let decimalMode = "NORM";
-  let exactMode = false;
+  let resultFormat = "auto";
+  let complexMode = "real";
+  let controls;
+  let lastEditor = null;
+  let cursorOnTabs = false;
   const natural = el("div", {
     id: "sciNatural",
     className: "sci-natural",
@@ -100,11 +107,42 @@ export function initScientificTool({
   function activeKind() {
     return mode === "run" ? runKind : mode;
   }
+  function settings() {
+    const graphAngle = (mode === "graph" || mode === "table") &&
+      document.querySelector("[data-graph-angle][aria-pressed=true]")?.dataset.graphAngle;
+    return {angleUnit: graphAngle || state.angleUnit, numberFormat: decimalMode, complexMode, resultFormat};
+  }
+  function capture(mode, inputs, result, steps) {
+    return {version: 1, mode, settings: settings(), inputs, result, steps};
+  }
+  function recordForm(row) {
+    const d = row.inputs;
+    const submode = d.workbench === "stat" ? "stats" : d.workbench === "equation" ? "equation"
+      : d.workbench === "matrix" ? (["dot","cross","angle","norm"].includes(d.op) ? "vector" : "matrix") : "runmat";
+    return recordHistory({...row, casioState: capture(submode, d, row.result, row.ref.traceLines)});
+  }
+  function applySettings(saved) {
+    if (!saved) return;
+    if (["deg","rad","grad"].includes(saved.angleUnit)) state.angleUnit = saved.angleUnit;
+    if (["NORM","FIX","SCI","ENG"].includes(saved.numberFormat)) decimalMode = saved.numberFormat;
+    if (["real","rect","polar"].includes(saved.complexMode)) complexMode = saved.complexMode;
+    if (["auto","exact","mixed","decimal","eng","sci"].includes(saved.resultFormat)) resultFormat = saved.resultFormat;
+    formatBtn.textContent = decimalMode;
+  }
+  function decimal(value) {
+    return textbookDecimal(value, ({decimal:"NORM",eng:"ENG",sci:"SCI"})[resultFormat] || decimalMode);
+  }
+  function exactResult() {
+    if (!state.justEvaluated || state.error || !state.exact) return null;
+    if (resultFormat === "exact") return state.exact;
+    return resultFormat === "mixed" ? textbookMixed(state.exact) : null;
+  }
   function updatePreview(kind, expr) {
     if (kind !== activeKind()) return;
     natural.replaceChildren(textbookExpression(expr));
     natural.setAttribute("aria-label", expr);
     advancedDisplay.replaceChildren();
+    if (kind !== "real") controls?.sync(settings(), false);
   }
   function showRunResult() {
     if (state.expression) updatePreview("real", state.expression);
@@ -114,20 +152,25 @@ export function initScientificTool({
     }
     const exact = state.justEvaluated && !state.error && state.exact ? state.exact : null;
     exactBtn.disabled = !exact;
-    exactBtn.setAttribute("aria-pressed", String(exactMode && Boolean(exact)));
-    const exactShown = exact && exactMode;
+    const exactShown = exactResult();
+    exactBtn.setAttribute("aria-pressed", String(Boolean(exactShown)));
     displayEl.hidden = Boolean(exactShown);
     exactDisplay.hidden = !exactShown;
-    if (exactShown) exactDisplay.replaceChildren(textbookExpression(exact));
-    const shown = state.error ? state.display : textbookDecimal(state.display || "0", decimalMode);
+    if (exactShown) {
+      const parts = exactShown.split(" ");
+      exactDisplay.replaceChildren(...(parts.length === 2 ? [localizeDigits(parts[0]) + " ", textbookExpression(parts[1])] : [textbookExpression(exactShown)]));
+      exactDisplay.setAttribute("aria-label", localizeDigits(exactShown));
+    }
+    const shown = state.error ? state.display : decimal(state.display || "0");
     displayEl.textContent = localizeDigits(shown);
+    controls?.sync(settings(), state.justEvaluated && !state.error);
   }
   function refreshMode() {
     const real = activeKind() === "real";
     screen.hidden = !real;
     exprRow.hidden = !real;
     advancedDisplay.hidden = real;
-    domainBtn.textContent = activeKind() === "complex" ? "CMPLX" : "REAL";
+    domainBtn.textContent = ({real: "REAL", rect:"a+bi", polar:"r∠θ"})[complexMode];
     formatBtn.disabled = !real;
     formatBtn.setAttribute("aria-label", t("sci.decimalMode") + " · " + decimalMode);
     exactBtn.title = t("sci.exactToggle");
@@ -148,9 +191,11 @@ export function initScientificTool({
       updatePreview(mode, curve || "x");
     } else forms.get(activeKind())?.show();
     syncAngleButtons();
+    controls?.sync(settings(), real ? state.justEvaluated && !state.error : forms.get(activeKind())?.hasResult());
   }
   function setMode(next) {
     if (!modes.includes(next)) return;
+    controls?.close();
     mode = next;
     refreshMode();
     onSubmodeChanged?.(next);
@@ -158,6 +203,8 @@ export function initScientificTool({
   function setRunKind(next) {
     if (!runHosts.has(next)) return;
     runKind = next;
+    if (next === "complex" && complexMode === "real") complexMode = "rect";
+    if (next === "real") complexMode = "real";
     setMode("run");
   }
   function initWorkbench() {
@@ -191,6 +238,7 @@ export function initScientificTool({
       );
       tabs.set(name, tab);
       tab.addEventListener("click", () => setMode(name));
+      tab.addEventListener("focus", () => { cursorOnTabs = true; });
       tab.addEventListener("keydown", (ev) => {
         const step = document.documentElement.dir === "rtl" ? -1 : 1;
         const target = { ArrowRight: (idx + step + 6) % 6, ArrowLeft: (idx - step + 6) % 6, Home: 0, End: 5 }[
@@ -242,7 +290,7 @@ export function initScientificTool({
       ["lcm", "LCM"],
     ]) {
       const key = el("button", { type: "button", className: "calc-key calc-key-fn", text: label });
-      key.addEventListener("click", () => pressSciKey({ type: "insert", text: name + "(" }));
+      key.addEventListener("click", () => editKey({ type: "insert", text: name + "(" }));
       extras.append(key);
     }
     runGrid.querySelector(".sci-keypad").before(extras);
@@ -253,26 +301,85 @@ export function initScientificTool({
         kind,
         mountScienceForm(kind, runHosts.get(kind) || panels.get(kind), {
           angleUnit: () => state.angleUnit,
+          complexMode: () => complexMode,
+          decimal,
           preview: updatePreview,
           publish: (k, result) => {
-            if (k === activeKind()) advancedDisplay.replaceChildren(result.node);
+            if (k === activeKind()) {
+              advancedDisplay.replaceChildren(result.node);
+              controls?.sync(settings(), true);
+            }
           },
-          recordHistory,
+          recordHistory: recordForm,
           surface,
         }),
       );
     }
     exactBtn.addEventListener("click", () => {
-      exactMode = !exactMode;
+      resultFormat = exactResult() ? "decimal" : "exact";
       showRunResult();
     });
     formatBtn.addEventListener("click", () => {
-      decimalMode = { NORM: "FIX", FIX: "SCI", SCI: "NORM" }[decimalMode];
-      exactMode = false;
+      decimalMode = { NORM: "FIX", FIX: "SCI", SCI: "ENG", ENG:"NORM" }[decimalMode];
+      resultFormat = "auto";
       formatBtn.textContent = decimalMode;
       showRunResult();
     });
     domainBtn.addEventListener("click", () => setRunKind(activeKind() === "complex" ? "real" : "complex"));
+    const controlsHost = el("div", {className:"sci-controls"});
+    bezel.append(controlsHost);
+    controls = mountCasioControls(controlsHost, {
+      settings,
+      cycleFormat() {
+        const exact = activeKind() === "real" && state.exact;
+        const cycle = [...(exact ? ["exact"] : []), ...(textbookMixed(exact) ? ["mixed"] : []), "decimal", "eng", "sci"];
+        resultFormat = cycle[(cycle.indexOf(resultFormat) + 1) % cycle.length];
+        if (activeKind() === "real") showRunResult();
+        else forms.get(activeKind())?.show();
+      },
+      canInsert(token) {
+        const graphEditor = mode === "graph" || ["calculus","equation"].includes(activeKind()) && getEditor()?.id.endsWith("-expression");
+        return !graphEditor || /^(?:sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|ln|log2?|exp|sqrt|cbrt|abs)\($/.test(token) || token === "e" || token === "π";
+      },
+      insert(token) {
+        let field = getEditor();
+        if (!field || field !== exprInput && !field.matches(".graph-fn-input,[id^='graphXExpr-'],[id$='-expression']")) {
+          setRunKind("real");
+          field = exprInput;
+        }
+        replaceSelected(field, token);
+      },
+      setAngle(unit) { document.querySelector('[data-sci-angle="' + unit + '"]').click(); },
+      setNumber(value) { decimalMode = value; resultFormat = "auto"; formatBtn.textContent = value; refreshMode(); },
+      setComplex(value) { complexMode = value; setRunKind(value === "real" ? "real" : "complex"); },
+      clearMemory() { pressSciKey({type:"mc"}); },
+      cursor: moveCursor,
+    });
+    secondBtn.removeAttribute("data-i18n");
+    secondBtn.textContent = "SHIFT";
+    evalBtn.removeAttribute("data-i18n");
+    evalBtn.textContent = "EXE";
+    evalBtn.title = t("sci.evalBtn");
+    body.addEventListener("focusin", (ev) => {
+      if (ev.target.matches('input[type="text"],input:not([type])')) {
+        lastEditor = ev.target;
+        cursorOnTabs = false;
+      }
+      if (ev.target.id === "graphCanvas") cursorOnTabs = false;
+    });
+    body.addEventListener("keydown", (ev) => {
+      if (ev.key === "Shift" && !ev.repeat && !secondMode) {
+        secondMode = true; syncSecondKeyLabels();
+        window.addEventListener("keyup", releaseShift);
+        window.addEventListener("blur", releaseShift);
+      }
+    });
+    function releaseShift(ev) {
+      if (ev.type === "keyup" && ev.key !== "Shift") return;
+      secondMode = false; syncSecondKeyLabels();
+      window.removeEventListener("keyup",releaseShift);
+      window.removeEventListener("blur",releaseShift);
+    }
     panels.get("graph").addEventListener("input", () => {
       if (mode === "graph") refreshMode();
     });
@@ -476,38 +583,117 @@ export function initScientificTool({
     render();
   }
 
-  function pressSciKey(keyObj) {
-    busyChain = busyChain.then(async () => {
+  function getEditor() {
+    if (lastEditor?.isConnected && lastEditor.getClientRects().length) return lastEditor;
+    if (activeKind() === "real") return exprInput;
+    if (mode === "graph") return byId("graphFnList").querySelector(".graph-fn-input");
+    const host = mode === "run" ? runHosts.get(runKind) : panels.get(mode);
+    return host?.querySelector('input[type="text"]');
+  }
+
+  function replaceSelected(field, token, backspace = false) {
+    if (!field) return;
+    let start = field.selectionStart ?? field.value.length;
+    const end = field.selectionEnd ?? start;
+    if (backspace && start === end && start > 0) {
+      const prefix = Array.from(field.value.slice(0, start));
+      start -= prefix.at(-1).length;
+    }
+    if (field.maxLength > 0 && field.value.length - (end - start) + token.length > field.maxLength) return;
+    field.setRangeText(token, start, end, "end");
+    field.dispatchEvent(new Event("input", {bubbles:true}));
+    field.focus();
+  }
+
+  function editKey(key) {
+    const field = exprInput;
+    if (!state.justEvaluated && (field.selectionStart !== field.value.length || field.selectionEnd !== field.value.length)) {
+      const {type, text, name, op} = key;
+      const token = type === "insert" ? text : type === "constant" ? ({pi:"π", ans:"Ans"})[name] || name
+        : type === "postfix" ? op : type === "func" ? (({ten_pow:"10^", two_pow:"2^", reciprocal:"1/"})[name] || name) + "(" : "";
+      if (token || type === "backspace") { replaceSelected(field, token, type === "backspace"); return; }
+    }
+    return pressSciKey(key);
+  }
+
+  function moveCursor(direction) {
+    if (cursorOnTabs && ["Left", "Right"].includes(direction)) {
+      const rtl = document.documentElement.dir === "rtl" ? -1 : 1;
+      const next = modes[(modes.indexOf(mode) + 6 + (direction === "Left" ? -rtl : rtl)) % 6];
+      setMode(next); tabs.get(next).focus(); return;
+    }
+    if (direction === "Up" && !cursorOnTabs) { tabs.get(mode).focus(); return; }
+    if (cursorOnTabs && ["Down","OK"].includes(direction)) {
+      cursorOnTabs = false;
+      (mode === "graph" ? byId("graphCanvas") : getEditor() || panels.get(mode).querySelector("button"))?.focus();
+      return;
+    }
+    if (mode === "graph" && ["Left","Right","OK"].includes(direction)) {
+      moveGraphCursor?.(direction); return;
+    }
+    if (direction === "OK") {
+      if (activeKind() === "real") evalBtn.click();
+      else if (mode === "table") byId("graphTableUpdateBtn").click();
+      else byId("sci-" + activeKind() + "-submit")?.click();
+      return;
+    }
+    const field = getEditor();
+    if (!field) return;
+    field.focus();
+    if (direction === "Down") {
+      const host = mode === "run" ? runHosts.get(runKind) : panels.get(mode);
+      const fields = Array.from(host.querySelectorAll('input[type="text"]'));
+      if (fields.length) fields[(fields.indexOf(field) + 1) % fields.length].focus();
+      return;
+    }
+    const pos = direction === "Left" ? Math.max(0, field.selectionStart - 1) : Math.min(field.value.length, field.selectionEnd + 1);
+    field.setSelectionRange(pos, pos);
+    if (field === exprInput) state.justEvaluated = false;
+  }
+
+  function pressSciKey(keyObj, save = true) {
+    busyChain = busyChain.catch(() => undefined).then(async () => {
       syncSharedMemoryIntoState();
       if (exprInput && keyObj.type !== "set_expression" && state.expression !== exprInput.value) {
         state.expression = normalizeAsciiDigits(exprInput.value);
       }
       const prevExpr = state.expression;
-      const resp = await engineCall("calc.scientific.press", { state, key: keyObj });
+      const prevAns = state.ans;
+      let expression = prevExpr;
+      if (keyObj.type === "equals") {
+        try { expression = await reduceCatalogExpression(prevExpr, state.angleUnit, prevAns); }
+        catch (err) {
+          state.error = {code:"invalid_request", message:err.message};
+          state.display = "Error"; state.justEvaluated = false; render(); return;
+        }
+      }
+      const resp = await engineCall("calc.scientific.press", { state: {...state, expression}, key: keyObj });
       if (resp.ok !== "true") {
         state.error = resp.error || { code: "error", message: "Evaluation failed." };
         render();
         return;
       }
       state = resp.result;
-      setMemoryBank(state.memory);
+      if (expression !== prevExpr) {
+        state.expression = prevExpr;
+        state.exact = null;
+      }
+      if (["mc","ms","m_plus","m_minus"].includes(keyObj.type)) setMemoryBank(state.memory);
       render();
 
-      if (keyObj.type === "equals" && !state.error && prevExpr.trim()) {
+      if (save && keyObj.type === "equals" && !state.error && prevExpr.trim()) {
         const traceLines =
           Array.isArray(state.steps) && state.steps.length > 0
             ? state.steps.map((s) => s.text)
             : [prevExpr.trim() + " = " + state.display];
+        const inputs = {expression: prevExpr, angleUnit:state.angleUnit, ans:prevAns, canonical:state.display};
+        const result = exactResult() || decimal(state.display);
         await recordHistory({
           tool: "scientific",
           calculator: "scientific",
           expression: prevExpr.trim() + " [" + String(state.angleUnit || "deg").toUpperCase() + "]",
-          result: state.displayGrouped || state.display,
-          inputs: {
-            expression: prevExpr.trim(),
-            angleUnit: state.angleUnit || "deg",
-            canonical: state.display,
-          },
+          result, inputs,
+          casioState: capture("runmat", inputs, result, traceLines),
           ref: { traceLines },
           savedBy: "manual",
           surface,
@@ -517,12 +703,12 @@ export function initScientificTool({
     return busyChain;
   }
 
-  async function evaluateExpression(exprText, angleUnitOverride = null) {
+  async function evaluateExpression(exprText, angleUnitOverride = null, save = true) {
     if (angleUnitOverride) {
       await pressSciKey({ type: "set_angle_unit", angle_unit: angleUnitOverride });
     }
     await pressSciKey({ type: "set_expression", expression: String(exprText ?? "") });
-    await pressSciKey({ type: "equals" });
+    await pressSciKey({ type: "equals" }, save);
   }
 
   // Expression direct typing
@@ -553,7 +739,12 @@ export function initScientificTool({
       const unit = btn.dataset.sciAngle;
       if (!unit) return;
       if (mode === "graph" || mode === "table") document.querySelector('[data-graph-angle="' + unit + '"]')?.click();
-      else pressSciKey({ type: "set_angle_unit", angle_unit: unit });
+      else {
+        const form = forms.get(activeKind());
+        pressSciKey({ type: "set_angle_unit", angle_unit: unit }).then(() => {
+          if (form?.hasResult()) form.recalculate();
+        });
+      }
     });
   });
 
@@ -569,12 +760,12 @@ export function initScientificTool({
       const useAlt = secondMode && btn.dataset.sciAltAction;
       const action = useAlt ? btn.dataset.sciAltAction : btn.dataset.sciAction;
       const val = useAlt ? btn.dataset.sciAltValue : btn.dataset.sciValue;
-      if (action === "insert") pressSciKey({ type: "insert", text: val });
-      else if (action === "func") pressSciKey({ type: "func", name: val });
-      else if (action === "constant") pressSciKey({ type: "constant", name: val });
-      else if (action === "postfix") pressSciKey({ type: "postfix", op: val });
+      if (action === "insert") editKey({ type: "insert", text: val });
+      else if (action === "func") editKey({ type: "func", name: val });
+      else if (action === "constant") editKey({ type: "constant", name: val });
+      else if (action === "postfix") editKey({ type: "postfix", op: val });
       else if (action === "negate") pressSciKey({ type: "negate" });
-      else if (action === "backspace") pressSciKey({ type: "backspace" });
+      else if (action === "backspace") editKey({ type: "backspace" });
       else if (action === "clear_entry") pressSciKey({ type: "clear_entry" });
       else if (action === "clear") pressSciKey({ type: "clear" });
       else if (action === "equals") pressSciKey({ type: "equals" });
@@ -583,6 +774,7 @@ export function initScientificTool({
       else if (action === "ms") pressSciKey({ type: "ms" });
       else if (action === "m_plus") pressSciKey({ type: "m_plus" });
       else if (action === "m_minus") pressSciKey({ type: "m_minus" });
+      if (useAlt) { secondMode = false; syncSecondKeyLabels(); }
     });
   });
 
@@ -615,6 +807,8 @@ export function initScientificTool({
 
   return {
     setMode,
+    settings,
+    applySettings,
     onActivated: () => { refreshMode(); onSubmodeChanged?.(mode); },
     pressSciKey,
     evaluateExpression,
@@ -632,6 +826,7 @@ export function initScientificTool({
       softbar.setAttribute("aria-label",t("tool.scientific"));
       formatBtn.setAttribute("aria-label",t("sci.decimalMode") + " · " + decimalMode);
       exactBtn.title = t("sci.exactToggle");
+      evalBtn.title = t("sci.evalBtn");
       render(); refreshMode();
     },
     clearAll: () => {
@@ -640,8 +835,11 @@ export function initScientificTool({
       else return pressSciKey({ type: "clear" });
     },
     restoreEntry: async (entry) => {
-      if (forms.has(entry?.inputs?.workbench)) {
-        const data = entry.inputs;
+      await busyChain;
+      const snap = entry?.casioState;
+      const data = snap?.inputs || entry?.inputs || {};
+      applySettings(snap?.settings);
+      if (forms.has(data.workbench)) {
         if (["deg","rad","grad"].includes(data.angleUnit)) {
           await pressSciKey({type:"set_angle_unit",angle_unit:data.angleUnit});
         }
@@ -651,10 +849,11 @@ export function initScientificTool({
         return "card-scientific";
       }
       setRunKind("real");
-      const expr = entry?.inputs?.expression || "";
-      const unit = entry?.inputs?.angleUnit || "deg";
+      const expr = data.expression || "";
+      const unit = data.angleUnit || "deg";
       if (expr) {
-        await evaluateExpression(expr, unit);
+        if (typeof data.ans === "string") state.ans = data.ans;
+        await evaluateExpression(expr, unit, false);
       }
       return "card-scientific";
     },

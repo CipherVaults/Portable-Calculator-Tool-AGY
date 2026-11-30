@@ -3,16 +3,17 @@
 
 mod appkey;
 mod commands;
+mod project_links;
 
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use commands::{
-    appkey_set_enabled, appkey_status, engine_call, get_launch_config, is_smoke_test, note_delete,
-    note_list, note_load, note_save, open_main_window, open_mini_window, open_or_focus_main_window,
-    open_or_focus_mini_window, parse_valid_lang, parse_valid_theme, parse_valid_view,
-    report_smoke_result, set_always_on_top, store_clear, store_load, store_save, store_save_if,
-    AppState, SMOKE_SENTINEL,
+    appkey_set_enabled, appkey_status, close_mini_window, engine_call, get_launch_config,
+    is_smoke_test, launch_mini_window, note_delete, note_list, note_load, note_save,
+    open_main_window, open_mini_window, open_new_mini_window, open_or_focus_main_window,
+    parse_valid_lang, parse_valid_theme, parse_valid_view, report_smoke_result, set_always_on_top,
+    store_clear, store_load, store_save, store_save_if, AppState, SMOKE_SENTINEL,
 };
 use pcalc_store::DocStore;
 use tauri::Manager;
@@ -95,8 +96,13 @@ fn main() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             let second = parse_cli_flags(&argv);
             if second.mini {
-                let _ =
-                    open_or_focus_mini_window(app, second.theme.as_deref(), second.lang.as_deref());
+                let _ = launch_mini_window(
+                    app,
+                    second.theme.as_deref(),
+                    second.lang.as_deref(),
+                    second.view.as_deref(),
+                    false,
+                );
             } else {
                 let _ = open_or_focus_main_window(app, false);
             }
@@ -126,10 +132,12 @@ fn main() {
             app.manage(state);
 
             if start_mini {
-                open_or_focus_mini_window(
+                launch_mini_window(
                     app.handle(),
                     initial_theme.as_deref(),
                     initial_lang.as_deref(),
+                    initial_view.as_deref(),
+                    false,
                 )?;
             } else {
                 open_or_focus_main_window(app.handle(), smoke_test)?;
@@ -150,8 +158,11 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             engine_call,
+            project_links::open_project_link,
             get_launch_config,
             open_mini_window,
+            open_new_mini_window,
+            close_mini_window,
             open_main_window,
             set_always_on_top,
             appkey_status,

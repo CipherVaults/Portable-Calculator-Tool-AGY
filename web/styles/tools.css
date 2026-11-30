@@ -469,6 +469,14 @@ input[type="time"]::-webkit-date-and-time-value {
   color: var(--text-muted);
 }
 
+:root[dir="rtl"] :is(.mini-cal-dow, .countdown-status, .units-cat-pill, .countdown-big) {
+  font-family: var(--font-ui);
+  letter-spacing: normal;
+  line-height: 1.5;
+}
+
+:root[dir="rtl"] .countdown-big { direction: rtl; }
+
 .mini-cal-cell {
   position: relative;
   display: flex;

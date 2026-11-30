@@ -19,7 +19,7 @@ import {
   setFieldError,
   toggleInputSign,
 } from "../dom.js";
-import { localizeDigits, t } from "../i18n.js";
+import { formatLocaleNumber, localizeDigits, t } from "../i18n.js";
 import { createMiniCalendar } from "../calendar-ui.js";
 import { NAMED_MARKS, formatMarkOptionLabel, getMarkMeta } from "../marks.js";
 import { extractCalendarSpec, formatCalendarSummary, deleteNote, loadNote, saveNote } from "../storage.js";
@@ -460,7 +460,12 @@ export function initDateTool({
     }
 
     const r = resp.result;
-    cdClock.textContent = localizeDigits(r.clockText);
+    cdClock.textContent = t("date.countdown.clock", {
+      d: formatLocaleNumber(r.days),
+      h: localizeDigits(String(r.hours).padStart(2, "0")),
+      m: localizeDigits(String(r.minutes).padStart(2, "0")),
+      s: localizeDigits(String(r.seconds).padStart(2, "0")),
+    });
     cdClock.className =
       r.status === "past" ? "countdown-big is-past num-ltr" : "countdown-big num-ltr";
 

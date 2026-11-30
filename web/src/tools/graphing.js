@@ -127,7 +127,7 @@ function xmlEscape(str) {
     .replace(/"/g, "&quot;");
 }
 
-export function initGraphingTool({ recordHistory, scheduleAutoSave, surface = "main" }) {
+export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSettings, restoreCasioMode, surface = "main" }) {
   const canvas = byId("graphCanvas");
   const boundsBadge = byId("graphBoundsBadge");
   const perfBadge = byId("graphPerfBadge");
@@ -170,6 +170,7 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, surface = "m
   let view = { xMin: -10, xMax: 10, yMin: -6, yMax: 6 };
   let plotType = "rect";
   let solveMode = "";
+  let solutionIndex = -1;
   const curveSets = new Map();
   const plotSelect = byId("graphType");
   const parameterMin = byId("graphParameterMin");
@@ -273,6 +274,7 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, surface = "m
     const choice = ev.target.closest("[data-solve]")?.dataset.solve;
     if (!choice) return;
     solveMode = solveMode === choice ? "" : choice;
+    solutionIndex = -1;
     updatePlotControls();
     runSample();
   });
@@ -297,6 +299,20 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, surface = "m
       }
     }
     solveResult.textContent = solveMode ? results.join(" · ") || t("graph.noSolution") : "";
+  }
+
+  function stepExtremum(delta) {
+    if (solveMode !== "min" && solveMode !== "max") return false;
+    const points = (lastSample?.curves || []).filter(c => c.enabled && !c.error)
+      .flatMap(c => (c[solveMode === "min" ? "minima" : "maxima"] || []).map(([x,y]) => ({id:c.id,x,y})));
+    if (!points.length) return false;
+    solutionIndex = (solutionIndex < 0 ? delta < 0 ? points.length - 1 : 0 : solutionIndex + points.length + delta) % points.length;
+    const {id,x,y} = points[solutionIndex];
+    solveResult.textContent = id + " (" + formatNum(x, 10) + ", " + formatNum(y, 10) + ")";
+    traceActive = true;
+    traceX = x;
+    runTrace(x);
+    return true;
   }
 
   function worldToPx(x, y, width, height) {
@@ -746,7 +762,6 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, surface = "m
             window.clearTimeout(exprTimer);
             exprTimer = null;
           }
-          resampleAndTable(false);
           saveCurrentPlot("manual");
         }
       });
@@ -839,7 +854,7 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, surface = "m
       renderSolution();
       renderCanvas();
       if (traceActive) {
-        if (plotType !== "rect" && lastTrace) runTrace(traceParameter, null, true);
+        if (plotType !== "rect") runTrace(traceParameter, null, true);
         else runTrace(traceX);
       }
       return res.result;
@@ -953,13 +968,16 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, surface = "m
     if (tableCopyCsvBtn) tableCopyCsvBtn.disabled = false;
   }
 
-  function buildPlotHistoryPayload() {
-    const active = slots.filter((s) => s.enabled && s.expression.trim().length > 0 && !s.error);
+  function buildPlotHistoryPayload(mode = "graph") {
+    const curves = mode === "table" && plotType !== "rect" ? curveSets.get("rect") || [] : slots;
+    const active = curves.filter((s) => s.enabled && s.expression.trim().length > 0 && !s.error);
     if (active.length === 0) return null;
-    const exprText = active.map(legend).join("; ");
+    const equations = active.map(s => mode === "table" ? s.id + "(x) = " + s.expression : legend(s));
+    const exprText = equations.join("; ");
     const rootCount = (lastSample?.curves || []).reduce((acc, c) => acc + (c.roots?.length || 0), 0);
     const interCount = lastSample?.intersections?.length || 0;
-    const resText =
+    const resText = mode === "table" ? t("sci.table") + " · " + (lastTable?.rows.length || 0) :
+      solveMode && solveResult.textContent ? solveResult.textContent :
       active.length +
       " curve" +
       (active.length === 1 ? "" : "s") +
@@ -973,7 +991,7 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, surface = "m
       (interCount === 1 ? "" : "s");
     const traceLines = [
       "Viewport: x in [" + formatTick(view.xMin) + ", " + formatTick(view.xMax) + "], y in [" + formatTick(view.yMin) + ", " + formatTick(view.yMax) + "] (" + angleUnit.toUpperCase() + ")",
-      ...active.map(legend),
+      ...equations,
     ];
     if (lastSample?.intersections?.length) {
       traceLines.push(
@@ -984,24 +1002,40 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, surface = "m
             .join(", ")
       );
     }
+    const curveInput = ({id,expression,xExpression,enabled,colorIdx}) =>
+      ({id,expression,...(xExpression === undefined ? {} : {xExpression}),enabled,colorIdx});
+    const inputs = {
+      functions: slots.map(curveInput), plotType, view: {...view}, angleUnit,
+      otherCurves: Object.fromEntries(Array.from(curveSets, ([kind, curves]) => [kind, curves.map(curveInput)]).filter(([kind]) => kind !== plotType)),
+      parameterMin: parameterMin.value, parameterMax: parameterMax.value,
+      table: {start:tableStartInput.value, end:tableEndInput.value, step:tableStepInput.value},
+      solve: {mode:solveMode, index:solutionIndex, curve:integralCurve.value, a:byId("graphIntegralA").value, b:byId("graphIntegralB").value},
+      trace: {active:traceActive, x:traceX, parameter:traceParameter},
+    };
+    if (mode === "table") traceLines.push("x = " + inputs.table.start + " … " + inputs.table.end + " (Δ " + inputs.table.step + ")");
     return {
       tool: "graphing",
       calculator: "graphing",
       expression: exprText,
       result: resText,
-      inputs: {
-        functions: slots.map(({ id, expression, xExpression, enabled, colorIdx }) => ({ id, expression, xExpression, enabled, colorIdx })),
-        plotType, parameterMin: parameterMin.value, parameterMax: parameterMax.value,
-        view: { ...view },
-        angleUnit,
-      },
+      inputs,
+      casioState: {version:1, mode, settings:{...casioSettings(),angleUnit}, inputs, result:resText, steps:traceLines},
       ref: { traceLines },
       surface,
     };
   }
 
-  async function saveCurrentPlot(savedBy = "manual") {
-    const payload = buildPlotHistoryPayload();
+  async function saveCurrentPlot(savedBy = "manual", mode = "graph") {
+    if (savedBy === "manual" && mode === "graph") {
+      // A user can press Save before the edit debounce fires. Sample exactly
+      // the visible curves before pairing their equations with G-Solv output.
+      window.clearTimeout(exprTimer);
+      window.clearTimeout(resampleTimer);
+      if (!await runSample()) return;
+      if (solutionIndex >= 0) stepExtremum(0);
+      runTable();
+    }
+    const payload = buildPlotHistoryPayload(mode);
     if (!payload) return;
     if (savedBy === "auto") {
       scheduleAutoSave("graphing:graphing", payload);
@@ -1209,6 +1243,7 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, surface = "m
   }
 
   // Wire toolbar buttons
+  byId("card-graph-plot").addEventListener("input", () => { sampleSeq++; });
   for (const btn of angleBtns) {
     btn.addEventListener("click", () => {
       const next = btn.dataset.graphAngle || "rad";
@@ -1269,7 +1304,10 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, surface = "m
     runSample();
   });
 
-  tableUpdateBtn?.addEventListener("click", () => runTable());
+  tableUpdateBtn?.addEventListener("click", async () => {
+    await runTable();
+    if (lastTable && !tableCopyCsvBtn.disabled) await saveCurrentPlot("manual", "table");
+  });
   tableCopyCsvBtn?.addEventListener("click", () => {
     if (!lastTable || !Array.isArray(lastTable.rows)) return;
     const activeCols = tableColumns(lastTable);
@@ -1394,6 +1432,10 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, surface = "m
     canvas.addEventListener("pointercancel", endPointer);
 
     canvas.addEventListener("keydown", (ev) => {
+      if (["ArrowLeft","ArrowRight"].includes(ev.key) && stepExtremum(ev.key === "ArrowLeft" ? -1 : 1)) {
+        ev.preventDefault();
+        return;
+      }
       if (plotType !== "rect" && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) {
         ev.preventDefault();
         const a = parameterMin.valueAsNumber, b = parameterMax.valueAsNumber;
@@ -1448,6 +1490,11 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, surface = "m
   renderTraceReadout();
 
   return {
+    moveCursor(direction) {
+      canvas.focus();
+      if (direction === "OK") { runSample(); return; }
+      canvas.dispatchEvent(new KeyboardEvent("keydown", {key:"Arrow" + direction, bubbles:true, cancelable:true}));
+    },
     onActivated: () => {
       renderCanvas();
       resampleAndTable(false);
@@ -1479,32 +1526,56 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, surface = "m
       resampleAndTable(false);
     },
     restoreEntry: async (entry) => {
-      const inp = entry?.inputs;
+      const snap = entry?.casioState;
+      const inp = snap?.inputs || entry?.inputs;
       if (inp && Array.isArray(inp.functions) && inp.functions.length > 0) {
+        if (exprTimer) window.clearTimeout(exprTimer);
+        if (resampleTimer) window.clearTimeout(resampleTimer);
+        restoreCasioMode(snap?.mode === "table" ? "table" : "graph", snap?.settings);
         plotType = ["polar", "parametric"].includes(inp.plotType) ? inp.plotType : "rect";
         parameterMin.value = inp.parameterMin ?? "0";
         parameterMax.value = inp.parameterMax ?? "6.283185307179586";
-        solveMode = "";
+        solveMode = ["max","min","root","intercept","integral","intersect"].includes(inp.solve?.mode) ? inp.solve.mode : "";
+        solutionIndex = Number.isInteger(inp.solve?.index) ? inp.solve.index : -1;
+        tableStartInput.value = inp.table?.start ?? "-5";
+        tableEndInput.value = inp.table?.end ?? "5";
+        tableStepInput.value = inp.table?.step ?? "1";
+        byId("graphIntegralA").value = inp.solve?.a ?? "0";
+        byId("graphIntegralB").value = inp.solve?.b ?? "1";
         updatePlotControls();
-        slots = inp.functions.slice(0, MAX_FUNCTIONS).map((f, idx) => ({
-          id: String(f.id || "f" + (idx + 1)),
-          colorIdx: typeof f.colorIdx === "number" ? f.colorIdx : idx % 6,
-          expression: String(f.expression || ""),
-          xExpression: String(f.xExpression || "cos(t)"),
-          enabled: f.enabled !== false,
+        const restoreCurves = curves => curves.slice(0, MAX_FUNCTIONS).map((f, idx) => ({
+          id: /^f\d{1,9}$/.test(f?.id) ? f.id : "f" + (idx + 1),
+          colorIdx: Number.isInteger(f?.colorIdx) && f.colorIdx >= 0 ? f.colorIdx % 6 : idx % 6,
+          expression: typeof f?.expression === "string" ? f.expression : "",
+          xExpression: typeof f?.xExpression === "string" ? f.xExpression : "cos(t)",
+          enabled: f?.enabled !== false,
           error: null,
         }));
-        nextSlotId = Math.max(0, ...slots.map((slot) => Number(/^f(\d+)$/.exec(slot.id)?.[1]) || 0)) + 1;
-        if (inp.view && Number.isFinite(inp.view.xMin) && Number.isFinite(inp.view.xMax)) {
-          view = { ...inp.view };
+        curveSets.clear();
+        for (const kind of ["rect","polar","parametric"])
+          if (Array.isArray(inp.otherCurves?.[kind])) curveSets.set(kind, restoreCurves(inp.otherCurves[kind]));
+        slots = restoreCurves(inp.functions);
+        const allSlots = [...slots, ...Array.from(curveSets.values()).flat()];
+        nextSlotId = Math.max(0, ...allSlots.map((slot) => Number(/^f(\d+)$/.exec(slot.id)?.[1]) || 0)) + 1;
+        if (inp.view && ["xMin","xMax","yMin","yMax"].every(k => Number.isFinite(inp.view[k])) &&
+          inp.view.xMin < inp.view.xMax && inp.view.yMin < inp.view.yMax) {
+          const {xMin,xMax,yMin,yMax} = inp.view;
+          view = {xMin,xMax,yMin,yMax};
         }
-        if (inp.angleUnit) angleUnit = inp.angleUnit;
+        if (["deg","rad","grad"].includes(inp.angleUnit)) angleUnit = inp.angleUnit;
         syncAngleButtons();
         syncBoundsInputs();
         renderFunctionList();
+        if (inp.solve?.curve) integralCurve.value = inp.solve.curve;
+        traceActive = inp.trace?.active === true;
+        traceX = Number.isFinite(inp.trace?.x) ? inp.trace.x : 0;
+        traceParameter = Number.isFinite(inp.trace?.parameter) ? inp.trace.parameter : 0;
+        lastTrace = null;
+        renderTraceReadout();
         await resampleAndTable(false);
+        if (solutionIndex >= 0) stepExtremum(0);
       }
-      return "card-graph-plot";
+      return snap?.mode === "table" ? "card-graph-table" : "card-graph-plot";
     },
   };
 }

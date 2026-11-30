@@ -70,18 +70,18 @@ function scienceLabel(text) {
     : el("span", { text });
 }
 
-function scienceComplex(z) {
-  const re = String(z.re),
-    im = String(z.im);
-  if (im === "0") return re;
-  const unit = im.replace(/^-/, "") === "1" ? "" : im.replace(/^-/, "");
+function scienceComplex(z, decimal = String) {
+  const re = String(z.re), im = String(z.im);
+  if (im === "0") return decimal(re);
+  const abs = im.replace(/^-/, "");
+  const unit = abs === "1" ? "" : decimal(abs);
   if (re === "0") return (im.startsWith("-") ? "−" : "") + unit + "i";
-  return re + (im.startsWith("-") ? " − " : " + ") + unit + "i";
+  return decimal(re) + (im.startsWith("-") ? " − " : " + ") + unit + "i";
 }
 
-function scienceAnswer(res) {
+function scienceAnswer(res, decimal, polar) {
   if (Array.isArray(res.roots)) {
-    const roots = res.roots.map((z, i) => "x" + "₁₂₃"[i] + " = " + scienceComplex(z));
+    const roots = res.roots.map((z, i) => "x" + "₁₂₃"[i] + " = " + scienceComplex(z, decimal));
     return {
       text: roots.join("  ·  "),
       node: el(
@@ -91,27 +91,27 @@ function scienceAnswer(res) {
       ),
     };
   }
-  if (res.values) return scienceAnswer({ value: res.values });
+  if (res.values) return scienceAnswer({ value: res.values }, decimal);
   if (Object.hasOwn(res, "re")) {
-    const text = scienceComplex(res);
+    const text = polar ? decimal(polar[0]) + " ∠ " + decimal(polar[1]) : scienceComplex(res, decimal);
     return { text, node: el("span", { text: localizeDigits(text) }) };
   }
   if (Object.hasOwn(res, "sumSquares")) {
-    const items = SCI_STATS.map(([key, label]) => [label, res[key] ?? "—"]);
+    const items = SCI_STATS.map(([key, label]) => [label, res[key] == null ? "—" : decimal(String(res[key]))]);
     const node = el("dl", { className: "book-stats" });
     for (const [label, val] of items)
       node.append(el("dt", { text: label }), el("dd", { text: localizeDigits(String(val)) }));
     return { text: items.map(([k, v]) => k + "=" + v).join(" · "), node };
   }
   if (Array.isArray(res.value)) {
-    const matrix = Array.isArray(res.value[0]) ? res.value : [res.value];
+    const matrix = (Array.isArray(res.value[0]) ? res.value : [res.value]).map(row => row.map(decimal));
     return { text: matrix.map((row) => "[" + row.join(", ") + "]").join(" "), node: textbookMatrix(matrix) };
   }
-  const text = String(res.value);
+  const text = decimal(String(res.value));
   return { text, node: textbookExpression(text) };
 }
 
-export function mountScienceForm(kind, host, { angleUnit, preview, publish, recordHistory, surface }) {
+export function mountScienceForm(kind, host, { angleUnit, complexMode, decimal, preview, publish, recordHistory, surface }) {
   const actions = SCI_OPERATIONS[kind];
   const action = el("select", { id: "sci-" + kind + "-action" });
   for (const [value, label] of actions) {
@@ -151,6 +151,7 @@ export function mountScienceForm(kind, host, { angleUnit, preview, publish, reco
   let currentKey = "";
   let revision = 0;
   let result = null;
+  let polarResult = null;
 
   function readField(name) {
     return (inputs.get(name)?.value || "").trim();
@@ -390,18 +391,19 @@ export function mountScienceForm(kind, host, { angleUnit, preview, publish, reco
     revision++;
     error.textContent = "";
     result = null;
+    polarResult = null;
     preview(kind, expression());
   }
   function show() {
     preview(kind, expression());
-    if (result) publish(kind, scienceAnswer(result));
+    if (result) publish(kind, scienceAnswer(result, decimal, complexMode() === "polar" && polarResult));
   }
   async function calculate(save = true) {
     const ticket = ++revision;
     const expr = expression(),
       values = snapshot(),
       opKey = action.value,
-      sizeKey = size.value;
+      sizeKey = size.value, submittedAngle = angleUnit();
     error.textContent = "";
     try {
       const [name, args] = request();
@@ -409,7 +411,17 @@ export function mountScienceForm(kind, host, { angleUnit, preview, publish, reco
       if (ticket !== revision) return;
       if (response.ok !== "true") throw new Error(t("sci.invalid") + " " + (response.error?.message || ""));
       result = response.result;
-      const answer = scienceAnswer(result);
+      if (Object.hasOwn(result, "re")) {
+        const a = [result.re, result.im];
+        if (a.every(value => value === "0")) polarResult = ["0","0"];
+        else {
+          const polar = await Promise.all(["abs","arg"].map(action =>
+            engineCall("calc.complex", {action, a, angleUnit:submittedAngle})));
+          if (ticket !== revision) return;
+          polarResult = polar.every(r => r.ok === "true") ? polar.map(r => r.result.re) : null;
+        }
+      }
+      const answer = scienceAnswer(result, decimal, complexMode() === "polar" && polarResult);
       publish(kind, answer);
       if (save) {
         await recordHistory({
@@ -417,7 +429,7 @@ export function mountScienceForm(kind, host, { angleUnit, preview, publish, reco
           calculator: "scientific",
           expression: expr,
           result: answer.text,
-          inputs: { workbench: kind, op: opKey, size: sizeKey, fields: values, angleUnit: angleUnit() },
+          inputs: { workbench: kind, op: opKey, size: sizeKey, fields: values, angleUnit: submittedAngle },
           ref: { traceLines: [expr, answer.text] },
           savedBy: "manual",
           surface,
@@ -439,6 +451,8 @@ export function mountScienceForm(kind, host, { angleUnit, preview, publish, reco
   size.addEventListener("change", rebuild);
   rebuild();
   return {
+    hasResult: () => Boolean(result),
+    recalculate: () => calculate(false),
     show,
     clear: () => {
       drafts.clear();

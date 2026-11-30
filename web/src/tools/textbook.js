@@ -122,12 +122,19 @@ export function textbookDecimal(value, mode) {
   if (first === -1) return mode === "FIX" ? "0.000000" : "0 × 10^0";
   const shift = whole.length + Number(exp);
   const significant = digits.slice(first).replace(/0+$/, "");
+  const exponent = shift - first - 1;
+  if (mode === "ENG") {
+    const power = Math.floor(exponent / 3) * 3;
+    const point = exponent - power + 1;
+    const mantissa = significant.padEnd(point, "0");
+    return sign + mantissa.slice(0, point) + (mantissa.length > point ? "." + mantissa.slice(point) : "") + " × 10^" + power;
+  }
   const scientific =
     sign +
     significant[0] +
     (significant.length > 1 ? "." + significant.slice(1) : "") +
     " × 10^" +
-    (shift - first - 1);
+    exponent;
   if (mode === "SCI" || shift > 80) return scientific;
   if (shift < -6) return "0.000000";
   const padded = (shift <= 0 ? "0".repeat(1 - shift) : "") + digits;
@@ -138,4 +145,15 @@ export function textbookDecimal(value, mode) {
   if (round[0] > "5" || (round[0] === "5" && (/[1-9]/.test(round.slice(1)) || units % 2n !== 0n))) units++;
   const out = String(units).padStart(7, "0");
   return (units === 0n ? "" : sign) + out.slice(0, -6) + "." + out.slice(-6);
+}
+
+// An exact engine fraction can be divided into a signed whole part and a proper remainder.
+export function textbookMixed(exact) {
+  const fraction = /^(-?)(\d+)\/(\d+)$/.exec(exact || "");
+  if (!fraction) return null;
+  const [, sign, numerator, denominator] = fraction;
+  const n = BigInt(numerator), d = BigInt(denominator);
+  if (d === 0n || n < d) return exact;
+  const rest = n % d;
+  return sign + String(n / d) + (rest ? " " + rest + "/" + d : "");
 }

@@ -53,11 +53,13 @@
   <!-- Compact Mini Pop-Out Header (visible only in Mini mode) -->
   <div class="mini-header-bar" id="miniHeaderBar">
     <div class="tool-tabs" role="tablist" aria-label="Mini calculator mode">
-      <button class="tool-tab active" id="miniTabStandardBtn" type="button" role="tab" aria-selected="true" data-i18n="tool.standard">Standard</button>
-      <button class="tool-tab" id="miniTabScientificBtn" type="button" role="tab" aria-selected="false" data-i18n="tool.scientific">Scientific</button>
+      <button class="tool-tab active" id="miniTabStandardBtn" type="button" role="tab" aria-selected="true" data-i18n="mini.basic">Basic</button>
+      <button class="tool-tab" id="miniTabScientificBtn" type="button" role="tab" aria-selected="false">Casio fx-CG100</button>
     </div>
     <div class="mini-header-actions">
+      <button class="utility-btn" id="miniNewBtn" type="button" data-i18n="mini.new">+ New Mini</button>
       <button class="utility-btn mini-pin-btn" id="miniPinBtn" type="button" aria-pressed="true" data-i18n="action.keepOnTop">Pin on top</button>
+      <button class="utility-btn" id="miniHistoryBtn" type="button" data-i18n="label.history">History</button>
       <button class="utility-btn" id="miniFullAppBtn" type="button" data-i18n="action.fullApp">Full App ↗</button>
     </div>
   </div>
@@ -69,6 +71,7 @@
   </section>
 
   <main id="mainWorkspace">
+    <div id="miniLaunchStatus" class="settings-status hidden" role="status" aria-live="polite"></div>
     <div class="store-safety-banner hidden" id="storeSafetyBanner" role="alert"></div>
     <nav class="quick-nav" id="quickNav" aria-label="Jump to calculator"></nav>
 
@@ -1666,7 +1669,7 @@
 </div>
 
 <!-- ===================================================================== -->
-<!-- ABOUT MODAL (ZERO EXTERNAL URLS)                                      -->
+<!-- ABOUT MODAL                                                           -->
 <!-- ===================================================================== -->
 <div class="modal-backdrop hidden" id="aboutModal" role="dialog" aria-modal="true" aria-labelledby="aboutModalTitle">
   <div class="modal-card">
@@ -1675,11 +1678,21 @@
       <button class="modal-close-x" id="closeAboutXBtn" type="button" aria-label="Close About dialog">[ × ]</button>
     </div>
     <div class="about-identity">
-      <div class="about-icon-badge" aria-hidden="true">±%</div>
+      <img class="about-icon-badge" src="./icons/128x128.png" width="48" height="48" alt="">
       <div>
         <div class="about-app-name" data-i18n="app.title">Portable Calculator Tool</div>
-        <div class="about-version-pill" id="aboutVersionPill">v1.6.0 · Local Rust / WASM</div>
+        <div class="about-version-pill" id="aboutVersionPill">v1.6.0</div>
       </div>
+    </div>
+    <div class="about-box">
+      <div class="about-box-title" data-i18n="modal.about.engines">Calculation engines</div>
+      <div class="credits-row math-ltr" id="aboutEngines"></div>
+    </div>
+    <div class="about-box about-links">
+      <div><a id="aboutWebApp" href="https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/" target="_blank" rel="noopener noreferrer" data-i18n="modal.about.webApp">Live web app</a>
+        <button class="utility-btn" type="button" data-copy-link="aboutWebApp" data-i18n="action.copy">Copy</button></div>
+      <div><a id="aboutRepository" href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY" target="_blank" rel="noopener noreferrer" data-i18n="modal.about.repository">GitHub repository</a>
+        <button class="utility-btn" type="button" data-copy-link="aboutRepository" data-i18n="action.copy">Copy</button></div>
     </div>
     <div class="about-box">
       <div class="about-box-title" data-i18n="modal.about.credits">CREDITS</div>
@@ -1865,6 +1878,13 @@
       <div class="settings-status hidden" id="settingsImportStatus" role="status" aria-live="polite"></div>
     </div>
 
+    <div class="about-box settings-field">
+      <label class="settings-label" for="settingsMiniModeSelect" data-i18n="mini.defaultMode">Mini default mode</label>
+      <select class="history-filter" id="settingsMiniModeSelect">
+        <option value="standard" data-i18n="mini.basic">Basic</option>
+        <option value="scientific" data-i18n="mini.advanced">Advanced · Casio fx-CG100</option>
+      </select>
+    </div>
     <div class="about-box desktop-appkey-box hidden" id="desktopAppKeyBox">
       <div class="about-box-title" data-i18n="modal.settings.desktop">DESKTOP &amp; CALCULATOR KEY</div>
       <label class="settings-toggle-row" for="appKey18Checkbox">

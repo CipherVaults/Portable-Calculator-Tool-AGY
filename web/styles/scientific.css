@@ -49,6 +49,40 @@
 .sci-display-body {
   padding: 0.6rem 0.85rem;
 }
+.sci-controls {
+  border-block-start: 1px solid var(--border-default);
+  padding: 0.35rem 0.55rem;
+}
+.sci-control-row,
+.sci-catalog-items {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.sci-cursor-pad {
+  display: inline-flex;
+  margin-inline-start: auto;
+  gap: 0.1rem;
+}
+.sci-controls .mode-btn {
+  font-size: var(--text-xs);
+  min-inline-size: 2em;
+}
+.sci-drawer:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  align-items: start;
+  gap: 0.4rem 0.8rem;
+  margin-block-start: 0.5rem;
+}
+.sci-drawer summary {
+  color: var(--text-label);
+  cursor: pointer;
+}
+.sci-catalog-items {
+  padding-block: 0.3rem;
+}
 .sci-display-body .sci-expr-row {
   margin: 0.45rem 0 0;
 }
