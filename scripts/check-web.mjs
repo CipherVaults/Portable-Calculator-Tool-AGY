@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const WEB_SRC = join(ROOT, "web");
@@ -334,11 +335,40 @@ if (!existsSync(OUT_SINGLE)) {
   }
 }
 
+// Pre-paint must apply only its own allowlisted values, never inherited object keys.
+{
+  const prepaintSrc = readFileSync(join(WEB_SRC, "src", "prepaint.js"), "utf8");
+  const cases = [
+    ["?theme=daylight&lang=AR", "daylight", "ar"],
+    ["?theme=constructor&lang=__proto__", "terminal", "en"],
+    ["?theme=__proto__&lang=constructor", "terminal", "en"],
+  ];
+  for (const [search, theme, lang] of cases) {
+    const attrs = {};
+    const context = vm.createContext({
+      URLSearchParams,
+      window: {
+        location: { search },
+        localStorage: { getItem: () => null },
+        matchMedia: () => ({ matches: false }),
+      },
+      document: {
+        documentElement: { setAttribute: (k, v) => { attrs[k] = String(v); } },
+        querySelector: () => null,
+      },
+    });
+    vm.runInContext(prepaintSrc, context);
+    if (attrs["data-theme"] !== theme || attrs.lang !== lang) {
+      errors.push(`web/src/prepaint.js: ${search} produced ${JSON.stringify(attrs)}, expected theme=${theme} lang=${lang}`);
+    }
+  }
+}
+
 if (errors.length > 0) {
   for (const e of errors) console.error(`check-web FAIL: ${e}`);
   process.exit(1);
 }
 
 console.log(
-  `check-web OK: ${jsFiles.length} JS + ${cssFiles.length} CSS files clean (0 DOM sinks, 0 .style writes, 0 @keyframes, role-token & logical CSS verified, ${contrastChecked} WCAG AA >= 4.5:1 token pairs verified across 3 themes [${themeSummaries.join(", ")}], SHA-256 CSP, two About links and zero external resources verified on served + single-file outputs).`
+  `check-web OK: ${jsFiles.length} JS + ${cssFiles.length} CSS files clean (0 DOM sinks, 0 .style writes, 0 @keyframes, role-token & logical CSS verified, ${contrastChecked} WCAG AA >= 4.5:1 token pairs verified across 3 themes [${themeSummaries.join(", ")}], SHA-256 CSP, own-key pre-paint allowlists, two About links and zero external resources verified on served + single-file outputs).`
 );

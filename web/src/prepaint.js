@@ -26,14 +26,19 @@
     retro: { color: "#C0C0C0", scheme: "light" },
   };
 
-  function normTheme(raw) {
+  // Own keys only, so inherited names such as "constructor" never reach the attributes.
+  function lookup(table, raw) {
     if (!raw || typeof raw !== "string") return null;
-    return THEMES[raw.trim().toLowerCase()] || null;
+    var key = raw.trim().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : null;
+  }
+
+  function normTheme(raw) {
+    return lookup(THEMES, raw);
   }
 
   function normLang(raw) {
-    if (!raw || typeof raw !== "string") return null;
-    return LANGS[raw.trim().toLowerCase()] || null;
+    return lookup(LANGS, raw);
   }
 
   var qTheme = null;

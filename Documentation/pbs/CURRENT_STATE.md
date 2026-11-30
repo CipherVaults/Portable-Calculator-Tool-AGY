@@ -6,7 +6,7 @@
 
 ## v1.6.0 candidate on dev · 30 November 2026
 
-Release baseline `85b36adafd19da0eb9a3af8128ebc90371adc2be`. The owner authorized Pass 2 from `7203f80d4b20f7248fec44c9a4075a7ba8ffa215` on `dev`. Product changes are at `f5d1b80` and their QA harness at `560eb98`. Independent audit and coordinator acceptance are pending.
+Release baseline `85b36adafd19da0eb9a3af8128ebc90371adc2be`. The owner authorized Pass 2 from `7203f80d4b20f7248fec44c9a4075a7ba8ffa215` on `dev`. Product changes are at `f5d1b80` and their QA harness at `560eb98`. The independent security and hygiene audit of `fb5d643` found zero open security findings. One pre-existing hygiene defect in the pre-paint allowlist was fixed with a regression check. See [the dossier](SECURITY_HARDENING_DOSSIER.md#6-v160-independent-security--hygiene-audit-30-november-2026) and [E-08](EXECUTION_AND_CODING_LEDGER.md#e-08--v160-independent-audit). The owner authorized promotion to `main` and the `v1.6.0` tag on 30 November 2026.
 
 | Component | Candidate state |
 |---|---|
@@ -15,7 +15,8 @@ Release baseline `85b36adafd19da0eb9a3af8128ebc90371adc2be`. The owner authorize
 | Scientific | Six soft keys cover seven editable history sub-modes. FORMAT includes mixed fractions and engineering notation. Catalog, Tools, cursor controls and EXE work in Main and Advanced Mini. Legacy graph routes remain supported. |
 | History performance | At 2,200 rows and 4× CPU throttling the final five-record median was 36.6 ms and the maximum was 40.0 ms. The separate click-to-observed-count median was 66.0 ms. |
 | Engines | The unified API has 43 operations. Existing engine version numbers stay decoupled from the 1.6.0 app crates. Numerical calculus, probability and graphing use deterministic binary64. Algebra and the Run-Mat decimal evaluator use 34 significant digits. |
-| Evidence and next review | The command results and capture locations are in [the execution ledger](EXECUTION_AND_CODING_LEDGER.md). Review ownership is in [Continuation State](CONTINUATION_STATE.md). |
+| Security audit | Zero open security findings across 172 changed files. Fixed FI-16: pre-paint now ignores inherited object names such as `constructor`. `check-web` executes the script to enforce this. |
+| Evidence and next step | The command results and capture locations are in [the execution ledger](EXECUTION_AND_CODING_LEDGER.md). Release promotion is in [Continuation State](CONTINUATION_STATE.md). |
 
 ## Historical v1.5.0 checkpoint
 

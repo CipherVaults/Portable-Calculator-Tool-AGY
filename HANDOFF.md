@@ -7,6 +7,10 @@
 
 **Candidate** · v1.6.0, 30 November 2026
 
+## Independent audit complete · release promotion
+
+Claude CLI Opus 5.5 audited `fb5d643` (172 changed files since `85b36ad`) and found zero open security findings. It fixed one pre-existing hygiene defect: the pre-paint script ignores inherited object names (FI-16), enforced by `check-web`. All local gates and the dual-OS CI passed. The owner authorized promotion through PR #7 to `main`, the `v1.6.0` tag, the release and Pages. See [the dossier](Documentation/pbs/SECURITY_HARDENING_DOSSIER.md#6-v160-independent-security--hygiene-audit-30-november-2026), [E-08](Documentation/pbs/EXECUTION_AND_CODING_LEDGER.md#e-08--v160-independent-audit) and [Continuation State](Documentation/pbs/CONTINUATION_STATE.md).
+
 ## Pass 2 handoff to Claude CLI and the coordinator
 
 The owner authorized Pass 2 from `7203f80`. Product revision `f5d1b80` adds up to 50 Mini slots, a saved Basic/Casio preference, editable Casio history and the FORMAT, Catalog and Tools controls. QA revision `560eb98` exercises the shared history, native lifecycle and locale paths. The local 2,200-row record median was 36.6 ms at 4× CPU throttling. The separate click-to-observed-count median was 66.0 ms.

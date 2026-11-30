@@ -1,7 +1,7 @@
 # Security Hardening Dossier — Portable Calculator Tool (Antigravity Edition)
 
 **Last updated:** 2026-11-30
-**Scope:** M0 and M1 hardening controls, with the v1.6.0 desktop window, IPC and shared-history controls below.
+**Scope:** M0 and M1 hardening controls, the v1.6.0 desktop window, IPC and shared-history controls below, and the v1.6.0 independent audit (§6).
 
 ## 1. Memory Safety & `unsafe` Containment
 
@@ -45,3 +45,16 @@
 - **SHA-Pinned CI:** `.github/workflows/ci.yml` pins every GitHub Action to an exact 40-char commit SHA, sets `persist-credentials: false`, and scopes top-level `permissions: { contents: read }`.
 - **Workflow-Free `main`:** `main` contains zero `.github/workflows/` until an explicitly authorized release promotion.
 - **Unicode / Trojan-Source Defense:** `scripts/check-unicode.mjs` blocks BOM, zero-width, and bidi override/isolate control characters across all tracked source files (FI-11).
+
+## 6. v1.6.0 Independent Security & Hygiene Audit (30 November 2026)
+
+Claude CLI Opus 5.5 reviewed all 172 files changed from `origin/main` `85b36ad` to `dev` `fb5d643`. **Verdict: zero open security findings.** One pre-existing hygiene defect was fixed (FI-16).
+
+| Area | Result |
+|---|---|
+| Rust safety | `#![forbid(unsafe_code)]` on calc-num, calc-core, units-core, graph-core, date-core, percent-core, pcalc-api, pcalc-store and src-tauri. pcalc-wasm keeps `deny` with the four ABI exports. No new panicking calls in non-test engine code. graph-core uses `libm` for every transcendental. calc-core uses its own 34-digit `Dec` functions with no floats. |
+| New engine operations | Six new closed ops (`calc.calculus`, `calc.complex`, `calc.equation`, `calc.matrix`, `calc.vector`, `calc.stats`), 43 in total, all under the 64 KiB pre-parse cap with `deny_unknown_fields`. Work is bounded: matrices and linear systems 2–3, polynomials of degree 2–3, Σ at most 10,000 terms, adaptive integration at most 16,384 evaluations at depth 20, roots at most 96 steps, statistics 1–4,096 values, binomial n ≤ 10,000, integer powers by squaring. |
+| Desktop | Capability windows are exactly `main`, `mini` and `mini-*`, with `permissions: []`. The CSP is unchanged with `connect-src 'none'`. Mini labels come from a 50-entry array guarded by a mutex that counts in-flight windows, so the cap cannot be bypassed. Window commands are `async fn`. Theme, language and view reach the Mini URL only through closed `match` allowlists. The slot is an integer. `close_mini_window` closes only its own `mini-*` window. `open_project_link` maps two fixed IDs to fixed HTTPS URLs. The `ipc.js` shim matches Tauri 2.13's own postMessage fallback: the invoke key stays in a closure, and `defineProperty` is non-writable. |
+| Web | No HTML sinks, `eval`, `Function`, `.style` writes, `@keyframes`, `fetch` outside the same-origin engine worker, or `Intl`. Only the two About anchors are external URLs. URL parameters pass through allowlists. Web Mini slots are serialized by Web Locks with a cap of 50. Restored Casio snapshots assign only allowlisted op names and string `.value`s. |
+| Stored and imported history | Each imported row passes Rust `history.validate_entry` (closed mode and settings enums, version 1, at most 48 KiB serialized, `deny_unknown_fields`). IndexedDB rows are rechecked structurally. A future `casioState.version` makes the store read-only and never backed up or cleared. The 6 MiB note guard and CSV formula defense passed `safety-eval`. |
+| Supply chain and hygiene | All 35 `uses:` across ci, pages and release are pinned to 40-character SHAs. All 7 checkouts set `persist-credentials: false`. Write scopes are job-level only (`contents: write` to publish, `pages`/`id-token` to deploy). No invisible or bidi characters. The 84 v1.6.0 screenshots have no PNG text or EXIF chunks, and the diff contains no local paths or emails. The icons decode: a 1024² master, 19 native files and PWA 192/512. |

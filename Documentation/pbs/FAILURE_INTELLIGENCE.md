@@ -19,4 +19,6 @@ Pass 1 measured a 55.3 ms History record median under 4× CPU throttling. The re
 
 ## Local Incidents (This Repository)
 
-- None recorded yet.
+| ID | Failure Pattern | Root Cause | Control | Verification Proof |
+|---|---|---|---|---|
+| **FI-16** | A URL value matching an inherited object name escapes an allowlist | Since v1.5.0, `web/src/prepaint.js` used `TABLE[key] \|\| null` on plain objects. `?theme=constructor&lang=__proto__` wrote the `Object` function source and `[object Object]` into `data-theme` and `lang` before `main.js` corrected them. This was not a script sink and could not run code. Found in the v1.6.0 independent audit. | Pre-paint uses own-property lookups only. Allowlists elsewhere keyed by untrusted input use `Set`, `Map` or `includes`. | `node scripts/check-web.mjs` runs `prepaint.js` in a Node `vm` sandbox with inherited names and fails on any value outside the allowlist. The check failed on the prior file and passes on the fix. |

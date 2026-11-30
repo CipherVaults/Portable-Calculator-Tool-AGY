@@ -179,3 +179,29 @@ All [41 original PNGs](../qa/v1.6.0/) matched the local capture files by SHA-256
 **QA corrections.** Running multiple consumers while the native oracle bridge was being relinked initially hit a Windows binary lock. The final oracle runs used the rebuilt bridge. An older CDP driver could hang when a popup closed before replying. The final driver handles that disconnect and independently checks that the target disappeared. Two interrupted runs left temporary test profiles outside the checkout. Their processes exited. The Windows capture harness now closes the Mini HWNDs before Main and waits for each to disappear. A contrast probe found a brief low-contrast frame during a tab color transition in Daylight. Tab selection now changes its colors immediately.
 
 The [43 archived Pass 2 PNGs](../qa/v1.6.0/pass-2/) matched the capture output by SHA-256 and decoded successfully. Claude CLI owns the independent audit. Coordinator acceptance and release promotion are outstanding.
+
+## E-08 · v1.6.0 independent audit
+
+30 November 2026. Claude CLI Opus 5.5 audited `dev` at `fb5d643563ad6be7b3e25ae8462f3a437e858afd` against `origin/main` `85b36adafd19da0eb9a3af8128ebc90371adc2be`, covering 172 files and 6 commits. **Verdict: zero open security findings.** The controls reviewed are in [Security Hardening Dossier §6](SECURITY_HARDENING_DOSSIER.md#6-v160-independent-security--hygiene-audit-30-november-2026). The CI run `46481437517` on `fb5d643` passed on Ubuntu and Windows.
+
+**Fix FI-16.** `web/src/prepaint.js` resolved URL and storage values with `TABLE[key] || null`. `?theme=constructor&lang=__proto__` therefore wrote the `Object` function source and `[object Object]` into `data-theme` and `lang` until `main.js` replaced them. The behavior dates from v1.5.0, was not a script sink and could not run code. Lookups are now own-property only. `scripts/check-web.mjs` executes the script in a Node `vm` sandbox with inherited names. It failed on the prior file and passes on the fix. [Failure record](FAILURE_INTELLIGENCE.md)
+
+**Housekeeping.** The interrupted QA runs had left browser profiles in the Windows user temp directory. 68 project-generated directories (`pcalc-cdp-*`, `pcalc-boot-*`, `pcalc-dl-*` and `pcalc-exe-qa-*`, 934 MB) were removed after confirming that no process used them. Audit scratch files stayed outside the checkout.
+
+Run 1 executed the 19 gates on the unmodified `fb5d643` tree and all passed. Run 2 below repeated them on the final tree with the fix, then added the full browser safety evaluation and the native capture suite.
+
+| Local gate (run 2, final tree) | Result |
+|---|---|
+| `cargo fmt --all -- --check`, native and wasm32 `cargo clippy ... -D warnings` | Passed. |
+| `cargo test --workspace --locked` | 180 passed, 0 failed. |
+| `cargo run -p date-core --example gen_golden --locked -- --check` | 13,965 cases and 22,063,565 bytes matched. |
+| `node scripts/build-wasm.mjs --check-twice` | Byte-identical. 1,110,693 bytes, SHA-256 `d7e7507f218f509055d32293ce2b72522d31244206acd9c3e121298a9a48b2b8`. |
+| `node scripts/build-web.mjs`, `check-web.mjs`, `check-i18n.mjs` | 54 assets, cache `pcalc-ccb20092e446`, 2,566,192-byte standalone HTML. CSP hashes valid on both outputs, 291 contrast pairs, pre-paint allowlist check passed. 12 locales with 526 keys, 0 `fetch()`, 0 `Intl`. |
+| `node scripts/check-wasm.mjs` | 24,691 goldens × 3 time zones, 275,000 seeded requests, 28 cap pairs, 6 malformed inputs and 8 float round-trips, all byte-identical. |
+| `check-calc-oracle.py`, `check-prog-units-oracle.mjs`, `check-graph-oracle.mjs`, `check-casio-oracle.mjs` | 729 decimal, 423 Programmer, 524 unit, 68 graph and 550 Casio checks passed. |
+| `node scripts/safety-eval.mjs --ci` and full `node scripts/safety-eval.mjs` | Passed. At 2,200 rows under 4× CPU throttling the record median was 34.5 ms and the maximum 43.3 ms. |
+| `node scripts/browser-boot.mjs` | Passed, including zero-flash pre-paint, strict desktop CSP, multi-Mini and slot reuse. |
+| `powershell -ExecutionPolicy Bypass -File scripts/desktop-visual-qa.ps1` | Release build, `SMOKE_TEST_OK ... app=1.6.0 ... i18n=clean`, 13 native captures in `target/visual-qa`. Executable SHA-256 `a71ec3a329d313a7ae1b44c35236e3f497b4ca22cc2e451da6d59ae72dfa143f`. |
+| `check-unsafe.mjs`, `check-unicode.mjs`, `check-versions.mjs` | Passed. App 1.6.0, six engine versions unchanged. |
+
+The owner authorized promotion through PR #7 to `main`, the `v1.6.0` tag, the release and Pages.

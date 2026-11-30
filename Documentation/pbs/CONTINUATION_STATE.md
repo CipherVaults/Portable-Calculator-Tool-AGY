@@ -1,12 +1,12 @@
 # Continuation State — Portable Calculator Tool (Antigravity Edition)
 
 **Last updated:** 2026-11-30
-**Active handoff** · v1.6.0 development candidate on `dev`.
+**Active handoff** · v1.6.0 release promotion.
 
-1. Claude CLI Opus 5.5 High takes the independent security and hygiene audit on the pushed `dev` revision. Compare the full SHA with `git ls-remote origin dev`, inspect the diff from `7203f80`, and check the Windows and Ubuntu CI jobs for that revision. [Pass 2 execution record](EXECUTION_AND_CODING_LEDGER.md#e-07--v160-pass-2)
-2. Review the [43 Pass 2 screenshots](../qa/v1.6.0/pass-2/). The Windows Advanced Mini and About captures show the native title bars, complete version list and runtime. The other scenes include Countdown, all six tools, the three themes and Arabic RTL.
-3. For interactive review, choose Advanced in Settings and open Mini with Ctrl+Shift+M. Evaluate a fraction, open another Mini and use its History to edit the expression. Exercise FORMAT, switch to a matrix or graph, change its inputs, and restore the original saved entry. Check pinning, Ctrl+W and reuse of a closed slot. The optional physical Windows AppKey 18 was not rebound or pressed during automated QA.
-4. The coordinator records acceptance after the audit and decides promotion through a PR to `main`.
+1. **Done.** Claude CLI Opus 5.5 completed the independent security and hygiene audit of `fb5d643`: zero open security findings, FI-16 fixed, all local gates and dual-OS CI green. [Audit record](EXECUTION_AND_CODING_LEDGER.md#e-08--v160-independent-audit)
+2. **Next, owner-authorized on 30 November 2026.** Open PR #7 from `dev` to `main` and merge it with a merge commit. Fast-forward `dev` to the merged `main`, tag `v1.6.0` on that commit, and verify `refs/heads/main`, `refs/heads/dev` and `refs/tags/v1.6.0` with `git ls-remote`.
+3. Watch `release.yml` on the tag (8 assets including `SHA256SUMS.txt`) and `pages.yml` on `main` until both succeed. Then replace the generated release notes with the user-facing v1.6.0 notes.
+4. Optional manual check that remains: the physical Windows AppKey 18 was not rebound or pressed during automated QA.
 
 ## Do Not Repeat (Inherited & Local Guardrails)
 
