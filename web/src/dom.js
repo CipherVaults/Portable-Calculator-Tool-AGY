@@ -3,6 +3,8 @@
  * Zero innerHTML, outerHTML, insertAdjacentHTML, document.write, or .style writes.
  */
 
+import { localizeDigits } from "./i18n.js";
+
 export function byId(id) {
   return document.getElementById(id);
 }
@@ -65,12 +67,12 @@ export function renderInlineResult(container, primaryText, subLines = [], warnin
   const nodes = [
     el("div", { className: "result-primary" }, [
       el("span", { className: "result-prefix", text: "=", attrs: { "aria-hidden": "true" } }),
-      el("span", { className: "result-value num-ltr", text: primaryText }),
+      el("span", { className: "result-value num-ltr", text: localizeDigits(primaryText) }),
     ]),
   ];
   for (const line of subLines) {
     if (line) {
-      nodes.push(el("span", { className: "result-sub num-ltr", text: line }));
+      nodes.push(el("span", { className: "result-sub num-ltr", text: localizeDigits(line) }));
     }
   }
   if (warningText) {
@@ -99,7 +101,7 @@ export function renderSingleLiveResult(node, text) {
   if (!node) return;
   node.replaceChildren(
     el("span", { className: "live-result-arrow", text: "→", attrs: { "aria-hidden": "true" } }),
-    el("span", { className: "num-ltr", text: text || "—" })
+    el("span", { className: "num-ltr", text: text ? localizeDigits(text) : "—" })
   );
 }
 

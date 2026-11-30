@@ -1,9 +1,11 @@
-/* Portable Calculator Tool — Role-Based Design Tokens (Dark Terminal Skin)
+/* Portable Calculator Tool — Role-Based Design Tokens (3 Complete WCAG AA Themes)
+ * Themes: Terminal (default obsidian dark) · Daylight (warm archival paper) · Retro (Win95/98 + XP-nod)
  * All raw color values live exclusively in this file.
- * Every foreground/background pair meets WCAG AA (>= 4.5:1).
+ * Every foreground/background pair meets WCAG AA (>= 4.5:1) across all 3 themes.
  */
 
-:root {
+:root,
+:root[data-theme="terminal"] {
   color-scheme: dark;
 
   /* Surfaces */
@@ -17,7 +19,7 @@
   --bg-key-op: #131620;
   --bg-backdrop: rgba(8, 9, 12, 0.80);
 
-  /* Text (all >= 4.5:1 against both --bg-canvas and --bg-surface) */
+  /* Text (all >= 4.5:1 against --bg-canvas, --bg-surface, --bg-well, --bg-weekend) */
   --text-primary: #eef2ff;
   --text-body: #e2e4e8;
   --text-secondary: #cbd5e6;
@@ -38,7 +40,7 @@
   --accent-danger: #f08a8a;
   --accent-danger-tint: rgba(240, 138, 138, 0.12);
 
-  /* 8 WCAG AA-Safe Named Marks (each >= 4.5:1 on all dark surfaces) */
+  /* 8 WCAG AA-Safe Named Marks (each >= 4.5:1 on all surfaces) */
   --mark-star: #E9A715;
   --mark-milestone: #6FC8F2;
   --mark-deadline: #F28B82;
@@ -48,7 +50,7 @@
   --mark-urgent: #FF8A9E;
   --mark-general: #B6C2D9;
 
-  /* 6 WCAG AA-Safe Graphing Curve Colors (each >= 4.5:1 on all dark surfaces) */
+  /* 6 WCAG AA-Safe Graphing Curve Colors (each >= 4.5:1 on all surfaces) */
   --graph-curve-1: #E9A715;
   --graph-curve-2: #6FC8F2;
   --graph-curve-3: #94C59A;
@@ -66,11 +68,16 @@
   --border-input: #2d313c;
   --border-strong: #3a3f4c;
 
-  /* Shadows */
+  /* Shadows & Theme Chrome (bevels are none in Terminal — zero visual change) */
   --shadow-modal: 0 20px 50px rgba(0, 0, 0, 0.65);
+  --bevel-raised: none;
+  --bevel-sunken: none;
+  --bevel-pressed: none;
+  --picker-filter: invert(0.75) sepia(1) saturate(4) hue-rotate(5deg);
 
   /* Typography */
   --font-mono: 'SF Mono', 'Fira Code', 'Cascadia Code', 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --font-ui: var(--font-mono);
   --text-xs: 0.68rem;
   --text-sm: 0.74rem;
   --text-base: 0.82rem;
@@ -94,6 +101,166 @@
 
   /* Deterministic micro-transitions (zero @keyframes) */
   --transition: 0.1s ease;
+}
+
+/* ========================================================================= */
+/* DAYLIGHT THEME — Warm Archival Paper Palette (WCAG AA >= 5.0:1)           */
+/* ========================================================================= */
+:root[data-theme="daylight"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --bg-canvas: #F4F1EA;
+  --bg-surface: #FBF9F4;
+  --bg-surface-hover: #EFECE3;
+  --bg-well: #FFFDF8;
+  --bg-weekend: #ECE7DC;
+  --bg-key: #F2EEE5;
+  --bg-key-hover: #E7E1D4;
+  --bg-key-op: #E9E4D8;
+  --bg-backdrop: rgba(28, 27, 24, 0.55);
+
+  /* Text (all >= 5.0:1 against --bg-canvas, --bg-surface, --bg-well, --bg-weekend) */
+  --text-primary: #1C1B18;
+  --text-body: #252420;
+  --text-secondary: #37352F;
+  --text-label: #46433B;
+  --text-muted: #524E45;
+  --text-subtle: #5B574D;
+  --text-on-accent: #FFFDF8;
+
+  /* Accents (rich archival deep gold, forest emerald, deep crimson) */
+  --accent-gold: #825800;
+  --accent-green: #1D633A;
+  --accent-gold-tint: rgba(130, 88, 0, 0.11);
+  --accent-gold-tint-strong: rgba(130, 88, 0, 0.18);
+  --accent-gold-border: rgba(130, 88, 0, 0.45);
+  --accent-green-tint: rgba(29, 99, 58, 0.12);
+  --accent-green-tint-soft: rgba(29, 99, 58, 0.07);
+  --accent-green-border: rgba(29, 99, 58, 0.42);
+  --accent-danger: #A62626;
+  --accent-danger-tint: rgba(166, 38, 38, 0.10);
+
+  /* 8 WCAG AA-Safe Named Marks (each >= 5.0:1 on all archival paper surfaces) */
+  --mark-star: #825800;
+  --mark-milestone: #0F5C85;
+  --mark-deadline: #A62626;
+  --mark-event: #1D633A;
+  --mark-work: #5C359C;
+  --mark-personal: #9A4808;
+  --mark-urgent: #A81E4C;
+  --mark-general: #475060;
+
+  /* 6 WCAG AA-Safe Graphing Curve Colors (each >= 5.0:1 on all archival paper surfaces) */
+  --graph-curve-1: #825800;
+  --graph-curve-2: #0F5C85;
+  --graph-curve-3: #1D633A;
+  --graph-curve-4: #5C359C;
+  --graph-curve-5: #A81E4C;
+  --graph-curve-6: #9A4808;
+  --graph-grid-minor: #EDE8DC;
+  --graph-grid-major: #D7D0C0;
+  --graph-axis: #5B574D;
+  --graph-crosshair: #1C1B18;
+
+  /* Borders */
+  --border-subtle: #E2DDD1;
+  --border-default: #CEC7B8;
+  --border-input: #B9B09E;
+  --border-strong: #9C927E;
+
+  /* Shadows & Chrome */
+  --shadow-modal: 0 18px 42px rgba(28, 27, 24, 0.22);
+  --bevel-raised: 0 1px 2px rgba(28, 27, 24, 0.06);
+  --bevel-sunken: inset 0 1px 2px rgba(28, 27, 24, 0.06);
+  --bevel-pressed: inset 0 1px 2px rgba(28, 27, 24, 0.12);
+  --picker-filter: none;
+
+  --font-ui: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, 'Noto Sans', sans-serif;
+}
+
+/* ========================================================================= */
+/* RETRO THEME — Win95/98 + XP-Nod Classic Desktop (WCAG AA >= 5.0:1)        */
+/* Raised/sunken 3D bevels strictly via box-shadow (zero border-layout shift)*/
+/* ========================================================================= */
+:root[data-theme="retro"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --bg-canvas: #C0C0C0;
+  --bg-surface: #D4D0C8;
+  --bg-surface-hover: #DFDCD4;
+  --bg-well: #FFFFFF;
+  --bg-weekend: #CBC7BE;
+  --bg-key: #D4D0C8;
+  --bg-key-hover: #E0DDD5;
+  --bg-key-op: #C8C4BC;
+  --bg-backdrop: rgba(10, 36, 106, 0.42);
+
+  /* Text (all >= 5.0:1 against --bg-canvas #C0C0C0, --bg-surface, --bg-well, --bg-weekend) */
+  --text-primary: #000000;
+  --text-body: #111111;
+  --text-secondary: #1E1E1E;
+  --text-label: #262626;
+  --text-muted: #333333;
+  --text-subtle: #3B3B3B;
+  --text-on-accent: #FFFFFF;
+
+  /* Accents (classic titlebar navy #0A246A, deep forest green, classic dark red) */
+  --accent-gold: #0A246A;
+  --accent-green: #005428;
+  --accent-gold-tint: rgba(10, 36, 106, 0.12);
+  --accent-gold-tint-strong: rgba(10, 36, 106, 0.20);
+  --accent-gold-border: rgba(10, 36, 106, 0.55);
+  --accent-green-tint: rgba(0, 84, 40, 0.14);
+  --accent-green-tint-soft: rgba(0, 84, 40, 0.08);
+  --accent-green-border: rgba(0, 84, 40, 0.50);
+  --accent-danger: #8B0000;
+  --accent-danger-tint: rgba(139, 0, 0, 0.10);
+
+  /* 8 WCAG AA-Safe Named Marks (each >= 5.0:1 on all retro surfaces incl. #C0C0C0) */
+  --mark-star: #0A246A;
+  --mark-milestone: #004B75;
+  --mark-deadline: #8B0000;
+  --mark-event: #005428;
+  --mark-work: #4B0082;
+  --mark-personal: #733600;
+  --mark-urgent: #800040;
+  --mark-general: #333333;
+
+  /* 6 WCAG AA-Safe Graphing Curve Colors (each >= 5.0:1 on #FFFFFF and all retro surfaces) */
+  --graph-curve-1: #0A246A;
+  --graph-curve-2: #004B75;
+  --graph-curve-3: #005428;
+  --graph-curve-4: #4B0082;
+  --graph-curve-5: #800040;
+  --graph-curve-6: #733600;
+  --graph-grid-minor: #E4E4E4;
+  --graph-grid-major: #B8B8B8;
+  --graph-axis: #333333;
+  --graph-crosshair: #000080;
+
+  /* Borders */
+  --border-subtle: #A0A0A0;
+  --border-default: #808080;
+  --border-input: #7F9DB9;
+  --border-strong: #404040;
+
+  /* Crisp Win95/98/XP 3D Bevels strictly via box-shadow (zero border-layout shift) */
+  --shadow-modal: inset 1px 1px 0 #FFFFFF, inset -1px -1px 0 #404040, inset 2px 2px 0 #DFDFDF, inset -2px -2px 0 #808080, 4px 4px 0 rgba(0, 0, 0, 0.35);
+  --bevel-raised: inset 1px 1px 0 #FFFFFF, inset -1px -1px 0 #404040, inset 2px 2px 0 #DFDFDF, inset -2px -2px 0 #808080;
+  --bevel-sunken: inset 1px 1px 0 #808080, inset -1px -1px 0 #FFFFFF, inset 2px 2px 0 #404040, inset -2px -2px 0 #DFDFDF;
+  --bevel-pressed: inset 1px 1px 0 #404040, inset -1px -1px 0 #FFFFFF;
+  --picker-filter: none;
+
+  /* Classic Tahoma/Segoe UI chrome + crisp monospace tabular numbers */
+  --font-ui: 'Tahoma', 'Segoe UI', 'MS Sans Serif', system-ui, sans-serif;
+  --font-mono: 'Consolas', 'Cascadia Mono', 'Lucida Console', ui-monospace, monospace;
+}
+
+/* Native Arabic RTL font shaping while keeping .num-ltr / .math-ltr strictly monospace */
+:root[dir="rtl"] {
+  --font-ui: 'Segoe UI', 'Tahoma', 'Noto Sans Arabic', system-ui, sans-serif;
 }
 
 @media (max-width: 680px) {

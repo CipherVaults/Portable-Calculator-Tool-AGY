@@ -4,6 +4,7 @@
 
 import { engineCall } from "./engine.js";
 import { el } from "./dom.js";
+import { localizeDigits } from "./i18n.js";
 import { extractCalendarSpec } from "./storage.js";
 
 export function createMiniCalendar({
@@ -84,7 +85,7 @@ export function createMiniCalendar({
       const titleText = titleParts.length > 0 ? titleParts.join(" · ") : cell.date;
       const ariaLabel = markInfo && markInfo.title ? cell.label + ", " + markInfo.title : cell.label;
 
-      const children = [el("span", { className: "cal-cell-num", text: String(cell.day) })];
+      const children = [el("span", { className: "cal-cell-num num-ltr", text: localizeDigits(String(cell.day)) })];
       if (markInfo && markInfo.glyph) {
         children.push(
           el("span", {

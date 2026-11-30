@@ -5,7 +5,7 @@
 
 import { engineCall } from "../engine.js";
 import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList } from "../dom.js";
-import { t } from "../i18n.js";
+import { localizeDigits, t } from "../i18n.js";
 
 function stdDefaultState() {
   return {
@@ -157,9 +157,9 @@ export function initStandardTool({
 
   function render() {
     const shown = state.displayGrouped || state.display || "0";
-    if (exprLineEl) exprLineEl.textContent = state.expression || "\u00A0";
+    if (exprLineEl) exprLineEl.textContent = state.expression ? localizeDigits(state.expression) : "\u00A0";
     if (displayEl) {
-      displayEl.textContent = shown;
+      displayEl.textContent = localizeDigits(shown);
       displayEl.classList.toggle("is-error", Boolean(state.error));
       renderDisplaySizeClass(shown);
     }
@@ -342,6 +342,7 @@ export function initStandardTool({
       syncSharedMemoryIntoState();
       renderMemoryPanel();
     },
+    onLocaleChanged: () => render(),
     clearAll: () => pressKey("clear"),
     restoreEntry: async (entry) => {
       const val = entry?.inputs?.canonical || entry?.result || "";

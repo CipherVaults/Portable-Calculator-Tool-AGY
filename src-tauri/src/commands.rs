@@ -21,15 +21,25 @@ pub struct AppState {
     pub smoke_test: bool,
     pub smoke_reported: Arc<AtomicBool>,
     pub initial_view: Option<String>,
+    pub initial_theme: Option<String>,
+    pub initial_lang: Option<String>,
 }
 
 impl AppState {
-    pub fn new(store: DocStore, smoke_test: bool, initial_view: Option<String>) -> Self {
+    pub fn new(
+        store: DocStore,
+        smoke_test: bool,
+        initial_view: Option<String>,
+        initial_theme: Option<String>,
+        initial_lang: Option<String>,
+    ) -> Self {
         Self {
             store,
             smoke_test,
             smoke_reported: Arc::new(AtomicBool::new(false)),
             initial_view,
+            initial_theme,
+            initial_lang,
         }
     }
 }
@@ -39,6 +49,8 @@ impl AppState {
 pub struct LaunchConfig {
     pub mini: bool,
     pub view: Option<String>,
+    pub theme: Option<String>,
+    pub lang: Option<String>,
     pub always_on_top: bool,
 }
 
@@ -90,6 +102,38 @@ pub fn parse_valid_view(raw: &str) -> Option<String> {
         "graphing" => Some("graphing".to_string()),
         "date" => Some("date".to_string()),
         "percent" => Some("percent".to_string()),
+        _ => None,
+    }
+}
+
+/// Validates an optional `--theme=<theme>` argument against the closed theme list.
+pub fn parse_valid_theme(raw: &str) -> Option<String> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "terminal" => Some("terminal".to_string()),
+        "daylight" => Some("daylight".to_string()),
+        "retro" => Some("retro".to_string()),
+        "system" => Some("system".to_string()),
+        _ => None,
+    }
+}
+
+/// Validates an optional `--lang=<locale>` argument against the 12 built-in + 2 pseudo locales.
+pub fn parse_valid_lang(raw: &str) -> Option<String> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "en" => Some("en".to_string()),
+        "ar" => Some("ar".to_string()),
+        "es" => Some("es".to_string()),
+        "fr" => Some("fr".to_string()),
+        "de" => Some("de".to_string()),
+        "pt-br" => Some("pt-BR".to_string()),
+        "it" => Some("it".to_string()),
+        "ru" => Some("ru".to_string()),
+        "tr" => Some("tr".to_string()),
+        "zh-hans" => Some("zh-Hans".to_string()),
+        "ja" => Some("ja".to_string()),
+        "ko" => Some("ko".to_string()),
+        "en-xa" => Some("en-XA".to_string()),
+        "ar-xb" => Some("ar-XB".to_string()),
         _ => None,
     }
 }
@@ -147,6 +191,8 @@ pub fn get_launch_config(window: WebviewWindow, state: State<'_, AppState>) -> L
     LaunchConfig {
         mini: window.label() == "mini",
         view: state.initial_view.clone(),
+        theme: state.initial_theme.clone(),
+        lang: state.initial_lang.clone(),
         always_on_top: window.is_always_on_top().unwrap_or(false),
     }
 }
@@ -318,5 +364,19 @@ mod tests {
         assert_eq!(parse_valid_view("units").as_deref(), Some("units"));
         assert_eq!(parse_valid_view("graphing").as_deref(), Some("graphing"));
         assert_eq!(parse_valid_view("../evil"), None);
+
+        assert_eq!(parse_valid_theme("terminal").as_deref(), Some("terminal"));
+        assert_eq!(parse_valid_theme("DAYLIGHT").as_deref(), Some("daylight"));
+        assert_eq!(parse_valid_theme("retro").as_deref(), Some("retro"));
+        assert_eq!(parse_valid_theme("system").as_deref(), Some("system"));
+        assert_eq!(parse_valid_theme("neon"), None);
+
+        assert_eq!(parse_valid_lang("en").as_deref(), Some("en"));
+        assert_eq!(parse_valid_lang("AR").as_deref(), Some("ar"));
+        assert_eq!(parse_valid_lang("pt-br").as_deref(), Some("pt-BR"));
+        assert_eq!(parse_valid_lang("zh-hans").as_deref(), Some("zh-Hans"));
+        assert_eq!(parse_valid_lang("en-xa").as_deref(), Some("en-XA"));
+        assert_eq!(parse_valid_lang("ar-xb").as_deref(), Some("ar-XB"));
+        assert_eq!(parse_valid_lang("xx-ZZ"), None);
     }
 }

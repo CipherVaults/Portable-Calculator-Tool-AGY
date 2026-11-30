@@ -6,11 +6,23 @@
   width: 100%;
 }
 
-/* Iconic Dark-Terminal Header */
+/* Iconic Dark-Terminal Header (Classic Raised Bar in Retro) */
 .header {
   padding-block-end: 0.7rem;
   margin-block-end: 0.75rem;
   border-block-end: 1px solid var(--border-default);
+}
+
+:root[data-theme="retro"] .header {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--bevel-raised);
+  padding-block: 0.55rem;
+  padding-inline: 0.85rem;
+}
+
+:root[data-theme="retro"] .app-footer {
+  box-shadow: var(--bevel-sunken);
 }
 
 .header-row {
@@ -65,6 +77,7 @@
   display: inline-flex;
   border: 1px solid var(--border-strong);
   background: var(--bg-well);
+  box-shadow: var(--bevel-sunken);
 }
 
 .tool-tab {
@@ -202,6 +215,7 @@
   border-inline-start: 2px solid var(--accent-green);
   padding-block: 0.72rem;
   padding-inline: 0.78rem;
+  box-shadow: var(--bevel-raised);
 }
 
 .rail-block-countdowns,
@@ -495,8 +509,12 @@ body.is-mini-mode .calc-grid {
   }
 
   .tool-tab {
-    padding-inline: 0.4rem;
+    padding-inline: 0.3rem;
     text-align: center;
+    font-size: var(--text-xs);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .tool-tab + .tool-tab {

@@ -5,7 +5,7 @@
 
 import { engineCall } from "../engine.js";
 import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList } from "../dom.js";
-import { t } from "../i18n.js";
+import { localizeDigits, t } from "../i18n.js";
 
 function sciDefaultState() {
   return {
@@ -145,12 +145,12 @@ export function initScientificTool({
     }
     const shown = state.displayGrouped || state.display || "0";
     if (displayEl) {
-      displayEl.textContent = shown;
+      displayEl.textContent = localizeDigits(shown);
       displayEl.classList.toggle("is-error", Boolean(state.error));
       renderDisplaySizeClass(shown);
     }
     if (ansBadgeEl) {
-      ansBadgeEl.textContent = t("sci.ansPrefix") + " " + (state.ans || "0");
+      ansBadgeEl.textContent = t("sci.ansPrefix") + " " + localizeDigits(state.ans || "0");
     }
 
     if (errorEl) {
@@ -364,6 +364,7 @@ export function initScientificTool({
       syncSharedMemoryIntoState();
       renderMemoryPanel();
     },
+    onLocaleChanged: () => render(),
     clearAll: () => pressSciKey({ type: "clear" }),
     restoreEntry: async (entry) => {
       const expr = entry?.inputs?.expression || "";

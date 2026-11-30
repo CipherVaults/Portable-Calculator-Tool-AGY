@@ -10,6 +10,7 @@ import { engineCall } from "../engine.js";
 import { byId, copyToClipboard, downloadTextFile, el } from "../dom.js";
 import { t } from "../i18n.js";
 import { escapeCsvRow } from "../storage-core.js";
+import { onThemeChange } from "../theme.js";
 
 const MAX_FUNCTIONS = 6;
 const SETTLE_RESAMPLE_MS = 120;
@@ -1236,6 +1237,10 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, surface = "m
     if (canvas && canvas.getBoundingClientRect().width > 0) {
       renderCanvas();
     }
+  });
+
+  onThemeChange(() => {
+    renderCanvas();
   });
 
   // Initial setup

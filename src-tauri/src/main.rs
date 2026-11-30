@@ -10,8 +10,9 @@ use std::time::Duration;
 use commands::{
     appkey_set_enabled, appkey_status, engine_call, get_launch_config, is_smoke_test, note_delete,
     note_list, note_load, note_save, open_main_window, open_mini_window, open_or_focus_main_window,
-    open_or_focus_mini_window, parse_valid_view, report_smoke_result, set_always_on_top,
-    store_clear, store_load, store_save, store_save_if, AppState, SMOKE_SENTINEL,
+    open_or_focus_mini_window, parse_valid_lang, parse_valid_theme, parse_valid_view,
+    report_smoke_result, set_always_on_top, store_clear, store_load, store_save, store_save_if,
+    AppState, SMOKE_SENTINEL,
 };
 use pcalc_store::DocStore;
 use tauri::Manager;
@@ -20,6 +21,8 @@ struct CliFlags {
     smoke_test: bool,
     mini: bool,
     view: Option<String>,
+    theme: Option<String>,
+    lang: Option<String>,
     no_single_instance: bool,
     uninstall_restore_appkey: bool,
 }
@@ -29,6 +32,8 @@ fn parse_cli_flags(args: &[String]) -> CliFlags {
         smoke_test: false,
         mini: false,
         view: None,
+        theme: None,
+        lang: None,
         no_single_instance: false,
         uninstall_restore_appkey: false,
     };
@@ -48,6 +53,16 @@ fn parse_cli_flags(args: &[String]) -> CliFlags {
         } else if arg == "--view" && i + 1 < args.len() {
             flags.view = parse_valid_view(&args[i + 1]);
             i += 1;
+        } else if let Some(val) = arg.strip_prefix("--theme=") {
+            flags.theme = parse_valid_theme(val);
+        } else if arg == "--theme" && i + 1 < args.len() {
+            flags.theme = parse_valid_theme(&args[i + 1]);
+            i += 1;
+        } else if let Some(val) = arg.strip_prefix("--lang=") {
+            flags.lang = parse_valid_lang(val);
+        } else if arg == "--lang" && i + 1 < args.len() {
+            flags.lang = parse_valid_lang(&args[i + 1]);
+            i += 1;
         }
         i += 1;
     }
@@ -66,6 +81,8 @@ fn main() {
     let smoke_test = flags.smoke_test;
     let start_mini = flags.mini && !smoke_test;
     let initial_view = flags.view.clone();
+    let initial_theme = flags.theme.clone();
+    let initial_lang = flags.lang.clone();
 
     let mut builder = tauri::Builder::default();
 
@@ -92,7 +109,13 @@ fn main() {
                 DocStore::in_dir(data_dir)
             };
 
-            let state = AppState::new(store, smoke_test, initial_view.clone());
+            let state = AppState::new(
+                store,
+                smoke_test,
+                initial_view.clone(),
+                initial_theme.clone(),
+                initial_lang.clone(),
+            );
             let reported = state.smoke_reported.clone();
             app.manage(state);
 
