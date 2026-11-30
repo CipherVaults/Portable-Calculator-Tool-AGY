@@ -10,6 +10,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PURE_CRATES = [
   "crates/calc-num",
   "crates/calc-core",
+  "crates/units-core",
   "crates/date-core",
   "crates/percent-core",
   "crates/pcalc-api",

@@ -8,7 +8,9 @@
 
 pub mod calc;
 pub mod percent;
+pub mod prog;
 pub mod store;
+pub mod units;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Deserializer;
@@ -70,6 +72,13 @@ pub enum Op {
     CalcScientificEval,
     CalcScientificPress,
     CalcMemory,
+    // Programmer engine (3 ops)
+    ProgPress,
+    ProgEval,
+    ProgToggleBit,
+    // Units converter engine (2 ops)
+    UnitsCatalog,
+    UnitsConvert,
     // Incremental & document store validators (6 ops)
     HistoryValidateEntry,
     HistoryValidateDoc,
@@ -83,7 +92,7 @@ pub enum Op {
 
 impl Op {
     /// Complete closed list of operations.
-    pub const ALL: [Op; 29] = [
+    pub const ALL: [Op; 34] = [
         Op::DateDaysBetween,
         Op::DateAddSubtract,
         Op::DateBusinessDays,
@@ -106,6 +115,11 @@ impl Op {
         Op::CalcScientificEval,
         Op::CalcScientificPress,
         Op::CalcMemory,
+        Op::ProgPress,
+        Op::ProgEval,
+        Op::ProgToggleBit,
+        Op::UnitsCatalog,
+        Op::UnitsConvert,
         Op::HistoryValidateEntry,
         Op::HistoryValidateDoc,
         Op::SettingsValidate,
@@ -140,6 +154,11 @@ impl Op {
             Op::CalcScientificEval => "calc.scientific.eval",
             Op::CalcScientificPress => "calc.scientific.press",
             Op::CalcMemory => "calc.memory",
+            Op::ProgPress => "prog.press",
+            Op::ProgEval => "prog.eval",
+            Op::ProgToggleBit => "prog.toggle_bit",
+            Op::UnitsCatalog => "units.catalog",
+            Op::UnitsConvert => "units.convert",
             Op::HistoryValidateEntry => "history.validate_entry",
             Op::HistoryValidateDoc => "history.validate_doc",
             Op::SettingsValidate => "settings.validate",
@@ -175,6 +194,11 @@ impl Op {
             "calc.scientific.eval" => Some(Op::CalcScientificEval),
             "calc.scientific.press" => Some(Op::CalcScientificPress),
             "calc.memory" => Some(Op::CalcMemory),
+            "prog.press" => Some(Op::ProgPress),
+            "prog.eval" => Some(Op::ProgEval),
+            "prog.toggle_bit" => Some(Op::ProgToggleBit),
+            "units.catalog" => Some(Op::UnitsCatalog),
+            "units.convert" => Some(Op::UnitsConvert),
             "history.validate_entry" => Some(Op::HistoryValidateEntry),
             "history.validate_doc" => Some(Op::HistoryValidateDoc),
             "settings.validate" => Some(Op::SettingsValidate),
@@ -211,6 +235,11 @@ impl Op {
             | Op::CalcScientificEval
             | Op::CalcScientificPress
             | Op::CalcMemory
+            | Op::ProgPress
+            | Op::ProgEval
+            | Op::ProgToggleBit
+            | Op::UnitsCatalog
+            | Op::UnitsConvert
             | Op::HistoryValidateEntry
             | Op::MetaVersions => CAP_ENGINE,
             Op::SettingsValidate | Op::StateValidate | Op::CountdownsValidate => CAP_STORE,
@@ -353,6 +382,7 @@ struct EngineVersions {
     percent_core: &'static str,
     calc_num: &'static str,
     calc_core: &'static str,
+    units_core: &'static str,
 }
 
 #[derive(Debug, Serialize)]
@@ -378,6 +408,7 @@ fn call_meta_versions(req: &str) -> String {
             percent_core: percent_core::ENGINE_VERSION,
             calc_num: calc_num::ENGINE_VERSION,
             calc_core: calc_core::ENGINE_VERSION,
+            units_core: units_core::ENGINE_VERSION,
         },
     };
     serialize_ok(&result)
@@ -428,6 +459,11 @@ fn dispatch(op: Op, req: &str) -> String {
         Op::CalcScientificEval => calc::call_scientific_eval(req),
         Op::CalcScientificPress => calc::call_scientific_press(req),
         Op::CalcMemory => calc::call_memory(req),
+        Op::ProgPress => prog::call_press(req),
+        Op::ProgEval => prog::call_eval(req),
+        Op::ProgToggleBit => prog::call_toggle_bit(req),
+        Op::UnitsCatalog => units::call_catalog(req),
+        Op::UnitsConvert => units::call_convert(req),
         Op::HistoryValidateEntry => store::call_validate_history_entry(req),
         Op::HistoryValidateDoc => store::call_validate_doc(Doc::History, req),
         Op::SettingsValidate => store::call_validate_doc(Doc::Settings, req),
@@ -485,6 +521,7 @@ mod tests {
         assert_eq!(out["result"]["engines"]["percentCore"], "2.3.0");
         assert_eq!(out["result"]["engines"]["calcNum"], "1.0.0");
         assert_eq!(out["result"]["engines"]["calcCore"], "1.0.0");
+        assert_eq!(out["result"]["engines"]["unitsCore"], "1.0.0");
 
         let bad = parse_json(&call("meta.versions", r#"{"extra":1}"#));
         assert_eq!(bad["ok"], "false");
@@ -516,6 +553,11 @@ mod tests {
             ("calc.scientific.eval", CAP_ENGINE),
             ("calc.scientific.press", CAP_ENGINE),
             ("calc.memory", CAP_ENGINE),
+            ("prog.press", CAP_ENGINE),
+            ("prog.eval", CAP_ENGINE),
+            ("prog.toggle_bit", CAP_ENGINE),
+            ("units.catalog", CAP_ENGINE),
+            ("units.convert", CAP_ENGINE),
             ("meta.versions", CAP_ENGINE),
             ("history.validate_entry", CAP_ENGINE),
             ("settings.validate", CAP_STORE),
@@ -689,5 +731,44 @@ mod tests {
         ));
         assert_eq!(bad_field["ok"], "false");
         assert_eq!(bad_field["error"]["code"], "invalid_request");
+    }
+
+    #[test]
+    fn prog_and_units_ops_dispatch_and_deny_unknown_fields() {
+        let prog_ev = parse_json(&call(
+            "prog.eval",
+            r#"{"keys":[{"set_width":{"width":"byte"}},{"set_radix":{"radix":"hex"}},"f","f"]}"#,
+        ));
+        assert_eq!(prog_ev["ok"], "true");
+        assert_eq!(prog_ev["result"]["readouts"]["hexRaw"], "FF");
+        assert_eq!(prog_ev["result"]["readouts"]["decSigned"], "-1");
+        assert_eq!(prog_ev["result"]["readouts"]["decUnsigned"], "255");
+
+        let prog_bit = parse_json(&call("prog.toggle_bit", r#"{"index":0}"#));
+        assert_eq!(prog_bit["ok"], "true");
+        assert_eq!(prog_bit["result"]["readouts"]["decSigned"], "1");
+
+        let prog_bad = parse_json(&call("prog.press", r#"{"key":"1","bogus":true}"#));
+        assert_eq!(prog_bad["ok"], "false");
+        assert_eq!(prog_bad["error"]["code"], "invalid_request");
+
+        let cat = parse_json(&call("units.catalog", "{}"));
+        assert_eq!(cat["ok"], "true");
+        assert_eq!(cat["result"]["categories"].as_array().unwrap().len(), 12);
+
+        let conv = parse_json(&call(
+            "units.convert",
+            r#"{"category":"temperature","from":"C","to":"F","value":"100","includeAll":true}"#,
+        ));
+        assert_eq!(conv["ok"], "true");
+        assert_eq!(conv["result"]["value"], "212");
+        assert_eq!(conv["result"]["allUnits"].as_array().unwrap().len(), 4);
+
+        let conv_bad = parse_json(&call(
+            "units.convert",
+            r#"{"category":"length","from":"m","to":"km","value":"1","extra":1}"#,
+        ));
+        assert_eq!(conv_bad["ok"], "false");
+        assert_eq!(conv_bad["error"]["code"], "invalid_request");
     }
 }

@@ -284,7 +284,14 @@ pub fn validate_history_entry_struct(entry: &HistoryEntry, prefix: &str) -> Resu
     }
     if !matches!(
         entry.tool.as_str(),
-        "date" | "percent" | "standard" | "scientific" | "programmer" | "converters" | "graphing"
+        "date"
+            | "percent"
+            | "standard"
+            | "scientific"
+            | "programmer"
+            | "units"
+            | "converters"
+            | "graphing"
     ) {
         return Err(ApiError::new(
             "invalid_document",

@@ -1,0 +1,12 @@
+[package]
+name = "units-core"
+version = "1.0.0"
+edition = "2021"
+description = "Pure, deterministic 34-digit NIST SP 811 / SI Brochure / IEC 80000-13 unit conversion engine."
+authors = ["Mohamed Sayed", "Ahmed Emara", "Antigravity"]
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+calc-num = { path = "../calc-num" }
+serde = { version = "1", features = ["derive"] }

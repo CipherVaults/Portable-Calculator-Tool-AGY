@@ -60,7 +60,7 @@
   justify-content: flex-end;
 }
 
-/* Tool Switcher Tabs (Standard / Scientific / Date / Percentage) */
+/* Tool Switcher Tabs (Standard / Scientific / Programmer / Units / Date / Percentage) */
 .tool-tabs {
   display: inline-flex;
   border: 1px solid var(--border-strong);
@@ -74,7 +74,7 @@
   font-size: var(--text-sm);
   font-weight: 500;
   padding-block: 0.34rem;
-  padding-inline: 0.8rem;
+  padding-inline: 0.62rem;
   min-height: var(--btn-height);
   cursor: pointer;
   white-space: nowrap;
@@ -280,6 +280,14 @@
   background: var(--mark-personal);
 }
 
+.rail-dot-deadline {
+  background: var(--mark-deadline);
+}
+
+.rail-dot-urgent {
+  background: var(--mark-urgent);
+}
+
 .rail-new-btn {
   width: 100%;
   margin-block-end: 0.5rem;
@@ -469,6 +477,8 @@ body.is-mini-mode .calc-grid {
 
   .header-controls {
     justify-content: flex-start;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .header-actions {
@@ -476,13 +486,27 @@ body.is-mini-mode .calc-grid {
   }
 
   .tool-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;
-    overflow-x: auto;
+    max-width: 100%;
   }
 
   .tool-tab {
-    flex: 1 1 auto;
-    padding-inline: 0.55rem;
+    padding-inline: 0.4rem;
+    text-align: center;
+  }
+
+  .tool-tab + .tool-tab {
+    border-inline-start: none;
+  }
+
+  .tool-tab:not(:nth-child(3n + 1)) {
+    border-inline-start: 1px solid var(--border-strong);
+  }
+
+  .tool-tab:nth-child(n + 4) {
+    border-block-start: 1px solid var(--border-strong);
   }
 }
 

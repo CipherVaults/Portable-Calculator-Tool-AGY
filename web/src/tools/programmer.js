@@ -1,0 +1,483 @@
+/* Portable Calculator Tool — Programmer Calculator (M5 v1.3.0)
+ * Powered 100% by Rust/WASM `prog.press`, `prog.eval`, and `prog.toggle_bit`.
+ * Zero JS bitwise math; lossless 64-bit QWORD/DWORD/WORD/BYTE state via hex strings.
+ */
+
+import { engineCall } from "../engine.js";
+import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList } from "../dom.js";
+import { t } from "../i18n.js";
+
+const WIDTH_BITS = {
+  qword: 64,
+  dword: 32,
+  word: 16,
+  byte: 8,
+};
+
+const RADIX_BASE = {
+  hex: 16,
+  dec: 10,
+  oct: 8,
+  bin: 2,
+};
+
+const DIGIT_VALUE = new Map([
+  ["0", 0],
+  ["1", 1],
+  ["2", 2],
+  ["3", 3],
+  ["4", 4],
+  ["5", 5],
+  ["6", 6],
+  ["7", 7],
+  ["8", 8],
+  ["9", 9],
+  ["a", 10],
+  ["b", 11],
+  ["c", 12],
+  ["d", 13],
+  ["e", 14],
+  ["f", 15],
+]);
+
+const PROG_KB_MAP = new Map([
+  ["0", "0"],
+  ["1", "1"],
+  ["2", "2"],
+  ["3", "3"],
+  ["4", "4"],
+  ["5", "5"],
+  ["6", "6"],
+  ["7", "7"],
+  ["8", "8"],
+  ["9", "9"],
+  ["a", "a"],
+  ["b", "b"],
+  ["c", "c"],
+  ["d", "d"],
+  ["e", "e"],
+  ["f", "f"],
+  ["A", "a"],
+  ["B", "b"],
+  ["C", "c"],
+  ["D", "d"],
+  ["E", "e"],
+  ["F", "f"],
+  ["+", "add"],
+  ["-", "sub"],
+  ["*", "mul"],
+  ["/", "div"],
+  ["%", "mod"],
+  ["&", "and"],
+  ["|", "or"],
+  ["^", "xor"],
+  ["~", "not"],
+  ["Enter", "equals"],
+  ["=", "equals"],
+  ["Backspace", "backspace"],
+  ["Delete", "clear_entry"],
+  ["Escape", "clear"],
+]);
+
+function progDefaultState() {
+  return {
+    width: "qword",
+    radix: "dec",
+    shiftMode: "arithmetic",
+    carry: false,
+    rawHex: "0",
+    display: "0",
+    expression: "",
+    readouts: {
+      hex: "0",
+      hexRaw: "0",
+      decSigned: "0",
+      decSignedGrouped: "0",
+      decUnsigned: "0",
+      decUnsignedGrouped: "0",
+      oct: "0",
+      octRaw: "0",
+      bin: "0000",
+      binRaw: "0",
+    },
+    bits: new Array(64).fill(0),
+    accumulatorHex: null,
+    pendingOp: null,
+    lastOp: null,
+    lastRhsHex: null,
+    awaitingOperand: false,
+    justEvaluated: false,
+    steps: [],
+    error: null,
+  };
+}
+
+export function initProgrammerTool({
+  recordHistory,
+  isToolActive,
+  handoffToStandard,
+  handoffToScientific,
+  surface = "main",
+}) {
+  let state = progDefaultState();
+  let stepText = "";
+  let busyChain = Promise.resolve();
+
+  const exprLineEl = byId("progExprLine");
+  const displayEl = byId("progDisplay");
+  const errorEl = byId("progError");
+  const traceEl = byId("progTrace");
+  const liveResultEl = byId("progLiveResult");
+  const copyBtn = byId("progCopyBtn");
+  const copyStepsBtn = byId("progCopyStepsBtn");
+  const carryBtn = byId("progCarryBtn");
+  const bitGridEl = byId("progBitGrid");
+  const bitSummaryEl = byId("progBitSummary");
+  const toStdBtn = byId("progToStdBtn");
+  const toSciBtn = byId("progToSciBtn");
+
+  const hexValEl = byId("progValHex");
+  const decValEl = byId("progValDec");
+  const decUnsignedEl = byId("progValDecUnsigned");
+  const octValEl = byId("progValOct");
+  const binValEl = byId("progValBin");
+
+  const bitButtons = new Array(64);
+
+  function buildBitToggleGrid() {
+    if (!bitGridEl) return;
+    const nibbles = [];
+    // 16 nibbles from MSB (63..60) down to LSB (3..0)
+    for (let nibble = 15; nibble >= 0; nibble -= 1) {
+      const hi = nibble * 4 + 3;
+      const lo = nibble * 4;
+      const cells = [];
+      for (let bitIdx = hi; bitIdx >= lo; bitIdx -= 1) {
+        const btn = el("button", {
+          type: "button",
+          className: "prog-bit-btn num-ltr",
+          text: "0",
+          dataset: { bitIndex: String(bitIdx) },
+          attrs: {
+            "aria-label": "Toggle bit " + bitIdx,
+            "aria-pressed": "false",
+          },
+        });
+        btn.addEventListener("click", () => toggleBit(bitIdx));
+        bitButtons[bitIdx] = btn;
+        cells.push(btn);
+      }
+      nibbles.push(
+        el("div", { className: "prog-nibble", dataset: { nibbleHi: String(hi) } }, [
+          el("div", { className: "prog-nibble-bits" }, cells),
+          el("div", { className: "prog-nibble-idx num-ltr", text: hi + ".." + lo }),
+        ])
+      );
+    }
+    bitGridEl.replaceChildren(...nibbles);
+  }
+
+  function renderDisplaySizeClass(text) {
+    if (!displayEl) return;
+    const len = String(text || "").length;
+    displayEl.classList.toggle("is-long", len > 16 && len <= 28);
+    displayEl.classList.toggle("is-xlong", len > 28);
+  }
+
+  function render() {
+    const r = state.readouts || progDefaultState().readouts;
+    const widthBits = WIDTH_BITS[state.width] || 64;
+    const base = RADIX_BASE[state.radix] || 10;
+
+    if (exprLineEl) exprLineEl.textContent = state.expression || "\u00A0";
+    if (displayEl) {
+      const shown = state.display || "0";
+      displayEl.textContent = shown;
+      displayEl.classList.toggle("is-error", Boolean(state.error));
+      renderDisplaySizeClass(shown);
+    }
+    if (errorEl) {
+      if (state.error) {
+        errorEl.textContent = state.error.message || state.error.code || "Error";
+        errorEl.classList.remove("hidden");
+      } else {
+        errorEl.textContent = "";
+        errorEl.classList.add("hidden");
+      }
+    }
+
+    // Simultaneous HEX / DEC / OCT / BIN readout rows
+    if (hexValEl) hexValEl.textContent = r.hex;
+    if (decValEl) decValEl.textContent = r.decSignedGrouped;
+    if (decUnsignedEl) {
+      const showUnsigned = r.decSigned !== r.decUnsigned;
+      decUnsignedEl.textContent = showUnsigned ? t("prog.unsignedPrefix") + " " + r.decUnsignedGrouped : "";
+      decUnsignedEl.classList.toggle("hidden", !showUnsigned);
+    }
+    if (octValEl) octValEl.textContent = r.oct;
+    if (binValEl) binValEl.textContent = r.bin;
+
+    document.querySelectorAll("#tool-programmer [data-prog-radix]").forEach((row) => {
+      const active = row.dataset.progRadix === state.radix;
+      row.classList.toggle("is-active", active);
+      row.setAttribute("aria-pressed", String(active));
+    });
+
+    // Word width & shift mode toggles
+    document.querySelectorAll("#tool-programmer [data-prog-width]").forEach((btn) => {
+      const active = btn.dataset.progWidth === state.width;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+
+    document.querySelectorAll("#tool-programmer [data-prog-shift-mode]").forEach((btn) => {
+      const active = btn.dataset.progShiftMode === state.shiftMode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+
+    // Carry flag indicator
+    if (carryBtn) {
+      const cf = Boolean(state.carry);
+      carryBtn.textContent = "CF = " + (cf ? "1" : "0");
+      carryBtn.classList.toggle("is-carry-set", cf);
+      carryBtn.setAttribute("aria-pressed", String(cf));
+    }
+
+    // Enable/disable keypad digits cleanly by active radix
+    document.querySelectorAll("#tool-programmer [data-prog-key]").forEach((btn) => {
+      const k = btn.dataset.progKey;
+      if (DIGIT_VALUE.has(k)) {
+        const val = DIGIT_VALUE.get(k);
+        const allowed = val < base;
+        btn.disabled = !allowed;
+        btn.classList.toggle("is-disabled-digit", !allowed);
+      }
+    });
+
+    // 64-bit Bit-Toggle Keypad
+    const bits = Array.isArray(state.bits) && state.bits.length === 64 ? state.bits : new Array(64).fill(0);
+    for (let i = 0; i < 64; i += 1) {
+      const btn = bitButtons[i];
+      if (!btn) continue;
+      const inRange = i < widthBits;
+      const isSet = inRange && bits[i] === 1;
+      btn.disabled = !inRange;
+      btn.textContent = isSet ? "1" : "0";
+      btn.classList.toggle("is-set", isSet);
+      btn.classList.toggle("is-masked", !inRange);
+      btn.setAttribute("aria-pressed", String(isSet));
+    }
+    if (bitGridEl) {
+      bitGridEl.querySelectorAll(".prog-nibble").forEach((nib) => {
+        const hi = Number(nib.dataset.nibbleHi || 0);
+        nib.classList.toggle("is-masked-nibble", hi >= widthBits);
+      });
+    }
+    if (bitSummaryEl) {
+      bitSummaryEl.textContent =
+        String(state.width || "qword").toUpperCase() +
+        " · " +
+        widthBits +
+        " bits · 0x" +
+        r.hexRaw;
+    }
+
+    // LIVE FORMULA trace
+    const steps = Array.isArray(state.steps) ? state.steps : [];
+    if (steps.length > 0) {
+      renderTraceList(
+        traceEl,
+        steps.map((s) => s.text)
+      );
+      stepText = steps.map((s) => s.text).join("\n");
+      if (copyStepsBtn) copyStepsBtn.disabled = false;
+    } else {
+      renderTraceList(traceEl, [t("prog.hint")], true);
+      stepText = "";
+      if (copyStepsBtn) copyStepsBtn.disabled = true;
+    }
+
+    const hasValid = !state.error;
+    const summaryText = hasValid
+      ? "0x" + r.hexRaw + " · DEC " + r.decSignedGrouped
+      : "—";
+    renderSingleLiveResult(liveResultEl, summaryText);
+    if (copyBtn) copyBtn.disabled = !hasValid;
+    if (toStdBtn) toStdBtn.disabled = !hasValid;
+    if (toSciBtn) toSciBtn.disabled = !hasValid;
+  }
+
+  function pressKey(keyPayload) {
+    busyChain = busyChain.then(async () => {
+      const resp = await engineCall("prog.press", { state, key: keyPayload });
+      if (resp.ok !== "true") {
+        if (errorEl) {
+          errorEl.textContent = resp.error?.message || "Programmer error.";
+          errorEl.classList.remove("hidden");
+        }
+        return;
+      }
+      state = resp.result;
+      render();
+
+      if (keyPayload === "equals" && !state.error && state.expression) {
+        const r = state.readouts;
+        const traceLines =
+          Array.isArray(state.steps) && state.steps.length > 0
+            ? state.steps.map((s) => s.text)
+            : [state.expression + " " + state.display];
+        await recordHistory({
+          tool: "programmer",
+          calculator: "programmer",
+          expression:
+            "[" +
+            String(state.width || "qword").toUpperCase() +
+            " " +
+            String(state.radix || "dec").toUpperCase() +
+            "] " +
+            state.expression.replace(/\s*=\s*$/, ""),
+          result: "0x" + r.hexRaw + " (" + r.decSigned + ")",
+          inputs: {
+            width: state.width,
+            radix: state.radix,
+            rawHex: state.rawHex,
+            decSigned: r.decSigned,
+          },
+          ref: { traceLines },
+          savedBy: "manual",
+          surface,
+        });
+      }
+    });
+    return busyChain;
+  }
+
+  function toggleBit(index) {
+    busyChain = busyChain.then(async () => {
+      const resp = await engineCall("prog.toggle_bit", { state, index });
+      if (resp.ok !== "true") {
+        if (errorEl) {
+          errorEl.textContent = resp.error?.message || "Bit index out of range.";
+          errorEl.classList.remove("hidden");
+        }
+        return;
+      }
+      state = resp.result;
+      render();
+    });
+    return busyChain;
+  }
+
+  buildBitToggleGrid();
+
+  // Bind radix rows
+  document.querySelectorAll("#tool-programmer [data-prog-radix]").forEach((row) => {
+    row.addEventListener("click", () => {
+      const radix = row.dataset.progRadix;
+      if (radix) pressKey({ set_radix: { radix } });
+    });
+  });
+
+  // Bind word width toggle
+  document.querySelectorAll("#tool-programmer [data-prog-width]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const width = btn.dataset.progWidth;
+      if (width) pressKey({ set_width: { width } });
+    });
+  });
+
+  // Bind shift mode toggle
+  document.querySelectorAll("#tool-programmer [data-prog-shift-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mode = btn.dataset.progShiftMode;
+      if (mode) pressKey({ set_shift_mode: { mode } });
+    });
+  });
+
+  carryBtn?.addEventListener("click", () => pressKey("toggle_carry"));
+
+  // Bind keypad & bitwise operator buttons
+  document.querySelectorAll("#tool-programmer [data-prog-key]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const k = btn.dataset.progKey;
+      if (k) pressKey(k);
+    });
+  });
+
+  copyBtn?.addEventListener("click", () => {
+    if (!state.error) {
+      const r = state.readouts;
+      const toCopy =
+        state.radix === "hex"
+          ? "0x" + r.hexRaw
+          : state.radix === "oct"
+            ? "0o" + r.octRaw
+            : state.radix === "bin"
+              ? "0b" + r.binRaw
+              : r.decSigned;
+      copyToClipboard(toCopy, copyBtn, t("action.copy"), t("action.copied"));
+    }
+  });
+
+  copyStepsBtn?.addEventListener("click", () => {
+    if (stepText) {
+      copyToClipboard(stepText, copyStepsBtn, t("action.copySteps"), t("action.copied"));
+    }
+  });
+
+  toStdBtn?.addEventListener("click", () => {
+    if (!state.error && typeof handoffToStandard === "function") {
+      handoffToStandard(state.readouts.decSigned);
+    }
+  });
+
+  toSciBtn?.addEventListener("click", () => {
+    if (!state.error && typeof handoffToScientific === "function") {
+      handoffToScientific(state.readouts.decSigned);
+    }
+  });
+
+  // Keyboard support when Programmer mode is active
+  document.addEventListener("keydown", (ev) => {
+    if (!isToolActive()) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const target = ev.target;
+    if (
+      target &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+    if (document.querySelector(".modal-backdrop:not(.hidden)")) return;
+    const mapped = PROG_KB_MAP.get(ev.key);
+    if (!mapped) return;
+    if (DIGIT_VALUE.has(mapped)) {
+      const base = RADIX_BASE[state.radix] || 10;
+      if (DIGIT_VALUE.get(mapped) >= base) return;
+    }
+    ev.preventDefault();
+    pressKey(mapped);
+  });
+
+  render();
+
+  return {
+    pressKey,
+    toggleBit,
+    clearAll: () => pressKey("clear"),
+    restoreEntry: async (entry) => {
+      const inp = entry?.inputs || {};
+      await pressKey("clear");
+      if (inp.width) await pressKey({ set_width: { width: inp.width } });
+      if (inp.radix) await pressKey({ set_radix: { radix: inp.radix } });
+      if (inp.rawHex) {
+        await pressKey({ set_value: { value: String(inp.rawHex), radix: "hex" } });
+      }
+      return "card-programmer";
+    },
+  };
+}

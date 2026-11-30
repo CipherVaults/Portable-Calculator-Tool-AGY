@@ -1,6 +1,6 @@
 # Portable Calculator Tool (Antigravity Edition)
 
-**v1.2.0** — Offline dark-terminal **Standard**, **Scientific**, **Date**, and **Percentage** Calculator for Windows, Linux, and mobile/web PWA, powered by a single deterministic 34-digit Rust calculation engine and raw-ABI WebAssembly, with a compact **Mini Pop-Out** window and optional Windows Calculator key (`AppKey 18`) binding.
+**v1.3.0** — Offline dark-terminal **Standard**, **Scientific**, **Programmer**, **Unit Converter (12 NIST SP 811 categories)**, **Date**, and **Percentage** Calculator for Windows, Linux, and mobile/web PWA, powered by a single deterministic 34-digit Rust calculation engine and raw-ABI WebAssembly, with a compact **Mini Pop-Out** window and optional Windows Calculator key (`AppKey 18`) binding.
 
 ## Features
 
@@ -9,6 +9,10 @@
   - 34-digit IEEE-754 decimal precision (`±9999` exponent range), Windows Calculator `%` semantics, immediate execution, repeat `=`, unary ops (`1/x`, `x²`, `√x`, `±`), shared 20-slot Memory Bank (`MC`/`MR`/`M+`/`M-`/`MS`/`M▾`), recessed `LIVE FORMULA` trace, and typed handoff (`→ Percentage`, `→ Scientific`).
 - **Scientific Calculator (`calc-num` + `calc-core` `1.0.0`):**
   - Full operator precedence, right-associative `^`, implicit multiplication (`2pi`, `3(4+5)`), `DEG | RAD | GRAD` exact special-angle reduction, `2nd` inverse/hyperbolic/exp keypad, inline byte-span syntax/domain errors, `Ans`, shared 20-slot Memory Bank, and typed handoff (`→ Percentage`, `→ Standard`).
+- **Programmer Calculator (`calc-core::prog` `1.0.0`):**
+  - Exact masked two's-complement integer arithmetic across **QWORD (64-bit), DWORD (32-bit), WORD (16-bit), BYTE (8-bit)** with simultaneous clickable **HEX / DEC (signed & unsigned) / OCT / BIN** readouts, safe `INT_MIN ÷ −1` / `÷ 0` handling, bitwise ops (`AND`, `OR`, `XOR`, `NOT`, `NAND`, `NOR`), **non-wrapping shifts** (`LSH`, arithmetic/logical `RSH`), circular rotates (`ROL`, `ROR`), **rotate-through-carry** (`RoL C`, `RoR C` with explicit 1-bit `CF`), interactive **64-bit Bit-Toggle Keypad**, and `LIVE FORMULA` trace.
+- **12 NIST SP 811 Unit Converters (`units-core` `1.0.0`):**
+  - Exact 34-digit decimal conversions (zero float drift) across **Length**, **Mass / Weight**, **Temperature** (exact affine `°C`/`°F`/`K`/`°R`), **Area**, **Volume**, **Speed**, **Time**, **Data Storage** (SI decimal `1000^n` & IEC binary `1024^n` + bits), **Energy**, **Power**, **Pressure**, and **Angle**, with `⇅ swap units`, all-units comparison strip, `A → SI base → B` `LIVE FORMULA`, and typed handoff (`→ Standard`, `→ Percentage`, `→ Scientific`).
 - **Mini Calculator Pop-Out & Windows AppKey 18:**
   - Compact Mini window (`Mini ↗`, `Ctrl+Shift+M`, or `--mini` CLI flag) with `Standard | Scientific` switcher, desktop `Pin on top`, single-instance focus routing, live history sync, and optional Windows Calculator hardware key (`AppKey 18`) binding with automatic prior-handler backup & restore.
 - **Spacious Notebook-Inspired Desktop Layout & Date Calculator (6 cards, `date-core` `1.0.0`):**
@@ -44,10 +48,11 @@ node scripts/check-versions.mjs
 # 3. Run Rust formatting, clippy (native + wasm32), workspace tests, golden & 60-digit oracle
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo clippy -p calc-num -p calc-core -p date-core -p percent-core -p pcalc-api -p pcalc-wasm --target wasm32-unknown-unknown --locked -- -D warnings
+cargo clippy -p calc-num -p calc-core -p units-core -p date-core -p percent-core -p pcalc-api -p pcalc-wasm --target wasm32-unknown-unknown --locked -- -D warnings
 cargo test --workspace --locked
 cargo run -p date-core --example gen_golden --locked -- --check
 python scripts/check-calc-oracle.py
+node scripts/check-prog-units-oracle.mjs
 node scripts/check-wasm.mjs
 
 # 4. Run real Tauri smoke test, CDP browser boot (incl. connect-src 'none'), safety-eval, Web & Desktop .exe visual QA
@@ -66,7 +71,7 @@ node scripts/serve-web.mjs 4173
 
 ## Branching & Governance
 
-Active development takes place on `dev`. Releases are promoted to `main` via verified pull requests and tagged (`v1.2.0`). See `Documentation/` for AI PBS v1.1 architecture, roadmap, security dossier, and verification records.
+Active development takes place on `dev`. Releases are promoted to `main` via verified pull requests and tagged (`v1.3.0`). See `Documentation/` for AI PBS v1.1 architecture, roadmap, security dossier, and verification records.
 
 ## License
 

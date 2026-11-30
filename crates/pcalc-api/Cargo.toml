@@ -1,6 +1,6 @@
 [package]
 name = "pcalc-api"
-version = "1.2.0"
+version = "1.3.0"
 edition = "2021"
 description = "Unified closed-op JSON API and store validators for Portable Calculator Tool."
 authors = ["Mohamed Sayed", "Ahmed Emara", "Antigravity"]
@@ -12,5 +12,6 @@ calc-core = { path = "../calc-core" }
 calc-num = { path = "../calc-num" }
 date-core = { path = "../date-core" }
 percent-core = { path = "../percent-core" }
+units-core = { path = "../units-core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

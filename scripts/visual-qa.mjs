@@ -116,6 +116,42 @@ async function main() {
     await page.waitFor(`document.getElementById("sciDisplay").textContent.includes("2.91421356")`);
     captured.push(await saveShot(page, "desktop-scientific-1280x800.png"));
 
+    // 4b. desktop-programmer-1280x800.png (DWORD 0xDEAD BEEF + bit toggle + carry + Live Formula)
+    await page.evaluate(`(() => {
+      document.getElementById("tabProgrammerBtn").click();
+      document.getElementById("progWidthDword").click();
+      document.getElementById("progRowHex").click();
+      window.scrollTo(0, 0);
+    })()`);
+    await page.waitFor(`document.getElementById("progRowHex").classList.contains("is-active") && !document.querySelector('#tool-programmer [data-prog-key="d"]').disabled`);
+    await page.evaluate(`(() => {
+      for (const k of ["d", "e", "a", "d", "b", "e", "e", "f"]) {
+        document.querySelector('#tool-programmer [data-prog-key="' + k + '"]').click();
+      }
+    })()`);
+    await page.waitFor(`document.getElementById("progValHex").textContent.trim() === "DEAD BEEF"`);
+    await page.evaluate(`document.querySelector('#tool-programmer [data-prog-key="rol_c"]').click()`);
+    await page.waitFor(`document.getElementById("progCarryBtn").textContent.includes("CF = 1")`);
+    await new Promise((r) => setTimeout(r, 150));
+    captured.push(await saveShot(page, "desktop-programmer-1280x800.png"));
+
+    // 4c. desktop-units-1280x800.png (12-category NIST converter + Data Storage 16 GiB -> 17.179869184 GB + all-units strip)
+    await page.evaluate(`(() => {
+      document.getElementById("tabUnitsBtn").click();
+      document.querySelector('#unitsCatPills [data-unit-cat="data"]').click();
+      window.scrollTo(0, 0);
+    })()`);
+    await page.waitFor(`document.getElementById("unitsActiveCategoryBadge").textContent.includes("Data Storage")`);
+    await page.evaluate(`(() => {
+      const inp = document.getElementById("unitsValueInput");
+      inp.value = "16";
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      document.getElementById("calcUnitsBtn").click();
+    })()`);
+    await page.waitFor(`document.getElementById("unitsResult").textContent.includes("17.179869184 GB")`);
+    await new Promise((r) => setTimeout(r, 150));
+    captured.push(await saveShot(page, "desktop-units-1280x800.png"));
+
     // 5. desktop-percent-change-1280x800.png
     await page.evaluate(`(() => {
       document.getElementById("tabPercentBtn").click();
@@ -198,6 +234,30 @@ async function main() {
       "Horizontal overflow on phone-standard-390x844"
     );
     captured.push(await saveShot(page, "phone-standard-390x844.png"));
+
+    // 9b. phone-programmer-390x844.png
+    await page.evaluate(`(() => {
+      document.getElementById("tabProgrammerBtn").click();
+      window.scrollTo(0, 0);
+    })()`);
+    await new Promise((r) => setTimeout(r, 120));
+    assert(
+      await page.evaluate(`document.documentElement.scrollWidth <= window.innerWidth`),
+      "Horizontal overflow on phone-programmer-390x844"
+    );
+    captured.push(await saveShot(page, "phone-programmer-390x844.png"));
+
+    // 9c. phone-units-390x844.png
+    await page.evaluate(`(() => {
+      document.getElementById("tabUnitsBtn").click();
+      window.scrollTo(0, 0);
+    })()`);
+    await new Promise((r) => setTimeout(r, 120));
+    assert(
+      await page.evaluate(`document.documentElement.scrollWidth <= window.innerWidth`),
+      "Horizontal overflow on phone-units-390x844"
+    );
+    captured.push(await saveShot(page, "phone-units-390x844.png"));
 
     // 10. phone-date-countdown-390x844.png
     await page.evaluate(`(() => {

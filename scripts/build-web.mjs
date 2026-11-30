@@ -46,6 +46,8 @@ const JS_BUNDLE_ORDER = [
   "src/calendar-ui.js",
   "src/tools/standard.js",
   "src/tools/scientific.js",
+  "src/tools/programmer.js",
+  "src/tools/units.js",
   "src/tools/date.js",
   "src/tools/percent.js",
   "src/modals.js",
