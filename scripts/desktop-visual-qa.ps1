@@ -207,6 +207,7 @@ public static class PcalcWinCaptureV2 {
     @{ Name = "desktop-exe-scientific.png"; Args = @("--view=scientific", "--no-single-instance") },
     @{ Name = "desktop-exe-programmer.png"; Args = @("--view=programmer", "--no-single-instance") },
     @{ Name = "desktop-exe-units.png";      Args = @("--view=units", "--no-single-instance") },
+    @{ Name = "desktop-exe-graphing.png";   Args = @("--view=graphing", "--no-single-instance") },
     @{ Name = "desktop-exe-mini.png";       Args = @("--mini", "--no-single-instance") }
   )
 

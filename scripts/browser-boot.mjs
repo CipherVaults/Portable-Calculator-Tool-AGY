@@ -19,7 +19,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_WEB = join(ROOT, "target", "web");
 const OUT_SINGLE = join(ROOT, "target", "web-single", "portable-calculator-tool.html");
 const RAW_I18N_KEY_EXPR =
-  String.raw`/\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units)\.[a-zA-Z0-9_.]+\b/`;
+  String.raw`/\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units|graph)\.[a-zA-Z0-9_.]+\b/`;
 
 export function findLocalBrowser() {
   const candidates =
@@ -243,6 +243,7 @@ async function assertZeroRawI18nKeys(page, contextLabel) {
     "tabScientificBtn",
     "tabProgrammerBtn",
     "tabUnitsBtn",
+    "tabGraphingBtn",
     "tabDateBtn",
     "tabPercentBtn",
   ];
@@ -349,6 +350,16 @@ async function runBootTests() {
     })()`);
     await page.waitFor(`document.getElementById("unitsResult").textContent.includes("212 °F") && document.querySelectorAll("#unitsAllGrid .units-all-tile").length === 4`);
 
+    // Test Interactive Graphing Calculator (presets, intersections, trace cursor, Table of Values, inline span error)
+    await page.evaluate(`(() => {
+      document.getElementById("tabGraphingBtn").click();
+    })()`);
+    await page.waitFor(`document.querySelectorAll("#graphFeaturesRow .graph-feature-chip").length >= 2 && document.querySelectorAll("#graphTableBody tr").length === 11`);
+    await page.evaluate(`document.querySelector('#graphPresetsBar [data-graph-preset="intersect"]').click()`);
+    await page.waitFor(`document.getElementById("graphFeaturesRow").textContent.includes("(-1, 1)") && document.getElementById("graphFeaturesRow").textContent.includes("(3, 9)")`);
+    await page.evaluate(`document.querySelector("#graphFeaturesRow .graph-feature-chip.is-intersection").click()`);
+    await page.waitFor(`document.getElementById("graphTraceReadout").textContent.includes("dy/dx=")`);
+
     // Test Countdown + 42-cell mini calendar
     await page.evaluate(`(() => {
       document.getElementById("tabDateBtn").click();
@@ -426,11 +437,11 @@ async function runBootTests() {
     })()`);
     await page.waitFor(`document.getElementById("tipResult").textContent.includes("Each: 40.00")`);
 
-    // Verify App Footer is visible and contains v1.3.0
+    // Verify App Footer is visible and contains v1.4.0
     const footerText = await page.evaluate(`document.getElementById("appFooter")?.textContent || ""`);
-    assert(footerText.includes("Portable Calculator Tool") && footerText.includes("1.3.0"), `Footer missing expected text: "${footerText}"`);
+    assert(footerText.includes("Portable Calculator Tool") && footerText.includes("1.4.0"), `Footer missing expected text: "${footerText}"`);
 
-    // Check zero horizontal overflow across 360, 390, 440, 1280 on ALL 6 tabs
+    // Check zero horizontal overflow across 360, 390, 440, 1280 on ALL 7 tabs
     for (const vp of [
       { width: 360, height: 780, mobile: true },
       { width: 390, height: 844, mobile: true },
@@ -443,6 +454,7 @@ async function runBootTests() {
         "tabScientificBtn",
         "tabProgrammerBtn",
         "tabUnitsBtn",
+        "tabGraphingBtn",
         "tabDateBtn",
         "tabPercentBtn",
       ]) {
@@ -490,7 +502,7 @@ async function runBootTests() {
             if (cmd === "store_load") return { name: args?.name || "doc", status: "empty", readOnly: false, doc: null };
             if (cmd === "store_save") return { ok: true, doc: args?.json || "{}" };
             if (cmd === "engine_call" && args?.op === "meta.versions") {
-              return JSON.stringify({ ok: "true", result: { api: 1, app: "1.3.0", engines: { dateCore: "1.0.0", percentCore: "2.3.0", calcNum: "1.0.0", calcCore: "1.0.0", unitsCore: "1.0.0" } } });
+              return JSON.stringify({ ok: "true", result: { api: 1, app: "1.4.0", engines: { dateCore: "1.0.0", percentCore: "2.3.0", calcNum: "1.0.0", calcCore: "1.0.0", unitsCore: "1.0.0", graphCore: "1.0.0" } } });
             }
             return JSON.stringify({ ok: "false", error: { code: "stub", field: null, message: "stub" } });
           }

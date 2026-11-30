@@ -100,11 +100,21 @@ if (unitsCoreConstVer !== unitsCoreCargoVer) {
   errors.push(`units-core ENGINE_VERSION (${unitsCoreConstVer}) != Cargo.toml (${unitsCoreCargoVer})`);
 }
 
+// 7. Engine version group: graph-core (1.0.0)
+const graphCoreCargoVer = cargoPkgVersion("crates/graph-core/Cargo.toml");
+const graphCoreConstVer = engineConstVersion("crates/graph-core/src/lib.rs");
+if (!semver.test(graphCoreCargoVer)) {
+  errors.push(`crates/graph-core/Cargo.toml: invalid semver "${graphCoreCargoVer}"`);
+}
+if (graphCoreConstVer !== graphCoreCargoVer) {
+  errors.push(`graph-core ENGINE_VERSION (${graphCoreConstVer}) != Cargo.toml (${graphCoreCargoVer})`);
+}
+
 if (errors.length > 0) {
   for (const e of errors) console.error(`check-versions FAIL: ${e}`);
   process.exit(1);
 }
 
 console.log(
-  `check-versions OK: app=${tauriConfVer} (tauri.conf.json + 4 app crates), date-core=${dateCargoVer} (Cargo.toml + ENGINE_VERSION + golden.json), percent-core=${pctCargoVer} (Cargo.toml + ENGINE_VERSION), calc-num=${calcNumCargoVer} (Cargo.toml + ENGINE_VERSION), calc-core=${calcCoreCargoVer} (Cargo.toml + ENGINE_VERSION), units-core=${unitsCoreCargoVer} (Cargo.toml + ENGINE_VERSION).`
+  `check-versions OK: app=${tauriConfVer} (tauri.conf.json + 4 app crates), date-core=${dateCargoVer} (Cargo.toml + ENGINE_VERSION + golden.json), percent-core=${pctCargoVer} (Cargo.toml + ENGINE_VERSION), calc-num=${calcNumCargoVer} (Cargo.toml + ENGINE_VERSION), calc-core=${calcCoreCargoVer} (Cargo.toml + ENGINE_VERSION), units-core=${unitsCoreCargoVer} (Cargo.toml + ENGINE_VERSION), graph-core=${graphCoreCargoVer} (Cargo.toml + ENGINE_VERSION).`
 );

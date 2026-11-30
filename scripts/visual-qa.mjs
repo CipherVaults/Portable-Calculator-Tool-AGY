@@ -152,6 +152,17 @@ async function main() {
     await new Promise((r) => setTimeout(r, 150));
     captured.push(await saveShot(page, "desktop-units-1280x800.png"));
 
+    // 4d. desktop-graphing-1280x800.png (Multi-curve Graphing workspace + roots, intersections & active trace)
+    await page.evaluate(`(() => {
+      document.getElementById("tabGraphingBtn").click();
+      window.scrollTo(0, 0);
+    })()`);
+    await page.waitFor(`document.querySelectorAll("#graphFeaturesRow .graph-feature-chip").length >= 2 && document.querySelectorAll("#graphTableBody tr").length === 11`);
+    await page.evaluate(`document.querySelector("#graphFeaturesRow .graph-feature-chip.is-intersection")?.click()`);
+    await page.waitFor(`document.getElementById("graphTraceReadout").textContent.includes("dy/dx=")`);
+    await new Promise((r) => setTimeout(r, 180));
+    captured.push(await saveShot(page, "desktop-graphing-1280x800.png"));
+
     // 5. desktop-percent-change-1280x800.png
     await page.evaluate(`(() => {
       document.getElementById("tabPercentBtn").click();
@@ -258,6 +269,18 @@ async function main() {
       "Horizontal overflow on phone-units-390x844"
     );
     captured.push(await saveShot(page, "phone-units-390x844.png"));
+
+    // 9d. phone-graphing-390x844.png
+    await page.evaluate(`(() => {
+      document.getElementById("tabGraphingBtn").click();
+      window.scrollTo(0, 0);
+    })()`);
+    await new Promise((r) => setTimeout(r, 180));
+    assert(
+      await page.evaluate(`document.documentElement.scrollWidth <= window.innerWidth`),
+      "Horizontal overflow on phone-graphing-390x844"
+    );
+    captured.push(await saveShot(page, "phone-graphing-390x844.png"));
 
     // 10. phone-date-countdown-390x844.png
     await page.evaluate(`(() => {

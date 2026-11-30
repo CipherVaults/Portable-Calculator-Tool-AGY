@@ -333,6 +333,10 @@ export function initModals({
         (meta.engines.calcNum || "1.0.0") +
         " · calc-core " +
         (meta.engines.calcCore || "1.0.0") +
+        " · units-core " +
+        (meta.engines.unitsCore || "1.0.0") +
+        " · graph-core " +
+        (meta.engines.graphCore || "1.0.0") +
         " · date-core " +
         meta.engines.dateCore +
         " · percent-core " +

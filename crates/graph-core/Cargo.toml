@@ -1,0 +1,12 @@
+[package]
+name = "graph-core"
+version = "1.0.0"
+edition = "2021"
+description = "Pure, deterministic libm-only bytecode expression compiler, adaptive curve sampler, trace & table engine for Portable Calculator Tool."
+authors = ["Mohamed Sayed", "Ahmed Emara", "Antigravity"]
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+libm = "0.2"
+serde = { version = "1", features = ["derive"] }

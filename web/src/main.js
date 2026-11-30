@@ -47,6 +47,7 @@ import { initStandardTool } from "./tools/standard.js";
 import { initScientificTool } from "./tools/scientific.js";
 import { initProgrammerTool } from "./tools/programmer.js";
 import { initUnitsTool } from "./tools/units.js";
+import { initGraphingTool } from "./tools/graphing.js";
 import { initDateTool } from "./tools/date.js";
 import { initPercentTool } from "./tools/percent.js";
 import { initModals } from "./modals.js";
@@ -54,7 +55,7 @@ import { initModals } from "./modals.js";
 const AUTO_SAVE_DEBOUNCE_MS = 800;
 const HISTORY_PAGE_SIZE = 60;
 const RAW_I18N_KEY_RE =
-  /\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units)\.[a-zA-Z0-9_.]+\b/;
+  /\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units|graph)\.[a-zA-Z0-9_.]+\b/;
 
 const STANDARD_NAV = [
   { href: "#card-standard", key: "nav.standard", calc: "standard", dot: "" },
@@ -90,6 +91,13 @@ const UNITS_NAV = [
   { href: "#historySection", key: "nav.history", calc: "history", dot: "rail-dot-milestone" },
 ];
 
+const GRAPHING_NAV = [
+  { href: "#card-graph-plot", key: "nav.graphPlot", calc: "graph-plot", dot: "" },
+  { href: "#graphFunctionsPanel", key: "nav.graphFunctions", calc: "graph-functions", dot: "rail-dot-green" },
+  { href: "#card-graph-table", key: "nav.graphTable", calc: "graph-table", dot: "rail-dot-milestone" },
+  { href: "#historySection", key: "nav.history", calc: "history", dot: "rail-dot-personal" },
+];
+
 const DATE_NAV = [
   { href: "#card-countdown", key: "nav.countdown", calc: "countdown", dot: "" },
   { href: "#card-between", key: "nav.between", calc: "between", dot: "rail-dot-green" },
@@ -117,6 +125,7 @@ const TOOL_LABEL_KEYS = {
   scientific: "tool.scientific",
   programmer: "tool.programmer",
   units: "tool.units",
+  graphing: "tool.graphing",
   date: "tool.date",
   percent: "tool.percent",
 };
@@ -137,6 +146,7 @@ const CALC_LABELS = {
   power: "power",
   pressure: "pressure",
   angle: "angle",
+  graphing: "graphing",
   countdown: "countdown",
   between: "date diff",
   add: "add / sub",
@@ -153,7 +163,7 @@ const CALC_LABELS = {
   tip: "tip & split",
 };
 
-const VALID_TOOLS = new Set(["standard", "scientific", "programmer", "units", "date", "percent"]);
+const VALID_TOOLS = new Set(["standard", "scientific", "programmer", "units", "graphing", "date", "percent"]);
 
 function makeEntryId() {
   return "h-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
@@ -228,6 +238,14 @@ async function runTauriSmokeTestIfRequested() {
       to: "F",
       value: "100",
     });
+    const graphCheck = await engineCall("graph.sample", {
+      functions: [{ id: "f1", expression: "x^2 - 4", enabled: true }],
+      xMin: -10,
+      xMax: 10,
+      yMin: -10,
+      yMax: 10,
+      pixelWidth: 200,
+    });
     const bodyText = document.body?.innerText || "";
     const rawKeyMatch = bodyText.match(RAW_I18N_KEY_RE);
     const i18nClean = !rawKeyMatch;
@@ -247,12 +265,14 @@ async function runTauriSmokeTestIfRequested() {
       progCheck.result?.readouts?.decSigned === "-1" &&
       unitsCheck.ok === "true" &&
       unitsCheck.result?.value === "212" &&
+      graphCheck.ok === "true" &&
+      graphCheck.result?.curves?.[0]?.roots?.length === 2 &&
       i18nClean;
     await invoke("report_smoke_result", {
       ok,
       detail: ok
-        ? "app=" + versions.result.app + " date=365d pct=20.00% std=220 sci=1.5 prog=-1 units=212F i18n=clean"
-        : JSON.stringify({ versions, dateCheck, pctCheck, stdCheck, sciCheck, progCheck, unitsCheck, rawKeyMatch }),
+        ? "app=" + versions.result.app + " date=365d pct=20.00% std=220 sci=1.5 prog=-1 units=212F graph=2r i18n=clean"
+        : JSON.stringify({ versions, dateCheck, pctCheck, stdCheck, sciCheck, progCheck, unitsCheck, graphCheck, rawKeyMatch }),
     });
   } catch (err) {
     try {
@@ -553,12 +573,15 @@ async function boot() {
       items = [{ calc: "programmer", key: "tool.programmer" }];
     } else if (effectiveScope === "units") {
       items = UNITS_NAV.filter((x) => x.calc !== "history");
+    } else if (effectiveScope === "graphing") {
+      items = [{ calc: "graphing", key: "tool.graphing" }];
     } else {
       items = [
         { calc: "standard", key: "tool.standard" },
         { calc: "scientific", key: "tool.scientific" },
         { calc: "programmer", key: "tool.programmer" },
         ...UNITS_NAV.filter((x) => x.calc !== "history"),
+        { calc: "graphing", key: "tool.graphing" },
         ...DATE_NAV.filter((x) => x.calc !== "history"),
         ...PERCENT_NAV.filter((x) => x.calc !== "history"),
       ];
@@ -757,6 +780,7 @@ async function boot() {
         else if (entry.tool === "scientific") cardId = await scientificTool.restoreEntry(entry);
         else if (entry.tool === "programmer") cardId = await programmerTool.restoreEntry(entry);
         else if (entry.tool === "units") cardId = await unitsTool.restoreEntry(entry);
+        else if (entry.tool === "graphing") cardId = await graphingTool.restoreEntry(entry);
         if (cardId) {
           setCardLineageIndicator(cardId, entry);
           const card = byId(cardId);
@@ -1042,7 +1066,7 @@ async function boot() {
   async function handleExportJson() {
     const notesMap = await loadAllNotesMap();
     const bundle = buildExportBundle({
-      appVersion: meta?.app || "1.3.0",
+      appVersion: meta?.app || "1.4.0",
       settings,
       countdowns: countdownsDoc,
       historyEntries,
@@ -1299,6 +1323,7 @@ async function boot() {
     const railList = byId("railNavList");
     const railCdBlock = byId("railCountdownsBlock");
     const railMemBlock = byId("railMemoryBlock");
+    const railGraphBlock = byId("railGraphPresetsBlock");
 
     let defs = DATE_NAV;
     if (activeTool === "percent") defs = PERCENT_NAV;
@@ -1306,6 +1331,7 @@ async function boot() {
     else if (activeTool === "scientific") defs = SCIENTIFIC_NAV;
     else if (activeTool === "programmer") defs = PROGRAMMER_NAV;
     else if (activeTool === "units") defs = UNITS_NAV;
+    else if (activeTool === "graphing") defs = GRAPHING_NAV;
 
     let sorted = [...defs];
     if (activeTool === "date" || activeTool === "percent") {
@@ -1379,6 +1405,7 @@ async function boot() {
 
     railCdBlock?.classList.toggle("hidden", activeTool !== "date");
     railMemBlock?.classList.toggle("hidden", activeTool !== "standard" && activeTool !== "scientific");
+    railGraphBlock?.classList.toggle("hidden", activeTool !== "graphing");
     updateRailMemoryStat();
   }
 
@@ -1391,6 +1418,7 @@ async function boot() {
       scientific: [byId("tool-scientific"), byId("tabScientificBtn")],
       programmer: [byId("tool-programmer"), byId("tabProgrammerBtn")],
       units: [byId("tool-units"), byId("tabUnitsBtn")],
+      graphing: [byId("tool-graphing"), byId("tabGraphingBtn")],
       date: [byId("tool-date"), byId("tabDateBtn")],
       percent: [byId("tool-percent"), byId("tabPercentBtn")],
     };
@@ -1400,6 +1428,10 @@ async function boot() {
       viewEl?.classList.toggle("hidden", !active);
       tabEl?.classList.toggle("active", active);
       tabEl?.setAttribute("aria-selected", String(active));
+    }
+
+    if (activeTool === "graphing") {
+      graphingTool?.onActivated?.();
     }
 
     const miniStdBtn = byId("miniTabStandardBtn");
@@ -1482,6 +1514,7 @@ async function boot() {
   byId("tabScientificBtn")?.addEventListener("click", () => setActiveTool("scientific"));
   byId("tabProgrammerBtn")?.addEventListener("click", () => setActiveTool("programmer"));
   byId("tabUnitsBtn")?.addEventListener("click", () => setActiveTool("units"));
+  byId("tabGraphingBtn")?.addEventListener("click", () => setActiveTool("graphing"));
   byId("tabDateBtn")?.addEventListener("click", () => setActiveTool("date"));
   byId("tabPercentBtn")?.addEventListener("click", () => setActiveTool("percent"));
 
@@ -1589,9 +1622,22 @@ async function boot() {
     },
   });
   shortcuts.register({
-    id: "tool-date",
+    id: "tool-graphing",
     chords: ["5", "alt+5"],
     displayKeys: ["5", "Alt+5"],
+    labelKey: "shortcut.switchGraphing",
+    category: "navigation",
+    allowInInput: false,
+    handler: (ev) => {
+      if (isKeypadActive() && !ev.altKey) return false;
+      setActiveTool("graphing");
+      return true;
+    },
+  });
+  shortcuts.register({
+    id: "tool-date",
+    chords: ["6", "alt+6"],
+    displayKeys: ["6", "Alt+6"],
     labelKey: "shortcut.switchDate",
     category: "navigation",
     allowInInput: false,
@@ -1603,8 +1649,8 @@ async function boot() {
   });
   shortcuts.register({
     id: "tool-percent",
-    chords: ["6", "alt+6"],
-    displayKeys: ["6", "Alt+6"],
+    chords: ["7", "alt+7"],
+    displayKeys: ["7", "Alt+7"],
     labelKey: "shortcut.switchPercent",
     category: "navigation",
     allowInInput: false,
@@ -1684,6 +1730,7 @@ async function boot() {
   let scientificTool = null;
   let programmerTool = null;
   let unitsTool = null;
+  let graphingTool = null;
 
   function setSharedMemoryBank(nextBank) {
     if (nextBank && Array.isArray(nextBank.slots)) {
@@ -1785,11 +1832,18 @@ async function boot() {
     surface: isMiniMode ? "mini" : "main",
   });
 
+  graphingTool = initGraphingTool({
+    recordHistory,
+    scheduleAutoSave,
+    surface: isMiniMode ? "mini" : "main",
+  });
+
   byId("clearAllBtn").addEventListener("click", () => {
     if (activeTool === "standard") standardTool.clearAll();
     else if (activeTool === "scientific") scientificTool.clearAll();
     else if (activeTool === "programmer") programmerTool.clearAll();
     else if (activeTool === "units") unitsTool.clearAll();
+    else if (activeTool === "graphing") graphingTool.clearAll();
     else if (activeTool === "date") dateTool.clearAll();
     else percentTool.clearAll();
   });

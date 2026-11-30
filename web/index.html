@@ -34,6 +34,7 @@
           <button class="tool-tab" id="tabScientificBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-scientific" data-i18n="tool.scientific">Scientific</button>
           <button class="tool-tab" id="tabProgrammerBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-programmer" data-i18n="tool.programmer">Programmer</button>
           <button class="tool-tab" id="tabUnitsBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-units" data-i18n="tool.units">Units</button>
+          <button class="tool-tab" id="tabGraphingBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-graphing" data-i18n="tool.graphing">Graphing</button>
           <button class="tool-tab active" id="tabDateBtn" type="button" role="tab" aria-selected="true" aria-controls="tool-date" data-i18n="tool.date">Date</button>
           <button class="tool-tab" id="tabPercentBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-percent" data-i18n="tool.percent">Percentage</button>
         </div>
@@ -92,6 +93,12 @@
             <div class="rail-title" data-i18n="rail.memoryStatus">Memory Bank</div>
           </div>
           <div class="rail-memory-stat num-ltr" id="railMemoryStat">0 / 20 slots used</div>
+        </div>
+        <div class="rail-block rail-block-graph hidden" id="railGraphPresetsBlock">
+          <div class="rail-block-header">
+            <div class="rail-title" data-i18n="rail.graphPresets">Quick Presets</div>
+          </div>
+          <div class="rail-preset-list" id="railGraphPresetsList"></div>
         </div>
       </aside>
 
@@ -544,6 +551,132 @@
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- INTERACTIVE GRAPHING CALCULATOR VIEW (LIBM BYTECODE SAMPLER)        -->
+    <!-- =================================================================== -->
+    <section class="tool-view hidden" id="tool-graphing" role="tabpanel" aria-labelledby="tabGraphingBtn">
+      <div class="cards-container" id="graphingCardsContainer">
+        <article class="calc-section graph-card" id="card-graph-plot" data-calc="graphing">
+          <div class="calc-card-header">
+            <div class="calc-card-heading">
+              <div class="section-title" data-i18n="graph.title">Interactive Graphing Calculator</div>
+              <div class="section-subtitle" data-i18n="graph.subtitle">Deterministic libm-only bytecode sampler · up to 6 simultaneous y = f(x) curves · pole/discontinuity splitting, roots, intersections &amp; Table of Values.</div>
+            </div>
+          </div>
+          <div class="calc-card-body">
+            <div class="graph-toolbar">
+              <div class="graph-toolbar-group">
+                <div class="mode-toggle" role="group" aria-label="Graph angle unit">
+                  <button class="mode-btn active" id="graphAngleRadBtn" type="button" data-graph-angle="rad" aria-pressed="true">RAD</button>
+                  <button class="mode-btn" id="graphAngleDegBtn" type="button" data-graph-angle="deg" aria-pressed="false">DEG</button>
+                  <button class="mode-btn" id="graphAngleGradBtn" type="button" data-graph-angle="grad" aria-pressed="false">GRAD</button>
+                </div>
+                <button class="utility-btn" id="graphZoomInBtn" type="button" aria-label="Zoom in" title="Zoom in" data-i18n="graph.zoomIn">+</button>
+                <button class="utility-btn" id="graphZoomOutBtn" type="button" aria-label="Zoom out" title="Zoom out" data-i18n="graph.zoomOut">−</button>
+                <button class="utility-btn" id="graphResetViewBtn" type="button" data-i18n="graph.resetView">Reset [-10, 10]</button>
+                <span class="graph-bounds-badge num-ltr" id="graphBoundsBadge">x: [-10, 10] · y: [-10, 10]</span>
+              </div>
+              <div class="graph-toolbar-group">
+                <button class="utility-btn" id="graphExportSvgBtn" type="button" data-i18n="graph.exportSvg">Export SVG</button>
+                <button class="utility-btn" id="graphExportPngBtn" type="button" data-i18n="graph.exportPng">Export PNG</button>
+                <button class="calc-btn" id="graphSaveHistoryBtn" type="button" data-i18n="graph.saveHistory">Save Plot</button>
+              </div>
+            </div>
+
+            <div class="graph-presets-bar" id="graphPresetsBar" role="group" aria-label="Graph preset expressions">
+              <span class="graph-presets-label" data-i18n="graph.presetsLabel">Presets</span>
+            </div>
+
+            <div class="graph-stage-grid">
+              <div class="graph-plot-col">
+                <div class="graph-canvas-wrap">
+                  <canvas class="graph-canvas" id="graphCanvas" tabindex="0" role="img" aria-label="Interactive function plot"></canvas>
+                  <div class="graph-canvas-hint">
+                    <span data-i18n="graph.canvasHint">Drag to pan · Wheel / pinch to zoom · Click or ←/→ to trace · 0 resets</span>
+                    <span class="num-ltr" id="graphPerfBadge">0 ms</span>
+                  </div>
+                </div>
+
+                <div class="graph-trace-bar" id="graphTraceBar" role="status" aria-live="polite">
+                  <div class="graph-trace-head">
+                    <span class="graph-trace-title" data-i18n="graph.traceTitle">Trace Cursor</span>
+                    <span class="graph-trace-x num-ltr" id="graphTraceX">x = 0</span>
+                  </div>
+                  <div class="graph-trace-readout num-ltr" id="graphTraceReadout" data-i18n="graph.traceIdle">Hover, click plot, or press ← / → to trace f(x) and dy/dx</div>
+                  <div class="graph-features-row" id="graphFeaturesRow" aria-label="Detected roots and intersections"></div>
+                </div>
+              </div>
+
+              <div class="graph-side-panel" id="graphFunctionsPanel">
+                <div class="graph-fn-header">
+                  <div class="formula-title" data-i18n="graph.functionsTitle">Functions (up to 6)</div>
+                  <button class="utility-btn" id="graphAddFnBtn" type="button" data-i18n="graph.addFunction">+ Add f(x)</button>
+                </div>
+                <div class="graph-fn-list" id="graphFnList"></div>
+
+                <div class="graph-bounds-form">
+                  <div class="graph-bounds-field">
+                    <label for="graphXMin" data-i18n="graph.xMin">x min</label>
+                    <input class="num-ltr" type="text" id="graphXMin" value="-10" inputmode="decimal" autocomplete="off">
+                  </div>
+                  <div class="graph-bounds-field">
+                    <label for="graphXMax" data-i18n="graph.xMax">x max</label>
+                    <input class="num-ltr" type="text" id="graphXMax" value="10" inputmode="decimal" autocomplete="off">
+                  </div>
+                  <div class="graph-bounds-field">
+                    <label for="graphYMin" data-i18n="graph.yMin">y min</label>
+                    <input class="num-ltr" type="text" id="graphYMin" value="-10" inputmode="decimal" autocomplete="off">
+                  </div>
+                  <div class="graph-bounds-field">
+                    <label for="graphYMax" data-i18n="graph.yMax">y max</label>
+                    <input class="num-ltr" type="text" id="graphYMax" value="10" inputmode="decimal" autocomplete="off">
+                  </div>
+                </div>
+                <div class="button-group">
+                  <button class="utility-btn" id="graphApplyBoundsBtn" type="button" data-i18n="graph.applyBounds">Apply Bounds</button>
+                </div>
+                <div class="field-error hidden" id="graphBoundsError" role="alert"></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="calc-section graph-card" id="card-graph-table" data-calc="graph-table">
+          <div class="calc-card-header">
+            <div class="calc-card-heading">
+              <div class="section-title" data-i18n="graph.tableTitle">Table of Values</div>
+              <div class="section-subtitle" data-i18n="graph.tableSubtitle">Deterministic evaluation across x = start + k·step (up to 200 rows) with formula-safe CSV copy.</div>
+            </div>
+          </div>
+          <div class="calc-card-body">
+            <div class="graph-table-controls">
+              <div class="input-row">
+                <label for="graphTableStart" data-i18n="graph.tableStart">x start</label>
+                <input class="num-ltr" type="text" id="graphTableStart" value="-5" inputmode="decimal" autocomplete="off">
+              </div>
+              <div class="input-row">
+                <label for="graphTableStep" data-i18n="graph.tableStep">step</label>
+                <input class="num-ltr" type="text" id="graphTableStep" value="1" inputmode="decimal" autocomplete="off">
+              </div>
+              <div class="input-row">
+                <label for="graphTableCount" data-i18n="graph.tableRows">rows (1–200)</label>
+                <input class="num-ltr" type="number" id="graphTableCount" value="11" min="1" max="200" step="1">
+              </div>
+              <button class="calc-btn" id="graphTableUpdateBtn" type="button" data-i18n="graph.tableGenerate">update table</button>
+              <button class="copy-btn" id="graphTableCopyCsvBtn" type="button" data-i18n="graph.tableCopyCsv">copy CSV</button>
+            </div>
+            <div class="field-error hidden" id="graphTableError" role="alert"></div>
+            <div class="graph-table-wrap">
+              <table class="graph-table" id="graphTableEl">
+                <thead id="graphTableHead"></thead>
+                <tbody id="graphTableBody"></tbody>
+              </table>
             </div>
           </div>
         </article>
