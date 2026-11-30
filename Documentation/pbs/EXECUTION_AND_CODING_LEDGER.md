@@ -146,3 +146,36 @@ The Windows run exposed a lost-history race, insufficient contrast in the pinned
 An early double-build spanned a change to derivative handling. The accepted comparison used the frozen source for both builds. The numerical calculus, graph and probability routines use deterministic binary64. The algebra and Run-Mat engines use 34-significant-digit decimal arithmetic. S⇔D uses a symbolic result when the exact evaluator can establish it.
 
 All [41 original PNGs](../qa/v1.6.0/) matched the local capture files by SHA-256. The four primary native views are [Countdown](../qa/v1.6.0/desktop-exe-date.png), [Run-Mat](../qa/v1.6.0/desktop-exe-scientific.png), [Graph](../qa/v1.6.0/desktop-exe-graphing.png) and [Mini](../qa/v1.6.0/desktop-exe-mini.png). The coordinator owns independent visual acceptance and promotion after reviewing CI on the pushed revision.
+
+## E-07 · v1.6.0 Pass 2
+
+30 November 2026. Pass 1 base `7203f80d4b20f7248fec44c9a4075a7ba8ffa215`. The frozen product tree is in `f5d1b80ad75505cab25b8ecf83d20c7dca6033f7`. The final QA scripts are in `560eb9874bde100ee61782da82a4472a8d97b2e4`. The checks ran on the local Windows working tree that produced these revisions. The native capture was repeated with the final harness and the same executable.
+
+| Local gate | Result |
+|---|---|
+| `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` | Passed. |
+| `cargo clippy -p calc-num -p calc-core -p date-core -p percent-core -p units-core -p graph-core -p pcalc-api -p pcalc-wasm --target wasm32-unknown-unknown --locked -- -D warnings` | Passed. |
+| `cargo test --workspace --locked` | 180 passed, 0 failed. Includes independent native store reopening, Casio bounds, numeral preference migration and the Mini allocator boundary. |
+| `cargo run -p date-core --example gen_golden --locked -- --check` | 13,965 cases and 22,063,565 bytes matched the fixture. |
+| `node scripts/build-wasm.mjs --check-twice` | Two byte-identical builds. 1,110,693 bytes against the 1,500,000-byte ceiling. SHA-256 `d7e7507f218f509055d32293ce2b72522d31244206acd9c3e121298a9a48b2b8`. |
+| `node scripts/build-web.mjs` | 54 served assets, cache `pcalc-69b44b318097`, 2,566,041-byte standalone HTML. The 12 static catalogs were regenerated. |
+| `node scripts/check-wasm.mjs` | 24,691 goldens in each of three time zones, 275,000 seeded requests, 28 cap boundary pairs, 6 malformed input cases and 8 float round-trip checks passed. |
+| `python scripts/check-calc-oracle.py`, `node scripts/check-prog-units-oracle.mjs` | 729 decimal, 423 Programmer and 524 unit checks passed. |
+| `node scripts/check-graph-oracle.mjs`, `node scripts/check-casio-oracle.mjs` | 68 graph checks and 550 Casio cases passed. Four-curve graph medians were 3.65 ms on WASM and 2.43 ms through the native bridge. |
+| `node scripts/check-web.mjs`, `node scripts/check-i18n.mjs` | All 291 audited contrast pairs met 4.5:1. Theme minima were 5.36:1 Terminal, 5.09:1 Daylight and 5.02:1 Retro. 526 shared keys and four plural groups passed across 12 locales. The two About links passed the offline resource check. |
+| `node scripts/check-unsafe.mjs`, `node scripts/check-unicode.mjs`, `node scripts/check-versions.mjs` | Passed. Desktop capabilities have empty permissions. About reads the active application and six actual engine versions. |
+| `python scripts/generate-icons.py --check` | Decoded and compared the 1024px master, 17 native PNGs, seven ICO frames, seven ICNS chunks and the two built PWA icons. The native harness additionally compared the icon obtained from each captured window with the project artwork. |
+| `node scripts/browser-boot.mjs` | Served PWA, strict desktop CSP, standalone file, no-WASM recovery, multi-Mini launch, cross-window replay and slot reuse passed. The final CDP helper also rejects pending requests when a closing target disconnects. |
+| `node scripts/safety-eval.mjs` | Full suite passed, including concurrent imports of 200 rich rows, pinned-row retention, JSON/CSV output, filtered clear and linked-note Undo. The five samples are recorded below. |
+| `node scripts/visual-qa.mjs` | 30 captures. The six tools opened at phone width in all 36 language/theme combinations. Countdown calendar bounds were y=290–538 at 1280 × 800. The suite reported zero page errors and zero horizontal overflow. |
+| `powershell -ExecutionPolicy Bypass -File scripts/desktop-visual-qa.ps1` | Release build, native smoke, 13 captures, multi-Mini creation, shared history, pin, closure and slot reuse passed. A second run with `-SkipBuild` confirmed the final harness, closed the owned HWNDs and found zero surviving WebView2 processes in the isolated profiles. Executable SHA-256 `28167944721c85614734e20a88b36dba41ca9fb7c955b88864e6c102085851c1`. |
+
+**History timing.** Under 4× CPU throttling, the benchmark seeded 2,200 rows and recorded five writes. Internal record-to-DOM times were 36.6, 37.7, 32.1, 8.3 and 40.0 ms. Median 36.6 ms, down from Pass 1's 55.3 ms. The outer click-to-observed-count times were 84.4, 66.0, 34.4, 64.6 and 109.0 ms, with a median of 66.0 ms. The benchmark asserts internal median <50 ms and maximum <100 ms. A preliminary build had a 20.6 ms internal median.
+
+**Review boundaries.** The native allocator test fills all 50 slots with alternating live and in-flight reservations, verifies refusal, then reuses a closed slot. Separate tests drive actual native windows. The browser harness exercises independent launchers, nested Full App navigation, and two real Minis with 48 occupied Web Locks for the refusal case. Advanced Mini was exercised at 440 × 680 in the six soft-key panels for all 12 locales and three themes. The Windows hardware key was left configured as found.
+
+**50 live browser Minis.** A separate served Chromium run opened 50 actual Basic Mini windows through the UI. All 50 reached engine-ready state under their expected names. The 51st click displayed the refusal and the count stayed at 50. Ctrl+W closed slot 25. The next click created a new target named `pcalc-mini-25`. Chromium used a four-renderer process limit for this run. All eight owned browser processes exited.
+
+**QA corrections.** Running multiple consumers while the native oracle bridge was being relinked initially hit a Windows binary lock. The final oracle runs used the rebuilt bridge. An older CDP driver could hang when a popup closed before replying. The final driver handles that disconnect and independently checks that the target disappeared. Two interrupted runs left temporary test profiles outside the checkout. Their processes exited. The Windows capture harness now closes the Mini HWNDs before Main and waits for each to disappear. A contrast probe found a brief low-contrast frame during a tab color transition in Daylight. Tab selection now changes its colors immediately.
+
+The [43 archived Pass 2 PNGs](../qa/v1.6.0/pass-2/) matched the capture output by SHA-256 and decoded successfully. Claude CLI owns the independent audit. Coordinator acceptance and release promotion are outstanding.

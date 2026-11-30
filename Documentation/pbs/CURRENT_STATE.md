@@ -6,13 +6,14 @@
 
 ## v1.6.0 candidate on dev · 30 November 2026
 
-The candidate starts at `85b36adafd19da0eb9a3af8128ebc90371adc2be`, the verified v1.5.0 baseline on both branches. The current request authorizes implementation, local verification and delivery to `origin/dev`. The coordinator owns visual acceptance and release promotion.
+Release baseline `85b36adafd19da0eb9a3af8128ebc90371adc2be`. The owner authorized Pass 2 from `7203f80d4b20f7248fec44c9a4075a7ba8ffa215` on `dev`. Product changes are at `f5d1b80` and their QA harness at `560eb98`. Independent audit and coordinator acceptance are pending.
 
 | Component | Candidate state |
 |---|---|
-| Desktop and web | Mini opens from the running calculator, inherits appearance and language, shares history and returns to Main. The desktop windows have empty plugin permissions and use Tauri's authenticated JSON IPC. |
+| Desktop and web | Settings persists the new Mini's default. Up to 50 numbered Minis share History and restore advanced calculations. About displays the live runtime, engine versions and both project links. Desktop plugin permissions are empty. |
 | Date | Countdown shows the state and mark, ticking duration, target line and full calendar. Its timestamp arithmetic expands on request and remains available to Copy Steps. |
-| Scientific | Six soft keys cover Run-Mat, Graph, Table, Equation, Matrix / Vector and Stat / Dist. Old graph routes and history entries continue to open F2. |
+| Scientific | Six soft keys cover seven editable history sub-modes. FORMAT includes mixed fractions and engineering notation. Catalog, Tools, cursor controls and EXE work in Main and Advanced Mini. Legacy graph routes remain supported. |
+| History performance | At 2,200 rows and 4× CPU throttling the final five-record median was 36.6 ms and the maximum was 40.0 ms. The separate click-to-observed-count median was 66.0 ms. |
 | Engines | The unified API has 43 operations. Existing engine version numbers stay decoupled from the 1.6.0 app crates. Numerical calculus, probability and graphing use deterministic binary64. Algebra and the Run-Mat decimal evaluator use 34 significant digits. |
 | Evidence and next review | The command results and capture locations are in [the execution ledger](EXECUTION_AND_CODING_LEDGER.md). Review ownership is in [Continuation State](CONTINUATION_STATE.md). |
 

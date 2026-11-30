@@ -12,7 +12,8 @@
 
 ## 2. Least-Privilege Desktop Capabilities & CSP (Closing Date Dossier Gap)
 
-- **Capability lock.** The only window labels are `main` and `mini`. Both use the same empty plugin permission list. `scripts/check-unsafe.mjs` checks both the labels and the list.
+- **Capability lock.** The manifest allows exactly `main`, `mini` and `mini-*` with an empty permissions array. Runtime construction limits numbered Mini labels to 1 through 50. `scripts/check-unsafe.mjs` enforces the manifest.
+- **About links.** The two fixed HTTPS anchors are the only external destinations permitted by the offline web audit. Desktop dispatches a closed choice of project link IDs to the OS browser. The page retains its existing resource CSP.
 - **Authenticated local IPC.** Tauri 2.13 initially tries to fetch an IPC URL. The desktop CSP rejects that attempt before Tauri retries with WebView messaging. The app now selects that local transport directly using `tauri::Builder::invoke_system` and `src-tauri/src/ipc.js` on Windows and Linux. Tauri supplies the per-runtime invoke key, validates it on receipt, dispatches only registered commands, and routes replies to its original callback or error ID. All application command payloads are JSON. The `customProtocolIpcBlocked` flag selects Tauri's built-in callback reply path even for larger response objects. The corresponding upstream implementation in the locked `tauri` crate is in `src/app.rs` (`invoke_system`), `scripts/ipc-protocol.js` and `src/ipc/protocol.rs`.
 - **Strict Desktop CSP:** `src-tauri/tauri.conf.json` sets:
   `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
@@ -36,7 +37,7 @@
 - **Symlink & Non-Regular File Refusal:** Uses metadata/open checks to refuse symlinks, directories, and special device files so an attacker cannot redirect writes via link attacks.
 - **Atomic Private Writes:** Writes to a unique sibling temp file, calls `sync_all()`, restricts Unix permissions (`0o600`), and atomically renames over the target.
 - **Cross-Process Lock:** Exclusive OS lock on `docs.lock` serializes writes and clears across processes.
-- **Shared Mini history.** Both windows compare their canonical history snapshot under that lock through `store_save_if`. An interleaved edit retries against the newer snapshot. The frontend waits for the write before it notifies the other window.
+- **Shared Mini history.** Main and numbered Minis compare their canonical history snapshot under that lock through `store_save_if`. An interleaved edit retries against the newer snapshot. The frontend waits for the write before notifying peers. The Casio payload has its own version and a 48 KiB serialized byte limit.
 - **Data-Loss Prevention:** Raw `schemaVersion`-first check (`Status::Newer` is read-only, never backed up, never cleared); clock-setback-safe backup pruning (FI-05); re-validating `clear()` returning `Recovered` if valid again (FI-13).
 
 ## 5. Supply-Chain & Source Integrity

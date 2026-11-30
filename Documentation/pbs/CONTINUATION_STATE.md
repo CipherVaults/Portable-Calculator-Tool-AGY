@@ -3,10 +3,10 @@
 **Last updated:** 2026-11-30
 **Active handoff** · v1.6.0 development candidate on `dev`.
 
-1. Review the candidate on the exact pushed revision. Read the [execution ledger](EXECUTION_AND_CODING_LEDGER.md) for the local checks, engine hash and evidence. Check the Ubuntu and Windows CI jobs on the same revision.
-2. Review the [41 archived screenshots](../qa/v1.6.0/). Start with the native Countdown, Run-Mat, F2 Graph and Mini captures. The archive includes all 11 Windows and 30 browser captures. The two visual QA scripts regenerate them under `target/visual-qa/`.
-3. For interactive review, launch the executable with `--view=graphing`, verify that Scientific opens on F2, then open Mini from the toolbar or with Ctrl+Shift+M. Check the Arabized RTL layout in the three themes and the Countdown disclosure with Copy Steps.
-4. Coordinator records acceptance and decides PR promotion and tagging.
+1. Claude CLI Opus 5.5 High takes the independent security and hygiene audit on the pushed `dev` revision. Compare the full SHA with `git ls-remote origin dev`, inspect the diff from `7203f80`, and check the Windows and Ubuntu CI jobs for that revision. [Pass 2 execution record](EXECUTION_AND_CODING_LEDGER.md#e-07--v160-pass-2)
+2. Review the [43 Pass 2 screenshots](../qa/v1.6.0/pass-2/). The Windows Advanced Mini and About captures show the native title bars, complete version list and runtime. The other scenes include Countdown, all six tools, the three themes and Arabic RTL.
+3. For interactive review, choose Advanced in Settings and open Mini with Ctrl+Shift+M. Evaluate a fraction, open another Mini and use its History to edit the expression. Exercise FORMAT, switch to a matrix or graph, change its inputs, and restore the original saved entry. Check pinning, Ctrl+W and reuse of a closed slot. The optional physical Windows AppKey 18 was not rebound or pressed during automated QA.
+4. The coordinator records acceptance after the audit and decides promotion through a PR to `main`.
 
 ## Do Not Repeat (Inherited & Local Guardrails)
 

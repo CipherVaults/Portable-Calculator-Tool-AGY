@@ -7,14 +7,14 @@
 
 **Candidate** · v1.6.0, 30 November 2026
 
-## Handoff to the coordinator
+## Pass 2 handoff to Claude CLI and the coordinator
 
-This revision brings the scientific keypad and plotter into one six-panel Scientific workspace. The previous Graphing route opens its Graph panel. Countdown's full trace is available behind Show details. Mini uses a separate native WebView or a named browser popup and shares calculation history with Main.
+The owner authorized Pass 2 from `7203f80`. Product revision `f5d1b80` adds up to 50 Mini slots, a saved Basic/Casio preference, editable Casio history and the FORMAT, Catalog and Tools controls. QA revision `560eb98` exercises the shared history, native lifecycle and locale paths. The local 2,200-row record median was 36.6 ms at 4× CPU throttling. The separate click-to-observed-count median was 66.0 ms.
 
 1. [Current State](Documentation/pbs/CURRENT_STATE.md) records the baseline, delivered scope and ownership.
 2. [Execution & Coding Ledger](Documentation/pbs/EXECUTION_AND_CODING_LEDGER.md) records the tested source, command results, precision and screenshot evidence.
-3. [Continuation State](Documentation/pbs/CONTINUATION_STATE.md) gives the coordinator's independent review steps.
-4. [The screenshot archive](Documentation/qa/v1.6.0/) includes 11 captures of the Windows executable and 30 browser captures. The files named `desktop-exe-date.png`, `desktop-exe-scientific.png`, `desktop-exe-graphing.png` and `desktop-exe-mini.png` show the four requested native views.
+3. [Continuation State](Documentation/pbs/CONTINUATION_STATE.md) gives Claude CLI Opus 5.5 High the next independent security and hygiene review and records coordinator ownership of release promotion.
+4. [Pass 2 screenshots](Documentation/qa/v1.6.0/pass-2/) include 13 Windows captures and 30 browser captures. Start with [Advanced Mini](Documentation/qa/v1.6.0/pass-2/desktop-exe-mini-casio.png) and [About](Documentation/qa/v1.6.0/pass-2/desktop-exe-about.png). The parent folder preserves the Pass 1 captures.
 
 The [README](README.md) describes the tools, numerical conventions and rebuild commands. Release and visual acceptance remain with the coordinator.
 
