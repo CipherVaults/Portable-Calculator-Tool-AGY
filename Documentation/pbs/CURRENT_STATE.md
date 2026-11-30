@@ -4,12 +4,28 @@
 **PBS Version:** AI PBS v1.1
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
 
-## Current Authority
+## v1.6.0 candidate on dev · 30 November 2026
+
+The candidate starts at `85b36adafd19da0eb9a3af8128ebc90371adc2be`, the verified v1.5.0 baseline on both branches. The current request authorizes implementation, local verification and delivery to `origin/dev`. The coordinator owns visual acceptance and release promotion.
+
+| Component | Candidate state |
+|---|---|
+| Desktop and web | Mini opens from the running calculator, inherits appearance and language, shares history and returns to Main. The desktop windows have empty plugin permissions and use Tauri's authenticated JSON IPC. |
+| Date | Countdown shows the state and mark, ticking duration, target line and full calendar. Its timestamp arithmetic expands on request and remains available to Copy Steps. |
+| Scientific | Six soft keys cover Run-Mat, Graph, Table, Equation, Matrix / Vector and Stat / Dist. Old graph routes and history entries continue to open F2. |
+| Engines | The unified API has 43 operations. Existing engine version numbers stay decoupled from the 1.6.0 app crates. Numerical calculus, probability and graphing use deterministic binary64. Algebra and the Run-Mat decimal evaluator use 34 significant digits. |
+| Evidence and next review | The command results and capture locations are in [the execution ledger](EXECUTION_AND_CODING_LEDGER.md). Review ownership is in [Continuation State](CONTINUATION_STATE.md). |
+
+## Historical v1.5.0 checkpoint
+
+The following tables record the prior milestone at the time of its handoff.
+
+### v1.5.0 authority
 
 - **Completed bounded scope:** **M0 (`v0.1.0-dev`)**, **M1 (Unified Rust Engine, Raw-ABI WASM & Atomic Store)**, **M2-A/M2-B (`v1.0.0`, `main` = `f885877`)**, **M3 (`v1.1.0`, `main` = `29152b5`)**, **M4-A/M4-B (`v1.2.0`, `main` = `6acc696`, tagged `v1.2.0`)**, **M5 (`v1.3.0`, `main` = `f31605e`, tagged `v1.3.0`)**, **M6 (`v1.4.0`, `main` = `acd24dd`, tagged `v1.4.0`)**, and **M7 (`v1.5.0` — 3 Complete WCAG AA Themes [Terminal / Daylight / Retro + System + Zero-Flash Pre-Paint], 12 Built-In Languages incl. Mirrored Arabic RTL, Western `0-9` / Arabic-Indic `٠-٩` Numeral Toggle, Table-Driven CLDR Plurals, Pseudo-Locales `en-XA`/`ar-XB` & Live `#/specimen` Route)** on branch `dev`.
 - **Out of scope:** Modifying sibling repositories, directly pushing to `main`, creating release tags, or deploying Pages without coordinator promotion.
 
-## Branch & Repository Identity
+### Branches at v1.5.0 handoff
 
 | Branch | Verified SHA | Remote (`origin`) | Notes |
 |---|---|---|---|
@@ -17,7 +33,7 @@
 | `dev` (M0–M6) | `acd24dd` | Merged into `main` | Full `v1.0.0` → `v1.1.0` → `v1.2.0` → `v1.3.0` → `v1.4.0` release chain |
 | `dev` (M7) | Active on `dev` | Pushed on `origin/dev` | `v1.5.0` — 3 WCAG AA >= 4.5:1 themes (279 token pairs audited: Terminal min `5.36:1`, Daylight min `5.09:1`, Retro min `5.02:1`), `System` live `matchMedia`, synchronous `prepaint.js` zero-flash bootstrap (SHA-256 CSP on single-file), Canvas 2D Graphing theme re-render, 12 statically bundled zero-fetch locales (`web/src/i18n-catalogs.js`, 450 shared keys + 4 CLDR plural groups, 0 `fetch()`, 0 `Intl`), Mirrored Arabic RTL + LTR math/keypad isolation, `0-9`/`٠-٩` numeral toggle, `en-XA`/`ar-XB` pseudo-locales, live `#/specimen` route, `--theme=` & `--lang=` desktop CLI flags, 26 web/phone/Mini + 11 real Windows `.exe` visual QA captures |
 
-## Verified Component Status
+### v1.5.0 component status
 
 | Component | Version | Status | Verified Evidence |
 |---|---|---|---|
@@ -34,7 +50,7 @@
 | `web/` & Dual Bundles | `1.5.0` | Verified locally + CI | 3 WCAG AA themes (279 token pairs >= 4.5:1), `System` option, synchronous `prepaint.js` zero-flash bootstrap (SHA-256 CSP), 12 statically bundled zero-fetch locales (`web/src/i18n-catalogs.js`, 450 shared keys + 4 CLDR plural groups, 0 `fetch()`, 0 `Intl`), Mirrored Arabic RTL + LTR math/keypad isolation, `0-9`/`٠-٩` toggle, `en-XA`/`ar-XB` pseudo-locales, live `#/specimen` route, 0 DOM sinks / `.style` writes / `@keyframes`, 26 web/phone/Mini + 11 real Windows `.exe` visual QA PNGs |
 | `scripts/safety-eval.mjs` | `1.5.0` | Verified locally + CI | 2,200-row 4x-CPU latency median=26.6ms / max=41.4ms (< 50ms target), two-store Undo, newer-schema read-only guard, corrupt backup/recovery, CSV formula defense, 6 MiB note guard, 4 mutant proofs |
 
-## Acceptance Posture
+### v1.5.0 acceptance posture
 
 - **Engineering verification:** M7 (`v1.5.0`) passed all local Rust, WASM, graphing/prog/units/calc oracles, 275k native=WASM parity, 3-theme 279-pair WCAG AA web audit, 12-locale CLDR i18n audit, browser-boot (3 themes + `ar`/`de`/`ja` 390px 0-overflow + `connect-src 'none'` zero-raw-key gate across `en`/`ar`/`de`/`ja`/`en-XA`/`ar-XB` + `#/specimen` + zero-flash prepaint), safety-eval, 26-shot web/phone/Mini visual QA, and 11-shot real Windows release `.exe` visual QA + `--smoke-test`; pushing `dev` for Ubuntu + Windows CI and handing off to `@verifier`.
 - **Owner acceptance:** Pending `@verifier` sign-off and coordinator PR promotion to `main` + `v1.5.0` tag.

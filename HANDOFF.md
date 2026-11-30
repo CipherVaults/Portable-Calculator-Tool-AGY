@@ -1,29 +1,24 @@
 # Handoff Record — Portable Calculator Tool (Antigravity Edition)
 
 **Repository:** `CipherVaults/Portable-Calculator-Tool-AGY` (public)
-**Active branch:** `dev` (`main` is workflow-free PR base)
-**PBS Method:** AI PBS v1.1
-**Last updated:** 2026-11-29
+**Active branch** · `dev`
 
-## 1. Current Purpose & Authority
+**PBS method** · v1.1
 
-Build **Portable Calculator Tool (Antigravity Edition)** — an offline dark-terminal Date, Percentage, Standard & Scientific Calculator for Windows, Linux, and mobile/web PWA backed by pure Rust engines (`date-core` `1.0.0`, `percent-core` `2.3.0`, `calc-num` `1.0.0`, `calc-core` `1.0.0`), unified API (`pcalc-api` `1.1.0`, 29 closed ops), raw-ABI WASM module (`pcalc-wasm` `1.1.0`), hardened atomic document store (`pcalc-store` `1.1.0`), Tauri v2 desktop shell (`src-tauri` `1.1.0`), and faithful dark-terminal web/PWA UI (`web/`).
+**Candidate** · v1.6.0, 30 November 2026
 
-Current completed scope: **M0**, **M1**, **M2-A**, **M2-B (`v1.0.0`)**, **M3 (`v1.1.0`)**, and **M4-A (`v1.2.0` Pure-Rust Calculator Engine Slice)** on `dev`.
+## Handoff to the coordinator
 
-## 2. Live State Summary
+This revision brings the scientific keypad and plotter into one six-panel Scientific workspace. The previous Graphing route opens its Graph panel. Countdown's full trace is available behind Show details. Mini uses a separate native WebView or a named browser popup and shares calculation history with Main.
 
-- **`main` branch:** Released `v1.1.0` (`29152b5`, matches `origin/main`). Untouched during M4-A.
-- **`dev` branch:** Carries M4-A (`calc-num` 34-digit decimal + 63-digit transcendentals, `calc-core` Standard & Scientific + 20-slot memory, 29 `pcalc-api` ops, `engine.wasm` 660 KB <= 1.5 MB byte-identical rebuild, 60-digit Python decimal oracle, 250k random native=WASM parity) while keeping app version at `1.1.0` for M4-B UI & Mini Pop-out.
-- **Release & Pages Workflows:** `.github/workflows/ci.yml`, `.github/workflows/release.yml`, and `.github/workflows/pages.yml` are all 40-char SHA-pinned with `persist-credentials: false` and least-privilege `permissions`.
-- See [Current State](Documentation/pbs/CURRENT_STATE.md) and [Execution & Coding Ledger](Documentation/pbs/EXECUTION_AND_CODING_LEDGER.md) for exact verified commit SHAs, test counts, WASM sizes, and CI run links.
+1. [Current State](Documentation/pbs/CURRENT_STATE.md) records the baseline, delivered scope and ownership.
+2. [Execution & Coding Ledger](Documentation/pbs/EXECUTION_AND_CODING_LEDGER.md) records the tested source, command results, precision and screenshot evidence.
+3. [Continuation State](Documentation/pbs/CONTINUATION_STATE.md) gives the coordinator's independent review steps.
+4. [The screenshot archive](Documentation/qa/v1.6.0/) includes 11 captures of the Windows executable and 30 browser captures. The files named `desktop-exe-date.png`, `desktop-exe-scientific.png`, `desktop-exe-graphing.png` and `desktop-exe-mini.png` show the four requested native views.
 
-## 3. Exact Next Steps
+The [README](README.md) describes the tools, numerical conventions and rebuild commands. Release and visual acceptance remain with the coordinator.
 
-1. Independent `@verifier` check of M4-A on `dev`.
-2. M4-B UI builder builds the Standard & Scientific calculator UI + 20-slot memory drawer + desktop mini pop-out, bumps app version to `1.2.0`, and verifies visual QA + dual-OS CI.
-
-## 4. Continuity & Guardrails
+## Continuity and guardrails
 
 - Do not modify sibling repositories (`Date-Calculator-Tool`, `Percentage-Calculator-Tool`) from this workspace.
 - Never push directly to `main`; use PR promotion from `dev`.

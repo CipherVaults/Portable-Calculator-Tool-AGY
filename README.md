@@ -1,6 +1,6 @@
 # Portable Calculator Tool (Antigravity Edition)
 
-**v1.5.0** — Offline **Standard**, **Scientific**, **Programmer**, **Unit Converter (12 NIST SP 811 categories)**, **Interactive Graphing**, **Date**, and **Percentage** Calculator for Windows, Linux, and mobile/web PWA, featuring **3 WCAG AA themes (Terminal / Daylight / Retro + System)**, **12 built-in languages including mirrored Arabic RTL + Western (`0-9`) / Arabic-Indic (`٠-٩`) numeral toggle**, table-driven CLDR plurals, zero-flash pre-paint reload persistence, a compact **Mini Pop-Out** window, and optional Windows Calculator key (`AppKey 18`) binding — powered by a single deterministic Rust calculation engine (`34-digit decimal` + `libm`-only bytecode graphing) and raw-ABI WebAssembly.
+**v1.6.0 candidate** — Offline **Standard**, **Scientific**, **Programmer**, **Unit Converter (12 NIST SP 811 categories)**, **Date**, and **Percentage** Calculator for Windows, Linux, and mobile/web PWA, featuring **3 WCAG AA themes (Terminal / Daylight / Retro + System)**, **12 built-in languages including mirrored Arabic RTL + Western (`0-9`) / Arabic-Indic (`٠-٩`) numeral toggle**, table-driven CLDR plurals, zero-flash pre-paint reload persistence, a compact **Mini Pop-Out** window, and optional Windows Calculator key (`AppKey 18`) binding — powered by a single deterministic Rust calculation engine (`34-digit decimal` + `libm`-only bytecode graphing) and raw-ABI WebAssembly.
 
 ## Features
 
@@ -16,24 +16,28 @@
   - Zero-`Intl` table-driven CLDR pluralizer (including 6-form Arabic & 4-form Slavic rules) and display-layer Western (`0-9`) vs Arabic-Indic (`٠-٩`) numeral toggle in Settings.
 - **Standard Calculator (`calc-num` + `calc-core` `1.0.0`):**
   - 34-digit IEEE-754 decimal precision (`±9999` exponent range), Windows Calculator `%` semantics, immediate execution, repeat `=`, unary ops (`1/x`, `x²`, `√x`, `±`), shared 20-slot Memory Bank (`MC`/`MR`/`M+`/`M-`/`MS`/`M▾`), recessed `LIVE FORMULA` trace, and typed handoff (`→ Percentage`, `→ Scientific`).
-- **Scientific Calculator (`calc-num` + `calc-core` `1.0.0`):**
-  - Full operator precedence, right-associative `^`, implicit multiplication (`2pi`, `3(4+5)`), `DEG | RAD | GRAD` exact special-angle reduction, `2nd` inverse/hyperbolic/exp keypad, inline byte-span syntax/domain errors, `Ans`, shared 20-slot Memory Bank, and typed handoff (`→ Percentage`, `→ Standard`).
+- **Unified Scientific workspace.** Six top-level tools use Alt+1 through Alt+6. Within Scientific, Alt+F1 through Alt+F6 select Run-Mat, Graph, Table, Equation, Matrix / Vector, and Stat / Dist.
+  - Run-Mat displays fractions, radicals and powers in textbook notation. S⇔D switches supported exact results to the 34-digit decimal result. Calculus provides numerical derivatives, signed definite integrals and finite sums. Complex mode includes rectangular arithmetic and polar conversion.
+  - Graph accepts rectangular, polar and parametric curves. G-Solv locates roots, extrema, intercepts and intersections, and hatches the area for a selected integral. The existing `--view=graphing` entry opens F2. F3 builds tables with derivatives and copies formula-safe CSV.
+  - Equation solves quadratics, cubics, 2×2 or 3×3 linear systems and numerical roots near a starting point. F5 handles matrices and 3D vectors. F6 reports one-variable statistics and normal or binomial probabilities.
+  - Algebra uses decimal arithmetic. Numerical calculus, graphing and probability use deterministic binary64. Quartiles use the median of each half, excluding the central observation for odd sample sizes.
+  - The Run-Mat keypad supports full operator precedence, right-associative `^`, implicit multiplication (`2pi`, `3(4+5)`), `DEG | RAD | GRAD` exact special-angle reduction, `2nd` inverse/hyperbolic/exp keypad, inline byte-span syntax/domain errors, `Ans`, shared 20-slot Memory Bank, and typed handoff (`→ Percentage`, `→ Standard`).
 - **Programmer Calculator (`calc-core::prog` `1.0.0`):**
   - Exact masked two's-complement integer arithmetic across **QWORD (64-bit), DWORD (32-bit), WORD (16-bit), BYTE (8-bit)** with simultaneous clickable **HEX / DEC (signed & unsigned) / OCT / BIN** readouts, safe `INT_MIN ÷ −1` / `÷ 0` handling, bitwise ops (`AND`, `OR`, `XOR`, `NOT`, `NAND`, `NOR`), **non-wrapping shifts** (`LSH`, arithmetic/logical `RSH`), circular rotates (`ROL`, `ROR`), **rotate-through-carry** (`RoL C`, `RoR C` with explicit 1-bit `CF`), interactive **64-bit Bit-Toggle Keypad**, and `LIVE FORMULA` trace.
 - **12 NIST SP 811 Unit Converters (`units-core` `1.0.0`):**
   - Exact 34-digit decimal conversions (zero float drift) across **Length**, **Mass / Weight**, **Temperature** (exact affine `°C`/`°F`/`K`/`°R`), **Area**, **Volume**, **Speed**, **Time**, **Data Storage** (SI decimal `1000^n` & IEC binary `1024^n` + bits), **Energy**, **Power**, **Pressure**, and **Angle**, with `⇅ swap units`, all-units comparison strip, `A → SI base → B` `LIVE FORMULA`, and typed handoff (`→ Standard`, `→ Percentage`, `→ Scientific`).
-- **Interactive Graphing Calculator (`graph-core` `1.0.0`):**
+- **F2 Graph plotter (`graph-core` `1.0.0`):**
   - Pure-Rust `#![forbid(unsafe_code)]`, `libm`-only stack bytecode compiler & adaptive sampler guaranteeing **100% bit-identical native = WASM** math across up to **6 simultaneous `y = f(x)` curves** with WCAG AA-safe curve colors, automatic **vertical asymptote/pole, step-jump & domain-boundary splitting** (`1/x`, `tan(x)`, `sqrt(x)`, `ln(x)`, `floor(x)`), visible **roots, y-intercepts & pairwise intersections**, high-DPI Canvas 2D **affine drag/pan, wheel/pinch zoom + 120 ms debounced settle resample**, **keyboard & pointer trace cursor** (`f(x)`, `dy/dx`, feature snap), **offline SVG & PNG export**, and an accessible **Table of Values** (up to 200 rows + formula-safe CSV copy).
 - **Mini Calculator Pop-Out & Windows AppKey 18:**
   - Compact Mini window (`Mini ↗`, `Ctrl+Shift+M`, or `--mini` CLI flag) with `Standard | Scientific` switcher, desktop `Pin on top`, single-instance focus routing, live history sync, and optional Windows Calculator hardware key (`AppKey 18`) binding with automatic prior-handler backup & restore.
 - **Spacious Notebook-Inspired Desktop Layout & Date Calculator (6 cards, `date-core` `1.0.0`):**
   - Sticky left notebook sidebar rail (`>= 1100px`, collapsing smoothly on phones with zero horizontal overflow) showing color-coded sections and Saved Countdowns.
-  - **Countdown:** Clear `From: Now (live local clock)` → `Target / Finish date` flow, 8 WCAG AA-safe named marks, plain-English actions (`+ New`, `Duplicate`, `Attach Note`, `Delete`), quick pills (`new year`, `+30d`, `+100d`), and 42-cell mini calendar above the fold at `1280×800`.
+  - **Countdown:** Clear `From: Now (live local clock)` → `Target / Finish date` flow, 8 WCAG AA-safe named marks, plain-English actions (`+ New`, `Duplicate`, `Attach Note`, `Delete`), quick pills (`new year`, `+30d`, `+100d`), a compact ticking readout, expandable arithmetic steps, and 42-cell mini calendar above the fold at `1280×800`.
   - **Date Difference**, **Add / Subtract**, **Business Days** (US/UK/Egypt/custom holidays + range calendar), **Age**, and **Date Info**.
 - **Percentage Calculator (8 cards, `percent-core` `2.3.0`):**
   - **Percentage Change**, **X Is What % of Y**, **X% of Y**, **Discount**, **Reverse % (Original Value)**, **Markup & Profit Margin**, **Tax / VAT** (`add` / `extract`), and **Tip & Bill Split** (with `10%`/`15%`/`18%`/`20%` presets).
 - **Tool-Scoped History, Notes & Hardened Storage (`pcalc-store` + IndexedDB v2):**
-  - Defaults to **`This tool`** with segmented **`This tool | All tools | Pinned`** toggle, 2,000 standard + 2,000 protected caps, sub-50ms incremental writes, Show Working, Two-Store Undo, separate 6 MiB-guarded Notes, JSON bundle Export/Import, and formula-injection-safe CSV export.
+  - Defaults to **`This tool`** with segmented **`This tool | All tools | Pinned`** toggle, 2,000 standard + 2,000 protected caps, incremental writes, Show Working, Two-Store Undo, separate 6 MiB-guarded Notes, JSON bundle Export/Import, and formula-injection-safe CSV export.
 
 ## Downloads & Web App
 
@@ -65,6 +69,7 @@ cargo run -p date-core --example gen_golden --locked -- --check
 python scripts/check-calc-oracle.py
 node scripts/check-prog-units-oracle.mjs
 node scripts/check-graph-oracle.mjs
+node scripts/check-casio-oracle.mjs
 node scripts/check-wasm.mjs
 
 # 4. Run real Tauri smoke test, CDP browser boot (incl. connect-src 'none'), safety-eval, Web & Desktop .exe visual QA
@@ -83,7 +88,7 @@ node scripts/serve-web.mjs 4173
 
 ## Branching & Governance
 
-Active development takes place on `dev`. Releases are promoted to `main` via verified pull requests and tagged (`v1.5.0`). See `Documentation/` for AI PBS v1.1 architecture, roadmap, security dossier, and verification records.
+Active development takes place on `dev`. The coordinator promotes accepted versions to `main` through a verified pull request and tags releases. See `Documentation/` for AI PBS v1.1 architecture, roadmap, security dossier, and verification records.
 
 ## License
 
