@@ -208,7 +208,10 @@ public static class PcalcWinCaptureV2 {
     @{ Name = "desktop-exe-programmer.png"; Args = @("--view=programmer", "--no-single-instance") },
     @{ Name = "desktop-exe-units.png";      Args = @("--view=units", "--no-single-instance") },
     @{ Name = "desktop-exe-graphing.png";   Args = @("--view=graphing", "--no-single-instance") },
-    @{ Name = "desktop-exe-mini.png";       Args = @("--mini", "--no-single-instance") }
+    @{ Name = "desktop-exe-mini.png";       Args = @("--mini", "--no-single-instance") },
+    @{ Name = "desktop-exe-daylight.png";   Args = @("--view=graphing", "--theme=daylight", "--no-single-instance") },
+    @{ Name = "desktop-exe-retro.png";      Args = @("--view=standard", "--theme=retro", "--no-single-instance") },
+    @{ Name = "desktop-exe-arabic-rtl.png"; Args = @("--view=date", "--lang=ar", "--no-single-instance") }
   )
 
   $Captured = @()

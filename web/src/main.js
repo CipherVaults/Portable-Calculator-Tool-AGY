@@ -9,7 +9,18 @@
 
 import { engineCall, getEngineMeta, getEngineMode, initEngine } from "./engine.js";
 import { byId, copyToClipboard, downloadTextFile, el } from "./dom.js";
-import { applyI18nToDom, formatLocalTimeHHMM, loadI18n, t } from "./i18n.js";
+import {
+  applyI18nToDom,
+  formatLocalTimeHHMM,
+  loadI18n,
+  normalizeLocale,
+  setDigitsMode,
+  setLocale,
+  t,
+  tp,
+} from "./i18n.js";
+import { applyTheme, initThemeSystem, normalizeThemePreference, onThemeChange } from "./theme.js";
+import { initSpecimenView } from "./specimen.js";
 import {
   MAX_HISTORY_PROTECTED,
   MAX_HISTORY_UNPROTECTED,
@@ -55,7 +66,7 @@ import { initModals } from "./modals.js";
 const AUTO_SAVE_DEBOUNCE_MS = 800;
 const HISTORY_PAGE_SIZE = 60;
 const RAW_I18N_KEY_RE =
-  /\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units|graph)\.[a-zA-Z0-9_.]+\b/;
+  /\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units|graph|specimen|plural)\.[a-zA-Z0-9_.]+\b/;
 
 const STANDARD_NAV = [
   { href: "#card-standard", key: "nav.standard", calc: "standard", dot: "" },
@@ -184,6 +195,14 @@ async function detectLaunchContext() {
   let mini = params.get("mini") === "1" || params.get("mini") === "true";
   const rawView = (params.get("view") || "").trim().toLowerCase();
   let view = VALID_TOOLS.has(rawView) ? rawView : null;
+  let theme = normalizeThemePreference(params.get("theme"));
+  let lang = normalizeLocale(params.get("lang"));
+  const rawDigits = (params.get("digits") || "").trim().toLowerCase();
+  const digits = rawDigits === "arabic-indic" || rawDigits === "latin" ? rawDigits : null;
+  const specimen =
+    params.get("specimen") === "1" ||
+    params.get("specimen") === "true" ||
+    window.location.hash === "#/specimen";
   let alwaysOnTop = mini;
 
   const invoke = window.__TAURI__?.core?.invoke;
@@ -195,6 +214,14 @@ async function detectLaunchContext() {
         if (typeof cfg.view === "string" && VALID_TOOLS.has(cfg.view)) {
           view = cfg.view;
         }
+        if (typeof cfg.theme === "string") {
+          const parsedTheme = normalizeThemePreference(cfg.theme);
+          if (parsedTheme) theme = parsedTheme;
+        }
+        if (typeof cfg.lang === "string") {
+          const parsedLang = normalizeLocale(cfg.lang);
+          if (parsedLang) lang = parsedLang;
+        }
         if (typeof cfg.alwaysOnTop === "boolean") {
           alwaysOnTop = cfg.alwaysOnTop;
         }
@@ -203,7 +230,7 @@ async function detectLaunchContext() {
       // ignore if command unavailable
     }
   }
-  return { mini, view, alwaysOnTop };
+  return { mini, view, theme, lang, digits, specimen, alwaysOnTop };
 }
 
 async function runTauriSmokeTestIfRequested() {
@@ -294,13 +321,15 @@ function registerServiceWorkerIfServed() {
 }
 
 async function boot() {
-  await loadI18n();
+  const launch = await detectLaunchContext();
+  initThemeSystem(launch.theme || null, { persistLocal: !launch.theme });
+  await loadI18n(launch.lang || null, launch.digits || null, { persistLocal: false });
   applyI18nToDom(document);
   document.title = t("app.pageTitle");
 
-  const launch = await detectLaunchContext();
   const isMiniMode = Boolean(launch.mini);
   let miniPinned = Boolean(launch.alwaysOnTop);
+  let specimenOpen = Boolean(launch.specimen) && !isMiniMode;
   document.body.classList.toggle("is-mini-mode", isMiniMode);
   document.documentElement.dataset.surface = isMiniMode ? "mini" : "main";
 
@@ -321,7 +350,23 @@ async function boot() {
   if (!settings.dateCalendar) settings.dateCalendar = structuredClone(DEFAULT_SETTINGS.dateCalendar);
   if (!settings.cardLayouts) settings.cardLayouts = structuredClone(DEFAULT_SETTINGS.cardLayouts);
   if (!settings.historyMode) settings.historyMode = "auto";
+  if (!settings.theme) settings.theme = "terminal";
+  if (!settings.language) settings.language = "en";
+  if (!settings.digits) settings.digits = "latin";
   if (!Array.isArray(countdownsDoc.items)) countdownsDoc.items = [];
+
+  // Apply persisted theme/language/digits unless explicitly overridden by CLI/query flag
+  if (!launch.theme) {
+    applyTheme(settings.theme, { persistLocal: true });
+  }
+  if (!launch.lang) {
+    setLocale(settings.language, { persistLocal: true });
+  }
+  if (!launch.digits) {
+    setDigitsMode(settings.digits, { persistLocal: true });
+  }
+  applyI18nToDom(document);
+  document.title = t("app.pageTitle");
 
   // Apply retention policy on boot (only unprotected entries; never if read-only)
   if (!getStoreStatus("history").readOnly && settings.historyRetentionDays) {
@@ -386,11 +431,14 @@ async function boot() {
   // Always-visible precision terminal App Footer
   const meta = getEngineMeta();
   const mode = getEngineMode();
-  const footer = byId("appFooter");
-  if (footer && meta) {
-    const label = mode === "tauri" ? "v" + meta.app + " · Native Rust" : "v" + meta.app + " · WASM";
-    footer.textContent = t("app.footer", { version: label });
+  function updateFooterText() {
+    const f = byId("appFooter");
+    if (f && meta) {
+      const label = mode === "tauri" ? "v" + meta.app + " · Native Rust" : "v" + meta.app + " · WASM";
+      f.textContent = t("app.footer", { version: label });
+    }
   }
+  updateFooterText();
 
   // Store safety banner (read-only-on-doubt / newer schema / corrupt recovery)
   const storeBanner = byId("storeSafetyBanner");
@@ -1313,7 +1361,7 @@ async function boot() {
     const stat = byId("railMemoryStat");
     if (stat) {
       const count = Array.isArray(sharedMemoryBank?.slots) ? sharedMemoryBank.slots.length : 0;
-      stat.textContent = t("rail.memorySlots", { count });
+      stat.textContent = tp("plural.slots", count);
     }
   }
 
@@ -1409,10 +1457,12 @@ async function boot() {
     updateRailMemoryStat();
   }
 
-  function setActiveTool(nextTool, persist = true) {
+  function setActiveTool(nextTool, persist = true, { keepSpecimen = false } = {}) {
+    if (!keepSpecimen) specimenOpen = false;
     const normalized = VALID_TOOLS.has(nextTool) ? nextTool : "date";
     activeTool = isMiniMode && normalized !== "standard" && normalized !== "scientific" ? "standard" : normalized;
 
+    const specimenViewEl = byId("tool-specimen");
     const views = {
       standard: [byId("tool-standard"), byId("tabStandardBtn")],
       scientific: [byId("tool-scientific"), byId("tabScientificBtn")],
@@ -1424,13 +1474,16 @@ async function boot() {
     };
 
     for (const [key, [viewEl, tabEl]] of Object.entries(views)) {
-      const active = key === activeTool;
+      const active = !specimenOpen && key === activeTool;
       viewEl?.classList.toggle("hidden", !active);
       tabEl?.classList.toggle("active", active);
       tabEl?.setAttribute("aria-selected", String(active));
     }
-
-    if (activeTool === "graphing") {
+    specimenViewEl?.classList.toggle("hidden", !specimenOpen);
+    historySection?.classList.toggle("hidden", specimenOpen);
+    if (specimenOpen) {
+      specimenView?.render();
+    } else if (activeTool === "graphing") {
       graphingTool?.onActivated?.();
     }
 
@@ -1510,16 +1563,105 @@ async function boot() {
     }
   });
 
-  byId("tabStandardBtn")?.addEventListener("click", () => setActiveTool("standard"));
-  byId("tabScientificBtn")?.addEventListener("click", () => setActiveTool("scientific"));
-  byId("tabProgrammerBtn")?.addEventListener("click", () => setActiveTool("programmer"));
-  byId("tabUnitsBtn")?.addEventListener("click", () => setActiveTool("units"));
-  byId("tabGraphingBtn")?.addEventListener("click", () => setActiveTool("graphing"));
-  byId("tabDateBtn")?.addEventListener("click", () => setActiveTool("date"));
-  byId("tabPercentBtn")?.addEventListener("click", () => setActiveTool("percent"));
+  byId("tabStandardBtn")?.addEventListener("click", () => { specimenOpen = false; setActiveTool("standard"); });
+  byId("tabScientificBtn")?.addEventListener("click", () => { specimenOpen = false; setActiveTool("scientific"); });
+  byId("tabProgrammerBtn")?.addEventListener("click", () => { specimenOpen = false; setActiveTool("programmer"); });
+  byId("tabUnitsBtn")?.addEventListener("click", () => { specimenOpen = false; setActiveTool("units"); });
+  byId("tabGraphingBtn")?.addEventListener("click", () => { specimenOpen = false; setActiveTool("graphing"); });
+  byId("tabDateBtn")?.addEventListener("click", () => { specimenOpen = false; setActiveTool("date"); });
+  byId("tabPercentBtn")?.addEventListener("click", () => { specimenOpen = false; setActiveTool("percent"); });
 
   // Unified Shortcut Registry (single source of truth for bindings + cheat-sheet modal)
   const shortcuts = createShortcutRegistry();
+
+  let specimenView = null;
+  let standardTool = null;
+  let scientificTool = null;
+  let programmerTool = null;
+  let unitsTool = null;
+  let graphingTool = null;
+  let dateToolRef = null;
+
+  function refreshLocalizedUi() {
+    applyI18nToDom(document);
+    document.title = t("app.pageTitle");
+    updateFooterText();
+    syncHistoryModeBadge();
+    renderNavigation();
+    syncHistoryFilterOptions();
+    renderHistory();
+    standardTool?.onLocaleChanged?.();
+    scientificTool?.onLocaleChanged?.();
+    dateToolRef?.onSettingsChanged?.();
+    if (specimenOpen) specimenView?.render();
+  }
+
+  async function handleSelectTheme(nextTheme) {
+    const res = applyTheme(nextTheme, { persistLocal: true });
+    settings.theme = res.pref;
+    await saveDoc("settings", settings);
+    if (specimenOpen) specimenView?.render();
+  }
+
+  async function handleSelectLocale(nextLocale) {
+    const norm = normalizeLocale(nextLocale) || "en";
+    setLocale(norm, { persistLocal: true });
+    settings.language = norm;
+    await saveDoc("settings", settings);
+    refreshLocalizedUi();
+  }
+
+  async function handleSelectDigits(nextDigits) {
+    const norm = setDigitsMode(nextDigits, { persistLocal: true });
+    settings.digits = norm;
+    await saveDoc("settings", settings);
+    refreshLocalizedUi();
+  }
+
+  function openSpecimenView() {
+    if (isMiniMode) return;
+    specimenOpen = true;
+    if (window.location.hash !== "#/specimen") {
+      try {
+        window.history.replaceState(null, "", "#/specimen");
+      } catch {
+        // ignore on restricted origins
+      }
+    }
+    setActiveTool(activeTool, false, { keepSpecimen: true });
+  }
+
+  function closeSpecimenView() {
+    specimenOpen = false;
+    if (window.location.hash === "#/specimen") {
+      try {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      } catch {
+        // ignore
+      }
+    }
+    setActiveTool(activeTool, false);
+  }
+
+  specimenView = initSpecimenView({
+    onSelectTheme: handleSelectTheme,
+    onSelectLocale: handleSelectLocale,
+    onSelectDigits: handleSelectDigits,
+    onCloseSpecimen: closeSpecimenView,
+  });
+
+  onThemeChange(() => {
+    if (specimenOpen) specimenView?.render();
+  });
+
+  window.addEventListener("hashchange", () => {
+    if (isMiniMode) return;
+    const want = window.location.hash === "#/specimen";
+    if (want !== specimenOpen) {
+      specimenOpen = want;
+      setActiveTool(activeTool, false, { keepSpecimen: want });
+    }
+  });
 
   // Initialize Modals & Tools
   const modals = initModals({
@@ -1554,6 +1696,10 @@ async function boot() {
     onExportJson: handleExportJson,
     onExportCsv: handleExportCsv,
     onTriggerImport: triggerImportJson,
+    onSelectTheme: handleSelectTheme,
+    onSelectLocale: handleSelectLocale,
+    onSelectDigits: handleSelectDigits,
+    onOpenSpecimen: openSpecimenView,
   });
 
   // Register conflict-free shortcuts (1..6 defer to digits when Standard/Programmer pad is active; Alt+1..6 always switch!)
@@ -1726,12 +1872,6 @@ async function boot() {
   });
   shortcuts.attach(document);
 
-  let standardTool = null;
-  let scientificTool = null;
-  let programmerTool = null;
-  let unitsTool = null;
-  let graphingTool = null;
-
   function setSharedMemoryBank(nextBank) {
     if (nextBank && Array.isArray(nextBank.slots)) {
       sharedMemoryBank = { slots: nextBank.slots.map((s) => ({ ...s })) };
@@ -1762,6 +1902,7 @@ async function boot() {
     openSettings: modals.openSettings,
     openNoteEditor: noteModal.openNoteEditor,
   });
+  dateToolRef = dateTool;
 
   standardTool = initStandardTool({
     getMemoryBank: () => sharedMemoryBank,
@@ -1853,7 +1994,7 @@ async function boot() {
   applyCardLayout("date");
   applyCardLayout("percent");
   syncHistoryModeBadge();
-  setActiveTool(activeTool, false);
+  setActiveTool(activeTool, false, { keepSpecimen: specimenOpen });
   modals.syncAboutUi();
   renderStoreSafetyBanner();
 

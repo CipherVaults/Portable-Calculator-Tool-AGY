@@ -1,10 +1,19 @@
 # Portable Calculator Tool (Antigravity Edition)
 
-**v1.4.0** — Offline dark-terminal **Standard**, **Scientific**, **Programmer**, **Unit Converter (12 NIST SP 811 categories)**, **Interactive Graphing**, **Date**, and **Percentage** Calculator for Windows, Linux, and mobile/web PWA, powered by a single deterministic Rust calculation engine (`34-digit decimal` + `libm`-only bytecode graphing) and raw-ABI WebAssembly, with a compact **Mini Pop-Out** window and optional Windows Calculator key (`AppKey 18`) binding.
+**v1.5.0** — Offline **Standard**, **Scientific**, **Programmer**, **Unit Converter (12 NIST SP 811 categories)**, **Interactive Graphing**, **Date**, and **Percentage** Calculator for Windows, Linux, and mobile/web PWA, featuring **3 WCAG AA themes (Terminal / Daylight / Retro + System)**, **12 built-in languages including mirrored Arabic RTL + Western (`0-9`) / Arabic-Indic (`٠-٩`) numeral toggle**, table-driven CLDR plurals, zero-flash pre-paint reload persistence, a compact **Mini Pop-Out** window, and optional Windows Calculator key (`AppKey 18`) binding — powered by a single deterministic Rust calculation engine (`34-digit decimal` + `libm`-only bytecode graphing) and raw-ABI WebAssembly.
 
 ## Features
 
-- **100% Offline & Private:** Zero telemetry, zero network calls, zero-fetch static i18n (`web/src/i18n-en.js`), strict CSP (`connect-src 'none'` on desktop and single-file HTML; SHA-256 hashed Service Worker for PWA), and least-privilege Tauri v2 capabilities (`permissions: []`).
+- **100% Offline & Private:** Zero telemetry, zero network calls, zero-fetch static 12-locale i18n bundle (`web/src/i18n-catalogs.js`), strict CSP (`connect-src 'none'` on desktop and single-file HTML; SHA-256 hashed Service Worker for PWA), and least-privilege Tauri v2 capabilities (`permissions: []`).
+- **3 Complete WCAG AA Themes + `System` + Zero-Flash Pre-Paint:**
+  - **Terminal (default):** Signature obsidian dark terminal + warm amber-gold (`#0E0F12` / `#161822` / `#E9A715`).
+  - **Daylight:** Warm archival paper palette (`#F4F1EA` / `#FBF9F4` / `#FFFDF8` / `#825800` deep gold, `#1C1B18` ink).
+  - **Retro:** Crisp Win95/98 + XP-nod precision classic desktop (`#C0C0C0` / `#D4D0C8` / `#FFFFFF` wells, `#0A246A` title/accent blue, 3D bevels strictly via `box-shadow` with zero layout shift, Tahoma/Segoe UI chrome + monospace tabular numbers).
+  - **`System` option** reacting live to `prefers-color-scheme`, synchronous `prepaint.js` zero-flash reload bootstrap, live Canvas 2D Graphing re-render on theme switch, `--theme=` / `--lang=` desktop CLI flags, and built-in `#/specimen` theme/contrast/RTL showcase route.
+- **12 Languages + Mirrored Arabic RTL + CLDR Plurals + Numeral Toggle:**
+  - Built-in static catalogs for **English (`en`), العربية (`ar`, RTL), Español (`es`), Français (`fr`), Deutsch (`de`), Português (Brasil) (`pt-BR`), Italiano (`it`), Русский (`ru`), Türkçe (`tr`), 简体中文 (`zh-Hans`), 日本語 (`ja`), 한국어 (`ko`)**, plus QA pseudo-locales **`en-XA`** & **`ar-XB`**.
+  - Mirrored RTL layout via logical CSS properties (`border-inline-start`, `margin-inline-start`) while keeping mathematical equations, keypads, `HEX`/`BIN`, and plot coordinates strictly LTR-isolated (`.num-ltr` / `.math-ltr` / `<bdi>`).
+  - Zero-`Intl` table-driven CLDR pluralizer (including 6-form Arabic & 4-form Slavic rules) and display-layer Western (`0-9`) vs Arabic-Indic (`٠-٩`) numeral toggle in Settings.
 - **Standard Calculator (`calc-num` + `calc-core` `1.0.0`):**
   - 34-digit IEEE-754 decimal precision (`±9999` exponent range), Windows Calculator `%` semantics, immediate execution, repeat `=`, unary ops (`1/x`, `x²`, `√x`, `±`), shared 20-slot Memory Bank (`MC`/`MR`/`M+`/`M-`/`MS`/`M▾`), recessed `LIVE FORMULA` trace, and typed handoff (`→ Percentage`, `→ Scientific`).
 - **Scientific Calculator (`calc-num` + `calc-core` `1.0.0`):**
@@ -74,7 +83,7 @@ node scripts/serve-web.mjs 4173
 
 ## Branching & Governance
 
-Active development takes place on `dev`. Releases are promoted to `main` via verified pull requests and tagged (`v1.4.0`). See `Documentation/` for AI PBS v1.1 architecture, roadmap, security dossier, and verification records.
+Active development takes place on `dev`. Releases are promoted to `main` via verified pull requests and tagged (`v1.5.0`). See `Documentation/` for AI PBS v1.1 architecture, roadmap, security dossier, and verification records.
 
 ## License
 

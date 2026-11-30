@@ -5,7 +5,7 @@
 // 3. Zero @keyframes / CSS animations / element.animate()
 // 4. Role-token CSS lint: zero hex/rgb/rgba/hsl color literals outside web/styles/tokens.css
 // 5. Logical CSS lint: zero physical directional properties in web/styles/*.css
-// 6. WCAG AA (>= 4.5:1) contrast audit on all foreground/background token pairs in tokens.css
+// 6. WCAG AA (>= 4.5:1) contrast audit on ALL 3 THEMES (Terminal, Daylight, Retro) in tokens.css
 // 7. Strict SHA-256 CSP verification on target/web/index.html & target/web-single/portable-calculator-tool.html
 // 8. Zero external URLs (http:// or https://) in web/, target/web/, and target/web-single/
 import { createHash } from "node:crypto";
@@ -112,7 +112,7 @@ for (const file of cssFiles) {
   }
 }
 
-// 6. WCAG AA (>= 4.5:1) contrast audit on web/styles/tokens.css
+// 6. WCAG AA (>= 4.5:1) contrast audit across ALL 3 THEMES in web/styles/tokens.css
 function parseHex(hex) {
   const h = hex.replace("#", "").trim();
   if (h.length === 3) {
@@ -149,13 +149,24 @@ function contrastRatio(hexA, hexB) {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
+function extractHexTokens(cssBlock) {
+  const map = new Map();
+  for (const m of cssBlock.matchAll(/(--[a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{3,6})\s*;/gi)) {
+    map.set(m[1], m[2]);
+  }
+  return map;
+}
+
 let contrastChecked = 0;
+const themeSummaries = [];
 {
   const tokensCss = stripCssComments(readFileSync(join(WEB_SRC, "styles", "tokens.css"), "utf8"));
-  const tokens = new Map();
-  for (const m of tokensCss.matchAll(/(--[a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{3,6})\s*;/gi)) {
-    tokens.set(m[1], m[2]);
-  }
+  const themeSelectors = [
+    { name: "terminal", re: /:root\s*,\s*:root\[data-theme="terminal"\]\s*\{([^}]*)\}/ },
+    { name: "daylight", re: /:root\[data-theme="daylight"\]\s*\{([^}]*)\}/ },
+    { name: "retro", re: /:root\[data-theme="retro"\]\s*\{([^}]*)\}/ },
+  ];
+
   const fgTokens = [
     "--text-primary",
     "--text-body",
@@ -182,34 +193,48 @@ let contrastChecked = 0;
     "--graph-curve-6",
   ];
   const bgTokens = ["--bg-canvas", "--bg-surface", "--bg-well", "--bg-weekend"];
-  for (const fg of fgTokens) {
-    for (const bg of bgTokens) {
-      const fgHex = tokens.get(fg);
-      const bgHex = tokens.get(bg);
-      if (!fgHex || !bgHex) {
-        errors.push(`tokens.css: missing required token ${fg} or ${bg}`);
-        continue;
+
+  for (const theme of themeSelectors) {
+    const match = tokensCss.match(theme.re);
+    if (!match) {
+      errors.push(`tokens.css: missing required theme block "${theme.name}"`);
+      continue;
+    }
+    const tokens = extractHexTokens(match[1]);
+    let minRatio = Infinity;
+    for (const fg of fgTokens) {
+      for (const bg of bgTokens) {
+        const fgHex = tokens.get(fg);
+        const bgHex = tokens.get(bg);
+        if (!fgHex || !bgHex) {
+          errors.push(`tokens.css [${theme.name}]: missing required token ${fg} or ${bg}`);
+          continue;
+        }
+        const ratio = contrastRatio(fgHex, bgHex);
+        contrastChecked += 1;
+        if (ratio < minRatio) minRatio = ratio;
+        if (ratio < 4.5) {
+          errors.push(
+            `tokens.css [${theme.name}] WCAG AA FAIL: ${fg} (${fgHex}) on ${bg} (${bgHex}) = ${ratio.toFixed(2)}:1 (< 4.5:1)`
+          );
+        }
       }
-      const ratio = contrastRatio(fgHex, bgHex);
+    }
+    const onAccent = tokens.get("--text-on-accent");
+    const gold = tokens.get("--accent-gold");
+    if (!onAccent || !gold) {
+      errors.push(`tokens.css [${theme.name}]: missing --text-on-accent or --accent-gold`);
+    } else {
+      const ratio = contrastRatio(onAccent, gold);
       contrastChecked += 1;
+      if (ratio < minRatio) minRatio = ratio;
       if (ratio < 4.5) {
         errors.push(
-          `tokens.css WCAG AA FAIL: ${fg} (${fgHex}) on ${bg} (${bgHex}) = ${ratio.toFixed(2)}:1 (< 4.5:1)`
+          `tokens.css [${theme.name}] WCAG AA FAIL: --text-on-accent (${onAccent}) on --accent-gold (${gold}) = ${ratio.toFixed(2)}:1 (< 4.5:1)`
         );
       }
     }
-  }
-  // Button text on gold accent
-  const onAccent = tokens.get("--text-on-accent");
-  const gold = tokens.get("--accent-gold");
-  if (onAccent && gold) {
-    const ratio = contrastRatio(onAccent, gold);
-    contrastChecked += 1;
-    if (ratio < 4.5) {
-      errors.push(
-        `tokens.css WCAG AA FAIL: --text-on-accent (${onAccent}) on --accent-gold (${gold}) = ${ratio.toFixed(2)}:1 (< 4.5:1)`
-      );
-    }
+    themeSummaries.push(`${theme.name}(min=${minRatio.toFixed(2)}:1)`);
   }
 }
 
@@ -279,12 +304,14 @@ if (!existsSync(OUT_SINGLE)) {
       }
     }
     const execScriptBlocks = [...singleHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-    if (execScriptBlocks.length !== 1) {
-      errors.push(`target/web-single: expected 1 executable inline <script> block, found ${execScriptBlocks.length}`);
+    if (execScriptBlocks.length < 1 || execScriptBlocks.length > 2) {
+      errors.push(`target/web-single: expected 1-2 executable inline <script> blocks, found ${execScriptBlocks.length}`);
     } else {
-      const expectedScriptHash = `'sha256-${sha256Base64(execScriptBlocks[0][1])}'`;
-      if (!csp.includes(expectedScriptHash)) {
-        errors.push(`target/web-single: script CSP hash mismatch (expected ${expectedScriptHash})`);
+      for (let i = 0; i < execScriptBlocks.length; i++) {
+        const expectedScriptHash = `'sha256-${sha256Base64(execScriptBlocks[i][1])}'`;
+        if (!csp.includes(expectedScriptHash)) {
+          errors.push(`target/web-single: script block #${i + 1} CSP hash mismatch (expected ${expectedScriptHash})`);
+        }
       }
     }
   }
@@ -299,5 +326,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `check-web OK: ${jsFiles.length} JS + ${cssFiles.length} CSS files clean (0 DOM sinks, 0 .style writes, 0 @keyframes, role-token & logical CSS verified, ${contrastChecked} WCAG AA >= 4.5:1 token pairs verified, SHA-256 CSP & 0 external URLs verified on served + single-file outputs).`
+  `check-web OK: ${jsFiles.length} JS + ${cssFiles.length} CSS files clean (0 DOM sinks, 0 .style writes, 0 @keyframes, role-token & logical CSS verified, ${contrastChecked} WCAG AA >= 4.5:1 token pairs verified across 3 themes [${themeSummaries.join(", ")}], SHA-256 CSP & 0 external URLs verified on served + single-file outputs).`
 );

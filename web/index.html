@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#0E0F12">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Portable Calculator Tool · offline · local</title>
+  <script src="./src/prepaint.js"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./icons/128x128.png">
   <link rel="stylesheet" href="./styles/tokens.css">
@@ -1549,6 +1550,23 @@
     </section>
 
     <!-- =================================================================== -->
+    <!-- LIVE THEME, TYPOGRAPHY & RTL SPECIMEN VIEW (#/specimen)             -->
+    <!-- =================================================================== -->
+    <section class="tool-view hidden" id="tool-specimen" aria-label="Theme and Typography Specimen">
+      <div class="cards-container">
+        <article class="calc-section" id="card-specimen">
+          <div class="calc-card-header">
+            <div class="calc-card-heading">
+              <div class="section-title" data-i18n="specimen.title">Theme, Typography &amp; RTL Specimen</div>
+              <div class="section-subtitle" data-i18n="specimen.subtitle">Live WCAG AA (&gt;= 4.5:1) token matrix, control states, numeral formatting &amp; RTL math isolation across Terminal, Daylight, and Retro.</div>
+            </div>
+          </div>
+          <div class="calc-card-body" id="specimenContent"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
     <!-- PERSISTENT HISTORY TAPE (TOOL-SCOPED DEFAULT + NOTES + EXPORT)      -->
     <!-- =================================================================== -->
     <section class="calc-section history-section" id="historySection">
@@ -1606,7 +1624,7 @@
     </div>
   </main>
 
-  <footer class="app-footer" id="appFooter">Portable Calculator Tool · v1.3.0 · offline · local · Mohamed Sayed · Ahmed Emara · Antigravity</footer>
+  <footer class="app-footer" id="appFooter">Portable Calculator Tool · v1.5.0 · offline · local · Mohamed Sayed · Ahmed Emara · Antigravity</footer>
 </div>
 
 <!-- Two-Store Undo Toast (Restores deleted entry/entries + linked notes) -->
@@ -1629,7 +1647,7 @@
       <div class="about-icon-badge" aria-hidden="true">±%</div>
       <div>
         <div class="about-app-name" data-i18n="app.title">Portable Calculator Tool</div>
-        <div class="about-version-pill" id="aboutVersionPill">v1.3.0 · Local Rust / WASM</div>
+        <div class="about-version-pill" id="aboutVersionPill">v1.5.0 · Local Rust / WASM</div>
       </div>
     </div>
     <div class="about-box">
@@ -1673,20 +1691,49 @@
 <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
   <div class="modal-card modal-card-wide">
     <div class="modal-header">
-      <div class="modal-title" id="settingsModalTitle" data-i18n="modal.settings.title">SETTINGS // CALENDAR &amp; LAYOUT</div>
+      <div class="modal-title" id="settingsModalTitle" data-i18n="modal.settings.title">SETTINGS // THEME, LANGUAGE &amp; CALENDAR</div>
       <button class="modal-close-x" id="closeSettingsXBtn" type="button" aria-label="Close Settings dialog">[ × ]</button>
+    </div>
+
+    <div class="about-box">
+      <div class="about-box-title" data-i18n="modal.settings.appearance">APPEARANCE &amp; LANGUAGE</div>
+      <div class="settings-field">
+        <span class="settings-label" data-i18n="modal.settings.theme">Theme</span>
+        <div class="mode-toggle" id="settingsThemeToggle" role="group" aria-label="Theme">
+          <button class="mode-btn active" data-theme-choice="terminal" type="button" aria-pressed="true" data-i18n="modal.settings.themeTerminal">Terminal</button>
+          <button class="mode-btn" data-theme-choice="daylight" type="button" aria-pressed="false" data-i18n="modal.settings.themeDaylight">Daylight</button>
+          <button class="mode-btn" data-theme-choice="retro" type="button" aria-pressed="false" data-i18n="modal.settings.themeRetro">Retro</button>
+          <button class="mode-btn" data-theme-choice="system" type="button" aria-pressed="false" data-i18n="modal.settings.themeSystem">System</button>
+        </div>
+        <p class="settings-hint" data-i18n="modal.settings.themeHint">All 3 themes meet WCAG AA (&gt;= 4.5:1) contrast with zero-flash reload persistence.</p>
+      </div>
+      <div class="settings-field">
+        <label class="settings-label" for="settingsLangSelect" data-i18n="modal.settings.language">Language</label>
+        <select class="history-filter" id="settingsLangSelect"></select>
+      </div>
+      <div class="settings-field hidden" id="arabicDigitsField">
+        <span class="settings-label" data-i18n="modal.settings.arabicNumerals">Arabic numerals</span>
+        <div class="mode-toggle" id="settingsDigitsToggle" role="group" aria-label="Arabic numerals">
+          <button class="mode-btn active" data-digits-choice="latin" type="button" aria-pressed="true" data-i18n="modal.settings.digitsWestern">0-9 Western</button>
+          <button class="mode-btn" data-digits-choice="arabic-indic" type="button" aria-pressed="false" data-i18n="modal.settings.digitsArabicIndic">٠-٩ Arabic-Indic</button>
+        </div>
+        <p class="settings-hint" data-i18n="modal.settings.digitsHint">Display-layer numeral style for Arabic. Inputs, clipboard engine values, and JSON remain canonical ASCII.</p>
+      </div>
+      <div class="settings-data-row">
+        <button class="utility-btn" id="openSpecimenBtn" type="button" data-i18n="modal.settings.specimenBtn">open theme &amp; RTL specimen</button>
+      </div>
     </div>
 
     <div class="about-box">
       <div class="about-box-title" data-i18n="modal.settings.weekend">WEEKEND</div>
       <div class="mode-toggle" role="group" aria-label="Weekend preset">
-        <button class="mode-btn active" data-weekend="satSun" type="button" aria-pressed="true">Sat/Sun</button>
-        <button class="mode-btn" data-weekend="friSat" type="button" aria-pressed="false">Fri/Sat</button>
-        <button class="mode-btn" data-weekend="friOnly" type="button" aria-pressed="false">Fri only</button>
-        <button class="mode-btn" data-weekend="custom" type="button" aria-pressed="false">Custom</button>
+        <button class="mode-btn active" data-weekend="satSun" type="button" aria-pressed="true" data-i18n="modal.settings.weekendSatSun">Sat/Sun</button>
+        <button class="mode-btn" data-weekend="friSat" type="button" aria-pressed="false" data-i18n="modal.settings.weekendFriSat">Fri/Sat</button>
+        <button class="mode-btn" data-weekend="friOnly" type="button" aria-pressed="false" data-i18n="modal.settings.weekendFriOnly">Fri only</button>
+        <button class="mode-btn" data-weekend="custom" type="button" aria-pressed="false" data-i18n="modal.settings.weekendCustom">Custom</button>
       </div>
       <fieldset class="weekday-fieldset hidden" id="weekendCustomFieldset">
-        <legend>Custom weekend days</legend>
+        <legend data-i18n="modal.settings.weekendCustomLegend">Custom weekend days</legend>
         <div class="weekday-grid">
           <label class="weekday-pill" for="weekendDay1"><input type="checkbox" id="weekendDay1" data-iso="1"><span>Mon</span></label>
           <label class="weekday-pill" for="weekendDay2"><input type="checkbox" id="weekendDay2" data-iso="2"><span>Tue</span></label>
@@ -1720,7 +1767,7 @@
             <output class="stepper-value" id="hijriOffsetValue">0</output>
             <button class="stepper-btn" id="hijriOffsetPlusBtn" type="button" aria-label="Increase offset">+</button>
           </div>
-          <span class="approx-tag">estimated</span>
+          <span class="approx-tag" data-i18n="modal.settings.approxTag">estimated</span>
         </div>
       </div>
     </div>
@@ -1730,7 +1777,7 @@
       <div class="custom-holiday-form">
         <div class="settings-field custom-holiday-name">
           <label class="settings-label" for="customHolidayName" data-i18n="modal.settings.customName">Name</label>
-          <input class="settings-input" type="text" id="customHolidayName" maxlength="60" placeholder="e.g., Company day" autocomplete="off" spellcheck="false">
+          <input class="settings-input" type="text" id="customHolidayName" maxlength="60" data-i18n-placeholder="modal.settings.customPlaceholder" placeholder="e.g., Company day" autocomplete="off" spellcheck="false">
         </div>
         <div class="settings-field">
           <label class="settings-label" for="customHolidayDate" data-i18n="modal.settings.customDate">Date</label>

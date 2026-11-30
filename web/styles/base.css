@@ -13,7 +13,7 @@
 html {
   background: var(--bg-canvas);
   color: var(--text-body);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   line-height: 1.45;
   -webkit-text-size-adjust: 100%;
 }
@@ -21,7 +21,7 @@ html {
 body {
   background: var(--bg-canvas);
   color: var(--text-body);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   min-height: 100vh;
   padding-block-start: calc(1.1rem + env(safe-area-inset-top, 0px));
   padding-block-end: calc(1.75rem + env(safe-area-inset-bottom, 0px));
@@ -33,7 +33,7 @@ body {
 button,
 input,
 select {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
 }
 
 button:focus-visible,
@@ -60,10 +60,24 @@ input:focus-visible {
   border: 0;
 }
 
-.num-ltr {
+.num-ltr,
+.math-ltr {
   direction: ltr;
   unicode-bidi: isolate;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+.keypad-ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+:root[dir="rtl"] .rtl-flip,
+:root[dir="rtl"] .live-result-arrow,
+:root[dir="rtl"] .history-arrow {
+  display: inline-block;
+  transform: scaleX(-1);
 }
 
 @media (max-width: 440px) {

@@ -19,7 +19,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_WEB = join(ROOT, "target", "web");
 const OUT_SINGLE = join(ROOT, "target", "web-single", "portable-calculator-tool.html");
 const RAW_I18N_KEY_EXPR =
-  String.raw`/\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units|graph)\.[a-zA-Z0-9_.]+\b/`;
+  String.raw`/\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units|graph|specimen|plural)\.[a-zA-Z0-9_.]+\b/`;
 
 export function findLocalBrowser() {
   const candidates =
@@ -437,9 +437,82 @@ async function runBootTests() {
     })()`);
     await page.waitFor(`document.getElementById("tipResult").textContent.includes("Each: 40.00")`);
 
-    // Verify App Footer is visible and contains v1.4.0
+    // Verify App Footer is visible and contains v1.5.0
     const footerText = await page.evaluate(`document.getElementById("appFooter")?.textContent || ""`);
-    assert(footerText.includes("Portable Calculator Tool") && footerText.includes("1.4.0"), `Footer missing expected text: "${footerText}"`);
+    assert(footerText.includes("Portable Calculator Tool") && footerText.includes("1.5.0"), `Footer missing expected text: "${footerText}"`);
+
+    // M7: Verify 3 themes (terminal, daylight, retro) + zero-flash localStorage + Specimen route
+    await page.evaluate(`document.getElementById("settingsBtn").click()`);
+    await page.waitFor(`!document.getElementById("settingsModal").classList.contains("hidden")`);
+    for (const th of ["daylight", "retro", "terminal"]) {
+      await page.evaluate(`document.querySelector('#settingsThemeToggle [data-theme-choice="${th}"]').click()`);
+      await page.waitFor(`document.documentElement.dataset.theme === "${th}"`);
+    }
+    // Verify Arabic RTL + Arabic-Indic numerals toggle in Settings (display ٠-٩ while inputs stay ASCII)
+    await page.evaluate(`(() => {
+      const sel = document.getElementById("settingsLangSelect");
+      sel.value = "ar";
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`);
+    await page.waitFor(`document.documentElement.dir === "rtl" && document.documentElement.lang === "ar" && !document.getElementById("arabicDigitsField").classList.contains("hidden")`);
+    await page.evaluate(`document.querySelector('#settingsDigitsToggle [data-digits-choice="arabic-indic"]').click()`);
+    await page.waitFor(`document.documentElement.dataset.digits === "arabic-indic"`);
+    await page.evaluate(`document.getElementById("closeSettingsBtn").click()`);
+    await page.waitFor(`document.getElementById("settingsModal").classList.contains("hidden")`);
+    await page.evaluate(`document.getElementById("tabStandardBtn").click()`);
+    const stdDisplayAr = await page.evaluate(`document.getElementById("stdDisplay").textContent.trim()`);
+    assert(/[٠-٩]/.test(stdDisplayAr), `Expected Arabic-Indic digits in Standard display, got "${stdDisplayAr}"`);
+
+    // Verify Specimen route (#/specimen) renders swatches & contrast ratios
+    await page.evaluate(`(() => {
+      document.getElementById("settingsBtn").click();
+      document.getElementById("openSpecimenBtn").click();
+    })()`);
+    await page.waitFor(`!document.getElementById("tool-specimen").classList.contains("hidden") && document.querySelectorAll("#specimenContent .specimen-swatch-row").length >= 15`);
+    await page.evaluate(`document.getElementById("specimenBackBtn").click()`);
+    await page.waitFor(`document.getElementById("tool-specimen").classList.contains("hidden")`);
+
+    // Verify zero horizontal overflow at 390px phone width across ar (RTL), de, and ja on ALL 7 tabs
+    await page.setViewport({ width: 390, height: 844, mobile: true });
+    for (const loc of ["ar", "de", "ja"]) {
+      await page.evaluate(`(() => {
+        document.getElementById("settingsBtn").click();
+        const sel = document.getElementById("settingsLangSelect");
+        sel.value = "${loc}";
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+        document.getElementById("closeSettingsBtn").click();
+      })()`);
+      await page.waitFor(`document.documentElement.lang === "${loc}"`);
+      for (const tabBtn of [
+        "tabStandardBtn",
+        "tabScientificBtn",
+        "tabProgrammerBtn",
+        "tabUnitsBtn",
+        "tabGraphingBtn",
+        "tabDateBtn",
+        "tabPercentBtn",
+      ]) {
+        await page.evaluate(`document.getElementById("${tabBtn}").click()`);
+        const overflow = await page.evaluate(
+          `({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth })`
+        );
+        assert(
+          overflow.scrollWidth <= overflow.innerWidth,
+          `Horizontal overflow at 390px in locale "${loc}" (${tabBtn}): scrollWidth=${overflow.scrollWidth} > innerWidth=${overflow.innerWidth}`
+        );
+      }
+    }
+
+    // Reset back to en + latin + terminal before remaining English viewport checks
+    await page.evaluate(`(() => {
+      document.getElementById("settingsBtn").click();
+      const sel = document.getElementById("settingsLangSelect");
+      sel.value = "en";
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      document.querySelector('#settingsThemeToggle [data-theme-choice="terminal"]').click();
+      document.getElementById("closeSettingsBtn").click();
+    })()`);
+    await page.waitFor(`document.documentElement.lang === "en" && document.documentElement.dir === "ltr" && document.documentElement.dataset.theme === "terminal"`);
 
     // Check zero horizontal overflow across 360, 390, 440, 1280 on ALL 7 tabs
     for (const vp of [
@@ -502,7 +575,7 @@ async function runBootTests() {
             if (cmd === "store_load") return { name: args?.name || "doc", status: "empty", readOnly: false, doc: null };
             if (cmd === "store_save") return { ok: true, doc: args?.json || "{}" };
             if (cmd === "engine_call" && args?.op === "meta.versions") {
-              return JSON.stringify({ ok: "true", result: { api: 1, app: "1.4.0", engines: { dateCore: "1.0.0", percentCore: "2.3.0", calcNum: "1.0.0", calcCore: "1.0.0", unitsCore: "1.0.0", graphCore: "1.0.0" } } });
+              return JSON.stringify({ ok: "true", result: { api: 1, app: "1.5.0", engines: { dateCore: "1.0.0", percentCore: "2.3.0", calcNum: "1.0.0", calcCore: "1.0.0", unitsCore: "1.0.0", graphCore: "1.0.0" } } });
             }
             return JSON.stringify({ ok: "false", error: { code: "stub", field: null, message: "stub" } });
           }
@@ -511,10 +584,40 @@ async function runBootTests() {
     });
     await desktopCspPage.goto(`${desktopCspServer.url}/index.html`);
     await desktopCspPage.waitFor(`document.documentElement.dataset.engineReady === "true" && document.documentElement.dataset.engineMode === "tauri"`);
-    await assertZeroRawI18nKeys(desktopCspPage, "Desktop CSP connect-src 'none'");
+    // Verify 0 raw i18n keys across en, ar (RTL), de, ja, en-XA, ar-XB under strict connect-src 'none' Desktop CSP!
+    for (const loc of ["en", "ar", "de", "ja", "en-XA", "ar-XB"]) {
+      await desktopCspPage.evaluate(`(() => {
+        document.getElementById("settingsBtn").click();
+        const sel = document.getElementById("settingsLangSelect");
+        sel.value = "${loc}";
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+        document.getElementById("closeSettingsBtn").click();
+      })()`);
+      await desktopCspPage.waitFor(`document.documentElement.lang === "${loc}"`);
+      const expectedDir = loc === "ar" || loc === "ar-XB" ? "rtl" : "ltr";
+      const actualDir = await desktopCspPage.evaluate(`document.documentElement.dir`);
+      assert(actualDir === expectedDir, `Desktop CSP locale "${loc}": expected dir="${expectedDir}", got "${actualDir}"`);
+      await assertZeroRawI18nKeys(desktopCspPage, `Desktop CSP connect-src 'none' [${loc}]`);
+    }
     const cspErrors = desktopCspPage.getErrors();
     assert(cspErrors.length === 0, `Desktop CSP connect-src 'none' console/CSP errors:\n${cspErrors.join("\n")}`);
     await desktopCspPage.close();
+
+    // 3b. Zero-flash pre-paint reload persistence check (Daylight + Arabic RTL via localStorage)
+    const prepaintPage = await browser.newPage();
+    await prepaintPage.setViewport({ width: 1280, height: 800 });
+    await prepaintPage.goto(`${server.url}/index.html?theme=daylight&lang=ar`);
+    await prepaintPage.waitFor(`document.documentElement.dataset.engineReady === "true"`);
+    const prepaintState = await prepaintPage.evaluate(`({
+      theme: document.documentElement.dataset.theme,
+      dir: document.documentElement.dir,
+      lang: document.documentElement.lang,
+    })`);
+    assert(
+      prepaintState.theme === "daylight" && prepaintState.dir === "rtl" && prepaintState.lang === "ar",
+      `Zero-flash pre-paint failed: ${JSON.stringify(prepaintState)}`
+    );
+    await prepaintPage.close();
 
     // 4. Single-file offline HTML boot via file://
     const singlePage = await browser.newPage();

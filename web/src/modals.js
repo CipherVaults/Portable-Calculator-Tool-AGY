@@ -2,7 +2,15 @@
 
 import { engineCall, getEngineMeta, getEngineMode } from "./engine.js";
 import { byId, el } from "./dom.js";
-import { t } from "./i18n.js";
+import {
+  LOCALE_META,
+  PSEUDO_LOCALES,
+  getCurrentLocale,
+  getDigitsMode,
+  t,
+  tp,
+} from "./i18n.js";
+import { getThemePreference } from "./theme.js";
 import { extractCalendarSpec, formatCalendarSummary } from "./storage.js";
 
 export function initModals({
@@ -13,6 +21,10 @@ export function initModals({
   onExportJson,
   onExportCsv,
   onTriggerImport,
+  onSelectTheme,
+  onSelectLocale,
+  onSelectDigits,
+  onOpenSpecimen,
 }) {
   const settingsModal = byId("settingsModal");
   const aboutModal = byId("aboutModal");
@@ -41,6 +53,22 @@ export function initModals({
   const desktopAppKeyBox = byId("desktopAppKeyBox");
   const appKey18Checkbox = byId("appKey18Checkbox");
   const appKey18Status = byId("appKey18Status");
+  const settingsLangSelect = byId("settingsLangSelect");
+  const arabicDigitsField = byId("arabicDigitsField");
+  const openSpecimenBtn = byId("openSpecimenBtn");
+
+  function populateLanguageSelect() {
+    if (!settingsLangSelect) return;
+    const opts = [];
+    for (const loc of LOCALE_META) {
+      opts.push(el("option", { value: loc.code, text: loc.nativeName + " (" + loc.code + ")" }));
+    }
+    for (const loc of PSEUDO_LOCALES) {
+      opts.push(el("option", { value: loc.code, text: loc.nativeName }));
+    }
+    settingsLangSelect.replaceChildren(...opts);
+  }
+  populateLanguageSelect();
 
   async function syncDesktopAppKeyUi() {
     const invoke = window.__TAURI__?.core?.invoke;
@@ -113,6 +141,26 @@ export function initModals({
 
   function syncSettingsUi() {
     const settings = getSettings();
+    const themePref = settings.theme || getThemePreference() || "terminal";
+    document.querySelectorAll("#settingsThemeToggle [data-theme-choice]").forEach((btn) => {
+      const on = btn.dataset.themeChoice === themePref;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
+    const activeLang = getCurrentLocale();
+    if (settingsLangSelect) {
+      settingsLangSelect.value = activeLang;
+    }
+    if (arabicDigitsField) {
+      arabicDigitsField.classList.toggle("hidden", activeLang !== "ar");
+    }
+    const activeDigits = getDigitsMode();
+    document.querySelectorAll("#settingsDigitsToggle [data-digits-choice]").forEach((btn) => {
+      const on = btn.dataset.digitsChoice === activeDigits;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
+
     const spec = extractCalendarSpec(settings);
     const sorted = [...spec.weekend].sort((a, b) => a - b).join(",");
     let activePreset = "custom";
@@ -130,7 +178,7 @@ export function initModals({
       cb.checked = spec.weekend.includes(Number(cb.dataset.iso));
     });
     const working = 7 - spec.weekend.length;
-    weekendNote.textContent = working + " working days per week.";
+    weekendNote.textContent = tp("plural.workingDays", working);
     weekendError.classList.add("hidden");
 
     holidayPresetSelect.value = spec.preset;
@@ -204,6 +252,38 @@ export function initModals({
     syncSettingsUi();
     return true;
   }
+
+  document.querySelectorAll("#settingsThemeToggle [data-theme-choice]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (typeof onSelectTheme === "function") {
+        await onSelectTheme(btn.dataset.themeChoice);
+      }
+      syncSettingsUi();
+    });
+  });
+
+  settingsLangSelect?.addEventListener("change", async () => {
+    if (typeof onSelectLocale === "function") {
+      await onSelectLocale(settingsLangSelect.value);
+    }
+    syncSettingsUi();
+  });
+
+  document.querySelectorAll("#settingsDigitsToggle [data-digits-choice]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (typeof onSelectDigits === "function") {
+        await onSelectDigits(btn.dataset.digitsChoice);
+      }
+      syncSettingsUi();
+    });
+  });
+
+  openSpecimenBtn?.addEventListener("click", () => {
+    closeModal(settingsModal);
+    if (typeof onOpenSpecimen === "function") {
+      onOpenSpecimen();
+    }
+  });
 
   document.querySelectorAll("#settingsModal [data-weekend]").forEach((btn) => {
     btn.addEventListener("click", () => {
