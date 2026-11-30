@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 pub mod memory;
+pub mod prog;
 pub mod scientific;
 pub mod standard;
 

@@ -32,6 +32,8 @@
         <div class="tool-tabs" role="tablist" aria-label="Calculator tool">
           <button class="tool-tab" id="tabStandardBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-standard" data-i18n="tool.standard">Standard</button>
           <button class="tool-tab" id="tabScientificBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-scientific" data-i18n="tool.scientific">Scientific</button>
+          <button class="tool-tab" id="tabProgrammerBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-programmer" data-i18n="tool.programmer">Programmer</button>
+          <button class="tool-tab" id="tabUnitsBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-units" data-i18n="tool.units">Units</button>
           <button class="tool-tab active" id="tabDateBtn" type="button" role="tab" aria-selected="true" aria-controls="tool-date" data-i18n="tool.date">Date</button>
           <button class="tool-tab" id="tabPercentBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-percent" data-i18n="tool.percent">Percentage</button>
         </div>
@@ -310,6 +312,236 @@
                     <span class="mem-panel-count num-ltr" id="sciMemoryCount">(0 / 20)</span>
                   </div>
                   <div class="mem-list" id="sciMemoryList"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- PROGRAMMER CALCULATOR VIEW (64/32/16/8-BIT TWO'S COMPLEMENT)        -->
+    <!-- =================================================================== -->
+    <section class="tool-view hidden" id="tool-programmer" role="tabpanel" aria-labelledby="tabProgrammerBtn">
+      <div class="cards-container" id="programmerCardsContainer">
+        <article class="calc-section" id="card-programmer" data-calc="programmer">
+          <div class="calc-card-header">
+            <div class="calc-card-heading">
+              <div class="section-title" data-i18n="prog.title">Programmer Calculator</div>
+              <div class="section-subtitle" data-i18n="prog.subtitle">Exact two's-complement QWORD / DWORD / WORD / BYTE arithmetic · HEX / DEC / OCT / BIN · non-wrapping shifts, rotates &amp; carry flag.</div>
+            </div>
+          </div>
+          <div class="calc-card-body">
+            <div class="calc-grid">
+              <div class="left-panel">
+                <div class="prog-topbar">
+                  <div class="mode-toggle" role="group" aria-label="Word width">
+                    <button class="mode-btn active" id="progWidthQword" type="button" data-prog-width="qword" aria-pressed="true">QWORD</button>
+                    <button class="mode-btn" id="progWidthDword" type="button" data-prog-width="dword" aria-pressed="false">DWORD</button>
+                    <button class="mode-btn" id="progWidthWord" type="button" data-prog-width="word" aria-pressed="false">WORD</button>
+                    <button class="mode-btn" id="progWidthByte" type="button" data-prog-width="byte" aria-pressed="false">BYTE</button>
+                  </div>
+                  <div class="prog-topbar-right">
+                    <div class="mode-toggle" role="group" aria-label="Right shift mode">
+                      <button class="mode-btn active" id="progShiftArith" type="button" data-prog-shift-mode="arithmetic" aria-pressed="true" title="Arithmetic right shift (sign-extending)">ARITH &gt;&gt;</button>
+                      <button class="mode-btn" id="progShiftLogic" type="button" data-prog-shift-mode="logical" aria-pressed="false" title="Logical right shift (zero-fill)">LOGIC &gt;&gt;&gt;</button>
+                    </div>
+                    <button class="prog-carry-btn num-ltr" id="progCarryBtn" type="button" aria-pressed="false" title="1-bit Carry Flag for RoL C / RoR C">CF = 0</button>
+                  </div>
+                </div>
+
+                <div class="calc-screen">
+                  <div class="calc-expr-line num-ltr" id="progExprLine">&nbsp;</div>
+                  <div class="calc-display-value num-ltr" id="progDisplay" role="status" aria-live="polite">0</div>
+                  <div class="calc-screen-error hidden" id="progError" role="alert"></div>
+                </div>
+
+                <div class="prog-radix-rows" id="progRadixRows" role="group" aria-label="Radix readouts">
+                  <button class="prog-radix-row" id="progRowHex" type="button" data-prog-radix="hex" aria-pressed="false">
+                    <span class="prog-radix-tag">HEX</span>
+                    <span class="prog-radix-val num-ltr" id="progValHex">0</span>
+                  </button>
+                  <button class="prog-radix-row is-active" id="progRowDec" type="button" data-prog-radix="dec" aria-pressed="true">
+                    <span class="prog-radix-tag">DEC</span>
+                    <span class="prog-radix-val-group">
+                      <span class="prog-radix-val num-ltr" id="progValDec">0</span>
+                      <span class="prog-radix-sub num-ltr hidden" id="progValDecUnsigned"></span>
+                    </span>
+                  </button>
+                  <button class="prog-radix-row" id="progRowOct" type="button" data-prog-radix="oct" aria-pressed="false">
+                    <span class="prog-radix-tag">OCT</span>
+                    <span class="prog-radix-val num-ltr" id="progValOct">0</span>
+                  </button>
+                  <button class="prog-radix-row" id="progRowBin" type="button" data-prog-radix="bin" aria-pressed="false">
+                    <span class="prog-radix-tag">BIN</span>
+                    <span class="prog-radix-val prog-radix-bin num-ltr" id="progValBin">0000</span>
+                  </button>
+                </div>
+
+                <div class="prog-ops-grid" role="group" aria-label="Bitwise, shift, and rotate operators">
+                  <button class="calc-key calc-key-fn" type="button" data-prog-key="and">AND</button>
+                  <button class="calc-key calc-key-fn" type="button" data-prog-key="or">OR</button>
+                  <button class="calc-key calc-key-fn" type="button" data-prog-key="xor">XOR</button>
+                  <button class="calc-key calc-key-fn" type="button" data-prog-key="not">NOT</button>
+                  <button class="calc-key calc-key-fn" type="button" data-prog-key="nand">NAND</button>
+                  <button class="calc-key calc-key-fn" type="button" data-prog-key="nor">NOR</button>
+
+                  <button class="calc-key calc-key-fn" type="button" data-prog-key="lsh">LSH</button>
+                  <button class="calc-key calc-key-fn" type="button" data-prog-key="rsh">RSH</button>
+                  <button class="calc-key calc-key-fn" type="button" data-prog-key="rol">ROL</button>
+                  <button class="calc-key calc-key-fn" type="button" data-prog-key="ror">ROR</button>
+                  <button class="calc-key calc-key-fn" type="button" data-prog-key="rol_c">RoL C</button>
+                  <button class="calc-key calc-key-fn" type="button" data-prog-key="ror_c">RoR C</button>
+                </div>
+
+                <div class="prog-keypad" role="group" aria-label="Programmer hex keypad">
+                  <button class="calc-key" type="button" data-prog-key="a">A</button>
+                  <button class="calc-key calc-key-op" type="button" data-prog-key="mod">mod</button>
+                  <button class="calc-key calc-key-op" type="button" data-prog-key="clear_entry">CE</button>
+                  <button class="calc-key calc-key-op" type="button" data-prog-key="clear">C</button>
+                  <button class="calc-key calc-key-op" type="button" data-prog-key="backspace" aria-label="Backspace">⌫</button>
+
+                  <button class="calc-key" type="button" data-prog-key="b">B</button>
+                  <button class="calc-key" type="button" data-prog-key="7">7</button>
+                  <button class="calc-key" type="button" data-prog-key="8">8</button>
+                  <button class="calc-key" type="button" data-prog-key="9">9</button>
+                  <button class="calc-key calc-key-op" type="button" data-prog-key="div" aria-label="Divide">÷</button>
+
+                  <button class="calc-key" type="button" data-prog-key="c">C</button>
+                  <button class="calc-key" type="button" data-prog-key="4">4</button>
+                  <button class="calc-key" type="button" data-prog-key="5">5</button>
+                  <button class="calc-key" type="button" data-prog-key="6">6</button>
+                  <button class="calc-key calc-key-op" type="button" data-prog-key="mul" aria-label="Multiply">×</button>
+
+                  <button class="calc-key" type="button" data-prog-key="d">D</button>
+                  <button class="calc-key" type="button" data-prog-key="1">1</button>
+                  <button class="calc-key" type="button" data-prog-key="2">2</button>
+                  <button class="calc-key" type="button" data-prog-key="3">3</button>
+                  <button class="calc-key calc-key-op" type="button" data-prog-key="sub" aria-label="Subtract">−</button>
+
+                  <button class="calc-key" type="button" data-prog-key="e">E</button>
+                  <button class="calc-key" type="button" data-prog-key="f">F</button>
+                  <button class="calc-key" type="button" data-prog-key="0">0</button>
+                  <button class="calc-key calc-key-op" type="button" data-prog-key="negate" aria-label="Two's complement negate">±</button>
+                  <button class="calc-key calc-key-op" type="button" data-prog-key="add" aria-label="Add">+</button>
+
+                  <button class="calc-key calc-key-eq prog-key-eq-wide" id="progEqualsBtn" type="button" data-prog-key="equals" aria-label="Equals">=</button>
+                </div>
+              </div>
+
+              <div class="right-panel">
+                <div class="formula-well-header">
+                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
+                  <div class="calc-well-actions">
+                    <button class="well-copy-btn" id="progCopyBtn" type="button" data-i18n="action.copy">copy</button>
+                    <button class="well-copy-btn" id="progCopyStepsBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
+                  </div>
+                </div>
+                <ul class="live-formula" id="progTrace" aria-label="Programmer calculation trace">
+                  <li class="trace-hint" data-i18n="prog.hint">Click HEX/DEC/OCT/BIN rows to switch radix · toggle bits 63..0 directly · non-wrapping LSH/RSH &amp; carry rotates</li>
+                </ul>
+                <div class="live-result" id="progLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>0x0 · DEC 0</span></div>
+
+                <div class="prog-bit-panel" id="progBitPanel">
+                  <div class="prog-bit-header">
+                    <div class="mem-panel-title" data-i18n="prog.bitToggleTitle">64-Bit Toggle Keypad</div>
+                    <span class="mem-panel-count num-ltr" id="progBitSummary">QWORD · 64 bits · 0x0</span>
+                  </div>
+                  <div class="prog-bit-grid" id="progBitGrid" role="group" aria-label="64-bit toggle keypad"></div>
+                </div>
+
+                <div class="handoff-bar">
+                  <span class="handoff-label" data-i18n="std.handoffLabel">Use result in…</span>
+                  <div class="handoff-actions">
+                    <button class="link-btn" id="progToStdBtn" type="button" data-i18n="sci.toStandard">→ Standard</button>
+                    <button class="link-btn" id="progToSciBtn" type="button" data-i18n="std.toScientific">→ Scientific</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- UNIT CONVERTER VIEW (12 NIST SP 811 / SI / IEC CATEGORIES)          -->
+    <!-- =================================================================== -->
+    <section class="tool-view hidden" id="tool-units" role="tabpanel" aria-labelledby="tabUnitsBtn">
+      <div class="cards-container" id="unitsCardsContainer">
+        <article class="calc-section" id="card-units" data-calc="units">
+          <div class="calc-card-header">
+            <div class="calc-card-heading">
+              <div class="section-title">
+                <span data-i18n="units.title">Unit Converter</span>
+                <span class="history-scope-badge" id="unitsActiveCategoryBadge">Length · 11 units</span>
+              </div>
+              <div class="section-subtitle" data-i18n="units.subtitle">12 exact NIST SP 811 / SI Brochure / IEC 80000-13 categories · 34-digit decimal precision · zero float drift.</div>
+            </div>
+          </div>
+          <div class="calc-card-body">
+            <div class="units-cat-pills" id="unitsCatPills" role="group" aria-label="Unit converter categories"></div>
+            <div class="calc-grid">
+              <div class="left-panel">
+                <div class="input-row">
+                  <label for="unitsValueInput" data-i18n="units.fromValue">From value</label>
+                  <div class="units-value-row">
+                    <input class="num-ltr" type="text" inputmode="decimal" id="unitsValueInput" value="1" autocomplete="off" spellcheck="false" data-i18n-placeholder="units.valuePlaceholder" placeholder="Enter value (e.g., 100 or -40)">
+                    <button class="sign-toggle-btn" id="unitsSignBtn" type="button" aria-label="Toggle sign">±</button>
+                  </div>
+                  <div class="field-error hidden" id="unitsValueInput-error" role="alert"></div>
+                </div>
+
+                <div class="input-row">
+                  <label for="unitsFromSelect" data-i18n="units.fromUnit">From unit</label>
+                  <select class="units-select" id="unitsFromSelect" aria-label="From unit"></select>
+                </div>
+
+                <div class="swap-row">
+                  <button class="swap-btn" id="unitsSwapBtn" type="button" data-i18n="units.swapUnits">⇅ swap units</button>
+                </div>
+
+                <div class="input-row">
+                  <label for="unitsToSelect" data-i18n="units.toUnit">To unit</label>
+                  <select class="units-select" id="unitsToSelect" aria-label="To unit"></select>
+                </div>
+
+                <div class="button-group">
+                  <button class="calc-btn" id="calcUnitsBtn" type="button" data-i18n="action.calculate">calculate</button>
+                  <button class="reset-btn" id="resetUnitsBtn" type="button" data-i18n="action.clear">clear</button>
+                  <button class="copy-btn" id="copyUnitsBtn" type="button" data-i18n="action.copy">copy</button>
+                </div>
+
+                <div class="result" id="unitsResult" role="status" aria-live="polite">
+                  <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
+                </div>
+
+                <div class="units-all-panel">
+                  <div class="mem-panel-header">
+                    <div class="mem-panel-title" data-i18n="units.allStripTitle">All Units Comparison</div>
+                  </div>
+                  <div class="units-all-grid" id="unitsAllGrid" role="group" aria-label="All units in category"></div>
+                </div>
+              </div>
+
+              <div class="right-panel">
+                <div class="formula-well-header">
+                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
+                  <button class="well-copy-btn" id="copyStepsUnitsBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
+                </div>
+                <ul class="live-formula" id="unitsTrace" aria-label="Unit conversion formula">
+                  <li class="trace-hint" data-i18n="units.hint">Exact 34-digit conversion via SI base unit or exact affine temperature formula</li>
+                </ul>
+                <div class="live-result" id="unitsLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>—</span></div>
+
+                <div class="handoff-bar">
+                  <span class="handoff-label" data-i18n="std.handoffLabel">Use result in…</span>
+                  <div class="handoff-actions">
+                    <button class="link-btn" id="unitsToStdBtn" type="button" data-i18n="sci.toStandard">→ Standard</button>
+                    <button class="link-btn" id="unitsToPercentBtn" type="button" data-i18n="std.toPercent">→ Percentage</button>
+                    <button class="link-btn" id="unitsToSciBtn" type="button" data-i18n="std.toScientific">→ Scientific</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1224,6 +1456,8 @@
           <option value="all" data-i18n="label.allTools">all tools</option>
           <option value="standard" data-i18n="tool.standard">Standard</option>
           <option value="scientific" data-i18n="tool.scientific">Scientific</option>
+          <option value="programmer" data-i18n="tool.programmer">Programmer</option>
+          <option value="units" data-i18n="tool.units">Units</option>
           <option value="date" data-i18n="tool.date">Date</option>
           <option value="percent" data-i18n="tool.percent">Percentage</option>
           <option value="pinned" data-i18n="label.pinnedOnly">pinned / protected</option>
@@ -1239,7 +1473,7 @@
     </div>
   </main>
 
-  <footer class="app-footer" id="appFooter">Portable Calculator Tool · v1.2.0 · offline · local · Mohamed Sayed · Ahmed Emara · Antigravity</footer>
+  <footer class="app-footer" id="appFooter">Portable Calculator Tool · v1.3.0 · offline · local · Mohamed Sayed · Ahmed Emara · Antigravity</footer>
 </div>
 
 <!-- Two-Store Undo Toast (Restores deleted entry/entries + linked notes) -->
@@ -1262,7 +1496,7 @@
       <div class="about-icon-badge" aria-hidden="true">±%</div>
       <div>
         <div class="about-app-name" data-i18n="app.title">Portable Calculator Tool</div>
-        <div class="about-version-pill" id="aboutVersionPill">v1.2.0 · Local Rust / WASM</div>
+        <div class="about-version-pill" id="aboutVersionPill">v1.3.0 · Local Rust / WASM</div>
       </div>
     </div>
     <div class="about-box">

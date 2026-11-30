@@ -27,6 +27,8 @@ const RANDOM_COUNT = 200_000;
 const RANDOM_SEED = 20261129;
 const CALC_RANDOM_COUNT = 50_000;
 const CALC_RANDOM_SEED = 20261204;
+const M5_RANDOM_COUNT = 20_000;
+const M5_RANDOM_SEED = 20261205;
 
 const DATE_OP_MAP = {
   calc_days_between: "date.days_between",
@@ -411,7 +413,99 @@ function getCalcGoldenCases() {
     { op: "calc.standard.press", req: '{"key":"9"}', expectOk: true, expectDisplay: "9" },
     { op: "calc.scientific.press", req: '{"key":{"type":"set_expression","expression":"sin(30)"}}', expectOk: true },
     { op: "calc.memory", req: '{"action":"ms","value":"3.14159","label":"approx"}', expectOk: true },
+    // M5 Programmer mode goldens
+    { op: "prog.eval", req: '{"keys":[{"set_width":{"width":"byte"}},{"set_radix":{"radix":"hex"}},"f","f"]}', expectOk: true },
+    { op: "prog.eval", req: '{"keys":[{"set_width":{"width":"byte"}},"1","lsh","8","equals"]}', expectOk: true },
+    { op: "prog.eval", req: '{"keys":[{"set_width":{"width":"byte"}},{"set_value":{"value":"80","radix":"hex"}},"div","1","negate","equals"]}', expectOk: true },
+    { op: "prog.eval", req: '{"keys":[{"set_width":{"width":"byte"}},{"set_value":{"value":"81","radix":"hex"}},"rol_c"]}', expectOk: true },
+    { op: "prog.toggle_bit", req: '{"index":63}', expectOk: true },
+    { op: "prog.toggle_bit", req: '{"state":{"width":"byte"},"index":8}', expectOk: false, expectCode: "domain_error" },
+    // M5 NIST SP 811 Unit Converter goldens
+    { op: "units.catalog", req: '{}', expectOk: true },
+    { op: "units.convert", req: '{"category":"length","from":"mi","to":"m","value":"1"}', expectOk: true, expectValue: "1609.344" },
+    { op: "units.convert", req: '{"category":"mass","from":"lb","to":"kg","value":"1"}', expectOk: true, expectValue: "0.45359237" },
+    { op: "units.convert", req: '{"category":"temperature","from":"C","to":"F","value":"100"}', expectOk: true, expectValue: "212" },
+    { op: "units.convert", req: '{"category":"temperature","from":"C","to":"K","value":"-273.15"}', expectOk: true, expectValue: "0" },
+    { op: "units.convert", req: '{"category":"data","from":"KiB","to":"B","value":"1"}', expectOk: true, expectValue: "1024" },
+    { op: "units.convert", req: '{"category":"data","from":"KB","to":"B","value":"1"}', expectOk: true, expectValue: "1000" },
+    { op: "units.convert", req: '{"category":"pressure","from":"atm","to":"Torr","value":"1"}', expectOk: true, expectValue: "760" },
+    { op: "units.convert", req: '{"category":"angle","from":"deg","to":"grad","value":"90"}', expectOk: true, expectValue: "100" },
+    { op: "units.convert", req: '{"category":"unknown","from":"m","to":"km","value":"1"}', expectOk: false, expectCode: "unknown_category" },
   ];
+}
+
+function generateRandomM5Requests(count, seed) {
+  const rng = makeRng(seed);
+  const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+  const randInt = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+  const widths = ["qword", "dword", "word", "byte"];
+  const radices = ["hex", "dec", "oct", "bin"];
+  const progOps = ["add", "sub", "mul", "div", "mod", "and", "or", "xor", "nand", "nor", "lsh", "rsh", "rol_by", "ror_by", "rol_c_by", "ror_c_by"];
+  const unitPairs = [
+    ["length", ["m", "km", "cm", "mm", "um", "nm", "in", "ft", "yd", "mi", "nmi"]],
+    ["mass", ["kg", "g", "mg", "ug", "t", "lb", "oz", "st", "short_ton"]],
+    ["temperature", ["C", "F", "K", "R"]],
+    ["area", ["m2", "km2", "cm2", "mm2", "ha", "a", "in2", "ft2", "yd2", "acre", "mi2"]],
+    ["volume", ["L", "mL", "m3", "cm3", "us_gal", "us_qt", "us_pt", "us_cup", "us_fl_oz", "us_tbsp", "us_tsp", "imp_gal"]],
+    ["speed", ["m_s", "km_h", "mph", "kn", "ft_s", "mach_isa"]],
+    ["time", ["s", "ms", "us", "ns", "min", "h", "d", "wk", "yr_365"]],
+    ["data", ["B", "KB", "MB", "GB", "TB", "PB", "KiB", "MiB", "GiB", "TiB", "PiB", "bit", "kbit", "Mbit", "Gbit"]],
+    ["energy", ["J", "kJ", "MJ", "Wh", "kWh", "cal_th", "kcal_th", "BTU_IT", "eV", "ft_lbf"]],
+    ["power", ["W", "kW", "MW", "hp_mech", "hp_metric", "BTU_h"]],
+    ["pressure", ["Pa", "kPa", "MPa", "bar", "mbar", "atm", "psi", "mmHg", "Torr"]],
+    ["angle", ["deg", "rad", "grad", "arcmin", "arcsec", "turn"]],
+  ];
+
+  const out = new Array(count);
+  for (let i = 0; i < count; i++) {
+    const kind = i % 4;
+    if (kind === 0) {
+      const width = pick(widths);
+      const a = randInt(0, 0x7fffffff).toString(16);
+      const b = randInt(0, 128).toString(16);
+      out[i] = {
+        op: "prog.eval",
+        req: JSON.stringify({
+          keys: [
+            { set_width: { width } },
+            { set_radix: { radix: pick(radices) } },
+            { set_value: { value: a, radix: "hex" } },
+            pick(progOps),
+            { set_value: { value: b, radix: "hex" } },
+            "equals",
+          ],
+        }),
+      };
+    } else if (kind === 1) {
+      out[i] = {
+        op: "prog.toggle_bit",
+        req: JSON.stringify({
+          state: { width: pick(widths) },
+          index: randInt(0, 66),
+        }),
+      };
+    } else if (kind === 2) {
+      const [category, units] = pick(unitPairs);
+      out[i] = {
+        op: "units.convert",
+        req: JSON.stringify({
+          category,
+          from: pick(units),
+          to: pick(units),
+          value: String(((rng() - 0.5) * 10000).toFixed(4)),
+          includeAll: rng() < 0.25,
+        }),
+      };
+    } else {
+      out[i] = {
+        op: "prog.press",
+        req: JSON.stringify({
+          key: pick(["0", "1", "a", "f", "not", "negate", "rol", "ror", "rol_c", "ror_c", "toggle_carry"]),
+        }),
+      };
+    }
+  }
+  return out;
 }
 
 function generateRandomCalcRequests(count, seed) {
@@ -707,6 +801,23 @@ async function main() {
     `check-wasm: ${CALC_RANDOM_COUNT} seeded random calc.* requests (seed=${CALC_RANDOM_SEED}) 100% byte-identical native vs WASM.`
   );
 
+  const m5RandomItems = generateRandomM5Requests(M5_RANDOM_COUNT, M5_RANDOM_SEED);
+  for (let i = 0; i < m5RandomItems.length; i += RAND_BATCH) {
+    const slice = m5RandomItems.slice(i, i + RAND_BATCH);
+    const nativeOuts = await bridge.callBatch(slice);
+    for (let j = 0; j < slice.length; j++) {
+      const wasmOut = wasm.call(slice[j].op, slice[j].req);
+      if (wasmOut !== nativeOuts[j]) {
+        throw new Error(
+          `m5 random #${i + j} (${slice[j].op} ${slice[j].req}) mismatch:\n native: ${nativeOuts[j]}\n wasm:   ${wasmOut}`
+        );
+      }
+    }
+  }
+  console.log(
+    `check-wasm: ${M5_RANDOM_COUNT} seeded random prog.*/units.* requests (seed=${M5_RANDOM_SEED}) 100% byte-identical native vs WASM.`
+  );
+
   // 3. Cap and cap+1 edges for every op class
   const capCases = [
     ["date.days_between", 64 * 1024],
@@ -716,6 +827,11 @@ async function main() {
     ["calc.scientific.eval", 64 * 1024],
     ["calc.scientific.press", 64 * 1024],
     ["calc.memory", 64 * 1024],
+    ["prog.press", 64 * 1024],
+    ["prog.eval", 64 * 1024],
+    ["prog.toggle_bit", 64 * 1024],
+    ["units.catalog", 64 * 1024],
+    ["units.convert", 64 * 1024],
     ["meta.versions", 64 * 1024],
     ["history.validate_entry", 64 * 1024],
     ["settings.validate", 256 * 1024],

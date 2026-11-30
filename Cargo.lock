@@ -2417,7 +2417,7 @@ dependencies = [
 
 [[package]]
 name = "pcalc-api"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "calc-core",
  "calc-num",
@@ -2425,11 +2425,12 @@ dependencies = [
  "percent-core",
  "serde",
  "serde_json",
+ "units-core",
 ]
 
 [[package]]
 name = "pcalc-store"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "pcalc-api",
  "serde",
@@ -2438,7 +2439,7 @@ dependencies = [
 
 [[package]]
 name = "pcalc-wasm"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "pcalc-api",
 ]
@@ -2590,7 +2591,7 @@ dependencies = [
 
 [[package]]
 name = "portable-calculator-tool"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "pcalc-api",
  "pcalc-store",
@@ -3891,6 +3892,14 @@ name = "unicode-segmentation"
 version = "1.13.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8"
+
+[[package]]
+name = "units-core"
+version = "1.0.0"
+dependencies = [
+ "calc-num",
+ "serde",
+]
 
 [[package]]
 name = "url"

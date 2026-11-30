@@ -19,7 +19,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_WEB = join(ROOT, "target", "web");
 const OUT_SINGLE = join(ROOT, "target", "web-single", "portable-calculator-tool.html");
 const RAW_I18N_KEY_EXPR =
-  String.raw`/\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci)\.[a-zA-Z0-9_.]+\b/`;
+  String.raw`/\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units)\.[a-zA-Z0-9_.]+\b/`;
 
 export function findLocalBrowser() {
   const candidates =
@@ -238,7 +238,14 @@ function assert(cond, msg) {
 }
 
 async function assertZeroRawI18nKeys(page, contextLabel) {
-  const tabs = ["tabStandardBtn", "tabScientificBtn", "tabDateBtn", "tabPercentBtn"];
+  const tabs = [
+    "tabStandardBtn",
+    "tabScientificBtn",
+    "tabProgrammerBtn",
+    "tabUnitsBtn",
+    "tabDateBtn",
+    "tabPercentBtn",
+  ];
   for (const tab of tabs) {
     await page.evaluate(`document.getElementById("${tab}")?.click()`);
     const leak = await page.evaluate(`(() => {
@@ -313,6 +320,34 @@ async function runBootTests() {
       document.getElementById("sciEvalBtn").click();
     })()`);
     await page.waitFor(`!document.getElementById("sciError").classList.contains("hidden") && document.getElementById("sciExprInput").getAttribute("aria-invalid") === "true"`);
+
+    // Test Programmer Calculator (BYTE 0xFF = -1 / unsigned 255, bit toggle, radix gating)
+    await page.evaluate(`(() => {
+      document.getElementById("tabProgrammerBtn").click();
+      document.getElementById("progWidthByte").click();
+      document.getElementById("progRowHex").click();
+    })()`);
+    await page.waitFor(`document.getElementById("progRowHex").classList.contains("is-active") && !document.querySelector('#tool-programmer [data-prog-key="f"]').disabled`);
+    await page.evaluate(`(() => {
+      document.querySelector('#tool-programmer [data-prog-key="f"]').click();
+      document.querySelector('#tool-programmer [data-prog-key="f"]').click();
+    })()`);
+    await page.waitFor(`document.getElementById("progValHex").textContent.trim() === "FF" && document.getElementById("progValDec").textContent.trim() === "-1"`);
+    await page.evaluate(`document.querySelector('#progBitGrid [data-bit-index="7"]').click()`);
+    await page.waitFor(`document.getElementById("progValHex").textContent.trim() === "7F" && document.getElementById("progValDec").textContent.trim() === "127"`);
+
+    // Test Units Converter (12 categories, 100 C -> 212 F, swap units)
+    await page.evaluate(`(() => {
+      document.getElementById("tabUnitsBtn").click();
+      document.querySelector('#unitsCatPills [data-unit-cat="temperature"]').click();
+    })()`);
+    await page.waitFor(`document.getElementById("unitsActiveCategoryBadge").textContent.includes("Temperature")`);
+    await page.evaluate(`(() => {
+      const inp = document.getElementById("unitsValueInput");
+      inp.value = "100";
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+    await page.waitFor(`document.getElementById("unitsResult").textContent.includes("212 °F") && document.querySelectorAll("#unitsAllGrid .units-all-tile").length === 4`);
 
     // Test Countdown + 42-cell mini calendar
     await page.evaluate(`(() => {
@@ -391,11 +426,11 @@ async function runBootTests() {
     })()`);
     await page.waitFor(`document.getElementById("tipResult").textContent.includes("Each: 40.00")`);
 
-    // Verify App Footer is visible and contains v1.2.0
+    // Verify App Footer is visible and contains v1.3.0
     const footerText = await page.evaluate(`document.getElementById("appFooter")?.textContent || ""`);
-    assert(footerText.includes("Portable Calculator Tool") && footerText.includes("1.2.0"), `Footer missing expected text: "${footerText}"`);
+    assert(footerText.includes("Portable Calculator Tool") && footerText.includes("1.3.0"), `Footer missing expected text: "${footerText}"`);
 
-    // Check zero horizontal overflow across 360, 390, 440, 1280 on ALL 4 tabs
+    // Check zero horizontal overflow across 360, 390, 440, 1280 on ALL 6 tabs
     for (const vp of [
       { width: 360, height: 780, mobile: true },
       { width: 390, height: 844, mobile: true },
@@ -403,7 +438,14 @@ async function runBootTests() {
       { width: 1280, height: 800, mobile: false },
     ]) {
       await page.setViewport(vp);
-      for (const tabBtn of ["tabStandardBtn", "tabScientificBtn", "tabDateBtn", "tabPercentBtn"]) {
+      for (const tabBtn of [
+        "tabStandardBtn",
+        "tabScientificBtn",
+        "tabProgrammerBtn",
+        "tabUnitsBtn",
+        "tabDateBtn",
+        "tabPercentBtn",
+      ]) {
         await page.evaluate(`document.getElementById("${tabBtn}").click()`);
         const overflow = await page.evaluate(
           `({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth })`
@@ -448,7 +490,7 @@ async function runBootTests() {
             if (cmd === "store_load") return { name: args?.name || "doc", status: "empty", readOnly: false, doc: null };
             if (cmd === "store_save") return { ok: true, doc: args?.json || "{}" };
             if (cmd === "engine_call" && args?.op === "meta.versions") {
-              return JSON.stringify({ ok: "true", result: { api: 1, app: "1.2.0", engines: { dateCore: "1.0.0", percentCore: "2.3.0", calcNum: "1.0.0", calcCore: "1.0.0" } } });
+              return JSON.stringify({ ok: "true", result: { api: 1, app: "1.3.0", engines: { dateCore: "1.0.0", percentCore: "2.3.0", calcNum: "1.0.0", calcCore: "1.0.0", unitsCore: "1.0.0" } } });
             }
             return JSON.stringify({ ok: "false", error: { code: "stub", field: null, message: "stub" } });
           }

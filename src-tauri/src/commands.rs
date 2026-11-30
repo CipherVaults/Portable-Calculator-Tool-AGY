@@ -85,6 +85,8 @@ pub fn parse_valid_view(raw: &str) -> Option<String> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "standard" => Some("standard".to_string()),
         "scientific" => Some("scientific".to_string()),
+        "programmer" => Some("programmer".to_string()),
+        "units" => Some("units".to_string()),
         "date" => Some("date".to_string()),
         "percent" => Some("percent".to_string()),
         _ => None,
@@ -308,6 +310,11 @@ mod tests {
         );
         assert_eq!(parse_valid_view("date").as_deref(), Some("date"));
         assert_eq!(parse_valid_view("percent").as_deref(), Some("percent"));
+        assert_eq!(
+            parse_valid_view("programmer").as_deref(),
+            Some("programmer")
+        );
+        assert_eq!(parse_valid_view("units").as_deref(), Some("units"));
         assert_eq!(parse_valid_view("../evil"), None);
     }
 }

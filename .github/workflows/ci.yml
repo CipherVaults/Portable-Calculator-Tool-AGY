@@ -65,7 +65,7 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: Clippy (wasm32-unknown-unknown)
-        run: cargo clippy -p calc-num -p calc-core -p date-core -p percent-core -p pcalc-api -p pcalc-wasm --target wasm32-unknown-unknown --locked -- -D warnings
+        run: cargo clippy -p calc-num -p calc-core -p units-core -p date-core -p percent-core -p pcalc-api -p pcalc-wasm --target wasm32-unknown-unknown --locked -- -D warnings
 
       - name: Run full workspace tests
         run: cargo test --workspace --locked
@@ -78,6 +78,9 @@ jobs:
 
       - name: Run 60-digit Python Decimal oracle for calc-num and calc-core
         run: python3 scripts/check-calc-oracle.py
+
+      - name: Run JS BigInt & NIST SP 811 oracle for Programmer and 12 Unit Converters
+        run: node scripts/check-prog-units-oracle.mjs
 
       - name: Run M3 safety-eval (CSV formula defense, 6 MiB note guard, caps, schema guard & mutant proofs)
         run: node scripts/safety-eval.mjs --ci
@@ -144,6 +147,9 @@ jobs:
 
       - name: Run 60-digit Python Decimal oracle for calc-num and calc-core (Windows)
         run: python scripts/check-calc-oracle.py
+
+      - name: Run JS BigInt & NIST SP 811 oracle for Programmer and 12 Unit Converters (Windows)
+        run: node scripts/check-prog-units-oracle.mjs
 
       - name: Run M3 safety-eval (Windows)
         run: node scripts/safety-eval.mjs --ci

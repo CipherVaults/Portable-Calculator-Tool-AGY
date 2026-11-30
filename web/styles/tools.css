@@ -1235,6 +1235,406 @@ input[type="time"]::-webkit-date-and-time-value {
   display: none;
 }
 
+/* ========================================================================= */
+/* PROGRAMMER CALCULATOR & 64-BIT TOGGLE WORKBENCH (M5 v1.3.0)               */
+/* ========================================================================= */
+.prog-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-block-end: 0.5rem;
+}
+
+.prog-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.prog-carry-btn {
+  background: var(--bg-well);
+  border: 1px solid var(--border-strong);
+  color: var(--text-label);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  padding-block: 0.25rem;
+  padding-inline: 0.55rem;
+  min-height: var(--btn-height);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+.prog-carry-btn:hover {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.prog-carry-btn.is-carry-set {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: var(--text-on-accent);
+}
+
+.prog-radix-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
+  margin-block-end: 0.55rem;
+}
+
+.prog-radix-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.65rem;
+  width: 100%;
+  text-align: start;
+  background: var(--bg-well);
+  border: 1px solid var(--border-default);
+  border-inline-start: 3px solid transparent;
+  padding-block: 0.34rem;
+  padding-inline: 0.6rem;
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.prog-radix-row:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-surface-hover);
+}
+
+.prog-radix-row.is-active {
+  border-color: var(--accent-gold-border);
+  border-inline-start-color: var(--accent-gold);
+  background: var(--bg-surface-hover);
+}
+
+.prog-radix-tag {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--text-muted);
+  min-width: 2.3rem;
+  flex-shrink: 0;
+}
+
+.prog-radix-row.is-active .prog-radix-tag {
+  color: var(--accent-gold);
+}
+
+.prog-radix-val-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.prog-radix-val {
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  word-break: break-all;
+  min-width: 0;
+}
+
+.prog-radix-sub {
+  font-size: var(--text-xs);
+  color: var(--accent-green);
+  font-variant-numeric: tabular-nums;
+}
+
+.prog-radix-bin {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.prog-ops-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.28rem;
+  margin-block-end: 0.45rem;
+}
+
+.prog-ops-grid .calc-key {
+  min-height: 2.1rem;
+  font-size: var(--text-xs);
+  padding-inline: 0.18rem;
+}
+
+.prog-keypad {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.32rem;
+}
+
+.prog-keypad .calc-key {
+  min-height: 2.45rem;
+  font-size: var(--text-sm);
+}
+
+.prog-keypad .calc-key:disabled,
+.prog-keypad .calc-key.is-disabled-digit {
+  opacity: 0.26;
+  cursor: default;
+  background: var(--bg-well);
+  color: var(--text-muted);
+}
+
+.prog-key-eq-wide {
+  grid-column: 1 / -1;
+}
+
+.prog-bit-panel {
+  margin-block-start: 0.75rem;
+  padding-block-start: 0.65rem;
+  border-block-start: 1px solid var(--border-default);
+}
+
+.prog-bit-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-block-end: 0.45rem;
+}
+
+.prog-bit-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.38rem;
+}
+
+.prog-nibble {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  padding-block: 0.28rem;
+  padding-inline: 0.26rem;
+  min-width: 0;
+}
+
+.prog-nibble.is-masked-nibble {
+  opacity: 0.34;
+}
+
+.prog-nibble-bits {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.prog-bit-btn {
+  background: var(--bg-well);
+  border: 1px solid var(--border-default);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  min-height: 1.55rem;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+.prog-bit-btn:hover:not(:disabled) {
+  border-color: var(--accent-gold);
+  color: var(--text-primary);
+}
+
+.prog-bit-btn.is-set {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: var(--text-on-accent);
+  font-weight: 700;
+}
+
+.prog-bit-btn:disabled,
+.prog-bit-btn.is-masked {
+  cursor: default;
+  color: var(--text-subtle);
+}
+
+.prog-nibble-idx {
+  font-size: 0.58rem;
+  color: var(--text-subtle);
+  text-align: center;
+  margin-block-start: 0.16rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ========================================================================= */
+/* 12-CATEGORY NIST SP 811 UNIT CONVERTER WORKBENCH (M5 v1.3.0)              */
+/* ========================================================================= */
+.units-cat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.32rem;
+  margin-block-end: 0.85rem;
+  padding-block-end: 0.65rem;
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.units-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  background: var(--bg-well);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  padding-block: 0.28rem;
+  padding-inline: 0.58rem;
+  min-height: 1.85rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color var(--transition), color var(--transition), background var(--transition);
+}
+
+.units-cat-pill:hover {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.units-cat-pill.is-active {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: var(--text-on-accent);
+  font-weight: 600;
+}
+
+.units-cat-pill.is-active .rail-dot {
+  background: var(--text-on-accent);
+}
+
+.units-value-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: stretch;
+}
+
+.units-value-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.units-select {
+  width: 100%;
+  min-width: 0;
+  background: var(--bg-well);
+  border: 1px solid var(--border-input);
+  color: var(--text-primary);
+  font-size: var(--text-base);
+  padding-block: 0.38rem;
+  padding-inline: 0.6rem;
+  min-height: var(--control-height);
+}
+
+.units-select:focus {
+  border-color: var(--accent-green);
+  outline: none;
+}
+
+.units-all-panel {
+  margin-block-start: 0.8rem;
+  padding-block-start: 0.65rem;
+  border-block-start: 1px solid var(--border-default);
+}
+
+.units-all-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.34rem;
+}
+
+.units-all-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  text-align: start;
+  background: var(--bg-well);
+  border: 1px solid var(--border-default);
+  border-inline-start: 2px solid var(--border-strong);
+  padding-block: 0.38rem;
+  padding-inline: 0.55rem;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.units-all-tile:hover {
+  border-color: var(--accent-gold);
+  background: var(--bg-surface-hover);
+}
+
+.units-all-tile.is-selected {
+  border-color: var(--accent-gold-border);
+  border-inline-start-color: var(--accent-gold);
+  background: var(--bg-surface-hover);
+}
+
+.units-tile-sym {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--accent-green);
+}
+
+.units-all-tile.is-selected .units-tile-sym {
+  color: var(--accent-gold);
+}
+
+.units-tile-val {
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.units-tile-name {
+  font-size: 0.62rem;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.units-all-empty {
+  grid-column: 1 / -1;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  padding-block: 0.35rem;
+}
+
+@media (max-width: 680px) {
+  .prog-ops-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .prog-bit-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .prog-bit-btn {
+    min-height: 2.1rem;
+  }
+
+  .units-all-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .units-cat-pill {
+    min-height: 38px;
+  }
+}
+
 @media (max-width: 680px) {
   .calc-key {
     min-height: 44px;

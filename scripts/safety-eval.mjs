@@ -187,7 +187,7 @@ async function runDeterministicSafetyChecks() {
   assert(newerCheck.status === "newer" && newerCheck.schemaVersion === 99, "Newer schema must be detected first");
 
   const bundle = buildExportBundle({
-    appVersion: "1.2.0",
+    appVersion: "1.3.0",
     settings: { schemaVersion: 1, theme: "terminal", historyMode: "auto", historyRetentionDays: 90 },
     countdowns: {
       schemaVersion: 1,
