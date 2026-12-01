@@ -612,5 +612,7 @@
   "dock.resize": "독 너비 전환",
   "dock.close": "독 닫기",
   "shortcut.toggleDock": "우측 기록 및 메모리 독 전환",
-  "sci.home": "홈"
+  "sci.home": "홈",
+  "manual.openBtn": "사용자 설명서 열기 (HTML)",
+  "palette.actionManual": "오프라인 사용자 설명서 열기"
 }

@@ -616,5 +616,7 @@
   "dock.resize": "Alternar largura do painel",
   "dock.close": "Fechar painel",
   "shortcut.toggleDock": "Alternar painel direito de Histórico e Memória",
-  "sci.home": "INÍCIO"
+  "sci.home": "INÍCIO",
+  "manual.openBtn": "Abrir manual do usuário (HTML)",
+  "palette.actionManual": "Abrir manual do usuário offline"
 }

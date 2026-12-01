@@ -374,6 +374,44 @@ fn parse_mini_view(raw: &str) -> Option<&'static str> {
 }
 
 #[tauri::command]
+pub async fn open_manual_window(
+    app: AppHandle,
+    theme: Option<String>,
+    lang: Option<String>,
+    contrast: Option<String>,
+) -> Result<(), String> {
+    if let Some(existing) = app.get_webview_window("manual") {
+        let _ = existing.unminimize();
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+    let mut query = Vec::new();
+    if let Some(th) = theme.as_deref().and_then(parse_valid_theme) {
+        query.push(format!("theme={th}"));
+    }
+    if let Some(lg) = lang.as_deref().and_then(parse_valid_lang) {
+        query.push(format!("lang={lg}"));
+    }
+    if contrast.as_deref() == Some("more") {
+        query.push("contrast=more".to_string());
+    }
+    let url = if query.is_empty() {
+        "manual/index.html".to_string()
+    } else {
+        format!("manual/index.html?{}", query.join("&"))
+    };
+    WebviewWindowBuilder::new(&app, "manual", WebviewUrl::App(url.into()))
+        .title("Portable Calculator Tool — User Manual")
+        .inner_size(1020.0, 740.0)
+        .min_inner_size(640.0, 520.0)
+        .resizable(true)
+        .build()
+        .map_err(|_| "manual_window_failed".to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
 pub fn window_minimize(window: WebviewWindow) -> Result<(), String> {
     window.minimize().map_err(|_| "window_unavailable".into())
 }

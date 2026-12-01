@@ -616,5 +616,7 @@
   "dock.resize": "Cambiar ancho del panel",
   "dock.close": "Cerrar panel",
   "shortcut.toggleDock": "Alternar panel derecho de Historial y Memoria",
-  "sci.home": "INICIO"
+  "sci.home": "INICIO",
+  "manual.openBtn": "Abrir manual de usuario (HTML)",
+  "palette.actionManual": "Abrir manual de usuario sin conexión"
 }

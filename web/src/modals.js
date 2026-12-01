@@ -37,6 +37,7 @@ export function initModals({
   onSelectContrast,
   onSelectScale,
   onOpenSpecimen,
+  onOpenManual,
 }) {
   const settingsModal = byId("settingsModal");
   const aboutModal = byId("aboutModal");
@@ -597,6 +598,10 @@ export function initModals({
   byId("closeAboutBtn").addEventListener("click", () => closeModal(aboutModal));
   byId("closeShortcutsXBtn")?.addEventListener("click", () => closeModal(shortcutsModal));
   byId("closeShortcutsBtn")?.addEventListener("click", () => closeModal(shortcutsModal));
+  byId("openManualBtn")?.addEventListener("click", () => {
+    closeModal(shortcutsModal);
+    if (typeof onOpenManual === "function") onOpenManual();
+  });
 
   settingsModal.addEventListener("click", (ev) => {
     if (ev.target === settingsModal) closeModal(settingsModal);

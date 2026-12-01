@@ -616,5 +616,7 @@
   "dock.resize": "Dock-Breite wechseln",
   "dock.close": "Dock schließen",
   "shortcut.toggleDock": "Rechtes Verlauf- & Speicherdock umschalten",
-  "sci.home": "START"
+  "sci.home": "START",
+  "manual.openBtn": "Benutzerhandbuch öffnen (HTML)",
+  "palette.actionManual": "Offline-Benutzerhandbuch öffnen"
 }

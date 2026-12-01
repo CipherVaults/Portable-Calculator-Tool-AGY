@@ -612,5 +612,7 @@
   "dock.resize": "ドック幅の切替",
   "dock.close": "ドックを閉じる",
   "shortcut.toggleDock": "右側の履歴・メモリドックを切替",
-  "sci.home": "ホーム"
+  "sci.home": "ホーム",
+  "manual.openBtn": "ユーザーマニュアルを開く (HTML)",
+  "palette.actionManual": "オフラインユーザーマニュアルを開く"
 }

@@ -612,5 +612,7 @@
   "dock.resize": "切换停靠栏宽度",
   "dock.close": "关闭停靠栏",
   "shortcut.toggleDock": "切换右侧历史与存储停靠栏",
-  "sci.home": "主页"
+  "sci.home": "主页",
+  "manual.openBtn": "打开用户手册 (HTML)",
+  "palette.actionManual": "打开离线用户手册"
 }

@@ -616,5 +616,7 @@
   "dock.resize": "Cycle dock width",
   "dock.close": "Close dock",
   "shortcut.toggleDock": "Toggle Right History & Memory Dock",
-  "sci.home": "HOME"
+  "sci.home": "HOME",
+  "manual.openBtn": "Open User Manual (HTML)",
+  "palette.actionManual": "Open Offline User Manual"
 }

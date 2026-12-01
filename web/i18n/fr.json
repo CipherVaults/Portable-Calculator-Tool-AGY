@@ -616,5 +616,7 @@
   "dock.resize": "Changer la largeur du panneau",
   "dock.close": "Fermer le panneau",
   "shortcut.toggleDock": "Basculer le panneau droit Historique et Mémoire",
-  "sci.home": "ACCUEIL"
+  "sci.home": "ACCUEIL",
+  "manual.openBtn": "Ouvrir le manuel utilisateur (HTML)",
+  "palette.actionManual": "Ouvrir le manuel utilisateur hors ligne"
 }

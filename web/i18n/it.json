@@ -616,5 +616,7 @@
   "dock.resize": "Cambia larghezza pannello",
   "dock.close": "Chiudi pannello",
   "shortcut.toggleDock": "Attiva/disattiva pannello destro Cronologia e Memoria",
-  "sci.home": "HOME"
+  "sci.home": "HOME",
+  "manual.openBtn": "Apri manuale utente (HTML)",
+  "palette.actionManual": "Apri manuale utente offline"
 }

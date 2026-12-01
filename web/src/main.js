@@ -87,7 +87,7 @@ import {
 const AUTO_SAVE_DEBOUNCE_MS = 800;
 const HISTORY_PAGE_SIZE = 60;
 const RAW_I18N_KEY_RE =
-  /\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units|graph|specimen|plural|palette|a11y|focus|window|dock)\.[a-zA-Z0-9_.]+\b/;
+  /\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units|graph|specimen|plural|palette|a11y|focus|window|dock|manual)\.[a-zA-Z0-9_.]+\b/;
 
 const STANDARD_NAV = [
   { href: "#card-standard", key: "nav.standard", calc: "standard", dot: "" },
@@ -1903,6 +1903,19 @@ async function boot() {
     });
   }
 
+  function openOfflineManual() {
+    const theme = document.documentElement.dataset.theme || "terminal";
+    const lang = document.documentElement.lang || "en";
+    const contrast = getA11yPrefs().contrast === "more" ? "more" : "normal";
+    const invoke = window.__TAURI__?.core?.invoke;
+    if (typeof invoke === "function") {
+      invoke("open_manual_window", { theme, lang, contrast }).catch(() => {});
+      return;
+    }
+    const qs = new URLSearchParams({ theme, lang, contrast }).toString();
+    window.open("./manual/index.html?" + qs, "_blank", "noopener");
+  }
+
   function openSpecimenView() {
     if (isMiniMode) return;
     specimenOpen = true;
@@ -1994,6 +2007,7 @@ async function boot() {
     onSelectContrast: handleSelectContrast,
     onSelectScale: handleSelectScale,
     onOpenSpecimen: openSpecimenView,
+    onOpenManual: openOfflineManual,
   });
 
   // Register conflict-free shortcuts: Alt+1..6 & Ctrl+K switch workspaces (bare 1..6 NEVER hijack calculator typing!)
@@ -2437,6 +2451,10 @@ async function boot() {
       {
         id: "action-shortcuts", kind: "action", group: gAct, label: t("palette.actionShortcuts"),
         keywords: ["keyboard", "shortcuts", "help"], shortcut: "F1", run: () => modals.openShortcuts(),
+      },
+      {
+        id: "action-manual", kind: "action", group: gAct, label: t("palette.actionManual"),
+        keywords: ["manual", "guide", "help", "documentation", "pdf"], run: () => openOfflineManual(),
       },
       {
         id: "action-about", kind: "action", group: gAct, label: t("palette.actionAbout"),

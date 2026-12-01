@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="terminal">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Portable Calculator Tool · User Manual (AGY-100 PRO)</title>
+  <link rel="stylesheet" href="../styles/tokens.css">
+  <link rel="stylesheet" href="../styles/retro-win95.css">
+  <link rel="stylesheet" href="./manual.css">
+  <script src="./manual.js" defer></script>
+</head>
+<body>
+  <div class="manual-shell">
+    <header class="manual-header">
+      <div class="manual-brand">
+        <span class="manual-brand-kicker">PORTABLE CALCULATOR TOOL · v2.0.0 · AGY-100 PRO</span>
+        <h1 class="manual-brand-title" data-lang-pane="en">Official Offline User Manual &amp; Hardware Reference</h1>
+        <h1 class="manual-brand-title hidden" data-lang-pane="ar">دليل المستخدم الرسمي والمرجع الشامل (يعمل دون إنترنت)</h1>
+      </div>
+      <div class="manual-controls">
+        <input class="manual-search" id="manualSearchInput" type="search" placeholder="Filter chapters / بحث في الفصول..." aria-label="Filter manual chapters">
+        <div class="manual-group" role="group" aria-label="Manual theme">
+          <button class="manual-btn active" type="button" data-manual-theme="terminal" aria-pressed="true">Terminal</button>
+          <button class="manual-btn" type="button" data-manual-theme="daylight" aria-pressed="false">Daylight</button>
+          <button class="manual-btn" type="button" data-manual-theme="retro" aria-pressed="false">Retro</button>
+        </div>
+        <div class="manual-group" role="group" aria-label="Manual language">
+          <button class="manual-btn active" type="button" data-manual-lang="en" aria-pressed="true">EN</button>
+          <button class="manual-btn" type="button" data-manual-lang="ar" aria-pressed="false">العربية</button>
+        </div>
+        <button class="manual-action-btn" id="manualPrintBtn" type="button">Print / PDF</button>
+      </div>
+    </header>
+
+    <!-- =================================================================== -->
+    <!-- ENGLISH USER MANUAL (LTR)                                           -->
+    <!-- =================================================================== -->
+    <div class="manual-layout" data-lang-pane="en">
+      <nav class="manual-toc" aria-label="Table of Contents">
+        <h2 class="manual-toc-title">Contents</h2>
+        <ul class="manual-toc-list">
+          <li><a class="manual-toc-link" href="#en-ch1">01 · Quick Start &amp; Window Chrome</a></li>
+          <li><a class="manual-toc-link" href="#en-ch2">02 · Standard &amp; Memory Bank</a></li>
+          <li><a class="manual-toc-link" href="#en-ch3">03 · Scientific Pro (AGY-100 PRO)</a></li>
+          <li><a class="manual-toc-link" href="#en-ch4">04 · 64-Bit Programmer</a></li>
+          <li><a class="manual-toc-link" href="#en-ch5">05 · 12 NIST Unit Converters</a></li>
+          <li><a class="manual-toc-link" href="#en-ch6">06 · Date &amp; Countdown (DCT)</a></li>
+          <li><a class="manual-toc-link" href="#en-ch7">07 · Percentage Tool (PCT)</a></li>
+          <li><a class="manual-toc-link" href="#en-ch8">08 · Dual Dynamic Minis &amp; Dock</a></li>
+          <li><a class="manual-toc-link" href="#en-ch9">09 · Themes, RTL &amp; Accessibility</a></li>
+          <li><a class="manual-toc-link" href="#en-ch10">10 · Shortcuts, Privacy &amp; Limits</a></li>
+        </ul>
+      </nav>
+
+      <main class="manual-body">
+        <section class="manual-chapter" id="en-ch1">
+          <div class="manual-chapter-num">Chapter 01</div>
+          <h2>Quick Start, Focus Profiles &amp; Custom Window Chrome</h2>
+          <p>Portable Calculator Tool (Antigravity Edition) runs 100% offline using a verified 34-digit IEEE-754 decimal Rust engine compiled natively for Desktop and WebAssembly for browser/PWA use.</p>
+          <div class="manual-grid">
+            <div class="manual-card">
+              <div class="manual-card-title">Direct Keyboard Typing</div>
+              <p>Type numbers and operators immediately in Standard, Scientific Pro, or Programmer without clicking an input first. Bare digit keys never switch tabs — use <kbd class="manual-kbd">Alt+1</kbd> through <kbd class="manual-kbd">Alt+6</kbd> or <kbd class="manual-kbd">Ctrl+K</kbd> to switch workspaces.</p>
+            </div>
+            <div class="manual-card">
+              <div class="manual-card-title">Customizable Focus Profiles</div>
+              <p>Click the Focus Profile chip in the top bar (default: <strong>All-in-One</strong>) to switch between <strong>Casual</strong> (Standard, Date, Percentage), <strong>Student Focus</strong> (centered AGY-100 PRO study desk), <strong>Engineer</strong> (Scientific Pro, Programmer, Units), or a <strong>Custom</strong> workspace selection.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="manual-chapter" id="en-ch2">
+          <div class="manual-chapter-num">Chapter 02</div>
+          <h2>Standard Calculator &amp; 20-Slot Shared Memory Bank</h2>
+          <p>The Standard workspace provides immediate execution, repeat <kbd class="manual-kbd">=</kbd>, Windows Calculator <kbd class="manual-kbd">%</kbd> semantics, and tactile 3D key depression on both clicks and physical keyboard typing.</p>
+          <table class="manual-table">
+            <thead>
+              <tr><th>Key</th><th>Operation</th><th>Notes</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><kbd class="manual-kbd">MC / MR</kbd></td><td>Clear / Recall Memory</td><td>Recalls top slot from the shared 20-slot Memory Bank</td></tr>
+              <tr><td><kbd class="manual-kbd">M+ / M− / MS</kbd></td><td>Add / Subtract / Store</td><td>Shared live across Standard, Scientific Pro, and Right Dock</td></tr>
+              <tr><td><kbd class="manual-kbd">1/x · x² · √x</kbd></td><td>Unary Functions</td><td>Exact 34-digit decimal evaluation with domain guards</td></tr>
+              <tr><td><kbd class="manual-kbd">CE / C / ⌫</kbd></td><td>Clear Entry / All / Backspace</td><td>Keyboard: <kbd class="manual-kbd">Delete</kbd>, <kbd class="manual-kbd">Esc</kbd>, <kbd class="manual-kbd">Backspace</kbd></td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="manual-chapter" id="en-ch3">
+          <div class="manual-chapter-num">Chapter 03</div>
+          <h2>Scientific Pro (AGY-100 PRO) Handheld Instrument</h2>
+          <p>AGY-100 PRO combines a glossy Natural 2D Textbook LCD, an in-LCD <strong>HOME</strong> app launcher grid, an enlarged finger-friendly cross D-pad, and six integrated engineering modes.</p>
+          <div class="manual-grid">
+            <div class="manual-card">
+              <div class="manual-card-title">F1–F6 Integrated Modes</div>
+              <p><strong>F1 Calculate</strong> (Real, Calculus ∫/d/dx, Complex a+bi / r∠θ), <strong>F2 Graph</strong> (up to 6 simultaneous curves, pan/zoom, trace, roots &amp; SVG/PNG export), <strong>F3 Table</strong>, <strong>F4 Equation</strong>, <strong>F5 Matrix &amp; Vectors</strong>, and <strong>F6 Statistics</strong>.</p>
+            </div>
+            <div class="manual-card">
+              <div class="manual-card-title">Hardware Controls &amp; Retro Finish</div>
+              <p>Use <strong>S⇔D</strong> or <strong>FORMAT</strong> to toggle exact fractions, mixed numbers, NORM/FIX/SCI/ENG notation. Open <strong>CATALOG</strong> for full math functions and <strong>TOOLS</strong> for angle/number settings. In Classic Win95/98 Retro theme, AGY-100 PRO preserves its sculpted <strong>Obsidian Dark</strong> or <strong>Daylight Ivory</strong> handheld finish.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="manual-chapter" id="en-ch4">
+          <div class="manual-chapter-num">Chapter 04</div>
+          <h2>64-Bit Programmer &amp; Hardware Bit Toggle Matrix</h2>
+          <p>Exact two's-complement integer arithmetic across <strong>QWORD (64-bit)</strong>, <strong>DWORD (32-bit)</strong>, <strong>WORD (16-bit)</strong>, and <strong>BYTE (8-bit)</strong> word sizes with live synchronized <strong>HEX / DEC / OCT / BIN</strong> readouts.</p>
+          <p>Click any individual bit <span class="manual-ltr">63..0</span> in the full-height right toggle matrix to flip bits directly. Supports <strong>AND, OR, XOR, NOT, NAND, NOR</strong>, non-wrapping <strong>LSH / RSH</strong> (Arithmetic or Logical), and 1-bit Carry Flag rotates (<strong>RoL C / RoR C</strong>).</p>
+        </section>
+
+        <section class="manual-chapter" id="en-ch5">
+          <div class="manual-chapter-num">Chapter 05</div>
+          <h2>12 NIST SP 811 Unit Converters</h2>
+          <p>Exact 34-digit conversions across 12 scientific and everyday categories: <strong>Length, Mass, Temperature, Area, Volume, Speed, Time, Data Storage (SI &amp; IEC binary), Energy, Power, Pressure, and Angle</strong>.</p>
+          <p>Select a category from the 2×6 top grid, enter a value (with <kbd class="manual-kbd">±</kbd> sign toggle), use <strong>Swap Units</strong> to invert direction instantly, and inspect every unit in the category simultaneously in the right All-Units Comparison Matrix.</p>
+        </section>
+
+        <section class="manual-chapter" id="en-ch6">
+          <div class="manual-chapter-num">Chapter 06</div>
+          <h2>Date &amp; Countdown Tool (DCT · 6 Modes)</h2>
+          <p>Switch cleanly across 6 focused zero-scroll modes from the top mode strip: <strong>Countdown</strong> (live multi-countdown clock, named marks, notes &amp; interactive calendar), <strong>Date Difference</strong>, <strong>Add / Subtract</strong> (calendar or business days), <strong>Business Days</strong> (configurable weekend &amp; US/UK/Egypt/Custom holidays with Hijri offset), <strong>Age</strong>, and <strong>Date Info</strong> (ISO week, day of year, Unix timestamp, Julian day).</p>
+        </section>
+
+        <section class="manual-chapter" id="en-ch7">
+          <div class="manual-chapter-num">Chapter 07</div>
+          <h2>Percentage Tool (PCT · 8 Modes)</h2>
+          <p>Switch instantly across all 8 financial and everyday percentage calculators: <strong>% Change</strong> (with Visual Ratio Bar and quick <span class="manual-ltr">+5% .. −20%</span> delta chips), <strong>% of Total</strong>, <strong>X% of Y</strong>, <strong>Discount</strong> (with quick <span class="manual-ltr">10%..50%</span> chips), <strong>Reverse %</strong>, <strong>Markup &amp; Margin</strong>, <strong>Tax / VAT</strong> (Add or Extract), and <strong>Tip &amp; Split</strong>.</p>
+        </section>
+
+        <section class="manual-chapter" id="en-ch8">
+          <div class="manual-chapter-num">Chapter 08</div>
+          <h2>Dual Dynamic Minis &amp; Right History Dock</h2>
+          <p>Press <kbd class="manual-kbd">Ctrl+Shift+M</kbd> or click <strong>Mini ↗</strong> to spawn up to <strong>50 concurrent always-on-top Mini windows</strong> sharing live History and Memory:</p>
+          <div class="manual-grid">
+            <div class="manual-card">
+              <div class="manual-card-title">Basic Mini (360×560 ↔ 590×560)</div>
+              <p>Compact tactile keypad with zero scrollbars. Clicking <strong>History</strong> or widening past <span class="manual-ltr">540px</span> unfolds the live shared Right History &amp; Memory Dock.</p>
+            </div>
+            <div class="manual-card">
+              <div class="manual-card-title">Scientific Pro Mini (424×756)</div>
+              <p>Full sculpted AGY-100 PRO handheld window with Natural Display, D-pad, and all F1–F6 modes. Choose your default Mini mode in Settings.</p>
+            </div>
+          </div>
+          <p>In the main app, press <kbd class="manual-kbd">Ctrl+H</kbd> or click the top-right clock icon to toggle the Right Dock (with compact/standard/wide width presets, tool-scoped search, notes, pinning, working steps expander, and JSON/CSV export).</p>
+        </section>
+
+        <section class="manual-chapter" id="en-ch9">
+          <div class="manual-chapter-num">Chapter 09</div>
+          <h2>Themes, 7:1 High Contrast &amp; 12-Language RTL</h2>
+          <p>Three calibrated themes ship offline with zero-flash reload persistence: <strong>Terminal Obsidian</strong> (dark default), <strong>Daylight Ivory</strong> (bright archival paper), and <strong>Classic Retro</strong> (authentic Windows 95/98 beveled chrome, navy gradient titlebar, sunken status bar, and classic beveled app icon — while keeping Scientific Pro in its physical hardware finish).</p>
+          <p>Enable <strong>High Contrast (7:1 AAA)</strong> and <strong>100%–150% Text Size</strong> in Settings. Full offline localization covers 12 languages (<span class="manual-ltr">en, ar, es, fr, de, pt-BR, it, ru, tr, zh-Hans, ja, ko</span>) with mirrored Arabic RTL chrome, strictly LTR math/numerals, and optional Eastern Arabic-Indic (<span class="manual-ltr">٠–٩</span>) display digits.</p>
+        </section>
+
+        <section class="manual-chapter" id="en-ch10">
+          <div class="manual-chapter-num">Chapter 10</div>
+          <h2>Keyboard Shortcuts, Privacy &amp; Stated Limits</h2>
+          <table class="manual-table">
+            <thead>
+              <tr><th>Shortcut</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><kbd class="manual-kbd">Alt+1</kbd> … <kbd class="manual-kbd">Alt+6</kbd></td><td>Switch workspaces (Standard, Scientific Pro, Programmer, Units, Date, Percentage)</td></tr>
+              <tr><td><kbd class="manual-kbd">Ctrl+K</kbd> / <kbd class="manual-kbd">⌘K</kbd></td><td>Open Find Command Palette (modes, graph presets, actions, history &amp; notes)</td></tr>
+              <tr><td><kbd class="manual-kbd">Ctrl+H</kbd> / <kbd class="manual-kbd">Alt+H</kbd></td><td>Toggle Right History &amp; Memory Dock / Focus History search</td></tr>
+              <tr><td><kbd class="manual-kbd">Ctrl+Shift+M</kbd></td><td>Launch a Mini pop-out window</td></tr>
+              <tr><td><kbd class="manual-kbd">Alt+S</kbd></td><td>Open Settings modal</td></tr>
+              <tr><td><kbd class="manual-kbd">?</kbd> / <kbd class="manual-kbd">F1</kbd></td><td>Open Shortcuts &amp; User Manual dialog</td></tr>
+              <tr><td><kbd class="manual-kbd">Ctrl+Z</kbd> / <kbd class="manual-kbd">Esc</kbd></td><td>Undo deleted history entry + note / Close modal or drawer</td></tr>
+            </tbody>
+          </table>
+          <p><strong>Privacy &amp; Limits:</strong> Zero telemetry, zero network requests (<span class="manual-ltr">connect-src 'none'</span> in desktop), strict <span class="manual-ltr">#![forbid(unsafe_code)]</span> Rust engines. Civil dates span <span class="manual-ltr">0001-01-01</span> to <span class="manual-ltr">9999-12-31</span>; holiday presets cover <span class="manual-ltr">1900–2199</span>; Islamic Hijri holidays are tabular estimates adjustable by <span class="manual-ltr">±2</span> days in Settings.</p>
+        </section>
+      </main>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- ARABIC USER MANUAL (RTL)                                            -->
+    <!-- =================================================================== -->
+    <div class="manual-layout hidden" data-lang-pane="ar">
+      <nav class="manual-toc" aria-label="جدول المحتويات">
+        <h2 class="manual-toc-title">المحتويات</h2>
+        <ul class="manual-toc-list">
+          <li><a class="manual-toc-link" href="#ar-ch1">01 · البدء السريع وملفات التركيز</a></li>
+          <li><a class="manual-toc-link" href="#ar-ch2">02 · الحاسبة القياسية والذاكرة</a></li>
+          <li><a class="manual-toc-link" href="#ar-ch3">03 · الحاسبة العلمية المتقدمة (AGY-100 PRO)</a></li>
+          <li><a class="manual-toc-link" href="#ar-ch4">04 · حاسبة المبرمج 64-بت</a></li>
+          <li><a class="manual-toc-link" href="#ar-ch5">05 · محول الوحدات (12 فئة قياسية)</a></li>
+          <li><a class="manual-toc-link" href="#ar-ch6">06 · أداة التاريخ والعد التنازلي (DCT)</a></li>
+          <li><a class="manual-toc-link" href="#ar-ch7">07 · حاسبة النسبة المئوية (PCT)</a></li>
+          <li><a class="manual-toc-link" href="#ar-ch8">08 · النوافذ المصغرة ولوحة السجل</a></li>
+          <li><a class="manual-toc-link" href="#ar-ch9">09 · السمات والعربية RTL وإمكانية الوصول</a></li>
+          <li><a class="manual-toc-link" href="#ar-ch10">10 · الاختصارات والخصوصية والحدود</a></li>
+        </ul>
+      </nav>
+
+      <main class="manual-body">
+        <section class="manual-chapter" id="ar-ch1">
+          <div class="manual-chapter-num">الفصل 01</div>
+          <h2>البدء السريع وملفات التركيز وإطار النافذة المخصص</h2>
+          <p>تعمل أداة الحاسبة المحمولة (إصدار Antigravity) دون إنترنت بنسبة 100% عبر محرك Rust عشري دقيق بقدرة 34 خانة عشرية، مع واجهة سطح مكتب مخصصة تتكيف مع السمة النشطة.</p>
+          <div class="manual-grid">
+            <div class="manual-card">
+              <div class="manual-card-title">الكتابة المباشرة من لوحة المفاتيح</div>
+              <p>اكتب الأرقام والعمليات مباشرة في القياسية أو العلمية أو المبرمج دون الحاجة للنقر على حقل الإدخال. أزرار الأرقام لا تنقل التبويبات أبداً؛ استخدم <kbd class="manual-kbd">Alt+1</kbd> إلى <kbd class="manual-kbd">Alt+6</kbd> أو <kbd class="manual-kbd">Ctrl+K</kbd> للتنقل.</p>
+            </div>
+            <div class="manual-card">
+              <div class="manual-card-title">ملفات التركيز القابلة للتخصيص</div>
+              <p>انقر على شريحة ملف التركيز في الشريط العلوي للتبديل بين <strong>شامل (الكل)</strong>، أو <strong>يومي بسيط</strong>، أو <strong>تركيز الطالب</strong> (مكتب دراسة مركزي لـ AGY-100 PRO)، أو <strong>مهندس</strong>، أو اختيار مخصص لمساحات العمل.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="manual-chapter" id="ar-ch2">
+          <div class="manual-chapter-num">الفصل 02</div>
+          <h2>الحاسبة القياسية وبنك الذاكرة المشترك (20 خانة)</h2>
+          <p>توفر الحاسبة القياسية تنفيذاً فورياً، وتكرار <kbd class="manual-kbd">=</kbd>، وقواعد النسبة المئوية القياسية، وانغماس أزرار ثلاثي الأبعاد عند النقر والكتابة، مع ذاكرة مشتركة تضم 20 خانة متاحة في اللوحة الجانبية.</p>
+        </section>
+
+        <section class="manual-chapter" id="ar-ch3">
+          <div class="manual-chapter-num">الفصل 03</div>
+          <h2>الحاسبة العلمية المتقدمة (AGY-100 PRO)</h2>
+          <p>تجمع AGY-100 PRO بين شاشة العرض الرياضي الطبيعي ثنائية الأبعاد، وشبكة التطبيقات الرئيسية <strong>HOME</strong>، ولوحة اتجاهات مركزية مكبرة ومريحة للمس، و6 أوضاع هندسية متكاملة: <strong>F1 الحساب</strong> (حقيقي وتفاضل وتكامل وأعداد مركبة)، و<strong>F2 الرسم البياني</strong>، و<strong>F3 الجدول</strong>، و<strong>F4 المعادلات</strong>، و<strong>F5 المصفوفات والمتجهات</strong>، و<strong>F6 الإحصاء</strong>.</p>
+          <p>حتى عند تفعيل نمط <strong>ويندوز 95/98 الكلاسيكي</strong>، تحتفظ الحاسبة العلمية بمظهر جهازها الفيزيائي المنحوت (أوبسيديان داكن أو عاجي نهاري) مع زر تبديل سريع مباشر على الجهاز.</p>
+        </section>
+
+        <section class="manual-chapter" id="ar-ch4">
+          <div class="manual-chapter-num">الفصل 04</div>
+          <h2>حاسبة المبرمج 64-بت ومصفوفة تبديل البتات</h2>
+          <p>حسابات متمم ثنائي دقيقة عبر <strong>QWORD / DWORD / WORD / BYTE</strong> مع قراءات متزامنة لـ <span class="manual-ltr">HEX / DEC / OCT / BIN</span> ومصفوفة كاملة لتبديل البتات <span class="manual-ltr">63..0</span> بنقرة واحدة، بالإضافة إلى عمليات البتات والإزاحة والدوران مع علم الحمل <span class="manual-ltr">CF</span>.</p>
+        </section>
+
+        <section class="manual-chapter" id="ar-ch5">
+          <div class="manual-chapter-num">الفصل 05</div>
+          <h2>محول الوحدات القياسي (12 فئة NIST SP 811)</h2>
+          <p>تحويلات دقيقة بقدرة 34 خانة عبر 12 فئة: الطول، والكتلة، والحرارة، والمساحة، والحجم، والسرعة، والزمن، وسعة البيانات، والطاقة، والقدرة، والضغط، والزاوية، مع جدول مقارنة فوري لجميع الوحدات في الفئة.</p>
+        </section>
+
+        <section class="manual-chapter" id="ar-ch6">
+          <div class="manual-chapter-num">الفصل 06</div>
+          <h2>أداة التاريخ والعد التنازلي (DCT · 6 أوضاع)</h2>
+          <p>تنقل سريع بين 6 أوضاع دون تمرير: <strong>العد التنازلي</strong> المتعدد مع تقويم تفاعلي وملاحظات، و<strong>الفرق بين تاريخين</strong>، و<strong>الجمع والطرح</strong>، و<strong>أيام العمل</strong> (مع عطلات نهاية الأسبوع القابلة للتخصيص وعطلات مصر والولايات المتحدة والمملكة المتحدة وتعديل الهجري <span class="manual-ltr">±2</span> يوم)، و<strong>العمر</strong>، و<strong>معلومات التاريخ</strong>.</p>
+        </section>
+
+        <section class="manual-chapter" id="ar-ch7">
+          <div class="manual-chapter-num">الفصل 07</div>
+          <h2>حاسبة النسبة المئوية (PCT · 8 أوضاع)</h2>
+          <p>8 أوضاع مركزة في شاشة واحدة: <strong>نسبة التغير</strong> (مع شريط النسبة البصري وشرائح النسب السريعة)، و<strong>نسبة الجزء من الكل</strong>، و<strong>X% من Y</strong>، و<strong>الخصم</strong>، و<strong>النسبة العكسية</strong>، و<strong>هامش الربح</strong>، و<strong>الضريبة / القيمة المضافة</strong>، و<strong>الإكرامية والتقسيم</strong>.</p>
+        </section>
+
+        <section class="manual-chapter" id="ar-ch8">
+          <div class="manual-chapter-num">الفصل 08</div>
+          <h2>النوافذ المصغرة الديناميكية ولوحة السجل الجانبية</h2>
+          <p>اضغط <kbd class="manual-kbd">Ctrl+Shift+M</kbd> لفتح حتى <strong>50 نافذة مصغرة متزامنة</strong> (قياسية <span class="manual-ltr">360×560</span> تتوسع إلى <span class="manual-ltr">590×560</span> مع السجل، أو علمية متقدمة <span class="manual-ltr">424×756</span>). واستخدم <kbd class="manual-kbd">Ctrl+H</kbd> لإظهار أو إخفاء لوحة السجل والذاكرة الجانبية.</p>
+        </section>
+
+        <section class="manual-chapter" id="ar-ch9">
+          <div class="manual-chapter-num">الفصل 09</div>
+          <h2>السمات الثلاث وتباين 7:1 واللغات الاثنتي عشرة</h2>
+          <p>اختر بين <strong>أوبسيديان داكن</strong>، و<strong>عاجي نهاري</strong>، و<strong>كلاسيكي (ويندوز 95/98)</strong> مع خيار <strong>التباين العالي 7:1 (WCAG AAA)</strong> وتكبير النص حتى <span class="manual-ltr">150%</span>. يدعم التطبيق 12 لغة كاملة مع عكس واجهة العربية RTL وإبقاء المعادلات والأرقام من اليسار لليمين بدقة، مع خيار الأرقام العربية الشرقية (<span class="manual-ltr">٠–٩</span>).</p>
+        </section>
+
+        <section class="manual-chapter" id="ar-ch10">
+          <div class="manual-chapter-num">الفصل 10</div>
+          <h2>اختصارات لوحة المفاتيح والخصوصية والحدود</h2>
+          <p>يعمل التطبيق دون أي اتصالات شبكية أو تتبع (<span class="manual-ltr">connect-src 'none'</span>). تغطي التواريخ المدنية النطاق <span class="manual-ltr">0001-01-01</span> إلى <span class="manual-ltr">9999-12-31</span>، ومجموعات العطلات <span class="manual-ltr">1900–2199</span>. استخدم <kbd class="manual-kbd">Ctrl+K</kbd> للبحث السريع و<kbd class="manual-kbd">F1</kbd> لفتح الاختصارات والدليل في أي وقت.</p>
+        </section>
+      </main>
+    </div>
+
+    <footer class="manual-footer">
+      Portable Calculator Tool · v2.0.0 · Antigravity Edition · 100% Offline Local Rust Engine · Mohamed Sayed · Ahmed Emara
+    </footer>
+  </div>
+</body>
+</html>

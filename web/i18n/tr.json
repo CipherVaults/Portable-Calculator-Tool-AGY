@@ -616,5 +616,7 @@
   "dock.resize": "Panel genişliğini değiştir",
   "dock.close": "Paneli kapat",
   "shortcut.toggleDock": "Sağ Geçmiş ve Bellek Panelini Aç/Kapat",
-  "sci.home": "ANA MENÜ"
+  "sci.home": "ANA MENÜ",
+  "manual.openBtn": "Kullanıcı Kılavuzunu Aç (HTML)",
+  "palette.actionManual": "Çevrimdışı Kullanıcı Kılavuzunu Aç"
 }
