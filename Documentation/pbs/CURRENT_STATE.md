@@ -1,8 +1,21 @@
 # Current State — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-01
 **PBS Version:** AI PBS v1.1
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
+
+## v2.0.0 Iteration 3 UX/UI Overhaul (Stage 1) · Ready on `dev` · 1 December 2026
+
+Stage 1 (Milestones M1–M7) of the approved **Iteration 3 UX/UI Overhaul** is complete and verified on branch `dev` (not yet promoted to `main`).
+
+| Component | Verified v2.0.0 (`dev`) State |
+|---|---|
+| Custom Window Chrome & Icons | Frameless Tauri windows (`decorations: false`) with unified single-row titlebar, drag regions, top-right `— □ ✕` captions, thin Rust `window_*` + `open_manual_window` commands (`permissions: []` preserved), and 3 pure-SVG theme-adaptive App Icons (`Terminal ±`, `Daylight ±`, `Classic Win95/98 Calculator`). |
+| Themes & Retro Exemption | Three first-class WCAG AA (`>= 4.5:1`, 291 pairs) + 7:1 AAA High Contrast (306 pairs) themes: `Terminal Obsidian`, `Daylight Ivory`, and authentic `Classic Retro (Windows 95/98)` across frames, icons, tools, docks, and manuals — with Scientific Pro (`AGY-100 PRO`) explicitly scoped to sculpted `Obsidian Dark` or `Daylight Ivory` physical hardware finish. |
+| Zero-Formula, Zero-Scroll Workspaces | Removed all `LIVE FORMULA` panels app-wide (`0` remaining) and the left `SECTIONS` sidebar; replaced stacked PCT/DCT pages with single-active-mode pill strips (`8` PCT modes + Visual Ratio Bar + Quick `%` Chips; `6` DCT modes + `44×46px` touch calendar); promoted All-Units Comparison Matrix & 64-Bit Hardware Toggle Matrix; added dynamic Windows 11-inspired Right History & Memory Dock (`Ctrl+H`) and Focus Profiles (`All-in-One`, `Casual`, `Student Focus`, `Engineer`, `Custom`). |
+| Flagship Scientific Pro & Typing Fix | Permanently removed bare `1`–`6` global tab shortcuts (`Alt+1`–`Alt+6` & `Ctrl+K` only); direct physical keyboard typing routes straight into Standard, Scientific Pro, and Programmer with tactile 2px keycap depression; upgraded `AGY-100 PRO` with in-LCD `HOME` 8-app grid and enlarged finger-friendly cross D-pad. Zero Casio branding in product UI or manuals. |
+| Dual Dynamic Minis & Offline Manuals | Up to 50 concurrent Mini windows (`Basic 360×560 ↔ 590×560` with dynamic Right History; `Scientific Pro 424×756`), live shared History/Memory; bilingual Offline Interactive HTML Manual (`web/manual/index.html`, theme-synced + EN/AR RTL) + deterministic printable PDF (`docs/Portable_Calculator_Tool_User_Manual.pdf`, 201 KB). |
+| Verification & Security Audit | `cargo test --workspace` (all suites passed, 0 failed), `build-web.mjs`, `check-web.mjs` (35 JS + 9 CSS clean), `check-i18n.mjs` (12 locales, 612 shared keys, 0 English leftovers), `check-unsafe.mjs`, `check-unicode.mjs`, `check-versions.mjs`, `browser-boot.mjs`, real Windows release `.exe` `desktop-visual-qa.ps1` (15 native `PrintWindow` scenes + `SMOKE_TEST_OK`), and targeted Claude CLI Security & Hygiene Audit (**5/5 PASS, zero blockers**). |
 
 ## v1.6.0 released · 30 November 2026
 

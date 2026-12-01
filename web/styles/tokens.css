@@ -692,6 +692,25 @@
 .sci-hw-scope,
 :root[data-theme="terminal"] .sci-hw-scope,
 :root[data-theme="retro"][data-sci-finish="obsidian"] .sci-hw-scope {
+  --bg-page: #0B0D11;
+  --bg-surface: #151922;
+  --bg-surface-hover: #1D2230;
+  --bg-well: #0E1117;
+  --bg-key: #252B37;
+  --bg-key-hover: #2E3646;
+  --bg-key-op: #1C212C;
+  --border-default: #2F3748;
+  --border-strong: #465066;
+  --border-subtle: #232937;
+  --border-input: #3C465C;
+  --text-primary: #F2F5FA;
+  --text-secondary: #CBD5E6;
+  --text-label: #B4C0D4;
+  --text-muted: #8E9BB2;
+  --accent-gold: #E9A715;
+  --accent-gold-border: #F5C451;
+  --accent-green: #4CE0C6;
+  --text-on-accent: #110C02;
   --hw-body-grad: linear-gradient(180deg, #262B34 0%, #15181F 100%);
   --hw-body-border: #3E4554;
   --hw-body-shadow: 0 14px 28px rgba(0, 0, 0, 0.58), inset 0 2px 2px rgba(255, 255, 255, 0.14);
@@ -732,6 +751,25 @@
 
 :root[data-theme="daylight"] .sci-hw-scope,
 :root[data-theme="retro"][data-sci-finish="daylight"] .sci-hw-scope {
+  --bg-page: #F2EFE9;
+  --bg-surface: #E9E4DA;
+  --bg-surface-hover: #DFD9CC;
+  --bg-well: #FAF8F4;
+  --bg-key: #FFFFFF;
+  --bg-key-hover: #F2EFE8;
+  --bg-key-op: #E4DFD4;
+  --border-default: #C4BCAC;
+  --border-strong: #9C9485;
+  --border-subtle: #D5CEBF;
+  --border-input: #B5AC9B;
+  --text-primary: #1C1B18;
+  --text-secondary: #3B3933;
+  --text-label: #49463E;
+  --text-muted: #5F5B50;
+  --accent-gold: #8A5A00;
+  --accent-gold-border: #B54708;
+  --accent-green: #096858;
+  --text-on-accent: #FFFFFF;
   --hw-body-grad: linear-gradient(180deg, #DCD8CE 0%, #C2BCB0 100%);
   --hw-body-border: #F5F2EA;
   --hw-body-shadow: 0 10px 24px rgba(40, 36, 30, 0.24), inset 0 2px 2px rgba(255, 255, 255, 0.75);

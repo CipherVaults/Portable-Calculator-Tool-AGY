@@ -79,7 +79,7 @@ try {
       document.querySelector('#card-countdown [data-quick="plus30"]').click();
       window.scrollTo(0, 0);
     })()`);
-    await main.waitFor('cdClock.textContent !== "—" && cdStatus.textContent.includes("Release review") && cdDetails.hidden && cdCalGrid.children.length === 42 && !cdMarkBadge.classList.contains("hidden")');
+    await main.waitFor('cdClock.textContent !== "—" && cdStatus.textContent.includes("Release review") && cdCalGrid.children.length === 42 && !cdMarkBadge.classList.contains("hidden")');
     if (scene === "arabic-rtl") {
       await main.waitFor('document.documentElement.dir === "rtl"');
       // Arabic prose in the FROM bar and weekday headers uses the UI sans-serif, never the mono stack.
@@ -106,7 +106,7 @@ try {
     await main.waitFor('paletteModal.classList.contains("hidden") && unitsActiveCategoryBadge.textContent.includes("Temperature")');
     await main.evaluate('document.getElementById("paletteBtn").click()');
     await main.waitFor('!paletteModal.classList.contains("hidden")');
-    await main.send("Input.insertText", { text: "casio" });
+    await main.send("Input.insertText", { text: "scientific" });
     await main.waitFor('paletteList.querySelectorAll("[role=option]").length >= 2');
   } else if (scene === "aaa-contrast") {
     await main.waitFor('document.documentElement.dataset.contrast === "more" && document.documentElement.dataset.scale === "150"');

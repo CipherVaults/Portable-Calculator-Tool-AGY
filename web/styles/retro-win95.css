@@ -158,10 +158,10 @@
 
 /* Scientific Pro Handheld Exemption — ALWAYS keeps sculpted 3D rounded physical chassis! */
 :root[data-theme="retro"] .sci-hw-scope {
-  background: var(--inst-chassis-grad);
-  border: 1px solid var(--inst-chassis-border);
+  background: var(--hw-body-grad);
+  border: 1px solid var(--hw-body-border);
   border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--hw-body-shadow);
   color: var(--text-primary);
 }
 
@@ -170,18 +170,55 @@
   font-family: var(--font-ui);
 }
 
+:root[data-theme="retro"] .sci-hw-scope .sci-bezel {
+  background: var(--bg-well);
+  border: 2px solid var(--hw-bezel-border);
+  border-radius: var(--radius-key);
+}
+
+:root[data-theme="retro"] .sci-hw-scope .sci-softkey {
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+}
+
+:root[data-theme="retro"] .sci-hw-scope .sci-softkey[aria-selected="true"] {
+  background: var(--bg-well);
+  color: var(--accent-gold);
+}
+
+:root[data-theme="retro"] .sci-hw-scope .mode-btn,
+:root[data-theme="retro"] .sci-hw-scope .utility-btn,
+:root[data-theme="retro"] .sci-hw-scope .link-btn,
+:root[data-theme="retro"] .sci-hw-scope .well-copy-btn,
+:root[data-theme="retro"] .sci-hw-scope .calc-mem-btn {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-chrome);
+  box-shadow: none;
+}
+
+:root[data-theme="retro"] .sci-hw-scope .mode-btn.active,
+:root[data-theme="retro"] .sci-hw-scope .calc-btn {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: var(--text-on-accent);
+  border-radius: var(--radius-chrome);
+  box-shadow: none;
+}
+
 :root[data-theme="retro"] .sci-hw-scope .calc-key,
 :root[data-theme="retro"] .sci-hw-scope .sci-dpad-btn {
   border-radius: var(--radius-key);
-  background: var(--key3d-num-grad);
-  border: 1px solid var(--key3d-num-border);
-  color: var(--key3d-num-fg);
-  box-shadow: var(--key3d-shadow);
+  background: var(--hw-ctrl-grad);
+  border: 1px solid var(--hw-ctrl-border);
+  color: var(--hw-ctrl-fg);
+  box-shadow: var(--hw-ctrl-shadow);
 }
 
 :root[data-theme="retro"] .sci-hw-scope .calc-key-eq,
 :root[data-theme="retro"] .sci-hw-scope .sci-dpad-ok {
-  background: var(--key3d-eq-grad);
-  border-color: var(--key3d-eq-border);
-  color: var(--key3d-eq-fg);
+  background: var(--hw-exe-grad);
+  border-color: var(--hw-exe-border);
+  color: var(--hw-exe-fg);
 }

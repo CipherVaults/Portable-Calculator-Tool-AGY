@@ -337,7 +337,8 @@ export async function verifyMiniWindow(main, browser, desktop) {
     [...row.querySelectorAll("button")].find(button => button.textContent === "↺").click();
   })()`);
   await second.waitFor('document.getElementById("sciExprInput").value === "9^2+7" && document.getElementById("sciDisplay").textContent.trim() === "88"');
-  assert(await second.evaluate('document.getElementById("historySection").offsetWidth > 0'), "Mini history is hidden");
+  await second.evaluate('document.getElementById("miniHistoryBtn").click()');
+  await second.waitFor('document.getElementById("historySection").offsetWidth > 0');
   if (!desktop) {
     assert(await second.evaluate('window.name === "pcalc-mini-2"'), "Second popup has the wrong name");
     const independent = await browser.newPage();
@@ -485,11 +486,17 @@ async function runBootTests() {
     })()`);
     await page.waitFor(`document.getElementById("stdDisplay").textContent.trim() === "220"`);
     await page.evaluate(`document.getElementById("stdMemMs").click()`);
-    await page.waitFor(`document.getElementById("stdMemoryCount").textContent.includes("1 / 20")`);
+    await page.waitFor(`document.getElementById("dockMemoryCount").textContent.includes("1 / 20")`);
 
-    // Test Scientific Calculator (sin(30) + cos(90) + tan(45) = 1.5, plus span error on tan(90))
+    // Test Scientific Calculator (sin(30) + cos(90) + tan(45) = 1.5, plus bare-digit typing stays in Scientific, plus span error on tan(90))
     await page.evaluate(`(() => {
       document.getElementById("tabScientificBtn").click();
+      document.getElementById("sciSoft1").click();
+      document.activeElement?.blur?.();
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true }));
+    })()`);
+    await page.waitFor(`!document.getElementById("tool-scientific").classList.contains("hidden") && document.getElementById("sciExprInput").value === "1"`);
+    await page.evaluate(`(() => {
       const inp = document.getElementById("sciExprInput");
       inp.value = "sin(30) + cos(90) + tan(45)";
       inp.dispatchEvent(new Event("input", { bubbles: true }));
@@ -582,23 +589,13 @@ async function runBootTests() {
     assert(await page.evaluate(`(() => {
       const cal = document.getElementById("cdCal").getBoundingClientRect();
       const well = document.querySelector("#card-countdown .right-panel").innerText;
-      return cdDetails.hidden && cdDetailsBtn.getAttribute("aria-expanded") === "false" &&
-        !well.includes("Unix time") && !well.includes("minutes") && cal.top >= 0 && cal.bottom <= innerHeight;
-    })()`), "Countdown details must start collapsed with the entire calendar above the fold");
-    await page.evaluate(`(() => {
-      Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
-        writeText(text) { window.__copiedSteps = text; return Promise.resolve(); }
-      }});
-      document.getElementById("copyStepsCdBtn").click();
-    })()`);
-    await page.waitFor('window.__copiedSteps?.includes("Target - now =") && window.__copiedSteps.includes("Unix time")');
-    await page.evaluate('delete navigator.clipboard; document.getElementById("cdDetailsBtn").click()');
-    await page.waitFor('!cdDetails.hidden && cdDetailsBtn.getAttribute("aria-expanded") === "true" && cdTrace.innerText.includes("Unix time")');
-    await page.evaluate('document.getElementById("cdDetailsBtn").click()');
-    await page.waitFor('cdDetails.hidden && !document.getElementById("cdLiveResult")');
+      const liveFormulas = document.querySelectorAll(".live-formula, .live-result").length;
+      return liveFormulas === 0 && !well.includes("Unix time") && !well.includes("minutes") && cal.top >= 0 && cal.bottom <= innerHeight;
+    })()`), "Countdown must have ZERO LIVE FORMULA panels with the entire calendar above the fold");
 
-    // Test Date Difference (2024-01-01 -> 2024-12-31 = 365 days)
+    // Test Date Difference (2024-01-01 -> 2024-12-31 = 365 days) via DCT mode pill strip
     await page.evaluate(`(() => {
+      document.querySelector('#dctModeStrip [data-dct-mode="between"]').click();
       const s = document.getElementById("betweenStart");
       const e = document.getElementById("betweenEnd");
       s.value = "2024-01-01";
@@ -609,9 +606,10 @@ async function runBootTests() {
     })()`);
     await page.waitFor(`document.getElementById("betweenResult").textContent.includes("365 days")`);
 
-    // Switch to Percentage tab & test Percentage Change + Tip & Bill Split + single '->' rule
+    // Switch to Percentage tab & test Percentage Change + Visual Ratio Bar + Tip & Bill Split
     await page.evaluate(`document.getElementById("tabPercentBtn").click()`);
     await page.evaluate(`(() => {
+      document.querySelector('#pctModeStrip [data-pct-mode="change"]').click();
       const a = document.getElementById("changeOrig");
       const b = document.getElementById("changeNew");
       a.value = "150";
@@ -622,8 +620,8 @@ async function runBootTests() {
     })()`);
     await page.waitFor(`document.getElementById("changeResult").textContent.includes("20.00% increase")`);
 
-    const dupCheck = await page.evaluate(`document.querySelectorAll("#card-change .live-result").length`);
-    assert(dupCheck === 1, `Expected exactly 1 .live-result in Percentage Change card, found ${dupCheck}`);
+    const liveFormulaCount = await page.evaluate(`document.querySelectorAll(".live-formula, .live-result").length`);
+    assert(liveFormulaCount === 0, `Expected 0 LIVE FORMULA panels app-wide, found ${liveFormulaCount}`);
 
     // Verify ± sign toggle + inline field-level error (aria-invalid + aria-describedby, preserving input)
     await page.evaluate(`(() => {

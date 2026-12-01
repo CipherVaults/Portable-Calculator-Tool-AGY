@@ -196,11 +196,19 @@
 }
 
 /* Units Converter 2x6 NIST Category Grid + Full-Height Right Matrix */
+#card-units {
+  padding-block: 0.7rem;
+}
+
+#card-units .calc-card-header {
+  margin-block-end: 0.45rem;
+}
+
 #card-units .units-cat-pills {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.32rem;
-  margin-block-end: 0.65rem;
+  gap: 0.28rem;
+  margin-block-end: 0.5rem;
 }
 
 #card-units .units-all-panel {
@@ -210,11 +218,59 @@
 }
 
 #card-units .units-all-grid {
-  max-block-size: calc(100dvh - 17.5rem);
+  max-block-size: calc(100dvh - 20rem);
   overflow-y: auto;
 }
 
-/* Programmer Full-Height 64-Bit Hardware Toggle Matrix */
+/* Programmer Full-Height 64-Bit Hardware Toggle Matrix (Zero-Scroll Compact Fit) */
+#card-programmer {
+  padding-block: 0.65rem;
+}
+
+#card-programmer .calc-card-header {
+  margin-block-end: 0.4rem;
+}
+
+#card-programmer .calc-screen {
+  padding-block: 0.35rem;
+  margin-block-end: 0.35rem;
+}
+
+#card-programmer .calc-display-value {
+  font-size: 1.55rem;
+}
+
+#card-programmer .prog-radix-rows {
+  gap: 0.18rem;
+  margin-block-end: 0.35rem;
+}
+
+#card-programmer .prog-radix-row {
+  padding-block: 0.2rem;
+  min-block-size: 1.65rem;
+}
+
+#card-programmer .prog-ops-grid {
+  gap: 0.22rem;
+  margin-block-end: 0.28rem;
+}
+
+#card-programmer .prog-ops-grid .calc-key {
+  min-block-size: 1.8rem;
+  padding-block: 0.14rem;
+  font-size: var(--text-xs);
+}
+
+#card-programmer .prog-keypad {
+  gap: 0.24rem;
+}
+
+#card-programmer .prog-keypad .calc-key {
+  min-block-size: 2.05rem;
+  padding-block: 0.16rem;
+  font-size: var(--text-sm);
+}
+
 #card-programmer .prog-bit-panel {
   margin-block-start: 0;
   padding-block-start: 0;

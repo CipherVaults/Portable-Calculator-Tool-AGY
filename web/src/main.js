@@ -1822,7 +1822,8 @@ async function boot() {
         const hidden = !visibleSet.has(toolId);
         tab.classList.toggle("hidden", hidden);
       });
-      if (!visibleSet.has(activeTool) && visible.length > 0) {
+      const effectiveTool = activeTool === "graphing" ? "scientific" : activeTool;
+      if (!visibleSet.has(effectiveTool) && visible.length > 0) {
         setActiveTool(visible[0], false);
       }
     }
