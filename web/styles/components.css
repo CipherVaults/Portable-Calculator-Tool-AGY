@@ -530,40 +530,52 @@
   margin-inline-end: 0.35rem;
 }
 
-/* Persistent History Tape */
+/* Persistent History Tape (Promoted into Right Dock) */
 .history-section {
-  border-inline-start-color: var(--accent-green);
-  margin-block-start: 1.35rem;
+  border: none;
+  margin-block-start: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .history-header {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 0.85rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.42rem;
+  margin-block-end: 0;
+}
+
+.history-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   flex-wrap: wrap;
-  margin-block-end: 0.7rem;
+}
+
+.history-filter-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.32rem;
 }
 
 .history-count {
   color: var(--accent-green);
   font-weight: 500;
-  font-size: var(--text-sm);
-  margin-inline-start: 0.35rem;
+  font-size: var(--text-xs);
 }
 
 .history-actions {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.35rem;
   flex-wrap: wrap;
 }
 
 .history-scope-badge {
   display: inline-block;
-  margin-inline-start: 0.4rem;
   padding-block: 0.08rem;
-  padding-inline: 0.48rem;
+  padding-inline: 0.42rem;
   border: 1px solid var(--accent-gold-border);
   background: var(--accent-gold-tint);
   color: var(--accent-gold);
@@ -637,7 +649,9 @@
 .history-list {
   background: var(--bg-well);
   border: 1px solid var(--border-default);
-  max-height: 300px;
+  flex: 1 1 auto;
+  min-block-size: 160px;
+  max-block-size: calc(100dvh - 18.5rem);
   overflow-y: auto;
 }
 

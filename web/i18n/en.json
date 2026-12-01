@@ -609,5 +609,11 @@
   "modal.settings.dockOpen": "Always open",
   "modal.settings.dockHidden": "Hidden (Ctrl+H)",
   "modal.settings.tactileKeys": "3D tactile key depression (2px travel on click & typing)",
-  "modal.settings.resetDefaults": "Reset safe default"
+  "modal.settings.resetDefaults": "Reset safe default",
+  "dock.history": "History",
+  "dock.memory": "Memory",
+  "dock.toggle": "Toggle History and Memory dock",
+  "dock.resize": "Cycle dock width",
+  "dock.close": "Close dock",
+  "shortcut.toggleDock": "Toggle Right History & Memory Dock"
 }

@@ -605,5 +605,11 @@
   "modal.settings.dockOpen": "항상 열기",
   "modal.settings.dockHidden": "숨김 (Ctrl+H)",
   "modal.settings.tactileKeys": "3D 촉각 키 눌림 (클릭 및 입력 시 2px 이동)",
-  "modal.settings.resetDefaults": "안전 기본값 복원"
+  "modal.settings.resetDefaults": "안전 기본값 복원",
+  "dock.history": "기록",
+  "dock.memory": "메모리",
+  "dock.toggle": "기록 및 메모리 독 전환",
+  "dock.resize": "독 너비 전환",
+  "dock.close": "독 닫기",
+  "shortcut.toggleDock": "우측 기록 및 메모리 독 전환"
 }

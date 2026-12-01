@@ -4,7 +4,7 @@
  */
 
 import { engineCall } from "../engine.js";
-import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList } from "../dom.js";
+import { byId, copyToClipboard } from "../dom.js";
 import { localizeDigits, t } from "../i18n.js";
 
 function stdDefaultState() {
@@ -57,26 +57,35 @@ export function initStandardTool({
   isToolActive,
   handoffToPercent,
   handoffToScientific,
+  openMemoryDock,
   surface = "main",
 }) {
   let state = stdDefaultState();
-  let stepText = "";
-  let memoryDrawerOpen = false;
   let busyChain = Promise.resolve();
+  const keyFlashTimers = new Map();
 
   const exprLineEl = byId("stdExprLine");
   const displayEl = byId("stdDisplay");
   const errorEl = byId("stdError");
-  const traceEl = byId("stdTrace");
-  const liveResultEl = byId("stdLiveResult");
   const copyBtn = byId("stdCopyBtn");
-  const copyStepsBtn = byId("stdCopyStepsBtn");
   const memDrawerBtn = byId("stdMemDrawerBtn");
-  const memListEl = byId("stdMemoryList");
-  const memCountEl = byId("stdMemoryCount");
-  const memDrawerWrap = byId("stdMemoryPanel");
   const toPercentBtn = byId("stdToPercentBtn");
   const toSciBtn = byId("stdToSciBtn");
+
+  function flashKeycap(key) {
+    const btn = document.querySelector('#tool-standard [data-std-key="' + key + '"]');
+    if (!btn) return;
+    btn.classList.add("is-key-pressed");
+    const prev = keyFlashTimers.get(btn);
+    if (prev) window.clearTimeout(prev);
+    keyFlashTimers.set(
+      btn,
+      window.setTimeout(() => {
+        btn.classList.remove("is-key-pressed");
+        keyFlashTimers.delete(btn);
+      }, 115)
+    );
+  }
 
   function syncSharedMemoryIntoState() {
     const bank = getMemoryBank();
@@ -97,62 +106,13 @@ export function initStandardTool({
     const slots = Array.isArray(bank?.slots) ? bank.slots : [];
     const hasMem = slots.length > 0;
 
-    if (memCountEl) memCountEl.textContent = "(" + slots.length + " / 20)";
     if (memDrawerBtn) {
       memDrawerBtn.textContent = t("std.memoryDrawer", { count: slots.length });
-      memDrawerBtn.setAttribute("aria-expanded", String(memoryDrawerOpen));
     }
     const mcBtn = byId("stdMemMc");
     const mrBtn = byId("stdMemMr");
     if (mcBtn) mcBtn.disabled = !hasMem;
     if (mrBtn) mrBtn.disabled = !hasMem;
-
-    if (!memListEl) return;
-    if (!hasMem) {
-      memListEl.replaceChildren(el("div", { className: "mem-empty", text: t("std.memoryEmpty") }));
-      return;
-    }
-
-    const rows = slots.map((slot, idx) => {
-      const recallBtn = el("button", {
-        type: "button",
-        className: "mem-slot-btn",
-        text: t("std.slotRecall"),
-        attrs: { "aria-label": "Recall memory slot " + (idx + 1) },
-      });
-      recallBtn.addEventListener("click", () => runMemorySlotAction("mr", idx));
-
-      const plusBtn = el("button", {
-        type: "button",
-        className: "mem-slot-btn",
-        text: t("std.slotAdd"),
-        attrs: { "aria-label": "Add current value to memory slot " + (idx + 1) },
-      });
-      plusBtn.addEventListener("click", () => runMemorySlotAction("m_plus", idx));
-
-      const minusBtn = el("button", {
-        type: "button",
-        className: "mem-slot-btn",
-        text: t("std.slotSub"),
-        attrs: { "aria-label": "Subtract current value from memory slot " + (idx + 1) },
-      });
-      minusBtn.addEventListener("click", () => runMemorySlotAction("m_minus", idx));
-
-      const clearBtn = el("button", {
-        type: "button",
-        className: "mem-slot-btn",
-        text: t("std.slotClear"),
-        attrs: { "aria-label": "Clear memory slot " + (idx + 1) },
-      });
-      clearBtn.addEventListener("click", () => runMemorySlotAction("mc", idx));
-
-      return el("div", { className: "mem-slot-row" }, [
-        el("span", { className: "mem-slot-idx num-ltr", text: "M" + (idx + 1) }),
-        el("span", { className: "mem-slot-val num-ltr", text: slot.display || slot.value }),
-        el("div", { className: "mem-slot-actions" }, [recallBtn, plusBtn, minusBtn, clearBtn]),
-      ]);
-    });
-    memListEl.replaceChildren(...rows);
   }
 
   function render() {
@@ -173,22 +133,7 @@ export function initStandardTool({
       }
     }
 
-    const steps = Array.isArray(state.steps) ? state.steps : [];
-    if (steps.length > 0) {
-      renderTraceList(
-        traceEl,
-        steps.map((s) => s.text)
-      );
-      stepText = steps.map((s) => s.text).join("\n");
-      if (copyStepsBtn) copyStepsBtn.disabled = false;
-    } else {
-      renderTraceList(traceEl, [t("std.hint")], true);
-      stepText = "";
-      if (copyStepsBtn) copyStepsBtn.disabled = true;
-    }
-
     const hasValidValue = !state.error && state.display !== "Error";
-    renderSingleLiveResult(liveResultEl, hasValidValue ? shown : "—");
     if (copyBtn) copyBtn.disabled = !hasValidValue;
     if (toPercentBtn) toPercentBtn.disabled = !hasValidValue;
     if (toSciBtn) toSciBtn.disabled = !hasValidValue;
@@ -282,20 +227,14 @@ export function initStandardTool({
   });
 
   memDrawerBtn?.addEventListener("click", () => {
-    memoryDrawerOpen = !memoryDrawerOpen;
-    memDrawerWrap?.classList.toggle("is-expanded", memoryDrawerOpen);
-    renderMemoryPanel();
+    if (typeof openMemoryDock === "function") {
+      openMemoryDock();
+    }
   });
 
   copyBtn?.addEventListener("click", () => {
     if (!state.error) {
       copyToClipboard(state.display, copyBtn, t("action.copy"), t("action.copied"));
-    }
-  });
-
-  copyStepsBtn?.addEventListener("click", () => {
-    if (stepText) {
-      copyToClipboard(stepText, copyStepsBtn, t("action.copySteps"), t("action.copied"));
     }
   });
 
@@ -329,6 +268,7 @@ export function initStandardTool({
     const mapped = STD_KEY_MAP.get(ev.key);
     if (!mapped) return;
     ev.preventDefault();
+    flashKeycap(mapped);
     pressKey(mapped);
   });
 
@@ -336,6 +276,7 @@ export function initStandardTool({
 
   return {
     pressKey,
+    runMemorySlotAction,
     setInitialValue,
     getCurrentValue: () => (state.error ? null : state.display),
     onMemoryUpdated: () => {

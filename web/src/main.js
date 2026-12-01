@@ -74,6 +74,7 @@ import {
 } from "./a11y-prefs.js";
 import { initFindPalette, paletteFold } from "./palette.js";
 import { mountThemeAppIcon } from "./icons.js";
+import { initHistoryDock } from "./history-dock.js";
 import {
   FOCUS_PRESETS,
   applyWorkspacePrefsToDom,
@@ -86,7 +87,7 @@ import {
 const AUTO_SAVE_DEBOUNCE_MS = 800;
 const HISTORY_PAGE_SIZE = 60;
 const RAW_I18N_KEY_RE =
-  /\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units|graph|specimen|plural|palette|a11y|focus|window)\.[a-zA-Z0-9_.]+\b/;
+  /\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units|graph|specimen|plural|palette|a11y|focus|window|dock)\.[a-zA-Z0-9_.]+\b/;
 
 const STANDARD_NAV = [
   { href: "#card-standard", key: "nav.standard", calc: "standard", dot: "" },
@@ -1678,7 +1679,7 @@ async function boot() {
       tabEl?.setAttribute("aria-selected", String(active));
     }
     specimenViewEl?.classList.toggle("hidden", !specimenOpen);
-    historySection?.classList.toggle("hidden", specimenOpen);
+    byId("rightHistoryDock")?.classList.toggle("is-specimen-hidden", specimenOpen);
     if (specimenOpen) {
       specimenView?.render();
     } else if (activeTool === "scientific") {
@@ -1692,6 +1693,9 @@ async function boot() {
     miniStdBtn?.setAttribute("aria-selected", String(activeTool === "standard"));
     miniSciBtn?.classList.toggle("active", activeTool === "scientific");
     miniSciBtn?.setAttribute("aria-selected", String(activeTool === "scientific"));
+
+    document.documentElement.dataset.activeTool = activeTool;
+    historyDock?.sync();
 
     renderNavigation();
     syncHistoryFilterOptions();
@@ -1727,11 +1731,25 @@ async function boot() {
   byId("miniPopoutBtn")?.addEventListener("click", () => launchMiniPopout());
   byId("miniNewBtn")?.addEventListener("click", () => launchMiniPopout(true));
   byId("miniHistoryBtn")?.addEventListener("click", () => {
-    historySection.scrollIntoView({ block: "start" });
-    byId("historySearch")?.focus();
+    const nextOpen = historyDock?.toggle();
+    if (isMiniMode && activeTool === "standard" && window.__TAURI__?.core?.invoke) {
+      window.__TAURI__.core
+        .invoke("window_resize_mini", { mode: nextOpen ? "standard-wide" : "standard" })
+        .catch(() => {});
+    }
   });
-  byId("miniTabStandardBtn")?.addEventListener("click", () => setActiveTool("standard", false));
-  byId("miniTabScientificBtn")?.addEventListener("click", () => setActiveTool("scientific", false));
+  byId("miniTabStandardBtn")?.addEventListener("click", () => {
+    setActiveTool("standard", false);
+    if (isMiniMode && window.__TAURI__?.core?.invoke) {
+      window.__TAURI__.core.invoke("window_resize_mini", { mode: "standard" }).catch(() => {});
+    }
+  });
+  byId("miniTabScientificBtn")?.addEventListener("click", () => {
+    setActiveTool("scientific", false);
+    if (isMiniMode && window.__TAURI__?.core?.invoke) {
+      window.__TAURI__.core.invoke("window_resize_mini", { mode: "scientific" }).catch(() => {});
+    }
+  });
 
   const miniPinBtn = byId("miniPinBtn");
   function syncMiniPinBtn() {
@@ -1787,6 +1805,7 @@ async function boot() {
   let graphingTool = null;
   let scientificMode = "run";
   let dateToolRef = null;
+  let historyDock = null;
 
   function applyFocusProfileTabs() {
     applyWorkspacePrefsToDom(settings, { persistLocal: true });
@@ -1937,6 +1956,7 @@ async function boot() {
       }
       syncHistoryModeBadge();
       applyFocusProfileTabs();
+      historyDock?.resetOverride();
       if (
         prevRetention !== settings.historyRetentionDays &&
         settings.historyRetentionDays &&
@@ -2048,6 +2068,18 @@ async function boot() {
     },
   });
   shortcuts.register({
+    id: "toggle-history-dock",
+    chords: "mod+h",
+    displayKeys: ["Ctrl+H"],
+    labelKey: "shortcut.toggleDock",
+    category: "navigation",
+    allowInInput: true,
+    handler: () => {
+      historyDock?.toggle();
+      return true;
+    },
+  });
+  shortcuts.register({
     id: "jump-history",
     chords: "alt+h",
     displayKeys: ["Alt+H"],
@@ -2055,8 +2087,7 @@ async function boot() {
     category: "navigation",
     allowInInput: true,
     handler: () => {
-      historySection?.scrollIntoView({ block: "start" });
-      historySearch?.focus();
+      historyDock?.openHistory();
     },
   });
   shortcuts.register({
@@ -2092,6 +2123,7 @@ async function boot() {
       if (findPalette?.closeIfOpen()) return true;
       if (noteModal.closeIfOpen()) return true;
       if (modals.closeAnyModal()) return true;
+      if (historyDock?.closeDrawerIfOpen()) return true;
       const menus = document.querySelectorAll(".card-move-menu");
       if (menus.length > 0) {
         menus.forEach((m) => m.remove());
@@ -2110,8 +2142,19 @@ async function boot() {
     }
     standardTool?.onMemoryUpdated();
     scientificTool?.onMemoryUpdated();
+    historyDock?.renderMemory();
     updateRailMemoryStat();
   }
+
+  historyDock = initHistoryDock({
+    isMiniMode,
+    getSettings: () => settings,
+    getActiveTool: () => activeTool,
+    getMemoryBank: () => sharedMemoryBank,
+    onMemoryAction: (action, slotIdx) => {
+      standardTool?.runMemorySlotAction(action, slotIdx);
+    },
+  });
 
   const percentTool = initPercentTool({
     recordHistory,
@@ -2139,6 +2182,7 @@ async function boot() {
     setMemoryBank: setSharedMemoryBank,
     recordHistory,
     isToolActive: () => activeTool === "standard",
+    openMemoryDock: () => historyDock?.openMemory(),
     handoffToPercent: async (val) => {
       setActiveTool("percent");
       await percentTool.acceptHandoffValue(val);

@@ -412,9 +412,10 @@ pub fn window_resize_mini(window: WebviewWindow, mode: String) -> Result<(), Str
     if !window.label().starts_with("mini-") {
         return Err("mini_unavailable".into());
     }
-    let size = match parse_mini_view(&mode) {
-        Some("scientific") => tauri::LogicalSize::new(424.0, 756.0),
-        Some("standard") => tauri::LogicalSize::new(360.0, 560.0),
+    let size = match mode.trim().to_ascii_lowercase().as_str() {
+        "scientific" => tauri::LogicalSize::new(424.0, 756.0),
+        "standard-wide" => tauri::LogicalSize::new(590.0, 560.0),
+        "standard" => tauri::LogicalSize::new(360.0, 560.0),
         _ => return Err("invalid_mini_mode".into()),
     };
     window

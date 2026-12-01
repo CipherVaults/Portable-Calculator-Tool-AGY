@@ -59,6 +59,7 @@ const JS_BUNDLE_ORDER = [
   "src/icons.js",
   "src/focus-profiles.js",
   "src/dom.js",
+  "src/history-dock.js",
   "src/storage-core.js",
   "src/storage.js",
   "src/engine.js",

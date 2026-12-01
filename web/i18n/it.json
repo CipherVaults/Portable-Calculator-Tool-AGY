@@ -609,5 +609,11 @@
   "modal.settings.dockOpen": "Sempre aperto",
   "modal.settings.dockHidden": "Nascosto (Ctrl+H)",
   "modal.settings.tactileKeys": "Pressione tattile 3D dei tasti (2px al clic e alla digitazione)",
-  "modal.settings.resetDefaults": "Ripristina predefinito sicuro"
+  "modal.settings.resetDefaults": "Ripristina predefinito sicuro",
+  "dock.history": "Cronologia",
+  "dock.memory": "Memoria",
+  "dock.toggle": "Mostra o nascondi pannello Cronologia e Memoria",
+  "dock.resize": "Cambia larghezza pannello",
+  "dock.close": "Chiudi pannello",
+  "shortcut.toggleDock": "Attiva/disattiva pannello destro Cronologia e Memoria"
 }

@@ -605,5 +605,11 @@
   "modal.settings.dockOpen": "始终展开",
   "modal.settings.dockHidden": "隐藏 (Ctrl+H)",
   "modal.settings.tactileKeys": "3D 按键下压反馈（点击与键入时 2px 行程）",
-  "modal.settings.resetDefaults": "恢复安全默认"
+  "modal.settings.resetDefaults": "恢复安全默认",
+  "dock.history": "历史",
+  "dock.memory": "存储",
+  "dock.toggle": "切换历史与存储停靠栏",
+  "dock.resize": "切换停靠栏宽度",
+  "dock.close": "关闭停靠栏",
+  "shortcut.toggleDock": "切换右侧历史与存储停靠栏"
 }

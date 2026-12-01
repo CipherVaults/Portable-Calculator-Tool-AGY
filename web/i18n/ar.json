@@ -625,5 +625,11 @@
   "modal.settings.dockOpen": "مفتوحة دائماً",
   "modal.settings.dockHidden": "مخفية (Ctrl+H)",
   "modal.settings.tactileKeys": "انغماس أزرار ثلاثي الأبعاد عند النقر والكتابة (2 بكسل)",
-  "modal.settings.resetDefaults": "استعادة الإعداد الآمن"
+  "modal.settings.resetDefaults": "استعادة الإعداد الآمن",
+  "dock.history": "السجل",
+  "dock.memory": "الذاكرة",
+  "dock.toggle": "إظهار أو إخفاء لوحة السجل والذاكرة",
+  "dock.resize": "تغيير عرض اللوحة الجانبية",
+  "dock.close": "إغلاق اللوحة الجانبية",
+  "shortcut.toggleDock": "إظهار/إخفاء لوحة السجل والذاكرة"
 }

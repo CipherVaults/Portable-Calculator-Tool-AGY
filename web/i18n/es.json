@@ -609,5 +609,11 @@
   "modal.settings.dockOpen": "Siempre abierto",
   "modal.settings.dockHidden": "Oculto (Ctrl+H)",
   "modal.settings.tactileKeys": "Pulsación táctil 3D de teclas (2px al hacer clic y escribir)",
-  "modal.settings.resetDefaults": "Restablecer valores seguros"
+  "modal.settings.resetDefaults": "Restablecer valores seguros",
+  "dock.history": "Historial",
+  "dock.memory": "Memoria",
+  "dock.toggle": "Mostrar u ocultar panel de historial y memoria",
+  "dock.resize": "Cambiar ancho del panel",
+  "dock.close": "Cerrar panel",
+  "shortcut.toggleDock": "Alternar panel derecho de Historial y Memoria"
 }

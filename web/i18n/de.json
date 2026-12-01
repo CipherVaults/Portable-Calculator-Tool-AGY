@@ -609,5 +609,11 @@
   "modal.settings.dockOpen": "Immer offen",
   "modal.settings.dockHidden": "Ausgeblendet (Ctrl+H)",
   "modal.settings.tactileKeys": "3D-Tastendruck-Effekt (2px Hub bei Klick & Tastatur)",
-  "modal.settings.resetDefaults": "Sicheren Standard herstellen"
+  "modal.settings.resetDefaults": "Sicheren Standard herstellen",
+  "dock.history": "Verlauf",
+  "dock.memory": "Speicher",
+  "dock.toggle": "Verlauf- und Speicherdock ein- oder ausblenden",
+  "dock.resize": "Dock-Breite wechseln",
+  "dock.close": "Dock schließen",
+  "shortcut.toggleDock": "Rechtes Verlauf- & Speicherdock umschalten"
 }

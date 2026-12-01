@@ -609,5 +609,11 @@
   "modal.settings.dockOpen": "Toujours ouvert",
   "modal.settings.dockHidden": "Masqué (Ctrl+H)",
   "modal.settings.tactileKeys": "Enfoncement tactile 3D des touches (2px au clic et au clavier)",
-  "modal.settings.resetDefaults": "Rétablir le défaut sûr"
+  "modal.settings.resetDefaults": "Rétablir le défaut sûr",
+  "dock.history": "Historique",
+  "dock.memory": "Mémoire",
+  "dock.toggle": "Afficher ou masquer le panneau Historique et Mémoire",
+  "dock.resize": "Changer la largeur du panneau",
+  "dock.close": "Fermer le panneau",
+  "shortcut.toggleDock": "Basculer le panneau droit Historique et Mémoire"
 }

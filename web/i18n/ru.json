@@ -617,5 +617,11 @@
   "modal.settings.dockOpen": "Всегда открыта",
   "modal.settings.dockHidden": "Скрыта (Ctrl+H)",
   "modal.settings.tactileKeys": "3D-нажатие клавиш (ход 2px при клике и вводе)",
-  "modal.settings.resetDefaults": "Сбросить по умолчанию"
+  "modal.settings.resetDefaults": "Сбросить по умолчанию",
+  "dock.history": "История",
+  "dock.memory": "Память",
+  "dock.toggle": "Показать или скрыть панель истории и памяти",
+  "dock.resize": "Изменить ширину панели",
+  "dock.close": "Закрыть панель",
+  "shortcut.toggleDock": "Переключить правую панель истории и памяти"
 }

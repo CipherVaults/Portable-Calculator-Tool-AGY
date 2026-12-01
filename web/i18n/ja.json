@@ -605,5 +605,11 @@
   "modal.settings.dockOpen": "常に表示",
   "modal.settings.dockHidden": "非表示 (Ctrl+H)",
   "modal.settings.tactileKeys": "3Dキー押下アニメーション（クリック・入力時 2px 沈み込み）",
-  "modal.settings.resetDefaults": "安全な初期設定に戻す"
+  "modal.settings.resetDefaults": "安全な初期設定に戻す",
+  "dock.history": "履歴",
+  "dock.memory": "メモリ",
+  "dock.toggle": "履歴・メモリドックの表示切替",
+  "dock.resize": "ドック幅の切替",
+  "dock.close": "ドックを閉じる",
+  "shortcut.toggleDock": "右側の履歴・メモリドックを切替"
 }

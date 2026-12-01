@@ -609,5 +609,11 @@
   "modal.settings.dockOpen": "Her zaman açık",
   "modal.settings.dockHidden": "Gizli (Ctrl+H)",
   "modal.settings.tactileKeys": "3B dokunsal tuş basımı (tıklama ve yazmada 2px hareket)",
-  "modal.settings.resetDefaults": "Güvenli varsayılana dön"
+  "modal.settings.resetDefaults": "Güvenli varsayılana dön",
+  "dock.history": "Geçmiş",
+  "dock.memory": "Bellek",
+  "dock.toggle": "Geçmiş ve Bellek panelini aç/kapat",
+  "dock.resize": "Panel genişliğini değiştir",
+  "dock.close": "Paneli kapat",
+  "shortcut.toggleDock": "Sağ Geçmiş ve Bellek Panelini Aç/Kapat"
 }
