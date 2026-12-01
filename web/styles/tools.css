@@ -1712,10 +1712,44 @@ input[type="time"]::-webkit-date-and-time-value {
 }
 
 /* ========================================================================= */
-/* INTERACTIVE GRAPHING CALCULATOR WORKSPACE (M6 v1.4.0)                     */
+/* INTERACTIVE GRAPHING CALCULATOR WORKSPACE (ArtCraft 02A Archival White)   */
 /* ========================================================================= */
 .graph-card {
   border-inline-start-color: var(--accent-gold);
+}
+
+.graph-wb-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-inline-size: 0;
+}
+
+#sciWbGraphPane:not(.hidden),
+#sciWbGraphPane #sciPanelGraph:not([hidden]),
+#sciWbGraphPane #card-graph-plot:not([hidden]),
+#sciWbGraphPane .graph-wb-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.graph-collapsible-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  background: var(--inst-subcard-bg);
+  border: 1px solid var(--inst-subcard-border);
+  border-radius: var(--radius-subpanel);
+  padding-block: 0.48rem;
+  padding-inline: 0.65rem;
+  flex: 0 0 auto;
+  min-inline-size: 0;
+}
+
+.graph-collapsible-tray.hidden {
+  display: none;
 }
 
 .graph-toolbar {
@@ -1723,9 +1757,9 @@ input[type="time"]::-webkit-date-and-time-value {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  margin-block-end: 0.7rem;
-  padding-block-end: 0.6rem;
+  gap: 0.42rem;
+  margin-block-end: 0;
+  padding-block-end: 0.42rem;
   border-block-end: 1px solid var(--border-subtle);
 }
 
@@ -1733,7 +1767,18 @@ input[type="time"]::-webkit-date-and-time-value {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.38rem;
+  gap: 0.34rem;
+}
+
+.graph-tray-select {
+  background: var(--inst-input-bg);
+  border: 1px solid var(--inst-input-border);
+  border-radius: var(--radius-chrome);
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  padding-block: 0.24rem;
+  padding-inline: 0.48rem;
+  min-block-size: 1.85rem;
 }
 
 .graph-bounds-badge {
@@ -1741,10 +1786,22 @@ input[type="time"]::-webkit-date-and-time-value {
   color: var(--text-secondary);
   background: var(--bg-well);
   border: 1px solid var(--border-default);
-  padding-block: 0.24rem;
-  padding-inline: 0.52rem;
+  border-radius: var(--radius-chrome);
+  padding-block: 0.22rem;
+  padding-inline: 0.5rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.graph-bounds-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.42rem;
+}
+
+.graph-bounds-inline .graph-bounds-field {
+  flex: 1 1 70px;
 }
 
 .graph-presets-bar {
@@ -1752,7 +1809,7 @@ input[type="time"]::-webkit-date-and-time-value {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.32rem;
-  margin-block-end: 0.7rem;
+  margin-block-end: 0;
 }
 
 .graph-presets-label {
@@ -1765,11 +1822,12 @@ input[type="time"]::-webkit-date-and-time-value {
 .graph-preset-btn {
   background: var(--bg-well);
   border: 1px solid var(--border-default);
+  border-radius: var(--radius-chrome);
   color: var(--text-secondary);
   font-size: var(--text-xs);
-  padding-block: 0.24rem;
+  padding-block: 0.22rem;
   padding-inline: 0.52rem;
-  min-height: 1.75rem;
+  min-block-size: 1.7rem;
   cursor: pointer;
   white-space: nowrap;
   transition: border-color var(--transition), color var(--transition), background var(--transition);
@@ -1788,7 +1846,7 @@ input[type="time"]::-webkit-date-and-time-value {
 }
 
 .rail-preset-btn {
-  width: 100%;
+  inline-size: 100%;
   text-align: start;
   background: var(--bg-well);
   border: 1px solid var(--border-default);
@@ -1806,27 +1864,43 @@ input[type="time"]::-webkit-date-and-time-value {
   background: var(--bg-surface-hover);
 }
 
-.graph-stage-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(260px, 0.95fr);
-  gap: 1rem;
-  align-items: start;
+/* Hero Archival High-DPI White Paper Canvas Frame (ArtCraft 02A) */
+.graph-canvas-wrap,
+.graph-paper-frame {
+  position: relative;
+  background: var(--graph-paper-bg);
+  border: 1px solid var(--graph-paper-border);
+  border-radius: var(--radius-subpanel);
+  overflow: hidden;
+  min-inline-size: 0;
 }
 
-.graph-canvas-wrap {
-  position: relative;
+:root[data-contrast="more"] .graph-paper-frame {
   background: var(--bg-well);
-  border: 1px solid var(--border-strong);
-  overflow: hidden;
-  min-width: 0;
+  border-color: var(--border-strong);
+}
+
+#sciWbGraphPane .graph-paper-frame {
+  flex: 1 1 360px;
+  min-block-size: 210px;
+  display: flex;
+  flex-direction: column;
 }
 
 .graph-canvas {
   display: block;
-  width: 100%;
-  height: 390px;
+  inline-size: 100%;
+  block-size: 380px;
   cursor: crosshair;
   touch-action: none;
+}
+
+#sciWbGraphPane .graph-paper-frame .graph-canvas {
+  flex: 1 1 auto;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 210px;
+  border-radius: 0;
 }
 
 .graph-canvas:focus-visible {
@@ -1834,29 +1908,136 @@ input[type="time"]::-webkit-date-and-time-value {
   outline-offset: -2px;
 }
 
-.graph-canvas-hint {
+/* Floating Crisp White Glass Curve Legend (Top-Start) */
+.graph-floating-legend {
+  position: absolute;
+  inset-block-start: 0.72rem;
+  inset-inline-start: 0.85rem;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--graph-legend-bg);
+  border: 1px solid var(--graph-legend-border);
+  border-radius: var(--radius-key);
+  padding-block: 0.42rem;
+  padding-inline: 0.75rem;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.35rem 0.75rem;
-  padding-block: 0.34rem;
-  padding-inline: 0.6rem;
-  background: var(--bg-surface);
-  border-block-start: 1px solid var(--border-default);
-  font-size: var(--text-xs);
-  color: var(--text-muted);
+  flex-direction: column;
+  gap: 0.16rem;
+  max-inline-size: min(290px, calc(100% - 2rem));
+  box-shadow: var(--bevel-raised);
 }
 
+.graph-floating-legend:empty {
+  display: none;
+}
+
+:root[data-contrast="more"] .graph-floating-legend {
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
+}
+
+.graph-legend-item {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.32;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.graph-legend-c1 { color: var(--graph-paper-curve-1); }
+.graph-legend-c2 { color: var(--graph-paper-curve-2); }
+.graph-legend-c3 { color: var(--graph-paper-curve-3); }
+.graph-legend-c4 { color: var(--graph-paper-curve-4); }
+.graph-legend-c5 { color: var(--graph-paper-curve-5); }
+.graph-legend-c6 { color: var(--graph-paper-curve-6); }
+
+:root[data-contrast="more"] .graph-legend-c1 { color: var(--graph-curve-1); }
+:root[data-contrast="more"] .graph-legend-c2 { color: var(--graph-curve-2); }
+:root[data-contrast="more"] .graph-legend-c3 { color: var(--graph-curve-3); }
+:root[data-contrast="more"] .graph-legend-c4 { color: var(--graph-curve-4); }
+:root[data-contrast="more"] .graph-legend-c5 { color: var(--graph-curve-5); }
+:root[data-contrast="more"] .graph-legend-c6 { color: var(--graph-curve-6); }
+
+/* Floating Dark G-SOLV Pill Badge (Bottom-End, auto-hides when empty) */
+.graph-floating-solv {
+  position: absolute;
+  inset-block-end: 0.75rem;
+  inset-inline-end: 0.85rem;
+  z-index: 2;
+  background: var(--graph-solv-bg);
+  border: 1px solid var(--graph-solv-border);
+  border-radius: var(--radius-key);
+  color: var(--graph-solv-fg);
+  padding-block: 0.45rem;
+  padding-inline: 0.82rem;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.35;
+  max-inline-size: calc(100% - 1.7rem);
+  box-shadow: var(--shadow-card);
+  overflow-wrap: anywhere;
+}
+
+.graph-floating-solv::before {
+  content: attr(data-solv-title);
+  display: block;
+  color: var(--graph-solv-accent);
+  font-family: var(--font-ui);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  margin-block-end: 0.14rem;
+}
+
+.graph-floating-solv:empty {
+  display: none;
+}
+
+/* Subtle Corner Performance Chip */
+.graph-perf-chip {
+  position: absolute;
+  inset-block-start: 0.65rem;
+  inset-inline-end: 0.75rem;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--graph-legend-bg);
+  border: 1px solid var(--graph-legend-border);
+  border-radius: var(--radius-pill);
+  color: var(--graph-paper-text);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  padding-block: 0.12rem;
+  padding-inline: 0.48rem;
+  opacity: 0.78;
+}
+
+:root[data-contrast="more"] .graph-perf-chip {
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  opacity: 1;
+}
+
+/* Collapsible Trace & Detected Features Tray */
 .graph-trace-bar {
-  margin-block-start: 0.6rem;
-  background: var(--bg-well);
-  border: 1px solid var(--border-default);
-  border-inline-start: 2px solid var(--accent-green);
-  padding-block: 0.5rem;
+  background: var(--inst-subcard-bg);
+  border: 1px solid var(--inst-subcard-border);
+  border-inline-start: 3px solid var(--hero-emerald);
+  border-radius: var(--radius-chrome);
+  padding-block: 0.42rem;
   padding-inline: 0.65rem;
   display: flex;
   flex-direction: column;
-  gap: 0.38rem;
+  gap: 0.3rem;
+  flex: 0 0 auto;
+}
+
+.graph-trace-bar.hidden {
+  display: none;
 }
 
 .graph-trace-head {
@@ -1870,8 +2051,8 @@ input[type="time"]::-webkit-date-and-time-value {
 .graph-trace-title {
   font-size: var(--text-xs);
   text-transform: uppercase;
-  color: var(--accent-green);
-  font-weight: 600;
+  color: var(--hero-emerald);
+  font-weight: 700;
 }
 
 .graph-trace-x {
@@ -1899,17 +2080,17 @@ input[type="time"]::-webkit-date-and-time-value {
 .graph-features-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.32rem;
-  margin-block-start: 0.45rem;
+  gap: 0.3rem;
 }
 
 .graph-feature-chip {
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
+  border-radius: 6px;
   color: var(--text-secondary);
   font-size: var(--text-xs);
-  padding-block: 0.18rem;
-  padding-inline: 0.48rem;
+  padding-block: 0.16rem;
+  padding-inline: 0.45rem;
   cursor: pointer;
   font-variant-numeric: tabular-nums;
   transition: border-color var(--transition), color var(--transition);
@@ -1925,42 +2106,103 @@ input[type="time"]::-webkit-date-and-time-value {
   color: var(--accent-gold);
 }
 
-.graph-side-panel {
-  background: var(--bg-well);
-  border: 1px solid var(--border-default);
-  padding-block: 0.72rem;
-  padding-inline: 0.75rem;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
+/* Side-by-Side Bottom Workbench Cards: FUNCTIONS + VALUE TABLE (ArtCraft 02A) */
+.sci-wb-bottom-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   gap: 0.65rem;
+  align-items: stretch;
+  flex: 0 0 auto;
+  min-inline-size: 0;
 }
 
-.graph-fn-header {
+.sci-wb-bottom-split:has(.sci-wb-table-host:empty) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.sci-wb-card {
+  background: var(--inst-subcard-bg);
+  border: 1px solid var(--inst-subcard-border);
+  border-radius: var(--radius-subpanel);
+  padding-block: 0.58rem;
+  padding-inline: 0.72rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+.sci-wb-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.4rem;
 }
 
+.sci-wb-card-title {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-gold);
+  white-space: nowrap;
+}
+
+.sci-wb-table-host {
+  display: flex;
+  flex-direction: column;
+}
+
+.sci-wb-table-host:empty {
+  display: none;
+}
+
+.sci-wb-table-host .sci-table-card {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.sci-wb-table-host .sci-table-card > .calc-card-header {
+  display: none;
+}
+
+/* Sleek Function Rows with Vertical Colored Bar + Glowing Emerald ON Pill */
 .graph-fn-list {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.36rem;
+  max-block-size: 112px;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .graph-fn-row {
   background: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  padding-block: 0.42rem;
-  padding-inline: 0.5rem;
+  border: 1px solid var(--dock-card-border);
+  border-radius: var(--radius-chrome);
+  padding-block: 0.24rem;
+  padding-inline: 0.48rem;
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.2rem;
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.graph-fn-row:focus-within {
+  border-color: var(--inst-input-focus-border);
 }
 
 .graph-fn-row.is-disabled {
-  opacity: 0.55;
+  opacity: 0.56;
 }
 
 .graph-fn-row.has-error {
@@ -1970,169 +2212,346 @@ input[type="time"]::-webkit-date-and-time-value {
 .graph-fn-top {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  min-width: 0;
+  gap: 0.42rem;
+  min-inline-size: 0;
 }
 
-.graph-fn-toggle {
-  width: 1rem;
-  height: 1rem;
-  accent-color: var(--accent-gold);
-  cursor: pointer;
+.graph-fn-bar {
+  display: inline-block;
+  inline-size: 4px;
+  block-size: 20px;
+  border-radius: var(--radius-pill);
   flex-shrink: 0;
 }
 
 .graph-swatch {
   display: inline-block;
-  width: 0.68rem;
-  height: 0.68rem;
+  inline-size: 0.68rem;
+  block-size: 0.68rem;
+  border-radius: 3px;
   flex-shrink: 0;
   border: 1px solid var(--border-strong);
 }
 
-.graph-swatch-1 {
-  background: var(--graph-curve-1);
-}
+.graph-swatch-1 { background: var(--graph-paper-curve-1); }
+.graph-swatch-2 { background: var(--graph-paper-curve-2); }
+.graph-swatch-3 { background: var(--graph-paper-curve-3); }
+.graph-swatch-4 { background: var(--graph-paper-curve-4); }
+.graph-swatch-5 { background: var(--graph-paper-curve-5); }
+.graph-swatch-6 { background: var(--graph-paper-curve-6); }
 
-.graph-swatch-2 {
-  background: var(--graph-curve-2);
-}
-
-.graph-swatch-3 {
-  background: var(--graph-curve-3);
-}
-
-.graph-swatch-4 {
-  background: var(--graph-curve-4);
-}
-
-.graph-swatch-5 {
-  background: var(--graph-curve-5);
-}
-
-.graph-swatch-6 {
-  background: var(--graph-curve-6);
-}
+:root[data-contrast="more"] .graph-swatch-1 { background: var(--graph-curve-1); }
+:root[data-contrast="more"] .graph-swatch-2 { background: var(--graph-curve-2); }
+:root[data-contrast="more"] .graph-swatch-3 { background: var(--graph-curve-3); }
+:root[data-contrast="more"] .graph-swatch-4 { background: var(--graph-curve-4); }
+:root[data-contrast="more"] .graph-swatch-5 { background: var(--graph-curve-5); }
+:root[data-contrast="more"] .graph-swatch-6 { background: var(--graph-curve-6); }
 
 .graph-fn-label {
-  font-size: var(--text-xs);
-  color: var(--text-label);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-primary);
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .graph-fn-input {
   flex: 1 1 auto;
-  min-width: 0;
-  background: var(--bg-well);
-  border: 1px solid var(--border-input);
+  min-inline-size: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
   color: var(--text-primary);
-  font-size: var(--text-sm);
-  padding-block: 0.28rem;
-  padding-inline: 0.48rem;
-  min-height: 1.9rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding-block: 0.2rem;
+  padding-inline: 0.28rem;
+  min-block-size: 1.7rem;
 }
 
 .graph-fn-input:focus {
-  border-color: var(--accent-gold);
+  background: var(--inst-input-bg);
+  border-color: var(--inst-input-focus-border);
   outline: none;
+}
+
+.graph-on-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 36px;
+  block-size: 22px;
+  padding-inline: 0.48rem;
+  border-radius: 7px;
+  background: var(--bg-well);
+  border: 1px solid var(--border-default);
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  flex-shrink: 0;
+  user-select: none;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+.graph-on-pill.is-on {
+  background: var(--chip-pos-bg);
+  border-color: var(--chip-pos-border);
+  color: var(--chip-pos-fg);
+}
+
+.graph-on-pill:has(:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: 2px;
 }
 
 .graph-fn-remove {
   background: transparent;
-  border: 1px solid var(--border-default);
+  border: 1px solid transparent;
+  border-radius: 6px;
   color: var(--text-muted);
-  font-size: var(--text-xs);
-  min-width: 1.75rem;
-  min-height: 1.75rem;
+  font-size: 0.78rem;
+  min-inline-size: 22px;
+  min-block-size: 22px;
+  padding: 0;
+  opacity: 0.42;
   cursor: pointer;
   flex-shrink: 0;
+  transition: opacity var(--transition), border-color var(--transition), color var(--transition);
 }
 
-.graph-fn-remove:hover {
+.graph-fn-row:hover .graph-fn-remove,
+.graph-fn-row:focus-within .graph-fn-remove {
+  opacity: 1;
+}
+
+.graph-fn-remove:hover:not(:disabled) {
   border-color: var(--accent-danger);
   color: var(--accent-danger);
+}
+
+.graph-fn-remove:disabled {
+  opacity: 0.18;
+  cursor: default;
 }
 
 .graph-fn-error {
   font-size: var(--text-xs);
   color: var(--accent-danger);
   background: var(--accent-danger-tint);
-  padding-block: 0.2rem;
+  border-radius: 5px;
+  padding-block: 0.18rem;
   padding-inline: 0.42rem;
   word-break: break-word;
 }
 
-.graph-bounds-form {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.4rem;
-  padding-block-start: 0.55rem;
-  border-block-start: 1px solid var(--border-subtle);
+.graph-add-fn-btn {
+  inline-size: 100%;
+  text-align: start;
+  background: var(--inst-input-bg);
+  border: 1px dashed var(--dock-card-border);
+  border-radius: var(--radius-chrome);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  padding-block: 0.36rem;
+  padding-inline: 0.65rem;
+  min-block-size: 30px;
+  cursor: pointer;
+  transition: border-color var(--transition), color var(--transition), background var(--transition);
+}
+
+.graph-add-fn-btn:hover:not(:disabled) {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+  background: var(--bg-surface);
+}
+
+.graph-add-fn-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.graph-fn-footnote {
+  font-size: 0.66rem;
+  color: var(--text-muted);
+  line-height: 1.3;
+  margin-block-start: auto;
 }
 
 .graph-bounds-field {
   display: flex;
   flex-direction: column;
-  gap: 0.16rem;
-  min-width: 0;
+  gap: 0.14rem;
+  min-inline-size: 0;
 }
 
 .graph-bounds-field label {
-  font-size: 0.64rem;
+  font-size: 0.62rem;
   color: var(--text-muted);
   text-transform: uppercase;
 }
 
 .graph-bounds-field input {
-  width: 100%;
-  min-width: 0;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-input);
+  inline-size: 100%;
+  min-inline-size: 0;
+  background: var(--inst-input-bg);
+  border: 1px solid var(--inst-input-border);
+  border-radius: var(--radius-chrome);
   color: var(--text-primary);
   font-size: var(--text-xs);
-  padding-block: 0.28rem;
+  padding-block: 0.24rem;
   padding-inline: 0.42rem;
-  min-height: 1.85rem;
+  min-block-size: 1.75rem;
+}
+
+/* Compact Value Table Card (ArtCraft 02A Bottom-Right) */
+.graph-table-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.graph-table-headbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.38rem;
+  flex-wrap: nowrap;
+  min-inline-size: 0;
 }
 
 .graph-table-controls {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto auto;
-  gap: 0.55rem;
-  align-items: end;
-  margin-block-end: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex-wrap: nowrap;
+  min-inline-size: 0;
+}
+
+.graph-table-mini-input {
+  inline-size: 2.55rem;
+  min-inline-size: 0;
+  background: var(--inst-input-bg);
+  border: 1px solid var(--inst-input-border);
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-align: center;
+  padding-block: 0.12rem;
+  padding-inline: 0.2rem;
+  min-block-size: 22px;
+}
+
+.graph-table-step-input {
+  inline-size: 2.05rem;
+}
+
+.graph-table-sep {
+  font-size: 0.64rem;
+  color: var(--text-muted);
+}
+
+.graph-table-mini-btn {
+  background: var(--dock-replay-bg);
+  border: 1px solid var(--dock-replay-border);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 0.64rem;
+  font-weight: 600;
+  padding-block: 0.12rem;
+  padding-inline: 0.42rem;
+  min-block-size: 22px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color var(--transition), color var(--transition);
+}
+
+.graph-table-mini-btn:hover:not(:disabled) {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.graph-table-mini-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .graph-table-wrap {
-  width: 100%;
-  max-height: 310px;
+  inline-size: 100%;
+  flex: 1 1 auto;
+  max-block-size: 158px;
   overflow: auto;
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--dock-card-border);
+  border-radius: var(--radius-chrome);
   background: var(--bg-well);
+  scrollbar-width: thin;
+}
+
+#sciWbTableHost .graph-table-wrap {
+  flex: 0 0 auto;
+  block-size: 141px;
+  max-block-size: 141px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+#sciWbTableHost .graph-table-wrap::-webkit-scrollbar {
+  display: none;
 }
 
 .graph-table {
-  width: 100%;
+  inline-size: 100%;
   border-collapse: collapse;
-  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
+}
+
+#sciWbTableHost .graph-table {
+  table-layout: fixed;
+}
+
+#sciWbTableHost .graph-table thead th {
+  block-size: 24px;
+  padding-block: 0;
+}
+
+#sciWbTableHost .graph-table tbody td {
+  block-size: 23px;
+  padding-block: 0;
+}
+
+#sciWbTableHost .graph-col-deriv {
+  display: none;
 }
 
 .graph-table th,
 .graph-table td {
-  padding-block: 0.36rem;
-  padding-inline: 0.58rem;
+  padding-block: 0.24rem;
+  padding-inline: 0.48rem;
+  line-height: 1.22;
   border-block-end: 1px solid var(--border-subtle);
-  border-inline-end: 1px solid var(--border-subtle);
   text-align: end;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .graph-table th:first-child,
 .graph-table td:first-child {
+  inline-size: 24%;
   text-align: start;
-  color: var(--accent-gold);
+  color: var(--text-secondary);
   font-weight: 600;
 }
 
@@ -2140,9 +2559,31 @@ input[type="time"]::-webkit-date-and-time-value {
   position: sticky;
   inset-block-start: 0;
   background: var(--bg-surface);
-  color: var(--text-primary);
-  border-block-end: 1px solid var(--border-strong);
-  font-weight: 600;
+  color: var(--text-secondary);
+  border-block-end: 1px solid var(--dock-card-border);
+  padding-block: 0.26rem;
+  font-size: 0.69rem;
+  font-weight: 700;
+}
+
+.graph-table .graph-col-c1 { color: var(--dot-blue); }
+.graph-table .graph-col-c2 { color: var(--hero-danger-fg); }
+.graph-table .graph-col-c3 { color: var(--chip-pos-fg); }
+.graph-table .graph-col-c4 { color: var(--dot-purple); }
+.graph-table .graph-col-c5 { color: var(--accent-gold); }
+.graph-table .graph-col-c6 { color: var(--dot-cyan); }
+.graph-table .graph-col-deriv { color: var(--text-muted); }
+
+:root[data-contrast="more"] .graph-table .graph-col-c1 { color: var(--graph-curve-1); }
+:root[data-contrast="more"] .graph-table .graph-col-c2 { color: var(--graph-curve-2); }
+:root[data-contrast="more"] .graph-table .graph-col-c3 { color: var(--graph-curve-3); }
+:root[data-contrast="more"] .graph-table .graph-col-c4 { color: var(--graph-curve-4); }
+:root[data-contrast="more"] .graph-table .graph-col-c5 { color: var(--graph-curve-5); }
+:root[data-contrast="more"] .graph-table .graph-col-c6 { color: var(--graph-curve-6); }
+
+.graph-table tbody tr.is-zero-row {
+  background: var(--bg-surface-hover);
+  font-weight: 700;
 }
 
 .graph-table tbody tr:hover {
@@ -2153,28 +2594,107 @@ input[type="time"]::-webkit-date-and-time-value {
   color: var(--text-subtle);
 }
 
+/* Expandable Advanced Settings Drawer inside #settingsModal (ArtCraft 04A) */
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-block-end: 0.95rem;
+}
+
+.settings-section-title {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-gold);
+}
+
+.settings-pref-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.settings-pref-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.settings-pref-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.settings-more-section,
+#settingsModal .settings-pref-stack .settings-more-section {
+  border-radius: var(--radius-key);
+  margin-block-end: 0;
+}
+
+.settings-more-summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.settings-more-summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-more-pill {
+  background: var(--dock-replay-bg);
+  border: 1px solid var(--dock-replay-border);
+  border-radius: var(--radius-chrome);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  padding-block: 0.28rem;
+  padding-inline: 0.68rem;
+  white-space: nowrap;
+}
+
+.settings-more-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-block-start: 0.65rem;
+}
+
 @media (max-width: 960px) {
-  .graph-stage-grid {
+  .sci-wb-bottom-split {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .graph-table-controls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  #sciWbGraphPane .graph-paper-frame {
+    flex: 0 0 auto;
+    min-block-size: 260px;
+  }
+
+  #sciWbGraphPane .graph-paper-frame .graph-canvas {
+    block-size: 270px;
+    min-block-size: 250px;
   }
 }
 
 @media (max-width: 680px) {
   .graph-canvas {
-    height: 300px;
+    block-size: 260px;
+  }
+
+  .graph-table-headbar {
+    flex-wrap: wrap;
   }
 
   .graph-table-controls {
-    grid-template-columns: minmax(0, 1fr);
+    flex-wrap: wrap;
   }
 
   .graph-preset-btn,
   .graph-fn-remove {
-    min-height: 38px;
+    min-block-size: 32px;
   }
 }
 
@@ -2399,28 +2919,60 @@ input[type="time"]::-webkit-date-and-time-value {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .4rem;
+  gap: 0.36rem;
 }
 .graph-solve-bar {
-  margin-block: .5rem;
-  padding-block: .45rem;
-  border-block: 1px solid var(--border-strong);
+  margin-block: 0;
+  padding-block: 0;
+  border: 0;
   color: var(--text-label);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
 }
-.graph-solve-actions strong { color: var(--accent-gold); }
-.graph-solve-actions [aria-pressed="true"] { border-color: var(--accent-gold); color: var(--accent-gold); }
-.graph-param-range input { inline-size: 5.5rem; min-inline-size: 0; }
-.graph-fn-param { display: flex; align-items: center; gap: .4rem; padding-block: .2rem; }
-.graph-fn-param input { min-inline-size: 0; flex: 1; }
-
-.graph-solve-bar input, .graph-solve-bar select {
-  background: var(--bg-well);
+.graph-solve-actions strong {
+  color: var(--hero-emerald);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.graph-solve-actions [aria-pressed="true"] {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+.graph-param-range input {
+  inline-size: 5rem;
+  min-inline-size: 0;
+}
+.graph-fn-param {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding-block: 0.16rem;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-label);
+}
+.graph-fn-param input {
+  min-inline-size: 0;
+  flex: 1 1 auto;
+  background: var(--inst-input-bg);
+  border: 1px solid var(--inst-input-border);
+  border-radius: 6px;
   color: var(--text-primary);
-  border: 1px solid var(--border-strong);
-  padding: .25rem .4rem;
+  padding-block: 0.16rem;
+  padding-inline: 0.35rem;
+}
+
+.graph-solve-bar input,
+.graph-solve-bar select,
+.graph-param-range input {
+  background: var(--inst-input-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--inst-input-border);
+  border-radius: var(--radius-chrome);
+  padding-block: 0.2rem;
+  padding-inline: 0.4rem;
   font: inherit;
-  min-block-size: var(--btn-height);
+  min-block-size: 1.75rem;
 }
 .graph-solve-bar output { overflow-wrap: anywhere; }
 #sciPanelGraph .graph-toolbar .mode-toggle { display: none; }

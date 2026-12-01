@@ -1,9 +1,11 @@
-/* Portable Calculator Tool — Dynamic Resizable Right Dock (History | Memory)
- * Windows 11-inspired right side dock with:
- * - Discrete width presets (sm / md / lg) via data-dock-size (ZERO runtime .style writes)
- * - Auto-collapse to top-right clock toggle on narrow viewports (<960px main, <540px mini)
- * - Student Focus (Option B) distraction-free drawer behavior
- * - Live History | Memory tab switching synced with shared 20-slot Memory Bank
+/* Portable Calculator Tool — ArtCraft Contextual Dynamic Right Dock
+ * Supports contextual primary panels per workspace matching ArtCraft renders:
+ * - Standard / Percentage: History | Memory (N)
+ * - Date (DCT): Countdowns (N) | History
+ * - Units: All Units (N) | History
+ * - Programmer: 64-Bit Toggle Matrix | History & Memory
+ * - Scientific Pro (Desktop Option A): defers inline space to Scientific Graph & Table Workbench unless opened via History & Memory tab or Ctrl+H
+ * Zero runtime .style writes; pure data-attributes and CSS classes.
  */
 
 import { byId, el } from "./dom.js";
@@ -11,6 +13,8 @@ import { t } from "./i18n.js";
 
 const WIDTH_STEPS = ["md", "lg", "sm"];
 const LS_DOCK_SIZE_KEY = "pcalc:v1:dockSize";
+
+const CONTEXT_TOOLS = new Set(["date", "units", "programmer"]);
 
 export function initHistoryDock({
   isMiniMode,
@@ -25,8 +29,11 @@ export function initHistoryDock({
   const miniHistoryBtn = byId("miniHistoryBtn");
   const closeDrawerBtn = byId("dockCloseBtn");
   const widthCycleBtn = byId("dockWidthCycleBtn");
+  const tabContextBtn = byId("dockTabContextBtn");
   const tabHistoryBtn = byId("dockTabHistoryBtn");
   const tabMemoryBtn = byId("dockTabMemoryBtn");
+  const tabMemoryCountEl = byId("dockTabMemoryCount");
+  const contextPane = byId("dockContextPane");
   const historyPane = byId("historySection");
   const memoryPane = byId("dockMemoryPane");
   const memoryListEl = byId("dockMemoryList");
@@ -34,9 +41,19 @@ export function initHistoryDock({
   const dockBackdrop = byId("dockDrawerBackdrop");
   const workspaceShell = document.querySelector(".workspace-shell");
 
+  const slotCountdowns = byId("dockContextCountdowns");
+  const slotUnits = byId("dockContextUnits");
+  const slotProg = byId("dockContextProgrammer");
+
   let activeTab = "history";
-  let userOverride = null; // null = follow preference/viewport, true = forced open, false = forced closed
+  let lastTool = null;
+  let userOverride = null;
   let sizeIndex = 0;
+  let contextLabelOverrides = {
+    date: null,
+    units: null,
+    programmer: null,
+  };
 
   try {
     const savedSize = window.localStorage.getItem(LS_DOCK_SIZE_KEY);
@@ -57,6 +74,10 @@ export function initHistoryDock({
     return window.innerWidth < 960;
   }
 
+  function hasContextPanel(tool) {
+    return !isMiniMode && CONTEXT_TOOLS.has(tool);
+  }
+
   function computeEffectiveOpen() {
     const settings = typeof getSettings === "function" ? getSettings() : {};
     const tool = typeof getActiveTool === "function" ? getActiveTool() : "standard";
@@ -67,8 +88,11 @@ export function initHistoryDock({
       return userOverride;
     }
     if (isMiniMode) {
-      // Basic Mini automatically unfolds History when widened >= 540px; Sci Pro Mini stays compact unless toggled
       return tool === "standard" && !isNarrowViewport();
+    }
+    // Scientific Pro desktop hosts its own full-width Graph & Table Workbench (ArtCraft 02A)
+    if (tool === "scientific" && !isStudentFocus) {
+      return false;
     }
     if (mode === "hidden") return false;
     if (isStudentFocus && mode === "auto") return false;
@@ -78,31 +102,105 @@ export function initHistoryDock({
 
   function isDrawerMode() {
     const settings = typeof getSettings === "function" ? getSettings() : {};
+    const tool = typeof getActiveTool === "function" ? getActiveTool() : "standard";
     if (isMiniMode) return isNarrowViewport();
-    return isNarrowViewport() || settings?.focusProfile === "student" || settings?.historyDock === "hidden";
+    return (
+      isNarrowViewport() ||
+      settings?.focusProfile === "student" ||
+      settings?.historyDock === "hidden" ||
+      tool === "scientific"
+    );
+  }
+
+  function defaultContextTitle(tool) {
+    if (tool === "date") return contextLabelOverrides.date || t("rail.savedCountdowns");
+    if (tool === "units") return contextLabelOverrides.units || t("units.allStripTitle");
+    if (tool === "programmer") return contextLabelOverrides.programmer || t("prog.bitToggleTitle");
+    return "";
+  }
+
+  function syncContextualTabs(tool) {
+    const showCtx = hasContextPanel(tool);
+    if (tabContextBtn) {
+      tabContextBtn.classList.toggle("hidden", !showCtx);
+      if (showCtx) {
+        tabContextBtn.textContent = defaultContextTitle(tool);
+      }
+    }
+    if (tabMemoryBtn) {
+      // Match ArtCraft: Standard / Percentage / Scientific show History | Memory; contextual workspaces keep Memory clean or in Standard/Sci
+      const hideMemoryTab = !isMiniMode && (tool === "date" || tool === "units");
+      tabMemoryBtn.classList.toggle("hidden", hideMemoryTab);
+    }
+    slotCountdowns?.classList.toggle("hidden", tool !== "date");
+    slotUnits?.classList.toggle("hidden", tool !== "units");
+    slotProg?.classList.toggle("hidden", tool !== "programmer");
+
+    if (tool !== lastTool) {
+      lastTool = tool;
+      if (!isMiniMode && tool === "scientific") {
+        userOverride = null;
+      }
+      if (showCtx) {
+        activeTab = "context";
+      } else if (activeTab === "context") {
+        activeTab = "history";
+      }
+    }
+    if (!showCtx && activeTab === "context") {
+      activeTab = "history";
+    }
+    if (activeTab === "memory" && tabMemoryBtn?.classList.contains("hidden")) {
+      activeTab = "history";
+    }
+    applyTabVisibility();
+  }
+
+  function applyTabVisibility() {
+    const isCtx = activeTab === "context";
+    const isHist = activeTab === "history";
+    const isMem = activeTab === "memory";
+
+    tabContextBtn?.classList.toggle("active", isCtx);
+    tabContextBtn?.setAttribute("aria-selected", String(isCtx));
+    tabHistoryBtn?.classList.toggle("active", isHist);
+    tabHistoryBtn?.setAttribute("aria-selected", String(isHist));
+    tabMemoryBtn?.classList.toggle("active", isMem);
+    tabMemoryBtn?.setAttribute("aria-selected", String(isMem));
+
+    contextPane?.classList.toggle("hidden", !isCtx);
+    historyPane?.classList.toggle("hidden", !isHist);
+    memoryPane?.classList.toggle("hidden", !isMem);
+
+    if (isMem) renderDockMemory();
   }
 
   function syncDockState() {
     if (!dockEl) return;
+    const tool = typeof getActiveTool === "function" ? getActiveTool() : "standard";
+    syncContextualTabs(tool);
+
     const open = computeEffectiveOpen();
     const drawer = open && isDrawerMode();
-    const size = currentSize();
+    const size = tool === "programmer" && !isMiniMode && currentSize() === "md" ? "lg" : currentSize();
 
     dockEl.dataset.dockSize = size;
     dockEl.dataset.dockOpen = String(open);
     dockEl.dataset.dockDrawer = String(drawer);
+    dockEl.dataset.dockTool = tool;
     dockEl.classList.toggle("hidden", !open);
     dockEl.classList.toggle("is-drawer", drawer);
 
     if (workspaceShell) {
       workspaceShell.dataset.dockOpen = String(open && !drawer);
       workspaceShell.dataset.dockSize = size;
+      workspaceShell.dataset.dockTool = tool;
     }
     if (dockBackdrop) {
       dockBackdrop.classList.toggle("hidden", !drawer);
     }
     if (toggleBtn) {
-      toggleBtn.setAttribute("aria-expanded", String(open));
+      toggleBtn.setAttribute("aria-expanded", String(open && !drawer));
       toggleBtn.classList.toggle("active", open);
     }
     if (miniHistoryBtn) {
@@ -119,15 +217,24 @@ export function initHistoryDock({
   }
 
   function setDockTab(nextTab) {
-    activeTab = nextTab === "memory" ? "memory" : "history";
-    const isHist = activeTab === "history";
-    tabHistoryBtn?.classList.toggle("active", isHist);
-    tabHistoryBtn?.setAttribute("aria-selected", String(isHist));
-    tabMemoryBtn?.classList.toggle("active", !isHist);
-    tabMemoryBtn?.setAttribute("aria-selected", String(!isHist));
-    historyPane?.classList.toggle("hidden", !isHist);
-    memoryPane?.classList.toggle("hidden", isHist);
-    if (!isHist) renderDockMemory();
+    const tool = typeof getActiveTool === "function" ? getActiveTool() : "standard";
+    if (nextTab === "context" && hasContextPanel(tool)) {
+      activeTab = "context";
+    } else if (nextTab === "memory") {
+      activeTab = "memory";
+    } else {
+      activeTab = "history";
+    }
+    applyTabVisibility();
+  }
+
+  function setContextLabel(tool, label) {
+    if (!CONTEXT_TOOLS.has(tool)) return;
+    contextLabelOverrides[tool] = label || null;
+    const active = typeof getActiveTool === "function" ? getActiveTool() : "standard";
+    if (active === tool && tabContextBtn) {
+      tabContextBtn.textContent = defaultContextTitle(tool);
+    }
   }
 
   function renderDockMemory() {
@@ -135,6 +242,9 @@ export function initHistoryDock({
     const slots = Array.isArray(bank?.slots) ? bank.slots : [];
     if (memoryCountEl) {
       memoryCountEl.textContent = "(" + slots.length + " / 20)";
+    }
+    if (tabMemoryCountEl) {
+      tabMemoryCountEl.textContent = slots.length > 0 ? "(" + slots.length + ")" : "";
     }
     if (!memoryListEl) return;
     if (slots.length === 0) {
@@ -221,6 +331,7 @@ export function initHistoryDock({
   toggleBtn?.addEventListener("click", () => toggleDock());
   closeDrawerBtn?.addEventListener("click", () => toggleDock(false));
   dockBackdrop?.addEventListener("click", () => toggleDock(false));
+  tabContextBtn?.addEventListener("click", () => setDockTab("context"));
   tabHistoryBtn?.addEventListener("click", () => setDockTab("history"));
   tabMemoryBtn?.addEventListener("click", () => setDockTab("memory"));
 
@@ -253,6 +364,8 @@ export function initHistoryDock({
     toggle: toggleDock,
     openHistory: openHistoryAndFocus,
     openMemory: openMemoryTab,
+    setTab: setDockTab,
+    setContextLabel,
     closeDrawerIfOpen,
     renderMemory: renderDockMemory,
     isOpen: () => computeEffectiveOpen(),

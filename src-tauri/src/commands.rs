@@ -248,8 +248,8 @@ pub fn launch_mini_window(
             .unwrap_or_default(),
     };
     let (route, width, height) = match mode {
-        MiniDefaultMode::Standard => ("standard", 360.0, 560.0),
-        MiniDefaultMode::Scientific => ("scientific", 424.0, 756.0),
+        MiniDefaultMode::Standard => ("standard", 380.0, 590.0),
+        MiniDefaultMode::Scientific => ("scientific", 436.0, 790.0),
     };
     let number = slot + 1;
     let mut path = format!("index.html?mini=1&slot={number}&view={route}");
@@ -270,9 +270,9 @@ pub fn launch_mini_window(
             .title(title)
             .decorations(false)
             .inner_size(width, height)
-            .min_inner_size(340.0, 500.0)
+            .min_inner_size(356.0, 540.0)
             .resizable(true)
-            .always_on_top(true);
+            .always_on_top(false);
     let built = with_app_icon(app, builder).and_then(|builder| builder.build());
     state.opening_minis.lock().map_err(|_| "mini_unavailable")?[slot] = false;
     built.map(|_| ()).map_err(|_| "mini_unavailable".into())
@@ -314,7 +314,7 @@ pub fn open_or_focus_main_window(app: &AppHandle, smoke_test: bool) -> Result<()
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(path.into()))
         .title(title)
         .decorations(false)
-        .inner_size(1280.0, 800.0)
+        .inner_size(1320.0, 820.0)
         .min_inner_size(360.0, 560.0)
         .visible(!smoke_test);
     with_app_icon(app, builder)
@@ -451,9 +451,9 @@ pub fn window_resize_mini(window: WebviewWindow, mode: String) -> Result<(), Str
         return Err("mini_unavailable".into());
     }
     let size = match mode.trim().to_ascii_lowercase().as_str() {
-        "scientific" => tauri::LogicalSize::new(424.0, 756.0),
-        "standard-wide" => tauri::LogicalSize::new(590.0, 560.0),
-        "standard" => tauri::LogicalSize::new(360.0, 560.0),
+        "scientific" => tauri::LogicalSize::new(436.0, 790.0),
+        "standard-wide" => tauri::LogicalSize::new(670.0, 590.0),
+        "standard" => tauri::LogicalSize::new(380.0, 590.0),
         _ => return Err("invalid_mini_mode".into()),
     };
     window

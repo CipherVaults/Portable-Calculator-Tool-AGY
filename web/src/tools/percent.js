@@ -46,7 +46,13 @@ function validateNumericFields(pairs) {
   return !hasNaN;
 }
 
-export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSave }) {
+export function initPercentTool({
+  recordHistory,
+  scheduleAutoSave,
+  cancelAutoSave,
+  handoffToStandard,
+  handoffToScientific,
+}) {
   const copyTexts = {
     change: "",
     percent: "",
@@ -99,6 +105,8 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
   const copyStepsChangeBtn = byId("copyStepsChangeBtn");
   const changeRatioBar = byId("changeRatioBar");
   const changeRatioLabel = byId("changeRatioLabel");
+  const changeRatioOrigLabel = byId("changeRatioOrigLabel");
+  const changeDeltaChip = byId("changeDeltaChip");
 
   function updateChangeRatioBar(origVal, newVal, labelText) {
     if (!changeRatioBar) return;
@@ -106,13 +114,28 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       changeRatioBar.dataset.ratioStep = "0";
       changeRatioBar.dataset.ratioDir = "neutral";
       if (changeRatioLabel) changeRatioLabel.textContent = "—";
+      if (changeRatioOrigLabel) changeRatioOrigLabel.textContent = "ORIGINAL";
+      if (changeDeltaChip) {
+        changeDeltaChip.textContent = "";
+        changeDeltaChip.classList.add("hidden");
+        changeDeltaChip.classList.remove("is-pos", "is-neg");
+      }
       return;
     }
+    const diff = Number((newVal - origVal).toFixed(6));
     const pct = ((newVal - origVal) / Math.abs(origVal)) * 100;
     const step = Math.max(1, Math.min(10, Math.round(Math.abs(pct) / 10)));
     changeRatioBar.dataset.ratioStep = pct === 0 ? "0" : String(step);
     changeRatioBar.dataset.ratioDir = pct > 0 ? "pos" : pct < 0 ? "neg" : "neutral";
-    if (changeRatioLabel) changeRatioLabel.textContent = labelText || "—";
+    if (changeRatioOrigLabel) changeRatioOrigLabel.textContent = "ORIGINAL (" + origVal + ")";
+    if (changeRatioLabel) changeRatioLabel.textContent = "NEW (" + newVal + ") · " + (labelText || "—");
+    if (changeDeltaChip) {
+      const sign = diff > 0 ? "+" : "";
+      changeDeltaChip.textContent = (diff > 0 ? "▲ " : diff < 0 ? "▼ " : "• ") + sign + diff;
+      changeDeltaChip.classList.remove("hidden");
+      changeDeltaChip.classList.toggle("is-pos", diff > 0);
+      changeDeltaChip.classList.toggle("is-neg", diff < 0);
+    }
   }
 
   async function runChange(record = false) {
@@ -998,6 +1021,25 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       discountPercent.value = btn.dataset.discountPreset || "";
       if (!discountPrice.value.trim()) discountPrice.value = "100";
       runDiscount(true);
+    });
+  });
+
+  document.querySelectorAll("#card-tax [data-tax-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      taxRate.value = btn.dataset.taxPreset || "";
+      if (!taxAmount.value.trim()) taxAmount.value = "100";
+      runTax(true);
+    });
+  });
+
+  document.querySelectorAll("#tool-percent [data-pct-handoff]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const src = btn.dataset.pctSource;
+      const raw = copyTexts[src] || "";
+      const numMatch = String(raw).match(/-?\d+(?:\.\d+)?/);
+      if (!numMatch) return;
+      if (btn.dataset.pctHandoff === "standard") handoffToStandard?.(numMatch[0]);
+      else if (btn.dataset.pctHandoff === "scientific") handoffToScientific?.(numMatch[0]);
     });
   });
 

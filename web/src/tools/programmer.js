@@ -132,6 +132,8 @@ export function initProgrammerTool({
   const copyStepsBtn = byId("progCopyStepsBtn");
   const carryBtn = byId("progCarryBtn");
   const bitGridEl = byId("progBitGrid");
+  const bitPanelEl = byId("progBitPanel");
+  const dockProgHost = byId("dockProgHost");
   const bitSummaryEl = byId("progBitSummary");
   const toStdBtn = byId("progToStdBtn");
   const toSciBtn = byId("progToSciBtn");
@@ -143,6 +145,8 @@ export function initProgrammerTool({
   const binValEl = byId("progValBin");
 
   const bitButtons = new Array(64);
+  const nibbleHexLabels = new Array(16);
+  const nibbleCards = new Array(16);
 
   function buildBitToggleGrid() {
     if (!bitGridEl) return;
@@ -167,12 +171,17 @@ export function initProgrammerTool({
         bitButtons[bitIdx] = btn;
         cells.push(btn);
       }
-      nibbles.push(
-        el("div", { className: "prog-nibble", dataset: { nibbleHi: String(hi) } }, [
-          el("div", { className: "prog-nibble-bits" }, cells),
-          el("div", { className: "prog-nibble-idx num-ltr", text: hi + ".." + lo }),
-        ])
-      );
+      const hexSpan = el("span", { className: "prog-nibble-hex num-ltr", text: "0x0" });
+      nibbleHexLabels[nibble] = hexSpan;
+      const card = el("div", { className: "prog-nibble", dataset: { nibbleHi: String(hi) } }, [
+        el("div", { className: "prog-nibble-bits" }, cells),
+        el("div", { className: "prog-nibble-foot" }, [
+          el("span", { className: "prog-nibble-idx num-ltr", text: hi + ".." + lo }),
+          hexSpan,
+        ]),
+      ]);
+      nibbleCards[nibble] = card;
+      nibbles.push(card);
     }
     bitGridEl.replaceChildren(...nibbles);
   }
@@ -268,11 +277,27 @@ export function initProgrammerTool({
       btn.classList.toggle("is-masked", !inRange);
       btn.setAttribute("aria-pressed", String(isSet));
     }
-    if (bitGridEl) {
-      bitGridEl.querySelectorAll(".prog-nibble").forEach((nib) => {
-        const hi = Number(nib.dataset.nibbleHi || 0);
-        nib.classList.toggle("is-masked-nibble", hi >= widthBits);
-      });
+    for (let nibble = 0; nibble < 16; nibble += 1) {
+      const hi = nibble * 4 + 3;
+      const inRange = hi < widthBits;
+      let val = 0;
+      if (inRange) {
+        val =
+          ((bits[nibble * 4 + 3] ? 8 : 0) |
+            (bits[nibble * 4 + 2] ? 4 : 0) |
+            (bits[nibble * 4 + 1] ? 2 : 0) |
+            (bits[nibble * 4] ? 1 : 0));
+      }
+      const hexLbl = nibbleHexLabels[nibble];
+      if (hexLbl) {
+        hexLbl.textContent = "0x" + val.toString(16).toUpperCase();
+        hexLbl.classList.toggle("is-nonzero", val > 0);
+      }
+      const nib = nibbleCards[nibble];
+      if (nib) {
+        nib.classList.toggle("is-masked-nibble", !inRange);
+        nib.classList.toggle("has-active-bits", inRange && val > 0);
+      }
     }
     if (bitSummaryEl) {
       bitSummaryEl.textContent =
@@ -397,13 +422,18 @@ export function initProgrammerTool({
 
   carryBtn?.addEventListener("click", () => pressKey("toggle_carry"));
 
-  // Bind keypad & bitwise operator buttons
+  // Bind keypad & bitwise operator buttons BEFORE promoting bit panel to Right Dock
   document.querySelectorAll("#tool-programmer [data-prog-key]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const k = btn.dataset.progKey;
       if (k) pressKey(k);
     });
   });
+
+  // Promote 64-Bit Toggle Matrix + Quick Presets into Right Dock on Desktop (ArtCraft 06B)
+  if (surface !== "mini" && bitPanelEl && dockProgHost) {
+    dockProgHost.replaceChildren(bitPanelEl);
+  }
 
   copyBtn?.addEventListener("click", () => {
     if (!state.error) {

@@ -387,7 +387,9 @@ export async function verifyMiniWindow(main, browser, desktop) {
   await reused.waitFor('document.documentElement?.dataset.engineReady === "true" && document.getElementById("miniTabStandardBtn").getAttribute("aria-selected") === "true"');
   await closeMini(reused);
   if (desktop) {
-    for (const pinned of [false, true]) {
+    const initialNative = await mini.evaluate('window.__TAURI__.core.invoke("get_launch_config")');
+    assert(initialNative.mini && initialNative.alwaysOnTop === false, "Mini window must open unpinned by default");
+    for (const pinned of [true, false]) {
       await mini.evaluate('document.getElementById("miniPinBtn").click()');
       await mini.waitFor('document.getElementById("miniPinBtn").getAttribute("aria-pressed") === "' + pinned + '"');
       const native = await mini.evaluate('window.__TAURI__.core.invoke("get_launch_config")');

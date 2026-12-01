@@ -167,9 +167,65 @@ export function buildIcon(name, size = 16) {
         svgEl("line", { class: "ico-accent-a", x1: 17, y1: 24, x2: 31, y2: 24 }),
         svgEl("line", { class: "ico-stroke", x1: 17, y1: 30, x2: 27, y2: 30 }),
       ]);
+    case "gear":
+      return svgEl("svg", attrs, [
+        svgEl("path", {
+          class: "ico-stroke",
+          d: "M24 10 L26.5 14.2 L31.2 13 L32.2 17.8 L36.8 19.6 L35 24 L36.8 28.4 L32.2 30.2 L31.2 35 L26.5 33.8 L24 38 L21.5 33.8 L16.8 35 L15.8 30.2 L11.2 28.4 L13 24 L11.2 19.6 L15.8 17.8 L16.8 13 L21.5 14.2 Z",
+        }),
+        svgEl("circle", { class: "ico-stroke", cx: 24, cy: 24, r: 5.2 }),
+      ]);
+    case "shiftArrow":
+      return svgEl("svg", attrs, [
+        svgEl("path", { class: "ico-stroke", d: "M24 11 L36 25 H29 V36 H19 V25 H12 Z" }),
+      ]);
+    case "tabPrev":
+      return svgEl("svg", attrs, [
+        svgEl("line", { class: "ico-stroke", x1: 12, y1: 14, x2: 12, y2: 34 }),
+        svgEl("path", { class: "ico-stroke", d: "M35 24 H18 M24 18 L18 24 L24 30" }),
+      ]);
+    case "tabNext":
+      return svgEl("svg", attrs, [
+        svgEl("line", { class: "ico-stroke", x1: 36, y1: 14, x2: 36, y2: 34 }),
+        svgEl("path", { class: "ico-stroke", d: "M13 24 H30 M24 18 L30 24 L24 30" }),
+      ]);
+    case "pageUp":
+      return svgEl("svg", attrs, [
+        svgEl("path", { class: "ico-stroke", d: "M15 29 L24 20 L33 29 M15 20 L24 11 L33 20" }),
+      ]);
+    case "pageDown":
+      return svgEl("svg", attrs, [
+        svgEl("path", { class: "ico-stroke", d: "M15 19 L24 28 L33 19 M15 28 L24 37 L33 28" }),
+      ]);
+    case "returnArrow":
+      return svgEl("svg", attrs, [
+        svgEl("path", { class: "ico-stroke", d: "M34 15 V26 H15 M21 20 L14 26 L21 32" }),
+      ]);
+    case "winMin":
+      return svgEl("svg", { ...attrs, viewBox: "0 0 12 12" }, [
+        svgEl("line", { class: "win-ico-line", x1: 1, y1: 6, x2: 11, y2: 6 }),
+      ]);
+    case "winMax":
+      return svgEl("svg", { ...attrs, viewBox: "0 0 12 12" }, [
+        svgEl("rect", { class: "win-ico-line", x: 1.5, y: 1.5, width: 9, height: 9, rx: 0.8 }),
+      ]);
+    case "winRestore":
+      return svgEl("svg", { ...attrs, viewBox: "0 0 12 12" }, [
+        svgEl("rect", { class: "win-ico-line", x: 1.5, y: 3.5, width: 7, height: 7, rx: 0.6 }),
+        svgEl("path", { class: "win-ico-line", d: "M3.5 3.5 V1.5 H10.5 V8.5 H8.5" }),
+      ]);
+    case "winClose":
+      return svgEl("svg", { ...attrs, viewBox: "0 0 12 12" }, [
+        svgEl("path", { class: "win-ico-line", d: "M1.5 1.5 L10.5 10.5 M10.5 1.5 L1.5 10.5" }),
+      ]);
     default:
       return svgEl("svg", attrs, [svgEl("circle", { class: "ico-stroke", cx: 24, cy: 24, r: 10 })]);
   }
+}
+
+export function mountIcon(container, name, size = 16) {
+  if (!container) return;
+  container.replaceChildren(buildIcon(name, size));
 }
 
 export function mountThemeAppIcon(container, theme = "terminal", size = 24) {

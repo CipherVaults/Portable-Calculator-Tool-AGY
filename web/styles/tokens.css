@@ -78,21 +78,21 @@
 
   /* Typography */
   --font-mono: 'SF Mono', 'Fira Code', 'Cascadia Code', 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
-  --font-ui: var(--font-mono);
-  --text-xs: 0.68rem;
-  --text-sm: 0.74rem;
-  --text-base: 0.82rem;
-  --text-md: 0.9rem;
-  --text-lg: 1.04rem;
+  --font-ui: 'Segoe UI', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Noto Sans', sans-serif;
+  --text-xs: 0.72rem;
+  --text-sm: 0.78rem;
+  --text-base: 0.85rem;
+  --text-md: 0.94rem;
+  --text-lg: 1.08rem;
   --text-title: 1.48rem;
-  --text-clock: 1.75rem;
+  --text-clock: 1.95rem;
 
-  /* Radii (crisp terminal edges) */
+  /* Radii (crisp terminal edges & modern rounded instrument panels) */
   --radius-none: 0px;
   --radius-pill: 999px;
 
   /* Spacing & Layout */
-  --app-max-width: 1320px;
+  --app-max-width: 1440px;
   --card-pad-block: 0.85rem;
   --card-pad-inline: 1.25rem;
   --grid-gap: 1.35rem;
@@ -484,19 +484,50 @@
 :root {
   /* Unified Frameless Titlebar & Window Chrome (Terminal Obsidian Default) */
   --titlebar-bg: #0D0F14;
-  --titlebar-border: #222733;
-  --titlebar-text: #EEF2FA;
-  --titlebar-btn-bg: #171B24;
-  --titlebar-btn-hover: #222836;
+  --titlebar-border: #1F2430;
+  --titlebar-text: #F2F5FA;
+  --titlebar-pill-bg: #151922;
+  --titlebar-pill-border: #252B3A;
+  --titlebar-pill-hover: #1D2230;
+  --titlebar-btn-bg: transparent;
+  --titlebar-btn-hover: rgba(255, 255, 255, 0.08);
+  --titlebar-btn-active: rgba(255, 255, 255, 0.05);
   --titlebar-close-hover-bg: #C42B1C;
   --titlebar-close-hover-fg: #FFFFFF;
-  --profile-chip-bg: #162426;
-  --profile-chip-border: #235952;
+  --profile-chip-bg: #122326;
+  --profile-chip-border: #1E544C;
   --profile-chip-text: #4CE0C6;
-  --radius-chrome: 7px;
+  --radius-chrome: 9px;
   --radius-panel: 16px;
-  --radius-key: 12px;
-  --radius-pill-sm: 11px;
+  --radius-subpanel: 13px;
+  --radius-key: 11px;
+  --radius-pill-sm: 9px;
+  --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.48);
+  --modal-backdrop: rgba(6, 8, 12, 0.72);
+  --hero-emerald: #38E4AE;
+  --hero-emerald-bg: rgba(56, 228, 174, 0.10);
+  --hero-emerald-border: rgba(56, 228, 174, 0.42);
+  --hero-danger-bg: rgba(239, 68, 68, 0.14);
+  --hero-danger-border: rgba(239, 68, 68, 0.45);
+  --hero-danger-fg: #F87171;
+  --inst-subcard-bg: #12151E;
+  --inst-subcard-border: #232938;
+  --inst-input-bg: #0A0C11;
+  --inst-input-border: #2A3143;
+  --inst-input-focus-border: #E9A715;
+  --dock-card-border: #242A39;
+  --dock-card-active-border: #E9A715;
+  --dock-replay-bg: #222736;
+  --dock-replay-border: #32394D;
+  --dot-gold: #F5A623;
+  --dot-emerald: #2ED59B;
+  --dot-blue: #4D9EFF;
+  --dot-purple: #A78BFA;
+  --dot-pink: #F472B6;
+  --dot-cyan: #38BDF8;
+  --dot-orange: #FB923C;
+  --dot-red: #F87171;
+  --dot-slate: #94A3B8;
 
   /* Theme-Adaptive App Icon & Shell SVG Tokens */
   --ico-badge-bg: #181D27;
@@ -533,10 +564,37 @@
   --key3d-teal-grad: linear-gradient(180deg, #29CBB0 0%, #13947E 100%);
   --key3d-teal-border: #66E5CE;
   --key3d-teal-fg: #071C18;
-  --key3d-shadow: 0 3px 4px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  --key3d-shadow-accent: 0 3px 4px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.46);
-  --key3d-pressed-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.55);
+  --key3d-shadow: 0 3px 0 #090B0F, 0 5px 8px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --key3d-shadow-accent: 0 3px 0 #6E4600, 0 5px 8px rgba(0, 0, 0, 0.56), inset 0 1.5px 0 rgba(255, 238, 178, 0.72);
+  --key3d-pressed-shadow: 0 1px 0 #090B0F, inset 0 2px 4px rgba(0, 0, 0, 0.55);
   --key-travel-y: 2px;
+  --std-op-fg: #EEF2FA;
+
+  /* Archival High-DPI White Graph Canvas Palette (ArtCraft 02A) */
+  --graph-paper-bg: #FAFBFD;
+  --graph-paper-border: #D2DAE6;
+  --graph-paper-grid-minor: #EBF1F8;
+  --graph-paper-grid-major: #D7E2F0;
+  --graph-paper-axis: #1F2937;
+  --graph-paper-text: #475569;
+  --graph-paper-curve-1: #2563EB;
+  --graph-paper-curve-2: #DC2626;
+  --graph-paper-curve-3: #059669;
+  --graph-paper-curve-4: #7C3AED;
+  --graph-paper-curve-5: #D97706;
+  --graph-paper-curve-6: #0891B2;
+  --graph-paper-shade: rgba(37, 99, 235, 0.22);
+  --graph-legend-bg: rgba(255, 255, 255, 0.94);
+  --graph-legend-border: #CBD5E1;
+  --graph-solv-bg: #121722;
+  --graph-solv-border: #2C3548;
+  --graph-solv-fg: #F8FAFC;
+  --graph-solv-accent: #4CE0C6;
+  --switch-track-off: #272E3D;
+  --switch-track-on: #10B981;
+  --switch-knob: #FFFFFF;
+  --splitter-bg: #1B202C;
+  --splitter-dot: #5A657D;
 
   /* Ratio Bar & Semantic Status Chips (PCT / DCT / Units / Programmer) */
   --ratio-base-bg: #3B82F6;
@@ -565,14 +623,44 @@
 }
 
 :root[data-theme="daylight"] {
-  --titlebar-bg: #EAE6DC;
-  --titlebar-border: #CFC8BA;
+  --titlebar-bg: #EFECE4;
+  --titlebar-border: #D5CEBF;
   --titlebar-text: #1C2026;
-  --titlebar-btn-bg: #DFD9CC;
-  --titlebar-btn-hover: #D3CCB9;
+  --titlebar-pill-bg: #E6E1D5;
+  --titlebar-pill-border: #CEC7B7;
+  --titlebar-pill-hover: #DCD6C8;
+  --titlebar-btn-bg: transparent;
+  --titlebar-btn-hover: rgba(28, 27, 24, 0.08);
+  --titlebar-btn-active: rgba(28, 27, 24, 0.14);
   --profile-chip-bg: #D6EAE5;
   --profile-chip-border: #6FB3A6;
   --profile-chip-text: #096858;
+  --shadow-card: 0 10px 26px rgba(40, 36, 30, 0.14);
+  --modal-backdrop: rgba(28, 27, 24, 0.45);
+  --hero-emerald: #096858;
+  --hero-emerald-bg: rgba(9, 104, 88, 0.10);
+  --hero-emerald-border: rgba(9, 104, 88, 0.42);
+  --hero-danger-bg: rgba(166, 38, 38, 0.10);
+  --hero-danger-border: rgba(166, 38, 38, 0.42);
+  --hero-danger-fg: #A62626;
+  --inst-subcard-bg: #F6F3EC;
+  --inst-subcard-border: #D8D1C2;
+  --inst-input-bg: #FFFFFF;
+  --inst-input-border: #C4BCAC;
+  --inst-input-focus-border: #825800;
+  --dock-card-border: #D7D0C1;
+  --dock-card-active-border: #B57600;
+  --dock-replay-bg: #EFECE3;
+  --dock-replay-border: #CBC3B2;
+  --dot-gold: #B57600;
+  --dot-emerald: #096858;
+  --dot-blue: #1D4ED8;
+  --dot-purple: #6D28D9;
+  --dot-pink: #BE185D;
+  --dot-cyan: #0369A1;
+  --dot-orange: #B54708;
+  --dot-red: #A62626;
+  --dot-slate: #475569;
 
   --ico-badge-bg: #FFFFFF;
   --ico-badge-stroke: #825800;
@@ -599,9 +687,13 @@
   --key3d-teal-grad: linear-gradient(180deg, #0D8A74 0%, #096858 100%);
   --key3d-teal-border: #4DB3A0;
   --key3d-teal-fg: #FFFFFF;
-  --key3d-shadow: 0 2px 3px rgba(60, 54, 44, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.92);
-  --key3d-shadow-accent: 0 2px 4px rgba(60, 54, 44, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  --key3d-pressed-shadow: inset 0 2px 3px rgba(60, 54, 44, 0.28);
+  --key3d-shadow: 0 2.5px 0 #B6AE9E, 0 4px 6px rgba(60, 54, 44, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --key3d-shadow-accent: 0 2.5px 0 #7E4E00, 0 4px 6px rgba(60, 54, 44, 0.24), inset 0 1.5px 0 rgba(255, 240, 190, 0.65);
+  --key3d-pressed-shadow: 0 1px 0 #B6AE9E, inset 0 2px 3px rgba(60, 54, 44, 0.24);
+  --std-op-fg: #1C1B18;
+  --switch-track-off: #C8C1B2;
+  --switch-track-on: #096858;
+  --switch-knob: #FFFFFF;
 
   --ratio-base-bg: #1D4ED8;
   --ratio-delta-pos-bg: #096858;
@@ -626,15 +718,46 @@
   --titlebar-bg: #0A246A;
   --titlebar-border: #808080;
   --titlebar-text: #FFFFFF;
+  --titlebar-pill-bg: #D4D0C8;
+  --titlebar-pill-border: #808080;
+  --titlebar-pill-hover: #E0DDD5;
   --titlebar-btn-bg: #D4D0C8;
   --titlebar-btn-hover: #E0DDD5;
+  --titlebar-btn-active: #C4C0B8;
   --profile-chip-bg: #D4D0C8;
   --profile-chip-border: #808080;
   --profile-chip-text: #000000;
   --radius-chrome: 0px;
   --radius-panel: 0px;
+  --radius-subpanel: 0px;
   --radius-key: 0px;
   --radius-pill-sm: 0px;
+  --shadow-card: var(--bevel-raised);
+  --modal-backdrop: rgba(10, 36, 106, 0.42);
+  --hero-emerald: #005428;
+  --hero-emerald-bg: #E4F4EC;
+  --hero-emerald-border: #005428;
+  --hero-danger-bg: #FCE8E8;
+  --hero-danger-border: #8B0000;
+  --hero-danger-fg: #8B0000;
+  --inst-subcard-bg: #D4D0C8;
+  --inst-subcard-border: #808080;
+  --inst-input-bg: #FFFFFF;
+  --inst-input-border: #808080;
+  --inst-input-focus-border: #0A246A;
+  --dock-card-border: #808080;
+  --dock-card-active-border: #0A246A;
+  --dock-replay-bg: #D4D0C8;
+  --dock-replay-border: #808080;
+  --dot-gold: #0A246A;
+  --dot-emerald: #005428;
+  --dot-blue: #0A246A;
+  --dot-purple: #4B0082;
+  --dot-pink: #800040;
+  --dot-cyan: #004B75;
+  --dot-orange: #733600;
+  --dot-red: #8B0000;
+  --dot-slate: #333333;
 
   --ico-badge-bg: #D4D0C8;
   --ico-badge-stroke: #404040;
@@ -664,6 +787,10 @@
   --key3d-shadow: var(--bevel-raised);
   --key3d-shadow-accent: var(--bevel-raised);
   --key3d-pressed-shadow: var(--bevel-pressed);
+  --std-op-fg: #0A246A;
+  --switch-track-off: #808080;
+  --switch-track-on: #005428;
+  --switch-knob: #FFFFFF;
 
   --ratio-base-bg: #0A246A;
   --ratio-delta-pos-bg: #005428;
@@ -717,6 +844,7 @@
   --hw-bezel-grad: linear-gradient(180deg, #0A0C10 0%, #11141B 100%);
   --hw-bezel-border: #2D3340;
   --hw-brand-fg: #8F9BB0;
+  --hw-chassis-brand-fg: #9AA6BC;
   --hw-model-fg: #E9A715;
   --hw-lcd-bg: #FAFBFD;
   --hw-lcd-fg: #121926;
@@ -728,25 +856,44 @@
   --hw-ctrl-grad: linear-gradient(180deg, #333944 0%, #1F232B 100%);
   --hw-ctrl-border: #48505E;
   --hw-ctrl-fg: #E6ECF5;
-  --hw-digit-grad: linear-gradient(180deg, #ECEFF4 0%, #C4CBD6 100%);
-  --hw-digit-border: #FAFBFD;
-  --hw-digit-fg: #12151C;
-  --hw-sci-grad: linear-gradient(180deg, #E2E7EE 0%, #BCC4D0 100%);
-  --hw-sci-border: #F4F7FB;
-  --hw-sci-fg: #141821;
-  --hw-shift-grad: linear-gradient(180deg, #29CBB0 0%, #13947E 100%);
-  --hw-shift-border: #66E5CE;
-  --hw-shift-fg: #071C18;
-  --hw-alpha-grad: linear-gradient(180deg, #F99235 0%, #D6650D 100%);
-  --hw-alpha-border: #FFB976;
-  --hw-alpha-fg: #1B0C02;
-  --hw-exe-grad: linear-gradient(180deg, #F6BE3D 0%, #D28E0A 100%);
-  --hw-exe-border: #FFE08B;
+  --hw-digit-grad: linear-gradient(180deg, #F4F6FA 0%, #D9DEE7 60%, #C6CDD8 100%);
+  --hw-digit-border: #FFFFFF;
+  --hw-digit-fg: #11141B;
+  --hw-sci-grad: linear-gradient(180deg, #ECEFF5 0%, #CFD6E1 62%, #BDC5D2 100%);
+  --hw-sci-border: #F7F9FC;
+  --hw-sci-fg: #121620;
+  --hw-shift-grad: linear-gradient(180deg, #32D5BA 0%, #149A83 100%);
+  --hw-shift-border: #76ECDA;
+  --hw-shift-fg: #051A16;
+  --hw-alpha-grad: linear-gradient(180deg, #FA9738 0%, #D9660B 100%);
+  --hw-alpha-border: #FFC082;
+  --hw-alpha-fg: #1A0B02;
+  --hw-exe-grad: linear-gradient(180deg, #F8C446 0%, #D4900A 100%);
+  --hw-exe-border: #FFE598;
   --hw-exe-fg: #120D02;
-  --hw-legend-shift: #2AD1B5;
-  --hw-legend-alpha: #F59638;
-  --hw-key-shadow: 0 3px 4px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.82);
-  --hw-ctrl-shadow: 0 3px 4px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --hw-legend-shift: #32D5BA;
+  --hw-legend-alpha: #F79A3E;
+  --hw-off-pill-bg: #18A68E;
+  --hw-off-pill-fg: #051A16;
+  --hw-key-shadow: 0 3.5px 0 #07090D, 0 5px 7px rgba(0, 0, 0, 0.56), inset 0 1.5px 0 rgba(255, 255, 255, 0.96), inset 0 -1.5px 0 rgba(120, 132, 152, 0.45);
+  --hw-key-pressed-shadow: 0 1px 0 #07090D, inset 0 2px 3px rgba(0, 0, 0, 0.35);
+  --hw-shift-shadow: 0 3px 0 #07473C, 0 4px 6px rgba(0, 0, 0, 0.56), inset 0 1.5px 0 rgba(190, 255, 244, 0.72);
+  --hw-alpha-shadow: 0 3px 0 #6B2E04, 0 4px 6px rgba(0, 0, 0, 0.56), inset 0 1.5px 0 rgba(255, 218, 175, 0.78);
+  --hw-exe-shadow: 0 3.5px 0 #6B4300, 0 5px 8px rgba(0, 0, 0, 0.58), inset 0 1.5px 0 rgba(255, 242, 188, 0.85);
+  --hw-ctrl-shadow: 0 3px 0 #07090D, 0 4px 6px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --hw-home-tile-1: #1E293B;
+  --hw-home-tile-2: #1D4ED8;
+  --hw-home-tile-3: #0D9488;
+  --hw-home-tile-4: #15803D;
+  --hw-home-tile-5: #2563EB;
+  --hw-home-tile-6: #7C3AED;
+  --hw-home-tile-7: #C2410C;
+  --hw-home-tile-8: #BE123C;
+  --hw-home-tile-9: #0F766E;
+  --hw-home-tile-10: #4338CA;
+  --hw-home-tile-11: #B45309;
+  --hw-home-tile-12: #334155;
+  --hw-home-tile-fg: #FFFFFF;
 }
 
 :root[data-theme="daylight"] .sci-hw-scope,
@@ -776,6 +923,7 @@
   --hw-bezel-grad: linear-gradient(180deg, #1D2129 0%, #11141B 100%);
   --hw-bezel-border: #404754;
   --hw-brand-fg: #B8C0CE;
+  --hw-chassis-brand-fg: #444B59;
   --hw-model-fg: #E9A715;
   --hw-lcd-bg: #FFFFFF;
   --hw-lcd-fg: #121926;
@@ -804,6 +952,12 @@
   --hw-exe-fg: #120D02;
   --hw-legend-shift: #096858;
   --hw-legend-alpha: #B54708;
-  --hw-key-shadow: 0 2px 3px rgba(60, 54, 44, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  --hw-ctrl-shadow: 0 2px 4px rgba(30, 28, 24, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --hw-off-pill-bg: #096858;
+  --hw-off-pill-fg: #FFFFFF;
+  --hw-key-shadow: 0 3px 0 #8E877B, 0 4px 6px rgba(60, 54, 44, 0.26), inset 0 1.5px 0 rgba(255, 255, 255, 0.98), inset 0 -1.5px 0 rgba(160, 152, 138, 0.4);
+  --hw-key-pressed-shadow: 0 1px 0 #8E877B, inset 0 2px 3px rgba(60, 54, 44, 0.25);
+  --hw-shift-shadow: 0 3px 0 #07473C, 0 4px 5px rgba(40, 36, 30, 0.26), inset 0 1.5px 0 rgba(190, 255, 244, 0.72);
+  --hw-alpha-shadow: 0 3px 0 #6B2E04, 0 4px 5px rgba(40, 36, 30, 0.26), inset 0 1.5px 0 rgba(255, 218, 175, 0.78);
+  --hw-exe-shadow: 0 3px 0 #7E4E00, 0 4px 6px rgba(40, 36, 30, 0.28), inset 0 1.5px 0 rgba(255, 242, 188, 0.85);
+  --hw-ctrl-shadow: 0 3px 0 #1B1E24, 0 4px 5px rgba(30, 28, 24, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }

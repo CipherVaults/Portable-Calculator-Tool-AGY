@@ -1,60 +1,120 @@
-/* Flagship Scientific Pro (AGY-100 PRO) 3D Handheld Instrument Styles
+/* Flagship Scientific Pro (AGY-100 PRO) — ArtCraft 02A / 02B / 03B / 04B Handheld & Split Workbench
+ * Pure logical CSS properties + role tokens ONLY (zero raw colors, zero @keyframes).
  * Preserves sculpted hardware finish even when Classic Win95/98 Retro is active via .sci-hw-scope.
- * Math remains strictly LTR inside mirrored Arabic RTL workspaces. */
+ * Math & keypad remain strictly LTR inside mirrored Arabic RTL workspaces.
+ */
+
+#tool-scientific {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.sci-workbench-layout {
+  display: grid;
+  grid-template-columns: 416px 14px minmax(0, 1fr);
+  gap: 0.35rem;
+  align-items: stretch;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.sci-workbench-layout > .workbench-splitter {
+  align-self: center;
+  justify-self: center;
+}
+
+/* Student Focus centers the sculpted AGY-100 PRO handheld cleanly */
+:root[data-focus-profile="student"] .sci-workbench-layout {
+  grid-template-columns: minmax(0, 424px);
+  justify-content: center;
+}
+
+:root[data-focus-profile="student"] .workbench-splitter,
+:root[data-focus-profile="student"] .sci-right-workbench {
+  display: none;
+}
+
+/* Mini mode: handheld fills the 436x790 Sci Pro Mini window cleanly with zero clipping */
+body.is-mini-mode .sci-workbench-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+body.is-mini-mode .workbench-splitter,
+body.is-mini-mode .sci-right-workbench {
+  display: none;
+}
+
+/* ========================================================================= */
+/* LEFT COLUMN: SCULPTED AGY-100 PRO PHYSICAL HANDHELD CHASSIS               */
+/* ========================================================================= */
 .sci-instrument-card {
   background: var(--hw-body-grad);
   border: 1px solid var(--hw-body-border);
-  border-radius: var(--radius-panel);
+  border-radius: 22px;
   box-shadow: var(--hw-body-shadow);
   color: var(--text-primary);
-  padding-block: 0.48rem;
-  padding-inline: 0.68rem;
+  padding-block: 0.44rem 0.54rem;
+  padding-inline: 0.64rem;
   margin-block-end: 0;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
 }
 
-:root[data-focus-profile="student"] .sci-instrument-card {
-  max-inline-size: 620px;
-  margin-inline: auto;
+.sci-instrument-card > .calc-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-block-size: 0;
 }
 
 .sci-chassis-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.45rem;
-  flex-wrap: wrap;
-  margin-block-end: 0.35rem;
-  padding-block-end: 0.28rem;
-  border-block-end: 1px solid var(--border-subtle);
+  gap: 0.4rem;
+  flex-wrap: nowrap;
+  margin-block-end: 0.24rem;
+  padding-inline: 0.14rem;
 }
 
 .sci-brand-plate {
-  display: inline-flex;
+  display: flex;
   align-items: baseline;
+  justify-content: space-between;
+  flex: 1 1 auto;
   gap: 0.5rem;
+  min-inline-size: 0;
   direction: ltr;
   unicode-bidi: isolate;
 }
 
 .sci-brand-make {
-  font-size: var(--text-xs);
+  font-size: 0.63rem;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.14em;
   color: var(--hw-brand-fg);
+  white-space: nowrap;
 }
 
 .sci-brand-model {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
   color: var(--hw-model-fg);
+  white-space: nowrap;
 }
 
 .sci-chassis-actions {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
-  flex-wrap: wrap;
+  gap: 0.24rem;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 
 .sci-quick-finish {
@@ -63,350 +123,1272 @@
 
 :root[data-theme="retro"] .sci-quick-finish {
   display: inline-flex;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--hw-ctrl-border);
+  background: var(--hw-lcd-bar-bg);
 }
 
-.sci-home-trigger[aria-pressed="true"] {
-  background: var(--accent-gold);
-  border-color: var(--accent-gold);
-  color: var(--text-on-accent);
+:root[data-theme="retro"] #card-scientific .sci-quick-finish .mode-btn {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--hw-brand-fg);
+  font-size: 0.58rem;
   font-weight: 700;
+  padding-block: 0.1rem;
+  padding-inline: 0.34rem;
+  min-block-size: 18px;
+}
+
+:root[data-theme="retro"] #card-scientific .sci-quick-finish .mode-btn.active {
+  background: var(--hw-lcd-bg);
+  color: var(--hw-lcd-fg);
 }
 
 .sci-single-col-grid {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.5rem;
-}
-
-.sci-bezel {
-  background: var(--bg-well);
-  border: 2px solid var(--hw-bezel-border);
-  border-radius: var(--radius-key);
-  box-shadow: var(--bevel-sunken);
-  min-inline-size: 0;
-  overflow: hidden;
-}
-
-.sci-hw-scope .sci-display-body {
-  padding: 0.32rem 0.6rem;
-}
-
-.sci-hw-scope .sci-controls {
-  padding: 0.22rem 0.45rem;
-}
-
-.sci-hw-scope .sci-softkey {
-  padding: 0.3rem 0.4rem;
-}
-
-.sci-hw-scope .sci-subpanel {
-  padding-block-start: 0.35rem;
-}
-
-.sci-hw-scope .sci-run-modes {
-  margin-block-end: 0.28rem;
-}
-
-.sci-hw-scope .calc-mem-bar {
-  margin-block-end: 0.26rem;
-}
-
-.sci-hw-scope .calc-mem-btn {
-  min-block-size: 1.5rem;
-  padding-block: 0.14rem;
-}
-
-.sci-hw-scope .sci-combinatorics {
-  margin-block-end: 0.22rem;
-}
-
-.sci-hw-scope .sci-combinatorics .calc-key {
-  min-block-size: 1.65rem;
-  padding-block: 0.12rem;
-  font-size: var(--text-xs);
-}
-
-.sci-hw-scope .sci-keypad {
-  gap: 0.18rem;
-}
-
-.sci-hw-scope .sci-keypad .calc-key {
-  min-block-size: 1.62rem;
-  padding-block: 0.08rem;
-  font-size: var(--text-xs);
-}
-
-.sci-hw-scope .sci-status {
-  padding: 0.2rem 0.5rem;
-}
-
-.sci-hw-scope .sci-dpad-cross {
-  grid-template-rows: minmax(22px, auto) minmax(26px, auto) minmax(22px, auto);
-  gap: 0.14rem;
-  padding: 0.14rem;
-}
-
-.sci-hw-scope .sci-dpad-btn {
-  min-block-size: 22px;
-}
-
-.sci-home-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.38rem;
-  margin-block-end: 0.55rem;
-  padding: 0.45rem;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-key);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.28rem;
 }
 
-.sci-home-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.18rem;
-  padding-block: 0.42rem;
-  padding-inline: 0.3rem;
-  min-block-size: 3.1rem;
-  background: var(--key3d-num-grad);
-  border: 1px solid var(--key3d-num-border);
-  border-radius: var(--radius-key);
-  color: var(--key3d-num-fg);
-  cursor: pointer;
-  box-shadow: var(--key3d-shadow);
-  transition: transform 60ms ease, border-color var(--transition), color var(--transition);
+/* ========================================================================= */
+/* GLOSSY BLACK BEZEL + ARCHIVAL WHITE NATURAL DISPLAY LCD (ArtCraft 02A/B)  */
+/* ========================================================================= */
+.sci-bezel {
+  background: var(--hw-bezel-grad);
+  border: 2px solid var(--hw-bezel-border);
+  border-radius: 15px;
+  box-shadow: var(--inst-display-shadow);
+  padding-block: 0.34rem 0.28rem;
+  padding-inline: 0.4rem;
+  min-inline-size: 0;
+  flex-shrink: 0;
+  overflow: hidden;
+  margin-block-end: 0.32rem;
 }
 
-.sci-home-tile:hover,
-.sci-home-tile:focus-visible {
-  border-color: var(--accent-gold);
-  color: var(--accent-gold);
-}
-
-.sci-home-tile:active {
-  transform: translateY(2px);
-}
-
-.sci-home-tile-glyph {
-  font-family: var(--font-mono);
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--accent-gold);
-}
-
-.sci-home-tile-label {
-  font-size: var(--text-xs);
-  color: var(--text-secondary);
-  text-align: center;
-}
 .sci-status {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.55rem;
-  border-block-end: 1px solid var(--border-default);
-  padding: 0.33rem 0.65rem;
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  line-height: 1.4;
+  flex-wrap: nowrap;
+  gap: 0.28rem;
+  background: var(--hw-lcd-bar-bg);
+  color: var(--hw-lcd-bar-fg);
+  border-start-start-radius: 9px;
+  border-start-end-radius: 9px;
+  padding-block: 0.22rem;
+  padding-inline: 0.38rem;
+  font-size: 0.62rem;
+  line-height: 1.2;
+  overflow: hidden;
 }
-.sci-status button {
-  color: var(--text-label);
-  background: var(--bg-well);
-  border: 1px solid var(--border-default);
-  font: inherit;
-  padding: 0.15rem 0.4rem;
-  cursor: pointer;
-}
-.sci-status button:hover {
-  color: var(--accent-gold);
-  border-color: var(--accent-gold-border);
-}
-.sci-status .mode-btn.active {
-  background: var(--accent-gold);
-  color: var(--text-on-accent);
-}
-.sci-status .mode-btn,
-.sci-run-modes .mode-btn {
-  transition: none;
-}
-#tool-scientific input::placeholder {
-  color: var(--text-muted);
-  opacity: 1;
-}
-.sci-status .sci-ans-badge {
-  margin-inline-start: auto;
-  overflow-wrap: anywhere;
-}
-.sci-display-body {
-  padding: 0.6rem 0.85rem;
-}
-.sci-controls {
-  border-block-start: 1px solid var(--border-default);
-  padding: 0.35rem 0.55rem;
-}
-.sci-control-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-}
-.sci-control-left,
-.sci-catalog-items {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-}
-.sci-dpad-cross {
-  display: grid;
-  grid-template-areas:
-    ". up ."
-    "left ok right"
-    ". down .";
-  grid-template-columns: minmax(36px, auto) minmax(42px, auto) minmax(36px, auto);
-  grid-template-rows: minmax(28px, auto) minmax(32px, auto) minmax(28px, auto);
-  gap: 0.18rem;
-  padding: 0.2rem;
-  background: var(--bg-well);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-key);
-  margin-inline-start: auto;
-  touch-action: manipulation;
-}
-.sci-dpad-btn {
+
+.sci-lcd-natural-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-inline-size: 36px;
-  min-block-size: 28px;
-  padding: 0.12rem 0.35rem;
-  border-radius: var(--radius-key);
-  background: var(--key3d-num-grad);
-  border: 1px solid var(--key3d-num-border);
-  color: var(--key3d-num-fg);
+  background: var(--hw-lcd-bg);
+  color: var(--hw-lcd-fg);
+  border-radius: 4px;
+  padding-block: 0.06rem;
+  padding-inline: 0.28rem;
+  font-size: 0.58rem;
+  font-weight: 800;
+  line-height: 1.15;
+  flex-shrink: 0;
+}
+
+#card-scientific .sci-status .mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  border: none;
+  border-radius: 4px;
+  overflow: hidden;
+  background: transparent;
+  box-shadow: none;
+}
+
+#card-scientific .sci-status button {
+  color: var(--hw-brand-fg);
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  font-size: 0.62rem;
+  font-weight: 600;
+  padding-block: 0.08rem;
+  padding-inline: 0.26rem;
+  min-block-size: 18px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#card-scientific .sci-status #sciDecimalMode,
+#card-scientific .sci-status #sciDomain {
+  color: var(--hw-lcd-bar-fg);
+}
+
+#card-scientific .sci-status button:hover {
+  color: var(--hw-model-fg);
+}
+
+#card-scientific .sci-status .mode-btn.active {
+  background: var(--hw-ctrl-grad);
+  color: var(--hw-lcd-bar-fg);
   font-weight: 700;
-  box-shadow: var(--key3d-shadow);
-  cursor: pointer;
 }
-.sci-dpad-btn:active {
-  transform: translateY(var(--key-travel-y));
-  box-shadow: var(--key3d-pressed-shadow);
+
+.sci-lcd-mode-group {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  flex-shrink: 0;
+  min-inline-size: 0;
 }
-.sci-dpad-up {
-  grid-area: up;
-  min-inline-size: 42px;
+
+.sci-lcd-mode-tag {
+  color: var(--hw-shift-border);
+  font-family: var(--font-ui);
+  font-size: 0.64rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-inline-size: 96px;
 }
-.sci-dpad-down {
-  grid-area: down;
-  min-inline-size: 42px;
+
+.sci-lcd-dot {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 999px;
+  background: var(--hw-shift-border);
+  flex-shrink: 0;
 }
-.sci-dpad-left {
-  grid-area: left;
-  min-block-size: 32px;
+
+/* Archival Bright White Natural LCD Screen */
+.sci-display-body {
+  background: var(--hw-lcd-bg);
+  color: var(--hw-lcd-fg);
+  padding-block: 0.38rem 0.26rem;
+  padding-inline: 0.56rem;
+  min-block-size: 122px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.22rem;
 }
-.sci-dpad-right {
-  grid-area: right;
-  min-block-size: 32px;
+
+.sci-display-body.is-home-open {
+  padding-block: 0.28rem;
+  padding-inline: 0.32rem;
+  justify-content: center;
 }
-.sci-dpad-ok {
-  grid-area: ok;
-  min-inline-size: 38px;
-  min-block-size: 32px;
-  background: var(--accent-gold);
-  border-color: var(--accent-gold);
-  color: var(--text-on-accent);
+
+.sci-display-body.is-home-open .sci-digits,
+.sci-display-body.is-home-open .sci-expr-row {
+  display: none;
 }
-@media (pointer: coarse) {
-  .sci-dpad-btn {
-    min-inline-size: 44px;
-    min-block-size: 44px;
-  }
-}
-.sci-controls .mode-btn {
-  font-size: var(--text-xs);
-  min-inline-size: 2em;
-}
-.sci-drawer:not([hidden]) {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
-  align-items: start;
-  gap: 0.4rem 0.8rem;
-  margin-block-start: 0.5rem;
-}
-.sci-drawer summary {
-  color: var(--text-label);
-  cursor: pointer;
-}
-.sci-catalog-items {
-  padding-block: 0.3rem;
-}
-.sci-display-body .sci-expr-row {
-  margin: 0.45rem 0 0;
-}
-.sci-bezel .calc-screen {
-  border: 0;
-  margin: 0;
-  padding: 0;
-}
+
 .sci-digits {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 1rem;
+  gap: 0.5rem;
+  min-block-size: 62px;
+  flex: 1 1 auto;
 }
+
+.sci-digits.is-stacked {
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 0.14rem;
+}
+
+.sci-digits.is-stacked .sci-natural {
+  flex: 0 0 auto;
+  font-size: 1.06rem;
+}
+
+.sci-digits.is-stacked .sci-math-answer {
+  flex: 0 0 auto;
+  inline-size: 100%;
+  text-align: end;
+}
+
 .sci-natural,
 .sci-math-answer {
   min-inline-size: 0;
   max-inline-size: 100%;
   overflow-x: auto;
   overflow-y: hidden;
-  padding-block: 0.35rem;
-  color: var(--text-primary);
-  font:
-    1.32rem/1.35 "Cambria Math",
-    Cambria,
-    Georgia,
-    serif;
+  scrollbar-width: none;
+  padding-block: 0.08rem;
+  color: var(--hw-lcd-fg);
+  font-family: "Cambria Math", Cambria, Georgia, serif;
+  font-size: 1.18rem;
+  line-height: 1.25;
   direction: ltr;
   text-align: start;
   unicode-bidi: isolate;
 }
+
+.sci-natural::-webkit-scrollbar,
+.sci-math-answer::-webkit-scrollbar {
+  display: none;
+}
+
 .sci-natural {
   flex: 1 1 45%;
 }
+
 .sci-math-answer {
   flex: 0 1 auto;
-  color: var(--accent-gold);
+  color: var(--hw-lcd-accent);
   text-align: end;
-  font-size: 1.48rem;
+  font-size: 1.38rem;
+  font-weight: 700;
 }
+
+#card-scientific .sci-bezel .calc-screen {
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 .sci-math-answer .calc-display-value {
   font-size: inherit;
-  color: var(--accent-gold);
+  color: var(--hw-lcd-accent);
+  font-weight: 700;
   word-break: normal;
   white-space: nowrap;
 }
+
+.sci-math-answer .calc-display-value.is-long {
+  font-size: 1.12rem;
+}
+
 .sci-math-answer .calc-display-value.is-xlong {
+  font-size: 0.96rem;
+}
+
+.sci-math-answer .calc-display-value.is-ultra {
+  font-size: 0.86rem;
+  letter-spacing: -0.02em;
+}
+
+.sci-bezel .calc-screen-error {
+  margin-block-start: 0.18rem;
+  font-family: var(--font-ui);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--accent-danger);
+  text-align: start;
+}
+
+/* Seamless Bottom LCD Input & FORMAT ⇔ Row (zero dark box chrome on white glass) */
+.sci-display-body .sci-expr-row {
+  display: flex;
+  align-items: center;
+  gap: 0.26rem;
+  margin: 0;
+  padding-block-start: 0.18rem;
+  border-block-start: 1px solid var(--graph-paper-grid-major);
+}
+
+#card-scientific .sci-display-body .sci-expr-input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: var(--hw-lcd-fg);
+  caret-color: var(--hw-lcd-accent);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding-block: 0.12rem;
+  padding-inline: 0.24rem;
+  min-block-size: 24px;
+  box-shadow: none;
+}
+
+#card-scientific .sci-display-body .sci-expr-input:focus {
+  border-color: var(--hw-lcd-accent);
+  outline: none;
+}
+
+.sci-display-body .sci-expr-input::placeholder {
+  color: var(--graph-paper-text);
+  opacity: 0.72;
+}
+
+#card-scientific .sci-lcd-eval-btn {
+  background: var(--graph-paper-grid-minor);
+  border: 1px solid var(--graph-paper-border);
+  border-radius: 5px;
+  color: var(--hw-lcd-fg);
+  box-shadow: none;
+  padding-block: 0.08rem;
+  padding-inline: 0.42rem;
+  min-block-size: 22px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+#card-scientific .sci-lcd-eval-btn:hover {
+  border-color: var(--hw-lcd-accent);
+  color: var(--hw-lcd-accent);
+}
+
+#card-scientific #sciExactToggle {
+  background: transparent;
+  border: 1px solid var(--graph-paper-border);
+  border-radius: 5px;
+  color: var(--graph-paper-text);
+  box-shadow: none;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding-block: 0.08rem;
+  padding-inline: 0.36rem;
+  min-block-size: 22px;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+#card-scientific #sciExactToggle:hover:not(:disabled) {
+  border-color: var(--hw-lcd-accent);
+  color: var(--hw-lcd-accent);
+}
+
+#card-scientific #sciExactToggle:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+#card-scientific #sciExactToggle[aria-pressed="true"] {
+  background: var(--hw-lcd-accent);
+  border-color: var(--hw-lcd-accent);
+  color: var(--hw-lcd-bg);
+}
+
+/* Dark Bottom LCD Cyclical Tab Strip (ArtCraft 02A white active pill) */
+.sci-softbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  background: var(--hw-lcd-bar-bg);
+  padding-block: 0.16rem;
+  padding-inline: 0.18rem;
+  border-end-start-radius: 9px;
+  border-end-end-radius: 9px;
+}
+
+.sci-softkey {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.14rem;
+  color: var(--hw-brand-fg);
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  font-size: 0.58rem;
+  font-weight: 600;
+  padding-block: 0.22rem;
+  padding-inline: 0.24rem;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sci-softkey > b {
+  display: none;
+}
+
+.sci-softkey[aria-selected="true"] {
+  background: var(--hw-lcd-bg);
+  color: var(--hw-lcd-fg);
+  font-weight: 700;
+}
+
+.sci-softkey:hover:not([aria-selected="true"]) {
+  color: var(--hw-lcd-bar-fg);
+}
+
+/* Engraved Hardware Subtitle inside Glossy Black Bezel (ArtCraft 02A/B) */
+.sci-bezel-caption {
+  text-align: center;
+  font-size: 0.54rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--hw-brand-fg);
+  padding-block-start: 0.24rem;
+  opacity: 0.78;
+  user-select: none;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* ========================================================================= */
+/* IN-LCD 3x4 COLORFUL 12-TILE HOME APP LAUNCHER (ArtCraft 02B)              */
+/* ========================================================================= */
+.sci-home-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.24rem;
+  background: var(--hw-lcd-bg);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+#card-scientific .sci-home-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12rem;
+  padding-block: 0.22rem 0.16rem;
+  padding-inline: 0.14rem;
+  min-block-size: 36px;
+  min-inline-size: 0;
+  background: var(--graph-paper-bg);
+  border: 1px solid var(--graph-paper-border);
+  border-radius: 7px;
+  color: var(--hw-lcd-fg);
+  box-shadow: none;
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition);
+}
+
+#card-scientific .sci-home-tile:hover {
+  border-color: var(--hw-home-tile-5);
+  background: var(--graph-paper-grid-minor);
+}
+
+#card-scientific .sci-home-tile.is-current {
+  border: 2px solid var(--hw-home-tile-5);
+  background: var(--graph-paper-grid-minor);
+  box-shadow: inset 0 0 0 1px var(--hw-home-tile-5);
+}
+
+.sci-home-num {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  inline-size: 13px;
+  block-size: 13px;
+  border-radius: 999px;
+  background: var(--hw-lcd-bar-bg);
+  color: var(--hw-lcd-bar-fg);
+  font-size: 0.5rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.sci-home-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 28px;
+  block-size: 16px;
+  padding-inline: 0.24rem;
+  border-radius: 4px;
+  color: var(--hw-home-tile-fg);
+  font-size: 0.56rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.sci-home-badge-1 { background: var(--hw-home-tile-1); }
+.sci-home-badge-2 { background: var(--hw-home-tile-2); }
+.sci-home-badge-3 { background: var(--hw-home-tile-3); }
+.sci-home-badge-4 { background: var(--hw-home-tile-4); }
+.sci-home-badge-5 { background: var(--hw-home-tile-5); }
+.sci-home-badge-6 { background: var(--hw-home-tile-6); }
+.sci-home-badge-7 { background: var(--hw-home-tile-7); }
+.sci-home-badge-8 { background: var(--hw-home-tile-8); }
+.sci-home-badge-9 { background: var(--hw-home-tile-9); }
+.sci-home-badge-10 { background: var(--hw-home-tile-10); }
+.sci-home-badge-11 { background: var(--hw-home-tile-11); }
+.sci-home-badge-12 { background: var(--hw-home-tile-12); }
+
+.sci-home-tile-label {
+  font-size: 0.54rem;
+  font-weight: 700;
+  color: var(--hw-lcd-fg);
+  line-height: 1.1;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-inline-size: 100%;
+}
+
+/* ========================================================================= */
+/* 3-ZONE PHYSICAL CONTROL DECK (BELOW BEZEL — ArtCraft 02A / 04B)           */
+/* ========================================================================= */
+.sci-controls {
+  padding-block: 0.08rem 0.34rem;
+  padding-inline: 0.06rem;
+  background: transparent;
+  flex-shrink: 0;
+}
+
+.sci-hw-control-deck {
+  display: grid;
+  grid-template-columns: minmax(0, 1.52fr) auto minmax(0, 0.96fr);
+  align-items: center;
+  gap: 0.42rem;
+}
+
+.sci-deck-left {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.24rem 0.28rem;
+  align-items: end;
+}
+
+.sci-deck-right {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  gap: 0.32rem;
+  align-items: start;
+}
+
+.sci-ctrl-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.sci-ctrl-leg {
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  min-block-size: 10px;
+  padding-inline-start: 3px;
+  white-space: nowrap;
+  user-select: none;
+}
+
+#card-scientific .sci-ctrl-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 27px;
+  padding-block: 0.14rem;
+  padding-inline: 0.2rem;
+  border-radius: 999px;
+  background: var(--hw-ctrl-grad);
+  border: 1px solid var(--hw-ctrl-border);
+  color: var(--hw-ctrl-fg);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  box-shadow: var(--hw-ctrl-shadow);
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: transform 60ms ease, box-shadow 60ms ease, border-color var(--transition), filter 80ms ease;
+}
+
+#card-scientific .sci-ctrl-pill:hover {
+  filter: brightness(1.1);
+  border-color: var(--hw-shift-border);
+}
+
+#card-scientific .sci-ctrl-pill:active,
+#card-scientific .sci-ctrl-pill.is-key-pressed {
+  transform: translateY(var(--key-travel-y));
+  box-shadow: var(--hw-key-pressed-shadow);
+}
+
+#card-scientific .sci-ctrl-pill.is-active,
+#card-scientific .sci-ctrl-pill[aria-pressed="true"],
+#card-scientific .sci-ctrl-pill[aria-expanded="true"] {
+  border-color: var(--hw-shift-border);
+  color: var(--hw-shift-border);
+}
+
+#card-scientific .sci-ctrl-pill .ico-accent-a,
+#card-scientific .sci-ctrl-pill .ico-accent-b {
+  stroke: currentColor;
+}
+
+/* Circular Recessed Matte-Black Sculpted D-Pad with Dark Graphite OK Pill */
+.sci-dpad-cross {
+  display: grid;
+  grid-template-areas:
+    ". up ."
+    "left ok right"
+    ". down .";
+  grid-template-columns: 26px 32px 26px;
+  grid-template-rows: 24px 30px 24px;
+  gap: 3px;
+  padding: 5px;
+  background: var(--hw-dpad-well);
+  border: 1px solid var(--hw-dpad-border);
+  border-radius: 999px;
+  box-shadow: var(--inst-display-shadow);
+  flex-shrink: 0;
+  touch-action: manipulation;
+}
+
+#card-scientific .sci-dpad-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--hw-ctrl-grad);
+  border: 1px solid var(--hw-ctrl-border);
+  color: var(--hw-ctrl-fg);
+  font-size: 0.56rem;
+  font-weight: 700;
+  box-shadow: var(--hw-ctrl-shadow);
+  cursor: pointer;
+  transition: transform 60ms ease, box-shadow 60ms ease, filter 80ms ease;
+}
+
+#card-scientific .sci-dpad-btn:hover {
+  filter: brightness(1.12);
+}
+
+#card-scientific .sci-dpad-btn:active {
+  transform: translateY(1px);
+  box-shadow: var(--hw-key-pressed-shadow);
+}
+
+.sci-dpad-up { grid-area: up; }
+.sci-dpad-down { grid-area: down; }
+.sci-dpad-left { grid-area: left; }
+.sci-dpad-right { grid-area: right; }
+
+#card-scientific .sci-dpad-ok {
+  grid-area: ok;
+  border-radius: 999px;
+  background: var(--hw-ctrl-grad);
+  border: 1px solid var(--hw-ctrl-border);
+  color: var(--hw-ctrl-fg);
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  box-shadow: var(--hw-ctrl-shadow);
+}
+
+/* Tall Vertical Page Up/Down Rocker (« / ») */
+.sci-page-rocker {
+  display: flex;
+  flex-direction: column;
+  margin-block-start: 11px;
+  inline-size: 36px;
+  block-size: 72px;
+  border-radius: 999px;
+  background: var(--hw-ctrl-grad);
+  border: 1px solid var(--hw-ctrl-border);
+  box-shadow: var(--hw-ctrl-shadow);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+#card-scientific .sci-rocker-half {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--hw-ctrl-fg);
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background var(--transition), color var(--transition);
+}
+
+#card-scientific .sci-rocker-half + .sci-rocker-half {
+  border-block-start: 1px solid var(--hw-dpad-well);
+}
+
+#card-scientific .sci-rocker-half:hover {
+  background: var(--hw-dpad-border);
+  color: var(--hw-shift-border);
+}
+
+#card-scientific .sci-rocker-half:active {
+  background: var(--hw-dpad-well);
+}
+
+/* Catalog / Tools / Setup Collapsible Hardware Drawer */
+.sci-drawer:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  align-items: start;
+  gap: 0.35rem 0.6rem;
+  margin-block-start: 0.42rem;
+  padding: 0.45rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+}
+
+.sci-drawer summary {
+  color: var(--text-label);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.sci-catalog-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding-block: 0.25rem;
+}
+
+/* ========================================================================= */
+/* VARIABLE / MEMORY / HANDOFF POPOVER (toggled by ←x VARIABLE key)          */
+/* ========================================================================= */
+.sci-var-popover {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.26rem;
+  padding: 0.42rem;
+  margin-block-end: 0.36rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+}
+
+.sci-var-meta {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding-block-end: 0.24rem;
+  border-block-end: 1px solid var(--border-subtle);
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.sci-var-meta .sci-ans-badge {
+  color: var(--hw-legend-shift);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#sciMemoryBadge {
+  color: var(--text-label);
+  flex-shrink: 0;
+}
+
+.sci-var-popover .sci-run-modes {
+  grid-column: 1 / -1;
+  margin-block-start: 0.16rem;
+  margin-block-end: 0;
+}
+
+/* Run-Kind Mode Strip (tucked cleanly into Solver pane on Desktop, Var Popover on Mini) */
+.sci-run-modes {
+  display: flex;
+  align-items: center;
+  gap: 0.34rem;
+  margin-block-end: 0.45rem;
+}
+
+.sci-run-modes .mode-btn {
+  flex: 1 1 0;
+  background: var(--titlebar-pill-bg);
+  border: 1px solid var(--titlebar-pill-border);
+  border-radius: var(--radius-chrome);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  padding-block: 0.28rem;
+  padding-inline: 0.55rem;
+  min-block-size: 28px;
+  cursor: pointer;
+  transition: border-color var(--transition), color var(--transition), background var(--transition);
+}
+
+.sci-run-modes .mode-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.sci-run-modes .mode-btn[aria-pressed="true"] {
+  background: var(--accent-gold-tint);
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+  font-weight: 700;
+}
+
+.sci-run-modes .sci-second-btn {
+  display: none;
+}
+
+/* ========================================================================= */
+/* PLUMP CONVEX 3D SATIN-SILVER PILL KEYPAD + DUAL LEGENDS (ArtCraft 02A/7)  */
+/* ========================================================================= */
+.sci-hw-keypad-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+}
+
+.sci-hw-mod-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.32rem;
+}
+
+.sci-hw-fn-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.24rem 0.26rem;
+}
+
+.sci-hw-digit-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.26rem 0.32rem;
+}
+
+.sci-key-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.sci-key-legends {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  min-block-size: 11px;
+  padding-inline: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  user-select: none;
+}
+
+.sci-hw-mod-row .sci-key-legends {
+  justify-content: flex-start;
+  padding-inline: 2px;
+  letter-spacing: 0.03em;
+}
+
+.sci-key-legends-center {
+  justify-content: center;
+}
+
+.sci-leg-s {
+  color: var(--hw-legend-shift);
+}
+
+.sci-leg-a {
+  color: var(--hw-legend-alpha);
+}
+
+.sci-off-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--hw-off-pill-bg);
+  color: var(--hw-off-pill-fg);
+  border-radius: 999px;
+  padding-block: 1px;
+  padding-inline: 6px;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+}
+
+.sci-key-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* Base Convex 3D Hardware Pill Keycap */
+#card-scientific .sci-hw-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  min-inline-size: 0;
+  border-radius: 999px;
+  font-family: var(--font-ui);
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  transition: transform 60ms ease, box-shadow 60ms ease, filter 80ms ease;
+}
+
+#card-scientific .sci-hw-key:hover {
+  filter: brightness(1.05);
+}
+
+#card-scientific .sci-hw-key:active,
+#card-scientific .sci-hw-key.is-key-pressed {
+  transform: translateY(var(--key-travel-y));
+  box-shadow: var(--hw-key-pressed-shadow);
+}
+
+/* Teal Sculpted SHIFT Capsule */
+#card-scientific .sci-hw-key-shift {
+  background: var(--hw-shift-grad);
+  border: 1px solid var(--hw-shift-border);
+  color: var(--hw-shift-fg);
+  font-size: 0.66rem;
+  min-block-size: 26px;
+  border-radius: 999px;
+  box-shadow: var(--hw-shift-shadow);
+}
+
+#card-scientific .sci-hw-key-shift.active {
+  outline: 2px solid var(--hw-shift-border);
+  outline-offset: 1px;
+}
+
+/* Amber Sculpted ALPHA Capsule */
+#card-scientific .sci-hw-key-alpha {
+  background: var(--hw-alpha-grad);
+  border: 1px solid var(--hw-alpha-border);
+  color: var(--hw-alpha-fg);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  min-block-size: 26px;
+  border-radius: 999px;
+  box-shadow: var(--hw-alpha-shadow);
+}
+
+#card-scientific .sci-hw-key-alpha.active {
+  outline: 2px solid var(--hw-alpha-border);
+  outline-offset: 1px;
+}
+
+/* Memory & Handoff Pills inside Variable Popover */
+#card-scientific .sci-hw-key-mem {
+  background: var(--hw-ctrl-grad);
+  border: 1px solid var(--hw-ctrl-border);
+  color: var(--hw-ctrl-fg);
+  font-size: 0.64rem;
+  min-block-size: 26px;
+  border-radius: 999px;
+  box-shadow: var(--hw-ctrl-shadow);
+}
+
+#card-scientific .sci-hw-key-mem:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+/* Satin-Silver Convex Scientific Function Pill Capsules */
+#card-scientific .sci-hw-key-fn {
+  background: var(--hw-sci-grad);
+  border: 1px solid var(--hw-sci-border);
+  color: var(--hw-sci-fg);
+  font-size: 0.7rem;
+  font-weight: 700;
+  min-block-size: 26px;
+  padding-block: 0.08rem;
+  padding-inline: 0.14rem;
+  border-radius: 999px;
+  box-shadow: var(--hw-key-shadow);
+}
+
+#card-scientific .sci-hw-key-fn.active {
+  outline: 2px solid var(--hw-shift-border);
+  outline-offset: 1px;
+}
+
+#card-scientific .sci-hw-key-fn .ico-accent-b {
+  stroke: currentColor;
+}
+
+#card-scientific .sci-hw-key-fn .ico-fill-b {
+  fill: currentColor;
+}
+
+/* Plump Convex 3D Satin-Silver Digit & Operator Capsules (Close-Up `7` Master) */
+#card-scientific .sci-hw-key-num,
+#card-scientific .sci-hw-key-op,
+#card-scientific .sci-hw-key-del,
+#card-scientific .sci-hw-key-ac {
+  background: var(--hw-digit-grad);
+  border: 1px solid var(--hw-digit-border);
+  color: var(--hw-digit-fg);
+  font-size: 0.98rem;
+  font-weight: 800;
+  min-block-size: 36px;
+  border-radius: 14px;
+  box-shadow: var(--hw-key-shadow);
+}
+
+#card-scientific .sci-hw-key-op {
   font-size: 1.04rem;
 }
-.sci-math-answer .calc-display-value.is-long {
-  font-size: 1.18rem;
+
+#card-scientific .sci-hw-key-exp,
+#card-scientific .sci-hw-key-fmt {
+  font-size: 0.78rem;
+  font-weight: 800;
 }
+
+#card-scientific .sci-hw-key-del,
+#card-scientific .sci-hw-key-ac {
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+#card-scientific .sci-hw-key-fmt:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Luminous Gold Convex 3D EXE Capsule */
+#card-scientific .sci-hw-key-exe {
+  background: var(--hw-exe-grad);
+  border: 1px solid var(--hw-exe-border);
+  color: var(--hw-exe-fg);
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  min-block-size: 36px;
+  border-radius: 14px;
+  box-shadow: var(--hw-exe-shadow);
+}
+
+/* ========================================================================= */
+/* RIGHT COLUMN: SYNCHRONIZED GRAPH & TABLE / SOLVER WORKBENCH (ArtCraft 02A)*/
+/* ========================================================================= */
+.sci-right-workbench {
+  background: var(--inst-chassis-grad);
+  border: 1px solid var(--inst-chassis-border);
+  border-radius: var(--radius-panel);
+  padding-block: 0.56rem;
+  padding-inline: 0.76rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.46rem;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.sci-wb-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+}
+
+.sci-wb-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  min-inline-size: 0;
+}
+
+.sci-wb-tab {
+  background: var(--titlebar-pill-bg);
+  border: 1px solid var(--titlebar-pill-border);
+  border-radius: var(--radius-chrome);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  padding-block: 0.34rem;
+  padding-inline: 0.84rem;
+  min-block-size: 31px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+.sci-wb-tab:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.sci-wb-tab.active {
+  background: var(--key3d-eq-grad);
+  border-color: var(--key3d-eq-border);
+  color: var(--key3d-eq-fg);
+  font-weight: 700;
+  box-shadow: var(--key3d-shadow-accent);
+}
+
+.sci-wb-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  flex-shrink: 0;
+}
+
+.sci-wb-action-pill {
+  background: var(--titlebar-pill-bg);
+  border: 1px solid var(--titlebar-pill-border);
+  border-radius: var(--radius-chrome);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  padding-block: 0.32rem;
+  padding-inline: 0.7rem;
+  min-block-size: 30px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+.sci-wb-action-pill:hover {
+  background: var(--titlebar-pill-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.sci-wb-action-gsolv {
+  background: var(--profile-chip-bg);
+  border-color: var(--profile-chip-border);
+  color: var(--profile-chip-text);
+}
+
+.sci-wb-action-pill.is-active,
+.sci-wb-action-pill[aria-expanded="true"] {
+  background: var(--accent-gold-tint);
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.sci-wb-stage {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.sci-wb-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: 0.5rem;
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+#sciWbSolverPane {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+}
+
+.sci-wb-pane.hidden {
+  display: none;
+}
+
+.sci-subpanel {
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+#sciPanelGraph:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+
+#sciPanelGraph:not([hidden]) > #card-graph-plot,
+#sciPanelGraph:not([hidden]) > #card-graph-plot > .calc-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.sci-bezel [hidden],
+.sci-subpanel[hidden],
+.sci-subpanel [hidden],
+.sci-wb-pane [hidden] {
+  display: none;
+}
+
+.sci-subpanel .graph-card,
+#sciWbTableHost .graph-card {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}
+
+.sci-subpanel .graph-card > .calc-card-header,
+#sciWbTableHost .graph-card > .calc-card-header {
+  display: none;
+}
+
+/* ========================================================================= */
+/* TEXTBOOK 2D MATH PRIMITIVES (Natural Display Engine)                      */
+/* ========================================================================= */
 .book-row {
   display: inline-block;
   white-space: pre;
 }
+
 .book-row sup {
   font-size: 0.7em;
   vertical-align: super;
 }
+
 .book-row sub {
   font-size: 0.7em;
   vertical-align: sub;
 }
+
 .book-fraction,
 .book-bounds {
   display: inline-grid;
@@ -416,42 +1398,54 @@
   line-height: 1.15;
   margin-inline: 0.12em;
 }
+
 .book-fraction > span {
-  padding: 0.05em 0.16em;
+  padding-block: 0.04em;
+  padding-inline: 0.16em;
 }
+
 .book-fraction > span:first-child {
   border-block-end: 1px solid currentColor;
 }
+
 .book-radicand {
   display: inline-block;
   border-block-start: 1px solid currentColor;
   padding-inline: 0.08em;
 }
+
 .book-bounds > span:first-child,
 .book-bounds > span:last-child {
   font-size: 0.55em;
 }
+
 .book-bounds > span:nth-child(2) {
   font-size: 1.4em;
 }
+
 .book-matrix {
   display: inline-table;
   border-inline: 2px solid currentColor;
   vertical-align: middle;
 }
+
 .book-matrix-row {
   display: table-row;
 }
+
 .book-matrix-row > span {
   display: table-cell;
-  padding: 0.1em 0.35em;
+  padding-block: 0.1em;
+  padding-inline: 0.35em;
   text-align: center;
 }
+
 .book-results {
   display: flex;
   flex-wrap: wrap;
   gap: 0.2em 0.8em;
 }
+
 .book-stats {
   display: grid;
   grid-template-columns: repeat(4, auto);
@@ -460,81 +1454,18 @@
   gap: 0.2em 0.6em;
   font: var(--text-base)/1.4 var(--font-mono);
 }
+
 .book-stats dt {
   color: var(--text-label);
 }
+
 .book-stats dd {
   margin: 0;
 }
-.sci-softbar {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 1px;
-  border-block-start: 1px solid var(--border-strong);
-  background: var(--border-default);
-}
-.sci-softkey {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.12rem 0.42rem;
-  color: var(--text-secondary);
-  background: var(--bg-surface);
-  border: 0;
-  border-block-end: 2px solid transparent;
-  font: var(--text-sm)/1.35 var(--font-mono);
-  padding: 0.52rem 0.5rem;
-  cursor: pointer;
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-.sci-softkey > b {
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-}
-.sci-softkey[aria-selected="true"] {
-  border-color: var(--accent-gold);
-  background: var(--bg-well);
-}
-.sci-softkey[aria-selected="true"],
-.sci-softkey[aria-selected="true"] > b {
-  color: var(--accent-gold);
-}
-.sci-softkey:hover {
-  color: var(--accent-green);
-}
-.sci-subpanel {
-  padding-block-start: 0.65rem;
-  min-inline-size: 0;
-}
-.sci-bezel [hidden],
-.sci-subpanel[hidden],
-.sci-subpanel [hidden] {
-  display: none;
-}
-.sci-subpanel .graph-card {
-  border: 0;
-  box-shadow: none;
-  padding: 0;
-  background: var(--bg-surface);
-}
-.sci-subpanel .graph-card > .calc-card-header {
-  display: none;
-}
-.sci-run-modes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin-block-end: 0.55rem;
-}
-.sci-run-modes .mode-btn[aria-pressed="true"] {
-  color: var(--accent-gold);
-  border-color: var(--accent-gold-border);
-}
-.sci-run-modes .sci-second-btn.active {
-  background: var(--accent-gold);
-  color: var(--text-on-accent);
-}
+
+/* ========================================================================= */
+/* SOLVER / EQUATION / MATRIX / STAT FORMS INSIDE RIGHT WORKBENCH            */
+/* ========================================================================= */
 .sci-fields,
 .sci-form-controls {
   display: flex;
@@ -542,106 +1473,213 @@
   gap: 0.65rem;
   margin-block-end: 0.75rem;
 }
+
 .sci-field {
   display: grid;
   gap: 0.25rem;
   min-inline-size: 0;
 }
+
 .sci-field > span,
 .sci-grid-field legend {
   color: var(--text-label);
   font-size: var(--text-sm);
 }
+
 .sci-workform input,
 .sci-workform select {
   font: inherit;
   color: var(--text-primary);
-  background: var(--bg-well);
-  border: 1px solid var(--border-input);
-  padding: 0.38rem 0.52rem;
+  background: var(--inst-input-bg);
+  border: 1px solid var(--inst-input-border);
+  border-radius: var(--radius-chrome);
+  padding-block: 0.38rem;
+  padding-inline: 0.55rem;
   min-inline-size: 0;
   max-inline-size: 100%;
   box-sizing: border-box;
 }
+
 .sci-fields > .sci-field {
   flex: 1 1 7rem;
 }
+
 .sci-form-controls > .sci-field {
   flex: 0 1 auto;
 }
+
 .sci-grid-field {
   border: 1px solid var(--border-default);
+  border-radius: var(--radius-chrome);
   margin: 0;
   padding: 0.5rem;
   min-inline-size: 0;
   flex: 0 1 18rem;
 }
+
 .sci-matrix-input {
   display: grid;
   gap: 0.3rem;
 }
+
 .sci-matrix-input-row {
   display: flex;
   gap: 0.3rem;
 }
+
 .sci-matrix-input-row > input {
   inline-size: 0;
   flex: 1 1 0;
   text-align: center;
 }
+
 .sci-workform .field-error:empty {
   display: none;
 }
-.sci-combinatorics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.32rem;
-  margin-block: 0.35rem;
+
+/* ========================================================================= */
+/* SCI PRO MINI COMPACT PROPORTIONS (436x790 — 100% VISIBLE, ZERO CLIPPING)  */
+/* ========================================================================= */
+body.is-mini-mode .sci-instrument-card {
+  padding-block: 0.38rem 0.46rem;
+  padding-inline: 0.54rem;
+  border-radius: 18px;
 }
-body.is-mini-mode .sci-status {
-  gap: 0.15rem 0.3rem;
+
+body.is-mini-mode .sci-bezel {
+  margin-block-end: 0.28rem;
+  padding-block: 0.28rem 0.24rem;
+  padding-inline: 0.36rem;
 }
-body.is-mini-mode .sci-status button {
-  padding: 0.1rem 0.25rem;
+
+body.is-mini-mode .sci-display-body {
+  min-block-size: 112px;
+  padding-block: 0.32rem 0.22rem;
+  padding-inline: 0.48rem;
 }
-body.is-mini-mode .sci-softkey {
-  padding: 0.22rem 0.3rem;
+
+body.is-mini-mode .sci-controls {
+  padding-block: 0.04rem 0.28rem;
 }
-body.is-mini-mode .sci-bezel .sci-expr-row {
-  margin-block-start: 0.12rem;
+
+body.is-mini-mode .sci-hw-keypad-wrap {
+  gap: 0.28rem;
 }
-body.is-mini-mode .sci-bezel .sci-expr-row .calc-btn {
-  inline-size: auto;
-  min-inline-size: 0;
+
+body.is-mini-mode #card-scientific .sci-hw-key-num,
+body.is-mini-mode #card-scientific .sci-hw-key-op,
+body.is-mini-mode #card-scientific .sci-hw-key-del,
+body.is-mini-mode #card-scientific .sci-hw-key-ac,
+body.is-mini-mode #card-scientific .sci-hw-key-exe {
+  min-block-size: 35px;
 }
-body.is-mini-mode .sci-run-modes,
-body.is-mini-mode .sci-combinatorics {
-  margin-block: 0.2rem;
+
+body.is-mini-mode #card-scientific .sci-hw-key-fn,
+body.is-mini-mode #card-scientific .sci-hw-key-shift,
+body.is-mini-mode #card-scientific .sci-hw-key-alpha,
+body.is-mini-mode #card-scientific .sci-hw-key-mem {
+  min-block-size: 25px;
 }
-body.is-mini-mode .sci-keypad .calc-key,
-body.is-mini-mode .sci-combinatorics .calc-key {
-  min-block-size: 1.8rem;
-  min-height: 1.8rem;
+
+/* ========================================================================= */
+/* RESPONSIVE TABLET & PHONE BREAKPOINTS (ZERO HORIZONTAL OVERFLOW AT 360px) */
+/* ========================================================================= */
+@media (max-width: 960px) {
+  .sci-workbench-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .workbench-splitter {
+    display: none;
+  }
+
+  .sci-right-workbench {
+    block-size: auto;
+    max-block-size: none;
+    overflow: visible;
+  }
+
+  .sci-wb-stage,
+  .sci-wb-pane {
+    overflow: visible;
+  }
+
+  .sci-wb-topbar {
+    flex-wrap: wrap;
+  }
 }
+
 @media (max-width: 680px) {
-  .sci-softbar {
+  body:not(.is-mini-mode) .sci-softbar {
+    display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .sci-softkey {
-    padding: 0.35rem 0.45rem;
-  }
+
   .sci-status {
-    gap: 0.15rem 0.35rem;
-    padding: 0.25rem 0.4rem;
+    flex-wrap: wrap;
   }
-  .sci-display-body {
-    padding: 0.4rem;
-  }
+
   .sci-digits {
     flex-wrap: wrap;
     gap: 0.1rem 0.4rem;
   }
+
   .sci-math-answer {
     margin-inline-start: auto;
+  }
+}
+
+@media (max-width: 440px) {
+  .sci-instrument-card {
+    padding-inline: 0.44rem;
+    border-radius: 18px;
+  }
+
+  .sci-hw-control-deck {
+    grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 0.92fr);
+    gap: 0.24rem;
+  }
+
+  .sci-deck-left {
+    gap: 0.16rem;
+  }
+
+  .sci-deck-right {
+    grid-template-columns: minmax(0, 1fr) 30px;
+    gap: 0.2rem;
+  }
+
+  .sci-page-rocker {
+    inline-size: 30px;
+    block-size: 66px;
+  }
+
+  .sci-dpad-cross {
+    grid-template-columns: 22px 26px 22px;
+    grid-template-rows: 22px 26px 22px;
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .sci-hw-fn-grid {
+    gap: 0.18rem 0.16rem;
+  }
+
+  .sci-hw-mod-row,
+  .sci-hw-digit-grid {
+    gap: 0.22rem 0.18rem;
+  }
+
+  #card-scientific .sci-hw-key-fn {
+    font-size: 0.62rem;
+    padding-inline: 0.06rem;
+  }
+}
+
+@media (pointer: coarse) and (min-width: 441px) {
+  #card-scientific .sci-dpad-btn {
+    min-inline-size: 32px;
+    min-block-size: 30px;
   }
 }

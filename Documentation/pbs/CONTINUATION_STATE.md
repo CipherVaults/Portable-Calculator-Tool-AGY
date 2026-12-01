@@ -1,7 +1,7 @@
 # Continuation State — Portable Calculator Tool (Antigravity Edition)
 
 **Last updated:** 2026-12-01
-**Active handoff** · Stage 1 of the **v2.0.0 Iteration 3 UX/UI Overhaul** (Milestones M1–M7) is complete, verified locally on both Served PWA / Single-File HTML and the real compiled Windows release `.exe`, security-audited by Claude CLI (5/5 PASS, zero blockers), and pushed on branch `dev`. Ready for owner review and PR promotion to `main` + `v2.0.0` release tag when approved.
+**Active handoff** · Stage 1 (Milestones M1–M7) and the **ArtCraft v2.0 10/10 Visual Fidelity Elevation** of the **v2.0.0 Iteration 3 UX/UI Overhaul** are complete, verified across all 11 automated gates + 20/20 visual renders (15 native Windows release `.exe` `PrintWindow` scenes + 5 extra visual QA scenes), and pushed on branch `dev`. Ready for owner review and PR promotion to `main` + `v2.0.0` release tag when approved.
 
 1. **Done (M1–M6):**
    - Preserved M8 (`v2.0.0`) accessibility baseline (`Ctrl+K`, 100–150% text scale, 7:1 AAA high contrast) as commit `7325b45`.
@@ -11,10 +11,16 @@
    - Eliminated all remaining `LIVE FORMULA` panels across Programmer, Units, Date/DCT, and Percentage/PCT (zero left app-wide); built single-active-mode zero-scroll pill strips for PCT (`8 modes` + Visual Ratio Bar + Quick `%` Chips) and DCT (`6 modes` + finger-friendly calendar), promoted All-Units Matrix & 64-Bit Toggle Matrix (`5d855a1`).
    - Built bilingual offline interactive HTML User Manual (`web/manual/index.html`, theme-synced + EN LTR / AR RTL, wired to `?`/`F1`, `Ctrl+K`, and Tauri `open_manual_window`) and generated deterministic printable PDF manual (`docs/Portable_Calculator_Tool_User_Manual.pdf`, 201 KB) (`1a357b6`).
 2. **Done (M7):**
-   - Verified ALL gates (`cargo test --workspace`, `build-web.mjs`, `check-web.mjs` 35 JS + 9 CSS clean, `check-i18n.mjs` 12 locales / 612 shared keys, `check-unsafe.mjs`, `check-unicode.mjs`, `check-versions.mjs`, `browser-boot.mjs`).
+   - Verified ALL gates (`cargo test --workspace`, `build-web.mjs`, `check-web.mjs` 35 JS + 9 CSS clean, `check-i18n.mjs` 12 locales / 612 shared keys, `check-unsafe.mjs`, `check-unicode.mjs`, `check-versions.mjs`, `browser-boot.mjs`) (`2484ce3`).
    - Built real Windows release `.exe` (`target\release\portable-calculator-tool.exe`) and passed all 15 native Windows `.exe` Visual QA scenes (`desktop-visual-qa.ps1` + `SMOKE_TEST_OK`) plus 14 CDP multi-theme/multi-locale QA captures in `F:\AGY Working Scratch\qa_v2\`; visually inspected renders and fixed SVG icon token styling, Retro Scientific Pro hardware scope, `--view=graphing` Focus Profile handling, and single-row frameless titlebar wrapping.
    - Completed targeted Claude CLI read-only Security & Hygiene Audit (`F:\AGY Working Scratch\qa_v2\claude_security_audit.txt`): **5/5 PASS, zero blockers** (2 low-severity hardening notes recorded for future follow-up).
-3. **Next owner step:** Review `dev`, open PR `dev` → `main` when ready to cut the `v2.0.0` release, or begin Stage 2 (Android/Capacitor packaging & optional LOW-1/LOW-2 hardening).
+3. **Done (ArtCraft v2.0 10/10 Visual Fidelity Elevation):**
+   - Elevated frameless desktop chrome & containment: seamless borderless Windows 11-style `— □ ✕` captions (physically top-right in both LTR and Arabic RTL), airy uncrowded titlebar, zero outer desktop vertical scrollbar (`100dvh` containment at `>= 1024px` preserving `130%`/`150%` AAA scale and `< 1024px` scroll), and vertical 3-dot splitter.
+   - Made Dual Dynamic Minis unpinned by default (`always_on_top: false`), added seamless `— □ ✕` controls, and sized Basic Mini (`380×590 ↔ 610×590`) and Scientific Pro Mini (`436×790`) so 100% of every row and control fits cleanly with zero clipping.
+   - Rebuilt flagship `AGY-100 PRO` physical handheld (ArtCraft 02A/02B/04B/07B) with plump convex 3D satin-silver capsule keycaps, teal/amber printed dual legends above every keycap, dark graphite 3-zone control deck + circular matte-black D-pad (`OK` dark pill) + vertical `« / »` rocker, pure archival white LCD (`NATURAL DISPLAY · 34-DIGIT RUST CORE`), colorful 3×4 12-app in-LCD `HOME` grid, and Retro `.sci-hw-scope` LCD transparency fix.
+   - Elevated Archival White high-DPI Graph Workbench (`G-Solv ▾`, `Trace`, `View Window ▾`, floating glass legend, floating dark `G-SOLV` pill, translucent shaded integral, side-by-side `FUNCTIONS` + scrollbar-free `VALUE TABLE`) and all workspace instruments: ArtCraft 03A Standard (crisp white glyphs, full height fill, ghost memory bar), 05A PCT, 05B DCT, 06A Units, 06B 64-Bit Programmer, sleek 02B/03A/04B Right History Dock cards, and 04A Settings modal (4 tall Focus Profile cards, 2×3 emerald pill toggle switches, zero vertical scroll at `1280×800`).
+   - Verified all 11 automated gates (`build-web.mjs`, `check-web.mjs` 35 JS + 9 CSS / 291 AA + 306 AAA, `check-i18n.mjs`, `check-unicode.mjs`, `check-unsafe.mjs`, `check-versions.mjs`, `cargo test --workspace`, `browser-boot.mjs`, `scientific-ui-qa.mjs`, `cargo build --release --locked`, `desktop-visual-qa.ps1` 15/15 `.exe` scenes + `SMOKE_TEST_OK`, `ORPHAN_PROCESS_COUNT=0`) + 5/5 extra visual QA scenes in `F:\AGY Working Scratch\qa_v2\`.
+4. **Next owner step:** Review `dev`, open PR `dev` → `main` when ready to cut the `v2.0.0` release, or begin Stage 2 (Android/Capacitor packaging & optional LOW-1/LOW-2 hardening).
 
 ## Do Not Repeat (Inherited & Local Guardrails)
 

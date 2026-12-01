@@ -6,6 +6,7 @@
 import { engineCall } from "../engine.js";
 import { byId, copyToClipboard, el } from "../dom.js";
 import { localizeDigits, normalizeAsciiDigits, t } from "../i18n.js";
+import { mountIcon } from "../icons.js";
 import { textbookExpression, textbookDecimal, textbookMixed } from "./textbook.js";
 import { mountScienceForm } from "./scientific-panels.js";
 import { mountCasioControls } from "./casio-controls.js";
@@ -31,15 +32,20 @@ export function initScientificTool({
   recordHistory,
   isToolActive,
   onSelectSciFinish,
+  onOpenHistoryDock,
   handoffToPercent,
   handoffToStandard,
   onSubmodeChanged,
   moveGraphCursor,
   surface = "main",
 }) {
+  const isDesktopWorkbench = surface !== "mini";
   let state = sciDefaultState();
   let secondMode = false;
   let homeGridOpen = false;
+  let varPopoverOpen = false;
+  let tableMountedInGraph = false;
+  let wbTab = "graph";
   let busyChain = Promise.resolve();
   const keyFlashTimers = new Map();
 
@@ -51,9 +57,22 @@ export function initScientificTool({
   const evalBtn = byId("sciEvalBtn");
   const copyBtn = byId("sciCopyBtn");
   const secondBtn = byId("sciSecondBtn");
-  const homeBtn = byId("sciHomeBtn");
+  const shiftMirrorBtn = byId("sciShiftMirrorBtn");
+  const alphaBtn = byId("sciAlphaBtn");
+  const varBtn = byId("sciVarBtn");
+  const varPopover = byId("sciVarPopover");
   const toPercentBtn = byId("sciToPercentBtn");
   const toStdBtn = byId("sciToStdBtn");
+  const wbLayout = byId("sciWorkbenchLayout");
+  const wbGraphPane = byId("sciWbGraphPane");
+  const wbSolverPane = byId("sciWbSolverPane");
+  const wbTabGraphBtn = byId("sciWbTabGraph");
+  const wbTabSolverBtn = byId("sciWbTabSolver");
+  const wbTabHistoryBtn = byId("sciWbTabHistory");
+  const wbActionsEl = wbLayout?.querySelector(".sci-wb-actions");
+  const wbGSolvBtn = byId("sciWbGSolvBtn");
+  const wbTraceBtn = byId("sciWbTraceBtn");
+  const wbWindowBtn = byId("sciWbWindowBtn");
 
   function flashSciKeycap(selector) {
     const btn = document.querySelector("#tool-scientific " + selector);
@@ -110,16 +129,18 @@ export function initScientificTool({
   });
   const formatBtn = el("button", { type: "button", id: "sciDecimalMode", text: decimalMode });
   const domainBtn = el("button", { type: "button", id: "sciDomain", text: "REAL" });
-  const modeTag = el("span", { className: "num-ltr", text: "F-MODE 1" });
+  const modeTag = el("span", { className: "sci-lcd-mode-tag num-ltr", text: "Calculate" });
   const memoryBadge = el("span", { id: "sciMemoryBadge", className: "num-ltr", text: "M(0)" });
   const exactBtn = el("button", {
     id: "sciExactToggle",
     type: "button",
-    className: "mode-btn",
-    text: "S⇔D",
+    className: "sci-lcd-format-btn",
+    text: "FORMAT ⇔",
     attrs: { "aria-pressed": "false" },
   });
-  const body = byId("card-scientific").querySelector(".calc-card-body");
+  const cardEl = byId("card-scientific");
+  const chassisHeader = cardEl.querySelector(".sci-chassis-header");
+  const body = cardEl.querySelector(".calc-card-body");
   const runGrid = body.querySelector(".calc-grid");
   const topBar = runGrid.querySelector(".sci-topbar");
   const angleButtons = topBar.querySelector(".mode-toggle");
@@ -131,9 +152,39 @@ export function initScientificTool({
     className: "sci-softbar",
     attrs: { role: "tablist", "aria-label": t("tool.scientific") },
   });
+  let displayBody = null;
+  let homeGrid = null;
+  const homeTileEntries = [];
   const titleCase = (name) => name[0].toUpperCase() + name.slice(1);
   function activeKind() {
     return mode === "run" ? runKind : mode;
+  }
+  function panelHostFor(m) {
+    if (m === "run") return runHosts.get(runKind);
+    if (m === "table" && tableMountedInGraph) return byId("card-graph-table");
+    return panels.get(m);
+  }
+  function syncHomeGridHighlight() {
+    for (const { tile, app } of homeTileEntries) {
+      const current = Boolean(app.isActive());
+      tile.classList.toggle("is-current", current);
+      tile.setAttribute("aria-current", current ? "true" : "false");
+    }
+  }
+  function setHomeOpen(nextOpen) {
+    homeGridOpen = Boolean(nextOpen);
+    homeGrid?.classList.toggle("hidden", !homeGridOpen);
+    displayBody?.classList.toggle("is-home-open", homeGridOpen);
+    controls?.homeBtn?.setAttribute("aria-pressed", String(homeGridOpen));
+    controls?.homeBtn?.classList.toggle("is-active", homeGridOpen);
+    modeTag.textContent = homeGridOpen ? t("sci.home") : t("sci." + mode);
+    if (homeGridOpen) syncHomeGridHighlight();
+  }
+  function setVarPopoverOpen(nextOpen) {
+    varPopoverOpen = Boolean(nextOpen);
+    varPopover?.classList.toggle("hidden", !varPopoverOpen);
+    varBtn?.setAttribute("aria-expanded", String(varPopoverOpen));
+    varBtn?.classList.toggle("active", varPopoverOpen);
   }
   function settings() {
     const graphAngle = (mode === "graph" || mode === "table") &&
@@ -170,7 +221,10 @@ export function initScientificTool({
     natural.replaceChildren(textbookExpression(expr));
     natural.setAttribute("aria-label", expr);
     advancedDisplay.replaceChildren();
-    if (kind !== "real") controls?.sync(settings(), false);
+    if (kind !== "real") {
+      displayEl?.closest(".sci-digits")?.classList.remove("is-stacked");
+      controls?.sync(settings(), false);
+    }
   }
   function showRunResult() {
     if (state.expression) updatePreview("real", state.expression);
@@ -191,8 +245,32 @@ export function initScientificTool({
     }
     const shown = state.error ? state.display : decimal(state.display || "0");
     displayEl.textContent = localizeDigits(shown);
+    renderDisplaySizeClass(shown, exactShown);
     controls?.sync(settings(), state.justEvaluated && !state.error);
   }
+  function syncWorkbenchTab(nextTab) {
+    if (!isDesktopWorkbench || !wbLayout) return;
+    if (nextTab === "history") {
+      onOpenHistoryDock?.();
+      return;
+    }
+    wbTab = nextTab === "solver" ? "solver" : "graph";
+    wbLayout.dataset.wbTab = wbTab;
+    const isGraph = wbTab === "graph";
+    const isSolver = wbTab === "solver";
+    wbTabGraphBtn?.classList.toggle("active", isGraph);
+    wbTabGraphBtn?.setAttribute("aria-selected", String(isGraph));
+    wbTabSolverBtn?.classList.toggle("active", isSolver);
+    wbTabSolverBtn?.setAttribute("aria-selected", String(isSolver));
+    wbGraphPane?.classList.toggle("hidden", isSolver);
+    wbSolverPane?.classList.toggle("hidden", !isSolver);
+    wbActionsEl?.classList.toggle("hidden", isSolver);
+    const graphPanel = panels.get("graph");
+    const tablePanel = panels.get("table");
+    if (graphPanel) graphPanel.hidden = isSolver;
+    if (tablePanel) tablePanel.hidden = tableMountedInGraph ? true : isSolver || mode !== "table";
+  }
+
   function refreshMode() {
     const real = activeKind() === "real";
     screen.hidden = !real;
@@ -202,16 +280,39 @@ export function initScientificTool({
     formatBtn.disabled = !real;
     formatBtn.setAttribute("aria-label", t("sci.decimalMode") + " · " + decimalMode);
     exactBtn.title = t("sci.exactToggle");
-    modeTag.textContent = "F-MODE " + (modes.indexOf(mode) + 1);
+    modeTag.textContent = homeGridOpen ? t("sci.home") : t("sci." + mode);
+    const alphaActive = mode === "run" && runKind !== "real";
+    alphaBtn?.classList.toggle("active", alphaActive);
+    alphaBtn?.setAttribute("aria-pressed", String(alphaActive));
     for (const [name, tab] of tabs) {
       const selected = name === mode;
       tab.setAttribute("aria-selected", String(selected));
       tab.tabIndex = selected ? 0 : -1;
-      panels.get(name).hidden = !selected;
+      if (isDesktopWorkbench) {
+        if (name === "run" || name === "graph") {
+          panels.get(name).hidden = false;
+        } else if (name === "table") {
+          panels.get(name).hidden = tableMountedInGraph ? true : mode !== "table";
+        } else {
+          panels.get(name).hidden = !selected;
+        }
+      } else {
+        panels.get(name).hidden = !selected;
+      }
     }
     for (const [name, host] of runHosts) {
-      host.hidden = name !== runKind;
+      if (isDesktopWorkbench && name === "real") {
+        host.hidden = false;
+      } else {
+        host.hidden = mode !== "run" || name !== runKind;
+      }
       runSelectors.get(name).setAttribute("aria-pressed", String(name === runKind));
+    }
+    if (isDesktopWorkbench) {
+      const solverActive =
+        ["equation", "matrix", "stat"].includes(mode) ||
+        (mode === "run" && (runKind === "calculus" || runKind === "complex"));
+      syncWorkbenchTab(solverActive ? "solver" : "graph");
     }
     if (real) showRunResult();
     else if (mode === "graph" || mode === "table") {
@@ -219,11 +320,13 @@ export function initScientificTool({
       updatePreview(mode, curve || "x");
     } else forms.get(activeKind())?.show();
     syncAngleButtons();
+    syncHomeGridHighlight();
     controls?.sync(settings(), real ? state.justEvaluated && !state.error : forms.get(activeKind())?.hasResult());
   }
   function setMode(next) {
     if (!modes.includes(next)) return;
     controls?.close();
+    if (homeGridOpen) setHomeOpen(false);
     mode = next;
     refreshMode();
     onSubmodeChanged?.(next);
@@ -236,54 +339,186 @@ export function initScientificTool({
     setMode("run");
   }
   function initWorkbench() {
+    mountIcon(byId("sciShiftKeyIcon"), "shiftArrow", 15);
+    mountIcon(byId("sciCatalogKeyIcon"), "book", 15);
+    mountIcon(byId("sciToolsKeyIcon"), "tools", 15);
+
+    const naturalBadge = el("span", {
+      className: "sci-lcd-natural-badge num-ltr",
+      text: "√π",
+      attrs: { "aria-hidden": "true" },
+    });
+    const statusDot = el("span", { className: "sci-lcd-dot", attrs: { "aria-hidden": "true" } });
+    const modeGroup = el("span", { className: "sci-lcd-mode-group" }, [modeTag, statusDot]);
     const status = el("div", { className: "sci-status" }, [
+      naturalBadge,
       angleButtons,
       formatBtn,
       domainBtn,
-      modeTag,
-      ansBadgeEl,
-      memoryBadge,
+      modeGroup,
     ]);
-    const displayBody = el("div", { className: "sci-display-body" });
-    const homeGrid = el("div", {
+    if (varPopover) {
+      const varMeta = el("div", { className: "sci-var-meta" }, [ansBadgeEl, memoryBadge]);
+      varPopover.prepend(varMeta);
+    }
+    displayBody = el("div", { className: "sci-display-body" });
+    homeGrid = el("div", {
       id: "sciHomeGrid",
       className: "sci-home-grid hidden",
       attrs: { role: "region", "aria-label": "Scientific Apps" },
     });
     const homeApps = [
-      { id: "run", kind: "real", glyph: "∑", key: "sci.run" },
-      { id: "graph", glyph: "∿", key: "sci.graph" },
-      { id: "table", glyph: "⊞", key: "sci.table" },
-      { id: "equation", glyph: "x=", key: "sci.equation" },
-      { id: "matrix", glyph: "[M]", key: "sci.matrix" },
-      { id: "stat", glyph: "📊", key: "sci.stat" },
-      { id: "run", kind: "calculus", glyph: "∫dx", key: "sci.calculus" },
-      { id: "run", kind: "complex", glyph: "a+bi", key: "sci.complex" },
+      {
+        num: "1",
+        badge: 1,
+        glyph: "×÷",
+        label: "Calculate",
+        isActive: () => mode === "run" && runKind === "real",
+        run: () => setRunKind("real"),
+      },
+      {
+        num: "2",
+        badge: 2,
+        glyph: "▁▃▆",
+        label: "Statistics",
+        isActive: () => mode === "stat" && (byId("sci-stat-action")?.value || "summary") === "summary",
+        run: () => {
+          setMode("stat");
+          const sel = byId("sci-stat-action");
+          if (sel && sel.value !== "summary") {
+            sel.value = "summary";
+            sel.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        },
+      },
+      {
+        num: "3",
+        badge: 3,
+        glyph: "∿",
+        key: "sci.distribution",
+        isActive: () => mode === "stat" && (byId("sci-stat-action")?.value || "summary") !== "summary",
+        run: () => {
+          setMode("stat");
+          const sel = byId("sci-stat-action");
+          if (sel && sel.value === "summary") {
+            sel.value = "normalCdf";
+            sel.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        },
+      },
+      {
+        num: "4",
+        badge: 4,
+        glyph: "∫dx",
+        key: "sci.calculus",
+        isActive: () => mode === "run" && runKind === "calculus",
+        run: () => setRunKind("calculus"),
+      },
+      {
+        num: "5",
+        badge: 5,
+        glyph: "f(x)",
+        label: "Graph&Table",
+        isActive: () => mode === "graph",
+        run: () => setMode("graph"),
+      },
+      {
+        num: "6",
+        badge: 6,
+        glyph: "x|y",
+        key: "sci.table",
+        isActive: () => mode === "table",
+        run: () => {
+          setMode("table");
+          if (isDesktopWorkbench) {
+            syncWorkbenchTab("graph");
+            byId("graphTableStart")?.focus();
+          }
+        },
+      },
+      {
+        num: "7",
+        badge: 7,
+        glyph: "a+bi",
+        key: "sci.complex",
+        isActive: () => mode === "run" && runKind === "complex",
+        run: () => setRunKind("complex"),
+      },
+      {
+        num: "8",
+        badge: 8,
+        glyph: "x²=",
+        key: "sci.equation",
+        isActive: () => mode === "equation",
+        run: () => setMode("equation"),
+      },
+      {
+        num: "9",
+        badge: 9,
+        glyph: "[M]",
+        label: "Matrix",
+        isActive: () => mode === "matrix",
+        run: () => setMode("matrix"),
+      },
+      {
+        num: "A",
+        badge: 10,
+        glyph: "±=",
+        key: "tool.standard",
+        isActive: () => false,
+        run: () => byId(isDesktopWorkbench ? "tabStandardBtn" : "miniTabStandardBtn")?.click(),
+      },
+      {
+        num: "B",
+        badge: 11,
+        glyph: "m⇄",
+        key: "tool.units",
+        isActive: () => false,
+        run: () => {
+          if (isDesktopWorkbench) byId("tabUnitsBtn")?.click();
+        },
+      },
+      {
+        num: "C",
+        badge: 12,
+        glyph: "0xF",
+        label: "Base-N",
+        isActive: () => false,
+        run: () => {
+          if (isDesktopWorkbench) byId("tabProgrammerBtn")?.click();
+        },
+      },
     ];
     for (const app of homeApps) {
+      const labelEl = app.key
+        ? el("span", { className: "sci-home-tile-label", text: t(app.key), dataset: { i18n: app.key } })
+        : el("span", { className: "sci-home-tile-label", text: app.label });
       const tile = el("button", { type: "button", className: "sci-home-tile" }, [
-        el("span", { className: "sci-home-tile-glyph num-ltr", text: app.glyph }),
-        el("span", { className: "sci-home-tile-label", text: t(app.key), dataset: { i18n: app.key } }),
+        el("span", { className: "sci-home-num num-ltr", text: app.num, attrs: { "aria-hidden": "true" } }),
+        el("span", {
+          className: "sci-home-badge sci-home-badge-" + app.badge + " num-ltr",
+          text: app.glyph,
+          attrs: { "aria-hidden": "true" },
+        }),
+        labelEl,
       ]);
       tile.addEventListener("click", () => {
-        homeGridOpen = false;
-        homeGrid.classList.add("hidden");
-        homeBtn?.setAttribute("aria-pressed", "false");
-        if (app.kind) setRunKind(app.kind);
-        else setMode(app.id);
+        setHomeOpen(false);
+        app.run();
       });
       homeGrid.append(tile);
+      homeTileEntries.push({ tile, app });
     }
-    homeBtn?.addEventListener("click", () => {
-      homeGridOpen = !homeGridOpen;
-      homeGrid.classList.toggle("hidden", !homeGridOpen);
-      homeBtn.setAttribute("aria-pressed", String(homeGridOpen));
-    });
     const answer = el("div", { className: "sci-math-answer" }, [screen, advancedDisplay]);
     displayEl.after(exactDisplay);
     exprRow.append(exactBtn);
     displayBody.append(homeGrid, el("div", { className: "sci-digits" }, [natural, answer]), exprRow);
-    bezel.append(status, displayBody, softbar);
+    const bezelCaption = el("div", {
+      className: "sci-bezel-caption",
+      text: "NATURAL DISPLAY · 34-DIGIT RUST CORE",
+    });
+    if (chassisHeader) bezel.append(chassisHeader);
+    bezel.append(status, displayBody, softbar, bezelCaption);
     body.prepend(bezel);
     for (const [idx, name] of modes.entries()) {
       const key = "sci." + name;
@@ -299,7 +534,13 @@ export function initScientificTool({
         [el("b", { text: "F" + (idx + 1) }), el("span", { text: t(key), dataset: { i18n: key } })],
       );
       tabs.set(name, tab);
-      tab.addEventListener("click", () => setMode(name));
+      tab.addEventListener("click", () => {
+        setMode(name);
+        if (isDesktopWorkbench && name === "table") {
+          syncWorkbenchTab("graph");
+          byId("graphTableStart")?.focus();
+        }
+      });
       tab.addEventListener("focus", () => { cursorOnTabs = true; });
       tab.addEventListener("keydown", (ev) => {
         const step = document.documentElement.dir === "rtl" ? -1 : 1;
@@ -318,11 +559,23 @@ export function initScientificTool({
         attrs: { role: "tabpanel", "aria-labelledby": tab.id },
       });
       panels.set(name, panel);
-      body.append(panel);
+      if (isDesktopWorkbench && (name === "graph" || name === "table") && wbGraphPane) {
+        wbGraphPane.append(panel);
+      } else if (isDesktopWorkbench && ["equation", "matrix", "stat"].includes(name) && wbSolverPane) {
+        wbSolverPane.append(panel);
+      } else {
+        body.append(panel);
+      }
     }
-    const kindBar = el("div", { className: "sci-run-modes" });
+    const kindBar = el("div", { id: "sciRunKindBar", className: "sci-run-modes" });
     const runPanel = panels.get("run");
-    runPanel.append(kindBar);
+    if (isDesktopWorkbench && wbSolverPane) {
+      wbSolverPane.prepend(kindBar);
+    } else if (varPopover) {
+      varPopover.append(kindBar);
+    } else {
+      runPanel.append(kindBar);
+    }
     for (const [name, key] of [
       ["real", "tool.scientific"],
       ["calculus", "sci.calculus"],
@@ -338,26 +591,73 @@ export function initScientificTool({
       kindBar.append(btn);
       runSelectors.set(name, btn);
       const host = el("div", { id: "sciRun" + titleCase(name) });
-      runPanel.append(host);
+      if (isDesktopWorkbench && name !== "real" && wbSolverPane) {
+        wbSolverPane.append(host);
+      } else {
+        runPanel.append(host);
+      }
       runHosts.set(name, host);
     }
     runHosts.get("real").append(runGrid);
     kindBar.append(secondBtn);
     topBar.remove();
-    const extras = el("div", { className: "sci-combinatorics" });
-    for (const [name, label] of [
-      ["npr", "nPr"],
-      ["ncr", "nCr"],
-      ["gcd", "GCD"],
-      ["lcm", "LCM"],
-    ]) {
-      const key = el("button", { type: "button", className: "calc-key calc-key-fn", text: label });
-      key.addEventListener("click", () => editKey({ type: "insert", text: name + "(" }));
-      extras.append(key);
+    const graphPlotCard = byId("card-graph-plot");
+    const graphTableCard = byId("card-graph-table");
+    if (graphPlotCard) panels.get("graph").append(graphPlotCard);
+    const tableHost = isDesktopWorkbench ? byId("sciWbTableHost") : null;
+    if (tableHost && graphTableCard) {
+      tableHost.append(graphTableCard);
+      tableMountedInGraph = true;
+    } else if (graphTableCard) {
+      panels.get("table").append(graphTableCard);
+      tableMountedInGraph = false;
     }
-    runGrid.querySelector(".sci-keypad").before(extras);
-    panels.get("graph").append(byId("card-graph-plot"));
-    panels.get("table").append(byId("card-graph-table"));
+    wbTabGraphBtn?.addEventListener("click", () => {
+      if (["equation", "matrix", "stat"].includes(mode) || (mode === "run" && runKind !== "real")) {
+        setMode("graph");
+      } else {
+        syncWorkbenchTab("graph");
+        onSubmodeChanged?.(mode === "table" ? "table" : "graph");
+      }
+    });
+    wbTabSolverBtn?.addEventListener("click", () => {
+      if (!["equation", "matrix", "stat"].includes(mode) && runKind === "real") {
+        setMode("equation");
+      } else {
+        syncWorkbenchTab("solver");
+      }
+    });
+    wbTabHistoryBtn?.addEventListener("click", () => syncWorkbenchTab("history"));
+
+    function setTrayOpen(trayId, btn, open) {
+      const tray = byId(trayId);
+      if (!tray || !btn) return;
+      tray.classList.toggle("hidden", !open);
+      btn.setAttribute("aria-expanded", String(open));
+      btn.classList.toggle("is-active", open);
+    }
+    function toggleGraphTray(trayId, btn, otherTrayId = null, otherBtn = null) {
+      if (isDesktopWorkbench && wbTab !== "graph") {
+        syncWorkbenchTab("graph");
+        onSubmodeChanged?.("graph");
+      }
+      const tray = byId(trayId);
+      if (!tray) return;
+      const nextOpen = tray.classList.contains("hidden");
+      if (nextOpen && otherTrayId && otherBtn) {
+        setTrayOpen(otherTrayId, otherBtn, false);
+      }
+      setTrayOpen(trayId, btn, nextOpen);
+      onSubmodeChanged?.(mode === "table" ? "table" : "graph");
+    }
+    wbGSolvBtn?.addEventListener("click", () =>
+      toggleGraphTray("graphSolveTray", wbGSolvBtn, "graphWindowTray", wbWindowBtn),
+    );
+    wbTraceBtn?.addEventListener("click", () => toggleGraphTray("graphTraceBar", wbTraceBtn));
+    wbWindowBtn?.addEventListener("click", () =>
+      toggleGraphTray("graphWindowTray", wbWindowBtn, "graphSolveTray", wbGSolvBtn),
+    );
+
     for (const kind of ["calculus", "complex", "equation", "matrix", "stat"]) {
       forms.set(
         kind,
@@ -388,10 +688,45 @@ export function initScientificTool({
       showRunResult();
     });
     domainBtn.addEventListener("click", () => setRunKind(activeKind() === "complex" ? "real" : "complex"));
-    const controlsHost = el("div", {className:"sci-controls"});
-    bezel.append(controlsHost);
+    alphaBtn?.addEventListener("click", () => {
+      if (homeGridOpen) setHomeOpen(false);
+      const cycle = ["real", "calculus", "complex"];
+      const nextKind = mode === "run" ? cycle[(cycle.indexOf(runKind) + 1) % cycle.length] : "calculus";
+      setRunKind(nextKind);
+    });
+    varBtn?.addEventListener("click", () => setVarPopoverOpen(!varPopoverOpen));
+
+    const controlsHost = el("div", { className: "sci-controls" });
+    bezel.after(controlsHost);
     controls = mountCasioControls(controlsHost, {
       settings,
+      toggleHome() {
+        setHomeOpen(!homeGridOpen);
+      },
+      stepTab(delta) {
+        const idx = modes.indexOf(mode);
+        const next = modes[(idx + modes.length + delta) % modes.length];
+        setMode(next);
+      },
+      onClear() {
+        if (homeGridOpen) setHomeOpen(false);
+        pressSciKey({ type: "clear" });
+      },
+      onBack() {
+        if (homeGridOpen) {
+          setHomeOpen(false);
+          return;
+        }
+        if (varPopoverOpen) {
+          setVarPopoverOpen(false);
+          return;
+        }
+        if (mode !== "run" || runKind !== "real") {
+          setRunKind("real");
+          return;
+        }
+        editKey({ type: "backspace" });
+      },
       cycleFormat() {
         const exact = activeKind() === "real" && state.exact;
         const cycle = [...(exact ? ["exact"] : []), ...(textbookMixed(exact) ? ["mixed"] : []), "decimal", "eng", "sci"];
@@ -420,8 +755,9 @@ export function initScientificTool({
     secondBtn.removeAttribute("data-i18n");
     secondBtn.textContent = "SHIFT";
     evalBtn.removeAttribute("data-i18n");
-    evalBtn.textContent = "EXE";
+    evalBtn.textContent = "↵";
     evalBtn.title = t("sci.evalBtn");
+    evalBtn.setAttribute("aria-label", t("sci.evalBtn"));
     body.addEventListener("focusin", (ev) => {
       if (ev.target.matches('input[type="text"],input:not([type])')) {
         lastEditor = ev.target;
@@ -442,8 +778,8 @@ export function initScientificTool({
       window.removeEventListener("keyup",releaseShift);
       window.removeEventListener("blur",releaseShift);
     }
-    panels.get("graph").addEventListener("input", () => {
-      if (mode === "graph") refreshMode();
+    panels.get("graph").addEventListener("input", (ev) => {
+      if (mode === "graph" && ev.target.closest("#graphFnList")) refreshMode();
     });
     panels.get("graph").addEventListener("graph-functions-change", () => {
       if (mode === "graph" || mode === "table") refreshMode();
@@ -477,17 +813,21 @@ export function initScientificTool({
     }
   }
 
-  function renderDisplaySizeClass(text) {
+  function renderDisplaySizeClass(text, exactText = null) {
     if (!displayEl) return;
     const len = String(text || "").length;
-    displayEl.classList.toggle("is-long", len > 14 && len <= 22);
-    displayEl.classList.toggle("is-xlong", len > 22);
+    const activeLen = exactText ? String(exactText).length : len;
+    displayEl.classList.toggle("is-long", len > 12 && len <= 20);
+    displayEl.classList.toggle("is-xlong", len > 20 && len <= 28);
+    displayEl.classList.toggle("is-ultra", len > 28);
+    displayEl.closest(".sci-digits")?.classList.toggle("is-stacked", activeLen > 14);
   }
 
   function syncSecondKeyLabels() {
-    if (secondBtn) {
-      secondBtn.classList.toggle("active", secondMode);
-      secondBtn.setAttribute("aria-pressed", String(secondMode));
+    for (const btn of [secondBtn, shiftMirrorBtn]) {
+      if (!btn) continue;
+      btn.classList.toggle("active", secondMode);
+      btn.setAttribute("aria-pressed", String(secondMode));
     }
     document.querySelectorAll("#tool-scientific [data-sci-alt-label]").forEach((btn) => {
       btn.textContent = secondMode ? btn.dataset.sciAltLabel : btn.dataset.sciPrimaryLabel;
@@ -586,7 +926,7 @@ export function initScientificTool({
     if (lastEditor?.isConnected && lastEditor.getClientRects().length) return lastEditor;
     if (activeKind() === "real") return exprInput;
     if (mode === "graph") return byId("graphFnList").querySelector(".graph-fn-input");
-    const host = mode === "run" ? runHosts.get(runKind) : panels.get(mode);
+    const host = panelHostFor(mode);
     return host?.querySelector('input[type="text"]');
   }
 
@@ -624,7 +964,7 @@ export function initScientificTool({
     if (direction === "Up" && !cursorOnTabs) { tabs.get(mode).focus(); return; }
     if (cursorOnTabs && ["Down","OK"].includes(direction)) {
       cursorOnTabs = false;
-      (mode === "graph" ? byId("graphCanvas") : getEditor() || panels.get(mode).querySelector("button"))?.focus();
+      (mode === "graph" ? byId("graphCanvas") : getEditor() || panelHostFor(mode)?.querySelector("button"))?.focus();
       return;
     }
     if (mode === "graph" && ["Left","Right","OK"].includes(direction)) {
@@ -640,8 +980,8 @@ export function initScientificTool({
     if (!field) return;
     field.focus();
     if (direction === "Down") {
-      const host = mode === "run" ? runHosts.get(runKind) : panels.get(mode);
-      const fields = Array.from(host.querySelectorAll('input[type="text"]'));
+      const host = panelHostFor(mode);
+      const fields = Array.from(host?.querySelectorAll('input[type="text"]') || []);
       if (fields.length) fields[(fields.indexOf(field) + 1) % fields.length].focus();
       return;
     }
@@ -758,9 +1098,18 @@ export function initScientificTool({
     } else if (ev.key === "Escape") {
       ev.preventDefault();
       flashKeyForChar("Escape");
+      if (homeGridOpen) {
+        setHomeOpen(false);
+        return;
+      }
+      if (varPopoverOpen) {
+        setVarPopoverOpen(false);
+        return;
+      }
       pressSciKey({ type: "clear" });
     } else if (ev.key.length === 1 && /^[0-9.()^,*/+%!a-zA-Z-]$/.test(ev.key)) {
       ev.preventDefault();
+      if (homeGridOpen) setHomeOpen(false);
       flashKeyForChar(ev.key);
       editKey({ type: "insert", text: ev.key });
     }
@@ -792,15 +1141,18 @@ export function initScientificTool({
     });
   });
 
-  // 2nd toggle
-  secondBtn?.addEventListener("click", () => {
+  // SHIFT / 2nd toggle (synced between kindBar button and physical teal SHIFT keycap)
+  const toggleSecondMode = () => {
     secondMode = !secondMode;
     syncSecondKeyLabels();
-  });
+  };
+  secondBtn?.addEventListener("click", toggleSecondMode);
+  shiftMirrorBtn?.addEventListener("click", toggleSecondMode);
 
   // Scientific keypad buttons
   document.querySelectorAll("#tool-scientific [data-sci-action]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (homeGridOpen) setHomeOpen(false);
       const useAlt = secondMode && btn.dataset.sciAltAction;
       const action = useAlt ? btn.dataset.sciAltAction : btn.dataset.sciAction;
       const val = useAlt ? btn.dataset.sciAltValue : btn.dataset.sciValue;
@@ -861,11 +1213,13 @@ export function initScientificTool({
       renderMemoryPanel();
     },
     onLocaleChanged: () => {
-      softbar.setAttribute("aria-label",t("tool.scientific"));
-      formatBtn.setAttribute("aria-label",t("sci.decimalMode") + " · " + decimalMode);
+      softbar.setAttribute("aria-label", t("tool.scientific"));
+      formatBtn.setAttribute("aria-label", t("sci.decimalMode") + " · " + decimalMode);
       exactBtn.title = t("sci.exactToggle");
       evalBtn.title = t("sci.evalBtn");
-      render(); refreshMode();
+      evalBtn.setAttribute("aria-label", t("sci.evalBtn"));
+      render();
+      refreshMode();
     },
     clearAll: () => {
       const workform = forms.get(activeKind());

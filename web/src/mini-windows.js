@@ -52,7 +52,7 @@ export async function openWebMini({ newWindow, theme, lang, mode }) {
     const url = new URL(location.href);
     url.hash = "";
     url.search = new URLSearchParams({ mini: "1", slot, view: mode, theme, lang });
-    const size = mode === "scientific" ? "width=440,height=680" : "width=396,height=610";
+    const size = mode === "scientific" ? "width=440,height=790" : "width=384,height=595";
     const popup = window.open(url.href, name, size + ",resizable=yes,scrollbars=yes");
     if (!popup) throw new Error("mini_unavailable");
     miniChildren.set(slot, popup);

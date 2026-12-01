@@ -73,7 +73,7 @@ import {
   normalizeTextScale,
 } from "./a11y-prefs.js";
 import { initFindPalette, paletteFold } from "./palette.js";
-import { mountThemeAppIcon } from "./icons.js";
+import { mountIcon, mountThemeAppIcon } from "./icons.js";
 import { initHistoryDock } from "./history-dock.js";
 import {
   FOCUS_PRESETS,
@@ -208,7 +208,7 @@ async function detectLaunchContext() {
     params.get("specimen") === "1" ||
     params.get("specimen") === "true" ||
     window.location.hash === "#/specimen";
-  let alwaysOnTop = mini;
+  let alwaysOnTop = false;
 
   const invoke = window.__TAURI__?.core?.invoke;
   if (typeof invoke === "function") {
@@ -344,9 +344,20 @@ async function boot() {
 
   function syncThemeAppIcons() {
     const resolvedTheme = document.documentElement.dataset.theme || "terminal";
-    mountThemeAppIcon(byId("appThemeIcon"), resolvedTheme, 26);
-    mountThemeAppIcon(byId("miniThemeIcon"), resolvedTheme, 20);
+    mountThemeAppIcon(byId("appThemeIcon"), resolvedTheme, 24);
+    mountThemeAppIcon(byId("miniThemeIcon"), resolvedTheme, 18);
     mountThemeAppIcon(byId("aboutThemeIcon"), resolvedTheme, 44);
+    mountIcon(byId("settingsBtnIcon"), "gear", 15);
+    mountIcon(byId("dockToggleIcon"), "clock", 15);
+    mountIcon(byId("miniPinIcon"), "pin", 14);
+    mountIcon(byId("miniHistoryIcon"), "clock", 14);
+    mountIcon(byId("clearHistoryTrashIcon"), "trash", 15);
+    mountIcon(byId("winMinGlyph"), "winMin", 11);
+    mountIcon(byId("winMaxGlyph"), "winMax", 11);
+    mountIcon(byId("winCloseGlyph"), "winClose", 11);
+    mountIcon(byId("miniWinMinGlyph"), "winMin", 10);
+    mountIcon(byId("miniWinMaxGlyph"), "winMax", 10);
+    mountIcon(byId("miniWinCloseGlyph"), "winClose", 10);
   }
   syncThemeAppIcons();
 
@@ -357,21 +368,32 @@ async function boot() {
     const minBtn = byId("winMinBtn");
     const maxBtn = byId("winMaxBtn");
     const closeBtn = byId("winCloseBtn");
+    const miniMinBtn = byId("miniWinMinBtn");
+    const miniMaxBtn = byId("miniWinMaxBtn");
     const miniCloseBtn = byId("miniWinCloseBtn");
     const syncMaxGlyph = async () => {
-      if (!maxBtn) return;
       try {
         const maximized = Boolean(await invoke("window_is_maximized"));
-        maxBtn.textContent = maximized ? "❐" : "□";
+        mountIcon(byId("winMaxGlyph"), maximized ? "winRestore" : "winMax", 11);
+        mountIcon(byId("miniWinMaxGlyph"), maximized ? "winRestore" : "winMax", 10);
       } catch {
         // ignore
       }
     };
     minBtn?.addEventListener("click", () => { invoke("window_minimize").catch(() => {}); });
+    miniMinBtn?.addEventListener("click", () => { invoke("window_minimize").catch(() => {}); });
     maxBtn?.addEventListener("click", async () => {
       try {
         const maximized = Boolean(await invoke("window_toggle_maximize"));
-        maxBtn.textContent = maximized ? "❐" : "□";
+        mountIcon(byId("winMaxGlyph"), maximized ? "winRestore" : "winMax", 11);
+      } catch {
+        // ignore
+      }
+    });
+    miniMaxBtn?.addEventListener("click", async () => {
+      try {
+        const maximized = Boolean(await invoke("window_toggle_maximize"));
+        mountIcon(byId("miniWinMaxGlyph"), maximized ? "winRestore" : "winMax", 10);
       } catch {
         // ignore
       }
@@ -380,13 +402,13 @@ async function boot() {
     miniCloseBtn?.addEventListener("click", () => {
       invoke(isMiniMode ? "close_mini_window" : "window_close").catch(() => {});
     });
-    for (const regionId of ["titlebarDragRegion", "miniDragRegion"]) {
+    for (const regionId of ["desktopTitlebar", "miniHeaderBar"]) {
       const region = byId(regionId);
       if (!region) continue;
       region.addEventListener("mousedown", (ev) => {
         if (ev.button !== 0) return;
         if (ev.target.closest("button, a, input, select, textarea, [role='tab']")) return;
-        if (ev.detail === 2 && regionId === "titlebarDragRegion") {
+        if (ev.detail === 2) {
           invoke("window_toggle_maximize").then(syncMaxGlyph).catch(() => {});
           return;
         }
@@ -512,6 +534,13 @@ async function boot() {
       syncChannel.addEventListener("message", async (ev) => {
         if (ev.data?.type === "mini_default" && ["standard", "scientific"].includes(ev.data.mode)) {
           settings.miniDefaultMode = ev.data.mode;
+          const miniSel = byId("settingsMiniModeSelect");
+          if (miniSel) miniSel.value = ev.data.mode;
+          document.querySelectorAll("#settingsMiniModeToggle [data-mini-mode-choice]").forEach((btn) => {
+            const on = btn.dataset.miniModeChoice === ev.data.mode;
+            btn.classList.toggle("active", on);
+            btn.setAttribute("aria-pressed", String(on));
+          });
         }
         if (isMiniMode && ev.data?.type === "mini_preferences") {
           const theme = normalizeThemePreference(ev.data.theme);
@@ -928,6 +957,11 @@ async function boot() {
       unprot: unprotectedTotal,
       maxUnprot: MAX_HISTORY_UNPROTECTED,
     });
+    const dockStatusEl = byId("dockHistoryStatusText");
+    if (dockStatusEl) {
+      const modeBadgeText = settings.historyMode !== "manual" ? t("history.modeAutoBadge") : t("history.modeManualBadge");
+      dockStatusEl.textContent = modeBadgeText + " · " + matched.length + " / " + historyEntries.length;
+    }
     if (historySection) {
       historySection.dataset.totalEntries = String(historyEntries.length);
     }
@@ -945,10 +979,11 @@ async function boot() {
 
     const slice = matched.slice(0, historyVisibleLimit);
     const nextVisibleRows = new Map();
-    const rows = slice.map((entry) => {
+    const rows = slice.map((entry, idx) => {
       // Saving one calculation leaves the other visible entries and their controls intact.
       const previous = reuseRows && visibleHistoryRows.get(entry);
       if (previous) {
+        previous.classList.toggle("is-latest", idx === 0);
         nextVisibleRows.set(entry, previous);
         return previous;
       }
@@ -958,7 +993,7 @@ async function boot() {
 
       const pinBtn = el("button", {
         type: "button",
-        className: entry.pinned ? "reset-btn is-pinned" : "reset-btn",
+        className: entry.pinned ? "hcard-star-btn is-pinned" : "hcard-star-btn",
         text: entry.pinned ? "★" : "☆",
         attrs: {
           "aria-pressed": String(Boolean(entry.pinned)),
@@ -975,11 +1010,12 @@ async function boot() {
 
       const workingBtn = el("button", {
         type: "button",
-        className: isExpanded ? "reset-btn is-active" : "reset-btn",
-        text: t("action.working"),
+        className: isExpanded ? "hcard-icon-btn is-active" : "hcard-icon-btn",
+        text: "≡",
         attrs: {
           "aria-expanded": String(isExpanded),
           "aria-label": t("action.showWorking"),
+          title: t("action.showWorking"),
         },
       });
       workingBtn.addEventListener("click", () => {
@@ -990,7 +1026,7 @@ async function boot() {
 
       const restoreBtn = el("button", {
         type: "button",
-        className: "reset-btn",
+        className: "hcard-replay-btn",
         text: t("action.restore"),
         attrs: {
           "aria-label": t("action.editRerunAria", { calc: historyLabel(entry) }),
@@ -1002,9 +1038,12 @@ async function boot() {
 
       const noteBtn = el("button", {
         type: "button",
-        className: entry.note ? "reset-btn has-note" : "reset-btn",
-        text: entry.note ? t("action.noteAttached") : t("action.note"),
-        attrs: { "aria-label": entry.note ? t("action.editNote") : t("action.addNote") },
+        className: entry.note ? "hcard-icon-btn has-note" : "hcard-icon-btn",
+        text: "✎",
+        attrs: {
+          "aria-label": entry.note ? t("action.editNote") : t("action.addNote"),
+          title: entry.note ? t("action.editNote") : t("action.addNote"),
+        },
       });
       noteBtn.addEventListener("click", (ev) => {
         noteModal.openNoteEditor({
@@ -1028,18 +1067,25 @@ async function boot() {
 
       const copyBtn = el("button", {
         type: "button",
-        className: "copy-btn",
-        text: t("action.copy"),
+        className: "hcard-icon-btn copy-btn",
+        text: "⧉",
+        attrs: {
+          "aria-label": t("action.copy"),
+          title: t("action.copy"),
+        },
       });
       copyBtn.addEventListener("click", () =>
-        copyToClipboard(entry.casioState?.result ?? entry.result, copyBtn, t("action.copy"), t("action.copied"))
+        copyToClipboard(entry.casioState?.result ?? entry.result, copyBtn, "⧉", "✓")
       );
 
       const delBtn = el("button", {
         type: "button",
-        className: "reset-btn",
-        text: t("action.delete"),
-        attrs: { "aria-label": t("action.deleteHistoryItem") },
+        className: "hcard-icon-btn hcard-del-btn",
+        text: "×",
+        attrs: {
+          "aria-label": t("action.deleteHistoryItem"),
+          title: t("action.deleteHistoryItem"),
+        },
       });
       delBtn.addEventListener("click", async () => {
         if (getStoreStatus("history").readOnly) return;
@@ -1063,21 +1109,17 @@ async function boot() {
         });
       });
 
-      const mainChildren = [
-        el("span", { className: "history-time num-ltr", text: formatLocalTimeHHMM(entry.timestampMs) }),
+      const headTags = [
         el("span", { className: "history-calc", text: historyLabel(entry) }),
       ];
       if (markMeta) {
-        mainChildren.push(
+        headTags.push(
           el("span", {
             className: "history-mark " + markMeta.className,
             text: markMeta.glyph,
             attrs: { title: t(markMeta.labelKey) },
           })
         );
-      }
-      if (entry.savedBy === "auto") {
-        mainChildren.push(el("span", { className: "history-tag", text: t("history.autoTag") }));
       }
       if (entry.parentId) {
         const lineageBtn = el("button", {
@@ -1094,18 +1136,21 @@ async function boot() {
             window.setTimeout(() => parentRow.classList.remove("is-highlighted"), 1000);
           }
         });
-        mainChildren.push(lineageBtn);
+        headTags.push(lineageBtn);
       }
-      mainChildren.push(
-        el("span", { className: "history-inputs num-ltr", text: entry.expression }),
-        el("span", { className: "history-arrow", text: "→", attrs: { "aria-hidden": "true" } }),
-        el("span", { className: "history-result num-ltr", text: entry.result })
-      );
 
       const rowBody = [
-        el("div", { className: "history-row-top" }, [
-          el("div", { className: "history-main" }, mainChildren),
-          el("div", { className: "history-row-actions" }, [pinBtn, workingBtn, restoreBtn, noteBtn, copyBtn, delBtn]),
+        el("div", { className: "history-card-head" }, [
+          el("div", { className: "history-card-tags" }, headTags),
+          pinBtn,
+        ]),
+        el("div", { className: "history-card-body" }, [
+          el("div", { className: "history-inputs num-ltr", text: entry.expression }),
+          el("div", { className: "history-result num-ltr", text: entry.result }),
+        ]),
+        el("div", { className: "history-card-foot" }, [
+          el("span", { className: "history-time num-ltr", text: formatLocalTimeHHMM(entry.timestampMs) }),
+          el("div", { className: "history-row-actions" }, [workingBtn, noteBtn, copyBtn, delBtn, restoreBtn]),
         ]),
       ];
 
@@ -1125,10 +1170,14 @@ async function boot() {
         rowBody.push(renderWorkingPanel(entry));
       }
 
+      const rowClasses = ["history-item"];
+      if (isProtected) rowClasses.push("is-protected");
+      if (idx === 0) rowClasses.push("is-latest");
+
       const row = el(
         "div",
         {
-          className: isProtected ? "history-item is-protected" : "history-item",
+          className: rowClasses.join(" "),
           dataset: { entryId: entry.id },
         },
         rowBody
@@ -1976,6 +2025,7 @@ async function boot() {
       }
       syncHistoryModeBadge();
       applyFocusProfileTabs();
+      syncMiniModeSegButtons();
       historyDock?.resetOverride();
       if (
         prevRetention !== settings.historyRetentionDays &&
@@ -2010,6 +2060,30 @@ async function boot() {
     onOpenSpecimen: openSpecimenView,
     onOpenManual: openOfflineManual,
   });
+
+  // Bidirectional sync between visible Settings Mini Mode segmented toggle & #settingsMiniModeSelect
+  function syncMiniModeSegButtons() {
+    const sel = byId("settingsMiniModeSelect");
+    const modeVal = (sel?.value || settings.miniDefaultMode) === "scientific" ? "scientific" : "standard";
+    document.querySelectorAll("#settingsMiniModeToggle [data-mini-mode-choice]").forEach((btn) => {
+      const on = btn.dataset.miniModeChoice === modeVal;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
+  }
+  document.querySelectorAll("#settingsMiniModeToggle [data-mini-mode-choice]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const sel = byId("settingsMiniModeSelect");
+      if (!sel) return;
+      sel.value = btn.dataset.miniModeChoice === "scientific" ? "scientific" : "standard";
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      syncMiniModeSegButtons();
+    });
+  });
+  byId("settingsMiniModeSelect")?.addEventListener("change", syncMiniModeSegButtons);
+  byId("settingsBtn")?.addEventListener("click", syncMiniModeSegButtons);
+  byId("focusProfileChipBtn")?.addEventListener("click", syncMiniModeSegButtons);
+  syncMiniModeSegButtons();
 
   // Register conflict-free shortcuts: Alt+1..6 & Ctrl+K switch workspaces (bare 1..6 NEVER hijack calculator typing!)
   if (isMiniMode) {
@@ -2167,6 +2241,17 @@ async function boot() {
     updateRailMemoryStat();
   }
 
+  const workspaceShellEl = document.querySelector(".workspace-shell");
+  const rightDockEl = byId("rightHistoryDock");
+  if (workspaceShellEl && rightDockEl && !workspaceShellEl.querySelector(".dock-splitter")) {
+    const dockSplitter = el(
+      "div",
+      { className: "workbench-splitter dock-splitter", attrs: { "aria-hidden": "true" } },
+      [el("span"), el("span"), el("span")]
+    );
+    workspaceShellEl.insertBefore(dockSplitter, rightDockEl);
+  }
+
   historyDock = initHistoryDock({
     isMiniMode,
     getSettings: () => settings,
@@ -2181,6 +2266,14 @@ async function boot() {
     recordHistory,
     scheduleAutoSave,
     cancelAutoSave,
+    handoffToStandard: async (val) => {
+      setActiveTool("standard");
+      await standardTool.setInitialValue(val);
+    },
+    handoffToScientific: async (val) => {
+      setActiveTool("scientific");
+      await scientificTool.insertValue(val);
+    },
   });
 
   const dateTool = initDateTool({
@@ -2195,6 +2288,9 @@ async function boot() {
     cancelAutoSave,
     openSettings: modals.openSettings,
     openNoteEditor: noteModal.openNoteEditor,
+    onCountdownsChanged: (count) => {
+      historyDock?.setContextLabel("date", t("nav.countdown") + " (" + count + ")");
+    },
   });
   dateToolRef = dateTool;
 
@@ -2219,9 +2315,10 @@ async function boot() {
     moveGraphCursor: (direction) => graphingTool?.moveCursor(direction),
     onSubmodeChanged: (mode) => {
       scientificMode = mode;
-      if (mode === "graph" || mode === "table") graphingTool?.onActivated();
+      if (!isMiniMode || mode === "graph" || mode === "table") graphingTool?.onActivated();
       renderNavigation();
     },
+    onOpenHistoryDock: () => historyDock?.openHistory(),
     isToolActive: () => activeTool === "scientific",
     onSelectSciFinish: async (choice) => {
       settings.sciFinish = normalizeSciFinish(choice);
@@ -2273,7 +2370,10 @@ async function boot() {
       setActiveTool("scientific");
       await scientificTool.insertValue(val);
     },
-    onCategorySelected: () => {
+    onCategorySelected: (_catId, catName, unitCount) => {
+      if (catName && unitCount) {
+        historyDock?.setContextLabel("units", "All " + catName + " (" + unitCount + ")");
+      }
       if (activeTool === "units") {
         renderNavigation();
       }

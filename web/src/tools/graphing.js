@@ -65,27 +65,68 @@ const PRESETS = Object.freeze([
   },
 ]);
 
+const SUBSCRIPTS = Object.freeze(["₁", "₂", "₃", "₄", "₅", "₆"]);
+
+const SOLVE_BADGE_LABELS = Object.freeze({
+  root: "G-SOLV · ROOT",
+  max: "G-SOLV · MAX",
+  min: "G-SOLV · MIN",
+  intercept: "G-SOLV · Y-ICPT",
+  intersect: "G-SOLV · INTERSECT",
+  integral: "G-SOLV · ∫dx",
+});
+
 function readGraphPalette() {
-  const cs = getComputedStyle(document.documentElement);
+  const root = document.documentElement;
+  const highContrast = root.dataset.contrast === "more";
+  const cs = getComputedStyle(root);
   const v = (name) => cs.getPropertyValue(name).trim();
+  if (highContrast) {
+    return {
+      highContrast: true,
+      bg: v("--bg-well"),
+      surface: v("--bg-surface"),
+      gridMinor: v("--graph-grid-minor"),
+      gridMajor: v("--graph-grid-major"),
+      axis: v("--graph-axis"),
+      textMuted: v("--text-muted"),
+      textPrimary: v("--text-primary"),
+      gold: v("--accent-gold"),
+      shade: v("--accent-gold-tint-strong") || v("--graph-paper-shade"),
+      crosshair: v("--graph-crosshair"),
+      fontMono: v("--font-mono") || "monospace",
+      fontUi: v("--font-ui") || "sans-serif",
+      curves: [
+        v("--graph-curve-1"),
+        v("--graph-curve-2"),
+        v("--graph-curve-3"),
+        v("--graph-curve-4"),
+        v("--graph-curve-5"),
+        v("--graph-curve-6"),
+      ],
+    };
+  }
   return {
-    bg: v("--bg-well"),
+    highContrast: false,
+    bg: v("--graph-paper-bg") || v("--bg-well"),
     surface: v("--bg-surface"),
-    gridMinor: v("--graph-grid-minor"),
-    gridMajor: v("--graph-grid-major"),
-    axis: v("--graph-axis"),
-    textMuted: v("--text-muted"),
-    textPrimary: v("--text-primary"),
+    gridMinor: v("--graph-paper-grid-minor") || v("--graph-grid-minor"),
+    gridMajor: v("--graph-paper-grid-major") || v("--graph-grid-major"),
+    axis: v("--graph-paper-axis") || v("--graph-axis"),
+    textMuted: v("--graph-paper-text") || v("--text-muted"),
+    textPrimary: v("--graph-paper-axis") || v("--text-primary"),
     gold: v("--accent-gold"),
-    crosshair: v("--graph-crosshair"),
+    shade: v("--graph-paper-shade"),
+    crosshair: v("--graph-paper-axis") || v("--graph-crosshair"),
     fontMono: v("--font-mono") || "monospace",
+    fontUi: v("--font-ui") || "sans-serif",
     curves: [
-      v("--graph-curve-1"),
-      v("--graph-curve-2"),
-      v("--graph-curve-3"),
-      v("--graph-curve-4"),
-      v("--graph-curve-5"),
-      v("--graph-curve-6"),
+      v("--graph-paper-curve-1") || v("--graph-curve-1"),
+      v("--graph-paper-curve-2") || v("--graph-curve-2"),
+      v("--graph-paper-curve-3") || v("--graph-curve-3"),
+      v("--graph-paper-curve-4") || v("--graph-curve-4"),
+      v("--graph-paper-curve-5") || v("--graph-curve-5"),
+      v("--graph-paper-curve-6") || v("--graph-curve-6"),
     ],
   };
 }
@@ -129,6 +170,7 @@ function xmlEscape(str) {
 
 export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSettings, restoreCasioMode, surface = "main" }) {
   const canvas = byId("graphCanvas");
+  const floatingLegendEl = byId("graphFloatingLegend");
   const boundsBadge = byId("graphBoundsBadge");
   const perfBadge = byId("graphPerfBadge");
   const traceXEl = byId("graphTraceX");
@@ -279,6 +321,50 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
     runSample();
   });
 
+  function slotPrettyPrefix(idx) {
+    const sub = SUBSCRIPTS[idx] || String(idx + 1);
+    if (plotType === "polar") return "r" + sub + "(θ) =";
+    if (plotType === "parametric") return "y" + sub + "(t) =";
+    return "y" + sub + " =";
+  }
+
+  function renderFloatingLegend() {
+    if (!floatingLegendEl) return;
+    const items = [];
+    slots.forEach((slot, idx) => {
+      const expr = (slot.expression || "").trim();
+      if (!slot.enabled || !expr || slot.error) return;
+      const sub = SUBSCRIPTS[idx] || String(idx + 1);
+      const colorClass = (slot.colorIdx % 6) + 1;
+      const text =
+        plotType === "polar"
+          ? "r" + sub + "(θ) = " + expr
+          : plotType === "parametric"
+            ? "(x" + sub + ", y" + sub + ") = (" + (slot.xExpression ?? "cos(t)").trim() + ", " + expr + ")"
+            : "y" + sub + " = " + expr;
+      items.push(
+        el("div", {
+          className: "graph-legend-item graph-legend-c" + colorClass,
+          text,
+        })
+      );
+    });
+    floatingLegendEl.replaceChildren(...items);
+  }
+
+  function solveBadgeTitle() {
+    if (!solveMode) return "";
+    if (solveMode === "integral") {
+      const a = byId("graphIntegralA")?.value ?? "0";
+      const b = byId("graphIntegralB")?.value ?? "2";
+      const curveId = integralCurve?.value || "f1";
+      const slotIdx = slots.findIndex((s) => s.id === curveId);
+      const yName = slotIdx >= 0 ? "y" + (SUBSCRIPTS[slotIdx] || String(slotIdx + 1)) : curveId;
+      return "G-SOLV · ∫" + yName + "dx ON [" + a + ", " + b + "]";
+    }
+    return SOLVE_BADGE_LABELS[solveMode] || "G-SOLV";
+  }
+
   function renderSolution() {
     const curves = (lastSample?.curves || []).filter((c) => c.enabled && !c.error);
     const results = [];
@@ -298,7 +384,13 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
         for (const [x, y] of points.slice(0, 8)) results.push(c.id + " (" + formatNum(x) + ", " + formatNum(y) + ")");
       }
     }
-    solveResult.textContent = solveMode ? results.join(" · ") || t("graph.noSolution") : "";
+    if (solveMode) {
+      solveResult.dataset.solvTitle = solveBadgeTitle();
+      solveResult.textContent = results.join(" · ") || t("graph.noSolution");
+    } else {
+      delete solveResult.dataset.solvTitle;
+      solveResult.textContent = "";
+    }
   }
 
   function stepExtremum(delta) {
@@ -308,6 +400,7 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
     if (!points.length) return false;
     solutionIndex = (solutionIndex < 0 ? delta < 0 ? points.length - 1 : 0 : solutionIndex + points.length + delta) % points.length;
     const {id,x,y} = points[solutionIndex];
+    solveResult.dataset.solvTitle = solveBadgeTitle();
     solveResult.textContent = id + " (" + formatNum(x, 10) + ", " + formatNum(y, 10) + ")";
     traceActive = true;
     traceX = x;
@@ -331,7 +424,7 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const cssW = Math.max(240, Math.round(rect.width || 680));
-    const cssH = Math.max(220, Math.round(rect.height || 390));
+    const cssH = Math.max(200, Math.round(rect.height || 360));
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const targetW = Math.round(cssW * dpr);
     const targetH = Math.round(cssH * dpr);
@@ -347,11 +440,11 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    // 1. Obsidian background
+    // 1. Archival White Paper background (or 7:1 AAA high-contrast well)
     ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, cssW, cssH);
 
-    // 2. Grid lines (minor + major)
+    // 2. Crisp blue-slate grid lines (minor + major)
     const xSpan = view.xMax - view.xMin;
     const ySpan = view.yMax - view.yMin;
     const xStep = niceStep(xSpan, Math.max(5, Math.floor(cssW / 90)));
@@ -378,51 +471,89 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
       ctx.stroke();
     };
 
-    drawGridLines(xStep / 2, yStep / 2, pal.gridMinor, 1);
+    drawGridLines(xStep / 2, yStep / 2, pal.gridMinor, 0.85);
     drawGridLines(xStep, yStep, pal.gridMajor, 1);
 
-    // Clip high-contrast hatching to each continuous piece of the signed area.
-    for (const seg of lastSample?.curves.find((c) => c.integral)?.integral.segments || []) {
+    // 3. Smooth translucent shaded integral region (ArtCraft 02A; AAA hatching in high-contrast)
+    const integralOwner = lastSample?.curves?.find((c) => c.integral);
+    const integralSegments = integralOwner?.integral?.segments || [];
+    const integralColor = integralOwner
+      ? pal.curves[getColorIdxForId(integralOwner.id) % pal.curves.length]
+      : pal.curves[0];
+    for (const seg of integralSegments) {
       if (seg.length < 2) continue;
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(...worldToPx(seg[0][0], 0, cssW, cssH));
+      const [sx0, sy0] = worldToPx(seg[0][0], 0, cssW, cssH);
+      const [sx1, sy1] = worldToPx(seg[seg.length - 1][0], 0, cssW, cssH);
+      ctx.moveTo(sx0, sy0);
       for (const [x, y] of seg) ctx.lineTo(...worldToPx(x, y, cssW, cssH));
-      ctx.lineTo(...worldToPx(seg[seg.length - 1][0], 0, cssW, cssH));
+      ctx.lineTo(sx1, sy1);
       ctx.closePath();
-      ctx.clip();
-      ctx.strokeStyle = pal.gold;
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      for (let x = -cssH; x < cssW; x += 9) {
-        ctx.moveTo(x, cssH);
-        ctx.lineTo(x + cssH, 0);
+      ctx.fillStyle = pal.shade;
+      ctx.fill();
+      if (pal.highContrast) {
+        ctx.clip();
+        ctx.strokeStyle = pal.gold;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        for (let x = -cssH; x < cssW; x += 9) {
+          ctx.moveTo(x, cssH);
+          ctx.lineTo(x + cssH, 0);
+        }
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = integralColor;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        const [bx0, by0] = worldToPx(seg[0][0], seg[0][1], cssW, cssH);
+        const [bx1, by1] = worldToPx(seg[seg.length - 1][0], seg[seg.length - 1][1], cssW, cssH);
+        ctx.moveTo(sx0, sy0);
+        ctx.lineTo(bx0, by0);
+        ctx.moveTo(sx1, sy1);
+        ctx.lineTo(bx1, by1);
+        ctx.stroke();
       }
-      ctx.stroke();
       ctx.restore();
     }
 
-    // 3. Axes (x = 0 and y = 0)
+    // 4. Crisp X & Y Axes (x = 0 and y = 0)
     ctx.strokeStyle = pal.axis;
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.35;
     ctx.beginPath();
     let axisY = cssH - 22;
-    if (view.yMin <= 0 && view.yMax >= 0) {
+    const hasXAxis = view.yMin <= 0 && view.yMax >= 0;
+    if (hasXAxis) {
       const [, py0] = worldToPx(0, 0, cssW, cssH);
-      axisY = Math.min(Math.max(py0, 14), cssH - 20);
+      axisY = Math.min(Math.max(py0, 16), cssH - 20);
       ctx.moveTo(0, Math.round(py0) + 0.5);
       ctx.lineTo(cssW, Math.round(py0) + 0.5);
     }
     let axisX = 12;
-    if (view.xMin <= 0 && view.xMax >= 0) {
+    const hasYAxis = view.xMin <= 0 && view.xMax >= 0;
+    if (hasYAxis) {
       const [px0] = worldToPx(0, 0, cssW, cssH);
-      axisX = Math.min(Math.max(px0, 38), cssW - 14);
+      axisX = Math.min(Math.max(px0, 38), cssW - 18);
       ctx.moveTo(Math.round(px0) + 0.5, 0);
       ctx.lineTo(Math.round(px0) + 0.5, cssH);
     }
     ctx.stroke();
 
-    // 4. Axis tick labels
+    // Bold 'x' and 'y' axis indicator labels (ArtCraft 02A)
+    ctx.font = "700 12px " + pal.fontUi;
+    ctx.fillStyle = pal.textPrimary;
+    if (hasXAxis) {
+      ctx.textAlign = "right";
+      ctx.textBaseline = "bottom";
+      ctx.fillText("x", cssW - 10, Math.max(18, axisY - 6));
+    }
+    if (hasYAxis) {
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText("y", Math.min(cssW - 18, axisX + 8), 10);
+    }
+
+    // 5. Axis tick labels
     ctx.font = "11px " + pal.fontMono;
     ctx.fillStyle = pal.textMuted;
     ctx.textAlign = "center";
@@ -431,8 +562,8 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
     for (let gx = firstX; gx <= view.xMax + xStep * 0.001; gx += xStep) {
       if (Math.abs(gx) < xStep * 1e-6) continue;
       const [px] = worldToPx(gx, 0, cssW, cssH);
-      if (px < 24 || px > cssW - 24) continue;
-      ctx.fillText(formatTick(gx), px, Math.min(cssH - 14, axisY + 4));
+      if (px < 24 || px > cssW - 28) continue;
+      ctx.fillText(formatTick(gx), px, Math.min(cssH - 14, axisY + 5));
     }
 
     ctx.textAlign = "right";
@@ -441,11 +572,11 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
     for (let gy = firstY; gy <= view.yMax + yStep * 0.001; gy += yStep) {
       if (Math.abs(gy) < yStep * 1e-6) continue;
       const [, py] = worldToPx(0, gy, cssW, cssH);
-      if (py < 12 || py > cssH - 16) continue;
-      ctx.fillText(formatTick(gy), Math.max(34, axisX - 6), py);
+      if (py < 24 || py > cssH - 16) continue;
+      ctx.fillText(formatTick(gy), Math.max(34, axisX - 7), py);
     }
 
-    // 5. Function curves (uses affine worldToPx transform automatically during pan/zoom!)
+    // 6. Function curves (affine worldToPx transform during pan/zoom)
     if (lastSample && Array.isArray(lastSample.curves)) {
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
@@ -453,7 +584,7 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
         if (!curve.enabled || curve.error || !Array.isArray(curve.segments)) continue;
         const color = pal.curves[getColorIdxForId(curve.id) % pal.curves.length];
         ctx.strokeStyle = color;
-        ctx.lineWidth = 2.25;
+        ctx.lineWidth = 2.4;
         for (const seg of curve.segments) {
           if (!Array.isArray(seg) || seg.length < 2) continue;
           ctx.beginPath();
@@ -471,41 +602,42 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
           ctx.stroke();
         }
 
-        // Visible root markers on x-axis
-        if (Array.isArray(curve.roots) && view.yMin <= 0 && view.yMax >= 0) {
+        // Visible root markers on x-axis (solid colored dots with 2px white halo)
+        if (Array.isArray(curve.roots) && hasXAxis) {
           for (const rx of curve.roots) {
             if (rx < view.xMin || rx > view.xMax) continue;
             const [px, py] = worldToPx(rx, 0, cssW, cssH);
             ctx.beginPath();
-            ctx.arc(px, py, 3.5, 0, Math.PI * 2);
-            ctx.fillStyle = pal.bg;
+            ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+            ctx.fillStyle = color;
             ctx.fill();
-            ctx.lineWidth = 1.6;
-            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = pal.bg;
             ctx.stroke();
           }
         }
       }
 
-      // 6. Pair intersections (crisp gold diamonds)
+      // 7. Pair intersections (crisp white-haloed solid colored dots matching ArtCraft 02A)
       if (Array.isArray(lastSample.intersections)) {
         for (const pt of lastSample.intersections) {
           if (pt.x < view.xMin || pt.x > view.xMax || pt.y < view.yMin || pt.y > view.yMax) continue;
           const [px, py] = worldToPx(pt.x, pt.y, cssW, cssH);
-          ctx.save();
-          ctx.translate(px, py);
-          ctx.rotate(Math.PI / 4);
-          ctx.fillStyle = pal.bg;
-          ctx.strokeStyle = pal.gold;
-          ctx.lineWidth = 1.8;
-          ctx.fillRect(-4, -4, 8, 8);
-          ctx.strokeRect(-4, -4, 8, 8);
-          ctx.restore();
+          const ptColor = pal.highContrast
+            ? pal.gold
+            : pal.curves[getColorIdxForId(Math.abs(pt.x) < 1e-6 ? pt.fnB : pt.fnA) % pal.curves.length];
+          ctx.beginPath();
+          ctx.arc(px, py, 4.6, 0, Math.PI * 2);
+          ctx.fillStyle = ptColor;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = pal.bg;
+          ctx.stroke();
         }
       }
     }
 
-    // 7. Trace crosshair + active trace points
+    // 8. Trace crosshair + active trace points
     if (traceActive && Number.isFinite(traceX) && traceX >= view.xMin && traceX <= view.xMax) {
       const [tx] = worldToPx(traceX, 0, cssW, cssH);
       ctx.save();
@@ -528,7 +660,7 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
           ctx.arc(px, py, 5, 0, Math.PI * 2);
           ctx.fillStyle = color;
           ctx.fill();
-          ctx.lineWidth = 1.6;
+          ctx.lineWidth = 2;
           ctx.strokeStyle = pal.bg;
           ctx.stroke();
         }
@@ -712,10 +844,11 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
 
   function renderFunctionList() {
     if (!fnListEl) return;
-    const nodes = slots.map((slot) => {
+    const nodes = slots.map((slot, idx) => {
+      const colorNum = (slot.colorIdx % 6) + 1;
       const toggle = el("input", {
         type: "checkbox",
-        className: "graph-fn-toggle",
+        className: "graph-fn-toggle sr-only",
         attrs: { "aria-label": t("graph.toggleFunction") + " " + slot.id },
       });
       toggle.checked = Boolean(slot.enabled);
@@ -725,15 +858,24 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
         resampleAndTable(true);
       });
 
-      const swatch = el("span", {
-        className: "graph-swatch graph-swatch-" + ((slot.colorIdx % 6) + 1),
+      const onPill = el(
+        "label",
+        { className: slot.enabled ? "graph-on-pill is-on" : "graph-on-pill" },
+        [
+          toggle,
+          el("span", { className: "graph-on-pill-text", text: slot.enabled ? "ON" : "OFF" }),
+        ]
+      );
+
+      const bar = el("span", {
+        className: "graph-fn-bar graph-swatch-" + colorNum,
         attrs: { "aria-hidden": "true" },
       });
 
       const label = el("label", {
         className: "graph-fn-label num-ltr",
         htmlFor: "graphExpr-" + slot.id,
-        text: plotType === "rect" ? slot.id + "(x) =" : (plotType === "polar" ? "r(θ) =" : "Y(t) ="),
+        text: slotPrettyPrefix(idx),
       });
 
       const input = el("input", {
@@ -749,6 +891,7 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
       });
       input.addEventListener("input", () => {
         slot.expression = input.value;
+        renderFloatingLegend();
         if (exprTimer) window.clearTimeout(exprTimer);
         exprTimer = window.setTimeout(() => {
           exprTimer = null;
@@ -791,7 +934,7 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
           className: slot.enabled ? "graph-fn-row" : "graph-fn-row is-disabled",
           dataset: { fnId: slot.id },
         },
-        [el("div", { className: "graph-fn-top" }, [toggle, swatch, label, input, removeBtn]), errBox]
+        [el("div", { className: "graph-fn-top" }, [bar, label, input, onPill, removeBtn]), errBox]
       );
       if (plotType === "parametric") {
         const field = el("input", {
@@ -800,6 +943,7 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
         });
         field.addEventListener("input", () => {
           slot.xExpression = field.value;
+          renderFloatingLegend();
           window.clearTimeout(exprTimer);
           exprTimer = window.setTimeout(() => resampleAndTable(true), EXPR_DEBOUNCE_MS);
         });
@@ -815,6 +959,7 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
     fnListEl.dispatchEvent(new Event("graph-functions-change", { bubbles: true }));
     if (addFnBtn) addFnBtn.disabled = slots.length >= MAX_FUNCTIONS;
     syncFunctionErrorDom();
+    renderFloatingLegend();
   }
 
   async function runSample() {
@@ -841,7 +986,7 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
     if (seq !== sampleSeq) return null;
 
     if (perfBadge) {
-      perfBadge.textContent = elapsed.toFixed(1) + " ms · " + pixelWidth + " px";
+      perfBadge.textContent = elapsed.toFixed(1) + " ms";
     }
     if (res.ok === "true" && res.result) {
       lastSample = res.result;
@@ -850,6 +995,7 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
         slot.error = match?.error || null;
       }
       syncFunctionErrorDom();
+      renderFloatingLegend();
       renderFeaturesChips();
       renderSolution();
       renderCanvas();
@@ -861,8 +1007,10 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
     }
     lastSample = null;
     lastTrace = null;
+    renderFloatingLegend();
     renderFeaturesChips();
     renderCanvas();
+    solveResult.dataset.solvTitle = "G-SOLV";
     solveResult.textContent = t("sci.invalid");
     return null;
   }
@@ -879,11 +1027,31 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
 
   let tableSeq = 0;
   function tableColumns(result) {
+    const rectSlots = plotType === "rect" ? slots : curveSets.get("rect") || [];
     return result.columns.flatMap((col, idx) => {
       if (!col.enabled || !col.expression.trim() || col.error) return [];
       const y = "Y" + (idx + 1);
-      return [{ idx, series:"values", label:y + "(x) = " + col.expression },
-        { idx, series:"derivatives", label:"d" + y + "/dx" }];
+      const sub = SUBSCRIPTS[idx] || String(idx + 1);
+      const colorNum = ((rectSlots[idx]?.colorIdx ?? idx) % 6) + 1;
+      const fullLabel = y + "(x) = " + col.expression;
+      return [
+        {
+          idx,
+          series: "values",
+          label: "y" + sub + "(x)",
+          title: fullLabel,
+          csvLabel: fullLabel,
+          colorClass: "graph-col-c" + colorNum,
+        },
+        {
+          idx,
+          series: "derivatives",
+          label: "d" + y + "/dx",
+          title: "d" + y + "/dx (" + col.expression + ")",
+          csvLabel: "d" + y + "/dx",
+          colorClass: "graph-col-deriv",
+        },
+      ];
     });
   }
   async function runTable() {
@@ -945,24 +1113,24 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
 
     const headerCells = [
       el("th", { attrs: { scope: "col" }, text: "x" }),
-      ...activeCols.map(({ label }) =>
-        el("th", { attrs: { scope: "col" }, text: localizeDigits(label) })
+      ...activeCols.map(({ label, title, colorClass }) =>
+        el("th", { className: colorClass, attrs: { scope: "col", title }, text: localizeDigits(label) })
       ),
     ];
     tableHeadEl.replaceChildren(el("tr", {}, headerCells));
 
     const bodyRows = res.result.rows.map((row) => {
       const cells = [
-        el("td", { className: "num-ltr", text: localizeDigits(formatNum(row.x, 6)) }),
-        ...activeCols.map(({ idx,series }) => {
+        el("td", { className: "num-ltr", text: localizeDigits(formatNum(row.x, 4)) }),
+        ...activeCols.map(({ idx, series, colorClass }) => {
           const val = row[series]?.[idx];
           if (val === null || val === undefined || !Number.isFinite(val)) {
-            return el("td", { className: "graph-table-undef", text: "—" });
+            return el("td", { className: "graph-table-undef " + colorClass, text: "—" });
           }
-          return el("td", { className: "num-ltr", text: localizeDigits(formatNum(val, 6)) });
+          return el("td", { className: "num-ltr " + colorClass, text: localizeDigits(formatNum(val, 4)) });
         }),
       ];
-      return el("tr", {}, cells);
+      return el("tr", { className: Math.abs(row.x) < 1e-12 ? "is-zero-row" : "" }, cells);
     });
     tableBodyEl.replaceChildren(...bodyRows);
     if (tableCopyCsvBtn) tableCopyCsvBtn.disabled = false;
@@ -1149,12 +1317,14 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
 
     const integral = lastSample?.curves.find(c => c.integral)?.integral;
     if (integral) {
-      lines.push('<defs><pattern id="integral" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0,9 L9,0" stroke="' + xmlEscape(pal.gold) + '"/></pattern></defs>');
+      if (pal.highContrast) {
+        lines.push('<defs><pattern id="integral" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0,9 L9,0" stroke="' + xmlEscape(pal.gold) + '"/></pattern></defs>');
+      }
       for (const seg of integral.segments) {
         if (seg.length < 2) continue;
         const polygon = [[seg[0][0], 0], ...seg, [seg[seg.length - 1][0], 0]];
         const points = polygon.map(([x,y]) => worldToPx(x, y, w, h).map(n => n.toFixed(2)).join(",")).join(" ");
-        lines.push('<polygon fill="url(#integral)" points="' + points + '"/>');
+        lines.push('<polygon fill="' + xmlEscape(pal.highContrast ? "url(#integral)" : pal.shade) + '" points="' + points + '"/>');
       }
     }
 
@@ -1312,7 +1482,7 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
     if (!lastTable || !Array.isArray(lastTable.rows)) return;
     const activeCols = tableColumns(lastTable);
     if (activeCols.length === 0) return;
-    const header = ["x", ...activeCols.map(({label}) => label)];
+    const header = ["x", ...activeCols.map(({ csvLabel, label }) => csvLabel || label)];
     const lines = [escapeCsvRow(header)];
     for (const row of lastTable.rows) {
       lines.push(
@@ -1477,6 +1647,22 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
       renderCanvas();
     }
   });
+
+  if (canvas && typeof ResizeObserver === "function") {
+    const ro = new ResizeObserver(() => {
+      if (canvas.getBoundingClientRect().width > 0) {
+        renderCanvas();
+      }
+    });
+    ro.observe(canvas);
+  }
+
+  if (typeof MutationObserver === "function") {
+    const mo = new MutationObserver(() => {
+      renderCanvas();
+    });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-contrast", "data-theme"] });
+  }
 
   onThemeChange(() => {
     renderCanvas();

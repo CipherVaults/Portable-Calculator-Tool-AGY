@@ -1,21 +1,24 @@
 import { byId, el } from "../dom.js";
 import { t } from "../i18n.js";
+import { buildIcon } from "../icons.js";
 import { CASIO_CATALOG } from "./casio-catalog.js";
 
 export function mountCasioControls(host, actions) {
-  const keys = el("div", { className: "sci-control-row" });
+  const deck = el("div", { className: "sci-hw-control-deck keypad-ltr" });
   const drawer = el("div", { id: "sciDrawer", className: "sci-drawer" });
   drawer.hidden = true;
-  host.append(keys, drawer);
-  let opened = "",
-    opener = null;
-  const button = (id, caption, listener) => {
-    const b = el("button", { id, type: "button", className: "mode-btn", text: caption });
+  host.append(deck, drawer);
+
+  let opened = "";
+  let opener = null;
+
+  const button = (id, caption, listener, cls = "sci-ctrl-pill") => {
+    const b = el("button", { id, type: "button", className: cls, text: caption });
     b.addEventListener("click", listener);
     return b;
   };
-  const localButton = (id, key, listener) => {
-    const b = button(id, t(key), listener);
+  const localButton = (id, key, listener, cls = "mode-btn") => {
+    const b = button(id, t(key), listener, cls);
     b.dataset.i18n = key;
     return b;
   };
@@ -34,6 +37,7 @@ export function mountCasioControls(host, actions) {
       select,
     ]);
   };
+
   function display(which, trigger) {
     if (opened === which) {
       close();
@@ -42,7 +46,7 @@ export function mountCasioControls(host, actions) {
     close();
     opened = which;
     opener = trigger;
-    opener.setAttribute("aria-expanded", "true");
+    opener?.setAttribute("aria-expanded", "true");
     drawer.replaceChildren();
     drawer.hidden = false;
     if (which === "catalog") {
@@ -55,7 +59,7 @@ export function mountCasioControls(host, actions) {
           const b = button("", token, () => {
             close();
             actions.insert(token);
-          });
+          }, "mode-btn");
           functions.append(b);
         }
         section.append(functions);
@@ -104,14 +108,69 @@ export function mountCasioControls(host, actions) {
       drawer.append(localButton("sciToolsMemory", "sci.clearMemory", actions.clearMemory));
     }
   }
-  const format = button("sciFormatKey", "FORMAT", actions.cycleFormat);
-  const catalog = localButton("sciCatalogKey", "sci.catalog", () => display("catalog", catalog));
-  const tools = localButton("sciToolsKey", "sci.tools", () => display("tools", tools));
-  for (const b of [catalog, tools]) {
-    b.setAttribute("aria-controls", drawer.id);
-    b.setAttribute("aria-expanded", "false");
-  }
-  const leftKeys = el("div", { className: "sci-control-left" }, [format, catalog, tools]);
+
+  /* Left 3x2 Dark Graphite Control Cluster (ArtCraft 02A: ON / HOME / |← and SETUP / ↩) */
+  const leftCluster = el("div", { className: "sci-deck-left" });
+
+  const onCell = el("div", { className: "sci-ctrl-cell" }, [
+    el("span", { className: "sci-ctrl-leg", text: "\u00A0" }),
+    button("sciOnKey", "ON", () => actions.onClear?.()),
+  ]);
+
+  const homeBtn = el("button", {
+    id: "sciHomeBtn",
+    type: "button",
+    className: "sci-ctrl-pill",
+    attrs: { "aria-pressed": "false", "aria-label": t("sci.home"), title: t("sci.home") },
+  }, [buildIcon("home", 15)]);
+  homeBtn.addEventListener("click", () => actions.toggleHome?.(homeBtn));
+  const homeCell = el("div", { className: "sci-ctrl-cell" }, [
+    el("span", { className: "sci-ctrl-leg sci-leg-s", text: "HOME" }),
+    homeBtn,
+  ]);
+
+  const tabPrevBtn = el("button", {
+    id: "sciTabPrevKey",
+    type: "button",
+    className: "sci-ctrl-pill",
+    attrs: { "aria-label": "Previous mode", title: "Previous mode" },
+  }, [buildIcon("tabPrev", 14)]);
+  tabPrevBtn.addEventListener("click", () => actions.stepTab?.(-1));
+  const prevCell = el("div", { className: "sci-ctrl-cell" }, [
+    el("span", { className: "sci-ctrl-leg", text: "\u00A0" }),
+    tabPrevBtn,
+  ]);
+
+  const setupBtn = el("button", {
+    id: "sciSetupKey",
+    type: "button",
+    className: "sci-ctrl-pill",
+    attrs: { "aria-label": "Setup", title: "Setup & Tools", "aria-controls": drawer.id, "aria-expanded": "false" },
+  }, [buildIcon("sliders", 14)]);
+  setupBtn.addEventListener("click", () => display("tools", setupBtn));
+  const setupCell = el("div", { className: "sci-ctrl-cell" }, [
+    el("span", { className: "sci-ctrl-leg sci-leg-s", text: "SETUP" }),
+    setupBtn,
+  ]);
+
+  const backBtn = el("button", {
+    id: "sciBackKey",
+    type: "button",
+    className: "sci-ctrl-pill",
+    attrs: { "aria-label": "Back", title: "Back / Close" },
+  }, [buildIcon("returnArrow", 14)]);
+  backBtn.addEventListener("click", () => {
+    if (opened) close();
+    else actions.onBack?.();
+  });
+  const backCell = el("div", { className: "sci-ctrl-cell" }, [
+    el("span", { className: "sci-ctrl-leg", text: "\u00A0" }),
+    backBtn,
+  ]);
+
+  leftCluster.append(onCell, homeCell, prevCell, setupCell, backCell);
+
+  /* Center Recessed Circular Matte-Black Sculpted D-Pad (ArtCraft 02A) */
   const pad = el("div", { className: "sci-cursor-pad sci-dpad-cross", attrs: { dir: "ltr", role: "group" } });
   for (const [name, symbol, cls] of [
     ["Up", "▲", "sci-dpad-up"],
@@ -120,11 +179,56 @@ export function mountCasioControls(host, actions) {
     ["Right", "▶", "sci-dpad-right"],
     ["Down", "▼", "sci-dpad-down"],
   ]) {
-    const key = button("sciCursor" + name, symbol, () => actions.cursor(name));
-    key.classList.add("sci-dpad-btn", cls);
+    const key = button("sciCursor" + name, symbol, () => actions.cursor(name), "sci-dpad-btn " + cls);
     pad.append(key);
   }
-  keys.append(leftKeys, pad);
+
+  /* Right Cluster: →| Tab Next + Tall Vertical Page Up/Down Rocker (« / ») */
+  const rightCluster = el("div", { className: "sci-deck-right" });
+  const tabNextBtn = el("button", {
+    id: "sciTabNextKey",
+    type: "button",
+    className: "sci-ctrl-pill",
+    attrs: { "aria-label": "Next mode", title: "Next mode" },
+  }, [buildIcon("tabNext", 14)]);
+  tabNextBtn.addEventListener("click", () => actions.stepTab?.(1));
+  const nextCell = el("div", { className: "sci-ctrl-cell" }, [
+    el("span", { className: "sci-ctrl-leg", text: "\u00A0" }),
+    tabNextBtn,
+  ]);
+
+  const rocker = el("div", { className: "sci-page-rocker", attrs: { role: "group", "aria-label": "Page scroll" } }, [
+    (() => {
+      const b = el("button", { type: "button", className: "sci-rocker-half", attrs: { "aria-label": "Page up" } }, [buildIcon("pageUp", 13)]);
+      b.addEventListener("click", () => actions.cursor("Up"));
+      return b;
+    })(),
+    (() => {
+      const b = el("button", { type: "button", className: "sci-rocker-half", attrs: { "aria-label": "Page down" } }, [buildIcon("pageDown", 13)]);
+      b.addEventListener("click", () => actions.cursor("Down"));
+      return b;
+    })(),
+  ]);
+  rightCluster.append(nextCell, rocker);
+
+  deck.append(leftCluster, pad, rightCluster);
+
+  /* Bind the physical CATALOG, TOOLS, and FMT hardware keys on the keypad itself! */
+  const format = byId("sciFormatKey");
+  const catalog = byId("sciCatalogKey");
+  const tools = byId("sciToolsKey");
+  format?.addEventListener("click", actions.cycleFormat);
+  if (catalog) {
+    catalog.setAttribute("aria-controls", drawer.id);
+    catalog.setAttribute("aria-expanded", "false");
+    catalog.addEventListener("click", () => display("catalog", catalog));
+  }
+  if (tools) {
+    tools.setAttribute("aria-controls", drawer.id);
+    tools.setAttribute("aria-expanded", "false");
+    tools.addEventListener("click", () => display("tools", tools));
+  }
+
   drawer.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       e.preventDefault();
@@ -132,28 +236,36 @@ export function mountCasioControls(host, actions) {
       opener?.focus();
     }
   });
+
   return {
     close,
+    homeBtn,
     sync(s, canFormat) {
-      format.disabled = !canFormat;
-      const names = {
-        auto: "sci.formatDecimal",
-        exact: "sci.formatExact",
-        mixed: "sci.formatMixed",
-        decimal: "sci.formatDecimal",
-        eng: "sci.formatEng",
-        sci: "sci.formatSci",
-      };
-      format.title =
-        t("sci.format") + " · " + (s.resultFormat === "auto" ? s.numberFormat : t(names[s.resultFormat]));
-      format.setAttribute("aria-label", format.title);
+      if (format) {
+        format.disabled = !canFormat;
+        const names = {
+          auto: "sci.formatDecimal",
+          exact: "sci.formatExact",
+          mixed: "sci.formatMixed",
+          decimal: "sci.formatDecimal",
+          eng: "sci.formatEng",
+          sci: "sci.formatSci",
+        };
+        format.title =
+          t("sci.format") + " · " + (s.resultFormat === "auto" ? s.numberFormat : t(names[s.resultFormat]));
+        format.setAttribute("aria-label", format.title);
+      }
       pad.setAttribute("aria-label", t("sci.cursorPad"));
-      for (const direction of ["Left", "Right", "Up", "Down"])
-        byId("sciCursor" + direction).setAttribute("aria-label", t("sci.cursor" + direction));
+      for (const direction of ["Left", "Right", "Up", "Down"]) {
+        byId("sciCursor" + direction)?.setAttribute("aria-label", t("sci.cursor" + direction));
+      }
       if (opened === "tools") {
-        byId("sciToolsAngle").value = s.angleUnit;
-        byId("sciToolsFormat").value = s.numberFormat;
-        byId("sciToolsComplex").value = s.complexMode;
+        const a = byId("sciToolsAngle");
+        const f = byId("sciToolsFormat");
+        const c = byId("sciToolsComplex");
+        if (a) a.value = s.angleUnit;
+        if (f) f.value = s.numberFormat;
+        if (c) c.value = s.complexMode;
       }
     },
   };

@@ -16,22 +16,79 @@
   border-radius: 0;
 }
 
-/* Authentic Classic Win95/98 Navy Gradient Titlebar (top of frameless window!) */
+/* Authentic Classic Win95/98 2-Row Frame (Navy Gradient Titlebar on top + Raised Gray Toolbar below) */
+:root[data-theme="retro"] .header {
+  background: var(--bg-surface);
+  border-block-end: 1px solid var(--border-default);
+}
+
 :root[data-theme="retro"] .desktop-titlebar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  gap: 0;
+  padding: 0;
   background: var(--retro-titlebar-grad);
   color: var(--retro-titlebar-fg);
-  border-block-end: 1px solid var(--border-default);
-  padding-inline: 0.45rem;
-  min-height: 30px;
 }
 
 :root[data-theme="retro"][dir="rtl"] .desktop-titlebar {
   background: var(--retro-titlebar-grad-rtl);
+  grid-template-columns: auto minmax(0, 1fr);
 }
 
+:root[data-theme="retro"] .header-brand {
+  grid-column: 1;
+  grid-row: 1;
+  padding-block: 0.22rem;
+  padding-inline: 0.55rem;
+}
+
+:root[data-theme="retro"][dir="rtl"] .header-brand {
+  grid-column: 2;
+}
+
+:root[data-theme="retro"] .header-brand h1,
 :root[data-theme="retro"] .desktop-titlebar-title {
   color: var(--retro-titlebar-fg);
   font-weight: 700;
+  font-size: 0.82rem;
+}
+
+:root[data-theme="retro"] .desktop-titlebar > .win-captions {
+  grid-column: 2;
+  grid-row: 1;
+  align-items: center;
+  padding-inline-end: 0.35rem;
+}
+
+:root[data-theme="retro"][dir="rtl"] .desktop-titlebar > .win-captions {
+  grid-column: 1;
+  padding-inline-start: 0.35rem;
+  padding-inline-end: 0;
+  direction: ltr;
+}
+
+:root[data-theme="retro"] .desktop-toolbar {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  background: var(--bg-surface);
+  border-block-start: 1px solid var(--border-subtle);
+  border-block-end: 1px solid var(--border-default);
+  box-shadow: var(--bevel-raised);
+  padding-block: 0.32rem;
+  padding-inline: 0.55rem;
+}
+
+:root[data-theme="retro"] .desktop-toolbar .tool-tabs {
+  margin-inline: 0;
+  margin-inline-end: auto;
+}
+
+:root[data-theme="retro"] .mini-header-bar {
+  background: var(--retro-titlebar-grad);
+  color: var(--retro-titlebar-fg);
+  padding-inline: 0.4rem;
 }
 
 :root[data-theme="retro"] .win-caption-btn {
@@ -39,9 +96,9 @@
   color: var(--text-primary);
   box-shadow: var(--bevel-raised);
   border-radius: 0;
-  width: 22px;
-  height: 20px;
-  min-height: 20px;
+  inline-size: 22px;
+  min-block-size: 20px;
+  block-size: 20px;
   margin-inline-start: 2px;
 }
 
@@ -59,40 +116,29 @@
   color: var(--titlebar-close-hover-fg);
 }
 
-/* Classic Win95/98 Raised Workspace Toolbar Band directly below Navy Titlebar */
-:root[data-theme="retro"] .desktop-toolbar {
-  background: var(--bg-surface);
-  border-block-end: 1px solid var(--border-default);
-  box-shadow: var(--bevel-raised);
-  padding-block: 0.25rem;
-  padding-inline: 0.45rem;
-}
-
-:root[data-theme="retro"] .tool-tabs {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  gap: 3px;
-}
-
+:root[data-theme="retro"] .desktop-toolbar .tool-tab,
 :root[data-theme="retro"] .tool-tab {
   background: var(--bg-surface);
   color: var(--text-primary);
   box-shadow: var(--bevel-raised);
   border-radius: 0;
   border: none;
+  min-block-size: 28px;
 }
 
+:root[data-theme="retro"] .desktop-toolbar .tool-tab + .tool-tab,
 :root[data-theme="retro"] .tool-tab + .tool-tab {
   border-inline-start: none;
 }
 
+:root[data-theme="retro"] .desktop-toolbar .tool-tab.active,
 :root[data-theme="retro"] .tool-tab.active {
   background: var(--accent-gold);
   color: var(--text-on-accent);
   box-shadow: var(--bevel-sunken);
 }
 
+:root[data-theme="retro"] .desktop-toolbar .utility-btn,
 :root[data-theme="retro"] .focus-profile-chip,
 :root[data-theme="retro"] .utility-btn,
 :root[data-theme="retro"] .calc-btn,
@@ -105,6 +151,20 @@
   box-shadow: var(--bevel-raised);
 }
 
+:root[data-theme="retro"] .calc-btn {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: var(--text-on-accent);
+}
+
+:root[data-theme="retro"] .reset-btn,
+:root[data-theme="retro"] .copy-btn,
+:root[data-theme="retro"] .utility-btn,
+:root[data-theme="retro"] .desktop-toolbar .utility-btn {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
 :root[data-theme="retro"] .focus-profile-chip:active,
 :root[data-theme="retro"] .utility-btn:active,
 :root[data-theme="retro"] .calc-btn:active,
@@ -115,11 +175,288 @@
 
 :root[data-theme="retro"] .calc-section:not(.sci-hw-scope),
 :root[data-theme="retro"] .right-dock,
-:root[data-theme="retro"] .modal-card {
+:root[data-theme="retro"] .modal-card,
+:root[data-theme="retro"] .modal-card-wide {
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
   box-shadow: var(--bevel-raised);
   border-radius: 0;
+}
+
+:root[data-theme="retro"] .right-dock:not(.is-drawer),
+:root[data-theme="retro"] .sci-right-workbench {
+  block-size: calc(100dvh - 7.45rem);
+  max-block-size: calc(100dvh - 7.45rem);
+}
+
+@media (min-width: 1024px) {
+  :root[data-theme="retro"]:not([data-scale="130"]):not([data-scale="150"]) body:not(.is-mini-mode) .right-dock:not(.is-drawer),
+  :root[data-theme="retro"]:not([data-scale="130"]):not([data-scale="150"]) body:not(.is-mini-mode) .sci-right-workbench {
+    position: static;
+    block-size: 100%;
+    max-block-size: 100%;
+  }
+}
+
+:root[data-theme="retro"] body.is-mini-mode .right-dock:not(.is-drawer) {
+  position: static;
+  block-size: 100%;
+  max-block-size: 100%;
+}
+
+:root[data-theme="retro"] .workbench-splitter {
+  border-radius: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] .workbench-splitter > span {
+  border-radius: 0;
+  background: var(--border-strong);
+}
+
+:root[data-theme="retro"] .mini-header-actions .mini-tool-btn {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: 0;
+  color: var(--text-primary);
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] .mini-header-actions .mini-tool-btn:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+:root[data-theme="retro"] .mini-header-actions .mini-tool-btn:active {
+  box-shadow: var(--bevel-pressed);
+}
+
+:root[data-theme="retro"] .mini-header-actions #miniPinBtn[aria-pressed="true"] {
+  background-color: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: var(--text-on-accent);
+  box-shadow: var(--bevel-sunken);
+}
+
+:root[data-theme="retro"] #card-standard .std-hero-screen {
+  border-radius: 0;
+  background: var(--bg-well);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--bevel-sunken);
+}
+
+:root[data-theme="retro"] #card-standard .calc-mem-btn {
+  border-radius: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] #card-standard .std-keypad .calc-key {
+  background: var(--bg-key);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: 0;
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] #card-standard .std-keypad .calc-key-op {
+  background: var(--bg-key-op);
+  color: var(--std-op-fg);
+  border: 1px solid var(--border-default);
+  border-radius: 0;
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] #card-standard .std-keypad .calc-key-eq {
+  background: var(--accent-gold);
+  border: 1px solid var(--accent-gold);
+  color: var(--text-on-accent);
+  border-radius: 0;
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] #card-standard .std-keypad .calc-key:active,
+:root[data-theme="retro"] #card-standard .std-keypad .calc-key.is-key-pressed {
+  box-shadow: var(--bevel-pressed);
+}
+
+:root[data-theme="retro"] .dock-tabs {
+  gap: 3px;
+}
+
+:root[data-theme="retro"] .dock-tab {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--bevel-raised);
+  border-block-end: none;
+  padding-block: 0.28rem;
+  padding-inline: 0.65rem;
+}
+
+:root[data-theme="retro"] .dock-tab.active {
+  background: var(--accent-gold);
+  color: var(--text-on-accent);
+  box-shadow: var(--bevel-sunken);
+}
+
+:root[data-theme="retro"] .history-scope-btn,
+:root[data-theme="retro"] .hcard-replay-btn,
+:root[data-theme="retro"] .dock-trash-btn {
+  border-radius: 0;
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] .history-row-actions .hcard-icon-btn {
+  border-radius: 0;
+  opacity: 0.75;
+}
+
+:root[data-theme="retro"] .history-item {
+  border-radius: 0;
+  background: var(--bg-well);
+  border: 1px solid var(--border-default);
+}
+
+:root[data-theme="retro"] .history-item.is-latest,
+:root[data-theme="retro"] .history-item.is-protected {
+  border: 2px solid var(--accent-gold);
+}
+
+/* Classic Win95/98 Square 3D Bevels for Settings / Focus Profiles Modal */
+:root[data-theme="retro"] #settingsModal .modal-header {
+  background: var(--retro-titlebar-grad);
+  border-block-end: none;
+  padding-block: 0.48rem;
+  padding-inline: 0.72rem;
+}
+
+:root[data-theme="retro"] #settingsModal .modal-title {
+  color: var(--retro-titlebar-fg);
+  font-size: 0.94rem;
+}
+
+:root[data-theme="retro"] #settingsModal .modal-subtitle {
+  color: var(--retro-titlebar-fg);
+  opacity: 0.92;
+}
+
+:root[data-theme="retro"] #settingsModal .modal-close-x {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: 0;
+  color: var(--text-primary);
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] #settingsModal .about-box-title,
+:root[data-theme="retro"] #settingsModal .settings-section-title {
+  color: var(--accent-gold);
+}
+
+:root[data-theme="retro"] .focus-preset-grid .mode-btn,
+:root[data-theme="retro"] .focus-card-btn {
+  border-radius: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] .focus-preset-grid .mode-btn.active,
+:root[data-theme="retro"] .focus-preset-grid .mode-btn[aria-pressed="true"],
+:root[data-theme="retro"] .focus-card-btn.active,
+:root[data-theme="retro"] .focus-card-btn[aria-pressed="true"] {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: var(--text-on-accent);
+  box-shadow: var(--bevel-sunken);
+}
+
+:root[data-theme="retro"] .focus-card-btn.active .focus-card-title,
+:root[data-theme="retro"] .focus-card-btn[aria-pressed="true"] .focus-card-title,
+:root[data-theme="retro"] .focus-card-btn.active .focus-card-desc,
+:root[data-theme="retro"] .focus-card-btn[aria-pressed="true"] .focus-card-desc {
+  color: var(--text-on-accent);
+}
+
+:root[data-theme="retro"] .visible-tool-pill {
+  border-radius: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] .visible-tool-pill:has(.settings-checkbox:checked) {
+  background: var(--bg-well);
+  border-color: var(--accent-gold);
+  color: var(--text-primary);
+  box-shadow: var(--bevel-sunken);
+}
+
+:root[data-theme="retro"] .settings-pref-row,
+:root[data-theme="retro"] .settings-more-summary,
+:root[data-theme="retro"] #settingsModal .settings-more-body {
+  border-radius: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] #settingsModal .settings-more-pill {
+  border-radius: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] #settingsModal .mode-toggle:not(.focus-preset-grid) .mode-btn {
+  border-radius: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] #settingsModal .mode-toggle:not(.focus-preset-grid) .mode-btn.active,
+:root[data-theme="retro"] #settingsModal #settingsDockModeToggle .mode-btn.active {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: var(--text-on-accent);
+  box-shadow: var(--bevel-sunken);
+}
+
+:root[data-theme="retro"] .settings-checkbox {
+  border-radius: 0;
+  box-shadow: var(--bevel-sunken);
+}
+
+:root[data-theme="retro"] .settings-checkbox::after {
+  border-radius: 0;
+  background: var(--bg-surface);
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] #settingsModal #resetFocusDefaultsBtn,
+:root[data-theme="retro"] #settingsModal #closeSettingsBtn {
+  border-radius: 0;
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] #settingsModal #resetFocusDefaultsBtn {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+:root[data-theme="retro"] #settingsModal #closeSettingsBtn {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: var(--text-on-accent);
 }
 
 :root[data-theme="retro"] .calc-section:not(.sci-hw-scope) .calc-key {
@@ -160,7 +497,7 @@
 :root[data-theme="retro"] .sci-hw-scope {
   background: var(--hw-body-grad);
   border: 1px solid var(--hw-body-border);
-  border-radius: var(--radius-panel);
+  border-radius: 20px;
   box-shadow: var(--hw-body-shadow);
   color: var(--text-primary);
 }
@@ -171,54 +508,104 @@
 }
 
 :root[data-theme="retro"] .sci-hw-scope .sci-bezel {
-  background: var(--bg-well);
+  background: var(--hw-bezel-grad);
   border: 2px solid var(--hw-bezel-border);
-  border-radius: var(--radius-key);
+  border-radius: 14px;
+  box-shadow: var(--inst-display-shadow);
+}
+
+:root[data-theme="retro"] .sci-hw-scope .sci-display-body {
+  background: var(--hw-lcd-bg);
+  color: var(--hw-lcd-fg);
+}
+
+:root[data-theme="retro"] .sci-hw-scope .calc-screen {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+:root[data-theme="retro"] .sci-hw-scope .sci-expr-input {
+  background: transparent;
+  box-shadow: none;
+  color: var(--hw-lcd-fg);
 }
 
 :root[data-theme="retro"] .sci-hw-scope .sci-softkey {
-  background: var(--bg-surface);
-  color: var(--text-secondary);
+  background: transparent;
+  color: var(--hw-brand-fg);
+  border-radius: 5px;
+  box-shadow: none;
 }
 
 :root[data-theme="retro"] .sci-hw-scope .sci-softkey[aria-selected="true"] {
-  background: var(--bg-well);
-  color: var(--accent-gold);
-}
-
-:root[data-theme="retro"] .sci-hw-scope .mode-btn,
-:root[data-theme="retro"] .sci-hw-scope .utility-btn,
-:root[data-theme="retro"] .sci-hw-scope .link-btn,
-:root[data-theme="retro"] .sci-hw-scope .well-copy-btn,
-:root[data-theme="retro"] .sci-hw-scope .calc-mem-btn {
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-chrome);
+  background: var(--hw-lcd-bg);
+  color: var(--hw-lcd-fg);
   box-shadow: none;
 }
 
-:root[data-theme="retro"] .sci-hw-scope .mode-btn.active,
-:root[data-theme="retro"] .sci-hw-scope .calc-btn {
-  background: var(--accent-gold);
-  border-color: var(--accent-gold);
-  color: var(--text-on-accent);
-  border-radius: var(--radius-chrome);
-  box-shadow: none;
+:root[data-theme="retro"] .sci-hw-scope .sci-hw-key-fn {
+  border-radius: 999px;
+  background: var(--hw-sci-grad);
+  border: 1px solid var(--hw-sci-border);
+  color: var(--hw-sci-fg);
+  box-shadow: var(--hw-key-shadow);
 }
 
-:root[data-theme="retro"] .sci-hw-scope .calc-key,
-:root[data-theme="retro"] .sci-hw-scope .sci-dpad-btn {
-  border-radius: var(--radius-key);
+:root[data-theme="retro"] .sci-hw-scope .sci-hw-key-num,
+:root[data-theme="retro"] .sci-hw-scope .sci-hw-key-op,
+:root[data-theme="retro"] .sci-hw-scope .sci-hw-key-del,
+:root[data-theme="retro"] .sci-hw-scope .sci-hw-key-ac {
+  border-radius: 13px;
+  background: var(--hw-digit-grad);
+  border: 1px solid var(--hw-digit-border);
+  color: var(--hw-digit-fg);
+  box-shadow: var(--hw-key-shadow);
+}
+
+:root[data-theme="retro"] .sci-hw-scope .sci-hw-key-shift {
+  border-radius: 999px;
+  background: var(--hw-shift-grad);
+  border: 1px solid var(--hw-shift-border);
+  color: var(--hw-shift-fg);
+  box-shadow: var(--hw-shift-shadow);
+}
+
+:root[data-theme="retro"] .sci-hw-scope .sci-hw-key-alpha {
+  border-radius: 999px;
+  background: var(--hw-alpha-grad);
+  border: 1px solid var(--hw-alpha-border);
+  color: var(--hw-alpha-fg);
+  box-shadow: var(--hw-alpha-shadow);
+}
+
+:root[data-theme="retro"] .sci-hw-scope .sci-hw-key-exe {
+  border-radius: 14px;
+  background: var(--hw-exe-grad);
+  border: 1px solid var(--hw-exe-border);
+  color: var(--hw-exe-fg);
+  box-shadow: var(--hw-exe-shadow);
+}
+
+:root[data-theme="retro"] .sci-hw-scope .sci-dpad-btn,
+:root[data-theme="retro"] .sci-hw-scope .sci-dpad-ok,
+:root[data-theme="retro"] .sci-hw-scope .sci-control-left .mode-btn,
+:root[data-theme="retro"] .sci-hw-scope .sci-hw-key-mem {
+  border-radius: 999px;
   background: var(--hw-ctrl-grad);
   border: 1px solid var(--hw-ctrl-border);
   color: var(--hw-ctrl-fg);
   box-shadow: var(--hw-ctrl-shadow);
 }
 
-:root[data-theme="retro"] .sci-hw-scope .calc-key-eq,
-:root[data-theme="retro"] .sci-hw-scope .sci-dpad-ok {
-  background: var(--hw-exe-grad);
-  border-color: var(--hw-exe-border);
-  color: var(--hw-exe-fg);
+:root[data-theme="retro"] .sci-right-workbench,
+:root[data-theme="retro"] .sci-wb-tab {
+  border-radius: 0;
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] .sci-wb-tab.active {
+  background: var(--accent-gold);
+  color: var(--text-on-accent);
+  box-shadow: var(--bevel-sunken);
 }

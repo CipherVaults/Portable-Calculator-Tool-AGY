@@ -50,13 +50,21 @@ export function initUnitsTool({
   const resetBtn = byId("resetUnitsBtn");
   const copyBtn = byId("copyUnitsBtn");
   const resultEl = byId("unitsResult");
+  const allPanelEl = byId("unitsAllPanel");
   const allGridEl = byId("unitsAllGrid");
+  const exactDefEl = byId("unitsExactDefText");
+  const dockUnitsHost = byId("dockUnitsHost");
   const traceEl = byId("unitsTrace");
   const copyStepsBtn = byId("copyStepsUnitsBtn");
   const liveResultEl = byId("unitsLiveResult");
   const toStdBtn = byId("unitsToStdBtn");
   const toPctBtn = byId("unitsToPercentBtn");
   const toSciBtn = byId("unitsToSciBtn");
+
+  // Promote All-Units matrix cleanly into Right Dock on desktop (ArtCraft 06A)
+  if (surface !== "mini" && allPanelEl && dockUnitsHost) {
+    dockUnitsHost.replaceChildren(allPanelEl);
+  }
 
   function currentCategory() {
     return categories.find((c) => c.id === activeCategoryId) || categories[0] || null;
@@ -139,7 +147,7 @@ export function initUnitsTool({
     renderBadge(cat);
   }
 
-  function renderAllUnitsGrid(allUnits, activeToId) {
+  function renderAllUnitsGrid(allUnits, activeToId, activeFromId = null) {
     if (!allGridEl) return;
     if (!Array.isArray(allUnits) || allUnits.length === 0) {
       allGridEl.replaceChildren(el("div", { className: "units-all-empty", text: t("units.allEmpty") }));
@@ -147,11 +155,18 @@ export function initUnitsTool({
     }
     const tiles = allUnits.map((item) => {
       const isSelected = item.id === activeToId;
+      const isSource = item.id === activeFromId;
+      const classes = ["units-all-tile"];
+      if (isSelected) classes.push("is-selected", "is-target");
+      else if (isSource) classes.push("is-source");
+      const headChildren = [el("bdi", { className: "units-tile-sym", text: item.symbol })];
+      if (isSource) headChildren.push(el("span", { className: "units-tile-tag units-tile-tag-src", text: "SOURCE" }));
+      else if (isSelected) headChildren.push(el("span", { className: "units-tile-tag units-tile-tag-tgt", text: "TARGET" }));
       const tile = el(
         "button",
         {
           type: "button",
-          className: isSelected ? "units-all-tile is-selected" : "units-all-tile",
+          className: classes.join(" "),
           dataset: { unitId: item.id },
           attrs: {
             title: item.name + " (" + item.symbol + "): " + item.value,
@@ -159,7 +174,7 @@ export function initUnitsTool({
           },
         },
         [
-          el("bdi", { className: "units-tile-sym", text: item.symbol }),
+          el("div", { className: "units-tile-head" }, headChildren),
           el("bdi", { className: "units-tile-val num-ltr", text: localizeDigits(item.display) }),
           el("span", { className: "units-tile-name", text: item.name }),
         ]
@@ -238,7 +253,13 @@ export function initUnitsTool({
       }
 
       renderSingleLiveResult(liveResultEl, primaryText);
-      renderAllUnitsGrid(res.allUnits, res.to);
+      if (exactDefEl) {
+        exactDefEl.textContent =
+          steps.length > 0
+            ? steps.map((s) => s.text).join(" · ")
+            : res.inputDisplay + " " + res.fromSymbol + " = " + primaryText;
+      }
+      renderAllUnitsGrid(res.allUnits, res.to, res.from);
       if (copyBtn) copyBtn.disabled = false;
       if (toStdBtn) toStdBtn.disabled = false;
       if (toPctBtn) toPctBtn.disabled = false;
@@ -277,7 +298,7 @@ export function initUnitsTool({
     renderCategoryPills();
     populateUnitSelects(found, fromOverride, toOverride);
     if (typeof onCategorySelected === "function") {
-      onCategorySelected(found.id);
+      onCategorySelected(found.id, categoryName(found), found.units.length);
     }
     if (runImmediately) {
       runConvert("none");
@@ -297,6 +318,17 @@ export function initUnitsTool({
     }
     valueInput.focus();
     runConvert("auto");
+  });
+
+  document.querySelectorAll("#card-units [data-unit-quick]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!valueInput) return;
+      valueInput.value = btn.dataset.unitQuick || "1";
+      document.querySelectorAll("#card-units [data-unit-quick]").forEach((chip) => {
+        chip.classList.toggle("is-active", chip === btn);
+      });
+      runConvert("auto");
+    });
   });
 
   valueInput?.addEventListener("input", () => runConvert("auto"));

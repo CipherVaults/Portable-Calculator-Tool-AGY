@@ -85,6 +85,7 @@ export function initDateTool({
   cancelAutoSave,
   openSettings,
   openNoteEditor,
+  onCountdownsChanged,
 }) {
   const copyTexts = {
     countdown: "",
@@ -180,7 +181,19 @@ export function initDateTool({
   const cdCopyStepsBtn = byId("copyStepsCdBtn");
   const cdFromNowClock = byId("cdFromNowClock");
   const railCountdownsList = byId("railCountdownsList");
+  const dockCountdownsList = byId("dockCountdownsList");
   const railNewCountdownBtn = byId("railNewCountdownBtn");
+  const cdSegDays = byId("cdSegDays");
+  const cdSegHours = byId("cdSegHours");
+  const cdSegMinutes = byId("cdSegMinutes");
+  const cdSegSeconds = byId("cdSegSeconds");
+
+  function setCountdownSegments(days, hours, minutes, seconds) {
+    if (cdSegDays) cdSegDays.textContent = days;
+    if (cdSegHours) cdSegHours.textContent = hours;
+    if (cdSegMinutes) cdSegMinutes.textContent = minutes;
+    if (cdSegSeconds) cdSegSeconds.textContent = seconds;
+  }
 
   function updateFromNowClock() {
     if (!cdFromNowClock) return;
@@ -315,14 +328,74 @@ export function initDateTool({
   }
 
   function renderRailCountdowns(items) {
+    const list = Array.isArray(items) ? items : [];
+    onCountdownsChanged?.(list.length);
+
+    if (dockCountdownsList) {
+      if (list.length === 0) {
+        dockCountdownsList.replaceChildren(
+          el("div", { className: "history-empty", text: t("rail.noSavedCountdowns") })
+        );
+      } else {
+        const dockCards = list.map((item) => {
+          const meta = getMarkMeta(item.mark);
+          const isActive = item.id === activeCountdownId;
+          const tagLabel = (meta ? meta.glyph + " " + t(meta.labelKey) : t("nav.countdown")) + (isActive ? " · ACTIVE" : "");
+          const openBtn = el("button", {
+            type: "button",
+            className: "hcard-replay-btn",
+            text: "Open ↗",
+          });
+          const activate = () => {
+            setActiveMode("countdown");
+            cdSelect.value = item.id;
+            cdSelect.dispatchEvent(new Event("change", { bubbles: true }));
+          };
+          openBtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            activate();
+          });
+          const card = el(
+            "div",
+            {
+              className: isActive ? "history-item dock-cd-card is-latest" : "history-item dock-cd-card",
+            },
+            [
+              el("div", { className: "history-card-head" }, [
+                el("span", {
+                  className: meta ? "history-calc " + meta.className : "history-calc",
+                  text: tagLabel,
+                }),
+                el("span", { className: "dock-cd-star", text: isActive ? "★" : "☆", attrs: { "aria-hidden": "true" } }),
+              ]),
+              el("div", { className: "history-card-body" }, [
+                el("div", {
+                  className: "history-inputs num-ltr",
+                  text: item.targetDate + (item.targetTime ? " · " + item.targetTime : ""),
+                }),
+                el("div", { className: "history-result dock-cd-title", text: item.title }),
+              ]),
+              el("div", { className: "history-card-foot" }, [
+                el("span", { className: "history-time", text: item.note?.headline || item.targetDate }),
+                openBtn,
+              ]),
+            ]
+          );
+          card.addEventListener("click", activate);
+          return card;
+        });
+        dockCountdownsList.replaceChildren(...dockCards);
+      }
+    }
+
     if (!railCountdownsList) return;
-    if (!items || items.length === 0) {
+    if (list.length === 0) {
       railCountdownsList.replaceChildren(
         el("div", { className: "rail-cd-empty", text: t("rail.noSavedCountdowns") })
       );
       return;
     }
-    const rows = items.map((item) => {
+    const rows = list.map((item) => {
       const meta = getMarkMeta(item.mark);
       const isActive = item.id === activeCountdownId;
       const metaParts = [
@@ -420,7 +493,8 @@ export function initDateTool({
     if (!targetDate) {
       stopCountdownTimer();
       cdClock.textContent = "—";
-      cdClock.className = "countdown-big is-idle num-ltr";
+      cdClock.className = "countdown-big is-idle num-ltr sr-only";
+      setCountdownSegments("--", "--", "--", "--");
       cdPhase.classList.add("hidden");
       cdStatus.textContent = t("date.countdown.idle");
       renderTraceList(cdTrace, [t("date.countdown.hint")], true);
@@ -465,14 +539,19 @@ export function initDateTool({
     }
 
     const r = resp.result;
+    const dFmt = formatLocaleNumber(r.days);
+    const hFmt = localizeDigits(String(r.hours).padStart(2, "0"));
+    const mFmt = localizeDigits(String(r.minutes).padStart(2, "0"));
+    const sFmt = localizeDigits(String(r.seconds).padStart(2, "0"));
+    setCountdownSegments(dFmt, hFmt, mFmt, sFmt);
     cdClock.textContent = t("date.countdown.clock", {
-      d: formatLocaleNumber(r.days),
-      h: localizeDigits(String(r.hours).padStart(2, "0")),
-      m: localizeDigits(String(r.minutes).padStart(2, "0")),
-      s: localizeDigits(String(r.seconds).padStart(2, "0")),
+      d: dFmt,
+      h: hFmt,
+      m: mFmt,
+      s: sFmt,
     });
     cdClock.className =
-      r.status === "past" ? "countdown-big is-past num-ltr" : "countdown-big num-ltr";
+      r.status === "past" ? "countdown-big is-past num-ltr sr-only" : "countdown-big num-ltr sr-only";
 
     cdPhase.classList.remove("hidden", "is-finished");
     if (r.status === "now") {
