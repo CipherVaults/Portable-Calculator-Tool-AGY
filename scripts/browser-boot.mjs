@@ -665,9 +665,15 @@ async function runBootTests() {
     })()`);
     await page.waitFor(`document.getElementById("tipResult").textContent.includes("Each: 40.00")`);
 
-    // Verify App Footer is visible and contains v2.0.0
+    // Verify App Footer is visible and contains v2.0.0 + CipherVaults (without removed credit)
     const footerText = await page.evaluate(`document.getElementById("appFooter")?.textContent || ""`);
-    assert(footerText.includes("Portable Calculator Tool") && footerText.includes("2.0.0"), `Footer missing expected text: "${footerText}"`);
+    assert(
+      footerText.includes("Portable Calculator Tool") &&
+        footerText.includes("2.0.0") &&
+        footerText.includes("CipherVaults") &&
+        !footerText.includes("Mohamed Sayed"),
+      `Footer missing expected text: "${footerText}"`
+    );
 
     // M7: Verify 3 themes (terminal, daylight, retro) + zero-flash localStorage + Specimen route
     await page.evaluate(`document.getElementById("settingsBtn").click()`);

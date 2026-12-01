@@ -197,6 +197,18 @@ pub struct SettingsDoc {
     pub history_dock: String,
     #[serde(default = "default_tactile_keys")]
     pub tactile_keys: bool,
+    #[serde(default = "default_true")]
+    pub confirm_countdown_edit: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mini_basic_width: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mini_basic_height: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mini_basic_history_open: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mini_sci_width: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mini_sci_height: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -239,6 +251,10 @@ fn default_tactile_keys() -> bool {
     true
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct StateDoc {
@@ -263,6 +279,10 @@ pub struct CountdownItem {
     pub target_time: Option<String>,
     #[serde(default)]
     pub target_utc_offset_minutes: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_date: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_time: Option<String>,
     #[serde(default)]
     pub saved_at_ms: i64,
     #[serde(default)]
@@ -568,6 +588,34 @@ fn validate_settings(req: &str) -> Result<String, ApiError> {
             "historyDock must be \"auto\", \"open\", or \"hidden\".",
         ));
     }
+    for (field, val) in [
+        ("miniBasicWidth", doc.mini_basic_width),
+        ("miniSciWidth", doc.mini_sci_width),
+    ] {
+        if let Some(w) = val {
+            if !(260..=2000).contains(&w) {
+                return Err(ApiError::new(
+                    "invalid_document",
+                    Some(field.to_string()),
+                    format!("{field} must be within 260..=2000."),
+                ));
+            }
+        }
+    }
+    for (field, val) in [
+        ("miniBasicHeight", doc.mini_basic_height),
+        ("miniSciHeight", doc.mini_sci_height),
+    ] {
+        if let Some(h) = val {
+            if !(400..=1600).contains(&h) {
+                return Err(ApiError::new(
+                    "invalid_document",
+                    Some(field.to_string()),
+                    format!("{field} must be within 400..=1600."),
+                ));
+            }
+        }
+    }
     serde_json::to_string(&doc)
         .map_err(|_| ApiError::new("internal_error", None, "Failed to canonicalize settings."))
 }
@@ -605,6 +653,15 @@ fn validate_history_doc(req: &str) -> Result<String, ApiError> {
         .map_err(|_| ApiError::new("internal_error", None, "Failed to canonicalize history."))
 }
 
+fn is_valid_iso_date(s: &str) -> bool {
+    s.len() == 10 && date_core::parse_date(s, date_core::Field::StartDate).is_ok()
+}
+
+fn is_valid_iso_time(s: &str) -> bool {
+    matches!(s.len(), 5 | 8)
+        && date_core::parse_time(s, date_core::Field::TargetTime, true).is_ok()
+}
+
 fn validate_countdowns(req: &str) -> Result<String, ApiError> {
     let doc: CountdownsDoc = parse_strict_json(req)?;
     check_schema_version_exact(doc.schema_version)?;
@@ -631,12 +688,39 @@ fn validate_countdowns(req: &str) -> Result<String, ApiError> {
                 "Countdown title must be 1..=200 bytes.",
             ));
         }
-        if item.target_date.len() != 10 {
+        if !is_valid_iso_date(&item.target_date) {
             return Err(ApiError::new(
                 "invalid_document",
                 Some(format!("{pfx}targetDate")),
                 "Countdown targetDate must be YYYY-MM-DD.",
             ));
+        }
+        if let Some(tt) = item.target_time.as_deref() {
+            if !tt.is_empty() && !is_valid_iso_time(tt) {
+                return Err(ApiError::new(
+                    "invalid_document",
+                    Some(format!("{pfx}targetTime")),
+                    "Countdown targetTime must be HH:MM or HH:MM:SS.",
+                ));
+            }
+        }
+        if let Some(sd) = item.start_date.as_deref() {
+            if !is_valid_iso_date(sd) {
+                return Err(ApiError::new(
+                    "invalid_document",
+                    Some(format!("{pfx}startDate")),
+                    "Countdown startDate must be YYYY-MM-DD.",
+                ));
+            }
+        }
+        if let Some(st) = item.start_time.as_deref() {
+            if !is_valid_iso_time(st) {
+                return Err(ApiError::new(
+                    "invalid_document",
+                    Some(format!("{pfx}startTime")),
+                    "Countdown startTime must be HH:MM or HH:MM:SS.",
+                ));
+            }
         }
         if let Some(mark) = item.mark.as_deref() {
             if !is_valid_mark(mark) {
@@ -935,5 +1019,81 @@ mod tests {
         let bad_tool = r#"{"schemaVersion":1,"visibleTools":["unknown_calc"]}"#;
         let err_t = validate_settings(bad_tool).unwrap_err();
         assert_eq!(err_t.field.as_deref(), Some("visibleTools"));
+    }
+
+    #[test]
+    fn mini_geometry_and_countdown_start_fields_round_trip_and_preserve_v1_compat() {
+        // Legacy schemaVersion 1 settings without new optional fields still pass.
+        let legacy_settings = r#"{"schemaVersion":1,"theme":"terminal"}"#;
+        let parsed: Value =
+            serde_json::from_str(&validate_settings(legacy_settings).unwrap()).unwrap();
+        assert_eq!(parsed["confirmCountdownEdit"], true);
+        assert!(parsed.get("miniBasicWidth").is_none());
+        assert!(parsed.get("miniBasicHeight").is_none());
+        assert!(parsed.get("miniBasicHistoryOpen").is_none());
+        assert!(parsed.get("miniSciWidth").is_none());
+        assert!(parsed.get("miniSciHeight").is_none());
+
+        // New optional settings fields round-trip cleanly.
+        let custom_settings = r#"{
+            "schemaVersion": 1,
+            "confirmCountdownEdit": false,
+            "miniBasicWidth": 655,
+            "miniBasicHeight": 610,
+            "miniBasicHistoryOpen": true,
+            "miniSciWidth": 354,
+            "miniSciHeight": 620
+        }"#;
+        let round: Value =
+            serde_json::from_str(&validate_settings(custom_settings).unwrap()).unwrap();
+        assert_eq!(round["confirmCountdownEdit"], false);
+        assert_eq!(round["miniBasicWidth"], 655);
+        assert_eq!(round["miniBasicHeight"], 610);
+        assert_eq!(round["miniBasicHistoryOpen"], true);
+        assert_eq!(round["miniSciWidth"], 354);
+        assert_eq!(round["miniSciHeight"], 620);
+
+        // Out-of-bounds Mini dimensions are rejected with exact field attribution.
+        for (payload, field) in [
+            (r#"{"schemaVersion":1,"miniBasicWidth":259}"#, "miniBasicWidth"),
+            (r#"{"schemaVersion":1,"miniBasicWidth":2001}"#, "miniBasicWidth"),
+            (r#"{"schemaVersion":1,"miniSciWidth":200}"#, "miniSciWidth"),
+            (r#"{"schemaVersion":1,"miniBasicHeight":399}"#, "miniBasicHeight"),
+            (r#"{"schemaVersion":1,"miniSciHeight":1601}"#, "miniSciHeight"),
+        ] {
+            let err = validate_settings(payload).unwrap_err();
+            assert_eq!(err.field.as_deref(), Some(field));
+        }
+
+        // Legacy schemaVersion 1 countdown without startDate/startTime still passes.
+        let legacy_cd = r#"{"schemaVersion":1,"items":[{"id":"cd-1","title":"Launch","targetDate":"2026-12-28"}]}"#;
+        let parsed_cd: Value =
+            serde_json::from_str(&validate_countdowns(legacy_cd).unwrap()).unwrap();
+        assert!(parsed_cd["items"][0].get("startDate").is_none());
+        assert!(parsed_cd["items"][0].get("startTime").is_none());
+
+        // Countdown with custom startDate + startTime (HH:MM and HH:MM:SS) round-trips.
+        let custom_cd = r#"{"schemaVersion":1,"items":[
+            {"id":"cd-2","title":"Sprint","targetDate":"2026-12-28","targetTime":"18:30","startDate":"2026-01-15","startTime":"09:15"},
+            {"id":"cd-3","title":"Exact","targetDate":"2026-12-28","startDate":"2026-02-28","startTime":"09:15:30"}
+        ]}"#;
+        let round_cd: Value =
+            serde_json::from_str(&validate_countdowns(custom_cd).unwrap()).unwrap();
+        assert_eq!(round_cd["items"][0]["startDate"], "2026-01-15");
+        assert_eq!(round_cd["items"][0]["startTime"], "09:15");
+        assert_eq!(round_cd["items"][1]["startDate"], "2026-02-28");
+        assert_eq!(round_cd["items"][1]["startTime"], "09:15:30");
+
+        // Invalid startDate / startTime are rejected with field attribution.
+        let bad_sd = r#"{"schemaVersion":1,"items":[{"id":"cd-4","title":"Bad","targetDate":"2026-12-28","startDate":"2026-02-30"}]}"#;
+        assert_eq!(
+            validate_countdowns(bad_sd).unwrap_err().field.as_deref(),
+            Some("items[0].startDate")
+        );
+        let bad_st = r#"{"schemaVersion":1,"items":[{"id":"cd-5","title":"Bad","targetDate":"2026-12-28","startTime":"25:00"}]}"#;
+        assert_eq!(
+            validate_countdowns(bad_st).unwrap_err().field.as_deref(),
+            Some("items[0].startTime")
+        );
     }
 }

@@ -3,6 +3,26 @@ const MINI_WINDOW_LIMIT = 50;
 const MINI_SLOT_PREFIX = "pcalc-mini-";
 const miniChildren = new Map();
 
+function readSavedMiniDim(key, min, max, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null || raw === "") return fallback;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
+    return Math.round(Math.min(max, Math.max(min, parsed)));
+  } catch {
+    return fallback;
+  }
+}
+
+function readSavedBasicHistoryOpen() {
+  try {
+    return localStorage.getItem("pcalc:mini-basic-hist") === "1";
+  } catch {
+    return false;
+  }
+}
+
 async function occupiedMiniSlots() {
   const { held } = await navigator.locks.query();
   return new Set(held.map(lock => lock.name));
@@ -51,8 +71,18 @@ export async function openWebMini({ newWindow, theme, lang, mode }) {
     const name = MINI_SLOT_PREFIX + slot;
     const url = new URL(location.href);
     url.hash = "";
-    url.search = new URLSearchParams({ mini: "1", slot, view: mode, theme, lang });
-    const size = mode === "scientific" ? "width=440,height=790" : "width=384,height=595";
+    const isSci = mode === "scientific";
+    const histOpen = !isSci && readSavedBasicHistoryOpen();
+    const params = { mini: "1", slot, view: mode, theme, lang };
+    if (histOpen) params.hist = "1";
+    url.search = new URLSearchParams(params);
+    const width = isSci
+      ? readSavedMiniDim("pcalc:mini-sci-w", 290, 1600, 360)
+      : readSavedMiniDim("pcalc:mini-basic-w", 290, 1600, histOpen ? 659 : 384);
+    const height = isSci
+      ? readSavedMiniDim("pcalc:mini-sci-h", 480, 1400, 628)
+      : readSavedMiniDim("pcalc:mini-basic-h", 480, 1400, 595);
+    const size = "width=" + width + ",height=" + height;
     const popup = window.open(url.href, name, size + ",resizable=yes,scrollbars=yes");
     if (!popup) throw new Error("mini_unavailable");
     miniChildren.set(slot, popup);

@@ -122,7 +122,7 @@ fn main() {
                     second.theme.as_deref(),
                     second.lang.as_deref(),
                     second.view.as_deref(),
-                    false,
+                    true,
                 );
             } else {
                 let _ = open_or_focus_main_window(app, false);

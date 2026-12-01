@@ -1,8 +1,8 @@
-/* Portable Calculator Tool — Date Tool (All 6 M1 Date Cards + M3 Upgrades)
- * M3 Upgrades:
- * - Countdowns: New, Duplicate, Rename/Edit, 8 WCAG AA-safe named marks/glyphs, Attach Note, Delete
- * - Field-level errors (aria-describedby, preserving input value) + ± sign toggle on Add/Subtract offsets
- * - Coalesced ~800ms auto-save hook + ref-anchored Show Working snapshots + parentId re-run lineage
+/* Portable Calculator Tool — Date & Countdown Instrument (All 6 DCT Modes)
+ * - Countdown: Live clock OR Custom start date/time, protected saved countdowns with theme-matched confirmation dialog,
+ *   8 WCAG AA-safe named marks/glyphs, Attach Note, Duplicate, Delete, and 42-cell mini calendar
+ * - Date Difference, Add / Subtract, Business Days, Age, Date Info: ArtCraft 05B dynamic header & mode switcher
+ * - Zero history spam: ticks/restores/partial date-input keystrokes never auto-save; complete date commits & manual saves deduplicated
  */
 
 import { engineCall } from "../engine.js";
@@ -18,12 +18,28 @@ import {
   renderTraceList,
   setFieldError,
   toggleInputSign,
+  trapTabKey,
 } from "../dom.js";
 import { formatLocaleNumber, localizeDigits, t } from "../i18n.js";
 import { createMiniCalendar } from "../calendar-ui.js";
 import { NAMED_MARKS, formatMarkOptionLabel, getMarkMeta } from "../marks.js";
 import { extractCalendarSpec, formatCalendarSummary, deleteNote, loadNote, saveNote } from "../storage.js";
 import { CURRENT_SCHEMA_VERSION } from "../storage-core.js";
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const AUTO_CD_TITLE_RE = /^Countdown \d{4}-\d{2}-\d{2}$/;
+const DATE_DEDUP_WINDOW_MS = 1500;
+const AUTO_DEDUP_WINDOW_MS = 2300;
+
+const DCT_MODES = ["countdown", "between", "add", "business", "age", "info"];
+const DCT_HEADER_KEYS = {
+  countdown: ["date.countdown.title", "date.countdown.subtitle"],
+  between: ["date.between.title", "date.between.subtitle"],
+  add: ["date.add.title", "date.add.subtitle"],
+  business: ["date.business.title", "date.business.subtitle"],
+  age: ["date.age.title", "date.age.subtitle"],
+  info: ["date.info.title", "date.info.subtitle"],
+};
 
 function pad2(n) {
   return String(n).padStart(2, "0");
@@ -76,6 +92,19 @@ function makeCountdownId() {
   return "cd-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
 }
 
+function normalizeStartTimeForEngine(rawTime) {
+  const trimmed = (rawTime || "").trim();
+  if (!trimmed) return "00:00:00";
+  return trimmed.length === 5 ? trimmed + ":00" : trimmed;
+}
+
+function isProtectedSavedCountdown(item) {
+  if (!item) return false;
+  if (item.note) return true;
+  const title = (item.title || "").trim();
+  return title.length > 0 && !AUTO_CD_TITLE_RE.test(title);
+}
+
 export function initDateTool({
   getSettings,
   getCountdowns,
@@ -86,6 +115,8 @@ export function initDateTool({
   openSettings,
   openNoteEditor,
   onCountdownsChanged,
+  onModeChanged,
+  onUpdateConfirmPref,
 }) {
   const copyTexts = {
     countdown: "",
@@ -104,25 +135,64 @@ export function initDateTool({
     info: "",
   };
 
+  const lastRecordedByCalc = new Map();
+  const lastAutoScheduledByCalc = new Map();
+
+  let currentDctMode = "countdown";
   let addMode = "add";
   let ageLeapRule = "feb28";
   let bizPickTarget = "start";
+  let cdStartMode = "live";
   let activeCountdownId = null;
   let countdownRestored = false;
   let countdownTimer = null;
   let countdownSeq = 0;
 
-  // Bind all "today" buttons inside Date view
-  document.querySelectorAll("#tool-date .today-btn[data-target]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const targetId = btn.dataset.target;
-      const input = byId(targetId);
-      if (!input) return;
-      input.value = getLocalTodayIso();
-      syncDateEmptyClass(input);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-  });
+  function clearDedupFor(calculator) {
+    lastRecordedByCalc.delete(calculator);
+    lastAutoScheduledByCalc.delete(calculator);
+  }
+
+  async function commitDateHistory(cardKey, payload, { record = false, allowAutoSave = false } = {}) {
+    const nowMs = Date.now();
+    const calc = payload.calculator;
+    const expr = payload.expression;
+    if (record) {
+      cancelAutoSave(cardKey);
+      lastAutoScheduledByCalc.delete(calc);
+      const prev = lastRecordedByCalc.get(calc);
+      if (prev && prev.expression === expr && nowMs - prev.atMs < DATE_DEDUP_WINDOW_MS) {
+        return;
+      }
+      lastRecordedByCalc.set(calc, { expression: expr, atMs: nowMs });
+      await recordHistory({ ...payload, savedBy: "manual" });
+    } else if (allowAutoSave) {
+      const prevRec = lastRecordedByCalc.get(calc);
+      if (prevRec && prevRec.expression === expr && nowMs - prevRec.atMs < DATE_DEDUP_WINDOW_MS) {
+        return;
+      }
+      const prevAuto = lastAutoScheduledByCalc.get(calc);
+      if (prevAuto && prevAuto.expression === expr && nowMs - prevAuto.atMs < AUTO_DEDUP_WINDOW_MS) {
+        return;
+      }
+      lastAutoScheduledByCalc.set(calc, { expression: expr, atMs: nowMs });
+      scheduleAutoSave(cardKey, payload);
+    }
+  }
+
+  function syncDctHeader(mode) {
+    const [titleKey, subKey] = DCT_HEADER_KEYS[mode] || DCT_HEADER_KEYS.countdown;
+    const titleEl = byId("dctHeaderTitle");
+    const subEl = byId("dctHeaderSub");
+    if (titleEl) {
+      titleEl.dataset.i18n = titleKey;
+      titleEl.textContent = t(titleKey);
+    }
+    if (subEl) {
+      subEl.dataset.i18n = subKey;
+      subEl.textContent = t(subKey);
+    }
+  }
 
   // Bind all ± sign toggle buttons inside Date view
   document.querySelectorAll("#tool-date .sign-toggle-btn[data-sign-target]").forEach((btn) => {
@@ -151,7 +221,7 @@ export function initDateTool({
   byId("bizCalendarEditBtn")?.addEventListener("click", openSettings);
 
   // =========================================================================
-  // 1. COUNTDOWN (Multi-countdown + New/Duplicate + 8 Marks + Notes + Mini Cal)
+  // 1. COUNTDOWN (Live / Custom Start + Protected Saved Items + Confirm Modal)
   // =========================================================================
   const cdSelect = byId("cdSavedSelect");
   const cdNewBtn = byId("cdNewBtn");
@@ -163,6 +233,11 @@ export function initDateTool({
   const cdLabel = byId("cdLabel");
   const cdTarget = byId("cdTarget");
   const cdTime = byId("cdTime");
+  const cdStartNowBtn = byId("cdStartNowBtn");
+  const cdStartCustomBtn = byId("cdStartCustomBtn");
+  const cdCustomStartRow = byId("cdCustomStartRow");
+  const cdStartDate = byId("cdStartDate");
+  const cdStartTime = byId("cdStartTime");
   const cdClock = byId("cdClock");
   const cdPhase = byId("cdPhase");
   const cdMarkBadge = byId("cdMarkBadge");
@@ -188,6 +263,73 @@ export function initDateTool({
   const cdSegMinutes = byId("cdSegMinutes");
   const cdSegSeconds = byId("cdSegSeconds");
 
+  // Theme-Matched Saved Countdown Modification Confirmation Modal
+  const confirmModal = byId("confirmCountdownModal");
+  const confirmCard = confirmModal?.querySelector(".modal-card") || null;
+  const confirmBody = byId("cdConfirmBody");
+  const confirmDontShow = byId("cdConfirmDontShow");
+  const confirmUpdateBtn = byId("cdConfirmUpdateBtn");
+  const confirmNewBtn = byId("cdConfirmNewBtn");
+  const confirmCancelBtn = byId("cdConfirmCancelBtn");
+  const confirmCloseXBtn = byId("cdConfirmCloseXBtn");
+
+  let pendingConfirm = null;
+
+  function closeConfirmModal(choice) {
+    if (!pendingConfirm) return;
+    const { resolve, opener } = pendingConfirm;
+    pendingConfirm = null;
+    const dontShowAgain = Boolean(confirmDontShow?.checked);
+    confirmModal?.classList.add("hidden");
+    if (opener && opener.isConnected && typeof opener.focus === "function") {
+      opener.focus();
+    }
+    resolve({ choice, dontShowAgain });
+  }
+
+  function openConfirmCountdownModal(savedItem, trigger) {
+    if (!confirmModal) {
+      return Promise.resolve({ choice: "update", dontShowAgain: false });
+    }
+    if (pendingConfirm) {
+      closeConfirmModal("cancel");
+    }
+    if (confirmBody) {
+      confirmBody.textContent = t("date.countdown.confirmBody", { name: savedItem.title || "" });
+    }
+    if (confirmDontShow) {
+      confirmDontShow.checked = false;
+    }
+    const opener = trigger || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
+    confirmModal.classList.remove("hidden");
+    (confirmUpdateBtn || confirmCloseXBtn)?.focus();
+    return new Promise((resolve) => {
+      pendingConfirm = { resolve, opener };
+    });
+  }
+
+  confirmUpdateBtn?.addEventListener("click", () => closeConfirmModal("update"));
+  confirmNewBtn?.addEventListener("click", () => closeConfirmModal("new"));
+  confirmCancelBtn?.addEventListener("click", () => closeConfirmModal("cancel"));
+  confirmCloseXBtn?.addEventListener("click", () => closeConfirmModal("cancel"));
+  confirmModal?.addEventListener("click", (ev) => {
+    if (ev.target === confirmModal) closeConfirmModal("cancel");
+  });
+  confirmModal?.addEventListener("keydown", (ev) => {
+    if (confirmCard) trapTabKey(confirmCard, ev);
+  });
+  document.addEventListener(
+    "keydown",
+    (ev) => {
+      if (ev.key === "Escape" && pendingConfirm) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeConfirmModal("cancel");
+      }
+    },
+    true
+  );
+
   function setCountdownSegments(days, hours, minutes, seconds) {
     if (cdSegDays) cdSegDays.textContent = days;
     if (cdSegHours) cdSegHours.textContent = hours;
@@ -197,6 +339,17 @@ export function initDateTool({
 
   function updateFromNowClock() {
     if (!cdFromNowClock) return;
+    if (cdStartMode === "custom") {
+      const startDate = cdStartDate?.value.trim() || "";
+      const startTime = cdStartTime?.value.trim() || "";
+      const stamp = startDate ? startDate + (startTime ? " " + startTime : "") : "—";
+      cdFromNowClock.replaceChildren(
+        el("span", { className: "cd-from-prose", text: t("date.countdown.fromCustom") }),
+        el("span", { className: "cd-from-sep", text: " · ", attrs: { "aria-hidden": "true" } }),
+        el("span", { className: "cd-from-stamp num-ltr", text: localizeDigits(stamp) })
+      );
+      return;
+    }
     const now = getLocalNowMoment();
     // Prose stays in the UI font and reading direction; only the timestamp is isolated LTR monospace.
     cdFromNowClock.replaceChildren(
@@ -205,8 +358,28 @@ export function initDateTool({
       el("span", { className: "cd-from-stamp num-ltr", text: localizeDigits(now.date + " " + now.time) })
     );
   }
+
+  function applyStartModeUi(mode) {
+    cdStartMode = mode === "custom" ? "custom" : "live";
+    const isCustom = cdStartMode === "custom";
+    if (cdStartNowBtn) {
+      cdStartNowBtn.classList.toggle("active", !isCustom);
+      cdStartNowBtn.setAttribute("aria-pressed", String(!isCustom));
+    }
+    if (cdStartCustomBtn) {
+      cdStartCustomBtn.classList.toggle("active", isCustom);
+      cdStartCustomBtn.setAttribute("aria-pressed", String(isCustom));
+    }
+    if (cdCustomStartRow) {
+      cdCustomStartRow.classList.toggle("hidden", !isCustom);
+    }
+    updateFromNowClock();
+  }
+
   updateFromNowClock();
-  window.setInterval(updateFromNowClock, 1000);
+  window.setInterval(() => {
+    if (cdStartMode === "live") updateFromNowClock();
+  }, 1000);
 
   function populateMarkSelect() {
     if (!cdMarkSelect) return;
@@ -221,6 +394,106 @@ export function initDateTool({
   function getActiveCountdownItem() {
     const items = getCountdowns().items || [];
     return items.find((it) => it.id === activeCountdownId) || null;
+  }
+
+  function hasWrittenCountdownName() {
+    const label = cdLabel.value.trim();
+    return label.length > 0 && !AUTO_CD_TITLE_RE.test(label);
+  }
+
+  function currentCountdownProposal(overrides = {}) {
+    return {
+      target: overrides.target !== undefined ? overrides.target : cdTarget.value.trim(),
+      time: overrides.time !== undefined ? overrides.time : cdTime.value.trim(),
+      startMode: overrides.startMode !== undefined ? overrides.startMode : cdStartMode,
+      startDate: overrides.startDate !== undefined ? overrides.startDate : (cdStartDate?.value.trim() || ""),
+      startTime: overrides.startTime !== undefined ? overrides.startTime : (cdStartTime?.value.trim() || ""),
+    };
+  }
+
+  function countdownDiffersFromSaved(item, proposed) {
+    if (!item) return false;
+    const savedTarget = item.targetDate || "";
+    const savedTime = item.targetTime || "";
+    const savedStartMode = item.startDate ? "custom" : "live";
+    const savedStartDate = item.startDate || "";
+    const savedStartTime = item.startTime || "";
+    if (proposed.target !== savedTarget) return true;
+    if (proposed.time !== savedTime) return true;
+    if (proposed.startMode !== savedStartMode) return true;
+    if (proposed.startMode === "custom") {
+      if (proposed.startDate !== savedStartDate || proposed.startTime !== savedStartTime) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function applyCountdownItemToForm(item) {
+    cdLabel.value = item?.title || "";
+    cdTarget.value = item?.targetDate || "";
+    cdTime.value = item?.targetTime || "";
+    if (cdMarkSelect) cdMarkSelect.value = item?.mark || "";
+    if (item?.startDate) {
+      if (cdStartDate) cdStartDate.value = item.startDate;
+      if (cdStartTime) cdStartTime.value = item.startTime || "";
+      applyStartModeUi("custom");
+    } else {
+      if (cdStartDate) cdStartDate.value = "";
+      if (cdStartTime) cdStartTime.value = "";
+      applyStartModeUi("live");
+    }
+    syncDateEmptyClass(cdTarget);
+    syncDateEmptyClass(cdTime);
+    syncDateEmptyClass(cdStartDate);
+    syncDateEmptyClass(cdStartTime);
+    syncActiveCountdownBadge();
+  }
+
+  function applyProposalToForm(proposed) {
+    cdTarget.value = proposed.target || "";
+    cdTime.value = proposed.time || "";
+    if (cdStartDate) cdStartDate.value = proposed.startMode === "custom" ? (proposed.startDate || "") : "";
+    if (cdStartTime) cdStartTime.value = proposed.startMode === "custom" ? (proposed.startTime || "") : "";
+    applyStartModeUi(proposed.startMode);
+    syncDateEmptyClass(cdTarget);
+    syncDateEmptyClass(cdTime);
+    syncDateEmptyClass(cdStartDate);
+    syncDateEmptyClass(cdStartTime);
+  }
+
+  async function guardProtectedCountdownChange({ trigger = null, proposed, onUpdateSaved, onStartNew }) {
+    const active = getActiveCountdownItem();
+    const needsGuard =
+      Boolean(active) &&
+      isProtectedSavedCountdown(active) &&
+      countdownDiffersFromSaved(active, proposed) &&
+      getSettings()?.confirmCountdownEdit !== false;
+
+    if (!needsGuard) {
+      await onUpdateSaved();
+      return "update";
+    }
+
+    const { choice, dontShowAgain } = await openConfirmCountdownModal(active, trigger);
+    if (choice === "cancel") {
+      applyCountdownItemToForm(active);
+      await runCountdown(false, false, false);
+      return "cancel";
+    }
+    if (dontShowAgain) {
+      await onUpdateConfirmPref?.(false);
+    }
+    if (choice === "new") {
+      activeCountdownId = makeCountdownId();
+      countdownRestored = false;
+      cdLabel.value = "";
+      if (cdMarkSelect) cdMarkSelect.value = "";
+      await onStartNew();
+      return "new";
+    }
+    await onUpdateSaved();
+    return "update";
   }
 
   function buildCountdownDateMarksMap() {
@@ -251,18 +524,43 @@ export function initDateTool({
     todayBtn: byId("cdCalTodayBtn"),
     getSettings,
     getTodayIso: getLocalTodayIso,
-    getSelection: () => ({
-      singleDate: cdTarget.value || null,
-      rangeStart: cdTarget.value || null,
-      rangeEnd: cdTarget.value || null,
-    }),
+    getSelection: () => {
+      const startIso = cdStartMode === "custom" ? (cdStartDate?.value.trim() || "") : "";
+      const targetIso = cdTarget.value.trim();
+      if (startIso && targetIso) {
+        return {
+          singleDate: null,
+          rangeStart: startIso,
+          rangeEnd: targetIso,
+        };
+      }
+      return {
+        singleDate: targetIso || null,
+        rangeStart: targetIso || null,
+        rangeEnd: targetIso || null,
+      };
+    },
     getDateMarks: buildCountdownDateMarksMap,
-    onPickDate: (dateIso) => {
-      cdTarget.value = dateIso;
-      syncDateEmptyClass(cdTarget);
-      countdownRestored = false;
-      persistActiveCountdown();
-      runCountdown(false);
+    onPickDate: async (dateIso) => {
+      const proposed = currentCountdownProposal({ target: dateIso });
+      await guardProtectedCountdownChange({
+        proposed,
+        onUpdateSaved: async () => {
+          applyProposalToForm(proposed);
+          countdownRestored = false;
+          if (getActiveCountdownItem() || hasWrittenCountdownName()) {
+            await persistActiveCountdown();
+          } else {
+            renderCountdownSelect();
+          }
+          await runCountdown(false, false, true);
+        },
+        onStartNew: async () => {
+          applyProposalToForm(proposed);
+          renderCountdownSelect();
+          await runCountdown(false, false, true);
+        },
+      });
     },
   });
 
@@ -300,29 +598,28 @@ export function initDateTool({
       for (const item of items) {
         const meta = getMarkMeta(item.mark);
         const prefix = meta ? meta.glyph + " " : "";
+        const startPrefix = item.startDate ? item.startDate + " → " : "";
         const suffix = item.targetTime ? " " + item.targetTime : "";
         const noteTag = item.note ? " [note]" : "";
         options.push(
           el("option", {
             value: item.id,
-            text: prefix + item.title + " · " + item.targetDate + suffix + noteTag,
+            text: prefix + item.title + " · " + startPrefix + item.targetDate + suffix + noteTag,
           })
         );
       }
     }
     cdSelect.replaceChildren(...options);
-    if (activeCountdownId && items.some((it) => it.id === activeCountdownId)) {
-      cdSelect.value = activeCountdownId;
-    } else if (items.length > 0) {
-      activeCountdownId = items[0].id;
-      cdSelect.value = activeCountdownId;
+    const activeSaved = items.find((it) => it.id === activeCountdownId) || null;
+    if (activeSaved) {
+      cdSelect.value = activeSaved.id;
     } else {
-      activeCountdownId = null;
+      cdSelect.value = "";
     }
-    const hasItems = items.length > 0;
-    cdForgetBtn.disabled = !hasItems;
-    if (cdDupBtn) cdDupBtn.disabled = !hasItems;
-    if (cdNoteBtn) cdNoteBtn.disabled = !hasItems;
+    const hasActiveSaved = Boolean(activeSaved);
+    cdForgetBtn.disabled = !hasActiveSaved;
+    if (cdDupBtn) cdDupBtn.disabled = !hasActiveSaved;
+    if (cdNoteBtn) cdNoteBtn.disabled = !hasActiveSaved && !ISO_DATE_RE.test(cdTarget.value.trim());
     syncActiveCountdownBadge();
     renderRailCountdowns(items);
   }
@@ -341,6 +638,10 @@ export function initDateTool({
           const meta = getMarkMeta(item.mark);
           const isActive = item.id === activeCountdownId;
           const tagLabel = (meta ? meta.glyph + " " + t(meta.labelKey) : t("nav.countdown")) + (isActive ? " · ACTIVE" : "");
+          const dateLine =
+            (item.startDate ? item.startDate + " → " : "") +
+            item.targetDate +
+            (item.targetTime ? " · " + item.targetTime : "");
           const openBtn = el("button", {
             type: "button",
             className: "hcard-replay-btn",
@@ -371,7 +672,7 @@ export function initDateTool({
               el("div", { className: "history-card-body" }, [
                 el("div", {
                   className: "history-inputs num-ltr",
-                  text: item.targetDate + (item.targetTime ? " · " + item.targetTime : ""),
+                  text: dateLine,
                 }),
                 el("div", { className: "history-result dock-cd-title", text: item.title }),
               ]),
@@ -398,8 +699,12 @@ export function initDateTool({
     const rows = list.map((item) => {
       const meta = getMarkMeta(item.mark);
       const isActive = item.id === activeCountdownId;
+      const dateSpanText =
+        (item.startDate ? item.startDate + " → " : "") +
+        item.targetDate +
+        (item.targetTime ? " " + item.targetTime : "");
       const metaParts = [
-        el("span", { className: "num-ltr", text: item.targetDate + (item.targetTime ? " " + item.targetTime : "") }),
+        el("span", { className: "num-ltr", text: dateSpanText }),
       ];
       if (meta) {
         metaParts.unshift(
@@ -418,6 +723,7 @@ export function initDateTool({
         ]
       );
       btn.addEventListener("click", () => {
+        setActiveMode("countdown");
         cdSelect.value = item.id;
         cdSelect.dispatchEvent(new Event("change", { bubbles: true }));
         byId("card-countdown")?.scrollIntoView({ block: "nearest" });
@@ -434,13 +740,16 @@ export function initDateTool({
 
   async function persistActiveCountdown(overrideFields = {}) {
     const targetDate = cdTarget.value.trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) return null;
+    if (!ISO_DATE_RE.test(targetDate)) return null;
     const title = (cdLabel.value.trim() || "Countdown " + targetDate).slice(0, 120);
     const targetTime = cdTime.value.trim() || null;
     const doc = getCountdowns();
     const items = Array.isArray(doc.items) ? [...doc.items] : [];
     const existing = items.find((it) => it.id === activeCountdownId) || null;
     const markVal = cdMarkSelect ? cdMarkSelect.value || null : existing?.mark || null;
+    const customStartDate = cdStartMode === "custom" ? (cdStartDate?.value.trim() || "") : "";
+    const customStartTime = cdStartMode === "custom" && ISO_DATE_RE.test(customStartDate) ? (cdStartTime?.value.trim() || "") : "";
+
     const entry = {
       id: activeCountdownId || makeCountdownId(),
       title,
@@ -452,6 +761,13 @@ export function initDateTool({
       mark: overrideFields.mark !== undefined ? overrideFields.mark : markVal,
       note: overrideFields.note !== undefined ? overrideFields.note : (existing?.note ?? null),
     };
+    if (ISO_DATE_RE.test(customStartDate)) {
+      entry.startDate = customStartDate;
+      if (customStartTime) {
+        entry.startTime = customStartTime;
+      }
+    }
+
     const idx = items.findIndex((it) => it.id === entry.id);
     if (idx >= 0) items[idx] = entry;
     else items.unshift(entry);
@@ -474,23 +790,42 @@ export function initDateTool({
   }
 
   function startCountdownTimer() {
+    if (cdStartMode === "custom") {
+      stopCountdownTimer();
+      return;
+    }
     if (countdownTimer !== null) return;
     countdownTimer = window.setInterval(() => {
-      if (cdTarget.value) {
-        runCountdown(false, true);
+      if (cdStartMode === "live" && cdTarget.value) {
+        runCountdown(false, true, false);
       } else {
         stopCountdownTimer();
       }
     }, 1000);
   }
 
-  async function runCountdown(record = false, isTick = false) {
+  async function runCountdown(record = false, isTick = false, allowAutoSave = false) {
     const seq = ++countdownSeq;
     const targetDate = cdTarget.value.trim();
     const targetTime = cdTime.value.trim();
+    const isCustomStart = cdStartMode === "custom";
+    const startDateVal = isCustomStart ? (cdStartDate?.value.trim() || "") : "";
+    const startTimeVal = isCustomStart ? (cdStartTime?.value.trim() || "") : "";
+
     clearFieldError(cdTarget);
     clearFieldError(cdTime);
-    if (!targetDate) {
+    clearFieldError(cdStartDate);
+    clearFieldError(cdStartTime);
+
+    if (cdNoteBtn && !getActiveCountdownItem()) {
+      cdNoteBtn.disabled = !ISO_DATE_RE.test(targetDate);
+    }
+
+    if (isCustomStart) {
+      updateFromNowClock();
+    }
+
+    if (!targetDate || (isCustomStart && !startDateVal)) {
       stopCountdownTimer();
       cdClock.textContent = "—";
       cdClock.className = "countdown-big is-idle num-ltr sr-only";
@@ -507,7 +842,19 @@ export function initDateTool({
       return;
     }
 
-    const now = getLocalNowMoment();
+    let now;
+    if (isCustomStart) {
+      stopCountdownTimer();
+      const normStartTime = normalizeStartTimeForEngine(startTimeVal);
+      now = {
+        date: startDateVal,
+        time: normStartTime,
+        utcOffsetMinutes: getTargetUtcOffsetMinutes(startDateVal, normStartTime),
+      };
+    } else {
+      now = getLocalNowMoment();
+    }
+
     const req = {
       now,
       target: {
@@ -521,13 +868,18 @@ export function initDateTool({
     if (resp.ok !== "true") {
       stopCountdownTimer();
       const msg = resp.error?.message || "Invalid countdown target.";
-      if (resp.error?.field === "target.time" || resp.error?.field === "time") {
+      if (resp.error?.field === "now.date") {
+        setFieldError(cdStartDate, msg);
+      } else if (resp.error?.field === "now.time") {
+        setFieldError(cdStartTime, msg);
+      } else if (resp.error?.field === "target.time" || resp.error?.field === "time") {
         setFieldError(cdTime, msg);
       } else {
         setFieldError(cdTarget, msg);
       }
       renderErrorResult(cdResult, msg);
       cdClock.textContent = "—";
+      setCountdownSegments("--", "--", "--", "--");
       cdPhase.classList.add("hidden");
       cdStatus.textContent = msg;
       delete cdStatus.dataset.i18n;
@@ -568,10 +920,20 @@ export function initDateTool({
 
     const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
     const day = t("date.weekdays").split("|")[weekdays.indexOf(r.targetWeekday)] || r.targetWeekday;
-    const target = t("date.countdown.untilTarget", { date: localizeDigits(r.targetDate), time: localizeDigits(r.targetTime), day });
+    const target = t("date.countdown.untilTarget", {
+      date: localizeDigits(r.targetDate),
+      time: localizeDigits(r.targetTime),
+      day,
+    });
     const label = cdLabel.value.trim();
     delete cdStatus.dataset.i18n;
-    cdStatus.textContent = label ? label + " · " + target : target;
+    if (isCustomStart) {
+      const startStamp = localizeDigits(startDateVal + (startTimeVal ? " " + startTimeVal : ""));
+      const fromTarget = t("date.countdown.fromLabel") + " " + startStamp + " · " + target;
+      cdStatus.textContent = label ? label + " · " + fromTarget : fromTarget;
+    } else {
+      cdStatus.textContent = label ? label + " · " + target : target;
+    }
     renderTraceList(cdTrace, r.traceLines);
 
     const subLines = [];
@@ -601,9 +963,25 @@ export function initDateTool({
         Math.abs(r.totalHours).toLocaleString("en-US") +
         " hours"
     );
-    subLines.push(
-      "Target: " + r.targetDate + " " + r.targetTime + " (" + r.targetWeekday + "), local clock."
-    );
+    if (isCustomStart) {
+      subLines.push(
+        "From: " +
+          r.nowDate +
+          " " +
+          r.nowTime +
+          " → Target: " +
+          r.targetDate +
+          " " +
+          r.targetTime +
+          " (" +
+          r.targetWeekday +
+          "), local clock."
+      );
+    } else {
+      subLines.push(
+        "Target: " + r.targetDate + " " + r.targetTime + " (" + r.targetWeekday + "), local clock."
+      );
+    }
 
     renderInlineResult(cdResult, r.summaryText, subLines);
     copyTexts.countdown = r.copyText;
@@ -613,15 +991,23 @@ export function initDateTool({
     if (!isTick) {
       cdCal.focusDate(r.targetDate);
     }
-    startCountdownTimer();
+    if (isCustomStart) {
+      stopCountdownTimer();
+    } else {
+      startCountdownTimer();
+    }
+
+    // 1-second ticks NEVER touch history or storage
+    if (isTick) return;
+
+    const exprSpan = isCustomStart
+      ? r.nowDate + (startTimeVal ? " " + startTimeVal : "") + " → " + r.targetDate + (targetTime ? " " + targetTime : "")
+      : r.targetDate + (targetTime ? " " + targetTime : "");
 
     const historyPayload = {
       tool: "date",
       calculator: "countdown",
-      expression:
-        (cdLabel.value.trim() ? cdLabel.value.trim() + " · " : "") +
-        r.targetDate +
-        (targetTime ? " " + targetTime : ""),
+      expression: (label ? label + " · " : "") + exprSpan,
       result: r.text,
       mark: cdMarkSelect ? cdMarkSelect.value || null : null,
       ref: {
@@ -633,21 +1019,64 @@ export function initDateTool({
         },
       },
       inputs: {
-        label: cdLabel.value.trim(),
+        label,
         targetDate,
         targetTime,
+        startDate: isCustomStart ? startDateVal : "",
+        startTime: isCustomStart ? startTimeVal : "",
         mark: cdMarkSelect ? cdMarkSelect.value || "" : "",
       },
     };
 
     if (record) {
-      cancelAutoSave("date:countdown");
-      await persistActiveCountdown();
-      await recordHistory({ ...historyPayload, savedBy: "manual" });
-    } else if (!isTick) {
-      scheduleAutoSave("date:countdown", historyPayload);
+      if (getActiveCountdownItem() || hasWrittenCountdownName()) {
+        await persistActiveCountdown();
+      }
+      await commitDateHistory("date:countdown", historyPayload, { record: true });
+    } else if (allowAutoSave) {
+      await commitDateHistory("date:countdown", historyPayload, { record: false, allowAutoSave: true });
     }
   }
+
+  // Toggle between Now (live) and Custom start
+  async function handleStartModeSwitch(nextMode, trigger) {
+    if (nextMode === cdStartMode) return;
+    const proposed =
+      nextMode === "custom"
+        ? currentCountdownProposal({
+            startMode: "custom",
+            startDate: cdStartDate?.value.trim() || getLocalTodayIso(),
+            startTime: cdStartTime?.value.trim() || "",
+          })
+        : currentCountdownProposal({
+            startMode: "live",
+            startDate: "",
+            startTime: "",
+          });
+
+    await guardProtectedCountdownChange({
+      trigger,
+      proposed,
+      onUpdateSaved: async () => {
+        applyProposalToForm(proposed);
+        countdownRestored = false;
+        if (getActiveCountdownItem() || hasWrittenCountdownName()) {
+          await persistActiveCountdown();
+        } else {
+          renderCountdownSelect();
+        }
+        await runCountdown(false, false, Boolean(cdTarget.value.trim()));
+      },
+      onStartNew: async () => {
+        applyProposalToForm(proposed);
+        renderCountdownSelect();
+        await runCountdown(false, false, Boolean(cdTarget.value.trim()));
+      },
+    });
+  }
+
+  cdStartNowBtn?.addEventListener("click", (ev) => handleStartModeSwitch("live", ev.currentTarget));
+  cdStartCustomBtn?.addEventListener("click", (ev) => handleStartModeSwitch("custom", ev.currentTarget));
 
   cdSelect.addEventListener("change", () => {
     const items = getCountdowns().items || [];
@@ -655,36 +1084,38 @@ export function initDateTool({
     if (!found) return;
     activeCountdownId = found.id;
     countdownRestored = true;
-    cdLabel.value = found.title || "";
-    cdTarget.value = found.targetDate || "";
-    cdTime.value = found.targetTime || "";
-    if (cdMarkSelect) cdMarkSelect.value = found.mark || "";
-    syncDateEmptyClass(cdTarget);
-    syncDateEmptyClass(cdTime);
-    syncActiveCountdownBadge();
-    renderRailCountdowns(items);
-    runCountdown(false);
+    applyCountdownItemToForm(found);
+    renderCountdownSelect();
+    // Selecting an existing saved countdown is passive: never spam history!
+    runCountdown(false, false, false);
   });
 
   cdMarkSelect?.addEventListener("change", async () => {
     syncActiveCountdownBadge();
-    if (cdTarget.value) {
+    if (ISO_DATE_RE.test(cdTarget.value.trim()) && (getActiveCountdownItem() || hasWrittenCountdownName())) {
       await persistActiveCountdown();
       cdCal.render();
     }
   });
 
   cdNewBtn.addEventListener("click", async () => {
+    cancelAutoSave("date:countdown");
+    clearCardFieldErrors(byId("card-countdown"));
     activeCountdownId = makeCountdownId();
     countdownRestored = false;
     cdLabel.value = "";
     cdTarget.value = addDaysToIso(getLocalTodayIso(), 30);
-    cdTime.value = "18:00";
-    if (cdMarkSelect) cdMarkSelect.value = "milestone";
+    cdTime.value = "";
+    if (cdMarkSelect) cdMarkSelect.value = "";
+    if (cdStartDate) cdStartDate.value = "";
+    if (cdStartTime) cdStartTime.value = "";
+    applyStartModeUi("live");
     syncDateEmptyClass(cdTarget);
     syncDateEmptyClass(cdTime);
-    await persistActiveCountdown({ note: null });
-    await runCountdown(false);
+    syncDateEmptyClass(cdStartDate);
+    syncDateEmptyClass(cdStartTime);
+    renderCountdownSelect();
+    await runCountdown(false, false, false);
     cdLabel.focus();
   });
 
@@ -724,21 +1155,17 @@ export function initDateTool({
     if (validated.ok === "true") {
       await saveCountdowns(nextDoc);
       activeCountdownId = newId;
-      cdLabel.value = clonedItem.title;
-      cdTarget.value = clonedItem.targetDate;
-      cdTime.value = clonedItem.targetTime || "";
-      if (cdMarkSelect) cdMarkSelect.value = clonedItem.mark || "";
-      syncDateEmptyClass(cdTarget);
-      syncDateEmptyClass(cdTime);
+      countdownRestored = false;
+      applyCountdownItemToForm(clonedItem);
       renderCountdownSelect();
-      await runCountdown(false);
+      await runCountdown(false, false, false);
       cdLabel.focus();
     }
   });
 
   async function openActiveCountdownNote(trigger) {
     let active = getActiveCountdownItem();
-    if (!active && cdTarget.value) {
+    if (!active && ISO_DATE_RE.test(cdTarget.value.trim())) {
       active = await persistActiveCountdown();
     }
     if (!active) return;
@@ -769,91 +1196,195 @@ export function initDateTool({
   cdForgetBtn.addEventListener("click", async () => {
     const doc = getCountdowns();
     const deletedId = activeCountdownId;
+    if (!deletedId || !(doc.items || []).some((it) => it.id === deletedId)) return;
     const remaining = (doc.items || []).filter((it) => it.id !== deletedId);
     const nextDoc = { schemaVersion: 1, items: remaining };
     await saveCountdowns(nextDoc);
-    if (deletedId) {
-      await deleteNote(deletedId);
-    }
+    await deleteNote(deletedId);
     if (remaining.length > 0) {
       activeCountdownId = remaining[0].id;
-      cdLabel.value = remaining[0].title || "";
-      cdTarget.value = remaining[0].targetDate || "";
-      cdTime.value = remaining[0].targetTime || "";
-      if (cdMarkSelect) cdMarkSelect.value = remaining[0].mark || "";
       countdownRestored = true;
+      applyCountdownItemToForm(remaining[0]);
     } else {
       activeCountdownId = null;
-      cdLabel.value = "";
-      cdTarget.value = "";
-      cdTime.value = "";
-      if (cdMarkSelect) cdMarkSelect.value = "";
       countdownRestored = false;
+      applyCountdownItemToForm(null);
     }
-    syncDateEmptyClass(cdTarget);
-    syncDateEmptyClass(cdTime);
     renderCountdownSelect();
-    runCountdown(false);
+    runCountdown(false, false, false);
   });
 
-  cdLabel.addEventListener("change", () => {
-    if (cdTarget.value) {
-      persistActiveCountdown();
-      runCountdown(false);
+  cdLabel.addEventListener("change", async () => {
+    if (ISO_DATE_RE.test(cdTarget.value.trim()) && (getActiveCountdownItem() || hasWrittenCountdownName())) {
+      await persistActiveCountdown();
+      await runCountdown(false, false, false);
     }
   });
+
+  // Live preview on input (NEVER persist or auto-save partial keystrokes!)
   cdTarget.addEventListener("input", () => {
     countdownRestored = false;
-    runCountdown(false);
+    runCountdown(false, false, false);
   });
   cdTime.addEventListener("input", () => {
     countdownRestored = false;
-    runCountdown(false);
+    runCountdown(false, false, false);
+  });
+  cdStartDate?.addEventListener("input", () => {
+    countdownRestored = false;
+    updateFromNowClock();
+    runCountdown(false, false, false);
+  });
+  cdStartTime?.addEventListener("input", () => {
+    countdownRestored = false;
+    updateFromNowClock();
+    runCountdown(false, false, false);
   });
 
+  // Commit complete date/time on change (with protected saved countdown guard + clean auto-save)
+  async function handleCountdownFieldCommit(trigger) {
+    const proposed = currentCountdownProposal();
+    await guardProtectedCountdownChange({
+      trigger,
+      proposed,
+      onUpdateSaved: async () => {
+        countdownRestored = false;
+        updateFromNowClock();
+        if (ISO_DATE_RE.test(cdTarget.value.trim()) && (getActiveCountdownItem() || hasWrittenCountdownName())) {
+          await persistActiveCountdown();
+        } else {
+          renderCountdownSelect();
+        }
+        await runCountdown(false, false, true);
+      },
+      onStartNew: async () => {
+        applyProposalToForm(proposed);
+        renderCountdownSelect();
+        await runCountdown(false, false, true);
+      },
+    });
+  }
+
+  cdTarget.addEventListener("change", (ev) => handleCountdownFieldCommit(ev.currentTarget));
+  cdTime.addEventListener("change", (ev) => handleCountdownFieldCommit(ev.currentTarget));
+  cdStartDate?.addEventListener("change", (ev) => handleCountdownFieldCommit(ev.currentTarget));
+  cdStartTime?.addEventListener("change", (ev) => handleCountdownFieldCommit(ev.currentTarget));
+
   document.querySelectorAll("#card-countdown .quick-pill").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
       const kind = btn.dataset.quick;
       const today = getLocalTodayIso();
+      let nextTarget = cdTarget.value.trim();
+      let nextTime = cdTime.value.trim();
       if (kind === "newYear") {
         const nextYear = Number(today.slice(0, 4)) + 1;
-        cdTarget.value = pad4(nextYear) + "-01-01";
-        if (!cdTime.value) cdTime.value = "00:00";
+        nextTarget = pad4(nextYear) + "-01-01";
+        if (!nextTime) nextTime = "00:00";
       } else if (kind === "plus30") {
-        cdTarget.value = addDaysToIso(today, 30);
+        nextTarget = addDaysToIso(today, 30);
       } else if (kind === "plus100") {
-        cdTarget.value = addDaysToIso(today, 100);
+        nextTarget = addDaysToIso(today, 100);
       }
-      countdownRestored = false;
-      syncDateEmptyClass(cdTarget);
-      syncDateEmptyClass(cdTime);
-      persistActiveCountdown();
-      runCountdown(false);
+      const proposed = currentCountdownProposal({ target: nextTarget, time: nextTime });
+      await guardProtectedCountdownChange({
+        trigger: btn,
+        proposed,
+        onUpdateSaved: async () => {
+          applyProposalToForm(proposed);
+          countdownRestored = false;
+          if (getActiveCountdownItem() || hasWrittenCountdownName()) {
+            await persistActiveCountdown();
+          } else {
+            renderCountdownSelect();
+          }
+          await runCountdown(false, false, true);
+        },
+        onStartNew: async () => {
+          applyProposalToForm(proposed);
+          renderCountdownSelect();
+          await runCountdown(false, false, true);
+        },
+      });
     });
   });
 
-  byId("calcCdBtn").addEventListener("click", () => runCountdown(true));
+  async function triggerExplicitCountdownCalculate(trigger) {
+    const proposed = currentCountdownProposal();
+    await guardProtectedCountdownChange({
+      trigger,
+      proposed,
+      onUpdateSaved: async () => {
+        await runCountdown(true, false, false);
+      },
+      onStartNew: async () => {
+        applyProposalToForm(proposed);
+        renderCountdownSelect();
+        await runCountdown(true, false, false);
+      },
+    });
+  }
+
+  byId("calcCdBtn").addEventListener("click", (ev) => triggerExplicitCountdownCalculate(ev.currentTarget));
   byId("resetCdBtn").addEventListener("click", () => {
     cancelAutoSave("date:countdown");
+    clearDedupFor("countdown");
     clearCardFieldErrors(byId("card-countdown"));
-    cdLabel.value = "";
-    cdTarget.value = "";
-    cdTime.value = "";
+    activeCountdownId = null;
     countdownRestored = false;
-    syncDateEmptyClass(cdTarget);
-    syncDateEmptyClass(cdTime);
-    runCountdown(false);
+    applyCountdownItemToForm(null);
+    renderCountdownSelect();
+    runCountdown(false, false, false);
   });
   byId("copyCdBtn").addEventListener("click", async () => {
-    if (!copyTexts.countdown) await runCountdown(false);
+    if (!copyTexts.countdown) await runCountdown(false, false, false);
     if (copyTexts.countdown) {
       await copyToClipboard(copyTexts.countdown, byId("copyCdBtn"), t("action.copy"), t("action.copied"));
-      await runCountdown(true);
+      await runCountdown(true, false, false);
     }
   });
   cdCopyStepsBtn?.addEventListener("click", () =>
     copyToClipboard(stepTexts.countdown, cdCopyStepsBtn, t("action.copySteps"), t("action.copied"))
   );
+
+  // Bind all "today" buttons inside Date view (routing countdown dates through protected guard!)
+  document.querySelectorAll("#tool-date .today-btn[data-target]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const targetId = btn.dataset.target;
+      const input = byId(targetId);
+      if (!input) return;
+      const todayIso = getLocalTodayIso();
+      if (targetId === "cdTarget" || targetId === "cdStartDate") {
+        const proposed =
+          targetId === "cdTarget"
+            ? currentCountdownProposal({ target: todayIso })
+            : currentCountdownProposal({ startMode: "custom", startDate: todayIso });
+        await guardProtectedCountdownChange({
+          trigger: btn,
+          proposed,
+          onUpdateSaved: async () => {
+            applyProposalToForm(proposed);
+            countdownRestored = false;
+            if (ISO_DATE_RE.test(cdTarget.value.trim()) && (getActiveCountdownItem() || hasWrittenCountdownName())) {
+              await persistActiveCountdown();
+            } else {
+              renderCountdownSelect();
+            }
+            await runCountdown(false, false, Boolean(cdTarget.value.trim()));
+          },
+          onStartNew: async () => {
+            applyProposalToForm(proposed);
+            renderCountdownSelect();
+            await runCountdown(false, false, Boolean(cdTarget.value.trim()));
+          },
+        });
+        return;
+      }
+      input.value = todayIso;
+      syncDateEmptyClass(input);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  });
 
   // =========================================================================
   // 2. DATE DIFFERENCE / DAYS BETWEEN (date.days_between)
@@ -866,7 +1397,7 @@ export function initDateTool({
   const betweenLiveResult = byId("betweenLiveResult");
   const copyStepsBetweenBtn = byId("copyStepsBetweenBtn");
 
-  async function runBetween(record = false) {
+  async function runBetween(record = false, allowAutoSave = false) {
     const startDate = betweenStart.value.trim();
     const endDate = betweenEnd.value.trim();
     clearFieldError(betweenStart);
@@ -922,41 +1453,39 @@ export function initDateTool({
       ref: { traceLines: r.traceLines },
       inputs: { startDate, endDate, includeEndDay: betweenIncludeEnd.checked },
     };
-    if (record) {
-      cancelAutoSave("date:between");
-      await recordHistory({ ...payload, savedBy: "manual" });
-    } else {
-      scheduleAutoSave("date:between", payload);
-    }
+    await commitDateHistory("date:between", payload, { record, allowAutoSave });
   }
 
-  betweenStart.addEventListener("input", () => runBetween(false));
-  betweenEnd.addEventListener("input", () => runBetween(false));
-  betweenIncludeEnd.addEventListener("change", () => runBetween(false));
+  betweenStart.addEventListener("input", () => runBetween(false, false));
+  betweenStart.addEventListener("change", () => runBetween(false, true));
+  betweenEnd.addEventListener("input", () => runBetween(false, false));
+  betweenEnd.addEventListener("change", () => runBetween(false, true));
+  betweenIncludeEnd.addEventListener("change", () => runBetween(false, true));
   byId("swapBetweenBtn").addEventListener("click", () => {
     const tmp = betweenStart.value;
     betweenStart.value = betweenEnd.value;
     betweenEnd.value = tmp;
     syncDateEmptyClass(betweenStart);
     syncDateEmptyClass(betweenEnd);
-    runBetween(false);
+    runBetween(false, true);
   });
-  byId("calcBetweenBtn").addEventListener("click", () => runBetween(true));
+  byId("calcBetweenBtn").addEventListener("click", () => runBetween(true, false));
   byId("resetBetweenBtn").addEventListener("click", () => {
     cancelAutoSave("date:between");
+    clearDedupFor("between");
     clearCardFieldErrors(byId("card-between"));
     betweenStart.value = "";
     betweenEnd.value = "";
     betweenIncludeEnd.checked = false;
     syncDateEmptyClass(betweenStart);
     syncDateEmptyClass(betweenEnd);
-    runBetween(false);
+    runBetween(false, false);
   });
   byId("copyBetweenBtn").addEventListener("click", async () => {
-    if (!copyTexts.between) await runBetween(false);
+    if (!copyTexts.between) await runBetween(false, false);
     if (copyTexts.between) {
       await copyToClipboard(copyTexts.between, byId("copyBetweenBtn"), t("action.copy"), t("action.copied"));
-      await runBetween(true);
+      await runBetween(true, false);
     }
   });
   copyStepsBetweenBtn?.addEventListener("click", () =>
@@ -987,26 +1516,26 @@ export function initDateTool({
     days: addDays,
   };
 
-  function setAddMode(next) {
+  function setAddMode(next, allowAutoSave = false) {
     addMode = next === "subtract" ? "subtract" : "add";
     byId("addModeAddBtn").classList.toggle("active", addMode === "add");
     byId("addModeAddBtn").setAttribute("aria-pressed", String(addMode === "add"));
     byId("addModeSubtractBtn").classList.toggle("active", addMode === "subtract");
     byId("addModeSubtractBtn").setAttribute("aria-pressed", String(addMode === "subtract"));
-    runAdd(false);
+    runAdd(false, allowAutoSave);
   }
 
-  byId("addModeAddBtn").addEventListener("click", () => setAddMode("add"));
-  byId("addModeSubtractBtn").addEventListener("click", () => setAddMode("subtract"));
+  byId("addModeAddBtn").addEventListener("click", () => setAddMode("add", true));
+  byId("addModeSubtractBtn").addEventListener("click", () => setAddMode("subtract", true));
 
   addBusiness.addEventListener("change", () => {
     addBusinessNote.classList.toggle("hidden", !addBusiness.checked);
     addCalendarSummary.classList.toggle("hidden", !addBusiness.checked);
     refreshCalendarSummaries();
-    runAdd(false);
+    runAdd(false, true);
   });
 
-  async function runAdd(record = false) {
+  async function runAdd(record = false, allowAutoSave = false) {
     const date = addStart.value.trim();
     clearCardFieldErrors(byId("card-add"));
     if (!date) {
@@ -1076,20 +1605,18 @@ export function initDateTool({
         businessDays: addBusiness.checked,
       },
     };
-    if (record) {
-      cancelAutoSave("date:add");
-      await recordHistory({ ...payload, savedBy: "manual" });
-    } else {
-      scheduleAutoSave("date:add", payload);
-    }
+    await commitDateHistory("date:add", payload, { record, allowAutoSave });
   }
 
-  [addStart, addYears, addMonths, addWeeks, addDays].forEach((inp) =>
-    inp.addEventListener("input", () => runAdd(false))
+  addStart.addEventListener("input", () => runAdd(false, false));
+  addStart.addEventListener("change", () => runAdd(false, true));
+  [addYears, addMonths, addWeeks, addDays].forEach((inp) =>
+    inp.addEventListener("input", () => runAdd(false, true))
   );
-  byId("calcAddBtn").addEventListener("click", () => runAdd(true));
+  byId("calcAddBtn").addEventListener("click", () => runAdd(true, false));
   byId("resetAddBtn").addEventListener("click", () => {
     cancelAutoSave("date:add");
+    clearDedupFor("add");
     clearCardFieldErrors(byId("card-add"));
     addStart.value = "";
     addYears.value = "";
@@ -1100,13 +1627,13 @@ export function initDateTool({
     addBusinessNote.classList.add("hidden");
     addCalendarSummary.classList.add("hidden");
     syncDateEmptyClass(addStart);
-    setAddMode("add");
+    setAddMode("add", false);
   });
   byId("copyAddBtn").addEventListener("click", async () => {
-    if (!copyTexts.add) await runAdd(false);
+    if (!copyTexts.add) await runAdd(false, false);
     if (copyTexts.add) {
       await copyToClipboard(copyTexts.add, byId("copyAddBtn"), t("action.copy"), t("action.copied"));
-      await runAdd(true);
+      await runAdd(true, false);
     }
   });
   copyStepsAddBtn?.addEventListener("click", () =>
@@ -1155,7 +1682,7 @@ export function initDateTool({
         byId("bizPickStart").checked = true;
         bizCalHint.textContent = t("date.business.pickStartHint");
       }
-      runBusiness(false);
+      runBusiness(false, true);
     },
   });
 
@@ -1168,7 +1695,7 @@ export function initDateTool({
     bizCalHint.textContent = t("date.business.pickEndHint");
   });
 
-  async function runBusiness(record = false) {
+  async function runBusiness(record = false, allowAutoSave = false) {
     const startDate = bizStart.value.trim();
     const endDate = bizEnd.value.trim();
     clearFieldError(bizStart);
@@ -1244,41 +1771,39 @@ export function initDateTool({
       },
       inputs: { startDate, endDate, includeEndDay: bizIncludeEnd.checked },
     };
-    if (record) {
-      cancelAutoSave("date:business");
-      await recordHistory({ ...payload, savedBy: "manual" });
-    } else {
-      scheduleAutoSave("date:business", payload);
-    }
+    await commitDateHistory("date:business", payload, { record, allowAutoSave });
   }
 
-  bizStart.addEventListener("input", () => runBusiness(false));
-  bizEnd.addEventListener("input", () => runBusiness(false));
-  bizIncludeEnd.addEventListener("change", () => runBusiness(false));
+  bizStart.addEventListener("input", () => runBusiness(false, false));
+  bizStart.addEventListener("change", () => runBusiness(false, true));
+  bizEnd.addEventListener("input", () => runBusiness(false, false));
+  bizEnd.addEventListener("change", () => runBusiness(false, true));
+  bizIncludeEnd.addEventListener("change", () => runBusiness(false, true));
   byId("swapBizBtn").addEventListener("click", () => {
     const tmp = bizStart.value;
     bizStart.value = bizEnd.value;
     bizEnd.value = tmp;
     syncDateEmptyClass(bizStart);
     syncDateEmptyClass(bizEnd);
-    runBusiness(false);
+    runBusiness(false, true);
   });
-  byId("calcBizBtn").addEventListener("click", () => runBusiness(true));
+  byId("calcBizBtn").addEventListener("click", () => runBusiness(true, false));
   byId("resetBizBtn").addEventListener("click", () => {
     cancelAutoSave("date:business");
+    clearDedupFor("business");
     clearCardFieldErrors(byId("card-business"));
     bizStart.value = "";
     bizEnd.value = "";
     bizIncludeEnd.checked = false;
     syncDateEmptyClass(bizStart);
     syncDateEmptyClass(bizEnd);
-    runBusiness(false);
+    runBusiness(false, false);
   });
   byId("copyBizBtn").addEventListener("click", async () => {
-    if (!copyTexts.business) await runBusiness(false);
+    if (!copyTexts.business) await runBusiness(false, false);
     if (copyTexts.business) {
       await copyToClipboard(copyTexts.business, byId("copyBizBtn"), t("action.copy"), t("action.copied"));
-      await runBusiness(true);
+      await runBusiness(true, false);
     }
   });
   copyStepsBizBtn?.addEventListener("click", () =>
@@ -1295,19 +1820,19 @@ export function initDateTool({
   const ageLiveResult = byId("ageLiveResult");
   const copyStepsAgeBtn = byId("copyStepsAgeBtn");
 
-  function setAgeLeapRule(next) {
+  function setAgeLeapRule(next, allowAutoSave = false) {
     ageLeapRule = next === "mar1" ? "mar1" : "feb28";
     byId("ageLeapFeb28Btn").classList.toggle("active", ageLeapRule === "feb28");
     byId("ageLeapFeb28Btn").setAttribute("aria-pressed", String(ageLeapRule === "feb28"));
     byId("ageLeapMar1Btn").classList.toggle("active", ageLeapRule === "mar1");
     byId("ageLeapMar1Btn").setAttribute("aria-pressed", String(ageLeapRule === "mar1"));
-    runAge(false);
+    runAge(false, allowAutoSave);
   }
 
-  byId("ageLeapFeb28Btn").addEventListener("click", () => setAgeLeapRule("feb28"));
-  byId("ageLeapMar1Btn").addEventListener("click", () => setAgeLeapRule("mar1"));
+  byId("ageLeapFeb28Btn").addEventListener("click", () => setAgeLeapRule("feb28", true));
+  byId("ageLeapMar1Btn").addEventListener("click", () => setAgeLeapRule("mar1", true));
 
-  async function runAge(record = false) {
+  async function runAge(record = false, allowAutoSave = false) {
     const birthDate = ageBirth.value.trim();
     clearFieldError(ageBirth);
     clearFieldError(ageAsOf);
@@ -1380,31 +1905,29 @@ export function initDateTool({
       },
       inputs: { birthDate, asOfDate: ageAsOf.value.trim(), leapDayRule: ageLeapRule },
     };
-    if (record) {
-      cancelAutoSave("date:age");
-      await recordHistory({ ...payload, savedBy: "manual" });
-    } else {
-      scheduleAutoSave("date:age", payload);
-    }
+    await commitDateHistory("date:age", payload, { record, allowAutoSave });
   }
 
-  ageBirth.addEventListener("input", () => runAge(false));
-  ageAsOf.addEventListener("input", () => runAge(false));
-  byId("calcAgeBtn").addEventListener("click", () => runAge(true));
+  ageBirth.addEventListener("input", () => runAge(false, false));
+  ageBirth.addEventListener("change", () => runAge(false, true));
+  ageAsOf.addEventListener("input", () => runAge(false, false));
+  ageAsOf.addEventListener("change", () => runAge(false, true));
+  byId("calcAgeBtn").addEventListener("click", () => runAge(true, false));
   byId("resetAgeBtn").addEventListener("click", () => {
     cancelAutoSave("date:age");
+    clearDedupFor("age");
     clearCardFieldErrors(byId("card-age"));
     ageBirth.value = "";
     ageAsOf.value = "";
     syncDateEmptyClass(ageBirth);
     syncDateEmptyClass(ageAsOf);
-    setAgeLeapRule("feb28");
+    setAgeLeapRule("feb28", false);
   });
   byId("copyAgeBtn").addEventListener("click", async () => {
-    if (!copyTexts.age) await runAge(false);
+    if (!copyTexts.age) await runAge(false, false);
     if (copyTexts.age) {
       await copyToClipboard(copyTexts.age, byId("copyAgeBtn"), t("action.copy"), t("action.copied"));
-      await runAge(true);
+      await runAge(true, false);
     }
   });
   copyStepsAgeBtn?.addEventListener("click", () =>
@@ -1437,11 +1960,11 @@ export function initDateTool({
     onPickDate: (dateIso) => {
       infoDate.value = dateIso;
       syncDateEmptyClass(infoDate);
-      runInfo(false);
+      runInfo(false, true);
     },
   });
 
-  async function runInfo(record = false) {
+  async function runInfo(record = false, allowAutoSave = false) {
     const date = infoDate.value.trim();
     clearFieldError(infoDate);
     if (!date) {
@@ -1509,28 +2032,25 @@ export function initDateTool({
       },
       inputs: { date },
     };
-    if (record) {
-      cancelAutoSave("date:info");
-      await recordHistory({ ...payload, savedBy: "manual" });
-    } else {
-      scheduleAutoSave("date:info", payload);
-    }
+    await commitDateHistory("date:info", payload, { record, allowAutoSave });
   }
 
-  infoDate.addEventListener("input", () => runInfo(false));
-  byId("calcInfoBtn").addEventListener("click", () => runInfo(true));
+  infoDate.addEventListener("input", () => runInfo(false, false));
+  infoDate.addEventListener("change", () => runInfo(false, true));
+  byId("calcInfoBtn").addEventListener("click", () => runInfo(true, false));
   byId("resetInfoBtn").addEventListener("click", () => {
     cancelAutoSave("date:info");
+    clearDedupFor("info");
     clearCardFieldErrors(byId("card-info"));
     infoDate.value = "";
     syncDateEmptyClass(infoDate);
-    runInfo(false);
+    runInfo(false, false);
   });
   byId("copyInfoBtn").addEventListener("click", async () => {
-    if (!copyTexts.info) await runInfo(false);
+    if (!copyTexts.info) await runInfo(false, false);
     if (copyTexts.info) {
       await copyToClipboard(copyTexts.info, byId("copyInfoBtn"), t("action.copy"), t("action.copied"));
-      await runInfo(true);
+      await runInfo(true, false);
     }
   });
   copyStepsInfoBtn?.addEventListener("click", () =>
@@ -1539,40 +2059,37 @@ export function initDateTool({
 
   // Enter key submits active card
   const enterMap = [
-    ["card-countdown", () => runCountdown(true)],
-    ["card-between", () => runBetween(true)],
-    ["card-add", () => runAdd(true)],
-    ["card-business", () => runBusiness(true)],
-    ["card-age", () => runAge(true)],
-    ["card-info", () => runInfo(true)],
+    ["card-countdown", (target) => triggerExplicitCountdownCalculate(target)],
+    ["card-between", () => runBetween(true, false)],
+    ["card-add", () => runAdd(true, false)],
+    ["card-business", () => runBusiness(true, false)],
+    ["card-age", () => runAge(true, false)],
+    ["card-info", () => runInfo(true, false)],
   ];
   for (const [cardId, fn] of enterMap) {
     byId(cardId)?.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" && ev.target instanceof HTMLInputElement) {
         ev.preventDefault();
-        fn();
+        fn(ev.target);
       }
     });
   }
 
-  // Initial load: restore saved countdown (or initialize mini calendars)
+  // Initial load: restore saved countdown passively (zero history spam on boot)
   function bootDateState() {
     refreshCalendarSummaries();
-    renderCountdownSelect();
     const items = getCountdowns().items || [];
     if (items.length > 0) {
       const first = items[0];
       activeCountdownId = first.id;
       countdownRestored = true;
-      cdLabel.value = first.title || "";
-      cdTarget.value = first.targetDate || "";
-      cdTime.value = first.targetTime || "";
-      if (cdMarkSelect) cdMarkSelect.value = first.mark || "";
-      syncDateEmptyClass(cdTarget);
-      syncDateEmptyClass(cdTime);
-      syncActiveCountdownBadge();
-      runCountdown(false);
+      applyCountdownItemToForm(first);
+      renderCountdownSelect();
+      runCountdown(false, false, false);
     } else {
+      activeCountdownId = null;
+      applyStartModeUi("live");
+      renderCountdownSelect();
       cdCal.render();
     }
     bizCal.render();
@@ -1581,28 +2098,30 @@ export function initDateTool({
 
   function onSettingsChanged() {
     refreshCalendarSummaries();
-    if (cdTarget.value) runCountdown(false);
+    syncDctHeader(currentDctMode);
+    updateFromNowClock();
+    if (cdTarget.value) runCountdown(false, false, false);
     else cdCal.render();
-    if (addStart.value) runAdd(false);
-    if (bizStart.value && bizEnd.value) runBusiness(false);
+    if (addStart.value) runAdd(false, false);
+    if (bizStart.value && bizEnd.value) runBusiness(false, false);
     else bizCal.render();
     infoCal.render();
   }
 
   function onCountdownsReplaced() {
-    renderCountdownSelect();
     const items = getCountdowns().items || [];
     if (items.length > 0) {
       const first = items[0];
       activeCountdownId = first.id;
-      cdLabel.value = first.title || "";
-      cdTarget.value = first.targetDate || "";
-      cdTime.value = first.targetTime || "";
-      if (cdMarkSelect) cdMarkSelect.value = first.mark || "";
-      syncDateEmptyClass(cdTarget);
-      syncDateEmptyClass(cdTime);
-      runCountdown(false);
+      countdownRestored = true;
+      applyCountdownItemToForm(first);
+      renderCountdownSelect();
+      runCountdown(false, false, false);
     } else {
+      activeCountdownId = null;
+      countdownRestored = false;
+      applyCountdownItemToForm(null);
+      renderCountdownSelect();
       cdCal.render();
     }
   }
@@ -1616,10 +2135,10 @@ export function initDateTool({
     byId("resetInfoBtn").click();
   }
 
-  // DCT Mode Switcher (Zero-Scroll 6-mode pill strip)
-  const DCT_MODES = ["countdown", "between", "add", "business", "age", "info"];
+  // DCT Mode Switcher (Zero-Scroll 6-mode pill strip + dynamic header + Right Dock sync)
   function setActiveMode(nextMode) {
     const mode = DCT_MODES.includes(nextMode) ? nextMode : "countdown";
+    currentDctMode = mode;
     document.querySelectorAll("#dctModeStrip [data-dct-mode]").forEach((btn) => {
       const active = btn.dataset.dctMode === mode;
       btn.classList.toggle("is-active", active);
@@ -1628,9 +2147,11 @@ export function initDateTool({
     document.querySelectorAll("#tool-date .calc-section[data-calc]").forEach((card) => {
       card.classList.toggle("is-active-mode", card.dataset.calc === mode);
     });
+    syncDctHeader(mode);
     if (mode === "countdown") cdCal.render();
     else if (mode === "business") bizCal.render();
     else if (mode === "info") infoCal.render();
+    onModeChanged?.(mode);
   }
 
   document.querySelectorAll("#dctModeStrip [data-dct-mode]").forEach((btn) => {
@@ -1643,14 +2164,28 @@ export function initDateTool({
       setActiveMode(entry.calculator);
     }
     if (entry.calculator === "countdown") {
+      // Restoring a history snapshot opens a scratch view so existing saved countdowns stay protected
+      activeCountdownId = makeCountdownId();
+      countdownRestored = false;
       cdLabel.value = inp.label || "";
       cdTarget.value = inp.targetDate || "";
       cdTime.value = inp.targetTime || "";
       if (cdMarkSelect) cdMarkSelect.value = inp.mark || entry.mark || "";
+      if (inp.startDate) {
+        if (cdStartDate) cdStartDate.value = inp.startDate;
+        if (cdStartTime) cdStartTime.value = inp.startTime || "";
+        applyStartModeUi("custom");
+      } else {
+        if (cdStartDate) cdStartDate.value = "";
+        if (cdStartTime) cdStartTime.value = "";
+        applyStartModeUi("live");
+      }
       syncDateEmptyClass(cdTarget);
       syncDateEmptyClass(cdTime);
-      syncActiveCountdownBadge();
-      await runCountdown(false);
+      syncDateEmptyClass(cdStartDate);
+      syncDateEmptyClass(cdStartTime);
+      renderCountdownSelect();
+      await runCountdown(false, false, false);
       return "card-countdown";
     }
     if (entry.calculator === "between") {
@@ -1659,7 +2194,7 @@ export function initDateTool({
       betweenIncludeEnd.checked = Boolean(inp.includeEndDay);
       syncDateEmptyClass(betweenStart);
       syncDateEmptyClass(betweenEnd);
-      await runBetween(false);
+      await runBetween(false, false);
       return "card-between";
     }
     if (entry.calculator === "add") {
@@ -1672,7 +2207,7 @@ export function initDateTool({
       addBusinessNote.classList.toggle("hidden", !addBusiness.checked);
       addCalendarSummary.classList.toggle("hidden", !addBusiness.checked);
       syncDateEmptyClass(addStart);
-      setAddMode(inp.operation || "add");
+      setAddMode(inp.operation || "add", false);
       return "card-add";
     }
     if (entry.calculator === "business") {
@@ -1681,7 +2216,7 @@ export function initDateTool({
       bizIncludeEnd.checked = Boolean(inp.includeEndDay);
       syncDateEmptyClass(bizStart);
       syncDateEmptyClass(bizEnd);
-      await runBusiness(false);
+      await runBusiness(false, false);
       return "card-business";
     }
     if (entry.calculator === "age") {
@@ -1689,13 +2224,13 @@ export function initDateTool({
       ageAsOf.value = inp.asOfDate || "";
       syncDateEmptyClass(ageBirth);
       syncDateEmptyClass(ageAsOf);
-      setAgeLeapRule(inp.leapDayRule || "feb28");
+      setAgeLeapRule(inp.leapDayRule || "feb28", false);
       return "card-age";
     }
     if (entry.calculator === "info") {
       infoDate.value = inp.date || "";
       syncDateEmptyClass(infoDate);
-      await runInfo(false);
+      await runInfo(false, false);
       return "card-info";
     }
     return null;
@@ -1706,6 +2241,7 @@ export function initDateTool({
 
   return {
     setActiveMode,
+    getActiveMode: () => currentDctMode,
     onSettingsChanged,
     onCountdownsReplaced,
     clearAll,

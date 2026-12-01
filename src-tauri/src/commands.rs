@@ -15,6 +15,17 @@ use crate::appkey::{self, AppKeyStatus};
 /// Sentinel string identifying a Portable Calculator smoke-test run.
 pub const SMOKE_SENTINEL: &str = "portable-calc-smoke-test";
 const MINI_LIMIT: usize = 50;
+const MINI_MIN_WIDTH: f64 = 290.0;
+const MINI_MIN_HEIGHT: f64 = 500.0;
+const MINI_RESIZE_MIN_HEIGHT: f64 = 480.0;
+const MINI_RESIZE_MAX_WIDTH: f64 = 1600.0;
+const MINI_RESIZE_MAX_HEIGHT: f64 = 1400.0;
+const MINI_BASIC_DEFAULT_WIDTH: f64 = 380.0;
+const MINI_BASIC_WIDE_WIDTH: f64 = 655.0;
+const MINI_BASIC_DEFAULT_HEIGHT: f64 = 590.0;
+const MINI_SCI_DEFAULT_WIDTH: f64 = 354.0;
+const MINI_SCI_DEFAULT_HEIGHT: f64 = 620.0;
+const MINI_SCI_ASPECT_RATIO: f64 = 0.571;
 
 /// Shared application state injected into Tauri commands.
 pub struct AppState {
@@ -209,6 +220,151 @@ fn reserve_mini_slot(
     Ok(slot)
 }
 
+/// Compute logical height of a monitor from its physical pixels and DPI scale factor.
+fn monitor_logical_height(monitor: Option<tauri::Monitor>) -> Option<f64> {
+    monitor.map(|mon| {
+        let scale = mon.scale_factor();
+        let phys_h = f64::from(mon.size().height);
+        if scale.is_finite() && scale > 0.0 {
+            phys_h / scale
+        } else {
+            phys_h
+        }
+    })
+}
+
+/// Hardware-proportioned Scientific Pro Mini default size (`354×620` logical px),
+/// clamped to `<= 0.82 * monitor_logical_height` so it never towers over compact screens.
+fn default_sci_mini_size(monitor_logical_height: Option<f64>) -> (f64, f64) {
+    let mut width = MINI_SCI_DEFAULT_WIDTH;
+    let mut height = MINI_SCI_DEFAULT_HEIGHT;
+    if let Some(mon_h) = monitor_logical_height.filter(|h| h.is_finite() && *h > 0.0) {
+        let max_h = (mon_h * 0.82).floor();
+        if height > max_h {
+            height = max_h.max(MINI_MIN_HEIGHT);
+            width = (height * MINI_SCI_ASPECT_RATIO)
+                .round()
+                .max(MINI_MIN_WIDTH);
+        }
+    }
+    (width, height)
+}
+
+/// Resolve initial logical `(width, height, hist_open)` for a launching Mini window.
+fn resolve_mini_launch_size(
+    mode: MiniDefaultMode,
+    settings: Option<&SettingsDoc>,
+    monitor_logical_height: Option<f64>,
+) -> (f64, f64, bool) {
+    match mode {
+        MiniDefaultMode::Standard => {
+            let hist_open = settings
+                .and_then(|s| s.mini_basic_history_open)
+                .unwrap_or(false);
+            let default_w = if hist_open {
+                MINI_BASIC_WIDE_WIDTH
+            } else {
+                MINI_BASIC_DEFAULT_WIDTH
+            };
+            let width = settings
+                .and_then(|s| s.mini_basic_width)
+                .map(f64::from)
+                .unwrap_or(default_w)
+                .clamp(MINI_MIN_WIDTH, MINI_RESIZE_MAX_WIDTH);
+            let height = settings
+                .and_then(|s| s.mini_basic_height)
+                .map(f64::from)
+                .unwrap_or(MINI_BASIC_DEFAULT_HEIGHT)
+                .clamp(MINI_MIN_HEIGHT, MINI_RESIZE_MAX_HEIGHT);
+            (width, height, hist_open)
+        }
+        MiniDefaultMode::Scientific => {
+            let (default_w, default_h) = default_sci_mini_size(monitor_logical_height);
+            let width = settings
+                .and_then(|s| s.mini_sci_width)
+                .map(f64::from)
+                .unwrap_or(default_w)
+                .clamp(MINI_MIN_WIDTH, MINI_RESIZE_MAX_WIDTH);
+            let height = settings
+                .and_then(|s| s.mini_sci_height)
+                .map(f64::from)
+                .unwrap_or(default_h)
+                .clamp(MINI_MIN_HEIGHT, MINI_RESIZE_MAX_HEIGHT);
+            (width, height, false)
+        }
+    }
+}
+
+/// Resolve target logical `(width, height)` for programmatic Mini window resizing.
+fn resolve_mini_resize_size(
+    mode: Option<&str>,
+    width: Option<f64>,
+    height: Option<f64>,
+    settings: Option<&SettingsDoc>,
+    monitor_logical_height: Option<f64>,
+) -> Result<(f64, f64), &'static str> {
+    let explicit_w = width.filter(|v| v.is_finite() && *v > 0.0);
+    let explicit_h = height.filter(|v| v.is_finite() && *v > 0.0);
+    let normalized = mode.map(|m| m.trim().to_ascii_lowercase());
+    let (fallback_w, fallback_h) = match normalized.as_deref() {
+        Some("scientific") => {
+            let (def_w, def_h) = default_sci_mini_size(monitor_logical_height);
+            (
+                settings
+                    .and_then(|s| s.mini_sci_width)
+                    .map(f64::from)
+                    .unwrap_or(def_w),
+                settings
+                    .and_then(|s| s.mini_sci_height)
+                    .map(f64::from)
+                    .unwrap_or(def_h),
+            )
+        }
+        Some("standard-wide") => (
+            settings
+                .and_then(|s| s.mini_basic_width)
+                .filter(|&w| w >= 540)
+                .map(f64::from)
+                .unwrap_or(MINI_BASIC_WIDE_WIDTH),
+            settings
+                .and_then(|s| s.mini_basic_height)
+                .map(f64::from)
+                .unwrap_or(MINI_BASIC_DEFAULT_HEIGHT),
+        ),
+        Some("standard") => (
+            settings
+                .and_then(|s| s.mini_basic_width)
+                .filter(|&w| w < 540)
+                .map(f64::from)
+                .unwrap_or(MINI_BASIC_DEFAULT_WIDTH),
+            settings
+                .and_then(|s| s.mini_basic_height)
+                .map(f64::from)
+                .unwrap_or(MINI_BASIC_DEFAULT_HEIGHT),
+        ),
+        Some("custom") | None => match (explicit_w, explicit_h) {
+            (Some(w), Some(h)) => (w, h),
+            _ => return Err("invalid_mini_mode"),
+        },
+        Some(_) => return Err("invalid_mini_mode"),
+    };
+    let final_w = explicit_w
+        .unwrap_or(fallback_w)
+        .clamp(MINI_MIN_WIDTH, MINI_RESIZE_MAX_WIDTH);
+    let final_h = explicit_h
+        .unwrap_or(fallback_h)
+        .clamp(MINI_RESIZE_MIN_HEIGHT, MINI_RESIZE_MAX_HEIGHT);
+    Ok((final_w, final_h))
+}
+
+fn load_settings_doc(store: &DocStore) -> Option<SettingsDoc> {
+    store
+        .load(Doc::Settings)
+        .ok()
+        .and_then(|v| v.doc)
+        .and_then(|json| serde_json::from_str::<SettingsDoc>(&json).ok())
+}
+
 pub fn launch_mini_window(
     app: &AppHandle,
     theme: Option<&str>,
@@ -235,24 +391,26 @@ pub fn launch_mini_window(
         }
         reserve_mini_slot(&mut opening, |label| windows.contains_key(label))?
     };
+    let settings = load_settings_doc(&state.store);
     let mode = match view {
         Some("standard") => MiniDefaultMode::Standard,
         Some("scientific") => MiniDefaultMode::Scientific,
-        _ => state
-            .store
-            .load(Doc::Settings)
-            .ok()
-            .and_then(|v| v.doc)
-            .and_then(|json| serde_json::from_str::<SettingsDoc>(&json).ok())
-            .map(|settings| settings.mini_default_mode)
+        _ => settings
+            .as_ref()
+            .map(|s| s.mini_default_mode)
             .unwrap_or_default(),
     };
-    let (route, width, height) = match mode {
-        MiniDefaultMode::Standard => ("standard", 380.0, 590.0),
-        MiniDefaultMode::Scientific => ("scientific", 436.0, 790.0),
+    let mon_h = monitor_logical_height(app.primary_monitor().ok().flatten());
+    let (width, height, hist_open) = resolve_mini_launch_size(mode, settings.as_ref(), mon_h);
+    let route = match mode {
+        MiniDefaultMode::Standard => "standard",
+        MiniDefaultMode::Scientific => "scientific",
     };
     let number = slot + 1;
     let mut path = format!("index.html?mini=1&slot={number}&view={route}");
+    if hist_open {
+        path.push_str("&hist=1");
+    }
     append_display_query(
         &mut path,
         theme,
@@ -270,7 +428,7 @@ pub fn launch_mini_window(
             .title(title)
             .decorations(false)
             .inner_size(width, height)
-            .min_inner_size(356.0, 540.0)
+            .min_inner_size(MINI_MIN_WIDTH, MINI_MIN_HEIGHT)
             .resizable(true)
             .always_on_top(false);
     let built = with_app_icon(app, builder).and_then(|builder| builder.build());
@@ -446,18 +604,28 @@ pub fn window_start_dragging(window: WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn window_resize_mini(window: WebviewWindow, mode: String) -> Result<(), String> {
+pub fn window_resize_mini(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    mode: Option<String>,
+    width: Option<f64>,
+    height: Option<f64>,
+) -> Result<(), String> {
     if !window.label().starts_with("mini-") {
         return Err("mini_unavailable".into());
     }
-    let size = match mode.trim().to_ascii_lowercase().as_str() {
-        "scientific" => tauri::LogicalSize::new(436.0, 790.0),
-        "standard-wide" => tauri::LogicalSize::new(670.0, 590.0),
-        "standard" => tauri::LogicalSize::new(380.0, 590.0),
-        _ => return Err("invalid_mini_mode".into()),
-    };
+    let settings = load_settings_doc(&state.store);
+    let mon = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| app.primary_monitor().ok().flatten());
+    let mon_h = monitor_logical_height(mon);
+    let (w, h) = resolve_mini_resize_size(mode.as_deref(), width, height, settings.as_ref(), mon_h)
+        .map_err(String::from)?;
     window
-        .set_size(tauri::Size::Logical(size))
+        .set_size(tauri::Size::Logical(tauri::LogicalSize::new(w, h)))
         .map_err(|_| "window_unavailable".into())
 }
 
@@ -697,5 +865,79 @@ mod tests {
         let mut plain = String::from("index.html");
         append_display_query(&mut plain, None, None, None, None);
         assert_eq!(plain, "index.html");
+    }
+
+    #[test]
+    fn mini_launch_and_resize_sizes_respect_monitor_and_saved_prefs() {
+        // Default Scientific Pro Mini fits pocket-hardware proportions on standard displays
+        // and clamps cleanly to <= 0.82 * monitor logical height on tight DPI displays.
+        assert_eq!(default_sci_mini_size(None), (354.0, 620.0));
+        assert_eq!(default_sci_mini_size(Some(1080.0)), (354.0, 620.0));
+        assert_eq!(default_sci_mini_size(Some(864.0)), (354.0, 620.0)); // 1080p @ 125%
+        assert_eq!(default_sci_mini_size(Some(768.0)), (354.0, 620.0)); // 1366x768 @ 100%
+        assert_eq!(default_sci_mini_size(Some(720.0)), (337.0, 590.0)); // 1080p @ 150%
+        assert_eq!(default_sci_mini_size(Some(614.4)), (290.0, 503.0)); // 1366x768 @ 125%
+
+        // Empty settings (fresh install / ephemeral visual QA store) use clean defaults.
+        assert_eq!(
+            resolve_mini_launch_size(MiniDefaultMode::Standard, None, Some(1080.0)),
+            (380.0, 590.0, false)
+        );
+        assert_eq!(
+            resolve_mini_launch_size(MiniDefaultMode::Scientific, None, Some(1080.0)),
+            (354.0, 620.0, false)
+        );
+
+        // Basic Mini with remembered History open widens automatically when no width is saved.
+        let hist_only: SettingsDoc = serde_json::from_str(
+            r#"{"schemaVersion":1,"miniBasicHistoryOpen":true}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            resolve_mini_launch_size(MiniDefaultMode::Standard, Some(&hist_only), Some(1080.0)),
+            (655.0, 590.0, true)
+        );
+
+        // Saved custom Mini dimensions are restored verbatim within safe bounds.
+        let saved: SettingsDoc = serde_json::from_str(
+            r#"{"schemaVersion":1,"miniBasicWidth":700,"miniBasicHeight":640,"miniBasicHistoryOpen":true,"miniSciWidth":390,"miniSciHeight":680}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            resolve_mini_launch_size(MiniDefaultMode::Standard, Some(&saved), Some(1080.0)),
+            (700.0, 640.0, true)
+        );
+        assert_eq!(
+            resolve_mini_launch_size(MiniDefaultMode::Scientific, Some(&saved), Some(720.0)),
+            (390.0, 680.0, false)
+        );
+
+        // Programmatic resize preserves bounds and validates mode names.
+        assert_eq!(
+            resolve_mini_resize_size(Some("standard"), None, None, Some(&saved), Some(1080.0)),
+            Ok((380.0, 640.0))
+        );
+        assert_eq!(
+            resolve_mini_resize_size(
+                Some("standard-wide"),
+                None,
+                None,
+                Some(&saved),
+                Some(1080.0)
+            ),
+            Ok((700.0, 640.0))
+        );
+        assert_eq!(
+            resolve_mini_resize_size(Some("scientific"), None, None, Some(&saved), Some(1080.0)),
+            Ok((390.0, 680.0))
+        );
+        assert_eq!(
+            resolve_mini_resize_size(Some("custom"), Some(200.0), Some(2000.0), None, None),
+            Ok((290.0, 1400.0))
+        );
+        assert_eq!(
+            resolve_mini_resize_size(Some("invalid"), None, None, None, None),
+            Err("invalid_mini_mode")
+        );
     }
 }

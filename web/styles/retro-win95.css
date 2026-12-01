@@ -483,6 +483,61 @@
   border-radius: 0;
 }
 
+/* Composite input wrappers own the Win95 sunken well; inner <input> stays transparent with zero double border */
+:root[data-theme="retro"] :is(.pct-big-input-wrap, .units-value-row) {
+  background: var(--bg-well);
+  box-shadow: var(--bevel-sunken);
+}
+
+:root[data-theme="retro"] :is(.pct-big-input-wrap, .units-value-row, .graph-fn-row) input,
+:root[data-theme="retro"] :is(.pct-big-input-wrap, .units-value-row, .graph-fn-row) input:is(:focus, :focus-visible) {
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+  outline: none;
+}
+
+:root[data-theme="retro"] :is(.pct-big-input-wrap, .units-value-row, .graph-fn-row):focus-within {
+  border-color: var(--inst-input-focus-border);
+  box-shadow: var(--bevel-sunken), 0 0 0 1px var(--inst-input-focus-border);
+}
+
+/* Classic Win95/98 Confirmation Modal Chrome */
+:root[data-theme="retro"] #confirmCountdownModal .modal-header {
+  background: var(--retro-titlebar-grad);
+  border-block-end: none;
+  padding-block: 0.44rem;
+  padding-inline: 0.7rem;
+}
+
+:root[data-theme="retro"] #confirmCountdownModal .modal-title {
+  color: var(--retro-titlebar-fg);
+}
+
+:root[data-theme="retro"] #confirmCountdownModal .modal-close-x,
+:root[data-theme="retro"] #confirmCountdownModal .cd-confirm-dont-show,
+:root[data-theme="retro"] #confirmCountdownModal .cd-confirm-actions button {
+  border-radius: 0;
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] #confirmCountdownModal .modal-close-x {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+:root[data-theme="retro"] #confirmCountdownModal .cd-confirm-dont-show {
+  background: var(--bg-surface);
+  box-shadow: var(--bevel-sunken);
+}
+
+:root[data-theme="retro"] .dct-from-toggle .mode-btn.active,
+:root[data-theme="retro"] .dct-op-toggle .mode-btn.active {
+  background: var(--accent-gold);
+  color: var(--text-on-accent);
+  box-shadow: var(--bevel-sunken);
+}
+
 /* Classic Win95/98 Sunken Status Bar at Bottom of Window */
 :root[data-theme="retro"] .app-footer {
   background: var(--retro-statusbar-bg);
@@ -511,7 +566,7 @@
   background: var(--hw-bezel-grad);
   border: 2px solid var(--hw-bezel-border);
   border-radius: 14px;
-  box-shadow: var(--inst-display-shadow);
+  box-shadow: var(--hw-well-shadow);
 }
 
 :root[data-theme="retro"] .sci-hw-scope .sci-display-body {
@@ -587,15 +642,46 @@
   box-shadow: var(--hw-exe-shadow);
 }
 
-:root[data-theme="retro"] .sci-hw-scope .sci-dpad-btn,
-:root[data-theme="retro"] .sci-hw-scope .sci-dpad-ok,
-:root[data-theme="retro"] .sci-hw-scope .sci-control-left .mode-btn,
-:root[data-theme="retro"] .sci-hw-scope .sci-hw-key-mem {
+/* Circular D-pad & 3-Zone Control Deck — ZERO Win95 white bevel light leak! */
+:root[data-theme="retro"] .sci-hw-scope .sci-dpad-cross {
+  background: var(--hw-dpad-well);
+  border: 1px solid var(--hw-dpad-border);
+  border-radius: 999px;
+  box-shadow: var(--hw-well-shadow);
+  overflow: hidden;
+}
+
+:root[data-theme="retro"] .sci-hw-scope :is(.sci-dpad-btn, .sci-dpad-ok, .sci-ctrl-pill, .sci-control-left .mode-btn, .sci-hw-key-mem) {
   border-radius: 999px;
   background: var(--hw-ctrl-grad);
   border: 1px solid var(--hw-ctrl-border);
   color: var(--hw-ctrl-fg);
   box-shadow: var(--hw-ctrl-shadow);
+}
+
+:root[data-theme="retro"] .sci-hw-scope .sci-page-rocker {
+  border-radius: 999px;
+  background: var(--hw-ctrl-grad);
+  border: 1px solid var(--hw-ctrl-border);
+  box-shadow: var(--hw-ctrl-shadow);
+  overflow: hidden;
+}
+
+:root[data-theme="retro"] .sci-hw-scope .sci-rocker-half {
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: var(--hw-ctrl-fg);
+}
+
+:root[data-theme="retro"] .sci-hw-scope .sci-rocker-half + .sci-rocker-half {
+  border-block-start: 1px solid var(--hw-dpad-well);
+}
+
+:root[data-theme="retro"] .sci-hw-scope :is(.sci-dpad-btn, .sci-ctrl-pill, .sci-hw-key):active,
+:root[data-theme="retro"] .sci-hw-scope :is(.sci-ctrl-pill, .sci-hw-key).is-key-pressed {
+  box-shadow: var(--hw-key-pressed-shadow);
 }
 
 :root[data-theme="retro"] .sci-right-workbench,

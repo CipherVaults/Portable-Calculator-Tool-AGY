@@ -18,11 +18,13 @@ const CONTEXT_TOOLS = new Set(["date", "units", "programmer"]);
 
 export function initHistoryDock({
   isMiniMode,
+  initialMiniOpen = null,
   getSettings,
   getActiveTool,
   getMemoryBank,
   onMemoryAction,
   onToggleDockChanged,
+  onUserToggleDock,
 }) {
   const dockEl = byId("rightHistoryDock");
   const toggleBtn = byId("historyDockToggleBtn");
@@ -47,7 +49,13 @@ export function initHistoryDock({
 
   let activeTab = "history";
   let lastTool = null;
+  let dctSubmode = "countdown";
   let userOverride = null;
+  if (isMiniMode && initialMiniOpen === true) {
+    userOverride = true;
+  } else if (isMiniMode && initialMiniOpen === false && window.innerWidth >= 540) {
+    userOverride = false;
+  }
   let sizeIndex = 0;
   let contextLabelOverrides = {
     date: null,
@@ -84,11 +92,17 @@ export function initHistoryDock({
     const mode = settings?.historyDock || "auto";
     const isStudentFocus = settings?.focusProfile === "student";
 
+    if (isMiniMode) {
+      if (tool !== "standard") {
+        return userOverride === true;
+      }
+      if (userOverride !== null) {
+        return userOverride;
+      }
+      return !isNarrowViewport();
+    }
     if (userOverride !== null) {
       return userOverride;
-    }
-    if (isMiniMode) {
-      return tool === "standard" && !isNarrowViewport();
     }
     // Scientific Pro desktop hosts its own full-width Graph & Table Workbench (ArtCraft 02A)
     if (tool === "scientific" && !isStudentFocus) {
@@ -138,11 +152,11 @@ export function initHistoryDock({
 
     if (tool !== lastTool) {
       lastTool = tool;
-      if (!isMiniMode && tool === "scientific") {
+      if (tool === "scientific") {
         userOverride = null;
       }
       if (showCtx) {
-        activeTab = "context";
+        activeTab = tool === "date" && dctSubmode !== "countdown" ? "history" : "context";
       } else if (activeTab === "context") {
         activeTab = "history";
       }
@@ -228,6 +242,21 @@ export function initHistoryDock({
     applyTabVisibility();
   }
 
+  function setDctSubmode(mode) {
+    dctSubmode = mode || "countdown";
+    const tool = typeof getActiveTool === "function" ? getActiveTool() : "standard";
+    if (tool === "date" && hasContextPanel("date")) {
+      activeTab = dctSubmode === "countdown" ? "context" : "history";
+      applyTabVisibility();
+    }
+  }
+
+  function setMiniOpenState(open) {
+    if (!isMiniMode) return;
+    userOverride = open ? true : window.innerWidth >= 540 ? false : null;
+    syncDockState();
+  }
+
   function setContextLabel(tool, label) {
     if (!CONTEXT_TOOLS.has(tool)) return;
     contextLabelOverrides[tool] = label || null;
@@ -295,11 +324,15 @@ export function initHistoryDock({
     memoryListEl.replaceChildren(...rows);
   }
 
-  function toggleDock(forceState) {
+  function toggleDock(forceState, { silent = false } = {}) {
     const currentlyOpen = computeEffectiveOpen();
     const next = typeof forceState === "boolean" ? forceState : !currentlyOpen;
+    const tool = typeof getActiveTool === "function" ? getActiveTool() : "standard";
     userOverride = next;
     syncDockState();
+    if (!silent && typeof onUserToggleDock === "function") {
+      onUserToggleDock(next, tool);
+    }
     if (next && activeTab === "history") {
       byId("historySearch")?.focus();
     }
@@ -321,8 +354,7 @@ export function initHistoryDock({
 
   function closeDrawerIfOpen() {
     if (dockEl && dockEl.classList.contains("is-drawer") && !dockEl.classList.contains("hidden")) {
-      userOverride = false;
-      syncDockState();
+      toggleDock(false);
       return true;
     }
     return false;
@@ -345,9 +377,14 @@ export function initHistoryDock({
     syncDockState();
   });
 
+  let lastMiniWide = isMiniMode ? window.innerWidth >= 540 : false;
   window.addEventListener("resize", () => {
-    if (isMiniMode && window.innerWidth >= 540 && userOverride === false) {
-      userOverride = null;
+    if (isMiniMode) {
+      const nextMiniWide = window.innerWidth >= 540;
+      if (nextMiniWide !== lastMiniWide) {
+        lastMiniWide = nextMiniWide;
+        userOverride = null;
+      }
     }
     syncDockState();
   });
@@ -365,6 +402,8 @@ export function initHistoryDock({
     openHistory: openHistoryAndFocus,
     openMemory: openMemoryTab,
     setTab: setDockTab,
+    setDctSubmode,
+    setMiniOpenState,
     setContextLabel,
     closeDrawerIfOpen,
     renderMemory: renderDockMemory,

@@ -235,11 +235,11 @@
 
   /* 6 WCAG AA-Safe Graphing Curve Colors (each >= 5.0:1 on #FFFFFF and all retro surfaces) */
   --graph-curve-1: #0A246A;
-  --graph-curve-2: #004B75;
+  --graph-curve-2: #8B0000;
   --graph-curve-3: #005428;
   --graph-curve-4: #4B0082;
-  --graph-curve-5: #800040;
-  --graph-curve-6: #733600;
+  --graph-curve-5: #733600;
+  --graph-curve-6: #004B75;
   --graph-grid-minor: #E4E4E4;
   --graph-grid-major: #B8B8B8;
   --graph-axis: #333333;
@@ -421,11 +421,11 @@
   --mark-general: #262626;
 
   --graph-curve-1: #0A246A;
-  --graph-curve-2: #003A5C;
+  --graph-curve-2: #6B0000;
   --graph-curve-3: #00401F;
   --graph-curve-4: #3D006B;
-  --graph-curve-5: #6B0033;
-  --graph-curve-6: #5A2800;
+  --graph-curve-5: #5A2800;
+  --graph-curve-6: #003A5C;
   --graph-grid-minor: #E8E8E8;
   --graph-grid-major: #A8A8A8;
   --graph-axis: #1C1C1C;
@@ -809,6 +809,14 @@
   --dock-card-bg: #FFFFFF;
   --dock-splitter-bg: #C0C0C0;
   --dock-splitter-dot: #404040;
+
+  /* Vibrant multi-curve Retro Graph Paper Palette (distinct royal blue, crimson, forest green) */
+  --graph-paper-curve-1: #1D4ED8;
+  --graph-paper-curve-2: #C81E1E;
+  --graph-paper-curve-3: #005428;
+  --graph-paper-curve-4: #6D28D9;
+  --graph-paper-curve-5: #B45309;
+  --graph-paper-curve-6: #0369A1;
 }
 
 /* ========================================================================= */
@@ -853,6 +861,8 @@
   --hw-lcd-accent: #0A3A9C;
   --hw-dpad-well: #0B0D11;
   --hw-dpad-border: #2C323E;
+  --hw-well-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.72), inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+  --inst-display-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.68);
   --hw-ctrl-grad: linear-gradient(180deg, #333944 0%, #1F232B 100%);
   --hw-ctrl-border: #48505E;
   --hw-ctrl-fg: #E6ECF5;
@@ -932,6 +942,8 @@
   --hw-lcd-accent: #0A3A9C;
   --hw-dpad-well: #BEB7AA;
   --hw-dpad-border: #9E978A;
+  --hw-well-shadow: inset 0 2px 6px rgba(60, 54, 44, 0.28);
+  --inst-display-shadow: inset 0 2px 6px rgba(90, 82, 68, 0.16);
   --hw-ctrl-grad: linear-gradient(180deg, #464C58 0%, #2F343E 100%);
   --hw-ctrl-border: #606878;
   --hw-ctrl-fg: #F6F7FA;

@@ -86,6 +86,15 @@ import {
 
 const AUTO_SAVE_DEBOUNCE_MS = 800;
 const HISTORY_PAGE_SIZE = 60;
+const LS_MINI_BASIC_HIST = "pcalc:mini-basic-hist";
+const LS_MINI_BASIC_W = "pcalc:mini-basic-w";
+const LS_MINI_BASIC_H = "pcalc:mini-basic-h";
+const LS_MINI_SCI_W = "pcalc:mini-sci-w";
+const LS_MINI_SCI_H = "pcalc:mini-sci-h";
+const MINI_BASIC_DEFAULT_W = 380;
+const MINI_BASIC_WIDE_W = 655;
+const MINI_BASIC_DEFAULT_H = 590;
+const MINI_HIST_THRESHOLD = 540;
 const RAW_I18N_KEY_RE =
   /\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units|graph|specimen|plural|palette|a11y|focus|window|dock|manual)\.[a-zA-Z0-9_.]+\b/;
 
@@ -202,6 +211,13 @@ async function detectLaunchContext() {
   let lang = normalizeLocale(params.get("lang"));
   const rawDigits = (params.get("digits") || "").trim().toLowerCase();
   const digits = rawDigits === "arabic-indic" || rawDigits === "latin" ? rawDigits : null;
+  const rawHist = (params.get("hist") || "").trim().toLowerCase();
+  const miniHist =
+    rawHist === "1" || rawHist === "true"
+      ? true
+      : rawHist === "0" || rawHist === "false"
+        ? false
+        : null;
   let scale = normalizeTextScale(params.get("scale"));
   let contrast = normalizeContrastPref(params.get("contrast"));
   const specimen =
@@ -237,7 +253,7 @@ async function detectLaunchContext() {
       // ignore if command unavailable
     }
   }
-  return { mini, view, theme, lang, digits, scale, contrast, specimen, alwaysOnTop };
+  return { mini, view, theme, lang, digits, miniHist, scale, contrast, specimen, alwaysOnTop };
 }
 
 async function runTauriSmokeTestIfRequested() {
@@ -348,6 +364,7 @@ async function boot() {
     mountThemeAppIcon(byId("miniThemeIcon"), resolvedTheme, 18);
     mountThemeAppIcon(byId("aboutThemeIcon"), resolvedTheme, 44);
     mountIcon(byId("settingsBtnIcon"), "gear", 15);
+    mountIcon(byId("manualTopIcon"), "manual", 14);
     mountIcon(byId("dockToggleIcon"), "clock", 15);
     mountIcon(byId("miniPinIcon"), "pin", 14);
     mountIcon(byId("miniHistoryIcon"), "clock", 14);
@@ -460,6 +477,7 @@ async function boot() {
   settings.historyDock = normalizeHistoryDockMode(settings.historyDock);
   if (!Array.isArray(settings.visibleTools)) settings.visibleTools = [];
   if (typeof settings.tactileKeys !== "boolean") settings.tactileKeys = true;
+  if (typeof settings.confirmCountdownEdit !== "boolean") settings.confirmCountdownEdit = true;
   if (!Array.isArray(countdownsDoc.items)) countdownsDoc.items = [];
 
   applyWorkspacePrefsToDom(settings, { persistLocal: true });
@@ -1411,6 +1429,7 @@ async function boot() {
       setDigitsMode(settings.digits, { persistLocal: true });
       refreshLocalizedUi();
       modals.syncSettingsUi();
+      syncConfirmCdCheckbox();
     }
     if (b.countdowns?.items.length) {
       const mergedCd = new Map((countdownsDoc.items || []).map((it) => [it.id, it]));
@@ -1777,26 +1796,189 @@ async function boot() {
     }
   }
 
+  // Mini Pop-Out Geometry & History State Persistence (Tauri Settings + Web localStorage)
+  function readMiniLsInt(key, min, max) {
+    try {
+      const raw = Number.parseInt(window.localStorage.getItem(key) || "", 10);
+      return Number.isFinite(raw) && raw >= min && raw <= max ? raw : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function readMiniLsBool(key) {
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (raw === "1" || raw === "true") return true;
+      if (raw === "0" || raw === "false") return false;
+    } catch {
+      // ignore
+    }
+    return null;
+  }
+
+  function writeMiniLs(key, value) {
+    try {
+      window.localStorage.setItem(key, String(value));
+    } catch {
+      // ignore
+    }
+  }
+
+  function clampMiniDim(val, min, max) {
+    const n = Math.round(Number(val));
+    if (!Number.isFinite(n)) return null;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  const launchQueryParams = new URLSearchParams(window.location.search || "");
+  let isAutomatedMiniSession = launchQueryParams.has("qa") || launchQueryParams.has("smoke");
+  if (isMiniMode && window.__TAURI__?.core?.invoke) {
+    try {
+      if (await window.__TAURI__.core.invoke("is_smoke_test")) {
+        isAutomatedMiniSession = true;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const initialMiniBasicHist =
+    launch.miniHist !== null
+      ? launch.miniHist
+      : typeof settings.miniBasicHistoryOpen === "boolean"
+        ? settings.miniBasicHistoryOpen
+        : readMiniLsBool(LS_MINI_BASIC_HIST) === true;
+
+  let miniBasicHistoryPref = Boolean(initialMiniBasicHist);
+  let lastBasicNarrowW =
+    !miniBasicHistoryPref &&
+    Number.isFinite(settings.miniBasicWidth) &&
+    settings.miniBasicWidth < MINI_HIST_THRESHOLD
+      ? settings.miniBasicWidth
+      : readMiniLsInt(LS_MINI_BASIC_W, 290, MINI_HIST_THRESHOLD - 1) || MINI_BASIC_DEFAULT_W;
+  let lastBasicWideW =
+    miniBasicHistoryPref &&
+    Number.isFinite(settings.miniBasicWidth) &&
+    settings.miniBasicWidth >= MINI_HIST_THRESHOLD
+      ? settings.miniBasicWidth
+      : readMiniLsInt(LS_MINI_BASIC_W, MINI_HIST_THRESHOLD, 1600) || MINI_BASIC_WIDE_W;
+  let suppressMiniResizeUntil = Date.now() + 450;
+  let miniResizePersistTimer = null;
+
+  function persistMiniGeometry({ tool, width, height, historyOpen }) {
+    if (!isMiniMode || isAutomatedMiniSession) return;
+    const w = width !== undefined && width !== null ? clampMiniDim(width, 290, 1600) : null;
+    const h = height !== undefined && height !== null ? clampMiniDim(height, 480, 1400) : null;
+    let changed = false;
+    if (tool === "standard") {
+      if (w !== null) {
+        writeMiniLs(LS_MINI_BASIC_W, w);
+        if (settings.miniBasicWidth !== w) {
+          settings.miniBasicWidth = w;
+          changed = true;
+        }
+        if (w >= MINI_HIST_THRESHOLD) lastBasicWideW = w;
+        else lastBasicNarrowW = w;
+      }
+      if (h !== null) {
+        writeMiniLs(LS_MINI_BASIC_H, h);
+        if (settings.miniBasicHeight !== h) {
+          settings.miniBasicHeight = h;
+          changed = true;
+        }
+      }
+      if (typeof historyOpen === "boolean") {
+        miniBasicHistoryPref = historyOpen;
+        writeMiniLs(LS_MINI_BASIC_HIST, historyOpen ? "1" : "0");
+        if (settings.miniBasicHistoryOpen !== historyOpen) {
+          settings.miniBasicHistoryOpen = historyOpen;
+          changed = true;
+        }
+      }
+    } else if (tool === "scientific") {
+      if (w !== null) {
+        writeMiniLs(LS_MINI_SCI_W, w);
+        if (settings.miniSciWidth !== w) {
+          settings.miniSciWidth = w;
+          changed = true;
+        }
+      }
+      if (h !== null) {
+        writeMiniLs(LS_MINI_SCI_H, h);
+        if (settings.miniSciHeight !== h) {
+          settings.miniSciHeight = h;
+          changed = true;
+        }
+      }
+    }
+    if (changed && !getStoreStatus("settings").readOnly) {
+      saveDoc("settings", settings);
+    }
+  }
+
+  function requestMiniResize(payload) {
+    const invoke = window.__TAURI__?.core?.invoke;
+    if (!isMiniMode || typeof invoke !== "function") return;
+    suppressMiniResizeUntil = Date.now() + 450;
+    invoke("window_resize_mini", payload).catch(() => {});
+  }
+
+  if (isMiniMode) {
+    window.addEventListener("resize", () => {
+      if (isAutomatedMiniSession || Date.now() < suppressMiniResizeUntil) return;
+      if (miniResizePersistTimer) window.clearTimeout(miniResizePersistTimer);
+      miniResizePersistTimer = window.setTimeout(() => {
+        miniResizePersistTimer = null;
+        if (isAutomatedMiniSession || Date.now() < suppressMiniResizeUntil) return;
+        const w = Math.round(window.innerWidth);
+        const h = Math.round(window.innerHeight);
+        if (w < 260 || h < 400) return;
+        if (activeTool === "standard") {
+          const histOpen = historyDock ? historyDock.isOpen() : w >= MINI_HIST_THRESHOLD;
+          persistMiniGeometry({ tool: "standard", width: w, height: h, historyOpen: histOpen });
+        } else if (activeTool === "scientific") {
+          persistMiniGeometry({ tool: "scientific", width: w, height: h });
+        }
+      }, 300);
+    });
+  }
+
   byId("miniPopoutBtn")?.addEventListener("click", () => launchMiniPopout());
   byId("miniNewBtn")?.addEventListener("click", () => launchMiniPopout(true));
   byId("miniHistoryBtn")?.addEventListener("click", () => {
-    const nextOpen = historyDock?.toggle();
-    if (isMiniMode && activeTool === "standard" && window.__TAURI__?.core?.invoke) {
-      window.__TAURI__.core
-        .invoke("window_resize_mini", { mode: nextOpen ? "standard-wide" : "standard" })
-        .catch(() => {});
-    }
+    historyDock?.toggle();
   });
   byId("miniTabStandardBtn")?.addEventListener("click", () => {
     setActiveTool("standard", false);
-    if (isMiniMode && window.__TAURI__?.core?.invoke) {
-      window.__TAURI__.core.invoke("window_resize_mini", { mode: "standard" }).catch(() => {});
+    if (isMiniMode) {
+      const wantHist = miniBasicHistoryPref;
+      const savedW = settings.miniBasicWidth || readMiniLsInt(LS_MINI_BASIC_W, 290, 1600);
+      const savedH =
+        settings.miniBasicHeight || readMiniLsInt(LS_MINI_BASIC_H, 480, 1400) || MINI_BASIC_DEFAULT_H;
+      const targetW = wantHist
+        ? Math.max(MINI_BASIC_WIDE_W, savedW && savedW >= MINI_HIST_THRESHOLD ? savedW : lastBasicWideW)
+        : savedW && savedW < MINI_HIST_THRESHOLD
+          ? savedW
+          : lastBasicNarrowW;
+      historyDock?.setMiniOpenState(wantHist);
+      requestMiniResize({
+        mode: wantHist ? "standard-wide" : "standard",
+        width: targetW,
+        height: savedH,
+      });
     }
   });
   byId("miniTabScientificBtn")?.addEventListener("click", () => {
     setActiveTool("scientific", false);
-    if (isMiniMode && window.__TAURI__?.core?.invoke) {
-      window.__TAURI__.core.invoke("window_resize_mini", { mode: "scientific" }).catch(() => {});
+    if (isMiniMode) {
+      const savedW = settings.miniSciWidth || readMiniLsInt(LS_MINI_SCI_W, 290, 1600);
+      const savedH = settings.miniSciHeight || readMiniLsInt(LS_MINI_SCI_H, 480, 1400);
+      if (savedW && savedH) {
+        requestMiniResize({ mode: "scientific", width: savedW, height: savedH });
+      } else {
+        requestMiniResize({ mode: "scientific" });
+      }
     }
   });
 
@@ -1966,6 +2148,10 @@ async function boot() {
     window.open("./manual/index.html?" + qs, "_blank", "noopener");
   }
 
+  byId("manualTopBtn")?.addEventListener("click", () => {
+    openOfflineManual();
+  });
+
   function openSpecimenView() {
     if (isMiniMode) return;
     specimenOpen = true;
@@ -2019,6 +2205,7 @@ async function boot() {
       const prevRetention = settings.historyRetentionDays;
       const previousMode = settings.miniDefaultMode;
       settings = next;
+      if (typeof settings.confirmCountdownEdit !== "boolean") settings.confirmCountdownEdit = true;
       const saved = await saveDoc("settings", settings);
       if (saved && previousMode !== settings.miniDefaultMode) {
         syncChannel?.postMessage({ type: "mini_default", mode: settings.miniDefaultMode });
@@ -2026,6 +2213,7 @@ async function boot() {
       syncHistoryModeBadge();
       applyFocusProfileTabs();
       syncMiniModeSegButtons();
+      syncConfirmCdCheckbox();
       historyDock?.resetOverride();
       if (
         prevRetention !== settings.historyRetentionDays &&
@@ -2084,6 +2272,18 @@ async function boot() {
   byId("settingsBtn")?.addEventListener("click", syncMiniModeSegButtons);
   byId("focusProfileChipBtn")?.addEventListener("click", syncMiniModeSegButtons);
   syncMiniModeSegButtons();
+
+  function syncConfirmCdCheckbox() {
+    const cb = byId("settingsConfirmCdCheckbox");
+    if (cb) cb.checked = settings.confirmCountdownEdit !== false;
+  }
+  byId("settingsConfirmCdCheckbox")?.addEventListener("change", async (ev) => {
+    settings.confirmCountdownEdit = Boolean(ev.target.checked);
+    await saveDoc("settings", settings);
+  });
+  byId("settingsBtn")?.addEventListener("click", syncConfirmCdCheckbox);
+  byId("focusProfileChipBtn")?.addEventListener("click", syncConfirmCdCheckbox);
+  syncConfirmCdCheckbox();
 
   // Register conflict-free shortcuts: Alt+1..6 & Ctrl+K switch workspaces (bare 1..6 NEVER hijack calculator typing!)
   if (isMiniMode) {
@@ -2254,11 +2454,34 @@ async function boot() {
 
   historyDock = initHistoryDock({
     isMiniMode,
+    initialMiniOpen: isMiniMode && activeTool === "standard" ? initialMiniBasicHist : null,
     getSettings: () => settings,
     getActiveTool: () => activeTool,
     getMemoryBank: () => sharedMemoryBank,
     onMemoryAction: (action, slotIdx) => {
       standardTool?.runMemorySlotAction(action, slotIdx);
+    },
+    onUserToggleDock: (nextOpen, tool) => {
+      if (!isMiniMode || tool !== "standard") return;
+      const curH =
+        clampMiniDim(window.innerHeight, 480, 1400) ||
+        settings.miniBasicHeight ||
+        readMiniLsInt(LS_MINI_BASIC_H, 480, 1400) ||
+        MINI_BASIC_DEFAULT_H;
+      const targetW = nextOpen
+        ? Math.max(MINI_BASIC_WIDE_W, lastBasicWideW || MINI_BASIC_WIDE_W)
+        : Math.min(MINI_HIST_THRESHOLD - 20, lastBasicNarrowW || MINI_BASIC_DEFAULT_W);
+      persistMiniGeometry({
+        tool: "standard",
+        width: targetW,
+        height: curH,
+        historyOpen: nextOpen,
+      });
+      requestMiniResize({
+        mode: nextOpen ? "standard-wide" : "standard",
+        width: targetW,
+        height: curH,
+      });
     },
   });
 
@@ -2290,6 +2513,14 @@ async function boot() {
     openNoteEditor: noteModal.openNoteEditor,
     onCountdownsChanged: (count) => {
       historyDock?.setContextLabel("date", t("nav.countdown") + " (" + count + ")");
+    },
+    onModeChanged: (mode) => {
+      historyDock?.setDctSubmode(mode);
+    },
+    onUpdateConfirmPref: async (enabled) => {
+      settings.confirmCountdownEdit = Boolean(enabled);
+      syncConfirmCdCheckbox();
+      await saveDoc("settings", settings);
     },
   });
   dateToolRef = dateTool;

@@ -45,16 +45,39 @@ canvas:focus-visible,
   outline-offset: 2px;
 }
 
-/* Text fields keep their accent border on focus and also get the keyboard ring.
- * (0,3,0) specificity outranks the per-field `.x:focus { outline: none }` rules. */
+/* Single unified crisp border focus for standalone fields (zero double inner ring).
+ * Checkboxes/radios keep an outer keyboard ring; composite wrappers own focus via :focus-within. */
 :root :is(input, select, textarea):focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: 1px;
+  outline: none;
+  border-color: var(--inst-input-focus-border);
+  box-shadow: 0 0 0 1px var(--inst-input-focus-border);
 }
 
-:root[data-contrast="more"] :is(button, a, input, select, textarea, summary, canvas, [tabindex]:not([tabindex="-1"])):focus-visible {
+:root input:is([type="checkbox"], [type="radio"]):focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: 2px;
+  box-shadow: none;
+}
+
+:root[data-contrast="more"] :is(button, a, summary, canvas, [tabindex]:not([tabindex="-1"])):focus-visible,
+:root[data-contrast="more"] input:is([type="checkbox"], [type="radio"]):focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+:root[data-contrast="more"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--focus-ring-color);
+  box-shadow: 0 0 0 calc(var(--focus-ring-width) - 1px) var(--focus-ring-color);
+}
+
+/* Composite input wrappers render ONE unified focus border; inner <input> never draws a second oval. */
+:root :is(.pct-big-input-wrap, .units-value-row, .sci-display-body .sci-expr-row, .graph-fn-row) input:is(:focus, :focus-visible),
+:root[data-contrast="more"] :is(.pct-big-input-wrap, .units-value-row, .sci-display-body .sci-expr-row, .graph-fn-row) input:is(:focus, :focus-visible) {
+  outline: none;
+  border-color: transparent;
+  box-shadow: none;
+  background: transparent;
 }
 
 /* Skip link: first Tab stop, hidden until focused */

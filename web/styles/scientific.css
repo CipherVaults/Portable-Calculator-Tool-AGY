@@ -36,9 +36,22 @@
   display: none;
 }
 
-/* Mini mode: handheld fills the 436x790 Sci Pro Mini window cleanly with zero clipping */
+/* Mini mode: proportional corner-resizable hardware unit filling 100% height with ZERO dead space */
+body.is-mini-mode #tool-scientific {
+  block-size: 100%;
+  min-block-size: 0;
+  overflow: hidden;
+}
+
 body.is-mini-mode .sci-workbench-layout {
-  grid-template-columns: minmax(0, 1fr);
+  container-type: size;
+  container-name: sci-mini;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
   gap: 0;
 }
 
@@ -160,7 +173,7 @@ body.is-mini-mode .sci-right-workbench {
   background: var(--hw-bezel-grad);
   border: 2px solid var(--hw-bezel-border);
   border-radius: 15px;
-  box-shadow: var(--inst-display-shadow);
+  box-shadow: var(--hw-well-shadow, var(--inst-display-shadow));
   padding-block: 0.34rem 0.28rem;
   padding-inline: 0.4rem;
   min-inline-size: 0;
@@ -393,14 +406,28 @@ body.is-mini-mode .sci-right-workbench {
   text-align: start;
 }
 
-/* Seamless Bottom LCD Input & FORMAT ⇔ Row (zero dark box chrome on white glass) */
+/* Seamless Bottom LCD Input & FORMAT ⇔ Row (single unified focus border, zero inner double ring) */
 .sci-display-body .sci-expr-row {
   display: flex;
   align-items: center;
   gap: 0.26rem;
   margin: 0;
-  padding-block-start: 0.18rem;
-  border-block-start: 1px solid var(--graph-paper-grid-major);
+  padding-block: 0.14rem 0.08rem;
+  padding-inline: 0.12rem;
+  border: 1px solid transparent;
+  border-block-start-color: var(--graph-paper-grid-major);
+  border-radius: 6px;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.sci-display-body .sci-expr-row:focus-within {
+  border-color: var(--hw-lcd-accent);
+  box-shadow: 0 0 0 1px var(--hw-lcd-accent);
+}
+
+:root[data-contrast="more"] .sci-display-body .sci-expr-row:focus-within {
+  border-color: var(--focus-ring-color);
+  box-shadow: 0 0 0 calc(var(--focus-ring-width) - 1px) var(--focus-ring-color);
 }
 
 #card-scientific .sci-display-body .sci-expr-input {
@@ -420,8 +447,10 @@ body.is-mini-mode .sci-right-workbench {
   box-shadow: none;
 }
 
-#card-scientific .sci-display-body .sci-expr-input:focus {
-  border-color: var(--hw-lcd-accent);
+#card-scientific .sci-display-body .sci-expr-input:focus,
+#card-scientific .sci-display-body .sci-expr-input:focus-visible {
+  border-color: transparent;
+  box-shadow: none;
   outline: none;
 }
 
@@ -759,7 +788,8 @@ body.is-mini-mode .sci-right-workbench {
   background: var(--hw-dpad-well);
   border: 1px solid var(--hw-dpad-border);
   border-radius: 999px;
-  box-shadow: var(--inst-display-shadow);
+  box-shadow: var(--hw-well-shadow, var(--inst-display-shadow));
+  overflow: hidden;
   flex-shrink: 0;
   touch-action: manipulation;
 }
@@ -1538,50 +1568,6 @@ body.is-mini-mode .sci-right-workbench {
 }
 
 /* ========================================================================= */
-/* SCI PRO MINI COMPACT PROPORTIONS (436x790 — 100% VISIBLE, ZERO CLIPPING)  */
-/* ========================================================================= */
-body.is-mini-mode .sci-instrument-card {
-  padding-block: 0.38rem 0.46rem;
-  padding-inline: 0.54rem;
-  border-radius: 18px;
-}
-
-body.is-mini-mode .sci-bezel {
-  margin-block-end: 0.28rem;
-  padding-block: 0.28rem 0.24rem;
-  padding-inline: 0.36rem;
-}
-
-body.is-mini-mode .sci-display-body {
-  min-block-size: 112px;
-  padding-block: 0.32rem 0.22rem;
-  padding-inline: 0.48rem;
-}
-
-body.is-mini-mode .sci-controls {
-  padding-block: 0.04rem 0.28rem;
-}
-
-body.is-mini-mode .sci-hw-keypad-wrap {
-  gap: 0.28rem;
-}
-
-body.is-mini-mode #card-scientific .sci-hw-key-num,
-body.is-mini-mode #card-scientific .sci-hw-key-op,
-body.is-mini-mode #card-scientific .sci-hw-key-del,
-body.is-mini-mode #card-scientific .sci-hw-key-ac,
-body.is-mini-mode #card-scientific .sci-hw-key-exe {
-  min-block-size: 35px;
-}
-
-body.is-mini-mode #card-scientific .sci-hw-key-fn,
-body.is-mini-mode #card-scientific .sci-hw-key-shift,
-body.is-mini-mode #card-scientific .sci-hw-key-alpha,
-body.is-mini-mode #card-scientific .sci-hw-key-mem {
-  min-block-size: 25px;
-}
-
-/* ========================================================================= */
 /* RESPONSIVE TABLET & PHONE BREAKPOINTS (ZERO HORIZONTAL OVERFLOW AT 360px) */
 /* ========================================================================= */
 @media (max-width: 960px) {
@@ -1616,70 +1602,418 @@ body.is-mini-mode #card-scientific .sci-hw-key-mem {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .sci-status {
+  body:not(.is-mini-mode) .sci-status {
     flex-wrap: wrap;
   }
 
-  .sci-digits {
+  body:not(.is-mini-mode) .sci-digits {
     flex-wrap: wrap;
     gap: 0.1rem 0.4rem;
   }
 
-  .sci-math-answer {
+  body:not(.is-mini-mode) .sci-math-answer {
     margin-inline-start: auto;
   }
 }
 
 @media (max-width: 440px) {
-  .sci-instrument-card {
+  body:not(.is-mini-mode) .sci-instrument-card {
     padding-inline: 0.44rem;
     border-radius: 18px;
   }
 
-  .sci-hw-control-deck {
+  body:not(.is-mini-mode) .sci-hw-control-deck {
     grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 0.92fr);
     gap: 0.24rem;
   }
 
-  .sci-deck-left {
+  body:not(.is-mini-mode) .sci-deck-left {
     gap: 0.16rem;
   }
 
-  .sci-deck-right {
+  body:not(.is-mini-mode) .sci-deck-right {
     grid-template-columns: minmax(0, 1fr) 30px;
     gap: 0.2rem;
   }
 
-  .sci-page-rocker {
+  body:not(.is-mini-mode) .sci-page-rocker {
     inline-size: 30px;
     block-size: 66px;
   }
 
-  .sci-dpad-cross {
+  body:not(.is-mini-mode) .sci-dpad-cross {
     grid-template-columns: 22px 26px 22px;
     grid-template-rows: 22px 26px 22px;
     gap: 2px;
     padding: 3px;
   }
 
-  .sci-hw-fn-grid {
+  body:not(.is-mini-mode) .sci-hw-fn-grid {
     gap: 0.18rem 0.16rem;
   }
 
-  .sci-hw-mod-row,
-  .sci-hw-digit-grid {
+  body:not(.is-mini-mode) .sci-hw-mod-row,
+  body:not(.is-mini-mode) .sci-hw-digit-grid {
     gap: 0.22rem 0.18rem;
   }
 
-  #card-scientific .sci-hw-key-fn {
+  body:not(.is-mini-mode) #card-scientific .sci-hw-key-fn {
     font-size: 0.62rem;
     padding-inline: 0.06rem;
   }
 }
 
 @media (pointer: coarse) and (min-width: 441px) {
-  #card-scientific .sci-dpad-btn {
+  body:not(.is-mini-mode) #card-scientific .sci-dpad-btn {
     min-inline-size: 32px;
     min-block-size: 30px;
   }
+}
+
+/* ========================================================================= */
+/* SCI PRO MINI — PROPORTIONAL CORNER-RESIZABLE HARDWARE UNIT (290..540px+)  */
+/* Pure CSS container queries (cqi/cqh) + flex-stretch key rows:             */
+/* ZERO dead space below EXE, ZERO clipping, ZERO scrollbars, ZERO .style!   */
+/* ========================================================================= */
+body.is-mini-mode .sci-instrument-card {
+  --sci-u: clamp(0.72px, min(0.285cqi, 0.168cqh), 1.56px);
+  flex: 1 1 auto;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  padding-block: calc(6 * var(--sci-u)) calc(8 * var(--sci-u));
+  padding-inline: calc(8 * var(--sci-u));
+  border-radius: calc(18 * var(--sci-u));
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+body.is-mini-mode .sci-instrument-card::-webkit-scrollbar {
+  display: none;
+}
+
+body.is-mini-mode .sci-chassis-header {
+  margin-block-end: calc(4 * var(--sci-u));
+  padding-inline: calc(2 * var(--sci-u));
+  gap: calc(5 * var(--sci-u));
+  flex-shrink: 0;
+}
+
+body.is-mini-mode .sci-brand-make {
+  font-size: calc(9.5 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-brand-model {
+  font-size: calc(10 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-bezel {
+  margin-block-end: calc(5 * var(--sci-u));
+  padding-block: calc(4.5 * var(--sci-u)) calc(3.5 * var(--sci-u));
+  padding-inline: calc(5 * var(--sci-u));
+  border-radius: calc(13 * var(--sci-u));
+  flex-shrink: 0;
+}
+
+body.is-mini-mode .sci-status {
+  padding-block: calc(2.5 * var(--sci-u));
+  padding-inline: calc(5 * var(--sci-u));
+  gap: calc(3.5 * var(--sci-u));
+  font-size: calc(9 * var(--sci-u));
+  border-start-start-radius: calc(8 * var(--sci-u));
+  border-start-end-radius: calc(8 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-lcd-natural-badge {
+  font-size: calc(8.4 * var(--sci-u));
+  padding-block: calc(1 * var(--sci-u));
+  padding-inline: calc(3.5 * var(--sci-u));
+}
+
+body.is-mini-mode #card-scientific .sci-status button {
+  font-size: calc(9 * var(--sci-u));
+  padding-block: calc(1 * var(--sci-u));
+  padding-inline: calc(3.5 * var(--sci-u));
+  min-block-size: calc(16 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-lcd-mode-tag {
+  font-size: calc(9 * var(--sci-u));
+  max-inline-size: calc(82 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-lcd-dot {
+  inline-size: calc(6 * var(--sci-u));
+  block-size: calc(6 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-display-body {
+  min-block-size: calc(94 * var(--sci-u));
+  padding-block: calc(5 * var(--sci-u)) calc(3 * var(--sci-u));
+  padding-inline: calc(7 * var(--sci-u));
+  gap: calc(3 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-digits {
+  min-block-size: calc(48 * var(--sci-u));
+  gap: calc(6 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-natural {
+  font-size: calc(17 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-math-answer {
+  font-size: calc(20 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-math-answer .calc-display-value.is-long {
+  font-size: calc(16.5 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-math-answer .calc-display-value.is-xlong {
+  font-size: calc(14 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-math-answer .calc-display-value.is-ultra {
+  font-size: calc(12 * var(--sci-u));
+}
+
+body.is-mini-mode #card-scientific .sci-display-body .sci-expr-input {
+  font-size: calc(11.5 * var(--sci-u));
+  min-block-size: calc(21 * var(--sci-u));
+  padding-block: calc(1.5 * var(--sci-u));
+  padding-inline: calc(3.5 * var(--sci-u));
+}
+
+body.is-mini-mode #card-scientific .sci-lcd-eval-btn,
+body.is-mini-mode #card-scientific #sciExactToggle {
+  min-block-size: calc(19 * var(--sci-u));
+  font-size: calc(9 * var(--sci-u));
+  padding-block: calc(1 * var(--sci-u));
+  padding-inline: calc(4.5 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-softbar {
+  padding-block: calc(2 * var(--sci-u));
+  padding-inline: calc(2.5 * var(--sci-u));
+  border-end-start-radius: calc(8 * var(--sci-u));
+  border-end-end-radius: calc(8 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-softkey {
+  font-size: calc(8.4 * var(--sci-u));
+  padding-block: calc(2.8 * var(--sci-u));
+  padding-inline: calc(2.5 * var(--sci-u));
+  border-radius: calc(4.5 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-bezel-caption {
+  font-size: calc(7.6 * var(--sci-u));
+  padding-block-start: calc(3 * var(--sci-u));
+  letter-spacing: 0.13em;
+}
+
+body.is-mini-mode .sci-controls {
+  padding-block: calc(1 * var(--sci-u)) calc(5 * var(--sci-u));
+  padding-inline: calc(1 * var(--sci-u));
+  flex-shrink: 0;
+}
+
+body.is-mini-mode .sci-hw-control-deck {
+  grid-template-columns: minmax(0, 1.52fr) auto minmax(0, 0.96fr);
+  gap: calc(5 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-deck-left {
+  gap: calc(3 * var(--sci-u)) calc(3.5 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-deck-right {
+  grid-template-columns: minmax(0, 1fr) calc(31 * var(--sci-u));
+  gap: calc(4 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-ctrl-cell {
+  gap: calc(1.5 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-ctrl-leg {
+  font-size: calc(7.6 * var(--sci-u));
+  min-block-size: calc(8.5 * var(--sci-u));
+}
+
+body.is-mini-mode #card-scientific .sci-ctrl-pill {
+  min-block-size: calc(23 * var(--sci-u));
+  padding-block: calc(1.5 * var(--sci-u));
+  padding-inline: calc(2.5 * var(--sci-u));
+  font-size: calc(9.5 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-dpad-cross {
+  grid-template-columns: calc(21 * var(--sci-u)) calc(27 * var(--sci-u)) calc(21 * var(--sci-u));
+  grid-template-rows: calc(19.5 * var(--sci-u)) calc(25 * var(--sci-u)) calc(19.5 * var(--sci-u));
+  gap: calc(2.5 * var(--sci-u));
+  padding: calc(4 * var(--sci-u));
+}
+
+body.is-mini-mode #card-scientific .sci-dpad-btn {
+  font-size: calc(8.2 * var(--sci-u));
+}
+
+body.is-mini-mode #card-scientific .sci-dpad-ok {
+  font-size: calc(9.2 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-page-rocker {
+  margin-block-start: calc(9 * var(--sci-u));
+  inline-size: calc(31 * var(--sci-u));
+  block-size: calc(61 * var(--sci-u));
+}
+
+/* Keypad fills 100% of remaining chassis height & width — ZERO dead space below 0 . ×10ˣ FMT EXE! */
+body.is-mini-mode #sciPanelRun:not([hidden]),
+body.is-mini-mode #sciRunReal:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  inline-size: 100%;
+  min-block-size: 0;
+}
+
+body.is-mini-mode .sci-single-col-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex: 1 1 auto;
+  inline-size: 100%;
+  min-block-size: 0;
+  gap: calc(3 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-single-col-grid > .left-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  inline-size: 100%;
+  min-block-size: 0;
+}
+
+body.is-mini-mode .sci-hw-keypad-wrap {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  inline-size: 100%;
+  min-block-size: 0;
+  gap: calc(4 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-hw-mod-row {
+  flex: 1 1 0;
+  min-block-size: 0;
+  grid-template-rows: minmax(0, 1fr);
+  gap: calc(4 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-hw-fn-grid {
+  flex: 2 1 0;
+  min-block-size: 0;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: calc(3 * var(--sci-u)) calc(3.4 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-hw-digit-grid {
+  flex: 4.7 1 0;
+  min-block-size: 0;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: calc(3.6 * var(--sci-u)) calc(4.2 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-key-cell {
+  gap: calc(1.5 * var(--sci-u));
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+body.is-mini-mode .sci-key-legends {
+  min-block-size: calc(9.5 * var(--sci-u));
+  font-size: calc(8.2 * var(--sci-u));
+  padding-inline: calc(2 * var(--sci-u));
+  flex-shrink: 0;
+}
+
+body.is-mini-mode .sci-off-pill {
+  font-size: calc(7.2 * var(--sci-u));
+  padding-inline: calc(5 * var(--sci-u));
+}
+
+body.is-mini-mode #card-scientific .sci-hw-key {
+  flex: 1 1 auto;
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+body.is-mini-mode #card-scientific .sci-hw-key-shift,
+body.is-mini-mode #card-scientific .sci-hw-key-alpha,
+body.is-mini-mode #card-scientific .sci-hw-key-mem {
+  font-size: calc(9.6 * var(--sci-u));
+  min-block-size: 0;
+}
+
+body.is-mini-mode #card-scientific .sci-hw-key-fn {
+  font-size: calc(10.2 * var(--sci-u));
+  min-block-size: 0;
+  padding-block: calc(1 * var(--sci-u));
+  padding-inline: calc(1.5 * var(--sci-u));
+}
+
+body.is-mini-mode #card-scientific .sci-hw-key-num,
+body.is-mini-mode #card-scientific .sci-hw-key-op,
+body.is-mini-mode #card-scientific .sci-hw-key-del,
+body.is-mini-mode #card-scientific .sci-hw-key-ac,
+body.is-mini-mode #card-scientific .sci-hw-key-exe {
+  min-block-size: 0;
+  border-radius: calc(12 * var(--sci-u));
+}
+
+body.is-mini-mode #card-scientific .sci-hw-key-num {
+  font-size: calc(14.5 * var(--sci-u));
+}
+
+body.is-mini-mode #card-scientific .sci-hw-key-op {
+  font-size: calc(15 * var(--sci-u));
+}
+
+body.is-mini-mode #card-scientific .sci-hw-key-del,
+body.is-mini-mode #card-scientific .sci-hw-key-ac,
+body.is-mini-mode #card-scientific .sci-hw-key-exe {
+  font-size: calc(12.5 * var(--sci-u));
+}
+
+body.is-mini-mode #card-scientific .sci-hw-key-exp,
+body.is-mini-mode #card-scientific .sci-hw-key-fmt {
+  font-size: calc(11.2 * var(--sci-u));
+}
+
+body.is-mini-mode #card-scientific .sci-home-tile {
+  min-block-size: calc(30 * var(--sci-u));
+  padding-block: calc(2.5 * var(--sci-u)) calc(2 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-home-badge {
+  min-inline-size: calc(24 * var(--sci-u));
+  block-size: calc(14 * var(--sci-u));
+  font-size: calc(8.2 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-home-tile-label {
+  font-size: calc(7.8 * var(--sci-u));
+}
+
+body.is-mini-mode .sci-ctrl-pill .ui-svg-icon,
+body.is-mini-mode .sci-rocker-half .ui-svg-icon,
+body.is-mini-mode .sci-hw-key .ui-svg-icon {
+  inline-size: calc(13.5 * var(--sci-u));
+  block-size: calc(13.5 * var(--sci-u));
 }

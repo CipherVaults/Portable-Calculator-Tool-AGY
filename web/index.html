@@ -50,7 +50,8 @@
           <button class="utility-btn palette-trigger-btn" id="paletteBtn" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Find (Ctrl+K)" data-i18n-aria-label="palette.trigger"><span class="palette-trigger-label">Ctrl+K</span></button>
           <button class="utility-btn dock-toggle-btn" id="historyDockToggleBtn" type="button" aria-expanded="true" aria-controls="rightHistoryDock" title="Toggle History &amp; Memory Dock (Ctrl+H)" data-i18n-aria-label="dock.toggle"><span class="dock-toggle-icon" id="dockToggleIcon" aria-hidden="true"></span></button>
           <button class="utility-btn icon-only-btn" id="settingsBtn" type="button" title="Settings" aria-label="Settings" data-i18n-aria-label="action.settings"><span class="btn-icon-slot" id="settingsBtnIcon" aria-hidden="true"></span></button>
-          <button class="utility-btn icon-only-btn" id="shortcutsBtn" type="button" aria-label="Help and Manual" title="Manual &amp; Shortcuts (? / F1)" data-i18n="action.shortcuts">?</button>
+          <button class="utility-btn" id="shortcutsBtn" type="button" aria-label="Help and Shortcuts" title="Keyboard Shortcuts &amp; Quick Help (?)" data-i18n="action.help">Help</button>
+          <button class="utility-btn" id="manualTopBtn" type="button" title="Open Offline User Manual (F1)"><span class="btn-icon-slot" id="manualTopIcon" aria-hidden="true"></span><span data-i18n="action.manual">Manual</span></button>
         </div>
       </div>
       <div class="win-captions" id="winCaptions" dir="ltr" aria-label="Window controls">
@@ -135,7 +136,6 @@
           <div class="std-instrument-topbar">
             <div class="std-instrument-title-group">
               <div class="section-title" data-i18n="std.title">Standard</div>
-              <span class="std-precision-tag">34-digit · Decimal</span>
             </div>
             <div class="std-quick-actions">
               <button class="well-copy-btn" id="stdCopyBtn" type="button" data-i18n="action.copy">copy</button>
@@ -804,8 +804,8 @@
     <section class="tool-view" id="tool-date" role="tabpanel" aria-labelledby="tabDateBtn">
       <div class="inst-shell">
         <div class="inst-shell-head">
-          <span class="inst-shell-title" data-i18n="date.countdown.title">Date &amp; Countdown Instrument</span>
-          <span class="inst-shell-sub" data-i18n="date.countdown.subtitle">6 date tools in one solid viewport · live clock · interactive calendar</span>
+          <span class="inst-shell-title" id="dctHeaderTitle" data-i18n="date.countdown.title">Countdown</span>
+          <span class="inst-shell-sub" id="dctHeaderSub" data-i18n="date.countdown.subtitle">Live time remaining from now until a target date and optional local time, with saved countdowns and mini calendar.</span>
         </div>
         <div class="inst-mode-strip inst-mode-strip-dct" id="dctModeStrip" role="tablist" aria-label="Date calculator modes">
           <button class="inst-mode-pill is-active" type="button" role="tab" aria-selected="true" data-dct-mode="countdown"><span class="mode-dot mode-dot-emerald" aria-hidden="true"></span><span data-i18n="nav.countdown">Countdown</span></button>
@@ -877,11 +877,19 @@
                       <select id="cdMarkSelect" aria-label="Countdown mark"></select>
                     </div>
                   </div>
-                  <div class="input-row">
-                    <label for="cdTarget" data-i18n="date.countdown.targetDate">Target date</label>
-                    <div class="date-row">
-                      <input class="date-input date-empty" type="date" id="cdTarget" min="0001-01-01" max="9999-12-31">
-                      <button class="today-btn" type="button" data-target="cdTarget" data-i18n="action.today">Today</button>
+                  <div class="cd-target-section">
+                    <div class="cd-target-row">
+                      <div class="input-row">
+                        <label for="cdTarget" data-i18n="date.countdown.targetDate">Target date</label>
+                        <div class="date-row">
+                          <input class="date-input date-empty" type="date" id="cdTarget" min="0001-01-01" max="9999-12-31">
+                          <button class="today-btn" type="button" data-target="cdTarget" data-i18n="action.today">Today</button>
+                        </div>
+                      </div>
+                      <div class="input-row">
+                        <label for="cdTime" data-i18n="date.countdown.targetTime">Target time (optional)</label>
+                        <input class="date-input date-empty" type="time" id="cdTime" step="60">
+                      </div>
                     </div>
                     <div class="quick-pills" role="group" aria-label="Quick countdown targets">
                       <button class="quick-pill" data-quick="newYear" type="button" data-i18n="date.countdown.quickNewYear">New Year</button>
@@ -889,13 +897,30 @@
                       <button class="quick-pill" data-quick="plus100" type="button" data-i18n="date.countdown.quick100">+100d</button>
                     </div>
                   </div>
-                  <div class="input-row">
-                    <label for="cdTime" data-i18n="date.countdown.targetTime">Target time (optional, local)</label>
-                    <input class="date-input date-empty" type="time" id="cdTime" step="60">
-                  </div>
-                  <div class="cd-from-box">
-                    <span class="cd-from-label" data-i18n="date.countdown.fromLabel">From</span>
-                    <span class="cd-from-clock" id="cdFromNowClock">Now (live local clock)</span>
+                  <div class="cd-from-section">
+                    <div class="cd-from-box">
+                      <div class="cd-from-head">
+                        <span class="cd-from-label" data-i18n="date.countdown.fromLabel">From</span>
+                        <div class="mode-toggle dct-from-toggle" role="group" aria-label="Countdown start mode">
+                          <button class="mode-btn active" id="cdStartNowBtn" type="button" aria-pressed="true" data-i18n="date.countdown.fromLive">Now (live)</button>
+                          <button class="mode-btn" id="cdStartCustomBtn" type="button" aria-pressed="false" data-i18n="date.countdown.fromCustom">Custom start</button>
+                        </div>
+                      </div>
+                      <span class="cd-from-clock" id="cdFromNowClock">Now (live local clock)</span>
+                    </div>
+                    <div class="cd-custom-start-row dct-custom-start-row hidden" id="cdCustomStartRow">
+                      <div class="input-row">
+                        <label for="cdStartDate" data-i18n="date.countdown.startDate">Start date</label>
+                        <div class="date-row">
+                          <input class="date-input date-empty" type="date" id="cdStartDate" min="0001-01-01" max="9999-12-31">
+                          <button class="today-btn" type="button" data-target="cdStartDate" data-i18n="action.today">Today</button>
+                        </div>
+                      </div>
+                      <div class="input-row">
+                        <label for="cdStartTime" data-i18n="date.countdown.startTime">Start time (optional)</label>
+                        <input class="date-input date-empty" type="time" id="cdStartTime" step="60">
+                      </div>
+                    </div>
                   </div>
                   <div class="dct-bottom-cta">
                     <button class="calc-btn dct-cta-primary" id="calcCdBtn" type="button" data-i18n="action.calculate">Save Countdown</button>
@@ -926,307 +951,291 @@
             </div>
           </article>
 
-        <!-- 2. Date Difference (Days Between) -->
-        <article class="calc-section" id="card-between" data-calc="between">
-          <div class="calc-card-header">
-            <button class="drag-handle" type="button" aria-label="Move Date Difference" title="Reorder card">⠿</button>
-            <div class="calc-card-heading">
+          <!-- 2. Date Difference (ArtCraft 05B: Top Hero Well + Side-by-Side Dates with Swap Dial + Wide Action Bar) -->
+          <article class="calc-section inst-bare-card" id="card-between" data-calc="between">
+            <div class="calc-card-header sr-only">
               <div class="section-title" id="betweenTitle" data-i18n="date.between.title">Date Difference</div>
-              <div class="section-subtitle" data-i18n="date.between.subtitle">Counts exact years, months, and days between two dates, plus totals in days, weeks, hours, minutes, and seconds.</div>
             </div>
-            <button class="collapse-btn" type="button" aria-expanded="true" aria-controls="card-between-body" aria-label="Collapse Date Difference">[ − ]</button>
-          </div>
-          <div class="calc-card-body" id="card-between-body">
-            <div class="calc-grid">
-              <div class="left-panel">
-                <div class="input-row">
-                  <label for="betweenStart" data-i18n="date.between.startDate">Start date</label>
-                  <div class="date-row">
-                    <input class="date-input date-empty" type="date" id="betweenStart" min="0001-01-01" max="9999-12-31">
-                    <button class="today-btn" type="button" data-target="betweenStart" data-i18n="action.today">today</button>
-                  </div>
-                </div>
-                <div class="swap-row">
-                  <button class="swap-btn" id="swapBetweenBtn" type="button" data-i18n="action.swapDates">⇅ swap dates</button>
-                </div>
-                <div class="input-row">
-                  <label for="betweenEnd" data-i18n="date.between.endDate">End date</label>
-                  <div class="date-row">
-                    <input class="date-input date-empty" type="date" id="betweenEnd" min="0001-01-01" max="9999-12-31">
-                    <button class="today-btn" type="button" data-target="betweenEnd" data-i18n="action.today">today</button>
-                  </div>
-                </div>
-                <label class="check-row" for="betweenIncludeEnd">
-                  <input class="settings-checkbox" type="checkbox" id="betweenIncludeEnd">
-                  <span data-i18n="date.between.includeEnd">include the later date (+1 day)</span>
-                </label>
-                <div class="button-group">
-                  <button class="calc-btn" id="calcBetweenBtn" type="button" data-i18n="action.calculate">calculate</button>
-                  <button class="reset-btn" id="resetBetweenBtn" type="button" data-i18n="action.clear">clear</button>
-                  <button class="copy-btn" id="copyBetweenBtn" type="button" data-i18n="action.copy">copy</button>
-                </div>
-                <div class="result" id="betweenResult" role="status" aria-live="polite">
+            <div class="calc-card-body dct-mode-body" id="card-between-body">
+              <div class="dct-mode-hero">
+                <div class="result dct-hero-result" id="betweenResult" role="status" aria-live="polite">
                   <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
                 </div>
               </div>
+              <div class="dct-input-stage">
+                <div class="dct-dual-stage">
+                  <div class="input-row pct-field-card">
+                    <label for="betweenStart" data-i18n="date.between.startDate">Start date</label>
+                    <div class="date-row">
+                      <input class="date-input date-empty" type="date" id="betweenStart" min="0001-01-01" max="9999-12-31">
+                      <button class="today-btn" type="button" data-target="betweenStart" data-i18n="action.today">Today</button>
+                    </div>
+                  </div>
+                  <button class="pct-swap-dial dct-swap-dial" id="swapBetweenBtn" type="button" title="Swap dates" aria-label="Swap dates" data-i18n-aria-label="action.swapDates">⇄</button>
+                  <div class="input-row pct-field-card">
+                    <label for="betweenEnd" data-i18n="date.between.endDate">End date</label>
+                    <div class="date-row">
+                      <input class="date-input date-empty" type="date" id="betweenEnd" min="0001-01-01" max="9999-12-31">
+                      <button class="today-btn" type="button" data-target="betweenEnd" data-i18n="action.today">Today</button>
+                    </div>
+                  </div>
+                </div>
+                <label class="check-row dct-toggle-pill" for="betweenIncludeEnd">
+                  <input class="settings-checkbox" type="checkbox" id="betweenIncludeEnd">
+                  <span data-i18n="date.between.includeEnd">include the later date (+1 day)</span>
+                </label>
+              </div>
+              <div class="pct-action-bar">
+                <button class="calc-btn pct-cta-primary" id="calcBetweenBtn" type="button" data-i18n="action.calculate">calculate</button>
+                <button class="copy-btn" id="copyBetweenBtn" type="button" data-i18n="action.copy">copy</button>
+                <button class="reset-btn" id="resetBetweenBtn" type="button" data-i18n="action.clear">clear</button>
+              </div>
             </div>
-          </div>
-        </article>
+          </article>
 
-        <!-- 3. Add / Subtract -->
-        <article class="calc-section" id="card-add" data-calc="add">
-          <div class="calc-card-header">
-            <button class="drag-handle" type="button" aria-label="Move Add / Subtract" title="Reorder card">⠿</button>
-            <div class="calc-card-heading">
+          <!-- 3. Add / Subtract (ArtCraft 05B: Top Hero Well + Segmented Add/Sub + Start Date + 2x2 Sculpted Offsets + Action Bar) -->
+          <article class="calc-section inst-bare-card" id="card-add" data-calc="add">
+            <div class="calc-card-header sr-only">
               <div class="section-title" id="addTitle" data-i18n="date.add.title">Add / Subtract</div>
-              <div class="section-subtitle" data-i18n="date.add.subtitle">Adds or subtracts years, months, weeks, and days. Month ends clamp (Jan 31 + 1 month = Feb 28/29).</div>
             </div>
-            <button class="collapse-btn" type="button" aria-expanded="true" aria-controls="card-add-body" aria-label="Collapse Add / Subtract">[ − ]</button>
-          </div>
-          <div class="calc-card-body" id="card-add-body">
-            <div class="calc-grid">
-              <div class="left-panel">
-                <div class="mode-row">
-                  <div class="mode-toggle" role="group" aria-label="Add or subtract">
+            <div class="calc-card-body dct-mode-body" id="card-add-body">
+              <div class="dct-mode-hero">
+                <div class="result dct-hero-result" id="addResult" role="status" aria-live="polite">
+                  <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
+                </div>
+              </div>
+              <div class="dct-input-stage">
+                <div class="dct-add-top-row">
+                  <div class="mode-toggle dct-op-toggle" role="group" aria-label="Add or subtract">
                     <button class="mode-btn active" id="addModeAddBtn" type="button" aria-pressed="true" data-i18n="date.add.modeAdd">+ add</button>
                     <button class="mode-btn" id="addModeSubtractBtn" type="button" aria-pressed="false" data-i18n="date.add.modeSubtract">− subtract</button>
                   </div>
-                </div>
-                <div class="input-row">
-                  <label for="addStart" data-i18n="date.add.startDate">Start date</label>
-                  <div class="date-row">
-                    <input class="date-input date-empty" type="date" id="addStart" min="0001-01-01" max="9999-12-31">
-                    <button class="today-btn" type="button" data-target="addStart" data-i18n="action.today">today</button>
+                  <div class="input-row pct-field-card dct-add-start-field">
+                    <label for="addStart" data-i18n="date.add.startDate">Start date</label>
+                    <div class="date-row">
+                      <input class="date-input date-empty" type="date" id="addStart" min="0001-01-01" max="9999-12-31">
+                      <button class="today-btn" type="button" data-target="addStart" data-i18n="action.today">Today</button>
+                    </div>
                   </div>
                 </div>
-                <div class="amount-grid">
-                  <div class="input-row">
+                <div class="amount-grid dct-add-grid">
+                  <div class="input-row pct-field-card">
                     <label for="addYears" data-i18n="date.add.years">Years</label>
-                    <div class="num-input-wrap">
+                    <div class="num-input-wrap dct-offset-wrap">
                       <input type="text" inputmode="numeric" id="addYears" placeholder="0" autocomplete="off" spellcheck="false" maxlength="16">
                       <button class="sign-toggle-btn" type="button" data-sign-target="addYears" aria-label="Toggle sign for Years">±</button>
                     </div>
                   </div>
-                  <div class="input-row">
+                  <div class="input-row pct-field-card">
                     <label for="addMonths" data-i18n="date.add.months">Months</label>
-                    <div class="num-input-wrap">
+                    <div class="num-input-wrap dct-offset-wrap">
                       <input type="text" inputmode="numeric" id="addMonths" placeholder="0" autocomplete="off" spellcheck="false" maxlength="16">
                       <button class="sign-toggle-btn" type="button" data-sign-target="addMonths" aria-label="Toggle sign for Months">±</button>
                     </div>
                   </div>
-                  <div class="input-row">
+                  <div class="input-row pct-field-card">
                     <label for="addWeeks" data-i18n="date.add.weeks">Weeks</label>
-                    <div class="num-input-wrap">
+                    <div class="num-input-wrap dct-offset-wrap">
                       <input type="text" inputmode="numeric" id="addWeeks" placeholder="0" autocomplete="off" spellcheck="false" maxlength="16">
                       <button class="sign-toggle-btn" type="button" data-sign-target="addWeeks" aria-label="Toggle sign for Weeks">±</button>
                     </div>
                   </div>
-                  <div class="input-row">
+                  <div class="input-row pct-field-card">
                     <label for="addDays" data-i18n="date.add.days">Days</label>
-                    <div class="num-input-wrap">
+                    <div class="num-input-wrap dct-offset-wrap">
                       <input type="text" inputmode="numeric" id="addDays" placeholder="0" autocomplete="off" spellcheck="false" maxlength="16">
                       <button class="sign-toggle-btn" type="button" data-sign-target="addDays" aria-label="Toggle sign for Days">±</button>
                     </div>
                   </div>
                 </div>
-                <label class="check-row" for="addBusiness">
-                  <input class="settings-checkbox" type="checkbox" id="addBusiness">
-                  <span data-i18n="date.add.businessToggle">count days as business days</span>
-                </label>
+                <div class="dct-options-bar">
+                  <label class="check-row dct-toggle-pill" for="addBusiness">
+                    <input class="settings-checkbox" type="checkbox" id="addBusiness">
+                    <span data-i18n="date.add.businessToggle">count days as business days</span>
+                  </label>
+                  <div class="calendar-summary dct-cal-chip hidden" id="addCalendarSummary">
+                    <span class="calendar-summary-text" id="addCalendarSummaryText">Sat/Sun · no holidays</span>
+                    <button class="link-btn" id="addCalendarEditBtn" type="button" data-i18n="action.editSettings">edit in settings</button>
+                  </div>
+                </div>
                 <div class="business-note hidden" id="addBusinessNote" data-i18n="date.add.businessNote">Years and months step on the calendar first; then weeks and days count working days.</div>
-                <div class="calendar-summary hidden" id="addCalendarSummary">
-                  <span class="calendar-summary-text" id="addCalendarSummaryText">Sat/Sun · no holidays</span>
-                  <button class="link-btn" id="addCalendarEditBtn" type="button" data-i18n="action.editSettings">edit in settings</button>
-                </div>
-                <div class="button-group">
-                  <button class="calc-btn" id="calcAddBtn" type="button" data-i18n="action.calculate">calculate</button>
-                  <button class="reset-btn" id="resetAddBtn" type="button" data-i18n="action.clear">clear</button>
-                  <button class="copy-btn" id="copyAddBtn" type="button" data-i18n="action.copy">copy</button>
-                </div>
-                <div class="result" id="addResult" role="status" aria-live="polite">
-                  <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
-                </div>
+              </div>
+              <div class="pct-action-bar">
+                <button class="calc-btn pct-cta-primary" id="calcAddBtn" type="button" data-i18n="action.calculate">calculate</button>
+                <button class="copy-btn" id="copyAddBtn" type="button" data-i18n="action.copy">copy</button>
+                <button class="reset-btn" id="resetAddBtn" type="button" data-i18n="action.clear">clear</button>
               </div>
             </div>
-          </div>
-        </article>
+          </article>
 
-        <!-- 4. Business Days -->
-        <article class="calc-section" id="card-business" data-calc="business">
-          <div class="calc-card-header">
-            <button class="drag-handle" type="button" aria-label="Move Business Days" title="Reorder card">⠿</button>
-            <div class="calc-card-heading">
+          <!-- 4. Business Days (ArtCraft 05B: Top Hero Well + 2-Column Split Controls & Upgraded Rounded Calendar) -->
+          <article class="calc-section inst-bare-card" id="card-business" data-calc="business">
+            <div class="calc-card-header sr-only">
               <div class="section-title" id="bizTitle" data-i18n="date.business.title">Business Days</div>
-              <div class="section-subtitle" data-i18n="date.business.subtitle">Counts working days between two dates, skipping weekends and active holidays.</div>
             </div>
-            <button class="collapse-btn" type="button" aria-expanded="true" aria-controls="card-business-body" aria-label="Collapse Business Days">[ − ]</button>
-          </div>
-          <div class="calc-card-body" id="card-business-body">
-            <div class="calc-grid">
-              <div class="left-panel">
-                <div class="input-row">
-                  <label for="bizStart" data-i18n="date.business.startDate">Start date</label>
-                  <div class="date-row">
-                    <input class="date-input date-empty" type="date" id="bizStart" min="0001-01-01" max="9999-12-31">
-                    <button class="today-btn" type="button" data-target="bizStart" data-i18n="action.today">today</button>
-                  </div>
-                </div>
-                <div class="swap-row">
-                  <button class="swap-btn" id="swapBizBtn" type="button" data-i18n="action.swapDates">⇅ swap dates</button>
-                </div>
-                <div class="input-row">
-                  <label for="bizEnd" data-i18n="date.business.endDate">End date</label>
-                  <div class="date-row">
-                    <input class="date-input date-empty" type="date" id="bizEnd" min="0001-01-01" max="9999-12-31">
-                    <button class="today-btn" type="button" data-target="bizEnd" data-i18n="action.today">today</button>
-                  </div>
-                </div>
-                <label class="check-row" for="bizIncludeEnd">
-                  <input class="settings-checkbox" type="checkbox" id="bizIncludeEnd">
-                  <span data-i18n="date.business.includeEnd">include the later date</span>
-                </label>
-                <div class="calendar-summary">
-                  <span class="calendar-summary-text" id="bizCalendarSummaryText">Sat/Sun · no holidays</span>
-                  <button class="link-btn" id="bizCalendarEditBtn" type="button" data-i18n="action.editSettings">edit in settings</button>
-                </div>
-                <div class="button-group">
-                  <button class="calc-btn" id="calcBizBtn" type="button" data-i18n="action.calculate">calculate</button>
-                  <button class="reset-btn" id="resetBizBtn" type="button" data-i18n="action.clear">clear</button>
-                  <button class="copy-btn" id="copyBizBtn" type="button" data-i18n="action.copy">copy</button>
-                </div>
-                <div class="result" id="bizResult" role="status" aria-live="polite">
+            <div class="calc-card-body dct-mode-body" id="card-business-body">
+              <div class="dct-mode-hero">
+                <div class="result dct-hero-result" id="bizResult" role="status" aria-live="polite">
                   <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
                 </div>
               </div>
-              <div class="right-panel">
-                <div class="mini-cal" id="bizCal">
-                  <fieldset class="cal-pick">
-                    <legend class="cal-pick-legend" data-i18n="date.business.pickLegend">Calendar click sets</legend>
-                    <label class="cal-pick-opt" for="bizPickStart"><input type="radio" name="bizPick" id="bizPickStart" value="start" checked><span data-i18n="date.business.pickStart">start</span></label>
-                    <label class="cal-pick-opt" for="bizPickEnd"><input type="radio" name="bizPick" id="bizPickEnd" value="end"><span data-i18n="date.business.pickEnd">end</span></label>
-                  </fieldset>
-                  <div class="cal-pick-hint" id="bizCalHint" data-i18n="date.business.pickStartHint">Next click sets the start date.</div>
-                  <div class="mini-cal-head">
-                    <button class="mini-cal-nav" id="bizCalPrevBtn" type="button" aria-label="Previous month">‹</button>
-                    <div class="mini-cal-title" id="bizCalTitle">—</div>
-                    <button class="mini-cal-nav" id="bizCalNextBtn" type="button" aria-label="Next month">›</button>
-                    <button class="mini-cal-nav mini-cal-today" id="bizCalTodayBtn" type="button" data-i18n="action.today">today</button>
+              <div class="dct-split-body">
+                <div class="dct-controls-card">
+                  <div class="input-row">
+                    <label for="bizStart" data-i18n="date.business.startDate">Start date</label>
+                    <div class="date-row">
+                      <input class="date-input date-empty" type="date" id="bizStart" min="0001-01-01" max="9999-12-31">
+                      <button class="today-btn" type="button" data-target="bizStart" data-i18n="action.today">Today</button>
+                    </div>
                   </div>
-                  <div class="mini-cal-weekdays" id="bizCalWeekdays" aria-hidden="true"></div>
-                  <div class="mini-cal-grid" id="bizCalGrid" role="group" aria-labelledby="bizCalTitle"></div>
-                  <div class="mini-cal-legend" aria-hidden="true">
-                    <span class="legend-item"><span class="legend-swatch swatch-endpoint"></span><span data-i18n="cal.legendEndpoints">start / end</span></span>
-                    <span class="legend-item"><span class="legend-swatch swatch-range"></span><span data-i18n="cal.legendRange">in range</span></span>
-                    <span class="legend-item"><span class="legend-swatch swatch-weekend"></span><span data-i18n="cal.legendWeekend">weekend</span></span>
-                    <span class="legend-item"><span class="legend-swatch swatch-holiday"></span><span data-i18n="cal.legendHoliday">holiday</span></span>
-                    <span class="legend-item"><span class="legend-swatch swatch-today"></span><span data-i18n="cal.legendToday">today</span></span>
+                  <div class="swap-row dct-inline-swap-row">
+                    <button class="swap-btn dct-swap-pill" id="swapBizBtn" type="button" data-i18n="action.swapDates">⇅ swap dates</button>
+                  </div>
+                  <div class="input-row">
+                    <label for="bizEnd" data-i18n="date.business.endDate">End date</label>
+                    <div class="date-row">
+                      <input class="date-input date-empty" type="date" id="bizEnd" min="0001-01-01" max="9999-12-31">
+                      <button class="today-btn" type="button" data-target="bizEnd" data-i18n="action.today">Today</button>
+                    </div>
+                  </div>
+                  <label class="check-row dct-toggle-pill" for="bizIncludeEnd">
+                    <input class="settings-checkbox" type="checkbox" id="bizIncludeEnd">
+                    <span data-i18n="date.business.includeEnd">include the later date</span>
+                  </label>
+                  <div class="calendar-summary dct-cal-chip">
+                    <span class="calendar-summary-text" id="bizCalendarSummaryText">Sat/Sun · no holidays</span>
+                    <button class="link-btn" id="bizCalendarEditBtn" type="button" data-i18n="action.editSettings">edit in settings</button>
+                  </div>
+                  <div class="dct-bottom-cta">
+                    <button class="calc-btn dct-cta-primary" id="calcBizBtn" type="button" data-i18n="action.calculate">calculate</button>
+                    <button class="copy-btn" id="copyBizBtn" type="button" data-i18n="action.copy">copy</button>
+                    <button class="reset-btn" id="resetBizBtn" type="button" data-i18n="action.clear">clear</button>
                   </div>
                 </div>
-                <div class="holiday-hits hidden" id="bizHolidayHits">
-                  <div class="holiday-hits-title" data-i18n="date.business.holidaysTitle">holidays in range</div>
-                  <ul class="holiday-hit-list" id="bizHolidayList"></ul>
-                  <div class="field-hint hidden" id="bizHolidayMore"></div>
+                <div class="dct-calendar-card right-panel">
+                  <div class="mini-cal" id="bizCal">
+                    <div class="dct-cal-pick-bar">
+                      <fieldset class="cal-pick">
+                        <legend class="cal-pick-legend" data-i18n="date.business.pickLegend">Calendar click sets</legend>
+                        <label class="cal-pick-opt" for="bizPickStart"><input type="radio" name="bizPick" id="bizPickStart" value="start" checked><span data-i18n="date.business.pickStart">start</span></label>
+                        <label class="cal-pick-opt" for="bizPickEnd"><input type="radio" name="bizPick" id="bizPickEnd" value="end"><span data-i18n="date.business.pickEnd">end</span></label>
+                      </fieldset>
+                      <div class="cal-pick-hint" id="bizCalHint" data-i18n="date.business.pickStartHint">Next click sets the start date.</div>
+                    </div>
+                    <div class="mini-cal-head">
+                      <button class="mini-cal-nav" id="bizCalPrevBtn" type="button" aria-label="Previous month">‹</button>
+                      <div class="mini-cal-title" id="bizCalTitle">—</div>
+                      <button class="mini-cal-nav" id="bizCalNextBtn" type="button" aria-label="Next month">›</button>
+                      <button class="mini-cal-nav mini-cal-today" id="bizCalTodayBtn" type="button" data-i18n="action.today">today</button>
+                    </div>
+                    <div class="mini-cal-weekdays" id="bizCalWeekdays" aria-hidden="true"></div>
+                    <div class="mini-cal-grid" id="bizCalGrid" role="group" aria-labelledby="bizCalTitle"></div>
+                    <div class="mini-cal-legend" aria-hidden="true">
+                      <span class="legend-item"><span class="legend-swatch swatch-endpoint"></span><span data-i18n="cal.legendEndpoints">start / end</span></span>
+                      <span class="legend-item"><span class="legend-swatch swatch-range"></span><span data-i18n="cal.legendRange">in range</span></span>
+                      <span class="legend-item"><span class="legend-swatch swatch-weekend"></span><span data-i18n="cal.legendWeekend">weekend</span></span>
+                      <span class="legend-item"><span class="legend-swatch swatch-holiday"></span><span data-i18n="cal.legendHoliday">holiday</span></span>
+                      <span class="legend-item"><span class="legend-swatch swatch-today"></span><span data-i18n="cal.legendToday">today</span></span>
+                    </div>
+                  </div>
+                  <div class="holiday-hits hidden" id="bizHolidayHits">
+                    <div class="holiday-hits-title" data-i18n="date.business.holidaysTitle">holidays in range</div>
+                    <ul class="holiday-hit-list" id="bizHolidayList"></ul>
+                    <div class="field-hint hidden" id="bizHolidayMore"></div>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        </article>
+          </article>
 
-        <!-- 5. Age -->
-        <article class="calc-section" id="card-age" data-calc="age">
-          <div class="calc-card-header">
-            <button class="drag-handle" type="button" aria-label="Move Age" title="Reorder card">⠿</button>
-            <div class="calc-card-heading">
+          <!-- 5. Age (ArtCraft 05B: Top Hero Well + Side-by-Side Birth & As-Of Dates + Feb 29 Pills + Wide Action Bar) -->
+          <article class="calc-section inst-bare-card" id="card-age" data-calc="age">
+            <div class="calc-card-header sr-only">
               <div class="section-title" id="ageTitle" data-i18n="date.age.title">Age</div>
-              <div class="section-subtitle" data-i18n="date.age.subtitle">Exact age in years, months, and days, with totals and the next birthday.</div>
             </div>
-            <button class="collapse-btn" type="button" aria-expanded="true" aria-controls="card-age-body" aria-label="Collapse Age">[ − ]</button>
-          </div>
-          <div class="calc-card-body" id="card-age-body">
-            <div class="calc-grid">
-              <div class="left-panel">
-                <div class="input-row">
-                  <label for="ageBirth" data-i18n="date.age.birthDate">Birth date</label>
-                  <input class="date-input date-empty" type="date" id="ageBirth" min="0001-01-01" max="9999-12-31">
+            <div class="calc-card-body dct-mode-body" id="card-age-body">
+              <div class="dct-mode-hero">
+                <div class="result dct-hero-result" id="ageResult" role="status" aria-live="polite">
+                  <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
                 </div>
-                <div class="input-row">
-                  <label for="ageAsOf" data-i18n="date.age.asOf">As of (empty = today)</label>
-                  <div class="date-row">
-                    <input class="date-input date-empty" type="date" id="ageAsOf" min="0001-01-01" max="9999-12-31">
-                    <button class="today-btn" type="button" data-target="ageAsOf" data-i18n="action.today">today</button>
+              </div>
+              <div class="dct-input-stage">
+                <div class="dct-dual-stage dct-dual-stage-no-swap">
+                  <div class="input-row pct-field-card">
+                    <label for="ageBirth" data-i18n="date.age.birthDate">Birth date</label>
+                    <input class="date-input date-empty" type="date" id="ageBirth" min="0001-01-01" max="9999-12-31">
                   </div>
-                  <div class="field-hint" data-i18n="date.age.asOfHint">empty = today</div>
+                  <div class="input-row pct-field-card">
+                    <label for="ageAsOf" data-i18n="date.age.asOf">As of (empty = today)</label>
+                    <div class="date-row">
+                      <input class="date-input date-empty" type="date" id="ageAsOf" min="0001-01-01" max="9999-12-31">
+                      <button class="today-btn" type="button" data-target="ageAsOf" data-i18n="action.today">Today</button>
+                    </div>
+                  </div>
                 </div>
-                <div class="toggle-row">
+                <div class="toggle-row dct-leap-row">
                   <span class="toggle-row-label" id="ageLeapLabel" data-i18n="date.age.leapRule">Feb 29 birthdays in common years</span>
-                  <div class="mode-toggle" role="group" aria-labelledby="ageLeapLabel">
+                  <div class="mode-toggle dct-op-toggle" role="group" aria-labelledby="ageLeapLabel">
                     <button class="mode-btn active" id="ageLeapFeb28Btn" type="button" aria-pressed="true" data-i18n="date.age.feb28">Feb 28</button>
                     <button class="mode-btn" id="ageLeapMar1Btn" type="button" aria-pressed="false" data-i18n="date.age.mar1">Mar 1</button>
                   </div>
                 </div>
-                <div class="button-group">
-                  <button class="calc-btn" id="calcAgeBtn" type="button" data-i18n="action.calculate">calculate</button>
-                  <button class="reset-btn" id="resetAgeBtn" type="button" data-i18n="action.clear">clear</button>
-                  <button class="copy-btn" id="copyAgeBtn" type="button" data-i18n="action.copy">copy</button>
-                </div>
-                <div class="result" id="ageResult" role="status" aria-live="polite">
-                  <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
-                </div>
+              </div>
+              <div class="pct-action-bar">
+                <button class="calc-btn pct-cta-primary" id="calcAgeBtn" type="button" data-i18n="action.calculate">calculate</button>
+                <button class="copy-btn" id="copyAgeBtn" type="button" data-i18n="action.copy">copy</button>
+                <button class="reset-btn" id="resetAgeBtn" type="button" data-i18n="action.clear">clear</button>
               </div>
             </div>
-          </div>
-        </article>
+          </article>
 
-        <!-- 6. Date Info -->
-        <article class="calc-section" id="card-info" data-calc="info">
-          <div class="calc-card-header">
-            <button class="drag-handle" type="button" aria-label="Move Date Info" title="Reorder card">⠿</button>
-            <div class="calc-card-heading">
+          <!-- 6. Date Info (ArtCraft 05B: 2-Column Split Controls + Hero Well & Upgraded Rounded Calendar) -->
+          <article class="calc-section inst-bare-card" id="card-info" data-calc="info">
+            <div class="calc-card-header sr-only">
               <div class="section-title" id="infoTitle" data-i18n="date.info.title">Date Info</div>
-              <div class="section-subtitle" data-i18n="date.info.subtitle">Weekday, ISO week, day of year, quarter, leap year, Unix timestamp, and Julian day number.</div>
             </div>
-            <button class="collapse-btn" type="button" aria-expanded="true" aria-controls="card-info-body" aria-label="Collapse Date Info">[ − ]</button>
-          </div>
-          <div class="calc-card-body" id="card-info-body">
-            <div class="calc-grid">
-              <div class="left-panel">
-                <div class="input-row">
-                  <label for="infoDate" data-i18n="date.info.date">Date</label>
-                  <div class="date-row">
-                    <input class="date-input date-empty" type="date" id="infoDate" min="0001-01-01" max="9999-12-31">
-                    <button class="today-btn" type="button" data-target="infoDate" data-i18n="action.today">today</button>
+            <div class="calc-card-body dct-mode-body" id="card-info-body">
+              <div class="dct-split-body">
+                <div class="dct-controls-card">
+                  <div class="input-row">
+                    <label for="infoDate" data-i18n="date.info.date">Date</label>
+                    <div class="date-row">
+                      <input class="date-input date-empty" type="date" id="infoDate" min="0001-01-01" max="9999-12-31">
+                      <button class="today-btn" type="button" data-target="infoDate" data-i18n="action.today">Today</button>
+                    </div>
+                  </div>
+                  <div class="dct-mode-hero dct-info-hero">
+                    <div class="result dct-hero-result" id="infoResult" role="status" aria-live="polite">
+                      <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
+                    </div>
+                  </div>
+                  <div class="dct-bottom-cta">
+                    <button class="calc-btn dct-cta-primary" id="calcInfoBtn" type="button" data-i18n="action.calculate">calculate</button>
+                    <button class="copy-btn" id="copyInfoBtn" type="button" data-i18n="action.copy">copy</button>
+                    <button class="reset-btn" id="resetInfoBtn" type="button" data-i18n="action.clear">clear</button>
                   </div>
                 </div>
-                <div class="button-group">
-                  <button class="calc-btn" id="calcInfoBtn" type="button" data-i18n="action.calculate">calculate</button>
-                  <button class="reset-btn" id="resetInfoBtn" type="button" data-i18n="action.clear">clear</button>
-                  <button class="copy-btn" id="copyInfoBtn" type="button" data-i18n="action.copy">copy</button>
-                </div>
-                <div class="result" id="infoResult" role="status" aria-live="polite">
-                  <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
+                <div class="dct-calendar-card right-panel">
+                  <div class="mini-cal" id="infoCal">
+                    <div class="mini-cal-head">
+                      <button class="mini-cal-nav" id="infoCalPrevBtn" type="button" aria-label="Previous month">‹</button>
+                      <div class="mini-cal-title" id="infoCalTitle">—</div>
+                      <button class="mini-cal-nav" id="infoCalNextBtn" type="button" aria-label="Next month">›</button>
+                      <button class="mini-cal-nav mini-cal-today" id="infoCalTodayBtn" type="button" data-i18n="action.today">today</button>
+                    </div>
+                    <div class="mini-cal-weekdays" id="infoCalWeekdays" aria-hidden="true"></div>
+                    <div class="mini-cal-grid" id="infoCalGrid" role="group" aria-labelledby="infoCalTitle"></div>
+                    <div class="mini-cal-legend" aria-hidden="true">
+                      <span class="legend-item"><span class="legend-swatch swatch-endpoint"></span><span data-i18n="cal.legendSelected">selected</span></span>
+                      <span class="legend-item"><span class="legend-swatch swatch-weekend"></span><span data-i18n="cal.legendWeekend">weekend</span></span>
+                      <span class="legend-item"><span class="legend-swatch swatch-holiday"></span><span data-i18n="cal.legendHoliday">holiday</span></span>
+                      <span class="legend-item"><span class="legend-swatch swatch-today"></span><span data-i18n="cal.legendToday">today</span></span>
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div class="right-panel">
-                <div class="mini-cal" id="infoCal">
-                  <div class="mini-cal-head">
-                    <button class="mini-cal-nav" id="infoCalPrevBtn" type="button" aria-label="Previous month">‹</button>
-                    <div class="mini-cal-title" id="infoCalTitle">—</div>
-                    <button class="mini-cal-nav" id="infoCalNextBtn" type="button" aria-label="Next month">›</button>
-                    <button class="mini-cal-nav mini-cal-today" id="infoCalTodayBtn" type="button" data-i18n="action.today">today</button>
-                  </div>
-                  <div class="mini-cal-weekdays" id="infoCalWeekdays" aria-hidden="true"></div>
-                  <div class="mini-cal-grid" id="infoCalGrid" role="group" aria-labelledby="infoCalTitle"></div>
-                  <div class="mini-cal-legend" aria-hidden="true">
-                    <span class="legend-item"><span class="legend-swatch swatch-endpoint"></span><span data-i18n="cal.legendSelected">selected</span></span>
-                    <span class="legend-item"><span class="legend-swatch swatch-weekend"></span><span data-i18n="cal.legendWeekend">weekend</span></span>
-                    <span class="legend-item"><span class="legend-swatch swatch-holiday"></span><span data-i18n="cal.legendHoliday">holiday</span></span>
-                    <span class="legend-item"><span class="legend-swatch swatch-today"></span><span data-i18n="cal.legendToday">today</span></span>
-                  </div>
-                </div>
-              </div>
             </div>
-          </div>
-        </article>
+          </article>
       </div>
       </div>
     </section>
@@ -1237,8 +1246,7 @@
     <section class="tool-view hidden" id="tool-percent" role="tabpanel" aria-labelledby="tabPercentBtn">
       <div class="inst-shell">
         <div class="inst-shell-head">
-          <span class="inst-shell-title" data-i18n="tool.percent">Percentage Instrument</span>
-          <span class="inst-shell-sub">8 calculators in one solid viewport · zero scroll · 34-digit Rust decimal</span>
+          <span class="inst-shell-title" data-i18n="tool.percent">Percentage</span>
         </div>
         <div class="inst-mode-strip inst-mode-strip-pct" id="pctModeStrip" role="tablist" aria-label="Percentage calculator modes">
           <button class="inst-mode-pill is-active" type="button" role="tab" aria-selected="true" data-pct-mode="change"><span class="mode-dot mode-dot-gold" aria-hidden="true"></span><span data-i18n="nav.change">% Change</span></button>
@@ -1608,7 +1616,6 @@
             </div>
           </article>
         </div>
-        <div class="inst-tip-strip">TIP: Switch modes with top pills or Ctrl+K · Every result supports 34-digit precision &amp; 1-click replay.</div>
       </div>
     </section>
 
@@ -1722,7 +1729,7 @@
   </main>
 
   <footer class="app-footer" id="appFooterBar">
-    <span class="app-footer-text" id="appFooter">Portable Calculator Tool · v2.0.0 · offline · local · Mohamed Sayed · Ahmed Emara · Antigravity</span>
+    <span class="app-footer-text" id="appFooter">Portable Calculator Tool · v2.0.0 · offline · local · CipherVaults</span>
     <span class="app-footer-links">
       <button class="footer-link-btn" id="clearAllBtn" type="button" data-i18n="action.clearAll">clear</button>
       <button class="footer-link-btn" id="aboutBtn" type="button" data-i18n="action.about">about</button>
@@ -1766,12 +1773,11 @@
     <div class="about-box">
       <div class="about-box-title" data-i18n="modal.about.credits">CREDITS</div>
       <div class="credits-row">
-        <span class="credit-pill credit-pill-gold">Mohamed Sayed</span>
-        <span class="credit-dot">·</span>
         <span class="credit-pill credit-pill-gold">Ahmed Emara</span>
+        <span class="credit-pill credit-pill-gold">CipherVaults</span>
       </div>
       <div class="credits-row">
-        <span class="credit-pill credit-pill-slate">Antigravity Edition · Rust + Raw-ABI WASM</span>
+        <span class="credit-pill credit-pill-slate">Published by CipherVaults · Antigravity Edition · Rust + Raw-ABI WASM</span>
       </div>
     </div>
     <div class="about-box">
@@ -1874,6 +1880,11 @@
             </div>
           </div>
         </div>
+
+        <label class="settings-toggle-row settings-pref-row" for="settingsConfirmCdCheckbox">
+          <span class="settings-pref-label" data-i18n="modal.settings.confirmCountdownEdit">Confirm before editing saved countdowns</span>
+          <input class="settings-checkbox" type="checkbox" id="settingsConfirmCdCheckbox" checked>
+        </label>
 
         <details class="settings-more-section">
           <summary class="settings-pref-row settings-more-summary">
@@ -2154,6 +2165,27 @@
       <span><kbd class="kbd-pill">↑</kbd> <kbd class="kbd-pill">↓</kbd> <span data-i18n="palette.hintMove">move</span></span>
       <span><kbd class="kbd-pill">Enter</kbd> <span data-i18n="palette.hintOpen">open</span></span>
       <span><kbd class="kbd-pill">Esc</kbd> <span data-i18n="palette.hintClose">close</span></span>
+    </div>
+  </div>
+</div>
+<!-- ===================================================================== -->
+<!-- CONFIRM SAVED COUNTDOWN MODIFICATION MODAL (THEME-MATCHED)            -->
+<!-- ===================================================================== -->
+<div class="modal-backdrop hidden" id="confirmCountdownModal" role="dialog" aria-modal="true" aria-labelledby="cdConfirmTitle">
+  <div class="modal-card cd-confirm-card">
+    <div class="modal-header">
+      <div class="modal-title" id="cdConfirmTitle" data-i18n="date.countdown.confirmTitle">Modify saved countdown?</div>
+      <button class="modal-close-x" id="cdConfirmCloseXBtn" type="button" aria-label="Close confirmation dialog">×</button>
+    </div>
+    <p class="cd-confirm-body" id="cdConfirmBody"></p>
+    <label class="settings-toggle-row cd-confirm-dont-show" for="cdConfirmDontShow">
+      <span data-i18n="date.countdown.dontShowAgain">Don't show this again</span>
+      <input class="settings-checkbox" type="checkbox" id="cdConfirmDontShow">
+    </label>
+    <div class="modal-footer cd-confirm-actions">
+      <button class="reset-btn" id="cdConfirmCancelBtn" type="button" data-i18n="action.cancel">Cancel</button>
+      <button class="utility-btn" id="cdConfirmNewBtn" type="button" data-i18n="date.countdown.confirmNew">Start new countdown</button>
+      <button class="calc-btn" id="cdConfirmUpdateBtn" type="button" data-i18n="date.countdown.confirmUpdate">Update saved</button>
     </div>
   </div>
 </div>
