@@ -169,7 +169,7 @@ export function initDateTool({
   const cdTrace = byId("cdTrace");
   const cdDetails = byId("cdDetails");
   const cdDetailsBtn = byId("cdDetailsBtn");
-  cdDetailsBtn.addEventListener("click", () => {
+  cdDetailsBtn?.addEventListener("click", () => {
     cdDetails.hidden = !cdDetails.hidden;
     cdDetailsBtn.setAttribute("aria-expanded", String(!cdDetails.hidden));
     const key = cdDetails.hidden ? "date.countdown.showDetails" : "date.countdown.hideDetails";
@@ -428,7 +428,7 @@ export function initDateTool({
       renderInlineResult(cdResult, null);
       copyTexts.countdown = "";
       stepTexts.countdown = "";
-      cdCopyStepsBtn.disabled = true;
+      if (cdCopyStepsBtn) cdCopyStepsBtn.disabled = true;
       cdCal.render();
       return;
     }
@@ -457,10 +457,10 @@ export function initDateTool({
       cdPhase.classList.add("hidden");
       cdStatus.textContent = msg;
       delete cdStatus.dataset.i18n;
-      cdTrace.replaceChildren();
+      cdTrace?.replaceChildren();
       copyTexts.countdown = "";
       stepTexts.countdown = "";
-      cdCopyStepsBtn.disabled = true;
+      if (cdCopyStepsBtn) cdCopyStepsBtn.disabled = true;
       return;
     }
 
@@ -529,7 +529,7 @@ export function initDateTool({
     renderInlineResult(cdResult, r.summaryText, subLines);
     copyTexts.countdown = r.copyText;
     stepTexts.countdown = r.traceLines.join("\n") + "\n-> " + r.text;
-    cdCopyStepsBtn.disabled = false;
+    if (cdCopyStepsBtn) cdCopyStepsBtn.disabled = false;
 
     if (!isTick) {
       cdCal.focusDate(r.targetDate);
@@ -772,7 +772,7 @@ export function initDateTool({
       await runCountdown(true);
     }
   });
-  cdCopyStepsBtn.addEventListener("click", () =>
+  cdCopyStepsBtn?.addEventListener("click", () =>
     copyToClipboard(stepTexts.countdown, cdCopyStepsBtn, t("action.copySteps"), t("action.copied"))
   );
 
@@ -798,7 +798,7 @@ export function initDateTool({
       renderSingleLiveResult(betweenLiveResult, "—");
       copyTexts.between = "";
       stepTexts.between = "";
-      copyStepsBetweenBtn.disabled = true;
+      if (copyStepsBetweenBtn) copyStepsBetweenBtn.disabled = true;
       return;
     }
     const resp = await engineCall("date.days_between", {
@@ -814,7 +814,7 @@ export function initDateTool({
       renderSingleLiveResult(betweenLiveResult, "—");
       copyTexts.between = "";
       stepTexts.between = "";
-      copyStepsBetweenBtn.disabled = true;
+      if (copyStepsBetweenBtn) copyStepsBetweenBtn.disabled = true;
       return;
     }
     const r = resp.result;
@@ -833,7 +833,7 @@ export function initDateTool({
     renderSingleLiveResult(betweenLiveResult, r.summaryText);
     copyTexts.between = r.copyText;
     stepTexts.between = r.traceLines.join("\n") + "\n-> " + r.summaryText;
-    copyStepsBetweenBtn.disabled = false;
+    if (copyStepsBetweenBtn) copyStepsBetweenBtn.disabled = false;
 
     const payload = {
       tool: "date",
@@ -880,7 +880,7 @@ export function initDateTool({
       await runBetween(true);
     }
   });
-  copyStepsBetweenBtn.addEventListener("click", () =>
+  copyStepsBetweenBtn?.addEventListener("click", () =>
     copyToClipboard(stepTexts.between, copyStepsBetweenBtn, t("action.copySteps"), t("action.copied"))
   );
 
@@ -936,7 +936,7 @@ export function initDateTool({
       renderSingleLiveResult(addLiveResult, "—");
       copyTexts.add = "";
       stepTexts.add = "";
-      copyStepsAddBtn.disabled = true;
+      if (copyStepsAddBtn) copyStepsAddBtn.disabled = true;
       return;
     }
     const resp = await engineCall("date.add_subtract", {
@@ -957,7 +957,7 @@ export function initDateTool({
       renderSingleLiveResult(addLiveResult, "—");
       copyTexts.add = "";
       stepTexts.add = "";
-      copyStepsAddBtn.disabled = true;
+      if (copyStepsAddBtn) copyStepsAddBtn.disabled = true;
       return;
     }
     const r = resp.result;
@@ -976,7 +976,7 @@ export function initDateTool({
     renderSingleLiveResult(addLiveResult, r.resultLongText);
     copyTexts.add = r.copyText;
     stepTexts.add = r.traceLines.join("\n") + "\n-> " + r.resultLongText;
-    copyStepsAddBtn.disabled = false;
+    if (copyStepsAddBtn) copyStepsAddBtn.disabled = false;
 
     const payload = {
       tool: "date",
@@ -1030,7 +1030,7 @@ export function initDateTool({
       await runAdd(true);
     }
   });
-  copyStepsAddBtn.addEventListener("click", () =>
+  copyStepsAddBtn?.addEventListener("click", () =>
     copyToClipboard(stepTexts.add, copyStepsAddBtn, t("action.copySteps"), t("action.copied"))
   );
 
@@ -1101,7 +1101,7 @@ export function initDateTool({
       bizHolidayHits.classList.add("hidden");
       copyTexts.business = "";
       stepTexts.business = "";
-      copyStepsBizBtn.disabled = true;
+      if (copyStepsBizBtn) copyStepsBizBtn.disabled = true;
       bizCal.render();
       return;
     }
@@ -1120,7 +1120,7 @@ export function initDateTool({
       bizHolidayHits.classList.add("hidden");
       copyTexts.business = "";
       stepTexts.business = "";
-      copyStepsBizBtn.disabled = true;
+      if (copyStepsBizBtn) copyStepsBizBtn.disabled = true;
       return;
     }
     const r = resp.result;
@@ -1130,7 +1130,7 @@ export function initDateTool({
     renderSingleLiveResult(bizLiveResult, r.summaryText);
     copyTexts.business = r.copyText;
     stepTexts.business = r.traceLines.join("\n") + "\n-> " + r.summaryText;
-    copyStepsBizBtn.disabled = false;
+    if (copyStepsBizBtn) copyStepsBizBtn.disabled = false;
 
     if (r.holidays.length > 0) {
       bizHolidayHits.classList.remove("hidden");
@@ -1202,7 +1202,7 @@ export function initDateTool({
       await runBusiness(true);
     }
   });
-  copyStepsBizBtn.addEventListener("click", () =>
+  copyStepsBizBtn?.addEventListener("click", () =>
     copyToClipboard(stepTexts.business, copyStepsBizBtn, t("action.copySteps"), t("action.copied"))
   );
 
@@ -1238,7 +1238,7 @@ export function initDateTool({
       renderSingleLiveResult(ageLiveResult, "—");
       copyTexts.age = "";
       stepTexts.age = "";
-      copyStepsAgeBtn.disabled = true;
+      if (copyStepsAgeBtn) copyStepsAgeBtn.disabled = true;
       return;
     }
     const asOfDate = ageAsOf.value.trim() || getLocalTodayIso();
@@ -1255,7 +1255,7 @@ export function initDateTool({
       renderSingleLiveResult(ageLiveResult, "—");
       copyTexts.age = "";
       stepTexts.age = "";
-      copyStepsAgeBtn.disabled = true;
+      if (copyStepsAgeBtn) copyStepsAgeBtn.disabled = true;
       return;
     }
     const r = resp.result;
@@ -1288,7 +1288,7 @@ export function initDateTool({
     renderSingleLiveResult(ageLiveResult, r.ageText);
     copyTexts.age = r.copyText;
     stepTexts.age = r.traceLines.join("\n") + "\n-> " + r.ageText;
-    copyStepsAgeBtn.disabled = false;
+    if (copyStepsAgeBtn) copyStepsAgeBtn.disabled = false;
 
     const payload = {
       tool: "date",
@@ -1328,7 +1328,7 @@ export function initDateTool({
       await runAge(true);
     }
   });
-  copyStepsAgeBtn.addEventListener("click", () =>
+  copyStepsAgeBtn?.addEventListener("click", () =>
     copyToClipboard(stepTexts.age, copyStepsAgeBtn, t("action.copySteps"), t("action.copied"))
   );
 
@@ -1371,7 +1371,7 @@ export function initDateTool({
       renderSingleLiveResult(infoLiveResult, "—");
       copyTexts.info = "";
       stepTexts.info = "";
-      copyStepsInfoBtn.disabled = true;
+      if (copyStepsInfoBtn) copyStepsInfoBtn.disabled = true;
       infoCal.render();
       return;
     }
@@ -1387,7 +1387,7 @@ export function initDateTool({
       renderSingleLiveResult(infoLiveResult, "—");
       copyTexts.info = "";
       stepTexts.info = "";
-      copyStepsInfoBtn.disabled = true;
+      if (copyStepsInfoBtn) copyStepsInfoBtn.disabled = true;
       return;
     }
     const r = resp.result;
@@ -1416,7 +1416,7 @@ export function initDateTool({
     renderSingleLiveResult(infoLiveResult, r.longText);
     copyTexts.info = r.copyText;
     stepTexts.info = r.traceLines.join("\n") + "\n-> " + r.longText;
-    copyStepsInfoBtn.disabled = false;
+    if (copyStepsInfoBtn) copyStepsInfoBtn.disabled = false;
     infoCal.focusDate(r.date);
 
     const payload = {
@@ -1454,7 +1454,7 @@ export function initDateTool({
       await runInfo(true);
     }
   });
-  copyStepsInfoBtn.addEventListener("click", () =>
+  copyStepsInfoBtn?.addEventListener("click", () =>
     copyToClipboard(stepTexts.info, copyStepsInfoBtn, t("action.copySteps"), t("action.copied"))
   );
 
@@ -1537,8 +1537,32 @@ export function initDateTool({
     byId("resetInfoBtn").click();
   }
 
+  // DCT Mode Switcher (Zero-Scroll 6-mode pill strip)
+  const DCT_MODES = ["countdown", "between", "add", "business", "age", "info"];
+  function setActiveMode(nextMode) {
+    const mode = DCT_MODES.includes(nextMode) ? nextMode : "countdown";
+    document.querySelectorAll("#dctModeStrip [data-dct-mode]").forEach((btn) => {
+      const active = btn.dataset.dctMode === mode;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+    document.querySelectorAll("#tool-date .calc-section[data-calc]").forEach((card) => {
+      card.classList.toggle("is-active-mode", card.dataset.calc === mode);
+    });
+    if (mode === "countdown") cdCal.render();
+    else if (mode === "business") bizCal.render();
+    else if (mode === "info") infoCal.render();
+  }
+
+  document.querySelectorAll("#dctModeStrip [data-dct-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => setActiveMode(btn.dataset.dctMode));
+  });
+
   async function restoreEntry(entry) {
     const inp = entry.inputs || {};
+    if (entry.calculator && DCT_MODES.includes(entry.calculator)) {
+      setActiveMode(entry.calculator);
+    }
     if (entry.calculator === "countdown") {
       cdLabel.value = inp.label || "";
       cdTarget.value = inp.targetDate || "";
@@ -1599,8 +1623,10 @@ export function initDateTool({
   }
 
   bootDateState();
+  setActiveMode("countdown");
 
   return {
+    setActiveMode,
     onSettingsChanged,
     onCountdownsReplaced,
     clearAll,

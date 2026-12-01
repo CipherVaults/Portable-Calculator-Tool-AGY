@@ -47,6 +47,7 @@ const CSS_ORDER = [
   "styles/components.css",
   "styles/tools.css",
   "styles/scientific.css",
+  "styles/instruments.css",
   "styles/retro-win95.css",
 ];
 

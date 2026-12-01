@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="./styles/components.css">
   <link rel="stylesheet" href="./styles/tools.css">
   <link rel="stylesheet" href="./styles/scientific.css">
+  <link rel="stylesheet" href="./styles/instruments.css">
   <link rel="stylesheet" href="./styles/retro-win95.css">
   <script type="module" src="./src/main.js"></script>
 </head>
@@ -415,22 +416,13 @@
               </div>
 
               <div class="right-panel">
-                <div class="formula-well-header">
-                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
-                  <div class="calc-well-actions">
-                    <button class="well-copy-btn" id="progCopyBtn" type="button" data-i18n="action.copy">copy</button>
-                    <button class="well-copy-btn" id="progCopyStepsBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
-                  </div>
-                </div>
-                <ul class="live-formula" id="progTrace" aria-label="Programmer calculation trace">
-                  <li class="trace-hint" data-i18n="prog.hint">Click HEX/DEC/OCT/BIN rows to switch radix · toggle bits 63..0 directly · non-wrapping LSH/RSH &amp; carry rotates</li>
-                </ul>
-                <div class="live-result" id="progLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>0x0 · DEC 0</span></div>
-
                 <div class="prog-bit-panel" id="progBitPanel">
-                  <div class="prog-bit-header">
+                  <div class="prog-toolbar-inline">
                     <div class="mem-panel-title" data-i18n="prog.bitToggleTitle">64-Bit Toggle Keypad</div>
-                    <span class="mem-panel-count num-ltr" id="progBitSummary">QWORD · 64 bits · 0x0</span>
+                    <div class="calc-well-actions">
+                      <span class="mem-panel-count num-ltr" id="progBitSummary">QWORD · 64 bits · 0x0</span>
+                      <button class="well-copy-btn" id="progCopyBtn" type="button" data-i18n="action.copy">copy</button>
+                    </div>
                   </div>
                   <div class="prog-bit-grid" id="progBitGrid" role="group" aria-label="64-bit toggle keypad"></div>
                 </div>
@@ -501,24 +493,6 @@
                   <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
                 </div>
 
-                <div class="units-all-panel">
-                  <div class="mem-panel-header">
-                    <div class="mem-panel-title" data-i18n="units.allStripTitle">All Units Comparison</div>
-                  </div>
-                  <div class="units-all-grid" id="unitsAllGrid" role="group" aria-label="All units in category"></div>
-                </div>
-              </div>
-
-              <div class="right-panel">
-                <div class="formula-well-header">
-                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
-                  <button class="well-copy-btn" id="copyStepsUnitsBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
-                </div>
-                <ul class="live-formula" id="unitsTrace" aria-label="Unit conversion formula">
-                  <li class="trace-hint" data-i18n="units.hint">Exact 34-digit conversion via SI base unit or exact affine temperature formula</li>
-                </ul>
-                <div class="live-result" id="unitsLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>—</span></div>
-
                 <div class="handoff-bar">
                   <span class="handoff-label" data-i18n="std.handoffLabel">Use result in…</span>
                   <div class="handoff-actions">
@@ -526,6 +500,15 @@
                     <button class="link-btn" id="unitsToPercentBtn" type="button" data-i18n="std.toPercent">→ Percentage</button>
                     <button class="link-btn" id="unitsToSciBtn" type="button" data-i18n="std.toScientific">→ Scientific</button>
                   </div>
+                </div>
+              </div>
+
+              <div class="right-panel">
+                <div class="units-all-panel">
+                  <div class="mem-panel-header">
+                    <div class="mem-panel-title" data-i18n="units.allStripTitle">All Units Comparison</div>
+                  </div>
+                  <div class="units-all-grid" id="unitsAllGrid" role="group" aria-label="All units in category"></div>
                 </div>
               </div>
             </div>
@@ -688,13 +671,21 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- DATE CALCULATOR VIEW (6 CARDS)                                      -->
+    <!-- DATE & COUNTDOWN INSTRUMENT (6 MODES, ZERO-SCROLL, ZERO-FORMULA)    -->
     <!-- =================================================================== -->
     <section class="tool-view" id="tool-date" role="tabpanel" aria-labelledby="tabDateBtn">
+      <div class="inst-mode-strip inst-mode-strip-dct" id="dctModeStrip" role="tablist" aria-label="Date calculator modes">
+        <button class="inst-mode-pill is-active" type="button" role="tab" aria-selected="true" data-dct-mode="countdown" data-i18n="nav.countdown">Countdown</button>
+        <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-dct-mode="between" data-i18n="nav.between">Date Difference</button>
+        <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-dct-mode="add" data-i18n="nav.add">Add / Subtract</button>
+        <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-dct-mode="business" data-i18n="nav.business">Business Days</button>
+        <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-dct-mode="age" data-i18n="nav.age">Age</button>
+        <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-dct-mode="info" data-i18n="nav.info">Date Info</button>
+      </div>
       <div class="cards-container" id="dateCardsContainer">
 
         <!-- 1. Countdown (above the fold with mini calendar) -->
-        <article class="calc-section" id="card-countdown" data-calc="countdown">
+        <article class="calc-section is-active-mode" id="card-countdown" data-calc="countdown">
           <div class="calc-card-header">
             <button class="drag-handle" type="button" aria-label="Move Countdown" title="Reorder card">⠿</button>
             <div class="calc-card-heading">
@@ -757,24 +748,12 @@
               </div>
 
               <div class="right-panel">
-                <div class="formula-well-header">
-                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
-                  <div class="cd-formula-actions">
-                    <button class="well-copy-btn" id="cdDetailsBtn" type="button" aria-expanded="false" aria-controls="cdDetails" data-i18n="date.countdown.showDetails">Show details ▾</button>
-                    <button class="well-copy-btn" id="copyStepsCdBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
-                  </div>
-                </div>
                 <div class="cd-phase-row">
                   <span class="cd-phase hidden" id="cdPhase" aria-hidden="true"></span>
                   <span class="cd-mark-badge hidden" id="cdMarkBadge"></span>
                 </div>
                 <div class="countdown-big is-idle num-ltr" id="cdClock" role="timer" aria-labelledby="cdTitle">—</div>
                 <div class="countdown-status" id="cdStatus" data-i18n="date.countdown.idle">Pick a target date to start the countdown.</div>
-                <div id="cdDetails" hidden>
-                  <ul class="live-formula" id="cdTrace">
-                    <li class="trace-hint" data-i18n="date.countdown.hint">target − now = days, hours, minutes, seconds</li>
-                  </ul>
-                </div>
 
                 <div class="mini-cal" id="cdCal">
                   <div class="mini-cal-head">
@@ -839,16 +818,6 @@
                 <div class="result" id="betweenResult" role="status" aria-live="polite">
                   <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
                 </div>
-              </div>
-              <div class="right-panel">
-                <div class="formula-well-header">
-                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
-                  <button class="well-copy-btn" id="copyStepsBetweenBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
-                </div>
-                <ul class="live-formula" id="betweenTrace" aria-label="Date difference calculation steps">
-                  <li class="trace-hint" data-i18n="date.between.hint">start + years → + months → + days = end</li>
-                </ul>
-                <div class="live-result" id="betweenLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>—</span></div>
               </div>
             </div>
           </div>
@@ -928,16 +897,6 @@
                   <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
                 </div>
               </div>
-              <div class="right-panel">
-                <div class="formula-well-header">
-                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
-                  <button class="well-copy-btn" id="copyStepsAddBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
-                </div>
-                <ul class="live-formula" id="addTrace" aria-label="Add or subtract calculation steps">
-                  <li class="trace-hint" data-i18n="date.add.hint">date ± years, months (clamped) → ± weeks, days = result</li>
-                </ul>
-                <div class="live-result" id="addLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>—</span></div>
-              </div>
             </div>
           </div>
         </article>
@@ -990,15 +949,6 @@
                 </div>
               </div>
               <div class="right-panel">
-                <div class="formula-well-header">
-                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
-                  <button class="well-copy-btn" id="copyStepsBizBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
-                </div>
-                <ul class="live-formula" id="bizTrace" aria-label="Business days calculation steps">
-                  <li class="trace-hint" data-i18n="date.business.hint">calendar days − weekend days − holidays = business days</li>
-                </ul>
-                <div class="live-result" id="bizLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>—</span></div>
-
                 <div class="mini-cal" id="bizCal">
                   <fieldset class="cal-pick">
                     <legend class="cal-pick-legend" data-i18n="date.business.pickLegend">Calendar click sets</legend>
@@ -1073,16 +1023,6 @@
                   <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
                 </div>
               </div>
-              <div class="right-panel">
-                <div class="formula-well-header">
-                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
-                  <button class="well-copy-btn" id="copyStepsAgeBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
-                </div>
-                <ul class="live-formula" id="ageTrace" aria-label="Age calculation steps">
-                  <li class="trace-hint" data-i18n="date.age.hint">birth + years → + months → + days = as of</li>
-                </ul>
-                <div class="live-result" id="ageLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>—</span></div>
-              </div>
             </div>
           </div>
         </article>
@@ -1117,14 +1057,6 @@
                 </div>
               </div>
               <div class="right-panel">
-                <div class="formula-well-header">
-                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
-                  <button class="well-copy-btn" id="copyStepsInfoBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
-                </div>
-                <ul class="live-formula" id="infoTrace" aria-label="Date info calculation steps">
-                  <li class="trace-hint" data-i18n="date.info.hint">weekday · ISO week · day of year · quarter · days left</li>
-                </ul>
-                <div class="live-result" id="infoLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>—</span></div>
                 <div class="mini-cal" id="infoCal">
                   <div class="mini-cal-head">
                     <button class="mini-cal-nav" id="infoCalPrevBtn" type="button" aria-label="Previous month">‹</button>
@@ -1149,13 +1081,23 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- PERCENTAGE CALCULATOR VIEW (8 CARDS)                                -->
+    <!-- PERCENTAGE INSTRUMENT (8 MODES, ZERO-SCROLL, ZERO-FORMULA)          -->
     <!-- =================================================================== -->
     <section class="tool-view hidden" id="tool-percent" role="tabpanel" aria-labelledby="tabPercentBtn">
+      <div class="inst-mode-strip inst-mode-strip-pct" id="pctModeStrip" role="tablist" aria-label="Percentage calculator modes">
+        <button class="inst-mode-pill is-active" type="button" role="tab" aria-selected="true" data-pct-mode="change" data-i18n="nav.change">% Change</button>
+        <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="percent" data-i18n="nav.percent">% of Total</button>
+        <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="what" data-i18n="nav.what">X% of Y</button>
+        <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="discount" data-i18n="nav.discount">Discount</button>
+        <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="base" data-i18n="nav.base">Reverse %</button>
+        <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="markup" data-i18n="nav.markup">Markup &amp; Margin</button>
+        <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="tax" data-i18n="nav.tax">Tax / VAT</button>
+        <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="tip" data-i18n="nav.tip">Tip &amp; Split</button>
+      </div>
       <div class="cards-container" id="percentCardsContainer">
 
         <!-- 1. Percentage Change -->
-        <article class="calc-section" id="card-change" data-calc="change">
+        <article class="calc-section is-active-mode" id="card-change" data-calc="change">
           <div class="calc-card-header">
             <button class="drag-handle" type="button" aria-label="Move Percentage Change" title="Reorder card">⠿</button>
             <div class="calc-card-heading">
@@ -1192,14 +1134,19 @@
                 <div class="result" id="changeResult" role="status" aria-live="polite">
                   <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
                 </div>
-              </div>
-              <div class="right-panel">
-                <div class="formula-well-header">
-                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
-                  <button class="well-copy-btn" id="copyStepsChangeBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
+                <div class="pct-ratio-wrap" id="changeRatioBar" data-ratio-step="0" data-ratio-dir="neutral" aria-hidden="true">
+                  <div class="pct-ratio-track"><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span></div>
+                  <div class="pct-ratio-caption"><span class="num-ltr" id="changeRatioLabel">—</span></div>
                 </div>
-                <ul class="live-formula" id="changeTrace"><li class="trace-hint" data-i18n="percent.change.hint">((new − original) / original) × 100</li></ul>
-                <div class="live-result" id="changeLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>—</span></div>
+                <div class="pct-quick-chips" role="group" aria-label="Quick percentage delta chips">
+                  <button class="pct-chip-btn num-ltr" type="button" data-pct-delta="5">+5%</button>
+                  <button class="pct-chip-btn num-ltr" type="button" data-pct-delta="10">+10%</button>
+                  <button class="pct-chip-btn num-ltr" type="button" data-pct-delta="15">+15%</button>
+                  <button class="pct-chip-btn num-ltr" type="button" data-pct-delta="20">+20%</button>
+                  <button class="pct-chip-btn num-ltr" type="button" data-pct-delta="25">+25%</button>
+                  <button class="pct-chip-btn num-ltr" type="button" data-pct-delta="-10">−10%</button>
+                  <button class="pct-chip-btn num-ltr" type="button" data-pct-delta="-20">−20%</button>
+                </div>
               </div>
             </div>
           </div>
@@ -1244,14 +1191,6 @@
                   <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
                 </div>
               </div>
-              <div class="right-panel">
-                <div class="formula-well-header">
-                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
-                  <button class="well-copy-btn" id="copyStepsPercentBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
-                </div>
-                <ul class="live-formula" id="percentTrace"><li class="trace-hint" data-i18n="percent.percent.hint">(X / Y) × 100</li></ul>
-                <div class="live-result" id="percentLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>—</span></div>
-              </div>
             </div>
           </div>
         </article>
@@ -1295,14 +1234,6 @@
                   <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
                 </div>
               </div>
-              <div class="right-panel">
-                <div class="formula-well-header">
-                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
-                  <button class="well-copy-btn" id="copyStepsWhatBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
-                </div>
-                <ul class="live-formula" id="whatTrace"><li class="trace-hint" data-i18n="percent.what.hint">(X / 100) × Y</li></ul>
-                <div class="live-result" id="whatLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>—</span></div>
-              </div>
             </div>
           </div>
         </article>
@@ -1339,14 +1270,14 @@
                 <div class="result" id="discountResult" role="status" aria-live="polite">
                   <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
                 </div>
-              </div>
-              <div class="right-panel">
-                <div class="formula-well-header">
-                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
-                  <button class="well-copy-btn" id="copyStepsDiscountBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
+                <div class="pct-quick-chips" role="group" aria-label="Quick discount presets">
+                  <button class="pct-chip-btn num-ltr" type="button" data-discount-preset="10">10%</button>
+                  <button class="pct-chip-btn num-ltr" type="button" data-discount-preset="15">15%</button>
+                  <button class="pct-chip-btn num-ltr" type="button" data-discount-preset="20">20%</button>
+                  <button class="pct-chip-btn num-ltr" type="button" data-discount-preset="25">25%</button>
+                  <button class="pct-chip-btn num-ltr" type="button" data-discount-preset="30">30%</button>
+                  <button class="pct-chip-btn num-ltr" type="button" data-discount-preset="50">50%</button>
                 </div>
-                <ul class="live-formula" id="discountTrace"><li class="trace-hint" data-i18n="percent.discount.hint">final = price × (1 − discount / 100)</li></ul>
-                <div class="live-result" id="discountLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>—</span></div>
               </div>
             </div>
           </div>
@@ -1391,14 +1322,6 @@
                   <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
                 </div>
               </div>
-              <div class="right-panel">
-                <div class="formula-well-header">
-                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
-                  <button class="well-copy-btn" id="copyStepsBaseBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
-                </div>
-                <ul class="live-formula" id="baseTrace"><li class="trace-hint" data-i18n="percent.base.hint">X / (Y / 100)</li></ul>
-                <div class="live-result" id="baseLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>—</span></div>
-              </div>
             </div>
           </div>
         </article>
@@ -1435,14 +1358,6 @@
                 <div class="result" id="markupResult" role="status" aria-live="polite">
                   <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
                 </div>
-              </div>
-              <div class="right-panel">
-                <div class="formula-well-header">
-                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
-                  <button class="well-copy-btn" id="copyStepsMarkupBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
-                </div>
-                <ul class="live-formula" id="markupTrace"><li class="trace-hint" data-i18n="percent.markup.hint">profit = price − cost; markup = profit / cost × 100; margin = profit / price × 100</li></ul>
-                <div class="live-result" id="markupLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>—</span></div>
               </div>
             </div>
           </div>
@@ -1486,14 +1401,6 @@
                 <div class="result" id="taxResult" role="status" aria-live="polite">
                   <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
                 </div>
-              </div>
-              <div class="right-panel">
-                <div class="formula-well-header">
-                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
-                  <button class="well-copy-btn" id="copyStepsTaxBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
-                </div>
-                <ul class="live-formula" id="taxTrace"><li class="trace-hint" data-i18n="percent.tax.hintAdd">tax = net × (rate / 100); total = net + tax</li></ul>
-                <div class="live-result" id="taxLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>—</span></div>
               </div>
             </div>
           </div>
@@ -1541,14 +1448,6 @@
                 <div class="result" id="tipResult" role="status" aria-live="polite">
                   <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
                 </div>
-              </div>
-              <div class="right-panel">
-                <div class="formula-well-header">
-                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
-                  <button class="well-copy-btn" id="copyStepsTipBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
-                </div>
-                <ul class="live-formula" id="tipTrace"><li class="trace-hint" data-i18n="percent.tip.hint">tip = bill × (tip / 100); total = bill + tip; each = total / people</li></ul>
-                <div class="live-result" id="tipLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>—</span></div>
               </div>
             </div>
           </div>

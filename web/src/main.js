@@ -2300,6 +2300,8 @@ async function boot() {
   function revealCard(tool, calc) {
     specimenOpen = false;
     setActiveTool(tool);
+    if (tool === "date") dateTool.setActiveMode(calc);
+    else if (tool === "percent") percentTool.setActiveMode(calc);
     const card = byId("card-" + calc);
     if (!card) return;
     if (card.classList.contains("card-collapsed")) {

@@ -97,6 +97,23 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
   const changeTrace = byId("changeTrace");
   const changeLiveResult = byId("changeLiveResult");
   const copyStepsChangeBtn = byId("copyStepsChangeBtn");
+  const changeRatioBar = byId("changeRatioBar");
+  const changeRatioLabel = byId("changeRatioLabel");
+
+  function updateChangeRatioBar(origVal, newVal, labelText) {
+    if (!changeRatioBar) return;
+    if (!Number.isFinite(origVal) || !Number.isFinite(newVal) || origVal === 0) {
+      changeRatioBar.dataset.ratioStep = "0";
+      changeRatioBar.dataset.ratioDir = "neutral";
+      if (changeRatioLabel) changeRatioLabel.textContent = "—";
+      return;
+    }
+    const pct = ((newVal - origVal) / Math.abs(origVal)) * 100;
+    const step = Math.max(1, Math.min(10, Math.round(Math.abs(pct) / 10)));
+    changeRatioBar.dataset.ratioStep = pct === 0 ? "0" : String(step);
+    changeRatioBar.dataset.ratioDir = pct > 0 ? "pos" : pct < 0 ? "neg" : "neutral";
+    if (changeRatioLabel) changeRatioLabel.textContent = labelText || "—";
+  }
 
   async function runChange(record = false) {
     const a = parseNum(changeOrig.value);
@@ -111,14 +128,16 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       ") × 100";
     if (!validateNumericFields([[changeOrig, a], [changeNew, b]])) {
       renderErrorResult(changeResult, t("error.invalidNumber"));
+      updateChangeRatioBar(NaN, NaN, "—");
       renderSingleLiveResult(changeLiveResult, "—");
       copyTexts.change = "";
       stepTexts.change = "";
-      copyStepsChangeBtn.disabled = true;
+      if (copyStepsChangeBtn) copyStepsChangeBtn.disabled = true;
       return;
     }
     if (a === null || b === null) {
       renderInlineResult(changeResult, null);
+      updateChangeRatioBar(NaN, NaN, "—");
       renderTraceList(
         changeTrace,
         [a === null && b === null ? t("percent.change.hint") : exprLine],
@@ -127,7 +146,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(changeLiveResult, "—");
       copyTexts.change = "";
       stepTexts.change = "";
-      copyStepsChangeBtn.disabled = true;
+      if (copyStepsChangeBtn) copyStepsChangeBtn.disabled = true;
       return;
     }
     const resp = await engineCall("percent.change", { originalValue: a, newValue: b });
@@ -140,16 +159,17 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(changeLiveResult, "—");
       copyTexts.change = "";
       stepTexts.change = "";
-      copyStepsChangeBtn.disabled = true;
+      if (copyStepsChangeBtn) copyStepsChangeBtn.disabled = true;
       return;
     }
     const r = resp.result;
     renderInlineResult(changeResult, r.label);
+    updateChangeRatioBar(a, b, r.label);
     renderTraceList(changeTrace, [exprLine]);
     renderSingleLiveResult(changeLiveResult, r.liveResult);
     copyTexts.change = r.label;
     stepTexts.change = exprLine + "\n-> " + r.liveResult;
-    copyStepsChangeBtn.disabled = false;
+    if (copyStepsChangeBtn) copyStepsChangeBtn.disabled = false;
 
     const payload = {
       tool: "percent",
@@ -185,7 +205,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       await runChange(true);
     }
   });
-  copyStepsChangeBtn.addEventListener("click", () =>
+  copyStepsChangeBtn?.addEventListener("click", () =>
     copyToClipboard(stepTexts.change, copyStepsChangeBtn, t("action.copySteps"), t("action.copied"))
   );
 
@@ -208,7 +228,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(percentLiveResult, "—");
       copyTexts.percent = "";
       stepTexts.percent = "";
-      copyStepsPercentBtn.disabled = true;
+      if (copyStepsPercentBtn) copyStepsPercentBtn.disabled = true;
       return;
     }
     if (x === null || y === null) {
@@ -221,7 +241,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(percentLiveResult, "—");
       copyTexts.percent = "";
       stepTexts.percent = "";
-      copyStepsPercentBtn.disabled = true;
+      if (copyStepsPercentBtn) copyStepsPercentBtn.disabled = true;
       return;
     }
     const resp = await engineCall("percent.percent", { part: x, total: y });
@@ -234,7 +254,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(percentLiveResult, "—");
       copyTexts.percent = "";
       stepTexts.percent = "";
-      copyStepsPercentBtn.disabled = true;
+      if (copyStepsPercentBtn) copyStepsPercentBtn.disabled = true;
       return;
     }
     const r = resp.result;
@@ -243,7 +263,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
     renderSingleLiveResult(percentLiveResult, r.liveResult);
     copyTexts.percent = r.label;
     stepTexts.percent = exprLine + "\n-> " + r.liveResult;
-    copyStepsPercentBtn.disabled = false;
+    if (copyStepsPercentBtn) copyStepsPercentBtn.disabled = false;
 
     const payload = {
       tool: "percent",
@@ -279,7 +299,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       await runPercent(true);
     }
   });
-  copyStepsPercentBtn.addEventListener("click", () =>
+  copyStepsPercentBtn?.addEventListener("click", () =>
     copyToClipboard(stepTexts.percent, copyStepsPercentBtn, t("action.copySteps"), t("action.copied"))
   );
 
@@ -302,7 +322,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(whatLiveResult, "—");
       copyTexts.what = "";
       stepTexts.what = "";
-      copyStepsWhatBtn.disabled = true;
+      if (copyStepsWhatBtn) copyStepsWhatBtn.disabled = true;
       return;
     }
     if (p === null || n === null) {
@@ -315,7 +335,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(whatLiveResult, "—");
       copyTexts.what = "";
       stepTexts.what = "";
-      copyStepsWhatBtn.disabled = true;
+      if (copyStepsWhatBtn) copyStepsWhatBtn.disabled = true;
       return;
     }
     const resp = await engineCall("percent.what", { percent: p, number: n });
@@ -325,7 +345,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       setFieldError(targetInp, msg);
       renderErrorResult(whatResult, msg);
       renderSingleLiveResult(whatLiveResult, "—");
-      copyStepsWhatBtn.disabled = true;
+      if (copyStepsWhatBtn) copyStepsWhatBtn.disabled = true;
       return;
     }
     const r = resp.result;
@@ -334,7 +354,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
     renderSingleLiveResult(whatLiveResult, r.liveResult);
     copyTexts.what = r.label;
     stepTexts.what = exprLine + "\n-> " + r.liveResult;
-    copyStepsWhatBtn.disabled = false;
+    if (copyStepsWhatBtn) copyStepsWhatBtn.disabled = false;
 
     const payload = {
       tool: "percent",
@@ -370,7 +390,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       await runWhat(true);
     }
   });
-  copyStepsWhatBtn.addEventListener("click", () =>
+  copyStepsWhatBtn?.addEventListener("click", () =>
     copyToClipboard(stepTexts.what, copyStepsWhatBtn, t("action.copySteps"), t("action.copied"))
   );
 
@@ -398,7 +418,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(discountLiveResult, "—");
       copyTexts.discount = "";
       stepTexts.discount = "";
-      copyStepsDiscountBtn.disabled = true;
+      if (copyStepsDiscountBtn) copyStepsDiscountBtn.disabled = true;
       return;
     }
     if (price === null || pct === null) {
@@ -411,7 +431,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(discountLiveResult, "—");
       copyTexts.discount = "";
       stepTexts.discount = "";
-      copyStepsDiscountBtn.disabled = true;
+      if (copyStepsDiscountBtn) copyStepsDiscountBtn.disabled = true;
       return;
     }
     const resp = await engineCall("percent.discount", { price, discountPercent: pct });
@@ -421,7 +441,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       setFieldError(targetInp, msg);
       renderErrorResult(discountResult, msg);
       renderSingleLiveResult(discountLiveResult, "—");
-      copyStepsDiscountBtn.disabled = true;
+      if (copyStepsDiscountBtn) copyStepsDiscountBtn.disabled = true;
       return;
     }
     const r = resp.result;
@@ -431,7 +451,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
     renderSingleLiveResult(discountLiveResult, live);
     copyTexts.discount = r.copyText;
     stepTexts.discount = lines.join("\n") + "\n-> " + live;
-    copyStepsDiscountBtn.disabled = false;
+    if (copyStepsDiscountBtn) copyStepsDiscountBtn.disabled = false;
 
     const payload = {
       tool: "percent",
@@ -467,7 +487,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       await runDiscount(true);
     }
   });
-  copyStepsDiscountBtn.addEventListener("click", () =>
+  copyStepsDiscountBtn?.addEventListener("click", () =>
     copyToClipboard(stepTexts.discount, copyStepsDiscountBtn, t("action.copySteps"), t("action.copied"))
   );
 
@@ -490,7 +510,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(baseLiveResult, "—");
       copyTexts.base = "";
       stepTexts.base = "";
-      copyStepsBaseBtn.disabled = true;
+      if (copyStepsBaseBtn) copyStepsBaseBtn.disabled = true;
       return;
     }
     if (val === null || pct === null) {
@@ -503,7 +523,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(baseLiveResult, "—");
       copyTexts.base = "";
       stepTexts.base = "";
-      copyStepsBaseBtn.disabled = true;
+      if (copyStepsBaseBtn) copyStepsBaseBtn.disabled = true;
       return;
     }
     const resp = await engineCall("percent.base", { value: val, percent: pct });
@@ -516,7 +536,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(baseLiveResult, "—");
       copyTexts.base = "";
       stepTexts.base = "";
-      copyStepsBaseBtn.disabled = true;
+      if (copyStepsBaseBtn) copyStepsBaseBtn.disabled = true;
       return;
     }
     const r = resp.result;
@@ -525,7 +545,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
     renderSingleLiveResult(baseLiveResult, r.liveResult);
     copyTexts.base = r.label;
     stepTexts.base = exprLine + "\n-> " + r.liveResult;
-    copyStepsBaseBtn.disabled = false;
+    if (copyStepsBaseBtn) copyStepsBaseBtn.disabled = false;
 
     const payload = {
       tool: "percent",
@@ -561,7 +581,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       await runBase(true);
     }
   });
-  copyStepsBaseBtn.addEventListener("click", () =>
+  copyStepsBaseBtn?.addEventListener("click", () =>
     copyToClipboard(stepTexts.base, copyStepsBaseBtn, t("action.copySteps"), t("action.copied"))
   );
 
@@ -590,7 +610,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(markupLiveResult, "—");
       copyTexts.markup = "";
       stepTexts.markup = "";
-      copyStepsMarkupBtn.disabled = true;
+      if (copyStepsMarkupBtn) copyStepsMarkupBtn.disabled = true;
       return;
     }
     if (cost === null || price === null) {
@@ -603,7 +623,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(markupLiveResult, "—");
       copyTexts.markup = "";
       stepTexts.markup = "";
-      copyStepsMarkupBtn.disabled = true;
+      if (copyStepsMarkupBtn) copyStepsMarkupBtn.disabled = true;
       return;
     }
     const resp = await engineCall("percent.markup", { cost, sellingPrice: price });
@@ -616,7 +636,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(markupLiveResult, "—");
       copyTexts.markup = "";
       stepTexts.markup = "";
-      copyStepsMarkupBtn.disabled = true;
+      if (copyStepsMarkupBtn) copyStepsMarkupBtn.disabled = true;
       return;
     }
     const r = resp.result;
@@ -627,7 +647,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
     renderSingleLiveResult(markupLiveResult, r.liveResult);
     copyTexts.markup = r.copyText;
     stepTexts.markup = lines.join("\n") + "\n-> " + r.liveResult;
-    copyStepsMarkupBtn.disabled = false;
+    if (copyStepsMarkupBtn) copyStepsMarkupBtn.disabled = false;
 
     const payload = {
       tool: "percent",
@@ -663,7 +683,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       await runMarkup(true);
     }
   });
-  copyStepsMarkupBtn.addEventListener("click", () =>
+  copyStepsMarkupBtn?.addEventListener("click", () =>
     copyToClipboard(stepTexts.markup, copyStepsMarkupBtn, t("action.copySteps"), t("action.copied"))
   );
 
@@ -706,7 +726,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(taxLiveResult, "—");
       copyTexts.tax = "";
       stepTexts.tax = "";
-      copyStepsTaxBtn.disabled = true;
+      if (copyStepsTaxBtn) copyStepsTaxBtn.disabled = true;
       return;
     }
     if (amount === null || rate === null) {
@@ -721,7 +741,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(taxLiveResult, "—");
       copyTexts.tax = "";
       stepTexts.tax = "";
-      copyStepsTaxBtn.disabled = true;
+      if (copyStepsTaxBtn) copyStepsTaxBtn.disabled = true;
       return;
     }
     const resp = await engineCall("percent.tax", { amount, ratePercent: rate, mode: taxMode });
@@ -734,7 +754,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(taxLiveResult, "—");
       copyTexts.tax = "";
       stepTexts.tax = "";
-      copyStepsTaxBtn.disabled = true;
+      if (copyStepsTaxBtn) copyStepsTaxBtn.disabled = true;
       return;
     }
     const r = resp.result;
@@ -751,7 +771,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
     renderSingleLiveResult(taxLiveResult, r.liveResult);
     copyTexts.tax = r.copyText;
     stepTexts.tax = lines.join("\n") + "\n-> " + r.liveResult;
-    copyStepsTaxBtn.disabled = false;
+    if (copyStepsTaxBtn) copyStepsTaxBtn.disabled = false;
 
     const payload = {
       tool: "percent",
@@ -787,7 +807,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       await runTax(true);
     }
   });
-  copyStepsTaxBtn.addEventListener("click", () =>
+  copyStepsTaxBtn?.addEventListener("click", () =>
     copyToClipboard(stepTexts.tax, copyStepsTaxBtn, t("action.copySteps"), t("action.copied"))
   );
 
@@ -819,7 +839,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(tipLiveResult, "—");
       copyTexts.tip = "";
       stepTexts.tip = "";
-      copyStepsTipBtn.disabled = true;
+      if (copyStepsTipBtn) copyStepsTipBtn.disabled = true;
       return;
     }
     if (bill === null || pct === null || people === null) {
@@ -832,7 +852,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(tipLiveResult, "—");
       copyTexts.tip = "";
       stepTexts.tip = "";
-      copyStepsTipBtn.disabled = true;
+      if (copyStepsTipBtn) copyStepsTipBtn.disabled = true;
       return;
     }
     const resp = await engineCall("percent.tip", { bill, tipPercent: pct, people });
@@ -846,7 +866,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       renderSingleLiveResult(tipLiveResult, "—");
       copyTexts.tip = "";
       stepTexts.tip = "";
-      copyStepsTipBtn.disabled = true;
+      if (copyStepsTipBtn) copyStepsTipBtn.disabled = true;
       return;
     }
     const r = resp.result;
@@ -857,7 +877,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
     renderSingleLiveResult(tipLiveResult, r.liveResult);
     copyTexts.tip = r.copyText;
     stepTexts.tip = lines.join("\n") + "\n-> " + r.liveResult;
-    copyStepsTipBtn.disabled = false;
+    if (copyStepsTipBtn) copyStepsTipBtn.disabled = false;
 
     const payload = {
       tool: "percent",
@@ -907,7 +927,7 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
       await runTip(true);
     }
   });
-  copyStepsTipBtn.addEventListener("click", () =>
+  copyStepsTipBtn?.addEventListener("click", () =>
     copyToClipboard(stepTexts.tip, copyStepsTipBtn, t("action.copySteps"), t("action.copied"))
   );
 
@@ -942,8 +962,50 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
     byId("resetTipBtn").click();
   }
 
+  // PCT Mode Switcher (Zero-Scroll 8-mode pill strip)
+  const PCT_MODES = ["change", "percent", "what", "discount", "base", "markup", "tax", "tip"];
+  function setActiveMode(nextMode) {
+    const mode = PCT_MODES.includes(nextMode) ? nextMode : "change";
+    document.querySelectorAll("#pctModeStrip [data-pct-mode]").forEach((btn) => {
+      const active = btn.dataset.pctMode === mode;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+    document.querySelectorAll("#tool-percent .calc-section[data-calc]").forEach((card) => {
+      card.classList.toggle("is-active-mode", card.dataset.calc === mode);
+    });
+  }
+
+  document.querySelectorAll("#pctModeStrip [data-pct-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => setActiveMode(btn.dataset.pctMode));
+  });
+
+  // Quick % delta chips on Percentage Change & Discount presets
+  document.querySelectorAll("#card-change [data-pct-delta]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const delta = Number(btn.dataset.pctDelta);
+      const base = parseNum(changeOrig.value);
+      const orig = Number.isFinite(base) && base !== 0 ? base : 100;
+      if (!Number.isFinite(base) || base === 0) changeOrig.value = String(orig);
+      const nextVal = Number((orig * (1 + delta / 100)).toFixed(4));
+      changeNew.value = String(nextVal);
+      runChange(true);
+    });
+  });
+
+  document.querySelectorAll("#card-discount [data-discount-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      discountPercent.value = btn.dataset.discountPreset || "";
+      if (!discountPrice.value.trim()) discountPrice.value = "100";
+      runDiscount(true);
+    });
+  });
+
   async function restoreEntry(entry) {
     const inp = entry.inputs || {};
+    if (entry.calculator && PCT_MODES.includes(entry.calculator)) {
+      setActiveMode(entry.calculator);
+    }
     if (entry.calculator === "change") {
       changeOrig.value = inp.originalValue ?? "";
       changeNew.value = inp.newValue ?? "";
@@ -999,18 +1061,17 @@ export function initPercentTool({ recordHistory, scheduleAutoSave, cancelAutoSav
   async function acceptHandoffValue(rawVal) {
     const clean = String(rawVal ?? "").trim();
     if (!clean) return;
+    setActiveMode("change");
     changeOrig.value = clean;
     if (!changeNew.value) changeNew.value = "";
     await runChange(false);
-    const card = byId("card-change");
-    if (card) {
-      card.classList.remove("card-collapsed");
-      card.scrollIntoView({ block: "nearest" });
-    }
     changeNew.focus();
   }
 
+  setActiveMode("change");
+
   return {
+    setActiveMode,
     clearAll,
     restoreEntry,
     acceptHandoffValue,

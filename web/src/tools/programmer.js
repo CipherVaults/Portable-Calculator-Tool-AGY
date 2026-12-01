@@ -438,7 +438,23 @@ export function initProgrammerTool({
     }
   });
 
-  // Keyboard support when Programmer mode is active
+  // Keyboard support when Programmer mode is active + tactile 2px keycap depression
+  const progFlashTimers = new Map();
+  function flashProgKeycap(key) {
+    const btn = document.querySelector('#tool-programmer [data-prog-key="' + key + '"]');
+    if (!btn) return;
+    btn.classList.add("is-key-pressed");
+    const prev = progFlashTimers.get(btn);
+    if (prev) window.clearTimeout(prev);
+    progFlashTimers.set(
+      btn,
+      window.setTimeout(() => {
+        btn.classList.remove("is-key-pressed");
+        progFlashTimers.delete(btn);
+      }, 115)
+    );
+  }
+
   document.addEventListener("keydown", (ev) => {
     if (!isToolActive()) return;
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
@@ -460,6 +476,7 @@ export function initProgrammerTool({
       if (DIGIT_VALUE.get(mapped) >= base) return;
     }
     ev.preventDefault();
+    flashProgKeycap(mapped);
     pressKey(mapped);
   });
 
