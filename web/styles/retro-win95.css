@@ -1,0 +1,155 @@
+/* Portable Calculator Tool — Classic Windows 95 / 98 Retro Frame & Theme Rules
+ * Inspired by classic PCT Retro & FFmpeg Encoder Win95/98 raised/sunken 3D bevel chrome.
+ * Pure logical CSS properties + role tokens ONLY (zero raw color literals, zero @keyframes).
+ * Scientific Pro (.sci-hw-scope) is intentionally excluded and retains its sculpted Obsidian/Daylight finish!
+ */
+
+:root[data-theme="retro"] body {
+  background: var(--bg-canvas);
+  padding: 0;
+}
+
+:root[data-theme="retro"] .app {
+  background: var(--bg-canvas);
+  border: 2px solid var(--border-strong);
+  box-shadow: var(--bevel-raised);
+  border-radius: 0;
+}
+
+/* Authentic Classic Win95/98 Navy Gradient Titlebar (top of frameless window!) */
+:root[data-theme="retro"] .desktop-titlebar {
+  background: var(--retro-titlebar-grad);
+  color: var(--retro-titlebar-fg);
+  border-block-end: 1px solid var(--border-default);
+  padding-inline: 0.45rem;
+  min-height: 30px;
+}
+
+:root[data-theme="retro"][dir="rtl"] .desktop-titlebar {
+  background: var(--retro-titlebar-grad-rtl);
+}
+
+:root[data-theme="retro"] .desktop-titlebar-title {
+  color: var(--retro-titlebar-fg);
+  font-weight: 700;
+}
+
+:root[data-theme="retro"] .win-caption-btn {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--bevel-raised);
+  border-radius: 0;
+  width: 22px;
+  height: 20px;
+  min-height: 20px;
+  margin-inline-start: 2px;
+}
+
+:root[data-theme="retro"] .win-caption-btn:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+:root[data-theme="retro"] .win-caption-btn:active {
+  box-shadow: var(--bevel-pressed);
+}
+
+:root[data-theme="retro"] .win-caption-close:hover {
+  background: var(--titlebar-close-hover-bg);
+  color: var(--titlebar-close-hover-fg);
+}
+
+/* Classic Win95/98 Raised Workspace Toolbar Band directly below Navy Titlebar */
+:root[data-theme="retro"] .desktop-toolbar {
+  background: var(--bg-surface);
+  border-block-end: 1px solid var(--border-default);
+  box-shadow: var(--bevel-raised);
+  padding-block: 0.25rem;
+  padding-inline: 0.45rem;
+}
+
+:root[data-theme="retro"] .tool-tabs {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  gap: 3px;
+}
+
+:root[data-theme="retro"] .tool-tab {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--bevel-raised);
+  border-radius: 0;
+  border: none;
+}
+
+:root[data-theme="retro"] .tool-tab + .tool-tab {
+  border-inline-start: none;
+}
+
+:root[data-theme="retro"] .tool-tab.active {
+  background: var(--accent-gold);
+  color: var(--text-on-accent);
+  box-shadow: var(--bevel-sunken);
+}
+
+:root[data-theme="retro"] .focus-profile-chip,
+:root[data-theme="retro"] .utility-btn,
+:root[data-theme="retro"] .calc-btn,
+:root[data-theme="retro"] .reset-btn,
+:root[data-theme="retro"] .copy-btn,
+:root[data-theme="retro"] .mode-btn,
+:root[data-theme="retro"] .calc-key,
+:root[data-theme="retro"] .calc-mem-btn {
+  border-radius: 0;
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] .focus-profile-chip:active,
+:root[data-theme="retro"] .utility-btn:active,
+:root[data-theme="retro"] .calc-btn:active,
+:root[data-theme="retro"] .calc-key:active,
+:root[data-theme="retro"] .calc-key.is-pressed {
+  box-shadow: var(--bevel-pressed);
+}
+
+:root[data-theme="retro"] .calc-section,
+:root[data-theme="retro"] .right-dock-panel,
+:root[data-theme="retro"] .modal-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--bevel-raised);
+  border-radius: 0;
+}
+
+:root[data-theme="retro"] .calc-screen,
+:root[data-theme="retro"] .inst-display-well,
+:root[data-theme="retro"] .right-dock-list,
+:root[data-theme="retro"] input,
+:root[data-theme="retro"] select,
+:root[data-theme="retro"] textarea {
+  background: var(--bg-well);
+  box-shadow: var(--bevel-sunken);
+  border-radius: 0;
+}
+
+/* Classic Win95/98 Sunken Status Bar at Bottom of Window */
+:root[data-theme="retro"] .app-footer {
+  background: var(--retro-statusbar-bg);
+  border-block-start: 1px solid var(--border-default);
+  box-shadow: var(--bevel-sunken);
+  color: var(--text-secondary);
+  padding-block: 0.22rem;
+  padding-inline: 0.65rem;
+}
+
+/* Scientific Pro Handheld Exemption — ALWAYS keeps sculpted 3D rounded physical chassis! */
+:root[data-theme="retro"] .sci-hw-scope,
+:root[data-theme="retro"] .sci-hw-scope * {
+  font-family: var(--font-ui);
+}
+
+:root[data-theme="retro"] .sci-hw-scope .calc-key {
+  border-radius: var(--radius-key);
+  box-shadow: var(--hw-key-shadow);
+}

@@ -476,3 +476,296 @@
     --cal-cell-height: 44px;
   }
 }
+
+/* ========================================================================= */
+/* AGY v2.0 3D PHYSICAL INSTRUMENT, ICON & CUSTOM FRAME TOKENS               */
+/* Calibrated from ArtCraft MaterialCraft PBR & FigCraft Multi-Mode System   */
+/* ========================================================================= */
+:root {
+  /* Unified Frameless Titlebar & Window Chrome (Terminal Obsidian Default) */
+  --titlebar-bg: #0D0F14;
+  --titlebar-border: #222733;
+  --titlebar-text: #EEF2FA;
+  --titlebar-btn-bg: #171B24;
+  --titlebar-btn-hover: #222836;
+  --titlebar-close-hover-bg: #C42B1C;
+  --titlebar-close-hover-fg: #FFFFFF;
+  --profile-chip-bg: #162426;
+  --profile-chip-border: #235952;
+  --profile-chip-text: #4CE0C6;
+  --radius-chrome: 7px;
+  --radius-panel: 16px;
+  --radius-key: 12px;
+  --radius-pill-sm: 11px;
+
+  /* Theme-Adaptive App Icon & Shell SVG Tokens */
+  --ico-badge-bg: #181D27;
+  --ico-badge-stroke: #E9A715;
+  --ico-mark-stroke: #E9A715;
+  --ico-stroke: #EEF2FA;
+  --ico-accent-a: #E9A715;
+  --ico-accent-b: #4CE0C6;
+  --ico-muted: #64748B;
+  --ico-retro-body: #D4D0C8;
+  --ico-retro-hi: #FFFFFF;
+  --ico-retro-scr: #0A246A;
+  --ico-retro-key: #FFFFFF;
+  --ico-retro-key-green: #005428;
+  --ico-retro-key-navy: #0A246A;
+  --ico-retro-stroke: #404040;
+  --ico-retro-key-stroke: #808080;
+
+  /* 3D Sculpted Tactile Keycaps & Instrument Wells (Dark Terminal) */
+  --inst-chassis-grad: linear-gradient(180deg, #1C2029 0%, #12151D 100%);
+  --inst-chassis-border: #2C3446;
+  --inst-display-bg: #0A0C10;
+  --inst-display-border: #30394D;
+  --inst-display-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.65);
+  --key3d-num-grad: linear-gradient(180deg, #2A2F3D 0%, #1F232E 100%);
+  --key3d-num-border: #3C4457;
+  --key3d-num-fg: #F2F5FA;
+  --key3d-op-grad: linear-gradient(180deg, #1E222E 0%, #161922 100%);
+  --key3d-op-border: #2F3546;
+  --key3d-op-fg: #CBD5E6;
+  --key3d-eq-grad: linear-gradient(180deg, #F4B82E 0%, #CE8A08 100%);
+  --key3d-eq-border: #FFDC7E;
+  --key3d-eq-fg: #110C02;
+  --key3d-teal-grad: linear-gradient(180deg, #29CBB0 0%, #13947E 100%);
+  --key3d-teal-border: #66E5CE;
+  --key3d-teal-fg: #071C18;
+  --key3d-shadow: 0 3px 4px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --key3d-shadow-accent: 0 3px 4px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.46);
+  --key3d-pressed-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.55);
+  --key-travel-y: 2px;
+
+  /* Ratio Bar & Semantic Status Chips (PCT / DCT / Units / Programmer) */
+  --ratio-base-bg: #3B82F6;
+  --ratio-delta-pos-bg: #10B981;
+  --ratio-delta-neg-bg: #EF4444;
+  --ratio-track-bg: #171B24;
+  --chip-pos-bg: #0E2A22;
+  --chip-pos-border: #1F6F58;
+  --chip-pos-fg: #34D399;
+  --bit-on-grad: linear-gradient(180deg, #24BFA5 0%, #128A76 100%);
+  --bit-on-border: #62E5CE;
+  --bit-on-fg: #051A16;
+  --bit-off-grad: linear-gradient(180deg, #212632 0%, #171B24 100%);
+  --bit-off-border: #313849;
+  --bit-off-fg: #7F8BA3;
+  --dock-bg: #12151C;
+  --dock-card-bg: #181C26;
+  --dock-splitter-bg: #1B202C;
+  --dock-splitter-dot: #5A657D;
+
+  /* Win95/98 Titlebar Gradient & Status Bar (activated cleanly in retro-win95.css) */
+  --retro-titlebar-grad: linear-gradient(90deg, #0A246A 0%, #2D63B5 100%);
+  --retro-titlebar-grad-rtl: linear-gradient(90deg, #2D63B5 0%, #0A246A 100%);
+  --retro-titlebar-fg: #FFFFFF;
+  --retro-statusbar-bg: #D4D0C8;
+}
+
+:root[data-theme="daylight"] {
+  --titlebar-bg: #EAE6DC;
+  --titlebar-border: #CFC8BA;
+  --titlebar-text: #1C2026;
+  --titlebar-btn-bg: #DFD9CC;
+  --titlebar-btn-hover: #D3CCB9;
+  --profile-chip-bg: #D6EAE5;
+  --profile-chip-border: #6FB3A6;
+  --profile-chip-text: #096858;
+
+  --ico-badge-bg: #FFFFFF;
+  --ico-badge-stroke: #825800;
+  --ico-mark-stroke: #825800;
+  --ico-stroke: #1C2026;
+  --ico-accent-a: #B54708;
+  --ico-accent-b: #096858;
+  --ico-muted: #5B6474;
+
+  --inst-chassis-grad: linear-gradient(180deg, #EAE5DA 0%, #DDD7C9 100%);
+  --inst-chassis-border: #C4BCAC;
+  --inst-display-bg: #FFFFFF;
+  --inst-display-border: #C2B9A7;
+  --inst-display-shadow: inset 0 2px 6px rgba(90, 82, 68, 0.14);
+  --key3d-num-grad: linear-gradient(180deg, #FFFFFF 0%, #EFECE4 100%);
+  --key3d-num-border: #C9C1B0;
+  --key3d-num-fg: #1C1B18;
+  --key3d-op-grad: linear-gradient(180deg, #ECE7DC 0%, #DED7C8 100%);
+  --key3d-op-border: #BFB7A5;
+  --key3d-op-fg: #2B2A26;
+  --key3d-eq-grad: linear-gradient(180deg, #E8A317 0%, #C27D05 100%);
+  --key3d-eq-border: #F7C95C;
+  --key3d-eq-fg: #FFFFFF;
+  --key3d-teal-grad: linear-gradient(180deg, #0D8A74 0%, #096858 100%);
+  --key3d-teal-border: #4DB3A0;
+  --key3d-teal-fg: #FFFFFF;
+  --key3d-shadow: 0 2px 3px rgba(60, 54, 44, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --key3d-shadow-accent: 0 2px 4px rgba(60, 54, 44, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  --key3d-pressed-shadow: inset 0 2px 3px rgba(60, 54, 44, 0.28);
+
+  --ratio-base-bg: #1D4ED8;
+  --ratio-delta-pos-bg: #096858;
+  --ratio-delta-neg-bg: #A62626;
+  --ratio-track-bg: #E6E1D6;
+  --chip-pos-bg: #DCF5EA;
+  --chip-pos-border: #096858;
+  --chip-pos-fg: #096858;
+  --bit-on-grad: linear-gradient(180deg, #0D8A74 0%, #096858 100%);
+  --bit-on-border: #096858;
+  --bit-on-fg: #FFFFFF;
+  --bit-off-grad: linear-gradient(180deg, #FFFFFF 0%, #EFECE4 100%);
+  --bit-off-border: #C4BCAC;
+  --bit-off-fg: #524E45;
+  --dock-bg: #EFEAE0;
+  --dock-card-bg: #FFFFFF;
+  --dock-splitter-bg: #DDD7C8;
+  --dock-splitter-dot: #8C8577;
+}
+
+:root[data-theme="retro"] {
+  --titlebar-bg: #0A246A;
+  --titlebar-border: #808080;
+  --titlebar-text: #FFFFFF;
+  --titlebar-btn-bg: #D4D0C8;
+  --titlebar-btn-hover: #E0DDD5;
+  --profile-chip-bg: #D4D0C8;
+  --profile-chip-border: #808080;
+  --profile-chip-text: #000000;
+  --radius-chrome: 0px;
+  --radius-panel: 0px;
+  --radius-key: 0px;
+  --radius-pill-sm: 0px;
+
+  --ico-badge-bg: #D4D0C8;
+  --ico-badge-stroke: #404040;
+  --ico-mark-stroke: #0A246A;
+  --ico-stroke: #000000;
+  --ico-accent-a: #0A246A;
+  --ico-accent-b: #005428;
+  --ico-muted: #555555;
+
+  --inst-chassis-grad: #D4D0C8;
+  --inst-chassis-border: #808080;
+  --inst-display-bg: #FFFFFF;
+  --inst-display-border: #808080;
+  --inst-display-shadow: var(--bevel-sunken);
+  --key3d-num-grad: #D4D0C8;
+  --key3d-num-border: #808080;
+  --key3d-num-fg: #000000;
+  --key3d-op-grad: #D4D0C8;
+  --key3d-op-border: #808080;
+  --key3d-op-fg: #0A246A;
+  --key3d-eq-grad: #0A246A;
+  --key3d-eq-border: #0A246A;
+  --key3d-eq-fg: #FFFFFF;
+  --key3d-teal-grad: #005428;
+  --key3d-teal-border: #005428;
+  --key3d-teal-fg: #FFFFFF;
+  --key3d-shadow: var(--bevel-raised);
+  --key3d-shadow-accent: var(--bevel-raised);
+  --key3d-pressed-shadow: var(--bevel-pressed);
+
+  --ratio-base-bg: #0A246A;
+  --ratio-delta-pos-bg: #005428;
+  --ratio-delta-neg-bg: #8B0000;
+  --ratio-track-bg: #E6E4DD;
+  --chip-pos-bg: #E4F4EC;
+  --chip-pos-border: #005428;
+  --chip-pos-fg: #005428;
+  --bit-on-grad: #005428;
+  --bit-on-border: #005428;
+  --bit-on-fg: #FFFFFF;
+  --bit-off-grad: #D4D0C8;
+  --bit-off-border: #808080;
+  --bit-off-fg: #000000;
+  --dock-bg: #D4D0C8;
+  --dock-card-bg: #FFFFFF;
+  --dock-splitter-bg: #C0C0C0;
+  --dock-splitter-dot: #404040;
+}
+
+/* ========================================================================= */
+/* SCIENTIFIC PRO (AGY-100 PRO) SCOPED PHYSICAL HARDWARE TOKENS              */
+/* Explicitly exempt from Classic Win95/98 Retro gray — always renders in    */
+/* authentic sculpted Obsidian Dark OR Bright Daylight Ivory hardware!       */
+/* ========================================================================= */
+.sci-hw-scope,
+:root[data-theme="terminal"] .sci-hw-scope,
+:root[data-theme="retro"][data-sci-finish="obsidian"] .sci-hw-scope {
+  --hw-body-grad: linear-gradient(180deg, #262B34 0%, #15181F 100%);
+  --hw-body-border: #3E4554;
+  --hw-body-shadow: 0 14px 28px rgba(0, 0, 0, 0.58), inset 0 2px 2px rgba(255, 255, 255, 0.14);
+  --hw-bezel-grad: linear-gradient(180deg, #0A0C10 0%, #11141B 100%);
+  --hw-bezel-border: #2D3340;
+  --hw-brand-fg: #8F9BB0;
+  --hw-model-fg: #E9A715;
+  --hw-lcd-bg: #FAFBFD;
+  --hw-lcd-fg: #121926;
+  --hw-lcd-bar-bg: #12151C;
+  --hw-lcd-bar-fg: #F4F7FC;
+  --hw-lcd-accent: #0A3A9C;
+  --hw-dpad-well: #0B0D11;
+  --hw-dpad-border: #2C323E;
+  --hw-ctrl-grad: linear-gradient(180deg, #333944 0%, #1F232B 100%);
+  --hw-ctrl-border: #48505E;
+  --hw-ctrl-fg: #E6ECF5;
+  --hw-digit-grad: linear-gradient(180deg, #ECEFF4 0%, #C4CBD6 100%);
+  --hw-digit-border: #FAFBFD;
+  --hw-digit-fg: #12151C;
+  --hw-sci-grad: linear-gradient(180deg, #E2E7EE 0%, #BCC4D0 100%);
+  --hw-sci-border: #F4F7FB;
+  --hw-sci-fg: #141821;
+  --hw-shift-grad: linear-gradient(180deg, #29CBB0 0%, #13947E 100%);
+  --hw-shift-border: #66E5CE;
+  --hw-shift-fg: #071C18;
+  --hw-alpha-grad: linear-gradient(180deg, #F99235 0%, #D6650D 100%);
+  --hw-alpha-border: #FFB976;
+  --hw-alpha-fg: #1B0C02;
+  --hw-exe-grad: linear-gradient(180deg, #F6BE3D 0%, #D28E0A 100%);
+  --hw-exe-border: #FFE08B;
+  --hw-exe-fg: #120D02;
+  --hw-legend-shift: #2AD1B5;
+  --hw-legend-alpha: #F59638;
+  --hw-key-shadow: 0 3px 4px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.82);
+  --hw-ctrl-shadow: 0 3px 4px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+:root[data-theme="daylight"] .sci-hw-scope,
+:root[data-theme="retro"][data-sci-finish="daylight"] .sci-hw-scope {
+  --hw-body-grad: linear-gradient(180deg, #DCD8CE 0%, #C2BCB0 100%);
+  --hw-body-border: #F5F2EA;
+  --hw-body-shadow: 0 10px 24px rgba(40, 36, 30, 0.24), inset 0 2px 2px rgba(255, 255, 255, 0.75);
+  --hw-bezel-grad: linear-gradient(180deg, #1D2129 0%, #11141B 100%);
+  --hw-bezel-border: #404754;
+  --hw-brand-fg: #B8C0CE;
+  --hw-model-fg: #E9A715;
+  --hw-lcd-bg: #FFFFFF;
+  --hw-lcd-fg: #121926;
+  --hw-lcd-bar-bg: #12151C;
+  --hw-lcd-bar-fg: #F4F7FC;
+  --hw-lcd-accent: #0A3A9C;
+  --hw-dpad-well: #BEB7AA;
+  --hw-dpad-border: #9E978A;
+  --hw-ctrl-grad: linear-gradient(180deg, #464C58 0%, #2F343E 100%);
+  --hw-ctrl-border: #606878;
+  --hw-ctrl-fg: #F6F7FA;
+  --hw-digit-grad: linear-gradient(180deg, #FFFFFF 0%, #ECE8DF 100%);
+  --hw-digit-border: #FFFFFF;
+  --hw-digit-fg: #1E2128;
+  --hw-sci-grad: linear-gradient(180deg, #FAF8F3 0%, #E7E2D7 100%);
+  --hw-sci-border: #FFFFFF;
+  --hw-sci-fg: #1E2128;
+  --hw-shift-grad: linear-gradient(180deg, #29CBB0 0%, #13947E 100%);
+  --hw-shift-border: #66E5CE;
+  --hw-shift-fg: #071C18;
+  --hw-alpha-grad: linear-gradient(180deg, #F99235 0%, #D6650D 100%);
+  --hw-alpha-border: #FFB976;
+  --hw-alpha-fg: #1B0C02;
+  --hw-exe-grad: linear-gradient(180deg, #F6BE3D 0%, #D28E0A 100%);
+  --hw-exe-border: #FFE08B;
+  --hw-exe-fg: #120D02;
+  --hw-legend-shift: #096858;
+  --hw-legend-alpha: #B54708;
+  --hw-key-shadow: 0 2px 3px rgba(60, 54, 44, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --hw-ctrl-shadow: 0 2px 4px rgba(30, 28, 24, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}

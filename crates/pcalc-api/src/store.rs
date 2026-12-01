@@ -187,6 +187,16 @@ pub struct SettingsDoc {
     pub date_calendar: Option<Value>,
     #[serde(default)]
     pub card_layouts: BTreeMap<String, Value>,
+    #[serde(default = "default_focus_profile")]
+    pub focus_profile: String,
+    #[serde(default)]
+    pub visible_tools: Vec<String>,
+    #[serde(default = "default_sci_finish")]
+    pub sci_finish: String,
+    #[serde(default = "default_history_dock")]
+    pub history_dock: String,
+    #[serde(default = "default_tactile_keys")]
+    pub tactile_keys: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -211,6 +221,22 @@ fn default_digits() -> String {
 
 fn default_history_mode() -> String {
     "auto".to_string()
+}
+
+fn default_focus_profile() -> String {
+    "all".to_string()
+}
+
+fn default_sci_finish() -> String {
+    "obsidian".to_string()
+}
+
+fn default_history_dock() -> String {
+    "auto".to_string()
+}
+
+fn default_tactile_keys() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -497,6 +523,49 @@ fn validate_settings(req: &str) -> Result<String, ApiError> {
             "invalid_document",
             Some("historyMode".to_string()),
             "historyMode must be \"auto\" or \"manual\".",
+        ));
+    }
+    if !matches!(
+        doc.focus_profile.as_str(),
+        "all" | "casual" | "student" | "engineer" | "custom"
+    ) {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some("focusProfile".to_string()),
+            "Unsupported focusProfile value.",
+        ));
+    }
+    if doc.visible_tools.len() > 8 {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some("visibleTools".to_string()),
+            "Too many visibleTools entries.",
+        ));
+    }
+    for tool in &doc.visible_tools {
+        if !matches!(
+            tool.as_str(),
+            "standard" | "scientific" | "programmer" | "units" | "date" | "percent"
+        ) {
+            return Err(ApiError::new(
+                "invalid_document",
+                Some("visibleTools".to_string()),
+                "Unknown tool identifier in visibleTools.",
+            ));
+        }
+    }
+    if !matches!(doc.sci_finish.as_str(), "obsidian" | "daylight") {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some("sciFinish".to_string()),
+            "sciFinish must be \"obsidian\" or \"daylight\".",
+        ));
+    }
+    if !matches!(doc.history_dock.as_str(), "auto" | "open" | "hidden") {
+        return Err(ApiError::new(
+            "invalid_document",
+            Some("historyDock".to_string()),
+            "historyDock must be \"auto\", \"open\", or \"hidden\".",
         ));
     }
     serde_json::to_string(&doc)
@@ -825,5 +894,46 @@ mod tests {
         let big_res: Value = serde_json::from_str(&call("notes.validate", &big_note)).unwrap();
         assert_eq!(big_res["ok"], "false");
         assert_eq!(big_res["error"]["field"], "body");
+    }
+
+    #[test]
+    fn v2_workspace_preferences_default_and_validate() {
+        // Legacy settings JSON without v2 fields must parse and fill safe defaults.
+        let legacy = r#"{"schemaVersion":1,"theme":"retro","language":"ar"}"#;
+        let parsed: Value = serde_json::from_str(&validate_settings(legacy).unwrap()).unwrap();
+        assert_eq!(parsed["focusProfile"], "all");
+        assert_eq!(parsed["sciFinish"], "obsidian");
+        assert_eq!(parsed["historyDock"], "auto");
+        assert_eq!(parsed["tactileKeys"], true);
+        assert_eq!(parsed["visibleTools"], serde_json::json!([]));
+
+        // Valid custom v2 workspace preferences must round-trip cleanly.
+        let custom = r#"{
+            "schemaVersion": 1,
+            "theme": "retro",
+            "focusProfile": "student",
+            "visibleTools": ["scientific"],
+            "sciFinish": "daylight",
+            "historyDock": "hidden",
+            "tactileKeys": false
+        }"#;
+        let ok: Value = serde_json::from_str(&validate_settings(custom).unwrap()).unwrap();
+        assert_eq!(ok["focusProfile"], "student");
+        assert_eq!(ok["sciFinish"], "daylight");
+        assert_eq!(ok["historyDock"], "hidden");
+        assert_eq!(ok["tactileKeys"], false);
+
+        // Invalid enum values must be rejected with field attribution.
+        let bad_profile = r#"{"schemaVersion":1,"focusProfile":"hacker"}"#;
+        let err_p = validate_settings(bad_profile).unwrap_err();
+        assert_eq!(err_p.field.as_deref(), Some("focusProfile"));
+
+        let bad_finish = r#"{"schemaVersion":1,"sciFinish":"retro"}"#;
+        let err_f = validate_settings(bad_finish).unwrap_err();
+        assert_eq!(err_f.field.as_deref(), Some("sciFinish"));
+
+        let bad_tool = r#"{"schemaVersion":1,"visibleTools":["unknown_calc"]}"#;
+        let err_t = validate_settings(bad_tool).unwrap_err();
+        assert_eq!(err_t.field.as_deref(), Some("visibleTools"));
     }
 }

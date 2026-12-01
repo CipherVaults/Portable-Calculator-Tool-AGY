@@ -48,6 +48,11 @@ export const DEFAULT_SETTINGS = Object.freeze({
   miniDefaultMode: "standard",
   historyMode: "auto",
   historyRetentionDays: null,
+  focusProfile: "all",
+  visibleTools: [],
+  sciFinish: "obsidian",
+  historyDock: "auto",
+  tactileKeys: true,
   dateCalendar: {
     ...DEFAULT_CALENDAR,
     firstDayOfWeek: "monday",

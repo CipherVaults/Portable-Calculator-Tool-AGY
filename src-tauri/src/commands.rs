@@ -248,8 +248,8 @@ pub fn launch_mini_window(
             .unwrap_or_default(),
     };
     let (route, width, height) = match mode {
-        MiniDefaultMode::Standard => ("standard", 396.0, 610.0),
-        MiniDefaultMode::Scientific => ("scientific", 440.0, 680.0),
+        MiniDefaultMode::Standard => ("standard", 360.0, 560.0),
+        MiniDefaultMode::Scientific => ("scientific", 424.0, 756.0),
     };
     let number = slot + 1;
     let mut path = format!("index.html?mini=1&slot={number}&view={route}");
@@ -268,6 +268,7 @@ pub fn launch_mini_window(
     let builder =
         WebviewWindowBuilder::new(app, format!("mini-{number}"), WebviewUrl::App(path.into()))
             .title(title)
+            .decorations(false)
             .inner_size(width, height)
             .min_inner_size(340.0, 500.0)
             .resizable(true)
@@ -312,7 +313,8 @@ pub fn open_or_focus_main_window(app: &AppHandle, smoke_test: bool) -> Result<()
     );
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(path.into()))
         .title(title)
-        .inner_size(1280.0, 840.0)
+        .decorations(false)
+        .inner_size(1280.0, 800.0)
         .min_inner_size(360.0, 560.0)
         .visible(!smoke_test);
     with_app_icon(app, builder)
@@ -362,13 +364,62 @@ pub async fn open_new_mini_window(
     launch_mini_window(&app, theme.as_deref(), lang.as_deref(), view, true)
 }
 
-/// A Mini opens only as Basic (`standard`) or Advanced Casio (`scientific`).
+/// A Mini opens only as Basic (`standard`) or Scientific Pro (`scientific`).
 fn parse_mini_view(raw: &str) -> Option<&'static str> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "standard" => Some("standard"),
         "scientific" => Some("scientific"),
         _ => None,
     }
+}
+
+#[tauri::command]
+pub fn window_minimize(window: WebviewWindow) -> Result<(), String> {
+    window.minimize().map_err(|_| "window_unavailable".into())
+}
+
+#[tauri::command]
+pub fn window_toggle_maximize(window: WebviewWindow) -> Result<bool, String> {
+    let currently_max = window.is_maximized().unwrap_or(false);
+    if currently_max {
+        window.unmaximize().map_err(|_| "window_unavailable")?;
+        Ok(false)
+    } else {
+        window.maximize().map_err(|_| "window_unavailable")?;
+        Ok(true)
+    }
+}
+
+#[tauri::command]
+pub fn window_is_maximized(window: WebviewWindow) -> bool {
+    window.is_maximized().unwrap_or(false)
+}
+
+#[tauri::command]
+pub fn window_close(window: WebviewWindow) -> Result<(), String> {
+    window.close().map_err(|_| "window_unavailable".into())
+}
+
+#[tauri::command]
+pub fn window_start_dragging(window: WebviewWindow) -> Result<(), String> {
+    window
+        .start_dragging()
+        .map_err(|_| "window_unavailable".into())
+}
+
+#[tauri::command]
+pub fn window_resize_mini(window: WebviewWindow, mode: String) -> Result<(), String> {
+    if !window.label().starts_with("mini-") {
+        return Err("mini_unavailable".into());
+    }
+    let size = match parse_mini_view(&mode) {
+        Some("scientific") => tauri::LogicalSize::new(424.0, 756.0),
+        Some("standard") => tauri::LogicalSize::new(360.0, 560.0),
+        _ => return Err("invalid_mini_mode".into()),
+    };
+    window
+        .set_size(tauri::Size::Logical(size))
+        .map_err(|_| "window_unavailable".into())
 }
 
 #[tauri::command]

@@ -17,52 +17,65 @@
   <link rel="stylesheet" href="./styles/components.css">
   <link rel="stylesheet" href="./styles/tools.css">
   <link rel="stylesheet" href="./styles/scientific.css">
+  <link rel="stylesheet" href="./styles/retro-win95.css">
   <script type="module" src="./src/main.js"></script>
 </head>
 <body>
 <a class="skip-link" id="skipToMainLink" href="#mainWorkspace" data-i18n="a11y.skipToMain">Skip to calculator</a>
 <div class="app">
-  <header class="header">
-    <div class="header-row">
-      <div class="header-brand">
-        <img class="header-logo" src="./icons/128x128.png" width="34" height="34" alt="" aria-hidden="true">
+  <header class="header" id="appHeader">
+    <div class="desktop-titlebar" id="desktopTitlebar">
+      <div class="header-brand" id="titlebarDragRegion">
+        <span class="app-theme-icon-slot" id="appThemeIcon" aria-hidden="true"></span>
         <div class="header-brand-text">
-          <h1 data-i18n="app.title">Portable Calculator Tool</h1>
-          <p class="header-tagline" data-i18n="app.tagline">offline · local · 34-digit Rust engine</p>
+          <h1 class="desktop-titlebar-title" data-i18n="app.title">Portable Calculator Tool</h1>
         </div>
+        <button class="focus-profile-chip" id="focusProfileChipBtn" type="button" aria-haspopup="dialog" title="Focus Profile &amp; Visible Workspaces">
+          <span class="focus-profile-chip-label" id="focusProfileChipLabel" data-i18n="focus.profileAll">All-in-One</span>
+          <span class="focus-profile-caret" aria-hidden="true">▾</span>
+        </button>
       </div>
-      <div class="header-controls">
-        <div class="tool-tabs" role="tablist" aria-label="Calculator tool">
-          <button class="tool-tab" id="tabStandardBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-standard" data-i18n="tool.standard">Standard</button>
-          <button class="tool-tab" id="tabScientificBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-scientific" data-i18n="tool.scientific">Scientific</button>
-          <button class="tool-tab" id="tabProgrammerBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-programmer" data-i18n="tool.programmer">Programmer</button>
-          <button class="tool-tab" id="tabUnitsBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-units" data-i18n="tool.units">Units</button>
-          <button class="tool-tab active" id="tabDateBtn" type="button" role="tab" aria-selected="true" aria-controls="tool-date" data-i18n="tool.date">Date</button>
-          <button class="tool-tab" id="tabPercentBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-percent" data-i18n="tool.percent">Percentage</button>
+      <div class="desktop-toolbar" id="desktopToolbar">
+        <div class="tool-tabs" id="mainToolTabs" role="tablist" aria-label="Calculator tool">
+          <button class="tool-tab" id="tabStandardBtn" data-tool-tab="standard" type="button" role="tab" aria-selected="false" aria-controls="tool-standard" data-i18n="tool.standard">Standard</button>
+          <button class="tool-tab" id="tabScientificBtn" data-tool-tab="scientific" type="button" role="tab" aria-selected="false" aria-controls="tool-scientific" data-i18n="tool.scientific">Scientific Pro</button>
+          <button class="tool-tab" id="tabProgrammerBtn" data-tool-tab="programmer" type="button" role="tab" aria-selected="false" aria-controls="tool-programmer" data-i18n="tool.programmer">Programmer</button>
+          <button class="tool-tab" id="tabUnitsBtn" data-tool-tab="units" type="button" role="tab" aria-selected="false" aria-controls="tool-units" data-i18n="tool.units">Units</button>
+          <button class="tool-tab active" id="tabDateBtn" data-tool-tab="date" type="button" role="tab" aria-selected="true" aria-controls="tool-date" data-i18n="tool.date">Date</button>
+          <button class="tool-tab" id="tabPercentBtn" data-tool-tab="percent" type="button" role="tab" aria-selected="false" aria-controls="tool-percent" data-i18n="tool.percent">Percentage</button>
         </div>
         <div class="header-actions">
-          <button class="utility-btn palette-trigger-btn" id="paletteBtn" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Find (Ctrl+K)"><span class="palette-trigger-icon" aria-hidden="true">⌕</span><span data-i18n="palette.trigger">find</span><kbd class="palette-trigger-kbd" aria-hidden="true">Ctrl K</kbd></button>
           <button class="utility-btn mini-launch-btn" id="miniPopoutBtn" type="button" title="Open Mini Calculator Pop-Out (Ctrl+Shift+M)" data-i18n="action.mini">Mini ↗</button>
-          <button class="utility-btn" id="clearAllBtn" type="button" data-i18n="action.clearAll">clear all</button>
+          <button class="utility-btn palette-trigger-btn" id="paletteBtn" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Find (Ctrl+K)"><span class="palette-trigger-icon" aria-hidden="true">⌕</span><span data-i18n="palette.trigger">find</span><kbd class="palette-trigger-kbd" aria-hidden="true">Ctrl K</kbd></button>
+          <button class="utility-btn" id="clearAllBtn" type="button" data-i18n="action.clearAll">clear</button>
           <button class="utility-btn" id="settingsBtn" type="button" data-i18n="action.settings">settings</button>
-          <button class="utility-btn" id="shortcutsBtn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (? / F1)" data-i18n="action.shortcuts">?</button>
+          <button class="utility-btn" id="shortcutsBtn" type="button" aria-label="Help and Manual" title="Manual &amp; Shortcuts (? / F1)" data-i18n="action.shortcuts">?</button>
           <button class="utility-btn" id="aboutBtn" type="button" data-i18n="action.about">about</button>
         </div>
+      </div>
+      <div class="win-captions" id="winCaptions" dir="ltr" aria-label="Window controls">
+        <button class="win-caption-btn" id="winMinBtn" type="button" aria-label="Minimize" data-i18n-aria-label="window.minimize">—</button>
+        <button class="win-caption-btn" id="winMaxBtn" type="button" aria-label="Maximize" data-i18n-aria-label="window.maximize">□</button>
+        <button class="win-caption-btn win-caption-close" id="winCloseBtn" type="button" aria-label="Close" data-i18n-aria-label="window.close">✕</button>
       </div>
     </div>
   </header>
 
   <!-- Compact Mini Pop-Out Header (visible only in Mini mode) -->
   <div class="mini-header-bar" id="miniHeaderBar">
-    <div class="tool-tabs" role="tablist" aria-label="Mini calculator mode">
-      <button class="tool-tab active" id="miniTabStandardBtn" type="button" role="tab" aria-selected="true" data-i18n="mini.basic">Basic</button>
-      <button class="tool-tab" id="miniTabScientificBtn" type="button" role="tab" aria-selected="false">Casio fx-CG100</button>
+    <div class="mini-header-start" id="miniDragRegion">
+      <span class="app-theme-icon-slot mini-app-icon-slot" id="miniThemeIcon" aria-hidden="true"></span>
+      <div class="tool-tabs" role="tablist" aria-label="Mini calculator mode">
+        <button class="tool-tab active" id="miniTabStandardBtn" type="button" role="tab" aria-selected="true" data-i18n="mini.basic">Basic</button>
+        <button class="tool-tab" id="miniTabScientificBtn" type="button" role="tab" aria-selected="false" data-i18n="mini.sciPro">Sci Pro</button>
+      </div>
     </div>
     <div class="mini-header-actions">
-      <button class="utility-btn" id="miniNewBtn" type="button" data-i18n="mini.new">+ New Mini</button>
-      <button class="utility-btn mini-pin-btn" id="miniPinBtn" type="button" aria-pressed="true" data-i18n="action.keepOnTop">Pin on top</button>
+      <button class="utility-btn" id="miniNewBtn" type="button" data-i18n="mini.new">+ Mini</button>
+      <button class="utility-btn mini-pin-btn" id="miniPinBtn" type="button" aria-pressed="true" data-i18n="action.keepOnTop">Pin</button>
       <button class="utility-btn" id="miniHistoryBtn" type="button" data-i18n="label.history">History</button>
-      <button class="utility-btn" id="miniFullAppBtn" type="button" data-i18n="action.fullApp">Full App ↗</button>
+      <button class="utility-btn" id="miniFullAppBtn" type="button" data-i18n="action.fullApp">↗</button>
+      <button class="win-caption-btn win-caption-close mini-close-btn" id="miniWinCloseBtn" type="button" aria-label="Close" data-i18n-aria-label="window.close">✕</button>
     </div>
   </div>
 
@@ -1680,7 +1693,7 @@
       <button class="modal-close-x" id="closeAboutXBtn" type="button" aria-label="Close About dialog">[ × ]</button>
     </div>
     <div class="about-identity">
-      <img class="about-icon-badge" src="./icons/128x128.png" width="48" height="48" alt="">
+      <span class="app-theme-icon-slot about-theme-icon-slot" id="aboutThemeIcon" aria-hidden="true"></span>
       <div>
         <div class="about-app-name" data-i18n="app.title">Portable Calculator Tool</div>
         <div class="about-version-pill" id="aboutVersionPill">v2.0.0</div>
@@ -1739,6 +1752,54 @@
     <div class="modal-header">
       <div class="modal-title" id="settingsModalTitle" data-i18n="modal.settings.title">SETTINGS // THEME, LANGUAGE &amp; CALENDAR</div>
       <button class="modal-close-x" id="closeSettingsXBtn" type="button" aria-label="Close Settings dialog">[ × ]</button>
+    </div>
+
+    <div class="about-box">
+      <div class="about-box-title" data-i18n="focus.sectionTitle">FOCUS PROFILE &amp; VISIBLE WORKSPACES</div>
+      <div class="settings-field">
+        <span class="settings-label" data-i18n="focus.presetLabel">Focus profile preset</span>
+        <div class="mode-toggle focus-preset-grid" id="settingsFocusPresetToggle" role="group" aria-label="Focus profile">
+          <button class="mode-btn active" data-focus-choice="all" type="button" aria-pressed="true" data-i18n="focus.profileAll">All-in-One</button>
+          <button class="mode-btn" data-focus-choice="casual" type="button" aria-pressed="false" data-i18n="focus.profileCasual">Casual</button>
+          <button class="mode-btn" data-focus-choice="student" type="button" aria-pressed="false" data-i18n="focus.profileStudent">Student Focus</button>
+          <button class="mode-btn" data-focus-choice="engineer" type="button" aria-pressed="false" data-i18n="focus.profileEngineer">Engineer</button>
+        </div>
+        <p class="settings-hint" id="focusProfileHint" data-i18n="focus.profileAllDesc">Show all 6 workspaces (Safe Default).</p>
+      </div>
+      <div class="settings-field">
+        <span class="settings-label" data-i18n="focus.visibleToolsLabel">Visible workspaces in top bar</span>
+        <div class="visible-tools-grid" id="settingsVisibleToolsGrid">
+          <label class="settings-toggle-row visible-tool-pill" for="visToolStandard"><input class="settings-checkbox" type="checkbox" id="visToolStandard" data-vis-tool="standard" checked><span data-i18n="tool.standard">Standard</span></label>
+          <label class="settings-toggle-row visible-tool-pill" for="visToolScientific"><input class="settings-checkbox" type="checkbox" id="visToolScientific" data-vis-tool="scientific" checked><span data-i18n="tool.scientific">Scientific Pro</span></label>
+          <label class="settings-toggle-row visible-tool-pill" for="visToolProgrammer"><input class="settings-checkbox" type="checkbox" id="visToolProgrammer" data-vis-tool="programmer" checked><span data-i18n="tool.programmer">Programmer</span></label>
+          <label class="settings-toggle-row visible-tool-pill" for="visToolUnits"><input class="settings-checkbox" type="checkbox" id="visToolUnits" data-vis-tool="units" checked><span data-i18n="tool.units">Units</span></label>
+          <label class="settings-toggle-row visible-tool-pill" for="visToolDate"><input class="settings-checkbox" type="checkbox" id="visToolDate" data-vis-tool="date" checked><span data-i18n="tool.date">Date</span></label>
+          <label class="settings-toggle-row visible-tool-pill" for="visToolPercent"><input class="settings-checkbox" type="checkbox" id="visToolPercent" data-vis-tool="percent" checked><span data-i18n="tool.percent">Percentage</span></label>
+        </div>
+      </div>
+      <div class="settings-field">
+        <span class="settings-label" data-i18n="modal.settings.sciFinish">Scientific Pro hardware finish (in Retro mode)</span>
+        <div class="mode-toggle" id="settingsSciFinishToggle" role="group" aria-label="Scientific Pro hardware finish">
+          <button class="mode-btn active" data-sci-finish-choice="obsidian" type="button" aria-pressed="true" data-i18n="modal.settings.sciFinishObsidian">Obsidian Dark</button>
+          <button class="mode-btn" data-sci-finish-choice="daylight" type="button" aria-pressed="false" data-i18n="modal.settings.sciFinishDaylight">Daylight Ivory</button>
+        </div>
+        <p class="settings-hint" data-i18n="modal.settings.sciFinishHint">Scientific Pro preserves its sculpted handheld hardware finish even when Classic Win95/98 Retro is active.</p>
+      </div>
+      <div class="settings-field">
+        <span class="settings-label" data-i18n="modal.settings.dockMode">Right History &amp; Memory Dock</span>
+        <div class="mode-toggle" id="settingsDockModeToggle" role="group" aria-label="History dock mode">
+          <button class="mode-btn active" data-dock-choice="auto" type="button" aria-pressed="true" data-i18n="modal.settings.dockAuto">Auto-collapse</button>
+          <button class="mode-btn" data-dock-choice="open" type="button" aria-pressed="false" data-i18n="modal.settings.dockOpen">Always open</button>
+          <button class="mode-btn" data-dock-choice="hidden" type="button" aria-pressed="false" data-i18n="modal.settings.dockHidden">Hidden (Ctrl+H)</button>
+        </div>
+      </div>
+      <label class="settings-toggle-row" for="settingsTactileCheckbox">
+        <input class="settings-checkbox" type="checkbox" id="settingsTactileCheckbox" checked>
+        <span data-i18n="modal.settings.tactileKeys">3D tactile key depression (2px travel on click &amp; typing)</span>
+      </label>
+      <div class="settings-data-row">
+        <button class="utility-btn" id="resetFocusDefaultsBtn" type="button" data-i18n="modal.settings.resetDefaults">Reset safe default</button>
+      </div>
     </div>
 
     <div class="about-box">
@@ -1903,7 +1964,7 @@
       <label class="settings-label" for="settingsMiniModeSelect" data-i18n="mini.defaultMode">Mini default mode</label>
       <select class="history-filter" id="settingsMiniModeSelect">
         <option value="standard" data-i18n="mini.basic">Basic</option>
-        <option value="scientific" data-i18n="mini.advanced">Advanced · Casio fx-CG100</option>
+        <option value="scientific" data-i18n="mini.advanced">Scientific Pro (AGY-100)</option>
       </select>
     </div>
     <div class="about-box desktop-appkey-box hidden" id="desktopAppKeyBox">

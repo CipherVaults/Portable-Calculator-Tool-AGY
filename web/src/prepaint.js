@@ -23,6 +23,10 @@
   };
   var SCALES = { "100": "100", "115": "115", "130": "130", "150": "150" };
   var CONTRASTS = { system: "system", normal: "normal", more: "more" };
+  var PROFILES = { all: "all", casual: "casual", student: "student", engineer: "engineer", custom: "custom" };
+  var SCI_FINISHES = { obsidian: "obsidian", daylight: "daylight" };
+  var DOCK_MODES = { auto: "auto", open: "open", hidden: "hidden" };
+  var TACTILE_MODES = { on: "on", off: "off" };
   var THEME_COLORS = {
     terminal: { color: "#0E0F12", scheme: "dark" },
     daylight: { color: "#F4F1EA", scheme: "light" },
@@ -62,11 +66,19 @@
   var savedLang = null;
   var savedScale = null;
   var savedContrast = null;
+  var savedProfile = null;
+  var savedSciFinish = null;
+  var savedDockMode = null;
+  var savedTactile = null;
   try {
     savedTheme = normTheme(window.localStorage.getItem("pcalc:v1:theme"));
     savedLang = normLang(window.localStorage.getItem("pcalc:v1:lang"));
     savedScale = lookup(SCALES, window.localStorage.getItem("pcalc:v1:scale"));
     savedContrast = lookup(CONTRASTS, window.localStorage.getItem("pcalc:v1:contrast"));
+    savedProfile = lookup(PROFILES, window.localStorage.getItem("pcalc:v1:focusProfile"));
+    savedSciFinish = lookup(SCI_FINISHES, window.localStorage.getItem("pcalc:v1:sciFinish"));
+    savedDockMode = lookup(DOCK_MODES, window.localStorage.getItem("pcalc:v1:historyDock"));
+    savedTactile = lookup(TACTILE_MODES, window.localStorage.getItem("pcalc:v1:tactileKeys"));
   } catch (_) {
     // storage may be disabled
   }
@@ -106,6 +118,10 @@
   root.setAttribute("data-scale", scale);
   root.setAttribute("data-contrast", contrast);
   root.setAttribute("data-contrast-pref", contrastPref);
+  root.setAttribute("data-focus-profile", savedProfile || "all");
+  root.setAttribute("data-sci-finish", savedSciFinish || "obsidian");
+  root.setAttribute("data-history-dock", savedDockMode || "auto");
+  root.setAttribute("data-tactile-keys", savedTactile || "on");
 
   var metaInfo = THEME_COLORS[resolvedTheme] || THEME_COLORS.terminal;
   var tc = document.querySelector('meta[name="theme-color"]');

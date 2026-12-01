@@ -73,11 +73,20 @@ import {
   normalizeTextScale,
 } from "./a11y-prefs.js";
 import { initFindPalette, paletteFold } from "./palette.js";
+import { mountThemeAppIcon } from "./icons.js";
+import {
+  FOCUS_PRESETS,
+  applyWorkspacePrefsToDom,
+  normalizeFocusProfile,
+  normalizeHistoryDockMode,
+  normalizeSciFinish,
+  resolveVisibleTools,
+} from "./focus-profiles.js";
 
 const AUTO_SAVE_DEBOUNCE_MS = 800;
 const HISTORY_PAGE_SIZE = 60;
 const RAW_I18N_KEY_RE =
-  /\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units|graph|specimen|plural|palette|a11y)\.[a-zA-Z0-9_.]+\b/;
+  /\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units|graph|specimen|plural|palette|a11y|focus|window)\.[a-zA-Z0-9_.]+\b/;
 
 const STANDARD_NAV = [
   { href: "#card-standard", key: "nav.standard", calc: "standard", dot: "" },
@@ -329,7 +338,63 @@ async function boot() {
   let miniPinned = Boolean(launch.alwaysOnTop);
   let specimenOpen = Boolean(launch.specimen) && !isMiniMode;
   document.body.classList.toggle("is-mini-mode", isMiniMode);
+  document.body.classList.toggle("is-tauri-desktop", Boolean(window.__TAURI__));
   document.documentElement.dataset.surface = isMiniMode ? "mini" : "main";
+
+  function syncThemeAppIcons() {
+    const resolvedTheme = document.documentElement.dataset.theme || "terminal";
+    mountThemeAppIcon(byId("appThemeIcon"), resolvedTheme, 26);
+    mountThemeAppIcon(byId("miniThemeIcon"), resolvedTheme, 20);
+    mountThemeAppIcon(byId("aboutThemeIcon"), resolvedTheme, 44);
+  }
+  syncThemeAppIcons();
+
+  // Wire custom frameless desktop window chrome (decorations: false on Tauri)
+  (function wireFramelessChrome() {
+    const invoke = window.__TAURI__?.core?.invoke;
+    if (typeof invoke !== "function") return;
+    const minBtn = byId("winMinBtn");
+    const maxBtn = byId("winMaxBtn");
+    const closeBtn = byId("winCloseBtn");
+    const miniCloseBtn = byId("miniWinCloseBtn");
+    const syncMaxGlyph = async () => {
+      if (!maxBtn) return;
+      try {
+        const maximized = Boolean(await invoke("window_is_maximized"));
+        maxBtn.textContent = maximized ? "❐" : "□";
+      } catch {
+        // ignore
+      }
+    };
+    minBtn?.addEventListener("click", () => { invoke("window_minimize").catch(() => {}); });
+    maxBtn?.addEventListener("click", async () => {
+      try {
+        const maximized = Boolean(await invoke("window_toggle_maximize"));
+        maxBtn.textContent = maximized ? "❐" : "□";
+      } catch {
+        // ignore
+      }
+    });
+    closeBtn?.addEventListener("click", () => { invoke("window_close").catch(() => {}); });
+    miniCloseBtn?.addEventListener("click", () => {
+      invoke(isMiniMode ? "close_mini_window" : "window_close").catch(() => {});
+    });
+    for (const regionId of ["titlebarDragRegion", "miniDragRegion"]) {
+      const region = byId(regionId);
+      if (!region) continue;
+      region.addEventListener("mousedown", (ev) => {
+        if (ev.button !== 0) return;
+        if (ev.target.closest("button, a, input, select, textarea, [role='tab']")) return;
+        if (ev.detail === 2 && regionId === "titlebarDragRegion") {
+          invoke("window_toggle_maximize").then(syncMaxGlyph).catch(() => {});
+          return;
+        }
+        invoke("window_start_dragging").catch(() => {});
+      });
+    }
+    window.addEventListener("resize", () => { syncMaxGlyph(); });
+    syncMaxGlyph();
+  })();
   function showMiniLaunchStatus(error) {
     const status = byId("miniLaunchStatus");
     const reason = String(error?.message || error);
@@ -367,7 +432,14 @@ async function boot() {
   if (!settings.language) settings.language = "en";
   if (!settings.digits) settings.digits = "latin";
   if (!settings.miniDefaultMode) settings.miniDefaultMode = "standard";
+  settings.focusProfile = normalizeFocusProfile(settings.focusProfile);
+  settings.sciFinish = normalizeSciFinish(settings.sciFinish);
+  settings.historyDock = normalizeHistoryDockMode(settings.historyDock);
+  if (!Array.isArray(settings.visibleTools)) settings.visibleTools = [];
+  if (typeof settings.tactileKeys !== "boolean") settings.tactileKeys = true;
   if (!Array.isArray(countdownsDoc.items)) countdownsDoc.items = [];
+
+  applyWorkspacePrefsToDom(settings, { persistLocal: true });
 
   // Apply persisted theme/language/digits unless explicitly overridden by CLI/query flag
   if (!launch.theme) {
@@ -1716,11 +1788,37 @@ async function boot() {
   let scientificMode = "run";
   let dateToolRef = null;
 
+  function applyFocusProfileTabs() {
+    applyWorkspacePrefsToDom(settings, { persistLocal: true });
+    const profile = normalizeFocusProfile(settings.focusProfile);
+    const visible = resolveVisibleTools(settings);
+    const visibleSet = new Set(visible);
+    const chipLabel = byId("focusProfileChipLabel");
+    if (chipLabel) {
+      chipLabel.textContent = t(FOCUS_PRESETS[profile]?.labelKey || "focus.profileAll");
+    }
+    if (!isMiniMode) {
+      document.querySelectorAll("#mainToolTabs [data-tool-tab]").forEach((tab) => {
+        const toolId = tab.dataset.toolTab;
+        const hidden = !visibleSet.has(toolId);
+        tab.classList.toggle("hidden", hidden);
+      });
+      if (!visibleSet.has(activeTool) && visible.length > 0) {
+        setActiveTool(visible[0], false);
+      }
+    }
+  }
+
+  byId("focusProfileChipBtn")?.addEventListener("click", () => {
+    modals.openSettings();
+  });
+
   function refreshLocalizedUi() {
     applyI18nToDom(document);
     document.title = t("app.pageTitle");
     updateFooterText();
     syncHistoryModeBadge();
+    applyFocusProfileTabs();
     renderNavigation();
     syncHistoryFilterOptions();
     renderHistory();
@@ -1813,6 +1911,7 @@ async function boot() {
   });
 
   onThemeChange(() => {
+    syncThemeAppIcons();
     if (specimenOpen) specimenView?.render();
   });
 
@@ -1837,6 +1936,7 @@ async function boot() {
         syncChannel?.postMessage({ type: "mini_default", mode: settings.miniDefaultMode });
       }
       syncHistoryModeBadge();
+      applyFocusProfileTabs();
       if (
         prevRetention !== settings.historyRetentionDays &&
         settings.historyRetentionDays &&
@@ -1870,7 +1970,7 @@ async function boot() {
     onOpenSpecimen: openSpecimenView,
   });
 
-  // Register conflict-free shortcuts (1..6 defer to digits when Standard/Programmer pad is active; Alt+1..6 always switch!)
+  // Register conflict-free shortcuts: Alt+1..6 & Ctrl+K switch workspaces (bare 1..6 NEVER hijack calculator typing!)
   if (isMiniMode) {
     shortcuts.register({
       id: "close-mini", chords: "mod+w", displayKeys: ["Ctrl+W"], labelKey: "mini.close",
@@ -1883,7 +1983,6 @@ async function boot() {
       },
     });
   }
-  const isKeypadActive = () => activeTool === "standard" || activeTool === "programmer";
   let findPalette = null;
   shortcuts.register({
     id: "find-palette",
@@ -1924,13 +2023,12 @@ async function boot() {
     const digit = String(index + 1);
     shortcuts.register({
       id: "tool-" + mode,
-      chords: [digit, "alt+" + digit],
-      displayKeys: [digit, "Alt+" + digit],
+      chords: ["alt+" + digit],
+      displayKeys: ["Alt+" + digit],
       labelKey,
       category: "navigation",
       allowInInput: true,
-      handler: (ev) => {
-        if (!ev.altKey && (isKeypadActive() || isEditableTarget(ev.target))) return false;
+      handler: () => {
         if (isMiniMode && mode !== "standard" && mode !== "scientific") return false;
         setActiveTool(mode);
         return true;
@@ -2180,7 +2278,7 @@ async function boot() {
     CASIO_SUBMODES.forEach((sub, i) => {
       items.push({
         id: "casio-" + sub, kind: "mode", group: gSci, label: "F" + (i + 1) + " · " + t(CASIO_SUBMODE_KEYS[sub]),
-        hint: "Casio fx-CG100", keywords: ["casio", "f" + (i + 1), sub], shortcut: "Alt+F" + (i + 1),
+        hint: gSci, keywords: ["scientific", "f" + (i + 1), sub], shortcut: "Alt+F" + (i + 1),
         run: () => {
           switchModeFromPalette("scientific");
           scientificTool.setMode(sub);
@@ -2356,7 +2454,9 @@ async function boot() {
   applyCardLayout("date");
   applyCardLayout("percent");
   syncHistoryModeBadge();
+  applyFocusProfileTabs();
   setActiveTool(activeTool, false, { keepSpecimen: specimenOpen });
+  syncThemeAppIcons();
   modals.syncAboutUi();
   renderStoreSafetyBanner();
 

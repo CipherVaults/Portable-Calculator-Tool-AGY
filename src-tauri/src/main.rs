@@ -14,7 +14,8 @@ use commands::{
     open_main_window, open_mini_window, open_new_mini_window, open_or_focus_main_window,
     parse_valid_contrast, parse_valid_lang, parse_valid_scale, parse_valid_theme, parse_valid_view,
     report_smoke_result, set_always_on_top, store_clear, store_load, store_save, store_save_if,
-    AppState, LaunchPrefs, SMOKE_SENTINEL,
+    window_close, window_is_maximized, window_minimize, window_resize_mini, window_start_dragging,
+    window_toggle_maximize, AppState, LaunchPrefs, SMOKE_SENTINEL,
 };
 use pcalc_store::DocStore;
 use tauri::Manager;
@@ -178,6 +179,12 @@ fn main() {
             close_mini_window,
             open_main_window,
             set_always_on_top,
+            window_minimize,
+            window_toggle_maximize,
+            window_is_maximized,
+            window_close,
+            window_start_dragging,
+            window_resize_mini,
             appkey_status,
             appkey_set_enabled,
             store_load,

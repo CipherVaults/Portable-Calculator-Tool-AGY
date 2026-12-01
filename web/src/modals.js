@@ -13,6 +13,15 @@ import {
 import { getThemePreference } from "./theme.js";
 import { getA11yPrefs } from "./a11y-prefs.js";
 import { extractCalendarSpec, formatCalendarSummary } from "./storage.js";
+import {
+  ALL_WORKSPACE_TOOLS,
+  FOCUS_PRESETS,
+  detectMatchingProfile,
+  normalizeFocusProfile,
+  normalizeHistoryDockMode,
+  normalizeSciFinish,
+  resolveVisibleTools,
+} from "./focus-profiles.js";
 
 export function initModals({
   getSettings,
@@ -59,6 +68,9 @@ export function initModals({
   const settingsLangSelect = byId("settingsLangSelect");
   const arabicDigitsField = byId("arabicDigitsField");
   const openSpecimenBtn = byId("openSpecimenBtn");
+  const focusProfileHint = byId("focusProfileHint");
+  const settingsTactileCheckbox = byId("settingsTactileCheckbox");
+  const resetFocusDefaultsBtn = byId("resetFocusDefaultsBtn");
 
   function populateLanguageSelect() {
     if (!settingsLangSelect) return;
@@ -152,6 +164,36 @@ export function initModals({
 
   function syncSettingsUi() {
     const settings = getSettings();
+    const activeProfile = normalizeFocusProfile(settings.focusProfile);
+    const visibleTools = resolveVisibleTools(settings);
+    const visibleSet = new Set(visibleTools);
+    document.querySelectorAll("#settingsFocusPresetToggle [data-focus-choice]").forEach((btn) => {
+      const on = btn.dataset.focusChoice === activeProfile;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
+    if (focusProfileHint) {
+      focusProfileHint.textContent = t(FOCUS_PRESETS[activeProfile]?.descKey || "focus.profileAllDesc");
+    }
+    document.querySelectorAll("#settingsVisibleToolsGrid [data-vis-tool]").forEach((cb) => {
+      cb.checked = visibleSet.has(cb.dataset.visTool);
+    });
+    const sciFinish = normalizeSciFinish(settings.sciFinish);
+    document.querySelectorAll("#settingsSciFinishToggle [data-sci-finish-choice]").forEach((btn) => {
+      const on = btn.dataset.sciFinishChoice === sciFinish;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
+    const dockMode = normalizeHistoryDockMode(settings.historyDock);
+    document.querySelectorAll("#settingsDockModeToggle [data-dock-choice]").forEach((btn) => {
+      const on = btn.dataset.dockChoice === dockMode;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
+    if (settingsTactileCheckbox) {
+      settingsTactileCheckbox.checked = settings.tactileKeys !== false;
+    }
+
     byId("settingsMiniModeSelect").value = settings.miniDefaultMode || "standard";
     const themePref = settings.theme || getThemePreference() || "terminal";
     document.querySelectorAll("#settingsThemeToggle [data-theme-choice]").forEach((btn) => {
@@ -275,6 +317,73 @@ export function initModals({
     syncSettingsUi();
     return true;
   }
+
+  document.querySelectorAll("#settingsFocusPresetToggle [data-focus-choice]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const choice = normalizeFocusProfile(btn.dataset.focusChoice);
+      const next = structuredClone(getSettings());
+      next.focusProfile = choice;
+      next.visibleTools = [...FOCUS_PRESETS[choice].tools];
+      await updateSettings(next);
+      syncSettingsUi();
+    });
+  });
+
+  document.querySelectorAll("#settingsVisibleToolsGrid [data-vis-tool]").forEach((cb) => {
+    cb.addEventListener("change", async () => {
+      const chosen = [];
+      document.querySelectorAll("#settingsVisibleToolsGrid [data-vis-tool]").forEach((box) => {
+        if (box.checked && ALL_WORKSPACE_TOOLS.includes(box.dataset.visTool)) {
+          chosen.push(box.dataset.visTool);
+        }
+      });
+      if (chosen.length === 0) {
+        cb.checked = true;
+        return;
+      }
+      const next = structuredClone(getSettings());
+      next.visibleTools = chosen;
+      next.focusProfile = detectMatchingProfile(chosen);
+      await updateSettings(next);
+      syncSettingsUi();
+    });
+  });
+
+  document.querySelectorAll("#settingsSciFinishToggle [data-sci-finish-choice]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const next = structuredClone(getSettings());
+      next.sciFinish = normalizeSciFinish(btn.dataset.sciFinishChoice);
+      await updateSettings(next);
+      syncSettingsUi();
+    });
+  });
+
+  document.querySelectorAll("#settingsDockModeToggle [data-dock-choice]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const next = structuredClone(getSettings());
+      next.historyDock = normalizeHistoryDockMode(btn.dataset.dockChoice);
+      await updateSettings(next);
+      syncSettingsUi();
+    });
+  });
+
+  settingsTactileCheckbox?.addEventListener("change", async () => {
+    const next = structuredClone(getSettings());
+    next.tactileKeys = Boolean(settingsTactileCheckbox.checked);
+    await updateSettings(next);
+    syncSettingsUi();
+  });
+
+  resetFocusDefaultsBtn?.addEventListener("click", async () => {
+    const next = structuredClone(getSettings());
+    next.focusProfile = "all";
+    next.visibleTools = [];
+    next.sciFinish = "obsidian";
+    next.historyDock = "auto";
+    next.tactileKeys = true;
+    await updateSettings(next);
+    syncSettingsUi();
+  });
 
   document.querySelectorAll("#settingsThemeToggle [data-theme-choice]").forEach((btn) => {
     btn.addEventListener("click", async () => {

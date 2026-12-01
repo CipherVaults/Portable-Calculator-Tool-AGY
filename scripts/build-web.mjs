@@ -47,6 +47,7 @@ const CSS_ORDER = [
   "styles/components.css",
   "styles/tools.css",
   "styles/scientific.css",
+  "styles/retro-win95.css",
 ];
 
 // Topological ES module order for zero-dependency single-file bundle
@@ -55,6 +56,8 @@ const JS_BUNDLE_ORDER = [
   "src/i18n.js",
   "src/theme.js",
   "src/a11y-prefs.js",
+  "src/icons.js",
+  "src/focus-profiles.js",
   "src/dom.js",
   "src/storage-core.js",
   "src/storage.js",
