@@ -20,7 +20,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_WEB = join(ROOT, "target", "web");
 const OUT_SINGLE = join(ROOT, "target", "web-single", "portable-calculator-tool.html");
 const RAW_I18N_KEY_EXPR =
-  String.raw`/\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units|graph|specimen|plural)\.[a-zA-Z0-9_.]+\b/`;
+  String.raw`/\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units|graph|specimen|plural|palette|a11y)\.[a-zA-Z0-9_.]+\b/`;
 
 export function findLocalBrowser() {
   const candidates =
@@ -665,9 +665,9 @@ async function runBootTests() {
     })()`);
     await page.waitFor(`document.getElementById("tipResult").textContent.includes("Each: 40.00")`);
 
-    // Verify App Footer is visible and contains v1.6.0
+    // Verify App Footer is visible and contains v2.0.0
     const footerText = await page.evaluate(`document.getElementById("appFooter")?.textContent || ""`);
-    assert(footerText.includes("Portable Calculator Tool") && footerText.includes("1.6.0"), `Footer missing expected text: "${footerText}"`);
+    assert(footerText.includes("Portable Calculator Tool") && footerText.includes("2.0.0"), `Footer missing expected text: "${footerText}"`);
 
     // M7: Verify 3 themes (terminal, daylight, retro) + zero-flash localStorage + Specimen route
     await page.evaluate(`document.getElementById("settingsBtn").click()`);
@@ -812,7 +812,7 @@ async function runBootTests() {
             if (cmd === "store_load") return { name: args?.name || "doc", status: "empty", readOnly: false, doc: null };
             if (cmd === "store_save") return { ok: true, doc: args?.json || "{}" };
             if (cmd === "engine_call" && args?.op === "meta.versions") {
-              return JSON.stringify({ ok: "true", result: { api: 1, app: "1.6.0", engines: { dateCore: "1.0.0", percentCore: "2.3.0", calcNum: "1.0.0", calcCore: "1.0.0", unitsCore: "1.0.0", graphCore: "1.0.0" } } });
+              return JSON.stringify({ ok: "true", result: { api: 1, app: "2.0.0", engines: { dateCore: "1.0.0", percentCore: "2.3.0", calcNum: "1.0.0", calcCore: "1.0.0", unitsCore: "1.0.0", graphCore: "1.0.0" } } });
             }
             return JSON.stringify({ ok: "false", error: { code: "stub", field: null, message: "stub" } });
           }

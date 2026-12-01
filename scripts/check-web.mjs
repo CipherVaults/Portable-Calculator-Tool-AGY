@@ -5,7 +5,8 @@
 // 3. Zero @keyframes / CSS animations / element.animate()
 // 4. Role-token CSS lint: zero hex/rgb/rgba/hsl color literals outside web/styles/tokens.css
 // 5. Logical CSS lint: zero physical directional properties in web/styles/*.css
-// 6. WCAG AA (>= 4.5:1) contrast audit on ALL 3 THEMES (Terminal, Daylight, Retro) in tokens.css
+// 6. WCAG AA (>= 4.5:1) contrast audit on ALL 3 THEMES (Terminal, Daylight, Retro) in tokens.css,
+//    plus WCAG AAA (>= 7:1) on every text/control pair of each theme's data-contrast="more" block
 // 7. Strict SHA-256 CSP verification on target/web/index.html & target/web-single/portable-calculator-tool.html
 // 8. Only the two user-activated project links in About may reference external sites.
 import { createHash } from "node:crypto";
@@ -159,7 +160,9 @@ function extractHexTokens(cssBlock) {
 }
 
 let contrastChecked = 0;
+let aaaChecked = 0;
 const themeSummaries = [];
+const aaaSummaries = [];
 {
   const tokensCss = stripCssComments(readFileSync(join(WEB_SRC, "styles", "tokens.css"), "utf8"));
   const themeSelectors = [
@@ -237,6 +240,71 @@ const themeSummaries = [];
       }
     }
     themeSummaries.push(`${theme.name}(min=${minRatio.toFixed(2)}:1)`);
+
+    // WCAG AAA (>= 7:1): the high-contrast block overrides the base theme tokens.
+    const hcRe = new RegExp(':root\\[data-theme="' + theme.name + '"\\]\\[data-contrast="more"\\]\\s*\\{([^}]*)\\}');
+    const hcMatch = tokensCss.match(hcRe);
+    if (!hcMatch) {
+      errors.push(`tokens.css: missing high-contrast block :root[data-theme="${theme.name}"][data-contrast="more"]`);
+      continue;
+    }
+    const hc = new Map([...tokens, ...extractHexTokens(hcMatch[1])]);
+    for (const required of [...fgTokens, ...bgTokens, "--text-on-accent", "--border-strong"]) {
+      if (!extractHexTokens(hcMatch[1]).has(required)) {
+        errors.push(`tokens.css [${theme.name} high contrast]: must override ${required}`);
+      }
+    }
+    let minAaa = Infinity;
+    const aaaPairs = [
+      ...fgTokens.flatMap((fg) => bgTokens.map((bg) => [fg, bg])),
+      ["--text-on-accent", "--accent-gold"],
+      ["--text-on-accent", "--accent-green"],
+    ];
+    for (const [fg, bg] of aaaPairs) {
+      const ratio = contrastRatio(hc.get(fg) || "", hc.get(bg) || "");
+      aaaChecked += 1;
+      if (ratio < minAaa) minAaa = ratio;
+      if (ratio < 7) {
+        errors.push(
+          `tokens.css [${theme.name} high contrast] WCAG AAA FAIL: ${fg} (${hc.get(fg)}) on ${bg} (${hc.get(bg)}) = ${ratio.toFixed(2)}:1 (< 7:1)`
+        );
+      }
+    }
+    // Non-text control boundaries (WCAG 1.4.11) stay >= 3:1 in high contrast.
+    for (const bg of bgTokens) {
+      const ratio = contrastRatio(hc.get("--border-strong") || "", hc.get(bg) || "");
+      aaaChecked += 1;
+      if (ratio < 3) {
+        errors.push(`tokens.css [${theme.name} high contrast]: --border-strong on ${bg} = ${ratio.toFixed(2)}:1 (< 3:1)`);
+      }
+    }
+    aaaSummaries.push(`${theme.name}(min=${minAaa.toFixed(2)}:1)`);
+  }
+
+  // Text scaling steps must exist for every Settings choice.
+  for (const scale of ["115", "130", "150"]) {
+    if (!new RegExp(':root\\[data-scale="' + scale + '"\\]\\s*\\{\\s*font-size:\\s*' + scale + '%').test(tokensCss)) {
+      errors.push(`tokens.css: missing :root[data-scale="${scale}"] { font-size: ${scale}% }`);
+    }
+  }
+}
+
+// Every interactive control has a visible keyboard focus ring.
+{
+  const baseCss = stripCssComments(readFileSync(join(WEB_SRC, "styles", "base.css"), "utf8"));
+  for (const sel of ["button:focus-visible", "input:focus-visible", "select:focus-visible", "a:focus-visible", "textarea:focus-visible",
+    ":root :is(input, select, textarea):focus-visible", ".skip-link:focus"]) {
+    if (!baseCss.includes(sel)) errors.push(`web/styles/base.css: missing focus style "${sel}"`);
+  }
+  const html = readFileSync(join(WEB_SRC, "index.html"), "utf8");
+  if (!/<body>\s*<a class="skip-link" id="skipToMainLink" href="#mainWorkspace"/.test(html)) {
+    errors.push("web/index.html: skip link must be the first focusable element in <body>");
+  }
+  if (!html.includes('<main id="mainWorkspace" tabindex="-1">')) {
+    errors.push("web/index.html: #mainWorkspace must accept programmatic focus (tabindex=-1)");
+  }
+  if (!/id="paletteInput"[^>]*role="combobox"[^>]*aria-controls="paletteList"/.test(html) || !html.includes('id="paletteList" role="listbox"')) {
+    errors.push("web/index.html: Find palette must expose combobox + listbox roles");
   }
 }
 
@@ -339,11 +407,15 @@ if (!existsSync(OUT_SINGLE)) {
 {
   const prepaintSrc = readFileSync(join(WEB_SRC, "src", "prepaint.js"), "utf8");
   const cases = [
-    ["?theme=daylight&lang=AR", "daylight", "ar"],
-    ["?theme=constructor&lang=__proto__", "terminal", "en"],
-    ["?theme=__proto__&lang=constructor", "terminal", "en"],
+    ["?theme=daylight&lang=AR", "daylight", "ar", "100", "normal"],
+    ["?theme=constructor&lang=__proto__", "terminal", "en", "100", "normal"],
+    ["?theme=__proto__&lang=constructor", "terminal", "en", "100", "normal"],
+    ["?scale=150&contrast=more", "terminal", "en", "150", "more"],
+    ["?scale=constructor&contrast=__proto__", "terminal", "en", "100", "normal"],
+    ["?scale=toString&contrast=hasOwnProperty", "terminal", "en", "100", "normal"],
+    ["?scale=999&contrast=MORE", "terminal", "en", "100", "more"],
   ];
-  for (const [search, theme, lang] of cases) {
+  for (const [search, theme, lang, scale, contrast] of cases) {
     const attrs = {};
     const context = vm.createContext({
       URLSearchParams,
@@ -358,8 +430,8 @@ if (!existsSync(OUT_SINGLE)) {
       },
     });
     vm.runInContext(prepaintSrc, context);
-    if (attrs["data-theme"] !== theme || attrs.lang !== lang) {
-      errors.push(`web/src/prepaint.js: ${search} produced ${JSON.stringify(attrs)}, expected theme=${theme} lang=${lang}`);
+    if (attrs["data-theme"] !== theme || attrs.lang !== lang || attrs["data-scale"] !== scale || attrs["data-contrast"] !== contrast) {
+      errors.push(`web/src/prepaint.js: ${search} produced ${JSON.stringify(attrs)}, expected theme=${theme} lang=${lang} scale=${scale} contrast=${contrast}`);
     }
   }
 }
@@ -370,5 +442,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `check-web OK: ${jsFiles.length} JS + ${cssFiles.length} CSS files clean (0 DOM sinks, 0 .style writes, 0 @keyframes, role-token & logical CSS verified, ${contrastChecked} WCAG AA >= 4.5:1 token pairs verified across 3 themes [${themeSummaries.join(", ")}], SHA-256 CSP, own-key pre-paint allowlists, two About links and zero external resources verified on served + single-file outputs).`
+  `check-web OK: ${jsFiles.length} JS + ${cssFiles.length} CSS files clean (0 DOM sinks, 0 .style writes, 0 @keyframes, role-token & logical CSS verified, ${contrastChecked} WCAG AA >= 4.5:1 token pairs verified across 3 themes [${themeSummaries.join(", ")}], ${aaaChecked} WCAG AAA >= 7:1 high-contrast pairs [${aaaSummaries.join(", ")}], focus rings + skip link + palette ARIA, SHA-256 CSP, own-key pre-paint allowlists, two About links and zero external resources verified on served + single-file outputs).`
 );

@@ -276,7 +276,9 @@ public static class PcalcWinCaptureV2 {
     @{ Name = "desktop-exe-graphing.png";   Args = @("--view=graphing", "--no-single-instance") },
     @{ Name = "desktop-exe-daylight.png";   Args = @("--view=graphing", "--theme=daylight", "--no-single-instance") },
     @{ Name = "desktop-exe-retro.png";      Args = @("--view=standard", "--theme=retro", "--no-single-instance") },
-    @{ Name = "desktop-exe-arabic-rtl.png"; Args = @("--view=date", "--lang=ar", "--no-single-instance") }
+    @{ Name = "desktop-exe-arabic-rtl.png"; Args = @("--view=date", "--lang=ar", "--no-single-instance") },
+    @{ Name = "desktop-exe-palette.png";    Args = @("--view=standard", "--no-single-instance") },
+    @{ Name = "desktop-exe-aaa-contrast.png"; Args = @("--view=date", "--contrast=more", "--scale=150", "--no-single-instance") }
   )
 
   $Captured = @()

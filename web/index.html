@@ -20,6 +20,7 @@
   <script type="module" src="./src/main.js"></script>
 </head>
 <body>
+<a class="skip-link" id="skipToMainLink" href="#mainWorkspace" data-i18n="a11y.skipToMain">Skip to calculator</a>
 <div class="app">
   <header class="header">
     <div class="header-row">
@@ -40,6 +41,7 @@
           <button class="tool-tab" id="tabPercentBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-percent" data-i18n="tool.percent">Percentage</button>
         </div>
         <div class="header-actions">
+          <button class="utility-btn palette-trigger-btn" id="paletteBtn" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Find (Ctrl+K)"><span class="palette-trigger-icon" aria-hidden="true">⌕</span><span data-i18n="palette.trigger">find</span><kbd class="palette-trigger-kbd" aria-hidden="true">Ctrl K</kbd></button>
           <button class="utility-btn mini-launch-btn" id="miniPopoutBtn" type="button" title="Open Mini Calculator Pop-Out (Ctrl+Shift+M)" data-i18n="action.mini">Mini ↗</button>
           <button class="utility-btn" id="clearAllBtn" type="button" data-i18n="action.clearAll">clear all</button>
           <button class="utility-btn" id="settingsBtn" type="button" data-i18n="action.settings">settings</button>
@@ -70,7 +72,7 @@
     <div class="rescue-detail" id="rescueDetail"></div>
   </section>
 
-  <main id="mainWorkspace">
+  <main id="mainWorkspace" tabindex="-1">
     <div id="miniLaunchStatus" class="settings-status hidden" role="status" aria-live="polite"></div>
     <div class="store-safety-banner hidden" id="storeSafetyBanner" role="alert"></div>
     <nav class="quick-nav" id="quickNav" aria-label="Jump to calculator"></nav>
@@ -755,7 +757,7 @@
                 </div>
                 <div class="cd-from-box">
                   <span class="cd-from-label" data-i18n="date.countdown.fromLabel">From</span>
-                  <span class="cd-from-clock num-ltr" id="cdFromNowClock" data-i18n="date.countdown.fromNow">Now (live local clock)</span>
+                  <span class="cd-from-clock" id="cdFromNowClock">Now (live local clock)</span>
                 </div>
                 <div class="input-row">
                   <label for="cdTarget" data-i18n="date.countdown.targetDate">Target / Finish date</label>
@@ -1658,7 +1660,7 @@
     </div>
   </main>
 
-  <footer class="app-footer" id="appFooter">Portable Calculator Tool · v1.6.0 · offline · local · Mohamed Sayed · Ahmed Emara · Antigravity</footer>
+  <footer class="app-footer" id="appFooter">Portable Calculator Tool · v2.0.0 · offline · local · Mohamed Sayed · Ahmed Emara · Antigravity</footer>
 </div>
 
 <!-- Two-Store Undo Toast (Restores deleted entry/entries + linked notes) -->
@@ -1681,7 +1683,7 @@
       <img class="about-icon-badge" src="./icons/128x128.png" width="48" height="48" alt="">
       <div>
         <div class="about-app-name" data-i18n="app.title">Portable Calculator Tool</div>
-        <div class="about-version-pill" id="aboutVersionPill">v1.6.0</div>
+        <div class="about-version-pill" id="aboutVersionPill">v2.0.0</div>
       </div>
     </div>
     <div class="about-box">
@@ -1750,6 +1752,25 @@
           <button class="mode-btn" data-theme-choice="system" type="button" aria-pressed="false" data-i18n="modal.settings.themeSystem">System</button>
         </div>
         <p class="settings-hint" data-i18n="modal.settings.themeHint">All 3 themes meet WCAG AA (&gt;= 4.5:1) contrast with zero-flash reload persistence.</p>
+      </div>
+      <div class="settings-field">
+        <span class="settings-label" id="settingsContrastLabel" data-i18n="modal.settings.contrast">Contrast</span>
+        <div class="mode-toggle" id="settingsContrastToggle" role="group" aria-labelledby="settingsContrastLabel">
+          <button class="mode-btn active" data-contrast-choice="system" type="button" aria-pressed="true" data-i18n="modal.settings.contrastSystem">System</button>
+          <button class="mode-btn" data-contrast-choice="normal" type="button" aria-pressed="false" data-i18n="modal.settings.contrastNormal">Standard</button>
+          <button class="mode-btn" data-contrast-choice="more" type="button" aria-pressed="false" data-i18n="modal.settings.contrastMore">High (7:1 AAA)</button>
+        </div>
+        <p class="settings-hint" data-i18n="modal.settings.contrastHint">High contrast raises every text and control color to at least 7:1 (WCAG AAA) in all 3 themes. System follows your device's contrast setting.</p>
+      </div>
+      <div class="settings-field">
+        <span class="settings-label" id="settingsScaleLabel" data-i18n="modal.settings.textSize">Text size</span>
+        <div class="mode-toggle" id="settingsScaleToggle" role="group" aria-labelledby="settingsScaleLabel">
+          <button class="mode-btn active num-ltr" data-scale-choice="100" type="button" aria-pressed="true">100%</button>
+          <button class="mode-btn num-ltr" data-scale-choice="115" type="button" aria-pressed="false">115%</button>
+          <button class="mode-btn num-ltr" data-scale-choice="130" type="button" aria-pressed="false">130%</button>
+          <button class="mode-btn num-ltr" data-scale-choice="150" type="button" aria-pressed="false">150%</button>
+        </div>
+        <p class="settings-hint" data-i18n="modal.settings.textSizeHint">Scales all text and controls on this device. Saved locally and applied before the first paint.</p>
       </div>
       <div class="settings-field">
         <label class="settings-label" for="settingsLangSelect" data-i18n="modal.settings.language">Language</label>
@@ -1958,6 +1979,26 @@
     <ul class="shortcuts-list" id="shortcutsList"></ul>
     <div class="modal-footer">
       <button class="calc-btn" id="closeShortcutsBtn" type="button" data-i18n="action.closeEsc">close [esc]</button>
+    </div>
+  </div>
+</div>
+<!-- ===================================================================== -->
+<!-- FIND PALETTE (CTRL+K / CMD+K) — MODES, CARDS, ACTIONS, HISTORY & NOTES -->
+<!-- ===================================================================== -->
+<div class="modal-backdrop palette-backdrop hidden" id="paletteModal" role="dialog" aria-modal="true" aria-labelledby="paletteTitle">
+  <div class="modal-card palette-card">
+    <div class="modal-header">
+      <div class="modal-title" id="paletteTitle" data-i18n="palette.title">FIND // MODES, ACTIONS &amp; HISTORY</div>
+      <button class="modal-close-x" id="closePaletteXBtn" type="button" aria-label="Close Find palette" data-i18n-aria-label="palette.close">[ × ]</button>
+    </div>
+    <label class="sr-only" for="paletteInput" data-i18n="palette.inputLabel">Find a mode, card, action or history entry</label>
+    <input class="palette-input" id="paletteInput" type="text" role="combobox" aria-expanded="true" aria-controls="paletteList" aria-autocomplete="list" autocomplete="off" spellcheck="false" data-i18n-placeholder="palette.placeholder" placeholder="Type a mode, card, action, or history value…">
+    <ul class="palette-list" id="paletteList" role="listbox" aria-labelledby="paletteTitle"></ul>
+    <div class="sr-only" id="paletteStatus" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div class="palette-footer" aria-hidden="true">
+      <span><kbd class="kbd-pill">↑</kbd> <kbd class="kbd-pill">↓</kbd> <span data-i18n="palette.hintMove">move</span></span>
+      <span><kbd class="kbd-pill">Enter</kbd> <span data-i18n="palette.hintOpen">open</span></span>
+      <span><kbd class="kbd-pill">Esc</kbd> <span data-i18n="palette.hintClose">close</span></span>
     </div>
   </div>
 </div>

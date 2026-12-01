@@ -39,9 +39,52 @@ select {
 button:focus-visible,
 select:focus-visible,
 a:focus-visible,
-input:focus-visible {
-  outline: 2px solid var(--accent-green);
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+canvas:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: 2px;
+}
+
+/* Text fields keep their accent border on focus and also get the keyboard ring.
+ * (0,3,0) specificity outranks the per-field `.x:focus { outline: none }` rules. */
+:root :is(input, select, textarea):focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: 1px;
+}
+
+:root[data-contrast="more"] :is(button, a, input, select, textarea, summary, canvas, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+/* Skip link: first Tab stop, hidden until focused */
+.skip-link {
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  inset-block-start: -20rem;
+  z-index: 1000;
+  background: var(--accent-gold);
+  color: var(--text-on-accent);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  padding-block: 0.5rem;
+  padding-inline: 0.85rem;
+  text-decoration: none;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  inset-block-start: 0.6rem;
+  outline: var(--focus-ring-width) solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+#mainWorkspace:focus {
+  outline: none;
 }
 
 .hidden {

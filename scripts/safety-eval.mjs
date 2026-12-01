@@ -235,7 +235,7 @@ async function runDeterministicSafetyChecks() {
   assert(importOk.ok === true && importOk.counts.history === 1 && importOk.counts.notes === 2, "Valid bundle must pass atomic validation");
 
   const richRow = casioEntry("casio-export");
-  const richBundle = buildExportBundle({ appVersion: "1.6.0", historyEntries: [richRow] });
+  const richBundle = buildExportBundle({ appVersion: "2.0.0", historyEntries: [richRow] });
   const reimported = await validateImportBundle(JSON.stringify(richBundle), wasmCall);
   assert(reimported.ok && isDeepStrictEqual(reimported.bundle.historyEntries[0].casioState, richRow.casioState),
     "Validated JSON export/import must preserve every Casio snapshot field");
@@ -402,7 +402,7 @@ async function runBrowserSafetyAndPerf() {
     await peer.waitFor(`document.documentElement.dataset.engineReady === "true"`);
     const imports = [perfPage, peer].map((page, writer) => {
       const rows = Array.from({ length: 100 }, (_, i) => casioEntry("casio-" + writer + "-" + i));
-      const data = JSON.stringify(buildExportBundle({ appVersion: "1.6.0", historyEntries: rows }));
+      const data = JSON.stringify(buildExportBundle({ appVersion: "2.0.0", historyEntries: rows }));
       return page.evaluate(`(() => {
         const transfer = new DataTransfer();
         transfer.items.add(new File([${JSON.stringify(data)}], "calculations.json", { type: "application/json" }));

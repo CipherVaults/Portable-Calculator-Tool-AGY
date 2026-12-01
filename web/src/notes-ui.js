@@ -5,7 +5,7 @@
  */
 
 import { engineCall } from "./engine.js";
-import { byId, clearFieldError, el, setFieldError } from "./dom.js";
+import { byId, clearFieldError, el, setFieldError, trapTabKey } from "./dom.js";
 import { t } from "./i18n.js";
 import {
   CURRENT_SCHEMA_VERSION,
@@ -225,6 +225,7 @@ export function initNoteModal() {
 
   closeXBtn.addEventListener("click", closeModal);
   cancelBtn.addEventListener("click", closeModal);
+  modal.addEventListener("keydown", (ev) => trapTabKey(modal.querySelector(".modal-card") || modal, ev));
   modal.addEventListener("click", (ev) => {
     if (ev.target === modal) closeModal();
   });

@@ -1490,6 +1490,13 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
   renderTraceReadout();
 
   return {
+    getPresets: () => PRESETS.map((p) => ({ id: p.id, label: p.label })),
+    applyPresetById(id) {
+      const preset = PRESETS.find((p) => p.id === id);
+      if (!preset) return false;
+      applyPreset(preset);
+      return true;
+    },
     moveCursor(direction) {
       canvas.focus();
       if (direction === "OK") { runSample(); return; }

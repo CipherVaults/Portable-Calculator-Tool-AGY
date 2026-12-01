@@ -45,6 +45,42 @@ export function el(tag, opts = {}, children = []) {
   return node;
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Visible keyboard-focusable descendants, in DOM order. */
+export function focusableWithin(container) {
+  if (!container) return [];
+  return [...container.querySelectorAll(FOCUSABLE_SELECTOR)].filter(
+    (node) => node.getClientRects().length > 0 && !node.closest(".hidden, [inert]")
+  );
+}
+
+/** Keydown handler body for a modal: keeps Tab / Shift+Tab inside `container`. */
+export function trapTabKey(container, ev) {
+  if (ev.key !== "Tab" || ev.ctrlKey || ev.altKey || ev.metaKey) return false;
+  const items = focusableWithin(container);
+  if (items.length === 0) {
+    ev.preventDefault();
+    return true;
+  }
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  const inside = container.contains(active);
+  if (ev.shiftKey && (!inside || active === first)) {
+    ev.preventDefault();
+    last.focus();
+    return true;
+  }
+  if (!ev.shiftKey && (!inside || active === last)) {
+    ev.preventDefault();
+    first.focus();
+    return true;
+  }
+  return false;
+}
+
 export function clear(node) {
   if (node) node.replaceChildren();
 }

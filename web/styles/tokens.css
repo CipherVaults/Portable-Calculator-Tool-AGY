@@ -1,7 +1,8 @@
 /* Portable Calculator Tool — Role-Based Design Tokens (3 Complete WCAG AA Themes)
  * Themes: Terminal (default obsidian dark) · Daylight (warm archival paper) · Retro (Win95/98 + XP-nod)
  * All raw color values live exclusively in this file.
- * Every foreground/background pair meets WCAG AA (>= 4.5:1) across all 3 themes.
+ * Every foreground/background pair meets WCAG AA (>= 4.5:1) across all 3 themes, and
+ * WCAG AAA (>= 7:1) in each theme's data-contrast="more" high-contrast block.
  */
 
 :root,
@@ -101,6 +102,10 @@
 
   /* Deterministic micro-transitions (zero @keyframes) */
   --transition: 0.1s ease;
+
+  /* Keyboard focus ring (thickened in data-contrast="more") */
+  --focus-ring-width: 2px;
+  --focus-ring-color: var(--accent-green);
 }
 
 /* ========================================================================= */
@@ -257,6 +262,194 @@
   --font-ui: 'Tahoma', 'Segoe UI', 'MS Sans Serif', system-ui, sans-serif;
   --font-mono: 'Consolas', 'Cascadia Mono', 'Lucida Console', ui-monospace, monospace;
 }
+
+/* ========================================================================= */
+/* HIGH CONTRAST (WCAG AAA >= 7:1) — data-contrast="more"                    */
+/* Set by the Settings toggle, --contrast=more, ?contrast=more, or resolved  */
+/* from prefers-contrast: more when the contrast preference is "system".     */
+/* Each block overrides colors only; typography, spacing and bevels inherit. */
+/* ========================================================================= */
+:root[data-theme="terminal"][data-contrast="more"] {
+  --bg-canvas: #000000;
+  --bg-surface: #0B0C10;
+  --bg-surface-hover: #14161E;
+  --bg-well: #000000;
+  --bg-weekend: #08090D;
+  --bg-key: #14161F;
+  --bg-key-hover: #1E2230;
+  --bg-key-op: #0E1017;
+  --bg-backdrop: rgba(0, 0, 0, 0.88);
+
+  --text-primary: #FFFFFF;
+  --text-body: #F5F7FA;
+  --text-secondary: #E6EBF5;
+  --text-label: #D6DEEC;
+  --text-muted: #C8D1E2;
+  --text-subtle: #BCC6DA;
+  --text-on-accent: #000000;
+
+  --accent-gold: #FFC53D;
+  --accent-green: #A8E6B0;
+  --accent-gold-tint: rgba(255, 197, 61, 0.12);
+  --accent-gold-tint-strong: rgba(255, 197, 61, 0.2);
+  --accent-gold-border: rgba(255, 197, 61, 0.7);
+  --accent-green-tint: rgba(168, 230, 176, 0.12);
+  --accent-green-tint-soft: rgba(168, 230, 176, 0.07);
+  --accent-green-border: rgba(168, 230, 176, 0.7);
+  --accent-danger: #FF9E9E;
+  --accent-danger-tint: rgba(255, 158, 158, 0.12);
+
+  --mark-star: #FFC53D;
+  --mark-milestone: #8FD8FF;
+  --mark-deadline: #FFA59E;
+  --mark-event: #A8E6B0;
+  --mark-work: #D9C2FF;
+  --mark-personal: #FFC98A;
+  --mark-urgent: #FFA3B3;
+  --mark-general: #D0D9EA;
+
+  --graph-curve-1: #FFC53D;
+  --graph-curve-2: #8FD8FF;
+  --graph-curve-3: #A8E6B0;
+  --graph-curve-4: #D9C2FF;
+  --graph-curve-5: #FFA3B3;
+  --graph-curve-6: #FFC98A;
+  --graph-grid-minor: #15181F;
+  --graph-grid-major: #2C3240;
+  --graph-axis: #A9B4CA;
+  --graph-crosshair: #E6EBF5;
+
+  --border-subtle: #2A2F3D;
+  --border-default: #4A5163;
+  --border-input: #6A7388;
+  --border-strong: #8A93A8;
+}
+
+:root[data-theme="daylight"][data-contrast="more"] {
+  --bg-canvas: #FBF8F1;
+  --bg-surface: #FFFFFF;
+  --bg-surface-hover: #F1ECE1;
+  --bg-well: #FFFFFF;
+  --bg-weekend: #F3EEE2;
+  --bg-key: #F6F2EA;
+  --bg-key-hover: #E9E2D3;
+  --bg-key-op: #ECE6D9;
+  --bg-backdrop: rgba(0, 0, 0, 0.6);
+
+  --text-primary: #000000;
+  --text-body: #0D0C0A;
+  --text-secondary: #1A1915;
+  --text-label: #24221D;
+  --text-muted: #2E2B25;
+  --text-subtle: #35322B;
+  --text-on-accent: #FFFFFF;
+
+  --accent-gold: #5C3D00;
+  --accent-green: #0B4524;
+  --accent-gold-tint: rgba(92, 61, 0, 0.1);
+  --accent-gold-tint-strong: rgba(92, 61, 0, 0.16);
+  --accent-gold-border: rgba(92, 61, 0, 0.75);
+  --accent-green-tint: rgba(11, 69, 36, 0.1);
+  --accent-green-tint-soft: rgba(11, 69, 36, 0.06);
+  --accent-green-border: rgba(11, 69, 36, 0.75);
+  --accent-danger: #7A0F0F;
+  --accent-danger-tint: rgba(122, 15, 15, 0.08);
+
+  --mark-star: #5C3D00;
+  --mark-milestone: #073F5E;
+  --mark-deadline: #7A0F0F;
+  --mark-event: #0B4524;
+  --mark-work: #3F1F75;
+  --mark-personal: #6B2F00;
+  --mark-urgent: #7A0F33;
+  --mark-general: #2B323D;
+
+  --graph-curve-1: #5C3D00;
+  --graph-curve-2: #073F5E;
+  --graph-curve-3: #0B4524;
+  --graph-curve-4: #3F1F75;
+  --graph-curve-5: #7A0F33;
+  --graph-curve-6: #6B2F00;
+  --graph-grid-minor: #E8E2D4;
+  --graph-grid-major: #BDB4A0;
+  --graph-axis: #35322B;
+  --graph-crosshair: #000000;
+
+  --border-subtle: #C9C1AF;
+  --border-default: #8F8672;
+  --border-input: #6E6655;
+  --border-strong: #4A4436;
+}
+
+:root[data-theme="retro"][data-contrast="more"] {
+  --bg-canvas: #D4D0C8;
+  --bg-surface: #E4E1DA;
+  --bg-surface-hover: #ECEAE4;
+  --bg-well: #FFFFFF;
+  --bg-weekend: #D9D5CD;
+  --bg-key: #E4E1DA;
+  --bg-key-hover: #F0EEE9;
+  --bg-key-op: #D9D5CD;
+  --bg-backdrop: rgba(0, 0, 0, 0.5);
+
+  --text-primary: #000000;
+  --text-body: #000000;
+  --text-secondary: #0A0A0A;
+  --text-label: #101010;
+  --text-muted: #161616;
+  --text-subtle: #1C1C1C;
+  --text-on-accent: #FFFFFF;
+
+  --accent-gold: #0A246A;
+  --accent-green: #00401F;
+  --accent-gold-tint: rgba(10, 36, 106, 0.12);
+  --accent-gold-tint-strong: rgba(10, 36, 106, 0.2);
+  --accent-gold-border: rgba(10, 36, 106, 0.8);
+  --accent-green-tint: rgba(0, 64, 31, 0.12);
+  --accent-green-tint-soft: rgba(0, 64, 31, 0.07);
+  --accent-green-border: rgba(0, 64, 31, 0.8);
+  --accent-danger: #6B0000;
+  --accent-danger-tint: rgba(107, 0, 0, 0.1);
+
+  --mark-star: #0A246A;
+  --mark-milestone: #003A5C;
+  --mark-deadline: #6B0000;
+  --mark-event: #00401F;
+  --mark-work: #3D006B;
+  --mark-personal: #5A2800;
+  --mark-urgent: #6B0033;
+  --mark-general: #262626;
+
+  --graph-curve-1: #0A246A;
+  --graph-curve-2: #003A5C;
+  --graph-curve-3: #00401F;
+  --graph-curve-4: #3D006B;
+  --graph-curve-5: #6B0033;
+  --graph-curve-6: #5A2800;
+  --graph-grid-minor: #E8E8E8;
+  --graph-grid-major: #A8A8A8;
+  --graph-axis: #1C1C1C;
+  --graph-crosshair: #000080;
+
+  --border-subtle: #808080;
+  --border-default: #5A5A5A;
+  --border-input: #3D5A80;
+  --border-strong: #202020;
+}
+
+/* High-contrast focus ring: thicker, offset and theme-accented */
+:root[data-contrast="more"] {
+  --focus-ring-width: 3px;
+  --focus-ring-color: var(--accent-gold);
+}
+
+/* ========================================================================= */
+/* TEXT SCALING 100% / 115% / 130% / 150% — data-scale on <html>             */
+/* All type and rem-based spacing scale from the root font size.             */
+/* ========================================================================= */
+:root[data-scale="115"] { font-size: 115%; }
+:root[data-scale="130"] { font-size: 130%; }
+:root[data-scale="150"] { font-size: 150%; }
 
 /* Native Arabic RTL font shaping while keeping .num-ltr / .math-ltr strictly monospace */
 :root[dir="rtl"] {

@@ -11,6 +11,7 @@ import { engineCall, getEngineMeta, getEngineMode, initEngine } from "./engine.j
 import { byId, copyToClipboard, downloadTextFile, el } from "./dom.js";
 import { focusWebMain, openWebMini, registerWebMini } from "./mini-windows.js";
 import {
+  LOCALE_META,
   applyI18nToDom,
   formatLocalTimeHHMM,
   loadI18n,
@@ -63,11 +64,20 @@ import { initGraphingTool } from "./tools/graphing.js";
 import { initDateTool } from "./tools/date.js";
 import { initPercentTool } from "./tools/percent.js";
 import { initModals } from "./modals.js";
+import {
+  applyContrastPref,
+  applyTextScale,
+  getA11yPrefs,
+  initA11yPrefs,
+  normalizeContrastPref,
+  normalizeTextScale,
+} from "./a11y-prefs.js";
+import { initFindPalette, paletteFold } from "./palette.js";
 
 const AUTO_SAVE_DEBOUNCE_MS = 800;
 const HISTORY_PAGE_SIZE = 60;
 const RAW_I18N_KEY_RE =
-  /\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units|graph|specimen|plural)\.[a-zA-Z0-9_.]+\b/;
+  /\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units|graph|specimen|plural|palette|a11y)\.[a-zA-Z0-9_.]+\b/;
 
 const STANDARD_NAV = [
   { href: "#card-standard", key: "nav.standard", calc: "standard", dot: "" },
@@ -182,6 +192,8 @@ async function detectLaunchContext() {
   let lang = normalizeLocale(params.get("lang"));
   const rawDigits = (params.get("digits") || "").trim().toLowerCase();
   const digits = rawDigits === "arabic-indic" || rawDigits === "latin" ? rawDigits : null;
+  let scale = normalizeTextScale(params.get("scale"));
+  let contrast = normalizeContrastPref(params.get("contrast"));
   const specimen =
     params.get("specimen") === "1" ||
     params.get("specimen") === "true" ||
@@ -205,6 +217,8 @@ async function detectLaunchContext() {
           const parsedLang = normalizeLocale(cfg.lang);
           if (parsedLang) lang = parsedLang;
         }
+        if (!scale && typeof cfg.scale === "string") scale = normalizeTextScale(cfg.scale);
+        if (!contrast && typeof cfg.contrast === "string") contrast = normalizeContrastPref(cfg.contrast);
         if (typeof cfg.alwaysOnTop === "boolean") {
           alwaysOnTop = cfg.alwaysOnTop;
         }
@@ -213,7 +227,7 @@ async function detectLaunchContext() {
       // ignore if command unavailable
     }
   }
-  return { mini, view, theme, lang, digits, specimen, alwaysOnTop };
+  return { mini, view, theme, lang, digits, scale, contrast, specimen, alwaysOnTop };
 }
 
 async function runTauriSmokeTestIfRequested() {
@@ -306,6 +320,7 @@ function registerServiceWorkerIfServed() {
 async function boot() {
   const launch = await detectLaunchContext();
   initThemeSystem(launch.theme || null, { persistLocal: !launch.theme });
+  initA11yPrefs({ scale: launch.scale, contrast: launch.contrast });
   await loadI18n(launch.lang || null, launch.digits || null, { persistLocal: false });
   applyI18nToDom(document);
   document.title = t("app.pageTitle");
@@ -747,6 +762,66 @@ async function boot() {
 
   let visibleHistoryRows = new Map();
   let matchingHistoryEntries = [];
+  function canRestoreHistoryEntry(entry) {
+    return !isMiniMode || ["standard", "scientific", "graphing"].includes(entry.tool);
+  }
+
+  function focusRestoredCard(card) {
+    card.classList.remove("card-collapsed");
+    card.scrollIntoView({ block: "nearest" });
+    const editor = Array.from(card.querySelectorAll("input:not([disabled]), textarea:not([disabled]), select:not([disabled])"))
+      .find((field) => field.getClientRects().length > 0);
+    if (!editor) card.tabIndex = -1;
+    (editor || card).focus({ preventScroll: true });
+    card.classList.add("card-restored");
+    window.setTimeout(() => card.classList.remove("card-restored"), 900);
+  }
+
+  // Shared by the History row "restore" button and the Find palette.
+  async function restoreHistoryEntry(entry) {
+    if (!canRestoreHistoryEntry(entry)) return null;
+    if (entry.tool !== activeTool) {
+      setActiveTool(entry.tool, true);
+    }
+    const cardKey = entry.tool + ":" + entry.calculator;
+    pendingParentByCard.set(cardKey, entry);
+    let cardId = null;
+    if (entry.tool === "date") cardId = await dateTool.restoreEntry(entry);
+    else if (entry.tool === "percent") cardId = await percentTool.restoreEntry(entry);
+    else if (entry.tool === "standard") cardId = await standardTool.restoreEntry(entry);
+    else if (entry.tool === "scientific") cardId = await scientificTool.restoreEntry(entry);
+    else if (entry.tool === "programmer") cardId = await programmerTool.restoreEntry(entry);
+    else if (entry.tool === "units") cardId = await unitsTool.restoreEntry(entry);
+    else if (entry.tool === "graphing") cardId = await graphingTool.restoreEntry(entry);
+    if (cardId) {
+      setCardLineageIndicator(cardId, entry);
+      const card = byId(cardId);
+      if (card) focusRestoredCard(card);
+    }
+    return cardId;
+  }
+
+  // Bring a History row into view and flash it (used after a palette restore).
+  function highlightHistoryRow(entryId) {
+    const row = historyList?.querySelector('[data-entry-id="' + CSS.escape(String(entryId)) + '"]');
+    if (!row) return false;
+    row.classList.add("is-highlighted");
+    window.setTimeout(() => row.classList.remove("is-highlighted"), 1600);
+    return true;
+  }
+
+  function historyHaystack(entry) {
+    return (
+      (entry.expression || "").toLowerCase() +
+      " " +
+      (entry.result || "").toLowerCase() +
+      " " +
+      historyLabel(entry).toLowerCase() +
+      " " +
+      (entry.note?.headline || "").toLowerCase()
+    );
+  }
+
   function renderHistory(reuseRows = false) {
     const rawModeFilter = historyModeFilter?.value || "current";
     const modeFilter = rawModeFilter === "current" ? activeTool : rawModeFilter;
@@ -768,17 +843,7 @@ async function boot() {
         if (e.tool !== modeFilter && !(e.tool === "graphing" && modeFilter === "scientific")) continue;
       }
       if (calcFilter !== "all" && e.calculator !== calcFilter) continue;
-      if (query) {
-        const hay =
-          (e.expression || "").toLowerCase() +
-          " " +
-          (e.result || "").toLowerCase() +
-          " " +
-          historyLabel(e).toLowerCase() +
-          " " +
-          (e.note?.headline || "").toLowerCase();
-        if (!hay.includes(query)) continue;
-      }
+      if (query && !historyHaystack(e).includes(query)) continue;
       matched.push(e);
     }
 
@@ -859,36 +924,8 @@ async function boot() {
           title: t("action.editRerun"),
         },
       });
-      restoreBtn.disabled = isMiniMode && !["standard", "scientific", "graphing"].includes(entry.tool);
-      restoreBtn.addEventListener("click", async () => {
-        if (entry.tool !== activeTool) {
-          setActiveTool(entry.tool, true);
-        }
-        const cardKey = entry.tool + ":" + entry.calculator;
-        pendingParentByCard.set(cardKey, entry);
-        let cardId = null;
-        if (entry.tool === "date") cardId = await dateTool.restoreEntry(entry);
-        else if (entry.tool === "percent") cardId = await percentTool.restoreEntry(entry);
-        else if (entry.tool === "standard") cardId = await standardTool.restoreEntry(entry);
-        else if (entry.tool === "scientific") cardId = await scientificTool.restoreEntry(entry);
-        else if (entry.tool === "programmer") cardId = await programmerTool.restoreEntry(entry);
-        else if (entry.tool === "units") cardId = await unitsTool.restoreEntry(entry);
-        else if (entry.tool === "graphing") cardId = await graphingTool.restoreEntry(entry);
-        if (cardId) {
-          setCardLineageIndicator(cardId, entry);
-          const card = byId(cardId);
-          if (card) {
-            card.classList.remove("card-collapsed");
-            card.scrollIntoView({ block: "nearest" });
-            const editor = Array.from(card.querySelectorAll("input:not([disabled]), textarea:not([disabled]), select:not([disabled])"))
-              .find((field) => field.getClientRects().length > 0);
-            if (!editor) card.tabIndex = -1;
-            (editor || card).focus({ preventScroll: true });
-            card.classList.add("card-restored");
-            window.setTimeout(() => card.classList.remove("card-restored"), 900);
-          }
-        }
-      });
+      restoreBtn.disabled = !canRestoreHistoryEntry(entry);
+      restoreBtn.addEventListener("click", () => restoreHistoryEntry(entry));
 
       const noteBtn = el("button", {
         type: "button",
@@ -1191,7 +1228,7 @@ async function boot() {
   async function handleExportJson() {
     const notesMap = await loadAllNotesMap();
     const bundle = buildExportBundle({
-      appVersion: meta?.app || "1.6.0",
+      appVersion: meta?.app || "2.0.0",
       settings,
       countdowns: countdownsDoc,
       historyEntries,
@@ -1595,19 +1632,20 @@ async function boot() {
   }
 
   // Mini Pop-Out Launcher (Tauri native window OR Web popup window)
-  async function launchMiniPopout(newWindow = false) {
+  async function launchMiniPopout(newWindow = false, modeOverride = null) {
     const theme = document.documentElement.dataset.themePref;
     const lang = document.documentElement.lang;
+    const view = modeOverride === "scientific" || modeOverride === "standard" ? modeOverride : null;
     syncChannel?.postMessage({ type: "mini_preferences", theme, lang });
     const invoke = window.__TAURI__?.core?.invoke;
     byId("miniLaunchStatus").classList.add("hidden");
     try {
       if (typeof invoke === "function") {
-        await invoke(newWindow ? "open_new_mini_window" : "open_mini_window", { theme, lang });
+        await invoke(newWindow ? "open_new_mini_window" : "open_mini_window", { theme, lang, view });
       } else {
         let mode = settings.miniDefaultMode;
         try { mode = localStorage.getItem("pcalc:mini-default") || mode; } catch { /* IDB preference remains available */ }
-        await openWebMini({ newWindow, theme, lang, mode: mode === "scientific" ? "scientific" : "standard" });
+        await openWebMini({ newWindow, theme, lang, mode: (view || mode) === "scientific" ? "scientific" : "standard" });
       }
     } catch (error) {
       showMiniLaunchStatus(error);
@@ -1716,6 +1754,32 @@ async function boot() {
     refreshLocalizedUi();
   }
 
+  function handleSelectScale(nextScale) {
+    applyTextScale(nextScale, { persistLocal: true });
+  }
+
+  function handleSelectContrast(nextContrast) {
+    applyContrastPref(nextContrast, { persistLocal: true });
+  }
+
+  // Other windows (Main, Minis) pick up text size / contrast changes from shared localStorage.
+  window.addEventListener("storage", (ev) => {
+    if (ev.key === "pcalc:v1:scale") applyTextScale(ev.newValue, { persistLocal: false });
+    else if (ev.key === "pcalc:v1:contrast") applyContrastPref(ev.newValue, { persistLocal: false });
+  });
+  if (window.__TAURI__ && isMiniMode) {
+    window.addEventListener("focus", () => {
+      try {
+        const savedScale = normalizeTextScale(localStorage.getItem("pcalc:v1:scale"));
+        const savedContrast = normalizeContrastPref(localStorage.getItem("pcalc:v1:contrast"));
+        if (savedScale && !launch.scale) applyTextScale(savedScale, { persistLocal: false });
+        if (savedContrast && !launch.contrast) applyContrastPref(savedContrast, { persistLocal: false });
+      } catch {
+        // storage may be disabled
+      }
+    });
+  }
+
   function openSpecimenView() {
     if (isMiniMode) return;
     specimenOpen = true;
@@ -1801,6 +1865,8 @@ async function boot() {
     onSelectTheme: handleSelectTheme,
     onSelectLocale: handleSelectLocale,
     onSelectDigits: handleSelectDigits,
+    onSelectContrast: handleSelectContrast,
+    onSelectScale: handleSelectScale,
     onOpenSpecimen: openSpecimenView,
   });
 
@@ -1818,6 +1884,26 @@ async function boot() {
     });
   }
   const isKeypadActive = () => activeTool === "standard" || activeTool === "programmer";
+  let findPalette = null;
+  shortcuts.register({
+    id: "find-palette",
+    chords: "mod+k",
+    displayKeys: ["Ctrl+K", "⌘K"],
+    labelKey: "shortcut.openPalette",
+    category: "general",
+    allowInInput: true,
+    handler: () => {
+      if (!findPalette) return false;
+      if (findPalette.isOpen()) {
+        findPalette.close();
+        return true;
+      }
+      noteModal.closeIfOpen();
+      modals.closeAnyModal();
+      findPalette.open();
+      return true;
+    },
+  });
   shortcuts.register({
     id: "shortcuts-help",
     chords: ["?", "f1"],
@@ -1905,6 +1991,7 @@ async function boot() {
     category: "general",
     allowInInput: true,
     handler: () => {
+      if (findPalette?.closeIfOpen()) return true;
       if (noteModal.closeIfOpen()) return true;
       if (modals.closeAnyModal()) return true;
       const menus = document.querySelectorAll(".card-move-menu");
@@ -2030,6 +2117,228 @@ async function boot() {
     recordHistory,
     scheduleAutoSave,
     surface: isMiniMode ? "mini" : "main",
+  });
+
+  // ---------------------------------------------------------------------
+  // Find palette (Ctrl+K / Cmd+K): modes, sub-modes, cards, actions, History & Notes
+  // ---------------------------------------------------------------------
+  const MODE_TABS = {
+    standard: ["tabStandardBtn", "miniTabStandardBtn", "tool.standard", "1"],
+    scientific: ["tabScientificBtn", "miniTabScientificBtn", "tool.scientific", "2"],
+    programmer: ["tabProgrammerBtn", null, "tool.programmer", "3"],
+    units: ["tabUnitsBtn", null, "tool.units", "4"],
+    date: ["tabDateBtn", null, "tool.date", "5"],
+    percent: ["tabPercentBtn", null, "tool.percent", "6"],
+  };
+  const CASIO_SUBMODES = ["run", "graph", "table", "equation", "matrix", "stat"];
+  const CASIO_SUBMODE_KEYS = {
+    run: "sci.run", graph: "sci.graph", table: "sci.table", equation: "sci.equation", matrix: "sci.matrix", stat: "sci.stat",
+  };
+
+  function switchModeFromPalette(mode) {
+    specimenOpen = false;
+    setActiveTool(mode, !isMiniMode);
+    const [mainTab, miniTab] = MODE_TABS[mode] || [];
+    byId(isMiniMode ? miniTab : mainTab)?.focus();
+  }
+
+  function revealCard(tool, calc) {
+    specimenOpen = false;
+    setActiveTool(tool);
+    const card = byId("card-" + calc);
+    if (!card) return;
+    if (card.classList.contains("card-collapsed")) {
+      card.classList.remove("card-collapsed");
+      const btn = card.querySelector(".collapse-btn");
+      if (btn) {
+        btn.setAttribute("aria-expanded", "true");
+        btn.textContent = t("action.collapse");
+      }
+      saveCardLayout(tool);
+    }
+    focusRestoredCard(card);
+  }
+
+  function buildPaletteItems() {
+    const items = [];
+    const full = !isMiniMode;
+    const gMode = t("palette.groupModes");
+    const gSci = t("tool.scientific");
+    const gGraph = t("palette.groupGraphPresets");
+    const gUnits = t("tool.units");
+    const gDate = t("tool.date");
+    const gPct = t("tool.percent");
+    const gAct = t("palette.groupActions");
+
+    for (const [mode, [, , key, digit]] of Object.entries(MODE_TABS)) {
+      if (!full && mode !== "standard" && mode !== "scientific") continue;
+      items.push({
+        id: "mode-" + mode, kind: "mode", group: gMode, label: t(key), keywords: [mode, "mode"],
+        shortcut: "Alt+" + digit, run: () => switchModeFromPalette(mode),
+      });
+    }
+    CASIO_SUBMODES.forEach((sub, i) => {
+      items.push({
+        id: "casio-" + sub, kind: "mode", group: gSci, label: "F" + (i + 1) + " · " + t(CASIO_SUBMODE_KEYS[sub]),
+        hint: "Casio fx-CG100", keywords: ["casio", "f" + (i + 1), sub], shortcut: "Alt+F" + (i + 1),
+        run: () => {
+          switchModeFromPalette("scientific");
+          scientificTool.setMode(sub);
+          byId("sciSoft" + (i + 1))?.focus();
+        },
+      });
+    });
+    for (const preset of graphingTool.getPresets()) {
+      items.push({
+        id: "graph-" + preset.id, kind: "mode", group: gGraph, label: preset.label, ltr: true,
+        keywords: ["graph", "plot", "preset", preset.id],
+        run: () => {
+          switchModeFromPalette("scientific");
+          scientificTool.setMode("graph");
+          graphingTool.applyPresetById(preset.id);
+          byId("sciSoft2")?.focus();
+        },
+      });
+    }
+    if (full) {
+      for (const item of UNITS_NAV) {
+        if (item.calc === "history") continue;
+        items.push({
+          id: "units-" + item.calc, kind: "card", group: gUnits, label: t("units.cat." + item.calc),
+          keywords: ["unit", "convert", item.calc],
+          run: async () => {
+            switchModeFromPalette("units");
+            await unitsTool.selectCategory(item.calc);
+            byId("unitsCatPills")?.querySelector('[data-unit-cat="' + item.calc + '"]')?.focus();
+          },
+        });
+      }
+      for (const [tool, defs, group] of [["date", DATE_NAV, gDate], ["percent", PERCENT_NAV, gPct]]) {
+        for (const item of defs) {
+          if (item.calc === "history") continue;
+          items.push({
+            id: tool + "-" + item.calc, kind: "card", group, label: t(item.key), keywords: [tool, item.calc, "card"],
+            run: () => revealCard(tool, item.calc),
+          });
+        }
+      }
+    }
+
+    items.push(
+      {
+        id: "action-mini-basic", kind: "action", group: gAct, label: t("palette.actionMiniBasic"),
+        keywords: ["mini", "pop-out", "basic", "window"], run: () => launchMiniPopout(true, "standard"),
+      },
+      {
+        id: "action-mini-casio", kind: "action", group: gAct, label: t("palette.actionMiniCasio"),
+        keywords: ["mini", "pop-out", "casio", "advanced", "window"], run: () => launchMiniPopout(true, "scientific"),
+      }
+    );
+    for (const [theme, key] of [
+      ["terminal", "modal.settings.themeTerminal"], ["daylight", "modal.settings.themeDaylight"],
+      ["retro", "modal.settings.themeRetro"], ["system", "modal.settings.themeSystem"],
+    ]) {
+      items.push({
+        id: "theme-" + theme, kind: "action", group: gAct, label: t("palette.actionTheme", { name: t(key) }),
+        keywords: ["theme", theme],
+        run: async () => {
+          await handleSelectTheme(theme);
+          modals.syncSettingsUi();
+        },
+      });
+    }
+    const highOn = getA11yPrefs().contrast === "more";
+    items.push({
+      id: "action-contrast", kind: "action", group: gAct, label: t("palette.actionContrast"),
+      hint: highOn ? t("palette.stateOn") : t("palette.stateOff"), keywords: ["contrast", "aaa", "high", "accessibility"],
+      run: () => {
+        handleSelectContrast(highOn ? "normal" : "more");
+        modals.syncSettingsUi();
+      },
+    });
+    for (const size of ["100", "115", "130", "150"]) {
+      items.push({
+        id: "scale-" + size, kind: "action", group: gAct, label: t("palette.actionTextSize", { size: size + "%" }),
+        keywords: ["text", "size", "zoom", "scale", size],
+        run: () => {
+          handleSelectScale(size);
+          modals.syncSettingsUi();
+        },
+      });
+    }
+    for (const loc of LOCALE_META) {
+      items.push({
+        id: "lang-" + loc.code, kind: "action", group: gAct, label: t("palette.actionLanguage", { name: loc.nativeName }),
+        keywords: ["language", "lang", loc.code], run: () => handleSelectLocale(loc.code),
+      });
+    }
+    items.push(
+      {
+        id: "action-settings", kind: "action", group: gAct, label: t("palette.actionSettings"),
+        keywords: ["settings", "preferences"], shortcut: "Alt+S", run: () => modals.openSettings(),
+      },
+      {
+        id: "action-shortcuts", kind: "action", group: gAct, label: t("palette.actionShortcuts"),
+        keywords: ["keyboard", "shortcuts", "help"], shortcut: "F1", run: () => modals.openShortcuts(),
+      },
+      {
+        id: "action-about", kind: "action", group: gAct, label: t("palette.actionAbout"),
+        keywords: ["about", "version"], run: () => modals.openAbout(),
+      },
+      {
+        id: "action-history", kind: "action", group: gAct, label: t("palette.actionHistory"),
+        keywords: ["history", "search", "notes"], shortcut: "Alt+H",
+        run: () => {
+          historySection?.scrollIntoView({ block: "start" });
+          historySearch?.focus();
+        },
+      },
+      {
+        id: "action-export-json", kind: "action", group: gAct, label: t("palette.actionExportJson"),
+        keywords: ["export", "json", "backup"], run: () => handleExportJson(),
+      },
+      {
+        id: "action-export-csv", kind: "action", group: gAct, label: t("palette.actionExportCsv"),
+        keywords: ["export", "csv", "spreadsheet"], run: () => handleExportCsv(),
+      },
+      {
+        id: "action-clear-all", kind: "action", group: gAct, label: t("palette.actionClearAll"),
+        keywords: ["clear", "reset"], run: () => byId("clearAllBtn")?.click(),
+      }
+    );
+    return items;
+  }
+
+  function searchHistoryForPalette(foldedQuery, limit) {
+    const out = [];
+    const group = t("palette.groupHistory");
+    for (const entry of historyEntries) {
+      if (out.length >= limit) break;
+      if (!canRestoreHistoryEntry(entry)) continue;
+      if (!paletteFold(historyHaystack(entry)).includes(foldedQuery)) continue;
+      const headline = entry.note?.headline;
+      out.push({
+        id: "history-" + entry.id, kind: "history", group, ltr: true,
+        label: (entry.expression || "") + " → " + (entry.result || ""),
+        hint: historyLabel(entry) + " · " + formatLocalTimeHHMM(entry.timestampMs) + (headline ? " · ✎ " + headline : ""),
+        keywords: [headline || ""],
+        run: async () => {
+          await restoreHistoryEntry(entry);
+          highlightHistoryRow(entry.id);
+        },
+      });
+    }
+    return out;
+  }
+
+  findPalette = initFindPalette({ getItems: buildPaletteItems, searchHistory: searchHistoryForPalette });
+  byId("paletteBtn")?.addEventListener("click", (ev) => {
+    modals.closeAnyModal();
+    findPalette.open(ev.currentTarget);
+  });
+  byId("skipToMainLink")?.addEventListener("click", (ev) => {
+    ev.preventDefault();
+    byId("mainWorkspace")?.focus();
   });
 
   byId("clearAllBtn").addEventListener("click", () => {

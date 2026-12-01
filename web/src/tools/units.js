@@ -5,7 +5,7 @@
 
 import { engineCall } from "../engine.js";
 import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList } from "../dom.js";
-import { getCurrentLocale, localizeDigits, t } from "../i18n.js";
+import { localizeDigits, t } from "../i18n.js";
 
 export const UNIT_CATEGORY_DOTS = {
   length: "",
@@ -62,9 +62,11 @@ export function initUnitsTool({
     return categories.find((c) => c.id === activeCategoryId) || categories[0] || null;
   }
 
+  // Localized chip label from units.cat.<id> in all 12 catalogs; engine name as a safety fallback.
   function categoryName(cat) {
-    if (getCurrentLocale() === "en") return cat.name;
-    return t("nav.unit" + cat.id[0].toUpperCase() + cat.id.slice(1));
+    const key = "units.cat." + cat.id;
+    const label = t(key);
+    return label === key ? cat.name : label;
   }
 
   function renderBadge(cat) {

@@ -2354,3 +2354,31 @@ input[type="time"]::-webkit-date-and-time-value {
 }
 .graph-solve-bar output { overflow-wrap: anywhere; }
 #sciPanelGraph .graph-toolbar .mode-toggle { display: none; }
+
+/* Arabic prose never stretches in monospace: Countdown FROM bar and mini calendar
+ * weekday headers use the UI sans-serif; only the timestamp stays isolated LTR mono. */
+:lang(ar) :is(.cd-from-label, .cd-from-prose, .mini-cal-dow, .mini-cal-title, .units-cat-pill) {
+  font-family: var(--font-ui);
+  letter-spacing: normal;
+}
+
+/* Arabic prose inside the mono formula wells, result lines and text fields also uses the
+ * UI sans-serif; values marked .num-ltr / .math-ltr keep their own monospace rule. */
+:lang(ar) :is(.right-panel, .result, .error-text, .note-textarea, .input-row select,
+  .input-row input:not([type="date"]):not([type="time"]):not([type="number"])) {
+  font-family: var(--font-ui);
+  letter-spacing: normal;
+}
+
+.cd-from-clock {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0;
+  min-width: 0;
+}
+
+.cd-from-sep {
+  color: var(--text-muted);
+  white-space: pre;
+}

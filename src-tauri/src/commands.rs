@@ -24,24 +24,32 @@ pub struct AppState {
     pub initial_view: Option<String>,
     pub initial_theme: Option<String>,
     pub initial_lang: Option<String>,
+    pub initial_scale: Option<String>,
+    pub initial_contrast: Option<String>,
     opening_minis: Mutex<[bool; MINI_LIMIT]>,
 }
 
+/// Display preferences requested on the command line (`--theme`, `--lang`, `--scale`, `--contrast`).
+#[derive(Debug, Clone, Default)]
+pub struct LaunchPrefs {
+    pub view: Option<String>,
+    pub theme: Option<String>,
+    pub lang: Option<String>,
+    pub scale: Option<String>,
+    pub contrast: Option<String>,
+}
+
 impl AppState {
-    pub fn new(
-        store: DocStore,
-        smoke_test: bool,
-        initial_view: Option<String>,
-        initial_theme: Option<String>,
-        initial_lang: Option<String>,
-    ) -> Self {
+    pub fn new(store: DocStore, smoke_test: bool, prefs: LaunchPrefs) -> Self {
         Self {
             store,
             smoke_test,
             smoke_reported: Arc::new(AtomicBool::new(false)),
-            initial_view,
-            initial_theme,
-            initial_lang,
+            initial_view: prefs.view,
+            initial_theme: prefs.theme,
+            initial_lang: prefs.lang,
+            initial_scale: prefs.scale,
+            initial_contrast: prefs.contrast,
             opening_minis: Mutex::new([false; MINI_LIMIT]),
         }
     }
@@ -54,6 +62,8 @@ pub struct LaunchConfig {
     pub view: Option<String>,
     pub theme: Option<String>,
     pub lang: Option<String>,
+    pub scale: Option<String>,
+    pub contrast: Option<String>,
     pub always_on_top: bool,
 }
 
@@ -141,6 +151,52 @@ pub fn parse_valid_lang(raw: &str) -> Option<String> {
     }
 }
 
+/// Validates an optional `--scale=<percent>` text-size argument (100, 115, 130 or 150).
+pub fn parse_valid_scale(raw: &str) -> Option<String> {
+    match raw.trim().trim_end_matches('%') {
+        "100" => Some("100".to_string()),
+        "115" => Some("115".to_string()),
+        "130" => Some("130".to_string()),
+        "150" => Some("150".to_string()),
+        _ => None,
+    }
+}
+
+/// Validates an optional `--contrast=<system|normal|more>` argument.
+pub fn parse_valid_contrast(raw: &str) -> Option<String> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "system" => Some("system".to_string()),
+        "normal" | "standard" => Some("normal".to_string()),
+        "more" | "high" | "aaa" => Some("more".to_string()),
+        _ => None,
+    }
+}
+
+/// Appends validated display preferences as query parameters so pre-paint applies them
+/// before the first frame. Every value passes through a closed-list parser first.
+fn append_display_query(
+    path: &mut String,
+    theme: Option<&str>,
+    lang: Option<&str>,
+    scale: Option<&str>,
+    contrast: Option<&str>,
+) {
+    let pairs = [
+        ("theme", theme.and_then(parse_valid_theme)),
+        ("lang", lang.and_then(parse_valid_lang)),
+        ("scale", scale.and_then(parse_valid_scale)),
+        ("contrast", contrast.and_then(parse_valid_contrast)),
+    ];
+    for (key, value) in pairs {
+        if let Some(value) = value {
+            path.push(if path.contains('?') { '&' } else { '?' });
+            path.push_str(key);
+            path.push('=');
+            path.push_str(&value);
+        }
+    }
+}
+
 /// Reserve labels while WebView2 is starting. Never hold the mutex across a GUI operation.
 fn reserve_mini_slot(
     opening: &mut [bool; MINI_LIMIT],
@@ -197,14 +253,13 @@ pub fn launch_mini_window(
     };
     let number = slot + 1;
     let mut path = format!("index.html?mini=1&slot={number}&view={route}");
-    if let Some(pref) = theme.and_then(parse_valid_theme) {
-        path.push_str("&theme=");
-        path.push_str(&pref);
-    }
-    if let Some(locale) = lang.and_then(parse_valid_lang) {
-        path.push_str("&lang=");
-        path.push_str(&locale);
-    }
+    append_display_query(
+        &mut path,
+        theme,
+        lang,
+        state.initial_scale.as_deref(),
+        state.initial_contrast.as_deref(),
+    );
     let title = if number == 1 {
         "Portable Calculator — Mini".to_string()
     } else {
@@ -246,7 +301,16 @@ pub fn open_or_focus_main_window(app: &AppHandle, smoke_test: bool) -> Result<()
     } else {
         "Portable Calculator Tool".to_string()
     };
-    let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+    let state = app.state::<AppState>();
+    let mut path = String::from("index.html");
+    append_display_query(
+        &mut path,
+        state.initial_theme.as_deref(),
+        state.initial_lang.as_deref(),
+        state.initial_scale.as_deref(),
+        state.initial_contrast.as_deref(),
+    );
+    let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(path.into()))
         .title(title)
         .inner_size(1280.0, 840.0)
         .min_inner_size(360.0, 560.0)
@@ -270,6 +334,8 @@ pub fn get_launch_config(window: WebviewWindow, state: State<'_, AppState>) -> L
         view: state.initial_view.clone(),
         theme: state.initial_theme.clone(),
         lang: state.initial_lang.clone(),
+        scale: state.initial_scale.clone(),
+        contrast: state.initial_contrast.clone(),
         always_on_top: window.is_always_on_top().unwrap_or(false),
     }
 }
@@ -279,8 +345,10 @@ pub async fn open_mini_window(
     app: AppHandle,
     theme: Option<String>,
     lang: Option<String>,
+    view: Option<String>,
 ) -> Result<(), String> {
-    launch_mini_window(&app, theme.as_deref(), lang.as_deref(), None, false)
+    let view = view.as_deref().and_then(parse_mini_view);
+    launch_mini_window(&app, theme.as_deref(), lang.as_deref(), view, false)
 }
 
 #[tauri::command]
@@ -288,8 +356,19 @@ pub async fn open_new_mini_window(
     app: AppHandle,
     theme: Option<String>,
     lang: Option<String>,
+    view: Option<String>,
 ) -> Result<(), String> {
-    launch_mini_window(&app, theme.as_deref(), lang.as_deref(), None, true)
+    let view = view.as_deref().and_then(parse_mini_view);
+    launch_mini_window(&app, theme.as_deref(), lang.as_deref(), view, true)
+}
+
+/// A Mini opens only as Basic (`standard`) or Advanced Casio (`scientific`).
+fn parse_mini_view(raw: &str) -> Option<&'static str> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "standard" => Some("standard"),
+        "scientific" => Some("scientific"),
+        _ => None,
+    }
 }
 
 #[tauri::command]
@@ -501,5 +580,32 @@ mod tests {
         assert_eq!(parse_valid_lang("en-xa").as_deref(), Some("en-XA"));
         assert_eq!(parse_valid_lang("ar-xb").as_deref(), Some("ar-XB"));
         assert_eq!(parse_valid_lang("xx-ZZ"), None);
+
+        assert_eq!(parse_valid_scale("150").as_deref(), Some("150"));
+        assert_eq!(parse_valid_scale("115%").as_deref(), Some("115"));
+        assert_eq!(parse_valid_scale("200"), None);
+        assert_eq!(parse_valid_scale("constructor"), None);
+        assert_eq!(parse_valid_contrast("MORE").as_deref(), Some("more"));
+        assert_eq!(parse_valid_contrast("aaa").as_deref(), Some("more"));
+        assert_eq!(parse_valid_contrast("system").as_deref(), Some("system"));
+        assert_eq!(parse_valid_contrast("normal").as_deref(), Some("normal"));
+        assert_eq!(parse_valid_contrast("__proto__"), None);
+        assert_eq!(parse_mini_view("Scientific"), Some("scientific"));
+        assert_eq!(parse_mini_view("units"), None);
+    }
+
+    #[test]
+    fn display_query_only_carries_closed_list_values() {
+        let mut path = String::from("index.html");
+        append_display_query(&mut path, Some("retro"), Some("ar"), Some("150"), Some("more"));
+        assert_eq!(path, "index.html?theme=retro&lang=ar&scale=150&contrast=more");
+
+        let mut mini = String::from("index.html?mini=1&slot=1&view=standard");
+        append_display_query(&mut mini, Some("neon&x=1"), Some("en"), Some("999"), Some("high"));
+        assert_eq!(mini, "index.html?mini=1&slot=1&view=standard&lang=en&contrast=more");
+
+        let mut plain = String::from("index.html");
+        append_display_query(&mut plain, None, None, None, None);
+        assert_eq!(plain, "index.html");
     }
 }

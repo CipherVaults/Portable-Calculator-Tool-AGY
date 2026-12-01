@@ -1,7 +1,10 @@
 // Drive the release WebView2 through the same controls as the user. The parent
 // process supplies an ephemeral localhost port and an isolated QA profile.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { cdpPages, verifyMiniWindow } from "./browser-boot.mjs";
+
+const APP_VERSION = JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8")).version;
 
 const [port, scene] = process.argv.slice(2);
 assert(/^\d{1,5}$/.test(port) && Number(port) <= 65535);
@@ -61,7 +64,7 @@ try {
     }
   } else if (scene === "about") {
     await main.evaluate("aboutBtn.click()");
-    await main.waitFor('!aboutModal.classList.contains("hidden") && aboutVersionPill.textContent.includes("v1.6.0 · Native Rust")');
+    await main.waitFor('!aboutModal.classList.contains("hidden") && aboutVersionPill.textContent.includes(' + JSON.stringify("v" + APP_VERSION + " · Native Rust") + ')');
     const engines = await main.evaluate('[...aboutEngines.children].map(n => n.textContent).sort()');
     assert.deepEqual(engines, ["calc-core 1.0.0", "calc-num 1.0.0", "date-core 1.0.0", "graph-core 1.0.0", "percent-core 2.3.0", "units-core 1.0.0"]);
     assert.deepEqual(await main.evaluate('[...aboutModal.querySelectorAll("a")].map(n => n.href)'), [
@@ -77,7 +80,41 @@ try {
       window.scrollTo(0, 0);
     })()`);
     await main.waitFor('cdClock.textContent !== "—" && cdStatus.textContent.includes("Release review") && cdDetails.hidden && cdCalGrid.children.length === 42 && !cdMarkBadge.classList.contains("hidden")');
-    if (scene === "arabic-rtl") await main.waitFor('document.documentElement.dir === "rtl"');
+    if (scene === "arabic-rtl") {
+      await main.waitFor('document.documentElement.dir === "rtl"');
+      // Arabic prose in the FROM bar and weekday headers uses the UI sans-serif, never the mono stack.
+      const fonts = await main.evaluate(`[".cd-from-prose", ".cd-from-label", ".mini-cal-dow"].map(sel =>
+        getComputedStyle(document.querySelector(sel)).fontFamily)`);
+      for (const family of fonts) assert(/Segoe UI|Tahoma|Noto Sans Arabic/.test(family) && !/^'?SF Mono|^'?Consolas/.test(family), "Arabic prose font: " + family);
+      assert.equal(await main.evaluate('getComputedStyle(document.querySelector(".cd-from-stamp")).direction'), "ltr");
+    }
+  } else if (scene === "palette") {
+    await main.send("Page.bringToFront");
+    await main.evaluate('document.getElementById("tabUnitsBtn").focus()');
+    const ctrlK = { key: "k", code: "KeyK", windowsVirtualKeyCode: 75, modifiers: 2 };
+    await main.send("Input.dispatchKeyEvent", { type: "keyDown", ...ctrlK });
+    await main.send("Input.dispatchKeyEvent", { type: "keyUp", ...ctrlK });
+    await main.waitFor('!paletteModal.classList.contains("hidden") && document.activeElement === paletteInput');
+    assert.equal(await main.evaluate('paletteInput.getAttribute("role")'), "combobox");
+    await main.send("Input.insertText", { text: "temp" });
+    await main.waitFor('paletteList.querySelector("[role=option]")?.textContent.includes("Temperature")');
+    const active = await main.evaluate('paletteInput.getAttribute("aria-activedescendant")');
+    assert(active && (await main.evaluate('document.getElementById(' + JSON.stringify(active) + ').getAttribute("aria-selected")')) === "true");
+    // Enter runs the highlighted command, Escape-close restores focus to the opener.
+    await main.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+    await main.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+    await main.waitFor('paletteModal.classList.contains("hidden") && unitsActiveCategoryBadge.textContent.includes("Temperature")');
+    await main.evaluate('document.getElementById("paletteBtn").click()');
+    await main.waitFor('!paletteModal.classList.contains("hidden")');
+    await main.send("Input.insertText", { text: "casio" });
+    await main.waitFor('paletteList.querySelectorAll("[role=option]").length >= 2');
+  } else if (scene === "aaa-contrast") {
+    await main.waitFor('document.documentElement.dataset.contrast === "more" && document.documentElement.dataset.scale === "150"');
+    await main.waitFor('cdCalGrid.children.length === 42');
+    const canvas = await main.evaluate('getComputedStyle(document.documentElement).getPropertyValue("--bg-canvas").trim()');
+    assert.equal(canvas.toUpperCase(), "#000000");
+    assert.equal(await main.evaluate('getComputedStyle(document.documentElement).fontSize'), "24px");
+    assert(await main.evaluate("document.documentElement.scrollWidth <= innerWidth"), "AAA 150% horizontal overflow");
   } else if (scene === "scientific") {
     await main.waitFor('document.getElementById("sciSoft1")?.getAttribute("aria-selected") === "true"');
     await main.evaluate(`(() => {

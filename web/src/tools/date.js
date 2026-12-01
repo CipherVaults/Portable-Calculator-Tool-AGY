@@ -185,7 +185,12 @@ export function initDateTool({
   function updateFromNowClock() {
     if (!cdFromNowClock) return;
     const now = getLocalNowMoment();
-    cdFromNowClock.textContent = t("date.countdown.fromNow") + " · " + now.date + " " + now.time;
+    // Prose stays in the UI font and reading direction; only the timestamp is isolated LTR monospace.
+    cdFromNowClock.replaceChildren(
+      el("span", { className: "cd-from-prose", text: t("date.countdown.fromNow") }),
+      el("span", { className: "cd-from-sep", text: " · ", attrs: { "aria-hidden": "true" } }),
+      el("span", { className: "cd-from-stamp num-ltr", text: localizeDigits(now.date + " " + now.time) })
+    );
   }
   updateFromNowClock();
   window.setInterval(updateFromNowClock, 1000);

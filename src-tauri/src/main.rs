@@ -12,8 +12,9 @@ use commands::{
     appkey_set_enabled, appkey_status, close_mini_window, engine_call, get_launch_config,
     is_smoke_test, launch_mini_window, note_delete, note_list, note_load, note_save,
     open_main_window, open_mini_window, open_new_mini_window, open_or_focus_main_window,
-    parse_valid_lang, parse_valid_theme, parse_valid_view, report_smoke_result, set_always_on_top,
-    store_clear, store_load, store_save, store_save_if, AppState, SMOKE_SENTINEL,
+    parse_valid_contrast, parse_valid_lang, parse_valid_scale, parse_valid_theme, parse_valid_view,
+    report_smoke_result, set_always_on_top, store_clear, store_load, store_save, store_save_if,
+    AppState, LaunchPrefs, SMOKE_SENTINEL,
 };
 use pcalc_store::DocStore;
 use tauri::Manager;
@@ -25,6 +26,8 @@ struct CliFlags {
     view: Option<String>,
     theme: Option<String>,
     lang: Option<String>,
+    scale: Option<String>,
+    contrast: Option<String>,
     no_single_instance: bool,
     uninstall_restore_appkey: bool,
 }
@@ -37,6 +40,8 @@ fn parse_cli_flags(args: &[String]) -> CliFlags {
         view: None,
         theme: None,
         lang: None,
+        scale: None,
+        contrast: None,
         no_single_instance: false,
         uninstall_restore_appkey: false,
     };
@@ -68,6 +73,16 @@ fn parse_cli_flags(args: &[String]) -> CliFlags {
         } else if arg == "--lang" && i + 1 < args.len() {
             flags.lang = parse_valid_lang(&args[i + 1]);
             i += 1;
+        } else if let Some(val) = arg.strip_prefix("--scale=") {
+            flags.scale = parse_valid_scale(val);
+        } else if arg == "--scale" && i + 1 < args.len() {
+            flags.scale = parse_valid_scale(&args[i + 1]);
+            i += 1;
+        } else if let Some(val) = arg.strip_prefix("--contrast=") {
+            flags.contrast = parse_valid_contrast(val);
+        } else if arg == "--contrast" && i + 1 < args.len() {
+            flags.contrast = parse_valid_contrast(&args[i + 1]);
+            i += 1;
         }
         i += 1;
     }
@@ -86,9 +101,13 @@ fn main() {
     let smoke_test = flags.smoke_test;
     let ephemeral_store = smoke_test || flags.visual_qa;
     let start_mini = flags.mini && !smoke_test;
-    let initial_view = flags.view.clone();
-    let initial_theme = flags.theme.clone();
-    let initial_lang = flags.lang.clone();
+    let prefs = LaunchPrefs {
+        view: flags.view.clone(),
+        theme: flags.theme.clone(),
+        lang: flags.lang.clone(),
+        scale: flags.scale.clone(),
+        contrast: flags.contrast.clone(),
+    };
 
     let mut builder = tauri::Builder::default().invoke_system(include_str!("ipc.js"));
 
@@ -121,22 +140,16 @@ fn main() {
                 DocStore::in_dir(data_dir)
             };
 
-            let state = AppState::new(
-                store,
-                smoke_test,
-                initial_view.clone(),
-                initial_theme.clone(),
-                initial_lang.clone(),
-            );
+            let state = AppState::new(store, smoke_test, prefs.clone());
             let reported = state.smoke_reported.clone();
             app.manage(state);
 
             if start_mini {
                 launch_mini_window(
                     app.handle(),
-                    initial_theme.as_deref(),
-                    initial_lang.as_deref(),
-                    initial_view.as_deref(),
+                    prefs.theme.as_deref(),
+                    prefs.lang.as_deref(),
+                    prefs.view.as_deref(),
                     false,
                 )?;
             } else {

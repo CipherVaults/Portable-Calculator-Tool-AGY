@@ -1,6 +1,7 @@
 /* Portable Calculator Tool — Zero-Flash Pre-Paint Bootstrap
- * Runs synchronously in <head> before first paint to set data-theme, dir, and lang
- * from URL query params or localStorage (zero DOM sinks, zero .style writes).
+ * Runs synchronously in <head> before first paint to set data-theme, dir, lang,
+ * data-scale (text size) and data-contrast from URL query params or localStorage
+ * (zero DOM sinks, zero .style writes).
  */
 (function () {
   var THEMES = { terminal: "terminal", daylight: "daylight", retro: "retro", system: "system" };
@@ -20,6 +21,8 @@
     "en-xa": "en-XA",
     "ar-xb": "ar-XB",
   };
+  var SCALES = { "100": "100", "115": "115", "130": "130", "150": "150" };
+  var CONTRASTS = { system: "system", normal: "normal", more: "more" };
   var THEME_COLORS = {
     terminal: { color: "#0E0F12", scheme: "dark" },
     daylight: { color: "#F4F1EA", scheme: "light" },
@@ -43,19 +46,27 @@
 
   var qTheme = null;
   var qLang = null;
+  var qScale = null;
+  var qContrast = null;
   try {
     var params = new URLSearchParams(window.location.search || "");
     qTheme = normTheme(params.get("theme"));
     qLang = normLang(params.get("lang"));
+    qScale = lookup(SCALES, params.get("scale"));
+    qContrast = lookup(CONTRASTS, params.get("contrast"));
   } catch (_) {
     // ignore URL parsing errors
   }
 
   var savedTheme = null;
   var savedLang = null;
+  var savedScale = null;
+  var savedContrast = null;
   try {
     savedTheme = normTheme(window.localStorage.getItem("pcalc:v1:theme"));
     savedLang = normLang(window.localStorage.getItem("pcalc:v1:lang"));
+    savedScale = lookup(SCALES, window.localStorage.getItem("pcalc:v1:scale"));
+    savedContrast = lookup(CONTRASTS, window.localStorage.getItem("pcalc:v1:contrast"));
   } catch (_) {
     // storage may be disabled
   }
@@ -76,11 +87,25 @@
   var lang = qLang || savedLang || "en";
   var dir = lang === "ar" || lang === "ar-XB" ? "rtl" : "ltr";
 
+  var scale = qScale || savedScale || "100";
+  var contrastPref = qContrast || savedContrast || "system";
+  var contrast = contrastPref === "more" ? "more" : "normal";
+  if (contrastPref === "system") {
+    try {
+      contrast = window.matchMedia && window.matchMedia("(prefers-contrast: more)").matches ? "more" : "normal";
+    } catch (_) {
+      contrast = "normal";
+    }
+  }
+
   var root = document.documentElement;
   root.setAttribute("data-theme", resolvedTheme);
   root.setAttribute("data-theme-pref", prefTheme);
   root.setAttribute("lang", lang);
   root.setAttribute("dir", dir);
+  root.setAttribute("data-scale", scale);
+  root.setAttribute("data-contrast", contrast);
+  root.setAttribute("data-contrast-pref", contrastPref);
 
   var metaInfo = THEME_COLORS[resolvedTheme] || THEME_COLORS.terminal;
   var tc = document.querySelector('meta[name="theme-color"]');

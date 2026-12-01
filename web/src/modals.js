@@ -1,7 +1,7 @@
 /* Portable Calculator Tool — Settings, About & Keyboard Shortcuts Modals */
 
 import { engineCall, getEngineMeta, getEngineMode } from "./engine.js";
-import { byId, copyToClipboard, el } from "./dom.js";
+import { byId, copyToClipboard, el, trapTabKey } from "./dom.js";
 import {
   LOCALE_META,
   PSEUDO_LOCALES,
@@ -11,6 +11,7 @@ import {
   tp,
 } from "./i18n.js";
 import { getThemePreference } from "./theme.js";
+import { getA11yPrefs } from "./a11y-prefs.js";
 import { extractCalendarSpec, formatCalendarSummary } from "./storage.js";
 
 export function initModals({
@@ -24,6 +25,8 @@ export function initModals({
   onSelectTheme,
   onSelectLocale,
   onSelectDigits,
+  onSelectContrast,
+  onSelectScale,
   onOpenSpecimen,
 }) {
   const settingsModal = byId("settingsModal");
@@ -101,11 +104,13 @@ export function initModals({
     }
   });
 
-  let lastTrigger = null;
+  // Each dialog remembers its own opener so focus returns to the right control on Esc/close.
+  const lastTriggers = new Map();
 
   function openModal(modal, trigger) {
     if (!modal) return;
-    lastTrigger = trigger || document.activeElement;
+    const opener = trigger || document.activeElement;
+    lastTriggers.set(modal, opener && opener !== document.body ? opener : null);
     modal.classList.remove("hidden");
     const closeBtn = modal.querySelector(".modal-close-x");
     if (closeBtn) closeBtn.focus();
@@ -114,10 +119,16 @@ export function initModals({
   function closeModal(modal) {
     if (!modal || modal.classList.contains("hidden")) return false;
     modal.classList.add("hidden");
-    if (lastTrigger && typeof lastTrigger.focus === "function") {
-      lastTrigger.focus();
+    const opener = lastTriggers.get(modal);
+    lastTriggers.delete(modal);
+    if (opener && opener.isConnected && typeof opener.focus === "function") {
+      opener.focus();
     }
     return true;
+  }
+
+  for (const modal of [settingsModal, aboutModal, shortcutsModal]) {
+    modal?.addEventListener("keydown", (ev) => trapTabKey(modal.querySelector(".modal-card") || modal, ev));
   }
 
   function renderShortcutsModal() {
@@ -155,6 +166,17 @@ export function initModals({
     if (arabicDigitsField) {
       arabicDigitsField.classList.toggle("hidden", activeLang !== "ar");
     }
+    const a11y = getA11yPrefs();
+    document.querySelectorAll("#settingsContrastToggle [data-contrast-choice]").forEach((btn) => {
+      const on = btn.dataset.contrastChoice === a11y.contrastPref;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
+    document.querySelectorAll("#settingsScaleToggle [data-scale-choice]").forEach((btn) => {
+      const on = btn.dataset.scaleChoice === a11y.scale;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
     const activeDigits = getDigitsMode();
     document.querySelectorAll("#settingsDigitsToggle [data-digits-choice]").forEach((btn) => {
       const on = btn.dataset.digitsChoice === activeDigits;
@@ -259,6 +281,20 @@ export function initModals({
       if (typeof onSelectTheme === "function") {
         await onSelectTheme(btn.dataset.themeChoice);
       }
+      syncSettingsUi();
+    });
+  });
+
+  document.querySelectorAll("#settingsContrastToggle [data-contrast-choice]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (typeof onSelectContrast === "function") onSelectContrast(btn.dataset.contrastChoice);
+      syncSettingsUi();
+    });
+  });
+
+  document.querySelectorAll("#settingsScaleToggle [data-scale-choice]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (typeof onSelectScale === "function") onSelectScale(btn.dataset.scaleChoice);
       syncSettingsUi();
     });
   });
@@ -476,6 +512,11 @@ export function initModals({
       syncSettingsUi();
       openModal(settingsModal, document.activeElement);
     },
+    openAbout: () => {
+      syncAboutUi();
+      openModal(aboutModal, document.activeElement);
+    },
+    isAnyOpen: () => [settingsModal, aboutModal, shortcutsModal].some((m) => m && !m.classList.contains("hidden")),
     openShortcuts: () => {
       if (shortcutsModal && !shortcutsModal.classList.contains("hidden")) {
         closeModal(shortcutsModal);

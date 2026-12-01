@@ -328,6 +328,13 @@ export function applyI18nToDom(root = document) {
       node.setAttribute("placeholder", t(key));
     }
   }
+  const ariaLabels = root.querySelectorAll("[data-i18n-aria-label]");
+  for (const node of ariaLabels) {
+    const key = node.getAttribute("data-i18n-aria-label");
+    if (key && Object.prototype.hasOwnProperty.call(activeCatalog, key)) {
+      node.setAttribute("aria-label", t(key));
+    }
+  }
 }
 
 export function formatLocalTimeHHMM(tsMs) {
