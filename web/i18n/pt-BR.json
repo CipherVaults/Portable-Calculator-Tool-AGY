@@ -615,5 +615,6 @@
   "dock.toggle": "Mostrar ou ocultar painel de Histórico e Memória",
   "dock.resize": "Alternar largura do painel",
   "dock.close": "Fechar painel",
-  "shortcut.toggleDock": "Alternar painel direito de Histórico e Memória"
+  "shortcut.toggleDock": "Alternar painel direito de Histórico e Memória",
+  "sci.home": "INÍCIO"
 }

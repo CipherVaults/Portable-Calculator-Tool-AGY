@@ -1826,6 +1826,12 @@ async function boot() {
         setActiveTool(visible[0], false);
       }
     }
+    const sciFinish = normalizeSciFinish(settings.sciFinish);
+    document.querySelectorAll("#sciQuickFinishToggle [data-sci-quick-finish]").forEach((btn) => {
+      const on = btn.dataset.sciQuickFinish === sciFinish;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
   }
 
   byId("focusProfileChipBtn")?.addEventListener("click", () => {
@@ -2201,6 +2207,13 @@ async function boot() {
       if (mode === "graph" || mode === "table") graphingTool?.onActivated();
       renderNavigation();
     },
+    isToolActive: () => activeTool === "scientific",
+    onSelectSciFinish: async (choice) => {
+      settings.sciFinish = normalizeSciFinish(choice);
+      await saveDoc("settings", settings);
+      applyFocusProfileTabs();
+      modals.syncSettingsUi();
+    },
     getMemoryBank: () => sharedMemoryBank,
     setMemoryBank: setSharedMemoryBank,
     recordHistory,
@@ -2373,7 +2386,7 @@ async function boot() {
       },
       {
         id: "action-mini-casio", kind: "action", group: gAct, label: t("palette.actionMiniCasio"),
-        keywords: ["mini", "pop-out", "casio", "advanced", "window"], run: () => launchMiniPopout(true, "scientific"),
+        keywords: ["mini", "pop-out", "scientific", "pro", "window"], run: () => launchMiniPopout(true, "scientific"),
       }
     );
     for (const [theme, key] of [

@@ -1063,7 +1063,7 @@ input[type="time"]::-webkit-date-and-time-value {
 .std-keypad .calc-key {
   min-block-size: 3.45rem;
   font-size: 1.15rem;
-  border-radius: var(--key-radius);
+  border-radius: var(--radius-key);
 }
 
 .sci-keypad {
@@ -1075,9 +1075,9 @@ input[type="time"]::-webkit-date-and-time-value {
 }
 
 .calc-key {
-  background: var(--bg-key);
-  border: 1px solid var(--border-default);
-  color: var(--text-primary);
+  background: var(--key3d-num-grad);
+  border: 1px solid var(--key3d-num-border);
+  color: var(--key3d-num-fg);
   font-family: var(--font-mono);
   font-size: var(--text-md);
   font-weight: 600;
@@ -1090,19 +1090,20 @@ input[type="time"]::-webkit-date-and-time-value {
   justify-content: center;
   touch-action: manipulation;
   user-select: none;
-  box-shadow: var(--key-3d-shadow);
+  border-radius: var(--radius-key);
+  box-shadow: var(--key3d-shadow);
   transition: transform 60ms ease, background var(--transition), border-color var(--transition), color var(--transition), box-shadow 60ms ease;
 }
 
 :root:not([data-tactile-keys="off"]) .calc-key:active,
 :root:not([data-tactile-keys="off"]) .calc-key.is-key-pressed {
-  transform: translateY(2px);
-  box-shadow: var(--key-3d-shadow-pressed);
+  transform: translateY(var(--key-travel-y));
+  box-shadow: var(--key3d-pressed-shadow);
 }
 
 .calc-key:active,
 .calc-key.is-key-pressed {
-  box-shadow: var(--bevel-pressed);
+  box-shadow: var(--key3d-pressed-shadow);
 }
 
 .sci-keypad .calc-key {

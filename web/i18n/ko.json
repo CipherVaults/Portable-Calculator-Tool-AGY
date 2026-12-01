@@ -611,5 +611,6 @@
   "dock.toggle": "기록 및 메모리 독 전환",
   "dock.resize": "독 너비 전환",
   "dock.close": "독 닫기",
-  "shortcut.toggleDock": "우측 기록 및 메모리 독 전환"
+  "shortcut.toggleDock": "우측 기록 및 메모리 독 전환",
+  "sci.home": "홈"
 }

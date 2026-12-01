@@ -611,5 +611,6 @@
   "dock.toggle": "切换历史与存储停靠栏",
   "dock.resize": "切换停靠栏宽度",
   "dock.close": "关闭停靠栏",
-  "shortcut.toggleDock": "切换右侧历史与存储停靠栏"
+  "shortcut.toggleDock": "切换右侧历史与存储停靠栏",
+  "sci.home": "主页"
 }

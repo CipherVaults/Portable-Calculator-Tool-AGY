@@ -4,7 +4,7 @@
  */
 
 import { engineCall } from "../engine.js";
-import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList } from "../dom.js";
+import { byId, copyToClipboard, el } from "../dom.js";
 import { localizeDigits, normalizeAsciiDigits, t } from "../i18n.js";
 import { textbookExpression, textbookDecimal, textbookMixed } from "./textbook.js";
 import { mountScienceForm } from "./scientific-panels.js";
@@ -29,6 +29,8 @@ export function initScientificTool({
   getMemoryBank,
   setMemoryBank,
   recordHistory,
+  isToolActive,
+  onSelectSciFinish,
   handoffToPercent,
   handoffToStandard,
   onSubmodeChanged,
@@ -37,24 +39,50 @@ export function initScientificTool({
 }) {
   let state = sciDefaultState();
   let secondMode = false;
-  let stepText = "";
+  let homeGridOpen = false;
   let busyChain = Promise.resolve();
+  const keyFlashTimers = new Map();
 
   const exprInput = byId("sciExprInput");
   exprInput.maxLength = 4096;
   const displayEl = byId("sciDisplay");
   const ansBadgeEl = byId("sciAnsBadge");
   const errorEl = byId("sciError");
-  const traceEl = byId("sciTrace");
-  const liveResultEl = byId("sciLiveResult");
   const evalBtn = byId("sciEvalBtn");
   const copyBtn = byId("sciCopyBtn");
-  const copyStepsBtn = byId("sciCopyStepsBtn");
   const secondBtn = byId("sciSecondBtn");
-  const memListEl = byId("sciMemoryList");
-  const memCountEl = byId("sciMemoryCount");
+  const homeBtn = byId("sciHomeBtn");
   const toPercentBtn = byId("sciToPercentBtn");
   const toStdBtn = byId("sciToStdBtn");
+
+  function flashSciKeycap(selector) {
+    const btn = document.querySelector("#tool-scientific " + selector);
+    if (!btn) return;
+    btn.classList.add("is-key-pressed");
+    const prev = keyFlashTimers.get(btn);
+    if (prev) window.clearTimeout(prev);
+    keyFlashTimers.set(
+      btn,
+      window.setTimeout(() => {
+        btn.classList.remove("is-key-pressed");
+        keyFlashTimers.delete(btn);
+      }, 115)
+    );
+  }
+
+  function flashKeyForChar(evKey) {
+    if (/^[0-9.()^,*/+-]$/.test(evKey)) {
+      flashSciKeycap('[data-sci-value="' + evKey + '"]');
+    } else if (evKey === "%" || evKey === "!") {
+      flashSciKeycap('[data-sci-value="' + evKey + '"]');
+    } else if (evKey === "Enter" || evKey === "=") {
+      flashSciKeycap("#sciEqualsBtn");
+    } else if (evKey === "Backspace") {
+      flashSciKeycap('[data-sci-action="backspace"]');
+    } else if (evKey === "Escape") {
+      flashSciKeycap('[data-sci-action="clear"]');
+    }
+  }
 
   const modes = ["run", "graph", "table", "equation", "matrix", "stat"];
   const forms = new Map();
@@ -217,10 +245,44 @@ export function initScientificTool({
       memoryBadge,
     ]);
     const displayBody = el("div", { className: "sci-display-body" });
+    const homeGrid = el("div", {
+      id: "sciHomeGrid",
+      className: "sci-home-grid hidden",
+      attrs: { role: "region", "aria-label": "Scientific Apps" },
+    });
+    const homeApps = [
+      { id: "run", kind: "real", glyph: "∑", key: "sci.run" },
+      { id: "graph", glyph: "∿", key: "sci.graph" },
+      { id: "table", glyph: "⊞", key: "sci.table" },
+      { id: "equation", glyph: "x=", key: "sci.equation" },
+      { id: "matrix", glyph: "[M]", key: "sci.matrix" },
+      { id: "stat", glyph: "📊", key: "sci.stat" },
+      { id: "run", kind: "calculus", glyph: "∫dx", key: "sci.calculus" },
+      { id: "run", kind: "complex", glyph: "a+bi", key: "sci.complex" },
+    ];
+    for (const app of homeApps) {
+      const tile = el("button", { type: "button", className: "sci-home-tile" }, [
+        el("span", { className: "sci-home-tile-glyph num-ltr", text: app.glyph }),
+        el("span", { className: "sci-home-tile-label", text: t(app.key), dataset: { i18n: app.key } }),
+      ]);
+      tile.addEventListener("click", () => {
+        homeGridOpen = false;
+        homeGrid.classList.add("hidden");
+        homeBtn?.setAttribute("aria-pressed", "false");
+        if (app.kind) setRunKind(app.kind);
+        else setMode(app.id);
+      });
+      homeGrid.append(tile);
+    }
+    homeBtn?.addEventListener("click", () => {
+      homeGridOpen = !homeGridOpen;
+      homeGrid.classList.toggle("hidden", !homeGridOpen);
+      homeBtn.setAttribute("aria-pressed", String(homeGridOpen));
+    });
     const answer = el("div", { className: "sci-math-answer" }, [screen, advancedDisplay]);
     displayEl.after(exactDisplay);
     exprRow.append(exactBtn);
-    displayBody.append(el("div", { className: "sci-digits" }, [natural, answer]), exprRow);
+    displayBody.append(homeGrid, el("div", { className: "sci-digits" }, [natural, answer]), exprRow);
     bezel.append(status, displayBody, softbar);
     body.prepend(bezel);
     for (const [idx, name] of modes.entries()) {
@@ -447,58 +509,10 @@ export function initScientificTool({
     const slots = Array.isArray(bank?.slots) ? bank.slots : [];
     const hasMem = slots.length > 0;
     memoryBadge.textContent = "M(" + localizeDigits(String(slots.length)) + ")";
-    if (memCountEl) memCountEl.textContent = "(" + slots.length + " / 20)";
     const mcBtn = byId("sciMemMc");
     const mrBtn = byId("sciMemMr");
     if (mcBtn) mcBtn.disabled = !hasMem;
     if (mrBtn) mrBtn.disabled = !hasMem;
-
-    if (!memListEl) return;
-    if (!hasMem) {
-      memListEl.replaceChildren(el("div", { className: "mem-empty", text: t("std.memoryEmpty") }));
-      return;
-    }
-
-    const rows = slots.map((slot, idx) => {
-      const recallBtn = el("button", {
-        type: "button",
-        className: "mem-slot-btn",
-        text: t("std.slotRecall"),
-        attrs: { "aria-label": "Insert memory slot " + (idx + 1) },
-      });
-      recallBtn.addEventListener("click", () => runMemorySlotAction("mr", idx));
-
-      const plusBtn = el("button", {
-        type: "button",
-        className: "mem-slot-btn",
-        text: t("std.slotAdd"),
-        attrs: { "aria-label": "Add result to memory slot " + (idx + 1) },
-      });
-      plusBtn.addEventListener("click", () => runMemorySlotAction("m_plus", idx));
-
-      const minusBtn = el("button", {
-        type: "button",
-        className: "mem-slot-btn",
-        text: t("std.slotSub"),
-        attrs: { "aria-label": "Subtract result from memory slot " + (idx + 1) },
-      });
-      minusBtn.addEventListener("click", () => runMemorySlotAction("m_minus", idx));
-
-      const clearBtn = el("button", {
-        type: "button",
-        className: "mem-slot-btn",
-        text: t("std.slotClear"),
-        attrs: { "aria-label": "Clear memory slot " + (idx + 1) },
-      });
-      clearBtn.addEventListener("click", () => runMemorySlotAction("mc", idx));
-
-      return el("div", { className: "mem-slot-row" }, [
-        el("span", { className: "mem-slot-idx num-ltr", text: "M" + (idx + 1) }),
-        el("span", { className: "mem-slot-val num-ltr", text: slot.display || slot.value }),
-        el("div", { className: "mem-slot-actions" }, [recallBtn, plusBtn, minusBtn, clearBtn]),
-      ]);
-    });
-    memListEl.replaceChildren(...rows);
   }
 
   function render() {
@@ -534,22 +548,7 @@ export function initScientificTool({
       }
     }
 
-    const steps = Array.isArray(state.steps) ? state.steps : [];
-    if (steps.length > 0) {
-      renderTraceList(
-        traceEl,
-        steps.map((s) => s.text)
-      );
-      stepText = steps.map((s) => s.text).join("\n");
-      if (copyStepsBtn) copyStepsBtn.disabled = false;
-    } else {
-      renderTraceList(traceEl, [t("sci.hint")], true);
-      stepText = "";
-      if (copyStepsBtn) copyStepsBtn.disabled = true;
-    }
-
     const hasValidValue = !state.error && state.display !== "Error";
-    renderSingleLiveResult(liveResultEl, hasValidValue ? shown : "—");
     if (copyBtn) copyBtn.disabled = !hasValidValue;
     if (toPercentBtn) toPercentBtn.disabled = !hasValidValue;
     if (toStdBtn) toStdBtn.disabled = !hasValidValue;
@@ -725,10 +724,55 @@ export function initScientificTool({
   });
 
   exprInput?.addEventListener("keydown", (ev) => {
+    flashKeyForChar(ev.key);
     if (ev.key === "Enter") {
       ev.preventDefault();
       pressSciKey({ type: "equals" });
     }
+  });
+
+  // Direct keyboard typing anywhere in Scientific Pro without manually clicking the input first
+  document.addEventListener("keydown", (ev) => {
+    if (typeof isToolActive === "function" && !isToolActive()) return;
+    if (activeKind() !== "real") return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const target = ev.target;
+    if (
+      target &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+    if (document.querySelector(".modal-backdrop:not(.hidden)")) return;
+    if (ev.key === "Enter" || ev.key === "=") {
+      ev.preventDefault();
+      flashKeyForChar("Enter");
+      pressSciKey({ type: "equals" });
+    } else if (ev.key === "Backspace") {
+      ev.preventDefault();
+      flashKeyForChar("Backspace");
+      editKey({ type: "backspace" });
+    } else if (ev.key === "Escape") {
+      ev.preventDefault();
+      flashKeyForChar("Escape");
+      pressSciKey({ type: "clear" });
+    } else if (ev.key.length === 1 && /^[0-9.()^,*/+%!a-zA-Z-]$/.test(ev.key)) {
+      ev.preventDefault();
+      flashKeyForChar(ev.key);
+      editKey({ type: "insert", text: ev.key });
+    }
+  });
+
+  document.querySelectorAll("#sciQuickFinishToggle [data-sci-quick-finish]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const choice = btn.dataset.sciQuickFinish;
+      if (choice && typeof onSelectSciFinish === "function") {
+        onSelectSciFinish(choice);
+      }
+    });
   });
 
   evalBtn?.addEventListener("click", () => pressSciKey({ type: "equals" }));
@@ -781,12 +825,6 @@ export function initScientificTool({
   copyBtn?.addEventListener("click", () => {
     if (!state.error) {
       copyToClipboard(state.display, copyBtn, t("action.copy"), t("action.copied"));
-    }
-  });
-
-  copyStepsBtn?.addEventListener("click", () => {
-    if (stepText) {
-      copyToClipboard(stepText, copyStepsBtn, t("action.copySteps"), t("action.copied"));
     }
   });
 

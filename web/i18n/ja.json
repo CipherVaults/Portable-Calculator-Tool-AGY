@@ -611,5 +611,6 @@
   "dock.toggle": "履歴・メモリドックの表示切替",
   "dock.resize": "ドック幅の切替",
   "dock.close": "ドックを閉じる",
-  "shortcut.toggleDock": "右側の履歴・メモリドックを切替"
+  "shortcut.toggleDock": "右側の履歴・メモリドックを切替",
+  "sci.home": "ホーム"
 }

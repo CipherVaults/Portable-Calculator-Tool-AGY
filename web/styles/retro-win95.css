@@ -113,8 +113,8 @@
   box-shadow: var(--bevel-pressed);
 }
 
-:root[data-theme="retro"] .calc-section,
-:root[data-theme="retro"] .right-dock-panel,
+:root[data-theme="retro"] .calc-section:not(.sci-hw-scope),
+:root[data-theme="retro"] .right-dock,
 :root[data-theme="retro"] .modal-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
@@ -122,9 +122,22 @@
   border-radius: 0;
 }
 
+:root[data-theme="retro"] .calc-section:not(.sci-hw-scope) .calc-key {
+  background: var(--bg-key);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: 0;
+  box-shadow: var(--bevel-raised);
+}
+
+:root[data-theme="retro"] .calc-section:not(.sci-hw-scope) .calc-key-eq {
+  background: var(--accent-gold);
+  color: var(--text-on-accent);
+}
+
 :root[data-theme="retro"] .calc-screen,
 :root[data-theme="retro"] .inst-display-well,
-:root[data-theme="retro"] .right-dock-list,
+:root[data-theme="retro"] .history-list,
 :root[data-theme="retro"] input,
 :root[data-theme="retro"] select,
 :root[data-theme="retro"] textarea {
@@ -144,12 +157,31 @@
 }
 
 /* Scientific Pro Handheld Exemption — ALWAYS keeps sculpted 3D rounded physical chassis! */
+:root[data-theme="retro"] .sci-hw-scope {
+  background: var(--inst-chassis-grad);
+  border: 1px solid var(--inst-chassis-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-card);
+  color: var(--text-primary);
+}
+
 :root[data-theme="retro"] .sci-hw-scope,
 :root[data-theme="retro"] .sci-hw-scope * {
   font-family: var(--font-ui);
 }
 
-:root[data-theme="retro"] .sci-hw-scope .calc-key {
+:root[data-theme="retro"] .sci-hw-scope .calc-key,
+:root[data-theme="retro"] .sci-hw-scope .sci-dpad-btn {
   border-radius: var(--radius-key);
-  box-shadow: var(--hw-key-shadow);
+  background: var(--key3d-num-grad);
+  border: 1px solid var(--key3d-num-border);
+  color: var(--key3d-num-fg);
+  box-shadow: var(--key3d-shadow);
+}
+
+:root[data-theme="retro"] .sci-hw-scope .calc-key-eq,
+:root[data-theme="retro"] .sci-hw-scope .sci-dpad-ok {
+  background: var(--key3d-eq-grad);
+  border-color: var(--key3d-eq-border);
+  color: var(--key3d-eq-fg);
 }

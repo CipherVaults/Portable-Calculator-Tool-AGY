@@ -615,5 +615,6 @@
   "dock.toggle": "Toggle History and Memory dock",
   "dock.resize": "Cycle dock width",
   "dock.close": "Close dock",
-  "shortcut.toggleDock": "Toggle Right History & Memory Dock"
+  "shortcut.toggleDock": "Toggle Right History & Memory Dock",
+  "sci.home": "HOME"
 }

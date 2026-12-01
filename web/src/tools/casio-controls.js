@@ -111,19 +111,20 @@ export function mountCasioControls(host, actions) {
     b.setAttribute("aria-controls", drawer.id);
     b.setAttribute("aria-expanded", "false");
   }
-  keys.append(format, catalog, tools);
-  const pad = el("div", { className: "sci-cursor-pad", attrs: { dir: "ltr", role: "group" } });
-  for (const [name, symbol] of [
-    ["Left", "◀"],
-    ["Up", "▲"],
-    ["Down", "▼"],
-    ["Right", "▶"],
-    ["OK", "OK"],
+  const leftKeys = el("div", { className: "sci-control-left" }, [format, catalog, tools]);
+  const pad = el("div", { className: "sci-cursor-pad sci-dpad-cross", attrs: { dir: "ltr", role: "group" } });
+  for (const [name, symbol, cls] of [
+    ["Up", "▲", "sci-dpad-up"],
+    ["Left", "◀", "sci-dpad-left"],
+    ["OK", "OK", "sci-dpad-ok"],
+    ["Right", "▶", "sci-dpad-right"],
+    ["Down", "▼", "sci-dpad-down"],
   ]) {
     const key = button("sciCursor" + name, symbol, () => actions.cursor(name));
+    key.classList.add("sci-dpad-btn", cls);
     pad.append(key);
   }
-  keys.append(pad);
+  keys.append(leftKeys, pad);
   drawer.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       e.preventDefault();

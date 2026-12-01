@@ -615,5 +615,6 @@
   "dock.toggle": "Verlauf- und Speicherdock ein- oder ausblenden",
   "dock.resize": "Dock-Breite wechseln",
   "dock.close": "Dock schließen",
-  "shortcut.toggleDock": "Rechtes Verlauf- & Speicherdock umschalten"
+  "shortcut.toggleDock": "Rechtes Verlauf- & Speicherdock umschalten",
+  "sci.home": "START"
 }

@@ -105,7 +105,7 @@ body.is-tauri-desktop .win-captions {
   justify-content: center;
   inline-size: 32px;
   block-size: 26px;
-  background: var(--caption-btn-bg);
+  background: var(--titlebar-btn-bg);
   border: 1px solid var(--border-default);
   color: var(--text-primary);
   font-size: var(--text-xs);
@@ -115,14 +115,14 @@ body.is-tauri-desktop .win-captions {
 }
 
 .win-caption-btn:hover {
-  background: var(--caption-btn-hover);
+  background: var(--titlebar-btn-hover);
   border-color: var(--border-strong);
 }
 
 .win-caption-close:hover {
-  background: var(--caption-close-hover);
-  border-color: var(--caption-close-hover);
-  color: var(--caption-close-fg);
+  background: var(--titlebar-close-hover-bg);
+  border-color: var(--titlebar-close-hover-bg);
+  color: var(--titlebar-close-hover-fg);
 }
 
 .mini-header-start {

@@ -191,19 +191,29 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- SCIENTIFIC CALCULATOR VIEW (34-DIGIT EXPRESSION EVALUATOR)          -->
+    <!-- SCIENTIFIC PRO HANDHELD INSTRUMENT (AGY-100 PRO · RETRO EXEMPT)     -->
     <!-- =================================================================== -->
     <section class="tool-view hidden" id="tool-scientific" role="tabpanel" aria-labelledby="tabScientificBtn">
       <div class="cards-container" id="scientificCardsContainer">
-        <article class="calc-section" id="card-scientific" data-calc="scientific">
-          <div class="calc-card-header">
-            <div class="calc-card-heading">
-              <div class="section-title" data-i18n="sci.title">Scientific Calculator</div>
-              <div class="section-subtitle" data-i18n="sci.subtitle">34-digit decimal expression evaluator · full operator precedence, implicit multiplication &amp; DEG / RAD / GRAD.</div>
+        <article class="calc-section sci-hw-scope sci-instrument-card" id="card-scientific" data-calc="scientific">
+          <div class="sci-chassis-header">
+            <div class="sci-brand-plate">
+              <span class="sci-brand-make">PORTABLE CALC</span>
+              <span class="sci-brand-model">AGY-100 PRO</span>
+            </div>
+            <div class="sci-chassis-actions">
+              <div class="mode-toggle sci-quick-finish" id="sciQuickFinishToggle" role="group" aria-label="Scientific hardware finish">
+                <button class="mode-btn active" type="button" data-sci-quick-finish="obsidian" aria-pressed="true" data-i18n="modal.settings.sciFinishObsidian">Obsidian</button>
+                <button class="mode-btn" type="button" data-sci-quick-finish="daylight" aria-pressed="false" data-i18n="modal.settings.sciFinishDaylight">Daylight</button>
+              </div>
+              <button class="utility-btn sci-home-trigger" id="sciHomeBtn" type="button" aria-pressed="false" data-i18n="sci.home">HOME</button>
+              <button class="well-copy-btn" id="sciCopyBtn" type="button" data-i18n="action.copy">copy</button>
+              <button class="link-btn" id="sciToStdBtn" type="button" data-i18n="sci.toStandard">→ Standard</button>
+              <button class="link-btn" id="sciToPercentBtn" type="button" data-i18n="sci.toPercent">→ Percentage</button>
             </div>
           </div>
           <div class="calc-card-body">
-            <div class="calc-grid">
+            <div class="calc-grid sci-single-col-grid">
               <div class="left-panel">
                 <div class="sci-topbar">
                   <div class="sci-topbar-left">
@@ -286,33 +296,6 @@
                   <button class="calc-key calc-key-fn" type="button" data-sci-action="insert" data-sci-value=",">,</button>
                   <button class="calc-key calc-key-op" type="button" data-sci-action="insert" data-sci-value="+">+</button>
                   <button class="calc-key calc-key-eq" id="sciEqualsBtn" type="button" data-sci-action="equals" aria-label="Equals">=</button>
-                </div>
-              </div>
-              <div class="right-panel">
-                <div class="formula-well-header">
-                  <div class="formula-title" data-i18n="label.liveFormula">live formula</div>
-                  <div class="calc-well-actions">
-                    <button class="well-copy-btn" id="sciCopyBtn" type="button" data-i18n="action.copy">copy</button>
-                    <button class="well-copy-btn" id="sciCopyStepsBtn" type="button" disabled data-i18n="action.copySteps">copy steps</button>
-                  </div>
-                </div>
-                <ul class="live-formula" id="sciTrace" aria-label="Scientific calculation steps">
-                  <li class="trace-hint" data-i18n="sci.hint">sin/cos/tan · asin/acos/atan · sinh/cosh/tanh · ln/log/log2 · exp · √ · ∛ · n! · π · e · Ans · mod · abs · floor · ceil</li>
-                </ul>
-                <div class="live-result" id="sciLiveResult"><span class="live-result-arrow" aria-hidden="true">→</span><span>0</span></div>
-                <div class="handoff-bar">
-                  <span class="handoff-label" data-i18n="std.handoffLabel">Use result in…</span>
-                  <div class="handoff-actions">
-                    <button class="link-btn" id="sciToPercentBtn" type="button" data-i18n="sci.toPercent">→ Percentage</button>
-                    <button class="link-btn" id="sciToStdBtn" type="button" data-i18n="sci.toStandard">→ Standard</button>
-                  </div>
-                </div>
-                <div class="mem-panel" id="sciMemoryPanel">
-                  <div class="mem-panel-header">
-                    <div class="mem-panel-title" data-i18n="std.memoryTitle">Memory Bank (20 slots)</div>
-                    <span class="mem-panel-count num-ltr" id="sciMemoryCount">(0 / 20)</span>
-                  </div>
-                  <div class="mem-list" id="sciMemoryList"></div>
                 </div>
               </div>
             </div>

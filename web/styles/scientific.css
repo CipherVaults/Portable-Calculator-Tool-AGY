@@ -1,11 +1,140 @@
-/* The Scientific display uses the same ink, paper, and accent pairs as the
- * shell. Math remains left-to-right inside the mirrored Arabic workspace. */
+/* Flagship Scientific Pro (AGY-100 PRO) 3D Handheld Instrument Styles
+ * Preserves sculpted hardware finish even when Classic Win95/98 Retro is active via .sci-hw-scope.
+ * Math remains strictly LTR inside mirrored Arabic RTL workspaces. */
+.sci-instrument-card {
+  background: var(--inst-chassis-grad);
+  border: 1px solid var(--inst-chassis-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-card);
+  padding-block: 0.7rem;
+  padding-inline: 0.85rem;
+  margin-block-end: 0;
+}
+
+:root[data-focus-profile="student"] .sci-instrument-card {
+  max-inline-size: 620px;
+  margin-inline: auto;
+}
+
+.sci-chassis-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-block-end: 0.5rem;
+  padding-block-end: 0.38rem;
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.sci-brand-plate {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.sci-brand-make {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--text-secondary);
+}
+
+.sci-brand-model {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--accent-gold);
+}
+
+.sci-chassis-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.sci-quick-finish {
+  display: none;
+}
+
+:root[data-theme="retro"] .sci-quick-finish {
+  display: inline-flex;
+}
+
+.sci-home-trigger[aria-pressed="true"] {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: var(--text-on-accent);
+  font-weight: 700;
+}
+
+.sci-single-col-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
 .sci-bezel {
-  background: var(--bg-well);
-  border: 1px solid var(--border-strong);
-  border-block-start: 2px solid var(--accent-gold);
-  box-shadow: var(--bevel-sunken);
+  background: var(--inst-display-bg);
+  border: 2px solid var(--inst-display-border);
+  border-radius: var(--radius-key);
+  box-shadow: var(--inst-display-shadow);
   min-inline-size: 0;
+  overflow: hidden;
+}
+
+.sci-home-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.38rem;
+  margin-block-end: 0.55rem;
+  padding: 0.45rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-key);
+}
+
+.sci-home-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18rem;
+  padding-block: 0.42rem;
+  padding-inline: 0.3rem;
+  min-block-size: 3.1rem;
+  background: var(--key3d-num-grad);
+  border: 1px solid var(--key3d-num-border);
+  border-radius: var(--radius-key);
+  color: var(--key3d-num-fg);
+  cursor: pointer;
+  box-shadow: var(--key3d-shadow);
+  transition: transform 60ms ease, border-color var(--transition), color var(--transition);
+}
+
+.sci-home-tile:hover,
+.sci-home-tile:focus-visible {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.sci-home-tile:active {
+  transform: translateY(2px);
+}
+
+.sci-home-tile-glyph {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--accent-gold);
+}
+
+.sci-home-tile-label {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  text-align: center;
 }
 .sci-status {
   display: flex;
@@ -53,17 +182,84 @@
   border-block-start: 1px solid var(--border-default);
   padding: 0.35rem 0.55rem;
 }
-.sci-control-row,
+.sci-control-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.sci-control-left,
 .sci-catalog-items {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: 0.3rem;
 }
-.sci-cursor-pad {
-  display: inline-flex;
+.sci-dpad-cross {
+  display: grid;
+  grid-template-areas:
+    ". up ."
+    "left ok right"
+    ". down .";
+  grid-template-columns: minmax(36px, auto) minmax(42px, auto) minmax(36px, auto);
+  grid-template-rows: minmax(28px, auto) minmax(32px, auto) minmax(28px, auto);
+  gap: 0.18rem;
+  padding: 0.2rem;
+  background: var(--bg-well);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-key);
   margin-inline-start: auto;
-  gap: 0.1rem;
+  touch-action: manipulation;
+}
+.sci-dpad-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 36px;
+  min-block-size: 28px;
+  padding: 0.12rem 0.35rem;
+  border-radius: var(--radius-key);
+  background: var(--key3d-num-grad);
+  border: 1px solid var(--key3d-num-border);
+  color: var(--key3d-num-fg);
+  font-weight: 700;
+  box-shadow: var(--key3d-shadow);
+  cursor: pointer;
+}
+.sci-dpad-btn:active {
+  transform: translateY(var(--key-travel-y));
+  box-shadow: var(--key3d-pressed-shadow);
+}
+.sci-dpad-up {
+  grid-area: up;
+  min-inline-size: 42px;
+}
+.sci-dpad-down {
+  grid-area: down;
+  min-inline-size: 42px;
+}
+.sci-dpad-left {
+  grid-area: left;
+  min-block-size: 32px;
+}
+.sci-dpad-right {
+  grid-area: right;
+  min-block-size: 32px;
+}
+.sci-dpad-ok {
+  grid-area: ok;
+  min-inline-size: 38px;
+  min-block-size: 32px;
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: var(--text-on-accent);
+}
+@media (pointer: coarse) {
+  .sci-dpad-btn {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
 }
 .sci-controls .mode-btn {
   font-size: var(--text-xs);

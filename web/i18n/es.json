@@ -615,5 +615,6 @@
   "dock.toggle": "Mostrar u ocultar panel de historial y memoria",
   "dock.resize": "Cambiar ancho del panel",
   "dock.close": "Cerrar panel",
-  "shortcut.toggleDock": "Alternar panel derecho de Historial y Memoria"
+  "shortcut.toggleDock": "Alternar panel derecho de Historial y Memoria",
+  "sci.home": "INICIO"
 }

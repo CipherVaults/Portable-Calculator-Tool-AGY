@@ -615,5 +615,6 @@
   "dock.toggle": "Afficher ou masquer le panneau Historique et Mémoire",
   "dock.resize": "Changer la largeur du panneau",
   "dock.close": "Fermer le panneau",
-  "shortcut.toggleDock": "Basculer le panneau droit Historique et Mémoire"
+  "shortcut.toggleDock": "Basculer le panneau droit Historique et Mémoire",
+  "sci.home": "ACCUEIL"
 }

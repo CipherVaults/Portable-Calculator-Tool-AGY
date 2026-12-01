@@ -615,5 +615,6 @@
   "dock.toggle": "Mostra o nascondi pannello Cronologia e Memoria",
   "dock.resize": "Cambia larghezza pannello",
   "dock.close": "Chiudi pannello",
-  "shortcut.toggleDock": "Attiva/disattiva pannello destro Cronologia e Memoria"
+  "shortcut.toggleDock": "Attiva/disattiva pannello destro Cronologia e Memoria",
+  "sci.home": "HOME"
 }
