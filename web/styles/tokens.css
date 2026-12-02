@@ -579,7 +579,7 @@
   --graph-paper-text: #475569;
   --graph-paper-curve-1: #2563EB;
   --graph-paper-curve-2: #DC2626;
-  --graph-paper-curve-3: #059669;
+  --graph-paper-curve-3: #087e5d;
   --graph-paper-curve-4: #7C3AED;
   --graph-paper-curve-5: #D97706;
   --graph-paper-curve-6: #0891B2;
@@ -824,9 +824,7 @@
 /* Explicitly exempt from Classic Win95/98 Retro gray — always renders in    */
 /* authentic sculpted Obsidian Dark OR Bright Daylight Ivory hardware!       */
 /* ========================================================================= */
-.sci-hw-scope,
-:root[data-theme="terminal"] .sci-hw-scope,
-:root[data-theme="retro"][data-sci-finish="obsidian"] .sci-hw-scope {
+.sci-hw-scope {
   --bg-page: #0B0D11;
   --bg-surface: #151922;
   --bg-surface-hover: #1D2230;
@@ -906,8 +904,7 @@
   --hw-home-tile-fg: #FFFFFF;
 }
 
-:root[data-theme="daylight"] .sci-hw-scope,
-:root[data-theme="retro"][data-sci-finish="daylight"] .sci-hw-scope {
+:root[data-sci-finish="daylight"] .sci-hw-scope {
   --bg-page: #F2EFE9;
   --bg-surface: #E9E4DA;
   --bg-surface-hover: #DFD9CC;
@@ -973,3 +970,59 @@
   --hw-exe-shadow: 0 3px 0 #7E4E00, 0 4px 6px rgba(40, 36, 30, 0.28), inset 0 1.5px 0 rgba(255, 242, 188, 0.85);
   --hw-ctrl-shadow: 0 3px 0 #1B1E24, 0 4px 5px rgba(30, 28, 24, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
+/* Instrument molding, bezel, crowns and the two printed legend inks. */
+.sci-hw-scope {
+  --face-base: linear-gradient(140deg, #24272b, #191c21);
+  --face-edge: #101316;
+  --face-rim: #383b3d;
+  --face-seam: #111317;
+  --face-lip: #31353a;
+  --face-well: #0c0f12;
+  --face-reflection: #454b4d;
+  --face-silk: #e1e4df;
+  --face-teal-ink: #78e4ca;
+  --face-amber-ink: #ffba65;
+  --face-off: #53cfad;
+  --face-ink: #182025;
+  --face-light-ink: #ebede9;
+  --face-brand: #ebeee9;
+  --face-imprint: #b9c3c2;
+  --face-glass: linear-gradient(145deg, #121719 0%, #040607 65%, #0a0c0d);
+  --face-glass-lip: #50585a;
+  --face-screen-edge: #111719;
+  --face-screen-lip: #494f4e;
+  --face-screen: #ffffff;
+  --face-screen-ink: #18272b;
+  --face-strip: #1c292c;
+  --face-strip-ink: #f7fbf8;
+  --face-cap: radial-gradient(ellipse at 40% 27%, #f3f0eb 0%, #e4e1dd 32%, #d2d0cd 66%, #b8b9b8 100%);
+  --face-graphite: radial-gradient(ellipse at 40% 27%, #4a4d4f, #363a3c 40%, #25282a 100%);
+  --face-shift: radial-gradient(ellipse at 40% 27%, #7ce5cb, #48d5b4 38%, #199e89 100%);
+  --face-alpha: radial-gradient(ellipse at 40% 27%, #ffd18b, #fab651 38%, #d88923 100%);
+  --face-glyph-cutout: #eeece9;
+}
+:root[data-sci-finish="daylight"] .sci-hw-scope {
+  --face-base: linear-gradient(140deg, #f4f5f7, #eaecef);
+  --face-edge: #919598;
+  --face-rim: #fafbfa;
+  --face-seam: #c2c6ca;
+  --face-lip: #f4f6f5;
+  --face-well: #8a9394;
+  --face-reflection: #fdfffb;
+  --face-silk: #333d40;
+  --face-teal-ink: #005c50;
+  --face-amber-ink: #7d470e;
+  --face-off: #73dabe;
+}
+:root[data-contrast="more"] .sci-hw-scope {
+  --face-ink: #0c1316;
+  --face-shift: radial-gradient(ellipse at 40% 27%, #a4f5e2, #64e4c7 38%, #35bda2 100%);
+  --face-alpha: radial-gradient(ellipse at 40% 27%, #ffe3b6, #ffcd80 38%, #e9a345 100%);
+}
+:root[data-sci-finish="daylight"][data-contrast="more"] .sci-hw-scope {
+  --face-teal-ink: #004d43;
+  --face-amber-ink: #683b0b;
+}
+
+:root { --lcd-active-ink:#005b50; --lcd-active-bg:#d8f0e8; --lcd-error-ink:#8d231b; }
+:root[data-contrast="more"] { --lcd-active-ink:#005247; }

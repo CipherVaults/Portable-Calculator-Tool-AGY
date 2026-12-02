@@ -1,4 +1,7 @@
 //! Bounded numerical analysis and distribution functions on the graph bytecode VM.
+pub mod distribution;
+pub mod inequality;
+pub mod regression;
 use crate::{compile, AngleUnit, CompiledProgram, GraphError};
 use serde::{Deserialize, Serialize};
 
@@ -70,8 +73,7 @@ pub fn calculus(req: CalculusRequest) -> Result<Number> {
             end,
             angle_unit,
         } => {
-            if start > end
-                || end.abs_diff(start) >= 10_000
+            if end.saturating_sub(start) >= 10_000
                 || start.unsigned_abs() > (1 << 53)
                 || end.unsigned_abs() > (1 << 53)
             {
@@ -144,61 +146,67 @@ pub fn derivative(p: &CompiledProgram, x: f64) -> Result<f64> {
         .and_then(finite)
 }
 
-#[derive(Clone, Copy)]
-struct Panel {
+// The embedded Gauss (7-point) and Kronrod (15-point) formulas share seven
+// abscissae. Their difference estimates local error without forcing smooth,
+// oscillatory functions to meet the lower order of Simpson's rule.
+const QUADRATURE: [(f64, f64, f64); 7] = [
+    (0.991_455_371_120_812_6, 0.022_935_322_010_529_225, 0.0),
+    (
+        0.949_107_912_342_758_5,
+        0.063_092_092_629_978_55,
+        0.129_484_966_168_869_7,
+    ),
+    (0.864_864_423_359_769_1, 0.104_790_010_322_250_18, 0.0),
+    (
+        0.741_531_185_599_394_5,
+        0.140_653_259_715_525_92,
+        0.279_705_391_489_276_64,
+    ),
+    (0.586_087_235_467_691_1, 0.169_004_726_639_267_9, 0.0),
+    (
+        0.405_845_151_377_397_2,
+        0.190_350_578_064_785_42,
+        0.381_830_050_505_118_9,
+    ),
+    (0.207_784_955_007_898_48, 0.204_432_940_075_298_89, 0.0),
+];
+
+fn integrate_panel(
+    eval: &impl Fn(f64) -> f64,
     a: f64,
     b: f64,
-    fa: f64,
-    fm: f64,
-    fb: f64,
-}
-impl Panel {
-    fn estimate(self) -> f64 {
-        (self.b - self.a) / 6.0 * (self.fa + 4.0 * self.fm + self.fb)
+    absolute_error: f64,
+    depth: u8,
+    budget: &mut usize,
+) -> Result<f64> {
+    if *budget < 15 {
+        return Err(domain(
+            "Integration did not converge within the evaluation budget.",
+        ));
     }
-
-    fn refine(
-        self,
-        eval: &impl Fn(f64) -> f64,
-        tolerance: f64,
-        depth: u8,
-        budget: &mut usize,
-    ) -> Result<f64> {
-        if *budget < 2 {
-            return Err(domain(
-                "Integration did not converge within the evaluation budget.",
-            ));
-        }
-        *budget -= 2;
-        let mid = self.a + (self.b - self.a) * 0.5;
-        let l = Panel {
-            a: self.a,
-            b: mid,
-            fa: self.fa,
-            fm: finite(eval(self.a + (mid - self.a) * 0.5))?,
-            fb: self.fm,
-        };
-        let r = Panel {
-            a: mid,
-            b: self.b,
-            fa: self.fm,
-            fm: finite(eval(mid + (self.b - mid) * 0.5))?,
-            fb: self.fb,
-        };
-        let coarse = self.estimate();
-        let fine = finite(l.estimate() + r.estimate())?;
-        let delta = fine - coarse;
-        if delta.abs() <= 15.0 * tolerance {
-            return finite(fine + delta / 15.0);
-        }
-        if depth == 0 {
-            return Err(domain("Integration did not converge on this interval."));
-        }
-        finite(
-            l.refine(eval, tolerance * 0.5, depth - 1, budget)?
-                + r.refine(eval, tolerance * 0.5, depth - 1, budget)?,
-        )
+    *budget -= 15;
+    let half = (b - a) * 0.5;
+    let mid = a + half;
+    let center = finite(eval(mid))?;
+    let mut gauss = 0.417_959_183_673_469_4 * center;
+    let mut kronrod = 0.209_482_141_084_727_82 * center;
+    for (node, kw, gw) in QUADRATURE {
+        let pair = finite(eval(mid - half * node))? + finite(eval(mid + half * node))?;
+        gauss += gw * pair;
+        kronrod += kw * pair;
     }
+    let estimate = finite(kronrod * half)?;
+    if ((kronrod - gauss) * half).abs() <= absolute_error + 1e-11 * estimate.abs() {
+        return Ok(estimate);
+    }
+    if depth == 0 || mid == a || mid == b {
+        return Err(domain("Integration did not converge on this interval."));
+    }
+    let local_error = absolute_error * 0.5;
+    finite(
+        integrate_panel(eval, a, mid, local_error, depth - 1, budget)?
+            + integrate_panel(eval, mid, b, local_error, depth - 1, budget)?,
+    )
 }
 
 pub fn integral(p: &CompiledProgram, a: f64, b: f64) -> Result<f64> {
@@ -210,24 +218,24 @@ pub(crate) fn integrate(eval: &impl Fn(f64) -> f64, a: f64, b: f64) -> Result<f6
         return Ok(0.0);
     }
     let step = finite(b - a)? / 16.0;
-    let mut budget = 16_384;
+    // Ordinary integrals require defined endpoints. Preserve explicit checks
+    // at the partition boundaries, which the open quadrature does not sample.
+    finite(eval(a))?;
+    let mut budget = 16_384 - 17;
     let mut acc = SumAccumulator::default();
     let mut left = a;
-    let mut fa = finite(eval(a))?;
     for i in 1..=16 {
         let right = if i == 16 { b } else { a + f64::from(i) * step };
-        let fb = finite(eval(right))?;
-        let panel = Panel {
-            a: left,
-            b: right,
-            fa,
-            fb,
-            fm: finite(eval(left + (right - left) * 0.5))?,
-        };
-        let tolerance = 1e-11 * (1.0 / 16.0 + panel.estimate().abs());
-        acc.add(panel.refine(eval, tolerance, 20, &mut budget)?);
+        finite(eval(right))?;
+        acc.add(integrate_panel(
+            eval,
+            left,
+            right,
+            1e-11 / 16.0,
+            20,
+            &mut budget,
+        )?);
         left = right;
-        fa = fb;
     }
     finite(acc.value())
 }
@@ -259,11 +267,42 @@ pub fn root(expression: &str, x0: f64, unit: AngleUnit) -> Result<Number> {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase", deny_unknown_fields)]
 pub enum StatsRequest {
-    Summary { values: Vec<f64> },
-    NormalPdf { x: f64, mean: f64, sigma: f64 },
-    NormalCdf { x: f64, mean: f64, sigma: f64 },
-    BinomialPmf { n: u32, k: i32, p: f64 },
-    BinomialCdf { n: u32, k: i32, p: f64 },
+    Distribution {
+        family: distribution::Family,
+        query: distribution::Query,
+    },
+    Regression {
+        model: regression::Model,
+        x: Vec<f64>,
+        y: Vec<f64>,
+    },
+    Paired {
+        x: Vec<f64>,
+        y: Vec<f64>,
+    },
+    Summary {
+        values: Vec<f64>,
+    },
+    NormalPdf {
+        x: f64,
+        mean: f64,
+        sigma: f64,
+    },
+    NormalCdf {
+        x: f64,
+        mean: f64,
+        sigma: f64,
+    },
+    BinomialPmf {
+        n: u32,
+        k: i32,
+        p: f64,
+    },
+    BinomialCdf {
+        n: u32,
+        k: i32,
+        p: f64,
+    },
 }
 
 #[derive(Serialize)]
@@ -284,6 +323,9 @@ pub struct Summary {
 #[derive(Serialize)]
 #[serde(untagged)]
 pub enum Stats {
+    Probability(distribution::Probability),
+    Regression(regression::Fit),
+    Paired(Box<regression::Paired>),
     Summary(Summary),
     Distribution(Number),
 }
@@ -387,6 +429,11 @@ fn binomial(n: u32, k: i32, p: f64, cumulative: bool) -> Result<f64> {
 pub fn stats(req: StatsRequest) -> Result<Stats> {
     use StatsRequest::*;
     let value = match req {
+        Distribution { family, query } => {
+            return Ok(Stats::Probability(distribution::evaluate(family, query)?))
+        }
+        Regression { model, x, y } => return Ok(Stats::Regression(regression::fit(model, x, y)?)),
+        Paired { x, y } => return Ok(Stats::Paired(Box::new(regression::paired(x, y)?))),
         Summary { values } => return Ok(Stats::Summary(summary(values)?)),
         NormalPdf { x, mean, sigma } | NormalCdf { x, mean, sigma } => {
             if sigma <= 0.0 {

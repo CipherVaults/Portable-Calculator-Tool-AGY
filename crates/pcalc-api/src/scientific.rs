@@ -34,6 +34,25 @@ where
 }
 
 #[derive(Deserialize)]
+#[serde(untagged)]
+pub(crate) enum Inequality {
+    Polynomial(algebra::inequality::Request),
+    Window(numerical::inequality::Request),
+}
+#[derive(Serialize)]
+#[serde(untagged)]
+pub(crate) enum SignChart {
+    Polynomial(algebra::inequality::Output),
+    Window(numerical::inequality::Solution),
+}
+pub(crate) fn inequality(req: Inequality) -> Result<SignChart, ApiError> {
+    match req {
+        Inequality::Polynomial(p) => Ok(SignChart::Polynomial(algebra::inequality::solve(p)?)),
+        Inequality::Window(w) => Ok(SignChart::Window(numerical::inequality::solve(w)?)),
+    }
+}
+
+#[derive(Deserialize)]
 #[serde(
     tag = "action",
     rename_all = "camelCase",
@@ -43,6 +62,10 @@ where
 pub(crate) enum Equation {
     Polynomial {
         coefficients: Vec<Dec>,
+    },
+    ClassifiedLinear {
+        matrix: Vec<Vec<Dec>>,
+        rhs: Vec<Dec>,
     },
     Linear {
         matrix: Vec<Vec<Dec>>,
@@ -61,6 +84,7 @@ pub(crate) enum Equation {
 pub(crate) enum Solution {
     Polynomial { roots: Vec<Complex> },
     Linear { values: Vec<Dec> },
+    Classified(algebra::LinearFamily),
     Root(numerical::Number),
 }
 
@@ -69,6 +93,9 @@ pub(crate) fn equation(req: Equation) -> Result<Solution, ApiError> {
         Equation::Polynomial { coefficients } => Ok(Solution::Polynomial {
             roots: algebra::polynomial(&coefficients)?,
         }),
+        Equation::ClassifiedLinear { matrix, rhs } => {
+            Ok(Solution::Classified(algebra::classify_linear(matrix, rhs)?))
+        }
         Equation::Linear { matrix, rhs } => Ok(Solution::Linear {
             values: algebra::linear(matrix, rhs)?,
         }),

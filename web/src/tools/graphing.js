@@ -76,7 +76,7 @@ const SOLVE_BADGE_LABELS = Object.freeze({
   integral: "G-SOLV · ∫dx",
 });
 
-function readGraphPalette() {
+export function readGraphPalette() {
   const root = document.documentElement;
   const highContrast = root.dataset.contrast === "more";
   const cs = getComputedStyle(root);

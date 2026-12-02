@@ -1,0 +1,330 @@
+import { textbookExpression } from "./textbook.js";
+
+// Slot offsets refer to the editable UTF-16 source. The same source can be pasted,
+// copied, restored from history, or assembled by inserting templates on the deck.
+export function mathDocument(source) {
+  const parts = Array.from(
+    source.matchAll(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|[^\s]/gu),
+    (m) => m[0],
+  );
+  if (parts.some((token) => ["mod", "nPr", "nCr"].includes(token)))
+    return { kind: "expression", source };
+  let index = 0;
+  const precedence = { "+": 10, "-": 10, "*": 20, "/": 20, "^": 30 };
+  function read(minimum, depth) {
+    if (depth > 48 || index >= parts.length) throw new Error();
+    const token = parts[index++];
+    let node;
+    if (token === "(") {
+      node = read(0, depth + 1);
+      if (parts[index++] !== ")") throw new Error();
+    } else if (token === "+" || token === "-") {
+      const operand = read(25, depth + 1);
+      node = token === "+" ? operand : { kind: "unary", op: token, operand };
+    } else if (/^(?:\d|\.\d)/.test(token)) node = { kind: "number", value: token };
+    else if (/^(?:[A-Za-z_]|π)/.test(token)) {
+      if (parts[index] === "(" && token !== "Ans" && !/^[A-Z]$/.test(token)) {
+        index++;
+        const args = [read(0, depth + 1)];
+        while (parts[index] === ",") {
+          index++;
+          args.push(read(0, depth + 1));
+        }
+        if (parts[index++] !== ")") throw new Error();
+        node =
+          token === "sqrt" && args.length === 1
+            ? { kind: "root", radicand: args[0] }
+            : { kind: "call", name: token, args };
+      } else node = { kind: "symbol", id: token };
+    } else throw new Error();
+    while (index < parts.length) {
+      let op = parts[index],
+        implicit = false;
+      if (op === ")" || op === ",") break;
+      if (!Object.hasOwn(precedence, op)) {
+        if (!/^(?:\d|\.|\(|[a-zA-Zπ])/.test(op)) throw new Error();
+        implicit = true;
+        op = "*";
+      }
+      const p = precedence[op];
+      if (p < minimum) break;
+      if (!implicit) index++;
+      const right = read(op === "^" ? p : p + 1, depth + 1);
+      node =
+        op === "/"
+          ? { kind: "fraction", numerator: node, denominator: right }
+          : op === "^"
+            ? { kind: "power", base: node, exponent: right }
+            : { kind: "binary", op, left: node, right };
+    }
+    return node;
+  }
+  try {
+    if (parts.length <= 256) {
+      const node = read(0, 0);
+      if (index === parts.length) return node;
+    }
+  } catch {}
+  return { kind: "expression", source };
+}
+
+/** The linear input and the two-dimensional worksheet share UTF-16 selection offsets.
+ * Template edits are atomic transactions. Native typing, paste and IME keep the input as
+ * their editing surface; the visual lanes only project and navigate its selected range. */
+export function createMathEditor(field, view) {
+  const undoStack = [],
+    redoStack = [];
+  let updating = false,
+    expected = field.value;
+  const snapshot = () => ({ value: field.value, start: field.selectionStart, end: field.selectionEnd });
+  function remember() {
+    const state = snapshot(),
+      last = undoStack.at(-1);
+    if (!last || last.value !== state.value || last.start !== state.start || last.end !== state.end) {
+      undoStack.push(state);
+      if (undoStack.length > 100) undoStack.shift();
+    }
+    redoStack.length = 0;
+  }
+  const slots = () => Array.from(view.querySelectorAll("[data-math-slot]"));
+  const start = (slot) => Number(slot.dataset.slotStart),
+    end = (slot) => Number(slot.dataset.slotEnd);
+  function containing() {
+    return slots()
+      .filter((s) => start(s) <= field.selectionStart && field.selectionEnd <= end(s))
+      .sort((a, b) => end(a) - start(a) - (end(b) - start(b)) || (a.contains(b) ? 1 : -1));
+  }
+  function highlight() {
+    const current = containing()[0];
+    for (const s of slots()) s.classList.toggle("is-current", s === current);
+  }
+  function select(a, b = a) {
+    field.focus({ preventScroll: true });
+    field.setSelectionRange(a, b);
+    highlight();
+  }
+  function render() {
+    if (!updating && expected !== field.value) {
+      undoStack.length = 0;
+      redoStack.length = 0;
+    }
+    expected = field.value;
+    view.replaceChildren(...(field.value ? [textbookExpression(field.value, true)] : []));
+    view.setAttribute("aria-label", field.value);
+    highlight();
+  }
+  function changed() {
+    expected = field.value;
+    updating = true;
+    try {
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    } finally {
+      updating = false;
+    }
+    highlight();
+  }
+  function undo(redo = false) {
+    const from = redo ? redoStack : undoStack,
+      to = redo ? undoStack : redoStack;
+    if (!from.length) return false;
+    const s = from.pop();
+    to.push(snapshot());
+    field.value = s.value;
+    select(s.start, s.end);
+    changed();
+    return true;
+  }
+  function preceding(at) {
+    const nodes = Array.from(view.querySelectorAll("[data-math-rank]"))
+      .filter((n) => Number(n.dataset.mathEnd) === at && Number(n.dataset.mathRank) >= 25)
+      .sort((a, b) => Number(a.dataset.mathStart) - Number(b.dataset.mathStart));
+    if (nodes.length) return Number(nodes[0].dataset.mathStart);
+    const prefix = field.value.slice(0, at);
+    const match = /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$|[A-Za-z_][A-Za-z_0-9]*$/u.exec(prefix);
+    return match?.index ?? at;
+  }
+  function insert(template, { erase = false, overwrite = false, replace = false } = {}) {
+    let a = field.selectionStart,
+      b = field.selectionEnd;
+    let removingLane = false;
+    if (erase) {
+      const lane = containing()[0];
+      if (lane && b === end(lane) && (a === start(lane) || (a === b && b - start(lane) === 1))) {
+        a = start(lane);
+        if (field.value.slice(a, b) !== "□") {
+          template = "□";
+        } else {
+          const owner = lane.parentElement.closest("[data-math-rank]");
+          const peers = slots().filter((s) => s.dataset.slotGroup === lane.dataset.slotGroup);
+          const left = peers.find(
+            (s) => s.dataset.mathSlot === "numerator" || s.dataset.mathSlot === "base",
+          );
+          if (owner) {
+            a = Number(owner.dataset.mathStart);
+            b = Number(owner.dataset.mathEnd);
+            template =
+              left && left !== lane
+                ? field.value.slice(start(left), end(left))
+                : owner.closest("[data-math-slot]")
+                  ? "□"
+                  : "";
+          }
+        }
+        removingLane = true;
+      } else if (a === b && a > 0 && field.value[a - 1] === ")") {
+        const owner = Array.from(view.querySelectorAll("[data-math-rank]")).find(
+          (n) => Number(n.dataset.mathEnd) === a,
+        );
+        const last = Array.from(owner?.querySelectorAll("[data-math-slot]") || []).sort(
+          (l, r) => end(r) - end(l),
+        )[0];
+        if (last) {
+          select(start(last), end(last));
+          return true;
+        }
+      }
+    }
+    if (replace) {
+      a = 0;
+      b = field.value.length;
+    }
+    if (erase && !removingLane && a === b) {
+      if (a === 0) return false;
+      a -= Array.from(field.value.slice(0, a)).at(-1).length;
+    }
+    const fraction = template === "(□)/(□)",
+      power = template === "^(□)" || template === "^2";
+    if (!erase && !replace && a === b && (fraction || power)) a = preceding(a);
+    let chosen = replace ? "" : field.value.slice(a, b);
+    if (chosen === "□") chosen = "";
+    let text = template;
+    if (power) {
+      // Group multi-term bases and signed literals to keep power precedence exact.
+      const base =
+        chosen && /^(?:[\w.]+|\([^()]*\))$/u.test(chosen) ? chosen : "(" + (chosen || "□") + ")";
+      text = base + template;
+    } else if (!erase && chosen && text.includes("□")) {
+      text = text.replace("□", () => chosen);
+    }
+    if (!erase && a === b && overwrite && b < field.value.length)
+      b += Array.from(field.value.slice(b))[0].length;
+    if (field.maxLength > 0 && field.value.length - (b - a) + text.length > field.maxLength)
+      return false;
+    remember();
+    field.setRangeText(text, a, b, "end");
+    const next = text.indexOf("□");
+    if (next >= 0) select(a + next, a + next + 1);
+    else select(a + text.length);
+    changed();
+    return true;
+  }
+  function move(direction) {
+    if (!["left", "right", "up", "down"].includes(direction)) return false;
+    const groups = containing(),
+      lane = groups[0];
+    if (!lane) return false;
+    const horizontal = direction === "left" || direction === "right";
+    if (
+      horizontal &&
+      field.selectionStart === field.selectionEnd &&
+      ((direction === "right" && field.selectionEnd < end(lane)) ||
+        (direction === "left" && field.selectionStart > start(lane)))
+    ) {
+      const cursor = direction === "right" ? field.selectionEnd + 1 : field.selectionStart - 1;
+      select(cursor);
+      return true;
+    }
+    for (const parent of groups) {
+      const peers = slots()
+        .filter((s) => s.dataset.slotGroup === parent.dataset.slotGroup)
+        .sort((a, b) => Number(a.dataset.slotOrder) - Number(b.dataset.slotOrder));
+      const index = peers.indexOf(parent);
+      let target;
+      if (horizontal) target = peers[index + (direction === "right" ? 1 : -1)];
+      else {
+        const up = direction === "up",
+          tiers = {
+            numerator: 1,
+            denominator: -1,
+            base: 0,
+            exponent: 1,
+            argument: 0,
+            "log-base": -1,
+            at: -1,
+            integrand: 0,
+            summand: 0,
+            lower: -1,
+            upper: 1,
+            radicand: 0,
+          };
+        const here = tiers[parent.dataset.mathSlot] ?? 0;
+        target = peers
+          .filter((s) => (up ? tiers[s.dataset.mathSlot] > here : tiers[s.dataset.mathSlot] < here))
+          .sort(
+            (a, b) =>
+              Math.abs(tiers[a.dataset.mathSlot] - here) - Math.abs(tiers[b.dataset.mathSlot] - here),
+          )[0];
+      }
+      if (target) {
+        select(start(target), end(target));
+        return true;
+      }
+    }
+    if (horizontal) {
+      const outer = groups.at(-1).parentElement.closest("[data-math-rank]");
+      if (outer) {
+        const cursor = Number(outer.dataset[direction === "right" ? "mathEnd" : "mathStart"]);
+        if (field.selectionStart === cursor && field.selectionEnd === cursor) return false;
+        select(cursor);
+        return true;
+      }
+    }
+    return false;
+  }
+  function pickLane(event) {
+    const lane = event.target.closest?.("[data-math-slot]");
+    if (!lane) return;
+    event.preventDefault();
+    select(start(lane), end(lane));
+  }
+  view.addEventListener("pointerdown", pickLane);
+  view.addEventListener("click", pickLane);
+  field.addEventListener("select", highlight);
+  field.addEventListener("beforeinput", (event) => {
+    if (!event.inputType.startsWith("history")) {
+      remember();
+      expected = null;
+    } else if (event.cancelable && undo(event.inputType === "historyRedo")) event.preventDefault();
+  });
+  // Native beforeinput fires before the value changes; accept that one transition
+  // before the containing worksheet paints.
+  field.addEventListener(
+    "input",
+    () => {
+      if (expected === null) expected = field.value;
+    },
+    { capture: true },
+  );
+  field.addEventListener("keydown", (event) => {
+    if (event.isComposing || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && (key === "z" || key === "y")) {
+      if (undo(key === "y" || event.shiftKey)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
+    if (
+      !event.shiftKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      key.startsWith("arrow") &&
+      move(key.slice(5))
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  });
+  return { render, insert, move, undo };
+}

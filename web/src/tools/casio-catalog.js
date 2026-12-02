@@ -4,7 +4,7 @@ import { engineCall } from "../engine.js";
 import { t } from "../i18n.js";
 
 export const CASIO_CATALOG = [
-  ["sci.calculus", ["derivative(x^2,2)", "integral(x^2,0,1)", "sum(k^2,1,10)"]],
+  ["sci.calculus", ["derivative(□,□)", "integral(□,□,□)", "sum(□,□,□)"]],
   ["sci.complex", ["cabs(3,4)", "carg(1,1)"]],
   ["sci.trigHyp", ["sin(", "cos(", "tan(", "asin(", "acos(", "atan(", "sinh(", "cosh(", "tanh("]],
   ["sci.logExp", ["ln(", "log(", "log2(", "exp(", "sqrt(", "cbrt("]],

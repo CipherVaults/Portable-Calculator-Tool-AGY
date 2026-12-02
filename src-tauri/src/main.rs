@@ -12,11 +12,11 @@ use commands::{
     appkey_set_enabled, appkey_status, close_mini_window, engine_call, get_launch_config,
     is_smoke_test, launch_mini_window, note_delete, note_list, note_load, note_save,
     open_main_window, open_manual_window, open_mini_window, open_new_mini_window,
-    open_or_focus_main_window,
-    parse_valid_contrast, parse_valid_lang, parse_valid_scale, parse_valid_theme, parse_valid_view,
-    report_smoke_result, set_always_on_top, store_clear, store_load, store_save, store_save_if,
-    window_close, window_is_maximized, window_minimize, window_resize_mini, window_start_dragging,
-    window_toggle_maximize, AppState, LaunchPrefs, SMOKE_SENTINEL,
+    open_or_focus_main_window, parse_valid_contrast, parse_valid_lang, parse_valid_scale,
+    parse_valid_theme, parse_valid_view, report_smoke_result, set_always_on_top, store_clear,
+    store_load, store_save, store_save_if, window_close, window_is_maximized, window_minimize,
+    window_resize_mini, window_start_dragging, window_toggle_maximize, AppState, LaunchPrefs,
+    SMOKE_SENTINEL,
 };
 use pcalc_store::DocStore;
 use tauri::Manager;

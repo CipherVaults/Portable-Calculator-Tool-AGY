@@ -7,9 +7,14 @@
 #![forbid(unsafe_code)]
 
 pub mod algebra;
+pub mod format;
+mod formula;
+mod fraction;
 pub mod memory;
 pub mod prog;
+pub mod recurrence;
 pub mod scientific;
+pub mod sheet;
 pub mod standard;
 
 use calc_num::NumError;

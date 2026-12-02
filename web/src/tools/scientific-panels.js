@@ -26,6 +26,7 @@ const SCI_OPERATIONS = {
   equation: [
     ["quadratic", "sci.quadratic"],
     ["cubic", "sci.cubic"],
+    ["quartic", "lcd.quartic"],
     ["linear", "sci.linear"],
     ["root", "sci.root"],
   ],
@@ -33,6 +34,7 @@ const SCI_OPERATIONS = {
     ["add", "A + B"],
     ["sub", "A − B"],
     ["mul", "A × B"],
+    ["rref", "RREF(A)"],
     ["det", "det(A)"],
     ["inverse", "A⁻¹"],
     ["transpose", "Aᵀ"],
@@ -43,10 +45,20 @@ const SCI_OPERATIONS = {
   ],
   stat: [
     ["summary", "sci.summary"],
-    ["normalPdf", "sci.normalPdf"],
-    ["normalCdf", "sci.normalCdf"],
-    ["binomialPmf", "sci.binomialPmf"],
-    ["binomialCdf", "sci.binomialCdf"],
+    ["paired", "lcd.paired"],
+    ["linearReg", "y = a + bx"],
+    ["quadraticReg", "y = a + bx + cx²"],
+    ["exponentialReg", "y = a·exp(bx)"],
+    ["logarithmicReg", "y = a + b·ln(x)"],
+    ["powerReg", "y = a·xᵇ"],
+  ],
+  distribution: [
+    ["normal", "N(μ, σ²)"],
+    ["binomial", "Bin(n, p)"],
+    ["poisson", "Pois(λ)"],
+    ["studentT", "t(ν)"],
+    ["chiSquare", "χ²(ν)"],
+    ["f", "F(d₁,d₂)"],
   ],
 };
 const SCI_STATS = [
@@ -65,13 +77,14 @@ const SCI_STATS = [
 const SCI_VECTOR_OPS = ["dot", "cross", "norm", "angle"];
 
 function scienceLabel(text) {
-  return text.startsWith("sci.")
+  return /^(sci|lcd)\./.test(text)
     ? el("span", { text: t(text), dataset: { i18n: text } })
     : el("span", { text });
 }
 
 function scienceComplex(z, decimal = String) {
-  const re = String(z.re), im = String(z.im);
+  const re = String(z.re),
+    im = String(z.im);
   if (im === "0") return decimal(re);
   const abs = im.replace(/^-/, "");
   const unit = abs === "1" ? "" : decimal(abs);
@@ -80,8 +93,9 @@ function scienceComplex(z, decimal = String) {
 }
 
 function scienceAnswer(res, decimal, polar) {
+  if (res.endpoint) return { text: res.endpoint, node: el("span", { text: res.endpoint }) };
   if (Array.isArray(res.roots)) {
-    const roots = res.roots.map((z, i) => "x" + "₁₂₃"[i] + " = " + scienceComplex(z, decimal));
+    const roots = res.roots.map((z, i) => "x" + "₁₂₃₄"[i] + " = " + scienceComplex(z, decimal));
     return {
       text: roots.join("  ·  "),
       node: el(
@@ -91,37 +105,117 @@ function scienceAnswer(res, decimal, polar) {
       ),
     };
   }
+  if (res.coefficients || res.correlation !== undefined) {
+    const rows = res.coefficients
+      ? res.coefficients.map((v, i) => [String.fromCharCode(97 + i), v]).concat([["R²", res.rSquared]])
+      : [
+          ["x̄", res.x.mean],
+          ["ȳ", res.y.mean],
+          ["Cov(X,Y)", res.covariance],
+          ["r", res.correlation],
+        ];
+    const text = rows.map(([label, v]) => label + " = " + (v ?? "—")).join("  ·  ");
+    return {
+      text,
+      node: el(
+        "div",
+        { className: "book-results" },
+        rows.map(([label, v]) => el("span", { text: label + " = " + (v ?? "—") })),
+      ),
+    };
+  }
   if (res.values) return scienceAnswer({ value: res.values }, decimal);
   if (Object.hasOwn(res, "re")) {
     const text = polar ? decimal(polar[0]) + " ∠ " + decimal(polar[1]) : scienceComplex(res, decimal);
     return { text, node: el("span", { text: localizeDigits(text) }) };
   }
   if (Object.hasOwn(res, "sumSquares")) {
-    const items = SCI_STATS.map(([key, label]) => [label, res[key] == null ? "—" : decimal(String(res[key]))]);
+    const items = SCI_STATS.map(([key, label]) => [
+      label,
+      res[key] == null ? "—" : decimal(String(res[key])),
+    ]);
     const node = el("dl", { className: "book-stats" });
     for (const [label, val] of items)
       node.append(el("dt", { text: label }), el("dd", { text: localizeDigits(String(val)) }));
     return { text: items.map(([k, v]) => k + "=" + v).join(" · "), node };
   }
   if (Array.isArray(res.value)) {
-    const matrix = (Array.isArray(res.value[0]) ? res.value : [res.value]).map(row => row.map(decimal));
+    const matrix = (Array.isArray(res.value[0]) ? res.value : [res.value]).map((row) => row.map(decimal));
     return { text: matrix.map((row) => "[" + row.join(", ") + "]").join(" "), node: textbookMatrix(matrix) };
   }
   const text = decimal(String(res.value));
   return { text, node: textbookExpression(text) };
 }
 
-export function mountScienceForm(kind, host, { angleUnit, complexMode, decimal, preview, publish, recordHistory, surface }) {
+function sciencePlot(points, observations, shadeTo = null) {
+  const canvas = el("canvas", {
+    className: "lcd-stat-plot",
+    attrs: { role: "img", "aria-label": t("sci.graph") },
+  });
+  canvas.width = 608;
+  canvas.height = 142;
+  const ctx = canvas.getContext("2d");
+  const samples = [...points, ...observations].filter((p) => p.every(Number.isFinite));
+  if (!samples.length || !ctx) return canvas;
+  const xs = samples.map((p) => p[0]),
+    ys = samples.map((p) => p[1]);
+  const x0 = Math.min(...xs),
+    x1 = Math.max(...xs),
+    y0 = Math.min(0, ...ys),
+    y1 = Math.max(...ys);
+  const project = ([x, y]) => [
+    6 + ((x - x0) / (x1 - x0 || 1)) * 596,
+    136 - ((y - y0) / (y1 - y0 || 1)) * 130,
+  ];
+  const colors = getComputedStyle(byLcdFace());
+  ctx.strokeStyle = colors.getPropertyValue("--hw-lcd-accent");
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.lineWidth = 2.5;
+  if (shadeTo !== null) {
+    const shade = samples.filter((p) => p[0] <= shadeTo);
+    if (shade.length) {
+      ctx.beginPath();
+      ctx.moveTo(...project([shade[0][0], 0]));
+      for (const p of shade) ctx.lineTo(...project(p));
+      ctx.lineTo(...project([shade.at(-1)[0], 0]));
+      ctx.closePath();
+      ctx.globalAlpha = 0.22;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+  ctx.beginPath();
+  points.forEach((p, i) => {
+    if (p.every(Number.isFinite)) ctx[i ? "lineTo" : "moveTo"](...project(p));
+  });
+  ctx.stroke();
+  for (const p of observations) {
+    ctx.beginPath();
+    ctx.arc(...project(p), 4, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+  return canvas;
+}
+function byLcdFace() {
+  return document.getElementById("card-scientific");
+}
+
+export function mountScienceForm(
+  kind,
+  host,
+  { angleUnit, complexMode, decimal, preview, publish, recordHistory, surface },
+) {
   const actions = SCI_OPERATIONS[kind];
   const action = el("select", { id: "sci-" + kind + "-action" });
   for (const [value, label] of actions) {
-    const opt = el("option", { value, text: label.startsWith("sci.") ? t(label) : label });
-    if (label.startsWith("sci.")) opt.dataset.i18n = label;
+    const opt = el("option", { value, text: /^(sci|lcd)\./.test(label) ? t(label) : label });
+    if (/^(sci|lcd)\./.test(label)) opt.dataset.i18n = label;
     action.append(opt);
   }
   const size = el("select", { id: "sci-" + kind + "-size" }, [
     el("option", { value: "2", text: "2 × 2" }),
     el("option", { value: "3", text: "3 × 3" }),
+    el("option", { value: "4", text: "4 × 4" }),
   ]);
   const sizeWrap = el("label", { className: "sci-field" }, [scienceLabel("sci.dimensions"), size]);
   const fields = el("div", { className: "sci-fields" });
@@ -136,7 +230,7 @@ export function mountScienceForm(kind, host, { angleUnit, complexMode, decimal, 
   const form = el("form", { className: "sci-workform", attrs: { autocomplete: "off" } }, [
     el("div", { className: "sci-form-controls" }, [
       el("label", { className: "sci-field" }, [
-        scienceLabel(kind === "stat" ? "sci.distribution" : "sci.operation"),
+        scienceLabel(kind === "distribution" ? "sci.distribution" : "sci.operation"),
         action,
       ]),
       sizeWrap,
@@ -152,6 +246,7 @@ export function mountScienceForm(kind, host, { angleUnit, complexMode, decimal, 
   let revision = 0;
   let result = null;
   let polarResult = null;
+  let curve = null;
 
   function readField(name) {
     return (inputs.get(name)?.value || "").trim();
@@ -212,14 +307,17 @@ export function mountScienceForm(kind, host, { angleUnit, complexMode, decimal, 
   function rebuild() {
     drafts.set(currentKey, snapshot());
     const op = action.value;
+    const vector = kind === "matrix" && SCI_VECTOR_OPS.includes(op);
+    for (const option of size.options) {
+      option.disabled = vector && option.value === "4";
+      option.textContent = vector ? option.value + "D" : option.value + " × " + option.value;
+    }
+    if (vector && size.value === "4") size.value = "3";
     const n = Number(size.value);
     currentKey = op + ":" + n;
     inputs = new Map();
     fields.replaceChildren();
-    sizeWrap.hidden = !(
-      (kind === "matrix" && !SCI_VECTOR_OPS.includes(op)) ||
-      (kind === "equation" && op === "linear")
-    );
+    sizeWrap.hidden = !((kind === "matrix" && op !== "rref") || (kind === "equation" && op === "linear"));
     error.textContent = "";
     if (kind === "calculus" || op === "root") {
       field(
@@ -245,37 +343,65 @@ export function mountScienceForm(kind, host, { angleUnit, complexMode, decimal, 
     } else if (kind === "equation") {
       if (op === "linear") {
         grid("A", n, n);
-        grid("b", n, 1, [["1"], ["2"], ["3"]]);
+        grid("b", n, 1, [["1"], ["2"], ["3"], ["4"]]);
       } else {
-        const cubic = op === "cubic";
-        const defaults = cubic ? ["1", "-6", "11", "-6"] : ["1", "0", "1"];
+        const defaults =
+          op === "quartic"
+            ? ["1", "0", "0", "0", "-1"]
+            : op === "cubic"
+              ? ["1", "-6", "11", "-6"]
+              : ["1", "-3", "2"];
         defaults.forEach((v, i) =>
-          field(
-            fields,
-            "abcd"[i],
-            "abcd"[i] + " · " + (cubic ? ["x³", "x²", "x", "1"] : ["x²", "x", "1"])[i],
-            v,
-          ),
+          field(fields, "abcde"[i], "abcde"[i] + " · x" + "⁰¹²³⁴"[defaults.length - 1 - i], v),
         );
       }
     } else if (kind === "matrix") {
       if (SCI_VECTOR_OPS.includes(op)) {
-        grid("u", 1, 3, [["1", "0", "0"]]);
-        if (op !== "norm") grid("v", 1, 3, [["0", "1", "0"]]);
+        grid("u", 1, Math.min(n, 3), [["1", "0", "0"]]);
+        if (op !== "norm") grid("v", 1, Math.min(n, 3), [["0", "1", "0"]]);
+      } else if (op === "rref") {
+        field(fields, "matrix", "A", "1,2,5;2,5,12", false);
       } else {
         grid("A", n, n);
         if (["add", "sub", "mul"].includes(op)) grid("B", n, n);
       }
+    } else if (kind === "distribution") {
+      const query = el("select", { id: "sci-distribution-query" });
+      for (const [v, label] of [
+        ["cdf", "P(X ≤ x)"],
+        ["survival", "P(X > x)"],
+        ["interval", "P(a ≤ X ≤ b)"],
+        ["inverse", "Q(p)"],
+        ["density", "f(x)"],
+      ])
+        query.append(el("option", { value: v, text: label }));
+      fields.append(query);
+      inputs.set("query", query);
+      for (const [id, label, v] of {
+        normal: [
+          ["mean", "μ", "0"],
+          ["sigma", "σ", "1"],
+        ],
+        binomial: [
+          ["n", "n", "10"],
+          ["p", "p", "0.5"],
+        ],
+        poisson: [["lambda", "λ", "2"]],
+        studentT: [["df", "ν", "5"]],
+        chiSquare: [["df", "ν", "5"]],
+        f: [
+          ["df1", "d₁", "5"],
+          ["df2", "d₂", "10"],
+        ],
+      }[op])
+        field(fields, id, label, v);
+      field(fields, "x", "x / p / b", "1");
+      field(fields, "lo", "a", "0");
     } else if (op === "summary") {
-      field(fields, "values", "sci.sample", "1, 2, 3, 4, 5", false);
-    } else if (op.startsWith("normal")) {
-      field(fields, "x", "x", "0");
-      field(fields, "mean", "μ", "0");
-      field(fields, "sigma", "σ", "1");
-    } else {
-      field(fields, "n", "n", "10");
-      field(fields, "k", "k", "5");
-      field(fields, "p", "p", "0.5");
+      field(fields, "values", "sci.sample", "2, 4, 4, 6", false);
+    } else if (kind === "stat") {
+      field(fields, "xs", "x", "1,2,3,4", false);
+      field(fields, "ys", "y", "2,4,6,8", false);
     }
     setValues(drafts.get(currentKey));
     changed();
@@ -306,18 +432,23 @@ export function mountScienceForm(kind, host, { angleUnit, complexMode, decimal, 
           : op + "(" + a + ")";
     }
     if (op === "linear") return "A x = b";
-    if (op === "cubic" || op === "quadratic") {
-      const vars = op === "cubic" ? ["x^3", "x^2", "x", ""] : ["x^2", "x", ""];
+    if (["quartic", "cubic", "quadratic"].includes(op)) {
+      const vars =
+        op === "quartic"
+          ? ["x^4", "x^3", "x^2", "x", ""]
+          : op === "cubic"
+            ? ["x^3", "x^2", "x", ""]
+            : ["x^2", "x", ""];
       return (
         vars
-          .map((v, i) => (readField("abcd"[i]) || "0") + v)
+          .map((v, i) => (readField("abcde"[i]) || "0") + v)
           .join(" + ")
           .replace(/\+ -/g, "− ") + " = 0"
       );
     }
     if (op === "summary") return "x = [" + readField("values") + "]";
     const label = actions.find(([id]) => op === id)?.[1] || "";
-    return label.startsWith("sci.") ? t(label) : label;
+    return /^(sci|lcd)\./.test(label) ? t(label) : label;
   }
   function request() {
     const op = action.value,
@@ -363,14 +494,55 @@ export function mountScienceForm(kind, host, { angleUnit, complexMode, decimal, 
           {
             action: op,
             angleUnit: angle,
-            a: valuesGrid("u", 1, 3)[0],
-            ...(op === "norm" ? {} : { b: valuesGrid("v", 1, 3)[0] }),
+            a: valuesGrid("u", 1, Math.min(n, 3))[0],
+            ...(op === "norm" ? {} : { b: valuesGrid("v", 1, Math.min(n, 3))[0] }),
           },
         ];
       }
+      if (op === "rref")
+        return [
+          "calc.matrix",
+          {
+            action: op,
+            a: readField("matrix")
+              .split(";")
+              .map((row) =>
+                normalizeAsciiDigits(row)
+                  .trim()
+                  .split(/[\s,،]+/),
+              ),
+          },
+        ];
       return [
         "calc.matrix",
         { action: op, a: valuesGrid("A", n, n), ...(inputs.has("B00") ? { b: valuesGrid("B", n, n) } : {}) },
+      ];
+    }
+    if (kind === "distribution") {
+      const q = readField("query");
+      const family = { kind: op };
+      for (const k of inputs.keys()) if (!["query", "x", "lo"].includes(k)) family[k] = numeric(k);
+      const x = numeric("x");
+      const query =
+        q === "interval"
+          ? { kind: q, lo: numeric("lo"), hi: x }
+          : q === "inverse"
+            ? { kind: q, p: x }
+            : { kind: q, x };
+      return ["calc.stats", { action: "distribution", family, query }];
+    }
+    if (kind === "stat" && op !== "summary") {
+      const list = (k) =>
+        normalizeAsciiDigits(readField(k))
+          .trim()
+          .split(/[\s,;،]+/)
+          .map(Number);
+      const xy = { x: list("xs"), y: list("ys") };
+      return [
+        "calc.stats",
+        op === "paired"
+          ? { action: "paired", ...xy }
+          : { action: "regression", model: op.slice(0, -3), ...xy },
       ];
     }
     if (op === "summary") {
@@ -392,6 +564,7 @@ export function mountScienceForm(kind, host, { angleUnit, complexMode, decimal, 
     error.textContent = "";
     result = null;
     polarResult = null;
+    curve = null;
     preview(kind, expression());
   }
   function show() {
@@ -403,7 +576,8 @@ export function mountScienceForm(kind, host, { angleUnit, complexMode, decimal, 
     const expr = expression(),
       values = snapshot(),
       opKey = action.value,
-      sizeKey = size.value, submittedAngle = angleUnit();
+      sizeKey = size.value,
+      submittedAngle = angleUnit();
     error.textContent = "";
     try {
       const [name, args] = request();
@@ -413,15 +587,39 @@ export function mountScienceForm(kind, host, { angleUnit, complexMode, decimal, 
       result = response.result;
       if (Object.hasOwn(result, "re")) {
         const a = [result.re, result.im];
-        if (a.every(value => value === "0")) polarResult = ["0","0"];
+        if (a.every((value) => value === "0")) polarResult = ["0", "0"];
         else {
-          const polar = await Promise.all(["abs","arg"].map(action =>
-            engineCall("calc.complex", {action, a, angleUnit:submittedAngle})));
+          const polar = await Promise.all(
+            ["abs", "arg"].map((action) =>
+              engineCall("calc.complex", { action, a, angleUnit: submittedAngle }),
+            ),
+          );
           if (ticket !== revision) return;
-          polarResult = polar.every(r => r.ok === "true") ? polar.map(r => r.result.re) : null;
+          polarResult = polar.every((r) => r.ok === "true") ? polar.map((r) => r.result.re) : null;
         }
       }
       const answer = scienceAnswer(result, decimal, complexMode() === "polar" && polarResult);
+      if (kind === "stat" && result.predictions) {
+        const xs = args.x,
+          ys = args.y;
+        curve = sciencePlot(
+          xs.map((x, i) => [x, result.predictions[i]]).sort((a, b) => a[0] - b[0]),
+          xs.map((x, i) => [x, ys[i]]),
+        );
+      }
+      if (kind === "distribution" && args.family.kind === "normal") {
+        const { mean, sigma } = args.family;
+        const xs = Array.from({ length: 65 }, (_, i) => mean + (i / 8 - 4) * sigma);
+        const points = await Promise.all(
+          xs.map(async (x) => {
+            const r = await engineCall("calc.stats", { action: "normalPdf", x, mean, sigma });
+            return [x, r.result?.value];
+          }),
+        );
+        if (ticket !== revision) return;
+        curve = sciencePlot(points, [], args.query.kind === "cdf" ? args.query.x : null);
+      }
+      if (curve) answer.node = el("div", { className: "lcd-stat-result" }, [answer.node, curve]);
       publish(kind, answer);
       if (save) {
         await recordHistory({
@@ -451,6 +649,7 @@ export function mountScienceForm(kind, host, { angleUnit, complexMode, decimal, 
   size.addEventListener("change", rebuild);
   rebuild();
   return {
+    capture: () => ({ op: action.value, size: size.value, fields: snapshot() }),
     hasResult: () => Boolean(result),
     recalculate: () => calculate(false),
     show,
@@ -459,14 +658,14 @@ export function mountScienceForm(kind, host, { angleUnit, complexMode, decimal, 
       for (const field of inputs.values()) field.value = "";
       changed();
     },
-    restore: async (data) => {
+    restore: async (data, commit = true) => {
       if (!actions.some(([id]) => id === data.op)) return;
       action.value = data.op;
-      size.value = data.size === "3" ? "3" : "2";
+      size.value = ["2", "3", "4"].includes(data.size) ? data.size : "2";
       rebuild();
       setValues(data.fields);
       changed();
-      await calculate(false);
+      if (commit) await calculate(false);
     },
   };
 }

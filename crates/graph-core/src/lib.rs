@@ -11,6 +11,8 @@
 #![forbid(unsafe_code)]
 
 pub mod compiler;
+pub mod conic;
+pub mod instrument;
 pub mod numerical;
 pub mod sampler;
 

@@ -459,7 +459,7 @@ pub fn validate_history_entry_struct(entry: &HistoryEntry, prefix: &str) -> Resu
             || !matches!(settings.complex_mode.as_str(), "real" | "rect" | "polar")
             || !matches!(
                 settings.result_format.as_str(),
-                "auto" | "exact" | "mixed" | "decimal" | "eng" | "sci"
+                "auto" | "exact" | "mixed" | "decimal" | "eng" | "sci" | "improper" | "dms"
             )
             || !serde_json::to_vec(state).is_ok_and(|bytes| bytes.len() <= MAX_CASIO_STATE_BYTES)
         {
@@ -588,16 +588,16 @@ fn validate_settings(req: &str) -> Result<String, ApiError> {
             "historyDock must be \"auto\", \"open\", or \"hidden\".",
         ));
     }
-    for (field, val) in [
-        ("miniBasicWidth", doc.mini_basic_width),
-        ("miniSciWidth", doc.mini_sci_width),
+    for (field, val, minimum) in [
+        ("miniBasicWidth", doc.mini_basic_width, 260),
+        ("miniSciWidth", doc.mini_sci_width, 208),
     ] {
         if let Some(w) = val {
-            if !(260..=2000).contains(&w) {
+            if !(minimum..=2000).contains(&w) {
                 return Err(ApiError::new(
                     "invalid_document",
                     Some(field.to_string()),
-                    format!("{field} must be within 260..=2000."),
+                    format!("{field} must be within {minimum}..=2000."),
                 ));
             }
         }
@@ -658,8 +658,7 @@ fn is_valid_iso_date(s: &str) -> bool {
 }
 
 fn is_valid_iso_time(s: &str) -> bool {
-    matches!(s.len(), 5 | 8)
-        && date_core::parse_time(s, date_core::Field::TargetTime, true).is_ok()
+    matches!(s.len(), 5 | 8) && date_core::parse_time(s, date_core::Field::TargetTime, true).is_ok()
 }
 
 fn validate_countdowns(req: &str) -> Result<String, ApiError> {
@@ -1055,11 +1054,23 @@ mod tests {
 
         // Out-of-bounds Mini dimensions are rejected with exact field attribution.
         for (payload, field) in [
-            (r#"{"schemaVersion":1,"miniBasicWidth":259}"#, "miniBasicWidth"),
-            (r#"{"schemaVersion":1,"miniBasicWidth":2001}"#, "miniBasicWidth"),
+            (
+                r#"{"schemaVersion":1,"miniBasicWidth":259}"#,
+                "miniBasicWidth",
+            ),
+            (
+                r#"{"schemaVersion":1,"miniBasicWidth":2001}"#,
+                "miniBasicWidth",
+            ),
             (r#"{"schemaVersion":1,"miniSciWidth":200}"#, "miniSciWidth"),
-            (r#"{"schemaVersion":1,"miniBasicHeight":399}"#, "miniBasicHeight"),
-            (r#"{"schemaVersion":1,"miniSciHeight":1601}"#, "miniSciHeight"),
+            (
+                r#"{"schemaVersion":1,"miniBasicHeight":399}"#,
+                "miniBasicHeight",
+            ),
+            (
+                r#"{"schemaVersion":1,"miniSciHeight":1601}"#,
+                "miniSciHeight",
+            ),
         ] {
             let err = validate_settings(payload).unwrap_err();
             assert_eq!(err.field.as_deref(), Some(field));

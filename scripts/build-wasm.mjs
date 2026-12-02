@@ -122,6 +122,8 @@ function buildOnce(targetDir) {
     `--remap-path-prefix=${ROOT}=/src`,
     `-C`,
     `link-arg=--max-memory=${MAX_MEMORY_BYTES}`,
+    "-C",
+    "link-arg=--compress-relocations",
   ];
   const env = {
     ...process.env,

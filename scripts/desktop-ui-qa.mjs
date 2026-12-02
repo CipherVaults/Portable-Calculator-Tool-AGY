@@ -54,7 +54,8 @@ try {
     await main.evaluate('miniPopoutBtn.click()', true);
     const mini = await browser.waitForPage(t => new URL(t.url).searchParams.get("mini") === "1");
     try {
-      await mini.waitFor('document.documentElement?.dataset.engineReady === "true" && sciExprInput.getBoundingClientRect().width > 0');
+      await mini.waitFor('document.documentElement?.dataset.engineReady === "true" && sciHomeBtn.getBoundingClientRect().width > 0');
+      await mini.evaluate(`sciHomeBtn.click();document.querySelector('[data-app="calculate"]').click()`);
       await mini.evaluate('sciExprInput.value = "7/3"; sciExprInput.dispatchEvent(new Event("input", { bubbles: true })); sciEvalBtn.click(); window.scrollTo(0,0)');
       await mini.waitFor('sciDisplay.textContent.includes("2.333") && document.documentElement.scrollWidth <= innerWidth');
       assert.deepEqual(mini.getErrors(), []);
@@ -116,7 +117,8 @@ try {
     assert.equal(await main.evaluate('getComputedStyle(document.documentElement).fontSize'), "24px");
     assert(await main.evaluate("document.documentElement.scrollWidth <= innerWidth"), "AAA 150% horizontal overflow");
   } else if (scene === "scientific") {
-    await main.waitFor('document.getElementById("sciSoft1")?.getAttribute("aria-selected") === "true"');
+    await main.waitFor('sciHomeBtn.getBoundingClientRect().width > 0');
+    await main.evaluate(`sciHomeBtn.click();document.querySelector('[data-app="calculate"]').click()`);
     await main.evaluate(`(() => {
       const expr = document.getElementById("sciExprInput");
       expr.value = "sqrt(8)/3 + 2^3";
@@ -125,12 +127,12 @@ try {
     })()`);
     await main.waitFor('document.querySelector("#sciNatural .book-fraction") && document.querySelector("#sciNatural .book-radicand") && document.querySelector("#sciNatural sup")');
   } else if (scene === "graphing" || scene === "daylight") {
-    await main.waitFor('document.getElementById("sciSoft2")?.getAttribute("aria-selected") === "true" && document.querySelector("#graphCanvas")?.getBoundingClientRect().width > 100 && document.querySelector("#graphFeaturesRow .graph-feature-chip")');
+    await main.waitFor('document.querySelector("#sciLcdViewport canvas")?.getBoundingClientRect().width > 100 && document.querySelector(".ig-analysis output")?.textContent.includes("0.25")');
     if (scene === "graphing") {
-      await main.evaluate("document.querySelector('#graphPresetsBar [data-graph-preset=parabola]').click()");
-      await main.waitFor('document.getElementById("graphFeaturesRow").textContent.includes("x=2") && document.querySelector("#sciNatural sup")?.textContent === "2"');
-      await main.evaluate("document.querySelector('#graphSolveBar [data-solve=integral]').click()");
-      await main.waitFor('document.getElementById("graphSolveResult").textContent.includes("∫ = -5.33333333333")');
+      await main.evaluate(`sciToolsKey.click();[...sciLcdMenu.children].find(b=>b.textContent.includes("G-Solv")).click();
+        [...sciLcdMenu.children].find(b=>b.textContent.includes("Integral")).click();
+        document.querySelector("[data-graph-field=a]").value="0";document.querySelector("[data-graph-field=b]").value="-1";sciEqualsBtn.click();`);
+      await main.waitFor('document.querySelector(".ig-analysis output")?.textContent.includes("-0.25") && document.querySelector(".lcd-content .ig-readout")?.textContent.includes("-0.25")');
     }
     if (scene === "daylight") await main.waitFor('document.documentElement.dataset.theme === "daylight"');
   } else {

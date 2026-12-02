@@ -972,6 +972,12 @@ impl<'a> Parser<'a> {
                 );
                 Ok(r)
             }
+            ("log", 2) => {
+                // Natural-entry log(x, b) prints the second argument as the base.
+                let value = args[0].ln().map_err(map_err)?;
+                let base = args[1].ln().map_err(map_err)?;
+                value.div(base).map_err(map_err)
+            }
             ("log" | "log10", 1) => {
                 let x = args[0];
                 let r = x.log10().map_err(map_err)?;

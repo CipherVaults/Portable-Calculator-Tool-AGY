@@ -163,8 +163,62 @@ let contrastChecked = 0;
 let aaaChecked = 0;
 const themeSummaries = [];
 const aaaSummaries = [];
+// Resolve the finite selectors used by the registered instrument. A cap or printed
+// legend can sit on a gradient; compare its ink to every opaque stop of that role.
+function checkInstrumentContrast(css) {
+  const blocks=new Map();
+  for(const [,selectors,body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
+    const declared=Array.from(body.matchAll(/(--[\w-]+)\s*:\s*([^;{}]+);/g),m=>[m[1],m[2].trim()]);
+    for(const selector of selectors.split(",").map(s=>s.trim())){
+      blocks.set(selector,new Map([...(blocks.get(selector)||[]),...declared]));
+    }
+  }
+  function tokens(selectors){return new Map(selectors.flatMap(s=>Array.from(blocks.get(s)||[])));}
+  const textPairs=[
+    ["face-silk","face-base"],["face-teal-ink","face-base"],["face-amber-ink","face-base"],
+    ["face-brand","face-glass"],["face-imprint","face-glass"],["face-ink","face-cap"],
+    ["face-light-ink","face-graphite"],["face-ink","face-alpha"],["face-ink","face-shift"],["face-ink","face-off"],
+    ["face-strip-ink","face-strip"],["face-screen-ink","face-screen"],["lcd-active-ink","lcd-active-bg"],
+    ["face-screen-ink","lcd-active-bg"],["lcd-error-ink","face-screen"],["hw-lcd-accent","face-screen"],
+  ];
+  const tally={AA:{n:0,min:Infinity},AAA:{n:0,min:Infinity},graphics:{n:0,min:Infinity}};
+  function pair(palette,fg,bg,kind,state) {
+    const ink=palette.get("--"+fg), fill=palette.get("--"+bg);
+    const stops=fill?.match(/#[\da-f]{6}\b/gi)||[];
+    if(!ink || !/^#[\da-f]{6}$/i.test(ink)||!stops.length){
+      errors.push("Missing instrument color role "+state+" "+fg+" / "+bg);return;
+    }
+    const target=kind==="AA"?4.5:kind==="AAA"?7:3;
+    for(const stop of stops){
+      const ratio=contrastRatio(ink,stop);
+      tally[kind].min=Math.min(tally[kind].min,ratio);tally[kind].n++;
+      if(ratio<target)errors.push("Instrument "+state+" "+fg+" on "+bg+" "+stop+" = "+ratio.toFixed(3)+":1 (< "+target+":1)");
+    }
+  }
+  for(const theme of ["terminal","daylight","retro"])for(const high of [false,true]){
+    const mode=high?"AAA":"AA", themeSel=':root[data-theme="'+theme+'"]', hc='[data-contrast="more"]';
+    const base=[":root",themeSel,...(high?[":root"+hc,themeSel+hc]:[])];
+    const graph=tokens(base);
+    const graphName=high?"graph-":"graph-paper-",bg=high?"bg-well":"graph-paper-bg";
+    pair(graph,high?"text-muted":"graph-paper-text",bg,mode,theme);
+    for(let i=1;i<=6;i++)pair(graph,graphName+"curve-"+i,bg,i<=3?mode:"graphics",theme);
+    for(const ivory of [false,true]){
+      const scope=" .sci-hw-scope", finish=':root[data-sci-finish="daylight"]';
+      const palette=tokens([...base,scope.trim(),...(ivory?[finish+scope]:[]),
+        ...(high?[":root"+hc+scope]:[]),...(ivory&&high?[finish+hc+scope]:[])]);
+      const state=theme+" "+(ivory?"ivory":"obsidian")+" "+mode;
+      for(const [fg,back] of textPairs)pair(palette,fg,back,mode,state);
+      for(const n of [1,2,4,6,7])pair(palette,"hw-home-tile-fg","hw-home-tile-"+n,"graphics",state);
+      pair(palette,"face-screen-lip","face-screen","graphics",state);
+      pair(palette,"face-glyph-cutout","face-ink","graphics",state);
+    }
+  }
+  return Object.entries(tally).map(([group,v])=>group+" "+v.n+" stop pairs, min "+v.min.toFixed(2)+":1").join("; ");
+}
+let instrumentContrast="";
 {
   const tokensCss = stripCssComments(readFileSync(join(WEB_SRC, "styles", "tokens.css"), "utf8"));
+  instrumentContrast=checkInstrumentContrast(tokensCss);
   const themeSelectors = [
     { name: "terminal", re: /:root\s*,\s*:root\[data-theme="terminal"\]\s*\{([^}]*)\}/ },
     { name: "daylight", re: /:root\[data-theme="daylight"\]\s*\{([^}]*)\}/ },
@@ -441,6 +495,7 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
+console.log(`Stage B instrument contrast: ${instrumentContrast}`);
 console.log(
   `check-web OK: ${jsFiles.length} JS + ${cssFiles.length} CSS files clean (0 DOM sinks, 0 .style writes, 0 @keyframes, role-token & logical CSS verified, ${contrastChecked} WCAG AA >= 4.5:1 token pairs verified across 3 themes [${themeSummaries.join(", ")}], ${aaaChecked} WCAG AAA >= 7:1 high-contrast pairs [${aaaSummaries.join(", ")}], focus rings + skip link + palette ARIA, SHA-256 CSP, own-key pre-paint allowlists, two About links and zero external resources verified on served + single-file outputs).`
 );

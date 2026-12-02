@@ -1,1253 +1,1269 @@
-/* Portable Calculator Tool — Scientific Calculator (M4-B v1.2.0)
- * Powered 100% by M4-A Rust/WASM `calc.scientific.eval`, `calc.scientific.press`, and `calc.memory`.
- * Zero JS math; 34-digit decimal arithmetic; DEG / RAD / GRAD; inline byte-span error reporting.
- */
-
 import { engineCall } from "../engine.js";
-import { byId, copyToClipboard, el } from "../dom.js";
-import { localizeDigits, normalizeAsciiDigits, t } from "../i18n.js";
-import { mountIcon } from "../icons.js";
-import { textbookExpression, textbookDecimal, textbookMixed } from "./textbook.js";
+import { el, byId, focusableWithin } from "../dom.js";
+import { t, localizeDigits, normalizeAsciiDigits } from "../i18n.js";
+import { mountInstrumentHardware, instrumentGlyph } from "./instrument-hardware.js";
+import { createInstrumentGraph } from "./instrument-graph.js";
+import { createMathEditor, mathDocument } from "./math-document.js";
+import { openInstrumentSession } from "./instrument-session.js";
+import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
-import { mountCasioControls } from "./casio-controls.js";
-import { reduceCatalogExpression } from "./casio-catalog.js";
+import { textbookExpression, textbookDecimal, textbookMixed } from "./textbook.js";
+import { CASIO_CATALOG, reduceCatalogExpression } from "./casio-catalog.js";
 
-function sciDefaultState() {
-  return {
-    expression: "",
-    angleUnit: "deg",
-    ans: "0",
-    display: "0",
-    displayGrouped: "0",
-    steps: [],
-    memory: { slots: [] },
-    justEvaluated: false,
-    error: null,
-  };
+const LCD_APPS = [
+  ["calculate", "lcd.calculate", "calculate"],
+  ["stat", "lcd.stats", "statistics"],
+  ["distribution", "sci.distribution", "distribution"],
+  ["sheet", "lcd.sheet", "spreadsheet"],
+  ["graph", "lcd.graphTable", "graph"],
+  ["dynamic", "lcd.dynamic", "dyna"],
+  ["conic", "lcd.conic", "conic"],
+  ["projected", "lcd.projected", "param"],
+  ["recursion", "lcd.recursion", "recursion"],
+  ["equation", "sci.equation", "equation"],
+  ["inequality", "lcd.inequality", "inequality"],
+  ["matrix", "sci.matrix", "matrix"],
+];
+const LCD_NAMES = Object.fromEntries(LCD_APPS.map(([id, key]) => [id, key]));
+const LCD_TABS = {
+  calculate: ["worksheet", "history"],
+  graph: ["functions", "graph", "table"],
+  dynamic: ["functions", "parameters", "graph"],
+  conic: ["parameters", "graph", "features"],
+  projected: ["functions", "graph", "table"],
+  sheet: ["cells", "formula"],
+  recursion: ["rule", "table"],
+  inequality: ["coefficients", "result"],
+  stat: ["parameters", "result"],
+  distribution: ["parameters", "result"],
+  equation: ["coefficients", "result"],
+  matrix: ["parameters", "result"],
+  base: ["parameters", "result"],
+  calculus: ["parameters", "result"],
+  complex: ["parameters", "result"],
+};
+const LCD_TAB_NAMES = {
+  worksheet: "lcd.calculate",
+  history: "nav.history",
+  functions: "lcd.functions",
+  graph: "sci.graph",
+  table: "sci.table",
+  parameters: "lcd.parameters",
+  features: "lcd.features",
+  cells: "lcd.cells",
+  formula: "lcd.formula",
+  rule: "lcd.rule",
+  coefficients: "lcd.coefficients",
+  result: "lcd.result",
+};
+const LCD_ALPHA_KEYS = [
+  "var-x",
+  "fraction",
+  "radical",
+  "power",
+  "square",
+  "exp",
+  "comma",
+  "sin",
+  "cos",
+  "tan",
+  "open",
+  "close",
+  "7",
+  "8",
+  "9",
+  "4",
+  "5",
+  "6",
+  "times",
+  "divide",
+  "1",
+  "2",
+  "3",
+  "plus",
+  "minus",
+  "0",
+];
+const LCD_PRIMARY = {
+  "var-x": "x",
+  fraction: "(□)/(□)",
+  radical: "sqrt(□)",
+  power: "^(□)",
+  square: "^2",
+  exp: "exp(□)",
+  comma: ",",
+  sin: "sin(□)",
+  cos: "cos(□)",
+  tan: "tan(□)",
+  open: "(",
+  close: ")",
+  times: "*",
+  divide: "/",
+  plus: "+",
+  minus: "-",
+  exp10: "E",
+  decimal: ".",
+};
+const LCD_SECOND = {
+  fraction: "□+(□)/(□)",
+  radical: "(□)^(1/(□))",
+  power: "log(□,□)",
+  square: "log(□)",
+  exp: "ln(□)",
+  comma: ":",
+  sin: "asin(□)",
+  cos: "acos(□)",
+  tan: "atan(□)",
+  open: "=",
+  7: "π",
+  8: "∠",
+  9: "i",
+  4: "[",
+  5: "]",
+  1: "r",
+  2: "θ",
+  minus: "-",
+  plus: "□+□/60+□/3600",
+};
+const LCD_GRAPH_APPS = new Set(["graph", "dynamic", "conic", "projected"]);
+function lcdButton(text, run, attrs = {}) {
+  const btn = el("button", { type: "button", text, attrs });
+  btn.addEventListener("click", run);
+  return btn;
 }
 
 export function initScientificTool({
   getMemoryBank,
-  setMemoryBank,
+  getHistory = () => [],
   recordHistory,
   isToolActive,
   onSelectSciFinish,
-  onOpenHistoryDock,
-  handoffToPercent,
-  handoffToStandard,
   onSubmodeChanged,
-  moveGraphCursor,
   surface = "main",
 }) {
-  const isDesktopWorkbench = surface !== "mini";
-  let state = sciDefaultState();
-  let secondMode = false;
-  let homeGridOpen = false;
-  let varPopoverOpen = false;
-  let tableMountedInGraph = false;
-  let wbTab = "graph";
-  let busyChain = Promise.resolve();
-  const keyFlashTimers = new Map();
-
-  const exprInput = byId("sciExprInput");
-  exprInput.maxLength = 4096;
-  const displayEl = byId("sciDisplay");
-  const ansBadgeEl = byId("sciAnsBadge");
-  const errorEl = byId("sciError");
-  const evalBtn = byId("sciEvalBtn");
-  const copyBtn = byId("sciCopyBtn");
-  const secondBtn = byId("sciSecondBtn");
-  const shiftMirrorBtn = byId("sciShiftMirrorBtn");
-  const alphaBtn = byId("sciAlphaBtn");
-  const varBtn = byId("sciVarBtn");
-  const varPopover = byId("sciVarPopover");
-  const toPercentBtn = byId("sciToPercentBtn");
-  const toStdBtn = byId("sciToStdBtn");
-  const wbLayout = byId("sciWorkbenchLayout");
-  const wbGraphPane = byId("sciWbGraphPane");
-  const wbSolverPane = byId("sciWbSolverPane");
-  const wbTabGraphBtn = byId("sciWbTabGraph");
-  const wbTabSolverBtn = byId("sciWbTabSolver");
-  const wbTabHistoryBtn = byId("sciWbTabHistory");
-  const wbActionsEl = wbLayout?.querySelector(".sci-wb-actions");
-  const wbGSolvBtn = byId("sciWbGSolvBtn");
-  const wbTraceBtn = byId("sciWbTraceBtn");
-  const wbWindowBtn = byId("sciWbWindowBtn");
-
-  function flashSciKeycap(selector) {
-    const btn = document.querySelector("#tool-scientific " + selector);
-    if (!btn) return;
-    btn.classList.add("is-key-pressed");
-    const prev = keyFlashTimers.get(btn);
-    if (prev) window.clearTimeout(prev);
-    keyFlashTimers.set(
-      btn,
-      window.setTimeout(() => {
-        btn.classList.remove("is-key-pressed");
-        keyFlashTimers.delete(btn);
-      }, 115)
-    );
-  }
-
-  function flashKeyForChar(evKey) {
-    if (/^[0-9.()^,*/+-]$/.test(evKey)) {
-      flashSciKeycap('[data-sci-value="' + evKey + '"]');
-    } else if (evKey === "%" || evKey === "!") {
-      flashSciKeycap('[data-sci-value="' + evKey + '"]');
-    } else if (evKey === "Enter" || evKey === "=") {
-      flashSciKeycap("#sciEqualsBtn");
-    } else if (evKey === "Backspace") {
-      flashSciKeycap('[data-sci-action="backspace"]');
-    } else if (evKey === "Escape") {
-      flashSciKeycap('[data-sci-action="clear"]');
-    }
-  }
-
-  const modes = ["run", "graph", "table", "equation", "matrix", "stat"];
-  const forms = new Map();
-  const panels = new Map();
-  const tabs = new Map();
-  const runHosts = new Map();
-  const runSelectors = new Map();
-  let mode = "run";
-  let runKind = "real";
-  let decimalMode = "NORM";
-  let resultFormat = "auto";
-  let complexMode = "real";
-  let controls;
-  let lastEditor = null;
-  let cursorOnTabs = false;
-  const natural = el("div", {
-    id: "sciNatural",
-    className: "sci-natural",
-    attrs: { dir: "ltr", role: "math" },
+  const card = byId("card-scientific");
+  const hw = mountInstrumentHardware(card, dispatch);
+  const { viewport, status, softbar } = hw;
+  const sheet = byId("sciWorksheet");
+  const expression = byId("sciExprInput"),
+    display = byId("sciDisplay"),
+    error = byId("sciError");
+  const natural = el("div", { id: "sciNatural", attrs: { role: "math", dir: "ltr" } });
+  const mathEditor = createMathEditor(expression, natural);
+  const exactDisplay = el("div", { id: "sciExactDisplay", attrs: { role: "math", dir: "ltr" } });
+  sheet.prepend(natural);
+  sheet.append(exactDisplay);
+  const content = el("div", { className: "lcd-content" });
+  viewport.replaceChildren(content);
+  const graph = createInstrumentGraph({
+    t,
+    recordHistory,
+    surface,
+    settings: () => settings(),
+    onChange: (tab) => {
+      if (tab && LCD_GRAPH_APPS.has(app)) changeTab(tab);
+    },
   });
-  const exactDisplay = el("div", { id: "sciExactDisplay", attrs: { dir: "ltr" } });
-  const advancedDisplay = el("div", {
-    id: "sciWorkResult",
-    attrs: { dir: "ltr", role: "status", "aria-live": "polite" },
+  const aux = new Map(),
+    forms = new Map(),
+    formHosts = new Map(),
+    results = new Map(),
+    symbols = new Map();
+  const session = openInstrumentSession(surface);
+  const deferredForms = new Map(Object.entries(session.initial?.forms || {}));
+  const lcdScreenStack = [],
+    lastTabs = new Map();
+  let app = "graph",
+    tab = "graph",
+    modifier = "",
+    angleUnit = "deg",
+    graphAngle = "rad",
+    numberFormat = "NORM",
+    complexMode = "real",
+    resultFormat = "exact";
+  let ans = "0",
+    canonical = "0",
+    exact = null,
+    evaluated = false,
+    exprRevision = 0,
+    pending = Promise.resolve();
+  let graphReturn = null,
+    overlay = null,
+    lastField = null,
+    opener = null,
+    selectedHistory = 0,
+    companionTab = "graph",
+    clipboard = "",
+    overwrite = false,
+    snapshot = null;
+  const title = (a = app) => (a === "base" ? "Base-N" : t(LCD_NAMES[a] || "sci." + a));
+  const graphApp = () => LCD_GRAPH_APPS.has(app);
+  const settings = () => ({
+    angleUnit: graphApp() ? graphAngle : angleUnit,
+    numberFormat,
+    complexMode,
+    resultFormat,
   });
-  const formatBtn = el("button", { type: "button", id: "sciDecimalMode", text: decimalMode });
-  const domainBtn = el("button", { type: "button", id: "sciDomain", text: "REAL" });
-  const modeTag = el("span", { className: "sci-lcd-mode-tag num-ltr", text: "Calculate" });
-  const memoryBadge = el("span", { id: "sciMemoryBadge", className: "num-ltr", text: "M(0)" });
-  const exactBtn = el("button", {
-    id: "sciExactToggle",
-    type: "button",
-    className: "sci-lcd-format-btn",
-    text: "FORMAT ⇔",
-    attrs: { "aria-pressed": "false" },
-  });
-  const cardEl = byId("card-scientific");
-  const chassisHeader = cardEl.querySelector(".sci-chassis-header");
-  const body = cardEl.querySelector(".calc-card-body");
-  const runGrid = body.querySelector(".calc-grid");
-  const topBar = runGrid.querySelector(".sci-topbar");
-  const angleButtons = topBar.querySelector(".mode-toggle");
-  const exprRow = exprInput.closest(".sci-expr-row");
-  const screen = displayEl.closest(".calc-screen");
-  const bezel = el("div", { className: "sci-bezel" });
-  const softbar = el("div", {
-    id: "sciSoftBar",
-    className: "sci-softbar",
-    attrs: { role: "tablist", "aria-label": t("tool.scientific") },
-  });
-  let displayBody = null;
-  let homeGrid = null;
-  const homeTileEntries = [];
-  const titleCase = (name) => name[0].toUpperCase() + name.slice(1);
-  function activeKind() {
-    return mode === "run" ? runKind : mode;
-  }
-  function panelHostFor(m) {
-    if (m === "run") return runHosts.get(runKind);
-    if (m === "table" && tableMountedInGraph) return byId("card-graph-table");
-    return panels.get(m);
-  }
-  function syncHomeGridHighlight() {
-    for (const { tile, app } of homeTileEntries) {
-      const current = Boolean(app.isActive());
-      tile.classList.toggle("is-current", current);
-      tile.setAttribute("aria-current", current ? "true" : "false");
-    }
-  }
-  function setHomeOpen(nextOpen) {
-    homeGridOpen = Boolean(nextOpen);
-    homeGrid?.classList.toggle("hidden", !homeGridOpen);
-    displayBody?.classList.toggle("is-home-open", homeGridOpen);
-    controls?.homeBtn?.setAttribute("aria-pressed", String(homeGridOpen));
-    controls?.homeBtn?.classList.toggle("is-active", homeGridOpen);
-    modeTag.textContent = homeGridOpen ? t("sci.home") : t("sci." + mode);
-    if (homeGridOpen) syncHomeGridHighlight();
-  }
-  function setVarPopoverOpen(nextOpen) {
-    varPopoverOpen = Boolean(nextOpen);
-    varPopover?.classList.toggle("hidden", !varPopoverOpen);
-    varBtn?.setAttribute("aria-expanded", String(varPopoverOpen));
-    varBtn?.classList.toggle("active", varPopoverOpen);
-  }
-  function settings() {
-    const graphAngle = (mode === "graph" || mode === "table") &&
-      document.querySelector("[data-graph-angle][aria-pressed=true]")?.dataset.graphAngle;
-    return {angleUnit: graphAngle || state.angleUnit, numberFormat: decimalMode, complexMode, resultFormat};
-  }
-  function capture(mode, inputs, result, steps) {
-    return {version: 1, mode, settings: settings(), inputs, result, steps};
-  }
-  function recordForm(row) {
-    const d = row.inputs;
-    const submode = d.workbench === "stat" ? "stats" : d.workbench === "equation" ? "equation"
-      : d.workbench === "matrix" ? (["dot","cross","angle","norm"].includes(d.op) ? "vector" : "matrix") : "runmat";
-    return recordHistory({...row, casioState: capture(submode, d, row.result, row.ref.traceLines)});
-  }
-  function applySettings(saved) {
-    if (!saved) return;
-    if (["deg","rad","grad"].includes(saved.angleUnit)) state.angleUnit = saved.angleUnit;
-    if (["NORM","FIX","SCI","ENG"].includes(saved.numberFormat)) decimalMode = saved.numberFormat;
-    if (["real","rect","polar"].includes(saved.complexMode)) complexMode = saved.complexMode;
-    if (["auto","exact","mixed","decimal","eng","sci"].includes(saved.resultFormat)) resultFormat = saved.resultFormat;
-    formatBtn.textContent = decimalMode;
-  }
-  function decimal(value) {
-    return textbookDecimal(value, ({decimal:"NORM",eng:"ENG",sci:"SCI"})[resultFormat] || decimalMode);
-  }
-  function exactResult() {
-    if (!state.justEvaluated || state.error || !state.exact) return null;
-    if (resultFormat === "exact") return state.exact;
-    return resultFormat === "mixed" ? textbookMixed(state.exact) : null;
-  }
-  function updatePreview(kind, expr) {
-    if (kind !== activeKind()) return;
-    natural.replaceChildren(textbookExpression(expr));
-    natural.setAttribute("aria-label", expr);
-    advancedDisplay.replaceChildren();
-    if (kind !== "real") {
-      displayEl?.closest(".sci-digits")?.classList.remove("is-stacked");
-      controls?.sync(settings(), false);
-    }
-  }
-  function showRunResult() {
-    if (state.expression) updatePreview("real", state.expression);
-    else {
-      natural.replaceChildren();
-      natural.removeAttribute("aria-label");
-    }
-    const exact = state.justEvaluated && !state.error && state.exact ? state.exact : null;
-    exactBtn.disabled = !exact;
-    const exactShown = exactResult();
-    exactBtn.setAttribute("aria-pressed", String(Boolean(exactShown)));
-    displayEl.hidden = Boolean(exactShown);
-    exactDisplay.hidden = !exactShown;
-    if (exactShown) {
-      const parts = exactShown.split(" ");
-      exactDisplay.replaceChildren(...(parts.length === 2 ? [localizeDigits(parts[0]) + " ", textbookExpression(parts[1])] : [textbookExpression(exactShown)]));
-      exactDisplay.setAttribute("aria-label", localizeDigits(exactShown));
-    }
-    const shown = state.error ? state.display : decimal(state.display || "0");
-    displayEl.textContent = localizeDigits(shown);
-    renderDisplaySizeClass(shown, exactShown);
-    controls?.sync(settings(), state.justEvaluated && !state.error);
-  }
-  function syncWorkbenchTab(nextTab) {
-    if (!isDesktopWorkbench || !wbLayout) return;
-    if (nextTab === "history") {
-      onOpenHistoryDock?.();
-      return;
-    }
-    wbTab = nextTab === "solver" ? "solver" : "graph";
-    wbLayout.dataset.wbTab = wbTab;
-    const isGraph = wbTab === "graph";
-    const isSolver = wbTab === "solver";
-    wbTabGraphBtn?.classList.toggle("active", isGraph);
-    wbTabGraphBtn?.setAttribute("aria-selected", String(isGraph));
-    wbTabSolverBtn?.classList.toggle("active", isSolver);
-    wbTabSolverBtn?.setAttribute("aria-selected", String(isSolver));
-    wbGraphPane?.classList.toggle("hidden", isSolver);
-    wbSolverPane?.classList.toggle("hidden", !isSolver);
-    wbActionsEl?.classList.toggle("hidden", isSolver);
-    const graphPanel = panels.get("graph");
-    const tablePanel = panels.get("table");
-    if (graphPanel) graphPanel.hidden = isSolver;
-    if (tablePanel) tablePanel.hidden = tableMountedInGraph ? true : isSolver || mode !== "table";
-  }
-
-  function refreshMode() {
-    const real = activeKind() === "real";
-    screen.hidden = !real;
-    exprRow.hidden = !real;
-    advancedDisplay.hidden = real;
-    domainBtn.textContent = ({real: "REAL", rect:"a+bi", polar:"r∠θ"})[complexMode];
-    formatBtn.disabled = !real;
-    formatBtn.setAttribute("aria-label", t("sci.decimalMode") + " · " + decimalMode);
-    exactBtn.title = t("sci.exactToggle");
-    modeTag.textContent = homeGridOpen ? t("sci.home") : t("sci." + mode);
-    const alphaActive = mode === "run" && runKind !== "real";
-    alphaBtn?.classList.toggle("active", alphaActive);
-    alphaBtn?.setAttribute("aria-pressed", String(alphaActive));
-    for (const [name, tab] of tabs) {
-      const selected = name === mode;
-      tab.setAttribute("aria-selected", String(selected));
-      tab.tabIndex = selected ? 0 : -1;
-      if (isDesktopWorkbench) {
-        if (name === "run" || name === "graph") {
-          panels.get(name).hidden = false;
-        } else if (name === "table") {
-          panels.get(name).hidden = tableMountedInGraph ? true : mode !== "table";
-        } else {
-          panels.get(name).hidden = !selected;
-        }
-      } else {
-        panels.get(name).hidden = !selected;
-      }
-    }
-    for (const [name, host] of runHosts) {
-      if (isDesktopWorkbench && name === "real") {
-        host.hidden = false;
-      } else {
-        host.hidden = mode !== "run" || name !== runKind;
-      }
-      runSelectors.get(name).setAttribute("aria-pressed", String(name === runKind));
-    }
-    if (isDesktopWorkbench) {
-      const solverActive =
-        ["equation", "matrix", "stat"].includes(mode) ||
-        (mode === "run" && (runKind === "calculus" || runKind === "complex"));
-      syncWorkbenchTab(solverActive ? "solver" : "graph");
-    }
-    if (real) showRunResult();
-    else if (mode === "graph" || mode === "table") {
-      const curve = byId("graphFnList")?.querySelector(".graph-fn-row:not(.is-disabled) .graph-fn-input")?.value;
-      updatePreview(mode, curve || "x");
-    } else forms.get(activeKind())?.show();
-    syncAngleButtons();
-    syncHomeGridHighlight();
-    controls?.sync(settings(), real ? state.justEvaluated && !state.error : forms.get(activeKind())?.hasResult());
-  }
-  function setMode(next) {
-    if (!modes.includes(next)) return;
-    controls?.close();
-    if (homeGridOpen) setHomeOpen(false);
-    mode = next;
-    refreshMode();
-    onSubmodeChanged?.(next);
-  }
-  function setRunKind(next) {
-    if (!runHosts.has(next)) return;
-    runKind = next;
-    if (next === "complex" && complexMode === "real") complexMode = "rect";
-    if (next === "real") complexMode = "real";
-    setMode("run");
-  }
-  function initWorkbench() {
-    mountIcon(byId("sciShiftKeyIcon"), "shiftArrow", 15);
-    mountIcon(byId("sciCatalogKeyIcon"), "book", 15);
-    mountIcon(byId("sciToolsKeyIcon"), "tools", 15);
-
-    const naturalBadge = el("span", {
-      className: "sci-lcd-natural-badge num-ltr",
-      text: "√π",
-      attrs: { "aria-hidden": "true" },
-    });
-    const statusDot = el("span", { className: "sci-lcd-dot", attrs: { "aria-hidden": "true" } });
-    const modeGroup = el("span", { className: "sci-lcd-mode-group" }, [modeTag, statusDot]);
-    const status = el("div", { className: "sci-status" }, [
-      naturalBadge,
-      angleButtons,
-      formatBtn,
-      domainBtn,
-      modeGroup,
-    ]);
-    if (varPopover) {
-      const varMeta = el("div", { className: "sci-var-meta" }, [ansBadgeEl, memoryBadge]);
-      varPopover.prepend(varMeta);
-    }
-    displayBody = el("div", { className: "sci-display-body" });
-    homeGrid = el("div", {
-      id: "sciHomeGrid",
-      className: "sci-home-grid hidden",
-      attrs: { role: "region", "aria-label": "Scientific Apps" },
-    });
-    const homeApps = [
-      {
-        num: "1",
-        badge: 1,
-        glyph: "×÷",
-        label: "Calculate",
-        isActive: () => mode === "run" && runKind === "real",
-        run: () => setRunKind("real"),
+  const nameOfTab = (k) => t(LCD_TAB_NAMES[k]);
+  function captureSession() {
+    const savedForms = new Map(deferredForms);
+    for (const [id, form] of [...forms, ...aux]) savedForms.set(id, form.capture());
+    return {
+      app,
+      tab,
+      lastTabs: Object.fromEntries(lastTabs),
+      options: { angleUnit, graphAngle, numberFormat, complexMode, resultFormat },
+      calculator: {
+        expression: expression.value,
+        start: expression.selectionStart || 0,
+        end: expression.selectionEnd || 0,
+        ans,
+        canonical,
+        exact,
+        evaluated,
       },
-      {
-        num: "2",
-        badge: 2,
-        glyph: "▁▃▆",
-        label: "Statistics",
-        isActive: () => mode === "stat" && (byId("sci-stat-action")?.value || "summary") === "summary",
-        run: () => {
-          setMode("stat");
-          const sel = byId("sci-stat-action");
-          if (sel && sel.value !== "summary") {
-            sel.value = "summary";
-            sel.dispatchEvent(new Event("change", { bubbles: true }));
-          }
-        },
-      },
-      {
-        num: "3",
-        badge: 3,
-        glyph: "∿",
-        key: "sci.distribution",
-        isActive: () => mode === "stat" && (byId("sci-stat-action")?.value || "summary") !== "summary",
-        run: () => {
-          setMode("stat");
-          const sel = byId("sci-stat-action");
-          if (sel && sel.value === "summary") {
-            sel.value = "normalCdf";
-            sel.dispatchEvent(new Event("change", { bubbles: true }));
-          }
-        },
-      },
-      {
-        num: "4",
-        badge: 4,
-        glyph: "∫dx",
-        key: "sci.calculus",
-        isActive: () => mode === "run" && runKind === "calculus",
-        run: () => setRunKind("calculus"),
-      },
-      {
-        num: "5",
-        badge: 5,
-        glyph: "f(x)",
-        label: "Graph&Table",
-        isActive: () => mode === "graph",
-        run: () => setMode("graph"),
-      },
-      {
-        num: "6",
-        badge: 6,
-        glyph: "x|y",
-        key: "sci.table",
-        isActive: () => mode === "table",
-        run: () => {
-          setMode("table");
-          if (isDesktopWorkbench) {
-            syncWorkbenchTab("graph");
-            byId("graphTableStart")?.focus();
-          }
-        },
-      },
-      {
-        num: "7",
-        badge: 7,
-        glyph: "a+bi",
-        key: "sci.complex",
-        isActive: () => mode === "run" && runKind === "complex",
-        run: () => setRunKind("complex"),
-      },
-      {
-        num: "8",
-        badge: 8,
-        glyph: "x²=",
-        key: "sci.equation",
-        isActive: () => mode === "equation",
-        run: () => setMode("equation"),
-      },
-      {
-        num: "9",
-        badge: 9,
-        glyph: "[M]",
-        label: "Matrix",
-        isActive: () => mode === "matrix",
-        run: () => setMode("matrix"),
-      },
-      {
-        num: "A",
-        badge: 10,
-        glyph: "±=",
-        key: "tool.standard",
-        isActive: () => false,
-        run: () => byId(isDesktopWorkbench ? "tabStandardBtn" : "miniTabStandardBtn")?.click(),
-      },
-      {
-        num: "B",
-        badge: 11,
-        glyph: "m⇄",
-        key: "tool.units",
-        isActive: () => false,
-        run: () => {
-          if (isDesktopWorkbench) byId("tabUnitsBtn")?.click();
-        },
-      },
-      {
-        num: "C",
-        badge: 12,
-        glyph: "0xF",
-        label: "Base-N",
-        isActive: () => false,
-        run: () => {
-          if (isDesktopWorkbench) byId("tabProgrammerBtn")?.click();
-        },
-      },
-    ];
-    for (const app of homeApps) {
-      const labelEl = app.key
-        ? el("span", { className: "sci-home-tile-label", text: t(app.key), dataset: { i18n: app.key } })
-        : el("span", { className: "sci-home-tile-label", text: app.label });
-      const tile = el("button", { type: "button", className: "sci-home-tile" }, [
-        el("span", { className: "sci-home-num num-ltr", text: app.num, attrs: { "aria-hidden": "true" } }),
-        el("span", {
-          className: "sci-home-badge sci-home-badge-" + app.badge + " num-ltr",
-          text: app.glyph,
-          attrs: { "aria-hidden": "true" },
-        }),
-        labelEl,
-      ]);
-      tile.addEventListener("click", () => {
-        setHomeOpen(false);
-        app.run();
-      });
-      homeGrid.append(tile);
-      homeTileEntries.push({ tile, app });
-    }
-    const answer = el("div", { className: "sci-math-answer" }, [screen, advancedDisplay]);
-    displayEl.after(exactDisplay);
-    exprRow.append(exactBtn);
-    displayBody.append(homeGrid, el("div", { className: "sci-digits" }, [natural, answer]), exprRow);
-    const bezelCaption = el("div", {
-      className: "sci-bezel-caption",
-      text: "NATURAL DISPLAY · 34-DIGIT RUST CORE",
-    });
-    if (chassisHeader) bezel.append(chassisHeader);
-    bezel.append(status, displayBody, softbar, bezelCaption);
-    body.prepend(bezel);
-    for (const [idx, name] of modes.entries()) {
-      const key = "sci." + name;
-      const panelId = "sciPanel" + titleCase(name);
-      const tab = el(
-        "button",
-        {
-          id: "sciSoft" + (idx + 1),
-          type: "button",
-          className: "sci-softkey",
-          attrs: { role: "tab", "aria-controls": panelId, "aria-keyshortcuts": "Alt+F" + (idx + 1) },
-        },
-        [el("b", { text: "F" + (idx + 1) }), el("span", { text: t(key), dataset: { i18n: key } })],
-      );
-      tabs.set(name, tab);
-      tab.addEventListener("click", () => {
-        setMode(name);
-        if (isDesktopWorkbench && name === "table") {
-          syncWorkbenchTab("graph");
-          byId("graphTableStart")?.focus();
-        }
-      });
-      tab.addEventListener("focus", () => { cursorOnTabs = true; });
-      tab.addEventListener("keydown", (ev) => {
-        const step = document.documentElement.dir === "rtl" ? -1 : 1;
-        const target = { ArrowRight: (idx + step + 6) % 6, ArrowLeft: (idx - step + 6) % 6, Home: 0, End: 5 }[
-          ev.key
-        ];
-        if (target === undefined) return;
-        ev.preventDefault();
-        setMode(modes[target]);
-        tabs.get(modes[target]).focus();
-      });
-      softbar.append(tab);
-      const panel = el("section", {
-        id: panelId,
-        className: "sci-subpanel",
-        attrs: { role: "tabpanel", "aria-labelledby": tab.id },
-      });
-      panels.set(name, panel);
-      if (isDesktopWorkbench && (name === "graph" || name === "table") && wbGraphPane) {
-        wbGraphPane.append(panel);
-      } else if (isDesktopWorkbench && ["equation", "matrix", "stat"].includes(name) && wbSolverPane) {
-        wbSolverPane.append(panel);
-      } else {
-        body.append(panel);
-      }
-    }
-    const kindBar = el("div", { id: "sciRunKindBar", className: "sci-run-modes" });
-    const runPanel = panels.get("run");
-    if (isDesktopWorkbench && wbSolverPane) {
-      wbSolverPane.prepend(kindBar);
-    } else if (varPopover) {
-      varPopover.append(kindBar);
-    } else {
-      runPanel.append(kindBar);
-    }
-    for (const [name, key] of [
-      ["real", "tool.scientific"],
-      ["calculus", "sci.calculus"],
-      ["complex", "sci.complex"],
-    ]) {
-      const btn = el("button", {
-        type: "button",
-        className: "mode-btn",
-        text: t(key),
-        dataset: { i18n: key, runKind: name },
-      });
-      btn.addEventListener("click", () => setRunKind(name));
-      kindBar.append(btn);
-      runSelectors.set(name, btn);
-      const host = el("div", { id: "sciRun" + titleCase(name) });
-      if (isDesktopWorkbench && name !== "real" && wbSolverPane) {
-        wbSolverPane.append(host);
-      } else {
-        runPanel.append(host);
-      }
-      runHosts.set(name, host);
-    }
-    runHosts.get("real").append(runGrid);
-    kindBar.append(secondBtn);
-    topBar.remove();
-    const graphPlotCard = byId("card-graph-plot");
-    const graphTableCard = byId("card-graph-table");
-    if (graphPlotCard) panels.get("graph").append(graphPlotCard);
-    const tableHost = isDesktopWorkbench ? byId("sciWbTableHost") : null;
-    if (tableHost && graphTableCard) {
-      tableHost.append(graphTableCard);
-      tableMountedInGraph = true;
-    } else if (graphTableCard) {
-      panels.get("table").append(graphTableCard);
-      tableMountedInGraph = false;
-    }
-    wbTabGraphBtn?.addEventListener("click", () => {
-      if (["equation", "matrix", "stat"].includes(mode) || (mode === "run" && runKind !== "real")) {
-        setMode("graph");
-      } else {
-        syncWorkbenchTab("graph");
-        onSubmodeChanged?.(mode === "table" ? "table" : "graph");
-      }
-    });
-    wbTabSolverBtn?.addEventListener("click", () => {
-      if (!["equation", "matrix", "stat"].includes(mode) && runKind === "real") {
-        setMode("equation");
-      } else {
-        syncWorkbenchTab("solver");
-      }
-    });
-    wbTabHistoryBtn?.addEventListener("click", () => syncWorkbenchTab("history"));
-
-    function setTrayOpen(trayId, btn, open) {
-      const tray = byId(trayId);
-      if (!tray || !btn) return;
-      tray.classList.toggle("hidden", !open);
-      btn.setAttribute("aria-expanded", String(open));
-      btn.classList.toggle("is-active", open);
-    }
-    function toggleGraphTray(trayId, btn, otherTrayId = null, otherBtn = null) {
-      if (isDesktopWorkbench && wbTab !== "graph") {
-        syncWorkbenchTab("graph");
-        onSubmodeChanged?.("graph");
-      }
-      const tray = byId(trayId);
-      if (!tray) return;
-      const nextOpen = tray.classList.contains("hidden");
-      if (nextOpen && otherTrayId && otherBtn) {
-        setTrayOpen(otherTrayId, otherBtn, false);
-      }
-      setTrayOpen(trayId, btn, nextOpen);
-      onSubmodeChanged?.(mode === "table" ? "table" : "graph");
-    }
-    wbGSolvBtn?.addEventListener("click", () =>
-      toggleGraphTray("graphSolveTray", wbGSolvBtn, "graphWindowTray", wbWindowBtn),
-    );
-    wbTraceBtn?.addEventListener("click", () => toggleGraphTray("graphTraceBar", wbTraceBtn));
-    wbWindowBtn?.addEventListener("click", () =>
-      toggleGraphTray("graphWindowTray", wbWindowBtn, "graphSolveTray", wbGSolvBtn),
-    );
-
-    for (const kind of ["calculus", "complex", "equation", "matrix", "stat"]) {
-      forms.set(
-        kind,
-        mountScienceForm(kind, runHosts.get(kind) || panels.get(kind), {
-          angleUnit: () => state.angleUnit,
-          complexMode: () => complexMode,
-          decimal,
-          preview: updatePreview,
-          publish: (k, result) => {
-            if (k === activeKind()) {
-              advancedDisplay.replaceChildren(result.node);
-              controls?.sync(settings(), true);
-            }
-          },
-          recordHistory: recordForm,
-          surface,
-        }),
-      );
-    }
-    exactBtn.addEventListener("click", () => {
-      resultFormat = exactResult() ? "decimal" : "exact";
-      showRunResult();
-    });
-    formatBtn.addEventListener("click", () => {
-      decimalMode = { NORM: "FIX", FIX: "SCI", SCI: "ENG", ENG:"NORM" }[decimalMode];
-      resultFormat = "auto";
-      formatBtn.textContent = decimalMode;
-      showRunResult();
-    });
-    domainBtn.addEventListener("click", () => setRunKind(activeKind() === "complex" ? "real" : "complex"));
-    alphaBtn?.addEventListener("click", () => {
-      if (homeGridOpen) setHomeOpen(false);
-      const cycle = ["real", "calculus", "complex"];
-      const nextKind = mode === "run" ? cycle[(cycle.indexOf(runKind) + 1) % cycle.length] : "calculus";
-      setRunKind(nextKind);
-    });
-    varBtn?.addEventListener("click", () => setVarPopoverOpen(!varPopoverOpen));
-
-    const controlsHost = el("div", { className: "sci-controls" });
-    bezel.after(controlsHost);
-    controls = mountCasioControls(controlsHost, {
-      settings,
-      toggleHome() {
-        setHomeOpen(!homeGridOpen);
-      },
-      stepTab(delta) {
-        const idx = modes.indexOf(mode);
-        const next = modes[(idx + modes.length + delta) % modes.length];
-        setMode(next);
-      },
-      onClear() {
-        if (homeGridOpen) setHomeOpen(false);
-        pressSciKey({ type: "clear" });
-      },
-      onBack() {
-        if (homeGridOpen) {
-          setHomeOpen(false);
-          return;
-        }
-        if (varPopoverOpen) {
-          setVarPopoverOpen(false);
-          return;
-        }
-        if (mode !== "run" || runKind !== "real") {
-          setRunKind("real");
-          return;
-        }
-        editKey({ type: "backspace" });
-      },
-      cycleFormat() {
-        const exact = activeKind() === "real" && state.exact;
-        const cycle = [...(exact ? ["exact"] : []), ...(textbookMixed(exact) ? ["mixed"] : []), "decimal", "eng", "sci"];
-        resultFormat = cycle[(cycle.indexOf(resultFormat) + 1) % cycle.length];
-        if (activeKind() === "real") showRunResult();
-        else forms.get(activeKind())?.show();
-      },
-      canInsert(token) {
-        const graphEditor = mode === "graph" || ["calculus","equation"].includes(activeKind()) && getEditor()?.id.endsWith("-expression");
-        return !graphEditor || /^(?:sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|ln|log2?|exp|sqrt|cbrt|abs)\($/.test(token) || token === "e" || token === "π";
-      },
-      insert(token) {
-        let field = getEditor();
-        if (!field || field !== exprInput && !field.matches(".graph-fn-input,[id^='graphXExpr-'],[id$='-expression']")) {
-          setRunKind("real");
-          field = exprInput;
-        }
-        replaceSelected(field, token);
-      },
-      setAngle(unit) { document.querySelector('[data-sci-angle="' + unit + '"]').click(); },
-      setNumber(value) { decimalMode = value; resultFormat = "auto"; formatBtn.textContent = value; refreshMode(); },
-      setComplex(value) { complexMode = value; setRunKind(value === "real" ? "real" : "complex"); },
-      clearMemory() { pressSciKey({type:"mc"}); },
-      cursor: moveCursor,
-    });
-    secondBtn.removeAttribute("data-i18n");
-    secondBtn.textContent = "SHIFT";
-    evalBtn.removeAttribute("data-i18n");
-    evalBtn.textContent = "↵";
-    evalBtn.title = t("sci.evalBtn");
-    evalBtn.setAttribute("aria-label", t("sci.evalBtn"));
-    body.addEventListener("focusin", (ev) => {
-      if (ev.target.matches('input[type="text"],input:not([type])')) {
-        lastEditor = ev.target;
-        cursorOnTabs = false;
-      }
-      if (ev.target.id === "graphCanvas") cursorOnTabs = false;
-    });
-    body.addEventListener("keydown", (ev) => {
-      if (ev.key === "Shift" && !ev.repeat && !secondMode) {
-        secondMode = true; syncSecondKeyLabels();
-        window.addEventListener("keyup", releaseShift);
-        window.addEventListener("blur", releaseShift);
-      }
-    });
-    function releaseShift(ev) {
-      if (ev.type === "keyup" && ev.key !== "Shift") return;
-      secondMode = false; syncSecondKeyLabels();
-      window.removeEventListener("keyup",releaseShift);
-      window.removeEventListener("blur",releaseShift);
-    }
-    panels.get("graph").addEventListener("input", (ev) => {
-      if (mode === "graph" && ev.target.closest("#graphFnList")) refreshMode();
-    });
-    panels.get("graph").addEventListener("graph-functions-change", () => {
-      if (mode === "graph" || mode === "table") refreshMode();
-    });
-    byId("card-graph-plot").addEventListener("graph-angle-change", syncAngleButtons);
-    document.addEventListener("keydown", (ev) => {
-      const match = /^F([1-6])$/.exec(ev.key);
-      if (
-        !match ||
-        !ev.altKey ||
-        ev.ctrlKey ||
-        ev.metaKey ||
-        ev.shiftKey ||
-        ev.defaultPrevented ||
-        byId("tool-scientific").classList.contains("hidden") ||
-        document.querySelector('[role="dialog"]:not(.hidden):not([hidden])')
-      )
-        return;
-      ev.preventDefault();
-      const next = modes[Number(match[1]) - 1];
-      setMode(next);
-      tabs.get(next).focus();
-    });
-    refreshMode();
-  }
-
-  function syncSharedMemoryIntoState() {
-    const bank = getMemoryBank();
-    if (bank && Array.isArray(bank.slots)) {
-      state.memory = { slots: bank.slots.map((s) => ({ ...s })) };
-    }
-  }
-
-  function renderDisplaySizeClass(text, exactText = null) {
-    if (!displayEl) return;
-    const len = String(text || "").length;
-    const activeLen = exactText ? String(exactText).length : len;
-    displayEl.classList.toggle("is-long", len > 12 && len <= 20);
-    displayEl.classList.toggle("is-xlong", len > 20 && len <= 28);
-    displayEl.classList.toggle("is-ultra", len > 28);
-    displayEl.closest(".sci-digits")?.classList.toggle("is-stacked", activeLen > 14);
-  }
-
-  function syncSecondKeyLabels() {
-    for (const btn of [secondBtn, shiftMirrorBtn]) {
-      if (!btn) continue;
-      btn.classList.toggle("active", secondMode);
-      btn.setAttribute("aria-pressed", String(secondMode));
-    }
-    document.querySelectorAll("#tool-scientific [data-sci-alt-label]").forEach((btn) => {
-      btn.textContent = secondMode ? btn.dataset.sciAltLabel : btn.dataset.sciPrimaryLabel;
-    });
-  }
-
-  function syncAngleButtons() {
-    const graphAngle = document.querySelector("[data-graph-angle][aria-pressed=true]")?.dataset.graphAngle;
-    const unit = mode === "graph" || mode === "table" ? graphAngle : state.angleUnit;
-    document.querySelectorAll("#tool-scientific [data-sci-angle]").forEach((btn) => {
-      const active = btn.dataset.sciAngle === unit;
-      btn.classList.toggle("active", active);
-      btn.setAttribute("aria-pressed", String(active));
-    });
-  }
-
-  function renderMemoryPanel() {
-    const bank = getMemoryBank();
-    const slots = Array.isArray(bank?.slots) ? bank.slots : [];
-    const hasMem = slots.length > 0;
-    memoryBadge.textContent = "M(" + localizeDigits(String(slots.length)) + ")";
-    const mcBtn = byId("sciMemMc");
-    const mrBtn = byId("sciMemMr");
-    if (mcBtn) mcBtn.disabled = !hasMem;
-    if (mrBtn) mrBtn.disabled = !hasMem;
-  }
-
-  function render() {
-    if (exprInput && exprInput.value !== state.expression) {
-      exprInput.value = state.expression;
-    }
-    const shown = state.displayGrouped || state.display || "0";
-    if (displayEl) {
-      displayEl.textContent = localizeDigits(shown);
-      displayEl.classList.toggle("is-error", Boolean(state.error));
-      renderDisplaySizeClass(shown);
-    }
-    if (ansBadgeEl) {
-      ansBadgeEl.textContent = t("sci.ansPrefix") + " " + localizeDigits(state.ans || "0");
-    }
-
-    if (errorEl) {
-      if (state.error) {
-        const msg = state.error.message || state.error.code || "Syntax error.";
-        const sp = state.error.span;
-        errorEl.textContent =
-          sp && typeof sp.start === "number" && typeof sp.end === "number"
-            ? t("sci.spanHint", { start: sp.start + 1, end: Math.max(sp.start + 1, sp.end), message: msg })
-            : msg;
-        errorEl.classList.remove("hidden");
-        exprInput?.setAttribute("aria-invalid", "true");
-        exprInput?.classList.add("is-invalid");
-      } else {
-        errorEl.textContent = "";
-        errorEl.classList.add("hidden");
-        exprInput?.removeAttribute("aria-invalid");
-        exprInput?.classList.remove("is-invalid");
-      }
-    }
-
-    const hasValidValue = !state.error && state.display !== "Error";
-    if (copyBtn) copyBtn.disabled = !hasValidValue;
-    if (toPercentBtn) toPercentBtn.disabled = !hasValidValue;
-    if (toStdBtn) toStdBtn.disabled = !hasValidValue;
-
-    syncAngleButtons();
-    syncSecondKeyLabels();
-    renderMemoryPanel();
-    if (activeKind() === "real") showRunResult();
-  }
-
-  async function runMemorySlotAction(action, slotIdx) {
-    syncSharedMemoryIntoState();
-    const value = state.error ? "0" : state.display || state.ans || "0";
-    const req = {
-      memory: state.memory,
-      action,
-      slot: slotIdx,
+      symbols: Object.fromEntries(symbols),
+      graph: graph.captureSession(),
+      forms: Object.fromEntries(savedForms),
     };
-    if (action === "ms" || action === "m_plus" || action === "m_minus") {
-      req.value = value;
+  }
+  function recoverForm(id, controller) {
+    if (!deferredForms.has(id)) return;
+    const saved = deferredForms.get(id);
+    deferredForms.delete(id);
+    controller.restore(
+      saved,
+      ["result", "table"].includes(lastTabs.get(id)) || (app === id && ["result", "table"].includes(tab)),
+    );
+  }
+  function activeField() {
+    if (lastField?.isConnected && content.contains(lastField)) return lastField;
+    if (app === "calculate" && tab === "worksheet") return expression;
+    return content.querySelector("input:not([disabled]),textarea");
+  }
+  function selectSlot(field, start) {
+    const index = field.value.indexOf("□", start);
+    if (index < 0) return false;
+    field.setSelectionRange(index, index + 1);
+    return true;
+  }
+  function insert(text, erase = false) {
+    const field = activeField();
+    if (!field || !["text", "search", "textarea"].includes(field.type)) return;
+    if (field === expression) {
+      const replace =
+        evaluated && !erase && field.selectionStart === field.selectionEnd && !/^[+*/^−-]/.test(text);
+      return mathEditor.insert(text, { erase, overwrite, replace });
     }
-    const resp = await engineCall("calc.memory", req);
-    if (resp.ok !== "true") return;
-    const res = resp.result;
-    state.memory = res.memory;
-    setMemoryBank(res.memory);
-    if (action === "mr" && typeof res.recalled === "string") {
-      await pressSciKey({ type: "insert", text: res.recalled });
+    field.focus({ preventScroll: true });
+    let start = field.selectionStart,
+      end = field.selectionEnd;
+    if (erase && start === end)
+      start = Math.max(0, start - (Array.from(field.value.slice(0, start)).at(-1)?.length || 0));
+    if (overwrite && !erase && end === start && end < field.value.length) end++;
+    const selected = field.value.slice(start, end);
+    if (text.includes("□") && selected && selected !== "□") text = text.replace("□", () => selected);
+    if (field.maxLength > 0 && field.value.length - (end - start) + text.length > field.maxLength) return;
+    field.setRangeText(text, start, end, "end");
+    if (text.includes("□")) selectSlot(field, start);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  function appHistory() {
+    return getHistory().filter((r) => r.tool === "scientific" || r.tool === "graphing");
+  }
+  function historyView(host) {
+    const rows = appHistory();
+    host.replaceChildren();
+    if (!rows.length) {
+      host.append(el("span", { text: "—" }));
       return;
     }
-    render();
+    rows.slice(0, 100).forEach((r, i) => {
+      const b = lcdButton(r.expression + " = " + r.result, () => {
+        if (r.tool === "graphing") {
+          setMode("graph");
+          graph.restoreEntry?.(r);
+        } else restoreEntry(r);
+      });
+      b.dataset.historyIndex = String(i);
+      b.setAttribute("aria-current", String(i === selectedHistory));
+      host.append(b);
+    });
   }
-
-  function getEditor() {
-    if (lastEditor?.isConnected && lastEditor.getClientRects().length) return lastEditor;
-    if (activeKind() === "real") return exprInput;
-    if (mode === "graph") return byId("graphFnList").querySelector(".graph-fn-input");
-    const host = panelHostFor(mode);
-    return host?.querySelector('input[type="text"]');
+  let dmsText = null;
+  function paintValue() {
+    mathEditor.render();
+    const pretty =
+      evaluated &&
+      (resultFormat === "mixed"
+        ? textbookMixed(exact)
+        : ["exact", "improper"].includes(resultFormat)
+          ? exact
+          : null);
+    exactDisplay.hidden = !pretty;
+    if (pretty) {
+      exactDisplay.replaceChildren(textbookExpression(pretty));
+      exactDisplay.setAttribute("aria-label", pretty);
+    }
+    display.hidden = Boolean(pretty);
+    display.textContent =
+      evaluated && resultFormat === "dms" && dmsText
+        ? dmsText
+        : localizeDigits(
+            textbookDecimal(
+              canonical,
+              resultFormat === "eng" ? "ENG" : resultFormat === "sci" ? "SCI" : numberFormat,
+            ),
+          );
   }
-
-  function replaceSelected(field, token, backspace = false) {
-    if (!field) return;
-    let start = field.selectionStart ?? field.value.length;
-    const end = field.selectionEnd ?? start;
-    if (backspace && start === end && start > 0) {
-      const prefix = Array.from(field.value.slice(0, start));
-      start -= prefix.at(-1).length;
-    }
-    if (field.maxLength > 0 && field.value.length - (end - start) + token.length > field.maxLength) return;
-    field.setRangeText(token, start, end, "end");
-    field.dispatchEvent(new Event("input", {bubbles:true}));
-    field.focus();
-  }
-
-  function editKey(key) {
-    const field = exprInput;
-    if (!state.justEvaluated && (field.selectionStart !== field.value.length || field.selectionEnd !== field.value.length)) {
-      const {type, text, name, op} = key;
-      const token = type === "insert" ? text : type === "constant" ? ({pi:"π", ans:"Ans"})[name] || name
-        : type === "postfix" ? op : type === "func" ? (({ten_pow:"10^", two_pow:"2^", reciprocal:"1/"})[name] || name) + "(" : "";
-      if (token || type === "backspace") { replaceSelected(field, token, type === "backspace"); return; }
-    }
-    return pressSciKey(key);
-  }
-
-  function moveCursor(direction) {
-    if (cursorOnTabs && ["Left", "Right"].includes(direction)) {
-      const rtl = document.documentElement.dir === "rtl" ? -1 : 1;
-      const next = modes[(modes.indexOf(mode) + 6 + (direction === "Left" ? -rtl : rtl)) % 6];
-      setMode(next); tabs.get(next).focus(); return;
-    }
-    if (direction === "Up" && !cursorOnTabs) { tabs.get(mode).focus(); return; }
-    if (cursorOnTabs && ["Down","OK"].includes(direction)) {
-      cursorOnTabs = false;
-      (mode === "graph" ? byId("graphCanvas") : getEditor() || panelHostFor(mode)?.querySelector("button"))?.focus();
-      return;
-    }
-    if (mode === "graph" && ["Left","Right","OK"].includes(direction)) {
-      moveGraphCursor?.(direction); return;
-    }
-    if (direction === "OK") {
-      if (activeKind() === "real") evalBtn.click();
-      else if (mode === "table") byId("graphTableUpdateBtn").click();
-      else byId("sci-" + activeKind() + "-submit")?.click();
-      return;
-    }
-    const field = getEditor();
-    if (!field) return;
-    field.focus();
-    if (direction === "Down") {
-      const host = panelHostFor(mode);
-      const fields = Array.from(host?.querySelectorAll('input[type="text"]') || []);
-      if (fields.length) fields[(fields.indexOf(field) + 1) % fields.length].focus();
-      return;
-    }
-    const pos = direction === "Left" ? Math.max(0, field.selectionStart - 1) : Math.min(field.value.length, field.selectionEnd + 1);
-    field.setSelectionRange(pos, pos);
-    if (field === exprInput) state.justEvaluated = false;
-  }
-
-  function pressSciKey(keyObj, save = true) {
-    busyChain = busyChain.catch(() => undefined).then(async () => {
-      syncSharedMemoryIntoState();
-      if (exprInput && keyObj.type !== "set_expression" && state.expression !== exprInput.value) {
-        state.expression = normalizeAsciiDigits(exprInput.value);
+  expression.maxLength = 4096;
+  expression.addEventListener("input", () => {
+    exprRevision++;
+    evaluated = false;
+    error.classList.add("hidden");
+    expression.removeAttribute("aria-invalid");
+    paintValue();
+  });
+  content.addEventListener("focusin", (ev) => {
+    if (ev.target.matches("input,textarea")) lastField = ev.target;
+  });
+  sheet.querySelector("#sciEvalBtn").addEventListener("click", () => evaluate());
+  async function calculateSource(source, unit, previousAns, ticket, save) {
+    try {
+      if (source.includes("□")) throw Error(t("sci.invalid"));
+      const resolved = source.replace(/\b[A-Z]\b/g, (s) => (symbols.has(s) ? "(" + symbols.get(s) + ")" : s));
+      const reduced = await reduceCatalogExpression(resolved, unit, previousAns);
+      const root = mathDocument(reduced);
+      const r = await engineCall("calc.scientific.document", {
+        version: 1,
+        root,
+        bindings: { ...Object.fromEntries(symbols), Ans: previousAns },
+        angleUnit: unit,
+        requestedRepresentation: "decimal",
+      });
+      if (r.ok !== "true") throw Error(r.error?.message || t("sci.invalid"));
+      const value = String(r.result.value);
+      ans = value;
+      if (ticket === exprRevision) {
+        canonical = value;
+        dmsText = null;
+        exact = reduced === resolved ? r.result.exact : null;
+        evaluated = true;
+        error.classList.add("hidden");
+        expression.removeAttribute("aria-invalid");
+        chooseFormat(resultFormat);
       }
-      const prevExpr = state.expression;
-      const prevAns = state.ans;
-      let expression = prevExpr;
-      if (keyObj.type === "equals") {
-        try { expression = await reduceCatalogExpression(prevExpr, state.angleUnit, prevAns); }
-        catch (err) {
-          state.error = {code:"invalid_request", message:err.message};
-          state.display = "Error"; state.justEvaluated = false; render(); return;
-        }
-      }
-      const resp = await engineCall("calc.scientific.press", { state: {...state, expression}, key: keyObj });
-      if (resp.ok !== "true") {
-        state.error = resp.error || { code: "error", message: "Evaluation failed." };
-        render();
-        return;
-      }
-      state = resp.result;
-      if (expression !== prevExpr) {
-        state.expression = prevExpr;
-        state.exact = null;
-      }
-      if (["mc","ms","m_plus","m_minus"].includes(keyObj.type)) setMemoryBank(state.memory);
-      render();
-
-      if (save && keyObj.type === "equals" && !state.error && prevExpr.trim()) {
-        const traceLines =
-          Array.isArray(state.steps) && state.steps.length > 0
-            ? state.steps.map((s) => s.text)
-            : [prevExpr.trim() + " = " + state.display];
-        const inputs = {expression: prevExpr, angleUnit:state.angleUnit, ans:prevAns, canonical:state.display};
-        const result = exactResult() || decimal(state.display);
+      if (save) {
+        session.schedule();
+        const inputs = {
+          expression: source,
+          angleUnit: unit,
+          ans: previousAns,
+          canonical: value,
+          bindings: Object.fromEntries(symbols),
+        };
+        const result = r.result.exact && resultFormat === "exact" ? r.result.exact : value;
         await recordHistory({
           tool: "scientific",
           calculator: "scientific",
-          expression: prevExpr.trim() + " [" + String(state.angleUnit || "deg").toUpperCase() + "]",
-          result, inputs,
-          casioState: capture("runmat", inputs, result, traceLines),
-          ref: { traceLines },
-          savedBy: "manual",
           surface,
+          expression: source,
+          result,
+          inputs,
+          casioState: {
+            version: 1,
+            mode: "runmat",
+            settings: settings(),
+            inputs,
+            result,
+            steps: [source + " = " + value],
+          },
         });
       }
-    });
-    return busyChain;
+    } catch (e) {
+      if (ticket === exprRevision) {
+        error.textContent = e.message;
+        error.classList.remove("hidden");
+        expression.setAttribute("aria-invalid", "true");
+      }
+    }
   }
-
-  async function evaluateExpression(exprText, angleUnitOverride = null, save = true) {
-    if (angleUnitOverride) {
-      await pressSciKey({ type: "set_angle_unit", angle_unit: angleUnitOverride });
-    }
-    await pressSciKey({ type: "set_expression", expression: String(exprText ?? "") });
-    await pressSciKey({ type: "equals" }, save);
+  function evaluate(save = true, previousAns = null) {
+    const source = normalizeAsciiDigits(expression.value),
+      unit = angleUnit,
+      ticket = ++exprRevision;
+    if (!source.trim()) return Promise.resolve();
+    pending = pending
+      .catch(() => {})
+      .then(() => calculateSource(source, unit, previousAns ?? ans, ticket, save));
+    return pending;
   }
-
-  // Expression direct typing
-  exprInput?.addEventListener("input", () => {
-    state.expression = normalizeAsciiDigits(exprInput.value);
-    state.justEvaluated = false;
-    showRunResult();
-    if (state.error) {
-      state.error = null;
-      errorEl?.classList.add("hidden");
-      exprInput.removeAttribute("aria-invalid");
-      exprInput.classList.remove("is-invalid");
-    }
-  });
-
-  exprInput?.addEventListener("keydown", (ev) => {
-    flashKeyForChar(ev.key);
-    if (ev.key === "Enter") {
-      ev.preventDefault();
-      pressSciKey({ type: "equals" });
-    }
-  });
-
-  // Direct keyboard typing anywhere in Scientific Pro without manually clicking the input first
-  document.addEventListener("keydown", (ev) => {
-    if (typeof isToolActive === "function" && !isToolActive()) return;
-    if (activeKind() !== "real") return;
-    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    const target = ev.target;
-    if (
-      target &&
-      (target.tagName === "INPUT" ||
-        target.tagName === "TEXTAREA" ||
-        target.tagName === "SELECT" ||
-        target.isContentEditable)
-    ) {
+  function changeTab(next) {
+    if (!LCD_TABS[app].includes(next) && !(graphApp() && next === "parameters")) return;
+    if (graphApp() && ["functions", "parameters"].includes(tab) && next !== tab && graph.commitDraft?.(next))
+      return;
+    if (next === "result" && !results.has(app) && forms.has(app)) {
+      forms.get(app).recalculate();
       return;
     }
-    if (document.querySelector(".modal-backdrop:not(.hidden)")) return;
-    if (ev.key === "Enter" || ev.key === "=") {
-      ev.preventDefault();
-      flashKeyForChar("Enter");
-      pressSciKey({ type: "equals" });
-    } else if (ev.key === "Backspace") {
-      ev.preventDefault();
-      flashKeyForChar("Backspace");
-      editKey({ type: "backspace" });
-    } else if (ev.key === "Escape") {
-      ev.preventDefault();
-      flashKeyForChar("Escape");
-      if (homeGridOpen) {
-        setHomeOpen(false);
-        return;
-      }
-      if (varPopoverOpen) {
-        setVarPopoverOpen(false);
-        return;
-      }
-      pressSciKey({ type: "clear" });
-    } else if (ev.key.length === 1 && /^[0-9.()^,*/+%!a-zA-Z-]$/.test(ev.key)) {
-      ev.preventDefault();
-      if (homeGridOpen) setHomeOpen(false);
-      flashKeyForChar(ev.key);
-      editKey({ type: "insert", text: ev.key });
+    if (["result", "table"].includes(next) && aux.has(app) && next !== tab) {
+      aux.get(app).calculate(false, true);
+      return;
     }
-  });
-
-  document.querySelectorAll("#sciQuickFinishToggle [data-sci-quick-finish]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const choice = btn.dataset.sciQuickFinish;
-      if (choice && typeof onSelectSciFinish === "function") {
-        onSelectSciFinish(choice);
-      }
-    });
-  });
-
-  evalBtn?.addEventListener("click", () => pressSciKey({ type: "equals" }));
-
-  // Angle mode pills (DEG | RAD | GRAD)
-  document.querySelectorAll("#tool-scientific [data-sci-angle]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const unit = btn.dataset.sciAngle;
-      if (!unit) return;
-      if (mode === "graph" || mode === "table") document.querySelector('[data-graph-angle="' + unit + '"]')?.click();
+    if (next !== "parameters") graphReturn = null;
+    tab = next;
+    lastTabs.set(app, tab);
+    render();
+  }
+  function setApp(next, requested) {
+    if (!LCD_TABS[next]) return;
+    lastTabs.set(app, tab);
+    graphReturn = null;
+    dismissAll();
+    modifier = "";
+    app = next;
+    tab = requested || lastTabs.get(app) || LCD_TABS[app][0];
+    if (!LCD_TABS[app].includes(tab)) tab = LCD_TABS[app][0];
+    render();
+    onSubmodeChanged?.(app === "calculate" ? "run" : app === "graph" && tab === "table" ? "table" : app);
+  }
+  function setMode(mode) {
+    if (mode === "run") setApp("calculate", "worksheet");
+    else if (mode === "table") setApp("graph", "table");
+    else setApp(mode, mode === "graph" ? "graph" : undefined);
+  }
+  function showForm(kind) {
+    if (!forms.has(kind)) {
+      const host = el("div", { className: "lcd-form-host" });
+      formHosts.set(kind, host);
+      forms.set(
+        kind,
+        mountScienceForm(kind, host, {
+          angleUnit: () => angleUnit,
+          complexMode: () => complexMode,
+          decimal: (x) => textbookDecimal(x, numberFormat),
+          preview() {
+            results.delete(kind);
+          },
+          publish(k, result) {
+            results.set(k, result);
+            if (app === k) {
+              tab = "result";
+              lastTabs.set(app, tab);
+              render();
+            }
+          },
+          recordHistory,
+          surface,
+        }),
+      );
+    }
+    recoverForm(kind, forms.get(kind));
+    content.replaceChildren(
+      tab === "result" && results.has(kind) ? results.get(kind).node : formHosts.get(kind),
+    );
+  }
+  function render() {
+    if (!graphApp()) graph.unmount();
+    if (app === "calculate") {
+      if (tab === "history") historyView(content);
       else {
-        const form = forms.get(activeKind());
-        pressSciKey({ type: "set_angle_unit", angle_unit: unit }).then(() => {
-          if (form?.hasResult()) form.recalculate();
-        });
+        content.replaceChildren(sheet);
+        paintValue();
       }
+    } else if (graphApp()) graph.mount(content, app, tab);
+    else if (["sheet", "recursion", "inequality", "base"].includes(app)) {
+      const id = app;
+      if (!aux.has(id))
+        aux.set(
+          id,
+          createLcdApp(id, {
+            angle: () => angleUnit,
+            changeTab: (next) => {
+              if (app === id) {
+                tab = next;
+                render();
+              }
+            },
+            record: (kind, data, result) =>
+              recordHistory({
+                tool: "scientific",
+                calculator: "scientific",
+                surface,
+                expression: title(kind),
+                result,
+                inputs: { workbench: kind, ...data },
+              }),
+          }),
+        );
+      recoverForm(id, aux.get(id));
+      aux.get(id).render(content, tab);
+    } else showForm(app);
+    card.dataset.lcdApp = app;
+    card.dataset.lcdTab = tab;
+    drawChrome();
+    drawOverlay();
+    drawCompanionList();
+    session.schedule();
+  }
+  function drawChrome() {
+    const top = lcdScreenStack.at(-1);
+    byId("sciAlphaBtn")?.setAttribute("aria-pressed", String(modifier === "alpha" || modifier === "a-lock"));
+    byId("sciShiftMirrorBtn")?.setAttribute("aria-pressed", String(modifier === "shift"));
+    status.replaceChildren(
+      instrumentGlyph("battery"),
+      el("span", { text: { deg: "Deg", rad: "Rad", grad: "Grad" }[graphApp() ? graphAngle : angleUnit] }),
+      el("span", { text: numberFormat === "NORM" ? "Norm1" : numberFormat }),
+      el("span", { text: complexMode === "real" ? "Real" : complexMode === "rect" ? "a+bi" : "r∠θ" }),
+      el("b", { text: modifier.toUpperCase() }),
+      el("strong", { text: top?.kind === "home" ? t("sci.home") : title() }),
+    );
+    if (top?.kind === "home") {
+      softbar.replaceChildren(
+        lcdButton("|‹", () => navigate("left")),
+        lcdButton(t("lcd.apps"), () => drawOverlay(true), { "aria-pressed": "true" }),
+        lcdButton(t("palette.hintOpen"), () => activate(top)),
+        lcdButton("›|", () => navigate("right")),
+      );
+      return;
+    }
+    const tabs = LCD_TABS[app],
+      index = Math.max(0, tabs.indexOf(tab));
+    const names = tabs.slice(Math.min(index, tabs.length - 2), Math.min(index, tabs.length - 2) + 2);
+    softbar.replaceChildren(
+      lcdButton("|‹", () => stepTab(-1)),
+      ...names.map((k) =>
+        lcdButton(
+          nameOfTab(k),
+          () => {
+            if (!lcdScreenStack.length) changeTab(k);
+          },
+          { "aria-pressed": String(k === tab) },
+        ),
+      ),
+      lcdButton("›|", () => stepTab(1)),
+    );
+  }
+  function stepTab(delta) {
+    if (lcdScreenStack.length) {
+      navigate(delta < 0 ? "left" : "right");
+      return;
+    }
+    const tabs = LCD_TABS[app];
+    changeTab(tabs[(tabs.indexOf(tab) + tabs.length + delta) % tabs.length]);
+  }
+  function frame(kind, label, items) {
+    if (lcdScreenStack.at(-1)?.label === label) return;
+    if (!lcdScreenStack.length) {
+      const f = activeField();
+      opener = f ? { node: f, start: f.selectionStart, end: f.selectionEnd } : null;
+    }
+    lcdScreenStack.push({
+      kind,
+      label,
+      items,
+      index:
+        kind === "home"
+          ? Math.max(
+              0,
+              LCD_APPS.findIndex((a) => a[0] === app),
+            )
+          : 0,
     });
-  });
-
-  // SHIFT / 2nd toggle (synced between kindBar button and physical teal SHIFT keycap)
-  const toggleSecondMode = () => {
-    secondMode = !secondMode;
-    syncSecondKeyLabels();
-  };
-  secondBtn?.addEventListener("click", toggleSecondMode);
-  shiftMirrorBtn?.addEventListener("click", toggleSecondMode);
-
-  // Scientific keypad buttons
-  document.querySelectorAll("#tool-scientific [data-sci-action]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      if (homeGridOpen) setHomeOpen(false);
-      const useAlt = secondMode && btn.dataset.sciAltAction;
-      const action = useAlt ? btn.dataset.sciAltAction : btn.dataset.sciAction;
-      const val = useAlt ? btn.dataset.sciAltValue : btn.dataset.sciValue;
-      if (action === "insert") editKey({ type: "insert", text: val });
-      else if (action === "func") editKey({ type: "func", name: val });
-      else if (action === "constant") editKey({ type: "constant", name: val });
-      else if (action === "postfix") editKey({ type: "postfix", op: val });
-      else if (action === "negate") pressSciKey({ type: "negate" });
-      else if (action === "backspace") editKey({ type: "backspace" });
-      else if (action === "clear_entry") pressSciKey({ type: "clear_entry" });
-      else if (action === "clear") pressSciKey({ type: "clear" });
-      else if (action === "equals") pressSciKey({ type: "equals" });
-      else if (action === "mc") pressSciKey({ type: "mc" });
-      else if (action === "mr") pressSciKey({ type: "mr" });
-      else if (action === "ms") pressSciKey({ type: "ms" });
-      else if (action === "m_plus") pressSciKey({ type: "m_plus" });
-      else if (action === "m_minus") pressSciKey({ type: "m_minus" });
-      if (useAlt) { secondMode = false; syncSecondKeyLabels(); }
+    drawChrome();
+    drawOverlay(true);
+  }
+  function dismissAll() {
+    lcdScreenStack.length = 0;
+    overlay?.remove();
+    overlay = null;
+    content.inert = false;
+  }
+  function back() {
+    if (!lcdScreenStack.length) {
+      if (tab === "result" && !graphApp()) {
+        tab = LCD_TABS[app][0];
+        render();
+        return;
+      }
+      if (graphReturn && graphApp() && tab === "parameters") {
+        const previous = graphReturn;
+        graphReturn = null;
+        tab = previous.tab;
+        lcdScreenStack.push(...previous.stack);
+        render();
+        drawOverlay(true);
+        return;
+      }
+      home();
+      return;
+    }
+    lcdScreenStack.pop();
+    drawChrome();
+    drawOverlay(true);
+    if (!lcdScreenStack.length && opener?.node.isConnected) {
+      opener.node.focus({ preventScroll: true });
+      if (opener.start !== null && opener.node.setSelectionRange)
+        opener.node.setSelectionRange(opener.start, opener.end);
+    }
+  }
+  function drawOverlay(focus = false) {
+    overlay?.remove();
+    overlay = null;
+    const f = lcdScreenStack.at(-1);
+    content.inert = Boolean(f);
+    if (!f) return;
+    overlay = el("div", {
+      className: "lcd-overlay lcd-" + f.kind,
+      attrs: { role: f.kind === "home" ? "group" : "menu", "aria-label": f.label },
     });
-  });
-
-  copyBtn?.addEventListener("click", () => {
-    if (!state.error) {
-      copyToClipboard(state.display, copyBtn, t("action.copy"), t("action.copied"));
+    overlay.dataset.menu = f.label;
+    if (f.kind === "sleep") {
+      viewport.append(overlay);
+      return;
+    }
+    if (f.kind !== "home") overlay.append(el("header", { text: f.label }));
+    const list = el("div", {
+      className: "lcd-menu-items",
+      id: f.kind === "home" ? "sciHomeGrid" : "sciLcdMenu",
+    });
+    f.items.forEach((item, i) => {
+      const b = lcdButton(
+        item.label,
+        () => {
+          f.index = i;
+          activate(f);
+        },
+        { "aria-current": String(i === f.index), tabindex: i === f.index ? "0" : "-1" },
+      );
+      if (f.kind === "home") {
+        b.dataset.app = LCD_APPS[i][0];
+        b.prepend(instrumentGlyph(LCD_APPS[i][2]));
+      }
+      if (item.items) b.append(el("span", { className: "lcd-chevron", text: "›" }));
+      list.append(b);
+    });
+    overlay.append(list);
+    viewport.append(overlay);
+    if (focus) {
+      const active = list.children[f.index];
+      active?.focus({ preventScroll: true });
+      active?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }
+  function activate(f) {
+    const item = f.items[f.index];
+    if (!item) return;
+    if (item.items) {
+      frame("menu", item.label, item.items);
+      return;
+    }
+    const previous = graphApp() && f.kind === "menu" ? { tab, stack: [...lcdScreenStack] } : null;
+    dismissAll();
+    item.run?.();
+    if (previous && tab === "parameters") graphReturn = previous;
+    drawChrome();
+  }
+  function navigate(key) {
+    const f = lcdScreenStack.at(-1);
+    if (!f) return false;
+    if (f.kind === "sleep") return true;
+    if (key === "ok" || key === "exe" || (key === "right" && f.kind !== "home")) {
+      activate(f);
+      return true;
+    }
+    if (key === "left" && f.kind !== "home") {
+      back();
+      return true;
+    }
+    const step = f.kind === "home" ? 4 : 1,
+      delta = { left: -1, right: 1, up: -step, down: step, "page-up": -4, "page-down": 4 }[key];
+    if (delta !== undefined) {
+      const row = Math.floor(f.index / 4) * 4;
+      const inRow = f.kind === "home" && (key === "left" || key === "right");
+      f.index = Math.min(inRow ? row + 3 : f.items.length - 1, Math.max(inRow ? row : 0, f.index + delta));
+      drawOverlay(true);
+    }
+    return true;
+  }
+  function home() {
+    modifier = "";
+    dismissAll();
+    frame(
+      "home",
+      t("sci.home"),
+      LCD_APPS.map(([id]) => ({ label: title(id), run: () => setApp(id) })),
+    );
+  }
+  function variables() {
+    const scalar = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
+    return [
+      ...scalar.map((id) => ({
+        label: id + "   " + (symbols.get(id) ?? "—"),
+        items: [
+          { label: t("lcd.insert"), run: () => insert(id) },
+          {
+            label: id + " ← Ans",
+            run: () => {
+              symbols.set(id, ans);
+              drawCompanionList();
+              session.schedule();
+            },
+          },
+          ...(symbols.has(id)
+            ? [
+                {
+                  label: t("action.clear"),
+                  run: () => {
+                    symbols.delete(id);
+                    drawCompanionList();
+                    session.schedule();
+                  },
+                },
+              ]
+            : []),
+        ],
+      })),
+      { label: "Ans   " + ans, run: () => insert("Ans") },
+      ...(getMemoryBank()?.slots || []).map((s, i) => ({
+        label: "M" + (i + 1) + "   " + s.value,
+        run: () => insert(s.value),
+      })),
+    ];
+  }
+  function chooseFormat(format) {
+    resultFormat = format;
+    dmsText = null;
+    paintValue();
+    if (evaluated && format === "dms") {
+      const ticket = exprRevision;
+      engineCall("calc.scientific.format", {
+        value: { expression: canonical },
+        representation: "sexagesimal",
+        angleUnit,
+        digits: 6,
+      }).then((r) => {
+        if (ticket === exprRevision && resultFormat === "dms") {
+          if (r.ok === "true") {
+            display.hidden = false;
+            exactDisplay.hidden = true;
+            dmsText = r.result.linearText;
+            display.textContent = dmsText;
+          } else {
+            error.textContent = r.error?.message || t("sci.invalid");
+            error.classList.remove("hidden");
+          }
+        }
+      });
+    }
+  }
+  function showMenu(key) {
+    const settingItems = [
+      { label: t("modal.settings.textSize") + " 150%", run: () => hw.enlarge() },
+      {
+        label: t("sci.angleUnit"),
+        items: ["deg", "rad", "grad"].map((unit) => ({
+          label: unit.toUpperCase(),
+          run: () => {
+            angleUnit = unit;
+            graphAngle = unit;
+            graph.setAngle(unit);
+          },
+        })),
+      },
+      {
+        label: t("sci.decimalMode"),
+        items: ["NORM", "FIX", "SCI", "ENG"].map((v) => ({
+          label: v,
+          run: () => {
+            numberFormat = v;
+            paintValue();
+          },
+        })),
+      },
+      {
+        label: t("sci.complexMode"),
+        items: [
+          ["real", "Real"],
+          ["rect", "a+bi"],
+          ["polar", "r∠θ"],
+        ].map(([v, label]) => ({
+          label,
+          run: () => {
+            complexMode = v;
+            setApp(v === "real" ? "calculate" : "complex");
+          },
+        })),
+      },
+    ];
+    const base = { label: "Base-N", run: () => setApp("base") };
+    const menus = {
+      settings: [t("action.settings"), settingItems],
+      variable: [t("lcd.variables"), variables()],
+      format: [
+        t("sci.format"),
+        [
+          ["exact", "sci.formatExact"],
+          ["decimal", "sci.formatDecimal"],
+          ["improper", "lcd.improper"],
+          ["mixed", "sci.formatMixed"],
+          ["eng", "sci.formatEng"],
+          ["dms", "lcd.dms"],
+        ]
+          .filter(
+            ([k]) =>
+              !["exact", "improper", "mixed"].includes(k) ||
+              (exact && (k === "exact" || /^-?\d+\/\d+$/.test(exact))),
+          )
+          .map(([k, label]) => ({ label: t(label), run: () => chooseFormat(k) })),
+      ],
+      catalog: [
+        t("sci.catalog"),
+        [
+          ...(snapshot
+            ? [
+                {
+                  label: t("lcd.capture"),
+                  run: () => frame("menu", t("lcd.capture"), [{ label: snapshot, run: () => {} }]),
+                },
+              ]
+            : []),
+          ...CASIO_CATALOG.map(([k, tokens]) => ({
+            label: t(k),
+            items: tokens.map((token) => ({ label: token, run: () => insert(token) })),
+          })),
+          {
+            label: t("lcd.symbols"),
+            items: ["{", "}", "[", "]", ";", "x"].map((token) => ({
+              label: token,
+              run: () => insert(token),
+            })),
+          },
+          base,
+        ],
+      ],
+      tools: [
+        t("sci.tools"),
+        graphApp()
+          ? graph.tools(app)
+          : [
+              { label: t("sci.calculus"), run: () => setApp("calculus") },
+              { label: t("sci.complex"), run: () => setApp("complex") },
+              base,
+            ],
+      ],
+    };
+    const [label, items] = menus[key];
+    frame("menu", label, items);
+  }
+  function changeFocus(key) {
+    const nodes = focusableWithin(content);
+    if (!nodes.length) return;
+    const idx = nodes.indexOf(document.activeElement);
+    nodes[Math.max(0, Math.min(nodes.length - 1, idx + (key === "up" ? -1 : 1)))]?.focus();
+  }
+  function dispatch(key) {
+    if (key === "on") {
+      dismissAll();
+      modifier = "";
+      error.classList.add("hidden");
+      expression.removeAttribute("aria-invalid");
+      render();
+      activeField()?.focus({ preventScroll: true });
+      return;
+    }
+    if (lcdScreenStack.at(-1)?.kind === "sleep") return;
+    if (key === "back") {
+      modifier = "";
+      back();
+      return;
+    }
+    if (key === "home") {
+      home();
+      return;
+    }
+    if (
+      lcdScreenStack.length &&
+      ["ok", "exe", "up", "down", "left", "right", "page-up", "page-down"].includes(key)
+    ) {
+      navigate(key);
+      return;
+    }
+    if (key === "prev" || key === "next") {
+      stepTab(key === "prev" ? -1 : 1);
+      return;
+    }
+    if (key === "shift" || key === "alpha") {
+      modifier =
+        key === "alpha" && modifier === "shift"
+          ? "a-lock"
+          : modifier === key || modifier === "a-lock"
+            ? ""
+            : key;
+      drawChrome();
+      return;
+    }
+    if (modifier === "shift" && key === "ac") {
+      dismissAll();
+      modifier = "";
+      frame("sleep", "OFF", []);
+      return;
+    }
+    if (modifier === "shift" && key === "var-x") {
+      modifier = "";
+      showMenu("variable");
+      return;
+    }
+    if (modifier === "alpha" || modifier === "a-lock") {
+      const i = LCD_ALPHA_KEYS.indexOf(key),
+        token = i >= 0 ? String.fromCharCode(65 + i) : { decimal: " ", exp10: '"', format: "Ans" }[key];
+      if (token !== undefined) {
+        insert(token);
+        if (modifier === "alpha") modifier = "";
+        drawChrome();
+        return;
+      }
+    }
+    if (modifier === "shift") {
+      if (key === "delete") {
+        overwrite = !overwrite;
+      } else if (key === "0") {
+        const f = activeField();
+        if (f) clipboard = f.value.slice(f.selectionStart, f.selectionEnd);
+      } else if (key === "decimal") insert(clipboard);
+      else if (key === "exp10") {
+        snapshot = content.innerText.slice(0, 4096);
+      } else if (key === "format") chooseFormat(resultFormat === "exact" ? "decimal" : "exact");
+      else if (key === "exe") {
+        chooseFormat("decimal");
+        evaluate();
+      } else if (LCD_SECOND[key]) insert(LCD_SECOND[key]);
+      else return;
+      modifier = "";
+      drawChrome();
+      return;
+    }
+    if (["catalog", "tools", "settings", "variable", "format"].includes(key)) {
+      showMenu(key);
+      return;
+    }
+    if (lcdScreenStack.length) return;
+    if (["up", "down", "left", "right", "page-up", "page-down"].includes(key)) {
+      if (graphApp() && (!["left", "right"].includes(key) || !content.querySelector("form"))) {
+        graph.move(key);
+        return;
+      }
+      if (app === "sheet" && tab === "cells") {
+        aux.get(app)?.move(key);
+        return;
+      }
+      if (app === "calculate" && tab === "worksheet" && mathEditor.move(key)) return;
+      if (
+        app === "calculate" &&
+        (tab === "history" || (["up", "page-up"].includes(key) && appHistory().length))
+      ) {
+        if (tab !== "history") {
+          selectedHistory = 0;
+          changeTab("history");
+        } else
+          selectedHistory = Math.max(
+            0,
+            Math.min(
+              appHistory().length - 1,
+              selectedHistory + ({ "page-up": -4, up: -1, "page-down": 4, down: 1 }[key] || 0),
+            ),
+          );
+        historyView(content);
+        content.children[selectedHistory]?.focus();
+        return;
+      }
+      const f = activeField();
+      if (f && ["left", "right"].includes(key)) {
+        f.focus();
+        const pos = Math.max(
+          0,
+          Math.min(f.value.length, key === "left" ? f.selectionStart - 1 : f.selectionEnd + 1),
+        );
+        f.setSelectionRange(pos, pos + (f.value[pos] === "□" ? 1 : 0));
+        return;
+      }
+      changeFocus(key === "up" || key === "page-up" ? "up" : "down");
+      return;
+    }
+    if (
+      key === "ok" &&
+      document.activeElement?.tagName === "SELECT" &&
+      content.contains(document.activeElement)
+    ) {
+      const control = document.activeElement;
+      frame(
+        "menu",
+        control.closest("label")?.querySelector("span")?.textContent || t("sci.operation"),
+        [...control.options]
+          .filter((o) => !o.disabled)
+          .map((o) => ({
+            label: o.textContent,
+            run: () => {
+              control.value = o.value;
+              control.dispatchEvent(new Event("change", { bubbles: true }));
+              control.dispatchEvent(new Event("input", { bubbles: true }));
+              control.focus();
+            },
+          })),
+      );
+      return;
+    }
+    if (key === "ok" || key === "exe") {
+      if (app === "calculate") {
+        if (tab === "history") content.children[selectedHistory]?.click();
+        else evaluate();
+        return;
+      }
+      if (app === "sheet" && tab === "cells") {
+        changeTab("formula");
+        return;
+      }
+      if (graphApp()) {
+        graph.move("ok");
+        return;
+      }
+      if (aux.has(app)) aux.get(app).calculate();
+      else byId("sci-" + app + "-submit")?.click();
+      return;
+    }
+    if (key === "ac") {
+      const f = activeField();
+      if (f) {
+        f.value = "";
+        f.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      if (app === "calculate") {
+        canonical = "0";
+        exact = null;
+        paintValue();
+      }
+      return;
+    }
+    if (key === "delete") {
+      insert("", true);
+      return;
+    }
+    const token = LCD_PRIMARY[key] ?? (/^\d$/.test(key) ? key : null);
+    if (token !== null) insert(token);
+  }
+  document.addEventListener("keydown", (ev) => {
+    if (
+      !isToolActive() ||
+      ev.defaultPrevented ||
+      ev.isComposing ||
+      ev.ctrlKey ||
+      ev.metaKey ||
+      document.querySelector(".modal-backdrop:not(.hidden)")
+    )
+      return;
+    if (ev.altKey) {
+      const m = /^F([1-6])$/.exec(ev.key);
+      if (m) {
+        ev.preventDefault();
+        setMode(["run", "graph", "table", "equation", "matrix", "stat"][Number(m[1]) - 1]);
+      }
+      return;
+    }
+    const inField = ev.target.matches?.("input,textarea,select,[contenteditable=true]");
+    if (inField && !viewport.contains(ev.target)) return;
+    const key = {
+      Escape: "back",
+      ArrowUp: "up",
+      ArrowDown: "down",
+      ArrowLeft: "left",
+      ArrowRight: "right",
+      PageUp: "page-up",
+      PageDown: "page-down",
+      Home: "home",
+      Enter: ev.target.tagName === "SELECT" ? "ok" : "exe",
+      Backspace: "delete",
+    }[ev.key];
+    if (inField && !lcdScreenStack.length && !["Enter", "Escape"].includes(ev.key)) return;
+    if (
+      ev.key === "Enter" &&
+      !lcdScreenStack.length &&
+      ev.target.tagName === "BUTTON" &&
+      !ev.target.closest("[data-key-id]")
+    )
+      return;
+    if (key) {
+      ev.preventDefault();
+      if (ev.repeat && ["exe", "home", "back"].includes(key)) return;
+      dispatch(key);
+      flash(key);
+      return;
+    }
+    if (!inField && !lcdScreenStack.length && ev.key.length === 1 && /^[\da-zA-Z.()+*/^,=!-]$/.test(ev.key)) {
+      ev.preventDefault();
+      if (ev.key === "=" && app === "calculate") evaluate();
+      else insert(ev.key);
+      flash(ev.key);
     }
   });
-
-  toPercentBtn?.addEventListener("click", () => {
-    if (!state.error && typeof handoffToPercent === "function") {
-      handoffToPercent(state.display);
+  function flash(id) {
+    hw.press(id, true);
+    window.setTimeout(() => hw.press(id, false), 110);
+  }
+  function drawCompanionList() {
+    if (surface === "mini") return;
+    const host = byId("sciWbSolverPane");
+    if (!host) return;
+    if (companionTab === "history") historyView(host);
+    if (companionTab === "variable")
+      host.replaceChildren(
+        ...variables().map((i) =>
+          lcdButton(i.label, () => {
+            setApp("calculate");
+            if (i.items) frame("menu", i.label, i.items);
+            else i.run();
+          }),
+        ),
+      );
+  }
+  function companion(next) {
+    companionTab = next;
+    byId("sciWbGraphPane").hidden = !["graph", "table"].includes(next);
+    const panel = byId("sciWbSolverPane");
+    panel.hidden = ["graph", "table"].includes(next);
+    panel.classList.remove("hidden");
+    for (const b of byId("sciWorkbenchLayout").querySelectorAll("[data-wb-choice]"))
+      b.setAttribute("aria-selected", String(b.dataset.wbChoice === next));
+    if (["graph", "table"].includes(next))
+      setApp(graphApp() && LCD_TABS[app].includes(next) ? app : "graph", next);
+    else drawCompanionList();
+  }
+  if (surface !== "mini") {
+    const tabs = byId("sciWorkbenchLayout").querySelector(".sci-wb-tabs");
+    const choices = [
+      ["graph", "sci.graph"],
+      ["table", "sci.table"],
+      ["history", "nav.history"],
+      ["variable", "lcd.variables"],
+    ];
+    tabs.replaceChildren(
+      ...choices.map(([v, k]) => {
+        const b = lcdButton(t(k), () => companion(v), {
+          role: "tab",
+          "aria-selected": String(v === "graph"),
+        });
+        b.dataset.wbChoice = v;
+        b.dataset.i18n = k;
+        return b;
+      }),
+    );
+    graph.mountCompanion(byId("sciWbGraphPane"));
+  }
+  document
+    .querySelectorAll("[data-sci-quick-finish]")
+    .forEach((b) => b.addEventListener("click", () => onSelectSciFinish?.(b.dataset.sciQuickFinish)));
+  function applySettings(s) {
+    if (!s) return;
+    if (["deg", "rad", "grad"].includes(s.angleUnit)) {
+      angleUnit = s.angleUnit;
+      graphAngle = angleUnit;
+      graph.setAngle(graphAngle);
     }
-  });
-
-  toStdBtn?.addEventListener("click", () => {
-    if (!state.error && typeof handoffToStandard === "function") {
-      handoffToStandard(state.display);
+    if (["NORM", "FIX", "SCI", "ENG"].includes(s.numberFormat)) numberFormat = s.numberFormat;
+    if (s.complexMode) complexMode = s.complexMode;
+    if (s.resultFormat) resultFormat = s.resultFormat;
+  }
+  async function restoreEntry(entry) {
+    let data = entry.casioState?.inputs || entry.inputs || {};
+    applySettings(entry.casioState?.settings);
+    const distributions = {
+      normalPdf: ["normal", "density"],
+      normalCdf: ["normal", "cdf"],
+      binomialPmf: ["binomial", "density"],
+      binomialCdf: ["binomial", "cdf"],
+    };
+    if (data.workbench === "stat" && Object.hasOwn(distributions, data.op)) {
+      const [op, query] = distributions[data.op];
+      data = {
+        ...data,
+        workbench: "distribution",
+        op,
+        fields: { ...data.fields, query, x: data.fields?.x ?? data.fields?.k },
+      };
     }
-  });
-
-  initWorkbench();
+    if (data.workbench && LCD_TABS[data.workbench]) {
+      setApp(data.workbench);
+      if (forms.has(app)) await forms.get(app).restore(data);
+      else if (aux.has(app)) {
+        await aux.get(app).restore(data);
+        tab = app === "sheet" ? "cells" : app === "recursion" ? "table" : "result";
+        render();
+      }
+    } else {
+      setApp("calculate", "worksheet");
+      expression.value = data.expression || "";
+      angleUnit = data.angleUnit || "deg";
+      if (data.bindings && typeof data.bindings === "object") {
+        symbols.clear();
+        for (const [k, v] of Object.entries(data.bindings))
+          if (/^[A-Z]$/.test(k) && typeof v === "string") symbols.set(k, v);
+      }
+      await evaluate(false, data.ans ?? null);
+    }
+    return "card-scientific";
+  }
+  if (session.initial) {
+    const saved = session.initial,
+      c = saved.calculator,
+      o = saved.options;
+    for (const [id, last] of Object.entries(saved.lastTabs))
+      if (Object.hasOwn(LCD_TABS, id) && LCD_TABS[id].includes(last)) lastTabs.set(id, last);
+    app = saved.app;
+    tab =
+      LCD_TABS[app].includes(saved.tab) || (graphApp() && saved.tab === "parameters")
+        ? saved.tab
+        : LCD_TABS[app][0];
+    angleUnit = o.angleUnit;
+    graphAngle = o.graphAngle;
+    numberFormat = o.numberFormat;
+    complexMode = o.complexMode;
+    resultFormat = o.resultFormat;
+    for (const [id, v] of Object.entries(saved.symbols)) symbols.set(id, v);
+    expression.value = c.expression;
+    expression.setSelectionRange(c.start, c.end);
+    ans = c.ans;
+    canonical = c.canonical;
+    exact = c.exact;
+    evaluated = c.evaluated;
+    graph.restoreSession(saved.graph);
+    if (evaluated && resultFormat === "dms") chooseFormat("dms");
+  }
   render();
-
+  session.attach(captureSession, card);
   return {
     setMode,
     settings,
     applySettings,
-    onActivated: () => { refreshMode(); onSubmodeChanged?.(mode); },
-    pressSciKey,
-    evaluateExpression,
-    insertValue: async (val) => {
-      setRunKind("real");
-      await pressSciKey({ type: "insert", text: String(val ?? "") });
-      exprInput?.focus();
-    },
-    getCurrentValue: () => (state.error ? null : state.display),
-    onMemoryUpdated: () => {
-      syncSharedMemoryIntoState();
-      renderMemoryPanel();
-    },
-    onLocaleChanged: () => {
-      softbar.setAttribute("aria-label", t("tool.scientific"));
-      formatBtn.setAttribute("aria-label", t("sci.decimalMode") + " · " + decimalMode);
-      exactBtn.title = t("sci.exactToggle");
-      evalBtn.title = t("sci.evalBtn");
-      evalBtn.setAttribute("aria-label", t("sci.evalBtn"));
+    restoreEntry,
+    graph,
+    onActivated: () => {
       render();
-      refreshMode();
     },
-    clearAll: () => {
-      const workform = forms.get(activeKind());
-      if (workform) workform.clear();
-      else return pressSciKey({ type: "clear" });
+    evaluateExpression: async (source, unit, save = true) => {
+      setMode("run");
+      expression.value = source;
+      if (unit) angleUnit = unit;
+      await evaluate(save);
     },
-    restoreEntry: async (entry) => {
-      await busyChain;
-      const snap = entry?.casioState;
-      const data = snap?.inputs || entry?.inputs || {};
-      applySettings(snap?.settings);
-      if (forms.has(data.workbench)) {
-        if (["deg","rad","grad"].includes(data.angleUnit)) {
-          await pressSciKey({type:"set_angle_unit",angle_unit:data.angleUnit});
-        }
-        if (runHosts.has(data.workbench)) setRunKind(data.workbench);
-        else setMode(data.workbench);
-        await forms.get(data.workbench).restore(data);
-        return "card-scientific";
-      }
-      setRunKind("real");
-      const expr = data.expression || "";
-      const unit = data.angleUnit || "deg";
-      if (expr) {
-        if (typeof data.ans === "string") state.ans = data.ans;
-        await evaluateExpression(expr, unit, false);
-      }
-      return "card-scientific";
+    insertValue: (v) => {
+      setApp("calculate", "worksheet");
+      insert(String(v));
     },
+    getCurrentValue: () => canonical,
+    clearAll: () => dispatch("ac"),
+    onLocaleChanged: () => {
+      dismissAll();
+      render();
+    },
+    onMemoryUpdated: drawCompanionList,
   };
 }

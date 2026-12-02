@@ -49,6 +49,8 @@ const CSS_ORDER = [
   "styles/scientific.css",
   "styles/instruments.css",
   "styles/retro-win95.css",
+  "styles/instrument-graph.css",
+  "styles/lcd.css",
 ];
 
 // Topological ES module order for zero-dependency single-file bundle
@@ -72,7 +74,12 @@ const JS_BUNDLE_ORDER = [
   "src/tools/standard.js",
   "src/tools/textbook.js",
   "src/tools/casio-catalog.js",
-  "src/tools/casio-controls.js",
+  "src/tools/instrument-glyphs.js",
+  "src/tools/instrument-hardware.js",
+  "src/tools/math-document.js",
+  "src/tools/lcd-apps.js",
+  "src/tools/instrument-session.js",
+  "src/tools/instrument-graph.js",
   "src/tools/scientific-panels.js",
   "src/tools/scientific.js",
   "src/tools/programmer.js",

@@ -1,0 +1,156 @@
+/* The graph viewport uses a separate canvas backing store at each physical size. */
+.ig-plot {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  overflow: hidden;
+  background: var(--graph-paper-bg);
+}
+.ig-canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  touch-action: manipulation;
+}
+.ig-readout {
+  position: absolute;
+  inset-inline-start: 2%;
+  inset-block-end: 1%;
+  color: var(--graph-paper-axis);
+  background: var(--graph-paper-bg);
+  font: inherit;
+  pointer-events: none;
+}
+.ig-table {
+  border-collapse: collapse;
+  inline-size: 100%;
+  line-height: 1.2;
+  font-family: var(--font-mono);
+  color: var(--graph-paper-axis);
+}
+.ig-table :is(th, td) {
+  padding-block: 0.16em;
+  padding-inline: 0.6em;
+  text-align: start;
+  border-block-end: 1px solid var(--graph-paper-border);
+}
+.ig-table th,
+.ig-picked {
+  background: var(--graph-paper-grid-major);
+}
+.ig-table tr {
+  cursor: pointer;
+}
+.ig-form,
+.ig-features {
+  box-sizing: border-box;
+  display: grid;
+  align-content: start;
+  gap: 0.25em;
+  block-size: 100%;
+  overflow: auto;
+  padding: 0.3em 0.55em;
+  color: var(--graph-paper-axis);
+  background: var(--graph-paper-bg);
+}
+.ig-field {
+  display: grid;
+  grid-template-columns: minmax(3.5em, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 0.5em;
+}
+.ig-form :is(input, select),
+.ig-submit {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: auto;
+  min-block-size: 1.55em;
+  min-inline-size: 0;
+  padding: 0.08em 0.3em;
+  font: inherit;
+  color: var(--graph-paper-axis);
+  background: var(--graph-paper-bg);
+  border: 1px solid var(--graph-paper-border);
+  border-radius: 0;
+}
+.ig-submit {
+  justify-self: end;
+  inline-size: auto;
+  font-weight: 700;
+}
+.ig-form :focus-visible,
+.ig-canvas:focus-visible,
+.ig-table :focus-visible {
+  outline: 2px solid var(--graph-paper-curve-1);
+  outline-offset: -2px;
+}
+.ig-error {
+  display: block;
+  padding: 0.4em;
+  overflow-wrap: anywhere;
+}
+.ig-companion {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: auto;
+  padding: clamp(0.55rem, 1.4vw, 1.4rem);
+  color: var(--text-primary);
+  background: var(--bg-surface);
+}
+.ig-companion h2,
+.ig-companion h3 {
+  margin: 0;
+}
+.ig-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1em;
+}
+.ig-legend {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.ig-series::before {
+  content: "●";
+  color: var(--graph-paper-curve-1);
+  padding-inline-end: 0.35em;
+}
+.ig-series:nth-child(2)::before {
+  color: var(--graph-paper-curve-2);
+}
+.ig-companion > .ig-plot {
+  flex: 1 0 auto;
+  block-size: clamp(9rem, 30vh, 24rem);
+  border: 1px solid var(--graph-paper-border);
+  border-radius: 4px;
+}
+.ig-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 1rem;
+  font-size: 0.9em;
+}
+.ig-analysis {
+  display: grid;
+  align-content: start;
+  gap: 0.45em;
+}
+.ig-analysis output {
+  font: 600 1.4em var(--font-mono);
+}
+.ig-companion .ig-table {
+  color: var(--text-primary);
+}
+.ig-companion .ig-table th,
+.ig-companion .ig-picked {
+  background: var(--bg-well);
+}
+.ig-table-box {
+  overflow: auto;
+  max-block-size: 12rem;
+}

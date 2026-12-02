@@ -367,7 +367,25 @@ function generateRandomRequests(count, seed) {
 }
 
 function getCalcGoldenCases() {
+  const window = {xMin:-4,xMax:4,yMin:-3,yMax:3};
+  const functions = [{id:"u",expression:"x^3-x"},{id:"v",expression:"x/5-0.5"}];
+  const solve = {functions,window,selectedId:"u"};
+  const graphCases = [
+    ...["root","maximum","minimum","yIntercept","intersection","xCal","yCal","integral","absoluteIntegral","areaBetween"].map(action=>{
+      const req = {...solve,action};
+      if (["xCal","yCal"].includes(action)) req.input=0.37;
+      if (["areaBetween","intersection"].includes(action)) req.otherId="v";
+      if (["areaBetween","integral","absoluteIntegral"].includes(action)) req.bounds=[-1,1];
+      return ["graph.solve",req];
+    }),
+    ...[[4,0,9,0,0,-36],[6.5,-5,6.5,0,0,-36],[1,0,1,0,0,-4],[1,0,-1,0,0,-1],[0,0,1,-4,0,0],[1,0,-1,0,0,0]].map(coefficients=>
+      ["graph.conic.analyze",{model:"general",coefficients,window,pixelWidth:64}]),
+    ...[0,1,2].map(frameIndex=>["graph.dynamic.frame",{functions:[{id:"f",expression:"A*x^2"}],parameter:{id:"A",start:-1,end:1,step:1},window,pixelWidth:64,frameIndex}]),
+    ...["polar","parametric"].map(plotType=>["graph.projectedTable",{plotType,functions:[{id:"p",expression:"sin(t)",xExpression:"cos(t)"}],
+      parameterStart:0,parameterStep:15,count:13,angleUnit:"deg"}]),
+  ];
   return [
+    ...graphCases.map(([op,req])=>({op,req:JSON.stringify(req),expectOk:true})),
     // Exact 34-digit decimal arithmetic & half-even rounding
     { op: "calc.scientific.eval", req: '{"expression":"0.1 + 0.2","angleUnit":"deg"}', expectOk: true, expectValue: "0.3" },
     { op: "calc.scientific.eval", req: '{"expression":"1 / 3","angleUnit":"deg"}', expectOk: true, expectValue: "0.3333333333333333333333333333333333" },
@@ -700,6 +718,110 @@ function generateRandomCalcRequests(count, seed) {
   return out;
 }
 
+// Every fourth trial for each operation violates a semantic or shape constraint.
+// The other three assert a property derived from the generated input in addition
+// to checking the complete native and WASM wire responses.
+async function checkGeneratedInstrumentRequests(wasm, bridge) {
+  const seed = 0x53544742;
+  const rng = makeRng(seed);
+  const integer = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+  const cases = [];
+  for (let round = 0; round < 256; round++) {
+    const accept = round % 4 !== 0;
+    const a = integer(1, 12);
+    const b = integer(-12, 12);
+    const c = integer(1, 8);
+    const window = { xMin: -16, xMax: 16, yMin: -16, yMax: 16 };
+    const add = (op, valid, invalidFields, path, expected) => {
+      const req = JSON.stringify(accept ? valid : { ...valid, ...invalidFields });
+      cases.push({ op, req, accept, path, expected });
+    };
+
+    const cells = [
+      { address: "A1", source: String(b) }, { address: "A2", source: String(c) },
+      { address: "B2", source: "=SUM(A1:A2)*A1" },
+    ];
+    add("calc.sheet.recalculate", {
+      version: 1, revision: round, cells, edits: [{ address: "A1", sourceOrNull: String(a) }],
+    }, { edits: [{ address: "Z1000", sourceOrNull: String(c) }] }, "cells.2.value", (a + c) * a);
+
+    const last = integer(3, 10);
+    add("calc.recurrence.table", {
+      rules: [{ id: "a", order: 1, seeds: [String(b)], rhs: `a(n)+${a}` }],
+      initialIndex: 0, start: 0, step: 1, count: last + 1, withCumulative: true,
+    }, { count: 201 }, `rows.${last}.sums.a`, (last + 1) * b + a * last * (last + 1) / 2);
+
+    const hi = b + c;
+    add("calc.inequality.solve", {
+      coefficients: ["1", String(-(b + hi)), String(b * hi)], relation: "le",
+    }, { coefficients: ["x", "0", String(b)] }, "intervals.0.hi", hi);
+    const fraction = {
+      kind: "fraction", numerator: { kind: "symbol", id: "A" }, denominator: { kind: "number", value: "2" },
+    };
+    add("calc.scientific.document", {
+      version: 1, root: { kind: "power", base: fraction, exponent: { kind: "number", value: "2" } },
+      bindings: { A: String(b) },
+    }, { bindings: {} }, "value", b * b / 4);
+    add("calc.scientific.format", {
+      value: { expression: `${2 * a + 1}/2` }, representation: "mixed", digits: c,
+    }, { digits: 13 }, "linearText", a + " 1/2");
+
+    const functions = [{ id: "u", expression: `${a}*x+(${b})` }];
+    add("graph.solve", {
+      functions, window, selectedId: "u", action: "integral", bounds: [-c, c],
+    }, { selectedId: "absent" }, "integral", 2 * b * c);
+    const frameIndex = integer(0, 8);
+    add("graph.dynamic.frame", {
+      functions: [{ id: "u", expression: `A*x^2+(${b})` }], window, pixelWidth: 32, frameIndex,
+      parameter: { id: "A", start: b, end: b + 8 * c, step: c },
+    }, { frameIndex: 9 }, "parameterValue", b + frameIndex * c);
+    add("graph.projectedTable", {
+      functions: [{ id: "u", xExpression: "t", expression: `${a}*t^2` }], plotType: "parametric",
+      parameterStart: b, parameterStep: c, count: 3,
+    }, { count: 0 }, "rows.2.values.0.y", a * (b + 2 * c) ** 2);
+    add("graph.conic.analyze", {
+      model: "general", coefficients: [1, 0, 1, -2 * b, -2 * c, b * b + c * c - a * a],
+      window, pixelWidth: 32,
+    }, { coefficients: [1, b, 1] }, "features.center.0", b);
+
+    const samples = [-c, 0, c, c + a];
+    add("calc.stats", {
+      action: "regression", model: "linear", x: samples, y: samples.map(x => a * x + b),
+    }, { x: [a, a, a, a] }, "coefficients.1", a);
+    add("calc.stats", {
+      action: "distribution", family: { kind: "chiSquare", df: 2 }, query: { kind: "survival", x: a * c },
+    }, { family: { kind: "chiSquare", df: -c } }, "value", Math.exp(-a * c / 2));
+    add("calc.matrix", {
+      action: "inverse", a: [["1", String(b)], ["0", "1"]],
+    }, { a: [["1", String(b)], ["2", String(2 * b)]] }, "value.0.1", -b);
+    // The roots of (x²-a²)(x²+c²) are ±a and ±ic.
+    add("calc.equation", {
+      action: "polynomial", coefficients: ["1", "0", String(c * c - a * a), "0", String(-a * a * c * c)],
+    }, { coefficients: ["1", "0", "0", "0", "0", "1"] }, "roots.0.re", -a);
+  }
+
+  let accepted = 0;
+  for (let offset = 0; offset < cases.length; offset += 64) {
+    const batch = cases.slice(offset, offset + 64);
+    const native = await bridge.callBatch(batch);
+    for (const [index, test] of batch.entries()) {
+      const output = wasm.call(test.op, test.req);
+      const label = `generated instrument #${offset + index} (${test.op} ${test.req})`;
+      if (output !== native[index]) throw new Error(label + " diverged between native and WASM");
+      const { ok, result } = JSON.parse(output);
+      if (ok !== String(test.accept)) throw new Error(label + " unexpected status: " + output.slice(0, 300));
+      if (!test.accept) continue;
+      accepted++;
+      const actual = test.path.split(".").reduce((v, k) => v?.[k], result);
+      const tolerance = 1e-11 * (Math.abs(test.expected) || 1);
+      const matches = typeof test.expected === "string" ? actual === test.expected
+        : actual != null && Math.abs(Number(actual) - test.expected) <= tolerance;
+      if (!matches) throw new Error(`${label} expected ${test.path}=${test.expected}, got ${actual}`);
+    }
+  }
+  console.log(`check-wasm: ${cases.length} seeded instrument requests (seed=${seed}, ${accepted} accepted, ${cases.length-accepted} rejected), all mathematical predicates and native/WASM comparisons passed.`);
+}
+
 async function main() {
   if (!existsSync(ENGINE_WASM)) {
     throw new Error(`Missing ${ENGINE_WASM}; run node scripts/build-wasm.mjs first`);
@@ -725,6 +847,9 @@ async function main() {
     ...mapPercentGoldenToApi(c),
     want: c.r,
   }));
+  const instrumentCases = JSON.parse(
+    readFileSync(join(ROOT, "crates/pcalc-api/tests/fixtures/instrument.json"), "utf8")
+  );
   const calcGoldens = getCalcGoldenCases();
 
   const tzDigests = [];
@@ -805,6 +930,22 @@ async function main() {
       }
     }
 
+    const requests = instrumentCases.map(({op, req}) => ({op, req: JSON.stringify(req)}));
+    const instrumentNative = await bridge.callBatch(requests);
+    for (const [index, item] of requests.entries()) {
+      const output = wasm.call(item.op, item.req);
+      if (output !== instrumentNative[index]) {
+        throw new Error(`Instrument case ${index} (${item.op}) differs across native/WASM: ${instrumentNative[index]} vs ${output}`);
+      }
+      const {path, expected, tol} = instrumentCases[index];
+      const actual = path.slice(1).split("/").reduce((value, key) => value?.[key], JSON.parse(output));
+      const equal = tol === undefined ? JSON.stringify(actual) === JSON.stringify(expected)
+        : Number.isFinite(Number(actual)) && Math.abs(Number(actual) - expected) <= tol;
+      if (!equal) throw new Error(`Instrument case ${index} (${item.op}) ${path}: expected ${JSON.stringify(expected)}, got ${output}`);
+      hash.update(output);
+      hash.update("\n");
+    }
+
     const calcNativeOuts = await bridge.callBatch(calcGoldens);
     for (let j = 0; j < calcGoldens.length; j++) {
       const item = calcGoldens[j];
@@ -854,12 +995,13 @@ async function main() {
     }
   }
   console.log(
-    `check-wasm: golden parity OK (${dateItems.length} date + ${pctItems.length} percent + ${calcGoldens.length} calc = ${dateItems.length + pctItems.length + calcGoldens.length} cases x ${TIME_ZONES.length} TZs, digest=${tzDigests[0].digest.slice(0, 16)}...).`
+    `check-wasm: golden parity OK (${dateItems.length} date + ${pctItems.length} percent + ${calcGoldens.length} calc + ${instrumentCases.length} instrument = ${dateItems.length + pctItems.length + calcGoldens.length + instrumentCases.length} cases x ${TIME_ZONES.length} TZs, digest=${tzDigests[0].digest.slice(0, 16)}...).`
   );
 
   // 2. 200,000 seeded random date/percent requests + 50,000 seeded random calc.* requests
   const wasm = new WasmEngine(await WebAssembly.instantiate(wasmMod, {}));
   const bridge = new NativeBridge("UTC");
+  await checkGeneratedInstrumentRequests(wasm, bridge);
   const randomItems = generateRandomRequests(RANDOM_COUNT, RANDOM_SEED);
   const RAND_BATCH = 5000;
   for (let i = 0; i < randomItems.length; i += RAND_BATCH) {
@@ -947,12 +1089,21 @@ async function main() {
     ["graph.sample", 64 * 1024],
     ["graph.trace", 64 * 1024],
     ["graph.table", 64 * 1024],
+    ["graph.solve", 64 * 1024],
+    ["graph.dynamic.frame", 64 * 1024],
+    ["graph.projectedTable", 64 * 1024],
+    ["graph.conic.analyze", 64 * 1024],
     ["calc.calculus", 64 * 1024],
     ["calc.complex", 64 * 1024],
     ["calc.equation", 64 * 1024],
     ["calc.matrix", 64 * 1024],
     ["calc.vector", 64 * 1024],
     ["calc.stats", 64 * 1024],
+    ["calc.sheet.recalculate", 64 * 1024],
+    ["calc.recurrence.table", 64 * 1024],
+    ["calc.inequality.solve", 64 * 1024],
+    ["calc.scientific.document", 64 * 1024],
+    ["calc.scientific.format", 64 * 1024],
     ["meta.versions", 64 * 1024],
     ["history.validate_entry", 64 * 1024],
     ["settings.validate", 256 * 1024],

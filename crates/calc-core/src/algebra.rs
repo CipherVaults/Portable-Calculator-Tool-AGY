@@ -1,4 +1,7 @@
 //! Small matrices, vectors, polynomial roots and complex arithmetic at 34 decimal digits.
+pub mod inequality;
+mod quartic;
+
 use calc_num::{AngleUnit, Dec, NumError};
 use serde::{Deserialize, Serialize};
 
@@ -142,6 +145,7 @@ pub enum ComplexAction {
     Conj,
     Pow,
     Polar,
+    ToPolar,
 }
 
 #[derive(Deserialize)]
@@ -154,7 +158,41 @@ pub struct ComplexRequest {
     angle_unit: AngleUnit,
 }
 
-pub fn complex(req: ComplexRequest) -> Result<Complex> {
+#[derive(Serialize)]
+#[serde(untagged, rename_all_fields = "camelCase")]
+pub enum ComplexOutput {
+    Rectangular(Complex),
+    Polar {
+        r: Dec,
+        theta: Option<Dec>,
+        angle_unit: AngleUnit,
+        phase_defined: bool,
+    },
+}
+pub fn complex(req: ComplexRequest) -> Result<ComplexOutput> {
+    if matches!(req.action, ComplexAction::ToPolar) {
+        let r = norm(&req.a)?;
+        let theta = if r.is_zero() {
+            None
+        } else {
+            Some(
+                Complex {
+                    re: req.a[0],
+                    im: req.a[1],
+                }
+                .arg(req.angle_unit)?,
+            )
+        };
+        return Ok(ComplexOutput::Polar {
+            r,
+            theta,
+            angle_unit: req.angle_unit,
+            phase_defined: theta.is_some(),
+        });
+    }
+    rectangular(req).map(ComplexOutput::Rectangular)
+}
+fn rectangular(req: ComplexRequest) -> Result<Complex> {
     use ComplexAction::*;
     let a = Complex {
         re: req.a[0],
@@ -206,8 +244,10 @@ pub struct AlgebraResult {
 
 fn square(m: &Matrix) -> Result<usize> {
     let n = m.len();
-    if !(2..=3).contains(&n) || m.iter().any(|row| row.len() != n) {
-        return Err(domain("Expected a square matrix of order two or three."));
+    if !(2..=4).contains(&n) || m.iter().any(|row| row.len() != n) {
+        return Err(domain(
+            "Expected a square matrix of order two through four.",
+        ));
     }
     Ok(n)
 }
@@ -218,6 +258,26 @@ fn minor2(a: Dec, b: Dec, c: Dec, d: Dec) -> Result<Dec> {
 
 fn cofactor(m: &Matrix, i: usize, j: usize) -> Result<Dec> {
     // Called exclusively on a validated 2x2 or 3x3 matrix.
+    if m.len() == 4 {
+        let minor: Matrix = m
+            .iter()
+            .enumerate()
+            .filter(|(r, _)| *r != i)
+            .map(|(_, row)| {
+                row.iter()
+                    .enumerate()
+                    .filter(|(c, _)| *c != j)
+                    .map(|(_, &x)| x)
+                    .collect()
+            })
+            .collect();
+        let v = determinant(&minor)?;
+        return Ok(if (i + j).is_multiple_of(2) {
+            v
+        } else {
+            v.neg()
+        });
+    }
     let mut entries = m
         .iter()
         .enumerate()
@@ -263,6 +323,7 @@ pub enum MatrixAction {
     Det,
     Inverse,
     Transpose,
+    Rref,
 }
 
 #[derive(Deserialize)]
@@ -273,45 +334,8 @@ pub struct MatrixRequest {
     b: Option<Matrix>,
 }
 
-pub fn matrix(req: MatrixRequest) -> Result<AlgebraResult> {
-    use MatrixAction::*;
-    let a = &req.a;
-    let n = square(a)?;
-    if matches!(req.action, Det) {
-        return Ok(AlgebraResult {
-            value: Value::Number(determinant(a)?),
-        });
-    }
-    let det = if matches!(req.action, Inverse) {
-        let d = determinant(a)?;
-        if d.is_zero() {
-            return Err(domain("The matrix is singular."));
-        }
-        d
-    } else {
-        Dec::ONE
-    };
-    let b = req.b.as_ref().unwrap_or(a);
-    if matches!(req.action, Add | Sub | Mul) && (req.b.is_none() || square(b)? != n) {
-        return Err(domain("Both matrices must have the same dimensions."));
-    }
-    let mut out = vec![vec![Dec::ZERO; n]; n];
-    for (i, row) in out.iter_mut().enumerate() {
-        for (j, cell) in row.iter_mut().enumerate() {
-            *cell = match req.action {
-                Add => a[i][j].add(b[i][j])?,
-                Sub => a[i][j].sub(b[i][j])?,
-                Mul => (0..n).try_fold(Dec::ZERO, |sum, k| sum.add(a[i][k].mul(b[k][j])?))?,
-                Inverse => cofactor(a, j, i)?.div(det)?,
-                Transpose => a[j][i],
-                Det => return Err(domain("Unexpected matrix action.")),
-            };
-        }
-    }
-    Ok(AlgebraResult {
-        value: Value::Matrix(out),
-    })
-}
+mod matrix;
+pub use matrix::{classify_linear, matrix, LinearFamily, MatrixOutput};
 
 fn norm(values: &[Dec]) -> Result<Dec> {
     let scale = values.iter().map(|v| v.abs()).max().unwrap_or(Dec::ZERO);
@@ -337,8 +361,8 @@ pub enum VectorAction {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct VectorRequest {
     action: VectorAction,
-    a: [Dec; 3],
-    b: Option<[Dec; 3]>,
+    a: Vec<Dec>,
+    b: Option<Vec<Dec>>,
     #[serde(default)]
     angle_unit: AngleUnit,
 }
@@ -346,6 +370,9 @@ pub struct VectorRequest {
 pub fn vector(req: VectorRequest) -> Result<AlgebraResult> {
     use VectorAction::*;
     let a = req.a;
+    if !(2..=3).contains(&a.len()) {
+        return Err(domain("Expected two or three components."));
+    }
     if matches!(req.action, Norm) {
         return Ok(AlgebraResult {
             value: Value::Number(norm(&a)?),
@@ -354,8 +381,12 @@ pub fn vector(req: VectorRequest) -> Result<AlgebraResult> {
     let b = req
         .b
         .ok_or_else(|| domain("A second vector is required."))?;
+    if b.len() != a.len() {
+        return Err(domain("Vector dimensions must match."));
+    }
     let value = match req.action {
-        Dot => Value::Number((0..3).try_fold(Dec::ZERO, |sum, k| sum.add(a[k].mul(b[k])?))?),
+        Dot => Value::Number((0..a.len()).try_fold(Dec::ZERO, |sum, k| sum.add(a[k].mul(b[k])?))?),
+        Cross if a.len() == 2 => Value::Number(minor2(a[0], a[1], b[0], b[1])?),
         Cross => Value::Vector(
             (0..3)
                 .map(|i| {
@@ -367,7 +398,7 @@ pub fn vector(req: VectorRequest) -> Result<AlgebraResult> {
         ),
         Angle => {
             let (na, nb) = (norm(&a)?, norm(&b)?);
-            let cosine = (0..3).try_fold(Dec::ZERO, |sum, k| {
+            let cosine = (0..a.len()).try_fold(Dec::ZERO, |sum, k| {
                 sum.add(a[k].div(na)?.mul(b[k].div(nb)?)?)
             })?;
             Value::Number(cosine.clamp(Dec::NEG_ONE, Dec::ONE).acos(req.angle_unit)?)
@@ -436,7 +467,11 @@ fn cubic(a: Dec, b: Dec, c: Dec, d: Dec) -> Result<Vec<Complex>> {
             return Ok(vec![Complex::real(b.neg().div(three.mul(a)?)?); 3]);
         }
         let repeated = adjacent.div(Dec::TWO.mul(delta)?)?;
-        let simple = d.neg().div(a)?.div(repeated)?.div(repeated)?;
+        let simple = if repeated.is_zero() {
+            b.neg().div(a)?
+        } else {
+            d.neg().div(a)?.div(repeated)?.div(repeated)?
+        };
         return Ok(vec![
             Complex::real(simple),
             Complex::real(repeated),
@@ -547,7 +582,12 @@ pub fn polynomial(coeffs: &[Dec]) -> Result<Vec<Complex>> {
             r
         }
         [a, b, c, d] => cubic(a, b, c, d)?,
-        _ => return Err(domain("Expected three or four polynomial coefficients.")),
+        [a, b, c, d, e] => quartic::roots(a, b, c, d, e)?,
+        _ => {
+            return Err(domain(
+                "Expected three through five polynomial coefficients.",
+            ))
+        }
     };
     roots.sort_by_key(|z| (z.re, z.im));
     Ok(roots)

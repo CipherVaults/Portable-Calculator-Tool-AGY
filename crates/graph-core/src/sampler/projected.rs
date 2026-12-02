@@ -42,10 +42,35 @@ impl Projection {
 }
 
 pub(super) fn extreme(mut a: f64, mut b: f64, max: bool, eval: impl Fn(f64) -> f64) -> f64 {
+    // Near a smooth vertex several adjacent x coordinates round to the same y.
+    // Fit the original, well-separated samples before shrinking the bracket.
+    let half = (b - a) * 0.5;
+    let center = a + half;
+    let middle = eval(center);
+    let left = eval(a) - middle;
+    let right = eval(b) - middle;
+    let curvature = left + right;
+    let offset = half * (left - right) / (2.0 * curvature);
+    if (curvature < 0.0) == max && offset.abs() <= half {
+        // Check the interpolation away from its three fitting points. A cusp or
+        // a noticeably nonquadratic patch should retain the bracketed search.
+        let tolerance = 16.0 * f64::EPSILON * (middle.abs() + left.abs() + right.abs());
+        if [-0.5, 0.5].iter().all(|&t| {
+            let predicted = middle + 0.5 * t * ((right - left) + t * curvature);
+            (eval(center + t * half) - predicted).abs() <= tolerance
+        }) {
+            return center + offset;
+        }
+    }
     for _ in 0..58 {
         let l = a + (b - a) / 3.0;
         let r = b - (b - a) / 3.0;
-        if (eval(l) < eval(r)) == max {
+        let yl = eval(l);
+        let yr = eval(r);
+        if yl == yr {
+            a = l;
+            b = r;
+        } else if (yl < yr) == max {
             a = l;
         } else {
             b = r;

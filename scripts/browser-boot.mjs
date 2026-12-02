@@ -13,14 +13,16 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { verifyEnlargedInstrument } from "./instrument-geometry-qa.mjs";
 import { verifyScientificUi } from "./scientific-ui-qa.mjs";
+import { verifyInstrumentSession } from "./instrument-session-qa.mjs";
 import { startStaticServer } from "./serve-web.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_WEB = join(ROOT, "target", "web");
 const OUT_SINGLE = join(ROOT, "target", "web-single", "portable-calculator-tool.html");
 const RAW_I18N_KEY_EXPR =
-  String.raw`/\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|prog|units|graph|specimen|plural|palette|a11y)\.[a-zA-Z0-9_.]+\b/`;
+  String.raw`/\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|lcd|prog|units|graph|specimen|plural|palette|a11y)\.[a-zA-Z0-9_.]+\b/`;
 
 export function findLocalBrowser() {
   const candidates =
@@ -303,6 +305,7 @@ export async function verifyMiniWindow(main, browser, desktop) {
   await mini.evaluate('document.getElementById("miniTabScientificBtn").click()');
   await mini.waitFor('document.getElementById("miniTabScientificBtn").getAttribute("aria-selected") === "true"');
   await mini.evaluate(`(() => {
+    document.getElementById("sciHomeBtn").click(); document.querySelector('[data-app="calculate"]').click();
     const input = document.getElementById("sciExprInput");
     input.value = "9^2+7";
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -423,18 +426,25 @@ export async function verifyMiniWindow(main, browser, desktop) {
   return mini;
 }
 
+const instrumentViews=["calculate","graph","sheet","conic","dynamic","projected","recursion","inequality","stat","distribution","matrix","equation"];
+async function visitView(page,id) {
+  if(instrumentViews.includes(id)) {
+    await page.evaluate('document.getElementById("sciHomeBtn").click();document.querySelector(' + JSON.stringify('[data-app="'+id+'"]')+').click()');
+  } else await page.evaluate('document.getElementById('+JSON.stringify(id)+').click()');
+}
+
 async function assertZeroRawI18nKeys(page, contextLabel) {
   const tabs = [
     "tabStandardBtn",
     "tabScientificBtn",
-    "sciSoft1", "sciSoft2", "sciSoft3", "sciSoft4", "sciSoft5", "sciSoft6",
+    ...instrumentViews,
     "tabProgrammerBtn",
     "tabUnitsBtn",
     "tabDateBtn",
     "tabPercentBtn",
   ];
   for (const tab of tabs) {
-    await page.evaluate(`document.getElementById("${tab}")?.click()`);
+    await visitView(page,tab);
     const leak = await page.evaluate(`(() => {
       const text = document.body.innerText || "";
       const m = text.match(${RAW_I18N_KEY_EXPR});
@@ -493,7 +503,7 @@ async function runBootTests() {
     // Test Scientific Calculator (sin(30) + cos(90) + tan(45) = 1.5, plus bare-digit typing stays in Scientific, plus span error on tan(90))
     await page.evaluate(`(() => {
       document.getElementById("tabScientificBtn").click();
-      document.getElementById("sciSoft1").click();
+      document.getElementById("sciHomeBtn").click(); document.querySelector('[data-app="calculate"]').click();
       document.activeElement?.blur?.();
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true }));
     })()`);
@@ -542,41 +552,9 @@ async function runBootTests() {
     })()`);
     await page.waitFor(`document.getElementById("unitsResult").textContent.includes("212 °F") && document.querySelectorAll("#unitsAllGrid .units-all-tile").length === 4`);
 
-    // Test Interactive Graphing Calculator (presets, intersections, trace cursor, Table of Values, inline span error)
-    await page.evaluate(`(() => {
-      document.getElementById("tabScientificBtn").click();
-      document.getElementById("sciSoft2").click();
-    })()`);
-    await page.waitFor(`document.querySelectorAll("#graphFeaturesRow .graph-feature-chip").length >= 2 && document.querySelectorAll("#graphTableBody tr").length === 11`);
-    await page.evaluate(`document.querySelector('#graphPresetsBar [data-graph-preset="intersect"]').click()`);
-    await page.waitFor(`document.getElementById("graphFeaturesRow").textContent.includes("(-1, 1)") && document.getElementById("graphFeaturesRow").textContent.includes("(3, 9)")`);
-    await page.evaluate(`document.querySelector("#graphFeaturesRow .graph-feature-chip.is-intersection").click()`);
-    await page.waitFor(`document.getElementById("graphTraceReadout").textContent.includes("dy/dx=")`);
-
-    await page.evaluate("document.querySelector('#graphPresetsBar [data-graph-preset=parabola]').click()");
-    await page.evaluate("document.querySelector('#graphSolveBar [data-solve=min]').click()");
-    await page.waitFor('document.getElementById("graphSolveResult").textContent.includes(", -4)")');
-    await page.evaluate("document.querySelector('#graphSolveBar [data-solve=integral]').click()");
-    await page.waitFor('document.getElementById("graphSolveResult").textContent.includes("∫ = -5.33333333333")');
-    for (const type of ["polar", "parametric"]) {
-      await page.evaluate(`(() => {
-        const sel = document.getElementById("graphType");
-        sel.value = "${type}";
-        sel.dispatchEvent(new Event("change"));
-      })()`);
-      await page.waitFor('!document.getElementById("graphParameterRange").classList.contains("hidden") && !document.querySelector("#graphFnList .is-invalid")');
-      await page.evaluate("document.querySelector('#graphSolveBar [data-solve=max]').click()");
-      await page.waitFor('document.getElementById("graphSolveResult").textContent.includes("f1 (")');
-      if (type === "parametric") {
-        assert(await page.evaluate('document.getElementById("graphXExpr-f1").value') === "cos(t)", "Parametric X(t) input");
-      }
-    }
-    await page.evaluate(`(() => {
-      const sel = document.getElementById("graphType");
-      sel.value = "rect"; sel.dispatchEvent(new Event("change"));
-      document.querySelector('#graphPresetsBar [data-graph-preset=intersect]').click();
-    })()`);
+    // Exercise the twelve-app instrument through its physical controls and live Rust engine.
     await verifyScientificUi(page);
+    await verifyInstrumentSession(browser);
 
     // Test Countdown + 42-cell mini calendar
     await page.evaluate(`(() => {
@@ -720,13 +698,13 @@ async function runBootTests() {
       for (const tabBtn of [
         "tabStandardBtn",
         "tabScientificBtn",
-        "sciSoft1", "sciSoft2", "sciSoft3", "sciSoft4", "sciSoft5", "sciSoft6",
+        ...instrumentViews,
         "tabProgrammerBtn",
         "tabUnitsBtn",
         "tabDateBtn",
         "tabPercentBtn",
       ]) {
-        await page.evaluate(`document.getElementById("${tabBtn}").click()`);
+        await visitView(page,tabBtn);
         const overflow = await page.evaluate(
           `({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth })`
         );
@@ -759,13 +737,14 @@ async function runBootTests() {
       for (const tabBtn of [
         "tabStandardBtn",
         "tabScientificBtn",
-        "sciSoft1", "sciSoft2", "sciSoft3", "sciSoft4", "sciSoft5", "sciSoft6",
+        ...instrumentViews,
         "tabProgrammerBtn",
         "tabUnitsBtn",
         "tabDateBtn",
         "tabPercentBtn",
       ]) {
-        await page.evaluate(`document.getElementById("${tabBtn}").click()`);
+        await visitView(page,tabBtn);
+        if (vp.width === 390 && tabBtn === "tabScientificBtn") await verifyEnlargedInstrument(page);
         const overflow = await page.evaluate(
           `({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth })`
         );

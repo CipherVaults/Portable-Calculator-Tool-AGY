@@ -1,0 +1,333 @@
+import { el } from "../dom.js";
+import { engineCall } from "../engine.js";
+import { t, normalizeAsciiDigits, localizeDigits } from "../i18n.js";
+
+function lcdField(parent, caption, value, options) {
+  const control = options
+    ? el("select")
+    : el("input", {
+        type: "text",
+        attrs: { maxlength: 4096, dir: "ltr", autocomplete: "off", spellcheck: "false" },
+      });
+  if (options) for (const [id, text] of options) control.append(el("option", { value: id, text }));
+  control.value = value;
+  parent.append(el("label", { className: "lcd-field" }, [el("span", { text: caption }), control]));
+  return control;
+}
+
+function lcdGrid(headers, rows, select) {
+  const table = el("table", { className: "lcd-data", attrs: { dir: "ltr" } });
+  const tr = el("tr");
+  headers.forEach((text) => tr.append(el("th", { text })));
+  table.append(el("thead", {}, [tr]));
+  const body = el("tbody");
+  for (const row of rows) {
+    const record = el("tr");
+    for (const [i, value] of row.entries()) {
+      const cell = el("td", { text: localizeDigits(String(value ?? "")) });
+      if (select && i) select(cell, body.children.length, i - 1);
+      record.append(cell);
+    }
+    body.append(record);
+  }
+  table.append(body);
+  return table;
+}
+
+export function createLcdApp(id, { angle, changeTab, record }) {
+  const inputs = el("form", { className: "lcd-form" });
+  const output = el("div", { className: "lcd-output", attrs: { "aria-live": "polite" } });
+  const error = el("div", { className: "lcd-error", attrs: { role: "alert" } });
+  const submit = el("button", { type: "submit", text: t("action.calculate") });
+  const fields = new Map();
+  let revision = 0,
+    sheetCells = [],
+    selected = "C3",
+    generation = 0;
+  const sources = new Map([
+    ["A1", "2"],
+    ["B1", "6"],
+    ["C1", "=A1*B1"],
+    ["A2", "3"],
+    ["B2", "5"],
+    ["C2", "=A2*B2"],
+    ["A3", "4"],
+    ["B3", "3"],
+    ["C3", "=A3*B3"],
+  ]);
+  let values = new Map(),
+    sheetDraft = null;
+
+  function add(key, label, value, options) {
+    const control = lcdField(inputs, label, value, options);
+    control.dataset.field = key;
+    fields.set(key, control);
+    return control;
+  }
+  function value(key) {
+    return normalizeAsciiDigits(fields.get(key).value.trim());
+  }
+  function number(key) {
+    const source = value(key);
+    if (!source || !Number.isFinite(Number(source))) throw Error(t("error.invalidNumber"));
+    return Number(source);
+  }
+  function list(key) {
+    return value(key)
+      .split(/[\s,;،]+/)
+      .filter(Boolean);
+  }
+  function sheetSelect(address) {
+    selected = address;
+    fields.get("address").value = address;
+    fields.get("source").value = sources.get(address) || "";
+    output
+      .querySelectorAll("[data-address]")
+      .forEach((cell) => cell.setAttribute("aria-selected", String(cell.dataset.address === address)));
+  }
+  function drawSheet() {
+    const cols = ["A", "B", "C", "D"];
+    const rows = Array.from({ length: 10 }, (_, r) => [
+      r + 1,
+      ...cols.map((c) => values.get(c + (r + 1)) ?? ""),
+    ]);
+    const grid = lcdGrid(["", ...cols], rows, (cell, r, c) => {
+      const addr = cols[c] + (r + 1);
+      cell.dataset.address = addr;
+      cell.tabIndex = -1;
+      cell.setAttribute("aria-selected", String(addr === selected));
+      cell.addEventListener("click", () => {
+        sheetSelect(addr);
+        changeTab("formula");
+      });
+    });
+    output.replaceChildren(grid);
+  }
+  function drawResult(data) {
+    if (id === "sheet") {
+      sheetCells = data.cells;
+      for (const cell of sheetCells) {
+        if (!cell.source) sources.delete(cell.address);
+        else sources.set(cell.address, cell.source);
+      }
+      values = new Map(
+        sheetCells.map((c) => [c.address, c.error ? "#" + (c.error.code || c.error) : c.value]),
+      );
+      drawSheet();
+    } else if (id === "recursion") {
+      output.replaceChildren(
+        lcdGrid(
+          ["n", "aₙ", "Σaₖ"],
+          data.rows.map((r) => [r.n, r.values.a, r.sums?.a]),
+        ),
+      );
+    } else if (id === "inequality") {
+      const intervals = data.intervals.map(
+        (i) => (i.loClosed ? "[" : "(") + (i.lo ?? "−∞") + ", " + (i.hi ?? "+∞") + (i.hiClosed ? "]" : ")"),
+      );
+      for (const p of data.points || []) intervals.push("{" + p + "}");
+      output.textContent = intervals.join(" ∪ ") || "∅";
+    } else if (id === "base") {
+      const r = data.readouts;
+      output.replaceChildren(
+        lcdGrid(
+          ["", ""],
+          [
+            ["DEC", r.decUnsigned],
+            ["HEX", r.hexRaw],
+            ["BIN", r.bin],
+            ["OCT", r.oct],
+          ],
+        ),
+      );
+    }
+  }
+  function request(fill, readSheet = false) {
+    if (id === "sheet") {
+      const address = value("address").toUpperCase();
+      sheetDraft = readSheet || fill ? null : { address, sourceOrNull: value("source") || null };
+      return [
+        "calc.sheet.recalculate",
+        {
+          version: 1,
+          revision: ++revision,
+          angleUnit: angle(),
+          cells: [...sources].map(([address, source]) => ({ address, source })),
+          edits: sheetDraft ? [sheetDraft] : [],
+          ...(fill ? { fill } : {}),
+        },
+      ];
+    }
+    if (id === "recursion") {
+      const seeds = list("seeds");
+      return [
+        "calc.recurrence.table",
+        {
+          rules: [{ id: "a", order: seeds.length, rhs: value("rhs"), seeds }],
+          initialIndex: number("initial"),
+          start: number("start"),
+          count: number("count"),
+          step: number("step"),
+          withCumulative: true,
+        },
+      ];
+    }
+    if (id === "inequality") {
+      const bounded = value("model") === "expression";
+      const args = bounded
+        ? { expression: value("expression"), xMin: number("lo"), xMax: number("hi"), angleUnit: angle() }
+        : { coefficients: list("coefficients") };
+      return ["calc.inequality.solve", { ...args, relation: value("relation") }];
+    }
+    const width = value("width"),
+      radix = value("radix");
+    const keys = [
+      { set_width: { width } },
+      { set_radix: { radix } },
+      { set_value: { value: value("a"), radix } },
+    ];
+    const op = value("op");
+    if (op === "not") keys.push("not");
+    else if (op !== "convert") keys.push(op, ...Array.from(value("b").toLowerCase()), "equals");
+    return ["prog.eval", { keys }];
+  }
+  async function calculate(save = true, show = save, fill = null, readSheet = false) {
+    const ticket = ++generation;
+    try {
+      const [op, req] = request(fill, readSheet);
+      const result = await engineCall(op, req);
+      if (ticket !== generation) return;
+      if (result.ok !== "true") throw Error(result.error?.message || t("sci.invalid"));
+      error.textContent = "";
+      if (id === "sheet" && sheetDraft) {
+        if (sheetDraft.sourceOrNull === null) sources.delete(sheetDraft.address);
+        selected = sheetDraft.address;
+      }
+      drawResult(result.result);
+      if (show) changeTab(id === "sheet" ? "cells" : id === "recursion" ? "table" : "result");
+      if (save) {
+        record?.(id, capture(), output.innerText.slice(0, 512));
+      }
+    } catch (e) {
+      if (ticket === generation) error.textContent = e.message;
+    }
+  }
+  function capture() {
+    const data = { fields: Object.fromEntries([...fields].map(([k, f]) => [k, f.value])) };
+    if (id === "sheet") data.cells = [...sources].map(([address, source]) => ({ address, source }));
+    return data;
+  }
+  if (id === "sheet") {
+    add("address", t("lcd.cell"), selected);
+    add("source", t("lcd.formula"), sources.get(selected));
+    const fillGroup = el("details", {}, [el("summary", { text: t("lcd.fill") })]);
+    inputs.append(fillGroup);
+    const range = lcdField(fillGroup, "A1:D10", "C1:C10");
+    const fillBtn = el("button", { type: "button", text: t("lcd.fill") });
+    fillGroup.append(fillBtn);
+    fillBtn.addEventListener("click", () => {
+      const [topLeft, bottomRight] = range.value.toUpperCase().trim().split(":");
+      calculate(true, true, {
+        from: value("address").toUpperCase(),
+        topLeft,
+        bottomRight: bottomRight || topLeft,
+      });
+    });
+    fields.get("address").addEventListener("change", () => sheetSelect(value("address").toUpperCase()));
+  } else if (id === "recursion") {
+    add("rhs", "aₙ₊ₛ =", "a(n+1)+a(n)");
+    add("seeds", t("lcd.seeds"), "0,1");
+    add("initial", "n₀", "0");
+    add("start", "n", "0");
+    add("count", "N", "6");
+    add("step", "Δn", "1");
+  } else if (id === "inequality") {
+    const model = add("model", t("sci.operation"), "polynomial", [
+      ["polynomial", "p(x)"],
+      ["expression", "f(x), x ∈ [a, b]"],
+    ]);
+    add("coefficients", t("lcd.coefficients"), "1,0,-1");
+    add("expression", "f(x)", "sin(x)");
+    add("lo", "a", "-4");
+    add("hi", "b", "4");
+    const update = () => {
+      for (const k of ["expression", "lo", "hi"])
+        fields.get(k).parentElement.hidden = model.value !== "expression";
+      fields.get("coefficients").parentElement.hidden = model.value === "expression";
+    };
+    model.addEventListener("change", update);
+    update();
+    add("relation", "p(x) ⋚ 0", "le", [
+      ["lt", "<"],
+      ["le", "≤"],
+      ["gt", ">"],
+      ["ge", "≥"],
+    ]);
+  } else {
+    add("a", "A", "42");
+    add(
+      "radix",
+      t("lcd.base"),
+      "dec",
+      ["dec", "hex", "bin", "oct"].map((k) => [k, k.toUpperCase()]),
+    );
+    add("width", t("sci.dimensions"), "word", [
+      ["byte", "8"],
+      ["word", "16"],
+      ["dword", "32"],
+      ["qword", "64"],
+    ]);
+    add(
+      "op",
+      t("sci.operation"),
+      "convert",
+      ["convert", "and", "or", "xor", "not", "lsh", "rsh"].map((k) => [
+        k,
+        k === "convert" ? t("lcd.convert") : k.toUpperCase(),
+      ]),
+    );
+    add("b", "B", "1");
+  }
+  inputs.append(submit, error);
+  inputs.addEventListener("submit", (e) => {
+    e.preventDefault();
+    calculate();
+  });
+  inputs.addEventListener("input", () => {
+    generation++;
+    error.textContent = "";
+  });
+  if (id === "sheet") calculate(false, false, null, true);
+  return {
+    render(host, tab) {
+      host.replaceChildren(["result", "table", "cells"].includes(tab) ? output : inputs);
+    },
+    calculate,
+    move(key) {
+      if (id !== "sheet" || !output.isConnected) return false;
+      const c = Math.max(0, Math.min(3, selected.charCodeAt(0) - 65 + ({ left: -1, right: 1 }[key] || 0)));
+      const r = Math.max(1, Math.min(10, Number(selected.slice(1)) + ({ up: -1, down: 1 }[key] || 0)));
+      sheetSelect(String.fromCharCode(65 + c) + r);
+      output.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+      return true;
+    },
+    capture,
+    restore(data, commit = true) {
+      if (id === "sheet" && Array.isArray(data.cells)) {
+        sources.clear();
+        for (const cell of data.cells)
+          if (cell && typeof cell.address === "string" && typeof cell.source === "string")
+            sources.set(cell.address, cell.source);
+      }
+      for (const [key, v] of Object.entries(data.fields || {}))
+        if (fields.has(key) && typeof v === "string") fields.get(key).value = v;
+      if (id === "inequality") fields.get("model").dispatchEvent(new Event("change"));
+      if (id === "sheet") selected = fields.get("address").value;
+      return id === "sheet"
+        ? calculate(false, false, null, true)
+        : commit
+          ? calculate(false)
+          : Promise.resolve();
+    },
+  };
+}

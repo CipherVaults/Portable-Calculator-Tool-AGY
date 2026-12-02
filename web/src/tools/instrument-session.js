@@ -1,0 +1,162 @@
+/* One local document per named instrument. Store only plain, bounded data and
+   preserve envelopes from newer implementations verbatim. */
+const INSTRUMENT_SESSION_LIMIT = 384 * 1024;
+const INSTRUMENT_FORM_LIMIT = 4096;
+const instrumentSessionApps = new Set([
+  "calculate",
+  "graph",
+  "dynamic",
+  "conic",
+  "projected",
+  "stat",
+  "distribution",
+  "equation",
+  "sheet",
+  "recursion",
+  "inequality",
+  "matrix",
+  "complex",
+  "base",
+  "calculus",
+]);
+const instrumentSessionOwn = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const instrumentSessionText = (v, max = INSTRUMENT_FORM_LIMIT) => typeof v === "string" && v.length <= max;
+const instrumentSessionDecimal = (v) =>
+  instrumentSessionText(v, 96) && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(v);
+function instrumentSessionFields(fields) {
+  if (!instrumentSessionOwn(fields) || Object.keys(fields).length > 96) return false;
+  return Object.entries(fields).every(
+    ([k, v]) =>
+      /^[a-zA-Z0-9_-]{1,48}$/.test(k) &&
+      !["__proto__", "constructor", "prototype"].includes(k) &&
+      instrumentSessionText(v),
+  );
+}
+function instrumentSessionDocument(s) {
+  if (
+    !instrumentSessionOwn(s) ||
+    !instrumentSessionApps.has(s.app) ||
+    !instrumentSessionText(s.tab, 24) ||
+    !instrumentSessionOwn(s.calculator) ||
+    !instrumentSessionOwn(s.options) ||
+    !instrumentSessionFields(s.lastTabs) ||
+    !instrumentSessionOwn(s.symbols) ||
+    !instrumentSessionOwn(s.graph) ||
+    !instrumentSessionOwn(s.forms)
+  )
+    return false;
+  const c = s.calculator,
+    o = s.options;
+  if (
+    !instrumentSessionText(c.expression) ||
+    !instrumentSessionDecimal(c.ans) ||
+    !instrumentSessionDecimal(c.canonical) ||
+    !(c.exact === null || instrumentSessionText(c.exact)) ||
+    typeof c.evaluated !== "boolean" ||
+    ![c.start, c.end].every((v) => Number.isInteger(v) && v >= 0 && v <= c.expression.length) ||
+    ![o.angleUnit, o.graphAngle].every((v) => ["deg", "rad", "grad"].includes(v)) ||
+    !["NORM", "SCI", "FIX", "ENG"].includes(o.numberFormat) ||
+    !["real", "complex", "rect", "polar", "a+bi"].includes(o.complexMode) ||
+    !["exact", "decimal", "mixed", "improper", "eng", "sci", "dms"].includes(o.resultFormat)
+  )
+    return false;
+  if (!Object.entries(s.symbols).every(([k, v]) => /^[A-Z]$/.test(k) && instrumentSessionDecimal(v)))
+    return false;
+  return Object.entries(s.forms).every(
+    ([id, data]) =>
+      instrumentSessionApps.has(id) &&
+      instrumentSessionOwn(data) &&
+      instrumentSessionFields(data.fields) &&
+      (data.op === undefined || instrumentSessionText(data.op, 40)) &&
+      (data.size === undefined || instrumentSessionText(data.size, 4)) &&
+      (data.cells === undefined ||
+        (id === "sheet" &&
+          Array.isArray(data.cells) &&
+          data.cells.length <= 256 &&
+          data.cells.every(
+            (c) =>
+              instrumentSessionOwn(c) &&
+              /^[A-Z][1-9]\d{0,2}$/.test(c.address) &&
+              instrumentSessionText(c.source, 1024),
+          ))),
+  );
+}
+export function openInstrumentSession(surface) {
+  const named = /^pcalc-mini-([1-9]\d?)$/.exec(window.name);
+  const number = Number(named?.[1] || new URLSearchParams(location.search).get("slot"));
+  const slotted = Number.isInteger(number) && number >= 1 && number <= 50;
+  const key = "pcalc:instrument:" + (surface === "mini" ? (slotted ? "mini-" + number : "mini") : "main");
+  let raw = null,
+    revision = 0,
+    initial = null,
+    readOnly = false,
+    storage = null,
+    timer = null,
+    previous = null;
+  try {
+    storage = surface === "mini" && !slotted ? window.sessionStorage : window.localStorage;
+    raw = storage.getItem(key);
+    if (raw !== null) {
+      if (raw.length > INSTRUMENT_SESSION_LIMIT) throw Error();
+      const value = JSON.parse(raw);
+      if (
+        value?.version !== 1 ||
+        !Number.isSafeInteger(value.revision) ||
+        value.revision < 0 ||
+        !instrumentSessionDocument(value.document)
+      )
+        throw Error();
+      revision = value.revision;
+      initial = value.document;
+    }
+  } catch {
+    readOnly = true;
+  }
+  function flush(capture) {
+    clearTimeout(timer);
+    timer = null;
+    if (readOnly || !storage) return;
+    try {
+      const doc = capture();
+      if (!instrumentSessionDocument(doc)) return;
+      const serialized = JSON.stringify(doc);
+      if (serialized === previous) return;
+      const next = JSON.stringify({ version: 1, revision: revision + 1, document: doc });
+      if (
+        next.length > INSTRUMENT_SESSION_LIMIT ||
+        new TextEncoder().encode(next).byteLength > INSTRUMENT_SESSION_LIMIT
+      )
+        return;
+      // Another live window can acquire the same storage namespace during
+      // reload or restore. Its newer document wins over our stale generation.
+      if (storage.getItem(key) !== raw) {
+        readOnly = true;
+        return;
+      }
+      storage.setItem(key, next);
+      revision++;
+      raw = next;
+      previous = serialized;
+    } catch {
+      /* The previous atomic localStorage write remains available. */
+    }
+  }
+  return {
+    initial,
+    attach(capture, element) {
+      if (readOnly) return;
+      previous = JSON.stringify(capture());
+      const schedule = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => flush(capture), 180);
+      };
+      for (const event of ["input", "change", "click", "keyup"]) element.addEventListener(event, schedule);
+      window.addEventListener("pagehide", () => flush(capture));
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) flush(capture);
+      });
+      this.schedule = schedule;
+    },
+    schedule() {},
+  };
+}

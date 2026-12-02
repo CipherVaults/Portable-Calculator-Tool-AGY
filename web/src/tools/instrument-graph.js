@@ -1,0 +1,1274 @@
+/* One per-window graph document, rendered independently at LCD and companion resolution. */
+import { engineCall } from "../engine.js";
+import { SVG_NS } from "../icons.js";
+import { copyToClipboard, downloadTextFile } from "../dom.js";
+import { escapeCsvRow } from "../storage-core.js";
+import { normalizeAsciiDigits, localizeDigits } from "../i18n.js";
+import { readGraphPalette } from "./graphing.js";
+
+const instrumentDefaultWindow = { xMin: -2.8, xMax: 2.8, yMin: -1.2, yMax: 1.2 };
+const instrumentSubscripts = ["₁", "₂", "₃", "₄", "₅", "₆"];
+const instrumentSolveNames = {
+  root: "graph.root",
+  maximum: "lcd.maximum",
+  minimum: "lcd.minimum",
+  yIntercept: "graph.intercept",
+  intersection: "graph.intersect",
+  integral: "lcd.integral",
+  areaBetween: "lcd.areaBetween",
+};
+const instrumentPresetList = {
+  sin: [["sin(x)"], [-10, 10, -4, 4]],
+  parabola: [["x^2-4"], [-8, 8, -8, 12]],
+  tan: [["tan(x)"], [-6, 6, -10, 10]],
+  reciprocal: [["1/x"], [-10, 10, -10, 10]],
+  damped: [["exp(-x^2/4)*cos(4x)"], [-6, 6, -1.6, 1.6]],
+  intersect: [
+    ["x^2", "2x+3"],
+    [-6, 6, -4, 12],
+  ],
+};
+function igElement(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function igNumber(value) {
+  if (!Number.isFinite(value)) return "—";
+  return localizeDigits(String(Number(value.toPrecision(7))));
+}
+function igFormula(source) {
+  const superscript = {
+    0: "⁰",
+    1: "¹",
+    2: "²",
+    3: "³",
+    4: "⁴",
+    5: "⁵",
+    6: "⁶",
+    7: "⁷",
+    8: "⁸",
+    9: "⁹",
+    "-": "⁻",
+  };
+  return localizeDigits(
+    source
+      .replace(/\^(-?\d+)(?![.\d])/g, (_, power) => Array.from(power, (c) => superscript[c]).join(""))
+      .replace(/\*/g, "×")
+      .replace(/-/g, "−"),
+  );
+}
+function igDocument(app) {
+  const rectangular = app === "graph";
+  const expr = rectangular ? ["x^3-x", "x/5-0.5"] : [app === "dynamic" ? "A*x^2" : "sin(t)"];
+  return {
+    functions: expr.map((expression, i) => ({
+      id: "f" + (i + 1),
+      expression,
+      enabled: true,
+      ...(app === "projected" ? { xExpression: "cos(t)" } : {}),
+    })),
+    window: rectangular ? { ...instrumentDefaultWindow } : { xMin: -4, xMax: 4, yMin: -3, yMax: 3 },
+    angleUnit: "rad",
+    plotType: app === "projected" ? "parametric" : "rect",
+    parameterMin: 0,
+    parameterMax: 2 * Math.PI,
+    tableStart: rectangular ? -1 : 0,
+    tableStep: rectangular ? 0.5 : 0.25,
+    count: 5,
+    row: 1,
+    selected: 0,
+    trace: rectangular ? -0.5 : 0,
+    traceActive: false,
+    bounds: [-1, 0],
+    input: 0,
+    action: rectangular ? "integral" : "",
+    parameter: { id: "A", start: -1, end: 1, step: 1 },
+    frame: 0,
+    coefficients: [4, 0, 9, 0, 0, -36],
+    solutionIndex: 0,
+    result: null,
+    error: "",
+    revision: 0,
+    drafts: new Map(),
+  };
+}
+function igPaint(canvas, doc, compact, allocation) {
+  const { width, height } = allocation || canvas.getBoundingClientRect();
+  if (width < 1 || height < 1) return;
+  const ratio = window.devicePixelRatio || 1;
+  const w = Math.max(1, Math.round(width * ratio)),
+    h = Math.max(1, Math.round(height * ratio));
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const p = readGraphPalette();
+  const sample = doc.result?.sample,
+    solve = doc.result?.solution;
+  const view = doc.window;
+  const px = (x) => ((x - view.xMin) / (view.xMax - view.xMin)) * width;
+  const py = (y) => ((view.yMax - y) / (view.yMax - view.yMin)) * height;
+  ctx.setTransform(w / width, 0, 0, h / height, 0, 0);
+  ctx.fillStyle = p.bg;
+  ctx.fillRect(0, 0, width, height);
+  const stroke = (path, color, weight) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = weight;
+    ctx.beginPath();
+    path.forEach(([x, y], i) => {
+      if (i) ctx.lineTo(px(x), py(y));
+      else ctx.moveTo(px(x), py(y));
+    });
+    ctx.stroke();
+  };
+  const textSize = compact ? Math.max(7, Math.min(11, width / 32)) : 12;
+  ctx.font = textSize + "px " + p.fontMono;
+  for (const vertical of [true, false]) {
+    const min = vertical ? view.xMin : view.yMin,
+      max = vertical ? view.xMax : view.yMax;
+    const target = (max - min) / (vertical ? 6 : 4);
+    const power = 10 ** Math.floor(Math.log10(target));
+    const step =
+      (target / power <= 1 ? 1 : target / power <= 2 ? 2 : target / power <= 5 ? 5 : 10) * power;
+    for (let j = 0, start = Math.ceil(min / step) * step; j < 16; j++) {
+      const at = start + j * step;
+      if (at > max) break;
+      const path = vertical
+        ? [
+            [at, view.yMin],
+            [at, view.yMax],
+          ]
+        : [
+            [view.xMin, at],
+            [view.xMax, at],
+          ];
+      const axis = Math.abs(at) < step * 0.001;
+      stroke(path, axis ? p.axis : p.gridMajor, axis ? 1.1 : 0.8);
+      if (!axis && (vertical || !compact)) {
+        ctx.fillStyle = p.textMuted;
+        ctx.fillText(
+          igNumber(at),
+          vertical ? px(at) + 2 : 3,
+          vertical ? Math.min(height - 1, Math.max(textSize, py(0) + textSize + 1)) : py(at) - 2,
+        );
+      }
+    }
+  }
+  for (const polygon of solve?.polygons || []) {
+    ctx.beginPath();
+    polygon.forEach(([x, y], i) => {
+      if (i) ctx.lineTo(px(x), py(y));
+      else ctx.moveTo(px(x), py(y));
+    });
+    ctx.closePath();
+    ctx.fillStyle = p.shade;
+    ctx.fill();
+    if (compact) {
+      ctx.save();
+      ctx.clip();
+      ctx.globalAlpha = 0.3;
+      ctx.strokeStyle = p.curves[doc.selected % 6];
+      ctx.beginPath();
+      for (let x = 0; x < width; x += 6) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  for (const [i, curve] of (sample?.curves || []).entries()) {
+    for (const path of curve.segments) stroke(path, p.curves[i % 6], compact ? 1.55 : 2.2);
+  }
+  const point = solve?.points?.[doc.solutionIndex] || doc.result?.tracePoint;
+  if (point?.every(Number.isFinite)) {
+    const [x, y] = point;
+    if (doc.traceActive) {
+      ctx.save();
+      ctx.setLineDash([2, 3]);
+      stroke(
+        [
+          [x, view.yMin],
+          [x, view.yMax],
+        ],
+        p.crosshair,
+        0.9,
+      );
+      stroke(
+        [
+          [view.xMin, y],
+          [view.xMax, y],
+        ],
+        p.crosshair,
+        0.9,
+      );
+      ctx.restore();
+    }
+    ctx.fillStyle = p.curves[doc.selected % 6];
+    ctx.beginPath();
+    ctx.arc(px(x), py(y), compact ? 2.4 : 3.5, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+  if (compact) {
+    ctx.font = textSize + "px " + p.fontUi;
+    (sample?.curves || []).slice(0, 3).forEach((curve, i) => {
+      const formula = curve.expression;
+      if (!formula) return;
+      ctx.fillStyle = p.curves[i % 6];
+      ctx.fillText(
+        "y" + instrumentSubscripts[i] + "  " + igFormula(formula),
+        5,
+        (i + 1) * (textSize + 2),
+        width * 0.56,
+      );
+    });
+  }
+}
+
+export function createInstrumentGraph({
+  t,
+  onChange = () => {},
+  recordHistory,
+  surface = "main",
+  settings = () => ({}),
+}) {
+  const docs = new Map();
+  let app = "graph",
+    tab = "graph",
+    companionTab = "graph",
+    lcd = null,
+    companion = null;
+  let currentForm = null,
+    timer = null,
+    pending = 0,
+    observer = null,
+    submitTab = null;
+  const getDoc = () => {
+    if (!docs.has(app)) docs.set(app, igDocument(app));
+    return docs.get(app);
+  };
+  const label = (action) =>
+    instrumentSolveNames[action]
+      ? t(instrumentSolveNames[action])
+      : action === "xCal"
+        ? "X-Cal"
+        : "Y-Cal";
+  async function call(op, data) {
+    const reply = await engineCall(op, data);
+    if (reply.ok !== "true") throw new Error(reply.error?.message || t("graph.noSolution"));
+    return reply.result;
+  }
+  function solveRequest(d) {
+    const selected = d.functions[d.selected];
+    const other =
+      d.functions.find((f) => f.id === d.other && f.enabled) ||
+      d.functions.find((f) => f.id !== selected.id && f.enabled);
+    return {
+      functions: d.functions,
+      window: d.window,
+      angleUnit: d.angleUnit,
+      selectedId: selected.id,
+      action: d.action,
+      ...(["intersection", "areaBetween"].includes(d.action) ? { otherId: other?.id } : {}),
+      ...(["integral", "areaBetween", "absoluteIntegral"].includes(d.action)
+        ? { bounds: d.bounds }
+        : {}),
+      ...(["xCal", "yCal"].includes(d.action) ? { input: d.input } : {}),
+    };
+  }
+  async function refresh() {
+    const d = getDoc(),
+      token = ++pending,
+      active = app;
+    d.revision++;
+    d.error = "";
+    d.loading = token;
+    const base = { functions: d.functions, angleUnit: d.angleUnit };
+    let sample,
+      table,
+      solution = null,
+      conic = null,
+      tracePoint = null,
+      frames = null;
+    try {
+      if (active === "conic") {
+        conic = await call("graph.conic.analyze", {
+          model: "general",
+          coefficients: d.coefficients,
+          window: d.window,
+          pixelWidth: 512,
+        });
+        sample = { curves: [{ segments: conic.segments }] };
+      } else if (active === "dynamic") {
+        frames = await call("graph.dynamic.frame", {
+          ...base,
+          parameter: d.parameter,
+          frameIndex: d.frame,
+          window: d.window,
+          pixelWidth: 512,
+        });
+        sample = frames.sample;
+      } else {
+        const projected = active === "projected";
+        const result = await Promise.all([
+          call("graph.sample", {
+            ...base,
+            ...d.window,
+            pixelWidth: 640,
+            plotType: d.plotType,
+            ...(projected ? { parameterMin: d.parameterMin, parameterMax: d.parameterMax } : {}),
+          }),
+          projected
+            ? call("graph.projectedTable", {
+                ...base,
+                plotType: d.plotType,
+                parameterStart: d.tableStart,
+                parameterStep: d.tableStep,
+                count: d.count,
+              })
+            : call("graph.table", { ...base, xStart: d.tableStart, xStep: d.tableStep, count: d.count }),
+          call("graph.trace", { ...base, x: d.trace, plotType: d.plotType }),
+        ]);
+        [sample, table] = result;
+        const tp = result[2].values[d.selected];
+        if (tp?.y != null) tracePoint = [tp.xCoordinate ?? d.trace, tp.y];
+        if (d.action && !projected) {
+          try {
+            solution = await call("graph.solve", solveRequest(d));
+          } catch (err) {
+            solution = { error: String(err.message || err), points: [], intervals: [], polygons: [] };
+          }
+        }
+      }
+      const error = sample?.curves.find((c) => c.error)?.error;
+      if (error) throw new Error(error.message);
+      if (token !== pending || active !== app) return;
+      d.result = { sample, table, solution, conic, frames, tracePoint };
+    } catch (err) {
+      if (token !== pending || active !== app) return;
+      d.error = String(err.message || err);
+      d.result = null;
+    }
+    d.loading = 0;
+    render();
+  }
+  function switchTab(next) {
+    if (next !== "parameters") currentForm = null;
+    tab = next;
+    onChange(next);
+    render();
+  }
+  function repaint() {
+    for (const host of [lcd, companion]) {
+      if (!host) continue;
+      for (const c of host.querySelectorAll("canvas[data-instrument-graph]"))
+        igPaint(c, getDoc(), host === lcd);
+    }
+  }
+  function canvasView(host, compact) {
+    const wrap = igElement("div", "ig-plot"),
+      canvas = igElement("canvas", "ig-canvas");
+    canvas.dataset.instrumentGraph = app;
+    canvas.setAttribute("aria-label", t("graph.title"));
+    canvas.tabIndex = 0;
+    canvas.addEventListener("pointerdown", (e) => {
+      const d = getDoc(),
+        rect = canvas.getBoundingClientRect();
+      const fraction = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+      d.trace =
+        d.plotType === "rect"
+          ? d.window.xMin + fraction * (d.window.xMax - d.window.xMin)
+          : d.parameterMin + fraction * (d.parameterMax - d.parameterMin);
+      d.action = "";
+      d.traceActive = true;
+      refresh();
+    });
+    canvas.addEventListener("keydown", (e) => {
+      if (!compact && e.key.startsWith("Arrow")) {
+        e.preventDefault();
+        move(e.key.slice(5));
+      }
+    });
+    wrap.append(canvas);
+    host.append(wrap);
+    observer?.observe(canvas);
+    const d = getDoc(),
+      sol = d.result?.solution;
+    const point = sol?.points?.[d.solutionIndex] || d.result?.tracePoint;
+    let readout = "";
+    if (sol?.error) readout = sol.error;
+    else if (d.showSolution && sol?.integral != null) readout = "∫ = " + igNumber(sol.integral);
+    else if (d.result?.frames) readout = "A = " + igNumber(d.result.frames.parameterValue);
+    else if (d.action && sol && sol.integral == null)
+      readout = sol.intervals.length
+        ? "≡"
+        : point && sol.points.length
+          ? label(d.action) + "  (" + point.map(igNumber).join(", ") + ")"
+          : t("graph.noSolution");
+    else if (d.traceActive && point) readout = "(" + point.map(igNumber).join(", ") + ")";
+    if (readout) wrap.append(igElement("output", "ig-readout", readout));
+  }
+  function displayTable(host, compact) {
+    const d = getDoc(),
+      tb = d.result?.table;
+    if (!tb) return;
+    const table = igElement("table", "ig-table"),
+      thead = igElement("thead"),
+      header = igElement("tr");
+    const projected = app === "projected";
+    for (const title of [
+      projected ? "t" : "x",
+      ...d.functions.flatMap((_, i) =>
+        projected
+          ? ["x" + instrumentSubscripts[i], "y" + instrumentSubscripts[i]]
+          : ["y" + instrumentSubscripts[i]],
+      ),
+    ]) {
+      header.append(igElement("th", null, title));
+    }
+    thead.append(header);
+    table.append(thead);
+    const body = igElement("tbody");
+    const start = compact ? Math.max(0, Math.min(d.row - 2, tb.rows.length - 5)) : 0;
+    tb.rows.slice(start, compact ? start + 5 : tb.rows.length).forEach((r, i) => {
+      const ri = start + i,
+        tr = igElement("tr");
+      tr.dataset.row = String(ri);
+      tr.classList.toggle("ig-picked", d.row === ri);
+      for (const val of [
+        r.x,
+        ...(projected ? r.values.flatMap((v) => [v.xCoordinate, v.y]) : r.values),
+      ]) {
+        tr.append(igElement("td", null, igNumber(val)));
+      }
+      tr.tabIndex = ri === d.row ? 0 : -1;
+      const select = () => {
+        d.row = ri;
+        d.trace = r.x;
+        d.traceActive = true;
+        refresh();
+      };
+      tr.addEventListener("click", select);
+      tr.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          select();
+        }
+      });
+      body.append(tr);
+    });
+    table.append(body);
+    host.append(table);
+  }
+  function formView(host) {
+    const d = getDoc(),
+      form = igElement("form", "ig-form");
+    let kind =
+      tab === "functions"
+        ? "functions"
+        : currentForm || { conic: "conic", projected: "projected", dynamic: "dynamic" }[app] || "window";
+    if (app === "conic" && kind === "functions") kind = "conic";
+    const inputs = new Map(),
+      draft = d.drafts.get(kind) || new Map();
+    const field = (key, text, value, choices) => {
+      const l = igElement("label", "ig-field");
+      l.append(igElement("span", null, text));
+      const input = igElement(choices ? "select" : "input");
+      if (choices) {
+        for (const [id, name] of choices) {
+          const op = igElement("option", null, name);
+          op.value = id;
+          input.append(op);
+        }
+      } else {
+        input.type = "text";
+        input.autocomplete = "off";
+        input.spellcheck = false;
+        input.maxLength = 512;
+      }
+      input.value = draft.has(key) ? draft.get(key) : String(value);
+      input.dataset.graphField = key;
+      inputs.set(key, input);
+      const edited = () => {
+        draft.set(key, input.value);
+        d.drafts.set(kind, draft);
+        form.dataset.dirty = "true";
+      };
+      input.addEventListener("input", edited);
+      input.addEventListener("change", edited);
+      if (draft.size) form.dataset.dirty = "true";
+      l.append(input);
+      form.append(l);
+    };
+    const val = (k) => normalizeAsciiDigits(inputs.get(k)?.value.trim() || "");
+    const num = (k) => (val(k) === "" ? NaN : Number(val(k)));
+    if (kind === "functions") {
+      if (app === "projected")
+        field(
+          "plotType",
+          t("graph.plotType"),
+          d.plotType,
+          ["parametric", "polar"].map((x) => [x, t("graph." + x)]),
+        );
+      const total = app === "graph" ? Math.min(6, Math.max(2, d.functions.length + 1)) : 1;
+      for (let i = 0; i < total; i++) {
+        if (app === "projected") field("x" + i, "x(t)", d.functions[i]?.xExpression || "cos(t)");
+        field(
+          "y" + i,
+          app === "projected" ? "y(t) / r(θ)" : "y" + instrumentSubscripts[i],
+          d.functions[i]?.expression || "",
+        );
+      }
+    } else if (kind === "conic") {
+      form.append(igElement("div", "ig-equation", "Ax² + Bxy + Cy² + Dx + Ey + F = 0"));
+      for (const [i, key] of Array.from("ABCDEF").entries()) field(key, key, d.coefficients[i]);
+    } else if (kind === "window") {
+      for (const [key, value] of Object.entries(d.window)) field(key, t("graph." + key), value);
+    } else if (kind === "table") {
+      field("start", t("graph.tableStart"), d.tableStart);
+      field("step", t("graph.tableStep"), d.tableStep);
+      field("count", t("graph.tableRows"), d.count);
+    } else if (kind === "dynamic") {
+      field("start", "A₀", d.parameter.start);
+      field("end", "Aₙ", d.parameter.end);
+      field("step", "ΔA", d.parameter.step);
+    } else if (kind === "projected") {
+      field("min", "t min", d.parameterMin);
+      field("max", "t max", d.parameterMax);
+    } else {
+      const choices = d.functions
+        .filter((f) => f.enabled)
+        .map((f, i) => [f.id, "y" + instrumentSubscripts[i] + " = " + f.expression]);
+      field("selected", "y", d.functions[d.selected].id, choices);
+      if (["areaBetween", "intersection"].includes(kind))
+        field("other", "y′", d.other || choices[1]?.[0], choices);
+      if (["areaBetween", "integral"].includes(kind)) {
+        field("a", "a", d.bounds[0]);
+        field("b", "b", d.bounds[1]);
+      }
+      if (["xCal", "yCal"].includes(kind)) field("input", kind === "xCal" ? "y" : "x", d.input);
+    }
+    const submit = igElement("button", "ig-submit", "EXE");
+    submit.type = "submit";
+    form.append(submit);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      let next = "graph";
+      for (const [key, input] of inputs) {
+        if (input.tagName === "SELECT" || kind === "functions") continue;
+        if (!Number.isFinite(num(key))) {
+          input.setCustomValidity(t("graph.errorInvalidBounds"));
+          input.reportValidity();
+          input.setCustomValidity("");
+          return;
+        }
+      }
+      if (kind === "functions") {
+        const functions = [];
+        for (let i = 0; i < 6; i++) {
+          if (!val("y" + i)) continue;
+          functions.push({
+            id: "f" + (i + 1),
+            enabled: true,
+            expression: val("y" + i),
+            ...(app === "projected" ? { xExpression: val("x" + i) } : {}),
+          });
+        }
+        if (!functions.length) return;
+        d.functions = functions;
+        d.selected = 0;
+        if (app === "projected") d.plotType = val("plotType");
+        if (d.functions.length === 1 && ["intersection", "areaBetween"].includes(d.action))
+          d.action = "";
+      } else if (kind === "conic") d.coefficients = Array.from("ABCDEF", num);
+      else if (kind === "dynamic") {
+        d.parameter = { id: "A", start: num("start"), end: num("end"), step: num("step") };
+        d.frame = 0;
+      } else if (kind === "window")
+        d.window = Object.fromEntries(Object.keys(d.window).map((k) => [k, num(k)]));
+      else if (kind === "table") {
+        d.tableStart = num("start");
+        d.tableStep = num("step");
+        d.count = num("count");
+        d.row = 0;
+        next = "table";
+      } else if (kind === "projected") {
+        d.parameterMin = num("min");
+        d.parameterMax = num("max");
+      } else {
+        d.action = kind;
+        d.showSolution = true;
+        d.solutionIndex = 0;
+        d.selected = d.functions.findIndex((f) => f.id === val("selected"));
+        if (inputs.has("other")) d.other = val("other");
+        if (inputs.has("a")) d.bounds = [num("a"), num("b")];
+        if (inputs.has("input")) d.input = num("input");
+      }
+      form.dataset.dirty = "false";
+      d.drafts.delete(kind);
+      switchTab(submitTab || next);
+      refresh();
+    });
+    host.append(form);
+  }
+  function features(host) {
+    const cr = getDoc().result?.conic;
+    if (!cr) return;
+    const output = igElement("div", "ig-features");
+    const fmt = (p) => p.map(igNumber).join(", ");
+    const render = (name, value) => output.append(igElement("div", null, name + "   " + value));
+    if (cr.features.center) render("C", "(" + fmt(cr.features.center) + ")");
+    if (cr.features.eccentricity !== null) render("e", igNumber(cr.features.eccentricity));
+    cr.features.vertices.forEach((p, i) => render("V" + (i + 1), "(" + fmt(p) + ")"));
+    cr.features.foci.forEach((p, i) => render("F" + (i + 1), "(" + fmt(p) + ")"));
+    for (const [tag, lines] of [
+      ["d", cr.features.directrices],
+      ["s", cr.features.asymptotes],
+    ]) {
+      lines.forEach(([a, b, c], i) =>
+        render(tag + (i + 1), igNumber(a) + "x + " + igNumber(b) + "y + " + igNumber(c) + " = 0"),
+      );
+    }
+    if (!output.childNodes.length) output.append(igElement("div", null, t("graph.noSolution")));
+    host.append(output);
+  }
+  function render() {
+    observer?.disconnect();
+    const d = getDoc();
+    if (lcd) {
+      // Retain input drafts, caret and scroll position during asynchronous sample delivery.
+      const formTab = ["functions", "parameters", "type", "form"].includes(tab);
+      const marker = app + ":" + tab + ":" + (currentForm || "");
+      if (!formTab || lcd.dataset.graphForm !== marker || !lcd.querySelector("form")) {
+        lcd.replaceChildren();
+        lcd.dataset.graphForm = formTab ? marker : "";
+        if (formTab) formView(lcd);
+        else if (d.error) lcd.append(igElement("output", "ig-error", d.error));
+        else if (tab === "table") displayTable(lcd, true);
+        else if (tab === "features") features(lcd);
+        else canvasView(lcd, true);
+      }
+    }
+    if (companion) {
+      companion.replaceChildren();
+      companion.classList.add("ig-companion");
+      const title = {
+        graph: "lcd.graphTable",
+        projected: "graph.plotType",
+        conic: "lcd.conic",
+        dynamic: "lcd.parameters",
+      }[app];
+      companion.append(igElement("h2", null, t(title)));
+      const legend = igElement("div", "ig-legend");
+      if (app !== "conic")
+        d.functions.forEach((f, i) =>
+          legend.append(
+            igElement(
+              "span",
+              "ig-series",
+              "Y" + instrumentSubscripts[i] + " = " + igFormula(f.expression),
+            ),
+          ),
+        );
+      companion.append(legend);
+      if (d.error) companion.append(igElement("output", "ig-error", d.error));
+      else if (companionTab === "table") displayTable(companion, false);
+      else {
+        canvasView(companion, false);
+        const details = igElement("div", "ig-details"),
+          tableBox = igElement("div", "ig-table-box");
+        if (d.result?.table) {
+          tableBox.append(igElement("h3", null, t("graph.tableTitle")));
+          displayTable(tableBox, false);
+          details.append(tableBox);
+        }
+        const analysis = igElement("div", "ig-analysis"),
+          value = d.result?.solution?.integral;
+        if (value != null) {
+          analysis.append(
+            igElement("h3", null, label(d.action)),
+            igElement("output", null, "∫ = " + igNumber(value)),
+            igElement("div", null, "[" + d.bounds.map(igNumber).join(", ") + "]"),
+          );
+        }
+        if (d.result?.tracePoint)
+          analysis.append(
+            igElement("div", null, "(" + d.result.tracePoint.map(igNumber).join(", ") + ")"),
+          );
+        if (app === "conic") features(analysis);
+        details.append(analysis);
+        companion.append(details);
+      }
+    }
+    repaint();
+  }
+  function edit(kind) {
+    currentForm = kind;
+    switchTab("parameters");
+  }
+  function tools(id) {
+    const action = (label, run) => ({ label, run });
+    const entries = [];
+    if (id === "graph") {
+      entries.push(
+        action(t("graph.traceTitle"), () => {
+          getDoc().traceActive = true;
+          getDoc().action = "";
+          switchTab("graph");
+          refresh();
+        }),
+      );
+      entries.push({
+        label: "G-Solv",
+        items: [
+          "root",
+          "maximum",
+          "minimum",
+          "yIntercept",
+          "intersection",
+          "yCal",
+          "xCal",
+          "integral",
+          "areaBetween",
+        ].map((name) => action(label(name), () => edit(name))),
+      });
+    }
+    if (id === "dynamic") {
+      entries.push(
+        action("A ◀", () => move("left")),
+        action("A ▶", () => move("right")),
+        action(timer ? "Ⅱ" : "▶", () => {
+          if (timer) {
+            stop();
+            return;
+          }
+          timer = window.setInterval(() => {
+            const d = getDoc();
+            if (d.frame + 1 >= (d.result?.frames?.frameCount || 1)) {
+              stop();
+              return;
+            }
+            move("right");
+          }, 650);
+        }),
+      );
+    }
+    entries.push(
+      action(t("lcd.graphWindow"), () => edit("window")),
+      action(t("graph.zoomIn"), () => zoom(0.75)),
+      action(t("graph.zoomOut"), () => zoom(4 / 3)),
+    );
+    if (["projected", "graph"].includes(id))
+      entries.push(action(t("graph.tableTitle"), () => edit("table")));
+    if (getDoc().result?.table) entries.push(action(t("graph.tableCopyCsv"), copyTable));
+    if (getDoc().result?.sample)
+      entries.push(
+        action(t("graph.exportSvg"), () => exportPlot("svg")),
+        action(t("graph.exportPng"), () => exportPlot("png")),
+      );
+    if (recordHistory) entries.push(action(t("graph.saveHistory"), saveHistory));
+    return entries;
+  }
+  function stop() {
+    if (timer) window.clearInterval(timer);
+    timer = null;
+  }
+  function exportPlot(kind) {
+    const d = getDoc();
+    if (!d.result?.sample) return;
+    const width = 960,
+      height = 540;
+    if (kind === "png") {
+      const canvas = igElement("canvas");
+      igPaint(canvas, d, false, { width, height });
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const link = igElement("a");
+        link.download = "graph.png";
+        link.href = URL.createObjectURL(blob);
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      });
+      return;
+    }
+    const svg = document.createElementNS(SVG_NS, "svg"),
+      p = readGraphPalette(),
+      win = d.window;
+    svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+    const make = (name, attrs) => {
+      const node = document.createElementNS(SVG_NS, name);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+      svg.append(node);
+    };
+    const px = (x) => ((x - win.xMin) / (win.xMax - win.xMin)) * width,
+      py = (y) => ((win.yMax - y) / (win.yMax - win.yMin)) * height;
+    const coordinates = (path) =>
+      path.map(([x, y]) => px(x).toFixed(3) + "," + py(y).toFixed(3)).join(" ");
+    make("rect", { x: 0, y: 0, width, height, fill: p.bg });
+    make("line", { x1: px(0), x2: px(0), y1: 0, y2: height, stroke: p.axis });
+    make("line", { x1: 0, x2: width, y1: py(0), y2: py(0), stroke: p.axis });
+    for (const polygon of d.result.solution?.polygons || [])
+      make("polygon", { points: coordinates(polygon), fill: p.shade });
+    for (const [i, curve] of d.result.sample.curves.entries()) {
+      for (const path of curve.segments)
+        make("polyline", {
+          points: coordinates(path),
+          fill: "none",
+          stroke: p.curves[i % 6],
+          "stroke-width": 2,
+        });
+    }
+    downloadTextFile(
+      "graph.svg",
+      new XMLSerializer().serializeToString(svg),
+      "image/svg+xml;charset=utf-8",
+    );
+  }
+  function copyTable() {
+    const d = getDoc(),
+      table = d.result?.table;
+    if (!table) return;
+    const projected = app === "projected";
+    const columns = [
+      projected ? "t" : "x",
+      ...d.functions.flatMap((_, i) => (projected ? ["x" + (i + 1), "y" + (i + 1)] : ["y" + (i + 1)])),
+    ];
+    const rows = table.rows.map((r) => [
+      r.x,
+      ...(projected ? r.values.flatMap((v) => [v.xCoordinate, v.y]) : r.values),
+    ]);
+    copyToClipboard([columns, ...rows].map(escapeCsvRow).join("\r\n"));
+  }
+  function zoom(scale) {
+    const d = getDoc();
+    for (const axis of ["x", "y"]) {
+      const lo = axis + "Min",
+        hi = axis + "Max",
+        center = (d.window[hi] + d.window[lo]) / 2,
+        half = ((d.window[hi] - d.window[lo]) * scale) / 2;
+      d.window[lo] = center - half;
+      d.window[hi] = center + half;
+    }
+    refresh();
+  }
+  function move(direction) {
+    const d = getDoc(),
+      key = String(direction).toLowerCase(),
+      delta = key === "page-up" ? -5 : key === "page-down" ? 5 : ["left", "up"].includes(key) ? -1 : 1;
+    const form = lcd?.querySelector("form");
+    if (form) {
+      if (key === "ok" || key === "exe") {
+        form.requestSubmit();
+        return true;
+      }
+      const fields = Array.from(form.querySelectorAll("input,select,button"));
+      if (!fields.length) return false;
+      const idx = fields.indexOf(document.activeElement);
+      fields[Math.max(0, Math.min(fields.length - 1, idx + delta))].focus();
+      return true;
+    }
+    if (tab === "table") {
+      d.row = Math.max(0, Math.min(d.count - 1, d.row + delta));
+      d.trace = d.tableStart + d.row * d.tableStep;
+      d.traceActive = true;
+    } else if (app === "dynamic") {
+      d.frame = Math.max(0, Math.min((d.result?.frames?.frameCount || 1) - 1, d.frame + delta));
+    } else if (d.result?.solution?.points?.length && ["left", "right"].includes(key)) {
+      d.solutionIndex = Math.max(
+        0,
+        Math.min(d.result.solution.points.length - 1, d.solutionIndex + delta),
+      );
+      render();
+      return true;
+    } else if (key === "up" || key === "down") {
+      d.selected = Math.max(0, Math.min(d.functions.length - 1, d.selected + delta));
+      d.traceActive = true;
+      d.action = "";
+    } else if (key === "left" || key === "right") {
+      const limits =
+        d.plotType === "rect" ? [d.window.xMin, d.window.xMax] : [d.parameterMin, d.parameterMax];
+      d.trace = Math.min(
+        limits[1],
+        Math.max(limits[0], d.trace + (delta * (limits[1] - limits[0])) / 80),
+      );
+      d.traceActive = true;
+      d.action = "";
+    } else return false;
+    refresh();
+    return true;
+  }
+  if (typeof ResizeObserver === "function") observer = new ResizeObserver(repaint);
+  const themes = new MutationObserver(repaint);
+  themes.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme", "data-contrast"],
+  });
+  function captureSession() {
+    const documents = {};
+    for (const [id, d] of docs) {
+      // Exclude plot buffers, pending requests, timers, errors and render revisions.
+      const {
+        functions,
+        window: bounds,
+        angleUnit,
+        plotType,
+        parameterMin,
+        parameterMax,
+        tableStart,
+        tableStep,
+        count,
+        row,
+        selected,
+        trace,
+        traceActive,
+        input,
+        bounds: integral,
+        action,
+        parameter,
+        frame,
+        coefficients,
+        solutionIndex,
+        other,
+      } = d;
+      documents[id] = {
+        functions,
+        window: bounds,
+        angleUnit,
+        plotType,
+        parameterMin,
+        parameterMax,
+        tableStart,
+        tableStep,
+        count,
+        row,
+        selected,
+        trace,
+        traceActive,
+        input,
+        bounds: integral,
+        action,
+        parameter,
+        frame,
+        coefficients,
+        solutionIndex,
+        other,
+        drafts: Object.fromEntries([...d.drafts].map(([k, v]) => [k, Object.fromEntries(v)])),
+      };
+    }
+    return { documents, app, form: currentForm };
+  }
+  function restoreSession(snapshot) {
+    if (!snapshot?.documents || typeof snapshot.documents !== "object") return;
+    const ids = ["graph", "dynamic", "conic", "projected"];
+    const forms = [
+      "functions",
+      "window",
+      "table",
+      "dynamic",
+      "conic",
+      "projected",
+      "root",
+      "minimum",
+      "maximum",
+      "yIntercept",
+      "intersection",
+      "xCal",
+      "yCal",
+      "integral",
+      "absoluteIntegral",
+      "areaBetween",
+    ];
+    for (const id of ids) {
+      const s = snapshot.documents[id];
+      if (!s || typeof s !== "object") continue;
+      const validFunctions =
+        Array.isArray(s.functions) &&
+        s.functions.length > 0 &&
+        s.functions.length <= 6 &&
+        s.functions.every(
+          (f) =>
+            f &&
+            typeof f.id === "string" &&
+            f.id.length <= 32 &&
+            typeof f.expression === "string" &&
+            f.expression.length <= 4096 &&
+            (f.xExpression === undefined ||
+              (typeof f.xExpression === "string" && f.xExpression.length <= 4096)),
+        );
+      if (
+        !validFunctions ||
+        !Object.keys(instrumentDefaultWindow).every((k) => Number.isFinite(s.window?.[k])) ||
+        !(s.window.xMin < s.window.xMax && s.window.yMin < s.window.yMax)
+      )
+        continue;
+      const d = igDocument(id);
+      d.functions = s.functions.map((f) => ({
+        id: f.id,
+        expression: f.expression,
+        enabled: f.enabled !== false,
+        ...(f.xExpression === undefined ? {} : { xExpression: f.xExpression }),
+      }));
+      d.window = Object.fromEntries(Object.keys(instrumentDefaultWindow).map((k) => [k, s.window[k]]));
+      if (["rad", "deg", "grad"].includes(s.angleUnit)) d.angleUnit = s.angleUnit;
+      if (["rect", "polar", "parametric"].includes(s.plotType)) d.plotType = s.plotType;
+      for (const k of ["parameterMin", "parameterMax", "tableStart", "tableStep", "trace", "input"])
+        if (Number.isFinite(s[k])) d[k] = s[k];
+      for (const [k, max] of [
+        ["count", 200],
+        ["row", 199],
+        ["selected", d.functions.length - 1],
+        ["frame", 199],
+        ["solutionIndex", 4095],
+      ]) {
+        if (Number.isInteger(s[k]) && s[k] >= (k === "count" ? 1 : 0) && s[k] <= max) d[k] = s[k];
+      }
+      d.row = Math.min(d.row, d.count - 1);
+      d.traceActive = s.traceActive === true;
+      if (
+        s.action === "" ||
+        Object.hasOwn(instrumentSolveNames, s.action) ||
+        ["xCal", "yCal", "absoluteIntegral"].includes(s.action)
+      )
+        d.action = s.action;
+      if (d.functions.some((f) => f.id === s.other)) d.other = s.other;
+      if (Array.isArray(s.bounds) && s.bounds.length === 2 && s.bounds.every(Number.isFinite))
+        d.bounds = s.bounds;
+      if (
+        Array.isArray(s.coefficients) &&
+        s.coefficients.length === 6 &&
+        s.coefficients.every(Number.isFinite)
+      )
+        d.coefficients = s.coefficients;
+      if (
+        s.parameter?.id === "A" &&
+        ["start", "end", "step"].every((k) => Number.isFinite(s.parameter[k])) &&
+        s.parameter.step !== 0
+      ) {
+        d.parameter = { id: "A", start: s.parameter.start, end: s.parameter.end, step: s.parameter.step };
+      }
+      for (const [kind, fields] of Object.entries(s.drafts || {})) {
+        if (!forms.includes(kind) || !fields || typeof fields !== "object" || Object.keys(fields).length > 32)
+          continue;
+        const entries = Object.entries(fields).filter(
+          ([k, v]) => /^[A-Za-z][A-Za-z0-9]{0,23}$/.test(k) && typeof v === "string" && v.length <= 512,
+        );
+        d.drafts.set(kind, new Map(entries));
+      }
+      docs.set(id, d);
+    }
+    if (ids.includes(snapshot.app)) app = snapshot.app;
+    currentForm = forms.includes(snapshot.form) ? snapshot.form : null;
+  }
+  async function saveHistory() {
+    const d = getDoc();
+    if (!recordHistory) return;
+    const ticket = d.revision + 1;
+    await refresh();
+    if (d !== getDoc() || d.revision !== ticket || d.error || !d.result || d.result.solution?.error)
+      return;
+    const mode = tab === "table" ? "table" : "graph";
+    const inputs = {
+      functions: d.functions.map((f) => ({ ...f })),
+      angleUnit: d.angleUnit,
+      view: { ...d.window },
+      plotType: d.plotType,
+      parameterMin: d.parameterMin,
+      parameterMax: d.parameterMax,
+      table: { start: d.tableStart, step: d.tableStep, end: d.tableStart + d.tableStep * (d.count - 1) },
+      trace: { active: d.traceActive, x: d.trace, parameter: d.trace },
+      instrumentApp: app,
+      parameter: { ...d.parameter },
+      frame: d.frame,
+      coefficients: d.coefficients.slice(),
+      solve: {
+        mode: d.action,
+        index: d.solutionIndex,
+        curve: d.functions[d.selected]?.id,
+        other: d.other || "",
+        a: d.bounds[0],
+        b: d.bounds[1],
+        input: d.input,
+      },
+    };
+    const expression =
+      app === "conic"
+        ? "(A,B,C,D,E,F) = (" + d.coefficients.map(igNumber).join(", ") + ")"
+        : d.functions.map((f) => f.expression).join("; ");
+    const solution = d.result.solution;
+    const result =
+      tab === "table"
+        ? t("sci.table") + " · " + d.count
+        : solution?.integral != null
+          ? "∫ = " + igNumber(solution.integral)
+          : solution?.points?.length
+            ? solution.points.map((p) => "(" + p.map(igNumber).join(", ") + ")").join(" · ")
+            : t("lcd.graph");
+    const steps = [expression, result];
+    await recordHistory({
+      tool: "graphing",
+      calculator: "graphing",
+      surface,
+      savedBy: "manual",
+      expression,
+      result,
+      inputs,
+      casioState: {
+        version: 1,
+        mode,
+        settings: { ...settings(), angleUnit: d.angleUnit },
+        inputs,
+        result,
+        steps,
+      },
+      ref: { traceLines: steps },
+    });
+  }
+  return {
+    captureSession, restoreSession,
+    mount(host, id, next) {
+      if (id !== app) {
+        stop();
+        currentForm = null;
+      }
+      lcd = host;
+      app = id;
+      tab = next;
+      if (next !== "parameters") currentForm = null;
+      companionTab = next === "table" ? "table" : "graph";
+      if (companion && !companion.hidden)
+        for (const item of companion
+          .closest("#sciWorkbenchLayout")
+          ?.querySelectorAll("[data-wb-choice]") || []) {
+          item.setAttribute("aria-selected", String(item.dataset.wbChoice === companionTab));
+        }
+      const d = getDoc();
+      render();
+      if (!d.result && !d.error && (!d.loading || d.loading !== pending)) refresh();
+    },
+    mountCompanion(host) {
+      companion = host;
+      render();
+    },
+    unmount() {
+      lcd = null;
+      stop();
+      observer?.disconnect();
+    },
+    move,
+    tools,
+    refresh,
+    saveHistory,
+    commitDraft(nextTab) {
+      const form = lcd?.querySelector('form[data-dirty="true"]');
+      if (!form) return false;
+      submitTab = nextTab;
+      try {
+        form.requestSubmit();
+      } finally {
+        submitTab = null;
+      }
+      return true;
+    },
+    getPresets() {
+      return Object.entries(instrumentPresetList).map(([id, [formulas]]) => ({
+        id,
+        label: formulas.join(" · "),
+      }));
+    },
+    setAngle(unit) {
+      if (!["deg", "rad", "grad"].includes(unit)) return;
+      for (const d of docs.values()) {
+        d.angleUnit = unit;
+        d.result = null;
+      }
+      refresh();
+    },
+    clearAll() {
+      stop();
+      docs.clear();
+      currentForm = null;
+      tab = "graph";
+      refresh();
+    },
+    applyPresetById(id) {
+      const p = instrumentPresetList[id];
+      if (!p) return false;
+      app = "graph";
+      const d = getDoc();
+      d.functions = p[0].map((expression, i) => ({ id: "f" + (i + 1), expression, enabled: true }));
+      const [xMin, xMax, yMin, yMax] = p[1];
+      d.window = { xMin, xMax, yMin, yMax };
+      d.action = "";
+      d.selected = 0;
+      switchTab("graph");
+      refresh();
+      return true;
+    },
+    restoreEntry(entry) {
+      const inp = entry?.casioState?.inputs || entry?.inputs;
+      if (!Array.isArray(inp?.functions) || !inp.functions.length) return false;
+      app = ["graph", "dynamic", "conic", "projected"].includes(inp.instrumentApp)
+        ? inp.instrumentApp
+        : ["polar", "parametric"].includes(inp.plotType)
+          ? "projected"
+          : "graph";
+      const d = igDocument(app);
+      d.functions = inp.functions
+        .slice(0, 6)
+        .map((f, i) => ({
+          id: typeof f.id === "string" ? f.id : "f" + (i + 1),
+          expression: String(f.expression || ""),
+          enabled: f.enabled !== false,
+          ...(app === "projected" ? { xExpression: String(f.xExpression || "cos(t)") } : {}),
+        }));
+      if (inp.view && Object.keys(instrumentDefaultWindow).every((k) => Number.isFinite(inp.view[k])))
+        d.window = { ...inp.view };
+      d.angleUnit = inp.angleUnit || "rad";
+      d.plotType = inp.plotType || "rect";
+      d.action = "";
+      d.parameterMin = Number(inp.parameterMin ?? 0);
+      d.parameterMax = Number(inp.parameterMax ?? 2 * Math.PI);
+      d.tableStart = Number(inp.table?.start ?? -1);
+      d.tableStep = Number(inp.table?.step ?? 0.5);
+      if (inp.table?.end != null && d.tableStep)
+        d.count = Math.min(
+          200,
+          Math.max(1, 1 + Math.floor((Number(inp.table.end) - d.tableStart) / d.tableStep)),
+        );
+      d.trace = Number((d.plotType === "rect" ? inp.trace?.x : inp.trace?.parameter) ?? 0);
+      d.traceActive = !!inp.trace?.active;
+      if (inp.parameter && app === "dynamic") d.parameter = inp.parameter;
+      if (Number.isInteger(inp.frame) && inp.frame >= 0) d.frame = inp.frame;
+      if (Array.isArray(inp.coefficients) && inp.coefficients.length === 6)
+        d.coefficients = inp.coefficients;
+      const prior = inp.solve?.mode;
+      const modes = {
+        max: "maximum",
+        min: "minimum",
+        intercept: "yIntercept",
+        intersect: "intersection",
+      };
+      d.action = Object.hasOwn(modes, prior)
+        ? modes[prior]
+        : Object.hasOwn(instrumentSolveNames, prior) || ["xCal", "yCal"].includes(prior)
+          ? prior
+          : "";
+      d.input = Number(inp.solve?.input ?? 0);
+      d.bounds = [Number(inp.solve?.a ?? -1), Number(inp.solve?.b ?? 0)];
+      d.selected = Math.max(
+        0,
+        d.functions.findIndex((f) => f.id === inp.solve?.curve),
+      );
+      d.other = inp.solve?.other;
+      d.solutionIndex = Math.max(0, inp.solve?.index || 0);
+      docs.set(app, d);
+      switchTab(entry?.casioState?.mode === "table" ? "table" : "graph");
+      refresh();
+      return true;
+    },
+  };
+}

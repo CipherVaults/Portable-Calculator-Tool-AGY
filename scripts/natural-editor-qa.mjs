@@ -1,0 +1,99 @@
+/** Check both representations of a real worksheet through its physical keys and clickable slots. */
+export async function verifyNaturalEditor(page) {
+  const click = (selector) =>
+    page.evaluate("document.querySelector(" + JSON.stringify(selector) + ").click()");
+  const key = (id) => click('[data-key-id="' + id + '"]');
+  const expr = "document.getElementById('sciExprInput')";
+  const set = async (value, start = value.length, end = start) =>
+    page.evaluate(`(()=>{
+    const f=${expr};f.value=${JSON.stringify(value)};f.dispatchEvent(new Event('input',{bubbles:true}));
+    f.focus();f.setSelectionRange(${start},${end});})()`);
+  const source = (v) => page.waitFor(expr + ".value===" + JSON.stringify(v));
+  const selection = (v) =>
+    page.waitFor(
+      `(()=>{const f=${expr};return f.value.slice(f.selectionStart,f.selectionEnd)===${JSON.stringify(v)};})()`,
+    );
+  const slot = (name) => click('#sciNatural [data-math-slot="' + name + '"]');
+  const keyboard = (key, modifiers = 0) =>
+    page.send("Input.dispatchKeyEvent", { type: "keyDown", key, modifiers });
+  await click("#tabScientificBtn");
+  await key("home");
+  await click('#sciHomeGrid [data-app="calculate"]');
+  if (await page.evaluate("document.querySelector('#card-scientific').dataset.lcdTab!=='worksheet'"))
+    await key("prev");
+  await set("1+23");
+  await key("fraction");
+  await source("1+(23)/(□)");
+  await selection("□");
+  await key("radical");
+  await source("1+(23)/(sqrt(□))");
+  await key("9");
+  await source("1+(23)/(sqrt(9))");
+  await key("up");
+  await selection("23");
+  await key("6");
+  await source("1+(6)/(sqrt(9))");
+  await key("exe");
+  await page.waitFor("document.getElementById('sciDisplay').textContent==='3'");
+  await slot("radicand");
+  await selection("9");
+  await set("1+2", 0, 3);
+  await key("power");
+  await source("(1+2)^(□)");
+  await key("2");
+  await key("exe");
+  await page.waitFor("document.getElementById('sciDisplay').textContent==='9'");
+  await set("");
+  await key("fraction");
+  await key("1");
+  await key("down");
+  await selection("□");
+  await key("3");
+  await source("(1)/(3)");
+  await keyboard("z", 2);
+  await source("(1)/(□)");
+  await selection("□");
+  await keyboard("y", 2);
+  await source("(1)/(3)");
+  await slot("denominator");
+  await key("delete");
+  await source("(1)/(□)");
+  await key("delete");
+  await source("1");
+  await set("");
+  await key("catalog");
+  await page.evaluate(
+    'Array.from(document.querySelectorAll("#sciLcdMenu button")).find(b=>b.textContent.includes("Calculus")).click()',
+  );
+  await page.evaluate(
+    'Array.from(document.querySelectorAll("#sciLcdMenu button")).find(b=>b.textContent.startsWith("integral(")).click()',
+  );
+  await selection("□");
+  await key("var-x");
+  await key("square");
+  await key("down");
+  await selection("x");
+  await key("down");
+  await selection("□");
+  await key("0");
+  await slot("upper");
+  await key("3");
+  await source("integral(x^2,0,3)");
+  await key("exe");
+  await page.waitFor("document.getElementById('sciDisplay').textContent==='9'");
+  for (const [value, first, dir, expected] of [
+    ["integral(x^2,0,1)", "integrand", "up", "1"],
+    ["derivative(x^2,2)", "argument", "down", "2"],
+    ["sum(k^2,1,4)", "lower", "up", "k^2"],
+    ["log(8,2)", "argument", "down", "2"],
+    ["exp(2)", "exponent", null, "2"],
+  ]) {
+    await set(value);
+    await slot(first);
+    if (dir) await key(dir);
+    await selection(expected);
+    await page.waitFor(
+      "document.getElementById('sciNatural').getAttribute('aria-label')===" + JSON.stringify(value),
+    );
+  }
+}

@@ -1,0 +1,322 @@
+#sciLcdStatus,
+#sciLcdSoftbar {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  padding-inline: 0.45em;
+  font-family: "Segoe UI", sans-serif;
+}
+#sciLcdStatus strong {
+  margin-inline-start: auto;
+  max-inline-size: 45%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+#sciLcdStatus svg {
+  inline-size: 1em;
+  block-size: 0.64em;
+  border: 1px solid currentColor;
+  border-radius: 0.1em;
+  background: var(--face-strip-ink);
+}
+#sciLcdSoftbar {
+  gap: 0.12em;
+  padding-inline: 0.1em;
+}
+#sciLcd button,
+#sciLcd select,
+#sciLcd input {
+  font: inherit;
+  letter-spacing: normal;
+  min-block-size: 0;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  border-radius: 0.15em;
+}
+#sciLcd button {
+  cursor: pointer;
+}
+#sciLcdSoftbar button,
+#sciLcdViewport button {
+  border: 0;
+  box-shadow: none;
+  margin: 0;
+  background: transparent;
+  color: inherit;
+  text-transform: none;
+}
+#sciLcdSoftbar button {
+  flex: 1;
+  block-size: 100%;
+  padding: 0 0.25em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#sciLcdSoftbar button:first-child,
+#sciLcdSoftbar button:last-child {
+  flex: 0 0 1.5em;
+}
+#sciLcdSoftbar button[aria-pressed="true"] {
+  background: var(--face-screen);
+  color: var(--face-screen-ink);
+}
+#sciLcdViewport {
+  position: relative;
+  overflow: hidden;
+}
+.lcd-content {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  line-height: 1.16;
+}
+#sciLcdViewport .lcd-overlay {
+  position: absolute;
+  z-index: 3;
+  inset-block: 0.35em;
+  inset-inline: auto 0.35em;
+  inline-size: max-content;
+  min-inline-size: 47%;
+  max-inline-size: 95%;
+  max-block-size: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  color: var(--face-screen-ink);
+  background: var(--face-screen);
+  border: 1px solid var(--face-strip);
+  border-radius: 0.2em;
+  box-shadow: 0.22em 0.22em 0 var(--face-screen-lip);
+}
+.lcd-overlay header {
+  background: var(--face-strip);
+  color: var(--face-strip-ink);
+  padding: 0.35em 0.55em;
+  font-weight: 650;
+}
+.lcd-menu-items {
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  padding: 0.12em;
+}
+#sciLcdViewport .lcd-menu-items button,
+#sciLcdViewport [data-history-index] {
+  inline-size: 100%;
+  padding: 0.22em 0.6em;
+  line-height: 1.1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: start;
+}
+#sciLcdViewport [aria-current="true"],
+#sciLcdViewport [aria-selected="true"] {
+  color: var(--lcd-active-ink);
+  background: var(--lcd-active-bg);
+  box-shadow: inset 0.2em 0 var(--lcd-active-ink);
+}
+#sciLcdViewport button:focus-visible,
+#sciLcdViewport select:focus-visible,
+#sciLcdViewport input:focus-visible {
+  outline: 2px solid var(--lcd-active-ink);
+  outline-offset: -2px;
+}
+#sciLcdViewport .lcd-home,
+#sciLcdViewport .lcd-sleep {
+  inset: 0;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+#sciHomeGrid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  padding: 0.1em;
+}
+#sciLcdViewport #sciHomeGrid button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.12em;
+  padding: 0.08em;
+  text-align: center;
+  font-size: 0.86em;
+  line-height: 1.05;
+}
+#sciHomeGrid svg {
+  inline-size: 2.15em;
+  block-size: 2.15em;
+  padding: 0.25em;
+  box-sizing: border-box;
+  border-radius: 0.55em;
+  color: var(--hw-home-tile-fg);
+  background: var(--hw-home-tile-1);
+  flex-shrink: 0;
+}
+#sciHomeGrid button:nth-child(2) svg,
+#sciHomeGrid button:nth-child(9) svg {
+  background: var(--hw-home-tile-7);
+}
+#sciHomeGrid button:nth-child(3n) svg {
+  background: var(--hw-home-tile-6);
+}
+#sciHomeGrid button:nth-child(4n) svg {
+  background: var(--hw-home-tile-4);
+}
+#sciHomeGrid button:nth-child(5n) svg {
+  background: var(--hw-home-tile-2);
+}
+#sciLcdViewport .lcd-sleep {
+  background: var(--face-strip);
+}
+#sciWorksheet {
+  padding: 0.55em 0.7em;
+}
+#sciNatural,
+#sciExactDisplay {
+  font:
+    1.5em Cambria,
+    "Times New Roman",
+    serif;
+  padding-block: 0.08em;
+}
+#sciNatural {
+  min-block-size: 1.6em;
+}
+#sciExactDisplay,
+#sciDisplay {
+  text-align: end;
+  color: var(--hw-lcd-accent);
+}
+#sciDisplay {
+  font:
+    600 1.5em Cambria,
+    serif;
+}
+#sciExprInput {
+  inline-size: 100%;
+  padding: 0.24em;
+  margin-block: 0.3em;
+  border: 0;
+  border-block-end: 1px solid var(--face-screen-lip);
+  background: transparent;
+  color: var(--face-screen-ink);
+}
+#sciEvalBtn {
+  position: absolute;
+  clip-path: inset(50%);
+}
+#sciEvalBtn:focus-visible {
+  position: static;
+  clip-path: none;
+}
+#sciLcdViewport .sci-workform,
+#sciLcdViewport .lcd-form {
+  margin: 0;
+  padding: 0.32em 0.52em;
+  display: grid;
+  gap: 0.15em;
+}
+#sciLcdViewport .sci-field,
+.lcd-field {
+  display: grid;
+  grid-template-columns: minmax(3em, 1fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 0.5em;
+  font: inherit;
+  color: inherit;
+}
+#sciLcdViewport .sci-form-controls,
+#sciLcdViewport .sci-fields {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.15em;
+}
+#sciLcdViewport .sci-fields *,
+#sciLcdViewport .sci-form-controls * {
+  font: inherit;
+}
+#sciLcdViewport input,
+#sciLcdViewport select {
+  background: var(--face-screen);
+  color: var(--face-screen-ink);
+  padding: 0.12em 0.3em;
+  border: 1px solid var(--face-screen-lip);
+}
+#sciLcdViewport fieldset {
+  padding: 0.15em;
+  margin: 0;
+  min-inline-size: 0;
+}
+#sciLcdViewport .sci-matrix-input-row {
+  display: flex;
+  gap: 0.2em;
+}
+#sciLcdViewport .sci-matrix-input-row input {
+  inline-size: 23%;
+}
+#sciLcdViewport form button[type="submit"] {
+  padding: 0.25em 0.6em;
+  background: var(--face-strip);
+  color: var(--face-strip-ink);
+  justify-self: end;
+}
+#sciLcdViewport .lcd-error,
+#sciError,
+#sciLcdViewport .field-error {
+  color: var(--lcd-error-ink);
+  font-size: 1em;
+  white-space: normal;
+}
+.lcd-data {
+  border-collapse: collapse;
+  font-size: 1em;
+  inline-size: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.lcd-data th,
+.lcd-data td {
+  border: 1px solid var(--face-screen-lip);
+  padding: 0.22em 0.4em;
+  text-align: start;
+}
+.lcd-data thead {
+  position: sticky;
+  inset-block-start: 0;
+  color: var(--lcd-active-ink);
+  background: var(--lcd-active-bg);
+}
+#sciLcdViewport .book-results,
+#sciLcdViewport .book-stats {
+  padding: 0.45em;
+  margin: 0;
+}
+.lcd-stat-plot {
+  display: block;
+  inline-size: 100%;
+  block-size: 5em;
+}
+#sciWbSolverPane:not([hidden]) {
+  overflow: auto;
+  display: grid;
+  align-content: start;
+}
+#sciWbSolverPane button {
+  text-align: start;
+  padding: 0.45em;
+}
+#sciWbStage [hidden],
+#sciLcd [hidden] {
+  display: none;
+}

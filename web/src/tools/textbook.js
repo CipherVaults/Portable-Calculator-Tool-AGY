@@ -33,16 +33,53 @@ export function textbookMatrix(rows) {
   );
 }
 
-export function textbookExpression(source) {
+export function textbookExpression(source, editable = false) {
   const raw = String(source || "0");
   if (raw.length > 2048) return bookText(raw);
   const normalized = raw.replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-");
-  const tokens = normalized.match(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[a-zA-Z_]+\d*|[^\s]/gu) || [];
+  const matches = Array.from(
+    normalized.matchAll(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[a-zA-Z_]+\d*|[^\s]/gu),
+  );
+  const tokens = matches.map((match) => match[0]);
   // Bound parser recursion and DOM growth even on pasted, unvalidated input.
   if (tokens.length > 256) return bookText(raw);
   let pos = 0;
+  function ranged(node, begin, end, rank) {
+    if (!editable) return node;
+    const result = el(
+      "span",
+      {
+        dataset: {
+          mathStart: String(matches[begin].index),
+          mathEnd: String(matches[end - 1].index + matches[end - 1][0].length),
+          mathRank: String(rank),
+        },
+      },
+      [node],
+    );
+    return result;
+  }
+  function lane(node, name, group, order, stripGroup = false) {
+    if (!editable) return node;
+    if (stripGroup && node.dataset.mathGroupBody === "true") node = node.firstChild.childNodes[1];
+    return el(
+      "span",
+      {
+        className: "book-lane",
+        dataset: {
+          mathSlot: name,
+          slotGroup: group,
+          slotOrder: String(order),
+          slotStart: node.dataset.mathStart,
+          slotEnd: node.dataset.mathEnd,
+        },
+      },
+      [node],
+    );
+  }
   function read(minPower = 0, depth = 0) {
     if (depth > 32 || pos >= tokens.length) throw new RangeError();
+    const begin = pos;
     const first = tokens[pos++];
     let left;
     if (first === "(") {
@@ -59,17 +96,19 @@ export function textbookExpression(source) {
         args.push(read(0, depth + 1));
       }
       if (tokens[pos++] !== ")") throw new RangeError();
-      left = call(first, args);
-    } else if (/^(?:[\d.a-zA-Z_]|π|θ|Σ)/u.test(first)) {
+      left = call(first, args, first + ":" + begin);
+    } else if (/^(?:[\d.a-zA-Z_]|π|θ|Σ|□)/u.test(first)) {
       left = bookText(first === "pi" ? "π" : first);
     } else {
       throw new RangeError();
     }
+    left = ranged(left, begin, pos, 100);
+    if (editable && first === "(") left.dataset.mathGroupBody = "true";
     while (pos < tokens.length) {
       const op = tokens[pos];
       if (op === "!" || op === "%") {
         pos++;
-        left = bookRow(left, op);
+        left = ranged(bookRow(left, op), begin, pos, 60);
         continue;
       }
       if (op === ")" || op === ",") break;
@@ -78,29 +117,80 @@ export function textbookExpression(source) {
       if (!implicit && power === undefined) throw new RangeError();
       const p = implicit ? 20 : power;
       if (p < minPower) break;
+      const group = op + ":" + pos;
       if (!implicit) pos++;
       const right = read(op === "^" ? p : p + 1, depth + 1);
-      if (op === "/") left = bookFraction(left, right);
-      else if (op === "^") left = bookRow(left, el("sup", {}, [right]));
+      if (op === "/")
+        left = bookFraction(
+          lane(left, "numerator", group, 0, true),
+          lane(right, "denominator", group, 1, true),
+        );
+      else if (op === "^")
+        left = bookRow(
+          lane(left, "base", group, 0),
+          el("sup", {}, [lane(right, "exponent", group, 1, true)]),
+        );
       else
-        left = bookRow(left, implicit ? "" : { "=": " = ", "*": " × ", "+": " + ", "-": " − " }[op], right);
+        left = bookRow(
+          left,
+          implicit ? "" : { "=": " = ", "*": " × ", "+": " + ", "-": " − " }[op],
+          right,
+        );
+      left = ranged(left, begin, pos, p);
     }
     return left;
   }
-  function call(name, args) {
+  function call(name, args, group) {
     if ((name === "sqrt" || name === "cbrt") && args.length === 1) {
-      return bookRow(name === "sqrt" ? "√" : "∛", el("span", { className: "book-radicand" }, args));
+      return bookRow(
+        name === "sqrt" ? "√" : "∛",
+        el("span", { className: "book-radicand" }, [lane(args[0], "radicand", group, 0)]),
+      );
     }
+    if (name === "log" && args.length === 2)
+      return bookRow(
+        "log",
+        el("sub", {}, [lane(args[1], "log-base", group, 1)]),
+        "(",
+        lane(args[0], "argument", group, 0),
+        ")",
+      );
+    if (name === "exp" && args.length === 1)
+      return bookRow("e", el("sup", {}, [lane(args[0], "exponent", group, 0)]));
     if (name === "derivative" && args.length === 2) {
-      return bookRow(bookFraction("d", "dx"), "(", args[0], ")", el("sub", {}, ["x=", args[1]]));
+      return bookRow(
+        bookFraction("d", "dx"),
+        "(",
+        lane(args[0], "argument", group, 0),
+        ")",
+        el("sub", {}, ["x=", lane(args[1], "at", group, 1)]),
+      );
     }
     if (name === "integral" && args.length === 3) {
-      return bookRow(bookBounds("∫", args[1], args[2]), args[0], " dx");
+      return bookRow(
+        bookBounds("∫", lane(args[1], "lower", group, 1), lane(args[2], "upper", group, 2)),
+        lane(args[0], "integrand", group, 0),
+        " dx",
+      );
     }
     if (name === "sum" && args.length === 3) {
-      return bookRow(bookBounds("Σ", bookRow("k=", args[1]), args[2]), args[0]);
+      return bookRow(
+        bookBounds(
+          "Σ",
+          bookRow("k=", lane(args[1], "lower", group, 1)),
+          lane(args[2], "upper", group, 2),
+        ),
+        lane(args[0], "summand", group, 0),
+      );
     }
-    return bookRow(name, "(", ...args.flatMap((arg, i) => (i ? [", ", arg] : [arg])), ")");
+    return bookRow(
+      name,
+      "(",
+      ...args.flatMap((arg, i) =>
+        i ? [", ", lane(arg, "argument", group, i)] : [lane(arg, "argument", group, i)],
+      ),
+      ")",
+    );
   }
   try {
     const node = read();
@@ -127,7 +217,13 @@ export function textbookDecimal(value, mode) {
     const power = Math.floor(exponent / 3) * 3;
     const point = exponent - power + 1;
     const mantissa = significant.padEnd(point, "0");
-    return sign + mantissa.slice(0, point) + (mantissa.length > point ? "." + mantissa.slice(point) : "") + " × 10^" + power;
+    return (
+      sign +
+      mantissa.slice(0, point) +
+      (mantissa.length > point ? "." + mantissa.slice(point) : "") +
+      " × 10^" +
+      power
+    );
   }
   const scientific =
     sign +
@@ -142,7 +238,8 @@ export function textbookDecimal(value, mode) {
   const fixed = padded.padEnd(point + 7, "0");
   let units = BigInt(fixed.slice(0, point + 6));
   const round = fixed.slice(point + 6);
-  if (round[0] > "5" || (round[0] === "5" && (/[1-9]/.test(round.slice(1)) || units % 2n !== 0n))) units++;
+  if (round[0] > "5" || (round[0] === "5" && (/[1-9]/.test(round.slice(1)) || units % 2n !== 0n)))
+    units++;
   const out = String(units).padStart(7, "0");
   return (units === 0n ? "" : sign) + out.slice(0, -6) + "." + out.slice(-6);
 }
@@ -152,7 +249,8 @@ export function textbookMixed(exact) {
   const fraction = /^(-?)(\d+)\/(\d+)$/.exec(exact || "");
   if (!fraction) return null;
   const [, sign, numerator, denominator] = fraction;
-  const n = BigInt(numerator), d = BigInt(denominator);
+  const n = BigInt(numerator),
+    d = BigInt(denominator);
   if (d === 0n || n < d) return exact;
   const rest = n % d;
   return sign + String(n / d) + (rest ? " " + rest + "/" + d : "");

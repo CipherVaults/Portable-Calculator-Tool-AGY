@@ -1150,7 +1150,34 @@ impl<'a> Compiler<'a> {
 
 /// Compiles a `y = f(x)` expression string into a bounded deterministic bytecode program.
 pub fn compile(expression: &str, angle_unit: AngleUnit) -> Result<CompiledProgram, GraphError> {
-    let tokens = tokenize(expression)?;
+    compile_bound(expression, angle_unit, &[])
+}
+
+/// Bind whole identifier tokens before compilation, preserving source spans and precedence.
+pub fn compile_bound(
+    expression: &str,
+    angle_unit: AngleUnit,
+    bindings: &[(&str, f64)],
+) -> Result<CompiledProgram, GraphError> {
+    let mut tokens = tokenize(expression)?;
+    for token in &mut tokens {
+        if let TokenKind::Ident(name) = &token.kind {
+            if let Some((_, value)) = bindings
+                .iter()
+                .find(|(id, _)| name.eq_ignore_ascii_case(id))
+            {
+                if !value.is_finite() {
+                    return Err(GraphError::new(
+                        "invalid_binding",
+                        None,
+                        "Bindings must be finite.",
+                        Some(token.span),
+                    ));
+                }
+                token.kind = TokenKind::Number(*value);
+            }
+        }
+    }
     if tokens.is_empty() {
         return Err(GraphError::new(
             "empty_expression",

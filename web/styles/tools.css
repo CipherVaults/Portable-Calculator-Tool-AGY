@@ -3004,3 +3004,9 @@ input[type="time"]::-webkit-date-and-time-value {
   color: var(--text-muted);
   white-space: pre;
 }
+.book-lane { cursor: text; }
+.book-lane.is-current {
+  outline: 1px solid var(--lcd-active-ink);
+  outline-offset: 1px;
+  background: var(--lcd-active-bg);
+}

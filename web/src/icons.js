@@ -3,7 +3,7 @@
  * All fills/strokes are driven by CSS classes bound to role tokens in web/styles/tokens.css.
  */
 
-const SVG_NS = ["http", "://www.w3.org/2000/svg"].join("");
+export const SVG_NS = ["http", "://www.w3.org/2000/svg"].join("");
 
 function svgEl(tag, attrs = {}, children = []) {
   const node = document.createElementNS(SVG_NS, tag);

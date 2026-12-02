@@ -250,7 +250,7 @@ pub struct TableResult {
     pub rows: Vec<TableRow>,
 }
 
-fn validate_functions_list(functions: &[FunctionSpec]) -> Result<(), GraphError> {
+pub(crate) fn validate_functions_list(functions: &[FunctionSpec]) -> Result<(), GraphError> {
     if functions.len() > MAX_FUNCTIONS {
         return Err(GraphError::new(
             "too_many_functions",
@@ -579,6 +579,13 @@ struct SampledGrid {
 /// detecting poles, asymptotes, step jumps, domain boundaries, roots, y-intercepts,
 /// and pair intersections.
 pub fn sample(req: &SampleRequest) -> Result<SampleResult, GraphError> {
+    sample_bound(req, &[])
+}
+
+pub(crate) fn sample_bound(
+    req: &SampleRequest,
+    bindings: &[(&str, f64)],
+) -> Result<SampleResult, GraphError> {
     validate_functions_list(&req.functions)?;
 
     if !req.x_min.is_finite() || !req.x_max.is_finite() || req.x_min >= req.x_max {
@@ -663,7 +670,7 @@ pub fn sample(req: &SampleRequest) -> Result<SampleResult, GraphError> {
             continue;
         }
 
-        let prog = match compile(trimmed, req.angle_unit) {
+        let prog = match crate::compiler::compile_bound(trimmed, req.angle_unit, bindings) {
             Ok(p) => p,
             Err(err) => {
                 curves.push(CurveSample {

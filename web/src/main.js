@@ -9,7 +9,7 @@
 
 import { engineCall, getEngineMeta, getEngineMode, initEngine } from "./engine.js";
 import { byId, copyToClipboard, downloadTextFile, el } from "./dom.js";
-import { focusWebMain, openWebMini, registerWebMini } from "./mini-windows.js";
+import { fitScientificMini, focusWebMain, openWebMini, registerWebMini } from "./mini-windows.js";
 import {
   LOCALE_META,
   applyI18nToDom,
@@ -60,7 +60,6 @@ import { initStandardTool } from "./tools/standard.js";
 import { initScientificTool } from "./tools/scientific.js";
 import { initProgrammerTool } from "./tools/programmer.js";
 import { initUnitsTool } from "./tools/units.js";
-import { initGraphingTool } from "./tools/graphing.js";
 import { initDateTool } from "./tools/date.js";
 import { initPercentTool } from "./tools/percent.js";
 import { initModals } from "./modals.js";
@@ -912,7 +911,13 @@ async function boot() {
     else if (entry.tool === "scientific") cardId = await scientificTool.restoreEntry(entry);
     else if (entry.tool === "programmer") cardId = await programmerTool.restoreEntry(entry);
     else if (entry.tool === "units") cardId = await unitsTool.restoreEntry(entry);
-    else if (entry.tool === "graphing") cardId = await graphingTool.restoreEntry(entry);
+    else if (entry.tool === "graphing") {
+      const input = entry.casioState?.inputs || entry.inputs || {};
+      const graphApp = ["polar","parametric"].includes(input.plotType) ? "projected" : "graph";
+      scientificTool.setMode(input.instrumentApp || graphApp);
+      await graphingTool.restoreEntry(entry);
+      cardId = "card-scientific";
+    }
     if (cardId) {
       setCardLineageIndicator(cardId, entry);
       const card = byId(cardId);
@@ -1868,8 +1873,8 @@ async function boot() {
 
   function persistMiniGeometry({ tool, width, height, historyOpen }) {
     if (!isMiniMode || isAutomatedMiniSession) return;
-    const w = width !== undefined && width !== null ? clampMiniDim(width, 290, 1600) : null;
-    const h = height !== undefined && height !== null ? clampMiniDim(height, 480, 1400) : null;
+    const w = width !== undefined && width !== null ? clampMiniDim(width, tool === "scientific" ? 208 : 290, 1600) : null;
+    const h = height !== undefined && height !== null ? clampMiniDim(height, tool === "scientific" ? 400 : 480, 1400) : null;
     let changed = false;
     if (tool === "standard") {
       if (w !== null) {
@@ -1919,25 +1924,43 @@ async function boot() {
 
   function requestMiniResize(payload) {
     const invoke = window.__TAURI__?.core?.invoke;
-    if (!isMiniMode || typeof invoke !== "function") return;
+    if (!isMiniMode) return;
     suppressMiniResizeUntil = Date.now() + 450;
-    invoke("window_resize_mini", payload).catch(() => {});
+    if (typeof invoke === "function") {
+      invoke("window_resize_mini", payload).catch(() => {});
+    } else if (window.opener) {
+      const desired = payload.mode === "scientific" ? fitScientificMini(payload.width, payload.height) : payload;
+      window.resizeBy(desired.width - window.innerWidth, desired.height - window.innerHeight);
+    }
   }
 
   if (isMiniMode) {
     window.addEventListener("resize", () => {
-      if (isAutomatedMiniSession || Date.now() < suppressMiniResizeUntil) return;
+      if (Date.now() < suppressMiniResizeUntil) return;
       if (miniResizePersistTimer) window.clearTimeout(miniResizePersistTimer);
-      miniResizePersistTimer = window.setTimeout(() => {
+      miniResizePersistTimer = window.setTimeout(async () => {
         miniResizePersistTimer = null;
-        if (isAutomatedMiniSession || Date.now() < suppressMiniResizeUntil) return;
+        if (Date.now() < suppressMiniResizeUntil) return;
         const w = Math.round(window.innerWidth);
         const h = Math.round(window.innerHeight);
-        if (w < 260 || h < 400) return;
+        if (w < 208 || h < 400) return;
         if (activeTool === "standard") {
           const histOpen = historyDock ? historyDock.isOpen() : w >= MINI_HIST_THRESHOLD;
           persistMiniGeometry({ tool: "standard", width: w, height: h, historyOpen: histOpen });
         } else if (activeTool === "scientific") {
+          // Native corner drags deliver many intermediate rectangles. Render
+          // the inscribed face throughout and normalize the settled client once.
+          const invoke = window.__TAURI__?.core?.invoke;
+          if (invoke && await invoke("window_is_maximized").catch(() => false)) return;
+          if (activeTool !== "scientific" || w !== window.innerWidth || h !== window.innerHeight) return;
+          if ((invoke || window.opener) && Math.abs(h - 36 - w * 786 / 368) > 1.5) {
+            if (invoke) await invoke("window_resize_mini", { mode: "scientific-drag", width: w, height: h }).catch(() => {});
+            else {
+              const desired = fitScientificMini(w, h, true);
+              window.resizeBy(desired.width - w, desired.height - h);
+            }
+            return;
+          }
           persistMiniGeometry({ tool: "scientific", width: w, height: h });
         }
       }, 300);
@@ -1972,8 +1995,8 @@ async function boot() {
   byId("miniTabScientificBtn")?.addEventListener("click", () => {
     setActiveTool("scientific", false);
     if (isMiniMode) {
-      const savedW = settings.miniSciWidth || readMiniLsInt(LS_MINI_SCI_W, 290, 1600);
-      const savedH = settings.miniSciHeight || readMiniLsInt(LS_MINI_SCI_H, 480, 1400);
+      const savedW = settings.miniSciWidth || readMiniLsInt(LS_MINI_SCI_W, 208, 1600);
+      const savedH = settings.miniSciHeight || readMiniLsInt(LS_MINI_SCI_H, 400, 1400);
       if (savedW && savedH) {
         requestMiniResize({ mode: "scientific", width: savedW, height: savedH });
       } else {
@@ -2081,7 +2104,7 @@ async function boot() {
     renderHistory();
     standardTool?.onLocaleChanged?.();
     scientificTool?.onLocaleChanged?.();
-    graphingTool?.onLocaleChanged?.();
+
     unitsTool?.onLocaleChanged?.();
     dateToolRef?.onSettingsChanged?.();
     if (specimenOpen) specimenView?.render();
@@ -2543,10 +2566,10 @@ async function boot() {
   });
 
   scientificTool = initScientificTool({
-    moveGraphCursor: (direction) => graphingTool?.moveCursor(direction),
+    getHistory: () => historyEntries,
     onSubmodeChanged: (mode) => {
       scientificMode = mode;
-      if (!isMiniMode || mode === "graph" || mode === "table") graphingTool?.onActivated();
+
       renderNavigation();
     },
     onOpenHistoryDock: () => historyDock?.openHistory(),
@@ -2612,13 +2635,7 @@ async function boot() {
     surface: isMiniMode ? "mini" : "main",
   });
 
-  graphingTool = initGraphingTool({
-    casioSettings: () => scientificTool.settings(),
-    restoreCasioMode: (mode, settings) => { scientificTool.applySettings(settings); scientificTool.setMode(mode); },
-    recordHistory,
-    scheduleAutoSave,
-    surface: isMiniMode ? "mini" : "main",
-  });
+  graphingTool = scientificTool.graph;
 
   // ---------------------------------------------------------------------
   // Find palette (Ctrl+K / Cmd+K): modes, sub-modes, cards, actions, History & Notes
@@ -2687,7 +2704,7 @@ async function boot() {
         run: () => {
           switchModeFromPalette("scientific");
           scientificTool.setMode(sub);
-          byId("sciSoft" + (i + 1))?.focus();
+          byId("sciHomeBtn")?.focus();
         },
       });
     });
@@ -2699,7 +2716,7 @@ async function boot() {
           switchModeFromPalette("scientific");
           scientificTool.setMode("graph");
           graphingTool.applyPresetById(preset.id);
-          byId("sciSoft2")?.focus();
+          byId("sciHomeBtn")?.focus();
         },
       });
     }

@@ -3,6 +3,20 @@ const MINI_WINDOW_LIMIT = 50;
 const MINI_SLOT_PREFIX = "pcalc-mini-";
 const miniChildren = new Map();
 
+// Client dimensions include the fixed 36-pixel Mini header.
+export function fitScientificMini(width, height, dragging = false) {
+  const rise = 786 / 368;
+  const chrome = 36;
+  const available = window.screen.availHeight || 1080;
+  const limit = Math.min(1400, Math.floor(dragging ? available : (window.screen.height || available) * .82), available);
+  const maxWidth = Math.max(1, Math.floor((limit - chrome + .499) / rise));
+  let requested = width || 336;
+  if (height && width && dragging) requested = (width + rise * (height - chrome)) / (1 + rise * rise);
+  else if (height) requested = Math.min(width || Infinity, Math.floor((height - chrome + .499) / rise));
+  const w = Math.min(maxWidth, Math.max(Math.min(maxWidth, 290), Math.round(requested)));
+  return { width: w, height: chrome + Math.round(w * rise) };
+}
+
 function readSavedMiniDim(key, min, max, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -76,12 +90,15 @@ export async function openWebMini({ newWindow, theme, lang, mode }) {
     const params = { mini: "1", slot, view: mode, theme, lang };
     if (histOpen) params.hist = "1";
     url.search = new URLSearchParams(params);
-    const width = isSci
-      ? readSavedMiniDim("pcalc:mini-sci-w", 290, 1600, 360)
-      : readSavedMiniDim("pcalc:mini-basic-w", 290, 1600, histOpen ? 659 : 384);
-    const height = isSci
-      ? readSavedMiniDim("pcalc:mini-sci-h", 480, 1400, 628)
-      : readSavedMiniDim("pcalc:mini-basic-h", 480, 1400, 595);
+    const { width, height } = isSci
+      ? fitScientificMini(
+        readSavedMiniDim("pcalc:mini-sci-w", 208, 1600, null),
+        readSavedMiniDim("pcalc:mini-sci-h", 400, 1400, null),
+      )
+      : {
+        width: readSavedMiniDim("pcalc:mini-basic-w", 290, 1600, histOpen ? 659 : 384),
+        height: readSavedMiniDim("pcalc:mini-basic-h", 480, 1400, 595),
+      };
     const size = "width=" + width + ",height=" + height;
     const popup = window.open(url.href, name, size + ",resizable=yes,scrollbars=yes");
     if (!popup) throw new Error("mini_unavailable");

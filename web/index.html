@@ -19,6 +19,8 @@
   <link rel="stylesheet" href="./styles/scientific.css">
   <link rel="stylesheet" href="./styles/instruments.css">
   <link rel="stylesheet" href="./styles/retro-win95.css">
+  <link rel="stylesheet" href="./styles/instrument-graph.css">
+  <link rel="stylesheet" href="./styles/lcd.css">
   <script type="module" src="./src/main.js"></script>
 </head>
 <body>
@@ -197,222 +199,36 @@
     <!-- SCIENTIFIC PRO HANDHELD INSTRUMENT (AGY-100 PRO · RETRO EXEMPT)     -->
     <!-- =================================================================== -->
     <section class="tool-view hidden" id="tool-scientific" role="tabpanel" aria-labelledby="tabScientificBtn">
+      <nav class="instrument-phone-nav">
+        <button id="sciPhoneWorkspaces" type="button" aria-expanded="false" aria-controls="mainToolTabs"><span aria-hidden="true">☰</span> <span data-i18n="lcd.workspaces">Workspaces</span></button>
+        <button id="sciPhoneZoom" type="button" aria-pressed="false" data-i18n-aria-label="modal.settings.textSize">⊕</button>
+        <strong data-i18n="tool.scientific">Scientific Pro</strong>
+      </nav>
+      <div class="instrument-zoom-bar"><button type="button" id="sciRestoreFace" aria-controls="card-scientific">⊖ 100%</button></div>
       <div class="sci-workbench-layout" id="sciWorkbenchLayout" data-wb-tab="graph">
-        <article class="calc-section sci-hw-scope sci-instrument-card" id="card-scientific" data-calc="scientific">
-          <div class="sci-chassis-header">
-            <div class="sci-brand-plate">
-              <span class="sci-brand-make">PORTABLE CALC</span>
-              <span class="sci-brand-model">AGY-100 PRO</span>
-            </div>
-            <div class="sci-chassis-actions">
-              <div class="mode-toggle sci-quick-finish" id="sciQuickFinishToggle" role="group" aria-label="Scientific hardware finish">
-                <button class="mode-btn active" type="button" data-sci-quick-finish="obsidian" aria-pressed="true" data-i18n="modal.settings.sciFinishObsidian">Obsidian</button>
-                <button class="mode-btn" type="button" data-sci-quick-finish="daylight" aria-pressed="false" data-i18n="modal.settings.sciFinishDaylight">Daylight</button>
-              </div>
-            </div>
-          </div>
-          <div class="calc-card-body">
-            <div class="calc-grid sci-single-col-grid">
-              <div class="left-panel">
-                <div class="sci-topbar">
-                  <div class="sci-topbar-left">
-                    <div class="mode-toggle" role="group" aria-label="Angle unit">
-                      <button class="mode-btn active" id="sciAngleDegBtn" type="button" data-sci-angle="deg" aria-pressed="true">DEG</button>
-                      <button class="mode-btn" id="sciAngleRadBtn" type="button" data-sci-angle="rad" aria-pressed="false">RAD</button>
-                      <button class="mode-btn" id="sciAngleGradBtn" type="button" data-sci-angle="grad" aria-pressed="false">GRAD</button>
-                    </div>
-                    <button class="mode-btn sci-second-btn" id="sciSecondBtn" type="button" aria-pressed="false" data-i18n="sci.secondMode">SHIFT</button>
-                  </div>
-                  <span class="sci-ans-badge num-ltr" id="sciAnsBadge">Ans = 0</span>
-                </div>
-                <div class="sci-expr-row">
+        <div class="instrument-slot">
+          <article class="calc-section sci-hw-scope" id="card-scientific" data-calc="scientific" dir="ltr">
+            <div class="instrument-glass" aria-hidden="true"></div>
+            <div class="instrument-brand" aria-hidden="true"><strong>PORTABLE CALC</strong><span>AGY-100 PRO</span></div>
+            <div class="instrument-lcd" id="sciLcd">
+              <div id="sciLcdStatus"></div>
+              <div id="sciLcdViewport">
+                <div id="sciWorksheet">
                   <label class="sr-only" for="sciExprInput" data-i18n="sci.exprLabel">Expression</label>
-                  <input class="sci-expr-input num-ltr" type="text" id="sciExprInput" autocomplete="off" spellcheck="false" data-i18n-placeholder="sci.exprPlaceholder" placeholder="Type expression...">
-                  <button class="sci-lcd-eval-btn" id="sciEvalBtn" type="button" title="Evaluate (Enter)" data-i18n="sci.evalBtn">↵</button>
-                </div>
-                <div class="calc-screen">
-                  <div class="calc-display-value num-ltr" id="sciDisplay" role="status" aria-live="polite">0</div>
-                  <div class="calc-screen-error hidden" id="sciError" role="alert"></div>
-                </div>
-                <div class="sci-var-popover hidden keypad-ltr" id="sciVarPopover" role="group" aria-label="Memory and handoff">
-                  <button class="sci-hw-key sci-hw-key-mem" id="sciMemMc" type="button" data-sci-action="mc" disabled>MC</button>
-                  <button class="sci-hw-key sci-hw-key-mem" id="sciMemMr" type="button" data-sci-action="mr" disabled>MR</button>
-                  <button class="sci-hw-key sci-hw-key-mem" id="sciMemMPlus" type="button" data-sci-action="m_plus">M+</button>
-                  <button class="sci-hw-key sci-hw-key-mem" id="sciMemMMinus" type="button" data-sci-action="m_minus">M−</button>
-                  <button class="sci-hw-key sci-hw-key-mem" id="sciMemMs" type="button" data-sci-action="ms">MS</button>
-                  <button class="sci-hw-key sci-hw-key-mem" id="sciCopyBtn" type="button" title="Copy result" data-i18n="action.copy">copy</button>
-                  <button class="sci-hw-key sci-hw-key-mem" id="sciToStdBtn" type="button" title="Send to Standard" data-i18n="sci.toStandard">→ Std</button>
-                  <button class="sci-hw-key sci-hw-key-mem" id="sciToPercentBtn" type="button" title="Send to Percentage" data-i18n="sci.toPercent">→ %</button>
-                </div>
-                <div class="sci-hw-keypad-wrap keypad-ltr">
-                  <!-- Row 1: 5 Modifier & System Capsules (ArtCraft 02A) -->
-                  <div class="sci-hw-mod-row" role="group" aria-label="Scientific modifiers and tools">
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">SHIFT</span></div>
-                      <button class="sci-hw-key sci-hw-key-shift" id="sciShiftMirrorBtn" type="button" aria-pressed="false" aria-label="Shift" title="Shift (secondary functions)"><span class="sci-key-ico" id="sciShiftKeyIcon" aria-hidden="true">⇧</span></button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-a">A-LOCK</span></div>
-                      <button class="sci-hw-key sci-hw-key-alpha" id="sciAlphaBtn" type="button" aria-pressed="false" title="Cycle Scientific / Calculus / Complex">ALPHA</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">VARIABLE</span></div>
-                      <button class="sci-hw-key sci-hw-key-fn" id="sciVarBtn" type="button" aria-expanded="false" title="Variables, Memory &amp; Handoff">←x</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">CATALOG</span></div>
-                      <button class="sci-hw-key sci-hw-key-fn" id="sciCatalogKey" type="button" title="Function Catalog" aria-label="Catalog"><span class="sci-key-ico" id="sciCatalogKeyIcon" aria-hidden="true">⊞</span></button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">TOOLS</span></div>
-                      <button class="sci-hw-key sci-hw-key-fn" id="sciToolsKey" type="button" title="Calculator Tools" aria-label="Tools"><span class="sci-key-ico" id="sciToolsKeyIcon" aria-hidden="true">•••</span></button>
-                    </div>
-                  </div>
-
-                  <!-- Rows 2–3: 6-Column Satin-Silver Scientific Capsules with Printed Dual Legends -->
-                  <div class="sci-hw-fn-grid" role="group" aria-label="Scientific functions">
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">→</span><span class="sci-leg-a">A</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-fn" type="button" data-sci-action="insert" data-sci-value="x" data-sci-alt-action="constant" data-sci-alt-value="ans" data-sci-primary-label="x,θ,T" data-sci-alt-label="Ans">x,θ,T</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">d/c</span><span class="sci-leg-a">B</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-fn" type="button" data-sci-action="insert" data-sci-value="/" data-sci-alt-action="func" data-sci-alt-value="mod" data-sci-primary-label="a/b" data-sci-alt-label="mod">a/b</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">ˣ√</span><span class="sci-leg-a">C</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-fn" type="button" data-sci-action="func" data-sci-value="sqrt" data-sci-alt-action="func" data-sci-alt-value="cbrt" data-sci-primary-label="√□" data-sci-alt-label="∛">√□</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">log□</span><span class="sci-leg-a">D</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-fn" type="button" data-sci-action="insert" data-sci-value="^" data-sci-alt-action="func" data-sci-alt-value="log2" data-sci-primary-label="x^□" data-sci-alt-label="log2">x^□</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">log</span><span class="sci-leg-a">E</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-fn" type="button" data-sci-action="postfix" data-sci-value="^2" data-sci-alt-action="func" data-sci-alt-value="log" data-sci-primary-label="x²" data-sci-alt-label="log">x²</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">ln</span><span class="sci-leg-a">F</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-fn" type="button" data-sci-action="func" data-sci-value="exp" data-sci-alt-action="func" data-sci-alt-value="ln" data-sci-primary-label="e^□" data-sci-alt-label="ln">e^□</button>
-                    </div>
-
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">abs</span><span class="sci-leg-a">G</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-fn" type="button" data-sci-action="insert" data-sci-value="," data-sci-alt-action="func" data-sci-alt-value="abs" data-sci-primary-label="," data-sci-alt-label="abs">,</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">sin⁻¹</span><span class="sci-leg-a">H</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-fn" type="button" data-sci-action="func" data-sci-value="sin" data-sci-alt-action="func" data-sci-alt-value="asin" data-sci-primary-label="sin" data-sci-alt-label="asin">sin</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">cos⁻¹</span><span class="sci-leg-a">I</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-fn" type="button" data-sci-action="func" data-sci-value="cos" data-sci-alt-action="func" data-sci-alt-value="acos" data-sci-primary-label="cos" data-sci-alt-label="acos">cos</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">tan⁻¹</span><span class="sci-leg-a">J</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-fn" type="button" data-sci-action="func" data-sci-value="tan" data-sci-alt-action="func" data-sci-alt-value="atan" data-sci-primary-label="tan" data-sci-alt-label="atan">tan</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">n!</span><span class="sci-leg-a">K</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-fn" type="button" data-sci-action="insert" data-sci-value="(" data-sci-alt-action="postfix" data-sci-alt-value="!" data-sci-primary-label="(" data-sci-alt-label="n!">(</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">%</span><span class="sci-leg-a">L</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-fn" type="button" data-sci-action="insert" data-sci-value=")" data-sci-alt-action="postfix" data-sci-alt-value="%" data-sci-primary-label=")" data-sci-alt-label="%">)</button>
-                    </div>
-                  </div>
-
-                  <!-- Rows 4–7: 5-Column Plump Convex 3D Satin-Silver Digit Capsules (ArtCraft 02A & Keycap Close-Up) -->
-                  <div class="sci-keypad sci-hw-digit-grid" role="group" aria-label="Scientific digits and operators">
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">π</span><span class="sci-leg-a">M</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-num" type="button" data-sci-action="insert" data-sci-value="7" data-sci-alt-action="constant" data-sci-alt-value="pi" data-sci-primary-label="7" data-sci-alt-label="π">7</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">e</span><span class="sci-leg-a">N</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-num" type="button" data-sci-action="insert" data-sci-value="8" data-sci-alt-action="constant" data-sci-alt-value="e" data-sci-primary-label="8" data-sci-alt-label="e">8</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">i</span><span class="sci-leg-a">O</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-num" type="button" data-sci-action="insert" data-sci-value="9" data-sci-alt-action="insert" data-sci-alt-value="i" data-sci-primary-label="9" data-sci-alt-label="i">9</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">INS</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-del" type="button" data-sci-action="backspace" data-sci-alt-action="clear_entry" data-sci-primary-label="⌫" data-sci-alt-label="CE" aria-label="Backspace">⌫</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends sci-key-legends-center"><span class="sci-off-pill">OFF</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-ac" type="button" data-sci-action="clear">AC</button>
-                    </div>
-
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">sinh</span><span class="sci-leg-a">P</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-num" type="button" data-sci-action="insert" data-sci-value="4" data-sci-alt-action="func" data-sci-alt-value="sinh" data-sci-primary-label="4" data-sci-alt-label="sinh">4</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">cosh</span><span class="sci-leg-a">Q</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-num" type="button" data-sci-action="insert" data-sci-value="5" data-sci-alt-action="func" data-sci-alt-value="cosh" data-sci-primary-label="5" data-sci-alt-label="cosh">5</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">tanh</span><span class="sci-leg-a">R</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-num" type="button" data-sci-action="insert" data-sci-value="6" data-sci-alt-action="func" data-sci-alt-value="tanh" data-sci-primary-label="6" data-sci-alt-label="tanh">6</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">nPr</span><span class="sci-leg-a">S</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-op" type="button" data-sci-action="insert" data-sci-value="*" data-sci-alt-action="insert" data-sci-alt-value="npr(" data-sci-primary-label="×" data-sci-alt-label="nPr">×</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">nCr</span><span class="sci-leg-a">T</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-op" type="button" data-sci-action="insert" data-sci-value="/" data-sci-alt-action="insert" data-sci-alt-value="ncr(" data-sci-primary-label="÷" data-sci-alt-label="nCr">÷</button>
-                    </div>
-
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">floor</span><span class="sci-leg-a">U</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-num" type="button" data-sci-action="insert" data-sci-value="1" data-sci-alt-action="func" data-sci-alt-value="floor" data-sci-primary-label="1" data-sci-alt-label="floor">1</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">ceil</span><span class="sci-leg-a">V</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-num" type="button" data-sci-action="insert" data-sci-value="2" data-sci-alt-action="func" data-sci-alt-value="ceil" data-sci-primary-label="2" data-sci-alt-label="ceil">2</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">1/x</span><span class="sci-leg-a">W</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-num" type="button" data-sci-action="insert" data-sci-value="3" data-sci-alt-action="func" data-sci-alt-value="inv" data-sci-primary-label="3" data-sci-alt-label="1/x">3</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">GCD</span><span class="sci-leg-a">X</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-op" type="button" data-sci-action="insert" data-sci-value="+" data-sci-alt-action="insert" data-sci-alt-value="gcd(" data-sci-primary-label="+" data-sci-alt-label="GCD">+</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">(-)</span><span class="sci-leg-a">Y</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-op" type="button" data-sci-action="insert" data-sci-value="-" data-sci-alt-action="negate" data-sci-primary-label="−" data-sci-alt-label="±">−</button>
-                    </div>
-
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">CLIP</span><span class="sci-leg-a">Z</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-num" type="button" data-sci-action="insert" data-sci-value="0">0</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">PASTE</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-num" type="button" data-sci-action="insert" data-sci-value=".">.</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">10^x</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-op sci-hw-key-exp" type="button" data-sci-action="insert" data-sci-value="*10^" data-sci-alt-action="func" data-sci-alt-value="pow10" data-sci-primary-label="×10ˣ" data-sci-alt-label="10^x">×10ˣ</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">S⇔D</span><span class="sci-leg-a">Ans</span></div>
-                      <button class="calc-key sci-hw-key sci-hw-key-op sci-hw-key-fmt" id="sciFormatKey" type="button" title="Cycle exact / mixed / decimal / ENG / SCI">FMT</button>
-                    </div>
-                    <div class="sci-key-cell">
-                      <div class="sci-key-legends"><span class="sci-leg-s">≈</span></div>
-                      <button class="calc-key calc-key-eq sci-hw-key sci-hw-key-exe" id="sciEqualsBtn" type="button" data-sci-action="equals" aria-label="Equals">EXE</button>
-                    </div>
-                  </div>
+                  <input class="num-ltr" type="text" id="sciExprInput" autocomplete="off" spellcheck="false" dir="ltr" data-i18n-placeholder="sci.exprPlaceholder">
+                  <button id="sciEvalBtn" type="button" data-i18n="sci.evalBtn">Evaluate</button>
+                  <div class="num-ltr" id="sciDisplay" role="status" aria-live="polite">0</div>
+                  <div class="hidden" id="sciError" role="alert"></div>
                 </div>
               </div>
+              <div id="sciLcdSoftbar"></div>
             </div>
-          </div>
-        </article>
+            <span class="instrument-imprint" aria-hidden="true">NATURAL DISPLAY · 34-DIGIT RUST CORE</span>
+            <div class="instrument-yoke" aria-hidden="true"></div>
+            <div class="instrument-rocker" aria-hidden="true"></div>
+            <div class="instrument-deck"></div>
+          </article>
+        </div>
 
         <!-- Vertical Splitter Grab Handle (ArtCraft 02A) -->
         <div class="workbench-splitter" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -420,16 +236,7 @@
         <!-- Synchronized Right Scientific Workbench (ArtCraft 02A: Archival White Graph + Side-by-Side Functions & Value Table) -->
         <section class="sci-right-workbench" id="sciRightWorkbench" aria-label="Scientific Pro Workbench">
           <div class="sci-wb-topbar">
-            <div class="sci-wb-tabs" role="tablist" aria-label="Scientific workbench panels">
-              <button class="sci-wb-tab active" id="sciWbTabGraph" type="button" role="tab" aria-selected="true" data-wb-choice="graph">Graph &amp; Table</button>
-              <button class="sci-wb-tab" id="sciWbTabHistory" type="button" role="tab" aria-selected="false" data-wb-choice="history">History &amp; Memory</button>
-              <button class="sci-wb-tab" id="sciWbTabSolver" type="button" role="tab" aria-selected="false" data-wb-choice="solver">Solver &amp; Tools</button>
-            </div>
-            <div class="sci-wb-actions">
-              <button class="sci-wb-action-pill sci-wb-action-gsolv" id="sciWbGSolvBtn" type="button" aria-expanded="false">G-Solv ▾</button>
-              <button class="sci-wb-action-pill" id="sciWbTraceBtn" type="button" aria-expanded="false">Trace</button>
-              <button class="sci-wb-action-pill" id="sciWbWindowBtn" type="button" aria-expanded="false">View Window ▾</button>
-            </div>
+            <div class="sci-wb-tabs" role="tablist" aria-label="Scientific workbench panels"></div>
           </div>
           <div class="sci-wb-stage" id="sciWbStage">
             <div class="sci-wb-pane" id="sciWbGraphPane"></div>
@@ -710,7 +517,7 @@
               </div>
             </div>
 
-            <!-- Collapsible G-Solv & Integral Tray (toggled by #sciWbGSolvBtn) -->
+            <!-- Collapsible G-Solv & Integral Tray -->
             <div class="graph-collapsible-tray hidden" id="graphSolveTray">
               <div class="graph-solve-bar">
                 <div class="graph-solve-actions" id="graphSolveBar" role="group" aria-label="G-Solv">
@@ -738,7 +545,7 @@
               <span class="graph-perf-chip num-ltr" id="graphPerfBadge">0 ms</span>
             </div>
 
-            <!-- Collapsible Trace & Detected Features Tray (toggled by #sciWbTraceBtn) -->
+            <!-- Collapsible Trace & Detected Features Tray -->
             <div class="graph-trace-bar hidden" id="graphTraceBar" role="status" aria-live="polite">
               <div class="graph-trace-head">
                 <span class="graph-trace-title" data-i18n="graph.traceTitle">Trace Cursor</span>
@@ -1895,7 +1702,7 @@
             <div class="about-box">
               <div class="about-box-title">HARDWARE &amp; TACTILE FEEL</div>
               <div class="settings-field">
-                <span class="settings-label" data-i18n="modal.settings.sciFinish">Scientific Pro hardware finish (in Retro mode)</span>
+                <span class="settings-label" data-i18n="modal.settings.sciFinish">Scientific Pro hardware finish</span>
                 <div class="mode-toggle" id="settingsSciFinishToggle" role="group" aria-label="Scientific Pro hardware finish">
                   <button class="mode-btn active" data-sci-finish-choice="obsidian" type="button" aria-pressed="true" data-i18n="modal.settings.sciFinishObsidian">Obsidian Dark</button>
                   <button class="mode-btn" data-sci-finish-choice="daylight" type="button" aria-pressed="false" data-i18n="modal.settings.sciFinishDaylight">Daylight Ivory</button>

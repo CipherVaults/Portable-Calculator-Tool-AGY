@@ -80,6 +80,11 @@ pub enum Op {
     CalcMatrix,
     CalcVector,
     CalcStats,
+    CalcSheet,
+    CalcRecurrence,
+    CalcInequality,
+    CalcScientificFormat,
+    CalcScientificDocument,
     // Programmer engine (3 ops)
     ProgPress,
     ProgEval,
@@ -91,6 +96,10 @@ pub enum Op {
     GraphSample,
     GraphTrace,
     GraphTable,
+    GraphSolve,
+    GraphDynamicFrame,
+    GraphConicAnalyze,
+    GraphProjectedTable,
     // Incremental & document store validators (6 ops)
     HistoryValidateEntry,
     HistoryValidateDoc,
@@ -104,7 +113,7 @@ pub enum Op {
 
 impl Op {
     /// Complete closed list of operations.
-    pub const ALL: [Op; 43] = [
+    pub const ALL: [Op; 52] = [
         Op::DateDaysBetween,
         Op::DateAddSubtract,
         Op::DateBusinessDays,
@@ -133,6 +142,11 @@ impl Op {
         Op::CalcMatrix,
         Op::CalcVector,
         Op::CalcStats,
+        Op::CalcSheet,
+        Op::CalcRecurrence,
+        Op::CalcInequality,
+        Op::CalcScientificFormat,
+        Op::CalcScientificDocument,
         Op::ProgPress,
         Op::ProgEval,
         Op::ProgToggleBit,
@@ -141,6 +155,10 @@ impl Op {
         Op::GraphSample,
         Op::GraphTrace,
         Op::GraphTable,
+        Op::GraphSolve,
+        Op::GraphDynamicFrame,
+        Op::GraphConicAnalyze,
+        Op::GraphProjectedTable,
         Op::HistoryValidateEntry,
         Op::HistoryValidateDoc,
         Op::SettingsValidate,
@@ -180,6 +198,11 @@ impl Op {
             Op::CalcMatrix => "calc.matrix",
             Op::CalcVector => "calc.vector",
             Op::CalcStats => "calc.stats",
+            Op::CalcSheet => "calc.sheet.recalculate",
+            Op::CalcRecurrence => "calc.recurrence.table",
+            Op::CalcInequality => "calc.inequality.solve",
+            Op::CalcScientificFormat => "calc.scientific.format",
+            Op::CalcScientificDocument => "calc.scientific.document",
             Op::CalcMemory => "calc.memory",
             Op::ProgPress => "prog.press",
             Op::ProgEval => "prog.eval",
@@ -189,6 +212,10 @@ impl Op {
             Op::GraphSample => "graph.sample",
             Op::GraphTrace => "graph.trace",
             Op::GraphTable => "graph.table",
+            Op::GraphSolve => "graph.solve",
+            Op::GraphDynamicFrame => "graph.dynamic.frame",
+            Op::GraphConicAnalyze => "graph.conic.analyze",
+            Op::GraphProjectedTable => "graph.projectedTable",
             Op::HistoryValidateEntry => "history.validate_entry",
             Op::HistoryValidateDoc => "history.validate_doc",
             Op::SettingsValidate => "settings.validate",
@@ -229,6 +256,11 @@ impl Op {
             "calc.matrix" => Some(Op::CalcMatrix),
             "calc.vector" => Some(Op::CalcVector),
             "calc.stats" => Some(Op::CalcStats),
+            "calc.sheet.recalculate" => Some(Op::CalcSheet),
+            "calc.recurrence.table" => Some(Op::CalcRecurrence),
+            "calc.inequality.solve" => Some(Op::CalcInequality),
+            "calc.scientific.format" => Some(Op::CalcScientificFormat),
+            "calc.scientific.document" => Some(Op::CalcScientificDocument),
             "calc.memory" => Some(Op::CalcMemory),
             "prog.press" => Some(Op::ProgPress),
             "prog.eval" => Some(Op::ProgEval),
@@ -238,6 +270,10 @@ impl Op {
             "graph.sample" => Some(Op::GraphSample),
             "graph.trace" => Some(Op::GraphTrace),
             "graph.table" => Some(Op::GraphTable),
+            "graph.solve" => Some(Op::GraphSolve),
+            "graph.dynamic.frame" => Some(Op::GraphDynamicFrame),
+            "graph.conic.analyze" => Some(Op::GraphConicAnalyze),
+            "graph.projectedTable" => Some(Op::GraphProjectedTable),
             "history.validate_entry" => Some(Op::HistoryValidateEntry),
             "history.validate_doc" => Some(Op::HistoryValidateDoc),
             "settings.validate" => Some(Op::SettingsValidate),
@@ -279,6 +315,11 @@ impl Op {
             | Op::CalcMatrix
             | Op::CalcVector
             | Op::CalcStats
+            | Op::CalcSheet
+            | Op::CalcRecurrence
+            | Op::CalcInequality
+            | Op::CalcScientificFormat
+            | Op::CalcScientificDocument
             | Op::CalcMemory
             | Op::ProgPress
             | Op::ProgEval
@@ -288,6 +329,10 @@ impl Op {
             | Op::GraphSample
             | Op::GraphTrace
             | Op::GraphTable
+            | Op::GraphSolve
+            | Op::GraphDynamicFrame
+            | Op::GraphConicAnalyze
+            | Op::GraphProjectedTable
             | Op::HistoryValidateEntry
             | Op::MetaVersions => CAP_ENGINE,
             Op::SettingsValidate | Op::StateValidate | Op::CountdownsValidate => CAP_STORE,
@@ -514,6 +559,11 @@ fn dispatch(op: Op, req: &str) -> String {
         Op::CalcMatrix => scientific::apply(req, calc_core::algebra::matrix),
         Op::CalcVector => scientific::apply(req, calc_core::algebra::vector),
         Op::CalcStats => scientific::apply(req, graph_core::numerical::stats),
+        Op::CalcSheet => scientific::apply(req, calc_core::sheet::recalculate),
+        Op::CalcRecurrence => scientific::apply(req, calc_core::recurrence::table),
+        Op::CalcInequality => scientific::apply(req, scientific::inequality),
+        Op::CalcScientificFormat => scientific::apply(req, calc_core::format::format),
+        Op::CalcScientificDocument => scientific::apply(req, calc_core::format::document),
         Op::CalcMemory => calc::call_memory(req),
         Op::ProgPress => prog::call_press(req),
         Op::ProgEval => prog::call_eval(req),
@@ -523,6 +573,10 @@ fn dispatch(op: Op, req: &str) -> String {
         Op::GraphSample => graph::call_sample(req),
         Op::GraphTrace => graph::call_trace(req),
         Op::GraphTable => graph::call_table(req),
+        Op::GraphSolve => scientific::apply(req, graph_core::instrument::solve),
+        Op::GraphDynamicFrame => scientific::apply(req, graph_core::instrument::dynamic_frame),
+        Op::GraphConicAnalyze => scientific::apply(req, graph_core::conic::analyze),
+        Op::GraphProjectedTable => scientific::apply(req, graph_core::instrument::projected_table),
         Op::HistoryValidateEntry => store::call_validate_history_entry(req),
         Op::HistoryValidateDoc => store::call_validate_doc(Doc::History, req),
         Op::SettingsValidate => store::call_validate_doc(Doc::Settings, req),
@@ -621,6 +675,10 @@ mod tests {
             ("graph.sample", CAP_ENGINE),
             ("graph.trace", CAP_ENGINE),
             ("graph.table", CAP_ENGINE),
+            ("graph.solve", CAP_ENGINE),
+            ("graph.dynamic.frame", CAP_ENGINE),
+            ("graph.conic.analyze", CAP_ENGINE),
+            ("graph.projectedTable", CAP_ENGINE),
             ("meta.versions", CAP_ENGINE),
             ("history.validate_entry", CAP_ENGINE),
             ("settings.validate", CAP_STORE),
