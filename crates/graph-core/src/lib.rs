@@ -13,6 +13,7 @@
 pub mod compiler;
 pub mod conic;
 pub mod explore;
+pub mod geometry;
 pub mod instrument;
 pub mod numerical;
 pub mod sampler;

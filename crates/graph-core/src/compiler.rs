@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 mod levels;
 mod quadratic;
+mod tangent;
 
 use serde::{Deserialize, Serialize};
 

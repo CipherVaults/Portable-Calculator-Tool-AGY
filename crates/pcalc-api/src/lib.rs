@@ -97,6 +97,8 @@ pub enum Op {
     Graph3dSlice,
     Graph3dRelate,
     GraphExplore,
+    GeometryScene,
+    GeometryAnimate,
     CalcRecurrence,
     CalcInequality,
     CalcScientificFormat,
@@ -130,7 +132,7 @@ pub enum Op {
 
 impl Op {
     /// Complete closed list of operations.
-    pub const ALL: [Op; 66] = [
+    pub const ALL: [Op; 68] = [
         Op::DateDaysBetween,
         Op::DateAddSubtract,
         Op::DateBusinessDays,
@@ -173,6 +175,8 @@ impl Op {
         Op::Graph3dSlice,
         Op::Graph3dRelate,
         Op::GraphExplore,
+        Op::GeometryScene,
+        Op::GeometryAnimate,
         Op::CalcRecurrence,
         Op::CalcInequality,
         Op::CalcScientificFormat,
@@ -243,6 +247,8 @@ impl Op {
             Op::Graph3dSlice => "graph3d.slice",
             Op::Graph3dRelate => "graph3d.relate",
             Op::GraphExplore => "graph.explore",
+            Op::GeometryScene => "geometry.scene",
+            Op::GeometryAnimate => "geometry.animate",
             Op::CalcRecurrence => "calc.recurrence.table",
             Op::CalcInequality => "calc.inequality.solve",
             Op::CalcScientificFormat => "calc.scientific.format",
@@ -315,6 +321,8 @@ impl Op {
             "graph3d.slice" => Some(Op::Graph3dSlice),
             "graph3d.relate" => Some(Op::Graph3dRelate),
             "graph.explore" => Some(Op::GraphExplore),
+            "geometry.scene" => Some(Op::GeometryScene),
+            "geometry.animate" => Some(Op::GeometryAnimate),
             "calc.recurrence.table" => Some(Op::CalcRecurrence),
             "calc.inequality.solve" => Some(Op::CalcInequality),
             "calc.scientific.format" => Some(Op::CalcScientificFormat),
@@ -384,6 +392,8 @@ impl Op {
             | Op::Graph3dSlice
             | Op::Graph3dRelate
             | Op::GraphExplore
+            | Op::GeometryScene
+            | Op::GeometryAnimate
             | Op::CalcRecurrence
             | Op::CalcInequality
             | Op::CalcScientificFormat
@@ -646,6 +656,8 @@ fn dispatch(op: Op, req: &str) -> String {
         Op::Graph3dSlice => scientific::apply(req, graph_core::spatial::slice),
         Op::Graph3dRelate => scientific::apply(req, graph_core::spatial::relate),
         Op::GraphExplore => scientific::apply(req, graph_core::explore::run),
+        Op::GeometryScene => scientific::apply(req, graph_core::geometry::scene),
+        Op::GeometryAnimate => scientific::apply(req, graph_core::geometry::animate),
         Op::CalcRecurrence => scientific::apply(req, calc_core::recurrence::table),
         Op::CalcInequality => scientific::apply(req, scientific::inequality),
         Op::CalcScientificFormat => scientific::apply(req, calc_core::format::format),
@@ -763,6 +775,8 @@ mod tests {
             ("prog.toggle_bit", CAP_ENGINE),
             ("units.catalog", CAP_ENGINE),
             ("units.convert", CAP_ENGINE),
+            ("geometry.scene", CAP_ENGINE),
+            ("geometry.animate", CAP_ENGINE),
             ("graph3d.scene", CAP_ENGINE),
             ("graph3d.trace", CAP_ENGINE),
             ("graph3d.slice", CAP_ENGINE),
