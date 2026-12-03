@@ -1085,6 +1085,10 @@ async function main() {
 
   // 3. Cap and cap+1 edges for every op class
   const capCases = [
+    ["stats.lists", 8 * 1024 * 1024],
+    ["stats.chart", 256 * 1024],
+    ["stats.regression", 256 * 1024],
+    ["stats.inference", 256 * 1024],
     ["date.days_between", 64 * 1024],
     ["percent.change", 64 * 1024],
     ["calc.standard.press", 64 * 1024],

@@ -1,0 +1,542 @@
+//! Parametric tests, confidence intervals and shaded continuous null distributions.
+use super::distribution::{evaluate, Family, Probability, Query};
+use super::{domain, finite, Result, SumAccumulator};
+use serde::{Deserialize, Serialize};
+
+mod anova;
+mod categorical;
+
+const MAX_N: u32 = 100_000;
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Kind {
+    Z1,
+    Z2,
+    PropZ1,
+    PropZ2,
+    T1,
+    T2,
+    RegT,
+    ChiGof,
+    ChiInd,
+    F2,
+    Anova1,
+    Anova2,
+}
+
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Alternative {
+    Less,
+    Greater,
+    #[default]
+    TwoSided,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum Sample {
+    List {
+        values: Vec<f64>,
+        freq: Option<Vec<u32>>,
+    },
+    Summary {
+        n: u32,
+        mean: Option<f64>,
+        sd: Option<f64>,
+    },
+    Count {
+        n: u32,
+        successes: u32,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Request {
+    kind: Kind,
+    #[serde(default)]
+    interval: bool,
+    level: Option<f64>,
+    #[serde(default)]
+    alternative: Alternative,
+    null: Option<f64>,
+    sample: Option<Sample>,
+    sample2: Option<Sample>,
+    sigma: Option<f64>,
+    sigma2: Option<f64>,
+    #[serde(default)]
+    pooled: bool,
+    x: Option<Vec<f64>>,
+    y: Option<Vec<f64>>,
+    freq: Option<Vec<u32>>,
+    observed: Option<Vec<f64>>,
+    expected: Option<Vec<f64>>,
+    df: Option<u32>,
+    table: Option<Vec<Vec<f64>>>,
+    factor_a: Option<Vec<f64>>,
+    factor_b: Option<Vec<f64>>,
+    values: Option<Vec<f64>>,
+}
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Output {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    statistic: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    p: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    df: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    df2: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    estimate: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lower: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    upper: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    critical: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    se: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pooled_sd: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    regression: Option<Regression>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    rows: Vec<anova::Row>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    contributions: Vec<f64>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    expected: Vec<Vec<f64>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    interaction: Option<anova::Interaction>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    plot: Option<Plot>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    samples: Vec<Summary>,
+}
+
+#[derive(Serialize)]
+struct Plot {
+    points: Vec<[f64; 2]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    left: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    right: Option<f64>,
+}
+
+#[derive(Serialize)]
+struct Regression {
+    a: f64,
+    b: f64,
+    r: f64,
+    r2: f64,
+    residual_sd: f64,
+}
+
+#[derive(Clone, Copy, Serialize)]
+struct Summary {
+    n: u32,
+    mean: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sd: Option<f64>,
+}
+
+fn normal() -> Family {
+    Family::Normal {
+        mean: 0.0,
+        sigma: 1.0,
+    }
+}
+
+fn probability(family: Family, query: Query) -> Result<f64> {
+    match evaluate(family, query)? {
+        Probability::Finite { value } => Ok(value),
+        Probability::Infinite { .. } => Err(domain("A finite distribution result is required.")),
+    }
+}
+
+fn quantile(family: Family, p: f64) -> Result<f64> {
+    probability(family, Query::Inverse { p })
+}
+
+fn required<T>(x: Option<T>) -> Result<T> {
+    x.ok_or_else(|| domain("A required input is missing."))
+}
+
+fn positive(x: f64) -> Result<f64> {
+    if x > 0.0 && x.is_finite() {
+        Ok(x)
+    } else {
+        Err(domain("A positive finite scale is required."))
+    }
+}
+
+fn sum(terms: impl Iterator<Item = f64>) -> Result<f64> {
+    let mut accumulator = SumAccumulator::default();
+    for term in terms {
+        accumulator.add(term);
+    }
+    finite(accumulator.value())
+}
+
+fn frequencies(len: usize, freq: Option<&[u32]>) -> Result<(u32, Vec<u32>)> {
+    if len == 0 || len > MAX_N as usize || freq.is_some_and(|f| f.len() != len) {
+        return Err(domain(
+            "Supply a nonempty list and one frequency per value.",
+        ));
+    }
+    let weights = freq.map_or_else(|| vec![1; len], |f| f.to_vec());
+    let n = weights
+        .iter()
+        .try_fold(0u32, |n, &w| n.checked_add(w))
+        .filter(|&n| (1..=MAX_N).contains(&n));
+    Ok((
+        n.ok_or_else(|| domain("The sample count must be between 1 and 100000."))?,
+        weights,
+    ))
+}
+
+fn weighted_mean(values: &[f64], weights: &[u32], n: u32) -> Result<f64> {
+    let origin = values
+        .iter()
+        .zip(weights)
+        .find(|(_, w)| **w != 0)
+        .map_or(0.0, |(&v, _)| v);
+    let offset = sum(values
+        .iter()
+        .zip(weights)
+        .filter(|(_, w)| **w != 0)
+        .map(|(&v, &w)| (v - origin) * f64::from(w)))?;
+    finite(origin + offset / f64::from(n))
+}
+
+fn summary(sample: Option<&Sample>, proportion: bool, variance_only: bool) -> Result<Summary> {
+    let result = match required(sample)? {
+        Sample::List { values, freq } => {
+            let (n, weights) = frequencies(values.len(), freq.as_deref())?;
+            if proportion && values.iter().any(|&v| v != 0.0 && v != 1.0) {
+                return Err(domain(
+                    "A proportion list must contain only zeros and ones.",
+                ));
+            }
+            let mean = weighted_mean(values, &weights, n)?;
+            let sd = if n > 1 && !proportion {
+                let ss = sum(values
+                    .iter()
+                    .zip(&weights)
+                    .filter(|(_, w)| **w != 0)
+                    .map(|(&v, &w)| (v - mean) * (v - mean) * f64::from(w)))?;
+                Some(libm::sqrt(ss / f64::from(n - 1)))
+            } else {
+                None
+            };
+            Summary { n, mean, sd }
+        }
+        Sample::Count { n, successes } if proportion && successes <= n => Summary {
+            n: *n,
+            mean: f64::from(*successes) / f64::from(*n),
+            sd: None,
+        },
+        Sample::Summary { n, mean, sd } if !proportion => {
+            if sd.is_some_and(|s| !s.is_finite() || s < 0.0) {
+                return Err(domain("The sample deviation must be nonnegative."));
+            }
+            Summary {
+                n: *n,
+                mean: if variance_only {
+                    mean.unwrap_or(0.0)
+                } else {
+                    required(*mean)?
+                },
+                sd: *sd,
+            }
+        }
+        _ => return Err(domain("Choose a compatible list or sample summary.")),
+    };
+    if !(1..=MAX_N).contains(&result.n) {
+        return Err(domain("The sample count must be between 1 and 100000."));
+    }
+    Ok(result)
+}
+
+fn variance(s: Summary) -> Result<f64> {
+    if s.n < 2 {
+        return Err(domain(
+            "A sample variance requires at least two observations.",
+        ));
+    }
+    let sd = required(s.sd)?;
+    finite(sd * sd)
+}
+
+impl Plot {
+    fn new(family: Family, left: Option<f64>, right: Option<f64>) -> Result<Self> {
+        // Trim the infinite support and avoid sampling singular densities exactly at zero.
+        let signed = matches!(family, Family::Normal { .. } | Family::StudentT { .. });
+        let lo = quantile(family, 0.001)?;
+        let hi = quantile(family, 0.999)?;
+        let span = hi - lo;
+        let mut xs: Vec<_> = (0..=64).map(|i| lo + span * f64::from(i) / 64.0).collect();
+        for cutoff in left.into_iter().chain(right) {
+            // Keep the peak at full resolution when an observed tail lies far outside
+            // the central quantiles. Include points on both sides of its boundary.
+            let edge = cutoff.clamp(lo, hi);
+            for j in 1..=8 {
+                let t = f64::from(j) / 8.0;
+                xs.push((1.0 - t) * edge + t * cutoff);
+            }
+            let padding = (span * 0.03).max(cutoff.abs() * 0.01);
+            xs.extend([cutoff - padding, cutoff + padding]);
+        }
+        xs.retain(|&x| x.is_finite() && (signed || x > 0.0));
+        xs.sort_by(f64::total_cmp);
+        xs.dedup();
+        let points = xs
+            .into_iter()
+            .map(|x| Ok([x, probability(family, Query::Density { x })?]))
+            .collect::<Result<_>>()?;
+        Ok(Self {
+            points,
+            left,
+            right,
+        })
+    }
+}
+
+fn test(out: &mut Output, family: Family, alternative: Alternative, statistic: f64) -> Result<()> {
+    let x = finite(statistic)?;
+    let left = probability(family, Query::Cdf { x })?;
+    let right = probability(family, Query::Survival { x })?;
+    let (p, low, high) = match alternative {
+        Alternative::Less => (left, Some(x), None),
+        Alternative::Greater => (right, None, Some(x)),
+        Alternative::TwoSided => {
+            let tail = left.min(right);
+            let (lo, hi) = if let Family::F { df1, df2 } = family {
+                // Q_F(p; a,b) = 1 / Q_F(1-p; b,a); avoid subtracting a small tail from one.
+                if tail == 0.0 {
+                    (
+                        if left == 0.0 { Some(x) } else { None },
+                        if right == 0.0 { Some(x) } else { None },
+                    )
+                } else if left < right {
+                    (
+                        Some(x),
+                        Some(finite(
+                            1.0 / quantile(Family::F { df1: df2, df2: df1 }, tail)?,
+                        )?),
+                    )
+                } else {
+                    (Some(quantile(family, tail)?), Some(x))
+                }
+            } else {
+                (Some(-x.abs()), Some(x.abs()))
+            };
+            ((2.0 * tail).min(1.0), lo, hi)
+        }
+    };
+    out.statistic = Some(x);
+    out.p = Some(p);
+    out.plot = Some(Plot::new(family, low, high)?);
+    Ok(())
+}
+
+fn estimate(
+    req: &Request,
+    out: &mut Output,
+    family: Family,
+    point: f64,
+    se: f64,
+    null: f64,
+) -> Result<()> {
+    out.estimate = Some(finite(point)?);
+    out.se = Some(finite(se)?);
+    if req.interval {
+        let level = req.level.unwrap_or(0.95);
+        if !(0.0 < level && level < 1.0) {
+            return Err(domain("Confidence must lie strictly between zero and one."));
+        }
+        let critical = -quantile(family, (1.0 - level) / 2.0)?;
+        out.critical = Some(critical);
+        out.lower = Some(finite(point - critical * se)?);
+        out.upper = Some(finite(point + critical * se)?);
+        out.plot = Some(Plot::new(family, Some(-critical), Some(critical))?);
+        Ok(())
+    } else {
+        test(out, family, req.alternative, (point - null) / positive(se)?)
+    }
+}
+
+fn means(req: &Request, out: &mut Output) -> Result<()> {
+    use Kind::*;
+    let first = summary(req.sample.as_ref(), false, false)?;
+    out.samples.push(first);
+    let two = matches!(req.kind, Z2 | T2);
+    let second = if two {
+        let s = summary(req.sample2.as_ref(), false, false)?;
+        out.samples.push(s);
+        Some(s)
+    } else {
+        None
+    };
+    let n = f64::from(first.n);
+    let null = req.null.unwrap_or(0.0);
+    let (var, df) = match req.kind {
+        Z1 | Z2 => {
+            let term = |sigma: Option<f64>, n: u32| -> Result<f64> {
+                let s = positive(required(sigma)?)?;
+                finite(s * s / f64::from(n))
+            };
+            (
+                term(req.sigma, first.n)?
+                    + if let Some(s) = second {
+                        term(req.sigma2, s.n)?
+                    } else {
+                        0.0
+                    },
+                None,
+            )
+        }
+        _ => {
+            let v = variance(first)?;
+            if let Some(s) = second {
+                let m = f64::from(s.n);
+                let u = variance(s)?;
+                if req.pooled {
+                    let df = n + m - 2.0;
+                    let pooled = ((n - 1.0) * v + (m - 1.0) * u) / df;
+                    out.pooled_sd = Some(libm::sqrt(pooled));
+                    (pooled * (1.0 / n + 1.0 / m), Some(df))
+                } else {
+                    let (a, b) = (v / n, u / m);
+                    let total = positive(a + b)?;
+                    let df = 1.0
+                        / ((a / total) * (a / total) / (n - 1.0)
+                            + (b / total) * (b / total) / (m - 1.0));
+                    (total, Some(df))
+                }
+            } else {
+                (v / n, Some(n - 1.0))
+            }
+        }
+    };
+    out.df = df;
+    estimate(
+        req,
+        out,
+        df.map_or_else(normal, |df| Family::StudentT { df }),
+        first.mean - second.map_or(0.0, |s| s.mean),
+        libm::sqrt(var),
+        null,
+    )
+}
+
+fn proportions(req: &Request, out: &mut Output) -> Result<()> {
+    let first = summary(req.sample.as_ref(), true, false)?;
+    out.samples.push(first);
+    let p = first.mean;
+    let n = f64::from(first.n);
+    let (point, var, null) = if matches!(req.kind, Kind::PropZ2) {
+        let second = summary(req.sample2.as_ref(), true, false)?;
+        out.samples.push(second);
+        if req.null.is_some_and(|v| v != 0.0) {
+            return Err(domain(
+                "Two-proportion testing uses equality under the null.",
+            ));
+        }
+        let q = second.mean;
+        let m = f64::from(second.n);
+        let pooled = (p * n + q * m) / (n + m);
+        (
+            p - q,
+            if req.interval {
+                p * (1.0 - p) / n + q * (1.0 - q) / m
+            } else {
+                pooled * (1.0 - pooled) * (1.0 / n + 1.0 / m)
+            },
+            0.0,
+        )
+    } else {
+        let null = req.null.unwrap_or(0.5);
+        if !req.interval && !(0.0 < null && null < 1.0) {
+            return Err(domain(
+                "The null proportion must be strictly between zero and one.",
+            ));
+        }
+        let scale = if req.interval { p } else { null };
+        (p, scale * (1.0 - scale) / n, null)
+    };
+    estimate(req, out, normal(), point, libm::sqrt(var), null)
+}
+
+fn regression(req: &Request, out: &mut Output) -> Result<()> {
+    let x = required(req.x.as_deref())?;
+    let y = required(req.y.as_deref())?;
+    let (n, weights) = frequencies(x.len(), req.freq.as_deref())?;
+    if n <= 2 || x.len() != y.len() {
+        return Err(domain("Use paired observations with at least three cases."));
+    }
+    let mx = weighted_mean(x, &weights, n)?;
+    let my = weighted_mean(y, &weights, n)?;
+    let weighted_sum = |f: &dyn Fn(f64, f64) -> f64| {
+        sum(x
+            .iter()
+            .zip(y)
+            .zip(&weights)
+            .filter(|(_, w)| **w != 0)
+            .map(|((&xi, &yi), &w)| f(xi - mx, yi - my) * f64::from(w)))
+    };
+    let xx = positive(weighted_sum(&|a, _| a * a)?)?;
+    let yy = positive(weighted_sum(&|_, b| b * b)?)?;
+    let xy = weighted_sum(&|a, b| a * b)?;
+    let slope = xy / xx;
+    let df = f64::from(n - 2);
+    let residual_sd = libm::sqrt(weighted_sum(&|a, b| (b - slope * a) * (b - slope * a))? / df);
+    let r = (xy / libm::sqrt(xx) / libm::sqrt(yy)).clamp(-1.0, 1.0);
+    out.regression = Some(Regression {
+        a: finite(my - slope * mx)?,
+        b: finite(slope)?,
+        r,
+        r2: r * r,
+        residual_sd,
+    });
+    out.df = Some(df);
+    estimate(
+        req,
+        out,
+        Family::StudentT { df },
+        slope,
+        residual_sd / libm::sqrt(xx),
+        req.null.unwrap_or(0.0),
+    )
+}
+
+pub fn run(req: Request) -> Result<Output> {
+    use Kind::*;
+    if req.interval && !matches!(req.kind, Z1 | Z2 | T1 | T2 | PropZ1 | PropZ2) {
+        return Err(domain("Choose a mean or proportion interval."));
+    }
+    let mut out = Output::default();
+    match req.kind {
+        Z1 | Z2 | T1 | T2 => means(&req, &mut out)?,
+        PropZ1 | PropZ2 => proportions(&req, &mut out)?,
+        RegT => regression(&req, &mut out)?,
+        ChiGof | ChiInd => categorical::run(&req, &mut out)?,
+        F2 => {
+            let a = summary(req.sample.as_ref(), false, true)?;
+            let b = summary(req.sample2.as_ref(), false, true)?;
+            let ratio = variance(a)? / positive(variance(b)?)?;
+            let (df1, df2) = (f64::from(a.n - 1), f64::from(b.n - 1));
+            out.samples = vec![a, b];
+            out.df = Some(df1);
+            out.df2 = Some(df2);
+            test(&mut out, Family::F { df1, df2 }, req.alternative, ratio)?;
+        }
+        Anova1 | Anova2 => anova::run(&req, &mut out)?,
+    }
+    Ok(out)
+}

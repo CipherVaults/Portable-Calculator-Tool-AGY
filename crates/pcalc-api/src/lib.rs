@@ -13,11 +13,12 @@ pub mod graph;
 pub mod percent;
 pub mod prog;
 mod scientific;
+mod stat_lists;
 pub mod store;
 pub mod units;
+mod wire_input;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Deserializer;
 
 use crate::store::Doc;
 
@@ -83,6 +84,10 @@ pub enum Op {
     CalcMatrix,
     CalcVector,
     CalcStats,
+    StatsLists,
+    StatsRegression,
+    StatsChart,
+    StatsInference,
     DatabaseLookup,
     CalcSheet,
     CalcWorksheet,
@@ -125,7 +130,7 @@ pub enum Op {
 
 impl Op {
     /// Complete closed list of operations.
-    pub const ALL: [Op; 62] = [
+    pub const ALL: [Op; 66] = [
         Op::DateDaysBetween,
         Op::DateAddSubtract,
         Op::DateBusinessDays,
@@ -155,6 +160,10 @@ impl Op {
         Op::CalcMatrix,
         Op::CalcVector,
         Op::CalcStats,
+        Op::StatsLists,
+        Op::StatsRegression,
+        Op::StatsChart,
+        Op::StatsInference,
         Op::DatabaseLookup,
         Op::CalcSheet,
         Op::CalcWorksheet,
@@ -221,6 +230,10 @@ impl Op {
             Op::CalcMatrix => "calc.matrix",
             Op::CalcVector => "calc.vector",
             Op::CalcStats => "calc.stats",
+            Op::StatsLists => "stats.lists",
+            Op::StatsRegression => "stats.regression",
+            Op::StatsChart => "stats.chart",
+            Op::StatsInference => "stats.inference",
             Op::DatabaseLookup => "database.lookup",
             Op::CalcSheet => "calc.sheet.recalculate",
             Op::CalcWorksheet => "calc.worksheet",
@@ -289,6 +302,10 @@ impl Op {
             "calc.matrix" => Some(Op::CalcMatrix),
             "calc.vector" => Some(Op::CalcVector),
             "calc.stats" => Some(Op::CalcStats),
+            "stats.lists" => Some(Op::StatsLists),
+            "stats.regression" => Some(Op::StatsRegression),
+            "stats.chart" => Some(Op::StatsChart),
+            "stats.inference" => Some(Op::StatsInference),
             "database.lookup" => Some(Op::DatabaseLookup),
             "calc.sheet.recalculate" => Some(Op::CalcSheet),
             "calc.worksheet" => Some(Op::CalcWorksheet),
@@ -390,6 +407,8 @@ impl Op {
             Op::SettingsValidate | Op::StateValidate | Op::CountdownsValidate => CAP_STORE,
             Op::HistoryValidateDoc => CAP_HISTORY,
             Op::NotesValidate => CAP_NOTES,
+            Op::StatsLists => CAP_IMPORT,
+            Op::StatsRegression | Op::StatsChart | Op::StatsInference => CAP_STORE,
         }
     }
 
@@ -498,7 +517,7 @@ pub(crate) fn serialize_err(error: &ApiError) -> String {
 
 /// Parse a strict JSON payload (rejecting trailing bytes) without panicking.
 pub(crate) fn parse_strict_json<T: for<'de> Deserialize<'de>>(req: &str) -> Result<T, ApiError> {
-    let mut de = Deserializer::from_str(req);
+    let mut de = wire_input::Reader::new(req);
     let value = T::deserialize(&mut de).map_err(|_| {
         ApiError::new(
             "invalid_request",
@@ -506,7 +525,7 @@ pub(crate) fn parse_strict_json<T: for<'de> Deserialize<'de>>(req: &str) -> Resu
             "Request must be valid JSON matching the operation schema.",
         )
     })?;
-    if de.end().is_err() {
+    if !de.ended() {
         return Err(ApiError::new(
             "invalid_request",
             None,
@@ -564,7 +583,7 @@ fn call_meta_versions(req: &str) -> String {
 }
 
 fn call_date(date_op: date_core::api::Op, req: &str) -> String {
-    let mut de = Deserializer::from_str(req);
+    let mut de = wire_input::Reader::new(req);
     let resp = date_core::api::call(date_op, &mut de);
     if matches!(
         resp,
@@ -577,7 +596,7 @@ fn call_date(date_op: date_core::api::Op, req: &str) -> String {
             | date_core::api::Response::HolidaysInRange(date_core::Outcome::Ok { .. })
             | date_core::api::Response::MonthGrid(date_core::Outcome::Ok { .. })
             | date_core::api::Response::ValidateCalendar(date_core::Outcome::Ok { .. })
-    ) && de.end().is_err()
+    ) && !de.ended()
     {
         return ApiError::INVALID_REQUEST.to_json();
     }
@@ -614,6 +633,10 @@ fn dispatch(op: Op, req: &str) -> String {
         Op::CalcMatrix => scientific::apply(req, calc_core::algebra::matrix),
         Op::CalcVector => scientific::apply(req, calc_core::algebra::vector),
         Op::CalcStats => scientific::apply(req, graph_core::numerical::stats),
+        Op::StatsLists => scientific::apply(req, stat_lists::transform),
+        Op::StatsRegression => scientific::apply(req, graph_core::numerical::models::fit),
+        Op::StatsChart => scientific::apply(req, graph_core::numerical::charts::chart),
+        Op::StatsInference => scientific::apply(req, graph_core::numerical::inference::run),
         Op::DatabaseLookup => scientific::apply(req, database::lookup),
         Op::CalcSheet => scientific::apply(req, calc_core::sheet::recalculate),
         Op::CalcWorksheet => scientific::apply(req, calc_core::worksheet::run),
@@ -724,6 +747,10 @@ mod tests {
     #[test]
     fn cap_and_cap_plus_one_edges_for_every_op_class() {
         let cases: &[(&str, usize)] = &[
+            ("stats.lists", CAP_IMPORT),
+            ("stats.chart", CAP_STORE),
+            ("stats.regression", CAP_STORE),
+            ("stats.inference", CAP_STORE),
             ("date.days_between", CAP_ENGINE),
             ("percent.change", CAP_ENGINE),
             ("calc.standard.press", CAP_ENGINE),

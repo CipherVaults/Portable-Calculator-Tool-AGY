@@ -1,6 +1,9 @@
 //! Bounded numerical analysis and distribution functions on the graph bytecode VM.
+pub mod charts;
 pub mod distribution;
 pub mod inequality;
+pub mod inference;
+pub mod models;
 pub mod regression;
 use crate::{compile, AngleUnit, CompiledProgram, GraphError};
 use serde::{Deserialize, Serialize};
