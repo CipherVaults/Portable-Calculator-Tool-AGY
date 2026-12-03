@@ -265,7 +265,7 @@ public static class PcalcWinCaptureV2 {
 
   $Targets = @(
     @{ Name = "desktop-exe-mini.png";       Args = @("--view=standard", "--no-single-instance") },
-    @{ Name = "desktop-exe-mini-casio.png"; Args = @("--view=standard", "--no-single-instance") },
+    @{ Name = "desktop-exe-mini-scientific.png"; Args = @("--view=standard", "--no-single-instance") },
     @{ Name = "desktop-exe-about.png";      Args = @("--view=standard", "--no-single-instance") },
     @{ Name = "desktop-exe-date.png";       Args = @("--view=date", "--no-single-instance") },
     @{ Name = "desktop-exe-percent.png";    Args = @("--view=percent", "--no-single-instance") },

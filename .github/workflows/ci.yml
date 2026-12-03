@@ -86,7 +86,7 @@ jobs:
         run: node scripts/check-graph-oracle.mjs
 
       - name: Verify scientific mathematics and native/WASM parity
-        run: node scripts/check-casio-oracle.mjs
+        run: node scripts/check-scientific-oracle.mjs
 
       - name: Run M3 safety-eval (CSV formula defense, 6 MiB note guard, caps, schema guard & mutant proofs)
         run: node scripts/safety-eval.mjs --ci
@@ -161,7 +161,7 @@ jobs:
         run: node scripts/check-graph-oracle.mjs
 
       - name: Verify scientific mathematics and native/WASM parity
-        run: node scripts/check-casio-oracle.mjs
+        run: node scripts/check-scientific-oracle.mjs
 
       - name: Run M3 safety-eval (Windows)
         run: node scripts/safety-eval.mjs --ci

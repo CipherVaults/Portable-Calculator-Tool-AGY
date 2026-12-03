@@ -47,7 +47,7 @@ try {
     await verifyConcurrentHistory(main, mini);
     await mini.send("Page.bringToFront");
     mini.disconnect();
-  } else if (scene === "mini-casio") {
+  } else if (scene === "mini-scientific") {
     await main.evaluate(`settingsBtn.click(); settingsMiniModeSelect.value = "scientific";
       settingsMiniModeSelect.dispatchEvent(new Event("change", { bubbles: true })); closeSettingsBtn.click();`);
     await main.waitFor(`window.__TAURI__.core.invoke("store_load", {name:"settings"}).then(s => JSON.parse(s.doc).miniDefaultMode === "scientific")`);

@@ -208,7 +208,7 @@ try {
   assert.equal(projected.intersections.length,1);
   close(projected.intersections[0].x,0); close(projected.intersections[0].y,0);
   await checkGeneratedCases();
-  console.log("check-casio-oracle OK: " + comparisons + " analytic and rejection cases; every native/WASM response byte-identical.");
+  console.log("check-scientific-oracle OK: " + comparisons + " analytic and rejection cases; every native/WASM response byte-identical.");
 } finally {
   await bridge.close();
 }

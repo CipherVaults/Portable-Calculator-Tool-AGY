@@ -9,7 +9,7 @@
 // 6. Single-file offline HTML boot via file:// with live Standard, Scientific, Date & Percentage ops
 // 7. No-WASM rescue view verification when WebAssembly is unavailable
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -813,7 +813,7 @@ async function runBootTests() {
                 : { ok: "false", error: { code: "invalid_document" } });
             }
             if (cmd === "engine_call" && args?.op === "meta.versions") {
-              return JSON.stringify({ ok: "true", result: { api: 1, app: "2.0.0", historySnapshotField: "casioState", engines: { dateCore: "1.0.0", percentCore: "2.3.0", calcNum: "1.0.0", calcCore: "1.0.0", unitsCore: "1.0.0", graphCore: "1.0.0" } } });
+              return JSON.stringify({ ok: "true", result: { api: 1, app: "2.0.0", historySnapshotField: ${JSON.stringify(readFileSync(join(ROOT, "crates/pcalc-api/schema/history-v1-snapshot-field.txt"), "utf8"))}, engines: { dateCore: "1.0.0", percentCore: "2.3.0", calcNum: "1.0.0", calcCore: "1.0.0", unitsCore: "1.0.0", graphCore: "1.0.0" } } });
             }
             return JSON.stringify({ ok: "false", error: { code: "stub", field: null, message: "stub" } });
           }

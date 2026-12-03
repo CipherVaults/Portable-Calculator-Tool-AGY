@@ -483,12 +483,27 @@ if (!existsSync(OUT_SINGLE)) {
 
 // A word boundary distinguishes the retired short mark from the full OS title.
 // Include the bundled scripts, all locale catalogs and the standalone manual.
+const retiredMarks = JSON.parse(readFileSync(join(ROOT, "scripts/fixtures/retired-marks.json"), "utf8"));
+// Match marks at word starts (including identifiers), without flagging ordinary
+// prose such as "occasionally". The compatibility key and test vectors are data.
+const markPattern = new RegExp("(?:^|[^a-z])(?:" + retiredMarks.join("|") + ")", "i");
+const internalMark = new RegExp("[a-z](?:" + retiredMarks.join("|") + ")");
+function hasRetiredMark(text) {
+  return markPattern.test(text) || internalMark.test(text);
+}
+const code = [...walk(join(ROOT, "crates")), ...walk(join(ROOT, "src-tauri", "src")),
+  ...readdirSync(join(ROOT, "scripts")).map(name => join(ROOT, "scripts", name))];
+for (const file of [...code.filter(path => /\.(rs|mjs|py|ps1)$/i.test(path)), join(ROOT, "README.md")]) {
+  if (hasRetiredMark(relative(ROOT, file) + "\n" + readFileSync(file, "utf8"))) {
+    errors.push(`${relative(ROOT, file)}: retired product mark in code or copy`);
+  }
+}
 for (const file of [...walk(OUT_WEB), OUT_SINGLE]) {
   if (!existsSync(file) || !/\.(?:html|js|css|json|webmanifest)$/i.test(file)) continue;
   const content = readFileSync(file, "utf8").replace(
     /<script id="pcalc-wasm-b64" type="application\/octet-stream">[^<]*<\/script>/g, "",
   );
-  if (/portable calc\b|\bcasio\b/i.test(content) || /\bcasio\b/i.test(relative(ROOT, file))) {
+  if (/portable calc\b/i.test(content) || hasRetiredMark(relative(ROOT, file) + "\n" + content)) {
     errors.push(`${relative(ROOT, file)}: obsolete product mark in packaged frontend`);
   }
 }

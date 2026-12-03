@@ -31,8 +31,8 @@
 - **F2 Graph plotter (`graph-core` `1.0.0`):**
   - Pure-Rust `#![forbid(unsafe_code)]`, `libm`-only stack bytecode compiler & adaptive sampler guaranteeing **100% bit-identical native = WASM** math across up to **6 simultaneous `y = f(x)` curves** with WCAG AA-safe curve colors, automatic **vertical asymptote/pole, step-jump & domain-boundary splitting** (`1/x`, `tan(x)`, `sqrt(x)`, `ln(x)`, `floor(x)`), visible **roots, y-intercepts & pairwise intersections**, high-DPI Canvas 2D **affine drag/pan, wheel/pinch zoom + 120 ms debounced settle resample**, **keyboard & pointer trace cursor** (`f(x)`, `dy/dx`, feature snap), **offline SVG & PNG export**, and an accessible **Table of Values** (up to 200 rows + formula-safe CSV copy).
 - **Mini Calculator Pop-Out & Windows AppKey 18:**
-  - Choose **Settings → Mini default mode** for Basic or Casio fx-CG100. Open Mini from the toolbar, Ctrl+Shift+M or the configured Windows Calculator key (AppKey 18). Use **+ New Mini** for another calculator, up to 50. Basic opens at 396 × 610 and Advanced at 440 × 680. Both resize. Desktop windows support Pin on top. Browser pop-outs require popup permission and Web Locks.
-  - Each window keeps its own working calculation. Main and Mini share History. **Edit & Re-run** on a saved Casio calculation restores its sub-mode, inputs, display settings, result and steps. JSON bundles retain the editable state.
+  - Choose **Settings → Mini default mode** for Basic or Scientific Pro. Open Mini from the toolbar, Ctrl+Shift+M or the configured Windows Calculator key (AppKey 18). Use **+ New Mini** for another calculator, up to 50. Each Mini remembers its size. Desktop windows support Pin on top. Browser pop-outs require popup permission and Web Locks.
+  - Each window keeps its own working calculation. Main and Mini share History. **Edit & Re-run** on a saved Scientific Pro calculation restores its sub-mode, inputs, display settings, result and steps. JSON bundles retain the editable state.
 - **Spacious Notebook-Inspired Desktop Layout & Date Calculator (6 cards, `date-core` `1.0.0`):**
   - Sticky left notebook sidebar rail (`>= 1100px`, collapsing smoothly on phones with zero horizontal overflow) showing color-coded sections and Saved Countdowns.
   - **Countdown:** Clear `From: Now (live local clock)` → `Target / Finish date` flow, 8 WCAG AA-safe named marks, plain-English actions (`+ New`, `Duplicate`, `Attach Note`, `Delete`), quick pills (`new year`, `+30d`, `+100d`), a compact ticking readout, expandable arithmetic steps, and 42-cell mini calendar above the fold at `1280×800`.
@@ -72,7 +72,7 @@ cargo run -p date-core --example gen_golden --locked -- --check
 python scripts/check-calc-oracle.py
 node scripts/check-prog-units-oracle.mjs
 node scripts/check-graph-oracle.mjs
-node scripts/check-casio-oracle.mjs
+node scripts/check-scientific-oracle.mjs
 node scripts/check-wasm.mjs
 
 # 4. Run real Tauri smoke test, CDP browser boot (incl. connect-src 'none'), safety-eval, Web & Desktop .exe visual QA
