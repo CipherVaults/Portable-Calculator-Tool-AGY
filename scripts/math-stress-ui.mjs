@@ -9,6 +9,8 @@ import { bundleUiCases } from "./math-stress-bundle.mjs";
 import { financialCases } from "./math-stress-financial.mjs";
 import { graphCases } from "./math-stress-graphs.mjs";
 import { graph3dCases } from "./math-stress-3d.mjs";
+import { runStatsUi } from "./stats-workbench-qa.mjs";
+import { runListUi } from "./stats-lists-qa.mjs";
 
 const numeric = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i;
 const normalize = (v) => String(v).trim().replaceAll("−", "-").replaceAll(" ", "");
@@ -92,7 +94,7 @@ export async function runMathUi(cases = [], serverOptions = {}) {
     };
     const tab = async (name) => {
       let direction = "next";
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 9; i++) {
         if ((await loc("#card-scientific").getAttribute("data-lcd-tab")) === name) return;
         if (await loc("#sciLcdSoftbar button:last-child").isDisabled()) direction = "prev";
         await key(direction);
@@ -121,6 +123,12 @@ export async function runMathUi(cases = [], serverOptions = {}) {
       if (!pass) console.error("UI FAIL", id, JSON.stringify(actual));
     };
     const ui = { page, loc, key, menu, field, open, tab, read, workspace, observe };
+    if (cases.length && cases.every(c => c.op.startsWith("stats."))) {
+      await runStatsUi(ui, cases);
+      await runListUi(ui, cases);
+      if (errors.length) throw Error("Statistics browser errors: " + errors.join(", "));
+      return rows;
+    }
     if (cases.length && cases.every(c => c.op.startsWith("graph3d."))) {
       await graph3dCases(ui, cases);
       if (errors.length) throw Error("3D browser errors: " + errors.join(", "));
@@ -385,6 +393,8 @@ export async function runMathUi(cases = [], serverOptions = {}) {
     await bundleUiCases(ui, cases);
     await databaseCases(ui, cases);
     await graph3dCases(ui, cases);
+    await runStatsUi(ui, cases);
+    await runListUi(ui, cases);
     if (errors.length)
       rows.push({
         id: "browser-errors",

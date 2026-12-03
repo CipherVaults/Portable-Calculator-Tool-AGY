@@ -1092,6 +1092,12 @@ def judge(case, raw):
 
 
 if __name__ == "__main__":
+    from pathlib import Path
+    from runpy import run_path
+    from stat_lists_oracle import add_lists
+    add_lists(add, cases)
+    run_path(str(Path(__file__).with_name("stats-inference-oracle.py")))["register"](add, cases)
+    run_path(str(Path(__file__).with_name("stats-models-oracle.py")))["add_models"](add)
     from financial_oracle import add_financial
     add_financial(add)
     everyday()

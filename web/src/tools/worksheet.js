@@ -183,7 +183,8 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
       if (name === "seq")
         request = {
           action: "seq",
-          expression: args[0],
+          expression: args[0].replaceAll("²", "^2").replaceAll("³", "^3")
+            .replaceAll("×", "*").replaceAll("÷", "/").replaceAll("−", "-"),
           variable: args[1],
           start: args[2],
           end: args[3],

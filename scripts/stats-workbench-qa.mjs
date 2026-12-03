@@ -293,7 +293,7 @@ export async function runStatsUi(ui, cases) {
         await g.reveal(g.field("batch"));
         return g.field("batch").inputValue();
       }
-      const first = await fill(20, "Seq(x^2,x,1,4,1)", "16");
+      const first = await fill(20, "Seq(x²,x,1,4,1)", "16");
       const second = await fill(21, "List 20+2", "18");
       await g.lcd.locator('[data-stat-cell="21,1"]').click();
       await ui.key("down");

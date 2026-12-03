@@ -128,6 +128,10 @@ export async function verifyScientificUi(page) {
   await key("exe");
   await page.waitFor('document.querySelectorAll("#sciLcdViewport .book-matrix-row").length===2');
   await open("stat");
+  for (const tab of ["lists", "models", "chart", "tests", "intervals", "parameters"]) {
+    await page.waitFor('document.querySelector("#card-scientific").dataset.lcdTab === ' + JSON.stringify(tab));
+    if (tab !== "parameters") await key("next");
+  }
   await key("exe");
   await waitText("1.4142");
   await open("distribution");

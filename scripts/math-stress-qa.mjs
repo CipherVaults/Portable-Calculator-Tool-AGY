@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Build the application first. Python must have mpmath 1.3 installed.
+// Build the application first. Python needs mpmath, NumPy and SciPy for the independent oracles.
 // PCT_MATH_QA_DIR selects the local evidence directory; --engine-only is diagnostic.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -12,6 +12,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const output = resolve(process.env.PCT_MATH_QA_DIR || join(root, "target", "math-stress"));
 const diagnostic = process.argv.includes("--engine-only");
 const spatialOnly = process.argv.includes("--graph3d-only");
+const statsOnly = process.argv.includes("--stats-only");
 const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const asText = (x) => (typeof x === "string" ? x : JSON.stringify(x));
@@ -46,7 +47,8 @@ function oracle(command, data) {
 
 async function main() {
   mkdirSync(output, { recursive: true });
-  const cases = oracle("cases").filter(c => !spatialOnly || c.op.startsWith("graph3d."));
+  const cases = oracle("cases").filter(c => (!spatialOnly || c.op.startsWith("graph3d.")) &&
+    (!statsOnly || c.op.startsWith("stats.")));
   if (!cases.length || new Set(cases.map((c) => c.id)).size !== cases.length) {
     throw new Error("Empty manifest or duplicate case IDs");
   }
@@ -129,6 +131,7 @@ async function main() {
     graph3dUiPass: ui.filter(r => r.id.startsWith("3d-") && r.pass).length,
     diagnostic,
     spatialOnly,
+    statsCases: cases.filter(c => c.op.startsWith("stats.")).length,
     pass:
       enginePass === cases.length &&
       (diagnostic || (!uiFailure && ui.length > 0 && uiPass === ui.length && missing.length === 0)),
@@ -136,7 +139,7 @@ async function main() {
   const hash = sha256(bytes);
   const head = run("git", ["rev-parse", "HEAD"]).trim();
   const cleanSource = run("git", ["status", "--porcelain"]).trim() === "";
-  const title = (spatialOnly ? "GRAPH3D_" : "") + (diagnostic ? "ENGINE_ACCURACY_REPORT" : "MATH_ACCURACY_REPORT");
+  const title = (spatialOnly ? "GRAPH3D_" : statsOnly ? "STATS_" : "") + (diagnostic ? "ENGINE_ACCURACY_REPORT" : "MATH_ACCURACY_REPORT");
   const lines = [
     "# Mathematical accuracy verification",
     "",
@@ -149,7 +152,7 @@ async function main() {
       : `Real UI observations ${uiPass}/${ui.length}. Engine cases paired to at least one UI observation ${summary.matchedUiCases}/${cases.length}.`,
     `Run result **${summary.pass ? "PASS" : "FAIL"}**.`,
     "",
-    "Oracle values come from independent analytical identities, Python integer and Decimal arithmetic, and mpmath at 80 decimal digits. Numeric checks use |actual − expected| ≤ atol + rtol × |expected|. Arrays include dimensions and multiplicities. The reported maxima summarize numeric components in each row. Relative error omits zero reference components. Exact categorical and representation checks compare their values directly. The accompanying JSON includes every raw native and WASM envelope.",
+    "References include Python integer and Decimal arithmetic, 80-digit mpmath, SciPy probability laws, NumPy design matrices, NIST certified data and Python's CSV writer. A numeric check passes when |actual − expected| ≤ atol + rtol × |expected|. Arrays are checked for dimensions and multiplicities. Relative error omits zero reference components. Categorical and representation checks compare their values directly. The JSON report includes every native and WASM response.",
     "",
     "| Case | Equation | Oracle expectation | Native output | WASM output | UI output | Max absolute error (N / W) | Max relative error (N / W) | atol / rtol | Native/WASM parity | Engine | UI |",
     "|---|---|---|---|---|---|---|---|---|---|---|---|",
