@@ -9,7 +9,7 @@ export const languageMenu = [
 export const chapterOrder = [
   "quick-start", "standard", "scientific", "programmer", "units",
   "date-countdown", "percentage", "minis-dock", "appearance", "shortcuts-privacy",
-  "worksheet-lists", "database", "financial", "graph-sketch", "trials-sheets", "graph-3d", "statistics-lab",
+  "worksheet-lists", "database", "financial", "graph-sketch", "trials-sheets", "graph-3d", "statistics-lab", "geometry",
 ];
 
 export const keys = {
@@ -45,6 +45,13 @@ export const hardwareRows = [
 ];
 
 export const examples = {
+  geometry: [
+    ["geo.lockAngle", "A(0,0), B(3,0), C(0,4), ∠BAC = 90°", "AB² + AC² = BC² = 25"],
+    ["geo.tangent", "x² + y² = 25, T(3,4)", "3x + 4y = 25"],
+    ["geo.dilate", "A = 6, k = 2", "A′ = 24"],
+    ["geo.expression", "@1 = 24, @2 = 6", "@1 / @2 = 4"],
+    ["geo.record", "P(t) = (5 cos(2πt), 5 sin(2πt)), M = (O + P)/2", "t = 0.25 → M(0, 2.5)"],
+  ],
   "statistics-lab": [
     ["lab.fill", "Seq(x^2,x,1,5)", "{1, 4, 9, 16, 25}"],
     ["lab.models", "X = {1,2,3,4}, Y = {3,5,7,9}", "ŷ = 2x + 1, r² = 1, ŷ(5) = 11"],

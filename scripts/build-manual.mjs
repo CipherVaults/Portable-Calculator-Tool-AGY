@@ -91,6 +91,10 @@ function localePane(lang, source, catalog) {
         '<p>' + ["Z, t (" + app("lab.oneSample") + " / " + app("lab.twoSample") + ")", app("lab.prop") + " Z",
           app("lab.models") + " t", "χ² (" + app("lab.gof") + " / " + app("lab.independence") + ")",
           "F", "ANOVA (" + app("lab.oneWay") + " / " + app("lab.twoWay") + ")"].map(esc).join(" · ") + '</p>';
+    } else if (id === "geometry") {
+      body = ["draw", "construct", "measure", "animate"].map(section =>
+        '<h3>' + esc(app("geo." + section)) + '</h3>' + p(c[section])
+      ).join("");
     } else if (id === "graph-3d") {
       body = p(c.body) + p(c.templates) + p(c.functions) +
         '<h3>' + esc(app("g3.window")) + '</h3>' + p(c.view) +

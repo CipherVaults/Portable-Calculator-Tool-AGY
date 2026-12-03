@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Offline user manual",
-    "reference": "Hardware reference · v2.3",
+    "reference": "Hardware reference · v3.0",
     "contents": "Contents",
     "search": "Find a chapter…",
     "clear": "Clear search",
@@ -130,5 +130,12 @@
     "charts": "Choose a chart and its input lists. Set the histogram start and width, enable the normal density overlay, or mark box-plot outliers beyond 1.5 times the interquartile range. For paired data, configure up to three graph slots. Trace follows points and zoom changes the visible scale.",
     "inference": "For a test or interval, choose lists or summary statistics where available. Z mean procedures require known population deviations. For two-sample t, select pooled variance only when a common population variance is appropriate. Choose the alternative for a test or a confidence level for an interval. Read the shaded tail with the p-value. The two-way ANOVA interaction plot connects cell means across the levels of the first factor.",
     "csv": "To replace only selected columns, set the import destination to List and choose the first list. Export supports a comma or semicolon separator and a decimal point or decimal comma with semicolons."
+  },
+  "geometry": {
+    "title": "Dynamic geometry",
+    "draw": "Open Geometry from {home}. Draw the free points first, then select them in order to make a segment, circle or polygon. A circle takes its center first and a point on the rim second. Use the same drawing on the LCD or the desktop canvas. Save the figure by name to reopen it locally.",
+    "construct": "Construct a midpoint, an intersection or a tangent from existing objects. Under Transform, select the object to copy and then its mirror line, center or translation vector. A rotation uses degrees. Dilating a figure by 2 multiplies its area by 4.",
+    "measure": "Measure angles, lengths and areas. To keep a right angle while dragging, lock the angle at 90° with the vertex in the middle of the selection. Use @1 and @2 for the first two measurements. For two circles, measure the intersection area to find the area they share.",
+    "animate": "Place a point on a path and select it as the moving point. Choose a trace point, add its coordinate measurements and record the animation table. Each row contains the path parameter and the measurements at that step. Choose a destination list or spreadsheet cell for export. List export replaces consecutive destination lists. The spreadsheet holds up to 256 occupied cells in A1:Z999. Reduce steps or measurements if space runs out."
   }
 }

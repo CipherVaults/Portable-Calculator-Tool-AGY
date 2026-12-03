@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Manual de usuario sin conexión",
-    "reference": "Referencia del instrumento · v2.3",
+    "reference": "Referencia del instrumento · v3.0",
     "contents": "Contenido",
     "search": "Buscar un capítulo…",
     "clear": "Borrar búsqueda",
@@ -130,5 +130,12 @@
     "charts": "Selecciona el gráfico y sus listas. Ajusta el inicio y ancho de clase, superpón la densidad normal o marca los valores atípicos más allá de las cercas de 1,5 rangos intercuartílicos. Los datos pareados admiten hasta tres gráficos. Usa el rastreo para leer puntos y el zoom para cambiar la escala.",
     "inference": "Elige listas o datos resumidos cuando estén disponibles. Los procedimientos Z para medias necesitan desviaciones poblacionales conocidas. En el procedimiento t de dos muestras combina las varianzas solo si es razonable suponer igualdad. Selecciona la hipótesis alternativa o el nivel de confianza. Lee el valor p junto a la cola sombreada. En el ANOVA de dos factores, el gráfico de interacción une las medias de celda a través de los niveles del primer factor.",
     "csv": "Para reemplazar solo ciertas columnas, elige Lista como destino y selecciona la primera lista. Puedes exportar con coma o punto y coma como separador. Con punto y coma también puedes usar la coma decimal."
+  },
+  "geometry": {
+    "title": "Geometría dinámica",
+    "draw": "Abre Geometría desde {home}. Dibuja primero los puntos libres y selecciónalos en orden para crear un segmento, un círculo o un polígono. Para el círculo, elige el centro y después un punto del borde. Ambas pantallas muestran el mismo dibujo. Guarda la figura con un nombre para volver a abrirla.",
+    "construct": "Construye un punto medio, una intersección o una tangente a partir de los objetos existentes. Para transformar, selecciona el objeto y después el eje, el centro o el vector. El giro se expresa en grados. Una homotecia de razón 2 multiplica el área por 4.",
+    "measure": "Mide ángulos, longitudes y áreas. Para mantener un ángulo recto al arrastrar, selecciona el vértice en segundo lugar y fija 90°. Usa @1 y @2 para las dos primeras medidas. Mide el área de intersección de dos círculos para obtener su superficie común.",
+    "animate": "Coloca un punto sobre una trayectoria y elígelo como punto móvil. Selecciona el punto de trazado, añade sus coordenadas como medidas y registra la tabla. Cada fila contiene el parámetro y las medidas de ese paso. Elige una lista o una celda de destino para exportar. La exportación reemplaza listas consecutivas desde la lista elegida. La hoja admite 256 celdas ocupadas en A1:Z999. Reduce los pasos o las medidas si falta espacio."
   }
 }

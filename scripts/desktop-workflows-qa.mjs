@@ -105,7 +105,7 @@ try {
   await click(main, "#closeSettingsBtn");
   const sci = await calculatorKey(2, "scientific");
   await click(sci, '[data-key-id="home"]');
-  await sci.waitFor('document.querySelectorAll("#sciHomeGrid [data-app]").length === 16 && sciHomeGrid.querySelector("[data-app=graph3d]")');
+  await sci.waitFor('document.querySelectorAll("#sciHomeGrid [data-app]").length === 17 && sciHomeGrid.querySelector("[data-app=graph3d]") && sciHomeGrid.querySelector("[data-app=geometry]")');
   await capture(sci, "scientific-mini-home");
   receipt.dualSlots = (await browser.findPages()).map(t => new URL(t.url).searchParams.get("slot")).filter(Boolean).sort();
   assert.deepEqual(receipt.dualSlots, ["1", "2"]);
@@ -149,6 +149,9 @@ try {
     await manual.waitFor('location.hash === "#statistics-lab"');
     assert((await manual.evaluate('document.querySelector(\'.reader-live article[data-id="statistics-lab"]\').innerText')).includes("107.9199"));
     assert.equal(await manual.evaluate("document.documentElement.dir"), lang === "ar" ? "rtl" : "ltr");
+    await click(manual, '.reader-live nav a[data-id="geometry"]');
+    await manual.waitFor('location.hash === "#geometry"');
+    assert((await manual.evaluate(`document.querySelector('.reader-live article[data-id="geometry"]').innerText`)).includes("3x + 4y = 25"));
     await capture(manual, "manual-" + lang);
   }
   await closeWindow(manual);

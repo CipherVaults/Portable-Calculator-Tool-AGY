@@ -1,10 +1,12 @@
 # Portable Calculator Tool (Antigravity Edition)
 
-**v2.3.0 development build** — Offline **Standard**, **Scientific**, **Programmer**, **Unit Converter (12 NIST SP 811 categories)**, **Date**, and **Percentage** Calculator for Windows, Linux, and mobile/web PWA, featuring **3 WCAG AA themes (Terminal / Daylight / Retro + System)**, **12 built-in languages including mirrored Arabic RTL + Western (`0-9`) / Arabic-Indic (`٠-٩`) numeral toggle**, table-driven CLDR plurals, zero-flash pre-paint reload persistence, a compact **Mini Pop-Out** window, and optional Windows Calculator key (`AppKey 18`) binding — powered by a single deterministic Rust calculation engine (`34-digit decimal` + `libm`-only bytecode graphing) and raw-ABI WebAssembly.
+**v3.0.0 development build** — Offline **Standard**, **Scientific**, **Programmer**, **Unit Converter (12 NIST SP 811 categories)**, **Date**, and **Percentage** Calculator for Windows, Linux, and mobile/web PWA, featuring **3 WCAG AA themes (Terminal / Daylight / Retro + System)**, **12 built-in languages including mirrored Arabic RTL + Western (`0-9`) / Arabic-Indic (`٠-٩`) numeral toggle**, table-driven CLDR plurals, zero-flash pre-paint reload persistence, a compact **Mini Pop-Out** window, and optional Windows Calculator key (`AppKey 18`) binding — powered by a single deterministic Rust calculation engine (`34-digit decimal` + `libm`-only bytecode graphing) and raw-ABI WebAssembly.
 
 ## Features
 
 [Open the live web app](https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/). The published site follows the promoted release. The changes described here are on `dev`.
+
+Open **Scientific Pro → HOME → Geometry** to construct a figure, drag a free point with measurements locked, or trace a dependent point as another point travels along a path. The LCD and companion share the drawing. Record the measurements at each step and send them to Statistics or Spreadsheet. The offline manual includes a 3–4–5 triangle, a circle tangent, and a dilation example.
 
 In v2.3.0, open **Scientific Pro → HOME → Statistics** for six persistent list files, twelve regression models, statistical charts, hypothesis tests and confidence intervals. The LCD and desktop companion share inputs and results. The standalone Mini offers the same operations. Open the **Statistics and Data Lab** chapter of the offline manual for worked examples.
 

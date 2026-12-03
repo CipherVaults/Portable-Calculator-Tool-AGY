@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Çevrimdışı kullanım kılavuzu",
-    "reference": "Cihaz başvuru kılavuzu · v2.3",
+    "reference": "Cihaz başvuru kılavuzu · v3.0",
     "contents": "İçindekiler",
     "search": "Bölüm ara…",
     "clear": "Aramayı temizle",
@@ -130,5 +130,12 @@
     "charts": "Grafiği ve listelerini seçin. Sınıf başlangıcını ve genişliğini ayarlayın, normal yoğunluğu ekleyin veya çeyrekler arası açıklığın 1,5 katına dayanan sınırların dışındaki değerleri işaretleyin. Eşleştirilmiş veriler için üç grafik kullanabilirsiniz. Noktaları izleyin ve ölçeği yakınlaştırmayla değiştirin.",
     "inference": "Uygun olduğunda listeleri veya özet istatistikleri seçin. Ortalama için Z işlemlerinde anakütle standart sapması bilinmelidir. İki örneklemli t işleminde varyansları yalnızca eşitlik varsayımı uygunsa birleştirin. Alternatif hipotezi veya güven düzeyini seçin. p değerini gölgeli kuyrukla birlikte okuyun. İki yönlü ANOVA etkileşim grafiği, hücre ortalamalarını birinci faktörün düzeyleri boyunca birleştirir.",
     "csv": "Yalnızca belirli sütunları değiştirmek için içe aktarma hedefini Liste yapıp ilk listeyi seçin. Dışa aktarırken ayırıcı olarak virgül veya noktalı virgül kullanabilirsiniz. Noktalı virgülle ondalık virgül de seçilebilir."
+  },
+  "geometry": {
+    "title": "Dinamik geometri",
+    "draw": "{home} üzerinden Geometri’yi açın. Önce serbest noktaları çizin, sonra doğru parçası, çember veya çokgen oluşturmak için sırayla seçin. Çember için önce merkezi, sonra çevre üzerindeki bir noktayı seçin. İki ekran aynı çizimi gösterir. Şekli yeniden açmak için ad vererek kaydedin.",
+    "construct": "Mevcut nesnelerden orta nokta, kesişim veya teğet oluşturun. Dönüşüm için önce nesneyi, sonra yansıma doğrusunu, merkezi veya öteleme vektörünü seçin. Dönme açısı derece cinsindendir. Ölçek katsayısı 2 olduğunda alan 4 katına çıkar.",
+    "measure": "Açı, uzunluk ve alan ölçün. Sürüklerken dik açıyı korumak için köşeyi ikinci nokta olarak seçin ve açıyı 90° olarak sabitleyin. İlk iki ölçüm için @1 ve @2 kullanın. İki dairenin kesişim alanı ortak bölgenin alanıdır.",
+    "animate": "Yola bir nokta yerleştirip hareketli nokta olarak seçin. İz noktasını belirleyin, koordinatlarını ölçümlere ekleyin ve tabloyu kaydedin. Her satır o adımdaki yol parametresini ve ölçümleri içerir. Aktarmak için hedef listeyi veya başlangıç hücresini seçin. Dışa aktarma, hedef listeden başlayarak ardışık listelerin içeriğini değiştirir. A1:Z999 aralığında 256 hücre dolu olabilir. Yer yetmiyorsa adım veya ölçüm sayısını azaltın."
   }
 }

@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Manuel d’utilisation hors ligne",
-    "reference": "Référence de l’instrument · v2.3",
+    "reference": "Référence de l’instrument · v3.0",
     "contents": "Sommaire",
     "search": "Rechercher un chapitre…",
     "clear": "Effacer la recherche",
@@ -130,5 +130,12 @@
     "charts": "Choisissez le graphique et ses listes. Réglez le début et la largeur des classes, superposez la densité normale ou affichez les valeurs atypiques au-delà des bornes à 1,5 écart interquartile. Les séries appariées acceptent trois graphiques simultanés. Parcourez les points et utilisez le zoom pour régler l’échelle.",
     "inference": "Choisissez les listes ou les statistiques résumées selon la procédure. Pour les moyennes, les méthodes Z exigent des écarts types de population connus. Pour deux échantillons, utilisez la variance commune du test t si l’égalité des variances est plausible. Choisissez l’hypothèse alternative ou le niveau de confiance. La zone ombrée correspond à la valeur p. Le graphique d’interaction de l’ANOVA à deux facteurs relie les moyennes des cellules selon les niveaux du premier facteur.",
     "csv": "Pour remplacer certaines colonnes, choisissez Liste comme destination et sélectionnez la première liste. L’export accepte la virgule ou le point-virgule comme séparateur. Le point-virgule permet aussi la virgule décimale."
+  },
+  "geometry": {
+    "title": "Géométrie dynamique",
+    "draw": "Ouvrez Géométrie depuis {home}. Placez les points libres, puis sélectionnez-les dans l’ordre pour tracer un segment, un cercle ou un polygone. Pour un cercle, choisissez le centre puis un point de la circonférence. Les deux écrans partagent le dessin. Nommez et enregistrez la figure pour la rouvrir.",
+    "construct": "Construisez un milieu, une intersection ou une tangente à partir des objets tracés. Pour une transformation, choisissez l’objet puis l’axe, le centre ou le vecteur. La rotation se mesure en degrés. Une homothétie de rapport 2 multiplie l’aire par 4.",
+    "measure": "Mesurez les angles, les longueurs et les aires. Pour conserver un angle droit pendant le déplacement, sélectionnez son sommet en deuxième et fixez 90°. @1 et @2 représentent les deux premières mesures. L’aire d’intersection de deux disques donne leur surface commune.",
+    "animate": "Placez un point sur une courbe et désignez-le comme point mobile. Choisissez le point à suivre, ajoutez ses coordonnées aux mesures et enregistrez le tableau. Chaque ligne contient le paramètre et les mesures de cette étape. Sélectionnez la liste ou la cellule de destination pour l’exportation. L’exportation remplace des listes consécutives à partir de la liste choisie. Le tableur accepte 256 cellules occupées dans A1:Z999. Réduisez le nombre d’étapes ou de mesures si la place manque."
   }
 }

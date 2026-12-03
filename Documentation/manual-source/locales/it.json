@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Manuale utente offline",
-    "reference": "Guida allo strumento · v2.3",
+    "reference": "Guida allo strumento · v3.0",
     "contents": "Indice",
     "search": "Cerca un capitolo…",
     "clear": "Cancella ricerca",
@@ -130,5 +130,12 @@
     "charts": "Scegli il grafico e le liste. Imposta inizio e ampiezza delle classi, sovrapponi la densità normale oppure mostra i valori anomali oltre le soglie di 1,5 intervalli interquartili. Per dati appaiati puoi usare tre grafici insieme. La traccia segue i punti e lo zoom cambia la scala.",
     "inference": "Scegli liste o statistiche di sintesi quando disponibili. Le procedure Z per le medie richiedono deviazioni standard della popolazione note. Per due campioni usa la varianza combinata nel test t se è ragionevole assumere varianze uguali. Scegli l’ipotesi alternativa o il livello di confidenza. Leggi il valore p con la coda ombreggiata. Il grafico di interazione dell’ANOVA a due fattori unisce le medie delle celle sui livelli del primo fattore.",
     "csv": "Per sostituire solo alcune colonne scegli Lista come destinazione e seleziona la prima lista. In esportazione puoi separare i campi con virgole o punti e virgola. Con il punto e virgola è disponibile la virgola decimale."
+  },
+  "geometry": {
+    "title": "Geometria dinamica",
+    "draw": "Apri Geometria da {home}. Disegna i punti liberi e selezionali in ordine per creare un segmento, un cerchio o un poligono. Per il cerchio scegli il centro, poi un punto della circonferenza. I due schermi mostrano lo stesso disegno. Salva la figura con un nome per riaprirla.",
+    "construct": "Costruisci un punto medio, un’intersezione o una tangente dagli oggetti esistenti. Per una trasformazione scegli l’oggetto e poi l’asse, il centro o il vettore di traslazione. La rotazione è espressa in gradi. Un’omotetia di rapporto 2 quadruplica l’area.",
+    "measure": "Misura angoli, lunghezze e aree. Per mantenere un angolo retto durante il trascinamento, seleziona il vertice per secondo e blocca l’angolo a 90°. Usa @1 e @2 per le prime due misure. L’area di intersezione di due cerchi è la superficie comune.",
+    "animate": "Posiziona un punto su un percorso e sceglilo come punto mobile. Scegli il punto da tracciare, aggiungi le sue coordinate alle misure e registra la tabella. Ogni riga contiene il parametro e le misure del passo. Scegli una lista o una cella iniziale per l’esportazione. L’esportazione sostituisce liste consecutive a partire da quella scelta. Il foglio accetta 256 celle occupate in A1:Z999. Riduci i passi o le misure se manca spazio."
   }
 }

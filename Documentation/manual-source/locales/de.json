@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Offline-Handbuch",
-    "reference": "Gerätereferenz · v2.3",
+    "reference": "Gerätereferenz · v3.0",
     "contents": "Inhalt",
     "search": "Kapitel suchen…",
     "clear": "Suche löschen",
@@ -130,5 +130,12 @@
     "charts": "Wählen Sie Diagramm und Listen. Stellen Sie Klassenbeginn und Breite ein, überlagern Sie die Normaldichte oder markieren Sie im Boxplot Ausreißer jenseits der 1,5-fachen Quartilsabstandsgrenzen. Für Wertepaare sind drei Diagramme möglich. Verfolgen Sie Punkte und ändern Sie den Maßstab mit Zoom.",
     "inference": "Wählen Sie für Tests und Intervalle Listen oder zusammengefasste Daten, sofern verfügbar. Z-Verfahren für Mittelwerte benötigen bekannte Populationsstreuungen. Verwenden Sie beim Zweistichproben-t-Test eine gepoolte Varianz nur bei angenommener Varianzgleichheit. Wählen Sie die Alternative oder das Konfidenzniveau. Die markierte Fläche gehört zum p-Wert. Im Interaktionsdiagramm verbinden Linien die Zellmittelwerte über die Stufen des ersten Faktors.",
     "csv": "Um nur bestimmte Spalten zu ersetzen, wählen Sie als Importziel die Liste und stellen die erste Zielliste ein. Beim Export sind Komma oder Semikolon als Trennzeichen möglich. Mit Semikolon ist auch das Dezimalkomma verfügbar."
+  },
+  "geometry": {
+    "title": "Dynamische Geometrie",
+    "draw": "Öffnen Sie Geometrie über {home}. Zeichnen Sie freie Punkte und wählen Sie diese der Reihe nach für eine Strecke, einen Kreis oder ein Vieleck. Beim Kreis wählen Sie zuerst den Mittelpunkt, dann einen Punkt auf dem Rand. Beide Anzeigen zeigen dieselbe Zeichnung. Speichern Sie die Figur unter einem Namen.",
+    "construct": "Konstruieren Sie aus vorhandenen Objekten einen Mittelpunkt, einen Schnittpunkt oder eine Tangente. Für eine Abbildung wählen Sie das Objekt und danach Spiegelachse, Zentrum oder Verschiebungsvektor. Drehwinkel werden in Grad angegeben. Eine Streckung mit Faktor 2 vervierfacht den Flächeninhalt.",
+    "measure": "Messen Sie Winkel, Längen und Flächen. Für einen rechten Winkel beim Ziehen wählen Sie den Scheitel als zweiten Punkt und fixieren den Winkel auf 90°. @1 und @2 bezeichnen die ersten beiden Messwerte. Die Schnittfläche zweier Kreisscheiben ist ihr gemeinsamer Flächeninhalt.",
+    "animate": "Setzen Sie einen Punkt auf eine Bahn und wählen Sie ihn als bewegten Punkt. Wählen Sie den Spurpunkt, fügen Sie seine Koordinaten als Messwerte hinzu und zeichnen Sie die Tabelle auf. Jede Zeile enthält Parameter und Messwerte eines Schritts. Wählen Sie zum Export eine Liste oder eine Startzelle. Der Export ersetzt aufeinanderfolgende Listen ab der gewählten Liste. Im Bereich A1:Z999 dürfen 256 Zellen belegt sein. Verringern Sie bei Platzmangel die Zahl der Schritte oder Messwerte."
   }
 }
