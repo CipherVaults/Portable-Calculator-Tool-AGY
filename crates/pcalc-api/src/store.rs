@@ -30,9 +30,9 @@ pub const MAX_HEADLINE_BYTES: usize = 480;
 pub const MAX_ENTRY_TEXT_BYTES: usize = 4096;
 
 /// Persisted v1 history field used in existing profiles and CSV exports.
-pub const HISTORY_SNAPSHOT_FIELD: &str = "casioState";
+pub const HISTORY_SNAPSHOT_FIELD: &str = include_str!("../schema/history-v1-snapshot-field.txt");
 /// Leave room for the surrounding envelope in a 64 KiB entry request.
-pub const MAX_CASIO_STATE_BYTES: usize = 48 * 1024;
+pub const MAX_SNAPSHOT_BYTES: usize = 48 * 1024;
 
 /// Maximum entries in a history document.
 pub const MAX_HISTORY_ENTRIES: usize = 10_000;
@@ -108,7 +108,7 @@ pub struct NoteLink {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CasioSettings {
+pub struct InstrumentSettings {
     pub angle_unit: String,
     pub number_format: String,
     pub complex_mode: String,
@@ -117,10 +117,10 @@ pub struct CasioSettings {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CasioState {
+pub struct InstrumentState {
     pub version: u32,
     pub mode: String,
-    pub settings: CasioSettings,
+    pub settings: InstrumentSettings,
     pub inputs: BTreeMap<String, Value>,
     pub result: String,
     pub steps: Vec<String>,
@@ -151,8 +151,57 @@ pub struct HistoryEntry {
     pub clock_ref: Option<Value>,
     #[serde(default)]
     pub inputs: Option<Value>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub casio_state: Option<CasioState>,
+    #[serde(flatten, with = "snapshot_wire")]
+    pub instrument_state: Option<InstrumentState>,
+}
+
+// The historical JSON key also identifies the snapshot column in v1 CSV files.
+// Claim only this key, leaving deny_unknown_fields and duplicate detection intact.
+mod snapshot_wire {
+    use super::{InstrumentState, HISTORY_SNAPSHOT_FIELD};
+    use serde::de::{Error, IgnoredAny, MapAccess, Visitor};
+    use serde::ser::SerializeMap;
+    use serde::{Deserializer, Serializer};
+    use std::fmt;
+
+    pub(super) fn serialize<S: Serializer>(
+        state: &Option<InstrumentState>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(usize::from(state.is_some())))?;
+        if let Some(snapshot) = state {
+            map.serialize_entry(HISTORY_SNAPSHOT_FIELD, snapshot)?;
+        }
+        map.end()
+    }
+
+    struct SnapshotVisitor;
+
+    impl<'de> Visitor<'de> for SnapshotVisitor {
+        type Value = Option<InstrumentState>;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("one optional instrument snapshot")
+        }
+
+        fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+            let snapshot = map.next_entry::<IgnoredAny, Option<InstrumentState>>()?;
+            if map.next_key::<IgnoredAny>()?.is_some() {
+                return Err(A::Error::duplicate_field(HISTORY_SNAPSHOT_FIELD));
+            }
+            Ok(snapshot.and_then(|(_, state)| state))
+        }
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<InstrumentState>, D::Error> {
+        deserializer.deserialize_struct(
+            "HistorySnapshot",
+            &[HISTORY_SNAPSHOT_FIELD],
+            SnapshotVisitor,
+        )
+    }
 }
 
 fn default_saved_by() -> String {
@@ -484,7 +533,7 @@ pub fn validate_history_entry_struct(entry: &HistoryEntry, prefix: &str) -> Resu
     if let Some(link) = &entry.note {
         validate_note_link(link, &format!("{prefix}note"))?;
     }
-    if let Some(state) = &entry.casio_state {
+    if let Some(state) = &entry.instrument_state {
         let settings = &state.settings;
         if !matches!(entry.tool.as_str(), "scientific" | "graphing")
             || state.version != 1
@@ -502,12 +551,12 @@ pub fn validate_history_entry_struct(entry: &HistoryEntry, prefix: &str) -> Resu
                 settings.result_format.as_str(),
                 "auto" | "exact" | "mixed" | "decimal" | "eng" | "sci" | "improper" | "dms"
             )
-            || !serde_json::to_vec(state).is_ok_and(|bytes| bytes.len() <= MAX_CASIO_STATE_BYTES)
+            || !serde_json::to_vec(state).is_ok_and(|bytes| bytes.len() <= MAX_SNAPSHOT_BYTES)
         {
             return Err(ApiError::new(
                 "invalid_document",
-                Some(format!("{prefix}casioState")),
-                "Invalid or oversized Casio snapshot.",
+                Some(format!("{prefix}{HISTORY_SNAPSHOT_FIELD}")),
+                "Invalid or oversized instrument snapshot.",
             ));
         }
     }
@@ -925,6 +974,26 @@ pub(crate) fn call_validate_doc(doc: Doc, req: &str) -> String {
 mod tests {
     use super::*;
     use crate::call;
+
+    #[test]
+    fn snapshot_codec_rejects_duplicate_and_unknown_fields() {
+        let base = r#""id":"r","tool":"standard","calculator":"standard","expression":"1","result":"1","timestampMs":0"#;
+        let snapshot = format!(r#""{HISTORY_SNAPSHOT_FIELD}":null"#);
+        for suffix in [
+            format!("{snapshot},{snapshot}"),
+            String::from(r#""typo":null"#),
+        ] {
+            let row = format!("{{{base},{suffix}}}");
+            assert!(parse_strict_json::<HistoryEntry>(&row).is_err());
+        }
+        let row = format!("{{{base},{snapshot}}}");
+        let entry = parse_strict_json::<HistoryEntry>(&row).unwrap();
+        assert!(entry.instrument_state.is_none());
+        assert!(serde_json::to_value(entry)
+            .unwrap()
+            .get(HISTORY_SNAPSHOT_FIELD)
+            .is_none());
+    }
 
     #[test]
     fn newer_schema_is_detected_before_strict_struct_parsing() {

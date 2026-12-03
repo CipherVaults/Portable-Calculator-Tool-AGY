@@ -36,12 +36,14 @@ function assert(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 
-function casioEntry(id) {
+const snapshotField = readFileSync(join(ROOT, "crates/pcalc-api/schema/history-v1-snapshot-field.txt"), "utf8");
+
+function instrumentEntry(id) {
   const expression = "det(A) " + id;
   return {
     id, tool: "scientific", calculator: "scientific", expression, result: "23/6",
     timestampMs: Date.now(), savedBy: "manual", surface: "mini",
-    casioState: {
+    [snapshotField]: {
       version: 1, mode: "matrix",
       settings: { angleUnit: "grad", numberFormat: "FIX", complexMode: "rect", resultFormat: "exact" },
       inputs: { op: "det", fields: { a11: "1/3", a12: "-2", a21: "1.5", a22: "2.5" } },
@@ -234,13 +236,13 @@ async function runDeterministicSafetyChecks() {
   const importOk = await validateImportBundle(JSON.stringify(bundle), async (op, p) => wasmCall(op, p));
   assert(importOk.ok === true && importOk.counts.history === 1 && importOk.counts.notes === 2, "Valid bundle must pass atomic validation");
 
-  const richRow = casioEntry("casio-export");
+  const richRow = instrumentEntry("instrument-export");
   const richBundle = buildExportBundle({ appVersion: "2.0.0", historyEntries: [richRow] });
   const reimported = await validateImportBundle(JSON.stringify(richBundle), wasmCall);
-  assert(reimported.ok && isDeepStrictEqual(reimported.bundle.historyEntries[0].casioState, richRow.casioState),
-    "Validated JSON export/import must preserve every Casio snapshot field");
+  assert(reimported.ok && isDeepStrictEqual(reimported.bundle.historyEntries[0][snapshotField], richRow[snapshotField]),
+    "Validated JSON export/import must preserve every instrument snapshot field");
   const csv = buildHistoryCsv([richRow], new Map(), wasmCall("meta.versions", {}).result.historySnapshotField);
-  assert(csv.includes("casioState\r\n") && csv.includes('""a11"":""1/3""'), "CSV must quote structured Casio inputs");
+  assert(csv.includes(snapshotField + "\r\n") && csv.includes('""a11"":""1/3""'), "CSV must quote structured instrument inputs");
 
   // Atomic rejection on newer schema bundle
   const newerBundle = { ...bundle, schemaVersion: 99 };
@@ -401,7 +403,8 @@ async function runBrowserSafetyAndPerf() {
     await peer.goto(`${server.url}/index.html?mini=1&view=scientific`);
     await peer.waitFor(`document.documentElement.dataset.engineReady === "true"`);
     const imports = [perfPage, peer].map((page, writer) => {
-      const rows = Array.from({ length: 100 }, (_, i) => casioEntry("casio-" + writer + "-" + i));
+      const rows = Array.from({ length: 100 }, (_, i) => instrumentEntry("instrument-" + writer + "-" + i));
+      rows[0][snapshotField].settings.resultFormat = writer === 0 ? "improper" : "dms";
       const data = JSON.stringify(buildExportBundle({ appVersion: "2.0.0", historyEntries: rows }));
       return page.evaluate(`(() => {
         const transfer = new DataTransfer();
@@ -416,6 +419,10 @@ async function runBrowserSafetyAndPerf() {
       await page.waitFor(`document.getElementById("historySection").dataset.totalEntries === "2400"`);
       await page.evaluate(`document.getElementById("historyScopeAllBtn").click()`);
     }
+    await peer.goto(`${server.url}/index.html?mini=1&view=scientific`);
+    await peer.waitFor(`document.documentElement.dataset.engineReady === "true" &&
+      document.getElementById("historySection").dataset.totalEntries === "2400" &&
+      document.getElementById("storeSafetyBanner").classList.contains("hidden")`);
     const preserved = await perfPage.evaluate(`(async () => {
       const db = await new Promise((res, rej) => {
         const req = indexedDB.open("portable-calculator-tool-v1", 2);
@@ -429,7 +436,7 @@ async function runBrowserSafetyAndPerf() {
       });
       db.close();
       return {
-        rich: rows.filter(row => row.casioState?.mode === "matrix").length,
+        rich: rows.filter(row => row[${JSON.stringify(snapshotField)}]?.mode === "matrix").length,
         pinned: rows.filter(row => row.pinned).length,
         oldestUnprotected: rows.filter(row => !row.pinned && row.id.startsWith("seed-"))
           .sort((a, b) => a.timestampMs - b.timestampMs)[0].id,
@@ -442,7 +449,7 @@ async function runBrowserSafetyAndPerf() {
 
     // C. Two-Store Undo (Rich History Entry + Linked Note) in Real Browser
     await perfPage.evaluate(`(() => {
-      document.getElementById("historySearch").value = "det(A) casio-1-99";
+      document.getElementById("historySearch").value = "det(A) instrument-1-99";
       document.getElementById("historySearch").dispatchEvent(new Event("input", { bubbles: true }));
     })()`);
     await perfPage.waitFor(`document.querySelectorAll("#historyList .history-item").length === 1`);
@@ -499,7 +506,7 @@ async function runBrowserSafetyAndPerf() {
       return { hRec, nRec };
     })()`);
     assert(
-      afterUndo.hRec?.id === targetId && isDeepStrictEqual(afterUndo.hRec.casioState, casioEntry(targetId).casioState) &&
+      afterUndo.hRec?.id === targetId && isDeepStrictEqual(afterUndo.hRec[snapshotField], instrumentEntry(targetId)[snapshotField]) &&
       afterUndo.nRec?.body === "Full linked body in separate notes store",
       "Two-store Undo failed to restore both history entry and linked note"
     );

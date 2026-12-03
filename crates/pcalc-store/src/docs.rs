@@ -2,14 +2,14 @@
 //! and per-note files (`notes/<id>.json`).
 #![forbid(unsafe_code)]
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fs::File;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use pcalc_api::store::{check, is_valid_id, Checked, Doc};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::fs::{
     acquire_exclusive_lock, ensure_private_dir, move_aside, path_is_missing,
@@ -101,6 +101,12 @@ enum Raw {
     Unreadable,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SchemaHeader {
+    schema_version: u64,
+}
+
 enum Backend {
     Dir(PathBuf),
     Memory(Mutex<HashMap<String, Vec<u8>>>),
@@ -112,7 +118,6 @@ struct DirLock(#[allow(dead_code)] Option<File>);
 pub struct DocStore {
     backend: Backend,
     read_only: Mutex<HashMap<String, Status>>,
-    loaded: Mutex<HashSet<String>>,
     writes: Mutex<()>,
     clock: fn() -> u64,
 }
@@ -176,7 +181,6 @@ impl DocStore {
         Self {
             backend: Backend::Dir(dir.into()),
             read_only: Mutex::new(HashMap::new()),
-            loaded: Mutex::new(HashSet::new()),
             writes: Mutex::new(()),
             clock: now_secs,
         }
@@ -187,7 +191,6 @@ impl DocStore {
         Self {
             backend: Backend::Memory(Mutex::new(HashMap::new())),
             read_only: Mutex::new(HashMap::new()),
-            loaded: Mutex::new(HashSet::new()),
             writes: Mutex::new(()),
             clock: now_secs,
         }
@@ -255,6 +258,28 @@ impl DocStore {
                 let path = dir.join(rel_key);
                 write_atomic_private(&path, data).map_err(|_| StoreError::WriteFailed)
             }
+        }
+    }
+
+    fn can_keep_existing_file(&self, rel_key: &str) -> bool {
+        let Backend::Dir(dir) = &self.backend else {
+            return true;
+        };
+        let Ok(metadata) = std::fs::symlink_metadata(dir.join(rel_key)) else {
+            return false;
+        };
+        if !metadata.is_file() || metadata.permissions().readonly() {
+            return false;
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            // An atomic replacement would give this document its own private inode.
+            metadata.mode() & 0o7777 == 0o600 && metadata.nlink() == 1
+        }
+        #[cfg(not(unix))]
+        {
+            true
         }
     }
 
@@ -419,9 +444,6 @@ impl DocStore {
     }
 
     fn set_state(&self, key: &str, ro: Option<Status>) {
-        if let Ok(mut loaded) = self.loaded.lock() {
-            loaded.insert(key.to_string());
-        }
         if let Ok(mut map) = self.read_only.lock() {
             match ro {
                 Some(status) => {
@@ -435,8 +457,25 @@ impl DocStore {
     }
 
     fn load_inner(&self, doc: Doc, rel_key: &str, dir_prefix: &str, stem: &str) -> LoadOutcome {
+        self.inspect_raw(
+            doc,
+            rel_key,
+            dir_prefix,
+            stem,
+            self.read_raw(rel_key, read_cap(doc)),
+        )
+    }
+
+    fn inspect_raw(
+        &self,
+        doc: Doc,
+        rel_key: &str,
+        dir_prefix: &str,
+        stem: &str,
+        raw: Raw,
+    ) -> LoadOutcome {
         let cap = read_cap(doc);
-        match self.read_raw(rel_key, cap) {
+        match raw {
             Raw::Missing => {
                 self.set_state(rel_key, None);
                 LoadOutcome {
@@ -480,9 +519,9 @@ impl DocStore {
                         name: stem.to_string(),
                         status: Status::Ok,
                         read_only: false,
-                        schema_version: serde_json::from_str::<serde_json::Value>(&canonical)
+                        schema_version: serde_json::from_str::<SchemaHeader>(&canonical)
                             .ok()
-                            .and_then(|v| v["schemaVersion"].as_u64()),
+                            .map(|header| header.schema_version),
                         doc: Some(canonical),
                         backup: None,
                         field: None,
@@ -581,17 +620,7 @@ impl DocStore {
         json: &str,
         compare_expected: Option<Option<&str>>,
     ) -> Result<String, StoreError> {
-        let already_loaded = self
-            .loaded
-            .lock()
-            .map(|set| set.contains(rel_key))
-            .unwrap_or(false);
-        if !already_loaded {
-            let outcome = self.load_inner(doc, rel_key, dir_prefix, stem);
-            if outcome.read_only {
-                return Err(StoreError::ReadOnly);
-            }
-        } else if self
+        if self
             .read_only
             .lock()
             .map(|m| m.contains_key(rel_key))
@@ -600,13 +629,20 @@ impl DocStore {
             return Err(StoreError::ReadOnly);
         }
 
-        if let Some(expected) = compare_expected {
-            let current = self.load_inner(doc, rel_key, dir_prefix, stem);
-            if current.read_only {
-                return Err(StoreError::ReadOnly);
-            }
-            if current.doc.as_deref() != expected {
-                return Err(StoreError::Conflict);
+        // Another process may have replaced a previously writable file. Check the
+        // current bytes once while holding docs.lock, including unconditional saves.
+        let raw = self.read_raw(rel_key, read_cap(doc));
+        let same_bytes = matches!(&raw, Raw::Bytes(bytes) if bytes.as_slice() == json.as_bytes());
+        let current = self.inspect_raw(doc, rel_key, dir_prefix, stem, raw);
+        if current.read_only {
+            return Err(StoreError::ReadOnly);
+        }
+        if compare_expected.is_some_and(|expected| current.doc.as_deref() != expected) {
+            return Err(StoreError::Conflict);
+        }
+        if same_bytes && json.len() <= write_cap(doc) && self.can_keep_existing_file(rel_key) {
+            if let Some(canonical) = current.doc.filter(|canonical| canonical == json) {
+                return Ok(canonical);
             }
         }
 
@@ -867,6 +903,62 @@ mod tests {
     }
 
     #[test]
+    fn identical_canonical_save_preserves_file_timestamp_and_still_checks_conflicts() {
+        let dir = TestDir::new("identical-save");
+        let store = DocStore::in_dir(dir.path());
+        let json = store
+            .save(Doc::History, r#"{"schemaVersion":1,"entries":[]}"#)
+            .unwrap();
+        let path = dir.path().join("history.json");
+        let file = File::options().write(true).open(&path).unwrap();
+        file.set_modified(UNIX_EPOCH + std::time::Duration::from_secs(946684800))
+            .unwrap();
+        drop(file);
+        let before = std::fs::metadata(&path).unwrap().modified().unwrap();
+        assert_eq!(
+            store.save_if(Doc::History, None, &json),
+            Err(StoreError::Conflict)
+        );
+        assert_eq!(
+            store.save_if(Doc::History, Some(&json), &json).unwrap(),
+            json
+        );
+        assert_eq!(std::fs::metadata(path).unwrap().modified().unwrap(), before);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn identical_save_repairs_shared_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = TestDir::new("identical-permissions");
+        let store = DocStore::in_dir(dir.path());
+        let json = store
+            .save(Doc::History, r#"{"schemaVersion":1,"entries":[]}"#)
+            .unwrap();
+        let path = dir.path().join("history.json");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert_eq!(store.save(Doc::History, &json).unwrap(), json);
+        assert_eq!(
+            std::fs::metadata(path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+    }
+
+    #[test]
+    fn stale_writable_handle_preserves_a_replaced_future_document() {
+        let dir = TestDir::new("future-after-load");
+        let store = DocStore::in_dir(dir.path());
+        let valid = r#"{"schemaVersion":1,"entries":[]}"#;
+        store.save(Doc::History, valid).unwrap();
+        let path = dir.path().join("history.json");
+        let future = br#"{"schemaVersion":77,"extra":true}"#;
+        std::fs::write(&path, future).unwrap();
+        assert_eq!(store.save(Doc::History, valid), Err(StoreError::ReadOnly));
+        assert_eq!(std::fs::read(path).unwrap(), future);
+        assert!(list_bak_files(dir.path(), "history").is_empty());
+    }
+
+    #[test]
     fn a_newer_document_is_never_cleared() {
         let dir = TestDir::new("newer-schema");
         let store = DocStore::in_dir(dir.path());
@@ -918,11 +1010,11 @@ mod tests {
     }
 
     #[test]
-    fn casio_history_round_trips_and_enforces_the_byte_boundary() {
-        use pcalc_api::store::MAX_CASIO_STATE_BYTES;
+    fn instrument_history_round_trips_and_enforces_the_byte_boundary() {
+        use pcalc_api::store::{HISTORY_SNAPSHOT_FIELD, MAX_SNAPSHOT_BYTES};
         use serde_json::{json, Value};
 
-        let dir = TestDir::new("casio-history");
+        let dir = TestDir::new("instrument-history");
         let store = DocStore::in_dir(dir.path());
         let mut snapshot = json!({
             "version": 1, "mode": "matrix",
@@ -930,18 +1022,18 @@ mod tests {
             "inputs": { "fields": { "a11": "1/3", "a12": "-2", "a21": "0", "a22": "3" } },
             "result": "1", "steps": ["det(A)"]
         });
-        let padding = MAX_CASIO_STATE_BYTES - snapshot.to_string().len();
+        let padding = MAX_SNAPSHOT_BYTES - snapshot.to_string().len();
         snapshot["result"] = json!("x".repeat(1 + padding));
         let mut doc = json!({"schemaVersion":1,"entries":[{
             "id":"mat", "tool":"scientific", "calculator":"scientific", "expression":"det(A)",
-            "result":"1", "timestampMs": 10, "casioState":snapshot
+            "result":"1", "timestampMs": 10, (HISTORY_SNAPSHOT_FIELD):snapshot
         }]});
         let canonical = store.save_if(Doc::History, None, &doc.to_string()).unwrap();
         let loaded = DocStore::in_dir(dir.path()).load(Doc::History).unwrap();
         let value: Value = serde_json::from_str(&loaded.doc.unwrap()).unwrap();
-        assert_eq!(value["entries"][0]["casioState"], snapshot);
+        assert_eq!(value["entries"][0][HISTORY_SNAPSHOT_FIELD], snapshot);
 
-        doc["entries"][0]["casioState"]["result"] = json!("x".repeat(2 + padding));
+        doc["entries"][0][HISTORY_SNAPSHOT_FIELD]["result"] = json!("x".repeat(2 + padding));
         assert_eq!(
             store.save(Doc::History, &doc.to_string()),
             Err(StoreError::Invalid)
@@ -951,7 +1043,7 @@ mod tests {
             Some(canonical.as_str())
         );
 
-        doc["entries"][0]["casioState"] = json!({ "version": 2 });
+        doc["entries"][0][HISTORY_SNAPSHOT_FIELD] = json!({ "version": 2 });
         std::fs::write(dir.path().join("history.json"), doc.to_string()).unwrap();
         let future = store.load(Doc::History).unwrap();
         assert_eq!(future.status, Status::Newer);

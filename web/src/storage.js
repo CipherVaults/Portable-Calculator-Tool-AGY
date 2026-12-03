@@ -576,7 +576,7 @@ function isStructurallyValidHistoryRecord(rec) {
       ["deg", "rad", "grad"].includes(snapshot.settings?.angleUnit) &&
       ["NORM", "FIX", "SCI", "ENG"].includes(snapshot.settings?.numberFormat) &&
       ["real", "rect", "polar"].includes(snapshot.settings?.complexMode) &&
-      ["auto", "exact", "mixed", "decimal", "eng", "sci"].includes(snapshot.settings?.resultFormat) &&
+      ["auto", "exact", "mixed", "decimal", "eng", "sci", "improper", "dms"].includes(snapshot.settings?.resultFormat) &&
       snapshot.inputs && typeof snapshot.inputs === "object" && !Array.isArray(snapshot.inputs) &&
       typeof snapshot.result === "string" &&
       Array.isArray(snapshot.steps) && snapshot.steps.every((step) => typeof step === "string") &&
