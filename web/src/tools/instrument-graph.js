@@ -637,6 +637,8 @@ export function createInstrumentGraph({
         const functions = [];
         for (let i = 0; i < 6; i++) {
           if (!val("y" + i)) continue;
+          while (app === "graph" && functions.length < i)
+            functions.push({ id: "f" + (functions.length + 1), expression: "", enabled: false });
           functions.push({
             id: "f" + (i + 1),
             enabled: true,
@@ -647,7 +649,7 @@ export function createInstrumentGraph({
         }
         if (!functions.length) return;
         d.functions = functions;
-        d.selected = 0;
+        d.selected = functions.findIndex((f) => f.enabled);
         if(app==="graph") d.region=val("region");
         if (app === "projected") d.plotType = val("plotType");
         if (d.functions.length === 1 && ["intersection", "areaBetween"].includes(d.action))
@@ -1276,6 +1278,28 @@ export function createInstrumentGraph({
   }
   return {
     captureSession, restoreSession,
+    storeRegression(slot, expression, sine) {
+      if (!Number.isInteger(slot) || slot < 1 || slot > 6 || !expression) return false;
+      const d = docs.get("graph") ?? igDocument("graph");
+      const i = slot - 1;
+      if (d.functions[i]?.expression || d.drafts.get("functions")?.get("y" + i)) return false;
+      // Fitted phase and frequency use radians. Convert the argument for this graph's angle unit.
+      if (sine && d.angleUnit !== "rad") {
+        const [a, b, c, offset] = sine;
+        const factor = d.angleUnit === "grad" ? 200 : 180;
+        expression = `(${a})*sin((${factor}/pi)*((${b})*x+(${c})))+(${offset})`;
+      }
+      while (d.functions.length < slot)
+        d.functions.push({ id: "f" + (d.functions.length + 1), expression: "", enabled: false });
+      d.functions[i] = { id: "f" + slot, expression, enabled: true };
+      d.drafts.get("functions")?.delete("y" + i);
+      d.drafts.get("functions")?.delete("relation" + i);
+      d.result = null;
+      d.error = "";
+      if (app === "graph") { pending++; d.loading = 0; }
+      docs.set("graph", d);
+      return true;
+    },
     mount(host, id, next) {
       if (id !== app) {
         stop();

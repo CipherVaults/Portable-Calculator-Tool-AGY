@@ -415,6 +415,8 @@ if (!existsSync(join(OUT_WEB, "index.html"))) {
 } else {
   const servedHtml = readFileSync(join(OUT_WEB, "index.html"), "utf8");
   const cspMatch = servedHtml.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i);
+  if (!cspMatch || !/(?:^|;)\s*connect-src 'none'\s*(?:;|$)/.test(cspMatch[1]))
+    errors.push("target/web/index.html: require connect-src 'none'");
   if (!cspMatch) {
     errors.push("target/web/index.html: missing <meta http-equiv=\"Content-Security-Policy\">");
   } else {

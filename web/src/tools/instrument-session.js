@@ -1,3 +1,5 @@
+import { t } from "../i18n.js";
+
 /* One local document per named instrument. Store only plain, bounded data and
    preserve envelopes from newer implementations verbatim. */
 const INSTRUMENT_SESSION_LIMIT = 384 * 1024;
@@ -102,6 +104,7 @@ function instrumentSessionDocument(s) {
   )
     return false;
   if (
+    (s.listFile !== undefined && (!Number.isInteger(s.listFile) || s.listFile < 1 || s.listFile > 6)) ||
     (s.worksheet !== undefined && !instrumentWorksheet(s.worksheet)) ||
     (s.variableData !== undefined && !instrumentBindings(s.variableData)) ||
     (s.seed !== undefined && !instrumentSeed(s.seed)) ||
@@ -220,6 +223,16 @@ export function openInstrumentSession(surface) {
   }
   return {
     initial,
+    readListFile(number) {
+      return storage?.getItem(key + ":lists:" + number) ?? null;
+    },
+    writeListFile(number, original, next) {
+      const fileKey = key + ":lists:" + number;
+      if (readOnly || !storage || storage.getItem(fileKey) !== original)
+        throw Error(t("lab.storage"));
+      try { storage.setItem(fileKey, next); }
+      catch { throw Error(t("lab.storage")); }
+    },
     attach(capture, element) {
       if (readOnly) return;
       previous = JSON.stringify(capture());

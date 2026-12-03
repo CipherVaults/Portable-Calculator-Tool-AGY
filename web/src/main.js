@@ -1402,7 +1402,7 @@ async function boot() {
   async function handleExportJson() {
     const notesMap = await loadAllNotesMap();
     const bundle = buildExportBundle({
-      appVersion: meta?.app || "2.2.0",
+      appVersion: meta?.app || "2.3.0",
       settings,
       countdowns: countdownsDoc,
       historyEntries,

@@ -1,0 +1,1233 @@
+import { el, downloadTextFile } from "../dom.js";
+import { engineCall } from "../engine.js";
+import { t, normalizeAsciiDigits, localizeDigits } from "../i18n.js";
+import { statPlot } from "./stat-plot.js";
+
+const statModels = {
+  linearAxB: "ax + b",
+  linearABx: "a + bx",
+  medMed: "Med–Med",
+  quadratic: "ax² + bx + c",
+  cubic: "ax³ + bx² + cx + d",
+  quartic: "ax⁴ + bx³ + cx² + dx + e",
+  logarithmic: "a + b ln x",
+  exponentialE: "a exp(bx)",
+  exponentialBase: "a · bˣ",
+  power: "a · xᵇ",
+  sinusoidal: "a sin(bx + c) + d",
+  logistic: "c / (1 + a exp(−bx))",
+};
+const statKinds = {
+  box: "box",
+  histogram: "histogram",
+  brokenLine: "broken",
+  pie: "pie",
+  bar: "bar",
+  qq: "qq",
+  density: "density",
+};
+const statTabs = {
+  lists: "lab.lists",
+  models: "lab.models",
+  chart: "lab.graph",
+  tests: "lab.tests",
+  intervals: "lab.intervals",
+  parameters: "lcd.parameters",
+};
+const statTestIds = [
+  "z1",
+  "z2",
+  "propZ1",
+  "propZ2",
+  "t1",
+  "t2",
+  "regT",
+  "chiGof",
+  "chiInd",
+  "f2",
+  "anova1",
+  "anova2",
+];
+const statCaption = (k) => t("lab." + k);
+const statNo = (n) => localizeDigits(String(n));
+const statNum = (raw) => {
+  const s = normalizeAsciiDigits(String(raw)).trim();
+  if (!s || !Number.isFinite(Number(s))) throw Error(t("error.invalidNumber"));
+  return Number(s);
+};
+function statTestTitle(id) {
+  if (id === "regT") return statCaption("models") + " t";
+  if (id === "chiGof" || id === "chiInd")
+    return "χ² · " + statCaption(id === "chiGof" ? "gof" : "independence");
+  if (id.startsWith("anova")) return "ANOVA · " + statCaption(id === "anova1" ? "oneWay" : "twoWay");
+  return (
+    statCaption(id.endsWith("1") ? "oneSample" : "twoSample") +
+    " " +
+    (id.startsWith("prop") ? statCaption("prop") + " Z" : id.charAt(0).replace("f", "F").replace("z", "Z"))
+  );
+}
+const statSeq = (n) => Array.from({ length: n }, (_, i) => i + 1);
+const statChoice = (values) => values.map((v) => [String(v), statNo(v)]);
+const statDisplay = (n) =>
+  n == null ? "—" : typeof n === "number" ? statNo(Number(n.toPrecision(15))) : String(n);
+const statListText = (raw) =>
+  normalizeAsciiDigits(raw)
+    .replace(/^\s*\{|\}\s*$/g, "")
+    .trim()
+    .split(/[\s,;،]+/)
+    .filter(Boolean)
+    .map(statNum);
+const statDecimalText = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+function statBatch(raw) {
+  const values = normalizeAsciiDigits(raw)
+    .replace(/^\s*\{|\}\s*$/g, "")
+    .trim()
+    .split(/[\s,;،]+/)
+    .filter(Boolean);
+  if (values.length > 999 || !values.every((v) => v.length <= 192 && statDecimalText.test(v)))
+    throw Error(t("error.invalidNumber"));
+  return values;
+}
+
+export function createStatLab({ listBook, changed, changeTab, saveFunction, publishVariable, angle }) {
+  const defaults = {
+    list: "1",
+    row: "1",
+    linked: "",
+    formula: "Seq(x,x,1,10,1)",
+    model: "linearAxB",
+    x: "1",
+    y: "2",
+    freq: "0",
+    forecast: "",
+    functionSlot: "3",
+    residualList: "3",
+    test: "z1",
+    interval: "z1",
+    source: "list",
+    alternative: "twoSided",
+    nullMean: "0",
+    nullProp: "0.5",
+    sigma: "1",
+    sigma2: "1",
+    level: "0.95",
+    pooled: "0",
+    n: "10",
+    mean: "0",
+    sd: "1",
+    successes: "5",
+    n2: "10",
+    mean2: "0",
+    sd2: "1",
+    successes2: "5",
+    sample: "1",
+    sample2: "2",
+    freq1: "0",
+    freq2: "0",
+    values: "3",
+    df: "",
+    table: "",
+    contributionList: "4",
+    slot: "1",
+    start: "",
+    width: "",
+    outliers: "1",
+    overlay: "0",
+    extraBar: "0",
+    extraBar2: "0",
+    csvFormat: "comma",
+    csvTarget: "file",
+  };
+  const s = { ...defaults };
+  const charts = statSeq(3).map((n) => ({ kind: n === 1 ? "scatter" : "off", x: "1", y: "2", freq: "0" }));
+  let tab = "lists",
+    result = null,
+    message = "",
+    error = false,
+    generation = 0,
+    cursor = null,
+    traceLayer = 0,
+    zoom = 1;
+  let lcd = null,
+    pane = null,
+    selection = null;
+  const currentFile = () => listBook.active();
+  let renderCache = null;
+  const entry = (id = s.list) => {
+    const key = Number(id);
+    if (renderCache?.has(key)) return renderCache.get(key);
+    const data = listBook.read(currentFile(), key);
+    renderCache?.set(key, data);
+    return data;
+  };
+  const vals = (id) => entry(id).values.map(statNum);
+  const freq = (id) => (Number(id) ? vals(id) : undefined);
+  function discard() {
+    generation++;
+    result = null;
+    cursor = null;
+    zoom = 1;
+    traceLayer = 0;
+    message = "";
+    error = false;
+  }
+  function refresh() {
+    if (lcd?.querySelector(".stat-lab")) draw(lcd, false);
+    if (pane?.querySelector(".stat-lab")) draw(pane, true);
+    changed();
+  }
+  function change(fn) {
+    discard();
+    fn();
+    refresh();
+  }
+  function guard(run) {
+    return async () => {
+      try {
+        await run();
+      } catch (e) {
+        error = true;
+        message = e.message;
+        refresh();
+      }
+    };
+  }
+  function loadedCell() {
+    const data = entry(),
+      index = Number(s.row) - 1;
+    selection = {
+      value: data.values[index] ?? "",
+      color: String(data.colors[index] ?? 0),
+      name: data.name,
+      batch: data.values.join(", "),
+      bulk: false,
+    };
+  }
+  function selected(list, row) {
+    s.list = String(list);
+    s.row = String(Math.max(1, Math.min(999, row, entry().values.length + 1)));
+    loadedCell();
+  }
+  function writeList(id, patch) {
+    listBook.write(currentFile(), Number(id), patch);
+    loadedCell();
+    discard();
+    message = t("pct.saved");
+    refresh();
+  }
+  async function saveCell() {
+    const d = entry(),
+      index = Number(s.row) - 1,
+      revision = generation;
+    if (index > d.values.length) throw Error(t("error.invalidNumber"));
+    const values = d.values.slice(),
+      colors = d.colors.slice();
+    let value = normalizeAsciiDigits(String(selection.value)).trim();
+    if (!value || value.length > 4096) throw Error(t("error.invalidNumber"));
+    if (!statDecimalText.test(value)) {
+      const evaluated = await engineCall("calc.scientific.eval", { expression: value, angleUnit: angle() });
+      if (revision !== generation) return;
+      if (evaluated.ok !== "true" || !statDecimalText.test(evaluated.result.value))
+        throw Error(t("sci.invalid"));
+      if (JSON.stringify(d) !== JSON.stringify(entry())) throw Error(t("modal.settings.saveError"));
+      value = evaluated.result.value;
+    }
+    values[index] = value;
+    colors[index] = Number(selection.color);
+    writeList(s.list, { values, colors, name: selection.name });
+  }
+  function listButton(key, text, run, attrs = {}) {
+    const b = el("button", { type: "button", text, dataset: { statAction: key }, attrs });
+    b.addEventListener("click", guard(run));
+    return b;
+  }
+  function field(
+    key,
+    caption,
+    value,
+    { options, edit, update = false, multi = false, placeholder, math = false } = {},
+  ) {
+    const control = el(options ? "select" : multi ? "textarea" : "input", {
+      dataset: { statField: key },
+      attrs: { "aria-label": caption, dir: math ? "ltr" : undefined, placeholder, autocomplete: "off" },
+    });
+    if (options) for (const [id, title] of options) control.append(el("option", { value: id, text: title }));
+    control.value = String(value);
+    if (!options) {
+      control.spellcheck = false;
+      control.maxLength = multi ? 65535 : 4096;
+    }
+    control.addEventListener(options ? "change" : "input", () => {
+      const input = control.value;
+      if (edit) edit(input);
+      else s[key] = input;
+      if (update) {
+        discard();
+        refresh();
+      } else {
+        for (const host of [lcd, pane]) {
+          const other = host?.querySelector(`[data-stat-field="${key}"]`);
+          if (other && other !== control) other.value = input;
+        }
+        if (result && !["functionSlot", "residualList", "contributionList", "traceLayer"].includes(key)) {
+          discard();
+          for (const host of [lcd, pane]) host?.querySelector(".stat-result")?.remove();
+        }
+        generation++;
+        changed();
+      }
+    });
+    return el("label", { className: "stat-field" }, [el("span", { text: caption }), control]);
+  }
+  const input = (k, title, opts = {}) => field(k, title, s[k], opts);
+  function seriesOptions(optional = false) {
+    const options = statSeq(26).map((i) => {
+      const n = entry(i).name;
+      return [String(i), t("bundle.list") + " " + statNo(i) + (n ? " · " + n : "")];
+    });
+    return optional ? [["0", t("g3.none")], ...options] : options;
+  }
+  const listField = (key, caption, optional = false) =>
+    input(key, caption, { options: seriesOptions(optional), update: true });
+  const yesNo = [
+    ["0", "○"],
+    ["1", "●"],
+  ];
+  function actions(...nodes) {
+    return el("div", { className: "stat-actions" }, nodes);
+  }
+  function group(title, ...nodes) {
+    return el("details", { className: "stat-tools" }, [el("summary", { text: title }), ...nodes]);
+  }
+  function listPanel(companion) {
+    if (!selection) loadedCell();
+    const d = entry(),
+      id = Number(s.list),
+      row = Number(s.row);
+    const columns = statSeq(companion ? 5 : 3).map(
+      (i) => Math.min(27 - (companion ? 5 : 3), Math.max(1, id - 1)) + i - 1,
+    );
+    const table = el("table", { className: "stat-data" });
+    const head = el("tr", {}, [el("th", { text: "№" })]);
+    for (const col of columns) {
+      const column = entry(col);
+      head.append(
+        el("th", { attrs: { scope: "col" } }, [
+          listButton("column", t("bundle.list") + " " + statNo(col), () => change(() => selected(col, row)), {
+            "aria-pressed": col === id,
+          }),
+          el("small", { text: column.name }),
+        ]),
+      );
+    }
+    table.append(el("thead", {}, [head]));
+    const first = Math.floor((row - 1) / 8) * 8 + 1,
+      body = el("tbody");
+    const available = Math.max(1, ...columns.map((col) => entry(col).values.length + 1));
+    for (let i = first; i <= Math.min(999, first + 7, available); i++) {
+      const line = el("tr", {}, [el("th", { text: statNo(i), attrs: { scope: "row" } })]);
+      for (const col of columns) {
+        const column = entry(col),
+          saved = column.values[i - 1];
+        const b = listButton(
+          "cell",
+          saved === undefined ? "·" : statNo(saved),
+          () => {
+            change(() => selected(col, i));
+            (companion ? pane : lcd)?.querySelector(`[data-stat-cell="${s.list},${s.row}"]`)?.focus();
+          },
+          {
+            "aria-current": i === row && col === id,
+            "aria-label": t("bundle.list") + " " + statNo(col) + ", " + statCaption("row") + " " + statNo(i),
+          },
+        );
+        b.dataset.statCell = col + "," + i;
+        b.dataset.statColor = String(column.colors[i - 1] ?? 0);
+        line.append(el("td", {}, [b]));
+      }
+      body.append(line);
+    }
+    table.append(body);
+    function editRow(direction) {
+      if (direction === "delete" && row > d.values.length) return;
+      const values = d.values.slice(),
+        colors = d.colors.slice();
+      values.splice(row - 1, direction === "delete" ? 1 : 0, ...(direction === "delete" ? [] : ["0"]));
+      colors.splice(row - 1, direction === "delete" ? 1 : 0, ...(direction === "delete" ? [] : [0]));
+      writeList(id, { values, colors });
+    }
+    const selectedRow = field("row", statCaption("row"), row, {
+      math: true,
+      edit: (v) => {
+        s.row = v;
+      },
+    });
+    selectedRow.lastChild.addEventListener(
+      "change",
+      guard(() => change(() => selected(id, Math.trunc(statNum(s.row))))),
+    );
+    const importer = el("input", {
+      type: "file",
+      dataset: { statField: "csv" },
+      attrs: { accept: ".csv,text/csv", "aria-label": t("bundle.importCsv") },
+    });
+    importer.addEventListener(
+      "change",
+      guard(async () => {
+        const file = importer.files[0];
+        if (!file) return;
+        if (file.size > 8 * 1024 * 1024) throw Error(t("import.errorTooLarge"));
+        const fileId = currentFile(),
+          target = s.csvTarget === "list" ? id : null;
+        await listBook.importCsv(fileId, await file.text(), target);
+        if (fileId === currentFile()) change(() => selected(id, 1));
+      }),
+    );
+    async function sort(descending) {
+      const siblings = statListText(s.linked);
+      await listBook.sort(currentFile(), id, siblings, descending);
+      change(loadedCell);
+    }
+    const bulk = field("batch", statCaption("values"), selection.batch, {
+      multi: true,
+      math: true,
+      edit: (v) => {
+        selection.batch = v;
+        selection.bulk = true;
+      },
+    });
+    return [
+      el("div", { className: "stat-fields" }, [
+        field("file", statCaption("file"), currentFile(), {
+          options: statChoice(statSeq(6)),
+          update: true,
+          edit: (v) => {
+            listBook.select(Number(v));
+            selected(id, 1);
+          },
+        }),
+        field("list", t("bundle.list"), id, {
+          options: seriesOptions(),
+          update: true,
+          edit: (v) => selected(Number(v), 1),
+        }),
+      ]),
+      table,
+      el("div", { className: "stat-fields" }, [
+        selectedRow,
+        field("value", statCaption("value"), selection.value, {
+          math: true,
+          edit: (v) => {
+            selection.value = v;
+          },
+        }),
+        field("color", statCaption("color"), selection.color, {
+          options: statChoice([0, 1, 2, 3]),
+          edit: (v) => {
+            selection.color = v;
+          },
+        }),
+      ]),
+      actions(
+        listButton("saveCell", t("db.save"), saveCell),
+        listButton("insert", t("lcd.insert"), () => editRow("insert")),
+        listButton("delete", t("action.forget"), () => editRow("delete")),
+      ),
+      group(
+        statCaption("values"),
+        field("subname", statCaption("subname"), selection.name, {
+          edit: (v) => {
+            selection.name = v;
+          },
+        }),
+        bulk,
+        listButton("saveList", t("db.save"), () => {
+          const patch = { name: selection.name };
+          if (selection.bulk) {
+            patch.values = statBatch(selection.batch);
+            patch.colors = patch.values.map((v, i) => (v === d.values[i] ? (d.colors[i] ?? 0) : 0));
+          }
+          writeList(id, patch);
+        }),
+      ),
+      group(
+        statCaption("fill"),
+        input("formula", t("lcd.formula"), { math: true }),
+        listButton("fill", statCaption("fill"), async () => {
+          await listBook.fill(currentFile(), id, s.formula, angle());
+          change(loadedCell);
+        }),
+      ),
+      group(
+        statCaption("linked"),
+        input("linked", statCaption("linked"), { math: true, placeholder: "2, 3" }),
+        actions(
+          listButton("sortUp", statCaption("sortUp"), () => sort(false)),
+          listButton("sortDown", statCaption("sortDown"), () => sort(true)),
+        ),
+      ),
+      group(
+        "CSV",
+        input("csvTarget", statCaption("csvTarget"), {
+          options: [
+            ["file", statCaption("file")],
+            ["list", t("bundle.list")],
+          ],
+        }),
+        el("label", { className: "stat-field" }, [el("span", { text: t("bundle.importCsv") }), importer]),
+        input("csvFormat", statCaption("csvFormat"), {
+          options: [
+            ["comma", "1.5, 2.5"],
+            ["semicolon", "1.5; 2.5"],
+            ["decimalComma", "1,5; 2,5"],
+          ],
+          math: true,
+        }),
+        listButton("export", t("action.exportCsv"), async () => {
+          const f = currentFile();
+          downloadTextFile(
+            "PCT-" + f + ".csv",
+            await listBook.exportCsv(f, s.csvFormat),
+            "text/csv;charset=utf-8",
+          );
+        }),
+      ),
+    ];
+  }
+  function modelPanel() {
+    return [
+      el("div", { className: "stat-fields" }, [
+        input("model", statCaption("models"), { options: Object.entries(statModels), update: true }),
+        listField("x", "X"),
+        listField("y", "Y"),
+        listField("freq", statCaption("frequency"), true),
+        input("forecast", statCaption("predict"), { math: true }),
+      ]),
+    ];
+  }
+  function chartPanel() {
+    const c = charts[Number(s.slot) - 1];
+    const choose = (key, title, options) =>
+      field("graph-" + key, title, c[key], {
+        options,
+        update: true,
+        edit: (v) => {
+          c[key] = v;
+        },
+      });
+    const chartOptions = [
+      ["off", statCaption("off")],
+      ["scatter", "(x, y)"],
+      ...Object.entries(statKinds).map(([k, label]) => [k, statCaption(label)]),
+      ...Object.entries(statModels),
+    ];
+    const fields = [
+      input("slot", statCaption("graph"), { options: statChoice(statSeq(3)), update: true }),
+      choose("kind", t("graph.plotType"), chartOptions),
+    ];
+    if (c.kind !== "off") {
+      fields.push(choose("x", "X", seriesOptions()));
+      if (c.kind === "scatter" || Object.hasOwn(statModels, c.kind))
+        fields.push(choose("y", "Y", seriesOptions()));
+      if (!["bar", "qq", "pie"].includes(c.kind))
+        fields.push(choose("freq", statCaption("frequency"), seriesOptions(true)));
+      if (c.kind === "bar")
+        fields.push(listField("extraBar", "Y₂", true), listField("extraBar2", "Y₃", true));
+      if (c.kind === "box")
+        fields.push(input("outliers", statCaption("outliers"), { options: yesNo, update: true }));
+      if (["histogram", "brokenLine"].includes(c.kind))
+        fields.push(
+          input("start", statCaption("start"), { math: true }),
+          input("width", statCaption("width"), { math: true }),
+          input("overlay", statCaption("overlay"), { options: yesNo, update: true }),
+        );
+    }
+    return [el("div", { className: "stat-fields" }, fields)];
+  }
+  function inferPanel() {
+    const interval = tab === "intervals",
+      selector = interval ? "interval" : "test",
+      kind = s[selector];
+    const fields = [
+      input(selector, statCaption(tab), {
+        options: (interval ? statTestIds.slice(0, 6) : statTestIds).map((id) => [id, statTestTitle(id)]),
+        update: true,
+      }),
+    ];
+    const oneOrTwo = /^(z|t|propZ)[12]$/.test(kind) || kind === "f2",
+      two = kind.endsWith("2"),
+      prop = kind.startsWith("prop");
+    if (oneOrTwo) {
+      fields.push(
+        input("source", statCaption("source"), {
+          options: [
+            ["list", statCaption("data")],
+            ["summary", statCaption("summary")],
+          ],
+          update: true,
+        }),
+      );
+      for (const suffix of two ? ["", "2"] : [""]) {
+        const i = suffix || "1";
+        if (s.source === "list")
+          fields.push(
+            listField("sample" + suffix, statCaption("sample") + " " + statNo(i)),
+            listField("freq" + i, statCaption("frequency") + " " + statNo(i), true),
+          );
+        else {
+          fields.push(input("n" + suffix, "n" + statNo(i), { math: true }));
+          if (prop) fields.push(input("successes" + suffix, "x" + statNo(i), { math: true }));
+          else {
+            fields.push(input("mean" + suffix, "x̄" + statNo(i), { math: true }));
+            if (!kind.startsWith("z")) fields.push(input("sd" + suffix, "s" + statNo(i), { math: true }));
+          }
+        }
+        if (kind.startsWith("z")) fields.push(input("sigma" + suffix, "σ" + statNo(i), { math: true }));
+      }
+      if (kind === "t2")
+        fields.push(input("pooled", statCaption("pooled"), { options: yesNo, update: true }));
+    } else if (kind === "chiInd") {
+      fields.push(
+        input("table", statCaption("table"), { multi: true, math: true, placeholder: "12, 8; 7, 13" }),
+      );
+    } else {
+      const labels =
+        kind === "chiGof"
+          ? [statCaption("observed"), statCaption("expected")]
+          : kind.startsWith("anova")
+            ? ["A", kind === "anova2" ? "B" : "Y"]
+            : ["X", "Y"];
+      fields.push(listField("sample", labels[0]), listField("sample2", labels[1]));
+      if (kind === "anova2") fields.push(listField("values", "Y"));
+      if (kind === "regT") fields.push(listField("freq1", statCaption("frequency"), true));
+      if (kind === "chiGof") fields.push(input("df", "df", { math: true }));
+    }
+    if (interval) fields.push(input("level", statCaption("level"), { math: true }));
+    else if (!kind.startsWith("chi") && !kind.startsWith("anova")) {
+      fields.push(
+        input("alternative", statCaption("alternative"), {
+          options: [
+            ["twoSided", "≠"],
+            ["less", "<"],
+            ["greater", ">"],
+          ],
+          update: true,
+        }),
+      );
+      if (["z1", "z2", "t1", "t2", "propZ1"].includes(kind))
+        fields.push(
+          input(prop ? "nullProp" : "nullMean", prop ? "p₀" : two ? "μ₁ − μ₂" : "μ₀", { math: true }),
+        );
+    }
+    return [el("div", { className: "stat-fields" }, fields)];
+  }
+  function inferenceRequest() {
+    const interval = tab === "intervals",
+      kind = interval ? s.interval : s.test;
+    const req = { kind, ...(interval ? { interval: true, level: statNum(s.level) } : {}) };
+    if (kind.startsWith("chi")) {
+      if (kind === "chiInd")
+        req.table = s.table
+          .trim()
+          .split(/[;\n]+/)
+          .map(statListText);
+      else
+        Object.assign(req, {
+          observed: vals(s.sample),
+          expected: vals(s.sample2),
+          ...(s.df.trim() ? { df: statNum(s.df) } : {}),
+        });
+    } else if (kind.startsWith("anova")) {
+      Object.assign(req, { factorA: vals(s.sample), values: vals(kind === "anova1" ? s.sample2 : s.values) });
+      if (kind === "anova2") req.factorB = vals(s.sample2);
+    } else {
+      if (!interval) req.alternative = s.alternative;
+      if (kind === "regT") Object.assign(req, { x: vals(s.sample), y: vals(s.sample2), freq: freq(s.freq1) });
+      else {
+        for (const suffix of kind.endsWith("2") ? ["", "2"] : [""]) {
+          const n = (k) => statNum(s[k + suffix]);
+          let sample;
+          if (s.source === "list")
+            sample = { values: vals(s["sample" + suffix]), freq: freq(s["freq" + (suffix || "1")]) };
+          else if (kind.startsWith("prop")) sample = { n: n("n"), successes: n("successes") };
+          else sample = { n: n("n"), mean: n("mean"), ...(!kind.startsWith("z") ? { sd: n("sd") } : {}) };
+          req["sample" + suffix] = sample;
+          if (kind.startsWith("z")) req["sigma" + suffix] = n("sigma");
+        }
+        if (!interval && ["z1", "z2", "t1", "t2", "propZ1"].includes(kind))
+          req.null = statNum(kind === "propZ1" ? s.nullProp : s.nullMean);
+        if (kind === "t2") req.pooled = s.pooled === "1";
+      }
+    }
+    return req;
+  }
+  async function callStats(op, req) {
+    const response = await engineCall("stats." + op, req);
+    if (response.ok !== "true") throw Error(t("sci.invalid") + " · " + (response.error?.code ?? ""));
+    return response.result;
+  }
+  async function chartLayer(c, index) {
+    const x = vals(c.x),
+      frequency = freq(c.freq);
+    if (c.kind === "scatter" || Object.hasOwn(statModels, c.kind)) {
+      const y = vals(c.y);
+      if (
+        !x.length ||
+        x.length !== y.length ||
+        (frequency && (frequency.length !== x.length || frequency.some((f) => f < 0)))
+      )
+        throw Error(t("sci.invalid"));
+      const points = x.map((v, j) => [v, y[j]]).filter((_, j) => !frequency || frequency[j] > 0);
+      if (!points.length) throw Error(statCaption("missing"));
+      const fitted =
+        c.kind === "scatter" ? null : await callStats("regression", { model: c.kind, x, y, frequency });
+      return {
+        kind: fitted ? "regression" : "scatter",
+        points,
+        curve: fitted?.curve,
+        channel: index,
+        caption: statModels[c.kind] ?? "(x, y)",
+      };
+    }
+    const req = { kind: c.kind, values: x };
+    if (!["pie", "bar", "qq"].includes(c.kind)) req.frequency = frequency;
+    if (c.kind === "box") req.outliers = s.outliers === "1";
+    if (["histogram", "brokenLine"].includes(c.kind)) {
+      if (s.start.trim()) req.start = statNum(s.start);
+      if (s.width.trim()) req.width = statNum(s.width);
+      req.overlay = s.overlay === "1";
+    }
+    if (c.kind === "bar") req.series = [s.extraBar, s.extraBar2].filter((id) => Number(id)).map(vals);
+    return {
+      kind: c.kind,
+      ...(await callStats("chart", req)),
+      channel: index,
+      caption: statCaption(statKinds[c.kind]),
+    };
+  }
+  async function calculate() {
+    const task = ++generation;
+    message = "";
+    error = false;
+    try {
+      if (tab === "lists") {
+        await saveCell();
+        return;
+      }
+      let next;
+      if (tab === "chart") {
+        const active = charts.map((c, i) => [c, i]).filter(([c]) => c.kind !== "off");
+        if (!active.length || (active.length > 1 && active.some(([c]) => c.kind === "pie")))
+          throw Error(t("sci.invalid"));
+        next = { layers: await Promise.all(active.map(([c, i]) => chartLayer(c, i))) };
+      } else if (tab === "models") {
+        const x = vals(s.x),
+          y = vals(s.y);
+        const frequency = freq(s.freq);
+        const model = await callStats("regression", {
+          model: s.model,
+          x,
+          y,
+          frequency,
+          ...(s.forecast.trim() ? { forecastAt: statNum(s.forecast) } : {}),
+        });
+        if (task !== generation) return;
+        if (model.rSquared != null) publishVariable("R2", model.rSquared);
+        next = {
+          model,
+          x,
+          layers: [
+            {
+              kind: "regression",
+              points: x.map((v, i) => [v, y[i]]).filter((_, i) => !frequency || frequency[i] > 0),
+              curve: model.curve,
+            },
+          ],
+        };
+      } else {
+        const inference = await callStats("inference", inferenceRequest());
+        next = { inference, layers: inference.plot ? [{ kind: "tails", ...inference.plot }] : [] };
+      }
+      if (task !== generation) return;
+      result = next;
+      cursor = null;
+      traceLayer = 0;
+      zoom = 1;
+      refresh();
+      lcd?.querySelector(".stat-result")?.scrollIntoView({ block: "nearest" });
+    } catch (e) {
+      if (task === generation) {
+        result = null;
+        message = e.message;
+        error = true;
+        refresh();
+      }
+    }
+  }
+  function readout(key, label, value) {
+    return el("div", { className: "stat-reading" }, [
+      el("span", { text: label }),
+      el("output", { text: statDisplay(value), dataset: { statResult: key }, attrs: { dir: "ltr" } }),
+    ]);
+  }
+  function numericTable(headers, rows, key) {
+    const table = el("table", { className: "stat-numeric", dataset: { statTable: key } });
+    table.append(
+      el("thead", {}, [
+        el(
+          "tr",
+          {},
+          headers.map((text) => el("th", { text, attrs: { scope: "col" } })),
+        ),
+      ]),
+    );
+    const body = el("tbody");
+    for (const row of rows)
+      body.append(
+        el(
+          "tr",
+          {},
+          row.map((v) => el("td", { text: statDisplay(v) })),
+        ),
+      );
+    table.append(body);
+    return table;
+  }
+  function saveOutput(target, data) {
+    if (entry(target).values.length) throw Error(statCaption("occupied"));
+    listBook.write(currentFile(), Number(target), { values: data.map(String), colors: data.map(() => 0) });
+    loadedCell();
+    message = t("pct.saved");
+    error = false;
+    refresh();
+  }
+  function plotControls(layers) {
+    const l = layers[traceLayer],
+      points = l?.points ?? [];
+    const buttons = [
+      listButton("zoomIn", "+", () => adjustZoom(1.25)),
+      listButton("zoomOut", "−", () => adjustZoom(0.8)),
+      listButton("reset", t("g3.reset"), () => {
+        zoom = 1;
+        cursor = null;
+        refresh();
+      }),
+    ];
+    if (points.length)
+      buttons.push(
+        listButton(
+          "trace",
+          t("g3.trace"),
+          () => {
+            cursor = cursor === null ? 0 : null;
+            refresh();
+          },
+          { "aria-pressed": cursor !== null },
+        ),
+      );
+    if (cursor !== null)
+      buttons.push(
+        listButton("prevPoint", "←", () => step(-1)),
+        listButton("nextPoint", "→", () => step(1)),
+      );
+    if (layers.length > 1)
+      buttons.push(
+        field("traceLayer", statCaption("graph"), traceLayer, {
+          options: layers.map((layer, i) => [String(i), statNo(1 + layer.channel)]),
+          edit: (v) => {
+            traceLayer = Number(v);
+            cursor = null;
+            refresh();
+          },
+        }),
+      );
+    return actions(...buttons);
+  }
+  function resultPanel() {
+    const { model, inference, layers } = result;
+    const shown = el("section", { className: "stat-result", attrs: { "aria-label": t("lcd.result") } });
+    if (layers?.length) {
+      shown.append(statPlot(layers, { zoom, cursor, traceLayer, label: t(statTabs[tab]) }));
+      if (tab === "chart" && layers.length > 1)
+        shown.append(
+          el(
+            "div",
+            { className: "stat-legend" },
+            layers.map((l) =>
+              el("span", {
+                text: statNo(l.channel + 1) + " · " + l.caption,
+                dataset: { channel: l.channel },
+              }),
+            ),
+          ),
+        );
+      if (tab === "chart" || tab === "models") {
+        if (layers[0].kind !== "pie") shown.append(plotControls(layers));
+        const pt = cursor === null ? null : layers[traceLayer]?.points[cursor];
+        if (pt) shown.append(readout("trace", t("g3.trace"), pt.map(statDisplay).join(", ")));
+      }
+    }
+    if (model) {
+      shown.append(
+        el("div", {
+          className: "stat-equation",
+          text: "ŷ = " + (s.model === "medMed" ? "ax + b" : statModels[s.model]),
+          attrs: { dir: "ltr" },
+        }),
+        ...model.coefficients.map((v, i) => readout("coefficient" + i, "abcde"[i], v)),
+        ...Object.entries({ r: "r", rSquared: "r²", mse: "MSe", forecast: "ŷ" }).map(([k, l]) =>
+          readout(k, l, model[k]),
+        ),
+        input("functionSlot", statCaption("saveFunction"), {
+          options: statSeq(6).map((i) => [String(i), "y" + statNo(i)]),
+        }),
+        listButton("saveFunction", statCaption("saveFunction"), () => {
+          if (
+            !saveFunction(
+              Number(s.functionSlot),
+              model.expression,
+              s.model === "sinusoidal" ? model.coefficients : null,
+            )
+          )
+            throw Error(statCaption("occupied"));
+          message = t("pct.saved");
+          error = false;
+          refresh();
+        }),
+        input("residualList", statCaption("residuals"), { options: seriesOptions() }),
+        listButton("saveResiduals", statCaption("residuals"), () =>
+          saveOutput(s.residualList, model.residuals),
+        ),
+        group(
+          t("lcd.formula"),
+          el("output", {
+            className: "stat-stored-expression",
+            text: model.expression,
+            attrs: { dir: "ltr" },
+          }),
+        ),
+        group(
+          "ŷ · ε",
+          numericTable(
+            ["x", "ŷ", "ε"],
+            model.predictions.map((v, i) => [result.x[i], v, model.residuals[i]]),
+            "fit",
+          ),
+        ),
+      );
+    }
+    if (inference) {
+      const kind = tab === "intervals" ? s.interval : s.test;
+      const statistic = /^(chi)/.test(kind)
+        ? "χ²"
+        : /^(f2|anova)/.test(kind)
+          ? "F"
+          : /^(z|propZ)/.test(kind)
+            ? "z"
+            : "t";
+      const labels = {
+        estimate: "θ̂",
+        statistic,
+        p: "p",
+        df: "df",
+        df2: "df₂",
+        se: "SE",
+        critical: "q",
+        lower: "L",
+        upper: "U",
+      };
+      for (const [k, label] of Object.entries(labels))
+        if (inference[k] != null) shown.append(readout(k, label, inference[k]));
+      for (const [k, label] of Object.entries({ left: "x ≤", right: "x ≥" }))
+        if (inference.plot?.[k] != null) shown.append(readout("plot." + k, label, inference.plot[k]));
+      if (inference.regression)
+        for (const [k, v] of Object.entries(inference.regression))
+          shown.append(readout("regression." + k, k === "r2" ? "r²" : k, v));
+      if (inference.rows) {
+        const sources = {
+          factorA: "A",
+          factorB: "B",
+          interaction: "A × B",
+          error: statCaption("error"),
+          total: statCaption("total"),
+          between: statCaption("effect"),
+          within: statCaption("error"),
+          a: "A",
+          b: "B",
+        };
+        shown.append(
+          numericTable(
+            [statCaption("effect"), "SS", "df", "MS", "F", "p"],
+            inference.rows.map((r) => [sources[r.source] ?? r.source, r.ss, r.df, r.ms, r.f, r.p]),
+            "anova",
+          ),
+        );
+      }
+      if (inference.interaction) {
+        const { levelsA, levelsB, means } = inference.interaction;
+        const lines = means.map((r, i) => ({
+          kind: "interaction",
+          points: r.map((v, j) => [j + 1, v]),
+          channel: i % 6,
+          categories: levelsA,
+        }));
+        shown.append(
+          statPlot(lines, { cursor: null, traceLayer: 0, zoom: 1, label: statCaption("interaction") }),
+          el(
+            "div",
+            { className: "stat-legend" },
+            levelsB.map((v, i) =>
+              el("span", {
+                text: "B = " + statDisplay(v),
+                dataset: { channel: i % 6 },
+              }),
+            ),
+          ),
+          numericTable(
+            ["B ∖ A", ...levelsA.map(statDisplay)],
+            levelsB.map((v, i) => [v, ...means[i]]),
+            "interaction",
+          ),
+        );
+      }
+      if (inference.expected)
+        shown.append(
+          group(
+            statCaption("expected"),
+            numericTable(
+              inference.expected[0].map((_, i) => statNo(i + 1)),
+              inference.expected,
+              "expected",
+            ),
+          ),
+        );
+      if (inference.contributions)
+        shown.append(
+          group(
+            statCaption("contributions"),
+            numericTable(
+              ["i", "χ²"],
+              inference.contributions.map((v, i) => [i + 1, v]),
+              "contributions",
+            ),
+            input("contributionList", t("bundle.list"), { options: seriesOptions() }),
+            listButton("saveContributions", t("bundle.exportList"), () =>
+              saveOutput(s.contributionList, inference.contributions),
+            ),
+          ),
+        );
+    }
+    if (tab === "chart")
+      for (const l of layers) {
+        const readings = [];
+        if (l.boxPlot) readings.push(numericTable(["Min", "Q₁", "Med", "Q₃", "Max"], [l.boxPlot], "boxPlot"));
+        if (l.outliers?.length)
+          readings.push(
+            numericTable(
+              [statCaption("outliers")],
+              l.outliers.map((v) => [v]),
+              "outliers",
+            ),
+          );
+        if (l.bins?.length) readings.push(numericTable(["x₁", "x₂", "n"], l.bins, "bins"));
+        if (l.points?.length) readings.push(numericTable(["x", "y"], l.points, "points"));
+        if (l.overlay?.length) readings.push(numericTable(["x", "f(x)"], l.overlay, "overlay"));
+        for (const [i, points] of (l.series ?? []).entries())
+          readings.push(numericTable(["x", "y" + statNo(i + 1)], points, "series" + i));
+        if (readings.length) shown.append(group(t("sci.table") + " " + statNo(l.channel + 1), ...readings));
+      }
+    if (model?.summaryPoints?.length)
+      shown.append(group("Med–Med", numericTable(["x", "y"], model.summaryPoints, "summaryPoints")));
+    return shown;
+  }
+  function adjustZoom(scale) {
+    zoom = Math.max(0.25, Math.min(12, zoom * scale));
+    refresh();
+  }
+  function step(delta) {
+    const pts = result?.layers?.[traceLayer]?.points;
+    if (!pts?.length) return;
+    cursor = Math.max(0, Math.min(pts.length - 1, (cursor ?? 0) + delta));
+    refresh();
+  }
+  function draw(host, companion) {
+    renderCache = new Map();
+    const root = el("div", {
+      className: "stat-lab " + (companion ? "stat-companion" : "stat-lcd"),
+      dataset: { statTab: tab },
+    });
+    if (companion)
+      root.append(
+        el(
+          "nav",
+          { className: "stat-tabs" },
+          Object.entries(statTabs).map(([k, key]) =>
+            listButton("tab-" + k, t(key), () => changeTab(k), { "aria-pressed": k === tab }),
+          ),
+        ),
+      );
+    const nodes =
+      tab === "lists"
+        ? listPanel(companion)
+        : tab === "models"
+          ? modelPanel()
+          : tab === "chart"
+            ? chartPanel()
+            : inferPanel();
+    if (result) root.append(resultPanel());
+    if (message)
+      root.append(
+        el("output", {
+          className: error ? "stat-error" : "stat-feedback",
+          text: message,
+          attrs: { role: "status" },
+        }),
+      );
+    if (tab !== "lists") {
+      nodes.push(listButton("run", t("action.calculate"), calculate));
+      if (result) root.append(group(t("lcd.parameters"), ...nodes));
+      else root.append(...nodes);
+    } else root.append(...nodes);
+    host.replaceChildren(root);
+    renderCache = null;
+  }
+  return {
+    calculate,
+    render(host, next) {
+      if (next !== tab) {
+        discard();
+        tab = next;
+      }
+      if (next === "lists") loadedCell();
+      lcd = host;
+      draw(host, false);
+    },
+    renderCompanion(host, next, legacyResult) {
+      pane = host;
+      if (!["parameters", "result"].includes(next)) {
+        draw(host, true);
+        return;
+      }
+      const nav = el(
+        "nav",
+        { className: "stat-tabs" },
+        Object.entries(statTabs).map(([k, key]) =>
+          listButton("tab-" + k, t(key), () => changeTab(k), { "aria-pressed": k === next }),
+        ),
+      );
+      host.replaceChildren(
+        el("div", { className: "stat-companion" }, [nav, legacyResult ? legacyResult.cloneNode(true) : null]),
+      );
+    },
+    move(key) {
+      if (
+        lcd?.contains(document.activeElement) &&
+        document.activeElement.tagName === "SUMMARY" &&
+        ["ok", "exe"].includes(key)
+      ) {
+        document.activeElement.click();
+        return true;
+      }
+      if (result?.layers?.length && cursor !== null && ["left", "right"].includes(key)) {
+        step(key === "left" ? -1 : 1);
+        return true;
+      }
+      if (
+        tab === "lists" &&
+        lcd?.contains(document.activeElement) &&
+        document.activeElement?.dataset?.statCell
+      ) {
+        const [col, row] = document.activeElement.dataset.statCell.split(",").map(Number);
+        if (["ok", "exe"].includes(key)) {
+          const input = lcd.querySelector('[data-stat-field="value"]');
+          input.focus();
+          input.select();
+          return true;
+        }
+        const delta = {
+          left: [-1, 0],
+          right: [1, 0],
+          up: [0, -1],
+          down: [0, 1],
+          "page-up": [0, -8],
+          "page-down": [0, 8],
+        }[key];
+        if (delta) {
+          change(() => selected(Math.max(1, Math.min(26, col + delta[0])), row + delta[1]));
+          lcd.querySelector(`[data-stat-cell="${s.list},${s.row}"]`)?.focus();
+          return true;
+        }
+      }
+      return false;
+    },
+    editSelectedCell() {
+      if (
+        tab !== "lists" ||
+        !lcd?.contains(document.activeElement) ||
+        !document.activeElement.dataset.statCell
+      )
+        return null;
+      const input = lcd.querySelector('[data-stat-field="value"]');
+      input.focus();
+      input.select();
+      return input;
+    },
+    back() {
+      if (result || message) {
+        discard();
+        refresh();
+        return true;
+      }
+      return false;
+    },
+    capture() {
+      return { fields: { ...s }, charts: charts.map((c) => ({ ...c })) };
+    },
+    restore(saved) {
+      if (!saved?.fields) return;
+      for (const k of Object.keys(s)) {
+        const v = saved.fields[k];
+        if (typeof v === "string" && v.length <= 4096) s[k] = v;
+      }
+      for (const k of [
+        "list",
+        "x",
+        "y",
+        "sample",
+        "sample2",
+        "values",
+        "residualList",
+        "contributionList",
+        "freq",
+        "freq1",
+        "freq2",
+        "extraBar",
+        "extraBar2",
+        "row",
+        "slot",
+        "functionSlot",
+      ]) {
+        const limit = k === "row" ? 999 : k === "slot" ? 3 : k === "functionSlot" ? 6 : 26;
+        const min = ["freq", "freq1", "freq2", "extraBar", "extraBar2"].includes(k) ? 0 : 1;
+        if (!Number.isInteger(Number(s[k])) || Number(s[k]) < min || Number(s[k]) > limit) s[k] = defaults[k];
+      }
+      if (!Object.hasOwn(statModels, s.model)) s.model = defaults.model;
+      if (!["comma", "semicolon", "decimalComma"].includes(s.csvFormat)) s.csvFormat = defaults.csvFormat;
+      if (!["file", "list"].includes(s.csvTarget)) s.csvTarget = defaults.csvTarget;
+      if (!statTestIds.includes(s.test)) s.test = defaults.test;
+      if (!statTestIds.slice(0, 6).includes(s.interval)) s.interval = defaults.interval;
+      for (let i = 0; i < 3; i++) {
+        const c = saved.charts?.[i];
+        if (
+          c &&
+          ["off", "scatter", ...Object.keys(statKinds), ...Object.keys(statModels)].includes(c.kind) &&
+          ["x", "y", "freq"].every(
+            (k) =>
+              Number.isInteger(Number(c[k])) && Number(c[k]) >= (k === "freq" ? 0 : 1) && Number(c[k]) <= 26,
+          )
+        )
+          charts[i] = { kind: c.kind, x: c.x, y: c.y, freq: c.freq };
+      }
+    },
+  };
+}

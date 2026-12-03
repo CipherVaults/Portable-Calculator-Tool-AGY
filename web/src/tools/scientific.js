@@ -9,7 +9,9 @@ import { createDatabaseApp } from "./database.js";
 import { createFinancialApp } from "./financial.js";
 import { createProbSimApp } from "./prob-sim.js";
 import { createGraph3dApp } from "./graph3d.js";
+import { createStatLab } from "./stat-lab.js";
 import { worksheetCommand } from "./worksheet.js";
+import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
 import { textbookExpression, textbookDecimal, textbookMixed } from "./textbook.js";
@@ -47,7 +49,7 @@ const LCD_TABS = {
   sheet: ["cells", "formula", "chart"],
   recursion: ["rule", "table", "web", "phase"],
   inequality: ["coefficients", "result"],
-  stat: ["parameters", "result"],
+  stat: ["lists", "models", "chart", "tests", "intervals", "parameters", "result"],
   distribution: ["parameters", "result"],
   equation: ["coefficients", "result"],
   matrix: ["parameters", "result"],
@@ -60,6 +62,10 @@ const LCD_TABS = {
   complex: ["parameters", "result"],
 };
 const LCD_TAB_NAMES = {
+  lists: "lab.lists",
+  models: "lab.models",
+  tests: "lab.tests",
+  intervals: "lab.intervals",
   worksheet: "lcd.calculate",
   history: "label.history",
   functions: "lcd.functions",
@@ -236,10 +242,27 @@ export function initScientificTool({
     seed = session.initial?.seed ?? 1,
     worksheetText = session.initial?.calculator.special ?? "";
   let worksheetRows = session.initial?.worksheet ?? [];
-  const lists = Object.assign(Object.create(null), session.initial?.lists);
+  const listBook = createStatLists(session);
   const variableData = Object.assign(Object.create(null), session.initial?.variableData);
   const extraApps = new Set(["financial", "database", "probsim", "graph3d"]);
-  const companionApps = new Set([...extraApps, "sheet", "recursion"]);
+  const companionApps = new Set([...extraApps, "sheet", "recursion", "stat"]);
+  let statLab = null;
+  const inStatLab = () => app === "stat" && !["parameters", "result"].includes(tab);
+  function dataLab() {
+    if (!statLab) {
+      statLab = createStatLab({
+        listBook, changeTab, changed: () => session.schedule(), angle: () => angleUnit,
+        saveFunction: (slot, formula, radians) => {
+          const saved = graph.storeRegression(slot, formula, radians);
+          if (saved) session.schedule();
+          return saved;
+        },
+        publishVariable,
+      });
+      statLab.restore(session.initial?.statLab);
+    }
+    return statLab;
+  }
   function publishVariable(name, value) {
     const numeric = (v) =>
       typeof v !== "object" && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(String(v));
@@ -271,7 +294,7 @@ export function initScientificTool({
       !values.every((v) => /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(String(v)))
     )
       return false;
-    lists[index] = values.map(String);
+    listBook.write(listBook.active(), index, { values });
     session.schedule();
     return true;
   }
@@ -302,7 +325,9 @@ export function initScientificTool({
         exponentKey,
       },
       worksheet: worksheetRows,
-      lists,
+      listFile: listBook.active(),
+      lists: { ...(session.readListFile(1) === null ? session.initial?.lists : {}),
+        ...(listBook.answer() ? { Ans: listBook.answer() } : {}) },
       seed,
       variableData,
       calculator: {
@@ -318,6 +343,7 @@ export function initScientificTool({
       },
       symbols: Object.fromEntries(symbols),
       graph: graph.captureSession(),
+      statLab: statLab?.capture() ?? session.initial?.statLab,
       forms: Object.fromEntries(savedForms),
     };
   }
@@ -342,7 +368,7 @@ export function initScientificTool({
     return true;
   }
   function insert(text, erase = false) {
-    const field = activeField();
+    const field = (inStatLab() && statLab.editSelectedCell()) || activeField();
     if (!field || !["text", "search", "textarea"].includes(field.type)) return;
     if (field === expression) {
       const replace =
@@ -540,7 +566,8 @@ export function initScientificTool({
     try {
       const idx = save ? editingRow : null;
       const edited = idx === null ? null : worksheetRows[idx];
-      const draftLists = { ...lists };
+      const listEdit = listBook.beginWorksheet();
+      const draftLists = listEdit.lists;
       const bindings = {
         ...Object.fromEntries(Object.entries(variableData).filter(([key]) => source.includes(key))),
         ...Object.fromEntries(symbols),
@@ -577,12 +604,12 @@ export function initScientificTool({
         }
       }
       if (save) {
+        listEdit.apply(changedLists);
         worksheetRows = (edited ? worksheetRows.slice(0, idx) : worksheetRows)
           .concat(replacements)
           .slice(-30);
         editingRow = null;
         seed = row.nextSeed;
-        Object.assign(lists, draftLists);
       }
       ans = row.value;
       const value = first.value;
@@ -742,6 +769,7 @@ export function initScientificTool({
         paintValue();
       }
     } else if (graphApp()) graph.mount(content, app, tab);
+    else if (inStatLab()) dataLab().render(content, tab);
     else if (["sheet", "recursion", "inequality", "base"].includes(app) || extraApps.has(app)) {
       const id = app;
       if (!aux.has(id)) {
@@ -759,7 +787,8 @@ export function initScientificTool({
             insert(String(value));
           },
           storeList,
-          readList: (id) => lists[id],
+          listBook,
+          readList: (id) => listBook.read(listBook.active(), id).values,
           publishVariable,
           openTool,
           changed: () => session.schedule(),
@@ -891,6 +920,7 @@ export function initScientificTool({
   }
   function back() {
     if (!lcdScreenStack.length) {
+      if (inStatLab() && statLab.back()) return;
       if (app === "graph3d" && aux.get(app)?.back()) return;
       if (tab === "result" && !graphApp()) {
         tab = LCD_TABS[app][0];
@@ -1116,6 +1146,12 @@ export function initScientificTool({
     }
   }
   function showMenu(key) {
+    if (app === "stat" && key === "tools") {
+      frame("menu", t("sci.tools"), LCD_TABS.stat.filter(k => k !== "result").map(k => ({
+        label: nameOfTab(k), run: () => changeTab(k),
+      })));
+      return;
+    }
     if (app === "graph3d" && key === "tools") {
       frame("menu", t("sci.tools"), aux.get(app).tools());
       return;
@@ -1296,7 +1332,8 @@ export function initScientificTool({
     openChoices(ev.target);
   });
   function changeFocus(key) {
-    const nodes = focusableWithin(content);
+    const nodes = inStatLab() ? Array.from(content.querySelectorAll("input, textarea, select, button, summary"))
+      .filter(node => !node.disabled && node.getClientRects().length) : focusableWithin(content);
     if (!nodes.length) return;
     const idx = nodes.indexOf(document.activeElement);
     nodes[Math.max(0, Math.min(nodes.length - 1, idx + (key === "up" ? -1 : 1)))]?.focus();
@@ -1404,6 +1441,7 @@ export function initScientificTool({
       render();
       return;
     }
+    if (inStatLab() && statLab.move(key)) return;
     if (extraApps.has(app) && aux.get(app)?.move?.(key)) return;
     if (["up", "down", "left", "right", "page-up", "page-down"].includes(key)) {
       if (graphApp() && (!["left", "right"].includes(key) || !content.querySelector("form"))) {
@@ -1459,6 +1497,11 @@ export function initScientificTool({
       }
     }
     if (key === "ok" || key === "exe") {
+      if (inStatLab()) {
+        if (content.contains(focused) && focused.tagName === "BUTTON") focused.click();
+        else statLab.calculate();
+        return;
+      }
       if (app === "calculate") {
         if (tab === "history") content.children[selectedHistory]?.click();
         else evaluate();
@@ -1591,6 +1634,13 @@ export function initScientificTool({
         String(button.dataset.wbChoice === (companionApps.has(companionTab) ? "app" : companionTab)),
       );
     }
+    if (app === "stat" && companionTab === "stat") {
+      byId("sciWbGraphPane").hidden = true;
+      host.hidden = false;
+      host.classList.remove("hidden");
+      dataLab().renderCompanion(host, tab, tab === "result" ? results.get("stat")?.node : null);
+      return;
+    }
     if (
       companionApps.has(app) &&
       aux.get(app)?.renderCompanion &&
@@ -1685,7 +1735,7 @@ export function initScientificTool({
       };
     }
     if (data.workbench && LCD_TABS[data.workbench]) {
-      setApp(data.workbench);
+      setApp(data.workbench, data.workbench === "stat" ? "parameters" : undefined);
       if (forms.has(app)) await forms.get(app).restore(data);
       else if (aux.has(app)) {
         await aux.get(app).restore(data);

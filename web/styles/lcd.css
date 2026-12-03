@@ -693,3 +693,81 @@
 .g3-lcd .g3-readouts { font-size: .90em; }
 .g3-lcd .g3-error { color: var(--lcd-error-ink); }
 .g3-lcd .g3-inspector:has(.g3-readouts:empty):not(:has(.g3-field)) { padding: 0; }
+
+#sciWbSolverPane:not([hidden]):has(.stat-companion) { display: block; overflow: auto; min-inline-size: 0; }
+.stat-lab { display: grid; align-content: start; gap: .55em; min-inline-size: 0; }
+.stat-companion { padding: .65em; color: var(--text-primary); }
+.stat-lcd { padding: .2em .3em; color: var(--hw-lcd-fg); }
+.stat-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(13em,100%),1fr)); gap: .4em .8em; }
+.stat-field { display: grid; gap: .18em; min-inline-size: 0; align-content: end; }
+.stat-field span { font-weight: 600; font-size: .85em; }
+.stat-field :is(input,select,textarea) { box-sizing: border-box; inline-size: 100%; min-inline-size: 0; font: inherit; }
+.stat-field textarea { resize: vertical; min-block-size: 3em; }
+.stat-companion .stat-field :is(input,select,textarea) {
+  padding: .35em .55em; color: var(--text-primary); background: var(--bg-well);
+  border: 1px solid var(--border-default); border-radius: .3em;
+}
+.stat-tabs, .stat-actions { display: flex; flex-wrap: wrap; align-items: end; gap: .3em; }
+.stat-tabs { padding-block-end: .5em; border-block-end: 1px solid var(--border-default); }
+.stat-companion button {
+  color: var(--text-primary); background: var(--bg-surface); border: 1px solid var(--border-default);
+  border-radius: .28em; padding: .3em .6em; cursor: pointer; font: inherit; font-size: .88em;
+}
+.stat-companion button[aria-pressed="true"], .stat-companion button[aria-current="true"] {
+  color: var(--bg-surface); background: var(--text-primary); font-weight: 700;
+}
+.stat-companion [data-stat-action="run"] { justify-self: start; padding-inline: 1.3em; }
+.stat-data, .stat-numeric { border-collapse: collapse; inline-size: 100%; font-variant-numeric: tabular-nums; }
+.stat-data { table-layout: fixed; }
+.stat-data :is(td,th), .stat-numeric :is(td,th) { border-block-end: 1px solid var(--border-default); padding: .15em; }
+.stat-data th:first-child { inline-size: 2.1em; }
+.stat-data button { inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat-data th small { display: block; overflow-wrap: anywhere; }
+.stat-numeric :is(td,th) { text-align: end; overflow-wrap: anywhere; }
+.stat-tools { padding-block: .2em; min-inline-size: 0; }
+.stat-tools summary { cursor: pointer; font-weight: 600; }
+.stat-tools[open] summary { margin-block-end: .35em; }
+.stat-result { display: grid; gap: .34em; min-inline-size: 0; }
+.stat-result .stat-field { max-inline-size: 26em; }
+.stat-result > button { justify-self: start; }
+.stat-reading { display:flex; justify-content:space-between; gap:1em; border-block-end:1px solid var(--border-subtle); }
+.stat-reading output, .stat-equation, .stat-stored-expression { font-family: var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat-error { font-weight: 700; }
+.stat-plot {
+  display:block; inline-size:100%; max-block-size:27rem; direction:ltr;
+  background:var(--graph-paper-bg); color:var(--graph-paper-axis); border:1px solid var(--graph-paper-border);
+}
+.stat-plot :is(.stat-axis,.stat-cursor) { stroke:var(--graph-paper-axis); stroke-width:1.2; }
+.stat-plot .stat-cursor { stroke-dasharray: 4 3; }
+.stat-grid { stroke:var(--graph-paper-grid-major); stroke-width:.7; }
+.stat-tick { font:11px var(--font-mono); fill:var(--graph-paper-axis); }
+.stat-plot [data-channel="0"] { color:var(--graph-paper-curve-1); }
+.stat-plot [data-channel="1"] { color:var(--graph-paper-curve-2); }
+.stat-plot [data-channel="2"] { color:var(--graph-paper-curve-3); }
+.stat-plot [data-channel="3"] { color:var(--graph-paper-curve-4); }
+.stat-plot [data-channel="4"] { color:var(--graph-paper-curve-5); }
+.stat-plot [data-channel="5"] { color:var(--graph-paper-curve-6); }
+.stat-line, .stat-box { fill:none; stroke:currentColor; stroke-width:1.9; }
+.stat-mark, .stat-area, .stat-slice { fill:currentColor; }
+.stat-area { opacity:.4; }
+.stat-bar { fill:currentColor; fill-opacity:.6; stroke:currentColor; stroke-width:.9; }
+.stat-trace { fill:var(--graph-paper-bg); stroke:var(--graph-paper-axis); stroke-width:2; }
+.stat-pie-label { fill:var(--graph-paper-axis); stroke:var(--graph-paper-bg); stroke-width:3; paint-order:stroke; font: 600 12px var(--font-ui); }
+.stat-legend { display: flex; flex-wrap: wrap; gap: .25em .7em; font-size: .9em; }
+.stat-legend span { padding-inline-start: .35em; }
+.stat-lab .stat-data button[data-stat-color="1"], #sciLcdViewport [data-stat-color="1"], .stat-legend [data-channel="0"] { border-inline-start: .35em solid var(--graph-paper-curve-1); }
+.stat-lab .stat-data button[data-stat-color="2"], #sciLcdViewport [data-stat-color="2"], .stat-legend [data-channel="1"] { border-inline-start: .35em solid var(--graph-paper-curve-2); }
+.stat-lab .stat-data button[data-stat-color="3"], #sciLcdViewport [data-stat-color="3"], .stat-legend [data-channel="2"] { border-inline-start: .35em solid var(--graph-paper-curve-3); }
+.stat-legend [data-channel="3"] { border-inline-start: .35em solid var(--graph-paper-curve-4); }
+.stat-legend [data-channel="4"] { border-inline-start: .35em solid var(--graph-paper-curve-5); }
+.stat-legend [data-channel="5"] { border-inline-start: .35em solid var(--graph-paper-curve-6); }
+.stat-lcd .stat-field { grid-template-columns: minmax(4em,.8fr) minmax(4.5em,1.2fr); align-items: center; gap: .15em; }
+.stat-lcd .stat-fields, .stat-lcd .stat-result { gap: .15em; }
+#sciLcdViewport .stat-lcd .stat-actions button, #sciLcdViewport .stat-lcd > button, #sciLcdViewport .stat-lcd .stat-result > button {
+  border: 1px solid currentColor; padding: .1em .35em;
+}
+.stat-lcd .stat-plot { max-block-size: 8em; }
+.stat-lcd :is(.stat-data,.stat-numeric) { font-size:.92em; }
+.stat-lcd .stat-data :is(td,th), .stat-lcd .stat-numeric :is(td,th) { border-color:var(--graph-paper-border); }
+.stat-lcd .stat-field :is(input,textarea,select) { color:var(--hw-lcd-fg); background:var(--hw-lcd-bg); }
+[dir="rtl"] .stat-lab { direction: rtl; }

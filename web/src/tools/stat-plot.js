@@ -1,0 +1,240 @@
+import { SVG_NS } from "../icons.js";
+import { localizeDigits } from "../i18n.js";
+
+function statSvg(tag, attrs, text) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+// Every layer shares one data-space window. Only the chart marks are clipped when zooming.
+export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
+  const width = 440,
+    height = 195,
+    left = 45,
+    right = 428,
+    top = 10,
+    bottom = 165;
+  const svg = statSvg("svg", {
+    viewBox: `0 0 ${width} ${height}`,
+    role: "img",
+    "aria-label": label,
+    class: "stat-plot",
+    "data-stat-plot": layers.map((l) => l.kind).join(" "),
+  });
+  svg.append(statSvg("title", {}, label));
+  if (layers[0]?.kind === "pie") {
+    let angle = -Math.PI / 2;
+    layers[0].points.forEach(([id, fraction], index) => {
+      if (!(fraction > 0)) return;
+      const end = angle + fraction * Math.PI * 2;
+      const point = (a, r) => [width / 2 + r * Math.cos(a), height / 2 + r * Math.sin(a)];
+      const attrs = { class: "stat-slice", "data-channel": index % 6 };
+      const mark =
+        fraction >= 1
+          ? statSvg("circle", { cx: width / 2, cy: height / 2, r: 88, ...attrs })
+          : statSvg("path", {
+              d: `M220,97.5 L${point(angle, 88)} A88,88 0 ${fraction > 0.5 ? 1 : 0},1 ${point(end, 88)} Z`,
+              ...attrs,
+            });
+      mark.append(
+        statSvg("title", {}, localizeDigits(id + " · " + Number((100 * fraction).toPrecision(5)) + "%")),
+      );
+      svg.append(mark);
+      if (fraction >= 0.055) {
+        const [x, y] = point((angle + end) / 2, 60);
+        svg.append(
+          statSvg(
+            "text",
+            { x, y, class: "stat-pie-label", "text-anchor": "middle" },
+            localizeDigits(String(id)),
+          ),
+        );
+      }
+      angle = end;
+    });
+    return svg;
+  }
+  let xMin = Infinity,
+    xMax = -Infinity,
+    yMin = Infinity,
+    yMax = -Infinity;
+  function include(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    xMin = Math.min(xMin, x);
+    xMax = Math.max(xMax, x);
+    yMin = Math.min(yMin, y);
+    yMax = Math.max(yMax, y);
+  }
+  for (const l of layers) {
+    for (const pts of [l.points, l.overlay, l.curve, ...(l.series ?? [])])
+      for (const [x, y] of pts ?? []) include(x, y);
+    for (const [lo, hi, n] of l.bins ?? []) {
+      include(lo, 0);
+      include(hi, n);
+    }
+    if (l.kind === "box") {
+      for (const x of [...(l.boxPlot ?? []), ...(l.outliers ?? [])]) {
+        include(x, 0);
+        include(x, 1);
+      }
+    }
+    if (l.kind === "bar") {
+      include(0.45, 0);
+      include(l.points.length + 0.55, 0);
+    }
+    if (["density", "tails"].includes(l.kind) && l.points.length) include(l.points[0][0], 0);
+  }
+  if (!Number.isFinite(xMin)) return svg;
+  const selected = layers[traceLayer];
+  const at = cursor === null ? null : selected?.points?.[cursor];
+  const spanX = ((xMax - xMin || Math.max(1, Math.abs(xMax) * 0.1)) * 1.07) / zoom;
+  const spanY = ((yMax - yMin || Math.max(1, Math.abs(yMax) * 0.1)) * 1.13) / zoom;
+  const xc = at && zoom > 1 ? at[0] : xMin / 2 + xMax / 2;
+  const yc = at && zoom > 1 ? at[1] : yMin / 2 + yMax / 2;
+  xMin = xc - spanX / 2;
+  yMin = yc - spanY / 2;
+  const px = (n) => left + ((n - xMin) / spanX) * (right - left);
+  const py = (n) => bottom - ((n - yMin) / spanY) * (bottom - top);
+  const number = (n) => localizeDigits(String(Number(n.toPrecision(3))));
+  const line = (x1, y1, x2, y2, cls) => statSvg("line", { x1, y1, x2, y2, class: cls });
+  const boxesOnly = layers.every((layer) => layer.kind === "box");
+  const categories = layers[0]?.categories ?? (layers.length === 1 && layers[0].kind === "bar"
+    ? layers[0].points.map(([category]) => category) : null);
+  for (let i = 0; i <= 4; i++) {
+    const x = left + ((right - left) * i) / 4,
+      y = bottom - ((bottom - top) * i) / 4;
+    if (!boxesOnly) svg.append(line(left, y, right, y, "stat-grid"));
+    if (!categories)
+      svg.append(
+        line(x, top, x, bottom, "stat-grid"),
+        statSvg(
+          "text",
+          {
+            x,
+            y: bottom + 17,
+            "text-anchor": i === 0 ? "start" : i === 4 ? "end" : "middle",
+            class: "stat-tick",
+          },
+          number(xMin + (spanX * i) / 4),
+        ),
+      );
+    if (!boxesOnly) svg.append(
+      statSvg(
+        "text",
+        { x: left - 4, y: y + 4, "text-anchor": "end", class: "stat-tick" },
+        number(yMin + (spanY * i) / 4),
+      ),
+    );
+  }
+  if (categories)
+    categories.forEach((level, i) => {
+      if (i % Math.ceil(categories.length / 6) !== 0 && i !== categories.length - 1) return;
+      const x = px(i + 1);
+      svg.append(
+        line(x, top, x, bottom, "stat-grid"),
+        statSvg(
+          "text",
+          {
+            x,
+            y: bottom + 17,
+            "text-anchor": i === 0 ? "start" : i === categories.length - 1 ? "end" : "middle",
+            class: "stat-tick",
+          },
+          (layers[0].kind === "interaction" ? "A = " : "") + localizeDigits(String(level)),
+        ),
+      );
+    });
+  svg.append(line(left, bottom, right, bottom, "stat-axis"));
+  if (!boxesOnly) svg.append(line(left, top, left, bottom, "stat-axis"));
+  const marks = statSvg("svg", {
+    x: left,
+    y: top,
+    width: right - left,
+    height: bottom - top,
+    viewBox: `${left} ${top} ${right - left} ${bottom - top}`,
+    overflow: "hidden",
+  });
+  svg.append(marks);
+  function path(points, close = false) {
+    const d = points
+      .map(([x, y], i) => (i ? "L" : "M") + px(x).toFixed(3) + "," + py(y).toFixed(3))
+      .join(" ");
+    return statSvg("path", { d: d + (close ? " Z" : ""), class: close ? "stat-area" : "stat-line" });
+  }
+  function rect(lo, hi, a, b, cls) {
+    return statSvg("rect", {
+      x: px(lo),
+      y: Math.min(py(a), py(b)),
+      width: Math.max(0.4, px(hi) - px(lo)),
+      height: Math.max(0.4, Math.abs(py(a) - py(b))),
+      class: cls,
+    });
+  }
+  layers.forEach((l, i) => {
+    const g = statSvg("g", { "data-channel": l.channel ?? i, "data-stat-layer": l.kind });
+    marks.append(g);
+    if (l.kind === "box" && l.boxPlot) {
+      const [lo, q1, med, q3, hi] = l.boxPlot;
+      for (const x of [lo, hi]) g.append(line(px(x), py(0.32), px(x), py(0.68), "stat-line"));
+      g.append(
+        line(px(lo), py(0.5), px(q1), py(0.5), "stat-line"),
+        line(px(q3), py(0.5), px(hi), py(0.5), "stat-line"),
+        rect(q1, q3, 0.25, 0.75, "stat-box"),
+        line(px(med), py(0.25), px(med), py(0.75), "stat-line"),
+      );
+      for (const x of l.outliers)
+        g.append(statSvg("circle", { cx: px(x), cy: py(0.5), r: 3, class: "stat-mark" }));
+    } else if (l.kind === "histogram") {
+      for (const [lo, hi, y] of l.bins) g.append(rect(lo, hi, 0, y, "stat-bar"));
+    } else if (l.kind === "bar") {
+      const groups = l.series?.length ? l.series : [l.points];
+      groups.forEach((points, group) => {
+        const band = 0.8 / groups.length;
+        for (const [x, y] of points) {
+          const bar = rect(x - 0.4 + group * band, x - 0.4 + (group + 1) * band, 0, y, "stat-bar");
+          bar.setAttribute("data-channel", String((i + group) % 6));
+          g.append(bar);
+        }
+      });
+    } else if (["scatter", "qq", "regression"].includes(l.kind)) {
+      for (const [x, y] of l.points)
+        g.append(statSvg("circle", { cx: px(x), cy: py(y), r: 2.6, class: "stat-mark" }));
+    } else {
+      if (l.kind === "tails") {
+        for (const [side, cut] of [
+          ["left", l.left],
+          ["right", l.right],
+        ]) {
+          if (!Number.isFinite(cut)) continue;
+          const take = side === "left" ? (p) => p[0] <= cut : (p) => p[0] >= cut;
+          const region = l.points.filter(take);
+          if (region.length) g.append(path([[region[0][0], 0], ...region, [region.at(-1)[0], 0]], true));
+          // A finite cutoff can have less than one display pixel of probability mass.
+          // Keep its exact position visible without inflating the shaded density.
+          const x = px(cut),
+            base = py(0);
+          const marker = statSvg("path", {
+            d: `M${x - 3},${base - 6} L${x + 3},${base - 6} L${x},${base} Z`,
+            class: "stat-mark",
+            "data-stat-cutoff": side,
+          });
+          marker.append(
+            statSvg("title", {}, (side === "left" ? "x ≤ " : "x ≥ ") + localizeDigits(String(cut))),
+          );
+          g.append(marker);
+        }
+      }
+      if (l.points?.length) g.append(path(l.points));
+    }
+    if (l.overlay?.length) g.append(path(l.overlay));
+    if (l.curve?.length) g.append(path(l.curve));
+  });
+  if (at)
+    marks.append(
+      line(px(at[0]), top, px(at[0]), bottom, "stat-cursor"),
+      statSvg("circle", { cx: px(at[0]), cy: py(at[1]), r: 4, class: "stat-trace" }),
+    );
+  return svg;
+}
