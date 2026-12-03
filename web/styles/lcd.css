@@ -509,3 +509,187 @@
 
 #card-scientific.lcd-fullscreen #sciLcd { grid-template-rows: 1.6em minmax(0,1fr); }
 #sciLcdSoftbar[hidden] { display: none; }
+#sciWbSolverPane:not([hidden]):has(.g3-workbench) {
+  display: block;
+  min-inline-size: 0;
+}
+.g3-root { min-inline-size: 0; }
+.g3-workbench {
+  display: grid;
+  gap: .55rem;
+  color: var(--text-primary);
+}
+.g3-plot {
+  position: relative;
+  overflow: hidden;
+  background: var(--graph-paper-bg);
+}
+.g3-workbench .g3-plot {
+  block-size: clamp(13rem, 43vh, 35rem);
+  border: 1px solid var(--graph-paper-border);
+  border-radius: .5rem;
+}
+.g3-root [data-g3-canvas="scene"] {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.g3-root [data-g3-canvas="scene"]:active { cursor: grabbing; }
+.g3-root .g3-section-canvas {
+  position: absolute;
+  inset-block-end: 3%;
+  inset-inline-start: 2%;
+  inline-size: 25%;
+  block-size: 37%;
+  background: var(--graph-paper-bg);
+  border: 1px solid var(--graph-paper-border);
+  border-radius: .22rem;
+}
+.g3-plot-tools {
+  position: absolute;
+  inset-block-start: .55rem;
+  inset-inline-end: .55rem;
+  display: flex;
+  align-items: center;
+  gap: .2rem;
+}
+.g3-view-name {
+  position: absolute;
+  inset-block-start: .65rem;
+  inset-inline-start: .7rem;
+  padding-block: .24rem;
+  padding-inline: .5rem;
+  color: var(--graph-paper-axis);
+  background: var(--graph-paper-bg);
+  border: 1px solid var(--graph-paper-border);
+  border-radius: .22rem;
+  font: 600 .75rem var(--font-ui);
+}
+.g3-workbench button, .g3-workbench summary { cursor: pointer; }
+#sciWbSolverPane .g3-workbench button {
+  min-block-size: 1.9rem;
+  border: 1px solid var(--border-default);
+  border-radius: .32rem;
+  padding-block: .24rem;
+  padding-inline: .6rem;
+  font: inherit;
+  font-size: .81rem;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+#sciWbSolverPane .g3-workbench :is([aria-pressed="true"], [aria-current="true"], .g3-primary) {
+  background: var(--text-primary);
+  color: var(--bg-surface);
+}
+#sciWbSolverPane .g3-plot-tools button {
+  background: var(--graph-paper-bg);
+  border-color: var(--graph-paper-border);
+  color: var(--graph-paper-axis);
+  font-weight: 650;
+}
+#sciWbSolverPane .g3-plot-tools button[aria-pressed="true"] { background: var(--graph-paper-axis); color: var(--graph-paper-bg); }
+.g3-legend, .g3-tabs, .g3-button-row, .g3-stepper { display: flex; flex-wrap: wrap; gap: .32rem; }
+#sciWbSolverPane .g3-legend button {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  border-color: transparent;
+  background: transparent;
+}
+.g3-legend [data-g3-slot]::before {
+  content: "";
+  inline-size: .65rem;
+  block-size: .65rem;
+  border-radius: 50%;
+  background: var(--spatial-object-1);
+  outline: 1px solid currentColor;
+}
+.g3-legend [data-g3-slot="1"]::before { background: var(--spatial-object-2); }
+.g3-legend [data-g3-slot="2"]::before { background: var(--spatial-object-3); }
+.g3-tabs { border-block-end: 1px solid var(--border-default); padding-block-end: .45rem; }
+.g3-inspector, .g3-controls, .g3-form, .g3-window[open] { display: grid; gap: .45rem; align-content: start; }
+.g3-workbench .g3-inspector { padding-block-end: .5rem; }
+.g3-field {
+  display: grid;
+  align-items: center;
+  gap: .55em;
+  grid-template-columns: minmax(4em, .8fr) minmax(5em, 1.5fr);
+}
+.g3-field :is(input,select), .g3-stepper input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  box-sizing: border-box;
+}
+.g3-form button { justify-self: end; }
+.g3-workbench .g3-field { max-inline-size: 38rem; font-size: .88rem; }
+.g3-workbench .g3-form {
+  grid-template-columns: repeat(auto-fit,minmax(min(17rem,100%),1fr));
+  align-items: end;
+}
+.g3-workbench .g3-form button { justify-self: start; }
+.g3-workbench .g3-field :is(input, select) {
+  font: inherit;
+  background: var(--bg-well);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: .3rem;
+  padding-block: .35rem;
+  padding-inline: .45rem;
+}
+.g3-stepper { align-items: center; flex-wrap: nowrap; max-inline-size: 38rem; }
+.g3-stepper input { flex: 1; }
+.g3-readouts { display: grid; gap: .22em; }
+.g3-workbench .g3-readouts { font-size: .88rem; }
+.g3-reading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .3em .9em;
+  overflow-wrap: anywhere;
+}
+.g3-reading output, .g3-equation { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.g3-method { font-size: .88em; }
+.g3-workbench .g3-section-readings { border-block-start: 1px solid var(--border-default); padding-block-start: .36rem; }
+.g3-workbench .g3-error { color: var(--text-primary); font-weight: 700; }
+.g3-lcd .g3-plot { block-size: 100%; }
+.g3-lcd { block-size: 100%; }
+.g3-lcd:has(.g3-plot) { display: flex; flex-direction: column; }
+.g3-lcd:has(.g3-plot) .g3-inspector { min-block-size: 0; overflow: auto; scrollbar-width: thin; }
+.g3-lcd .g3-plot { flex: 1 0 auto; }
+.g3-lcd .g3-lcd-summary {
+  flex: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-block: .12em;
+  padding-inline: .4em;
+  color: var(--lcd-active-ink);
+  background: var(--lcd-active-bg);
+  font: 650 .93em var(--font-mono);
+}
+.g3-equation { min-inline-size: 0; overflow-wrap: anywhere; }
+.g3-workbench:is([data-g3-mode="slice"],[data-g3-mode="relations"]) .g3-inspector {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(15rem,100%),1fr));
+  gap: .8rem;
+  align-items: start;
+}
+.g3-workbench:is([data-g3-mode="slice"],[data-g3-mode="relations"]) .g3-inspector > :is(.g3-readouts,.g3-controls,.g3-field) {
+  border: 1px solid var(--border-default);
+  border-radius: .4rem;
+  padding: .6rem;
+  background: var(--bg-surface);
+}
+.g3-workbench .g3-section-readings:first-child { border-block-start: 0; }
+.g3-lcd:is([data-g3-mode="slice"],[data-g3-mode="relations"]) .g3-plot,
+.g3-lcd[data-g3-mode="graph"]:has(.g3-field) .g3-plot { block-size: 54%; min-block-size: 2.25em; }
+.g3-lcd .g3-inspector { padding-inline: .4em; }
+.g3-lcd .g3-inspector, .g3-lcd .g3-controls, .g3-lcd .g3-form { gap: .18em; }
+.g3-lcd .g3-field { gap: .24em; grid-template-columns: minmax(4em,.86fr) minmax(4.5em,1.14fr); }
+.g3-lcd .g3-section-canvas { inline-size: 27%; block-size: 75%; }
+.g3-lcd .g3-readouts { font-size: .90em; }
+.g3-lcd .g3-error { color: var(--lcd-error-ink); }
+.g3-lcd .g3-inspector:has(.g3-readouts:empty):not(:has(.g3-field)) { padding: 0; }

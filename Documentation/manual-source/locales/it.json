@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Manuale utente offline",
-    "reference": "Guida allo strumento · v2.1",
+    "reference": "Guida allo strumento · v2.2",
     "contents": "Indice",
     "search": "Cerca un capitolo…",
     "clear": "Cancella ricerca",
@@ -113,5 +113,14 @@
     "title": "Simulazioni, ricorrenze e fogli",
     "body": "Simula monete, dadi, ruote, biglie, carte o interi. Imposta seme, prove e pesi disponibili. Avvia il calcolo, leggi le barre delle frequenze e scegli la lista per l’esportazione. Anche le distribuzioni geometrica e ipergeometrica accettano liste di input.",
     "tip": "Per il diagramma a ragnatela usa una ricorrenza di primo ordine con passo 1. Il diagramma di fase abbina termini consecutivi. Importare CSV sostituisce il foglio corrente. Esportalo prima se serve una copia. Indica un intervallo come A1:B3 per il grafico. CellIf seleziona un ramo, CellProd moltiplica un intervallo e Grab legge una cella."
+  },
+  "graph-3d": {
+    "title": "Grafico 3D",
+    "body": "Nella calcolatrice scientifica premi {home} e apri Grafico 3D. Scegli una posizione, il tipo di oggetto e i suoi valori. Puoi disegnare insieme fino a tre oggetti. La Mini autonoma usa gli stessi comandi. Sul desktop strumento e pannello condividono la scena.",
+    "templates": "Definisci una retta con due punti distinti oppure con un punto e una direzione non nulla. Per un piano inserisci la normale e il membro destro di {plane3d}, oppure tre punti non allineati. La sfera richiede centro e raggio positivo. Il cilindro usa il centro e l’asse. Il cono parte dal vertice nella direzione dell’asse. Entrambi richiedono raggio e altezza positivi.",
+    "functions": "Per una superficie esplicita inserisci il membro destro di {surface3d}. Per una curva parametrica esprimi X, Y e Z in funzione di s e specifica l’intervallo. Per una superficie aggiungi t e un secondo intervallo. Per una superficie di rotazione inserisci {profileX} attorno a X o {profileY} attorno a Y e l’intervallo sull’asse.",
+    "view": "Trascina o usa le frecce per ruotare. Regola lo zoom, scegli la vista isometrica, frontale, dall’alto o laterale oppure ripristina la vista. Attiva la rotazione automatica da {tools}. Mostra o nascondi assi, riquadro e griglia e regola la trasparenza. La traccia indica le coordinate. Cambia scheda con i tasti dedicati e torna indietro con {back}.",
+    "slice": "Scegli il taglio X, Y o Z per fissare la coordinata. Sposta il cursore o inserisci un valore. Leggi il contorno nelle due coordinate rimanenti. La sezione di una sfera può essere un cerchio, un punto di tangenza o l’insieme vuoto. Le curve sono disegnate mediante spezzate. Aumenta le suddivisioni per vedere dettagli più fini delle funzioni campionate. Per una funzione immessa, una griglia finita può non rilevare piccole componenti o tangenze.",
+    "relations": "Seleziona due rette, due piani o una retta e un piano. Leggi il punto o la retta di intersezione, l’angolo in gradi e la distanza minima. L’intersezione ad angolo retto è ortogonale. Due rette non parallele che non si incontrano sono sghembe. Oggetti paralleli distinti hanno distanza positiva. Gli oggetti coincidenti occupano la stessa retta o lo stesso piano. Ogni punto di una retta contenuta in un piano ha distanza zero dal piano. Le coordinate esatte sono frazioni calcolate dai valori binari a 64 bit memorizzati. L’angolo e la distanza sono arrotondati per la visualizzazione."
   }
 }

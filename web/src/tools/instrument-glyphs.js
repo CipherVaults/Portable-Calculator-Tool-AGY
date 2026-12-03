@@ -1,5 +1,8 @@
 // VectorCraft masters expressed as SVG primitives for the offline renderer.
 const instrumentArtwork = {
+  "graph3d": [
+    ["path", {"d":"M2 14L8 5L15 8L22 4L18 14L12 20L6 19ZM2 14L9 13L15 8M6 19L12 12L18 14M8 5L9 13L12 20M12 12L22 4","fill":"none","stroke":"currentColor","stroke-width":"1.65","stroke-linejoin":"round"}]
+  ],
   "database": [
     ["path", {"d": "M2 5H6V9H10V13H14V9H18V5H22V20H2Z", "fill": "none", "stroke": "currentColor", "stroke-width": "2"}],
     ["path", {"d": "M2 16H22M6 12V20M10 15V20M14 15V20M18 10V20", "fill": "none", "stroke": "currentColor", "stroke-width": "1.5"}]

@@ -11,6 +11,7 @@ import { ENGINE_WASM, WasmEngine, buildBridge } from "./check-wasm.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const output = resolve(process.env.PCT_MATH_QA_DIR || join(root, "target", "math-stress"));
 const diagnostic = process.argv.includes("--engine-only");
+const spatialOnly = process.argv.includes("--graph3d-only");
 const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const asText = (x) => (typeof x === "string" ? x : JSON.stringify(x));
@@ -45,7 +46,7 @@ function oracle(command, data) {
 
 async function main() {
   mkdirSync(output, { recursive: true });
-  const cases = oracle("cases");
+  const cases = oracle("cases").filter(c => !spatialOnly || c.op.startsWith("graph3d."));
   if (!cases.length || new Set(cases.map((c) => c.id)).size !== cases.length) {
     throw new Error("Empty manifest or duplicate case IDs");
   }
@@ -122,7 +123,12 @@ async function main() {
     matchedUiCases: cases.length - missing.length,
     requiredCases: cases.length,
     matchedParity: engine.filter((r) => r.parity).length,
+    graph3dCases: cases.filter(c => c.op.startsWith("graph3d.")).length,
+    graph3dEnginePass: engine.filter(r => r.id.startsWith("3d-") && r.pass).length,
+    graph3dUiObservations: ui.filter(r => r.id.startsWith("3d-")).length,
+    graph3dUiPass: ui.filter(r => r.id.startsWith("3d-") && r.pass).length,
     diagnostic,
+    spatialOnly,
     pass:
       enginePass === cases.length &&
       (diagnostic || (!uiFailure && ui.length > 0 && uiPass === ui.length && missing.length === 0)),
@@ -130,7 +136,7 @@ async function main() {
   const hash = sha256(bytes);
   const head = run("git", ["rev-parse", "HEAD"]).trim();
   const cleanSource = run("git", ["status", "--porcelain"]).trim() === "";
-  const title = diagnostic ? "ENGINE_ACCURACY_REPORT" : "MATH_ACCURACY_REPORT";
+  const title = (spatialOnly ? "GRAPH3D_" : "") + (diagnostic ? "ENGINE_ACCURACY_REPORT" : "MATH_ACCURACY_REPORT");
   const lines = [
     "# Mathematical accuracy verification",
     "",

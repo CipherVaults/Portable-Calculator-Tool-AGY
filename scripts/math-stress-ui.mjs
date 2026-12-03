@@ -8,6 +8,7 @@ import { databaseCases } from "./math-stress-database.mjs";
 import { bundleUiCases } from "./math-stress-bundle.mjs";
 import { financialCases } from "./math-stress-financial.mjs";
 import { graphCases } from "./math-stress-graphs.mjs";
+import { graph3dCases } from "./math-stress-3d.mjs";
 
 const numeric = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i;
 const normalize = (v) => String(v).trim().replaceAll("−", "-").replaceAll(" ", "");
@@ -120,6 +121,11 @@ export async function runMathUi(cases = [], serverOptions = {}) {
       if (!pass) console.error("UI FAIL", id, JSON.stringify(actual));
     };
     const ui = { page, loc, key, menu, field, open, tab, read, workspace, observe };
+    if (cases.length && cases.every(c => c.op.startsWith("graph3d."))) {
+      await graph3dCases(ui, cases);
+      if (errors.length) throw Error("3D browser errors: " + errors.join(", "));
+      return rows;
+    }
     let currentAngle = "";
     const angle = async (unit) => {
       if (!unit || unit === currentAngle) return;
@@ -378,6 +384,7 @@ export async function runMathUi(cases = [], serverOptions = {}) {
     await workspace("scientific");
     await bundleUiCases(ui, cases);
     await databaseCases(ui, cases);
+    await graph3dCases(ui, cases);
     if (errors.length)
       rows.push({
         id: "browser-errors",

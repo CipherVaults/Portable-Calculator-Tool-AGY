@@ -1105,3 +1105,15 @@
   --db-actinide: #CEB9DC;
   --db-ink: #111922;
 }
+:root {
+  --spatial-object-1: #086E71;
+  --spatial-object-2: #AD501A;
+  --spatial-object-3: #694097;
+  --spatial-section: #843705;
+}
+:root[data-theme="retro"] {
+  --spatial-object-1: #16488A;
+  --spatial-object-2: #A82F2F;
+  --spatial-object-3: #186437;
+  --spatial-section: #5C3183;
+}

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { launchCdpBrowser } from "./browser-boot.mjs";
 import { startStaticServer } from "./serve-web.mjs";
-import { languageMenu, chapterOrder } from "../Documentation/manual-source/examples.mjs";
+import { languageMenu, chapterOrder, examples } from "../Documentation/manual-source/examples.mjs";
 
 const proof = process.argv[2];
 if (proof) mkdirSync(proof, { recursive: true });
@@ -66,9 +66,10 @@ try {
     assert.equal(await page.evaluate("document.documentElement.dir"), lang === "ar" ? "rtl" : "ltr");
     assert.equal(await page.evaluate(readAll + '(".reader-live article").length'), chapterOrder.length);
     assert.equal(await page.evaluate(readAll + '(".reader-live [data-lang]").length'), 12);
-    assert.equal(await page.evaluate(readAll + '(".reader-live article tbody tr").length'), 120);
+    assert.equal(await page.evaluate(readAll + '(".reader-live article tbody tr").length'), 120 + examples["graph-3d"].length);
     for (const [chapter, example] of [["worksheet-lists","Factor(360)"],["database","196.966570"],
-      ["financial","−95.886162"],["graph-sketch","[A=1,2,3]"],["trials-sheets","CellProd(A1:A2)"]]) {
+      ["financial","−95.886162"],["graph-sketch","[A=1,2,3]"],["trials-sheets","CellProd(A1:A2)"],
+      ["graph-3d","x² + y² = 16"]]) {
       await click('nav a[data-id="' + chapter + '"]');
       await page.waitFor('location.hash === "#' + chapter + '"');
       const selected = await page.evaluate('document.querySelector(".reader-live nav [aria-current]").dataset.id');
@@ -163,7 +164,7 @@ try {
   await page.waitFor(ready);
   assert.equal(await page.evaluate("document.documentElement.lang"),"de");
   clean();
-  console.log("Manual QA OK: 180 chapters, 1440 table rows, 60 v2.1 chapter links and examples, search and print in 12 languages; all 30 painted rails, keyboard/pointer precedence, touch and RTL; 5 visual scenes; narrow, PWA offline restart, isolated calculator and manual HTML.");
+  console.log(`Manual QA OK: ${chapterOrder.length * languageMenu.length} chapters, ${(120 + examples["graph-3d"].length) * languageMenu.length} table rows, 72 chapter links and examples, search and print in 12 languages; all ${chapterOrder.length * 2} painted rails, keyboard/pointer precedence, touch and RTL; 5 visual scenes; narrow, PWA offline restart, isolated calculator and manual HTML.`);
 } finally {
   await page.close();
   await browser.close();

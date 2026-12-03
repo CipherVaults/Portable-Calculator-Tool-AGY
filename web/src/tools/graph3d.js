@@ -1,0 +1,1139 @@
+import { el } from "../dom.js";
+import { t, localizeDigits, normalizeAsciiDigits, getCurrentLocale } from "../i18n.js";
+import { engineCall } from "../engine.js";
+import { g3Paint, g3PaintSection } from "./graph3d-render.js";
+
+const g3Defaults = {
+  none: {},
+  line: { point: "0,0,0", direction: "1,1,1" },
+  linePoints: { a: "0,0,0", b: "2,2,2" },
+  plane: { normal: "0,0,1", offset: "1" },
+  planePoints: { a: "0,0,0", b: "1,0,0", c: "0,1,0" },
+  sphere: { center: "0,0,0", radius: "3" },
+  cylinder: { center: "0,0,0", axis: "0,0,1", radius: "2", height: "5" },
+  cone: { apex: "0,0,3", axis: "0,0,-1", radius: "3", height: "5" },
+  explicit: { z: "0.18*(x^2-y^2)" },
+  parametric: {
+    x: "(2+cos(t))*cos(s)",
+    y: "(2+cos(t))*sin(s)",
+    z: "sin(t)",
+    sRange: "0,6.283185307179586",
+    tRange: "0,6.283185307179586",
+  },
+  curve: { x: "2*cos(s)", y: "2*sin(s)", z: "s/3-2", sRange: "0,12.566370614359172" },
+  revolveX: { expression: "1+x^2/8", range: "-3,3" },
+  revolveY: { expression: "1+y^2/8", range: "-3,3" },
+};
+const g3Tabs = ["objects", "graph", "slice", "relations"];
+const g3ClassLabels = {
+  INTERSECT: "intersect",
+  ORTHOGONAL: "orthogonal",
+  PARALLEL: "parallel",
+  "SKEW LINES": "skew",
+  COINCIDENT: "coincident",
+  "ON THE PLANE": "onPlane",
+};
+const g3Views = {
+  iso: [0.78, 0.43],
+  front: [-Math.PI / 2, 0],
+  top: [-Math.PI / 2, Math.PI / 2],
+  side: [0, 0],
+};
+const g3Linear = new Set(["line", "linePoints", "plane", "planePoints"]);
+const g3Caption = (key) => (key === "graph" ? t("sci.graph") : t("g3." + key));
+const g3Classification = (code) => (getCurrentLocale() === "en" ? code : g3Caption(g3ClassLabels[code]));
+
+function g3Number(text) {
+  const value = normalizeAsciiDigits(String(text)).trim();
+  if (!value || !Number.isFinite(Number(value))) throw Error(t("error.invalidNumber"));
+  return Number(value);
+}
+function g3Draft(kind) {
+  return { kind, ...g3Defaults[kind] };
+}
+function g3Object(draft) {
+  const { kind } = draft;
+  if (kind === "none") return null;
+  const obj = { kind: kind === "curve" ? "parametric" : kind };
+  for (const key of Object.keys(g3Defaults[kind])) {
+    const value = normalizeAsciiDigits(draft[key]).trim();
+    if (["expression", "x", "y", "z"].includes(key)) {
+      if (!value) throw Error(t("sci.invalid"));
+      obj[key] = value;
+    } else if (["radius", "height", "offset"].includes(key)) obj[key] = g3Number(value);
+    else {
+      const arr = value.split(/[\s,;،]+/).map(g3Number);
+      if (arr.length !== (key.toLowerCase().endsWith("range") ? 2 : 3)) throw Error(t("error.invalidNumber"));
+      obj[key] = arr;
+    }
+  }
+  return obj;
+}
+function g3FieldName(key, kind) {
+  const math = {
+    a: "A (x, y, z)",
+    b: "B (x, y, z)",
+    c: "C (x, y, z)",
+    x: "X(s, t)",
+    y: "Y(s, t)",
+    z: kind === "explicit" ? "Z(X, Y)" : "Z(s, t)",
+    range: kind === "revolveY" ? "Yₘᵢₙ, Yₘₐₓ" : "Xₘᵢₙ, Xₘₐₓ",
+    expression: kind === "revolveY" ? "X(Y)" : "Y(X)",
+    sRange: "sₘᵢₙ, sₘₐₓ",
+    tRange: "tₘᵢₙ, tₘₐₓ",
+    offset: "d",
+    axis: "u (x, y, z)",
+  };
+  if (kind === "curve" && ["x", "y", "z"].includes(key)) return key.toUpperCase() + "(s)";
+  return math[key] || g3Caption(key);
+}
+function g3Value(v) {
+  if (Array.isArray(v)) return "(" + v.map(g3Value).join(", ") + ")";
+  return typeof v === "number" ? localizeDigits(String(Number(v.toPrecision(9)))) : String(v);
+}
+
+export function createGraph3dApp({ changeTab, changed }) {
+  let drafts = ["explicit", "plane", "none"].map(g3Draft);
+  let committed = drafts.map((d) => ({ ...d }));
+  let entries = [],
+    meshes = [],
+    sections = [],
+    relation = null,
+    tracePoint = null;
+  let currentSlot = 0,
+    traceSlot = 0,
+    pair = "0,1",
+    tab = "objects",
+    message = "";
+  let extent = 5,
+    resolution = 24,
+    axis = "z",
+    sliceValue = 0,
+    s = 0,
+    tParam = 0;
+  let camera = { yaw: g3Views.iso[0], pitch: g3Views.iso[1], zoom: 1, preset: "iso" };
+  const flags = { axis: true, box: false, grid: true, transparent: false, trace: false };
+  const views = new Map();
+  let sceneTicket = 0,
+    detailTicket = 0,
+    running = false,
+    initialized = false,
+    needsCommit = true;
+  let frame = 0,
+    lastTime = 0,
+    turned = 0,
+    spin = 1;
+  const visible = () => [...views.values()].filter((v) => v.root.isConnected);
+  const watch = new ResizeObserver(() => schedule());
+  const theme = new MutationObserver(() => schedule());
+  theme.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme", "data-contrast", "data-scale"],
+  });
+
+  function paint(time) {
+    frame = 0;
+    const targets = visible().filter((v) => v.canvas?.getClientRects().length);
+    if (!targets.length || document.hidden) {
+      running = false;
+      lastTime = 0;
+      syncButtons();
+      return;
+    }
+    if (running) {
+      const delta = lastTime ? Math.min(0.08, (time - lastTime) / 1000) * 0.65 : 0;
+      camera.yaw += spin * delta;
+      turned += delta;
+      lastTime = time;
+      if (turned >= 4 * Math.PI) {
+        running = false;
+        syncButtons();
+      }
+    }
+    const slice =
+      tab === "slice" ? { axis, value: sliceValue, sections: sections.map((entry) => entry.section) } : null;
+    const scene = {
+      extent,
+      camera,
+      meshes,
+      ...flags,
+      slice,
+      tracePoint: tab === "graph" && flags.trace ? tracePoint : null,
+      relationship: tab === "relations" ? relation : null,
+    };
+    for (const v of targets) {
+      g3Paint(v.canvas, scene);
+      if (v.sectionCanvas?.isConnected) g3PaintSection(v.sectionCanvas, sections, axis, extent);
+    }
+    if (running) schedule();
+  }
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(paint);
+  }
+  function syncField(key, value, source) {
+    for (const view of visible())
+      for (const input of view.root.querySelectorAll('[data-g3-field="' + key + '"]')) {
+        if (input !== source) input.value = String(value);
+      }
+  }
+  function syncButtons() {
+    for (const v of visible()) {
+      const label = v.root.querySelector(".g3-view-name");
+      if (label) label.textContent = camera.preset ? g3Caption(camera.preset) : "3D";
+      for (const b of v.root.querySelectorAll("[data-g3-action][aria-pressed]")) {
+        const action = b.dataset.g3Action;
+        const active = action === "rotate" ? running : (flags[action] ?? camera.preset === action);
+        b.setAttribute("aria-pressed", String(active));
+      }
+    }
+  }
+  function turn(dx, dy) {
+    camera.yaw += dx;
+    camera.pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, camera.pitch + dy));
+    camera.preset = "";
+    running = false;
+    lastTime = 0;
+    syncButtons();
+    schedule();
+    changed();
+  }
+  function zoom(scale) {
+    camera.zoom = Math.max(0.2, Math.min(8, camera.zoom * scale));
+    schedule();
+    changed();
+  }
+  function preset(name) {
+    const [yaw, pitch] = g3Views[name === "reset" ? "iso" : name];
+    camera = {
+      yaw,
+      pitch,
+      zoom: name === "reset" ? 1 : camera.zoom,
+      preset: name === "reset" ? "iso" : name,
+    };
+    running = false;
+    lastTime = 0;
+    syncButtons();
+    schedule();
+    changed();
+  }
+  function rotate(direction = 1) {
+    running = !running || direction !== spin;
+    spin = direction;
+    turned = 0;
+    lastTime = 0;
+    camera.preset = "";
+    syncButtons();
+    schedule();
+  }
+  function toggle(key) {
+    flags[key] = !flags[key];
+    if (key === "trace") {
+      if (tab !== "graph") changeTab("graph");
+      else refresh();
+      details();
+    }
+    syncButtons();
+    schedule();
+    changed();
+  }
+  function button(key, text, run, pressed) {
+    const b = el("button", {
+      type: "button",
+      text,
+      dataset: { g3Action: key },
+      attrs: { "aria-pressed": pressed },
+    });
+    b.addEventListener("click", run);
+    return b;
+  }
+  function field(key, label, value, options, onEdit, mode = "change") {
+    const f = el(options ? "select" : "input", { dataset: { g3Field: key }, attrs: { "aria-label": label } });
+    if (options) for (const [id, name] of options) f.append(el("option", { value: id, text: name }));
+    else {
+      f.type = "text";
+      f.dir = "ltr";
+      f.maxLength = 320;
+      f.autocomplete = "off";
+      f.spellcheck = false;
+    }
+    f.value = String(value);
+    f.addEventListener(mode, () => {
+      syncField(key, f.value, f);
+      try {
+        onEdit(f.value);
+        changed();
+      } catch (err) {
+        message = err.message;
+        updateOutputs();
+      }
+    });
+    return el("label", { className: "g3-field" }, [el("span", { text: label }), f]);
+  }
+  function output(parent, key, label, value, display) {
+    if (value === null || value === undefined) return;
+    const node = el("output", {
+      dataset: { g3Result: key, value: JSON.stringify(value) },
+      text: display ?? g3Value(value),
+    });
+    if (typeof value !== "string") node.dir = "ltr";
+    parent.append(el("div", { className: "g3-reading" }, [el("span", { text: label }), node]));
+    return node;
+  }
+  function exactVector(key, vector) {
+    return el("span", {
+      attrs: { dir: "ltr" },
+      dataset: { g3Result: key, value: JSON.stringify(vector) },
+      text: localizeDigits("(" + vector.join(", ") + ")"),
+    });
+  }
+  function drawReadout(v) {
+    const panel = v.readout;
+    if (!panel) return;
+    panel.replaceChildren();
+    if (message) panel.append(el("span", { className: "g3-error", text: message, attrs: { role: "alert" } }));
+    if (tab === "slice") {
+      for (const { slot, section } of sections) {
+        const group = el("div", { className: "g3-section-readings", dataset: { g3Section: slot } });
+        const name = g3Caption(section.kind === "line" ? "lineResult" : section.kind);
+        output(group, "kind", objectName(slot), section.kind, name);
+        if (section.method)
+          group.append(
+            el("span", {
+              className: "g3-method",
+              dataset: { g3Result: "method", value: JSON.stringify(section.method) },
+              text: g3Caption(section.method === "sampled" ? "sampled" : "analytic"),
+            }),
+          );
+        output(group, "center", g3Caption("center"), section.center);
+        output(group, "radius", g3Caption("radius"), section.radius);
+        if (section.kind === "point") output(group, "point", g3Caption("point"), section.polylines[0]?.[0]);
+        const coefficients = section.coefficients;
+        output(group, "coefficients", "Au² + Buv + Cv² + Du + Ev + F = 0", coefficients);
+        const uv = [..."xyz"].filter((ch) => ch !== axis);
+        if (section.equation)
+          group.append(
+            el("div", {
+              className: "g3-equation",
+              attrs: { dir: "ltr" },
+              text: localizeDigits(section.equation),
+            }),
+          );
+        else if (section.kind === "circle" && section.center && section.radius !== undefined) {
+          const terms = uv.map((v, i) =>
+            section.center[i]
+              ? "(" +
+                v +
+                (section.center[i] < 0 ? " + " : " − ") +
+                g3Value(Math.abs(section.center[i])) +
+                ")²"
+              : v + "²",
+          );
+          group.append(
+            el("div", {
+              className: "g3-equation",
+              attrs: { dir: "ltr" },
+              text: terms.join(" + ") + " = " + g3Value(section.radius ** 2),
+            }),
+          );
+        } else if (coefficients) {
+          const [u, v] = uv;
+          const terms = [u + "²", u + v, v + "²", u, v, ""].flatMap((term, i) =>
+            coefficients[i] ? [g3Value(coefficients[i]) + term] : [],
+          );
+          group.append(
+            el("div", {
+              className: "g3-equation",
+              attrs: { dir: "ltr" },
+              text: terms.join(" + ").replace(/\+ -/g, "− ") + " = 0",
+            }),
+          );
+        }
+        panel.append(group);
+      }
+    } else if (tab === "relations") {
+      if (relation) {
+        output(
+          panel,
+          "classification",
+          g3Caption("relations"),
+          relation.classification,
+          g3Classification(relation.classification),
+        );
+        output(
+          panel,
+          "angle",
+          g3Caption("angle"),
+          relation.angleDegrees,
+          g3Value(relation.angleDegrees) + "°",
+        );
+        output(panel, "distance", g3Caption("distance"), relation.distance);
+        if (relation.exactPoint) {
+          const vector = exactVector("exactPoint", relation.exactPoint);
+          if (vector.textContent === g3Value(relation.point)) {
+            output(panel, "point", g3Caption("point"), relation.point).replaceChildren(vector);
+          } else {
+            panel.append(
+              el("div", { className: "g3-reading g3-equation" }, [
+                el("span", { text: g3Caption("point") + " · " + t("sci.formatExact") }),
+                vector,
+              ]),
+            );
+            output(panel, "point", "P ≈", relation.point);
+          }
+        } else output(panel, "point", g3Caption("point"), relation.point);
+        if (relation.line) {
+          const line = relation.line;
+          if (line.exactPoint && line.exactDirection) {
+            panel.append(
+              el(
+                "div",
+                { className: "g3-equation", attrs: { dir: "ltr" }, dataset: { g3Result: "exactLine" } },
+                [
+                  "r(t) = ",
+                  exactVector("exactLinePoint", line.exactPoint),
+                  " + t ",
+                  exactVector("exactDirection", line.exactDirection),
+                ],
+              ),
+            );
+          } else {
+            panel.append(
+              el("div", {
+                className: "g3-equation",
+                attrs: { dir: "ltr" },
+                text: "r(t) = " + g3Value(line.point) + " + t " + g3Value(line.direction),
+              }),
+            );
+          }
+          output(panel, "linePoint", "r₀", line.point);
+          output(panel, "direction", "v̂", line.direction);
+        }
+      } else if (!pairs().length) panel.append(el("span", { text: g3Caption("noPair") }));
+    } else if (tab === "graph" && flags.trace) output(panel, "point", g3Caption("trace"), tracePoint ?? "—");
+    if (v.summary) {
+      let text = "";
+      if (tab === "slice") {
+        const section = sections.find((row) => row.section.kind !== "empty")?.section || sections[0]?.section;
+        const detail =
+          section?.radius !== undefined
+            ? "r = " + g3Value(section.radius)
+            : section
+              ? g3Caption(section.kind === "line" ? "lineResult" : section.kind)
+              : "";
+        text = axis.toUpperCase() + " = " + g3Value(sliceValue) + (detail ? " · " + detail : "");
+      } else if (tab === "relations" && relation) {
+        let detail = g3Value(relation.angleDegrees) + "° · d = " + g3Value(relation.distance);
+        if (relation.exactPoint) detail = "P = " + localizeDigits(g3Value(relation.exactPoint));
+        else if (relation.line?.exactPoint && relation.line.exactDirection)
+          detail =
+            "r(t) = " +
+            localizeDigits(
+              g3Value(relation.line.exactPoint) + " + t " + g3Value(relation.line.exactDirection),
+            );
+        text = g3Classification(relation.classification) + " · " + detail;
+      } else if (tab === "graph" && flags.trace && tracePoint) text = "P = " + g3Value(tracePoint);
+      v.summary.textContent = text;
+      v.summary.hidden = !text;
+    }
+  }
+  function updateOutputs() {
+    for (const v of visible()) drawReadout(v);
+    schedule();
+  }
+  function pairs() {
+    const linear = entries.filter((entry) => g3Linear.has(entry.object.kind));
+    return linear.flatMap((a, i) => linear.slice(i + 1).map((b) => [a.slot, b.slot].join(",")));
+  }
+  function objectName(slot) {
+    return g3Caption("object") + " " + localizeDigits(String(slot + 1));
+  }
+  function slotName(slot) {
+    return localizeDigits(String(slot + 1)) + " · " + g3Caption(drafts[slot].kind);
+  }
+  function summary(entry) {
+    const obj = entry.object;
+    if (obj.kind === "explicit") return "Z = " + obj.z;
+    if (obj.kind === "plane") {
+      const terms = obj.normal.flatMap((v, i) =>
+        v === 0 ? [] : [(v === 1 ? "" : v === -1 ? "−" : g3Value(v)) + "XYZ"[i]],
+      );
+      return terms.join(" + ").replace(/\+ −/g, "− ") + " = " + g3Value(obj.offset);
+    }
+    if (obj.kind === "revolveX" || obj.kind === "revolveY")
+      return (obj.kind === "revolveX" ? "Y" : "X") + " = " + obj.expression;
+    return g3Caption(obj.kind === "parametric" && !obj.tRange ? "curve" : obj.kind);
+  }
+  async function call(op, req) {
+    const envelope = await engineCall("graph3d." + op, req);
+    if (envelope.ok !== "true")
+      throw Error(
+        getCurrentLocale() === "en" && envelope.error?.message ? envelope.error.message : t("sci.invalid"),
+      );
+    return envelope.result;
+  }
+  async function details() {
+    const ticket = ++detailTicket;
+    message = "";
+    relation = null;
+    tracePoint = null;
+    sections = [];
+    const active = entries;
+    try {
+      if (tab === "slice" && active.length) {
+        const r = await call("slice", {
+          objects: active.map((e) => e.object),
+          axis,
+          value: sliceValue,
+          extent,
+          resolution,
+        });
+        if (ticket !== detailTicket) return;
+        sections = r.sections.map((section, i) => ({ slot: active[i].slot, section }));
+      } else if (tab === "relations" && pairs().includes(pair)) {
+        const [a, b] = pair.split(",").map(Number);
+        const r = await call("relate", {
+          first: active.find((e) => e.slot === a).object,
+          second: active.find((e) => e.slot === b).object,
+        });
+        if (ticket !== detailTicket) return;
+        relation = r;
+      } else if (tab === "graph" && flags.trace && active.length) {
+        const selected = active.find((e) => e.slot === traceSlot);
+        const r = await call("trace", { object: selected.object, s, t: tParam, extent });
+        if (ticket !== detailTicket) return;
+        tracePoint = r.point;
+      }
+    } catch (err) {
+      if (ticket === detailTicket) message = err.message;
+    }
+    if (ticket === detailTicket) updateOutputs();
+  }
+  async function commit(showGraph = false, restored = null) {
+    const ticket = ++sceneTicket;
+    ++detailTicket;
+    try {
+      const snapshot = (restored || drafts).map((d) => ({ ...d }));
+      const next = snapshot.flatMap((d, slot) => {
+        const object = g3Object(d);
+        return object ? [{ slot, object }] : [];
+      });
+      const result = next.length
+        ? await call("scene", { objects: next.map((e) => e.object), extent, resolution })
+        : { meshes: [] };
+      if (ticket !== sceneTicket) return false;
+      entries = next;
+      meshes = result.meshes.map((mesh, i) => ({ slot: entries[i].slot, mesh }));
+      committed = snapshot;
+      needsCommit = restored !== null && JSON.stringify(snapshot) !== JSON.stringify(drafts);
+      initialized = true;
+      message = "";
+      if (!entries.some((e) => e.slot === traceSlot)) traceSlot = entries[0]?.slot ?? 0;
+      if (!pairs().includes(pair)) pair = pairs()[0] || "";
+      if (showGraph && tab !== "graph") changeTab("graph");
+      else {
+        refresh();
+        await details();
+      }
+      return true;
+    } catch (err) {
+      if (ticket === sceneTicket) {
+        message = err.message;
+        updateOutputs();
+      }
+      return false;
+    }
+  }
+  function edit(key, value) {
+    ++sceneTicket;
+    needsCommit = true;
+    message = "";
+    if (key === "kind") {
+      drafts[currentSlot] = g3Draft(value);
+      refresh();
+    } else drafts[currentSlot][key] = value;
+    updateOutputs();
+  }
+  function chooseTab(next, after) {
+    const open = () => {
+      changeTab(next);
+      if (after) after();
+    };
+    if (needsCommit && tab === "objects" && next !== tab) {
+      commit(false).then((ok) => {
+        if (ok) open();
+      });
+    } else open();
+  }
+  function objectEditor() {
+    const d = drafts[currentSlot],
+      form = el("form", { className: "g3-form" });
+    form.append(
+      field(
+        "slot",
+        g3Caption("object"),
+        currentSlot,
+        drafts.map((_, i) => [i, slotName(i)]),
+        (v) => {
+          currentSlot = Number(v);
+          refresh();
+        },
+      ),
+    );
+    form.append(
+      field(
+        "kind",
+        t("sci.operation"),
+        d.kind,
+        Object.keys(g3Defaults).map((k) => [k, g3Caption(k)]),
+        (v) => edit("kind", v),
+      ),
+    );
+    for (const key of Object.keys(g3Defaults[d.kind]))
+      form.append(field(key, g3FieldName(key, d.kind), d[key], null, (v) => edit(key, v), "input"));
+    const draw = el("button", {
+      type: "submit",
+      text: g3Caption("draw"),
+      className: "g3-primary",
+      dataset: { g3Action: "draw" },
+    });
+    form.append(draw);
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      commit(true);
+    });
+    return form;
+  }
+  function adjustView(name, value) {
+    const n = g3Number(value);
+    if (
+      (name === "extent" && (n <= 0 || n > 1e6)) ||
+      (name === "mesh" && (!Number.isInteger(n) || n < 4 || n > 48))
+    )
+      throw Error(t("sci.invalid"));
+    if (name === "extent") extent = n;
+    else resolution = n;
+    needsCommit = true;
+    commit();
+  }
+  function rangeControls() {
+    return [
+      field("extent", g3Caption("extent"), extent, null, (v) => adjustView("extent", v)),
+      field("mesh", g3Caption("mesh"), resolution, null, (v) => adjustView("mesh", v)),
+    ];
+  }
+  function traceFields() {
+    const obj = entries.find((e) => e.slot === traceSlot)?.object;
+    if (!obj) return [];
+    const list = [
+      field(
+        "traceObject",
+        g3Caption("object"),
+        traceSlot,
+        entries.map((e) => [e.slot, objectName(e.slot)]),
+        (v) => {
+          traceSlot = Number(v);
+          resetTrace();
+          refresh();
+          details();
+        },
+      ),
+      field("s", obj.kind === "explicit" ? "X" : "s", s, null, (v) => {
+        s = g3Number(v);
+        details();
+      }),
+    ];
+    if (!(obj.kind === "line" || obj.kind === "linePoints" || (obj.kind === "parametric" && !obj.tRange)))
+      list.push(
+        field("t", obj.kind === "explicit" ? "Y" : "t", tParam, null, (v) => {
+          tParam = g3Number(v);
+          details();
+        }),
+      );
+    return list;
+  }
+  function traceDomain() {
+    const obj = entries.find((e) => e.slot === traceSlot)?.object;
+    const view = [-extent, extent],
+      turn = [0, 2 * Math.PI];
+    if (!obj) return [view, view];
+    if (obj.kind === "sphere") return [turn, [-Math.PI / 2, Math.PI / 2]];
+    if (obj.kind === "cone") return [turn, [0, obj.height]];
+    if (obj.kind === "cylinder") return [turn, [-obj.height / 2, obj.height / 2]];
+    if (obj.kind === "parametric") return [obj.sRange, obj.tRange || [0, 0]];
+    if (obj.range) return [obj.range, turn];
+    return [view, view];
+  }
+  function resetTrace() {
+    const [sr, tr] = traceDomain();
+    s = Math.max(sr[0], Math.min(sr[1], 0));
+    tParam = Math.max(tr[0], Math.min(tr[1], 0));
+  }
+  function viewControls(wide) {
+    const controls = el("div", { className: "g3-controls" });
+    if (wide) {
+      const presets = el("div", { className: "g3-button-row" });
+      for (const name of Object.keys(g3Views))
+        presets.append(button(name, g3Caption(name), () => preset(name), camera.preset === name));
+      presets.append(button("reset", g3Caption("reset"), () => preset("reset")));
+      const switches = el("div", { className: "g3-button-row" });
+      for (const key of ["axis", "box", "grid", "transparent", "trace"])
+        switches.append(button(key, g3Caption(key), () => toggle(key), flags[key]));
+      const range = el("details", { className: "g3-window" }, [
+        el("summary", { text: g3Caption("window") }),
+        ...rangeControls(),
+      ]);
+      controls.append(presets, switches, range);
+    }
+    if (flags.trace) controls.append(...traceFields());
+    return controls;
+  }
+  function sliceEdit(value) {
+    sliceValue = g3Number(value);
+    syncField("value", sliceValue);
+    syncField("slider", sliceValue);
+    details();
+    changed();
+  }
+  function sliceControls() {
+    const panel = el("div", { className: "g3-controls" });
+    const slider = el("input", {
+      type: "range",
+      dataset: { g3Field: "slider" },
+      attrs: {
+        min: -extent,
+        max: extent,
+        step: extent / 100,
+        value: sliceValue,
+        "aria-label": g3Caption("cross") + " " + axis.toUpperCase(),
+      },
+    });
+    slider.addEventListener("input", () => sliceEdit(slider.value));
+    panel.append(
+      field(
+        "axis",
+        g3Caption("slice"),
+        axis,
+        [..."xyz"].map((k) => [k, g3Caption("cross") + " " + k.toUpperCase()]),
+        (v) => {
+          axis = v;
+          refresh();
+          details();
+        },
+      ),
+      field("value", axis.toUpperCase() + " =", sliceValue, null, sliceEdit),
+      el("div", { className: "g3-stepper" }, [
+        button("sliceDown", "−", () => sliceEdit(sliceValue - extent / 100)),
+        slider,
+        button("sliceUp", "+", () => sliceEdit(sliceValue + extent / 100)),
+      ]),
+    );
+    return panel;
+  }
+  function relationshipControls() {
+    const options = pairs();
+    return options.length
+      ? field(
+          "pair",
+          g3Caption("pair"),
+          pair,
+          options.map((v) => [
+            v,
+            v
+              .split(",")
+              .map((n) => objectName(Number(n)))
+              .join(" × "),
+          ]),
+          (v) => {
+            pair = v;
+            details();
+          },
+        )
+      : el("div");
+  }
+  function attachCanvas(canvas) {
+    let drag = null;
+    canvas.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0) return;
+      drag = [ev.clientX, ev.clientY];
+      canvas.setPointerCapture(ev.pointerId);
+      canvas.focus({ preventScroll: true });
+    });
+    canvas.addEventListener("pointermove", (ev) => {
+      if (!drag) return;
+      turn((ev.clientX - drag[0]) * -0.012, (ev.clientY - drag[1]) * 0.012);
+      drag = [ev.clientX, ev.clientY];
+    });
+    canvas.addEventListener("lostpointercapture", () => {
+      drag = null;
+    });
+    canvas.addEventListener(
+      "wheel",
+      (ev) => {
+        ev.preventDefault();
+        zoom(ev.deltaY < 0 ? 1.12 : 1 / 1.12);
+      },
+      { passive: false },
+    );
+    watch.observe(canvas);
+  }
+  function mount(node, wide) {
+    const old = views.get(wide);
+    if (old?.root.parentElement === node) return old;
+    if (old?.canvas) watch.unobserve(old.canvas);
+    if (old?.sectionCanvas) watch.unobserve(old.sectionCanvas);
+    const root = el("section", {
+      className: "g3-root " + (wide ? "g3-workbench" : "g3-lcd"),
+      attrs: { dir: document.documentElement.dir || "ltr", "aria-label": g3Caption("app") },
+    });
+    node.replaceChildren(root);
+    const view = { root, wide };
+    views.set(wide, view);
+    return view;
+  }
+  function draw(v) {
+    if (v.canvas) watch.unobserve(v.canvas);
+    if (v.sectionCanvas) watch.unobserve(v.sectionCanvas);
+    const { wide, root } = v;
+    root.replaceChildren();
+    root.dir = document.documentElement.dir || "ltr";
+    v.summary = null;
+    root.dataset.g3Mode = tab;
+    v.canvas = null;
+    v.sectionCanvas = null;
+    if (wide || tab !== "objects") {
+      const chart = el("div", { className: "g3-plot" });
+      const canvas = el("canvas", {
+        dataset: { g3Canvas: "scene" },
+        attrs: { role: "img", tabindex: "0", "aria-label": g3Caption("app") + " · " + g3Caption("hint") },
+      });
+      v.canvas = canvas;
+      chart.append(canvas);
+      if (wide) {
+        const viewLabel = el("span", {
+          className: "g3-view-name",
+          text: camera.preset ? g3Caption(camera.preset) : "3D",
+        });
+        chart.append(viewLabel);
+        const tools = el("div", { className: "g3-plot-tools" });
+        const minus = button("zoomOut", "−", () => zoom(1 / 1.2));
+        minus.setAttribute("aria-label", t("access.zoomOut"));
+        const plus = button("zoomIn", "+", () => zoom(1.2));
+        plus.setAttribute("aria-label", t("access.zoomIn"));
+        tools.append(
+          minus,
+          plus,
+          button("rotate", "↻ " + g3Caption("rotate"), () => rotate(), running),
+        );
+        chart.append(tools);
+      }
+      if (tab === "slice") {
+        v.sectionCanvas = el("canvas", {
+          className: "g3-section-canvas",
+          dataset: { g3Canvas: "section" },
+          attrs: { role: "img", "aria-label": g3Caption("slice") + " " + axis.toUpperCase() },
+        });
+        chart.append(v.sectionCanvas);
+        watch.observe(v.sectionCanvas);
+      }
+      root.append(chart);
+      attachCanvas(canvas);
+      if (!wide) {
+        v.summary = el("output", { className: "g3-lcd-summary", attrs: { "aria-live": "polite" } });
+        root.append(v.summary);
+      }
+    }
+    if (wide) {
+      const legend = el("div", { className: "g3-legend" });
+      for (const entry of entries) {
+        const b = button(
+          "edit-" + entry.slot,
+          localizeDigits(String(entry.slot + 1)) + " · " + summary(entry),
+          () => {
+            currentSlot = entry.slot;
+            chooseTab("objects");
+          },
+        );
+        b.dataset.g3Slot = entry.slot;
+        legend.append(b);
+      }
+      if (entries.length < 3)
+        legend.append(
+          button("add", "+ " + g3Caption("add"), () => {
+            currentSlot = drafts.findIndex((d) => d.kind === "none");
+            if (currentSlot < 0) currentSlot = 0;
+            chooseTab("objects");
+          }),
+        );
+      root.append(legend);
+      const nav = el("nav", { className: "g3-tabs", attrs: { "aria-label": g3Caption("app") } });
+      for (const name of g3Tabs) {
+        const b = button("tab-" + name, g3Caption(name), () => chooseTab(name));
+        b.dataset.g3Tab = name;
+        b.setAttribute("aria-current", String(name === tab));
+        nav.append(b);
+      }
+      root.prepend(nav);
+    }
+    const panel = el("div", { className: "g3-inspector" });
+    if (tab === "objects") panel.append(objectEditor());
+    else if (tab === "slice") panel.append(sliceControls());
+    else if (tab === "relations") panel.append(relationshipControls());
+    else if (wide || flags.trace) panel.append(viewControls(wide));
+    if (!wide && tab === "graph" && windowOpen) panel.append(...rangeControls());
+    v.readout = el("div", { className: "g3-readouts", attrs: { "aria-live": "polite" } });
+    panel.append(v.readout);
+    root.append(panel);
+    drawReadout(v);
+  }
+  function refresh() {
+    visible().forEach(draw);
+    schedule();
+  }
+  let windowOpen = false;
+  function tools() {
+    const actions = g3Tabs.map((key) => ({ label: g3Caption(key), run: () => chooseTab(key) }));
+    actions.push(
+      {
+        label: g3Caption("window"),
+        items: [
+          {
+            label: g3Caption("extent") + " / " + g3Caption("mesh"),
+            run: () =>
+              chooseTab("graph", () => {
+                windowOpen = true;
+                refresh();
+                views.get(false)?.root.querySelector('[data-g3-field="extent"]')?.focus();
+              }),
+          },
+          ...Object.keys(g3Views)
+            .concat("reset")
+            .map((k) => ({
+              label: g3Caption(k),
+              run: () => {
+                preset(k);
+                chooseTab("graph");
+              },
+            })),
+          ...["axis", "box", "grid", "transparent"].map((k) => ({
+            label: g3Caption(k) + (flags[k] ? " ✓" : ""),
+            run: () => toggle(k),
+          })),
+          { label: t("access.zoomIn"), run: () => zoom(1.2) },
+          { label: t("access.zoomOut"), run: () => zoom(1 / 1.2) },
+        ],
+      },
+      { label: g3Caption("trace") + (flags.trace ? " ✓" : ""), run: () => toggle("trace") },
+      {
+        label: g3Caption("rotate"),
+        items: [1, -1].map((dir) => ({
+          label: (dir === 1 ? "↻ " : "↺ ") + g3Caption("rotate"),
+          run: () => chooseTab("graph", () => rotate(dir)),
+        })),
+      },
+    );
+    return actions;
+  }
+  function move(key) {
+    if (tab === "objects") return false;
+    const isField =
+      document.activeElement?.matches("input,select") &&
+      visible().some((v) => v.root.contains(document.activeElement));
+    if (isField && document.activeElement.type === "range" && ["left", "right"].includes(key)) {
+      const slider = document.activeElement;
+      if (key === "right") slider.stepUp();
+      else slider.stepDown();
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+      return true;
+    }
+    const up = key === "page-up" || key === "up";
+    if (tab === "slice") {
+      if (["page-up", "page-down"].includes(key) || (!isField && ["up", "down"].includes(key))) {
+        sliceEdit(sliceValue + ((up ? 1 : -1) * extent) / 100);
+        return true;
+      }
+      if (!isField && ["left", "right"].includes(key)) {
+        axis = "xyz"[("xyz".indexOf(axis) + (key === "right" ? 1 : 2)) % 3];
+        refresh();
+        details();
+        return true;
+      }
+    }
+    if (
+      tab === "relations" &&
+      (["page-up", "page-down"].includes(key) || (!isField && ["up", "down"].includes(key))) &&
+      pairs().length
+    ) {
+      const all = pairs();
+      pair = all[(all.indexOf(pair) + (up ? 1 : -1) + all.length) % all.length];
+      syncField("pair", pair);
+      details();
+      return true;
+    }
+    if (tab === "graph" && flags.trace && ["page-up", "page-down"].includes(key) && entries.length) {
+      traceSlot =
+        entries[
+          (entries.findIndex((e) => e.slot === traceSlot) + (key === "page-up" ? 1 : -1) + entries.length) %
+            entries.length
+        ].slot;
+      resetTrace();
+      refresh();
+      details();
+      return true;
+    }
+    if (isField) return false;
+    if (key === "plus" || key === "minus") {
+      zoom(key === "plus" ? 1.2 : 1 / 1.2);
+      return true;
+    }
+    if (key === "ac" && running) {
+      running = false;
+      syncButtons();
+      return true;
+    }
+    const delta = { left: [-1, 0], right: [1, 0], up: [0, 1], down: [0, -1] }[key];
+    if (!delta) return false;
+    if (tab === "graph" && flags.trace) {
+      const [sr, tr] = traceDomain();
+      const step = (n, range, d) =>
+        Math.max(range[0], Math.min(range[1], n + (d * (range[1] - range[0])) / 40));
+      s = step(s, sr, delta[0]);
+      tParam = step(tParam, tr, delta[1]);
+      syncField("s", s);
+      syncField("t", tParam);
+      details();
+    } else turn(delta[0] * 0.12, delta[1] * 0.12);
+    return true;
+  }
+  function back() {
+    if (windowOpen) {
+      windowOpen = false;
+      refresh();
+      return true;
+    }
+    if (running) {
+      running = false;
+      syncButtons();
+      return true;
+    }
+    if (tab === "graph" && flags.trace) {
+      toggle("trace");
+      return true;
+    }
+    if (tab === "objects") return false;
+    changeTab(tab === "graph" ? "objects" : "graph");
+    return true;
+  }
+  return {
+    tools,
+    move,
+    back,
+    chooseTab,
+    calculate() {
+      if (tab === "objects") return commit(true);
+      const input = document.activeElement;
+      if (input?.matches("input[data-g3-field]") && visible().some((v) => v.root.contains(input))) {
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        return;
+      }
+      return details();
+    },
+    render(node, next) {
+      const previous = tab;
+      tab = next;
+      if (previous !== tab) {
+        windowOpen = false;
+        running = false;
+        lastTime = 0;
+      }
+      draw(mount(node, false));
+      schedule();
+      if (!initialized && !sceneTicket) commit();
+      else if (previous !== tab) details();
+    },
+    renderCompanion(node) {
+      draw(mount(node, true));
+      schedule();
+    },
+    unmount() {
+      running = false;
+      lastTime = 0;
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      watch.disconnect();
+      views.clear();
+    },
+    capture() {
+      const fields = {};
+      drafts.forEach((d, i) => {
+        for (const [key, value] of Object.entries(d)) fields["o" + i + "-" + key] = value;
+      });
+      committed.forEach((d, i) => {
+        fields["drawn" + i] = JSON.stringify(d);
+      });
+      Object.assign(fields, {
+        currentSlot: String(currentSlot),
+        traceSlot: String(traceSlot),
+        s: String(s),
+        tParam: String(tParam),
+        pair,
+        extent: String(extent),
+        resolution: String(resolution),
+        sliceValue: String(sliceValue),
+        axis,
+        camera: JSON.stringify(camera),
+        flags: JSON.stringify(flags),
+      });
+      return { fields };
+    },
+    restore(data) {
+      const f = data?.fields || {};
+      drafts = drafts.map((d, i) => {
+        const kind = f["o" + i + "-kind"];
+        if (!Object.hasOwn(g3Defaults, kind)) return d;
+        const restored = g3Draft(kind);
+        for (const key of Object.keys(g3Defaults[kind]))
+          if (typeof f["o" + i + "-" + key] === "string") restored[key] = f["o" + i + "-" + key];
+        return restored;
+      });
+      const safe = (v, lo, hi, fallback) =>
+        v !== undefined && Number.isFinite(Number(v)) && Number(v) >= lo && Number(v) <= hi
+          ? Number(v)
+          : fallback;
+      currentSlot = Math.trunc(safe(f.currentSlot, 0, 2, 0));
+      traceSlot = Math.trunc(safe(f.traceSlot, 0, 2, 0));
+      extent = safe(f.extent, 1e-8, 1e6, 5);
+      resolution = Math.trunc(safe(f.resolution, 4, 48, 24));
+      axis = ["x", "y", "z"].includes(f.axis) ? f.axis : "z";
+      sliceValue = safe(f.sliceValue, -1e12, 1e12, 0);
+      pair = f.pair || "";
+      s = safe(f.s, -1e12, 1e12, 0);
+      tParam = safe(f.tParam, -1e12, 1e12, 0);
+      try {
+        const saved = JSON.parse(f.camera),
+          prefs = JSON.parse(f.flags);
+        camera = {
+          yaw: safe(saved.yaw, -1e12, 1e12, camera.yaw),
+          pitch: safe(saved.pitch, -Math.PI / 2, Math.PI / 2, camera.pitch),
+          zoom: safe(saved.zoom, 0.2, 8, 1),
+          preset: Object.hasOwn(g3Views, saved.preset) ? saved.preset : "",
+        };
+        for (const k of Object.keys(flags)) if (typeof prefs[k] === "boolean") flags[k] = prefs[k];
+      } catch {
+        /* A previous document can contain object fields alone. */
+      }
+      // Keep incomplete edits in the form and display the last successful graph after a reload.
+      const previous = drafts.map((d, i) => {
+        try {
+          const drawn = JSON.parse(f["drawn" + i]);
+          if (!Object.hasOwn(g3Defaults, drawn.kind)) return d;
+          const keys = Object.keys(g3Defaults[drawn.kind]);
+          if (!keys.every((k) => typeof drawn[k] === "string" && drawn[k].length <= 320)) return d;
+          return { kind: drawn.kind, ...Object.fromEntries(keys.map((k) => [k, drawn[k]])) };
+        } catch {
+          return d;
+        }
+      });
+      return commit(false, previous);
+    },
+  };
+}

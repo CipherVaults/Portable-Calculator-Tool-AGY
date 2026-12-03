@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Manual do usuário offline",
-    "reference": "Referência do instrumento · v2.1",
+    "reference": "Referência do instrumento · v2.2",
     "contents": "Sumário",
     "search": "Buscar capítulo…",
     "clear": "Limpar busca",
@@ -113,5 +113,14 @@
     "title": "Simulações, recorrências e planilhas",
     "body": "Simule moedas, dados, roletas, bolinhas, cartas ou inteiros. Ajuste semente, ensaios e pesos disponíveis. Calcule, leia as barras de frequência e escolha a lista de destino ao exportar. As distribuições geométrica e hipergeométrica também aceitam uma lista de entradas.",
     "tip": "O diagrama de teia requer recorrência de primeira ordem com passo 1. O diagrama de fase associa termos consecutivos. Importar CSV substitui a planilha atual. Exporte antes se precisar de uma cópia. Informe um intervalo como A1:B3 para gerar um gráfico. CellIf escolhe uma alternativa, CellProd multiplica um intervalo e Grab lê uma célula."
+  },
+  "graph-3d": {
+    "title": "Gráfico 3D",
+    "body": "Na calculadora científica, pressione {home} e abra Gráfico 3D. Escolha uma posição e o tipo de objeto e preencha os valores. Desenhe até três objetos juntos. A Mini independente usa os mesmos controles. No computador, o instrumento e o painel compartilham a cena.",
+    "templates": "Defina a reta por dois pontos distintos ou por um ponto e uma direção não nula. Para um plano, informe a normal e o lado direito de {plane3d} ou três pontos não colineares. A esfera requer centro e raio positivo. O cilindro usa o centro e o eixo. O cone parte do vértice na direção do eixo. Ambos requerem raio e altura positivos.",
+    "functions": "Para uma superfície explícita, digite o lado direito de {surface3d}. Para uma curva paramétrica, escreva X, Y e Z em função de s e defina o intervalo. Para uma superfície, acrescente t e seu intervalo. Para girar um perfil, use {profileX} em torno de X ou {profileY} em torno de Y e delimite o intervalo axial.",
+    "view": "Arraste ou use as setas para girar. Ajuste o zoom, selecione a vista isométrica, frontal, superior ou lateral ou restaure a vista inicial. Ative a rotação automática em {tools}. Alterne os eixos, a caixa, a grade e a transparência. Use o percurso para ler as coordenadas. Troque de aba pelas teclas correspondentes e volte com {back}.",
+    "slice": "Escolha o corte X, Y ou Z para fixar essa coordenada. Mova o controle deslizante ou digite o valor. Leia o contorno nas duas coordenadas restantes. Uma esfera pode gerar um círculo, um ponto de tangência ou uma seção vazia. Curvas são desenhadas como polilinhas. Aumente as divisões da malha para examinar detalhes de uma função amostrada. Em uma função digitada, uma malha finita pode deixar de detectar componentes pequenos ou tangências.",
+    "relations": "Selecione duas retas, dois planos ou uma reta e um plano. Leia o ponto ou a reta de interseção, o ângulo em graus e a distância mínima. Uma interseção perpendicular é ortogonal. Retas não paralelas que não se encontram são reversas. Objetos paralelos distintos têm distância positiva. Objetos coincidentes ocupam a mesma reta ou plano. Uma reta contida no plano está à distância zero em todos os seus pontos. As coordenadas exatas são frações calculadas a partir dos valores binários de 64 bits armazenados. O ângulo e a distância são arredondados na tela."
   }
 }

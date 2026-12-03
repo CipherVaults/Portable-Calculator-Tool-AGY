@@ -979,6 +979,9 @@ def projection(case, path, response):
             raise ValueError("expected rejected request")
         return response["error"]["code"]
     r = response["result"]
+    if case["op"].startswith("graph3d.") and path.startswith("$"):
+        from graph3d_oracle import project_graph3d
+        return project_graph3d(case, path, r)
     if path == "$rootSet":
         return [[z["re"], z["im"]] for z in r["roots"]]
     if path == "$segmentCrossings":
@@ -1027,11 +1030,11 @@ def measure(got, want, case, *, literal=False):
     if isinstance(want, dict):
         if not isinstance(got, dict):
             raise ValueError("expected an object")
-        return combine([measure(got[k], v, case) for k, v in want.items()])
+        return combine([measure(got[k], v, case, literal=literal) for k, v in want.items()])
     if isinstance(want, (list, tuple)):
         if not isinstance(got, list) or len(got) != len(want):
             raise ValueError("different number of results")
-        return combine([measure(a, b, case) for a, b in zip(got, want)])
+        return combine([measure(a, b, case, literal=literal) for a, b in zip(got, want)])
     if literal or isinstance(want, bool) or want is None:
         return (type(got) is type(want) and got == want), None, None
     try:
@@ -1072,7 +1075,7 @@ def judge(case, raw):
                         actual,
                         expected,
                         case,
-                        literal=path == "linearText" or path.endswith(("binRaw", "octRaw", "hexRaw")),
+                        literal=path in ("linearText", "exactPoint") or path.endswith(("binRaw", "octRaw", "hexRaw")),
                     )
                 )
         ok, absolute, relative = combine(stats)
@@ -1101,6 +1104,8 @@ if __name__ == "__main__":
     workspace()
     from math_bundle_oracle import bundle_cases
     bundle_cases(add)
+    from graph3d_oracle import add_graph3d
+    add_graph3d(add)
     if sys.argv[1] == "cases":
         print(json.dumps(cases, default=encode, allow_nan=False))
     elif sys.argv[1] == "judge":

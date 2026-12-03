@@ -9,7 +9,7 @@ export const languageMenu = [
 export const chapterOrder = [
   "quick-start", "standard", "scientific", "programmer", "units",
   "date-countdown", "percentage", "minis-dock", "appearance", "shortcuts-privacy",
-  "worksheet-lists", "database", "financial", "graph-sketch", "trials-sheets",
+  "worksheet-lists", "database", "financial", "graph-sketch", "trials-sheets", "graph-3d",
 ];
 
 export const keys = {
@@ -26,6 +26,8 @@ export const values = {
   basic: "380 × 590", wide: "655 × 590", sciSize: "336 × 754",
   dateLo: "0001-01-01", dateHi: "9999-12-31", years: "1900–2199",
   secondCurve: "y₂ = 0", negativeRoot: "√(−9) = 3i",
+  plane3d: "ax + by + cz = d", surface3d: "Z = f(X,Y)",
+  profileX: "y = f(x)", profileY: "x = f(y)",
 };
 
 // Physical deck order is fixed on the handheld in every language, including Arabic.
@@ -42,6 +44,19 @@ export const hardwareRows = [
 ];
 
 export const examples = {
+  "graph-3d": [
+    ["g3.sphere", "x² + y² + z² = 25, z = 3", "x² + y² = 16"],
+    ["g3.cylinder", "C = (0, 0, 0), u = (0, 0, 1), r = 2, h = 6, x = 0", "max(|y|/2, |z|/3) = 1"],
+    ["g3.cone", "x² + y² = z²/4, 0 ≤ z ≤ 4, z = 2", "x² + y² = 1"],
+    ["g3.explicit", "z = x² − y², (x, y) = (3, 2)", "z = 5"],
+    ["g3.curve", "r(s) = (cos(s), sin(s), s), s = 0", "(1, 0, 0)"],
+    ["g3.revolveX", "y = x, 0 ≤ x ≤ 3, x = 2", "y² + z² = 4"],
+    ["g3.revolveY", "x = 2, 0 ≤ y ≤ 3, y = 1", "x² + z² = 4"],
+    ["g3.intersect", "(1, 2, 0) + t(1, 0, 1), z = 2", "(3, 2, 2), 45°, d = 0"],
+    ["g3.point", "(0, 0, 0) + t(1, 2, 3), z = 2", "(2/3, 4/3, 2)"],
+    ["g3.orthogonal", "x = 1, z = 2", "(1, 0, 2) + t(0, 1, 0), 90°, d = 0"],
+    ["g3.skew", "(t, 0, 0), (0, s, 2)", "90°, d = 2"],
+  ],
   "worksheet-lists": [
     ["lcd.calculate", "−2^2 · (−2)^2", "−4 · 4"],
     ["=Factor", "Factor(360)", "2³ × 3² × 5"],

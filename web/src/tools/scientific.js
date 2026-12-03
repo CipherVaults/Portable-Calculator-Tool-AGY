@@ -8,6 +8,7 @@ import { openInstrumentSession } from "./instrument-session.js";
 import { createDatabaseApp } from "./database.js";
 import { createFinancialApp } from "./financial.js";
 import { createProbSimApp } from "./prob-sim.js";
+import { createGraph3dApp } from "./graph3d.js";
 import { worksheetCommand } from "./worksheet.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
@@ -34,6 +35,7 @@ const LCD_APPS = [
   ["database", "db.database", "database"],
   ["financial", "finance.app", "financial"],
   ["probsim", "prob.app", "probability"],
+  ["graph3d", "g3.app", "graph3d"],
 ];
 const LCD_NAMES = Object.fromEntries(LCD_APPS.map(([id, key]) => [id, key]));
 const LCD_TABS = {
@@ -52,6 +54,7 @@ const LCD_TABS = {
   database: ["elements", "constants", "drawer"],
   financial: ["parameters", "result"],
   probsim: ["parameters", "result"],
+  graph3d: ["objects", "graph", "slice", "relations"],
   base: ["parameters", "result"],
   calculus: ["parameters", "result"],
   complex: ["parameters", "result"],
@@ -76,6 +79,9 @@ const LCD_TAB_NAMES = {
   link: "lcd.graphLink",
   coefficients: "lcd.coefficients",
   result: "lcd.result",
+  objects: "g3.objects",
+  slice: "g3.slice",
+  relations: "g3.relations",
 };
 const LCD_ALPHA_KEYS = [
   "var-x",
@@ -232,7 +238,7 @@ export function initScientificTool({
   let worksheetRows = session.initial?.worksheet ?? [];
   const lists = Object.assign(Object.create(null), session.initial?.lists);
   const variableData = Object.assign(Object.create(null), session.initial?.variableData);
-  const extraApps = new Set(["financial", "database", "probsim"]);
+  const extraApps = new Set(["financial", "database", "probsim", "graph3d"]);
   const companionApps = new Set([...extraApps, "sheet", "recursion"]);
   function publishVariable(name, value) {
     const numeric = (v) =>
@@ -638,6 +644,10 @@ export function initScientificTool({
   }
   function changeTab(next) {
     if (!LCD_TABS[app].includes(next) && !(graphApp() && next === "parameters")) return;
+    if (app === "graph3d" && aux.has(app)) {
+      aux.get(app).chooseTab(next);
+      return;
+    }
     if (graphApp() && ["functions", "parameters"].includes(tab) && next !== tab && graph.commitDraft?.(next))
       return;
     if (next === "result" && !results.has(app) && forms.has(app)) {
@@ -655,6 +665,7 @@ export function initScientificTool({
   }
   function setApp(next, requested) {
     if (!LCD_TABS[next]) return;
+    if (app === "graph3d" && next !== app) aux.get(app)?.unmount();
     lastTabs.set(app, tab);
     graphReturn = null;
     graphFullscreen = false;
@@ -751,10 +762,12 @@ export function initScientificTool({
           readList: (id) => lists[id],
           publishVariable,
           openTool,
+          changed: () => session.schedule(),
           angle: () => angleUnit,
           changeTab: (next) => {
             if (app === id) {
               tab = next;
+              lastTabs.set(id, next);
               render();
             }
           },
@@ -772,6 +785,7 @@ export function initScientificTool({
           database: createDatabaseApp,
           financial: createFinancialApp,
           probsim: createProbSimApp,
+          graph3d: createGraph3dApp,
         }[id];
         aux.set(id, factory ? factory(hooks) : createLcdApp(id, hooks));
       }
@@ -877,6 +891,7 @@ export function initScientificTool({
   }
   function back() {
     if (!lcdScreenStack.length) {
+      if (app === "graph3d" && aux.get(app)?.back()) return;
       if (tab === "result" && !graphApp()) {
         tab = LCD_TABS[app][0];
         render();
@@ -1101,6 +1116,10 @@ export function initScientificTool({
     }
   }
   function showMenu(key) {
+    if (app === "graph3d" && key === "tools") {
+      frame("menu", t("sci.tools"), aux.get(app).tools());
+      return;
+    }
     const settingItems = [
       { label: t("modal.settings.textSize") + " 150%", run: () => hw.enlarge() },
       {
@@ -1416,7 +1435,7 @@ export function initScientificTool({
         return;
       }
       const f = activeField();
-      if (f && ["left", "right"].includes(key)) {
+      if (f && f.selectionStart !== null && ["left", "right"].includes(key)) {
         f.focus();
         const pos = Math.max(
           0,
@@ -1526,6 +1545,11 @@ export function initScientificTool({
       return;
     }
     if (inField && !lcdScreenStack.length && !["Enter", "Escape"].includes(ev.key)) return;
+    if (app === "graph3d" && !inField && !lcdScreenStack.length && ["+", "-"].includes(ev.key)) {
+      ev.preventDefault();
+      dispatch(ev.key === "+" ? "plus" : "minus");
+      return;
+    }
     if (
       ev.key === "Enter" &&
       !lcdScreenStack.length &&

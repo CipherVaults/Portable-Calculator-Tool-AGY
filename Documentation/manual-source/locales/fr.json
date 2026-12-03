@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Manuel d’utilisation hors ligne",
-    "reference": "Référence de l’instrument · v2.1",
+    "reference": "Référence de l’instrument · v2.2",
     "contents": "Sommaire",
     "search": "Rechercher un chapitre…",
     "clear": "Effacer la recherche",
@@ -113,5 +113,14 @@
     "title": "Simulations, récurrences et tableur",
     "body": "Simulez des pièces, des dés, une roue, des billes, des cartes ou des entiers. Réglez la graine, le nombre d’essais et les poids disponibles. Lancez le calcul, lisez les barres de fréquence et choisissez une liste pour l’export. Les lois géométrique et hypergéométrique acceptent aussi des listes en entrée.",
     "tip": "Le diagramme en toile requiert une récurrence d’ordre un de pas 1. Le diagramme de phase associe les termes consécutifs. L’import CSV remplace la feuille. Exportez-la auparavant pour en conserver une copie. Tracez une plage telle que A1:B3. CellIf choisit une branche, CellProd multiplie une plage et Grab lit une cellule."
+  },
+  "graph-3d": {
+    "title": "Graphe 3D",
+    "body": "Dans la calculatrice scientifique, appuyez sur {home} et ouvrez Graphe 3D. Choisissez un emplacement, un type et ses valeurs. Tracez jusqu’à trois objets ensemble. La Mini autonome reprend les mêmes commandes. Sur ordinateur, l’écran de l’instrument et le panneau partagent la scène.",
+    "templates": "Définissez une droite par deux points distincts ou par un point et une direction non nulle. Pour un plan, saisissez la normale et le membre droit de {plane3d}, ou trois points non alignés. Une sphère nécessite un centre et un rayon positif. Le cylindre utilise son centre et son axe. Le cône part du sommet dans la direction de l’axe. Tous deux demandent un rayon et une hauteur positifs.",
+    "functions": "Pour une surface explicite, saisissez le membre droit de {surface3d}. Pour une courbe paramétrée, exprimez X, Y et Z en fonction de s et fixez son intervalle. Pour une surface, ajoutez t et son intervalle. Pour une surface de révolution, saisissez {profileX} autour de X ou {profileY} autour de Y et délimitez l’intervalle axial.",
+    "view": "Faites glisser le graphe ou utilisez les flèches pour le tourner. Réglez le zoom, choisissez la vue isométrique, de face, de dessus ou de côté, ou rétablissez la vue initiale. Activez la rotation automatique dans {tools}. Réglez les axes, la boîte, la grille et la transparence. Le parcours indique les coordonnées. Utilisez les touches d’onglet pour naviguer et {back} pour revenir.",
+    "slice": "Choisissez la coupe X, Y ou Z pour fixer cette coordonnée. Déplacez le curseur ou saisissez une valeur. Lisez le contour dans les deux coordonnées restantes. Une sphère donne un cercle, un point de tangence ou une section vide. Le dessin représente une courbe par une ligne polygonale. Affinez le maillage pour examiner les détails d’une fonction échantillonnée. Pour une fonction saisie, un maillage fini peut manquer des composantes de petite taille ou des tangences.",
+    "relations": "Choisissez deux droites, deux plans ou une droite et un plan. Lisez le point ou la droite d’intersection, l’angle en degrés et la distance minimale. Une intersection à angle droit est orthogonale. Deux droites non parallèles sans point commun sont non coplanaires. Deux objets parallèles distincts sont à distance positive. Deux objets confondus occupent la même droite ou le même plan. Une droite incluse dans un plan est à distance nulle sur toute sa longueur. Les coordonnées exactes sont des fractions calculées à partir des entrées binaires sur 64 bits. L’angle et la distance sont arrondis à l’affichage."
   }
 }

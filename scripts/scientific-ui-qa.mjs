@@ -27,7 +27,8 @@ export async function verifyScientificUi(page) {
   await click("#tabScientificBtn");
   await verifyInstrumentRegistration(page);
   await key("home");
-  assert.equal(await page.evaluate('document.querySelectorAll("#sciHomeGrid [data-app]").length'), 15);
+  assert.equal(await page.evaluate('document.querySelectorAll("#sciHomeGrid [data-app]").length'), 16);
+  assert.equal(await page.evaluate('sciHomeGrid.querySelectorAll("[data-app=graph3d]").length'), 1);
   assert.equal(
     await page.evaluate(
       'document.querySelectorAll("#sciHomeGrid svg path,#sciHomeGrid svg polyline,#sciHomeGrid svg rect").length>11',
@@ -155,6 +156,6 @@ export async function verifyScientificUi(page) {
   await verifyInstrumentGraph(page);
   await verifyNaturalEditor(page);
   console.log(
-    "scientific-ui OK: fifteen HOME apps, five fixed-deck overlays, nested BACK, exact/mixed calculation, sheet recalc, recurrence, inequality, RREF, statistics, probability, Base-N and plots.",
+    "scientific-ui OK: sixteen HOME apps, five fixed-deck overlays, nested BACK, exact/mixed calculation, sheet recalc, recurrence, inequality, RREF, statistics, probability, Base-N and plots.",
   );
 }

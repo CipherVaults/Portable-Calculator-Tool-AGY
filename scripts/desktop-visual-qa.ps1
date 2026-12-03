@@ -12,6 +12,7 @@
 [CmdletBinding()]
 param(
   [switch]$SkipBuild,
+  [switch]$Graph3D,
   [int]$SettleMs = 2400,
   [string]$OutputDirectory
 )
@@ -282,8 +283,18 @@ public static class PcalcWinCaptureV2 {
     @{ Name = "desktop-exe-palette.png";    Args = @("--view=standard", "--no-single-instance") },
     @{ Name = "desktop-exe-aaa-contrast.png"; Args = @("--view=date", "--contrast=more", "--scale=150", "--no-single-instance") }
   )
+  if ($Graph3D) {
+    $Targets = @(
+      @{ Name = "desktop-exe-surface-plane.png"; Args = @("--view=scientific", "--no-single-instance") },
+      @{ Name = "desktop-exe-cross-section.png"; Args = @("--view=scientific", "--theme=daylight", "--no-single-instance") },
+      @{ Name = "desktop-exe-line-plane.png"; Args = @("--view=scientific", "--no-single-instance") },
+      @{ Name = "desktop-exe-mini-3d.png"; Args = @("--mini", "--view=scientific", "--no-single-instance") },
+      @{ Name = "desktop-exe-synchronized-3d.png"; Args = @("--view=scientific", "--theme=retro", "--no-single-instance") }
+    )
+  }
 
   $Captured = @()
+  $CaptureDetails = @()
   New-Item -ItemType Directory -Path $QaTemp | Out-Null
   $env:WEBVIEW2_USER_DATA_FOLDER = $QaTemp
   $smokeOut = Join-Path $QaTemp "smoke.log"
@@ -313,7 +324,11 @@ public static class PcalcWinCaptureV2 {
     $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $QaTemp $scene
     $proc = Start-Process -FilePath $ExePath -ArgumentList ($t.Args + "--visual-qa") -PassThru
     try {
-      node scripts/desktop-ui-qa.mjs $port $scene
+      if ($Graph3D) {
+        node scripts/desktop-3d-qa.mjs $port $scene
+      } else {
+        node scripts/desktop-ui-qa.mjs $port $scene
+      }
       if ($LASTEXITCODE -ne 0) { throw "Release WebView2 UI check failed for $scene." }
       $deadline = (Get-Date).AddSeconds(20)
       $hwnd = [IntPtr]::Zero
@@ -353,6 +368,13 @@ public static class PcalcWinCaptureV2 {
         throw "Captured window for $($t.Name) appears blank ($colors distinct sampled colors)."
       }
       $Captured += "$outFile (${w}x${h}, $colors colors, $method)"
+      if ($Graph3D) {
+        $CaptureDetails += [ordered]@{
+          scene = $scene; file = $t.Name; width = $w; height = $h
+          sampledColors = $colors; captureMethod = $method
+          sha256 = (Get-FileHash -LiteralPath $outFile -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+      }
       $closed = [PcalcWinCaptureV2]::CloseAppWindows([uint32]$proc.Id)
       Write-Host "desktop-visual-qa closed $scene HWNDs in order: $closed"
       if (!$proc.WaitForExit(10000)) { throw "Closing all $scene windows did not exit the application." }
@@ -376,6 +398,14 @@ public static class PcalcWinCaptureV2 {
     $_.CommandLine -and $_.CommandLine.Contains($QaTemp)
   })
   if ($remaining.Count) { throw "A WebView2 process survived the complete desktop run." }
+  if ($Graph3D) {
+    $receipt = [ordered]@{
+      capturedUtc = [DateTime]::UtcNow.ToString("o"); version = $version
+      executableSha256 = (Get-FileHash -LiteralPath $ExePath -Algorithm SHA256).Hash.ToLowerInvariant()
+      smoke = $smokeText.Trim(); orphanCount = $remaining.Count; scenes = $CaptureDetails
+    }
+    [IO.File]::WriteAllText((Join-Path $OutDir "graph3d-native.json"), ($receipt | ConvertTo-Json -Depth 5))
+  }
   Write-Host "ORPHAN_PROCESS_COUNT=$($remaining.Count)"
   Write-Host "desktop-visual-qa OK: captured $($Captured.Count) real native Windows .exe screenshots:"
   foreach ($line in $Captured) {

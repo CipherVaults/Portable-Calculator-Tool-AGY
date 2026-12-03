@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Çevrimdışı kullanım kılavuzu",
-    "reference": "Cihaz başvuru kılavuzu · v2.1",
+    "reference": "Cihaz başvuru kılavuzu · v2.2",
     "contents": "İçindekiler",
     "search": "Bölüm ara…",
     "clear": "Aramayı temizle",
@@ -113,5 +113,14 @@
     "title": "Olasılık, yineleme ve hesap tablosu",
     "body": "Benzetimde yazı tura, zar, çark, bilye, kart veya tam sayı seçin. Tohumu, deneme sayısını ve varsa ağırlıkları girin. Hesaplayıp sıklık sütunlarını okuyun ve dışa aktarmak için hedef listeyi seçin. Geometrik ve hipergeometrik dağılımlar da bir giriş listesini toplu işler.",
     "tip": "Örümcek ağı grafiği için adımı 1 olan birinci dereceden yineleme kullanın. Faz grafiği ardışık terimleri eşler. CSV içe aktarma mevcut sayfayı değiştirir. Kopyasını tutmak için önce dışa aktarın. Grafik için A1:B3 gibi bir aralık seçin. CellIf bir dalı seçer, CellProd aralıktaki değerleri çarpar ve Grab hücreyi okur."
+  },
+  "graph-3d": {
+    "title": "Üç boyutlu grafikler",
+    "body": "Bilimsel hesap makinesinde {home} tuşuna basıp 3B Grafik uygulamasını açın. Bir yuva ve nesne türü seçip değerleri girin. En çok üç nesneyi birlikte çizebilirsiniz. Bağımsız Mini aynı denetimleri kullanır. Masaüstünde hesap makinesi ile çalışma alanı aynı sahneyi gösterir.",
+    "templates": "Doğruyu iki farklı noktayla veya bir nokta ve sıfırdan farklı yön vektörüyle tanımlayın. Düzlem için normal vektörünü ve {plane3d} eşitliğinin sağ tarafını ya da doğrusal olmayan üç noktayı girin. Küre için merkez ve pozitif yarıçap gerekir. Silindir merkezini ve eksenini kullanır. Koni tepeden eksen yönünde uzanır. İkisi için de pozitif yarıçap ve yükseklik girin.",
+    "functions": "Açık yüzey için {surface3d} eşitliğinin sağ tarafını yazın. Parametrik eğri için X, Y ve Z bileşenlerini s cinsinden girip aralığı belirleyin. Yüzey için t parametresi ve ikinci aralık ekleyin. Dönel yüzey için X çevresinde {profileX} veya Y çevresinde {profileY} profilini ve eksen boyunca aralığı girin.",
+    "view": "Döndürmek için sürükleyin veya okları kullanın. Yakınlaştırmayı ayarlayın, izometrik, ön, üst veya yan görünümü seçin ya da görünümü sıfırlayın. {tools} ile otomatik döndürmeyi açın. Eksenleri, kutuyu, ızgarayı ve saydamlığı değiştirebilirsiniz. İzleme, seçilen nesnenin koordinatlarını gösterir. Sekme tuşlarıyla görünümler arasında geçin ve {back} ile dönün.",
+    "slice": "Bir koordinatı sabitlemek için X, Y veya Z kesitini seçin. Kaydırıcıyı hareket ettirin veya bir değer girin. Konturu kalan iki koordinatta okuyun. Kürenin kesiti çember, teğet noktası veya boş küme olabilir. Eğri sınırlar kırık çizgilerle gösterilir. Örneklenmiş bir fonksiyonda daha ince ayrıntılar için ızgara bölümlerini artırın. Girilen bir fonksiyonda sonlu ızgara küçük bileşenleri veya teğet noktalarını kaçırabilir.",
+    "relations": "İki doğru, iki düzlem veya bir doğru ve bir düzlem seçin. Kesişim noktasını ya da doğrusunu, derece cinsinden açıyı ve en kısa uzaklığı okuyun. Dik açıyla kesişen nesneler diktir. Paralel olmayan ve kesişmeyen doğrular aykırıdır. Birbirinden farklı paralel nesneler arasında pozitif uzaklık vardır. Çakışık nesneler aynı doğruyu veya düzlemi kaplar. Düzlemde yatan doğrunun her noktasında uzaklık sıfırdır. Kesin koordinatlar, saklanan 64 bit ikili girdilerden hesaplanan kesirlerdir. Açı ve uzaklık ekranda yuvarlanarak gösterilir."
   }
 }

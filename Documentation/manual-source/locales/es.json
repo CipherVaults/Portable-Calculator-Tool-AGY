@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Manual de usuario sin conexión",
-    "reference": "Referencia del instrumento · v2.1",
+    "reference": "Referencia del instrumento · v2.2",
     "contents": "Contenido",
     "search": "Buscar un capítulo…",
     "clear": "Borrar búsqueda",
@@ -113,5 +113,14 @@
     "title": "Simulación, recurrencias y hoja de cálculo",
     "body": "En la simulación elija monedas, dados, ruleta, canicas, cartas o enteros. Ajuste semilla, ensayos y pesos disponibles. Calcule, lea las barras de frecuencia y elija una lista de destino al exportar. Las distribuciones geométrica e hipergeométrica también admiten listas de entrada.",
     "tip": "El diagrama de telaraña requiere una recurrencia de primer orden con paso 1. El de fase empareja términos consecutivos. Importar CSV reemplaza la hoja actual. Expórtela antes si necesita una copia. Indique un rango como A1:B3 para graficar. CellIf elige una rama, CellProd multiplica un rango y Grab lee una celda."
+  },
+  "graph-3d": {
+    "title": "Gráfico 3D",
+    "body": "En la calculadora científica pulsa {home} y abre Gráfico 3D. Elige una posición, selecciona el tipo e introduce sus valores. Puedes dibujar hasta tres objetos juntos. La Mini independiente usa los mismos controles. En el escritorio, el instrumento y el panel comparten la escena.",
+    "templates": "Define una recta por dos puntos distintos o por un punto y una dirección no nula. Para un plano, introduce la normal y el término derecho de {plane3d}, o tres puntos no alineados. La esfera necesita centro y radio positivo. El cilindro usa su centro y su eje. El cono parte del vértice en la dirección del eje. Ambos requieren radio y altura positivos.",
+    "functions": "Para una superficie explícita introduce el lado derecho de {surface3d}. Para una curva paramétrica define X, Y y Z en función de s y su intervalo. Para una superficie añade t y su intervalo. Para girar un perfil, introduce {profileX} alrededor de X o {profileY} alrededor de Y y delimita el intervalo sobre el eje.",
+    "view": "Arrastra o usa las flechas para girar. Cambia el zoom, elige una vista isométrica, frontal, superior o lateral, o restablece la vista. Activa la rotación automática desde {tools}. Alterna ejes, caja, cuadrícula y transparencia. El recorrido muestra las coordenadas. Cambia de pestaña con sus teclas y vuelve con {back}.",
+    "slice": "Selecciona el corte X, Y o Z para fijar esa coordenada. Mueve el deslizador o introduce un valor. Lee el contorno en las dos coordenadas restantes. La sección de una esfera puede ser un círculo, un punto de tangencia o el conjunto vacío. El dibujo aproxima las curvas con polilíneas. Aumenta las divisiones para examinar detalles más finos de una función muestreada. En una función introducida, una malla finita puede omitir componentes pequeños o tangencias.",
+    "relations": "Selecciona dos rectas, dos planos o una recta y un plano. Lee el punto o la recta de intersección, el ángulo en grados y la distancia mínima. Una intersección perpendicular es ortogonal. Dos rectas no paralelas que no se cortan son alabeadas. Dos objetos paralelos distintos tienen distancia positiva. Los coincidentes ocupan la misma recta o plano. Una recta contenida en un plano tiene distancia cero en todos sus puntos. Las coordenadas exactas son fracciones calculadas a partir de las entradas binarias de 64 bits. El ángulo y la distancia se redondean para mostrarlos."
   }
 }

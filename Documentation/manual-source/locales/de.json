@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Offline-Handbuch",
-    "reference": "Gerätereferenz · v2.1",
+    "reference": "Gerätereferenz · v2.2",
     "contents": "Inhalt",
     "search": "Kapitel suchen…",
     "clear": "Suche löschen",
@@ -113,5 +113,14 @@
     "title": "Zufallsversuche, Rekursion und Tabellen",
     "body": "Wählen Sie in der Simulation Münzen, Würfel, Drehscheibe, Kugeln, Karten oder Ganzzahlen. Geben Sie Startwert, Versuchszahl und verfügbare Gewichte an. Berechnen Sie die Häufigkeiten und wählen Sie eine Zielliste für den Export. Verteilungen verarbeiten auch Listen, einschließlich geometrischer und hypergeometrischer Modelle.",
     "tip": "Ein Spinnwebdiagramm benötigt eine Rekursion erster Ordnung mit Schrittweite 1. Das Phasendiagramm paart aufeinanderfolgende Glieder. Ein CSV-Import ersetzt das Blatt. Exportieren Sie es vorher, wenn Sie eine Kopie benötigen. Geben Sie etwa A1:B3 zum Zeichnen ein. CellIf wählt einen Zweig, CellProd bildet das Bereichsprodukt und Grab liest eine Zelle."
+  },
+  "graph-3d": {
+    "title": "3D-Grafik",
+    "body": "Öffnen Sie über {home} im wissenschaftlichen Rechner die 3D-Grafik. Wählen Sie einen Platz und einen Objekttyp und geben Sie die Werte ein. Bis zu drei Objekte lassen sich gemeinsam zeichnen. Die eigenständige Mini verwendet dieselben Bedienelemente. Auf dem Desktop teilen Instrument und Arbeitsbereich die Szene.",
+    "templates": "Eine Gerade benötigt zwei verschiedene Punkte oder einen Punkt und einen Richtungsvektor ungleich null. Eine Ebene benötigt die Normale und die rechte Seite von {plane3d} oder drei nicht kollineare Punkte. Eine Kugel braucht Mittelpunkt und positiven Radius. Beim Zylinder ist der Bezugspunkt die Mitte, beim Kegel die Spitze. Beide benötigen Achsenrichtung, positiven Radius und positive Höhe.",
+    "functions": "Geben Sie für eine explizite Fläche die rechte Seite von {surface3d} ein. Für eine Parameterkurve verwenden Sie X, Y und Z als Funktionen von s mit einem Intervall. Ergänzen Sie für eine Fläche t mit zweitem Intervall. Für eine Rotationsfläche geben Sie {profileX} um X oder {profileY} um Y und das zugehörige Achsenintervall ein.",
+    "view": "Ziehen oder Pfeiltasten drehen die Szene. Ändern Sie den Zoom, wählen Sie Isometrie, Vorder-, Seiten- oder Draufsicht oder setzen Sie die Ansicht zurück. Unter {tools} finden Sie die automatische Drehung. Schalten Sie Achsen, Rahmen, Gitter und Transparenz um. Die Spur zeigt Koordinaten. Wechseln Sie mit den Registertasten die Ansicht und kehren Sie mit {back} zurück.",
+    "slice": "Wählen Sie Schnitt X, Y oder Z, um eine Koordinate festzulegen. Verschieben Sie den Regler oder geben Sie den Wert ein. Lesen Sie den Umriss in den beiden übrigen Koordinaten. Bei einer Kugel ergibt sich ein Kreis, ein Berührpunkt oder ein leerer Schnitt. Kurven werden durch Polygonzüge dargestellt. Ein feineres Gitter zeigt mehr Details einer abgetasteten Funktion. Bei eingegebenen Funktionen kann ein endliches Gitter kleine Komponenten oder Berührpunkte übersehen.",
+    "relations": "Wählen Sie zwei Geraden, zwei Ebenen oder eine Gerade und eine Ebene. Lesen Sie Schnittpunkt oder Schnittgerade, Winkel in Grad und kürzesten Abstand ab. Ein rechtwinkliger Schnitt ist orthogonal. Nicht parallele Geraden ohne Schnittpunkt sind windschief. Verschiedene parallele Objekte haben positiven Abstand. Deckungsgleiche Objekte bilden dieselbe Gerade oder Ebene. Liegt eine Gerade in einer Ebene, beträgt der Abstand überall null. Die exakten Koordinaten sind Brüche aus den gespeicherten binären 64-Bit-Eingaben. Winkel und Abstand werden für die Anzeige gerundet."
   }
 }

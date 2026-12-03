@@ -19,10 +19,11 @@ import { verifyInstrumentSession } from "./instrument-session-qa.mjs";
 import { startStaticServer } from "./serve-web.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const APP_VERSION = JSON.parse(readFileSync(join(ROOT, "src-tauri", "tauri.conf.json"), "utf8")).version;
 const OUT_WEB = join(ROOT, "target", "web");
 const OUT_SINGLE = join(ROOT, "target", "web-single", "portable-calculator-tool.html");
 const RAW_I18N_KEY_EXPR =
-  String.raw`/\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|lcd|prog|units|graph|specimen|plural|palette|a11y)\.[a-zA-Z0-9_.]+\b/`;
+  String.raw`/\b(?:app|tool|nav|action|date|percent|history|notes|settings|about|calc|marks|shortcuts|label|rail|std|sci|lcd|prog|units|graph|g3|specimen|plural|palette|a11y)\.[a-zA-Z0-9_.]+\b/`;
 
 export function findLocalBrowser() {
   const candidates =
@@ -643,11 +644,11 @@ async function runBootTests() {
     })()`);
     await page.waitFor(`document.getElementById("tipResult").textContent.includes("Each: 40.00")`);
 
-    // Verify App Footer is visible and contains v2.1.0 + CipherVaults (without removed credit)
+    // Verify the visible app identity matches the version of this build.
     const footerText = await page.evaluate(`document.getElementById("appFooter")?.textContent || ""`);
     assert(
       footerText.includes("Portable Calculator Tool") &&
-        footerText.includes("2.1.0") &&
+        footerText.includes(APP_VERSION) &&
         footerText.includes("CipherVaults") &&
         !footerText.includes("Mohamed Sayed"),
       `Footer missing expected text: "${footerText}"`
@@ -813,7 +814,7 @@ async function runBootTests() {
                 : { ok: "false", error: { code: "invalid_document" } });
             }
             if (cmd === "engine_call" && args?.op === "meta.versions") {
-              return JSON.stringify({ ok: "true", result: { api: 1, app: "2.1.0", historySnapshotField: "instrumentState", engines: { dateCore: "1.0.0", percentCore: "2.3.0", calcNum: "1.0.0", calcCore: "1.0.0", unitsCore: "1.0.0", graphCore: "1.0.0" } } });
+              return JSON.stringify({ ok: "true", result: { api: 1, app: ${JSON.stringify(APP_VERSION)}, historySnapshotField: "instrumentState", engines: { dateCore: "1.0.0", percentCore: "2.3.0", calcNum: "1.0.0", calcCore: "1.0.0", unitsCore: "1.0.0", graphCore: "1.0.0" } } });
             }
             return JSON.stringify({ ok: "false", error: { code: "stub", field: null, message: "stub" } });
           }
@@ -903,6 +904,21 @@ async function runBootTests() {
 
     const filePopup = await verifyMiniWindow(singlePage, browser, false);
     await filePopup.close();
+    await singlePage.evaluate('tabScientificBtn.click(); sciHomeBtn.click()');
+    await singlePage.waitFor('sciHomeGrid.querySelector("[data-app=graph3d]")?.dataset.option === "G"');
+    for (const type of ["keyDown","keyUp"]) await singlePage.send("Input.dispatchKeyEvent",
+      {type, key:"g", code:"KeyG", windowsVirtualKeyCode:71});
+    const scope = "#sciWbSolverPane ";
+    await singlePage.waitFor('document.querySelector("#card-scientific").dataset.lcdApp === "graph3d"');
+    await singlePage.evaluate(`(() => {
+      const kind = document.querySelector("${scope}[data-g3-field=kind]");
+      kind.value = "sphere"; kind.dispatchEvent(new Event("change",{bubbles:true}));
+      document.querySelector("${scope}[data-g3-action=draw]").click();
+    })()`);
+    await singlePage.waitFor('document.querySelector("#card-scientific").dataset.lcdTab === "graph"');
+    await singlePage.evaluate('document.querySelector("#sciWbSolverPane [data-g3-tab=slice]").click()');
+    await singlePage.waitFor('[sciLcdViewport,sciWbSolverPane].every(el => el.querySelector("[data-g3-section=\\\"0\\\"] [data-g3-result=radius]")?.textContent === "3")');
+    await assertZeroRawI18nKeys(singlePage, "Single-file 3D Graph");
     const singleErrors = singlePage.getErrors();
     assert(singleErrors.length === 0, `Single-file HTML console/page errors:\n${singleErrors.join("\n")}`);
     await singlePage.close();

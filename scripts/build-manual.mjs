@@ -82,6 +82,11 @@ function localePane(lang, source, catalog) {
         p(c.keys) + p(c.editing) + table(c.deck, [u.key, u.action],
           hardwareRows.map((row, i) => [key(row), prose(c["row" + (i + 1)])])) +
         p(c.trace) + p(c.apps);
+    } else if (id === "graph-3d") {
+      body = p(c.body) + p(c.templates) + p(c.functions) +
+        '<h3>' + esc(app("g3.window")) + '</h3>' + p(c.view) +
+        '<h3>' + esc(app("g3.slice")) + '</h3>' + p(c.slice) +
+        '<h3>' + esc(app("g3.relations")) + '</h3>' + p(c.relations);
     } else {
       body = p(c.body) + p(c.tip);
     }
