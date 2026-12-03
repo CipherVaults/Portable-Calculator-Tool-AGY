@@ -2,6 +2,12 @@
 
 **Last updated:** 2026-12-03
 
+## v2.1.0 Everyday Power handoff · 3 December 2026
+
+Use product revision `77ac5560ffa757f21e99fc029e460e8f623ac6dc` on `dev` and [ledger E-10](EXECUTION_AND_CODING_LEDGER.md#e-10--v210-everyday-power) to reproduce this candidate. The project scratch folders are `design_v2_1` and `qa_v2_1`. Open the design handoff for the editable FigCraft and VectorCraft files. Open the `feature-proof` directory for the Windows captures and `candidate-final/MATH_ACCURACY_REPORT.md` for the result of every independent oracle and UI observation.
+
+Install the locked JavaScript tools with `npm ci --ignore-scripts --prefix scripts`. Build the deterministic WASM, manual and web assets before the Windows release executable. On Windows, finish building the release API bridge before running checks that launch it. Run the CPU-throttled History measurement after the builds finish. The owner can review the local executable against the reference material before deciding on any promotion from `dev`.
+
 ## Stage D handoff · 3 December 2026
 
 **Ready for Gate D.** Reproduce the tested product from `079fe953653a45d1ff083693370f3ba3eaddd416` on `dev`. The verification record for that product revision is [E-09](EXECUTION_AND_CODING_LEDGER.md#e-09--v20-stage-d-release-candidate). Use the Stage D ArtCraft and QA folders supplied in the project handoff.

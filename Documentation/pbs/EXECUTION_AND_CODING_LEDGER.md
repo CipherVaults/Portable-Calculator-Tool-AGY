@@ -235,3 +235,25 @@ On the preceding product revision, the first native capture attempt exceeded its
 Product sources and manuals use PCT naming. A frozen v1 serialization field and the retired-mark audit fixture retain legacy spellings as data. Historical snapshots keep the original working text. Replaying a saved English Date row recalculates in the current language.
 
 The hardware audit compared the supplied Smart Card and software guide with the editable Stage A and Stage D sources and live Windows pixels. The tested behaviors cover the twelve PCT apps and Base-N. A physical instrument was unavailable. Dedicated firmware apps outside this product include Python, 3D, Financial, Geometry and data logging. The final Gate D visual acceptance and release promotion belong to the coordinator and owner.
+
+---
+
+## E-10 — v2.1.0 Everyday Power
+
+3 December 2026. Product commit `77ac5560ffa757f21e99fc029e460e8f623ac6dc` on `dev`, based on `608f419bfea8c567c5d35b3712b57abde0a6d2e9`. The math report captured a clean working tree at the product commit. The subsequent PBS record changes documentation only.
+
+| Qualification | Result |
+|---|---|
+| Pure engines and resources | 218 workspace tests passed. Native and wasm32 Clippy, formatting and the 13,965-case date golden generator passed. |
+| WASM release | Two builds produced the same 1,457,524 bytes, ABI 1, four exports and 67,108,864-byte maximum memory. SHA-256 `3fedad6b2f925893e713e485d917f6a239a1a83dd436ad076a419cd3dc3c0e87`. |
+| Raw parity | 24,789 golden inputs across three time zones, 275,000 seeded date/percentage/calculation/programmer/units/graph inputs, 3,328 additional instrument requests, 43 cap/cap+1 pairs, six malformed-input checks and eight floating-point checks passed. |
+| Independent math and UI | `math-stress-qa.mjs` passed 385/385 native and WASM cases with byte-identical envelopes. All 385 had real UI coverage. All 413 UI observations passed. Separate oracles passed 729 decimal checks, 423 programmer checks, 524 unit conversions, 68 graph checks and 550 scientific cases. |
+| Database and finance | 118 IUPAC 2021 elements and 355 CODATA 2022 constants matched their source fields. All 946 LCD and desktop value readbacks passed. All nine financial modes ran on the 34-significant-digit decimal engine. Finance passed 40 native and WASM cases plus 41 browser observations, including repeated IRR and a named cash-flow list. |
+| Offline web | Manual and web builds passed. 78 served assets and a single-file HTML build. 47 JS and 11 CSS files passed static checks, with 315 AA and 330 AAA contrast pairs across the three themes. The 12 locales shared 1,108 keys and four plural groups. The unsafe, Unicode and version gates passed. |
+| Instrument, settings and manual | Browser boot exercised the scientific UI, geometry, graph, natural editor and session suites. Settings passed 72 locale/size/scale combinations. Manual QA passed 180 localized chapters, 1,440 example rows and 60 new chapter link checks. |
+| Windows release | Executable SHA-256 `5c01e885c32a62b64d29192070d061194fe99b4484ba5d86d1f0f11f396087fc`. The desktop visual gate captured 15/15 native scenes, returned `SMOKE_TEST_OK` and found zero orphan processes. A second native run recorded 12 feature PNGs and zero orphan processes. |
+| History safety | Older snapshots and CSV inputs are readable. New History writes use `instrumentState`. The full safety suite covered two-store Undo, future-schema protection, corrupt backups, CSV formula handling and four mutation checks. At 2,200 rows with 4× CPU throttle the final median was 4 ms and the maximum was 35 ms. |
+
+The supplied software guide and two-page reference card informed the five ArtCraft instrument studies and four desktop studies. The enclosure measurement was 88 × 187.5 mm. The editable designs, vector glyphs and native captures are indexed by `design_v2_1/DESIGN_HANDOFF.md`, `qa_v2_1/feature-proof/feature-proof.json` and `qa_v2_1/candidate-final/LOCAL_VERIFICATION.json` in project scratch. Inspection included both database views, TVM, amortization, the seeded dice chart, numbered menus, factorization, SolveN, the recurrence cobweb and the shaded region before and after coefficient and sketch edits.
+
+**Numerical coverage.** SolveN certifies real-root counts for supported polynomials through degree four. Other functions use a finite search interval and may have undetected roots. Three-cash-flow IRR returns the admissible rate nearest zero. Longer cash-flow lists use a sign-change search and can miss a repeated or closely spaced rate. These qualifications appear in the calculator or offline manual. Historical History schema data and the negative brand-test fixture retain the original spellings to read old saves and detect regressions.

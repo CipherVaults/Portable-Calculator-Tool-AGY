@@ -4,6 +4,12 @@
 **PBS Version:** AI PBS v1.1
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
 
+## v2.1.0 Everyday Power on dev · 3 December 2026
+
+The qualified product revision is `77ac5560ffa757f21e99fc029e460e8f623ac6dc`. Scientific Pro has 15 HOME apps. Calculate supports the 15 priority levels, numbered menus and dialogs, cascading edits, 26 list registers, numerical derivatives, multi-root SolveN, fraction steps and seeded sampling. Database, Financial and Probability Simulation work from the instrument and its synchronized desktop companion. Graph & Table supports horizontal and composite functions, parameter families, restricted domains, shaded inequalities, coefficient stepping, ten sketch tools and a linked table. The recurrence, distribution and spreadsheet tools share data with Calculate.
+
+The release executable passed 15 Windows scenes and the smoke test with zero remaining processes. The five pillars passed 385/385 independent native and WASM cases with identical envelopes and 413/413 real browser observations. The database qualification also checked all 118 elements and 355 constants on both displays. The offline manual has 15 chapters in each of the 12 languages. See the [verification ledger](EXECUTION_AND_CODING_LEDGER.md#e-10--v210-everyday-power) for the build, local proof and coverage limits.
+
 ## Stage D release candidate on dev · 3 December 2026
 
 The Windows, offline web and single-file builds passed local qualification at `079fe953653a45d1ff083693370f3ba3eaddd416`. The candidate is ready for Antigravity Swarm Gate D review. The coordinator and owner decide visual acceptance and release promotion.
