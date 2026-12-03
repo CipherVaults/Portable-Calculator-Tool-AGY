@@ -4,6 +4,16 @@
 **PBS Version:** AI PBS v1.1
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
 
+## Stage D release candidate on dev · 3 December 2026
+
+The Windows, offline web and single-file builds passed local qualification at `079fe953653a45d1ff083693370f3ba3eaddd416`. The candidate is ready for Antigravity Swarm Gate D review. The coordinator and owner decide visual acceptance and release promotion.
+
+The Scientific Pro enclosure uses 88 × 187.5 mm proportions in the editable FigCraft source, browser, and native Mini. Its 36 CSS px caption sits above the enclosure. HOME has four columns and three rows. The black status strip, numbered menus, tab directions and restored Mini size follow the measured reference workflows. The 390 × 844 phone retained at least 45.35 CSS px per hardware target. Windows at 125% restored the 292 × 656 client and Basic Mini with History open.
+
+The context dock supports all 108 unit names in twelve languages. Date exposes six worked-step panels with Copy, Percentage hands off the signed numeric result, and narrow navigation accommodates long labels. The three themes, two contrast preferences, twelve locales and four form factors were exercised in the walkthrough. 264/264 independent mathematical cases passed on native and WASM, with byte-identical envelopes. The real UI passed 275/275 observations and covered all 264 engine cases.
+
+The [execution ledger](EXECUTION_AND_CODING_LEDGER.md#e-09--v20-stage-d-release-candidate) indexes the gates, performance and reference limits. The [roadmap](../3-%20ROADMAP.md#after-the-v20-release-candidate) records the research-backed v2.1–v2.3 plans and decisions still needed through v3.0.
+
 ## Stage C on dev · 3 December 2026
 
 The Scientific Pro bezel and app chrome use **PCT**. Settings has six navigable sections, twelve languages and a high-contrast first-run preference. Settings schema 2 preserves saved preferences and keeps newer profiles read-only. A Retro user can choose either hardware finish.

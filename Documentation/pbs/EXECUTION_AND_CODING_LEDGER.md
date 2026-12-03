@@ -207,3 +207,31 @@ Run 1 executed the 19 gates on the unmodified `fb5d643` tree and all passed. Run
 The owner authorized promotion through PR #7 to `main`, the `v1.6.0` tag, the release and Pages.
 
 **Promotion.** The audit commit `d6a9830` passed CI on Ubuntu and Windows in push run `46485694837` and PR run `46486737371`. [PR #7](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/pull/7) merged as `5c857324b691bb21f169432141cf32b27278bcee`, with tree `3d715ca` identical to `d6a9830`. `dev` was fast-forwarded. The annotated tag `v1.6.0` (`90a8c09`) points to the merge. `git ls-remote` showed `main`, `dev` and `v1.6.0^{}` at `5c85732`. CI on `main` (`46487927250`) and `dev` (`46487950932`), Pages (`46487927331`) and Release (`46488018498`, 4 of 4 jobs) all succeeded. The release has 8 assets. The single-file HTML, PWA zip and Windows setup were downloaded and matched `SHA256SUMS.txt`. The live site returned HTTP 200 for v1.6.0, including the FI-16 pre-paint change.
+
+## E-09 · v2.0 Stage D release candidate
+
+3 December 2026. Work began on `dev` at `5316835426cf37d042802bf15e8c04e119d79b6c`. Stage A supplied the editable hardware master, Stage B supplied the handheld and twelve LCD apps (`a0aee0e`), and Stage C delivered Settings, the manual and the mathematical suite (`5316835`). Stage D qualified product revision `079fe953653a45d1ff083693370f3ba3eaddd416`. The separate continuity commit records this evidence.
+
+| Gate or experiment | Windows result |
+|---|---|
+| Rust formatting, native Clippy and WASM Clippy for all eight engine/API crates | Passed with warnings denied. |
+| Locked workspace tests and date golden generator | 196 tests passed, 0 failed. 13,965 generated date cases matched the inherited oracle. |
+| Deterministic WASM double build | 1,425,831 bytes, SHA-256 `54433de89821c901191247c42eacc79d41df868b9dfbc05ecf1f60173a33e5d5`. The memory ceiling is 67,108,864 bytes. |
+| Full native/WASM parity | 24,789 goldens × 3 time zones, 275,000 seeded general requests, 3,328 seeded instrument requests, 38 cap pairs, 6 malformed requests and 8 float round-trips passed. |
+| Independent numeric oracles | 729 decimal, 423 Programmer, 524 Units, 68 graph and 550 scientific checks passed. |
+| Mathematical stress and accuracy | 264/264 independent mathematical cases passed on native and WASM, with byte-identical envelopes. The real UI passed 275/275 observations and covered all 264 engine cases. |
+| Manual generation and reproducibility, web build, CSP/CSS/DOM, i18n, Unicode, unsafe and version checks | Passed for the served installable app and standalone HTML. Web cache `pcalc-c98e03c78d80`. The twelve catalogs share 1,008 keys. Tauri permissions remain empty. |
+| Browser, Settings and offline manual | Browser boot invoked Scientific UI, hardware geometry, graph, natural editor and session suites. Settings covered 72 language/size/scale combinations. Manual covered 120 chapters, 960 table rows, offline restart and standalone HTML. |
+| Populated workspaces | All 1,296 unit conversions and 72 populated date results passed in twelve languages. The UI preserved signs, equations, units, copied steps and saved History. The primary walkthrough and hardware grid each covered 288 configurations. There were 120 populated result and handoff checks, 2,865 comparisons of translated control descriptions and 24 multilingual saved Countdown card checks. |
+| Storage and safety | The full `safety-eval.mjs` passed. The five 2,200-row History samples at 4× CPU throttling had a median of 31.5 ms and a maximum of 39.9 ms. The conditional store validates the expected state before a byte-identical save and protects externally replaced newer schemas. |
+| Locked Windows release and native UI | 15/15 native scenes, smoke marker, normal closure and zero surviving QA WebView2 processes. Extended native workflows included the Calculator-key launch command, simultaneous Mini slots, reopened geometry and 12 manual languages. Executable SHA-256 `2171d772be46d2c84cf032cf5cae54a2b5392391bb7ee5a0e89036bc019b939f`. |
+
+The source of record for the numerical results is `qa_v2_stage_d/math/MATH_ACCURACY_REPORT.json`. The Stage D QA folder also contains timestamped command logs, native captures, walkthrough ledgers and the side-by-side reference registration. Baseline and candidate measurements in `performance-1/PERFORMANCE.md` include all individual runs. In 90 navigation cycles LCD background paints fell from 60 to 30. The 50,000-call WASM sample held at 1,245,184 allocated bytes after its first call. Timings depend on machine load.
+
+[Hosted product CI](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/47100162265) passed on Ubuntu and Windows at the tested product revision. The local release build also passed the smoke and UI gates. The earlier native checks used identical engine sources, dependencies and tests to the frozen commit. The web, native executable and real-UI gates used the final asset bundle.
+
+On the preceding product revision, the first native capture attempt exceeded its existing 12-second WebView2 teardown deadline on the second scene under concurrent QA. Its two captures and failure log were retained. The scoped processes had exited at the subsequent check. The complete repeat used the same executable, limits and requested gate. Reviewing the full native grid revealed two English actions on the Arabic saved Countdown card. The final product translates both and asserts the localized labels in the native gate. The separate multi-instance workflow also observed zero orphan processes after natural close.
+
+Product sources and manuals use PCT naming. A frozen v1 serialization field and the retired-mark audit fixture retain legacy spellings as data. Historical snapshots keep the original working text. Replaying a saved English Date row recalculates in the current language.
+
+The hardware audit compared the supplied Smart Card and software guide with the editable Stage A and Stage D sources and live Windows pixels. The tested behaviors cover the twelve PCT apps and Base-N. A physical instrument was unavailable. Dedicated firmware apps outside this product include Python, 3D, Financial, Geometry and data logging. The final Gate D visual acceptance and release promotion belong to the coordinator and owner.

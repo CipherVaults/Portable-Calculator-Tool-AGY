@@ -2,6 +2,15 @@
 
 **Last updated:** 2026-12-03
 
+## Stage D handoff · 3 December 2026
+
+**Ready for Gate D.** Reproduce the tested product from `079fe953653a45d1ff083693370f3ba3eaddd416` on `dev`. The verification record for that product revision is [E-09](EXECUTION_AND_CODING_LEDGER.md#e-09--v20-stage-d-release-candidate). Use the Stage D ArtCraft and QA folders supplied in the project handoff.
+
+1. Open the two editable FigCraft files in `design_v2_stage_d`. The hardware presenter links Graph, Tools and HOME. The workspace presenter links Length and Speed using the narrow category controls.
+2. Compare the official front photograph and the Windows release in `qa_v2_stage_d/hardware/smart-card-vs-live-mini.png`. Review the six workspaces, both Minis, themes, Arabic layout and multilingual manual in `qa_v2_stage_d/proof`. Reference-specific observations and unsupported firmware apps are listed in `design_v2_stage_d/hardware/REFERENCE_COVERAGE.md`.
+3. Rebuild WASM, the manual, and web before a native release build. Run the ledger's gates against those assets. Put native QA in distinct output folders. Gate D visual sign-off belongs to the coordinator and owner. Promotion, version tags and distribution require a separate decision.
+4. After that decision, select the next milestone from the [versioned roadmap](../3-%20ROADMAP.md#after-the-v20-release-candidate).
+
 **Stage C handoff.** The development branch contains the PCT rebrand, the six-section Settings dialog, the twelve-language offline manual and the mathematical accuracy suite. For reproduction use `scripts/settings-qa.mjs`, `scripts/manual-qa.mjs`, `scripts/math-stress-qa.mjs` and the release desktop visual gate. The next product decision is owner review of the captured Windows and manual screens. Promotion and release require separate owner authorization.
 
 ### Historical Stage 1 handoff

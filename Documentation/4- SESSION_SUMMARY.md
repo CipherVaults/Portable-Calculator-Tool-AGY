@@ -3,6 +3,28 @@
 **Project:** Portable Calculator Tool (`CipherVaults/Portable-Calculator-Tool-AGY`)
 **PBS Format:** AI PBS v1.1
 
+## 3 December 2026 · v2.0 Stage D
+
+### 1. Session Metadata
+
+Codex worked on the Antigravity checkout, branch `dev`, starting at `5316835`. The owner requested native and web product changes, verification, continuity, a development push and project-hub sync.
+
+### 2. What Was Accomplished
+
+Calibrated the hardware and Mini to 88 × 187.5 mm, revised HOME and the LCD controls, repaired DPI-sensitive window restoration and localized populated calculator results. The walkthrough and two editable FigCraft documents connect design decisions to the native captures.
+
+### 3. Decisions & Trade-offs
+
+The physical face excludes the window caption. The owner-supplied dimensions govern the ratio. The supplied PDFs provided the photographic and software reference. Archived saved data retains its original schema and calculation provenance. The published research plan ends at v2.3 and the later version assignments need an owner decision.
+
+### 4. Verification Summary
+
+The local gates, including the release executable, qualified `079fe953653a45d1ff083693370f3ba3eaddd416`. 264/264 independent mathematical cases passed on native and WASM, with byte-identical envelopes. The real UI passed 275/275 observations and covered all 264 engine cases. [E-09](pbs/EXECUTION_AND_CODING_LEDGER.md#e-09--v20-stage-d-release-candidate) records the commands, coverage and evidence locations.
+
+### 5. Open Risks & Next Action
+
+The coordinator and owner review the Stage D native proof, physical reference limits and whole-app walkthrough for Gate D. See the [continuation state](pbs/CONTINUATION_STATE.md).
+
 ## 30 November 2026 · v1.6.0 Pass 2
 
 ### 1. Session Metadata
