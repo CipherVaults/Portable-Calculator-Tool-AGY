@@ -9,7 +9,7 @@ export const languageMenu = [
 export const chapterOrder = [
   "quick-start", "standard", "scientific", "programmer", "units",
   "date-countdown", "percentage", "minis-dock", "appearance", "shortcuts-privacy",
-  "worksheet-lists", "database", "financial", "graph-sketch", "trials-sheets", "graph-3d",
+  "worksheet-lists", "database", "financial", "graph-sketch", "trials-sheets", "graph-3d", "statistics-lab",
 ];
 
 export const keys = {
@@ -20,6 +20,7 @@ export const keys = {
 };
 
 export const values = {
+  seqLab: "Seq(x²,x,1,5)", doubleList: "List 1 × 2",
   quick: "2 + 3", five: "5", standard: "2 + 3 = 5", percent: "200 + 10 % = 220",
   curve: "y₁ = x² − 4", minusTwo: "−2", one: "1", vertex: "(0, −4)", roots: "x = −2, x = 2",
   hex: "FF", u255: "255", negOne: "−1", sevenF: "7F", cold: "−40",
@@ -44,6 +45,15 @@ export const hardwareRows = [
 ];
 
 export const examples = {
+  "statistics-lab": [
+    ["lab.fill", "Seq(x^2,x,1,5)", "{1, 4, 9, 16, 25}"],
+    ["lab.models", "X = {1,2,3,4}, Y = {3,5,7,9}", "ŷ = 2x + 1, r² = 1, ŷ(5) = 11"],
+    ["lab.residuals", "ŷ = 2x + 1, Y = {3,5,7,9}", "{0, 0, 0, 0}"],
+    ["lab.tests", "Z · n = 36, x̄ = 104, σ = 12, H₁: μ > 100", "z = 2, p ≈ 0.0227501"],
+    ["lab.intervals", "Z · n = 36, x̄ = 104, σ = 12, 95%", "[100.0801, 107.9199]"],
+    ["lab.contributions", "O = {12,18}, E = {15,15}", "{0.6, 0.6}, χ² = 1.2"],
+    ["lab.interaction", "A₁B₁ = {1,3}, A₂B₁ = {5,7}, A₁B₂ = {2,4}, A₂B₂ = {10,12}", "B₁: 2 → 6, B₂: 3 → 11"],
+  ],
   "graph-3d": [
     ["g3.sphere", "x² + y² + z² = 25, z = 3", "x² + y² = 16"],
     ["g3.cylinder", "C = (0, 0, 0), u = (0, 0, 1), r = 2, h = 6, x = 0", "max(|y|/2, |z|/3) = 1"],

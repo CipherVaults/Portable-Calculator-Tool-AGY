@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Manuel d’utilisation hors ligne",
-    "reference": "Référence de l’instrument · v2.2",
+    "reference": "Référence de l’instrument · v2.3",
     "contents": "Sommaire",
     "search": "Rechercher un chapitre…",
     "clear": "Effacer la recherche",
@@ -122,5 +122,13 @@
     "view": "Faites glisser le graphe ou utilisez les flèches pour le tourner. Réglez le zoom, choisissez la vue isométrique, de face, de dessus ou de côté, ou rétablissez la vue initiale. Activez la rotation automatique dans {tools}. Réglez les axes, la boîte, la grille et la transparence. Le parcours indique les coordonnées. Utilisez les touches d’onglet pour naviguer et {back} pour revenir.",
     "slice": "Choisissez la coupe X, Y ou Z pour fixer cette coordonnée. Déplacez le curseur ou saisissez une valeur. Lisez le contour dans les deux coordonnées restantes. Une sphère donne un cercle, un point de tangence ou une section vide. Le dessin représente une courbe par une ligne polygonale. Affinez le maillage pour examiner les détails d’une fonction échantillonnée. Pour une fonction saisie, un maillage fini peut manquer des composantes de petite taille ou des tangences. Si la recherche ne trouve aucun contour à la résolution actuelle, vérifiez l’équation et l’intervalle des paramètres. Ajustez l’étendue de la vue ou augmentez le nombre de subdivisions, puis recommencez la coupe.",
     "relations": "Choisissez deux droites, deux plans ou une droite et un plan. Lisez le point ou la droite d’intersection, l’angle en degrés et la distance minimale. Une intersection à angle droit est orthogonale. Deux droites non parallèles sans point commun sont non coplanaires. Deux objets parallèles distincts sont à distance positive. Deux objets confondus occupent la même droite ou le même plan. Une droite incluse dans un plan est à distance nulle sur toute sa longueur. Les coordonnées exactes sont des fractions calculées à partir des entrées binaires sur 64 bits. L’angle et la distance sont arrondis à l’affichage."
+  },
+  "statistics-lab": {
+    "title": "Statistiques et laboratoire de données",
+    "body": "Ouvrez Statistiques depuis HOME. Choisissez un des six fichiers et une de ses 26 listes. Saisissez les valeurs, nommez la liste et colorez les cellules. Le tri lié déplace ensemble les lignes et leurs couleurs selon la première liste. Les listes doivent avoir la même longueur. L’import CSV remplace le fichier sélectionné. Exportez-le au préalable pour en garder une copie.",
+    "models": "Remplissez une liste avec {seqLab} ou calculez à partir d’une autre avec {doubleList}. En régression, choisissez les listes X et Y, le modèle et le point de prévision. Enregistrez l’équation dans une fonction vide ou les résidus (valeur observée moins valeur prévue) dans une liste vide.",
+    "charts": "Choisissez le graphique et ses listes. Réglez le début et la largeur des classes, superposez la densité normale ou affichez les valeurs atypiques au-delà des bornes à 1,5 écart interquartile. Les séries appariées acceptent trois graphiques simultanés. Parcourez les points et utilisez le zoom pour régler l’échelle.",
+    "inference": "Choisissez les listes ou les statistiques résumées selon la procédure. Pour les moyennes, les méthodes Z exigent des écarts types de population connus. Pour deux échantillons, utilisez la variance commune du test t si l’égalité des variances est plausible. Choisissez l’hypothèse alternative ou le niveau de confiance. La zone ombrée correspond à la valeur p. Le graphique d’interaction de l’ANOVA à deux facteurs relie les moyennes des cellules selon les niveaux du premier facteur.",
+    "csv": "Pour remplacer certaines colonnes, choisissez Liste comme destination et sélectionnez la première liste. L’export accepte la virgule ou le point-virgule comme séparateur. Le point-virgule permet aussi la virgule décimale."
   }
 }

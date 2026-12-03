@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Manuale utente offline",
-    "reference": "Guida allo strumento · v2.2",
+    "reference": "Guida allo strumento · v2.3",
     "contents": "Indice",
     "search": "Cerca un capitolo…",
     "clear": "Cancella ricerca",
@@ -122,5 +122,13 @@
     "view": "Trascina o usa le frecce per ruotare. Regola lo zoom, scegli la vista isometrica, frontale, dall’alto o laterale oppure ripristina la vista. Attiva la rotazione automatica da {tools}. Mostra o nascondi assi, riquadro e griglia e regola la trasparenza. La traccia indica le coordinate. Cambia scheda con i tasti dedicati e torna indietro con {back}.",
     "slice": "Scegli il taglio X, Y o Z per fissare la coordinata. Sposta il cursore o inserisci un valore. Leggi il contorno nelle due coordinate rimanenti. La sezione di una sfera può essere un cerchio, un punto di tangenza o l’insieme vuoto. Le curve sono disegnate mediante spezzate. Aumenta le suddivisioni per vedere dettagli più fini delle funzioni campionate. Per una funzione immessa, una griglia finita può non rilevare piccole componenti o tangenze. Se la ricerca non trova contorni alla risoluzione attuale, controlla l’equazione e l’intervallo dei parametri. Regola l’estensione della vista o aumenta le suddivisioni della griglia, quindi ripeti la sezione.",
     "relations": "Seleziona due rette, due piani o una retta e un piano. Leggi il punto o la retta di intersezione, l’angolo in gradi e la distanza minima. L’intersezione ad angolo retto è ortogonale. Due rette non parallele che non si incontrano sono sghembe. Oggetti paralleli distinti hanno distanza positiva. Gli oggetti coincidenti occupano la stessa retta o lo stesso piano. Ogni punto di una retta contenuta in un piano ha distanza zero dal piano. Le coordinate esatte sono frazioni calcolate dai valori binari a 64 bit memorizzati. L’angolo e la distanza sono arrotondati per la visualizzazione."
+  },
+  "statistics-lab": {
+    "title": "Statistica e laboratorio dati",
+    "body": "Apri Statistica da HOME. Scegli uno dei sei file e una delle sue 26 liste. Inserisci i dati, assegna un nome alla lista e colora le celle. L’ordinamento collegato sposta righe e colori in base alla prima lista. Le liste devono avere uguale lunghezza. L’importazione CSV sostituisce il file scelto. Esportalo prima per conservarne una copia.",
+    "models": "Riempi una lista con {seqLab} oppure calcola da una lista esistente con {doubleList}. In Regressione scegli le liste X e Y, il modello e il punto di previsione. Salva l’equazione in una funzione vuota o i residui (osservato meno previsto) in una lista vuota.",
+    "charts": "Scegli il grafico e le liste. Imposta inizio e ampiezza delle classi, sovrapponi la densità normale oppure mostra i valori anomali oltre le soglie di 1,5 intervalli interquartili. Per dati appaiati puoi usare tre grafici insieme. La traccia segue i punti e lo zoom cambia la scala.",
+    "inference": "Scegli liste o statistiche di sintesi quando disponibili. Le procedure Z per le medie richiedono deviazioni standard della popolazione note. Per due campioni usa la varianza combinata nel test t se è ragionevole assumere varianze uguali. Scegli l’ipotesi alternativa o il livello di confidenza. Leggi il valore p con la coda ombreggiata. Il grafico di interazione dell’ANOVA a due fattori unisce le medie delle celle sui livelli del primo fattore.",
+    "csv": "Per sostituire solo alcune colonne scegli Lista come destinazione e seleziona la prima lista. In esportazione puoi separare i campi con virgole o punti e virgola. Con il punto e virgola è disponibile la virgola decimale."
   }
 }

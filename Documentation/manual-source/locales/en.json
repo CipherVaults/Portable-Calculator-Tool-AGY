@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Offline user manual",
-    "reference": "Hardware reference · v2.2",
+    "reference": "Hardware reference · v2.3",
     "contents": "Contents",
     "search": "Find a chapter…",
     "clear": "Clear search",
@@ -122,5 +122,13 @@
     "view": "Drag or use the arrow keys to rotate. Zoom in or out, choose an isometric, front, top or side view, or reset the view. Use {tools} for automatic rotation. Toggle the axes, box, grid or transparency. Trace reads the coordinates on the selected object. Use the tab keys to move between views and {back} to return.",
     "slice": "Choose Cross X, Y or Z to hold that coordinate constant. Move the slider or enter a coordinate. Read the contour in the two remaining coordinates. A sphere can produce a circle, a tangent point or an empty section. Curved outlines are drawn as polylines. Increase the grid divisions to inspect finer features of a sampled function. For an entered function, a finite grid can miss small components or tangencies. If the search finds no contour at the current resolution, inspect the defining equation and parameter interval. Adjust the view extent or increase the grid divisions, then slice again.",
     "relations": "Select two lines, a line and a plane, or two planes. Read the intersection point or line, angle in degrees and shortest distance. Perpendicular objects that meet are orthogonal. Two nonparallel lines that never meet are skew. Distinct parallel objects have positive separation. Coincident objects occupy the same line or plane. A line contained in a plane has zero distance along its entire length. Exact coordinates are fractions of the stored binary64 inputs. The angle and distance are rounded for display."
+  },
+  "statistics-lab": {
+    "title": "Statistics and Data Lab",
+    "body": "Open Statistics from HOME. Select one of six files and one of its 26 lists. Enter a cell, give the list a short name or tag a cell with a color. A linked sort moves the same rows and colors in every selected list. Select lists of equal length and use the first as the key. CSV imports replace the selected file. Export it first to keep a copy.",
+    "models": "Fill a list with {seqLab}, or enter {doubleList} to calculate from an existing list. In Regression, choose the X and Y lists, a model and a prediction point. Save the fitted equation to an empty graph slot or save the residuals (observed minus predicted) to an empty list.",
+    "charts": "Choose a chart and its input lists. Set the histogram start and width, enable the normal density overlay, or mark box-plot outliers beyond 1.5 times the interquartile range. For paired data, configure up to three graph slots. Trace follows points and zoom changes the visible scale.",
+    "inference": "For a test or interval, choose lists or summary statistics where available. Z mean procedures require known population deviations. For two-sample t, select pooled variance only when a common population variance is appropriate. Choose the alternative for a test or a confidence level for an interval. Read the shaded tail with the p-value. The two-way ANOVA interaction plot connects cell means across the levels of the first factor.",
+    "csv": "To replace only selected columns, set the import destination to List and choose the first list. Export supports a comma or semicolon separator and a decimal point or decimal comma with semicolons."
   }
 }

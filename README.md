@@ -6,6 +6,8 @@
 
 [Open the live web app](https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/). The published site follows the promoted release. The changes described here are on `dev`.
 
+In v2.3.0, open **Scientific Pro → HOME → Statistics** for six persistent list files, twelve regression models, statistical charts, hypothesis tests and confidence intervals. The LCD and desktop companion share inputs and results. The standalone Mini offers the same operations. Open the **Statistics and Data Lab** chapter of the offline manual for worked examples.
+
 - **100% Offline & Private:** Zero telemetry, zero network calls, zero-fetch static 12-locale i18n bundle (`web/src/i18n-catalogs.js`), strict CSP (`connect-src 'none'` on desktop and single-file HTML; SHA-256 hashed Service Worker for PWA), and least-privilege Tauri v2 capabilities (`permissions: []`).
 - **3 Complete WCAG AA Themes + `System` + Zero-Flash Pre-Paint:**
   - **Terminal (default):** Signature obsidian dark terminal + warm amber-gold (`#0E0F12` / `#161822` / `#E9A715`).

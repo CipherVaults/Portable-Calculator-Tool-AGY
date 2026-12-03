@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Offline-Handbuch",
-    "reference": "Gerätereferenz · v2.2",
+    "reference": "Gerätereferenz · v2.3",
     "contents": "Inhalt",
     "search": "Kapitel suchen…",
     "clear": "Suche löschen",
@@ -122,5 +122,13 @@
     "view": "Ziehen oder Pfeiltasten drehen die Szene. Ändern Sie den Zoom, wählen Sie Isometrie, Vorder-, Seiten- oder Draufsicht oder setzen Sie die Ansicht zurück. Unter {tools} finden Sie die automatische Drehung. Schalten Sie Achsen, Rahmen, Gitter und Transparenz um. Die Spur zeigt Koordinaten. Wechseln Sie mit den Registertasten die Ansicht und kehren Sie mit {back} zurück.",
     "slice": "Wählen Sie Schnitt X, Y oder Z, um eine Koordinate festzulegen. Verschieben Sie den Regler oder geben Sie den Wert ein. Lesen Sie den Umriss in den beiden übrigen Koordinaten. Bei einer Kugel ergibt sich ein Kreis, ein Berührpunkt oder ein leerer Schnitt. Kurven werden durch Polygonzüge dargestellt. Ein feineres Gitter zeigt mehr Details einer abgetasteten Funktion. Bei eingegebenen Funktionen kann ein endliches Gitter kleine Komponenten oder Berührpunkte übersehen. Wenn die Suche bei der aktuellen Auflösung keine Kontur findet, prüfen Sie die Gleichung und das Parameterintervall. Passen Sie die Größe des Sichtfensters an oder erhöhen Sie die Anzahl der Gitterteilungen und führen Sie den Schnitt erneut aus.",
     "relations": "Wählen Sie zwei Geraden, zwei Ebenen oder eine Gerade und eine Ebene. Lesen Sie Schnittpunkt oder Schnittgerade, Winkel in Grad und kürzesten Abstand ab. Ein rechtwinkliger Schnitt ist orthogonal. Nicht parallele Geraden ohne Schnittpunkt sind windschief. Verschiedene parallele Objekte haben positiven Abstand. Deckungsgleiche Objekte bilden dieselbe Gerade oder Ebene. Liegt eine Gerade in einer Ebene, beträgt der Abstand überall null. Die exakten Koordinaten sind Brüche aus den gespeicherten binären 64-Bit-Eingaben. Winkel und Abstand werden für die Anzeige gerundet."
+  },
+  "statistics-lab": {
+    "title": "Statistik und Datenlabor",
+    "body": "Öffnen Sie Statistik über HOME. Wählen Sie eine der sechs Dateien und eine ihrer 26 Listen. Geben Sie Werte ein, benennen Sie die Liste oder färben Sie Zellen. Beim gekoppelten Sortieren folgen Daten und Farben dem Schlüssel der ersten Liste. Alle beteiligten Listen müssen gleich lang sein. Ein CSV-Import ersetzt die gewählte Datei. Exportieren Sie sie vorher als Kopie.",
+    "models": "Füllen Sie eine Liste mit {seqLab} oder berechnen Sie mit {doubleList} eine neue Liste. Wählen Sie für die Regression X- und Y-Liste, Modell und Prognosestelle. Speichern Sie die Gleichung auf einem freien Funktionsplatz oder die Residuen (Beobachtung minus Prognose) in einer leeren Liste.",
+    "charts": "Wählen Sie Diagramm und Listen. Stellen Sie Klassenbeginn und Breite ein, überlagern Sie die Normaldichte oder markieren Sie im Boxplot Ausreißer jenseits der 1,5-fachen Quartilsabstandsgrenzen. Für Wertepaare sind drei Diagramme möglich. Verfolgen Sie Punkte und ändern Sie den Maßstab mit Zoom.",
+    "inference": "Wählen Sie für Tests und Intervalle Listen oder zusammengefasste Daten, sofern verfügbar. Z-Verfahren für Mittelwerte benötigen bekannte Populationsstreuungen. Verwenden Sie beim Zweistichproben-t-Test eine gepoolte Varianz nur bei angenommener Varianzgleichheit. Wählen Sie die Alternative oder das Konfidenzniveau. Die markierte Fläche gehört zum p-Wert. Im Interaktionsdiagramm verbinden Linien die Zellmittelwerte über die Stufen des ersten Faktors.",
+    "csv": "Um nur bestimmte Spalten zu ersetzen, wählen Sie als Importziel die Liste und stellen die erste Zielliste ein. Beim Export sind Komma oder Semikolon als Trennzeichen möglich. Mit Semikolon ist auch das Dezimalkomma verfügbar."
   }
 }

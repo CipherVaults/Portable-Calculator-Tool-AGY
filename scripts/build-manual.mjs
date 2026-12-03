@@ -82,6 +82,15 @@ function localePane(lang, source, catalog) {
         p(c.keys) + p(c.editing) + table(c.deck, [u.key, u.action],
           hardwareRows.map((row, i) => [key(row), prose(c["row" + (i + 1)])])) +
         p(c.trace) + p(c.apps);
+    } else if (id === "statistics-lab") {
+      body = p(c.body) + p(c.csv) + '<h3>' + esc(app("lab.models")) + '</h3>' + p(c.models) +
+        math("ax+b · a+bx · Med–Med · ax²+bx+c · ax³+bx²+cx+d · ax⁴+bx³+cx²+dx+e · a+b ln(x) · aeᵇˣ · abˣ · axᵇ · a sin(bx+c)+d · c/(1+a exp(−bx))") +
+        '<h3>' + esc(app("lab.graph")) + '</h3>' + p(c.charts) +
+        '<p>' + ["box","histogram","broken","pie","bar","qq","density"].map(k => esc(app("lab."+k))).join(" · ") + '</p>' +
+        '<h3>' + esc(app("lab.tests")) + ' / ' + esc(app("lab.intervals")) + '</h3>' + p(c.inference) +
+        '<p>' + ["Z, t (" + app("lab.oneSample") + " / " + app("lab.twoSample") + ")", app("lab.prop") + " Z",
+          app("lab.models") + " t", "χ² (" + app("lab.gof") + " / " + app("lab.independence") + ")",
+          "F", "ANOVA (" + app("lab.oneWay") + " / " + app("lab.twoWay") + ")"].map(esc).join(" · ") + '</p>';
     } else if (id === "graph-3d") {
       body = p(c.body) + p(c.templates) + p(c.functions) +
         '<h3>' + esc(app("g3.window")) + '</h3>' + p(c.view) +

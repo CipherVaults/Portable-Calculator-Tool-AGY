@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Manual do usuário offline",
-    "reference": "Referência do instrumento · v2.2",
+    "reference": "Referência do instrumento · v2.3",
     "contents": "Sumário",
     "search": "Buscar capítulo…",
     "clear": "Limpar busca",
@@ -122,5 +122,13 @@
     "view": "Arraste ou use as setas para girar. Ajuste o zoom, selecione a vista isométrica, frontal, superior ou lateral ou restaure a vista inicial. Ative a rotação automática em {tools}. Alterne os eixos, a caixa, a grade e a transparência. Use o percurso para ler as coordenadas. Troque de aba pelas teclas correspondentes e volte com {back}.",
     "slice": "Escolha o corte X, Y ou Z para fixar essa coordenada. Mova o controle deslizante ou digite o valor. Leia o contorno nas duas coordenadas restantes. Uma esfera pode gerar um círculo, um ponto de tangência ou uma seção vazia. Curvas são desenhadas como polilinhas. Aumente as divisões da malha para examinar detalhes de uma função amostrada. Em uma função digitada, uma malha finita pode deixar de detectar componentes pequenos ou tangências. Se a busca não encontrar um contorno na resolução atual, confira a equação e o intervalo dos parâmetros. Ajuste a extensão da vista ou aumente as divisões da grade e faça o corte novamente.",
     "relations": "Selecione duas retas, dois planos ou uma reta e um plano. Leia o ponto ou a reta de interseção, o ângulo em graus e a distância mínima. Uma interseção perpendicular é ortogonal. Retas não paralelas que não se encontram são reversas. Objetos paralelos distintos têm distância positiva. Objetos coincidentes ocupam a mesma reta ou plano. Uma reta contida no plano está à distância zero em todos os seus pontos. As coordenadas exatas são frações calculadas a partir dos valores binários de 64 bits armazenados. O ângulo e a distância são arredondados na tela."
+  },
+  "statistics-lab": {
+    "title": "Estatística e laboratório de dados",
+    "body": "Abra Estatística em HOME. Escolha um dos seis arquivos e uma de suas 26 listas. Insira os valores, dê um nome à lista e marque as células com cores. A ordenação vinculada move as linhas e as cores conforme a primeira lista. Use listas de mesmo comprimento. A importação CSV substitui o arquivo selecionado. Exporte-o antes para guardar uma cópia.",
+    "models": "Preencha uma lista com {seqLab} ou calcule a partir de outra com {doubleList}. Em Regressão, escolha as listas X e Y, o modelo e o ponto de previsão. Salve a equação em uma função vazia ou os resíduos (observado menos previsto) em uma lista vazia.",
+    "charts": "Escolha o gráfico e suas listas. Defina o início e a largura das classes, sobreponha a densidade normal ou marque valores atípicos além das cercas de 1,5 amplitude interquartil. Para dados pareados, configure até três gráficos. Use o rastreamento para ler os pontos e o zoom para mudar a escala.",
+    "inference": "Escolha listas ou estatísticas resumidas quando disponíveis. Os procedimentos Z para médias exigem desvios padrão populacionais conhecidos. Use variância combinada no teste t de duas amostras se for razoável supor variâncias iguais. Selecione a hipótese alternativa ou o nível de confiança. Leia o valor p com a cauda sombreada. O gráfico de interação da ANOVA de dois fatores liga as médias das células pelos níveis do primeiro fator.",
+    "csv": "Para substituir apenas algumas colunas, escolha Lista como destino e selecione a primeira lista. A exportação aceita vírgula ou ponto e vírgula como separador. Com o ponto e vírgula, também é possível usar vírgula decimal."
   }
 }

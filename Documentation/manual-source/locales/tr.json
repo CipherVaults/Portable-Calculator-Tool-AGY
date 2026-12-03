@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Çevrimdışı kullanım kılavuzu",
-    "reference": "Cihaz başvuru kılavuzu · v2.2",
+    "reference": "Cihaz başvuru kılavuzu · v2.3",
     "contents": "İçindekiler",
     "search": "Bölüm ara…",
     "clear": "Aramayı temizle",
@@ -122,5 +122,13 @@
     "view": "Döndürmek için sürükleyin veya okları kullanın. Yakınlaştırmayı ayarlayın, izometrik, ön, üst veya yan görünümü seçin ya da görünümü sıfırlayın. {tools} ile otomatik döndürmeyi açın. Eksenleri, kutuyu, ızgarayı ve saydamlığı değiştirebilirsiniz. İzleme, seçilen nesnenin koordinatlarını gösterir. Sekme tuşlarıyla görünümler arasında geçin ve {back} ile dönün.",
     "slice": "Bir koordinatı sabitlemek için X, Y veya Z kesitini seçin. Kaydırıcıyı hareket ettirin veya bir değer girin. Konturu kalan iki koordinatta okuyun. Kürenin kesiti çember, teğet noktası veya boş küme olabilir. Eğri sınırlar kırık çizgilerle gösterilir. Örneklenmiş bir fonksiyonda daha ince ayrıntılar için ızgara bölümlerini artırın. Girilen bir fonksiyonda sonlu ızgara küçük bileşenleri veya teğet noktalarını kaçırabilir. Arama geçerli çözünürlükte bir eğri bulamazsa denklemi ve parametre aralığını kontrol edin. Görünüm aralığını ayarlayın veya ızgaradaki bölme sayısını artırıp kesiti yeniden alın.",
     "relations": "İki doğru, iki düzlem veya bir doğru ve bir düzlem seçin. Kesişim noktasını ya da doğrusunu, derece cinsinden açıyı ve en kısa uzaklığı okuyun. Dik açıyla kesişen nesneler diktir. Paralel olmayan ve kesişmeyen doğrular aykırıdır. Birbirinden farklı paralel nesneler arasında pozitif uzaklık vardır. Çakışık nesneler aynı doğruyu veya düzlemi kaplar. Düzlemde yatan doğrunun her noktasında uzaklık sıfırdır. Kesin koordinatlar, saklanan 64 bit ikili girdilerden hesaplanan kesirlerdir. Açı ve uzaklık ekranda yuvarlanarak gösterilir."
+  },
+  "statistics-lab": {
+    "title": "İstatistik ve veri laboratuvarı",
+    "body": "HOME menüsünden İstatistik bölümünü açın. Altı dosyadan birini ve dosyadaki 26 listeden birini seçin. Hücreleri doldurun, listeye ad verin ve renk atayın. Bağlı sıralama, eşit uzunluktaki listelerin satırlarını renkleriyle birlikte ilk listeye göre taşır. CSV içe aktarma seçili dosyanın yerini alır. Kopyasını saklamak için önce dışa aktarın.",
+    "models": "Listeyi {seqLab} ile doldurun veya {doubleList} ile başka bir listeden hesaplayın. Regresyon için X ve Y listelerini, modeli ve tahmin noktasını seçin. Denklemi boş bir fonksiyon alanına, artıkları (gözlem eksi tahmin) boş bir listeye kaydedin.",
+    "charts": "Grafiği ve listelerini seçin. Sınıf başlangıcını ve genişliğini ayarlayın, normal yoğunluğu ekleyin veya çeyrekler arası açıklığın 1,5 katına dayanan sınırların dışındaki değerleri işaretleyin. Eşleştirilmiş veriler için üç grafik kullanabilirsiniz. Noktaları izleyin ve ölçeği yakınlaştırmayla değiştirin.",
+    "inference": "Uygun olduğunda listeleri veya özet istatistikleri seçin. Ortalama için Z işlemlerinde anakütle standart sapması bilinmelidir. İki örneklemli t işleminde varyansları yalnızca eşitlik varsayımı uygunsa birleştirin. Alternatif hipotezi veya güven düzeyini seçin. p değerini gölgeli kuyrukla birlikte okuyun. İki yönlü ANOVA etkileşim grafiği, hücre ortalamalarını birinci faktörün düzeyleri boyunca birleştirir.",
+    "csv": "Yalnızca belirli sütunları değiştirmek için içe aktarma hedefini Liste yapıp ilk listeyi seçin. Dışa aktarırken ayırıcı olarak virgül veya noktalı virgül kullanabilirsiniz. Noktalı virgülle ondalık virgül de seçilebilir."
   }
 }
