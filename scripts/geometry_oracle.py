@@ -148,10 +148,13 @@ def add_geometry(add):
         motion = dict(driver="P", trace=trace, steps=steps)
         coords = [param(i/(steps-1)) for i in range(steps)]
         request = dict(objects=objects, measures=[measure("x", trace), measure("y", trace)], animation=motion)
+        checks = {"locus": coords, "rows": [[i/(steps-1), *xy] for i, xy in enumerate(coords)]}
+        if name == "circle":
+            checks.update({"curve.kind": "circle", "curve.radius": 1.5, "curve.points.0": [1, -1]})
+        elif name == "segment":
+            checks.update({"curve.kind": "segment", "curve.points": [coords[0], coords[-1]]})
         add("geo-locus-" + name, "Every locus point and recorded coordinate on a " + name + " path",
-            "geometry.animate", request,
-            {"locus": coords, "rows": [[i/(steps-1), *xy] for i, xy in enumerate(coords)]},
-            absolute="2e-8", rel="1e-10")
+            "geometry.animate", request, checks, absolute="2e-8", rel="1e-10")
 
 
 if __name__ == "__main__":

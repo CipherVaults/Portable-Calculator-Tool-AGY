@@ -118,7 +118,17 @@ export function geometryDriver(page, mini = false) {
     });
     const cells = await scope.locator("[data-geo-table] tr").evaluateAll(rows => rows.filter(tr =>
       tr.querySelector("td")).map(tr => Array.from(tr.querySelectorAll("td"), td => [td.textContent,td.dataset.value])));
-    return { locus, rows:cells.map(row => row.map(numericReadout)) };
+    const analytic = await scope.locator("[data-geo-exact-locus]").evaluateAll(([shape]) => {
+      if (!shape) return {};
+      const { scale, cx, cy } = shape.closest("svg").dataset;
+      const xy = (x,y) => [(Number(shape.getAttribute(x))-320)/Number(scale)+Number(cx),
+        (180-Number(shape.getAttribute(y)))/Number(scale)+Number(cy)];
+      if (shape.tagName === "circle") return {"curve.kind":"circle", "curve.points.0":xy("cx","cy"),
+        "curve.radius":Number(shape.getAttribute("r"))/Number(scale)};
+      if (shape.tagName === "line") return {"curve.kind":"segment", "curve.points":[xy("x1","y1"),xy("x2","y2")]};
+      throw Error("Unexpected locus element " + shape.tagName);
+    });
+    return { locus, rows:cells.map(row => row.map(numericReadout)), ...analytic };
   }
   return { open, pane, lcd, scopes, tool, fill, field, action, form, object, create, drag, mark, values, animation };
 }
