@@ -7,6 +7,10 @@
 
 **Release** · v1.6.0, 30 November 2026
 
+## Current development build
+
+v2.3.0 Statistics and Data Lab is on `dev`. See [current state](Documentation/pbs/CURRENT_STATE.md) for the product entry point and [continuation](Documentation/pbs/CONTINUATION_STATE.md) for the Windows executable, QA and design evidence.
+
 ## v1.6.0 released
 
 [PR #7](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/pull/7) merged as `5c85732`, and the `v1.6.0` tag points to it. The [release](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/tag/v1.6.0) has 8 assets and the [Web App](https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/) is live.

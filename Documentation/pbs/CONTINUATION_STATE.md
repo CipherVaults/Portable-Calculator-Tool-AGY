@@ -2,6 +2,12 @@
 
 **Last updated:** 2026-12-03
 
+## v2.3.0 Statistics and Data Lab handoff · 3 December 2026
+
+The [execution ledger](EXECUTION_AND_CODING_LEDGER.md#e-12--v230-statistics-and-data-lab) identifies the tested product revision and binary. Open `qa_v2_3/INDEX.md` in project scratch for the preserved Windows executable, native screenshots and oracle reports. Open `design_v2_3/Statistics and Data Lab.figcraft` for the 13 editable design frames. In the application use **Scientific Pro → HOME → Statistics**. Select a file, enter paired lists, fit a model and use Save Function or Save Residuals to review the round trip. For a visual exercise, use the two-way ANOVA example in the offline manual and compare the table and interaction plot on both displays.
+
+For a clean rebuild, install the locked script dependencies and run the deterministic WASM build, manual source check and web build before compiling the Windows app from PowerShell. The independent math suite requires Python with SciPy, NumPy and mpmath. Run `node scripts/math-stress-qa.mjs` after building the release API bridge. Run the native visual script with `-SkipBuild`, then `-SkipBuild -Statistics`, then `-SkipBuild -Graph3D`, each with a separate output directory. Run the desktop workflow check separately. Owner review of the development build is the next acceptance step.
+
 ## v2.2.0 3D Graph handoff · 3 December 2026
 
 Use product revision `6ecb116ff0aeb634536e836fe6bef1696a40e49f` on `dev`. Start with [ledger E-11](EXECUTION_AND_CODING_LEDGER.md#e-11--v220-3d-graph). The project scratch indexes are `design_v2_2/DESIGN_HANDOFF.md` for the editable FigCraft and six design frames, and `qa_v2_2/INDEX.md` for the Windows binary, five 3D screenshots, standard capture suite, hashes and math report.

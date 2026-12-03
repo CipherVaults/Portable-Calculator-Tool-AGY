@@ -4,6 +4,10 @@
 **Branching:** `dev` (active milestones) → `main` (PR-gated releases)
 **Last updated:** 2026-12-03
 
+## Delivered on dev
+
+The owner selected Everyday Power for v2.1.0, 3D Graph for v2.2.0 and Statistics and Data Lab for v2.3.0. The [current state](pbs/CURRENT_STATE.md) and [execution ledger](pbs/EXECUTION_AND_CODING_LEDGER.md) record the delivered scopes and engineering checks. The earlier planning targets below are retained for context.
+
 ## After the v2.0 release candidate
 
 The scientific R&D specification (§6.16) proposes the first three milestones below. Several calculations and screens already exist in v2.0. Each milestone starts by comparing its acceptance criteria with the shipped implementation and identifying the remaining work. Version assignments are planning targets. The coordinator and owner decide promotion.

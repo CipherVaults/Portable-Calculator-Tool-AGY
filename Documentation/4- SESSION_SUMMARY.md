@@ -3,6 +3,28 @@
 **Project:** Portable Calculator Tool (`CipherVaults/Portable-Calculator-Tool-AGY`)
 **PBS Format:** AI PBS v1.1
 
+## 3 December 2026 · v2.3.0 Statistics and Data Lab
+
+### 1. Session Metadata
+
+Codex worked in the Antigravity checkout on `dev` from `98f8e7f9d8f66eae4cae43bb4b91e77e1b111b58`. The requested destinations were the development branch, the project scratch folders and the two named Notion records.
+
+### 2. What Was Accomplished
+
+The instrument, companion and Mini gained the six-file list editor, 12 regression models, seven chart types, three simultaneous StatGraphs, hypothesis tests and confidence intervals. The 12 manuals include worked statistics examples. Thirteen editable design frames document the screens and their interactions.
+
+### 3. Decisions & Trade-offs
+
+Both ANOVA forms are available under one test family. The statistical engine reports finite-precision results, supports bounded nonlinear fitting and applies the ANOVA conventions documented in [E-12](pbs/EXECUTION_AND_CODING_LEDGER.md#e-12--v230-statistics-and-data-lab).
+
+### 4. Verification Summary
+
+528/528 independent native and WASM cases, 528 byte-identical envelopes and 607/607 real UI observations. The UI exercised every oracle case. The set includes 96 Statistics and Data Lab cases. The Windows release build passed all three native capture suites. The ledger and project scratch QA index contain executable and WASM hashes and further results.
+
+### 5. Open Risks & Next Action
+
+Owner visual review and promotion remain open. The verified executable and editable design are available for comparison.
+
 ## 3 December 2026 · v2.0 Stage D
 
 ### 1. Session Metadata

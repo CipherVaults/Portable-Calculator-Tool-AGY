@@ -4,6 +4,12 @@
 **PBS Version:** AI PBS v1.1
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
 
+## v2.3.0 Statistics and Data Lab on dev · 3 December 2026
+
+Open **Scientific Pro → HOME → Statistics** on the desktop or in the standalone Mini. Six persistent files each hold 26 lists. Linked sorting carries the selected dependent lists and cell tags with the key. CSV and formula fill work offline. The LCD and desktop companion share their charts, trace and zoom, test results and two-way ANOVA interaction plots. The seven chart types and 12 regression choices are described in the Statistics and Data Lab chapter of each offline manual.
+
+The verified Windows executable was built at `beb031580d3d26c65f23c67a170074b47499dbd1`. It passed the 15 standard scenes, 15 statistics scenes and five 3D scenes. 528/528 independent native and WASM cases, 528 byte-identical envelopes and 607/607 real UI observations. The UI exercised every oracle case. The set includes 96 Statistics and Data Lab cases. See [E-12](EXECUTION_AND_CODING_LEDGER.md#e-12--v230-statistics-and-data-lab) for the numerical conventions, screenshots and executable identity. Owner visual acceptance and release promotion are pending.
+
 ## v2.2.0 3D Graph on dev · 3 December 2026
 
 The qualified product revision is `6ecb116ff0aeb634536e836fe6bef1696a40e49f`. Open Scientific Pro → HOME → 3D Graph (option G) on desktop or in the standalone Scientific Pro Mini. Up to three objects share a scene. The LCD and desktop companion show the same geometry, camera, trace position and cut. Lines, planes, spheres, cylinders, cones, explicit surfaces, parametric curves and surfaces, and profiles revolved about X or Y are available. The enclosure retains its 88 × 187.5 mm proportions.
