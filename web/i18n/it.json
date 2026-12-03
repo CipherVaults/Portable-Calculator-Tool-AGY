@@ -1177,5 +1177,6 @@
   "g3.hint": "Trascina per ruotare · Rotella per ingrandire",
   "g3.mesh": "Suddivisioni della griglia",
   "g3.sampled": "Contorno campionato",
-  "g3.analytic": "Sezione analitica"
+  "g3.analytic": "Sezione analitica",
+  "g3.unresolved": "Nessun contorno trovato a questa risoluzione"
 }

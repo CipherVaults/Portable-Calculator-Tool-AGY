@@ -287,6 +287,23 @@ enum IntervalSplit {
 /// Probe `[x0, x1]` via bounded 8-step bisection to distinguish true discontinuities
 /// (vertical asymptotes / poles like `1/x`, `tan(x)`, `1/(x-2)` and step jumps like
 /// `floor(x)`, `ceil(x)`, `sign(x)`) from smooth steep curves (like `x^3`, `sin(20x)`).
+pub(crate) fn has_section_break(prog: &CompiledProgram, a: f64, b: f64, extent: f64) -> bool {
+    let y0 = prog.eval(a);
+    let y1 = prog.eval(b);
+    let mid = prog.eval((a + b) * 0.5);
+    if !y0.is_finite() || !y1.is_finite() || !mid.is_finite() {
+        return true;
+    }
+    let bound = extent.max(y0.abs()).max(y1.abs());
+    if (y1 - y0).abs().max((mid - (y0 + y1) * 0.5).abs()) < 0.005 * bound {
+        return false;
+    }
+    !matches!(
+        classify_steep_interval(prog, a, y0, b, y1, -bound, bound),
+        IntervalSplit::Continuous
+    )
+}
+
 fn classify_steep_interval(
     prog: &CompiledProgram,
     x0: f64,

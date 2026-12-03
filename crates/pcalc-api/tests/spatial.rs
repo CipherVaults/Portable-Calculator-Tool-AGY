@@ -151,3 +151,61 @@ fn invalid_geometry_and_nested_unrecognized_fields_are_rejected() {
         "false"
     );
 }
+
+#[test]
+fn tangent_levels_do_not_depend_on_the_parameter_mesh() {
+    let torus = json!({"kind":"parametric","x":"(3+cos(t))*cos(s)","y":"(3+cos(t))*sin(s)","z":"sin(t)","sRange":[-4,4],"tRange":[-4,4]});
+    let ring = cut(torus, "z", 1.);
+    assert_eq!(ring["method"], "analytic");
+    assert_eq!(ring["polylines"].as_array().unwrap().len(), 1);
+    let points = ring["polylines"][0].as_array().unwrap();
+    assert!(points.len() > 24);
+    for p in points {
+        near(
+            &json!(p[0].as_f64().unwrap().hypot(p[1].as_f64().unwrap())),
+            3.,
+        );
+    }
+    let helix = json!({"kind":"parametric","x":"1+2*cos(s)","y":"sin(s)","z":"s","sRange":[-1,4]});
+    let tangent = cut(helix, "x", -1.);
+    assert_eq!(tangent["kind"], "point");
+    near(&tangent["polylines"][0][0][0], 0.);
+    near(&tangent["polylines"][0][0][1], std::f64::consts::PI);
+
+    let cyl = json!({"kind":"revolveX","expression":"1","range":[-2,2]});
+    let r = ok(
+        "graph3d.slice",
+        json!({"objects":[cyl],"axis":"y","value":-1,"resolution":7,"extent":4}),
+    );
+    assert_eq!(r["extent"], 4.0);
+    assert_eq!(r["resolution"], 7);
+    assert_eq!(
+        r["sections"][0]["polylines"],
+        json!([[[-2.0, 0.0], [2.0, 0.0]]])
+    );
+    let rev = json!({"kind":"revolveY","expression":"1-(y-0.13)^2","range":[-0.8,0.8]});
+    let tangent = cut(rev, "x", 1.);
+    assert_eq!(tangent["kind"], "point");
+    near(&tangent["polylines"][0][0][0], 0.13);
+}
+
+#[test]
+fn manual_contours_split_poles_and_identify_inconclusive_searches() {
+    let rational = json!({"kind":"explicit","z":"1/(y-0.1)"});
+    let s = cut(rational, "x", 0.);
+    let paths = s["polylines"].as_array().unwrap();
+    assert_eq!(paths.len(), 2);
+    for path in paths {
+        let points = path.as_array().unwrap();
+        assert!(points.len() > 8);
+        assert!(
+            points.iter().all(|p| p[0].as_f64().unwrap() < 0.1)
+                || points.iter().all(|p| p[0].as_f64().unwrap() > 0.1)
+        );
+    }
+    let unsolved = json!({"kind":"explicit","z":"sin(x)*cos(y)"});
+    let s = cut(unsolved, "z", 4.);
+    assert_eq!(s["kind"], "unresolved");
+    assert_eq!(s["method"], "sampled");
+    assert!(s["equation"].as_str().unwrap().contains("X,Y ∈ [-5, 5]"));
+}

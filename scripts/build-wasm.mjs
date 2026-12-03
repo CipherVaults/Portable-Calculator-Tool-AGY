@@ -147,29 +147,22 @@ function buildOnce(targetDir) {
   const wasmPath = join(targetDir, "pcalc-optimized.wasm");
   // Keep the offline catalogues and decimal engine inside the original ABI size budget.
   const optimizer = join(ROOT, "scripts", "node_modules", "binaryen", "bin", "wasm-opt");
-  const opt = spawnSync(
-    process.execPath,
-    [
-      optimizer,
-      wasmIn(targetDir),
-      "--all-features",
-      "--disable-custom-descriptors",
-      "--closed-world",
-      "--low-memory-unused",
-      "--gufa",
-      "-Oz",
-      "--converge",
-      "-o",
-      wasmPath,
-    ],
-    { cwd: ROOT, stdio: "inherit" },
-  );
-  if (opt.error) throw opt.error;
-  if (opt.status !== 0)
-    throw Error("WASM optimization failed. Install build dependencies with npm ci --prefix scripts.");
-  const raw = readFileSync(wasmPath);
+  const optimize = (input, output, passes) => {
+    const opt = spawnSync(process.execPath, [
+      optimizer, input, "--all-features", "--disable-custom-descriptors", "--closed-world",
+      "--low-memory-unused", ...passes, "-o", output,
+    ], { cwd: ROOT, stdio: "inherit" });
+    if (opt.error) throw opt.error;
+    if (opt.status !== 0)
+      throw Error("WASM optimization failed. Install build dependencies with npm ci --prefix scripts.");
+  };
+  optimize(wasmIn(targetDir), wasmPath, ["--gufa", "-Oz", "--converge"]);
+  // Final instruction frequencies determine which local and function indices deserve short encodings.
+  const ordered = join(targetDir, "pcalc-reordered.wasm");
+  optimize(wasmPath, ordered, ["--coalesce-locals-learning", "--reorder-locals", "--reorder-functions", "--reorder-globals"]);
+  const raw = readFileSync(ordered);
   if (findLocalPathLeak(raw)) throw new Error("Unpacked WASM embeds a local path.");
-  const packedPath = packWasmData(ROOT, targetDir, wasmPath, MAX_MEMORY_BYTES);
+  const packedPath = packWasmData(ROOT, targetDir, ordered, MAX_MEMORY_BYTES);
   const bytes = readFileSync(packedPath);
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   return { wasmPath: packedPath, bytes, sha256, size: bytes.length };

@@ -97,7 +97,7 @@ public static class PcalcWinCaptureV2 {
   [DllImport("user32.dll")]
   private static extern IntPtr SendMessage(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam);
 
-  public static string CloseAppWindows(uint appPid) {
+  public static string CloseAppWindows(uint appPid, bool standaloneMini) {
     var minis = new List<KeyValuePair<IntPtr,string>>();
     var main = new List<KeyValuePair<IntPtr,string>>();
     EnumWindows((window, unused) => {
@@ -112,7 +112,11 @@ public static class PcalcWinCaptureV2 {
       if (title == "Portable Calculator Tool") main.Add(item);
       return true;
     }, IntPtr.Zero);
-    if (main.Count != 1) throw new InvalidOperationException("Expected one native Main window, found " + main.Count);
+    if (standaloneMini) {
+      if (minis.Count != 1 || main.Count != 0) throw new InvalidOperationException("Expected exactly one standalone Mini");
+    } else if (main.Count != 1) {
+      throw new InvalidOperationException("Expected one native Main window, found " + main.Count);
+    }
     minis.AddRange(main);
     var closed = new List<string>();
     foreach (var item in minis) {
@@ -375,7 +379,7 @@ public static class PcalcWinCaptureV2 {
           sha256 = (Get-FileHash -LiteralPath $outFile -Algorithm SHA256).Hash.ToLowerInvariant()
         }
       }
-      $closed = [PcalcWinCaptureV2]::CloseAppWindows([uint32]$proc.Id)
+      $closed = [PcalcWinCaptureV2]::CloseAppWindows([uint32]$proc.Id, ($scene -eq "mini-3d"))
       Write-Host "desktop-visual-qa closed $scene HWNDs in order: $closed"
       if (!$proc.WaitForExit(10000)) { throw "Closing all $scene windows did not exit the application." }
       $deadline = (Get-Date).AddSeconds(12)

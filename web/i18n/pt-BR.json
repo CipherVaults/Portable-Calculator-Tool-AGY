@@ -1177,5 +1177,6 @@
   "g3.hint": "Arraste para girar · Use a roda para ampliar",
   "g3.mesh": "Divisões da malha",
   "g3.sampled": "Contorno amostrado",
-  "g3.analytic": "Seção analítica"
+  "g3.analytic": "Seção analítica",
+  "g3.unresolved": "Nenhum contorno encontrado nesta resolução"
 }

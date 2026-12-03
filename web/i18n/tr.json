@@ -1177,5 +1177,6 @@
   "g3.hint": "Döndürmek için sürükleyin · Yakınlaştırmak için kaydırın",
   "g3.mesh": "Izgara bölümleri",
   "g3.sampled": "Örneklenmiş kontur",
-  "g3.analytic": "Analitik kesit"
+  "g3.analytic": "Analitik kesit",
+  "g3.unresolved": "Bu çözünürlükte kontur bulunamadı"
 }

@@ -1177,5 +1177,6 @@
   "g3.hint": "Ziehen zum Drehen · Mausrad zum Zoomen",
   "g3.mesh": "Gitterteilungen",
   "g3.sampled": "Abgetastete Kontur",
-  "g3.analytic": "Analytischer Schnitt"
+  "g3.analytic": "Analytischer Schnitt",
+  "g3.unresolved": "Bei dieser Auflösung wurde keine Kontur gefunden"
 }

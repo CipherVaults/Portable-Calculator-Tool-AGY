@@ -1,5 +1,6 @@
 use super::*;
 mod numerical;
+mod profile;
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -21,6 +22,8 @@ pub struct SliceRequest {
 }
 #[derive(Serialize)]
 pub struct Sections {
+    pub extent: f64,
+    pub resolution: usize,
     pub sections: Vec<Section>,
 }
 #[derive(Serialize)]
@@ -36,6 +39,15 @@ pub struct Section {
     pub radius: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub coefficients: Option<[f64; 6]>,
+}
+impl Section {
+    fn sampled(mut self) -> Self {
+        self.method = "sampled";
+        if self.kind == "empty" {
+            self.kind = "unresolved";
+        }
+        self
+    }
 }
 fn section(kind: &'static str, polylines: Vec<Vec<Range>>) -> Section {
     Section {
@@ -260,35 +272,15 @@ impl Cut {
                     empty()
                 }
             }
-            Surface::Explicit(_) if self.i != 2 => {
-                let mut lines = Vec::new();
-                let mut path = Vec::new();
-                for i in 0..=4 * self.n {
-                    let v = interpolate([-self.extent, self.extent], i, 4 * self.n);
-                    let (x, y) = if self.i == 0 {
-                        (self.value, v)
-                    } else {
-                        (v, self.value)
-                    };
-                    if let Some(p) = s.at(x, y) {
-                        path.push(self.project(p));
-                    } else if !path.is_empty() {
-                        lines.push(std::mem::take(&mut path));
-                    }
-                }
-                if !path.is_empty() {
-                    lines.push(path);
-                }
-                if lines.is_empty() {
-                    empty()
-                } else {
-                    section("contour", lines)
-                }
-            }
+            Surface::Explicit(p) if self.i != 2 => profile::explicit(self, p),
             Surface::Explicit(p) => self
                 .quadratic(p)
-                .unwrap_or_else(|| numerical::contours(self, s)),
-            _ => numerical::contours(self, s),
+                .unwrap_or_else(|| numerical::contours(self, s).sampled()),
+            Surface::Parametric(p, s_range, t_range) => {
+                profile::parametric(self, p, *s_range, *t_range)
+                    .unwrap_or_else(|| numerical::contours(self, s).sampled())
+            }
+            Surface::Revolution(p, r, x_axis) => profile::revolve(self, p, *r, *x_axis),
         }
     }
     fn quadratic(self, p: &CompiledProgram) -> Option<Section> {
@@ -360,10 +352,17 @@ pub fn slice(r: SliceRequest) -> G<Sections> {
             let rhs = |f: &String| f.split_once('=').map_or(f.as_str(), |(_, r)| r).to_owned();
             match o {
                 Object::Explicit { z } => {
-                    out.equation = Some(format!("Z = {}, {axis} = {v}", rhs(z)));
-                    if cut.i == 2 && out.coefficients.is_none() {
-                        out.method = "sampled";
+                    let domain = match cut.i {
+                        0 => "Y",
+                        1 => "X",
+                        _ => "X,Y",
+                    };
+                    let mut equation=format!("Z = {}, {axis} = {v}",rhs(z));
+                    if cut.i!=2 || out.method=="sampled" {
+                        let e=cut.extent;
+                        equation.push_str(&format!(", {domain} ∈ [{}, {e}]",-e));
                     }
+                    out.equation=Some(equation);
                 }
                 Object::Parametric {
                     x,
@@ -386,7 +385,6 @@ pub fn slice(r: SliceRequest) -> G<Sections> {
                         equation.push_str(", T = S");
                     }
                     out.equation = Some(equation);
-                    out.method = "sampled";
                 }
                 Object::RevolveX { expression, range } | Object::RevolveY { expression, range } => {
                     let x = matches!(o, Object::RevolveX { .. });
@@ -397,9 +395,14 @@ pub fn slice(r: SliceRequest) -> G<Sections> {
                         range[0],
                         range[1]
                     ));
-                    if cut.i != usize::from(!x) {
-                        out.method = "sampled";
-                    }
+                }
+                Object::Cone{apex:origin,axis:n,height,..} |
+                Object::Cylinder{center:origin,axis:n,height,..} if out.kind=="conic" => {
+                    let [a,b,c]=n;let [x,y,z]=origin;
+                    let [lo,hi]=if matches!(o,Object::Cone{..}){[0.,*height]}else{[-height/2.,height/2.]};
+                    out.equation=Some(format!(
+                        "{axis} = {v}, h = ((X,Y,Z) − ({x},{y},{z})) · ({a},{b},{c}) / ‖({a},{b},{c})‖, Q = Au²+Buv+Cv²+Du+Ev+F, (Q = 0 ∧ {lo} ≤ h ≤ {hi}) ∨ (Q ≤ 0 ∧ h ∈ {{{lo},{hi}}})"
+                    ));
                 }
                 _ => {}
             }
@@ -420,5 +423,9 @@ pub fn slice(r: SliceRequest) -> G<Sections> {
             Ok(out)
         })
         .collect::<G<Vec<_>>>()?;
-    Ok(Sections { sections })
+    Ok(Sections {
+        sections,
+        extent: r.extent,
+        resolution: r.resolution,
+    })
 }

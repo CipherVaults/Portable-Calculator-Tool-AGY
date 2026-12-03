@@ -1173,5 +1173,6 @@
   "g3.hint": "拖动旋转 · 滚轮缩放",
   "g3.mesh": "网格分段数",
   "g3.sampled": "采样轮廓",
-  "g3.analytic": "解析截面"
+  "g3.analytic": "解析截面",
+  "g3.unresolved": "在此分辨率下未找到轮廓"
 }

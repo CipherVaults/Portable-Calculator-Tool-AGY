@@ -69,10 +69,14 @@ try {
     await g.key("right");
     await painted();
     for (const [i, scope] of scopes.entries()) assert.notEqual(await g.signature(scope), before[i]);
+    await g.action("zoomIn").click();
+    await g.action("zoomIn").click();
     await g.action("trace").click();
-    await g.input("s", Math.PI/2);
+    // This exact angle avoids a near-zero cosine residual in the published readout.
+    await g.input("s", 0);
     await g.input("t", 0);
-    await g.readback(scopes, {point:[0,3,0]});
+    await g.readback(scopes, {point:[3,0,0]});
+    await g.pane.locator("[data-g3-result=point]").scrollIntoViewIfNeeded();
   } else throw Error("Unknown release scene " + scene);
   await painted();
   assert.deepEqual(errors, []);

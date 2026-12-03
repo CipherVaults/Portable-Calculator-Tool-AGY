@@ -23,11 +23,15 @@ function contourProbes(checks) {
   if ("$tiltedEllipse" in checks) return [[3.25,0],[-1.75,0],[0.75,2],[0.75,-2]];
   if ("$planeCrossResidual" in checks) return [[0,-3],[1,-1],[2,1],[3,3]];
   if ("$saddleCrossResidual" in checks) return [-2,-1,0,1,2].map(y => [y,1.25**2-y*y]);
+  if ("$torusTangentRing" in checks) return Array.from({length:12}, (_, i) =>
+    [3*Math.cos(i*Math.PI/6), 3*Math.sin(i*Math.PI/6)]);
+  if ("$revolutionGenerator" in checks) return [[-2,0],[-1,0],[0,0],[1,0],[2,0]];
+  if ("$poleBranches" in checks) return [-1.9,-0.9,1.1,2.1].map(y => [y,1/(y-0.1)]);
   return [];
 }
 
-async function paintedContour(scope, probes, empty) {
-  return scope.locator("canvas[data-g3-canvas=section]").evaluate((canvas, {probes,empty}) => {
+async function paintedContour(scope, probes, empty, gaps = []) {
+  return scope.locator("canvas[data-g3-canvas=section]").evaluate((canvas, {probes,empty,gaps}) => {
     const w = canvas.width, h = canvas.height;
     const pixels = canvas.getContext("2d").getImageData(0,0,w,h).data;
     const hex = getComputedStyle(canvas).getPropertyValue("--spatial-object-1").trim();
@@ -39,16 +43,20 @@ async function paintedContour(scope, probes, empty) {
     }
     // Plot positions use the default ±5 data window and the 82% plotting square.
     const scale = Math.min(w,h)*0.41/5;
-    const mapped = probes.map(([u,v]) => [Math.round(w/2+u*scale),Math.round(h/2-v*scale)])
-      .filter(([x,y]) => x>=0 && x<w && y>=0 && y<h);
-    return mapped.length>0 && mapped.every(([x,y]) => {
+    const map = point => [
+      Math.round(w/2+point[0]*scale), Math.round(h/2-point[1]*scale),
+    ];
+    const visible = ([x,y]) => x>=0 && x<w && y>=0 && y<h;
+    const mapped = probes.map(map).filter(visible);
+    const inkNear = ([x,y]) => {
       const radius = Math.ceil(devicePixelRatio*2);
       for (let j=Math.max(0,y-radius);j<=Math.min(h-1,y+radius);j++)
         for (let i=Math.max(0,x-radius);i<=Math.min(w-1,x+radius);i++)
           if (ink(j*w+i)) return true;
       return false;
-    });
-  }, {probes,empty});
+    };
+    return mapped.length>0 && mapped.every(inkNear) && gaps.map(map).filter(visible).every(p=>!inkNear(p));
+  }, {probes,empty,gaps});
 }
 
 // These helpers operate on the visible product controls in either the Chromium PWA
@@ -112,7 +120,7 @@ export function graph3dDriver(page, mini = false) {
     }
     const vals = numbers(text);
     if (!vals.length) return null;
-    return ["angle", "distance", "radius"].includes(id) ? vals[0] : vals;
+    return ["angle", "distance", "radius", "sampleExtent", "resolution"].includes(id) ? vals[0] : vals;
   };
   const readback = async (scopes, expected) => {
     let actual;
@@ -186,12 +194,22 @@ export async function graph3dCases(ui, cases) {
       }
       if (checks.$singlePoint) expected.point = checks.$singlePoint;
       if (expected.kind === "EMPTY") expected.kind = "NO INTERSECTION";
+      if (expected.kind === "UNRESOLVED") {
+        expected.kind = "NO CONTOUR LOCATED AT THIS RESOLUTION";
+        expected.sampleExtent = req.extent ?? 5;
+        expected.resolution = req.resolution ?? 24;
+      }
       await ui.observe(c.id, c.equation, {...expected, painted:true}, async () => {
         if (!isolatedSlices) {
           await g.object(1, {kind:"none"});
           isolatedSlices = true;
         }
         await g.object(0, req.objects[0]);
+        const resolution = req.resolution ?? 24;
+        if (Number(await g.field("mesh").inputValue()) !== resolution) {
+          if (!await g.field("mesh").isVisible()) await g.pane.locator(".g3-window summary").click();
+          await g.input("mesh", resolution);
+        }
         await g.tab("slice");
         await g.input("axis", req.axis);
         await g.input("value", req.value);
@@ -201,7 +219,9 @@ export async function graph3dCases(ui, cases) {
         if ("$cappedOutline" in checks) probes.push(...(req.objects[0].kind === "cone"
           ? [[0,0],[1,2],[-1,2],[0,4]] : [[-2,0],[2,0],[0,-3],[0,3]]));
         await ui.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-        record.painted = await paintedContour(g.pane, probes, checks["sections.0.kind"] === "empty");
+        const gaps = "$poleBranches" in checks ? [[0.1,-1],[0.1,0],[0.1,1]] : [];
+        const empty = ["empty","unresolved"].includes(checks["sections.0.kind"]);
+        record.painted = await paintedContour(g.pane, probes, empty, gaps);
         if ("$tiltedEllipse" in checks) {
           for (const panel of panels) {
             const abc = await g.outputs(panel, "coefficients");

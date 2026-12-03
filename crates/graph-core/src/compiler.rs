@@ -1,6 +1,7 @@
 //! Expression lexer, recursive-descent parser, and stack-based bytecode compiler
 //! for deterministic `libm`-only `y = f(x)` evaluation.
 #![forbid(unsafe_code)]
+mod levels;
 mod quadratic;
 
 use serde::{Deserialize, Serialize};

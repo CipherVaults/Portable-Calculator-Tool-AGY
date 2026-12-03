@@ -1177,5 +1177,6 @@
   "g3.hint": "Glisser pour tourner · Molette pour zoomer",
   "g3.mesh": "Subdivisions du maillage",
   "g3.sampled": "Contour échantillonné",
-  "g3.analytic": "Section analytique"
+  "g3.analytic": "Section analytique",
+  "g3.unresolved": "Aucun contour trouvé à cette résolution"
 }

@@ -1177,5 +1177,6 @@
   "g3.hint": "Drag to rotate · Scroll to zoom",
   "g3.mesh": "Grid divisions",
   "g3.sampled": "Sampled contour",
-  "g3.analytic": "Analytic section"
+  "g3.analytic": "Analytic section",
+  "g3.unresolved": "No contour located at this resolution"
 }

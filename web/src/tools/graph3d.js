@@ -292,7 +292,7 @@ export function createGraph3dApp({ changeTab, changed }) {
     panel.replaceChildren();
     if (message) panel.append(el("span", { className: "g3-error", text: message, attrs: { role: "alert" } }));
     if (tab === "slice") {
-      for (const { slot, section } of sections) {
+      for (const { slot, section, sampleExtent, divisions } of sections) {
         const group = el("div", { className: "g3-section-readings", dataset: { g3Section: slot } });
         const name = g3Caption(section.kind === "line" ? "lineResult" : section.kind);
         output(group, "kind", objectName(slot), section.kind, name);
@@ -304,6 +304,10 @@ export function createGraph3dApp({ changeTab, changed }) {
               text: g3Caption(section.method === "sampled" ? "sampled" : "analytic"),
             }),
           );
+        if (section.method === "sampled") {
+          output(group, "sampleExtent", g3Caption("extent"), sampleExtent, "±" + g3Value(sampleExtent));
+          output(group, "resolution", g3Caption("mesh"), divisions);
+        }
         output(group, "center", g3Caption("center"), section.center);
         output(group, "radius", g3Caption("radius"), section.radius);
         if (section.kind === "point") output(group, "point", g3Caption("point"), section.polylines[0]?.[0]);
@@ -413,7 +417,10 @@ export function createGraph3dApp({ changeTab, changed }) {
     if (v.summary) {
       let text = "";
       if (tab === "slice") {
-        const section = sections.find((row) => row.section.kind !== "empty")?.section || sections[0]?.section;
+        const section =
+          sections.find((row) => row.section.polylines.length > 0)?.section ||
+          sections.find((row) => row.section.kind === "unresolved")?.section ||
+          sections[0]?.section;
         const detail =
           section?.radius !== undefined
             ? "r = " + g3Value(section.radius)
@@ -488,7 +495,12 @@ export function createGraph3dApp({ changeTab, changed }) {
           resolution,
         });
         if (ticket !== detailTicket) return;
-        sections = r.sections.map((section, i) => ({ slot: active[i].slot, section }));
+        sections = r.sections.map((section, i) => ({
+          slot: active[i].slot,
+          section,
+          sampleExtent: r.extent,
+          divisions: r.resolution,
+        }));
       } else if (tab === "relations" && pairs().includes(pair)) {
         const [a, b] = pair.split(",").map(Number);
         const r = await call("relate", {

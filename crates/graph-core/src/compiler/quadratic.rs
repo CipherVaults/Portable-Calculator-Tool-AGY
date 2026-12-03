@@ -22,38 +22,41 @@ fn multiply(a: Poly, b: Poly) -> Option<Poly> {
 }
 impl CompiledProgram {
     pub(crate) fn quadratic(&self) -> Option<Poly> {
-        use OpCode::*;
-        let mut stack = Vec::new();
-        for op in &self.ops {
-            let p = match *op {
-                PushConst(c) => constant(c),
-                PushX => [0., 1., 0., 0., 0., 0.],
-                PushY => [0., 0., 1., 0., 0., 0.],
-                Neg => stack.pop().map(|a: Poly| a.map(|v| -v))?,
-                Sq => {
-                    let a = stack.pop()?;
-                    multiply(a, a)?
-                }
-                Add | Sub | Mul | Div | Pow => {
-                    let b: Poly = stack.pop()?;
-                    let a: Poly = stack.pop()?;
-                    match *op {
-                        Add => std::array::from_fn(|i| a[i] + b[i]),
-                        Sub => std::array::from_fn(|i| a[i] - b[i]),
-                        Mul => multiply(a, b)?,
-                        Div if b[1..].iter().all(|v| *v == 0.) && b[0] != 0. => a.map(|v| v / b[0]),
-                        Pow if b == constant(2.) => multiply(a, a)?,
-                        Pow if b == constant(1.) => a,
-                        _ => return None,
-                    }
-                }
-                _ => return None,
-            };
-            if !p.iter().all(|x| x.is_finite()) {
-                return None;
-            }
-            stack.push(p);
-        }
-        stack.pop()
+        reduce(&self.ops)
     }
+}
+pub(super) fn reduce(ops: &[OpCode]) -> Option<Poly> {
+    use OpCode::*;
+    let mut stack = Vec::new();
+    for op in ops {
+        let p = match *op {
+            PushConst(c) => constant(c),
+            PushX => [0., 1., 0., 0., 0., 0.],
+            PushY => [0., 0., 1., 0., 0., 0.],
+            Neg => stack.pop().map(|a: Poly| a.map(|v| -v))?,
+            Sq => {
+                let a = stack.pop()?;
+                multiply(a, a)?
+            }
+            Add | Sub | Mul | Div | Pow => {
+                let b: Poly = stack.pop()?;
+                let a: Poly = stack.pop()?;
+                match *op {
+                    Add => std::array::from_fn(|i| a[i] + b[i]),
+                    Sub => std::array::from_fn(|i| a[i] - b[i]),
+                    Mul => multiply(a, b)?,
+                    Div if b[1..].iter().all(|v| *v == 0.) && b[0] != 0. => a.map(|v| v / b[0]),
+                    Pow if b == constant(2.) => multiply(a, a)?,
+                    Pow if b == constant(1.) => a,
+                    _ => return None,
+                }
+            }
+            _ => return None,
+        };
+        if !p.iter().all(|x| x.is_finite()) {
+            return None;
+        }
+        stack.push(p);
+    }
+    stack.pop()
 }
