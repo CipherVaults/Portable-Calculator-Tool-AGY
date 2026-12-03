@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Captures all 13 visual QA screenshots into target/visual-qa/ using local Chrome/Edge CDP
+// Captures visual QA screenshots into the optional output directory or target/visual-qa/ using local Chrome/Edge CDP
 // against served target/web/, verifying zero console/page errors, zero horizontal overflow,
 // Countdown mini calendar above the fold at 1280x800, Standard/Scientific/Mini views,
 // tool-scoped History + Notes, Shortcuts Modal, and phone responsive views.
@@ -8,20 +8,40 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startStaticServer } from "./serve-web.mjs";
 import { launchCdpBrowser } from "./browser-boot.mjs";
+import { verifyInstrumentGraph } from "./instrument-graph-qa.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_WEB = join(ROOT, "target", "web");
-const OUT_QA = join(ROOT, "target", "visual-qa");
+const OUT_QA = process.argv[2] ? resolve(process.argv[2]) : join(ROOT, "target", "visual-qa");
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 
 async function saveShot(page, name) {
+  assert(!page.getErrors().length, `${name}: ${page.getErrors().join("\n")}`);
   const b64 = await page.screenshotBase64();
   const outPath = join(OUT_QA, name);
   writeFileSync(outPath, Buffer.from(b64, "base64"));
+  console.log(`Captured ${name}`);
   return outPath;
+}
+
+async function click(page, selector) {
+  await page.evaluate(`(() => {
+    const button = document.querySelector(${JSON.stringify(selector)});
+    if (!button?.getClientRects().length || button.disabled) throw new Error("Unavailable " + ${JSON.stringify(selector)});
+    button.click();
+  })()`);
+}
+
+function key(page, id) {
+  return click(page, `[data-key-id="${id}"]`);
+}
+
+async function openApp(page, id) {
+  await key(page, "home");
+  await click(page, `#sciHomeGrid [data-app="${id}"]`);
 }
 
 async function checkLocalizedViews(page, url) {
@@ -35,12 +55,16 @@ async function checkLocalizedViews(page, url) {
         const root = document.documentElement;
         if (root.lang !== ${JSON.stringify(lang)} || root.dataset.theme !== ${JSON.stringify(theme)}) return "launch";
         if (![...cdCalWeekdays.children].every(el => ${JSON.stringify(catalog["cal.shortWeekdays"].split("|"))}.includes(el.textContent))) return "weekdays";
-        cdDetailsBtn.click();
-        if (cdDetails.hidden || cdDetailsBtn.getAttribute("aria-expanded") !== "true") return "show details";
-        cdDetailsBtn.click();
-        if (!cdDetails.hidden) return "hide details";
+        const details = document.querySelector("#card-countdown details.date-working");
+        details.querySelector("summary").click();
+        if (!details.open || !cdTrace.checkVisibility()) return "show working";
+        details.querySelector("summary").click();
+        if (details.open || cdTrace.checkVisibility()) return "hide working";
         for (const id of ["Standard", "Scientific", "Programmer", "Units", "Date", "Percent"]) {
-          document.getElementById("tab" + id + "Btn").click();
+          const tab = document.getElementById("tab" + id + "Btn");
+          if (!tab.getClientRects().length) sciPhoneWorkspaces.click();
+          if (!tab.getClientRects().length) return "hidden tab " + id;
+          tab.click();
           await new Promise(requestAnimationFrame);
           if (!document.getElementById("tool-" + id.toLowerCase()).getBoundingClientRect().height || root.scrollWidth > innerWidth) return id;
         }
@@ -109,12 +133,15 @@ async function main() {
     );
     assert(await page.evaluate(`(() => {
       const title = document.querySelector(".header-brand").getBoundingClientRect();
-      const tabs = document.querySelector(".header-controls .tool-tabs").getBoundingClientRect();
-      return tabs.top < title.bottom && document.querySelectorAll(".header-controls .tool-tab").length === 6;
+      const tabs = document.getElementById("mainToolTabs").getBoundingClientRect();
+      const buttons = [...document.querySelectorAll("#mainToolTabs [role=tab]")];
+      return tabs.top < title.bottom && tabs.bottom > title.top && buttons.length === 6 &&
+        buttons.every(b => b.getBoundingClientRect().width > 0);
     })()`), "Six English tool tabs should share the brand row at 1280px");
     captured.push(await saveShot(page, "desktop-date-countdown-1280x800.png"));
 
     // 2. desktop-date-diff-1280x800.png
+    await click(page, "[data-dct-mode=between]");
     await page.evaluate(`(() => {
       const s = document.getElementById("betweenStart");
       const e = document.getElementById("betweenEnd");
@@ -138,20 +165,21 @@ async function main() {
     })()`);
     await page.waitFor(`document.getElementById("stdDisplay").textContent.trim() === "220"`);
     await page.evaluate(`document.getElementById("stdMemMs").click()`);
-    await page.waitFor(`document.getElementById("stdMemoryCount").textContent.includes("1 / 20")`);
+    await click(page, "#dockTabMemoryBtn");
+    await page.waitFor(`dockMemoryCount.textContent.includes("1 / 20") && dockMemoryPane.querySelector(".mem-slot-val")?.textContent === "220"`);
     captured.push(await saveShot(page, "desktop-standard-1280x800.png"));
 
     // 4. desktop-scientific-1280x800.png (34-digit Scientific + DEG + trace steps)
+    await click(page, "#tabScientificBtn");
+    await openApp(page, "calculate");
     await page.evaluate(`(() => {
-      document.getElementById("tabScientificBtn").click();
       const inp = document.getElementById("sciExprInput");
       inp.value = "sqrt(8)/3 + 2^3";
       inp.dispatchEvent(new Event("input", { bubbles: true }));
-      document.getElementById("sciEvalBtn").click();
       window.scrollTo(0, 0);
     })()`);
+    await key(page, "exe");
     await page.waitFor(`document.getElementById("sciDisplay").textContent.includes("8.942809")`);
-    await page.evaluate('document.getElementById("sciExactToggle").click()');
     await page.waitFor(`(() => {
       const exact = document.getElementById("sciExactDisplay");
       const fraction = exact.querySelector(".book-fraction");
@@ -196,37 +224,32 @@ async function main() {
     await new Promise((r) => setTimeout(r, 150));
     captured.push(await saveShot(page, "desktop-units-1280x800.png"));
 
-    // 4d. desktop-graphing-1280x800.png (Multi-curve Graphing workspace + roots, intersections & active trace)
-    await page.evaluate(`(() => {
-      document.getElementById("tabScientificBtn").click();
-      document.getElementById("sciSoft2").click();
-      window.scrollTo(0, 0);
-    })()`);
-    await page.waitFor(`document.querySelectorAll("#graphFeaturesRow .graph-feature-chip").length >= 2 && document.querySelectorAll("#graphTableBody tr").length === 11`);
-    await page.evaluate(`document.querySelector("#graphFeaturesRow .graph-feature-chip.is-intersection")?.click()`);
-    await page.waitFor(`document.getElementById("graphTraceReadout").textContent.includes("dy/dx=")`);
-    await new Promise((r) => setTimeout(r, 180));
-    await page.evaluate("document.querySelector('[data-solve=integral]').click()");
-    await page.waitFor('document.getElementById("graphSolveResult").textContent.includes("∫ =")');
+    // Exercise multi-curve intersections, cursor navigation, integration and the shared table.
+    // The graph journey leaves the illustrated cubic and its evaluated integral on the LCD.
+    await verifyInstrumentGraph(page);
+    await page.waitFor('document.querySelector(".lcd-content .ig-readout")?.textContent === "∫ = 0.25"');
     captured.push(await saveShot(page, "desktop-graphing-1280x800.png"));
 
-    // Capture the table and each solver with a real result on the display.
-    await page.evaluate('document.getElementById("sciSoft3").click()');
-    await page.waitFor('document.getElementById("graphTableHead").textContent.includes("dY1/dx")');
+    await key(page, "next");
+    await page.waitFor(`(() => {
+      const table = document.querySelector(".lcd-content .ig-table");
+      return table?.tHead?.rows[0]?.cells.length === 3 && table.tBodies[0].rows.length === 5 &&
+        table.tBodies[0].rows[1].cells[1].textContent === "0.375";
+    })()`);
     captured.push(await saveShot(page, "desktop-scientific-table-1280x800.png"));
-    for (const [softkey, panel, action, expected] of [
-      [4, "equation", "quadratic", ".book-results"],
-      [5, "matrix", "inverse", ".book-matrix"],
-      [6, "stat", "summary", ".book-stats"],
+    for (const [panel, action, expected] of [
+      ["equation", "quadratic", 'sciLcdViewport.innerText.includes("= 2")'],
+      ["matrix", "inverse", 'sciLcdViewport.querySelectorAll(".book-matrix-row").length === 2'],
+      ["stat", "summary", 'sciLcdViewport.innerText.includes("1.4142")'],
     ]) {
+      await openApp(page, panel);
       await page.evaluate(`(() => {
-        document.getElementById("sciSoft" + ${softkey}).click();
-        const action = document.getElementById("sci-" + "${panel}" + "-action");
-        action.value = "${action}";
-        action.dispatchEvent(new Event("change", { bubbles:true }));
-        document.getElementById("sci-" + "${panel}" + "-submit").click();
+        const selector = document.getElementById(${JSON.stringify("sci-" + panel + "-action")});
+        selector.value = ${JSON.stringify(action)};
+        selector.dispatchEvent(new Event("change", { bubbles: true }));
       })()`);
-      await page.waitFor(`Boolean(document.querySelector("#sciWorkResult ${expected}"))`);
+      await key(page, "exe");
+      await page.waitFor(expected);
       captured.push(await saveShot(page, `desktop-scientific-${panel}-1280x800.png`));
     }
 
@@ -246,6 +269,7 @@ async function main() {
     captured.push(await saveShot(page, "desktop-percent-change-1280x800.png"));
 
     // 6. desktop-percent-tip-1280x800.png
+    await click(page, "[data-pct-mode=tip]");
     await page.evaluate(`(() => {
       const bill = document.getElementById("tipBill");
       const tip = document.getElementById("tipPercent");
@@ -263,14 +287,15 @@ async function main() {
     captured.push(await saveShot(page, "desktop-percent-tip-1280x800.png"));
 
     // 7. desktop-history-notes-1280x800.png (Tool-scoped History + pin, note chip, Show Working + Footer)
-    await page.evaluate(`(() => {
-      const rows = document.querySelectorAll("#historyList .history-item");
-      if (rows.length > 0) {
-        rows[0].querySelector('button[aria-label="Pin / protect entry"]')?.click();
-        rows[0].querySelector('button[aria-label="Toggle calculation working steps"]')?.click();
-        rows[0].querySelector('button[aria-label="Attach note"]')?.click();
-      }
-    })()`);
+    await click(page, "#dockTabHistoryBtn");
+    const tipRow = '[...document.querySelectorAll("#historyList [data-entry-id]")].find(r => r.innerText.includes("48.00"))';
+    await page.waitFor(tipRow);
+    const id = await page.evaluate(tipRow + ".dataset.entryId");
+    const row = `#historyList [data-entry-id="${id}"]`;
+    await click(page, row + ' [aria-label="Pin / protect entry"]');
+    await page.waitFor(`document.querySelector(${JSON.stringify(row + " .hcard-star-btn")})?.getAttribute("aria-pressed") === "true"`);
+    await click(page, row + ' [aria-label="Toggle calculation working steps"]');
+    await click(page, row + ' [aria-label="Attach note"]');
     await page.waitFor(`!document.getElementById("noteModal").classList.contains("hidden")`);
     await page.evaluate(`(() => {
       const h = document.getElementById("noteHeadlineInput");
@@ -291,14 +316,14 @@ async function main() {
     // 8. desktop-shortcuts-modal-1280x800.png
     await page.evaluate(`(() => {
       window.scrollTo(0, 0);
-      document.activeElement?.blur?.();
+      document.getElementById("shortcutsBtn").focus();
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "?", bubbles: true }));
     })()`);
     await page.waitFor(`!document.getElementById("shortcutsModal").classList.contains("hidden")`);
     await new Promise((r) => setTimeout(r, 100));
     captured.push(await saveShot(page, "desktop-shortcuts-modal-1280x800.png"));
     await page.evaluate(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
-    await page.waitFor(`document.getElementById("shortcutsModal").classList.contains("hidden")`);
+    await page.waitFor(`document.getElementById("shortcutsModal").classList.contains("hidden") && document.activeElement.id === "shortcutsBtn"`);
 
     // 9. phone-standard-390x844.png
     await page.setViewport({ width: 390, height: 844, mobile: true, deviceScaleFactor: 2 });
@@ -338,12 +363,13 @@ async function main() {
     captured.push(await saveShot(page, "phone-units-390x844.png"));
 
     // 9d. phone-graphing-390x844.png
-    await page.evaluate(`(() => {
-      document.getElementById("tabScientificBtn").click();
-      document.getElementById("sciSoft2").click();
-      window.scrollTo(0, 0);
-    })()`);
-    await new Promise((r) => setTimeout(r, 180));
+    await click(page, "#tabScientificBtn");
+    await openApp(page, "graph");
+    if (await page.evaluate('document.querySelector("#card-scientific").dataset.lcdTab === "table"')) {
+      await key(page, "prev");
+    }
+    await page.waitFor('document.querySelector(".lcd-content canvas")?.getBoundingClientRect().width > 100');
+    await page.evaluate("window.scrollTo(0, 0)");
     assert(
       await page.evaluate(`document.documentElement.scrollWidth <= window.innerWidth`),
       "Horizontal overflow on phone-graphing-390x844"
@@ -353,6 +379,7 @@ async function main() {
     // 10. phone-date-countdown-390x844.png
     await page.evaluate(`(() => {
       document.getElementById("tabDateBtn").click();
+      document.querySelector("[data-dct-mode=countdown]").click();
       window.scrollTo(0, 0);
     })()`);
     await new Promise((r) => setTimeout(r, 120));
@@ -365,6 +392,7 @@ async function main() {
     // 11. phone-percent-change-390x844.png
     await page.evaluate(`(() => {
       document.getElementById("tabPercentBtn").click();
+      document.querySelector("[data-pct-mode=change]").click();
       window.scrollTo(0, 0);
     })()`);
     await new Promise((r) => setTimeout(r, 120));
@@ -418,8 +446,11 @@ async function main() {
     captured.push(await saveShot(m7Page, "desktop-specimen-terminal-1280x800.png"));
 
     // 15. desktop-daylight-1280x800.png (Daylight archival paper + Graphing canvas re-rendered in Daylight)
-    await m7Page.goto(`${server.url}/index.html?theme=daylight&view=graphing`);
-    await m7Page.waitFor(`document.documentElement.dataset.engineReady === "true" && document.documentElement.dataset.theme === "daylight" && document.querySelectorAll("#graphFeaturesRow .graph-feature-chip").length >= 2`);
+    await m7Page.goto(`${server.url}/index.html?theme=daylight&view=scientific`);
+    await m7Page.waitFor(`document.documentElement.dataset.engineReady === "true" && document.documentElement.dataset.theme === "daylight"`);
+    await openApp(m7Page, "graph");
+    await click(m7Page, '[data-wb-choice="graph"]');
+    await m7Page.waitFor('document.querySelector(".lcd-content canvas")?.width > 100 && document.querySelector(".ig-companion canvas")?.width > 100');
     await new Promise((r) => setTimeout(r, 200));
     assert(await m7Page.evaluate(`document.documentElement.scrollWidth <= window.innerWidth`), "Overflow on desktop-daylight-1280x800");
     captured.push(await saveShot(m7Page, "desktop-daylight-1280x800.png"));

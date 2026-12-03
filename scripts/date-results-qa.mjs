@@ -57,6 +57,9 @@ try {
           }
           id("calc" + command + "Btn").click();
           const steps = id("copySteps" + command + "Btn");
+          const disclosure = steps.closest("details");
+          if (!disclosure.open) disclosure.querySelector("summary").click();
+          if (!steps.getClientRects().length) throw new Error("Worked steps are out of view: " + mode);
           const deadline = performance.now() + 8000;
           while (
             (steps.disabled || !id(prefix + "Trace").querySelector("li:not(.trace-hint)")) &&
@@ -90,8 +93,31 @@ try {
       tested++;
     }
   }
+  // A saved record keeps the original computation; replay uses the current language.
+  const replay = await browser.newPage();
+  replay.on("pageerror", (err) => errors.push(String(err)));
+  await replay.goto(server.url + "/index.html?view=date&lang=en");
+  await replay.waitForFunction(() => document.documentElement.dataset.engineReady === "true");
+  await replay.locator('[data-dct-mode="info"]').click();
+  await replay.locator("#infoDate").fill("2000-02-29");
+  await replay.locator("#calcInfoBtn").click();
+  const entry = replay.locator("#historyList [data-entry-id]").filter({hasText:"2000-02-29"}).first();
+  await entry.waitFor({state:"attached"});
+  const recorded = await entry.locator(".history-result").textContent();
+  assert.match(recorded, /Tuesday/);
+  await replay.evaluate(() => {
+    const select = document.getElementById("settingsLangSelect");
+    select.value = "de";
+    select.dispatchEvent(new Event("change", {bubbles:true}));
+  });
+  await replay.waitForFunction(() => document.documentElement.lang === "de");
+  await replay.locator("#resetInfoBtn").click();
+  await entry.locator(".hcard-replay-btn").evaluate(button => button.click());
+  await replay.waitForFunction(() => document.getElementById("infoTrace").textContent.includes("Schaltjahr"));
+  assert.equal(await entry.locator(".history-result").textContent(),recorded);
+  await replay.close();
   assert.deepEqual(errors, []);
-  console.log("date-results-qa OK: " + tested + " populated results, Copy and Copy Steps across 12 languages.");
+  console.log("date-results-qa OK: " + tested + " populated results, Copy and Copy Steps across 12 languages; original record replayed in German.");
 } finally {
   await browser.close();
   await server.close();
