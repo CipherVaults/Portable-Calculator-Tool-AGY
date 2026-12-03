@@ -12,7 +12,8 @@
 [CmdletBinding()]
 param(
   [switch]$SkipBuild,
-  [int]$SettleMs = 2400
+  [int]$SettleMs = 2400,
+  [string]$OutputDirectory
 )
 
 Set-StrictMode -Version Latest
@@ -20,6 +21,7 @@ $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent $PSScriptRoot
 $OutDir = Join-Path $Root "target\visual-qa"
+if ($OutputDirectory) { $OutDir = [IO.Path]::GetFullPath($OutputDirectory) }
 $ExePath = Join-Path $Root "target\release\portable-calculator-tool.exe"
 
 $QaTemp = Join-Path ([IO.Path]::GetTempPath()) ("pcalc-exe-qa-" + [guid]::NewGuid().ToString("N"))
@@ -370,6 +372,11 @@ public static class PcalcWinCaptureV2 {
     }
   }
 
+  $remaining = @(Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" | Where-Object {
+    $_.CommandLine -and $_.CommandLine.Contains($QaTemp)
+  })
+  if ($remaining.Count) { throw "A WebView2 process survived the complete desktop run." }
+  Write-Host "ORPHAN_PROCESS_COUNT=$($remaining.Count)"
   Write-Host "desktop-visual-qa OK: captured $($Captured.Count) real native Windows .exe screenshots:"
   foreach ($line in $Captured) {
     Write-Host "  - $line"

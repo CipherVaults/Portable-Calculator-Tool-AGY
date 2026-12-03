@@ -90,6 +90,7 @@
   font-weight: 600;
   cursor: pointer;
   text-align: start;
+  overflow-wrap: anywhere;
   touch-action: manipulation;
   transition: border-color var(--transition), color var(--transition), background var(--transition);
 }
@@ -887,6 +888,24 @@
   min-inline-size: 0;
 }
 
+.date-working {
+  min-inline-size: 0;
+  padding-inline: 0.7rem;
+  border: 1px solid var(--inst-input-border);
+  border-radius: 7px;
+  background: var(--inst-input-bg);
+  overflow-wrap: anywhere;
+}
+
+.date-working summary {
+  padding-block: 0.55rem;
+  cursor: pointer;
+}
+
+.date-working .copy-btn {
+  margin-block: 0.4rem;
+}
+
 .dct-mode-hero {
   background: var(--inst-display-bg);
   border: 1px solid var(--inst-display-border);
@@ -1244,6 +1263,10 @@
   padding-inline: 0.62rem;
   justify-content: flex-start;
   gap: 0.42rem;
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
 
 #card-units .units-cat-pill.is-active {
@@ -2133,13 +2156,14 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
   }
 
   #card-units .units-cat-pills {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   }
 }
 
 @media (pointer: coarse) {
   .inst-mode-pill,
-  .pct-chip-btn {
+  .pct-chip-btn,
+  #card-units .units-cat-pill {
     min-block-size: 44px;
   }
 

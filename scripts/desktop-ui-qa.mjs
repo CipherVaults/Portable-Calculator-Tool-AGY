@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { cdpPages, verifyMiniWindow } from "./browser-boot.mjs";
+import { verifyInstrumentRegistration } from "./instrument-geometry-qa.mjs";
 
 const APP_VERSION = JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8")).version;
 
@@ -55,6 +56,7 @@ try {
     const mini = await browser.waitForPage(t => new URL(t.url).searchParams.get("mini") === "1");
     try {
       await mini.waitFor('document.documentElement?.dataset.engineReady === "true" && sciHomeBtn.getBoundingClientRect().width > 0');
+      await verifyInstrumentRegistration(mini, { fittedMini: true });
       await mini.evaluate(`sciHomeBtn.click();document.querySelector('[data-app="calculate"]').click()`);
       await mini.evaluate('sciExprInput.value = "7/3"; sciExprInput.dispatchEvent(new Event("input", { bubbles: true })); sciEvalBtn.click(); window.scrollTo(0,0)');
       await mini.waitFor('sciDisplay.textContent.includes("2.333") && document.documentElement.scrollWidth <= innerWidth');

@@ -35,6 +35,7 @@ export function initUnitsTool({
   let categories = [];
   let activeCategoryId = "length";
   let lastResult = null;
+  let lastError = null;
   let stepText = "";
   let busyChain = Promise.resolve();
 
@@ -77,19 +78,84 @@ export function initUnitsTool({
     return label === key ? cat.name : label;
   }
 
+  function unitName(unit) {
+    const key = "units.name." + unit.id.replaceAll("_", ".");
+    const label = t(key);
+    return label === key ? unit.name : label;
+  }
+
+  // The same canonical trace format is present in saved History from earlier versions.
+  // Translate its captions and names while retaining the engine's numbers and equations.
+  function traceRows(lines, inputs) {
+    const cat = categories.find(item => item.id === inputs?.category);
+    const from = cat?.units.find(unit => unit.id === inputs.from);
+    const to = cat?.units.find(unit => unit.id === inputs.to);
+    const math = text => el("bdi", { className: "num-ltr", text: localizeDigits(text) });
+    const labeled = (label, value) => [label, " · ", math(value)];
+    const definitionLabels = {
+      "Exact": "units.exactDefinition", "Binary": "units.trace.binary", "Decimal": "units.trace.decimal",
+      "Exact conventional": "units.trace.conventional", "Exact NIST SP 811": "NIST SP 811",
+      "Exact 2019 SI": "SI 2019", "ISA sea level (15 °C)": "units.trace.isa",
+    };
+    function parts(line) {
+      if (from && to && line.includes(" (" + from.name + ") → ")) {
+        const input = line.slice(0, line.indexOf(" (" + from.name + ") → "));
+        return [math(input), " (", unitName(from), ") → ", math(to.symbol), " (", unitName(to), ")"];
+      }
+      if (line.startsWith("Via SI base (")) {
+        const split = line.indexOf("): ");
+        if (split >= 0) return labeled(t("units.trace.base"), line.slice(split + 3));
+      }
+      if (line.startsWith("SI base: ")) return labeled(t("units.trace.base"), line.slice(9));
+      if (line.startsWith("Exact factor: ")) return labeled(t("units.trace.factor"), line.slice(14));
+      if (line.startsWith("Formula: ")) return labeled(t("units.trace.formula"), line.slice(9));
+      if (line === "Note: value is below absolute zero (0 K / −273.15 °C).") {
+        return labeled(t("units.trace.belowZero"), "0 K / −273.15 °C");
+      }
+      if (!line.startsWith("Definition: ")) return [math(line)];
+      const note = line.slice(12);
+      if (note === "SI base unit") return [t("units.trace.siBase")];
+      if (note.startsWith("SI derived unit")) {
+        return [t("units.trace.siDerived"), math(note.slice("SI derived unit".length))];
+      }
+      const split = note.indexOf(": ");
+      const prefix = note.slice(0, split);
+      const label = definitionLabels[prefix];
+      if (split >= 0 && typeof label === "string") {
+        return labeled(label.startsWith("units.") ? t(label) : label, note.slice(split + 2).replace(" acres", " ac"));
+      }
+      return labeled(t("units.exactDefinition"), note === "8 bits" ? "8 bit" : note);
+    }
+    return lines.map(line => el("bdi", { attrs: { dir: "auto" } }, parts(String(line))));
+  }
+
+  function renderSteps(res) {
+    const rows = traceRows(res.steps.map(step => step.text), res);
+    stepText = rows.map(row => row.textContent).join("\n");
+    if (traceEl) traceEl.replaceChildren(...rows.map(row => el("li", {}, [row.cloneNode(true)])));
+    if (copyStepsBtn) copyStepsBtn.disabled = !rows.length;
+    if (exactDefEl) exactDefEl.replaceChildren(...rows.flatMap((row, i) => i ? [" · ", row] : [row]));
+  }
+
   function renderBadge(cat) {
     if (catBadgeEl && cat) {
       catBadgeEl.textContent = categoryName(cat) + " · " + t("units.unitCount", { n: localizeDigits(cat.units.length) });
     }
   }
 
-  function setValueError(msg) {
+  function setValueError(error) {
+    lastError = error;
     if (!valueInput || !valueErrorEl) return;
-    if (msg) {
+    if (error) {
       valueInput.setAttribute("aria-invalid", "true");
       valueInput.setAttribute("aria-describedby", "unitsValueInput-error");
       valueInput.classList.add("is-invalid");
-      valueErrorEl.textContent = msg;
+      if (error.code === "overflow" || error.code === "underflow") {
+        const limit = error.code === "overflow" ? "1e9999" : "1e-9999";
+        valueErrorEl.textContent = t("units.trace.range") + " (" + limit + ")";
+      } else {
+        valueErrorEl.textContent = error.code === "invalid_number" ? t("error.invalidNumber") : error.message;
+      }
       valueErrorEl.classList.remove("hidden");
     } else {
       valueInput.removeAttribute("aria-invalid");
@@ -137,7 +203,7 @@ export function initUnitsTool({
       cat.units.map((u) =>
         el("option", {
           value: u.id,
-          text: u.name + " (" + u.symbol + ")",
+          text: unitName(u) + " (" + u.symbol + ")",
         })
       );
     fromSelect.replaceChildren(...mkOpts());
@@ -160,8 +226,8 @@ export function initUnitsTool({
       if (isSelected) classes.push("is-selected", "is-target");
       else if (isSource) classes.push("is-source");
       const headChildren = [el("bdi", { className: "units-tile-sym", text: item.symbol })];
-      if (isSource) headChildren.push(el("span", { className: "units-tile-tag units-tile-tag-src", text: "SOURCE" }));
-      else if (isSelected) headChildren.push(el("span", { className: "units-tile-tag units-tile-tag-tgt", text: "TARGET" }));
+      if (isSource) headChildren.push(el("span", { className: "units-tile-tag units-tile-tag-src", text: t("units.source") }));
+      else if (isSelected) headChildren.push(el("span", { className: "units-tile-tag units-tile-tag-tgt", text: t("units.target") }));
       const tile = el(
         "button",
         {
@@ -169,14 +235,14 @@ export function initUnitsTool({
           className: classes.join(" "),
           dataset: { unitId: item.id },
           attrs: {
-            title: item.name + " (" + item.symbol + "): " + item.value,
+            title: unitName(item) + " (" + item.symbol + "): " + item.value,
             "aria-pressed": String(isSelected),
           },
         },
         [
           el("div", { className: "units-tile-head" }, headChildren),
           el("bdi", { className: "units-tile-val num-ltr", text: localizeDigits(item.display) }),
-          el("span", { className: "units-tile-name", text: item.name }),
+          el("span", { className: "units-tile-name", text: unitName(item) }),
         ]
       );
       tile.addEventListener("click", () => {
@@ -193,6 +259,7 @@ export function initUnitsTool({
   function clearOutput() {
     lastResult = null;
     stepText = "";
+    if (exactDefEl) exactDefEl.textContent = t("units.hint");
     renderResultBox("—");
     renderTraceList(traceEl, [t("units.hint")], true);
     renderSingleLiveResult(liveResultEl, "—");
@@ -225,8 +292,7 @@ export function initUnitsTool({
         includeAll: true,
       });
       if (resp.ok !== "true") {
-        const msg = resp.error?.message || t("error.invalidNumber");
-        setValueError(msg);
+        setValueError(resp.error || { code: "invalid_number" });
         clearOutput();
         cancelAutoSave("units:" + cat.id);
         return;
@@ -236,29 +302,12 @@ export function initUnitsTool({
       lastResult = res;
 
       const primaryText = res.display + " " + res.toSymbol;
-      renderResultBox(primaryText);
+      renderResultBox(localizeDigits(primaryText));
 
       const steps = Array.isArray(res.steps) ? res.steps : [];
-      if (steps.length > 0) {
-        renderTraceList(
-          traceEl,
-          steps.map((s) => s.text)
-        );
-        stepText = steps.map((s) => s.text).join("\n");
-        if (copyStepsBtn) copyStepsBtn.disabled = false;
-      } else {
-        renderTraceList(traceEl, [t("units.hint")], true);
-        stepText = "";
-        if (copyStepsBtn) copyStepsBtn.disabled = true;
-      }
+      renderSteps(res);
 
       renderSingleLiveResult(liveResultEl, primaryText);
-      if (exactDefEl) {
-        exactDefEl.textContent =
-          steps.length > 0
-            ? steps.map((s) => s.text).join(" · ")
-            : res.inputDisplay + " " + res.fromSymbol + " = " + primaryText;
-      }
       renderAllUnitsGrid(res.allUnits, res.to, res.from);
       if (copyBtn) copyBtn.disabled = false;
       if (toStdBtn) toStdBtn.disabled = false;
@@ -406,10 +455,23 @@ export function initUnitsTool({
 
   return {
     ready: readyPromise,
+    traceRows,
     onLocaleChanged() {
+      const cat = currentCategory();
+      if (!cat) return;
+      if (lastError) setValueError(lastError);
       renderCategoryPills();
-      renderBadge(currentCategory());
-      if (lastResult) renderAllUnitsGrid(lastResult.allUnits, lastResult.to);
+      populateUnitSelects(cat, fromSelect.value, toSelect.value);
+      if (typeof onCategorySelected === "function") {
+        onCategorySelected(cat.id, categoryName(cat), cat.units.length);
+      }
+      if (lastResult) {
+        renderResultBox(localizeDigits(lastResult.display + " " + lastResult.toSymbol));
+        renderSteps(lastResult);
+        renderAllUnitsGrid(lastResult.allUnits, lastResult.to, lastResult.from);
+      } else if (exactDefEl) {
+        exactDefEl.textContent = t("units.hint");
+      }
     },
     getCategories: () => categories,
     getActiveCategory: () => activeCategoryId,

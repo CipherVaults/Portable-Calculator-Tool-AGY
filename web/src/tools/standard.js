@@ -5,7 +5,7 @@
 
 import { engineCall } from "../engine.js";
 import { byId, copyToClipboard } from "../dom.js";
-import { localizeDigits, t } from "../i18n.js";
+import { calcErrorMessage, getCurrentLocale, localizeDigits, t } from "../i18n.js";
 
 function stdDefaultState() {
   return {
@@ -116,8 +116,9 @@ export function initStandardTool({
   }
 
   function render() {
-    const shown = state.displayGrouped || state.display || "0";
-    if (exprLineEl) exprLineEl.textContent = state.expression ? localizeDigits(state.expression) : "\u00A0";
+    const shown = state.error ? t("calc.error") : state.displayGrouped || state.display || "0";
+    const expression = getCurrentLocale() === "en" ? state.expression : state.expression?.replace(/^negate\(/, "−(");
+    if (exprLineEl) exprLineEl.textContent = expression ? localizeDigits(expression) : "\u00A0";
     if (displayEl) {
       displayEl.textContent = localizeDigits(shown);
       displayEl.classList.toggle("is-error", Boolean(state.error));
@@ -125,7 +126,7 @@ export function initStandardTool({
     }
     if (errorEl) {
       if (state.error) {
-        errorEl.textContent = state.error.message || state.error.code || "Error";
+        errorEl.textContent = calcErrorMessage(state.error);
         errorEl.classList.remove("hidden");
       } else {
         errorEl.textContent = "";
@@ -174,7 +175,7 @@ export function initStandardTool({
       const resp = await engineCall("calc.standard.press", { state, key });
       if (resp.ok !== "true") {
         if (errorEl) {
-          errorEl.textContent = resp.error?.message || "Calculation error.";
+          errorEl.textContent = calcErrorMessage(resp.error);
           errorEl.classList.remove("hidden");
         }
         return;
@@ -185,7 +186,7 @@ export function initStandardTool({
 
       if (key === "equals" && !state.error && state.expression) {
         const traceLines = Array.isArray(state.steps) && state.steps.length > 0
-          ? state.steps.map((s) => s.text)
+          ? state.steps.map((s) => getCurrentLocale() === "en" ? s.text : s.text.replace("% of ", "% × "))
           : [state.expression + " " + state.display];
         await recordHistory({
           tool: "standard",

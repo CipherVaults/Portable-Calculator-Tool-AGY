@@ -25,7 +25,7 @@ const MINI_BASIC_WIDE_WIDTH: f64 = 655.0;
 const MINI_BASIC_DEFAULT_HEIGHT: f64 = 590.0;
 const MINI_SCI_DEFAULT_WIDTH: f64 = 336.0;
 const MINI_SCI_TITLE: f64 = 36.0;
-const MINI_SCI_RISE: f64 = 786.0 / 368.0;
+const MINI_SCI_RISE: f64 = 187.5 / 88.0;
 
 /// Shared application state injected into Tauri commands.
 pub struct AppState {
@@ -246,7 +246,11 @@ fn scientific_mini_size(
     dragged: bool,
 ) -> (f64, f64) {
     let requested = match (width, height) {
-        (Some(w), Some(h)) if dragged => {
+        // Fractional DPI can round each observed WebView dimension separately.
+        // Project near-proportional saved sizes back to their original client.
+        (Some(w), Some(h))
+            if dragged || (w - (h - MINI_SCI_TITLE) / MINI_SCI_RISE).abs() <= 1.5 =>
+        {
             (w + MINI_SCI_RISE * (h - MINI_SCI_TITLE)) / (1.0 + MINI_SCI_RISE.powi(2))
         }
         (Some(w), Some(h)) => w.min(((h - MINI_SCI_TITLE + 0.499) / MINI_SCI_RISE).floor()),
@@ -927,12 +931,12 @@ mod tests {
         // Default Scientific Pro Mini fits pocket-hardware proportions on standard displays
         // and clamps cleanly to <= 0.82 * monitor logical height on tight DPI displays.
         for (monitor, expected) in [
-            (None, (336.0, 754.0, false)),
-            (Some(1080.0), (336.0, 754.0, false)),
-            (Some(864.0), (314.0, 707.0, false)),
-            (Some(768.0), (277.0, 628.0, false)),
-            (Some(720.0), (259.0, 589.0, false)),
-            (Some(614.4), (218.0, 502.0, false)),
+            (None, (336.0, 752.0, false)),
+            (Some(1080.0), (336.0, 752.0, false)),
+            (Some(864.0), (315.0, 707.0, false)),
+            (Some(768.0), (278.0, 628.0, false)),
+            (Some(720.0), (260.0, 590.0, false)),
+            (Some(614.4), (219.0, 503.0, false)),
         ] {
             assert_eq!(
                 resolve_mini_launch_size(MiniDefaultMode::Scientific, None, monitor),
@@ -947,7 +951,7 @@ mod tests {
         );
         assert_eq!(
             resolve_mini_launch_size(MiniDefaultMode::Scientific, None, Some(1080.0)),
-            (336.0, 754.0, false)
+            (336.0, 752.0, false)
         );
 
         // Basic Mini with remembered History open widens automatically when no width is saved.
@@ -969,10 +973,14 @@ mod tests {
         );
         assert_eq!(
             resolve_mini_launch_size(MiniDefaultMode::Scientific, Some(&saved), Some(720.0)),
-            (259.0, 589.0, false)
+            (260.0, 590.0, false)
         );
 
         // Programmatic resize preserves bounds and validates mode names.
+        assert_eq!(
+            scientific_mini_size(Some(292.0), Some(656.0), 1080.0, false),
+            scientific_mini_size(Some(292.0), Some(655.0), 1080.0, true)
+        );
         assert_eq!(
             resolve_mini_resize_size(Some("standard"), None, None, Some(&saved), Some(1080.0)),
             Ok((380.0, 640.0))
@@ -989,7 +997,7 @@ mod tests {
         );
         assert_eq!(
             resolve_mini_resize_size(Some("scientific"), None, None, Some(&saved), Some(1080.0)),
-            Ok((301.0, 679.0))
+            Ok((302.0, 679.0))
         );
         for (w, h) in [(409.0, 810.0), (350.0, 945.0), (700.0, 1600.0)] {
             let (width, height) = resolve_mini_resize_size(

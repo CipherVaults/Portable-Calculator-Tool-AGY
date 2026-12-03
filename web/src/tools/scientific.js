@@ -125,6 +125,7 @@ const LCD_SECOND = {
   minus: "-",
   plus: "□+□/60+□/3600",
 };
+const LCD_OPTION_KEYS = "123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const LCD_GRAPH_APPS = new Set(["graph", "dynamic", "conic", "projected"]);
 function lcdButton(text, run, attrs = {}) {
   const btn = el("button", { type: "button", text, attrs });
@@ -180,7 +181,8 @@ export function initScientificTool({
     graphAngle = "rad",
     numberFormat = "NORM",
     complexMode = "real",
-    resultFormat = "exact";
+    resultFormat = "exact",
+    showOptionNumbers = true;
   let ans = "0",
     canonical = "0",
     exact = null,
@@ -212,7 +214,7 @@ export function initScientificTool({
       app,
       tab,
       lastTabs: Object.fromEntries(lastTabs),
-      options: { angleUnit, graphAngle, numberFormat, complexMode, resultFormat },
+      options: { angleUnit, graphAngle, numberFormat, complexMode, resultFormat, showOptionNumbers },
       calculator: {
         expression: expression.value,
         start: expression.selectionStart || 0,
@@ -530,10 +532,10 @@ export function initScientificTool({
     );
     if (top?.kind === "home") {
       softbar.replaceChildren(
-        lcdButton("|‹", () => navigate("left")),
+        lcdButton("|←", () => navigate("left")),
         lcdButton(t("lcd.apps"), () => drawOverlay(true), { "aria-pressed": "true" }),
         lcdButton(t("palette.hintOpen"), () => activate(top)),
-        lcdButton("›|", () => navigate("right")),
+        lcdButton("→|", () => navigate("right")),
       );
       return;
     }
@@ -541,7 +543,7 @@ export function initScientificTool({
       index = Math.max(0, tabs.indexOf(tab));
     const names = tabs.slice(Math.min(index, tabs.length - 2), Math.min(index, tabs.length - 2) + 2);
     softbar.replaceChildren(
-      lcdButton("|‹", () => stepTab(-1)),
+      tabArrow("|←", -1),
       ...names.map((k) =>
         lcdButton(
           nameOfTab(k),
@@ -551,16 +553,27 @@ export function initScientificTool({
           { "aria-pressed": String(k === tab) },
         ),
       ),
-      lcdButton("›|", () => stepTab(1)),
+      tabArrow("→|", 1),
     );
+  }
+  function adjacentTab(delta) {
+    const tabs = LCD_TABS[app];
+    const index = tabs.indexOf(tab) + delta;
+    // Distribution proceeds from inputs to results. Its arrows stop at each end.
+    return app === "distribution" ? tabs[index] : tabs[(index + tabs.length) % tabs.length];
+  }
+  function tabArrow(label, delta) {
+    const button = lcdButton(label, () => stepTab(delta));
+    button.disabled = !lcdScreenStack.length && !adjacentTab(delta);
+    return button;
   }
   function stepTab(delta) {
     if (lcdScreenStack.length) {
       navigate(delta < 0 ? "left" : "right");
       return;
     }
-    const tabs = LCD_TABS[app];
-    changeTab(tabs[(tabs.indexOf(tab) + tabs.length + delta) % tabs.length]);
+    const next = adjacentTab(delta);
+    if (next) changeTab(next);
   }
   function frame(kind, label, items) {
     if (lcdScreenStack.at(-1)?.label === label) return;
@@ -650,6 +663,10 @@ export function initScientificTool({
         b.dataset.app = LCD_APPS[i][0];
         b.prepend(instrumentGlyph(LCD_APPS[i][2]));
       }
+      if (LCD_OPTION_KEYS[i]) {
+        b.setAttribute("aria-keyshortcuts", LCD_OPTION_KEYS[i]);
+        if (showOptionNumbers) b.dataset.option = LCD_OPTION_KEYS[i];
+      }
       if (item.items) b.append(el("span", { className: "lcd-chevron", text: "›" }));
       list.append(b);
     });
@@ -660,6 +677,15 @@ export function initScientificTool({
       active?.focus({ preventScroll: true });
       active?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
+  }
+  function selectOption(shortcut) {
+    const f = lcdScreenStack.at(-1);
+    const index = LCD_OPTION_KEYS.indexOf(shortcut);
+    if (!f || index < 0 || index >= f.items.length) return false;
+    f.index = index;
+    modifier = "";
+    activate(f);
+    return true;
   }
   function activate(f) {
     const item = f.items[f.index];
@@ -806,6 +832,13 @@ export function initScientificTool({
         })),
       },
     ];
+    settingItems.push({
+      label: t("lcd.optionNumbers") + (showOptionNumbers ? " ✓" : ""),
+      run: () => {
+        showOptionNumbers = !showOptionNumbers;
+        showMenu("settings");
+      },
+    });
     const base = { label: "Base-N", run: () => setApp("base") };
     const menus = {
       settings: [t("action.settings"), settingItems],
@@ -912,6 +945,14 @@ export function initScientificTool({
             : key;
       drawChrome();
       return;
+    }
+    if (lcdScreenStack.length) {
+      const index = LCD_ALPHA_KEYS.indexOf(key);
+      const alpha = index >= 0 && (index < 12 || modifier === "alpha" || modifier === "a-lock");
+      if (alpha || /^[0-9]$/.test(key)) {
+        selectOption(alpha ? String.fromCharCode(65 + index) : key);
+        return;
+      }
     }
     if (modifier === "shift" && key === "ac") {
       dismissAll();
@@ -1081,6 +1122,11 @@ export function initScientificTool({
     }
     const inField = ev.target.matches?.("input,textarea,select,[contenteditable=true]");
     if (inField && !viewport.contains(ev.target)) return;
+    if (lcdScreenStack.length && /^[a-z0-9]$/i.test(ev.key)) {
+      ev.preventDefault();
+      if (!ev.repeat) selectOption(ev.key.toUpperCase());
+      return;
+    }
     const key = {
       Escape: "back",
       ArrowUp: "up",
@@ -1237,6 +1283,7 @@ export function initScientificTool({
     numberFormat = o.numberFormat;
     complexMode = o.complexMode;
     resultFormat = o.resultFormat;
+    showOptionNumbers = o.showOptionNumbers ?? true;
     for (const [id, v] of Object.entries(saved.symbols)) symbols.set(id, v);
     expression.value = c.expression;
     expression.setSelectionRange(c.start, c.end);

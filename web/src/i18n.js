@@ -67,6 +67,27 @@ export function getCurrentLocale() {
   return currentLocale;
 }
 
+// Preserve the engine's original detail for diagnostics without a translated presentation.
+export function calcErrorMessage(error) {
+  const message = error?.message || "";
+  if (currentLocale === "en" && message) return message;
+  if (message === "Cannot compute remainder modulo zero.") return t("calc.modZero");
+  if (error?.code === "divide_by_zero") return t("calc.divide");
+  if (message === "Square root is undefined for negative numbers.") return t("calc.sqrt");
+  if (message === "Result overflows the supported range (1e9999).") return t("calc.over");
+  if (message === "Result underflows the supported range (1e-9999).") return t("calc.under");
+  const width = /^Value exceeds (.+) range\.$/.exec(message);
+  if (width) return t("prog.outsideWidth", { width: localizeWordWidth(width[1]) });
+  if (message === "Signed integer division overflow.") return t("prog.intOverflow");
+  const overflow = /^Signed (.+) division overflow \(INT_MIN ÷ −1\)\.$/.exec(message);
+  if (overflow) return t("prog.intOverflow") + " · " + localizeWordWidth(overflow[1]) + " · INT_MIN ÷ −1";
+  return message || error?.code || t("calc.error");
+}
+
+export function localizeWordWidth(text) {
+  return text.replace(/\((\d+)-bit\)/g, (_, n) => "(" + t("prog.bitCount", { n }) + ")");
+}
+
 export function getDigitsMode() {
   return currentDigitsMode;
 }

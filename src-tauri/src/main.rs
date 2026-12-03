@@ -113,7 +113,7 @@ fn main() {
 
     let mut builder = tauri::Builder::default().invoke_system(include_str!("ipc.js"));
 
-    if !ephemeral_store && !flags.no_single_instance {
+    if !smoke_test && !flags.no_single_instance {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             let second = parse_cli_flags(&argv);
             if second.mini {
@@ -130,6 +130,12 @@ fn main() {
         }));
     }
 
+    let mut context = tauri::generate_context!();
+    if flags.visual_qa {
+        // Exercise Calculator-key forwarding between QA windows in a separate
+        // single-instance namespace, with the same isolated in-memory store.
+        context.config_mut().identifier.push_str(".visual-qa");
+    }
     builder
         .setup(move |app| {
             let store = if ephemeral_store {
@@ -200,7 +206,7 @@ fn main() {
             is_smoke_test,
             report_smoke_result,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .unwrap_or_else(|err| {
             eprintln!("error while running Portable Calculator Tool: {err}");
             std::process::exit(1);

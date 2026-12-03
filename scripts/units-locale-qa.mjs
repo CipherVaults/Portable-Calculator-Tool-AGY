@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+import { findLocalBrowser } from "./browser-boot.mjs";
+import { startStaticServer } from "./serve-web.mjs";
+import { languageMenu } from "../Documentation/manual-source/examples.mjs";
+
+const server = await startStaticServer({ dir: process.env.PCT_WEB_QA_DIR });
+const browser = await chromium.launch({ executablePath: findLocalBrowser() });
+const page = await browser.newPage();
+const errors = [];
+page.on("pageerror", err => errors.push(err.message));
+page.on("console", msg => { if (msg.type() === "error") errors.push(msg.text()); });
+
+try {
+  let conversions = 0;
+  for (const [locale] of languageMenu) {
+    await page.goto(server.url + "/?view=units&lang=" + locale);
+    await page.waitForFunction(() => document.documentElement.dataset.engineReady === "true" &&
+      document.getElementById("unitsExactDefText").children.length > 0);
+    const checked = await page.evaluate(async locale => {
+      const { engineCall } = await import("./src/engine.js");
+      const { t, localizeDigits } = await import("./src/i18n.js");
+      const catalog = (await engineCall("units.catalog")).result;
+      let count = 0;
+      for (const cat of catalog.categories) {
+        document.querySelector('[data-unit-cat="' + cat.id + '"]').click();
+        for (const unit of cat.units) {
+          const target = cat.units.find(u => u.id !== unit.id);
+          const value = cat.affine ? "-999" : String(count + 2);
+          const req = { category: cat.id, from: unit.id, to: target.id, value };
+          const result = (await engineCall("units.convert", req)).result;
+          const input = document.getElementById("unitsValueInput");
+          input.value = value;
+          document.getElementById("unitsFromSelect").value = unit.id;
+          document.getElementById("unitsToSelect").value = target.id;
+          input.dispatchEvent(new Event("input", { bubbles:true }));
+          const strip = document.getElementById("unitsExactDefText");
+          const expected = localizeDigits(result.steps.find(s => s.kind === "result").text);
+          const ready = () => [...strip.children].some(child => child.textContent === expected);
+          const deadline = performance.now() + 5000;
+          while (!ready() && performance.now() < deadline) await new Promise(requestAnimationFrame);
+          const text = strip.textContent;
+          const wanted = [
+            expected, localizeDigits(result.baseValue), t("units.trace.base"),
+            t(cat.affine ? "units.trace.formula" : "units.trace.factor"),
+            t("units.name." + unit.id.replaceAll("_", ".")),
+          ];
+          if (result.steps.some(s => s.text.startsWith("Note:"))) wanted.push(t("units.trace.belowZero"));
+          if (result.factor) wanted.push(localizeDigits(result.factor), localizeDigits(result.inverseFactor));
+          if (wanted.some(word => !text.includes(word)) ||
+            /(?:Via SI base \(|Exact factor:|Definition:|Formula:|value is below absolute zero)/.test(text)) {
+            throw Error(JSON.stringify({ locale, req, wanted, text }));
+          }
+          count++;
+        }
+      }
+      return count;
+    }, locale);
+    conversions += checked;
+    console.log(locale + " · " + checked + " source units with live conversion traces");
+  }
+  // Save in one language. The native trace stays canonical in history. Its
+  // expanded working changes language from the same row on the next boot.
+  await page.goto(server.url + "/?view=units&lang=en");
+  await page.waitForSelector("html[data-engine-ready=true]");
+  await page.locator("#unitsValueInput").fill("12345");
+  await page.locator("#calcUnitsBtn").click();
+  const handle = await page.waitForFunction(async () => {
+    const { loadHistoryEntries } = await import("./src/storage.js");
+    return (await loadHistoryEntries()).entries.find(row => row.tool === "units" && row.inputs.value === "12345");
+  });
+  const canonical = await handle.jsonValue();
+  assert.ok(canonical.ref.traceLines.some(line => line.startsWith("Via SI base (")));
+  await page.locator("#settingsBtn").click();
+  await page.locator("[data-settings-target=appearance]").click();
+  await page.locator("#settingsLangSelect").selectOption("ar");
+  await page.waitForFunction(() => document.getElementById("unitsExactDefText").textContent.includes("معامل التحويل"));
+  await page.locator("#closeSettingsBtn").click();
+  await page.goto(server.url + "/?view=units&lang=ar");
+  await page.waitForSelector("html[data-engine-ready=true]");
+  await page.locator("#dockTabHistoryBtn").click();
+  const row = page.locator('[data-entry-id="' + canonical.id + '"]');
+  await row.locator("button[aria-expanded]").click();
+  assert.ok((await row.locator(".working-steps-list").innerText()).includes("معامل التحويل"));
+  assert.deepEqual(errors, []);
+  console.log("units-locale-qa OK: " + conversions + " rendered conversions and canonical history replay in Arabic.");
+} finally {
+  await browser.close();
+  await server.close();
+}

@@ -1011,8 +1011,8 @@
   --face-screen-lip: #494f4e;
   --face-screen: #ffffff;
   --face-screen-ink: #18272b;
-  --face-strip: #1c292c;
-  --face-strip-ink: #f7fbf8;
+  --face-strip: #000000;
+  --face-strip-ink: #ffffff;
   --face-cap: radial-gradient(ellipse at 40% 27%, #f3f0eb 0%, #e4e1dd 32%, #d2d0cd 66%, #b8b9b8 100%);
   --face-graphite: radial-gradient(ellipse at 40% 27%, #4a4d4f, #363a3c 40%, #25282a 100%);
   --face-shift: radial-gradient(ellipse at 40% 27%, #7ce5cb, #48d5b4 38%, #199e89 100%);

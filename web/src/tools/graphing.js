@@ -10,7 +10,6 @@ import { engineCall, historySnapshot } from "../engine.js";
 import { byId, copyToClipboard, downloadTextFile, el } from "../dom.js";
 import { normalizeAsciiDigits, localizeDigits, t } from "../i18n.js";
 import { escapeCsvRow } from "../storage-core.js";
-import { onThemeChange } from "../theme.js";
 
 const MAX_FUNCTIONS = 6;
 const SETTLE_RESAMPLE_MS = 120;
@@ -423,8 +422,9 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, instrumentSe
   function renderCanvas() {
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const cssW = Math.max(240, Math.round(rect.width || 680));
-    const cssH = Math.max(200, Math.round(rect.height || 360));
+    if (rect.width < 1 || rect.height < 1) return;
+    const cssW = Math.max(240, Math.round(rect.width));
+    const cssH = Math.max(200, Math.round(rect.height));
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const targetW = Math.round(cssW * dpr);
     const targetH = Math.round(cssH * dpr);
@@ -1642,31 +1642,29 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, instrumentSe
     });
   }
 
-  window.addEventListener("resize", () => {
-    if (canvas && canvas.getBoundingClientRect().width > 0) {
+  let pendingCanvasFrame = 0;
+  function scheduleCanvasFrame() {
+    if (pendingCanvasFrame) return;
+    pendingCanvasFrame = requestAnimationFrame(() => {
+      pendingCanvasFrame = 0;
       renderCanvas();
-    }
-  });
-
-  if (canvas && typeof ResizeObserver === "function") {
-    const ro = new ResizeObserver(() => {
-      if (canvas.getBoundingClientRect().width > 0) {
-        renderCanvas();
-      }
     });
+  }
+  let displayRatio = window.devicePixelRatio;
+  window.addEventListener("resize", () => {
+    if (typeof ResizeObserver === "function" && displayRatio === window.devicePixelRatio) return;
+    displayRatio = window.devicePixelRatio;
+    scheduleCanvasFrame();
+  });
+  if (canvas && typeof ResizeObserver === "function") {
+    const ro = new ResizeObserver(scheduleCanvasFrame);
     ro.observe(canvas);
   }
 
   if (typeof MutationObserver === "function") {
-    const mo = new MutationObserver(() => {
-      renderCanvas();
-    });
+    const mo = new MutationObserver(scheduleCanvasFrame);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-contrast", "data-theme"] });
   }
-
-  onThemeChange(() => {
-    renderCanvas();
-  });
 
   // Initial setup
   renderPresets();

@@ -1342,6 +1342,31 @@ body.is-mini-mode .calc-grid {
     justify-content: flex-start;
   }
 
+  .desktop-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline-end: 0.78rem;
+    padding-block-end: 0.4rem;
+  }
+
+  .desktop-toolbar .header-actions {
+    flex-wrap: wrap;
+    gap: 0.2rem;
+  }
+
+  .desktop-toolbar .tool-tab {
+    min-block-size: 44px;
+    padding-inline: 0.28rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .desktop-toolbar .utility-btn {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    padding-inline: 0.38rem;
+  }
+
   .tool-tabs, .desktop-toolbar > .tool-tabs, .header-controls > .tool-tabs {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

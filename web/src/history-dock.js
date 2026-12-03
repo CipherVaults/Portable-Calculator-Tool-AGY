@@ -287,7 +287,7 @@ export function initHistoryDock({
         type: "button",
         className: "mem-slot-btn",
         text: t("std.slotRecall"),
-        attrs: { "aria-label": "Recall memory slot " + (idx + 1) },
+        attrs: { "aria-label": t("std.recallSlot", { n: idx + 1 }) },
       });
       recallBtn.addEventListener("click", () => onMemoryAction?.("mr", idx));
 
@@ -295,7 +295,7 @@ export function initHistoryDock({
         type: "button",
         className: "mem-slot-btn",
         text: t("std.slotAdd"),
-        attrs: { "aria-label": "Add to memory slot " + (idx + 1) },
+        attrs: { "aria-label": t("std.addSlot", { n: idx + 1 }) },
       });
       plusBtn.addEventListener("click", () => onMemoryAction?.("m_plus", idx));
 
@@ -303,7 +303,7 @@ export function initHistoryDock({
         type: "button",
         className: "mem-slot-btn",
         text: t("std.slotSub"),
-        attrs: { "aria-label": "Subtract from memory slot " + (idx + 1) },
+        attrs: { "aria-label": t("std.subtractSlot", { n: idx + 1 }) },
       });
       minusBtn.addEventListener("click", () => onMemoryAction?.("m_minus", idx));
 
@@ -311,7 +311,7 @@ export function initHistoryDock({
         type: "button",
         className: "mem-slot-btn",
         text: t("std.slotClear"),
-        attrs: { "aria-label": "Clear memory slot " + (idx + 1) },
+        attrs: { "aria-label": t("std.clearSlot", { n: idx + 1 }) },
       });
       clearBtn.addEventListener("click", () => onMemoryAction?.("mc", idx));
 
@@ -377,15 +377,12 @@ export function initHistoryDock({
     syncDockState();
   });
 
-  let lastMiniWide = isMiniMode ? window.innerWidth >= 540 : false;
+  let lastNarrow = isNarrowViewport();
   window.addEventListener("resize", () => {
-    if (isMiniMode) {
-      const nextMiniWide = window.innerWidth >= 540;
-      if (nextMiniWide !== lastMiniWide) {
-        lastMiniWide = nextMiniWide;
-        userOverride = null;
-      }
-    }
+    const narrow = isNarrowViewport();
+    if (narrow === lastNarrow) return;
+    lastNarrow = narrow;
+    if (isMiniMode) userOverride = null;
     syncDockState();
   });
 

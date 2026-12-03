@@ -18,7 +18,7 @@ import {
   setFieldError,
   toggleInputSign,
 } from "../dom.js";
-import { t } from "../i18n.js";
+import { localizeDigits, t } from "../i18n.js";
 
 function parseNum(raw) {
   const s = String(raw ?? "").trim();
@@ -46,6 +46,22 @@ function validateNumericFields(pairs) {
   return !hasNaN;
 }
 
+const PERCENT_DOMAIN_FIELDS = {
+  originalValue: "percent.change.orig", total: "percent.percent.total", percent: "percent.base.percent",
+  cost: "percent.markup.cost", sellingPrice: "percent.markup.selling", bill: "percent.tip.bill", tipPercent: "percent.tip.percent",
+};
+
+function percentErrorMessage(error) {
+  if (error?.code === "result_out_of_range") return t("pct.outOfRange");
+  if (error?.code === "domain_error") {
+    if (error.field === "people") return t("pct.invalidPeople");
+    if (error.field === "ratePercent") return t("pct.invalidTaxRate");
+    const label = PERCENT_DOMAIN_FIELDS[error.field];
+    if (label) return t(error.field === "bill" || error.field === "tipPercent" ? "pct.nonnegative" : "pct.nonzero", { field: t(label) });
+  }
+  return error?.code === "invalid_number" || !error?.message ? t("error.invalidNumber") : error.message;
+}
+
 export function initPercentTool({
   recordHistory,
   scheduleAutoSave,
@@ -53,6 +69,8 @@ export function initPercentTool({
   handoffToStandard,
   handoffToScientific,
 }) {
+  // Handoffs use the engine's number independently of translated labels and digits.
+  const handoffValues = {};
   const copyTexts = {
     change: "",
     percent: "",
@@ -83,6 +101,13 @@ export function initPercentTool({
     });
   });
 
+  function paintBreakdown(result, liveResult, fields) {
+    const rows = fields.map(([label, value]) => t(label) + ": " + localizeDigits(value));
+    renderInlineResult(result, rows[0], [rows.slice(1).join(" · ")]);
+    renderSingleLiveResult(liveResult, rows.join(" · "));
+    return rows.join("\n");
+  }
+
   function bindSwap(btnId, aId, bId, runFn) {
     byId(btnId).addEventListener("click", () => {
       const a = byId(aId);
@@ -108,13 +133,13 @@ export function initPercentTool({
   const changeRatioOrigLabel = byId("changeRatioOrigLabel");
   const changeDeltaChip = byId("changeDeltaChip");
 
-  function updateChangeRatioBar(origVal, newVal, labelText) {
+  function updateChangeRatioBar(origVal, newVal, pct) {
     if (!changeRatioBar) return;
     if (!Number.isFinite(origVal) || !Number.isFinite(newVal) || origVal === 0) {
       changeRatioBar.dataset.ratioStep = "0";
       changeRatioBar.dataset.ratioDir = "neutral";
       if (changeRatioLabel) changeRatioLabel.textContent = "—";
-      if (changeRatioOrigLabel) changeRatioOrigLabel.textContent = "ORIGINAL";
+      if (changeRatioOrigLabel) changeRatioOrigLabel.textContent = "—";
       if (changeDeltaChip) {
         changeDeltaChip.textContent = "";
         changeDeltaChip.classList.add("hidden");
@@ -123,12 +148,11 @@ export function initPercentTool({
       return;
     }
     const diff = Number((newVal - origVal).toFixed(6));
-    const pct = ((newVal - origVal) / Math.abs(origVal)) * 100;
     const step = Math.max(1, Math.min(10, Math.round(Math.abs(pct) / 10)));
     changeRatioBar.dataset.ratioStep = pct === 0 ? "0" : String(step);
     changeRatioBar.dataset.ratioDir = pct > 0 ? "pos" : pct < 0 ? "neg" : "neutral";
-    if (changeRatioOrigLabel) changeRatioOrigLabel.textContent = "ORIGINAL (" + origVal + ")";
-    if (changeRatioLabel) changeRatioLabel.textContent = "NEW (" + newVal + ") · " + (labelText || "—");
+    if (changeRatioOrigLabel) changeRatioOrigLabel.textContent = localizeDigits(String(origVal));
+    if (changeRatioLabel) changeRatioLabel.textContent = localizeDigits(String(newVal));
     if (changeDeltaChip) {
       const sign = diff > 0 ? "+" : "";
       changeDeltaChip.textContent = (diff > 0 ? "▲ " : diff < 0 ? "▼ " : "• ") + sign + diff;
@@ -138,20 +162,20 @@ export function initPercentTool({
     }
   }
 
-  async function runChange(record = false) {
+  async function runChange(record = false, save = true) {
     const a = parseNum(changeOrig.value);
     const b = parseNum(changeNew.value);
     const exprLine =
       "((" +
-      fmtIn(changeNew.value, "new") +
+      fmtIn(changeNew.value, t("percent.change.new")) +
       " − " +
-      fmtIn(changeOrig.value, "original") +
+      fmtIn(changeOrig.value, t("percent.change.orig")) +
       ") / " +
-      fmtIn(changeOrig.value, "original") +
+      fmtIn(changeOrig.value, t("percent.change.orig")) +
       ") × 100";
     if (!validateNumericFields([[changeOrig, a], [changeNew, b]])) {
       renderErrorResult(changeResult, t("error.invalidNumber"));
-      updateChangeRatioBar(NaN, NaN, "—");
+      updateChangeRatioBar(NaN, NaN, 0);
       renderSingleLiveResult(changeLiveResult, "—");
       copyTexts.change = "";
       stepTexts.change = "";
@@ -160,7 +184,7 @@ export function initPercentTool({
     }
     if (a === null || b === null) {
       renderInlineResult(changeResult, null);
-      updateChangeRatioBar(NaN, NaN, "—");
+      updateChangeRatioBar(NaN, NaN, 0);
       renderTraceList(
         changeTrace,
         [a === null && b === null ? t("percent.change.hint") : exprLine],
@@ -174,10 +198,11 @@ export function initPercentTool({
     }
     const resp = await engineCall("percent.change", { originalValue: a, newValue: b });
     if (resp.ok !== "true") {
-      const msg = resp.error?.message || "Invalid input.";
+      const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "newValue" ? changeNew : changeOrig;
       setFieldError(targetInp, msg);
       renderErrorResult(changeResult, msg);
+      updateChangeRatioBar(NaN, NaN, 0);
       renderTraceList(changeTrace, [exprLine]);
       renderSingleLiveResult(changeLiveResult, "—");
       copyTexts.change = "";
@@ -186,26 +211,29 @@ export function initPercentTool({
       return;
     }
     const r = resp.result;
-    renderInlineResult(changeResult, r.label);
-    updateChangeRatioBar(a, b, r.label);
+    const key = r.value > 0 ? "percent.change.increase" : r.value < 0 ? "percent.change.decrease" : "percent.change.unchanged";
+    const localized = text => t(key, { value: localizeDigits(text.split("%", 1)[0]) });
+    renderInlineResult(changeResult, localized(r.label));
+    updateChangeRatioBar(a, b, r.value);
     renderTraceList(changeTrace, [exprLine]);
-    renderSingleLiveResult(changeLiveResult, r.liveResult);
-    copyTexts.change = r.label;
-    stepTexts.change = exprLine + "\n-> " + r.liveResult;
+    renderSingleLiveResult(changeLiveResult, localized(r.liveResult));
+    copyTexts.change = localized(r.label);
+    handoffValues.change = String(r.value);
+    stepTexts.change = exprLine + "\n→ " + localized(r.liveResult);
     if (copyStepsChangeBtn) copyStepsChangeBtn.disabled = false;
 
     const payload = {
       tool: "percent",
       calculator: "change",
       expression: a + " → " + b,
-      result: r.label,
-      ref: { traceLines: [exprLine, "→ " + r.liveResult] },
+      result: localized(r.label),
+      ref: { traceLines: [exprLine, "→ " + localized(r.liveResult)] },
       inputs: { originalValue: changeOrig.value.trim(), newValue: changeNew.value.trim() },
     };
     if (record) {
       cancelAutoSave("percent:change");
       await recordHistory({ ...payload, savedBy: "manual" });
-    } else {
+    } else if (save) {
       scheduleAutoSave("percent:change", payload);
     }
   }
@@ -242,7 +270,7 @@ export function initPercentTool({
   const percentLiveResult = byId("percentLiveResult");
   const copyStepsPercentBtn = byId("copyStepsPercentBtn");
 
-  async function runPercent(record = false) {
+  async function runPercent(record = false, save = true) {
     const x = parseNum(isWhatX.value);
     const y = parseNum(isWhatY.value);
     const exprLine = "(" + fmtIn(isWhatX.value, "X") + " / " + fmtIn(isWhatY.value, "Y") + ") × 100";
@@ -269,7 +297,7 @@ export function initPercentTool({
     }
     const resp = await engineCall("percent.percent", { part: x, total: y });
     if (resp.ok !== "true") {
-      const msg = resp.error?.message || "Invalid input.";
+      const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "part" ? isWhatX : isWhatY;
       setFieldError(targetInp, msg);
       renderErrorResult(percentResult, msg);
@@ -296,7 +324,7 @@ export function initPercentTool({
     const payload = {
       tool: "percent",
       calculator: "percent",
-      expression: x + " of " + y,
+      expression: x + " ÷ " + y + " × 100",
       result: label,
       ref: { traceLines: [exprLine, "→ " + label] },
       inputs: { part: isWhatX.value.trim(), total: isWhatY.value.trim() },
@@ -304,7 +332,7 @@ export function initPercentTool({
     if (record) {
       cancelAutoSave("percent:percent");
       await recordHistory({ ...payload, savedBy: "manual" });
-    } else {
+    } else if (save) {
       scheduleAutoSave("percent:percent", payload);
     }
   }
@@ -341,7 +369,7 @@ export function initPercentTool({
   const whatLiveResult = byId("whatLiveResult");
   const copyStepsWhatBtn = byId("copyStepsWhatBtn");
 
-  async function runWhat(record = false) {
+  async function runWhat(record = false, save = true) {
     const p = parseNum(whatX.value);
     const n = parseNum(whatY.value);
     const exprLine = "(" + fmtIn(whatX.value, "X") + " / 100) × " + fmtIn(whatY.value, "Y");
@@ -368,7 +396,7 @@ export function initPercentTool({
     }
     const resp = await engineCall("percent.what", { percent: p, number: n });
     if (resp.ok !== "true") {
-      const msg = resp.error?.message || "Invalid input.";
+      const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "number" ? whatY : whatX;
       setFieldError(targetInp, msg);
       renderErrorResult(whatResult, msg);
@@ -387,7 +415,7 @@ export function initPercentTool({
     const payload = {
       tool: "percent",
       calculator: "what",
-      expression: p + "% of " + n,
+      expression: p + "% × " + n,
       result: r.label,
       ref: { traceLines: [exprLine, "→ " + r.liveResult] },
       inputs: { percent: whatX.value.trim(), number: whatY.value.trim() },
@@ -395,7 +423,7 @@ export function initPercentTool({
     if (record) {
       cancelAutoSave("percent:what");
       await recordHistory({ ...payload, savedBy: "manual" });
-    } else {
+    } else if (save) {
       scheduleAutoSave("percent:what", payload);
     }
   }
@@ -432,14 +460,14 @@ export function initPercentTool({
   const discountLiveResult = byId("discountLiveResult");
   const copyStepsDiscountBtn = byId("copyStepsDiscountBtn");
 
-  async function runDiscount(record = false) {
+  async function runDiscount(record = false, save = true) {
     const price = parseNum(discountPrice.value);
     const pct = parseNum(discountPercent.value);
-    const pTxt = fmtIn(discountPrice.value, "price");
-    const dTxt = fmtIn(discountPercent.value, "discount");
+    const pTxt = fmtIn(discountPrice.value, t("percent.discount.price"));
+    const dTxt = fmtIn(discountPercent.value, t("percent.discount.percent"));
     const lines = [
-      "final = " + pTxt + " × (1 − " + dTxt + " / 100)",
-      "saved = " + pTxt + " × (" + dTxt + " / 100)",
+      t("pct.final") + " = " + pTxt + " × (1 − " + dTxt + " / 100)",
+      t("pct.saved") + " = " + pTxt + " × (" + dTxt + " / 100)",
     ];
     if (!validateNumericFields([[discountPrice, price], [discountPercent, pct]])) {
       renderErrorResult(discountResult, t("error.invalidNumber"));
@@ -464,35 +492,37 @@ export function initPercentTool({
     }
     const resp = await engineCall("percent.discount", { price, discountPercent: pct });
     if (resp.ok !== "true") {
-      const msg = resp.error?.message || "Invalid input.";
+      const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "discountPercent" ? discountPercent : discountPrice;
       setFieldError(targetInp, msg);
       renderErrorResult(discountResult, msg);
       renderSingleLiveResult(discountLiveResult, "—");
+      copyTexts.discount = "";
+      stepTexts.discount = "";
       if (copyStepsDiscountBtn) copyStepsDiscountBtn.disabled = true;
       return;
     }
     const r = resp.result;
-    renderInlineResult(discountResult, "Final: " + r.finalText, ["Saved: " + r.savedText]);
+    const fields = [["pct.final", r.finalText], ["pct.saved", r.savedText]];
+    const summary = paintBreakdown(discountResult, discountLiveResult, fields);
     renderTraceList(discountTrace, lines);
-    const live = "Final: " + r.finalText + " · Saved: " + r.savedText;
-    renderSingleLiveResult(discountLiveResult, live);
-    copyTexts.discount = r.copyText;
-    stepTexts.discount = lines.join("\n") + "\n-> " + live;
+    copyTexts.discount = summary;
+    handoffValues.discount = r.finalText;
+    stepTexts.discount = lines.join("\n") + "\n→ " + summary;
     if (copyStepsDiscountBtn) copyStepsDiscountBtn.disabled = false;
 
     const payload = {
       tool: "percent",
       calculator: "discount",
       expression: price + " − " + pct + "%",
-      result: live,
-      ref: { traceLines: [...lines, "→ " + live] },
+      result: summary,
+      ref: { traceLines: [...lines, "→ " + summary] },
       inputs: { price: discountPrice.value.trim(), discountPercent: discountPercent.value.trim() },
     };
     if (record) {
       cancelAutoSave("percent:discount");
       await recordHistory({ ...payload, savedBy: "manual" });
-    } else {
+    } else if (save) {
       scheduleAutoSave("percent:discount", payload);
     }
   }
@@ -529,7 +559,7 @@ export function initPercentTool({
   const baseLiveResult = byId("baseLiveResult");
   const copyStepsBaseBtn = byId("copyStepsBaseBtn");
 
-  async function runBase(record = false) {
+  async function runBase(record = false, save = true) {
     const val = parseNum(baseX.value);
     const pct = parseNum(baseY.value);
     const exprLine = fmtIn(baseX.value, "X") + " / (" + fmtIn(baseY.value, "Y") + " / 100)";
@@ -556,7 +586,7 @@ export function initPercentTool({
     }
     const resp = await engineCall("percent.base", { value: val, percent: pct });
     if (resp.ok !== "true") {
-      const msg = resp.error?.message || "Invalid input.";
+      const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "value" ? baseX : baseY;
       setFieldError(targetInp, msg);
       renderErrorResult(baseResult, msg);
@@ -578,7 +608,7 @@ export function initPercentTool({
     const payload = {
       tool: "percent",
       calculator: "base",
-      expression: val + " is " + pct + "% of",
+      expression: val + " ÷ (" + pct + " / 100)",
       result: r.label,
       ref: { traceLines: [exprLine, "→ " + r.liveResult] },
       inputs: { value: baseX.value.trim(), percent: baseY.value.trim() },
@@ -586,7 +616,7 @@ export function initPercentTool({
     if (record) {
       cancelAutoSave("percent:base");
       await recordHistory({ ...payload, savedBy: "manual" });
-    } else {
+    } else if (save) {
       scheduleAutoSave("percent:base", payload);
     }
   }
@@ -623,15 +653,15 @@ export function initPercentTool({
   const markupLiveResult = byId("markupLiveResult");
   const copyStepsMarkupBtn = byId("copyStepsMarkupBtn");
 
-  async function runMarkup(record = false) {
+  async function runMarkup(record = false, save = true) {
     const cost = parseNum(markupCost.value);
     const price = parseNum(markupPrice.value);
-    const cTxt = fmtIn(markupCost.value, "cost");
-    const pTxt = fmtIn(markupPrice.value, "price");
+    const cTxt = fmtIn(markupCost.value, t("percent.markup.cost"));
+    const pTxt = fmtIn(markupPrice.value, t("percent.markup.selling"));
     const lines = [
-      "profit = " + pTxt + " − " + cTxt,
-      "markup = (profit / " + cTxt + ") × 100",
-      "margin = (profit / " + pTxt + ") × 100",
+      t("pct.profit") + " = " + pTxt + " − " + cTxt,
+      t("pct.markup") + " = (" + t("pct.profit") + " / " + cTxt + ") × 100",
+      t("pct.margin") + " = (" + t("pct.profit") + " / " + pTxt + ") × 100",
     ];
     if (!validateNumericFields([[markupCost, cost], [markupPrice, price]])) {
       renderErrorResult(markupResult, t("error.invalidNumber"));
@@ -656,7 +686,7 @@ export function initPercentTool({
     }
     const resp = await engineCall("percent.markup", { cost, sellingPrice: price });
     if (resp.ok !== "true") {
-      const msg = resp.error?.message || "Invalid input.";
+      const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "sellingPrice" ? markupPrice : markupCost;
       setFieldError(targetInp, msg);
       renderErrorResult(markupResult, msg);
@@ -668,27 +698,26 @@ export function initPercentTool({
       return;
     }
     const r = resp.result;
-    renderInlineResult(markupResult, "Profit: " + r.profitText, [
-      "Markup: " + r.markupText + " · Margin: " + r.marginText,
-    ]);
+    const fields = [["pct.profit", r.profitText], ["pct.markup", r.markupText], ["pct.margin", r.marginText]];
+    const summary = paintBreakdown(markupResult, markupLiveResult, fields);
     renderTraceList(markupTrace, lines);
-    renderSingleLiveResult(markupLiveResult, r.liveResult);
-    copyTexts.markup = r.copyText;
-    stepTexts.markup = lines.join("\n") + "\n-> " + r.liveResult;
+    copyTexts.markup = summary;
+    handoffValues.markup = r.profitText;
+    stepTexts.markup = lines.join("\n") + "\n→ " + summary;
     if (copyStepsMarkupBtn) copyStepsMarkupBtn.disabled = false;
 
     const payload = {
       tool: "percent",
       calculator: "markup",
-      expression: "cost " + cost + " / sell " + price,
-      result: r.liveResult,
-      ref: { traceLines: [...lines, "→ " + r.liveResult] },
+      expression: t("percent.markup.cost") + " " + cost + " · " + t("percent.markup.selling") + " " + price,
+      result: summary,
+      ref: { traceLines: [...lines, "→ " + summary] },
       inputs: { cost: markupCost.value.trim(), sellingPrice: markupPrice.value.trim() },
     };
     if (record) {
       cancelAutoSave("percent:markup");
       await recordHistory({ ...payload, savedBy: "manual" });
-    } else {
+    } else if (save) {
       scheduleAutoSave("percent:markup", payload);
     }
   }
@@ -740,15 +769,15 @@ export function initPercentTool({
   byId("taxModeAddBtn").addEventListener("click", () => setTaxMode("add"));
   byId("taxModeExtractBtn").addEventListener("click", () => setTaxMode("extract"));
 
-  async function runTax(record = false) {
+  async function runTax(record = false, save = true) {
     const amount = parseNum(taxAmount.value);
     const rate = parseNum(taxRate.value);
-    const aTxt = fmtIn(taxAmount.value, taxMode === "add" ? "net" : "gross");
-    const rTxt = fmtIn(taxRate.value, "rate");
+    const aTxt = fmtIn(taxAmount.value, t(taxMode === "add" ? "pct.net" : "pct.total"));
+    const rTxt = fmtIn(taxRate.value, t("percent.tax.rate"));
     const lines =
       taxMode === "add"
-        ? ["tax = " + aTxt + " × (" + rTxt + " / 100)", "total = " + aTxt + " + tax"]
-        : ["net = " + aTxt + " / (1 + " + rTxt + " / 100)", "tax = " + aTxt + " − net"];
+        ? [t("pct.tax") + " = " + aTxt + " × (" + rTxt + " / 100)", t("pct.total") + " = " + aTxt + " + " + t("pct.tax")]
+        : [t("pct.net") + " = " + aTxt + " / (1 + " + rTxt + " / 100)", t("pct.tax") + " = " + aTxt + " − " + t("pct.net")];
     if (!validateNumericFields([[taxAmount, amount], [taxRate, rate]])) {
       renderErrorResult(taxResult, t("error.invalidNumber"));
       renderSingleLiveResult(taxLiveResult, "—");
@@ -774,7 +803,7 @@ export function initPercentTool({
     }
     const resp = await engineCall("percent.tax", { amount, ratePercent: rate, mode: taxMode });
     if (resp.ok !== "true") {
-      const msg = resp.error?.message || "Invalid input.";
+      const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "amount" ? taxAmount : taxRate;
       setFieldError(targetInp, msg);
       renderErrorResult(taxResult, msg);
@@ -786,33 +815,28 @@ export function initPercentTool({
       return;
     }
     const r = resp.result;
-    if (taxMode === "add") {
-      renderInlineResult(taxResult, "Total: " + r.totalText, [
-        "Tax: " + r.taxText + " (Net: " + r.netText + ")",
-      ]);
-    } else {
-      renderInlineResult(taxResult, "Net: " + r.netText, [
-        "Tax: " + r.taxText + " (Total: " + r.totalText + ")",
-      ]);
-    }
+    const fields = taxMode === "add"
+      ? [["pct.total", r.totalText], ["pct.tax", r.taxText], ["pct.net", r.netText]]
+      : [["pct.net", r.netText], ["pct.tax", r.taxText], ["pct.total", r.totalText]];
+    const summary = paintBreakdown(taxResult, taxLiveResult, fields);
     renderTraceList(taxTrace, lines);
-    renderSingleLiveResult(taxLiveResult, r.liveResult);
-    copyTexts.tax = r.copyText;
-    stepTexts.tax = lines.join("\n") + "\n-> " + r.liveResult;
+    copyTexts.tax = summary;
+    handoffValues.tax = taxMode === "add" ? r.totalText : r.netText;
+    stepTexts.tax = lines.join("\n") + "\n→ " + summary;
     if (copyStepsTaxBtn) copyStepsTaxBtn.disabled = false;
 
     const payload = {
       tool: "percent",
       calculator: "tax",
-      expression: (taxMode === "add" ? "+tax " : "extract ") + amount + " @ " + rate + "%",
-      result: r.liveResult,
-      ref: { traceLines: [...lines, "→ " + r.liveResult] },
+      expression: t(taxMode === "add" ? "percent.tax.modeAdd" : "percent.tax.modeExtract") + " " + amount + " @ " + rate + "%",
+      result: summary,
+      ref: { traceLines: [...lines, "→ " + summary] },
       inputs: { amount: taxAmount.value.trim(), ratePercent: taxRate.value.trim(), mode: taxMode },
     };
     if (record) {
       cancelAutoSave("percent:tax");
       await recordHistory({ ...payload, savedBy: "manual" });
-    } else {
+    } else if (save) {
       scheduleAutoSave("percent:tax", payload);
     }
   }
@@ -850,17 +874,17 @@ export function initPercentTool({
   const tipLiveResult = byId("tipLiveResult");
   const copyStepsTipBtn = byId("copyStepsTipBtn");
 
-  async function runTip(record = false) {
+  async function runTip(record = false, save = true) {
     const bill = parseNum(tipBill.value);
     const pct = parseNum(tipPercent.value);
     const people = parseNum(tipPeople.value);
-    const bTxt = fmtIn(tipBill.value, "bill");
-    const tTxt = fmtIn(tipPercent.value, "tip");
-    const pTxt = fmtIn(tipPeople.value, "people");
+    const bTxt = fmtIn(tipBill.value, t("percent.tip.bill"));
+    const tTxt = fmtIn(tipPercent.value, t("pct.tip"));
+    const pTxt = fmtIn(tipPeople.value, t("percent.tip.people"));
     const lines = [
-      "tip = " + bTxt + " × (" + tTxt + " / 100)",
-      "total = " + bTxt + " + tip",
-      "each (÷" + pTxt + ") = total / " + pTxt,
+      t("pct.tip") + " = " + bTxt + " × (" + tTxt + " / 100)",
+      t("pct.total") + " = " + bTxt + " + " + t("pct.tip"),
+      t("pct.each") + " = " + t("pct.total") + " / " + pTxt,
     ];
     if (!validateNumericFields([[tipBill, bill], [tipPercent, pct], [tipPeople, people]])) {
       renderErrorResult(tipResult, t("error.invalidNumber"));
@@ -885,7 +909,7 @@ export function initPercentTool({
     }
     const resp = await engineCall("percent.tip", { bill, tipPercent: pct, people });
     if (resp.ok !== "true") {
-      const msg = resp.error?.message || "Invalid input.";
+      const msg = percentErrorMessage(resp.error);
       const field = resp.error?.field;
       const targetInp = field === "bill" ? tipBill : field === "tipPercent" ? tipPercent : tipPeople;
       setFieldError(targetInp, msg);
@@ -898,21 +922,20 @@ export function initPercentTool({
       return;
     }
     const r = resp.result;
-    renderInlineResult(tipResult, "Each: " + r.perPersonText, [
-      "Total: " + r.totalText + " · Tip: " + r.tipText,
-    ]);
+    const fields = [["pct.each", r.perPersonText], ["pct.total", r.totalText], ["pct.tip", r.tipText]];
+    const summary = paintBreakdown(tipResult, tipLiveResult, fields);
     renderTraceList(tipTrace, lines);
-    renderSingleLiveResult(tipLiveResult, r.liveResult);
-    copyTexts.tip = r.copyText;
-    stepTexts.tip = lines.join("\n") + "\n-> " + r.liveResult;
+    copyTexts.tip = summary;
+    handoffValues.tip = r.perPersonText;
+    stepTexts.tip = lines.join("\n") + "\n→ " + summary;
     if (copyStepsTipBtn) copyStepsTipBtn.disabled = false;
 
     const payload = {
       tool: "percent",
       calculator: "tip",
-      expression: "bill " + bill + " + " + pct + "% ÷ " + people,
-      result: r.liveResult,
-      ref: { traceLines: [...lines, "→ " + r.liveResult] },
+      expression: "(" + bill + " × (1 + " + pct + "%)) ÷ " + people,
+      result: summary,
+      ref: { traceLines: [...lines, "→ " + summary] },
       inputs: {
         bill: tipBill.value.trim(),
         tipPercent: tipPercent.value.trim(),
@@ -922,7 +945,7 @@ export function initPercentTool({
     if (record) {
       cancelAutoSave("percent:tip");
       await recordHistory({ ...payload, savedBy: "manual" });
-    } else {
+    } else if (save) {
       scheduleAutoSave("percent:tip", payload);
     }
   }
@@ -1040,11 +1063,10 @@ export function initPercentTool({
   document.querySelectorAll("#tool-percent [data-pct-handoff]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const src = btn.dataset.pctSource;
-      const raw = copyTexts[src] || "";
-      const numMatch = String(raw).match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/i);
-      if (!numMatch) return;
-      if (btn.dataset.pctHandoff === "standard") handoffToStandard?.(numMatch[0]);
-      else if (btn.dataset.pctHandoff === "scientific") handoffToScientific?.(numMatch[0]);
+      if (!copyTexts[src]) return;
+      const value = handoffValues[src] || copyTexts[src].replace(/%$/, "");
+      if (btn.dataset.pctHandoff === "standard") handoffToStandard?.(value);
+      else if (btn.dataset.pctHandoff === "scientific") handoffToScientific?.(value);
     });
   });
 
@@ -1119,6 +1141,12 @@ export function initPercentTool({
 
   return {
     setActiveMode,
+    onLocaleChanged() {
+      taxAmountLabel.textContent = t(taxMode === "add" ? "percent.tax.amountAdd" : "percent.tax.amountExtract");
+      for (const run of [runChange, runPercent, runWhat, runDiscount, runBase, runMarkup, runTax, runTip]) {
+        run(false, false);
+      }
+    },
     clearAll,
     restoreEntry,
     acceptHandoffValue,

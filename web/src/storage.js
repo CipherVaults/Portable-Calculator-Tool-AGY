@@ -8,6 +8,7 @@
  */
 
 import { engineCall, historySnapshot } from "./engine.js";
+import { t } from "./i18n.js";
 import {
   CURRENT_SCHEMA_VERSION,
   MAX_HISTORY_UNPROTECTED,
@@ -1027,23 +1028,13 @@ export function extractCalendarSpec(settings) {
 
 export function formatCalendarSummary(settings) {
   const spec = extractCalendarSpec(settings);
-  const names = { 1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat", 7: "Sun" };
+  const names = t("cal.shortWeekdays").split("|");
   const sorted = [...spec.weekend].sort((a, b) => a - b);
-  let weekendText = "no weekend";
-  if (sorted.join(",") === "6,7") weekendText = "Sat/Sun";
-  else if (sorted.join(",") === "5,6") weekendText = "Fri/Sat";
-  else if (sorted.join(",") === "5") weekendText = "Fri only";
-  else if (sorted.length > 0) weekendText = sorted.map((d) => names[d] || "").join("/");
-
-  const presetLabels = {
-    none: "no holidays",
-    us: "US holidays",
-    uk: "UK holidays",
-    eg: "Egypt holidays",
-  };
-  let holText = presetLabels[spec.preset] || "no holidays";
+  const weekendText = sorted.map(day => names[day - 1]).join("/");
+  const presetKeys = { us: "modal.settings.presetUs", uk: "modal.settings.presetUk", eg: "modal.settings.presetEg" };
+  let holText = t(presetKeys[spec.preset] || "cal.noHolidays");
   if (spec.customHolidays.length > 0) {
-    holText += " + " + spec.customHolidays.length + " custom";
+    holText += " + " + t("cal.customCount", { n: spec.customHolidays.length });
   }
   return weekendText + " · " + holText;
 }

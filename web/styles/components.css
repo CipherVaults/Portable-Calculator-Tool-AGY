@@ -641,6 +641,8 @@
 }
 
 .history-item {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 7rem;
   display: flex;
   flex-direction: column;
   align-items: stretch;

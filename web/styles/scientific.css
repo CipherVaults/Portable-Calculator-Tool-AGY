@@ -264,7 +264,7 @@
 }
 
 /* ========================================================================= */
-/* One unit is one pixel of the registered 368 by 786 frontal projection. */
+/* Keep the 368-unit key map inside the measured 88 by 187.5 mm enclosure. */
 @property --sci-u {
   syntax: "<length>";
   inherits: true;
@@ -280,7 +280,7 @@
 }
 .sci-workbench-layout {
   display: grid;
-  grid-template-columns: minmax(0, min(43%, calc((100dvh - 80px) * 368 / 786))) 10px minmax(0, 1fr);
+  grid-template-columns: minmax(0, min(43%, calc((100dvh - 80px) * 88 / 187.5))) 10px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   gap: .45rem;
   flex: 1 1 auto;
@@ -295,12 +295,14 @@
   min-inline-size: 0;
 }
 #card-scientific {
-  --sci-u: min(calc(100cqi / 368), calc(100cqb / 786));
+  --sci-u: min(calc(100cqi / 368), calc(100cqb * 88 / 187.5 / 368));
   position: relative;
   isolation: isolate;
   box-sizing: border-box;
   inline-size: calc(368 * var(--sci-u));
-  block-size: calc(786 * var(--sci-u));
+  block-size: auto;
+  aspect-ratio: 88 / 187.5;
+  align-self: center;
   margin: 0;
   padding: 0;
   border: 0;
@@ -513,11 +515,8 @@
   color: var(--face-silk);
 }
 .instrument-key:is([data-key-id="shift"], [data-key-id="alpha"]) .instrument-legend { color: var(--face-teal-ink); }
-:root[data-sci-finish="daylight"] .instrument-key[data-key-id="settings"] .instrument-legend {
-  translate: 0 3px;
-}
-:root[data-sci-finish="daylight"] .instrument-key[data-key-id="on"] .instrument-cap {
-  inset-block-start: calc(50% + (var(--dy, 0) - 3) * var(--sci-u));
+.instrument-key[data-key-id="settings"] .instrument-legend {
+  translate: 0 calc(2 * var(--sci-u));
 }
 .instrument-key[data-key-id="ac"] .instrument-secondary {
   padding-inline: calc(2.2 * var(--sci-u));
@@ -545,6 +544,7 @@ body.is-mini-mode .sci-workbench-layout {
 }
 body.is-mini-mode #tool-scientific { block-size: 100%; }
 body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-workbench) { display: none; }
+:root[data-active-tool="scientific"] body.is-mini-mode .app { border: 0; box-shadow: none; }
 :root[data-active-tool="scientific"] body.is-mini-mode #mainWorkspace { padding: 0; }
 :root[data-active-tool="scientific"] body.is-mini-mode .mini-header-bar {
   block-size: 36px;
@@ -587,7 +587,7 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
     box-shadow: none;
   }
   body:not(.is-mini-mode) .instrument-slot {
-    block-size: max(calc(min(100vw, 360px) * 786 / 368), calc(100dvh - 44px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    block-size: max(calc(min(100vw, 360px) * 187.5 / 88), calc(100dvh - 44px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
   }
 }
 @media (min-width: 961px) {
@@ -632,6 +632,7 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
 }
 .instrument-enlarged #card-scientific {
   --sci-u: 1.2px;
+  aspect-ratio: auto;
   display: flex;
   flex-direction: column;
   gap: .55rem;

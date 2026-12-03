@@ -5,7 +5,23 @@
 
 import { engineCall } from "../engine.js";
 import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList } from "../dom.js";
-import { t } from "../i18n.js";
+import { calcErrorMessage, getCurrentLocale, localizeWordWidth, t } from "../i18n.js";
+
+function programmerStep({ text }) {
+  if (getCurrentLocale() === "en") return text;
+  if (text === "RSH mode → Arithmetic (sign-extending)") return t("prog.arithShift");
+  if (text === "RSH mode → Logical (zero-fill)") return t("prog.logicShift");
+  const bit = /^Toggle bit (\d+) \(mask (0x[0-9A-F]+)\) in (.+)$/.exec(text);
+  if (bit) return localizeWordWidth(bit[3]) + " · " + t("prog.toggleBit", { n: bit[1] }) + " · " + t("prog.mask") + " " + bit[2];
+  const set = /^Set (\S+) \((\w+)\) in (.+)$/.exec(text);
+  if (set) return localizeWordWidth(set[3]) + " · " + set[2] + " ← " + set[1];
+  return localizeWordWidth(text)
+    .replace(/^Word width → /, t("prog.width") + " → ")
+    .replace(/\bmask (?=0x)/, t("prog.mask") + " ")
+    .replace("(unsigned ", "(" + t("prog.unsignedPrefix") + " ")
+    .replace(/^Carry flag toggled → /, t("prog.carry") + " → ")
+    .replace(/^Carry flag: /, t("prog.carry") + " · ");
+}
 
 const WIDTH_BITS = {
   qword: 64,
@@ -163,7 +179,7 @@ export function initProgrammerTool({
           text: "0",
           dataset: { bitIndex: String(bitIdx) },
           attrs: {
-            "aria-label": "Toggle bit " + bitIdx,
+            "aria-label": t("prog.toggleBit", { n: bitIdx }),
             "aria-pressed": "false",
           },
         });
@@ -200,14 +216,14 @@ export function initProgrammerTool({
 
     if (exprLineEl) exprLineEl.textContent = state.expression || "\u00A0";
     if (displayEl) {
-      const shown = state.display || "0";
+      const shown = state.error ? t("calc.error") : state.display || "0";
       displayEl.textContent = shown;
       displayEl.classList.toggle("is-error", Boolean(state.error));
       renderDisplaySizeClass(shown);
     }
     if (errorEl) {
       if (state.error) {
-        errorEl.textContent = state.error.message || state.error.code || "Error";
+        errorEl.textContent = calcErrorMessage(state.error);
         errorEl.classList.remove("hidden");
       } else {
         errorEl.textContent = "";
@@ -303,19 +319,17 @@ export function initProgrammerTool({
       bitSummaryEl.textContent =
         String(state.width || "qword").toUpperCase() +
         " · " +
-        widthBits +
-        " bits · 0x" +
+        t("prog.bitCount", { n: widthBits }) +
+        " · 0x" +
         r.hexRaw;
     }
 
     // LIVE FORMULA trace
     const steps = Array.isArray(state.steps) ? state.steps : [];
     if (steps.length > 0) {
-      renderTraceList(
-        traceEl,
-        steps.map((s) => s.text)
-      );
-      stepText = steps.map((s) => s.text).join("\n");
+      const lines = steps.map(programmerStep);
+      renderTraceList(traceEl, lines);
+      stepText = lines.join("\n");
       if (copyStepsBtn) copyStepsBtn.disabled = false;
     } else {
       renderTraceList(traceEl, [t("prog.hint")], true);
@@ -338,7 +352,7 @@ export function initProgrammerTool({
       const resp = await engineCall("prog.press", { state, key: keyPayload });
       if (resp.ok !== "true") {
         if (errorEl) {
-          errorEl.textContent = resp.error?.message || "Programmer error.";
+          errorEl.textContent = calcErrorMessage(resp.error);
           errorEl.classList.remove("hidden");
         }
         return;
@@ -350,7 +364,7 @@ export function initProgrammerTool({
         const r = state.readouts;
         const traceLines =
           Array.isArray(state.steps) && state.steps.length > 0
-            ? state.steps.map((s) => s.text)
+            ? state.steps.map(programmerStep)
             : [state.expression + " " + state.display];
         await recordHistory({
           tool: "programmer",
@@ -383,7 +397,7 @@ export function initProgrammerTool({
       const resp = await engineCall("prog.toggle_bit", { state, index });
       if (resp.ok !== "true") {
         if (errorEl) {
-          errorEl.textContent = resp.error?.message || "Bit index out of range.";
+          errorEl.textContent = calcErrorMessage(resp.error);
           errorEl.classList.remove("hidden");
         }
         return;
@@ -515,6 +529,12 @@ export function initProgrammerTool({
   return {
     pressKey,
     toggleBit,
+    onLocaleChanged() {
+      for (const bit of bitGridEl.querySelectorAll("[data-bit-index]")) {
+        bit.setAttribute("aria-label", t("prog.toggleBit", { n: Number(bit.dataset.bitIndex) }));
+      }
+      render();
+    },
     clearAll: () => pressKey("clear"),
     restoreEntry: async (entry) => {
       const inp = entry?.inputs || {};

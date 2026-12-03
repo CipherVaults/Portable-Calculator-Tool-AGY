@@ -360,12 +360,17 @@ export function createInstrumentGraph({
     onChange(next);
     render();
   }
+  let pendingPaint = 0;
   function repaint() {
-    for (const host of [lcd, companion]) {
-      if (!host) continue;
-      for (const c of host.querySelectorAll("canvas[data-instrument-graph]"))
-        igPaint(c, getDoc(), host === lcd);
-    }
+    if (pendingPaint) return;
+    pendingPaint = requestAnimationFrame(() => {
+      pendingPaint = 0;
+      for (const host of [lcd, companion]) {
+        if (!host) continue;
+        for (const c of host.querySelectorAll("canvas[data-instrument-graph]"))
+          igPaint(c, getDoc(), host === lcd);
+      }
+    });
   }
   function canvasView(host, compact) {
     const wrap = igElement("div", "ig-plot"),
@@ -901,7 +906,21 @@ export function createInstrumentGraph({
     refresh();
     return true;
   }
-  if (typeof ResizeObserver === "function") observer = new ResizeObserver(repaint);
+  if (typeof ResizeObserver === "function") {
+    observer = new ResizeObserver(entries => {
+      const ratio = window.devicePixelRatio || 1;
+      if (entries.some(({ target, contentRect: box }) =>
+        box.width > 0 && box.height > 0 &&
+        (target.width !== Math.round(box.width * ratio) || target.height !== Math.round(box.height * ratio))
+      )) repaint();
+    });
+  }
+  let displayRatio = window.devicePixelRatio;
+  window.addEventListener("resize", () => {
+    if (observer && displayRatio === window.devicePixelRatio) return;
+    displayRatio = window.devicePixelRatio;
+    repaint();
+  });
   const themes = new MutationObserver(repaint);
   themes.observe(document.documentElement, {
     attributes: true,

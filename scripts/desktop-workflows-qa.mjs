@@ -1,0 +1,173 @@
+// Run after the release build. The QA identifier and store isolate single-instance
+// forwarding from the owner's calculator and Windows Calculator-key registration.
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { cdpPages } from "./browser-boot.mjs";
+import { languageMenu } from "../Documentation/manual-source/examples.mjs";
+
+const exe = fileURLToPath(new URL("../target/release/portable-calculator-tool.exe", import.meta.url));
+const proof = resolve(process.argv[2] || "target/visual-qa/desktop-workflows");
+mkdirSync(proof, { recursive: true });
+const profile = mkdtempSync(join(tmpdir(), "pcalc-workflows-"));
+const socket = createServer();
+socket.listen(0, "127.0.0.1");
+await once(socket, "listening");
+const port = socket.address().port;
+await new Promise(resolve => socket.close(resolve));
+const env = { ...process.env, WEBVIEW2_USER_DATA_FOLDER: profile,
+  WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=" + port + " --remote-debugging-address=127.0.0.1" };
+const start = performance.now();
+const app = spawn(exe, ["--visual-qa", "--view=standard"], { env, windowsHide: true, stdio: "ignore" });
+const exit = once(app, "exit");
+const browser = cdpPages("http://127.0.0.1:" + port);
+const pages = [];
+const ready = 'document.documentElement.dataset.engineReady === "true" && document.documentElement.dataset.engineMode === "tauri"';
+const saved = 'window.__TAURI__.core.invoke("store_load",{name:"settings"}).then(r=>JSON.parse(r.doc))';
+const receipt = { exeSha256: createHash("sha256").update(readFileSync(exe)).digest("hex"), scenes: [] };
+
+async function attach(match, calculator = true) {
+  const page = await browser.waitForPage(match, 30000);
+  pages.push(page);
+  if (calculator) await page.waitFor(ready);
+  return page;
+}
+
+async function click(page, selector) {
+  const node = "document.querySelector(" + JSON.stringify(selector) + ")";
+  await page.waitFor(node + "?.getClientRects().length > 0");
+  await page.evaluate(node + ".click()", true);
+}
+
+async function capture(page, name) {
+  await page.send("Page.bringToFront");
+  await page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))");
+  const data = await page.screenshotBase64();
+  assert(data.length > 4000, "Missing painted content for " + name);
+  writeFileSync(join(proof, name + ".png"), Buffer.from(data, "base64"));
+  assert.deepEqual(page.getErrors(), [], name);
+  const info = await page.evaluate("({width:innerWidth,height:innerHeight,dpr:devicePixelRatio,lang:document.documentElement.lang,theme:document.documentElement.dataset.theme,contrast:document.documentElement.dataset.contrast})");
+  receipt.scenes.push({ name, ...info });
+  console.log(name, JSON.stringify(info));
+}
+
+async function closeWindow(page) {
+  await page.evaluate('setTimeout(()=>window.__TAURI__.core.invoke("window_close"),40)');
+  for (let i = 0; i < 100; i++) {
+    if (!(await browser.findPages()).some(p => p.id === page.targetId)) return;
+    await delay(50);
+  }
+  throw Error("Native window did not close");
+}
+
+async function calculatorKey(slot, view) {
+  // The registered AppKey command line is "<exe> --mini". --visual-qa
+  // selects the isolated instance's namespace on both sides of this launch.
+  const secondary = spawn(exe, ["--visual-qa", "--mini"], { env, windowsHide: true, stdio: "ignore" });
+  const exited = once(secondary, "exit");
+  try {
+    const mini = await attach(t => new URL(t.url).searchParams.get("slot") === String(slot));
+    await mini.waitFor("document.documentElement.dataset.activeTool === " + JSON.stringify(view));
+    assert.equal((await Promise.race([exited, delay(3000, [-1])]))[0], 0);
+    return mini;
+  } finally {
+    if (secondary.exitCode === null) secondary.kill();
+  }
+}
+
+try {
+  const main = await attach(t => new URL(t.url).hostname === "tauri.localhost"
+    && !new URL(t.url).searchParams.has("mini"));
+  receipt.launchToObservedReadyMs = Math.round(performance.now() - start);
+  const basic = await calculatorKey(1, "standard");
+  await click(basic, "#miniHistoryBtn");
+  await basic.waitFor(saved + ".then(s=>s.miniBasicHistoryOpen===true)");
+  await capture(basic, "basic-mini-history");
+  await click(main, "#settingsBtn");
+  await click(main, '[data-settings-target="appearance"]');
+  await capture(main, "settings-terminal");
+  for (const theme of ["daylight", "retro"]) {
+    await click(main, '[data-theme-choice="' + theme + '"]');
+    await main.waitFor("document.documentElement.dataset.theme === " + JSON.stringify(theme));
+    await capture(main, "settings-" + theme);
+  }
+  await click(main, '[data-theme-choice="terminal"]');
+  await click(main, '[data-settings-target="workspace"]');
+  await click(main, '[data-mini-mode-choice="scientific"]');
+  await main.waitFor(saved + '.then(s=>s.miniDefaultMode==="scientific")');
+  await click(main, "#closeSettingsBtn");
+  const sci = await calculatorKey(2, "scientific");
+  await click(sci, '[data-key-id="home"]');
+  await sci.waitFor('document.querySelectorAll("#sciHomeGrid [data-app]").length === 12');
+  await capture(sci, "scientific-mini-home");
+  receipt.dualSlots = (await browser.findPages()).map(t => new URL(t.url).searchParams.get("slot")).filter(Boolean).sort();
+  assert.deepEqual(receipt.dualSlots, ["1", "2"]);
+  await capture(basic, "dual-basic");
+  await capture(sci, "dual-scientific");
+  await click(sci, '[data-app="calculate"]');
+  await click(sci, '[data-key-id="format"]');
+  await capture(sci, "scientific-mini-format");
+  await delay(500);
+  await sci.evaluate('window.__TAURI__.core.invoke("window_resize_mini",{mode:"scientific-drag",width:292,height:655})');
+  try {
+    await sci.waitFor(saved + ".then(s=>s.miniSciWidth===innerWidth && s.miniSciHeight===innerHeight)");
+  } catch (error) {
+    console.error("Settled native geometry", await sci.evaluate(saved + ".then(s=>({client:[innerWidth,innerHeight],saved:[s.miniSciWidth,s.miniSciHeight],dpi:devicePixelRatio}))"));
+    throw error;
+  }
+  const size = await sci.evaluate("[innerWidth,innerHeight]");
+  await closeWindow(sci);
+  const reopened = await calculatorKey(2, "scientific");
+  assert.deepEqual(await reopened.evaluate("[innerWidth,innerHeight]"), size);
+  receipt.restoredScientificSize = size;
+  await closeWindow(reopened);
+  await closeWindow(basic);
+  await click(main, "#settingsBtn");
+  await click(main, '[data-settings-target="workspace"]');
+  await click(main, '[data-mini-mode-choice="standard"]');
+  await main.waitFor(saved + '.then(s=>s.miniDefaultMode==="standard")');
+  await click(main, "#closeSettingsBtn");
+  const resumed = await calculatorKey(1, "standard");
+  await resumed.waitFor('document.getElementById("miniHistoryBtn").getAttribute("aria-pressed")==="true"');
+  receipt.restoredBasic = await resumed.evaluate('({width:innerWidth,height:innerHeight,history:new URL(location.href).searchParams.get("hist")})');
+  assert.equal(receipt.restoredBasic.history, "1");
+  await closeWindow(resumed);
+  await click(main, "#manualTopBtn");
+  const manual = await attach(t => new URL(t.url).pathname === "/manual/index.html", false);
+  for (const [lang] of languageMenu) {
+    await click(manual, '.reader-live [data-lang="' + lang + '"]');
+    await manual.waitFor("document.documentElement.lang === " + JSON.stringify(lang));
+    assert.equal(await manual.evaluate('document.querySelectorAll(".reader-live article").length'), 10);
+    assert.equal(await manual.evaluate("document.documentElement.dir"), lang === "ar" ? "rtl" : "ltr");
+    await capture(manual, "manual-" + lang);
+  }
+  await closeWindow(manual);
+  // Closing the last window ends the CDP endpoint.
+  await main.evaluate('setTimeout(()=>window.__TAURI__.core.invoke("window_close"),40)');
+  assert.equal((await Promise.race([exit, delay(10000, [-1])]))[0], 0);
+  const query = "$p=$env:WEBVIEW2_USER_DATA_FOLDER; @(Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Where-Object {$_.CommandLine -and $_.CommandLine.Contains($p)}).Count";
+  for (let i = 0; i < 8; i++) {
+    const probe = spawnSync("powershell", ["-NoProfile", "-Command", query], { env, windowsHide:true, encoding:"utf8" });
+    assert.equal(probe.status, 0, probe.stderr);
+    assert.match(probe.stdout.trim(), /^\d+$/);
+    receipt.orphanProcesses = Number(probe.stdout.trim());
+    if (!receipt.orphanProcesses) break;
+    await delay(300);
+  }
+  assert.equal(receipt.orphanProcesses, 0);
+  writeFileSync(join(proof, "native-workflows.json"), JSON.stringify(receipt, null, 2));
+  if (dirname(realpathSync(profile)) === realpathSync(tmpdir()) && basename(profile).startsWith("pcalc-workflows-")) {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+  console.log("Native workflows passed. Calculator-key command forwarded, both Minis restored, twelve native Manual locales. ORPHAN_PROCESS_COUNT=0");
+} finally {
+  for (const p of pages) p.disconnect();
+  if (app.exitCode === null) app.kill();
+}

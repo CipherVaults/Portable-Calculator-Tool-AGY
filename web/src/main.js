@@ -9,7 +9,7 @@
 
 import { engineCall, historySnapshot, getEngineMeta, getEngineMode, initEngine } from "./engine.js";
 import { byId, copyToClipboard, downloadTextFile, el } from "./dom.js";
-import { fitScientificMini, focusWebMain, openWebMini, registerWebMini } from "./mini-windows.js";
+import { fitScientificMini, isFittedScientificMini, focusWebMain, openWebMini, registerWebMini } from "./mini-windows.js";
 import {
   LOCALE_META,
   applyI18nToDom,
@@ -353,6 +353,8 @@ async function boot() {
   await loadI18n(launch.lang || null, launch.digits || null, { persistLocal: false });
   applyI18nToDom(document);
   document.title = t("app.pageTitle");
+  const paintedLocale = document.documentElement.lang;
+  const paintedDigits = document.documentElement.dataset.digits;
 
   const isMiniMode = Boolean(launch.mini);
   let miniPinned = Boolean(launch.alwaysOnTop);
@@ -435,7 +437,11 @@ async function boot() {
         invoke("window_start_dragging").catch(() => {});
       });
     }
-    window.addEventListener("resize", () => { syncMaxGlyph(); });
+    let captionTimer;
+    window.addEventListener("resize", () => {
+      clearTimeout(captionTimer);
+      captionTimer = setTimeout(syncMaxGlyph, 120);
+    });
     syncMaxGlyph();
   })();
   function showMiniLaunchStatus(error) {
@@ -463,7 +469,12 @@ async function boot() {
     return;
   }
 
-  let settings = await initializePortableSettings(readContrastMirror());
+  let [settings, state, countdownsDoc, histLoad] = await Promise.all([
+    initializePortableSettings(readContrastMirror()),
+    loadDoc("state", DEFAULT_STATE),
+    loadDoc("countdowns", DEFAULT_COUNTDOWNS),
+    loadHistoryEntries(),
+  ]);
   async function writeSettings(fields) {
     const saved = await saveSettings(fields);
     if (!saved) return false;
@@ -476,9 +487,6 @@ async function boot() {
     persistLocal: !launch.contrast && hasDurableContrast,
   });
   delete document.documentElement.dataset.settingsPending;
-  let state = await loadDoc("state", DEFAULT_STATE);
-  let countdownsDoc = await loadDoc("countdowns", DEFAULT_COUNTDOWNS);
-  const histLoad = await loadHistoryEntries();
   let historyEntries = histLoad.entries;
 
   if (!settings.dateCalendar) settings.dateCalendar = structuredClone(DEFAULT_SETTINGS.dateCalendar);
@@ -508,8 +516,10 @@ async function boot() {
   if (!launch.digits) {
     setDigitsMode(settings.digits, { persistLocal: true });
   }
-  applyI18nToDom(document);
-  document.title = t("app.pageTitle");
+  if (paintedLocale !== document.documentElement.lang || paintedDigits !== document.documentElement.dataset.digits) {
+    applyI18nToDom(document);
+    document.title = t("app.pageTitle");
+  }
 
   // Apply retention policy on boot (only unprotected entries; never if read-only)
   if (!getStoreStatus("history").readOnly && settings.historyRetentionDays) {
@@ -863,7 +873,9 @@ async function boot() {
       Array.isArray(ref?.traceLines) && ref.traceLines.length > 0
         ? ref.traceLines
         : [entry.expression + " → " + entry.result];
-    const listItems = lines.map((line) => el("li", { className: "num-ltr", text: String(line) }));
+    const listItems = entry.tool === "units" && unitsTool
+      ? unitsTool.traceRows(lines, entry.inputs).map(row => el("li", {}, [row]))
+      : lines.map((line) => el("li", { className: "num-ltr", text: String(line) }));
     const metaNodes = [];
     if (ref?.clockAnchor) {
       const a = ref.clockAnchor;
@@ -1940,7 +1952,6 @@ async function boot() {
 
   if (isMiniMode) {
     window.addEventListener("resize", () => {
-      if (Date.now() < suppressMiniResizeUntil) return;
       if (miniResizePersistTimer) window.clearTimeout(miniResizePersistTimer);
       miniResizePersistTimer = window.setTimeout(async () => {
         miniResizePersistTimer = null;
@@ -1957,7 +1968,7 @@ async function boot() {
           const invoke = window.__TAURI__?.core?.invoke;
           if (invoke && await invoke("window_is_maximized").catch(() => false)) return;
           if (activeTool !== "scientific" || w !== window.innerWidth || h !== window.innerHeight) return;
-          if ((invoke || window.opener) && Math.abs(h - 36 - w * 786 / 368) > 1.5) {
+          if ((invoke || window.opener) && !isFittedScientificMini(w, h)) {
             if (invoke) await invoke("window_resize_mini", { mode: "scientific-drag", width: w, height: h }).catch(() => {});
             else {
               const desired = fitScientificMini(w, h, true);
@@ -1967,7 +1978,7 @@ async function boot() {
           }
           persistMiniGeometry({ tool: "scientific", width: w, height: h });
         }
-      }, 300);
+      }, Math.max(300, suppressMiniResizeUntil - Date.now() + 1));
     });
   }
 
@@ -2110,6 +2121,9 @@ async function boot() {
     scientificTool?.onLocaleChanged?.();
 
     unitsTool?.onLocaleChanged?.();
+    programmerTool?.onLocaleChanged();
+    percentTool.onLocaleChanged();
+    historyDock?.renderMemory();
     dateToolRef?.onSettingsChanged?.();
     if (specimenOpen) specimenView?.render();
   }
@@ -2667,7 +2681,7 @@ async function boot() {
     },
     onCategorySelected: (_catId, catName, unitCount) => {
       if (catName && unitCount) {
-        historyDock?.setContextLabel("units", "All " + catName + " (" + unitCount + ")");
+        historyDock?.setContextLabel("units", catName + " · " + t("units.unitCount", { n: unitCount }));
       }
       if (activeTool === "units") {
         renderNavigation();

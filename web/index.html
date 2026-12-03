@@ -356,10 +356,10 @@
               </div>
               <div class="prog-bit-grid keypad-ltr" id="progBitGrid" role="group" aria-label="64-bit toggle keypad"></div>
               <div class="prog-presets-card">
-                <div class="prog-presets-title">QUICK BITWISE PRESETS &amp; HANDOFF</div>
+                <div class="prog-presets-title" data-i18n="prog.presets">Bit operations</div>
                 <div class="prog-presets-row">
-                  <button class="prog-preset-btn" id="progPresetInvertBtn" type="button" data-prog-key="not">Invert All (~x)</button>
-                  <button class="prog-preset-btn" id="progPresetClearBtn" type="button" data-prog-key="clear">Clear All (0)</button>
+                  <button class="prog-preset-btn" id="progPresetInvertBtn" data-i18n="prog.invert" type="button" data-prog-key="not">Invert All (~x)</button>
+                  <button class="prog-preset-btn" id="progPresetClearBtn" data-i18n="prog.clearBits" type="button" data-prog-key="clear">Clear All (0)</button>
                   <button class="prog-preset-btn prog-preset-teal" id="progCopyBtn" type="button" data-i18n="action.copy">Copy HEX/BIN</button>
                 </div>
                 <div class="prog-handoff-row">
@@ -391,7 +391,7 @@
               <div class="units-dual-row">
                 <div class="units-side-box units-side-from">
                   <span class="units-side-label" data-i18n="units.fromValue">FROM VALUE &amp; UNIT</span>
-                  <select class="units-select" id="unitsFromSelect" aria-label="From unit"></select>
+                  <select class="units-select" id="unitsFromSelect" aria-label="From unit" data-i18n-aria-label="units.fromUnit"></select>
                   <div class="units-value-row pct-big-input-wrap">
                     <input class="num-ltr" type="text" inputmode="decimal" id="unitsValueInput" value="1" autocomplete="off" spellcheck="false" data-i18n-placeholder="units.valuePlaceholder" placeholder="100">
                     <button class="sign-toggle-btn" id="unitsSignBtn" type="button" aria-label="Toggle sign">±</button>
@@ -403,21 +403,21 @@
 
                 <div class="units-side-box units-side-to">
                   <span class="units-side-label units-side-label-to" data-i18n="units.toUnit">CONVERTED RESULT</span>
-                  <select class="units-select" id="unitsToSelect" aria-label="To unit"></select>
+                  <select class="units-select" id="unitsToSelect" aria-label="To unit" data-i18n-aria-label="units.toUnit"></select>
                   <div class="result units-hero-result" id="unitsResult" role="status" aria-live="polite">
                     <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
                   </div>
                 </div>
               </div>
               <div class="units-exact-strip">
-                <span class="units-exact-tag">EXACT DEFINITION:</span>
-                <span class="units-exact-text num-ltr" id="unitsExactDefText">Exact NIST SP 811 / SI rational conversion · 34-digit decimal core</span>
+                <span class="units-exact-tag" data-i18n="units.exactDefinition">Exact definition</span>
+                <span class="units-exact-text" id="unitsExactDefText"></span>
               </div>
             </div>
 
             <div class="units-quick-card">
-              <div class="pct-quick-heading">QUICK VALUES &amp; SEND RESULT TO WORKSPACE</div>
-              <div class="pct-quick-chips units-quick-vals" role="group" aria-label="Quick values">
+              <div class="pct-quick-heading" data-i18n="units.quick">Quick values</div>
+              <div class="pct-quick-chips units-quick-vals" role="group" aria-label="Quick values" data-i18n-aria-label="units.quick">
                 <button class="pct-chip-btn num-ltr" type="button" data-unit-quick="1">1</button>
                 <button class="pct-chip-btn num-ltr" type="button" data-unit-quick="10">10</button>
                 <button class="pct-chip-btn num-ltr" type="button" data-unit-quick="50">50</button>
@@ -640,19 +640,19 @@
                   <div class="dct-seg-grid keypad-ltr" aria-hidden="true">
                     <div class="dct-seg-box">
                       <span class="dct-seg-val num-ltr" id="cdSegDays">--</span>
-                      <span class="dct-seg-lbl">DAYS</span>
+                      <span class="dct-seg-lbl" data-i18n="date.add.days">DAYS</span>
                     </div>
                     <div class="dct-seg-box">
                       <span class="dct-seg-val num-ltr" id="cdSegHours">--</span>
-                      <span class="dct-seg-lbl">HOURS</span>
+                      <span class="dct-seg-lbl" data-i18n="time.hours">HOURS</span>
                     </div>
                     <div class="dct-seg-box">
                       <span class="dct-seg-val num-ltr" id="cdSegMinutes">--</span>
-                      <span class="dct-seg-lbl">MINUTES</span>
+                      <span class="dct-seg-lbl" data-i18n="time.minutes">MINUTES</span>
                     </div>
                     <div class="dct-seg-box dct-seg-box-sec">
                       <span class="dct-seg-val num-ltr" id="cdSegSeconds">--</span>
-                      <span class="dct-seg-lbl">SECONDS</span>
+                      <span class="dct-seg-lbl" data-i18n="time.seconds">SECONDS</span>
                     </div>
                   </div>
                   <div class="dct-hero-summary">
@@ -755,6 +755,11 @@
                   </div>
                 </div>
               </div>
+              <details class="date-working">
+                <summary data-i18n="action.working">Steps</summary>
+                <ol class="working-steps-list" id="cdTrace"></ol>
+                <button class="copy-btn" id="copyStepsCdBtn" type="button" disabled data-i18n="action.copySteps">Copy steps</button>
+              </details>
             </div>
           </article>
 
@@ -797,6 +802,11 @@
                 <button class="copy-btn" id="copyBetweenBtn" type="button" data-i18n="action.copy">copy</button>
                 <button class="reset-btn" id="resetBetweenBtn" type="button" data-i18n="action.clear">clear</button>
               </div>
+              <details class="date-working">
+                <summary data-i18n="action.working">Steps</summary>
+                <ol class="working-steps-list" id="betweenTrace"></ol>
+                <button class="copy-btn" id="copyStepsBetweenBtn" type="button" disabled data-i18n="action.copySteps">Copy steps</button>
+              </details>
             </div>
           </article>
 
@@ -872,6 +882,11 @@
                 <button class="copy-btn" id="copyAddBtn" type="button" data-i18n="action.copy">copy</button>
                 <button class="reset-btn" id="resetAddBtn" type="button" data-i18n="action.clear">clear</button>
               </div>
+              <details class="date-working">
+                <summary data-i18n="action.working">Steps</summary>
+                <ol class="working-steps-list" id="addTrace"></ol>
+                <button class="copy-btn" id="copyStepsAddBtn" type="button" disabled data-i18n="action.copySteps">Copy steps</button>
+              </details>
             </div>
           </article>
 
@@ -952,6 +967,11 @@
                   </div>
                 </div>
               </div>
+              <details class="date-working">
+                <summary data-i18n="action.working">Steps</summary>
+                <ol class="working-steps-list" id="bizTrace"></ol>
+                <button class="copy-btn" id="copyStepsBizBtn" type="button" disabled data-i18n="action.copySteps">Copy steps</button>
+              </details>
             </div>
           </article>
 
@@ -993,6 +1013,11 @@
                 <button class="copy-btn" id="copyAgeBtn" type="button" data-i18n="action.copy">copy</button>
                 <button class="reset-btn" id="resetAgeBtn" type="button" data-i18n="action.clear">clear</button>
               </div>
+              <details class="date-working">
+                <summary data-i18n="action.working">Steps</summary>
+                <ol class="working-steps-list" id="ageTrace"></ol>
+                <button class="copy-btn" id="copyStepsAgeBtn" type="button" disabled data-i18n="action.copySteps">Copy steps</button>
+              </details>
             </div>
           </article>
 
@@ -1041,6 +1066,11 @@
                   </div>
                 </div>
               </div>
+              <details class="date-working">
+                <summary data-i18n="action.working">Steps</summary>
+                <ol class="working-steps-list" id="infoTrace"></ol>
+                <button class="copy-btn" id="copyStepsInfoBtn" type="button" disabled data-i18n="action.copySteps">Copy steps</button>
+              </details>
             </div>
           </article>
       </div>
@@ -1084,7 +1114,7 @@
                 <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
               </div>
               <div class="pct-ratio-wrap" id="changeRatioBar" data-ratio-step="0" data-ratio-dir="neutral" aria-hidden="true">
-                <div class="pct-ratio-caption"><span class="num-ltr" id="changeRatioOrigLabel">ORIGINAL</span><span class="num-ltr" id="changeRatioLabel">—</span></div>
+                <div class="pct-ratio-caption"><span><span data-i18n="percent.change.orig">Original value</span> <bdi id="changeRatioOrigLabel"></bdi></span><span><span data-i18n="percent.change.new">New value</span> <bdi id="changeRatioLabel">—</bdi></span></div>
                 <div class="pct-ratio-track"><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span></div>
               </div>
             </div>
@@ -1107,7 +1137,7 @@
                 </div>
               </div>
               <div class="pct-quick-section">
-                <span class="pct-quick-heading">QUICK APPLY TO NEW VALUE</span>
+                <span class="pct-quick-heading" data-i18n="pct.quickApply">Apply to new value</span>
                 <div class="pct-quick-chips" role="group" aria-label="Quick percentage delta chips">
                   <button class="pct-chip-btn num-ltr" type="button" data-pct-delta="-25">−25%</button>
                   <button class="pct-chip-btn num-ltr" type="button" data-pct-delta="-15">−15%</button>
@@ -1234,7 +1264,7 @@
                 </div>
               </div>
               <div class="pct-quick-section">
-                <span class="pct-quick-heading">QUICK DISCOUNT PRESETS</span>
+                <span class="pct-quick-heading" data-i18n="pct.quickDiscount">Discount presets</span>
                 <div class="pct-quick-chips" role="group" aria-label="Quick discount presets">
                   <button class="pct-chip-btn num-ltr" type="button" data-discount-preset="10">10%</button>
                   <button class="pct-chip-btn num-ltr" type="button" data-discount-preset="15">15%</button>
@@ -1359,7 +1389,7 @@
                 </div>
               </div>
               <div class="pct-quick-section">
-                <span class="pct-quick-heading">COMMON VAT / TAX RATES</span>
+                <span class="pct-quick-heading" data-i18n="pct.quickTax">Common tax rates</span>
                 <div class="pct-quick-chips" role="group" aria-label="Common tax rates">
                   <button class="pct-chip-btn num-ltr" type="button" data-tax-preset="5">5%</button>
                   <button class="pct-chip-btn num-ltr" type="button" data-tax-preset="10">10%</button>
@@ -1407,7 +1437,7 @@
                 </div>
               </div>
               <div class="pct-quick-section">
-                <span class="pct-quick-heading">TIP PRESETS</span>
+                <span class="pct-quick-heading" data-i18n="pct.quickTip">Tip presets</span>
                 <div class="pct-quick-chips" role="group" aria-label="Tip percentage presets">
                   <button class="pct-chip-btn preset-btn num-ltr" type="button" data-tip="10">10%</button>
                   <button class="pct-chip-btn preset-btn num-ltr" type="button" data-tip="15">15%</button>
@@ -1467,7 +1497,7 @@
             <div class="dock-context-list" id="dockCountdownsList"></div>
           </div>
           <div class="dock-context-slot hidden" id="dockContextUnits">
-            <div class="dock-context-sub" id="dockUnitsHint">Live equivalent across every unit in this category (click any card to select)</div>
+            <div class="dock-context-sub" id="dockUnitsHint" data-i18n="units.matrixHint">Select a unit to use it as the conversion target.</div>
             <div class="dock-context-host" id="dockUnitsHost"></div>
           </div>
           <div class="dock-context-slot hidden" id="dockContextProgrammer">
@@ -1511,7 +1541,7 @@
               <div class="history-data-actions">
                 <button class="dock-mini-link" id="exportJsonBtn" type="button" title="Export JSON bundle">JSON</button>
                 <button class="dock-mini-link" id="exportCsvBtn" type="button" title="Export CSV">CSV</button>
-                <button class="dock-mini-link" id="importJsonBtn" type="button" title="Import JSON bundle">Import</button>
+                <button class="dock-mini-link" id="importJsonBtn" type="button" data-i18n="action.importJson">Import JSON</button>
                 <input class="sr-only" id="importFileInput" type="file" accept=".json,application/json" aria-label="Import JSON bundle file">
               </div>
             </div>
@@ -1584,7 +1614,7 @@
         <span class="credit-pill credit-pill-gold">CipherVaults</span>
       </div>
       <div class="credits-row">
-        <span class="credit-pill credit-pill-slate">Published by CipherVaults · Antigravity Edition · Rust + Raw-ABI WASM</span>
+        <span class="credit-pill credit-pill-slate" data-i18n="modal.about.publisher">Published by CipherVaults · Antigravity Edition · Rust + Raw-ABI WASM</span>
       </div>
     </div>
     <div class="about-box">

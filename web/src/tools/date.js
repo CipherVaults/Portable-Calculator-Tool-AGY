@@ -20,7 +20,8 @@ import {
   toggleInputSign,
   trapTabKey,
 } from "../dom.js";
-import { formatLocaleNumber, localizeDigits, t } from "../i18n.js";
+import { addPresentation, agePresentation, betweenPresentation, businessPresentation, countdownPresentation, holidayLabel, infoPresentation } from "./date-presentation.js";
+import { formatLocaleNumber, tp, getCurrentLocale, localizeDigits, onLocaleChange, t } from "../i18n.js";
 import { createMiniCalendar } from "../calendar-ui.js";
 import { NAMED_MARKS, formatMarkOptionLabel, getMarkMeta } from "../marks.js";
 import { extractCalendarSpec, formatCalendarSummary, deleteNote, loadNote, saveNote } from "../storage.js";
@@ -134,6 +135,16 @@ export function initDateTool({
     age: "",
     info: "",
   };
+
+  function displayWorkedResult(mode, r, view, resultNode, traceNode, liveNode) {
+    const lines = getCurrentLocale() === "en" ? r.traceLines : view.trace;
+    if (resultNode) renderInlineResult(resultNode, view.main, view.details, view.warning);
+    renderTraceList(traceNode, lines);
+    if (liveNode) renderSingleLiveResult(liveNode, view.live);
+    copyTexts[mode] = getCurrentLocale() === "en" ? r.copyText :
+      [view.main, ...view.details, ...(view.copyDetails || []), view.warning].filter(Boolean).join("\n");
+    stepTexts[mode] = [...lines, "→ " + view.live].join("\n");
+  }
 
   const lastRecordedByCalc = new Map();
   const lastAutoScheduledByCalc = new Map();
@@ -741,7 +752,7 @@ export function initDateTool({
   async function persistActiveCountdown(overrideFields = {}) {
     const targetDate = cdTarget.value.trim();
     if (!ISO_DATE_RE.test(targetDate)) return null;
-    const title = (cdLabel.value.trim() || "Countdown " + targetDate).slice(0, 120);
+    const title = (cdLabel.value.trim() || t("date.countdown.title") + " " + targetDate).slice(0, 120);
     const targetTime = cdTime.value.trim() || null;
     const doc = getCountdowns();
     const items = Array.isArray(doc.items) ? [...doc.items] : [];
@@ -934,9 +945,7 @@ export function initDateTool({
     } else {
       cdStatus.textContent = label ? label + " · " + target : target;
     }
-    renderTraceList(cdTrace, r.traceLines);
-
-    const subLines = [];
+    const view = countdownPresentation(r);
     if (r.status === "future" && r.targetDate >= r.nowDate) {
       const bizResp = await engineCall("date.business_days", {
         startDate: r.nowDate,
@@ -946,46 +955,15 @@ export function initDateTool({
       });
       if (seq !== countdownSeq) return;
       if (bizResp.ok === "true") {
-        subLines.push(
-          "business days left: " +
-            bizResp.result.businessDays +
+        view.details.unshift(
+          t("date.business.title") + ": " + formatLocaleNumber(bizResp.result.businessDays) +
             " (" +
             formatCalendarSummary(getSettings()) +
             ")"
         );
       }
     }
-    subLines.push(
-      Math.abs(r.totalSeconds).toLocaleString("en-US") +
-        " seconds · " +
-        Math.abs(r.totalMinutes).toLocaleString("en-US") +
-        " minutes · " +
-        Math.abs(r.totalHours).toLocaleString("en-US") +
-        " hours"
-    );
-    if (isCustomStart) {
-      subLines.push(
-        "From: " +
-          r.nowDate +
-          " " +
-          r.nowTime +
-          " → Target: " +
-          r.targetDate +
-          " " +
-          r.targetTime +
-          " (" +
-          r.targetWeekday +
-          "), local clock."
-      );
-    } else {
-      subLines.push(
-        "Target: " + r.targetDate + " " + r.targetTime + " (" + r.targetWeekday + "), local clock."
-      );
-    }
-
-    renderInlineResult(cdResult, r.summaryText, subLines);
-    copyTexts.countdown = r.copyText;
-    stepTexts.countdown = r.traceLines.join("\n") + "\n-> " + r.text;
+    displayWorkedResult("countdown", r, view, cdResult, cdTrace);
     if (cdCopyStepsBtn) cdCopyStepsBtn.disabled = false;
 
     if (!isTick) {
@@ -1008,10 +986,10 @@ export function initDateTool({
       tool: "date",
       calculator: "countdown",
       expression: (label ? label + " · " : "") + exprSpan,
-      result: r.text,
+      result: getCurrentLocale() === "en" ? r.text : view.live,
       mark: cdMarkSelect ? cdMarkSelect.value || null : null,
       ref: {
-        traceLines: r.traceLines,
+        traceLines: getCurrentLocale() === "en" ? r.traceLines : view.trace,
         clockAnchor: {
           nowDate: now.date,
           nowTime: now.time,
@@ -1428,29 +1406,16 @@ export function initDateTool({
       return;
     }
     const r = resp.result;
-    const dirNote = r.direction === "backward" ? " (earlier end date)" : "";
-    renderInlineResult(betweenResult, r.breakdownText + dirNote, [
-      r.summaryText + " · " + r.weeksText,
-      r.totalHours.toLocaleString("en-US") +
-        " hours · " +
-        r.totalMinutes.toLocaleString("en-US") +
-        " minutes · " +
-        r.totalSeconds.toLocaleString("en-US") +
-        " seconds",
-      r.startDate + " (" + r.startWeekday + ") → " + r.endDate + " (" + r.endWeekday + ")",
-    ]);
-    renderTraceList(betweenTrace, r.traceLines);
-    renderSingleLiveResult(betweenLiveResult, r.summaryText);
-    copyTexts.between = r.copyText;
-    stepTexts.between = r.traceLines.join("\n") + "\n-> " + r.summaryText;
+    const view = betweenPresentation(r);
+    displayWorkedResult("between", r, view, betweenResult, betweenTrace, betweenLiveResult);
     if (copyStepsBetweenBtn) copyStepsBetweenBtn.disabled = false;
 
     const payload = {
       tool: "date",
       calculator: "between",
-      expression: r.startDate + " → " + r.endDate + (r.includeEndDay ? " (+1d)" : ""),
-      result: r.summaryText,
-      ref: { traceLines: r.traceLines },
+      expression: r.startDate + " → " + r.endDate + (r.includeEndDay ? " (+" + tp("plural.days", 1) + ")" : ""),
+      result: getCurrentLocale() === "en" ? r.summaryText : view.live,
+      ref: { traceLines: getCurrentLocale() === "en" ? r.traceLines : view.trace },
       inputs: { startDate, endDate, includeEndDay: betweenIncludeEnd.checked },
     };
     await commitDateHistory("date:between", payload, { record, allowAutoSave });
@@ -1569,30 +1534,17 @@ export function initDateTool({
       return;
     }
     const r = resp.result;
-    const subLines = [
-      r.resultDate + " · " + (r.calendarDaysDelta >= 0 ? "+" : "") + r.calendarDaysDelta + " calendar days",
-    ];
-    if (r.monthClamped) subLines.push("Clamped to month end.");
-    if (r.businessDays && r.skippedWeekendDays !== null) {
-      subLines.push(
-        "Skipped " + r.skippedWeekendDays + " weekend days and " + (r.skippedHolidays || 0) + " holidays."
-      );
-    }
-    const warn = r.warnings.length > 0 ? "Range extends outside 1900–2199 holiday window." : null;
-    renderInlineResult(addResult, r.resultLongText, subLines, warn);
-    renderTraceList(addTrace, r.traceLines);
-    renderSingleLiveResult(addLiveResult, r.resultLongText);
-    copyTexts.add = r.copyText;
-    stepTexts.add = r.traceLines.join("\n") + "\n-> " + r.resultLongText;
+    const view = addPresentation(r, extractCalendarSpec(getSettings()));
+    displayWorkedResult("add", r, view, addResult, addTrace, addLiveResult);
     if (copyStepsAddBtn) copyStepsAddBtn.disabled = false;
 
     const payload = {
       tool: "date",
       calculator: "add",
-      expression: r.expressionText,
+      expression: getCurrentLocale() === "en" ? r.expressionText : view.expression,
       result: r.resultDate,
       ref: {
-        traceLines: r.traceLines,
+        traceLines: getCurrentLocale() === "en" ? r.traceLines : view.trace,
         calendarSummary: addBusiness.checked ? formatCalendarSummary(getSettings()) : null,
       },
       inputs: {
@@ -1730,26 +1682,23 @@ export function initDateTool({
       return;
     }
     const r = resp.result;
-    const warn = r.warnings.length > 0 ? "Range extends outside 1900–2199 holiday window." : null;
-    renderInlineResult(bizResult, r.summaryText, [r.breakdownText, r.formulaText], warn);
-    renderTraceList(bizTrace, r.traceLines);
-    renderSingleLiveResult(bizLiveResult, r.summaryText);
-    copyTexts.business = r.copyText;
-    stepTexts.business = r.traceLines.join("\n") + "\n-> " + r.summaryText;
+    const calendar = extractCalendarSpec(getSettings());
+    const view = businessPresentation(r, calendar);
+    displayWorkedResult("business", r, view, bizResult, bizTrace, bizLiveResult);
     if (copyStepsBizBtn) copyStepsBizBtn.disabled = false;
 
     if (r.holidays.length > 0) {
       bizHolidayHits.classList.remove("hidden");
       const items = r.holidays.map((h) =>
         el("li", {}, [
-          el("span", { className: "holiday-hit-date", text: h.date }),
-          el("span", { className: "holiday-hit-name", text: h.name }),
-          h.approximate ? el("span", { className: "approx-tag", text: "~est" }) : null,
+          el("span", { className: "holiday-hit-date", text: localizeDigits(h.date) }),
+          el("span", { className: "holiday-hit-name", text: holidayLabel(h, calendar) }),
+          h.approximate ? el("span", { className: "approx-tag", text: t("cal.legendEstimated") }) : null,
         ])
       );
       bizHolidayList.replaceChildren(...items);
       if (r.holidaysTruncated) {
-        bizHolidayMore.textContent = "Showing first " + r.holidays.length + " of " + r.holidayDays + " holiday dates.";
+        bizHolidayMore.textContent = t("date.business.holidaysTitle") + " · " + formatLocaleNumber(r.holidays.length) + " / " + formatLocaleNumber(r.holidayDays);
         bizHolidayMore.classList.remove("hidden");
       } else {
         bizHolidayMore.classList.add("hidden");
@@ -1763,10 +1712,10 @@ export function initDateTool({
     const payload = {
       tool: "date",
       calculator: "business",
-      expression: r.startDate + " → " + r.endDate + (r.includeEndDay ? " (+1d)" : ""),
-      result: r.summaryText,
+      expression: r.startDate + " → " + r.endDate + (r.includeEndDay ? " (+" + tp("plural.days", 1) + ")" : ""),
+      result: getCurrentLocale() === "en" ? r.summaryText : view.live,
       ref: {
-        traceLines: r.traceLines,
+        traceLines: getCurrentLocale() === "en" ? r.traceLines : view.trace,
         calendarSummary: formatCalendarSummary(getSettings()),
       },
       inputs: { startDate, endDate, includeEndDay: bizIncludeEnd.checked },
@@ -1863,44 +1812,17 @@ export function initDateTool({
       return;
     }
     const r = resp.result;
-    const subLines = [
-      "Born on " +
-        r.bornWeekday +
-        " · " +
-        r.totalDays.toLocaleString("en-US") +
-        " days (" +
-        r.totalWeeks.toLocaleString("en-US") +
-        " weeks, " +
-        r.weekRemainderDays +
-        " days)",
-    ];
-    if (r.nextBirthday) {
-      subLines.push(
-        r.nextBirthday.isToday
-          ? "Birthday today! Turning " + r.nextBirthday.turningAge + " (" + r.nextBirthday.longText + ")."
-          : "Next birthday: " +
-              r.nextBirthday.longText +
-              " (in " +
-              r.nextBirthday.untilText +
-              ", turning " +
-              r.nextBirthday.turningAge +
-              ")."
-      );
-    }
-    renderInlineResult(ageResult, r.ageText, subLines);
-    renderTraceList(ageTrace, r.traceLines);
-    renderSingleLiveResult(ageLiveResult, r.ageText);
-    copyTexts.age = r.copyText;
-    stepTexts.age = r.traceLines.join("\n") + "\n-> " + r.ageText;
+    const view = agePresentation(r);
+    displayWorkedResult("age", r, view, ageResult, ageTrace, ageLiveResult);
     if (copyStepsAgeBtn) copyStepsAgeBtn.disabled = false;
 
     const payload = {
       tool: "date",
       calculator: "age",
-      expression: "born " + r.birthDate + " as of " + r.asOfDate,
-      result: r.ageText,
+      expression: r.birthDate + " → " + r.asOfDate,
+      result: view.main,
       ref: {
-        traceLines: r.traceLines,
+        traceLines: getCurrentLocale() === "en" ? r.traceLines : view.trace,
         clockAnchor: { asOfDate: r.asOfDate },
       },
       inputs: { birthDate, asOfDate: ageAsOf.value.trim(), leapDayRule: ageLeapRule },
@@ -1993,16 +1915,9 @@ export function initDateTool({
       return;
     }
     const r = resp.result;
-    const rows = [
-      ["ISO week", r.isoWeekText + " (" + r.isoWeeksInYear + " wks)"],
-      ["Day of year", r.dayOfYear + " / " + r.daysInYear + " (" + r.daysRemainingInYear + " left)"],
-      ["Quarter", "Q" + r.quarter + " · " + (r.isLeapYear ? "Leap year" : "Common year")],
-      ["Epoch / JDN", "Unix " + r.unixTimestamp + " · JDN " + r.julianDayNumber],
-    ];
-    if (r.relativeText) rows.push(["Relative", r.relativeText]);
-
+    const view = infoPresentation(r, todayIso);
     const grid = el("div", { className: "info-rows" });
-    for (const [k, v] of rows) {
+    for (const [k, v] of view.rows) {
       grid.appendChild(el("span", { className: "info-key", text: k }));
       grid.appendChild(el("span", { className: "info-val num-ltr", text: v }));
     }
@@ -2010,14 +1925,11 @@ export function initDateTool({
     infoResult.replaceChildren(
       el("div", { className: "result-primary" }, [
         el("span", { className: "result-prefix", text: "=", attrs: { "aria-hidden": "true" } }),
-        el("span", { className: "result-value num-ltr", text: r.longText }),
+        el("span", { className: "result-value", text: view.main }),
       ]),
       grid
     );
-    renderTraceList(infoTrace, r.traceLines);
-    renderSingleLiveResult(infoLiveResult, r.longText);
-    copyTexts.info = r.copyText;
-    stepTexts.info = r.traceLines.join("\n") + "\n-> " + r.longText;
+    displayWorkedResult("info", r, view, null, infoTrace, infoLiveResult);
     if (copyStepsInfoBtn) copyStepsInfoBtn.disabled = false;
     infoCal.focusDate(r.date);
 
@@ -2025,9 +1937,9 @@ export function initDateTool({
       tool: "date",
       calculator: "info",
       expression: r.date,
-      result: r.longText,
+      result: view.main,
       ref: {
-        traceLines: r.traceLines,
+        traceLines: getCurrentLocale() === "en" ? r.traceLines : view.trace,
         clockAnchor: { today: todayIso },
       },
       inputs: { date },
@@ -2236,6 +2148,12 @@ export function initDateTool({
     return null;
   }
 
+  onLocaleChange(() => {
+    onSettingsChanged();
+    if (betweenStart.value && betweenEnd.value) runBetween(false, false);
+    if (ageBirth.value) runAge(false, false);
+    if (infoDate.value) runInfo(false, false);
+  });
   bootDateState();
   setActiveMode("countdown");
 

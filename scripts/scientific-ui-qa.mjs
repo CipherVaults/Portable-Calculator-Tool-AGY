@@ -43,6 +43,18 @@ export async function verifyScientificUi(page) {
     '[...document.querySelectorAll(".instrument-cap")].map(b=>[b.getBoundingClientRect().x,b.getBoundingClientRect().y])',
   );
   assert.equal(centres.length, 50);
+  assert.equal(await page.evaluate('sciHomeGrid.querySelector("[data-app=equation]").dataset.option'), "A");
+  await key("var-x");
+  await page.waitFor('document.querySelector("#card-scientific").dataset.lcdApp === "equation"');
+  await key("home");
+  await key("3");
+  await page.waitFor('document.querySelector("#card-scientific").dataset.lcdApp === "distribution"');
+  await key("prev");
+  assert.equal(await page.evaluate("sciLcdSoftbar.firstElementChild.disabled"), true);
+  await key("next");
+  await page.waitFor('document.querySelector("#card-scientific").dataset.lcdTab === "result"');
+  await key("next");
+  assert.equal(await page.evaluate("sciLcdSoftbar.lastElementChild.disabled"), true);
   await open("calculate");
   await set("#sciExprInput", "1/3+sqrt(2)");
   await key("exe");
@@ -60,6 +72,24 @@ export async function verifyScientificUi(page) {
     await key("back");
     assert.equal(await page.evaluate("sciExprInput.value"), "1/3+sqrt(2)");
   }
+  await key("settings");
+  assert.equal(await page.evaluate("sciLcdMenu.querySelector('[data-option=\"5\"]').textContent"), "Show option numbers ✓");
+  await key("5");
+  assert.equal(await page.evaluate("sciLcdMenu.querySelectorAll('[data-option]').length"), 0);
+  await key("5");
+  await key("2");
+  assert.equal(await page.evaluate("sciLcdMenu.querySelector('[data-option=\"2\"]').textContent"), "RAD");
+  await page.evaluate('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", {key:"2", bubbles:true, cancelable:true}))');
+  await page.waitFor('!document.querySelector("#sciLcdMenu") && sciLcdStatus.textContent.includes("Rad")');
+  await key("variable");
+  await key("var-x");
+  await page.waitFor('sciLcdViewport.querySelector(".lcd-overlay header")?.textContent.startsWith("J ")');
+  await key("back");
+  await key("alpha");
+  await key("7");
+  await page.waitFor('sciLcdViewport.querySelector(".lcd-overlay header")?.textContent.startsWith("V ")');
+  await key("back");
+  await key("back");
   assert.deepEqual(
     await page.evaluate(
       '[...document.querySelectorAll(".instrument-cap")].map(b=>[b.getBoundingClientRect().x,b.getBoundingClientRect().y])',

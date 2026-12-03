@@ -15,15 +15,13 @@
   font-weight: 500;
 }
 #sciLcdStatus svg {
-  inline-size: 1em;
-  block-size: 0.64em;
-  border: 1px solid currentColor;
-  border-radius: 0.1em;
-  background: var(--face-strip-ink);
+  inline-size: 1.15em;
+  block-size: 1.15em;
+  flex: none;
 }
 #sciLcdSoftbar {
-  gap: 0.12em;
-  padding-inline: 0.1em;
+  gap: 0;
+  padding-inline: 0;
 }
 #sciLcd button,
 #sciLcd select,
@@ -49,6 +47,8 @@
 }
 #sciLcdSoftbar button {
   flex: 1;
+  border-radius: 0;
+  font-weight: 600;
   block-size: 100%;
   padding: 0 0.25em;
   white-space: nowrap;
@@ -57,12 +57,13 @@
 }
 #sciLcdSoftbar button:first-child,
 #sciLcdSoftbar button:last-child {
-  flex: 0 0 1.5em;
+  flex: 0 0 1.8em;
 }
 #sciLcdSoftbar button[aria-pressed="true"] {
   background: var(--face-screen);
   color: var(--face-screen-ink);
 }
+#sciLcdSoftbar button:disabled { visibility: hidden; }
 #sciLcdViewport {
   position: relative;
   overflow: hidden;
@@ -78,12 +79,12 @@
 #sciLcdViewport .lcd-overlay {
   position: absolute;
   z-index: 3;
-  inset-block: 0.35em;
+  inset-block: 0.35em auto;
   inset-inline: auto 0.35em;
   inline-size: max-content;
   min-inline-size: 47%;
   max-inline-size: 95%;
-  max-block-size: 100%;
+  max-block-size: calc(100% - 0.7em);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -94,11 +95,13 @@
   box-shadow: 0.22em 0.22em 0 var(--face-screen-lip);
 }
 .lcd-overlay header {
+  text-align: center;
   background: var(--face-strip);
   color: var(--face-strip-ink);
   padding: 0.35em 0.55em;
   font-weight: 650;
 }
+:root[dir="rtl"] .lcd-overlay:not(.lcd-home) { direction: rtl; }
 .lcd-menu-items {
   overflow: auto;
   scrollbar-width: thin;
@@ -121,6 +124,33 @@
   background: var(--lcd-active-bg);
   box-shadow: inset 0.2em 0 var(--lcd-active-ink);
 }
+#sciLcdMenu button::before {
+  content: attr(data-option);
+  flex: 0 0 1.3em;
+  block-size: 1.3em;
+  margin-inline-end: .45em;
+  border-radius: 50%;
+  line-height: 1.3;
+  text-align: center;
+  font-weight: 700;
+  color: var(--face-strip-ink);
+  background: var(--face-strip);
+}
+#sciLcdMenu button:not([data-option])::before { content: none; }
+#sciLcdViewport #sciLcdMenu button {
+  justify-content: start;
+  border-radius: 0;
+}
+#sciLcdMenu .lcd-chevron { margin-inline-start: auto; }
+#sciLcdViewport #sciLcdMenu [aria-current="true"] {
+  background: var(--face-strip);
+  color: var(--face-strip-ink);
+  box-shadow: none;
+}
+#sciLcdMenu [aria-current="true"]::before {
+  color: var(--face-strip);
+  background: var(--face-strip-ink);
+}
 #sciLcdViewport button:focus-visible,
 #sciLcdViewport select:focus-visible,
 #sciLcdViewport input:focus-visible {
@@ -132,6 +162,7 @@
   inset: 0;
   inline-size: 100%;
   max-inline-size: 100%;
+  max-block-size: 100%;
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -145,6 +176,7 @@
   padding: 0.1em;
 }
 #sciLcdViewport #sciHomeGrid button {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -153,6 +185,13 @@
   text-align: center;
   font-size: 0.86em;
   line-height: 1.05;
+}
+#sciHomeGrid [data-option]::after {
+  content: attr(data-option);
+  position: absolute;
+  inset-inline-end: .25em;
+  inset-block-start: .1em;
+  font-weight: 700;
 }
 #sciHomeGrid svg {
   inline-size: 2.15em;
@@ -215,10 +254,16 @@
 }
 #sciEvalBtn {
   position: absolute;
+  inset-inline-start: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
   clip-path: inset(50%);
 }
 #sciEvalBtn:focus-visible {
   position: static;
+  inline-size: auto;
+  block-size: auto;
   clip-path: none;
 }
 #sciLcdViewport .sci-workform,

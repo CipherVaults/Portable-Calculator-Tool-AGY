@@ -15,7 +15,7 @@ const ROWS = [
   [731, ["0", "decimal", "exp10", "format", "exe"]],
 ];
 
-export async function verifyInstrumentRegistration(page, {touch = false} = {}) {
+export async function verifyInstrumentRegistration(page, {touch = false, fittedMini = false} = {}) {
   const {face, lcd, keys, scrollWidth, viewport, direction} = await page.evaluate(`(() => {
     const rect = node => node.getBoundingClientRect().toJSON();
     const body = document.querySelector("#card-scientific");
@@ -29,7 +29,12 @@ export async function verifyInstrumentRegistration(page, {touch = false} = {}) {
   assert(unit > 0, "Scientific face is hidden");
   const near = (actual, expected, message) =>
     assert(Math.abs(actual - expected) <= 2, message + ": " + actual + " vs " + expected);
-  near(face.height / unit, 786, "Face aspect");
+  assert(Math.abs(face.height - face.width * 187.5 / 88) < .15, "Front enclosure must follow the published dimensions");
+  if (fittedMini) {
+    const bottom = await page.evaluate("innerHeight");
+    assert(Math.abs(face.bottom - bottom) <= 1, "Scientific Mini leaves space below the enclosure");
+    assert(Math.abs(face.top - 36) <= 1, "Scientific Mini leaves space under its title bar");
+  }
   near((lcd.x - face.x) / unit, 32, "LCD horizontal inset");
   near((lcd.y - face.y) / unit, 92, "LCD vertical inset");
   near(lcd.width / unit, 304, "LCD width");
