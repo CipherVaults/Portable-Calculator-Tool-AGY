@@ -2,6 +2,14 @@
 
 **Last updated:** 2026-12-03
 
+## v2.2.0 3D Graph handoff · 3 December 2026
+
+Use product revision `6ecb116ff0aeb634536e836fe6bef1696a40e49f` on `dev`. Start with [ledger E-11](EXECUTION_AND_CODING_LEDGER.md#e-11--v220-3d-graph). The project scratch indexes are `design_v2_2/DESIGN_HANDOFF.md` for the editable FigCraft and six design frames, and `qa_v2_2/INDEX.md` for the Windows binary, five 3D screenshots, standard capture suite, hashes and math report.
+
+To reproduce, install the locked tools with `npm ci --ignore-scripts --prefix scripts`, then run `node scripts/build-wasm.mjs --check-twice`, `node scripts/build-manual.mjs --check`, and `node scripts/build-web.mjs`. Build the release API bridge before the native/WASM parity and math suites. The independent stress suite requires Python with mpmath 1.3.0. Build the Windows executable from PowerShell with `cargo build --release -p portable-calculator-tool --locked`. Run `scripts/desktop-visual-qa.ps1 -SkipBuild -OutputDirectory <standard-dir>` for the 15 standard scenes. Add `-Graph3D` and choose a second directory for the five 3D scenes. Run these suites sequentially so each completes its window and process cleanup.
+
+For visual review, open Scientific Pro → HOME → G. Compare the Cross Z sphere example (radius 5, Z = 3) against the circle of radius 4 in each display. The line–plane example returns (3, 2, 2), 45° and zero distance. Owner review and promotion from `dev` remain separate decisions.
+
 ## v2.1.0 Everyday Power handoff · 3 December 2026
 
 Use product revision `77ac5560ffa757f21e99fc029e460e8f623ac6dc` on `dev` and [ledger E-10](EXECUTION_AND_CODING_LEDGER.md#e-10--v210-everyday-power) to reproduce this candidate. The project scratch folders are `design_v2_1` and `qa_v2_1`. Open the design handoff for the editable FigCraft and VectorCraft files. Open the `feature-proof` directory for the Windows captures and `candidate-final/MATH_ACCURACY_REPORT.md` for the result of every independent oracle and UI observation.

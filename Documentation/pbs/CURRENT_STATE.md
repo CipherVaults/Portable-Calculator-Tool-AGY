@@ -4,6 +4,14 @@
 **PBS Version:** AI PBS v1.1
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
 
+## v2.2.0 3D Graph on dev · 3 December 2026
+
+The qualified product revision is `6ecb116ff0aeb634536e836fe6bef1696a40e49f`. Open Scientific Pro → HOME → 3D Graph (option G) on desktop or in the standalone Scientific Pro Mini. Up to three objects share a scene. The LCD and desktop companion show the same geometry, camera, trace position and cut. Lines, planes, spheres, cylinders, cones, explicit surfaces, parametric curves and surfaces, and profiles revolved about X or Y are available. The enclosure retains its 88 × 187.5 mm proportions.
+
+Cross X/Y/Z displays the contour in the two remaining coordinates. The relationship solver classifies two lines, a line and a plane, or two planes. It returns a reduced rational point or line for an intersection of the stored binary64 inputs, plus the angle and shortest distance. General entered surfaces use a bounded numerical contour search and display its limits. All 12 offline manuals include the operations and worked examples.
+
+The Windows executable passed 15 standard scenes, five dedicated 3D scenes, smoke and process cleanup. See [ledger E-11](EXECUTION_AND_CODING_LEDGER.md#e-11--v220-3d-graph) for the exact build, tests and limits.
+
 ## v2.1.0 Everyday Power on dev · 3 December 2026
 
 The qualified product revision is `77ac5560ffa757f21e99fc029e460e8f623ac6dc`. Scientific Pro has 15 HOME apps. Calculate supports the 15 priority levels, numbered menus and dialogs, cascading edits, 26 list registers, numerical derivatives, multi-root SolveN, fraction steps and seeded sampling. Database, Financial and Probability Simulation work from the instrument and its synchronized desktop companion. Graph & Table supports horizontal and composite functions, parameter families, restricted domains, shaded inequalities, coefficient stepping, ten sketch tools and a linked table. The recurrence, distribution and spreadsheet tools share data with Calculate.
