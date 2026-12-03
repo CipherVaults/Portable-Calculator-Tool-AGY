@@ -1,6 +1,7 @@
 //! Expression lexer, recursive-descent parser, and stack-based bytecode compiler
 //! for deterministic `libm`-only `y = f(x)` evaluation.
 #![forbid(unsafe_code)]
+mod quadratic;
 
 use serde::{Deserialize, Serialize};
 
@@ -256,6 +257,7 @@ fn tokenize(input: &str) -> Result<Vec<Token>, GraphError> {
 pub enum OpCode {
     PushConst(f64),
     PushX,
+    PushY,
     Add,
     Sub,
     Mul,
@@ -308,6 +310,10 @@ impl CompiledProgram {
     /// Evaluates the compiled bytecode at `x` with zero heap allocation and
     /// 100% deterministic `libm`-only math (bit-identical across native & wasm32).
     pub fn eval(&self, x: f64) -> f64 {
+        self.eval_pair(x, 0.0)
+    }
+
+    pub(crate) fn eval_pair(&self, x: f64, y: f64) -> f64 {
         let mut stack = [0.0_f64; MAX_STACK];
         let mut sp = 0usize;
         let unit = self.angle_unit;
@@ -321,11 +327,11 @@ impl CompiledProgram {
                     stack[sp] = v;
                     sp += 1;
                 }
-                OpCode::PushX => {
+                OpCode::PushX | OpCode::PushY => {
                     if sp >= MAX_STACK {
                         return f64::NAN;
                     }
-                    stack[sp] = x;
+                    stack[sp] = if op == OpCode::PushX { x } else { y };
                     sp += 1;
                 }
                 OpCode::Add => {
@@ -698,6 +704,7 @@ fn function_arity(name: &str) -> Option<(usize, OpCode)> {
 
 struct Compiler<'a> {
     tokens: &'a [Token],
+    variables: Option<[&'a str; 2]>,
     pos: usize,
     ops: Vec<OpCode>,
     stack_depth: usize,
@@ -737,7 +744,7 @@ impl<'a> Compiler<'a> {
             ));
         }
         match op {
-            OpCode::PushConst(_) | OpCode::PushX => {
+            OpCode::PushConst(_) | OpCode::PushX | OpCode::PushY => {
                 self.stack_depth += 1;
                 if self.stack_depth > self.max_stack_seen {
                     self.max_stack_seen = self.stack_depth;
@@ -1027,8 +1034,15 @@ impl<'a> Compiler<'a> {
                 }
             }
             TokenKind::Ident(name) => {
-                if matches!(name.as_str(), "x" | "theta" | "t" | "k") {
+                if self.variables.map_or_else(
+                    || matches!(name.as_str(), "x" | "theta" | "t" | "k"),
+                    |vars| name == vars[0] || (vars == ["s", ""] && name == "t"),
+                ) {
                     self.emit(OpCode::PushX, tok.span)?;
+                    return Ok(tok.span);
+                }
+                if self.variables.is_some_and(|vars| name == vars[1]) {
+                    self.emit(OpCode::PushY, tok.span)?;
                     return Ok(tok.span);
                 }
                 if name == "pi" {
@@ -1159,6 +1173,15 @@ pub fn compile_bound(
     angle_unit: AngleUnit,
     bindings: &[(&str, f64)],
 ) -> Result<CompiledProgram, GraphError> {
+    compile_variables(expression, angle_unit, bindings, None)
+}
+
+pub(crate) fn compile_variables(
+    expression: &str,
+    angle_unit: AngleUnit,
+    bindings: &[(&str, f64)],
+    variables: Option<[&str; 2]>,
+) -> Result<CompiledProgram, GraphError> {
     let mut tokens = tokenize(expression)?;
     for token in &mut tokens {
         if let TokenKind::Ident(name) = &token.kind {
@@ -1188,12 +1211,15 @@ pub fn compile_bound(
     }
     let mut compiler = Compiler {
         tokens: &tokens,
+        variables,
         pos: 0,
         ops: Vec::with_capacity(tokens.len().min(MAX_OPS)),
         stack_depth: 0,
         max_stack_seen: 0,
     };
-    compiler.skip_optional_lhs();
+    if variables.is_none() {
+        compiler.skip_optional_lhs();
+    }
     if compiler.peek().is_none() {
         return Err(GraphError::new(
             "empty_expression",

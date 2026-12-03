@@ -23,7 +23,7 @@ enum Model {
 #[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Features {
-    center: Option<Point>,
+    pub(crate) center: Option<Point>,
     vertices: Vec<Point>,
     foci: Vec<Point>,
     eccentricity: Option<f64>,
@@ -34,11 +34,27 @@ pub struct Features {
 }
 #[derive(Serialize)]
 pub struct ConicResult {
-    kind: &'static str,
+    pub(crate) kind: &'static str,
     orientation: Point,
-    features: Features,
-    segments: Vec<Vec<Point>>,
+    pub(crate) features: Features,
+    pub(crate) segments: Vec<Vec<Point>>,
     quality: &'static str,
+}
+
+pub(crate) fn section(coefficients: [f64; 6], extent: f64, samples: u32) -> Option<ConicResult> {
+    analyze(ConicRequest {
+        model: Model::General,
+        coefficients,
+        window: Window {
+            x_min: -extent,
+            x_max: extent,
+            y_min: -extent,
+            y_max: extent,
+        },
+        pixel_width: samples.clamp(crate::MIN_PIXEL_WIDTH, crate::MAX_PIXEL_WIDTH),
+        angle_unit: AngleUnit::Rad,
+    })
+    .ok()
 }
 fn add(origin: Point, u: Point, r: f64) -> Point {
     [origin[0] + r * u[0], origin[1] + r * u[1]]

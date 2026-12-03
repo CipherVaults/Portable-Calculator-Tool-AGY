@@ -767,6 +767,17 @@ async function checkGeneratedInstrumentRequests(wasm, bridge) {
     }, { digits: 13 }, "linearText", a + " 1/2");
 
     const functions = [{ id: "u", expression: `${a}*x+(${b})` }];
+    const shell = {kind:"sphere", center:[a,b,0], radius:c};
+    const surface = {kind:"explicit", z:"x^2+y"};
+    const line = {kind:"line", point:[0,0,b], direction:[1,0,0]};
+    add("graph3d.scene", {objects:[shell,surface,line], resolution:4},
+      {objects:[shell,surface,line,shell]}, "meshes.2.rows", 1);
+    add("graph3d.slice", {objects:[shell], axis:"z", value:0, resolution:4},
+      {resolution:0}, "sections.0.radius", c);
+    add("graph3d.trace", {object:surface, s:a, t:b},
+      {object:{kind:"explicit", z:"x+"}}, "point.2", a*a+b);
+    add("graph3d.relate", {first:line, second:{kind:"plane", normal:[0,0,1], offset:b+c}},
+      {second:shell}, "distance", c);
     add("graph.solve", {
       functions, window, selectedId: "u", action: "integral", bounds: [-c, c],
     }, { selectedId: "absent" }, "integral", 2 * b * c);
@@ -1089,6 +1100,10 @@ async function main() {
     ["graph.sample", 64 * 1024],
     ["graph.trace", 64 * 1024],
     ["graph.table", 64 * 1024],
+    ["graph3d.scene", 64 * 1024],
+    ["graph3d.trace", 64 * 1024],
+    ["graph3d.slice", 64 * 1024],
+    ["graph3d.relate", 64 * 1024],
     ["graph.solve", 64 * 1024],
     ["graph.dynamic.frame", 64 * 1024],
     ["graph.projectedTable", 64 * 1024],

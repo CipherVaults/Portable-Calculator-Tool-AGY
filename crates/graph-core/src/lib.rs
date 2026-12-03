@@ -17,6 +17,7 @@ pub mod instrument;
 pub mod numerical;
 pub mod sampler;
 pub mod simulation;
+pub mod spatial;
 
 pub use compiler::{
     compile, AngleUnit, CompiledProgram, GraphError, GraphSpan, OpCode, MAX_DEPTH, MAX_EXPR_BYTES,

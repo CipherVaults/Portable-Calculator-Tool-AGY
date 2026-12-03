@@ -87,6 +87,10 @@ pub enum Op {
     CalcSheet,
     CalcWorksheet,
     CalcProbSim,
+    Graph3dScene,
+    Graph3dTrace,
+    Graph3dSlice,
+    Graph3dRelate,
     GraphExplore,
     CalcRecurrence,
     CalcInequality,
@@ -121,7 +125,7 @@ pub enum Op {
 
 impl Op {
     /// Complete closed list of operations.
-    pub const ALL: [Op; 58] = [
+    pub const ALL: [Op; 62] = [
         Op::DateDaysBetween,
         Op::DateAddSubtract,
         Op::DateBusinessDays,
@@ -155,6 +159,10 @@ impl Op {
         Op::CalcSheet,
         Op::CalcWorksheet,
         Op::CalcProbSim,
+        Op::Graph3dScene,
+        Op::Graph3dTrace,
+        Op::Graph3dSlice,
+        Op::Graph3dRelate,
         Op::GraphExplore,
         Op::CalcRecurrence,
         Op::CalcInequality,
@@ -217,6 +225,10 @@ impl Op {
             Op::CalcSheet => "calc.sheet.recalculate",
             Op::CalcWorksheet => "calc.worksheet",
             Op::CalcProbSim => "calc.probSim",
+            Op::Graph3dScene => "graph3d.scene",
+            Op::Graph3dTrace => "graph3d.trace",
+            Op::Graph3dSlice => "graph3d.slice",
+            Op::Graph3dRelate => "graph3d.relate",
             Op::GraphExplore => "graph.explore",
             Op::CalcRecurrence => "calc.recurrence.table",
             Op::CalcInequality => "calc.inequality.solve",
@@ -281,6 +293,10 @@ impl Op {
             "calc.sheet.recalculate" => Some(Op::CalcSheet),
             "calc.worksheet" => Some(Op::CalcWorksheet),
             "calc.probSim" => Some(Op::CalcProbSim),
+            "graph3d.scene" => Some(Op::Graph3dScene),
+            "graph3d.trace" => Some(Op::Graph3dTrace),
+            "graph3d.slice" => Some(Op::Graph3dSlice),
+            "graph3d.relate" => Some(Op::Graph3dRelate),
             "graph.explore" => Some(Op::GraphExplore),
             "calc.recurrence.table" => Some(Op::CalcRecurrence),
             "calc.inequality.solve" => Some(Op::CalcInequality),
@@ -346,6 +362,10 @@ impl Op {
             | Op::CalcSheet
             | Op::CalcWorksheet
             | Op::CalcProbSim
+            | Op::Graph3dScene
+            | Op::Graph3dTrace
+            | Op::Graph3dSlice
+            | Op::Graph3dRelate
             | Op::GraphExplore
             | Op::CalcRecurrence
             | Op::CalcInequality
@@ -598,6 +618,10 @@ fn dispatch(op: Op, req: &str) -> String {
         Op::CalcSheet => scientific::apply(req, calc_core::sheet::recalculate),
         Op::CalcWorksheet => scientific::apply(req, calc_core::worksheet::run),
         Op::CalcProbSim => scientific::apply(req, graph_core::simulation::simulate),
+        Op::Graph3dScene => scientific::apply(req, graph_core::spatial::scene),
+        Op::Graph3dTrace => scientific::apply(req, graph_core::spatial::trace),
+        Op::Graph3dSlice => scientific::apply(req, graph_core::spatial::slice),
+        Op::Graph3dRelate => scientific::apply(req, graph_core::spatial::relate),
         Op::GraphExplore => scientific::apply(req, graph_core::explore::run),
         Op::CalcRecurrence => scientific::apply(req, calc_core::recurrence::table),
         Op::CalcInequality => scientific::apply(req, scientific::inequality),
@@ -712,6 +736,10 @@ mod tests {
             ("prog.toggle_bit", CAP_ENGINE),
             ("units.catalog", CAP_ENGINE),
             ("units.convert", CAP_ENGINE),
+            ("graph3d.scene", CAP_ENGINE),
+            ("graph3d.trace", CAP_ENGINE),
+            ("graph3d.slice", CAP_ENGINE),
+            ("graph3d.relate", CAP_ENGINE),
             ("graph.sample", CAP_ENGINE),
             ("graph.trace", CAP_ENGINE),
             ("graph.table", CAP_ENGINE),

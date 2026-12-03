@@ -8,6 +8,7 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "no
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { packWasmData } from "./pack-wasm-data.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const HOME = resolve(homedir());
@@ -90,6 +91,7 @@ async function verifyWasmModule(bytes) {
     );
   }
   const mod = await WebAssembly.compile(bytes);
+  if (WebAssembly.Module.imports(mod).length !== 0) throw new Error("WASM must have no imports");
   const exports = WebAssembly.Module.exports(mod)
     .map((e) => e.name)
     .sort();
@@ -165,9 +167,12 @@ function buildOnce(targetDir) {
   if (opt.error) throw opt.error;
   if (opt.status !== 0)
     throw Error("WASM optimization failed. Install build dependencies with npm ci --prefix scripts.");
-  const bytes = readFileSync(wasmPath);
+  const raw = readFileSync(wasmPath);
+  if (findLocalPathLeak(raw)) throw new Error("Unpacked WASM embeds a local path.");
+  const packedPath = packWasmData(ROOT, targetDir, wasmPath, MAX_MEMORY_BYTES);
+  const bytes = readFileSync(packedPath);
   const sha256 = createHash("sha256").update(bytes).digest("hex");
-  return { wasmPath, bytes, sha256, size: bytes.length };
+  return { wasmPath: packedPath, bytes, sha256, size: bytes.length };
 }
 
 async function main() {
