@@ -9,6 +9,7 @@ const instrumentSessionApps = new Set([
   "financial",
   "probsim",
   "graph3d",
+  "geometry",
   "calculate",
   "graph",
   "dynamic",

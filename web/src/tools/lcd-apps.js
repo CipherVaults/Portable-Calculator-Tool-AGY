@@ -402,6 +402,29 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
       host.replaceChildren(["result", "table", "cells"].includes(tab) ? output : inputs);
     },
     calculate,
+    async storeTable(address, rows) {
+      if (id !== "sheet" || !sheetAddress.test(address) || !rows.length || !rows[0].length) return false;
+      const column = address.charCodeAt(0), row = Number(address.slice(1));
+      if (column + rows[0].length > 91 || row + rows.length > 1000) return false;
+      const next = new Map(sources);
+      for (const [r, cells] of rows.entries()) {
+        if (cells.length !== rows[0].length || !cells.every(Number.isFinite)) return false;
+        cells.forEach((v, c) => next.set(String.fromCharCode(column + c) + (row + r), String(v)));
+      }
+      if (next.size > 256) return false;
+      const ticket = ++generation;
+      const result = await engineCall("calc.sheet.recalculate", {
+        version: 1, revision: revision + 1,
+        cells: Array.from(next, ([key, source]) => ({ address: key, source })),
+      });
+      if (ticket !== generation || result.ok !== "true") return false;
+      revision++;
+      selected = address;
+      drawResult(result.result);
+      sheetSelect(address);
+      syncCompanion();
+      return true;
+    },
     async storeCell(address,valueToStore) {
       if(id!=="sheet" || !sheetAddress.test(address)) return false;
       fields.get("address").value=address;

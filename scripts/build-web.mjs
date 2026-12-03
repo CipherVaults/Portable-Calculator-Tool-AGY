@@ -78,6 +78,8 @@ const JS_BUNDLE_ORDER = [
   "src/tools/prob-sim.js",
   "src/tools/graph3d-render.js",
   "src/tools/graph3d.js",
+  "src/tools/geometry-canvas.js",
+  "src/tools/geometry.js",
   "src/tools/stat-lists.js",
   "src/tools/stat-plot.js",
   "src/tools/stat-lab.js",

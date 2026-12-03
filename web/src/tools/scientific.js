@@ -9,6 +9,7 @@ import { createDatabaseApp } from "./database.js";
 import { createFinancialApp } from "./financial.js";
 import { createProbSimApp } from "./prob-sim.js";
 import { createGraph3dApp } from "./graph3d.js";
+import { createGeometryApp } from "./geometry.js";
 import { createStatLab } from "./stat-lab.js";
 import { worksheetCommand } from "./worksheet.js";
 import { createStatLists } from "./stat-lists.js";
@@ -38,6 +39,7 @@ const LCD_APPS = [
   ["financial", "finance.app", "financial"],
   ["probsim", "prob.app", "probability"],
   ["graph3d", "g3.app", "graph3d"],
+  ["geometry", "geo.app", "geometry"],
 ];
 const LCD_NAMES = Object.fromEntries(LCD_APPS.map(([id, key]) => [id, key]));
 const LCD_TABS = {
@@ -57,11 +59,15 @@ const LCD_TABS = {
   financial: ["parameters", "result"],
   probsim: ["parameters", "result"],
   graph3d: ["objects", "graph", "slice", "relations"],
+  geometry: ["canvas", "measurements", "animationTable"],
   base: ["parameters", "result"],
   calculus: ["parameters", "result"],
   complex: ["parameters", "result"],
 };
 const LCD_TAB_NAMES = {
+  canvas: "geo.canvas",
+  measurements: "geo.measurements",
+  animationTable: "geo.table",
   lists: "lab.lists",
   models: "lab.models",
   tests: "lab.tests",
@@ -244,7 +250,7 @@ export function initScientificTool({
   let worksheetRows = session.initial?.worksheet ?? [];
   const listBook = createStatLists(session);
   const variableData = Object.assign(Object.create(null), session.initial?.variableData);
-  const extraApps = new Set(["financial", "database", "probsim", "graph3d"]);
+  const extraApps = new Set(["financial", "database", "probsim", "graph3d", "geometry"]);
   const companionApps = new Set([...extraApps, "sheet", "recursion", "stat"]);
   let statLab = null;
   const inStatLab = () => app === "stat" && !["parameters", "result"].includes(tab);
@@ -692,7 +698,7 @@ export function initScientificTool({
   }
   function setApp(next, requested) {
     if (!LCD_TABS[next]) return;
-    if (app === "graph3d" && next !== app) aux.get(app)?.unmount();
+    if (next !== app) aux.get(app)?.unmount?.();
     lastTabs.set(app, tab);
     graphReturn = null;
     graphFullscreen = false;
@@ -788,6 +794,13 @@ export function initScientificTool({
           },
           storeList,
           listBook,
+          writeTable: async (cell, rows) => {
+            setApp("sheet", "cells");
+            const accepted = await aux.get("sheet").storeTable(cell, rows);
+            if (!accepted) setApp("geometry", "animationTable");
+            else session.schedule();
+            return accepted;
+          },
           readList: (id) => listBook.read(listBook.active(), id).values,
           publishVariable,
           openTool,
@@ -815,6 +828,7 @@ export function initScientificTool({
           financial: createFinancialApp,
           probsim: createProbSimApp,
           graph3d: createGraph3dApp,
+          geometry: createGeometryApp,
         }[id];
         aux.set(id, factory ? factory(hooks) : createLcdApp(id, hooks));
       }
@@ -921,7 +935,7 @@ export function initScientificTool({
   function back() {
     if (!lcdScreenStack.length) {
       if (inStatLab() && statLab.back()) return;
-      if (app === "graph3d" && aux.get(app)?.back()) return;
+      if (aux.get(app)?.back?.()) return;
       if (tab === "result" && !graphApp()) {
         tab = LCD_TABS[app][0];
         render();
@@ -1152,7 +1166,7 @@ export function initScientificTool({
       })));
       return;
     }
-    if (app === "graph3d" && key === "tools") {
+    if (["graph3d", "geometry"].includes(app) && key === "tools") {
       frame("menu", t("sci.tools"), aux.get(app).tools());
       return;
     }
@@ -1588,9 +1602,13 @@ export function initScientificTool({
       return;
     }
     if (inField && !lcdScreenStack.length && !["Enter", "Escape"].includes(ev.key)) return;
-    if (app === "graph3d" && !inField && !lcdScreenStack.length && ["+", "-"].includes(ev.key)) {
+    if (["graph3d", "geometry"].includes(app) && !inField && !lcdScreenStack.length && ["+", "-"].includes(ev.key)) {
       ev.preventDefault();
       dispatch(ev.key === "+" ? "plus" : "minus");
+      return;
+    }
+    if (app === "geometry" && !inField && !lcdScreenStack.length && /^[1-9]$/.test(ev.key) && aux.get(app)?.move(ev.key)) {
+      ev.preventDefault();
       return;
     }
     if (
