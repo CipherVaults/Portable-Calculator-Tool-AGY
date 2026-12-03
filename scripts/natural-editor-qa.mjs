@@ -96,4 +96,38 @@ export async function verifyNaturalEditor(page) {
       "document.getElementById('sciNatural').getAttribute('aria-label')===" + JSON.stringify(value),
     );
   }
+  const choose = (label) => page.evaluate(
+    'Array.from(document.querySelectorAll("#sciLcdMenu button")).find(b=>b.textContent.includes(' +
+    JSON.stringify(label) + ')).click()');
+  const decimal = (expected) => page.waitFor(
+    "document.getElementById('sciDisplay').textContent.replaceAll(',','')===" + JSON.stringify(expected));
+  for (const [choice, entry, value] of [
+    ["×10^(□)", "100/2*10^(2)", "5000"],
+    ["a ᴇ n", "100/2ᴇ2", "0.5"],
+    ["(a × 10ⁿ)", "100/2ᴇ(2)", "0.5"],
+  ]) {
+    await key("settings");
+    await choose("×10ˣ");
+    await choose(choice);
+    await set("100/2");
+    await key("exp10");
+    await key("2");
+    await source(entry);
+    if (choice === "(a × 10ⁿ)") {
+      await page.waitFor("document.querySelector('#sciNatural [data-math-slot=exponent]')?.textContent==='2'");
+      await key("right");
+      await selection("");
+    }
+    await key("exe");
+    await decimal(value);
+  }
+  // The approximate key applies only to this submission.
+  await set("1/3");
+  await key("exe");
+  await page.waitFor("document.getElementById('sciExactDisplay').getAttribute('aria-label')==='1/3'");
+  await key("shift");
+  await key("exe");
+  await page.waitFor("!document.getElementById('sciDisplay').hidden && document.getElementById('sciExactDisplay').hidden");
+  await key("exe");
+  await page.waitFor("!document.getElementById('sciExactDisplay').hidden && document.getElementById('sciExactDisplay').getAttribute('aria-label')==='1/3'");
 }

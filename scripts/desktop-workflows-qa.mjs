@@ -105,7 +105,7 @@ try {
   await click(main, "#closeSettingsBtn");
   const sci = await calculatorKey(2, "scientific");
   await click(sci, '[data-key-id="home"]');
-  await sci.waitFor('document.querySelectorAll("#sciHomeGrid [data-app]").length === 12');
+  await sci.waitFor('document.querySelectorAll("#sciHomeGrid [data-app]").length === 15');
   await capture(sci, "scientific-mini-home");
   receipt.dualSlots = (await browser.findPages()).map(t => new URL(t.url).searchParams.get("slot")).filter(Boolean).sort();
   assert.deepEqual(receipt.dualSlots, ["1", "2"]);
@@ -144,7 +144,7 @@ try {
   for (const [lang] of languageMenu) {
     await click(manual, '.reader-live [data-lang="' + lang + '"]');
     await manual.waitFor("document.documentElement.lang === " + JSON.stringify(lang));
-    assert.equal(await manual.evaluate('document.querySelectorAll(".reader-live article").length'), 10);
+    assert.equal(await manual.evaluate('document.querySelectorAll(".reader-live article").length'), 15);
     assert.equal(await manual.evaluate("document.documentElement.dir"), lang === "ar" ? "rtl" : "ltr");
     await capture(manual, "manual-" + lang);
   }

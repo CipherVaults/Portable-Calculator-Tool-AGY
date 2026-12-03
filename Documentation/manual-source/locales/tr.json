@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Çevrimdışı kullanım kılavuzu",
-    "reference": "Cihaz başvuru kılavuzu",
+    "reference": "Cihaz başvuru kılavuzu · v2.1",
     "contents": "İçindekiler",
     "search": "Bölüm ara…",
     "clear": "Aramayı temizle",
@@ -36,7 +36,7 @@
     "graphTitle": "Grafiği değer tablosuyla karşılaştırma",
     "graphSteps": "{home} tuşuyla grafik ve tablo uygulamasını açın. İlk fonksiyona {curve} girip eğriyi çizin. Tabloda başlangıcı {minusTwo}, adımı {one} seçin. Her satırı eğrinin ilgili noktasıyla karşılaştırın.",
     "graphRead": "Minimum nokta {vertex}, kökler ise {roots} olur. Grafikte {solve} ile bir kökü veya minimumu bulun. Çözüm pencerenin dışındaysa sınırları genişletip yeniden deneyin.",
-    "keys": "Ekrandaki on iki uygulamadan birini yön tuşları ve {ok} ile seçin veya doğrudan dokunun. {exe} hesaplar, {back} bir düzey geri döner ve {home} ana menüyü açar. Sayfa tuşuyla sayfalar arasında geçin. Masaüstündeki yardımcı panel cihazla eş zamanlı çalışır.",
+    "keys": "Ekrandaki bir uygulamayı yön tuşları ve {ok} ile seçin veya doğrudan dokunun. {exe} hesaplar, {back} bir düzey geri döner ve {home} ana menüyü açar. Sayfa tuşuyla sayfalar arasında geçin. Masaüstündeki yardımcı panel cihazla eş zamanlı çalışır.",
     "editing": "Tuşlardaki ikincil işlevlere {shift} veya {alpha} ile erişin. Kesirde payı girin, paydaya inin ve sağa giderek kesirden çıkın. {format} sonuç gösterimini değiştirir. İşlevler için {catalog}, geçerli uygulamadaki işlemler için {tools} menüsünü açın. Açı birimini cihaz ayarlarından kontrol edin.",
     "apps": "Aşağıdaki girdileri ilgili uygulamalarda deneyin. Hesap tablosunda bir kaynak hücreyi değiştirip onaylayarak bağlı hücreleri güncelleyin. İstatistikte yoğunluk ile birikimli olasılığı ayırt edin.",
     "errors": "Hesaplama uygulamasında {negativeRoot} karmaşık karekökün asal değerini verir. Tekil bir matrisin tersi yoktur. Menüde oklarla ilerleyin, {enter} ile onaylayın ve Esc ile düzenleyiciye dönün.",
@@ -88,5 +88,30 @@
     "title": "Kısayollar, gizlilik ve sınırlar",
     "body": "CipherVaults uygulaması çalışmanızı telemetri göndermeden cihazda saklar. Saklama süresi korumasız geçmişe uygulanır. Sabitlenen, işaretlenen veya not eklenen kayıtlar korunur. Yedek için JSON, geçmişi incelemek için CSV olarak dışa aktarın. Desteklenmeyen yeni sürümlü belgeler salt okunur açılır.",
     "tip": "Ondalık aritmetikte en çok 34 anlamlı basamak kullanılır. Grafikler ve sayısal çözücüler yaklaşık sonuç verir. Takvim tarihleri {dateLo} ile {dateHi}, bölgesel tatil listeleri {years} aralığını kapsar. Tablolu hicri takvimle tahmin edilen bayramlar iki güne kadar kaydırılabilir."
+  },
+  "worksheet-lists": {
+    "title": "Hesap, geçmiş ve listeler",
+    "body": "Hesap ekranında numaralar gizliyken bile 1–9 ve A–L ile menü seçilir. Tek yönlü sekmeler son sekmede durur, döngüsel sekmeler başa döner. SHIFT+INS mevcut terimi sarar. Geçmişteki bir satırı değiştirdiğinizde Ans kullanan sonraki satırlar yeniden hesaplanır.",
+    "tip": "Varsayılan olarak FORMAT tam değer ile ondalık gösterimi değiştirir, SHIFT+FORMAT biçim menüsünü açar. Ayarlarda bu iki işlevin yerini değiştirebilirsiniz. SHIFT+EXE yaklaşık değeri verir. Üs tuşu için ×10^(□), E veya ᴇ seçin. Seq ve RanSamp# ile 1–26 numaralı listeleri kullanın. Aynı tohum aynı örneklemi üretir. SolveN sayısal aramada birbirine yakın kökleri kaçırabilir. İstatistik, son değer tablosu veya denklem çözümü eklemek için VARIABLE menüsünü açın. Matrisin satır ve sütun numaraları 1’den başlar."
+  },
+  "database": {
+    "title": "Periyodik tablo ve sabitler",
+    "body": "HOME üzerinden veri tabanını açın. Bir element seçerek atom ağırlığını, elektron dizilimini ve kimyasal grubunu görün. Simge, ad veya atom numarasıyla arayın. Ağırlık araması girdiğiniz alt sınırdan başlar. Tabloyu + ile büyütün.",
+    "tip": "Bir sabit seçildiğinde değeri, birimi ve belirsizliği gösterilir. Yıldızla kaydı kişisel çekmeceye ekleyin. Kendi değerinizi kaydedebilir veya yayımlanan değere dönebilirsiniz. Aktarmadan önce A–Z arasından değişken seçin ya da hücre adresi girin. Ekle komutu değeri hesap ekranına gönderir."
+  },
+  "financial": {
+    "title": "Finans hesapları",
+    "body": "Yöntemi ve aranan değeri seçin. Nakit çıkışlarını eksi işaretle girin. Kredi için n, I%, PV, FV, P/Y, C/Y ve ödemenin dönem başında mı sonunda mı olduğunu girip PMT değerini hesaplayın. İtfada INT ve PRN ilk seçilen PM1 ödemesine, BAL son PM2 bakiyesine, toplamlar ise tüm aralığa aittir.",
+    "tip": "Nakit akışı sıfırıncı dönemde başlar. PBP gelecek akışları iskonto eder. SL, FP, SYD veya DB ile amortisman tablosunu ve defter değeri grafiğini görün. Tahvil için takas ve vade tarihleriyle kupon sıklığını girin. Temiz fiyat, işlemiş faiz ve kirli fiyatın altındaki kupon tarihlerini açın. Yüzde veya Tarih düğmesi girdileri aktarır."
+  },
+  "graph-sketch": {
+    "title": "Grafik bölgeleri, çizim ve bağlantılı tablo",
+    "body": "Grafik ve tablo ekranında her sınırı bir fonksiyon olarak girin. Tarama için birleşim veya kesişim seçin. Kesikli çizgi sınırı dışarıda bırakır, düz çizgi sınırı içerir. Yatay grafik için x=f(y) kullanın. İfadenin ardından parametre listesi veya kapalı aralık girin.",
+    "tip": "TOOLS içinden Değiştir seçeneğini açıp sağ ve sol oklarla katsayıyı adım adım değiştirin. Çizim aracını seçip grafikte nokta belirtin. Doğru parçası ve çember iki nokta gerektirir. Serbest çizimde sürükleyin. Bağlantılı tablo eğri üzerindeki değeri gösterir. Sayfa tuşu grafik sekmelerini gizler veya geri getirir."
+  },
+  "trials-sheets": {
+    "title": "Olasılık, yineleme ve hesap tablosu",
+    "body": "Benzetimde yazı tura, zar, çark, bilye, kart veya tam sayı seçin. Tohumu, deneme sayısını ve varsa ağırlıkları girin. Hesaplayıp sıklık sütunlarını okuyun ve dışa aktarmak için hedef listeyi seçin. Geometrik ve hipergeometrik dağılımlar da bir giriş listesini toplu işler.",
+    "tip": "Örümcek ağı grafiği için adımı 1 olan birinci dereceden yineleme kullanın. Faz grafiği ardışık terimleri eşler. CSV içe aktarma mevcut sayfayı değiştirir. Kopyasını tutmak için önce dışa aktarın. Grafik için A1:B3 gibi bir aralık seçin. CellIf bir dalı seçer, CellProd aralıktaki değerleri çarpar ve Grab hücreyi okur."
   }
 }

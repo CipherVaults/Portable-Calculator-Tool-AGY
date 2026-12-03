@@ -7,7 +7,7 @@ export function mathDocument(source) {
     source.matchAll(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|[^\s]/gu),
     (m) => m[0],
   );
-  if (parts.some((token) => ["mod", "nPr", "nCr"].includes(token)))
+  if (parts.some((token) => /^(?:mod|npr|ncr|rmdr|intdiv|and|or|xor|xnor|[<>=≤≥≠])$/i.test(token)))
     return { kind: "expression", source };
   let index = 0;
   const precedence = { "+": 10, "-": 10, "*": 20, "/": 20, "^": 30 };
@@ -23,7 +23,7 @@ export function mathDocument(source) {
       node = token === "+" ? operand : { kind: "unary", op: token, operand };
     } else if (/^(?:\d|\.\d)/.test(token)) node = { kind: "number", value: token };
     else if (/^(?:[A-Za-z_]|π)/.test(token)) {
-      if (parts[index] === "(" && token !== "Ans" && !/^[A-Z]$/.test(token)) {
+      if (parts[index] === "(" && !/^(?:Ans|pi|π|e|[A-Z])$/.test(token)) {
         index++;
         const args = [read(0, depth + 1)];
         while (parts[index] === ",") {
@@ -46,7 +46,7 @@ export function mathDocument(source) {
         implicit = true;
         op = "*";
       }
-      const p = precedence[op];
+      const p = implicit ? (/^(?:π|pi|Ans|e|[A-Z]|Xbar|R2|FResult|RResult|SimResult|PlyResult)$/.test(parts[index]) ? 28 : 24) : precedence[op];
       if (p < minimum) break;
       if (!implicit) index++;
       const right = read(op === "^" ? p : p + 1, depth + 1);
@@ -326,5 +326,13 @@ export function createMathEditor(field, view) {
       event.stopPropagation();
     }
   });
-  return { render, insert, move, undo };
+  function wrapFollowing() {
+    if(field.selectionStart!==field.selectionEnd) return;
+    const at=field.selectionStart;
+    const node=[...view.querySelectorAll("[data-math-start]")].filter(n=>Number(n.dataset.mathStart)===at &&
+      Number(n.dataset.mathRank)>=25).sort((a,b)=>Number(b.dataset.mathEnd)-Number(a.dataset.mathEnd))[0];
+    const atom=/^(?:[\d.]+|[a-zA-Z]+|π)/.exec(field.value.slice(at));
+    select(at,node ? Number(node.dataset.mathEnd) : at+(atom?.[0].length || 0));
+  }
+  return { render, insert, move, undo, wrapFollowing };
 }

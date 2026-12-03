@@ -171,7 +171,7 @@
   flex: 1;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
   gap: 0;
   padding: 0.1em;
 }
@@ -365,3 +365,147 @@
 #sciLcd [hidden] {
   display: none;
 }
+
+.financial-chart {
+  display: block;
+  inline-size: 100%;
+  max-block-size: 10rem;
+}
+.financial-chart polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.financial-form,
+.financial-results {
+  display: grid;
+  gap: 0.45em;
+  align-content: start;
+}
+.financial-form input,
+.financial-form select {
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+.financial-results {
+  overflow: auto;
+}
+.financial-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25em 0.7em;
+  padding-block: 0.3em;
+  border-block-end: 1px solid currentColor;
+}
+.financial-heading span {
+  font-size: 0.8em;
+}
+.financial-results td {
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.financial-results .financial-answer {
+  color: var(--lcd-active-ink);
+  background: var(--lcd-active-bg);
+}
+#sciWbSolverPane .financial-form {
+  grid-template-columns: repeat(auto-fit, minmax(min(15em, 100%), 1fr));
+}
+
+/* The periodic grid retains the international left-to-right group ordering. */
+.db-surface {
+  color: var(--hw-lcd-fg);
+  background: var(--hw-lcd-bg);
+  padding: .2em;
+}
+.db-controls, .db-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .2em;
+}
+.db-controls input { flex: 1 1 5em; inline-size: 6em; }
+.db-controls select { max-inline-size: 8.5em; }
+.db-surface .db-controls { font-size: .86em; }
+.db-grid-scroll {
+  position: relative;
+  overflow: auto;
+  max-block-size: 15em;
+  scrollbar-width: thin;
+  direction: ltr;
+}
+.db-grid {
+  display: grid;
+  grid-template-columns: 1.45em repeat(18, minmax(0, 1fr));
+  gap: 1px;
+  margin-block: .2em;
+}
+.db-grid.db-zoom { min-inline-size: 43em; }
+.db-axis {
+  text-align: center;
+  font-size: .65em;
+  font-variant-numeric: tabular-nums;
+  align-self: center;
+}
+.db-surface .db-grid button, #sciLcdViewport .db-grid button {
+  background-color: var(--db-series-color, var(--db-metal));
+  color: var(--db-ink);
+  padding: 0;
+  font-size: .76em;
+  line-height: 1.15;
+  font-weight: 650;
+  border-radius: .1em;
+  border: 1px solid transparent;
+}
+.db-grid [data-series="alkali-metal"] { --db-series-color: var(--db-alkali); }
+.db-grid [data-series="alkaline-earth-metal"] { --db-series-color: var(--db-earth); }
+.db-grid [data-series="metalloid"] { --db-series-color: var(--db-metalloid); }
+.db-grid [data-series="post-transition-metal"] { --db-series-color: var(--db-post); }
+.db-grid [data-series="nonmetal"] { --db-series-color: var(--db-nonmetal); }
+.db-grid [data-series="halogen"] { --db-series-color: var(--db-halogen); }
+.db-grid [data-series="noble-gas"] { --db-series-color: var(--db-noble); }
+.db-grid [data-series="lanthanide"] { --db-series-color: var(--db-lanthanide); }
+.db-grid [data-series="actinide"] { --db-series-color: var(--db-actinide); }
+.db-surface .db-grid .db-muted, #sciLcdViewport .db-grid .db-muted {
+  background-color: var(--hw-lcd-bg);
+  color: var(--hw-lcd-fg);
+}
+.db-surface .db-grid [aria-pressed="true"], #sciLcdViewport .db-grid [aria-pressed="true"] {
+  background: var(--hw-lcd-fg);
+  color: var(--hw-lcd-bg);
+  border-color: var(--hw-lcd-fg);
+}
+.db-list { display: grid; gap: .15em; }
+.db-surface .db-list button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  text-align: start;
+  gap: .5em;
+  overflow-wrap: anywhere;
+}
+.db-list small, .db-detail output { font-variant-numeric: tabular-nums; }
+.db-detail { display: grid; gap: .25em; }
+.db-detail p { margin: 0; }
+.db-detail strong { flex: 1; }
+.db-detail output { font-size: 1.15em; font-weight: 650; overflow-wrap: anywhere; }
+.db-actions input { inline-size: 4em; }
+.db-detail .db-actions button, .db-companion .db-actions button, #sciLcdViewport .db-detail button {
+  padding-inline: .4em;
+  border: 1px solid currentColor;
+}
+.db-companion { overflow: auto; padding: 1em; }
+.db-companion .db-grid-scroll { max-block-size: none; }
+.db-companion .db-controls, .db-companion .db-actions { margin-block-end: .6em; }
+.db-companion .db-grid button { min-block-size: 2.25em; font-size: .91em; }
+.db-companion .db-detail { margin-block-start: .8em; border-block-start: 1px solid currentColor; padding-block-start: .7em; }
+.db-companion input, .db-companion select, .db-companion button, .db-companion summary {
+  background: var(--hw-lcd-bg);
+  color: var(--hw-lcd-fg);
+}
+
+
+#card-scientific.lcd-fullscreen #sciLcd { grid-template-rows: 1.6em minmax(0,1fr); }
+#sciLcdSoftbar[hidden] { display: none; }

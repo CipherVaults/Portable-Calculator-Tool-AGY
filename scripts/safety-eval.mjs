@@ -36,7 +36,8 @@ function assert(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 
-const snapshotField = readFileSync(join(ROOT, "crates/pcalc-api/schema/history-v1-snapshot-field.txt"), "utf8");
+const snapshotField = "instrumentState";
+const legacySnapshotField = readFileSync(join(ROOT, "crates/pcalc-api/schema/history-v1-snapshot-field.txt"), "utf8");
 
 function instrumentEntry(id) {
   const expression = "det(A) " + id;
@@ -241,7 +242,14 @@ async function runDeterministicSafetyChecks() {
   const reimported = await validateImportBundle(JSON.stringify(richBundle), wasmCall);
   assert(reimported.ok && isDeepStrictEqual(reimported.bundle.historyEntries[0][snapshotField], richRow[snapshotField]),
     "Validated JSON export/import must preserve every instrument snapshot field");
-  const csv = buildHistoryCsv([richRow], new Map(), wasmCall("meta.versions", {}).result.historySnapshotField);
+  const metaField = wasmCall("meta.versions", {}).result.historySnapshotField;
+  assert(metaField === snapshotField, "Metadata must name the current snapshot field");
+  const { instrumentState, ...base } = richRow;
+  const old = {...base, [legacySnapshotField]: instrumentState};
+  const importedOld = await validateImportBundle(JSON.stringify(buildExportBundle({appVersion:"2.0.0", historyEntries:[old]})), wasmCall);
+  assert(importedOld.ok && isDeepStrictEqual(importedOld.bundle.historyEntries[0][snapshotField], instrumentState) &&
+    !(legacySnapshotField in importedOld.bundle.historyEntries[0]), "Existing JSON backups must migrate losslessly");
+  const csv = buildHistoryCsv([richRow], new Map(), metaField);
   assert(csv.includes(snapshotField + "\r\n") && csv.includes('""a11"":""1/3""'), "CSV must quote structured instrument inputs");
 
   // Atomic rejection on newer schema bundle
@@ -305,6 +313,42 @@ async function runBrowserSafetyAndPerf() {
     await perfPage.setViewport({ width: 1280, height: 800 });
     await perfPage.goto(`${server.url}/index.html`);
     await perfPage.waitFor(`document.documentElement.dataset.engineReady === "true"`);
+
+    const oldRows = ["legacy-incremental", "legacy-document"].map((id) => {
+      const {instrumentState, ...row} = instrumentEntry(id);
+      return {...row, [legacySnapshotField]: instrumentState};
+    });
+    await perfPage.evaluate(`(async () => {
+      const db = await new Promise((resolve, reject) => {
+        const req = indexedDB.open("portable-calculator-tool-v1", 2);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const rows = ${JSON.stringify(oldRows)};
+      const tx = db.transaction(["history_entries","docs"], "readwrite");
+      tx.objectStore("history_entries").put(rows[0]);
+      tx.objectStore("docs").put(JSON.stringify({schemaVersion:1,entries:[rows[1]]}),"history");
+      await new Promise((resolve,reject) => { tx.oncomplete=resolve; tx.onerror=() => reject(tx.error); });
+      db.close();
+    })()`);
+    await perfPage.goto(`${server.url}/index.html`);
+    await perfPage.waitFor(`document.documentElement.dataset.engineReady === "true" &&
+      Number(document.getElementById("historySection").dataset.totalEntries) === 2`);
+    const migrated = await perfPage.evaluate(`(async () => {
+      const db = await new Promise((resolve,reject) => {
+        const req=indexedDB.open("portable-calculator-tool-v1",2);
+        req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error);
+      });
+      const rows = await new Promise((resolve,reject) => {
+        const req=db.transaction("history_entries").objectStore("history_entries").getAll();
+        req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error);
+      });
+      db.close();
+      return rows;
+    })()`);
+    assert(migrated.length === 2 && migrated.every(row => !(legacySnapshotField in row) &&
+      isDeepStrictEqual(row[snapshotField],instrumentEntry(row.id)[snapshotField])),
+      "Blob and incremental IndexedDB snapshots must survive reload with inputs and steps intact");
 
     // Seed 2,200 valid records directly into IndexedDB `history_entries` (1,800 unprotected + 400 protected)
     const seededCount = await perfPage.evaluate(`(async () => {

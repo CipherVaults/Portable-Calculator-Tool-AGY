@@ -1,5 +1,21 @@
 // VectorCraft masters expressed as SVG primitives for the offline renderer.
 const instrumentArtwork = {
+  "database": [
+    ["path", {"d": "M2 5H6V9H10V13H14V9H18V5H22V20H2Z", "fill": "none", "stroke": "currentColor", "stroke-width": "2"}],
+    ["path", {"d": "M2 16H22M6 12V20M10 15V20M14 15V20M18 10V20", "fill": "none", "stroke": "currentColor", "stroke-width": "1.5"}]
+  ],
+  "financial": [
+    ["path", {"d": "M2 8L12 3L22 8ZM3 20H21", "fill": "none", "stroke": "currentColor", "stroke-width": "2"}],
+    ["path", {"d": "M5 10V17M10 10V17M14 10V17M19 10V17", "stroke": "currentColor", "stroke-width": "2"}]
+  ],
+  "probability": [
+    ["rect", {"x": "3", "y": "3", "width": "18", "height": "18", "rx": "3", "fill": "none", "stroke": "currentColor", "stroke-width": "2"}],
+    ["circle", {"cx": "7", "cy": "7", "r": "1.6", "fill": "currentColor"}],
+    ["circle", {"cx": "17", "cy": "7", "r": "1.6", "fill": "currentColor"}],
+    ["circle", {"cx": "12", "cy": "12", "r": "1.6", "fill": "currentColor"}],
+    ["circle", {"cx": "7", "cy": "17", "r": "1.6", "fill": "currentColor"}],
+    ["circle", {"cx": "17", "cy": "17", "r": "1.6", "fill": "currentColor"}]
+  ],
   "battery": [
     ["rect", {"x":"2","y":"5","width":"17","height":"14","rx":"1","fill":"none","stroke":"currentColor","stroke-width":"2"}],
     ["rect", {"x":"5","y":"8","width":"11","height":"8","fill":"currentColor"}],

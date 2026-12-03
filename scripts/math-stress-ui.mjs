@@ -4,6 +4,9 @@ import { chromium } from "playwright-core";
 import { findLocalBrowser } from "./browser-boot.mjs";
 import { startStaticServer } from "./serve-web.mjs";
 import { crossWorkspaceCases } from "./math-stress-workspaces.mjs";
+import { databaseCases } from "./math-stress-database.mjs";
+import { bundleUiCases } from "./math-stress-bundle.mjs";
+import { financialCases } from "./math-stress-financial.mjs";
 import { graphCases } from "./math-stress-graphs.mjs";
 
 const numeric = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i;
@@ -47,8 +50,8 @@ function differences(actual, expected, tolerance, errors) {
   return atScale(magnitude, scale) <= bound;
 }
 
-export async function runMathUi(cases = []) {
-  const server = await startStaticServer();
+export async function runMathUi(cases = [], serverOptions = {}) {
+  const server = await startStaticServer(serverOptions);
   let browser;
   const rows = [];
   try {
@@ -126,6 +129,7 @@ export async function runMathUi(cases = []) {
       currentAngle = unit;
     };
     const format = async (name) => {
+      await key("shift");
       await key("format");
       await menu(name);
     };
@@ -259,6 +263,7 @@ export async function runMathUi(cases = []) {
         for (const [index, id] of Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ").entries()) {
           await expr(index ? "Ans+1" : "1");
           await key("variable");
+          if (index >= 20) await page.keyboard.press("l");
           await menu(new RegExp("^" + id + "\\s"));
           await menu(id + " ← Ans");
         }
@@ -275,8 +280,104 @@ export async function runMathUi(cases = []) {
     }
     await sciencePanels(ui, cases, angle);
     await auxiliaryCases(ui, cases);
+    await open("calculate");
+    await angle("deg");
+    for (const c of cases.filter((c) => c.worksheetDisplay !== undefined)) {
+      await observe(
+        c.id,
+        c.equation,
+        c.worksheetDisplay,
+        async () => {
+          for (const setup of c.worksheetSetup ?? []) await expr(setup);
+          await expr(c.equation);
+          const text = normalize(await read("#sciDisplay"));
+          if (Array.isArray(c.worksheetDisplay)) {
+            if (!/^\{.*\}$/.test(text)) throw Error(text);
+            const values = text.slice(1, -1).trim();
+            return values ? values.split(",").map((v) => v.trim()) : [];
+          }
+          return text;
+        },
+        { absolute: c.atol, relative: c.rtol },
+      );
+    }
+    await observe("worksheet-cascade", "Edit 2 → 5, then replay Ans×3 and Ans+1", "16", async () => {
+      await expr("2");
+      await expr("Ans*3");
+      await expr("Ans+1");
+      await tab("history");
+      await loc(".lcd-content [data-history-index='2']").click();
+      await expr("5");
+      await tab("history");
+      const row = await read(".lcd-content [data-history-index='0']");
+      await tab("worksheet");
+      return row.split(" = ").at(-1);
+    });
+    await observe(
+      "worksheet-list26",
+      "Store {2,5,9} in List 26 and calculate successive differences",
+      "{3, 4}",
+      async () => {
+        await expr("{2,5,9}→List 26");
+        await expr("ΔList(List 26)");
+        return read("#sciDisplay");
+      },
+    );
+    await observe("worksheet-list-domain", "Reject zero divisors and mismatched dimensions, retaining the stored list", [true, true, "{2, 4}"], async () => {
+      await expr("{2,4}→List1");
+      await expr("3/{0,4}→List1");
+      const zero = await loc("#sciError").isVisible();
+      await expr("{1,2}+{3}");
+      const dimension = await loc("#sciError").isVisible();
+      await expr("List1");
+      return [zero, dimension, await read("#sciDisplay")];
+    });
+    await observe("worksheet-list-capacity", "Add 999 pairs of 34-digit list entries", [999, true], async () => {
+      const value = "1234567890123456789012345678901234";
+      await expr("Seq(" + value + ",x,1,999)→List1");
+      await expr("List1+List1");
+      const entries = (await loc("#sciDisplay").textContent()).slice(1, -1).split(", ");
+      return [entries.length, entries.every(n => n === String(BigInt(value) * 2n))];
+    });
+    await observe("worksheet-wrap", "Wrap the second term in 1+25 with a square root", "6", async () => {
+      await field("#sciExprInput", "1+25");
+      await loc("#sciExprInput").evaluate((f) => {
+        f.focus();
+        f.setSelectionRange(2, 2);
+      });
+      await key("shift");
+      await key("delete");
+      await key("radical");
+      await expr(await loc("#sciExprInput").inputValue());
+      return read("#sciDisplay");
+    });
+    await observe("worksheet-factor-dialog", "Factor 360 from the Tools menu", "2^3 × 3^2 × 5", async () => {
+      await expr("360");
+      await key("tools");
+      await menu(/prime factor/i);
+      const result = await read("#sciLcdMenu button");
+      await key("back");
+      return result;
+    });
+    await observe(
+      "worksheet-fullscreen",
+      "Hide and show graph tabs with the page rocker",
+      [true, true],
+      async () => {
+        await open("graph");
+        await tab("graph");
+        await key("page-down");
+        const hidden = await loc("#sciLcdSoftbar").isHidden();
+        await key("page-up");
+        return [hidden, await loc("#sciLcdSoftbar").isVisible()];
+      },
+    );
+    await financialCases(cases, ui);
     await graphCases(ui, cases, angle);
     await crossWorkspaceCases(ui, cases);
+    await workspace("scientific");
+    await bundleUiCases(ui, cases);
+    await databaseCases(ui, cases);
     if (errors.length)
       rows.push({
         id: "browser-errors",
@@ -306,7 +407,7 @@ async function sciencePanels(ui, cases, angle) {
     "calc.vector": "matrix",
     "calc.stats": "stat",
   };
-  for (const c of cases.filter((c) => kinds[c.op])) {
+  for (const c of cases.filter((c) => kinds[c.op] && c.worksheetDisplay === undefined)) {
     const { req: r, checks } = c;
     let kind = kinds[c.op],
       action = r.action,

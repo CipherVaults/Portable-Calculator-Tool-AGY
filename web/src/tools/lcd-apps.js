@@ -1,4 +1,5 @@
-import { el } from "../dom.js";
+import { el, downloadTextFile } from "../dom.js";
+import { worksheetCsvCells, worksheetCsvText, worksheetRangePoints, worksheetPlot } from "./worksheet-graphs.js";
 import { engineCall } from "../engine.js";
 import { t, normalizeAsciiDigits, localizeDigits } from "../i18n.js";
 
@@ -34,7 +35,7 @@ function lcdGrid(headers, rows, select) {
   return table;
 }
 
-export function createLcdApp(id, { angle, changeTab, record }) {
+export function createLcdApp(id, { angle, changeTab, record, publishVariable }) {
   const inputs = el("form", { className: "lcd-form" });
   const output = el("div", { className: "lcd-output", attrs: { "aria-live": "polite" } });
   const error = el("div", { className: "lcd-error", attrs: { role: "alert" } });
@@ -56,7 +57,26 @@ export function createLcdApp(id, { angle, changeTab, record }) {
     ["C3", "=A3*B3"],
   ]);
   let values = new Map(),
-    sheetDraft = null;
+    sheetDraft = null, sequenceRows = [], grabbing = false;
+  let companion=null,activePlot=null,lcdHost=null;
+  function syncCompanion() {
+    if (!companion?.isConnected || lcdHost?.closest("#card-scientific")?.dataset.lcdApp!==id) return;
+    const title=t(id==="sheet"?"lcd.sheet":"lcd.recursion");
+    const children=[el("h2",{text:title})];
+    if (activePlot) children.push(worksheetPlot(activePlot.series,activePlot.title));
+    const data=output.querySelector("table")?.cloneNode(true);
+    if(data){
+      for(const cell of data.querySelectorAll("[data-address]")){
+        const addr=cell.dataset.address;delete cell.dataset.address;
+        cell.addEventListener("click",()=>{sheetSelect(addr);changeTab("formula");});
+      }
+      children.push(data);
+    }
+    companion.replaceChildren(...children);
+  }
+  function plot(host,series,title){
+    activePlot={series,title};host.replaceChildren(worksheetPlot(series,title));syncCompanion();
+  }
 
   function add(key, label, value, options) {
     const control = lcdField(inputs, label, value, options);
@@ -102,7 +122,19 @@ export function createLcdApp(id, { angle, changeTab, record }) {
       cell.dataset.address = addr;
       cell.tabIndex = -1;
       cell.setAttribute("aria-selected", String(addr === selected));
-      cell.addEventListener("click", () => {
+      cell.addEventListener("click", (event) => {
+        if(event.shiftKey) {
+          fields.get("chartRange").value=selected+":"+addr;
+          changeTab("chart");return;
+        }
+        if (grabbing) {
+          const source = fields.get("source");
+          source.setRangeText(addr, source.selectionStart, source.selectionEnd, "end");
+          grabbing = false;
+          changeTab("formula");
+          source.focus();
+          return;
+        }
         sheetSelect(addr);
         changeTab("formula");
       });
@@ -121,12 +153,11 @@ export function createLcdApp(id, { angle, changeTab, record }) {
       );
       drawSheet();
     } else if (id === "recursion") {
-      output.replaceChildren(
-        lcdGrid(
-          ["n", "aₙ", "Σaₖ"],
-          data.rows.map((r) => [r.n, r.values.a, r.sums?.a]),
-        ),
-      );
+      sequenceRows = data.rows;
+      const names=Object.keys(sequenceRows[0]?.values||{});
+      const matrix=sequenceRows.map(r=>[r.n,...names.map(n=>r.values[n]),...names.map(n=>r.sums?.[n])]);
+      publishVariable?.("RResult",matrix);
+      output.replaceChildren(lcdGrid(["n",...names.map(n=>n+"ₙ"),...names.map(n=>"Σ"+n+"ₖ")],matrix));
     } else if (id === "inequality") {
       const intervals = data.intervals.map(
         (i) => (i.loClosed ? "[" : "(") + (i.lo ?? "−∞") + ", " + (i.hi ?? "+∞") + (i.hiClosed ? "]" : ")"),
@@ -169,7 +200,10 @@ export function createLcdApp(id, { angle, changeTab, record }) {
       return [
         "calc.recurrence.table",
         {
-          rules: [{ id: "a", order: seeds.length, rhs: value("rhs"), seeds }],
+          rules: [
+            { id: "a", order: seeds.length, rhs: value("rhs"), seeds },
+            ...(value("rhsB") ? [{ id:"b", order:list("seedsB").length, rhs:value("rhsB"), seeds:list("seedsB") }] : [])
+          ],
           initialIndex: number("initial"),
           start: number("start"),
           count: number("count"),
@@ -210,13 +244,16 @@ export function createLcdApp(id, { angle, changeTab, record }) {
         selected = sheetDraft.address;
       }
       drawResult(result.result);
+      syncCompanion();
       if (show) changeTab(id === "sheet" ? "cells" : id === "recursion" ? "table" : "result");
       if (save) {
         record?.(id, capture(), output.innerText.slice(0, 512));
       }
     } catch (e) {
       if (ticket === generation) error.textContent = e.message;
+      return false;
     }
+    return true;
   }
   function capture() {
     const data = { fields: Object.fromEntries([...fields].map(([k, f]) => [k, f.value])) };
@@ -226,6 +263,27 @@ export function createLcdApp(id, { angle, changeTab, record }) {
   if (id === "sheet") {
     add("address", t("lcd.cell"), selected);
     add("source", t("lcd.formula"), sources.get(selected));
+    const grab = el("button",{type:"button",text:t("bundle.grab")});
+    grab.addEventListener("click",()=>{grabbing=true;changeTab("cells");});
+    inputs.append(grab);
+    const csvFile=el("input",{type:"file",attrs:{accept:".csv,text/csv","aria-label":t("bundle.importCsv")}});
+    csvFile.addEventListener("change",async()=>{
+      const file=csvFile.files[0]; if(!file)return;
+      const token=++generation;
+      try{
+        if(file.size>256*1024)throw Error(t("sci.invalid"));
+        const cells=worksheetCsvCells(await file.text());
+        const response=await engineCall("calc.sheet.recalculate",{version:1,revision:revision+1,cells});
+        if(token!==generation)return;
+        if(response.ok!=="true")throw Error(response.error?.message||t("sci.invalid"));
+        sources.clear();revision++; selected="A1";drawResult(response.result);sheetSelect("A1");error.textContent="";
+        changeTab("cells");
+      }catch(e){if(token===generation)error.textContent=e.message;}finally{csvFile.value="";}
+    });
+    const csvExport=el("button",{type:"button",text:t("action.exportCsv")});
+    csvExport.addEventListener("click",()=>downloadTextFile("worksheet.csv",worksheetCsvText(sheetCells),"text/csv;charset=utf-8"));
+    inputs.append(el("label",{className:"lcd-field"},[el("span",{text:t("bundle.importCsv")}),csvFile]),csvExport);
+    add("chartRange",t("bundle.chartRange"),"A1:B3");
     const fillGroup = el("details", {}, [el("summary", { text: t("lcd.fill") })]);
     inputs.append(fillGroup);
     const range = lcdField(fillGroup, "A1:D10", "C1:C10");
@@ -243,6 +301,8 @@ export function createLcdApp(id, { angle, changeTab, record }) {
   } else if (id === "recursion") {
     add("rhs", "aₙ₊ₛ =", "a(n+1)+a(n)");
     add("seeds", t("lcd.seeds"), "0,1");
+    add("rhsB", "bₙ₊ₛ =", "");
+    add("seedsB", "b₀, b₁", "1");
     add("initial", "n₀", "0");
     add("start", "n", "0");
     add("count", "N", "6");
@@ -305,10 +365,49 @@ export function createLcdApp(id, { angle, changeTab, record }) {
   });
   if (id === "sheet") calculate(false, false, null, true);
   return {
+    renderCompanion(host) {companion=host;syncCompanion();},
     render(host, tab) {
+      lcdHost=host;activePlot=null;
+      if (id === "sheet" && tab === "chart") {
+        try {plot(host,[worksheetRangePoints(sheetCells,value("chartRange"))],value("chartRange"));}
+        catch(e){host.replaceChildren(el("output",{text:e.message}));}
+        return;
+      }
+      if (id === "recursion" && ["phase","web"].includes(tab)) {
+        const container=el("div",{className:"lcd-output"});host.replaceChildren(container);
+        const draw = async()=>{
+          if (!await calculate(false,false)) throw Error(error.textContent);
+          if (!container.isConnected) return;
+          if (tab==="phase") {
+            const points=sequenceRows.map(r=>[Number(r.values.a),Number(r.values.b)]);
+            if (!points.every(p=>p.every(Number.isFinite))) throw Error(t("bundle.twoRules"));
+            plot(container,[points],"aₙ, bₙ");return;
+          }
+          if (list("seeds").length!==1 || number("step")!==1) throw Error(t("bundle.webRule"));
+          const sequence=sequenceRows.map(r=>Number(r.values.a));
+          if (sequence.length<2 || !sequence.every(Number.isFinite)) throw Error(t("sci.invalid"));
+          const staircase=[[sequence[0],0]];
+          for(let i=1;i<sequence.length;i++)staircase.push([sequence[i-1],sequence[i]],[sequence[i],sequence[i]]);
+          const lo=Math.min(...sequence),hi=Math.max(...sequence),pad=Math.max((hi-lo)/12,0.05);
+          const expression=value("rhs").replace(/\ba\s*\(\s*n\s*\)/gi,"(x)");
+          const curve=await engineCall("graph.sample",{functions:[{id:"a",expression}],xMin:lo-pad,xMax:hi+pad,yMin:lo-pad,yMax:hi+pad,pixelWidth:256});
+          if(!container.isConnected)return;
+          if(curve.ok!=="true" || curve.result.curves[0].error)throw Error(t("bundle.webRule"));
+          const paths=curve.result.curves[0].segments;
+          plot(container,[[[lo-pad,lo-pad],[hi+pad,hi+pad]],staircase,...paths],"aₙ, aₙ₊₁");
+        };
+        draw().catch(e=>{container.textContent=e.message;});
+        return;
+      }
       host.replaceChildren(["result", "table", "cells"].includes(tab) ? output : inputs);
     },
     calculate,
+    async storeCell(address,valueToStore) {
+      if(id!=="sheet" || !sheetAddress.test(address)) return false;
+      fields.get("address").value=address;
+      fields.get("source").value=String(valueToStore);
+      return calculate(false,false);
+    },
     move(key) {
       if (id !== "sheet" || !output.isConnected) return false;
       const c = Math.max(0, Math.min(25, selected.charCodeAt(0) - 65 + ({ left: -1, right: 1 }[key] || 0)));

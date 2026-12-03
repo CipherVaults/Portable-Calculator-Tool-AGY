@@ -10,7 +10,7 @@ The 43 operations in `pcalc-api` serve both Tauri IPC and the WASM worker. About
 
 Main and each numbered Mini run the same tool modules. A desktop reservation covers the interval between choosing a label and finishing WebView construction. Web Locks coordinate named pop-outs in the same browser origin. The launching surface reads the saved default mode. Switching modes inside a window affects its own workspace.
 
-Advanced History entries add an optional `casioState` object. Version 1 carries the active sub-mode, settings, operation inputs, display result and steps within a 48 KiB UTF-8 budget. The enclosing single-entry operation retains its 64 KiB cap. Existing rows use their original restoration path. Native writes use DocStore compare-and-save. Browser writes update individual rows and enforce retention caps in an IndexedDB transaction. BroadcastChannel notifies open surfaces after a successful write.
+Advanced History entries add an optional `instrumentState` object. Existing v1 snapshots are accepted under their original property name and serialized under the current name. Version 1 carries the active sub-mode, settings, operation inputs, display result and steps within a 48 KiB UTF-8 budget. The enclosing single-entry operation retains its 64 KiB cap. Existing rows use their original restoration path. Native writes use DocStore compare-and-save. Browser writes update individual rows and enforce retention caps in an IndexedDB transaction. BroadcastChannel notifies open surfaces after a successful write.
 
 The following sections preserve the milestone architecture and the governing UI contract.
 

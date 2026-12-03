@@ -3,6 +3,9 @@
 const INSTRUMENT_SESSION_LIMIT = 384 * 1024;
 const INSTRUMENT_FORM_LIMIT = 4096;
 const instrumentSessionApps = new Set([
+  "database",
+  "financial",
+  "probsim",
   "calculate",
   "graph",
   "dynamic",
@@ -23,8 +26,13 @@ const instrumentSessionOwn = (value) => value !== null && typeof value === "obje
 const instrumentSessionText = (v, max = INSTRUMENT_FORM_LIMIT) => typeof v === "string" && v.length <= max;
 const instrumentDecimalPart = "(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?";
 const instrumentNumberPattern = new RegExp(
-  "^(?:[+-]?" + instrumentDecimalPart + "|(?:[+-]?" + instrumentDecimalPart +
-  "[+-]|[+-]?)(?:" + instrumentDecimalPart + ")?i)$",
+  "^(?:[+-]?" +
+    instrumentDecimalPart +
+    "|(?:[+-]?" +
+    instrumentDecimalPart +
+    "[+-]|[+-]?)(?:" +
+    instrumentDecimalPart +
+    ")?i)$",
 );
 const instrumentSessionNumber = (v) => instrumentSessionText(v, 192) && instrumentNumberPattern.test(v);
 function instrumentSessionFields(fields) {
@@ -34,6 +42,49 @@ function instrumentSessionFields(fields) {
       /^[a-zA-Z0-9_-]{1,48}$/.test(k) &&
       !["__proto__", "constructor", "prototype"].includes(k) &&
       instrumentSessionText(v),
+  );
+}
+const instrumentScalarNames = new Set(["Xbar", "R2", "FResult", "RResult", "SimResult", "PlyResult"]);
+function instrumentBindings(v) {
+  return (
+    instrumentSessionOwn(v) &&
+    Object.entries(v).every(
+      ([k, n]) =>
+        (/^[A-Z]$/.test(k) || instrumentScalarNames.has(k)) &&
+        (instrumentSessionNumber(n) ||
+          (instrumentScalarNames.has(k) &&
+            Array.isArray(n) &&
+            n.length <= 1000 &&
+            n.every(
+              (row) =>
+                Array.isArray(row) &&
+                row.length <= 26 &&
+                row.every((v) => v === null || instrumentSessionNumber(v)),
+            ))),
+    )
+  );
+}
+function instrumentSeed(n) {
+  return Number.isInteger(n) && n >= 0 && n <= 0xffffffff;
+}
+function instrumentWorksheet(v) {
+  return (
+    Array.isArray(v) &&
+    v.length <= 30 &&
+    v.every(
+      (row) =>
+        instrumentSessionOwn(row) &&
+        instrumentSessionText(row.source) &&
+        ["rad", "deg", "grad"].includes(row.unit) &&
+        instrumentSessionNumber(row.value) &&
+        instrumentSessionNumber(row.prior) &&
+        instrumentSessionText(row.display, 65536) &&
+        instrumentSessionText(row.special, 65536) &&
+        (row.exact === null || instrumentSessionText(row.exact)) &&
+        instrumentBindings(row.bindings) &&
+        instrumentSeed(row.seed) &&
+        instrumentSeed(row.nextSeed),
+    )
   );
 }
 function instrumentSessionDocument(s) {
@@ -49,10 +100,30 @@ function instrumentSessionDocument(s) {
     !instrumentSessionOwn(s.forms)
   )
     return false;
+  if (
+    (s.worksheet !== undefined && !instrumentWorksheet(s.worksheet)) ||
+    (s.variableData !== undefined && !instrumentBindings(s.variableData)) ||
+    (s.seed !== undefined && !instrumentSeed(s.seed)) ||
+    (s.lists !== undefined &&
+      !(
+        instrumentSessionOwn(s.lists) &&
+        Object.entries(s.lists).every(
+          ([id, values]) =>
+            /^(?:[1-9]|1[0-9]|2[0-6])$/.test(id) &&
+            Array.isArray(values) &&
+            values.length <= 999 &&
+            values.every(instrumentSessionNumber),
+        )
+      ))
+  )
+    return false;
   const c = s.calculator,
     o = s.options;
   if (
     !instrumentSessionText(c.expression) ||
+    (c.special !== undefined && !instrumentSessionText(c.special, 65536)) ||
+    (o.formatKey !== undefined && !["menu", "toggle"].includes(o.formatKey)) ||
+    (o.exponentKey !== undefined && !["power", "mantissa", "engineering"].includes(o.exponentKey)) ||
     !instrumentSessionNumber(c.ans) ||
     !instrumentSessionNumber(c.canonical) ||
     !(c.exact === null || instrumentSessionText(c.exact)) ||

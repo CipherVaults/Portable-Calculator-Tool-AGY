@@ -9,6 +9,7 @@ import { textbookExpression, textbookMatrix } from "./textbook.js";
 const SCI_OPERATIONS = {
   calculus: [
     ["derivative", "d/dx"],
+    ["secondDerivative", "d²/dx²"],
     ["integral", "∫ dx"],
     ["sum", "Σ"],
     ["product", "Π"],
@@ -31,6 +32,7 @@ const SCI_OPERATIONS = {
     ["quartic", "lcd.quartic"],
     ["linear", "sci.linear"],
     ["root", "sci.root"],
+    ["solveN", "SolveN"],
   ],
   matrix: [
     ["add", "A + B"],
@@ -59,6 +61,8 @@ const SCI_OPERATIONS = {
     ["normal", "N(μ, σ²)"],
     ["binomial", "Bin(n, p)"],
     ["poisson", "Pois(λ)"],
+    ["geometric", "Geo(p)"],
+    ["hypergeometric", "Hypergeo(N,M,n)"],
     ["studentT", "t(ν)"],
     ["chiSquare", "χ²(ν)"],
     ["f", "F(d₁,d₂)"],
@@ -96,6 +100,11 @@ function scienceComplex(z, decimal = String) {
 }
 
 function scienceAnswer(res, decimal, polar) {
+  if (res.probabilities) {
+    const items = res.probabilities.map((p) => p.endpoint || decimal(String(p.value)));
+    const text = "[" + items.join(", ") + "]";
+    return { text, node: el("span", { text: localizeDigits(text) }) };
+  }
   if (Object.hasOwn(res, "phaseDefined")) {
     const text = decimal(res.r) + " ∠ " + (res.phaseDefined ? decimal(res.theta) : "—");
     return { text, node: el("span", { text: localizeDigits(text) }) };
@@ -134,6 +143,16 @@ function scienceAnswer(res, decimal, polar) {
         { className: "book-results" },
         rows.map(([label, v]) => el("span", { text: localizeDigits(label + " = " + (v ?? "—")) })),
       ),
+    };
+  }
+  if (Array.isArray(res.values) && res.coverage) {
+    const text = "{" + res.values.map((v) => decimal(String(v))).join(", ") + "}";
+    return {
+      text,
+      node: el("div", {}, [
+        el("strong", { text }),
+        el("small", { text: res.coverage === "sampledWindow" ? t("lcd.sampledRoots") : "" }),
+      ]),
     };
   }
   if (res.values) return scienceAnswer({ value: res.values }, decimal);
@@ -331,7 +350,7 @@ export function mountScienceForm(
     fields.replaceChildren();
     sizeWrap.hidden = !((kind === "matrix" && op !== "rref") || (kind === "equation" && op === "linear"));
     error.textContent = "";
-    if (kind === "calculus" || op === "root") {
+    if (kind === "calculus" || op === "root" || op === "solveN") {
       const series = op === "sum" || op === "product";
       field(
         fields,
@@ -340,7 +359,8 @@ export function mountScienceForm(
         series ? (op === "sum" ? "k^2" : "k") : op === "root" ? "x^2-2" : "x^2",
         false,
       );
-      if (op === "root" || op === "derivative") field(fields, "x0", "x₀", op === "root" ? "1" : "2");
+      if (["root", "derivative", "secondDerivative"].includes(op))
+        field(fields, "x0", "x₀", op === "root" ? "1" : "2");
       else {
         field(fields, "a", series ? "k₀" : "a", series ? "1" : "0");
         field(fields, "b", series ? "k₁" : "b", series ? "10" : "1");
@@ -400,6 +420,12 @@ export function mountScienceForm(
           ["p", "p", "0.5"],
         ],
         poisson: [["lambda", "λ", "2"]],
+        geometric: [["p", "p", "0.5"]],
+        hypergeometric: [
+          ["population", "N", "52"],
+          ["successes", "M", "4"],
+          ["draws", "n", "5"],
+        ],
         studentT: [["df", "ν", "5"]],
         chiSquare: [["df", "ν", "5"]],
         f: [
@@ -433,7 +459,9 @@ export function mountScienceForm(
         "(" +
         f +
         "," +
-        (op === "derivative" ? readField("x0") : readField("a") + "," + readField("b")) +
+        (["derivative", "secondDerivative"].includes(op)
+          ? readField("x0")
+          : readField("a") + "," + readField("b")) +
         ")"
       );
     }
@@ -473,12 +501,11 @@ export function mountScienceForm(
       angle = angleUnit();
     const f = normalizeAsciiDigits(readField("expression"));
     if (kind === "calculus") {
-      const bounds =
-        op === "derivative"
-          ? { x0: numeric("x0") }
-          : op === "sum" || op === "product"
-            ? { start: numeric("a"), end: numeric("b") }
-            : { a: numeric("a"), b: numeric("b") };
+      const bounds = ["derivative", "secondDerivative"].includes(op)
+        ? { x0: numeric("x0") }
+        : op === "sum" || op === "product"
+          ? { start: numeric("a"), end: numeric("b") }
+          : { a: numeric("a"), b: numeric("b") };
       return ["calc.calculus", { action: op, expression: f, angleUnit: angle, ...bounds }];
     }
     if (kind === "complex") {
@@ -489,6 +516,11 @@ export function mountScienceForm(
       ];
     }
     if (kind === "equation") {
+      if (op === "solveN")
+        return [
+          "calc.equation",
+          { action: op, expression: f, a: numeric("a"), b: numeric("b"), angleUnit: angle },
+        ];
       if (op === "root")
         return ["calc.equation", { action: op, expression: f, x0: numeric("x0"), angleUnit: angle }];
       if (op === "linear")
@@ -539,14 +571,24 @@ export function mountScienceForm(
       const q = readField("query");
       const family = { kind: op };
       for (const k of inputs.keys()) if (!["query", "x", "lo"].includes(k)) family[k] = numeric(k);
-      const x = numeric("x");
-      const query =
+      const terms = normalizeAsciiDigits(readField("x"))
+        .trim()
+        .split(/[\s,;،]+/);
+      if (!terms[0] || terms.length > 200 || terms.some((v) => !Number.isFinite(Number(v))))
+        throw Error(t("error.invalidNumber"));
+      const makeQuery = (x) =>
         q === "interval"
           ? { kind: q, lo: numeric("lo"), hi: x }
           : q === "inverse"
             ? { kind: q, p: x }
             : { kind: q, x };
-      return ["calc.stats", { action: "distribution", family, query }];
+      const queries = terms.map((v) => makeQuery(Number(v)));
+      return [
+        "calc.stats",
+        queries.length === 1
+          ? { action: "distribution", family, query: queries[0] }
+          : { action: "distributionBatch", family, queries },
+      ];
     }
     if (kind === "stat" && op !== "summary") {
       const list = (k) =>
@@ -560,7 +602,9 @@ export function mountScienceForm(
         op === "paired"
           ? { action: "paired", ...xy }
           : {
-              action: "regression", model: op.slice(0, -3), ...xy,
+              action: "regression",
+              model: op.slice(0, -3),
+              ...xy,
               ...(readField("forecast") ? { forecastAt: numeric("forecast") } : {}),
             },
       ];
@@ -636,16 +680,23 @@ export function mountScienceForm(
           xs.map((x, i) => [x, ys[i]]),
         );
         const predictions = el("table", { className: "lcd-data", attrs: { dir: "ltr" } });
-        const dataRow = (tag, values) => el("tr", {}, values.map(value =>
-          el(tag, { text: localizeDigits(String(value)) })
-        ));
+        const dataRow = (tag, values) =>
+          el(
+            "tr",
+            {},
+            values.map((value) => el(tag, { text: localizeDigits(String(value)) })),
+          );
         predictions.append(
           el("thead", {}, [dataRow("th", ["x", "ŷ"])]),
-          el("tbody", {}, xs.map((x, i) => dataRow("td", [x, result.predictions[i]]))),
+          el(
+            "tbody",
+            {},
+            xs.map((x, i) => dataRow("td", [x, result.predictions[i]])),
+          ),
         );
         answer.node = el("div", {}, [answer.node, predictions]);
       }
-      if (kind === "distribution" && args.family.kind === "normal") {
+      if (kind === "distribution" && args.query && args.family.kind === "normal") {
         const { mean, sigma } = args.family;
         const xs = Array.from({ length: 65 }, (_, i) => mean + (i / 8 - 4) * sigma);
         const points = await Promise.all(
@@ -658,7 +709,7 @@ export function mountScienceForm(
         curve = sciencePlot(points, [], args.query.kind === "cdf" ? args.query.x : null);
       }
       if (curve) answer.node = el("div", { className: "lcd-stat-result" }, [answer.node, curve]);
-      publish(kind, answer);
+      publish(kind, { ...answer, data: result });
       if (save) {
         await recordHistory({
           tool: "scientific",

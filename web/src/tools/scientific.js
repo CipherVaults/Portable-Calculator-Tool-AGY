@@ -5,10 +5,18 @@ import { mountInstrumentHardware, instrumentGlyph } from "./instrument-hardware.
 import { createInstrumentGraph } from "./instrument-graph.js";
 import { createMathEditor, mathDocument } from "./math-document.js";
 import { openInstrumentSession } from "./instrument-session.js";
+import { createDatabaseApp } from "./database.js";
+import { createFinancialApp } from "./financial.js";
+import { createProbSimApp } from "./prob-sim.js";
+import { worksheetCommand } from "./worksheet.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
 import { textbookExpression, textbookDecimal, textbookMixed } from "./textbook.js";
-import { SCIENTIFIC_CATALOG, reduceCatalogExpression } from "./scientific-catalog.js";
+import {
+  SCIENTIFIC_CATALOG,
+  reduceCatalogExpression,
+  substituteScientificBindings,
+} from "./scientific-catalog.js";
 
 const LCD_APPS = [
   ["calculate", "lcd.calculate", "calculate"],
@@ -23,21 +31,27 @@ const LCD_APPS = [
   ["equation", "sci.equation", "equation"],
   ["inequality", "lcd.inequality", "inequality"],
   ["matrix", "sci.matrix", "matrix"],
+  ["database", "db.database", "database"],
+  ["financial", "finance.app", "financial"],
+  ["probsim", "prob.app", "probability"],
 ];
 const LCD_NAMES = Object.fromEntries(LCD_APPS.map(([id, key]) => [id, key]));
 const LCD_TABS = {
   calculate: ["worksheet", "history"],
-  graph: ["functions", "graph", "table"],
+  graph: ["functions", "graph", "table", "link"],
   dynamic: ["functions", "parameters", "graph"],
   conic: ["parameters", "graph", "features"],
   projected: ["functions", "graph", "table"],
-  sheet: ["cells", "formula"],
-  recursion: ["rule", "table"],
+  sheet: ["cells", "formula", "chart"],
+  recursion: ["rule", "table", "web", "phase"],
   inequality: ["coefficients", "result"],
   stat: ["parameters", "result"],
   distribution: ["parameters", "result"],
   equation: ["coefficients", "result"],
   matrix: ["parameters", "result"],
+  database: ["elements", "constants", "drawer"],
+  financial: ["parameters", "result"],
+  probsim: ["parameters", "result"],
   base: ["parameters", "result"],
   calculus: ["parameters", "result"],
   complex: ["parameters", "result"],
@@ -53,6 +67,13 @@ const LCD_TAB_NAMES = {
   cells: "lcd.cells",
   formula: "lcd.formula",
   rule: "lcd.rule",
+  elements: "db.elements",
+  constants: "db.constants",
+  drawer: "db.drawer",
+  web: "lcd.cobweb",
+  phase: "lcd.phase",
+  chart: "lcd.chart",
+  link: "lcd.graphLink",
   coefficients: "lcd.coefficients",
   result: "lcd.result",
 };
@@ -125,7 +146,7 @@ const LCD_SECOND = {
   minus: "-",
   plus: "□+□/60+□/3600",
 };
-const LCD_OPTION_KEYS = "123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const LCD_OPTION_KEYS = "123456789ABCDEFGHIJKL";
 const LCD_GRAPH_APPS = new Set(["graph", "dynamic", "conic", "projected"]);
 function lcdButton(text, run, attrs = {}) {
   const btn = el("button", { type: "button", text, attrs });
@@ -138,6 +159,7 @@ export function initScientificTool({
   getHistory = () => [],
   recordHistory,
   isToolActive,
+  openTool,
   onSelectSciFinish,
   onSubmodeChanged,
   surface = "main",
@@ -159,6 +181,7 @@ export function initScientificTool({
   const graph = createInstrumentGraph({
     t,
     recordHistory,
+    publishVariable,
     surface,
     settings: () => settings(),
     onChange: (tab) => {
@@ -186,6 +209,7 @@ export function initScientificTool({
   let ans = "0",
     canonical = "0",
     exact = null,
+    approximateDisplay = false,
     evaluated = false,
     exprRevision = 0,
     pending = Promise.resolve();
@@ -197,7 +221,54 @@ export function initScientificTool({
     companionTab = "graph",
     clipboard = "",
     overwrite = false,
-    snapshot = null;
+    snapshot = null,
+    graphFullscreen = false,
+    wrapNext = false,
+    editingRow = null,
+    formatKey = session.initial?.options.formatKey ?? "toggle",
+    exponentKey = session.initial?.options.exponentKey ?? "engineering",
+    seed = session.initial?.seed ?? 1,
+    worksheetText = session.initial?.calculator.special ?? "";
+  let worksheetRows = session.initial?.worksheet ?? [];
+  const lists = Object.assign(Object.create(null), session.initial?.lists);
+  const variableData = Object.assign(Object.create(null), session.initial?.variableData);
+  const extraApps = new Set(["financial", "database", "probsim"]);
+  const companionApps = new Set([...extraApps, "sheet", "recursion"]);
+  function publishVariable(name, value) {
+    const numeric = (v) =>
+      typeof v !== "object" && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(String(v));
+    if (Array.isArray(value)) {
+      if (
+        value.length > 1000 ||
+        !value.every(
+          (row) =>
+            Array.isArray(row) &&
+            row.length <= 26 &&
+            row.every(
+              (cell) => cell === null || numeric(cell) || (typeof cell === "string" && cell.endsWith("i")),
+            ),
+        )
+      )
+        return;
+      variableData[name] = value.map((row) => row.map((cell) => (cell === null ? null : String(cell))));
+    } else if (numeric(value)) variableData[name] = String(value);
+    else return;
+    session.schedule();
+  }
+  function storeList(index, values) {
+    if (
+      !Number.isInteger(Number(index)) ||
+      Number(index) < 1 ||
+      Number(index) > 26 ||
+      !Array.isArray(values) ||
+      values.length > 999 ||
+      !values.every((v) => /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(String(v)))
+    )
+      return false;
+    lists[index] = values.map(String);
+    session.schedule();
+    return true;
+  }
   const title = (a = app) => (a === "base" ? "Base-N" : t(LCD_NAMES[a] || "sci." + a));
   const graphApp = () => LCD_GRAPH_APPS.has(app);
   const settings = () => ({
@@ -214,7 +285,20 @@ export function initScientificTool({
       app,
       tab,
       lastTabs: Object.fromEntries(lastTabs),
-      options: { angleUnit, graphAngle, numberFormat, complexMode, resultFormat, showOptionNumbers },
+      options: {
+        angleUnit,
+        graphAngle,
+        numberFormat,
+        complexMode,
+        resultFormat,
+        showOptionNumbers,
+        formatKey,
+        exponentKey,
+      },
+      worksheet: worksheetRows,
+      lists,
+      seed,
+      variableData,
       calculator: {
         expression: expression.value,
         start: expression.selectionStart || 0,
@@ -223,6 +307,8 @@ export function initScientificTool({
         canonical,
         exact,
         evaluated,
+        special: worksheetText,
+        approximate: approximateDisplay,
       },
       symbols: Object.fromEntries(symbols),
       graph: graph.captureSession(),
@@ -255,6 +341,11 @@ export function initScientificTool({
     if (field === expression) {
       const replace =
         evaluated && !erase && field.selectionStart === field.selectionEnd && !/^[+*/^−-]/.test(text);
+      if (wrapNext && !erase) {
+        mathEditor.wrapFollowing();
+        wrapNext = false;
+        return mathEditor.insert(text);
+      }
       return mathEditor.insert(text, { erase, overwrite, replace });
     }
     field.focus({ preventScroll: true });
@@ -276,6 +367,24 @@ export function initScientificTool({
   function historyView(host) {
     const rows = appHistory();
     host.replaceChildren();
+    if (host === content && worksheetRows.length) {
+      [...worksheetRows].reverse().forEach((row, i) => {
+        const button = lcdButton(row.source + " = " + row.display, () => {
+          editingRow = worksheetRows.length - i - 1;
+          expression.value = row.source;
+          angleUnit = row.unit;
+          canonical = row.value;
+          worksheetText = row.special || "";
+          exact = row.exact;
+          evaluated = true;
+          changeTab("worksheet");
+          expression.focus();
+        });
+        button.dataset.historyIndex = String(i);
+        host.append(button);
+      });
+      return;
+    }
     if (!rows.length) {
       host.append(el("span", { text: "—" }));
       return;
@@ -295,13 +404,16 @@ export function initScientificTool({
   let dmsText = null;
   function paintValue() {
     mathEditor.render();
+    const format = approximateDisplay ? "decimal" : resultFormat;
+    if (evaluated && worksheetText) {
+      display.hidden = false;
+      exactDisplay.hidden = true;
+      display.textContent = localizeDigits(worksheetText);
+      return;
+    }
     const pretty =
       evaluated &&
-      (resultFormat === "mixed"
-        ? textbookMixed(exact)
-        : ["exact", "improper"].includes(resultFormat)
-          ? exact
-          : null);
+      (format === "mixed" ? textbookMixed(exact) : ["exact", "improper"].includes(format) ? exact : null);
     exactDisplay.hidden = !pretty;
     if (pretty) {
       exactDisplay.replaceChildren(textbookExpression(pretty));
@@ -309,19 +421,18 @@ export function initScientificTool({
     }
     display.hidden = Boolean(pretty);
     display.textContent =
-      evaluated && resultFormat === "dms" && dmsText
+      evaluated && format === "dms" && dmsText
         ? dmsText
         : localizeDigits(
-            textbookDecimal(
-              canonical,
-              resultFormat === "eng" ? "ENG" : resultFormat === "sci" ? "SCI" : numberFormat,
-            ),
+            textbookDecimal(canonical, format === "eng" ? "ENG" : format === "sci" ? "SCI" : numberFormat),
           );
   }
   expression.maxLength = 4096;
   expression.addEventListener("input", () => {
     exprRevision++;
     evaluated = false;
+    approximateDisplay = false;
+    worksheetText = "";
     error.classList.add("hidden");
     expression.removeAttribute("aria-invalid");
     paintValue();
@@ -330,51 +441,159 @@ export function initScientificTool({
     if (ev.target.matches("input,textarea")) lastField = ev.target;
   });
   sheet.querySelector("#sciEvalBtn").addEventListener("click", () => evaluate());
-  async function calculateSource(source, unit, previousAns, ticket, save) {
+  async function computeRow(source, unit, previousAns, bindings, state, listData) {
+    if (source.includes("□")) throw Error(t("sci.invalid"));
+    const named = /^(FResult|RResult|SimResult|PlyResult)$/.exec(source.trim());
+    if (named && Array.isArray(bindings[named[1]])) {
+      const display = JSON.stringify(bindings[named[1]]).replaceAll('"', "");
+      return {
+        source,
+        unit,
+        prior: previousAns,
+        bindings,
+        seed: state,
+        nextSeed: state,
+        value: previousAns,
+        special: display,
+        exact: null,
+        display,
+      };
+    }
+    const indexed = source.replace(
+      /\b(FResult|RResult|SimResult|PlyResult)\[(\d+),(\d+)\]/g,
+      (_, key, r, c) => {
+        const value = bindings[key]?.[Number(r) - 1]?.[Number(c) - 1];
+        if (value == null) throw Error(t("sci.invalid"));
+        return "(" + value + ")";
+      },
+    );
+    const scalarBindings = Object.fromEntries(
+      Object.entries(bindings).filter(([, v]) => typeof v === "string" && !v.endsWith("i")),
+    );
+    const command = await worksheetCommand(indexed, {
+      lists: listData,
+      seed: state,
+      angleUnit: unit,
+      bindings: { ...scalarBindings, Ans: previousAns.endsWith("i") ? "0" : previousAns },
+    });
+    if (command)
+      return {
+        source,
+        unit,
+        prior: previousAns,
+        bindings,
+        seed: state,
+        value: String(command.value ?? previousAns),
+        special: command.value === undefined ? command.display : "",
+        exact: null,
+        display: command.display,
+        nextSeed: command.seed ?? state,
+        destination: command.destination,
+        values: command.values,
+        sampled: command.sampled,
+      };
+    const reduced = await reduceCatalogExpression(indexed, unit, previousAns, scalarBindings);
+    const root = mathDocument(reduced);
+    const complexAns = previousAns.endsWith("i");
+    let r = await engineCall("calc.scientific.document", {
+      version: 1,
+      root,
+      bindings: {
+        ...scalarBindings,
+        Ans: complexAns ? "0" : previousAns,
+      },
+      angleUnit: unit,
+      requestedRepresentation: "decimal",
+    });
+    // The real worksheet retains its exact/surd engine. Resolve imaginary
+    // operands and principal square roots using the complex arithmetic engine.
+    const complexSource = substituteScientificBindings(reduced, bindings);
+    if (
+      (complexAns && /\bans\b/i.test(reduced)) ||
+      (r.ok !== "true" && /(?:^|[^a-zA-Z_])i\b|sqrt\s*\(|√/i.test(complexSource))
+    ) {
+      r = await engineCall("calc.complex.eval", { expression: complexSource, ans: previousAns });
+    }
+    if (r.ok !== "true") throw Error(r.error?.message || t("sci.invalid"));
+    const value = String(r.result.value);
+    return {
+      source,
+      unit,
+      prior: previousAns,
+      bindings,
+      seed: state,
+      nextSeed: state,
+      value,
+      special: "",
+      exact: reduced === indexed ? (r.result.exact ?? null) : null,
+      display: value,
+    };
+  }
+  async function calculateSource(source, unit, previousAns, ticket, save, approximate) {
     try {
-      if (source.includes("□")) throw Error(t("sci.invalid"));
-      const resolved = source.replace(/\b[A-Z]\b/g, (s) => (symbols.has(s) ? "(" + symbols.get(s) + ")" : s));
-      const reduced = await reduceCatalogExpression(resolved, unit, previousAns);
-      const root = mathDocument(reduced);
-      const complexAns = previousAns.endsWith("i");
-      let r = await engineCall("calc.scientific.document", {
-        version: 1,
-        root,
-        bindings: {
-          ...Object.fromEntries(Array.from(symbols).filter(([,v]) => !v.endsWith("i"))),
-          Ans: complexAns ? "0" : previousAns,
-        },
-        angleUnit: unit,
-        requestedRepresentation: "decimal",
+      const idx = save ? editingRow : null;
+      const edited = idx === null ? null : worksheetRows[idx];
+      const draftLists = { ...lists };
+      const bindings = {
+        ...Object.fromEntries(Object.entries(variableData).filter(([key]) => source.includes(key))),
+        ...Object.fromEntries(symbols),
+        ...edited?.bindings,
+      };
+      let row = await computeRow(source, unit, edited?.prior ?? previousAns, bindings, edited?.seed ?? seed, {
+        ...draftLists,
+        ...edited?.readLists,
       });
-      // The real worksheet retains its exact/surd engine. Resolve imaginary
-      // operands and principal square roots using the complex arithmetic engine.
-      if ((complexAns && /\bans\b/i.test(reduced)) ||
-          (r.ok !== "true" && /(?:^|[^a-zA-Z_])i\b|sqrt\s*\(|√/i.test(reduced))) {
-        r = await engineCall("calc.complex.eval", { expression: reduced, ans: previousAns });
+      const reads = (line, sourceLists) =>
+        Object.fromEntries(
+          [...line.matchAll(/List\s*(2[0-6]|1\d|[1-9])/gi)]
+            .map((m) => [m[1], sourceLists[m[1]]])
+            .filter(([, v]) => v),
+        );
+      row.readLists = reads(source, { ...draftLists, ...edited?.readLists });
+      const first = row,
+        replacements = [row],
+        changedLists = {};
+      if (row.destination) draftLists[row.destination] = changedLists[row.destination] = row.values;
+      if (edited) {
+        for (const later of worksheetRows.slice(idx + 1)) {
+          const atRow = { ...draftLists, ...later.readLists, ...changedLists };
+          row = await computeRow(later.source, later.unit, row.value, later.bindings, row.nextSeed, atRow);
+          row.readLists = reads(later.source, atRow);
+          replacements.push(row);
+          if (row.destination) draftLists[row.destination] = changedLists[row.destination] = row.values;
+        }
       }
-      if (r.ok !== "true") throw Error(r.error?.message || t("sci.invalid"));
-      const value = String(r.result.value);
-      ans = value;
+      if (save) {
+        worksheetRows = (edited ? worksheetRows.slice(0, idx) : worksheetRows)
+          .concat(replacements)
+          .slice(-30);
+        editingRow = null;
+        seed = row.nextSeed;
+        Object.assign(lists, draftLists);
+      }
+      ans = row.value;
+      const value = first.value;
       if (ticket === exprRevision) {
         canonical = value;
-        dmsText = null;
-        exact = reduced === resolved ? (r.result.exact ?? null) : null;
+        exact = first.exact;
+        worksheetText = first.special;
         evaluated = true;
-        error.classList.add("hidden");
+        error.classList.toggle("hidden", !first.sampled);
+        if (first.sampled) error.textContent = t("lcd.sampledRoots");
         expression.removeAttribute("aria-invalid");
-        chooseFormat(resultFormat);
+        chooseFormat(approximate ? "decimal" : resultFormat, approximate);
       }
       if (save) {
         session.schedule();
         const inputs = {
           expression: source,
           angleUnit: unit,
-          ans: previousAns,
+          ans: first.prior,
           canonical: value,
           bindings: Object.fromEntries(symbols),
         };
-        const result = r.result.exact && resultFormat === "exact" ? r.result.exact : value;
+        const result =
+          first.special || (first.exact && resultFormat === "exact" && !approximate ? first.exact : value);
         await recordHistory({
           tool: "scientific",
           calculator: "scientific",
@@ -400,14 +619,14 @@ export function initScientificTool({
       }
     }
   }
-  function evaluate(save = true, previousAns = null) {
+  function evaluate(save = true, previousAns = null, approximate = false) {
     const source = normalizeAsciiDigits(expression.value),
       unit = angleUnit,
       ticket = ++exprRevision;
     if (!source.trim()) return Promise.resolve();
     pending = pending
       .catch(() => {})
-      .then(() => calculateSource(source, unit, previousAns ?? ans, ticket, save));
+      .then(() => calculateSource(source, unit, previousAns ?? ans, ticket, save, approximate));
     return pending;
   }
   function changeTab(next) {
@@ -431,9 +650,14 @@ export function initScientificTool({
     if (!LCD_TABS[next]) return;
     lastTabs.set(app, tab);
     graphReturn = null;
+    graphFullscreen = false;
+    editingRow = null;
+    wrapNext = false;
     dismissAll();
     modifier = "";
     app = next;
+    if (companionApps.has(next)) companionTab = next;
+    else if (companionApps.has(companionTab)) companionTab = "graph";
     tab = requested || lastTabs.get(app) || LCD_TABS[app][0];
     if (!LCD_TABS[app].includes(tab)) tab = LCD_TABS[app][0];
     render();
@@ -458,6 +682,22 @@ export function initScientificTool({
             results.delete(kind);
           },
           publish(k, result) {
+            if (k === "stat") {
+              publishVariable("Xbar", result.data?.mean);
+              publishVariable("R2", result.data?.r2 ?? result.data?.rSquared);
+            }
+            if (k === "equation" && result.data?.roots)
+              publishVariable(
+                "PlyResult",
+                result.data.roots.map((z) => [
+                  String(z.im) === "0" ? z.re : z.re + (String(z.im).startsWith("-") ? "" : "+") + z.im + "i",
+                ]),
+              );
+            if (k === "equation" && result.data?.values && !result.data.coverage)
+              publishVariable(
+                "SimResult",
+                result.data.values.map((v) => [v]),
+              );
             results.set(k, result);
             if (app === k) {
               tab = "result";
@@ -484,35 +724,56 @@ export function initScientificTool({
         paintValue();
       }
     } else if (graphApp()) graph.mount(content, app, tab);
-    else if (["sheet", "recursion", "inequality", "base"].includes(app)) {
+    else if (["sheet", "recursion", "inequality", "base"].includes(app) || extraApps.has(app)) {
       const id = app;
-      if (!aux.has(id))
-        aux.set(
-          id,
-          createLcdApp(id, {
-            angle: () => angleUnit,
-            changeTab: (next) => {
-              if (app === id) {
-                tab = next;
-                render();
-              }
-            },
-            record: (kind, data, result) =>
-              recordHistory({
-                tool: "scientific",
-                calculator: "scientific",
-                surface,
-                expression: title(kind),
-                result,
-                inputs: { workbench: kind, ...data },
-              }),
-          }),
-        );
+      if (!aux.has(id)) {
+        const hooks = {
+          storeVariable: (name, value) => {
+            symbols.set(name, String(value));
+            session.schedule();
+          },
+          storeCell: async (address, value) => {
+            setApp("sheet", "cells");
+            return aux.get("sheet").storeCell(address, String(value));
+          },
+          insertValue: (value) => {
+            setApp("calculate", "worksheet");
+            insert(String(value));
+          },
+          storeList,
+          publishVariable,
+          openTool,
+          angle: () => angleUnit,
+          changeTab: (next) => {
+            if (app === id) {
+              tab = next;
+              render();
+            }
+          },
+          record: (kind, data, result) =>
+            recordHistory({
+              tool: "scientific",
+              calculator: "scientific",
+              surface,
+              expression: title(kind),
+              result,
+              inputs: { workbench: kind, ...data },
+            }),
+        };
+        const factory = {
+          database: createDatabaseApp,
+          financial: createFinancialApp,
+          probsim: createProbSimApp,
+        }[id];
+        aux.set(id, factory ? factory(hooks) : createLcdApp(id, hooks));
+      }
       recoverForm(id, aux.get(id));
       aux.get(id).render(content, tab);
     } else showForm(app);
     card.dataset.lcdApp = app;
     card.dataset.lcdTab = tab;
+    softbar.hidden = graphFullscreen && graphApp() && tab === "graph" && !lcdScreenStack.length;
+    card.classList.toggle("lcd-fullscreen", softbar.hidden);
     drawChrome();
     drawOverlay();
     drawCompanionList();
@@ -580,6 +841,10 @@ export function initScientificTool({
     if (!lcdScreenStack.length) {
       const f = activeField();
       opener = f ? { node: f, start: f.selectionStart, end: f.selectionEnd } : null;
+    }
+    if (items.length > LCD_OPTION_KEYS.length) {
+      const tail = items.slice(20);
+      items = [...items.slice(0, 20), { label: tail[0].label + " …", items: tail }];
     }
     lcdScreenStack.push({
       kind,
@@ -724,7 +989,10 @@ export function initScientificTool({
     if (delta !== undefined) {
       const row = Math.floor(f.index / 4) * 4;
       const inRow = f.kind === "home" && (key === "left" || key === "right");
-      f.index = Math.min(inRow ? row + 3 : f.items.length - 1, Math.max(inRow ? row : 0, f.index + delta));
+      f.index = Math.min(
+        inRow ? Math.min(row + 3, f.items.length - 1) : f.items.length - 1,
+        Math.max(inRow ? row : 0, f.index + delta),
+      );
       drawOverlay(true);
     }
     return true;
@@ -767,6 +1035,29 @@ export function initScientificTool({
             : []),
         ],
       })),
+      {
+        label: t("lcd.variableData"),
+        items: Object.entries({
+          Xbar: "x̄",
+          R2: "r²",
+          FResult: "F Result",
+          RResult: "R Result",
+          SimResult: "Sim Result",
+          PlyResult: "Ply Result",
+        }).map(([id, label]) => ({
+          label:
+            label +
+            "   " +
+            (Array.isArray(variableData[id])
+              ? variableData[id].length + "×" + (variableData[id][0]?.length ?? 0)
+              : (variableData[id] ?? "—")),
+          run: () => insert(id),
+        })),
+      },
+      {
+        label: "List 1–26",
+        items: scalar.map((_, i) => ({ label: "List " + (i + 1), run: () => insert("List " + (i + 1)) })),
+      },
       { label: "Ans   " + ans, run: () => insert("Ans") },
       ...(getMemoryBank()?.slots || []).map((s, i) => ({
         label: "M" + (i + 1) + "   " + s.value,
@@ -774,8 +1065,9 @@ export function initScientificTool({
       })),
     ];
   }
-  function chooseFormat(format) {
-    resultFormat = format;
+  function chooseFormat(format, temporary = false) {
+    approximateDisplay = temporary;
+    if (!temporary) resultFormat = format;
     dmsText = null;
     paintValue();
     if (evaluated && format === "dms") {
@@ -786,7 +1078,7 @@ export function initScientificTool({
         angleUnit,
         digits: 6,
       }).then((r) => {
-        if (ticket === exprRevision && resultFormat === "dms") {
+        if (ticket === exprRevision && !approximateDisplay && resultFormat === "dms") {
           if (r.ok === "true") {
             display.hidden = false;
             exactDisplay.hidden = true;
@@ -846,6 +1138,26 @@ export function initScientificTool({
         showMenu("settings");
       },
     });
+    settingItems.push(
+      {
+        label: "×10ˣ",
+        items: ["power", "mantissa", "engineering"].map((mode, i) => ({
+          label: ["×10^(□)", "a ᴇ n", "(a × 10ⁿ)"][i] + (mode === exponentKey ? " ✓" : ""),
+          run: () => {
+            exponentKey = mode;
+          },
+        })),
+      },
+      {
+        label: "FORMAT",
+        items: ["toggle", "menu"].map((mode, i) => ({
+          label: [t("sci.formatDecimal"), t("sci.format")][i] + (mode === formatKey ? " ✓" : ""),
+          run: () => {
+            formatKey = mode;
+          },
+        })),
+      },
+    );
     const base = { label: "Base-N", run: () => setApp("base") };
     const menus = {
       settings: [t("action.settings"), settingItems],
@@ -900,12 +1212,62 @@ export function initScientificTool({
               { label: t("sci.calculus"), run: () => setApp("calculus") },
               { label: t("sci.complex"), run: () => setApp("complex") },
               base,
+              ...(app === "calculate"
+                ? [
+                    {
+                      label: t("lcd.factor"),
+                      run: async () => {
+                        const data = await engineCall("calc.worksheet", {
+                          action: "factor",
+                          value: Number(canonical),
+                        });
+                        const label =
+                          data.ok === "true"
+                            ? data.result.factors.map(([p, n]) => p + (n > 1 ? "^" + n : "")).join(" × ")
+                            : data.error?.message || t("sci.invalid");
+                        frame("menu", t("lcd.factor"), [{ label, run: () => {} }]);
+                      },
+                    },
+                    {
+                      label: "▶Simp",
+                      run: () => {
+                        const fraction = /^-?\d+\/-?\d+$/.test(worksheetText)
+                          ? worksheetText
+                          : expression.value;
+                        expression.value = fraction + "▶Simp";
+                        evaluate();
+                      },
+                    },
+                  ]
+                : []),
             ],
       ],
     };
     const [label, items] = menus[key];
     frame("menu", label, items);
   }
+  function openChoices(control) {
+    frame(
+      "menu",
+      control.closest("label")?.querySelector("span")?.textContent || t("sci.operation"),
+      [...control.options]
+        .filter((o) => !o.disabled)
+        .map((o) => ({
+          label: o.textContent,
+          run: () => {
+            control.value = o.value;
+            control.dispatchEvent(new Event("change", { bubbles: true }));
+            control.dispatchEvent(new Event("input", { bubbles: true }));
+            control.focus();
+          },
+        })),
+    );
+  }
+  content.addEventListener("mousedown", (ev) => {
+    if (ev.button !== 0 || ev.target.tagName !== "SELECT" || ev.target.disabled) return;
+    ev.preventDefault();
+    openChoices(ev.target);
+  });
   function changeFocus(key) {
     const nodes = focusableWithin(content);
     if (!nodes.length) return;
@@ -984,17 +1346,19 @@ export function initScientificTool({
     }
     if (modifier === "shift") {
       if (key === "delete") {
-        overwrite = !overwrite;
+        if (app === "calculate") wrapNext = true;
+        else overwrite = !overwrite;
       } else if (key === "0") {
         const f = activeField();
         if (f) clipboard = f.value.slice(f.selectionStart, f.selectionEnd);
       } else if (key === "decimal") insert(clipboard);
       else if (key === "exp10") {
         snapshot = content.innerText.slice(0, 4096);
-      } else if (key === "format") chooseFormat(resultFormat === "exact" ? "decimal" : "exact");
-      else if (key === "exe") {
-        chooseFormat("decimal");
-        evaluate();
+      } else if (key === "format") {
+        if (formatKey === "toggle") showMenu("format");
+        else chooseFormat(approximateDisplay || resultFormat === "decimal" ? "exact" : "decimal");
+      } else if (key === "exe") {
+        evaluate(true, null, true);
       } else if (LCD_SECOND[key]) insert(LCD_SECOND[key]);
       else return;
       modifier = "";
@@ -1002,10 +1366,18 @@ export function initScientificTool({
       return;
     }
     if (["catalog", "tools", "settings", "variable", "format"].includes(key)) {
-      showMenu(key);
+      if (key === "format" && formatKey === "toggle")
+        chooseFormat(approximateDisplay || resultFormat === "decimal" ? "exact" : "decimal");
+      else showMenu(key);
       return;
     }
     if (lcdScreenStack.length) return;
+    if (graphApp() && tab === "graph" && ["page-up", "page-down"].includes(key)) {
+      graphFullscreen = key === "page-down";
+      render();
+      return;
+    }
+    if (extraApps.has(app) && aux.get(app)?.move?.(key)) return;
     if (["up", "down", "left", "right", "page-up", "page-down"].includes(key)) {
       if (graphApp() && (!["left", "right"].includes(key) || !content.querySelector("form"))) {
         graph.move(key);
@@ -1027,7 +1399,7 @@ export function initScientificTool({
           selectedHistory = Math.max(
             0,
             Math.min(
-              appHistory().length - 1,
+              (worksheetRows.length || appHistory().length) - 1,
               selectedHistory + ({ "page-up": -4, up: -1, "page-down": 4, down: 1 }[key] || 0),
             ),
           );
@@ -1048,28 +1420,16 @@ export function initScientificTool({
       changeFocus(key === "up" || key === "page-up" ? "up" : "down");
       return;
     }
-    if (
-      key === "ok" &&
-      document.activeElement?.tagName === "SELECT" &&
-      content.contains(document.activeElement)
-    ) {
-      const control = document.activeElement;
-      frame(
-        "menu",
-        control.closest("label")?.querySelector("span")?.textContent || t("sci.operation"),
-        [...control.options]
-          .filter((o) => !o.disabled)
-          .map((o) => ({
-            label: o.textContent,
-            run: () => {
-              control.value = o.value;
-              control.dispatchEvent(new Event("change", { bubbles: true }));
-              control.dispatchEvent(new Event("input", { bubbles: true }));
-              control.focus();
-            },
-          })),
-      );
-      return;
+    const focused = document.activeElement;
+    if (key === "ok" && content.contains(focused)) {
+      if (focused.tagName === "SELECT") {
+        openChoices(focused);
+        return;
+      }
+      if (focused.tagName === "BUTTON" && !focused.disabled) {
+        focused.click();
+        return;
+      }
     }
     if (key === "ok" || key === "exe") {
       if (app === "calculate") {
@@ -1090,6 +1450,8 @@ export function initScientificTool({
       return;
     }
     if (key === "ac") {
+      editingRow = null;
+      wrapNext = false;
       const f = activeField();
       if (f) {
         f.value = "";
@@ -1104,6 +1466,10 @@ export function initScientificTool({
     }
     if (key === "delete") {
       insert("", true);
+      return;
+    }
+    if (key === "exp10") {
+      insert({ power: "*10^(□)", mantissa: "ᴇ", engineering: "ᴇ(□)" }[exponentKey]);
       return;
     }
     const token = LCD_PRIMARY[key] ?? (/^\d$/.test(key) ? key : null);
@@ -1146,6 +1512,11 @@ export function initScientificTool({
       Enter: ev.target.tagName === "SELECT" ? "ok" : "exe",
       Backspace: "delete",
     }[ev.key];
+    if (ev.key === "Insert" && ev.shiftKey && app === "calculate" && !lcdScreenStack.length) {
+      ev.preventDefault();
+      wrapNext = true;
+      return;
+    }
     if (inField && !lcdScreenStack.length && !["Enter", "Escape"].includes(ev.key)) return;
     if (
       ev.key === "Enter" &&
@@ -1157,6 +1528,7 @@ export function initScientificTool({
     if (key) {
       ev.preventDefault();
       if (ev.repeat && ["exe", "home", "back"].includes(key)) return;
+      if (key === "exe" && ev.shiftKey) modifier = "shift";
       dispatch(key);
       flash(key);
       return;
@@ -1176,6 +1548,32 @@ export function initScientificTool({
     if (surface === "mini") return;
     const host = byId("sciWbSolverPane");
     if (!host) return;
+    const appTab = byId("sciWorkbenchLayout").querySelector('[data-wb-choice="app"]');
+    if (appTab) {
+      appTab.hidden = !companionApps.has(app);
+      if (!appTab.hidden) appTab.textContent = title();
+    }
+    for (const button of byId("sciWorkbenchLayout").querySelectorAll("[data-wb-choice]")) {
+      button.setAttribute(
+        "aria-selected",
+        String(button.dataset.wbChoice === (companionApps.has(companionTab) ? "app" : companionTab)),
+      );
+    }
+    if (
+      companionApps.has(app) &&
+      aux.get(app)?.renderCompanion &&
+      !["history", "variable"].includes(companionTab)
+    ) {
+      byId("sciWbGraphPane").hidden = true;
+      host.hidden = false;
+      host.classList.remove("hidden");
+      aux.get(app).renderCompanion(host);
+      return;
+    }
+    if (["graph", "table"].includes(companionTab)) {
+      byId("sciWbGraphPane").hidden = false;
+      host.hidden = true;
+    }
     if (companionTab === "history") historyView(host);
     if (companionTab === "variable")
       host.replaceChildren(
@@ -1189,7 +1587,7 @@ export function initScientificTool({
       );
   }
   function companion(next) {
-    companionTab = next;
+    companionTab = next === "app" ? app : next;
     byId("sciWbGraphPane").hidden = !["graph", "table"].includes(next);
     const panel = byId("sciWbSolverPane");
     panel.hidden = ["graph", "table"].includes(next);
@@ -1203,6 +1601,7 @@ export function initScientificTool({
   if (surface !== "mini") {
     const tabs = byId("sciWorkbenchLayout").querySelector(".sci-wb-tabs");
     const choices = [
+      ["app", "lcd.apps"],
       ["graph", "sci.graph"],
       ["table", "sci.table"],
       ["history", "label.history"],
@@ -1281,6 +1680,7 @@ export function initScientificTool({
     for (const [id, last] of Object.entries(saved.lastTabs))
       if (Object.hasOwn(LCD_TABS, id) && LCD_TABS[id].includes(last)) lastTabs.set(id, last);
     app = saved.app;
+    if (companionApps.has(app)) companionTab = app;
     tab =
       LCD_TABS[app].includes(saved.tab) || (graphApp() && saved.tab === "parameters")
         ? saved.tab
@@ -1290,6 +1690,7 @@ export function initScientificTool({
     numberFormat = o.numberFormat;
     complexMode = o.complexMode;
     resultFormat = o.resultFormat;
+    approximateDisplay = c.approximate === true;
     showOptionNumbers = o.showOptionNumbers ?? true;
     for (const [id, v] of Object.entries(saved.symbols)) symbols.set(id, v);
     expression.value = c.expression;
@@ -1299,7 +1700,7 @@ export function initScientificTool({
     exact = c.exact;
     evaluated = c.evaluated;
     graph.restoreSession(saved.graph);
-    if (evaluated && resultFormat === "dms") chooseFormat("dms");
+    if (evaluated && !approximateDisplay && resultFormat === "dms") chooseFormat("dms");
   }
   render();
   session.attach(captureSession, card);

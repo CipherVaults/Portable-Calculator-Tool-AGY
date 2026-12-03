@@ -15,6 +15,7 @@ from statistics import correlation
 
 import mpmath as mp
 
+sys.dont_write_bytecode = True
 mp.mp.dps = 80
 cases = []
 
@@ -29,6 +30,99 @@ def add(id_, equation, op, req, checks, *, rel=0, absolute=0):
     cases.append(
         dict(id=id_, equation=equation, op=op, req=req, checks=checks, rtol=str(rel), atol=str(absolute))
     )
+
+
+def everyday():
+    def worksheet(source, request, checks, display, op="calc.worksheet", absolute=0):
+        add("everyday-"+str(len(cases)),source,op,request,checks,absolute=absolute)
+        cases[-1]["worksheetDisplay"]=display
+    for expr,expected in [
+        ("2*25.4[cm]→[in]+1","21"),("6/2⁄3","9"),("-2^2",-4),("(-2)^2",4),("2^3^2",512),("6/2(1+2)",1),("6/2sin(30)",6),
+        ("3*5 nCr 2",30),("2^3!",64),("3>2 And 5<6",1),("1 Or 0 And 0",1),
+        ("12 and 10",8),("1 Xor 1",0),("17 intdiv 7 + 1",3),("17 rmdr 7",3),
+        ("100/2*10^2",5000),("100/2E2","0.5")]:
+        add("priority-"+str(len(cases)), expr, "calc.scientific.eval",dict(expression=expr,angleUnit="deg"),dict(value=str(expected)))
+    worksheet("Factor(360)",dict(action="factor",value=360),{"factors":[[2,3],[3,2],[5,1]]},"2^3 × 3^2 × 5")
+    n=61226001
+    factors=[]
+    for p in range(2,math.isqrt(n)+1):
+        if n%p: continue
+        e=0
+        while n%p==0: n//=p; e+=1
+        factors.append([p,e])
+    if n>1: factors.append([n,1])
+    worksheet("Factor(61226001)",dict(action="factor",value=61226001),{"factors":factors}," × ".join(str(p)+(f"^{e}" if e>1 else "") for p,e in factors))
+    worksheet("15/60▶Simp",dict(action="simplify",numerator=15,denominator=60),dict(divisor=3,numerator=5,denominator=20),"5/20")
+    worksheet("5/20▶Simp",dict(action="simplify",numerator=5,denominator=20),dict(divisor=5,numerator=1,denominator=4),"1/4")
+    worksheet("15/60▶Simp5",dict(action="simplify",numerator=15,denominator=60,divisor=5),dict(divisor=5,numerator=3,denominator=12),"3/12")
+    worksheet("Seq(x^2,x,-2,2,1)",dict(action="seq",expression="x^2",variable="x",start="-2",end="2",step="1"),{"values":[4,1,0,1,4]},"{4, 1, 0, 1, 4}")
+    for source,action,values,rhs,expected in [
+        ("{1,2,3}+{4,5,6}","add",[1,2,3],[4,5,6],[5,7,9]),("{6,12}/3","divide",[6,12],"3",[2,4]),
+        ("Cuml({1,3,-2})","cuml",[1,3,-2],None,[1,4,2]),("Percent({1,3})","percent",[1,3],None,[25,75]),("ΔList({2,5,4})","delta",[2,5,4],None,[3,-1])]:
+        req=dict(action="list",operation=action,values=list(map(str,values)),operand=list(map(str,rhs)) if isinstance(rhs,list) else rhs)
+        worksheet(source,req,{"values":expected},"{"+", ".join(map(str,expected))+"}")
+    # The expression is entered intact in the LCD. The native/WASM request
+    # checks its final arithmetic step with Python-derived intermediate values.
+    numbers = [2, 4, 8]
+    squares = [i*i for i in range(1, 6)]
+    differences = [b-a for a,b in zip(squares, squares[1:])]
+    totals = [sum(differences[:i]) for i in range(1,len(differences)+1)]
+    for key, source, operation, left, right, expected, setup in [
+        ("left-multiply", "2*List1", "multiply", [2]*3, numbers, [2*v for v in numbers], ["{2,4,8}→List1"]),
+        ("left-subtract", "10−List26", "subtract", [10]*3, numbers, [10-v for v in numbers], ["{2,4,8}→List26"]),
+        ("left-divide", "16÷{2,4,8}", "divide", [16]*3, numbers, [16//v for v in numbers], []),
+        ("precedence", "22-2*{2,4,8}+1", "add", [22-2*v for v in numbers], 1, [23-2*v for v in numbers], []),
+        ("associativity", "32/{2,4,8}/2", "divide", [32//v for v in numbers], 2, [32//v//2 for v in numbers], []),
+        ("group", "(3+2)*({2,4,8}-1)", "multiply", [5]*3, [v-1 for v in numbers], [5*(v-1) for v in numbers], []),
+        ("commands", "Cuml(ΔList(Seq(x^2,x,1,5)))", "cuml", differences, None, totals, []),
+        ("combine", "Seq(x^2,x,1,3)+Cuml({1,1,1})", "add", squares[:3], [1,2,3], [n+i for i,n in enumerate(squares[:3],1)], []),
+        ("unary", "-(Cuml({1,1,1})-2)", "subtract", [0]*3, [-1,0,1], [1,0,-1], []),
+        ("literal-exponent", "2E-3*{2,4,8}", "multiply", ["0.002"]*3, numbers, [Decimal("0.002")*v for v in numbers], []),
+        ("scalar-ans", "(Ans-1)*List1", "multiply", [3]*3, numbers, [3*v for v in numbers], ["{2,4,8}→List1","4"]),
+    ]:
+        rhs = list(map(str,right)) if isinstance(right,list) else None if right is None else str(right)
+        req = dict(action="list",operation=operation,values=list(map(str,left)),operand=rhs)
+        expected = list(map(str,expected))
+        worksheet(source, req, {"values":expected}, "{"+", ".join(expected)+"}")
+        cases[-1].update(id="list-expression-"+key,worksheetSetup=setup)
+    seed=(1664525*1+1013904223)%(2**32)
+    num=Decimal(seed)/Decimal(2**32)
+    worksheet("Ran#(1)",dict(action="random",seed=1),{"value":str(num),"seed":seed},str(num),absolute="1e-27")
+    pool=[1,3,6,7];sample=[];seed=1
+    for _ in range(3):
+        seed=(1664525*seed+1013904223)%(2**32)
+        i=seed%len(pool);sample.append(pool[i]);pool[i]=pool[-1];pool.pop()
+    worksheet("RanSamp#({1,3,6,7},3,1,1)",dict(action="sample",seed=1,values=["1","3","6","7"],count=3,replacement=False),
+              {"values":sample,"seed":seed},"{"+", ".join(map(str,sample))+"}")
+    worksheet("secondDerivative(x^3,2)",dict(action="secondDerivative",expression="x^3",x0=2,angleUnit="deg"),{"value":12},"12","calc.calculus","1e-7")
+    worksheet("SolveN(t^2-5t-6,t)",dict(action="solveN",expression="x^2-5x-6"),{"values":[-1,6]},[-1,6],"calc.equation","1e-29")
+    for expr,lo,hi,roots in [("(exp(x)-exp(0.123456))*(exp(x)-exp(0.123457))",0,1,[0.123456,0.123457]),("x^2-5*x-6",-3,8,[-1,6]),("(x-0.3)^2",-1,1,[0.3]),("1/(x-0.3)",-1,1,[]),("(x-1)*(x-1.0001)*(x-2)^2",0,3,[1,1.0001,2])]:
+        worksheet(f"SolveN({expr},{lo},{hi})",dict(action="solveN",expression=expr,a=lo,b=hi,angleUnit="deg"),{"values":roots},roots,"calc.equation","1e-8")
+
+
+def database():
+    # The IUPAC 2021 atomic-weight table and NIST 2022 recommended constants.
+    # Products of SI defining constants retain all significant digits.
+    gas = Decimal("6.02214076e23") * Decimal("1.380649e-23")
+    faraday = Decimal("6.02214076e23") * Decimal("1.602176634e-19")
+    for key, name, mass, reference in [
+        ("Au", "Gold", "196.966570", "196.966570(4)"),
+        ("Zr", "Zirconium", "91.224", "91.224(2)"),
+        ("51", "Antimony", "121.760", "121.760(1)"),
+        ("Rg", "Roentgenium", "282", "[282]"),
+    ]:
+        add("database-" + key, name + " (2021)", "database.lookup",
+            {"library": "elements", "key": key}, {"rows.0.3": mass, "rows.0.4": reference})
+        cases[-1].update(display=reference, name=name)
+    for name, value, unit in [
+        ("speed of light in vacuum", "299792458", "m s^-1"),
+        ("molar gas constant", str(gas.normalize()), "J mol^-1 K^-1"),
+        ("Faraday constant", str(faraday.normalize()), "C mol^-1"),
+        ("Bohr magneton", "9.2740100657e-24", "J T^-1"),
+    ]:
+        add("database-" + name.replace(" ", "-"), name + " (2022)", "database.lookup",
+            {"library": "constants", "key": name}, {"rows.0.1": value, "rows.0.2": unit})
+        cases[-1].update(display=value + " " + unit, name=name)
 
 
 def science():
@@ -995,12 +1089,18 @@ def judge(case, raw):
 
 
 if __name__ == "__main__":
+    from financial_oracle import add_financial
+    add_financial(add)
+    everyday()
     science()
+    database()
     calculus_graph()
     algebra()
     statistics()
     workbook()
     workspace()
+    from math_bundle_oracle import bundle_cases
+    bundle_cases(add)
     if sys.argv[1] == "cases":
         print(json.dumps(cases, default=encode, allow_nan=False))
     elif sys.argv[1] == "judge":

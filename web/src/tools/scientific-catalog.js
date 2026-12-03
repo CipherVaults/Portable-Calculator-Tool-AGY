@@ -4,13 +4,14 @@ import { engineCall } from "../engine.js";
 import { t } from "../i18n.js";
 
 export const SCIENTIFIC_CATALOG = [
-  ["sci.calculus", ["derivative(□,□)", "integral(□,□,□)", "sum(□,□,□)", "product(□,□,□)"]],
+  ["sci.calculus", ["derivative(□,□)", "secondDerivative(□,□)", "integral(□,□,□)", "sum(□,□,□)", "product(□,□,□)"]],
   ["sci.complex", ["cabs(3,4)", "carg(1,1)"]],
   ["sci.trigHyp", ["sin(", "cos(", "tan(", "asin(", "acos(", "atan(", "sinh(", "cosh(", "tanh("]],
   ["sci.logExp", ["ln(", "log(", "log2(", "exp(", "sqrt(", "cbrt("]],
   ["sci.probComb", ["npr(", "ncr(", "gcd(", "lcm(", "!"]],
   ["sci.matrix", ["det(1,0,0,1)", "dot(1,0,0,0,1,0)", "norm(1,2,3)"]],
   ["sci.constants", ["π", "e", "Ans"]],
+  ["lcd.variableData", ["25.4[cm]→[in]", "List 1", "{1,2,3}→List 1", "Seq(x^2,x,1,5,1)", "Cuml(List 1)", "Percent(List 1)", "ΔList(List 1)", "Ran#", "Ran#(1)", "RanSamp#(List 1,2,1)", "SolveN(x^2-1,-2,2)", "15/60▶Simp"]],
   [
     "sci.distribution",
     ["normalPdf(0,0,1)", "normalCdf(0,0,1)", "binomialPmf(10,5,0.5)", "binomialCdf(10,5,0.5)"],
@@ -19,6 +20,7 @@ export const SCIENTIFIC_CATALOG = [
 
 const SCIENTIFIC_ARGUMENTS = {
   derivative: 2,
+  secondDerivative: 2,
   integral: 3,
   sum: 3,
   product: 3,
@@ -40,7 +42,14 @@ async function catalogValue(op, args) {
   return String(response.result.value ?? response.result.re);
 }
 
-export async function reduceCatalogExpression(expression, angleUnit, ans) {
+export function substituteScientificBindings(source, bindings) {
+  // Treat a whole decimal literal as one token so a variable E cannot change
+  // its exponent. An immediately preceding digit still permits 2A.
+  return source.replace(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*/g,
+    token => typeof bindings[token] === "string" ? "(" + bindings[token] + ")" : token);
+}
+
+export async function reduceCatalogExpression(expression, angleUnit, ans, bindings = {}) {
   let reduced = expression;
   // Bound IPC fan-out independently from the engine's ordinary expression cap.
   for (let count = 0; ; count++) {
@@ -64,23 +73,24 @@ export async function reduceCatalogExpression(expression, angleUnit, ans) {
     }
     if (end === reduced.length || parts.length !== SCIENTIFIC_ARGUMENTS[name] || parts.some((part) => !part))
       throw new Error(t("sci.invalid"));
-    const calculus = ["derivative", "integral", "sum", "product"].includes(name);
+    const calculus = ["derivative", "secondDerivative", "integral", "sum", "product"].includes(name);
     const values = [];
     for (const expr of parts.slice(calculus ? 1 : 0)) {
-      values.push(await catalogValue("calc.scientific.eval", { expression: expr, angleUnit, ans }));
+      values.push(await catalogValue("calc.scientific.document", {version:1,root:{kind:"expression",source:expr},
+        bindings:{...bindings,Ans:ans},angleUnit,requestedRepresentation:"decimal"}));
     }
     const nums = values.map(Number);
     let value;
     if (calculus) {
       const bounds =
-        name === "derivative"
+        ["derivative","secondDerivative"].includes(name)
           ? { x0: nums[0] }
           : name === "integral"
             ? { a: nums[0], b: nums[1] }
             : { start: nums[0], end: nums[1] };
       value = await catalogValue("calc.calculus", {
         action: name,
-        expression: parts[0],
+        expression: substituteScientificBindings(parts[0],bindings),
         angleUnit,
         ...bounds,
       });

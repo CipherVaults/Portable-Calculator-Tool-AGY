@@ -643,11 +643,11 @@ async function runBootTests() {
     })()`);
     await page.waitFor(`document.getElementById("tipResult").textContent.includes("Each: 40.00")`);
 
-    // Verify App Footer is visible and contains v2.0.0 + CipherVaults (without removed credit)
+    // Verify App Footer is visible and contains v2.1.0 + CipherVaults (without removed credit)
     const footerText = await page.evaluate(`document.getElementById("appFooter")?.textContent || ""`);
     assert(
       footerText.includes("Portable Calculator Tool") &&
-        footerText.includes("2.0.0") &&
+        footerText.includes("2.1.0") &&
         footerText.includes("CipherVaults") &&
         !footerText.includes("Mohamed Sayed"),
       `Footer missing expected text: "${footerText}"`
@@ -813,7 +813,7 @@ async function runBootTests() {
                 : { ok: "false", error: { code: "invalid_document" } });
             }
             if (cmd === "engine_call" && args?.op === "meta.versions") {
-              return JSON.stringify({ ok: "true", result: { api: 1, app: "2.0.0", historySnapshotField: ${JSON.stringify(readFileSync(join(ROOT, "crates/pcalc-api/schema/history-v1-snapshot-field.txt"), "utf8"))}, engines: { dateCore: "1.0.0", percentCore: "2.3.0", calcNum: "1.0.0", calcCore: "1.0.0", unitsCore: "1.0.0", graphCore: "1.0.0" } } });
+              return JSON.stringify({ ok: "true", result: { api: 1, app: "2.1.0", historySnapshotField: "instrumentState", engines: { dateCore: "1.0.0", percentCore: "2.3.0", calcNum: "1.0.0", calcCore: "1.0.0", unitsCore: "1.0.0", graphCore: "1.0.0" } } });
             }
             return JSON.stringify({ ok: "false", error: { code: "stub", field: null, message: "stub" } });
           }

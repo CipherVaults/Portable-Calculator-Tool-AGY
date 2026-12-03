@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Offline user manual",
-    "reference": "Hardware reference",
+    "reference": "Hardware reference · v2.1",
     "contents": "Contents",
     "search": "Find a chapter…",
     "clear": "Clear search",
@@ -36,7 +36,7 @@
     "graphTitle": "Compare a graph and its table",
     "graphSteps": "Open {home}, choose Graph & Table and enter {curve} as the first function. Draw the graph. In the table, start at {minusTwo} and use a step of {one}. Read each row alongside the corresponding point on the curve.",
     "graphRead": "The curve reaches its minimum at {vertex}. Its two roots are {roots}. Use {solve} on the graph to locate a root or the minimum. If a solution lies outside the window, expand the bounds and try again.",
-    "keys": "Choose one of the twelve apps on the LCD with the direction pad and {ok}, or select it directly. {exe} evaluates, {back} returns one level and {home} opens the launcher. The page rocker moves between pages. On the desktop the companion follows the handheld.",
+    "keys": "Choose an app on the LCD with the direction pad and {ok}, or select it directly. {exe} evaluates, {back} returns one level and {home} opens the launcher. The page rocker moves between pages. On the desktop the companion follows the handheld.",
     "editing": "Use {shift} or {alpha} for the printed secondary legends. In a stacked fraction, enter the numerator, move down to the denominator, then right to leave it. {format} changes the result display. Open {catalog} for functions and {tools} for operations in the current app. Check the angle unit in instrument settings.",
     "apps": "Try the inputs below in their corresponding apps. In the spreadsheet, edit a source cell and evaluate again to update its dependants. In statistics, distinguish a density from a cumulative probability.",
     "errors": "In Calculate, {negativeRoot} gives the principal complex root. A singular matrix has no inverse. Use the arrow keys to move through a menu, {enter} to confirm and Esc to return to the editor.",
@@ -88,5 +88,30 @@
     "title": "Shortcuts, privacy and limits",
     "body": "CipherVaults stores your work locally without telemetry. Retention applies to unprotected history. Pinned entries and entries with marks or notes are kept. Export JSON for a portable backup or CSV to examine history. A newer unsupported document stays read-only.",
     "tip": "Decimal arithmetic uses up to 34 significant digits. Graphs and numerical solvers use approximations. Civil dates range from {dateLo} to {dateHi}, with regional holiday presets for {years}. Tabular Islamic holiday estimates can be adjusted by up to two days."
+  },
+  "worksheet-lists": {
+    "title": "Calculate, history and lists",
+    "body": "In Calculate, choose a menu item with 1–9 or A–L even when option numbers are hidden. One-way tabs stop at the last page. Cyclical tabs return to the first. Use SHIFT+INS to wrap a term. Edit a history entry to update later answers that use Ans.",
+    "tip": "By default FORMAT switches exact/decimal display and SHIFT+FORMAT opens the format menu. Settings can swap these actions. SHIFT+EXE requests an approximation. Choose ×10^(□), E or ᴇ for the exponent key. Use a list numbered 1–26 for Seq or RanSamp#. Repeat a seed to repeat a sample. SolveN searches the specified interval numerically and may miss closely spaced roots. Open VARIABLE to insert statistics or the most recent table or equation solution. A matrix cell uses a one-based row and column."
+  },
+  "database": {
+    "title": "Periodic table and constants",
+    "body": "Open Database from HOME. Select an element to see its atomic weight, electron configuration and chemical series. Search by symbol, name or atomic number, or select weight to find values at or above your entry. Use + to enlarge the grid.",
+    "tip": "Select a constant to read its value, unit and uncertainty. A star saves the record in My Drawer. Save a personal value or reset it to its published value. Select A–Z or enter a cell address before transferring the number. Insert sends it to Calculate."
+  },
+  "financial": {
+    "title": "Financial calculations",
+    "body": "Choose a mode and the value to solve. Enter outflows with a minus sign. For a loan, enter n, I%, PV and FV, set P/Y and C/Y and choose beginning or end of period. Select PMT and calculate. In amortization, INT and PRN refer to PM1, BAL to PM2 and the sums to the whole range.",
+    "tip": "Cash flow starts at period zero. PBP discounts future flows. Select SL, FP, SYD or DB for a depreciation schedule and book-value chart. For a bond, enter settlement, maturity and the coupon frequency. Expand the coupon dates below the clean price, accrued interest and dirty price. Use the Percentage or Date button to transfer the inputs."
+  },
+  "graph-sketch": {
+    "title": "Graph regions, sketches and linked tables",
+    "body": "In Graph & Table, enter each boundary as a function. Choose union or intersection for combined shading. A dashed line excludes the boundary and a solid line includes it. Use x=f(y) for a horizontal graph. Set a parameter list or a closed domain after the expression.",
+    "tip": "Choose Modify in TOOLS and step the coefficient with the left and right arrows. Choose a sketch tool and point at the graph. A segment or circle needs two points. Drag for freehand ink. Open the linked table and graph to inspect a value on the curve. The page rocker hides or restores the graph tabs."
+  },
+  "trials-sheets": {
+    "title": "Probability, recurrence and spreadsheets",
+    "body": "In Probability Simulation, choose coins, dice, a spinner, marbles, cards or integers. Set the seed, trials and weights where available. Calculate and inspect the frequency bars. Choose a destination list before exporting. Distribution accepts a list of inputs for a batch, including geometric and hypergeometric probabilities.",
+    "tip": "For a cobweb graph, use a first-order recurrence with step 1. The phase graph pairs successive terms. In Spreadsheet, CSV import replaces the current sheet. Export before importing if you need a copy. Enter a range such as A1:B3 for charting. CellIf selects a branch, CellProd multiplies a range and Grab reads a cell."
   }
 }

@@ -1402,7 +1402,7 @@ async function boot() {
   async function handleExportJson() {
     const notesMap = await loadAllNotesMap();
     const bundle = buildExportBundle({
-      appVersion: meta?.app || "2.0.0",
+      appVersion: meta?.app || "2.1.0",
       settings,
       countdowns: countdownsDoc,
       historyEntries,
@@ -2622,6 +2622,7 @@ async function boot() {
   });
 
   scientificTool = initScientificTool({
+    openTool:isMiniMode ? undefined : (_tool,entry)=>restoreHistoryEntry(entry),
     getHistory: () => historyEntries,
     onSubmodeChanged: (mode) => {
       scientificMode = mode;

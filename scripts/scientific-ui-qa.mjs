@@ -27,7 +27,7 @@ export async function verifyScientificUi(page) {
   await click("#tabScientificBtn");
   await verifyInstrumentRegistration(page);
   await key("home");
-  assert.equal(await page.evaluate('document.querySelectorAll("#sciHomeGrid [data-app]").length'), 12);
+  assert.equal(await page.evaluate('document.querySelectorAll("#sciHomeGrid [data-app]").length'), 15);
   assert.equal(
     await page.evaluate(
       'document.querySelectorAll("#sciHomeGrid svg path,#sciHomeGrid svg polyline,#sciHomeGrid svg rect").length>11',
@@ -62,6 +62,7 @@ export async function verifyScientificUi(page) {
     'sciDisplay.textContent.startsWith("1.747546895706428") && sciNatural.querySelector(".book-fraction") && sciNatural.querySelector(".book-radicand")',
   );
   for (const id of ["catalog", "tools", "variable", "format", "settings"]) {
+    if(id==="format") await key("shift");
     await key(id);
     assert.ok(await page.evaluate('sciLcdViewport.contains(document.querySelector(".lcd-overlay"))'));
     if (id === "catalog") {
@@ -85,9 +86,10 @@ export async function verifyScientificUi(page) {
   await key("var-x");
   await page.waitFor('sciLcdViewport.querySelector(".lcd-overlay header")?.textContent.startsWith("J ")');
   await key("back");
-  await key("alpha");
-  await key("7");
+  await page.evaluate('document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"l",bubbles:true,cancelable:true}))');
+  await key("2");
   await page.waitFor('sciLcdViewport.querySelector(".lcd-overlay header")?.textContent.startsWith("V ")');
+  await key("back");
   await key("back");
   await key("back");
   assert.deepEqual(
@@ -99,6 +101,7 @@ export async function verifyScientificUi(page) {
   await set("#sciExprInput", "17/3");
   await key("exe");
   await page.waitFor('sciDisplay.textContent.startsWith("5.666")');
+  await key("shift");
   await key("format");
   await page.evaluate(
     '[...document.querySelectorAll("#sciLcdMenu button")].find(b=>b.textContent.includes("Mixed")).click()',
@@ -152,6 +155,6 @@ export async function verifyScientificUi(page) {
   await verifyInstrumentGraph(page);
   await verifyNaturalEditor(page);
   console.log(
-    "scientific-ui OK: twelve HOME apps, five fixed-deck overlays, nested BACK, exact/mixed calculation, sheet recalc, recurrence, inequality, RREF, statistics, probability, Base-N and plots.",
+    "scientific-ui OK: fifteen HOME apps, five fixed-deck overlays, nested BACK, exact/mixed calculation, sheet recalc, recurrence, inequality, RREF, statistics, probability, Base-N and plots.",
   );
 }

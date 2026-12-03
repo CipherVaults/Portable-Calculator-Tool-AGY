@@ -556,6 +556,56 @@ export async function clearCorruptDoc(name) {
 /* INCREMENTAL HISTORY STORE (O(1) per entry in IndexedDB `history_entries`) */
 /* ========================================================================= */
 
+// Keys used in incremental IndexedDB rows. Older snapshot properties and
+// unrecognized fields both go to the Rust schema validator, which alone knows
+// which historical names are valid.
+const browserHistoryKeys = new Set([
+  "id", "tool", "calculator", "expression", "result", "timestampMs", "pinned", "mark",
+  "savedBy", "surface", "parentId", "note", "ref", "inputs", "instrumentState", "schemaVersion",
+]);
+function needsHistoryMigration(row) {
+  return row && typeof row === "object" && Object.keys(row).some((key) => !browserHistoryKeys.has(key));
+}
+
+async function canonicalHistoryRows(rows) {
+  const converted = new Map();
+  let corrupt = false;
+  for (const row of rows) {
+    const future = Math.max(row?.schemaVersion || 0, historySnapshot(row)?.version || 0);
+    if (future > CURRENT_SCHEMA_VERSION) return { future };
+    if (!needsHistoryMigration(row)) {
+      if (!isStructurallyValidHistoryRecord(row)) corrupt = true;
+      continue;
+    }
+    const {schemaVersion, ...wire} = row;
+    const valid = await engineCall("history.validate_entry", wire);
+    if (valid.ok !== "true") {
+      // Document validation checks newer snapshot versions before shape or size
+      // validation. A future profile must never be backed up or cleared.
+      const checked = await engineCall("history.validate_doc", {schemaVersion: 1, entries: [wire]});
+      if (checked.error?.code === "newer_schema") {
+        const futureVersion = Math.max(2, ...Object.values(wire).map((v) => Number(v?.version) || 0));
+        return { future: futureVersion };
+      }
+      if (checked.error?.code === "engine_not_ready") throw new Error("History engine unavailable");
+      corrupt = true;
+      continue;
+    }
+    const current = valid.result;
+    if (schemaVersion !== undefined) current.schemaVersion = schemaVersion;
+    converted.set(row.id, { original: row, current });
+  }
+  return corrupt ? { corrupt: true } : { converted };
+}
+
+function newerHistory(version) {
+  setStoreStatus("history", {
+    status: "newer", readOnly: true, schemaVersion: version,
+    message: "History contains records from schemaVersion " + version + ".",
+  });
+  return { entries: [], status: getStoreStatus("history") };
+}
+
 function isStructurallyValidHistoryRecord(rec) {
   const snapshot = historySnapshot(rec);
   return (
@@ -570,7 +620,10 @@ function isStructurallyValidHistoryRecord(rec) {
     typeof rec.result === "string" &&
     typeof rec.timestampMs === "number" &&
     Number.isFinite(rec.timestampMs) &&
-    (!snapshot || (
+    (snapshot == null || (
+      typeof snapshot === "object" && !Array.isArray(snapshot) &&
+      Object.keys(snapshot).every((key) => ["version","mode","settings","inputs","result","steps"].includes(key)) &&
+      snapshot.settings && Object.keys(snapshot.settings).every((key) => ["angleUnit","numberFormat","complexMode","resultFormat"].includes(key)) &&
       ["scientific", "graphing"].includes(rec.tool) &&
       snapshot.version === 1 &&
       ["runmat", "graph", "table", "equation", "matrix", "vector", "stats"].includes(snapshot.mode) &&
@@ -662,8 +715,10 @@ export async function loadHistoryEntries() {
       });
       return { entries: [], status: getStoreStatus("history") };
     }
-    if (lv.status === "corrupt" || !Array.isArray(lv.parsed.entries) ||
-        !lv.parsed.entries.every(isStructurallyValidHistoryRecord)) {
+    const checked = lv.status === "ok" && Array.isArray(lv.parsed.entries)
+      ? await canonicalHistoryRows(lv.parsed.entries) : { corrupt: true };
+    if (checked.future) return newerHistory(checked.future);
+    if (checked.corrupt) {
       const bak = await writeWebBackup("history", legacyRaw);
       setStoreStatus("history", {
         status: "corrupt",
@@ -678,14 +733,28 @@ export async function loadHistoryEntries() {
       const db = await openIdb();
       const tx = db.transaction([HISTORY_STORE, DOCS_STORE], "readwrite");
       const hs = tx.objectStore(HISTORY_STORE);
-      for (const entry of lv.parsed.entries) {
-        hs.put(entry);
+      const docs = tx.objectStore(DOCS_STORE);
+      const live = await idbReq(docs.get("history"));
+      if (JSON.stringify(live) === JSON.stringify(legacyRaw)) {
+        const existing = await Promise.all(lv.parsed.entries.map((row) => idbReq(hs.get(row.id))));
+        const conflict = existing.some((current, i) => {
+          if (!current) return false;
+          const row = lv.parsed.entries[i];
+          const persisted = JSON.stringify(current);
+          return persisted !== JSON.stringify(row) && persisted !== JSON.stringify(checked.converted.get(row.id)?.current);
+        });
+        if (conflict) {
+          await idbTxDone(tx);
+          setStoreStatus("history", {status: "conflict", readOnly: true,
+            message: "Two history stores contain the same record. Both originals are preserved."});
+          return { entries: [], status: getStoreStatus("history") };
+        }
+        lv.parsed.entries.forEach((row, i) => {
+          if (!existing[i]) hs.add(checked.converted.get(row.id)?.current ?? row);
+        });
+        docs.delete("history");
+        docs.put(JSON.stringify({schemaVersion: CURRENT_SCHEMA_VERSION}), HISTORY_META_KEY);
       }
-      tx.objectStore(DOCS_STORE).delete("history");
-      tx.objectStore(DOCS_STORE).put(
-        JSON.stringify({ schemaVersion: CURRENT_SCHEMA_VERSION }),
-        HISTORY_META_KEY
-      );
       await idbTxDone(tx);
     } catch {
       // ignore fallback below
@@ -695,34 +764,41 @@ export async function loadHistoryEntries() {
   // 3. Load incremental records from `history_entries`
   try {
     const db = await openIdb();
-    // Repair/initialize the counts with the same snapshot used to load pre-Pass-2 records.
-    const tx = db.transaction([HISTORY_STORE, DOCS_STORE], "readwrite");
-    const docs = tx.objectStore(DOCS_STORE);
-    const [rows, counts] = await Promise.all([
-      idbReq(tx.objectStore(HISTORY_STORE).getAll()),
-      idbReq(docs.get(HISTORY_COUNTS_KEY)),
-    ]);
-    for (const row of rows) {
-      const future = Math.max(row?.schemaVersion || 0, historySnapshot(row)?.version || 0);
-      if (future > CURRENT_SCHEMA_VERSION) {
-        setStoreStatus("history", {
-          status: "newer",
-          readOnly: true,
-          schemaVersion: future,
-          message: "History contains records from schemaVersion " + future + ".",
-        });
-        return { entries: [], status: getStoreStatus("history") };
+    // Rust validation may await a worker, which would close an IndexedDB
+    // transaction. Re-read under the write lock and compare any converted
+    // rows so a concurrent Mini edit cannot be overwritten.
+    let migrated = new Map();
+    let tx, docs, rows, counts;
+    for (;;) {
+      tx = db.transaction([HISTORY_STORE, DOCS_STORE], "readwrite");
+      docs = tx.objectStore(DOCS_STORE);
+      const hs = tx.objectStore(HISTORY_STORE);
+      [rows, counts] = await Promise.all([idbReq(hs.getAll()), idbReq(docs.get(HISTORY_COUNTS_KEY))]);
+      const pending = rows.filter(needsHistoryMigration);
+      const ready = pending.every((r) => {
+        const candidate = migrated.get(r.id);
+        return candidate && JSON.stringify(candidate.original) === JSON.stringify(r);
+      });
+      if (ready) {
+        const canonical = rows.map((row) => needsHistoryMigration(row) ? migrated.get(row.id).current : row);
+        const future = canonical.reduce((v,row) => Math.max(v, row?.schemaVersion || 0, historySnapshot(row)?.version || 0), 0);
+        if (future > CURRENT_SCHEMA_VERSION) return newerHistory(future);
+        if (canonical.every(isStructurallyValidHistoryRecord)) {
+          for (const r of pending) hs.put(migrated.get(r.id).current);
+          rows = canonical;
+          break;
+        }
       }
-      if (!isStructurallyValidHistoryRecord(row)) {
+      await idbTxDone(tx);
+      const checked = await canonicalHistoryRows(rows);
+      if (checked.future) return newerHistory(checked.future);
+      if (checked.corrupt) {
         const bak = await writeWebBackup("history", JSON.stringify(rows));
-        setStoreStatus("history", {
-          status: "corrupt",
-          readOnly: true,
-          backup: bak,
-          message: "History store contains a corrupt record; read-only protection active.",
-        });
+        setStoreStatus("history", {status: "corrupt", readOnly: true, backup: bak,
+          message: "History store contains a corrupt record; read-only protection active."});
         return { entries: [], status: getStoreStatus("history") };
       }
+      migrated = checked.converted;
     }
     const protectedCount = rows.reduce((n, row) => n + Number(isProtectedEntry(row)), 0);
     if (counts?.total !== rows.length || counts.protected !== protectedCount) {
@@ -759,6 +835,11 @@ async function mutateWebHistory(entries, deletedIds, evictedIds = [], patchExist
       idbReq(docs.get(HISTORY_COUNTS_KEY)),
       Promise.all(Array.from(changes.keys(), (id) => idbReq(store.get(id)))),
     ]);
+    if (patchExisting && oldRows.some(needsHistoryMigration)) {
+      await idbTxDone(tx);
+      const refreshed = await loadHistoryEntries();
+      return !refreshed.status.readOnly && mutateWebHistory(entries, deletedIds, evictedIds, true);
+    }
     let { total, protected: protectedCount } = counts ?? { total: 0, protected: 0 };
     for (const row of oldRows) {
       if (!row) {
@@ -814,8 +895,9 @@ export async function readChangedHistory(ids) {
   const db = await openIdb();
   const store = db.transaction(HISTORY_STORE).objectStore(HISTORY_STORE);
   const rows = (await Promise.all(ids.map((id) => idbReq(store.get(id))))).filter(Boolean);
-  if (!rows.every(isStructurallyValidHistoryRecord)) throw new Error("History needs a full reload");
-  return rows;
+  const checked = await canonicalHistoryRows(rows);
+  if (!checked.converted) throw new Error("History needs a full reload");
+  return rows.map((row) => checked.converted.get(row.id)?.current ?? row);
 }
 
 // A pin or note link edits only that field, even when another Mini edited the same row.
@@ -832,6 +914,11 @@ export async function patchHistoryEntry(id, fields) {
 export async function putHistoryEntriesBatch(entries, evictedIds) {
   if (getStoreStatus("history").readOnly) return false;
   if (!Array.isArray(entries) || entries.length === 0) return true;
+  if (entries.some(needsHistoryMigration)) {
+    const checked = await canonicalHistoryRows(entries);
+    if (!checked.converted) return false;
+    entries = entries.map((row) => checked.converted.get(row.id)?.current ?? row);
+  }
   const invoke = getStorageTauriInvoke();
   if (invoke) {
     return mutateDesktopHistory(invoke, (current) => {

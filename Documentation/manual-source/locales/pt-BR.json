@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Manual do usuário offline",
-    "reference": "Referência do instrumento",
+    "reference": "Referência do instrumento · v2.1",
     "contents": "Sumário",
     "search": "Buscar capítulo…",
     "clear": "Limpar busca",
@@ -36,7 +36,7 @@
     "graphTitle": "Comparar o gráfico com a tabela",
     "graphSteps": "Abra {home}, selecione o aplicativo de gráficos e tabelas e insira {curve} como primeira função. Desenhe a curva. Na tabela, comece em {minusTwo} com passo {one}. Compare cada linha com o ponto correspondente.",
     "graphRead": "O mínimo ocorre em {vertex}. As raízes são {roots}. Use {solve} no gráfico para localizar uma raiz ou o mínimo. Se o resultado ficar fora da janela, amplie os limites e tente novamente.",
-    "keys": "Selecione um dos doze aplicativos do visor com as setas e {ok}, ou toque diretamente no aplicativo. {exe} calcula, {back} volta um nível e {home} abre a tela inicial. O botão de páginas avança ou recua. No computador, o painel auxiliar acompanha o instrumento.",
+    "keys": "Selecione um aplicativo do visor com as setas e {ok}, ou toque diretamente no aplicativo. {exe} calcula, {back} volta um nível e {home} abre a tela inicial. O botão de páginas avança ou recua. No computador, o painel auxiliar acompanha o instrumento.",
     "editing": "Use {shift} ou {alpha} para as funções secundárias impressas. Em uma fração empilhada, digite o numerador, desça até o denominador e saia pela direita. {format} altera a apresentação do resultado. Abra {catalog} para consultar funções e {tools} para acessar as operações do aplicativo. Confira a unidade angular nos ajustes da calculadora.",
     "apps": "Experimente as entradas abaixo nos aplicativos indicados. Na planilha, altere uma célula de origem e confirme para atualizar as dependentes. Em estatística, diferencie densidade de probabilidade acumulada.",
     "errors": "No aplicativo de cálculo, {negativeRoot} fornece a raiz complexa principal. Uma matriz singular não tem inversa. Percorra o menu com as setas, confirme com {enter} e volte ao editor com Esc.",
@@ -88,5 +88,30 @@
     "title": "Atalhos, privacidade e limites",
     "body": "O aplicativo da CipherVaults armazena seu trabalho localmente, sem telemetria. O prazo de retenção vale para o histórico desprotegido. Entradas fixadas, marcadas ou anotadas são mantidas. Exporte em JSON para fazer backup ou CSV para analisar o histórico. Documentos de uma versão posterior incompatível ficam somente para leitura.",
     "tip": "A aritmética decimal usa até 34 algarismos significativos. Gráficos e métodos numéricos usam aproximações. As datas civis vão de {dateLo} a {dateHi}, e os feriados regionais cobrem {years}. As datas estimadas das festas islâmicas pelo calendário tabular admitem ajuste de até dois dias."
+  },
+  "worksheet-lists": {
+    "title": "Cálculo, histórico e listas",
+    "body": "Em Calcular, as teclas 1–9 e A–L escolhem opções mesmo com os números ocultos. As abas de sentido único param na última e as cíclicas voltam à primeira. SHIFT+INS envolve um termo. Editar uma linha do histórico recalcula as seguintes que usam Ans.",
+    "tip": "Por padrão FORMAT alterna o valor exato e o decimal e SHIFT+FORMAT abre o menu de formatos. As configurações permitem inverter essas funções. SHIFT+EXE aproxima. Escolha ×10^(□), E ou ᴇ para a tecla de expoente. Use as listas 1–26 com Seq ou RanSamp#. Repita a semente para reproduzir a amostra. A busca numérica de SolveN pode perder raízes muito próximas. Abra VARIABLE para inserir estatísticas, a última tabela ou uma solução de equação. As linhas e colunas de uma matriz começam em 1."
+  },
+  "database": {
+    "title": "Tabela periódica e constantes",
+    "body": "Abra o banco de dados em HOME. Selecione um elemento para ver peso atômico, configuração eletrônica e série química. Pesquise por nome, símbolo ou número atômico. A busca por peso começa no mínimo informado. Amplie a tabela com +.",
+    "tip": "A constante mostra valor, unidade e incerteza. A estrela guarda a ficha na gaveta pessoal. Salve um valor próprio ou restaure o publicado. Escolha A–Z ou digite o endereço da célula antes da transferência. Inserir envia o valor para Calcular."
+  },
+  "financial": {
+    "title": "Cálculos financeiros",
+    "body": "Escolha o modo e a incógnita. Digite saídas com sinal negativo. Para um empréstimo, informe n, I%, PV e FV, ajuste P/Y, C/Y e o pagamento no início ou fim do período e calcule PMT. Na amortização, INT e PRN correspondem a PM1, BAL a PM2 e as somas ao intervalo inteiro.",
+    "tip": "Os fluxos começam no período zero. PBP desconta os fluxos futuros. SL, FP, SYD e DB geram a tabela de depreciação e o gráfico do valor contábil. Para um título, informe liquidação, vencimento e frequência dos cupons. Abra as datas abaixo do preço limpo, dos juros acumulados e do preço total. Porcentagem ou Data transfere os dados."
+  },
+  "graph-sketch": {
+    "title": "Regiões, desenhos e tabelas vinculadas",
+    "body": "Em Gráfico e tabela, digite cada fronteira como função. Escolha união ou interseção para combinar as regiões. A linha tracejada exclui a fronteira e a contínua a inclui. Use x=f(y) para gráficos horizontais. Acrescente a lista de parâmetros ou o domínio fechado à expressão.",
+    "tip": "Escolha Modificar em TOOLS e ajuste o coeficiente pelas setas laterais. Selecione uma ferramenta e marque um ponto. Segmento e círculo exigem dois pontos. Arraste para desenhar à mão livre. A tabela vinculada localiza um valor na curva. A tecla de página oculta ou exibe as abas."
+  },
+  "trials-sheets": {
+    "title": "Simulações, recorrências e planilhas",
+    "body": "Simule moedas, dados, roletas, bolinhas, cartas ou inteiros. Ajuste semente, ensaios e pesos disponíveis. Calcule, leia as barras de frequência e escolha a lista de destino ao exportar. As distribuições geométrica e hipergeométrica também aceitam uma lista de entradas.",
+    "tip": "O diagrama de teia requer recorrência de primeira ordem com passo 1. O diagrama de fase associa termos consecutivos. Importar CSV substitui a planilha atual. Exporte antes se precisar de uma cópia. Informe um intervalo como A1:B3 para gerar um gráfico. CellIf escolhe uma alternativa, CellProd multiplica um intervalo e Grab lê uma célula."
   }
 }

@@ -143,5 +143,5 @@ export function buildManual({ check = false } = {}) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { bytes } = buildManual({ check: process.argv.includes("--check") });
-  console.log("Manual OK: 12 languages × 10 chapters, " + bytes + " bytes.");
+  console.log("Manual OK: " + languageMenu.length + " languages × " + chapterOrder.length + " chapters, " + bytes + " bytes.");
 }

@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Offline-Handbuch",
-    "reference": "Gerätereferenz",
+    "reference": "Gerätereferenz · v2.1",
     "contents": "Inhalt",
     "search": "Kapitel suchen…",
     "clear": "Suche löschen",
@@ -36,7 +36,7 @@
     "graphTitle": "Graph und Wertetabelle vergleichen",
     "graphSteps": "Öffne {home}, wähle die Graph- und Tabellenanwendung und gib {curve} als erste Funktion ein. Zeichne die Kurve. Beginne die Tabelle bei {minusTwo} mit Schrittweite {one}. Ordne jede Zeile dem entsprechenden Kurvenpunkt zu.",
     "graphRead": "Der Tiefpunkt liegt bei {vertex}. Die Nullstellen sind {roots}. Mit {solve} findest du eine Nullstelle oder das Minimum im Graphen. Liegt eine Lösung außerhalb des Fensters, erweitere die Grenzen und suche erneut.",
-    "keys": "Wähle eine der zwölf LCD-Anwendungen mit dem Steuerkreuz und {ok} oder direkt auf dem Bildschirm. {exe} wertet aus, {back} geht eine Ebene zurück und {home} öffnet die Übersicht. Die Seitenwippe blättert weiter. Auf dem Desktop folgt die Begleitansicht dem Gerät.",
+    "keys": "Wähle eine LCD-Anwendung mit dem Steuerkreuz und {ok} oder direkt auf dem Bildschirm. {exe} wertet aus, {back} geht eine Ebene zurück und {home} öffnet die Übersicht. Die Seitenwippe blättert weiter. Auf dem Desktop folgt die Begleitansicht dem Gerät.",
     "editing": "Mit {shift} oder {alpha} erreichst du die aufgedruckte Zweitbelegung. Gib im gestapelten Bruch den Zähler ein, gehe nach unten zum Nenner und dann nach rechts aus dem Bruch. {format} ändert die Ergebnisdarstellung. {catalog} öffnet die Funktionen, {tools} die Werkzeuge der App. Prüfe die Winkeleinheit in den Geräteeinstellungen.",
     "apps": "Probiere die Eingaben unten in der angegebenen Anwendung aus. Ändere in der Tabellenkalkulation eine Quellzelle und bestätige, um abhängige Werte zu aktualisieren. Unterscheide in der Statistik zwischen Dichte und kumulierter Wahrscheinlichkeit.",
     "errors": "Im Rechenblatt liefert {negativeRoot} die komplexe Hauptwurzel. Eine singuläre Matrix besitzt keine Inverse. Bewege dich im Menü mit den Pfeiltasten, bestätige mit {enter} und kehre mit Esc zum Editor zurück.",
@@ -88,5 +88,30 @@
     "title": "Tastenkürzel, Datenschutz und Grenzen",
     "body": "Die Anwendung von CipherVaults speichert deine Arbeit lokal ohne Telemetrie. Die Aufbewahrungsfrist betrifft ungeschützte Einträge. Angeheftete, markierte oder kommentierte Einträge bleiben erhalten. Exportiere JSON als Sicherung oder CSV zur Auswertung. Dokumente in einem neueren unbekannten Format bleiben schreibgeschützt.",
     "tip": "Dezimalrechnungen verwenden bis zu 34 signifikante Stellen. Graphen und numerische Lösungsverfahren arbeiten mit Näherungen. Kalenderdaten reichen von {dateLo} bis {dateHi}. Regionale Feiertage decken {years} ab. Geschätzte islamische Feiertage nach dem tabellarischen Kalender lassen sich um bis zu zwei Tage verschieben."
+  },
+  "worksheet-lists": {
+    "title": "Rechnen, Verlauf und Listen",
+    "body": "Im Rechenfenster wählen 1–9 und A–L auch bei ausgeblendeten Nummern einen Menüpunkt. Einwegreiter enden am letzten Reiter, zyklische führen zum Anfang. SHIFT+INS umschließt einen Term. Eine Änderung im Verlauf berechnet nachfolgende Ans-Verweise neu.",
+    "tip": "Standardmäßig wechselt FORMAT zwischen exakter und dezimaler Anzeige, SHIFT+FORMAT öffnet das Formatmenü. Die Einstellungen können beide Funktionen vertauschen. SHIFT+EXE liefert eine Näherung. Wählen Sie ×10^(□), E oder ᴇ für die Exponententaste. Seq und RanSamp# verwenden Liste 1–26. Derselbe Startwert wiederholt die Stichprobe. SolveN kann eng benachbarte Nullstellen im Suchintervall übersehen. Über VARIABLE fügen Sie Statistikwerte, die letzte Tabelle oder eine Gleichungslösung ein. Zeile und Spalte einer Matrix beginnen bei 1."
+  },
+  "database": {
+    "title": "Periodensystem und Konstanten",
+    "body": "Öffnen Sie die Datenbank über HOME. Ein Element zeigt Atomgewicht, Elektronenkonfiguration und Stoffgruppe. Suchen Sie nach Symbol, Name oder Ordnungszahl. Die Gewichtssuche beginnt beim eingegebenen Mindestwert. Mit + vergrößern Sie die Tabelle.",
+    "tip": "Eine Konstante zeigt Wert, Einheit und Unsicherheit. Der Stern speichert den Eintrag im persönlichen Fach. Eigene Werte lassen sich speichern und zurücksetzen. Wählen Sie vor dem Übertragen A–Z oder eine Zelladresse. Einfügen übernimmt den Wert ins Rechenfenster."
+  },
+  "financial": {
+    "title": "Finanzrechnung",
+    "body": "Wählen Sie Verfahren und Zielgröße. Auszahlungen erhalten ein Minuszeichen. Geben Sie für ein Darlehen n, I%, PV und FV ein, legen Sie P/Y, C/Y und den Zahlungszeitpunkt fest und berechnen Sie PMT. Bei der Tilgung beziehen sich INT und PRN auf PM1, BAL auf PM2 und die Summen auf das gesamte Intervall.",
+    "tip": "Der Zahlungsstrom beginnt in Periode null. PBP diskontiert künftige Zahlungen. SL, FP, SYD und DB liefern Abschreibungstabelle und Buchwertkurve. Geben Sie für Anleihen Abrechnungstag, Fälligkeit und Kuponhäufigkeit an. Unter Kurs, Stückzinsen und Gesamtkurs lassen sich die Kupontermine öffnen. Prozent- und Datumswerkzeug übernehmen die Eingaben."
+  },
+  "graph-sketch": {
+    "title": "Graphbereiche, Skizzen und Wertetabellen",
+    "body": "Geben Sie unter Graph und Tabelle jede Grenze als Funktion ein. Vereinigung und Schnittmenge kombinieren die Schraffuren. Eine gestrichelte Grenze ist ausgeschlossen, eine durchgezogene eingeschlossen. Verwenden Sie x=f(y) für horizontale Graphen. Parameterliste oder abgeschlossenes Intervall folgen dem Ausdruck.",
+    "tip": "Wählen Sie unter TOOLS die Koeffizientenänderung und benutzen Sie die Pfeile nach links und rechts. Wählen Sie ein Zeichenwerkzeug und klicken Sie in den Graphen. Strecke und Kreis brauchen zwei Punkte. Ziehen zeichnet freihändig. Die gekoppelte Tabelle zeigt Werte auf der Kurve. Die Seitenwippe blendet die Graphreiter ein und aus."
+  },
+  "trials-sheets": {
+    "title": "Zufallsversuche, Rekursion und Tabellen",
+    "body": "Wählen Sie in der Simulation Münzen, Würfel, Drehscheibe, Kugeln, Karten oder Ganzzahlen. Geben Sie Startwert, Versuchszahl und verfügbare Gewichte an. Berechnen Sie die Häufigkeiten und wählen Sie eine Zielliste für den Export. Verteilungen verarbeiten auch Listen, einschließlich geometrischer und hypergeometrischer Modelle.",
+    "tip": "Ein Spinnwebdiagramm benötigt eine Rekursion erster Ordnung mit Schrittweite 1. Das Phasendiagramm paart aufeinanderfolgende Glieder. Ein CSV-Import ersetzt das Blatt. Exportieren Sie es vorher, wenn Sie eine Kopie benötigen. Geben Sie etwa A1:B3 zum Zeichnen ein. CellIf wählt einen Zweig, CellProd bildet das Bereichsprodukt und Grab liest eine Zelle."
   }
 }

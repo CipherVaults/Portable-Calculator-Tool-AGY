@@ -22,7 +22,7 @@ const cell = (x) =>
 function run(program, args, input) {
   const res = spawnSync(program, args, {
     cwd: root,
-    env: { ...process.env, PYTHONIOENCODING: "utf-8" },
+    env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONDONTWRITEBYTECODE:"1" },
     encoding: "utf8",
     input,
     maxBuffer: 64 * 1024 * 1024,

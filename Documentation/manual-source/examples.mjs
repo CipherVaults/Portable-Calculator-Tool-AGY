@@ -9,6 +9,7 @@ export const languageMenu = [
 export const chapterOrder = [
   "quick-start", "standard", "scientific", "programmer", "units",
   "date-countdown", "percentage", "minis-dock", "appearance", "shortcuts-privacy",
+  "worksheet-lists", "database", "financial", "graph-sketch", "trials-sheets",
 ];
 
 export const keys = {
@@ -41,6 +42,56 @@ export const hardwareRows = [
 ];
 
 export const examples = {
+  "worksheet-lists": [
+    ["lcd.calculate", "−2^2 · (−2)^2", "−4 · 4"],
+    ["=Factor", "Factor(360)", "2³ × 3² × 5"],
+    ["=▶Simp", "18/24 ▶Simp 3", "6/8"],
+    ["=d²/dx²", "f(x) = x³, x = 2", "≈ 12"],
+    ["=SolveN", "SolveN(x²−4,−3,3)", "{−2, 2}"],
+    ["=Seq", "Seq(x²,x,1,3) → List 1", "{1, 4, 9}"],
+    ["=Cuml", "Cuml(List 1)", "{1, 5, 14}"],
+    ["=Percent", "Percent({1,3})", "{25, 75}"],
+    ["=ΔList", "ΔList(List 1)", "{3, 5}"],
+    ["=List", "List 1 × 2", "{2, 8, 18}"],
+    ["=A", "A = 3; 12 ÷ 2A", "2"],
+    ["=×10ˣ", "100 ÷ 2 × 10²", "5000"],
+    ["=ᴇ", "100 ÷ (2 ᴇ 2)", "0.5"],
+    ["=VARIABLE", "1, 2, 3 → x̄", "Xbar = 2"],
+    ["=VARIABLE", "F Result · R Result", "FResult[1,1] · RResult[1,1]"],
+    ["=VARIABLE", "Sim Result · Ply Result", "SimResult[1,1] · PlyResult[1,1]"],
+  ],
+  database: [
+    ["=Z", "26", "Fe"],
+    ["=IUPAC 2021", "Au", "196.966570"],
+    ["=CODATA 2022", "c", "299792458 m s⁻¹"],
+    ["=CODATA 2022", "h", "6.62607015 × 10⁻³⁴ J Hz⁻¹"],
+  ],
+  financial: [
+    ["finance.simple", "PV = −3000, I% = 5, n = 730, D/Y = 365", "SI = 300, SFV = 3300"],
+    ["finance.tvm", "PV = 1200, n = 24, FV = 0, I% = 0", "PMT = −50"],
+    ["finance.cash", "CF = {−100, 0, 121}", "IRR = 10%"],
+    ["finance.amortization", "PV = 1000, PMT = −90, I% = 12, P/Y = C/Y = 12, PM1 = PM2 = 2", "BAL = 839.2, INT = −9.2, PRN = −80.8"],
+    ["finance.conversion", "APR = 12%, C/Y = 2", "EFF = 12.36%"],
+    ["finance.margin", "CST = 80, SEL = 100", "MRG = 20%"],
+    ["finance.days", "2024-02-29 → 2024-03-31", "D/Y 365 → 31 · D/Y 360 → 30"],
+    ["finance.depreciation", "SYD, PV = 12000, FV = 0, n = 5, Y−1 = 12", "4000, 3200, 2400, 1600, 800"],
+    ["finance.bond", "2024-06-01 → 2028-12-15; RDV = 100, CPN = 3, YLD = 4, M = 2, D/Y = 365", "PRC ≈ −95.886162"],
+  ],
+  "graph-sketch": [
+    ["=∩", "y ≥ x, y < 2", "(0,1) ∈ R"],
+    ["=x = f(y)", "x = y², y = −2", "(4, −2)"],
+    ["=y₁(y₂)", "y₁ = x², y₂ = x+1", "y₁(y₂(2)) = 9"],
+    ["=A", "Ax²−1, [A=1,2,3]", "x = 2 ⇒ 3, 7, 11"],
+    ["=x ∈ [a,b]", "x², [0,2]", "(0,0) … (2,4)"],
+  ],
+  "trials-sheets": [
+    ["=P(X=k)", "p = 0.25, k = 2", "0.1875"],
+    ["=P(X=k)", "N = 10, K = 4, n = 3, k = 2", "0.3"],
+    ["lcd.recursion", "a(n+1) = 2a(n), a₀ = 1", "(1,2), (2,4), (4,8)"],
+    ["=CellIf", "A1 = 2; =CellIf(A1,7,9)", "7"],
+    ["=CellProd", "A1 = 2, A2 = 3; =CellProd(A1:A2)", "6"],
+    ["=Grab", "A1 = 2; =Grab(A1)", "2"],
+  ],
   scientific: [
     ["lcd.calculate", "1/3 + 1/6", "1/2"],
     ["lcd.stats", "1, 2, 3, 4", "n = 4, x̄ = 2.5"],

@@ -18,7 +18,7 @@ The scientific R&D specification (§6.16) proposes the first three milestones be
 
 ## v1.6.0 development candidate
 
-The owner extended the Scientific, Mini and Countdown milestone on 30 November. Pass 2 covers numbered Mini windows, Basic and Advanced launch preferences, replayable Casio History, display controls, About and the non-security sweep. The acceptance gate includes a 2,200-row History record median below 50 ms under 4× CPU throttling and real Windows capture of Advanced Mini and About. [Execution ledger](pbs/EXECUTION_AND_CODING_LEDGER.md)
+The owner extended the Scientific, Mini and Countdown milestone on 30 November. Pass 2 covers numbered Mini windows, Basic and Advanced launch preferences, replayable Scientific History, display controls, About and the non-security sweep. The acceptance gate includes a 2,200-row History record median below 50 ms under 4× CPU throttling and real Windows capture of Advanced Mini and About. [Execution ledger](pbs/EXECUTION_AND_CODING_LEDGER.md)
 
 Claude CLI Opus 5.5 High owns the independent security and hygiene audit. Coordinator sign-off precedes release promotion.
 

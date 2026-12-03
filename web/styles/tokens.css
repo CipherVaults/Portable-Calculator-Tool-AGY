@@ -1091,3 +1091,17 @@
   --reader-selection: #142f70;
   --reader-gold: #efbd37;
 }
+
+:root {
+  --db-metal: #B9C8DB;
+  --db-alkali: #FFAD94;
+  --db-earth: #F3C79B;
+  --db-post: #9AC0C3;
+  --db-metalloid: #A9D9B7;
+  --db-nonmetal: #F1D998;
+  --db-halogen: #F5A48F;
+  --db-noble: #A6BCE9;
+  --db-lanthanide: #B8D6A5;
+  --db-actinide: #CEB9DC;
+  --db-ink: #111922;
+}

@@ -88,7 +88,7 @@ export function textbookExpression(source, editable = false) {
       left = bookRow("(", body, ")");
     } else if (first === "-" || first === "+") {
       left = bookRow(first === "-" ? "−" : "+", read(25, depth + 1));
-    } else if (/^[a-zA-Z_]/.test(first) && tokens[pos] === "(") {
+    } else if (/^[a-zA-Z_]/.test(first) && tokens[pos] === "(" && !/^(?:[A-Z]|pi|e|Ans)$/.test(first)) {
       pos++;
       const args = [read(0, depth + 1)];
       while (tokens[pos] === ",") {
@@ -112,15 +112,24 @@ export function textbookExpression(source, editable = false) {
         continue;
       }
       if (op === ")" || op === ",") break;
-      const power = { "=": 5, "+": 10, "-": 10, "*": 20, "/": 20, "^": 30 }[op];
+      const power = { "=": 5, "+": 10, "-": 10, "*": 20, "/": 20, "⁄":29, "^": 30, "ᴇ":32 }[op];
       const implicit = power === undefined && /^[\d.(a-zA-Zπθ]/u.test(op);
       if (!implicit && power === undefined) throw new RangeError();
-      const p = implicit ? 20 : power;
+      const p = implicit ? (/^(?:π|pi|e|Ans|[A-Z]|Xbar|R2|FResult|RResult|SimResult|PlyResult)$/.test(op) ? 28 : 24) : power;
       if (p < minPower) break;
       const group = op + ":" + pos;
       if (!implicit) pos++;
+      const exponentSlot = op === "ᴇ" && tokens[pos] === "(";
       const right = read(op === "^" ? p : p + 1, depth + 1);
-      if (op === "/")
+      if (op === "ᴇ") {
+        if (exponentSlot) {
+          const exponent = lane(right,"exponent",group,1,true);
+          // In the stacked entry style the mantissa and power of ten form one
+          // visible operand. A sexagesimal suffix supplies its own boundary.
+          const value = bookRow(lane(left,"base",group,0), " × 10", el("sup",{},[exponent]));
+          left = ["°","′","″"].includes(tokens[pos]) ? value : bookRow("(",value,")");
+        } else left = bookRow(left, " ᴇ ", right);
+      } else if (op === "/" || op === "⁄")
         left = bookFraction(
           lane(left, "numerator", group, 0, true),
           lane(right, "denominator", group, 1, true),

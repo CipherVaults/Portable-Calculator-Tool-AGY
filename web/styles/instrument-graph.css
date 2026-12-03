@@ -7,6 +7,19 @@
   overflow: hidden;
   background: var(--graph-paper-bg);
 }
+.ig-link { display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); block-size: 100%; }
+.ig-link-plot, .ig-link-table { min-block-size: 0; overflow: auto; }
+.prob-results { display: grid; align-content: start; gap: 0.35em; }
+.prob-heading, .prob-export { display: flex; align-items: center; justify-content: space-between; gap: 0.5em; }
+.prob-heading { border-block-end: 1px solid var(--border-default); padding-block-end: 0.25em; }
+.worksheet-chart { display: block; inline-size: 100%; block-size: auto; aspect-ratio: 5 / 2; }
+.prob-chart { display: block; inline-size: 100%; block-size: auto; aspect-ratio: 160 / 49; }
+.prob-export { justify-content: start; flex-wrap: wrap; }
+.prob-export .lcd-field { display: inline-flex; align-items: center; gap: 0.4em; }
+.prob-frequencies table { inline-size: 100%; }
+#sciWbSolverPane .prob-results { max-inline-size: 58rem; gap: 1rem; padding: 1rem; border: 1px solid var(--border-default); border-radius: 0.5rem; background: var(--bg-surface); }
+#sciWbSolverPane .prob-export :is(select,button) { padding-block: 0.4rem; padding-inline: 0.65rem; }
+#sciWbSolverPane .prob-frequencies :is(td,th) { text-align: start; border-block-end: 1px solid var(--border-subtle); }
 .ig-canvas {
   display: block;
   inline-size: 100%;
@@ -54,6 +67,9 @@
   color: var(--graph-paper-axis);
   background: var(--graph-paper-bg);
 }
+.ig-function-row { display: grid; grid-template-columns: minmax(4em, auto) minmax(0, 1fr); gap: 0.4em; }
+.ig-function-row .ig-field { display: block; }
+.ig-function-row .ig-field > span { display: none; }
 .ig-field {
   display: grid;
   grid-template-columns: minmax(3.5em, 1fr) minmax(0, 2fr);
@@ -115,13 +131,8 @@
   font-family: var(--font-mono);
   font-size: 0.9em;
 }
-.ig-series::before {
-  content: "●";
-  color: var(--graph-paper-curve-1);
+.ig-series > span {
   padding-inline-end: 0.35em;
-}
-.ig-series:nth-child(2)::before {
-  color: var(--graph-paper-curve-2);
 }
 .ig-companion > .ig-plot {
   flex: 1 0 auto;

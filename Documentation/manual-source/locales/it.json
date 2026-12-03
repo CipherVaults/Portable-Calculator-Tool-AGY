@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Manuale utente offline",
-    "reference": "Guida allo strumento",
+    "reference": "Guida allo strumento · v2.1",
     "contents": "Indice",
     "search": "Cerca un capitolo…",
     "clear": "Cancella ricerca",
@@ -36,7 +36,7 @@
     "graphTitle": "Confrontare un grafico con la sua tabella",
     "graphSteps": "Apri {home}, scegli l’app per grafici e tabelle e inserisci {curve} come prima funzione. Traccia la curva. Nella tabella parti da {minusTwo} con passo {one}. Confronta ogni riga con il punto corrispondente.",
     "graphRead": "Il minimo è in {vertex}. Le radici sono {roots}. Usa {solve} sul grafico per trovare una radice o il minimo. Se la soluzione è fuori dalla finestra, amplia i limiti e riprova.",
-    "keys": "Seleziona una delle dodici app sul display con le frecce e {ok}, oppure toccala direttamente. {exe} esegue il calcolo, {back} torna indietro di un livello e {home} apre il menu iniziale. Il bilanciere cambia pagina. Sul desktop il pannello di supporto segue lo strumento.",
+    "keys": "Seleziona una app sul display con le frecce e {ok}, oppure toccala direttamente. {exe} esegue il calcolo, {back} torna indietro di un livello e {home} apre il menu iniziale. Il bilanciere cambia pagina. Sul desktop il pannello di supporto segue lo strumento.",
     "editing": "Usa {shift} o {alpha} per le funzioni secondarie stampate. Nella frazione a due livelli inserisci il numeratore, scendi al denominatore e spostati a destra per uscire. {format} cambia la rappresentazione del risultato. Apri {catalog} per le funzioni e {tools} per le operazioni dell’app. Controlla l’unità angolare nelle impostazioni dello strumento.",
     "apps": "Prova i dati seguenti nelle rispettive app. Nel foglio elettronico modifica una cella sorgente e conferma per aggiornare quelle dipendenti. In statistica distingui la densità dalla probabilità cumulata.",
     "errors": "Nell’app di calcolo, {negativeRoot} restituisce la radice complessa principale. Una matrice singolare non è invertibile. Scorri il menu con le frecce, conferma con {enter} e torna all’editor con Esc.",
@@ -88,5 +88,30 @@
     "title": "Scorciatoie, riservatezza e limiti",
     "body": "L’applicazione di CipherVaults salva il lavoro localmente senza telemetria. Il periodo di conservazione riguarda le voci non protette. Quelle fissate, contrassegnate o annotate vengono conservate. Esporta in JSON per un backup o in CSV per consultare la cronologia. Un documento di una versione successiva non supportata rimane di sola lettura.",
     "tip": "L’aritmetica decimale usa fino a 34 cifre significative. Grafici e solutori numerici usano approssimazioni. Le date civili vanno da {dateLo} a {dateHi}. I calendari delle festività regionali coprono {years}. Le stime del calendario islamico tabulare sono regolabili fino a due giorni in entrambe le direzioni."
+  },
+  "worksheet-lists": {
+    "title": "Calcolo, cronologia ed elenchi",
+    "body": "In Calcolo, i tasti 1–9 e A–L selezionano una voce anche con i numeri nascosti. Le schede unidirezionali si fermano all’ultima, quelle cicliche tornano alla prima. SHIFT+INS racchiude un termine. Modificando una voce della cronologia si ricalcolano le successive che usano Ans.",
+    "tip": "Di norma FORMAT alterna valore esatto e decimale e SHIFT+FORMAT apre il menu dei formati. Puoi invertire le funzioni nelle impostazioni. SHIFT+EXE approssima. Scegli ×10^(□), E o ᴇ per il tasto esponente. Usa gli elenchi 1–26 con Seq o RanSamp#. Ripeti il seme per riprodurre il campione. La ricerca numerica di SolveN può perdere radici molto vicine. Apri VARIABLE per inserire statistiche, l’ultima tabella o una soluzione di equazione. Righe e colonne delle matrici si numerano da 1."
+  },
+  "database": {
+    "title": "Tavola periodica e costanti",
+    "body": "Apri la banca dati da HOME. Seleziona un elemento per leggere peso atomico, configurazione elettronica e serie chimica. Cerca per simbolo, nome o numero atomico. La ricerca per peso parte dal minimo inserito. Ingrandisci con +.",
+    "tip": "Ogni costante indica valore, unità e incertezza. La stella salva la scheda nel cassetto personale. Puoi salvare un valore tuo o ripristinare quello pubblicato. Scegli A–Z o digita un indirizzo di cella prima del trasferimento. Inserisci invia il valore a Calcolo."
+  },
+  "financial": {
+    "title": "Calcoli finanziari",
+    "body": "Scegli modalità e incognita. Inserisci le uscite con segno meno. Per un prestito imposta n, I%, PV, FV, P/Y, C/Y e la scadenza a inizio o fine periodo, poi calcola PMT. Nell’ammortamento INT e PRN si riferiscono a PM1, BAL a PM2 e le somme all’intero intervallo.",
+    "tip": "I flussi iniziano al periodo zero. PBP attualizza i flussi futuri. SL, FP, SYD e DB producono il prospetto di ammortamento e il grafico del valore contabile. Per un’obbligazione inserisci regolamento, scadenza e frequenza delle cedole. Espandi le date sotto corso secco, rateo e prezzo totale. I pulsanti Percentuale e Data trasferiscono i dati."
+  },
+  "graph-sketch": {
+    "title": "Regioni, disegni e tabelle collegate",
+    "body": "In Grafico e tabella inserisci ciascun confine come funzione. Scegli unione o intersezione delle aree. Una linea tratteggiata esclude il confine, una continua lo include. Usa x=f(y) per grafici orizzontali. Aggiungi la lista dei parametri o il dominio chiuso dopo l’espressione.",
+    "tip": "Scegli Modifica in TOOLS e varia il coefficiente con le frecce laterali. Seleziona uno strumento e indica un punto sul grafico. Segmento e cerchio richiedono due punti. Trascina per disegnare a mano libera. Apri la tabella collegata per individuare un valore sulla curva. Il bilanciere nasconde o mostra le schede."
+  },
+  "trials-sheets": {
+    "title": "Simulazioni, ricorrenze e fogli",
+    "body": "Simula monete, dadi, ruote, biglie, carte o interi. Imposta seme, prove e pesi disponibili. Avvia il calcolo, leggi le barre delle frequenze e scegli la lista per l’esportazione. Anche le distribuzioni geometrica e ipergeometrica accettano liste di input.",
+    "tip": "Per il diagramma a ragnatela usa una ricorrenza di primo ordine con passo 1. Il diagramma di fase abbina termini consecutivi. Importare CSV sostituisce il foglio corrente. Esportalo prima se serve una copia. Indica un intervallo come A1:B3 per il grafico. CellIf seleziona un ramo, CellProd moltiplica un intervallo e Grab legge una cella."
   }
 }

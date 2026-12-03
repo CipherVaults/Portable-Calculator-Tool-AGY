@@ -1,7 +1,7 @@
 {
   "ui": {
     "title": "Manuel d’utilisation hors ligne",
-    "reference": "Référence de l’instrument",
+    "reference": "Référence de l’instrument · v2.1",
     "contents": "Sommaire",
     "search": "Rechercher un chapitre…",
     "clear": "Effacer la recherche",
@@ -36,7 +36,7 @@
     "graphTitle": "Comparer une courbe à son tableau de valeurs",
     "graphSteps": "Ouvrez {home}, choisissez l’application de graphes et de tableaux, puis saisissez {curve} comme première fonction. Tracez la courbe. Dans le tableau, partez de {minusTwo} avec un pas de {one}. Associez chaque ligne au point correspondant.",
     "graphRead": "Le minimum est atteint en {vertex}. Les racines sont {roots}. Sur le graphe, utilisez {solve} pour rechercher une racine ou le minimum. Si la solution se trouve hors de la fenêtre, élargissez les bornes et recommencez.",
-    "keys": "Sélectionnez une des douze applications à l’écran avec les flèches et {ok}, ou touchez-la directement. {exe} lance le calcul, {back} remonte d’un niveau et {home} ouvre l’accueil. La bascule permet de changer de page. Sur le bureau, le volet compagnon suit l’instrument.",
+    "keys": "Sélectionnez une application à l’écran avec les flèches et {ok}, ou touchez-la directement. {exe} lance le calcul, {back} remonte d’un niveau et {home} ouvre l’accueil. La bascule permet de changer de page. Sur le bureau, le volet compagnon suit l’instrument.",
     "editing": "Utilisez {shift} ou {alpha} pour accéder aux fonctions secondaires imprimées. Dans une fraction, saisissez le numérateur, descendez au dénominateur, puis sortez par la droite. {format} change la présentation du résultat. Ouvrez {catalog} pour les fonctions et {tools} pour les opérations de l’application. Vérifiez l’unité d’angle dans les réglages de l’instrument.",
     "apps": "Essayez les saisies ci-dessous dans les applications indiquées. Dans le tableur, modifiez une cellule source et validez pour recalculer les cellules dépendantes. En statistique, distinguez densité et probabilité cumulée.",
     "errors": "Dans l’application de calcul, {negativeRoot} donne la racine complexe principale. Une matrice singulière n’a pas d’inverse. Parcourez le menu avec les flèches, validez avec {enter} et revenez à l’éditeur avec Échap.",
@@ -88,5 +88,30 @@
     "title": "Raccourcis, confidentialité et limites",
     "body": "L’application de CipherVaults conserve vos données localement, sans télémétrie. La durée de conservation concerne l’historique non protégé. Les entrées épinglées, marquées ou annotées sont conservées. Exportez en JSON pour une sauvegarde ou en CSV pour consulter l’historique. Un document de version ultérieure non prise en charge reste en lecture seule.",
     "tip": "L’arithmétique décimale utilise jusqu’à 34 chiffres significatifs. Les graphes et les solveurs numériques fournissent des approximations. Les dates civiles vont de {dateLo} à {dateHi}. Les calendriers régionaux couvrent {years}. Les fêtes estimées d’après le calendrier musulman tabulaire sont ajustables de deux jours dans les deux sens."
+  },
+  "worksheet-lists": {
+    "title": "Calcul, historique et listes",
+    "body": "Dans Calcul, les touches 1–9 et A–L choisissent une option même si les numéros sont masqués. Les onglets à sens unique s’arrêtent au dernier, les onglets cycliques reviennent au premier. SHIFT+INS encadre un terme. Modifier une ligne de l’historique recalcule les lignes suivantes qui utilisent Ans.",
+    "tip": "Par défaut, FORMAT alterne valeur exacte et décimale et SHIFT+FORMAT ouvre le menu des formats. Les paramètres permettent d’inverser les deux actions. SHIFT+EXE donne une approximation. Choisissez ×10^(□), E ou ᴇ pour la touche d’exposant. Seq et RanSamp# utilisent les listes 1–26. Répétez la graine pour reproduire un tirage. La recherche numérique de SolveN peut manquer des racines très proches. Ouvrez VARIABLE pour insérer une statistique, la dernière table ou une solution d’équation. La première ligne et la première colonne d’une matrice portent le numéro 1."
+  },
+  "database": {
+    "title": "Tableau périodique et constantes",
+    "body": "Ouvrez la base de données depuis HOME. Choisissez un élément pour consulter sa masse atomique, sa configuration électronique et sa famille chimique. Recherchez son nom, son symbole ou son numéro atomique. La recherche par masse part du minimum saisi. Agrandissez le tableau avec +.",
+    "tip": "Une constante affiche sa valeur, son unité et son incertitude. L’étoile conserve la fiche dans votre tiroir. Enregistrez une valeur personnelle ou rétablissez la valeur publiée. Choisissez A–Z ou saisissez une adresse de cellule avant le transfert. Insérer envoie la valeur vers Calcul."
+  },
+  "financial": {
+    "title": "Calculs financiers",
+    "body": "Choisissez le mode et l’inconnue. Saisissez les décaissements avec un signe moins. Pour un prêt, indiquez n, I%, PV et FV, réglez P/Y, C/Y et l’échéance en début ou fin de période, puis calculez PMT. En amortissement, INT et PRN concernent PM1, BAL correspond à PM2 et les sommes couvrent la plage entière.",
+    "tip": "Les flux commencent à la période zéro. PBP actualise les flux futurs. SL, FP, SYD et DB produisent un tableau et une courbe des valeurs comptables. Pour une obligation, précisez le règlement, l’échéance et la fréquence des coupons. Dépliez les dates sous le prix hors coupon, les intérêts courus et le prix total. Les boutons Pourcentage et Date transmettent les données."
+  },
+  "graph-sketch": {
+    "title": "Régions, tracés et tables liées",
+    "body": "Dans Graphique et table, saisissez chaque frontière comme fonction. Choisissez l’union ou l’intersection des régions. Les pointillés excluent la frontière et le trait plein l’inclut. Utilisez x=f(y) pour un graphe horizontal. Ajoutez la liste des paramètres ou l’intervalle fermé après l’expression.",
+    "tip": "Dans TOOLS, choisissez Modifier et ajustez le coefficient avec les flèches latérales. Sélectionnez un outil de tracé et pointez le graphe. Le segment et le cercle demandent deux points. Faites glisser pour dessiner à main levée. La table liée situe une valeur sur la courbe. La bascule masque ou réaffiche les onglets."
+  },
+  "trials-sheets": {
+    "title": "Simulations, récurrences et tableur",
+    "body": "Simulez des pièces, des dés, une roue, des billes, des cartes ou des entiers. Réglez la graine, le nombre d’essais et les poids disponibles. Lancez le calcul, lisez les barres de fréquence et choisissez une liste pour l’export. Les lois géométrique et hypergéométrique acceptent aussi des listes en entrée.",
+    "tip": "Le diagramme en toile requiert une récurrence d’ordre un de pas 1. Le diagramme de phase associe les termes consécutifs. L’import CSV remplace la feuille. Exportez-la auparavant pour en conserver une copie. Tracez une plage telle que A1:B3. CellIf choisit une branche, CellProd multiplie une plage et Grab lit une cellule."
   }
 }

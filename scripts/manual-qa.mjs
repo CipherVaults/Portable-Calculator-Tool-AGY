@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { launchCdpBrowser } from "./browser-boot.mjs";
 import { startStaticServer } from "./serve-web.mjs";
-import { languageMenu } from "../Documentation/manual-source/examples.mjs";
+import { languageMenu, chapterOrder } from "../Documentation/manual-source/examples.mjs";
 
 const proof = process.argv[2];
 if (proof) mkdirSync(proof, { recursive: true });
@@ -44,7 +44,7 @@ async function checkRails(chapter, lang) {
         left: s.borderLeftWidth, right: s.borderRightWidth};
     })};
   })()`);
-  assert.equal(rails.edges.length, 20);
+  assert.equal(rails.edges.length, 2 * chapterOrder.length);
   assert.notEqual(rails.gold, rails.emerald);
   assert.equal(rails.edges.filter(r => r.reading).length, 2);
   for (const edge of rails.edges) {
@@ -64,9 +64,18 @@ try {
     await click('[data-lang="' + lang + '"]');
     assert.equal(await page.evaluate("document.documentElement.lang"), lang);
     assert.equal(await page.evaluate("document.documentElement.dir"), lang === "ar" ? "rtl" : "ltr");
-    assert.equal(await page.evaluate(readAll + '(".reader-live article").length'), 10);
+    assert.equal(await page.evaluate(readAll + '(".reader-live article").length'), chapterOrder.length);
     assert.equal(await page.evaluate(readAll + '(".reader-live [data-lang]").length'), 12);
-    assert.equal(await page.evaluate(readAll + '(".reader-live article tbody tr").length'), 80);
+    assert.equal(await page.evaluate(readAll + '(".reader-live article tbody tr").length'), 120);
+    for (const [chapter, example] of [["worksheet-lists","Factor(360)"],["database","196.966570"],
+      ["financial","−95.886162"],["graph-sketch","[A=1,2,3]"],["trials-sheets","CellProd(A1:A2)"]]) {
+      await click('nav a[data-id="' + chapter + '"]');
+      await page.waitFor('location.hash === "#' + chapter + '"');
+      const selected = await page.evaluate('document.querySelector(".reader-live nav [aria-current]").dataset.id');
+      assert.equal(selected,chapter);
+      const text = await page.evaluate(selector + '(' + JSON.stringify('.reader-live article[data-id="' + chapter + '"]') + ').innerText');
+      assert(text.includes(example),lang + " / " + chapter + " missing worked result");
+    }
     const phrase = await page.evaluate(selector + '("[data-anchor]").textContent');
     await filter(phrase);
     assert.equal(await page.evaluate(readAll + '(".reader-live article:not([hidden])").length'), 1);
@@ -74,7 +83,7 @@ try {
     await filter("___invalid___");
     assert.equal(await page.evaluate(selector + '("[data-empty]").hidden'), false);
     await page.send("Emulation.setEmulatedMedia", { media: "print" });
-    assert.equal(await page.evaluate('[...document.querySelectorAll("article")].filter(e=>getComputedStyle(e).display!=="none").length'), 10);
+    assert.equal(await page.evaluate('[...document.querySelectorAll("article")].filter(e=>getComputedStyle(e).display!=="none").length'), chapterOrder.length);
     await page.send("Emulation.setEmulatedMedia", { media: "screen" });
     await click("[data-clear]");
     clean();
@@ -143,7 +152,7 @@ try {
   await page.waitFor('document.querySelector(".reader-dialog")?.open');
   assert.equal(await page.evaluate("document.documentElement.lang"),"ja");
   await click('[data-lang="ar"]');
-  await click('nav a[data-id="standard"]');
+  await click('nav a[data-id="financial"]');
   await click("[data-return]");
   await page.waitFor('!document.querySelector(".reader-dialog").open');
   assert.equal(await page.evaluate("document.documentElement.lang"),"ja");
@@ -154,7 +163,7 @@ try {
   await page.waitFor(ready);
   assert.equal(await page.evaluate("document.documentElement.lang"),"de");
   clean();
-  console.log("Manual QA OK: 120 chapters, 960 table rows, search and print in 12 languages; all 20 painted rails, keyboard/pointer precedence, touch and RTL; 5 visual scenes; narrow, PWA offline restart, isolated calculator and manual HTML.");
+  console.log("Manual QA OK: 180 chapters, 1440 table rows, 60 v2.1 chapter links and examples, search and print in 12 languages; all 30 painted rails, keyboard/pointer precedence, touch and RTL; 5 visual scenes; narrow, PWA offline restart, isolated calculator and manual HTML.");
 } finally {
   await page.close();
   await browser.close();
