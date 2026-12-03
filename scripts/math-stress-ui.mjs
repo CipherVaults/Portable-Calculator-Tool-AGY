@@ -87,9 +87,11 @@ export async function runMathUi(cases = []) {
       }
     };
     const tab = async (name) => {
+      let direction = "next";
       for (let i = 0; i < 4; i++) {
         if ((await loc("#card-scientific").getAttribute("data-lcd-tab")) === name) return;
-        await key("next");
+        if (await loc("#sciLcdSoftbar button:last-child").isDisabled()) direction = "prev";
+        await key(direction);
       }
       throw Error("Could not reach LCD tab " + name);
     };

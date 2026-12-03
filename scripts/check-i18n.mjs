@@ -194,7 +194,7 @@ for (const loc of BUILTIN_LOCALES) {
 // Collect all referenced keys in HTML
 const referenced = new Set();
 const html = readFileSync(HTML_PATH, "utf8");
-for (const m of html.matchAll(/data-i18n(?:-placeholder|-aria-label)?="([^"]+)"/g)) {
+for (const m of html.matchAll(/data-i18n(?:-placeholder|-aria-label|-title)?="([^"]+)"/g)) {
   const key = m[1];
   referenced.add(key);
   if (!Object.prototype.hasOwnProperty.call(catalogs.en, key)) {

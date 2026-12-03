@@ -657,7 +657,11 @@ export function initScientificTool({
           f.index = i;
           activate(f);
         },
-        { "aria-current": String(i === f.index), tabindex: i === f.index ? "0" : "-1" },
+        {
+          "aria-label": item.label,
+          "aria-current": String(i === f.index),
+          tabindex: i === f.index ? "0" : "-1",
+        },
       );
       if (f.kind === "home") {
         b.dataset.app = LCD_APPS[i][0];
@@ -667,7 +671,10 @@ export function initScientificTool({
         b.setAttribute("aria-keyshortcuts", LCD_OPTION_KEYS[i]);
         if (showOptionNumbers) b.dataset.option = LCD_OPTION_KEYS[i];
       }
-      if (item.items) b.append(el("span", { className: "lcd-chevron", text: "›" }));
+      if (item.items) {
+        b.setAttribute("aria-haspopup", "menu");
+        b.append(el("span", { className: "lcd-chevron", text: "›" }));
+      }
       list.append(b);
     });
     overlay.append(list);

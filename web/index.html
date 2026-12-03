@@ -33,13 +33,13 @@
         <div class="header-brand-text">
           <h1 class="desktop-titlebar-title">PCT</h1>
         </div>
-        <button class="focus-profile-chip" id="focusProfileChipBtn" type="button" aria-haspopup="dialog" title="Focus Profile &amp; Visible Workspaces">
+        <button class="focus-profile-chip" id="focusProfileChipBtn" type="button" aria-haspopup="dialog" title="Focus Profile &amp; Visible Workspaces" data-i18n-title="focus.sectionTitle">
           <span class="focus-profile-chip-label" id="focusProfileChipLabel" data-i18n="focus.profileAll">All-in-One</span>
           <span class="focus-profile-caret" aria-hidden="true">▾</span>
         </button>
       </div>
       <div class="desktop-toolbar" id="desktopToolbar">
-        <div class="tool-tabs" id="mainToolTabs" role="tablist" aria-label="Calculator tool">
+        <div class="tool-tabs" id="mainToolTabs" role="tablist" aria-label="Calculator tool" data-i18n-aria-label="access.toolTabs">
           <button class="tool-tab" id="tabStandardBtn" data-tool-tab="standard" type="button" role="tab" aria-selected="false" aria-controls="tool-standard" data-i18n="tool.standard">Standard</button>
           <button class="tool-tab" id="tabScientificBtn" data-tool-tab="scientific" type="button" role="tab" aria-selected="false" aria-controls="tool-scientific" data-i18n="tool.scientific">Scientific Pro</button>
           <button class="tool-tab" id="tabProgrammerBtn" data-tool-tab="programmer" type="button" role="tab" aria-selected="false" aria-controls="tool-programmer" data-i18n="tool.programmer">Programmer</button>
@@ -48,15 +48,15 @@
           <button class="tool-tab" id="tabPercentBtn" data-tool-tab="percent" type="button" role="tab" aria-selected="false" aria-controls="tool-percent" data-i18n="tool.percent">Percentage</button>
         </div>
         <div class="header-actions">
-          <button class="utility-btn mini-launch-btn" id="miniPopoutBtn" type="button" title="Open Mini Calculator Pop-Out (Ctrl+Shift+M)" data-i18n="action.mini">Mini ↗</button>
-          <button class="utility-btn palette-trigger-btn" id="paletteBtn" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Find (Ctrl+K)" data-i18n-aria-label="palette.trigger"><span class="palette-trigger-label">Ctrl+K</span></button>
-          <button class="utility-btn dock-toggle-btn" id="historyDockToggleBtn" type="button" aria-expanded="true" aria-controls="rightHistoryDock" title="Toggle History &amp; Memory Dock (Ctrl+H)" data-i18n-aria-label="dock.toggle"><span class="dock-toggle-icon" id="dockToggleIcon" aria-hidden="true"></span></button>
-          <button class="utility-btn icon-only-btn" id="settingsBtn" type="button" title="Settings" aria-label="Settings" data-i18n-aria-label="action.settings"><span class="btn-icon-slot" id="settingsBtnIcon" aria-hidden="true"></span></button>
-          <button class="utility-btn" id="shortcutsBtn" type="button" aria-label="Help and Shortcuts" title="Keyboard Shortcuts &amp; Quick Help (?)" data-i18n="action.help">Help</button>
-          <button class="utility-btn" id="manualTopBtn" type="button" title="Open Offline User Manual (F1)"><span class="btn-icon-slot" id="manualTopIcon" aria-hidden="true"></span><span data-i18n="action.manual">Manual</span></button>
+          <button class="utility-btn mini-launch-btn" id="miniPopoutBtn" type="button" title="Open Mini Calculator Pop-Out (Ctrl+Shift+M)" data-i18n-title="access.miniPopOut" data-i18n="action.mini">Mini ↗</button>
+          <button class="utility-btn palette-trigger-btn" id="paletteBtn" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Find (Ctrl+K)" data-i18n-title="access.find" data-i18n-aria-label="palette.trigger"><span class="palette-trigger-label">Ctrl+K</span></button>
+          <button class="utility-btn dock-toggle-btn" id="historyDockToggleBtn" type="button" aria-expanded="true" aria-controls="rightHistoryDock" title="Toggle History &amp; Memory Dock (Ctrl+H)" data-i18n-title="access.dockToggle" data-i18n-aria-label="dock.toggle"><span class="dock-toggle-icon" id="dockToggleIcon" aria-hidden="true"></span></button>
+          <button class="utility-btn icon-only-btn" id="settingsBtn" type="button" title="Settings" data-i18n-title="modal.settings.title" aria-label="Settings" data-i18n-aria-label="action.settings"><span class="btn-icon-slot" id="settingsBtnIcon" aria-hidden="true"></span></button>
+          <button class="utility-btn" id="shortcutsBtn" type="button" aria-label="Help and Shortcuts" data-i18n-aria-label="access.help" title="Keyboard Shortcuts &amp; Quick Help (?)" data-i18n-title="access.helpShortcut" data-i18n="action.help">Help</button>
+          <button class="utility-btn" id="manualTopBtn" type="button" title="Open Offline User Manual (F1)" data-i18n-title="access.manualShortcut"><span class="btn-icon-slot" id="manualTopIcon" aria-hidden="true"></span><span data-i18n="action.manual">Manual</span></button>
         </div>
       </div>
-      <div class="win-captions" id="winCaptions" dir="ltr" aria-label="Window controls">
+      <div class="win-captions" id="winCaptions" dir="ltr" aria-label="Window controls" data-i18n-aria-label="access.windowControls">
         <button class="win-caption-btn" id="winMinBtn" type="button" aria-label="Minimize" data-i18n-aria-label="window.minimize"><span class="win-cap-glyph" id="winMinGlyph" aria-hidden="true">—</span></button>
         <button class="win-caption-btn" id="winMaxBtn" type="button" aria-label="Maximize" data-i18n-aria-label="window.maximize"><span class="win-cap-glyph" id="winMaxGlyph" aria-hidden="true">□</span></button>
         <button class="win-caption-btn win-caption-close" id="winCloseBtn" type="button" aria-label="Close" data-i18n-aria-label="window.close"><span class="win-cap-glyph" id="winCloseGlyph" aria-hidden="true">✕</span></button>
@@ -68,18 +68,18 @@
   <div class="mini-header-bar" id="miniHeaderBar">
     <div class="mini-header-start" id="miniDragRegion">
       <span class="app-theme-icon-slot mini-app-icon-slot" id="miniThemeIcon" aria-hidden="true"></span>
-      <div class="tool-tabs mini-mode-tabs" role="tablist" aria-label="Mini calculator mode">
+      <div class="tool-tabs mini-mode-tabs" role="tablist" aria-label="Mini calculator mode" data-i18n-aria-label="access.miniMode">
         <button class="tool-tab active" id="miniTabStandardBtn" type="button" role="tab" aria-selected="true" data-i18n="mini.basic">Basic</button>
         <button class="tool-tab" id="miniTabScientificBtn" type="button" role="tab" aria-selected="false" data-i18n="mini.sciPro">Sci Pro</button>
       </div>
     </div>
     <div class="mini-header-actions">
-      <button class="utility-btn mini-tool-btn" id="miniNewBtn" type="button" title="Open another Mini window" aria-label="Open another Mini window">+</button>
-      <button class="utility-btn mini-tool-btn mini-pin-btn" id="miniPinBtn" type="button" aria-pressed="false" title="Keep on top" aria-label="Keep on top" data-i18n-aria-label="action.keepOnTop"><span class="btn-icon-slot" id="miniPinIcon" aria-hidden="true"></span></button>
-      <button class="utility-btn mini-tool-btn" id="miniHistoryBtn" type="button" aria-pressed="false" title="Toggle History" aria-label="Toggle History" data-i18n-aria-label="label.history"><span class="btn-icon-slot" id="miniHistoryIcon" aria-hidden="true"></span></button>
-      <button class="utility-btn mini-tool-btn" id="miniFullAppBtn" type="button" title="Open Full App" aria-label="Open Full App" data-i18n-aria-label="action.fullApp">↗</button>
+      <button class="utility-btn mini-tool-btn" id="miniNewBtn" type="button" title="Open another Mini window" data-i18n-title="access.newMini" aria-label="Open another Mini window" data-i18n-aria-label="access.newMini">+</button>
+      <button class="utility-btn mini-tool-btn mini-pin-btn" id="miniPinBtn" type="button" aria-pressed="false" title="Keep on top" data-i18n-title="access.pinMini" aria-label="Keep on top" data-i18n-aria-label="action.keepOnTop"><span class="btn-icon-slot" id="miniPinIcon" aria-hidden="true"></span></button>
+      <button class="utility-btn mini-tool-btn" id="miniHistoryBtn" type="button" aria-pressed="false" title="Toggle History" data-i18n-title="access.miniHistory" aria-label="Toggle History" data-i18n-aria-label="label.history"><span class="btn-icon-slot" id="miniHistoryIcon" aria-hidden="true"></span></button>
+      <button class="utility-btn mini-tool-btn" id="miniFullAppBtn" type="button" title="Open Full App" data-i18n-title="access.fullApp" aria-label="Open Full App" data-i18n-aria-label="action.fullApp">↗</button>
     </div>
-    <div class="win-captions mini-win-captions" id="miniWinCaptions" dir="ltr" aria-label="Window controls">
+    <div class="win-captions mini-win-captions" id="miniWinCaptions" dir="ltr" aria-label="Window controls" data-i18n-aria-label="access.windowControls">
       <button class="win-caption-btn" id="miniWinMinBtn" type="button" aria-label="Minimize" data-i18n-aria-label="window.minimize"><span class="win-cap-glyph" id="miniWinMinGlyph" aria-hidden="true">—</span></button>
       <button class="win-caption-btn" id="miniWinMaxBtn" type="button" aria-label="Maximize" data-i18n-aria-label="window.maximize"><span class="win-cap-glyph" id="miniWinMaxGlyph" aria-hidden="true">□</span></button>
       <button class="win-caption-btn win-caption-close" id="miniWinCloseBtn" type="button" aria-label="Close" data-i18n-aria-label="window.close"><span class="win-cap-glyph" id="miniWinCloseGlyph" aria-hidden="true">✕</span></button>
@@ -95,12 +95,12 @@
   <main id="mainWorkspace" tabindex="-1">
     <div id="miniLaunchStatus" class="settings-status hidden" role="status" aria-live="polite"></div>
     <div class="store-safety-banner hidden" id="storeSafetyBanner" role="alert"></div>
-    <nav class="quick-nav" id="quickNav" aria-label="Jump to calculator"></nav>
+    <nav class="quick-nav" id="quickNav" aria-label="Jump to calculator" data-i18n-aria-label="access.jumpCalculator"></nav>
 
     <div class="sr-only" id="layoutLiveStatus" role="status" aria-live="polite" aria-atomic="true"></div>
 
     <div class="workspace-shell">
-      <aside class="notebook-rail" id="notebookRail" aria-label="Notebook navigation">
+      <aside class="notebook-rail" id="notebookRail" aria-label="Notebook navigation" data-i18n-aria-label="access.notebook">
         <div class="rail-block">
           <div class="rail-block-header">
             <div class="rail-title" data-i18n="rail.sections">Sections</div>
@@ -151,7 +151,7 @@
               <div class="calc-display-value num-ltr" id="stdDisplay" role="status" aria-live="polite">0</div>
               <div class="calc-screen-error hidden" id="stdError" role="alert"></div>
             </div>
-            <div class="calc-mem-bar" role="group" aria-label="Standard memory toolbar">
+            <div class="calc-mem-bar" role="group" aria-label="Standard memory toolbar" data-i18n-aria-label="access.stdMem">
               <button class="calc-mem-btn" id="stdMemMc" type="button" data-std-key="mc" disabled>MC</button>
               <button class="calc-mem-btn" id="stdMemMr" type="button" data-std-key="mr" disabled>MR</button>
               <button class="calc-mem-btn" id="stdMemMPlus" type="button" data-std-key="m_plus">M+</button>
@@ -159,36 +159,36 @@
               <button class="calc-mem-btn" id="stdMemMs" type="button" data-std-key="ms">MS</button>
               <button class="calc-mem-btn" id="stdMemDrawerBtn" type="button" aria-expanded="false">M▾ (0)</button>
             </div>
-            <div class="std-keypad" role="group" aria-label="Standard calculator keypad">
-              <button class="calc-key calc-key-op" type="button" data-std-key="percent" aria-label="Percent">%</button>
-              <button class="calc-key calc-key-op" type="button" data-std-key="clear_entry" aria-label="Clear entry">CE</button>
-              <button class="calc-key calc-key-op" type="button" data-std-key="clear" aria-label="Clear all">C</button>
-              <button class="calc-key calc-key-op" type="button" data-std-key="backspace" aria-label="Backspace">⌫</button>
+            <div class="std-keypad" role="group" aria-label="Standard calculator keypad" data-i18n-aria-label="access.stdKeys">
+              <button class="calc-key calc-key-op" type="button" data-std-key="percent" aria-label="Percent" data-i18n-aria-label="access.percent">%</button>
+              <button class="calc-key calc-key-op" type="button" data-std-key="clear_entry" aria-label="Clear entry" data-i18n-aria-label="access.clearEntry">CE</button>
+              <button class="calc-key calc-key-op" type="button" data-std-key="clear" aria-label="Clear all" data-i18n-aria-label="action.clearAll">C</button>
+              <button class="calc-key calc-key-op" type="button" data-std-key="backspace" aria-label="Backspace" data-i18n-aria-label="access.backspace">⌫</button>
 
-              <button class="calc-key calc-key-op" type="button" data-std-key="reciprocal" aria-label="Reciprocal">1/x</button>
-              <button class="calc-key calc-key-op" type="button" data-std-key="square" aria-label="Square">x²</button>
-              <button class="calc-key calc-key-op" type="button" data-std-key="sqrt" aria-label="Square root">√x</button>
-              <button class="calc-key calc-key-op" type="button" data-std-key="div" aria-label="Divide">÷</button>
+              <button class="calc-key calc-key-op" type="button" data-std-key="reciprocal" aria-label="Reciprocal" data-i18n-aria-label="access.reciprocal">1/x</button>
+              <button class="calc-key calc-key-op" type="button" data-std-key="square" aria-label="Square" data-i18n-aria-label="access.square">x²</button>
+              <button class="calc-key calc-key-op" type="button" data-std-key="sqrt" aria-label="Square root" data-i18n-aria-label="access.sqrt">√x</button>
+              <button class="calc-key calc-key-op" type="button" data-std-key="div" aria-label="Divide" data-i18n-aria-label="access.divide">÷</button>
 
               <button class="calc-key" type="button" data-std-key="7">7</button>
               <button class="calc-key" type="button" data-std-key="8">8</button>
               <button class="calc-key" type="button" data-std-key="9">9</button>
-              <button class="calc-key calc-key-op" type="button" data-std-key="mul" aria-label="Multiply">×</button>
+              <button class="calc-key calc-key-op" type="button" data-std-key="mul" aria-label="Multiply" data-i18n-aria-label="access.multiply">×</button>
 
               <button class="calc-key" type="button" data-std-key="4">4</button>
               <button class="calc-key" type="button" data-std-key="5">5</button>
               <button class="calc-key" type="button" data-std-key="6">6</button>
-              <button class="calc-key calc-key-op" type="button" data-std-key="sub" aria-label="Subtract">−</button>
+              <button class="calc-key calc-key-op" type="button" data-std-key="sub" aria-label="Subtract" data-i18n-aria-label="access.subtract">−</button>
 
               <button class="calc-key" type="button" data-std-key="1">1</button>
               <button class="calc-key" type="button" data-std-key="2">2</button>
               <button class="calc-key" type="button" data-std-key="3">3</button>
-              <button class="calc-key calc-key-op" type="button" data-std-key="add" aria-label="Add">+</button>
+              <button class="calc-key calc-key-op" type="button" data-std-key="add" aria-label="Add" data-i18n-aria-label="action.add">+</button>
 
-              <button class="calc-key" type="button" data-std-key="negate" aria-label="Negate">±</button>
+              <button class="calc-key" type="button" data-std-key="negate" aria-label="Negate" data-i18n-aria-label="access.negate">±</button>
               <button class="calc-key" type="button" data-std-key="0">0</button>
-              <button class="calc-key" type="button" data-std-key="decimal" aria-label="Decimal point">.</button>
-              <button class="calc-key calc-key-eq" id="stdEqualsBtn" type="button" data-std-key="equals" aria-label="Equals">=</button>
+              <button class="calc-key" type="button" data-std-key="decimal" aria-label="Decimal point" data-i18n-aria-label="access.decimal">.</button>
+              <button class="calc-key calc-key-eq" id="stdEqualsBtn" type="button" data-std-key="equals" aria-label="Equals" data-i18n-aria-label="access.equals">=</button>
             </div>
           </div>
         </article>
@@ -234,9 +234,9 @@
         <div class="workbench-splitter" aria-hidden="true"><span></span><span></span><span></span></div>
 
         <!-- Synchronized Right Scientific Workbench (ArtCraft 02A: Archival White Graph + Side-by-Side Functions & Value Table) -->
-        <section class="sci-right-workbench" id="sciRightWorkbench" aria-label="Scientific Pro Workbench">
+        <section class="sci-right-workbench" id="sciRightWorkbench" aria-label="Scientific Pro Workbench" data-i18n-aria-label="access.sciBench">
           <div class="sci-wb-topbar">
-            <div class="sci-wb-tabs" role="tablist" aria-label="Scientific workbench panels"></div>
+            <div class="sci-wb-tabs" role="tablist" aria-label="Scientific workbench panels" data-i18n-aria-label="access.sciPanels"></div>
           </div>
           <div class="sci-wb-stage" id="sciWbStage">
             <div class="sci-wb-pane" id="sciWbGraphPane"></div>
@@ -255,18 +255,18 @@
           <div class="calc-card-body">
             <div class="prog-single-stage">
               <div class="prog-topbar">
-                <div class="mode-toggle prog-pill-group" role="group" aria-label="Word width">
+                <div class="mode-toggle prog-pill-group" role="group" aria-label="Word width" data-i18n-aria-label="prog.width">
                   <button class="mode-btn active" id="progWidthQword" type="button" data-prog-width="qword" aria-pressed="true">QWORD</button>
                   <button class="mode-btn" id="progWidthDword" type="button" data-prog-width="dword" aria-pressed="false">DWORD</button>
                   <button class="mode-btn" id="progWidthWord" type="button" data-prog-width="word" aria-pressed="false">WORD</button>
                   <button class="mode-btn" id="progWidthByte" type="button" data-prog-width="byte" aria-pressed="false">BYTE</button>
                 </div>
                 <div class="prog-topbar-right">
-                  <div class="mode-toggle prog-shift-group" role="group" aria-label="Right shift mode">
-                    <button class="mode-btn active" id="progShiftArith" type="button" data-prog-shift-mode="arithmetic" aria-pressed="true" title="Arithmetic right shift (sign-extending)">ARITH &gt;&gt;</button>
-                    <button class="mode-btn" id="progShiftLogic" type="button" data-prog-shift-mode="logical" aria-pressed="false" title="Logical right shift (zero-fill)">LOGIC &gt;&gt;&gt;</button>
+                  <div class="mode-toggle prog-shift-group" role="group" aria-label="Right shift mode" data-i18n-aria-label="access.shiftMode">
+                    <button class="mode-btn active" id="progShiftArith" type="button" data-prog-shift-mode="arithmetic" aria-pressed="true" title="Arithmetic right shift (sign-extending)" data-i18n-title="prog.arithShift">ARITH &gt;&gt;</button>
+                    <button class="mode-btn" id="progShiftLogic" type="button" data-prog-shift-mode="logical" aria-pressed="false" title="Logical right shift (zero-fill)" data-i18n-title="prog.logicShift">LOGIC &gt;&gt;&gt;</button>
                   </div>
-                  <button class="prog-carry-btn num-ltr" id="progCarryBtn" type="button" aria-pressed="false" title="1-bit Carry Flag for RoL C / RoR C">CF = 0</button>
+                  <button class="prog-carry-btn num-ltr" id="progCarryBtn" type="button" aria-pressed="false" title="1-bit Carry Flag for RoL C / RoR C" data-i18n-title="access.carryFlag">CF = 0</button>
                 </div>
               </div>
 
@@ -276,7 +276,7 @@
                 <div class="calc-screen-error hidden" id="progError" role="alert"></div>
               </div>
 
-              <div class="prog-radix-rows" id="progRadixRows" role="group" aria-label="Radix readouts">
+              <div class="prog-radix-rows" id="progRadixRows" role="group" aria-label="Radix readouts" data-i18n-aria-label="access.radixRows">
                 <button class="prog-radix-row" id="progRowHex" type="button" data-prog-radix="hex" aria-pressed="false">
                   <span class="prog-radix-tag">HEX</span>
                   <span class="prog-radix-val num-ltr" id="progValHex">0</span>
@@ -298,7 +298,7 @@
                 </button>
               </div>
 
-              <div class="prog-ops-grid keypad-ltr" role="group" aria-label="Bitwise, shift, and rotate operators">
+              <div class="prog-ops-grid keypad-ltr" role="group" aria-label="Bitwise, shift, and rotate operators" data-i18n-aria-label="access.bitOps">
                 <button class="calc-key calc-key-fn" type="button" data-prog-key="and">AND</button>
                 <button class="calc-key calc-key-fn" type="button" data-prog-key="or">OR</button>
                 <button class="calc-key calc-key-fn" type="button" data-prog-key="xor">XOR</button>
@@ -314,38 +314,38 @@
                 <button class="calc-key calc-key-fn" type="button" data-prog-key="ror_c">RoR C</button>
               </div>
 
-              <div class="prog-keypad keypad-ltr" role="group" aria-label="Programmer hex keypad">
+              <div class="prog-keypad keypad-ltr" role="group" aria-label="Programmer hex keypad" data-i18n-aria-label="access.hexKeys">
                 <button class="calc-key" type="button" data-prog-key="a">A</button>
                 <button class="calc-key calc-key-op" type="button" data-prog-key="mod">mod</button>
                 <button class="calc-key calc-key-op" type="button" data-prog-key="clear_entry">CE</button>
                 <button class="calc-key calc-key-op" type="button" data-prog-key="clear">C</button>
-                <button class="calc-key calc-key-op" type="button" data-prog-key="backspace" aria-label="Backspace">⌫</button>
+                <button class="calc-key calc-key-op" type="button" data-prog-key="backspace" aria-label="Backspace" data-i18n-aria-label="access.backspace">⌫</button>
 
                 <button class="calc-key" type="button" data-prog-key="b">B</button>
                 <button class="calc-key" type="button" data-prog-key="7">7</button>
                 <button class="calc-key" type="button" data-prog-key="8">8</button>
                 <button class="calc-key" type="button" data-prog-key="9">9</button>
-                <button class="calc-key calc-key-op" type="button" data-prog-key="div" aria-label="Divide">÷</button>
+                <button class="calc-key calc-key-op" type="button" data-prog-key="div" aria-label="Divide" data-i18n-aria-label="access.divide">÷</button>
 
                 <button class="calc-key" type="button" data-prog-key="c">C</button>
                 <button class="calc-key" type="button" data-prog-key="4">4</button>
                 <button class="calc-key" type="button" data-prog-key="5">5</button>
                 <button class="calc-key" type="button" data-prog-key="6">6</button>
-                <button class="calc-key calc-key-op" type="button" data-prog-key="mul" aria-label="Multiply">×</button>
+                <button class="calc-key calc-key-op" type="button" data-prog-key="mul" aria-label="Multiply" data-i18n-aria-label="access.multiply">×</button>
 
                 <button class="calc-key" type="button" data-prog-key="d">D</button>
                 <button class="calc-key" type="button" data-prog-key="1">1</button>
                 <button class="calc-key" type="button" data-prog-key="2">2</button>
                 <button class="calc-key" type="button" data-prog-key="3">3</button>
-                <button class="calc-key calc-key-op" type="button" data-prog-key="sub" aria-label="Subtract">−</button>
+                <button class="calc-key calc-key-op" type="button" data-prog-key="sub" aria-label="Subtract" data-i18n-aria-label="access.subtract">−</button>
 
                 <button class="calc-key" type="button" data-prog-key="e">E</button>
                 <button class="calc-key" type="button" data-prog-key="f">F</button>
                 <button class="calc-key" type="button" data-prog-key="0">0</button>
-                <button class="calc-key calc-key-op" type="button" data-prog-key="negate" aria-label="Two's complement negate">±</button>
-                <button class="calc-key calc-key-op" type="button" data-prog-key="add" aria-label="Add">+</button>
+                <button class="calc-key calc-key-op" type="button" data-prog-key="negate" aria-label="Two's complement negate" data-i18n-aria-label="access.negateTwos">±</button>
+                <button class="calc-key calc-key-op" type="button" data-prog-key="add" aria-label="Add" data-i18n-aria-label="action.add">+</button>
 
-                <button class="calc-key calc-key-eq prog-key-eq-wide" id="progEqualsBtn" type="button" data-prog-key="equals" aria-label="Equals">=</button>
+                <button class="calc-key calc-key-eq prog-key-eq-wide" id="progEqualsBtn" type="button" data-prog-key="equals" aria-label="Equals" data-i18n-aria-label="access.equals">=</button>
               </div>
             </div>
 
@@ -354,7 +354,7 @@
               <div class="prog-toolbar-inline">
                 <span class="prog-bit-summary-badge num-ltr" id="progBitSummary">QWORD · 64 bits · 0x0</span>
               </div>
-              <div class="prog-bit-grid keypad-ltr" id="progBitGrid" role="group" aria-label="64-bit toggle keypad"></div>
+              <div class="prog-bit-grid keypad-ltr" id="progBitGrid" role="group" aria-label="64-bit toggle keypad" data-i18n-aria-label="prog.bitToggleTitle"></div>
               <div class="prog-presets-card">
                 <div class="prog-presets-title" data-i18n="prog.presets">Bit operations</div>
                 <div class="prog-presets-row">
@@ -385,7 +385,7 @@
             <span class="inst-shell-sub" id="unitsActiveCategoryBadge">Length · 11 units · exact NIST SP 811</span>
           </div>
           <div class="calc-card-body">
-            <div class="units-cat-pills" id="unitsCatPills" role="group" aria-label="Unit converter categories"></div>
+            <div class="units-cat-pills" id="unitsCatPills" role="group" aria-label="Unit converter categories" data-i18n-aria-label="access.unitCats"></div>
 
             <div class="units-stage-card">
               <div class="units-dual-row">
@@ -394,12 +394,12 @@
                   <select class="units-select" id="unitsFromSelect" aria-label="From unit" data-i18n-aria-label="units.fromUnit"></select>
                   <div class="units-value-row pct-big-input-wrap">
                     <input class="num-ltr" type="text" inputmode="decimal" id="unitsValueInput" value="1" autocomplete="off" spellcheck="false" data-i18n-placeholder="units.valuePlaceholder" placeholder="100">
-                    <button class="sign-toggle-btn" id="unitsSignBtn" type="button" aria-label="Toggle sign">±</button>
+                    <button class="sign-toggle-btn" id="unitsSignBtn" type="button" aria-label="Toggle sign" data-i18n-aria-label="access.sign">±</button>
                   </div>
                   <div class="field-error hidden" id="unitsValueInput-error" role="alert"></div>
                 </div>
 
-                <button class="pct-swap-dial units-swap-gold" id="unitsSwapBtn" type="button" title="Swap units" aria-label="Swap units">⇄</button>
+                <button class="pct-swap-dial units-swap-gold" id="unitsSwapBtn" type="button" title="Swap units" data-i18n-title="access.swapUnits" aria-label="Swap units" data-i18n-aria-label="access.swapUnits">⇄</button>
 
                 <div class="units-side-box units-side-to">
                   <span class="units-side-label units-side-label-to" data-i18n="units.toUnit">CONVERTED RESULT</span>
@@ -442,7 +442,7 @@
 
             <!-- Mounted into Right Dock (#dockUnitsHost) on Desktop (ArtCraft 06A) -->
             <div class="units-all-panel" id="unitsAllPanel">
-              <div class="units-all-grid" id="unitsAllGrid" role="group" aria-label="All units in category"></div>
+              <div class="units-all-grid" id="unitsAllGrid" role="group" aria-label="All units in category" data-i18n-aria-label="access.unitsAll"></div>
             </div>
           </div>
         </article>
@@ -466,7 +466,7 @@
             <div class="graph-collapsible-tray hidden" id="graphWindowTray">
               <div class="graph-toolbar">
                 <div class="graph-toolbar-group">
-                  <div class="mode-toggle" role="group" aria-label="Graph angle unit">
+                  <div class="mode-toggle" role="group" aria-label="Graph angle unit" data-i18n-aria-label="access.angle">
                     <button class="mode-btn active" id="graphAngleRadBtn" type="button" data-graph-angle="rad" aria-pressed="true">RAD</button>
                     <button class="mode-btn" id="graphAngleDegBtn" type="button" data-graph-angle="deg" aria-pressed="false">DEG</button>
                     <button class="mode-btn" id="graphAngleGradBtn" type="button" data-graph-angle="grad" aria-pressed="false">GRAD</button>
@@ -481,8 +481,8 @@
                     <label for="graphParameterMin">t₀</label><input id="graphParameterMin" type="number" step="any" value="0">
                     <label for="graphParameterMax">t₁</label><input id="graphParameterMax" type="number" step="any" value="6.283185307179586">
                   </div>
-                  <button class="utility-btn" id="graphZoomInBtn" type="button" aria-label="Zoom in" title="Zoom in" data-i18n="graph.zoomIn">+</button>
-                  <button class="utility-btn" id="graphZoomOutBtn" type="button" aria-label="Zoom out" title="Zoom out" data-i18n="graph.zoomOut">−</button>
+                  <button class="utility-btn" id="graphZoomInBtn" type="button" aria-label="Zoom in" data-i18n-aria-label="access.zoomIn" title="Zoom in" data-i18n-title="access.zoomIn" data-i18n="graph.zoomIn">+</button>
+                  <button class="utility-btn" id="graphZoomOutBtn" type="button" aria-label="Zoom out" data-i18n-aria-label="access.zoomOut" title="Zoom out" data-i18n-title="access.zoomOut" data-i18n="graph.zoomOut">−</button>
                   <button class="utility-btn" id="graphResetViewBtn" type="button" data-i18n="graph.resetView">Reset [-10, 10]</button>
                   <span class="graph-bounds-badge num-ltr" id="graphBoundsBadge">x: [-10, 10] · y: [-6, 6]</span>
                 </div>
@@ -512,7 +512,7 @@
                 <button class="utility-btn" id="graphApplyBoundsBtn" type="button" data-i18n="graph.applyBounds">Apply Bounds</button>
               </div>
               <div class="field-error hidden" id="graphBoundsError" role="alert"></div>
-              <div class="graph-presets-bar" id="graphPresetsBar" role="group" aria-label="Graph preset expressions">
+              <div class="graph-presets-bar" id="graphPresetsBar" role="group" aria-label="Graph preset expressions" data-i18n-aria-label="access.presets">
                 <span class="graph-presets-label" data-i18n="graph.presetsLabel">Presets</span>
               </div>
             </div>
@@ -520,7 +520,7 @@
             <!-- Collapsible G-Solv & Integral Tray -->
             <div class="graph-collapsible-tray hidden" id="graphSolveTray">
               <div class="graph-solve-bar">
-                <div class="graph-solve-actions" id="graphSolveBar" role="group" aria-label="G-Solv">
+                <div class="graph-solve-actions" id="graphSolveBar" role="group" aria-label="G-Solv" data-i18n-aria-label="lcd.solve">
                   <strong>G-Solv</strong>
                   <button class="utility-btn" type="button" data-solve="root" data-i18n="graph.root">Root</button>
                   <button class="utility-btn" type="button" data-solve="max">Max</button>
@@ -539,7 +539,7 @@
 
             <!-- Hero Archival White High-DPI Graph Canvas (ArtCraft 02A) -->
             <div class="graph-canvas-wrap graph-paper-frame">
-              <canvas class="graph-canvas" id="graphCanvas" tabindex="0" role="img" aria-label="Interactive function plot"></canvas>
+              <canvas class="graph-canvas" id="graphCanvas" tabindex="0" role="img" aria-label="Interactive function plot" data-i18n-aria-label="access.plot"></canvas>
               <div class="graph-floating-legend num-ltr" id="graphFloatingLegend" aria-hidden="true"></div>
               <output id="graphSolveResult" class="graph-floating-solv math-ltr" aria-live="polite"></output>
               <span class="graph-perf-chip num-ltr" id="graphPerfBadge">0 ms</span>
@@ -552,7 +552,7 @@
                 <span class="graph-trace-x num-ltr" id="graphTraceX">x = 0</span>
               </div>
               <div class="graph-trace-readout num-ltr" id="graphTraceReadout" data-i18n="graph.traceIdle">Hover, click plot, or press ← / → to trace f(x) and dy/dx</div>
-              <div class="graph-features-row" id="graphFeaturesRow" aria-label="Detected roots and intersections"></div>
+              <div class="graph-features-row" id="graphFeaturesRow" aria-label="Detected roots and intersections" data-i18n-aria-label="access.features"></div>
             </div>
 
             <!-- Side-by-Side Bottom Workbench Cards: FUNCTIONS + VALUE TABLE (ArtCraft 02A) -->
@@ -582,15 +582,15 @@
               <span class="sci-wb-card-title">VALUE TABLE</span>
               <div class="graph-table-controls">
                 <label class="sr-only" for="graphTableStart" data-i18n="graph.tableStart">x start</label>
-                <input class="graph-table-mini-input num-ltr" type="text" id="graphTableStart" value="-5" inputmode="decimal" autocomplete="off" title="x start">
+                <input class="graph-table-mini-input num-ltr" type="text" id="graphTableStart" value="-5" inputmode="decimal" autocomplete="off" title="x start" data-i18n-title="graph.tableStart">
                 <span class="graph-table-sep" aria-hidden="true">…</span>
                 <label class="sr-only" for="graphTableEnd" data-i18n="sci.tableEnd">x end</label>
-                <input class="graph-table-mini-input num-ltr" type="text" id="graphTableEnd" value="5" inputmode="decimal" autocomplete="off" title="x end">
+                <input class="graph-table-mini-input num-ltr" type="text" id="graphTableEnd" value="5" inputmode="decimal" autocomplete="off" title="x end" data-i18n-title="sci.tableEnd">
                 <span class="graph-table-sep" aria-hidden="true">Δ</span>
                 <label class="sr-only" for="graphTableStep" data-i18n="graph.tableStep">step</label>
-                <input class="graph-table-mini-input graph-table-step-input num-ltr" type="text" id="graphTableStep" value="1" inputmode="decimal" autocomplete="off" title="step">
-                <button class="graph-table-mini-btn" id="graphTableUpdateBtn" type="button" title="Update table" data-i18n-aria-label="graph.tableGenerate">↻</button>
-                <button class="graph-table-mini-btn" id="graphTableCopyCsvBtn" type="button" title="Copy CSV" data-i18n-aria-label="graph.tableCopyCsv">CSV</button>
+                <input class="graph-table-mini-input graph-table-step-input num-ltr" type="text" id="graphTableStep" value="1" inputmode="decimal" autocomplete="off" title="step" data-i18n-title="graph.tableStep">
+                <button class="graph-table-mini-btn" id="graphTableUpdateBtn" type="button" title="Update table" data-i18n-title="graph.tableGenerate" data-i18n-aria-label="graph.tableGenerate">↻</button>
+                <button class="graph-table-mini-btn" id="graphTableCopyCsvBtn" type="button" title="Copy CSV" data-i18n-title="graph.tableCopyCsv" data-i18n-aria-label="graph.tableCopyCsv">CSV</button>
               </div>
             </div>
             <div class="field-error hidden" id="graphTableError" role="alert"></div>
@@ -614,7 +614,7 @@
           <span class="inst-shell-title" id="dctHeaderTitle" data-i18n="date.countdown.title">Countdown</span>
           <span class="inst-shell-sub" id="dctHeaderSub" data-i18n="date.countdown.subtitle">Live time remaining from now until a target date and optional local time, with saved countdowns and mini calendar.</span>
         </div>
-        <div class="inst-mode-strip inst-mode-strip-dct" id="dctModeStrip" role="tablist" aria-label="Date calculator modes">
+        <div class="inst-mode-strip inst-mode-strip-dct" id="dctModeStrip" role="tablist" aria-label="Date calculator modes" data-i18n-aria-label="access.dateModes">
           <button class="inst-mode-pill is-active" type="button" role="tab" aria-selected="true" data-dct-mode="countdown"><span class="mode-dot mode-dot-emerald" aria-hidden="true"></span><span data-i18n="nav.countdown">Countdown</span></button>
           <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-dct-mode="between"><span class="mode-dot mode-dot-blue" aria-hidden="true"></span><span data-i18n="nav.between">Date Diff</span></button>
           <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-dct-mode="add"><span class="mode-dot mode-dot-gold" aria-hidden="true"></span><span data-i18n="nav.add">Add / Sub</span></button>
@@ -666,7 +666,7 @@
 
               <div class="dct-split-body">
                 <div class="dct-controls-card">
-                  <select class="sr-only" id="cdSavedSelect" aria-label="Saved countdown"></select>
+                  <select class="sr-only" id="cdSavedSelect" aria-label="Saved countdown" data-i18n-aria-label="date.countdown.savedLabel"></select>
                   <div class="dct-ctrl-actions">
                     <button class="dct-pill-btn dct-pill-new" id="cdNewBtn" type="button" data-i18n="action.new">+ New</button>
                     <button class="dct-pill-btn" id="cdDuplicateBtn" type="button" disabled data-i18n="action.duplicate">Duplicate</button>
@@ -681,7 +681,7 @@
                     </div>
                     <div class="input-row">
                       <label for="cdMarkSelect" data-i18n="date.countdown.markLabel">Mark</label>
-                      <select id="cdMarkSelect" aria-label="Countdown mark"></select>
+                      <select id="cdMarkSelect" aria-label="Countdown mark" data-i18n-aria-label="access.mark"></select>
                     </div>
                   </div>
                   <div class="cd-target-section">
@@ -698,7 +698,7 @@
                         <input class="date-input date-empty" type="time" id="cdTime" step="60">
                       </div>
                     </div>
-                    <div class="quick-pills" role="group" aria-label="Quick countdown targets">
+                    <div class="quick-pills" role="group" aria-label="Quick countdown targets" data-i18n-aria-label="access.quickTargets">
                       <button class="quick-pill" data-quick="newYear" type="button" data-i18n="date.countdown.quickNewYear">New Year</button>
                       <button class="quick-pill" data-quick="plus30" type="button" data-i18n="date.countdown.quick30">+30d</button>
                       <button class="quick-pill" data-quick="plus100" type="button" data-i18n="date.countdown.quick100">+100d</button>
@@ -708,7 +708,7 @@
                     <div class="cd-from-box">
                       <div class="cd-from-head">
                         <span class="cd-from-label" data-i18n="date.countdown.fromLabel">From</span>
-                        <div class="mode-toggle dct-from-toggle" role="group" aria-label="Countdown start mode">
+                        <div class="mode-toggle dct-from-toggle" role="group" aria-label="Countdown start mode" data-i18n-aria-label="access.startMode">
                           <button class="mode-btn active" id="cdStartNowBtn" type="button" aria-pressed="true" data-i18n="date.countdown.fromLive">Now (live)</button>
                           <button class="mode-btn" id="cdStartCustomBtn" type="button" aria-pressed="false" data-i18n="date.countdown.fromCustom">Custom start</button>
                         </div>
@@ -739,9 +739,9 @@
                 <div class="dct-calendar-card right-panel">
                   <div class="mini-cal" id="cdCal">
                     <div class="mini-cal-head">
-                      <button class="mini-cal-nav" id="cdCalPrevBtn" type="button" aria-label="Previous month">‹</button>
+                      <button class="mini-cal-nav" id="cdCalPrevBtn" type="button" aria-label="Previous month" data-i18n-aria-label="access.prevMonth">‹</button>
                       <div class="mini-cal-title" id="cdCalTitle">—</div>
-                      <button class="mini-cal-nav" id="cdCalNextBtn" type="button" aria-label="Next month">›</button>
+                      <button class="mini-cal-nav" id="cdCalNextBtn" type="button" aria-label="Next month" data-i18n-aria-label="access.nextMonth">›</button>
                       <button class="mini-cal-nav mini-cal-today" id="cdCalTodayBtn" type="button" data-i18n="action.today">Today</button>
                     </div>
                     <div class="mini-cal-weekdays" id="cdCalWeekdays" aria-hidden="true"></div>
@@ -783,7 +783,7 @@
                       <button class="today-btn" type="button" data-target="betweenStart" data-i18n="action.today">Today</button>
                     </div>
                   </div>
-                  <button class="pct-swap-dial dct-swap-dial" id="swapBetweenBtn" type="button" title="Swap dates" aria-label="Swap dates" data-i18n-aria-label="action.swapDates">⇄</button>
+                  <button class="pct-swap-dial dct-swap-dial" id="swapBetweenBtn" type="button" title="Swap dates" data-i18n-title="access.swapDates" aria-label="Swap dates" data-i18n-aria-label="action.swapDates">⇄</button>
                   <div class="input-row pct-field-card">
                     <label for="betweenEnd" data-i18n="date.between.endDate">End date</label>
                     <div class="date-row">
@@ -823,7 +823,7 @@
               </div>
               <div class="dct-input-stage">
                 <div class="dct-add-top-row">
-                  <div class="mode-toggle dct-op-toggle" role="group" aria-label="Add or subtract">
+                  <div class="mode-toggle dct-op-toggle" role="group" aria-label="Add or subtract" data-i18n-aria-label="access.addSubtract">
                     <button class="mode-btn active" id="addModeAddBtn" type="button" aria-pressed="true" data-i18n="date.add.modeAdd">+ add</button>
                     <button class="mode-btn" id="addModeSubtractBtn" type="button" aria-pressed="false" data-i18n="date.add.modeSubtract">− subtract</button>
                   </div>
@@ -840,28 +840,28 @@
                     <label for="addYears" data-i18n="date.add.years">Years</label>
                     <div class="num-input-wrap dct-offset-wrap">
                       <input type="text" inputmode="numeric" id="addYears" placeholder="0" autocomplete="off" spellcheck="false" maxlength="16">
-                      <button class="sign-toggle-btn" type="button" data-sign-target="addYears" aria-label="Toggle sign for Years">±</button>
+                      <button class="sign-toggle-btn" type="button" data-sign-target="addYears" aria-label="Toggle sign for Years" data-i18n-aria-label="access.signYears">±</button>
                     </div>
                   </div>
                   <div class="input-row pct-field-card">
                     <label for="addMonths" data-i18n="date.add.months">Months</label>
                     <div class="num-input-wrap dct-offset-wrap">
                       <input type="text" inputmode="numeric" id="addMonths" placeholder="0" autocomplete="off" spellcheck="false" maxlength="16">
-                      <button class="sign-toggle-btn" type="button" data-sign-target="addMonths" aria-label="Toggle sign for Months">±</button>
+                      <button class="sign-toggle-btn" type="button" data-sign-target="addMonths" aria-label="Toggle sign for Months" data-i18n-aria-label="access.signMonths">±</button>
                     </div>
                   </div>
                   <div class="input-row pct-field-card">
                     <label for="addWeeks" data-i18n="date.add.weeks">Weeks</label>
                     <div class="num-input-wrap dct-offset-wrap">
                       <input type="text" inputmode="numeric" id="addWeeks" placeholder="0" autocomplete="off" spellcheck="false" maxlength="16">
-                      <button class="sign-toggle-btn" type="button" data-sign-target="addWeeks" aria-label="Toggle sign for Weeks">±</button>
+                      <button class="sign-toggle-btn" type="button" data-sign-target="addWeeks" aria-label="Toggle sign for Weeks" data-i18n-aria-label="access.signWeeks">±</button>
                     </div>
                   </div>
                   <div class="input-row pct-field-card">
                     <label for="addDays" data-i18n="date.add.days">Days</label>
                     <div class="num-input-wrap dct-offset-wrap">
                       <input type="text" inputmode="numeric" id="addDays" placeholder="0" autocomplete="off" spellcheck="false" maxlength="16">
-                      <button class="sign-toggle-btn" type="button" data-sign-target="addDays" aria-label="Toggle sign for Days">±</button>
+                      <button class="sign-toggle-btn" type="button" data-sign-target="addDays" aria-label="Toggle sign for Days" data-i18n-aria-label="access.signDays">±</button>
                     </div>
                   </div>
                 </div>
@@ -945,9 +945,9 @@
                       <div class="cal-pick-hint" id="bizCalHint" data-i18n="date.business.pickStartHint">Next click sets the start date.</div>
                     </div>
                     <div class="mini-cal-head">
-                      <button class="mini-cal-nav" id="bizCalPrevBtn" type="button" aria-label="Previous month">‹</button>
+                      <button class="mini-cal-nav" id="bizCalPrevBtn" type="button" aria-label="Previous month" data-i18n-aria-label="access.prevMonth">‹</button>
                       <div class="mini-cal-title" id="bizCalTitle">—</div>
-                      <button class="mini-cal-nav" id="bizCalNextBtn" type="button" aria-label="Next month">›</button>
+                      <button class="mini-cal-nav" id="bizCalNextBtn" type="button" aria-label="Next month" data-i18n-aria-label="access.nextMonth">›</button>
                       <button class="mini-cal-nav mini-cal-today" id="bizCalTodayBtn" type="button" data-i18n="action.today">today</button>
                     </div>
                     <div class="mini-cal-weekdays" id="bizCalWeekdays" aria-hidden="true"></div>
@@ -1050,9 +1050,9 @@
                 <div class="dct-calendar-card right-panel">
                   <div class="mini-cal" id="infoCal">
                     <div class="mini-cal-head">
-                      <button class="mini-cal-nav" id="infoCalPrevBtn" type="button" aria-label="Previous month">‹</button>
+                      <button class="mini-cal-nav" id="infoCalPrevBtn" type="button" aria-label="Previous month" data-i18n-aria-label="access.prevMonth">‹</button>
                       <div class="mini-cal-title" id="infoCalTitle">—</div>
-                      <button class="mini-cal-nav" id="infoCalNextBtn" type="button" aria-label="Next month">›</button>
+                      <button class="mini-cal-nav" id="infoCalNextBtn" type="button" aria-label="Next month" data-i18n-aria-label="access.nextMonth">›</button>
                       <button class="mini-cal-nav mini-cal-today" id="infoCalTodayBtn" type="button" data-i18n="action.today">today</button>
                     </div>
                     <div class="mini-cal-weekdays" id="infoCalWeekdays" aria-hidden="true"></div>
@@ -1085,7 +1085,7 @@
         <div class="inst-shell-head">
           <span class="inst-shell-title" data-i18n="tool.percent">Percentage</span>
         </div>
-        <div class="inst-mode-strip inst-mode-strip-pct" id="pctModeStrip" role="tablist" aria-label="Percentage calculator modes">
+        <div class="inst-mode-strip inst-mode-strip-pct" id="pctModeStrip" role="tablist" aria-label="Percentage calculator modes" data-i18n-aria-label="access.pctModes">
           <button class="inst-mode-pill is-active" type="button" role="tab" aria-selected="true" data-pct-mode="change"><span class="mode-dot mode-dot-gold" aria-hidden="true"></span><span data-i18n="nav.change">% Change</span></button>
           <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="percent"><span class="mode-dot mode-dot-emerald" aria-hidden="true"></span><span data-i18n="nav.percent">X is % of Y</span></button>
           <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="what"><span class="mode-dot mode-dot-blue" aria-hidden="true"></span><span data-i18n="nav.what">X% of Y</span></button>
@@ -1124,21 +1124,21 @@
                   <label for="changeOrig" data-i18n="percent.change.orig">Original value</label>
                   <div class="num-input-wrap pct-big-input-wrap">
                     <input type="text" inputmode="decimal" id="changeOrig" placeholder="150" autocomplete="off" spellcheck="false">
-                    <button class="sign-toggle-btn" type="button" data-sign-target="changeOrig" aria-label="Toggle sign for Original value">±</button>
+                    <button class="sign-toggle-btn" type="button" data-sign-target="changeOrig" aria-label="Toggle sign for Original value" data-i18n-aria-label="access.signOrig">±</button>
                   </div>
                 </div>
-                <button class="pct-swap-dial" id="swapChangeBtn" type="button" title="Swap values" aria-label="Swap values">⇄</button>
+                <button class="pct-swap-dial" id="swapChangeBtn" type="button" title="Swap values" data-i18n-title="access.swapValues" aria-label="Swap values" data-i18n-aria-label="access.swapValues">⇄</button>
                 <div class="input-row pct-field-card">
                   <label for="changeNew" data-i18n="percent.change.new">New value</label>
                   <div class="num-input-wrap pct-big-input-wrap">
                     <input type="text" inputmode="decimal" id="changeNew" placeholder="180" autocomplete="off" spellcheck="false">
-                    <button class="sign-toggle-btn" type="button" data-sign-target="changeNew" aria-label="Toggle sign for New value">±</button>
+                    <button class="sign-toggle-btn" type="button" data-sign-target="changeNew" aria-label="Toggle sign for New value" data-i18n-aria-label="access.signNew">±</button>
                   </div>
                 </div>
               </div>
               <div class="pct-quick-section">
                 <span class="pct-quick-heading" data-i18n="pct.quickApply">Apply to new value</span>
-                <div class="pct-quick-chips" role="group" aria-label="Quick percentage delta chips">
+                <div class="pct-quick-chips" role="group" aria-label="Quick percentage delta chips" data-i18n-aria-label="access.quickChange">
                   <button class="pct-chip-btn num-ltr" type="button" data-pct-delta="-25">−25%</button>
                   <button class="pct-chip-btn num-ltr" type="button" data-pct-delta="-15">−15%</button>
                   <button class="pct-chip-btn num-ltr" type="button" data-pct-delta="-10">−10%</button>
@@ -1177,15 +1177,15 @@
                   <label for="isWhatX" data-i18n="percent.percent.part">X (part)</label>
                   <div class="num-input-wrap pct-big-input-wrap">
                     <input type="text" inputmode="decimal" id="isWhatX" placeholder="50" autocomplete="off" spellcheck="false">
-                    <button class="sign-toggle-btn" type="button" data-sign-target="isWhatX" aria-label="Toggle sign for X (part)">±</button>
+                    <button class="sign-toggle-btn" type="button" data-sign-target="isWhatX" aria-label="Toggle sign for X (part)" data-i18n-aria-label="access.signPart">±</button>
                   </div>
                 </div>
-                <button class="pct-swap-dial" id="swapPercentBtn" type="button" title="Swap values" aria-label="Swap values">⇄</button>
+                <button class="pct-swap-dial" id="swapPercentBtn" type="button" title="Swap values" data-i18n-title="access.swapValues" aria-label="Swap values" data-i18n-aria-label="access.swapValues">⇄</button>
                 <div class="input-row pct-field-card">
                   <label for="isWhatY" data-i18n="percent.percent.total">Y (total)</label>
                   <div class="num-input-wrap pct-big-input-wrap">
                     <input type="text" inputmode="decimal" id="isWhatY" placeholder="200" autocomplete="off" spellcheck="false">
-                    <button class="sign-toggle-btn" type="button" data-sign-target="isWhatY" aria-label="Toggle sign for Y (total)">±</button>
+                    <button class="sign-toggle-btn" type="button" data-sign-target="isWhatY" aria-label="Toggle sign for Y (total)" data-i18n-aria-label="access.signTotal">±</button>
                   </div>
                 </div>
               </div>
@@ -1217,15 +1217,15 @@
                   <label for="whatX" data-i18n="percent.what.percent">X (percent)</label>
                   <div class="num-input-wrap pct-big-input-wrap">
                     <input type="text" inputmode="decimal" id="whatX" placeholder="20" autocomplete="off" spellcheck="false">
-                    <button class="sign-toggle-btn" type="button" data-sign-target="whatX" aria-label="Toggle sign for X (percent)">±</button>
+                    <button class="sign-toggle-btn" type="button" data-sign-target="whatX" aria-label="Toggle sign for X (percent)" data-i18n-aria-label="access.signPercentX">±</button>
                   </div>
                 </div>
-                <button class="pct-swap-dial" id="swapWhatBtn" type="button" title="Swap values" aria-label="Swap values">⇄</button>
+                <button class="pct-swap-dial" id="swapWhatBtn" type="button" title="Swap values" data-i18n-title="access.swapValues" aria-label="Swap values" data-i18n-aria-label="access.swapValues">⇄</button>
                 <div class="input-row pct-field-card">
                   <label for="whatY" data-i18n="percent.what.number">Y (number)</label>
                   <div class="num-input-wrap pct-big-input-wrap">
                     <input type="text" inputmode="decimal" id="whatY" placeholder="500" autocomplete="off" spellcheck="false">
-                    <button class="sign-toggle-btn" type="button" data-sign-target="whatY" aria-label="Toggle sign for Y (number)">±</button>
+                    <button class="sign-toggle-btn" type="button" data-sign-target="whatY" aria-label="Toggle sign for Y (number)" data-i18n-aria-label="access.signNumber">±</button>
                   </div>
                 </div>
               </div>
@@ -1257,7 +1257,7 @@
                   <label for="discountPrice" data-i18n="percent.discount.price">Original price</label>
                   <input class="pct-big-input" type="text" inputmode="decimal" id="discountPrice" placeholder="180.00" autocomplete="off" spellcheck="false">
                 </div>
-                <button class="pct-swap-dial" id="swapDiscountBtn" type="button" title="Swap values" aria-label="Swap values">⇄</button>
+                <button class="pct-swap-dial" id="swapDiscountBtn" type="button" title="Swap values" data-i18n-title="access.swapValues" aria-label="Swap values" data-i18n-aria-label="access.swapValues">⇄</button>
                 <div class="input-row pct-field-card">
                   <label for="discountPercent" data-i18n="percent.discount.percent">Discount (%)</label>
                   <input class="pct-big-input" type="text" inputmode="decimal" id="discountPercent" placeholder="25" autocomplete="off" spellcheck="false">
@@ -1265,7 +1265,7 @@
               </div>
               <div class="pct-quick-section">
                 <span class="pct-quick-heading" data-i18n="pct.quickDiscount">Discount presets</span>
-                <div class="pct-quick-chips" role="group" aria-label="Quick discount presets">
+                <div class="pct-quick-chips" role="group" aria-label="Quick discount presets" data-i18n-aria-label="access.quickDiscount">
                   <button class="pct-chip-btn num-ltr" type="button" data-discount-preset="10">10%</button>
                   <button class="pct-chip-btn num-ltr" type="button" data-discount-preset="15">15%</button>
                   <button class="pct-chip-btn num-ltr" type="button" data-discount-preset="20">20%</button>
@@ -1302,15 +1302,15 @@
                   <label for="baseX" data-i18n="percent.base.value">X (value)</label>
                   <div class="num-input-wrap pct-big-input-wrap">
                     <input type="text" inputmode="decimal" id="baseX" placeholder="50" autocomplete="off" spellcheck="false">
-                    <button class="sign-toggle-btn" type="button" data-sign-target="baseX" aria-label="Toggle sign for X (value)">±</button>
+                    <button class="sign-toggle-btn" type="button" data-sign-target="baseX" aria-label="Toggle sign for X (value)" data-i18n-aria-label="access.signValue">±</button>
                   </div>
                 </div>
-                <button class="pct-swap-dial" id="swapBaseBtn" type="button" title="Swap values" aria-label="Swap values">⇄</button>
+                <button class="pct-swap-dial" id="swapBaseBtn" type="button" title="Swap values" data-i18n-title="access.swapValues" aria-label="Swap values" data-i18n-aria-label="access.swapValues">⇄</button>
                 <div class="input-row pct-field-card">
                   <label for="baseY" data-i18n="percent.base.percent">Y (percent)</label>
                   <div class="num-input-wrap pct-big-input-wrap">
                     <input type="text" inputmode="decimal" id="baseY" placeholder="30" autocomplete="off" spellcheck="false">
-                    <button class="sign-toggle-btn" type="button" data-sign-target="baseY" aria-label="Toggle sign for Y (percent)">±</button>
+                    <button class="sign-toggle-btn" type="button" data-sign-target="baseY" aria-label="Toggle sign for Y (percent)" data-i18n-aria-label="access.signPercentY">±</button>
                   </div>
                 </div>
               </div>
@@ -1342,7 +1342,7 @@
                   <label for="markupCost" data-i18n="percent.markup.cost">Cost</label>
                   <input class="pct-big-input" type="text" inputmode="decimal" id="markupCost" placeholder="80" autocomplete="off" spellcheck="false">
                 </div>
-                <button class="pct-swap-dial" id="swapMarkupBtn" type="button" title="Swap values" aria-label="Swap values">⇄</button>
+                <button class="pct-swap-dial" id="swapMarkupBtn" type="button" title="Swap values" data-i18n-title="access.swapValues" aria-label="Swap values" data-i18n-aria-label="access.swapValues">⇄</button>
                 <div class="input-row pct-field-card">
                   <label for="markupPrice" data-i18n="percent.markup.selling">Selling price</label>
                   <input class="pct-big-input" type="text" inputmode="decimal" id="markupPrice" placeholder="120" autocomplete="off" spellcheck="false">
@@ -1362,7 +1362,7 @@
               <div class="pct-hero-top">
                 <div class="pct-hero-badges">
                   <span class="pct-mode-badge" data-i18n="percent.tax.title">Tax / VAT</span>
-                  <div class="mode-toggle" role="group" aria-label="Tax calculation mode">
+                  <div class="mode-toggle" role="group" aria-label="Tax calculation mode" data-i18n-aria-label="access.taxMode">
                     <button class="mode-btn active" id="taxModeAddBtn" type="button" aria-pressed="true" data-i18n="percent.tax.modeAdd">add tax</button>
                     <button class="mode-btn" id="taxModeExtractBtn" type="button" aria-pressed="false" data-i18n="percent.tax.modeExtract">extract tax</button>
                   </div>
@@ -1382,7 +1382,7 @@
                   <label for="taxAmount" id="taxAmountLabel" data-i18n="percent.tax.amountAdd">Net amount (before tax)</label>
                   <input class="pct-big-input" type="text" inputmode="decimal" id="taxAmount" placeholder="1200" autocomplete="off" spellcheck="false">
                 </div>
-                <button class="pct-swap-dial" id="swapTaxBtn" type="button" title="Swap values" aria-label="Swap values">⇄</button>
+                <button class="pct-swap-dial" id="swapTaxBtn" type="button" title="Swap values" data-i18n-title="access.swapValues" aria-label="Swap values" data-i18n-aria-label="access.swapValues">⇄</button>
                 <div class="input-row pct-field-card">
                   <label for="taxRate" data-i18n="percent.tax.rate">Tax / VAT rate (%)</label>
                   <input class="pct-big-input" type="text" inputmode="decimal" id="taxRate" placeholder="14" autocomplete="off" spellcheck="false">
@@ -1390,7 +1390,7 @@
               </div>
               <div class="pct-quick-section">
                 <span class="pct-quick-heading" data-i18n="pct.quickTax">Common tax rates</span>
-                <div class="pct-quick-chips" role="group" aria-label="Common tax rates">
+                <div class="pct-quick-chips" role="group" aria-label="Common tax rates" data-i18n-aria-label="pct.quickTax">
                   <button class="pct-chip-btn num-ltr" type="button" data-tax-preset="5">5%</button>
                   <button class="pct-chip-btn num-ltr" type="button" data-tax-preset="10">10%</button>
                   <button class="pct-chip-btn num-ltr" type="button" data-tax-preset="14">14%</button>
@@ -1426,7 +1426,7 @@
                   <label for="tipBill" data-i18n="percent.tip.bill">Bill amount</label>
                   <input class="pct-big-input" type="text" inputmode="decimal" id="tipBill" placeholder="100" autocomplete="off" spellcheck="false">
                 </div>
-                <button class="pct-swap-dial" id="swapTipBtn" type="button" title="Swap bill and tip" aria-label="Swap values">⇄</button>
+                <button class="pct-swap-dial" id="swapTipBtn" type="button" title="Swap bill and tip" data-i18n-title="access.swapBillTip" aria-label="Swap values" data-i18n-aria-label="access.swapValues">⇄</button>
                 <div class="input-row pct-field-card">
                   <label for="tipPercent" data-i18n="percent.tip.percent">Tip %</label>
                   <input class="pct-big-input" type="text" inputmode="decimal" id="tipPercent" placeholder="20" autocomplete="off" spellcheck="false">
@@ -1438,7 +1438,7 @@
               </div>
               <div class="pct-quick-section">
                 <span class="pct-quick-heading" data-i18n="pct.quickTip">Tip presets</span>
-                <div class="pct-quick-chips" role="group" aria-label="Tip percentage presets">
+                <div class="pct-quick-chips" role="group" aria-label="Tip percentage presets" data-i18n-aria-label="access.quickTip">
                   <button class="pct-chip-btn preset-btn num-ltr" type="button" data-tip="10">10%</button>
                   <button class="pct-chip-btn preset-btn num-ltr" type="button" data-tip="15">15%</button>
                   <button class="pct-chip-btn preset-btn num-ltr" type="button" data-tip="18">18%</button>
@@ -1459,7 +1459,7 @@
     <!-- =================================================================== -->
     <!-- LIVE THEME, TYPOGRAPHY & RTL SPECIMEN VIEW (#/specimen)             -->
     <!-- =================================================================== -->
-    <section class="tool-view hidden" id="tool-specimen" aria-label="Theme and Typography Specimen">
+    <section class="tool-view hidden" id="tool-specimen" aria-label="Theme and Typography Specimen" data-i18n-aria-label="access.specimen">
       <div class="cards-container">
         <article class="calc-section" id="card-specimen">
           <div class="calc-card-header">
@@ -1479,16 +1479,16 @@
       <!-- ARTCRAFT CONTEXTUAL RIGHT DOCK (CONTEXT | HISTORY | MEMORY)         -->
       <!-- =================================================================== -->
       <div class="dock-drawer-backdrop hidden" id="dockDrawerBackdrop" aria-hidden="true"></div>
-      <aside class="right-dock" id="rightHistoryDock" data-dock-size="md" aria-label="Contextual Workspace, History and Memory dock">
+      <aside class="right-dock" id="rightHistoryDock" data-dock-size="md" aria-label="Contextual Workspace, History and Memory dock" data-i18n-aria-label="access.rightDock">
         <div class="right-dock-header">
-          <div class="dock-tabs" role="tablist" aria-label="Right dock panels">
+          <div class="dock-tabs" role="tablist" aria-label="Right dock panels" data-i18n-aria-label="access.dockPanels">
             <button class="dock-tab hidden" id="dockTabContextBtn" type="button" role="tab" aria-selected="false" aria-controls="dockContextPane">Countdowns</button>
             <button class="dock-tab active" id="dockTabHistoryBtn" type="button" role="tab" aria-selected="true" aria-controls="historySection" data-i18n="dock.history">History</button>
             <button class="dock-tab" id="dockTabMemoryBtn" type="button" role="tab" aria-selected="false" aria-controls="dockMemoryPane"><span data-i18n="dock.memory">Memory</span> <span class="dock-tab-count num-ltr" id="dockTabMemoryCount"></span></button>
           </div>
           <div class="dock-header-controls">
-            <button class="dock-icon-btn" id="dockWidthCycleBtn" type="button" title="Cycle dock width" data-i18n-aria-label="dock.resize">↔</button>
-            <button class="dock-icon-btn" id="dockCloseBtn" type="button" title="Close dock (Ctrl+H)" data-i18n-aria-label="dock.close">✕</button>
+            <button class="dock-icon-btn" id="dockWidthCycleBtn" type="button" title="Cycle dock width" data-i18n-title="dock.resize" data-i18n-aria-label="dock.resize">↔</button>
+            <button class="dock-icon-btn" id="dockCloseBtn" type="button" title="Close dock (Ctrl+H)" data-i18n-title="access.closeDock" data-i18n-aria-label="dock.close">✕</button>
           </div>
         </div>
 
@@ -1507,8 +1507,8 @@
 
         <section class="history-section dock-pane" id="historySection" role="tabpanel" aria-labelledby="dockTabHistoryBtn">
           <div class="history-toolbar">
-            <input class="history-search" id="historySearch" type="search" autocomplete="off" spellcheck="false" aria-label="Search history and notes" data-i18n-placeholder="label.historySearchPlaceholder" placeholder="Search history, tags &amp; notes...">
-            <div class="history-scope-toggle" role="group" aria-label="History scope">
+            <input class="history-search" id="historySearch" type="search" autocomplete="off" spellcheck="false" aria-label="Search history and notes" data-i18n-aria-label="access.searchHistory" data-i18n-placeholder="label.historySearchPlaceholder" placeholder="Search history, tags &amp; notes...">
+            <div class="history-scope-toggle" role="group" aria-label="History scope" data-i18n-aria-label="access.historyScope">
               <button class="history-scope-btn active" id="historyScopeThisBtn" type="button" aria-pressed="true" data-i18n="history.scopeThisTool">This tool</button>
               <button class="history-scope-btn" id="historyScopeAllBtn" type="button" aria-pressed="false" data-i18n="history.scopeAllTools">All tools</button>
               <button class="history-scope-btn" id="historyScopePinnedBtn" type="button" aria-pressed="false" data-i18n="history.scopePinned">Pinned</button>
@@ -1517,7 +1517,7 @@
               <span class="history-scope-badge" id="historyScopeBadge">Date</span>
               <span class="history-count" id="historyCount">(0 · 0/2000 std · 0/2000 prot)</span>
               <span class="history-mode-badge is-auto" id="historyAutoBadge" data-i18n="history.modeAutoBadge">auto-save</span>
-              <select class="history-filter" id="historyModeFilter" aria-label="Filter history by mode">
+              <select class="history-filter" id="historyModeFilter" aria-label="Filter history by mode" data-i18n-aria-label="access.modeFilter">
                 <option value="current" data-i18n="history.scopeThisTool">This tool</option>
                 <option value="all" data-i18n="label.allTools">all tools</option>
                 <option value="standard" data-i18n="tool.standard">Standard</option>
@@ -1528,7 +1528,7 @@
                 <option value="percent" data-i18n="tool.percent">Percentage</option>
                 <option value="pinned" data-i18n="label.pinnedOnly">pinned / protected</option>
               </select>
-              <select class="history-filter" id="historyFilter" aria-label="Filter history by calculator"></select>
+              <select class="history-filter" id="historyFilter" aria-label="Filter history by calculator" data-i18n-aria-label="access.calcFilter"></select>
             </div>
           </div>
           <div class="history-import-status hidden" id="historyImportStatus" role="status" aria-live="polite"></div>
@@ -1539,13 +1539,13 @@
             <div class="dock-footer-status">
               <span class="dock-status-line" id="dockHistoryStatusText">Shared history · Auto-save</span>
               <div class="history-data-actions">
-                <button class="dock-mini-link" id="exportJsonBtn" type="button" title="Export JSON bundle">JSON</button>
-                <button class="dock-mini-link" id="exportCsvBtn" type="button" title="Export CSV">CSV</button>
+                <button class="dock-mini-link" id="exportJsonBtn" type="button" title="Export JSON bundle" data-i18n-title="access.exportJson">JSON</button>
+                <button class="dock-mini-link" id="exportCsvBtn" type="button" title="Export CSV" data-i18n-title="action.exportCsv">CSV</button>
                 <button class="dock-mini-link" id="importJsonBtn" type="button" data-i18n="action.importJson">Import JSON</button>
-                <input class="sr-only" id="importFileInput" type="file" accept=".json,application/json" aria-label="Import JSON bundle file">
+                <input class="sr-only" id="importFileInput" type="file" accept=".json,application/json" aria-label="Import JSON bundle file" data-i18n-aria-label="access.importJson">
               </div>
             </div>
-            <button class="dock-trash-btn" id="clearHistoryBtn" type="button" title="Clear history" aria-label="Clear history" data-i18n-aria-label="action.clearHistory"><span class="btn-icon-slot" id="clearHistoryTrashIcon" aria-hidden="true"></span></button>
+            <button class="dock-trash-btn" id="clearHistoryBtn" type="button" title="Clear history" data-i18n-title="action.clearHistory" aria-label="Clear history" data-i18n-aria-label="action.clearHistory"><span class="btn-icon-slot" id="clearHistoryTrashIcon" aria-hidden="true"></span></button>
             <div class="confirm-group hidden" id="clearHistoryConfirm">
               <span class="confirm-label" data-i18n="label.clearHistoryConfirm">clear matching history?</span>
               <button class="calc-btn" id="confirmClearHistoryBtn" type="button" data-i18n="action.yesClear">yes, clear</button>
@@ -1578,7 +1578,7 @@
 <div class="undo-toast hidden" id="undoToast" role="status" aria-live="polite">
   <span class="undo-toast-msg" id="undoToastMsg"></span>
   <button class="calc-btn" id="undoToastBtn" type="button" data-i18n="action.undo">undo [ctrl+z]</button>
-  <button class="reset-btn" id="undoToastDismissBtn" type="button" aria-label="Dismiss undo notice">×</button>
+  <button class="reset-btn" id="undoToastDismissBtn" type="button" aria-label="Dismiss undo notice" data-i18n-aria-label="access.dismissUndo">×</button>
 </div>
 
 <!-- ===================================================================== -->
@@ -1588,7 +1588,7 @@
   <div class="modal-card">
     <div class="modal-header">
       <div class="modal-title" id="aboutModalTitle" data-i18n="modal.about.title">ABOUT // PORTABLE CALCULATOR TOOL</div>
-      <button class="modal-close-x" id="closeAboutXBtn" type="button" aria-label="Close About dialog">[ × ]</button>
+      <button class="modal-close-x" id="closeAboutXBtn" type="button" aria-label="Close About dialog" data-i18n-aria-label="access.closeAbout">[ × ]</button>
     </div>
     <div class="about-identity">
       <span class="app-theme-icon-slot about-theme-icon-slot" id="aboutThemeIcon" aria-hidden="true"></span>
@@ -1880,9 +1880,9 @@
               <div class="hijri-row">
                 <span class="settings-label" data-i18n="modal.settings.hijriOffset">Islamic date offset (days)</span>
                 <div class="stepper" role="group" aria-label="Islamic date offset" data-i18n-aria-label="modal.settings.hijriOffset">
-                  <button class="stepper-btn" id="hijriOffsetMinusBtn" type="button" aria-label="Decrease offset">−</button>
+                  <button class="stepper-btn" id="hijriOffsetMinusBtn" type="button" aria-label="Decrease offset" data-i18n-aria-label="access.offsetMinus">−</button>
                   <output class="stepper-value" id="hijriOffsetValue">0</output>
-                  <button class="stepper-btn" id="hijriOffsetPlusBtn" type="button" aria-label="Increase offset">+</button>
+                  <button class="stepper-btn" id="hijriOffsetPlusBtn" type="button" aria-label="Increase offset" data-i18n-aria-label="access.offsetPlus">+</button>
                 </div>
                 <span class="approx-tag" data-i18n="modal.settings.approxTag">estimated</span>
               </div>
@@ -1966,7 +1966,7 @@
   <div class="modal-card modal-card-wide">
     <div class="modal-header">
       <div class="modal-title" id="noteModalTitle" data-i18n="note.modalTitle">NOTE // ATTACHED RECORD</div>
-      <button class="modal-close-x" id="closeNoteXBtn" type="button" aria-label="Close Note editor">[ × ]</button>
+      <button class="modal-close-x" id="closeNoteXBtn" type="button" aria-label="Close Note editor" data-i18n-aria-label="access.closeNote">[ × ]</button>
     </div>
     <div class="note-target-title num-ltr" id="noteModalTargetTitle"></div>
     <div class="input-row">
@@ -1978,7 +1978,7 @@
     </div>
     <div class="settings-field">
       <span class="settings-label" data-i18n="note.presetLabel">Length guide</span>
-      <div class="mode-toggle" id="notePresetGroup" role="group" aria-label="Note length presets"></div>
+      <div class="mode-toggle" id="notePresetGroup" role="group" aria-label="Note length presets" data-i18n-aria-label="access.notePresets"></div>
     </div>
     <div class="input-row">
       <div class="note-field-header">
@@ -2005,7 +2005,7 @@
   <div class="modal-card">
     <div class="modal-header">
       <div class="modal-title" id="shortcutsModalTitle" data-i18n="modal.shortcuts.title">KEYBOARD SHORTCUTS // UNIFIED REGISTRY</div>
-      <button class="modal-close-x" id="closeShortcutsXBtn" type="button" aria-label="Close Keyboard Shortcuts dialog">[ × ]</button>
+      <button class="modal-close-x" id="closeShortcutsXBtn" type="button" aria-label="Close Keyboard Shortcuts dialog" data-i18n-aria-label="access.closeHelp">[ × ]</button>
     </div>
     <p class="settings-hint" data-i18n="modal.shortcuts.subtitle">Conflict-free shortcuts across Date, Percentage, History, and Modals.</p>
     <ul class="shortcuts-list" id="shortcutsList"></ul>
@@ -2042,7 +2042,7 @@
   <div class="modal-card cd-confirm-card">
     <div class="modal-header">
       <div class="modal-title" id="cdConfirmTitle" data-i18n="date.countdown.confirmTitle">Modify saved countdown?</div>
-      <button class="modal-close-x" id="cdConfirmCloseXBtn" type="button" aria-label="Close confirmation dialog">×</button>
+      <button class="modal-close-x" id="cdConfirmCloseXBtn" type="button" aria-label="Close confirmation dialog" data-i18n-aria-label="access.closeConfirm">×</button>
     </div>
     <p class="cd-confirm-body" id="cdConfirmBody"></p>
     <label class="settings-toggle-row cd-confirm-dont-show" for="cdConfirmDontShow">

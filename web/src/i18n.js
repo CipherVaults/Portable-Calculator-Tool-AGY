@@ -342,18 +342,13 @@ export function applyI18nToDom(root = document) {
       node.textContent = t(key);
     }
   }
-  const placeholders = root.querySelectorAll("[data-i18n-placeholder]");
-  for (const node of placeholders) {
-    const key = node.getAttribute("data-i18n-placeholder");
-    if (key && Object.prototype.hasOwnProperty.call(activeCatalog, key)) {
-      node.setAttribute("placeholder", t(key));
-    }
-  }
-  const ariaLabels = root.querySelectorAll("[data-i18n-aria-label]");
-  for (const node of ariaLabels) {
-    const key = node.getAttribute("data-i18n-aria-label");
-    if (key && Object.prototype.hasOwnProperty.call(activeCatalog, key)) {
-      node.setAttribute("aria-label", t(key));
+  for (const attr of ["placeholder", "aria-label", "title"]) {
+    const binding = "data-i18n-" + attr;
+    for (const node of root.querySelectorAll("[" + binding + "]")) {
+      const key = node.getAttribute(binding);
+      if (key && Object.prototype.hasOwnProperty.call(activeCatalog, key)) {
+        node.setAttribute(attr, t(key));
+      }
     }
   }
 }
