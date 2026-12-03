@@ -102,7 +102,7 @@
   "financial": {
     "title": "Cálculos financieros",
     "body": "Elija el modo y la incógnita. Introduzca las salidas de efectivo con signo negativo. Para un préstamo, indique n, I%, PV y FV, ajuste P/Y, C/Y y el momento del pago, y calcule PMT. En amortización, INT y PRN corresponden a PM1, BAL a PM2 y las sumas al intervalo completo.",
-    "tip": "Los flujos empiezan en el período cero. PBP descuenta los cobros futuros. SL, FP, SYD y DB generan la tabla de depreciación y el gráfico de valor contable. Para un bono, introduzca liquidación, vencimiento y frecuencia de cupón. Despliegue las fechas bajo el precio limpio, el interés corrido y el precio total. Transfiera los datos con Porcentaje o Fecha."
+    "tip": "Los flujos empiezan en el período cero. PBP descuenta los cobros futuros. SL, FP, SYD y DB generan la tabla de depreciación y el gráfico de valor contable. Para un bono, introduzca liquidación, vencimiento y frecuencia de cupón. Despliegue las fechas bajo el precio limpio, el interés corrido y el precio total. Transfiera los datos con Porcentaje o Fecha. Para los flujos de caja puede introducir una lista de la hoja de cálculo, como List 1. Con tres flujos, IRR elige la tasa válida más cercana a cero. En listas más largas, la búsqueda de cambios de signo puede omitir raíces."
   },
   "graph-sketch": {
     "title": "Regiones, trazados y tablas enlazadas",

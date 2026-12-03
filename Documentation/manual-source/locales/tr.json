@@ -102,7 +102,7 @@
   "financial": {
     "title": "Finans hesapları",
     "body": "Yöntemi ve aranan değeri seçin. Nakit çıkışlarını eksi işaretle girin. Kredi için n, I%, PV, FV, P/Y, C/Y ve ödemenin dönem başında mı sonunda mı olduğunu girip PMT değerini hesaplayın. İtfada INT ve PRN ilk seçilen PM1 ödemesine, BAL son PM2 bakiyesine, toplamlar ise tüm aralığa aittir.",
-    "tip": "Nakit akışı sıfırıncı dönemde başlar. PBP gelecek akışları iskonto eder. SL, FP, SYD veya DB ile amortisman tablosunu ve defter değeri grafiğini görün. Tahvil için takas ve vade tarihleriyle kupon sıklığını girin. Temiz fiyat, işlemiş faiz ve kirli fiyatın altındaki kupon tarihlerini açın. Yüzde veya Tarih düğmesi girdileri aktarır."
+    "tip": "Nakit akışı sıfırıncı dönemde başlar. PBP gelecek akışları iskonto eder. SL, FP, SYD veya DB ile amortisman tablosunu ve defter değeri grafiğini görün. Tahvil için takas ve vade tarihleriyle kupon sıklığını girin. Temiz fiyat, işlemiş faiz ve kirli fiyatın altındaki kupon tarihlerini açın. Yüzde veya Tarih düğmesi girdileri aktarır. Nakit akışı için hesap sayfasındaki bir listenin adını girebilirsiniz, örneğin List 1. Üç nakit akışında IRR, sıfıra en yakın geçerli oranı seçer. Daha uzun listelerde işaret değişimi arandığı için bazı kökler atlanabilir."
   },
   "graph-sketch": {
     "title": "Grafik bölgeleri, çizim ve bağlantılı tablo",

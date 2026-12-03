@@ -43,6 +43,35 @@ fn zero_rate_annuity_and_negative_irr() {
 }
 
 #[test]
+fn quadratic_irr_checks_both_discount_roots_and_the_repeated_root() {
+    for (flows, expected) in [
+        (["-100", "221", "-122.1"], "10"),
+        (["-100", "220", "-121"], "10"),
+        (["-100", "202", "-101.92"], "-2"),
+        (["0", "-100", "125"], "25"),
+        (["-100", "125", "0"], "25"),
+    ] {
+        let out = call(json!({"mode":"cash","solve":"irr","flows":flows}));
+        assert_eq!(out["result"]["values"]["irr"], expected);
+    }
+    assert_eq!(
+        call(json!({"mode":"cash","solve":"irr","flows":["-100","200","-101"]}))["error"]["code"],
+        "domain_error"
+    );
+}
+
+#[test]
+fn rate_independent_annuity_reports_an_indeterminate_rate() {
+    for (begin, pv, pmt, fv) in [(true, "-1000", "1000", "0"), (false, "0", "1000", "-1000")] {
+        let out = call(
+            json!({"mode":"tvm","solve":"rate","n":"1","pv":pv,"pmt":pmt,"fv":fv,"payments":12,"compounds":2,"begin":begin}),
+        );
+        assert_eq!(out["error"]["field"], "rate");
+        assert_eq!(out["error"]["code"], "domain_error");
+    }
+}
+
+#[test]
 fn short_first_year_and_signed_coupon_memorandum() {
     let out = call(
         json!({"mode":"depreciation","solve":"sl","life":2,"cost":"1000","salvage":"200","months":3}),

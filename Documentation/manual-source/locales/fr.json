@@ -102,7 +102,7 @@
   "financial": {
     "title": "Calculs financiers",
     "body": "Choisissez le mode et l’inconnue. Saisissez les décaissements avec un signe moins. Pour un prêt, indiquez n, I%, PV et FV, réglez P/Y, C/Y et l’échéance en début ou fin de période, puis calculez PMT. En amortissement, INT et PRN concernent PM1, BAL correspond à PM2 et les sommes couvrent la plage entière.",
-    "tip": "Les flux commencent à la période zéro. PBP actualise les flux futurs. SL, FP, SYD et DB produisent un tableau et une courbe des valeurs comptables. Pour une obligation, précisez le règlement, l’échéance et la fréquence des coupons. Dépliez les dates sous le prix hors coupon, les intérêts courus et le prix total. Les boutons Pourcentage et Date transmettent les données."
+    "tip": "Les flux commencent à la période zéro. PBP actualise les flux futurs. SL, FP, SYD et DB produisent un tableau et une courbe des valeurs comptables. Pour une obligation, précisez le règlement, l’échéance et la fréquence des coupons. Dépliez les dates sous le prix hors coupon, les intérêts courus et le prix total. Les boutons Pourcentage et Date transmettent les données. Pour les flux de trésorerie, saisissez le nom d’une liste de la feuille de calcul, par exemple List 1. Avec trois flux, IRR choisit le taux valide le plus proche de zéro. Pour les listes plus longues, la recherche de changements de signe peut manquer des racines."
   },
   "graph-sketch": {
     "title": "Régions, tracés et tables liées",

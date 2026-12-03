@@ -102,7 +102,7 @@
   "financial": {
     "title": "Calcoli finanziari",
     "body": "Scegli modalità e incognita. Inserisci le uscite con segno meno. Per un prestito imposta n, I%, PV, FV, P/Y, C/Y e la scadenza a inizio o fine periodo, poi calcola PMT. Nell’ammortamento INT e PRN si riferiscono a PM1, BAL a PM2 e le somme all’intero intervallo.",
-    "tip": "I flussi iniziano al periodo zero. PBP attualizza i flussi futuri. SL, FP, SYD e DB producono il prospetto di ammortamento e il grafico del valore contabile. Per un’obbligazione inserisci regolamento, scadenza e frequenza delle cedole. Espandi le date sotto corso secco, rateo e prezzo totale. I pulsanti Percentuale e Data trasferiscono i dati."
+    "tip": "I flussi iniziano al periodo zero. PBP attualizza i flussi futuri. SL, FP, SYD e DB producono il prospetto di ammortamento e il grafico del valore contabile. Per un’obbligazione inserisci regolamento, scadenza e frequenza delle cedole. Espandi le date sotto corso secco, rateo e prezzo totale. I pulsanti Percentuale e Data trasferiscono i dati. Per i flussi di cassa si può inserire il nome di una lista del foglio di calcolo, per esempio List 1. Con tre flussi, IRR sceglie il tasso valido più vicino a zero. Per liste più lunghe la ricerca dei cambi di segno può tralasciare alcune radici."
   },
   "graph-sketch": {
     "title": "Regioni, disegni e tabelle collegate",

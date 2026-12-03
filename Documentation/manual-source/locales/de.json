@@ -102,7 +102,7 @@
   "financial": {
     "title": "Finanzrechnung",
     "body": "Wählen Sie Verfahren und Zielgröße. Auszahlungen erhalten ein Minuszeichen. Geben Sie für ein Darlehen n, I%, PV und FV ein, legen Sie P/Y, C/Y und den Zahlungszeitpunkt fest und berechnen Sie PMT. Bei der Tilgung beziehen sich INT und PRN auf PM1, BAL auf PM2 und die Summen auf das gesamte Intervall.",
-    "tip": "Der Zahlungsstrom beginnt in Periode null. PBP diskontiert künftige Zahlungen. SL, FP, SYD und DB liefern Abschreibungstabelle und Buchwertkurve. Geben Sie für Anleihen Abrechnungstag, Fälligkeit und Kuponhäufigkeit an. Unter Kurs, Stückzinsen und Gesamtkurs lassen sich die Kupontermine öffnen. Prozent- und Datumswerkzeug übernehmen die Eingaben."
+    "tip": "Der Zahlungsstrom beginnt in Periode null. PBP diskontiert künftige Zahlungen. SL, FP, SYD und DB liefern Abschreibungstabelle und Buchwertkurve. Geben Sie für Anleihen Abrechnungstag, Fälligkeit und Kuponhäufigkeit an. Unter Kurs, Stückzinsen und Gesamtkurs lassen sich die Kupontermine öffnen. Prozent- und Datumswerkzeug übernehmen die Eingaben. Für Zahlungsströme können Sie eine Liste aus dem Rechenblatt eingeben, etwa List 1. Bei drei Zahlungen wählt IRR den gültigen Zinssatz mit dem kleinsten Betrag. Bei längeren Listen kann die Suche nach Vorzeichenwechseln Lösungen übersehen."
   },
   "graph-sketch": {
     "title": "Graphbereiche, Skizzen und Wertetabellen",

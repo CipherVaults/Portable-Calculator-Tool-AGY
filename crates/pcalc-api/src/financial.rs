@@ -259,6 +259,51 @@ fn rate_root(f: impl Fn(Dec) -> DecimalResult) -> Result<Dec> {
     Err(invalid("rate", "No rate root was bracketed."))
 }
 
+fn cash_irr(flows: &[Dec]) -> Result<Dec> {
+    if let [c, b, a] = flows {
+        // c + b*x + a*x² = 0 where x = 1/(1+i). Use q to avoid
+        // cancellation in the smaller root, then convert positive x to i.
+        let no_root = || invalid("rate", "No valid real rate exists.");
+        let positive_growth = |g: Dec| -> Result<Dec> {
+            if g.is_positive() {
+                Ok(g.sub(Dec::ONE)?)
+            } else {
+                Err(no_root())
+            }
+        };
+        if a.is_zero() {
+            return positive_growth(b.neg().div(*c)?);
+        }
+        if c.is_zero() {
+            return positive_growth(a.neg().div(*b)?);
+        }
+        let discriminant = b.mul(*b)?.sub(d(4).mul(*a)?.mul(*c)?)?;
+        if discriminant.is_negative() {
+            return Err(no_root());
+        }
+        let root = discriminant.sqrt()?;
+        let q = b
+            .add(if b.is_negative() { root.neg() } else { root })?
+            .neg()
+            .div(Dec::TWO)?;
+        // x1=q/a and x2=c/q. Zero discount factors are inadmissible.
+        let first = positive_growth(a.div(q)?);
+        let second = positive_growth(q.div(*c)?);
+        return match (first, second) {
+            (Ok(x), Ok(y)) => Ok(if (x.abs(), x) <= (y.abs(), y) { x } else { y }),
+            (Ok(x), _) | (_, Ok(x)) => Ok(x),
+            _ => Err(no_root()),
+        };
+    }
+    rate_root(|r| {
+        let growth = Dec::ONE.add(r)?;
+        flows
+            .iter()
+            .rev()
+            .try_fold(Dec::ZERO, |v, f| v.div(growth)?.add(*f))
+    })
+}
+
 pub(super) fn calculate(req: Request) -> Result<Output> {
     use Request::*;
     use Target as T;
@@ -308,7 +353,13 @@ pub(super) fn calculate(req: Request) -> Result<Output> {
                 return Err(invalid("n", "Payment count must be positive."));
             }
             let (name, result) = if matches!(solve, T::Rate) {
-                if pv.is_zero() && fv.is_zero() && pmt.is_zero() {
+                let fixed = n == Dec::ONE
+                    && if begin {
+                        fv.is_zero() && pv == pmt.neg()
+                    } else {
+                        pv.is_zero() && fv == pmt.neg()
+                    };
+                if fixed || (pv.is_zero() && fv.is_zero() && pmt.is_zero()) {
                     return Err(invalid("rate", "The rate is indeterminate."));
                 }
                 let i = rate_root(|i| {
@@ -368,13 +419,7 @@ pub(super) fn calculate(req: Request) -> Result<Output> {
                 {
                     return Err(invalid("flows", "IRR requires both receipts and payments."));
                 }
-                let r = rate_root(|r| {
-                    let growth = Dec::ONE.add(r)?;
-                    flows
-                        .iter()
-                        .rev()
-                        .try_fold(Dec::ZERO, |v, f| v.div(growth)?.add(*f))
-                })?;
+                let r = cash_irr(&flows)?;
                 return Ok(Output::values(&[("irr", r.mul(Dec::HUNDRED)?)]));
             }
             let growth = Dec::ONE.add(periodic(require(rate, "rate")?, 1, 1)?)?;

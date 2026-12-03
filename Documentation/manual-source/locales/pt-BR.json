@@ -102,7 +102,7 @@
   "financial": {
     "title": "Cálculos financeiros",
     "body": "Escolha o modo e a incógnita. Digite saídas com sinal negativo. Para um empréstimo, informe n, I%, PV e FV, ajuste P/Y, C/Y e o pagamento no início ou fim do período e calcule PMT. Na amortização, INT e PRN correspondem a PM1, BAL a PM2 e as somas ao intervalo inteiro.",
-    "tip": "Os fluxos começam no período zero. PBP desconta os fluxos futuros. SL, FP, SYD e DB geram a tabela de depreciação e o gráfico do valor contábil. Para um título, informe liquidação, vencimento e frequência dos cupons. Abra as datas abaixo do preço limpo, dos juros acumulados e do preço total. Porcentagem ou Data transfere os dados."
+    "tip": "Os fluxos começam no período zero. PBP desconta os fluxos futuros. SL, FP, SYD e DB geram a tabela de depreciação e o gráfico do valor contábil. Para um título, informe liquidação, vencimento e frequência dos cupons. Abra as datas abaixo do preço limpo, dos juros acumulados e do preço total. Porcentagem ou Data transfere os dados. Para os fluxos de caixa, você pode inserir o nome de uma lista da folha de cálculo, como List 1. Com três fluxos, IRR escolhe a taxa válida mais próxima de zero. Em listas maiores, a busca por mudanças de sinal pode deixar de encontrar algumas raízes."
   },
   "graph-sketch": {
     "title": "Regiões, desenhos e tabelas vinculadas",

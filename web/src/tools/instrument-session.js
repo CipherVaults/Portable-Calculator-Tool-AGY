@@ -109,7 +109,7 @@ function instrumentSessionDocument(s) {
         instrumentSessionOwn(s.lists) &&
         Object.entries(s.lists).every(
           ([id, values]) =>
-            /^(?:[1-9]|1[0-9]|2[0-6])$/.test(id) &&
+            /^(?:[1-9]|1[0-9]|2[0-6]|Ans)$/.test(id) &&
             Array.isArray(values) &&
             values.length <= 999 &&
             values.every(instrumentSessionNumber),

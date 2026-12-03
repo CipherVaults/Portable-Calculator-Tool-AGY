@@ -9,8 +9,8 @@ function worksheetArguments(text) {
   let start = 0,
     depth = 0;
   for (let i = 0; i < text.length; i++) {
-    if ("({".includes(text[i])) depth++;
-    if (")}".includes(text[i])) depth--;
+    if ("({[".includes(text[i])) depth++;
+    if (")}]".includes(text[i])) depth--;
     if (depth < 0) throw Error(t("sci.invalid"));
     if (!depth && text[i] === ",") {
       result.push(text.slice(start, i).trim());
@@ -29,9 +29,10 @@ const worksheetOperations = {
   "×": "multiply",
   "/": "divide",
   "÷": "divide",
+  "^": "power",
 };
 const worksheetListExpression =
-  /\{|\bList\s*\d+\b|(?:\b(?:Seq|Cuml|Percent|DeltaList|RanSamp#|SolveN)|ΔList)\s*\(/i;
+  /\{|\bList\s*(?:\d+|Ans)\b|(?:\b(?:Seq|Cuml|Percent|DeltaList|RanSamp#|SolveN)|ΔList)\s*\(/i;
 
 // Split at the weakest outer operator. Choosing the last at each precedence
 // gives subtraction and division their ordinary left associativity.
@@ -39,12 +40,13 @@ function worksheetSplit(input) {
   let depth = 0,
     sum = -1,
     product = -1,
+    power = -1,
     previous = "";
   for (let i = 0; i < input.length; i++) {
     const ch = input[i];
     if (/\s/.test(ch)) continue;
-    if ("({".includes(ch)) depth++;
-    if (")}".includes(ch)) depth--;
+    if ("({[".includes(ch)) depth++;
+    if (")}]".includes(ch)) depth--;
     if (depth < 0) throw Error(t("sci.invalid"));
     if (!depth && Object.hasOwn(worksheetOperations, ch)) {
       const signed = "+-−".includes(ch);
@@ -52,26 +54,31 @@ function worksheetSplit(input) {
       const unary = signed && (!previous || "+-−*/×÷^(,{".includes(previous));
       if (!unary && !inExponent) {
         if (signed) sum = i;
-        else product = i;
+        else if (ch === "^") {
+          if (power === -1) power = i;
+        } else product = i;
       }
     }
     previous = ch;
   }
   if (depth) throw Error(t("sci.invalid"));
-  return sum === -1 ? product : sum;
+  return sum !== -1 ? sum : product !== -1 ? product : power;
 }
 
 export async function worksheetCommand(source, { lists, seed, angleUnit, bindings = {} }) {
   const text = source.trim();
-  const listNumber = (s) => /^List\s*(2[0-6]|1\d|[1-9])$/i.exec(s)?.[1];
+  const listNumber = (s) => {
+    const id = /^List\s*(2[0-6]|1\d|[1-9]|Ans)$/i.exec(s)?.[1];
+    return id?.toLowerCase() === "ans" ? "Ans" : id;
+  };
   let destination,
     nextSeed = seed,
     sampled = false;
-  const assignment = /^(.*?)\s*(?:→|->)\s*(List\s*\d+)$/i.exec(text);
+  const assignment = /^(.*?)\s*(?:→|->)\s*(List\s*(?:\d+|Ans))\s*(?:\[(.+)\])?$/i.exec(text);
   const input = assignment ? assignment[1].trim() : text;
   if (assignment) {
     destination = listNumber(assignment[2]);
-    if (!destination) throw Error(t("sci.invalid"));
+    if (!destination || destination === "Ans") throw Error(t("sci.invalid"));
   }
   async function calculate(endpoint, request) {
     const response = await engineCall(endpoint, request);
@@ -90,6 +97,17 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
     if (!values.length || (right.values && values.length !== right.values.length))
       throw Error(t("sci.invalid"));
     const result = [];
+    if (operation === "power") {
+      for (let i = 0; i < values.length; i++) {
+        const exponent = right.values ? operand[i] : operand;
+        const evaluated = await calculate("calc.scientific.eval", {
+          expression: "(" + values[i] + ")^(" + exponent + ")",
+          angleUnit,
+        });
+        result.push(evaluated.value);
+      }
+      return left.values || right.values ? { values: result } : { value: result[0] };
+    }
     // Two 999-element lists of full-precision decimals can exceed the wire
     // request budget. Element-wise operations are independent across chunks.
     for (let i = 0; i < values.length; i += 400) {
@@ -114,7 +132,7 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
     const listExpression = worksheetListExpression.test(input);
     if (listExpression) {
       const at = worksheetSplit(input);
-      if (at >= 0) {
+      if (at >= 0 && !(input[at] === "^" && /^[+−-]/.test(input))) {
         const left = await child(input.slice(0, at));
         const right = await child(input.slice(at + 1));
         return combine(left, right, worksheetOperations[input[at]]);
@@ -123,6 +141,17 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
       if (/^[+−-]/.test(input)) {
         const operand = await child(input.slice(1));
         return input[0] === "+" ? operand : combine({ value: "0" }, operand, "subtract");
+      }
+      const squareRoot = /^(?:sqrt|√)\s*\((.+)\)$/i.exec(input);
+      if (squareRoot) return combine(await child(squareRoot[1]), { value: "0.5" }, "power");
+      if (/[²³]$/.test(input)) {
+        return combine(await child(input.slice(0, -1)), { value: input.endsWith("²") ? "2" : "3" }, "power");
+      }
+      const element = /^(List\s*(?:\d+|Ans))\s*\[(.+)\]$/i.exec(input);
+      if (element) {
+        const data = lists[listNumber(element[1])];
+        const position = await elementIndex(element[2], data, depth + 1);
+        return { value: String(data[position]) };
       }
       const index = listNumber(input);
       if (index || (input.startsWith("{") && input.endsWith("}"))) {
@@ -221,13 +250,35 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
     else return null;
     return calculate(endpoint, request);
   }
-  const r = await resolve(input, 0);
+  async function elementIndex(source, data, depth) {
+    const index = Number((await resolve(source, depth))?.value);
+    if (!Array.isArray(data) || !Number.isSafeInteger(index) || index < 1 || index > data.length)
+      throw Error(t("sci.invalid"));
+    return index - 1;
+  }
+  const r = await resolve(input, assignment?.[3] ? 1 : 0);
   if (!r) return null;
+  let destinationValues = r.values;
+  if (assignment?.[3]) {
+    if (r.value === undefined || r.values) throw Error(t("sci.invalid"));
+    const data = lists[destination];
+    const index = await elementIndex(assignment[3], data, 1);
+    destinationValues = data.slice();
+    destinationValues[index] = String(r.value);
+  }
   let display;
   if (r.values) display = "{" + r.values.join(", ") + "}";
   else if (r.factors) display = r.factors.map(([p, n]) => p + (n > 1 ? "^" + n : "")).join(" × ");
   else if (r.divisor !== undefined) display = r.numerator + "/" + r.denominator;
   else display = r.value;
-  if (destination && !r.values) throw Error(t("sci.invalid"));
-  return { display, value: r.value, seed: nextSeed, destination, values: r.values, sampled };
+  if (destination && !destinationValues) throw Error(t("sci.invalid"));
+  return {
+    display,
+    value: r.value,
+    seed: nextSeed,
+    destination,
+    destinationValues,
+    values: r.values,
+    sampled,
+  };
 }

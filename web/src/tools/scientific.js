@@ -489,6 +489,7 @@ export function initScientificTool({
         display: command.display,
         nextSeed: command.seed ?? state,
         destination: command.destination,
+        destinationValues: command.destinationValues,
         values: command.values,
         sampled: command.sampled,
       };
@@ -545,22 +546,28 @@ export function initScientificTool({
       });
       const reads = (line, sourceLists) =>
         Object.fromEntries(
-          [...line.matchAll(/List\s*(2[0-6]|1\d|[1-9])/gi)]
-            .map((m) => [m[1], sourceLists[m[1]]])
+          [...line.matchAll(/List\s*(2[0-6]|1\d|[1-9]|Ans)\b/gi)]
+            .map((m) => (m[1].toLowerCase() === "ans" ? "Ans" : m[1]))
+            .map((id) => [id, sourceLists[id]])
             .filter(([, v]) => v),
         );
       row.readLists = reads(source, { ...draftLists, ...edited?.readLists });
       const first = row,
         replacements = [row],
         changedLists = {};
-      if (row.destination) draftLists[row.destination] = changedLists[row.destination] = row.values;
+      const applyLists = (result) => {
+        if (result.values) draftLists.Ans = changedLists.Ans = result.values;
+        if (result.destination)
+          draftLists[result.destination] = changedLists[result.destination] = result.destinationValues;
+      };
+      applyLists(row);
       if (edited) {
         for (const later of worksheetRows.slice(idx + 1)) {
           const atRow = { ...draftLists, ...later.readLists, ...changedLists };
           row = await computeRow(later.source, later.unit, row.value, later.bindings, row.nextSeed, atRow);
           row.readLists = reads(later.source, atRow);
           replacements.push(row);
-          if (row.destination) draftLists[row.destination] = changedLists[row.destination] = row.values;
+          applyLists(row);
         }
       }
       if (save) {
@@ -741,6 +748,7 @@ export function initScientificTool({
             insert(String(value));
           },
           storeList,
+          readList: (id) => lists[id],
           publishVariable,
           openTool,
           angle: () => angleUnit,

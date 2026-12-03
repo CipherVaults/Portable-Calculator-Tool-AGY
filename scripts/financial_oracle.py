@@ -37,6 +37,18 @@ def add_financial(add):
             case("cash-" + solve, "Discount −1000, 400, 500, 600 at 10%", "cash",
                  dict(solve=solve, rate="10",flows=list(map(str,flows))),{solve:answer})
         case("cash-irr","−100 + 121/(1+i)² = 0","cash",dict(solve="irr",flows=["-100","0","121"]),dict(irr=10))
+        # Construct cash flows from two known growth roots. The implemented
+        # three-flow convention selects the admissible rate nearest zero.
+        for tag, g, h in [("close","1.10","1.11"),("repeated","1.10","1.10"),("signed","0.98","1.04")]:
+            g, h = D(g), D(h)
+            cash = [-100,100*(g+h),-100*g*h]
+            answer = min((g-1,h-1), key=lambda i:(abs(i),i))*100
+            case("cash-irr-"+tag, "Cash flows with known growth roots "+str(g)+" and "+str(h),
+                 "cash",dict(solve="irr",flows=list(map(str,cash))),dict(irr=answer))
+        for begin,pv,pmt,fv in [(True,"-1000","1000","0"),(False,"0","1000","-1000")]:
+            add("financial-tvm-indeterminate-"+str(int(begin)), "Rate-independent one-payment annuity",
+                "financial.calculate",dict(mode="tvm",solve="rate",n="1",pv=pv,pmt=pmt,fv=fv,payments=12,compounds=2,begin=begin),
+                {"$error":"domain_error"})
         for begin in [False, True]:
             bal = D(1000)
             principal, interest = [], []

@@ -130,6 +130,46 @@ export async function bundleUiCases({ page, loc, key, menu, field, open, tab, ob
     }
   }
   await observe(
+    "bundle-curved-intersection-ui",
+    "y ≥ Ax² − 1 and y < 2 − x, A = 1",
+    [
+      [true, true],
+      [true, true],
+    ],
+    async () => {
+      const fixture = {
+        req: {
+          functions: [{ expression: "y>=Ax^2-1" }, { expression: "y<2-x" }],
+          region: "intersection",
+          window: { xMin: -3, xMax: 3, yMin: -2, yMax: 3 },
+        },
+      };
+      await graphFields(fixture);
+      await loc(".ig-companion tbody tr").first().waitFor();
+      return loc("canvas[data-instrument-graph]").evaluateAll((canvases) =>
+        canvases
+          .filter((c) => c.offsetWidth > 0)
+          .map((canvas) => {
+            const { data, width, height } = canvas
+              .getContext("2d")
+              .getImageData(0, 0, canvas.width, canvas.height);
+            function color(x, y) {
+              const pixel =
+                (Math.floor(((3 - y) * height) / 5) * width + Math.floor(((x + 3) * width) / 6)) * 4;
+              return Array.from(data.slice(pixel, pixel + 3));
+            }
+            const clear = color(-2.38, 0.47),
+              filled = color(-0.37, 0.47),
+              separate = color(2.38, 0.47);
+            return [
+              filled.every((n, i) => Math.abs(n - clear[i]) > 20),
+              separate.every((n, i) => n === clear[i]),
+            ];
+          }),
+      );
+    },
+  );
+  await observe(
     "bundle-modify-link-ui",
     "Ax² + Bx + C with A=2, B=1 at t=1; trace row 3.",
     [3, true],
@@ -256,6 +296,64 @@ export async function bundleUiCases({ page, loc, key, menu, field, open, tab, ob
       await tab("chart");
       await loc(".lcd-content canvas").waitFor();
       return [result, true, csv.startsWith("3,4,12")];
+    },
+  );
+  await observe(
+    "bundle-list-elements-ui",
+    "List 26 element 2, List Ans, fractional powers, invalid writes",
+    [
+      "{1, 4, 9}",
+      "4",
+      "16",
+      "16",
+      "{1, 16, 9}",
+      "{1, 4, 3}",
+      "{1, 16, 9}",
+      "{1, 256, 81}",
+      true,
+      "16",
+      true,
+      "{1, 256, 81}",
+    ],
+    async () => {
+      await open("calculate");
+      await tab("worksheet");
+      async function enter(source) {
+        await field("#sciExprInput", source);
+        await page.evaluate(() => {
+          const display = document.querySelector("#sciDisplay"),
+            error = document.querySelector("#sciError");
+          window.qaListResult = new Promise((resolve) => {
+            const observer = new MutationObserver(() => {
+              observer.disconnect();
+              resolve();
+            });
+            observer.observe(display, { childList: true });
+            observer.observe(error, { childList: true });
+          });
+        });
+        await key("exe");
+        await page.waitForFunction(() => window.qaListResult.then(() => true));
+        if ((await loc("#sciExprInput").getAttribute("aria-invalid")) === "true") return true;
+        return (await read("#sciDisplay")).trim();
+      }
+      const results = [];
+      for (const source of [
+        "{1,4,9}->List 26",
+        "List 26[1+1]",
+        "16->List 26[2]",
+        "List 26[2]",
+        "List 26",
+        "sqrt(List Ans)",
+        "List Ans^2",
+        "List 26²",
+        "100->List 26[4]",
+        "List 26[2]",
+        "sqrt({-1,4})->List 26",
+        "List Ans",
+      ])
+        results.push(await enter(source));
+      return results;
     },
   );
 }

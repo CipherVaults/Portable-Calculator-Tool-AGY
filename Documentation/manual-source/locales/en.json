@@ -102,7 +102,7 @@
   "financial": {
     "title": "Financial calculations",
     "body": "Choose a mode and the value to solve. Enter outflows with a minus sign. For a loan, enter n, I%, PV and FV, set P/Y and C/Y and choose beginning or end of period. Select PMT and calculate. In amortization, INT and PRN refer to PM1, BAL to PM2 and the sums to the whole range.",
-    "tip": "Cash flow starts at period zero. PBP discounts future flows. Select SL, FP, SYD or DB for a depreciation schedule and book-value chart. For a bond, enter settlement, maturity and the coupon frequency. Expand the coupon dates below the clean price, accrued interest and dirty price. Use the Percentage or Date button to transfer the inputs."
+    "tip": "Cash flow starts at period zero. PBP discounts future flows. Select SL, FP, SYD or DB for a depreciation schedule and book-value chart. For a bond, enter settlement, maturity and the coupon frequency. Expand the coupon dates below the clean price, accrued interest and dirty price. Use the Percentage or Date button to transfer the inputs. Enter a worksheet list name such as List 1 for cash flows. With three flows, IRR selects the valid rate closest to zero. Longer lists use a sign-change search that can miss roots."
   },
   "graph-sketch": {
     "title": "Graph regions, sketches and linked tables",
