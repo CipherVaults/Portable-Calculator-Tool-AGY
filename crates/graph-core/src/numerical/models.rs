@@ -455,6 +455,23 @@ mod tests {
         assert_eq!(two.mse, None);
     }
     #[test]
+    fn one_sided_logistic_windows_identify_the_asymptote() {
+        let x: Vec<_> = (0..=32).map(|i| f64::from(i) / 32.).collect();
+        for (a, b, c) in [(0.001, 0.7, 10.), (1000., 1.1, 50.)] {
+            let y = x.iter().map(|v| c / (1. + a * libm::exp(-b * v))).collect();
+            let r = run(Model::Logistic, x.clone(), y, 2.).unwrap();
+            for (&fitted, expected) in r.coefficients.iter().zip([a, b, c]) {
+                near(fitted, expected, 1e-8);
+            }
+            near(
+                r.forecast.unwrap(),
+                c / (1. + a * libm::exp(-2. * b)),
+                2e-10,
+            );
+        }
+    }
+
+    #[test]
     fn saved_polynomial_preserves_large_offset_and_tiny_range() {
         let x: Vec<_> = (0..12).map(|v| 1e10 + f64::from(v)).collect();
         let y: Vec<_> = (0..12).map(|v| f64::from(v * v * v - 2 * v + 3)).collect();

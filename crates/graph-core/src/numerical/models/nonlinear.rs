@@ -230,6 +230,58 @@ fn optimize(mut p: [f64; 3], t: &[f64], y: &[f64]) -> Option<([f64; 3], f64)> {
     None
 }
 
+// For 1/y = u + v*exp(k*t), the ratio of successive differences at three
+// ordered abscissae depends only on k. This identifies the carrying capacity
+// even when only the initial growth or upper shoulder has been observed.
+fn reciprocal_seed(t: &[f64], y: &[f64]) -> Option<[f64; 3]> {
+    let first = t.iter().position(|&x| x == 0.)?;
+    let last = t.iter().position(|&x| x == 1.)?;
+    let middle = (0..t.len())
+        .filter(|&i| t[i] > 0. && t[i] < 1.)
+        .min_by(|&i, &j| (t[i] - 0.5).abs().total_cmp(&(t[j] - 0.5).abs()))?;
+    let u = [1. / y[first], 1. / y[middle], 1. / y[last]];
+    let ratio = (u[2] - u[1]) / (u[1] - u[0]);
+    if !ratio.is_finite() || ratio <= 0. {
+        return None;
+    }
+    let gap = t[middle];
+    let observed = libm::log(ratio);
+    let log_abs_expm1 = |z: f64| {
+        if z > 40. {
+            z + libm::log1p(-libm::exp(-z))
+        } else {
+            libm::log(libm::expm1(z).abs())
+        }
+    };
+    let log_ratio = |k: f64| {
+        if k == 0. {
+            libm::log((1. - gap) / gap)
+        } else {
+            log_abs_expm1(k * (1. - gap)) - log_abs_expm1(-k * gap)
+        }
+    };
+    let (mut low, mut high) = (-1024., 1024.);
+    if observed <= log_ratio(low) || observed >= log_ratio(high) {
+        return None;
+    }
+    for _ in 0..72 {
+        let k = (low + high) * 0.5;
+        if log_ratio(k) < observed {
+            low = k;
+        } else {
+            high = k;
+        }
+    }
+    let k = (low + high) * 0.5;
+    let intercept = u[0] - (u[1] - u[0]) / libm::expm1(k * gap);
+    let p = [
+        -libm::log((u[0] - intercept) / intercept),
+        -k,
+        1. / intercept,
+    ];
+    p.iter().all(|v| v.is_finite()).then_some(p)
+}
+
 pub(super) fn logistic(x: &[f64], y: &[f64]) -> Result<Fitted> {
     let Scaled {
         t,
@@ -240,8 +292,9 @@ pub(super) fn logistic(x: &[f64], y: &[f64]) -> Result<Fitted> {
     } = standardized(x, y)?;
     let sign = if mean(&y) >= 0. { 1. } else { -1. };
     let peak = y.iter().map(|obs| sign * obs).fold(0., f64::max);
-    let mut best = None;
-    let mut best_loss = f64::INFINITY;
+    let initial = reciprocal_seed(&t, &y).and_then(|p| optimize(p, &t, &y));
+    let mut best = initial.map(|(p, _)| p);
+    let mut best_loss = initial.map_or(f64::INFINITY, |(_, loss)| loss);
     for factor in [1.01, 1.25, 2., 5., 20.] {
         let c = sign * peak * factor;
         let logits: Vec<_> = y
