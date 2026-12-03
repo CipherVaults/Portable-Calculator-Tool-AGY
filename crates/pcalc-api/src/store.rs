@@ -29,8 +29,9 @@ pub const MAX_HEADLINE_BYTES: usize = 480;
 /// Maximum length of a stored expression or result string in a history entry.
 pub const MAX_ENTRY_TEXT_BYTES: usize = 4096;
 
-/// Persisted v1 history field used in existing profiles and CSV exports.
-pub const HISTORY_SNAPSHOT_FIELD: &str = include_str!("../schema/history-v1-snapshot-field.txt");
+/// Canonical wire property for newly serialized history.
+pub const HISTORY_SNAPSHOT_FIELD: &str = "instrumentState";
+const LEGACY_SNAPSHOT_FIELD: &str = include_str!("../schema/history-v1-snapshot-field.txt");
 /// Leave room for the surrounding envelope in a 64 KiB entry request.
 pub const MAX_SNAPSHOT_BYTES: usize = 48 * 1024;
 
@@ -155,10 +156,10 @@ pub struct HistoryEntry {
     pub instrument_state: Option<InstrumentState>,
 }
 
-// The historical JSON key also identifies the snapshot column in v1 CSV files.
-// Claim only this key, leaving deny_unknown_fields and duplicate detection intact.
+// Accept the frozen v1 property on input. Both names describe one field, so
+// claiming either twice is invalid even when the value is null.
 mod snapshot_wire {
-    use super::{InstrumentState, HISTORY_SNAPSHOT_FIELD};
+    use super::{InstrumentState, HISTORY_SNAPSHOT_FIELD, LEGACY_SNAPSHOT_FIELD};
     use serde::de::{Error, IgnoredAny, MapAccess, Visitor};
     use serde::ser::SerializeMap;
     use serde::{Deserializer, Serializer};
@@ -198,7 +199,7 @@ mod snapshot_wire {
     ) -> Result<Option<InstrumentState>, D::Error> {
         deserializer.deserialize_struct(
             "HistorySnapshot",
-            &[HISTORY_SNAPSHOT_FIELD],
+            &[HISTORY_SNAPSHOT_FIELD, LEGACY_SNAPSHOT_FIELD],
             SnapshotVisitor,
         )
     }
@@ -575,11 +576,10 @@ fn detect_newer_schema(doc: Doc, req: &str) -> Option<u64> {
         (doc == Doc::History)
             .then(|| {
                 obj.get("entries")?.as_array()?.iter().find_map(|entry| {
-                    entry
-                        .get(HISTORY_SNAPSHOT_FIELD)?
-                        .get("version")?
-                        .as_u64()
-                        .filter(|&v| v > 1)
+                    [HISTORY_SNAPSHOT_FIELD, LEGACY_SNAPSHOT_FIELD]
+                        .into_iter()
+                        .filter_map(|key| entry.get(key)?.get("version")?.as_u64())
+                        .find(|&version| version > 1)
                 })
             })
             .flatten()
@@ -979,8 +979,12 @@ mod tests {
     fn snapshot_codec_rejects_duplicate_and_unknown_fields() {
         let base = r#""id":"r","tool":"standard","calculator":"standard","expression":"1","result":"1","timestampMs":0"#;
         let snapshot = format!(r#""{HISTORY_SNAPSHOT_FIELD}":null"#);
+        let legacy = format!(r#""{LEGACY_SNAPSHOT_FIELD}":null"#);
         for suffix in [
             format!("{snapshot},{snapshot}"),
+            format!("{legacy},{legacy}"),
+            format!("{snapshot},{legacy}"),
+            format!("{legacy},{snapshot}"),
             String::from(r#""typo":null"#),
         ] {
             let row = format!("{{{base},{suffix}}}");
@@ -993,6 +997,27 @@ mod tests {
             .unwrap()
             .get(HISTORY_SNAPSHOT_FIELD)
             .is_none());
+    }
+
+    #[test]
+    fn historical_instrument_snapshot_round_trips_under_the_current_name() {
+        let snapshot = serde_json::json!({"version":1,"mode":"matrix","settings":{"angleUnit":"rad","numberFormat":"NORM","complexMode":"real","resultFormat":"auto"},"inputs":{"a11":"1/3"},"result":"3","steps":["1/(1/3)"]});
+        let mut row = serde_json::json!({"id":"old","tool":"scientific","calculator":"scientific","expression":"1/(1/3)","result":"3","timestampMs":1,(LEGACY_SNAPSHOT_FIELD):snapshot});
+        let normal: Value =
+            serde_json::from_str(&call("history.validate_entry", &row.to_string())).unwrap();
+        assert_eq!(normal["result"][HISTORY_SNAPSHOT_FIELD], snapshot);
+        assert!(normal["result"].get(LEGACY_SNAPSHOT_FIELD).is_none());
+        let doc = |row: &Value| serde_json::json!({"schemaVersion":1,"entries":[row]}).to_string();
+        assert!(
+            matches!(check(Doc::History, doc(&row).as_bytes()), Checked::Ok(canonical) if canonical.contains(HISTORY_SNAPSHOT_FIELD) && !canonical.contains(LEGACY_SNAPSHOT_FIELD))
+        );
+        row[LEGACY_SNAPSHOT_FIELD]["result"] = Value::from("x".repeat(MAX_SNAPSHOT_BYTES));
+        assert!(matches!(
+            check(Doc::History, doc(&row).as_bytes()),
+            Checked::Corrupt { .. }
+        ));
+        row[LEGACY_SNAPSHOT_FIELD] = serde_json::json!({"version":2});
+        assert_eq!(check(Doc::History, doc(&row).as_bytes()), Checked::Newer(2));
     }
 
     #[test]

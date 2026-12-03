@@ -12,6 +12,7 @@ mod exact;
 
 use calc_num::{AngleUnit, Dec, NumError};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 use crate::memory::MemoryBank;
 use crate::{CalcError, CalcSpan, StepKind, TraceStep};
@@ -31,7 +32,12 @@ const MAX_STEPS: usize = 64;
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum TokenKind {
     Number(String),
+    Bound(Dec),
     Ident(String),
+    Relation(String),
+    Conversion(String, String),
+    FractionBar,
+    DecimalExponent,
     Plus,
     Minus,
     Star,
@@ -54,7 +60,7 @@ struct Token {
     span: CalcSpan,
 }
 
-fn tokenize(input: &str) -> Result<Vec<Token>, CalcError> {
+fn tokenize(input: &str, bindings: &BTreeMap<String, Dec>) -> Result<Vec<Token>, CalcError> {
     if input.len() > MAX_EXPR_BYTES {
         return Err(CalcError::new(
             "expression_too_long",
@@ -154,13 +160,65 @@ fn tokenize(input: &str) -> Result<Vec<Token>, CalcError> {
                 i += 1;
             }
             let raw = input.get(start..i).unwrap_or("");
+            if let Some(value) = bindings.get(raw) {
+                tokens.push(Token {
+                    kind: TokenKind::Bound(*value),
+                    span: CalcSpan { start, end: i },
+                });
+                continue;
+            }
             tokens.push(Token {
-                kind: TokenKind::Ident(raw.to_ascii_lowercase()),
+                kind: TokenKind::Ident(match raw {
+                    "and" | "or" | "xor" | "xnor" => format!("bit{raw}"),
+                    _ => raw.to_ascii_lowercase(),
+                }),
                 span: CalcSpan { start, end: i },
             });
             continue;
         }
 
+        if ch == '[' {
+            if let Some((from, tail)) = rest[1..].split_once(']') {
+                let tail = tail.trim_start();
+                if let Some(pair) = tail
+                    .strip_prefix('→')
+                    .or_else(|| tail.strip_prefix("->"))
+                    .or_else(|| tail.strip_prefix('▶'))
+                {
+                    if let Some((to, end)) = pair
+                        .trim_start()
+                        .strip_prefix('[')
+                        .and_then(|s| s.split_once(']'))
+                    {
+                        let length = rest.len() - end.len();
+                        tokens.push(Token {
+                            kind: TokenKind::Conversion(from.into(), to.into()),
+                            span: CalcSpan {
+                                start: i,
+                                end: i + length,
+                            },
+                        });
+                        i += length;
+                        continue;
+                    }
+                }
+            }
+        }
+        if matches!(ch, '<' | '>' | '=' | '≤' | '≥' | '≠') || rest.starts_with("!=") {
+            let op = ["<=", ">=", "<>", "!="]
+                .into_iter()
+                .find(|op| rest.starts_with(op))
+                .unwrap_or(&rest[..ch_len]);
+            tokens.push(Token {
+                kind: TokenKind::Relation(op.into()),
+                span: CalcSpan {
+                    start: i,
+                    end: i + op.len(),
+                },
+            });
+            i += op.len();
+            continue;
+        }
         let span = CalcSpan {
             start: i,
             end: i + ch_len,
@@ -171,6 +229,8 @@ fn tokenize(input: &str) -> Result<Vec<Token>, CalcError> {
             '*' | '×' | '·' => TokenKind::Star,
             '/' | '÷' => TokenKind::Slash,
             '^' => TokenKind::Caret,
+            '⁄' => TokenKind::FractionBar,
+            'ᴇ' => TokenKind::DecimalExponent,
             '!' => TokenKind::Bang,
             '%' => TokenKind::Percent,
             '√' => TokenKind::Sqrt,
@@ -197,12 +257,30 @@ fn tokenize(input: &str) -> Result<Vec<Token>, CalcError> {
 }
 
 fn is_infix_ident(name: &str) -> bool {
-    matches!(name, "mod" | "npr" | "ncr")
+    matches!(
+        name,
+        "mod"
+            | "rmdr"
+            | "intdiv"
+            | "npr"
+            | "ncr"
+            | "and"
+            | "or"
+            | "xor"
+            | "bitand"
+            | "bitor"
+            | "bitxor"
+            | "bitxnor"
+    )
 }
 
 fn can_start_implicit_factor(tok: &Token) -> bool {
     match &tok.kind {
-        TokenKind::Number(_) | TokenKind::LParen | TokenKind::Sqrt | TokenKind::Cbrt => true,
+        TokenKind::Number(_)
+        | TokenKind::Bound(_)
+        | TokenKind::LParen
+        | TokenKind::Sqrt
+        | TokenKind::Cbrt => true,
         TokenKind::Ident(name) => !is_infix_ident(name),
         _ => false,
     }
@@ -245,314 +323,131 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn parse_add_sub(&mut self, depth: usize) -> Result<(Dec, CalcSpan), CalcError> {
-        let (mut acc, mut acc_span) = self.parse_mul_div(depth)?;
-        while let Some(tok) = self.peek() {
-            match tok.kind {
-                TokenKind::Plus => {
-                    self.pos += 1;
-                    let (rhs, rspan) = self.parse_mul_div(depth)?;
-                    let span = CalcSpan {
-                        start: acc_span.start,
-                        end: rspan.end,
-                    };
-                    let res = acc.add(rhs).map_err(|e| {
-                        CalcError::from_num(e, Some("expression".to_string()), Some(span))
-                    })?;
-                    self.push_step(
-                        StepKind::Step,
-                        format!(
-                            "{} + {} = {}",
-                            acc.to_canonical_string(),
-                            rhs.to_canonical_string(),
-                            res.to_canonical_string()
-                        ),
-                    );
-                    acc = res;
-                    acc_span = span;
-                }
-                TokenKind::Minus => {
-                    self.pos += 1;
-                    let (rhs, rspan) = self.parse_mul_div(depth)?;
-                    let span = CalcSpan {
-                        start: acc_span.start,
-                        end: rspan.end,
-                    };
-                    let res = acc.sub(rhs).map_err(|e| {
-                        CalcError::from_num(e, Some("expression".to_string()), Some(span))
-                    })?;
-                    self.push_step(
-                        StepKind::Step,
-                        format!(
-                            "{} − {} = {}",
-                            acc.to_canonical_string(),
-                            rhs.to_canonical_string(),
-                            res.to_canonical_string()
-                        ),
-                    );
-                    acc = res;
-                    acc_span = span;
-                }
-                _ => break,
-            }
-        }
-        Ok((acc, acc_span))
-    }
-
-    fn parse_mul_div(&mut self, depth: usize) -> Result<(Dec, CalcSpan), CalcError> {
-        let (mut acc, mut acc_span) = self.parse_unary(depth)?;
-        while let Some(tok) = self.peek() {
-            match &tok.kind {
-                TokenKind::Star => {
-                    self.pos += 1;
-                    let (rhs, rspan) = self.parse_unary(depth)?;
-                    let span = CalcSpan {
-                        start: acc_span.start,
-                        end: rspan.end,
-                    };
-                    let res = acc.mul(rhs).map_err(|e| {
-                        CalcError::from_num(e, Some("expression".to_string()), Some(span))
-                    })?;
-                    self.push_step(
-                        StepKind::Step,
-                        format!(
-                            "{} × {} = {}",
-                            acc.to_canonical_string(),
-                            rhs.to_canonical_string(),
-                            res.to_canonical_string()
-                        ),
-                    );
-                    acc = res;
-                    acc_span = span;
-                }
-                TokenKind::Slash => {
-                    self.pos += 1;
-                    let (rhs, rspan) = self.parse_unary(depth)?;
-                    let span = CalcSpan {
-                        start: acc_span.start,
-                        end: rspan.end,
-                    };
-                    let res = acc.div(rhs).map_err(|e| {
-                        CalcError::from_num(e, Some("expression".to_string()), Some(span))
-                    })?;
-                    self.push_step(
-                        StepKind::Step,
-                        format!(
-                            "{} ÷ {} = {}",
-                            acc.to_canonical_string(),
-                            rhs.to_canonical_string(),
-                            res.to_canonical_string()
-                        ),
-                    );
-                    acc = res;
-                    acc_span = span;
-                }
-                TokenKind::Ident(name) if name == "mod" => {
-                    self.pos += 1;
-                    let (rhs, rspan) = self.parse_unary(depth)?;
-                    let span = CalcSpan {
-                        start: acc_span.start,
-                        end: rspan.end,
-                    };
-                    let res = acc.rem(rhs).map_err(|e| {
-                        CalcError::from_num(e, Some("expression".to_string()), Some(span))
-                    })?;
-                    self.push_step(
-                        StepKind::Step,
-                        format!(
-                            "{} mod {} = {}",
-                            acc.to_canonical_string(),
-                            rhs.to_canonical_string(),
-                            res.to_canonical_string()
-                        ),
-                    );
-                    acc = res;
-                    acc_span = span;
-                }
-                TokenKind::Ident(name) if name == "npr" => {
-                    self.pos += 1;
-                    let (rhs, rspan) = self.parse_unary(depth)?;
-                    let span = CalcSpan {
-                        start: acc_span.start,
-                        end: rspan.end,
-                    };
-                    let res = Dec::npr(acc, rhs).map_err(|e| {
-                        CalcError::from_num(e, Some("expression".to_string()), Some(span))
-                    })?;
-                    self.push_step(
-                        StepKind::Step,
-                        format!(
-                            "nPr({}, {}) = {}",
-                            acc.to_canonical_string(),
-                            rhs.to_canonical_string(),
-                            res.to_canonical_string()
-                        ),
-                    );
-                    acc = res;
-                    acc_span = span;
-                }
-                TokenKind::Ident(name) if name == "ncr" => {
-                    self.pos += 1;
-                    let (rhs, rspan) = self.parse_unary(depth)?;
-                    let span = CalcSpan {
-                        start: acc_span.start,
-                        end: rspan.end,
-                    };
-                    let res = Dec::ncr(acc, rhs).map_err(|e| {
-                        CalcError::from_num(e, Some("expression".to_string()), Some(span))
-                    })?;
-                    self.push_step(
-                        StepKind::Step,
-                        format!(
-                            "nCr({}, {}) = {}",
-                            acc.to_canonical_string(),
-                            rhs.to_canonical_string(),
-                            res.to_canonical_string()
-                        ),
-                    );
-                    acc = res;
-                    acc_span = span;
-                }
-                _ if can_start_implicit_factor(tok) => {
-                    // Implicit multiplication: `2pi`, `3(4+5)`, `2sin(30)`, `(1+2)(3+4)`
-                    let (rhs, rspan) = self.parse_unary(depth)?;
-                    let span = CalcSpan {
-                        start: acc_span.start,
-                        end: rspan.end,
-                    };
-                    let res = acc.mul(rhs).map_err(|e| {
-                        CalcError::from_num(e, Some("expression".to_string()), Some(span))
-                    })?;
-                    self.push_step(
-                        StepKind::Step,
-                        format!(
-                            "{} × {} = {}",
-                            acc.to_canonical_string(),
-                            rhs.to_canonical_string(),
-                            res.to_canonical_string()
-                        ),
-                    );
-                    acc = res;
-                    acc_span = span;
-                }
-                _ => break,
-            }
-        }
-        Ok((acc, acc_span))
-    }
-
-    fn parse_unary(&mut self, depth: usize) -> Result<(Dec, CalcSpan), CalcError> {
-        let Some(tok) = self.peek() else {
-            return Err(CalcError::new(
+    fn expression(&mut self, minimum: u8, depth: usize) -> Result<(Dec, CalcSpan), CalcError> {
+        let token = self.peek().ok_or_else(|| {
+            CalcError::new(
                 "syntax_error",
-                Some("expression".to_string()),
-                "Unexpected end of expression.",
+                Some("expression".into()),
+                "Expected an operand.",
                 None,
-            ));
+            )
+        })?;
+        self.check_depth(depth, token.span)?;
+        let (mut left, mut span) = match &token.kind {
+            TokenKind::Minus | TokenKind::Plus | TokenKind::Sqrt | TokenKind::Cbrt => {
+                let op = token.kind.clone();
+                let start = token.span.start;
+                self.pos += 1;
+                let (value, rhs) = self.expression(9, depth + 1)?;
+                let span = CalcSpan {
+                    start,
+                    end: rhs.end,
+                };
+                let result = match op {
+                    TokenKind::Minus => Ok(value.neg()),
+                    TokenKind::Sqrt => value.sqrt(),
+                    TokenKind::Cbrt => value.cbrt(),
+                    _ => Ok(value),
+                }
+                .map_err(|e| CalcError::from_num(e, Some("expression".into()), Some(span)))?;
+                (result, span)
+            }
+            _ => self.parse_postfix(depth)?,
         };
-        match tok.kind {
-            TokenKind::Plus => {
-                let start = tok.span.start;
-                self.check_depth(depth + 1, tok.span)?;
+        while let Some(next) = self.peek() {
+            if let TokenKind::Conversion(from, to) = &next.kind {
+                if minimum > 6 {
+                    break;
+                }
+                span.end = next.span.end;
+                left = units_core::convert_symbols(left, from, to)
+                    .map_err(|e| CalcError::new(e.code, e.field, e.message, Some(span)))?;
                 self.pos += 1;
-                let (v, rspan) = self.parse_unary(depth + 1)?;
-                Ok((
-                    v,
-                    CalcSpan {
-                        start,
-                        end: rspan.end,
-                    },
-                ))
+                continue;
             }
-            TokenKind::Minus => {
-                let start = tok.span.start;
-                self.check_depth(depth + 1, tok.span)?;
+            let (priority, op, implied) = match &next.kind {
+                TokenKind::Plus => (4, "+", false),
+                TokenKind::Minus => (4, "−", false),
+                TokenKind::Star => (5, "×", false),
+                TokenKind::Slash => (5, "÷", false),
+                TokenKind::Caret => (12, "^", false),
+                TokenKind::DecimalExponent => (13, "ᴇ", false),
+                TokenKind::FractionBar => (11, "÷", false),
+                TokenKind::Relation(op) => (3, op.as_str(), false),
+                TokenKind::Ident(name) if is_infix_ident(name) => {
+                    let priority = match name.as_str() {
+                        "npr" | "ncr" => 7,
+                        "and" | "bitand" => 2,
+                        "or" | "xor" | "bitor" | "bitxor" | "bitxnor" => 1,
+                        _ => 5,
+                    };
+                    (priority, name.as_str(), false)
+                }
+                _ if can_start_implicit_factor(next) => {
+                    let tight = matches!(next.kind, TokenKind::Bound(_))
+                        || matches!(&next.kind, TokenKind::Ident(name) if matches!(name.as_str(),"pi"|"ans"|"e"));
+                    (if tight { 10 } else { 8 }, "×", true)
+                }
+                _ => break,
+            };
+            if priority < minimum {
+                break;
+            }
+            if !implied {
                 self.pos += 1;
-                let (v, rspan) = self.parse_unary(depth + 1)?;
-                Ok((
-                    v.neg(),
-                    CalcSpan {
-                        start,
-                        end: rspan.end,
-                    },
-                ))
             }
-            TokenKind::Sqrt => {
-                let start = tok.span.start;
-                self.check_depth(depth + 1, tok.span)?;
-                self.pos += 1;
-                let (v, rspan) = self.parse_unary(depth + 1)?;
-                let span = CalcSpan {
-                    start,
-                    end: rspan.end,
-                };
-                let res = v.sqrt().map_err(|e| {
-                    CalcError::from_num(e, Some("expression".to_string()), Some(span))
-                })?;
-                self.push_step(
-                    StepKind::Step,
-                    format!(
-                        "√({}) = {}",
-                        v.to_canonical_string(),
-                        res.to_canonical_string()
-                    ),
-                );
-                Ok((res, span))
+            let (rhs, right_span) =
+                self.expression(if op == "^" { priority } else { priority + 1 }, depth + 1)?;
+            span.end = right_span.end;
+            let truth = |yes| Dec::from_i64(i64::from(yes));
+            let result = match op {
+                "+" => left.add(rhs),
+                "−" => left.sub(rhs),
+                "×" => left.mul(rhs),
+                "÷" => left.div(rhs),
+                "^" => left.pow(rhs),
+                "ᴇ" if rhs.is_integer() => Dec::TEN.pow(rhs).and_then(|scale| left.mul(scale)),
+                "ᴇ" => Err(NumError::Domain(
+                    "Scientific notation requires an integer exponent.".into(),
+                )),
+                "ncr" => Dec::ncr(left, rhs),
+                "npr" => Dec::npr(left, rhs),
+                "intdiv" => left.div(rhs).map(Dec::trunc),
+                "mod" | "rmdr" => left.rem(rhs),
+                "=" => Ok(truth(left == rhs)),
+                "≤" | "<=" => Ok(truth(left <= rhs)),
+                "≥" | ">=" => Ok(truth(left >= rhs)),
+                "<" => Ok(truth(left < rhs)),
+                ">" => Ok(truth(left > rhs)),
+                "<>" | "≠" | "!=" => Ok(truth(left != rhs)),
+                "and" => Ok(truth(!left.is_zero() && !rhs.is_zero())),
+                "or" => Ok(truth(!left.is_zero() || !rhs.is_zero())),
+                "xor" => Ok(truth(left.is_zero() != rhs.is_zero())),
+                _ => match (left.to_i64_exact(), rhs.to_i64_exact()) {
+                    (Some(a), Some(b)) => Ok(Dec::from_i64(match op {
+                        "bitand" => a & b,
+                        "bitor" => a | b,
+                        "bitxor" => a ^ b,
+                        _ => !(a ^ b),
+                    })),
+                    _ => Err(NumError::Domain(
+                        "Bitwise operands must be signed 64-bit integers.".into(),
+                    )),
+                },
             }
-            TokenKind::Cbrt => {
-                let start = tok.span.start;
-                self.check_depth(depth + 1, tok.span)?;
-                self.pos += 1;
-                let (v, rspan) = self.parse_unary(depth + 1)?;
-                let span = CalcSpan {
-                    start,
-                    end: rspan.end,
-                };
-                let res = v.cbrt().map_err(|e| {
-                    CalcError::from_num(e, Some("expression".to_string()), Some(span))
-                })?;
-                self.push_step(
-                    StepKind::Step,
-                    format!(
-                        "∛({}) = {}",
-                        v.to_canonical_string(),
-                        res.to_canonical_string()
-                    ),
-                );
-                Ok((res, span))
-            }
-            _ => self.parse_power(depth),
+            .map_err(|e| CalcError::from_num(e, Some("expression".into()), Some(span)))?;
+            self.push_step(
+                StepKind::Step,
+                format!(
+                    "{} {op} {} = {}",
+                    left.to_canonical_string(),
+                    rhs.to_canonical_string(),
+                    result.to_canonical_string()
+                ),
+            );
+            left = result;
         }
-    }
-
-    fn parse_power(&mut self, depth: usize) -> Result<(Dec, CalcSpan), CalcError> {
-        let (base, bspan) = self.parse_postfix(depth)?;
-        if let Some(tok) = self.peek() {
-            if tok.kind == TokenKind::Caret {
-                self.check_depth(depth + 1, tok.span)?;
-                self.pos += 1;
-                // Right-associative: `2^3^2 = 2^(3^2)` and `2^-3 = 2^(-3)`
-                let (exp, espan) = self.parse_unary(depth + 1)?;
-                let span = CalcSpan {
-                    start: bspan.start,
-                    end: espan.end,
-                };
-                let res = base.pow(exp).map_err(|e| {
-                    CalcError::from_num(e, Some("expression".to_string()), Some(span))
-                })?;
-                self.push_step(
-                    StepKind::Step,
-                    format!(
-                        "{}^{} = {}",
-                        base.to_canonical_string(),
-                        exp.to_canonical_string(),
-                        res.to_canonical_string()
-                    ),
-                );
-                return Ok((res, span));
-            }
-        }
-        Ok((base, bspan))
+        Ok((left, span))
     }
 
     fn parse_postfix(&mut self, depth: usize) -> Result<(Dec, CalcSpan), CalcError> {
@@ -656,6 +551,7 @@ impl<'a> Parser<'a> {
         };
 
         match &tok.kind {
+            TokenKind::Bound(value) => Ok((*value, tok.span)),
             TokenKind::Number(raw) => {
                 let val = Dec::parse(raw).map_err(|e| {
                     CalcError::from_num(e, Some("expression".to_string()), Some(tok.span))
@@ -665,7 +561,7 @@ impl<'a> Parser<'a> {
             TokenKind::LParen => {
                 let start = tok.span.start;
                 self.check_depth(depth + 1, tok.span)?;
-                let (v, _) = self.parse_add_sub(depth + 1)?;
+                let (v, _) = self.expression(0, depth + 1)?;
                 match self.next_token() {
                     Some(close) if close.kind == TokenKind::RParen => Ok((
                         v,
@@ -732,7 +628,7 @@ impl<'a> Parser<'a> {
                         ));
                     }
                 }
-                let (first, _) = self.parse_add_sub(depth + 1)?;
+                let (first, _) = self.expression(0, depth + 1)?;
                 args.push(first);
                 while let Some(next) = self.peek() {
                     if next.kind == TokenKind::Comma {
@@ -745,7 +641,7 @@ impl<'a> Parser<'a> {
                                 Some(next.span),
                             ));
                         }
-                        let (arg, _) = self.parse_add_sub(depth + 1)?;
+                        let (arg, _) = self.expression(0, depth + 1)?;
                         args.push(arg);
                     } else {
                         break;
@@ -1333,6 +1229,15 @@ pub fn scientific_eval(
     angle_unit: AngleUnit,
     ans: Option<&str>,
 ) -> Result<SciEvalResult, CalcError> {
+    scientific_eval_bound(expression, angle_unit, ans, &BTreeMap::new())
+}
+
+pub(crate) fn scientific_eval_bound(
+    expression: &str,
+    angle_unit: AngleUnit,
+    ans: Option<&str>,
+    bindings: &BTreeMap<String, Dec>,
+) -> Result<SciEvalResult, CalcError> {
     let trimmed = expression.trim();
     if trimmed.is_empty() {
         return Err(CalcError::new(
@@ -1349,7 +1254,7 @@ pub fn scientific_eval(
         _ => Dec::ZERO,
     };
 
-    let tokens = tokenize(trimmed)?;
+    let tokens = tokenize(trimmed, bindings)?;
     if tokens.is_empty() {
         return Err(CalcError::new(
             "empty_expression",
@@ -1369,7 +1274,7 @@ pub fn scientific_eval(
             text: trimmed.to_string(),
         }],
     };
-    let (val, _) = parser.parse_add_sub(0)?;
+    let (val, _) = parser.expression(0, 0)?;
     if let Some(extra) = parser.peek() {
         return Err(CalcError::new(
             "syntax_error",

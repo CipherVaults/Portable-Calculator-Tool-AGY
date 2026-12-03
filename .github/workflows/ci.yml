@@ -49,6 +49,9 @@ jobs:
       - name: Check Rust formatting
         run: cargo fmt --all -- --check
 
+      - name: Install locked build tools
+        run: npm ci --ignore-scripts --prefix scripts
+
       - name: Build engine.wasm twice and verify byte-identical determinism
         run: node scripts/build-wasm.mjs --check-twice
 
@@ -129,6 +132,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
+
+      - name: Install locked build tools
+        run: npm ci --ignore-scripts --prefix scripts
 
       - name: Build engine.wasm and verify determinism (Windows)
         run: node scripts/build-wasm.mjs --check-twice

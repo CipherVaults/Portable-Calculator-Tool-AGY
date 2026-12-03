@@ -16,6 +16,7 @@ pub mod recurrence;
 pub mod scientific;
 pub mod sheet;
 pub mod standard;
+pub mod worksheet;
 
 use calc_num::NumError;
 use serde::{Deserialize, Serialize};

@@ -25,7 +25,7 @@ impl Window {
             Err(domain("The graph window must have finite positive spans."))
         }
     }
-    fn request(
+    pub(crate) fn request(
         self,
         functions: Vec<FunctionSpec>,
         angle_unit: AngleUnit,

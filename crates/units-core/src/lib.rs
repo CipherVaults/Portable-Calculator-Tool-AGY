@@ -1297,6 +1297,20 @@ fn convert_temp(x: Dec, from: TempScale, to: TempScale) -> Result<(Dec, String),
     Ok((out, eq))
 }
 
+/// Apply a worksheet conversion using units from the same catalog category.
+pub fn convert_symbols(value: Dec, from: &str, to: &str) -> Result<Dec, UnitError> {
+    for cat in CATEGORIES {
+        if let (Some(a), Some(b)) = (find_unit(cat, from), find_unit(cat, to)) {
+            return convert_pair_value(value, a, b);
+        }
+    }
+    Err(UnitError::new(
+        "incompatible_units",
+        None,
+        "Use two units from the same category.",
+    ))
+}
+
 fn convert_pair_value(x: Dec, from_unit: &UnitDef, to_unit: &UnitDef) -> Result<Dec, UnitError> {
     if from_unit.id == to_unit.id {
         return Ok(x);

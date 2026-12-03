@@ -21,8 +21,7 @@ const ENGINE_MANIFEST = join(ENGINE_DIR, "engine.manifest.json");
 const MAX_WASM_BYTES = 1_500_000;
 const MAX_MEMORY_BYTES = 67_108_864; // 64 MiB (1024 pages)
 
-const wasmIn = (targetDir) =>
-  join(targetDir, "wasm32-unknown-unknown", "wasm", "pcalc_wasm.wasm");
+const wasmIn = (targetDir) => join(targetDir, "wasm32-unknown-unknown", "wasm", "pcalc_wasm.wasm");
 
 function findLocalPathLeak(bytes) {
   const candidates = new Set();
@@ -42,13 +41,7 @@ function findLocalPathLeak(bytes) {
 
 function inspectMemoryMaxPages(bytes) {
   // Parse WASM section 5 (Memory section) to confirm maximum memory limit = 1024 pages (64 MiB).
-  if (
-    bytes.length < 8 ||
-    bytes[0] !== 0x00 ||
-    bytes[1] !== 0x61 ||
-    bytes[2] !== 0x73 ||
-    bytes[3] !== 0x6d
-  ) {
+  if (bytes.length < 8 || bytes[0] !== 0x00 || bytes[1] !== 0x61 || bytes[2] !== 0x73 || bytes[3] !== 0x6d) {
     throw new Error("Invalid WASM magic header");
   }
   let pos = 8;
@@ -84,9 +77,7 @@ function inspectMemoryMaxPages(bytes) {
 
 async function verifyWasmModule(bytes) {
   if (bytes.length > MAX_WASM_BYTES) {
-    throw new Error(
-      `WASM size ${bytes.length} bytes exceeds budget ${MAX_WASM_BYTES} bytes`
-    );
+    throw new Error(`WASM size ${bytes.length} bytes exceeds budget ${MAX_WASM_BYTES} bytes`);
   }
   const leak = findLocalPathLeak(bytes);
   if (leak) {
@@ -95,7 +86,7 @@ async function verifyWasmModule(bytes) {
   const maxPages = inspectMemoryMaxPages(bytes);
   if (maxPages * 65536 !== MAX_MEMORY_BYTES) {
     throw new Error(
-      `Expected WASM max memory ${MAX_MEMORY_BYTES} B (1024 pages), found ${maxPages * 65536} B (${maxPages} pages)`
+      `Expected WASM max memory ${MAX_MEMORY_BYTES} B (1024 pages), found ${maxPages * 65536} B (${maxPages} pages)`,
     );
   }
   const mod = await WebAssembly.compile(bytes);
@@ -105,7 +96,7 @@ async function verifyWasmModule(bytes) {
   const expected = ["memory", "pc_abi", "pc_call", "pc_in", "pc_out"];
   if (JSON.stringify(exports) !== JSON.stringify(expected)) {
     throw new Error(
-      `Unexpected WASM exports: ${JSON.stringify(exports)} (expected ${JSON.stringify(expected)})`
+      `Unexpected WASM exports: ${JSON.stringify(exports)} (expected ${JSON.stringify(expected)})`,
     );
   }
   const inst = await WebAssembly.instantiate(mod, {});
@@ -124,6 +115,10 @@ function buildOnce(targetDir) {
     `link-arg=--max-memory=${MAX_MEMORY_BYTES}`,
     "-C",
     "link-arg=--compress-relocations",
+    "-C",
+    "passes=iroutliner",
+    "-C",
+    "llvm-args=-enable-merge-functions",
   ];
   const env = {
     ...process.env,
@@ -147,7 +142,29 @@ function buildOnce(targetDir) {
   if (r.error) throw r.error;
   if (r.status !== 0) process.exit(r.status ?? 1);
 
-  const wasmPath = wasmIn(targetDir);
+  const wasmPath = join(targetDir, "pcalc-optimized.wasm");
+  // Keep the offline catalogues and decimal engine inside the original ABI size budget.
+  const optimizer = join(ROOT, "scripts", "node_modules", "binaryen", "bin", "wasm-opt");
+  const opt = spawnSync(
+    process.execPath,
+    [
+      optimizer,
+      wasmIn(targetDir),
+      "--all-features",
+      "--disable-custom-descriptors",
+      "--closed-world",
+      "--low-memory-unused",
+      "--gufa",
+      "-Oz",
+      "--converge",
+      "-o",
+      wasmPath,
+    ],
+    { cwd: ROOT, stdio: "inherit" },
+  );
+  if (opt.error) throw opt.error;
+  if (opt.status !== 0)
+    throw Error("WASM optimization failed. Install build dependencies with npm ci --prefix scripts.");
   const bytes = readFileSync(wasmPath);
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   return { wasmPath, bytes, sha256, size: bytes.length };
@@ -155,22 +172,18 @@ function buildOnce(targetDir) {
 
 async function main() {
   const twice = process.argv.includes("--check-twice");
-  rmSync(ENGINE_WASM, { force: true });
-  rmSync(ENGINE_MANIFEST, { force: true });
 
   const first = buildOnce(TARGET);
   const meta = await verifyWasmModule(first.bytes);
   console.log(
-    `build-wasm: built ${first.size} bytes (budget ${MAX_WASM_BYTES}), maxMemory=${meta.maxPages * 65536} B, abi=${meta.abi}, sha256=${first.sha256}`
+    `build-wasm: built ${first.size} bytes (budget ${MAX_WASM_BYTES}), maxMemory=${meta.maxPages * 65536} B, abi=${meta.abi}, sha256=${first.sha256}`,
   );
 
   if (twice) {
     rmSync(REPRO_TARGET, { recursive: true, force: true });
     const second = buildOnce(REPRO_TARGET);
     if (second.sha256 !== first.sha256) {
-      console.error(
-        `build-wasm FAIL: non-deterministic build (${first.sha256} vs ${second.sha256})`
-      );
+      console.error(`build-wasm FAIL: non-deterministic build (${first.sha256} vs ${second.sha256})`);
       process.exit(1);
     }
     rmSync(REPRO_TARGET, { recursive: true, force: true });
@@ -179,9 +192,7 @@ async function main() {
 
   mkdirSync(ENGINE_DIR, { recursive: true });
   copyFileSync(first.wasmPath, ENGINE_WASM);
-  const copiedSha = createHash("sha256")
-    .update(readFileSync(ENGINE_WASM))
-    .digest("hex");
+  const copiedSha = createHash("sha256").update(readFileSync(ENGINE_WASM)).digest("hex");
   if (copiedSha !== first.sha256) {
     throw new Error("Copied engine.wasm SHA-256 mismatch");
   }

@@ -7,6 +7,8 @@
 #![forbid(unsafe_code)]
 
 pub mod calc;
+mod database;
+mod financial;
 pub mod graph;
 pub mod percent;
 pub mod prog;
@@ -81,7 +83,11 @@ pub enum Op {
     CalcMatrix,
     CalcVector,
     CalcStats,
+    DatabaseLookup,
     CalcSheet,
+    CalcWorksheet,
+    CalcProbSim,
+    GraphExplore,
     CalcRecurrence,
     CalcInequality,
     CalcScientificFormat,
@@ -101,6 +107,7 @@ pub enum Op {
     GraphDynamicFrame,
     GraphConicAnalyze,
     GraphProjectedTable,
+    FinancialCalculate,
     // Incremental & document store validators (6 ops)
     HistoryValidateEntry,
     HistoryValidateDoc,
@@ -114,7 +121,7 @@ pub enum Op {
 
 impl Op {
     /// Complete closed list of operations.
-    pub const ALL: [Op; 53] = [
+    pub const ALL: [Op; 58] = [
         Op::DateDaysBetween,
         Op::DateAddSubtract,
         Op::DateBusinessDays,
@@ -144,7 +151,11 @@ impl Op {
         Op::CalcMatrix,
         Op::CalcVector,
         Op::CalcStats,
+        Op::DatabaseLookup,
         Op::CalcSheet,
+        Op::CalcWorksheet,
+        Op::CalcProbSim,
+        Op::GraphExplore,
         Op::CalcRecurrence,
         Op::CalcInequality,
         Op::CalcScientificFormat,
@@ -161,6 +172,7 @@ impl Op {
         Op::GraphDynamicFrame,
         Op::GraphConicAnalyze,
         Op::GraphProjectedTable,
+        Op::FinancialCalculate,
         Op::HistoryValidateEntry,
         Op::HistoryValidateDoc,
         Op::SettingsValidate,
@@ -201,7 +213,11 @@ impl Op {
             Op::CalcMatrix => "calc.matrix",
             Op::CalcVector => "calc.vector",
             Op::CalcStats => "calc.stats",
+            Op::DatabaseLookup => "database.lookup",
             Op::CalcSheet => "calc.sheet.recalculate",
+            Op::CalcWorksheet => "calc.worksheet",
+            Op::CalcProbSim => "calc.probSim",
+            Op::GraphExplore => "graph.explore",
             Op::CalcRecurrence => "calc.recurrence.table",
             Op::CalcInequality => "calc.inequality.solve",
             Op::CalcScientificFormat => "calc.scientific.format",
@@ -218,6 +234,7 @@ impl Op {
             Op::GraphSolve => "graph.solve",
             Op::GraphDynamicFrame => "graph.dynamic.frame",
             Op::GraphConicAnalyze => "graph.conic.analyze",
+            Op::FinancialCalculate => "financial.calculate",
             Op::GraphProjectedTable => "graph.projectedTable",
             Op::HistoryValidateEntry => "history.validate_entry",
             Op::HistoryValidateDoc => "history.validate_doc",
@@ -260,7 +277,11 @@ impl Op {
             "calc.matrix" => Some(Op::CalcMatrix),
             "calc.vector" => Some(Op::CalcVector),
             "calc.stats" => Some(Op::CalcStats),
+            "database.lookup" => Some(Op::DatabaseLookup),
             "calc.sheet.recalculate" => Some(Op::CalcSheet),
+            "calc.worksheet" => Some(Op::CalcWorksheet),
+            "calc.probSim" => Some(Op::CalcProbSim),
+            "graph.explore" => Some(Op::GraphExplore),
             "calc.recurrence.table" => Some(Op::CalcRecurrence),
             "calc.inequality.solve" => Some(Op::CalcInequality),
             "calc.scientific.format" => Some(Op::CalcScientificFormat),
@@ -277,6 +298,7 @@ impl Op {
             "graph.solve" => Some(Op::GraphSolve),
             "graph.dynamic.frame" => Some(Op::GraphDynamicFrame),
             "graph.conic.analyze" => Some(Op::GraphConicAnalyze),
+            "financial.calculate" => Some(Op::FinancialCalculate),
             "graph.projectedTable" => Some(Op::GraphProjectedTable),
             "history.validate_entry" => Some(Op::HistoryValidateEntry),
             "history.validate_doc" => Some(Op::HistoryValidateDoc),
@@ -320,7 +342,11 @@ impl Op {
             | Op::CalcMatrix
             | Op::CalcVector
             | Op::CalcStats
+            | Op::DatabaseLookup
             | Op::CalcSheet
+            | Op::CalcWorksheet
+            | Op::CalcProbSim
+            | Op::GraphExplore
             | Op::CalcRecurrence
             | Op::CalcInequality
             | Op::CalcScientificFormat
@@ -337,6 +363,7 @@ impl Op {
             | Op::GraphSolve
             | Op::GraphDynamicFrame
             | Op::GraphConicAnalyze
+            | Op::FinancialCalculate
             | Op::GraphProjectedTable
             | Op::HistoryValidateEntry
             | Op::MetaVersions => CAP_ENGINE,
@@ -567,7 +594,11 @@ fn dispatch(op: Op, req: &str) -> String {
         Op::CalcMatrix => scientific::apply(req, calc_core::algebra::matrix),
         Op::CalcVector => scientific::apply(req, calc_core::algebra::vector),
         Op::CalcStats => scientific::apply(req, graph_core::numerical::stats),
+        Op::DatabaseLookup => scientific::apply(req, database::lookup),
         Op::CalcSheet => scientific::apply(req, calc_core::sheet::recalculate),
+        Op::CalcWorksheet => scientific::apply(req, calc_core::worksheet::run),
+        Op::CalcProbSim => scientific::apply(req, graph_core::simulation::simulate),
+        Op::GraphExplore => scientific::apply(req, graph_core::explore::run),
         Op::CalcRecurrence => scientific::apply(req, calc_core::recurrence::table),
         Op::CalcInequality => scientific::apply(req, scientific::inequality),
         Op::CalcScientificFormat => scientific::apply(req, calc_core::format::format),
@@ -584,6 +615,7 @@ fn dispatch(op: Op, req: &str) -> String {
         Op::GraphSolve => scientific::apply(req, graph_core::instrument::solve),
         Op::GraphDynamicFrame => scientific::apply(req, graph_core::instrument::dynamic_frame),
         Op::GraphConicAnalyze => scientific::apply(req, graph_core::conic::analyze),
+        Op::FinancialCalculate => scientific::apply(req, financial::calculate),
         Op::GraphProjectedTable => scientific::apply(req, graph_core::instrument::projected_table),
         Op::HistoryValidateEntry => store::call_validate_history_entry(req),
         Op::HistoryValidateDoc => store::call_validate_doc(Doc::History, req),

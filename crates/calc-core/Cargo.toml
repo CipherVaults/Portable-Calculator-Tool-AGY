@@ -9,4 +9,5 @@ publish = false
 
 [dependencies]
 calc-num = { path = "../calc-num" }
+units-core = { path = "../units-core" }
 serde = { version = "1", features = ["derive"] }

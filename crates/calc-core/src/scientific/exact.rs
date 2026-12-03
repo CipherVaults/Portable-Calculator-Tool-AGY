@@ -180,10 +180,11 @@ impl Reader<'_> {
         self.pos += 1;
         let mut lhs = match tok {
             Number(s) => Sum::term(1, Fraction::literal(s)?),
+            Bound(value) => Sum::term(1, Fraction::literal(&value.to_canonical_string())?),
             Ident(s) if s == "ans" => Sum::term(1, Fraction::literal(self.ans.unwrap_or("0"))?),
-            Minus => self.expr(3, depth + 1)?.mul(&Sum::constant(-1))?,
-            Plus => self.expr(3, depth + 1)?,
-            Sqrt => self.expr(3, depth + 1)?.sqrt()?,
+            Minus => self.expr(9, depth + 1)?.mul(&Sum::constant(-1))?,
+            Plus => self.expr(9, depth + 1)?,
+            Sqrt => self.expr(9, depth + 1)?.sqrt()?,
             LParen => self.parenthesized(depth)?,
             Ident(name) if matches!(self.peek(), Some(LParen)) => {
                 self.pos += 1;
@@ -209,7 +210,7 @@ impl Reader<'_> {
         while let Some(tok) = self.peek() {
             match tok {
                 Bang | Percent | Pow2 | Pow3 => {
-                    if 5 < precedence {
+                    if 13 < precedence {
                         break;
                     }
                     lhs = match tok {
@@ -232,13 +233,22 @@ impl Reader<'_> {
             let (power, implicit) = match tok {
                 Plus | Minus => (1, false),
                 Star | Slash => (2, false),
-                Caret => (4, false),
+                Caret => (12, false),
+                DecimalExponent => (13, false),
+                FractionBar => (11, false),
                 _ if self
                     .tokens
                     .get(self.pos)
                     .is_some_and(can_start_implicit_factor) =>
                 {
-                    (2, true)
+                    (
+                        if matches!(tok, Bound(_)) || matches!(tok, Ident(name) if name == "ans") {
+                            10
+                        } else {
+                            8
+                        },
+                        true,
+                    )
                 }
                 _ => break,
             };
@@ -249,11 +259,18 @@ impl Reader<'_> {
             if !implicit {
                 self.pos += 1;
             }
-            let rhs = self.expr(if matches!(op, Caret) { 3 } else { power + 1 }, depth + 1)?;
+            let rhs = self.expr(if matches!(op, Caret) { 12 } else { power + 1 }, depth + 1)?;
             lhs = match op {
                 Plus => lhs.add(rhs, 1)?,
                 Minus => lhs.add(rhs, -1)?,
-                Slash => lhs.mul(&rhs.reciprocal()?)?,
+                Slash | FractionBar => lhs.mul(&rhs.reciprocal()?)?,
+                DecimalExponent => {
+                    let exponent = rhs.rational()?;
+                    if exponent.den != 1 {
+                        return None;
+                    }
+                    lhs.mul(&Sum::constant(10).pow(exponent.num)?)?
+                }
                 Caret => {
                     let f = rhs.rational()?;
                     if f.den != 1 {

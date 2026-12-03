@@ -1,0 +1,517 @@
+//! Signed cash-flow calculations. Monetary amounts and rates stay decimal through serialization.
+use crate::ApiError;
+use calc_num::{Dec, NumError};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+mod calendar;
+mod depreciation;
+
+type Result<T> = std::result::Result<T, ApiError>;
+type DecimalResult = std::result::Result<Dec, NumError>;
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
+pub(super) enum Target {
+    Pv,
+    Fv,
+    Pmt,
+    N,
+    Rate,
+    Irr,
+    Npv,
+    Nfv,
+    Pbp,
+    Apr,
+    Eff,
+    Cost,
+    Sell,
+    Margin,
+    Between,
+    After,
+    Before,
+    Sl,
+    Fp,
+    Syd,
+    Db,
+    Price,
+    Yield,
+}
+
+#[derive(Deserialize)]
+#[serde(
+    tag = "mode",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub(super) enum Request {
+    Simple {
+        days: u32,
+        rate: Dec,
+        pv: Dec,
+        basis: u16,
+    },
+    Tvm {
+        solve: Target,
+        n: Option<Dec>,
+        rate: Option<Dec>,
+        pv: Option<Dec>,
+        pmt: Option<Dec>,
+        fv: Option<Dec>,
+        payments: u16,
+        compounds: u16,
+        begin: bool,
+    },
+    Cash {
+        solve: Target,
+        rate: Option<Dec>,
+        flows: Vec<Dec>,
+    },
+    Amortization {
+        rate: Dec,
+        pv: Dec,
+        pmt: Dec,
+        payments: u16,
+        compounds: u16,
+        begin: bool,
+        pm1: u16,
+        pm2: u16,
+    },
+    Conversion {
+        solve: Target,
+        rate: Dec,
+        compounds: u16,
+    },
+    Margin {
+        solve: Target,
+        cost: Option<Dec>,
+        sell: Option<Dec>,
+        margin: Option<Dec>,
+    },
+    Days {
+        solve: Target,
+        start: String,
+        end: Option<String>,
+        days: Option<u32>,
+        basis: u16,
+    },
+    Depreciation {
+        solve: Target,
+        life: u16,
+        cost: Dec,
+        salvage: Dec,
+        rate: Option<Dec>,
+        months: u8,
+    },
+    Bond {
+        solve: Target,
+        start: String,
+        end: String,
+        redemption: Dec,
+        coupon: Dec,
+        frequency: u16,
+        basis: u16,
+        rate: Option<Dec>,
+        price: Option<Dec>,
+    },
+}
+
+#[derive(Default, Serialize)]
+pub(super) struct Output {
+    values: BTreeMap<&'static str, String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    schedule: Vec<depreciation::Year>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    coupons: Vec<String>,
+}
+
+impl Output {
+    fn values(pairs: &[(&'static str, Dec)]) -> Self {
+        Self {
+            values: pairs
+                .iter()
+                .map(|(name, v)| (*name, v.to_canonical_string()))
+                .collect(),
+            ..Self::default()
+        }
+    }
+}
+
+fn invalid(field: &str, message: &str) -> ApiError {
+    ApiError::new("domain_error", Some(field.to_owned()), message)
+}
+
+fn wrong_target() -> ApiError {
+    invalid("solve", "Choose a result supported by this calculation.")
+}
+
+fn require<T>(v: Option<T>, name: &str) -> Result<T> {
+    v.ok_or_else(|| invalid(name, "A required input is missing."))
+}
+
+fn d(v: impl Into<i64>) -> Dec {
+    Dec::from_i64(v.into())
+}
+
+fn validate_basis(basis: u16) -> Result<()> {
+    if matches!(basis, 360 | 365) {
+        Ok(())
+    } else {
+        Err(invalid("basis", "Days per year must be 360 or 365."))
+    }
+}
+
+fn periodic(rate: Dec, payments: u16, compounds: u16) -> Result<Dec> {
+    if payments == 0 || compounds == 0 {
+        return Err(invalid("frequency", "Frequencies must be positive."));
+    }
+    let sub = rate.div(Dec::HUNDRED)?.div(d(compounds))?;
+    if sub <= Dec::NEG_ONE {
+        return Err(invalid(
+            "rate",
+            "The periodic growth factor must be positive.",
+        ));
+    }
+    if payments == compounds || sub.is_zero() {
+        return Ok(sub);
+    }
+    Ok(Dec::ONE
+        .add(sub)?
+        .pow(d(compounds).div(d(payments))?)?
+        .sub(Dec::ONE)?)
+}
+
+// Exponentiate a (growth, annuity) pair without subtracting nearly equal
+// powers. This preserves the 34-digit principal at small rates and zero.
+fn factors(rate: Dec, n: Dec, begin: bool) -> DecimalResultPair {
+    let growth = Dec::ONE.add(rate)?;
+    let (factor, mut annuity) = if rate.is_zero() {
+        (Dec::ONE, n)
+    } else if let Some(mut k) = n.to_u64_exact() {
+        let (mut f, mut a) = (Dec::ONE, Dec::ZERO);
+        let (mut g, mut b) = (growth, Dec::ONE);
+        while k > 0 {
+            if k % 2 == 1 {
+                a = a.mul(g)?.add(b)?;
+                f = f.mul(g)?;
+            }
+            k /= 2;
+            if k > 0 {
+                b = b.mul(g.add(Dec::ONE)?)?;
+                g = g.mul(g)?;
+            }
+        }
+        (f, a)
+    } else {
+        let f = growth.pow(n)?;
+        (f, f.sub(Dec::ONE)?.div(rate)?)
+    };
+    if begin {
+        annuity = annuity.mul(growth)?;
+    }
+    Ok((factor, annuity))
+}
+
+type DecimalResultPair = std::result::Result<(Dec, Dec), NumError>;
+
+// Locate the first sign change outward from zero in positive and negative
+// directions. Each branch stays inside the financially meaningful rate > -1.
+fn rate_root(f: impl Fn(Dec) -> DecimalResult) -> Result<Dec> {
+    let zero = f(Dec::ZERO)?;
+    if zero.is_zero() {
+        return Ok(Dec::ZERO);
+    }
+    let mut prev = [(Dec::ZERO, zero); 2];
+    let mut step = Dec::parse("0.01")?;
+    for _ in 0..80 {
+        let negative = step.div(Dec::ONE.add(step)?)?.neg();
+        for (i, r) in [step, negative].into_iter().enumerate() {
+            if let Ok(v) = f(r) {
+                if v.is_zero() {
+                    return Ok(r);
+                }
+                let (last, lv) = prev[i];
+                if lv.is_negative() != v.is_negative() {
+                    let (mut a, mut b) = (last, r);
+                    for _ in 0..128 {
+                        let m = a.add(b)?.div(Dec::TWO)?;
+                        if m == a || m == b {
+                            return Ok(m);
+                        }
+                        let value = f(m)?;
+                        if value.is_zero() {
+                            return Ok(m);
+                        }
+                        if value.is_negative() == lv.is_negative() {
+                            a = m;
+                        } else {
+                            b = m;
+                        }
+                    }
+                    return Ok(a.add(b)?.div(Dec::TWO)?);
+                }
+                prev[i] = (r, v);
+            }
+        }
+        step = step.mul(Dec::TWO)?;
+    }
+    Err(invalid("rate", "No rate root was bracketed."))
+}
+
+pub(super) fn calculate(req: Request) -> Result<Output> {
+    use Request::*;
+    use Target as T;
+    match req {
+        Simple {
+            days,
+            rate,
+            pv,
+            basis,
+        } => {
+            validate_basis(basis)?;
+            let si = pv
+                .neg()
+                .mul(rate)?
+                .mul(d(days))?
+                .div(d(basis))?
+                .div(Dec::HUNDRED)?;
+            Ok(Output::values(&[("si", si), ("sfv", si.sub(pv)?)]))
+        }
+        Tvm {
+            solve,
+            n,
+            rate,
+            pv,
+            pmt,
+            fv,
+            payments,
+            compounds,
+            begin,
+        } => {
+            if payments == 0 || compounds == 0 {
+                return Err(invalid("frequency", "Frequencies must be positive."));
+            }
+            // Only the selected unknown may be omitted.
+            let v = |x, field, skip| {
+                if skip {
+                    Ok(Dec::ZERO)
+                } else {
+                    require(x, field)
+                }
+            };
+            let pv = v(pv, "pv", matches!(solve, T::Pv))?;
+            let fv = v(fv, "fv", matches!(solve, T::Fv))?;
+            let pmt = v(pmt, "pmt", matches!(solve, T::Pmt))?;
+            let n = v(n, "n", matches!(solve, T::N))?;
+            if !matches!(solve, T::N) && !n.is_positive() {
+                return Err(invalid("n", "Payment count must be positive."));
+            }
+            let (name, result) = if matches!(solve, T::Rate) {
+                if pv.is_zero() && fv.is_zero() && pmt.is_zero() {
+                    return Err(invalid("rate", "The rate is indeterminate."));
+                }
+                let i = rate_root(|i| {
+                    let (g, a) = factors(i, n, begin)?;
+                    pv.mul(g)?.add(pmt.mul(a)?)?.add(fv)
+                })?;
+                let r = if payments == compounds {
+                    i
+                } else {
+                    Dec::ONE
+                        .add(i)?
+                        .pow(d(payments).div(d(compounds))?)?
+                        .sub(Dec::ONE)?
+                };
+                ("rate", r.mul(d(compounds))?.mul(Dec::HUNDRED)?)
+            } else {
+                let i = periodic(require(rate, "rate")?, payments, compounds)?;
+                if matches!(solve, T::N) {
+                    let ann = if begin {
+                        pmt.mul(Dec::ONE.add(i)?)?
+                    } else {
+                        pmt
+                    };
+                    let count = if i.is_zero() {
+                        pv.add(fv)?.neg().div(pmt)?
+                    } else {
+                        ann.sub(fv.mul(i)?)?
+                            .div(ann.add(pv.mul(i)?)?)?
+                            .ln()?
+                            .div(Dec::ONE.add(i)?.ln()?)?
+                    };
+                    if !count.is_positive() {
+                        return Err(invalid("n", "No positive payment count exists."));
+                    }
+                    ("n", count)
+                } else {
+                    let (g, a) = factors(i, n, begin)?;
+                    match solve {
+                        T::Pv => ("pv", fv.add(pmt.mul(a)?)?.neg().div(g)?),
+                        T::Pmt => ("pmt", fv.add(pv.mul(g)?)?.neg().div(a)?),
+                        T::Fv => ("fv", pv.mul(g)?.add(pmt.mul(a)?)?.neg()),
+                        _ => return Err(wrong_target()),
+                    }
+                }
+            };
+            Ok(Output::values(&[(name, result)]))
+        }
+        Cash { solve, rate, flows } => {
+            if !(2..=255).contains(&flows.len()) {
+                return Err(invalid(
+                    "flows",
+                    "Supply 2 through 255 cash flows, beginning with time zero.",
+                ));
+            }
+            if matches!(solve, T::Irr) {
+                if !flows.iter().any(|f| f.is_negative()) || !flows.iter().any(|f| f.is_positive())
+                {
+                    return Err(invalid("flows", "IRR requires both receipts and payments."));
+                }
+                let r = rate_root(|r| {
+                    let growth = Dec::ONE.add(r)?;
+                    flows
+                        .iter()
+                        .rev()
+                        .try_fold(Dec::ZERO, |v, f| v.div(growth)?.add(*f))
+                })?;
+                return Ok(Output::values(&[("irr", r.mul(Dec::HUNDRED)?)]));
+            }
+            let growth = Dec::ONE.add(periodic(require(rate, "rate")?, 1, 1)?)?;
+            let mut discount = Dec::ONE;
+            let mut npv = Dec::ZERO;
+            let mut pbp = None;
+            for (k, amount) in flows.iter().enumerate() {
+                let discounted = amount.div(discount)?;
+                let next = npv.add(discounted)?;
+                if pbp.is_none() && !next.is_negative() {
+                    pbp = Some(if k == 0 {
+                        Dec::ZERO
+                    } else {
+                        d(k as i64 - 1).sub(npv.div(discounted)?)?
+                    });
+                }
+                npv = next;
+                if k + 1 < flows.len() {
+                    discount = discount.mul(growth)?;
+                }
+            }
+            let pair = match solve {
+                T::Npv => ("npv", npv),
+                T::Nfv => ("nfv", npv.mul(discount)?),
+                T::Pbp => (
+                    "pbp",
+                    pbp.ok_or_else(|| invalid("flows", "No payback within the supplied periods."))?,
+                ),
+                _ => return Err(wrong_target()),
+            };
+            Ok(Output::values(&[pair]))
+        }
+        Amortization {
+            rate,
+            pv,
+            pmt,
+            payments,
+            compounds,
+            begin,
+            pm1,
+            pm2,
+        } => {
+            if pm1 == 0 || pm2 < pm1 {
+                return Err(invalid(
+                    "pm2",
+                    "Select an ordered payment range starting at one.",
+                ));
+            }
+            let i = periodic(rate, payments, compounds)?;
+            let balance = |k: u16| -> DecimalResult {
+                if k == 0 {
+                    return Ok(pv);
+                }
+                // The first payment on an annuity due is at time zero.
+                let n = if begin { k - 1 } else { k };
+                let initial = if begin { pv.add(pmt)? } else { pv };
+                let (g, a) = factors(i, d(n), false)?;
+                initial.mul(g)?.add(pmt.mul(a)?)
+            };
+            let before = balance(pm1 - 1)?;
+            let int = if begin && pm1 == 1 {
+                Dec::ZERO
+            } else {
+                before.mul(i)?.neg()
+            };
+            let bal = balance(pm2)?;
+            let sum_prn = bal.sub(before)?;
+            let sum_int = pmt.mul(d(pm2 - pm1 + 1))?.sub(sum_prn)?;
+            Ok(Output::values(&[
+                ("bal", bal),
+                ("int", int),
+                ("prn", pmt.sub(int)?),
+                ("sumInt", sum_int),
+                ("sumPrn", sum_prn),
+            ]))
+        }
+        Conversion {
+            solve,
+            rate,
+            compounds,
+        } => {
+            let key = match solve {
+                T::Eff => ("eff", periodic(rate, 1, compounds)?),
+                T::Apr => ("apr", periodic(rate, compounds, 1)?.mul(d(compounds))?),
+                _ => return Err(wrong_target()),
+            };
+            Ok(Output::values(&[(key.0, key.1.mul(Dec::HUNDRED)?)]))
+        }
+        Margin {
+            solve,
+            cost,
+            sell,
+            margin,
+        } => {
+            let multiplier = || -> Result<Dec> {
+                Ok(Dec::ONE.sub(require(margin, "margin")?.div(Dec::HUNDRED)?)?)
+            };
+            let pair = match solve {
+                T::Cost => ("cost", require(sell, "sell")?.mul(multiplier()?)?),
+                T::Sell => ("sell", require(cost, "cost")?.div(multiplier()?)?),
+                T::Margin => (
+                    "margin",
+                    Dec::ONE
+                        .sub(require(cost, "cost")?.div(require(sell, "sell")?)?)?
+                        .mul(Dec::HUNDRED)?,
+                ),
+                _ => return Err(wrong_target()),
+            };
+            Ok(Output::values(&[pair]))
+        }
+        Days {
+            solve,
+            start,
+            end,
+            days,
+            basis,
+        } => calendar::days(solve, &start, end, days, basis),
+        Depreciation {
+            solve,
+            life,
+            cost,
+            salvage,
+            rate,
+            months,
+        } => depreciation::schedule(solve, life, cost, salvage, rate, months),
+        Bond {
+            solve,
+            start,
+            end,
+            redemption,
+            coupon,
+            frequency,
+            basis,
+            rate,
+            price,
+        } => calendar::bond(
+            solve, &start, &end, redemption, coupon, frequency, basis, rate, price,
+        ),
+    }
+}

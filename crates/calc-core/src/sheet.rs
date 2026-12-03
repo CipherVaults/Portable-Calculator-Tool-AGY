@@ -141,6 +141,17 @@ impl Context for Cells<'_> {
         }
     }
     fn call(&self, name: &str, args: &[Expr]) -> Result<Dec> {
+        if let ("CELLIF", [condition, yes, no]) = (name, args) {
+            return if condition.evaluate(self)?.is_zero() {
+                no
+            } else {
+                yes
+            }
+            .evaluate(self);
+        }
+        if let ("GRAB", [Expr::Name(address)]) = (name, args) {
+            return self.name(address);
+        }
         let mut vals = Vec::new();
         for arg in args {
             let mut add = |adr| -> Result<()> {
@@ -162,6 +173,9 @@ impl Context for Cells<'_> {
         let n = Dec::from_u64(vals.len() as u64);
         if name == "COUNT" {
             return Ok(n);
+        }
+        if matches!(name, "CELLPROD" | "PRODUCT") {
+            return vals.iter().try_fold(Dec::ONE, |acc, &val| acc.mul(val));
         }
         let sum = vals.iter().try_fold(Dec::ZERO, |s, &v| s.add(v))?;
         match name {

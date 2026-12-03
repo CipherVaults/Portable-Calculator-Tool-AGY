@@ -31,6 +31,12 @@ pub struct Number {
     deny_unknown_fields
 )]
 pub enum CalculusRequest {
+    SecondDerivative {
+        expression: String,
+        x0: f64,
+        #[serde(default)]
+        angle_unit: AngleUnit,
+    },
     Derivative {
         expression: String,
         x0: f64,
@@ -76,6 +82,11 @@ impl Series {
 pub fn calculus(req: CalculusRequest) -> Result<Number> {
     use CalculusRequest::*;
     let value = match req {
+        SecondDerivative {
+            expression,
+            x0,
+            angle_unit,
+        } => second_derivative(&compile(&expression, angle_unit)?, x0)?,
         Derivative {
             expression,
             x0,
@@ -118,6 +129,161 @@ impl SumAccumulator {
     fn value(&self) -> f64 {
         self.sum + self.correction
     }
+}
+
+/// Five-point central second derivative, refined until two stencils agree.
+pub fn second_derivative(p: &CompiledProgram, x: f64) -> Result<f64> {
+    let center = finite(p.eval(x))?;
+    let mut h = 0.01 * x.abs().max(1.0);
+    let mut previous: Option<f64> = None;
+    let mut best = None;
+    let mut best_error = f64::INFINITY;
+    for _ in 0..12 {
+        let (ll, l, r, rr) = (
+            p.eval(x - 2.0 * h),
+            p.eval(x - h),
+            p.eval(x + h),
+            p.eval(x + 2.0 * h),
+        );
+        let value = (16.0 * ((r - center) + (l - center)) - ((rr - center) + (ll - center)))
+            / (12.0 * h * h);
+        if let Some(last) = previous {
+            let error = (last - value).abs();
+            // One-sided curvatures exclude jumps such as x * abs(x) at zero.
+            let sides = ((ll - l) - (l - center) - (rr - r) + (r - center)).abs() / (h * h);
+            if error < best_error
+                && error <= 1e-6 * (1.0 + value.abs())
+                && sides <= 0.02 * (1.0 + value.abs())
+            {
+                best = Some(value);
+                best_error = error;
+            }
+        }
+        previous = Some(value);
+        h *= 0.5;
+    }
+    best.ok_or_else(|| domain("The second derivative did not converge at this point."))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RootList {
+    pub values: Vec<f64>,
+    pub coverage: &'static str,
+}
+
+fn bracketed_root(p: &CompiledProgram, mut lo: f64, mut hi: f64) -> Option<f64> {
+    let (left, right) = (p.eval(lo), p.eval(hi));
+    if !left.is_finite()
+        || !right.is_finite()
+        || left.is_sign_negative() == right.is_sign_negative()
+    {
+        return None;
+    }
+    for _ in 0..80 {
+        let mid = lo + (hi - lo) * 0.5;
+        if mid == lo || mid == hi {
+            break;
+        }
+        let v = p.eval(mid);
+        if !v.is_finite() {
+            return None;
+        }
+        if v == 0.0 {
+            return Some(mid);
+        }
+        if v.is_sign_negative() == left.is_sign_negative() {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    let x = if p.eval(lo).abs() < p.eval(hi).abs() {
+        lo
+    } else {
+        hi
+    };
+    (p.eval(x).abs() <= 1e-7 * left.abs().min(right.abs())).then_some(x)
+}
+
+/// Locate resolved crossings and isolated tangencies on a finite interval.
+pub fn roots_in_window(expression: &str, a: f64, b: f64, angle: AngleUnit) -> Result<RootList> {
+    if !a.is_finite() || !b.is_finite() || a >= b || !(b - a).is_finite() {
+        return Err(domain("A finite, increasing domain is required."));
+    }
+    let p = compile(expression, angle)?;
+    let count = 2048;
+    let step = (b - a) / count as f64;
+    let mut values = Vec::new();
+    let mut consecutive_zero = 0;
+    let mut previous = (a, p.eval(a));
+    let mut older = previous;
+    if previous.1 == 0.0 {
+        values.push(a);
+    }
+    for i in 1..=count {
+        let x = if i == count { b } else { a + (i as f64) * step };
+        let y = p.eval(x);
+        consecutive_zero = if y == 0.0 { consecutive_zero + 1 } else { 0 };
+        if consecutive_zero > 8 {
+            return Err(domain(
+                "The zero set is not isolated at the sampling resolution.",
+            ));
+        }
+        if y == 0.0 {
+            values.push(x);
+        }
+        if let Some(root) = bracketed_root(&p, previous.0, x) {
+            values.push(root);
+        }
+        if i > 1
+            && [older.1, previous.1, y].iter().all(|v| v.is_finite())
+            && older.1.is_sign_negative() == y.is_sign_negative()
+            && previous.1.abs() < older.1.abs()
+            && previous.1.abs() <= y.abs()
+        {
+            // A narrow valley may contain two crossings between adjacent samples.
+            // Minimize the signed curve, then bracket both sides of its extremum.
+            let direction = if older.1.is_sign_negative() {
+                -1.0
+            } else {
+                1.0
+            };
+            let (mut lo, mut hi) = (older.0, x);
+            for _ in 0..80 {
+                let l = lo + (hi - lo) / 3.0;
+                let r = hi - (hi - lo) / 3.0;
+                if direction * p.eval(l) < direction * p.eval(r) {
+                    hi = r;
+                } else {
+                    lo = l;
+                }
+            }
+            let extremum = lo + (hi - lo) * 0.5;
+            let at = p.eval(extremum);
+            if at * direction < 0.0 {
+                if let Some(root) = bracketed_root(&p, older.0, extremum) {
+                    values.push(root);
+                }
+                if let Some(root) = bracketed_root(&p, extremum, x) {
+                    values.push(root);
+                }
+            } else if at.abs() <= 1e-12 * older.1.abs().min(y.abs()) {
+                values.push(extremum);
+            }
+        }
+        older = previous;
+        previous = (x, y);
+        if values.len() > 1024 {
+            return Err(domain("Too many roots in this domain."));
+        }
+    }
+    values.sort_by(f64::total_cmp);
+    values.dedup_by(|r, l| (*r - *l).abs() <= 64.0 * f64::EPSILON * r.abs().max(l.abs()).max(1.0));
+    Ok(RootList {
+        values,
+        coverage: "sampledWindow",
+    })
 }
 
 pub fn derivative(p: &CompiledProgram, x: f64) -> Result<f64> {
@@ -274,6 +440,10 @@ pub fn root(expression: &str, x0: f64, unit: AngleUnit) -> Result<Number> {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase", deny_unknown_fields)]
 pub enum StatsRequest {
+    DistributionBatch {
+        family: distribution::Family,
+        queries: Vec<distribution::Query>,
+    },
     Distribution {
         family: distribution::Family,
         query: distribution::Query,
@@ -332,6 +502,9 @@ pub struct Summary {
 #[derive(Serialize)]
 #[serde(untagged)]
 pub enum Stats {
+    Batch {
+        probabilities: Vec<distribution::Probability>,
+    },
     Probability(distribution::Probability),
     Regression(regression::Fit),
     Paired(Box<regression::Paired>),
@@ -438,6 +611,17 @@ fn binomial(n: u32, k: i32, p: f64, cumulative: bool) -> Result<f64> {
 pub fn stats(req: StatsRequest) -> Result<Stats> {
     use StatsRequest::*;
     let value = match req {
+        DistributionBatch { family, queries } => {
+            if queries.is_empty() || queries.len() > 200 {
+                return Err(domain("Provide 1 to 200 probability queries."));
+            }
+            return Ok(Stats::Batch {
+                probabilities: queries
+                    .into_iter()
+                    .map(|q| distribution::evaluate(family, q))
+                    .collect::<Result<_>>()?,
+            });
+        }
         Distribution { family, query } => {
             return Ok(Stats::Probability(distribution::evaluate(family, query)?))
         }

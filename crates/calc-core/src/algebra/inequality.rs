@@ -110,6 +110,117 @@ pub struct Output {
     coverage: &'static str,
 }
 
+fn certified_roots(coeffs: &[Dec]) -> Result<Vec<Dec>> {
+    let p = coeffs
+        .iter()
+        .rev()
+        .map(|c| Fraction::literal(&c.to_canonical_string()).ok_or_else(limit))
+        .collect::<Result<Poly>>()?;
+    let seq = chain(&p)?;
+    let gcd = seq.last().ok_or_else(limit)?;
+    let (simple, _) = remainder(p, gcd)?;
+    let co = simple
+        .iter()
+        .rev()
+        .map(|f| Dec::parse(&f.num.to_string())?.div(Dec::parse(&f.den.to_string())?))
+        .collect::<Result<Vec<_>>>()?;
+    let roots = if co.len() == 2 {
+        vec![co[1].neg().div(co[0])?]
+    } else {
+        polynomial(&co)?
+            .into_iter()
+            .filter(|z| z.im.is_zero())
+            .map(|z| z.re)
+            .collect()
+    };
+    let count = variations(&seq, true)
+        .checked_sub(variations(&seq, false))
+        .ok_or_else(limit)?;
+    if roots.len() != count || roots.windows(2).any(|r| r[0] >= r[1]) {
+        return Err(domain("Real root isolation was inconclusive."));
+    }
+    Ok(roots)
+}
+
+/// Expand the polynomial subset of the worksheet grammar up to degree four.
+fn coefficients(expr: &crate::formula::Expr) -> Option<Vec<Dec>> {
+    use crate::formula::Expr;
+    fn multiply(a: &[Dec], b: &[Dec]) -> Option<Vec<Dec>> {
+        let n = a.len() + b.len() - 1;
+        if n > 5 {
+            return None;
+        }
+        let mut out = vec![Dec::ZERO; n];
+        for (i, x) in a.iter().enumerate() {
+            for (j, y) in b.iter().enumerate() {
+                out[i + j] = out[i + j].add(x.mul(*y).ok()?).ok()?;
+            }
+        }
+        Some(out)
+    }
+    match expr {
+        Expr::Literal(n) => Some(vec![*n]),
+        Expr::Name(s) if s == "X" => Some(vec![Dec::ZERO, Dec::ONE]),
+        Expr::Unary(x) => Some(coefficients(x)?.into_iter().map(Dec::neg).collect()),
+        Expr::Binary(op, x, y) => {
+            let mut a = coefficients(x)?;
+            let b = coefficients(y)?;
+            match op {
+                b'+' | b'-' => {
+                    a.resize(a.len().max(b.len()), Dec::ZERO);
+                    for (i, y) in b.iter().enumerate() {
+                        a[i] = if *op == b'+' {
+                            a[i].add(*y)
+                        } else {
+                            a[i].sub(*y)
+                        }
+                        .ok()?;
+                    }
+                    Some(a)
+                }
+                b'*' => multiply(&a, &b),
+                b'^' if b.len() == 1 && b[0].to_u64_exact()? <= 4 => {
+                    let mut p = vec![Dec::ONE];
+                    for _ in 0..b[0].to_u64_exact()? {
+                        p = multiply(&p, &a)?;
+                    }
+                    Some(p)
+                }
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+pub fn real_roots_in_window(source: &str, bounds: Option<(Dec, Dec)>) -> Result<Option<Vec<Dec>>> {
+    if bounds.is_some_and(|(lo, hi)| lo >= hi) {
+        return Err(domain("A finite, increasing domain is required."));
+    }
+    let Some(mut coeffs) = crate::formula::parse_mode(source, true)
+        .ok()
+        .as_ref()
+        .and_then(coefficients)
+    else {
+        return Ok(None);
+    };
+    while coeffs.last().is_some_and(|c| c.is_zero()) {
+        coeffs.pop();
+    }
+    if coeffs.is_empty() {
+        return Err(domain("Every point in this domain is a solution."));
+    }
+    if coeffs.len() == 1 {
+        return Ok(Some(Vec::new()));
+    }
+    coeffs.reverse();
+    Ok(Some(
+        certified_roots(&coeffs)?
+            .into_iter()
+            .filter(|x| bounds.is_none_or(|(lo, hi)| *x >= lo && *x <= hi))
+            .collect(),
+    ))
+}
+
 pub fn solve(req: Request) -> Result<Output> {
     if req.coefficients.is_empty() || req.coefficients.len() > 5 {
         return Err(domain("Use a polynomial of degree at most four."));
@@ -139,34 +250,7 @@ pub fn solve(req: Request) -> Result<Output> {
         }
         return Ok(out);
     }
-    let p = coeffs
-        .iter()
-        .rev()
-        .map(|c| Fraction::literal(&c.to_canonical_string()).ok_or_else(limit))
-        .collect::<Result<Poly>>()?;
-    let seq = chain(&p)?;
-    let gcd = seq.last().ok_or_else(limit)?;
-    let (simple, _) = remainder(p, gcd)?;
-    let co = simple
-        .iter()
-        .rev()
-        .map(|f| Dec::parse(&f.num.to_string())?.div(Dec::parse(&f.den.to_string())?))
-        .collect::<Result<Vec<_>>>()?;
-    let roots = if co.len() == 2 {
-        vec![co[1].neg().div(co[0])?]
-    } else {
-        polynomial(&co)?
-            .into_iter()
-            .filter(|z| z.im.is_zero())
-            .map(|z| z.re)
-            .collect()
-    };
-    let count = variations(&seq, true)
-        .checked_sub(variations(&seq, false))
-        .ok_or_else(limit)?;
-    if roots.len() != count || roots.windows(2).any(|r| r[0] >= r[1]) {
-        return Err(domain("Real root isolation was inconclusive."));
-    }
+    let roots = certified_roots(&coeffs)?;
     let mut selected = Vec::new();
     for i in 0..=roots.len() {
         let lo = i.checked_sub(1).and_then(|k| roots.get(k)).copied();

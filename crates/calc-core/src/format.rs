@@ -267,7 +267,10 @@ pub enum Node {
     Placeholder,
 }
 fn symbol(s: &str) -> bool {
-    s == "Ans" || (s.len() == 1 && s.as_bytes()[0].is_ascii_uppercase())
+    matches!(
+        s,
+        "Ans" | "Xbar" | "R2" | "FResult" | "RResult" | "SimResult" | "PlyResult"
+    ) || (s.len() == 1 && s.as_bytes()[0].is_ascii_uppercase())
 }
 fn emit(
     node: &Node,
@@ -400,18 +403,19 @@ pub struct Rendered {
     format: Formatted,
 }
 pub fn document(req: Document) -> Result<Rendered> {
-    if req.version != 1 || req.bindings.len() > 27 || !req.bindings.keys().all(|s| symbol(s)) {
+    if req.version != 1 || req.bindings.len() > 33 || !req.bindings.keys().all(|s| symbol(s)) {
         return Err(invalid("Invalid document version or bindings."));
     }
     let mut source = String::new();
     emit(&req.root, &req.bindings, &mut source, 0, &mut 256)?;
-    let result = scientific_eval(
+    let result = crate::scientific::scientific_eval_bound(
         &source,
         req.angle_unit,
         req.bindings
             .get("Ans")
             .map(|v| v.to_canonical_string())
             .as_deref(),
+        &req.bindings,
     )
     .map_err(|e| invalid(&e.message))?;
     let repr = req

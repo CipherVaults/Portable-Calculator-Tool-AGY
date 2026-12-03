@@ -71,6 +71,13 @@ pub(crate) enum Equation {
         matrix: Vec<Vec<Dec>>,
         rhs: Vec<Dec>,
     },
+    SolveN {
+        expression: String,
+        a: Option<f64>,
+        b: Option<f64>,
+        #[serde(default)]
+        angle_unit: AngleUnit,
+    },
     Root {
         expression: String,
         x0: f64,
@@ -82,9 +89,18 @@ pub(crate) enum Equation {
 #[derive(Serialize)]
 #[serde(untagged)]
 pub(crate) enum Solution {
-    Polynomial { roots: Vec<Complex> },
-    Linear { values: Vec<Dec> },
+    Polynomial {
+        roots: Vec<Complex>,
+    },
+    Linear {
+        values: Vec<Dec>,
+    },
     Classified(algebra::LinearFamily),
+    Window(numerical::RootList),
+    Certified {
+        values: Vec<Dec>,
+        coverage: &'static str,
+    },
     Root(numerical::Number),
 }
 
@@ -99,6 +115,47 @@ pub(crate) fn equation(req: Equation) -> Result<Solution, ApiError> {
         Equation::Linear { matrix, rhs } => Ok(Solution::Linear {
             values: algebra::linear(matrix, rhs)?,
         }),
+        Equation::SolveN {
+            expression,
+            a,
+            b,
+            angle_unit,
+        } => {
+            let bounds = match (a, b) {
+                (Some(lo), Some(hi)) => {
+                    Some((Dec::parse(&lo.to_string())?, Dec::parse(&hi.to_string())?))
+                }
+                (None, None) => None,
+                _ => {
+                    return Err(ApiError::new(
+                        "invalid_request",
+                        None,
+                        "Supply both domain endpoints.",
+                    ))
+                }
+            };
+            match algebra::inequality::real_roots_in_window(&expression, bounds)? {
+                Some(values) => Ok(Solution::Certified {
+                    values,
+                    coverage: "certifiedRealRootCount",
+                }),
+                None => {
+                    let (lo, hi) = a.zip(b).ok_or_else(|| {
+                        ApiError::new(
+                            "domain_error",
+                            None,
+                            "Supply a finite domain for a numerical root search.",
+                        )
+                    })?;
+                    Ok(Solution::Window(numerical::roots_in_window(
+                        &expression,
+                        lo,
+                        hi,
+                        angle_unit,
+                    )?))
+                }
+            }
+        }
         Equation::Root {
             expression,
             x0,

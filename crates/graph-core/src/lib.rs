@@ -12,9 +12,11 @@
 
 pub mod compiler;
 pub mod conic;
+pub mod explore;
 pub mod instrument;
 pub mod numerical;
 pub mod sampler;
+pub mod simulation;
 
 pub use compiler::{
     compile, AngleUnit, CompiledProgram, GraphError, GraphSpan, OpCode, MAX_DEPTH, MAX_EXPR_BYTES,

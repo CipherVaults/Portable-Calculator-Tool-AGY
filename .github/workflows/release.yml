@@ -37,6 +37,7 @@ jobs:
 
       - name: Build deterministic engine.wasm & dual web bundles
         run: |
+          npm ci --ignore-scripts --prefix scripts
           node scripts/build-wasm.mjs --check-twice
           node scripts/build-web.mjs
           node scripts/check-web.mjs
@@ -93,6 +94,7 @@ jobs:
 
       - name: Build engine.wasm and web frontendDist
         run: |
+          npm ci --ignore-scripts --prefix scripts
           node scripts/build-wasm.mjs
           node scripts/build-web.mjs
 
@@ -182,6 +184,7 @@ jobs:
 
       - name: Build engine.wasm and web frontendDist
         run: |
+          npm ci --ignore-scripts --prefix scripts
           node scripts/build-wasm.mjs
           node scripts/build-web.mjs
 
