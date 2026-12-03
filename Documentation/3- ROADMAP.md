@@ -2,7 +2,19 @@
 
 **Repository:** `CipherVaults/Portable-Calculator-Tool-AGY`
 **Branching:** `dev` (active milestones) → `main` (PR-gated releases)
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-03
+
+## After the v2.0 release candidate
+
+The scientific R&D specification (§6.16) proposes the first three milestones below. Several calculations and screens already exist in v2.0. Each milestone starts by comparing its acceptance criteria with the shipped implementation and identifying the remaining work. Version assignments are planning targets. The coordinator and owner decide promotion.
+
+| Target | Scope and evidence required |
+|---|---|
+| v2.1 | Qualify exact and approximate calculations, textbook editing, variables, formatting, matrices, solvers and calculus together. Replay saved inputs and their dependencies in a fresh workspace. Compare native and WASM results with independent oracles and retain the size limit. |
+| v2.2 | Qualify graph/table synchronization, discontinuities, conics, recurrence, regressions, distributions, statistical tests and confidence intervals. Verify invalid domains, dataset import/export, worksheet updates and cross-window behavior. |
+| v2.3 | Evaluate finance conventions, spreadsheet dependencies, dynamic graphs, inequality shading, 3D, probability simulation, geometry and versioned reference data against measured resource limits. Confirm reference observations and import safety before making compatibility claims. |
+| v2.4 through v2.x | Version assignments remain open. The existing backlog includes Android packaging, optional offline backup and notebook work. Each needs a bounded scope and acceptance evidence. |
+| v3.0 | The available R&D plan ends at v2.3. A major-version decision requires an owner-selected scope, a data migration and recovery plan wherever formats change, and qualification on the selected platforms. |
 
 ## v1.6.0 development candidate
 
