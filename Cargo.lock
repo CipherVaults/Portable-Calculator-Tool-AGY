@@ -2432,7 +2432,7 @@ dependencies = [
 
 [[package]]
 name = "pcalc-api"
-version = "2.3.0"
+version = "3.0.0"
 dependencies = [
  "calc-core",
  "calc-num",
@@ -2446,7 +2446,7 @@ dependencies = [
 
 [[package]]
 name = "pcalc-store"
-version = "2.3.0"
+version = "3.0.0"
 dependencies = [
  "pcalc-api",
  "serde",
@@ -2455,7 +2455,7 @@ dependencies = [
 
 [[package]]
 name = "pcalc-wasm"
-version = "2.3.0"
+version = "3.0.0"
 dependencies = [
  "pcalc-api",
 ]
@@ -2607,7 +2607,7 @@ dependencies = [
 
 [[package]]
 name = "portable-calculator-tool"
-version = "2.3.0"
+version = "3.0.0"
 dependencies = [
  "pcalc-api",
  "pcalc-store",

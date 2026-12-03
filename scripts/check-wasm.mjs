@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { MAX_WASM_BYTES } from "./wasm-limits.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const ENGINE_WASM = join(ROOT, "target", "engine", "engine.wasm");
@@ -840,6 +841,7 @@ async function main() {
   buildBridge();
 
   const wasmBytes = readFileSync(ENGINE_WASM);
+  if (wasmBytes.length > MAX_WASM_BYTES) throw new Error(`WASM exceeds the ${MAX_WASM_BYTES} byte budget.`);
   const wasmMod = await WebAssembly.compile(wasmBytes);
 
   const dateGolden = JSON.parse(

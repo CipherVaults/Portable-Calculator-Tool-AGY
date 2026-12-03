@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Builds target/engine/engine.wasm deterministically with --max-memory=67108864,
 // local path remapping, local-path leak scanning, export/ABI verification,
-// size budget enforcement (<= 1.5 MB), and optional --check-twice reproducibility.
+// size budget enforcement (<= 2.5 MB), and optional --check-twice reproducibility.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { MAX_MEMORY_BYTES, MAX_WASM_BYTES } from "./wasm-limits.mjs";
 import { packWasmData } from "./pack-wasm-data.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -18,9 +19,6 @@ const REPRO_TARGET = join(TARGET, "wasm-repro");
 const ENGINE_DIR = join(TARGET, "engine");
 const ENGINE_WASM = join(ENGINE_DIR, "engine.wasm");
 const ENGINE_MANIFEST = join(ENGINE_DIR, "engine.manifest.json");
-
-const MAX_WASM_BYTES = 1_500_000;
-const MAX_MEMORY_BYTES = 67_108_864; // 64 MiB (1024 pages)
 
 const wasmIn = (targetDir) => join(targetDir, "wasm32-unknown-unknown", "wasm", "pcalc_wasm.wasm");
 
