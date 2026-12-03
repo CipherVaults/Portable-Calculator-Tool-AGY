@@ -11,7 +11,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { cdpPages } from "./browser-boot.mjs";
-import { languageMenu } from "../Documentation/manual-source/examples.mjs";
+import { chapterOrder, languageMenu } from "../Documentation/manual-source/examples.mjs";
 
 const exe = fileURLToPath(new URL("../target/release/portable-calculator-tool.exe", import.meta.url));
 const proof = resolve(process.argv[2] || "target/visual-qa/desktop-workflows");
@@ -144,7 +144,10 @@ try {
   for (const [lang] of languageMenu) {
     await click(manual, '.reader-live [data-lang="' + lang + '"]');
     await manual.waitFor("document.documentElement.lang === " + JSON.stringify(lang));
-    assert.equal(await manual.evaluate('document.querySelectorAll(".reader-live article").length'), 16);
+    assert.equal(await manual.evaluate('document.querySelectorAll(".reader-live article").length'), chapterOrder.length);
+    await click(manual, '.reader-live nav a[data-id="statistics-lab"]');
+    await manual.waitFor('location.hash === "#statistics-lab"');
+    assert((await manual.evaluate('document.querySelector(\'.reader-live article[data-id="statistics-lab"]\').innerText')).includes("107.9199"));
     assert.equal(await manual.evaluate("document.documentElement.dir"), lang === "ar" ? "rtl" : "ltr");
     await capture(manual, "manual-" + lang);
   }
