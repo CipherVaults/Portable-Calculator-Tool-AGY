@@ -1112,6 +1112,8 @@ if __name__ == "__main__":
     bundle_cases(add)
     from graph3d_oracle import add_graph3d
     add_graph3d(add)
+    from geometry_oracle import add_geometry
+    add_geometry(add)
     if sys.argv[1] == "cases":
         print(json.dumps(cases, default=encode, allow_nan=False))
     elif sys.argv[1] == "judge":

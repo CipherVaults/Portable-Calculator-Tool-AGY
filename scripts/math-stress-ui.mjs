@@ -9,6 +9,7 @@ import { bundleUiCases } from "./math-stress-bundle.mjs";
 import { financialCases } from "./math-stress-financial.mjs";
 import { graphCases } from "./math-stress-graphs.mjs";
 import { graph3dCases } from "./math-stress-3d.mjs";
+import { geometryCases } from "./math-stress-geometry.mjs";
 import { runStatsUi } from "./stats-workbench-qa.mjs";
 import { runListUi } from "./stats-lists-qa.mjs";
 
@@ -123,6 +124,11 @@ export async function runMathUi(cases = [], serverOptions = {}) {
       if (!pass) console.error("UI FAIL", id, JSON.stringify(actual));
     };
     const ui = { page, loc, key, menu, field, open, tab, read, workspace, observe };
+    if (cases.length && cases.every(c => c.op.startsWith("geometry."))) {
+      await geometryCases(ui, cases);
+      if (errors.length) throw Error("Geometry browser errors: " + errors.join(", "));
+      return rows;
+    }
     if (cases.length && cases.every(c => c.op.startsWith("stats."))) {
       await runStatsUi(ui, cases);
       await runListUi(ui, cases);
@@ -395,6 +401,7 @@ export async function runMathUi(cases = [], serverOptions = {}) {
     await graph3dCases(ui, cases);
     await runStatsUi(ui, cases);
     await runListUi(ui, cases);
+    await geometryCases(ui, cases);
     if (errors.length)
       rows.push({
         id: "browser-errors",

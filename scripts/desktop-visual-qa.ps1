@@ -14,6 +14,7 @@ param(
   [switch]$SkipBuild,
   [switch]$Graph3D,
   [switch]$Statistics,
+  [switch]$Geometry,
   [int]$SettleMs = 2400,
   [string]$OutputDirectory
 )
@@ -307,6 +308,15 @@ public static class PcalcWinCaptureV2 {
     $Targets += @{ Name = "desktop-exe-mini-stat.png"; Args = @("--mini", "--view=scientific", "--no-single-instance") }
   }
   $CaptureDetails = @()
+  if ($Geometry) {
+    $Targets = @(
+      @{ Name = "desktop-exe-geometry-lock.png"; Args = @("--view=scientific", "--no-single-instance") },
+      @{ Name = "desktop-exe-geometry-euler.png"; Args = @("--view=scientific", "--theme=daylight", "--no-single-instance") },
+      @{ Name = "desktop-exe-geometry-lens.png"; Args = @("--view=scientific", "--theme=retro", "--lang=ja", "--no-single-instance") },
+      @{ Name = "desktop-exe-geometry-locus.png"; Args = @("--view=scientific", "--no-single-instance") },
+      @{ Name = "desktop-exe-mini-geometry.png"; Args = @("--mini", "--view=scientific", "--lang=ar", "--no-single-instance") }
+    )
+  }
   New-Item -ItemType Directory -Path $QaTemp | Out-Null
   $env:WEBVIEW2_USER_DATA_FOLDER = $QaTemp
   $smokeOut = Join-Path $QaTemp "smoke.log"
@@ -336,7 +346,9 @@ public static class PcalcWinCaptureV2 {
     $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $QaTemp $scene
     $proc = Start-Process -FilePath $ExePath -ArgumentList ($t.Args + "--visual-qa") -PassThru
     try {
-      if ($Statistics) {
+      if ($Geometry) {
+        node scripts/desktop-geometry-qa.mjs $port $scene
+      } elseif ($Statistics) {
         node scripts/desktop-stat-qa.mjs $port $scene
       } elseif ($Graph3D) {
         node scripts/desktop-3d-qa.mjs $port $scene
@@ -382,14 +394,14 @@ public static class PcalcWinCaptureV2 {
         throw "Captured window for $($t.Name) appears blank ($colors distinct sampled colors)."
       }
       $Captured += "$outFile (${w}x${h}, $colors colors, $method)"
-      if ($Graph3D -or $Statistics) {
+      if ($Graph3D -or $Statistics -or $Geometry) {
         $CaptureDetails += [ordered]@{
           scene = $scene; file = $t.Name; width = $w; height = $h
           sampledColors = $colors; captureMethod = $method
           sha256 = (Get-FileHash -LiteralPath $outFile -Algorithm SHA256).Hash.ToLowerInvariant()
         }
       }
-      $closed = [PcalcWinCaptureV2]::CloseAppWindows([uint32]$proc.Id, ($scene -in @("mini-3d","mini-stat")))
+      $closed = [PcalcWinCaptureV2]::CloseAppWindows([uint32]$proc.Id, ($scene -in @("mini-3d","mini-stat","mini-geometry")))
       Write-Host "desktop-visual-qa closed $scene HWNDs in order: $closed"
       if (!$proc.WaitForExit(10000)) { throw "Closing all $scene windows did not exit the application." }
       $deadline = (Get-Date).AddSeconds(12)
@@ -412,13 +424,13 @@ public static class PcalcWinCaptureV2 {
     $_.CommandLine -and $_.CommandLine.Contains($QaTemp)
   })
   if ($remaining.Count) { throw "A WebView2 process survived the complete desktop run." }
-  if ($Graph3D -or $Statistics) {
+  if ($Graph3D -or $Statistics -or $Geometry) {
     $receipt = [ordered]@{
       capturedUtc = [DateTime]::UtcNow.ToString("o"); version = $version
       executableSha256 = (Get-FileHash -LiteralPath $ExePath -Algorithm SHA256).Hash.ToLowerInvariant()
       smoke = $smokeText.Trim(); orphanCount = $remaining.Count; scenes = $CaptureDetails
     }
-    $filename = if ($Statistics) { "statistics-native.json" } else { "graph3d-native.json" }
+    $filename = if ($Geometry) { "geometry-native.json" } elseif ($Statistics) { "statistics-native.json" } else { "graph3d-native.json" }
     [IO.File]::WriteAllText((Join-Path $OutDir $filename), ($receipt | ConvertTo-Json -Depth 5))
   }
   Write-Host "ORPHAN_PROCESS_COUNT=$($remaining.Count)"

@@ -779,6 +779,21 @@ async function checkGeneratedInstrumentRequests(wasm, bridge) {
       {object:{kind:"explicit", z:"x+"}}, "point.2", a*a+b);
     add("graph3d.relate", {first:line, second:{kind:"plane", normal:[0,0,1], offset:b+c}},
       {second:shell}, "distance", c);
+    const points = [{id:"O",kind:"point",x:a,y:b},{id:"P",kind:"point",x:a+c,y:b}];
+    const segment = {id:"S",kind:"segment",refs:["O","P"]};
+    const lock = {kind:"length",refs:["O","P"],value:c};
+    add("geometry.scene", {
+      objects:points, constraints:[lock], drag:{id:"P",x:a+c/2,y:b+c/3}, measures:[{kind:"x",refs:["P"]}],
+    }, {constraints:[{...lock,value:-c}]}, "values.0", a+c/2);
+    add("geometry.scene", {
+      objects:[...points,segment,{id:"R",kind:"rotate",refs:["S","O"],value:17*a+b}],
+      measures:[{kind:"length",refs:["R"]}],
+    }, {measures:[{kind:"length",refs:["absent"]}]}, "values.0", c);
+    const motion = {driver:"D",trace:"D",steps:5};
+    add("geometry.animate", {
+      objects:[...points,{id:"C",kind:"circle",refs:["O","P"]},{id:"D",kind:"attached",refs:["C"],value:0}],
+      measures:[{kind:"y",refs:["D"]}], animation:motion,
+    }, {animation:{...motion,steps:1}}, "rows.1.1", b+c);
     add("graph.solve", {
       functions, window, selectedId: "u", action: "integral", bounds: [-c, c],
     }, { selectedId: "absent" }, "integral", 2 * b * c);
@@ -1110,6 +1125,8 @@ async function main() {
     ["graph3d.trace", 64 * 1024],
     ["graph3d.slice", 64 * 1024],
     ["graph3d.relate", 64 * 1024],
+    ["geometry.scene", 64 * 1024],
+    ["geometry.animate", 64 * 1024],
     ["graph.solve", 64 * 1024],
     ["graph.dynamic.frame", 64 * 1024],
     ["graph.projectedTable", 64 * 1024],

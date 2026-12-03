@@ -13,6 +13,7 @@ const output = resolve(process.env.PCT_MATH_QA_DIR || join(root, "target", "math
 const diagnostic = process.argv.includes("--engine-only");
 const spatialOnly = process.argv.includes("--graph3d-only");
 const statsOnly = process.argv.includes("--stats-only");
+const geometryOnly = process.argv.includes("--geometry-only");
 const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const asText = (x) => (typeof x === "string" ? x : JSON.stringify(x));
@@ -48,7 +49,7 @@ function oracle(command, data) {
 async function main() {
   mkdirSync(output, { recursive: true });
   const cases = oracle("cases").filter(c => (!spatialOnly || c.op.startsWith("graph3d.")) &&
-    (!statsOnly || c.op.startsWith("stats.")));
+    (!statsOnly || c.op.startsWith("stats.")) && (!geometryOnly || c.op.startsWith("geometry.")));
   if (!cases.length || new Set(cases.map((c) => c.id)).size !== cases.length) {
     throw new Error("Empty manifest or duplicate case IDs");
   }
@@ -132,6 +133,8 @@ async function main() {
     diagnostic,
     spatialOnly,
     statsCases: cases.filter(c => c.op.startsWith("stats.")).length,
+    geometryCases: cases.filter(c => c.op.startsWith("geometry.")).length,
+    geometryUiObservations: ui.filter(r => r.id.startsWith("geo-")).length,
     pass:
       enginePass === cases.length &&
       (diagnostic || (!uiFailure && ui.length > 0 && uiPass === ui.length && missing.length === 0)),
@@ -139,7 +142,7 @@ async function main() {
   const hash = sha256(bytes);
   const head = run("git", ["rev-parse", "HEAD"]).trim();
   const cleanSource = run("git", ["status", "--porcelain"]).trim() === "";
-  const title = (spatialOnly ? "GRAPH3D_" : statsOnly ? "STATS_" : "") + (diagnostic ? "ENGINE_ACCURACY_REPORT" : "MATH_ACCURACY_REPORT");
+  const title = (geometryOnly ? "GEOMETRY_" : spatialOnly ? "GRAPH3D_" : statsOnly ? "STATS_" : "") + (diagnostic ? "ENGINE_ACCURACY_REPORT" : "MATH_ACCURACY_REPORT");
   const lines = [
     "# Mathematical accuracy verification",
     "",
