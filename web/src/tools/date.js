@@ -648,7 +648,8 @@ export function initDateTool({
         const dockCards = list.map((item) => {
           const meta = getMarkMeta(item.mark);
           const isActive = item.id === activeCountdownId;
-          const tagLabel = (meta ? meta.glyph + " " + t(meta.labelKey) : t("nav.countdown")) + (isActive ? " · ACTIVE" : "");
+          const tagLabel = (meta ? meta.glyph + " " + t(meta.labelKey) : t("nav.countdown"))
+            + (isActive ? " · " + t("date.countdown.phaseActive") : "");
           const dateLine =
             (item.startDate ? item.startDate + " → " : "") +
             item.targetDate +
@@ -656,7 +657,7 @@ export function initDateTool({
           const openBtn = el("button", {
             type: "button",
             className: "hcard-replay-btn",
-            text: "Open ↗",
+            text: t("palette.hintOpen") + " ↗",
           });
           const activate = () => {
             setActiveMode("countdown");

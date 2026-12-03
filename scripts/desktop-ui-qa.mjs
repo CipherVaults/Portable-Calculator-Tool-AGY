@@ -85,6 +85,11 @@ try {
     await main.waitFor('cdClock.textContent !== "—" && cdStatus.textContent.includes("Release review") && cdCalGrid.children.length === 42 && !cdMarkBadge.classList.contains("hidden")');
     if (scene === "arabic-rtl") {
       await main.waitFor('document.documentElement.dir === "rtl"');
+      const ar = JSON.parse(readFileSync(new URL("../web/i18n/ar.json", import.meta.url), "utf8"));
+      const badge = await main.evaluate('document.querySelector(".dock-cd-card.is-latest .history-calc").textContent');
+      const open = await main.evaluate('document.querySelector(".dock-cd-card.is-latest .hcard-replay-btn").textContent');
+      assert(badge.includes(ar["date.countdown.phaseActive"]));
+      assert.equal(open, ar["palette.hintOpen"] + " ↗");
       // Arabic prose in the FROM bar and weekday headers uses the UI sans-serif, never the mono stack.
       const fonts = await main.evaluate(`[".cd-from-prose", ".cd-from-label", ".mini-cal-dow"].map(sel =>
         getComputedStyle(document.querySelector(sel)).fontFamily)`);
