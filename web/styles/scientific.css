@@ -513,6 +513,12 @@
   color: var(--face-silk);
 }
 .instrument-key:is([data-key-id="shift"], [data-key-id="alpha"]) .instrument-legend { color: var(--face-teal-ink); }
+:root[data-sci-finish="daylight"] .instrument-key[data-key-id="settings"] .instrument-legend {
+  translate: 0 3px;
+}
+:root[data-sci-finish="daylight"] .instrument-key[data-key-id="on"] .instrument-cap {
+  inset-block-start: calc(50% + (var(--dy, 0) - 3) * var(--sci-u));
+}
 .instrument-key[data-key-id="ac"] .instrument-secondary {
   padding-inline: calc(2.2 * var(--sci-u));
   margin-inline-start: calc(-10 * var(--sci-u));

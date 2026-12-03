@@ -1,5 +1,5 @@
 /* One per-window graph document, rendered independently at LCD and companion resolution. */
-import { engineCall } from "../engine.js";
+import { engineCall, historySnapshot } from "../engine.js";
 import { SVG_NS } from "../icons.js";
 import { copyToClipboard, downloadTextFile } from "../dom.js";
 import { escapeCsvRow } from "../storage-core.js";
@@ -1116,7 +1116,7 @@ export function createInstrumentGraph({
       expression,
       result,
       inputs,
-      casioState: {
+      instrumentState: {
         version: 1,
         mode,
         settings: { ...settings(), angleUnit: d.angleUnit },
@@ -1209,7 +1209,7 @@ export function createInstrumentGraph({
       return true;
     },
     restoreEntry(entry) {
-      const inp = entry?.casioState?.inputs || entry?.inputs;
+      const inp = historySnapshot(entry)?.inputs || entry?.inputs;
       if (!Array.isArray(inp?.functions) || !inp.functions.length) return false;
       app = ["graph", "dynamic", "conic", "projected"].includes(inp.instrumentApp)
         ? inp.instrumentApp
@@ -1266,7 +1266,7 @@ export function createInstrumentGraph({
       d.other = inp.solve?.other;
       d.solutionIndex = Math.max(0, inp.solve?.index || 0);
       docs.set(app, d);
-      switchTab(entry?.casioState?.mode === "table" ? "table" : "graph");
+      switchTab(historySnapshot(entry)?.mode === "table" ? "table" : "graph");
       refresh();
       return true;
     },

@@ -44,13 +44,33 @@ pub enum CalculusRequest {
         #[serde(default)]
         angle_unit: AngleUnit,
     },
-    Sum {
-        expression: String,
-        start: i64,
-        end: i64,
-        #[serde(default)]
-        angle_unit: AngleUnit,
-    },
+    Sum(Series),
+    Product(Series),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Series {
+    expression: String,
+    start: i64,
+    end: i64,
+    #[serde(default)]
+    angle_unit: AngleUnit,
+}
+
+impl Series {
+    fn terms(&self) -> Result<impl Iterator<Item = Result<f64>>> {
+        if self.end.saturating_sub(self.start) >= 10_000
+            || self.start.unsigned_abs() > (1 << 53)
+            || self.end.unsigned_abs() > (1 << 53)
+        {
+            return Err(domain(
+                "Use at most 10000 consecutive exactly representable integers.",
+            ));
+        }
+        let p = compile(&self.expression, self.angle_unit)?;
+        Ok((self.start..=self.end).map(move |k| finite(p.eval(k as f64))))
+    }
 }
 
 pub fn calculus(req: CalculusRequest) -> Result<Number> {
@@ -67,27 +87,14 @@ pub fn calculus(req: CalculusRequest) -> Result<Number> {
             b,
             angle_unit,
         } => integral(&compile(&expression, angle_unit)?, a, b)?,
-        Sum {
-            expression,
-            start,
-            end,
-            angle_unit,
-        } => {
-            if end.saturating_sub(start) >= 10_000
-                || start.unsigned_abs() > (1 << 53)
-                || end.unsigned_abs() > (1 << 53)
-            {
-                return Err(domain(
-                    "Use at most 10000 consecutive exactly representable integers.",
-                ));
-            }
-            let p = compile(&expression, angle_unit)?;
+        Sum(series) => {
             let mut acc = SumAccumulator::default();
-            for k in start..=end {
-                acc.add(finite(p.eval(k as f64))?);
+            for term in series.terms()? {
+                acc.add(term?);
             }
             finite(acc.value())?
         }
+        Product(series) => series.terms()?.try_fold(1.0, |v, term| finite(v * term?))?,
     };
     Ok(Number { value })
 }
@@ -275,6 +282,8 @@ pub enum StatsRequest {
         model: regression::Model,
         x: Vec<f64>,
         y: Vec<f64>,
+        #[serde(default, rename = "forecastAt")]
+        forecast_at: Option<f64>,
     },
     Paired {
         x: Vec<f64>,
@@ -432,7 +441,19 @@ pub fn stats(req: StatsRequest) -> Result<Stats> {
         Distribution { family, query } => {
             return Ok(Stats::Probability(distribution::evaluate(family, query)?))
         }
-        Regression { model, x, y } => return Ok(Stats::Regression(regression::fit(model, x, y)?)),
+        Regression {
+            model,
+            x,
+            y,
+            forecast_at,
+        } => {
+            return Ok(Stats::Regression(regression::fit(
+                model,
+                x,
+                y,
+                forecast_at,
+            )?))
+        }
         Paired { x, y } => return Ok(Stats::Paired(Box::new(regression::paired(x, y)?))),
         Summary { values } => return Ok(Stats::Summary(summary(values)?)),
         NormalPdf { x, mean, sigma } | NormalCdf { x, mean, sigma } => {

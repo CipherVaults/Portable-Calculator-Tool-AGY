@@ -11,6 +11,7 @@ const SCI_OPERATIONS = {
     ["derivative", "d/dx"],
     ["integral", "∫ dx"],
     ["sum", "Σ"],
+    ["product", "Π"],
   ],
   complex: [
     ["add", "A + B"],
@@ -22,6 +23,7 @@ const SCI_OPERATIONS = {
     ["conj", "conj(A)"],
     ["pow", "Aᴮ"],
     ["polar", "r ∠ θ → a + bi"],
+    ["toPolar", "a + bi → r ∠ θ"],
   ],
   equation: [
     ["quadratic", "sci.quadratic"],
@@ -41,6 +43,7 @@ const SCI_OPERATIONS = {
     ["dot", "u · v"],
     ["cross", "u × v"],
     ["norm", "|u|"],
+    ["unit", "u / |u|"],
     ["angle", "∠(u,v)"],
   ],
   stat: [
@@ -74,7 +77,7 @@ const SCI_STATS = [
   ["q3", "Q₃"],
   ["max", "max"],
 ];
-const SCI_VECTOR_OPS = ["dot", "cross", "norm", "angle"];
+const SCI_VECTOR_OPS = ["dot", "cross", "norm", "unit", "angle"];
 
 function scienceLabel(text) {
   return /^(sci|lcd)\./.test(text)
@@ -93,6 +96,10 @@ function scienceComplex(z, decimal = String) {
 }
 
 function scienceAnswer(res, decimal, polar) {
+  if (Object.hasOwn(res, "phaseDefined")) {
+    const text = decimal(res.r) + " ∠ " + (res.phaseDefined ? decimal(res.theta) : "—");
+    return { text, node: el("span", { text: localizeDigits(text) }) };
+  }
   if (res.endpoint) return { text: res.endpoint, node: el("span", { text: res.endpoint }) };
   if (Array.isArray(res.roots)) {
     const roots = res.roots.map((z, i) => "x" + "₁₂₃₄"[i] + " = " + scienceComplex(z, decimal));
@@ -106,21 +113,26 @@ function scienceAnswer(res, decimal, polar) {
     };
   }
   if (res.coefficients || res.correlation !== undefined) {
-    const rows = res.coefficients
-      ? res.coefficients.map((v, i) => [String.fromCharCode(97 + i), v]).concat([["R²", res.rSquared]])
-      : [
-          ["x̄", res.x.mean],
-          ["ȳ", res.y.mean],
-          ["Cov(X,Y)", res.covariance],
-          ["r", res.correlation],
-        ];
+    const rows = [];
+    if (res.coefficients) {
+      res.coefficients.forEach((v, i) => rows.push([String.fromCharCode(97 + i), v]));
+      rows.push(["r", res.correlation], ["R²", res.rSquared]);
+      if (res.forecast !== undefined) rows.push(["ŷ", res.forecast]);
+    } else {
+      rows.push(["Cov(X,Y)", res.covariance], ["r", res.correlation]);
+    }
+    if (res.x && res.y) {
+      for (const [key, label] of SCI_STATS) {
+        rows.push(["x · " + label, res.x[key]], ["y · " + label, res.y[key]]);
+      }
+    }
     const text = rows.map(([label, v]) => label + " = " + (v ?? "—")).join("  ·  ");
     return {
       text,
       node: el(
         "div",
         { className: "book-results" },
-        rows.map(([label, v]) => el("span", { text: label + " = " + (v ?? "—") })),
+        rows.map(([label, v]) => el("span", { text: localizeDigits(label + " = " + (v ?? "—")) })),
       ),
     };
   }
@@ -320,17 +332,18 @@ export function mountScienceForm(
     sizeWrap.hidden = !((kind === "matrix" && op !== "rref") || (kind === "equation" && op === "linear"));
     error.textContent = "";
     if (kind === "calculus" || op === "root") {
+      const series = op === "sum" || op === "product";
       field(
         fields,
         "expression",
-        op === "sum" ? "f(k)" : "f(x)",
-        op === "sum" ? "k^2" : op === "root" ? "x^2-2" : "x^2",
+        series ? "f(k)" : "f(x)",
+        series ? (op === "sum" ? "k^2" : "k") : op === "root" ? "x^2-2" : "x^2",
         false,
       );
       if (op === "root" || op === "derivative") field(fields, "x0", "x₀", op === "root" ? "1" : "2");
       else {
-        field(fields, "a", op === "sum" ? "k₀" : "a", op === "sum" ? "1" : "0");
-        field(fields, "b", op === "sum" ? "k₁" : "b", op === "sum" ? "10" : "1");
+        field(fields, "a", series ? "k₀" : "a", series ? "1" : "0");
+        field(fields, "b", series ? "k₁" : "b", series ? "10" : "1");
       }
     } else if (kind === "complex") {
       const polar = op === "polar";
@@ -358,7 +371,7 @@ export function mountScienceForm(
     } else if (kind === "matrix") {
       if (SCI_VECTOR_OPS.includes(op)) {
         grid("u", 1, Math.min(n, 3), [["1", "0", "0"]]);
-        if (op !== "norm") grid("v", 1, Math.min(n, 3), [["0", "1", "0"]]);
+        if (!["norm", "unit"].includes(op)) grid("v", 1, Math.min(n, 3), [["0", "1", "0"]]);
       } else if (op === "rref") {
         field(fields, "matrix", "A", "1,2,5;2,5,12", false);
       } else {
@@ -402,6 +415,10 @@ export function mountScienceForm(
     } else if (kind === "stat") {
       field(fields, "xs", "x", "1,2,3,4", false);
       field(fields, "ys", "y", "2,4,6,8", false);
+      if (op !== "paired") {
+        field(fields, "forecast", "ŷ(x) · x", "");
+        inputs.get("forecast").required = false;
+      }
     }
     setValues(drafts.get(currentKey));
     changed();
@@ -459,7 +476,7 @@ export function mountScienceForm(
       const bounds =
         op === "derivative"
           ? { x0: numeric("x0") }
-          : op === "sum"
+          : op === "sum" || op === "product"
             ? { start: numeric("a"), end: numeric("b") }
             : { a: numeric("a"), b: numeric("b") };
       return ["calc.calculus", { action: op, expression: f, angleUnit: angle, ...bounds }];
@@ -495,7 +512,7 @@ export function mountScienceForm(
             action: op,
             angleUnit: angle,
             a: valuesGrid("u", 1, Math.min(n, 3))[0],
-            ...(op === "norm" ? {} : { b: valuesGrid("v", 1, Math.min(n, 3))[0] }),
+            ...(inputs.has("v00") ? { b: valuesGrid("v", 1, Math.min(n, 3))[0] } : {}),
           },
         ];
       }
@@ -542,7 +559,10 @@ export function mountScienceForm(
         "calc.stats",
         op === "paired"
           ? { action: "paired", ...xy }
-          : { action: "regression", model: op.slice(0, -3), ...xy },
+          : {
+              action: "regression", model: op.slice(0, -3), ...xy,
+              ...(readField("forecast") ? { forecastAt: numeric("forecast") } : {}),
+            },
       ];
     }
     if (op === "summary") {
@@ -583,6 +603,15 @@ export function mountScienceForm(
       const [name, args] = request();
       const response = await engineCall(name, args);
       if (ticket !== revision) return;
+      if (response.ok !== "true" && kind === "equation" && args.action === "linear") {
+        const family = await engineCall(name, { ...args, action: "classifiedLinear" });
+        if (ticket !== revision) return;
+        if (family.result?.classification === "inconsistent") {
+          error.textContent = "∅ · " + t("graph.noSolution");
+          preview(kind, expr);
+          return;
+        }
+      }
       if (response.ok !== "true") throw new Error(t("sci.invalid") + " " + (response.error?.message || ""));
       result = response.result;
       if (Object.hasOwn(result, "re")) {
@@ -606,6 +635,15 @@ export function mountScienceForm(
           xs.map((x, i) => [x, result.predictions[i]]).sort((a, b) => a[0] - b[0]),
           xs.map((x, i) => [x, ys[i]]),
         );
+        const predictions = el("table", { className: "lcd-data", attrs: { dir: "ltr" } });
+        const dataRow = (tag, values) => el("tr", {}, values.map(value =>
+          el(tag, { text: localizeDigits(String(value)) })
+        ));
+        predictions.append(
+          el("thead", {}, [dataRow("th", ["x", "ŷ"])]),
+          el("tbody", {}, xs.map((x, i) => dataRow("td", [x, result.predictions[i]]))),
+        );
+        answer.node = el("div", {}, [answer.node, predictions]);
       }
       if (kind === "distribution" && args.family.kind === "normal") {
         const { mean, sigma } = args.family;

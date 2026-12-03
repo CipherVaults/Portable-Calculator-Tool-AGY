@@ -972,12 +972,6 @@ impl<'a> Parser<'a> {
                 );
                 Ok(r)
             }
-            ("log", 2) => {
-                // Natural-entry log(x, b) prints the second argument as the base.
-                let value = args[0].ln().map_err(map_err)?;
-                let base = args[1].ln().map_err(map_err)?;
-                value.div(base).map_err(map_err)
-            }
             ("log" | "log10", 1) => {
                 let x = args[0];
                 let r = x.log10().map_err(map_err)?;
@@ -1292,16 +1286,9 @@ impl<'a> Parser<'a> {
                 );
                 Ok(r)
             }
-            ("logbase", 2) => {
+            ("log" | "logbase", 2) => {
                 let (x, base) = (args[0], args[1]);
-                if base == Dec::ONE {
-                    return Err(map_err(NumError::Domain(
-                        "Logarithm base cannot be 1.".to_string(),
-                    )));
-                }
-                let lx = x.ln().map_err(map_err)?;
-                let lb = base.ln().map_err(map_err)?;
-                let r = lx.div(lb).map_err(map_err)?;
+                let r = x.log_base(base).map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
                     format!(

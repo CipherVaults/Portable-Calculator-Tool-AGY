@@ -21,8 +21,12 @@ const instrumentSessionApps = new Set([
 ]);
 const instrumentSessionOwn = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const instrumentSessionText = (v, max = INSTRUMENT_FORM_LIMIT) => typeof v === "string" && v.length <= max;
-const instrumentSessionDecimal = (v) =>
-  instrumentSessionText(v, 96) && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(v);
+const instrumentDecimalPart = "(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?";
+const instrumentNumberPattern = new RegExp(
+  "^(?:[+-]?" + instrumentDecimalPart + "|(?:[+-]?" + instrumentDecimalPart +
+  "[+-]|[+-]?)(?:" + instrumentDecimalPart + ")?i)$",
+);
+const instrumentSessionNumber = (v) => instrumentSessionText(v, 192) && instrumentNumberPattern.test(v);
 function instrumentSessionFields(fields) {
   if (!instrumentSessionOwn(fields) || Object.keys(fields).length > 96) return false;
   return Object.entries(fields).every(
@@ -49,8 +53,8 @@ function instrumentSessionDocument(s) {
     o = s.options;
   if (
     !instrumentSessionText(c.expression) ||
-    !instrumentSessionDecimal(c.ans) ||
-    !instrumentSessionDecimal(c.canonical) ||
+    !instrumentSessionNumber(c.ans) ||
+    !instrumentSessionNumber(c.canonical) ||
     !(c.exact === null || instrumentSessionText(c.exact)) ||
     typeof c.evaluated !== "boolean" ||
     ![c.start, c.end].every((v) => Number.isInteger(v) && v >= 0 && v <= c.expression.length) ||
@@ -60,7 +64,7 @@ function instrumentSessionDocument(s) {
     !["exact", "decimal", "mixed", "improper", "eng", "sci", "dms"].includes(o.resultFormat)
   )
     return false;
-  if (!Object.entries(s.symbols).every(([k, v]) => /^[A-Z]$/.test(k) && instrumentSessionDecimal(v)))
+  if (!Object.entries(s.symbols).every(([k, v]) => /^[A-Z]$/.test(k) && instrumentSessionNumber(v)))
     return false;
   return Object.entries(s.forms).every(
     ([id, data]) =>

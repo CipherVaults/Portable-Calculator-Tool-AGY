@@ -239,7 +239,7 @@ async function runDeterministicSafetyChecks() {
   const reimported = await validateImportBundle(JSON.stringify(richBundle), wasmCall);
   assert(reimported.ok && isDeepStrictEqual(reimported.bundle.historyEntries[0].casioState, richRow.casioState),
     "Validated JSON export/import must preserve every Casio snapshot field");
-  const csv = buildHistoryCsv([richRow]);
+  const csv = buildHistoryCsv([richRow], new Map(), wasmCall("meta.versions", {}).result.historySnapshotField);
   assert(csv.includes("casioState\r\n") && csv.includes('""a11"":""1/3""'), "CSV must quote structured Casio inputs");
 
   // Atomic rejection on newer schema bundle

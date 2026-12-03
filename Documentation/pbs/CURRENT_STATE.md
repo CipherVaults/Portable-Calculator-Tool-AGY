@@ -1,8 +1,18 @@
 # Current State — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
 **PBS Version:** AI PBS v1.1
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
+
+## Stage C on dev · 3 December 2026
+
+The Scientific Pro bezel and app chrome use **PCT**. Settings has six navigable sections, twelve languages and a high-contrast first-run preference. Settings schema 2 preserves saved preferences and keeps newer profiles read-only. A Retro user can choose either hardware finish.
+
+The HTML manual ships in all twelve languages on desktop, PWA and the single-file calculator. Its authored chapters live in `Documentation/manual-source/`. Run `node scripts/build-manual.mjs --check` to compare the checked-in manual with its sources.
+
+The mathematical accuracy suite compares native and WASM envelopes with independent Decimal and 80-digit mpmath oracles, then exercises the corresponding inputs through the real calculator UI. Install the browser driver with `npm ci --prefix scripts` and Python's `mpmath==1.3.0`. After building WASM and web, run `node scripts/math-stress-qa.mjs`. Its itemized Markdown and JSON reports go to `target/math-stress/` or the directory selected by `PCT_MATH_QA_DIR`.
+
+The preceding milestone records below describe their own builds.
 
 ## v2.0.0 Iteration 3 UX/UI Overhaul, ArtCraft 10/10 Elevation & Owner Feedback Polish Pass · Verified on `dev` · 2 December 2026
 

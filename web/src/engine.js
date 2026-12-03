@@ -186,6 +186,12 @@ export function getEngineMode() {
   return mode;
 }
 
+// History v1 fixes its optional snapshot property on disk. Rust owns that wire
+// name, including for older JSON exports and profiles opened in a newer app.
+export function historySnapshot(entry) {
+  return entry?.[cachedMeta?.historySnapshotField];
+}
+
 export function getEngineMeta() {
   return cachedMeta;
 }

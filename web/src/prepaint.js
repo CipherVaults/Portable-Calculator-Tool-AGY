@@ -22,7 +22,7 @@
     "ar-xb": "ar-XB",
   };
   var SCALES = { "100": "100", "115": "115", "130": "130", "150": "150" };
-  var CONTRASTS = { system: "system", normal: "normal", more: "more" };
+  var CONTRASTS = { system: "system", normal: "normal", standard: "normal", high: "high", aaa: "high", more: "high" };
   var PROFILES = { all: "all", casual: "casual", student: "student", engineer: "engineer", custom: "custom" };
   var SCI_FINISHES = { obsidian: "obsidian", daylight: "daylight" };
   var DOCK_MODES = { auto: "auto", open: "open", hidden: "hidden" };
@@ -52,12 +52,14 @@
   var qLang = null;
   var qScale = null;
   var qContrast = null;
+  var storedContrast = null;
   try {
     var params = new URLSearchParams(window.location.search || "");
     qTheme = normTheme(params.get("theme"));
     qLang = normLang(params.get("lang"));
     qScale = lookup(SCALES, params.get("scale"));
     qContrast = lookup(CONTRASTS, params.get("contrast"));
+    storedContrast = lookup({ high: "high", normal: "normal", system: "system" }, params.get("storedContrast"));
   } catch (_) {
     // ignore URL parsing errors
   }
@@ -74,7 +76,7 @@
     savedTheme = normTheme(window.localStorage.getItem("pcalc:v1:theme"));
     savedLang = normLang(window.localStorage.getItem("pcalc:v1:lang"));
     savedScale = lookup(SCALES, window.localStorage.getItem("pcalc:v1:scale"));
-    savedContrast = lookup(CONTRASTS, window.localStorage.getItem("pcalc:v1:contrast"));
+    savedContrast = lookup({ system: "system", normal: "normal", more: "high" }, window.localStorage.getItem("pcalc:v1:contrast"));
     savedProfile = lookup(PROFILES, window.localStorage.getItem("pcalc:v1:focusProfile"));
     savedSciFinish = lookup(SCI_FINISHES, window.localStorage.getItem("pcalc:v1:sciFinish"));
     savedDockMode = lookup(DOCK_MODES, window.localStorage.getItem("pcalc:v1:historyDock"));
@@ -100,8 +102,8 @@
   var dir = lang === "ar" || lang === "ar-XB" ? "rtl" : "ltr";
 
   var scale = qScale || savedScale || "100";
-  var contrastPref = qContrast || savedContrast || "system";
-  var contrast = contrastPref === "more" ? "more" : "normal";
+  var contrastPref = qContrast || storedContrast || savedContrast || "high";
+  var contrast = contrastPref === "high" ? "more" : "normal";
   if (contrastPref === "system") {
     try {
       contrast = window.matchMedia && window.matchMedia("(prefers-contrast: more)").matches ? "more" : "normal";
@@ -116,10 +118,12 @@
   root.setAttribute("lang", lang);
   root.setAttribute("dir", dir);
   root.setAttribute("data-scale", scale);
+  root.setAttribute("data-settings-pending", "true");
   root.setAttribute("data-contrast", contrast);
   root.setAttribute("data-contrast-pref", contrastPref);
   root.setAttribute("data-focus-profile", savedProfile || "all");
-  root.setAttribute("data-sci-finish", savedSciFinish || "obsidian");
+  root.setAttribute("data-retro-finish", savedSciFinish || "obsidian");
+  root.setAttribute("data-sci-finish", resolvedTheme === "daylight" ? "daylight" : resolvedTheme === "retro" ? savedSciFinish || "obsidian" : "obsidian");
   root.setAttribute("data-history-dock", savedDockMode || "auto");
   root.setAttribute("data-tactile-keys", savedTactile || "on");
 

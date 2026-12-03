@@ -77,7 +77,9 @@ export function createLcdApp(id, { angle, changeTab, record }) {
       .split(/[\s,;،]+/)
       .filter(Boolean);
   }
+  const sheetAddress = /^[A-Z][1-9]\d{0,2}$/;
   function sheetSelect(address) {
+    if (!sheetAddress.test(address)) return;
     selected = address;
     fields.get("address").value = address;
     fields.get("source").value = sources.get(address) || "";
@@ -86,13 +88,17 @@ export function createLcdApp(id, { angle, changeTab, record }) {
       .forEach((cell) => cell.setAttribute("aria-selected", String(cell.dataset.address === address)));
   }
   function drawSheet() {
-    const cols = ["A", "B", "C", "D"];
+    // Keep the initial four-column grid compact. Address entry can commit a cell
+    // anywhere in A1:Z999; keep that cell visible after recalculating.
+    const colCount = Math.max(4, ...[selected, ...values.keys()].map(a => a.charCodeAt(0) - 64));
+    const cols = Array.from({ length: Math.min(colCount, 26) }, (_, i) => String.fromCharCode(65 + i));
+    const firstRow = Math.floor((Number(selected.slice(1)) - 1) / 10) * 10 + 1;
     const rows = Array.from({ length: 10 }, (_, r) => [
-      r + 1,
-      ...cols.map((c) => values.get(c + (r + 1)) ?? ""),
-    ]);
+      r + firstRow,
+      ...cols.map((c) => values.get(c + (r + firstRow)) ?? ""),
+    ]).filter(row => row[0] <= 999);
     const grid = lcdGrid(["", ...cols], rows, (cell, r, c) => {
-      const addr = cols[c] + (r + 1);
+      const addr = cols[c] + (r + firstRow);
       cell.dataset.address = addr;
       cell.tabIndex = -1;
       cell.setAttribute("aria-selected", String(addr === selected));
@@ -305,9 +311,10 @@ export function createLcdApp(id, { angle, changeTab, record }) {
     calculate,
     move(key) {
       if (id !== "sheet" || !output.isConnected) return false;
-      const c = Math.max(0, Math.min(3, selected.charCodeAt(0) - 65 + ({ left: -1, right: 1 }[key] || 0)));
-      const r = Math.max(1, Math.min(10, Number(selected.slice(1)) + ({ up: -1, down: 1 }[key] || 0)));
+      const c = Math.max(0, Math.min(25, selected.charCodeAt(0) - 65 + ({ left: -1, right: 1 }[key] || 0)));
+      const r = Math.max(1, Math.min(999, Number(selected.slice(1)) + ({ up: -1, down: 1 }[key] || 0)));
       sheetSelect(String.fromCharCode(65 + c) + r);
+      if (!output.querySelector('[aria-selected="true"]')) drawSheet();
       output.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
       return true;
     },
@@ -322,7 +329,9 @@ export function createLcdApp(id, { angle, changeTab, record }) {
       for (const [key, v] of Object.entries(data.fields || {}))
         if (fields.has(key) && typeof v === "string") fields.get(key).value = v;
       if (id === "inequality") fields.get("model").dispatchEvent(new Event("change"));
-      if (id === "sheet") selected = fields.get("address").value;
+      if (id === "sheet" && sheetAddress.test(value("address").toUpperCase())) {
+        selected = value("address").toUpperCase();
+      }
       return id === "sheet"
         ? calculate(false, false, null, true)
         : commit

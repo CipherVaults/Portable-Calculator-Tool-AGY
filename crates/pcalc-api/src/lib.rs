@@ -76,6 +76,7 @@ pub enum Op {
     CalcMemory,
     CalcCalculus,
     CalcComplex,
+    CalcComplexEval,
     CalcEquation,
     CalcMatrix,
     CalcVector,
@@ -113,7 +114,7 @@ pub enum Op {
 
 impl Op {
     /// Complete closed list of operations.
-    pub const ALL: [Op; 52] = [
+    pub const ALL: [Op; 53] = [
         Op::DateDaysBetween,
         Op::DateAddSubtract,
         Op::DateBusinessDays,
@@ -138,6 +139,7 @@ impl Op {
         Op::CalcMemory,
         Op::CalcCalculus,
         Op::CalcComplex,
+        Op::CalcComplexEval,
         Op::CalcEquation,
         Op::CalcMatrix,
         Op::CalcVector,
@@ -194,6 +196,7 @@ impl Op {
             Op::CalcScientificPress => "calc.scientific.press",
             Op::CalcCalculus => "calc.calculus",
             Op::CalcComplex => "calc.complex",
+            Op::CalcComplexEval => "calc.complex.eval",
             Op::CalcEquation => "calc.equation",
             Op::CalcMatrix => "calc.matrix",
             Op::CalcVector => "calc.vector",
@@ -252,6 +255,7 @@ impl Op {
             "calc.scientific.press" => Some(Op::CalcScientificPress),
             "calc.calculus" => Some(Op::CalcCalculus),
             "calc.complex" => Some(Op::CalcComplex),
+            "calc.complex.eval" => Some(Op::CalcComplexEval),
             "calc.equation" => Some(Op::CalcEquation),
             "calc.matrix" => Some(Op::CalcMatrix),
             "calc.vector" => Some(Op::CalcVector),
@@ -311,6 +315,7 @@ impl Op {
             | Op::CalcScientificPress
             | Op::CalcCalculus
             | Op::CalcComplex
+            | Op::CalcComplexEval
             | Op::CalcEquation
             | Op::CalcMatrix
             | Op::CalcVector
@@ -485,6 +490,7 @@ struct MetaVersionsResult {
     api: u32,
     app: &'static str,
     engines: EngineVersions,
+    history_snapshot_field: &'static str,
 }
 
 fn call_meta_versions(req: &str) -> String {
@@ -497,6 +503,7 @@ fn call_meta_versions(req: &str) -> String {
     let result = MetaVersionsResult {
         api: API_VERSION,
         app: APP_VERSION,
+        history_snapshot_field: store::HISTORY_SNAPSHOT_FIELD,
         engines: EngineVersions {
             date_core: date_core::ENGINE_VERSION,
             percent_core: percent_core::ENGINE_VERSION,
@@ -555,6 +562,7 @@ fn dispatch(op: Op, req: &str) -> String {
         Op::CalcScientificPress => calc::call_scientific_press(req),
         Op::CalcCalculus => scientific::apply(req, graph_core::numerical::calculus),
         Op::CalcComplex => scientific::apply(req, calc_core::algebra::complex),
+        Op::CalcComplexEval => scientific::apply(req, calc_core::algebra::expression::evaluate),
         Op::CalcEquation => scientific::apply(req, scientific::equation),
         Op::CalcMatrix => scientific::apply(req, calc_core::algebra::matrix),
         Op::CalcVector => scientific::apply(req, calc_core::algebra::vector),

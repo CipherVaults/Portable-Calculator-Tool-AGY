@@ -13,8 +13,9 @@ use serde_json::Value;
 
 use crate::{parse_strict_json, serialize_ok, ApiError, Op};
 
-/// Current supported schema version for all stored documents.
+/// Schema version for documents other than settings.
 pub const CURRENT_SCHEMA_VERSION: u64 = 1;
+pub const SETTINGS_SCHEMA_VERSION: u64 = 2;
 
 /// Maximum length of a document/entry/countdown/note identifier.
 pub const MAX_ID_BYTES: usize = 128;
@@ -28,7 +29,9 @@ pub const MAX_HEADLINE_BYTES: usize = 480;
 /// Maximum length of a stored expression or result string in a history entry.
 pub const MAX_ENTRY_TEXT_BYTES: usize = 4096;
 
-/// Compact Casio snapshot, leaving space for the envelope in a 64 KiB entry request.
+/// Persisted v1 history field used in existing profiles and CSV exports.
+pub const HISTORY_SNAPSHOT_FIELD: &str = "casioState";
+/// Leave room for the surrounding envelope in a 64 KiB entry request.
 pub const MAX_CASIO_STATE_BYTES: usize = 48 * 1024;
 
 /// Maximum entries in a history document.
@@ -171,6 +174,8 @@ pub struct HistoryDoc {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SettingsDoc {
     pub schema_version: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contrast: Option<ContrastPreference>,
     #[serde(default)]
     pub mini_default_mode: MiniDefaultMode,
     #[serde(default = "default_theme")]
@@ -209,6 +214,42 @@ pub struct SettingsDoc {
     pub mini_sci_width: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mini_sci_height: Option<u32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ContrastPreference {
+    High,
+    Normal,
+    System,
+}
+
+impl Default for SettingsDoc {
+    fn default() -> Self {
+        Self {
+            schema_version: SETTINGS_SCHEMA_VERSION,
+            contrast: Some(ContrastPreference::High),
+            theme: default_theme(),
+            language: default_language(),
+            digits: default_digits(),
+            mini_default_mode: MiniDefaultMode::default(),
+            history_mode: default_history_mode(),
+            history_retention_days: None,
+            date_calendar: None,
+            card_layouts: BTreeMap::new(),
+            focus_profile: default_focus_profile(),
+            visible_tools: Vec::new(),
+            sci_finish: default_sci_finish(),
+            history_dock: default_history_dock(),
+            tactile_keys: true,
+            confirm_countdown_edit: true,
+            mini_basic_width: None,
+            mini_basic_height: None,
+            mini_basic_history_open: None,
+            mini_sci_width: None,
+            mini_sci_height: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -479,20 +520,28 @@ fn detect_newer_schema(doc: Doc, req: &str) -> Option<u64> {
     let val: Value = serde_json::from_str(req).ok()?;
     let obj = val.as_object()?;
     let sv = obj.get("schemaVersion")?.as_u64()?;
-    if sv > CURRENT_SCHEMA_VERSION {
+    if sv > supported_schema_version(doc) {
         Some(sv)
     } else {
         (doc == Doc::History)
             .then(|| {
                 obj.get("entries")?.as_array()?.iter().find_map(|entry| {
                     entry
-                        .get("casioState")?
+                        .get(HISTORY_SNAPSHOT_FIELD)?
                         .get("version")?
                         .as_u64()
                         .filter(|&v| v > 1)
                 })
             })
             .flatten()
+    }
+}
+
+fn supported_schema_version(doc: Doc) -> u64 {
+    if doc == Doc::Settings {
+        SETTINGS_SCHEMA_VERSION
+    } else {
+        CURRENT_SCHEMA_VERSION
     }
 }
 
@@ -510,7 +559,26 @@ fn check_schema_version_exact(sv: u64) -> Result<(), ApiError> {
 
 fn validate_settings(req: &str) -> Result<String, ApiError> {
     let mut doc: SettingsDoc = parse_strict_json(req)?;
-    check_schema_version_exact(doc.schema_version)?;
+    match doc.schema_version {
+        1 => {
+            let value: Value = parse_strict_json(req)?;
+            if value.get("contrast").is_some() {
+                return Err(ApiError::new(
+                    "invalid_document",
+                    Some("contrast".into()),
+                    "Contrast requires settings schema 2.",
+                ));
+            }
+        }
+        SETTINGS_SCHEMA_VERSION if doc.contrast.is_some() => {}
+        _ => {
+            return Err(ApiError::new(
+                "invalid_document",
+                Some("contrast".into()),
+                "Settings schema 2 requires a contrast preference.",
+            ))
+        }
+    }
     if !matches!(
         doc.theme.as_str(),
         "terminal" | "daylight" | "retro" | "system"
@@ -828,15 +896,22 @@ pub(crate) fn call_validate_doc(doc: Doc, req: &str) -> String {
     match check(doc, req.as_bytes()) {
         Checked::Ok(canonical) => match serde_json::from_str::<Value>(&canonical) {
             Ok(parsed) => serialize_ok(&ValidatedDocResult {
-                schema_version: CURRENT_SCHEMA_VERSION,
+                schema_version: parsed["schemaVersion"]
+                    .as_u64()
+                    .unwrap_or(CURRENT_SCHEMA_VERSION),
                 doc: parsed,
             }),
-            Err(_) => ApiError::new("internal_error", None, "Canonical JSON parse failed.").to_json(),
+            Err(_) => {
+                ApiError::new("internal_error", None, "Canonical JSON parse failed.").to_json()
+            }
         },
         Checked::Newer(sv) => ApiError::new(
             "newer_schema",
             Some("schemaVersion".to_string()),
-            format!("Document schemaVersion {sv} is newer than supported version {CURRENT_SCHEMA_VERSION}."),
+            format!(
+                "Document schemaVersion {sv} is newer than supported version {}.",
+                supported_schema_version(doc)
+            ),
         )
         .to_json(),
         Checked::TooLarge => ApiError::REQUEST_TOO_LARGE.to_json(),
@@ -1106,5 +1181,53 @@ mod tests {
             validate_countdowns(bad_st).unwrap_err().field.as_deref(),
             Some("items[0].startTime")
         );
+    }
+}
+
+#[cfg(test)]
+mod settings_versions {
+    use super::*;
+
+    #[test]
+    fn contrast_migration_preserves_the_v1_contract() {
+        let old = r#"{"schemaVersion":1,"theme":"retro","miniSciWidth":390}"#;
+        let Checked::Ok(canonical) = check(Doc::Settings, old.as_bytes()) else {
+            panic!("valid v1 settings must remain readable");
+        };
+        let mut value: Value = serde_json::from_str(&canonical).unwrap();
+        assert!(value.get("contrast").is_none());
+        for pref in ["high", "normal", "system"] {
+            value["schemaVersion"] = 2.into();
+            value["contrast"] = pref.into();
+            let Checked::Ok(updated) = check(Doc::Settings, value.to_string().as_bytes()) else {
+                panic!("rejected supported preference {pref}");
+            };
+            assert_eq!(serde_json::from_str::<Value>(&updated).unwrap(), value);
+        }
+        assert_eq!(
+            SettingsDoc::default().contrast,
+            Some(ContrastPreference::High)
+        );
+        for invalid in [
+            r#"{"schemaVersion":1,"contrast":null}"#,
+            r#"{"schemaVersion":1,"contrast":"high"}"#,
+            r#"{"schemaVersion":2}"#,
+            r#"{"schemaVersion":2,"contrast":null}"#,
+            r#"{"schemaVersion":2,"contrast":"more"}"#,
+            r#"{"schemaVersion":2,"contrast":"high","unknown":true}"#,
+        ] {
+            assert!(matches!(
+                check(Doc::Settings, invalid.as_bytes()),
+                Checked::Corrupt { .. }
+            ));
+        }
+        assert!(matches!(
+            check(Doc::Settings, br#"{"schemaVersion":3,"future":true}"#),
+            Checked::Newer(3)
+        ));
+        assert!(matches!(
+            check(Doc::State, br#"{"schemaVersion":2,"future":true}"#),
+            Checked::Newer(2)
+        ));
     }
 }

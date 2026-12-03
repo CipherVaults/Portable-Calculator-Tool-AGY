@@ -1,6 +1,11 @@
 # Continuation State — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
+
+**Stage C handoff.** The development branch contains the PCT rebrand, the six-section Settings dialog, the twelve-language offline manual and the mathematical accuracy suite. For reproduction use `scripts/settings-qa.mjs`, `scripts/manual-qa.mjs`, `scripts/math-stress-qa.mjs` and the release desktop visual gate. The next product decision is owner review of the captured Windows and manual screens. Promotion and release require separate owner authorization.
+
+### Historical Stage 1 handoff
+
 **Active handoff** · Stage 1 (Milestones M1–M7), the **ArtCraft v2.0 10/10 Visual Fidelity Elevation** (`8d5ce72`), and the **v2.0.0 Owner Feedback Fixes & Hardware Polish Pass** are complete and independently verified across all 10 automated gates + WASM parity + 15/15 native Windows `.exe` scenes + 10/10 targeted owner-feedback visual/behavioral checks (pending final `dev` commit & push). Ready for final commit/push on `dev`, owner review, and PR promotion `dev` → `main` + `v2.0.0` release tag when approved.
 
 1. **Done (M1–M6):**

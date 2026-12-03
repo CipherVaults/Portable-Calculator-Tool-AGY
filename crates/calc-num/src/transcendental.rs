@@ -446,6 +446,21 @@ impl Dec {
             .to_dec()
     }
 
+    /// Arbitrary-base logarithm. Round once, after taking the ratio of the logs.
+    pub fn log_base(self, base: Self) -> Result<Self, NumError> {
+        if !self.is_positive() || !base.is_positive() || base == Dec::ONE {
+            return Err(NumError::Domain(
+                "Logarithm requires a positive argument and a positive base other than one.".into(),
+            ));
+        }
+        if self == Dec::ONE {
+            return Ok(Dec::ZERO);
+        }
+        work_ln(WorkDec::from_dec(self))?
+            .div(work_ln(WorkDec::from_dec(base))?)?
+            .to_dec()
+    }
+
     /// Base-2 logarithm `log2(self)` (exact for integer powers of 2).
     pub fn log2(self) -> Result<Self, NumError> {
         if self.is_zero() || self.is_negative() {

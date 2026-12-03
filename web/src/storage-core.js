@@ -64,7 +64,7 @@ export function checkNoteLimits(headline, body) {
  * Inspects a raw JSON string or object for schemaVersion BEFORE strict parsing.
  * Returns { status: "ok" | "newer" | "corrupt", schemaVersion, parsed }.
  */
-export function inspectRawSchemaVersion(raw) {
+export function inspectRawSchemaVersion(raw, kind) {
   let obj = raw;
   if (typeof raw === "string") {
     try {
@@ -77,7 +77,7 @@ export function inspectRawSchemaVersion(raw) {
     return { status: "corrupt", schemaVersion: null, parsed: null };
   }
   if (typeof obj.schemaVersion === "number" && Number.isInteger(obj.schemaVersion)) {
-    if (obj.schemaVersion > CURRENT_SCHEMA_VERSION) {
+    if (obj.schemaVersion > (kind === "settings" ? 2 : CURRENT_SCHEMA_VERSION)) {
       return { status: "newer", schemaVersion: obj.schemaVersion, parsed: null };
     }
     if (obj.schemaVersion < 1) {
@@ -161,8 +161,8 @@ export function escapeCsvRow(cells) {
   return cells.map(sanitizeCsvCell).join(",");
 }
 
-export function buildHistoryCsv(entries, notesById = new Map()) {
-  const includeCasioState = entries.some((entry) => entry.casioState);
+export function buildHistoryCsv(entries, notesById, snapshotField) {
+  const includeSnapshot = entries.some((entry) => entry[snapshotField]);
   const header = [
     "id",
     "timestampIso",
@@ -177,7 +177,7 @@ export function buildHistoryCsv(entries, notesById = new Map()) {
     "noteHeadline",
     "noteBody",
   ];
-  if (includeCasioState) header.push("casioState");
+  if (includeSnapshot) header.push(snapshotField);
   const lines = [escapeCsvRow(header)];
   for (const e of entries) {
     const noteDoc = notesById instanceof Map ? notesById.get(e.id) : null;
@@ -197,7 +197,7 @@ export function buildHistoryCsv(entries, notesById = new Map()) {
         e.parentId || "",
         noteDoc?.headline ?? e.note?.headline ?? "",
         noteDoc?.body ?? "",
-        ...(includeCasioState ? [e.casioState ? JSON.stringify(e.casioState) : ""] : []),
+        ...(includeSnapshot ? [e[snapshotField] ? JSON.stringify(e[snapshotField]) : ""] : []),
       ])
     );
   }
@@ -265,7 +265,7 @@ export async function validateImportBundle(rawText, engineValidator = null) {
   };
 
   if (parts.settings !== null && parts.settings !== undefined) {
-    const sv = inspectRawSchemaVersion(parts.settings);
+    const sv = inspectRawSchemaVersion(parts.settings, "settings");
     if (sv.status === "newer") {
       return { ok: false, code: "newer_schema", message: "Settings part uses a newer schemaVersion." };
     }

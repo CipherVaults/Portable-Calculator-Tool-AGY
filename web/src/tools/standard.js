@@ -208,6 +208,19 @@ export function initStandardTool({
   async function setInitialValue(canonicalStr) {
     const clean = String(canonicalStr ?? "").trim();
     if (!clean) return;
+    if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[eE][+-]?\d+$/.test(clean)) {
+      // A standard keypad has no exponent key. Let its reducer parse the whole
+      // transferred operand so that, for example, "1e-12" cannot become "112".
+      busyChain = busyChain.then(async () => {
+        const response = await engineCall("calc.standard.press", { state: { entry: clean }, key: "equals" });
+        if (response.ok !== "true") return;
+        state = response.result;
+        state.expression = "";
+        syncSharedMemoryIntoState();
+        render();
+      });
+      return busyChain;
+    }
     await pressKey("clear");
     const neg = clean.startsWith("-");
     const body = neg ? clean.slice(1) : clean;

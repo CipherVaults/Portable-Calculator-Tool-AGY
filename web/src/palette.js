@@ -1,5 +1,5 @@
 /* Portable Calculator Tool — Ctrl+K / Cmd+K Find Palette
- * A keyboard-first command and jump list over modes, Casio sub-modes, unit categories,
+ * A keyboard-first command and jump list over modes, Scientific Pro sub-modes, unit categories,
  * Date and Percentage cards, graph presets, quick actions, and live History & Notes matches.
  * ARIA combobox + listbox with aria-activedescendant, focus trap, and focus restore on close.
  * Zero DOM sinks and zero .style writes: nodes are built with el() / textContent only.

@@ -5,7 +5,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use pcalc_api::store::{Doc, MiniDefaultMode, SettingsDoc};
+use pcalc_api::store::{ContrastPreference, Doc, MiniDefaultMode, SettingsDoc};
 use pcalc_store::{DocStore, LoadOutcome, StoreError};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
@@ -380,6 +380,19 @@ fn load_settings_doc(store: &DocStore) -> Option<SettingsDoc> {
         .and_then(|json| serde_json::from_str::<SettingsDoc>(&json).ok())
 }
 
+/// Seed pre-paint from the checked native document without turning it into a CLI override.
+fn append_stored_contrast(path: &mut String, settings: Option<&SettingsDoc>) {
+    let pref = match settings.and_then(|s| s.contrast) {
+        Some(ContrastPreference::High) => "high",
+        Some(ContrastPreference::Normal) => "normal",
+        Some(ContrastPreference::System) => "system",
+        None => return,
+    };
+    path.push(if path.contains('?') { '&' } else { '?' });
+    path.push_str("storedContrast=");
+    path.push_str(pref);
+}
+
 pub fn launch_mini_window(
     app: &AppHandle,
     theme: Option<&str>,
@@ -433,6 +446,7 @@ pub fn launch_mini_window(
         state.initial_scale.as_deref(),
         state.initial_contrast.as_deref(),
     );
+    append_stored_contrast(&mut path, settings.as_ref());
     let title = if number == 1 {
         "Portable Calculator — Mini".to_string()
     } else {
@@ -484,6 +498,7 @@ pub fn open_or_focus_main_window(app: &AppHandle, smoke_test: bool) -> Result<()
         state.initial_scale.as_deref(),
         state.initial_contrast.as_deref(),
     );
+    append_stored_contrast(&mut path, load_settings_doc(&state.store).as_ref());
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(path.into()))
         .title(title)
         .decorations(false)
@@ -551,6 +566,7 @@ pub async fn open_manual_window(
     app: AppHandle,
     theme: Option<String>,
     lang: Option<String>,
+    scale: Option<String>,
     contrast: Option<String>,
 ) -> Result<(), String> {
     if let Some(existing) = app.get_webview_window("manual") {
@@ -559,21 +575,14 @@ pub async fn open_manual_window(
         let _ = existing.set_focus();
         return Ok(());
     }
-    let mut query = Vec::new();
-    if let Some(th) = theme.as_deref().and_then(parse_valid_theme) {
-        query.push(format!("theme={th}"));
-    }
-    if let Some(lg) = lang.as_deref().and_then(parse_valid_lang) {
-        query.push(format!("lang={lg}"));
-    }
-    if contrast.as_deref() == Some("more") {
-        query.push("contrast=more".to_string());
-    }
-    let url = if query.is_empty() {
-        "manual/index.html".to_string()
-    } else {
-        format!("manual/index.html?{}", query.join("&"))
-    };
+    let mut url = "manual/index.html".to_string();
+    append_display_query(
+        &mut url,
+        theme.as_deref(),
+        lang.as_deref(),
+        scale.as_deref(),
+        contrast.as_deref(),
+    );
     WebviewWindowBuilder::new(&app, "manual", WebviewUrl::App(url.into()))
         .title("Portable Calculator Tool — User Manual")
         .inner_size(1020.0, 740.0)

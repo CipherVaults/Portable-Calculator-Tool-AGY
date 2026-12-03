@@ -104,7 +104,9 @@ export function applyWorkspacePrefsToDom(settings, { persistLocal = true } = {})
   if (typeof document !== "undefined") {
     const root = document.documentElement;
     root.dataset.focusProfile = profile;
-    root.dataset.sciFinish = sciFinish;
+    root.dataset.retroFinish = sciFinish;
+    root.dataset.sciFinish = root.dataset.theme === "retro" ? sciFinish
+      : root.dataset.theme === "daylight" ? "daylight" : "obsidian";
     root.dataset.historyDock = dockMode;
     root.dataset.tactileKeys = tactile ? "on" : "off";
   }

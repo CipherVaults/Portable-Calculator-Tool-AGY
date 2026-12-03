@@ -79,14 +79,26 @@ for (const file of jsFiles) {
 }
 
 // Check HTML for inline event handlers or inline style attributes
-{
-  const htmlPath = join(WEB_SRC, "index.html");
+for (const htmlPath of webFiles.filter(file => extname(file) === ".html")) {
   const html = readFileSync(htmlPath, "utf8");
+  const rel = relative(ROOT, htmlPath);
   if (/\son[a-z]+\s*=/i.test(html)) {
-    errors.push("web/index.html: inline event handler attribute detected");
+    errors.push(rel + ": inline event handler attribute detected");
   }
   if (/\sstyle\s*=/i.test(html)) {
-    errors.push("web/index.html: inline style attribute detected");
+    errors.push(rel + ": inline style attribute detected");
+  }
+  if (htmlPath === join(WEB_SRC, "manual", "index.html")) {
+    const policy = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1] || "";
+    for (const tag of ["script", "style"]) {
+      const blocks = [...html.matchAll(new RegExp("<" + tag + ">([\\s\\S]*?)</" + tag + ">", "g"))];
+      if (blocks.length !== 1 || !policy.includes(tag + "-src 'sha256-" + sha256Base64(blocks[0]?.[1] || "") + "'")) {
+        errors.push(rel + ": standalone " + tag + " hash mismatch");
+      }
+    }
+    if (!policy.includes("connect-src 'none'") || policy.includes("'unsafe-inline'")) {
+      errors.push(rel + ": manual CSP permits unexpected resources");
+    }
   }
 }
 
@@ -260,6 +272,17 @@ let instrumentContrast="";
       continue;
     }
     const tokens = extractHexTokens(match[1]);
+    const settingsPairs = [
+      ...["--settings-page", "--settings-rail"].flatMap(bg =>
+        ["--text-primary", "--text-body", "--text-secondary"].map(fg => [fg, bg])),
+      ["--settings-selection-ink", "--settings-selection"],
+      ["--settings-on-action", "--settings-action"],
+    ];
+    for (const [fg, bg] of settingsPairs) {
+      const ratio = contrastRatio(tokens.get(fg) || "", tokens.get(bg) || "");
+      contrastChecked++;
+      if (ratio < 4.5) errors.push(`Settings [${theme.name}] ${fg} on ${bg}: ${ratio.toFixed(2)}:1`);
+    }
     let minRatio = Infinity;
     for (const fg of fgTokens) {
       for (const bg of bgTokens) {
@@ -310,6 +333,7 @@ let instrumentContrast="";
     }
     let minAaa = Infinity;
     const aaaPairs = [
+      ...settingsPairs,
       ...fgTokens.flatMap((fg) => bgTokens.map((bg) => [fg, bg])),
       ["--text-on-accent", "--accent-gold"],
       ["--text-on-accent", "--accent-green"],
@@ -457,16 +481,33 @@ if (!existsSync(OUT_SINGLE)) {
   }
 }
 
+// A word boundary distinguishes the retired short mark from the full OS title.
+// Include the bundled scripts, all locale catalogs and the standalone manual.
+for (const file of [...walk(OUT_WEB), OUT_SINGLE]) {
+  if (!existsSync(file) || !/\.(?:html|js|css|json|webmanifest)$/i.test(file)) continue;
+  const content = readFileSync(file, "utf8").replace(
+    /<script id="pcalc-wasm-b64" type="application\/octet-stream">[^<]*<\/script>/g, "",
+  );
+  if (/portable calc\b|\bcasio\b/i.test(content) || /\bcasio\b/i.test(relative(ROOT, file))) {
+    errors.push(`${relative(ROOT, file)}: obsolete product mark in packaged frontend`);
+  }
+}
+
 // Pre-paint must apply only its own allowlisted values, never inherited object keys.
 {
   const prepaintSrc = readFileSync(join(WEB_SRC, "src", "prepaint.js"), "utf8");
   const cases = [
-    ["?theme=daylight&lang=AR", "daylight", "ar", "100", "normal"],
-    ["?theme=constructor&lang=__proto__", "terminal", "en", "100", "normal"],
-    ["?theme=__proto__&lang=constructor", "terminal", "en", "100", "normal"],
+    ["?theme=daylight&lang=AR", "daylight", "ar", "100", "more"],
+    ["?theme=constructor&lang=__proto__", "terminal", "en", "100", "more"],
+    ["?theme=__proto__&lang=constructor", "terminal", "en", "100", "more"],
+    ["?storedContrast=normal", "terminal", "en", "100", "normal"],
+    ["?storedContrast=normal&contrast=aaa","terminal","en","100","more"],
+    ["?contrast=standard", "terminal", "en", "100", "normal"],
+    ["?contrast=system", "terminal", "en", "100", "normal"],
+    ["?contrast=aaa", "terminal", "en", "100", "more"],
     ["?scale=150&contrast=more", "terminal", "en", "150", "more"],
-    ["?scale=constructor&contrast=__proto__", "terminal", "en", "100", "normal"],
-    ["?scale=toString&contrast=hasOwnProperty", "terminal", "en", "100", "normal"],
+    ["?scale=constructor&contrast=__proto__", "terminal", "en", "100", "more"],
+    ["?scale=toString&contrast=hasOwnProperty", "terminal", "en", "100", "more"],
     ["?scale=999&contrast=MORE", "terminal", "en", "100", "more"],
   ];
   for (const [search, theme, lang, scale, contrast] of cases) {

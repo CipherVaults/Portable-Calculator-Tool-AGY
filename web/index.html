@@ -31,7 +31,7 @@
       <div class="header-brand" id="titlebarDragRegion">
         <span class="app-theme-icon-slot" id="appThemeIcon" aria-hidden="true"></span>
         <div class="header-brand-text">
-          <h1 class="desktop-titlebar-title" data-i18n="app.title">Portable Calculator Tool</h1>
+          <h1 class="desktop-titlebar-title">PCT</h1>
         </div>
         <button class="focus-profile-chip" id="focusProfileChipBtn" type="button" aria-haspopup="dialog" title="Focus Profile &amp; Visible Workspaces">
           <span class="focus-profile-chip-label" id="focusProfileChipLabel" data-i18n="focus.profileAll">All-in-One</span>
@@ -209,7 +209,7 @@
         <div class="instrument-slot">
           <article class="calc-section sci-hw-scope" id="card-scientific" data-calc="scientific" dir="ltr">
             <div class="instrument-glass" aria-hidden="true"></div>
-            <div class="instrument-brand" aria-hidden="true"><strong>PORTABLE CALC</strong><span>AGY-100 PRO</span></div>
+            <div class="instrument-brand" aria-hidden="true"><strong>PCT</strong><span>AGY-100 PRO</span></div>
             <div class="instrument-lcd" id="sciLcd">
               <div id="sciLcdStatus"></div>
               <div id="sciLcdViewport">
@@ -1615,126 +1615,142 @@
 <!-- SETTINGS MODAL (ArtCraft 04A: Focus Profiles & Hardware Preferences)  -->
 <!-- ===================================================================== -->
 <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
-  <div class="modal-card modal-card-wide">
-    <div class="modal-header">
-      <div class="modal-title-group">
-        <div class="modal-title" id="settingsModalTitle">Workspace, Focus Profiles &amp; Hardware Preferences</div>
-        <p class="modal-subtitle">Show only the calculators you use. Every setting saves locally and applies immediately.</p>
-      </div>
-      <button class="modal-close-x" id="closeSettingsXBtn" type="button" aria-label="Close Settings dialog">×</button>
-    </div>
-
-    <section class="settings-section">
-      <div class="settings-section-title">1. FOCUS PROFILE PRESET</div>
-      <div class="mode-toggle focus-preset-grid" id="settingsFocusPresetToggle" role="group" aria-label="Focus profile">
-        <button class="mode-btn focus-card-btn active" data-focus-choice="all" type="button" aria-pressed="true">
-          <span class="focus-card-title" data-i18n="focus.profileAll">All-in-One</span>
-          <span class="focus-card-desc">All 6 tools (Safe Default)</span>
-        </button>
-        <button class="mode-btn focus-card-btn" data-focus-choice="casual" type="button" aria-pressed="false">
-          <span class="focus-card-title" data-i18n="focus.profileCasual">Casual</span>
-          <span class="focus-card-desc">Standard · % · Date</span>
-        </button>
-        <button class="mode-btn focus-card-btn" data-focus-choice="student" type="button" aria-pressed="false">
-          <span class="focus-card-title" data-i18n="focus.profileStudent">Student Focus</span>
-          <span class="focus-card-desc">Scientific Pro Only</span>
-        </button>
-        <button class="mode-btn focus-card-btn" data-focus-choice="engineer" type="button" aria-pressed="false">
-          <span class="focus-card-title" data-i18n="focus.profileEngineer">Engineer</span>
-          <span class="focus-card-desc">Sci · Prog · Units</span>
-        </button>
-      </div>
-      <p class="settings-hint sr-only" id="focusProfileHint" data-i18n="focus.profileAllDesc">Show all 6 workspaces (Safe Default).</p>
-    </section>
-
-    <section class="settings-section">
-      <div class="settings-section-title">2. VISIBLE WORKSPACES IN TOP BAR (CUSTOMIZABLE)</div>
-      <div class="visible-tools-grid" id="settingsVisibleToolsGrid">
-        <label class="settings-toggle-row visible-tool-pill" for="visToolStandard"><span>Standard Calculator</span><input class="settings-checkbox" type="checkbox" id="visToolStandard" data-vis-tool="standard" checked></label>
-        <label class="settings-toggle-row visible-tool-pill" for="visToolScientific"><span>Scientific Pro &amp; Graphing</span><input class="settings-checkbox" type="checkbox" id="visToolScientific" data-vis-tool="scientific" checked></label>
-        <label class="settings-toggle-row visible-tool-pill" for="visToolProgrammer"><span>Programmer (64-bit)</span><input class="settings-checkbox" type="checkbox" id="visToolProgrammer" data-vis-tool="programmer" checked></label>
-        <label class="settings-toggle-row visible-tool-pill" for="visToolUnits"><span>Unit Converters (12 NIST)</span><input class="settings-checkbox" type="checkbox" id="visToolUnits" data-vis-tool="units" checked></label>
-        <label class="settings-toggle-row visible-tool-pill" for="visToolDate"><span>Date &amp; Countdowns</span><input class="settings-checkbox" type="checkbox" id="visToolDate" data-vis-tool="date" checked></label>
-        <label class="settings-toggle-row visible-tool-pill" for="visToolPercent"><span>Percentage Calculator</span><input class="settings-checkbox" type="checkbox" id="visToolPercent" data-vis-tool="percent" checked></label>
-      </div>
-    </section>
-
-    <section class="settings-section">
-      <div class="settings-section-title">3. MINI LAUNCHER, HISTORY DOCK &amp; 3D HARDWARE FEEL</div>
-      <div class="settings-pref-stack">
-        <div class="settings-pref-row">
-          <span class="settings-pref-label">Default Mini Calculator (Shortcut / Button)</span>
-          <div class="settings-pref-control">
-            <div class="mode-toggle" id="settingsMiniModeToggle" role="group" aria-label="Default Mini Calculator">
-              <button class="mode-btn active" type="button" data-mini-mode-choice="standard" aria-pressed="true">Basic Mini</button>
-              <button class="mode-btn" type="button" data-mini-mode-choice="scientific" aria-pressed="false">Scientific Pro Mini</button>
-            </div>
-            <label class="sr-only" for="settingsMiniModeSelect" data-i18n="mini.defaultMode">Mini default mode</label>
-            <select class="sr-only" id="settingsMiniModeSelect">
-              <option value="standard" data-i18n="mini.basic">Basic</option>
-              <option value="scientific" data-i18n="mini.advanced">Scientific Pro (AGY-100)</option>
-            </select>
+  <div class="modal-card modal-card-wide settings-shell">
+    <header class="modal-header">
+      <h2 class="modal-title" id="settingsModalTitle"><span class="settings-header-icon" data-settings-icon="mini" aria-hidden="true"></span><span aria-hidden="true">PCT / </span><span data-i18n="modal.settings.title">Settings</span></h2>
+      <button class="modal-close-x" id="closeSettingsXBtn" type="button" data-i18n-aria-label="window.close" aria-label="Close">×</button>
+    </header>
+    <div class="settings-body">
+      <nav class="settings-rail" aria-labelledby="settingsNavLabel">
+        <strong id="settingsNavLabel" data-i18n="modal.settings.title">Settings</strong>
+        <button type="button" data-settings-target="workspace"><span data-settings-icon="focus" aria-hidden="true"></span><span data-i18n="modal.settings.sectionWorkspace">Workspace &amp; Focus</span></button>
+        <button type="button" data-settings-target="appearance"><span data-settings-icon="sliders" aria-hidden="true"></span><span data-i18n="modal.settings.sectionAppearance">Appearance &amp; Language</span></button>
+        <button type="button" data-settings-target="scientific"><span data-settings-icon="mini" aria-hidden="true"></span><span data-i18n="modal.settings.sectionScientific">Scientific &amp; Calculator</span></button>
+        <button type="button" data-settings-target="date"><span data-settings-icon="clock" aria-hidden="true"></span><span data-i18n="modal.settings.sectionDate">Date &amp; Calendar</span></button>
+        <button type="button" data-settings-target="percentage"><span data-settings-icon="graph" aria-hidden="true"></span><span data-i18n="modal.settings.sectionPercentage">Percentage &amp; Formatting</span></button>
+        <button type="button" data-settings-target="history"><span data-settings-icon="book" aria-hidden="true"></span><span data-i18n="modal.settings.sectionHistory">History &amp; Privacy</span></button>
+      </nav>
+      <label class="settings-mobile-nav"><span data-i18n="modal.settings.title">Settings</span>
+        <select id="settingsSectionSelect" class="history-filter">
+          <option value="workspace" data-i18n="modal.settings.sectionWorkspace">Workspace &amp; Focus</option>
+          <option value="appearance" data-i18n="modal.settings.sectionAppearance">Appearance &amp; Language</option>
+          <option value="scientific" data-i18n="modal.settings.sectionScientific">Scientific &amp; Calculator</option>
+          <option value="date" data-i18n="modal.settings.sectionDate">Date &amp; Calendar</option>
+          <option value="percentage" data-i18n="modal.settings.sectionPercentage">Percentage &amp; Formatting</option>
+          <option value="history" data-i18n="modal.settings.sectionHistory">History &amp; Privacy</option>
+        </select>
+      </label>
+      <div class="settings-scroll" id="settingsScroll">
+        <section class="settings-category" aria-labelledby="settings-workspace">
+          <h2 id="settings-workspace" tabindex="-1" data-i18n="modal.settings.sectionWorkspace">Workspace &amp; Focus</h2>
+          <h3 data-i18n="focus.presetLabel">Focus profile preset</h3>
+          <div class="mode-toggle focus-preset-grid" id="settingsFocusPresetToggle" role="group" aria-label="Focus profile" data-i18n-aria-label="focus.presetLabel">
+            <button class="mode-btn focus-card-btn active" data-focus-choice="all" type="button" aria-pressed="true">
+              <span class="focus-card-title" data-i18n="focus.profileAll">All-in-One</span>
+              <span class="focus-card-desc" data-i18n="focus.profileAllDesc">All 6 tools (Safe Default)</span>
+            </button>
+            <button class="mode-btn focus-card-btn" data-focus-choice="casual" type="button" aria-pressed="false">
+              <span class="focus-card-title" data-i18n="focus.profileCasual">Casual</span>
+              <span class="focus-card-desc" data-i18n="focus.profileCasualDesc">Standard · % · Date</span>
+            </button>
+            <button class="mode-btn focus-card-btn" data-focus-choice="student" type="button" aria-pressed="false">
+              <span class="focus-card-title" data-i18n="focus.profileStudent">Student Focus</span>
+              <span class="focus-card-desc" data-i18n="focus.profileStudentDesc">Scientific Pro Only</span>
+            </button>
+            <button class="mode-btn focus-card-btn" data-focus-choice="engineer" type="button" aria-pressed="false">
+              <span class="focus-card-title" data-i18n="focus.profileEngineer">Engineer</span>
+              <span class="focus-card-desc" data-i18n="focus.profileEngineerDesc">Sci · Prog · Units</span>
+            </button>
           </div>
-        </div>
-
-        <div class="settings-pref-row">
-          <span class="settings-pref-label">History &amp; Memory Panel Position</span>
-          <div class="settings-pref-control">
-            <div class="mode-toggle" id="settingsDockModeToggle" role="group" aria-label="History dock mode">
-              <button class="mode-btn active" data-dock-choice="auto" type="button" aria-pressed="true" data-i18n="modal.settings.dockAuto">Auto-collapse</button>
-              <button class="mode-btn" data-dock-choice="open" type="button" aria-pressed="false" data-i18n="modal.settings.dockOpen">Always open</button>
-              <button class="mode-btn" data-dock-choice="hidden" type="button" aria-pressed="false" data-i18n="modal.settings.dockHidden">Hidden (Ctrl+H)</button>
-            </div>
+          <p class="settings-hint sr-only" id="focusProfileHint" data-i18n="focus.profileAllDesc">Show all 6 workspaces (Safe Default).</p>
+          <h3 data-i18n="focus.visibleToolsLabel">Visible workspaces</h3>
+          <div class="visible-tools-grid" id="settingsVisibleToolsGrid">
+            <label class="settings-toggle-row visible-tool-pill" for="visToolStandard"><span data-i18n="tool.standard">Standard Calculator</span><input class="settings-checkbox" type="checkbox" id="visToolStandard" data-vis-tool="standard" checked></label>
+            <label class="settings-toggle-row visible-tool-pill" for="visToolScientific"><span data-i18n="tool.scientific">Scientific Pro &amp; Graphing</span><input class="settings-checkbox" type="checkbox" id="visToolScientific" data-vis-tool="scientific" checked></label>
+            <label class="settings-toggle-row visible-tool-pill" for="visToolProgrammer"><span data-i18n="tool.programmer">Programmer (64-bit)</span><input class="settings-checkbox" type="checkbox" id="visToolProgrammer" data-vis-tool="programmer" checked></label>
+            <label class="settings-toggle-row visible-tool-pill" for="visToolUnits"><span data-i18n="tool.units">Unit Converters (12 NIST)</span><input class="settings-checkbox" type="checkbox" id="visToolUnits" data-vis-tool="units" checked></label>
+            <label class="settings-toggle-row visible-tool-pill" for="visToolDate"><span data-i18n="tool.date">Date &amp; Countdowns</span><input class="settings-checkbox" type="checkbox" id="visToolDate" data-vis-tool="date" checked></label>
+            <label class="settings-toggle-row visible-tool-pill" for="visToolPercent"><span data-i18n="tool.percent">Percentage Calculator</span><input class="settings-checkbox" type="checkbox" id="visToolPercent" data-vis-tool="percent" checked></label>
           </div>
-        </div>
-
-        <label class="settings-toggle-row settings-pref-row" for="settingsConfirmCdCheckbox">
-          <span class="settings-pref-label" data-i18n="modal.settings.confirmCountdownEdit">Confirm before editing saved countdowns</span>
-          <input class="settings-checkbox" type="checkbox" id="settingsConfirmCdCheckbox" checked>
-        </label>
-
-        <details class="settings-more-section">
-          <summary class="settings-pref-row settings-more-summary">
-            <span class="settings-pref-label">Theme · Text Scale · Tactile 3D Keys · Language &amp; Calendar</span>
-            <span class="settings-more-pill">Customize ▾</span>
-          </summary>
-          <div class="settings-more-body">
-            <div class="about-box">
-              <div class="about-box-title">HARDWARE &amp; TACTILE FEEL</div>
-              <div class="settings-field">
-                <span class="settings-label" data-i18n="modal.settings.sciFinish">Scientific Pro hardware finish</span>
-                <div class="mode-toggle" id="settingsSciFinishToggle" role="group" aria-label="Scientific Pro hardware finish">
-                  <button class="mode-btn active" data-sci-finish-choice="obsidian" type="button" aria-pressed="true" data-i18n="modal.settings.sciFinishObsidian">Obsidian Dark</button>
-                  <button class="mode-btn" data-sci-finish-choice="daylight" type="button" aria-pressed="false" data-i18n="modal.settings.sciFinishDaylight">Daylight Ivory</button>
-                </div>
-                <p class="settings-hint" data-i18n="modal.settings.sciFinishHint">Scientific Pro preserves its sculpted handheld hardware finish even when Classic Win95/98 Retro is active.</p>
+          <div class="settings-pref-row">
+            <span class="settings-pref-label" data-i18n="mini.defaultMode">Default Mini Calculator (Shortcut / Button)</span>
+            <div class="settings-pref-control">
+              <div class="mode-toggle" id="settingsMiniModeToggle" role="group" aria-label="Default Mini Calculator" data-i18n-aria-label="mini.defaultMode">
+                <button class="mode-btn active" type="button" data-mini-mode-choice="standard" aria-pressed="true" data-i18n="mini.basic">Basic Mini</button>
+                <button class="mode-btn" type="button" data-mini-mode-choice="scientific" aria-pressed="false" data-i18n="mini.advanced">Scientific Pro Mini</button>
               </div>
-              <label class="settings-toggle-row" for="settingsTactileCheckbox">
-                <span data-i18n="modal.settings.tactileKeys">3D tactile key depression (2px travel on click &amp; typing)</span>
-                <input class="settings-checkbox" type="checkbox" id="settingsTactileCheckbox" checked>
-              </label>
+              <label class="sr-only" for="settingsMiniModeSelect" data-i18n="mini.defaultMode">Mini default mode</label>
+              <select class="sr-only" id="settingsMiniModeSelect" tabindex="-1">
+                <option value="standard" data-i18n="mini.basic">Basic</option>
+                <option value="scientific" data-i18n="mini.advanced">Scientific Pro (AGY-100)</option>
+              </select>
             </div>
+          </div>
 
-            <div class="about-box">
-          <div class="about-box-title" data-i18n="modal.settings.appearance">APPEARANCE &amp; LANGUAGE</div>
+          <div class="settings-pref-row">
+            <span class="settings-pref-label" data-i18n="modal.settings.dockMode">History &amp; Memory Panel Position</span>
+            <div class="settings-pref-control">
+              <div class="mode-toggle" id="settingsDockModeToggle" role="group" aria-label="History dock mode" data-i18n-aria-label="modal.settings.dockMode">
+                <button class="mode-btn active" data-dock-choice="auto" type="button" aria-pressed="true" data-i18n="modal.settings.dockAuto">Auto-collapse</button>
+                <button class="mode-btn" data-dock-choice="open" type="button" aria-pressed="false" data-i18n="modal.settings.dockOpen">Always open</button>
+                <button class="mode-btn" data-dock-choice="hidden" type="button" aria-pressed="false" data-i18n="modal.settings.dockHidden">Hidden (Ctrl+H)</button>
+              </div>
+            </div>
+          </div>
+          <div class="about-box desktop-appkey-box hidden" id="desktopAppKeyBox">
+            <div class="about-box-title" data-i18n="modal.settings.desktop">DESKTOP &amp; CALCULATOR KEY</div>
+            <label class="settings-toggle-row" for="appKey18Checkbox">
+              <span data-i18n="modal.settings.appkeyToggle">Open Mini Pop-Out with the keyboard Calculator key</span>
+              <input class="settings-checkbox" type="checkbox" id="appKey18Checkbox">
+            </label>
+            <p class="settings-hint" id="appKey18Status" data-i18n="modal.settings.appkeyHint">Backs up your prior Windows calculator binding and restores it when disabled or uninstalled.</p>
+          </div>
+          <div class="about-box">
+            <div class="about-box-title" data-i18n="modal.settings.layout">LAYOUT</div>
+            <button class="utility-btn" id="resetLayoutBtn" type="button" data-i18n="action.resetLayout">reset card order &amp; expand all</button>
+            <div class="settings-status" id="layoutStatusText" data-i18n="modal.settings.layoutHint">Card order and collapsed cards are saved locally on this device.</div>
+          </div>
+          <button class="utility-btn" id="resetFocusDefaultsBtn" type="button" data-i18n="modal.settings.resetDefaults">Reset Safe Default</button>
+        </section>
+        <section class="settings-category" aria-labelledby="settings-appearance">
+          <h2 id="settings-appearance" tabindex="-1" data-i18n="modal.settings.sectionAppearance">Appearance &amp; Language</h2>
           <div class="settings-field">
             <span class="settings-label" data-i18n="modal.settings.theme">Theme</span>
-            <div class="mode-toggle" id="settingsThemeToggle" role="group" aria-label="Theme">
+            <div class="mode-toggle" id="settingsThemeToggle" role="group" aria-label="Theme" data-i18n-aria-label="modal.settings.theme">
               <button class="mode-btn active" data-theme-choice="terminal" type="button" aria-pressed="true" data-i18n="modal.settings.themeTerminal">Terminal</button>
               <button class="mode-btn" data-theme-choice="daylight" type="button" aria-pressed="false" data-i18n="modal.settings.themeDaylight">Daylight</button>
               <button class="mode-btn" data-theme-choice="retro" type="button" aria-pressed="false" data-i18n="modal.settings.themeRetro">Retro</button>
               <button class="mode-btn" data-theme-choice="system" type="button" aria-pressed="false" data-i18n="modal.settings.themeSystem">System</button>
             </div>
-            <p class="settings-hint" data-i18n="modal.settings.themeHint">All 3 themes meet WCAG AA (&gt;= 4.5:1) contrast with zero-flash reload persistence.</p>
-          </div>
+           </div>
+          <fieldset id="settingsContrastToggle" class="settings-contrast"><legend data-i18n="modal.settings.contrast">Contrast</legend>
+            <label class="contrast-card">
+              <input type="radio" name="settingsContrast" value="high" data-contrast-choice="high" aria-describedby="contrastMoreHint" checked>
+              <span><strong data-i18n="modal.settings.contrastMore">High contrast</strong>
+                <span class="contrast-description" id="contrastMoreHint" data-i18n="modal.settings.contrastMoreHint">Makes text and controls easier to see. This is the default.</span></span>
+            </label>
+            <label class="contrast-card">
+              <input type="radio" name="settingsContrast" value="normal" data-contrast-choice="normal" aria-describedby="contrastNormalHint">
+              <span><strong data-i18n="modal.settings.contrastNormal">Standard</strong>
+                <span class="contrast-description" id="contrastNormalHint" data-i18n="modal.settings.contrastNormalHint">Uses the usual softer colors for this theme.</span></span>
+            </label>
+            <label class="contrast-card">
+              <input type="radio" name="settingsContrast" value="system" data-contrast-choice="system" aria-describedby="contrastSystemHint">
+              <span><strong data-i18n="modal.settings.contrastSystem">Use device setting</strong>
+                <span class="contrast-description" id="contrastSystemHint" data-i18n="modal.settings.contrastSystemHint">Follows your device’s contrast preference.</span></span>
+            </label>
+          </fieldset>
           <div class="settings-field">
-            <span class="settings-label" id="settingsContrastLabel" data-i18n="modal.settings.contrast">Contrast</span>
-            <div class="mode-toggle" id="settingsContrastToggle" role="group" aria-labelledby="settingsContrastLabel">
-              <button class="mode-btn active" data-contrast-choice="system" type="button" aria-pressed="true" data-i18n="modal.settings.contrastSystem">System</button>
-              <button class="mode-btn" data-contrast-choice="normal" type="button" aria-pressed="false" data-i18n="modal.settings.contrastNormal">Standard</button>
-              <button class="mode-btn" data-contrast-choice="more" type="button" aria-pressed="false" data-i18n="modal.settings.contrastMore">High (7:1 AAA)</button>
+            <label class="settings-label" for="settingsLangSelect" data-i18n="modal.settings.language">Language</label>
+            <select class="history-filter" id="settingsLangSelect"></select>
+          </div>
+          <div class="settings-field hidden" id="arabicDigitsField">
+            <span class="settings-label" data-i18n="modal.settings.arabicNumerals">Arabic numerals</span>
+            <div class="mode-toggle" id="settingsDigitsToggle" role="group" aria-label="Arabic numerals" data-i18n-aria-label="modal.settings.arabicNumerals">
+              <button class="mode-btn active" data-digits-choice="latin" type="button" aria-pressed="true" data-i18n="modal.settings.digitsWestern">0-9 Western</button>
+              <button class="mode-btn" data-digits-choice="arabic-indic" type="button" aria-pressed="false" data-i18n="modal.settings.digitsArabicIndic">٠-٩ Arabic-Indic</button>
             </div>
-            <p class="settings-hint" data-i18n="modal.settings.contrastHint">High contrast raises every text and control color to at least 7:1 (WCAG AAA) in all 3 themes. System follows your device's contrast setting.</p>
+            <p class="settings-hint" data-i18n="modal.settings.digitsHint">Display-layer numeral style for Arabic. Inputs, clipboard engine values, and JSON remain canonical ASCII.</p>
           </div>
           <div class="settings-field">
             <span class="settings-label" id="settingsScaleLabel" data-i18n="modal.settings.textSize">Text size</span>
@@ -1744,113 +1760,142 @@
               <button class="mode-btn num-ltr" data-scale-choice="130" type="button" aria-pressed="false">130%</button>
               <button class="mode-btn num-ltr" data-scale-choice="150" type="button" aria-pressed="false">150%</button>
             </div>
-            <p class="settings-hint" data-i18n="modal.settings.textSizeHint">Scales all text and controls on this device. Saved locally and applied before the first paint.</p>
-          </div>
-          <div class="settings-field">
-            <label class="settings-label" for="settingsLangSelect" data-i18n="modal.settings.language">Language</label>
-            <select class="history-filter" id="settingsLangSelect"></select>
-          </div>
-          <div class="settings-field hidden" id="arabicDigitsField">
-            <span class="settings-label" data-i18n="modal.settings.arabicNumerals">Arabic numerals</span>
-            <div class="mode-toggle" id="settingsDigitsToggle" role="group" aria-label="Arabic numerals">
-              <button class="mode-btn active" data-digits-choice="latin" type="button" aria-pressed="true" data-i18n="modal.settings.digitsWestern">0-9 Western</button>
-              <button class="mode-btn" data-digits-choice="arabic-indic" type="button" aria-pressed="false" data-i18n="modal.settings.digitsArabicIndic">٠-٩ Arabic-Indic</button>
-            </div>
-            <p class="settings-hint" data-i18n="modal.settings.digitsHint">Display-layer numeral style for Arabic. Inputs, clipboard engine values, and JSON remain canonical ASCII.</p>
           </div>
           <div class="settings-data-row">
             <button class="utility-btn" id="openSpecimenBtn" type="button" data-i18n="modal.settings.specimenBtn">open theme &amp; RTL specimen</button>
           </div>
-        </div>
-
-        <div class="about-box">
-          <div class="about-box-title" data-i18n="modal.settings.weekend">WEEKEND</div>
-          <div class="mode-toggle" role="group" aria-label="Weekend preset">
-            <button class="mode-btn active" data-weekend="satSun" type="button" aria-pressed="true" data-i18n="modal.settings.weekendSatSun">Sat/Sun</button>
-            <button class="mode-btn" data-weekend="friSat" type="button" aria-pressed="false" data-i18n="modal.settings.weekendFriSat">Fri/Sat</button>
-            <button class="mode-btn" data-weekend="friOnly" type="button" aria-pressed="false" data-i18n="modal.settings.weekendFriOnly">Fri only</button>
-            <button class="mode-btn" data-weekend="custom" type="button" aria-pressed="false" data-i18n="modal.settings.weekendCustom">Custom</button>
-          </div>
-          <fieldset class="weekday-fieldset hidden" id="weekendCustomFieldset">
-            <legend data-i18n="modal.settings.weekendCustomLegend">Custom weekend days</legend>
-            <div class="weekday-grid">
-              <label class="weekday-pill" for="weekendDay1"><input type="checkbox" id="weekendDay1" data-iso="1"><span>Mon</span></label>
-              <label class="weekday-pill" for="weekendDay2"><input type="checkbox" id="weekendDay2" data-iso="2"><span>Tue</span></label>
-              <label class="weekday-pill" for="weekendDay3"><input type="checkbox" id="weekendDay3" data-iso="3"><span>Wed</span></label>
-              <label class="weekday-pill" for="weekendDay4"><input type="checkbox" id="weekendDay4" data-iso="4"><span>Thu</span></label>
-              <label class="weekday-pill" for="weekendDay5"><input type="checkbox" id="weekendDay5" data-iso="5"><span>Fri</span></label>
-              <label class="weekday-pill" for="weekendDay6"><input type="checkbox" id="weekendDay6" data-iso="6" checked><span>Sat</span></label>
-              <label class="weekday-pill" for="weekendDay7"><input type="checkbox" id="weekendDay7" data-iso="7" checked><span>Sun</span></label>
+        </section>
+        <section class="settings-category" aria-labelledby="settings-scientific">
+          <h2 id="settings-scientific" tabindex="-1" data-i18n="modal.settings.sectionScientific">Scientific &amp; Calculator</h2>
+          <label class="settings-toggle-row" for="settingsTactileCheckbox">
+            <span><strong data-i18n="modal.settings.tactileKeys">Tactile keys</strong><span class="contrast-description" data-i18n="modal.settings.tactileHint">Keys move slightly when you press them.</span></span>
+            <input class="settings-checkbox" type="checkbox" id="settingsTactileCheckbox" checked>
+          </label>
+          <div class="settings-field" id="settingsFinishField" hidden>
+            <span class="settings-label" data-i18n="modal.settings.sciFinish">Scientific Pro hardware finish</span>
+            <div class="mode-toggle" id="settingsSciFinishToggle" role="group" aria-label="Scientific Pro hardware finish" data-i18n-aria-label="modal.settings.sciFinish">
+              <button class="mode-btn active" data-sci-finish-choice="obsidian" type="button" aria-pressed="true" data-i18n="modal.settings.sciFinishObsidian">Obsidian Dark</button>
+              <button class="mode-btn" data-sci-finish-choice="daylight" type="button" aria-pressed="false" data-i18n="modal.settings.sciFinishDaylight">Daylight Ivory</button>
             </div>
-          </fieldset>
-          <p class="settings-hint" id="weekendNote">5 working days per week.</p>
-          <p class="settings-error hidden" id="weekendError" role="alert"></p>
-        </div>
-
-        <div class="about-box">
-          <div class="about-box-title" data-i18n="modal.settings.holidays">HOLIDAYS</div>
-          <div class="settings-field">
-            <label class="settings-label" for="holidayPresetSelect" data-i18n="modal.settings.holidayPreset">Holiday preset</label>
-            <select class="history-filter" id="holidayPresetSelect">
-              <option value="none" data-i18n="modal.settings.presetNone">None</option>
-              <option value="us" data-i18n="modal.settings.presetUs">United States (federal)</option>
-              <option value="uk" data-i18n="modal.settings.presetUk">United Kingdom (England &amp; Wales)</option>
-              <option value="eg" data-i18n="modal.settings.presetEg">Egypt</option>
-            </select>
+            <p class="settings-hint" data-i18n="modal.settings.sciFinishHint">Scientific Pro preserves its sculpted handheld hardware finish even when Classic Win95/98 Retro is active.</p>
           </div>
-          <div class="hidden" id="hijriBlock">
-            <div class="hijri-row">
-              <span class="settings-label" data-i18n="modal.settings.hijriOffset">Islamic date offset (days)</span>
-              <div class="stepper" role="group" aria-label="Islamic date offset">
-                <button class="stepper-btn" id="hijriOffsetMinusBtn" type="button" aria-label="Decrease offset">−</button>
-                <output class="stepper-value" id="hijriOffsetValue">0</output>
-                <button class="stepper-btn" id="hijriOffsetPlusBtn" type="button" aria-label="Increase offset">+</button>
-              </div>
-              <span class="approx-tag" data-i18n="modal.settings.approxTag">estimated</span>
-            </div>
+          <div class="instrument-pref-summary">
+            <span><span data-i18n="sci.angleUnit">Angle unit</span> <bdi id="settingsAngleValue" dir="ltr"></bdi></span>
+            <span><span data-i18n="sci.decimalMode">Number format</span> <bdi id="settingsNumberValue" dir="ltr"></bdi></span>
+            <span><span data-i18n="sci.complexMode">Complex mode</span> <bdi id="settingsComplexValue" dir="ltr"></bdi></span>
           </div>
-        </div>
-
-        <div class="about-box">
-          <div class="about-box-title"><span data-i18n="modal.settings.customHolidays">CUSTOM HOLIDAYS</span> <span class="history-count" id="customHolidayCount">(0 / 100)</span></div>
-          <div class="custom-holiday-form">
-            <div class="settings-field custom-holiday-name">
-              <label class="settings-label" for="customHolidayName" data-i18n="modal.settings.customName">Name</label>
-              <input class="settings-input" type="text" id="customHolidayName" maxlength="60" data-i18n-placeholder="modal.settings.customPlaceholder" placeholder="e.g., Company day" autocomplete="off" spellcheck="false">
-            </div>
+          <button class="utility-btn" id="settingsInstrumentLink" type="button" data-i18n="modal.settings.instrumentDisplay">Handheld display settings</button>
+        </section>
+        <section class="settings-category" aria-labelledby="settings-date">
+          <h2 id="settings-date" tabindex="-1" data-i18n="modal.settings.sectionDate">Date &amp; Calendar</h2>
+          <div class="about-box">
+            <div class="about-box-title" data-i18n="modal.settings.calendar">CALENDAR</div>
             <div class="settings-field">
-              <label class="settings-label" for="customHolidayDate" data-i18n="modal.settings.customDate">Date</label>
-              <input class="settings-input date-input date-empty" type="date" id="customHolidayDate" min="1900-01-01" max="2199-12-31">
+              <label class="settings-label" for="firstDayOfWeekSelect" data-i18n="modal.settings.firstDay">First day of the week (mini calendars)</label>
+              <select class="history-filter" id="firstDayOfWeekSelect">
+                <option value="monday" data-i18n="modal.settings.monday">Monday</option>
+                <option value="sunday" data-i18n="modal.settings.sunday">Sunday</option>
+              </select>
             </div>
-            <label class="settings-toggle-row" for="customHolidayYearly">
-              <span data-i18n="modal.settings.customYearly">repeat yearly</span>
-              <input class="settings-checkbox" type="checkbox" id="customHolidayYearly">
-            </label>
-            <button class="calc-btn" id="addCustomHolidayBtn" type="button" data-i18n="action.add">add</button>
           </div>
-          <p class="settings-error hidden" id="customHolidayError" role="alert"></p>
-          <ul class="custom-holiday-list" id="customHolidayList">
-            <li class="holiday-empty" data-i18n="modal.settings.customEmpty">No custom holidays yet.</li>
-          </ul>
-        </div>
-
-        <div class="about-box">
-          <div class="about-box-title" data-i18n="modal.settings.calendar">CALENDAR</div>
-          <div class="settings-field">
-            <label class="settings-label" for="firstDayOfWeekSelect" data-i18n="modal.settings.firstDay">First day of the week (mini calendars)</label>
-            <select class="history-filter" id="firstDayOfWeekSelect">
-              <option value="monday" data-i18n="modal.settings.monday">Monday</option>
-              <option value="sunday" data-i18n="modal.settings.sunday">Sunday</option>
-            </select>
+          <div class="about-box">
+            <div class="about-box-title" data-i18n="modal.settings.weekend">WEEKEND</div>
+            <div class="mode-toggle" role="group" aria-label="Weekend preset" data-i18n-aria-label="modal.settings.weekend">
+              <button class="mode-btn active" data-weekend="satSun" type="button" aria-pressed="true" data-i18n="modal.settings.weekendSatSun">Sat/Sun</button>
+              <button class="mode-btn" data-weekend="friSat" type="button" aria-pressed="false" data-i18n="modal.settings.weekendFriSat">Fri/Sat</button>
+              <button class="mode-btn" data-weekend="friOnly" type="button" aria-pressed="false" data-i18n="modal.settings.weekendFriOnly">Fri only</button>
+              <button class="mode-btn" data-weekend="custom" type="button" aria-pressed="false" data-i18n="modal.settings.weekendCustom">Custom</button>
+            </div>
+            <fieldset class="weekday-fieldset hidden" id="weekendCustomFieldset">
+              <legend data-i18n="modal.settings.weekendCustomLegend">Custom weekend days</legend>
+              <div class="weekday-grid">
+                <label class="weekday-pill" for="weekendDay1"><input type="checkbox" id="weekendDay1" data-iso="1"><span>Mon</span></label>
+                <label class="weekday-pill" for="weekendDay2"><input type="checkbox" id="weekendDay2" data-iso="2"><span>Tue</span></label>
+                <label class="weekday-pill" for="weekendDay3"><input type="checkbox" id="weekendDay3" data-iso="3"><span>Wed</span></label>
+                <label class="weekday-pill" for="weekendDay4"><input type="checkbox" id="weekendDay4" data-iso="4"><span>Thu</span></label>
+                <label class="weekday-pill" for="weekendDay5"><input type="checkbox" id="weekendDay5" data-iso="5"><span>Fri</span></label>
+                <label class="weekday-pill" for="weekendDay6"><input type="checkbox" id="weekendDay6" data-iso="6" checked><span>Sat</span></label>
+                <label class="weekday-pill" for="weekendDay7"><input type="checkbox" id="weekendDay7" data-iso="7" checked><span>Sun</span></label>
+              </div>
+            </fieldset>
+            <p class="settings-hint" id="weekendNote">5 working days per week.</p>
+            <p class="settings-error hidden" id="weekendError" role="alert"></p>
           </div>
-          <div class="settings-status" id="calendarStatusText">Sat/Sun · no holidays</div>
-        </div>
 
-        <div class="about-box">
-          <div class="about-box-title" data-i18n="modal.settings.history">HISTORY, AUTO-SAVE &amp; PORTABILITY</div>
+          <div class="about-box">
+            <div class="about-box-title" data-i18n="modal.settings.holidays">HOLIDAYS</div>
+            <div class="settings-field">
+              <label class="settings-label" for="holidayPresetSelect" data-i18n="modal.settings.holidayPreset">Holiday preset</label>
+              <select class="history-filter" id="holidayPresetSelect">
+                <option value="none" data-i18n="modal.settings.presetNone">None</option>
+                <option value="us" data-i18n="modal.settings.presetUs">United States (federal)</option>
+                <option value="uk" data-i18n="modal.settings.presetUk">United Kingdom (England &amp; Wales)</option>
+                <option value="eg" data-i18n="modal.settings.presetEg">Egypt</option>
+              </select>
+            </div>
+            <div id="settingsHolidayRules" hidden>
+              <label class="settings-field"><span class="settings-label" data-i18n="modal.settings.observance">Holiday dates</span>
+                <select class="history-filter" id="holidayObservedSelect">
+                  <option value="observed" data-i18n="modal.settings.observed">Observed dates</option>
+                  <option value="actual" data-i18n="modal.settings.actual">Actual dates</option>
+                  <option value="both" data-i18n="modal.settings.both">Both dates</option>
+                </select>
+              </label>
+              <details class="settings-holiday-rules">
+                <summary data-i18n="modal.settings.included">Holidays included in this preset</summary>
+                <div class="visible-tools-grid" id="settingsIncludedHolidays"></div>
+              </details>
+            </div>
+            <div class="hidden" id="hijriBlock">
+              <div class="hijri-row">
+                <span class="settings-label" data-i18n="modal.settings.hijriOffset">Islamic date offset (days)</span>
+                <div class="stepper" role="group" aria-label="Islamic date offset" data-i18n-aria-label="modal.settings.hijriOffset">
+                  <button class="stepper-btn" id="hijriOffsetMinusBtn" type="button" aria-label="Decrease offset">−</button>
+                  <output class="stepper-value" id="hijriOffsetValue">0</output>
+                  <button class="stepper-btn" id="hijriOffsetPlusBtn" type="button" aria-label="Increase offset">+</button>
+                </div>
+                <span class="approx-tag" data-i18n="modal.settings.approxTag">estimated</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="about-box">
+            <div class="about-box-title"><span data-i18n="modal.settings.customHolidays">CUSTOM HOLIDAYS</span> <span class="history-count" id="customHolidayCount">(0 / 100)</span></div>
+            <div class="custom-holiday-form">
+              <div class="settings-field custom-holiday-name">
+                <label class="settings-label" for="customHolidayName" data-i18n="modal.settings.customName">Name</label>
+                <input class="settings-input" type="text" id="customHolidayName" maxlength="60" data-i18n-placeholder="modal.settings.customPlaceholder" placeholder="e.g., Company day" autocomplete="off" spellcheck="false">
+              </div>
+              <div class="settings-field">
+                <label class="settings-label" for="customHolidayDate" data-i18n="modal.settings.customDate">Date</label>
+                <input class="settings-input date-input date-empty" type="date" id="customHolidayDate" min="1900-01-01" max="2199-12-31">
+              </div>
+              <label class="settings-toggle-row" for="customHolidayYearly">
+                <span data-i18n="modal.settings.customYearly">repeat yearly</span>
+                <input class="settings-checkbox" type="checkbox" id="customHolidayYearly">
+              </label>
+              <button class="calc-btn" id="addCustomHolidayBtn" type="button" data-i18n="action.add">add</button>
+            </div>
+            <p class="settings-error hidden" id="customHolidayError" role="alert"></p>
+            <ul class="custom-holiday-list" id="customHolidayList">
+              <li class="holiday-empty" data-i18n="modal.settings.customEmpty">No custom holidays yet.</li>
+            </ul>
+          </div>
+          <label class="settings-toggle-row settings-pref-row" for="settingsConfirmCdCheckbox">
+            <span class="settings-pref-label" data-i18n="modal.settings.confirmCountdownEdit">Confirm before editing saved countdowns</span>
+            <input class="settings-checkbox" type="checkbox" id="settingsConfirmCdCheckbox" checked>
+          </label>
+        </section>
+        <section class="settings-category" aria-labelledby="settings-percentage">
+          <h2 id="settings-percentage" tabindex="-1" data-i18n="modal.settings.sectionPercentage">Percentage &amp; Formatting</h2>
+          <div class="settings-format-sample"><output id="settingsFormatExample">12.5%</output><p id="settingsFormatDigits" class="settings-hint"></p></div>
+          <button class="utility-btn" id="settingsFormatLink" type="button" data-i18n="modal.settings.changeFormat">Change number display</button>
+        </section>
+        <section class="settings-category" aria-labelledby="settings-history">
+          <h2 id="settings-history" tabindex="-1" data-i18n="modal.settings.sectionHistory">History &amp; Privacy</h2>
           <div class="settings-field">
             <span class="settings-label" data-i18n="modal.settings.historyMode">Recording mode</span>
-            <div class="mode-toggle" role="group" aria-label="History recording mode">
+            <div class="mode-toggle" role="group" aria-label="History recording mode" data-i18n-aria-label="modal.settings.historyMode">
               <button class="mode-btn active" id="historyModeAutoBtn" type="button" aria-pressed="true" data-i18n="modal.settings.modeAuto">Auto-Save (~800ms)</button>
               <button class="mode-btn" id="historyModeManualBtn" type="button" aria-pressed="false" data-i18n="modal.settings.modeManual">Manual Save</button>
             </div>
@@ -1865,37 +1910,22 @@
               <option value="forever" selected data-i18n="modal.settings.retentionForever">Forever</option>
             </select>
           </div>
+          <p class="settings-hint" data-i18n="modal.settings.retentionHint">Pinned entries and entries with marks or notes are kept.</p>
           <div class="settings-data-row">
             <button class="utility-btn" id="settingsExportJsonBtn" type="button" data-i18n="action.exportJson">export json</button>
             <button class="utility-btn" id="settingsExportCsvBtn" type="button" data-i18n="action.exportCsv">export csv</button>
             <button class="utility-btn" id="settingsImportJsonBtn" type="button" data-i18n="action.importJson">import json</button>
           </div>
           <div class="settings-status hidden" id="settingsImportStatus" role="status" aria-live="polite"></div>
-        </div>
-
-        <div class="about-box desktop-appkey-box hidden" id="desktopAppKeyBox">
-          <div class="about-box-title" data-i18n="modal.settings.desktop">DESKTOP &amp; CALCULATOR KEY</div>
-          <label class="settings-toggle-row" for="appKey18Checkbox">
-            <span data-i18n="modal.settings.appkeyToggle">Open Mini Pop-Out with the keyboard Calculator key</span>
-            <input class="settings-checkbox" type="checkbox" id="appKey18Checkbox">
-          </label>
-          <p class="settings-hint" id="appKey18Status" data-i18n="modal.settings.appkeyHint">Backs up your prior Windows calculator binding and restores it when disabled or uninstalled.</p>
-        </div>
-
-        <div class="about-box">
-          <div class="about-box-title" data-i18n="modal.settings.layout">LAYOUT</div>
-          <button class="utility-btn" id="resetLayoutBtn" type="button" data-i18n="action.resetLayout">reset card order &amp; expand all</button>
-          <div class="settings-status" id="layoutStatusText" data-i18n="modal.settings.layoutHint">Card order and collapsed cards are saved locally on this device.</div>
-        </div>
-          </div>
-        </details>
+          <button class="utility-btn" id="settingsClearHistory" type="button" data-i18n="action.clearHistory">Clear history</button>
+          <p class="settings-privacy" data-i18n="modal.settings.privacyHint">Calculations stay on this device. PCT works offline and sends no telemetry.</p>
+        </section>
       </div>
-    </section>
-
-    <div class="modal-footer settings-modal-footer">
-      <button class="utility-btn" id="resetFocusDefaultsBtn" type="button" data-i18n="modal.settings.resetDefaults">Reset Safe Default</button>
-      <button class="calc-btn" id="closeSettingsBtn" type="button">Save &amp; Apply (Esc)</button>
     </div>
+    <footer class="modal-footer settings-modal-footer">
+      <p id="settingsSaveError" role="alert" class="settings-error" hidden data-i18n="modal.settings.saveError">Your settings could not be saved on this device.</p>
+      <button class="calc-btn" id="closeSettingsBtn" type="button" data-i18n="action.done">Done</button>
+    </footer>
   </div>
 </div>
 
@@ -1970,7 +2000,7 @@
     <div class="sr-only" id="paletteStatus" role="status" aria-live="polite" aria-atomic="true"></div>
     <div class="palette-footer" aria-hidden="true">
       <span><kbd class="kbd-pill">↑</kbd> <kbd class="kbd-pill">↓</kbd> <span data-i18n="palette.hintMove">move</span></span>
-      <span><kbd class="kbd-pill">Enter</kbd> <span data-i18n="palette.hintOpen">open</span></span>
+      <span><kbd class="kbd-pill">Enter</kbd> <span data-i18n="palette.hintOpen">Open</span></span>
       <span><kbd class="kbd-pill">Esc</kbd> <span data-i18n="palette.hintClose">close</span></span>
     </div>
   </div>

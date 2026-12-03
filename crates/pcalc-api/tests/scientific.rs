@@ -7,6 +7,56 @@ fn query(op: &str, args: Value) -> Value {
 }
 
 #[test]
+fn arbitrary_base_logs_round_after_division() {
+    for name in ["log", "logbase"] {
+        let eval = |argument| {
+            query(
+                "calc.scientific.eval",
+                json!({"expression":format!("{name}({argument})")}),
+            )
+        };
+        assert_eq!(eval("625,5")["result"]["value"], "4");
+        assert_eq!(eval("0.125,2")["result"]["value"], "-3");
+        assert_eq!(eval("1,0.5")["result"]["value"], "0");
+        assert_eq!(eval("1,1")["error"]["code"], "domain_error");
+    }
+}
+
+#[test]
+fn product_is_bounded_and_rejects_nonfinite_terms() {
+    let product = |expression, start: i64, end: i64| {
+        query(
+            "calc.calculus",
+            json!({"action":"product","expression":expression,"start":start,"end":end}),
+        )
+    };
+    assert_eq!(product("k", 1, 10)["result"]["value"], 3628800.0);
+    assert_eq!(product("k", 1, 0)["result"]["value"], 1.0);
+    assert_eq!(product("1", 1, 10000)["result"]["value"], 1.0);
+    for bad in [
+        product("1", 1, 10001),
+        product("1/k", -1, 1),
+        product("1e308", 1, 2),
+    ] {
+        assert_eq!(bad["error"]["code"], "domain_error");
+    }
+}
+
+#[test]
+fn unit_vectors_retain_direction_across_exponent_scales() {
+    for v in [
+        json!(["3", "4"]),
+        json!(["3e300", "4e300"]),
+        json!(["3e-300", "4e-300"]),
+    ] {
+        let result = query("calc.vector", json!({"action":"unit","a":v}));
+        assert_eq!(result["result"]["value"], json!(["0.6", "0.8"]));
+    }
+    let zero = query("calc.vector", json!({"action":"unit","a":["0","0","0"]}));
+    assert_eq!(zero["error"]["code"], "domain_error");
+}
+
+#[test]
 fn neighboring_real_roots_and_repeated_cubic_roots_stay_distinct() {
     for (coefficients, expected) in [
         (

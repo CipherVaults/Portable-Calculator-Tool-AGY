@@ -4,15 +4,16 @@ import { engineCall, getEngineMeta, getEngineMode } from "./engine.js";
 import { byId, copyToClipboard, el, trapTabKey } from "./dom.js";
 import {
   LOCALE_META,
-  PSEUDO_LOCALES,
+  formatLocaleNumber,
   getCurrentLocale,
   getDigitsMode,
   t,
   tp,
 } from "./i18n.js";
-import { getThemePreference } from "./theme.js";
+import { mountIcon } from "./icons.js";
+import { getActiveTheme, getThemePreference, onThemeChange } from "./theme.js";
 import { getA11yPrefs } from "./a11y-prefs.js";
-import { extractCalendarSpec, formatCalendarSummary } from "./storage.js";
+import { extractCalendarSpec } from "./storage.js";
 import {
   ALL_WORKSPACE_TOOLS,
   FOCUS_PRESETS,
@@ -23,6 +24,13 @@ import {
   resolveVisibleTools,
 } from "./focus-profiles.js";
 
+// Stable identifiers from the three date-core holiday presets.
+const SETTINGS_HOLIDAYS = {
+  us: ["newYearsDay", "mlkDay", "washingtonsBirthday", "memorialDay", "juneteenth", "independenceDay", "laborDay", "columbusDay", "veteransDay", "thanksgivingDay", "christmasDay"],
+  uk: ["newYearsDay", "goodFriday", "easterMonday", "earlyMayBankHoliday", "springBankHoliday", "summerBankHoliday", "christmasDay", "boxingDay", "royalWedding1981", "millennium1999", "goldenJubilee2002", "royalWedding2011", "diamondJubilee2012", "platinumJubilee2022", "stateFuneral2022", "coronation2023"],
+  eg: ["copticChristmas", "revolutionDay25Jan", "sinaiLiberationDay", "labourDay", "june30Revolution", "revolutionDay23Jul", "armedForcesDay", "copticEaster", "shamElNessim", "islamicNewYear", "mawlid", "eidAlFitr", "arafatDay", "eidAlAdha"],
+};
+
 export function initModals({
   getSettings,
   updateSettings,
@@ -31,6 +39,9 @@ export function initModals({
   onExportJson,
   onExportCsv,
   onTriggerImport,
+  onClearHistory,
+  getInstrumentSettings,
+  onOpenInstrumentSettings,
   onSelectTheme,
   onSelectLocale,
   onSelectDigits,
@@ -51,7 +62,6 @@ export function initModals({
   const hijriBlock = byId("hijriBlock");
   const hijriOffsetValue = byId("hijriOffsetValue");
   const firstDaySelect = byId("firstDayOfWeekSelect");
-  const calendarStatusText = byId("calendarStatusText");
   const customName = byId("customHolidayName");
   const customDate = byId("customHolidayDate");
   const customYearly = byId("customHolidayYearly");
@@ -79,12 +89,101 @@ export function initModals({
     for (const loc of LOCALE_META) {
       opts.push(el("option", { value: loc.code, text: loc.nativeName + " (" + loc.code + ")" }));
     }
-    for (const loc of PSEUDO_LOCALES) {
-      opts.push(el("option", { value: loc.code, text: loc.nativeName }));
-    }
+
     settingsLangSelect.replaceChildren(...opts);
   }
   populateLanguageSelect();
+
+  const scrollPane = byId("settingsScroll");
+  const sectionSelect = byId("settingsSectionSelect");
+  const sectionLinks = Array.from(settingsModal.querySelectorAll("[data-settings-target]"));
+  const sectionHeadings = sectionLinks.map(link => byId("settings-" + link.dataset.settingsTarget));
+  function markSection(id) {
+    sectionSelect.value = id;
+    for (const link of sectionLinks) {
+      if (link.dataset.settingsTarget === id) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  }
+  function showSection(id, focus = false) {
+    const heading = byId("settings-" + id);
+    if (!heading || !scrollPane.contains(heading)) return;
+    const delta = heading.parentElement.getBoundingClientRect().top - scrollPane.getBoundingClientRect().top;
+    scrollPane.scrollTop += delta;
+    markSection(id);
+    if (focus) heading.focus({ preventScroll: true });
+  }
+  for (const link of sectionLinks) {
+    link.addEventListener("click", event => showSection(link.dataset.settingsTarget, event.detail === 0));
+  }
+  sectionSelect.addEventListener("change", () => showSection(sectionSelect.value));
+  scrollPane.addEventListener("scroll", () => {
+    const top = scrollPane.getBoundingClientRect().top + 2;
+    let active = sectionLinks[0];
+    for (const [index, heading] of sectionHeadings.entries()) {
+      if (heading.parentElement.getBoundingClientRect().top <= top) active = sectionLinks[index];
+    }
+    if (scrollPane.scrollTop + scrollPane.clientHeight >= scrollPane.scrollHeight - 1) active = sectionLinks.at(-1);
+    markSection(active.dataset.settingsTarget);
+  }, { passive: true });
+  markSection("workspace");
+  settingsModal.querySelectorAll("[data-settings-icon]").forEach(node => mountIcon(node, node.dataset.settingsIcon, 17));
+  byId("settingsFormatLink").addEventListener("click", () => {
+    showSection("appearance");
+    settingsLangSelect.focus();
+  });
+  byId("settingsClearHistory").addEventListener("click", () => {
+    closeModal(settingsModal);
+    onClearHistory();
+  });
+  byId("settingsInstrumentLink").addEventListener("click", () => {
+    closeModal(settingsModal);
+    onOpenInstrumentSettings();
+  });
+  byId("holidayObservedSelect").addEventListener("change", event => {
+    const mode = event.target.value;
+    applyCalendarMutation(c => { c.observedMode = mode; });
+  });
+  byId("settingsIncludedHolidays").addEventListener("change", event => {
+    const input = event.target;
+    const holiday = input.dataset.holiday;
+    if (!holiday) return;
+    const included = input.checked;
+    const preset = getSettings().dateCalendar.preset;
+    applyCalendarMutation(c => {
+      const excluded = new Set(c.excludedHolidays?.[preset] || []);
+      if (included) excluded.delete(holiday);
+      else excluded.add(holiday);
+      c.excludedHolidays = { ...c.excludedHolidays, [preset]: [...excluded] };
+    });
+  });
+  let holidayListKey = "";
+  function syncHolidayRules(spec) {
+    const rules = SETTINGS_HOLIDAYS[spec.preset] || [];
+    byId("settingsHolidayRules").hidden = rules.length === 0;
+    byId("holidayObservedSelect").value = spec.observedMode;
+    const host = byId("settingsIncludedHolidays");
+    const listKey = spec.preset + "/" + getCurrentLocale();
+    if (listKey !== holidayListKey) {
+      holidayListKey = listKey;
+      host.replaceChildren(...rules.map(id => el("label", { className: "settings-toggle-row" }, [
+        el("span", { text: t("holiday." + id) }),
+        el("input", { type: "checkbox", className: "settings-checkbox", dataset: { holiday: id } }),
+      ])));
+    }
+    const excluded = spec.excludedHolidays?.[spec.preset] || [];
+    host.querySelectorAll("input").forEach(input => { input.checked = !excluded.includes(input.dataset.holiday); });
+  }
+  function syncFinishField() {
+    const field = byId("settingsFinishField");
+    const hide = getActiveTheme() !== "retro";
+    if (hide && field.contains(document.activeElement)) {
+      showSection("appearance");
+      settingsModal.querySelector("[data-theme-choice].active")?.focus();
+    }
+    field.hidden = hide;
+  }
+  onThemeChange(syncFinishField);
 
   async function syncDesktopAppKeyUi() {
     const invoke = window.__TAURI__?.core?.invoke;
@@ -94,7 +193,7 @@ export function initModals({
       if (st && st.supported) {
         desktopAppKeyBox.classList.remove("hidden");
         if (appKey18Checkbox) appKey18Checkbox.checked = Boolean(st.enabled);
-        if (appKey18Status && st.message) appKey18Status.textContent = st.message;
+        if (appKey18Status) appKey18Status.textContent = t("modal.settings.appkeyHint");
       } else {
         desktopAppKeyBox.classList.add("hidden");
       }
@@ -110,7 +209,7 @@ export function initModals({
     try {
       const st = await invoke("appkey_set_enabled", { enabled: desired });
       if (appKey18Checkbox) appKey18Checkbox.checked = Boolean(st.enabled);
-      if (appKey18Status && st.message) appKey18Status.textContent = st.message;
+      if (appKey18Status) appKey18Status.textContent = t("modal.settings.appkeyHint");
     } catch (err) {
       appKey18Checkbox.checked = !desired;
       if (appKey18Status) appKey18Status.textContent = String(err);
@@ -196,7 +295,15 @@ export function initModals({
     }
 
     byId("settingsMiniModeSelect").value = settings.miniDefaultMode || "standard";
-    const themePref = settings.theme || getThemePreference() || "terminal";
+    syncFinishField();
+    const instrument = getInstrumentSettings();
+    byId("settingsInstrumentLink").hidden = !visibleSet.has("scientific");
+    if (instrument) {
+      byId("settingsAngleValue").textContent = instrument.angleUnit.toUpperCase();
+      byId("settingsNumberValue").textContent = instrument.numberFormat;
+      byId("settingsComplexValue").textContent = ({ real: "ℝ", rect: "a+bi", polar: "r∠θ" })[instrument.complexMode];
+    }
+    const themePref = getThemePreference();
     document.querySelectorAll("#settingsThemeToggle [data-theme-choice]").forEach((btn) => {
       const on = btn.dataset.themeChoice === themePref;
       btn.classList.toggle("active", on);
@@ -212,8 +319,7 @@ export function initModals({
     const a11y = getA11yPrefs();
     document.querySelectorAll("#settingsContrastToggle [data-contrast-choice]").forEach((btn) => {
       const on = btn.dataset.contrastChoice === a11y.contrastPref;
-      btn.classList.toggle("active", on);
-      btn.setAttribute("aria-pressed", String(on));
+      btn.checked = on;
     });
     document.querySelectorAll("#settingsScaleToggle [data-scale-choice]").forEach((btn) => {
       const on = btn.dataset.scaleChoice === a11y.scale;
@@ -227,6 +333,10 @@ export function initModals({
       btn.setAttribute("aria-pressed", String(on));
     });
 
+    byId("settingsFormatExample").textContent = formatLocaleNumber(12.5) + (activeLang === "ar" && activeDigits === "arabic-indic" ? "٪" : "%");
+    byId("settingsFormatDigits").textContent = t(activeDigits === "arabic-indic" ? "modal.settings.digitsArabicIndic" : "modal.settings.digitsWestern");
+    const weekdays = t("cal.shortWeekdays").split("|");
+    weekendCustomFieldset.querySelectorAll("label span").forEach((label, i) => { label.textContent = weekdays[i]; });
     const spec = extractCalendarSpec(settings);
     const sorted = [...spec.weekend].sort((a, b) => a - b).join(",");
     let activePreset = "custom";
@@ -248,10 +358,10 @@ export function initModals({
     weekendError.classList.add("hidden");
 
     holidayPresetSelect.value = spec.preset;
+    syncHolidayRules(spec);
     hijriBlock.classList.toggle("hidden", spec.preset !== "eg");
     hijriOffsetValue.textContent = String(spec.hijriOffsetDays);
     firstDaySelect.value = settings?.dateCalendar?.firstDayOfWeek === "sunday" ? "sunday" : "monday";
-    calendarStatusText.textContent = formatCalendarSummary(settings);
     renderCustomHolidayList(spec.customHolidays);
 
     // History Auto-Save & Retention controls
@@ -285,16 +395,15 @@ export function initModals({
         type: "button",
         className: "reset-btn",
         text: t("action.delete"),
-        attrs: { "aria-label": "Remove " + h.name },
+        attrs: { "aria-label": t("action.delete") + " " + h.name },
       });
       delBtn.addEventListener("click", async () => {
-        const next = structuredClone(getSettings());
-        next.dateCalendar.customHolidays = (next.dateCalendar.customHolidays || []).filter((x) => x.id !== h.id);
-        await updateSettings(next);
-        syncSettingsUi();
+        await applyCalendarMutation(c => {
+          c.customHolidays = (c.customHolidays || []).filter(x => x.id !== h.id);
+        });
       });
-      const dateText = h.yearly
-        ? String(h.month).padStart(2, "0") + "-" + String(h.day).padStart(2, "0") + " (yearly)"
+      const dateText = h.kind === "yearly"
+        ? String(h.month).padStart(2, "0") + "-" + String(h.day).padStart(2, "0") + " (" + t("modal.settings.customYearly") + ")"
         : h.date || "";
       return el("li", { className: "custom-holiday-row" }, [
         el("span", { className: "holiday-hit-name", text: h.name + " · " + dateText }),
@@ -309,23 +418,25 @@ export function initModals({
     mutator(next.dateCalendar);
     const check = await engineCall("date.validate_calendar", { calendar: extractCalendarSpec(next) });
     if (check.ok !== "true") {
-      weekendError.textContent = check.error?.message || "Invalid calendar configuration.";
+      weekendError.textContent = t("modal.settings.calendarError");
       weekendError.classList.remove("hidden");
       return false;
     }
     weekendError.classList.add("hidden");
-    await updateSettings(next);
+    const saved = await updateSettings({
+      dateCalendar: current => {
+        mutator(current);
+        return current;
+      },
+    });
     syncSettingsUi();
-    return true;
+    return saved;
   }
 
   document.querySelectorAll("#settingsFocusPresetToggle [data-focus-choice]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const choice = normalizeFocusProfile(btn.dataset.focusChoice);
-      const next = structuredClone(getSettings());
-      next.focusProfile = choice;
-      next.visibleTools = [...FOCUS_PRESETS[choice].tools];
-      await updateSettings(next);
+      await updateSettings({ focusProfile: choice, visibleTools: [...FOCUS_PRESETS[choice].tools] });
       syncSettingsUi();
     });
   });
@@ -342,47 +453,32 @@ export function initModals({
         cb.checked = true;
         return;
       }
-      const next = structuredClone(getSettings());
-      next.visibleTools = chosen;
-      next.focusProfile = detectMatchingProfile(chosen);
-      await updateSettings(next);
+      await updateSettings({ visibleTools: chosen, focusProfile: detectMatchingProfile(chosen) });
       syncSettingsUi();
     });
   });
 
   document.querySelectorAll("#settingsSciFinishToggle [data-sci-finish-choice]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      const next = structuredClone(getSettings());
-      next.sciFinish = normalizeSciFinish(btn.dataset.sciFinishChoice);
-      await updateSettings(next);
+      await updateSettings({ sciFinish: normalizeSciFinish(btn.dataset.sciFinishChoice) });
       syncSettingsUi();
     });
   });
 
   document.querySelectorAll("#settingsDockModeToggle [data-dock-choice]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      const next = structuredClone(getSettings());
-      next.historyDock = normalizeHistoryDockMode(btn.dataset.dockChoice);
-      await updateSettings(next);
+      await updateSettings({ historyDock: normalizeHistoryDockMode(btn.dataset.dockChoice) });
       syncSettingsUi();
     });
   });
 
   settingsTactileCheckbox?.addEventListener("change", async () => {
-    const next = structuredClone(getSettings());
-    next.tactileKeys = Boolean(settingsTactileCheckbox.checked);
-    await updateSettings(next);
+    await updateSettings({ tactileKeys: Boolean(settingsTactileCheckbox.checked) });
     syncSettingsUi();
   });
 
   resetFocusDefaultsBtn?.addEventListener("click", async () => {
-    const next = structuredClone(getSettings());
-    next.focusProfile = "all";
-    next.visibleTools = [];
-    next.sciFinish = "obsidian";
-    next.historyDock = "auto";
-    next.tactileKeys = true;
-    await updateSettings(next);
+    await updateSettings({ focusProfile: "all", visibleTools: [], sciFinish: "obsidian", historyDock: "auto", tactileKeys: true });
     syncSettingsUi();
   });
 
@@ -396,8 +492,8 @@ export function initModals({
   });
 
   document.querySelectorAll("#settingsContrastToggle [data-contrast-choice]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      if (typeof onSelectContrast === "function") onSelectContrast(btn.dataset.contrastChoice);
+    btn.addEventListener("change", async () => {
+      if (typeof onSelectContrast === "function") await onSelectContrast(btn.dataset.contrastChoice);
       syncSettingsUi();
     });
   });
@@ -417,7 +513,7 @@ export function initModals({
   });
 
   byId("settingsMiniModeSelect").addEventListener("change", async (event) => {
-    await updateSettings({ ...getSettings(), miniDefaultMode: event.target.value });
+    await updateSettings({ miniDefaultMode: event.target.value });
     syncSettingsUi();
   });
 
@@ -455,7 +551,7 @@ export function initModals({
       });
       if (chosen.length === 7) {
         cb.checked = false;
-        weekendError.textContent = "The weekend cannot cover all seven days.";
+        weekendError.textContent = t("modal.settings.weekendError");
         weekendError.classList.remove("hidden");
         return;
       }
@@ -472,40 +568,30 @@ export function initModals({
   });
 
   byId("hijriOffsetMinusBtn").addEventListener("click", () => {
-    const cur = getSettings().dateCalendar.hijriOffsetDays || 0;
-    if (cur > -2) applyCalendarMutation((c) => { c.hijriOffsetDays = cur - 1; });
+    applyCalendarMutation(c => { c.hijriOffsetDays = Math.max(-2, (c.hijriOffsetDays || 0) - 1); });
   });
   byId("hijriOffsetPlusBtn").addEventListener("click", () => {
-    const cur = getSettings().dateCalendar.hijriOffsetDays || 0;
-    if (cur < 2) applyCalendarMutation((c) => { c.hijriOffsetDays = cur + 1; });
+    applyCalendarMutation(c => { c.hijriOffsetDays = Math.min(2, (c.hijriOffsetDays || 0) + 1); });
   });
 
   firstDaySelect.addEventListener("change", async () => {
-    const next = structuredClone(getSettings());
-    next.dateCalendar.firstDayOfWeek = firstDaySelect.value === "sunday" ? "sunday" : "monday";
-    await updateSettings(next);
-    syncSettingsUi();
+    const day = firstDaySelect.value === "sunday" ? "sunday" : "monday";
+    await applyCalendarMutation(c => { c.firstDayOfWeek = day; });
   });
 
   historyModeAutoBtn?.addEventListener("click", async () => {
-    const next = structuredClone(getSettings());
-    next.historyMode = "auto";
-    await updateSettings(next);
+    await updateSettings({ historyMode: "auto" });
     syncSettingsUi();
   });
 
   historyModeManualBtn?.addEventListener("click", async () => {
-    const next = structuredClone(getSettings());
-    next.historyMode = "manual";
-    await updateSettings(next);
+    await updateSettings({ historyMode: "manual" });
     syncSettingsUi();
   });
 
   historyRetentionSelect?.addEventListener("change", async () => {
     const val = historyRetentionSelect.value;
-    const next = structuredClone(getSettings());
-    next.historyRetentionDays = val === "forever" ? null : Number(val);
-    await updateSettings(next);
+    await updateSettings({ historyRetentionDays: val === "forever" ? null : Number(val) });
     syncSettingsUi();
   });
 
@@ -523,33 +609,41 @@ export function initModals({
     const name = customName.value.trim();
     const dateVal = customDate.value.trim();
     if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
-      customError.textContent = "Enter a holiday name and valid date (1900–2199).";
+      customError.textContent = t("modal.settings.holidayError");
       customError.classList.remove("hidden");
       return;
     }
     const parts = dateVal.split("-").map(Number);
-    const entry = customYearly.checked
-      ? { id: "ch-" + Date.now().toString(36), name, yearly: true, month: parts[1], day: parts[2] }
-      : { id: "ch-" + Date.now().toString(36), name, yearly: false, date: dateVal };
     const next = structuredClone(getSettings());
+    const ids = new Set((next.dateCalendar.customHolidays || []).map(h => h.id));
+    let id;
+    do {
+      const [word] = crypto.getRandomValues(new Uint32Array(1));
+      id = "c-" + word.toString(16).padStart(8, "0");
+    } while (ids.has(id));
+    const entry = customYearly.checked
+      ? { id, name, kind: "yearly", month: parts[1], day: parts[2] }
+      : { id, name, kind: "date", date: dateVal };
     next.dateCalendar.customHolidays = [...(next.dateCalendar.customHolidays || []), entry];
     const check = await engineCall("date.validate_calendar", { calendar: extractCalendarSpec(next) });
     if (check.ok !== "true") {
-      customError.textContent = check.error?.message || "Invalid custom holiday.";
+      customError.textContent = t("modal.settings.holidayError");
       customError.classList.remove("hidden");
       return;
     }
     customError.classList.add("hidden");
+    const saved = await updateSettings({ dateCalendar: c => ({
+      ...c, customHolidays: [...(c.customHolidays || []), entry],
+    }) });
+    if (!saved) return;
     customName.value = "";
     customDate.value = "";
     customYearly.checked = false;
-    await updateSettings(next);
     syncSettingsUi();
   });
 
   byId("resetLayoutBtn").addEventListener("click", async () => {
-    await resetCardLayouts();
-    byId("layoutStatusText").textContent = "Card order reset and all cards expanded.";
+    if (await resetCardLayouts()) byId("layoutStatusText").textContent = t("modal.settings.layoutReset");
   });
 
   function syncAboutUi() {

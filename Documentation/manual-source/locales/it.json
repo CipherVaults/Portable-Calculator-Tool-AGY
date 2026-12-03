@@ -1,0 +1,92 @@
+{
+  "ui": {
+    "title": "Manuale utente offline",
+    "reference": "Guida allo strumento",
+    "contents": "Indice",
+    "search": "Cerca un capitolo…",
+    "clear": "Cancella ricerca",
+    "empty": "Nessun capitolo contiene questo testo.",
+    "matches": "Capitoli trovati",
+    "print": "Stampa / PDF",
+    "example": "Esempi svolti",
+    "input": "Dati",
+    "output": "Risultato",
+    "key": "Tasto",
+    "action": "Funzione",
+    "applications": "Applicazioni e operazioni",
+    "back": "Torna alla calcolatrice"
+  },
+  "quick-start": {
+    "title": "Per iniziare",
+    "body": "Apri un’area di lavoro dalla barra superiore. Nelle modalità standard, scientifica e programmatore puoi digitare subito numeri e operatori. Prova {quick}, quindi premi {enter} per ottenere {five}. Usa la barra del titolo per spostare, ridurre, ingrandire o chiudere la finestra.",
+    "tip": "Dal menu dei profili puoi mostrare tutte e sei le aree, una selezione per l’uso quotidiano, lo studio o l’ingegneria, oppure una tua combinazione. Nascondere un’area conserva il lavoro salvato. Cambia area con {workspaces}, cerca un comando con {palette} o apri una Mini indipendente con {mini}."
+  },
+  "standard": {
+    "title": "Calcolatrice standard e memoria condivisa",
+    "body": "La calcolatrice esegue le operazioni nell’ordine di inserimento. Prova {standard} e premi di nuovo uguale per ripetere l’ultima operazione. Per un aumento digita {percent}. Il tasto percentuale calcola prima un decimo del primo importo e poi lo aggiunge.",
+    "tip": "Memorizza un risultato con {store}, cancella il display e richiamalo con {recall}. I venti posti sono visibili nel cassetto della memoria o nel pannello laterale e sono condivisi con la scientifica. Se dividi per zero, cancella la voce e scegli un divisore diverso da zero.",
+    "memory": "Tasti di memoria e correzione",
+    "recall": "Svuota la memoria / richiama la prima voce",
+    "adjust": "Somma in memoria / sottrai dalla memoria / memorizza",
+    "unary": "Reciproco / quadrato / radice quadrata",
+    "clear": "Cancella la voce / azzera il calcolo / elimina una cifra"
+  },
+  "scientific": {
+    "title": "Calcolatrice scientifica",
+    "graphTitle": "Confrontare un grafico con la sua tabella",
+    "graphSteps": "Apri {home}, scegli l’app per grafici e tabelle e inserisci {curve} come prima funzione. Traccia la curva. Nella tabella parti da {minusTwo} con passo {one}. Confronta ogni riga con il punto corrispondente.",
+    "graphRead": "Il minimo è in {vertex}. Le radici sono {roots}. Usa {solve} sul grafico per trovare una radice o il minimo. Se la soluzione è fuori dalla finestra, amplia i limiti e riprova.",
+    "keys": "Seleziona una delle dodici app sul display con le frecce e {ok}, oppure toccala direttamente. {exe} esegue il calcolo, {back} torna indietro di un livello e {home} apre il menu iniziale. Il bilanciere cambia pagina. Sul desktop il pannello di supporto segue lo strumento.",
+    "editing": "Usa {shift} o {alpha} per le funzioni secondarie stampate. Nella frazione a due livelli inserisci il numeratore, scendi al denominatore e spostati a destra per uscire. {format} cambia la rappresentazione del risultato. Apri {catalog} per le funzioni e {tools} per le operazioni dell’app. Controlla l’unità angolare nelle impostazioni dello strumento.",
+    "apps": "Prova i dati seguenti nelle rispettive app. Nel foglio elettronico modifica una cella sorgente e conferma per aggiornare quelle dipendenti. In statistica distingui la densità dalla probabilità cumulata.",
+    "errors": "Nell’app di calcolo, {negativeRoot} restituisce la radice complessa principale. Una matrice singolare non è invertibile. Scorri il menu con le frecce, conferma con {enter} e torna all’editor con Esc.",
+    "deck": "Tasti dello strumento, dall’alto in basso",
+    "row1": "Riattiva la calcolatrice o apri il menu delle applicazioni. Le frecce esterne cambiano scheda. Scorri un elenco con la freccia su o con il tasto per cambiare pagina.",
+    "row2": "Apri le impostazioni, torna indietro, spostati a sinistra o a destra, conferma o scendi di una pagina. Sulla tastiera puoi usare Esc, le frecce e Pag Giù.",
+    "row3": "Seleziona una funzione secondaria o una lettera, gestisci le variabili, scendi, consulta il catalogo o apri gli strumenti dell’app.",
+    "row4": "Inserisci x, una frazione, una radice quadrata, una potenza, un quadrato o una funzione esponenziale.",
+    "row5": "Separa gli argomenti, inserisci una funzione trigonometrica o raggruppa un’espressione tra parentesi.",
+    "row6": "Inserisci cifre, cancella il carattere precedente o svuota il campo. Anche Backspace cancella un carattere.",
+    "row7": "Inserisci cifre, moltiplica o dividi. Sulla tastiera usa * o /.",
+    "row8": "Inserisci cifre, somma o sottrai. Sulla tastiera usa + o −.",
+    "row9": "Inserisci zero, un punto decimale o un esponente di dieci. Scegli il formato del risultato o calcola con Invio.",
+    "trace": "Puoi tracciare fino a sei funzioni insieme. Aggiungi {secondCurve}, apri {tools} e attiva il tracciamento. Leggi le coordinate con le frecce sinistra e destra. In {solve} scegli l’intersezione delle prime due curve, poi passa da una soluzione all’altra."
+  },
+  "programmer": {
+    "title": "Programmatore e matrice di bit",
+    "body": "Scegli prima la lunghezza della parola. Le quattro letture mostrano gli stessi bit in esadecimale, decimale, ottale e binario. In modalità byte inserisci {hex} in esadecimale. Gli otto bit valgono uno. Senza segno il valore è {u255}, in complemento a due con segno è {negOne}.",
+    "tip": "Inverti il bit 7 per azzerare il segno. Il valore esadecimale diventa {sevenF}. Sono disponibili anche parole da 16, 32 e 64 bit. Nello scorrimento a destra quello logico inserisce zeri, quello aritmetico estende il segno. La rotazione con riporto include il bit di riporto."
+  },
+  "units": {
+    "title": "Conversione delle unità",
+    "body": "Scegli una delle dodici grandezze, seleziona le unità di partenza e arrivo e inserisci il valore. Scambiale per verificare il percorso inverso. Il pannello di confronto esprime la stessa quantità nelle altre unità della categoria.",
+    "tip": "Per la temperatura serve una traslazione oltre al fattore di scala. Inserisci {cold} e confronta Celsius e Fahrenheit. Lunghezza e temperatura sono grandezze diverse e non si convertono tra loro."
+  },
+  "date-countdown": {
+    "title": "Date e conto alla rovescia",
+    "body": "Per ottenere un intervallo ripetibile, scegli un inizio personalizzato, imposta entrambe le date e gli orari e salva il conto con un nome. Il conteggio in tempo reale parte dall’orologio locale. Modificando un conto protetto puoi aggiornarlo o crearne uno separato.",
+    "tip": "Imposta inizio settimana, fine settimana e festività regionali prima di contare i giorni lavorativi. Aggiungi le chiusure locali. L’opzione per la data finale include l’ultimo giorno. Gli esempi distinguono i calcoli di calendario dal tempo trascorso.",
+    "closures": "Per una ricorrenza o una chiusura annuale, inserisci data e nome tra le festività personalizzate e attiva la ripetizione annuale. Lasciala disattivata per una chiusura una tantum. Controlla nello stesso calendario quali giorni sono considerati festivi nel fine settimana."
+  },
+  "percentage": {
+    "title": "Percentuali",
+    "body": "Scegli il calcolo adatto alla domanda. Per una variazione inserisci prima il valore iniziale. Scambiare i valori cambia il denominatore. Prova un tasso con i pulsanti rapidi e copia il risultato o i passaggi.",
+    "tip": "Gli esempi seguono l’ordine dei campi. Se il valore iniziale è zero la variazione percentuale è indefinita. Per il ricarico dividi l’utile per il costo. Per il margine dividilo per il prezzo di vendita."
+  },
+  "minis-dock": {
+    "title": "Finestre Mini e pannello laterale",
+    "body": "Apri una Mini di base o scientifica dal menu della finestra o con {mini}. Nelle impostazioni desktop puoi associare il tasto Calcolatrice all’apertura di una nuova Mini a ogni pressione. Possono essercene fino a 50. Usa la puntina per tenerne una in primo piano.",
+    "tip": "Sul desktop la Mini di base si apre a {basic}, oppure a {wide} con la cronologia, e ricorda dimensioni e stato del pannello. La scientifica parte da {sciSize} se lo spazio lo consente, inclusa la barra da 36 pixel. All’apertura l’altezza è limitata all’82% dello schermo. Trascina un angolo per mantenere le proporzioni. {dock} apre cronologia e memoria nella finestra principale.",
+    "history": "Cerca nella cronologia per strumento. Apri una voce per vedere i passaggi o aggiungere una nota. Fissa un risultato per conservarlo quando scadono le voci precedenti non protette."
+  },
+  "appearance": {
+    "title": "Temi, lingua e accessibilità",
+    "body": "Scegli il tema terminale, chiaro, rétro o del dispositivo. Il contrasto elevato è attivo per impostazione predefinita. La modalità standard usa i colori più tenui del tema. L’opzione del dispositivo segue la sua preferenza di contrasto. Nel tema rétro puoi scegliere la finitura della scientifica.",
+    "tip": "Sono disponibili dodici lingue e dimensioni del testo dal 100% al 150%. In arabo la navigazione è speculare e sono disponibili le cifre arabo-indiane. Le formule conservano il loro verso di lettura. Cambiare lingua qui mantiene il capitolo e la lingua della calcolatrice."
+  },
+  "shortcuts-privacy": {
+    "title": "Scorciatoie, riservatezza e limiti",
+    "body": "L’applicazione di CipherVaults salva il lavoro localmente senza telemetria. Il periodo di conservazione riguarda le voci non protette. Quelle fissate, contrassegnate o annotate vengono conservate. Esporta in JSON per un backup o in CSV per consultare la cronologia. Un documento di una versione successiva non supportata rimane di sola lettura.",
+    "tip": "L’aritmetica decimale usa fino a 34 cifre significative. Grafici e solutori numerici usano approssimazioni. Le date civili vanno da {dateLo} a {dateHi}. I calendari delle festività regionali coprono {years}. Le stime del calendario islamico tabulare sono regolabili fino a due giorni in entrambe le direzioni."
+  }
+}

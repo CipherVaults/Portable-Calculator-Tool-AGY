@@ -20,5 +20,7 @@
 | Unified closed-op JSON API & store validators | `crates/pcalc-api/` | `crates/pcalc-wasm/` |
 | Cross-platform atomic durable store | `crates/pcalc-store/` | `src-tauri/src/commands.rs` |
 | Mini launch, slot ownership and default mode | `src-tauri/src/commands.rs`, `web/src/mini-windows.js` | `web/src/main.js`, `web/src/modals.js`, `scripts/browser-boot.mjs` |
-| Casio history wire format and replay | `crates/pcalc-api/src/store.rs`, `web/src/tools/scientific.js` | `web/src/tools/scientific-panels.js`, `web/src/tools/graphing.js`, `web/src/storage.js` |
+| Scientific history wire format and replay | `crates/pcalc-api/src/store.rs`, `web/src/tools/scientific.js` | `web/src/tools/scientific-panels.js`, `web/src/tools/graphing.js`, `web/src/storage.js` |
+| Offline manual chapters and worked examples | `Documentation/manual-source/` | `scripts/build-manual.mjs`, `scripts/manual-qa.mjs` |
+| Cross-surface mathematical accuracy | `scripts/math-stress-oracle.py`, `scripts/math-stress-qa.mjs` | `scripts/math-stress-ui.mjs`, `scripts/math-stress-graphs.mjs`, `scripts/math-stress-workspaces.mjs` |
 | Product artwork and Windows rendering | `assets/icon-master.png`, `scripts/generate-icons.py` | `src-tauri/icons/`, `scripts/desktop-visual-qa.ps1` |

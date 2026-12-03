@@ -1,0 +1,92 @@
+{
+  "ui": {
+    "title": "Çevrimdışı kullanım kılavuzu",
+    "reference": "Cihaz başvuru kılavuzu",
+    "contents": "İçindekiler",
+    "search": "Bölüm ara…",
+    "clear": "Aramayı temizle",
+    "empty": "Bu metni içeren bölüm bulunamadı.",
+    "matches": "Eşleşen bölümler",
+    "print": "Yazdır / PDF",
+    "example": "Çözümlü örnekler",
+    "input": "Girdi",
+    "output": "Sonuç",
+    "key": "Tuş",
+    "action": "İşlev",
+    "applications": "Uygulamalar ve işlemler",
+    "back": "Hesap makinesine dön"
+  },
+  "quick-start": {
+    "title": "Hızlı başlangıç",
+    "body": "Üst çubuktan bir çalışma alanı açın. Standart, bilimsel ve programcı alanlarında sayıları ve işlem işaretlerini doğrudan yazabilirsiniz. {quick} yazıp {enter} tuşuna basın. Sonuç {five} olur. Masaüstü penceresini başlık çubuğundan taşıyabilir, küçültebilir, büyütebilir veya kapatabilirsiniz.",
+    "tip": "Odak menüsünden altı alanın tümünü, günlük kullanım, öğrenim veya mühendislik profilini ya da kendi seçiminizi açın. Bir alanı gizlemek kayıtlı çalışmanızı korur. {workspaces} ile alan değiştirin, {palette} ile komut arayın veya {mini} ile bağımsız bir Mini açın."
+  },
+  "standard": {
+    "title": "Standart hesap makinesi ve ortak bellek",
+    "body": "Standart hesap makinesi işlemleri giriş sırasına göre yapar. {standard} girin ve son işlemi yinelemek için eşittir tuşuna yeniden basın. Bir tutarı artırmak için {percent} girin. Yüzde tuşu önce ilk tutarın onda birini bulur, sonra ekler.",
+    "tip": "Sonucu {store} ile kaydedin, ekranı temizleyip {recall} ile geri çağırın. Bellek çekmecesi veya yan panelden 20 yuvayı inceleyin. Bilimsel hesap makinesi de aynı belleği kullanır. Sıfıra bölme hatasında girdiyi temizleyin ve sıfırdan farklı bir bölen yazın.",
+    "memory": "Bellek ve düzenleme tuşları",
+    "recall": "Belleği temizle / en üstteki kaydı çağır",
+    "adjust": "Belleğe ekle / bellekten çıkar / değeri kaydet",
+    "unary": "Çarpmaya göre ters / kare / karekök",
+    "clear": "Girdiyi temizle / işlemi temizle / bir basamak sil"
+  },
+  "scientific": {
+    "title": "Bilimsel hesap makinesi",
+    "graphTitle": "Grafiği değer tablosuyla karşılaştırma",
+    "graphSteps": "{home} tuşuyla grafik ve tablo uygulamasını açın. İlk fonksiyona {curve} girip eğriyi çizin. Tabloda başlangıcı {minusTwo}, adımı {one} seçin. Her satırı eğrinin ilgili noktasıyla karşılaştırın.",
+    "graphRead": "Minimum nokta {vertex}, kökler ise {roots} olur. Grafikte {solve} ile bir kökü veya minimumu bulun. Çözüm pencerenin dışındaysa sınırları genişletip yeniden deneyin.",
+    "keys": "Ekrandaki on iki uygulamadan birini yön tuşları ve {ok} ile seçin veya doğrudan dokunun. {exe} hesaplar, {back} bir düzey geri döner ve {home} ana menüyü açar. Sayfa tuşuyla sayfalar arasında geçin. Masaüstündeki yardımcı panel cihazla eş zamanlı çalışır.",
+    "editing": "Tuşlardaki ikincil işlevlere {shift} veya {alpha} ile erişin. Kesirde payı girin, paydaya inin ve sağa giderek kesirden çıkın. {format} sonuç gösterimini değiştirir. İşlevler için {catalog}, geçerli uygulamadaki işlemler için {tools} menüsünü açın. Açı birimini cihaz ayarlarından kontrol edin.",
+    "apps": "Aşağıdaki girdileri ilgili uygulamalarda deneyin. Hesap tablosunda bir kaynak hücreyi değiştirip onaylayarak bağlı hücreleri güncelleyin. İstatistikte yoğunluk ile birikimli olasılığı ayırt edin.",
+    "errors": "Hesaplama uygulamasında {negativeRoot} karmaşık karekökün asal değerini verir. Tekil bir matrisin tersi yoktur. Menüde oklarla ilerleyin, {enter} ile onaylayın ve Esc ile düzenleyiciye dönün.",
+    "deck": "El cihazının tuşları, yukarıdan aşağıya",
+    "row1": "Cihazı uyandırın veya uygulama menüsünü açın. Uçlardaki oklar sekmeleri değiştirir. Listede ilerlemek için yukarı oku veya sayfa tuşunu kullanın.",
+    "row2": "Cihaz ayarlarını açın, bir düzey geri dönün, sola veya sağa gidin, seçimi onaylayın ya da bir sayfa aşağı inin. Klavyede Esc, oklar ve Page Down tuşlarını kullanabilirsiniz.",
+    "row3": "İkincil işlevi veya harfi seçin, değişkenleri yönetin, aşağı inin, işlev kataloğunu ya da uygulamanın araçlarını açın.",
+    "row4": "x, kesir, karekök, üs, kare veya üstel işlev girin.",
+    "row5": "Bağımsız değişkenleri ayırın, trigonometrik işlev ekleyin veya ifadeyi paranteze alın.",
+    "row6": "Rakam girin, önceki karakteri silin veya giriş alanını temizleyin. Geri silme tuşu da bir karakter siler.",
+    "row7": "Rakam girin, çarpın veya bölün. Klavyede * veya / kullanın.",
+    "row8": "Rakam girin, toplayın veya çıkarın. Klavyede + veya − kullanın.",
+    "row9": "Sıfır, ondalık nokta veya onun üs kuvvetini girin. Sonucun gösterim biçimini seçin ya da Enter ile hesaplayın.",
+    "trace": "Aynı anda altı işlev çizebilirsiniz. {secondCurve} ekleyin, {tools} menüsünü açıp izlemeyi seçin. Koordinatları okumak için sağa veya sola ilerleyin. {solve} menüsünde ilk iki eğrinin kesişimini seçip iki çözümü de inceleyin."
+  },
+  "programmer": {
+    "title": "Programcı ve bit matrisi",
+    "body": "Sayıyı girmeden önce sözcük uzunluğunu seçin. Dört gösterge aynı bitleri onaltılık, onluk, sekizlik ve ikilik tabanda gösterir. Bayt modunda onaltılık {hex} girin. Sekiz bitin tümü birdir. İşaretsiz değer {u255}, işaretli ikinin tümleyeni değeri {negOne} olur.",
+    "tip": "İşaret bitini temizlemek için 7. biti değiştirin. Onaltılık değer {sevenF} olur. 16, 32 veya 64 bitlik sözcükler de seçilebilir. Mantıksal sağa kaydırma sıfır ekler, aritmetik kaydırma işareti korur ve elde üzerinden döndürme elde bitini de içerir."
+  },
+  "units": {
+    "title": "Birim dönüştürücüleri",
+    "body": "On iki kategoriden birini, kaynak birimi ve hedef birimi seçip değeri girin. Ters dönüşümü denetlemek için birimlerin yerini değiştirin. Karşılaştırma paneli aynı büyüklüğü kategorideki diğer birimlerle gösterir.",
+    "tip": "Sıcaklık dönüşümünde ölçek çarpanının yanında bir başlangıç farkı vardır. {cold} girerek Celsius ve Fahrenheit sonuçlarını karşılaştırın. Uzunluk ve sıcaklık farklı büyüklüklerdir ve birbirine dönüştürülemez."
+  },
+  "date-countdown": {
+    "title": "Tarih ve geri sayım",
+    "body": "Aynı süreyi yeniden hesaplayabilmek için özel başlangıç seçin, iki tarih ve saati girin, sonra geri sayımı adlandırıp kaydedin. Canlı geri sayım yerel saatten başlar. Korumalı bir kaydı düzenlerken o kaydı güncelleyebilir veya yeni bir sayaç oluşturabilirsiniz.",
+    "tip": "İş günlerini saymadan önce haftanın başlangıcını, hafta sonunu ve tatil bölgesini seçin. Yerel tatilleri ekleyin. Bitiş tarihini dahil etme seçeneği son günü de sayar. Örnekler takvim hesabı ile geçen süreyi karşılaştırır.",
+    "closures": "Yıl dönümü veya her yıl tekrarlanan bir tatil için özel tatillere tarih ve ad girip yıllık tekrarı açın. Tek seferlik tatillerde bu seçeneği kapalı tutun. Aynı takvimde hangi günlerin hafta sonu sayıldığını kontrol edin."
+  },
+  "percentage": {
+    "title": "Yüzdeler",
+    "body": "Sorunuza uygun işlemi seçin. Değişim hesabında ilk alana eski değeri yazın. Değerleri yer değiştirince payda da değişir. Hızlı oran düğmeleriyle deneme yapıp sonucu veya işlem adımlarını kopyalayın.",
+    "tip": "Örneklerde girdiler formdaki sıradadır. İlk değer sıfırsa yüzdesel değişim tanımsızdır. Maliyet üzerine kâr oranı için kârı maliyete, kâr marjı için aynı kârı satış fiyatına bölün."
+  },
+  "minis-dock": {
+    "title": "Mini pencereler ve yan panel",
+    "body": "Pencere menüsünden veya {mini} ile temel ya da bilimsel Mini açın. Masaüstü ayarlarında Hesap Makinesi tuşunu her basışta yeni bir Mini açacak şekilde atayabilirsiniz. Aynı anda en çok 50 Mini çalışır. Bir pencereyi önde tutmak için raptiyeyi kullanın.",
+    "tip": "Masaüstünde temel Mini {basic}, geçmiş açıkken {wide} boyutunda başlar. Boyutu ve panel durumu saklanır. Bilimsel Mini yeterli yer varsa 36 piksellik başlık dahil {sciSize} boyutunda açılır. İlk yükseklik ekranın %82’sini aşmaz. Oranları koruyarak boyutlandırmak için köşeden sürükleyin. Ana geçmiş ve bellek panelini {dock} ile açın.",
+    "history": "Geçmişte araca göre arama yapın. İşlem adımlarını görmek veya not eklemek için kaydı açın. Korumasız eski kayıtların saklama süresi dolduğunda da tutmak istediğiniz sonucu sabitleyin."
+  },
+  "appearance": {
+    "title": "Temalar, dil ve erişilebilirlik",
+    "body": "Terminal, aydınlık, retro veya cihaz temasını seçin. Yüksek karşıtlık varsayılandır. Standart seçenek temanın daha yumuşak renklerini kullanır. Cihaz seçeneği sistemin karşıtlık tercihini izler. Bilimsel cihazın kasa görünümü retro temada seçilebilir.",
+    "tip": "On iki dil ve %100 ile %150 arasında metin boyutları sunulur. Arapçada gezinme yönü tersine döner ve Arap-Hint rakamları seçilebilir. Formüllerin okuma sırası korunur. Kılavuz dilini değiştirdiğinizde bölüm ve hesap makinesinin dili korunur."
+  },
+  "shortcuts-privacy": {
+    "title": "Kısayollar, gizlilik ve sınırlar",
+    "body": "CipherVaults uygulaması çalışmanızı telemetri göndermeden cihazda saklar. Saklama süresi korumasız geçmişe uygulanır. Sabitlenen, işaretlenen veya not eklenen kayıtlar korunur. Yedek için JSON, geçmişi incelemek için CSV olarak dışa aktarın. Desteklenmeyen yeni sürümlü belgeler salt okunur açılır.",
+    "tip": "Ondalık aritmetikte en çok 34 anlamlı basamak kullanılır. Grafikler ve sayısal çözücüler yaklaşık sonuç verir. Takvim tarihleri {dateLo} ile {dateHi}, bölgesel tatil listeleri {years} aralığını kapsar. Tablolu hicri takvimle tahmin edilen bayramlar iki güne kadar kaydırılabilir."
+  }
+}

@@ -1,4 +1,4 @@
-import { engineCall } from "../engine.js";
+import { engineCall, historySnapshot } from "../engine.js";
 import { el, byId, focusableWithin } from "../dom.js";
 import { t, localizeDigits, normalizeAsciiDigits } from "../i18n.js";
 import { mountInstrumentHardware, instrumentGlyph } from "./instrument-hardware.js";
@@ -8,7 +8,7 @@ import { openInstrumentSession } from "./instrument-session.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
 import { textbookExpression, textbookDecimal, textbookMixed } from "./textbook.js";
-import { CASIO_CATALOG, reduceCatalogExpression } from "./casio-catalog.js";
+import { SCIENTIFIC_CATALOG, reduceCatalogExpression } from "./scientific-catalog.js";
 
 const LCD_APPS = [
   ["calculate", "lcd.calculate", "calculate"],
@@ -44,7 +44,7 @@ const LCD_TABS = {
 };
 const LCD_TAB_NAMES = {
   worksheet: "lcd.calculate",
-  history: "nav.history",
+  history: "label.history",
   functions: "lcd.functions",
   graph: "sci.graph",
   table: "sci.table",
@@ -334,20 +334,30 @@ export function initScientificTool({
       const resolved = source.replace(/\b[A-Z]\b/g, (s) => (symbols.has(s) ? "(" + symbols.get(s) + ")" : s));
       const reduced = await reduceCatalogExpression(resolved, unit, previousAns);
       const root = mathDocument(reduced);
-      const r = await engineCall("calc.scientific.document", {
+      const complexAns = previousAns.endsWith("i");
+      let r = await engineCall("calc.scientific.document", {
         version: 1,
         root,
-        bindings: { ...Object.fromEntries(symbols), Ans: previousAns },
+        bindings: {
+          ...Object.fromEntries(Array.from(symbols).filter(([,v]) => !v.endsWith("i"))),
+          Ans: complexAns ? "0" : previousAns,
+        },
         angleUnit: unit,
         requestedRepresentation: "decimal",
       });
+      // The real worksheet retains its exact/surd engine. Resolve imaginary
+      // operands and principal square roots using the complex arithmetic engine.
+      if ((complexAns && /\bans\b/i.test(reduced)) ||
+          (r.ok !== "true" && /(?:^|[^a-zA-Z_])i\b|sqrt\s*\(|√/i.test(reduced))) {
+        r = await engineCall("calc.complex.eval", { expression: reduced, ans: previousAns });
+      }
       if (r.ok !== "true") throw Error(r.error?.message || t("sci.invalid"));
       const value = String(r.result.value);
       ans = value;
       if (ticket === exprRevision) {
         canonical = value;
         dmsText = null;
-        exact = reduced === resolved ? r.result.exact : null;
+        exact = reduced === resolved ? (r.result.exact ?? null) : null;
         evaluated = true;
         error.classList.add("hidden");
         expression.removeAttribute("aria-invalid");
@@ -370,7 +380,7 @@ export function initScientificTool({
           expression: source,
           result,
           inputs,
-          casioState: {
+          instrumentState: {
             version: 1,
             mode: "runmat",
             settings: settings(),
@@ -828,7 +838,7 @@ export function initScientificTool({
                 },
               ]
             : []),
-          ...CASIO_CATALOG.map(([k, tokens]) => ({
+          ...SCIENTIFIC_CATALOG.map(([k, tokens]) => ({
             label: t(k),
             items: tokens.map((token) => ({ label: token, run: () => insert(token) })),
           })),
@@ -1142,7 +1152,7 @@ export function initScientificTool({
     const choices = [
       ["graph", "sci.graph"],
       ["table", "sci.table"],
-      ["history", "nav.history"],
+      ["history", "label.history"],
       ["variable", "lcd.variables"],
     ];
     tabs.replaceChildren(
@@ -1173,8 +1183,8 @@ export function initScientificTool({
     if (s.resultFormat) resultFormat = s.resultFormat;
   }
   async function restoreEntry(entry) {
-    let data = entry.casioState?.inputs || entry.inputs || {};
-    applySettings(entry.casioState?.settings);
+    let data = historySnapshot(entry)?.inputs || entry.inputs || {};
+    applySettings(historySnapshot(entry)?.settings);
     const distributions = {
       normalPdf: ["normal", "density"],
       normalCdf: ["normal", "cdf"],

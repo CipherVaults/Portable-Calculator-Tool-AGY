@@ -1,0 +1,92 @@
+{
+  "ui": {
+    "title": "Manuel d’utilisation hors ligne",
+    "reference": "Référence de l’instrument",
+    "contents": "Sommaire",
+    "search": "Rechercher un chapitre…",
+    "clear": "Effacer la recherche",
+    "empty": "Aucun chapitre ne contient ce texte.",
+    "matches": "Chapitres trouvés",
+    "print": "Imprimer / PDF",
+    "example": "Exemples corrigés",
+    "input": "Saisie",
+    "output": "Résultat",
+    "key": "Touche",
+    "action": "Fonction",
+    "applications": "Applications et opérations",
+    "back": "Revenir à la calculatrice"
+  },
+  "quick-start": {
+    "title": "Prise en main",
+    "body": "Ouvrez un espace depuis la barre supérieure. En modes standard, scientifique et programmeur, saisissez directement les chiffres et les opérateurs. Essayez {quick}, puis appuyez sur {enter} pour obtenir {five}. La barre de titre permet de déplacer, réduire, agrandir ou fermer la fenêtre.",
+    "tip": "Le menu des profils propose les six espaces, une sélection quotidienne, un bureau d’étude, un bureau d’ingénierie ou un choix personnel. Masquer un espace conserve le travail enregistré. Changez d’espace avec {workspaces}, cherchez une commande avec {palette} ou ouvrez une Mini indépendante avec {mini}."
+  },
+  "standard": {
+    "title": "Calculatrice standard et mémoire partagée",
+    "body": "Les opérations sont exécutées au fil de la saisie. Essayez {standard}, puis appuyez de nouveau sur égal pour répéter la dernière opération. Pour une augmentation, saisissez {percent}. Le pourcentage calcule ici le dixième du premier montant avant de l’ajouter.",
+    "tip": "Mémorisez un résultat avec {store}, effacez l’écran et rappelez-le avec {recall}. Consultez les vingt emplacements dans le tiroir mémoire ou le volet latéral. La calculatrice scientifique partage cette mémoire. En cas de division par zéro, effacez la saisie et choisissez un diviseur non nul.",
+    "memory": "Touches de mémoire et de correction",
+    "recall": "Effacer la mémoire / rappeler la première valeur",
+    "adjust": "Ajouter à la mémoire / en soustraire / mémoriser une valeur",
+    "unary": "Inverse / carré / racine carrée",
+    "clear": "Effacer la saisie / effacer le calcul / supprimer un chiffre"
+  },
+  "scientific": {
+    "title": "Calculatrice scientifique",
+    "graphTitle": "Comparer une courbe à son tableau de valeurs",
+    "graphSteps": "Ouvrez {home}, choisissez l’application de graphes et de tableaux, puis saisissez {curve} comme première fonction. Tracez la courbe. Dans le tableau, partez de {minusTwo} avec un pas de {one}. Associez chaque ligne au point correspondant.",
+    "graphRead": "Le minimum est atteint en {vertex}. Les racines sont {roots}. Sur le graphe, utilisez {solve} pour rechercher une racine ou le minimum. Si la solution se trouve hors de la fenêtre, élargissez les bornes et recommencez.",
+    "keys": "Sélectionnez une des douze applications à l’écran avec les flèches et {ok}, ou touchez-la directement. {exe} lance le calcul, {back} remonte d’un niveau et {home} ouvre l’accueil. La bascule permet de changer de page. Sur le bureau, le volet compagnon suit l’instrument.",
+    "editing": "Utilisez {shift} ou {alpha} pour accéder aux fonctions secondaires imprimées. Dans une fraction, saisissez le numérateur, descendez au dénominateur, puis sortez par la droite. {format} change la présentation du résultat. Ouvrez {catalog} pour les fonctions et {tools} pour les opérations de l’application. Vérifiez l’unité d’angle dans les réglages de l’instrument.",
+    "apps": "Essayez les saisies ci-dessous dans les applications indiquées. Dans le tableur, modifiez une cellule source et validez pour recalculer les cellules dépendantes. En statistique, distinguez densité et probabilité cumulée.",
+    "errors": "Dans l’application de calcul, {negativeRoot} donne la racine complexe principale. Une matrice singulière n’a pas d’inverse. Parcourez le menu avec les flèches, validez avec {enter} et revenez à l’éditeur avec Échap.",
+    "deck": "Les touches, de haut en bas",
+    "row1": "Réveillez la calculatrice ou ouvrez le menu des applications. Les flèches extérieures changent d’onglet. Parcourez une liste avec la flèche vers le haut ou la touche de défilement par page.",
+    "row2": "Ouvrez les réglages, revenez en arrière, déplacez-vous à gauche ou à droite, validez ou descendez d’une page. Sur le clavier, utilisez Échap, les flèches et Page suivante.",
+    "row3": "Sélectionnez une fonction secondaire ou une lettre, gérez les variables, descendez, parcourez les fonctions ou ouvrez les outils de l’application.",
+    "row4": "Saisissez x, une fraction, une racine carrée, une puissance, un carré ou une exponentielle.",
+    "row5": "Séparez des arguments, insérez une fonction trigonométrique ou regroupez une expression entre parenthèses.",
+    "row6": "Saisissez des chiffres, effacez le caractère précédent ou videz la saisie. La touche Retour arrière efface aussi un caractère.",
+    "row7": "Saisissez des chiffres, multipliez ou divisez. Sur le clavier, utilisez * ou /.",
+    "row8": "Saisissez des chiffres, additionnez ou soustrayez. Sur le clavier, utilisez + ou −.",
+    "row9": "Saisissez zéro, un point décimal ou un exposant de dix. Choisissez le format du résultat ou lancez le calcul avec Entrée.",
+    "trace": "Vous pouvez tracer jusqu’à six fonctions à la fois. Ajoutez {secondCurve}, ouvrez {tools} et activez le suivi de courbe. Lisez les coordonnées avec les flèches gauche et droite. Dans {solve}, choisissez l’intersection des deux premières courbes, puis parcourez les deux solutions."
+  },
+  "programmer": {
+    "title": "Programmeur et grille de bits",
+    "body": "Choisissez la taille du mot avant la saisie. Les quatre lectures représentent les mêmes bits en hexadécimal, décimal, octal et binaire. En mode octet, saisissez {hex} en hexadécimal. Les huit bits valent un. La valeur non signée est {u255}, celle en complément à deux signé est {negOne}.",
+    "tip": "Inversez le bit 7 pour effacer le bit de signe. La valeur hexadécimale devient {sevenF}. Les mots peuvent aussi comporter 16, 32 ou 64 bits. Le décalage logique à droite insère des zéros, le décalage arithmétique prolonge le signe et la rotation avec retenue inclut le bit de retenue."
+  },
+  "units": {
+    "title": "Conversions d’unités",
+    "body": "Choisissez une des douze familles, les unités de départ et d’arrivée, puis saisissez la valeur. Permutez les unités pour vérifier la conversion inverse. Le volet de comparaison exprime la même quantité dans les autres unités de la famille.",
+    "tip": "La température fait intervenir un décalage en plus du facteur d’échelle. Entrez {cold} et comparez degrés Celsius et Fahrenheit. Une longueur et une température appartiennent à des familles incompatibles."
+  },
+  "date-countdown": {
+    "title": "Dates et compte à rebours",
+    "body": "Pour reproduire un intervalle, choisissez un départ personnalisé, réglez les deux dates et heures, puis nommez et enregistrez le compte à rebours. En direct, il part de l’horloge locale. En modifiant un compte protégé, choisissez de le mettre à jour ou d’en créer un autre.",
+    "tip": "Avant de compter les jours ouvrés, réglez le début de semaine, les jours de repos et la région des jours fériés. Ajoutez les fermetures locales. L’option d’inclusion compte aussi la date de fin. Les exemples distinguent calcul calendaire et durée écoulée.",
+    "closures": "Pour un anniversaire ou une fermeture annuelle, saisissez la date et le nom parmi les jours fériés personnalisés et activez la répétition annuelle. Laissez-la désactivée pour une fermeture ponctuelle. Vérifiez les jours de week-end dans le même calendrier."
+  },
+  "percentage": {
+    "title": "Pourcentages",
+    "body": "Choisissez le calcul qui correspond à la question. Pour une variation, entrez d’abord la valeur initiale. Inverser les valeurs change le dénominateur. Essayez un taux prédéfini, puis copiez le résultat ou les étapes.",
+    "tip": "Les exemples suivent l’ordre des champs. Si la valeur initiale est nulle, la variation en pourcentage est indéfinie. Pour le taux de marge sur coût, divisez le bénéfice par le coût. Pour le taux sur vente, divisez-le par le prix de vente."
+  },
+  "minis-dock": {
+    "title": "Fenêtres Mini et volet latéral",
+    "body": "Ouvrez une Mini simple ou scientifique depuis le menu de fenêtre ou avec {mini}. Dans les réglages de bureau, vous pouvez associer la touche Calculatrice à l’ouverture d’une nouvelle Mini. Jusqu’à 50 peuvent coexister. Utilisez l’épingle pour garder une fenêtre au premier plan.",
+    "tip": "La Mini simple s’ouvre à {basic}, ou {wide} avec l’historique, et mémorise sa taille et l’état du volet. La scientifique s’ouvre à {sciSize} si l’espace le permet, avec un bandeau de 36 pixels. Sa hauteur initiale ne dépasse pas 82% de celle de l’écran. Faites glisser un coin pour conserver les proportions. {dock} ouvre le volet principal d’historique et de mémoire.",
+    "history": "Recherchez dans l’historique par outil. Ouvrez une entrée pour lire les étapes ou ajouter une note. Épinglez un résultat pour le conserver à l’expiration des anciennes entrées non protégées."
+  },
+  "appearance": {
+    "title": "Thèmes, langue et accessibilité",
+    "body": "Choisissez le thème terminal, clair, rétro ou celui de l’appareil. Le contraste élevé est activé par défaut. Le mode standard utilise les couleurs plus douces du thème. Le réglage de l’appareil suit sa préférence de contraste. La finition de l’instrument scientifique se choisit en mode rétro.",
+    "tip": "Douze langues et des tailles de texte de 100% à 150% sont disponibles. En arabe, la navigation s’inverse et les chiffres arabo-indiens sont disponibles. Les formules gardent leur sens de lecture. Changer la langue du manuel conserve le chapitre et la langue de la calculatrice."
+  },
+  "shortcuts-privacy": {
+    "title": "Raccourcis, confidentialité et limites",
+    "body": "L’application de CipherVaults conserve vos données localement, sans télémétrie. La durée de conservation concerne l’historique non protégé. Les entrées épinglées, marquées ou annotées sont conservées. Exportez en JSON pour une sauvegarde ou en CSV pour consulter l’historique. Un document de version ultérieure non prise en charge reste en lecture seule.",
+    "tip": "L’arithmétique décimale utilise jusqu’à 34 chiffres significatifs. Les graphes et les solveurs numériques fournissent des approximations. Les dates civiles vont de {dateLo} à {dateHi}. Les calendriers régionaux couvrent {years}. Les fêtes estimées d’après le calendrier musulman tabulaire sont ajustables de deux jours dans les deux sens."
+  }
+}

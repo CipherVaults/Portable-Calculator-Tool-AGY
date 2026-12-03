@@ -7,6 +7,7 @@
  *   - `backups`         (keyPath: "key" — corrupt-doc snapshots before recovery)
  */
 
+import { engineCall, historySnapshot } from "./engine.js";
 import {
   CURRENT_SCHEMA_VERSION,
   MAX_HISTORY_UNPROTECTED,
@@ -41,7 +42,8 @@ export const DEFAULT_CALENDAR = Object.freeze({
 });
 
 export const DEFAULT_SETTINGS = Object.freeze({
-  schemaVersion: 1,
+  schemaVersion: 2,
+  contrast: "high",
   theme: "terminal",
   language: "en",
   digits: "latin",
@@ -276,7 +278,7 @@ export async function loadDoc(name, fallback) {
       const outcome = await invoke("store_load", { name });
       if (outcome) {
         if (outcome.status === "ok" && typeof outcome.doc === "string") {
-          setStoreStatus(name, { status: "ok", readOnly: false, schemaVersion: CURRENT_SCHEMA_VERSION });
+          setStoreStatus(name, { status: "ok", readOnly: false, schemaVersion: outcome.schemaVersion });
           return JSON.parse(outcome.doc);
         }
         if (outcome.status === "empty") {
@@ -304,7 +306,7 @@ export async function loadDoc(name, fallback) {
     return structuredClone(fallback);
   }
 
-  const check = inspectRawSchemaVersion(raw);
+  const check = inspectRawSchemaVersion(raw, name);
   if (check.status === "newer") {
     // Newer schema: read-only, untouched, NEVER backed up.
     setStoreStatus(name, {
@@ -314,6 +316,10 @@ export async function loadDoc(name, fallback) {
       message: "Stored " + name + " uses newer schemaVersion " + check.schemaVersion + ".",
     });
     return structuredClone(fallback);
+  }
+  if (name === "settings" && check.status === "ok") {
+    const valid = await engineCall("settings.validate", check.parsed);
+    if (valid.ok !== "true") check.status = "corrupt";
   }
   if (check.status === "corrupt") {
     const backupKey = await writeWebBackup(name, raw);
@@ -326,11 +332,137 @@ export async function loadDoc(name, fallback) {
     return structuredClone(fallback);
   }
 
-  setStoreStatus(name, { status: "ok", readOnly: false, schemaVersion: CURRENT_SCHEMA_VERSION });
+  setStoreStatus(name, { status: "ok", readOnly: false, schemaVersion: check.schemaVersion });
   return check.parsed;
 }
 
-export async function saveDoc(name, doc) {
+// Each window submits only fields it edited. Compare canonical native bytes or the exact
+// IndexedDB record before replacing it, so a concurrent Mini resize survives a Settings edit.
+let settingsWrites = Promise.resolve();
+let legacyContrast = "high";
+
+async function compareSettings(expected, next, invoke, db) {
+  const json = JSON.stringify(next);
+  if (invoke) {
+    const saved = await invoke("store_save_if", { name: "settings", expected, json });
+    return saved?.ok ? "ok" : saved?.error;
+  }
+  if (!db) {
+    if (window.localStorage.getItem(LS_PREFIX + "settings") !== expected) return "conflict";
+    window.localStorage.setItem(LS_PREFIX + "settings", json);
+    return "ok";
+  }
+  const tx = db.transaction(DOCS_STORE, "readwrite");
+  const docs = tx.objectStore(DOCS_STORE);
+  const done = idbTxDone(tx);
+  const current = await idbReq(docs.get("settings"));
+  const matches = JSON.stringify(current ?? null) === JSON.stringify(expected);
+  if (matches) docs.put(json, "settings");
+  await done;
+  return matches ? "ok" : "conflict";
+}
+
+async function commitSettings(fields, { migrate = false, replace = false } = {}) {
+  if (getStoreStatus("settings").readOnly) return null;
+  const invoke = getStorageTauriInvoke();
+  const db = invoke ? null : await openIdb().catch(() => null);
+  async function commit() {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      let expected;
+      if (invoke) {
+        const loaded = await invoke("store_load", { name: "settings" });
+        if (!["empty", "ok"].includes(loaded?.status)) return null;
+        expected = loaded.doc ?? null;
+      } else if (db) {
+        const tx = db.transaction(DOCS_STORE, "readonly");
+        expected = (await idbReq(tx.objectStore(DOCS_STORE).get("settings"))) ?? null;
+      } else {
+        expected = window.localStorage.getItem(LS_PREFIX + "settings");
+      }
+      const current = typeof expected === "string" ? JSON.parse(expected) : expected;
+      if (current !== null && !invoke) {
+        if (inspectRawSchemaVersion(current, "settings").status !== "ok") return null;
+        if ((await engineCall("settings.validate", current)).ok !== "true") return null;
+      }
+      if (migrate && current?.schemaVersion === 2) return current;
+      const base = current || DEFAULT_SETTINGS;
+      const next = replace ? { ...fields } : { ...base };
+      if (!replace) {
+        // Rerun field edits against the current document after a conflict. In
+        // particular, calendar and layout edits must see the other window's work.
+        if (base.schemaVersion === 1) {
+          next.schemaVersion = 2;
+          next.contrast = legacyContrast;
+        }
+        for (const [key, edit] of Object.entries(fields)) {
+          next[key] = typeof edit === "function"
+            ? edit(structuredClone(base[key] ?? DEFAULT_SETTINGS[key]))
+            : edit;
+        }
+        if (typeof fields.dateCalendar === "function") {
+          const calendar = await engineCall("date.validate_calendar", { calendar: extractCalendarSpec(next) });
+          if (calendar.ok !== "true") return null;
+        }
+      }
+      const valid = await engineCall("settings.validate", next);
+      if (valid.ok !== "true") return null;
+      const result = await compareSettings(expected, next, invoke, db);
+      if (result === "ok") {
+        setStoreStatus("settings", { status: "ok", schemaVersion: next.schemaVersion });
+        return next;
+      }
+      if (result !== "conflict") return null;
+    }
+    return null;
+  }
+  // Single-file browsers without IndexedDB use the same serialized fallback across tabs.
+  if (!invoke && !db && typeof navigator !== "undefined" && navigator.locks) {
+    return navigator.locks.request("pcalc-settings-write", commit);
+  }
+  return commit();
+}
+
+export async function initializePortableSettings(mirror) {
+  legacyContrast = mirror || "high";
+  let doc = await loadDoc("settings", DEFAULT_SETTINGS);
+  const status = getStoreStatus("settings");
+  if (!status.readOnly && (status.status === "empty" || doc.schemaVersion === 1)) {
+    const fields = { schemaVersion: 2, contrast: legacyContrast };
+    const upgraded = await commitSettings(fields, { migrate: true }).catch(() => null);
+    if (upgraded) doc = upgraded;
+    else {
+      bySettingsSaveResult(false);
+      // Keep the legacy document eligible for a later retry.
+      return { ...doc, ...fields };
+    }
+  }
+  return doc;
+}
+
+function bySettingsSaveResult(saved) {
+  const notice = typeof document === "undefined" ? null : document.getElementById("settingsSaveError");
+  if (notice) notice.hidden = saved;
+}
+
+export function saveSettings(edits, { replace = false } = {}) {
+  const fields = Object.fromEntries(Object.entries(edits).map(([key, edit]) =>
+    [key, typeof edit === "function" ? edit : structuredClone(edit)]));
+  const write = async () => {
+    const saved = await commitSettings(fields, { replace }).catch(() => null);
+    bySettingsSaveResult(Boolean(saved));
+    if (saved) {
+      try {
+        window.localStorage.setItem("pcalc:mini-default", saved.miniDefaultMode === "scientific" ? "scientific" : "standard");
+      } catch { /* Already durable. */ }
+    }
+    return saved;
+  };
+  settingsWrites = settingsWrites.then(write, write);
+  return settingsWrites;
+}
+
+export async function saveDoc(name, doc, { replace = false } = {}) {
+  if (name === "settings") return Boolean(await saveSettings(doc, { replace }));
   if (getStoreStatus(name).readOnly) {
     return false;
   }
@@ -344,13 +476,7 @@ export async function saveDoc(name, doc) {
       return false;
     }
   }
-  const saved = await idbDocsSet(name, json);
-  if (saved && name === "settings") {
-    try {
-      localStorage.setItem("pcalc:mini-default", doc.miniDefaultMode === "scientific" ? "scientific" : "standard");
-    } catch { /* The preference remains in IndexedDB. */ }
-  }
-  return saved;
+  return idbDocsSet(name, json);
 }
 
 export async function clearCorruptDoc(name) {
@@ -408,8 +534,15 @@ export async function clearCorruptDoc(name) {
 
   const raw = await idbDocsGet(name);
   if (raw !== null) {
-    const check = inspectRawSchemaVersion(raw);
+    const check = inspectRawSchemaVersion(raw, name);
     if (check.status === "newer") return { ok: false, error: "read_only" };
+    if (check.status === "ok" && name === "settings") {
+      const valid = await engineCall("settings.validate", check.parsed);
+      if (valid.ok === "true") {
+        setStoreStatus(name, { status: "ok", readOnly: false, schemaVersion: check.schemaVersion });
+        return { ok: true, recovered: true };
+      }
+    }
     const bak = await writeWebBackup(name, raw);
     if (!bak) return { ok: false, error: "backup_failed" };
     await idbDocsDelete(name);
@@ -423,6 +556,7 @@ export async function clearCorruptDoc(name) {
 /* ========================================================================= */
 
 function isStructurallyValidHistoryRecord(rec) {
+  const snapshot = historySnapshot(rec);
   return (
     rec &&
     typeof rec === "object" &&
@@ -435,18 +569,18 @@ function isStructurallyValidHistoryRecord(rec) {
     typeof rec.result === "string" &&
     typeof rec.timestampMs === "number" &&
     Number.isFinite(rec.timestampMs) &&
-    (!rec.casioState || (
+    (!snapshot || (
       ["scientific", "graphing"].includes(rec.tool) &&
-      rec.casioState.version === 1 &&
-      ["runmat", "graph", "table", "equation", "matrix", "vector", "stats"].includes(rec.casioState.mode) &&
-      ["deg", "rad", "grad"].includes(rec.casioState.settings?.angleUnit) &&
-      ["NORM", "FIX", "SCI", "ENG"].includes(rec.casioState.settings?.numberFormat) &&
-      ["real", "rect", "polar"].includes(rec.casioState.settings?.complexMode) &&
-      ["auto", "exact", "mixed", "decimal", "eng", "sci"].includes(rec.casioState.settings?.resultFormat) &&
-      rec.casioState.inputs && typeof rec.casioState.inputs === "object" && !Array.isArray(rec.casioState.inputs) &&
-      typeof rec.casioState.result === "string" &&
-      Array.isArray(rec.casioState.steps) && rec.casioState.steps.every((step) => typeof step === "string") &&
-      byteLengthUtf8(JSON.stringify(rec.casioState)) <= 48 * 1024
+      snapshot.version === 1 &&
+      ["runmat", "graph", "table", "equation", "matrix", "vector", "stats"].includes(snapshot.mode) &&
+      ["deg", "rad", "grad"].includes(snapshot.settings?.angleUnit) &&
+      ["NORM", "FIX", "SCI", "ENG"].includes(snapshot.settings?.numberFormat) &&
+      ["real", "rect", "polar"].includes(snapshot.settings?.complexMode) &&
+      ["auto", "exact", "mixed", "decimal", "eng", "sci"].includes(snapshot.settings?.resultFormat) &&
+      snapshot.inputs && typeof snapshot.inputs === "object" && !Array.isArray(snapshot.inputs) &&
+      typeof snapshot.result === "string" &&
+      Array.isArray(snapshot.steps) && snapshot.steps.every((step) => typeof step === "string") &&
+      byteLengthUtf8(JSON.stringify(snapshot)) <= 48 * 1024
     ))
   );
 }
@@ -568,7 +702,7 @@ export async function loadHistoryEntries() {
       idbReq(docs.get(HISTORY_COUNTS_KEY)),
     ]);
     for (const row of rows) {
-      const future = Math.max(row?.schemaVersion || 0, row?.casioState?.version || 0);
+      const future = Math.max(row?.schemaVersion || 0, historySnapshot(row)?.version || 0);
       if (future > CURRENT_SCHEMA_VERSION) {
         setStoreStatus("history", {
           status: "newer",

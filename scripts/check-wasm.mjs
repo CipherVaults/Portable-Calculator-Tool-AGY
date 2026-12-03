@@ -1095,6 +1095,7 @@ async function main() {
     ["graph.conic.analyze", 64 * 1024],
     ["calc.calculus", 64 * 1024],
     ["calc.complex", 64 * 1024],
+    ["calc.complex.eval", 64 * 1024],
     ["calc.equation", 64 * 1024],
     ["calc.matrix", 64 * 1024],
     ["calc.vector", 64 * 1024],

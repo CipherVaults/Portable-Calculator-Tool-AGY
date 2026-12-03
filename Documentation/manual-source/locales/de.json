@@ -1,0 +1,92 @@
+{
+  "ui": {
+    "title": "Offline-Handbuch",
+    "reference": "Gerätereferenz",
+    "contents": "Inhalt",
+    "search": "Kapitel suchen…",
+    "clear": "Suche löschen",
+    "empty": "Kein Kapitel enthält diesen Text.",
+    "matches": "Gefundene Kapitel",
+    "print": "Drucken / PDF",
+    "example": "Rechenbeispiele",
+    "input": "Eingabe",
+    "output": "Ergebnis",
+    "key": "Taste",
+    "action": "Funktion",
+    "applications": "Anwendungen und Rechenarten",
+    "back": "Zurück zum Rechner"
+  },
+  "quick-start": {
+    "title": "Erste Schritte",
+    "body": "Öffne einen Arbeitsbereich über die obere Leiste. Im Standard-, Wissenschafts- oder Programmiermodus kannst du Zahlen und Rechenzeichen direkt eintippen. Gib {quick} ein und bestätige mit {enter}. Das Ergebnis ist {five}. Über die Titelleiste lässt sich das Desktopfenster verschieben, minimieren, maximieren oder schließen.",
+    "tip": "Im Profilmenü kannst du alle sechs Bereiche, eine Auswahl für Alltag, Studium oder Technik oder eine eigene Zusammenstellung anzeigen. Ausgeblendete Bereiche behalten gespeicherte Inhalte. Wechsle mit {workspaces}, suche einen Befehl mit {palette} oder öffne ein unabhängiges Minifenster mit {mini}."
+  },
+  "standard": {
+    "title": "Standardrechner und gemeinsamer Speicher",
+    "body": "Der Standardrechner führt Rechenschritte in Eingabereihenfolge aus. Probiere {standard}. Drücke nochmals die Gleichheitstaste, um den letzten Schritt zu wiederholen. Gib für einen Aufschlag {percent} ein. Die Prozenttaste berechnet erst ein Zehntel des Ausgangsbetrags und addiert es dann.",
+    "tip": "Speichere das Ergebnis mit {store}, lösche die Anzeige und rufe es mit {recall} ab. Die 20 Plätze findest du in der Speicheransicht oder Seitenleiste. Auch der wissenschaftliche Rechner greift darauf zu. Lösche bei einer Division durch null die Eingabe und verwende einen Divisor ungleich null.",
+    "memory": "Speicher- und Korrekturtasten",
+    "recall": "Speicher löschen / obersten Eintrag abrufen",
+    "adjust": "Zum Speicher addieren / davon abziehen / Wert speichern",
+    "unary": "Kehrwert / Quadrat / Quadratwurzel",
+    "clear": "Eingabe löschen / Rechnung löschen / eine Ziffer entfernen"
+  },
+  "scientific": {
+    "title": "Wissenschaftlicher Rechner",
+    "graphTitle": "Graph und Wertetabelle vergleichen",
+    "graphSteps": "Öffne {home}, wähle die Graph- und Tabellenanwendung und gib {curve} als erste Funktion ein. Zeichne die Kurve. Beginne die Tabelle bei {minusTwo} mit Schrittweite {one}. Ordne jede Zeile dem entsprechenden Kurvenpunkt zu.",
+    "graphRead": "Der Tiefpunkt liegt bei {vertex}. Die Nullstellen sind {roots}. Mit {solve} findest du eine Nullstelle oder das Minimum im Graphen. Liegt eine Lösung außerhalb des Fensters, erweitere die Grenzen und suche erneut.",
+    "keys": "Wähle eine der zwölf LCD-Anwendungen mit dem Steuerkreuz und {ok} oder direkt auf dem Bildschirm. {exe} wertet aus, {back} geht eine Ebene zurück und {home} öffnet die Übersicht. Die Seitenwippe blättert weiter. Auf dem Desktop folgt die Begleitansicht dem Gerät.",
+    "editing": "Mit {shift} oder {alpha} erreichst du die aufgedruckte Zweitbelegung. Gib im gestapelten Bruch den Zähler ein, gehe nach unten zum Nenner und dann nach rechts aus dem Bruch. {format} ändert die Ergebnisdarstellung. {catalog} öffnet die Funktionen, {tools} die Werkzeuge der App. Prüfe die Winkeleinheit in den Geräteeinstellungen.",
+    "apps": "Probiere die Eingaben unten in der angegebenen Anwendung aus. Ändere in der Tabellenkalkulation eine Quellzelle und bestätige, um abhängige Werte zu aktualisieren. Unterscheide in der Statistik zwischen Dichte und kumulierter Wahrscheinlichkeit.",
+    "errors": "Im Rechenblatt liefert {negativeRoot} die komplexe Hauptwurzel. Eine singuläre Matrix besitzt keine Inverse. Bewege dich im Menü mit den Pfeiltasten, bestätige mit {enter} und kehre mit Esc zum Editor zurück.",
+    "deck": "Die Tasten von oben nach unten",
+    "row1": "Wecke den Rechner oder öffne die App-Übersicht. Die äußeren Pfeile wechseln den Reiter. Mit dem Aufwärtspfeil oder der Seitenwippe blätterst du durch eine Liste.",
+    "row2": "Öffne die Geräteeinstellungen, gehe zurück, bewege dich nach links oder rechts, bestätige oder blättere abwärts. Auf der Tastatur helfen Esc, die Pfeiltasten und Bild ab.",
+    "row3": "Wähle eine Zweitfunktion oder einen Buchstaben, verwalte Variablen, gehe abwärts oder öffne den Funktionskatalog oder die Werkzeuge der aktuellen App.",
+    "row4": "Gib x, einen Bruch, eine Quadratwurzel, eine Potenz, ein Quadrat oder die Exponentialfunktion ein.",
+    "row5": "Trenne Argumente, füge eine Winkelfunktion ein oder setze Teile des Ausdrucks in Klammern.",
+    "row6": "Gib Ziffern ein, lösche das vorige Zeichen oder leere die Eingabe. Auch die Rücktaste löscht ein Zeichen.",
+    "row7": "Gib Ziffern ein, multipliziere oder dividiere. Verwende auf der Tastatur * oder /.",
+    "row8": "Gib Ziffern ein, addiere oder subtrahiere. Verwende auf der Tastatur + oder −.",
+    "row9": "Gib eine Null, einen Dezimalpunkt oder einen Zehnerexponenten ein. Wähle das Ergebnisformat oder berechne den Wert mit der Eingabetaste.",
+    "trace": "Du kannst bis zu sechs Funktionen gemeinsam zeichnen. Ergänze {secondCurve}, öffne {tools} und aktiviere die Kurvenverfolgung. Lies mit den Pfeiltasten links und rechts die Koordinaten ab. Wähle in {solve} den Schnittpunkt der ersten beiden Kurven und wechsle zwischen beiden Lösungen."
+  },
+  "programmer": {
+    "title": "Programmierer und Bitmatrix",
+    "body": "Wähle vor der Eingabe die Wortbreite. Die vier Anzeigen zeigen dasselbe Bitmuster hexadezimal, dezimal, oktal und binär. Gib im Byte-Modus den Hexwert {hex} ein. Alle acht Bits sind gesetzt. Ohne Vorzeichen ist der Wert {u255}, mit Vorzeichen im Zweierkomplement {negOne}.",
+    "tip": "Schalte Bit 7 aus, um das Vorzeichenbit zu löschen. Der Hexwert lautet jetzt {sevenF}. Weitere Wortbreiten sind 16, 32 und 64 Bit. Logisches Rechtsschieben füllt mit Nullen, arithmetisches übernimmt das Vorzeichen und die Rotation durch den Übertrag bezieht das Übertragsbit ein."
+  },
+  "units": {
+    "title": "Einheiten umrechnen",
+    "body": "Wähle eine der zwölf Größen, dann die Ausgangs- und Zieleinheit und gib den Wert ein. Vertausche die Einheiten zur Gegenprobe. Die Vergleichsansicht zeigt dieselbe Größe in weiteren Einheiten der Kategorie.",
+    "tip": "Eine Temperaturumrechnung braucht neben dem Faktor eine Verschiebung des Nullpunkts. Gib {cold} ein und vergleiche Celsius mit Fahrenheit. Länge und Temperatur lassen sich nicht ineinander umrechnen."
+  },
+  "date-countdown": {
+    "title": "Datum und Countdown",
+    "body": "Wähle für eine wiederholbare Zeitspanne einen eigenen Start, lege beide Daten und Uhrzeiten fest und speichere den Countdown unter einem Namen. Der Live-Modus beginnt bei der Ortszeit. Beim Ändern eines geschützten Countdowns kannst du ihn aktualisieren oder einen neuen anlegen.",
+    "tip": "Lege vor dem Zählen von Arbeitstagen Wochenbeginn, Wochenende und Feiertagsregion fest. Ergänze örtliche Schließtage. Die Option zum Einbeziehen des Enddatums zählt den letzten Tag mit. Die Beispiele unterscheiden Kalenderrechnung und verstrichene Zeit.",
+    "closures": "Gib für einen Jahrestag oder Ruhetag unter den eigenen Feiertagen Datum und Namen ein und aktiviere die jährliche Wiederholung. Lass sie bei einmaligen Schließtagen ausgeschaltet. Prüfe im selben Kalender die Wochenendtage."
+  },
+  "percentage": {
+    "title": "Prozentrechnung",
+    "body": "Wähle das Verfahren passend zur Frage. Gib bei einer Änderung den Ausgangswert zuerst ein. Beim Vertauschen ändert sich der Nenner. Probiere einen vorgegebenen Prozentsatz und kopiere das Ergebnis oder den Rechenweg.",
+    "tip": "Die Beispiele folgen der Feldreihenfolge. Bei einem Ausgangswert von null ist die prozentuale Änderung undefiniert. Für den Aufschlag teilst du den Gewinn durch die Kosten, für die Marge durch den Verkaufspreis."
+  },
+  "minis-dock": {
+    "title": "Minifenster und Seitenleiste",
+    "body": "Öffne über das Fenstermenü oder {mini} einen einfachen oder wissenschaftlichen Mini. In den Desktopeinstellungen kannst du der Rechnertaste das Öffnen eines neuen Minifensters zuweisen. Bis zu 50 dürfen gleichzeitig geöffnet sein. Mit der Stecknadel hältst du ein Fenster im Vordergrund.",
+    "tip": "Der einfache Mini startet auf dem Desktop mit {basic}, mit Verlauf mit {wide}. Größe und Zustand der Leiste bleiben gespeichert. Der wissenschaftliche Mini startet bei genügend Platz mit {sciSize}, einschließlich einer 36 Pixel hohen Titelleiste. Die Starthöhe beträgt höchstens 82% der Monitorhöhe. Ziehe eine Ecke für proportionale Größenänderung. {dock} öffnet Verlauf und Speicher im Hauptfenster.",
+    "history": "Durchsuche den Verlauf nach Werkzeug. Öffne einen Eintrag, um Rechenschritte zu lesen oder eine Notiz hinzuzufügen. Durch Anheften bleibt ein Ergebnis erhalten, wenn ältere ungeschützte Einträge ablaufen."
+  },
+  "appearance": {
+    "title": "Design, Sprache und Bedienungshilfen",
+    "body": "Wähle Terminal, Tageslicht, Retro oder das Systemdesign. Hoher Kontrast ist voreingestellt. Standard verwendet die weicheren Farben des Designs. Die Geräteoption übernimmt die Kontrastvorgabe des Systems. Das Gehäuse des wissenschaftlichen Rechners lässt sich im Retrodesign wählen.",
+    "tip": "Es gibt zwölf Sprachen und Schriftgrößen von 100% bis 150%. Arabisch spiegelt die Navigation und bietet arabisch-indische Ziffern. Formeln behalten ihre Leserichtung. Beim Sprachwechsel im Handbuch bleiben Kapitel und Rechnersprache erhalten."
+  },
+  "shortcuts-privacy": {
+    "title": "Tastenkürzel, Datenschutz und Grenzen",
+    "body": "Die Anwendung von CipherVaults speichert deine Arbeit lokal ohne Telemetrie. Die Aufbewahrungsfrist betrifft ungeschützte Einträge. Angeheftete, markierte oder kommentierte Einträge bleiben erhalten. Exportiere JSON als Sicherung oder CSV zur Auswertung. Dokumente in einem neueren unbekannten Format bleiben schreibgeschützt.",
+    "tip": "Dezimalrechnungen verwenden bis zu 34 signifikante Stellen. Graphen und numerische Lösungsverfahren arbeiten mit Näherungen. Kalenderdaten reichen von {dateLo} bis {dateHi}. Regionale Feiertage decken {years} ab. Geschätzte islamische Feiertage nach dem tabellarischen Kalender lassen sich um bis zu zwei Tage verschieben."
+  }
+}

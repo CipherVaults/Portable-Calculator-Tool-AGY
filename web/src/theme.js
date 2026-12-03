@@ -64,6 +64,8 @@ export function applyTheme(pref, { persistLocal = true } = {}) {
   if (typeof document !== "undefined") {
     const root = document.documentElement;
     root.dataset.theme = resolved;
+    root.dataset.sciFinish = resolved === "retro" ? root.dataset.retroFinish || "obsidian"
+      : resolved === "daylight" ? "daylight" : "obsidian";
     root.dataset.themePref = norm;
     const meta = THEME_META[resolved] || THEME_META.terminal;
     const tc = document.querySelector('meta[name="theme-color"]');

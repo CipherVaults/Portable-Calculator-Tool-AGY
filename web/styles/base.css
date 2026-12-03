@@ -179,3 +179,6 @@ canvas:focus-visible,
     outline: 2px solid Highlight;
   }
 }
+
+/* Reveal instruments only after durable contrast has been reconciled with the mirror. */
+:root[data-settings-pending] body { visibility: hidden; }

@@ -1,0 +1,92 @@
+{
+  "ui": {
+    "title": "Manual do usuário offline",
+    "reference": "Referência do instrumento",
+    "contents": "Sumário",
+    "search": "Buscar capítulo…",
+    "clear": "Limpar busca",
+    "empty": "Nenhum capítulo contém esse texto.",
+    "matches": "Capítulos encontrados",
+    "print": "Imprimir / PDF",
+    "example": "Exemplos resolvidos",
+    "input": "Entrada",
+    "output": "Resultado",
+    "key": "Tecla",
+    "action": "Função",
+    "applications": "Aplicativos e operações",
+    "back": "Voltar à calculadora"
+  },
+  "quick-start": {
+    "title": "Primeiros passos",
+    "body": "Abra uma área de trabalho pela barra superior. Nos modos padrão, científico e programador, digite os números e operadores diretamente. Experimente {quick} e pressione {enter} para obter {five}. Use a barra de título para mover, minimizar, maximizar ou fechar a janela.",
+    "tip": "O menu de perfis permite mostrar as seis áreas, uma seleção para o dia a dia, estudos ou engenharia, ou uma seleção personalizada. Ocultar uma área preserva o trabalho salvo. Alterne com {workspaces}, procure comandos com {palette} ou abra uma Mini independente com {mini}."
+  },
+  "standard": {
+    "title": "Calculadora padrão e memória compartilhada",
+    "body": "A calculadora padrão executa as operações conforme você as digita. Experimente {standard} e pressione igual novamente para repetir a última operação. Para um aumento, digite {percent}. A tecla de porcentagem calcula a décima parte do primeiro valor antes de somá-la.",
+    "tip": "Guarde um resultado com {store}, limpe a tela e recupere-o com {recall}. Consulte as vinte posições na gaveta de memória ou no painel lateral. A calculadora científica usa o mesmo banco. Se ocorrer divisão por zero, apague a entrada e escolha um divisor diferente de zero.",
+    "memory": "Teclas de memória e edição",
+    "recall": "Limpar a memória / recuperar o valor do topo",
+    "adjust": "Adicionar à memória / subtrair da memória / armazenar valor",
+    "unary": "Inverso / quadrado / raiz quadrada",
+    "clear": "Limpar a entrada / limpar o cálculo / apagar um dígito"
+  },
+  "scientific": {
+    "title": "Calculadora científica",
+    "graphTitle": "Comparar o gráfico com a tabela",
+    "graphSteps": "Abra {home}, selecione o aplicativo de gráficos e tabelas e insira {curve} como primeira função. Desenhe a curva. Na tabela, comece em {minusTwo} com passo {one}. Compare cada linha com o ponto correspondente.",
+    "graphRead": "O mínimo ocorre em {vertex}. As raízes são {roots}. Use {solve} no gráfico para localizar uma raiz ou o mínimo. Se o resultado ficar fora da janela, amplie os limites e tente novamente.",
+    "keys": "Selecione um dos doze aplicativos do visor com as setas e {ok}, ou toque diretamente no aplicativo. {exe} calcula, {back} volta um nível e {home} abre a tela inicial. O botão de páginas avança ou recua. No computador, o painel auxiliar acompanha o instrumento.",
+    "editing": "Use {shift} ou {alpha} para as funções secundárias impressas. Em uma fração empilhada, digite o numerador, desça até o denominador e saia pela direita. {format} altera a apresentação do resultado. Abra {catalog} para consultar funções e {tools} para acessar as operações do aplicativo. Confira a unidade angular nos ajustes da calculadora.",
+    "apps": "Experimente as entradas abaixo nos aplicativos indicados. Na planilha, altere uma célula de origem e confirme para atualizar as dependentes. Em estatística, diferencie densidade de probabilidade acumulada.",
+    "errors": "No aplicativo de cálculo, {negativeRoot} fornece a raiz complexa principal. Uma matriz singular não tem inversa. Percorra o menu com as setas, confirme com {enter} e volte ao editor com Esc.",
+    "deck": "Teclas da calculadora, de cima para baixo",
+    "row1": "Reative a calculadora ou abra o menu de aplicativos. As setas externas mudam de aba. Percorra a lista com a seta para cima ou com a tecla de página.",
+    "row2": "Abra os ajustes, volte um nível, mova-se para a esquerda ou direita, confirme ou avance uma página. No teclado, use Esc, as setas e Page Down.",
+    "row3": "Selecione uma função secundária ou letra, gerencie variáveis, desça, consulte o catálogo ou abra as ferramentas do aplicativo.",
+    "row4": "Insira x, uma fração, uma raiz quadrada, uma potência, um quadrado ou uma função exponencial.",
+    "row5": "Separe argumentos, insira uma função trigonométrica ou agrupe uma expressão entre parênteses.",
+    "row6": "Insira dígitos, apague o caractere anterior ou limpe a entrada. Backspace também apaga um caractere.",
+    "row7": "Insira dígitos, multiplique ou divida. No teclado, use * ou /.",
+    "row8": "Insira dígitos, some ou subtraia. No teclado, use + ou −.",
+    "row9": "Insira zero, o ponto decimal ou um expoente de dez. Escolha o formato do resultado ou calcule com Enter.",
+    "trace": "Você pode traçar até seis funções de uma vez. Adicione {secondCurve}, abra {tools} e ative o rastreamento. Use as setas para a esquerda e para a direita para ler as coordenadas. Em {solve}, selecione a interseção das duas primeiras curvas e percorra as duas soluções."
+  },
+  "programmer": {
+    "title": "Programador e matriz de bits",
+    "body": "Escolha a largura da palavra antes da entrada. As quatro leituras mostram os mesmos bits em hexadecimal, decimal, octal e binário. No modo de um byte, digite {hex} em hexadecimal. Os oito bits valem um. Sem sinal, o valor é {u255}. Em complemento de dois com sinal, é {negOne}.",
+    "tip": "Inverta o bit 7 para limpar o sinal. O valor hexadecimal passa a {sevenF}. Também há palavras de 16, 32 e 64 bits. O deslocamento lógico à direita insere zeros, o aritmético estende o sinal e a rotação com transporte inclui o bit de transporte."
+  },
+  "units": {
+    "title": "Conversores de unidades",
+    "body": "Escolha uma das doze grandezas, selecione as unidades de origem e destino e digite o valor. Inverta as unidades para conferir a conversão de volta. O painel de comparação mostra a mesma quantidade nas outras unidades da categoria.",
+    "tip": "Temperaturas exigem um deslocamento além do fator de escala. Digite {cold} e compare Celsius com Fahrenheit. Comprimento e temperatura pertencem a grandezas diferentes e não são conversíveis entre si."
+  },
+  "date-countdown": {
+    "title": "Datas e contagem regressiva",
+    "body": "Para reproduzir um intervalo, escolha um início personalizado, defina as duas datas e horas e salve a contagem com um nome. A contagem ao vivo parte do relógio local. Ao alterar uma contagem protegida, escolha atualizar a existente ou criar outra.",
+    "tip": "Antes de contar dias úteis, ajuste o início da semana, o fim de semana e a região dos feriados. Adicione fechamentos locais. A opção de incluir o fim conta o último dia. Os exemplos distinguem operações de calendário de tempo decorrido.",
+    "closures": "Para um aniversário ou fechamento anual, informe a data e o nome nos feriados personalizados e ative a repetição anual. Deixe a opção desativada para um fechamento único. Confira no mesmo calendário os dias definidos como fim de semana."
+  },
+  "percentage": {
+    "title": "Porcentagens",
+    "body": "Escolha o cálculo conforme a pergunta. Em uma variação, informe primeiro o valor original. Inverter os valores altera o denominador. Experimente uma taxa nos botões rápidos e copie o resultado ou as etapas.",
+    "tip": "Os exemplos seguem a ordem dos campos. Com valor inicial zero, a variação percentual é indefinida. Para calcular o acréscimo sobre o custo, divida o lucro pelo custo. Para a margem, divida-o pelo preço de venda."
+  },
+  "minis-dock": {
+    "title": "Minis e painel lateral",
+    "body": "Abra uma Mini básica ou científica pelo menu da janela ou com {mini}. Nos ajustes do computador, associe a tecla Calculadora à abertura de uma nova Mini a cada toque. Até 50 podem funcionar ao mesmo tempo. Use o alfinete para manter uma janela em primeiro plano.",
+    "tip": "No computador, a básica abre com {basic} ou {wide} com histórico. Ela lembra o tamanho e o estado do painel. A científica parte de {sciSize} se houver espaço, incluindo a barra de 36 pixels. Ao abrir, a altura fica limitada a 82% da tela. Arraste um canto para redimensionar proporcionalmente. {dock} abre o painel principal de histórico e memória.",
+    "history": "Pesquise o histórico por ferramenta. Abra um registro para consultar as etapas ou acrescentar uma nota. Fixe um resultado para mantê-lo quando os registros antigos sem proteção expirarem."
+  },
+  "appearance": {
+    "title": "Temas, idioma e acessibilidade",
+    "body": "Escolha o tema terminal, claro, retrô ou do dispositivo. O alto contraste vem ativado. A opção padrão usa as cores mais suaves do tema. A opção do dispositivo segue sua preferência de contraste. No tema retrô, você pode escolher o acabamento da calculadora científica.",
+    "tip": "Há doze idiomas e tamanhos de texto de 100% a 150%. Em árabe, a navegação é espelhada e há a opção de algarismos arábico-indianos. As fórmulas mantêm a ordem de leitura. Trocar o idioma aqui preserva o capítulo e o idioma da calculadora."
+  },
+  "shortcuts-privacy": {
+    "title": "Atalhos, privacidade e limites",
+    "body": "O aplicativo da CipherVaults armazena seu trabalho localmente, sem telemetria. O prazo de retenção vale para o histórico desprotegido. Entradas fixadas, marcadas ou anotadas são mantidas. Exporte em JSON para fazer backup ou CSV para analisar o histórico. Documentos de uma versão posterior incompatível ficam somente para leitura.",
+    "tip": "A aritmética decimal usa até 34 algarismos significativos. Gráficos e métodos numéricos usam aproximações. As datas civis vão de {dateLo} a {dateHi}, e os feriados regionais cobrem {years}. As datas estimadas das festas islâmicas pelo calendário tabular admitem ajuste de até dois dias."
+  }
+}

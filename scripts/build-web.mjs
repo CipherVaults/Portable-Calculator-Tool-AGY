@@ -17,6 +17,8 @@ import {
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildManual } from "./build-manual.mjs";
+import { languageMenu } from "../Documentation/manual-source/examples.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const WEB_SRC = join(ROOT, "web");
@@ -25,20 +27,7 @@ const OUT_WEB = join(ROOT, "target", "web");
 const OUT_SINGLE_DIR = join(ROOT, "target", "web-single");
 const OUT_SINGLE_HTML = join(OUT_SINGLE_DIR, "portable-calculator-tool.html");
 
-export const BUILTIN_LOCALES = [
-  "en",
-  "ar",
-  "es",
-  "fr",
-  "de",
-  "pt-BR",
-  "it",
-  "ru",
-  "tr",
-  "zh-Hans",
-  "ja",
-  "ko",
-];
+export const BUILTIN_LOCALES = languageMenu.map(([locale]) => locale);
 
 const CSS_ORDER = [
   "styles/tokens.css",
@@ -73,7 +62,7 @@ const JS_BUNDLE_ORDER = [
   "src/specimen.js",
   "src/tools/standard.js",
   "src/tools/textbook.js",
-  "src/tools/casio-catalog.js",
+  "src/tools/scientific-catalog.js",
   "src/tools/instrument-glyphs.js",
   "src/tools/instrument-hardware.js",
   "src/tools/math-document.js",
@@ -213,18 +202,19 @@ function buildServedPwa() {
   return { cacheName, assetCount: swAssets.length };
 }
 
-function buildSingleFileHtml() {
+function buildSingleFileHtml(manualBody) {
   rmSync(OUT_SINGLE_DIR, { recursive: true, force: true });
   mkdirSync(OUT_SINGLE_DIR, { recursive: true });
 
   const rawHtml = readFileSync(join(WEB_SRC, "index.html"), "utf8");
-  const cssCombined = CSS_ORDER.map((rel) => readFileSync(join(WEB_SRC, rel), "utf8")).join("\n");
+  const cssCombined = [...CSS_ORDER, "manual/manual.css"].map((rel) => readFileSync(join(WEB_SRC, rel), "utf8")).join("\n");
   const prepaintSrc = readFileSync(join(WEB_SRC, "src", "prepaint.js"), "utf8").trim();
   const jsModules = JS_BUNDLE_ORDER.map((rel) => {
     const src = readFileSync(join(WEB_SRC, rel), "utf8");
     return `/* --- ${rel} --- */\n${stripModuleSyntax(src)}`;
   }).join("\n\n");
-  const jsBundle = `"use strict";\n(() => {\n${jsModules}\n})();\n`;
+  const manualJs = readFileSync(join(WEB_SRC, "manual/manual.js"), "utf8");
+  const jsBundle = `"use strict";\n${manualJs}\n(() => {\n${jsModules}\n})();\n`;
 
   const workerSrc = readFileSync(join(WEB_SRC, "src", "worker", "engine-worker.js"), "utf8").trim();
   const wasmB64 = readFileSync(ENGINE_WASM).toString("base64");
@@ -263,11 +253,12 @@ function buildSingleFileHtml() {
   outHtml = outHtml.replace("</head>", `${headInject}</head>`);
 
   const bodyInject =
+    `<template id="pcalc-manual-template">${manualBody}</template>\n` +
     `<script id="pcalc-worker-src" type="text/plain">${escapeScriptData(workerSrc)}</script>\n` +
     `<script id="pcalc-wasm-b64" type="application/octet-stream">${wasmB64}</script>\n` +
     `<script>${jsBundle}</script>\n`;
 
-  outHtml = outHtml.replace("</body>", `${bodyInject}</body>`);
+  outHtml = outHtml.replace("</body>", () => `${bodyInject}</body>`);
   writeFileSync(OUT_SINGLE_HTML, outHtml, "utf8");
 
   return {
@@ -284,8 +275,9 @@ function main() {
     process.exit(1);
   }
   syncStaticI18nCatalogsModule();
+  const manual = buildManual();
   const pwa = buildServedPwa();
-  const single = buildSingleFileHtml();
+  const single = buildSingleFileHtml(manual.body);
   console.log(
     `build-web OK: synced 12-locale static i18n-catalogs.js, emitted target/web/ (${pwa.assetCount} assets, cache=${pwa.cacheName}) and target/web-single/portable-calculator-tool.html (${single.bytes} B, style=sha256-${single.styleHash.slice(0, 12)}..., prepaint=sha256-${single.prepaintHash.slice(0, 12)}..., script=sha256-${single.scriptHash.slice(0, 12)}...).`
   );

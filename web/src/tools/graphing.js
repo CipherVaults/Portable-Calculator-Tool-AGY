@@ -6,7 +6,7 @@
  * - Zero DOM sinks, zero .style writes, zero raw hex literals in JS
  */
 
-import { engineCall } from "../engine.js";
+import { engineCall, historySnapshot } from "../engine.js";
 import { byId, copyToClipboard, downloadTextFile, el } from "../dom.js";
 import { normalizeAsciiDigits, localizeDigits, t } from "../i18n.js";
 import { escapeCsvRow } from "../storage-core.js";
@@ -168,7 +168,7 @@ function xmlEscape(str) {
     .replace(/"/g, "&quot;");
 }
 
-export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSettings, restoreCasioMode, surface = "main" }) {
+export function initGraphingTool({ recordHistory, scheduleAutoSave, instrumentSettings, restoreInstrumentMode, surface = "main" }) {
   const canvas = byId("graphCanvas");
   const floatingLegendEl = byId("graphFloatingLegend");
   const boundsBadge = byId("graphBoundsBadge");
@@ -1187,7 +1187,7 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
       expression: exprText,
       result: resText,
       inputs,
-      casioState: {version:1, mode, settings:{...casioSettings(),angleUnit}, inputs, result:resText, steps:traceLines},
+      instrumentState: {version:1, mode, settings:{...instrumentSettings(),angleUnit}, inputs, result:resText, steps:traceLines},
       ref: { traceLines },
       surface,
     };
@@ -1719,12 +1719,12 @@ export function initGraphingTool({ recordHistory, scheduleAutoSave, casioSetting
       resampleAndTable(false);
     },
     restoreEntry: async (entry) => {
-      const snap = entry?.casioState;
+      const snap = historySnapshot(entry);
       const inp = snap?.inputs || entry?.inputs;
       if (inp && Array.isArray(inp.functions) && inp.functions.length > 0) {
         if (exprTimer) window.clearTimeout(exprTimer);
         if (resampleTimer) window.clearTimeout(resampleTimer);
-        restoreCasioMode(snap?.mode === "table" ? "table" : "graph", snap?.settings);
+        restoreInstrumentMode(snap?.mode === "table" ? "table" : "graph", snap?.settings);
         plotType = ["polar", "parametric"].includes(inp.plotType) ? inp.plotType : "rect";
         parameterMin.value = inp.parameterMin ?? "0";
         parameterMax.value = inp.parameterMax ?? "6.283185307179586";

@@ -7,6 +7,12 @@
 
 :root,
 :root[data-theme="terminal"] {
+  --settings-page: #181E20;
+  --settings-rail: #121718;
+  --settings-selection: #2A3A31;
+  --settings-selection-ink: #99F5BE;
+  --settings-action: #FFD477;
+  --settings-on-action: #1F211C;
   color-scheme: dark;
 
   /* Surfaces */
@@ -112,6 +118,12 @@
 /* DAYLIGHT THEME — Warm Archival Paper Palette (WCAG AA >= 5.0:1)           */
 /* ========================================================================= */
 :root[data-theme="daylight"] {
+  --settings-page: #FAF9F5;
+  --settings-rail: #F0F1E9;
+  --settings-selection: #DEEEE4;
+  --settings-selection-ink: #004C43;
+  --settings-action: #004C43;
+  --settings-on-action: #FFFFFF;
   color-scheme: light;
 
   /* Surfaces */
@@ -189,6 +201,12 @@
 /* Raised/sunken 3D bevels strictly via box-shadow (zero border-layout shift)*/
 /* ========================================================================= */
 :root[data-theme="retro"] {
+  --settings-page: #DADAD2;
+  --settings-rail: #CFCFC6;
+  --settings-selection: #E8EEE7;
+  --settings-selection-ink: #003C38;
+  --settings-action: #142E6C;
+  --settings-on-action: #FFFFFF;
   color-scheme: light;
 
   /* Surfaces */
@@ -336,9 +354,9 @@
   --bg-key-op: #ECE6D9;
   --bg-backdrop: rgba(0, 0, 0, 0.6);
 
-  --text-primary: #000000;
-  --text-body: #0D0C0A;
-  --text-secondary: #1A1915;
+  --text-primary: #142723;
+  --text-body: #26342F;
+  --text-secondary: #2C3C35;
   --text-label: #24221D;
   --text-muted: #2E2B25;
   --text-subtle: #35322B;
@@ -1026,3 +1044,50 @@
 
 :root { --lcd-active-ink:#005b50; --lcd-active-bg:#d8f0e8; --lcd-error-ink:#8d231b; }
 :root[data-contrast="more"] { --lcd-active-ink:#005247; }
+
+/* Manual surfaces and chapter rails; the selection keyline works on light paper, too. */
+:root {
+  --reader-plot: #fafcf9;
+  --reader-grid: #cadbd1;
+  --reader-axis: #61746b;
+  --reader-curve: #08625b;
+  --reader-title: #142f70;
+  --reader-title-ink: #ffffff;
+  --reader-shell: #181f21;
+  --reader-nav: #111718;
+  --reader-card: #20292b;
+  --reader-well: #222b2d;
+  --reader-ink: #fafaf3;
+  --reader-muted: #d0dcd5;
+  --reader-edge: #899892;
+  --reader-gold: #f2c54b;
+  --reader-emerald: #4ce5a2;
+  --reader-active: #79f2b6;
+  --reader-halo: #31483a;
+  --reader-selection: #ffdf80;
+  --reader-selected-ink: #17201c;
+}
+:root:is([data-theme="daylight"],[data-theme="retro"]) {
+  --reader-shell: #f8f7f1;
+  --reader-nav: #eeefe8;
+  --reader-card: #ffffff;
+  --reader-well: #ffffff;
+  --reader-ink: #152b29;
+  --reader-muted: #354741;
+  --reader-edge: #748179;
+  --reader-gold: #efbd37;
+  --reader-emerald: #007b4e;
+  --reader-keyline: #806324;
+  --reader-active: #005c3c;
+  --reader-halo: #d7eade;
+  --reader-selection: #005347;
+  --reader-selected-ink: #ffffff;
+}
+:root:is([data-theme="retro"]) {
+  --reader-shell: #d6d7cd;
+  --reader-nav: #e0e1d9;
+  --reader-card: #f2f2e9;
+  --reader-well: #f2f2e9;
+  --reader-selection: #142f70;
+  --reader-gold: #efbd37;
+}

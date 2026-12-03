@@ -3,17 +3,17 @@
  * Contrast: system | normal | more (data-contrast="more" swaps in the 7:1 WCAG AAA tokens;
  * "system" follows prefers-contrast: more live).
  * Both are per-device display preferences mirrored to localStorage so prepaint.js applies
- * them before first paint. They are not part of the portable settings document.
+ * them before first paint. Contrast is also stored in the portable settings document.
  */
 
 export const VALID_TEXT_SCALES = Object.freeze(["100", "115", "130", "150"]);
-export const VALID_CONTRAST_PREFS = Object.freeze(["system", "normal", "more"]);
+export const VALID_CONTRAST_PREFS = Object.freeze(["system", "normal", "high"]);
 
 const A11Y_LS_SCALE_KEY = "pcalc:v1:scale";
 const A11Y_LS_CONTRAST_KEY = "pcalc:v1:contrast";
 
 let a11yScale = "100";
-let a11yContrastPref = "system";
+let a11yContrastPref = "high";
 let a11yContrastQuery = null;
 const a11yListeners = new Set();
 
@@ -26,7 +26,18 @@ export function normalizeTextScale(raw) {
 export function normalizeContrastPref(raw) {
   if (!raw || typeof raw !== "string") return null;
   const val = raw.trim().toLowerCase();
+  if (val === "more" || val === "aaa") return "high";
+  if (val === "standard") return "normal";
   return VALID_CONTRAST_PREFS.includes(val) ? val : null;
+}
+
+export function readContrastMirror() {
+  try {
+    const raw = window.localStorage.getItem(A11Y_LS_CONTRAST_KEY);
+    if (raw === "more") return "high";
+    if (raw === "normal" || raw === "system") return raw;
+  } catch { /* Storage is optional for presentation. */ }
+  return null;
 }
 
 function a11ySystemPrefersMore() {
@@ -81,15 +92,15 @@ export function applyTextScale(raw, { persistLocal = true } = {}) {
 }
 
 export function applyContrastPref(raw, { persistLocal = true } = {}) {
-  a11yContrastPref = normalizeContrastPref(raw) || "system";
-  const resolved = a11yContrastPref === "more" || (a11yContrastPref === "system" && a11ySystemPrefersMore())
+  a11yContrastPref = normalizeContrastPref(raw) || "high";
+  const resolved = a11yContrastPref === "high" || (a11yContrastPref === "system" && a11ySystemPrefersMore())
     ? "more"
     : "normal";
   if (typeof document !== "undefined") {
     document.documentElement.dataset.contrast = resolved;
     document.documentElement.dataset.contrastPref = a11yContrastPref;
   }
-  a11yPersist(A11Y_LS_CONTRAST_KEY, a11yContrastPref, persistLocal);
+  a11yPersist(A11Y_LS_CONTRAST_KEY, a11yContrastPref === "high" ? "more" : a11yContrastPref, persistLocal);
   a11yNotify();
   return resolved;
 }
@@ -100,7 +111,7 @@ export function initA11yPrefs({ scale = null, contrast = null } = {}) {
   applyTextScale(normalizeTextScale(scale) || normalizeTextScale(root.dataset.scale) || "100", {
     persistLocal: false,
   });
-  applyContrastPref(normalizeContrastPref(contrast) || normalizeContrastPref(root.dataset.contrastPref) || "system", {
+  applyContrastPref(normalizeContrastPref(contrast) || normalizeContrastPref(root.dataset.contrastPref) || "high", {
     persistLocal: false,
   });
   if (!a11yContrastQuery && window.matchMedia) {

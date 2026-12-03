@@ -1,0 +1,1024 @@
+"""Independent Stage C reference values. Requires mpmath 1.3 and Python 3.10+.
+
+python math-stress-oracle.py cases emits portable requests. The judge subcommand
+reads actual wire envelopes on stdin and measures errors at 80-digit precision.
+"""
+
+import calendar
+import json
+import math
+import sys
+from datetime import date
+from decimal import Decimal, localcontext
+from itertools import permutations
+from statistics import correlation
+
+import mpmath as mp
+
+mp.mp.dps = 80
+cases = []
+
+
+def encode(value):
+    if isinstance(value, mp.mpf):
+        return mp.nstr(value, 75)
+    raise TypeError(type(value))
+
+
+def add(id_, equation, op, req, checks, *, rel=0, absolute=0):
+    cases.append(
+        dict(id=id_, equation=equation, op=op, req=req, checks=checks, rtol=str(rel), atol=str(absolute))
+    )
+
+
+def science():
+    op = "calc.scientific.eval"
+    with localcontext() as ctx:
+        ctx.prec = 34
+        cancel = str(Decimal("1e30") + 1 - Decimal("1e30"))
+        factorial = str(+Decimal(math.factorial(50)))
+    for id_, expr, answer in [
+        ("cancel", "1e30+1-1e30", cancel),
+        ("surd", "(sqrt(2)+1)/(2sqrt(2))", (2 + mp.sqrt(2)) / 4),
+        ("log-base", "log(625,5)", 4),
+        ("ln", "ln(17)", mp.log(17)),
+        ("exp", "e^1.75", mp.exp(mp.mpf("1.75"))),
+        ("factorial", "50!", factorial),
+        ("combinations", "nCr(52,5)", math.comb(52, 5)),
+        ("permutations", "nPr(20,5)", math.perm(20, 5)),
+        ("large", "10^300", "1e300"),
+        ("tiny", "10^-300", "1e-300"),
+    ]:
+        checks = {"value": answer}
+        if id_ == "surd":
+            checks["exact"] = "1/2+sqrt(2)/4"
+        add(
+            "calc-" + id_,
+            expr,
+            op,
+            {"expression": expr},
+            checks,
+            rel="3e-33" if id_ in ("surd", "ln", "exp") else 0,
+        )
+    for unit, factor in [("deg", mp.pi / 180), ("grad", mp.pi / 200), ("rad", 1)]:
+        x = mp.mpf("0.375")
+        for name in ("sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh"):
+            fn = getattr(mp, name)
+            y = (
+                fn(x * factor)
+                if name in ("sin", "cos", "tan")
+                else (fn(x) / factor if name in ("asin", "acos", "atan") else fn(x))
+            )
+            expr = f"{name}({x})"
+            add(
+                f"{name}-{unit}",
+                f"{expr} [{unit}]",
+                op,
+                dict(expression=expr, angleUnit=unit),
+                {"value": y},
+                rel="3e-33",
+            )
+    for expr, code in [("1/0", "divide_by_zero"), ("log(-1)", "domain_error"), ("asin(2)", "domain_error")]:
+        add("guard-" + expr, expr, op, dict(expression=expr), {"$error": code})
+    for fmt, expr, expected in [
+        ("exact", "sqrt(8)/2", "sqrt(2)"),
+        ("decimal", "7/4", "1.75"),
+        ("improper", "7/4", "7/4"),
+        ("mixed", "-7/4", "-1 3/4"),
+        ("engineering", "12345", "12.345e3"),
+        ("scientific", "12345", "1.2345e4"),
+        ("sexagesimal", "-12.5125", "−12° 30′ 45″"),
+    ]:
+        add(
+            "format-" + fmt,
+            f"{fmt}({expr})",
+            "calc.scientific.format",
+            dict(value=dict(expression=expr), representation=fmt),
+            {"linearText": expected},
+        )
+    bindings = {chr(65 + i): str(i + 1) for i in range(26)}
+    bindings["Ans"] = "100"
+    for i in range(26):
+        name = chr(65 + i)
+        add(
+            "variable-" + name,
+            f"{name} + Ans, {name}={i + 1}, Ans=100",
+            "calc.scientific.document",
+            dict(
+                version=1,
+                bindings=bindings,
+                root=dict(
+                    kind="binary",
+                    op="+",
+                    left=dict(kind="symbol", id=name),
+                    right=dict(kind="symbol", id="Ans"),
+                ),
+            ),
+            {"value": i + 101},
+        )
+    op = "calc.complex"
+    for expr, expected in [("(3+4i)/(1-2i)", "-1+2i"), ("e^(i*pi)+1", "0"), ("sqrt(-9)", "3i")]:
+        add(
+            "complex-expression-" + expr,
+            expr,
+            "calc.complex.eval",
+            dict(expression=expr),
+            dict(value=expected),
+        )
+    add(
+        "complex-div", "(3+4i)/(1−2i)", op, dict(action="div", a=["3", "4"], b=["1", "-2"]), dict(re=-1, im=2)
+    )
+    for id_, x, y, re, im in [
+        ("euler", [mp.e, 0], [0, mp.pi], -1, 0),
+        ("sqrt", [-9, 0], [mp.mpf("0.5"), 0], 0, 3),
+    ]:
+        vals = lambda z: [mp.nstr(n, 34) for n in z]
+        add(
+            "complex-" + id_,
+            "exp(iπ)" if id_ == "euler" else "√(−9)",
+            op,
+            dict(action="pow", a=vals(x), b=vals(y)),
+            dict(re=re, im=im),
+            absolute="3e-32",
+        )
+    add(
+        "complex-polar",
+        "(−3,4) to polar radians",
+        op,
+        dict(action="toPolar", a=["-3", "4"], angleUnit="rad"),
+        dict(r=5, theta=mp.atan2(4, -3)),
+        rel="2e-33",
+    )
+    add(
+        "complex-rect",
+        "2 ∠ 135° to rectangular",
+        op,
+        dict(action="polar", a=["2", "135"], angleUnit="deg"),
+        dict(re=-mp.sqrt(2), im=mp.sqrt(2)),
+        rel="2e-33",
+    )
+
+
+def calculus_graph():
+    for id_, action, expr, params, expected in [
+        ("sin-int", "integral", "sin(x)", dict(a=0, b=math.pi), 2),
+        ("exp-int", "integral", "x^3*exp(x)", dict(a=0, b=1), 6 - 2 * mp.e),
+        ("atan-int", "integral", "1/(1+x^2)", dict(a=-1, b=1), mp.pi / 2),
+        ("power-derivative", "derivative", "x^x", dict(x0=2), 4 * (1 + mp.log(2))),
+        ("log-derivative", "derivative", "ln(sin(x))", dict(x0=math.pi / 4), 1),
+        ("square-sum", "sum", "k^2", dict(start=1, end=100), sum(k * k for k in range(1, 101))),
+        ("factorial-product", "product", "k", dict(start=1, end=10), math.factorial(10)),
+    ]:
+        add(
+            id_,
+            f"{action}({expr}, {list(params.values())})",
+            "calc.calculus",
+            dict(action=action, expression=expr, angleUnit="rad", **params),
+            dict(value=expected),
+            absolute="2e-10" if action in ("derivative", "integral") else 0,
+        )
+    window = dict(xMin=-3, xMax=3, yMin=-6, yMax=6)
+    for name, n, c in [("cubic", 2, mp.mpf("0.3")), ("unit-cubic", 1, 0)]:
+        expr = "x^3-2x-0.3" if c else "x^3-x"
+        funcs = [dict(id="y1", expression=expr), dict(id="y2", expression="0.25x-0.3")]
+        req = dict(functions=funcs, selectedId="y1", window=window, angleUnit="rad")
+        f = lambda x: x**3 - n * x - c
+        t = mp.sqrt(mp.mpf(n) / 3)
+        roots = sorted(mp.polyroots([1, 0, -n, -c]))
+        solve = [
+            ("root", {}, dict(points=[[x, 0] for x in roots])),
+            ("maximum", {}, dict(points=[[-t, f(-t)]])),
+            ("minimum", {}, dict(points=[[t, f(t)]])),
+            ("yIntercept", {}, dict(points=[[0, -c]])),
+            ("yCal", dict(input=2), dict(points=[[2, f(2)]])),
+            ("xCal", dict(input=-float(c)), dict(points=[[x, -c] for x in [-mp.sqrt(n), 0, mp.sqrt(n)]])),
+        ]
+        if c:
+            solve.extend(
+                [
+                    ("intersection", dict(otherId="y2"), dict(points=[[x, f(x)] for x in [-1.5, 0, 1.5]])),
+                    ("areaBetween", dict(otherId="y2", bounds=[-1.5, 0]), dict(integral=81 / 64)),
+                ]
+            )
+        else:
+            solve.append(("integral", dict(bounds=[-1, 0]), dict(integral=0.25)))
+        for action, extra, checks in solve:
+            add(
+                name + "-" + action,
+                f"{action} {expr} {extra}",
+                "graph.solve",
+                dict(**req, action=action, **extra),
+                checks,
+                absolute="3e-7" if action in ("maximum", "minimum") else "2e-12",
+            )
+        add(
+            name + "-table",
+            f"Table of {expr} over −2…2",
+            "graph.table",
+            dict(functions=funcs[:1], xStart=-2, xStep=1, count=5),
+            {f"rows.{i}.values.0": f(i - 2) for i in range(5)},
+            absolute="2e-15",
+        )
+    for expr, poles in [("1/(x-1)", [1]), ("tan(x)", [-math.pi / 2, math.pi / 2])]:
+        add(
+            "pole-" + expr,
+            f"Segments of {expr} across {poles}",
+            "graph.sample",
+            dict(**window, functions=[dict(id="f", expression=expr)], pixelWidth=371, angleUnit="rad"),
+            {"$segmentCrossings": [0] * len(poles), "$branches": len(poles) + 1},
+        )
+        cases[-1]["poles"] = poles
+    for kind, coeff, feat in [
+        (
+            "ellipse",
+            [9, 0, 25, 0, 0, -225],
+            {
+                "$foci": [[-4, 0], [4, 0]],
+                "features.eccentricity": 0.8,
+                "$vertices": [[-5, 0], [0, -3], [0, 3], [5, 0]],
+                "features.center": [0, 0],
+            },
+        ),
+        (
+            "hyperbola",
+            [16, 0, -9, 0, 0, -144],
+            {
+                "$foci": [[-5, 0], [5, 0]],
+                "$asymptoteSlopes": [-4 / 3, 4 / 3],
+                "$vertices": [[-3, 0], [3, 0]],
+                "features.eccentricity": mp.mpf(5) / 3,
+                "features.center": [0, 0],
+            },
+        ),
+        (
+            "parabola",
+            [0, 0, 1, -8, 0, 0],
+            {"$foci": [[2, 0]], "$directrixX": -2, "$vertices": [[0, 0]], "features.eccentricity": 1},
+        ),
+        (
+            "circle",
+            [1, 0, 1, -4, 6, -12],
+            {"features.center": [2, -3], "features.eccentricity": 0, "$vertexRadius": 5},
+        ),
+    ]:
+        add(
+            "conic-" + kind,
+            f"{kind}, [A,B,C,D,E,F]={coeff}",
+            "graph.conic.analyze",
+            dict(coefficients=coeff, model="general", pixelWidth=64, window=window),
+            dict(kind=kind, **feat),
+            absolute="4e-14",
+        )
+    for expr, xexpr, radius, coord in [
+        ("sin(t)", "cos(t)", None, lambda t: (mp.cos(t), mp.sin(t))),
+        ("sin(3t)", "sin(2t)", None, lambda t: (mp.sin(2 * t), mp.sin(3 * t))),
+        ("2cos(3t)", None, lambda t: 2 * mp.cos(3 * t), None),
+        ("1+cos(t)", None, lambda t: 1 + mp.cos(t), None),
+    ]:
+        polar = xexpr is None
+        fn = dict(id="f", expression=expr)
+        if not polar:
+            fn["xExpression"] = xexpr
+        req = dict(
+            functions=[fn],
+            plotType="polar" if polar else "parametric",
+            angleUnit="rad",
+            parameterStart=0,
+            parameterStep=math.pi / 8,
+            count=17,
+        )
+        checks = {}
+        for i in range(req["count"]):
+            t = i * mp.pi / 8
+            x, y = (radius(t) * mp.cos(t), radius(t) * mp.sin(t)) if polar else coord(t)
+            checks[f"rows.{i}.values.0.xCoordinate"] = x
+            checks[f"rows.{i}.values.0.y"] = y
+        add(
+            "projected-" + expr,
+            f"{req['plotType']} ({xexpr or 'r'}, {expr}) at t=kπ/8",
+            "graph.projectedTable",
+            req,
+            checks,
+            absolute="8e-15",
+        )
+        samples = []
+        for i in range(65):
+            t = i * mp.pi / 32
+            samples.append((radius(t) * mp.cos(t), radius(t) * mp.sin(t)) if polar else coord(t))
+        add(
+            "draw-" + expr,
+            f"Draw {req['plotType']} ({xexpr or 'r'}, {expr}), t=0…2π",
+            "graph.sample",
+            dict(
+                **window,
+                functions=[fn],
+                plotType=req["plotType"],
+                pixelWidth=640,
+                parameterMin=0,
+                parameterMax=math.tau,
+                angleUnit="rad",
+            ),
+            {"$curveSamples": samples},
+            absolute="1e-14",
+        )
+    for i in range(5):
+        add(
+            f"dyna-{i}",
+            f"y=A sin(x), A={i - 2}, x=π/2",
+            "graph.dynamic.frame",
+            dict(
+                functions=[dict(id="f", expression="A*sin(x)")],
+                frameIndex=i,
+                parameter=dict(id="A", start=-2, end=2, step=1),
+                pixelWidth=64,
+                window=dict(xMin=0, xMax=math.pi, yMin=-3, yMax=3),
+                angleUnit="rad",
+            ),
+            {"parameterValue": i - 2, "$dynaPeak": i - 2},
+            absolute="2e-15",
+        )
+
+
+def algebra():
+    for n in range(2, 5):
+        # Strictly diagonally dominant, including nonzero off-diagonal entries.
+        a = mp.matrix([[n + 2 if i == j else (i + j) % 3 - 1 for j in range(n)] for i in range(n)])
+        b = mp.matrix([[i * n + j + 1 for j in range(n)] for i in range(n)])
+        eye = mp.eye(n)
+
+        def matrix(m):
+            return [[mp.nstr(m[i, j], 75) for j in range(n)] for i in range(n)]
+
+        req = dict(a=matrix(a))
+        for action, expected in [
+            ("det", mp.det(a)),
+            ("inverse", matrix(a**-1)),
+            ("transpose", matrix(a.T)),
+            ("add", matrix(a + b)),
+            ("mul", matrix(a * b)),
+            ("rref", matrix(eye)),
+        ]:
+            args = dict(**req, action=action)
+            if action in ("add", "mul"):
+                args["b"] = matrix(b)
+            checks = dict(value=expected)
+            if action == "inverse":
+                checks["$identityResidual"] = 0
+            add(f"matrix-{n}-{action}", f"{action}({n}×{n})", "calc.matrix", args, checks, absolute="2e-32")
+        x = mp.matrix([(-1) ** i * (i + 1) for i in range(n)])
+        rhs = list(a * x)
+        add(
+            f"linear-{n}",
+            f"{n}×{n} linear system; b={list(map(int, rhs))}",
+            "calc.equation",
+            dict(action="linear", matrix=matrix(a), rhs=[str(int(v)) for v in rhs]),
+            {"values": list(map(int, x))},
+        )
+    for name, op, req, checks in [
+        (
+            "singular inverse",
+            "calc.matrix",
+            dict(action="inverse", a=[["1", "2"], ["2", "4"]]),
+            {"$error": "domain_error"},
+        ),
+        (
+            "singular linear",
+            "calc.equation",
+            dict(action="linear", matrix=[["1", "2"], ["2", "4"]], rhs=["3", "6"]),
+            {"$error": "domain_error"},
+        ),
+        (
+            "inconsistent linear",
+            "calc.equation",
+            dict(action="classifiedLinear", matrix=[["1", "2"], ["2", "4"]], rhs=["3", "7"]),
+            {"classification": "inconsistent"},
+        ),
+    ]:
+        add(name.replace(" ", "-"), name, op, req, checks)
+    for coeff, roots in [
+        ([1, -6, 11, -6], [(1, 0), (2, 0), (3, 0)]),
+        ([1, 2, 5], [(-1, -2), (-1, 2)]),
+        ([1, 0, 0, 0, -1], [(-1, 0), (0, -1), (0, 1), (1, 0)]),
+        ([1, -6, 9], [(3, 0), (3, 0)]),
+    ]:
+        add(
+            "poly-" + "-".join(map(str, coeff)),
+            f"Polynomial roots {coeff}",
+            "calc.equation",
+            dict(action="polynomial", coefficients=list(map(str, coeff))),
+            {"$rootSet": roots},
+            absolute="2e-31",
+        )
+    for expr, fn, x0 in [
+        ("cos(x)-x", lambda x: mp.cos(x) - x, 1),
+        ("exp(x)-3x", lambda x: mp.exp(x) - 3 * x, 0),
+        ("exp(x)-3x", lambda x: mp.exp(x) - 3 * x, 2),
+    ]:
+        add(
+            f"solve-{expr}-{x0}",
+            f"{expr} = 0; x₀={x0}",
+            "calc.equation",
+            dict(action="root", expression=expr, x0=x0, angleUnit="rad"),
+            dict(value=mp.findroot(fn, x0)),
+            absolute="2e-11",
+        )
+    for coeff, rel, intervals in [
+        ([1, -5, 6], "lt", [(2, 3, False, False)]),
+        ([1, 0, -1, 0], "ge", [(-1, 0, True, True), (1, None, True, False)]),
+    ]:
+        add(
+            "ineq-" + rel,
+            f"Polynomial inequality {coeff} {rel} 0",
+            "calc.inequality.solve",
+            dict(coefficients=list(map(str, coeff)), relation=rel),
+            {"intervals": [dict(lo=lo, hi=hi, loClosed=lc, hiClosed=hc) for lo, hi, lc, hc in intervals]},
+        )
+    for n in [2, 3]:
+        a = [3, 4] if n == 2 else [2, 3, 6]
+        b = [-4, 3] if n == 2 else [3, -2, 0]
+        length = mp.sqrt(sum(x * x for x in a))
+        cross = (
+            [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+            if n == 3
+            else 25
+        )
+        for act, expected in [
+            ("norm", length),
+            ("dot", 0),
+            ("unit", [x / length for x in a]),
+            ("angle", 90),
+            ("cross", cross),
+        ]:
+            req = dict(action=act, a=list(map(str, a)), angleUnit="deg")
+            if act in ("angle", "dot", "cross"):
+                req["b"] = list(map(str, b))
+            add(
+                f"vec{n}-{act}",
+                f"{act}({a}{', ' + str(b) if 'b' in req else ''})",
+                "calc.vector",
+                req,
+                dict(value=expected),
+                absolute="4e-32",
+            )
+    add(
+        "vector-axis-angle",
+        "Angle between e₁ and e₂ [rad]",
+        "calc.vector",
+        dict(action="angle", a=["1", "0", "0"], b=["0", "1", "0"], angleUnit="rad"),
+        dict(value=mp.pi / 2),
+        rel="2e-33",
+    )
+    add(
+        "vector-zero-unit",
+        "Normalize (0,0)",
+        "calc.vector",
+        dict(action="unit", a=["0", "0"]),
+        {"$error": "domain_error"},
+    )
+
+
+def statistics():
+    xs = [1, 2, 3, 4, 5, 6, 7, 8]
+
+    def summary(data):
+        n = len(data)
+        avg = mp.mpf(sum(data)) / n
+        ss = sum((v - avg) ** 2 for v in data)
+        return dict(
+            n=n,
+            sum=sum(data),
+            mean=avg,
+            sumSquares=sum(v * v for v in data),
+            median=(data[3] + data[4]) / 2,
+            q1=(data[1] + data[2]) / 2,
+            q3=(data[5] + data[6]) / 2,
+            min=data[0],
+            max=data[-1],
+            sampleStd=mp.sqrt(ss / (n - 1)),
+            populationStd=mp.sqrt(ss / n),
+        )
+
+    add(
+        "summary",
+        "One-variable summary of 1 through 8",
+        "calc.stats",
+        dict(action="summary", values=xs),
+        summary(xs),
+        absolute="5e-15",
+    )
+    ys = [3 * x - 5 for x in xs]
+    add(
+        "paired",
+        "Paired summaries of x and 3x−5",
+        "calc.stats",
+        dict(action="paired", x=xs, y=ys),
+        dict(x=summary(xs), y=summary(ys), correlation=1, covariance=15.75),
+        absolute="8e-14",
+    )
+    for model, func, coeff in [
+        ("linear", lambda x: 2 - 3 * x, [2, -3]),
+        ("quadratic", lambda x: 1 - 2 * x + 3 * x * x, [1, -2, 3]),
+        ("exponential", lambda x: 2 * mp.exp(x / 4), [2, 0.25]),
+        ("logarithmic", lambda x: 3 + 2 * mp.log(x), [3, 2]),
+        ("power", lambda x: 5 * x**3, [5, 3]),
+    ]:
+        y = [float(func(x)) for x in xs]
+        add(
+            "fit-" + model,
+            f"{model} regression {coeff}, x=1…8",
+            "calc.stats",
+            dict(action="regression", model=model, x=xs, y=y, forecastAt=9),
+            dict(
+                coefficients=coeff,
+                predictions=y,
+                rSquared=1,
+                correlation=correlation(xs, y),
+                forecast=func(9),
+            ),
+            absolute="1e-11",
+        )
+    # Explicit PDF and CDF kernels, independent of Rust's internal approximations.
+    # For discrete inverses, choose p strictly between two adjacent CDF jumps.
+    distributions = [
+        (
+            dict(kind="normal", mean=0, sigma=1),
+            mp.mpf("1.9599639845"),
+            lambda x: mp.exp(-x * x / 2) / mp.sqrt(2 * mp.pi),
+            lambda x: (1 + mp.erf(x / mp.sqrt(2))) / 2,
+        ),
+        (
+            dict(kind="binomial", n=12, p=0.25),
+            4,
+            lambda x: mp.binomial(12, x) * mp.mpf(".25") ** x * mp.mpf(".75") ** (12 - x),
+            lambda x: sum(
+                mp.binomial(12, k) * mp.mpf(".25") ** k * mp.mpf(".75") ** (12 - k) for k in range(int(x) + 1)
+            ),
+        ),
+        (
+            dict(kind="poisson", **{"lambda": 3}),
+            4,
+            lambda x: 3**x * mp.exp(-3) / mp.factorial(x),
+            lambda x: mp.gammainc(int(x) + 1, 3, mp.inf, regularized=True),
+        ),
+        (
+            dict(kind="studentT", df=7),
+            mp.mpf("1.25"),
+            lambda x: mp.gamma(4) / (mp.sqrt(7 * mp.pi) * mp.gamma(mp.mpf("3.5"))) * (1 + x * x / 7) ** -4,
+            lambda x: 1 - mp.betainc(mp.mpf("3.5"), mp.mpf(".5"), 0, 7 / (7 + x * x), regularized=True) / 2,
+        ),
+        (
+            dict(kind="chiSquare", df=4),
+            mp.mpf("3.5"),
+            lambda x: x * mp.exp(-x / 2) / 4,
+            lambda x: mp.gammainc(2, 0, x / 2, regularized=True),
+        ),
+        (
+            dict(kind="f", df1=4, df2=6),
+            mp.mpf("1.5"),
+            lambda x: (mp.mpf(2) / 3) ** 2 * x / (mp.beta(2, 3) * (1 + mp.mpf(2) * x / 3) ** 5),
+            lambda x: mp.betainc(2, 3, 0, 4 * x / (4 * x + 6), regularized=True),
+        ),
+    ]
+    for family, x, pdf, cdf in distributions:
+        kind = family["kind"]
+        p = (cdf(x) + cdf(x - 1)) / 2 if kind in ("binomial", "poisson") else cdf(x)
+        for query, expected in [
+            (dict(kind="density", x=float(x)), pdf(x)),
+            (dict(kind="cdf", x=float(x)), cdf(x)),
+            (dict(kind="survival", x=float(x)), 1 - cdf(x)),
+            (dict(kind="inverse", p=float(p)), x),
+        ]:
+            add(
+                f"{kind}-{query['kind']}",
+                f"{family} {query}",
+                "calc.stats",
+                dict(action="distribution", family=family, query=query),
+                dict(value=expected),
+                absolute="4e-12",
+            )
+    add(
+        "inv-normal-975",
+        "InvN(0.975)",
+        "calc.stats",
+        dict(
+            action="distribution",
+            family=dict(kind="normal", mean=0, sigma=1),
+            query=dict(kind="inverse", p=0.975),
+        ),
+        dict(value=mp.sqrt(2) * mp.erfinv(mp.mpf(".95"))),
+        absolute="2e-14",
+    )
+
+
+def workbook():
+    sources = ["2", "3", "=A1+B1", "=SUM(A1:C1)", "=AVG(A1:C1)", "=MIN(A1:C1)", "=MAX(A1:C1)"]
+    cells = [dict(address=chr(65 + i) + "1", source=x) for i, x in enumerate(sources)]
+    for label, edits, vals in [
+        ("original", [], [2, 3, 5, 10, mp.mpf(10) / 3, 2, 5]),
+        ("edited", [dict(address="A1", sourceOrNull="9")], [9, 3, 12, 24, 8, 3, 12]),
+    ]:
+        add(
+            "sheet-" + label,
+            "A1:G1 formula chain " + label,
+            "calc.sheet.recalculate",
+            dict(version=1, revision=0, cells=cells, edits=edits),
+            {f"cells.{i}.value": n for i, n in enumerate(vals)},
+            rel="2e-33",
+        )
+    add(
+        "sheet-cycle",
+        "A1=B1+1; B1=A1+1",
+        "calc.sheet.recalculate",
+        dict(
+            version=1,
+            revision=0,
+            cells=[dict(address="A1", source="=B1+1"), dict(address="B1", source="=A1+1")],
+        ),
+        {
+            "cycles": ["A1", "B1"],
+            "cells.0.error": "circular_reference",
+            "cells.1.error": "circular_reference",
+        },
+    )
+    fib = [0, 1]
+    while len(fib) < 50:
+        fib.append(fib[-1] + fib[-2])
+    checks = {}
+    for i, term in enumerate(fib):
+        checks[f"rows.{i}.values.a"] = term
+        checks[f"rows.{i}.sums.a"] = sum(fib[: i + 1])
+    add(
+        "fibonacci",
+        "Fₙ and ΣFₖ, n=0…49",
+        "calc.recurrence.table",
+        dict(
+            rules=[dict(id="a", order=2, rhs="a(n+1)+a(n)", seeds=["0", "1"])],
+            initialIndex=0,
+            start=0,
+            count=len(fib),
+            step=1,
+            withCumulative=True,
+        ),
+        checks,
+    )
+
+
+def workspace():
+    for category, v, u, w, y in [
+        ("length", 1, "in", "m", "0.0254"),
+        ("length", 1, "mi", "m", "1609.344"),
+        ("mass", 1, "lb", "kg", "0.45359237"),
+        ("temperature", -40, "C", "F", -40),
+        ("area", 1, "acre", "m2", "4046.8564224"),
+        ("volume", 1, "us_gal", "L", "3.785411784"),
+        ("speed", 36, "km_h", "m_s", 10),
+        ("time", 1, "wk", "s", 604800),
+        ("data", 1, "GiB", "bit", 2**33),
+        ("energy", 1, "kWh", "J", 3600000),
+        ("power", 1, "MW", "W", 1000000),
+        ("pressure", 1, "atm", "Pa", 101325),
+        ("angle", 1, "turn", "arcsec", 1296000),
+    ]:
+        add(
+            "units-" + u + "-" + w,
+            f"{v} {u} → {w}",
+            "units.convert",
+            dict(category=category, value=str(v), **{"from": u, "to": w}),
+            dict(value=y),
+            rel="2e-33",
+        )
+    for id_, req, expected in [
+        ("change", dict(originalValue=80, newValue=60), dict(value=-25)),
+        ("percent", dict(part=-3, total=12), dict(value=-25)),
+        ("what", dict(percent=12.5, number=-40), dict(value=-5)),
+        ("discount", dict(price=75, discountPercent=20), dict(saved=15, finalPrice=60)),
+        ("base", dict(value=72, percent=60), dict(value=120)),
+        ("markup", dict(cost=75, sellingPrice=120), dict(profit=45, markup=60, margin=37.5)),
+        ("tax", dict(amount=120, ratePercent=20, mode="extract"), dict(net=100, tax=20, total=120)),
+        ("tip", dict(bill=160, tipPercent=15, people=4), dict(tipAmount=24, totalBill=184, perPerson=46)),
+    ]:
+        add("percent-" + id_, f"{id_} {req}", "percent." + id_, req, expected, absolute="2e-13")
+    add(
+        "percent-zero",
+        "Change from zero",
+        "percent.change",
+        dict(originalValue=0, newValue=1),
+        {"$error": "domain_error"},
+    )
+    add(
+        "percent-percent-ui",
+        "7 as a percentage of 32",
+        "percent.percent",
+        dict(part=7, total=32),
+        dict(value=21.875),
+    )
+    add(
+        "percent-small-handoff",
+        "1e−12 as a percentage of 100, then send it to Standard",
+        "percent.percent",
+        dict(part=1e-12, total=100),
+        dict(value="1e-12"),
+    )
+    add(
+        "percent-tax-ui",
+        "Add 20% tax to 125",
+        "percent.tax",
+        dict(amount=125, ratePercent=20, mode="add"),
+        dict(net=125, tax=25, total=150),
+    )
+    add(
+        "percent-tip-ui",
+        "Add a 20% tip to 125 and split three ways",
+        "percent.tip",
+        dict(bill=125, tipPercent=20, people=3),
+        dict(perPerson=50, tipAmount=25, totalBill=150),
+    )
+    add(
+        "discount-to-margin",
+        "Discount 100 by 25%, then use its selling price against cost 60",
+        "percent.markup",
+        dict(cost=60, sellingPrice=75),
+        dict(profit=15, markup=25, margin=20),
+    )
+    cases[-1]["inputFrom"] = dict(
+        op="percent.discount",
+        req=dict(price=100, discountPercent=25),
+        field="finalPrice",
+        target="sellingPrice",
+    )
+    for yr in [1900, 2000, 2024]:
+        leap = calendar.isleap(yr)
+        add(
+            f"date-info-{yr}",
+            f"{yr} leap year?",
+            "date.date_info",
+            dict(date=f"{yr}-02-28"),
+            dict(isLeapYear=leap, daysInYear=365 + leap),
+        )
+        add(
+            f"date-diff-{yr}",
+            f"February 28 to March 1, {yr}",
+            "date.days_between",
+            dict(startDate=f"{yr}-02-28", endDate=f"{yr}-03-01", includeEndDay=False),
+            dict(totalDays=(date(yr, 3, 1) - date(yr, 2, 28)).days),
+        )
+        add(
+            f"date-month-{yr}",
+            f"January 31 + 1 month, {yr}",
+            "date.add_subtract",
+            dict(date=f"{yr}-01-31", operation="add", months="1", calendar={}),
+            dict(resultDate=f"{yr}-02-{28 + leap}", monthClamped=True),
+        )
+    add(
+        "date-age",
+        "Age of a Feb 29 birthday on 2023-02-28",
+        "date.age",
+        dict(birthDate="2000-02-29", asOfDate="2023-02-28", leapDayRule="feb28"),
+        dict(years=23, totalDays=(date(2023, 2, 28) - date(2000, 2, 29)).days),
+    )
+    add(
+        "date-countdown",
+        "Custom start Feb 28 23:30 → Mar 1 01:15, leap 2024",
+        "date.countdown",
+        dict(
+            now=dict(date="2024-02-28", time="23:30", utcOffsetMinutes=0),
+            target=dict(date="2024-03-01", time="01:15", utcOffsetMinutes=0),
+        ),
+        dict(totalSeconds=(24 * 60 + 105) * 60),
+    )
+    add(
+        "date-business",
+        "Mon–Fri 2024-04-01…05 inclusive, one Wednesday holiday",
+        "date.business_days",
+        dict(
+            startDate="2024-04-01",
+            endDate="2024-04-05",
+            includeEndDay=True,
+            calendar={
+                "weekend": [6, 7],
+                "preset": "none",
+                "customHolidays": [
+                    dict(id="c-00000001", name="Midweek break", kind="date", date="2024-04-03")
+                ],
+            },
+        ),
+        dict(businessDays=4, holidayDays=1),
+    )
+    for name, keys, want in [
+        ("repeat", ["5", "add", "7", "equals", "equals"], 19),
+        ("percent", ["2", "0", "0", "add", "1", "0", "percent", "equals"], 220),
+    ]:
+        add("standard-" + name, " ".join(keys), "calc.standard.eval", dict(keys=keys), dict(display=want))
+    bank = dict(slots=[dict(value=str(i + 1)) for i in range(20)])
+    for action, params, checks in [
+        ("mr", dict(slot=19), dict(recalled=20)),
+        ("m_plus", dict(value="0.25", slot=19), dict(recalled="20.25")),
+        ("m_minus", dict(value="3", slot=0), dict(recalled=-2)),
+        ("ms", dict(value="200"), {"memory.slots.0.value": 200, "memory.slots.19.value": 19}),
+        ("mc", dict(slot=0), {"memory.slots.0.value": 2}),
+    ]:
+        add(
+            "memory-" + action,
+            f"20-slot bank, {action} {params}",
+            "calc.memory",
+            dict(action=action, memory=bank, **params),
+            checks,
+        )
+    for num in [(1 << 63) - 1, 1 << 63, (1 << 64) - 1, 0]:
+        add(
+            f"prog-base-{num}",
+            f"QWORD {num} base conversions",
+            "prog.eval",
+            dict(keys=[dict(set_value=dict(value=hex(num)[2:], radix="hex"))]),
+            {
+                "readouts.decUnsigned": str(num),
+                "readouts.decSigned": str(num if num < 2**63 else num - 2**64),
+                "readouts.hexRaw": format(num, "X"),
+                "readouts.octRaw": format(num, "o"),
+                "readouts.binRaw": format(num, "b"),
+            },
+        )
+    x = 0x8FEDCBA987654321
+    mask = (1 << 64) - 1
+    for op, y, want in [
+        ("and", 255, x & 255),
+        ("xor", 65535, x ^ 65535),
+        ("or", 15, x | 15),
+        ("lsh", 5, (x << 5) & mask),
+        ("rsh", 5, ((x - 2**64) >> 5) & mask),
+        ("rol_by", 5, ((x << 5) | (x >> 59)) & mask),
+        ("ror_by", 5, ((x >> 5) | (x << 59)) & mask),
+    ]:
+        add(
+            "prog-" + op,
+            f"0x{x:X} {op} {y}",
+            "prog.eval",
+            dict(
+                keys=[
+                    dict(set_value=dict(value=format(x, "X"), radix="hex")),
+                    op,
+                    dict(set_value=dict(value=format(y, "X"), radix="hex")),
+                    "equals",
+                ]
+            ),
+            {"readouts.decUnsigned": str(want)},
+        )
+    add(
+        "prog-toggle",
+        "Toggle bit 63 on zero",
+        "prog.toggle_bit",
+        dict(index=63),
+        {"readouts.decSigned": str(-(1 << 63))},
+    )
+    add(
+        "prog-rotate-ui",
+        "QWORD ROL(2⁶³)",
+        "prog.eval",
+        dict(keys=[dict(set_value=dict(value="8000000000000000", radix="hex")), "rol"]),
+        {"readouts.decUnsigned": "1", "readouts.hexRaw": "1"},
+    )
+
+
+def projection(case, path, response):
+    if path == "$error":
+        if response["ok"] != "false":
+            raise ValueError("expected rejected request")
+        return response["error"]["code"]
+    r = response["result"]
+    if path == "$rootSet":
+        return [[z["re"], z["im"]] for z in r["roots"]]
+    if path == "$segmentCrossings":
+        return [
+            sum(
+                min(p[0], q[0]) < x < max(p[0], q[0])
+                for seg in r["curves"][0]["segments"]
+                for p, q in zip(seg, seg[1:])
+            )
+            for x in case["poles"]
+        ]
+    if path == "$branches":
+        return len(r["curves"][0]["segments"])
+    if path in ("$foci", "$vertices"):
+        return r["features"][path[1:]]
+    if path == "$curveSamples":
+        segments = r["curves"][0]["segments"]
+        if len(segments) != 1 or len(segments[0]) != case["req"]["pixelWidth"] + 1:
+            raise ValueError("The closed curve must form one complete sampled path")
+        return segments[0][::10]
+    if path == "$asymptoteSlopes":
+        return sorted(-a / b for a, b, _ in r["features"]["asymptotes"])
+    if path == "$directrixX":
+        a, _, c = r["features"]["directrices"][0]
+        return -c / a
+    if path == "$vertexRadius":
+        center = r["features"]["center"]
+        vertices = r["features"]["vertices"]
+        return math.dist(vertices[0], center)
+    if path == "$dynaPeak":
+        pts = [p for seg in r["sample"]["curves"][0]["segments"] for p in seg]
+        point = min(pts, key=lambda p: abs(p[0] - math.pi / 2))
+        if abs(point[0] - math.pi / 2) > 1e-12:
+            raise ValueError("missing sampled x = π/2")
+        return point[1]
+    if path == "$identityResidual":
+        a = mp.matrix([[mp.mpf(x) for x in row] for row in case["req"]["a"]])
+        inv = mp.matrix([[mp.mpf(x) for x in row] for row in r["value"]])
+        return mp.nstr(max(abs(x) for x in a * inv - mp.eye(a.rows)), 40)
+    for key in path.split("."):
+        r = r[int(key)] if isinstance(r, list) else r[key]
+    return r
+
+
+def measure(got, want, case, *, literal=False):
+    if isinstance(want, dict):
+        if not isinstance(got, dict):
+            raise ValueError("expected an object")
+        return combine([measure(got[k], v, case) for k, v in want.items()])
+    if isinstance(want, (list, tuple)):
+        if not isinstance(got, list) or len(got) != len(want):
+            raise ValueError("different number of results")
+        return combine([measure(a, b, case) for a, b in zip(got, want)])
+    if literal or isinstance(want, bool) or want is None:
+        return (type(got) is type(want) and got == want), None, None
+    try:
+        expected = mp.mpf(want)
+    except (ValueError, TypeError):
+        return got == want, None, None
+    if got is None or isinstance(got, bool):
+        raise ValueError("missing numeric output")
+    actual = mp.mpf(str(got))
+    delta = abs(actual - expected)
+    relative = delta / abs(expected) if expected else None
+    return delta <= mp.mpf(case["atol"]) + mp.mpf(case["rtol"]) * abs(expected), delta, relative
+
+
+def combine(checks):
+    return (
+        all(v[0] for v in checks),
+        max((v[1] for v in checks if v[1] is not None), default=None),
+        max((v[2] for v in checks if v[2] is not None), default=None),
+    )
+
+
+def judge(case, raw):
+    out = json.loads(raw)
+    got = {}
+    stats = []
+    try:
+        for path, expected in case["checks"].items():
+            actual = projection(case, path, out)
+            got[path] = actual
+            if path in ("$rootSet", "$foci", "$vertices"):
+                # Match complete multisets, including repeated roots, without relying on ordering.
+                choices = [measure(list(p), expected, case) for p in permutations(actual)]
+                stats.append(min(choices, key=lambda x: (not x[0], x[1])))
+            else:
+                stats.append(
+                    measure(
+                        actual,
+                        expected,
+                        case,
+                        literal=path == "linearText" or path.endswith(("binRaw", "octRaw", "hexRaw")),
+                    )
+                )
+        ok, absolute, relative = combine(stats)
+        return dict(
+            passed=bool(ok),
+            actual=got,
+            absolute=mp.nstr(absolute, 8) if absolute is not None else None,
+            relative=mp.nstr(relative, 8) if relative is not None else None,
+        )
+    except (TypeError, ValueError, IndexError, KeyError, ZeroDivisionError) as exc:
+        return dict(
+            passed=False, actual=out.get("error") or got, error=str(exc), absolute=None, relative=None
+        )
+
+
+if __name__ == "__main__":
+    science()
+    calculus_graph()
+    algebra()
+    statistics()
+    workbook()
+    workspace()
+    if sys.argv[1] == "cases":
+        print(json.dumps(cases, default=encode, allow_nan=False))
+    elif sys.argv[1] == "judge":
+        records = json.load(sys.stdin)
+        indexed = {c["id"]: c for c in cases}
+        print(
+            json.dumps(
+                [
+                    dict(
+                        id=item["id"],
+                        native=judge(indexed[item["id"]], item["native"]),
+                        wasm=judge(indexed[item["id"]], item["wasm"]),
+                    )
+                    for item in records
+                ],
+                default=encode,
+                allow_nan=False,
+            )
+        )
+    else:
+        sys.exit("Choose cases or judge")

@@ -1,0 +1,92 @@
+{
+  "ui": {
+    "title": "Offline user manual",
+    "reference": "Hardware reference",
+    "contents": "Contents",
+    "search": "Find a chapter…",
+    "clear": "Clear search",
+    "empty": "No chapter contains this text.",
+    "matches": "Matching chapters",
+    "print": "Print / PDF",
+    "example": "Worked examples",
+    "input": "Input",
+    "output": "Result",
+    "key": "Key",
+    "action": "Action",
+    "applications": "Apps and operations",
+    "back": "Return to calculator"
+  },
+  "quick-start": {
+    "title": "Quick start",
+    "body": "Open a workspace from the top bar. In Standard, Scientific or Programmer, type the digits and operators directly. Try {quick}, then press {enter}. The result is {five}. Use the title bar to move, minimize, maximize or close the desktop window.",
+    "tip": "Use the focus menu to show all six workspaces, an everyday selection, a student desk, an engineering desk or a custom selection. Hiding a workspace keeps its saved work. Switch with {workspaces}, find a command with {palette}, or open an independent Mini with {mini}."
+  },
+  "standard": {
+    "title": "Standard and shared memory",
+    "body": "Standard executes operations as you enter them. Try {standard}. Press equals again to repeat the last operation. For an increase, enter {percent}. The percent key takes ten percent of the first amount before adding.",
+    "tip": "Store a result with {store}, clear the display and recall it with {recall}. Inspect the 20 slots from the memory drawer or dock. Scientific can use the same bank. A division by zero displays an error. Clear the entry and enter a nonzero divisor.",
+    "memory": "Memory and editing keys",
+    "recall": "Clear memory / recall the top entry",
+    "adjust": "Add to memory / subtract from memory / store a value",
+    "unary": "Reciprocal / square / square root",
+    "clear": "Clear the entry / clear the calculation / erase one digit"
+  },
+  "scientific": {
+    "title": "Scientific Pro",
+    "graphTitle": "Compare a graph and its table",
+    "graphSteps": "Open {home}, choose Graph & Table and enter {curve} as the first function. Draw the graph. In the table, start at {minusTwo} and use a step of {one}. Read each row alongside the corresponding point on the curve.",
+    "graphRead": "The curve reaches its minimum at {vertex}. Its two roots are {roots}. Use {solve} on the graph to locate a root or the minimum. If a solution lies outside the window, expand the bounds and try again.",
+    "keys": "Choose one of the twelve apps on the LCD with the direction pad and {ok}, or select it directly. {exe} evaluates, {back} returns one level and {home} opens the launcher. The page rocker moves between pages. On the desktop the companion follows the handheld.",
+    "editing": "Use {shift} or {alpha} for the printed secondary legends. In a stacked fraction, enter the numerator, move down to the denominator, then right to leave it. {format} changes the result display. Open {catalog} for functions and {tools} for operations in the current app. Check the angle unit in instrument settings.",
+    "apps": "Try the inputs below in their corresponding apps. In the spreadsheet, edit a source cell and evaluate again to update its dependants. In statistics, distinguish a density from a cumulative probability.",
+    "errors": "In Calculate, {negativeRoot} gives the principal complex root. A singular matrix has no inverse. Use the arrow keys to move through a menu, {enter} to confirm and Esc to return to the editor.",
+    "deck": "Handheld keys, from top to bottom",
+    "row1": "Wake the instrument or open its app launcher. The outer arrows change tabs. Use the up arrow or page rocker to move through a list.",
+    "row2": "Open instrument settings, go back one level, move left or right, confirm a choice, or page down. On the keyboard use Esc, the arrows and Page Down.",
+    "row3": "Select a secondary legend or a letter, manage variables, move down, browse functions or open tools for this app.",
+    "row4": "Enter x, a fraction, a square root, a power, a square or the exponential function.",
+    "row5": "Separate arguments, enter a trigonometric function or group an expression with parentheses.",
+    "row6": "Enter digits, erase the previous character or clear the entry. Backspace also erases one character.",
+    "row7": "Enter digits, multiply or divide. On the keyboard use * or /.",
+    "row8": "Enter digits, add or subtract. On the keyboard use + or −.",
+    "row9": "Enter zero, a decimal point or an exponent of ten. Choose a result format or evaluate with Enter.",
+    "trace": "You can draw up to six functions together. Add {secondCurve}, open {tools} and choose Trace. Move left or right to read the coordinates. In {solve}, choose the intersection of the first two curves and step through the two solutions."
+  },
+  "programmer": {
+    "title": "Programmer and bit matrix",
+    "body": "Choose the word size before entering a number. The four readouts show one bit pattern in hexadecimal, decimal, octal and binary. In byte mode, enter {hex} in hexadecimal. All eight bits are set. Its unsigned value is {u255} and its signed two’s-complement value is {negOne}.",
+    "tip": "Flip bit 7 to clear the sign bit. The new hexadecimal value is {sevenF}. For wider words choose 16, 32 or 64 bits. Logical right shift fills with zero, arithmetic right shift extends the sign, and rotation through carry includes the carry flag."
+  },
+  "units": {
+    "title": "Unit converters",
+    "body": "Choose one of the twelve families, select the source and destination units, then enter the value. Swap the units to check the reverse conversion. The comparison panel lists the same quantity in other units of that family.",
+    "tip": "Temperature needs an offset as well as a scale factor. Enter {cold} and compare Celsius with Fahrenheit. Length and temperature belong to different families and cannot be converted into each other."
+  },
+  "date-countdown": {
+    "title": "Date and countdown",
+    "body": "For a reproducible countdown, choose a custom start, set both dates and times, then save the countdown with a name. A live countdown instead measures from the local clock. When changing a protected saved countdown, choose whether to update it or start a separate one.",
+    "tip": "Choose the first weekday, weekends and holiday region before counting business days. Add custom days for local closures. The end-date switch includes the later day. Use the examples below to distinguish calendar arithmetic from elapsed time.",
+    "closures": "For an anniversary or annual closure, enter the date and name in custom holidays and select repeat yearly. Leave it off for a one-time closure. Check which weekdays count as weekends in the same calendar."
+  },
+  "percentage": {
+    "title": "Percentage",
+    "body": "Choose the calculation that matches the question. In change mode enter the old amount first. Swapping the values changes the denominator. Use a quick percentage chip to try a rate, then copy the result or its working steps.",
+    "tip": "The examples use the input order shown in the active form. A zero original amount makes percentage change undefined. For markup divide profit by cost. For margin divide the same profit by selling price."
+  },
+  "minis-dock": {
+    "title": "Minis and dock",
+    "body": "Open a Basic or Scientific Mini from the window menu or with {mini}. In desktop Settings you can bind the keyboard Calculator key to open a new Mini on each press. Up to 50 can run at once. Each starts unpinned. Use the pin control to keep it above other windows.",
+    "tip": "On desktop Basic opens at {basic} or {wide} with history. It remembers its size and dock state. Scientific starts at {sciSize} when space permits, including a 36-pixel header. Its initial height fits within 82% of the monitor. Drag a corner to resize proportionally. Use {dock} for the main history and memory dock.",
+    "history": "Search history by tool. Open an entry to inspect its steps or add a note. Pin a result to keep it when older unprotected entries expire."
+  },
+  "appearance": {
+    "title": "Themes, language and accessibility",
+    "body": "Choose Terminal, Daylight, Retro or your device’s theme. High contrast is the default. Standard uses the theme’s softer colors. The device option follows your contrast preference. The Scientific hardware finish selector appears in Retro.",
+    "tip": "Choose among twelve languages and text sizes from 100% to 150%. Arabic mirrors navigation and can display Arabic-Indic digits. Formulas retain their reading order. Changing the language here keeps your current chapter and leaves the calculator language unchanged."
+  },
+  "shortcuts-privacy": {
+    "title": "Shortcuts, privacy and limits",
+    "body": "CipherVaults stores your work locally without telemetry. Retention applies to unprotected history. Pinned entries and entries with marks or notes are kept. Export JSON for a portable backup or CSV to examine history. A newer unsupported document stays read-only.",
+    "tip": "Decimal arithmetic uses up to 34 significant digits. Graphs and numerical solvers use approximations. Civil dates range from {dateLo} to {dateHi}, with regional holiday presets for {years}. Tabular Islamic holiday estimates can be adjusted by up to two days."
+  }
+}

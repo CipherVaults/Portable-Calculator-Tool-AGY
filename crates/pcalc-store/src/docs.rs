@@ -480,8 +480,10 @@ impl DocStore {
                         name: stem.to_string(),
                         status: Status::Ok,
                         read_only: false,
+                        schema_version: serde_json::from_str::<serde_json::Value>(&canonical)
+                            .ok()
+                            .and_then(|v| v["schemaVersion"].as_u64()),
                         doc: Some(canonical),
-                        schema_version: Some(pcalc_api::store::CURRENT_SCHEMA_VERSION),
                         backup: None,
                         field: None,
                     }

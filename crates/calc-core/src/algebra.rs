@@ -1,4 +1,5 @@
 //! Small matrices, vectors, polynomial roots and complex arithmetic at 34 decimal digits.
+pub mod expression;
 pub mod inequality;
 mod quartic;
 
@@ -355,6 +356,7 @@ pub enum VectorAction {
     Dot,
     Cross,
     Norm,
+    Unit,
     Angle,
 }
 #[derive(Deserialize)]
@@ -373,10 +375,14 @@ pub fn vector(req: VectorRequest) -> Result<AlgebraResult> {
     if !(2..=3).contains(&a.len()) {
         return Err(domain("Expected two or three components."));
     }
-    if matches!(req.action, Norm) {
-        return Ok(AlgebraResult {
-            value: Value::Number(norm(&a)?),
-        });
+    if matches!(req.action, Norm | Unit) {
+        let length = norm(&a)?;
+        let value = match req.action {
+            Unit if length.is_zero() => return Err(domain("The zero vector has no direction.")),
+            Unit => Value::Vector(a.iter().map(|x| x.div(length)).collect::<Result<_>>()?),
+            _ => Value::Number(length),
+        };
+        return Ok(AlgebraResult { value });
     }
     let b = req
         .b
@@ -403,7 +409,7 @@ pub fn vector(req: VectorRequest) -> Result<AlgebraResult> {
             })?;
             Value::Number(cosine.clamp(Dec::NEG_ONE, Dec::ONE).acos(req.angle_unit)?)
         }
-        Norm => return Err(domain("Unexpected vector action.")),
+        Norm | Unit => return Err(domain("Unexpected vector action.")),
     };
     Ok(AlgebraResult { value })
 }

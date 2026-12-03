@@ -1,0 +1,92 @@
+{
+  "ui": {
+    "title": "Manual de usuario sin conexión",
+    "reference": "Referencia del instrumento",
+    "contents": "Contenido",
+    "search": "Buscar un capítulo…",
+    "clear": "Borrar búsqueda",
+    "empty": "Ningún capítulo contiene este texto.",
+    "matches": "Capítulos encontrados",
+    "print": "Imprimir / PDF",
+    "example": "Ejemplos resueltos",
+    "input": "Entrada",
+    "output": "Resultado",
+    "key": "Tecla",
+    "action": "Función",
+    "applications": "Aplicaciones y operaciones",
+    "back": "Volver a la calculadora"
+  },
+  "quick-start": {
+    "title": "Primeros pasos",
+    "body": "Abre un espacio desde la barra superior. En la calculadora estándar, la científica y la de programación puedes escribir directamente números y operadores. Introduce {quick} y pulsa {enter} para obtener {five}. La barra de título permite mover, minimizar, maximizar y cerrar la ventana de escritorio.",
+    "tip": "El menú de perfiles muestra los seis espacios, una selección para el día a día, el estudio o la ingeniería, o una selección personal. Ocultar un espacio conserva el trabajo guardado. Cambia de espacio con {workspaces}, busca un comando con {palette} o abre una Mini independiente con {mini}."
+  },
+  "standard": {
+    "title": "Calculadora estándar y memoria compartida",
+    "body": "Las operaciones se ejecutan en el orden de entrada. Prueba {standard} y vuelve a pulsar igual para repetir la última operación. Para calcular un aumento, introduce {percent}. La tecla de porcentaje calcula la décima parte del primer importe antes de sumarla.",
+    "tip": "Guarda el resultado con {store}, borra la pantalla y recupéralo con {recall}. Consulta las veinte posiciones en el cajón de memoria o en el panel lateral. La calculadora científica comparte esa memoria. Si divides por cero, borra la entrada y usa un divisor distinto de cero.",
+    "memory": "Teclas de memoria y edición",
+    "recall": "Borrar la memoria / recuperar el valor superior",
+    "adjust": "Sumar a la memoria / restar de la memoria / guardar",
+    "unary": "Recíproco / cuadrado / raíz cuadrada",
+    "clear": "Borrar la entrada / borrar el cálculo / borrar un dígito"
+  },
+  "scientific": {
+    "title": "Calculadora científica",
+    "graphTitle": "Comparar una gráfica con su tabla",
+    "graphSteps": "Abre {home}, selecciona la aplicación de gráficas y tablas e introduce {curve} como primera función. Dibuja la curva. En la tabla empieza en {minusTwo} con un paso de {one}. Compara cada fila con el punto correspondiente.",
+    "graphRead": "La curva alcanza su mínimo en {vertex}. Sus raíces son {roots}. Usa {solve} para localizar una raíz o el mínimo. Si la solución queda fuera de la ventana, amplía los límites y repite la búsqueda.",
+    "keys": "Selecciona una de las doce aplicaciones en la pantalla con las flechas y {ok}, o púlsala directamente. {exe} evalúa, {back} retrocede un nivel y {home} abre el menú principal. El balancín cambia de página. En el escritorio, el panel auxiliar sigue al instrumento.",
+    "editing": "Usa {shift} o {alpha} para las funciones secundarias impresas. En una fracción apilada, escribe el numerador, baja al denominador y sal hacia la derecha. {format} cambia la presentación del resultado. Abre {catalog} para consultar funciones y {tools} para ver las operaciones de la aplicación. Comprueba la unidad angular en los ajustes del instrumento.",
+    "apps": "Prueba las entradas siguientes en su aplicación. En la hoja de cálculo, modifica una celda de origen y evalúa para actualizar las dependientes. En estadística, distingue la densidad de la probabilidad acumulada.",
+    "errors": "En la aplicación de cálculo, {negativeRoot} da la raíz compleja principal. Una matriz singular no tiene inversa. Recorre el menú con las flechas, confirma con {enter} y vuelve al editor con Esc.",
+    "deck": "Teclas del instrumento, de arriba abajo",
+    "row1": "Activa el instrumento o abre el menú de aplicaciones. Las flechas de los extremos cambian de pestaña. Usa la flecha arriba o el control de página para recorrer una lista.",
+    "row2": "Abre los ajustes del instrumento, vuelve atrás, desplázate a izquierda o derecha, confirma una opción o baja una página. En el teclado puedes usar Esc, las flechas y Av Pág.",
+    "row3": "Elige una función secundaria o una letra, gestiona variables, baja, consulta el catálogo de funciones o abre las herramientas de la aplicación.",
+    "row4": "Introduce x, una fracción, una raíz cuadrada, una potencia, un cuadrado o una función exponencial.",
+    "row5": "Separa argumentos, introduce una función trigonométrica o agrupa una expresión entre paréntesis.",
+    "row6": "Introduce cifras, borra el carácter anterior o limpia la entrada. Retroceso también borra un carácter.",
+    "row7": "Introduce cifras, multiplica o divide. En el teclado usa * o /.",
+    "row8": "Introduce cifras, suma o resta. En el teclado usa + o −.",
+    "row9": "Introduce un cero, un punto decimal o un exponente de diez. Elige un formato de resultado o calcula con Intro.",
+    "trace": "Puedes trazar hasta seis funciones a la vez. Añade {secondCurve}, abre {tools} y activa el seguimiento. Usa las flechas izquierda y derecha para leer las coordenadas. En {solve}, elige la intersección de las dos primeras curvas y recorre las dos soluciones."
+  },
+  "programmer": {
+    "title": "Programación y matriz de bits",
+    "body": "Elige el tamaño de palabra antes de introducir el número. Las cuatro lecturas representan los mismos bits en hexadecimal, decimal, octal y binario. En modo byte, introduce {hex} en hexadecimal. Los ocho bits valen uno. Sin signo se lee {u255}, y con signo en complemento a dos, {negOne}.",
+    "tip": "Invierte el bit 7 para borrar el signo. La lectura hexadecimal pasa a {sevenF}. También hay palabras de 16, 32 y 64 bits. El desplazamiento lógico a la derecha introduce ceros, el aritmético prolonga el signo y la rotación con acarreo incorpora el indicador de acarreo."
+  },
+  "units": {
+    "title": "Conversión de unidades",
+    "body": "Elige una de las doce magnitudes, selecciona las unidades de origen y destino e introduce el valor. Intercámbialas para comprobar la conversión inversa. El panel de comparación muestra la cantidad en otras unidades de la misma magnitud.",
+    "tip": "La temperatura requiere un desplazamiento además del factor de escala. Introduce {cold} y compara Celsius con Fahrenheit. Una longitud no se puede convertir en una temperatura."
+  },
+  "date-countdown": {
+    "title": "Fechas y cuenta atrás",
+    "body": "Para obtener un intervalo reproducible, elige un inicio personalizado, fija las dos fechas y horas y guarda la cuenta atrás con un nombre. La cuenta en vivo parte del reloj local. Si modificas una cuenta protegida, decide si actualizas la existente o creas otra.",
+    "tip": "Antes de contar días laborables, configura el primer día de la semana, el fin de semana y la región festiva. Añade los cierres locales. La opción de incluir el final cuenta también el último día. Los ejemplos distinguen el cálculo por calendario del tiempo transcurrido.",
+    "closures": "Para un aniversario o un cierre anual, introduce la fecha y el nombre en los festivos personalizados y activa la repetición anual. Déjala desactivada si el cierre ocurre una sola vez. Comprueba los días de fin de semana en ese mismo calendario."
+  },
+  "percentage": {
+    "title": "Porcentajes",
+    "body": "Elige la operación que responda a la pregunta. Para calcular una variación, introduce primero el valor inicial. Si intercambias los valores cambia el denominador. Prueba una tasa con los botones rápidos y copia el resultado o el desarrollo.",
+    "tip": "Los ejemplos siguen el orden de entrada del formulario. Con un valor inicial cero la variación porcentual es indefinida. Para el recargo divide el beneficio por el coste. Para el margen divídelo por el precio de venta."
+  },
+  "minis-dock": {
+    "title": "Ventanas Mini y panel lateral",
+    "body": "Abre una Mini básica o científica desde el menú de ventana o con {mini}. En los ajustes de escritorio puedes asignar la tecla Calculadora para abrir una Mini con cada pulsación. Se admiten hasta 50 a la vez. Usa la chincheta para mantener una por encima de las demás.",
+    "tip": "La básica se abre a {basic}, o {wide} con el historial, y recuerda su tamaño y el estado del panel. La científica parte de {sciSize} si cabe, incluida una cabecera de 36 píxeles. Al abrirse ocupa como máximo el 82% de la altura del monitor. Arrastra una esquina para mantener la proporción. {dock} abre el panel principal de historial y memoria.",
+    "history": "Busca en el historial por herramienta. Abre una entrada para ver sus pasos o añadir una nota. Fija un resultado para conservarlo cuando caduquen las entradas antiguas sin protección."
+  },
+  "appearance": {
+    "title": "Temas, idioma y accesibilidad",
+    "body": "Elige el tema de terminal, diurno, retro o el del dispositivo. El contraste alto es el predeterminado. El estándar usa los colores más suaves del tema. La opción del dispositivo sigue su preferencia de contraste. El acabado del instrumento científico se elige en el tema retro.",
+    "tip": "Hay doce idiomas y tamaños de texto del 100% al 150%. La navegación se invierte en árabe y permite cifras arábigo-índicas. Las fórmulas conservan su sentido de lectura. Cambiar el idioma del manual conserva el capítulo y el idioma de la calculadora."
+  },
+  "shortcuts-privacy": {
+    "title": "Atajos, privacidad y límites",
+    "body": "La aplicación de CipherVaults guarda el trabajo en el dispositivo sin telemetría. La retención afecta al historial sin proteger. Se conservan las entradas fijadas, marcadas o con notas. Exporta JSON como copia de seguridad o CSV para examinar el historial. Un documento de una versión posterior no compatible se abre en modo de solo lectura.",
+    "tip": "La aritmética decimal admite hasta 34 cifras significativas. Las gráficas y los métodos numéricos emplean aproximaciones. Las fechas civiles abarcan de {dateLo} a {dateHi}, y los calendarios festivos regionales, {years}. Las estimaciones de festividades del calendario islámico tabular se pueden ajustar hasta dos días."
+  }
+}

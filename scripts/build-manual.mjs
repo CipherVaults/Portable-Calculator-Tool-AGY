@@ -1,0 +1,147 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { languageMenu, chapterOrder, keys, values, examples, shortcuts, hardwareRows } from "../Documentation/manual-source/examples.mjs";
+
+const root = new URL("../", import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), "utf8").replaceAll("\r\n", "\n");
+const json = (path) => JSON.parse(read(path));
+const esc = (text) => String(text).replace(/[&<>"']/g, c => (
+  { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+));
+const math = (text) => '<bdi dir="ltr">' + esc(text) + '</bdi>';
+const key = (text) => '<kbd dir="ltr">' + esc(text) + '</kbd>';
+const hash = (text) => createHash("sha256").update(text).digest("base64");
+const placeholders = (t) => [...t.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
+
+function validateLocale(locale, source, reference) {
+  assert.deepEqual(Object.keys(source), ["ui", ...chapterOrder], locale + " chapter coverage");
+  for (const [id, block] of Object.entries(source)) {
+    assert.deepEqual(Object.keys(block).sort(), Object.keys(reference[id]).sort(), locale + " / " + id);
+    for (const [field, text] of Object.entries(block)) {
+      const where = [locale, id, field].join("/");
+      assert.equal(typeof text, "string", where);
+      assert(text.trim() && !/[<>]/.test(text), where + ": empty text or markup");
+      assert.deepEqual(placeholders(text), placeholders(reference[id][field]), where + ": placeholders");
+      if (locale !== "en" && text.length > 18) assert.notEqual(text, reference[id][field], where + ": untranslated");
+    }
+  }
+}
+
+function prose(text) {
+  return esc(text).replace(/\{(\w+)\}/g, (_, id) => {
+    if (Object.hasOwn(keys, id)) return key(keys[id]);
+    assert(Object.hasOwn(values, id), "unknown manual token " + id);
+    return math(values[id]);
+  });
+}
+
+function table(caption, headings, rows) {
+  assert(rows.every(row => row.length === headings.length), caption + ": invalid row width");
+  return '<div class="reader-table-wrap"><table><caption>' + esc(caption) + '</caption><thead><tr>' +
+    headings.map(h => '<th scope="col">' + esc(h) + '</th>').join("") + '</tr></thead><tbody>' +
+    rows.map(([first, ...cells]) => '<tr><th scope="row">' + first + '</th>' +
+      cells.map(c => '<td>' + c + '</td>').join("") + '</tr>').join("") + '</tbody></table></div>';
+}
+
+function parabola(ui, app) {
+  // x ∈ [-3,3], y ∈ [-5,5]. The quadratic Bézier represents the parabola exactly.
+  return '<div class="reader-graph"><figure><figcaption>' + esc(app("lcd.graph")) +
+    '</figcaption><svg viewBox="0 0 360 170" role="img" aria-label="' + esc("y₁ = x² − 4, (−2, 0), (0, −4), (2, 0)") +
+    '"><path class="grid" d="M60 0v170m60 -170v170m120 -170v170m60 -170v170M0 17h360M0 51h360M0 119h360M0 153h360"/>' +
+    '<path class="axes" d="M0 85h360M180 0v170"/><path class="curve" d="M0 0 Q180 306 360 0"/>' +
+    '<g class="points"><circle cx="60" cy="85" r="3"/><circle cx="180" cy="153" r="3"/><circle cx="300" cy="85" r="3"/></g></svg></figure>' +
+    table(app("sci.table"), ["x", "y₁"], [-2,-1,0,1,2].map(x => [math(x), math(x*x-4)])) + '</div>';
+}
+
+function localePane(lang, source, catalog) {
+  const u = source.ui;
+  const app = id => {
+    if (id.startsWith("=")) return id.slice(1);
+    assert.equal(typeof catalog[id], "string", lang + ": missing app label " + id);
+    return catalog[id];
+  };
+  const options = languageMenu.map(([id, , name]) => '<option lang="' + id + '" value="' + id + '"' +
+    (id === lang ? ' selected' : '') + '>' + name + '</option>').join("");
+  const buttons = languageMenu.map(([id, label, name]) => '<button type="button" data-lang="' + id +
+    '" lang="' + id + '" aria-label="' + name + '" aria-pressed="' + (id === lang) + '">' + label + '</button>').join("");
+  const number = i => String(i + 1).padStart(2, "0");
+  const title = id => source[id].title;
+  const nav = chapterOrder.map((id, i) => '<a href="#' + id + '" data-id="' + id + '"><small>' +
+    number(i) + '</small>' + esc(title(id)) + '</a>').join("\n");
+  const articles = chapterOrder.map((id, i) => {
+    const c = source[id];
+    let body;
+    const p = s => '<p>' + prose(s) + '</p>';
+    if (id === "scientific") {
+      body = '<h3 data-anchor="scientific-graph-table">' + esc(c.graphTitle) + '</h3>' +
+        p(c.graphSteps) + parabola(u, app) + p(c.graphRead) + '<hr><h3>PCT AGY-100 PRO</h3>' +
+        p(c.keys) + p(c.editing) + table(c.deck, [u.key, u.action],
+          hardwareRows.map((row, i) => [key(row), prose(c["row" + (i + 1)])])) +
+        p(c.trace) + p(c.apps);
+    } else {
+      body = p(c.body) + p(c.tip);
+    }
+    if (id === "date-countdown") body += p(c.closures) + p(app("date.info.subtitle"));
+    if (id === "minis-dock") body += p(c.history);
+    if (examples[id]) body += table(u.example, [u.action, u.input, u.output], examples[id].map(
+      ([label, a, b]) => [esc(app(label)), math(a), math(b)]
+    ));
+    if (id === "scientific") body += p(c.errors);
+    if (id === "standard") body += table(c.memory, [u.key, u.action], [
+      ["MC / MR", c.recall], ["M+ / M− / MS", c.adjust], ["1/x · x² · √x", c.unary],
+      ["CE / C / ⌫", c.clear], ["Delete / Esc / Backspace", c.clear],
+    ].map(([k, label]) => [key(k), esc(label)]));
+    if (id === "shortcuts-privacy") body += table(c.title, [u.key, u.action],
+      shortcuts.map(([k, label]) => [key(k), esc(app(label))]));
+    return '<article data-id="' + id + '" id="reader-' + lang + '-' + id + '" tabindex="-1"><h2>' +
+      '<small>' + number(i) + ' / </small>' + esc(c.title) + '</h2>' + body + '</article>';
+  }).join("\n");
+  const themes = ["terminal", "daylight", "retro", "system"].map(t => '<option value="' + t + '">' +
+    esc(app("modal.settings.theme" + t[0].toUpperCase() + t.slice(1))) + '</option>').join("");
+  return '<template data-reader-source="' + lang + '"><div class="reader-pane" lang="' + lang +
+    '" dir="' + (lang === "ar" ? "rtl" : "ltr") + '"><header class="reader-header"><div class="reader-heading">' +
+    '<div><p class="reader-product">PCT <span>/</span> AGY-100 PRO</p><h1>' + esc(u.title) + '</h1><p>' +
+    esc(u.reference) + '</p></div><div class="reader-actions"><select data-theme-select aria-label="' +
+    esc(app("modal.settings.theme")) + '">' + themes + '</select><button data-print type="button">' + esc(u.print) +
+    '</button><button data-return type="button" hidden>' + esc(u.back) + '</button></div></div>' +
+    '<div class="reader-languages" role="group" aria-label="' + esc(app("modal.settings.language")) +
+    '"><strong>' + esc(app("modal.settings.language")) + '</strong><div class="reader-lang-buttons">' +
+    buttons + '</div><select class="reader-lang-select" aria-label="' + esc(app("modal.settings.language")) + '">' +
+    options + '</select></div></header><div class="reader-layout"><nav aria-label="' + esc(u.contents) +
+    '"><input type="search" placeholder="' + esc(u.search) + '" aria-label="' + esc(u.search) +
+    '"><button data-clear hidden type="button">' + esc(u.clear) + '</button><h2>' + esc(u.contents) +
+    '</h2>' + nav + '</nav><main class="reader-articles">' + articles + '<p data-empty hidden>' +
+    esc(u.empty) + '</p></main></div><p role="status" class="reader-sr" data-count-label="' +
+    esc(u.matches) + '"></p></div></template>';
+}
+
+export function buildManual({ check = false } = {}) {
+  const en = json("Documentation/manual-source/locales/en.json");
+  const panes = languageMenu.map(([lang]) => {
+    const source = json("Documentation/manual-source/locales/" + lang + ".json");
+    validateLocale(lang, source, en);
+    return localePane(lang, source, json("web/i18n/" + lang + ".json"));
+  }).join("\n");
+  const body = '<div class="pct-reader"><div class="reader-live"></div>' + panes + '</div>';
+  const css = read("web/styles/tokens.css") + "\n" + read("web/manual/manual.css");
+  const js = read("web/manual/manual.js");
+  const csp = "default-src 'none'; script-src 'sha256-" + hash(js) + "'; style-src 'sha256-" +
+    hash(css) + "'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  const html = '<!DOCTYPE html>\n<html lang="en" data-theme="terminal"><head><meta charset="UTF-8">\n' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">\n' +
+    '<meta http-equiv="Content-Security-Policy" content="' + csp + '">\n<title>PCT · ' + en.ui.title +
+    '</title>\n<style>' + css + '</style>\n</head><body class="manual-page">\n' + body +
+    '\n<script>' + js + '</script>\n</body></html>\n';
+  if (check) assert.equal(read("web/manual/index.html") === html, true, "Manual is stale. Run build-manual.mjs.");
+  else writeFileSync(new URL("web/manual/index.html", root), html, "utf8");
+  return { body, bytes: Buffer.byteLength(html) };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { bytes } = buildManual({ check: process.argv.includes("--check") });
+  console.log("Manual OK: 12 languages × 10 chapters, " + bytes + " bytes.");
+}

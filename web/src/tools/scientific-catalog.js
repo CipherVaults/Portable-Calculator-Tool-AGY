@@ -3,8 +3,8 @@
 import { engineCall } from "../engine.js";
 import { t } from "../i18n.js";
 
-export const CASIO_CATALOG = [
-  ["sci.calculus", ["derivative(□,□)", "integral(□,□,□)", "sum(□,□,□)"]],
+export const SCIENTIFIC_CATALOG = [
+  ["sci.calculus", ["derivative(□,□)", "integral(□,□,□)", "sum(□,□,□)", "product(□,□,□)"]],
   ["sci.complex", ["cabs(3,4)", "carg(1,1)"]],
   ["sci.trigHyp", ["sin(", "cos(", "tan(", "asin(", "acos(", "atan(", "sinh(", "cosh(", "tanh("]],
   ["sci.logExp", ["ln(", "log(", "log2(", "exp(", "sqrt(", "cbrt("]],
@@ -17,10 +17,11 @@ export const CASIO_CATALOG = [
   ],
 ];
 
-const CASIO_ARGUMENTS = {
+const SCIENTIFIC_ARGUMENTS = {
   derivative: 2,
   integral: 3,
   sum: 3,
+  product: 3,
   cabs: 2,
   carg: 2,
   det: 4,
@@ -31,7 +32,7 @@ const CASIO_ARGUMENTS = {
   binomialPmf: 3,
   binomialCdf: 3,
 };
-const CASIO_CALL = new RegExp("\\b(" + Object.keys(CASIO_ARGUMENTS).join("|") + ")\\s*\\(", "g");
+const SCIENTIFIC_CALL = new RegExp("\\b(" + Object.keys(SCIENTIFIC_ARGUMENTS).join("|") + ")\\s*\\(", "g");
 
 async function catalogValue(op, args) {
   const response = await engineCall(op, args);
@@ -43,7 +44,7 @@ export async function reduceCatalogExpression(expression, angleUnit, ans) {
   let reduced = expression;
   // Bound IPC fan-out independently from the engine's ordinary expression cap.
   for (let count = 0; ; count++) {
-    const matches = Array.from(reduced.matchAll(CASIO_CALL));
+    const matches = Array.from(reduced.matchAll(SCIENTIFIC_CALL));
     if (!matches.length) return reduced;
     if (count >= 16 || matches.length > 16) throw new Error(t("sci.invalid"));
     const call = matches.at(-1),
@@ -61,9 +62,9 @@ export async function reduceCatalogExpression(expression, angleUnit, ans) {
       } else if (c === "(") depth++;
       else if (c === ")") depth--;
     }
-    if (end === reduced.length || parts.length !== CASIO_ARGUMENTS[name] || parts.some((part) => !part))
+    if (end === reduced.length || parts.length !== SCIENTIFIC_ARGUMENTS[name] || parts.some((part) => !part))
       throw new Error(t("sci.invalid"));
-    const calculus = ["derivative", "integral", "sum"].includes(name);
+    const calculus = ["derivative", "integral", "sum", "product"].includes(name);
     const values = [];
     for (const expr of parts.slice(calculus ? 1 : 0)) {
       values.push(await catalogValue("calc.scientific.eval", { expression: expr, angleUnit, ans }));

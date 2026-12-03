@@ -18,6 +18,9 @@ pub struct Fit {
     predictions: Vec<f64>,
     residuals: Vec<f64>,
     r_squared: Option<f64>,
+    correlation: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    forecast: Option<f64>,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -64,7 +67,7 @@ pub fn paired(x: Vec<f64>, y: Vec<f64>) -> Result<Paired> {
         correlation: corr,
     })
 }
-pub fn fit(model: Model, x: Vec<f64>, y: Vec<f64>) -> Result<Fit> {
+pub fn fit(model: Model, x: Vec<f64>, y: Vec<f64>, forecast_at: Option<f64>) -> Result<Fit> {
     valid(&x, &y)?;
     let size = if matches!(model, Model::Quadratic) {
         3
@@ -141,13 +144,21 @@ pub fn fit(model: Model, x: Vec<f64>, y: Vec<f64>) -> Result<Fit> {
     if size == 3 {
         coefficients.push(finite(quadratic)?);
     }
-    let predictions = t
-        .iter()
-        .map(|v| {
-            let a = (c[2] * v + c[1]) * v + c[0];
-            finite(if exp { libm::exp(a) } else { a })
+    let predict = |v: f64| {
+        let a = (c[2] * v + c[1]) * v + c[0];
+        finite(if exp { libm::exp(a) } else { a })
+    };
+    let predictions = t.iter().copied().map(predict).collect::<Result<Vec<_>>>()?;
+    let forecast = forecast_at
+        .map(|value| {
+            let log_x = matches!(model, Model::Power | Model::Logarithmic);
+            if log_x && value <= 0.0 {
+                return Err(domain("Forecast x must be positive for this model."));
+            }
+            let transformed = if log_x { libm::log(value) } else { value };
+            predict((transformed - center) / scale)
         })
-        .collect::<Result<Vec<_>>>()?;
+        .transpose()?;
     let residuals: Vec<_> = y.iter().zip(&predictions).map(|(v, p)| v - p).collect();
     let mean = summary(y.clone())?.mean;
     let dy: Vec<_> = y.iter().map(|v| v - mean).collect();
@@ -157,6 +168,8 @@ pub fn fit(model: Model, x: Vec<f64>, y: Vec<f64>) -> Result<Fit> {
         coefficients,
         predictions,
         residuals,
+        correlation: paired(x, y)?.correlation,
+        forecast,
         r_squared: if sst > 0.0 {
             Some(finite(1.0 - sse / sst)?)
         } else {

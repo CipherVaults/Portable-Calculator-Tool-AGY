@@ -778,6 +778,17 @@
   align-items: end;
 }
 
+.cd-target-row {
+  grid-template-columns: minmax(0, 1.24fr) minmax(0, .96fr);
+}
+
+.cd-target-row .input-row label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  text-overflow: clip;
+}
+
 .cd-target-row .input-row,
 .dct-target-row .input-row {
   margin-block-end: 0;

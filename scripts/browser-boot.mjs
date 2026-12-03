@@ -788,16 +788,32 @@ async function runBootTests() {
     const desktopCspPage = await browser.newPage();
     await desktopCspPage.setViewport({ width: 1280, height: 800 });
     await desktopCspPage.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: `window.__TAURI__ = {
+      source: `const documents = new Map();
+      window.__TAURI__ = {
         core: {
           invoke: async (cmd, args) => {
             if (cmd === "get_launch_config") return { mini: false, view: "date", alwaysOnTop: false };
             if (cmd === "is_smoke_test") return null;
             if (cmd === "appkey_status") return { supported: true, enabled: false, command: null, message: "Default" };
-            if (cmd === "store_load") return { name: args?.name || "doc", status: "empty", readOnly: false, doc: null };
-            if (cmd === "store_save") return { ok: true, doc: args?.json || "{}" };
+            if (cmd === "store_load") {
+              const doc = documents.get(args.name) ?? null;
+              return { name: args.name, status: doc === null ? "empty" : "ok", readOnly: false, doc };
+            }
+            if (cmd === "store_save" || cmd === "store_save_if") {
+              if (cmd === "store_save_if" && (documents.get(args.name) ?? null) !== args.expected) {
+                return { ok: false, error: "conflict" };
+              }
+              documents.set(args.name, args.json);
+              return { ok: true, doc: args.json };
+            }
+            if (cmd === "engine_call" && args?.op === "settings.validate") {
+              const doc = JSON.parse(args.req);
+              const valid = doc.schemaVersion === 2 && ["high", "normal", "system"].includes(doc.contrast);
+              return JSON.stringify(valid ? { ok: "true", result: { doc, schemaVersion: 2 } }
+                : { ok: "false", error: { code: "invalid_document" } });
+            }
             if (cmd === "engine_call" && args?.op === "meta.versions") {
-              return JSON.stringify({ ok: "true", result: { api: 1, app: "2.0.0", engines: { dateCore: "1.0.0", percentCore: "2.3.0", calcNum: "1.0.0", calcCore: "1.0.0", unitsCore: "1.0.0", graphCore: "1.0.0" } } });
+              return JSON.stringify({ ok: "true", result: { api: 1, app: "2.0.0", historySnapshotField: "casioState", engines: { dateCore: "1.0.0", percentCore: "2.3.0", calcNum: "1.0.0", calcCore: "1.0.0", unitsCore: "1.0.0", graphCore: "1.0.0" } } });
             }
             return JSON.stringify({ ok: "false", error: { code: "stub", field: null, message: "stub" } });
           }
@@ -808,13 +824,20 @@ async function runBootTests() {
     await desktopCspPage.waitFor(`document.documentElement?.dataset.engineReady === "true" && document.documentElement.dataset.engineMode === "tauri"`);
     // Verify 0 raw i18n keys across en, ar (RTL), de, ja, en-XA, ar-XB under strict connect-src 'none' Desktop CSP!
     for (const loc of ["en", "ar", "de", "ja", "en-XA", "ar-XB"]) {
-      await desktopCspPage.evaluate(`(() => {
-        document.getElementById("settingsBtn").click();
-        const sel = document.getElementById("settingsLangSelect");
-        sel.value = "${loc}";
-        sel.dispatchEvent(new Event("change", { bubbles: true }));
-        document.getElementById("closeSettingsBtn").click();
-      })()`);
+      if (loc === "en-XA" || loc === "ar-XB") {
+        // The preference picker lists the twelve shipping translations. Exercise QA
+        // pseudo-locales through their supported launch parameter under the same CSP.
+        await desktopCspPage.goto(desktopCspServer.url + "/index.html?lang=" + loc);
+        await desktopCspPage.waitFor('document.documentElement?.dataset.engineReady === "true"');
+      } else {
+        await desktopCspPage.evaluate(`(() => {
+          document.getElementById("settingsBtn").click();
+          const sel = document.getElementById("settingsLangSelect");
+          sel.value = "${loc}";
+          sel.dispatchEvent(new Event("change", { bubbles: true }));
+          document.getElementById("closeSettingsBtn").click();
+        })()`);
+      }
       await desktopCspPage.waitFor(`document.documentElement.lang === "${loc}"`);
       const expectedDir = loc === "ar" || loc === "ar-XB" ? "rtl" : "ltr";
       const actualDir = await desktopCspPage.evaluate(`document.documentElement.dir`);

@@ -7,7 +7,7 @@
  * - Two-Store Undo Toast, Shared Note Modal, JSON Bundle Export/Import & CSV Formula Defense
  */
 
-import { engineCall, getEngineMeta, getEngineMode, initEngine } from "./engine.js";
+import { engineCall, historySnapshot, getEngineMeta, getEngineMode, initEngine } from "./engine.js";
 import { byId, copyToClipboard, downloadTextFile, el } from "./dom.js";
 import { fitScientificMini, focusWebMain, openWebMini, registerWebMini } from "./mini-windows.js";
 import {
@@ -42,6 +42,7 @@ import {
   deleteNote,
   getAllStoreStatuses,
   getStoreStatus,
+  initializePortableSettings,
   loadAllNotesMap,
   loadDoc,
   loadHistoryEntries,
@@ -51,6 +52,7 @@ import {
   putHistoryEntry,
   readChangedHistory,
   saveDoc,
+  saveSettings,
   saveNote,
 } from "./storage.js";
 import { getMarkMeta } from "./marks.js";
@@ -69,6 +71,7 @@ import {
   getA11yPrefs,
   initA11yPrefs,
   normalizeContrastPref,
+  readContrastMirror,
   normalizeTextScale,
 } from "./a11y-prefs.js";
 import { initFindPalette, paletteFold } from "./palette.js";
@@ -173,13 +176,13 @@ const TOOL_LABEL_KEYS = {
 const HISTORY_LABEL_KEYS = new Map(
   [...UNITS_NAV, ...DATE_NAV, ...PERCENT_NAV].map(({ calc, key }) => [calc, key])
 );
-const CASIO_LABEL_KEYS = {
+const INSTRUMENT_LABEL_KEYS = {
   runmat: "sci.run", graph: "sci.graph", table: "sci.table", equation: "sci.equation",
   matrix: "sci.matrix", vector: "sci.matrix", stats: "sci.stat",
 };
 
 function historyLabel(entry) {
-  const key = CASIO_LABEL_KEYS[entry.casioState?.mode] ||
+  const key = INSTRUMENT_LABEL_KEYS[historySnapshot(entry)?.mode] ||
     HISTORY_LABEL_KEYS.get(entry.calculator) || TOOL_LABEL_KEYS[entry.calculator];
   return key ? t(key) : entry.calculator;
 }
@@ -192,6 +195,7 @@ function makeEntryId() {
 }
 
 function showRescueView(reason) {
+  delete document.documentElement.dataset.settingsPending;
   const rescue = byId("rescuePanel");
   const detail = byId("rescueDetail");
   const main = byId("mainWorkspace");
@@ -435,6 +439,7 @@ async function boot() {
     syncMaxGlyph();
   })();
   function showMiniLaunchStatus(error) {
+    delete document.documentElement.dataset.settingsPending;
     const status = byId("miniLaunchStatus");
     const reason = String(error?.message || error);
     const key = { mini_limit: "mini.limit", mini_locks: "mini.lockSupport" }[reason];
@@ -458,7 +463,19 @@ async function boot() {
     return;
   }
 
-  let settings = await loadDoc("settings", DEFAULT_SETTINGS);
+  let settings = await initializePortableSettings(readContrastMirror());
+  async function writeSettings(fields) {
+    const saved = await saveSettings(fields);
+    if (!saved) return false;
+    for (const key of Object.keys(fields)) settings[key] = saved[key];
+    return true;
+  }
+  const settingsStatus = getStoreStatus("settings");
+  const hasDurableContrast = settingsStatus.status === "ok" && settingsStatus.schemaVersion === 2;
+  applyContrastPref(launch.contrast || (hasDurableContrast ? settings.contrast : readContrastMirror()) || "high", {
+    persistLocal: !launch.contrast && hasDurableContrast,
+  });
+  delete document.documentElement.dataset.settingsPending;
   let state = await loadDoc("state", DEFAULT_STATE);
   let countdownsDoc = await loadDoc("countdowns", DEFAULT_COUNTDOWNS);
   const histLoad = await loadHistoryEntries();
@@ -842,7 +859,7 @@ async function boot() {
 
   function renderWorkingPanel(entry) {
     const ref = entry.ref && typeof entry.ref === "object" ? entry.ref : null;
-    const lines = entry.casioState?.steps?.length ? entry.casioState.steps :
+    const lines = historySnapshot(entry)?.steps?.length ? historySnapshot(entry).steps :
       Array.isArray(ref?.traceLines) && ref.traceLines.length > 0
         ? ref.traceLines
         : [entry.expression + " → " + entry.result];
@@ -912,7 +929,7 @@ async function boot() {
     else if (entry.tool === "programmer") cardId = await programmerTool.restoreEntry(entry);
     else if (entry.tool === "units") cardId = await unitsTool.restoreEntry(entry);
     else if (entry.tool === "graphing") {
-      const input = entry.casioState?.inputs || entry.inputs || {};
+      const input = historySnapshot(entry)?.inputs || entry.inputs || {};
       const graphApp = ["polar","parametric"].includes(input.plotType) ? "projected" : "graph";
       scientificTool.setMode(input.instrumentApp || graphApp);
       await graphingTool.restoreEntry(entry);
@@ -1098,7 +1115,7 @@ async function boot() {
         },
       });
       copyBtn.addEventListener("click", () =>
-        copyToClipboard(entry.casioState?.result ?? entry.result, copyBtn, "⧉", "✓")
+        copyToClipboard(historySnapshot(entry)?.result ?? entry.result, copyBtn, "⧉", "✓")
       );
 
       const delBtn = el("button", {
@@ -1246,7 +1263,7 @@ async function boot() {
     expression,
     result,
     inputs,
-    casioState = null,
+    instrumentState = null,
     ref = null,
     mark = null,
     savedBy = "manual",
@@ -1270,9 +1287,9 @@ async function boot() {
       surface: surface === "mini" ? "mini" : "main",
       parentId: parentEntry ? parentEntry.id : null,
       note: null,
-      ref: casioState ? null : ref || null,
-      inputs: casioState ? null : inputs || null,
-      ...(casioState ? { casioState } : {}),
+      ref: instrumentState ? null : ref || null,
+      inputs: instrumentState ? null : inputs || null,
+      ...(instrumentState ? { [getEngineMeta().historySnapshotField]: instrumentState } : {}),
     };
 
     const check = await engineCall("history.validate_entry", entry);
@@ -1280,7 +1297,7 @@ async function boot() {
       showImportStatus(t("store.historyWriteFailed"), true);
       return null;
     }
-    if (casioState) entry.casioState = check.result.casioState;
+    if (instrumentState) entry[getEngineMeta().historySnapshotField] = historySnapshot(check.result);
 
     const latest = historyEntries[0];
     if (
@@ -1289,7 +1306,7 @@ async function boot() {
       latest.calculator === entry.calculator &&
       latest.expression === entry.expression &&
       latest.result === entry.result &&
-      JSON.stringify(latest.casioState || null) === JSON.stringify(entry.casioState || null) &&
+      JSON.stringify(historySnapshot(latest) || null) === JSON.stringify(historySnapshot(entry) || null) &&
       !entry.parentId
     ) {
       return latest;
@@ -1396,7 +1413,7 @@ async function boot() {
 
   async function handleExportCsv() {
     const notesMap = await loadAllNotesMap();
-    const csv = buildHistoryCsv(historyEntries, notesMap);
+    const csv = buildHistoryCsv(historyEntries, notesMap, getEngineMeta().historySnapshotField);
     const stamp = new Date().toISOString().slice(0, 10);
     downloadTextFile("portable-calculator-history-" + stamp + ".csv", csv, "text/csv;charset=utf-8");
     showImportStatus(t("export.csvDone", { count: historyEntries.length }));
@@ -1424,11 +1441,15 @@ async function boot() {
     }
     const b = validated.bundle;
     if (b.settings) {
-      if (!await saveDoc("settings", b.settings)) {
+      if (b.settings.schemaVersion === 1) {
+        b.settings = { ...b.settings, schemaVersion: 2, contrast: settings.contrast || "high" };
+      }
+      if (!await saveDoc("settings", b.settings, { replace: true })) {
         showImportStatus(t("import.errorFailed", { reason: t("action.settings") }), true);
         return;
       }
       settings = b.settings;
+      if (!launch.contrast) applyContrastPref(settings.contrast);
       applyTheme(settings.theme, { persistLocal: true });
       setLocale(settings.language, { persistLocal: true });
       setDigitsMode(settings.digits, { persistLocal: true });
@@ -1555,9 +1576,7 @@ async function boot() {
     const cards = [...container.querySelectorAll(".calc-section")];
     const order = cards.map((c) => c.dataset.calc);
     const collapsed = cards.filter((c) => c.classList.contains("card-collapsed")).map((c) => c.dataset.calc);
-    settings.cardLayouts = settings.cardLayouts || {};
-    settings.cardLayouts[tool] = { order, collapsed };
-    await saveDoc("settings", settings);
+    await writeSettings({ cardLayouts: layouts => ({ ...layouts, [tool]: { order, collapsed } }) });
   }
 
   function wireCardControls(tool) {
@@ -1875,50 +1894,35 @@ async function boot() {
     if (!isMiniMode || isAutomatedMiniSession) return;
     const w = width !== undefined && width !== null ? clampMiniDim(width, tool === "scientific" ? 208 : 290, 1600) : null;
     const h = height !== undefined && height !== null ? clampMiniDim(height, tool === "scientific" ? 400 : 480, 1400) : null;
-    let changed = false;
+    const fields = {};
     if (tool === "standard") {
       if (w !== null) {
         writeMiniLs(LS_MINI_BASIC_W, w);
-        if (settings.miniBasicWidth !== w) {
-          settings.miniBasicWidth = w;
-          changed = true;
-        }
+        fields.miniBasicWidth = w;
         if (w >= MINI_HIST_THRESHOLD) lastBasicWideW = w;
         else lastBasicNarrowW = w;
       }
       if (h !== null) {
         writeMiniLs(LS_MINI_BASIC_H, h);
-        if (settings.miniBasicHeight !== h) {
-          settings.miniBasicHeight = h;
-          changed = true;
-        }
+        fields.miniBasicHeight = h;
       }
       if (typeof historyOpen === "boolean") {
         miniBasicHistoryPref = historyOpen;
         writeMiniLs(LS_MINI_BASIC_HIST, historyOpen ? "1" : "0");
-        if (settings.miniBasicHistoryOpen !== historyOpen) {
-          settings.miniBasicHistoryOpen = historyOpen;
-          changed = true;
-        }
+        fields.miniBasicHistoryOpen = historyOpen;
       }
     } else if (tool === "scientific") {
       if (w !== null) {
         writeMiniLs(LS_MINI_SCI_W, w);
-        if (settings.miniSciWidth !== w) {
-          settings.miniSciWidth = w;
-          changed = true;
-        }
+        fields.miniSciWidth = w;
       }
       if (h !== null) {
         writeMiniLs(LS_MINI_SCI_H, h);
-        if (settings.miniSciHeight !== h) {
-          settings.miniSciHeight = h;
-          changed = true;
-        }
+        fields.miniSciHeight = h;
       }
     }
-    if (changed && !getStoreStatus("settings").readOnly) {
-      saveDoc("settings", settings);
+    if (Object.keys(fields).length && !getStoreStatus("settings").readOnly) {
+      writeSettings(fields);
     }
   }
 
@@ -2111,24 +2115,22 @@ async function boot() {
   }
 
   async function handleSelectTheme(nextTheme) {
-    const res = applyTheme(nextTheme, { persistLocal: true });
-    settings.theme = res.pref;
-    await saveDoc("settings", settings);
+    if (!await writeSettings({ theme: nextTheme })) return;
+    launch.theme = null;
+    applyTheme(nextTheme, { persistLocal: true });
     if (specimenOpen) specimenView?.render();
   }
 
   async function handleSelectLocale(nextLocale) {
     const norm = normalizeLocale(nextLocale) || "en";
+    if (!await writeSettings({ language: norm })) return;
     setLocale(norm, { persistLocal: true });
-    settings.language = norm;
-    await saveDoc("settings", settings);
     refreshLocalizedUi();
   }
 
   async function handleSelectDigits(nextDigits) {
-    const norm = setDigitsMode(nextDigits, { persistLocal: true });
-    settings.digits = norm;
-    await saveDoc("settings", settings);
+    if (!await writeSettings({ digits: nextDigits })) return;
+    setDigitsMode(nextDigits, { persistLocal: true });
     refreshLocalizedUi();
   }
 
@@ -2136,22 +2138,44 @@ async function boot() {
     applyTextScale(nextScale, { persistLocal: true });
   }
 
-  function handleSelectContrast(nextContrast) {
-    applyContrastPref(nextContrast, { persistLocal: true });
+  async function handleSelectContrast(nextContrast) {
+    const pref = normalizeContrastPref(nextContrast);
+    if (!pref) return;
+    if (await writeSettings({ contrast: pref })) {
+      launch.contrast = null;
+      applyContrastPref(pref);
+    }
+    modals.syncSettingsUi();
+  }
+
+  async function reconcileDisplayPreferences() {
+    const latest = await loadDoc("settings", DEFAULT_SETTINGS);
+    if (getStoreStatus("settings").status !== "ok") return;
+    if (!launch.contrast && latest.schemaVersion === 2) {
+      settings.contrast = latest.contrast;
+      applyContrastPref(latest.contrast, { persistLocal: false });
+    }
+    settings.sciFinish = normalizeSciFinish(latest.sciFinish);
+    settings.tactileKeys = latest.tactileKeys !== false;
+    if (!launch.theme) {
+      settings.theme = latest.theme;
+      applyTheme(latest.theme, { persistLocal: false });
+    }
+    applyWorkspacePrefsToDom(settings, { persistLocal: false });
+    modals.syncSettingsUi();
   }
 
   // Other windows (Main, Minis) pick up text size / contrast changes from shared localStorage.
   window.addEventListener("storage", (ev) => {
     if (ev.key === "pcalc:v1:scale") applyTextScale(ev.newValue, { persistLocal: false });
-    else if (ev.key === "pcalc:v1:contrast") applyContrastPref(ev.newValue, { persistLocal: false });
+    else if (["pcalc:v1:contrast", "pcalc:v1:sciFinish", "pcalc:v1:theme", "pcalc:v1:tactileKeys"].includes(ev.key)) reconcileDisplayPreferences();
   });
   if (window.__TAURI__ && isMiniMode) {
     window.addEventListener("focus", () => {
       try {
         const savedScale = normalizeTextScale(localStorage.getItem("pcalc:v1:scale"));
-        const savedContrast = normalizeContrastPref(localStorage.getItem("pcalc:v1:contrast"));
+        reconcileDisplayPreferences();
         if (savedScale && !launch.scale) applyTextScale(savedScale, { persistLocal: false });
-        if (savedContrast && !launch.contrast) applyContrastPref(savedContrast, { persistLocal: false });
       } catch {
         // storage may be disabled
       }
@@ -2161,13 +2185,23 @@ async function boot() {
   function openOfflineManual() {
     const theme = document.documentElement.dataset.theme || "terminal";
     const lang = document.documentElement.lang || "en";
-    const contrast = getA11yPrefs().contrast === "more" ? "more" : "normal";
-    const invoke = window.__TAURI__?.core?.invoke;
-    if (typeof invoke === "function") {
-      invoke("open_manual_window", { theme, lang, contrast }).catch(() => {});
+    const { contrast, scale } = getA11yPrefs();
+    const prefs = { theme, lang, contrast, scale };
+    if (byId("pcalc-manual-template")) {
+      window.dispatchEvent(new CustomEvent("pcalc-open-manual", { detail: prefs }));
       return;
     }
-    const qs = new URLSearchParams({ theme, lang, contrast }).toString();
+    const invoke = window.__TAURI__?.core?.invoke;
+    if (typeof invoke === "function") {
+      if (typeof BroadcastChannel === "function") {
+        const channel = new BroadcastChannel("pcalc-manual-open");
+        channel.postMessage(prefs);
+        channel.close();
+      }
+      invoke("open_manual_window", prefs).catch(() => {});
+      return;
+    }
+    const qs = new URLSearchParams(prefs).toString();
     window.open("./manual/index.html?" + qs, "_blank", "noopener");
   }
 
@@ -2224,13 +2258,11 @@ async function boot() {
   // Initialize Modals & Tools
   const modals = initModals({
     getSettings: () => settings,
-    updateSettings: async (next) => {
+    updateSettings: async (edits) => {
       const prevRetention = settings.historyRetentionDays;
       const previousMode = settings.miniDefaultMode;
-      settings = next;
-      if (typeof settings.confirmCountdownEdit !== "boolean") settings.confirmCountdownEdit = true;
-      const saved = await saveDoc("settings", settings);
-      if (saved && previousMode !== settings.miniDefaultMode) {
+      if (!await writeSettings(edits)) return false;
+      if (previousMode !== settings.miniDefaultMode) {
         syncChannel?.postMessage({ type: "mini_default", mode: settings.miniDefaultMode });
       }
       syncHistoryModeBadge();
@@ -2251,18 +2283,29 @@ async function boot() {
         }
       }
       dateTool.onSettingsChanged();
+      return true;
     },
     resetCardLayouts: async () => {
-      settings.cardLayouts = structuredClone(DEFAULT_SETTINGS.cardLayouts);
-      await saveDoc("settings", settings);
+      if (!await writeSettings({ cardLayouts: DEFAULT_SETTINGS.cardLayouts })) return false;
       applyCardLayout("date");
       applyCardLayout("percent");
       renderNavigation();
+      return true;
     },
     getShortcutBindings: () => shortcuts.listBindings(),
     onExportJson: handleExportJson,
     onExportCsv: handleExportCsv,
     onTriggerImport: triggerImportJson,
+    getInstrumentSettings: () => scientificTool?.settings(),
+    onOpenInstrumentSettings: () => {
+      setActiveTool("scientific");
+      byId("card-scientific").querySelector('[data-key-id="settings"]')?.click();
+    },
+    onClearHistory: () => {
+      historyDock?.openHistory();
+      clearHistoryBtn.click();
+      byId("cancelClearHistoryBtn").focus();
+    },
     onSelectTheme: handleSelectTheme,
     onSelectLocale: handleSelectLocale,
     onSelectDigits: handleSelectDigits,
@@ -2301,8 +2344,8 @@ async function boot() {
     if (cb) cb.checked = settings.confirmCountdownEdit !== false;
   }
   byId("settingsConfirmCdCheckbox")?.addEventListener("change", async (ev) => {
-    settings.confirmCountdownEdit = Boolean(ev.target.checked);
-    await saveDoc("settings", settings);
+    await writeSettings({ confirmCountdownEdit: Boolean(ev.target.checked) });
+    syncConfirmCdCheckbox();
   });
   byId("settingsBtn")?.addEventListener("click", syncConfirmCdCheckbox);
   byId("focusProfileChipBtn")?.addEventListener("click", syncConfirmCdCheckbox);
@@ -2541,9 +2584,8 @@ async function boot() {
       historyDock?.setDctSubmode(mode);
     },
     onUpdateConfirmPref: async (enabled) => {
-      settings.confirmCountdownEdit = Boolean(enabled);
+      await writeSettings({ confirmCountdownEdit: Boolean(enabled) });
       syncConfirmCdCheckbox();
-      await saveDoc("settings", settings);
     },
   });
   dateToolRef = dateTool;
@@ -2575,8 +2617,7 @@ async function boot() {
     onOpenHistoryDock: () => historyDock?.openHistory(),
     isToolActive: () => activeTool === "scientific",
     onSelectSciFinish: async (choice) => {
-      settings.sciFinish = normalizeSciFinish(choice);
-      await saveDoc("settings", settings);
+      await writeSettings({ sciFinish: normalizeSciFinish(choice) });
       applyFocusProfileTabs();
       modals.syncSettingsUi();
     },
@@ -2648,8 +2689,8 @@ async function boot() {
     date: ["tabDateBtn", null, "tool.date", "5"],
     percent: ["tabPercentBtn", null, "tool.percent", "6"],
   };
-  const CASIO_SUBMODES = ["run", "graph", "table", "equation", "matrix", "stat"];
-  const CASIO_SUBMODE_KEYS = {
+  const INSTRUMENT_SUBMODES = ["run", "graph", "table", "equation", "matrix", "stat"];
+  const INSTRUMENT_SUBMODE_KEYS = {
     run: "sci.run", graph: "sci.graph", table: "sci.table", equation: "sci.equation", matrix: "sci.matrix", stat: "sci.stat",
   };
 
@@ -2697,9 +2738,9 @@ async function boot() {
         shortcut: "Alt+" + digit, run: () => switchModeFromPalette(mode),
       });
     }
-    CASIO_SUBMODES.forEach((sub, i) => {
+    INSTRUMENT_SUBMODES.forEach((sub, i) => {
       items.push({
-        id: "casio-" + sub, kind: "mode", group: gSci, label: "F" + (i + 1) + " · " + t(CASIO_SUBMODE_KEYS[sub]),
+        id: "instrument-" + sub, kind: "mode", group: gSci, label: "F" + (i + 1) + " · " + t(INSTRUMENT_SUBMODE_KEYS[sub]),
         hint: gSci, keywords: ["scientific", "f" + (i + 1), sub], shortcut: "Alt+F" + (i + 1),
         run: () => {
           switchModeFromPalette("scientific");
@@ -2750,7 +2791,7 @@ async function boot() {
         keywords: ["mini", "pop-out", "basic", "window"], run: () => launchMiniPopout(true, "standard"),
       },
       {
-        id: "action-mini-casio", kind: "action", group: gAct, label: t("palette.actionMiniCasio"),
+        id: "action-mini-scientific", kind: "action", group: gAct, label: t("palette.actionMiniScientific"),
         keywords: ["mini", "pop-out", "scientific", "pro", "window"], run: () => launchMiniPopout(true, "scientific"),
       }
     );

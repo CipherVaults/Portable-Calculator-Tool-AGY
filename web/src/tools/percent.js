@@ -281,19 +281,24 @@ export function initPercentTool({
       return;
     }
     const r = resp.result;
-    renderInlineResult(percentResult, r.label);
+    // Preserve the usual two-place layout when it already represents the result.
+    // A rounded label would otherwise lose digits on screen, in history and on handoff.
+    const label = Number.isFinite(r.value) && Number.parseFloat(r.label) !== r.value
+      ? r.value + "%"
+      : r.label;
+    renderInlineResult(percentResult, label);
     renderTraceList(percentTrace, [exprLine]);
-    renderSingleLiveResult(percentLiveResult, r.liveResult);
-    copyTexts.percent = r.label;
-    stepTexts.percent = exprLine + "\n-> " + r.liveResult;
+    renderSingleLiveResult(percentLiveResult, label);
+    copyTexts.percent = label;
+    stepTexts.percent = exprLine + "\n-> " + label;
     if (copyStepsPercentBtn) copyStepsPercentBtn.disabled = false;
 
     const payload = {
       tool: "percent",
       calculator: "percent",
       expression: x + " of " + y,
-      result: r.label,
-      ref: { traceLines: [exprLine, "→ " + r.liveResult] },
+      result: label,
+      ref: { traceLines: [exprLine, "→ " + label] },
       inputs: { part: isWhatX.value.trim(), total: isWhatY.value.trim() },
     };
     if (record) {
@@ -1036,7 +1041,7 @@ export function initPercentTool({
     btn.addEventListener("click", () => {
       const src = btn.dataset.pctSource;
       const raw = copyTexts[src] || "";
-      const numMatch = String(raw).match(/-?\d+(?:\.\d+)?/);
+      const numMatch = String(raw).match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/i);
       if (!numMatch) return;
       if (btn.dataset.pctHandoff === "standard") handoffToStandard?.(numMatch[0]);
       else if (btn.dataset.pctHandoff === "scientific") handoffToScientific?.(numMatch[0]);
