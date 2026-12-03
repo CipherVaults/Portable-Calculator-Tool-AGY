@@ -243,6 +243,7 @@ async function main() {
       ["stat", "summary", 'sciLcdViewport.innerText.includes("1.4142")'],
     ]) {
       await openApp(page, panel);
+      if (panel === "stat") await click(page, '[data-stat-action="tab-parameters"]');
       await page.evaluate(`(() => {
         const selector = document.getElementById(${JSON.stringify("sci-" + panel + "-action")});
         selector.value = ${JSON.stringify(action)};
