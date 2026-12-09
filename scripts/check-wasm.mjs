@@ -8,7 +8,7 @@
 // 5. float_roundtrip last-bit IEEE-754 parity checks.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MAX_WASM_BYTES } from "./wasm-limits.mjs";
@@ -1241,7 +1241,7 @@ async function main() {
   console.log("check-wasm OK: ALL PARITY CHECKS PASSED.");
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((err) => {
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) main().catch((err) => {
   console.error(`check-wasm FAIL: ${err.message}`);
   process.exit(1);
 });

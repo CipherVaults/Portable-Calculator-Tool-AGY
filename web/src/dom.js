@@ -81,8 +81,13 @@ export function trapTabKey(container, ev) {
   return false;
 }
 
+const DOM_RENDER_CACHE = new WeakMap();
+
 export function clear(node) {
-  if (node) node.replaceChildren();
+  if (node) {
+    DOM_RENDER_CACHE.delete(node);
+    node.replaceChildren();
+  }
 }
 
 export function setText(node, text) {
@@ -92,38 +97,52 @@ export function setText(node, text) {
 export function renderInlineResult(container, primaryText, subLines = [], warningText = null) {
   if (!container) return;
   if (!primaryText) {
-    container.replaceChildren(
-      el("div", { className: "result-primary" }, [
-        el("span", { className: "result-prefix", text: "=", attrs: { "aria-hidden": "true" } }),
-        el("span", { className: "result-value", text: "—" }),
-      ])
-    );
+    const sig = "empty";
+    const prev = DOM_RENDER_CACHE.get(container);
+    if (prev && prev.sig === sig && container.firstChild === prev.first) return;
+    const primary = el("div", { className: "result-primary" }, [
+      el("span", { className: "result-prefix", text: "=", attrs: { "aria-hidden": "true" } }),
+      el("span", { className: "result-value", text: "—" }),
+    ]);
+    container.replaceChildren(primary);
+    DOM_RENDER_CACHE.set(container, { sig, first: primary });
     return;
   }
-  const nodes = [
-    el("div", { className: "result-primary" }, [
-      el("span", { className: "result-prefix", text: "=", attrs: { "aria-hidden": "true" } }),
-      el("span", { className: "result-value num-ltr", text: localizeDigits(primaryText) }),
-    ]),
-  ];
+  const primaryDisplay = localizeDigits(primaryText);
+  const subDisplays = [];
   for (const line of subLines) {
-    if (line) {
-      nodes.push(el("span", { className: "result-sub num-ltr", text: localizeDigits(line) }));
-    }
+    if (line) subDisplays.push(localizeDigits(line));
   }
-  if (warningText) {
-    nodes.push(el("span", { className: "result-warning", text: warningText }));
+  const warnDisplay = warningText ? String(warningText) : "";
+  const sig = "val\0" + primaryDisplay + "\0" + subDisplays.join("\0") + "\0" + warnDisplay;
+  const prev = DOM_RENDER_CACHE.get(container);
+  if (prev && prev.sig === sig && container.firstChild === prev.first) return;
+  const primary = el("div", { className: "result-primary" }, [
+    el("span", { className: "result-prefix", text: "=", attrs: { "aria-hidden": "true" } }),
+    el("span", { className: "result-value num-ltr", text: primaryDisplay }),
+  ]);
+  const nodes = [primary];
+  for (const line of subDisplays) {
+    nodes.push(el("span", { className: "result-sub num-ltr", text: line }));
+  }
+  if (warnDisplay) {
+    nodes.push(el("span", { className: "result-warning", text: warnDisplay }));
   }
   container.replaceChildren(...nodes);
+  DOM_RENDER_CACHE.set(container, { sig, first: primary });
 }
 
 export function renderErrorResult(container, message) {
   if (!container) return;
+  DOM_RENDER_CACHE.delete(container);
   container.replaceChildren(el("span", { className: "error-text", text: message }));
 }
 
 export function renderTraceList(listEl, lines, isHint = false) {
   if (!listEl) return;
+  const sig = (isHint ? "H\0" : "T\0") + lines.length + "\0" + lines.join("\0");
+  const prev = DOM_RENDER_CACHE.get(listEl);
+  if (prev && prev.sig === sig && listEl.firstChild === prev.first) return;
   const items = lines.map((line) =>
     el("li", {
       className: isHint ? "trace-hint" : "num-ltr",
@@ -131,14 +150,17 @@ export function renderTraceList(listEl, lines, isHint = false) {
     })
   );
   listEl.replaceChildren(...items);
+  DOM_RENDER_CACHE.set(listEl, { sig, first: items[0] ?? null });
 }
 
 export function renderSingleLiveResult(node, text) {
   if (!node) return;
-  node.replaceChildren(
-    el("span", { className: "live-result-arrow", text: "→", attrs: { "aria-hidden": "true" } }),
-    el("span", { className: "num-ltr", text: text ? localizeDigits(text) : "—" })
-  );
+  const display = text ? localizeDigits(text) : "—";
+  const prev = DOM_RENDER_CACHE.get(node);
+  if (prev && prev.sig === display && node.firstChild === prev.first) return;
+  const arrow = el("span", { className: "live-result-arrow", text: "→", attrs: { "aria-hidden": "true" } });
+  node.replaceChildren(arrow, el("span", { className: "num-ltr", text: display }));
+  DOM_RENDER_CACHE.set(node, { sig: display, first: arrow });
 }
 
 /**

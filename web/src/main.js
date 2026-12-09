@@ -910,6 +910,11 @@ async function boot() {
 
   let visibleHistoryRows = new Map();
   let matchingHistoryEntries = [];
+  let historyProtectedCount = 0;
+  let historyUnprotectedCount = 0;
+  let historyRenderedFilter = null;
+  let historyMoreBtn = null;
+  let historyMoreRemaining = 0;
   function canRestoreHistoryEntry(entry) {
     return !isMiniMode || ["standard", "scientific", "graphing"].includes(entry.tool);
   }
@@ -976,11 +981,330 @@ async function boot() {
     );
   }
 
-  function renderHistory(reuseRows = false) {
+  function currentHistoryFilter() {
     const rawModeFilter = historyModeFilter?.value || "current";
-    const modeFilter = rawModeFilter === "current" ? activeTool : rawModeFilter;
-    const calcFilter = historyFilter.value || "all";
-    const query = (historySearch?.value || "").trim().toLowerCase();
+    return {
+      modeFilter: rawModeFilter === "current" ? activeTool : rawModeFilter,
+      calcFilter: historyFilter.value || "all",
+      query: (historySearch?.value || "").trim().toLowerCase(),
+    };
+  }
+
+  function entryMatchesHistoryFilter(entry, filter, isProtected) {
+    if (filter.modeFilter === "pinned") {
+      if (!isProtected) return false;
+    } else if (filter.modeFilter !== "all") {
+      if (entry.tool !== filter.modeFilter && !(entry.tool === "graphing" && filter.modeFilter === "scientific")) {
+        return false;
+      }
+    }
+    if (filter.calcFilter !== "all" && entry.calculator !== filter.calcFilter) return false;
+    if (filter.query && !historyHaystack(entry).includes(filter.query)) return false;
+    return true;
+  }
+
+  function updateHistoryHeaderCounts(matchedLength) {
+    historyCount.textContent = t("label.historyCountCap", {
+      total: historyEntries.length,
+      prot: historyProtectedCount,
+      maxProt: MAX_HISTORY_PROTECTED,
+      unprot: historyUnprotectedCount,
+      maxUnprot: MAX_HISTORY_UNPROTECTED,
+    });
+    const dockStatusEl = byId("dockHistoryStatusText");
+    if (dockStatusEl) {
+      const modeBadgeText = settings.historyMode !== "manual" ? t("history.modeAutoBadge") : t("history.modeManualBadge");
+      dockStatusEl.textContent = modeBadgeText + " · " + matchedLength + " / " + historyEntries.length;
+    }
+    if (historySection) {
+      historySection.dataset.totalEntries = String(historyEntries.length);
+    }
+  }
+
+  function ensureHistoryMoreButton(remaining) {
+    if (remaining <= 0) {
+      if (historyMoreBtn) {
+        historyMoreBtn.remove();
+        historyMoreBtn = null;
+        historyMoreRemaining = 0;
+      }
+      return null;
+    }
+    if (!historyMoreBtn) {
+      historyMoreBtn = el("button", {
+        type: "button",
+        className: "history-load-more",
+        text: t("history.loadMore", { count: remaining }),
+      });
+      historyMoreBtn.addEventListener("click", () => {
+        historyVisibleLimit += HISTORY_PAGE_SIZE;
+        renderHistory(true);
+      });
+      historyMoreRemaining = remaining;
+    } else if (historyMoreRemaining !== remaining) {
+      historyMoreBtn.textContent = t("history.loadMore", { count: remaining });
+      historyMoreRemaining = remaining;
+    }
+    return historyMoreBtn;
+  }
+
+  function buildHistoryRow(entry, isLatest) {
+    const isExpanded = expandedWorkingIds.has(entry.id);
+    const isProtected = isProtectedEntry(entry);
+    const markMeta = getMarkMeta(entry.mark);
+
+    const pinBtn = el("button", {
+      type: "button",
+      className: entry.pinned ? "hcard-star-btn is-pinned" : "hcard-star-btn",
+      text: entry.pinned ? "★" : "☆",
+      attrs: {
+        "aria-pressed": String(Boolean(entry.pinned)),
+        "aria-label": entry.pinned ? t("action.unpin") : t("action.pin"),
+        title: entry.pinned ? t("action.unpin") : t("action.pin"),
+      },
+    });
+    pinBtn.addEventListener("click", async () => {
+      if (getStoreStatus("history").readOnly) return;
+      if (!await patchHistoryEntry(entry.id, { pinned: !entry.pinned })) return reloadSharedHistory();
+      await reloadSharedHistory();
+      notifyHistorySync();
+    });
+
+    const workingBtn = el("button", {
+      type: "button",
+      className: isExpanded ? "hcard-icon-btn is-active" : "hcard-icon-btn",
+      text: "≡",
+      attrs: {
+        "aria-expanded": String(isExpanded),
+        "aria-label": t("action.showWorking"),
+        title: t("action.showWorking"),
+      },
+    });
+    workingBtn.addEventListener("click", () => {
+      if (expandedWorkingIds.has(entry.id)) expandedWorkingIds.delete(entry.id);
+      else expandedWorkingIds.add(entry.id);
+      renderHistory();
+    });
+
+    const restoreBtn = el("button", {
+      type: "button",
+      className: "hcard-replay-btn",
+      text: t("action.restore"),
+      attrs: {
+        "aria-label": t("action.editRerunAria", { calc: historyLabel(entry) }),
+        title: t("action.editRerun"),
+      },
+    });
+    restoreBtn.disabled = !canRestoreHistoryEntry(entry);
+    restoreBtn.addEventListener("click", () => restoreHistoryEntry(entry));
+
+    const noteBtn = el("button", {
+      type: "button",
+      className: entry.note ? "hcard-icon-btn has-note" : "hcard-icon-btn",
+      text: "✎",
+      attrs: {
+        "aria-label": entry.note ? t("action.editNote") : t("action.addNote"),
+        title: entry.note ? t("action.editNote") : t("action.addNote"),
+      },
+    });
+    noteBtn.addEventListener("click", (ev) => {
+      noteModal.openNoteEditor({
+        targetType: "history",
+        id: entry.id,
+        targetTitle: historyLabel(entry) + " · " + entry.expression,
+        existingLink: entry.note,
+        trigger: ev.currentTarget,
+        onSaved: async (_id, link) => {
+          if (!await patchHistoryEntry(entry.id, { note: link })) return reloadSharedHistory();
+          await reloadSharedHistory();
+          notifyHistorySync();
+        },
+        onDeleted: async () => {
+          if (!await patchHistoryEntry(entry.id, { note: null })) return reloadSharedHistory();
+          await reloadSharedHistory();
+          notifyHistorySync();
+        },
+      });
+    });
+
+    const copyBtn = el("button", {
+      type: "button",
+      className: "hcard-icon-btn copy-btn",
+      text: "⧉",
+      attrs: {
+        "aria-label": t("action.copy"),
+        title: t("action.copy"),
+      },
+    });
+    copyBtn.addEventListener("click", () =>
+      copyToClipboard(historySnapshot(entry)?.result ?? entry.result, copyBtn, "⧉", "✓")
+    );
+
+    const delBtn = el("button", {
+      type: "button",
+      className: "hcard-icon-btn hcard-del-btn",
+      text: "×",
+      attrs: {
+        "aria-label": t("action.deleteHistoryItem"),
+        title: t("action.deleteHistoryItem"),
+      },
+    });
+    delBtn.addEventListener("click", async () => {
+      if (getStoreStatus("history").readOnly) return;
+      const notesSnap = [];
+      if (entry.note) {
+        const fullNote = await loadNote(entry.id);
+        if (fullNote?._readOnly) return showImportStatus(t("note.errorReadOnly"), true);
+        if (fullNote) notesSnap.push(fullNote);
+      }
+      historyEntries = historyEntries.filter((x) => x.id !== entry.id);
+      expandedWorkingIds.delete(entry.id);
+      if (!await deleteHistoryEntry(entry.id)) return reloadSharedHistory();
+      if (entry.note) await deleteNote(entry.id);
+      renderHistory();
+      notifyHistorySync();
+      showUndoToast({
+        kind: "delete",
+        entries: [entry],
+        notes: notesSnap,
+        label: notesSnap.length > 0 ? t("undo.deletedWithNote") : t("undo.deletedEntry"),
+      });
+    });
+
+    const headTags = [
+      el("span", { className: "history-calc", text: historyLabel(entry) }),
+    ];
+    if (markMeta) {
+      headTags.push(
+        el("span", {
+          className: "history-mark " + markMeta.className,
+          text: markMeta.glyph,
+          attrs: { title: t(markMeta.labelKey) },
+        })
+      );
+    }
+    if (entry.parentId) {
+      const lineageBtn = el("button", {
+        type: "button",
+        className: "history-lineage-badge",
+        text: t("history.rerunBadge"),
+        attrs: { title: t("history.jumpParent") },
+      });
+      lineageBtn.addEventListener("click", () => {
+        const parentRow = historyList.querySelector('[data-entry-id="' + entry.parentId + '"]');
+        if (parentRow) {
+          parentRow.scrollIntoView({ block: "nearest" });
+          parentRow.classList.add("is-highlighted");
+          window.setTimeout(() => parentRow.classList.remove("is-highlighted"), 1000);
+        }
+      });
+      headTags.push(lineageBtn);
+    }
+
+    const rowBody = [
+      el("div", { className: "history-card-head" }, [
+        el("div", { className: "history-card-tags" }, headTags),
+        pinBtn,
+      ]),
+      el("div", { className: "history-card-body" }, [
+        el("div", { className: "history-inputs num-ltr", text: entry.expression }),
+        el("div", { className: "history-result num-ltr", text: entry.result }),
+      ]),
+      el("div", { className: "history-card-foot" }, [
+        el("span", { className: "history-time num-ltr", text: formatLocalTimeHHMM(entry.timestampMs) }),
+        el("div", { className: "history-row-actions" }, [workingBtn, noteBtn, copyBtn, delBtn, restoreBtn]),
+      ]),
+    ];
+
+    if (entry.note && entry.note.headline) {
+      const noteLine = el("button", {
+        type: "button",
+        className: "history-note-chip",
+        text: t("note.chipPrefix") + " " + entry.note.headline + (entry.note.hasBody ? " · …" : ""),
+      });
+      noteLine.addEventListener("click", (ev) => {
+        noteBtn.click(ev);
+      });
+      rowBody.push(noteLine);
+    }
+
+    if (isExpanded) {
+      rowBody.push(renderWorkingPanel(entry));
+    }
+
+    const rowClasses = ["history-item"];
+    if (isProtected) rowClasses.push("is-protected");
+    if (isLatest) rowClasses.push("is-latest");
+
+    return el(
+      "div",
+      {
+        className: rowClasses.join(" "),
+        dataset: { entryId: entry.id },
+      },
+      rowBody
+    );
+  }
+
+  function prependNewHistoryEntry(entry) {
+    const filter = currentHistoryFilter();
+    const filterStable =
+      historyRenderedFilter &&
+      historyRenderedFilter.modeFilter === filter.modeFilter &&
+      historyRenderedFilter.calcFilter === filter.calcFilter &&
+      historyRenderedFilter.query === filter.query;
+    const isNewest = historyEntries.length === 0 || (historyEntries[0].timestampMs || 0) <= (entry.timestampMs || 0);
+    if (!filterStable || !isNewest) {
+      mergeChangedRows([entry.id], [entry]);
+      return;
+    }
+
+    historyEntries.unshift(entry);
+    const isProtected = isProtectedEntry(entry);
+    if (isProtected) historyProtectedCount += 1;
+    else historyUnprotectedCount += 1;
+
+    if (!entryMatchesHistoryFilter(entry, filter, isProtected)) {
+      updateHistoryHeaderCounts(matchingHistoryEntries.length);
+      return;
+    }
+
+    const prevFirst = matchingHistoryEntries.length > 0 ? visibleHistoryRows.get(matchingHistoryEntries[0]) : null;
+    matchingHistoryEntries.unshift(entry);
+    updateHistoryHeaderCounts(matchingHistoryEntries.length);
+
+    if (prevFirst) prevFirst.classList.remove("is-latest");
+    const row = buildHistoryRow(entry, true);
+    visibleHistoryRows.set(entry, row);
+
+    if (matchingHistoryEntries.length === 1) {
+      historyList.replaceChildren(row);
+    } else {
+      historyList.insertBefore(row, historyList.firstChild);
+      if (visibleHistoryRows.size > historyVisibleLimit) {
+        const droppedEntry = matchingHistoryEntries[historyVisibleLimit];
+        const droppedRow = visibleHistoryRows.get(droppedEntry);
+        if (droppedRow) {
+          droppedRow.remove();
+          visibleHistoryRows.delete(droppedEntry);
+        }
+      }
+    }
+
+    const remaining = matchingHistoryEntries.length - Math.min(matchingHistoryEntries.length, historyVisibleLimit);
+    const moreBtn = ensureHistoryMoreButton(remaining);
+    if (moreBtn && moreBtn.parentNode !== historyList) {
+      historyList.appendChild(moreBtn);
+    }
+  }
+
+  function renderHistory(reuseRows = false) {
+    const filter = currentHistoryFilter();
+    historyRenderedFilter = filter;
+    if (!reuseRows) {
+      historyMoreBtn = null;
+      historyMoreRemaining = 0;
+    }
 
     syncHistoryScopeButtons();
 
@@ -988,38 +1312,23 @@ async function boot() {
     let unprotectedTotal = 0;
     const matched = [];
     for (const e of historyEntries) {
-      if (isProtectedEntry(e)) protectedTotal += 1;
+      const isProtected = isProtectedEntry(e);
+      if (isProtected) protectedTotal += 1;
       else unprotectedTotal += 1;
-
-      if (modeFilter === "pinned") {
-        if (!isProtectedEntry(e)) continue;
-      } else if (modeFilter !== "all") {
-        if (e.tool !== modeFilter && !(e.tool === "graphing" && modeFilter === "scientific")) continue;
+      if (entryMatchesHistoryFilter(e, filter, isProtected)) {
+        matched.push(e);
       }
-      if (calcFilter !== "all" && e.calculator !== calcFilter) continue;
-      if (query && !historyHaystack(e).includes(query)) continue;
-      matched.push(e);
     }
 
+    historyProtectedCount = protectedTotal;
+    historyUnprotectedCount = unprotectedTotal;
     matchingHistoryEntries = matched;
-    historyCount.textContent = t("label.historyCountCap", {
-      total: historyEntries.length,
-      prot: protectedTotal,
-      maxProt: MAX_HISTORY_PROTECTED,
-      unprot: unprotectedTotal,
-      maxUnprot: MAX_HISTORY_UNPROTECTED,
-    });
-    const dockStatusEl = byId("dockHistoryStatusText");
-    if (dockStatusEl) {
-      const modeBadgeText = settings.historyMode !== "manual" ? t("history.modeAutoBadge") : t("history.modeManualBadge");
-      dockStatusEl.textContent = modeBadgeText + " · " + matched.length + " / " + historyEntries.length;
-    }
-    if (historySection) {
-      historySection.dataset.totalEntries = String(historyEntries.length);
-    }
+    updateHistoryHeaderCounts(matched.length);
 
     if (matched.length === 0) {
       visibleHistoryRows.clear();
+      historyMoreBtn = null;
+      historyMoreRemaining = 0;
       historyList.replaceChildren(
         el("div", {
           className: "history-empty",
@@ -1039,219 +1348,15 @@ async function boot() {
         nextVisibleRows.set(entry, previous);
         return previous;
       }
-      const isExpanded = expandedWorkingIds.has(entry.id);
-      const isProtected = isProtectedEntry(entry);
-      const markMeta = getMarkMeta(entry.mark);
-
-      const pinBtn = el("button", {
-        type: "button",
-        className: entry.pinned ? "hcard-star-btn is-pinned" : "hcard-star-btn",
-        text: entry.pinned ? "★" : "☆",
-        attrs: {
-          "aria-pressed": String(Boolean(entry.pinned)),
-          "aria-label": entry.pinned ? t("action.unpin") : t("action.pin"),
-          title: entry.pinned ? t("action.unpin") : t("action.pin"),
-        },
-      });
-      pinBtn.addEventListener("click", async () => {
-        if (getStoreStatus("history").readOnly) return;
-        if (!await patchHistoryEntry(entry.id, { pinned: !entry.pinned })) return reloadSharedHistory();
-        await reloadSharedHistory();
-        notifyHistorySync();
-      });
-
-      const workingBtn = el("button", {
-        type: "button",
-        className: isExpanded ? "hcard-icon-btn is-active" : "hcard-icon-btn",
-        text: "≡",
-        attrs: {
-          "aria-expanded": String(isExpanded),
-          "aria-label": t("action.showWorking"),
-          title: t("action.showWorking"),
-        },
-      });
-      workingBtn.addEventListener("click", () => {
-        if (expandedWorkingIds.has(entry.id)) expandedWorkingIds.delete(entry.id);
-        else expandedWorkingIds.add(entry.id);
-        renderHistory();
-      });
-
-      const restoreBtn = el("button", {
-        type: "button",
-        className: "hcard-replay-btn",
-        text: t("action.restore"),
-        attrs: {
-          "aria-label": t("action.editRerunAria", { calc: historyLabel(entry) }),
-          title: t("action.editRerun"),
-        },
-      });
-      restoreBtn.disabled = !canRestoreHistoryEntry(entry);
-      restoreBtn.addEventListener("click", () => restoreHistoryEntry(entry));
-
-      const noteBtn = el("button", {
-        type: "button",
-        className: entry.note ? "hcard-icon-btn has-note" : "hcard-icon-btn",
-        text: "✎",
-        attrs: {
-          "aria-label": entry.note ? t("action.editNote") : t("action.addNote"),
-          title: entry.note ? t("action.editNote") : t("action.addNote"),
-        },
-      });
-      noteBtn.addEventListener("click", (ev) => {
-        noteModal.openNoteEditor({
-          targetType: "history",
-          id: entry.id,
-          targetTitle: historyLabel(entry) + " · " + entry.expression,
-          existingLink: entry.note,
-          trigger: ev.currentTarget,
-          onSaved: async (_id, link) => {
-            if (!await patchHistoryEntry(entry.id, { note: link })) return reloadSharedHistory();
-            await reloadSharedHistory();
-            notifyHistorySync();
-          },
-          onDeleted: async () => {
-            if (!await patchHistoryEntry(entry.id, { note: null })) return reloadSharedHistory();
-            await reloadSharedHistory();
-            notifyHistorySync();
-          },
-        });
-      });
-
-      const copyBtn = el("button", {
-        type: "button",
-        className: "hcard-icon-btn copy-btn",
-        text: "⧉",
-        attrs: {
-          "aria-label": t("action.copy"),
-          title: t("action.copy"),
-        },
-      });
-      copyBtn.addEventListener("click", () =>
-        copyToClipboard(historySnapshot(entry)?.result ?? entry.result, copyBtn, "⧉", "✓")
-      );
-
-      const delBtn = el("button", {
-        type: "button",
-        className: "hcard-icon-btn hcard-del-btn",
-        text: "×",
-        attrs: {
-          "aria-label": t("action.deleteHistoryItem"),
-          title: t("action.deleteHistoryItem"),
-        },
-      });
-      delBtn.addEventListener("click", async () => {
-        if (getStoreStatus("history").readOnly) return;
-        const notesSnap = [];
-        if (entry.note) {
-          const fullNote = await loadNote(entry.id);
-          if (fullNote?._readOnly) return showImportStatus(t("note.errorReadOnly"), true);
-          if (fullNote) notesSnap.push(fullNote);
-        }
-        historyEntries = historyEntries.filter((x) => x.id !== entry.id);
-        expandedWorkingIds.delete(entry.id);
-        if (!await deleteHistoryEntry(entry.id)) return reloadSharedHistory();
-        if (entry.note) await deleteNote(entry.id);
-        renderHistory();
-        notifyHistorySync();
-        showUndoToast({
-          kind: "delete",
-          entries: [entry],
-          notes: notesSnap,
-          label: notesSnap.length > 0 ? t("undo.deletedWithNote") : t("undo.deletedEntry"),
-        });
-      });
-
-      const headTags = [
-        el("span", { className: "history-calc", text: historyLabel(entry) }),
-      ];
-      if (markMeta) {
-        headTags.push(
-          el("span", {
-            className: "history-mark " + markMeta.className,
-            text: markMeta.glyph,
-            attrs: { title: t(markMeta.labelKey) },
-          })
-        );
-      }
-      if (entry.parentId) {
-        const lineageBtn = el("button", {
-          type: "button",
-          className: "history-lineage-badge",
-          text: t("history.rerunBadge"),
-          attrs: { title: t("history.jumpParent") },
-        });
-        lineageBtn.addEventListener("click", () => {
-          const parentRow = historyList.querySelector('[data-entry-id="' + entry.parentId + '"]');
-          if (parentRow) {
-            parentRow.scrollIntoView({ block: "nearest" });
-            parentRow.classList.add("is-highlighted");
-            window.setTimeout(() => parentRow.classList.remove("is-highlighted"), 1000);
-          }
-        });
-        headTags.push(lineageBtn);
-      }
-
-      const rowBody = [
-        el("div", { className: "history-card-head" }, [
-          el("div", { className: "history-card-tags" }, headTags),
-          pinBtn,
-        ]),
-        el("div", { className: "history-card-body" }, [
-          el("div", { className: "history-inputs num-ltr", text: entry.expression }),
-          el("div", { className: "history-result num-ltr", text: entry.result }),
-        ]),
-        el("div", { className: "history-card-foot" }, [
-          el("span", { className: "history-time num-ltr", text: formatLocalTimeHHMM(entry.timestampMs) }),
-          el("div", { className: "history-row-actions" }, [workingBtn, noteBtn, copyBtn, delBtn, restoreBtn]),
-        ]),
-      ];
-
-      if (entry.note && entry.note.headline) {
-        const noteLine = el("button", {
-          type: "button",
-          className: "history-note-chip",
-          text: t("note.chipPrefix") + " " + entry.note.headline + (entry.note.hasBody ? " · …" : ""),
-        });
-        noteLine.addEventListener("click", (ev) => {
-          noteBtn.click(ev);
-        });
-        rowBody.push(noteLine);
-      }
-
-      if (isExpanded) {
-        rowBody.push(renderWorkingPanel(entry));
-      }
-
-      const rowClasses = ["history-item"];
-      if (isProtected) rowClasses.push("is-protected");
-      if (idx === 0) rowClasses.push("is-latest");
-
-      const row = el(
-        "div",
-        {
-          className: rowClasses.join(" "),
-          dataset: { entryId: entry.id },
-        },
-        rowBody
-      );
+      const row = buildHistoryRow(entry, idx === 0);
       nextVisibleRows.set(entry, row);
       return row;
     });
     visibleHistoryRows = nextVisibleRows;
 
-    if (matched.length > slice.length) {
-      const remaining = matched.length - slice.length;
-      const moreBtn = el("button", {
-        type: "button",
-        className: "history-load-more",
-        text: t("history.loadMore", { count: remaining }),
-      });
-      moreBtn.addEventListener("click", () => {
-        historyVisibleLimit += HISTORY_PAGE_SIZE;
-        renderHistory();
-      });
-      rows.push(moreBtn);
-    }
+    const remaining = matched.length - slice.length;
+    const moreBtn = ensureHistoryMoreButton(remaining);
+    if (moreBtn) rows.push(moreBtn);
 
     if (reuseRows) {
       let next = historyList.firstChild;
@@ -1286,12 +1391,14 @@ async function boot() {
     const cardKey = tool + ":" + calculator;
     const parentEntry = pendingParentByCard.get(cardKey) || null;
 
+    const rawExpr = String(expression);
+    const rawRes = String(result);
     const entry = {
       id: makeEntryId(),
       tool,
       calculator,
-      expression: Array.from(String(expression)).slice(0, 512).join(""),
-      result: Array.from(String(result)).slice(0, 512).join(""),
+      expression: rawExpr.length <= 512 ? rawExpr : Array.from(rawExpr).slice(0, 512).join(""),
+      result: rawRes.length <= 512 ? rawRes : Array.from(rawRes).slice(0, 512).join(""),
       timestampMs: Date.now(),
       pinned: false,
       mark: mark || null,
@@ -1340,7 +1447,11 @@ async function boot() {
       await reloadSharedHistory();
     } else {
       await historyRefresh;
-      mergeChangedRows([entry.id, ...evictedIds], evictedIds.includes(entry.id) ? [] : [entry]);
+      if (evictedIds.length === 0) {
+        prependNewHistoryEntry(entry);
+      } else {
+        mergeChangedRows([entry.id, ...evictedIds], evictedIds.includes(entry.id) ? [] : [entry]);
+      }
     }
     notifyHistorySync([entry.id, ...evictedIds]);
 

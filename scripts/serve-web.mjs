@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Loopback-only (127.0.0.1) static HTTP server for target/web/.
 import { createServer } from "node:http";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -66,7 +66,7 @@ export function startStaticServer({ dir = DEFAULT_DIR, port = 0, extraHeaders = 
   });
 }
 
-const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isMain = process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
 if (isMain) {
   const port = Number(process.argv[2] || 4173);
   if (!existsSync(DEFAULT_DIR)) {

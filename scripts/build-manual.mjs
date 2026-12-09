@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { languageMenu, chapterOrder, keys, values, examples, shortcuts, hardwareRows } from "../Documentation/manual-source/examples.mjs";
@@ -159,7 +159,7 @@ export function buildManual({ check = false } = {}) {
   return { body, bytes: Buffer.byteLength(html) };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) {
   const { bytes } = buildManual({ check: process.argv.includes("--check") });
   console.log("Manual OK: " + languageMenu.length + " languages × " + chapterOrder.length + " chapters, " + bytes + " bytes.");
 }

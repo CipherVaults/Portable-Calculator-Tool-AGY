@@ -29,7 +29,7 @@ const app = spawn(exe, ["--visual-qa", "--view=standard"], { env, windowsHide: t
 const exit = once(app, "exit");
 const browser = cdpPages("http://127.0.0.1:" + port);
 const pages = [];
-const ready = 'document.documentElement.dataset.engineReady === "true" && document.documentElement.dataset.engineMode === "tauri"';
+const ready = 'document.documentElement?.dataset?.engineReady === "true" && document.documentElement?.dataset?.engineMode === "tauri"';
 const saved = 'window.__TAURI__.core.invoke("store_load",{name:"settings"}).then(r=>JSON.parse(r.doc))';
 const receipt = { exeSha256: createHash("sha256").update(readFileSync(exe)).digest("hex"), scenes: [] };
 

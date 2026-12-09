@@ -9,7 +9,7 @@
 // 6. Single-file offline HTML boot via file:// with live Standard, Scientific, Date & Percentage ops
 // 7. No-WASM rescue view verification when WebAssembly is unavailable
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -947,7 +947,7 @@ async function runBootTests() {
   }
 }
 
-const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isMain = process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
 if (isMain) {
   runBootTests().catch((err) => {
     console.error(`browser-boot FAIL: ${err.message}`);

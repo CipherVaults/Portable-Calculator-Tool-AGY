@@ -167,6 +167,17 @@ function openIdb() {
   return cachedDbPromise;
 }
 
+function openIdbTx(db, stores, mode) {
+  if (mode === "readwrite") {
+    try {
+      return db.transaction(stores, mode, { durability: "relaxed" });
+    } catch {
+      // Fall back to default options if durability is unsupported.
+    }
+  }
+  return db.transaction(stores, mode);
+}
+
 function idbReq(request) {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
@@ -826,7 +837,7 @@ export async function loadHistoryEntries() {
 async function mutateWebHistory(entries, deletedIds, evictedIds = [], patchExisting = false) {
   try {
     const db = await openIdb();
-    const tx = db.transaction([HISTORY_STORE, DOCS_STORE], "readwrite");
+    const tx = openIdbTx(db, [HISTORY_STORE, DOCS_STORE], "readwrite");
     const store = tx.objectStore(HISTORY_STORE);
     const docs = tx.objectStore(DOCS_STORE);
     const changes = new Map(entries.map((entry) => [entry.id, entry]));

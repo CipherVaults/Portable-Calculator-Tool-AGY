@@ -4,7 +4,7 @@
 // size budget enforcement (<= 2.5 MB), and optional --check-twice reproducibility.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,10 +22,32 @@ const ENGINE_MANIFEST = join(ENGINE_DIR, "engine.manifest.json");
 
 const wasmIn = (targetDir) => join(targetDir, "wasm32-unknown-unknown", "wasm", "pcalc_wasm.wasm");
 
+function tryRealpath(p) {
+  try {
+    return realpathSync(p);
+  } catch {
+    return null;
+  }
+}
+
+function uniquePaths(...paths) {
+  const out = [];
+  const seen = new Set();
+  for (const p of paths) {
+    if (!p) continue;
+    for (const variant of [resolve(p), tryRealpath(p)]) {
+      if (variant && !seen.has(variant)) {
+        seen.add(variant);
+        out.push(variant);
+      }
+    }
+  }
+  return out;
+}
+
 function findLocalPathLeak(bytes) {
   const candidates = new Set();
-  for (const p of [ROOT, CARGO_HOME, HOME]) {
-    if (!p) continue;
+  for (const p of uniquePaths(ROOT, CARGO_HOME, HOME)) {
     candidates.add(p);
     candidates.add(p.replace(/\\/g, "/"));
     candidates.add(p.replace(/\//g, "\\"));
@@ -108,9 +130,13 @@ async function verifyWasmModule(bytes) {
 }
 
 function buildOnce(targetDir) {
+  mkdirSync(targetDir, { recursive: true });
+  // Map logical and canonical realpaths (e.g. Windows junctions) plus targetDir
+  // (placed after ROOT so rustc's last-match precedence maps target and wasm-repro identically).
   const rustflags = [
-    `--remap-path-prefix=${CARGO_HOME}=/cargo`,
-    `--remap-path-prefix=${ROOT}=/src`,
+    ...uniquePaths(CARGO_HOME).map((p) => `--remap-path-prefix=${p}=/cargo`),
+    ...uniquePaths(ROOT).map((p) => `--remap-path-prefix=${p}=/src`),
+    ...uniquePaths(targetDir).map((p) => `--remap-path-prefix=${p}=/target`),
     `-C`,
     `link-arg=--max-memory=${MAX_MEMORY_BYTES}`,
     "-C",
@@ -122,6 +148,7 @@ function buildOnce(targetDir) {
   ];
   const env = {
     ...process.env,
+    CARGO_INCREMENTAL: "0",
     CARGO_TARGET_DIR: targetDir,
     CARGO_ENCODED_RUSTFLAGS: rustflags.join("\x1f"),
   };
