@@ -772,7 +772,8 @@
 .stat-lcd .stat-field :is(input,textarea,select) { color:var(--hw-lcd-fg); background:var(--hw-lcd-bg); }
 [dir="rtl"] .stat-lab { direction: rtl; }
 
-#sciWbSolverPane:not([hidden]):has(.geo-companion) { display: block; overflow: auto; min-inline-size: 0; }
+#sciWbSolverPane:not([hidden]):has(.geo-companion) { display: block; overflow: auto; min-inline-size: 0; scrollbar-gutter: stable; }
+.lcd-content:has(.geo-lcd) { scrollbar-gutter: stable; }
 .geo-app { display: grid; align-content: start; min-inline-size: 0; gap: .35em; }
 .geo-companion { padding: .8em; color: var(--text-primary); gap: .65em; }
 .geo-header, .geo-panel-heading, .geo-reading { display: flex; align-items: baseline; justify-content: space-between; gap: .65em; }
@@ -810,7 +811,8 @@
 }
 .geo-annotation { fill: var(--graph-paper-curve-2); }
 .geo-locus { fill: none; stroke: var(--graph-paper-curve-3); stroke-width: 3; stroke-dasharray: 6 3; pointer-events: none; }
-.geo-samples { fill: none; stroke: var(--graph-paper-curve-3); stroke-width: 1; stroke-opacity: .48; pointer-events: none; }
+.geo-samples { fill: none; stroke: none; pointer-events: none; }
+.geo-sample-dot { fill: var(--graph-paper-curve-3); }
 .geo-cursor, .geo-lock { stroke: var(--graph-paper-curve-2); stroke-width: 1.7; fill: none; pointer-events: none; }
 .geo-controls:not(:empty) { padding: .4em; border: 1px solid var(--border-default); }
 .geo-panel-heading { margin-block-end: .25em; align-items: center; }

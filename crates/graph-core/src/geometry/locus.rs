@@ -3,6 +3,7 @@
 //! from the construction; other dependencies still use full scene evaluation
 //! at every animation parameter.
 use super::*;
+mod parabola;
 use std::f64::consts::TAU;
 
 #[derive(Clone, Copy)]
@@ -41,15 +42,18 @@ impl Affine {
 }
 pub(super) fn analytic(
     fig: &Figure,
+    frame: &Scene,
     driver: usize,
     trace: usize,
     start: f64,
     end: f64,
 ) -> G<Option<Shape>> {
+    if let Some(curve) = parabola::recognize(fig, frame, driver, trace, start, end) {
+        return Ok(Some(curve));
+    }
     if fig.dependent_locks {
         return Ok(None);
     }
-    let frame = fig.resolve(Some((driver, start)), false)?;
     let mut fixed = Vec::new();
     let mut points: Vec<Option<Affine>> = Vec::new();
     for (i, o) in fig.req.objects.iter().enumerate().take(trace + 1) {

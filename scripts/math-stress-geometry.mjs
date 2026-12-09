@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { chromium } from "playwright-core";
 import { languageMenu } from "../Documentation/manual-source/examples.mjs";
+import { findLocalBrowser } from "./browser-boot.mjs";
 import { statsDriver } from "./stats-workbench-qa.mjs";
 
 const draw = new Set(["point", "attached", "segment", "line", "ray", "vector", "circle", "arc",
@@ -57,14 +59,14 @@ export function geometryDriver(page, mini = false) {
     await action("apply").waitFor({state:"detached"});
     await paint(page);
   }
-  async function object(obj) {
+  async function object(obj, drawable = true) {
     const group = draw.has(obj.kind) ? "draw" : transform.has(obj.kind) ? "transform" : "construct";
     await form(group, obj.kind, obj);
-    for (const scope of scopes) await mark(scope, obj.id).waitFor({ state:"attached" });
+    if (drawable) for (const scope of scopes) await mark(scope, obj.id).waitFor({state:"attached"});
   }
-  async function create(req) {
+  async function create(req, undefinedObjects = []) {
     await tool("figure", "new");
-    for (const obj of req.objects) await object(obj);
+    for (const obj of req.objects) await object(obj, !undefinedObjects.includes(obj.id));
     for (const lock of req.constraints || [])
       await form("measure", "lock" + titleCase(lock.kind), lock);
     for (const [i, measurement] of (req.measures || []).entries()) {
@@ -126,6 +128,20 @@ export function geometryDriver(page, mini = false) {
       if (shape.tagName === "circle") return {"curve.kind":"circle", "curve.points.0":xy("cx","cy"),
         "curve.radius":Number(shape.getAttribute("r"))/Number(scale)};
       if (shape.tagName === "line") return {"curve.kind":"segment", "curve.points":[xy("x1","y1"),xy("x2","y2")]};
+      if (shape.tagName === "path") {
+        const command = shape.getAttribute("d");
+        if (!/^M[^MQ]+Q[^MQ]+$/i.test(command)) throw Error("Expected a quadratic SVG locus");
+        const numbers = command.match(/[-+]?(?:\d*\.\d+|\d+)(?:e[-+]?\d+)?/gi).map(Number);
+        if (numbers.length !== 6) throw Error("Expected three quadratic Bézier points");
+        const world = (x,y) => [(x-320)/Number(scale)+Number(cx),(180-y)/Number(scale)+Number(cy)];
+        const control = [0,2,4].map(i => world(numbers[i],numbers[i+1]));
+        const total = shape.getTotalLength();
+        for (let i=0; i<=8; i++) {
+          const p = shape.getPointAtLength(total*i/8), [x,y] = world(p.x,p.y);
+          if (Math.abs(y - (1+x*x/4)) > .005) throw Error("Rendered path left the focus/directrix parabola");
+        }
+        return {"curve.kind":"quadratic","curve.points":control};
+      }
       throw Error("Unexpected locus element " + shape.tagName);
     });
     return { locus, rows:cells.map(row => row.map(numericReadout)), ...analytic };
@@ -141,6 +157,24 @@ function numericReadout([display, raw]) {
   assert(Number.isFinite(actual) && Math.abs(Number(digits) - actual) <= 5.1e-11*Math.abs(actual),
     `Formatted readout ${display} disagrees with its value ${raw}`);
   return actual;
+}
+
+async function renderedPoleBranches(scope) {
+  return scope.locator('[data-geo-object="F"]').evaluate(group => {
+    const {scale, cx, cy} = group.closest("svg").dataset;
+    let left = false, right = false, crossings = 0;
+    for (const polyline of group.querySelectorAll("polyline")) {
+      const branch = Array.from(polyline.points, p => [(p.x-320)/Number(scale)+Number(cx),
+        (180-p.y)/Number(scale)+Number(cy)]);
+      if (branch.length < 2) continue;
+      const xs = branch.map(p => p[0]);
+      left ||= Math.max(...xs) < .001 && Math.min(...xs) < -.5 && branch.every(p => p[1] < 0);
+      right ||= Math.min(...xs) > .001 && Math.max(...xs) > .5 && branch.every(p => p[1] > 0);
+      for (let i=1; i<xs.length; i++)
+        if (Math.min(xs[i-1],xs[i]) <= .001 && Math.max(xs[i-1],xs[i]) >= .001) crossings++;
+    }
+    return [left,right,crossings];
+  });
 }
 
 async function observeFigure(ui, driver, test) {
@@ -160,7 +194,10 @@ async function observeFigure(ui, driver, test) {
     expected[pane] = Object.fromEntries(Object.entries(test.checks).map(([path, wanted]) =>
       projection(path, wanted)));
   await ui.observe(test.id, test.equation, expected, async () => {
-    await driver.create(test.req);
+    const absent = Object.entries(test.checks)
+      .filter(([path,value]) => path.startsWith("objects.") && value === "undefined")
+      .map(([path]) => test.req.objects[Number(path.split(".")[1])].id);
+    await driver.create(test.req, absent);
     const pinned = test.req.drag && await driver.drag(test.req.drag);
     if (test.req.animation) await driver.form("animate", "record", test.req.animation);
     const observed = {};
@@ -178,8 +215,18 @@ async function observeFigure(ui, driver, test) {
       } else {
         const actual = await driver.values(scope);
         assert.equal(actual.length, test.req.measures.length);
-        observed[pane] = Object.fromEntries(Object.keys(test.checks).map(path =>
-          projection(path, path === "values" ? actual : actual[Number(path.split(".")[1])], pinned)));
+        observed[pane] = {};
+        for (const path of Object.keys(test.checks)) {
+          const [,index] = path.split(".");
+          if (path === "$poleBranches") observed[pane][path] = await renderedPoleBranches(scope);
+          else if (path.startsWith("objects.")) {
+            const mark = driver.mark(scope, test.req.objects[Number(index)].id);
+            observed[pane][path] = await mark.count() ? await mark.getAttribute("data-kind") : "undefined";
+          } else {
+            const [label,value] = projection(path, path === "values" ? actual : actual[Number(index)], pinned);
+            observed[pane][label] = value;
+          }
+        }
       }
     }
     return observed;
@@ -332,6 +379,37 @@ async function checkGeometryLocales(ui) {
   }
 }
 
+async function checkScrollbarDrag(ui, test) {
+  await ui.observe("geo-drag-scrollbar", "125% display scale, locked right angle with wrapping measurements",
+    {canvasOriginShift:0, viewportWidthChange:0, readoutsWrapped:true, rightAngle:90}, async () => {
+      // Windows' ordinary scrollbar occupies space. Playwright's default
+      // --hide-scrollbars conceals this transition on normal headless launches.
+      const browser = await chromium.launch({executablePath:process.env.PCT_CHROMIUM || findLocalBrowser(),
+        ignoreDefaultArgs:["--hide-scrollbars"], args:["--disable-features=OverlayScrollbar"]});
+      try {
+        const page = await browser.newPage({viewport:{width:1320,height:820}, deviceScaleFactor:1.25});
+        page.setDefaultTimeout(3500);
+        await page.goto(new URL("/?view=scientific&lang=en",ui.page.url()).href);
+        await page.waitForSelector('html[data-engine-ready="true"]');
+        const g = geometryDriver(page);
+        await g.open();
+        await g.create(test.req);
+        await g.mark(g.pane, test.req.drag.id).scrollIntoViewIfNeeded();
+        const layout = () => g.pane.evaluate(scope => {
+          const svg = scope.querySelector("svg.geo-canvas"), m = svg.getScreenCTM();
+          return {origin:[m.e,m.f], width:svg.getBoundingClientRect().width,
+            readings:scope.querySelector(".geo-readings").getBoundingClientRect().height};
+        });
+        const before = await layout();
+        await g.drag(test.req.drag);
+        const after = await layout(), values = await g.values(g.pane);
+        return {canvasOriginShift:Math.hypot(after.origin[0]-before.origin[0],after.origin[1]-before.origin[1]),
+          viewportWidthChange:after.width-before.width,readoutsWrapped:after.readings>before.readings,
+          rightAngle:values[4]};
+      } finally { await browser.close(); }
+    }, {absolute:2e-7});
+}
+
 export async function geometryCases(ui, cases) {
   const geometries = cases.filter(c => c.op.startsWith("geometry."));
   if (!geometries.length) return;
@@ -345,4 +423,6 @@ export async function geometryCases(ui, cases) {
   const motion = geometries.find(test => test.id === "geo-locus-segment");
   if (motion) await checkExports(ui, g, motion);
   if (geometries.some(c => c.id === "geo-primitives")) await checkGeometryLocales(ui);
+  const drag = geometries.find(c => c.id === "geo-locked-angle-B");
+  if (drag) await checkScrollbarDrag(ui, drag);
 }

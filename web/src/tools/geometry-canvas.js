@@ -69,6 +69,9 @@ export function paintGeometry(svg, scene, figure, camera, selection, cursor, rec
     if (object.kind === "circle") return geoSvg("circle", { cx: a[0], cy: a[1], r: object.radius * scale, class: "geo-stroke" });
     if (object.kind === "polygon") return geoSvg("polygon", { points: points.map(p => p.join(",")).join(" "), class: "geo-stroke" });
     if (!b) return null;
+    if (object.kind === "quadratic" && c) {
+      return geoSvg("path", { d: "M" + a.join(" ") + " Q" + b.join(" ") + " " + c.join(" "), class: "geo-stroke" });
+    }
     if (object.kind === "arc" && c) {
       const u = Math.atan2(a[1] - b[1], b[0] - a[0]);
       const v = Math.atan2(a[1] - c[1], c[0] - a[0]);
@@ -125,19 +128,33 @@ export function paintGeometry(svg, scene, figure, camera, selection, cursor, rec
     }
     shade.setAttribute("class", "geo-shade"); plane.append(shade);
   });
-  if (recording?.curve) {
-    const analytic = shape(recording.curve);
-    if (analytic) {
-      analytic.setAttribute("class", "geo-locus");
-      analytic.dataset.geoExactLocus = recording.curve.kind;
-      plane.append(analytic);
-    }
+  const analytic = recording?.curve && shape(recording.curve);
+  if (analytic) {
+    analytic.setAttribute("class", "geo-locus");
+    analytic.dataset.geoExactLocus = recording.curve.kind;
+    plane.append(analytic);
+  } else for (const points of recording?.paths || []) {
+    const curve = trace(points, "geo-locus");
+    curve.dataset.geoDenseLocus = "";
+    plane.append(curve);
+  }
+  // The table records discrete points. Draw these as dots on the continuous
+  // locus so a short table never draws a chord between distant positions.
+  const sampled = analytic || recording?.paths;
+  if (sampled) {
+    const marker = geoSvg("marker", { id: prefix + "sample", markerUnits: "userSpaceOnUse",
+      markerWidth: 5, markerHeight: 5, refX: 2.5, refY: 2.5 });
+    marker.append(geoSvg("circle", { cx: 2.5, cy: 2.5, r: 1.8, class: "geo-sample-dot" }));
+    defs.append(marker);
   }
   let run = [];
   for (const point of [...(recording?.locus || []), null]) {
     if (point) { run.push(point); continue; }
     if (run.length) {
-      const curve = trace(run, recording?.curve ? "geo-samples" : "geo-locus");
+      const curve = trace(run, sampled ? "geo-samples" : "geo-locus");
+      if (sampled) {
+        for (const position of ["start", "mid", "end"]) curve.setAttribute("marker-" + position, "url(#" + prefix + "sample)");
+      }
       curve.dataset.geoLocus = "";
       plane.append(curve); run = [];
     }

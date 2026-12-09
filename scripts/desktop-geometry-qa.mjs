@@ -42,6 +42,11 @@ try {
   if (mini) await verifyInstrumentRegistration(page, {fittedMini:true});
   await g.create(fixture.request);
   if (fixture.request.drag) await g.drag(fixture.request.drag);
+  if (scene === "geometry-lock") {
+    await g.object({ kind:"polygon", id:"ABC", refs:["A","B","C"] });
+  } else if (scene === "geometry-euler") {
+    await g.object({ kind:"line", id:"GH", refs:["G","H"] });
+  }
   if (fixture.request.animation) await g.form("animate", "record", fixture.request.animation);
   for (const scope of g.scopes) {
     if (fixture.request.animation) {

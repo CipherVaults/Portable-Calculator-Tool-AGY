@@ -979,6 +979,9 @@ def projection(case, path, response):
             raise ValueError("expected rejected request")
         return response["error"]["code"]
     r = response["result"]
+    if case["op"] == "geometry.scene" and path == "$poleBranches":
+        from geometry_oracle import pole_branches
+        return pole_branches(r["objects"][0]["paths"])
     if case["op"].startswith("graph3d.") and path.startswith("$"):
         from graph3d_oracle import project_graph3d
         return project_graph3d(case, path, r)

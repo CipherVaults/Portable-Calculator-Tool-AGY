@@ -185,6 +185,8 @@ pub struct Scene {
 pub struct Table {
     #[serde(skip_serializing_if = "Option::is_none")]
     curve: Option<Shape>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    paths: Vec<Vec<P>>,
     locus: Vec<Option<P>>,
     rows: Vec<Vec<Option<f64>>>,
 }
@@ -287,6 +289,9 @@ impl<'a> Figure<'a> {
         Ok(shapes)
     }
     fn resolve(&self, driver: Option<(usize, f64)>, draw: bool) -> G<Scene> {
+        self.evaluate(driver, draw, true)
+    }
+    fn evaluate(&self, driver: Option<(usize, f64)>, draw: bool, read_values: bool) -> G<Scene> {
         let mut projected;
         let (positions, residual) = if self.dependent_locks {
             projected = self.positions.clone();
@@ -297,7 +302,11 @@ impl<'a> Figure<'a> {
         };
         let shapes = self.shapes_at(positions, driver, draw, self.req.objects.len())?;
         let mut values = Vec::with_capacity(self.req.measures.len());
-        for m in &self.req.measures {
+        for m in self.req.measures.iter().take(if read_values {
+            self.req.measures.len()
+        } else {
+            0
+        }) {
             let refs = self.refs(&m.refs, &shapes)?;
             if matches!(m.kind.as_str(), "intersectionArea" | "congruent") {
                 if let [a, b] = refs.as_slice() {
@@ -355,15 +364,51 @@ pub fn animate(req: Request) -> G<Table> {
     if !valid([start, end]) {
         return Err(invalid("animation", "Use finite parameter bounds."));
     }
+    let initial = fig.resolve(Some((driver, start)), false)?;
+    let curve = locus::analytic(&fig, &initial, driver, trace, start, end)?;
+    let driver_path = fig
+        .ids
+        .get(req.objects[driver].refs.first().ok_or_else(wrong)?)
+        .ok_or_else(wrong)?;
+    let path_function = initial.objects[*driver_path].curve.clone();
+    // Merge the table and display parameter grids. Solving once per distinct
+    // parameter in motion order preserves the branch of a constrained trace.
+    // Expensive displayed measurements are only evaluated on table rows.
+    let divisions = a.steps - 1;
+    let mut samples: Vec<(f64, bool, bool)> = (0..=divisions)
+        .map(|i| (i as f64 / divisions as f64, true, false))
+        .collect();
+    if curve.is_none() || fig.dependent_locks {
+        let intervals = if fig.dependent_locks { 96 } else { 192 };
+        let display = divisions.max(intervals);
+        let draw_path = curve.is_none();
+        samples.extend((0..=display).map(|i| (i as f64 / display as f64, false, draw_path)));
+    }
+    samples.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut locus = Vec::with_capacity(a.steps);
     let mut rows = Vec::with_capacity(a.steps);
-    for i in 0..a.steps {
-        let t = if i + 1 == a.steps {
+    let mut paths = Vec::new();
+    let mut run = Vec::new();
+    let mut previous = None;
+    let mut first = Some(initial);
+    let mut iter = samples.into_iter().peekable();
+    while let Some((fraction, mut table, mut display)) = iter.next() {
+        if iter.peek().is_some_and(|next| next.0 == fraction) {
+            if let Some((_, row, path)) = iter.next() {
+                table |= row;
+                display |= path;
+            }
+        }
+        let t = if fraction == 1. {
             end
         } else {
-            start + (end - start) * (i as f64 / (a.steps - 1) as f64)
+            start + (end - start) * fraction
         };
-        let frame = fig.resolve(Some((driver, t)), false)?;
+        let frame = if let Some(frame) = first.take() {
+            frame
+        } else {
+            fig.evaluate(Some((driver, t)), false, table)?
+        };
         if fig.dependent_locks {
             for (index, obj) in req.objects.iter().enumerate() {
                 if obj.kind == "point" {
@@ -371,16 +416,39 @@ pub fn animate(req: Request) -> G<Table> {
                 }
             }
         }
-        let s = &frame.objects[trace];
-        locus.push(if s.kind == "undefined" {
+        let shape = &frame.objects[trace];
+        let point = if shape.kind == "undefined" {
             None
         } else {
-            Some(s.location()?)
-        });
-        let mut row = vec![Some(t)];
-        row.extend(frame.values);
-        rows.push(row);
+            Some(shape.location()?)
+        };
+        if display {
+            let discontinuity = path_function
+                .as_ref()
+                .zip(previous)
+                .is_some_and(|(c, prior)| c.break_between(prior, t));
+            if (point.is_none() || discontinuity) && !run.is_empty() {
+                paths.push(std::mem::take(&mut run));
+            }
+            if let Some(p) = point {
+                run.push(p);
+            }
+            previous = Some(t);
+        }
+        if table {
+            locus.push(point);
+            let mut row = vec![Some(t)];
+            row.extend(frame.values);
+            rows.push(row);
+        }
     }
-    let curve = locus::analytic(&fig, driver, trace, start, end)?;
-    Ok(Table { curve, locus, rows })
+    if !run.is_empty() {
+        paths.push(run);
+    }
+    Ok(Table {
+        curve,
+        paths,
+        locus,
+        rows,
+    })
 }

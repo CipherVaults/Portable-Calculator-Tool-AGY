@@ -68,6 +68,15 @@ def add_geometry(add):
           [point("P", 1.5, 2.25), object_("F", "function", expression="x^2", x=-4, y=4),
            object_("T", "tangent", "F", "P")], [measure("slope", "T")], [3])
 
+    scene("function-pole", "Separate the two branches of 1/(x−0.001) across its off-grid pole",
+          [object_("F", "function", expression="1/(x-0.001)", x=-6, y=6)], [],
+          {"$poleBranches": [True, True, 0]})
+    scene("function-cusp", "sqrt(x²) has no tangent at zero and has slope −1 at x=−1",
+          [object_("F", "function", expression="sqrt(x^2)", x=-2, y=2),
+           point("O", 0, 0), point("P", -1, 1), object_("T0", "tangent", "F", "O"),
+           object_("T1", "tangent", "F", "P")], [measure("slope", "T1")],
+          {"objects.3.kind": "undefined", "objects.4.kind": "line", "values.0": -1})
+
     poly = vertices + [object_("S", "polygon", "A", "B", "C"), object_("AB", "line", "A", "B"),
                        object_("V", "vector", "A", "C")]
     transforms = [object_("Rf", "reflect", "S", "AB"), object_("Cs", "central", "S", "C"),
@@ -138,23 +147,49 @@ def add_geometry(add):
                 object_("AB", "segment", "A", "B"), object_("P", "attached", "AB", value=.25),
                 object_("L", "perpendicular", "AB", "P"), object_("K", "perpendicularBisector", "F", "P"),
                 object_("D", "intersection", "L", "K")]
+    locked_parabola = [point("A", -3, 0), point("B", 3, 0), point("F", 0, 2), point("D", -2, 2),
+                       object_("AB", "segment", "A", "B"), object_("E", "attached", "AB", value=1/6)]
+    anchors = [measure(axis, vertex["id"], value=vertex[axis]) for vertex in locked_parabola[:3]
+               for axis in ("x", "y")]
+    relations = [measure("perpendicular", "A", "B", "D", "E"), measure("congruent", "D", "E", "D", "F")]
     for name, objects, trace, param in [
         ("circle", circle_motion, "M", lambda t: [1+1.5*cos(2*pi*t), -1+1.5*sin(2*pi*t)]),
         ("parabola", parabola, "D", lambda t: [-3+6*t, 1+(-3+6*t)**2/4]),
+        ("parabola-locked", locked_parabola, "D", lambda t: [-3+6*t, 1+(-3+6*t)**2/4]),
         ("segment", [point("A", -2, -1), point("B", 4, 3), object_("S", "segment", "A", "B"),
                      object_("P", "attached", "S", value=.25)], "P", lambda t: [-2+6*t, -1+4*t]),
     ]:
-        steps = 9
-        motion = dict(driver="P", trace=trace, steps=steps)
+        steps = 2 if name == "parabola-locked" else 9
+        motion = dict(driver="E" if name == "parabola-locked" else "P", trace=trace, steps=steps)
         coords = [param(i/(steps-1)) for i in range(steps)]
         request = dict(objects=objects, measures=[measure("x", trace), measure("y", trace)], animation=motion)
+        if name == "parabola-locked":
+            request["constraints"] = anchors + relations
         checks = {"locus": coords, "rows": [[i/(steps-1), *xy] for i, xy in enumerate(coords)]}
         if name == "circle":
             checks.update({"curve.kind": "circle", "curve.radius": 1.5, "curve.points.0": [1, -1]})
         elif name == "segment":
             checks.update({"curve.kind": "segment", "curve.points": [coords[0], coords[-1]]})
+        elif name.startswith("parabola"):
+            # For the quadratic Bézier, B(1/2)=(0,1) forces the
+            # control point to be (0,-1.25) between these endpoints.
+            checks.update({"curve.kind": "quadratic", "curve.points": [[-3,3.25],[0,-1.25],[3,3.25]]})
         add("geo-locus-" + name, "Every locus point and recorded coordinate on a " + name + " path",
             "geometry.animate", request, checks, absolute="2e-8", rel="1e-10")
+
+
+def pole_branches(paths):
+    pole = .001
+    left = right = False
+    crossings = 0
+    for branch in paths:
+        if len(branch) < 2:
+            continue
+        xs = [p[0] for p in branch]
+        left |= max(xs) < pole and min(xs) < -.5 and all(p[1] < 0 for p in branch)
+        right |= min(xs) > pole and max(xs) > .5 and all(p[1] > 0 for p in branch)
+        crossings += sum(min(a, b) <= pole <= max(a, b) for a, b in zip(xs, xs[1:]))
+    return [left, right, crossings]
 
 
 if __name__ == "__main__":

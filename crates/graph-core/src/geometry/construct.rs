@@ -19,6 +19,12 @@ impl Curve {
             add(scale(self.ex, x), scale(self.ey, self.program.eval(x))),
         )
     }
+    pub(super) fn break_between(&self, t: f64, next: f64) -> bool {
+        let span = self.domain[1] - self.domain[0];
+        let a = self.domain[0] + span * t;
+        let b = self.domain[0] + span * next;
+        crate::sampler::has_section_break(&self.program, a.min(b), a.max(b), span)
+    }
     fn paths(&self) -> Vec<Vec<P>> {
         let mut paths = Vec::new();
         let mut path = Vec::new();
@@ -26,15 +32,18 @@ impl Curve {
         for i in 0..=192 {
             let x = self.domain[0] + step * i as f64;
             let p = self.at(x);
-            if let Some(&last) = path.last() {
-                let middle = self.at(x - step * 0.5);
-                // Break at a pole or a finite sign jump. Smooth extrema remain joined.
-                let chord = norm(sub(p, last));
-                if !valid(middle)
-                    || norm(sub(middle, scale(add(p, last), 0.5))) > 0.55 * chord + step
-                {
-                    paths.push(std::mem::take(&mut path));
-                }
+            // Test in the graph's own parameter space before applying any
+            // similarity transform. Reuse the graph sampler's bounded pole
+            // and jump classification for the interval between adjacent samples.
+            if !path.is_empty()
+                && crate::sampler::has_section_break(
+                    &self.program,
+                    self.domain[0] + step * (i - 1) as f64,
+                    x,
+                    self.domain[1] - self.domain[0],
+                )
+            {
+                paths.push(std::mem::take(&mut path));
             }
             if valid(p) {
                 path.push(p);
