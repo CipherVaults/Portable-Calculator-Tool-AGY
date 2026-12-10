@@ -1,6 +1,24 @@
 # Continuation State — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-10
+
+## v3.0.0 Geometry + GPT-6 Pro Audit P1/P2 + AGY-100 PRO QoL handoff · 10 December 2026
+
+Verified product tip on `dev`: `c5953b3ab7f022dffc743b03a9f4046530478a71` (commits `4a83282`, `a298587`, `2acf488`, `c5953b3` on top of Geometry baseline `fd65ff7`), plus cherry-picked `origin/main` visual `README.md` + 17 `docs/screenshots/*.png` (`30b9457`) and AI PBS v1.1 records. See [E-13](EXECUTION_AND_CODING_LEDGER.md#e-13--v300-geometry-gpt-6-pro-audit-p1p2-hardening--agy-100-pro-qol) for the full verification matrix, artifact hashes, and fixed finding IDs.
+
+- **Local QA evidence:** Preserved outside the repo under `F:\AGY Working Scratch\qa_v3_phase3\` (`math-stress-final/MATH_ACCURACY_REPORT.{md,json}`, `desktop-standard/` 15 PNGs, `desktop-geometry/` 5 PNGs + `geometry-native.json`, `desktop-workflows/` 20 PNGs).
+- **Reproducing the full suite on Windows:**
+  1. `npm ci --ignore-scripts --prefix scripts`
+  2. `node scripts/build-wasm.mjs --check-twice`, `node scripts/build-manual.mjs --check`, `node scripts/build-web.mjs`
+  3. Static & hygiene: `check-web.mjs`, `check-i18n.mjs`, `check-unicode.mjs`, `check-unsafe.mjs`, `check-versions.mjs`
+  4. Rust & parity: `cargo fmt --all -- --check`, native + `wasm32-unknown-unknown` `cargo clippy --locked -- -D warnings`, `cargo test --workspace --locked`, `cargo run --release -p date-core --example gen_golden --locked -- --check`, `node scripts/check-wasm.mjs`
+  5. Oracles & safety: `python scripts/check-calc-oracle.py`, `node scripts/check-prog-units-oracle.mjs`, `node scripts/check-graph-oracle.mjs`, `node scripts/check-scientific-oracle.mjs`, `node scripts/safety-eval.mjs --ci`
+  6. Browser & math stress (with `PYTHONPATH` containing `mpmath 1.3.0`, `numpy`, `scipy`): `browser-boot.mjs`, `settings-qa.mjs`, `date-results-qa.mjs`, `units-locale-qa.mjs`, `manual-qa.mjs`, `node scripts/math-stress-qa.mjs`
+  7. Native Windows release `.exe`: `cargo build --release --locked -p portable-calculator-tool`, then sequential `scripts/desktop-visual-qa.ps1 -SkipBuild`, `scripts/desktop-visual-qa.ps1 -SkipBuild -Geometry`, and `node scripts/desktop-workflows-qa.mjs` into separate output folders.
+- **Remaining WP4–WP11 backlog & next steps:**
+  - **Notion Hub sync:** Coordinator to sync this verified `dev` state and CI receipt to Ahmed's Notion Hub.
+  - **WP4–WP9:** Remaining non-P1/P2 extended numerical diagnostics (WP4), extra catalog/CAS commands (WP5), Dyna/conic edge workflows (WP6), cross-app data/simulation columns (WP7), post-v3.0.0 Geometry polish (WP8), and nonvisual graph narration / unified command layer (WP9).
+  - **WP10–WP11:** Android host packaging & real-device qualification (WP10), `v3.0.0` README screenshot refresh, manual closure, owner visual review, and explicit owner authorization before promoting `dev` → `main` or cutting a `v3.0.0` release tag (WP11).
 
 ## v2.3.0 Statistics and Data Lab handoff · 3 December 2026
 
