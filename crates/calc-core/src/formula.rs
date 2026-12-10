@@ -100,6 +100,7 @@ struct Parser<'a> {
     pos: usize,
     nodes: usize,
     implicit: bool,
+    bound_names: &'a [&'a str],
 }
 
 impl Parser<'_> {
@@ -167,7 +168,12 @@ impl Parser<'_> {
                 {
                     self.pos += 1;
                 }
-                if matches!(self.src.get(self.pos), Some(b'e' | b'E')) {
+                let exp_start = self.pos + 1;
+                let digits_start =
+                    exp_start + usize::from(matches!(self.src.get(exp_start), Some(b'+' | b'-')));
+                if matches!(self.src.get(self.pos), Some(b'e' | b'E'))
+                    && self.src.get(digits_start).is_some_and(u8::is_ascii_digit)
+                {
                     self.pos += 1;
                     if matches!(self.src.get(self.pos), Some(b'+' | b'-')) {
                         self.pos += 1;
@@ -180,9 +186,11 @@ impl Parser<'_> {
                     &self.src[start..self.pos],
                 ))?)
             }
-            Some(b'A'..=b'Z' | b'a'..=b'z' | b'$') => {
+            Some(b'A'..=b'Z' | b'a'..=b'z' | b'$' | b'_') => {
                 let name = self.identifier()?;
-                if !(self.implicit && matches!(name.as_str(), "I" | "PI" | "E" | "ANS"))
+                let variable = self.bound_names.contains(&name.as_str());
+                if !(self.implicit
+                    && (variable || matches!(name.as_str(), "I" | "PI" | "E" | "ANS")))
                     && self.take(b'(')
                 {
                     let mut args = Vec::new();
@@ -207,7 +215,7 @@ impl Parser<'_> {
             _ => return Err(invalid("Missing formula operand.")),
         };
         while let Some(op) = self.peek() {
-            let implied = self.implicit && matches!(op, b'(' | b'A'..=b'Z' | b'a'..=b'z');
+            let implied = self.implicit && matches!(op, b'(' | b'A'..=b'Z' | b'a'..=b'z' | b'_');
             let op = if implied { b'*' } else { op };
             let precedence = if implied {
                 6
@@ -251,6 +259,10 @@ pub(crate) fn parse(source: &str) -> Result<Expr> {
 }
 
 pub(crate) fn parse_mode(source: &str, implicit: bool) -> Result<Expr> {
+    parse_bound(source, implicit, &[])
+}
+
+pub(crate) fn parse_bound(source: &str, implicit: bool, bound_names: &[&str]) -> Result<Expr> {
     if source.len() > 1024 {
         return Err(invalid("Formula exceeds 1024 bytes."));
     }
@@ -259,6 +271,7 @@ pub(crate) fn parse_mode(source: &str, implicit: bool) -> Result<Expr> {
         pos: 0,
         nodes: 0,
         implicit,
+        bound_names,
     };
     let ast = parser.expr(0, 0)?;
     if parser.peek().is_some() {

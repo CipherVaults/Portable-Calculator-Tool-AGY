@@ -1,6 +1,6 @@
-//! 34-digit IEEE-754 decimal128-class arithmetic (`Dec`).
+//! 34-significant-digit decimal arithmetic (`Dec`).
 //!
-//! - Exact 34 significant decimal digits with half-even rounding.
+//! - 34 significant decimal digits with half-even rounding.
 //! - Scientific exponent range `-9999..=9999`.
 //! - Explicit [`NumError`] on overflow, underflow, divide-by-zero, domain, or parse errors.
 //! - Zero `unsafe`, zero panicking calls, zero floating-point instructions.
@@ -412,6 +412,22 @@ impl Dec {
         from_u256_round(neg, prod, exp)
     }
 
+    /// Accumulate products at 63 working digits and round to Decimal34 on return.
+    pub fn dot_product(a: &[Self], b: &[Self]) -> Result<Self, NumError> {
+        use crate::work::WorkDec;
+        if a.len() != b.len() {
+            return Err(NumError::Domain(
+                "Dot product dimensions must match.".to_owned(),
+            ));
+        }
+        a.iter()
+            .zip(b)
+            .try_fold(WorkDec::ZERO, |sum, (&x, &y)| {
+                sum.add(WorkDec::from_dec(x).mul(WorkDec::from_dec(y))?)
+            })?
+            .to_dec()
+    }
+
     /// Compute a*b-c*d without rounding nearly equal products before cancellation.
     /// The full 68-digit products fit in U256. When exponents are very different
     /// use the guarded working format to align the terms.
@@ -573,10 +589,29 @@ impl Dec {
 
     /// Round to nearest integer using half-even (banker's) rounding.
     pub fn round(self) -> Result<Self, NumError> {
-        if self.is_zero() || self.exp >= 0 {
+        self.round_places(0)
+    }
+
+    /// Round half-even to a specified number of digits after the decimal point.
+    pub fn round_places(self, places: u32) -> Result<Self, NumError> {
+        let drop = self.exp.saturating_neg().max(0) as u32;
+        self.round_coefficient(drop.saturating_sub(places))
+    }
+
+    /// Round half-even to a positive number of significant digits.
+    pub fn round_significant(self, digits: u32) -> Result<Self, NumError> {
+        if digits == 0 {
+            return Err(NumError::Domain(
+                "Use at least one significant digit.".into(),
+            ));
+        }
+        self.round_coefficient(digits_u128(self.coeff).saturating_sub(digits))
+    }
+
+    fn round_coefficient(self, drop: u32) -> Result<Self, NumError> {
+        if self.is_zero() || drop == 0 {
             return Ok(self);
         }
-        let drop = (-self.exp) as u32;
         let d = digits_u128(self.coeff);
         if drop > d {
             return Ok(Dec::ZERO);
@@ -591,7 +626,7 @@ impl Dec {
             Ordering::Less => false,
         };
         let rounded = if inc { q + 1 } else { q };
-        canonicalize_u128(self.neg, rounded, 0)
+        canonicalize_u128(self.neg, rounded, self.exp + drop as i32)
     }
 
     /// Exact IEEE-754 half-even 34-digit square root.
@@ -1046,7 +1081,7 @@ fn exact_abs_rem(ca: u128, ea: i32, cb: u128, eb: i32) -> Result<Dec, NumError> 
     if ea >= eb {
         // a = ca * 10^k * 10^eb, b = cb * 10^eb => rem = ((ca * 10^k) mod cb) * 10^eb
         let k = (ea - eb) as u32;
-        let p10 = pow_mod_u128(10, k, cb);
+        let p10 = pow_mod_u128(10, k.into(), cb)?;
         let r = mul_mod_u128(ca % cb, p10, cb);
         canonicalize_u128(false, r, eb)
     } else {

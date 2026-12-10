@@ -7,9 +7,12 @@
 #![forbid(unsafe_code)]
 
 pub mod algebra;
+pub use calc_num::assurance;
+pub mod database;
 pub mod format;
 mod formula;
 mod fraction;
+pub mod matrix_bank;
 pub mod memory;
 pub mod prog;
 pub mod recurrence;

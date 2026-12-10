@@ -1,6 +1,7 @@
 //! Sparse, transactional worksheet recalculation with stable row-major results.
 #![forbid(unsafe_code)]
 
+use crate::assurance::Assurance;
 use crate::formula::{self, invalid, Context, Expr, Result};
 use calc_num::{AngleUnit, Dec};
 use core::cell::Cell as StdCell;
@@ -69,6 +70,22 @@ struct Fill {
     top_left: String,
     bottom_right: String,
 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SortSpec {
+    // A1 notation, e.g. "A2:C9". The key column is an absolute letter inside the range.
+    #[serde(default)]
+    pub range: String,
+    #[serde(default)]
+    pub column: String,
+    #[serde(default = "ascending")]
+    pub ascending: bool,
+}
+
+fn ascending() -> bool {
+    true
+}
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Request {
@@ -80,9 +97,13 @@ pub struct Request {
     fill: Option<Fill>,
     #[serde(default)]
     angle_unit: AngleUnit,
+    #[serde(default)]
+    pub bindings: BTreeMap<String, Dec>,
+    #[serde(default)]
+    pub sort: Option<SortSpec>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(untagged)]
 pub enum Value {
     Number(Dec),
@@ -103,6 +124,8 @@ pub struct Output {
     changed: Vec<String>,
     cells: Vec<OutputCell>,
     cycles: Vec<String>,
+    #[serde(flatten)]
+    pub assurance: Assurance,
 }
 
 #[derive(Default)]
@@ -115,16 +138,20 @@ struct Formula {
 type Grid = BTreeMap<Address, String>;
 type Results = BTreeMap<Address, OutputCell>;
 
-struct ConstContext {
+struct ConstContext<'a> {
     angle: AngleUnit,
+    bindings: &'a BTreeMap<String, Dec>,
 }
 
-impl Context for ConstContext {
+impl Context for ConstContext<'_> {
     fn angle(&self) -> AngleUnit {
         self.angle
     }
-    fn name(&self, _: &str) -> Result<Dec> {
-        Err(invalid("Not a bare constant expression."))
+    fn name(&self, name: &str) -> Result<Dec> {
+        self.bindings
+            .get(name)
+            .copied()
+            .ok_or_else(|| invalid("Not a bare constant expression."))
     }
     fn call(&self, _: &str, _: &[Expr]) -> Result<Dec> {
         Err(invalid("Not a bare constant function."))
@@ -133,6 +160,7 @@ impl Context for ConstContext {
 
 struct Cells<'a> {
     results: &'a Results,
+    bindings: &'a BTreeMap<String, Dec>,
     angle: AngleUnit,
     budget: &'a StdCell<usize>,
 }
@@ -164,6 +192,9 @@ impl Context for Cells<'_> {
         self.angle
     }
     fn name(&self, name: &str) -> Result<Dec> {
+        if let Some(&n) = self.bindings.get(name) {
+            return Ok(n);
+        }
         match self.value(Address::parse(name)?)? {
             None => Ok(Dec::ZERO),
             Some(Value::Number(n)) => Ok(*n),
@@ -247,7 +278,11 @@ impl Context for Cells<'_> {
     }
 }
 
-fn inspect(source: &str, remaining: &mut usize) -> Result<Formula> {
+fn inspect(
+    source: &str,
+    remaining: &mut usize,
+    bindings: &BTreeMap<String, Dec>,
+) -> Result<Formula> {
     let Some(raw) = source.strip_prefix('=') else {
         return Ok(Formula::default());
     };
@@ -269,7 +304,9 @@ fn inspect(source: &str, remaining: &mut usize) -> Result<Formula> {
     let mut bad = false;
     expression.visit(&mut |e| {
         match e {
-            Expr::Name(n) if !matches!(n.as_str(), "TRUE" | "FALSE" | "PI") => {
+            Expr::Name(n)
+                if !matches!(n.as_str(), "TRUE" | "FALSE" | "PI") && !bindings.contains_key(n) =>
+            {
                 match Address::parse(n) {
                     Ok(adr) => charge(adr)?,
                     Err(_) => bad = true,
@@ -315,7 +352,11 @@ fn reaches_self(start: Address, formulas: &BTreeMap<Address, Formula>) -> bool {
 /// Evaluate a non-formula entry: explicit `'` / `"` text markers, booleans, plain decimals,
 /// or bare constant expressions committed as frozen numbers (e.g. `10+10` -> `20`,
 /// `sin(30)` in `DEG` -> `0.5`).
-fn commit_entry(source: &str, angle: AngleUnit) -> (String, Value) {
+fn commit_entry(
+    source: &str,
+    angle: AngleUnit,
+    bindings: &BTreeMap<String, Dec>,
+) -> (String, Value) {
     if let Some(s) = source.strip_prefix('\'') {
         return (source.to_owned(), Value::Text(s.to_owned()));
     }
@@ -334,7 +375,7 @@ fn commit_entry(source: &str, angle: AngleUnit) -> (String, Value) {
         return (source.to_owned(), Value::Number(n));
     }
     if let Ok(expr) = formula::parse_mode(trimmed, true) {
-        if let Ok(n) = expr.evaluate(&ConstContext { angle }) {
+        if let Ok(n) = expr.evaluate(&ConstContext { angle, bindings }) {
             return (n.to_canonical_string(), Value::Number(n));
         }
     }
@@ -344,7 +385,7 @@ fn commit_entry(source: &str, angle: AngleUnit) -> (String, Value) {
 fn worksheet_value(expr: &Expr, cells: &Cells<'_>) -> Result<Value> {
     match expr {
         Expr::Name(s) if s == "TRUE" || s == "FALSE" => Ok(Value::Boolean(s == "TRUE")),
-        Expr::Name(s) if s != "PI" => Ok(cells
+        Expr::Name(s) if s != "PI" && !cells.bindings.contains_key(s) => Ok(cells
             .value(Address::parse(s)?)?
             .cloned()
             .unwrap_or(Value::Number(Dec::ZERO))),
@@ -427,6 +468,7 @@ fn evaluate_cell(
     out: &Results,
     angle: AngleUnit,
     budget: &StdCell<usize>,
+    bindings: &BTreeMap<String, Dec>,
 ) -> Result<OutputCell> {
     if info.invalid {
         return Ok(OutputCell {
@@ -443,6 +485,7 @@ fn evaluate_cell(
                 results: out,
                 angle,
                 budget,
+                bindings,
             },
         ) {
             Ok(v) => (Some(v), None),
@@ -465,7 +508,7 @@ fn evaluate_cell(
             error,
         })
     } else {
-        let (committed_source, value) = commit_entry(source, angle);
+        let (committed_source, value) = commit_entry(source, angle, bindings);
         Ok(OutputCell {
             address: adr.label(),
             source: committed_source,
@@ -475,11 +518,11 @@ fn evaluate_cell(
     }
 }
 
-fn calculate(grid: &Grid, angle: AngleUnit) -> Result<Results> {
+fn calculate(grid: &Grid, angle: AngleUnit, bindings: &BTreeMap<String, Dec>) -> Result<Results> {
     let mut remaining = MAX_EDGES;
     let formulas = grid
         .iter()
-        .map(|(adr, s)| Ok((*adr, inspect(s, &mut remaining)?)))
+        .map(|(adr, s)| Ok((*adr, inspect(s, &mut remaining, bindings)?)))
         .collect::<Result<BTreeMap<_, _>>>()?;
 
     let mut in_degree: BTreeMap<Address, usize> = BTreeMap::new();
@@ -516,7 +559,7 @@ fn calculate(grid: &Grid, angle: AngleUnit) -> Result<Results> {
             let Some(info) = formulas.get(&adr) else {
                 continue;
             };
-            let cell = evaluate_cell(adr, source, info, out, angle, &budget)?;
+            let cell = evaluate_cell(adr, source, info, out, angle, &budget, bindings)?;
             out.insert(adr, cell);
             if let Some(deps) = dependents.get(&adr) {
                 for &next in deps {
@@ -571,9 +614,75 @@ fn calculate(grid: &Grid, angle: AngleUnit) -> Result<Results> {
     Ok(out)
 }
 
+fn sort_grid(grid: &mut Grid, values: &Results, spec: &SortSpec) -> Result<()> {
+    let (first, last) = spec
+        .range
+        .split_once(':')
+        .ok_or_else(|| invalid("Use an A1:B2 sort range."))?;
+    let (first, last) = (Address::parse(first)?, Address::parse(last)?);
+    let (top, bottom) = (first.0.min(last.0), first.0.max(last.0));
+    let (left, right) = (first.1.min(last.1), first.1.max(last.1));
+    let [key] = spec.column.as_bytes() else {
+        return Err(invalid("Use a key column within the sort range."));
+    };
+    if !(b'A' + left..=b'A' + right).contains(&key.to_ascii_uppercase()) {
+        return Err(invalid("Use a key column within the sort range."));
+    }
+    let key_col = key.to_ascii_uppercase() - b'A';
+    // A horizontal selection moves individual cells. A rectangle moves whole row slices.
+    let horizontal = top == bottom;
+    let mut keys: Vec<Address> = if horizontal {
+        (left..=right).map(|c| Address(top, c)).collect()
+    } else {
+        (top..=bottom).map(|r| Address(r, key_col)).collect()
+    };
+    keys.sort_by(|a, b| {
+        let value = |addr: &Address| values.get(addr).and_then(|c| c.value.as_ref());
+        match (value(a), value(b)) {
+            (Some(x), Some(y)) if spec.ascending => x.cmp(y),
+            (Some(x), Some(y)) => y.cmp(x),
+            (Some(_), None) => core::cmp::Ordering::Less,
+            (None, Some(_)) => core::cmp::Ordering::Greater,
+            (None, None) => core::cmp::Ordering::Equal,
+        }
+    });
+    let mut moved = Grid::new();
+    for (offset, key_cell) in keys.into_iter().enumerate() {
+        let columns = if horizontal {
+            key_cell.1..=key_cell.1
+        } else {
+            left..=right
+        };
+        for column in columns {
+            let from = Address(key_cell.0, column);
+            let to = if horizontal {
+                Address(top, left + offset as u8)
+            } else {
+                Address(top + offset as u16, column)
+            };
+            if let Some(source) = grid.remove(&from) {
+                moved.insert(to, translate(&source, from, to)?);
+            }
+        }
+    }
+    grid.append(&mut moved);
+    Ok(())
+}
+
 pub fn recalculate(req: Request) -> Result<Output> {
     if req.version != 1 || req.cells.len() > MAX_CELLS || req.edits.len() > MAX_CELLS {
         return Err(invalid("Unsupported worksheet version or size."));
+    }
+    let mut bindings = BTreeMap::new();
+    for (name, value) in req.bindings {
+        if name.len() != 1
+            || !name.as_bytes()[0].is_ascii_alphabetic()
+            || bindings.insert(name.to_ascii_uppercase(), value).is_some()
+        {
+            return Err(invalid(
+                "Use distinct single-letter worksheet bindings A through Z.",
+            ));
+        }
     }
     let mut grid = Grid::new();
     for cell in req.cells {
@@ -585,10 +694,10 @@ pub fn recalculate(req: Request) -> Result<Output> {
             return Err(invalid("Duplicate or oversized worksheet cell."));
         }
     }
-    let before = if req.edits.is_empty() && req.fill.is_none() {
+    let mut before = if req.edits.is_empty() && req.fill.is_none() {
         None
     } else {
-        Some(calculate(&grid, req.angle_unit)?)
+        Some(calculate(&grid, req.angle_unit, &bindings)?)
     };
     let mut edits = BTreeSet::new();
     for edit in req.edits {
@@ -621,7 +730,12 @@ pub fn recalculate(req: Request) -> Result<Output> {
     if grid.len() > MAX_CELLS {
         return Err(invalid("Too many populated cells."));
     }
-    let result = calculate(&grid, req.angle_unit)?;
+    let mut result = calculate(&grid, req.angle_unit, &bindings)?;
+    if let Some(spec) = req.sort {
+        sort_grid(&mut grid, &result, &spec)?;
+        before.get_or_insert(result);
+        result = calculate(&grid, req.angle_unit, &bindings)?;
+    }
     let mut changed = BTreeSet::new();
     if let Some(old) = before {
         for key in old.keys().chain(result.keys()) {
@@ -640,6 +754,10 @@ pub fn recalculate(req: Request) -> Result<Output> {
         changed: changed.into_iter().map(Address::label).collect(),
         cells: result.into_values().collect(),
         cycles,
+        assurance: Assurance::decimal(
+            "worksheet_dependency_order",
+            "Bounded cell references and real decimal formulas.",
+        ),
     })
 }
 
@@ -655,6 +773,92 @@ mod tests {
         Cell {
             address: address.to_string(),
             source: source.to_string(),
+        }
+    }
+
+    fn request(cells: Vec<Cell>) -> Request {
+        Request {
+            version: 1,
+            revision: 1,
+            cells,
+            edits: vec![],
+            fill: None,
+            angle_unit: AngleUnit::Rad,
+            sort: None,
+            bindings: BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn alpha_bindings_resolve_in_references_and_expressions() {
+        let mut req = request(vec![
+            cell("A1", "=a"),
+            cell("A2", "=A+A1"),
+            cell("A3", "a+1"),
+            cell("A4", "=W"),
+        ]);
+        req.bindings.insert("a".into(), d("21"));
+        let out = recalculate(req).unwrap();
+        assert_eq!(out.cells[0].value, Some(Value::Number(d("21"))));
+        assert_eq!(out.cells[1].value, Some(Value::Number(d("42"))));
+        assert_eq!(out.cells[2].source, "22");
+        assert_eq!(out.cells[3].error, Some("invalid_formula"));
+        assert!(out.assurance.rigorous_bound.is_none());
+
+        for names in [vec!["A", "a"], vec!["A1"], vec!["ZZ"]] {
+            let mut req = request(vec![]);
+            req.bindings = names.into_iter().map(|s| (s.into(), Dec::ONE)).collect();
+            assert!(recalculate(req).is_err());
+        }
+    }
+
+    fn sort(range: &str, column: &str, ascending: bool) -> Option<SortSpec> {
+        Some(SortSpec {
+            range: range.into(),
+            column: column.into(),
+            ascending,
+        })
+    }
+
+    #[test]
+    fn sort_is_stable_moves_relative_formulas_and_recalculates_external_cells() {
+        let mut req = request(vec![
+            cell("A1", "10"),
+            cell("B1", "=A1+$D$1"),
+            cell("A2", "2"),
+            cell("B2", "7"),
+            cell("A3", "2"),
+            cell("B3", "8"),
+            cell("D1", "4"),
+            cell("D2", "=B1"),
+        ]);
+        req.sort = sort("A1:B4", "A", true);
+        let out = recalculate(req).unwrap();
+        let by: BTreeMap<_, _> = out.cells.iter().map(|c| (c.address.as_str(), c)).collect();
+        assert_eq!(by["B1"].source, "7");
+        assert_eq!(by["B2"].source, "8");
+        assert_eq!(by["B3"].source, "=A3+$D$1");
+        assert_eq!(by["B3"].value, Some(Value::Number(d("14"))));
+        assert_eq!(by["D2"].value, Some(Value::Number(d("7"))));
+        assert!(out.changed.contains(&"D2".to_string()));
+        assert!(!by.contains_key("A4"));
+    }
+
+    #[test]
+    fn sort_descending_horizontal_range_keeps_blanks_last_and_rejects_bad_keys() {
+        let mut req = request(vec![cell("B1", "-2"), cell("D1", "12"), cell("E1", "2")]);
+        req.sort = sort("B1:E1", "B", false);
+        let out = recalculate(req).unwrap();
+        let coords: Vec<_> = out
+            .cells
+            .iter()
+            .map(|c| (c.address.as_str(), c.source.as_str()))
+            .collect();
+        assert_eq!(coords, [("B1", "12"), ("C1", "2"), ("D1", "-2")]);
+        for (range, col) in [("A0:A2", "A"), ("A1", "A"), ("A1:B2", "C"), ("A1:B2", "xx")] {
+            let mut req = request(vec![]);
+            req.sort = sort(range, col, true);
+            assert!(recalculate(req).is_err());
         }
     }
 
@@ -684,6 +888,8 @@ mod tests {
             ],
             edits: vec![],
             fill: None,
+            sort: None,
+            bindings: BTreeMap::new(),
             angle_unit: AngleUnit::Deg,
         })
         .unwrap();
@@ -736,6 +942,8 @@ mod tests {
             cells,
             edits: vec![],
             fill: None,
+            sort: None,
+            bindings: BTreeMap::new(),
             angle_unit: AngleUnit::Deg,
         })
         .unwrap();
@@ -756,6 +964,8 @@ mod tests {
             cells: max_cells,
             edits: vec![],
             fill: None,
+            sort: None,
+            bindings: BTreeMap::new(),
             angle_unit: AngleUnit::Deg,
         })
         .is_ok());
@@ -772,6 +982,8 @@ mod tests {
             cells: over,
             edits: vec![],
             fill: None,
+            sort: None,
+            bindings: BTreeMap::new(),
             angle_unit: AngleUnit::Deg,
         })
         .is_err());
@@ -787,6 +999,8 @@ mod tests {
             ],
             edits: vec![],
             fill: None,
+            sort: None,
+            bindings: BTreeMap::new(),
             angle_unit: AngleUnit::Deg,
         })
         .unwrap();

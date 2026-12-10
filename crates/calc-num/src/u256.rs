@@ -268,9 +268,12 @@ pub(crate) fn mul_mod_u128(a: u128, b: u128, m: u128) -> u128 {
 }
 
 /// Exact `(base^exp) % m` for `m > 0` in `u128`.
-pub(crate) fn pow_mod_u128(mut base: u128, mut exp: u32, m: u128) -> u128 {
-    if m <= 1 {
-        return 0;
+pub fn pow_mod_u128(mut base: u128, mut exp: u128, m: u128) -> Result<u128, crate::NumError> {
+    if m == 0 {
+        return Err(crate::NumError::DivideByZero);
+    }
+    if m == 1 {
+        return Ok(0);
     }
     let mut acc = 1u128;
     base %= m;
@@ -283,7 +286,7 @@ pub(crate) fn pow_mod_u128(mut base: u128, mut exp: u32, m: u128) -> u128 {
             base = mul_mod_u128(base, base, m);
         }
     }
-    acc
+    Ok(acc)
 }
 
 pub(crate) const POW10_U64: [u64; 20] = [

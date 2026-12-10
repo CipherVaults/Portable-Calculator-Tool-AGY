@@ -1,7 +1,7 @@
 //! Structured expression entry and precision-aware representations of scalar results.
 use crate::formula::{self, invalid, Expr, Result};
 use crate::scientific::{scientific_eval, SciEvalResult};
-use calc_num::{AngleUnit, Dec};
+use calc_num::{AngleUnit, Dec, FormatOptions};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -15,6 +15,21 @@ pub enum Representation {
     Scientific,
     Engineering,
     Sexagesimal,
+}
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NormMode {
+    #[default]
+    Norm1,
+    Norm2,
+}
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DisplayMode {
+    Norm,
+    Fix,
+    Sci,
+    Eng,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -31,6 +46,10 @@ pub struct FormatRequest {
     angle_unit: AngleUnit,
     #[serde(default = "digits")]
     digits: u8,
+    #[serde(default, rename = "normMode")]
+    pub norm_mode: Option<NormMode>,
+    #[serde(default, rename = "displayMode")]
+    pub display_mode: Option<DisplayMode>,
 }
 fn digits() -> u8 {
     6
@@ -102,10 +121,89 @@ fn rational(s: &str) -> Option<(i128, i128)> {
         Some((s.parse().ok()?, 1))
     }
 }
-fn format_result(result: &SciEvalResult, repr: Representation, places: u8) -> Result<Formatted> {
+fn padded(mut mantissa: String, places: usize) -> String {
+    let present = mantissa.split_once('.').map_or(0, |(_, frac)| frac.len());
+    if places > present {
+        if present == 0 {
+            mantissa.push('.');
+        }
+        for _ in present..places {
+            mantissa.push('0');
+        }
+    }
+    mantissa
+}
+
+fn exponent_text(n: Dec, engineering: bool, precision: Option<u8>) -> Result<String> {
+    let n = if let Some(digits) = precision {
+        n.round_significant(u32::from(digits))?
+    } else {
+        n
+    };
+    let exp = if engineering {
+        n.sci_exp().div_euclid(3) * 3
+    } else {
+        n.sci_exp()
+    };
+    // Always extract normalized digits, including at either end of the decimal range.
+    let normalized = n.format_with_options(FormatOptions {
+        sci_high: i32::MIN,
+        ..FormatOptions::CANONICAL
+    });
+    let mantissa = normalized.split('e').next().unwrap_or(&normalized);
+    let mut digits = mantissa.trim_start_matches('-').replace('.', "");
+    let integer = (n.sci_exp() - exp + 1) as usize;
+    while digits.len() < integer {
+        digits.push('0');
+    }
+    if digits.len() > integer {
+        digits.insert(integer, '.');
+    }
+    if let Some(precision) = precision {
+        digits = padded(digits, usize::from(precision).saturating_sub(integer));
+    }
+    Ok(format!(
+        "{}{digits}e{exp}",
+        if n.is_negative() { "-" } else { "" }
+    ))
+}
+
+fn decimal_text(n: Dec, mode: DisplayMode, norm: NormMode, digits: u8) -> Result<String> {
+    match mode {
+        DisplayMode::Norm => {
+            let lower = match norm {
+                NormMode::Norm1 => -2,
+                NormMode::Norm2 => -9,
+            };
+            Ok(n.format_with_options(FormatOptions {
+                sci_high: 10,
+                sci_low: lower,
+                group_sep: None,
+            }))
+        }
+        DisplayMode::Fix => {
+            let rounded = n.round_places(u32::from(digits))?;
+            let fixed = rounded.format_with_options(FormatOptions {
+                sci_high: i32::MAX,
+                sci_low: i32::MIN,
+                group_sep: None,
+            });
+            Ok(padded(fixed, usize::from(digits)))
+        }
+        DisplayMode::Sci => exponent_text(n, false, Some(digits)),
+        DisplayMode::Eng => exponent_text(n, true, Some(digits)),
+    }
+}
+
+fn format_result(
+    result: &SciEvalResult,
+    repr: Representation,
+    places: u8,
+    display: Option<(DisplayMode, NormMode)>,
+) -> Result<Formatted> {
     use Representation::*;
-    if places > 12 {
-        return Err(invalid("Use zero through twelve fractional places."));
+    if !(1..=12).contains(&places) {
+        return Err(invalid("Use one through twelve display digits."));
     }
     let n = Dec::parse(&result.value)?;
     let fraction = result.exact.as_deref().and_then(rational);
@@ -121,13 +219,16 @@ fn format_result(result: &SciEvalResult, repr: Representation, places: u8) -> Re
             "The requested representation is unavailable for this result.",
         ));
     }
-    let linear_text = match repr {
-        Exact | Improper => result
+    let linear_text = match (repr, display) {
+        (Decimal | Engineering | Scientific, Some((mode, norm))) => {
+            decimal_text(n, mode, norm, places)?
+        }
+        (Exact | Improper, _) => result
             .exact
             .clone()
             .ok_or_else(|| invalid("No exact form."))?,
-        Decimal => result.value.clone(),
-        Mixed => {
+        (Decimal, None) => result.value.clone(),
+        (Mixed, _) => {
             let (num, den) =
                 fraction.ok_or_else(|| invalid("Expected an exact rational result."))?;
             let rem = num.unsigned_abs() % den as u128;
@@ -140,37 +241,8 @@ fn format_result(result: &SciEvalResult, repr: Representation, places: u8) -> Re
                 format!("{} {rem}/{den}", num / den)
             }
         }
-        Scientific | Engineering => {
-            let exp = n.sci_exp();
-            let exp = if repr == Engineering {
-                exp.div_euclid(3) * 3
-            } else {
-                exp
-            };
-            // Rescale the coefficient text directly, including at the decimal exponent bounds.
-            let raw = n.to_canonical_string();
-            let mantissa = raw.split(['e', 'E']).next().unwrap_or(&raw);
-            let mut digits = mantissa.trim_start_matches('-').replace('.', "");
-            digits = digits.trim_start_matches('0').to_owned();
-            if digits.is_empty() {
-                digits.push('0');
-            }
-            let integer = (n.sci_exp() - exp + 1) as usize;
-            while digits.len() < integer {
-                digits.push('0');
-            }
-            if digits.len() > integer {
-                digits.insert(integer, '.');
-                while digits.ends_with('0') {
-                    digits.pop();
-                }
-                if digits.ends_with('.') {
-                    digits.pop();
-                }
-            }
-            format!("{}{digits}e{exp}", if n.is_negative() { "-" } else { "" })
-        }
-        Sexagesimal => {
+        (Scientific | Engineering, None) => exponent_text(n, repr == Engineering, None)?,
+        (Sexagesimal, _) => {
             let absolute = n.abs();
             let mut degrees = absolute.trunc();
             let minute_fraction = absolute.sub(degrees)?.mul(Dec::from_i64(60))?;
@@ -220,7 +292,25 @@ pub fn format(req: FormatRequest) -> Result<Formatted> {
         req.value.ans.as_deref(),
     )
     .map_err(|e| invalid(&e.message))?;
-    format_result(&value, req.representation, req.digits)
+    let mode = req
+        .display_mode
+        .or(req.norm_mode.map(|_| DisplayMode::Norm));
+    // Representation-only clients retain their existing lossless decimal and exponent views.
+    let (repr, display) = match (req.representation, mode) {
+        (
+            Representation::Decimal | Representation::Scientific | Representation::Engineering,
+            Some(mode),
+        ) => {
+            let repr = match mode {
+                DisplayMode::Sci => Representation::Scientific,
+                DisplayMode::Eng => Representation::Engineering,
+                _ => Representation::Decimal,
+            };
+            (repr, Some((mode, req.norm_mode.unwrap_or_default())))
+        }
+        (repr, _) => (repr, None),
+    };
+    format_result(&value, repr, req.digits, display)
 }
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
@@ -425,7 +515,7 @@ pub fn document(req: Document) -> Result<Rendered> {
         } else {
             Representation::Decimal
         });
-    let format = format_result(&result, repr, 6)?;
+    let format = format_result(&result, repr, 6, None)?;
     Ok(Rendered {
         value: result.value,
         precision: if result.exact.is_some() {
@@ -436,4 +526,65 @@ pub fn document(req: Document) -> Result<Rendered> {
         exact: result.exact,
         format,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn display(
+        input: &str,
+        mode: DisplayMode,
+        norm: Option<NormMode>,
+        digits: u8,
+    ) -> Result<String> {
+        format(FormatRequest {
+            value: Value {
+                expression: input.into(),
+                ans: None,
+            },
+            representation: Representation::Decimal,
+            angle_unit: AngleUnit::Rad,
+            digits,
+            norm_mode: norm,
+            display_mode: Some(mode),
+        })
+        .map(|out| out.linear_text)
+    }
+
+    #[test]
+    fn norm_modes_switch_at_inclusive_lower_and_exclusive_upper_limits() {
+        for (raw, norm1, norm2) in [
+            ("0", "0", "0"),
+            ("-0.01", "-0.01", "-0.01"),
+            ("0.00999", "9.99e-3", "0.00999"),
+            ("1e-9", "1e-9", "0.000000001"),
+            ("1e-10", "1e-10", "1e-10"),
+            ("9999999999", "9999999999", "9999999999"),
+            ("1e10", "1e+10", "1e+10"),
+        ] {
+            assert_eq!(display(raw, DisplayMode::Norm, None, 10).unwrap(), norm1);
+            assert_eq!(
+                display(raw, DisplayMode::Norm, Some(NormMode::Norm2), 10).unwrap(),
+                norm2
+            );
+        }
+    }
+
+    #[test]
+    fn explicit_modes_round_half_even_and_pad_display_digits() {
+        for (raw, mode, digits, expected) in [
+            ("1.245", DisplayMode::Fix, 2, "1.24"),
+            ("1.255", DisplayMode::Fix, 2, "1.26"),
+            ("-0.0004", DisplayMode::Fix, 2, "0.00"),
+            ("1e-9999", DisplayMode::Sci, 3, "1.00e-9999"),
+            ("9.995", DisplayMode::Sci, 3, "1.00e1"),
+            ("999.95", DisplayMode::Eng, 4, "1.000e3"),
+            ("0.000012345", DisplayMode::Eng, 4, "12.34e-6"),
+        ] {
+            assert_eq!(display(raw, mode, None, digits).unwrap(), expected);
+        }
+        assert!(display("1", DisplayMode::Sci, None, 13).is_err());
+        assert!(display("1", DisplayMode::Norm, None, 0).is_err());
+    }
 }

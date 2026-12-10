@@ -1,4 +1,7 @@
 //! Exact list arithmetic and bounded, reproducible worksheet commands.
+mod random;
+use crate::algebra::{self, solver, Complex};
+use crate::assurance::Assurance;
 use crate::formula::{invalid, parse_mode, Context, Expr, Result};
 use calc_num::{AngleUnit, Dec};
 use serde::{Deserialize, Serialize};
@@ -6,6 +9,58 @@ use serde::{Deserialize, Serialize};
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Request {
+    Solver(solver::SolverRequest),
+    MatrixBank(Box<crate::matrix_bank::Request>),
+    Constant {
+        key: String,
+    },
+    Pol {
+        x: Dec,
+        y: Dec,
+        #[serde(default, rename = "angleUnit")]
+        angle_unit: AngleUnit,
+    },
+    Rec {
+        r: Dec,
+        theta: Dec,
+        #[serde(default, rename = "angleUnit")]
+        angle_unit: AngleUnit,
+    },
+    RanInt {
+        #[serde(with = "random::counter")]
+        seed: u64,
+        min: i64,
+        max: i64,
+        #[serde(default = "one")]
+        count: usize,
+    },
+    RanNorm {
+        #[serde(with = "random::counter")]
+        seed: u64,
+        mean: Dec,
+        sigma: Dec,
+        #[serde(default = "one")]
+        count: usize,
+    },
+    RanBin {
+        #[serde(with = "random::counter")]
+        seed: u64,
+        n: u32,
+        p: Dec,
+        #[serde(default = "one")]
+        count: usize,
+    },
+    RanList {
+        #[serde(with = "random::counter")]
+        seed: u64,
+        count: usize,
+    },
+    RanStream {
+        #[serde(rename = "streamId")]
+        stream_id: u8,
+        #[serde(with = "random::counter")]
+        step: u64,
+    },
     Factor {
         value: u64,
     },
@@ -58,6 +113,27 @@ pub enum Operand {
 #[derive(Serialize)]
 #[serde(untagged)]
 pub enum Output {
+    Solver(solver::SolverOutput),
+    MatrixBank(crate::matrix_bank::Output),
+    Constant(crate::database::Constant),
+    Pol {
+        r: Dec,
+        theta: Dec,
+        #[serde(rename = "angleUnit")]
+        angle_unit: AngleUnit,
+        #[serde(flatten)]
+        assurance: Assurance,
+    },
+    Rec {
+        x: Dec,
+        y: Dec,
+        #[serde(rename = "angleUnit")]
+        angle_unit: AngleUnit,
+        #[serde(flatten)]
+        assurance: Assurance,
+    },
+    Draws(random::Draws),
+    Stream(random::Stream),
     Factors {
         factors: Vec<(u64, u32)>,
     },
@@ -77,6 +153,9 @@ pub enum Output {
         values: Vec<Dec>,
         seed: u32,
     },
+}
+fn one() -> usize {
+    1
 }
 fn factors(mut value: u64) -> Result<Vec<(u64, u32)>> {
     if !(2..=999_999_999_999).contains(&value) {
@@ -166,6 +245,51 @@ fn list(op: ListOp, values: &[Dec], operand: Option<Operand>) -> Result<Vec<Dec>
 }
 pub fn run(request: Request) -> Result<Output> {
     Ok(match request {
+        Request::Solver(req) => Output::Solver(solver::solve(req)?),
+        Request::MatrixBank(req) => Output::MatrixBank(crate::matrix_bank::apply(*req)?),
+        Request::Constant { key } => Output::Constant(crate::database::lookup(&key)?),
+        Request::Pol { x, y, angle_unit } => Output::Pol {
+            r: algebra::norm(&[x, y])?,
+            theta: Complex { re: x, im: y }.arg(angle_unit)?,
+            angle_unit,
+            assurance: Assurance::decimal(
+                "scaled_norm_atan2",
+                "Real coordinates excluding the origin.",
+            ),
+        },
+        Request::Rec {
+            r,
+            theta,
+            angle_unit,
+        } => {
+            let z = Complex::polar(r, theta, angle_unit)?;
+            Output::Rec {
+                x: z.re,
+                y: z.im,
+                angle_unit,
+                assurance: Assurance::decimal(
+                    "polar_projection",
+                    "Nonnegative radius and finite angle.",
+                ),
+            }
+        }
+        Request::RanInt {
+            seed,
+            min,
+            max,
+            count,
+        } => Output::Draws(random::integers(seed, min, max, count)?),
+        Request::RanNorm {
+            seed,
+            mean,
+            sigma,
+            count,
+        } => Output::Draws(random::normal(seed, mean, sigma, count)?),
+        Request::RanBin { seed, n, p, count } => {
+            Output::Draws(random::binomial(seed, n, p, count)?)
+        }
+        Request::RanList { seed, count } => Output::Draws(random::list(seed, count)?),
+        Request::RanStream { stream_id, step } => Output::Stream(random::stream(stream_id, step)?),
         Request::Factor { value } => Output::Factors {
             factors: factors(value)?,
         },
@@ -290,6 +414,111 @@ mod tests {
 
     fn d(s: &str) -> Dec {
         Dec::parse(s).unwrap()
+    }
+
+    #[test]
+    fn polar_and_rectangular_coordinates() {
+        let Output::Pol {
+            r,
+            theta,
+            assurance,
+            ..
+        } = run(Request::Pol {
+            x: d("3"),
+            y: d("4"),
+            angle_unit: AngleUnit::Deg,
+        })
+        .unwrap()
+        else {
+            panic!("expected polar coordinates");
+        };
+        assert_eq!(
+            (r, theta),
+            (d("5"), d("53.13010235415597870314438744090659"))
+        );
+        assert_eq!(assurance.rigorous_bound, None);
+        let Output::Rec { x, y, .. } = run(Request::Rec {
+            r: d("2"),
+            theta: d("60"),
+            angle_unit: AngleUnit::Deg,
+        })
+        .unwrap() else {
+            panic!("expected rectangular coordinates");
+        };
+        assert_eq!((x, y), (Dec::ONE, d("1.732050807568877293527446341505872")));
+        assert!(run(Request::Pol {
+            x: Dec::ZERO,
+            y: Dec::ZERO,
+            angle_unit: AngleUnit::Rad
+        })
+        .is_err());
+        assert!(run(Request::Rec {
+            r: Dec::NEG_ONE,
+            theta: Dec::ZERO,
+            angle_unit: AngleUnit::Grad
+        })
+        .is_err());
+    }
+
+    #[test]
+    fn seeded_samplers_replay_and_respect_domains() {
+        let int = random::integers(1, 1, 6, 5).unwrap();
+        assert_eq!(int.values, [6, 2, 1, 6, 4].map(Dec::from_i64));
+        assert_eq!(int.rng_algorithm, "splitmix64-v1");
+        assert_eq!(int.seed, 1);
+        assert_eq!(int.assurance.condition_estimate, None);
+        let list = random::list(1, 4).unwrap();
+        assert_eq!(list.values[0], d("0.5665615751722809616806354748863583"));
+        let stream = random::stream(1, 3).unwrap();
+        assert_eq!(stream.value, list.values[3]);
+        assert_eq!(stream.next_step, 4);
+        assert_ne!(stream.value, random::stream(2, 3).unwrap().value);
+        assert_eq!(
+            random::list(list.next_seed, 1).unwrap().values[0],
+            random::stream(1, 4).unwrap().value
+        );
+        let samples = random::normal(2, d("5"), d("1.75"), 4).unwrap().values;
+        assert_eq!(
+            samples,
+            random::normal(2, d("5"), d("1.75"), 4).unwrap().values
+        );
+        assert_ne!(samples[0], samples[1]);
+        for probability in ["0", "1", "0.5", "0.333333333333333333333", "1e-100"] {
+            let result = random::binomial(22, 100, d(probability), 3).unwrap().values;
+            assert_eq!(
+                result,
+                random::binomial(22, 100, d(probability), 3).unwrap().values
+            );
+            assert!(result
+                .iter()
+                .all(|v| v.is_integer() && *v >= Dec::ZERO && *v <= d("100")));
+            if probability == "0" {
+                assert_eq!(result, vec![Dec::ZERO; 3]);
+            }
+            if probability == "1" {
+                assert_eq!(result, vec![d("100"); 3]);
+            }
+        }
+        assert_eq!(random::list(1, 999).unwrap().values.len(), 999);
+        for count in [0, 1000] {
+            assert!(random::list(1, count).is_err());
+        }
+        for (lo, hi) in [
+            (1, 1),
+            (1, 0),
+            (i64::MIN, i64::MAX),
+            (-5_000_000_000, 5_000_000_000),
+        ] {
+            assert!(random::integers(1, lo, hi, 1).is_err());
+        }
+        assert!(random::normal(1, Dec::ZERO, Dec::ZERO, 1).is_err());
+        assert!(random::binomial(1, 0, d("0.5"), 1).is_err());
+        assert!(random::binomial(1, 100001, d("0.5"), 1).is_err());
+        assert!(random::binomial(1, 1, d("1.1"), 1).is_err());
+        for id in [0, 10] {
+            assert!(random::stream(id, 1).is_err());
+        }
+        assert!(random::stream(1, u64::MAX).is_err());
     }
 
     #[test]

@@ -1,4 +1,4 @@
-//! Pure, deterministic 34-digit IEEE-754 decimal128-class numeric engine
+//! Pure, deterministic 34-significant-digit decimal arithmetic engine
 //! with 63-digit internal working precision for transcendentals.
 //!
 //! Invariants:
@@ -8,6 +8,7 @@
 //! - Zero floating-point (`f32`/`f64`) instructions — 100% deterministic native & WASM parity
 #![forbid(unsafe_code)]
 
+pub mod assurance;
 mod dec;
 mod error;
 mod transcendental;
@@ -17,6 +18,7 @@ mod work;
 pub use dec::{group_decimal_str, Dec, FormatOptions, PRECISION, SCI_EXP_MAX, SCI_EXP_MIN};
 pub use error::NumError;
 pub use transcendental::AngleUnit;
+pub use u256::pow_mod_u128;
 
 /// Decoupled engine crate version reported by `meta.versions`.
 pub const ENGINE_VERSION: &str = "1.0.0";
@@ -27,6 +29,39 @@ mod tests {
 
     fn d(s: &str) -> Dec {
         Dec::parse(s).unwrap()
+    }
+
+    #[test]
+    fn dot_product_uses_wide_accumulation_and_decimal34_range() {
+        assert_eq!(
+            Dec::dot_product(&[d("1e34"), Dec::ONE, d("-1e34")], &[Dec::ONE; 3]),
+            Ok(Dec::ONE)
+        );
+        assert_eq!(
+            Dec::dot_product(&[d("1e9999"), d("-1e9999")], &[Dec::TWO; 2]),
+            Ok(Dec::ZERO)
+        );
+        assert_eq!(
+            Dec::dot_product(&[d("1e-4999")], &[d("1e-5000")]),
+            Ok(d("1e-9999"))
+        );
+        assert_eq!(
+            Dec::dot_product(&[d("1e-5000")], &[d("1e-5000")]),
+            Err(NumError::Underflow)
+        );
+        assert_eq!(
+            Dec::dot_product(&[d("1e5000")], &[d("1e5000")]),
+            Err(NumError::Overflow)
+        );
+        assert!(Dec::dot_product(&[Dec::ONE], &[]).is_err());
+        // Last retained digit is respectively even and odd before the halfway increment.
+        for (x, result) in [("2", "2"), ("3", "4")] {
+            let integer = d("1e33").add(d(x)).unwrap();
+            assert_eq!(
+                Dec::dot_product(&[integer, Dec::HALF], &[Dec::ONE; 2]),
+                Ok(d("1e33").add(d(result)).unwrap())
+            );
+        }
     }
 
     #[test]
