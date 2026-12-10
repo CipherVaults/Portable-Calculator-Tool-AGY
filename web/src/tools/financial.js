@@ -1,7 +1,8 @@
 import { el } from "../dom.js";
 import { SVG_NS } from "../icons.js";
 import { engineCall } from "../engine.js";
-import { t, normalizeAsciiDigits, localizeDigits, calcErrorMessage } from "../i18n.js";
+import { t, normalizeAsciiDigits, localizeDigits, calcErrorMessage, getCurrentLocale } from "../i18n.js";
+import { parseLocalizedNumber, splitLocalizedList } from "../locale-number.js";
 
 const FINANCE_MODES = {
   simple: { fields: "days rate pv basis", defaults: { days: "730", rate: "5", pv: "-3000" } },
@@ -12,7 +13,7 @@ const FINANCE_MODES = {
   margin: { solve: "margin cost sell", fields: "cost sell margin", defaults: { cost: "80", sell: "100" } },
   days: { solve: "between after before", fields: "start end days basis" },
   depreciation: {
-    solve: "syd sl fp db",
+    solve: "syd sl fp db rate",
     fields: "life cost salvage rate months",
     defaults: { rate: "20", cost: "12000" },
   },
@@ -122,13 +123,20 @@ function financialRequest(state, readList) {
         if (!Array.isArray(list) || !list.length) throw Error(t("sci.invalid"));
         request.flows = list.map(String);
       } else {
-        const values = text.startsWith("{") && text.endsWith("}") ? text.slice(1, -1) : text;
-        request.flows = values.split(/[\s,;،]+/).filter(Boolean);
+        const split = splitLocalizedList(text, getCurrentLocale());
+        if (!split.ok) throw Error(t(split.messageKey || "error.invalidNumber"));
+        request.flows = split.values;
       }
     } else if (FINANCE_INTEGERS.has(key)) {
       if (!/^\d+$/.test(text) || !Number.isSafeInteger(Number(text))) throw Error(t("error.invalidNumber"));
       request[key] = Number(text);
-    } else request[key] = text;
+    } else if (key === "start" || key === "end") {
+      request[key] = text;
+    } else {
+      const parsed = parseLocalizedNumber(state[key], getCurrentLocale());
+      if (!parsed.ok || parsed.empty) throw Error(t(parsed.messageKey || "error.invalidNumber"));
+      request[key] = parsed.canonical;
+    }
   }
   return request;
 }

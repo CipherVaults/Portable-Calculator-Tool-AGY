@@ -1,5 +1,6 @@
 import { el } from "../dom.js";
 import { t, localizeDigits, normalizeAsciiDigits, getCurrentLocale } from "../i18n.js";
+import { parseLocalizedFiniteNumber } from "../locale-number.js";
 import { engineCall } from "../engine.js";
 import { g3Paint, g3PaintSection } from "./graph3d-render.js";
 
@@ -44,9 +45,9 @@ const g3Caption = (key) => (key === "graph" ? t("sci.graph") : t("g3." + key));
 const g3Classification = (code) => (getCurrentLocale() === "en" ? code : g3Caption(g3ClassLabels[code]));
 
 function g3Number(text) {
-  const value = normalizeAsciiDigits(String(text)).trim();
-  if (!value || !Number.isFinite(Number(value))) throw Error(t("error.invalidNumber"));
-  return Number(value);
+  const parsed = parseLocalizedFiniteNumber(text, getCurrentLocale());
+  if (!parsed.ok || parsed.empty) throw Error(t(parsed.messageKey || "error.invalidNumber"));
+  return parsed.number;
 }
 function g3Draft(kind) {
   return { kind, ...g3Defaults[kind] };
@@ -92,7 +93,9 @@ function g3Value(v) {
   return typeof v === "number" ? localizeDigits(String(Number(v.toPrecision(9)))) : String(v);
 }
 
-export function createGraph3dApp({ changeTab, changed }) {
+export function createGraph3dApp({ changeTab, changed, angle }) {
+  const activeAngleUnit = () => (typeof angle === "function" && ["rad", "deg", "grad"].includes(angle()) ? angle() : "rad");
+  let lastAngleUnit = activeAngleUnit();
   let drafts = ["explicit", "plane", "none"].map(g3Draft);
   let committed = drafts.map((d) => ({ ...d }));
   let entries = [],
@@ -118,7 +121,8 @@ export function createGraph3dApp({ changeTab, changed }) {
     detailTicket = 0,
     running = false,
     initialized = false,
-    needsCommit = true;
+    needsCommit = true,
+    wideWindowOpen = false;
   let frame = 0,
     lastTime = 0,
     turned = 0,
@@ -212,6 +216,13 @@ export function createGraph3dApp({ changeTab, changed }) {
     };
     running = false;
     lastTime = 0;
+    if (name === "reset") {
+      wideWindowOpen = false;
+      for (const v of visible()) {
+        const range = v.root.querySelector("details.g3-window");
+        if (range) range.open = false;
+      }
+    }
     syncButtons();
     schedule();
     changed();
@@ -493,6 +504,7 @@ export function createGraph3dApp({ changeTab, changed }) {
           value: sliceValue,
           extent,
           resolution,
+          angleUnit: activeAngleUnit(),
         });
         if (ticket !== detailTicket) return;
         sections = r.sections.map((section, i) => ({
@@ -511,7 +523,13 @@ export function createGraph3dApp({ changeTab, changed }) {
         relation = r;
       } else if (tab === "graph" && flags.trace && active.length) {
         const selected = active.find((e) => e.slot === traceSlot);
-        const r = await call("trace", { object: selected.object, s, t: tParam, extent });
+        const r = await call("trace", {
+          object: selected.object,
+          s,
+          t: tParam,
+          extent,
+          angleUnit: activeAngleUnit(),
+        });
         if (ticket !== detailTicket) return;
         tracePoint = r.point;
       }
@@ -529,10 +547,12 @@ export function createGraph3dApp({ changeTab, changed }) {
         const object = g3Object(d);
         return object ? [{ slot, object }] : [];
       });
+      const currentAngle = activeAngleUnit();
       const result = next.length
-        ? await call("scene", { objects: next.map((e) => e.object), extent, resolution })
+        ? await call("scene", { objects: next.map((e) => e.object), extent, resolution, angleUnit: currentAngle })
         : { meshes: [] };
       if (ticket !== sceneTicket) return false;
+      lastAngleUnit = currentAngle;
       entries = next;
       meshes = result.meshes.map((mesh, i) => ({ slot: entries[i].slot, mesh }));
       committed = snapshot;
@@ -694,6 +714,10 @@ export function createGraph3dApp({ changeTab, changed }) {
         el("summary", { text: g3Caption("window") }),
         ...rangeControls(),
       ]);
+      range.open = wideWindowOpen;
+      range.addEventListener("toggle", () => {
+        wideWindowOpen = range.open;
+      });
       controls.append(presets, switches, range);
     }
     if (flags.trace) controls.append(...traceFields());
@@ -1054,12 +1078,14 @@ export function createGraph3dApp({ changeTab, changed }) {
       tab = next;
       if (previous !== tab) {
         windowOpen = false;
+        wideWindowOpen = false;
         running = false;
         lastTime = 0;
       }
       draw(mount(node, false));
       schedule();
-      if (!initialized && !sceneTicket) commit();
+      const currentAngle = activeAngleUnit();
+      if ((!initialized && !sceneTicket) || (initialized && currentAngle !== lastAngleUnit)) commit();
       else if (previous !== tab) details();
     },
     renderCompanion(node) {

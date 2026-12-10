@@ -3,10 +3,14 @@
  */
 
 export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_BUNDLE_VERSION = 2;
 export const MAX_HISTORY_UNPROTECTED = 2000;
 export const MAX_HISTORY_PROTECTED = 2000;
+export const MAX_COUNTDOWNS = 200;
+export const MAX_MEMORY_SLOTS = 20;
 export const MAX_NOTE_HEADLINE_CHARS = 120;
-export const MAX_NOTE_BODY_BYTES = 6 * 1024 * 1024; // 6 MiB hard guard
+export const MAX_NOTE_BODY_BYTES = 6 * 1024 * 1024; // 6 MiB hard guard per note
+export const MAX_BUNDLE_IMPORT_BYTES = 128 * 1024 * 1024; // 128 MiB aligned export/import guard (UX-05)
 
 export const NOTE_PRESETS = Object.freeze([
   { id: "short", softChars: 500, labelKey: "note.presetShort" },
@@ -89,8 +93,9 @@ export function inspectRawSchemaVersion(raw, kind) {
 }
 
 /**
- * Enforces 2,000 unprotected + 2,000 protected history entry caps.
- * Assumes newest-first order; returns { kept, evictedIds }.
+ * Enforces the 2,000 unprotected history FIFO cap while NEVER silently evicting
+ * pinned/marked/noted (protected) entries (UX-07).
+ * Assumes newest-first order; returns { kept, evictedIds, protectedCount, unprotectedCount, protectedCapExceeded }.
  */
 export function enforceHistoryCaps(
   entries,
@@ -105,12 +110,8 @@ export function enforceHistoryCaps(
 
   for (const entry of sorted) {
     if (isProtectedEntry(entry)) {
-      if (protCount < maxProtected) {
-        kept.push(entry);
-        protCount += 1;
-      } else {
-        evictedIds.push(entry.id);
-      }
+      kept.push(entry);
+      protCount += 1;
     } else if (unprotCount < maxUnprotected) {
       kept.push(entry);
       unprotCount += 1;
@@ -118,7 +119,13 @@ export function enforceHistoryCaps(
       evictedIds.push(entry.id);
     }
   }
-  return { kept, evictedIds, protectedCount: protCount, unprotectedCount: unprotCount };
+  return {
+    kept,
+    evictedIds,
+    protectedCount: protCount,
+    unprotectedCount: unprotCount,
+    protectedCapExceeded: protCount > maxProtected,
+  };
 }
 
 /**
@@ -204,32 +211,225 @@ export function buildHistoryCsv(entries, notesById, snapshotField) {
   return lines.join("\r\n") + "\r\n";
 }
 
-export function buildExportBundle({ appVersion, settings, countdowns, historyEntries, notes }) {
+function isPlainObj(v) {
+  return v !== null && typeof v === "object" && !Array.isArray(v);
+}
+
+function validateMemoryBankPart(bank) {
+  if (bank === null || bank === undefined) return { ok: true, value: null };
+  if (!isPlainObj(bank) || !Array.isArray(bank.slots) || bank.slots.length > MAX_MEMORY_SLOTS) {
+    return { ok: false, code: "invalid_memory_bank", message: "Memory bank part is invalid or exceeds 20 slots." };
+  }
+  const slots = [];
+  for (let i = 0; i < bank.slots.length; i++) {
+    const slot = bank.slots[i];
+    if (
+      !isPlainObj(slot) ||
+      typeof slot.value !== "string" ||
+      slot.value.length === 0 ||
+      slot.value.length > 192 ||
+      (slot.display !== undefined && (typeof slot.display !== "string" || slot.display.length > 256))
+    ) {
+      return { ok: false, code: "invalid_memory_bank", message: "Memory slot #" + (i + 1) + " is invalid." };
+    }
+    slots.push({
+      value: slot.value,
+      ...(slot.display !== undefined ? { display: slot.display } : {}),
+    });
+  }
+  return { ok: true, value: { slots } };
+}
+
+function validateStatListFilesPart(listFiles) {
+  if (listFiles === null || listFiles === undefined) return { ok: true, value: null };
+  if (!isPlainObj(listFiles)) {
+    return { ok: false, code: "invalid_stat_lists", message: "Statistical list files part must be an object." };
+  }
+  const out = {};
+  const validCell = (v) => typeof v === "string" && v.length <= 192 && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(v);
+  for (const [fileId, fileDoc] of Object.entries(listFiles)) {
+    if (!/^[1-6]$/.test(fileId)) {
+      return { ok: false, code: "invalid_stat_lists", message: "Invalid list file index: " + fileId };
+    }
+    if (fileDoc === null) {
+      out[fileId] = null;
+      continue;
+    }
+    if (!isPlainObj(fileDoc)) {
+      return { ok: false, code: "invalid_stat_lists", message: "List file " + fileId + " is invalid." };
+    }
+    if (typeof fileDoc.version === "number" && fileDoc.version > 1) {
+      return { ok: false, code: "newer_schema", message: "List file " + fileId + " uses a newer schema version." };
+    }
+    if (fileDoc.version !== 1 || !Array.isArray(fileDoc.lists) || fileDoc.lists.length !== 26) {
+      return { ok: false, code: "invalid_stat_lists", message: "List file " + fileId + " must contain 26 lists." };
+    }
+    for (let li = 0; li < fileDoc.lists.length; li++) {
+      const l = fileDoc.lists[li];
+      if (
+        !isPlainObj(l) ||
+        typeof l.name !== "string" ||
+        Array.from(l.name).length > 8 ||
+        /[\u0000-\u001f\u007f]/.test(l.name) ||
+        !Array.isArray(l.values) ||
+        l.values.length > 999 ||
+        !l.values.every(validCell) ||
+        !Array.isArray(l.colors) ||
+        l.colors.length !== l.values.length ||
+        !l.colors.every((c) => Number.isInteger(c) && c >= 0 && c <= 3)
+      ) {
+        return { ok: false, code: "invalid_stat_lists", message: "List file " + fileId + " list #" + (li + 1) + " is invalid." };
+      }
+    }
+    out[fileId] = fileDoc;
+  }
+  return { ok: true, value: out };
+}
+
+function validateGeometryFiguresPart(figures) {
+  if (figures === null || figures === undefined) return { ok: true, value: null };
+  if (!isPlainObj(figures)) {
+    return { ok: false, code: "invalid_geometry_figures", message: "Geometry figures part must be an object." };
+  }
+  const names = Object.keys(figures);
+  if (names.length > 200) {
+    return { ok: false, code: "invalid_geometry_figures", message: "Geometry figures count exceeds 200." };
+  }
+  const out = {};
+  for (const name of names) {
+    if (!name || Array.from(name).length > 64 || /[\u0000-\u001f\u007f]/.test(name)) {
+      return { ok: false, code: "invalid_geometry_figures", message: "Invalid geometry figure name." };
+    }
+    const doc = figures[name];
+    if (!isPlainObj(doc)) {
+      return { ok: false, code: "invalid_geometry_figures", message: "Geometry figure '" + name + "' is invalid." };
+    }
+    if (typeof doc.version === "number" && doc.version > 1) {
+      return { ok: false, code: "newer_schema", message: "Geometry figure '" + name + "' uses a newer schema version." };
+    }
+    if (
+      doc.version !== 1 ||
+      !isPlainObj(doc.figure) ||
+      !Array.isArray(doc.figure.objects) ||
+      !Array.isArray(doc.figure.measures) ||
+      !Array.isArray(doc.figure.constraints)
+    ) {
+      return { ok: false, code: "invalid_geometry_figures", message: "Geometry figure '" + name + "' has invalid structure." };
+    }
+    out[name] = doc;
+  }
+  return { ok: true, value: out };
+}
+
+function validateProjectPart(project) {
+  if (project === null || project === undefined) return { ok: true, value: null };
+  if (!isPlainObj(project)) {
+    return { ok: false, code: "invalid_project", message: "Project part must be an object." };
+  }
+  if (typeof project.projectVersion === "number" && project.projectVersion > 1) {
+    return { ok: false, code: "newer_schema", message: "Project payload uses a newer version." };
+  }
+  const mem = validateMemoryBankPart(project.memoryBank);
+  if (!mem.ok) return mem;
+  const listFiles = validateStatListFilesPart(project.statListFiles);
+  if (!listFiles.ok) return listFiles;
+  const geo = validateGeometryFiguresPart(project.geometryFigures);
+  if (!geo.ok) return geo;
+
+  let scientificSession = null;
+  if (project.scientificSession !== null && project.scientificSession !== undefined) {
+    const s = project.scientificSession;
+    if (
+      !isPlainObj(s) ||
+      typeof s.app !== "string" ||
+      typeof s.tab !== "string" ||
+      !isPlainObj(s.calculator) ||
+      !isPlainObj(s.options) ||
+      !isPlainObj(s.graph) ||
+      !isPlainObj(s.forms)
+    ) {
+      return { ok: false, code: "invalid_scientific_session", message: "Scientific session payload is invalid." };
+    }
+    scientificSession = s;
+  }
+
+  return {
+    ok: true,
+    value: {
+      projectVersion: 1,
+      memoryBank: mem.value,
+      scientificSession,
+      statListFiles: listFiles.value,
+      geometryFigures: geo.value,
+    },
+  };
+}
+
+export function buildExportBundle({ appVersion, settings, countdowns, historyEntries, notes, project = null }) {
+  const safeHistory = Array.isArray(historyEntries) ? historyEntries : [];
+  const safeCountdowns = countdowns || { schemaVersion: CURRENT_SCHEMA_VERSION, items: [] };
+  const safeNotes = Array.isArray(notes) ? notes : [];
+  const hasProject = isPlainObj(project);
+  const memorySlots = Array.isArray(project?.memoryBank?.slots) ? project.memoryBank.slots.length : 0;
+  const listFilesCount = isPlainObj(project?.statListFiles) ? Object.keys(project.statListFiles).length : 0;
+  const geometryFiguresCount = isPlainObj(project?.geometryFigures) ? Object.keys(project.geometryFigures).length : 0;
+
   return {
     bundleFormat: "portable-calculator-bundle",
-    bundleVersion: 1,
+    bundleVersion: hasProject ? CURRENT_BUNDLE_VERSION : 1,
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    appVersion: String(appVersion || "1.1.0"),
+    appVersion: String(appVersion || "3.0.0"),
     exportedAt: new Date().toISOString(),
     counts: {
-      history: historyEntries.length,
-      countdowns: Array.isArray(countdowns?.items) ? countdowns.items.length : 0,
-      notes: Array.isArray(notes) ? notes.length : 0,
+      history: safeHistory.length,
+      countdowns: Array.isArray(safeCountdowns?.items) ? safeCountdowns.items.length : 0,
+      notes: safeNotes.length,
+      ...(hasProject
+        ? {
+            memorySlots,
+            listFiles: listFilesCount,
+            geometryFigures: geometryFiguresCount,
+          }
+        : {}),
     },
     parts: {
       settings: settings || null,
-      countdowns: countdowns || { schemaVersion: CURRENT_SCHEMA_VERSION, items: [] },
-      history: { schemaVersion: CURRENT_SCHEMA_VERSION, entries: historyEntries || [] },
-      notes: Array.isArray(notes) ? notes : [],
+      countdowns: safeCountdowns,
+      history: { schemaVersion: CURRENT_SCHEMA_VERSION, entries: safeHistory },
+      notes: safeNotes,
+      ...(hasProject ? { project } : {}),
     },
   };
 }
 
 /**
+ * Preflights an export bundle's exact UTF-8 byte size against the aligned import guard
+ * so every export marked restorable is guaranteed importable by the same version (UX-05).
+ */
+export function preflightExportBundle(bundle, maxBytes = MAX_BUNDLE_IMPORT_BYTES) {
+  const json = JSON.stringify(bundle, null, 2) + "\n";
+  const bytes = byteLengthUtf8(json);
+  return {
+    ok: bytes <= maxBytes,
+    json,
+    bytes,
+    maxBytes,
+  };
+}
+
+/**
  * Atomic pre-validation of an imported JSON bundle BEFORE touching live stores.
+ * Accepts v1 (legacy) and v2 (complete project) bundles.
  * Accepts an optional async engineValidator(op, payload) to run Rust pcalc-api validators.
  */
 export async function validateImportBundle(rawText, engineValidator = null) {
+  if (typeof rawText === "string" && byteLengthUtf8(rawText) > MAX_BUNDLE_IMPORT_BYTES) {
+    return {
+      ok: false,
+      code: "bundle_too_large",
+      message: "Bundle exceeds the maximum import size (" + Math.round(MAX_BUNDLE_IMPORT_BYTES / (1024 * 1024)) + " MiB).",
+    };
+  }
   let parsed;
   try {
     parsed = typeof rawText === "string" ? JSON.parse(rawText) : rawText;
@@ -249,7 +449,17 @@ export async function validateImportBundle(rawText, engineValidator = null) {
       message: "Bundle schemaVersion " + parsed.schemaVersion + " is newer than this app supports.",
     };
   }
-  if (parsed.bundleVersion !== 1 || parsed.schemaVersion !== CURRENT_SCHEMA_VERSION) {
+  if (typeof parsed.bundleVersion === "number" && parsed.bundleVersion > CURRENT_BUNDLE_VERSION) {
+    return {
+      ok: false,
+      code: "newer_schema",
+      message: "Bundle version " + parsed.bundleVersion + " is newer than this app supports.",
+    };
+  }
+  if (
+    (parsed.bundleVersion !== 1 && parsed.bundleVersion !== CURRENT_BUNDLE_VERSION) ||
+    parsed.schemaVersion !== CURRENT_SCHEMA_VERSION
+  ) {
     return { ok: false, code: "invalid_version", message: "Unsupported bundle or schema version." };
   }
   const parts = parsed.parts;
@@ -262,6 +472,7 @@ export async function validateImportBundle(rawText, engineValidator = null) {
     countdowns: null,
     historyEntries: [],
     notes: [],
+    project: null,
   };
 
   if (parts.settings !== null && parts.settings !== undefined) {
@@ -364,6 +575,12 @@ export async function validateImportBundle(rawText, engineValidator = null) {
     }
   }
 
+  if (parts.project !== null && parts.project !== undefined) {
+    const projCheck = validateProjectPart(parts.project);
+    if (!projCheck.ok) return projCheck;
+    out.project = projCheck.value;
+  }
+
   return {
     ok: true,
     bundle: out,
@@ -371,6 +588,9 @@ export async function validateImportBundle(rawText, engineValidator = null) {
       history: out.historyEntries.length,
       countdowns: out.countdowns ? out.countdowns.items.length : 0,
       notes: out.notes.length,
+      memorySlots: out.project?.memoryBank?.slots?.length || 0,
+      listFiles: out.project?.statListFiles ? Object.keys(out.project.statListFiles).length : 0,
+      geometryFigures: out.project?.geometryFigures ? Object.keys(out.project.geometryFigures).length : 0,
     },
   };
 }

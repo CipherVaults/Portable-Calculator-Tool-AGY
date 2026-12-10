@@ -2,14 +2,28 @@
  * 1. Tauri v2 desktop: native Rust IPC (`engine_call`).
  * 2. Served PWA: Dedicated Web Worker hosting raw-ABI `engine.wasm`.
  * 3. Single-file offline HTML: Dedicated Blob Worker (with direct async WASM fallback if file:// blocks Blob Workers).
+ *
+ * Hardening (UX-20):
+ * - Per-call timeout, AbortSignal cancellation, and stale-generation suppression per logical group
+ * - Bounded in-flight worker queue
+ * - Automatic Worker termination & clean restart/recovery on crash or timeout
  */
+
+const ENGINE_DEFAULT_TIMEOUT_MS = 15000;
+const ENGINE_MAX_PENDING = 128;
 
 let mode = "uninitialized";
 let worker = null;
+let workerEpoch = 0;
+let workerBroken = false;
+let workerRestartPromise = null;
+let workerConfig = null;
 let directExports = null;
 let nextId = 1;
 const pending = new Map();
+const groupLatestGen = new Map();
 let cachedMeta = null;
+let restartCount = 0;
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8");
@@ -30,34 +44,281 @@ function getTauriInvoke() {
     : null;
 }
 
-function postWorker(payload, transfer = []) {
-  return new Promise((resolve, reject) => {
-    const id = nextId++;
-    pending.set(id, { resolve, reject });
-    worker.postMessage({ ...payload, id }, transfer);
-  });
+function makeEngineError(code, message) {
+  return {
+    ok: "false",
+    error: { code, field: null, message },
+  };
 }
 
-function attachWorkerListeners(w) {
+function cleanupPendingEntry(entry) {
+  if (entry.timer !== null) {
+    clearTimeout(entry.timer);
+    entry.timer = null;
+  }
+  if (entry.signal && entry.onAbort) {
+    entry.signal.removeEventListener("abort", entry.onAbort);
+    entry.onAbort = null;
+  }
+}
+
+function failAllPending(reason, code = "worker_error") {
+  for (const [id, entry] of pending) {
+    pending.delete(id);
+    cleanupPendingEntry(entry);
+    if (entry.returnEnvelope) {
+      entry.resolve(makeEngineError(code, reason));
+    } else {
+      entry.reject(new Error(reason));
+    }
+  }
+}
+
+function terminateWorkerInstance() {
+  workerEpoch += 1;
+  if (worker) {
+    try {
+      worker.terminate();
+    } catch {
+      // ignore termination failure
+    }
+    worker = null;
+  }
+  workerBroken = true;
+}
+
+function attachWorkerListeners(w, epoch) {
   w.addEventListener("message", (event) => {
+    if (epoch !== workerEpoch) return;
     const msg = event.data;
     if (!msg || typeof msg !== "object") return;
     const entry = pending.get(msg.id);
     if (!entry) return;
     pending.delete(msg.id);
+    cleanupPendingEntry(entry);
+    if (entry.group && groupLatestGen.get(entry.group) !== entry.groupGen) {
+      if (entry.returnEnvelope) {
+        entry.resolve(makeEngineError("cancelled", "Superseded by a newer request."));
+      } else {
+        entry.reject(new Error("Superseded by a newer request."));
+      }
+      return;
+    }
     if (msg.ok) {
       entry.resolve(msg);
+    } else if (entry.returnEnvelope) {
+      entry.resolve(makeEngineError("worker_error", msg.error || "Worker call failed."));
     } else {
       entry.reject(new Error(msg.error || "Worker call failed."));
     }
   });
-  w.addEventListener("error", (event) => {
-    const err = new Error(event.message || "Engine worker error.");
-    for (const entry of pending.values()) {
-      entry.reject(err);
+  const onCrash = (event) => {
+    if (epoch !== workerEpoch) return;
+    const reason = event?.message || "Engine worker stopped unexpectedly.";
+    terminateWorkerInstance();
+    failAllPending(reason, "worker_crashed");
+  };
+  w.addEventListener("error", onCrash);
+  w.addEventListener("messageerror", onCrash);
+}
+
+function postWorkerRaw(w, epoch, payload, transfer = [], opts = {}) {
+  const {
+    timeoutMs = ENGINE_DEFAULT_TIMEOUT_MS,
+    signal = null,
+    group = null,
+    groupGen = 0,
+    returnEnvelope = false,
+  } = opts;
+
+  if (signal?.aborted) {
+    if (returnEnvelope) return Promise.resolve(makeEngineError("cancelled", "Calculation cancelled."));
+    return Promise.reject(new Error("Calculation cancelled."));
+  }
+  if (pending.size >= ENGINE_MAX_PENDING) {
+    const errMsg = "Engine request queue limit reached.";
+    if (returnEnvelope) return Promise.resolve(makeEngineError("queue_full", errMsg));
+    return Promise.reject(new Error(errMsg));
+  }
+
+  return new Promise((resolve, reject) => {
+    const id = nextId++;
+    const entry = {
+      resolve,
+      reject,
+      timer: null,
+      signal,
+      onAbort: null,
+      group,
+      groupGen,
+      returnEnvelope,
+    };
+
+    if (timeoutMs > 0 && Number.isFinite(timeoutMs)) {
+      entry.timer = setTimeout(() => {
+        if (!pending.has(id)) return;
+        pending.delete(id);
+        cleanupPendingEntry(entry);
+        // Uninterruptible WASM call timed out: terminate & mark worker for clean restart
+        if (epoch === workerEpoch) {
+          terminateWorkerInstance();
+          failAllPending("Calculation timed out; engine restarting.", "timeout");
+        }
+        if (returnEnvelope) {
+          resolve(makeEngineError("timeout", "Calculation timed out."));
+        } else {
+          reject(new Error("Calculation timed out."));
+        }
+      }, timeoutMs);
     }
-    pending.clear();
+
+    if (signal && typeof signal.addEventListener === "function") {
+      entry.onAbort = () => {
+        if (!pending.has(id)) return;
+        pending.delete(id);
+        cleanupPendingEntry(entry);
+        if (returnEnvelope) {
+          resolve(makeEngineError("cancelled", "Calculation cancelled."));
+        } else {
+          reject(new Error("Calculation cancelled."));
+        }
+      };
+      signal.addEventListener("abort", entry.onAbort, { once: true });
+    }
+
+    pending.set(id, entry);
+    try {
+      w.postMessage({ ...payload, id }, transfer);
+    } catch (err) {
+      pending.delete(id);
+      cleanupPendingEntry(entry);
+      const msg = err instanceof Error ? err.message : String(err);
+      if (epoch === workerEpoch) {
+        terminateWorkerInstance();
+      }
+      if (returnEnvelope) resolve(makeEngineError("worker_error", msg));
+      else reject(err instanceof Error ? err : new Error(msg));
+    }
   });
+}
+
+async function spawnWorkerFromConfig(cfg) {
+  let blobUrl = null;
+  let w = null;
+  const epoch = ++workerEpoch;
+  try {
+    if (cfg.kind === "worker-single") {
+      const blob = new Blob([cfg.workerSrc], { type: "text/javascript" });
+      blobUrl = URL.createObjectURL(blob);
+      w = new Worker(blobUrl);
+      worker = w;
+      attachWorkerListeners(w, epoch);
+      const copy = cfg.wasmBytes.slice();
+      const res = await postWorkerRaw(
+        w,
+        epoch,
+        { type: "init", wasmBytes: copy.buffer },
+        [copy.buffer],
+        { timeoutMs: 20000 },
+      );
+      URL.revokeObjectURL(blobUrl);
+      blobUrl = null;
+      if (!res.meta || res.meta.ok !== "true") {
+        throw new Error("Embedded WASM worker initialization failed.");
+      }
+      workerBroken = false;
+      cachedMeta = res.meta.result;
+      return cachedMeta;
+    }
+
+    w = new Worker(cfg.workerUrl);
+    worker = w;
+    attachWorkerListeners(w, epoch);
+    const res = await postWorkerRaw(
+      w,
+      epoch,
+      { type: "init", wasmUrl: cfg.wasmUrl },
+      [],
+      { timeoutMs: 20000 },
+    );
+    if (!res.meta || res.meta.ok !== "true") {
+      throw new Error("WASM engine initialization returned an invalid envelope.");
+    }
+    workerBroken = false;
+    cachedMeta = res.meta.result;
+    return cachedMeta;
+  } catch (err) {
+    if (blobUrl) {
+      try {
+        URL.revokeObjectURL(blobUrl);
+      } catch {
+        // ignore
+      }
+    }
+    if (w) {
+      try {
+        w.terminate();
+      } catch {
+        // ignore
+      }
+    }
+    if (worker === w) {
+      worker = null;
+      workerBroken = true;
+    }
+    throw err;
+  }
+}
+
+export async function restartEngineWorker() {
+  if (!workerConfig || (mode !== "worker" && mode !== "worker-single")) {
+    return false;
+  }
+  if (workerRestartPromise) {
+    await workerRestartPromise;
+    return !workerBroken && worker !== null;
+  }
+  terminateWorkerInstance();
+  failAllPending("Engine worker restarted.", "worker_restarted");
+  workerRestartPromise = spawnWorkerFromConfig(workerConfig)
+    .then(() => {
+      restartCount += 1;
+      return true;
+    })
+    .finally(() => {
+      workerRestartPromise = null;
+    });
+  return workerRestartPromise;
+}
+
+async function ensureWorkerReady() {
+  if (worker && !workerBroken) return true;
+  if (!workerConfig) return false;
+  try {
+    return await restartEngineWorker();
+  } catch {
+    return false;
+  }
+}
+
+export function cancelEngineGroup(group) {
+  if (!group) return 0;
+  const nextGen = (groupLatestGen.get(group) || 0) + 1;
+  groupLatestGen.set(group, nextGen);
+  let cancelled = 0;
+  for (const [id, entry] of pending) {
+    if (entry.group === group && entry.groupGen < nextGen) {
+      pending.delete(id);
+      cleanupPendingEntry(entry);
+      cancelled += 1;
+      if (entry.returnEnvelope) {
+        entry.resolve(makeEngineError("cancelled", "Calculation cancelled."));
+      } else {
+        entry.reject(new Error("Calculation cancelled."));
+      }
+    }
+  }
+  return cancelled;
 }
 
 function callDirectRaw(op, reqJson) {
@@ -106,24 +367,18 @@ export async function initEngine() {
   if (embeddedWasmEl && embeddedWasmEl.textContent) {
     const wasmBytes = decodeBase64(embeddedWasmEl.textContent);
     if (typeof Worker === "function" && embeddedWorkerEl && embeddedWorkerEl.textContent) {
+      const cfg = {
+        kind: "worker-single",
+        workerSrc: embeddedWorkerEl.textContent,
+        wasmBytes,
+      };
       try {
-        const blob = new Blob([embeddedWorkerEl.textContent], { type: "text/javascript" });
-        const blobUrl = URL.createObjectURL(blob);
-        worker = new Worker(blobUrl);
-        attachWorkerListeners(worker);
-        const copy = wasmBytes.slice();
-        const res = await postWorker({ type: "init", wasmBytes: copy.buffer }, [copy.buffer]);
-        URL.revokeObjectURL(blobUrl);
-        if (res.meta && res.meta.ok === "true") {
-          mode = "worker-single";
-          cachedMeta = res.meta.result;
-          return { mode, meta: cachedMeta };
-        }
+        await spawnWorkerFromConfig(cfg);
+        workerConfig = cfg;
+        mode = "worker-single";
+        return { mode, meta: cachedMeta };
       } catch {
-        if (worker) {
-          worker.terminate();
-          worker = null;
-        }
+        terminateWorkerInstance();
       }
     }
     // Graceful direct async WASM fallback when file:// restricts Blob Workers
@@ -147,43 +402,83 @@ export async function initEngine() {
 
   const workerUrl = new URL("./src/worker/engine-worker.js", window.location.href);
   const wasmUrl = new URL("./engine.wasm", window.location.href);
-  worker = new Worker(workerUrl.href);
-  attachWorkerListeners(worker);
-  const res = await postWorker({ type: "init", wasmUrl: wasmUrl.href });
-  if (!res.meta || res.meta.ok !== "true") {
-    throw new Error("WASM engine initialization returned an invalid envelope.");
-  }
+  const cfg = {
+    kind: "worker",
+    workerUrl: workerUrl.href,
+    wasmUrl: wasmUrl.href,
+  };
+  await spawnWorkerFromConfig(cfg);
+  workerConfig = cfg;
   mode = "worker";
-  cachedMeta = res.meta.result;
   return { mode, meta: cachedMeta };
 }
 
-export async function engineCall(op, reqObj = {}) {
+export async function engineCall(op, reqObj = {}, options = {}) {
+  const { timeoutMs = ENGINE_DEFAULT_TIMEOUT_MS, signal = null, group = null } = options || {};
+  if (signal?.aborted) {
+    return makeEngineError("cancelled", "Calculation cancelled.");
+  }
+  let groupGen = 0;
+  if (group) {
+    groupGen = (groupLatestGen.get(group) || 0) + 1;
+    groupLatestGen.set(group, groupGen);
+    for (const [id, entry] of pending) {
+      if (entry.group === group && entry.groupGen < groupGen) {
+        pending.delete(id);
+        cleanupPendingEntry(entry);
+        if (entry.returnEnvelope) {
+          entry.resolve(makeEngineError("cancelled", "Superseded by a newer request."));
+        } else {
+          entry.reject(new Error("Superseded by a newer request."));
+        }
+      }
+    }
+  }
+
   const reqJson = typeof reqObj === "string" ? reqObj : JSON.stringify(reqObj);
   let raw;
   if (mode === "tauri") {
     const invoke = getTauriInvoke();
     raw = await invoke("engine_call", { op, req: reqJson });
   } else if (mode === "worker" || mode === "worker-single") {
-    const res = await postWorker({ type: "call", op, req: reqJson });
+    const ready = await ensureWorkerReady();
+    if (!ready || !worker) {
+      return makeEngineError("engine_not_ready", "Calculation engine worker could not be restarted.");
+    }
+    const res = await postWorkerRaw(
+      worker,
+      workerEpoch,
+      { type: "call", op, req: reqJson },
+      [],
+      { timeoutMs, signal, group, groupGen, returnEnvelope: true },
+    );
+    if (res && res.ok === "false") {
+      return res;
+    }
     raw = res.raw;
   } else if (mode === "wasm-single" && directExports) {
     raw = await Promise.resolve().then(() => callDirectRaw(op, reqJson));
   } else {
-    return {
-      ok: "false",
-      error: {
-        code: "engine_not_ready",
-        field: null,
-        message: "Calculation engine is not ready.",
-      },
-    };
+    return makeEngineError("engine_not_ready", "Calculation engine is not ready.");
+  }
+
+  if (signal?.aborted || (group && groupLatestGen.get(group) !== groupGen)) {
+    return makeEngineError("cancelled", "Superseded by a newer request.");
   }
   return JSON.parse(raw);
 }
 
 export function getEngineMode() {
   return mode;
+}
+
+export function getEngineHealth() {
+  return {
+    mode,
+    ready: mode === "tauri" || mode === "wasm-single" || (Boolean(worker) && !workerBroken),
+    pendingCount: pending.size,
+    restartCount,
+  };
 }
 
 // Native and browser history loads return the canonical snapshot property.

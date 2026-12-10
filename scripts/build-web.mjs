@@ -47,6 +47,7 @@ const CSS_ORDER = [
 const JS_BUNDLE_ORDER = [
   "src/i18n-catalogs.js",
   "src/i18n.js",
+  "src/locale-number.js",
   "src/theme.js",
   "src/a11y-prefs.js",
   "src/icons.js",

@@ -26,14 +26,22 @@ export function sketchGeometry(item, win) {
       ]),
     ];
   }
-  if (item.kind === "vertical" || item.slope === null)
+  if (item.kind === "vertical" || item.vertical === true)
     return [
       [
         [x, win.yMin],
         [x, win.yMax],
       ],
     ];
-  const slope = item.slope ?? 0;
+  if (item.kind === "horizontal")
+    return [
+      [
+        [win.xMin, y],
+        [win.xMax, y],
+      ],
+    ];
+  if (item.slope === null || !Number.isFinite(item.slope)) return [];
+  const slope = item.slope;
   return [
     [
       [win.xMin, y + slope * (win.xMin - x)],
@@ -73,15 +81,33 @@ export async function placeSketch(doc, p, explore, repaint) {
     const horizontal = /^\s*x\s*(?:=|<|>|≤|≥)/i.test(doc.functions[doc.selected]?.expression || "");
     const result = await explore(horizontal ? p[1] : p[0]).catch(() => null);
     if (doc.sketchMode !== kind || !result?.tracePoint) return;
-    const slope =
-      kind === "tangent"
-        ? result.slope
-        : result.slope === null
-          ? 0
-          : result.slope === 0
-            ? null
-            : -1 / result.slope;
-    append({ kind, point: result.tracePoint, slope });
+    const status = result.derivativeStatus || (Number.isFinite(result.slope) ? "finite" : "unresolved");
+    if (status === "cusp" || status === "domain_error" || status === "unresolved") {
+      doc.sketchNotice = status;
+      repaint();
+      return { rejected: true, status };
+    }
+    doc.sketchNotice = "";
+    if (status === "vertical") {
+      if (kind === "tangent") {
+        append({ kind, point: result.tracePoint, slope: null, vertical: true });
+      } else {
+        append({ kind, point: result.tracePoint, slope: 0, vertical: false });
+      }
+      return;
+    }
+    if (!Number.isFinite(result.slope)) {
+      doc.sketchNotice = "unresolved";
+      repaint();
+      return { rejected: true, status: "unresolved" };
+    }
+    if (kind === "tangent") {
+      append({ kind, point: result.tracePoint, slope: result.slope, vertical: false });
+    } else if (result.slope === 0) {
+      append({ kind, point: result.tracePoint, slope: null, vertical: true });
+    } else {
+      append({ kind, point: result.tracePoint, slope: -1 / result.slope, vertical: false });
+    }
   } else append({ kind, point: p, text: kind === "text" ? doc.sketchText : "" });
 }
 export function bindSketch(canvas, doc, explore, repaint) {

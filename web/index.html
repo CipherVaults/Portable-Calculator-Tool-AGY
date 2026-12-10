@@ -95,6 +95,10 @@
   <main id="mainWorkspace" tabindex="-1">
     <div id="miniLaunchStatus" class="settings-status hidden" role="status" aria-live="polite"></div>
     <div class="store-safety-banner hidden" id="storeSafetyBanner" role="alert"></div>
+    <div class="session-persist-banner hidden" id="sessionPersistBanner" role="status" aria-live="polite" aria-atomic="true">
+      <span class="session-persist-text" id="sessionPersistText"></span>
+      <button class="utility-btn session-persist-export-btn" id="sessionPersistExportBtn" type="button" data-i18n="persist.exportRecovery">Export Recovery JSON</button>
+    </div>
     <nav class="quick-nav" id="quickNav" aria-label="Jump to calculator" data-i18n-aria-label="access.jumpCalculator"></nav>
 
     <div class="sr-only" id="layoutLiveStatus" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -215,7 +219,7 @@
               <div id="sciLcdViewport">
                 <div id="sciWorksheet">
                   <label class="sr-only" for="sciExprInput" data-i18n="sci.exprLabel">Expression</label>
-                  <input class="num-ltr" type="text" id="sciExprInput" autocomplete="off" spellcheck="false" dir="ltr" data-i18n-placeholder="sci.exprPlaceholder">
+                  <input class="num-ltr" type="text" id="sciExprInput" inputmode="none" autocomplete="off" spellcheck="false" dir="ltr" data-i18n-placeholder="sci.exprPlaceholder">
                   <button id="sciEvalBtn" type="button" data-i18n="sci.evalBtn">Evaluate</button>
                   <div class="num-ltr" id="sciDisplay" role="status" aria-live="polite">0</div>
                   <div class="hidden" id="sciError" role="alert"></div>
@@ -223,7 +227,7 @@
               </div>
               <div id="sciLcdSoftbar"></div>
             </div>
-            <span class="instrument-imprint" aria-hidden="true">NATURAL DISPLAY · 34-DIGIT RUST CORE</span>
+            <span class="instrument-imprint" aria-hidden="true">NATURAL DISPLAY · DECIMAL34 &amp; BINARY64 CORE</span>
             <div class="instrument-yoke" aria-hidden="true"></div>
             <div class="instrument-rocker" aria-hidden="true"></div>
             <div class="instrument-deck"></div>
@@ -410,7 +414,7 @@
                 </div>
               </div>
               <div class="units-exact-strip">
-                <span class="units-exact-tag" data-i18n="units.exactDefinition">Exact definition</span>
+                <span class="units-exact-tag" id="unitsExactTag" data-i18n="units.exactDefinition">Exact definition</span>
                 <span class="units-exact-text" id="unitsExactDefText"></span>
               </div>
             </div>
@@ -1800,6 +1804,10 @@
           <label class="settings-toggle-row" for="settingsTactileCheckbox">
             <span><strong data-i18n="modal.settings.tactileKeys">Tactile keys</strong><span class="contrast-description" data-i18n="modal.settings.tactileHint">Keys move slightly when you press them.</span></span>
             <input class="settings-checkbox" type="checkbox" id="settingsTactileCheckbox" checked>
+          </label>
+          <label class="settings-toggle-row" for="settingsSciResumeCheckbox">
+            <span><strong data-i18n="modal.settings.sciResumePowerOn">Resume last app on power-on</strong><span class="contrast-description" data-i18n="modal.settings.sciResumePowerOnHint">Return to your last active app instead of HOME after powering off.</span></span>
+            <input class="settings-checkbox" type="checkbox" id="settingsSciResumeCheckbox">
           </label>
           <div class="settings-field" id="settingsFinishField" hidden>
             <span class="settings-label" data-i18n="modal.settings.sciFinish">Scientific Pro hardware finish</span>

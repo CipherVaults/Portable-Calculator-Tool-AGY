@@ -1,7 +1,8 @@
 import { el, downloadTextFile } from "../dom.js";
 import { worksheetCsvCells, worksheetCsvText, worksheetRangePoints, worksheetPlot } from "./worksheet-graphs.js";
 import { engineCall } from "../engine.js";
-import { t, normalizeAsciiDigits, localizeDigits } from "../i18n.js";
+import { t, normalizeAsciiDigits, localizeDigits, getCurrentLocale } from "../i18n.js";
+import { parseLocalizedFiniteNumber } from "../locale-number.js";
 
 function lcdField(parent, caption, value, options) {
   const control = options
@@ -88,9 +89,9 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
     return normalizeAsciiDigits(fields.get(key).value.trim());
   }
   function number(key) {
-    const source = value(key);
-    if (!source || !Number.isFinite(Number(source))) throw Error(t("error.invalidNumber"));
-    return Number(source);
+    const parsed = parseLocalizedFiniteNumber(fields.get(key).value, getCurrentLocale());
+    if (!parsed.ok || parsed.empty) throw Error(t(parsed.messageKey || "error.invalidNumber"));
+    return parsed.number;
   }
   function list(key) {
     return value(key)
@@ -209,6 +210,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
           count: number("count"),
           step: number("step"),
           withCumulative: true,
+          angleUnit: angle(),
         },
       ];
     }
@@ -271,9 +273,9 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
       const file=csvFile.files[0]; if(!file)return;
       const token=++generation;
       try{
-        if(file.size>256*1024)throw Error(t("sci.invalid"));
+        if(file.size>1024*1024)throw Error(t("sci.invalid"));
         const cells=worksheetCsvCells(await file.text());
-        const response=await engineCall("calc.sheet.recalculate",{version:1,revision:revision+1,cells});
+        const response=await engineCall("calc.sheet.recalculate",{version:1,revision:revision+1,angleUnit:angle(),cells});
         if(token!==generation)return;
         if(response.ok!=="true")throw Error(response.error?.message||t("sci.invalid"));
         sources.clear();revision++; selected="A1";drawResult(response.result);sheetSelect("A1");error.textContent="";
@@ -390,7 +392,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
           for(let i=1;i<sequence.length;i++)staircase.push([sequence[i-1],sequence[i]],[sequence[i],sequence[i]]);
           const lo=Math.min(...sequence),hi=Math.max(...sequence),pad=Math.max((hi-lo)/12,0.05);
           const expression=value("rhs").replace(/\ba\s*\(\s*n\s*\)/gi,"(x)");
-          const curve=await engineCall("graph.sample",{functions:[{id:"a",expression}],xMin:lo-pad,xMax:hi+pad,yMin:lo-pad,yMax:hi+pad,pixelWidth:256});
+          const curve=await engineCall("graph.sample",{functions:[{id:"a",expression}],angleUnit:angle(),xMin:lo-pad,xMax:hi+pad,yMin:lo-pad,yMax:hi+pad,pixelWidth:256});
           if(!container.isConnected)return;
           if(curve.ok!=="true" || curve.result.curves[0].error)throw Error(t("bundle.webRule"));
           const paths=curve.result.curves[0].segments;
@@ -411,10 +413,10 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
         if (cells.length !== rows[0].length || !cells.every(Number.isFinite)) return false;
         cells.forEach((v, c) => next.set(String.fromCharCode(column + c) + (row + r), String(v)));
       }
-      if (next.size > 256) return false;
+      if (next.size > 2048) return false;
       const ticket = ++generation;
       const result = await engineCall("calc.sheet.recalculate", {
-        version: 1, revision: revision + 1,
+        version: 1, revision: revision + 1, angleUnit: angle(),
         cells: Array.from(next, ([key, source]) => ({ address: key, source })),
       });
       if (ticket !== generation || result.ok !== "true") return false;

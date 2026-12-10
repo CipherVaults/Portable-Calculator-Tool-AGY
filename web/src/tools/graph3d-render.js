@@ -234,9 +234,15 @@ export function g3Paint(canvas, scene) {
       );
   const inside = (p) => p.every((v) => Math.abs(v) <= extent);
   scene.meshes.forEach(({ mesh, slot }) => {
-    const { rows, cols, points } = mesh,
+    const { rows, cols, points, validCells, validRowEdges, validColEdges } = mesh,
       rgb = g3Rgb(palette.curves[slot]),
       wire = g3Mix(rgb, ink, 0.28);
+    const hasCellMask = Array.isArray(validCells) && rows > 1 && cols > 1 && validCells.length === (rows - 1) * (cols - 1);
+    const hasRowMask = Array.isArray(validRowEdges) && cols > 1 && validRowEdges.length === rows * (cols - 1);
+    const hasColMask = Array.isArray(validColEdges) && rows > 1 && validColEdges.length === (rows - 1) * cols;
+    const isCellValid = (r, c) => !hasCellMask || validCells[(r - 1) * (cols - 1) + (c - 1)] !== false;
+    const isRowEdgeValid = (r, c) => !hasRowMask || validRowEdges[r * (cols - 1) + (c - 1)] !== false;
+    const isColEdgeValid = (r, c) => !hasColMask || validColEdges[(r - 1) * cols + c] !== false;
     const stride = Math.max(1, Math.round(Math.max(rows, cols) / 15));
     if (!scene.transparent && rows > 1) {
       const projected = points.map((p) => (p && inside(p) ? project(p) : null));
@@ -267,11 +273,12 @@ export function g3Paint(canvas, scene) {
       }
       for (let r = 1; r < rows; r++)
         for (let c = 1; c < cols; c++) {
+          if (!isCellValid(r, c)) continue;
           const i = r * cols + c;
-          const top = (r - 1) % stride === 0,
-            right = c % stride === 0 || c === cols - 1;
-          const bottom = r % stride === 0 || r === rows - 1,
-            left = (c - 1) % stride === 0;
+          const top = (r - 1) % stride === 0 && isRowEdgeValid(r - 1, c),
+            right = (c % stride === 0 || c === cols - 1) && isColEdgeValid(r, c);
+          const bottom = (r % stride === 0 || r === rows - 1) && isRowEdgeValid(r, c),
+            left = (c - 1) % stride === 0 && isColEdgeValid(r, c - 1);
           face(i - cols - 1, i - cols, i, (top ? 1 : 0) | (right ? 2 : 0));
           face(i - cols - 1, i, i - 1, (bottom ? 2 : 0) | (left ? 4 : 0));
         }
@@ -282,9 +289,9 @@ export function g3Paint(canvas, scene) {
         const i = r * cols + c,
           p = points[i];
         if (!p) continue;
-        if (c && points[i - 1] && (r % stride === 0 || r === rows - 1))
+        if (c && points[i - 1] && isRowEdgeValid(r, c) && (r % stride === 0 || r === rows - 1))
           edge(p, points[i - 1], wire, rows === 1 ? 2 : 0.8);
-        if (r && points[i - cols] && (c % stride === 0 || c === cols - 1))
+        if (r && points[i - cols] && isColEdgeValid(r, c) && (c % stride === 0 || c === cols - 1))
           edge(p, points[i - cols], wire, 0.8);
       }
   });

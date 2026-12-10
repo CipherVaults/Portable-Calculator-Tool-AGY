@@ -1,6 +1,7 @@
 import { el, downloadTextFile } from "../dom.js";
 import { engineCall } from "../engine.js";
-import { t, normalizeAsciiDigits, localizeDigits } from "../i18n.js";
+import { t, normalizeAsciiDigits, localizeDigits, getCurrentLocale } from "../i18n.js";
+import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList } from "../locale-number.js";
 import { statPlot } from "./stat-plot.js";
 
 const statModels = {
@@ -51,9 +52,9 @@ const statTestIds = [
 const statCaption = (k) => t("lab." + k);
 const statNo = (n) => localizeDigits(String(n));
 const statNum = (raw) => {
-  const s = normalizeAsciiDigits(String(raw)).trim();
-  if (!s || !Number.isFinite(Number(s))) throw Error(t("error.invalidNumber"));
-  return Number(s);
+  const parsed = parseLocalizedFiniteNumber(raw, getCurrentLocale());
+  if (!parsed.ok || parsed.empty) throw Error(t(parsed.messageKey || "error.invalidNumber"));
+  return parsed.number;
 };
 function statTestTitle(id) {
   if (id === "regT") return statCaption("models") + " t";
@@ -70,20 +71,20 @@ const statSeq = (n) => Array.from({ length: n }, (_, i) => i + 1);
 const statChoice = (values) => values.map((v) => [String(v), statNo(v)]);
 const statDisplay = (n) =>
   n == null ? "—" : typeof n === "number" ? statNo(Number(n.toPrecision(15))) : String(n);
-const statListText = (raw) =>
-  normalizeAsciiDigits(raw)
-    .replace(/^\s*\{|\}\s*$/g, "")
-    .trim()
-    .split(/[\s,;،]+/)
-    .filter(Boolean)
-    .map(statNum);
+const statListText = (raw) => {
+  const split = splitLocalizedList(raw, getCurrentLocale());
+  if (!split.ok) throw Error(t(split.messageKey || "error.invalidNumber"));
+  return split.values.map((v) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) throw Error(t("error.invalidNumber"));
+    return n;
+  });
+};
 const statDecimalText = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 function statBatch(raw) {
-  const values = normalizeAsciiDigits(raw)
-    .replace(/^\s*\{|\}\s*$/g, "")
-    .trim()
-    .split(/[\s,;،]+/)
-    .filter(Boolean);
+  const split = splitLocalizedList(raw, getCurrentLocale());
+  if (!split.ok) throw Error(t(split.messageKey || "error.invalidNumber"));
+  const values = split.values;
   if (values.length > 999 || !values.every((v) => v.length <= 192 && statDecimalText.test(v)))
     throw Error(t("error.invalidNumber"));
   return values;
@@ -222,10 +223,17 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     if (index > d.values.length) throw Error(t("error.invalidNumber"));
     const values = d.values.slice(),
       colors = d.colors.slice();
-    let value = normalizeAsciiDigits(String(selection.value)).trim();
-    if (!value || value.length > 4096) throw Error(t("error.invalidNumber"));
-    if (!statDecimalText.test(value)) {
-      const evaluated = await engineCall("calc.scientific.eval", { expression: value, angleUnit: angle() });
+    const rawCell = String(selection.value ?? "").trim();
+    if (!rawCell || rawCell.length > 4096) throw Error(t("error.invalidNumber"));
+    const parsedScalar = parseLocalizedNumber(rawCell, getCurrentLocale());
+    let value;
+    if (parsedScalar.ok && !parsedScalar.empty && statDecimalText.test(parsedScalar.canonical)) {
+      value = parsedScalar.canonical;
+    } else if (parsedScalar.code === "malformed_grouping") {
+      throw Error(t(parsedScalar.messageKey));
+    } else {
+      const exprValue = normalizeAsciiDigits(rawCell).replaceAll("\u066B", ".");
+      const evaluated = await engineCall("calc.scientific.eval", { expression: exprValue, angleUnit: angle() });
       if (revision !== generation) return;
       if (evaluated.ok !== "true" || !statDecimalText.test(evaluated.result.value))
         throw Error(t("sci.invalid"));

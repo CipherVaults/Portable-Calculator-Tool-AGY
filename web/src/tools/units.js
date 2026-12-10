@@ -5,7 +5,8 @@
 
 import { engineCall } from "../engine.js";
 import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList } from "../dom.js";
-import { localizeDigits, t } from "../i18n.js";
+import { getCurrentLocale, localizeDigits, t } from "../i18n.js";
+import { formatLocaleScalarInput, parseLocalizedNumber } from "../locale-number.js";
 
 export const UNIT_CATEGORY_DOTS = {
   length: "",
@@ -53,6 +54,7 @@ export function initUnitsTool({
   const resultEl = byId("unitsResult");
   const allPanelEl = byId("unitsAllPanel");
   const allGridEl = byId("unitsAllGrid");
+  const exactTagEl = byId("unitsExactTag");
   const exactDefEl = byId("unitsExactDefText");
   const dockUnitsHost = byId("dockUnitsHost");
   const traceEl = byId("unitsTrace");
@@ -107,10 +109,31 @@ export function initUnitsTool({
         if (split >= 0) return labeled(t("units.trace.base"), line.slice(split + 3));
       }
       if (line.startsWith("SI base: ")) return labeled(t("units.trace.base"), line.slice(9));
-      if (line.startsWith("Exact factor: ")) return labeled(t("units.trace.factor"), line.slice(14));
+      if (line.startsWith("Conversion factor: ")) {
+        const rhs = line.slice(19);
+        const factorLabel = t("units.trace.factor") + " (" + t("units.approxLabel") + ")";
+        return labeled(factorLabel, rhs);
+      }
+      if (line.startsWith("Approximate factor: ")) {
+        return labeled(t("units.trace.factor") + " (" + t("units.approxLabel") + ")", line.slice(20));
+      }
+      if (line.startsWith("Rounded factor: ")) {
+        return labeled(t("units.trace.factor") + " (" + t("units.approxLabel") + ")", line.slice(16));
+      }
+      if (line.startsWith("Exact factor: ")) {
+        const rhs = line.slice(14);
+        const factorApprox = isLongDecimalRatio(rhs);
+        const factorLabel = factorApprox
+          ? t("units.trace.factor") + " (" + t("units.approxLabel") + ")"
+          : t("units.trace.factor");
+        return labeled(factorLabel, rhs);
+      }
       if (line.startsWith("Formula: ")) return labeled(t("units.trace.formula"), line.slice(9));
       if (line === "Note: value is below absolute zero (0 K / −273.15 °C).") {
         return labeled(t("units.trace.belowZero"), "0 K / −273.15 °C");
+      }
+      if (line.startsWith("Note: SI base intermediate exceeds")) {
+        return [t("units.trace.directRange")];
       }
       if (!line.startsWith("Definition: ")) return [math(line)];
       const note = line.slice(12);
@@ -129,11 +152,31 @@ export function initUnitsTool({
     return lines.map(line => el("bdi", { attrs: { dir: "auto" } }, parts(String(line))));
   }
 
+  function isLongDecimalRatio(text) {
+    const matches = String(text ?? "").match(/\d+\.\d{24,}/g);
+    return Boolean(matches && matches.length > 0);
+  }
+
+  function isApproximateConversion(res) {
+    if (!res) return false;
+    if (res.exact === false || res.factorExact === false || res.inverseFactorExact === false) return true;
+    const steps = Array.isArray(res.steps) ? res.steps : [];
+    if (steps.some((s) => /^(?:Approximate|Rounded|Conversion) factor:/i.test(String(s.text || "")))) return true;
+    if (res.factor && isLongDecimalRatio(res.factor)) return true;
+    if (res.value && isLongDecimalRatio(res.value)) return true;
+    return false;
+  }
+
   function renderSteps(res) {
     const rows = traceRows(res.steps.map(step => step.text), res);
     stepText = rows.map(row => row.textContent).join("\n");
     if (traceEl) traceEl.replaceChildren(...rows.map(row => el("li", {}, [row.cloneNode(true)])));
     if (copyStepsBtn) copyStepsBtn.disabled = !rows.length;
+    if (exactTagEl) {
+      exactTagEl.textContent = isApproximateConversion(res)
+        ? t("units.approxFactor")
+        : t("units.exactDefinition");
+    }
     if (exactDefEl) exactDefEl.replaceChildren(...rows.flatMap((row, i) => i ? [" · ", row] : [row]));
   }
 
@@ -150,7 +193,9 @@ export function initUnitsTool({
       valueInput.setAttribute("aria-invalid", "true");
       valueInput.setAttribute("aria-describedby", "unitsValueInput-error");
       valueInput.classList.add("is-invalid");
-      if (error.code === "overflow" || error.code === "underflow") {
+      if (error.messageKey) {
+        valueErrorEl.textContent = t(error.messageKey);
+      } else if (error.code === "overflow" || error.code === "underflow") {
         const limit = error.code === "overflow" ? "1e9999" : "1e-9999";
         valueErrorEl.textContent = t("units.trace.range") + " (" + limit + ")";
       } else {
@@ -166,11 +211,62 @@ export function initUnitsTool({
     }
   }
 
-  function renderResultBox(text, isError = false) {
+  function renderResultBox(
+    text,
+    { isError = false, unitSymbol = "", fullValue = null, isApprox = false, exactRatio = null } = {},
+  ) {
     if (!resultEl) return;
     const prefix = el("span", { className: "result-prefix", text: "=", attrs: { "aria-hidden": "true" } });
-    const valSpan = el("span", { className: isError ? "result-value is-error" : "result-value num-ltr", text });
-    resultEl.replaceChildren(el("div", { className: "result-primary" }, [prefix, valSpan]));
+    if (isError || !unitSymbol) {
+      const valSpan = el("span", { className: isError ? "result-value is-error" : "result-value num-ltr", text });
+      resultEl.replaceChildren(el("div", { className: "result-primary" }, [prefix, valSpan]));
+      return;
+    }
+    const localizedNum = localizeDigits(text);
+    const numSpan = el("span", {
+      className: "units-result-num num-ltr",
+      text: localizedNum,
+      attrs: { title: (fullValue || text) + " " + unitSymbol },
+    });
+    const unitSpan = el("span", { className: "units-result-unit", text: unitSymbol });
+    const valSpan = el("span", { className: "result-value num-ltr" }, [numSpan, " ", unitSpan]);
+    const children = [el("div", { className: "result-primary" }, [prefix, valSpan])];
+
+    const canonicalFull = String(fullValue ?? text);
+    if (canonicalFull.length > 18 || canonicalFull !== text || isApprox || exactRatio) {
+      const copyExactBtn = el("button", {
+        type: "button",
+        className: "units-full-copy-btn",
+        text: t("units.copyCanonical"),
+      });
+      copyExactBtn.addEventListener("click", () => {
+        copyToClipboard(canonicalFull, copyExactBtn, t("units.copyCanonical"), t("action.copied"));
+      });
+      const bodyNodes = [
+        el("code", {
+          className: "units-full-code num-ltr",
+          text: localizeDigits(canonicalFull) + " " + unitSymbol,
+        }),
+        copyExactBtn,
+      ];
+      if (exactRatio) {
+        bodyNodes.push(
+          el("span", {
+            className: "units-exact-text num-ltr",
+            text: t("units.exactRatio") + ": " + localizeDigits(exactRatio),
+          }),
+        );
+      }
+      const disclosure = el("details", { className: "units-full-disclosure" }, [
+        el("summary", {
+          className: "units-full-summary",
+          text: isApprox ? t("units.approxSummary") : t("units.fullValue"),
+        }),
+        el("div", { className: "units-full-body" }, bodyNodes),
+      ]);
+      children.push(disclosure);
+    }
+    resultEl.replaceChildren(...children);
   }
 
   function renderCategoryPills() {
@@ -259,6 +355,7 @@ export function initUnitsTool({
   function clearOutput() {
     lastResult = null;
     stepText = "";
+    if (exactTagEl) exactTagEl.textContent = t("units.exactDefinition");
     if (exactDefEl) exactDefEl.textContent = t("units.hint");
     renderResultBox("—");
     renderTraceList(traceEl, [t("units.hint")], true);
@@ -282,13 +379,20 @@ export function initUnitsTool({
         cancelAutoSave("units:" + cat.id);
         return;
       }
+      const parsed = parseLocalizedNumber(rawVal, getCurrentLocale());
+      if (!parsed.ok) {
+        setValueError({ code: parsed.code, messageKey: parsed.messageKey });
+        clearOutput();
+        cancelAutoSave("units:" + cat.id);
+        return;
+      }
       const fromId = fromSelect.value;
       const toId = toSelect.value;
       const resp = await engineCall("units.convert", {
         category: cat.id,
         from: fromId,
         to: toId,
-        value: rawVal,
+        value: parsed.canonical,
         includeAll: true,
       });
       if (resp.ok !== "true") {
@@ -302,7 +406,12 @@ export function initUnitsTool({
       lastResult = res;
 
       const primaryText = res.display + " " + res.toSymbol;
-      renderResultBox(localizeDigits(primaryText));
+      renderResultBox(res.display, {
+        unitSymbol: res.toSymbol,
+        fullValue: res.value,
+        isApprox: isApproximateConversion(res),
+        exactRatio: res.exactRatio || null,
+      });
 
       const steps = Array.isArray(res.steps) ? res.steps : [];
       renderSteps(res);
@@ -466,11 +575,17 @@ export function initUnitsTool({
         onCategorySelected(cat.id, categoryName(cat), cat.units.length);
       }
       if (lastResult) {
-        renderResultBox(localizeDigits(lastResult.display + " " + lastResult.toSymbol));
+        renderResultBox(lastResult.display, {
+          unitSymbol: lastResult.toSymbol,
+          fullValue: lastResult.value,
+          isApprox: isApproximateConversion(lastResult),
+          exactRatio: lastResult.exactRatio || null,
+        });
         renderSteps(lastResult);
         renderAllUnitsGrid(lastResult.allUnits, lastResult.to, lastResult.from);
-      } else if (exactDefEl) {
-        exactDefEl.textContent = t("units.hint");
+      } else {
+        if (exactTagEl) exactTagEl.textContent = t("units.exactDefinition");
+        if (exactDefEl) exactDefEl.textContent = t("units.hint");
       }
     },
     getCategories: () => categories,
@@ -490,7 +605,7 @@ export function initUnitsTool({
       const catId = inp.category || entry?.calculator || "length";
       selectCategory(catId, false, inp.from || null, inp.to || null);
       if (valueInput && inp.value !== undefined) {
-        valueInput.value = String(inp.value);
+        valueInput.value = formatLocaleScalarInput(inp.value, getCurrentLocale());
       }
       await runConvert("none");
       return "card-units";

@@ -217,7 +217,23 @@
   background: var(--hw-home-tile-2);
 }
 #sciLcdViewport .lcd-sleep {
-  background: var(--face-strip);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+#sciLcd[data-power="off"] {
+  background: var(--face-lcd-off);
+  box-shadow:
+    0 0 0 calc(2 * var(--sci-u)) var(--face-screen-edge),
+    0 0 0 calc(3.5 * var(--sci-u)) var(--face-screen-lip),
+    inset 0 0 calc(8 * var(--sci-u)) var(--face-lcd-off-inset);
+}
+#sciLcd[data-power="off"] > #sciLcdStatus,
+#sciLcd[data-power="off"] > #sciLcdSoftbar,
+#sciLcd[data-power="off"] > #sciLcdViewport > .lcd-content {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 #sciWorksheet {
   padding: 0.55em 0.7em;

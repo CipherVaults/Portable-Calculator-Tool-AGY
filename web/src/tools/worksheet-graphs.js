@@ -6,7 +6,7 @@ import { readGraphPalette } from "./graphing.js";
 // Parse CSV in one pass. Limits match the worksheet engine and preserve quoted
 // commas, line breaks and doubled quotes. A malformed import never edits cells.
 export function worksheetCsvCells(csv) {
-  if (csv.length > 256 * 1024) throw Error(t("sci.invalid"));
+  if (csv.length > 1024 * 1024) throw Error(t("sci.invalid"));
   const cells = [];
   let row = 1,
     column = 0,
@@ -16,7 +16,7 @@ export function worksheetCsvCells(csv) {
   function finish() {
     if (row > 999 || column >= 26 || raw.length > 1024) throw Error(t("sci.invalid"));
     if (raw) cells.push({ address: String.fromCharCode(65 + column) + row, source: raw });
-    if (cells.length > 256) throw Error(t("sci.invalid"));
+    if (cells.length > 2048) throw Error(t("sci.invalid"));
     column++;
     raw = "";
     closed = false;

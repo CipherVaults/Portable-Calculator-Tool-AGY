@@ -1,6 +1,7 @@
 import { engineCall, historySnapshot } from "../engine.js";
 import { el, byId, focusableWithin } from "../dom.js";
-import { t, localizeDigits, normalizeAsciiDigits } from "../i18n.js";
+import { t, localizeDigits } from "../i18n.js";
+import { normalizeExpressionNumbers } from "../locale-number.js";
 import { mountInstrumentHardware, instrumentGlyph } from "./instrument-hardware.js";
 import { createInstrumentGraph } from "./instrument-graph.js";
 import { createMathEditor, mathDocument } from "./math-document.js";
@@ -180,11 +181,44 @@ export function initScientificTool({
   openTool,
   onSelectSciFinish,
   onSubmodeChanged,
+  onPersistStateChange,
+  getResumeOnPowerOn = () => false,
   surface = "main",
 }) {
   const card = byId("card-scientific");
   const hw = mountInstrumentHardware(card, dispatch);
-  const { viewport, status, softbar } = hw;
+  const { lcd, viewport, status, softbar } = hw;
+  let lastDeckInputWasTouch = false;
+  function isTouchHandheld() {
+    return (
+      lastDeckInputWasTouch ||
+      (typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(pointer: coarse)").matches)
+    );
+  }
+  function focusWithoutSoftKeyboard(node) {
+    if (!node || !node.isConnected) return;
+    const isSoftKeyboardInput =
+      (node.tagName === "INPUT" || node.tagName === "TEXTAREA") &&
+      node.inputMode !== "none" &&
+      !node.readOnly &&
+      !node.disabled;
+    if (isSoftKeyboardInput && isTouchHandheld()) return;
+    node.focus({ preventScroll: true });
+  }
+  function blurSoftKeyboardIfNeeded() {
+    if (!isTouchHandheld()) return;
+    const active = document.activeElement;
+    if (
+      active &&
+      (active.tagName === "INPUT" || active.tagName === "TEXTAREA") &&
+      active.inputMode !== "none" &&
+      typeof active.blur === "function"
+    ) {
+      active.blur();
+    }
+  }
   const sheet = byId("sciWorksheet");
   const expression = byId("sciExprInput"),
     display = byId("sciDisplay"),
@@ -386,7 +420,7 @@ export function initScientificTool({
       }
       return mathEditor.insert(text, { erase, overwrite, replace });
     }
-    field.focus({ preventScroll: true });
+    focusWithoutSoftKeyboard(field);
     let start = field.selectionStart,
       end = field.selectionEnd;
     if (erase && start === end)
@@ -416,7 +450,7 @@ export function initScientificTool({
           exact = row.exact;
           evaluated = true;
           changeTab("worksheet");
-          expression.focus();
+          focusWithoutSoftKeyboard(expression);
         });
         button.dataset.historyIndex = String(i);
         host.append(button);
@@ -534,24 +568,33 @@ export function initScientificTool({
     const reduced = await reduceCatalogExpression(indexed, unit, previousAns, scalarBindings);
     const root = mathDocument(reduced);
     const complexAns = previousAns.endsWith("i");
-    let r = await engineCall("calc.scientific.document", {
-      version: 1,
-      root,
-      bindings: {
-        ...scalarBindings,
-        Ans: complexAns ? "0" : previousAns,
-      },
-      angleUnit: unit,
-      requestedRepresentation: "decimal",
-    });
-    // The real worksheet retains its exact/surd engine. Resolve imaginary
-    // operands and principal square roots using the complex arithmetic engine.
     const complexSource = substituteScientificBindings(reduced, bindings);
-    if (
-      (complexAns && /\bans\b/i.test(reduced)) ||
-      (r.ok !== "true" && /(?:^|[^a-zA-Z_])i\b|sqrt\s*\(|√/i.test(complexSource))
-    ) {
+    const hasExplicitImaginary =
+      (complexAns && /\bans\b/i.test(reduced)) || /(?:^|[^a-zA-Z_])i(?![a-zA-Z_])/.test(complexSource);
+    const allowComplexExtension = complexMode !== "real";
+    let r = null;
+    if (hasExplicitImaginary) {
       r = await engineCall("calc.complex.eval", { expression: complexSource, ans: previousAns });
+    } else {
+      r = await engineCall("calc.scientific.document", {
+        version: 1,
+        root,
+        bindings: {
+          ...scalarBindings,
+          Ans: complexAns ? "0" : previousAns,
+        },
+        angleUnit: unit,
+        requestedRepresentation: "decimal",
+      });
+      if (r.ok !== "true" && allowComplexExtension) {
+        const complexReply = await engineCall("calc.complex.eval", {
+          expression: complexSource,
+          ans: previousAns,
+        });
+        if (complexReply.ok === "true") {
+          r = complexReply;
+        }
+      }
     }
     if (r.ok !== "true") throw Error(r.error?.message || t("sci.invalid"));
     const value = String(r.result.value);
@@ -566,6 +609,8 @@ export function initScientificTool({
       special: "",
       exact: reduced === indexed ? (r.result.exact ?? null) : null,
       display: value,
+      arithmeticTier: r.result.arithmeticTier ?? (hasExplicitImaginary || (allowComplexExtension && value.endsWith("i")) ? "decimal34" : "decimal34"),
+      precision: r.result.precision ?? null,
     };
   }
   async function calculateSource(source, unit, previousAns, ticket, save, approximate) {
@@ -634,9 +679,12 @@ export function initScientificTool({
         const inputs = {
           expression: source,
           angleUnit: unit,
+          complexMode,
           ans: first.prior,
           canonical: value,
           bindings: Object.fromEntries(symbols),
+          ...(first.arithmeticTier ? { arithmeticTier: first.arithmeticTier } : {}),
+          ...(first.precision != null ? { precision: first.precision } : {}),
         };
         const result =
           first.special || (first.exact && resultFormat === "exact" && !approximate ? first.exact : value);
@@ -666,7 +714,7 @@ export function initScientificTool({
     }
   }
   function evaluate(save = true, previousAns = null, approximate = false) {
-    const source = normalizeAsciiDigits(expression.value),
+    const source = normalizeExpressionNumbers(expression.value),
       unit = angleUnit,
       ticket = ++exprRevision;
     if (!source.trim()) return Promise.resolve();
@@ -846,8 +894,21 @@ export function initScientificTool({
   }
   function drawChrome() {
     const top = lcdScreenStack.at(-1);
-    byId("sciAlphaBtn")?.setAttribute("aria-pressed", String(modifier === "alpha" || modifier === "a-lock"));
-    byId("sciShiftMirrorBtn")?.setAttribute("aria-pressed", String(modifier === "shift"));
+    const sleeping = top?.kind === "sleep";
+    card.dataset.lcdPower = sleeping ? "off" : "on";
+    if (lcd) lcd.dataset.power = sleeping ? "off" : "on";
+    status.inert = sleeping;
+    softbar.inert = sleeping;
+    status.setAttribute("aria-hidden", String(sleeping));
+    softbar.setAttribute("aria-hidden", String(sleeping));
+    byId("sciAlphaBtn")?.setAttribute("aria-pressed", String(!sleeping && (modifier === "alpha" || modifier === "a-lock")));
+    byId("sciShiftMirrorBtn")?.setAttribute("aria-pressed", String(!sleeping && modifier === "shift"));
+    hw.setModifier(sleeping ? "" : modifier, { announce: !sleeping });
+    if (sleeping) {
+      status.replaceChildren();
+      softbar.replaceChildren();
+      return;
+    }
     status.replaceChildren(
       instrumentGlyph("battery"),
       el("span", { text: { deg: "Deg", rad: "Rad", grad: "Grad" }[graphApp() ? graphAngle : angleUnit] }),
@@ -931,6 +992,12 @@ export function initScientificTool({
     overlay?.remove();
     overlay = null;
     content.inert = false;
+    card.dataset.lcdPower = "on";
+    if (lcd) lcd.dataset.power = "on";
+    status.inert = false;
+    softbar.inert = false;
+    status.setAttribute("aria-hidden", "false");
+    softbar.setAttribute("aria-hidden", "false");
   }
   function back() {
     if (!lcdScreenStack.length) {
@@ -957,7 +1024,7 @@ export function initScientificTool({
     drawChrome();
     drawOverlay(true);
     if (!lcdScreenStack.length && opener?.node.isConnected) {
-      opener.node.focus({ preventScroll: true });
+      focusWithoutSoftKeyboard(opener.node);
       if (opener.start !== null && opener.node.setSelectionRange)
         opener.node.setSelectionRange(opener.start, opener.end);
     }
@@ -1203,7 +1270,16 @@ export function initScientificTool({
           label,
           run: () => {
             complexMode = v;
-            setApp(v === "real" ? "calculate" : "complex");
+            if (app === "complex") {
+              forms.get("complex")?.show?.();
+              drawChrome();
+              session.schedule();
+            } else if (app === "calculate") {
+              drawChrome();
+              session.schedule();
+            } else {
+              setApp(v === "real" ? "calculate" : "complex");
+            }
           },
         })),
       },
@@ -1335,7 +1411,7 @@ export function initScientificTool({
             control.value = o.value;
             control.dispatchEvent(new Event("change", { bubbles: true }));
             control.dispatchEvent(new Event("input", { bubbles: true }));
-            control.focus();
+            focusWithoutSoftKeyboard(control);
           },
         })),
     );
@@ -1350,16 +1426,27 @@ export function initScientificTool({
       .filter(node => !node.disabled && node.getClientRects().length) : focusableWithin(content);
     if (!nodes.length) return;
     const idx = nodes.indexOf(document.activeElement);
-    nodes[Math.max(0, Math.min(nodes.length - 1, idx + (key === "up" ? -1 : 1)))]?.focus();
+    focusWithoutSoftKeyboard(nodes[Math.max(0, Math.min(nodes.length - 1, idx + (key === "up" ? -1 : 1)))]);
   }
-  function dispatch(key) {
+  function dispatch(key, meta = null) {
+    lastDeckInputWasTouch = Boolean(meta?.touch);
+    blurSoftKeyboardIfNeeded();
     if (key === "on") {
+      const wasSleeping = lcdScreenStack.at(-1)?.kind === "sleep";
       dismissAll();
       modifier = "";
       error.classList.add("hidden");
       expression.removeAttribute("aria-invalid");
+      if (wasSleeping) {
+        hw.announce(t("sci.powerOn"));
+        if (!getResumeOnPowerOn()) {
+          render();
+          home();
+          return;
+        }
+      }
       render();
-      activeField()?.focus({ preventScroll: true });
+      focusWithoutSoftKeyboard(activeField());
       return;
     }
     if (lcdScreenStack.at(-1)?.kind === "sleep") return;
@@ -1402,9 +1489,12 @@ export function initScientificTool({
       }
     }
     if (modifier === "shift" && key === "ac") {
+      graph.stop?.();
+      session.flushNow();
       dismissAll();
       modifier = "";
-      frame("sleep", "OFF", []);
+      frame("sleep", t("sci.keyOff"), []);
+      hw.announce(t("sci.powerOff"));
       return;
     }
     if (modifier === "shift" && key === "var-x") {
@@ -1488,7 +1578,7 @@ export function initScientificTool({
       }
       const f = activeField();
       if (f && f.selectionStart !== null && ["left", "right"].includes(key)) {
-        f.focus();
+        focusWithoutSoftKeyboard(f);
         const pos = Math.max(
           0,
           Math.min(f.value.length, key === "left" ? f.selectionStart - 1 : f.selectionEnd + 1),
@@ -1773,13 +1863,14 @@ export function initScientificTool({
     }
     return "card-scientific";
   }
-  if (session.initial) {
-    const saved = session.initial,
-      c = saved.calculator,
+  function applySessionDocument(saved) {
+    if (!saved || typeof saved !== "object") return;
+    const c = saved.calculator,
       o = saved.options;
-    for (const [id, last] of Object.entries(saved.lastTabs))
+    lastTabs.clear();
+    for (const [id, last] of Object.entries(saved.lastTabs || {}))
       if (Object.hasOwn(LCD_TABS, id) && LCD_TABS[id].includes(last)) lastTabs.set(id, last);
-    app = saved.app;
+    app = LCD_TABS[saved.app] ? saved.app : "graph";
     if (companionApps.has(app)) companionTab = app;
     tab =
       LCD_TABS[app].includes(saved.tab) || (graphApp() && saved.tab === "parameters")
@@ -1792,24 +1883,79 @@ export function initScientificTool({
     resultFormat = o.resultFormat;
     approximateDisplay = c.approximate === true;
     showOptionNumbers = o.showOptionNumbers ?? true;
-    for (const [id, v] of Object.entries(saved.symbols)) symbols.set(id, v);
+    formatKey = o.formatKey ?? "toggle";
+    exponentKey = o.exponentKey ?? "engineering";
+    seed = saved.seed ?? 1;
+    worksheetText = c.special ?? "";
+    worksheetRows = Array.isArray(saved.worksheet) ? saved.worksheet : [];
+    for (const k of Object.keys(variableData)) delete variableData[k];
+    if (saved.variableData && typeof saved.variableData === "object") {
+      Object.assign(variableData, saved.variableData);
+    }
+    if (Number.isInteger(saved.listFile) && saved.listFile >= 1 && saved.listFile <= 6) {
+      try {
+        listBook.select(saved.listFile);
+      } catch {
+        // ignore invalid list file index
+      }
+    }
+    symbols.clear();
+    for (const [id, v] of Object.entries(saved.symbols || {})) symbols.set(id, v);
     expression.value = c.expression;
     expression.setSelectionRange(c.start, c.end);
     ans = c.ans;
     canonical = c.canonical;
     exact = c.exact;
     evaluated = c.evaluated;
+    deferredForms.clear();
+    for (const [id, data] of Object.entries(saved.forms || {})) {
+      deferredForms.set(id, data);
+    }
+    for (const [id, controller] of [...forms, ...aux]) {
+      if (deferredForms.has(id)) recoverForm(id, controller);
+    }
+    if (statLab && saved.statLab) statLab.restore(saved.statLab);
     graph.restoreSession(saved.graph);
     if (evaluated && !approximateDisplay && resultFormat === "dms") chooseFormat("dms");
   }
+  if (session.initial) {
+    applySessionDocument(session.initial);
+  }
   render();
   session.attach(captureSession, card);
+  session.onStateChange((info) => {
+    card.dataset.sessionState = info.state;
+    onPersistStateChange?.(info);
+  });
   return {
     setMode,
     settings,
     applySettings,
     restoreEntry,
     graph,
+    captureProjectSession: captureSession,
+    exportStatListFiles: () => session.exportAllListFiles(),
+    snapshotProjectStorage: () => ({
+      rawEnvelope: session.snapshotRawEnvelope(),
+      rawLists: session.snapshotRawListFiles(),
+    }),
+    restoreProjectStorage: (snap) => {
+      if (!snap) return;
+      session.restoreRawListFiles(snap.rawLists);
+      session.restoreRawEnvelope(snap.rawEnvelope);
+    },
+    applyImportedProject: ({ scientificSession, statListFiles } = {}) => {
+      if (statListFiles && typeof statListFiles === "object") {
+        if (!session.importAllListFiles(statListFiles)) return false;
+      }
+      if (scientificSession) {
+        if (!session.replaceDocument(scientificSession)) return false;
+        applySessionDocument(scientificSession);
+      }
+      render();
+      return true;
+    },
+    getPersistState: () => session.getState(),
     onActivated: () => {
       render();
     },
@@ -1827,6 +1973,7 @@ export function initScientificTool({
     clearAll: () => dispatch("ac"),
     onLocaleChanged: () => {
       dismissAll();
+      hw.setModifier(modifier, { announce: false });
       render();
     },
     onMemoryUpdated: drawCompanionList,

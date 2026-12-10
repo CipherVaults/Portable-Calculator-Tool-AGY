@@ -189,6 +189,7 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
           start: args[2],
           end: args[3],
           step: args[4] ?? "1",
+          angleUnit,
         };
       else if (name === "ran#") request = { action: "random", seed: args[0] ? Number(args[0]) : nextSeed };
       else if (name === "ransamp#") {

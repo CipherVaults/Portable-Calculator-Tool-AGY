@@ -1011,6 +1011,8 @@
   --face-screen-lip: #494f4e;
   --face-screen: #ffffff;
   --face-screen-ink: #18272b;
+  --face-lcd-off: linear-gradient(155deg, #161b1f 0%, #0d1114 55%, #11161a 100%);
+  --face-lcd-off-inset: rgba(0, 0, 0, 0.55);
   --face-strip: #000000;
   --face-strip-ink: #ffffff;
   --face-cap: radial-gradient(ellipse at 40% 27%, #f3f0eb 0%, #e4e1dd 32%, #d2d0cd 66%, #b8b9b8 100%);

@@ -29,7 +29,14 @@ const BACKUPS_STORE = "backups";
 const HISTORY_META_KEY = "history_meta";
 const HISTORY_COUNTS_KEY = "history_counts";
 const LS_PREFIX = "pcalc:v1:";
+const LS_MEMORY_BANK_KEY = "pcalc:v1:memoryBank";
+const GEO_FIGURE_PREFIX = "pcalc:geometry:figure:";
 const MAX_BACKUPS_PER_STEM = 3;
+let lastHistoryError = null;
+
+export function getLastHistoryError() {
+  return lastHistoryError;
+}
 
 export const DEFAULT_CALENDAR = Object.freeze({
   weekend: [6, 7],
@@ -653,6 +660,7 @@ function isStructurallyValidHistoryRecord(rec) {
 // Mini and Main can save at the same time. Apply each row-level change to the
 // latest canonical document and let the native lock compare the exact snapshot.
 async function mutateDesktopHistory(invoke, edit) {
+  lastHistoryError = null;
   async function compareAndSave() {
     for (let attempt = 0; attempt <= 50; attempt++) {
       const snapshot = await invoke("store_load", { name: "history" });
@@ -662,18 +670,29 @@ async function mutateDesktopHistory(invoke, edit) {
       }
       const expected = snapshot.doc ?? null;
       const current = expected === null ? [] : JSON.parse(expected).entries;
-      const { kept } = enforceHistoryCaps(edit(current));
-      const json = JSON.stringify({ schemaVersion: CURRENT_SCHEMA_VERSION, entries: kept });
+      const prevProtected = current.reduce((n, row) => n + Number(isProtectedEntry(row)), 0);
+      const nextRaw = edit(current);
+      const capped = enforceHistoryCaps(nextRaw);
+      if (capped.protectedCapExceeded && capped.protectedCount > prevProtected) {
+        lastHistoryError = "protected_cap_reached";
+        return false;
+      }
+      const json = JSON.stringify({ schemaVersion: CURRENT_SCHEMA_VERSION, entries: capped.kept });
       const result = await invoke("store_save_if", { name: "history", expected, json });
       if (result.ok) return true;
-      if (result.error !== "conflict") return false;
+      if (result.error !== "conflict") {
+        lastHistoryError = result.error || "write_failed";
+        return false;
+      }
     }
+    lastHistoryError = "conflict";
     return false;
   }
   try {
     if (navigator.locks) return await navigator.locks.request("pcalc-desktop-history", compareAndSave);
     return await compareAndSave();
   } catch {
+    lastHistoryError = "write_failed";
     return false;
   }
 }
@@ -833,8 +852,10 @@ export async function loadHistoryEntries() {
 }
 
 // IndexedDB serializes overlapping readwrite transactions across the entire origin.
-// Maintain the two cap counts with the rows, then evict oldest-first only on overflow.
+// Maintain the two cap counts with the rows, then evict oldest-first ONLY for unprotected
+// entries (UX-07: NEVER silently evict pinned/marked/noted protected entries).
 async function mutateWebHistory(entries, deletedIds, evictedIds = [], patchExisting = false) {
+  lastHistoryError = null;
   try {
     const db = await openIdb();
     const tx = openIdbTx(db, [HISTORY_STORE, DOCS_STORE], "readwrite");
@@ -851,39 +872,59 @@ async function mutateWebHistory(entries, deletedIds, evictedIds = [], patchExist
       const refreshed = await loadHistoryEntries();
       return !refreshed.status.readOnly && mutateWebHistory(entries, deletedIds, evictedIds, true);
     }
-    let { total, protected: protectedCount } = counts ?? { total: 0, protected: 0 };
+    const prevCounts = counts ?? { total: 0, protected: 0 };
+    let { total, protected: protectedCount } = prevCounts;
+    const prevProtectedCount = prevCounts.protected;
     for (const row of oldRows) {
       if (!row) {
-        if (patchExisting) return false;
+        if (patchExisting) {
+          tx.abort();
+          return false;
+        }
         continue;
       }
       if (patchExisting) changes.set(row.id, { ...row, ...changes.get(row.id) });
       total--;
       if (isProtectedEntry(row)) protectedCount--;
     }
-    for (const [id, entry] of changes) {
+    let nextProtectedCount = protectedCount;
+    let nextTotal = total;
+    for (const entry of changes.values()) {
       if (entry) {
-        store.put(entry);
-        total++;
-        if (isProtectedEntry(entry)) protectedCount++;
-      } else store.delete(id);
+        nextTotal++;
+        if (isProtectedEntry(entry)) nextProtectedCount++;
+      }
     }
-    if (protectedCount > MAX_HISTORY_PROTECTED || total - protectedCount > MAX_HISTORY_UNPROTECTED) {
+    // UX-07: Refuse adding beyond 2,000 protected entries rather than silently deleting an older protected item.
+    if (nextProtectedCount > MAX_HISTORY_PROTECTED && nextProtectedCount > prevProtectedCount) {
+      lastHistoryError = "protected_cap_reached";
+      try {
+        tx.abort();
+      } catch {
+        // ignore abort error
+      }
+      return false;
+    }
+    total = nextTotal;
+    protectedCount = nextProtectedCount;
+    for (const [id, entry] of changes) {
+      if (entry) store.put(entry);
+      else store.delete(id);
+    }
+    if (total - protectedCount > MAX_HISTORY_UNPROTECTED) {
       const cursorRequest = store.index("by_timestamp").openCursor();
       await new Promise((resolve, reject) => {
         cursorRequest.onerror = () => reject(cursorRequest.error);
         cursorRequest.onsuccess = () => {
           const cursor = cursorRequest.result;
-          if (!cursor || (protectedCount <= MAX_HISTORY_PROTECTED && total - protectedCount <= MAX_HISTORY_UNPROTECTED)) {
+          if (!cursor || total - protectedCount <= MAX_HISTORY_UNPROTECTED) {
             resolve();
             return;
           }
-          const protectedRow = isProtectedEntry(cursor.value);
-          if (protectedRow ? protectedCount > MAX_HISTORY_PROTECTED : total - protectedCount > MAX_HISTORY_UNPROTECTED) {
+          if (!isProtectedEntry(cursor.value)) {
             evictedIds.push(cursor.primaryKey);
             cursor.delete();
             total--;
-            if (protectedRow) protectedCount--;
           }
           cursor.continue();
         };
@@ -893,6 +934,7 @@ async function mutateWebHistory(entries, deletedIds, evictedIds = [], patchExist
     await idbTxDone(tx);
     return true;
   } catch {
+    if (!lastHistoryError) lastHistoryError = "write_failed";
     return false;
   }
 }
@@ -1135,4 +1177,110 @@ export function formatCalendarSummary(settings) {
     holText += " + " + t("cal.customCount", { n: spec.customHolidays.length });
   }
   return weekendText + " · " + holText;
+}
+
+/* ========================================================================= */
+/* PERSISTENT 20-SLOT MEMORY BANK & GEOMETRY FIGURES BACKUP (UX-04 / UX-11)  */
+/* ========================================================================= */
+
+function sanitizeMemoryBank(raw) {
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.slots)) return { slots: [] };
+  const slots = [];
+  for (const s of raw.slots) {
+    if (slots.length >= 20) break;
+    if (!s || typeof s !== "object" || typeof s.value !== "string" || !s.value || s.value.length > 192) continue;
+    slots.push({
+      value: s.value,
+      ...(typeof s.display === "string" && s.display.length <= 256 ? { display: s.display } : {}),
+    });
+  }
+  return { slots };
+}
+
+export function loadMemoryBank() {
+  try {
+    const raw = window.localStorage.getItem(LS_MEMORY_BANK_KEY);
+    if (!raw) return { slots: [] };
+    const parsed = JSON.parse(raw);
+    if (parsed?.version !== 1) return { slots: [] };
+    return sanitizeMemoryBank(parsed.bank);
+  } catch {
+    return { slots: [] };
+  }
+}
+
+export function saveMemoryBank(bank) {
+  const clean = sanitizeMemoryBank(bank);
+  try {
+    window.localStorage.setItem(LS_MEMORY_BANK_KEY, JSON.stringify({ version: 1, bank: clean }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function exportGeometryFigures() {
+  const figures = {};
+  try {
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (!k || !k.startsWith(GEO_FIGURE_PREFIX)) continue;
+      const name = k.slice(GEO_FIGURE_PREFIX.length);
+      if (!name) continue;
+      const raw = window.localStorage.getItem(k);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (parsed?.version === 1 && parsed.figure) {
+        figures[name] = parsed;
+      }
+    }
+  } catch {
+    // ignore storage enumeration failures
+  }
+  return figures;
+}
+
+export function snapshotRawGeometryFigures() {
+  const snap = {};
+  try {
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith(GEO_FIGURE_PREFIX)) {
+        snap[k] = window.localStorage.getItem(k);
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return snap;
+}
+
+export function restoreRawGeometryFigures(snap) {
+  try {
+    const toRemove = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith(GEO_FIGURE_PREFIX)) toRemove.push(k);
+    }
+    for (const k of toRemove) window.localStorage.removeItem(k);
+    for (const [k, v] of Object.entries(snap || {})) {
+      if (typeof v === "string") window.localStorage.setItem(k, v);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function importGeometryFigures(figures) {
+  if (!figures || typeof figures !== "object") return true;
+  try {
+    for (const [name, doc] of Object.entries(figures)) {
+      if (!name || !doc || typeof doc !== "object") continue;
+      window.localStorage.setItem(GEO_FIGURE_PREFIX + name, JSON.stringify(doc));
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }

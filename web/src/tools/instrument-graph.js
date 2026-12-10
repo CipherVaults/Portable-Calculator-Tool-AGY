@@ -3,12 +3,17 @@ import { engineCall, historySnapshot } from "../engine.js";
 import { SVG_NS } from "../icons.js";
 import { copyToClipboard, downloadTextFile } from "../dom.js";
 import { escapeCsvRow } from "../storage-core.js";
-import { normalizeAsciiDigits, localizeDigits } from "../i18n.js";
+import { normalizeAsciiDigits, localizeDigits, getCurrentLocale } from "../i18n.js";
+import { parseLocalizedFiniteNumber } from "../locale-number.js";
 import { placeSketch, bindSketch, sketchGeometry, sketchModes } from "./graph-sketch.js";
 import { readGraphPalette } from "./graphing.js";
 
+const INSTRUMENT_MAX_FUNCTIONS = 20;
 const instrumentDefaultWindow = { xMin: -2.8, xMax: 2.8, yMin: -1.2, yMax: 1.2 };
-const instrumentSubscripts = ["₁", "₂", "₃", "₄", "₅", "₆"];
+const instrumentSubDigits = "₀₁₂₃₄₅₆₇₈₉";
+function igSubscript(index) {
+  return String(index + 1).replace(/\d/g, (d) => instrumentSubDigits[Number(d)]);
+}
 const instrumentSolveNames = {
   root: "graph.root",
   maximum: "lcd.maximum",
@@ -60,16 +65,20 @@ function igFormula(source) {
       .replace(/-/g, "−"),
   );
 }
-function igDocument(app) {
+function igDocument(app, sharedFunctions = null) {
   const rectangular = app === "graph";
-  const expr = rectangular ? ["x^3-x", "x/5-0.5"] : [app === "dynamic" ? "A*x^2" : "sin(t)"];
+  const isShared = app === "graph" || app === "dynamic";
+  const initialFunctions =
+    isShared && Array.isArray(sharedFunctions) && sharedFunctions.length
+      ? sharedFunctions.map((f) => ({ ...f }))
+      : (rectangular ? ["x^3-x", "x/5-0.5"] : [app === "dynamic" ? "A*x^2" : "sin(t)"]).map((expression, i) => ({
+          id: "f" + (i + 1),
+          expression,
+          enabled: true,
+          ...(app === "projected" ? { xExpression: "cos(t)" } : {}),
+        }));
   return {
-    functions: expr.map((expression, i) => ({
-      id: "f" + (i + 1),
-      expression,
-      enabled: true,
-      ...(app === "projected" ? { xExpression: "cos(t)" } : {}),
-    })),
+    functions: initialFunctions,
     window: rectangular ? { ...instrumentDefaultWindow } : { xMin: -4, xMax: 4, yMin: -3, yMax: 3 },
     angleUnit: "rad",
     plotType: app === "projected" ? "parametric" : "rect",
@@ -85,7 +94,7 @@ function igDocument(app) {
     bounds: [-1, 0],
     input: 0,
     action: rectangular ? "integral" : "",
-    region:"union", coefficient:1, modifyCoefficients:{}, modifyKey:"A", modifyStep:1, modify:false, sketchMode:"", sketches:[], sketchText:"P",
+    region:"union", coefficient:1, modifyCoefficients:{}, modifyKey:"A", modifyStep:1, modify:false, sketchMode:"", sketchNotice:"", sketches:[], sketchText:"P",
     parameter: { id: "A", start: -1, end: 1, step: 1 },
     frame: 0,
     coefficients: [4, 0, 9, 0, 0, -36],
@@ -242,7 +251,7 @@ function igPaint(canvas, doc, compact, allocation) {
       if (!formula) return;
       ctx.fillStyle = p.curves[i % 6];
       ctx.fillText(
-        "y" + instrumentSubscripts[i] + "  " + igFormula(formula),
+        "y" + igSubscript(i) + "  " + igFormula(formula),
         5,
         (i + 1) * (textSize + 2),
         width * 0.56,
@@ -260,6 +269,11 @@ export function createInstrumentGraph({
   settings = () => ({}),
 }) {
   const docs = new Map();
+  let sharedFunctions = ["x^3-x", "x/5-0.5"].map((expression, i) => ({
+    id: "f" + (i + 1),
+    expression,
+    enabled: true,
+  }));
   let app = "graph",
     tab = "graph",
     companionTab = "graph",
@@ -270,10 +284,125 @@ export function createInstrumentGraph({
     pending = 0,
     observer = null,
     submitTab = null;
-  const getDoc = () => {
-    if (!docs.has(app)) docs.set(app, igDocument(app));
-    return docs.get(app);
+  const getDoc = (targetApp = app) => {
+    if (!docs.has(targetApp)) docs.set(targetApp, igDocument(targetApp, sharedFunctions));
+    return docs.get(targetApp);
   };
+  function syncSharedFunctions(nextFunctions, sourceApp = null) {
+    sharedFunctions = nextFunctions.slice(0, INSTRUMENT_MAX_FUNCTIONS).map((f, i) => ({
+      id: typeof f.id === "string" && f.id ? f.id : "f" + (i + 1),
+      expression: String(f.expression || ""),
+      enabled: f.enabled !== false,
+    }));
+    for (const peerId of ["graph", "dynamic"]) {
+      const peer = docs.get(peerId);
+      if (!peer) continue;
+      peer.functions = sharedFunctions.map((f) => ({ ...f }));
+      const firstEnabled = peer.functions.findIndex((f) => f.enabled && f.expression.trim());
+      if (peer.selected >= peer.functions.length || !peer.functions[peer.selected]?.enabled) {
+        peer.selected = firstEnabled >= 0 ? firstEnabled : 0;
+      }
+      if (peerId !== sourceApp) {
+        peer.drafts.delete("functions");
+        peer.result = null;
+        peer.error = "";
+      }
+    }
+  }
+  function resolveBoundaryExpression(rawExpr, d) {
+    const trimmed = String(rawExpr || "").trim();
+    if (!trimmed) return { ok: false, reason: t("graph.noSolution") };
+    if (/^\s*x\s*(?:<=|>=|≤|≥|<|>|=)/i.test(trimmed)) {
+      return { ok: false, reason: t("graph.solveUnsupportedHorizontal") };
+    }
+    if (/\[[^\]]*=/.test(trimmed)) {
+      return { ok: false, reason: t("graph.solveUnsupportedFamily") };
+    }
+    if (/\by(?:[1-9]|1\d|20)\b/i.test(trimmed)) {
+      return { ok: false, reason: t("graph.solveUnsupportedComposite") };
+    }
+    let body = trimmed;
+    let domain = null;
+    const bracketAt = body.lastIndexOf("[");
+    if (bracketAt >= 0 && body.endsWith("]")) {
+      const inside = body.slice(bracketAt + 1, -1).split(",").map((s) => Number(s.trim()));
+      if (inside.length === 2 && inside.every(Number.isFinite) && inside[0] < inside[1]) {
+        domain = inside;
+        body = body.slice(0, bracketAt).replace(/,\s*$/, "").trim();
+      } else {
+        return { ok: false, reason: t("graph.solveUnsupported") };
+      }
+    }
+    const rel = /^\s*y\s*(<=|>=|≤|≥|<|>|=)\s*/i.exec(body);
+    const isInequality = Boolean(rel && rel[1] !== "=");
+    let rhs = rel ? body.slice(rel[0].length).trim() : body;
+    if (!rhs) return { ok: false, reason: t("graph.noSolution") };
+    const coefs = coefficientNames(d);
+    if (coefs.length) {
+      rhs = rhs.replace(/(?<![A-Za-z])([A-DF-WZ])(?=x|y|sin|cos|tan|\b)/g, (m, k) => {
+        if (!coefs.includes(k)) return m;
+        const val = d.modifyCoefficients[k] ?? (k === "A" ? d.coefficient : 0);
+        return "(" + String(val) + ")";
+      });
+    }
+    return { ok: true, expression: rhs, isInequality, relation: rel?.[1] || "=", domain };
+  }
+  function assessSolveCapability(d, actionName) {
+    const selected = d.functions[d.selected] || d.functions.find((f) => f.enabled);
+    if (!selected) return { supported: false, reason: t("graph.noSolution") };
+    const selCheck = resolveBoundaryExpression(selected.expression, d);
+    if (!selCheck.ok) return { supported: false, reason: selCheck.reason };
+    if (selCheck.isInequality && ["integral", "areaBetween", "absoluteIntegral"].includes(actionName)) {
+      return { supported: false, reason: t("graph.solveUnsupportedInequalityIntegral") };
+    }
+    let otherFn = null;
+    let otherCheck = null;
+    if (["intersection", "areaBetween"].includes(actionName)) {
+      otherFn =
+        d.functions.find((f) => f.id === d.other && f.enabled) ||
+        d.functions.find((f) => f.id !== selected.id && f.enabled);
+      if (!otherFn) return { supported: false, reason: t("graph.noSolution") };
+      otherCheck = resolveBoundaryExpression(otherFn.expression, d);
+      if (!otherCheck.ok) return { supported: false, reason: otherCheck.reason };
+    }
+    const solveFunctions = [{ id: selected.id, expression: selCheck.expression, enabled: true }];
+    if (otherFn && otherCheck?.ok) {
+      solveFunctions.push({ id: otherFn.id, expression: otherCheck.expression, enabled: true });
+    }
+    const win = { ...d.window };
+    if (selCheck.domain) {
+      win.xMin = Math.max(win.xMin, selCheck.domain[0]);
+      win.xMax = Math.min(win.xMax, selCheck.domain[1]);
+      if (!(win.xMin < win.xMax)) return { supported: false, reason: t("graph.noSolution") };
+    }
+    return {
+      supported: true,
+      boundary: selCheck.isInequality || Boolean(otherCheck?.isInequality),
+      request: {
+        functions: solveFunctions,
+        window: win,
+        angleUnit: d.angleUnit,
+        selectedId: selected.id,
+        action: actionName,
+        ...(["intersection", "areaBetween"].includes(actionName) ? { otherId: otherFn?.id } : {}),
+        ...(["integral", "areaBetween", "absoluteIntegral"].includes(actionName)
+          ? { bounds: d.bounds }
+          : {}),
+        ...(["xCal", "yCal"].includes(actionName) ? { input: d.input } : {}),
+      },
+    };
+  }
+  function dynamicFunctionsForRequest(d) {
+    const out = [];
+    for (const f of d.functions) {
+      if (!f.enabled) continue;
+      const expr = String(f.expression || "").trim();
+      if (!expr || /^\s*x\s*(?:<=|>=|≤|≥|<|>|=)/i.test(expr)) continue;
+      const stripped = expr.replace(/^\s*y\s*(?:<=|>=|≤|≥|<|>|=)\s*/i, "").replace(/,?\s*\[[^\]]+\]\s*$/, "").trim();
+      if (stripped) out.push({ id: f.id, expression: stripped, enabled: true });
+    }
+    return out.length ? out : [{ id: "f1", expression: "A*x^2", enabled: true }];
+  }
   const label = (action) =>
     instrumentSolveNames[action]
       ? t(instrumentSolveNames[action])
@@ -340,7 +469,8 @@ export function createInstrumentGraph({
         sample = { curves: [{ segments: conic.segments }] };
       } else if (active === "dynamic") {
         frames = await call("graph.dynamic.frame", {
-          ...base,
+          functions: dynamicFunctionsForRequest(d),
+          angleUnit: d.angleUnit,
           parameter: d.parameter,
           frameIndex: d.frame,
           window: d.window,
@@ -350,6 +480,19 @@ export function createInstrumentGraph({
       } else if (active === "graph" && (d.modify || coefficientNames(d).length || d.functions.some(f=>/^\s*[xy]\s*(?:[<>≤≥]|=)/i.test(f.expression) || /\[|\by\d|\bA(?:x|y)?\b/i.test(f.expression)))) {
         explore=await call("graph.explore", exploreRequest(d));
         sample={curves:explore.curves};table=explore.table;tracePoint=explore.tracePoint;
+        if (d.action) {
+          const capability = assessSolveCapability(d, d.action);
+          if (!capability.supported) {
+            solution = { error: capability.reason, points: [], intervals: [], polygons: [] };
+          } else {
+            try {
+              solution = await call("graph.solve", capability.request);
+              if (capability.boundary) solution = { ...solution, boundary: true };
+            } catch (err) {
+              solution = { error: String(err.message || err), points: [], intervals: [], polygons: [] };
+            }
+          }
+        }
       } else {
         const projected = active === "projected";
         const result = await Promise.all([
@@ -420,7 +563,8 @@ export function createInstrumentGraph({
     canvas.setAttribute("aria-label", t("graph.title"));
     canvas.tabIndex = 0;
     const activeDoc=getDoc();
-    if(app==="graph") bindSketch(canvas,activeDoc,trace=>call("graph.explore",exploreRequest(activeDoc,trace)),repaint);
+    const onSketchUpdate = () => (activeDoc.sketchNotice ? render() : repaint());
+    if(app==="graph") bindSketch(canvas,activeDoc,trace=>call("graph.explore",exploreRequest(activeDoc,trace)),onSketchUpdate);
     canvas.addEventListener("pointerdown", (e) => {
       const d = getDoc(),
         rect = canvas.getBoundingClientRect();
@@ -446,16 +590,21 @@ export function createInstrumentGraph({
       sol = d.result?.solution;
     const point = sol?.points?.[d.solutionIndex] || d.result?.tracePoint;
     let readout = "";
-    if(d.sketchMode) readout=t("bundle."+d.sketchMode);
-    else if(d.modify) readout=d.modifyKey+" = "+igNumber(d.modifyCoefficients[d.modifyKey]??(d.modifyKey==="A"?d.coefficient:0));
+    if (d.sketchNotice) readout = t("graph.noTangent");
+    else if (d.sketchMode) readout = t("bundle." + d.sketchMode);
+    else if (d.modify) readout = d.modifyKey + " = " + igNumber(d.modifyCoefficients[d.modifyKey] ?? (d.modifyKey === "A" ? d.coefficient : 0));
     else if (sol?.error) readout = sol.error;
     else if (d.showSolution && sol?.integral != null) readout = "∫ = " + igNumber(sol.integral);
-    else if (d.result?.frames) readout = "A = " + igNumber(d.result.frames.parameterValue);
+    else if (d.result?.frames) readout = d.parameter.id + " = " + igNumber(d.result.frames.parameterValue);
     else if (d.action && sol && sol.integral == null)
       readout = sol.intervals.length
         ? "≡"
         : point && sol.points.length
-          ? label(d.action) + "  (" + point.map(igNumber).join(", ") + ")"
+          ? label(d.action) +
+            (sol.boundary ? " (" + t("graph.boundaryTag") + ")" : "") +
+            "  (" +
+            point.map(igNumber).join(", ") +
+            ")"
           : t("graph.noSolution");
     else if (d.traceActive && point) readout = "(" + point.map(igNumber).join(", ") + ")";
     if (readout) wrap.append(igElement("output", "ig-readout", readout));
@@ -474,8 +623,8 @@ export function createInstrumentGraph({
       projected ? "t" : parameter,
       ...(d.result?.explore ? d.result.explore.curves.map(c=>(c.horizontal?"x":"y")+c.id.slice(1)) : d.functions.flatMap((_, i) =>
         projected
-          ? ["x" + instrumentSubscripts[i], "y" + instrumentSubscripts[i]]
-          : ["y" + instrumentSubscripts[i]],
+          ? ["x" + igSubscript(i), "y" + igSubscript(i)]
+          : ["y" + igSubscript(i)],
       )),
     ]) {
       header.append(igElement("th", null, title));
@@ -555,7 +704,10 @@ export function createInstrumentGraph({
       form.append(l);
     };
     const val = (k) => normalizeAsciiDigits(inputs.get(k)?.value.trim() || "");
-    const num = (k) => (val(k) === "" ? NaN : Number(val(k)));
+    const num = (k) => {
+      const parsed = parseLocalizedFiniteNumber(inputs.get(k)?.value || "", getCurrentLocale());
+      return parsed.ok && !parsed.empty ? parsed.number : NaN;
+    };
     if (kind === "functions") {
       if (app === "projected")
         field(
@@ -564,7 +716,10 @@ export function createInstrumentGraph({
           d.plotType,
           ["parametric", "polar"].map((x) => [x, t("graph." + x)]),
         );
-      const total = app === "graph" ? Math.min(6, Math.max(2, d.functions.length + 1)) : 1;
+      const isSharedBank = app === "graph" || app === "dynamic";
+      const total = isSharedBank
+        ? Math.min(INSTRUMENT_MAX_FUNCTIONS, Math.max(2, d.functions.length + 1))
+        : 1;
       for (let i = 0; i < total; i++) {
         if (app === "projected") field("x" + i, "x(t)", d.functions[i]?.xExpression || "cos(t)");
         const original=d.functions[i]?.expression || "";
@@ -572,14 +727,14 @@ export function createInstrumentGraph({
         if(app==="graph"){
           const sign=(relation?.[2]||"=").replace("≤","<=").replace("≥",">=");
           const axis=relation?.[1]?.toLowerCase()||"y";
-          field("relation"+i,"ƒ"+instrumentSubscripts[i],axis+sign,["y","x"].flatMap(a=>["=","<",">","<=",">="].map(s=>[a+s,a+s.replace("<=","≤").replace(">=","≥")])));
+          field("relation"+i,"ƒ"+igSubscript(i),axis+sign,["y","x"].flatMap(a=>["=","<",">","<=",">="].map(s=>[a+s,a+s.replace("<=","≤").replace(">=","≥")])));
         }
-        field("y" + i,app === "projected" ? "y(t) / r(θ)" : "ƒ" + instrumentSubscripts[i],
+        field("y" + i,app === "projected" ? "y(t) / r(θ)" : "ƒ" + igSubscript(i),
           relation ? original.slice(relation[0].length) : original);
         if(app==="graph"){
           const row=igElement("div","ig-function-row"), expr=inputs.get("y"+i), symbol=inputs.get("relation"+i);
           const exprLabel=expr.parentElement,symbolLabel=symbol.parentElement;
-          expr.setAttribute("aria-label","ƒ"+instrumentSubscripts[i]+"(t)");
+          expr.setAttribute("aria-label","ƒ"+igSubscript(i)+"(t)");
           symbol.setAttribute("aria-label",t("graph.plotType")+" "+String(i+1));
           row.append(symbolLabel,exprLabel);form.append(row);
         }
@@ -599,16 +754,17 @@ export function createInstrumentGraph({
       field("step", t("graph.tableStep"), d.tableStep);
       field("count", t("graph.tableRows"), d.count);
     } else if (kind === "dynamic") {
-      field("start", "A₀", d.parameter.start);
-      field("end", "Aₙ", d.parameter.end);
-      field("step", "ΔA", d.parameter.step);
+      field("paramId", t("lcd.variables"), d.parameter.id || "A", [["A", "A"], ["k", "k"]]);
+      field("start", (d.parameter.id || "A") + "₀", d.parameter.start);
+      field("end", (d.parameter.id || "A") + "ₙ", d.parameter.end);
+      field("step", "Δ" + (d.parameter.id || "A"), d.parameter.step);
     } else if (kind === "projected") {
       field("min", "t min", d.parameterMin);
       field("max", "t max", d.parameterMax);
     } else {
       const choices = d.functions
         .filter((f) => f.enabled)
-        .map((f, i) => [f.id, "y" + instrumentSubscripts[i] + " = " + f.expression]);
+        .map((f, i) => [f.id, "y" + igSubscript(i) + " = " + f.expression]);
       field("selected", "y", d.functions[d.selected].id, choices);
       if (["areaBetween", "intersection"].includes(kind))
         field("other", "y′", d.other || choices[1]?.[0], choices);
@@ -634,10 +790,12 @@ export function createInstrumentGraph({
         }
       }
       if (kind === "functions") {
+        const isSharedBank = app === "graph" || app === "dynamic";
         const functions = [];
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < INSTRUMENT_MAX_FUNCTIONS; i++) {
+          if (!inputs.has("y" + i)) continue;
           if (!val("y" + i)) continue;
-          while (app === "graph" && functions.length < i)
+          while (isSharedBank && functions.length < i)
             functions.push({ id: "f" + (functions.length + 1), expression: "", enabled: false });
           functions.push({
             id: "f" + (i + 1),
@@ -650,6 +808,7 @@ export function createInstrumentGraph({
         if (!functions.length) return;
         d.functions = functions;
         d.selected = functions.findIndex((f) => f.enabled);
+        if (isSharedBank) syncSharedFunctions(functions, app);
         if(app==="graph") d.region=val("region");
         if (app === "projected") d.plotType = val("plotType");
         if (d.functions.length === 1 && ["intersection", "areaBetween"].includes(d.action))
@@ -661,7 +820,8 @@ export function createInstrumentGraph({
         d.sketchText=val("text").slice(0,80);d.sketchMode="text";
       } else if (kind === "conic") d.coefficients = Array.from("ABCDEF", num);
       else if (kind === "dynamic") {
-        d.parameter = { id: "A", start: num("start"), end: num("end"), step: num("step") };
+        const paramId = ["A", "k"].includes(val("paramId")) ? val("paramId") : "A";
+        d.parameter = { id: paramId, start: num("start"), end: num("end"), step: num("step") };
         d.frame = 0;
       } else if (kind === "window")
         d.window = Object.fromEntries(Object.keys(d.window).map((k) => [k, num(k)]));
@@ -696,13 +856,19 @@ export function createInstrumentGraph({
     const output = igElement("div", "ig-features");
     const fmt = (p) => p.map(igNumber).join(", ");
     const render = (name, value) => output.append(igElement("div", null, name + "   " + value));
-    if (cr.features.center) render("C", "(" + fmt(cr.features.center) + ")");
-    if (cr.features.eccentricity !== null) render("e", igNumber(cr.features.eccentricity));
-    cr.features.vertices.forEach((p, i) => render("V" + (i + 1), "(" + fmt(p) + ")"));
-    cr.features.foci.forEach((p, i) => render("F" + (i + 1), "(" + fmt(p) + ")"));
+    const f = cr.features || {};
+    if (f.center) render("C", "(" + fmt(f.center) + ")");
+    if (f.radius !== null && f.radius !== undefined) render("R", igNumber(f.radius));
+    if (f.eccentricity !== null && f.eccentricity !== undefined) render("e", igNumber(f.eccentricity));
+    if (f.latusRectum !== null && f.latusRectum !== undefined) render("LR", igNumber(f.latusRectum));
+    (f.vertices || []).forEach((p, i) => render("V" + (i + 1), "(" + fmt(p) + ")"));
+    (f.foci || []).forEach((p, i) => render("F" + (i + 1), "(" + fmt(p) + ")"));
+    (f.xIntercepts || []).forEach((p, i) => render("X-Icpt" + (i + 1), "(" + fmt(p) + ")"));
+    (f.yIntercepts || []).forEach((p, i) => render("Y-Icpt" + (i + 1), "(" + fmt(p) + ")"));
     for (const [tag, lines] of [
-      ["d", cr.features.directrices],
-      ["s", cr.features.asymptotes],
+      ["Axis", f.symmetryAxes || []],
+      ["d", f.directrices || []],
+      ["s", f.asymptotes || []],
     ]) {
       lines.forEach(([a, b, c], i) =>
         render(tag + (i + 1), igNumber(a) + "x + " + igNumber(b) + "y + " + igNumber(c) + " = 0"),
@@ -749,7 +915,7 @@ export function createInstrumentGraph({
           const series = igElement("span", "ig-series");
           const swatch = igElement("span", "graph-legend-c" + color, "●");
           swatch.setAttribute("aria-hidden", "true");
-          const prefix = /^\s*[xy]\s*(?:=|<|>|≥|≤)/i.test(f.expression) ? "" : "Y" + instrumentSubscripts[i] + " = ";
+          const prefix = /^\s*[xy]\s*(?:=|<|>|≥|≤)/i.test(f.expression) ? "" : "Y" + igSubscript(i) + " = ";
           series.append(swatch, prefix + igFormula(f.expression));
           legend.append(series);
         });
@@ -802,6 +968,7 @@ export function createInstrumentGraph({
           refresh();
         }),
       );
+      const dNow = getDoc();
       entries.push({
         label: "G-Solv",
         items: [
@@ -814,7 +981,21 @@ export function createInstrumentGraph({
           "xCal",
           "integral",
           "areaBetween",
-        ].map((name) => action(label(name), () => edit(name))),
+        ].map((name) => {
+          const cap = assessSolveCapability(dNow, name);
+          if (!cap.supported) {
+            return action(label(name) + " · " + t("graph.unsupportedTag"), () => {
+              dNow.action = name;
+              dNow.showSolution = true;
+              dNow.result = {
+                ...(dNow.result || {}),
+                solution: { error: cap.reason, points: [], intervals: [], polygons: [] },
+              };
+              switchTab("graph");
+            });
+          }
+          return action(label(name), () => edit(name));
+        }),
       });
     }
     if (id === "dynamic") {
@@ -856,11 +1037,11 @@ export function createInstrumentGraph({
       entries.push(action("Δ "+t("bundle.modify"),()=>edit("modifySetup")));
       entries.push({label:t("bundle.sketch"),items:[
         ...sketchModes.map(mode=>action(t("bundle."+mode),()=>{
-          d.sketchStart=null;d.keyboardPen=null;d.modify=false;d.sketchMode=mode;
+          d.sketchStart=null;d.keyboardPen=null;d.modify=false;d.sketchMode=mode;d.sketchNotice="";
           d.sketchCursor=[(d.window.xMin+d.window.xMax)/2,(d.window.yMin+d.window.yMax)/2];
           if(mode==="text") edit("sketchText"); else switchTab("graph");
         })),
-        action("✓",()=>{d.sketchMode="";d.sketchStart=null;render();}),
+        action("✓",()=>{d.sketchMode="";d.sketchNotice="";d.sketchStart=null;render();}),
         action("↶",()=>{d.sketches.pop();render();})
       ]});
     }
@@ -981,7 +1162,7 @@ export function createInstrumentGraph({
     }
     if(app==="graph" && d.sketchMode && tab==="graph") {
       if(key==="ok"||key==="exe") {
-        placeSketch(d,d.sketchCursor,trace=>call("graph.explore",exploreRequest(d,trace)),repaint);
+        placeSketch(d,d.sketchCursor,trace=>call("graph.explore",exploreRequest(d,trace)),() => (d.sketchNotice ? render() : repaint()));
       }else if(["left","right","up","down"].includes(key)) {
         const [x,y]=d.sketchCursor,w=d.window;
         d.sketchCursor=[Math.max(w.xMin,Math.min(w.xMax,x+({left:-1,right:1}[key]||0)*(w.xMax-w.xMin)/40)),
@@ -1102,7 +1283,7 @@ export function createInstrumentGraph({
         drafts: Object.fromEntries([...d.drafts].map(([k, v]) => [k, Object.fromEntries(v)])),
       };
     }
-    return { documents, app, form: currentForm };
+    return { documents, sharedFunctions, app, form: currentForm };
   }
   function restoreSession(snapshot) {
     if (!snapshot?.documents || typeof snapshot.documents !== "object") return;
@@ -1125,37 +1306,51 @@ export function createInstrumentGraph({
       "absoluteIntegral",
       "areaBetween",
     ];
+    const validFunctionList = (arr) =>
+      Array.isArray(arr) &&
+      arr.length > 0 &&
+      arr.length <= INSTRUMENT_MAX_FUNCTIONS &&
+      arr.every(
+        (f) =>
+          f &&
+          typeof f.id === "string" &&
+          f.id.length <= 32 &&
+          typeof f.expression === "string" &&
+          f.expression.length <= 4096 &&
+          (f.xExpression === undefined ||
+            (typeof f.xExpression === "string" && f.xExpression.length <= 4096)),
+      );
+    if (validFunctionList(snapshot.sharedFunctions)) {
+      sharedFunctions = snapshot.sharedFunctions.map((f) => ({
+        id: f.id,
+        expression: f.expression,
+        enabled: f.enabled !== false,
+      }));
+    } else if (validFunctionList(snapshot.documents.graph?.functions)) {
+      sharedFunctions = snapshot.documents.graph.functions.map((f) => ({
+        id: f.id,
+        expression: f.expression,
+        enabled: f.enabled !== false,
+      }));
+    }
     for (const id of ids) {
       const s = snapshot.documents[id];
       if (!s || typeof s !== "object") continue;
-      const validFunctions =
-        Array.isArray(s.functions) &&
-        s.functions.length > 0 &&
-        s.functions.length <= 6 &&
-        s.functions.every(
-          (f) =>
-            f &&
-            typeof f.id === "string" &&
-            f.id.length <= 32 &&
-            typeof f.expression === "string" &&
-            f.expression.length <= 4096 &&
-            (f.xExpression === undefined ||
-              (typeof f.xExpression === "string" && f.xExpression.length <= 4096)),
-        );
+      const validFunctions = validFunctionList(s.functions);
       if (
         !validFunctions ||
         !Object.keys(instrumentDefaultWindow).every((k) => Number.isFinite(s.window?.[k])) ||
         !(s.window.xMin < s.window.xMax && s.window.yMin < s.window.yMax)
       )
         continue;
-      const d = igDocument(id);
+      const d = igDocument(id, sharedFunctions);
       if(s.region==="intersection") d.region=s.region;
       if(Number.isFinite(s.coefficient))d.coefficient=s.coefficient;
       d.modify=s.modify===true;
       if (Number.isFinite(s.modifyStep)&&s.modifyStep>0)d.modifyStep=s.modifyStep;
       if (/^[A-DF-WZ]$/.test(s.modifyKey))d.modifyKey=s.modifyKey;
       d.modifyCoefficients=Object.fromEntries(Object.entries(s.coefficientsByName||{}).filter(([k,v])=>/^[A-DF-WZ]$/.test(k)&&Number.isFinite(v)).slice(0,5));
-      d.functions = s.functions.map((f) => ({
+      d.functions = (id === "graph" || id === "dynamic" ? sharedFunctions : s.functions).map((f) => ({
         id: f.id,
         expression: f.expression,
         enabled: f.enabled !== false,
@@ -1193,11 +1388,11 @@ export function createInstrumentGraph({
       )
         d.coefficients = s.coefficients;
       if (
-        s.parameter?.id === "A" &&
+        ["A", "k"].includes(s.parameter?.id) &&
         ["start", "end", "step"].every((k) => Number.isFinite(s.parameter[k])) &&
         s.parameter.step !== 0
       ) {
-        d.parameter = { id: "A", start: s.parameter.start, end: s.parameter.end, step: s.parameter.step };
+        d.parameter = { id: s.parameter.id, start: s.parameter.start, end: s.parameter.end, step: s.parameter.step };
       }
       for (const [kind, fields] of Object.entries(s.drafts || {})) {
         if (!forms.includes(kind) || !fields || typeof fields !== "object" || Object.keys(fields).length > 32)
@@ -1279,8 +1474,8 @@ export function createInstrumentGraph({
   return {
     captureSession, restoreSession,
     storeRegression(slot, expression, sine) {
-      if (!Number.isInteger(slot) || slot < 1 || slot > 6 || !expression) return false;
-      const d = docs.get("graph") ?? igDocument("graph");
+      if (!Number.isInteger(slot) || slot < 1 || slot > INSTRUMENT_MAX_FUNCTIONS || !expression) return false;
+      const d = docs.get("graph") ?? igDocument("graph", sharedFunctions);
       const i = slot - 1;
       if (d.functions[i]?.expression || d.drafts.get("functions")?.get("y" + i)) return false;
       // Fitted phase and frequency use radians. Convert the argument for this graph's angle unit.
@@ -1298,6 +1493,7 @@ export function createInstrumentGraph({
       d.error = "";
       if (app === "graph") { pending++; d.loading = 0; }
       docs.set("graph", d);
+      syncSharedFunctions(d.functions, "graph");
       return true;
     },
     mount(host, id, next) {
@@ -1358,9 +1554,15 @@ export function createInstrumentGraph({
       }
       refresh();
     },
+    stop,
     clearAll() {
       stop();
       docs.clear();
+      sharedFunctions = ["x^3-x", "x/5-0.5"].map((expression, i) => ({
+        id: "f" + (i + 1),
+        expression,
+        enabled: true,
+      }));
       currentForm = null;
       tab = "graph";
       refresh();
@@ -1371,6 +1573,7 @@ export function createInstrumentGraph({
       app = "graph";
       const d = getDoc();
       d.functions = p[0].map((expression, i) => ({ id: "f" + (i + 1), expression, enabled: true }));
+      syncSharedFunctions(d.functions, "graph");
       const [xMin, xMax, yMin, yMax] = p[1];
       d.window = { xMin, xMax, yMin, yMax };
       d.action = "";
@@ -1387,15 +1590,16 @@ export function createInstrumentGraph({
         : ["polar", "parametric"].includes(inp.plotType)
           ? "projected"
           : "graph";
-      const d = igDocument(app);
+      const d = igDocument(app, sharedFunctions);
       d.functions = inp.functions
-        .slice(0, 6)
+        .slice(0, INSTRUMENT_MAX_FUNCTIONS)
         .map((f, i) => ({
           id: typeof f.id === "string" ? f.id : "f" + (i + 1),
           expression: String(f.expression || ""),
           enabled: f.enabled !== false,
           ...(app === "projected" ? { xExpression: String(f.xExpression || "cos(t)") } : {}),
         }));
+      if (app === "graph" || app === "dynamic") syncSharedFunctions(d.functions, app);
       if (inp.view && Object.keys(instrumentDefaultWindow).every((k) => Number.isFinite(inp.view[k])))
         d.window = { ...inp.view };
       d.angleUnit = inp.angleUnit || "rad";

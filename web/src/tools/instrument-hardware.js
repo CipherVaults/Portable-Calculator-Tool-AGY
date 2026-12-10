@@ -55,6 +55,58 @@ const instrumentNames = {
   back: "↩", "page-up": "Page Up", "page-down": "Page Down",
 };
 
+const instrumentShiftSpeech = {
+  fraction: "sci.formatMixed",
+  "0": "sci.keyCopy",
+  decimal: "sci.keyPaste",
+  exp10: "lcd.capture",
+  format: "sci.format",
+  delete: "sci.keyInsert",
+  ac: "sci.keyOff",
+  "var-x": "lcd.variables",
+};
+
+const instrumentShiftNames = {
+  radical: "ˣ√□",
+  power: "logₐ□",
+  square: "log",
+  exp: "ln",
+  comma: ":",
+  sin: "sin⁻¹",
+  cos: "cos⁻¹",
+  tan: "tan⁻¹",
+  open: "=",
+  "7": "π",
+  "8": "∠",
+  "9": "i",
+  "4": "[",
+  "5": "]",
+  "1": "r",
+  "2": "θ",
+  plus: "° ′ ″",
+  minus: "(−)",
+  exe: "≈",
+  alpha: "A-LOCK",
+};
+
+function resolveKeyLabel(id, modifier = "") {
+  const speech = instrumentSpeech[id];
+  const primary = speech ? t(speech) : instrumentNames[id] || id.toUpperCase();
+  const [shiftLegend, alphaLegend] = instrumentLegends[id] || [];
+  if (modifier === "shift") {
+    if (instrumentShiftSpeech[id]) return t(instrumentShiftSpeech[id]);
+    if (instrumentShiftNames[id]) return instrumentShiftNames[id];
+    if (shiftLegend && !shiftLegend.startsWith("@")) return shiftLegend;
+    return primary;
+  }
+  if (modifier === "alpha" || modifier === "a-lock") {
+    if (id === "decimal") return t("sci.keySpace");
+    if (alphaLegend) return alphaLegend;
+    return primary;
+  }
+  return primary;
+}
+
 function physicalKey(id, row, column, onKey) {
   const button = el("button", {
     type: "button",
@@ -63,7 +115,7 @@ function physicalKey(id, row, column, onKey) {
     dataset: { keyId: id, row: String(row), column: String(column) },
   });
   const speech = instrumentSpeech[id];
-  const name = speech ? t(speech) : instrumentNames[id] || id.toUpperCase();
+  const name = resolveKeyLabel(id, "");
   button.setAttribute("aria-label", name);
   if (speech) button.dataset.i18nAriaLabel = speech;
   if (id === "shift" || id === "alpha") button.setAttribute("aria-pressed", "false");
@@ -76,10 +128,24 @@ function physicalKey(id, row, column, onKey) {
   legends.append(secondary, el("span", { className: "instrument-alpha", text: alpha || "" }));
   const cap = el("span", { className: "instrument-cap", attrs: { "aria-hidden": "true" } }, [instrumentGlyph(id)]);
   button.append(legends, cap);
-  // Prevent a pointer press from moving the LCD caret before its insertion
-  // transaction. Keyboard tabbing into the deck retains normal focus.
-  button.addEventListener("mousedown", (event) => event.preventDefault());
-  button.addEventListener("click", () => onKey(id));
+  // Prevent a mouse pointer press from moving the LCD caret before its insertion
+  // transaction, while letting touch taps release soft-keyboard focus cleanly.
+  let lastPointerType = "";
+  button.addEventListener("pointerdown", (event) => {
+    lastPointerType = event.pointerType || "";
+    if (event.pointerType === "mouse") event.preventDefault();
+  });
+  button.addEventListener("mousedown", (event) => {
+    if (lastPointerType !== "touch") event.preventDefault();
+  });
+  button.addEventListener("keydown", () => {
+    lastPointerType = "keyboard";
+  });
+  button.addEventListener("click", () => {
+    const touch = lastPointerType === "touch";
+    lastPointerType = "";
+    onKey(id, { touch });
+  });
   return button;
 }
 
@@ -93,6 +159,36 @@ export function mountInstrumentHardware(card, onKey) {
     fragment.append(key);
   }));
   deck.replaceChildren(fragment);
+  let liveRegion = card.querySelector("#sciModifierLive");
+  if (!liveRegion) {
+    liveRegion = el("span", {
+      id: "sciModifierLive",
+      className: "sr-only",
+      attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
+    });
+    card.append(liveRegion);
+  }
+  let currentModifier = "";
+  function setModifier(nextModifier = "", { announce = true } = {}) {
+    const mod = ["shift", "alpha", "a-lock"].includes(nextModifier) ? nextModifier : "";
+    const changed = mod !== currentModifier;
+    currentModifier = mod;
+    for (const [id, button] of keys) {
+      const label = resolveKeyLabel(id, mod);
+      button.setAttribute("aria-label", label);
+      if (mod) {
+        delete button.dataset.i18nAriaLabel;
+      } else if (instrumentSpeech[id]) {
+        button.dataset.i18nAriaLabel = instrumentSpeech[id];
+      }
+    }
+    if (announce && changed && liveRegion) {
+      if (mod === "shift") liveRegion.textContent = t("sci.modShiftOn");
+      else if (mod === "alpha") liveRegion.textContent = t("sci.modAlphaOn");
+      else if (mod === "a-lock") liveRegion.textContent = t("sci.modAlphaLockOn");
+      else liveRegion.textContent = t("sci.modCleared");
+    }
+  }
   const nav = document.getElementById("sciPhoneWorkspaces");
   const setExpanded = (expanded) => {
     document.body.classList.toggle("instrument-navigation-open", expanded);
@@ -112,10 +208,15 @@ export function mountInstrumentHardware(card, onKey) {
   zoom.addEventListener("click", () => enlarge(!tool.classList.contains("instrument-enlarged")));
   restore.addEventListener("click", () => enlarge(false));
   return {
+    lcd: card.querySelector("#sciLcd"),
     viewport: card.querySelector("#sciLcdViewport"),
     status: card.querySelector("#sciLcdStatus"),
     softbar: card.querySelector("#sciLcdSoftbar"),
     enlarge,
+    setModifier,
+    announce(text) {
+      if (liveRegion) liveRegion.textContent = text || "";
+    },
     press(id, down) { keys.get(id)?.classList.toggle("is-key-pressed", down); },
   };
 }

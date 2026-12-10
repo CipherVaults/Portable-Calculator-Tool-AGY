@@ -657,6 +657,10 @@
   transition: border-color var(--transition), background var(--transition);
 }
 
+.history-item.is-expanded {
+  content-visibility: visible;
+}
+
 .history-item:hover {
   border-color: var(--border-strong);
 }
@@ -1674,6 +1678,36 @@ body.is-mini-mode .history-result {
   justify-content: space-between;
   gap: 0.75rem;
   flex-wrap: wrap;
+}
+
+/* Session persistence degradation notice (UX-03) */
+.session-persist-banner {
+  background: var(--bg-surface);
+  border: 1px solid var(--accent-gold-border);
+  border-inline-start: 3px solid var(--accent-gold);
+  padding-block: 0.5rem;
+  padding-inline: 0.85rem;
+  margin-block-end: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.session-persist-banner[data-state="quota-error"] {
+  border-color: var(--accent-danger);
+  border-inline-start-color: var(--accent-danger);
+}
+
+.session-persist-text {
+  font-size: 0.82rem;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.session-persist-export-btn {
+  flex-shrink: 0;
 }
 
 .store-banner-text {

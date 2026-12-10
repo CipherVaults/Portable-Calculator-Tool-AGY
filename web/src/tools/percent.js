@@ -18,14 +18,37 @@ import {
   setFieldError,
   toggleInputSign,
 } from "../dom.js";
-import { localizeDigits, t } from "../i18n.js";
+import { getCurrentLocale, localizeDigits, t } from "../i18n.js";
+import { parseLocalizedFiniteNumber } from "../locale-number.js";
 
-function parseNum(raw) {
-  const s = String(raw ?? "").trim();
-  if (!s) return null;
-  if (s === "-" || s === "+" || s === "." || s === "-." || s === "+.") return NaN;
-  const n = Number(s);
-  return Number.isFinite(n) ? n : NaN;
+const percentFieldErrors = new WeakMap();
+const percentFieldCanon = new WeakMap();
+
+function parseNum(raw, inputEl = null) {
+  const parsed = parseLocalizedFiniteNumber(raw, getCurrentLocale());
+  if (parsed.empty) {
+    if (inputEl) {
+      percentFieldErrors.delete(inputEl);
+      percentFieldCanon.delete(inputEl);
+    }
+    return null;
+  }
+  if (!parsed.ok) {
+    if (inputEl) {
+      percentFieldErrors.set(inputEl, parsed.messageKey || "error.invalidNumber");
+      percentFieldCanon.delete(inputEl);
+    }
+    return NaN;
+  }
+  if (inputEl) {
+    percentFieldErrors.delete(inputEl);
+    percentFieldCanon.set(inputEl, parsed.canonical);
+  }
+  return parsed.number;
+}
+
+function canonOf(inputEl, fallbackNum) {
+  return (inputEl && percentFieldCanon.get(inputEl)) || String(fallbackNum);
 }
 
 function fmtIn(raw, fallback) {
@@ -34,16 +57,25 @@ function fmtIn(raw, fallback) {
 }
 
 function validateNumericFields(pairs) {
-  let hasNaN = false;
+  let firstErrorKey = null;
   for (const [inp, val] of pairs) {
     if (Number.isNaN(val)) {
-      setFieldError(inp, t("error.invalidNumber"));
-      hasNaN = true;
+      const msgKey = percentFieldErrors.get(inp) || "error.invalidNumber";
+      if (!firstErrorKey) firstErrorKey = msgKey;
+      setFieldError(inp, t(msgKey));
     } else {
       clearFieldError(inp);
     }
   }
-  return !hasNaN;
+  return firstErrorKey === null;
+}
+
+function invalidNumericMessage(inputs) {
+  for (const inp of inputs) {
+    const key = percentFieldErrors.get(inp);
+    if (key) return t(key);
+  }
+  return t("error.invalidNumber");
 }
 
 const PERCENT_DOMAIN_FIELDS = {
@@ -163,8 +195,8 @@ export function initPercentTool({
   }
 
   async function runChange(record = false, save = true) {
-    const a = parseNum(changeOrig.value);
-    const b = parseNum(changeNew.value);
+    const a = parseNum(changeOrig.value, changeOrig);
+    const b = parseNum(changeNew.value, changeNew);
     const exprLine =
       "((" +
       fmtIn(changeNew.value, t("percent.change.new")) +
@@ -174,7 +206,7 @@ export function initPercentTool({
       fmtIn(changeOrig.value, t("percent.change.orig")) +
       ") × 100";
     if (!validateNumericFields([[changeOrig, a], [changeNew, b]])) {
-      renderErrorResult(changeResult, t("error.invalidNumber"));
+      renderErrorResult(changeResult, invalidNumericMessage([changeOrig, changeNew]));
       updateChangeRatioBar(NaN, NaN, 0);
       renderSingleLiveResult(changeLiveResult, "—");
       copyTexts.change = "";
@@ -196,7 +228,9 @@ export function initPercentTool({
       if (copyStepsChangeBtn) copyStepsChangeBtn.disabled = true;
       return;
     }
-    const resp = await engineCall("percent.change", { originalValue: a, newValue: b });
+    const aCanon = canonOf(changeOrig, a);
+    const bCanon = canonOf(changeNew, b);
+    const resp = await engineCall("percent.change", { originalValue: aCanon, newValue: bCanon });
     if (resp.ok !== "true") {
       const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "newValue" ? changeNew : changeOrig;
@@ -218,14 +252,14 @@ export function initPercentTool({
     renderTraceList(changeTrace, [exprLine]);
     renderSingleLiveResult(changeLiveResult, localized(r.liveResult));
     copyTexts.change = localized(r.label);
-    handoffValues.change = String(r.value);
+    handoffValues.change = r.valueExact || String(r.value);
     stepTexts.change = exprLine + "\n→ " + localized(r.liveResult);
     if (copyStepsChangeBtn) copyStepsChangeBtn.disabled = false;
 
     const payload = {
       tool: "percent",
       calculator: "change",
-      expression: a + " → " + b,
+      expression: aCanon + " → " + bCanon,
       result: localized(r.label),
       ref: { traceLines: [exprLine, "→ " + localized(r.liveResult)] },
       inputs: { originalValue: changeOrig.value.trim(), newValue: changeNew.value.trim() },
@@ -271,11 +305,11 @@ export function initPercentTool({
   const copyStepsPercentBtn = byId("copyStepsPercentBtn");
 
   async function runPercent(record = false, save = true) {
-    const x = parseNum(isWhatX.value);
-    const y = parseNum(isWhatY.value);
+    const x = parseNum(isWhatX.value, isWhatX);
+    const y = parseNum(isWhatY.value, isWhatY);
     const exprLine = "(" + fmtIn(isWhatX.value, "X") + " / " + fmtIn(isWhatY.value, "Y") + ") × 100";
     if (!validateNumericFields([[isWhatX, x], [isWhatY, y]])) {
-      renderErrorResult(percentResult, t("error.invalidNumber"));
+      renderErrorResult(percentResult, invalidNumericMessage([isWhatX, isWhatY]));
       renderSingleLiveResult(percentLiveResult, "—");
       copyTexts.percent = "";
       stepTexts.percent = "";
@@ -295,7 +329,7 @@ export function initPercentTool({
       if (copyStepsPercentBtn) copyStepsPercentBtn.disabled = true;
       return;
     }
-    const resp = await engineCall("percent.percent", { part: x, total: y });
+    const resp = await engineCall("percent.percent", { part: canonOf(isWhatX, x), total: canonOf(isWhatY, y) });
     if (resp.ok !== "true") {
       const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "part" ? isWhatX : isWhatY;
@@ -370,11 +404,11 @@ export function initPercentTool({
   const copyStepsWhatBtn = byId("copyStepsWhatBtn");
 
   async function runWhat(record = false, save = true) {
-    const p = parseNum(whatX.value);
-    const n = parseNum(whatY.value);
+    const p = parseNum(whatX.value, whatX);
+    const n = parseNum(whatY.value, whatY);
     const exprLine = "(" + fmtIn(whatX.value, "X") + " / 100) × " + fmtIn(whatY.value, "Y");
     if (!validateNumericFields([[whatX, p], [whatY, n]])) {
-      renderErrorResult(whatResult, t("error.invalidNumber"));
+      renderErrorResult(whatResult, invalidNumericMessage([whatX, whatY]));
       renderSingleLiveResult(whatLiveResult, "—");
       copyTexts.what = "";
       stepTexts.what = "";
@@ -394,7 +428,7 @@ export function initPercentTool({
       if (copyStepsWhatBtn) copyStepsWhatBtn.disabled = true;
       return;
     }
-    const resp = await engineCall("percent.what", { percent: p, number: n });
+    const resp = await engineCall("percent.what", { percent: canonOf(whatX, p), number: canonOf(whatY, n) });
     if (resp.ok !== "true") {
       const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "number" ? whatY : whatX;
@@ -461,8 +495,8 @@ export function initPercentTool({
   const copyStepsDiscountBtn = byId("copyStepsDiscountBtn");
 
   async function runDiscount(record = false, save = true) {
-    const price = parseNum(discountPrice.value);
-    const pct = parseNum(discountPercent.value);
+    const price = parseNum(discountPrice.value, discountPrice);
+    const pct = parseNum(discountPercent.value, discountPercent);
     const pTxt = fmtIn(discountPrice.value, t("percent.discount.price"));
     const dTxt = fmtIn(discountPercent.value, t("percent.discount.percent"));
     const lines = [
@@ -470,7 +504,7 @@ export function initPercentTool({
       t("pct.saved") + " = " + pTxt + " × (" + dTxt + " / 100)",
     ];
     if (!validateNumericFields([[discountPrice, price], [discountPercent, pct]])) {
-      renderErrorResult(discountResult, t("error.invalidNumber"));
+      renderErrorResult(discountResult, invalidNumericMessage([discountPrice, discountPercent]));
       renderSingleLiveResult(discountLiveResult, "—");
       copyTexts.discount = "";
       stepTexts.discount = "";
@@ -490,7 +524,7 @@ export function initPercentTool({
       if (copyStepsDiscountBtn) copyStepsDiscountBtn.disabled = true;
       return;
     }
-    const resp = await engineCall("percent.discount", { price, discountPercent: pct });
+    const resp = await engineCall("percent.discount", { price: canonOf(discountPrice, price), discountPercent: canonOf(discountPercent, pct) });
     if (resp.ok !== "true") {
       const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "discountPercent" ? discountPercent : discountPrice;
@@ -560,11 +594,11 @@ export function initPercentTool({
   const copyStepsBaseBtn = byId("copyStepsBaseBtn");
 
   async function runBase(record = false, save = true) {
-    const val = parseNum(baseX.value);
-    const pct = parseNum(baseY.value);
+    const val = parseNum(baseX.value, baseX);
+    const pct = parseNum(baseY.value, baseY);
     const exprLine = fmtIn(baseX.value, "X") + " / (" + fmtIn(baseY.value, "Y") + " / 100)";
     if (!validateNumericFields([[baseX, val], [baseY, pct]])) {
-      renderErrorResult(baseResult, t("error.invalidNumber"));
+      renderErrorResult(baseResult, invalidNumericMessage([baseX, baseY]));
       renderSingleLiveResult(baseLiveResult, "—");
       copyTexts.base = "";
       stepTexts.base = "";
@@ -584,7 +618,7 @@ export function initPercentTool({
       if (copyStepsBaseBtn) copyStepsBaseBtn.disabled = true;
       return;
     }
-    const resp = await engineCall("percent.base", { value: val, percent: pct });
+    const resp = await engineCall("percent.base", { value: canonOf(baseX, val), percent: canonOf(baseY, pct) });
     if (resp.ok !== "true") {
       const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "value" ? baseX : baseY;
@@ -654,8 +688,8 @@ export function initPercentTool({
   const copyStepsMarkupBtn = byId("copyStepsMarkupBtn");
 
   async function runMarkup(record = false, save = true) {
-    const cost = parseNum(markupCost.value);
-    const price = parseNum(markupPrice.value);
+    const cost = parseNum(markupCost.value, markupCost);
+    const price = parseNum(markupPrice.value, markupPrice);
     const cTxt = fmtIn(markupCost.value, t("percent.markup.cost"));
     const pTxt = fmtIn(markupPrice.value, t("percent.markup.selling"));
     const lines = [
@@ -664,7 +698,7 @@ export function initPercentTool({
       t("pct.margin") + " = (" + t("pct.profit") + " / " + pTxt + ") × 100",
     ];
     if (!validateNumericFields([[markupCost, cost], [markupPrice, price]])) {
-      renderErrorResult(markupResult, t("error.invalidNumber"));
+      renderErrorResult(markupResult, invalidNumericMessage([markupCost, markupPrice]));
       renderSingleLiveResult(markupLiveResult, "—");
       copyTexts.markup = "";
       stepTexts.markup = "";
@@ -684,7 +718,7 @@ export function initPercentTool({
       if (copyStepsMarkupBtn) copyStepsMarkupBtn.disabled = true;
       return;
     }
-    const resp = await engineCall("percent.markup", { cost, sellingPrice: price });
+    const resp = await engineCall("percent.markup", { cost: canonOf(markupCost, cost), sellingPrice: canonOf(markupPrice, price) });
     if (resp.ok !== "true") {
       const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "sellingPrice" ? markupPrice : markupCost;
@@ -770,8 +804,8 @@ export function initPercentTool({
   byId("taxModeExtractBtn").addEventListener("click", () => setTaxMode("extract"));
 
   async function runTax(record = false, save = true) {
-    const amount = parseNum(taxAmount.value);
-    const rate = parseNum(taxRate.value);
+    const amount = parseNum(taxAmount.value, taxAmount);
+    const rate = parseNum(taxRate.value, taxRate);
     const aTxt = fmtIn(taxAmount.value, t(taxMode === "add" ? "pct.net" : "pct.total"));
     const rTxt = fmtIn(taxRate.value, t("percent.tax.rate"));
     const lines =
@@ -779,7 +813,7 @@ export function initPercentTool({
         ? [t("pct.tax") + " = " + aTxt + " × (" + rTxt + " / 100)", t("pct.total") + " = " + aTxt + " + " + t("pct.tax")]
         : [t("pct.net") + " = " + aTxt + " / (1 + " + rTxt + " / 100)", t("pct.tax") + " = " + aTxt + " − " + t("pct.net")];
     if (!validateNumericFields([[taxAmount, amount], [taxRate, rate]])) {
-      renderErrorResult(taxResult, t("error.invalidNumber"));
+      renderErrorResult(taxResult, invalidNumericMessage([taxAmount, taxRate]));
       renderSingleLiveResult(taxLiveResult, "—");
       copyTexts.tax = "";
       stepTexts.tax = "";
@@ -801,7 +835,7 @@ export function initPercentTool({
       if (copyStepsTaxBtn) copyStepsTaxBtn.disabled = true;
       return;
     }
-    const resp = await engineCall("percent.tax", { amount, ratePercent: rate, mode: taxMode });
+    const resp = await engineCall("percent.tax", { amount: canonOf(taxAmount, amount), ratePercent: canonOf(taxRate, rate), mode: taxMode });
     if (resp.ok !== "true") {
       const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "amount" ? taxAmount : taxRate;
@@ -875,9 +909,9 @@ export function initPercentTool({
   const copyStepsTipBtn = byId("copyStepsTipBtn");
 
   async function runTip(record = false, save = true) {
-    const bill = parseNum(tipBill.value);
-    const pct = parseNum(tipPercent.value);
-    const people = parseNum(tipPeople.value);
+    const bill = parseNum(tipBill.value, tipBill);
+    const pct = parseNum(tipPercent.value, tipPercent);
+    const people = parseNum(tipPeople.value, tipPeople);
     const bTxt = fmtIn(tipBill.value, t("percent.tip.bill"));
     const tTxt = fmtIn(tipPercent.value, t("pct.tip"));
     const pTxt = fmtIn(tipPeople.value, t("percent.tip.people"));
@@ -887,7 +921,7 @@ export function initPercentTool({
       t("pct.each") + " = " + t("pct.total") + " / " + pTxt,
     ];
     if (!validateNumericFields([[tipBill, bill], [tipPercent, pct], [tipPeople, people]])) {
-      renderErrorResult(tipResult, t("error.invalidNumber"));
+      renderErrorResult(tipResult, invalidNumericMessage([tipBill, tipPercent, tipPeople]));
       renderSingleLiveResult(tipLiveResult, "—");
       copyTexts.tip = "";
       stepTexts.tip = "";
@@ -907,7 +941,7 @@ export function initPercentTool({
       if (copyStepsTipBtn) copyStepsTipBtn.disabled = true;
       return;
     }
-    const resp = await engineCall("percent.tip", { bill, tipPercent: pct, people });
+    const resp = await engineCall("percent.tip", { bill: canonOf(tipBill, bill), tipPercent: canonOf(tipPercent, pct), people });
     if (resp.ok !== "true") {
       const msg = percentErrorMessage(resp.error);
       const field = resp.error?.field;

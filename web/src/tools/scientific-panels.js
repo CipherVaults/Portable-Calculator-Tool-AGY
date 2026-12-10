@@ -3,7 +3,8 @@
  * explicitly, so a blank field can never be silently submitted as zero. */
 import { engineCall } from "../engine.js";
 import { el } from "../dom.js";
-import { localizeDigits, normalizeAsciiDigits, t } from "../i18n.js";
+import { getCurrentLocale, localizeDigits, normalizeAsciiDigits, t } from "../i18n.js";
+import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList } from "../locale-number.js";
 import { textbookExpression, textbookMatrix } from "./textbook.js";
 
 const SCI_OPERATIONS = {
@@ -30,6 +31,8 @@ const SCI_OPERATIONS = {
     ["quadratic", "sci.quadratic"],
     ["cubic", "sci.cubic"],
     ["quartic", "lcd.quartic"],
+    ["quintic", "lcd.quintic"],
+    ["sextic", "lcd.sextic"],
     ["linear", "sci.linear"],
     ["root", "sci.root"],
     ["solveN", "SolveN"],
@@ -111,7 +114,7 @@ function scienceAnswer(res, decimal, polar) {
   }
   if (res.endpoint) return { text: res.endpoint, node: el("span", { text: res.endpoint }) };
   if (Array.isArray(res.roots)) {
-    const roots = res.roots.map((z, i) => "x" + "₁₂₃₄"[i] + " = " + scienceComplex(z, decimal));
+    const roots = res.roots.map((z, i) => "x" + ("₁₂₃₄₅₆"[i] || String(i + 1)) + " = " + scienceComplex(z, decimal));
     return {
       text: roots.join("  ·  "),
       node: el(
@@ -244,10 +247,14 @@ export function mountScienceForm(
     action.append(opt);
   }
   const size = el("select", { id: "sci-" + kind + "-size" }, [
+    el("option", { value: "1", text: "1 × 1" }),
     el("option", { value: "2", text: "2 × 2" }),
     el("option", { value: "3", text: "3 × 3" }),
     el("option", { value: "4", text: "4 × 4" }),
+    el("option", { value: "5", text: "5 × 5" }),
+    el("option", { value: "6", text: "6 × 6" }),
   ]);
+  size.value = "2";
   const sizeWrap = el("label", { className: "sci-field" }, [scienceLabel("sci.dimensions"), size]);
   const fields = el("div", { className: "sci-fields" });
   const error = el("div", { className: "field-error", attrs: { role: "alert" } });
@@ -283,9 +290,16 @@ export function mountScienceForm(
     return (inputs.get(name)?.value || "").trim();
   }
   function numeric(name) {
-    const raw = normalizeAsciiDigits(readField(name));
-    if (!raw || !Number.isFinite(Number(raw))) throw new Error(t("error.invalidNumber"));
-    return Number(raw);
+    const parsed = parseLocalizedFiniteNumber(readField(name), getCurrentLocale());
+    if (!parsed.ok || parsed.empty) throw new Error(t(parsed.messageKey || "error.invalidNumber"));
+    return parsed.number;
+  }
+  function decimalText(name) {
+    const raw = readField(name);
+    const parsed = parseLocalizedNumber(raw, getCurrentLocale());
+    if (parsed.ok && !parsed.empty) return parsed.canonical;
+    if (parsed.code === "malformed_grouping") throw new Error(t(parsed.messageKey));
+    return normalizeAsciiDigits(raw);
   }
   function field(parent, key, label, value, numericOnly = true) {
     const control = el("input", {
@@ -326,7 +340,7 @@ export function mountScienceForm(
   }
   function valuesGrid(name, rows, cols) {
     return Array.from({ length: rows }, (_, r) =>
-      Array.from({ length: cols }, (_, c) => normalizeAsciiDigits(readField(name + r + c))),
+      Array.from({ length: cols }, (_, c) => decimalText(name + r + c)),
     );
   }
   function snapshot() {
@@ -339,11 +353,14 @@ export function mountScienceForm(
     drafts.set(currentKey, snapshot());
     const op = action.value;
     const vector = kind === "matrix" && SCI_VECTOR_OPS.includes(op);
+    const allowSize1 = kind === "matrix" && !vector;
+    const allowLarge = (kind === "equation" && op === "linear") || (kind === "matrix" && !vector);
     for (const option of size.options) {
-      option.disabled = vector && option.value === "4";
+      const v = Number(option.value);
+      option.disabled = (vector && (v < 2 || v > 3)) || (!allowSize1 && v === 1) || (!allowLarge && v > 4);
       option.textContent = vector ? option.value + "D" : option.value + " × " + option.value;
     }
-    if (vector && size.value === "4") size.value = "3";
+    if (size.selectedOptions[0]?.disabled) size.value = vector ? "3" : "2";
     const n = Number(size.value);
     currentKey = op + ":" + n;
     inputs = new Map();
@@ -376,16 +393,20 @@ export function mountScienceForm(
     } else if (kind === "equation") {
       if (op === "linear") {
         grid("A", n, n);
-        grid("b", n, 1, [["1"], ["2"], ["3"], ["4"]]);
+        grid("b", n, 1, [["1"], ["2"], ["3"], ["4"], ["5"], ["6"]]);
       } else {
         const defaults =
-          op === "quartic"
-            ? ["1", "0", "0", "0", "-1"]
-            : op === "cubic"
-              ? ["1", "-6", "11", "-6"]
-              : ["1", "-3", "2"];
+          op === "sextic"
+            ? ["1", "0", "0", "0", "0", "0", "-1"]
+            : op === "quintic"
+              ? ["1", "0", "0", "0", "0", "-1"]
+              : op === "quartic"
+                ? ["1", "0", "0", "0", "-1"]
+                : op === "cubic"
+                  ? ["1", "-6", "11", "-6"]
+                  : ["1", "-3", "2"];
         defaults.forEach((v, i) =>
-          field(fields, "abcde"[i], "abcde"[i] + " · x" + "⁰¹²³⁴"[defaults.length - 1 - i], v),
+          field(fields, "abcdefg"[i], "abcdefg"[i] + " · x" + "⁰¹²³⁴⁵⁶"[defaults.length - 1 - i], v),
         );
       }
     } else if (kind === "matrix") {
@@ -477,16 +498,20 @@ export function mountScienceForm(
           : op + "(" + a + ")";
     }
     if (op === "linear") return "A x = b";
-    if (["quartic", "cubic", "quadratic"].includes(op)) {
+    if (["sextic", "quintic", "quartic", "cubic", "quadratic"].includes(op)) {
       const vars =
-        op === "quartic"
-          ? ["x^4", "x^3", "x^2", "x", ""]
-          : op === "cubic"
-            ? ["x^3", "x^2", "x", ""]
-            : ["x^2", "x", ""];
+        op === "sextic"
+          ? ["x^6", "x^5", "x^4", "x^3", "x^2", "x", ""]
+          : op === "quintic"
+            ? ["x^5", "x^4", "x^3", "x^2", "x", ""]
+            : op === "quartic"
+              ? ["x^4", "x^3", "x^2", "x", ""]
+              : op === "cubic"
+                ? ["x^3", "x^2", "x", ""]
+                : ["x^2", "x", ""];
       return (
         vars
-          .map((v, i) => (readField("abcde"[i]) || "0") + v)
+          .map((v, i) => (readField("abcdefg"[i]) || "0") + v)
           .join(" + ")
           .replace(/\+ -/g, "− ") + " = 0"
       );
@@ -509,7 +534,7 @@ export function mountScienceForm(
       return ["calc.calculus", { action: op, expression: f, angleUnit: angle, ...bounds }];
     }
     if (kind === "complex") {
-      const pair = (k) => [k + "r", k + "i"].map((key) => normalizeAsciiDigits(readField(key)));
+      const pair = (k) => [k + "r", k + "i"].map((key) => decimalText(key));
       return [
         "calc.complex",
         { action: op, a: pair("a"), angleUnit: angle, ...(inputs.has("br") ? { b: pair("b") } : {}) },
@@ -532,7 +557,7 @@ export function mountScienceForm(
         "calc.equation",
         {
           action: "polynomial",
-          coefficients: Array.from(inputs.keys(), (k) => normalizeAsciiDigits(readField(k))),
+          coefficients: Array.from(inputs.keys(), (k) => decimalText(k)),
         },
       ];
     }
@@ -571,11 +596,10 @@ export function mountScienceForm(
       const q = readField("query");
       const family = { kind: op };
       for (const k of inputs.keys()) if (!["query", "x", "lo"].includes(k)) family[k] = numeric(k);
-      const terms = normalizeAsciiDigits(readField("x"))
-        .trim()
-        .split(/[\s,;،]+/);
-      if (!terms[0] || terms.length > 200 || terms.some((v) => !Number.isFinite(Number(v))))
-        throw Error(t("error.invalidNumber"));
+      const split = splitLocalizedList(readField("x"), getCurrentLocale());
+      if (!split.ok || !split.values.length || split.values.length > 999 || split.values.some((v) => !Number.isFinite(Number(v))))
+        throw Error(t(split.messageKey || "error.invalidNumber"));
+      const terms = split.values;
       const makeQuery = (x) =>
         q === "interval"
           ? { kind: q, lo: numeric("lo"), hi: x }
@@ -591,11 +615,11 @@ export function mountScienceForm(
       ];
     }
     if (kind === "stat" && op !== "summary") {
-      const list = (k) =>
-        normalizeAsciiDigits(readField(k))
-          .trim()
-          .split(/[\s,;،]+/)
-          .map(Number);
+      const list = (k) => {
+        const split = splitLocalizedList(readField(k), getCurrentLocale());
+        if (!split.ok) throw new Error(t(split.messageKey || "error.invalidNumber"));
+        return split.values.map(Number);
+      };
       const xy = { x: list("xs"), y: list("ys") };
       return [
         "calc.stats",
@@ -610,11 +634,10 @@ export function mountScienceForm(
       ];
     }
     if (op === "summary") {
-      const values = normalizeAsciiDigits(readField("values"))
-        .split(/[\s,;،]+/)
-        .filter(Boolean)
-        .map(Number);
-      if (!values.length || values.some((x) => !Number.isFinite(x)))
+      const split = splitLocalizedList(readField("values"), getCurrentLocale());
+      if (!split.ok || !split.values.length) throw new Error(t(split.messageKey || "error.invalidNumber"));
+      const values = split.values.map(Number);
+      if (values.some((x) => !Number.isFinite(x)))
         throw new Error(t("error.invalidNumber"));
       return ["calc.stats", { action: op, values }];
     }
@@ -750,7 +773,7 @@ export function mountScienceForm(
     restore: async (data, commit = true) => {
       if (!actions.some(([id]) => id === data.op)) return;
       action.value = data.op;
-      size.value = ["2", "3", "4"].includes(data.size) ? data.size : "2";
+      size.value = ["1", "2", "3", "4", "5", "6"].includes(data.size) ? data.size : "2";
       rebuild();
       setValues(data.fields);
       changed();

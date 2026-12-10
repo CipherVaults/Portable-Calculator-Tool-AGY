@@ -81,6 +81,7 @@ export function initModals({
   const openSpecimenBtn = byId("openSpecimenBtn");
   const focusProfileHint = byId("focusProfileHint");
   const settingsTactileCheckbox = byId("settingsTactileCheckbox");
+  const settingsSciResumeCheckbox = byId("settingsSciResumeCheckbox");
   const resetFocusDefaultsBtn = byId("resetFocusDefaultsBtn");
 
   function populateLanguageSelect() {
@@ -293,6 +294,9 @@ export function initModals({
     if (settingsTactileCheckbox) {
       settingsTactileCheckbox.checked = settings.tactileKeys !== false;
     }
+    if (settingsSciResumeCheckbox) {
+      settingsSciResumeCheckbox.checked = Boolean(settings.cardLayouts?.scientific?.resumeOnPowerOn);
+    }
 
     byId("settingsMiniModeSelect").value = settings.miniDefaultMode || "standard";
     syncFinishField();
@@ -474,6 +478,17 @@ export function initModals({
 
   settingsTactileCheckbox?.addEventListener("change", async () => {
     await updateSettings({ tactileKeys: Boolean(settingsTactileCheckbox.checked) });
+    syncSettingsUi();
+  });
+
+  settingsSciResumeCheckbox?.addEventListener("change", async () => {
+    const resume = Boolean(settingsSciResumeCheckbox.checked);
+    await updateSettings({
+      cardLayouts: (layouts) => ({
+        ...(layouts || {}),
+        scientific: { ...(layouts?.scientific || {}), resumeOnPowerOn: resume },
+      }),
+    });
     syncSettingsUi();
   });
 

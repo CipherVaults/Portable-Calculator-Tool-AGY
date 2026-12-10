@@ -24,11 +24,14 @@ import {
 import { applyTheme, initThemeSystem, normalizeThemePreference, onThemeChange } from "./theme.js";
 import { initSpecimenView } from "./specimen.js";
 import {
+  MAX_BUNDLE_IMPORT_BYTES,
+  MAX_COUNTDOWNS,
   MAX_HISTORY_PROTECTED,
   MAX_HISTORY_UNPROTECTED,
   buildExportBundle,
   buildHistoryCsv,
   isProtectedEntry,
+  preflightExportBundle,
   pruneHistoryByRetention,
   validateImportBundle,
 } from "./storage-core.js";
@@ -40,20 +43,27 @@ import {
   deleteHistoryEntriesBatch,
   deleteHistoryEntry,
   deleteNote,
+  exportGeometryFigures,
   getAllStoreStatuses,
+  getLastHistoryError,
   getStoreStatus,
+  importGeometryFigures,
   initializePortableSettings,
   loadAllNotesMap,
   loadDoc,
   loadHistoryEntries,
+  loadMemoryBank,
   loadNote,
   patchHistoryEntry,
   putHistoryEntriesBatch,
   putHistoryEntry,
   readChangedHistory,
+  restoreRawGeometryFigures,
   saveDoc,
+  saveMemoryBank,
   saveSettings,
   saveNote,
+  snapshotRawGeometryFigures,
 } from "./storage.js";
 import { getMarkMeta } from "./marks.js";
 import { createShortcutRegistry, isEditableTarget } from "./shortcuts.js";
@@ -534,7 +544,7 @@ async function boot() {
     ? (launch.view || settings.miniDefaultMode) === "scientific" ? "scientific" : "standard"
     : launch.view || (VALID_TOOLS.has(state.lastRoute) ? state.lastRoute : "date");
 
-  let sharedMemoryBank = { slots: [] };
+  let sharedMemoryBank = loadMemoryBank();
   let historyVisibleLimit = HISTORY_PAGE_SIZE;
   const expandedWorkingIds = new Set();
   const pendingParentByCard = new Map();
@@ -596,6 +606,9 @@ async function boot() {
         if (ev.data && ev.data.type === "history_updated") {
           const ids = ev.data.ids;
           await reloadSharedHistory(Array.isArray(ids) && ids.length <= 64 && ids.every((id) => typeof id === "string") ? ids : null);
+        }
+        if (ev.data && ev.data.type === "memory_updated" && ev.data.bank) {
+          setSharedMemoryBank(ev.data.bank, { persist: false, broadcast: false });
         }
       });
     } catch {
@@ -1065,7 +1078,14 @@ async function boot() {
     });
     pinBtn.addEventListener("click", async () => {
       if (getStoreStatus("history").readOnly) return;
-      if (!await patchHistoryEntry(entry.id, { pinned: !entry.pinned })) return reloadSharedHistory();
+      const nextPinned = !entry.pinned;
+      if (!await patchHistoryEntry(entry.id, { pinned: nextPinned })) {
+        if (getLastHistoryError() === "protected_cap_reached") {
+          showImportStatus(t("history.protectedCapReached", { max: MAX_HISTORY_PROTECTED }), true);
+          return;
+        }
+        return reloadSharedHistory();
+      }
       await reloadSharedHistory();
       notifyHistorySync();
     });
@@ -1115,7 +1135,13 @@ async function boot() {
         existingLink: entry.note,
         trigger: ev.currentTarget,
         onSaved: async (_id, link) => {
-          if (!await patchHistoryEntry(entry.id, { note: link })) return reloadSharedHistory();
+          if (!await patchHistoryEntry(entry.id, { note: link })) {
+            if (getLastHistoryError() === "protected_cap_reached") {
+              showImportStatus(t("history.protectedCapReached", { max: MAX_HISTORY_PROTECTED }), true);
+              return;
+            }
+            return reloadSharedHistory();
+          }
           await reloadSharedHistory();
           notifyHistorySync();
         },
@@ -1235,6 +1261,7 @@ async function boot() {
     const rowClasses = ["history-item"];
     if (isProtected) rowClasses.push("is-protected");
     if (isLatest) rowClasses.push("is-latest");
+    if (isExpanded) rowClasses.push("is-expanded");
 
     return el(
       "div",
@@ -1438,7 +1465,11 @@ async function boot() {
 
     const evictedIds = [];
     if (!await putHistoryEntry(entry, evictedIds)) {
-      showImportStatus(t("store.historyWriteFailed"), true);
+      if (getLastHistoryError() === "protected_cap_reached") {
+        showImportStatus(t("history.protectedCapReached", { max: MAX_HISTORY_PROTECTED }), true);
+      } else {
+        showImportStatus(t("store.historyWriteFailed"), true);
+      }
       await reloadSharedHistory();
       return null;
     }
@@ -1510,19 +1541,65 @@ async function boot() {
     }
   }
 
+  const sessionPersistBanner = byId("sessionPersistBanner");
+  const sessionPersistText = byId("sessionPersistText");
+  const sessionPersistExportBtn = byId("sessionPersistExportBtn");
+  let lastSessionPersistInfo = { state: "saved", reason: null };
+
+  function renderSessionPersistBanner(info = lastSessionPersistInfo) {
+    lastSessionPersistInfo = info || { state: "saved", reason: null };
+    document.documentElement.dataset.sessionState = lastSessionPersistInfo.state;
+    if (!sessionPersistBanner || !sessionPersistText) return;
+    const degraded = ["quota-error", "conflict", "read-only"].includes(lastSessionPersistInfo.state);
+    sessionPersistBanner.dataset.state = lastSessionPersistInfo.state;
+    sessionPersistBanner.classList.toggle("hidden", !degraded);
+    if (!degraded) {
+      sessionPersistText.textContent = "";
+      return;
+    }
+    let msgKey = "persist.readOnly";
+    if (lastSessionPersistInfo.state === "quota-error") {
+      msgKey = lastSessionPersistInfo.reason === "oversize" ? "persist.oversize" : "persist.quotaError";
+    } else if (lastSessionPersistInfo.state === "conflict") {
+      msgKey = "persist.conflict";
+    } else if (lastSessionPersistInfo.reason === "newer_schema") {
+      msgKey = "persist.newerSchema";
+    }
+    sessionPersistText.textContent = t(msgKey);
+  }
+  sessionPersistExportBtn?.addEventListener("click", () => handleExportJson());
+
   async function handleExportJson() {
     const notesMap = await loadAllNotesMap();
+    const project = {
+      projectVersion: 1,
+      memoryBank: { slots: sharedMemoryBank.slots.map((s) => ({ ...s })) },
+      scientificSession: scientificTool?.captureProjectSession?.() ?? null,
+      statListFiles: scientificTool?.exportStatListFiles?.() ?? {},
+      geometryFigures: exportGeometryFigures(),
+    };
     const bundle = buildExportBundle({
       appVersion: meta?.app || "3.0.0",
       settings,
       countdowns: countdownsDoc,
       historyEntries,
       notes: [...notesMap.values()],
+      project,
     });
+    const preflight = preflightExportBundle(bundle);
+    if (!preflight.ok) {
+      showImportStatus(
+        t("export.errorTooLarge", {
+          maxMb: Math.round(preflight.maxBytes / (1024 * 1024)),
+        }),
+        true,
+      );
+      return;
+    }
     const stamp = new Date().toISOString().slice(0, 10);
     downloadTextFile(
       "portable-calculator-bundle-" + stamp + ".json",
-      JSON.stringify(bundle, null, 2) + "\n",
+      preflight.json,
       "application/json;charset=utf-8"
     );
     showImportStatus(
@@ -1552,7 +1629,7 @@ async function boot() {
   importFileInput?.addEventListener("change", async () => {
     const file = importFileInput.files?.[0];
     if (!file) return;
-    if (file.size > 16 * 1024 * 1024) {
+    if (file.size > MAX_BUNDLE_IMPORT_BYTES) {
       showImportStatus(t("import.errorTooLarge"), true);
       return;
     }
@@ -1563,15 +1640,181 @@ async function boot() {
       return;
     }
     const b = validated.bundle;
+
+    // -----------------------------------------------------------------------
+    // UX-06: Preflight ALL merged state & store writability BEFORE mutating!
+    // -----------------------------------------------------------------------
+    let nextSettings = null;
     if (b.settings) {
-      if (b.settings.schemaVersion === 1) {
-        b.settings = { ...b.settings, schemaVersion: 2, contrast: settings.contrast || "high" };
-      }
-      if (!await saveDoc("settings", b.settings, { replace: true })) {
+      if (getStoreStatus("settings").readOnly) {
         showImportStatus(t("import.errorFailed", { reason: t("action.settings") }), true);
         return;
       }
-      settings = b.settings;
+      nextSettings =
+        b.settings.schemaVersion === 1
+          ? { ...b.settings, schemaVersion: 2, contrast: settings.contrast || "high" }
+          : { ...b.settings };
+      const settingsCheck = await engineCall("settings.validate", nextSettings);
+      if (settingsCheck.ok !== "true") {
+        showImportStatus(t("import.errorFailed", { reason: settingsCheck.error?.message || t("action.settings") }), true);
+        return;
+      }
+      nextSettings = settingsCheck.result.doc;
+    }
+
+    let nextCountdowns = null;
+    if (b.countdowns?.items.length) {
+      if (getStoreStatus("countdowns").readOnly) {
+        showImportStatus(t("import.errorFailed", { reason: t("nav.countdown") }), true);
+        return;
+      }
+      const mergedCd = new Map((countdownsDoc.items || []).map((it) => [it.id, it]));
+      for (const it of b.countdowns.items || []) mergedCd.set(it.id, it);
+      nextCountdowns = { schemaVersion: 1, items: [...mergedCd.values()] };
+      if (nextCountdowns.items.length > MAX_COUNTDOWNS) {
+        showImportStatus(t("import.errorFailed", { reason: t("nav.countdown") }), true);
+        return;
+      }
+      const cdCheck = await engineCall("countdowns.validate", nextCountdowns);
+      if (cdCheck.ok !== "true") {
+        showImportStatus(t("import.errorFailed", { reason: cdCheck.error?.message || t("nav.countdown") }), true);
+        return;
+      }
+      nextCountdowns = cdCheck.result.doc;
+    }
+
+    const prevNotesSnapshot = new Map();
+    if (b.notes.length > 0) {
+      for (const noteDoc of b.notes) {
+        const existing = await loadNote(noteDoc.id);
+        if (existing?._readOnly) {
+          showImportStatus(t("import.errorFailed", { reason: t("note.errorReadOnly") }), true);
+          return;
+        }
+        prevNotesSnapshot.set(noteDoc.id, existing);
+      }
+    }
+
+    if (b.historyEntries.length > 0) {
+      if (getStoreStatus("history").readOnly) {
+        showImportStatus(t("import.errorFailed", { reason: t("store.historyWriteFailed") }), true);
+        return;
+      }
+      const mergedHist = new Map(historyEntries.map((row) => [row.id, row]));
+      const prevProtected = historyEntries.reduce((n, row) => n + Number(isProtectedEntry(row)), 0);
+      for (const row of b.historyEntries) mergedHist.set(row.id, row);
+      const nextProtected = [...mergedHist.values()].reduce((n, row) => n + Number(isProtectedEntry(row)), 0);
+      if (nextProtected > MAX_HISTORY_PROTECTED && nextProtected > prevProtected) {
+        showImportStatus(t("history.protectedCapReached", { max: MAX_HISTORY_PROTECTED }), true);
+        return;
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Atomic staged commit with full rollback stack on ANY stage failure
+    // -----------------------------------------------------------------------
+    const prevSettingsSnap = structuredClone(settings);
+    const prevCountdownsSnap = structuredClone(countdownsDoc);
+    const prevMemorySnap = structuredClone(sharedMemoryBank);
+    const prevProjectSnap = scientificTool?.snapshotProjectStorage?.() || null;
+    const prevGeoSnap = snapshotRawGeometryFigures();
+    const prevHistoryById = new Map(historyEntries.map((row) => [row.id, row]));
+    const rollbackStack = [];
+
+    async function rollbackAll() {
+      for (let i = rollbackStack.length - 1; i >= 0; i--) {
+        try {
+          await rollbackStack[i]();
+        } catch {
+          // best-effort rollback of prior stages
+        }
+      }
+    }
+
+    try {
+      if (nextSettings) {
+        if (!await saveDoc("settings", nextSettings, { replace: true })) {
+          throw Error(t("action.settings"));
+        }
+        rollbackStack.push(() => saveDoc("settings", prevSettingsSnap, { replace: true }));
+      }
+
+      if (nextCountdowns) {
+        if (!await saveDoc("countdowns", nextCountdowns)) {
+          throw Error(t("nav.countdown"));
+        }
+        rollbackStack.push(() => saveDoc("countdowns", prevCountdownsSnap));
+      }
+
+      if (b.notes.length > 0) {
+        const committedNoteIds = [];
+        rollbackStack.push(async () => {
+          for (const id of committedNoteIds.reverse()) {
+            const prior = prevNotesSnapshot.get(id);
+            if (prior) await saveNote(prior);
+            else await deleteNote(id);
+          }
+        });
+        for (const noteDoc of b.notes) {
+          if (!(await saveNote(noteDoc)).ok) {
+            throw Error(t("note.errorSaveFailed"));
+          }
+          committedNoteIds.push(noteDoc.id);
+        }
+      }
+
+      if (b.historyEntries.length > 0) {
+        const saved = await putHistoryEntriesBatch(b.historyEntries);
+        if (!saved) {
+          throw Error(
+            getLastHistoryError() === "protected_cap_reached"
+              ? t("history.protectedCapReached", { max: MAX_HISTORY_PROTECTED })
+              : t("store.historyWriteFailed"),
+          );
+        }
+        const addedIds = b.historyEntries.filter((e) => !prevHistoryById.has(e.id)).map((e) => e.id);
+        const overwrittenRows = b.historyEntries.map((e) => prevHistoryById.get(e.id)).filter(Boolean);
+        rollbackStack.push(async () => {
+          if (addedIds.length > 0) await deleteHistoryEntriesBatch(addedIds);
+          if (overwrittenRows.length > 0) await putHistoryEntriesBatch(overwrittenRows);
+          await reloadSharedHistory();
+        });
+      }
+
+      if (b.project) {
+        if (b.project.geometryFigures) {
+          if (!importGeometryFigures(b.project.geometryFigures)) {
+            throw Error(t("geo.app"));
+          }
+          rollbackStack.push(() => restoreRawGeometryFigures(prevGeoSnap));
+        }
+        if (b.project.memoryBank) {
+          if (!saveMemoryBank(b.project.memoryBank)) {
+            throw Error(t("rail.memoryStatus"));
+          }
+          rollbackStack.push(() => saveMemoryBank(prevMemorySnap));
+        }
+        if (b.project.scientificSession || b.project.statListFiles) {
+          const okProj = scientificTool?.applyImportedProject?.({
+            scientificSession: b.project.scientificSession,
+            statListFiles: b.project.statListFiles,
+          });
+          if (okProj === false) {
+            throw Error(t("tool.scientific"));
+          }
+          rollbackStack.push(() => scientificTool?.restoreProjectStorage?.(prevProjectSnap));
+        }
+      }
+    } catch (err) {
+      await rollbackAll();
+      await reloadSharedHistory();
+      showImportStatus(t("import.errorFailed", { reason: err?.message || t("sci.invalid") }), true);
+      return;
+    }
+
+    // Commit succeeded across every store — now synchronize live UI state
+    if (nextSettings) {
+      settings = nextSettings;
       if (!launch.contrast) applyContrastPref(settings.contrast);
       applyTheme(settings.theme, { persistLocal: true });
       setLocale(settings.language, { persistLocal: true });
@@ -1580,32 +1823,14 @@ async function boot() {
       modals.syncSettingsUi();
       syncConfirmCdCheckbox();
     }
-    if (b.countdowns?.items.length) {
-      const mergedCd = new Map((countdownsDoc.items || []).map((it) => [it.id, it]));
-      for (const it of b.countdowns.items || []) mergedCd.set(it.id, it);
-      const nextDoc = { schemaVersion: 1, items: [...mergedCd.values()] };
-      if (nextDoc.items.length > 200 || !await saveDoc("countdowns", nextDoc)) {
-        showImportStatus(t("import.errorFailed", { reason: t("nav.countdown") }), true);
-        return;
-      }
-      countdownsDoc = nextDoc;
+    if (nextCountdowns) {
+      countdownsDoc = nextCountdowns;
       dateTool.onCountdownsReplaced();
     }
-    if (b.notes.length > 0) {
-      for (const noteDoc of b.notes) {
-        if (!(await saveNote(noteDoc)).ok) {
-          showImportStatus(t("import.errorFailed", { reason: t("note.errorSaveFailed") }), true);
-          return;
-        }
-      }
+    if (b.project?.memoryBank) {
+      setSharedMemoryBank(b.project.memoryBank, { persist: false, broadcast: true });
     }
     if (b.historyEntries.length > 0) {
-      const saved = await putHistoryEntriesBatch(b.historyEntries);
-      if (!saved) {
-        await reloadSharedHistory();
-        showImportStatus(t("import.errorFailed", { reason: t("store.historyWriteFailed") }), true);
-        return;
-      }
       await reloadSharedHistory();
       notifyHistorySync();
     }
@@ -2219,10 +2444,32 @@ async function boot() {
     modals.openSettings();
   });
 
+  byId("mainToolTabs")?.addEventListener("keydown", (ev) => {
+    const visibleTabs = [...document.querySelectorAll("#mainToolTabs [data-tool-tab]")].filter(
+      (btn) => !btn.classList.contains("hidden"),
+    );
+    if (visibleTabs.length < 2) return;
+    const idx = visibleTabs.indexOf(document.activeElement);
+    if (idx < 0) return;
+    const rtl = document.documentElement.dir === "rtl";
+    let nextIdx = -1;
+    if (ev.key === "ArrowRight") nextIdx = (idx + (rtl ? -1 : 1) + visibleTabs.length) % visibleTabs.length;
+    else if (ev.key === "ArrowLeft") nextIdx = (idx + (rtl ? 1 : -1) + visibleTabs.length) % visibleTabs.length;
+    else if (ev.key === "Home") nextIdx = 0;
+    else if (ev.key === "End") nextIdx = visibleTabs.length - 1;
+    if (nextIdx >= 0) {
+      ev.preventDefault();
+      const target = visibleTabs[nextIdx];
+      target.click();
+      target.focus();
+    }
+  });
+
   function refreshLocalizedUi() {
     applyI18nToDom(document);
     document.title = t("app.pageTitle");
     updateFooterText();
+    renderSessionPersistBanner();
     syncHistoryModeBadge();
     applyFocusProfileTabs();
     renderNavigation();
@@ -2282,6 +2529,7 @@ async function boot() {
     }
     settings.sciFinish = normalizeSciFinish(latest.sciFinish);
     settings.tactileKeys = latest.tactileKeys !== false;
+    if (latest.cardLayouts) settings.cardLayouts = latest.cardLayouts;
     if (!launch.theme) {
       settings.theme = latest.theme;
       applyTheme(latest.theme, { persistLocal: false });
@@ -2411,7 +2659,12 @@ async function boot() {
       return true;
     },
     resetCardLayouts: async () => {
-      if (!await writeSettings({ cardLayouts: DEFAULT_SETTINGS.cardLayouts })) return false;
+      if (!await writeSettings({
+        cardLayouts: (layouts) => ({
+          ...DEFAULT_SETTINGS.cardLayouts,
+          ...(layouts?.scientific ? { scientific: layouts.scientific } : {}),
+        }),
+      })) return false;
       applyCardLayout("date");
       applyCardLayout("percent");
       renderNavigation();
@@ -2620,11 +2873,21 @@ async function boot() {
   });
   shortcuts.attach(document);
 
-  function setSharedMemoryBank(nextBank) {
+  function setSharedMemoryBank(nextBank, { persist = true, broadcast = true } = {}) {
     if (nextBank && Array.isArray(nextBank.slots)) {
-      sharedMemoryBank = { slots: nextBank.slots.map((s) => ({ ...s })) };
+      sharedMemoryBank = { slots: nextBank.slots.slice(0, 20).map((s) => ({ ...s })) };
     } else {
       sharedMemoryBank = { slots: [] };
+    }
+    if (persist) {
+      saveMemoryBank(sharedMemoryBank);
+    }
+    if (broadcast) {
+      try {
+        syncChannel?.postMessage({ type: "memory_updated", bank: sharedMemoryBank });
+      } catch {
+        // ignore
+      }
     }
     standardTool?.onMemoryUpdated();
     scientificTool?.onMemoryUpdated();
@@ -2740,6 +3003,8 @@ async function boot() {
 
       renderNavigation();
     },
+    onPersistStateChange: (info) => renderSessionPersistBanner(info),
+    getResumeOnPowerOn: () => Boolean(settings.cardLayouts?.scientific?.resumeOnPowerOn),
     onOpenHistoryDock: () => historyDock?.openHistory(),
     isToolActive: () => activeTool === "scientific",
     onSelectSciFinish: async (choice) => {
