@@ -27,6 +27,9 @@ pub struct Features {
     vertices: Vec<Point>,
     foci: Vec<Point>,
     eccentricity: Option<f64>,
+    radius: Option<f64>,
+    x_intercepts: Vec<Point>,
+    y_intercepts: Vec<Point>,
     directrices: Vec<Line>,
     asymptotes: Vec<Line>,
     symmetry_axes: Vec<Line>,
@@ -39,6 +42,68 @@ pub struct ConicResult {
     pub(crate) features: Features,
     pub(crate) segments: Vec<Vec<Point>>,
     quality: &'static str,
+    #[serde(rename = "arithmeticTier")]
+    arithmetic_tier: &'static str,
+}
+
+#[inline]
+fn clean_zero(v: f64) -> f64 {
+    if v == 0.0 {
+        0.0
+    } else {
+        v
+    }
+}
+
+/// Real finite roots of `q2 * t^2 + q1 * t + q0 = 0`, sorted ascending and deduplicated
+/// for tangent (double) intercepts. Returns empty when the entire axis lies on the conic.
+fn real_quadratic_roots(q2: f64, q1: f64, q0: f64) -> Vec<f64> {
+    let mag = q2.abs() + q1.abs() + q0.abs();
+    let tol = 64.0 * f64::EPSILON * mag.max(1e-30);
+    if q2.abs() <= tol {
+        if q1.abs() > tol {
+            let r = -q0 / q1;
+            if r.is_finite() {
+                return vec![clean_zero(r)];
+            }
+        }
+        return Vec::new();
+    }
+    let disc = q1 * q1 - 4.0 * q2 * q0;
+    let disc_tol = 64.0 * f64::EPSILON * (q1 * q1 + 4.0 * (q2 * q0).abs());
+    if disc < -disc_tol {
+        return Vec::new();
+    }
+    if disc.abs() <= disc_tol {
+        let r = -q1 / (2.0 * q2);
+        return if r.is_finite() {
+            vec![clean_zero(r)]
+        } else {
+            Vec::new()
+        };
+    }
+    let sqrt_d = libm::sqrt(disc);
+    let q = -0.5 * (q1 + libm::copysign(sqrt_d, q1));
+    let mut roots = Vec::with_capacity(2);
+    if q != 0.0 {
+        let r1 = q / q2;
+        let r2 = q0 / q;
+        if r1.is_finite() {
+            roots.push(clean_zero(r1));
+        }
+        if r2.is_finite() {
+            roots.push(clean_zero(r2));
+        }
+    } else {
+        let r = sqrt_d / (2.0 * q2);
+        if r.is_finite() {
+            roots.push(clean_zero(-r));
+            roots.push(clean_zero(r));
+        }
+    }
+    roots.sort_by(f64::total_cmp);
+    roots.dedup_by(|r, l| (*r - *l).abs() <= 1e-11 * (1.0 + r.abs().max(l.abs())));
+    roots
 }
 
 pub(crate) fn section(coefficients: [f64; 6], extent: f64, samples: u32) -> Option<ConicResult> {
@@ -203,6 +268,7 @@ pub fn analyze(req: ConicRequest) -> Result<ConicResult, GraphError> {
                 }
                 if circle {
                     features.foci.push(o);
+                    features.radius = Some(major);
                 }
                 if bb > 0.0 {
                     segments.push(sample_path(req.pixel_width, |s| {
@@ -234,13 +300,26 @@ pub fn analyze(req: ConicRequest) -> Result<ConicResult, GraphError> {
             }
         }
     }
+    if kind != "empty" {
+        features.x_intercepts = real_quadratic_roots(a, d, f)
+            .into_iter()
+            .map(|x| [x, 0.0])
+            .collect();
+        features.y_intercepts = real_quadratic_roots(c, e, f)
+            .into_iter()
+            .map(|y| [0.0, y])
+            .collect();
+    }
     if segments.iter().flatten().flatten().any(|v| !v.is_finite())
         || features
             .center
             .iter()
             .chain(&features.vertices)
             .chain(&features.foci)
+            .chain(&features.x_intercepts)
+            .chain(&features.y_intercepts)
             .flatten()
+            .chain(features.radius.iter())
             .any(|v| !v.is_finite())
     {
         return Err(domain("These coefficients exceed the finite graph range."));
@@ -251,5 +330,6 @@ pub fn analyze(req: ConicRequest) -> Result<ConicResult, GraphError> {
         features,
         segments,
         quality: "binary64",
+        arithmetic_tier: "binary64",
     })
 }

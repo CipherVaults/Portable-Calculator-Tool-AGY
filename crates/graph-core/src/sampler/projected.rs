@@ -115,6 +115,7 @@ pub(super) fn trace(req: &TraceRequest) -> Result<TraceResult, GraphError> {
             x_coordinate: None,
             y: None,
             dy_dx: None,
+            derivative_status: None,
             snap: None,
             error: None,
         };
@@ -130,7 +131,14 @@ pub(super) fn trace(req: &TraceRequest) -> Result<TraceResult, GraphError> {
                         let slope = dy / dx;
                         if slope.is_finite() && dx.abs() > 1e-12 * dy.abs() {
                             value.dy_dx = Some(clean_zero(slope));
+                            value.derivative_status = Some(DerivativeStatus::Finite);
+                        } else if dx.is_finite() && dy.is_finite() && dy.abs() > 0.0 {
+                            value.derivative_status = Some(DerivativeStatus::Vertical);
+                        } else {
+                            value.derivative_status = Some(DerivativeStatus::Unresolved);
                         }
+                    } else {
+                        value.derivative_status = Some(DerivativeStatus::DomainError);
                     }
                 }
             }

@@ -39,20 +39,80 @@ pub enum Family {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Query {
-    Density { x: f64 },
-    Cdf { x: f64 },
-    Survival { x: f64 },
-    Interval { lo: f64, hi: f64 },
-    Inverse { p: f64 },
+    Density {
+        x: f64,
+    },
+    Cdf {
+        x: f64,
+    },
+    Survival {
+        x: f64,
+    },
+    /// Right-inclusive tail `P[X >= x]` (matches discrete right tail; equals `P[X > x]` for continuous).
+    RightInclusive {
+        x: f64,
+    },
+    Interval {
+        lo: f64,
+        hi: f64,
+    },
+    /// Lower-tail quantile `q` with `P[X <= q] = p`.
+    Inverse {
+        p: f64,
+    },
+    /// Upper-tail quantile `q` with `P[X > q] = p` (continuous) or largest `k` with `P[X >= k] >= p` (discrete).
+    #[serde(
+        alias = "invTCD",
+        alias = "invChiCD",
+        alias = "invFCD",
+        alias = "invNormRight",
+        alias = "upperInverse"
+    )]
+    InverseSurvival {
+        p: f64,
+    },
+    /// Symmetric central interval `[lower, upper]` with `P[lower <= X <= upper] = p` (Normal / Student-t).
+    #[serde(alias = "invNormCenter", alias = "centerInverse")]
+    InverseCenter {
+        p: f64,
+    },
 }
 #[derive(Serialize)]
 #[serde(untagged)]
 pub enum Probability {
     Finite { value: f64 },
     Infinite { endpoint: &'static str },
+    CenterInterval { lower: f64, upper: f64 },
 }
 const ITER: usize = 2048;
+const BETA_ITER: usize = 8192;
 const EPS: f64 = 1e-15;
+const INV_SQRT_TAU: f64 = 0.398_942_280_401_432_7;
+const ZETA_3: f64 = 1.202_056_903_159_594_2;
+
+/// Scale-safe Normal standardization `(x - mean) / sigma` that avoids intermediate
+/// `x - mean` overflow when `x` and `mean` have opposite signs near `f64::MAX`.
+pub(crate) fn standardized_z(x: f64, mean: f64, sigma: f64) -> f64 {
+    let diff = x - mean;
+    if diff.is_finite() {
+        diff / sigma
+    } else {
+        x / sigma - mean / sigma
+    }
+}
+
+/// Scale-safe Normal probability density function preserving representable subnormal values.
+pub(crate) fn normal_density(x: f64, mean: f64, sigma: f64) -> f64 {
+    let z = standardized_z(x, mean, sigma);
+    if !z.is_finite() {
+        return 0.0;
+    }
+    if sigma >= 1.0 && z.abs() < 26.0 {
+        (libm::exp(-0.5 * z * z) * INV_SQRT_TAU) / sigma
+    } else {
+        libm::exp(-0.5 * z * z - 0.5 * libm::log(core::f64::consts::TAU) - libm::log(sigma))
+    }
+}
 
 fn bounded(p: f64) -> Result<f64> {
     if p.is_finite() && (-1e-12..=1.0 + 1e-12).contains(&p) {
@@ -69,14 +129,115 @@ fn guard(x: f64) -> f64 {
     }
 }
 
-// Regularized lower/upper incomplete gamma, using a series on the left and
-// the modified Lentz continued fraction on the right.
+/// Temme uniform asymptotic expansion for regularized incomplete gamma `(P(a, x), Q(a, x))`
+/// when `a >= 200` and `|(x - a) / a| <= 0.25`. Evaluates in O(1) to full binary64 precision.
+fn gamma_temme(a: f64, x: f64) -> Result<(f64, f64)> {
+    let sigma = (x - a) / a;
+    let eta = if sigma.abs() < 1e-4 {
+        let poly = 1.0
+            + sigma
+                * (-2.0 / 3.0
+                    + sigma
+                        * (0.5
+                            + sigma
+                                * (-0.4
+                                    + sigma * (1.0 / 3.0 + sigma * (-2.0 / 7.0 + sigma * 0.25)))));
+        sigma * libm::sqrt(poly)
+    } else {
+        let val = 2.0 * (sigma - libm::log1p(sigma));
+        libm::copysign(libm::sqrt(val.max(0.0)), sigma)
+    };
+
+    let exponent = -0.5 * a * eta * eta;
+    if exponent < -760.0 {
+        return Ok(if sigma >= 0.0 { (1.0, 0.0) } else { (0.0, 1.0) });
+    }
+
+    // Power series lambda(eta) = 1 + sum_{k=1..=30} a_k * eta^k solving lambda'*(lambda - 1) = eta*lambda
+    const M: usize = 30;
+    let mut a_coef = [0.0_f64; M + 1];
+    a_coef[1] = 1.0;
+    for m in 2..=M {
+        let mut s = 0.0;
+        for j in 2..m {
+            s += (j as f64) * a_coef[j] * a_coef[m + 1 - j];
+        }
+        a_coef[m] = (a_coef[m - 1] - s) / ((m + 1) as f64);
+    }
+
+    // Reciprocal series q(eta) = 1 / (1 + sum_{j=1..} a_{j+1} * eta^j)
+    let mut q_coef = [0.0_f64; M];
+    q_coef[0] = 1.0;
+    for k in 1..M {
+        let mut s = 0.0;
+        for j in 1..=k {
+            s += a_coef[j + 1] * q_coef[k - j];
+        }
+        q_coef[k] = -s;
+    }
+
+    // c_0(eta) = sum_{k=0..=28} q_{k+1} * eta^k; c_n(eta) = (c_{n-1}'(eta) - c_{n-1}'(0)) / eta
+    let mut d = [0.0_f64; M - 1];
+    d[..(M - 1)].copy_from_slice(&q_coef[1..M]);
+
+    let mut deg = M - 2;
+    let mut s_a = 0.0;
+    let mut inv_a_pow = 1.0;
+    let inv_a = 1.0 / a;
+    for _ in 0..=8 {
+        let mut poly = 0.0;
+        for k in (0..=deg).rev() {
+            poly = poly * eta + d[k];
+        }
+        s_a += poly * inv_a_pow;
+        inv_a_pow *= inv_a;
+        if deg < 2 {
+            break;
+        }
+        for k in 0..=(deg - 2) {
+            d[k] = ((k + 2) as f64) * d[k + 2];
+        }
+        deg -= 2;
+    }
+
+    let gamma_star = 1.0
+        + inv_a
+            * (1.0 / 12.0
+                + inv_a
+                    * (1.0 / 288.0
+                        + inv_a
+                            * (-139.0 / 51840.0
+                                + inv_a
+                                    * (-571.0 / 2488320.0 + inv_a * (163879.0 / 209018880.0)))));
+    let prefix = libm::exp(exponent) / (libm::sqrt(core::f64::consts::TAU * a) * gamma_star);
+    let w = eta * libm::sqrt(0.5 * a);
+    if sigma >= 0.0 {
+        let q = bounded(0.5 * libm::erfc(w) + prefix * s_a)?;
+        Ok((1.0 - q, q))
+    } else {
+        let p = bounded(0.5 * libm::erfc(-w) - prefix * s_a)?;
+        Ok((p, 1.0 - p))
+    }
+}
+
+// Regularized lower/upper incomplete gamma, using Temme asymptotic expansion for large `a`
+// near `x ~= a`, a series on the left, and the modified Lentz continued fraction on the right.
 fn gamma(a: f64, x: f64) -> Result<(f64, f64)> {
     if x <= 0.0 {
         return Ok((0.0, 1.0));
     }
     if x == f64::INFINITY {
         return Ok((1.0, 0.0));
+    }
+    if a >= 200.0 {
+        let sigma = (x - a) / a;
+        if sigma.abs() <= 0.25 {
+            return gamma_temme(a, x);
+        }
+        let half_eta_sq = sigma - libm::log1p(sigma);
+        if a * half_eta_sq > 760.0 {
+            return Ok(if sigma >= 0.0 { (1.0, 0.0) } else { (0.0, 1.0) });
+        }
     }
     if a < 0.1 && x <= 1.0 {
         // P = x^a / Gamma(1+a) * (1 + sum((-x)^n*a / (n!*(a+n)))).
@@ -138,7 +299,7 @@ fn beta_fraction(a: f64, b: f64, x: f64) -> Result<f64> {
     let mut c = 1.0;
     let mut d = 1.0 / guard(1.0 - (a + b) * x / (a + 1.0));
     let mut h = d;
-    for m in 1..=ITER {
+    for m in 1..=BETA_ITER {
         let m = m as f64;
         let m2 = 2.0 * m;
         let first = m * (b - m) * x / ((a + m2 - 1.0) * (a + m2));
@@ -158,6 +319,86 @@ fn beta_fraction(a: f64, b: f64, x: f64) -> Result<f64> {
 fn log_beta(a: f64, b: f64) -> f64 {
     libm::lgamma(a) + libm::lgamma(b) - libm::lgamma(a + b)
 }
+
+fn stirling_delta(z: f64) -> f64 {
+    let inv = 1.0 / z;
+    let inv2 = inv * inv;
+    inv * (1.0 / 12.0
+        + inv2 * (-1.0 / 360.0 + inv2 * (1.0 / 1260.0 + inv2 * (-1.0 / 1680.0 + inv2 / 1188.0))))
+}
+
+/// Polygamma `(psi(z), psi_1(z), psi_2(z))` for `z > 0` via recurrence shift + Stirling asymptotics.
+fn polygamma_012(mut z: f64) -> (f64, f64, f64) {
+    let mut p0 = 0.0;
+    let mut p1 = 0.0;
+    let mut p2 = 0.0;
+    while z < 12.0 {
+        let inv = 1.0 / z;
+        let inv2 = inv * inv;
+        p0 -= inv;
+        p1 += inv2;
+        p2 -= 2.0 * inv2 * inv;
+        z += 1.0;
+    }
+    let inv = 1.0 / z;
+    let inv2 = inv * inv;
+    p0 += libm::log(z)
+        - 0.5 * inv
+        - inv2
+            * (1.0 / 12.0
+                + inv2
+                    * (-1.0 / 120.0 + inv2 * (1.0 / 252.0 + inv2 * (-1.0 / 240.0 + inv2 / 132.0))));
+    p1 += inv
+        + 0.5 * inv2
+        + inv2
+            * inv
+            * (1.0 / 6.0
+                + inv2
+                    * (-1.0 / 30.0
+                        + inv2 * (1.0 / 42.0 + inv2 * (-1.0 / 30.0 + inv2 * (5.0 / 66.0)))));
+    p2 += -inv2
+        - inv2 * inv
+        - inv2 * inv2 * (0.5 + inv2 * (-1.0 / 6.0 + inv2 * (1.0 / 6.0 + inv2 * (-3.0 / 10.0))));
+    (p0, p1, p2)
+}
+
+/// Cancellation-free `ln(a * B(a, b)) = ln(Gamma(1 + a)) + ln(Gamma(b)) - ln(Gamma(a + b))`.
+fn log_a_beta(a: f64, b: f64) -> f64 {
+    if a <= 1e-4 * b.min(1.0) {
+        let (psi0, psi1, psi2) = polygamma_012(b);
+        let z2 = core::f64::consts::PI * core::f64::consts::PI / 6.0;
+        let a2 = a * a;
+        -a * (psi0 + core::f64::consts::EULER_GAMMA) + 0.5 * a2 * (z2 - psi1)
+            - (a2 * a / 3.0) * (ZETA_3 + 0.5 * psi2)
+    } else {
+        libm::lgamma(1.0 + a) + libm::lgamma(b) - libm::lgamma(a + b)
+    }
+}
+
+/// Direct small-shape beta evaluation preserving representable `q = 1 - I_x(a, b)` even
+/// when `I_x(a, b)` rounds to `1.0` in binary64 (e.g. `F(df1 = 2e-20, df2 = 4).survival(1)`).
+fn beta_small_a(a: f64, b: f64, x: f64, log_x: f64) -> Result<(f64, f64)> {
+    let log_p0 = a * log_x - log_a_beta(a, b);
+    let mut binom_term = 1.0;
+    let mut correction = 0.0;
+    for k in 1..=ITER {
+        let kf = k as f64;
+        binom_term *= ((kf - b) / kf) * x;
+        if binom_term == 0.0 {
+            break;
+        }
+        let term = binom_term * (a / (a + kf));
+        correction += term;
+        if term.abs() <= EPS * (1.0 + correction.abs()) {
+            break;
+        }
+    }
+    let p0 = libm::exp(log_p0);
+    let p = bounded(p0 * (1.0 + correction))?;
+    let q = bounded(-libm::expm1(log_p0) - p0 * correction)?;
+    Ok((p, q))
+}
+
 fn beta(a: f64, b: f64, x: f64, xc: f64) -> Result<(f64, f64)> {
     if x <= 0.0 {
         return Ok((0.0, 1.0));
@@ -181,7 +422,33 @@ fn beta(a: f64, b: f64, x: f64, xc: f64) -> Result<(f64, f64)> {
     if a == 1.0 {
         return Ok((-libm::expm1(b * log_xc), libm::exp(b * log_xc)));
     }
-    let l = a * log_x + b * log_xc - log_beta(a, b);
+    if a < 0.05 && x < (a + 1.0) / (a + b + 2.0) {
+        return beta_small_a(a, b, x, log_x);
+    }
+    if b < 0.05 && xc < (b + 1.0) / (a + b + 2.0) {
+        let (q, p) = beta_small_a(b, a, xc, log_xc)?;
+        return Ok((p, q));
+    }
+    let l = if a >= 10.0 && b >= 10.0 {
+        let ab = a + b;
+        let da = (x * b - xc * a) / a;
+        let db = (xc * a - x * b) / b;
+        let t1 = if da.abs() < 0.5 {
+            a * libm::log1p(da)
+        } else {
+            a * (log_x + libm::log(ab / a))
+        };
+        let t2 = if db.abs() < 0.5 {
+            b * libm::log1p(db)
+        } else {
+            b * (log_xc + libm::log(ab / b))
+        };
+        t1 + t2 + 0.5 * libm::log((a * b) / (core::f64::consts::TAU * ab)) + stirling_delta(ab)
+            - stirling_delta(a)
+            - stirling_delta(b)
+    } else {
+        a * log_x + b * log_xc - log_beta(a, b)
+    };
     if x < (a + 1.0) / (a + b + 2.0) {
         let p = bounded(libm::exp(l + libm::log(beta_fraction(a, b, x)? / a)))?;
         Ok((p, 1.0 - p))
@@ -230,9 +497,8 @@ fn hyper_mass(population: u32, successes: u32, draws: u32, x: f64) -> (f64, f64,
 
 impl Family {
     fn valid(self) -> bool {
-        let df = |v: f64| v * 0.5 > 0.0 && v <= 1e5;
         match self {
-            Self::Normal { sigma, .. } => sigma > 0.0,
+            Self::Normal { mean, sigma } => mean.is_finite() && sigma.is_finite() && sigma > 0.0,
             Self::Geometric { p } => p > 0.0 && p <= 1.0,
             Self::Hypergeometric {
                 population,
@@ -246,8 +512,16 @@ impl Family {
             }
             Self::Binomial { n, p } => n <= 100_000 && (0.0..=1.0).contains(&p),
             Self::Poisson { lambda } => (0.0..=100_000.0).contains(&lambda),
-            Self::StudentT { df: v } | Self::ChiSquare { df: v } => df(v),
-            Self::F { df1, df2 } => df(df1) && df(df2),
+            Self::StudentT { df } => df.is_finite() && df * 0.5 > 0.0 && df <= 2_000_000.0,
+            Self::ChiSquare { df } => df.is_finite() && df * 0.5 > 0.0 && df < 1e16,
+            Self::F { df1, df2 } => {
+                df1.is_finite()
+                    && df2.is_finite()
+                    && df1 * 0.5 > 0.0
+                    && df2 * 0.5 > 0.0
+                    && df1 <= 2_000_000.0
+                    && df2 <= 2_000_000.0
+            }
         }
     }
     fn discrete(self) -> bool {
@@ -277,7 +551,7 @@ impl Family {
                 Ok((cdf, sf))
             }
             Self::Normal { mean, sigma } => {
-                let z = (x - mean) / sigma * core::f64::consts::FRAC_1_SQRT_2;
+                let z = standardized_z(x, mean, sigma) * core::f64::consts::FRAC_1_SQRT_2;
                 Ok((0.5 * libm::erfc(-z), 0.5 * libm::erfc(z)))
             }
             Self::Poisson { lambda } => {
@@ -305,11 +579,33 @@ impl Family {
             }
             Self::ChiSquare { df } => gamma(df * 0.5, x * 0.5),
             Self::StudentT { df } => {
-                let square = x * x;
-                let ratio = square / df;
-                let t = 1.0 / (1.0 + ratio);
-                let complement = 1.0 / (1.0 + df / square);
-                let tail = 0.5 * beta(df * 0.5, 0.5, t, complement)?.0;
+                if x == 0.0 {
+                    return Ok((0.5, 0.5));
+                }
+                let ax = x.abs();
+                let tail = if df == 1.0 {
+                    // Exact Cauchy tail: avoids squaring overflow for large |x| (e.g. x = 1e155).
+                    if ax <= 1.0 {
+                        0.5 - libm::atan(ax) / core::f64::consts::PI
+                    } else {
+                        libm::atan(1.0 / ax) / core::f64::consts::PI
+                    }
+                } else {
+                    let u = ax / libm::sqrt(df);
+                    if u > 1e100 {
+                        let a = df * 0.5;
+                        let log_tail = -core::f64::consts::LN_2
+                            - libm::log(a)
+                            - log_beta(a, 0.5)
+                            - df * libm::log(u);
+                        libm::exp(log_tail).clamp(0.0, 0.5)
+                    } else {
+                        let ratio = u * u;
+                        let t = 1.0 / (1.0 + ratio);
+                        let complement = ratio / (1.0 + ratio);
+                        0.5 * beta(df * 0.5, 0.5, t, complement)?.0
+                    }
+                };
                 Ok(if x >= 0.0 {
                     (1.0 - tail, tail)
                 } else {
@@ -321,7 +617,12 @@ impl Family {
                     return Ok((0.0, 1.0));
                 }
                 let r = (df1 / df2) * x;
-                beta(df1 * 0.5, df2 * 0.5, 1.0 / (1.0 + 1.0 / r), 1.0 / (1.0 + r))
+                let (u, uc) = if r <= 1.0 {
+                    (r / (1.0 + r), 1.0 / (1.0 + r))
+                } else {
+                    (1.0 / (1.0 + 1.0 / r), 1.0 / (1.0 + r))
+                };
+                beta(df1 * 0.5, df2 * 0.5, u, uc)
             }
         }
     }
@@ -344,8 +645,7 @@ impl Family {
                 return Ok(hyper_mass(population, successes, draws, x).0);
             }
             Self::Normal { mean, sigma } => {
-                let z = (x - mean) / sigma;
-                -0.5 * z * z - 0.5 * libm::log(core::f64::consts::TAU) - libm::log(sigma)
+                return Ok(normal_density(x, mean, sigma));
             }
             Self::Poisson { lambda } => {
                 if x < 0.0 || libm::floor(x) != x {
@@ -375,9 +675,13 @@ impl Family {
                     + (n - x) * libm::log1p(-p)
             }
             Self::StudentT { df } => {
-                -0.5 * libm::log(df)
-                    - log_beta(0.5, df * 0.5)
-                    - (df + 1.0) * 0.5 * libm::log1p(x * x / df)
+                let u = x.abs() / libm::sqrt(df);
+                let log_1p_u2 = if u <= 1e100 {
+                    libm::log1p(u * u)
+                } else {
+                    2.0 * libm::log(u)
+                };
+                -0.5 * libm::log(df) - log_beta(0.5, df * 0.5) - (df + 1.0) * 0.5 * log_1p_u2
             }
             Self::ChiSquare { df } => {
                 if x < 0.0 {
@@ -517,6 +821,166 @@ impl Family {
         }
         Ok(hi)
     }
+
+    /// Direct upper-tail inverse (`P[X > q] = p` for continuous, largest `k` with `P[X >= k] >= p` for discrete)
+    /// without forming `1 - p`, matching `InvTCD`, `InvChiCD`, `InvFCD`, and right-tail `InvNormCD`.
+    fn inverse_survival(self, p: f64) -> Result<f64> {
+        if !(0.0..=1.0).contains(&p) {
+            return Err(domain("Quantile probability must be between zero and one."));
+        }
+        match self {
+            Self::Normal { mean, sigma } => {
+                if p == 0.0 {
+                    return Ok(f64::INFINITY);
+                }
+                if p == 1.0 {
+                    return Ok(f64::NEG_INFINITY);
+                }
+                if p == 0.5 {
+                    return Ok(mean);
+                }
+                let z = Self::Normal {
+                    mean: 0.0,
+                    sigma: 1.0,
+                }
+                .inverse(p)?;
+                return finite(mean - sigma * z);
+            }
+            Self::StudentT { .. } => {
+                if p == 0.0 {
+                    return Ok(f64::INFINITY);
+                }
+                if p == 1.0 {
+                    return Ok(f64::NEG_INFINITY);
+                }
+                if p == 0.5 {
+                    return Ok(0.0);
+                }
+                return Ok(-self.inverse(p)?);
+            }
+            _ => {}
+        }
+
+        if let Self::Geometric { p: chance } = self {
+            if p == 1.0 || chance == 1.0 {
+                return Ok(1.0);
+            }
+            if p == 0.0 {
+                return Ok(f64::INFINITY);
+            }
+        }
+        if let Self::Hypergeometric {
+            population,
+            successes,
+            draws,
+        } = self
+        {
+            let lo = draws.saturating_sub(population - successes);
+            let hi = draws.min(successes);
+            if p == 1.0 || lo == hi {
+                return Ok(f64::from(lo));
+            }
+            if p == 0.0 {
+                return Ok(f64::from(hi));
+            }
+        }
+        if let Self::Binomial { n, p: chance } = self {
+            if n == 0 || chance == 0.0 {
+                return Ok(0.0);
+            }
+            if chance == 1.0 {
+                return Ok(f64::from(n));
+            }
+            if p == 0.0 {
+                return Ok(f64::from(n));
+            }
+            if p == 1.0 {
+                return Ok(0.0);
+            }
+        }
+        if matches!(self, Self::Poisson { lambda: 0.0 }) {
+            return Ok(0.0);
+        }
+        if p == 0.0 {
+            return Ok(f64::INFINITY);
+        }
+        if p == 1.0 {
+            return Ok(0.0);
+        }
+
+        // For continuous distributions find `q` with `sf(q) = p`: `sf(x) > p` means `x < q`.
+        // For discrete distributions find largest integer `k` with `P[X >= k] >= p`, i.e., `sf(k - 1) >= p` and `sf(k) < p`:
+        // `sf(x) >= p` means `x < k`.
+        let discrete = self.discrete();
+        let need_larger = |x: f64| -> Result<bool> {
+            let (cdf, sf) = self.tails(x)?;
+            Ok(if discrete {
+                if p <= 0.5 {
+                    sf >= p
+                } else {
+                    cdf <= 1.0 - p
+                }
+            } else if p <= 0.5 {
+                sf > p
+            } else {
+                cdf < 1.0 - p
+            })
+        };
+
+        let (mut lo, mut hi) = if discrete { (-1.0, 1.0) } else { (0.0, 1.0) };
+        if !discrete && !need_larger(lo)? {
+            return Ok(0.0);
+        }
+        while need_larger(hi)? {
+            hi *= 2.0;
+            if !hi.is_finite() {
+                return Err(domain("Quantile exceeds the finite range."));
+            }
+        }
+        for _ in 0..1100 {
+            let mid = lo * 0.5 + hi * 0.5;
+            let mid = if discrete { libm::floor(mid) } else { mid };
+            if mid <= lo || mid >= hi {
+                break;
+            }
+            if need_larger(mid)? {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        Ok(if discrete { hi.max(0.0) } else { hi })
+    }
+
+    fn inverse_center(self, p: f64) -> Result<(f64, f64)> {
+        if !(0.0..1.0).contains(&p) {
+            return Err(domain("Central interval probability must lie in [0, 1)."));
+        }
+        let half_tail = 0.5 * (1.0 - p);
+        match self {
+            Self::Normal { mean, sigma } => {
+                if p == 0.0 {
+                    return Ok((mean, mean));
+                }
+                let z = -Self::Normal {
+                    mean: 0.0,
+                    sigma: 1.0,
+                }
+                .inverse(half_tail)?;
+                Ok((finite(mean - sigma * z)?, finite(mean + sigma * z)?))
+            }
+            Self::StudentT { .. } => {
+                if p == 0.0 {
+                    return Ok((0.0, 0.0));
+                }
+                let t = -self.inverse(half_tail)?;
+                Ok((finite(-t)?, finite(t)?))
+            }
+            _ => Err(domain(
+                "Central symmetric inverse is defined for Normal and Student-t distributions.",
+            )),
+        }
+    }
 }
 pub fn evaluate(f: Family, q: Query) -> Result<Probability> {
     if !f.valid() {
@@ -524,11 +988,24 @@ pub fn evaluate(f: Family, q: Query) -> Result<Probability> {
             "Distribution parameters are outside the supported range.",
         ));
     }
+    if let Query::InverseCenter { p } = q {
+        let (lower, upper) = f.inverse_center(p)?;
+        return Ok(Probability::CenterInterval { lower, upper });
+    }
     let x = match q {
         Query::Density { x } => f.density(x)?,
         Query::Cdf { x } => f.tails(x)?.0,
         Query::Survival { x } => f.tails(x)?.1,
+        Query::RightInclusive { x } => {
+            if f.discrete() {
+                f.tails(libm::ceil(x) - 1.0)?.1
+            } else {
+                f.tails(x)?.1
+            }
+        }
         Query::Inverse { p } => f.inverse(p)?,
+        Query::InverseSurvival { p } => f.inverse_survival(p)?,
+        Query::InverseCenter { .. } => 0.0,
         Query::Interval { lo, hi } => {
             if lo > hi {
                 return Err(domain("Interval endpoints must be ordered."));
@@ -552,5 +1029,62 @@ pub fn evaluate(f: Family, q: Query) -> Result<Probability> {
         })
     } else {
         Ok(Probability::Finite { value: finite(x)? })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn gamma_direct(a: f64, x: f64) -> Result<(f64, f64)> {
+        let sigma = (x - a) / a;
+        let half_eta_sq = sigma - libm::log1p(sigma);
+        let log_scale =
+            0.5 * libm::log(a / core::f64::consts::TAU) - a * half_eta_sq - stirling_delta(a);
+        if x < a + 1.0 {
+            let (mut term, mut sum) = (1.0 / a, 1.0 / a);
+            for i in 1..=8192 {
+                term *= x / (a + i as f64);
+                sum += term;
+                if term.abs() <= sum.abs() * EPS {
+                    let p = bounded(libm::exp(log_scale + libm::log(sum)))?;
+                    return Ok((p, 1.0 - p));
+                }
+            }
+        } else {
+            let mut b = x + 1.0 - a;
+            let mut c = 1e300;
+            let mut d = 1.0 / guard(b);
+            let mut h = d;
+            for i in 1..=8192 {
+                let i = i as f64;
+                let an = -i * (i - a);
+                b += 2.0;
+                d = 1.0 / guard(an * d + b);
+                c = guard(b + an / c);
+                let delta = c * d;
+                h *= delta;
+                if (delta - 1.0).abs() < EPS {
+                    let q = bounded(libm::exp(log_scale + libm::log(h)))?;
+                    return Ok((1.0 - q, q));
+                }
+            }
+        }
+        Err(domain("direct gamma did not converge"))
+    }
+
+    #[test]
+    fn temme_matches_direct_series_and_cf_to_machine_precision() {
+        for &a in &[200.0, 500.0, 2000.0] {
+            for &rel in &[-0.24, -0.1, -0.01, -1e-4, 0.0, 1e-4, 0.01, 0.1, 0.24] {
+                let x = a * (1.0 + rel);
+                let (pt, qt) = gamma_temme(a, x).unwrap();
+                let (pd, qd) = gamma_direct(a, x).unwrap();
+                assert!(
+                    (pt - pd).abs() < 2e-14 && (qt - qd).abs() < 2e-14,
+                    "a={a}, x={x}: temme=({pt}, {qt}) vs direct=({pd}, {qd})"
+                );
+            }
+        }
     }
 }

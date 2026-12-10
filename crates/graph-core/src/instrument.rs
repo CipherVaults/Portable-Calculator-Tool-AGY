@@ -169,13 +169,26 @@ pub struct SolveRequest {
     #[serde(default)]
     angle_unit: AngleUnit,
 }
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DomainInterval {
+    pub start: f64,
+    pub end: f64,
+    pub start_inclusive: bool,
+    pub end_inclusive: bool,
+}
+
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SolveResult {
     points: Vec<[f64; 2]>,
     intervals: Vec<[f64; 2]>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    domain_intervals: Vec<DomainInterval>,
     integral: Option<f64>,
     polygons: Vec<Vec<[f64; 2]>>,
     quality: &'static str,
+    arithmetic_tier: &'static str,
     coverage: [f64; 2],
     work: u32,
 }
@@ -301,9 +314,11 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
     let mut res = SolveResult {
         points: Vec::new(),
         intervals: Vec::new(),
+        domain_intervals: Vec::new(),
         integral: None,
         polygons: Vec::new(),
         quality: "binary64",
+        arithmetic_tier: "binary64",
         coverage,
         work: 0,
     };
@@ -333,15 +348,19 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
             res.work = sampled.sample_count;
         }
         Root | XCal | Intersection => {
-            if req.action == Intersection
-                && req
-                    .other_id
-                    .as_deref()
-                    .map(lookup)
-                    .transpose()?
-                    .is_some_and(|o| o.expression.trim() == main.expression.trim())
-            {
-                res.intervals.push(coverage);
+            if let Some(g) = other.as_ref().filter(|_| req.action == Intersection) {
+                if let Some((dom_intervals, isolated_pts, work)) =
+                    coincident_common_domain(&f, g, win)
+                {
+                    res.intervals = dom_intervals.iter().map(|iv| [iv.start, iv.end]).collect();
+                    res.domain_intervals = dom_intervals;
+                    res.points = isolated_pts;
+                    res.work = work;
+                } else {
+                    let (xs, work) = zeros(&diff, win.x_min, win.x_max)?;
+                    res.points = xs.into_iter().map(|x| [x, f.eval(x)]).collect();
+                    res.work = work;
+                }
             } else {
                 let input = req.input.unwrap_or(0.0);
                 let (xs, work) = zeros(&|x| diff(x) - input, win.x_min, win.x_max)?;
@@ -401,4 +420,328 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
         }
     }
     Ok(res)
+}
+
+#[inline]
+fn clean_zero_coord(v: f64) -> f64 {
+    if v == 0.0 {
+        0.0
+    } else {
+        v
+    }
+}
+
+/// Detect whether `f` and `g` coincide on their common real domain inside `win`,
+/// returning validated common-domain subintervals (with exact endpoint inclusivity)
+/// and any isolated single-point common domains. Returns `None` if the curves are
+/// not coincident (so normal isolated-intersection root finding runs).
+fn coincident_common_domain(
+    f: &crate::CompiledProgram,
+    g: &crate::CompiledProgram,
+    win: Window,
+) -> Option<(Vec<DomainInterval>, Vec<[f64; 2]>, u32)> {
+    const N: usize = 512;
+    let a = win.x_min;
+    let b = win.x_max;
+    let span = b - a;
+    let y_span = (win.y_max - win.y_min).max(1.0);
+    let identical_ops = f.ops() == g.ops() && f.angle_unit() == g.angle_unit();
+
+    let mut work: u32 = 0;
+    let mut xs = Vec::with_capacity(N + 1);
+    let mut fx = Vec::with_capacity(N + 1);
+    let mut gx = Vec::with_capacity(N + 1);
+    let mut defined = Vec::with_capacity(N + 1);
+    let mut defined_count = 0usize;
+    let mut mismatch = false;
+
+    for i in 0..=N {
+        let x = if i == N {
+            b
+        } else {
+            a + span * (i as f64 / N as f64)
+        };
+        let vf = f.eval(x);
+        let vg = if identical_ops { vf } else { g.eval(x) };
+        work += if identical_ops { 1 } else { 2 };
+        let ok = vf.is_finite() && vg.is_finite();
+        if ok {
+            defined_count += 1;
+            if !identical_ops {
+                let scale = 1.0 + vf.abs().max(vg.abs());
+                if (vf - vg).abs() > 1e-11 * scale {
+                    mismatch = true;
+                }
+            }
+        }
+        xs.push(x);
+        fx.push(vf);
+        gx.push(vg);
+        defined.push(ok);
+    }
+
+    if mismatch {
+        return None;
+    }
+
+    // Verify algebraic coincidence on 32 golden-ratio interior probes when ops differ.
+    const PHI_FRAC: f64 = 0.618_033_988_749_894_9;
+    let mut probe_defined = 0usize;
+    for k in 0..32 {
+        let t = libm::fmod((k as f64 + 0.5) * PHI_FRAC, 1.0);
+        let x = a + span * t;
+        let vf = f.eval(x);
+        let vg = if identical_ops { vf } else { g.eval(x) };
+        work += if identical_ops { 1 } else { 2 };
+        if vf.is_finite() && vg.is_finite() {
+            probe_defined += 1;
+            if !identical_ops {
+                let scale = 1.0 + vf.abs().max(vg.abs());
+                if (vf - vg).abs() > 1e-11 * scale {
+                    return None;
+                }
+            }
+        }
+    }
+
+    if !identical_ops && (defined_count + probe_defined) < 16 {
+        return None;
+    }
+
+    if defined_count == 0 && probe_defined == 0 {
+        return Some((Vec::new(), Vec::new(), work));
+    }
+
+    let both_ok = |x: f64| -> bool {
+        let vf = f.eval(x);
+        if !vf.is_finite() {
+            return false;
+        }
+        identical_ops || g.eval(x).is_finite()
+    };
+
+    // Refine a domain transition between `x_good` (valid) and `x_bad` (invalid).
+    // Returns `(boundary_x, boundary_is_inclusive)`.
+    let refine_boundary = |mut x_good: f64, mut x_bad: f64, work: &mut u32| -> (f64, bool) {
+        for _ in 0..54 {
+            let m = 0.5 * (x_good + x_bad);
+            if m == x_good || m == x_bad {
+                break;
+            }
+            *work += if identical_ops { 1 } else { 2 };
+            if both_ok(m) {
+                x_good = m;
+            } else {
+                x_bad = m;
+            }
+        }
+        let mut boundary = 0.5 * (x_good + x_bad);
+        if boundary.abs() <= 1e-12 * span.max(1.0)
+            && (x_good.min(x_bad)..=x_good.max(x_bad)).contains(&0.0)
+        {
+            boundary = 0.0;
+        } else if (boundary - a).abs() <= 1e-12 * span.max(1.0) {
+            boundary = a;
+        } else if (boundary - b).abs() <= 1e-12 * span.max(1.0) {
+            boundary = b;
+        }
+        *work += if identical_ops { 1 } else { 2 };
+        let inclusive = both_ok(boundary);
+        (clean_zero_coord(boundary), inclusive)
+    };
+
+    // Detect an internal pole (unbounded divergence or non-finite point) strictly inside `(x0, x1)`
+    // where both endpoints are finite, without splitting step jumps like `floor(x)`.
+    let detect_internal_pole = |x0: f64,
+                                x1: f64,
+                                y0: f64,
+                                y1: f64,
+                                prog: &crate::CompiledProgram,
+                                work: &mut u32|
+     -> Option<f64> {
+        let orig_jump = (y1 - y0).abs();
+        let bound = y_span.max(y0.abs()).max(y1.abs()).max(1.0);
+        let q1 = x0 + 0.25 * (x1 - x0);
+        let q2 = x0 + 0.50 * (x1 - x0);
+        let q3 = x0 + 0.75 * (x1 - x0);
+        let v1 = prog.eval(q1);
+        let v2 = prog.eval(q2);
+        let v3 = prog.eval(q3);
+        *work += 3;
+        let pts = [(x0, y0), (q1, v1), (q2, v2), (q3, v3), (x1, y1)];
+        let any_nonfinite = pts.iter().any(|(_, v)| !v.is_finite());
+        let max_interior = [v1, v2, v3]
+            .into_iter()
+            .filter(|v| v.is_finite())
+            .map(f64::abs)
+            .fold(0.0_f64, f64::max);
+        let mid_dev = if v2.is_finite() {
+            (v2 - 0.5 * (y0 + y1)).abs()
+        } else {
+            f64::INFINITY
+        };
+        if !any_nonfinite
+            && orig_jump < 0.5 * bound
+            && mid_dev < 0.2 * bound
+            && max_interior < 4.0 * bound
+        {
+            return None;
+        }
+
+        // Pick the quarter subinterval containing either non-finite endpoint or the largest jump.
+        let mut best_sub = (x0, y0, x1, y1);
+        let mut best_score = -1.0_f64;
+        for w in pts.windows(2) {
+            let (lx, ly) = w[0];
+            let (rx, ry) = w[1];
+            let score = if !ly.is_finite() || !ry.is_finite() {
+                f64::INFINITY
+            } else {
+                (ry - ly).abs()
+            };
+            if score > best_score {
+                best_score = score;
+                best_sub = (lx, ly, rx, ry);
+            }
+        }
+
+        let (mut lo, mut ylo, mut hi, mut yhi) = best_sub;
+        let mut saw_nonfinite = !ylo.is_finite() || !yhi.is_finite();
+        let mut max_seen = [y0, y1, v1, v2, v3]
+            .into_iter()
+            .filter(|v| v.is_finite())
+            .map(f64::abs)
+            .fold(0.0_f64, f64::max);
+
+        for _ in 0..48 {
+            let m = 0.5 * (lo + hi);
+            if m == lo || m == hi {
+                break;
+            }
+            let ym = prog.eval(m);
+            *work += 1;
+            if !ym.is_finite() {
+                saw_nonfinite = true;
+                lo = m;
+                hi = m;
+                break;
+            }
+            max_seen = max_seen.max(ym.abs());
+            let dl = if ylo.is_finite() {
+                (ym - ylo).abs()
+            } else {
+                f64::INFINITY
+            };
+            let dr = if yhi.is_finite() {
+                (yhi - ym).abs()
+            } else {
+                f64::INFINITY
+            };
+            if dl >= dr {
+                hi = m;
+                yhi = ym;
+            } else {
+                lo = m;
+                ylo = ym;
+            }
+        }
+
+        // True pole/asymptote: either hit a non-finite point or grew unboundedly (`> 1e6 * bound`),
+        // NOT a bounded step jump (e.g. `floor(x)` stays O(1) while sub-jump stays fixed).
+        let is_pole = saw_nonfinite || max_seen > 1e6 * bound;
+        if !is_pole {
+            return None;
+        }
+        let mut x_pole = 0.5 * (lo + hi);
+        if x_pole.abs() <= 1e-11 * span.max(1.0) && x0 <= 0.0 && 0.0 <= x1 && !both_ok(0.0) {
+            x_pole = 0.0;
+        }
+        Some(clean_zero_coord(x_pole))
+    };
+
+    let mut intervals: Vec<DomainInterval> = Vec::new();
+    let mut isolated: Vec<[f64; 2]> = Vec::new();
+    let mut current_start: Option<(f64, bool)> = if defined[0] {
+        Some((clean_zero_coord(xs[0]), true))
+    } else {
+        None
+    };
+
+    let push_interval = |intervals: &mut Vec<DomainInterval>,
+                         isolated: &mut Vec<[f64; 2]>,
+                         start: f64,
+                         start_inc: bool,
+                         end: f64,
+                         end_inc: bool| {
+        if end > start + 1e-13 * span.max(1.0) {
+            intervals.push(DomainInterval {
+                start: clean_zero_coord(start),
+                end: clean_zero_coord(end),
+                start_inclusive: start_inc,
+                end_inclusive: end_inc,
+            });
+        } else if start_inc && end_inc {
+            let y = f.eval(start);
+            if y.is_finite() {
+                isolated.push([clean_zero_coord(start), clean_zero_coord(y)]);
+            }
+        }
+    };
+
+    for i in 0..N {
+        let x0 = xs[i];
+        let x1 = xs[i + 1];
+        match (defined[i], defined[i + 1]) {
+            (true, true) => {
+                // Check for a pole strictly between `x0` and `x1` in either `f` or `g`.
+                let pole =
+                    detect_internal_pole(x0, x1, fx[i], fx[i + 1], f, &mut work).or_else(|| {
+                        if identical_ops {
+                            None
+                        } else {
+                            detect_internal_pole(x0, x1, gx[i], gx[i + 1], g, &mut work)
+                        }
+                    });
+                if let Some(xp) = pole {
+                    if let Some((st, st_inc)) = current_start.take() {
+                        push_interval(&mut intervals, &mut isolated, st, st_inc, xp, false);
+                    }
+                    current_start = Some((xp, false));
+                }
+            }
+            (true, false) => {
+                let (end_x, end_inc) = refine_boundary(x0, x1, &mut work);
+                if let Some((st, st_inc)) = current_start.take() {
+                    push_interval(&mut intervals, &mut isolated, st, st_inc, end_x, end_inc);
+                }
+            }
+            (false, true) => {
+                let (start_x, start_inc) = refine_boundary(x1, x0, &mut work);
+                current_start = Some((start_x, start_inc));
+            }
+            (false, false) => {
+                // Check if an isolated interior island exists at the midpoint.
+                let mid = 0.5 * (x0 + x1);
+                work += if identical_ops { 1 } else { 2 };
+                if both_ok(mid) {
+                    let (st, st_inc) = refine_boundary(mid, x0, &mut work);
+                    let (en, en_inc) = refine_boundary(mid, x1, &mut work);
+                    push_interval(&mut intervals, &mut isolated, st, st_inc, en, en_inc);
+                }
+            }
+        }
+    }
+
+    if let Some((st, st_inc)) = current_start.take() {
+        push_interval(
+            &mut intervals,
+            &mut isolated,
+            st,
+            st_inc,
+            clean_zero_coord(xs[N]),
+            true,
+        );
+    }
+
+    Some((intervals, isolated, work))
 }

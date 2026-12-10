@@ -1,7 +1,7 @@
 //! Two-variable fits in the coefficient order printed in the Statistics lab.
 //! Predictions and saved polynomials use the centered fit even when expanding
 //! coefficients in the original coordinate system would lose precision.
-use super::{domain, finite, median, Result, SumAccumulator};
+use super::{domain, finite, median, Result, ShiftedMoments, SumAccumulator};
 use serde::{Deserialize, Serialize};
 
 mod nonlinear;
@@ -39,6 +39,11 @@ pub struct Fit {
     coefficients: Vec<f64>,
     r: Option<f64>,
     r_squared: Option<f64>,
+    r_squared_original: Option<f64>,
+    transformed_r: Option<f64>,
+    transformed_r_squared: Option<f64>,
+    raw_correlation: Option<f64>,
+    r_squared_scale: &'static str,
     mse: Option<f64>,
     predictions: Vec<f64>,
     residuals: Vec<f64>,
@@ -46,6 +51,7 @@ pub struct Fit {
     expression: String,
     curve: Vec<[f64; 2]>,
     summary_points: Vec<[f64; 2]>,
+    arithmetic_tier: &'static str,
 }
 
 pub(super) fn indices(n: usize, frequencies: Option<&[usize]>) -> Result<Vec<usize>> {
@@ -125,12 +131,17 @@ struct Polynomial {
 }
 impl Polynomial {
     fn fit(x: &[f64], y: &[f64], degree: usize) -> Result<Self> {
-        let center = finite(mean(x))?;
-        let scale = finite(x.iter().map(|v| (v - center).abs()).fold(0.0, f64::max))?;
+        let moments = ShiftedMoments::compute(x, None)?;
+        let center = moments.display_mean()?;
+        let scale = finite(
+            x.iter()
+                .map(|&v| moments.centered(v).abs())
+                .fold(0.0, f64::max),
+        )?;
         if scale == 0.0 {
             return Err(domain("Regression requires variation in x."));
         }
-        let normalized: Vec<_> = x.iter().map(|v| (v - center) / scale).collect();
+        let normalized: Vec<_> = x.iter().map(|&v| moments.centered(v) / scale).collect();
         let mut cols = vec![vec![1.0; x.len()]];
         for j in 0..degree {
             cols.push(
@@ -184,10 +195,16 @@ struct Fitted {
 }
 
 fn correlation(x: &[f64], y: &[f64]) -> Option<f64> {
-    let (mx, my) = (mean(x), mean(y));
-    let dx: Vec<_> = x.iter().map(|v| v - mx).collect();
-    let dy: Vec<_> = y.iter().map(|v| v - my).collect();
-    let r = dot(&dx, &dy) / libm::sqrt(dot(&dx, &dx)) / libm::sqrt(dot(&dy, &dy));
+    let mx = ShiftedMoments::compute(x, None).ok()?;
+    let my = ShiftedMoments::compute(y, None).ok()?;
+    if mx.m2 <= 0.0 || my.m2 <= 0.0 {
+        return None;
+    }
+    let cross = sum(x
+        .iter()
+        .zip(y)
+        .map(|(&xi, &yi)| mx.centered(xi) * my.centered(yi)));
+    let r = cross / libm::sqrt(mx.m2) / libm::sqrt(my.m2);
     r.is_finite().then(|| r.clamp(-1., 1.))
 }
 
@@ -316,18 +333,20 @@ pub fn fit(req: Request) -> Result<Fit> {
     } else {
         None
     };
-    let r_squared = match req.model {
-        MedMed | Sinusoidal | Logistic => None,
-        Quadratic | Cubic | Quartic => {
-            let avg = mean(&y);
-            let total = finite(sum(y.iter().map(|v| (v - avg) * (v - avg))))?;
-            if total > 0. {
-                Some(finite(1. - sse / total)?)
-            } else {
-                None
-            }
-        }
-        _ => fitted.r.map(|r| r * r),
+    let y_moments = ShiftedMoments::compute(&y, None)?;
+    let r_squared_original = if y_moments.m2 > 0.0 {
+        Some(finite(1.0 - sse / y_moments.m2)?)
+    } else {
+        None
+    };
+    let transformed_r = fitted.r;
+    let transformed_r_squared = fitted.r.map(|r| r * r);
+    let raw_correlation = correlation(&x, &y);
+    let (r_squared, r_squared_scale) = match req.model {
+        MedMed | Sinusoidal | Logistic => (None, "none"),
+        Quadratic | Cubic | Quartic => (r_squared_original, "original"),
+        LinearAxB | LinearABx => (transformed_r_squared, "original"),
+        _ => (transformed_r_squared, "transformed"),
     };
     let lo = x.iter().copied().fold(f64::INFINITY, f64::min);
     let hi = x.iter().copied().fold(f64::NEG_INFINITY, f64::max);
@@ -342,6 +361,11 @@ pub fn fit(req: Request) -> Result<Fit> {
         coefficients: fitted.coefficients,
         r: fitted.r,
         r_squared,
+        r_squared_original,
+        transformed_r,
+        transformed_r_squared,
+        raw_correlation,
+        r_squared_scale,
         mse,
         predictions,
         residuals,
@@ -349,6 +373,7 @@ pub fn fit(req: Request) -> Result<Fit> {
         expression: fitted.expression,
         curve,
         summary_points: fitted.summary_points,
+        arithmetic_tier: "binary64",
     })
 }
 

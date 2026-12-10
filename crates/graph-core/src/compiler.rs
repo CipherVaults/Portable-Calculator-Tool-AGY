@@ -4,6 +4,8 @@
 mod levels;
 mod quadratic;
 mod tangent;
+pub use tangent::DerivativeStatus;
+pub(crate) use tangent::{DerivativeEvaluation, DerivativeMethod};
 
 use serde::{Deserialize, Serialize};
 
@@ -77,6 +79,7 @@ impl GraphError {
 #[derive(Debug, Clone, PartialEq)]
 enum TokenKind {
     Number(f64),
+    Bound(f64),
     Ident(String),
     Plus,
     Minus,
@@ -307,6 +310,14 @@ impl CompiledProgram {
     /// Returns the number of bytecode instructions in this program.
     pub fn op_count(&self) -> usize {
         self.ops.len()
+    }
+
+    pub(crate) fn ops(&self) -> &[OpCode] {
+        &self.ops
+    }
+
+    pub(crate) fn angle_unit(&self) -> AngleUnit {
+        self.angle_unit
     }
 
     /// Evaluates the compiled bytecode at `x` with zero heap allocation and
@@ -665,8 +676,20 @@ fn is_infix_ident(name: &str) -> bool {
 
 fn can_start_implicit_factor(tok: &Token) -> bool {
     match &tok.kind {
-        TokenKind::Number(_) | TokenKind::LParen | TokenKind::Sqrt | TokenKind::Cbrt => true,
+        TokenKind::Number(_)
+        | TokenKind::Bound(_)
+        | TokenKind::LParen
+        | TokenKind::Sqrt
+        | TokenKind::Cbrt => true,
         TokenKind::Ident(name) => !is_infix_ident(name),
+        _ => false,
+    }
+}
+
+fn is_tight_implicit_factor(tok: &Token) -> bool {
+    match &tok.kind {
+        TokenKind::Bound(_) => true,
+        TokenKind::Ident(name) => !is_infix_ident(name) && function_arity(name).is_none(),
         _ => false,
     }
 }
@@ -817,80 +840,17 @@ impl<'a> Compiler<'a> {
     }
 
     fn parse_add_sub(&mut self, depth: usize) -> Result<GraphSpan, GraphError> {
-        let mut span = self.parse_mul_div(depth)?;
-        while let Some(tok) = self.peek() {
-            match tok.kind {
-                TokenKind::Plus => {
-                    self.pos += 1;
-                    let rspan = self.parse_mul_div(depth)?;
-                    span = GraphSpan {
-                        start: span.start,
-                        end: rspan.end,
-                    };
-                    self.emit(OpCode::Add, span)?;
-                }
-                TokenKind::Minus => {
-                    self.pos += 1;
-                    let rspan = self.parse_mul_div(depth)?;
-                    span = GraphSpan {
-                        start: span.start,
-                        end: rspan.end,
-                    };
-                    self.emit(OpCode::Sub, span)?;
-                }
-                _ => break,
-            }
-        }
-        Ok(span)
+        self.parse_expr(0, depth)
     }
 
-    fn parse_mul_div(&mut self, depth: usize) -> Result<GraphSpan, GraphError> {
-        let mut span = self.parse_unary(depth)?;
-        while let Some(tok) = self.peek() {
-            match &tok.kind {
-                TokenKind::Star => {
-                    self.pos += 1;
-                    let rspan = self.parse_unary(depth)?;
-                    span = GraphSpan {
-                        start: span.start,
-                        end: rspan.end,
-                    };
-                    self.emit(OpCode::Mul, span)?;
-                }
-                TokenKind::Slash => {
-                    self.pos += 1;
-                    let rspan = self.parse_unary(depth)?;
-                    span = GraphSpan {
-                        start: span.start,
-                        end: rspan.end,
-                    };
-                    self.emit(OpCode::Div, span)?;
-                }
-                TokenKind::Ident(name) if name == "mod" => {
-                    self.pos += 1;
-                    let rspan = self.parse_unary(depth)?;
-                    span = GraphSpan {
-                        start: span.start,
-                        end: rspan.end,
-                    };
-                    self.emit(OpCode::Mod, span)?;
-                }
-                _ if can_start_implicit_factor(tok) => {
-                    // Implicit multiplication: `2x`, `3sin(x)`, `2pi`, `(x+1)(x-1)`
-                    let rspan = self.parse_unary(depth)?;
-                    span = GraphSpan {
-                        start: span.start,
-                        end: rspan.end,
-                    };
-                    self.emit(OpCode::Mul, span)?;
-                }
-                _ => break,
-            }
-        }
-        Ok(span)
-    }
-
-    fn parse_unary(&mut self, depth: usize) -> Result<GraphSpan, GraphError> {
+    /// Pratt parser matching scientific Calculate precedence (OS 2.20 p. 299):
+    /// - 4: `+`, `-` (left-associative)
+    /// - 5: `*`, `/`, `mod` (left-associative)
+    /// - 8: implicit multiplication before `(`, function call, `√`, `∛`, literal
+    /// - 9: unary prefix `+`, `-`, `√`, `∛`
+    /// - 10: tight implicit multiplication before variable, constant, or bound parameter
+    /// - 12: `^` (right-associative)
+    fn parse_expr(&mut self, min_prec: u8, depth: usize) -> Result<GraphSpan, GraphError> {
         let Some(tok) = self.peek() else {
             return Err(GraphError::new(
                 "syntax_error",
@@ -899,74 +859,94 @@ impl<'a> Compiler<'a> {
                 None,
             ));
         };
-        match tok.kind {
+        let mut span = match tok.kind {
             TokenKind::Plus => {
                 let start = tok.span.start;
                 self.check_depth(depth + 1, tok.span)?;
                 self.pos += 1;
-                let rspan = self.parse_unary(depth + 1)?;
-                Ok(GraphSpan {
+                let rspan = self.parse_expr(9, depth + 1)?;
+                GraphSpan {
                     start,
                     end: rspan.end,
-                })
+                }
             }
             TokenKind::Minus => {
                 let start = tok.span.start;
                 self.check_depth(depth + 1, tok.span)?;
                 self.pos += 1;
-                let rspan = self.parse_unary(depth + 1)?;
-                let span = GraphSpan {
+                let rspan = self.parse_expr(9, depth + 1)?;
+                let full = GraphSpan {
                     start,
                     end: rspan.end,
                 };
-                self.emit(OpCode::Neg, span)?;
-                Ok(span)
+                self.emit(OpCode::Neg, full)?;
+                full
             }
             TokenKind::Sqrt => {
                 let start = tok.span.start;
                 self.check_depth(depth + 1, tok.span)?;
                 self.pos += 1;
-                let rspan = self.parse_unary(depth + 1)?;
-                let span = GraphSpan {
+                let rspan = self.parse_expr(9, depth + 1)?;
+                let full = GraphSpan {
                     start,
                     end: rspan.end,
                 };
-                self.emit(OpCode::Sqrt, span)?;
-                Ok(span)
+                self.emit(OpCode::Sqrt, full)?;
+                full
             }
             TokenKind::Cbrt => {
                 let start = tok.span.start;
                 self.check_depth(depth + 1, tok.span)?;
                 self.pos += 1;
-                let rspan = self.parse_unary(depth + 1)?;
-                let span = GraphSpan {
+                let rspan = self.parse_expr(9, depth + 1)?;
+                let full = GraphSpan {
                     start,
                     end: rspan.end,
                 };
-                self.emit(OpCode::Cbrt, span)?;
-                Ok(span)
+                self.emit(OpCode::Cbrt, full)?;
+                full
             }
-            _ => self.parse_power(depth),
-        }
-    }
+            _ => self.parse_postfix(depth)?,
+        };
 
-    fn parse_power(&mut self, depth: usize) -> Result<GraphSpan, GraphError> {
-        let bspan = self.parse_postfix(depth)?;
-        if let Some(tok) = self.peek() {
-            if tok.kind == TokenKind::Caret {
-                self.check_depth(depth + 1, tok.span)?;
-                self.pos += 1;
-                // Right-associative: `2^3^2 = 2^(3^2)` and `e^-x = e^(-x)`
-                let espan = self.parse_unary(depth + 1)?;
-                let span = GraphSpan {
-                    start: bspan.start,
-                    end: espan.end,
-                };
-                self.emit(OpCode::Pow, span)?;
-                return Ok(span);
+        while let Some(tok) = self.peek() {
+            let (priority, op, implied, right_assoc) = match &tok.kind {
+                TokenKind::Plus => (4, OpCode::Add, false, false),
+                TokenKind::Minus => (4, OpCode::Sub, false, false),
+                TokenKind::Star => (5, OpCode::Mul, false, false),
+                TokenKind::Slash => (5, OpCode::Div, false, false),
+                TokenKind::Ident(name) if name == "mod" => (5, OpCode::Mod, false, false),
+                TokenKind::Caret => (12, OpCode::Pow, false, true),
+                _ if can_start_implicit_factor(tok) => (
+                    if is_tight_implicit_factor(tok) { 10 } else { 8 },
+                    OpCode::Mul,
+                    true,
+                    false,
+                ),
+                _ => break,
+            };
+            if priority < min_prec {
+                break;
             }
+            let op_span = tok.span;
+            if !implied {
+                self.pos += 1;
+            }
+            let next_depth = if right_assoc {
+                self.check_depth(depth + 1, op_span)?;
+                depth + 1
+            } else {
+                depth
+            };
+            let next_min = if right_assoc { priority } else { priority + 1 };
+            let rspan = self.parse_expr(next_min, next_depth)?;
+            span = GraphSpan {
+                start: span.start,
+                end: rspan.end,
+            };
+            self.emit(op, span)?;
         }
-        Ok(bspan)
+        Ok(span)
     }
 
     fn parse_postfix(&mut self, depth: usize) -> Result<GraphSpan, GraphError> {
@@ -1008,7 +988,7 @@ impl<'a> Compiler<'a> {
         };
 
         match &tok.kind {
-            TokenKind::Number(val) => {
+            TokenKind::Number(val) | TokenKind::Bound(val) => {
                 self.emit(OpCode::PushConst(*val), tok.span)?;
                 Ok(tok.span)
             }
@@ -1199,7 +1179,7 @@ pub(crate) fn compile_variables(
                         Some(token.span),
                     ));
                 }
-                token.kind = TokenKind::Number(*value);
+                token.kind = TokenKind::Bound(*value);
             }
         }
     }

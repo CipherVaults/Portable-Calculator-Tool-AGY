@@ -22,8 +22,22 @@ fn finite(value: f64) -> Result<f64> {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Number {
     pub value: f64,
+    pub arithmetic_tier: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub method: Option<&'static str>,
+}
+
+impl Number {
+    pub(crate) fn binary64(value: f64, method: Option<&'static str>) -> Self {
+        Self {
+            value,
+            arithmetic_tier: "binary64",
+            method,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -84,33 +98,51 @@ impl Series {
 
 pub fn calculus(req: CalculusRequest) -> Result<Number> {
     use CalculusRequest::*;
-    let value = match req {
+    let (value, method) = match req {
         SecondDerivative {
             expression,
             x0,
             angle_unit,
-        } => second_derivative(&compile(&expression, angle_unit)?, x0)?,
+        } => (
+            second_derivative(&compile(&expression, angle_unit)?, x0)?,
+            "automaticDifferentiationStencil",
+        ),
         Derivative {
             expression,
             x0,
             angle_unit,
-        } => derivative(&compile(&expression, angle_unit)?, x0)?,
+        } => {
+            let p = compile(&expression, angle_unit)?;
+            let eval = p.classify_derivative(x0);
+            let val = derivative_from_eval(eval)?;
+            let m = match eval.method {
+                crate::compiler::DerivativeMethod::Automatic => "automaticDifferentiation",
+                crate::compiler::DerivativeMethod::FiniteDifference => "finiteDifference",
+            };
+            (val, m)
+        }
         Integral {
             expression,
             a,
             b,
             angle_unit,
-        } => integral(&compile(&expression, angle_unit)?, a, b)?,
+        } => (
+            integral(&compile(&expression, angle_unit)?, a, b)?,
+            "gaussKronrod15",
+        ),
         Sum(series) => {
             let mut acc = SumAccumulator::default();
             for term in series.terms()? {
                 acc.add(term?);
             }
-            finite(acc.value())?
+            (finite(acc.value())?, "compensatedSum")
         }
-        Product(series) => series.terms()?.try_fold(1.0, |v, term| finite(v * term?))?,
+        Product(series) => (
+            series.terms()?.try_fold(1.0, |v, term| finite(v * term?))?,
+            "directProduct",
+        ),
     };
-    Ok(Number { value })
+    Ok(Number::binary64(value, Some(method)))
 }
 
 /// Compensated summation keeps small terms when positive and negative terms cancel.
@@ -134,9 +166,52 @@ impl SumAccumulator {
     }
 }
 
-/// Five-point central second derivative, refined until two stencils agree.
+/// Five-point central second derivative, preferring AD first derivatives when available
+/// (immune to large constant offsets like `1e20 + x^2`) and falling back to value stencils.
 pub fn second_derivative(p: &CompiledProgram, x: f64) -> Result<f64> {
     let center = finite(p.eval(x))?;
+    // First try differentiating exact AD first derivatives so constant offsets cancel completely.
+    if let Some(d0) = p.classify_derivative(x).value.filter(|v| v.is_finite()) {
+        let mut h = 0.001 * x.abs().max(1.0);
+        let mut prev: Option<f64> = None;
+        let mut best = None;
+        let mut best_error = f64::INFINITY;
+        for _ in 0..12 {
+            let (dl, dr) = (p.classify_derivative(x - h), p.classify_derivative(x + h));
+            let (dll, drr) = (
+                p.classify_derivative(x - 2.0 * h),
+                p.classify_derivative(x + 2.0 * h),
+            );
+            if let (Some(l), Some(r), Some(ll), Some(rr)) =
+                (dl.value, dr.value, dll.value, drr.value)
+            {
+                let value = ((ll - rr) + 8.0 * (r - l)) / (12.0 * h);
+                let right_slope = (4.0 * (r - d0) - (rr - d0)) / (2.0 * h);
+                let left_slope = (4.0 * (d0 - l) - (d0 - ll)) / (2.0 * h);
+                let jump = (right_slope - left_slope).abs();
+                let tol = 1e-4 * (1.0 + value.abs()) + 32.0 * f64::EPSILON * d0.abs() / h;
+                if let Some(last) = prev {
+                    let error = (last - value).abs();
+                    if value.is_finite()
+                        && jump <= tol
+                        && error <= 1e-6 * (1.0 + value.abs())
+                        && error < best_error
+                    {
+                        best = Some(value);
+                        best_error = error;
+                    }
+                }
+                prev = Some(value);
+            } else {
+                prev = None;
+            }
+            h *= 0.5;
+        }
+        if let Some(val) = best {
+            return finite(val);
+        }
+    }
+
     let mut h = 0.01 * x.abs().max(1.0);
     let mut previous: Option<f64> = None;
     let mut best = None;
@@ -289,37 +364,29 @@ pub fn roots_in_window(expression: &str, a: f64, b: f64, angle: AngleUnit) -> Re
     })
 }
 
-pub fn derivative(p: &CompiledProgram, x: f64) -> Result<f64> {
-    finite(p.eval(x))?;
-    // Four-point central stencil. Choose the best pair of successive refinements,
-    // and reject a jump/cusp when the one-sided slopes fail to agree.
-    let mut h = 0.001 * x.abs().max(1.0);
-    let center = p.eval(x);
-    let mut best = None;
-    let mut prev = None;
-    let mut best_error = f64::INFINITY;
-    for _ in 0..12 {
-        let (left, right) = (p.eval(x - h), p.eval(x + h));
-        let (far_left, far_right) = (p.eval(x - 2.0 * h), p.eval(x + 2.0 * h));
-        let derivative = ((far_left - far_right) + 8.0 * (right - left)) / (12.0 * h);
-        // Compare second-order one-sided slopes. First-order slopes disagree
-        // by O(h) even at the smooth vertex of a sharply curved parabola.
-        let right_slope = (4.0 * (right - center) - (far_right - center)) / (2.0 * h);
-        let left_slope = (4.0 * (center - left) - (center - far_left)) / (2.0 * h);
-        let jump = (right_slope - left_slope).abs();
-        let threshold = 1e-4 * (1.0 + derivative.abs()) + 32.0 * f64::EPSILON * center.abs() / h;
-        if let Some(last) = prev {
-            let error: f64 = derivative - last;
-            if jump <= threshold && error.abs() <= best_error {
-                best = Some(derivative);
-                best_error = error.abs();
-            }
+fn derivative_from_eval(eval: crate::compiler::DerivativeEvaluation) -> Result<f64> {
+    match eval.status {
+        crate::DerivativeStatus::Finite => eval
+            .value
+            .ok_or_else(|| domain("The derivative is undefined at this point."))
+            .and_then(finite),
+        crate::DerivativeStatus::Cusp => Err(domain(
+            "The derivative is undefined at this cusp or corner.",
+        )),
+        crate::DerivativeStatus::Vertical => Err(domain(
+            "The derivative diverges (vertical tangent) at this point.",
+        )),
+        crate::DerivativeStatus::Unresolved => Err(domain(
+            "The derivative could not be resolved reliably due to numerical cancellation.",
+        )),
+        crate::DerivativeStatus::DomainError => {
+            Err(domain("The derivative is undefined at this point."))
         }
-        prev = Some(derivative);
-        h *= 0.5;
     }
-    best.ok_or_else(|| domain("The derivative is undefined at this point."))
-        .and_then(finite)
+}
+
+pub fn derivative(p: &CompiledProgram, x: f64) -> Result<f64> {
+    derivative_from_eval(p.classify_derivative(x))
 }
 
 // The embedded Gauss (7-point) and Kronrod (15-point) formulas share seven
@@ -422,10 +489,12 @@ pub fn root(expression: &str, x0: f64, unit: AngleUnit) -> Result<Number> {
     for _ in 0..96 {
         let y = finite(p.eval(x))?;
         if y == 0.0 {
-            return Ok(Number { value: x });
+            return Ok(Number::binary64(x, Some("newton")));
         }
-        let h = 1e-6 * x.abs().max(1.0);
-        let slope = (p.eval(x + h) - p.eval(x - h)) / (2.0 * h);
+        let slope = p.classify_derivative(x).value.unwrap_or_else(|| {
+            let h = 1e-6 * x.abs().max(1.0);
+            (p.eval(x + h) - p.eval(x - h)) / (2.0 * h)
+        });
         if !slope.is_finite() || slope == 0.0 {
             break;
         }
@@ -433,11 +502,22 @@ pub fn root(expression: &str, x0: f64, unit: AngleUnit) -> Result<Number> {
         let next = finite(x - delta)?;
         let residual = finite(p.eval(next))?;
         if delta.abs() <= 1e-12 * (1.0 + next.abs()) && residual.abs() <= 1e-11 {
-            return Ok(Number { value: next });
+            return Ok(Number::binary64(next, Some("newton")));
         }
         x = next;
     }
     Err(domain("No convergent root near this starting value."))
+}
+
+/// Quartile calculation convention (OS 2.20 Q1Q3 Type).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum QuartileMode {
+    /// Exclusive median-of-halves convention (default).
+    #[default]
+    Standard,
+    /// OnData convention: `Q1` at `ceil(N/4)` and `Q3` at `ceil(3N/4)` (always an observed data value).
+    OnData,
 }
 
 #[derive(Deserialize)]
@@ -461,9 +541,17 @@ pub enum StatsRequest {
     Paired {
         x: Vec<f64>,
         y: Vec<f64>,
+        #[serde(default, alias = "freq")]
+        frequency: Option<Vec<f64>>,
+        #[serde(default, rename = "quartileMode", alias = "q1q3")]
+        quartile_mode: QuartileMode,
     },
     Summary {
         values: Vec<f64>,
+        #[serde(default, alias = "freq")]
+        frequency: Option<Vec<f64>>,
+        #[serde(default, rename = "quartileMode", alias = "q1q3")]
+        quartile_mode: QuartileMode,
     },
     NormalPdf {
         x: f64,
@@ -487,20 +575,34 @@ pub enum StatsRequest {
     },
 }
 
+fn serialize_count<S: serde::Serializer>(v: &f64, s: S) -> core::result::Result<S::Ok, S::Error> {
+    if v.is_finite() && *v >= 0.0 && libm::floor(*v) == *v && *v <= 9_007_199_254_740_992.0 {
+        s.serialize_u64(*v as u64)
+    } else {
+        s.serialize_f64(*v)
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Summary {
-    n: usize,
-    mean: f64,
-    sum: f64,
-    sum_squares: f64,
-    population_std: f64,
-    sample_std: Option<f64>,
-    min: f64,
-    q1: f64,
-    median: f64,
-    q3: f64,
-    max: f64,
+    #[serde(serialize_with = "serialize_count")]
+    pub(crate) n: f64,
+    pub(crate) mean: f64,
+    pub(crate) sum: f64,
+    pub(crate) sum_squares: f64,
+    pub(crate) population_std: f64,
+    pub(crate) sample_std: Option<f64>,
+    pub(crate) min: f64,
+    pub(crate) q1: f64,
+    pub(crate) median: f64,
+    pub(crate) q3: f64,
+    pub(crate) max: f64,
+    pub(crate) mode: Vec<f64>,
+    pub(crate) mode_count: usize,
+    pub(crate) mode_frequency: f64,
+    pub(crate) quartile_mode: QuartileMode,
+    pub(crate) arithmetic_tier: &'static str,
 }
 #[derive(Serialize)]
 #[serde(untagged)]
@@ -515,6 +617,80 @@ pub enum Stats {
     Distribution(Number),
 }
 
+/// Centered origin + shifted offset + compensated second central moment.
+/// Keeps `mean = origin + mean_offset` decomposed so small differences around
+/// large offsets (e.g. `[1e16, 1e16 + 2]`) never suffer catastrophic cancellation.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ShiftedMoments {
+    pub origin: f64,
+    pub mean_offset: f64,
+    pub total_weight: f64,
+    pub m2: f64,
+}
+
+impl ShiftedMoments {
+    pub(crate) fn compute(values: &[f64], weights: Option<&[f64]>) -> Result<Self> {
+        let mut origin = None;
+        let mut total_weight = SumAccumulator::default();
+        for (i, &v) in values.iter().enumerate() {
+            let w = weights.map_or(1.0, |ws| ws[i]);
+            if !w.is_finite() || w < 0.0 {
+                return Err(domain("Frequencies must be finite and nonnegative."));
+            }
+            if w == 0.0 {
+                continue;
+            }
+            if !v.is_finite() {
+                return Err(domain("Observations must be finite."));
+            }
+            if origin.is_none() {
+                origin = Some(v);
+            }
+            total_weight.add(w);
+        }
+        let w_total = finite(total_weight.value())?;
+        let Some(origin) = origin.filter(|_| w_total > 0.0) else {
+            return Err(domain("The total frequency must be positive."));
+        };
+
+        let mut offset_sum = SumAccumulator::default();
+        for (i, &v) in values.iter().enumerate() {
+            let w = weights.map_or(1.0, |ws| ws[i]);
+            if w == 0.0 {
+                continue;
+            }
+            offset_sum.add((v - origin) * w);
+        }
+        let mean_offset = finite(offset_sum.value() / w_total)?;
+
+        let mut m2 = SumAccumulator::default();
+        for (i, &v) in values.iter().enumerate() {
+            let w = weights.map_or(1.0, |ws| ws[i]);
+            if w == 0.0 {
+                continue;
+            }
+            let d = (v - origin) - mean_offset;
+            m2.add(d * d * w);
+        }
+        Ok(Self {
+            origin,
+            mean_offset,
+            total_weight: w_total,
+            m2: finite(m2.value())?,
+        })
+    }
+
+    pub(crate) fn display_mean(&self) -> Result<f64> {
+        finite(self.origin + self.mean_offset)
+    }
+
+    /// Exact shifted deviation `(x - origin) - mean_offset` without collapsing `origin + mean_offset`.
+    #[inline]
+    pub(crate) fn centered(&self, x: f64) -> f64 {
+        (x - self.origin) - self.mean_offset
+    }
+}
+
 fn median(sorted: &[f64]) -> f64 {
     let mid = sorted.len() / 2;
     if sorted.len().is_multiple_of(2) {
@@ -524,46 +700,175 @@ fn median(sorted: &[f64]) -> f64 {
     }
 }
 
-fn summary(mut values: Vec<f64>) -> Result<Summary> {
-    let n = values.len();
-    if n == 0 || n > 4096 {
+/// Lookup 1-indexed rank `r` (integer `1..=total`) in cumulative weighted sorted distinct values.
+fn value_at_integer_rank(grouped: &[(f64, f64)], cumulative: &[f64], rank: u64) -> f64 {
+    let target = rank as f64;
+    let idx = cumulative.partition_point(|&c| c < target);
+    grouped[idx.min(grouped.len() - 1)].0
+}
+
+fn median_of_integer_range(grouped: &[(f64, f64)], cumulative: &[f64], lo: u64, hi: u64) -> f64 {
+    let count = hi - lo + 1;
+    if count % 2 == 1 {
+        value_at_integer_rank(grouped, cumulative, lo + count / 2)
+    } else {
+        let a = value_at_integer_rank(grouped, cumulative, lo + count / 2 - 1);
+        let b = value_at_integer_rank(grouped, cumulative, lo + count / 2);
+        a * 0.5 + b * 0.5
+    }
+}
+
+fn weighted_quantile_continuous(grouped: &[(f64, f64)], cumulative: &[f64], target: f64) -> f64 {
+    let idx = cumulative.partition_point(|&c| c < target);
+    if idx >= grouped.len() {
+        return grouped[grouped.len() - 1].0;
+    }
+    if (cumulative[idx] - target).abs() <= 1e-12 * target.max(1.0) && idx + 1 < grouped.len() {
+        grouped[idx].0 * 0.5 + grouped[idx + 1].0 * 0.5
+    } else {
+        grouped[idx].0
+    }
+}
+
+pub(crate) fn summary_weighted(
+    values: &[f64],
+    frequency: Option<&[f64]>,
+    quartile_mode: QuartileMode,
+) -> Result<(Summary, ShiftedMoments)> {
+    let raw_len = values.len();
+    if raw_len == 0 || raw_len > 4096 {
         return Err(domain("Supply between 1 and 4096 observations."));
     }
-    values.sort_by(f64::total_cmp);
+    if let Some(freq) = frequency {
+        if freq.len() != raw_len {
+            return Err(domain("Frequency and data lists must have equal length."));
+        }
+    }
+    let moments = ShiftedMoments::compute(values, frequency)?;
     let mut sum = SumAccumulator::default();
     let mut squares = SumAccumulator::default();
-    for &v in &values {
-        sum.add(v);
-        squares.add(v * v);
+    let mut pairs: Vec<(f64, f64)> = Vec::with_capacity(raw_len);
+    for (i, &v) in values.iter().enumerate() {
+        let w = frequency.map_or(1.0, |f| f[i]);
+        if w == 0.0 {
+            continue;
+        }
+        sum.add(v * w);
+        squares.add(v * v * w);
+        pairs.push((if v == 0.0 { 0.0 } else { v }, w));
     }
     let sum = finite(sum.value())?;
     let sum_squares = finite(squares.value())?;
-    let mean = sum / n as f64;
-    let mut variance = SumAccumulator::default();
-    for v in &values {
-        let d = v - mean;
-        variance.add(d * d);
+    let mean = moments.display_mean()?;
+    let w_total = moments.total_weight;
+
+    pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut grouped: Vec<(f64, f64)> = Vec::with_capacity(pairs.len());
+    for (v, w) in pairs {
+        if let Some(last) = grouped.last_mut() {
+            if last.0 == v {
+                last.1 += w;
+                continue;
+            }
+        }
+        grouped.push((v, w));
     }
-    let ss = finite(variance.value())?;
-    // Exclusive median-of-halves convention, including endpoints for singleton sets.
-    let (q1, q3) = if n == 1 {
-        (values[0], values[0])
+    let mut cumulative = Vec::with_capacity(grouped.len());
+    let mut running = SumAccumulator::default();
+    for &(_, w) in &grouped {
+        running.add(w);
+        cumulative.push(running.value());
+    }
+
+    // Mode, mode count (`Mod:n`), and mode frequency (`Mod:F`)
+    let mode_frequency = grouped.iter().map(|&(_, w)| w).fold(0.0_f64, f64::max);
+    let mode_tol = 1e-12 * mode_frequency.max(1.0);
+    let mode: Vec<f64> = grouped
+        .iter()
+        .filter(|&&(_, w)| (mode_frequency - w).abs() <= mode_tol)
+        .map(|&(v, _)| v)
+        .collect();
+    let mode_count = mode.len();
+
+    let min = grouped[0].0;
+    let max = grouped[grouped.len() - 1].0;
+
+    let is_exact_int =
+        libm::floor(w_total) == w_total && (1.0..=9_007_199_254_740_992.0).contains(&w_total);
+    let (q1, med, q3) = if is_exact_int {
+        let n_int = w_total as u64;
+        let med = median_of_integer_range(&grouped, &cumulative, 1, n_int);
+        match quartile_mode {
+            QuartileMode::Standard => {
+                if n_int == 1 {
+                    (min, med, max)
+                } else {
+                    let half = n_int / 2;
+                    let upper_start = n_int.div_ceil(2) + 1;
+                    (
+                        median_of_integer_range(&grouped, &cumulative, 1, half),
+                        med,
+                        median_of_integer_range(&grouped, &cumulative, upper_start, n_int),
+                    )
+                }
+            }
+            QuartileMode::OnData => {
+                let r1 = n_int.div_ceil(4).max(1);
+                let r3 = (3u64.saturating_mul(n_int)).div_ceil(4).clamp(1, n_int);
+                (
+                    value_at_integer_rank(&grouped, &cumulative, r1),
+                    med,
+                    value_at_integer_rank(&grouped, &cumulative, r3),
+                )
+            }
+        }
     } else {
-        (median(&values[..n / 2]), median(&values[n.div_ceil(2)..]))
+        let med = weighted_quantile_continuous(&grouped, &cumulative, 0.5 * w_total);
+        match quartile_mode {
+            QuartileMode::Standard => (
+                weighted_quantile_continuous(&grouped, &cumulative, 0.25 * w_total),
+                med,
+                weighted_quantile_continuous(&grouped, &cumulative, 0.75 * w_total),
+            ),
+            QuartileMode::OnData => {
+                let i1 = cumulative.partition_point(|&c| c < 0.25 * w_total);
+                let i3 = cumulative.partition_point(|&c| c < 0.75 * w_total);
+                (
+                    grouped[i1.min(grouped.len() - 1)].0,
+                    med,
+                    grouped[i3.min(grouped.len() - 1)].0,
+                )
+            }
+        }
     };
-    Ok(Summary {
-        n,
+
+    let summary = Summary {
+        n: w_total,
         mean,
         sum,
         sum_squares,
-        population_std: libm::sqrt(ss / n as f64),
-        sample_std: (n > 1).then(|| libm::sqrt(ss / (n - 1) as f64)),
-        min: values[0],
+        population_std: libm::sqrt(moments.m2 / w_total),
+        sample_std: (w_total > 1.0).then(|| libm::sqrt(moments.m2 / (w_total - 1.0))),
+        min,
         q1,
-        median: median(&values),
+        median: med,
         q3,
-        max: values[n - 1],
-    })
+        max,
+        mode,
+        mode_count,
+        mode_frequency,
+        quartile_mode,
+        arithmetic_tier: "binary64",
+    };
+    Ok((summary, moments))
+}
+
+fn summary(
+    values: Vec<f64>,
+    frequency: Option<Vec<f64>>,
+    quartile_mode: QuartileMode,
+) -> Result<Summary> {
+    Ok(summary_weighted(&values, frequency.as_deref(), quartile_mode)?.0)
 }
 
 fn binomial(n: u32, k: i32, p: f64, cumulative: bool) -> Result<f64> {
@@ -615,8 +920,8 @@ pub fn stats(req: StatsRequest) -> Result<Stats> {
     use StatsRequest::*;
     let value = match req {
         DistributionBatch { family, queries } => {
-            if queries.is_empty() || queries.len() > 200 {
-                return Err(domain("Provide 1 to 200 probability queries."));
+            if queries.is_empty() || queries.len() > 999 {
+                return Err(domain("Provide 1 to 999 probability queries."));
             }
             return Ok(Stats::Batch {
                 probabilities: queries
@@ -641,24 +946,42 @@ pub fn stats(req: StatsRequest) -> Result<Stats> {
                 forecast_at,
             )?))
         }
-        Paired { x, y } => return Ok(Stats::Paired(Box::new(regression::paired(x, y)?))),
-        Summary { values } => return Ok(Stats::Summary(summary(values)?)),
+        Paired {
+            x,
+            y,
+            frequency,
+            quartile_mode,
+        } => {
+            return Ok(Stats::Paired(Box::new(regression::paired_weighted(
+                x,
+                y,
+                frequency,
+                quartile_mode,
+            )?)))
+        }
+        Summary {
+            values,
+            frequency,
+            quartile_mode,
+        } => return Ok(Stats::Summary(summary(values, frequency, quartile_mode)?)),
         NormalPdf { x, mean, sigma } | NormalCdf { x, mean, sigma } => {
-            if sigma <= 0.0 {
+            if !sigma.is_finite() || sigma <= 0.0 {
                 return Err(domain("Normal standard deviation must be positive."));
             }
-            let z = (x - mean) / sigma;
             if matches!(req, NormalCdf { .. }) {
-                0.5 * libm::erfc(-z * core::f64::consts::FRAC_1_SQRT_2)
+                let z =
+                    distribution::standardized_z(x, mean, sigma) * core::f64::consts::FRAC_1_SQRT_2;
+                0.5 * libm::erfc(-z)
             } else {
-                libm::exp(-0.5 * z * z) / libm::sqrt(core::f64::consts::TAU) / sigma
+                distribution::normal_density(x, mean, sigma)
             }
         }
         BinomialPmf { n, k, p } | BinomialCdf { n, k, p } => {
             binomial(n, k, p, matches!(req, BinomialCdf { .. }))?
         }
     };
-    Ok(Stats::Distribution(Number {
-        value: finite(value)?,
-    }))
+    Ok(Stats::Distribution(Number::binary64(
+        finite(value)?,
+        Some("distribution"),
+    )))
 }

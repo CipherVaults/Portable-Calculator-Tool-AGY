@@ -21,8 +21,8 @@ pub mod simulation;
 pub mod spatial;
 
 pub use compiler::{
-    compile, AngleUnit, CompiledProgram, GraphError, GraphSpan, OpCode, MAX_DEPTH, MAX_EXPR_BYTES,
-    MAX_OPS, MAX_STACK, MAX_TOKENS,
+    compile, AngleUnit, CompiledProgram, DerivativeStatus, GraphError, GraphSpan, OpCode,
+    MAX_DEPTH, MAX_EXPR_BYTES, MAX_OPS, MAX_STACK, MAX_TOKENS,
 };
 pub use sampler::{
     sample, table, trace, CurveSample, FunctionSpec, IntersectionPoint, SampleRequest,
@@ -259,5 +259,81 @@ mod tests {
         assert_eq!(tb.rows[1].values, vec![Some(1.0), None]);
         assert_eq!(tb.rows[2].x, 1.0);
         assert_eq!(tb.rows[2].values, vec![Some(3.0), Some(1.0)]);
+    }
+
+    #[test]
+    fn mg01_precedence_and_ad_derivatives_cover_edge_cases() {
+        let p_imp = compile("6/2(1+2)", AngleUnit::Rad).unwrap();
+        assert_eq!(p_imp.eval(0.0), 1.0);
+
+        let p_exp = compile("6/2*(1+2)", AngleUnit::Rad).unwrap();
+        assert_eq!(p_exp.eval(0.0), 9.0);
+
+        let p_trig = compile("sin(x)/2cos(x)", AngleUnit::Rad).unwrap();
+        assert!((p_trig.eval(1.0) - 0.5 * libm::tan(1.0)).abs() < 1e-12);
+
+        let p_pow = compile("2^-x^2", AngleUnit::Rad).unwrap();
+        assert!((p_pow.eval(2.0) - libm::pow(2.0, -4.0)).abs() < 1e-12);
+
+        let offset = compile("1e20 + x", AngleUnit::Rad).unwrap();
+        assert_eq!(numerical::derivative(&offset, 0.0).unwrap(), 1.0);
+
+        let abs_prog = compile("abs(x)", AngleUnit::Rad).unwrap();
+        assert!(numerical::derivative(&abs_prog, 0.0).is_err());
+
+        let tr = trace(&TraceRequest {
+            functions: vec![
+                fn_spec("f1", "abs(x)"),
+                fn_spec("f2", "cbrt(x)"),
+                fn_spec("f3", "cbrt(x)^2"),
+                fn_spec("f4", "sqrt(x^2)"),
+                fn_spec("f5", "abs(x^2)"),
+            ],
+            x: 0.0,
+            angle_unit: AngleUnit::Rad,
+            plot_type: Default::default(),
+            snap_x_range: None,
+        })
+        .unwrap();
+        assert_eq!(tr.values[0].derivative_status, Some(DerivativeStatus::Cusp));
+        assert_eq!(
+            tr.values[1].derivative_status,
+            Some(DerivativeStatus::Vertical)
+        );
+        assert_eq!(tr.values[2].derivative_status, Some(DerivativeStatus::Cusp));
+        assert_eq!(tr.values[3].derivative_status, Some(DerivativeStatus::Cusp));
+        assert_eq!(
+            tr.values[4].derivative_status,
+            Some(DerivativeStatus::Finite)
+        );
+        assert_eq!(tr.values[4].dy_dx, Some(0.0));
+    }
+
+    #[test]
+    fn temme_gamma_and_beta_small_tail_are_continuous_across_boundaries() {
+        use numerical::distribution::{evaluate, Family, Probability, Query};
+        // Overlap check across Temme boundary (a = 199 vs a = 200 vs a = 500)
+        for &(lam, k) in &[
+            (199.0, 198.0),
+            (200.0, 200.0),
+            (500.0, 500.0),
+            (100_000.0, 100_000.0),
+        ] {
+            let Probability::Finite { value: cdf } =
+                evaluate(Family::Poisson { lambda: lam }, Query::Cdf { x: k }).unwrap()
+            else {
+                panic!("expected finite cdf");
+            };
+            let Probability::Finite { value: sf } =
+                evaluate(Family::Poisson { lambda: lam }, Query::Survival { x: k }).unwrap()
+            else {
+                panic!("expected finite sf");
+            };
+            assert!(
+                (cdf + sf - 1.0).abs() < 1e-13,
+                "lam={lam}, k={k}: {cdf}+{sf}"
+            );
+            assert!(cdf > 0.45 && cdf < 0.55, "lam={lam}, k={k}: cdf={cdf}");
+        }
     }
 }

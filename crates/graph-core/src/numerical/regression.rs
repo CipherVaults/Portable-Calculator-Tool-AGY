@@ -1,6 +1,8 @@
 //! Paired summaries and least-squares fits. Fit on centered/scaled abscissae
 //! with reorthogonalized QR, then transform coefficients back to input units.
-use super::{domain, finite, summary, Result, SumAccumulator, Summary};
+use super::{
+    domain, finite, summary_weighted, QuartileMode, Result, ShiftedMoments, SumAccumulator, Summary,
+};
 use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -18,18 +20,26 @@ pub struct Fit {
     predictions: Vec<f64>,
     residuals: Vec<f64>,
     r_squared: Option<f64>,
+    r_squared_original: Option<f64>,
+    transformed_r: Option<f64>,
+    transformed_r_squared: Option<f64>,
+    r_squared_scale: &'static str,
     correlation: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     forecast: Option<f64>,
+    arithmetic_tier: &'static str,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Paired {
     x: Summary,
     y: Summary,
+    #[serde(rename = "sumXY")]
+    sum_xy: f64,
     covariance: f64,
     sample_covariance: Option<f64>,
     correlation: Option<f64>,
+    arithmetic_tier: &'static str,
 }
 fn valid(x: &[f64], y: &[f64]) -> Result<()> {
     if x.is_empty() || x.len() != y.len() || x.len() > 4096 {
@@ -46,14 +56,44 @@ fn dot(a: &[f64], b: &[f64]) -> Result<f64> {
     }
     finite(s.value())
 }
+fn shifted_correlation(x: &[f64], y: &[f64]) -> Result<Option<f64>> {
+    let mx = ShiftedMoments::compute(x, None)?;
+    let my = ShiftedMoments::compute(y, None)?;
+    if mx.m2 <= 0.0 || my.m2 <= 0.0 {
+        return Ok(None);
+    }
+    let mut cross = SumAccumulator::default();
+    for (&xi, &yi) in x.iter().zip(y) {
+        cross.add(mx.centered(xi) * my.centered(yi));
+    }
+    let r = finite(cross.value() / libm::sqrt(mx.m2) / libm::sqrt(my.m2))?.clamp(-1.0, 1.0);
+    Ok(Some(r))
+}
 pub fn paired(x: Vec<f64>, y: Vec<f64>) -> Result<Paired> {
+    paired_weighted(x, y, None, QuartileMode::Standard)
+}
+pub fn paired_weighted(
+    x: Vec<f64>,
+    y: Vec<f64>,
+    frequency: Option<Vec<f64>>,
+    quartile_mode: QuartileMode,
+) -> Result<Paired> {
     valid(&x, &y)?;
-    let xs = summary(x.clone())?;
-    let ys = summary(y.clone())?;
-    let dx: Vec<_> = x.iter().map(|v| v - xs.mean).collect();
-    let dy: Vec<_> = y.iter().map(|v| v - ys.mean).collect();
-    let product = dot(&dx, &dy)?;
-    let covariance = product / x.len() as f64;
+    let (xs, mx) = summary_weighted(&x, frequency.as_deref(), quartile_mode)?;
+    let (ys, my) = summary_weighted(&y, frequency.as_deref(), quartile_mode)?;
+    let mut cross = SumAccumulator::default();
+    let mut sum_xy = SumAccumulator::default();
+    for (i, (&xi, &yi)) in x.iter().zip(&y).enumerate() {
+        let w = frequency.as_deref().map_or(1.0, |f| f[i]);
+        if w == 0.0 {
+            continue;
+        }
+        cross.add(mx.centered(xi) * my.centered(yi) * w);
+        sum_xy.add(xi * yi * w);
+    }
+    let product = finite(cross.value())?;
+    let w_total = mx.total_weight;
+    let covariance = finite(product / w_total)?;
     let corr = if xs.population_std > 0.0 && ys.population_std > 0.0 {
         Some(finite(covariance / xs.population_std / ys.population_std)?.clamp(-1.0, 1.0))
     } else {
@@ -62,9 +102,11 @@ pub fn paired(x: Vec<f64>, y: Vec<f64>) -> Result<Paired> {
     Ok(Paired {
         x: xs,
         y: ys,
+        sum_xy: finite(sum_xy.value())?,
         covariance,
-        sample_covariance: (x.len() > 1).then(|| product / (x.len() - 1) as f64),
+        sample_covariance: (w_total > 1.0).then(|| product / (w_total - 1.0)),
         correlation: corr,
+        arithmetic_tier: "binary64",
     })
 }
 pub fn fit(model: Model, x: Vec<f64>, y: Vec<f64>, forecast_at: Option<f64>) -> Result<Fit> {
@@ -93,12 +135,16 @@ pub fn fit(model: Model, x: Vec<f64>, y: Vec<f64>, forecast_at: Option<f64>) -> 
     };
     let tx = transform(&x, matches!(model, Model::Power | Model::Logarithmic))?;
     let ty = transform(&y, matches!(model, Model::Power | Model::Exponential))?;
-    let center = summary(tx.clone())?.mean;
-    let scale = tx.iter().map(|v| (v - center).abs()).fold(0.0, f64::max);
+    let mx_t = ShiftedMoments::compute(&tx, None)?;
+    let center = mx_t.display_mean()?;
+    let scale = tx
+        .iter()
+        .map(|&v| mx_t.centered(v).abs())
+        .fold(0.0, f64::max);
     if scale == 0.0 {
         return Err(domain("Regression has no independent x variation."));
     }
-    let t: Vec<_> = tx.iter().map(|v| (v - center) / scale).collect();
+    let t: Vec<_> = tx.iter().map(|&v| mx_t.centered(v) / scale).collect();
     let mut columns = vec![vec![1.0; x.len()], t.clone()];
     if size == 3 {
         columns.push(t.iter().map(|a| a * a).collect());
@@ -160,20 +206,31 @@ pub fn fit(model: Model, x: Vec<f64>, y: Vec<f64>, forecast_at: Option<f64>) -> 
         })
         .transpose()?;
     let residuals: Vec<_> = y.iter().zip(&predictions).map(|(v, p)| v - p).collect();
-    let mean = summary(y.clone())?.mean;
-    let dy: Vec<_> = y.iter().map(|v| v - mean).collect();
-    let sst = dot(&dy, &dy)?;
+    let my = ShiftedMoments::compute(&y, None)?;
+    let sst = my.m2;
     let sse = dot(&residuals, &residuals)?;
+    let r_squared_original = if sst > 0.0 {
+        Some(finite(1.0 - sse / sst)?)
+    } else {
+        None
+    };
+    let transformed_r = if size == 2 {
+        shifted_correlation(&tx, &ty)?
+    } else {
+        None
+    };
+    let transformed_r_squared = transformed_r.map(|r| r * r);
     Ok(Fit {
         coefficients,
         predictions,
         residuals,
         correlation: paired(x, y)?.correlation,
         forecast,
-        r_squared: if sst > 0.0 {
-            Some(finite(1.0 - sse / sst)?)
-        } else {
-            None
-        },
+        r_squared: r_squared_original,
+        r_squared_original,
+        transformed_r,
+        transformed_r_squared,
+        r_squared_scale: "original",
+        arithmetic_tier: "binary64",
     })
 }

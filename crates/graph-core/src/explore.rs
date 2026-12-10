@@ -1,5 +1,5 @@
 //! Rectangular relations, parameter families and table-linked samples.
-use crate::compiler::{compile_bound, CompiledProgram};
+use crate::compiler::{compile_bound, CompiledProgram, DerivativeStatus};
 use crate::instrument::Window;
 use crate::numerical::domain;
 use crate::sampler::{sample_bound, validate_functions_list};
@@ -220,14 +220,14 @@ fn expand(
                 )
             {
                 out.push(char::from(word.as_bytes()[0]));
-                out.push('*');
+                out.push(' ');
                 out.push_str(&word[1..]);
             } else if word.len() == 2
                 && word.as_bytes()[0].is_ascii_alphabetic()
                 && matches!(word.as_bytes()[1], b'x' | b'y')
             {
                 out.push(char::from(word.as_bytes()[0]));
-                out.push_str("*(");
+                out.push('(');
                 out.push_str(argument);
                 out.push(')');
             } else {
@@ -264,6 +264,8 @@ pub struct Output {
     table: Table,
     trace_point: Option<[f64; 2]>,
     slope: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    derivative_status: Option<DerivativeStatus>,
     region_runs: Vec<[u32; 4]>,
     grid: [u16; 2],
 }
@@ -395,19 +397,48 @@ pub fn run(req: Request) -> Result<Output> {
             values: series.iter().map(|s| s.value(x)).collect(),
         })
         .collect();
-    let trace = req.trace.and_then(|t| {
-        series
-            .iter()
-            .find(|s| s.source_index == req.selected)
-            .and_then(|s| s.value(t).map(|v| (s, t, v)))
-    });
+    let selected_series = series.iter().find(|s| s.source_index == req.selected);
+    let trace = req
+        .trace
+        .and_then(|t| selected_series.and_then(|s| s.value(t).map(|v| (s, t, v))));
     let trace_point = trace.map(|(s, t, v)| if s.horizontal { [v, t] } else { [t, v] });
-    let slope = trace.and_then(|(s, t, _)| {
-        let h = 1e-5 * t.abs().max(1.0);
-        let d = (s.value(t + h)? - s.value(t - h)?) / (2.0 * h);
-        let slope = if s.horizontal { 1.0 / d } else { d };
-        slope.is_finite().then_some(slope)
-    });
+    let (slope, derivative_status) = match (req.trace, selected_series) {
+        (Some(t), Some(s)) => {
+            if !t.is_finite() || s.value(t).is_none() {
+                (None, Some(DerivativeStatus::DomainError))
+            } else if s.bounds.is_some_and(|b| t <= b[0] || t >= b[1]) {
+                // Restricted domain boundary endpoint has no two-sided derivative.
+                (None, Some(DerivativeStatus::DomainError))
+            } else {
+                let eval = s.program.classify_derivative(t);
+                if !s.horizontal {
+                    (eval.value, Some(eval.status))
+                } else {
+                    match eval.status {
+                        DerivativeStatus::Finite => match eval.value {
+                            Some(0.0) => (None, Some(DerivativeStatus::Vertical)),
+                            Some(d) => {
+                                let inv = 1.0 / d;
+                                if inv.is_finite() {
+                                    (
+                                        Some(if inv == 0.0 { 0.0 } else { inv }),
+                                        Some(DerivativeStatus::Finite),
+                                    )
+                                } else {
+                                    (None, Some(DerivativeStatus::Vertical))
+                                }
+                            }
+                            None => (None, Some(DerivativeStatus::Unresolved)),
+                        },
+                        DerivativeStatus::Vertical => (Some(0.0), Some(DerivativeStatus::Finite)),
+                        other => (None, Some(other)),
+                    }
+                }
+            }
+        }
+        (Some(_), None) => (None, Some(DerivativeStatus::DomainError)),
+        (None, _) => (None, None),
+    };
     const WIDTH: u16 = 192;
     const HEIGHT: u16 = 128;
     let sx = |x: u16| w.x_min + (f64::from(x) + 0.5) * (w.x_max - w.x_min) / f64::from(WIDTH);
@@ -475,6 +506,7 @@ pub fn run(req: Request) -> Result<Output> {
         table: Table { rows },
         trace_point,
         slope,
+        derivative_status,
         region_runs,
         grid: [WIDTH, HEIGHT],
     })

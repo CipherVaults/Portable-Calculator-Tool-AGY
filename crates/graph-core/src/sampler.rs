@@ -5,10 +5,10 @@
 mod projected;
 use serde::{Deserialize, Serialize};
 
-use crate::compiler::{compile, AngleUnit, CompiledProgram, GraphError};
+use crate::compiler::{compile, AngleUnit, CompiledProgram, DerivativeStatus, GraphError};
 
 /// Maximum simultaneous functions supported in one graphing request.
-pub const MAX_FUNCTIONS: usize = 6;
+pub const MAX_FUNCTIONS: usize = 20;
 
 /// Minimum allowed `pixelWidth` for `graph.sample`.
 pub const MIN_PIXEL_WIDTH: u32 = 16;
@@ -188,6 +188,8 @@ pub struct TraceValue {
     pub enabled: bool,
     pub y: Option<f64>,
     pub dy_dx: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub derivative_status: Option<DerivativeStatus>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<GraphError>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1093,7 +1095,6 @@ pub fn trace(req: &TraceRequest) -> Result<TraceResult, GraphError> {
         return projected::trace(req);
     }
     let x = clean_zero(req.x);
-    let h = 1e-6 * (1.0 + libm::fabs(x));
     let mut values = Vec::with_capacity(req.functions.len());
 
     for spec in &req.functions {
@@ -1106,6 +1107,7 @@ pub fn trace(req: &TraceRequest) -> Result<TraceResult, GraphError> {
                 enabled: spec.enabled,
                 y: None,
                 dy_dx: None,
+                derivative_status: None,
                 error: None,
                 snap: None,
             });
@@ -1122,6 +1124,7 @@ pub fn trace(req: &TraceRequest) -> Result<TraceResult, GraphError> {
                     enabled: spec.enabled,
                     y: None,
                     dy_dx: None,
+                    derivative_status: None,
                     error: Some(err),
                     snap: None,
                 });
@@ -1136,29 +1139,9 @@ pub fn trace(req: &TraceRequest) -> Result<TraceResult, GraphError> {
             None
         };
 
-        // Central difference with one-sided consistency check (avoids bogus slope at step/pole)
-        let dy_dx = if let Some(yc) = y {
-            let yp = prog.eval(x + h);
-            let ym = prog.eval(x - h);
-            if yp.is_finite() && ym.is_finite() {
-                let left_d = (yc - ym) / h;
-                let right_d = (yp - yc) / h;
-                let central = (yp - ym) / (2.0 * h);
-                let max_mag = libm::fabs(left_d).max(libm::fabs(right_d)).max(1.0);
-                if central.is_finite()
-                    && libm::fabs(central) < 1e9
-                    && libm::fabs(right_d - left_d) <= 0.5 * max_mag + 1e-2
-                {
-                    Some(clean_zero(central))
-                } else {
-                    None
-                }
-            } else {
-                None
-            }
-        } else {
-            None
-        };
+        let deriv = prog.classify_derivative(x);
+        let dy_dx = deriv.value;
+        let derivative_status = Some(deriv.status);
 
         // Nearest notable feature snap (y-intercept or nearby root)
         let snap = if let Some(tol) = snap_window {
@@ -1216,6 +1199,7 @@ pub fn trace(req: &TraceRequest) -> Result<TraceResult, GraphError> {
             enabled: spec.enabled,
             y,
             dy_dx,
+            derivative_status,
             error: None,
             snap,
         });

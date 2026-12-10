@@ -187,7 +187,7 @@ pub fn chart(req: Request) -> Result<Chart> {
             }
         }
         _ => {
-            let s = summary(data.clone())?;
+            let s = summary(data.clone(), None, super::QuartileMode::Standard)?;
             match req.kind {
                 Box => {
                     let mut whiskers = [s.min, s.q1, s.median, s.q3, s.max];

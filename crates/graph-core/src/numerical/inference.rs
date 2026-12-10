@@ -117,6 +117,8 @@ pub struct Output {
     plot: Option<Plot>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     samples: Vec<Summary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    arithmetic_tier: Option<&'static str>,
 }
 
 #[derive(Serialize)]
@@ -143,6 +145,10 @@ struct Summary {
     mean: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     sd: Option<f64>,
+    #[serde(skip)]
+    origin: f64,
+    #[serde(skip)]
+    mean_offset: f64,
 }
 
 fn normal() -> Family {
@@ -155,7 +161,9 @@ fn normal() -> Family {
 fn probability(family: Family, query: Query) -> Result<f64> {
     match evaluate(family, query)? {
         Probability::Finite { value } => Ok(value),
-        Probability::Infinite { .. } => Err(domain("A finite distribution result is required.")),
+        Probability::Infinite { .. } | Probability::CenterInterval { .. } => {
+            Err(domain("A finite distribution result is required."))
+        }
     }
 }
 
@@ -200,7 +208,8 @@ fn frequencies(len: usize, freq: Option<&[u32]>) -> Result<(u32, Vec<u32>)> {
     ))
 }
 
-fn weighted_mean(values: &[f64], weights: &[u32], n: u32) -> Result<f64> {
+/// Returns `(origin, mean_offset)` where true mean is `origin + mean_offset` without rounding loss.
+fn weighted_shifted_mean(values: &[f64], weights: &[u32], n: u32) -> Result<(f64, f64)> {
     let origin = values
         .iter()
         .zip(weights)
@@ -211,7 +220,16 @@ fn weighted_mean(values: &[f64], weights: &[u32], n: u32) -> Result<f64> {
         .zip(weights)
         .filter(|(_, w)| **w != 0)
         .map(|(&v, &w)| (v - origin) * f64::from(w)))?;
-    finite(origin + offset / f64::from(n))
+    Ok((origin, finite(offset / f64::from(n))?))
+}
+
+/// Compensated TwoSum `(s, err)` with `s + err == a + b` exact.
+#[inline]
+fn two_sum(a: f64, b: f64) -> (f64, f64) {
+    let s = a + b;
+    let bb = s - a;
+    let err = (a - (s - bb)) + (b - bb);
+    (s, err)
 }
 
 fn summary(sample: Option<&Sample>, proportion: bool, variance_only: bool) -> Result<Summary> {
@@ -223,36 +241,53 @@ fn summary(sample: Option<&Sample>, proportion: bool, variance_only: bool) -> Re
                     "A proportion list must contain only zeros and ones.",
                 ));
             }
-            let mean = weighted_mean(values, &weights, n)?;
-            let sd = if n > 1 && !proportion {
-                let ss = sum(values
-                    .iter()
-                    .zip(&weights)
-                    .filter(|(_, w)| **w != 0)
-                    .map(|(&v, &w)| (v - mean) * (v - mean) * f64::from(w)))?;
-                Some(libm::sqrt(ss / f64::from(n - 1)))
-            } else {
-                None
-            };
-            Summary { n, mean, sd }
+            let (origin, mean_offset) = weighted_shifted_mean(values, &weights, n)?;
+            let mean = finite(origin + mean_offset)?;
+            let sd =
+                if n > 1 && !proportion {
+                    let ss = sum(values.iter().zip(&weights).filter(|(_, w)| **w != 0).map(
+                        |(&v, &w)| {
+                            let d = (v - origin) - mean_offset;
+                            d * d * f64::from(w)
+                        },
+                    ))?;
+                    Some(libm::sqrt(ss / f64::from(n - 1)))
+                } else {
+                    None
+                };
+            Summary {
+                n,
+                mean,
+                sd,
+                origin,
+                mean_offset,
+            }
         }
-        Sample::Count { n, successes } if proportion && successes <= n => Summary {
-            n: *n,
-            mean: f64::from(*successes) / f64::from(*n),
-            sd: None,
-        },
+        Sample::Count { n, successes } if proportion && successes <= n => {
+            let mean = f64::from(*successes) / f64::from(*n);
+            Summary {
+                n: *n,
+                mean,
+                sd: None,
+                origin: mean,
+                mean_offset: 0.0,
+            }
+        }
         Sample::Summary { n, mean, sd } if !proportion => {
             if sd.is_some_and(|s| !s.is_finite() || s < 0.0) {
                 return Err(domain("The sample deviation must be nonnegative."));
             }
+            let m = if variance_only {
+                mean.unwrap_or(0.0)
+            } else {
+                required(*mean)?
+            };
             Summary {
                 n: *n,
-                mean: if variance_only {
-                    mean.unwrap_or(0.0)
-                } else {
-                    required(*mean)?
-                },
+                mean: m,
                 sd: *sd,
+                origin: m,
+                mean_offset: 0.0,
             }
         }
         _ => return Err(domain("Choose a compatible list or sample summary.")),
@@ -341,8 +376,39 @@ fn test(out: &mut Output, family: Family, alternative: Alternative, statistic: f
     };
     out.statistic = Some(x);
     out.p = Some(p);
-    out.plot = Some(Plot::new(family, low, high)?);
+    out.plot = Plot::new(family, low, high).ok();
     Ok(())
+}
+
+fn estimate_shifted(
+    req: &Request,
+    out: &mut Output,
+    family: Family,
+    origin: f64,
+    offset: f64,
+    se: f64,
+    null: f64,
+) -> Result<()> {
+    let point = finite(origin + offset)?;
+    out.estimate = Some(point);
+    out.se = Some(finite(se)?);
+    if req.interval {
+        let level = req.level.unwrap_or(0.95);
+        if !(0.0 < level && level < 1.0) {
+            return Err(domain("Confidence must lie strictly between zero and one."));
+        }
+        let critical = -quantile(family, (1.0 - level) / 2.0)?;
+        out.critical = Some(critical);
+        out.lower = Some(finite(origin + (offset - critical * se))?);
+        out.upper = Some(finite(origin + (offset + critical * se))?);
+        out.plot = Plot::new(family, Some(-critical), Some(critical)).ok();
+        Ok(())
+    } else {
+        // Compute (origin + offset) - null without cancelling small offset against large origin.
+        let (s, err) = two_sum(origin, -null);
+        let diff = finite(s + (offset + err))?;
+        test(out, family, req.alternative, diff / positive(se)?)
+    }
 }
 
 fn estimate(
@@ -353,22 +419,7 @@ fn estimate(
     se: f64,
     null: f64,
 ) -> Result<()> {
-    out.estimate = Some(finite(point)?);
-    out.se = Some(finite(se)?);
-    if req.interval {
-        let level = req.level.unwrap_or(0.95);
-        if !(0.0 < level && level < 1.0) {
-            return Err(domain("Confidence must lie strictly between zero and one."));
-        }
-        let critical = -quantile(family, (1.0 - level) / 2.0)?;
-        out.critical = Some(critical);
-        out.lower = Some(finite(point - critical * se)?);
-        out.upper = Some(finite(point + critical * se)?);
-        out.plot = Some(Plot::new(family, Some(-critical), Some(critical))?);
-        Ok(())
-    } else {
-        test(out, family, req.alternative, (point - null) / positive(se)?)
-    }
+    estimate_shifted(req, out, family, point, 0.0, se, null)
 }
 
 fn means(req: &Request, out: &mut Output) -> Result<()> {
@@ -425,11 +476,18 @@ fn means(req: &Request, out: &mut Output) -> Result<()> {
         }
     };
     out.df = df;
-    estimate(
+    let (origin, offset) = if let Some(s) = second {
+        let (d_orig, d_err) = two_sum(first.origin, -s.origin);
+        (d_orig, (first.mean_offset - s.mean_offset) + d_err)
+    } else {
+        (first.origin, first.mean_offset)
+    };
+    estimate_shifted(
         req,
         out,
         df.map_or_else(normal, |df| Family::StudentT { df }),
-        first.mean - second.map_or(0.0, |s| s.mean),
+        origin,
+        offset,
         libm::sqrt(var),
         null,
     )
@@ -480,15 +538,17 @@ fn regression(req: &Request, out: &mut Output) -> Result<()> {
     if n <= 2 || x.len() != y.len() {
         return Err(domain("Use paired observations with at least three cases."));
     }
-    let mx = weighted_mean(x, &weights, n)?;
-    let my = weighted_mean(y, &weights, n)?;
+    let (ox, mx_off) = weighted_shifted_mean(x, &weights, n)?;
+    let (oy, my_off) = weighted_shifted_mean(y, &weights, n)?;
+    let mx = finite(ox + mx_off)?;
+    let my = finite(oy + my_off)?;
     let weighted_sum = |f: &dyn Fn(f64, f64) -> f64| {
         sum(x
             .iter()
             .zip(y)
             .zip(&weights)
             .filter(|(_, w)| **w != 0)
-            .map(|((&xi, &yi), &w)| f(xi - mx, yi - my) * f64::from(w)))
+            .map(|((&xi, &yi), &w)| f((xi - ox) - mx_off, (yi - oy) - my_off) * f64::from(w)))
     };
     let xx = positive(weighted_sum(&|a, _| a * a)?)?;
     let yy = positive(weighted_sum(&|_, b| b * b)?)?;
@@ -520,7 +580,10 @@ pub fn run(req: Request) -> Result<Output> {
     if req.interval && !matches!(req.kind, Z1 | Z2 | T1 | T2 | PropZ1 | PropZ2) {
         return Err(domain("Choose a mean or proportion interval."));
     }
-    let mut out = Output::default();
+    let mut out = Output {
+        arithmetic_tier: Some("binary64"),
+        ..Output::default()
+    };
     match req.kind {
         Z1 | Z2 | T1 | T2 => means(&req, &mut out)?,
         PropZ1 | PropZ2 => proportions(&req, &mut out)?,

@@ -234,14 +234,14 @@ impl Object {
             )),
         }
     }
-    fn prepare(&self) -> G<Surface> {
-        fn expr(raw: &str, lhs: &str, vars: [&str; 2]) -> G<CompiledProgram> {
+    fn prepare(&self, angle_unit: AngleUnit) -> G<Surface> {
+        let expr = |raw: &str, lhs: &str, vars: [&str; 2]| -> G<CompiledProgram> {
             let rhs = raw
                 .split_once('=')
                 .filter(|(s, _)| s.trim().eq_ignore_ascii_case(lhs))
                 .map_or(raw, |(_, r)| r);
-            compile_variables(rhs, AngleUnit::Rad, &[], Some(vars))
-        }
+            compile_variables(rhs, angle_unit, &[], Some(vars))
+        };
         match self {
             Self::Sphere { center, radius } => {
                 Ok(Surface::Sphere(check_point(*center)?, positive(*radius)?))
@@ -395,33 +395,152 @@ pub struct SceneRequest {
     pub extent: f64,
     #[serde(default = "default_resolution")]
     pub resolution: usize,
+    #[serde(default, rename = "angleUnit")]
+    pub angle_unit: AngleUnit,
 }
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Mesh {
     pub rows: usize,
     pub cols: usize,
     pub points: Vec<Option<Point>>,
+    pub valid_cells: Vec<bool>,
+    pub valid_row_edges: Vec<bool>,
+    pub valid_col_edges: Vec<bool>,
+    pub discontinuity_count: u32,
 }
 #[derive(Serialize)]
 pub struct Scene {
     pub meshes: Vec<Mesh>,
 }
+
+fn max_coord(p: Point) -> f64 {
+    p[0].abs().max(p[1].abs()).max(p[2].abs())
+}
+
+fn max_delta(a: Point, b: Point) -> f64 {
+    (b[0] - a[0])
+        .abs()
+        .max((b[1] - a[1]).abs())
+        .max((b[2] - a[2]).abs())
+}
+
+/// Probe a parameter-space segment `u0 -> u1` on a non-analytic surface to detect poles,
+/// asymptotes, step jumps, or domain gaps strictly between grid vertices.
+fn segment_continuous(
+    surface: &Surface,
+    u0: [f64; 2],
+    p0: Point,
+    u1: [f64; 2],
+    p1: Point,
+    extent: f64,
+) -> bool {
+    let um = [0.5 * (u0[0] + u1[0]), 0.5 * (u0[1] + u1[1])];
+    let Some(pm) = surface.at(um[0], um[1]) else {
+        return false;
+    };
+    let orig_jump = max_delta(p0, p1);
+    let mid_avg = [
+        0.5 * (p0[0] + p1[0]),
+        0.5 * (p0[1] + p1[1]),
+        0.5 * (p0[2] + p1[2]),
+    ];
+    let dev = max_delta(pm, mid_avg);
+    let bound = extent.max(max_coord(p0)).max(max_coord(p1)).max(1.0);
+    let outside = max_coord(p0) > extent || max_coord(p1) > extent;
+
+    if !outside && orig_jump <= 0.15 * extent && dev <= 0.02 * bound {
+        return true;
+    }
+
+    // Check quarter points as well so even-order poles centered near a sub-interval
+    // cannot hide behind symmetric endpoint magnitudes (e.g. `1/(x - 0.1)^2`).
+    let uq1 = [0.75 * u0[0] + 0.25 * u1[0], 0.75 * u0[1] + 0.25 * u1[1]];
+    let uq3 = [0.25 * u0[0] + 0.75 * u1[0], 0.25 * u0[1] + 0.75 * u1[1]];
+    let (Some(pq1), Some(pq3)) = (surface.at(uq1[0], uq1[1]), surface.at(uq3[0], uq3[1])) else {
+        return false;
+    };
+    let samples = [(u0, p0), (uq1, pq1), (um, pm), (uq3, pq3), (u1, p1)];
+    let blowup_limit = 20.0 * bound;
+    if samples.iter().any(|(_, p)| max_coord(*p) > blowup_limit) {
+        return false;
+    }
+
+    // Bisect the steepest quarter sub-interval up to 10 times.
+    let mut best = (u0, p0, u1, p1);
+    let mut best_jump = -1.0_f64;
+    for w in samples.windows(2) {
+        let d = max_delta(w[0].1, w[1].1);
+        if d > best_jump {
+            best_jump = d;
+            best = (w[0].0, w[0].1, w[1].0, w[1].1);
+        }
+    }
+
+    let (mut a, mut pa, mut b, mut pb) = best;
+    let initial_jump = orig_jump.max(best_jump);
+    for _ in 0..10 {
+        let m = [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])];
+        let Some(p_mid) = surface.at(m[0], m[1]) else {
+            return false;
+        };
+        if max_coord(p_mid) > blowup_limit {
+            return false;
+        }
+        let dl = max_delta(pa, p_mid);
+        let dr = max_delta(p_mid, pb);
+        if dl >= dr {
+            b = m;
+            pb = p_mid;
+        } else {
+            a = m;
+            pa = p_mid;
+        }
+    }
+
+    let sub_jump = max_delta(pa, pb);
+    // Pole/asymptote: jump grew or endpoints straddle opposite sides past the view extent.
+    if sub_jump > initial_jump * 1.25 {
+        return false;
+    }
+    for axis in 0..3 {
+        if (pa[axis] > extent * 2.0 && pb[axis] < -extent * 2.0)
+            || (pa[axis] < -extent * 2.0 && pb[axis] > extent * 2.0)
+        {
+            return false;
+        }
+    }
+    // Step jump or logarithmic singularity: after 10 halvings (1/1024 width),
+    // a smooth curve shrinks its delta dramatically, whereas a jump keeps >= 45%.
+    if initial_jump > 0.05 * extent && sub_jump >= 0.45 * initial_jump {
+        return false;
+    }
+    true
+}
+
 pub fn scene(r: SceneRequest) -> G<Scene> {
     sampling(&r.objects, r.extent, r.resolution)?;
     let mut meshes = Vec::new();
     for object in r.objects {
-        let surface = object.prepare()?;
+        let surface = object.prepare(r.angle_unit)?;
         let (s_range, t_range) = surface.domain(r.extent);
         let n = r.resolution;
         let cols = n + 1;
-        let rows = if t_range.is_some() { n + 1 } else { 1 };
-        let mut points = Vec::with_capacity((rows + 2) * cols);
-        for j in 0..rows {
+        let base_rows = if t_range.is_some() { n + 1 } else { 1 };
+        let mut points = Vec::with_capacity((base_rows + 2) * cols);
+        let mut params = Vec::with_capacity(base_rows * cols);
+        for j in 0..base_rows {
             let t = t_range.map_or(0.0, |v| interpolate(v, j, n));
             for i in 0..cols {
-                points.push(surface.at(interpolate(s_range, i, n), t));
+                let s = interpolate(s_range, i, n);
+                params.push([s, t]);
+                points.push(surface.at(s, t));
             }
         }
+        let is_analytic_primitive = matches!(
+            surface,
+            Surface::Flat(_) | Surface::Sphere(..) | Surface::Axial(_)
+        );
         // Duplicate the center along each end row to form triangular end caps within the same grid.
         if let Surface::Axial(a) = surface {
             let [lo, hi] = a.heights();
@@ -436,10 +555,121 @@ pub fn scene(r: SceneRequest) -> G<Scene> {
                 cols,
             ));
         }
+        let rows = points.len() / cols;
+        let mut valid_row_edges = vec![false; rows * cols.saturating_sub(1)];
+        let mut valid_col_edges = vec![false; rows.saturating_sub(1) * cols];
+        let mut valid_cells = vec![false; rows.saturating_sub(1) * cols.saturating_sub(1)];
+        let mut discontinuity_count = 0u32;
+
+        if is_analytic_primitive {
+            for r_idx in 0..rows {
+                for c_idx in 1..cols {
+                    let i = r_idx * cols + c_idx;
+                    valid_row_edges[r_idx * (cols - 1) + (c_idx - 1)] =
+                        points[i - 1].is_some() && points[i].is_some();
+                }
+            }
+            for r_idx in 1..rows {
+                for c_idx in 0..cols {
+                    let i = r_idx * cols + c_idx;
+                    valid_col_edges[(r_idx - 1) * cols + c_idx] =
+                        points[i - cols].is_some() && points[i].is_some();
+                }
+            }
+            for r_idx in 1..rows {
+                for c_idx in 1..cols {
+                    let i = r_idx * cols + c_idx;
+                    valid_cells[(r_idx - 1) * (cols - 1) + (c_idx - 1)] = points[i - cols - 1]
+                        .is_some()
+                        && points[i - cols].is_some()
+                        && points[i - 1].is_some()
+                        && points[i].is_some();
+                }
+            }
+        } else {
+            for r_idx in 0..rows {
+                for c_idx in 1..cols {
+                    let a = r_idx * cols + (c_idx - 1);
+                    let b = a + 1;
+                    let ok = match (points[a], points[b]) {
+                        (Some(pa), Some(pb)) => {
+                            segment_continuous(&surface, params[a], pa, params[b], pb, r.extent)
+                        }
+                        _ => false,
+                    };
+                    valid_row_edges[r_idx * (cols - 1) + (c_idx - 1)] = ok;
+                    if rows == 1 && !ok && (points[a].is_some() || points[b].is_some()) {
+                        discontinuity_count += 1;
+                    }
+                }
+            }
+            for r_idx in 1..rows {
+                for c_idx in 0..cols {
+                    let a = (r_idx - 1) * cols + c_idx;
+                    let b = a + cols;
+                    let ok = match (points[a], points[b]) {
+                        (Some(pa), Some(pb)) => {
+                            segment_continuous(&surface, params[a], pa, params[b], pb, r.extent)
+                        }
+                        _ => false,
+                    };
+                    valid_col_edges[(r_idx - 1) * cols + c_idx] = ok;
+                }
+            }
+            for r_idx in 1..rows {
+                for c_idx in 1..cols {
+                    let i00 = (r_idx - 1) * cols + (c_idx - 1);
+                    let i01 = i00 + 1;
+                    let i10 = i00 + cols;
+                    let i11 = i10 + 1;
+                    let top = valid_row_edges[(r_idx - 1) * (cols - 1) + (c_idx - 1)];
+                    let bottom = valid_row_edges[r_idx * (cols - 1) + (c_idx - 1)];
+                    let left = valid_col_edges[(r_idx - 1) * cols + (c_idx - 1)];
+                    let right = valid_col_edges[(r_idx - 1) * cols + c_idx];
+                    let ok = if top && bottom && left && right {
+                        match (points[i00], points[i01], points[i10], points[i11]) {
+                            (Some(p00), Some(p01), Some(p10), Some(p11)) => {
+                                segment_continuous(
+                                    &surface,
+                                    params[i00],
+                                    p00,
+                                    params[i11],
+                                    p11,
+                                    r.extent,
+                                ) && segment_continuous(
+                                    &surface,
+                                    params[i01],
+                                    p01,
+                                    params[i10],
+                                    p10,
+                                    r.extent,
+                                )
+                            }
+                            _ => false,
+                        }
+                    } else {
+                        false
+                    };
+                    valid_cells[(r_idx - 1) * (cols - 1) + (c_idx - 1)] = ok;
+                    if !ok
+                        && (points[i00].is_some()
+                            || points[i01].is_some()
+                            || points[i10].is_some()
+                            || points[i11].is_some())
+                    {
+                        discontinuity_count += 1;
+                    }
+                }
+            }
+        }
         meshes.push(Mesh {
-            rows: points.len() / cols,
+            rows,
             cols,
             points,
+            valid_cells,
+            valid_row_edges,
+            valid_col_edges,
+            discontinuity_count,
         });
     }
     Ok(Scene { meshes })
@@ -453,6 +683,8 @@ pub struct TraceRequest {
     pub t: f64,
     #[serde(default = "default_extent")]
     pub extent: f64,
+    #[serde(default, rename = "angleUnit")]
+    pub angle_unit: AngleUnit,
 }
 #[derive(Serialize)]
 pub struct Trace {
@@ -463,7 +695,7 @@ pub fn trace(r: TraceRequest) -> G<Trace> {
     if !valid(r.s) || !valid(r.t) {
         return Err(invalid("trace", "Use finite trace coordinates."));
     }
-    let surface = r.object.prepare()?;
+    let surface = r.object.prepare(r.angle_unit)?;
     let (s_range, t_range) = surface.domain(r.extent);
     // Unbounded planes, lines and explicit graphs can be traced beyond the current view window.
     if !matches!(surface, Surface::Flat(_) | Surface::Explicit(_))

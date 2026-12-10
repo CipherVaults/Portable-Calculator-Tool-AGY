@@ -118,12 +118,23 @@ pub(super) enum Request {
 }
 
 #[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(super) struct Output {
     values: BTreeMap<&'static str, String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     schedule: Vec<depreciation::Year>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     coupons: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    roots: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    status: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    residual: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    method: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    arithmetic_tier: Option<&'static str>,
 }
 
 impl Output {
@@ -133,6 +144,7 @@ impl Output {
                 .iter()
                 .map(|(name, v)| (*name, v.to_canonical_string()))
                 .collect(),
+            arithmetic_tier: Some("decimal34"),
             ..Self::default()
         }
     }
@@ -259,24 +271,323 @@ fn rate_root(f: impl Fn(Dec) -> DecimalResult) -> Result<Dec> {
     Err(invalid("rate", "No rate root was bracketed."))
 }
 
-fn cash_irr(flows: &[Dec]) -> Result<Dec> {
-    if let [c, b, a] = flows {
-        // c + b*x + a*x² = 0 where x = 1/(1+i). Use q to avoid
-        // cancellation in the smaller root, then convert positive x to i.
-        let no_root = || invalid("rate", "No valid real rate exists.");
-        let positive_growth = |g: Dec| -> Result<Dec> {
-            if g.is_positive() {
-                Ok(g.sub(Dec::ONE)?)
-            } else {
-                Err(no_root())
+struct IrrSolution {
+    chosen: Dec,
+    roots: Vec<Dec>,
+    status: &'static str,
+    residual: Dec,
+    method: &'static str,
+}
+
+/// Evaluate `P(x) = sum_{k=0..=d} c[k] * x^k`, `P'(x)`, `P''(x)`, and `scale = sum |c[k]| * |x|^k`
+/// using exact 34-digit decimal Horner's method.
+fn eval_poly_dec(c: &[Dec], x: Dec) -> std::result::Result<(Dec, Dec, Dec, Dec), NumError> {
+    let mut p = Dec::ZERO;
+    let mut dp = Dec::ZERO;
+    let mut ddp = Dec::ZERO;
+    let mut scale = Dec::ZERO;
+    let ax = x.abs();
+    for &coef in c.iter().rev() {
+        ddp = ddp.mul(x)?.add(dp)?;
+        dp = dp.mul(x)?.add(p)?;
+        p = p.mul(x)?.add(coef)?;
+        scale = scale.mul(ax)?.add(coef.abs())?;
+    }
+    Ok((p, dp, ddp.mul(Dec::TWO)?, scale))
+}
+
+fn eval_p_f64(a: &[f64], x: f64) -> (f64, f64) {
+    let mut p = 0.0;
+    let mut dp = 0.0;
+    for &coef in a.iter().rev() {
+        dp = dp * x + p;
+        p = p * x + coef;
+    }
+    (p, dp)
+}
+
+fn c_mul(a: (f64, f64), b: (f64, f64)) -> (f64, f64) {
+    (a.0 * b.0 - a.1 * b.1, a.0 * b.1 + a.1 * b.0)
+}
+
+fn c_div(a: (f64, f64), b: (f64, f64)) -> Option<(f64, f64)> {
+    let denom = b.0 * b.0 + b.1 * b.1;
+    if denom == 0.0 || !denom.is_finite() {
+        return None;
+    }
+    Some((
+        (a.0 * b.0 + a.1 * b.1) / denom,
+        (a.1 * b.0 - a.0 * b.1) / denom,
+    ))
+}
+
+/// Aberth-Ehrlich simultaneous complex root finder using pure arithmetic + deterministic `Dec` trig seeds.
+fn aberth_real_positive_candidates(a: &[f64]) -> (Vec<f64>, bool) {
+    let deg = a.len() - 1;
+    let lead = a[deg];
+    if deg == 0 || lead == 0.0 || !lead.is_finite() {
+        return (Vec::new(), false);
+    }
+    let ratio = (a[0].abs() / lead.abs()).clamp(1e-12, 1e12);
+    let r0 = Dec::parse(&format!("{ratio:.17e}"))
+        .and_then(|v| v.pow(Dec::ONE.div(d(deg as i64))?))
+        .ok()
+        .and_then(|v| v.to_canonical_string().parse::<f64>().ok())
+        .filter(|v| v.is_finite() && *v > 0.0)
+        .unwrap_or(1.0)
+        .clamp(0.05, 20.0);
+
+    let two_pi = Dec::PI.mul(Dec::TWO).unwrap_or_else(|_| d(6));
+    let mut roots: Vec<(f64, f64)> = Vec::with_capacity(deg);
+    for k in 0..deg {
+        let angle = two_pi
+            .mul(d((k as i64) * 1000 + 137))
+            .and_then(|v| v.div(d((deg as i64) * 1000)))
+            .unwrap_or(Dec::ZERO);
+        let cs = angle
+            .cos(calc_num::AngleUnit::Rad)
+            .ok()
+            .and_then(|v| v.to_canonical_string().parse::<f64>().ok())
+            .unwrap_or(1.0);
+        let sn = angle
+            .sin(calc_num::AngleUnit::Rad)
+            .ok()
+            .and_then(|v| v.to_canonical_string().parse::<f64>().ok())
+            .unwrap_or(0.0);
+        roots.push((r0 * cs, r0 * sn));
+    }
+
+    let mut all_converged = false;
+    for _ in 0..160 {
+        let mut max_step = 0.0_f64;
+        for i in 0..deg {
+            let z = roots[i];
+            let mut p = (0.0, 0.0);
+            let mut dp = (0.0, 0.0);
+            let mut scale = 0.0;
+            let z_abs = (z.0 * z.0 + z.1 * z.1).sqrt();
+            for &coef in a.iter().rev() {
+                dp = (dp.0 * z.0 - dp.1 * z.1 + p.0, dp.0 * z.1 + dp.1 * z.0 + p.1);
+                p = (p.0 * z.0 - p.1 * z.1 + coef, p.0 * z.1 + p.1 * z.0);
+                scale = scale * z_abs + coef.abs();
             }
+            let p_mag = p.0.abs().max(p.1.abs());
+            if p_mag <= 1e-14 * scale.max(1.0) {
+                continue;
+            }
+            let Some(w) = c_div(p, dp) else {
+                continue;
+            };
+            let mut sum_inv = (0.0, 0.0);
+            for (j, &zj) in roots.iter().enumerate() {
+                if i == j {
+                    continue;
+                }
+                if let Some(inv) = c_div((1.0, 0.0), (z.0 - zj.0, z.1 - zj.1)) {
+                    sum_inv.0 += inv.0;
+                    sum_inv.1 += inv.1;
+                }
+            }
+            let ws = c_mul(w, sum_inv);
+            let denom = (1.0 - ws.0, -ws.1);
+            if let Some(delta) = c_div(w, denom) {
+                if delta.0.is_finite() && delta.1.is_finite() {
+                    roots[i] = (z.0 - delta.0, z.1 - delta.1);
+                    let step = delta.0.abs().max(delta.1.abs()) / (1.0 + z_abs);
+                    if step > max_step {
+                        max_step = step;
+                    }
+                }
+            }
+        }
+        if max_step <= 1e-13 {
+            all_converged = true;
+            break;
+        }
+    }
+
+    let mut candidates = Vec::new();
+    for &(re, im) in &roots {
+        if re.is_finite() && im.is_finite() && re > 0.0 && im.abs() <= 1e-2 * (1.0 + re) {
+            candidates.push(re);
+        }
+    }
+    (candidates, all_converged)
+}
+
+fn bisect_dec(mut lo: Dec, mut hi: Dec, f: impl Fn(Dec) -> DecimalResult) -> Option<Dec> {
+    let vlo = f(lo).ok()?;
+    let vhi = f(hi).ok()?;
+    if vlo.is_zero() {
+        return Some(lo);
+    }
+    if vhi.is_zero() {
+        return Some(hi);
+    }
+    if vlo.is_negative() == vhi.is_negative() {
+        return None;
+    }
+    for _ in 0..128 {
+        let mid = lo.add(hi).ok()?.div(Dec::TWO).ok()?;
+        if mid == lo || mid == hi {
+            return Some(mid);
+        }
+        let vm = f(mid).ok()?;
+        if vm.is_zero() {
+            return Some(mid);
+        }
+        if vm.is_negative() == vlo.is_negative() {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    lo.add(hi).ok()?.div(Dec::TWO).ok()
+}
+
+/// Refine a candidate positive discount-factor root `x0` in 34-digit `Dec` using Schröder's
+/// multiplicity-invariant Newton iteration `x <- x - P*P' / (P'^2 - P*P'')` plus bracketed
+/// bisection on `P` or `P'` when available.
+fn refine_discount_root(c: &[Dec], x0: Dec) -> Option<Dec> {
+    if !x0.is_positive() {
+        return None;
+    }
+    let mut best_x = x0;
+    let mut best_res = eval_poly_dec(c, x0).ok()?.0.abs();
+
+    let mut x = x0;
+    for _ in 0..48 {
+        let Ok((p, dp, ddp, scale)) = eval_poly_dec(c, x) else {
+            break;
         };
-        if a.is_zero() {
-            return positive_growth(b.neg().div(*c)?);
+        if p.abs() < best_res {
+            best_res = p.abs();
+            best_x = x;
         }
-        if c.is_zero() {
-            return positive_growth(a.neg().div(*b)?);
+        if p.is_zero() {
+            return Some(x);
         }
+        let denom = match dp.mul(dp).and_then(|v| v.sub(p.mul(ddp)?)) {
+            Ok(v) if !v.is_zero() => v,
+            _ => break,
+        };
+        let step = match p.mul(dp).and_then(|v| v.div(denom)) {
+            Ok(v) => v,
+            Err(_) => break,
+        };
+        let next = match x.sub(step) {
+            Ok(v) if v.is_positive() => v,
+            _ => break,
+        };
+        x = next;
+        let tol = Dec::parse("1e-31").unwrap_or(Dec::ZERO);
+        if step.abs() <= tol.mul(Dec::ONE.add(x).unwrap_or(Dec::ONE)).unwrap_or(tol)
+            && p.abs() <= tol.mul(scale.max(Dec::ONE)).unwrap_or(tol)
+        {
+            if let Ok((np, _, _, _)) = eval_poly_dec(c, x) {
+                if np.abs() < best_res {
+                    best_x = x;
+                }
+            }
+            break;
+        }
+    }
+
+    // Also try a tight bracket on `P'` around `best_x` to pin even-multiplicity tangent roots to 34 digits.
+    let delta = Dec::parse("1e-4").unwrap_or(Dec::ZERO);
+    if let (Ok(lo), Ok(hi)) = (
+        best_x.mul(Dec::ONE.sub(delta).unwrap_or(Dec::ONE)),
+        best_x.mul(Dec::ONE.add(delta).unwrap_or(Dec::ONE)),
+    ) {
+        if lo.is_positive() {
+            if let Some(bx) = bisect_dec(lo, hi, |t| Ok(eval_poly_dec(c, t)?.0)) {
+                if let Ok((p, _, _, _)) = eval_poly_dec(c, bx) {
+                    if p.abs() < best_res {
+                        best_x = bx;
+                    }
+                }
+            } else if let Some(bx) = bisect_dec(lo, hi, |t| Ok(eval_poly_dec(c, t)?.1)) {
+                if let Ok((p, _, _, _)) = eval_poly_dec(c, bx) {
+                    if p.abs() < best_res {
+                        best_x = bx;
+                    }
+                }
+            }
+        }
+    }
+
+    Some(best_x)
+}
+
+fn cash_irr(flows: &[Dec]) -> Result<IrrSolution> {
+    let no_root = || invalid("rate", "No valid real rate exists.");
+    // Strip leading and trailing zero cash flows: NPV(i) = x^k * Q(x) has the exact same positive roots x > 0.
+    let start = flows
+        .iter()
+        .position(|v| !v.is_zero())
+        .unwrap_or(flows.len());
+    let end = flows
+        .iter()
+        .rposition(|v| !v.is_zero())
+        .map_or(start, |idx| idx + 1);
+    let trimmed = &flows[start..end];
+    if trimmed.len() < 2
+        || !trimmed.iter().any(|f| f.is_negative())
+        || !trimmed.iter().any(|f| f.is_positive())
+    {
+        return Err(invalid("flows", "IRR requires both receipts and payments."));
+    }
+
+    let rate_from_discount = |x: Dec| -> Option<Dec> {
+        if !x.is_positive() {
+            return None;
+        }
+        Dec::ONE.div(x).ok()?.sub(Dec::ONE).ok()
+    };
+
+    let npv_residual = |r: Dec| -> Dec {
+        let Ok(growth) = Dec::ONE.add(r) else {
+            return Dec::ZERO;
+        };
+        flows
+            .iter()
+            .rev()
+            .try_fold(Dec::ZERO, |v, f| v.div(growth)?.add(*f))
+            .unwrap_or(Dec::ZERO)
+    };
+
+    let is_tangent_root = |c: &[Dec], x: Dec| -> bool {
+        let eps = Dec::parse("1e-7").unwrap_or(Dec::ZERO);
+        let Ok(xl) = x.mul(Dec::ONE.sub(eps).unwrap_or(Dec::ONE)) else {
+            return false;
+        };
+        let Ok(xr) = x.mul(Dec::ONE.add(eps).unwrap_or(Dec::ONE)) else {
+            return false;
+        };
+        let (Ok((pl, _, _, _)), Ok((pr, _, _, _))) = (eval_poly_dec(c, xl), eval_poly_dec(c, xr))
+        else {
+            return false;
+        };
+        !pl.is_zero() && !pr.is_zero() && pl.is_negative() == pr.is_negative()
+    };
+
+    // Exact closed forms for degree 1 and degree 2 after trailing-zero normalization.
+    if let [c0, c1] = trimmed {
+        let growth = c1.neg().div(*c0)?;
+        if !growth.is_positive() {
+            return Err(no_root());
+        }
+        let rate = growth.sub(Dec::ONE)?;
+        return Ok(IrrSolution {
+            chosen: rate,
+            roots: vec![rate],
+            status: "unique",
+            residual: npv_residual(rate),
+            method: "closedForm",
+        });
+    }
+    if let [c, b, a] = trimmed {
+        // c + b*x + a*x^2 = 0 where x = 1/(1+i).
         let discriminant = b.mul(*b)?.sub(d(4).mul(*a)?.mul(*c)?)?;
         if discriminant.is_negative() {
             return Err(no_root());
@@ -286,21 +597,190 @@ fn cash_irr(flows: &[Dec]) -> Result<Dec> {
             .add(if b.is_negative() { root.neg() } else { root })?
             .neg()
             .div(Dec::TWO)?;
-        // x1=q/a and x2=c/q. Zero discount factors are inadmissible.
-        let first = positive_growth(a.div(q)?);
-        let second = positive_growth(q.div(*c)?);
-        return match (first, second) {
-            (Ok(x), Ok(y)) => Ok(if (x.abs(), x) <= (y.abs(), y) { x } else { y }),
-            (Ok(x), _) | (_, Ok(x)) => Ok(x),
-            _ => Err(no_root()),
+        let mut found: Vec<(Dec, bool)> = Vec::new();
+        let tangent = discriminant.is_zero();
+        for g in [a.div(q), q.div(*c)].into_iter().flatten() {
+            if g.is_positive() {
+                if let Ok(r) = g.sub(Dec::ONE) {
+                    let tol = Dec::parse("1e-24")
+                        .unwrap_or(Dec::ZERO)
+                        .mul(Dec::ONE.add(r.abs()).unwrap_or(Dec::ONE))
+                        .unwrap_or(Dec::ZERO);
+                    if found
+                        .iter()
+                        .all(|(old, _)| old.sub(r).map_or(true, |d| d.abs() > tol))
+                    {
+                        found.push((r, tangent));
+                    }
+                }
+            }
+        }
+        if found.is_empty() {
+            return Err(no_root());
+        }
+        found.sort_by_key(|a| a.0);
+        let (chosen, chosen_tangent) = found
+            .iter()
+            .copied()
+            .min_by(|a, b| (a.0.abs(), a.0).cmp(&(b.0.abs(), b.0)))
+            .unwrap_or(found[0]);
+        let status = if found.len() > 1 {
+            "multiple"
+        } else if chosen_tangent {
+            "tangent"
+        } else {
+            "unique"
         };
+        return Ok(IrrSolution {
+            chosen,
+            roots: found.into_iter().map(|(r, _)| r).collect(),
+            status,
+            residual: npv_residual(chosen),
+            method: "closedForm",
+        });
     }
-    rate_root(|r| {
+
+    // General degree d >= 3: normalize coefficients for f64 root isolation, then refine in 34-digit Dec.
+    let deg = trimmed.len() - 1;
+    let max_coef = trimmed
+        .iter()
+        .map(|v| v.abs())
+        .fold(Dec::ZERO, |m, v| if v > m { v } else { m });
+    let norm_f64: Vec<f64> = trimmed
+        .iter()
+        .map(|v| {
+            v.div(max_coef)
+                .ok()
+                .and_then(|q| q.to_canonical_string().parse::<f64>().ok())
+                .unwrap_or(0.0)
+        })
+        .collect();
+
+    let x_min = (norm_f64[0].abs() / (norm_f64[0].abs() + 1.0)).clamp(1e-9, 0.5);
+    let x_max = (1.0 + 1.0 / norm_f64[deg].abs().max(1e-12)).clamp(2.0, 1e9);
+
+    let mut raw_candidates: Vec<Dec> = Vec::new();
+    let mut aberth_converged = false;
+    let method = if deg <= 64 {
+        let (cands, conv) = aberth_real_positive_candidates(&norm_f64);
+        aberth_converged = conv;
+        for c in cands {
+            if let Ok(dc) = Dec::parse(&format!("{c:.17e}")) {
+                raw_candidates.push(dc);
+            }
+        }
+        "polynomialAberthDecimal"
+    } else {
+        "boundedScan"
+    };
+
+    // Geometric scan of P(x) and P'(x) on [x_min, x_max] catches all simple crossings and tangent extrema.
+    const GRID: usize = 256;
+    let step_ratio = Dec::parse(&format!("{:.17e}", x_max / x_min))
+        .and_then(|v| v.pow(Dec::ONE.div(d(GRID as i64))?))
+        .ok()
+        .and_then(|v| v.to_canonical_string().parse::<f64>().ok())
+        .filter(|v| v.is_finite() && *v > 1.0)
+        .unwrap_or(1.05);
+    let mut prev_x = x_min;
+    let (mut prev_p, mut prev_dp) = eval_p_f64(&norm_f64, prev_x);
+    for step_idx in 1..=GRID {
+        let x = if step_idx == GRID {
+            x_max
+        } else {
+            prev_x * step_ratio
+        };
+        let (p, dp) = eval_p_f64(&norm_f64, x);
+        if p.is_finite() && prev_p.is_finite() && (p == 0.0 || (p < 0.0) != (prev_p < 0.0)) {
+            if let (Ok(lo), Ok(hi)) = (
+                Dec::parse(&format!("{prev_x:.17e}")),
+                Dec::parse(&format!("{x:.17e}")),
+            ) {
+                if let Some(bx) = bisect_dec(lo, hi, |t| Ok(eval_poly_dec(trimmed, t)?.0)) {
+                    raw_candidates.push(bx);
+                }
+            }
+        }
+        if dp.is_finite() && prev_dp.is_finite() && (dp == 0.0 || (dp < 0.0) != (prev_dp < 0.0)) {
+            if let (Ok(lo), Ok(hi)) = (
+                Dec::parse(&format!("{prev_x:.17e}")),
+                Dec::parse(&format!("{x:.17e}")),
+            ) {
+                if let Some(bx) = bisect_dec(lo, hi, |t| Ok(eval_poly_dec(trimmed, t)?.1)) {
+                    raw_candidates.push(bx);
+                }
+            }
+        }
+        prev_x = x;
+        prev_p = p;
+        prev_dp = dp;
+    }
+
+    // Also include outward sign-change bracket from i = 0 (x = 1) as fallback for very extreme rates.
+    if let Ok(r_fallback) = rate_root(|r| {
         let growth = Dec::ONE.add(r)?;
-        flows
+        trimmed
             .iter()
             .rev()
             .try_fold(Dec::ZERO, |v, f| v.div(growth)?.add(*f))
+    }) {
+        if let Ok(x_fb) = Dec::ONE.div(Dec::ONE.add(r_fallback)?) {
+            raw_candidates.push(x_fb);
+        }
+    }
+
+    let residual_tol = Dec::parse("1e-20")?;
+    let dedup_tol = Dec::parse("1e-12")?;
+    let mut accepted: Vec<(Dec, bool)> = Vec::new();
+    for cand in raw_candidates {
+        let Some(rx) = refine_discount_root(trimmed, cand) else {
+            continue;
+        };
+        let Ok((p, _, _, scale)) = eval_poly_dec(trimmed, rx) else {
+            continue;
+        };
+        if p.abs() > residual_tol.mul(scale.max(Dec::ONE))? {
+            continue;
+        }
+        let Some(rate) = rate_from_discount(rx) else {
+            continue;
+        };
+        let tol = dedup_tol.mul(Dec::ONE.add(rate.abs())?)?;
+        if accepted
+            .iter()
+            .all(|(old, _)| old.sub(rate).map_or(true, |diff| diff.abs() > tol))
+        {
+            accepted.push((rate, is_tangent_root(trimmed, rx)));
+        }
+    }
+
+    if accepted.is_empty() {
+        return Err(if aberth_converged {
+            no_root()
+        } else {
+            invalid("rate", "No rate root was bracketed.")
+        });
+    }
+
+    accepted.sort_by_key(|a| a.0);
+    let (chosen, chosen_tangent) = accepted
+        .iter()
+        .copied()
+        .min_by(|a, b| (a.0.abs(), a.0).cmp(&(b.0.abs(), b.0)))
+        .unwrap_or(accepted[0]);
+    let status = if accepted.len() > 1 {
+        "multiple"
+    } else if chosen_tangent {
+        "tangent"
+    } else {
+        "unique"
+    };
+    Ok(IrrSolution {
+        chosen,
+        roots: accepted.into_iter().map(|(r, _)| r).collect(),
+        status,
+        residual: npv_residual(chosen),
+        method,
     })
 }
 
@@ -419,8 +899,17 @@ pub(super) fn calculate(req: Request) -> Result<Output> {
                 {
                     return Err(invalid("flows", "IRR requires both receipts and payments."));
                 }
-                let r = cash_irr(&flows)?;
-                return Ok(Output::values(&[("irr", r.mul(Dec::HUNDRED)?)]));
+                let sol = cash_irr(&flows)?;
+                let mut out = Output::values(&[("irr", sol.chosen.mul(Dec::HUNDRED)?)]);
+                out.roots = sol
+                    .roots
+                    .into_iter()
+                    .map(|r| Ok(r.mul(Dec::HUNDRED)?.to_canonical_string()))
+                    .collect::<std::result::Result<Vec<String>, NumError>>()?;
+                out.status = Some(sol.status);
+                out.residual = Some(sol.residual.to_canonical_string());
+                out.method = Some(sol.method);
+                return Ok(out);
             }
             let growth = Dec::ONE.add(periodic(require(rate, "rate")?, 1, 1)?)?;
             let mut discount = Dec::ONE;

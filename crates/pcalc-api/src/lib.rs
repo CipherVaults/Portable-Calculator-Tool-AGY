@@ -384,7 +384,6 @@ impl Op {
             | Op::CalcVector
             | Op::CalcStats
             | Op::DatabaseLookup
-            | Op::CalcSheet
             | Op::CalcWorksheet
             | Op::CalcProbSim
             | Op::Graph3dScene
@@ -418,7 +417,7 @@ impl Op {
             Op::HistoryValidateDoc => CAP_HISTORY,
             Op::NotesValidate => CAP_NOTES,
             Op::StatsLists => CAP_IMPORT,
-            Op::StatsRegression | Op::StatsChart | Op::StatsInference => CAP_STORE,
+            Op::StatsRegression | Op::StatsChart | Op::StatsInference | Op::CalcSheet => CAP_STORE,
         }
     }
 
@@ -763,6 +762,7 @@ mod tests {
             ("stats.chart", CAP_STORE),
             ("stats.regression", CAP_STORE),
             ("stats.inference", CAP_STORE),
+            ("calc.sheet.recalculate", CAP_STORE),
             ("date.days_between", CAP_ENGINE),
             ("percent.change", CAP_ENGINE),
             ("calc.standard.press", CAP_ENGINE),

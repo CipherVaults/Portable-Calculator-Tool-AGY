@@ -19,6 +19,8 @@ pub struct SliceRequest {
     pub extent: f64,
     #[serde(default = "default_resolution")]
     pub resolution: usize,
+    #[serde(default, rename = "angleUnit")]
+    pub angle_unit: AngleUnit,
 }
 #[derive(Serialize)]
 pub struct Sections {
@@ -346,7 +348,7 @@ pub fn slice(r: SliceRequest) -> G<Sections> {
         .objects
         .iter()
         .map(|o| {
-            let mut out = cut.surface(&o.prepare()?);
+            let mut out = cut.surface(&o.prepare(r.angle_unit)?);
             let v = cut.value;
             let axis = ["X", "Y", "Z"][cut.i];
             let rhs = |f: &String| f.split_once('=').map_or(f.as_str(), |(_, r)| r).to_owned();
