@@ -47,20 +47,61 @@ export function worksheetCsvCells(csv) {
   return cells;
 }
 
-export function worksheetCsvText(cells) {
-  if (!cells.length) return "";
-  const values = new Map(cells.map((c) => [c.address, c.error ? "#" + c.error : c.value]));
+export function worksheetCsvText(cells, options = null) {
+  const heading = options ? escapeCsvRow(["PCT-Worksheet", "1", options.angleUnit, options.mode]) + "\r\n" : "";
+  if (!cells.length) return heading;
+  const values = new Map(cells.map((c) => [c.address, options?.mode === "formula" ? c.source : c.error ? "#" + c.error : c.value]));
   const rows = Math.max(...cells.map((c) => Number(c.address.slice(1))));
   const cols = Math.max(...cells.map((c) => c.address.charCodeAt(0) - 64));
-  return Array.from({ length: rows }, (_, r) => {
+  const body = Array.from({ length: rows }, (_, r) => {
     const row = Array.from({ length: cols }, (_, c) => {
       const v = values.get(String.fromCharCode(65 + c) + (r + 1));
+      if (options?.mode === "formula" && typeof v === "string" && v.startsWith("'"))
+        return escapeCsvRow(["'" + v]);
       // Numeric exports remain numeric, including negatives. Text cells always
       // pass through the shared spreadsheet formula-injection guard.
       return typeof v === "string" && /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(v) ? v : escapeCsvRow([v]);
     });
     return row.join(",");
   }).join("\r\n");
+  return heading + body;
+}
+export function worksheetReadCsv(csv, angleUnit) {
+  const header = /^PCT-Worksheet,1,(deg|rad|grad),(formula|value)\r?\n/.exec(csv);
+  const cells = worksheetCsvCells(header ? csv.slice(header[0].length) : csv);
+  if (header?.[2] === "formula") {
+    for (const cell of cells) {
+      if (/^'['=+\-@\t\r]/.test(cell.source)) cell.source = cell.source.slice(1);
+    }
+  }
+  return { cells, angleUnit: header?.[1] ?? angleUnit };
+}
+export function worksheetBounds(range) {
+  const match = /^([A-Z])([1-9]\d{0,2})(?::([A-Z])([1-9]\d{0,2}))?$/.exec(range.trim().toUpperCase());
+  if (!match) throw Error(t("sci.invalid"));
+  const c0 = match[1].charCodeAt(0) - 65, c1 = (match[3] ?? match[1]).charCodeAt(0) - 65;
+  const r0 = Number(match[2]), r1 = Number(match[4] ?? match[2]);
+  if ((1 + Math.abs(c1 - c0)) * (1 + Math.abs(r1 - r0)) > 2048) throw Error(t("sci.invalid"));
+  return { col: Math.min(c0, c1), row: Math.min(r0, r1), width: 1 + Math.abs(c1 - c0), height: 1 + Math.abs(r1 - r0) };
+}
+export function worksheetAddress(col, row) {
+  if (col < 0 || col > 25 || row < 1 || row > 999) throw Error(t("sci.invalid"));
+  return String.fromCharCode(65 + col) + row;
+}
+export function worksheetWalk(rect, visit) {
+  for (let r = 0; r < rect.height; r++) {
+    for (let c = 0; c < rect.width; c++) visit(worksheetAddress(rect.col + c, rect.row + r), c, r);
+  }
+}
+export function worksheetRewrite(source, move) {
+  if (!source.startsWith("=")) return source;
+  return source.replace(/(?<![\w$])(\$?)([a-z])(\$?)([1-9]\d{0,2})(?![\w$])/gi,
+    (_, fixedC, column, fixedR, row) => {
+      const shifted = move(column.toUpperCase().charCodeAt(0) - 65, Number(row), Boolean(fixedC), Boolean(fixedR));
+      if (!shifted) return "#REF!";
+      const address = worksheetAddress(...shifted);
+      return fixedC + address[0] + fixedR + address.slice(1);
+    });
 }
 export function worksheetRangePoints(cells, range) {
   const match = /^([A-Z])([1-9]\d{0,2}):([A-Z])([1-9]\d{0,2})$/i.exec(range.trim());

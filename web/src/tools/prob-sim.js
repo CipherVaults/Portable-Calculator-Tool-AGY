@@ -1,10 +1,11 @@
 import { el } from "../dom.js";
-import { t, normalizeAsciiDigits, localizeDigits } from "../i18n.js";
+import { t, getCurrentLocale, normalizeAsciiDigits, localizeDigits } from "../i18n.js";
+import { parseLocalizedFiniteNumber } from "../locale-number.js";
 import { engineCall } from "../engine.js";
 import { readGraphPalette } from "./graphing.js";
 
 const probabilityModes = ["coin", "dice", "spinner", "marble", "card", "integer"];
-export function createProbSimApp({ changeTab, storeList }) {
+export function createProbSimApp({ changeTab, listBook }) {
   let state = {
     kind: "coin",
     seed: "1",
@@ -12,6 +13,7 @@ export function createProbSimApp({ changeTab, storeList }) {
     draws: "1",
     sides: "2",
     weights: "",
+    bias: "weights",
     replacement: "yes",
     decks: "1",
     min: "1",
@@ -27,6 +29,7 @@ export function createProbSimApp({ changeTab, storeList }) {
     generation = 0,
     completedKind = "coin",
     completedSides = 2,
+    experiment = "",
     visibleTrials = 0,
     support = [0, 1];
   function caption(key) {
@@ -53,9 +56,10 @@ export function createProbSimApp({ changeTab, storeList }) {
     }
     input.value = state[key];
     input.addEventListener(options ? "change" : "input", () => {
-      generation++;
+      if (key !== "list") generation++;
       message = "";
       state[key] = input.value;
+      if (key === "list" || key === "bias") { draw(); return; }
       if (key === "kind") {
         Object.assign(state, {
           sides: { coin: "2", dice: "6", spinner: "4", marble: "3", card: "52", integer: "40" }[state.kind],
@@ -96,8 +100,15 @@ export function createProbSimApp({ changeTab, storeList }) {
         ["yes", "✓"],
         ["no", "×"],
       ]);
-    if (state.kind !== "card" && state.kind !== "integer") control(form, "weights", caption("weights"));
-    form.append(el("button", { type: "submit", text: t("action.calculate") }));
+    if (!["card","integer"].includes(state.kind)) {
+      control(form, "bias", caption("weights"), [["weights", caption("weights")], ["probabilities", caption("bias")]]);
+      control(form, "weights", caption(state.bias === "probabilities" ? "bias" : "weights"));
+    }
+    form.append(el("button", { type: "submit", text: caption("restartSeed"), dataset: { probAction: "restart" } }));
+    const more = el("button", { type: "button", text: caption("continueTrials"), dataset: { probAction: "continue" } });
+    more.disabled = !result;
+    more.addEventListener("click", () => calculate(true, true, true));
+    form.append(more);
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       calculate();
@@ -179,11 +190,17 @@ export function createProbSimApp({ changeTab, storeList }) {
       Array.from({ length: 26 }, (_, i) => [String(i + 1), String(i + 1)]),
     );
     const save = el("button", { type: "button", text: caption("exportList") });
-    save.disabled = interim;
+    const available = Object.entries(result.columns || {});
+    const columns = available.length ? available : [["outcome", result.outcomes]];
+    const first = Number(state.list);
+    const columnLabel = k => ({ rank: "r", suit: "♠", cumulativeHeads: "Σ H", outcome: "x", sum: "Σ", card: caption("card") })[k] ||
+      (k.startsWith("draw") ? "x" + localizeDigits(k.slice(4)) : k);
+    list.append(el("output", { text: columns.map(([k], i) =>
+      columnLabel(k) + " → " + caption("list") + " " + localizeDigits(String(first + i))).join(" · ") }));
+    save.disabled = interim || first + columns.length > 27 || columns.some(([,v]) => v.length > 999);
     save.addEventListener("click", async () => {
       try {
-        const written = await storeList(Number(state.list), result.outcomes.slice());
-        if (written === false) throw Error(t("sci.invalid"));
+        listBook.beginWorksheet().apply(Object.fromEntries(columns.map(([, v], i) => [first + i, v])));
         message = "✓ " + caption("list") + " " + state.list;
         draw();
       } catch (e) {
@@ -215,7 +232,7 @@ export function createProbSimApp({ changeTab, storeList }) {
     if (!s || !Number.isSafeInteger(n)) throw Error(t("error.invalidNumber"));
     return n;
   }
-  async function calculate(save = true, show = save) {
+  async function calculate(save = true, show = save, continuation = false) {
     const token = ++generation;
     try {
       const kind = state.kind,
@@ -224,7 +241,7 @@ export function createProbSimApp({ changeTab, storeList }) {
           trials: number("trials"),
           seed: number("seed"),
           draws: number("draws"),
-          replacement: state.replacement === "yes",
+          replacement: !["card","marble","integer"].includes(kind) || state.replacement === "yes",
         };
       if (["card", "marble", "dice", "spinner"].includes(kind)) req.sides = number("sides");
       if (kind === "card") req.decks = number("decks");
@@ -233,15 +250,46 @@ export function createProbSimApp({ changeTab, storeList }) {
         req.max = number("max");
       }
       if (!["card", "integer"].includes(kind) && state.weights.trim())
-        req.weights = normalizeAsciiDigits(state.weights)
+        req[state.bias === "probabilities" ? "probabilities" : "weights"] = normalizeAsciiDigits(state.weights)
           .trim()
-          .split(/[\s,;،]+/)
-          .map(Number);
+          .split(state.bias === "probabilities" && /[;،\s]/.test(state.weights.trim()) ? /[;،\s]+/ : /[\s,;،]+/)
+          .map((token) => {
+            if (state.bias !== "probabilities") return Number(token);
+            const number = parseLocalizedFiniteNumber(token,getCurrentLocale());
+            if (!number.ok || number.empty || number.number < 0 || number.number > 1 ||
+                Math.abs(number.number*10000-Math.round(number.number*10000)) > 1e-8)
+              throw Error(t("error.invalidNumber"));
+            return number.number;
+          });
+      const signature = JSON.stringify({ ...req, trials: undefined });
+      if (continuation) {
+        if (!result || signature !== experiment || !Number.isInteger(result.nextSeed))
+          throw Error(t("bundle.restartSeed"));
+        req.seed = result.nextSeed;
+        if (!req.replacement && ["marble", "card"].includes(kind)) {
+          if (!Array.isArray(result.remainingPool)) throw Error(t("graph.unsupportedTag"));
+          req.pool = result.remainingPool;
+        }
+      }
       const r = await engineCall("calc.probSim", req);
       if (token !== generation) return;
       if (r.ok !== "true") throw Error(r.error?.message || t("sci.invalid"));
       if (host?.closest("#card-scientific")?.dataset.lcdApp !== "probsim") return;
-      result = r.result;
+      const batch = r.result;
+      if (continuation) {
+        const totals = { ...result.frequencies };
+        for (const [k, n] of Object.entries(batch.frequencies)) totals[k] = (totals[k] || 0) + n;
+        const columns = {};
+        for (const [key, values] of Object.entries(batch.columns || {})) {
+          const earlier = result.columns?.[key];
+          if (!Array.isArray(earlier)) throw Error(t("sci.invalid"));
+          const offset = key === "cumulativeHeads" ? earlier.at(-1) || 0 : 0;
+          columns[key] = earlier.concat(values.map(n => n + offset));
+        }
+        result = { ...batch, trials: result.trials.concat(batch.trials),
+          outcomes: result.outcomes.concat(batch.outcomes), frequencies: totals, columns };
+      } else result = batch;
+      experiment = signature;
       completedKind = kind;
       completedSides = req.sides;
       support =

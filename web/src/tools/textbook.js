@@ -209,48 +209,45 @@ export function textbookExpression(source, editable = false) {
   }
 }
 
-// Decimal display formatting operates on the canonical string without coercing
-// a 34-digit engine result to a binary double. FIX displays six decimal places.
-export function textbookDecimal(value, mode) {
+// Round the coefficient as decimal digits. Only the bounded exponent and
+// digit counts are converted to machine numbers.
+export function textbookDecimal(value, mode, { fixDigits = 6, sciDigits = 10, norm = 1 } = {}) {
   const source = String(value);
-  const match = source.match(/^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/);
-  if (!match || mode === "NORM") return source;
-  const [, sign, whole, fraction = "", exp = "0"] = match;
-  const digits = whole + fraction;
-  const first = digits.search(/[1-9]/);
-  if (first === -1) return mode === "FIX" ? "0.000000" : "0 × 10^0";
-  const shift = whole.length + Number(exp);
-  const significant = digits.slice(first).replace(/0+$/, "");
-  const exponent = shift - first - 1;
-  if (mode === "ENG") {
-    const power = Math.floor(exponent / 3) * 3;
-    const point = exponent - power + 1;
-    const mantissa = significant.padEnd(point, "0");
-    return (
-      sign +
-      mantissa.slice(0, point) +
-      (mantissa.length > point ? "." + mantissa.slice(point) : "") +
-      " × 10^" +
-      power
-    );
+  const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(source);
+  if (!match) return source;
+  const [, sign, whole, fraction = "", power = "0"] = match;
+  const raw = whole + fraction;
+  const first = raw.search(/[1-9]/);
+  let exponent = whole.length - first - 1 + Number(power);
+  if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 20000) return source;
+  let digits = first < 0 ? "0" : raw.slice(first).replace(/0+$/, "");
+  if (first < 0) exponent = 0;
+  function roundAt(count) {
+    if (count < 0) return "0";
+    const keep = digits.slice(0, count);
+    const tail = digits.slice(count);
+    const inc = tail[0] > "5" || (tail[0] === "5" &&
+      (/[1-9]/.test(tail.slice(1)) || /[13579]$/.test(keep)));
+    return String(BigInt(keep || "0") + (inc ? 1n : 0n));
   }
-  const scientific =
-    sign +
-    significant[0] +
-    (significant.length > 1 ? "." + significant.slice(1) : "") +
-    " × 10^" +
-    exponent;
-  if (mode === "SCI" || shift > 80) return scientific;
-  if (shift < -6) return "0.000000";
-  const padded = (shift <= 0 ? "0".repeat(1 - shift) : "") + digits;
-  const point = Math.max(1, shift);
-  const fixed = padded.padEnd(point + 7, "0");
-  let units = BigInt(fixed.slice(0, point + 6));
-  const round = fixed.slice(point + 6);
-  if (round[0] > "5" || (round[0] === "5" && (/[1-9]/.test(round.slice(1)) || units % 2n !== 0n)))
-    units++;
-  const out = String(units).padStart(7, "0");
-  return (units === 0n ? "" : sign) + out.slice(0, -6) + "." + out.slice(-6);
+  const decimal = (coefficient, point) => point <= 0 ? "0." + "0".repeat(-point) + coefficient :
+    coefficient.padEnd(point, "0").slice(0, point) + (coefficient.length > point ? "." + coefficient.slice(point) : "");
+  if (mode === "NORM" && exponent < 10 && exponent >= (norm === 2 ? -9 : -2))
+    return (digits === "0" ? "" : sign) + decimal(digits, exponent + 1);
+  if (mode === "FIX" && exponent < 80) {
+    const count = exponent + 1 + fixDigits;
+    const units = count >= digits.length ? digits.padEnd(count, "0") : roundAt(count);
+    const padded = units.padStart(fixDigits + 1, "0");
+    return (/^0+$/.test(units) ? "" : sign) + (fixDigits ?
+      padded.slice(0, -fixDigits) + "." + padded.slice(-fixDigits) : padded);
+  }
+  if (mode === "SCI") {
+    const rounded = roundAt(sciDigits).padEnd(sciDigits, "0");
+    if (rounded.length > sciDigits) exponent++;
+    digits = rounded.slice(0, sciDigits);
+  }
+  const scale = mode === "ENG" ? Math.floor(exponent / 3) * 3 : exponent;
+  return (first < 0 ? "" : sign) + decimal(digits, exponent - scale + 1) + " × 10^" + scale;
 }
 
 // An exact engine fraction can be divided into a signed whole part and a proper remainder.

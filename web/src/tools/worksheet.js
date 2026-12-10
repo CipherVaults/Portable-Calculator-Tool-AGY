@@ -32,7 +32,7 @@ const worksheetOperations = {
   "^": "power",
 };
 const worksheetListExpression =
-  /\{|\bList\s*(?:\d+|Ans)\b|(?:\b(?:Seq|Cuml|Percent|DeltaList|RanSamp#|SolveN)|ΔList)\s*\(/i;
+  /\{|\bList\s*(?:\d+|Ans)\b|(?:\b(?:Seq|Cuml|Percent|DeltaList|Ran(?:Int|Norm|Bin|List|Samp)#|Pol|Rec|SolveN)|ΔList)\s*\(/i;
 
 // Split at the weakest outer operator. Choosing the last at each precedence
 // gives subtraction and division their ordinary left associativity.
@@ -74,6 +74,8 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
   let destination,
     nextSeed = seed,
     sampled = false;
+  const provenance = {};
+  const warnings = new Set(), limitations = new Set();
   const assignment = /^(.*?)\s*(?:→|->)\s*(List\s*(?:\d+|Ans))\s*(?:\[(.+)\])?$/i.exec(text);
   const input = assignment ? assignment[1].trim() : text;
   if (assignment) {
@@ -81,11 +83,18 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
     if (!destination || destination === "Ans") throw Error(t("sci.invalid"));
   }
   async function calculate(endpoint, request) {
+    if (endpoint === "calc.worksheet" && ["sample", "random"].includes(request.action) && request.seed === nextSeed)
+      request.seed = Number(BigInt.asUintN(32, BigInt(nextSeed)));
     const response = await engineCall(endpoint, request);
     if (response.ok !== "true") throw Error(response.error?.message || t("sci.invalid"));
     const result = response.result;
+    for (const key of ["method","exactness","arithmeticTier"])
+      if (result[key] !== undefined) provenance[key] = result[key];
+    for (const [key, collected] of [["warnings",warnings],["limitations",limitations]]) {
+      for (const item of [result[key] ?? []].flat()) collected.add(typeof item === "string" ? item : JSON.stringify(item));
+    }
     if (result.values) result.values = result.values.map(String);
-    if (result.seed !== undefined) nextSeed = result.seed;
+    nextSeed = result.nextSeed ?? result.seed ?? nextSeed;
     if (result.coverage === "sampledWindow") sampled = true;
     return result;
   }
@@ -163,7 +172,7 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
     }
     let request,
       endpoint = "calc.worksheet";
-    const call = /^(Seq|Cuml|Percent|ΔList|DeltaList|RanSamp#|Ran#|SolveN|Factor)\s*\((.*)\)$/i.exec(input);
+    const call = /^(Seq|Cuml|Percent|ΔList|DeltaList|RanSamp#|RanInt#|RanNorm#|RanBin#|RanList#|Ran#|Pol|Rec|SolveN|Factor)\s*\((.*)\)$/i.exec(input);
     const simplify = /^\(?(-?\d+)\)?\s*\/\s*\(?(-?\d+)\)?\s*(?:▶Simp|Simp)\s*(\d+)?$/i.exec(input);
     if (call) {
       const args = worksheetArguments(call[2]);
@@ -176,6 +185,12 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
         deltalist: [1],
         "ransamp#": [2, 3, 4],
         "ran#": [1],
+        "ranint#": [2, 3],
+        "rannorm#": [2, 3],
+        "ranbin#": [2, 3],
+        "ranlist#": [1],
+        pol: [2],
+        rec: [2],
         solven: [1, 2, 3, 4],
         factor: [1],
       };
@@ -191,7 +206,32 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
           step: args[4] ?? "1",
           angleUnit,
         };
-      else if (name === "ran#") request = { action: "random", seed: args[0] ? Number(args[0]) : nextSeed };
+      else if (["ranint#", "rannorm#", "ranbin#", "ranlist#", "pol", "rec"].includes(name)) {
+        const operands = [];
+        for (const arg of args) {
+          const item = await child(arg);
+          if (!worksheetDecimal.test(item?.value)) throw Error(t("sci.invalid"));
+          operands.push(String(item.value));
+        }
+        const [a, b, count] = operands;
+        if (name === "pol" || name === "rec") {
+          const polar = name === "pol";
+          const pair = await calculate(endpoint, polar
+            ? { action: "pol", x: a, y: b, angleUnit }
+            : { action: "rec", r: a, theta: b, angleUnit });
+          return { values: polar ? [pair.r, pair.theta] : [pair.x, pair.y] };
+        }
+        const params = {
+          "ranint#": { action: "ranInt", min: Number(a), max: Number(b) },
+          "rannorm#": { action: "ranNorm", mean: a, sigma: b },
+          "ranbin#": { action: "ranBin", n: Number(a), p: b },
+          "ranlist#": { action: "ranList" },
+        };
+        const batch = await calculate(endpoint, {
+          ...params[name], seed: nextSeed, count: Number(name === "ranlist#" ? a : count ?? 1),
+        });
+        return name !== "ranlist#" && count === undefined ? {value: batch.values[0]} : batch;
+      } else if (name === "ran#") request = { action: "random", seed: args[0] ? Number(args[0]) : nextSeed };
       else if (name === "ransamp#") {
         const values = await readList(args[0]);
         request = {
@@ -282,5 +322,6 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
     destinationValues,
     values: r.values,
     sampled,
+    ...provenance, warnings:[...warnings], limitations:[...limitations],
   };
 }

@@ -8,8 +8,10 @@
  */
 
 import { engineCall, historySnapshot, getEngineMeta, getEngineMode, initEngine } from "./engine.js";
-import { byId, copyToClipboard, downloadTextFile, el } from "./dom.js";
-import { fitScientificMini, isFittedScientificMini, focusWebMain, openWebMini, registerWebMini } from "./mini-windows.js";
+import { byId, copyToClipboard, downloadTextFile, el, trapTabKey } from "./dom.js";
+import { platformCapabilities, observePlatform, unsupportedPlatform } from "./platform-capabilities.js";
+import { offerMiniMigration } from "./mini-migration.js";
+import { fitScientificMini, isFittedScientificMini } from "./mini-windows.js";
 import {
   LOCALE_META,
   applyI18nToDom,
@@ -266,7 +268,16 @@ async function detectLaunchContext() {
       // ignore if command unavailable
     }
   }
-  return { mini, view, theme, lang, digits, miniHist, scale, contrast, specimen, alwaysOnTop };
+  const rejectedMini = mini && platformCapabilities().miniWindows === "unavailable";
+  if (rejectedMini) {
+    const route = new URL(window.location.href);
+    for (const key of ["mini", "slot", "hist"]) route.searchParams.delete(key);
+    route.searchParams.set("view", "scientific");
+    window.history.replaceState(window.history.state, "", route.href);
+    mini = false;
+    view = "scientific";
+  }
+  return { mini, rejectedMini: rejectedMini ? unsupportedPlatform() : null, view, theme, lang, digits, miniHist, scale, contrast, specimen, alwaysOnTop };
 }
 
 async function runTauriSmokeTestIfRequested() {
@@ -346,17 +357,54 @@ async function runTauriSmokeTestIfRequested() {
   }
 }
 
-function registerServiceWorkerIfServed() {
-  if (window.__TAURI__) return;
-  if (window.location.protocol !== "https:" && window.location.protocol !== "http:") return;
-  if (!("serviceWorker" in navigator)) return;
-  if (document.getElementById("pcalc-wasm-b64")) return;
-  navigator.serviceWorker.register("./sw.js").catch(() => {
-    // Non-fatal on restricted environments
-  });
+async function registerServiceWorkerIfServed(save) {
+  if (platformCapabilities().hostClass !== "browser_pwa" || !navigator.serviceWorker ||
+      !["http:", "https:"].includes(location.protocol)) return;
+  try {
+    const workers = navigator.serviceWorker;
+    const registration = await workers.register("./sw.js");
+    const message = el("span", { text: t("platform.updateReady"), dataset: { i18n: "platform.updateReady" } });
+    const button = el("button", { type: "button", className: "utility-btn", text: t("platform.saveReload"),
+      dataset: { i18n: "platform.saveReload" } });
+    const notice = el("section", { className: "settings-status", attrs: { role: "status" } }, [message, button]);
+    let requested = false;
+    const offer = () => {
+      if (registration.waiting && workers.controller && !notice.isConnected) byId("miniLaunchStatus").after(notice);
+    };
+    const watch = () => registration.installing?.addEventListener("statechange", offer);
+    watch();
+    offer();
+    registration.addEventListener("updatefound", watch);
+    workers.addEventListener("controllerchange", () => { if (requested) location.reload(); });
+    workers.addEventListener("message", event => {
+      if (event.data === "pcalc-other-tabs") {
+        requested = false;
+        button.disabled = false;
+        message.dataset.i18n = "platform.otherTabs";
+        message.textContent = t("platform.otherTabs");
+      }
+    });
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      if (!registration.waiting || !await save()) {
+        button.disabled = false;
+        message.dataset.i18n = "platform.saveFailed";
+        message.textContent = t("platform.saveFailed");
+        return;
+      }
+      requested = true;
+      registration.waiting.postMessage("pcalc-activate-saved");
+    });
+  } catch { /* Offline use and file-based boot remain available. */ }
 }
 
 async function boot() {
+  observePlatform();
+  const nativeWindows = platformCapabilities().miniWindows === "available";
+  for (const template of document.querySelectorAll("template[data-native-controls]")) {
+    if (nativeWindows) template.replaceWith(template.content);
+    else template.remove();
+  }
   const launch = await detectLaunchContext();
   initThemeSystem(launch.theme || null, { persistLocal: !launch.theme });
   initA11yPrefs({ scale: launch.scale, contrast: launch.contrast });
@@ -462,13 +510,12 @@ async function boot() {
     status.textContent = t(key || "mini.unavailable");
     status.classList.remove("hidden");
   }
-  if (isMiniMode && !window.__TAURI__) {
-    try {
-      await registerWebMini();
-    } catch (error) {
-      showMiniLaunchStatus(error);
-      return;
-    }
+  if (launch.rejectedMini || history.state?.importedMini) {
+    const notice = byId("miniLaunchStatus");
+    notice.dataset.i18n = launch.rejectedMini ? "platform.miniRoute" : "platform.miniImported";
+    notice.textContent = t(notice.dataset.i18n);
+    if (history.state?.importedMini) history.replaceState({ ...history.state, importedMini: false }, "");
+    notice.classList.remove("hidden");
   }
 
   try {
@@ -944,7 +991,7 @@ async function boot() {
   }
 
   // Shared by the History row "restore" button and the Find palette.
-  async function restoreHistoryEntry(entry) {
+  async function restoreHistoryEntry(entry, recalculate = false) {
     if (!canRestoreHistoryEntry(entry)) return null;
     if (entry.tool !== activeTool) {
       setActiveTool(entry.tool, true);
@@ -955,14 +1002,15 @@ async function boot() {
     if (entry.tool === "date") cardId = await dateTool.restoreEntry(entry);
     else if (entry.tool === "percent") cardId = await percentTool.restoreEntry(entry);
     else if (entry.tool === "standard") cardId = await standardTool.restoreEntry(entry);
-    else if (entry.tool === "scientific") cardId = await scientificTool.restoreEntry(entry);
+    else if (entry.tool === "scientific") cardId = await scientificTool.restoreEntry(entry, recalculate);
     else if (entry.tool === "programmer") cardId = await programmerTool.restoreEntry(entry);
     else if (entry.tool === "units") cardId = await unitsTool.restoreEntry(entry);
     else if (entry.tool === "graphing") {
       const input = historySnapshot(entry)?.inputs || entry.inputs || {};
       const graphApp = ["polar","parametric"].includes(input.plotType) ? "projected" : "graph";
       scientificTool.setMode(input.instrumentApp || graphApp);
-      await graphingTool.restoreEntry(entry);
+      await graphingTool.restoreEntry(entry, { recalculate, angleUnit: scientificTool.settings().angleUnit });
+      if (input.capsule && !recalculate) scientificTool.showOriginal(entry);
       cardId = "card-scientific";
     }
     if (cardId) {
@@ -1106,18 +1154,22 @@ async function boot() {
       renderHistory();
     });
 
+    const capsule = (historySnapshot(entry)?.inputs || entry.inputs)?.capsule;
     const restoreBtn = el("button", {
       type: "button",
       className: "hcard-replay-btn",
-      text: t("action.restore"),
+      text: capsule ? t("math.restore") : t("action.restore"),
       attrs: {
-        "aria-label": t("action.editRerunAria", { calc: historyLabel(entry) }),
-        title: t("action.editRerun"),
+        "aria-label": capsule ? t("math.restore") : t("action.editRerunAria", { calc: historyLabel(entry) }),
+        title: capsule ? t("math.restore") : t("action.editRerun"),
       },
     });
     restoreBtn.disabled = !canRestoreHistoryEntry(entry);
     restoreBtn.addEventListener("click", () => restoreHistoryEntry(entry));
 
+    const replay = capsule ? el("button", { type: "button", className: "hcard-replay-btn", text: t("math.recalculate"),
+      attrs: { title: t("action.editRerun") } }) : null;
+    replay?.addEventListener("click", () => restoreHistoryEntry(entry, true));
     const noteBtn = el("button", {
       type: "button",
       className: entry.note ? "hcard-icon-btn has-note" : "hcard-icon-btn",
@@ -1163,7 +1215,7 @@ async function boot() {
       },
     });
     copyBtn.addEventListener("click", () =>
-      copyToClipboard(historySnapshot(entry)?.result ?? entry.result, copyBtn, "⧉", "✓")
+      copyToClipboard([historySnapshot(entry)?.result ?? entry.result, ...(capsule?.warnings || [])].join("\n"), copyBtn, "⧉", "✓")
     );
 
     const delBtn = el("button", {
@@ -1235,10 +1287,11 @@ async function boot() {
       el("div", { className: "history-card-body" }, [
         el("div", { className: "history-inputs num-ltr", text: entry.expression }),
         el("div", { className: "history-result num-ltr", text: entry.result }),
+        ...(capsule?.warnings || []).map(warning => el("div", { text: warning })),
       ]),
       el("div", { className: "history-card-foot" }, [
         el("span", { className: "history-time num-ltr", text: formatLocalTimeHHMM(entry.timestampMs) }),
-        el("div", { className: "history-row-actions" }, [workingBtn, noteBtn, copyBtn, delBtn, restoreBtn]),
+        el("div", { className: "history-row-actions" }, [workingBtn, noteBtn, copyBtn, delBtn, restoreBtn, replay]),
       ]),
     ];
 
@@ -1495,7 +1548,7 @@ async function boot() {
   }
 
   function cancelAutoSave(cardKey) {
-    const timer = autoSaveTimers.get(cardKey);
+    const timer = autoSaveTimers.get(cardKey)?.timer;
     if (timer) {
       window.clearTimeout(timer);
       autoSaveTimers.delete(cardKey);
@@ -1505,11 +1558,12 @@ async function boot() {
   function scheduleAutoSave(cardKey, payload) {
     if (settings.historyMode !== "auto" || getStoreStatus("history").readOnly) return;
     cancelAutoSave(cardKey);
-    const timer = window.setTimeout(() => {
+    const commit = () => {
       autoSaveTimers.delete(cardKey);
-      recordHistory({ ...payload, savedBy: "auto" });
-    }, AUTO_SAVE_DEBOUNCE_MS);
-    autoSaveTimers.set(cardKey, timer);
+      return recordHistory({ ...payload, savedBy: "auto" });
+    };
+    const timer = window.setTimeout(commit, AUTO_SAVE_DEBOUNCE_MS);
+    autoSaveTimers.set(cardKey, { timer, commit });
   }
 
   historySearch?.addEventListener("input", () => {
@@ -2149,6 +2203,7 @@ async function boot() {
 
   // Mini Pop-Out Launcher (Tauri native window OR Web popup window)
   async function launchMiniPopout(newWindow = false, modeOverride = null) {
+    if (!nativeWindows) return unsupportedPlatform();
     const theme = document.documentElement.dataset.themePref;
     const lang = document.documentElement.lang;
     const view = modeOverride === "scientific" || modeOverride === "standard" ? modeOverride : null;
@@ -2156,13 +2211,8 @@ async function boot() {
     const invoke = window.__TAURI__?.core?.invoke;
     byId("miniLaunchStatus").classList.add("hidden");
     try {
-      if (typeof invoke === "function") {
-        await invoke(newWindow ? "open_new_mini_window" : "open_mini_window", { theme, lang, view });
-      } else {
-        let mode = settings.miniDefaultMode;
-        try { mode = localStorage.getItem("pcalc:mini-default") || mode; } catch { /* IDB preference remains available */ }
-        await openWebMini({ newWindow, theme, lang, mode: (view || mode) === "scientific" ? "scientific" : "standard" });
-      }
+      await invoke(newWindow ? "open_new_mini_window" : "open_mini_window", { theme, lang, view });
+      return { ok: true };
     } catch (error) {
       showMiniLaunchStatus(error);
     }
@@ -2389,7 +2439,7 @@ async function boot() {
       }
       return;
     }
-    focusWebMain();
+    return unsupportedPlatform();
   });
 
   byId("tabStandardBtn")?.addEventListener("click", () => { specimenOpen = false; setActiveTool("standard"); });
@@ -2794,7 +2844,7 @@ async function boot() {
       },
     });
   });
-  shortcuts.register({
+  if (nativeWindows) shortcuts.register({
     id: "open-mini",
     chords: "mod+shift+m",
     displayKeys: ["Ctrl+Shift+M"],
@@ -3176,7 +3226,7 @@ async function boot() {
       }
     }
 
-    items.push(
+    if (nativeWindows) items.push(
       {
         id: "action-mini-basic", kind: "action", group: gAct, label: t("palette.actionMiniBasic"),
         keywords: ["mini", "pop-out", "basic", "window"], run: () => launchMiniPopout(true, "standard"),
@@ -3321,7 +3371,55 @@ async function boot() {
   document.documentElement.dataset.engineReady = "true";
   document.documentElement.dataset.engineMode = mode;
 
-  registerServiceWorkerIfServed();
+  const openCompanion = byId("phoneCompanionBtn");
+  const back = byId("phoneInstrumentBtn");
+  const layout = byId("sciWorkbenchLayout");
+  const companionPanel = byId("sciRightWorkbench");
+  const showSheet = (on, moveFocus = true) => {
+    layout.dataset.companionSheet = String(on);
+    const compact = platformCapabilities().companionSplit === "unavailable";
+    openCompanion.setAttribute("aria-expanded", String(compact && on));
+    if (compact && on) {
+      companionPanel.setAttribute("role", "dialog");
+      companionPanel.setAttribute("aria-modal", "true");
+    } else {
+      companionPanel.removeAttribute("role");
+      companionPanel.removeAttribute("aria-modal");
+    }
+    if (moveFocus && compact) (on ? back : openCompanion).focus();
+  };
+  openCompanion.addEventListener("click", () => {
+    if (platformCapabilities().companionSplit === "available") return;
+    if (!history.state?.companion) history.pushState({ ...history.state, companion: true }, "");
+    showSheet(true);
+  });
+  const closeSheet = () => {
+    showSheet(false);
+    if (history.state?.companion) history.back();
+  };
+  back.addEventListener("click", closeSheet);
+  window.addEventListener("popstate", () => showSheet(Boolean(history.state?.companion), activeTool === "scientific"));
+  window.addEventListener("resize", () => {
+    showSheet(layout.dataset.companionSheet === "true" || companionPanel.contains(document.activeElement), false);
+  });
+  companionPanel.addEventListener("keydown", event => {
+    if (companionPanel.getAttribute("aria-modal") !== "true" || trapTabKey(companionPanel, event)) return;
+    if (event.key === "Escape") {
+      event.preventDefault(); event.stopPropagation(); closeSheet();
+    }
+  });
+  byId("phoneSettingsBtn").addEventListener("click", () => modals.openSettings());
+  byId("phoneHistoryBtn").addEventListener("click", () => historyDock.openHistory());
+  if (history.state?.companion) showSheet(true, false);
+  if (!nativeWindows) offerMiniMigration(scientificTool, () => setActiveTool("scientific"));
+  registerServiceWorkerIfServed(async () => {
+    if (!scientificTool.flushSession()) return false;
+    for (const pending of [...autoSaveTimers.values()]) {
+      window.clearTimeout(pending.timer);
+      if (!await pending.commit()) return false;
+    }
+    return saveDoc("state", state);
+  });
   await runTauriSmokeTestIfRequested();
 }
 

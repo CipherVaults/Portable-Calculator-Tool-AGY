@@ -1,0 +1,93 @@
+.companion-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+#phoneInstrumentBtn { display: none; }
+:root[data-touch="available"] body:not(.is-mini-mode) :is(.companion-header, .sci-wb-tabs, .instrument-phone-nav) button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+:root[data-split="unavailable"] body:not(.is-mini-mode) .sci-workbench-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+:root[data-split="unavailable"] body:not(.is-mini-mode) .sci-workbench-layout > :is(.workbench-splitter, .sci-right-workbench) { display: none; }
+:root[data-split="unavailable"] body:not(.is-mini-mode) .instrument-phone-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-evenly;
+  padding-inline: max(.25rem, env(safe-area-inset-left)) max(.25rem, env(safe-area-inset-right));
+}
+:root[data-split="unavailable"] body:not(.is-mini-mode) #sciWorkbenchLayout[data-companion-sheet="true"] > .instrument-slot { display: none; }
+:root[data-split="unavailable"] body:not(.is-mini-mode) #sciWorkbenchLayout[data-companion-sheet="true"] > #sciRightWorkbench {
+  display: flex;
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  box-sizing: border-box;
+  block-size: 100dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-block: max(.5rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-bottom));
+  border-radius: 0;
+}
+:root[data-split="unavailable"] #phoneInstrumentBtn { display: inline-flex; }
+:root[data-layout="tablet"][data-split="available"] body:not(.is-mini-mode) .sci-workbench-layout {
+  grid-template-columns: minmax(368px, 40%) .5rem minmax(0, 1fr);
+}
+:root[data-layout="tablet"][data-split="available"] body:not(.is-mini-mode) .instrument-slot {
+  container-type: inline-size;
+  overflow-y: auto;
+  align-items: start;
+  overscroll-behavior: contain;
+}
+:root[data-layout="tablet"][data-split="available"] body:not(.is-mini-mode) #card-scientific {
+  --sci-u: min(1.12px, calc(100cqi / 368));
+  align-self: start;
+}
+:root[data-layout="tablet"][data-split="available"] body:not(.is-mini-mode) .sci-right-workbench { display: flex; }
+:root[data-layout="tablet"][data-split="available"] body:not(.is-mini-mode) .workbench-splitter { display: grid; }
+:root[data-layout="phone"] body:not(.is-mini-mode) .right-dock.is-drawer,
+:root[data-layout="phone"] #settingsModal .settings-shell {
+  inset: 0;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  block-size: 100dvh;
+  max-block-size: 100dvh;
+  border-radius: 0;
+  box-sizing: border-box;
+  padding-block: max(.5rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-bottom));
+}
+:root[data-layout="phone"] .right-dock.is-drawer #dockWidthCycleBtn { display: none; }
+.ig-canvas { touch-action: none; }
+.geo-canvas [data-geo-color="curve1"] { --geo-object-color: var(--graph-paper-curve-1); }
+.geo-canvas [data-geo-color="curve2"] { --geo-object-color: var(--graph-paper-curve-2); }
+.geo-canvas [data-geo-color="curve3"] { --geo-object-color: var(--graph-paper-curve-3); }
+.geo-canvas [data-geo-color="curve4"] { --geo-object-color: var(--graph-paper-curve-4); }
+.geo-canvas [data-geo-color="curve5"] { --geo-object-color: var(--graph-paper-curve-5); }
+.geo-canvas [data-geo-color="curve6"] { --geo-object-color: var(--graph-paper-curve-6); }
+.geo-canvas [data-geo-color]:not(.geo-selected):is(.geo-stroke),
+.geo-canvas [data-geo-color]:not(.geo-selected) .geo-stroke { stroke: var(--geo-object-color); }
+.geo-canvas [data-geo-color]:not(.geo-selected).geo-point { fill: var(--geo-object-color); }
+.sheet-highlight-1 { box-shadow: inset 0 -.24em var(--graph-paper-curve-1); }
+.sheet-highlight-2 { box-shadow: inset 0 -.24em var(--graph-paper-curve-2); }
+.sheet-highlight-3 { box-shadow: inset 0 -.24em var(--graph-paper-curve-3); }
+.g3-legend [data-g3-color="0"]::before { background: var(--spatial-object-1); }
+.g3-legend [data-g3-color="1"]::before { background: var(--spatial-object-2); }
+.g3-legend [data-g3-color="2"]::before { background: var(--spatial-object-3); }
+
+:root[data-layout="phone"] body:not(.is-mini-mode) .instrument-phone-nav {
+  order: 2;
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 5;
+  background: var(--bg-surface);
+  padding-block-end: env(safe-area-inset-bottom);
+}
+:root[data-layout="phone"] body:not(.is-mini-mode) :is(.companion-header, .sci-wb-stage, .right-dock, .settings-modal-footer) :is(button, select) {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}

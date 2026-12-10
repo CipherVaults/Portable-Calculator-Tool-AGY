@@ -389,7 +389,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
         Object.values(result.values)[0];
       for (const host of mirrors.values()) drawResult(host);
       if (show) changeTab("result");
-      if (save) record?.("financial", capture(), first);
+      if (save) record?.("financial", capture(), first, result);
     } catch (e) {
       if (ticket !== current) return;
       failure = e.message;

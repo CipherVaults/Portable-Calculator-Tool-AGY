@@ -7,6 +7,11 @@ import { g3Paint, g3PaintSection } from "./graph3d-render.js";
 const g3Defaults = {
   none: {},
   line: { point: "0,0,0", direction: "1,1,1" },
+  lineSymmetric: { point: "0,0,0", direction: "1,1,1" },
+  planeVectors: { point: "0,0,0", u: "1,0,0", v: "0,1,0" },
+  sphereExpanded: { coefficients: "0,0,0,-9" },
+  point3d: { point: "1,1,1" },
+  vector3d: { origin: "0,0,0", direction: "1,1,1" },
   linePoints: { a: "0,0,0", b: "2,2,2" },
   plane: { normal: "0,0,1", offset: "1" },
   planePoints: { a: "0,0,0", b: "1,0,0", c: "0,1,0" },
@@ -23,7 +28,7 @@ const g3Defaults = {
   },
   curve: { x: "2*cos(s)", y: "2*sin(s)", z: "s/3-2", sRange: "0,12.566370614359172" },
   revolveX: { expression: "1+x^2/8", range: "-3,3" },
-  revolveY: { expression: "1+y^2/8", range: "-3,3" },
+  revolveY: { expression: "1+y^2/8", range: "-3,3", profileAxis: "xOfY" },
 };
 const g3Tabs = ["objects", "graph", "slice", "relations"];
 const g3ClassLabels = {
@@ -40,8 +45,11 @@ const g3Views = {
   top: [-Math.PI / 2, Math.PI / 2],
   side: [0, 0],
 };
-const g3Linear = new Set(["line", "linePoints", "plane", "planePoints"]);
-const g3Caption = (key) => (key === "graph" ? t("sci.graph") : t("g3." + key));
+const g3Linear = new Set(["line", "linePoints", "plane", "planePoints", "lineSymmetric", "planeVectors"]);
+const objectLabels = { lineSymmetric: () => t("g3.lineResult") + " · (x−a)/u = (y−b)/v = (z−c)/w",
+  planeVectors: () => t("g3.point") + " + u⃗ + v⃗", sphereExpanded: () => "x²+y²+z²+Ax+By+Cz+D=0",
+  point3d: () => t("g3.point") + " 3D", vector3d: () => t("geo.vector") + " 3D" };
+const g3Caption = (key) => (objectLabels[key]?.() || (key === "graph" ? t("sci.graph") : t("g3." + key)));
 const g3Classification = (code) => (getCurrentLocale() === "en" ? code : g3Caption(g3ClassLabels[code]));
 
 function g3Number(text) {
@@ -58,13 +66,15 @@ function g3Object(draft) {
   const obj = { kind: kind === "curve" ? "parametric" : kind };
   for (const key of Object.keys(g3Defaults[kind])) {
     const value = normalizeAsciiDigits(draft[key]).trim();
-    if (["expression", "x", "y", "z"].includes(key)) {
+    if (key === "profileAxis") {
+      if (value === "yOfX") obj.profileAxis = value;
+    } else if (["expression", "x", "y", "z"].includes(key)) {
       if (!value) throw Error(t("sci.invalid"));
       obj[key] = value;
     } else if (["radius", "height", "offset"].includes(key)) obj[key] = g3Number(value);
     else {
       const arr = value.split(/[\s,;،]+/).map(g3Number);
-      if (arr.length !== (key.toLowerCase().endsWith("range") ? 2 : 3)) throw Error(t("error.invalidNumber"));
+      if (arr.length !== (key === "coefficients" ? 4 : key.toLowerCase().endsWith("range") ? 2 : 3)) throw Error(t("error.invalidNumber"));
       obj[key] = arr;
     }
   }
@@ -83,7 +93,7 @@ function g3FieldName(key, kind) {
     sRange: "sₘᵢₙ, sₘₐₓ",
     tRange: "tₘᵢₙ, tₘₐₓ",
     offset: "d",
-    axis: "u (x, y, z)",
+    axis: "u (x, y, z)", u: "u⃗", v: "v⃗", origin: "O", coefficients: "A, B, C, D", profileAxis: "f",
   };
   if (kind === "curve" && ["x", "y", "z"].includes(key)) return key.toUpperCase() + "(s)";
   return math[key] || g3Caption(key);
@@ -115,7 +125,9 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
     s = 0,
     tParam = 0;
   let camera = { yaw: g3Views.iso[0], pitch: g3Views.iso[1], zoom: 1, preset: "iso" };
-  const flags = { axis: true, box: false, grid: true, transparent: false, trace: false };
+  const sceneOptions = {};
+  let objectDisplay = drafts.map((_, i) => ({ visible: true, color: i }));
+  const flags = { axis: true, labels: true, box: false, grid: true, transparent: false, trace: false };
   const views = new Map();
   let sceneTicket = 0,
     detailTicket = 0,
@@ -145,7 +157,8 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
       return;
     }
     if (running) {
-      const delta = lastTime ? Math.min(0.08, (time - lastTime) / 1000) * 0.65 : 0;
+      const step = lastTime ? Math.min(0.08, (time - lastTime) / 1000) * 0.65 : 0;
+      const delta = Math.min(step, 4 * Math.PI - turned);
       camera.yaw += spin * delta;
       turned += delta;
       lastTime = time;
@@ -158,8 +171,10 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
       tab === "slice" ? { axis, value: sliceValue, sections: sections.map((entry) => entry.section) } : null;
     const scene = {
       extent,
+      ranges: ["x","y","z"].map(a => sceneOptions[a+"Range"] || [-extent,extent]),
       camera,
-      meshes,
+      meshes: meshes.filter(e => objectDisplay[e.slot].visible)
+        .map(e => ({ ...e, color: objectDisplay[e.slot].color })),
       ...flags,
       slice,
       tracePoint: tab === "graph" && flags.trace ? tracePoint : null,
@@ -167,7 +182,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
     };
     for (const v of targets) {
       g3Paint(v.canvas, scene);
-      if (v.sectionCanvas?.isConnected) g3PaintSection(v.sectionCanvas, sections, axis, extent);
+      if (v.sectionCanvas?.isConnected) g3PaintSection(v.sectionCanvas, sections, axis, scene.ranges, flags);
     }
     if (running) schedule();
   }
@@ -321,6 +336,9 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
         }
         output(group, "center", g3Caption("center"), section.center);
         output(group, "radius", g3Caption("radius"), section.radius);
+        output(group, "area", t("geo.area"), section.areaExact ?? section.area);
+        for (const note of [...(section.warnings || []), ...(section.limitations || [])])
+          group.append(el("small",{text:String(note)}));
         if (section.kind === "point") output(group, "point", g3Caption("point"), section.polylines[0]?.[0]);
         const coefficients = section.coefficients;
         output(group, "coefficients", "Au² + Buv + Cv² + Du + Ev + F = 0", coefficients);
@@ -459,7 +477,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
     schedule();
   }
   function pairs() {
-    const linear = entries.filter((entry) => g3Linear.has(entry.object.kind));
+    const linear = entries.filter((entry) => objectDisplay[entry.slot].visible && g3Linear.has(entry.object.kind));
     return linear.flatMap((a, i) => linear.slice(i + 1).map((b) => [a.slot, b.slot].join(",")));
   }
   function objectName(slot) {
@@ -495,7 +513,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
     relation = null;
     tracePoint = null;
     sections = [];
-    const active = entries;
+    const active = entries.filter(e => objectDisplay[e.slot].visible);
     try {
       if (tab === "slice" && active.length) {
         const r = await call("slice", {
@@ -504,11 +522,13 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
           value: sliceValue,
           extent,
           resolution,
+          ...sceneOptions,
           angleUnit: activeAngleUnit(),
         });
         if (ticket !== detailTicket) return;
         sections = r.sections.map((section, i) => ({
           slot: active[i].slot,
+          color: objectDisplay[active[i].slot].color,
           section,
           sampleExtent: r.extent,
           divisions: r.resolution,
@@ -522,7 +542,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
         if (ticket !== detailTicket) return;
         relation = r;
       } else if (tab === "graph" && flags.trace && active.length) {
-        const selected = active.find((e) => e.slot === traceSlot);
+        const selected = active.find((e) => e.slot === traceSlot) || active[0];
         const r = await call("trace", {
           object: selected.object,
           s,
@@ -549,12 +569,12 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
       });
       const currentAngle = activeAngleUnit();
       const result = next.length
-        ? await call("scene", { objects: next.map((e) => e.object), extent, resolution, angleUnit: currentAngle })
+        ? await call("scene", { objects: next.map((e) => e.object), extent, resolution, ...sceneOptions, angleUnit: currentAngle })
         : { meshes: [] };
       if (ticket !== sceneTicket) return false;
       lastAngleUnit = currentAngle;
       entries = next;
-      meshes = result.meshes.map((mesh, i) => ({ slot: entries[i].slot, mesh }));
+      meshes = result.meshes.map((mesh, i) => ({ slot: entries[i].slot, kind: entries[i].object.kind, mesh }));
       committed = snapshot;
       needsCommit = restored !== null && JSON.stringify(snapshot) !== JSON.stringify(drafts);
       initialized = true;
@@ -620,8 +640,27 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
         (v) => edit("kind", v),
       ),
     );
-    for (const key of Object.keys(g3Defaults[d.kind]))
-      form.append(field(key, g3FieldName(key, d.kind), d[key], null, (v) => edit(key, v), "input"));
+    const visible = el("input", { type:"checkbox", dataset:{g3Field:"visible"} });
+    visible.checked = objectDisplay[currentSlot].visible;
+    visible.addEventListener("change", () => {
+      objectDisplay[currentSlot].visible = visible.checked;
+      if (!objectDisplay[traceSlot].visible) traceSlot = entries.find(e=>objectDisplay[e.slot].visible)?.slot ?? currentSlot;
+      if (!pairs().includes(pair)) pair=pairs()[0] || "";
+      refresh(); details(); changed();
+    });
+    form.append(el("label",{className:"g3-field"},[el("span",{text:t("graph.visible")}),visible]));
+    form.append(field("color", t("graph.color"), objectDisplay[currentSlot].color,
+      [0,1,2].map(n=>[n,localizeDigits(String(n+1))]), v=>{objectDisplay[currentSlot].color = Number(v);refresh();details();}));
+    for (const key of Object.keys(g3Defaults[d.kind])) {
+      const isProfile = key === "profileAxis";
+      let label = g3FieldName(key,d.kind);
+      if (d.kind === "revolveY" && d.profileAxis === "yOfX") {
+        if (key === "expression") label = "Y(X)";
+        if (key === "range") label = "Xₘᵢₙ, Xₘₐₓ";
+      }
+      form.append(field(key, label, d[key], isProfile ? [["xOfY","X(Y)"],["yOfX","Y(X)"]] : null,
+        v=>{edit(key,v);if(isProfile) refresh();},isProfile ? "change" : "input"));
+    }
     const draw = el("button", {
       type: "submit",
       text: g3Caption("draw"),
@@ -639,7 +678,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
     const n = g3Number(value);
     if (
       (name === "extent" && (n <= 0 || n > 1e6)) ||
-      (name === "mesh" && (!Number.isInteger(n) || n < 4 || n > 48))
+      (name === "mesh" && (!Number.isInteger(n) || n < 2 || n > 50))
     )
       throw Error(t("sci.invalid"));
     if (name === "extent") extent = n;
@@ -651,6 +690,23 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
     return [
       field("extent", g3Caption("extent"), extent, null, (v) => adjustView("extent", v)),
       field("mesh", g3Caption("mesh"), resolution, null, (v) => adjustView("mesh", v)),
+      ...["x","y","z"].map(key => field(key+"Range", key+"ₘᵢₙ; "+key+"ₘₐₓ",
+        (sceneOptions[key+"Range"] || [-extent,extent]).join("; "),null,v=>{
+          const range = v.trim().split(/\s*;\s*|\s+/).map(g3Number);
+          if (range.length !== 2 || range[1] <= range[0]) throw Error(t("sci.invalid"));
+          sceneOptions[key+"Range"]=range; commit();
+        })),
+      ...["u","v"].map(key=>field(key+"Resolution",g3Caption("mesh")+" "+key,sceneOptions[key+"Resolution"] ?? resolution,null,v=>{
+        const n=g3Number(v);
+        if (!Number.isInteger(n)||n<2||n>50) throw Error(t("sci.invalid"));
+        sceneOptions[key+"Resolution"]=n;commit();
+      })),
+      ...[["theta","θ","yaw"],["phi","φ","pitch"]].map(([key,label,axis]) =>
+        field(key,label+" (°)", Number((camera[axis]*180/Math.PI).toFixed(3)),null,v=>{
+          const n=g3Number(v)*Math.PI/180;
+          if(axis==="pitch" && Math.abs(n)>Math.PI/2) throw Error(t("sci.invalid"));
+          turn(axis==="yaw" ? n-camera.yaw : 0,axis==="pitch" ? n-camera.pitch : 0);
+        })) ,
     ];
   }
   function traceFields() {
@@ -661,7 +717,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
         "traceObject",
         g3Caption("object"),
         traceSlot,
-        entries.map((e) => [e.slot, objectName(e.slot)]),
+        entries.filter(e=>objectDisplay[e.slot].visible).map((e) => [e.slot, objectName(e.slot)]),
         (v) => {
           traceSlot = Number(v);
           resetTrace();
@@ -674,7 +730,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
         details();
       }),
     ];
-    if (!(obj.kind === "line" || obj.kind === "linePoints" || (obj.kind === "parametric" && !obj.tRange)))
+    if (!["line","linePoints","lineSymmetric","point3d","vector3d"].includes(obj.kind) && !(obj.kind === "parametric" && !obj.tRange))
       list.push(
         field("t", obj.kind === "explicit" ? "Y" : "t", tParam, null, (v) => {
           tParam = g3Number(v);
@@ -688,7 +744,10 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
     const view = [-extent, extent],
       turn = [0, 2 * Math.PI];
     if (!obj) return [view, view];
-    if (obj.kind === "sphere") return [turn, [-Math.PI / 2, Math.PI / 2]];
+    if (obj.kind === "explicit") return [sceneOptions.xRange || view,sceneOptions.yRange || view];
+    if (obj.kind === "point3d") return [[0,0],[0,0]];
+    if (obj.kind === "vector3d") return [[0,1],[0,0]];
+    if (obj.kind === "sphere" || obj.kind === "sphereExpanded") return [turn, [-Math.PI / 2, Math.PI / 2]];
     if (obj.kind === "cone") return [turn, [0, obj.height]];
     if (obj.kind === "cylinder") return [turn, [-obj.height / 2, obj.height / 2]];
     if (obj.kind === "parametric") return [obj.sRange, obj.tRange || [0, 0]];
@@ -708,7 +767,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
         presets.append(button(name, g3Caption(name), () => preset(name), camera.preset === name));
       presets.append(button("reset", g3Caption("reset"), () => preset("reset")));
       const switches = el("div", { className: "g3-button-row" });
-      for (const key of ["axis", "box", "grid", "transparent", "trace"])
+      for (const key of ["axis", "labels", "box", "grid", "transparent", "trace"])
         switches.append(button(key, g3Caption(key), () => toggle(key), flags[key]));
       const range = el("details", { className: "g3-window" }, [
         el("summary", { text: g3Caption("window") }),
@@ -890,6 +949,8 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
           },
         );
         b.dataset.g3Slot = entry.slot;
+        b.dataset.g3Color = objectDisplay[entry.slot].color;
+        if (!objectDisplay[entry.slot].visible) b.append(" · "+t("palette.stateOff"));
         legend.append(b);
       }
       if (entries.length < 3)
@@ -950,7 +1011,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
                 chooseTab("graph");
               },
             })),
-          ...["axis", "box", "grid", "transparent"].map((k) => ({
+          ...["axis", "labels", "box", "grid", "transparent"].map((k) => ({
             label: g3Caption(k) + (flags[k] ? " ✓" : ""),
             run: () => toggle(k),
           })),
@@ -1116,6 +1177,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
         pair,
         extent: String(extent),
         resolution: String(resolution),
+        objectDisplay: JSON.stringify(objectDisplay), sceneOptions: JSON.stringify(sceneOptions),
         sliceValue: String(sliceValue),
         axis,
         camera: JSON.stringify(camera),
@@ -1140,7 +1202,16 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
       currentSlot = Math.trunc(safe(f.currentSlot, 0, 2, 0));
       traceSlot = Math.trunc(safe(f.traceSlot, 0, 2, 0));
       extent = safe(f.extent, 1e-8, 1e6, 5);
-      resolution = Math.trunc(safe(f.resolution, 4, 48, 24));
+      resolution = Math.trunc(safe(f.resolution, 2, 50, 24));
+      try {
+        const saved = JSON.parse(f.sceneOptions || "{}");
+        for (const k of ["xRange","yRange","zRange"])
+          if (Array.isArray(saved[k]) && saved[k].length === 2 && saved[k].every(Number.isFinite) && saved[k][0] < saved[k][1]) sceneOptions[k] = saved[k];
+        for (const k of ["uResolution","vResolution"]) if (Number.isInteger(saved[k]) && saved[k] >= 2 && saved[k] <= 50) sceneOptions[k] = saved[k];
+        const display = JSON.parse(f.objectDisplay || "null");
+        if (Array.isArray(display) && display.length === drafts.length) objectDisplay = display.map((d, i) => ({
+          visible: d?.visible !== false, color: Number.isInteger(d?.color) && d.color >= 0 && d.color < 3 ? d.color : i }));
+      } catch { /* Existing sessions use defaults. */ }
       axis = ["x", "y", "z"].includes(f.axis) ? f.axis : "z";
       sliceValue = safe(f.sliceValue, -1e12, 1e12, 0);
       pair = f.pair || "";
@@ -1165,6 +1236,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
           const drawn = JSON.parse(f["drawn" + i]);
           if (!Object.hasOwn(g3Defaults, drawn.kind)) return d;
           const keys = Object.keys(g3Defaults[drawn.kind]);
+          if (drawn.kind === "revolveY" && drawn.profileAxis === undefined) drawn.profileAxis = "xOfY";
           if (!keys.every((k) => typeof drawn[k] === "string" && drawn[k].length <= 320)) return d;
           return { kind: drawn.kind, ...Object.fromEntries(keys.map((k) => [k, drawn[k]])) };
         } catch {

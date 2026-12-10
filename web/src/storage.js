@@ -8,6 +8,7 @@
  */
 
 import { engineCall, historySnapshot } from "./engine.js";
+import { platformCapabilities } from "./platform-capabilities.js";
 import { t } from "./i18n.js";
 import {
   CURRENT_SCHEMA_VERSION,
@@ -200,6 +201,32 @@ function idbTxDone(tx) {
   });
 }
 
+// Preserve any namespaced Mini documents alongside shared history. Copy
+// their original IDB values in the same transaction as the source read.
+export async function readLegacyMiniDocs(preserve = false) {
+  const db = await openIdb();
+  const tx = db.transaction(preserve ? [DOCS_STORE, BACKUPS_STORE] : [DOCS_STORE],
+    preserve ? "readwrite" : "readonly");
+  const done = idbTxDone(tx);
+  try {
+    const docs = tx.objectStore(DOCS_STORE);
+    const keys = (await idbReq(docs.getAllKeys())).filter(key =>
+      typeof key === "string" && /^pcalc:(?:mini(?:-|$)|instrument:mini(?:-|:|$))/.test(key)).sort();
+    const entries = Object.fromEntries(await Promise.all(keys.map(async key => [key, await idbReq(docs.get(key))])));
+    if (keys.length && preserve) {
+      const backups = tx.objectStore(BACKUPS_STORE);
+      const key = "preserved-mini:docs";
+      if (await idbReq(backups.getKey(key)) === undefined) backups.add({ key, entries });
+    }
+    return Object.fromEntries(Object.entries(entries).map(([key, value]) => {
+      try { return [key, typeof value === "string" ? value : JSON.stringify(value)]; }
+      catch { return [key, null]; }
+    }));
+  } finally {
+    await done;
+  }
+}
+
 async function idbDocsGet(name) {
   try {
     const db = await openIdb();
@@ -284,7 +311,8 @@ export async function listCorruptBackups() {
   try {
     const db = await openIdb();
     const tx = db.transaction(BACKUPS_STORE, "readonly");
-    return await idbReq(tx.objectStore(BACKUPS_STORE).getAll());
+    const records = await idbReq(tx.objectStore(BACKUPS_STORE).getAll());
+    return records.filter(record => record.key !== "preserved-mini:docs");
   } catch {
     return [];
   }
@@ -469,7 +497,7 @@ export function saveSettings(edits, { replace = false } = {}) {
   const write = async () => {
     const saved = await commitSettings(fields, { replace }).catch(() => null);
     bySettingsSaveResult(Boolean(saved));
-    if (saved) {
+    if (saved && getStorageTauriInvoke() && platformCapabilities().miniWindows === "available") {
       try {
         window.localStorage.setItem("pcalc:mini-default", saved.miniDefaultMode === "scientific" ? "scientific" : "standard");
       } catch { /* Already durable. */ }

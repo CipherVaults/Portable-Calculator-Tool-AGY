@@ -437,6 +437,10 @@ export function initProgrammerTool({
   carryBtn?.addEventListener("click", () => pressKey("toggle_carry"));
 
   // Bind keypad & bitwise operator buttons BEFORE promoting bit panel to Right Dock
+  const xorKey = document.querySelector('#tool-programmer [data-prog-key="xor"]');
+  xorKey?.after(el("button", {
+    type: "button", className: xorKey.className, text: "XNOR", dataset: { progKey: "xnor" },
+  }));
   document.querySelectorAll("#tool-programmer [data-prog-key]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const k = btn.dataset.progKey;

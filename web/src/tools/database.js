@@ -61,6 +61,7 @@ function dbSelector(label, choices, value, update) {
 export function createDatabaseApp({
   storeVariable,
   storeCell,
+  writeTable,
   insertValue,
   changeTab,
 }) {
@@ -81,6 +82,7 @@ export function createDatabaseApp({
   let variable = "A",
     cell = "A1",
     notice = "",
+    confirmAction = "",
     ready = false,
     loading = null,
     error = "";
@@ -179,6 +181,28 @@ export function createDatabaseApp({
     return loading;
   }
 
+  async function writePeriodicTable() {
+    if (elements.length !== 118) return;
+    const rows = elements.map(r => [r.number, r.symbol, r.configuration, numberValue(r)]);
+    confirmAction = "";
+    try {
+      notice = t(await writeTable("A1", rows) ? "pct.saved" : "db.unavailable");
+    } catch (err) { notice = err.message; }
+    repaint();
+  }
+
+  function resetOverrides() {
+    confirmAction = "";
+    try {
+      for (const id of overrides.keys()) {
+        window.localStorage.removeItem(dbKeyPrefix + "value:" + id);
+        overrides.delete(id);
+      }
+      notice = t("pct.saved");
+    } catch { notice = t("db.unavailable"); }
+    repaint();
+  }
+
   function results() {
     const library =
       view === "elements"
@@ -224,6 +248,7 @@ export function createDatabaseApp({
     if (!r) return;
     selected = r.key;
     detail = details;
+    confirmAction = "";
     notice = "";
     repaint();
   }
@@ -298,6 +323,19 @@ export function createDatabaseApp({
           },
         ),
       );
+    if (view === "constants")
+      row.append(el("small", { text: "NIST-CODATA-2022 · BIPM-SI-9th-v4.01-2026" }));
+    if (view === "elements" && elements.length === 118)
+      row.append(dbButton(t("geo.exportSheet"), () => { confirmAction = "sheet"; repaint(); },
+        { "data-db-export-table": "" }));
+    if (overrides.size)
+      row.append(dbButton(t("db.resetAll"), () => { confirmAction = "reset"; repaint(); }));
+    if (confirmAction) {
+      const sheet = confirmAction === "sheet";
+      row.append(el("strong", { text: t(sheet ? "db.replaceRange" : "db.resetAll") }),
+        dbButton(t("geo.apply"), sheet ? writePeriodicTable : resetOverrides, { "data-db-confirm": "" }),
+        dbButton(t("geo.close"), () => { confirmAction = ""; repaint(); }));
+    }
     return row;
   }
 
@@ -451,6 +489,9 @@ export function createDatabaseApp({
       }),
       el("p", { text: dbCaption(r.category) }),
     );
+    if (r.number && /^\[\d+\]$/.test(r.reference))
+      panel.append(el("small", { text: t("db.massNumber") + " · " + r.reference }));
+    if (!r.number) panel.append(el("small", { text: "NIST-CODATA-2022 · BIPM-SI-9th-v4.01-2026" }));
     if (r.configuration)
       panel.append(el("p", { text: r.configuration, attrs: { dir: "ltr" } }));
     if (r.low && r.low !== "-")
@@ -667,6 +708,7 @@ export function createDatabaseApp({
     render(host, tab) {
       if (view !== tab) {
         view = tab;
+        confirmAction = "";
         query = "";
         group = "";
         detail = false;

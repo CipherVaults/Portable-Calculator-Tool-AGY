@@ -10,6 +10,7 @@
 
 import { byId, el } from "./dom.js";
 import { t } from "./i18n.js";
+import { platformCapabilities } from "./platform-capabilities.js";
 
 const WIDTH_STEPS = ["md", "lg", "sm"];
 const LS_DOCK_SIZE_KEY = "pcalc:v1:dockSize";
@@ -81,7 +82,7 @@ export function initHistoryDock({
     if (isMiniMode) {
       return window.innerWidth < 540;
     }
-    return window.innerWidth < 960;
+    return platformCapabilities().layoutClass === "phone" || window.innerWidth < 960;
   }
 
   function hasContextPanel(tool) {
@@ -89,6 +90,7 @@ export function initHistoryDock({
   }
 
   function computeEffectiveOpen() {
+    if (!isMiniMode && userOverride === null && platformCapabilities().layoutClass === "phone") return false;
     const settings = typeof getSettings === "function" ? getSettings() : {};
     const tool = typeof getActiveTool === "function" ? getActiveTool() : "standard";
     const mode = settings?.historyDock || "auto";
