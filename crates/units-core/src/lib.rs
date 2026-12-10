@@ -8,11 +8,14 @@
 //! - Zero floating-point (`f32`/`f64`) instructions — 100% deterministic native & WASM parity
 #![forbid(unsafe_code)]
 
-use calc_num::{Dec, NumError};
+mod exact;
+
+use calc_num::{assurance::Assurance, Dec, NumError};
 use serde::{Deserialize, Serialize};
 
 /// Decoupled engine crate version reported by `meta.versions`.
 pub const ENGINE_VERSION: &str = "1.0.0";
+pub const UNITS_CATALOG_EDITION: &str = "BIPM-SI-9th-v4.01-2026";
 
 /// Structured trace row kind matching the 10-point UI Fidelity Contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,6 +92,8 @@ pub struct CategoryMeta {
 #[serde(rename_all = "camelCase")]
 pub struct UnitsCatalog {
     pub engine_version: &'static str,
+    pub catalog_edition: &'static str,
+    pub temperature_differences: CategoryMeta,
     pub categories: Vec<CategoryMeta>,
 }
 
@@ -107,6 +112,13 @@ pub struct UnitComparison {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConvertResult {
+    pub catalog_edition: &'static str,
+    /// Equality of the returned decimal and the mathematical conversion of the supplied input.
+    /// None when the exact comparison exceeds the verifier's integer envelope.
+    pub exact_conversion: Option<bool>,
+    pub affine_kind: &'static str,
+    #[serde(flatten)]
+    pub assurance: Assurance,
     pub category: &'static str,
     pub from: &'static str,
     pub to: &'static str,
@@ -319,7 +331,7 @@ const MASS_UNITS: &[UnitDef] = &[
 const TEMPERATURE_UNITS: &[UnitDef] = &[
     UnitDef {
         id: "C",
-        aliases: &["°C", "degC", "c"],
+        aliases: &["°C", "degC", "c", "degC_absolute"],
         name: "Celsius",
         symbol: "°C",
         note: Some("Exact affine: K = °C + 273.15"),
@@ -335,7 +347,7 @@ const TEMPERATURE_UNITS: &[UnitDef] = &[
     },
     UnitDef {
         id: "K",
-        aliases: &["k"],
+        aliases: &["k", "K_absolute"],
         name: "Kelvin",
         symbol: "K",
         note: Some("SI thermodynamic base unit"),
@@ -352,6 +364,54 @@ const TEMPERATURE_UNITS: &[UnitDef] = &[
 ];
 
 // 4. Area (NIST SP 811 international definitions, base = square meter)
+const TEMPERATURE_DIFFERENCES: CategoryDef = CategoryDef {
+    id: "temperature_difference",
+    name: "Temperature difference",
+    base_unit_id: "K_difference",
+    base_symbol: "K",
+    default_from: "degC_difference",
+    default_to: "K_difference",
+    affine: false,
+    units: &[
+        lin(
+            "degC_difference",
+            &["deltaC"],
+            "Celsius difference",
+            "Δ°C",
+            "1",
+            "1",
+            None,
+        ),
+        lin(
+            "K_difference",
+            &["deltaK"],
+            "Kelvin difference",
+            "ΔK",
+            "1",
+            "1",
+            None,
+        ),
+        lin(
+            "degF_difference",
+            &["deltaF"],
+            "Fahrenheit difference",
+            "Δ°F",
+            "5",
+            "9",
+            None,
+        ),
+        lin(
+            "degR_difference",
+            &["deltaR"],
+            "Rankine difference",
+            "Δ°R",
+            "5",
+            "9",
+            None,
+        ),
+    ],
+};
+
 const AREA_UNITS: &[UnitDef] = &[
     lin(
         "m2",
@@ -1125,26 +1185,29 @@ const CATEGORIES: &[CategoryDef] = &[
 pub fn catalog() -> UnitsCatalog {
     UnitsCatalog {
         engine_version: ENGINE_VERSION,
-        categories: CATEGORIES
+        catalog_edition: UNITS_CATALOG_EDITION,
+        temperature_differences: category_meta(&TEMPERATURE_DIFFERENCES),
+        categories: CATEGORIES.iter().map(category_meta).collect(),
+    }
+}
+
+fn category_meta(c: &CategoryDef) -> CategoryMeta {
+    CategoryMeta {
+        id: c.id,
+        name: c.name,
+        base_unit_id: c.base_unit_id,
+        base_symbol: c.base_symbol,
+        default_from: c.default_from,
+        default_to: c.default_to,
+        affine: c.affine,
+        units: c
+            .units
             .iter()
-            .map(|c| CategoryMeta {
-                id: c.id,
-                name: c.name,
-                base_unit_id: c.base_unit_id,
-                base_symbol: c.base_symbol,
-                default_from: c.default_from,
-                default_to: c.default_to,
-                affine: c.affine,
-                units: c
-                    .units
-                    .iter()
-                    .map(|u| UnitMeta {
-                        id: u.id,
-                        name: u.name,
-                        symbol: u.symbol,
-                        note: u.note,
-                    })
-                    .collect(),
+            .map(|u| UnitMeta {
+                id: u.id,
+                name: u.name,
+                symbol: u.symbol,
+                note: u.note,
             })
             .collect(),
     }
@@ -1154,6 +1217,7 @@ fn find_category(id: &str) -> Option<&'static CategoryDef> {
     let trimmed = id.trim();
     CATEGORIES
         .iter()
+        .chain([&TEMPERATURE_DIFFERENCES])
         .find(|c| c.id.eq_ignore_ascii_case(trimmed))
 }
 
@@ -1483,7 +1547,7 @@ fn convert_temp(x: Dec, from: TempScale, to: TempScale) -> Result<(Dec, String),
 
 /// Apply a worksheet conversion using units from the same catalog category.
 pub fn convert_symbols(value: Dec, from: &str, to: &str) -> Result<Dec, UnitError> {
-    for cat in CATEGORIES {
+    for cat in CATEGORIES.iter().chain([&TEMPERATURE_DIFFERENCES]) {
         if let (Some(a), Some(b)) = (find_unit(cat, from), find_unit(cat, to)) {
             return convert_pair_value(value, a, b);
         }
@@ -1520,6 +1584,11 @@ pub fn convert(
             format!("Unknown unit category \"{category_id}\"."),
         )
     })?;
+    let cat = if cat.id == "temperature" && find_unit(&TEMPERATURE_DIFFERENCES, from_id).is_some() {
+        &TEMPERATURE_DIFFERENCES
+    } else {
+        cat
+    };
     let from_unit = find_unit(cat, from_id).ok_or_else(|| {
         UnitError::new(
             "unknown_unit",
@@ -1752,7 +1821,36 @@ pub fn convert(
         None => (String::new(), String::new()),
     };
 
+    let affine_kind = match cat.id {
+        "temperature" => "absolute_temperature",
+        "temperature_difference" => "temperature_difference",
+        _ => "linear",
+    };
+    let value = result.to_canonical_string();
+    let exact_conversion = exact::verify(trimmed, &value, from_unit, to_unit);
+    let mut assurance = Assurance::decimal(
+        if cat.affine {
+            "affine_conversion"
+        } else {
+            "scale_conversion"
+        },
+        "Compatible units of the same quantity kind.",
+    );
+    assurance.exactness = match exact_conversion {
+        Some(true) => "exact",
+        Some(false) => "approximate",
+        None => "unknown",
+    };
+    if cat.affine && base_val_opt.is_some_and(|k| k.is_negative()) {
+        assurance
+            .warnings
+            .push("Converted temperature is below absolute zero.");
+    }
     Ok(ConvertResult {
+        catalog_edition: UNITS_CATALOG_EDITION,
+        affine_kind,
+        exact_conversion,
+        assurance,
         category: cat.id,
         from: from_unit.id,
         to: to_unit.id,
@@ -1762,7 +1860,7 @@ pub fn convert(
         to_symbol: to_unit.symbol,
         input: input.to_canonical_string(),
         input_display: input.to_display_string(),
-        value: result.to_canonical_string(),
+        value,
         display: result.to_display_string(),
         base_unit_id: cat.base_unit_id,
         base_symbol: cat.base_symbol,

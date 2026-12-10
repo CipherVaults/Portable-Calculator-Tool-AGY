@@ -835,6 +835,28 @@ impl Dec {
         from_radians_work(rad, unit)
     }
 
+    /// Compute twice the angle of a nonnegative (x,y) pair, with a single
+    /// Decimal34 rounding after the ratio, arctangent and unit conversion.
+    pub fn doubled_first_quadrant_angle(
+        y: Self,
+        x: Self,
+        unit: AngleUnit,
+    ) -> Result<Self, NumError> {
+        if x.is_negative() || y.is_negative() || (x.is_zero() && y.is_zero()) {
+            return Err(NumError::Domain(
+                "Expected nonnegative components of a nonzero direction.".to_owned(),
+            ));
+        }
+        let radians = if x.is_zero() {
+            WorkDec::PI
+        } else if x == y {
+            WorkDec::HALF_PI
+        } else {
+            work_atan(WorkDec::from_dec(y).div(WorkDec::from_dec(x))?)?.mul_u32(2)?
+        };
+        from_radians_work(radians, unit)
+    }
+
     /// Inverse tangent `atan(self)` in the requested [`AngleUnit`].
     pub fn atan(self, unit: AngleUnit) -> Result<Self, NumError> {
         if self.is_zero() {

@@ -14,6 +14,7 @@ use calc_num::{AngleUnit, Dec, NumError};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+use crate::assurance::Assurance;
 use crate::fraction::Fraction;
 use crate::memory::MemoryBank;
 use crate::{CalcError, CalcSpan, StepKind, TraceStep};
@@ -745,7 +746,7 @@ impl<'a> Parser<'a> {
                 self.check_depth(depth + 1, tok.span)?;
                 self.pos += 1; // consume '('
 
-                // Parse 1 or 2 arguments
+                // The largest catalog signature has three operands.
                 let mut args = Vec::new();
                 if let Some(next) = self.peek() {
                     if next.kind == TokenKind::RParen {
@@ -762,11 +763,11 @@ impl<'a> Parser<'a> {
                 while let Some(next) = self.peek() {
                     if next.kind == TokenKind::Comma {
                         self.pos += 1;
-                        if args.len() >= 2 {
+                        if args.len() >= 3 {
                             return Err(CalcError::new(
                                 "syntax_error",
                                 Some("expression".to_string()),
-                                format!("Function '{name}' accepts at most 2 arguments."),
+                                format!("Function '{name}' accepts at most 3 arguments."),
                                 Some(next.span),
                             ));
                         }
@@ -1088,13 +1089,13 @@ impl<'a> Parser<'a> {
                 );
                 Ok(out)
             }
-            ("floor", 1) => {
+            ("floor" | "intg", 1) => {
                 let x = args[0].dec;
                 let r = x.floor().map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
                     format!(
-                        "floor({}) = {}",
+                        "{name}({}) = {}",
                         x.to_canonical_string(),
                         r.to_canonical_string()
                     ),
@@ -1127,18 +1128,81 @@ impl<'a> Parser<'a> {
                 );
                 Ok(EvalVal::approx(r))
             }
-            ("trunc", 1) => {
+            ("trunc" | "int", 1) => {
                 let x = args[0].dec;
                 let r = x.trunc();
                 self.push_step(
                     StepKind::Step,
                     format!(
-                        "trunc({}) = {}",
+                        "{name}({}) = {}",
                         x.to_canonical_string(),
                         r.to_canonical_string()
                     ),
                 );
                 Ok(EvalVal::approx(r))
+            }
+            ("frac", 1) => {
+                let x = args[0].dec;
+                Ok(EvalVal::approx(x.sub(x.trunc()).map_err(map_err)?))
+            }
+            ("rep" | "conjg", 1) => Ok(args[0].clone()),
+            ("imp", 1) => Ok(EvalVal::with_exact(Dec::ZERO, Some(ExactVal::constant(0)))),
+            ("rnd", 1) => Ok(EvalVal::approx(
+                args[0].dec.round_significant(10).map_err(map_err)?,
+            )),
+            ("rndfix", 2) => {
+                let places = args[1]
+                    .dec
+                    .to_u64_exact()
+                    .filter(|&n| n <= 9)
+                    .ok_or_else(|| {
+                        map_err(NumError::Domain(
+                            "RndFix accepts 0 to 9 decimal places.".into(),
+                        ))
+                    })?;
+                Ok(EvalVal::approx(
+                    args[0].dec.round_places(places as u32).map_err(map_err)?,
+                ))
+            }
+            ("mod_exp" | "modexp", 3) => {
+                // Use the typed integer before its decimal display projection.
+                let integer = |arg: &EvalVal| {
+                    let fraction = match &arg.exact {
+                        Some(symbolic) => symbolic.rational(),
+                        None if arg.dec.is_integer() => {
+                            Fraction::literal(&arg.dec.to_canonical_string())
+                        }
+                        None => None,
+                    };
+                    fraction
+                        .filter(|f| f.den == 1)
+                        .map(|f| f.num)
+                        .ok_or_else(|| {
+                            map_err(NumError::Domain(
+                                "Modular powers require exact signed 128-bit integers.".into(),
+                            ))
+                        })
+                };
+                let base = integer(&args[0])?;
+                let exponent = integer(&args[1])?;
+                let modulus = integer(&args[2])?;
+                if exponent < 0 || modulus <= 0 {
+                    return Err(map_err(NumError::Domain(
+                        "The exponent must be nonnegative and the modulus positive.".into(),
+                    )));
+                }
+                let residue = calc_num::pow_mod_u128(
+                    base.rem_euclid(modulus) as u128,
+                    exponent as u128,
+                    modulus as u128,
+                )
+                .map_err(map_err)?;
+                Ok(EvalVal::with_exact(
+                    Dec::from_parts(false, residue, 0).map_err(map_err)?,
+                    args.iter()
+                        .all(|arg| arg.exact.is_some())
+                        .then(|| ExactVal::constant(residue as i128)),
+                ))
             }
             ("fact" | "factorial", 1) => {
                 let x = &args[0];
@@ -1199,7 +1263,7 @@ impl<'a> Parser<'a> {
             }
             ("mod", 2) => {
                 let (x, y) = (args[0].dec, args[1].dec);
-                let r = x.rem(y).map_err(map_err)?;
+                let r = x.rem_euclid(y).map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
                     format!(
@@ -1354,6 +1418,8 @@ pub struct SciEvalResult {
     pub display: String,
     /// Structured trace rows for the live formula console.
     pub steps: Vec<TraceStep>,
+    #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub method_metadata: Option<Assurance>,
 }
 
 /// Evaluate a scientific expression string under `angle_unit` with optional previous `ans`.
@@ -1430,6 +1496,20 @@ pub(crate) fn scientific_eval_bound(
         text: format!("= {canon}"),
     });
 
+    let catalog_call = tokens.windows(2).any(|pair| {
+        matches!(&pair[0].kind, TokenKind::Ident(name) if matches!(name.as_str(),
+            "int" | "intg" | "frac" | "rnd" | "rndfix" | "mod" | "modexp" | "mod_exp" | "rep" | "imp" | "conjg"))
+            && pair[1].kind == TokenKind::LParen
+    });
+    let method_metadata = catalog_call.then(|| {
+        if val.exact.is_some() {
+            let mut metadata = Assurance::exact("typed_catalog_expression", "Real-valued expression with defined catalog operands.");
+            metadata.limitations.push("The exact field gives the symbolic value. The value field is its decimal projection.");
+            metadata
+        } else {
+            Assurance::decimal("decimal_catalog_expression", "Real-valued expression with defined catalog operands.")
+        }
+    });
     Ok(SciEvalResult {
         exact: val.exact.map(ExactVal::render),
         expression: trimmed.to_string(),
@@ -1437,6 +1517,7 @@ pub(crate) fn scientific_eval_bound(
         value: canon,
         display,
         steps: parser.steps,
+        method_metadata,
     })
 }
 
@@ -1782,4 +1863,61 @@ pub fn scientific_press(mut state: SciState, key: &SciKey) -> Result<SciState, C
         state.exact = None;
     }
     Ok(state)
+}
+
+#[cfg(test)]
+mod catalog_tests {
+    use super::*;
+    #[test]
+    fn scalar_catalog_examples_and_rounding_ties() {
+        for (expression, value) in [
+            ("Int(-3.5)", "-3"),
+            ("int(3.5)", "3"),
+            ("Intg(-3.5)", "-4"),
+            ("intg(3.5)", "3"),
+            ("Frac(-3.5)", "-0.5"),
+            ("frac(3.5)", "0.5"),
+            ("RnD(1/3)", "0.3333333333"),
+            ("RndFix(1.23456,3)", "1.235"),
+            ("rndfix(-2.5,0)", "-2"),
+            ("rndfix(-3.5,0)", "-4"),
+            ("MOD(17,3)", "2"),
+            ("mod(-17,3)", "1"),
+            ("MOD_Exp(2,100,97)", "16"),
+            ("modexp(-2,3,5)", "2"),
+            ("modexp(0,0,1)", "0"),
+            ("Rep(-4)", "-4"),
+            ("ImP(-4)", "0"),
+            ("Conjg(-4)", "-4"),
+        ] {
+            let out = scientific_eval(expression, AngleUnit::Rad, None).unwrap();
+            assert_eq!(out.value, value, "{expression}");
+        }
+        let out = scientific_eval("modexp(12345678901234567890123456789123456789,321,9876543210123456789987654321012345679)", AngleUnit::Rad, None).unwrap();
+        assert_eq!(
+            out.exact.as_deref(),
+            Some("6519738306331673478902365883485314680")
+        );
+    }
+
+    #[test]
+    fn catalog_arity_and_domains() {
+        for expr in [
+            "mod(1,0)",
+            "modexp(1,-1,3)",
+            "modexp(0,0,0)",
+            "modexp(2,3.5,3)",
+            "modexp(2,2)",
+            "modexp(2,2,3,4)",
+            "intg(1,2)",
+            "rndfix(2,10)",
+            "rndfix(2,-1)",
+            "rndfix(2,0.5)",
+        ] {
+            assert!(
+                scientific_eval(expr, AngleUnit::Rad, None).is_err(),
+                "{expr}"
+            );
+        }
+    }
 }

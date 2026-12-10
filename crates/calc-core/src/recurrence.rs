@@ -1,6 +1,7 @@
 //! Simultaneous bounded recurrence tables with topological same-generation DAG evaluation.
 #![forbid(unsafe_code)]
 
+use crate::assurance::Assurance;
 use crate::formula::{self, invalid, Context, Expr, Result};
 use calc_num::{AngleUnit, Dec};
 use serde::{Deserialize, Serialize};
@@ -42,6 +43,8 @@ pub struct Output {
     rows: Vec<Row>,
     completed: usize,
     work: usize,
+    #[serde(flatten)]
+    pub assurance: Assurance,
 }
 
 fn offset(args: &[Expr]) -> Result<i32> {
@@ -144,16 +147,13 @@ pub fn table(req: Request) -> Result<Output> {
     if req.rules.is_empty()
         || req.rules.len() > 3
         || req.count == 0
-        || req.count > 200
+        || req.count > 999
         || req.step == 0
     {
         return Err(invalid("Invalid table size, stride or rule count."));
     }
-    let last = req
-        .step
-        .checked_mul(i32::from(req.count - 1))
-        .and_then(|d| req.start.checked_add(d))
-        .ok_or_else(|| invalid("Sequence index overflow."))?;
+    let last = i32::try_from(i64::from(req.start) + i64::from(req.step) * i64::from(req.count - 1))
+        .map_err(|_| invalid("Sequence index overflow."))?;
     let first_requested = last.min(req.start);
     let last_requested = last.max(req.start);
     if first_requested < req.initial_index {
@@ -231,12 +231,21 @@ pub fn table(req: Request) -> Result<Output> {
     // Manual p. 114: pure-explicit rule sets accumulate sums starting at table Start;
     // recursive or mixed rule sets evaluate and accumulate from initial_index.
     let pure_explicit = req.rules.iter().all(|r| r.order == 0);
-    let eval_origin = if pure_explicit {
-        first_requested
+    let (eval_origin, stride) = if pure_explicit && !req.with_cumulative {
+        (req.start, req.step)
+    } else if pure_explicit {
+        // Prefix sums include every integer term between start and each output index.
+        (req.start, req.step.signum())
     } else {
-        req.initial_index
+        (req.initial_index, 1)
     };
-    let generations = i64::from(last_requested) - i64::from(eval_origin) + 1;
+    let generations = if pure_explicit && !req.with_cumulative {
+        i64::from(req.count)
+    } else if pure_explicit {
+        (i64::from(last) - i64::from(req.start)).abs() + 1
+    } else {
+        i64::from(last_requested) - i64::from(eval_origin) + 1
+    };
     if generations * req.rules.len() as i64 > 100_000 {
         return Err(invalid("Sequence exceeds its transition budget."));
     }
@@ -250,7 +259,7 @@ pub fn table(req: Request) -> Result<Output> {
     let mut sums = previous.clone();
 
     for j in 0..generations {
-        let index = (i64::from(eval_origin) + j) as i32;
+        let index = (i64::from(eval_origin) + j * i64::from(stride)) as i32;
         let mut current_opt = vec![None; req.rules.len()];
         for &idx in &eval_order {
             let r = &req.rules[idx];
@@ -298,13 +307,21 @@ pub fn table(req: Request) -> Result<Output> {
         older = previous;
         previous = current;
     }
-    if req.step < 0 {
+    if !pure_explicit && req.step < 0 {
         rows.reverse();
     }
     Ok(Output {
         completed: rows.len(),
         rows,
         work: generations as usize * req.rules.len(),
+        assurance: Assurance::decimal(
+            if pure_explicit && !req.with_cumulative {
+                "explicit_direct"
+            } else {
+                "ordered_recurrence"
+            },
+            "Integer indices within the bounded table and transition budgets.",
+        ),
     })
 }
 
@@ -314,6 +331,53 @@ mod tests {
 
     fn d(s: &str) -> Dec {
         Dec::parse(s).unwrap()
+    }
+
+    fn explicit_table(start: i32, count: u16, step: i32, sums: bool) -> Result<Output> {
+        table(Request {
+            rules: vec![Rule {
+                id: "a".into(),
+                order: 0,
+                rhs: "n".into(),
+                seeds: vec![],
+            }],
+            initial_index: i32::MIN,
+            start,
+            count,
+            step,
+            with_cumulative: sums,
+            angle_unit: AngleUnit::Rad,
+        })
+    }
+
+    #[test]
+    fn explicit_rows_skip_unrequested_indices_and_respect_both_bounds() {
+        for step in [1_000_000, -1_000_000] {
+            let out = explicit_table(11, 999, step, false).unwrap();
+            assert_eq!(out.work, 999);
+            assert_eq!(out.completed, 999);
+            for (idx, row) in out.rows.iter().enumerate() {
+                assert_eq!(row.n, 11 + step * idx as i32);
+                assert_eq!(row.values["a"], Dec::from_i64(i64::from(row.n)));
+            }
+            assert!(out.assurance.residual.is_none());
+        }
+        assert!(explicit_table(0, 1000, 1, false).is_err());
+        assert!(explicit_table(i32::MAX, 2, 1, false).is_err());
+        assert!(explicit_table(i32::MIN, 2, -1, false).is_err());
+    }
+
+    #[test]
+    fn cumulative_explicit_tables_include_skipped_terms_in_both_directions() {
+        for (step, expected) in [(2, 12), (-2, 6)] {
+            let out = explicit_table(3, 2, step, true).unwrap();
+            assert_eq!(out.work, 3);
+            assert_eq!(out.rows[0].sums.as_ref().unwrap()["a"], d("3"));
+            assert_eq!(
+                out.rows[1].sums.as_ref().unwrap()["a"],
+                Dec::from_i64(expected)
+            );
+        }
     }
 
     #[test]

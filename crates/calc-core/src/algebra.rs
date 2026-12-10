@@ -3,7 +3,9 @@ pub mod expression;
 pub mod inequality;
 mod poly;
 mod quartic;
+pub mod solver;
 
+use crate::assurance::Assurance;
 use crate::fraction::Fraction;
 use calc_num::{AngleUnit, Dec, NumError};
 use serde::{Deserialize, Serialize};
@@ -15,7 +17,7 @@ fn domain(message: &str) -> NumError {
     NumError::Domain(message.to_owned())
 }
 
-#[derive(Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Complex {
     pub re: Dec,
     pub im: Dec,
@@ -31,12 +33,18 @@ impl Complex {
 
     fn mul(self, rhs: Self) -> Result<Self> {
         Ok(Self {
-            re: self.re.mul(rhs.re)?.sub(self.im.mul(rhs.im)?)?,
-            im: self.re.mul(rhs.im)?.add(self.im.mul(rhs.re)?)?,
+            re: Dec::dot_product(&[self.re, self.im.neg()], &[rhs.re, rhs.im])?,
+            im: Dec::dot_product(&[self.re, self.im], &[rhs.im, rhs.re])?,
         })
     }
 
     fn div(self, rhs: Self) -> Result<Self> {
+        if rhs.im.is_zero() {
+            return Ok(Self {
+                re: self.re.div(rhs.re)?,
+                im: self.im.div(rhs.re)?,
+            });
+        }
         // Scale by the larger component before squaring.
         let scale = rhs.re.abs().max(rhs.im.abs());
         let x = rhs.re.div(scale)?;
@@ -50,7 +58,7 @@ impl Complex {
         })
     }
 
-    fn arg(self, unit: AngleUnit) -> Result<Dec> {
+    pub(crate) fn arg(self, unit: AngleUnit) -> Result<Dec> {
         let half_turn = match unit {
             AngleUnit::Rad => Dec::PI,
             AngleUnit::Deg => Dec::from_i64(180),
@@ -88,7 +96,7 @@ impl Complex {
         }
     }
 
-    fn polar(radius: Dec, angle: Dec, unit: AngleUnit) -> Result<Self> {
+    pub(crate) fn polar(radius: Dec, angle: Dec, unit: AngleUnit) -> Result<Self> {
         if radius.is_negative() {
             return Err(domain("Radius must be nonnegative."));
         }
@@ -285,11 +293,15 @@ pub enum Value {
     Number(Dec),
     Matrix(Matrix),
     Vector(Vec<Dec>),
+    Complex([Dec; 2]),
+    ComplexMatrix(Vec<Vec<[Dec; 2]>>),
 }
 
 #[derive(Serialize)]
 pub struct AlgebraResult {
     pub value: Value,
+    #[serde(flatten)]
+    pub assurance: Assurance,
 }
 
 fn square(m: &Matrix) -> Result<usize> {
@@ -426,9 +438,10 @@ fn determinant(m: &Matrix) -> Result<Dec> {
     Ok(if neg { det.neg() } else { det })
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum MatrixAction {
+    #[default]
     Add,
     Sub,
     Mul,
@@ -436,120 +449,181 @@ pub enum MatrixAction {
     Inverse,
     Transpose,
     Rref,
+    Scale,
+    Pow,
+    Abs,
+    Identity,
+    RowSwap,
+    RowScale,
+    RowAdd,
+    Augment,
+    Eigen,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MatrixRequest {
-    action: MatrixAction,
-    a: Matrix,
-    b: Option<Matrix>,
+    pub action: MatrixAction,
+    #[serde(default)]
+    pub a: Matrix,
+    pub b: Option<Matrix>,
+    #[serde(default)]
+    pub scalar: Option<Dec>,
+    #[serde(default)]
+    pub scalar_complex: Option<[Dec; 2]>,
+    #[serde(default)]
+    pub exponent: Option<i32>,
+    #[serde(default)]
+    pub size: Option<usize>,
+    #[serde(default)]
+    pub row_a: Option<usize>,
+    #[serde(default)]
+    pub row_b: Option<usize>,
+    #[serde(default)]
+    pub a_complex: Option<Vec<Vec<[Dec; 2]>>>,
+    #[serde(default)]
+    pub b_complex: Option<Vec<Vec<[Dec; 2]>>>,
 }
 
 mod matrix;
-pub use matrix::{classify_linear, matrix, LinearFamily, MatrixOutput};
+pub use matrix::{classify_linear, linear_with_diagnostics, matrix, LinearFamily, MatrixOutput};
 
-fn norm(values: &[Dec]) -> Result<Dec> {
+pub(crate) fn norm(values: &[Dec]) -> Result<Dec> {
     let scale = values.iter().map(|v| v.abs()).max().unwrap_or(Dec::ZERO);
     if scale.is_zero() {
         return Ok(Dec::ZERO);
     }
-    let sum = values.iter().try_fold(Dec::ZERO, |sum, v| {
-        let x = v.div(scale)?;
-        sum.add(x.mul(x)?)
-    })?;
-    scale.mul(sum.sqrt()?)
+    let scaled = values
+        .iter()
+        .map(|x| match x.div(scale) {
+            // This term is smaller than 1e-9999 relative to the largest component.
+            // Its square cannot affect a 63-digit accumulation that includes one.
+            Err(NumError::Underflow) => Ok(Dec::ZERO),
+            result => result,
+        })
+        .collect::<Result<Vec<_>>>()?;
+    scale.mul(Dec::dot_product(&scaled, &scaled)?.sqrt()?)
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum VectorAction {
+    #[default]
     Dot,
     Cross,
     Norm,
     Unit,
     Angle,
+    Add,
+    Sub,
+    Scale,
 }
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct VectorRequest {
-    action: VectorAction,
-    a: Vec<Dec>,
-    b: Option<Vec<Dec>>,
+    pub action: VectorAction,
+    pub a: Vec<Dec>,
+    pub b: Option<Vec<Dec>>,
     #[serde(default)]
-    angle_unit: AngleUnit,
+    pub angle_unit: AngleUnit,
+    #[serde(default)]
+    pub scalar: Option<Dec>,
+}
+
+fn normalized(a: &[Dec]) -> Result<Vec<Dec>> {
+    let scale = a.iter().map(|x| x.abs()).max().unwrap_or(Dec::ZERO);
+    if scale.is_zero() {
+        return Err(domain("The zero vector has no direction."));
+    }
+    // Normalize the scaled vector, even when its original length exceeds Decimal34 range.
+    let scaled: Vec<_> = a.iter().map(|x| x.div(scale)).collect::<Result<_>>()?;
+    let length = Dec::dot_product(&scaled, &scaled)?.sqrt()?;
+    scaled.into_iter().map(|v| v.div(length)).collect()
 }
 
 pub fn vector(req: VectorRequest) -> Result<AlgebraResult> {
     use VectorAction::*;
-    let a = req.a;
-    if !(2..=3).contains(&a.len()) {
-        return Err(domain("Expected two or three components."));
+    let a = &req.a;
+    if !(1..=16).contains(&a.len()) {
+        return Err(domain("Expected one through sixteen components."));
     }
-    if matches!(req.action, Norm | Unit) {
-        let length = norm(&a)?;
-        let value = match req.action {
-            Unit if length.is_zero() => return Err(domain("The zero vector has no direction.")),
-            Unit => Value::Vector(a.iter().map(|x| x.div(length)).collect::<Result<_>>()?),
-            _ => Value::Number(length),
-        };
-        return Ok(AlgebraResult { value });
+    let result = |value, method| {
+        Ok(AlgebraResult {
+            value,
+            assurance: Assurance::decimal(
+                method,
+                "Real vectors of matching length, one through sixteen components.",
+            ),
+        })
+    };
+    match req.action {
+        Norm => return result(Value::Number(norm(a)?), "scaled_norm"),
+        Unit => return result(Value::Vector(normalized(a)?), "scaled_unit_vector"),
+        Scale => {
+            let scalar = req
+                .scalar
+                .ok_or_else(|| domain("A vector scale factor is required."))?;
+            return result(
+                Value::Vector(a.iter().map(|x| x.mul(scalar)).collect::<Result<_>>()?),
+                "vector_scale",
+            );
+        }
+        _ => {}
     }
     let b = req
         .b
-        .ok_or_else(|| domain("A second vector is required."))?;
-    if b.len() != a.len() {
-        return Err(domain("Vector dimensions must match."));
-    }
-    let value = match req.action {
-        Dot => Value::Number((0..a.len()).try_fold(Dec::ZERO, |sum, k| sum.add(a[k].mul(b[k])?))?),
-        Cross if a.len() == 2 => {
-            Value::Vector(vec![Dec::ZERO, Dec::ZERO, minor2(a[0], a[1], b[0], b[1])?])
-        }
-        Cross => Value::Vector(
-            (0..3)
-                .map(|i| {
-                    let j = (i + 1) % 3;
-                    let k = (i + 2) % 3;
-                    minor2(a[j], a[k], b[j], b[k])
+        .as_ref()
+        .filter(|b| b.len() == a.len())
+        .ok_or_else(|| domain("Supply a second vector of matching length."))?;
+    match req.action {
+        Dot => result(Value::Number(Dec::dot_product(a, b)?), "wide_dot_product"),
+        Add | Sub => {
+            let v = a
+                .iter()
+                .zip(b)
+                .map(|(x, y)| {
+                    if req.action == Add {
+                        x.add(*y)
+                    } else {
+                        x.sub(*y)
+                    }
                 })
-                .collect::<Result<_>>()?,
-        ),
-        Angle => {
-            // Scale by max-component norm before forming atan2(||a x b||, a . b) so tiny angles
-            // (e.g. 1e-20 rad) and extreme scales never collapse to 0 or overflow.
-            let sa = a.iter().map(|v| v.abs()).max().unwrap_or(Dec::ZERO);
-            let sb = b.iter().map(|v| v.abs()).max().unwrap_or(Dec::ZERO);
-            if sa.is_zero() || sb.is_zero() {
-                return Err(domain("The angle with a zero vector is undefined."));
-            }
-            let pa: Vec<Dec> = a.iter().map(|x| x.div(sa)).collect::<Result<_>>()?;
-            let pb: Vec<Dec> = b.iter().map(|x| x.div(sb)).collect::<Result<_>>()?;
-            let (cross_norm, dot) = if pa.len() == 2 {
-                (
-                    minor2(pa[0], pa[1], pb[0], pb[1])?.abs(),
-                    Dec::difference_of_products(pa[0], pb[0], pa[1].neg(), pb[1])?,
-                )
-            } else {
-                let c = [
-                    minor2(pa[1], pa[2], pb[1], pb[2])?,
-                    minor2(pa[2], pa[0], pb[2], pb[0])?,
-                    minor2(pa[0], pa[1], pb[0], pb[1])?,
-                ];
-                let d = (0..3).try_fold(Dec::ZERO, |sum, k| sum.add(pa[k].mul(pb[k])?))?;
-                (norm(&c)?, d)
-            };
-            Value::Number(
-                Complex {
-                    re: dot,
-                    im: cross_norm,
-                }
-                .arg(req.angle_unit)?,
-            )
+                .collect::<Result<_>>()?;
+            result(Value::Vector(v), "component_arithmetic")
         }
-        Norm | Unit => return Err(domain("Unexpected vector action.")),
-    };
-    Ok(AlgebraResult { value })
+        Cross => {
+            let v = match a.len() {
+                2 => vec![Dec::ZERO, Dec::ZERO, minor2(a[0], a[1], b[0], b[1])?],
+                3 => (0..3)
+                    .map(|i| {
+                        let j = (i + 1) % 3;
+                        let k = (i + 2) % 3;
+                        minor2(a[j], a[k], b[j], b[k])
+                    })
+                    .collect::<Result<_>>()?,
+                _ => return Err(domain("Cross product requires two or three components.")),
+            };
+            result(Value::Vector(v), "cross_product")
+        }
+        Angle => {
+            let u = normalized(a)?;
+            let v = normalized(b)?;
+            let diff: Vec<_> = u
+                .iter()
+                .zip(&v)
+                .map(|(x, y)| x.sub(*y))
+                .collect::<Result<_>>()?;
+            let sum: Vec<_> = u
+                .iter()
+                .zip(&v)
+                .map(|(x, y)| x.add(*y))
+                .collect::<Result<_>>()?;
+            let angle =
+                Dec::doubled_first_quadrant_angle(norm(&diff)?, norm(&sum)?, req.angle_unit)?;
+            result(Value::Number(angle), "normalized_half_angle")
+        }
+        _ => Err(domain("Invalid binary vector operation.")),
+    }
 }
 
 fn solve_linear_exact_fraction(matrix: &Matrix, rhs: &[Dec]) -> Option<Result<Vec<Dec>>> {
@@ -859,6 +933,7 @@ mod tests {
             a: vec![d("1"), d("0")],
             b: Some(vec![d("1"), d("1e-20")]),
             angle_unit: AngleUnit::Rad,
+            scalar: None,
         })
         .unwrap();
         let Value::Number(ang) = res.value else {
@@ -872,6 +947,7 @@ mod tests {
             a: vec![d("1e5000"), d("0")],
             b: Some(vec![d("-1e-5000"), d("1e-5020")]),
             angle_unit: AngleUnit::Rad,
+            scalar: None,
         })
         .unwrap();
         let Value::Number(anti_ang) = anti.value else {
@@ -891,6 +967,7 @@ mod tests {
             a: vec![d("1"), d("0"), d("0")],
             b: Some(vec![d("1"), d("1e-20"), d("0")]),
             angle_unit: AngleUnit::Rad,
+            scalar: None,
         })
         .unwrap();
         let Value::Number(ang3) = res3.value else {
@@ -904,6 +981,7 @@ mod tests {
             a: vec![d("0"), d("0")],
             b: Some(vec![d("1"), d("0")]),
             angle_unit: AngleUnit::Rad,
+            scalar: None,
         })
         .is_err());
 
@@ -913,6 +991,7 @@ mod tests {
             a: vec![d("1"), d("2")],
             b: Some(vec![d("3"), d("4")]),
             angle_unit: AngleUnit::Rad,
+            scalar: None,
         })
         .unwrap();
         let Value::Vector(v) = cross2.value else {
@@ -928,10 +1007,12 @@ mod tests {
             action: MatrixAction::Det,
             a: vec![vec![d("5")]],
             b: None,
+            ..MatrixRequest::default()
         })
         .unwrap();
         let MatrixOutput::Scalar(AlgebraResult {
             value: Value::Number(v),
+            ..
         }) = det1
         else {
             panic!("expected scalar det");
@@ -942,10 +1023,12 @@ mod tests {
             action: MatrixAction::Inverse,
             a: vec![vec![d("4")]],
             b: None,
+            ..MatrixRequest::default()
         })
         .unwrap();
         let MatrixOutput::Scalar(AlgebraResult {
             value: Value::Matrix(inv),
+            ..
         }) = inv1
         else {
             panic!("expected 1x1 inverse matrix");
@@ -957,6 +1040,7 @@ mod tests {
             action: MatrixAction::Inverse,
             a: vec![vec![d("0")]],
             b: None,
+            ..MatrixRequest::default()
         })
         .is_err());
 
@@ -965,10 +1049,12 @@ mod tests {
             action: MatrixAction::Inverse,
             a: vec![vec![d("1e5000"), d("0")], vec![d("0"), d("1e5000")]],
             b: None,
+            ..MatrixRequest::default()
         })
         .unwrap();
         let MatrixOutput::Scalar(AlgebraResult {
             value: Value::Matrix(m_big),
+            ..
         }) = inv_big
         else {
             panic!("expected 2x2 inverse");
@@ -1127,6 +1213,7 @@ mod tests {
         let out = expression::evaluate(expression::Request {
             expression: "(-1)^(1/2)".to_string(),
             ans: None,
+            angle_unit: AngleUnit::Rad,
         })
         .unwrap();
         assert_eq!(out.value, "i");
