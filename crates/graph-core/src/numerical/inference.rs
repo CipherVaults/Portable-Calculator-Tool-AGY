@@ -1,6 +1,7 @@
 //! Parametric tests, confidence intervals and shaded continuous null distributions.
 use super::distribution::{evaluate, Family, Probability, Query};
 use super::{domain, finite, Result, SumAccumulator};
+use crate::assurance::Assurance;
 use serde::{Deserialize, Serialize};
 
 mod anova;
@@ -13,6 +14,7 @@ const MAX_N: u32 = 100_000;
 enum Kind {
     Z1,
     Z2,
+    #[serde(alias = "prop1")]
     PropZ1,
     PropZ2,
     T1,
@@ -32,6 +34,15 @@ enum Alternative {
     Greater,
     #[default]
     TwoSided,
+}
+
+#[derive(Clone, Copy, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum PropIntervalMethod {
+    #[default]
+    Wald,
+    Wilson,
+    ClopperPearson,
 }
 
 #[derive(Deserialize)]
@@ -58,6 +69,10 @@ pub struct Request {
     kind: Kind,
     #[serde(default)]
     interval: bool,
+    #[serde(default, rename = "intervalMethod")]
+    interval_method: PropIntervalMethod,
+    #[serde(default)]
+    welch: bool,
     level: Option<f64>,
     #[serde(default)]
     alternative: Alternative,
@@ -117,8 +132,20 @@ pub struct Output {
     plot: Option<Plot>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     samples: Vec<Summary>,
+    #[serde(flatten)]
+    assurance: Option<Assurance>,
+    method_metadata: MethodMetadata,
+    assumptions: Vec<&'static str>,
+}
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MethodMetadata {
+    procedure: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
-    arithmetic_tier: Option<&'static str>,
+    interval_method: Option<PropIntervalMethod>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sums_of_squares: Option<&'static str>,
 }
 
 #[derive(Serialize)]
@@ -161,7 +188,9 @@ fn normal() -> Family {
 fn probability(family: Family, query: Query) -> Result<f64> {
     match evaluate(family, query)? {
         Probability::Finite { value } => Ok(value),
-        Probability::Infinite { .. } | Probability::CenterInterval { .. } => {
+        Probability::Infinite { .. }
+        | Probability::CenterInterval { .. }
+        | Probability::NormalCenter { .. } => {
             Err(domain("A finite distribution result is required."))
         }
     }
@@ -236,7 +265,12 @@ fn summary(sample: Option<&Sample>, proportion: bool, variance_only: bool) -> Re
     let result = match required(sample)? {
         Sample::List { values, freq } => {
             let (n, weights) = frequencies(values.len(), freq.as_deref())?;
-            if proportion && values.iter().any(|&v| v != 0.0 && v != 1.0) {
+            if proportion
+                && values
+                    .iter()
+                    .zip(&weights)
+                    .any(|(&v, &w)| w > 0 && v != 0.0 && v != 1.0)
+            {
                 return Err(domain(
                     "A proportion list must contain only zeros and ones.",
                 ));
@@ -493,11 +527,76 @@ fn means(req: &Request, out: &mut Output) -> Result<()> {
     )
 }
 
+/// Equal-tailed Clopper-Pearson endpoint by inversion of the small binomial tail.
+fn exact_proportion_endpoint(n: u32, k: u32, alpha: f64, lower: bool) -> Result<f64> {
+    if lower && k == 0 {
+        return Ok(0.);
+    }
+    if !lower && k == n {
+        return Ok(1.);
+    }
+    let (mut lo, mut hi) = (0., 1.);
+    for _ in 0..128 {
+        let mid = lo + (hi - lo) * 0.5;
+        if mid == lo || mid == hi {
+            break;
+        }
+        let family = Family::Binomial { n, p: mid };
+        let x = f64::from(k);
+        let below_endpoint = if lower {
+            probability(family, Query::RightInclusive { x })? < alpha
+        } else {
+            probability(family, Query::Cdf { x })? > alpha
+        };
+        if below_endpoint {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    Ok(lo + (hi - lo) * 0.5)
+}
+
 fn proportions(req: &Request, out: &mut Output) -> Result<()> {
     let first = summary(req.sample.as_ref(), true, false)?;
     out.samples.push(first);
     let p = first.mean;
     let n = f64::from(first.n);
+    if matches!(req.kind, Kind::PropZ1) && req.interval {
+        out.method_metadata.interval_method = Some(req.interval_method);
+        let level = req.level.unwrap_or(0.95);
+        if !(0. < level && level < 1.) {
+            return Err(domain("Confidence must lie strictly between zero and one."));
+        }
+        let alpha = (1. - level) * 0.5;
+        out.estimate = Some(p);
+        match req.interval_method {
+            PropIntervalMethod::Wilson => {
+                let z = -quantile(normal(), alpha)?;
+                let correction = z * z / n;
+                let scale = 1. + correction;
+                let half = z * libm::sqrt((p * (1. - p) + correction / 4.) / n);
+                let upper = if p == 1. {
+                    1.
+                } else {
+                    (p + correction / 2. + half) / scale
+                };
+                // Product of the score-quadratic roots avoids lower-tail cancellation.
+                out.lower = Some(if p == 0. { 0. } else { p * p / (scale * upper) });
+                out.upper = Some(upper);
+                out.critical = Some(z);
+                out.plot = Plot::new(normal(), Some(-z), Some(z)).ok();
+                return Ok(());
+            }
+            PropIntervalMethod::ClopperPearson => {
+                let k = libm::round(n * p) as u32;
+                out.lower = Some(exact_proportion_endpoint(first.n, k, alpha, true)?);
+                out.upper = Some(exact_proportion_endpoint(first.n, k, alpha, false)?);
+                return Ok(());
+            }
+            PropIntervalMethod::Wald => {}
+        }
+    }
     let (point, var, null) = if matches!(req.kind, Kind::PropZ2) {
         let second = summary(req.sample2.as_ref(), true, false)?;
         out.samples.push(second);
@@ -580,10 +679,48 @@ pub fn run(req: Request) -> Result<Output> {
     if req.interval && !matches!(req.kind, Z1 | Z2 | T1 | T2 | PropZ1 | PropZ2) {
         return Err(domain("Choose a mean or proportion interval."));
     }
+    if req.welch && !matches!(req.kind, Anova1) {
+        return Err(domain("The Welch ANOVA option requires one-way ANOVA."));
+    }
+    if req.interval_method != PropIntervalMethod::Wald
+        && !(matches!(req.kind, PropZ1) && req.interval)
+    {
+        return Err(domain(
+            "A proportion interval method requires a one-proportion interval.",
+        ));
+    }
+    let (procedure, assumption) = match req.kind {
+        Z1 | Z2 => ("normal_known_sigma", "Known population SD; normal sampling distribution of the mean."),
+        T2 if !req.pooled => ("welch_t", "Independent groups; sample SD uses n - 1 and group variances may differ."),
+        T1 | T2 => ("student_t", "Normally distributed observations; sample SD uses n - 1. Pooled samples assume equal variances."),
+        PropZ1 if req.interval => match req.interval_method {
+            PropIntervalMethod::Wald => ("wald", "Binomial sampling; normal approximation with estimated standard error."),
+            PropIntervalMethod::Wilson => ("wilson", "Binomial sampling; two-sided Wilson score inversion without continuity correction."),
+            PropIntervalMethod::ClopperPearson => ("clopper_pearson", "Independent Bernoulli trials with constant success probability; equal-tailed exact binomial interval."),
+        },
+        PropZ1 | PropZ2 => ("proportion_z", "Independent Bernoulli trials and sufficiently large expected counts for the normal approximation."),
+        RegT => ("regression_slope_t", "Independent normal errors around a linear mean with constant variance."),
+        ChiGof | ChiInd => ("pearson_chi_squared", "Independent counts with sufficiently large expected frequencies."),
+        F2 => ("variance_ratio_f", "Independent normal samples; sample variances use n - 1."),
+        Anova1 if req.welch => ("welch_anova", "Independent normal samples; group variances may differ. Sample variances use n - 1."),
+        Anova1 | Anova2 => ("fixed_effects_anova", "Independent observations with normal, equal-variance errors."),
+    };
     let mut out = Output {
-        arithmetic_tier: Some("binary64"),
+        method_metadata: MethodMetadata {
+            procedure,
+            ..MethodMetadata::default()
+        },
+        assumptions: vec![assumption],
+        assurance: Some(Assurance::new(
+            procedure,
+            &["Inference depends on the model and sampling design."],
+        )),
         ..Output::default()
     };
+    if !req.interval {
+        out.assumptions
+            .push("The p-value is a null-model tail probability, not P(H0 true).");
+    }
     match req.kind {
         Z1 | Z2 | T1 | T2 => means(&req, &mut out)?,
         PropZ1 | PropZ2 => proportions(&req, &mut out)?,

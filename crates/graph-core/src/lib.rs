@@ -10,6 +10,7 @@
 //!   pairwise intersections, cursor trace (`dy/dx`), and deterministic Table of Values.
 #![forbid(unsafe_code)]
 
+pub mod assurance;
 pub mod compiler;
 pub mod conic;
 pub mod explore;
@@ -44,6 +45,12 @@ mod tests {
             expression: expr.to_string(),
             enabled: true,
             x_expression: None,
+            plot_type: None,
+            parameter_min: None,
+            parameter_max: None,
+            parameter_pitch: None,
+            x_min: None,
+            x_max: None,
         }
     }
 
@@ -95,6 +102,9 @@ mod tests {
             parameter_min: None,
             parameter_max: None,
             integral: None,
+            parameter_pitch: None,
+            x_scale: None,
+            y_scale: None,
             extrema: false,
             pixel_width: 1200,
             angle_unit: AngleUnit::Rad,
@@ -128,6 +138,9 @@ mod tests {
             parameter_min: None,
             parameter_max: None,
             integral: None,
+            parameter_pitch: None,
+            x_scale: None,
+            y_scale: None,
             extrema: false,
             pixel_width: 1200,
             angle_unit: AngleUnit::Rad,
@@ -163,6 +176,9 @@ mod tests {
             parameter_min: None,
             parameter_max: None,
             integral: None,
+            parameter_pitch: None,
+            x_scale: None,
+            y_scale: None,
             extrema: false,
             pixel_width: 600,
             angle_unit: AngleUnit::Rad,
@@ -183,6 +199,9 @@ mod tests {
             parameter_min: None,
             parameter_max: None,
             integral: None,
+            parameter_pitch: None,
+            x_scale: None,
+            y_scale: None,
             extrema: false,
             pixel_width: 600,
             angle_unit: AngleUnit::Rad,
@@ -209,6 +228,9 @@ mod tests {
             parameter_min: None,
             parameter_max: None,
             integral: None,
+            parameter_pitch: None,
+            x_scale: None,
+            y_scale: None,
             extrema: false,
             pixel_width: 1200,
             angle_unit: AngleUnit::Rad,
@@ -245,10 +267,12 @@ mod tests {
 
         let tb = table(&TableRequest {
             functions: vec![fn_spec("f1", "2x + 1"), fn_spec("f2", "1/x")],
-            x_start: -1.0,
-            x_step: 1.0,
+            x_start: Some(-1.0),
+            x_step: Some(1.0),
+            xs: None,
+            plot_type: Default::default(),
             derivatives: false,
-            count: 3,
+            count: Some(3),
             angle_unit: AngleUnit::Rad,
         })
         .unwrap();

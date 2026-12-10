@@ -1,6 +1,6 @@
 //! Separable harmonic fit and damped nonlinear least squares for a logistic
 //! curve. Both optimize the squared residuals in the original response units.
-use super::{domain, finite, least_squares, mean, sum, Fitted, Polynomial, Result};
+use super::{domain, finite, least_squares, sum, Fitted, Polynomial, Result};
 use core::f64::consts::{PI, TAU};
 
 struct Scaled {
@@ -28,21 +28,24 @@ fn standardized(x: &[f64], y: &[f64]) -> Result<Scaled> {
     })
 }
 
-fn harmonic(cycles: f64, t: &[f64], y: &[f64]) -> Result<([f64; 3], f64)> {
-    let w = cycles * TAU;
-    let (sin, cos): (Vec<_>, Vec<_>) = t.iter().map(|x| libm::sincos(w * x)).unzip();
+fn harmonic(cycles: f64, t: &[f64], y: &[f64], weights: &[f64]) -> Result<([f64; 3], f64)> {
+    let angular_frequency = cycles * TAU;
+    let (sin, cos): (Vec<_>, Vec<_>) = t
+        .iter()
+        .map(|x| libm::sincos(angular_frequency * x))
+        .unzip();
     let cols = vec![sin, cos, vec![1.; t.len()]];
-    let c = least_squares(cols, y)?;
-    let error = sum(t.iter().zip(y).map(|(v, obs)| {
-        let (s, h) = libm::sincos(w * v);
+    let c = least_squares(cols, y, weights)?;
+    let error = sum(t.iter().zip(y).zip(weights).map(|((v, obs), w)| {
+        let (s, h) = libm::sincos(angular_frequency * v);
         let residual = obs - (c[0] * s + c[1] * h + c[2]);
-        residual * residual
+        residual * residual * w
     }));
     Ok(([c[0], c[1], c[2]], finite(error)?))
 }
 
-fn refine_frequency(mut left: f64, mut right: f64, t: &[f64], y: &[f64]) -> f64 {
-    let objective = |f| harmonic(f, t, y).map_or(f64::INFINITY, |r| r.1);
+fn refine_frequency(mut left: f64, mut right: f64, t: &[f64], y: &[f64], weights: &[f64]) -> f64 {
+    let objective = |f| harmonic(f, t, y, weights).map_or(f64::INFINITY, |r| r.1);
     let g = 0.6180339887498949;
     let mut low = right - g * (right - left);
     let mut high = left + g * (right - left);
@@ -70,7 +73,7 @@ fn refine_frequency(mut left: f64, mut right: f64, t: &[f64], y: &[f64]) -> f64 
     }
 }
 
-pub(super) fn sinusoidal(x: &[f64], y: &[f64]) -> Result<Fitted> {
+pub(super) fn sinusoidal(x: &[f64], y: &[f64], weights: &[f64]) -> Result<Fitted> {
     let Scaled {
         t,
         y,
@@ -89,7 +92,8 @@ pub(super) fn sinusoidal(x: &[f64], y: &[f64]) -> Result<Fitted> {
     }
     let count = order.len().min(192);
     let indices = (0..count).map(|i| order[i * (order.len() - 1) / (count - 1)]);
-    let (small_t, small_y): (Vec<_>, Vec<_>) = indices.map(|i| (t[i], y[i])).unzip();
+    let (small_t, small_y): (Vec<_>, Vec<_>) = indices.clone().map(|i| (t[i], y[i])).unzip();
+    let small_weights: Vec<_> = indices.map(|i| weights[i]).collect();
     // Search up to the mean-sampling Nyquist frequency or 64 cycles per
     // observed span. At each frequency amplitude, phase and offset are linear.
     let upper = ((distinct - 1) as f64 * 0.5).min(64.);
@@ -100,7 +104,7 @@ pub(super) fn sinusoidal(x: &[f64], y: &[f64]) -> Result<Fitted> {
     let mut f = 0.0625;
     while f <= upper + step {
         let error = if f <= upper {
-            harmonic(f, &small_t, &small_y).map_or(f64::INFINITY, |r| r.1)
+            harmonic(f, &small_t, &small_y, &small_weights).map_or(f64::INFINITY, |r| r.1)
         } else {
             f64::INFINITY
         };
@@ -115,8 +119,14 @@ pub(super) fn sinusoidal(x: &[f64], y: &[f64]) -> Result<Fitted> {
     let mut best = None;
     let mut error = f64::INFINITY;
     for &(_, f) in candidates.iter().take(4) {
-        let freq = refine_frequency((f - step).max(0.015625), (f + step).min(upper), &t, &y);
-        if let Ok((c, sse)) = harmonic(freq, &t, &y) {
+        let freq = refine_frequency(
+            (f - step).max(0.015625),
+            (f + step).min(upper),
+            &t,
+            &y,
+            weights,
+        );
+        if let Ok((c, sse)) = harmonic(freq, &t, &y, weights) {
             if sse < error {
                 error = sse;
                 best = Some((freq, c));
@@ -133,6 +143,8 @@ pub(super) fn sinusoidal(x: &[f64], y: &[f64]) -> Result<Fitted> {
     let d = finite(c[2] * scale)?;
     let expression = format!("({a:e})*sin(({b:e})*(x-({lo:e}))+({phase:e}))+({d:e})");
     Ok(Fitted {
+        // Golden-section iterations in the selected frequency bracket.
+        iterations: Some(64),
         coefficients: vec![a, b, angle, d],
         expression,
         evaluator: Box::new(move |x| a * libm::sin(b * (x - lo) + phase) + d),
@@ -150,10 +162,10 @@ fn sigmoid(z: f64) -> f64 {
     }
 }
 
-fn logistic_error(p: &[f64; 3], t: &[f64], y: &[f64]) -> f64 {
-    sum(t.iter().zip(y).map(|(v, obs)| {
+fn logistic_error(p: &[f64; 3], t: &[f64], y: &[f64], weights: &[f64]) -> f64 {
+    sum(t.iter().zip(y).zip(weights).map(|((v, obs), w)| {
         let r = obs - p[2] * sigmoid(p[0] + p[1] * v);
-        r * r
+        r * r * w
     }))
 }
 
@@ -182,33 +194,39 @@ fn solve(mut a: [[f64; 4]; 3]) -> Option<[f64; 3]> {
     Some([a[0][3], a[1][3], a[2][3]])
 }
 
-fn optimize(mut p: [f64; 3], t: &[f64], y: &[f64]) -> Option<([f64; 3], f64)> {
-    let mut loss = logistic_error(&p, t, y);
+fn optimize(
+    mut p: [f64; 3],
+    t: &[f64],
+    y: &[f64],
+    weights: &[f64],
+) -> Option<([f64; 3], f64, u32)> {
+    let mut loss = logistic_error(&p, t, y, weights);
     let mut damping = 0.001;
-    for _ in 0..160 {
+    let total = sum(weights.iter().copied());
+    for iteration in 1..=160 {
         let mut matrix = [[0.; 4]; 3];
-        for (&x, &obs) in t.iter().zip(y) {
+        for ((&x, &obs), &w) in t.iter().zip(y).zip(weights) {
             let s = sigmoid(p[0] + p[1] * x);
             let slope = p[2] * s * (1. - s);
             let j = [slope, slope * x, s];
             let residual = obs - p[2] * s;
             for k in 0..3 {
-                matrix[k][3] += residual * j[k];
+                matrix[k][3] += residual * j[k] * w;
                 for h in 0..3 {
-                    matrix[k][h] += j[k] * j[h];
+                    matrix[k][h] += j[k] * j[h] * w;
                 }
             }
         }
         let gradient = matrix.iter().map(|r| r[3].abs()).fold(0., f64::max);
-        if gradient < 2e-14 * (1. + libm::sqrt(loss)) * t.len() as f64 {
-            return Some((p, loss));
+        if gradient < 2e-14 * (1. + libm::sqrt(loss / total)) * total {
+            return Some((p, loss, iteration));
         }
         for (i, row) in matrix.iter_mut().enumerate() {
             row[i] += damping * row[i].max(1e-15);
         }
         let d = solve(matrix)?;
         let next = [p[0] + d[0], p[1] + d[1], p[2] + d[2]];
-        let actual = logistic_error(&next, t, y);
+        let actual = logistic_error(&next, t, y, weights);
         if actual < loss {
             let converged = (loss - actual) <= 1e-14 * loss
                 || d.iter()
@@ -218,7 +236,7 @@ fn optimize(mut p: [f64; 3], t: &[f64], y: &[f64]) -> Option<([f64; 3], f64)> {
             loss = actual;
             damping = (damping / 4.).max(1e-15);
             if converged {
-                return Some((p, loss));
+                return Some((p, loss, iteration));
             }
         } else {
             damping *= 8.;
@@ -282,7 +300,7 @@ fn reciprocal_seed(t: &[f64], y: &[f64]) -> Option<[f64; 3]> {
     p.iter().all(|v| v.is_finite()).then_some(p)
 }
 
-pub(super) fn logistic(x: &[f64], y: &[f64]) -> Result<Fitted> {
+pub(super) fn logistic(x: &[f64], y: &[f64], weights: &[f64]) -> Result<Fitted> {
     let Scaled {
         t,
         y,
@@ -290,11 +308,15 @@ pub(super) fn logistic(x: &[f64], y: &[f64]) -> Result<Fitted> {
         span,
         scale,
     } = standardized(x, y)?;
-    let sign = if mean(&y) >= 0. { 1. } else { -1. };
+    let sign = if sum(y.iter().zip(weights).map(|(v, w)| v * w)) >= 0. {
+        1.
+    } else {
+        -1.
+    };
     let peak = y.iter().map(|obs| sign * obs).fold(0., f64::max);
-    let initial = reciprocal_seed(&t, &y).and_then(|p| optimize(p, &t, &y));
-    let mut best = initial.map(|(p, _)| p);
-    let mut best_loss = initial.map_or(f64::INFINITY, |(_, loss)| loss);
+    let initial = reciprocal_seed(&t, &y).and_then(|p| optimize(p, &t, &y, weights));
+    let mut best = initial.map(|(p, _, iterations)| (p, iterations));
+    let mut best_loss = initial.map_or(f64::INFINITY, |(_, loss, _)| loss);
     for factor in [1.01, 1.25, 2., 5., 20.] {
         let c = sign * peak * factor;
         let logits: Vec<_> = y
@@ -304,15 +326,15 @@ pub(super) fn logistic(x: &[f64], y: &[f64]) -> Result<Fitted> {
                 libm::log(p / (1. - p))
             })
             .collect();
-        let start = Polynomial::fit(&t, &logits, 1)?.expanded()?;
-        if let Some((p, loss)) = optimize([start[0], start[1], c], &t, &y) {
+        let start = Polynomial::fit(&t, &logits, weights, 1)?.expanded()?;
+        if let Some((p, loss, iterations)) = optimize([start[0], start[1], c], &t, &y, weights) {
             if loss < best_loss {
-                best = Some(p);
+                best = Some((p, iterations));
                 best_loss = loss;
             }
         }
     }
-    let p = best.ok_or_else(|| domain("A finite logistic fit did not converge."))?;
+    let (p, iterations) = best.ok_or_else(|| domain("A finite logistic fit did not converge."))?;
     // Check identifiability at the attained solution as damping can hide a
     // singular Jacobian (duplicate x or an unobserved asymptote).
     let mut jac = vec![Vec::new(); 3];
@@ -323,7 +345,7 @@ pub(super) fn logistic(x: &[f64], y: &[f64]) -> Result<Fitted> {
         jac[1].push(d * v);
         jac[2].push(s);
     }
-    least_squares(jac, &y)?;
+    least_squares(jac, &y, weights)?;
     let b = finite(p[1] / span)?;
     let a = finite(libm::exp(b * lo - p[0]))?;
     if a <= 0. {
@@ -334,6 +356,7 @@ pub(super) fn logistic(x: &[f64], y: &[f64]) -> Result<Fitted> {
     let c = finite(p[2] * scale)?;
     let expression = format!("({c:e})/(1+exp(-(({:e})+({b:e})*(x-({lo:e})))))", p[0]);
     Ok(Fitted {
+        iterations: Some(iterations),
         coefficients: vec![a, b, c],
         expression,
         evaluator: Box::new(move |v| c * sigmoid(p[0] + b * (v - lo))),
