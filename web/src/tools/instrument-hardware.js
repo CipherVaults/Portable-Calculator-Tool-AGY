@@ -42,6 +42,22 @@ const instrumentButtonIds = {
   format: "sciFormatKey", exe: "sciEqualsBtn",
 };
 
+// Ink-bounds origins for asymmetrical glyphs, measured in their 24-unit
+// viewBox. Only the cap uses this alignment; secondary legends retain theirs.
+const capViewBoxes = {
+  "var-x": "-3.69 0.07 24 24",
+  square: "-1.51 -1.02 24 24",
+  exp: "0.57 -1.02 24 24",
+  comma: "-0.34 4.41 24 24",
+  cos: "0.17 1.4 24 24",
+  open: "0.98 -0.32 24 24",
+  close: "-0.55 -0.62 24 24",
+  alpha: "0.40 0.67 24 24",
+  decimal: "0.2 3.62 24 24",
+  exp10: "0.69 0.82 24 24",
+  format: "0.45 -0.51 24 24",
+};
+
 const instrumentSpeech = {
   home: "sci.home", settings: "action.settings", left: "sci.cursorLeft", right: "sci.cursorRight",
   up: "sci.cursorUp", down: "sci.cursorDown", catalog: "sci.catalog", tools: "sci.tools",
@@ -59,7 +75,7 @@ const instrumentShiftSpeech = {
   fraction: "sci.formatMixed",
   "0": "sci.keyCopy",
   decimal: "sci.keyPaste",
-  exp10: "lcd.capture",
+  exp10: "math.copyScreen",
   format: "sci.format",
   delete: "sci.keyInsert",
   ac: "sci.keyOff",
@@ -107,7 +123,7 @@ function resolveKeyLabel(id, modifier = "") {
   return primary;
 }
 
-function physicalKey(id, row, column, onKey) {
+function physicalKey(id, row, column) {
   const button = el("button", {
     type: "button",
     id: instrumentButtonIds[id],
@@ -126,27 +142,83 @@ function physicalKey(id, row, column, onKey) {
   if (shift?.startsWith("@")) secondary.append(instrumentGlyph(shift.slice(1)));
   else secondary.textContent = shift || "";
   legends.append(secondary, el("span", { className: "instrument-alpha", text: alpha || "" }));
-  const cap = el("span", { className: "instrument-cap", attrs: { "aria-hidden": "true" } }, [instrumentGlyph(id)]);
+  const glyph = instrumentGlyph(id);
+  if (capViewBoxes[id]) glyph.setAttribute("viewBox", capViewBoxes[id]);
+  const cap = el("span", { className: "instrument-cap", attrs: { "aria-hidden": "true" } }, [glyph]);
   button.append(legends, cap);
-  // Prevent a mouse pointer press from moving the LCD caret before its insertion
-  // transaction, while letting touch taps release soft-keyboard focus cleanly.
-  let lastPointerType = "";
-  button.addEventListener("pointerdown", (event) => {
-    lastPointerType = event.pointerType || "";
-    if (event.pointerType === "mouse") event.preventDefault();
-  });
-  button.addEventListener("mousedown", (event) => {
-    if (lastPointerType !== "touch") event.preventDefault();
-  });
-  button.addEventListener("keydown", () => {
-    lastPointerType = "keyboard";
-  });
-  button.addEventListener("click", () => {
-    const touch = lastPointerType === "touch";
-    lastPointerType = "";
-    onKey(id, { touch });
-  });
   return button;
+}
+
+function connectKeypad(deck, onKey) {
+  const repeatKeys = new Set(["left", "right", "up", "down"]);
+  let held = null;
+  let timer = 0;
+  let skipClick = null;
+  let pointerKind = "";
+  function release(suppressClick) {
+    if (!held) return;
+    clearTimeout(timer);
+    held.button.classList.remove("is-pointer-down", "is-key-held");
+    if (suppressClick || held.repeated) skipClick = held.button;
+    held = null;
+  }
+  function repeat() {
+    if (!held || held.button.disabled || document.hidden) {
+      release(true);
+      return;
+    }
+    held.button.classList.add("is-key-held");
+    if (!repeatKeys.has(held.button.dataset.keyId)) return;
+    held.repeated = true;
+    onKey(held.button.dataset.keyId, { touch: pointerKind === "touch" });
+    timer = window.setTimeout(repeat, 130);
+  }
+  deck.addEventListener("pointerdown", (event) => {
+    const button = event.target.closest(".instrument-key");
+    if (!button || button.disabled || !event.isPrimary || event.button !== 0) return;
+    release(true);
+    skipClick = null;
+    pointerKind = event.pointerType;
+    if (pointerKind === "mouse") event.preventDefault();
+    held = { button, pointerId: event.pointerId, repeated: false };
+    button.classList.add("is-pointer-down");
+    timer = window.setTimeout(repeat, 450);
+  });
+  deck.addEventListener("mousedown", (event) => {
+    if (pointerKind !== "touch") event.preventDefault();
+  });
+  deck.addEventListener("pointermove", (event) => {
+    if (!held || event.pointerId !== held.pointerId) return;
+    const box = held.button.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) {
+      release(true);
+    }
+  });
+  deck.addEventListener("pointerout", (event) => {
+    if (held && event.pointerId === held.pointerId && !held.button.contains(event.relatedTarget)) release(true);
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    deck.addEventListener(type, (event) => {
+      if (event.pointerId === held?.pointerId) release(type !== "pointerup");
+    });
+  }
+  window.addEventListener("blur", () => release(true));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) release(true); });
+  deck.addEventListener("keydown", (event) => {
+    pointerKind = "";
+    if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+  });
+  deck.addEventListener("click", (event) => {
+    const button = event.target.closest(".instrument-key");
+    if (!button || button.disabled) return;
+    // Keyboard and accessibility-generated clicks have zero detail.
+    const pointerClick = event.detail > 0;
+    if (!pointerClick || skipClick !== button) {
+      onKey(button.dataset.keyId, { touch: pointerClick && pointerKind === "touch" });
+    }
+    pointerKind = "";
+    skipClick = null;
+  });
 }
 
 export function mountInstrumentHardware(card, onKey) {
@@ -154,11 +226,12 @@ export function mountInstrumentHardware(card, onKey) {
   const deck = card.querySelector(".instrument-deck");
   const fragment = document.createDocumentFragment();
   instrumentRows.forEach((row, i) => row.forEach((id, j) => {
-    const key = physicalKey(id, i, j, onKey);
+    const key = physicalKey(id, i, j);
     keys.set(id, key);
     fragment.append(key);
   }));
   deck.replaceChildren(fragment);
+  connectKeypad(deck, onKey);
   let liveRegion = card.querySelector("#sciModifierLive");
   if (!liveRegion) {
     liveRegion = el("span", {

@@ -31,17 +31,17 @@ function g3Mix(a, b, amount) {
 }
 
 // Clip before projection so very large function values cannot generate unbounded loops.
-function g3ClipLine(a, b, extent) {
+function g3ClipLine(a, b, bounds) {
   let start = 0,
     end = 1;
   for (let axis = 0; axis < 3; axis++) {
     const delta = b[axis] - a[axis];
     if (delta === 0) {
-      if (Math.abs(a[axis]) > extent) return null;
+      if (a[axis] < bounds[axis][0] || a[axis] > bounds[axis][1]) return null;
       continue;
     }
-    const lower = (-extent - a[axis]) / delta,
-      upper = (extent - a[axis]) / delta;
+    const lower = (bounds[axis][0] - a[axis]) / delta,
+      upper = (bounds[axis][1] - a[axis]) / delta;
     start = Math.max(start, Math.min(lower, upper));
     end = Math.min(end, Math.max(lower, upper));
     if (start > end) return null;
@@ -50,7 +50,7 @@ function g3ClipLine(a, b, extent) {
   return [at(start), at(end)];
 }
 
-function g3ClipFace(face, extent) {
+function g3ClipFace(face, bounds) {
   let polygon = face;
   for (let axis = 0; axis < 3; axis++) {
     for (const sign of [-1, 1]) {
@@ -58,8 +58,9 @@ function g3ClipFace(face, extent) {
       for (let i = 0; i < polygon.length; i++) {
         const a = polygon[i],
           b = polygon[(i + 1) % polygon.length];
-        const da = extent - a[axis] * sign,
-          db = extent - b[axis] * sign;
+        const boundary = bounds[axis][sign > 0 ? 1 : 0];
+        const da = (boundary - a[axis]) * sign,
+          db = (boundary - b[axis]) * sign;
         if (da >= 0) output.push(a);
         if (da < 0 !== db < 0) {
           const t = da / (da - db);
@@ -93,7 +94,10 @@ export function g3Paint(canvas, scene) {
     palette = g3Colors();
   const bg = g3Rgb(palette.paper),
     ink = g3Rgb(palette.ink),
-    extent = scene.extent;
+    bounds = scene.ranges,
+    extent = Math.max(...bounds.map(([lo,hi])=>(hi-lo)/2));
+  const center = bounds.map(([lo,hi])=>(lo+hi)/2);
+  const inside = p => p.every((v,i)=>v >= bounds[i][0] && v <= bounds[i][1]);
   pixels.fill(g3Mix(bg, bg, 0));
   depth.fill(-Infinity);
   const { yaw, pitch, zoom } = scene.camera;
@@ -103,12 +107,13 @@ export function g3Paint(canvas, scene) {
     se = Math.sin(pitch);
   const scale = (Math.min(w / 3.2, h / (scene.box ? 3.6 : 2.9)) * zoom) / extent;
   function project([x, y, z]) {
+    x -= center[0]; y -= center[1]; z -= center[2];
     const along = x * ca + y * sa;
     return [w / 2 + scale * (y * ca - x * sa), h / 2 + scale * (along * se - z * ce), along * ce + z * se];
   }
   function edge(a, b, color, widthPx = 1, overlay = false) {
-    if (a.some((v) => Math.abs(v) > extent) || b.some((v) => Math.abs(v) > extent)) {
-      const clipped = g3ClipLine(a, b, extent);
+    if (!inside(a) || !inside(b)) {
+      const clipped = g3ClipLine(a, b, bounds);
       if (!clipped) return;
       [a, b] = clipped;
     }
@@ -206,37 +211,40 @@ export function g3Paint(canvas, scene) {
   const boxColor = g3Mix(g3Rgb(palette.box), bg, 0.42),
     axisColor = g3Mix(ink, bg, 0.18);
   if (scene.grid) {
-    for (let i = -4; i <= 4; i++) {
-      const k = (extent * i) / 4;
-      edge([-extent, k, -extent], [extent, k, -extent], gridColor);
-      edge([k, -extent, -extent], [k, extent, -extent], gridColor);
+    const [x,y,[z]] = bounds;
+    for (let i = 0; i <= 8; i++) {
+      const u=x[0]+(x[1]-x[0])*i/8, v=y[0]+(y[1]-y[0])*i/8;
+      edge([x[0],v,z],[x[1],v,z],gridColor);
+      edge([u,y[0],z],[u,y[1],z],gridColor);
     }
   }
   if (scene.box) {
     for (const axis of [0, 1, 2])
-      for (const s of [-extent, extent])
-        for (const t of [-extent, extent]) {
+      for (const s of bounds[(axis + 1) % 3])
+        for (const t of bounds[(axis + 2) % 3]) {
           const p = [0, 0, 0];
-          p[axis] = -extent;
+          p[axis] = bounds[axis][0];
           p[(axis + 1) % 3] = s;
           p[(axis + 2) % 3] = t;
           const q = [...p];
-          q[axis] = extent;
+          q[axis] = bounds[axis][1];
           edge(p, q, boxColor);
         }
   }
   if (scene.axis)
-    for (const a of axes)
+    for (const [i,a] of axes.entries())
       edge(
-        a.map((v) => -v * extent),
-        a.map((v) => v * extent),
+        a.map((v) => v * bounds[i][0]),
+        a.map((v) => v * bounds[i][1]),
         axisColor,
       );
-  const inside = (p) => p.every((v) => Math.abs(v) <= extent);
-  scene.meshes.forEach(({ mesh, slot }) => {
+  scene.meshes.forEach(({ mesh, kind, color: objectColor }) => {
     const { rows, cols, points, validCells, validRowEdges, validColEdges } = mesh,
-      rgb = g3Rgb(palette.curves[slot]),
+      rgb = g3Rgb(palette.curves[objectColor]),
       wire = g3Mix(rgb, ink, 0.28);
+    if (kind === "point3d" && points[0] && inside(points[0])) {
+      edge(points[0],points[0],wire,5,true);
+    }
     const hasCellMask = Array.isArray(validCells) && rows > 1 && cols > 1 && validCells.length === (rows - 1) * (cols - 1);
     const hasRowMask = Array.isArray(validRowEdges) && cols > 1 && validRowEdges.length === rows * (cols - 1);
     const hasColMask = Array.isArray(validColEdges) && rows > 1 && validColEdges.length === (rows - 1) * cols;
@@ -263,7 +271,7 @@ export function g3Paint(canvas, scene) {
         if (projected[i] && projected[j] && projected[k])
           triangle(projected[i], projected[j], projected[k], color, false, edges, wire);
         else {
-          const polygon = g3ClipFace([a, b, c], extent).map(project);
+          const polygon = g3ClipFace([a, b, c], bounds).map(project);
           for (let n = 1; n < polygon.length - 1; n++)
             triangle(polygon[0], polygon[n], polygon[n + 1], color);
           if (edges & 1) edge(a, b, wire, 0.8);
@@ -303,13 +311,9 @@ export function g3Paint(canvas, scene) {
       p.splice("xyz".indexOf(axis), 0, value);
       return p;
     };
-    if (Math.abs(value) <= extent) {
-      const corners = [
-        [-extent, -extent],
-        [extent, -extent],
-        [extent, extent],
-        [-extent, extent],
-      ].map(expand);
+    const ax="xyz".indexOf(axis), [u,v]=bounds.filter((_,i)=>i!==ax);
+    if (value >= bounds[ax][0] && value <= bounds[ax][1]) {
+      const corners = [[u[0],v[0]],[u[1],v[0]],[u[1],v[1]],[u[0],v[1]]].map(expand);
       const [a, b, c, d] = corners.map(project);
       triangle(a, b, c, sectionColor, true);
       triangle(a, c, d, sectionColor, true);
@@ -336,9 +340,11 @@ export function g3Paint(canvas, scene) {
   ctx.font = "bold " + Math.max(9, Math.min(14, height * 0.08)) * ratio + "px " + palette.font;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  if (scene.axis)
+  if (scene.axis && scene.labels)
     axes.forEach((a, i) => {
-      const [x, y] = project(a.map((v) => v * extent * 1.09));
+      const endpoint=a.map((v) => v * bounds[i][1]);
+      if (!inside(endpoint)) return;
+      const [x, y] = project(endpoint);
       ctx.lineWidth = 3 * ratio;
       ctx.strokeStyle = palette.paper;
       ctx.fillStyle = palette.ink;
@@ -358,7 +364,7 @@ export function g3Paint(canvas, scene) {
   }
 }
 
-export function g3PaintSection(canvas, sections, axis, extent) {
+export function g3PaintSection(canvas, sections, axis, ranges, flags) {
   const { width, height } = canvas.getBoundingClientRect();
   if (!width || !height) return;
   const ratio = Math.min(window.devicePixelRatio || 1, 3);
@@ -369,35 +375,39 @@ export function g3PaintSection(canvas, sections, axis, extent) {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.fillStyle = p.paper;
   ctx.fillRect(0, 0, width, height);
-  const names = [..."XYZ"].filter((ch) => ch !== axis.toUpperCase()),
-    size = Math.min(width, height) * 0.41;
-  const px = (u) => width / 2 + (u / extent) * size,
-    py = (v) => height / 2 - (v / extent) * size;
-  ctx.strokeStyle = p.grid;
+  const names = [..."XYZ"].filter(ch => ch !== axis.toUpperCase());
+  const [[uMin,uMax],[vMin,vMax]] = ranges.filter((_,i)=>"xyz"[i] !== axis);
+  const size = Math.min(width/(uMax-uMin),height/(vMax-vMin))*0.82;
+  const px = u => width/2 + (u-(uMax+uMin)/2)*size;
+  const py = v => height/2 - (v-(vMax+vMin)/2)*size;
   ctx.lineWidth = 1;
-  for (let i = -4; i <= 4; i++) {
-    const a = (extent * i) / 4;
+  if (flags.grid) {
+    ctx.strokeStyle = p.grid;
     ctx.beginPath();
-    ctx.moveTo(px(a), py(-extent));
-    ctx.lineTo(px(a), py(extent));
-    ctx.moveTo(px(-extent), py(a));
-    ctx.lineTo(px(extent), py(a));
+    for (let i=0; i<=8; i++) {
+      const u=uMin+(uMax-uMin)*i/8, v=vMin+(vMax-vMin)*i/8;
+      ctx.moveTo(px(u),py(vMin)); ctx.lineTo(px(u),py(vMax));
+      ctx.moveTo(px(uMin),py(v)); ctx.lineTo(px(uMax),py(v));
+    }
     ctx.stroke();
   }
-  ctx.strokeStyle = p.box;
-  ctx.beginPath();
-  ctx.moveTo(px(-extent), py(0));
-  ctx.lineTo(px(extent), py(0));
-  ctx.moveTo(px(0), py(-extent));
-  ctx.lineTo(px(0), py(extent));
-  ctx.stroke();
-  ctx.font = "bold " + Math.max(8, Math.min(12, height / 8)) + "px " + p.font;
-  ctx.fillStyle = p.ink;
-  ctx.fillText(names[0], px(extent) + 2, py(0));
-  ctx.fillText(names[1], px(0) + 2, py(extent));
-  for (const { slot, section } of sections) {
-    ctx.strokeStyle = p.curves[slot];
-    ctx.fillStyle = p.curves[slot];
+  if (flags.axis) {
+    ctx.strokeStyle = p.box; ctx.fillStyle = p.ink;
+    ctx.font = "bold " + Math.max(8,Math.min(12,height/8)) + "px " + p.font;
+    ctx.beginPath();
+    if (vMin<=0 && vMax>=0) {
+      ctx.moveTo(px(uMin),py(0)); ctx.lineTo(px(uMax),py(0));
+      if (flags.labels) ctx.fillText(names[0],px(uMax)+2,py(0));
+    }
+    if (uMin<=0 && uMax>=0) {
+      ctx.moveTo(px(0),py(vMin)); ctx.lineTo(px(0),py(vMax));
+      if (flags.labels) ctx.fillText(names[1],px(0)+2,py(vMax));
+    }
+    ctx.stroke();
+  }
+  for (const { slot, color = slot, section } of sections) {
+    ctx.strokeStyle = p.curves[color];
+    ctx.fillStyle = p.curves[color];
     ctx.lineWidth = 2;
     for (const path of section.polylines) {
       if (!path.length) continue;

@@ -109,7 +109,8 @@ export function paintGeometry(svg, scene, figure, camera, selection, cursor, rec
     }
     return group;
   }
-  const objects = scene.objects || [];
+  const metadata = new Map(figure.objects.map(o => [o.id, o]));
+  const objects = (scene.objects || []).filter(o => !(metadata.get(o.id)?.hidden ?? o.hidden));
   const closed = id => objects.find(o => o.id === id && ["circle", "polygon"].includes(o.kind));
   figure.measures.forEach((measure, index) => {
     if (!["area", "intersectionArea"].includes(measure.kind)) return;
@@ -164,12 +165,14 @@ export function paintGeometry(svg, scene, figure, camera, selection, cursor, rec
     if (!item) continue;
     item.dataset.geoObject = o.id;
     item.dataset.kind = o.kind;
+    const meta = metadata.get(o.id) || o;
+    if (/^curve[1-6]$/.test(meta.color || "")) item.dataset.geoColor = meta.color;
     item.classList.toggle("geo-selected", selection.includes(o.id));
-    item.setAttribute("aria-label", o.id);
+    item.setAttribute("aria-label", meta.label || o.id);
     plane.append(item);
-    if (o.kind === "point") {
+    if ((o.kind === "point" || meta.label) && o.points.length) {
       const [px, py] = project(o.points[0]);
-      plane.append(geoSvg("text", { x: px + 8, y: py - 7, class: "geo-label" }, o.id));
+      plane.append(geoSvg("text", { x: px + 8, y: py - 7, class: "geo-label" }, meta.label || o.id));
     }
   }
   const lookup = new Map(objects.map(o => [o.id, o]));

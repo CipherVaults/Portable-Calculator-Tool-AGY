@@ -10,7 +10,9 @@
   <title>Portable Calculator Tool · offline · local</title>
   <script src="./src/prepaint.js"></script>
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" type="image/png" href="./icons/128x128.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="icon" type="image/x-icon" href="./icons/favicon.ico">
+  <link rel="icon" sizes="32x32" type="image/png" href="./icons/favicon-32x32.png">
   <link rel="stylesheet" href="./styles/tokens.css">
   <link rel="stylesheet" href="./styles/base.css">
   <link rel="stylesheet" href="./styles/shell.css">
@@ -21,10 +23,12 @@
   <link rel="stylesheet" href="./styles/retro-win95.css">
   <link rel="stylesheet" href="./styles/instrument-graph.css">
   <link rel="stylesheet" href="./styles/lcd.css">
+  <link rel="stylesheet" href="./styles/platform.css">
   <script type="module" src="./src/main.js"></script>
 </head>
 <body>
 <a class="skip-link" id="skipToMainLink" href="#mainWorkspace" data-i18n="a11y.skipToMain">Skip to calculator</a>
+<template id="mathNamespace"><math></math></template>
 <div class="app">
   <header class="header" id="appHeader">
     <div class="desktop-titlebar" id="desktopTitlebar">
@@ -48,7 +52,7 @@
           <button class="tool-tab" id="tabPercentBtn" data-tool-tab="percent" type="button" role="tab" aria-selected="false" aria-controls="tool-percent" data-i18n="tool.percent">Percentage</button>
         </div>
         <div class="header-actions">
-          <button class="utility-btn mini-launch-btn" id="miniPopoutBtn" type="button" title="Open Mini Calculator Pop-Out (Ctrl+Shift+M)" data-i18n-title="access.miniPopOut" data-i18n="action.mini">Mini ↗</button>
+          <template data-native-controls><button class="utility-btn mini-launch-btn" id="miniPopoutBtn" type="button" title="Open Mini Calculator Pop-Out (Ctrl+Shift+M)" data-i18n-title="access.miniPopOut" data-i18n="action.mini">Mini ↗</button></template>
           <button class="utility-btn palette-trigger-btn" id="paletteBtn" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Find (Ctrl+K)" data-i18n-title="access.find" data-i18n-aria-label="palette.trigger"><span class="palette-trigger-label">Ctrl+K</span></button>
           <button class="utility-btn dock-toggle-btn" id="historyDockToggleBtn" type="button" aria-expanded="true" aria-controls="rightHistoryDock" title="Toggle History &amp; Memory Dock (Ctrl+H)" data-i18n-title="access.dockToggle" data-i18n-aria-label="dock.toggle"><span class="dock-toggle-icon" id="dockToggleIcon" aria-hidden="true"></span></button>
           <button class="utility-btn icon-only-btn" id="settingsBtn" type="button" title="Settings" data-i18n-title="modal.settings.title" aria-label="Settings" data-i18n-aria-label="action.settings"><span class="btn-icon-slot" id="settingsBtnIcon" aria-hidden="true"></span></button>
@@ -56,16 +60,16 @@
           <button class="utility-btn" id="manualTopBtn" type="button" title="Open Offline User Manual (F1)" data-i18n-title="access.manualShortcut"><span class="btn-icon-slot" id="manualTopIcon" aria-hidden="true"></span><span data-i18n="action.manual">Manual</span></button>
         </div>
       </div>
-      <div class="win-captions" id="winCaptions" dir="ltr" aria-label="Window controls" data-i18n-aria-label="access.windowControls">
+      <template data-native-controls><div class="win-captions" id="winCaptions" dir="ltr" aria-label="Window controls" data-i18n-aria-label="access.windowControls">
         <button class="win-caption-btn" id="winMinBtn" type="button" aria-label="Minimize" data-i18n-aria-label="window.minimize"><span class="win-cap-glyph" id="winMinGlyph" aria-hidden="true">—</span></button>
         <button class="win-caption-btn" id="winMaxBtn" type="button" aria-label="Maximize" data-i18n-aria-label="window.maximize"><span class="win-cap-glyph" id="winMaxGlyph" aria-hidden="true">□</span></button>
         <button class="win-caption-btn win-caption-close" id="winCloseBtn" type="button" aria-label="Close" data-i18n-aria-label="window.close"><span class="win-cap-glyph" id="winCloseGlyph" aria-hidden="true">✕</span></button>
-      </div>
+      </div></template>
     </div>
   </header>
 
   <!-- Compact Mini Pop-Out Header (visible only in Mini mode — single sleek 38px bar with normal OS captions) -->
-  <div class="mini-header-bar" id="miniHeaderBar">
+  <template data-native-controls><div class="mini-header-bar" id="miniHeaderBar">
     <div class="mini-header-start" id="miniDragRegion">
       <span class="app-theme-icon-slot mini-app-icon-slot" id="miniThemeIcon" aria-hidden="true"></span>
       <div class="tool-tabs mini-mode-tabs" role="tablist" aria-label="Mini calculator mode" data-i18n-aria-label="access.miniMode">
@@ -84,7 +88,7 @@
       <button class="win-caption-btn" id="miniWinMaxBtn" type="button" aria-label="Maximize" data-i18n-aria-label="window.maximize"><span class="win-cap-glyph" id="miniWinMaxGlyph" aria-hidden="true">□</span></button>
       <button class="win-caption-btn win-caption-close" id="miniWinCloseBtn" type="button" aria-label="Close" data-i18n-aria-label="window.close"><span class="win-cap-glyph" id="miniWinCloseGlyph" aria-hidden="true">✕</span></button>
     </div>
-  </div>
+  </div></template>
 
   <section class="rescue-panel hidden" id="rescuePanel" role="alert">
     <h2 class="rescue-title" data-i18n="rescue.title">WebAssembly Engine Unavailable</h2>
@@ -206,7 +210,9 @@
       <nav class="instrument-phone-nav">
         <button id="sciPhoneWorkspaces" type="button" aria-expanded="false" aria-controls="mainToolTabs"><span aria-hidden="true">☰</span> <span data-i18n="lcd.workspaces">Workspaces</span></button>
         <button id="sciPhoneZoom" type="button" aria-pressed="false" data-i18n-aria-label="modal.settings.textSize">⊕</button>
-        <strong data-i18n="tool.scientific">Scientific Pro</strong>
+        <button id="phoneCompanionBtn" type="button" aria-controls="sciRightWorkbench" aria-expanded="false" data-i18n="platform.companion">Companion</button>
+        <button id="phoneHistoryBtn" type="button" aria-controls="rightHistoryDock" data-i18n="label.history">History</button>
+        <button id="phoneSettingsBtn" type="button" data-i18n="action.settings">Settings</button>
       </nav>
       <div class="instrument-zoom-bar"><button type="button" id="sciRestoreFace" aria-controls="card-scientific">⊖ 100%</button></div>
       <div class="sci-workbench-layout" id="sciWorkbenchLayout" data-wb-tab="graph">
@@ -239,6 +245,11 @@
 
         <!-- Synchronized Right Scientific Workbench (ArtCraft 02A: Archival White Graph + Side-by-Side Functions & Value Table) -->
         <section class="sci-right-workbench" id="sciRightWorkbench" aria-label="Scientific Pro Workbench" data-i18n-aria-label="access.sciBench">
+          <div class="companion-header">
+            <button type="button" id="phoneInstrumentBtn" class="utility-btn" data-i18n="db.back">Back</button>
+            <span id="companionDocument" class="credit-pill"></span>
+            <button type="button" id="companionPinBtn" class="utility-btn" aria-pressed="false" data-i18n="platform.pin">Pin view</button>
+          </div>
           <div class="sci-wb-topbar">
             <div class="sci-wb-tabs" role="tablist" aria-label="Scientific workbench panels" data-i18n-aria-label="access.sciPanels"></div>
           </div>
@@ -1706,7 +1717,7 @@
             <label class="settings-toggle-row visible-tool-pill" for="visToolDate"><span data-i18n="tool.date">Date &amp; Countdowns</span><input class="settings-checkbox" type="checkbox" id="visToolDate" data-vis-tool="date" checked></label>
             <label class="settings-toggle-row visible-tool-pill" for="visToolPercent"><span data-i18n="tool.percent">Percentage Calculator</span><input class="settings-checkbox" type="checkbox" id="visToolPercent" data-vis-tool="percent" checked></label>
           </div>
-          <div class="settings-pref-row">
+          <template data-native-controls><div class="settings-pref-row" id="miniModePreference">
             <span class="settings-pref-label" data-i18n="mini.defaultMode">Default Mini Calculator (Shortcut / Button)</span>
             <div class="settings-pref-control">
               <div class="mode-toggle" id="settingsMiniModeToggle" role="group" aria-label="Default Mini Calculator" data-i18n-aria-label="mini.defaultMode">
@@ -1719,7 +1730,7 @@
                 <option value="scientific" data-i18n="mini.advanced">Scientific Pro (AGY-100)</option>
               </select>
             </div>
-          </div>
+          </div></template>
 
           <div class="settings-pref-row">
             <span class="settings-pref-label" data-i18n="modal.settings.dockMode">History &amp; Memory Panel Position</span>
@@ -1731,14 +1742,14 @@
               </div>
             </div>
           </div>
-          <div class="about-box desktop-appkey-box hidden" id="desktopAppKeyBox">
+          <template data-native-controls><div class="about-box desktop-appkey-box hidden" id="desktopAppKeyBox">
             <div class="about-box-title" data-i18n="modal.settings.desktop">DESKTOP &amp; CALCULATOR KEY</div>
             <label class="settings-toggle-row" for="appKey18Checkbox">
               <span data-i18n="modal.settings.appkeyToggle">Open Mini Pop-Out with the keyboard Calculator key</span>
               <input class="settings-checkbox" type="checkbox" id="appKey18Checkbox">
             </label>
             <p class="settings-hint" id="appKey18Status" data-i18n="modal.settings.appkeyHint">Backs up your prior Windows calculator binding and restores it when disabled or uninstalled.</p>
-          </div>
+          </div></template>
           <div class="about-box">
             <div class="about-box-title" data-i18n="modal.settings.layout">LAYOUT</div>
             <button class="utility-btn" id="resetLayoutBtn" type="button" data-i18n="action.resetLayout">reset card order &amp; expand all</button>

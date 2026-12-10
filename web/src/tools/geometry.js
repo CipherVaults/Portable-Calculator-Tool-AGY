@@ -11,7 +11,7 @@ const geoGroups = {
     "lockLength", "lockAngle", "lockCongruent", "lockParallel", "lockPerpendicular", "unlock",
     "lockX", "lockY", "lockSlope", "lockRadius", "lockCircumference"],
   animate: ["record", "play", "pause", "exportLists", "exportSheet"],
-  figure: ["new", "save", "load", "move", "remove", "undo", "redo", "zoomIn", "zoomOut", "fit"],
+  figure: ["new", "save", "load", "appearance", "move", "remove", "undo", "redo", "zoomIn", "zoomOut", "fit", "tracePoint", "resetView"],
 };
 const geoRefTypes = {
   point: [], attached: ["path"], segment: ["p", "p"], line: ["p", "p"], ray: ["p", "p"], vector: ["p", "p"],
@@ -24,7 +24,7 @@ const geoRefTypes = {
   x: ["p"], y: ["p"], collinear: ["p", "p", "p"], congruent: ["any", "any"], intersectionArea: ["closed", "closed"],
   expression: [], lockLength: ["p", "p"], lockAngle: ["p", "p", "p"],
   lockCongruent: ["p", "p", "p", "p"], lockParallel: ["p", "p", "p", "p"],
-  lockPerpendicular: ["p", "p", "p", "p"], move: ["free"], remove: ["any"],
+  lockPerpendicular: ["p", "p", "p", "p"], appearance: ["any"], move: ["free"], remove: ["any"],
   lockX: ["p"], lockY: ["p"], lockSlope: ["p", "p"], lockRadius: ["p", "p"], lockCircumference: ["p", "p"],
 };
 const geoKinds = {
@@ -34,7 +34,7 @@ const geoKinds = {
 };
 const geoParameters = { attached: .5, regular: 5, rotate: 90, dilate: 2, lockLength: 5, lockAngle: 90,
   lockX: 0, lockY: 0, lockSlope: 1, lockRadius: 1, lockCircumference: 6 };
-const geoLabel = key => t("geo." + key);
+const geoLabel = key => t(key === "resetView" ? "g3.reset" : key === "tracePoint" ? "graph.traceTitle" : "geo." + key);
 const geoBlank = () => ({ objects: [], measures: [], constraints: [] });
 const geoStoragePrefix = "pcalc:geometry:figure:";
 
@@ -56,8 +56,14 @@ export function createGeometryApp({ changed, changeTab, listBook, writeTable }) 
   }
   async function call(op, req) {
     const result = await engineCall("geometry." + op, req);
-    if (result.ok !== "true") throw invalid();
-    return result.result;
+    if (result.ok === "true") return result.result;
+    if (result.error?.code === "invalid_request" && req.objects?.some(o => o.hidden !== undefined || o.label || o.color)) {
+      // Earlier engines accept the construction without its display attributes.
+      const objects = req.objects.map(({hidden,label,color,...geometry}) => geometry);
+      const compatible = await engineCall("geometry."+op, {...req,objects});
+      if (compatible.ok === "true") return compatible.result;
+    }
+    throw Error(result.error?.message || geoLabel("invalid"));
   }
   function uniqueId(forPoint, objects = figure.objects) {
     const ids = new Set(objects.map(o => o.id));
@@ -107,6 +113,7 @@ export function createGeometryApp({ changed, changeTab, listBook, writeTable }) 
     draft = { id: uniqueId(["point", "attached", "intersection", "midpoint"].includes(tool)),
       x: "0", y: "0", value: String(geoParameters[tool] ?? 1), expression: tool === "function" ? "x^2" : "@1+@2",
       branch: "0", count: 3, name, startList: "1", startCell: "A1", constraint: "0" };
+    if (tool === "tracePoint") [draft.x,draft.y] = (pointer || [camera.x,camera.y]).map(String);
     if (tool === "function") { draft.x = "-6"; draft.y = "6"; }
     if (tool === "load") draft.name = names().includes(name) ? name : names()[0] || "";
     const attached = figure.objects.find(o => o.kind === "attached")?.id || "";
@@ -115,8 +122,18 @@ export function createGeometryApp({ changed, changeTab, listBook, writeTable }) 
       const options = ids(type);
       draft["ref" + i] = options.includes(selection[i]) ? selection[i] : "";
     });
+    if (tool === "appearance") {
+      draft.ref0 = selection[0] || figure.objects[0]?.id || "";
+      setAppearance(draft.ref0);
+    }
     if (tool === "move" && selectedPoint) { draft.x = String(selectedPoint.x); draft.y = String(selectedPoint.y); }
     picked = 0; pendingPoints = [];
+  }
+  function setAppearance(id) {
+    const obj = figure.objects.find(o => o.id === id);
+    draft.label = obj?.label || "";
+    draft.color = obj?.color || "";
+    draft.visible = obj?.hidden ? "no" : "yes";
   }
   function close() { group = ""; tool = ""; draft = {}; pendingPoints = []; picked = 0; optionPage = 0; }
   function number(key) {
@@ -166,7 +183,7 @@ export function createGeometryApp({ changed, changeTab, listBook, writeTable }) 
     return { objects, measures, constraints: figure.constraints.filter(c => !c.refs.some(ref => removed.has(ref))) };
   }
   function fit() {
-    const points = scene.objects.flatMap(o => {
+    const points = scene.objects.filter(o => !figure.objects.find(s=>s.id===o.id)?.hidden).flatMap(o => {
       if (o.kind === "circle") {
         const [cx, cy] = o.points[0], r = o.radius;
         return [[cx - r, cy - r], [cx + r, cy + r]];
@@ -185,7 +202,7 @@ export function createGeometryApp({ changed, changeTab, listBook, writeTable }) 
   async function choose(g, op, fromDeck = false) {
     if (busy || drag) return;
     stop(); clearMessage(); group = g; tool = op;
-    if (["undo", "redo", "new", "zoomIn", "zoomOut", "fit", "pause"].includes(op)) {
+    if (["undo", "redo", "new", "zoomIn", "zoomOut", "fit", "resetView", "pause"].includes(op)) {
       busy = true;
       try {
         if (op === "undo" || op === "redo") {
@@ -196,7 +213,8 @@ export function createGeometryApp({ changed, changeTab, listBook, writeTable }) 
           }
         } else if (op === "new") {
           await accept(geoBlank()); name = ""; storedRaw = null; selection = []; animation = null;
-        } else if (op === "fit") fit();
+        } else if (op === "resetView") { camera={x:0,y:0,scale:30}; pointer=null; changed(); }
+        else if (op === "fit") fit();
         else if (op !== "pause") zoom(op === "zoomIn" ? 1.5 : 1 / 1.5);
         close();
       } catch (err) { error(err); } finally { busy = false; }
@@ -274,6 +292,16 @@ export function createGeometryApp({ changed, changeTab, listBook, writeTable }) 
       } else if (tool === "move") {
         await accept(figure, { id: refs[0], x: number("x"), y: number("y") });
         selection = refs;
+      } else if (tool === "tracePoint") {
+        pointer = [number("x"),number("y")];
+        selection = [];
+        camera.x = pointer[0]; camera.y = pointer[1];
+        message = geoLabel("tracePoint") + " · (" + pointer.map(geometryDisplay).join(", ") + ")";
+        changed();
+      } else if (tool === "appearance") {
+        const objects = figure.objects.map(o => o.id === refs[0]
+          ? {...o, label:String(draft.label).trim().slice(0,64),color:draft.color,hidden:draft.visible==="no"} : o);
+        await accept({ ...figure,objects });
       } else if (tool === "remove") await accept(removeObject(refs[0]));
       else if (["record", "play"].includes(tool)) {
         const spec = animationSpec(), result = await call("animate", { ...figure, animation: spec });
@@ -324,6 +352,7 @@ export function createGeometryApp({ changed, changeTab, listBook, writeTable }) 
     control.value = String(draft[key] ?? "");
     const update = () => {
       draft[key] = control.value;
+      if (tool === "appearance" && key === "ref0") setAppearance(control.value);
       if (tool === "move" && key === "ref0") {
         const point = figure.objects.find(o => o.id === control.value);
         if (point) { draft.x = String(point.x); draft.y = String(point.y); }
@@ -342,7 +371,7 @@ export function createGeometryApp({ changed, changeTab, listBook, writeTable }) 
     const field = (k, caption = geoLabel(k), options) => bindField(form, k, caption, options);
     form.addEventListener("submit", e => { e.preventDefault(); submit(); });
     if (isObject()) field("id", geoLabel("name"));
-    if (tool === "point" || tool === "move") { field("x"); field("y"); }
+    if (["point","move","tracePoint"].includes(tool)) { field("x"); field("y"); }
     if (tool === "function") {
       field("expression", "y = f(x)"); field("x", "xₘᵢₙ"); field("y", "xₘₐₓ");
     }
@@ -370,6 +399,11 @@ export function createGeometryApp({ changed, changeTab, listBook, writeTable }) 
     }
     if (tool === "exportLists") field("startList");
     if (tool === "exportSheet") field("startCell");
+    if (tool === "appearance") {
+      field("visible", t("graph.visible"), [["yes",t("palette.stateOn")],["no",t("palette.stateOff")]]);
+      field("color",t("graph.color"),[["","—"],...Array.from({length:6},(_,i)=>["curve"+(i+1),localizeDigits(String(i+1))])]);
+      field("label",t("bundle.text"));
+    }
     if (tool === "save") field("name");
     if (tool === "load") field("name", geoLabel("saved"), names());
     const apply = el("button", { type: "submit", text: geoLabel("apply"), dataset: { geoAction: "apply" } });
@@ -493,9 +527,23 @@ export function createGeometryApp({ changed, changeTab, listBook, writeTable }) 
     while (draft.count > 3 && !draft["ref" + (draft.count - 1)]) draft.count--;
   }
   function pointerEvents(svg) {
-    let gesture = null;
+    let gesture = null, pinch = null;
+    const touches = new Map();
+    const midpoint = () => {
+      const [a,b] = [...touches.values()];
+      return { clientX:(a[0]+b[0])/2, clientY:(a[1]+b[1])/2, span:Math.hypot(b[0]-a[0],b[1]-a[1]) };
+    };
     svg.addEventListener("pointerdown", event => {
-      if (busy || drag || gesture || event.button !== 0) return;
+      if (busy || drag || event.button !== 0) return;
+      if (event.pointerType === "touch" && !tool && touches.size < 2) {
+        touches.set(event.pointerId,[event.clientX,event.clientY]);
+        if (touches.size === 2) {
+          const mid = midpoint();
+          pinch = { original:{...camera}, anchor:geometryPointer(svg,mid,camera), span:mid.span };
+          gesture = null; svg.setPointerCapture(event.pointerId); return;
+        }
+      }
+      if (gesture) return;
       stop();
       const pos = geometryPointer(svg, event, camera);
       if (!pos) return;
@@ -506,7 +554,23 @@ export function createGeometryApp({ changed, changeTab, listBook, writeTable }) 
       svg.focus({ preventScroll: true });
     });
     svg.addEventListener("pointermove", event => {
-      if (!gesture?.movable || gesture.pointerId !== event.pointerId) return;
+      if (touches.has(event.pointerId)) touches.set(event.pointerId,[event.clientX,event.clientY]);
+      if (pinch && touches.size===2) {
+        const mid=midpoint();
+        if (!pinch.span || !pinch.anchor) return;
+        camera.scale=Math.max(1e-6,Math.min(1e6,pinch.original.scale*mid.span/pinch.span));
+        const target=geometryPointer(svg,mid,camera);
+        if (target) { camera.x+=pinch.anchor[0]-target[0]; camera.y+=pinch.anchor[1]-target[1]; paint(); }
+        return;
+      }
+      if (!gesture || gesture.pointerId !== event.pointerId) return;
+      if (!tool && !gesture.id && event.pointerType === "touch") {
+        if (!gesture.panning && Math.hypot(event.clientX-gesture.startX,event.clientY-gesture.startY)<4) return;
+        const target=geometryPointer(svg,event,camera);
+        if (target) { camera.x+=gesture.pos[0]-target[0]; camera.y+=gesture.pos[1]-target[1]; gesture.panning=true; paint(); }
+        return;
+      }
+      if (!gesture.movable) return;
       if (!drag && Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) < 2) return;
       const point = geometryPointer(svg, event, camera);
       if (!point) return;
@@ -517,8 +581,14 @@ export function createGeometryApp({ changed, changeTab, listBook, writeTable }) 
       queueDrag({ id: gesture.id, x: point[0], y: point[1] });
     });
     async function finish(event, cancel) {
+      touches.delete(event.pointerId);
+      if (pinch) {
+        if (svg.hasPointerCapture(event.pointerId)) svg.releasePointerCapture(event.pointerId);
+        if (!touches.size) { pinch=null; changed(); }
+        return;
+      }
       if (!gesture || gesture.pointerId !== event.pointerId) return;
-      const { id, pos } = gesture;
+      const { id, pos, panning } = gesture;
       gesture = null;
       if (svg.hasPointerCapture(event.pointerId)) svg.releasePointerCapture(event.pointerId);
       if (drag) {
@@ -529,7 +599,7 @@ export function createGeometryApp({ changed, changeTab, listBook, writeTable }) 
         else scene = baseScene;
         drag = null; refresh(); return;
       }
-      if (!cancel) pickedObject(id, pos);
+      if (panning) changed(); else if (!cancel) pickedObject(id, pos);
     }
     svg.addEventListener("pointerup", e => finish(e, false));
     svg.addEventListener("pointercancel", e => finish(e, true));
@@ -588,7 +658,7 @@ export function createGeometryApp({ changed, changeTab, listBook, writeTable }) 
     if (key === "ok" || key === "exe") {
       const pos = pointer || [camera.x, camera.y], nearby = [...scene.objects, ...pendingPoints.map(o => ({
         id: o.id, kind: "point", points: [[o.x, o.y]],
-      }))].filter(o => o.kind === "point").map(o => ({
+      }))].filter(o => o.kind === "point" && !figure.objects.find(item=>item.id===o.id)?.hidden).map(o => ({
         id: o.id, distance: Math.hypot(o.points[0][0] - pos[0], o.points[0][1] - pos[1]) * camera.scale,
       })).sort((a, b) => a.distance - b.distance);
       const svg = canvasFocused ? active : views.get(false)?.svg, matrix = svg?.getScreenCTM();
@@ -600,6 +670,7 @@ export function createGeometryApp({ changed, changeTab, listBook, writeTable }) 
     return false;
   }
   return {
+    documentName: () => name,
     tools: menu, move, calculate() { finishPolygon(); return submit(); },
     back() {
       if (playback) { stop(); paint(); return true; }

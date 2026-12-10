@@ -118,15 +118,21 @@ export function initModals({
     link.addEventListener("click", event => showSection(link.dataset.settingsTarget, event.detail === 0));
   }
   sectionSelect.addEventListener("change", () => showSection(sectionSelect.value));
-  scrollPane.addEventListener("scroll", () => {
-    const top = scrollPane.getBoundingClientRect().top + 2;
-    let active = sectionLinks[0];
-    for (const [index, heading] of sectionHeadings.entries()) {
-      if (heading.parentElement.getBoundingClientRect().top <= top) active = sectionLinks[index];
+  function syncVisibleSection() {
+    if (!scrollPane.clientHeight) return;
+    const bounds = scrollPane.getBoundingClientRect();
+    const marker = bounds.top + Math.min(72, bounds.height / 4);
+    const visible = sectionHeadings.filter(heading => heading.parentElement.getClientRects().length);
+    let active = visible[0];
+    for (const heading of visible) {
+      if (heading.parentElement.getBoundingClientRect().top <= marker) active = heading;
     }
-    if (scrollPane.scrollTop + scrollPane.clientHeight >= scrollPane.scrollHeight - 1) active = sectionLinks.at(-1);
-    markSection(active.dataset.settingsTarget);
-  }, { passive: true });
+    if (scrollPane.scrollTop > 0 && Math.ceil(scrollPane.scrollTop + scrollPane.clientHeight) >= scrollPane.scrollHeight)
+      active = visible.at(-1);
+    if (active) markSection(active.id.slice("settings-".length));
+  }
+  scrollPane.addEventListener("scroll", syncVisibleSection, { passive: true });
+  new ResizeObserver(syncVisibleSection).observe(scrollPane);
   markSection("workspace");
   settingsModal.querySelectorAll("[data-settings-icon]").forEach(node => mountIcon(node, node.dataset.settingsIcon, 17));
   byId("settingsFormatLink").addEventListener("click", () => {
@@ -298,7 +304,8 @@ export function initModals({
       settingsSciResumeCheckbox.checked = Boolean(settings.cardLayouts?.scientific?.resumeOnPowerOn);
     }
 
-    byId("settingsMiniModeSelect").value = settings.miniDefaultMode || "standard";
+    const miniMode = byId("settingsMiniModeSelect");
+    if (miniMode) miniMode.value = settings.miniDefaultMode || "standard";
     syncFinishField();
     const instrument = getInstrumentSettings();
     byId("settingsInstrumentLink").hidden = !visibleSet.has("scientific");
@@ -527,7 +534,7 @@ export function initModals({
     syncSettingsUi();
   });
 
-  byId("settingsMiniModeSelect").addEventListener("change", async (event) => {
+  byId("settingsMiniModeSelect")?.addEventListener("change", async (event) => {
     await updateSettings({ miniDefaultMode: event.target.value });
     syncSettingsUi();
   });

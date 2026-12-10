@@ -1,4 +1,6 @@
 import { textbookExpression } from "./textbook.js";
+import { el } from "../dom.js";
+import { t } from "../i18n.js";
 
 // Slot offsets refer to the editable UTF-16 source. The same source can be pasted,
 // copied, restored from history, or assembled by inserting templates on the deck.
@@ -71,6 +73,32 @@ export function mathDocument(source) {
 /** The linear input and the two-dimensional worksheet share UTF-16 selection offsets.
  * Template edits are atomic transactions. Native typing, paste and IME keep the input as
  * their editing surface; the visual lanes only project and navigate its selected range. */
+function semanticExpression(source) {
+  const namespace = document.getElementById("mathNamespace").content.firstElementChild.namespaceURI;
+  function mathNode(tag, ...children) {
+    const node = document.createElementNS(namespace, tag);
+    node.append(...children);
+    return node;
+  }
+  function renderNode(node) {
+    switch (node.kind) {
+      case "number": return mathNode("mn", node.value);
+      case "symbol": return mathNode("mi", node.id);
+      case "root": return mathNode("msqrt", renderNode(node.radicand));
+      case "power": return mathNode("msup", renderNode(node.base), renderNode(node.exponent));
+      case "fraction": return mathNode("mfrac", renderNode(node.numerator), renderNode(node.denominator));
+      case "binary": return mathNode("mrow", renderNode(node.left), mathNode("mo", node.op), renderNode(node.right));
+      case "unary": return mathNode("mrow", mathNode("mo", node.op), renderNode(node.operand));
+      case "call": return mathNode("mrow", mathNode("mi", node.name), mathNode("mo", "("),
+        ...node.args.flatMap((arg, i) => i ? [mathNode("mo", ","), renderNode(arg)] : [renderNode(arg)]), mathNode("mo", ")"));
+      default: return mathNode("mtext", source);
+    }
+  }
+  const math = mathNode("math", renderNode(mathDocument(source)));
+  math.classList.add("sr-only");
+  return math;
+}
+
 export function createMathEditor(field, view) {
   const undoStack = [],
     redoStack = [];
@@ -97,6 +125,10 @@ export function createMathEditor(field, view) {
   function highlight() {
     const current = containing()[0];
     for (const s of slots()) s.classList.toggle("is-current", s === current);
+    const names = { numerator: "math.numerator", denominator: "math.denominator", exponent: "math.exponent",
+      radicand: "math.radicand", base: "math.base", lower: "math.lower", upper: "math.upper" };
+    if (current) field.setAttribute("aria-description", t(names[current.dataset.mathSlot] || "math.argument"));
+    else field.removeAttribute("aria-description");
   }
   function select(a, b = a) {
     field.focus({ preventScroll: true });
@@ -109,8 +141,14 @@ export function createMathEditor(field, view) {
       redoStack.length = 0;
     }
     expected = field.value;
-    view.replaceChildren(...(field.value ? [textbookExpression(field.value, true)] : []));
+    view.replaceChildren();
     view.setAttribute("aria-label", field.value);
+    if (field.value) {
+      const visual = el("span");
+      visual.setAttribute("aria-hidden", "true");
+      visual.append(textbookExpression(field.value, true));
+      view.append(visual, semanticExpression(field.value));
+    }
     highlight();
   }
   function changed() {

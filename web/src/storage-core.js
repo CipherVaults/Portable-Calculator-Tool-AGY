@@ -185,6 +185,8 @@ export function buildHistoryCsv(entries, notesById, snapshotField) {
     "noteBody",
   ];
   if (includeSnapshot) header.push(snapshotField);
+  const includeCapsule = entries.some(entry => entry.inputs?.capsule);
+  if (includeCapsule) header.push("computationCapsule");
   const lines = [escapeCsvRow(header)];
   for (const e of entries) {
     const noteDoc = notesById instanceof Map ? notesById.get(e.id) : null;
@@ -205,6 +207,7 @@ export function buildHistoryCsv(entries, notesById, snapshotField) {
         noteDoc?.headline ?? e.note?.headline ?? "",
         noteDoc?.body ?? "",
         ...(includeSnapshot ? [e[snapshotField] ? JSON.stringify(e[snapshotField]) : ""] : []),
+        ...(includeCapsule ? [e.inputs?.capsule ? JSON.stringify(e.inputs.capsule) : ""] : []),
       ])
     );
   }
@@ -240,7 +243,7 @@ function validateMemoryBankPart(bank) {
   return { ok: true, value: { slots } };
 }
 
-function validateStatListFilesPart(listFiles) {
+export function validateStatListFilesPart(listFiles) {
   if (listFiles === null || listFiles === undefined) return { ok: true, value: null };
   if (!isPlainObj(listFiles)) {
     return { ok: false, code: "invalid_stat_lists", message: "Statistical list files part must be an object." };

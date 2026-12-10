@@ -18,7 +18,6 @@ import {
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildManual } from "./build-manual.mjs";
 import { languageMenu } from "../Documentation/manual-source/examples.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -41,6 +40,7 @@ const CSS_ORDER = [
   "styles/retro-win95.css",
   "styles/instrument-graph.css",
   "styles/lcd.css",
+  "styles/platform.css",
 ];
 
 // Topological ES module order for zero-dependency single-file bundle
@@ -55,6 +55,7 @@ const JS_BUNDLE_ORDER = [
   "src/dom.js",
   "src/history-dock.js",
   "src/storage-core.js",
+  "src/platform-capabilities.js",
   "src/storage.js",
   "src/engine.js",
   "src/marks.js",
@@ -95,6 +96,7 @@ const JS_BUNDLE_ORDER = [
   "src/palette.js",
   "src/modals.js",
   "src/mini-windows.js",
+  "src/mini-migration.js",
   "src/main.js",
 ];
 
@@ -145,7 +147,7 @@ function copyDirClean(srcDir, dstDir) {
   for (const file of walkFiles(srcDir)) {
     const rel = relative(srcDir, file).replace(/\\/g, "/");
     if (rel === "sw.template.js") continue;
-    const dst = join(dstDir, rel);
+    const dst = join(dstDir, rel.replace(/^src\/install-icons\//, "icons/"));
     mkdirSync(dirname(dst), { recursive: true });
     copyFileSync(file, dst);
   }
@@ -176,6 +178,16 @@ function buildServedPwa() {
   for (const iconName of ["128x128.png", "192x192.png", "512x512.png", "icon.png"]) {
     copyFileSync(join(ROOT, "src-tauri", "icons", iconName), join(iconsDir, iconName));
   }
+
+  const manifestPath = join(OUT_WEB, "manifest.webmanifest");
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const icon = (src, size, purpose) => ({ src: "./icons/" + src, sizes: size + "x" + size, type: "image/png", purpose });
+  Object.assign(manifest, {
+    id: "./", start_url: "./", scope: "./",
+    icons: [icon("192x192.png", 192, "any"), icon("512x512.png", 512, "any"),
+      icon("maskable-192.png", 192, "maskable"), icon("maskable-512.png", 512, "maskable")],
+  });
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
 
   // Compute deterministic SHA-256 asset list for Service Worker
   const files = walkFiles(OUT_WEB)
@@ -256,7 +268,7 @@ function buildSingleFileHtml(manualBody) {
   // Strip external stylesheet, manifest, icon, prepaint script, module script, and served CSP meta
   let outHtml = rawHtml
     .replace(/^\s*<meta\s+http-equiv="Content-Security-Policy"[^>]*>\r?\n/gm, "")
-    .replace(/^\s*<link\s+rel="(?:manifest|icon|stylesheet)"[^>]*>\r?\n/gm, "")
+    .replace(/^\s*<link\s+rel="(?:manifest|icon|apple-touch-icon|stylesheet)"[^>]*>\r?\n/gm, "")
     .replace(/^\s*<script\s+src="\.\/src\/prepaint\.js"><\/script>\r?\n/gm, "")
     .replace(/^\s*<script\s+type="module"[^>]*><\/script>\r?\n/gm, "")
     .replace(/src="\.\/icons\/128x128\.png"/g, `src="data:image/png;base64,${icon128B64}"`);
@@ -291,7 +303,12 @@ function main() {
     process.exit(1);
   }
   syncStaticI18nCatalogsModule();
-  const manual = buildManual();
+  // The manual has its own publisher. Embed its checked-in reader without
+  // rewriting that source as a side effect of packaging the calculator.
+  const manualHtml = readFileSync(join(WEB_SRC, "manual", "index.html"), "utf8");
+  const body = /<body class="manual-page">\s*([\s\S]+?)\s*<script>/.exec(manualHtml)?.[1];
+  if (!body) throw new Error("Missing published manual reader");
+  const manual = { body, bytes: Buffer.byteLength(manualHtml) };
   const pwa = buildServedPwa();
   const single = buildSingleFileHtml(manual.body);
   console.log(

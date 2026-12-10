@@ -3,6 +3,7 @@ import { engineCall } from "../engine.js";
 import { t, normalizeAsciiDigits, localizeDigits, getCurrentLocale } from "../i18n.js";
 import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList } from "../locale-number.js";
 import { statPlot } from "./stat-plot.js";
+import { scienceDiagnosticRows } from "./scientific-panels.js";
 
 const statModels = {
   linearAxB: "ax + b",
@@ -90,7 +91,7 @@ function statBatch(raw) {
   return values;
 }
 
-export function createStatLab({ listBook, changed, changeTab, saveFunction, publishVariable, angle }) {
+export function createStatLab({ listBook, changed, changeTab, saveFunction, publishVariable, angle, recordStatResult }) {
   const defaults = {
     list: "1",
     row: "1",
@@ -113,6 +114,8 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     sigma2: "1",
     level: "0.95",
     pooled: "0",
+    intervalMethod: "wald",
+    welch: "0",
     n: "10",
     mean: "0",
     sd: "1",
@@ -565,6 +568,11 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     const oneOrTwo = /^(z|t|propZ)[12]$/.test(kind) || kind === "f2",
       two = kind.endsWith("2"),
       prop = kind.startsWith("prop");
+    if (interval && kind === "propZ1")
+      fields.push(input("intervalMethod", t("sci.method"), {
+        options: [["wald","Wald"],["wilson","Wilson"],["clopperPearson","Clopper–Pearson"]], update:true,
+      }));
+    if (kind === "anova1") fields.push(input("welch","Welch",{options:yesNo,update:true}));
     if (oneOrTwo) {
       fields.push(
         input("source", statCaption("source"), {
@@ -633,6 +641,8 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     const interval = tab === "intervals",
       kind = interval ? s.interval : s.test;
     const req = { kind, ...(interval ? { interval: true, level: statNum(s.level) } : {}) };
+    if (interval && kind === "propZ1" && s.intervalMethod !== "wald") req.intervalMethod = s.intervalMethod;
+    if (kind === "anova1" && s.welch === "1") req.welch = true;
     if (kind.startsWith("chi")) {
       if (kind === "chiInd")
         req.table = s.table
@@ -763,6 +773,20 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       zoom = 1;
       refresh();
       lcd?.querySelector(".stat-result")?.scrollIntoView({ block: "nearest" });
+      if ((next.inference || next.model) && recordStatResult) {
+        const outcome = next.inference || next.model;
+        const numbers = Object.entries({estimate:"θ̂", statistic:"T", p:"p", df:"df", df2:"df₂",
+          lower:"L", upper:"U", se:"SE", r:"r", rSquared:"R²", mse:"MSE"}).filter(([key])=>outcome[key] != null)
+          .map(([k,label])=>label+" = "+outcome[k]);
+        if (next.model?.expression) numbers.unshift("ŷ = " + next.model.expression);
+        for (const row of outcome.rows ?? []) {
+          if (row.f != null || row.p != null) numbers.push(String(row.source) + " · F = " + (row.f ?? "—") + " · p = " + (row.p ?? "—"));
+        }
+        const info = scienceDiagnosticRows(outcome).map(([k,v])=>k+" = "+v);
+        const label = next.model ? t("lab.models") + " · " + statModels[s.model] : statTestTitle(tab === "intervals" ? s.interval : s.test);
+        await recordStatResult(label, [...numbers,...info].join(" · "),
+          {workbench:"stat", statTab:tab, fields:{...s}, listFile:currentFile()}, outcome);
+      }
     } catch (e) {
       if (task === generation) {
         result = null;
@@ -854,6 +878,13 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
   function resultPanel() {
     const { model, inference, layers } = result;
     const shown = el("section", { className: "stat-result", attrs: { "aria-label": t("lcd.result") } });
+    if (result.storedText !== undefined) {
+      shown.append(el("output", {text:result.storedText}));
+      return shown;
+    }
+    for (const [label,value] of scienceDiagnosticRows(inference || model || {})) {
+      shown.append(el("p",{text:label+" · "+value}));
+    }
     if (layers?.length) {
       shown.append(statPlot(layers, { zoom, cursor, traceLayer, label: t(statTabs[tab]) }));
       if (tab === "chart" && layers.length > 1)
@@ -1101,6 +1132,11 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
   }
   return {
     calculate,
+    showOriginal(text) {
+      generation++;
+      result = {storedText:text};
+      message="";error=false;refresh();
+    },
     render(host, next) {
       if (next !== tab) {
         discard();

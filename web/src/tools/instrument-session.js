@@ -40,8 +40,8 @@ const instrumentNumberPattern = new RegExp(
     ")?i)$",
 );
 const instrumentSessionNumber = (v) => instrumentSessionText(v, 192) && instrumentNumberPattern.test(v);
-function instrumentSessionFields(fields) {
-  if (!instrumentSessionOwn(fields) || Object.keys(fields).length > 160) return false;
+function instrumentSessionFields(fields, limit = 160) {
+  if (!instrumentSessionOwn(fields) || Object.keys(fields).length > limit) return false;
   return Object.entries(fields).every(
     ([k, v]) =>
       /^[a-zA-Z0-9_-]{1,48}$/.test(k) &&
@@ -70,7 +70,32 @@ function instrumentBindings(v) {
   );
 }
 function instrumentSeed(n) {
-  return Number.isInteger(n) && n >= 0 && n <= 0xffffffff;
+  return (Number.isSafeInteger(n) && n >= 0) ||
+    (typeof n === "string" && /^(?:0|[1-9]\d{0,19})$/.test(n) && BigInt(n) <= 18446744073709551615n);
+}
+function instrumentCells(cells) {
+  return Array.isArray(cells) && cells.length <= 2048 && cells.every((cell) =>
+    instrumentSessionOwn(cell) && /^[A-Z][1-9]\d{0,2}$/.test(cell.address) &&
+    instrumentSessionText(cell.source, 1024));
+}
+function instrumentCellTags(tags) {
+  return instrumentSessionOwn(tags) && Object.keys(tags).length <= 2048 &&
+    Object.entries(tags).every(([address, tag]) => /^[A-Z][1-9]\d{0,2}$/.test(address) && [1, 2, 3].includes(tag));
+}
+function instrumentWorkbooks(books) {
+  return Array.isArray(books) && books.length <= 32 &&
+    new Set(books.map(book => book?.name)).size === books.length &&
+    books.every(book => instrumentSessionOwn(book) && instrumentSessionText(book.name, 64) && book.name.trim() &&
+      instrumentCells(book.cells) && instrumentCellTags(book.tags ?? {}));
+}
+function instrumentRegisterBank(bank) {
+  const decimal = v => instrumentSessionNumber(v) && !v.endsWith("i");
+  const cell = v => decimal(v) || (Array.isArray(v) && v.length === 2 && v.every(decimal));
+  return instrumentSessionOwn(bank) && Object.entries(bank).every(([kind, registers]) =>
+    ["mat", "vct"].includes(kind) && instrumentSessionOwn(registers) && Object.entries(registers).every(([key, value]) =>
+      /^(?:[A-Z]|Ans)$/.test(key) && Array.isArray(value) && value.length > 0 && value.length <= 16 &&
+      (kind === "vct" ? value.every(cell) : value.every(row => Array.isArray(row) && row.length === value[0]?.length &&
+        row.length > 0 && row.length <= 16 && row.every(cell)))));
 }
 function instrumentWorksheet(v) {
   return (
@@ -148,19 +173,16 @@ export function isInstrumentSessionDocument(s) {
     ([id, data]) =>
       instrumentSessionApps.has(id) &&
       instrumentSessionOwn(data) &&
-      instrumentSessionFields(data.fields) &&
+      instrumentSessionFields(data.fields, id === "matrix" ? 530 : 160) &&
       (data.op === undefined || instrumentSessionText(data.op, 40)) &&
       (data.size === undefined || instrumentSessionText(data.size, 4)) &&
-      (data.cells === undefined ||
-        (id === "sheet" &&
-          Array.isArray(data.cells) &&
-          data.cells.length <= 2048 &&
-          data.cells.every(
-            (c) =>
-              instrumentSessionOwn(c) &&
-              /^[A-Z][1-9]\d{0,2}$/.test(c.address) &&
-              instrumentSessionText(c.source, 1024),
-          ))),
+      (data.cells === undefined || (id === "sheet" && instrumentCells(data.cells))) &&
+      (data.stale === undefined || (id === "sheet" && typeof data.stale === "boolean")) &&
+      (data.tags === undefined || (id === "sheet" && instrumentCellTags(data.tags))) &&
+      (data.books === undefined || (id === "sheet" && instrumentWorkbooks(data.books))) &&
+      (data.activeBook === undefined || (id === "sheet" && instrumentSessionText(data.activeBook,64) &&
+        (data.activeBook === "" || data.books?.some(book => book.name === data.activeBook)))) &&
+      (data.bank === undefined || (id === "matrix" && instrumentRegisterBank(data.bank))),
   );
 }
 
@@ -430,6 +452,19 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
       } catch {
         return false;
       }
+    },
+    importForReload(parts) {
+      if (!storage || readOnly || storage.getItem(key) !== raw) return false;
+      const oldLists = api.snapshotRawListFiles();
+      if (!api.importAllListFiles(parts.statListFiles) || !api.replaceDocument(parts.scientificSession)) {
+        api.restoreRawListFiles(oldLists);
+        return false;
+      }
+      // The replacement owns this generation. Keep pagehide and pending
+      // debounce callbacks from writing the departing instrument over it.
+      clearTimeout(timer);
+      readOnly = true;
+      return true;
     },
     replaceDocument(doc) {
       if (!storage || !isInstrumentSessionDocument(doc)) return false;
