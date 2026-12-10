@@ -42,6 +42,8 @@ enum Relation {
 }
 struct Rule<'a> {
     source: &'a str,
+    explicit_parameter: bool,
+    cartesian: bool,
     horizontal: bool,
     relation: Relation,
     domain: Option<[f64; 2]>,
@@ -51,7 +53,12 @@ struct Rule<'a> {
 fn parse_rule(text: &str, coefficient: f64) -> Result<Rule<'_>> {
     let text = text.trim();
     // The arguments within a suffix may themselves contain commas.
-    let (head, spec) = if let Some(at) = text.rfind('[') {
+    let suffix = text.rfind('[').or_else(|| {
+        let at = text.rfind('(')?;
+        let inner = text[at + 1..].strip_suffix(')')?;
+        inner.contains('=').then_some(at)
+    });
+    let (head, spec) = if let Some(at) = suffix {
         let prefix = text[..at].trim_end();
         (
             prefix.strip_suffix(',').unwrap_or(prefix).trim_end(),
@@ -90,10 +97,12 @@ fn parse_rule(text: &str, coefficient: f64) -> Result<Rule<'_>> {
     let mut parameter = String::from("a");
     let mut vals = vec![coefficient];
     if let Some(raw) = spec {
+        let single = raw.starts_with('(');
+        let (open, close) = if single { ('(', ')') } else { ('[', ']') };
         let fields = raw
             .trim()
-            .strip_prefix('[')
-            .and_then(|s| s.strip_suffix(']'))
+            .strip_prefix(open)
+            .and_then(|s| s.strip_suffix(close))
             .ok_or_else(|| domain("Invalid graph suffix."))?;
         let (name, numbers) = fields
             .split_once('=')
@@ -113,6 +122,7 @@ fn parse_rule(text: &str, coefficient: f64) -> Result<Rule<'_>> {
                 || !n.as_bytes()[0].is_ascii_alphabetic()
                 || matches!(n.to_ascii_lowercase().as_str(), "x" | "y" | "e")
                 || list.len() > 12
+                || (single && list.len() != 1)
             {
                 return Err(domain("Invalid parameter list."));
             }
@@ -129,12 +139,124 @@ fn parse_rule(text: &str, coefficient: f64) -> Result<Rule<'_>> {
     }
     Ok(Rule {
         source,
+        explicit_parameter: spec.is_some_and(|s| s.contains('=')),
+        cartesian: true,
         horizontal,
         relation,
         domain: range,
         parameter,
         values: vals,
     })
+}
+
+/// Substitute each brace list at the same index. Independent parameter suffixes
+/// are applied to each resulting expression.
+fn inline_family(src: &str) -> Result<Vec<String>> {
+    let mut expressions = vec![String::new()];
+    let mut tail = src;
+    let mut width = None;
+    while let Some((prefix, rest)) = tail.split_once('{') {
+        let (items, after) = rest
+            .split_once('}')
+            .ok_or_else(|| domain("Unclosed graph list."))?;
+        let values: Vec<_> = items.split(',').map(str::trim).collect();
+        if values.len() > 24
+            || values
+                .iter()
+                .any(|item| !item.parse::<f64>().is_ok_and(f64::is_finite))
+            || prefix.contains('}')
+        {
+            return Err(domain("Use a bounded list of finite numbers."));
+        }
+        if width.is_some_and(|n| n != values.len()) {
+            return Err(domain("Inline lists in a curve must have equal lengths."));
+        }
+        if width.is_none() {
+            width = Some(values.len());
+            expressions.resize(values.len(), String::new());
+        }
+        for (expr, value) in expressions.iter_mut().zip(values) {
+            expr.push_str(prefix);
+            expr.push('(');
+            expr.push_str(value);
+            expr.push(')');
+        }
+        tail = after;
+    }
+    if tail.contains('}') {
+        return Err(domain("Unexpected graph list terminator."));
+    }
+    for expr in &mut expressions {
+        expr.push_str(tail);
+    }
+    Ok(expressions)
+}
+
+fn addresses(functions: &[FunctionSpec]) -> Vec<String> {
+    functions
+        .iter()
+        .map(|f| {
+            let id = f.id.to_ascii_lowercase();
+            format!("y{}", id.strip_prefix(['f', 'y']).unwrap_or(&id))
+        })
+        .collect()
+}
+
+/// Resolve addressed Cartesian functions using the same substitution and cycle
+/// limits as Explore. Keep unaddressed expressions in their original spelling.
+pub(crate) fn solve_source(
+    functions: &[FunctionSpec],
+    selected: usize,
+    bindings: &[(&str, f64)],
+) -> Result<String> {
+    let ids = addresses(functions);
+    let expression = &functions[selected].expression;
+    let has_reference = expression
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|token| ids.iter().any(|id| id.eq_ignore_ascii_case(token)));
+    let has_suffix = expression.contains('[')
+        || expression
+            .rfind('(')
+            .is_some_and(|p| expression[p..].contains('='));
+    if !has_reference && !has_suffix && bindings.is_empty() {
+        return Ok(expression.clone());
+    }
+    let rules = functions
+        .iter()
+        .map(|f| {
+            let mut rule = parse_rule(&f.expression, 1.0)?;
+            rule.cartesian = f.plot_type.unwrap_or_default() == crate::sampler::PlotType::Rect;
+            let [lo, hi] = rule.domain.unwrap_or([f64::NEG_INFINITY, f64::INFINITY]);
+            let lo = f.x_min.map_or(lo, |x| x.max(lo));
+            let hi = f.x_max.map_or(hi, |x| x.min(hi));
+            rule.domain = (lo.is_finite() || hi.is_finite()).then_some([lo, hi]);
+            Ok(rule)
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let mut expression = expand(
+        rules[selected].source,
+        &rules,
+        &ids,
+        "x",
+        &mut vec![selected],
+        0,
+        Some(bindings),
+    )?;
+    if has_suffix {
+        append_domain_gate(&mut expression, "x", rules[selected].domain);
+    }
+    Ok(expression)
+}
+
+fn append_domain_gate(expression: &mut String, argument: &str, domain: Option<[f64; 2]>) {
+    if let Some([lo, hi]) = domain {
+        if lo.is_finite() {
+            expression.push_str(&format!("+0*sqrt(({argument})-({lo:e}))"));
+        }
+        if hi.is_finite() {
+            expression.push_str(&format!("+0*sqrt(({hi:e})-({argument}))"));
+        }
+    }
 }
 
 // Expand addressed curve references with balanced argument parentheses. Length,
@@ -146,10 +268,43 @@ fn expand(
     argument: &str,
     stack: &mut Vec<usize>,
     depth: u8,
+    solve_bindings: Option<&[(&str, f64)]>,
 ) -> Result<String> {
     if depth > 12 {
         return Err(domain("Composite function nesting exceeds its limit."));
     }
+    let current = stack.last().and_then(|&i| rules.get(i));
+    if solve_bindings.is_some()
+        && current.is_some_and(|r| {
+            !r.cartesian
+                || r.horizontal
+                || r.relation != Relation::Eq
+                || r.values.len() != 1
+                || r.source.contains('{')
+        })
+    {
+        return Err(domain(
+            "G-Solve requires a single Cartesian function for each referenced slot.",
+        ));
+    }
+    let bound = |token: &str| {
+        let bindings = solve_bindings?;
+        if let Some(rule) =
+            current.filter(|r| r.explicit_parameter && r.parameter.eq_ignore_ascii_case(token))
+        {
+            return rule.values.first().copied();
+        }
+        bindings
+            .iter()
+            .find(|(key, _)| {
+                if matches!(*key, "X" | "Y" | "T" | "E") {
+                    *key == token
+                } else {
+                    key.eq_ignore_ascii_case(token)
+                }
+            })
+            .map(|(_, v)| *v)
+    };
     let mut out = String::new();
     let mut pos = 0;
     while pos < src.len() {
@@ -157,7 +312,27 @@ fn expand(
             .chars()
             .next()
             .ok_or_else(|| domain("Invalid graph token."))?;
-        if !ch.is_ascii_alphabetic() {
+        if ch.is_ascii_digit() || ch == '.' {
+            // Keep the E in a scientific literal separate from a coefficient E.
+            let start = pos;
+            let bytes = src.as_bytes();
+            while bytes
+                .get(pos)
+                .is_some_and(|b| b.is_ascii_digit() || *b == b'.')
+            {
+                pos += 1;
+            }
+            if matches!(bytes.get(pos), Some(b'e' | b'E')) {
+                let digits = pos + 1 + usize::from(matches!(bytes.get(pos + 1), Some(b'+' | b'-')));
+                if bytes.get(digits).is_some_and(u8::is_ascii_digit) {
+                    pos = digits + 1;
+                    while bytes.get(pos).is_some_and(u8::is_ascii_digit) {
+                        pos += 1;
+                    }
+                }
+            }
+            out.push_str(&src[start..pos]);
+        } else if !ch.is_ascii_alphabetic() {
             out.push(ch);
             pos += ch.len_utf8();
         } else {
@@ -192,23 +367,35 @@ fn expand(
                     }
                     let i = end.ok_or_else(|| domain("Missing composite argument terminator."))?;
                     pos = src.len() - rest.len() + i + 1;
-                    expand(&rest[1..i], rules, ids, argument, stack, depth + 1)?
+                    expand(
+                        &rest[1..i],
+                        rules,
+                        ids,
+                        argument,
+                        stack,
+                        depth + 1,
+                        solve_bindings,
+                    )?
                 } else {
                     argument.to_owned()
                 };
                 stack.push(index);
-                let expanded = expand(rules[index].source, rules, ids, &inner, stack, depth + 1)?;
+                let expanded = expand(
+                    rules[index].source,
+                    rules,
+                    ids,
+                    &inner,
+                    stack,
+                    depth + 1,
+                    solve_bindings,
+                )?;
                 stack.pop();
                 out.push('(');
                 out.push_str(&expanded);
-                if let Some([lo, hi]) = rules[index].domain {
-                    // A domain gate is zero inside its interval and undefined
-                    // outside it. The graph VM propagates that undefined value.
-                    out.push_str(&format!(
-                        "+0*sqrt(({inner})-({lo}))+0*sqrt(({hi})-({inner}))"
-                    ));
-                }
+                append_domain_gate(&mut out, &inner, rules[index].domain);
                 out.push(')');
+            } else if let Some(value) = bound(token) {
+                out.push_str(&format!("({value:e})"));
             } else if word == "x" || word == "y" {
                 out.push('(');
                 out.push_str(argument);
@@ -219,14 +406,22 @@ fn expand(
                     Some("sin" | "cos" | "tan" | "exp" | "ln" | "sqrt")
                 )
             {
-                out.push(char::from(word.as_bytes()[0]));
+                if let Some(value) = bound(&token[..1]) {
+                    out.push_str(&format!("({value:e})"));
+                } else {
+                    out.push(char::from(word.as_bytes()[0]));
+                }
                 out.push(' ');
                 out.push_str(&word[1..]);
             } else if word.len() == 2
                 && word.as_bytes()[0].is_ascii_alphabetic()
                 && matches!(word.as_bytes()[1], b'x' | b'y')
             {
-                out.push(char::from(word.as_bytes()[0]));
+                if let Some(value) = bound(&token[..1]) {
+                    out.push_str(&format!("({value:e})"));
+                } else {
+                    out.push(char::from(word.as_bytes()[0]));
+                }
                 out.push('(');
                 out.push_str(argument);
                 out.push(')');
@@ -242,6 +437,8 @@ fn expand(
 }
 #[derive(Serialize)]
 struct Curve {
+    #[serde(rename = "familyIndex", skip_serializing_if = "Option::is_none")]
+    family_index: Option<usize>,
     id: String,
     expression: String,
     horizontal: bool,
@@ -311,11 +508,7 @@ pub fn run(req: Request) -> Result<Output> {
         .iter()
         .map(|f| parse_rule(&f.expression, a))
         .collect::<Result<Vec<_>>>()?;
-    let ids = req
-        .functions
-        .iter()
-        .map(|f| format!("y{}", f.id.strip_prefix('f').unwrap_or(&f.id)))
-        .collect::<Vec<_>>();
+    let ids = addresses(&req.functions);
     let mut curves = Vec::new();
     let mut series = Vec::new();
     let w = req.window;
@@ -324,8 +517,14 @@ pub fn run(req: Request) -> Result<Output> {
         if !f.enabled {
             continue;
         }
-        let expression = expand(rule.source, &rules, &ids, "x", &mut vec![i], 0)?;
-        for value in &rule.values {
+        let expression = expand(rule.source, &rules, &ids, "x", &mut vec![i], 0, None)?;
+        let family = inline_family(&expression)?;
+        let family_size = family.len() * rule.values.len();
+        for (index, (expression, value)) in family
+            .iter()
+            .flat_map(|expr| rule.values.iter().map(move |v| (expr, v)))
+            .enumerate()
+        {
             if curves.len() >= 24 {
                 return Err(domain("A graph may display up to 24 parameter curves."));
             }
@@ -336,7 +535,7 @@ pub fn run(req: Request) -> Result<Output> {
                     .filter(|(k, _)| !k.eq_ignore_ascii_case(&rule.parameter))
                     .map(|(k, v)| (k.as_str(), *v)),
             );
-            let program = compile_bound(&expression, req.angle_unit, &bindings)?;
+            let program = compile_bound(expression, req.angle_unit, &bindings)?;
             let mut view = if rule.horizontal {
                 Window {
                     x_min: w.y_min,
@@ -356,8 +555,7 @@ pub fn run(req: Request) -> Result<Output> {
                 let spec = FunctionSpec {
                     id: f.id.clone(),
                     expression: expression.clone(),
-                    enabled: true,
-                    x_expression: None,
+                    ..f.clone()
                 };
                 let sample =
                     sample_bound(&view.request(vec![spec], req.angle_unit, 256), &bindings)?;
@@ -374,6 +572,7 @@ pub fn run(req: Request) -> Result<Output> {
                 }
             }
             curves.push(Curve {
+                family_index: (family_size > 1).then_some(index),
                 id: f.id.clone(),
                 expression: f.expression.clone(),
                 horizontal: rule.horizontal,
@@ -510,4 +709,28 @@ pub fn run(req: Request) -> Result<Output> {
         region_runs,
         grid: [WIDTH, HEIGHT],
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inline_lists_preserve_signed_literals_and_refuse_unequal_lengths() {
+        assert_eq!(
+            inline_family("{-1,2}^2+{3,4}").unwrap(),
+            ["(-1)^2+(3)", "(2)^2+(4)"]
+        );
+        assert_eq!(inline_family("{1,2}+{1}").unwrap_err().code, "domain_error");
+        assert_eq!(inline_family("{NaN}").unwrap_err().code, "domain_error");
+    }
+
+    #[test]
+    fn a_parenthesized_parameter_suffix_leaves_ordinary_parentheses_intact() {
+        let rule = parse_rule("y=(x+1)*sin(x)", 2.0).unwrap();
+        assert_eq!(rule.source, "(x+1)*sin(x)");
+        let bound = parse_rule("y=A*(x+1), (A=3)", 2.0).unwrap();
+        assert_eq!(bound.source, "A*(x+1)");
+        assert_eq!(bound.values, [3.0]);
+    }
 }

@@ -1,10 +1,11 @@
 //! Addressed graph calculations for the handheld and its desktop companion.
+use crate::assurance::Assurance;
+use crate::compiler::compile_bound;
 use crate::numerical::{domain, integrate};
 use crate::sampler::{sample_bound, validate_functions_list, PlotType};
-use crate::{
-    compile, AngleUnit, FunctionSpec, GraphError, SampleRequest, SampleResult, TraceRequest,
-};
+use crate::{AngleUnit, FunctionSpec, GraphError, SampleRequest, SampleResult, TraceRequest};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -42,6 +43,9 @@ impl Window {
             plot_type: PlotType::Rect,
             parameter_min: None,
             parameter_max: None,
+            parameter_pitch: None,
+            x_scale: None,
+            y_scale: None,
             extrema: false,
             integral: None,
         }
@@ -59,6 +63,14 @@ pub struct DynamicParameter {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DynamicRequest {
+    #[serde(default)]
+    fixed_coefficients: BTreeMap<String, f64>,
+    #[serde(default)]
+    plot_type: PlotType,
+    #[serde(default)]
+    parameter_min: Option<f64>,
+    #[serde(default)]
+    parameter_max: Option<f64>,
     functions: Vec<FunctionSpec>,
     parameter: DynamicParameter,
     frame_index: u32,
@@ -75,11 +87,37 @@ pub struct DynamicFrame {
     parameter_value: f64,
     sample: SampleResult,
 }
+fn coefficient_name(id: &str) -> bool {
+    matches!(id.as_bytes(), [c] if c.is_ascii_alphabetic() && !matches!(c, b'x' | b'y' | b't' | b'e'))
+}
+
+fn coefficient_bindings(
+    coefficients: &BTreeMap<String, f64>,
+) -> Result<Vec<(&str, f64)>, GraphError> {
+    let mut bindings: Vec<(&str, f64)> = Vec::with_capacity(coefficients.len());
+    for (key, &value) in coefficients {
+        if !coefficient_name(key)
+            || !value.is_finite()
+            || bindings
+                .iter()
+                .any(|(name, _)| name.eq_ignore_ascii_case(key))
+        {
+            return Err(domain(
+                "Use distinct coefficient letters with finite values.",
+            ));
+        }
+        bindings.push((key, value));
+    }
+    Ok(bindings)
+}
+
 pub fn dynamic_frame(req: DynamicRequest) -> Result<DynamicFrame, GraphError> {
     req.window.validate()?;
     let p = req.parameter;
-    if !matches!(p.id.as_str(), "A" | "a" | "k" | "K") || p.step == 0.0 {
-        return Err(domain("Select A or k and a nonzero parameter step."));
+    if !coefficient_name(&p.id) || !p.step.is_finite() || p.step == 0.0 {
+        return Err(domain(
+            "Select a coefficient letter and a finite nonzero step.",
+        ));
     }
     let steps = (p.end - p.start) / p.step;
     if !(0.0..200.0).contains(&steps) {
@@ -90,11 +128,21 @@ pub fn dynamic_frame(req: DynamicRequest) -> Result<DynamicFrame, GraphError> {
         return Err(domain("Frame index is outside the sweep."));
     }
     let parameter_value = p.start + f64::from(req.frame_index) * p.step;
-    let sample = sample_bound(
-        &req.window
-            .request(req.functions, req.angle_unit, req.pixel_width),
-        &[(&p.id, parameter_value)],
-    )?;
+    let mut bindings = coefficient_bindings(&req.fixed_coefficients)?;
+    if bindings
+        .iter()
+        .any(|(name, _)| name.eq_ignore_ascii_case(&p.id))
+    {
+        return Err(domain("The swept coefficient cannot also be fixed."));
+    }
+    bindings.push((&p.id, parameter_value));
+    let mut request = req
+        .window
+        .request(req.functions, req.angle_unit, req.pixel_width);
+    request.plot_type = req.plot_type;
+    request.parameter_min = req.parameter_min;
+    request.parameter_max = req.parameter_max;
+    let sample = sample_bound(&request, &bindings)?;
     Ok(DynamicFrame {
         frame_index: req.frame_index,
         frame_count,
@@ -159,6 +207,8 @@ enum Action {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SolveRequest {
+    #[serde(default)]
+    coefficients: BTreeMap<String, f64>,
     functions: Vec<FunctionSpec>,
     window: Window,
     selected_id: String,
@@ -188,18 +238,27 @@ pub struct SolveResult {
     integral: Option<f64>,
     polygons: Vec<Vec<[f64; 2]>>,
     quality: &'static str,
-    arithmetic_tier: &'static str,
+    #[serde(flatten)]
+    assurance: Assurance,
+    truncated: bool,
+    search_intervals: u32,
+    tolerance: f64,
+    tolerance_kind: &'static str,
     coverage: [f64; 2],
     work: u32,
 }
 
 /// Search the finite window, refining crossings and local minima of the residual.
 /// An interval around a pole can change sign; its candidate must still satisfy the residual.
-fn zeros(f: &impl Fn(f64) -> f64, a: f64, b: f64) -> Result<(Vec<f64>, u32), GraphError> {
-    const N: u32 = 512;
+fn zeros(eval: &impl Fn(f64) -> f64, a: f64, b: f64, integral_cuts: bool) -> (Vec<f64>, u32, bool) {
+    const N: u32 = SEARCH_INTERVALS;
     let step = (b - a) / f64::from(N);
     let mut roots = Vec::new();
-    let mut work = 0;
+    let evaluations = std::cell::Cell::new(0u32);
+    let f = |x| {
+        evaluations.set(evaluations.get() + 1);
+        eval(x)
+    };
     let mut insert = |x: f64| {
         if roots
             .iter()
@@ -210,10 +269,11 @@ fn zeros(f: &impl Fn(f64) -> f64, a: f64, b: f64) -> Result<(Vec<f64>, u32), Gra
     };
     let mut prev = (a, f(a));
     let mut before = prev;
+    let mut sampled_zero = prev.1 == 0.0;
     for i in 1..=N {
         let x = if i == N { b } else { a + f64::from(i) * step };
         let v = f(x);
-        work += 1;
+        sampled_zero &= v == 0.0;
         if prev.1 == 0.0 {
             insert(prev.0);
         }
@@ -225,7 +285,6 @@ fn zeros(f: &impl Fn(f64) -> f64, a: f64, b: f64) -> Result<(Vec<f64>, u32), Gra
             for _ in 0..60 {
                 let mid = lo + (hi - lo) * 0.5;
                 let val = f(mid);
-                work += 1;
                 if !val.is_finite() {
                     break;
                 }
@@ -241,7 +300,7 @@ fn zeros(f: &impl Fn(f64) -> f64, a: f64, b: f64) -> Result<(Vec<f64>, u32), Gra
                 }
             }
             let candidate = lo + (hi - lo) * 0.5;
-            if f(candidate).abs() <= 1e-9 * prev.1.abs().min(v.abs()).max(1.0) {
+            if f(candidate).abs() <= ROOT_TOLERANCE * prev.1.abs().min(v.abs()).max(1.0) {
                 insert(candidate);
             }
         }
@@ -255,7 +314,6 @@ fn zeros(f: &impl Fn(f64) -> f64, a: f64, b: f64) -> Result<(Vec<f64>, u32), Gra
                 } else {
                     lo = l;
                 }
-                work += 2;
             }
             let candidate = lo + (hi - lo) * 0.5;
             if f(candidate).abs() <= 1e-11 * before.1.abs().min(v.abs()).min(1.0) {
@@ -265,14 +323,19 @@ fn zeros(f: &impl Fn(f64) -> f64, a: f64, b: f64) -> Result<(Vec<f64>, u32), Gra
         before = prev;
         prev = (x, v);
     }
-    roots.sort_by(f64::total_cmp);
-    if roots.len() > 128 {
-        return Err(domain(
-            "Too many solutions in this window. Narrow the bounds.",
-        ));
+    if integral_cuts && sampled_zero {
+        // The quadrature still samples the integrand independently, including
+        // the interior of intervals whose endpoints both vanish.
+        roots.clear();
     }
-    Ok((roots, work))
+    roots.sort_by(f64::total_cmp);
+    let truncated = roots.len() > 128;
+    roots.truncate(128);
+    (roots, evaluations.get(), truncated)
 }
+
+const SEARCH_INTERVALS: u32 = 512;
+const ROOT_TOLERANCE: f64 = 1e-9;
 
 pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
     use Action::*;
@@ -282,17 +345,23 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
         let mut choices = req
             .functions
             .iter()
-            .filter(|spec| spec.enabled && spec.id == id);
+            .enumerate()
+            .filter(|(_, spec)| spec.enabled && spec.id == id);
         let found = choices
             .next()
             .ok_or_else(|| domain("Select an enabled function."))?;
         if choices.next().is_some() {
             return Err(domain("Curve identifiers must be unique."));
         }
+        if found.1.plot_type.is_some_and(|kind| kind != PlotType::Rect) {
+            return Err(domain("Select a Cartesian curve for this solve operation."));
+        }
         Ok(found)
     };
-    let main = lookup(&req.selected_id)?;
-    let f = compile(&main.expression, req.angle_unit)?;
+    let bindings = coefficient_bindings(&req.coefficients)?;
+    let (main_index, main) = lookup(&req.selected_id)?;
+    let source = crate::explore::solve_source(&req.functions, main_index, &bindings)?;
+    let f = compile_bound(&source, req.angle_unit, &bindings)?;
     if matches!(req.action, Intersection | AreaBetween) != req.other_id.is_some()
         || matches!(req.action, Integral | AbsoluteIntegral | AreaBetween) != req.bounds.is_some()
         || matches!(req.action, YCal | XCal) != req.input.is_some()
@@ -301,16 +370,49 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
             "The selected action has missing or inapplicable arguments.",
         ));
     }
+    let mut lower = main.x_min.unwrap_or(f64::NEG_INFINITY);
+    let mut upper = main.x_max.unwrap_or(f64::INFINITY);
     let other = if let Some(id) = &req.other_id {
         if id == &req.selected_id {
             return Err(domain("Select two distinct curve IDs."));
         }
-        Some(compile(&lookup(id)?.expression, req.angle_unit)?)
+        let (index, spec) = lookup(id)?;
+        lower = lower.max(spec.x_min.unwrap_or(f64::NEG_INFINITY));
+        upper = upper.min(spec.x_max.unwrap_or(f64::INFINITY));
+        let source = crate::explore::solve_source(&req.functions, index, &bindings)?;
+        Some(compile_bound(&source, req.angle_unit, &bindings)?)
     } else {
         None
     };
-    let win = req.window;
+    let mut win = req.window;
+    if matches!(req.action, Maximum | Minimum | Root | XCal | Intersection) {
+        win.x_min = win.x_min.max(lower);
+        win.x_max = win.x_max.min(upper);
+        if win.x_min >= win.x_max {
+            return Err(domain(
+                "The selected curves have no common search interval in the window.",
+            ));
+        }
+    }
     let coverage = [win.x_min, win.x_max];
+    let (method, tolerance, tolerance_kind) = match req.action {
+        YCal | YIntercept => ("direct_evaluation", f64::EPSILON, "binary64_spacing_at_one"),
+        Maximum | Minimum => (
+            "sampled_extremum_refinement",
+            16.0 * f64::EPSILON,
+            "relative_interpolation_check",
+        ),
+        Root | XCal | Intersection => (
+            "sampled_residual_search",
+            ROOT_TOLERANCE,
+            "scaled_crossing_residual",
+        ),
+        Integral | AbsoluteIntegral | AreaBetween => (
+            "adaptive_gauss_kronrod",
+            1e-11,
+            "per_subintegral_absolute_and_relative_target",
+        ),
+    };
     let mut res = SolveResult {
         points: Vec::new(),
         intervals: Vec::new(),
@@ -318,7 +420,14 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
         integral: None,
         polygons: Vec::new(),
         quality: "binary64",
-        arithmetic_tier: "binary64",
+        assurance: Assurance::new(
+            method,
+            &["Finite sampling can miss narrow features, isolated roots and domain breaks."],
+        ),
+        truncated: false,
+        search_intervals: 0,
+        tolerance,
+        tolerance_kind,
         coverage,
         work: 0,
     };
@@ -328,17 +437,27 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
         YCal | YIntercept => {
             let x = req.input.unwrap_or(0.0);
             let y = f.eval(x);
-            if !y.is_finite() {
+            if x < lower || x > upper || !y.is_finite() {
                 return Err(domain("The function is undefined at this coordinate."));
             }
+            res.assurance.limitations = &["Values are rounded to binary64 precision."];
+            res.assurance.convergence = "not_applicable";
             res.points.push([x, y]);
+            res.coverage = [x, x];
             res.work = 1;
         }
         Maximum | Minimum => {
-            let mut request = win.request(vec![main.clone()], req.angle_unit, 1024);
+            let mut spec = main.clone();
+            spec.expression = source;
+            let mut request = win.request(vec![spec], req.angle_unit, 1024);
             request.extrema = true;
-            let sampled = crate::sample(&request)?;
+            let sampled = sample_bound(&request, &bindings)?;
+            res.search_intervals = sampled.sample_count.saturating_sub(1);
             if let Some(c) = sampled.curves.into_iter().next() {
+                if let Some(error) = c.error {
+                    return Err(error);
+                }
+                res.truncated = c.truncated_extrema[usize::from(req.action == Maximum)];
                 res.points = if req.action == Maximum {
                     c.maxima
                 } else {
@@ -348,22 +467,30 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
             res.work = sampled.sample_count;
         }
         Root | XCal | Intersection => {
+            res.search_intervals = SEARCH_INTERVALS;
             if let Some(g) = other.as_ref().filter(|_| req.action == Intersection) {
                 if let Some((dom_intervals, isolated_pts, work)) =
                     coincident_common_domain(&f, g, win)
                 {
+                    res.assurance.method = "sampled_common_domain";
+                    res.tolerance = 1e-11;
+                    res.tolerance_kind = "scaled_coincidence_check";
                     res.intervals = dom_intervals.iter().map(|iv| [iv.start, iv.end]).collect();
                     res.domain_intervals = dom_intervals;
                     res.points = isolated_pts;
                     res.work = work;
                 } else {
-                    let (xs, work) = zeros(&diff, win.x_min, win.x_max)?;
+                    res.search_intervals += SEARCH_INTERVALS;
+                    let (xs, work, truncated) = zeros(&diff, win.x_min, win.x_max, false);
+                    res.truncated = truncated;
                     res.points = xs.into_iter().map(|x| [x, f.eval(x)]).collect();
                     res.work = work;
                 }
             } else {
                 let input = req.input.unwrap_or(0.0);
-                let (xs, work) = zeros(&|x| diff(x) - input, win.x_min, win.x_max)?;
+                let (xs, work, truncated) =
+                    zeros(&|x| diff(x) - input, win.x_min, win.x_max, false);
+                res.truncated = truncated;
                 res.points = xs.into_iter().map(|x| [x, f.eval(x)]).collect();
                 res.work = work;
             }
@@ -372,32 +499,43 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
             let [a, b] = req
                 .bounds
                 .ok_or_else(|| domain("Integral bounds are required."))?;
+            if a.min(b) < lower || a.max(b) > upper {
+                return Err(domain("Integral bounds exceed the selected curve domain."));
+            }
             if !(b - a).is_finite() {
                 return Err(domain("Integral bounds must have a finite span."));
             }
+            res.coverage = [a.min(b), a.max(b)];
             if a == b {
+                res.assurance.convergence = "not_applicable";
                 res.integral = Some(0.0);
                 return Ok(res);
             }
             let (lo, hi) = (a.min(b), a.max(b));
             let mut cuts = vec![lo];
-            // Split only at isolated crossings. Coincident and zero curves contribute zero.
-            let all_zero = (0..=32).all(|i| diff(lo + (hi - lo) * f64::from(i) / 32.0) == 0.0);
-            if !all_zero {
-                let (crossings, work) = zeros(&diff, lo, hi)?;
-                res.work = work;
-                cuts.extend(crossings.into_iter().filter(|x| *x > lo && *x < hi));
-            }
+            let (crossings, work, truncated) = zeros(&diff, lo, hi, true);
+            res.search_intervals = SEARCH_INTERVALS;
+            res.truncated = truncated;
+            res.work = work;
+            cuts.extend(crossings.into_iter().filter(|x| *x > lo && *x < hi));
             cuts.push(hi);
+            let quadrature_evaluations = std::cell::Cell::new(0u32);
             let mut value = 0.0;
             for ab in cuts.windows(2) {
                 let (l, h) = (ab[0], ab[1]);
-                let area = integrate(&diff, l, h)?;
-                value += if req.action == Integral {
-                    area
-                } else {
-                    area.abs()
-                };
+                value += integrate(
+                    &|x| {
+                        quadrature_evaluations.set(quadrature_evaluations.get() + 1);
+                        let y = diff(x);
+                        if req.action == Integral {
+                            y
+                        } else {
+                            y.abs()
+                        }
+                    },
+                    l,
+                    h,
+                )?;
                 let mut polygon = Vec::with_capacity(130);
                 for i in 0..=64 {
                     let x = l + (h - l) * f64::from(i) / 64.0;
@@ -412,6 +550,7 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
                 }
                 res.polygons.push(polygon);
             }
+            res.work += quadrature_evaluations.get();
             res.integral = Some(if a > b && req.action == Integral {
                 -value
             } else {
@@ -440,7 +579,7 @@ fn coincident_common_domain(
     g: &crate::CompiledProgram,
     win: Window,
 ) -> Option<(Vec<DomainInterval>, Vec<[f64; 2]>, u32)> {
-    const N: usize = 512;
+    const N: usize = SEARCH_INTERVALS as usize;
     let a = win.x_min;
     let b = win.x_max;
     let span = b - a;

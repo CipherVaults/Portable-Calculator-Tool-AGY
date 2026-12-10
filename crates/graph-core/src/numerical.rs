@@ -4,6 +4,7 @@ pub mod distribution;
 pub mod inequality;
 pub mod inference;
 pub mod models;
+mod quadrature;
 pub mod regression;
 use crate::{compile, AngleUnit, CompiledProgram, GraphError};
 use serde::{Deserialize, Serialize};
@@ -25,17 +26,24 @@ fn finite(value: f64) -> Result<f64> {
 #[serde(rename_all = "camelCase")]
 pub struct Number {
     pub value: f64,
-    pub arithmetic_tier: &'static str,
+    #[serde(flatten)]
+    pub assurance: crate::assurance::Assurance,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub method: Option<&'static str>,
+    pub evaluations: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status: Option<&'static str>,
 }
 
 impl Number {
-    pub(crate) fn binary64(value: f64, method: Option<&'static str>) -> Self {
+    pub(crate) fn binary64(value: f64, method: &'static str) -> Self {
         Self {
             value,
-            arithmetic_tier: "binary64",
-            method,
+            assurance: crate::assurance::Assurance::new(
+                method,
+                &["Finite-precision numerical evaluation."],
+            ),
+            evaluations: None,
+            status: None,
         }
     }
 }
@@ -66,6 +74,19 @@ pub enum CalculusRequest {
         b: f64,
         #[serde(default)]
         angle_unit: AngleUnit,
+        #[serde(default)]
+        tolerance: Option<f64>,
+        #[serde(default)]
+        breakpoints: Option<Vec<f64>>,
+    },
+    ImproperIntegral {
+        expression: String,
+        a: f64,
+        b: f64,
+        #[serde(default)]
+        angle_unit: AngleUnit,
+        #[serde(default)]
+        tolerance: Option<f64>,
     },
     Sum(Series),
     Product(Series),
@@ -126,10 +147,35 @@ pub fn calculus(req: CalculusRequest) -> Result<Number> {
             a,
             b,
             angle_unit,
-        } => (
-            integral(&compile(&expression, angle_unit)?, a, b)?,
-            "gaussKronrod15",
-        ),
+            tolerance,
+            breakpoints,
+        } => {
+            let p = compile(&expression, angle_unit)?;
+            let mut result = quadrature::ordinary(
+                &|x| p.eval(x),
+                a,
+                b,
+                tolerance,
+                breakpoints.unwrap_or_default(),
+            )?;
+            if matches!(p.ops(), [crate::OpCode::PushConst(v)] if *v == 0.0) {
+                result.assurance.exactness = "exact";
+                result.assurance.convergence = "not_applicable";
+                result.assurance.error_estimate = Some(0.0);
+                result.status = Some("converged");
+            }
+            return Ok(result);
+        }
+        ImproperIntegral {
+            expression,
+            a,
+            b,
+            angle_unit,
+            tolerance,
+        } => {
+            let p = compile(&expression, angle_unit)?;
+            return quadrature::improper(&p, a, b, tolerance);
+        }
         Sum(series) => {
             let mut acc = SumAccumulator::default();
             for term in series.terms()? {
@@ -142,7 +188,7 @@ pub fn calculus(req: CalculusRequest) -> Result<Number> {
             "directProduct",
         ),
     };
-    Ok(Number::binary64(value, Some(method)))
+    Ok(Number::binary64(value, method))
 }
 
 /// Compensated summation keeps small terms when positive and negative terms cancel.
@@ -414,73 +460,19 @@ const QUADRATURE: [(f64, f64, f64); 7] = [
     (0.207_784_955_007_898_48, 0.204_432_940_075_298_89, 0.0),
 ];
 
-fn integrate_panel(
-    eval: &impl Fn(f64) -> f64,
-    a: f64,
-    b: f64,
-    absolute_error: f64,
-    depth: u8,
-    budget: &mut usize,
-) -> Result<f64> {
-    if *budget < 15 {
-        return Err(domain(
-            "Integration did not converge within the evaluation budget.",
-        ));
-    }
-    *budget -= 15;
-    let half = (b - a) * 0.5;
-    let mid = a + half;
-    let center = finite(eval(mid))?;
-    let mut gauss = 0.417_959_183_673_469_4 * center;
-    let mut kronrod = 0.209_482_141_084_727_82 * center;
-    for (node, kw, gw) in QUADRATURE {
-        let pair = finite(eval(mid - half * node))? + finite(eval(mid + half * node))?;
-        gauss += gw * pair;
-        kronrod += kw * pair;
-    }
-    let estimate = finite(kronrod * half)?;
-    if ((kronrod - gauss) * half).abs() <= absolute_error + 1e-11 * estimate.abs() {
-        return Ok(estimate);
-    }
-    if depth == 0 || mid == a || mid == b {
-        return Err(domain("Integration did not converge on this interval."));
-    }
-    let local_error = absolute_error * 0.5;
-    finite(
-        integrate_panel(eval, a, mid, local_error, depth - 1, budget)?
-            + integrate_panel(eval, mid, b, local_error, depth - 1, budget)?,
-    )
-}
-
 pub fn integral(p: &CompiledProgram, a: f64, b: f64) -> Result<f64> {
     integrate(&|x| p.eval(x), a, b)
 }
 
 pub(crate) fn integrate(eval: &impl Fn(f64) -> f64, a: f64, b: f64) -> Result<f64> {
-    if a == b {
-        return Ok(0.0);
+    let result = quadrature::ordinary(eval, a, b, None, Vec::new())?;
+    if result.status == Some("budget_exhausted") {
+        Err(domain(
+            "Integration did not converge within the evaluation budget.",
+        ))
+    } else {
+        Ok(result.value)
     }
-    let step = finite(b - a)? / 16.0;
-    // Ordinary integrals require defined endpoints. Preserve explicit checks
-    // at the partition boundaries, which the open quadrature does not sample.
-    finite(eval(a))?;
-    let mut budget = 16_384 - 17;
-    let mut acc = SumAccumulator::default();
-    let mut left = a;
-    for i in 1..=16 {
-        let right = if i == 16 { b } else { a + f64::from(i) * step };
-        finite(eval(right))?;
-        acc.add(integrate_panel(
-            eval,
-            left,
-            right,
-            1e-11 / 16.0,
-            20,
-            &mut budget,
-        )?);
-        left = right;
-    }
-    finite(acc.value())
 }
 
 pub fn root(expression: &str, x0: f64, unit: AngleUnit) -> Result<Number> {
@@ -489,7 +481,7 @@ pub fn root(expression: &str, x0: f64, unit: AngleUnit) -> Result<Number> {
     for _ in 0..96 {
         let y = finite(p.eval(x))?;
         if y == 0.0 {
-            return Ok(Number::binary64(x, Some("newton")));
+            return Ok(Number::binary64(x, "newton"));
         }
         let slope = p.classify_derivative(x).value.unwrap_or_else(|| {
             let h = 1e-6 * x.abs().max(1.0);
@@ -502,7 +494,7 @@ pub fn root(expression: &str, x0: f64, unit: AngleUnit) -> Result<Number> {
         let next = finite(x - delta)?;
         let residual = finite(p.eval(next))?;
         if delta.abs() <= 1e-12 * (1.0 + next.abs()) && residual.abs() <= 1e-11 {
-            return Ok(Number::binary64(next, Some("newton")));
+            return Ok(Number::binary64(next, "newton"));
         }
         x = next;
     }
@@ -602,15 +594,18 @@ pub struct Summary {
     pub(crate) mode_count: usize,
     pub(crate) mode_frequency: f64,
     pub(crate) quartile_mode: QuartileMode,
-    pub(crate) arithmetic_tier: &'static str,
+    #[serde(flatten)]
+    assurance: crate::assurance::Assurance,
 }
 #[derive(Serialize)]
 #[serde(untagged)]
 pub enum Stats {
     Batch {
-        probabilities: Vec<distribution::Probability>,
+        probabilities: Vec<MeasuredProbability>,
+        #[serde(flatten)]
+        assurance: crate::assurance::Assurance,
     },
-    Probability(distribution::Probability),
+    Probability(MeasuredProbability),
     Regression(regression::Fit),
     Paired(Box<regression::Paired>),
     Summary(Summary),
@@ -858,7 +853,7 @@ pub(crate) fn summary_weighted(
         mode_count,
         mode_frequency,
         quartile_mode,
-        arithmetic_tier: "binary64",
+        assurance: crate::assurance::Assurance::new("shiftedWeightedMoments", &["Population variance divides by total frequency. Sample variance divides by total frequency minus one."]),
     };
     Ok((summary, moments))
 }
@@ -916,6 +911,51 @@ fn binomial(n: u32, k: i32, p: f64, cumulative: bool) -> Result<f64> {
     finite(selected.value() / total.value())
 }
 
+#[derive(Serialize)]
+pub struct MeasuredProbability {
+    #[serde(flatten)]
+    probability: distribution::Probability,
+    #[serde(flatten)]
+    assurance: crate::assurance::Assurance,
+}
+
+fn probability(
+    family: distribution::Family,
+    query: distribution::Query,
+) -> Result<MeasuredProbability> {
+    use distribution::Query::*;
+    let exact_counts = family.has_exact_binomial_counts();
+    let method = match &query {
+        Inverse { .. } | InverseSurvival { .. } if exact_counts => "dyadicBinomialQuantile",
+        _ if exact_counts => "dyadicBinomialCounts",
+        Inverse { .. } if family.discrete() => "lowerDiscreteQuantile",
+        Inverse { .. } | InverseSurvival { .. } => "bracketedTailInverse",
+        InvNormCenter { .. } | InverseCenter { .. } | LegacyCenter { .. } => {
+            "symmetricCentralQuantile"
+        }
+        Density { .. } => "probabilityDensityOrMass",
+        _ => "directProbabilityTails",
+    };
+    let mut assurance = crate::assurance::Assurance::new(
+        method,
+        &["Finite-precision distribution kernel on its supported parameter domain."],
+    );
+    if exact_counts {
+        assurance.convergence = "not_applicable";
+        assurance.arithmetic_tier = "mixed";
+        assurance.limitations =
+            &["Exact integer binomial counts. Probabilities round once to binary64."];
+        if matches!(query, Inverse { .. } | InverseSurvival { .. }) {
+            assurance.arithmetic_tier = "exact";
+            assurance.exactness = "exact";
+        }
+    }
+    Ok(MeasuredProbability {
+        probability: distribution::evaluate(family, query)?,
+        assurance,
+    })
+}
+
 pub fn stats(req: StatsRequest) -> Result<Stats> {
     use StatsRequest::*;
     let value = match req {
@@ -923,15 +963,23 @@ pub fn stats(req: StatsRequest) -> Result<Stats> {
             if queries.is_empty() || queries.len() > 999 {
                 return Err(domain("Provide 1 to 999 probability queries."));
             }
+            let mut assurance = crate::assurance::Assurance::new(
+                "distributionBatch",
+                &["Each query uses the same distribution parameters."],
+            );
+            if family.has_exact_binomial_counts() {
+                assurance.arithmetic_tier = "mixed";
+            }
             return Ok(Stats::Batch {
+                assurance,
                 probabilities: queries
                     .into_iter()
-                    .map(|q| distribution::evaluate(family, q))
+                    .map(|q| probability(family, q))
                     .collect::<Result<_>>()?,
             });
         }
         Distribution { family, query } => {
-            return Ok(Stats::Probability(distribution::evaluate(family, query)?))
+            return Ok(Stats::Probability(probability(family, query)?))
         }
         Regression {
             model,
@@ -982,6 +1030,6 @@ pub fn stats(req: StatsRequest) -> Result<Stats> {
     };
     Ok(Stats::Distribution(Number::binary64(
         finite(value)?,
-        Some("distribution"),
+        "distribution",
     )))
 }

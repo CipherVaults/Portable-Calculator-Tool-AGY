@@ -1,0 +1,294 @@
+use serde_json::{json, Value};
+
+fn call(op: &str, req: Value) -> Value {
+    serde_json::from_str(&pcalc_api::call(op, &req.to_string())).unwrap()
+}
+fn ok(op: &str, req: Value) -> Value {
+    let out = call(op, req);
+    assert_eq!(out["ok"], "true", "{out}");
+    out["result"].clone()
+}
+fn close(actual: &Value, expected: f64, tolerance: f64) {
+    let actual = actual.as_f64().unwrap();
+    assert!(
+        (actual - expected).abs() <= tolerance,
+        "{actual} vs {expected}"
+    );
+}
+
+#[test]
+fn capability_matrix_and_host_command_preflight() {
+    let meta = ok("meta.versions", json!({}));
+    assert_eq!(meta["api"], 1);
+    assert_eq!(meta["app"], pcalc_api::APP_VERSION);
+    for key in [
+        "dateCore",
+        "percentCore",
+        "calcNum",
+        "calcCore",
+        "unitsCore",
+        "graphCore",
+    ] {
+        assert!(meta["engines"][key].is_string(), "{key}");
+    }
+    let profiles = meta["platformProfiles"].as_object().unwrap();
+    assert_eq!(profiles.len(), 4);
+    for host in [
+        "native_desktop",
+        "browser_pwa",
+        "single_file",
+        "native_mobile",
+    ] {
+        let profile = &profiles[host];
+        assert!(!profile["layoutClasses"].as_array().unwrap().is_empty());
+        for capability in [
+            "miniWindows",
+            "windowChrome",
+            "osCalcKey",
+            "workerCancellation",
+            "scientificMath",
+            "geometry",
+            "graph3d",
+            "offlineManual",
+        ] {
+            assert!(matches!(
+                profile[capability].as_str(),
+                Some("available" | "unavailable" | "preview" | "requires_permission")
+            ));
+        }
+        for command in [
+            "open_mini_window",
+            "open_new_mini_window",
+            "close_mini_window",
+            "windowChrome",
+            "appkey_set_enabled",
+        ] {
+            let out = call("meta.versions", json!({"host":host,"command":command}));
+            if host == "native_desktop" {
+                assert_eq!(out["result"], meta);
+            } else {
+                assert_eq!(out["ok"], "false");
+                assert_eq!(out["error"]["code"], "unsupported_platform");
+                assert_eq!(out["error"]["field"], "host");
+            }
+        }
+    }
+    assert_eq!(ok("meta.versions", json!({})), meta);
+    for req in [
+        json!({"command":"miniWindows"}),
+        json!({"host":"desktop"}),
+        json!({"extra":false}),
+    ] {
+        assert_eq!(
+            call("meta.versions", req)["error"]["code"],
+            "invalid_request"
+        );
+    }
+}
+
+#[test]
+fn sa_ex_05_shifted_standard_deviations_and_missing_diagnostics() {
+    let out = ok(
+        "calc.stats",
+        json!({"action":"summary","values":[1e16,10000000000000002.0]}),
+    );
+    close(&out["populationStd"], 1.0, 0.0);
+    close(&out["sampleStd"], std::f64::consts::SQRT_2, 2.3e-16);
+    assert_eq!(out["method"], "shiftedWeightedMoments");
+    assert_eq!(out["arithmeticTier"], "binary64");
+    for key in [
+        "errorEstimate",
+        "residual",
+        "rigorousBound",
+        "conditionEstimate",
+    ] {
+        assert_eq!(out.get(key), Some(&Value::Null), "{key}");
+    }
+}
+
+#[test]
+fn sa_ex_12_quantile_at_and_just_above_an_exact_cdf_step() {
+    let family = json!({"kind":"binomial","n":2,"p":0.5});
+    let out = ok(
+        "calc.stats",
+        json!({"action":"distributionBatch","family":family,"queries":[
+            {"kind":"inverse","p":0.25},{"kind":"cdf","x":0},{"kind":"cdf","x":-1},
+            {"kind":"inverse","p":0.25000000000000006}
+        ]}),
+    );
+    for (row, expected) in out["probabilities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip([0., 0.25, 0., 1.])
+    {
+        close(&row["value"], expected, 0.);
+    }
+}
+
+#[test]
+fn central_normal_scales_limits_and_batch_count() {
+    let family = json!({"kind":"normal","mean":8,"sigma":2});
+    let query = |area| json!({"kind":"invNormCenter","area":area});
+    let request = |q| json!({"action":"distribution","family":family,"query":q});
+    let c = ok("calc.stats", request(query(0.95)));
+    let z = 1.959_963_984_540_054;
+    close(&c["zLow"], -z, 2e-14);
+    close(&c["zUp"], z, 2e-14);
+    close(&c["low"], 8. - 2. * z, 5e-14);
+    close(&c["high"], 8. + 2. * z, 5e-14);
+    assert_eq!(c["value"], c["high"]);
+    assert_eq!(c["tail"], "center");
+    let tiny = ok("calc.stats", request(query(1e-20)));
+    close(&tiny["zUp"], 1.253_314_137_315_5e-20, 1e-34);
+    for area in [0., 1., -0.1] {
+        assert_eq!(
+            call("calc.stats", request(query(area)))["error"]["code"],
+            "domain_error"
+        );
+    }
+    let old = ok(
+        "calc.stats",
+        request(json!({"kind":"invNormCenter","p":0.95})),
+    );
+    close(&old["lower"], c["low"].as_f64().unwrap(), 1e-14);
+    assert_eq!(
+        call(
+            "calc.stats",
+            request(json!({"kind":"invNormCenter","area":0.5,"p":0.1}))
+        )["error"]["code"],
+        "invalid_request"
+    );
+    let batch = |n| json!({"action":"distributionBatch","family":family,"queries":vec![json!({"kind":"cdf","x":8}); n]});
+    let out = ok("calc.stats", batch(999));
+    assert_eq!(out["probabilities"].as_array().unwrap().len(), 999);
+    assert_eq!(
+        call("calc.stats", batch(1000))["error"]["code"],
+        "domain_error"
+    );
+}
+
+#[test]
+fn endpoint_singularities_and_divergent_improper_integrals() {
+    let req = |expression: &str, a: f64, b: f64| {
+        json!({
+            "action":"improperIntegral","expression":expression,"a":a,"b":b,"tolerance":1e-12
+        })
+    };
+    for (a, b, expected) in [(0., 1., 2.), (1., 0., -2.)] {
+        let r = ok("calc.calculus", req("1/sqrt(x)", a, b));
+        close(&r["value"], expected, 1e-10);
+        assert_eq!(r["status"], "converged");
+        assert_eq!(r["method"], "tanhSinh");
+        assert_eq!(r.get("rigorousBound"), Some(&Value::Null));
+        assert!(r["errorEstimate"].is_number() && r["evaluations"].as_u64().unwrap() > 0);
+    }
+    for (a, b) in [(0., 1.), (-1., 1.)] {
+        assert_eq!(
+            call("calc.calculus", req("1/x", a, b))["error"]["code"],
+            "domain_error"
+        );
+    }
+    assert_eq!(
+        call("calc.calculus", req("1e-20/x", 0.0, 1.0))["error"]["code"],
+        "domain_error"
+    );
+}
+
+#[test]
+fn narrow_peak_reports_uncertainty_and_resolves_with_breakpoint() {
+    let mut req = json!({"action":"integral","expression":"exp(-((x-0.12345)/0.00001)^2)","a":0,"b":1,"tolerance":1e-12});
+    let blind = ok("calc.calculus", req.clone());
+    assert_eq!(blind["status"], "unresolved_narrow_feature");
+    assert_eq!(blind.get("errorEstimate"), Some(&Value::Null));
+    req["breakpoints"] = json!([0.12345]);
+    let resolved = ok("calc.calculus", req.clone());
+    assert_eq!(resolved["status"], "converged");
+    close(&resolved["value"], 1.772_453_850_905_516e-5, 1e-12);
+    assert!(resolved["errorEstimate"].is_number());
+    req["breakpoints"] = json!([1.01]);
+    assert_eq!(call("calc.calculus", req)["error"]["code"], "domain_error");
+}
+
+#[test]
+fn inventory_continuation_matches_one_run_and_exports_cards() {
+    let mut req = json!({"kind":"card","seed":184,"trials":32,"replacement":false,"sides":32});
+    let full = ok("calc.probSim", req.clone());
+    req["trials"] = json!(11);
+    let first = ok("calc.probSim", req.clone());
+    req["trials"] = json!(21);
+    req["seed"] = first["nextSeed"].clone();
+    req["pool"] = first["remainingPool"].clone();
+    let rest = ok("calc.probSim", req.clone());
+    assert_eq!(
+        &full["trials"].as_array().unwrap()[11..],
+        rest["trials"].as_array().unwrap()
+    );
+    assert_eq!(full["nextSeed"], rest["nextSeed"]);
+    assert_eq!(rest["remainingPool"], json!(vec![0; 32]));
+    let cols = &full["columns"];
+    let (mut ranks, mut suits) = ([0; 14], [0; 5]);
+    for i in 0..32 {
+        ranks[cols["rank"][i].as_u64().unwrap() as usize] += 1;
+        suits[cols["suit"][i].as_u64().unwrap() as usize] += 1;
+    }
+    assert_eq!(ranks, [0, 4, 0, 0, 0, 0, 0, 4, 4, 4, 4, 4, 4, 4]);
+    assert_eq!(suits, [0, 8, 8, 8, 8]);
+    assert_eq!(cols["card"], full["outcomes"]);
+    req["pool"] = json!([2, 1]);
+    assert_eq!(call("calc.probSim", req)["error"]["code"], "domain_error");
+    assert_eq!(
+        call(
+            "calc.probSim",
+            json!({"kind":"card","seed":0,"trials":1,"replacement":false,"pool":vec![2;52]})
+        )["error"]["code"],
+        "domain_error"
+    );
+}
+
+#[test]
+fn biased_coin_and_multicolumn_draws_are_replayable() {
+    let mut req = json!({"kind":"coin","seed":1,"trials":6,"probabilities":[0.0001,0.9999]});
+    let out = ok("calc.probSim", req.clone());
+    assert_eq!(out["columns"]["cumulativeHeads"], json!([1, 2, 3, 4, 5, 6]));
+    assert_eq!(out["columns"]["outcome"], out["outcomes"]);
+    assert!(out["rngAlgorithm"].is_string() && out["seed"] == 1);
+    req["probabilities"] = json!([0.12345, 0.87655]);
+    assert_eq!(
+        call("calc.probSim", req.clone())["error"]["code"],
+        "domain_error"
+    );
+    req["probabilities"] = json!([1e-17, 1.0]);
+    assert_eq!(call("calc.probSim", req)["error"]["code"], "domain_error");
+    let dice = ok(
+        "calc.probSim",
+        json!({"kind":"dice","seed":123,"trials":4,"draws":3}),
+    );
+    let cols = &dice["columns"];
+    for i in 0..4 {
+        let sum: i64 = ["draw1", "draw2", "draw3"]
+            .iter()
+            .map(|k| cols[k][i].as_i64().unwrap())
+            .sum();
+        assert_eq!(cols["sum"][i], sum);
+    }
+}
+
+#[test]
+fn hidden_construction_points_still_define_measured_geometry() {
+    let out = ok(
+        "geometry.scene",
+        json!({"objects":[
+            {"id":"a","kind":"point","x":0,"y":0,"hidden":true,"color":"blue","label":"origin"},
+            {"id":"b","kind":"point","x":3,"y":4},
+            {"id":"s","kind":"segment","refs":["a","b"]}
+        ]}),
+    );
+    let a = &out["objects"][0];
+    assert_eq!(a["hidden"], true);
+    assert_eq!(a["label"], "origin");
+    assert_eq!(a["color"], "blue");
+    assert_eq!(out["objects"][1]["hidden"], false);
+    assert_eq!(out["objects"][2]["points"], json!([[0.0, 0.0], [3.0, 4.0]]));
+    assert_eq!(out.get("residual"), Some(&Value::Null));
+}

@@ -1,6 +1,6 @@
 //! Numerical geometry for the one-variable Statistics charts.
 use super::distribution::{evaluate, Family, Probability, Query};
-use super::{domain, finite, models::indices, summary, Result, Summary};
+use super::{domain, finite, models::frequencies, summary_weighted, Result, Summary};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
@@ -20,7 +20,8 @@ pub enum Kind {
 pub struct Request {
     pub kind: Kind,
     pub values: Vec<f64>,
-    pub frequency: Option<Vec<usize>>,
+    #[serde(default, alias = "freq")]
+    pub frequency: Option<Vec<u64>>,
     pub outliers: Option<bool>,
     pub start: Option<f64>,
     pub width: Option<f64>,
@@ -37,6 +38,8 @@ pub struct Chart {
     bins: Vec<[f64; 3]>,
     box_plot: Option<[f64; 5]>,
     outliers: Vec<f64>,
+    outlier_frequencies: Vec<usize>,
+    excluded_rows: Vec<usize>,
     overlay: Vec<[f64; 2]>,
     series: Vec<Vec<[f64; 2]>>,
 }
@@ -60,6 +63,7 @@ fn density(s: &Summary, multiplier: f64) -> Result<Vec<[f64; 2]>> {
 
 fn bin_data(
     data: &[f64],
+    weights: &[f64],
     start: Option<f64>,
     width: Option<f64>,
     s: &Summary,
@@ -68,7 +72,7 @@ fn bin_data(
     let default_width = if s.max == s.min {
         1.
     } else {
-        (s.max - s.min) / libm::ceil(libm::sqrt(data.len() as f64))
+        (s.max - s.min) / libm::ceil(libm::sqrt(s.n)).min(510.)
     };
     let width = finite(width.unwrap_or(default_width))?;
     if width <= 0. || start > s.max {
@@ -90,11 +94,11 @@ fn bin_data(
             Ok([l, r, 0.])
         })
         .collect::<Result<Vec<_>>>()?;
-    for &v in data.iter().filter(|&&v| v >= start) {
+    for (&v, &w) in data.iter().zip(weights).filter(|(v, _)| **v >= start) {
         // Compare against the represented edges, including any rounded
         // boundary that disagrees with floor((v-start)/width).
         let i = bins.partition_point(|bin| bin[0] <= v).saturating_sub(1);
-        bins[i][2] += 1.;
+        bins[i][2] += w;
     }
     if bins.last().is_some_and(|bin| s.max >= bin[1]) {
         let left = start + (last + 1.) * width;
@@ -102,7 +106,12 @@ fn bin_data(
         if bins.len() >= 512 || right <= left {
             return Err(domain("The last bin is outside the supported range."));
         }
-        let count = data.iter().filter(|&&v| v >= left).count() as f64;
+        let count = data
+            .iter()
+            .zip(weights)
+            .filter(|(v, _)| **v >= left)
+            .map(|(_, w)| *w)
+            .sum::<f64>();
         if let Some(bin) = bins.last_mut() {
             bin[2] -= count;
         }
@@ -113,9 +122,6 @@ fn bin_data(
 
 pub fn chart(req: Request) -> Result<Chart> {
     use Kind::*;
-    if req.values.iter().any(|v| !v.is_finite()) {
-        return Err(domain("Chart data must be finite."));
-    }
     if req.frequency.is_some() && matches!(req.kind, Pie | Bar | Qq) {
         return Err(domain("Supply individual chart data for this chart type."));
     }
@@ -124,9 +130,17 @@ pub fn chart(req: Request) -> Result<Chart> {
             "Additional data series are available for bar graphs.",
         ));
     }
-    let rows = indices(req.values.len(), req.frequency.as_deref())?;
-    let data: Vec<_> = rows.iter().map(|&i| req.values[i]).collect();
+    let freq = frequencies(req.values.len(), req.frequency.as_deref())?;
     let mut out = Chart::default();
+    let (mut data, mut weights) = (Vec::new(), Vec::new());
+    for (i, (&v, &w)) in req.values.iter().zip(&freq).enumerate() {
+        if w == 0. {
+            out.excluded_rows.push(i);
+        } else {
+            data.push(finite(v)?);
+            weights.push(w);
+        }
+    }
     let categories = |v: &[f64]| {
         v.iter()
             .enumerate()
@@ -187,7 +201,7 @@ pub fn chart(req: Request) -> Result<Chart> {
             }
         }
         _ => {
-            let s = summary(data.clone(), None, super::QuartileMode::Standard)?;
+            let (s, _) = summary_weighted(&data, Some(&weights), super::QuartileMode::Standard)?;
             match req.kind {
                 Box => {
                     let mut whiskers = [s.min, s.q1, s.median, s.q3, s.max];
@@ -204,16 +218,31 @@ pub fn chart(req: Request) -> Result<Chart> {
                             .copied()
                             .filter(|&v| inside(v))
                             .fold(s.min, f64::max);
-                        out.outliers = data.into_iter().filter(|&v| !inside(v)).collect();
-                        out.outliers.sort_by(f64::total_cmp);
+                        let mut tails: Vec<_> = data
+                            .into_iter()
+                            .zip(weights)
+                            .filter(|(v, _)| !inside(*v))
+                            .collect();
+                        tails.sort_by(|a, b| a.0.total_cmp(&b.0));
+                        for (v, w) in tails {
+                            // Preserve v1 array multiplicities for its supported frequencies.
+                            if s.n <= 4096. {
+                                out.outliers.extend(std::iter::repeat_n(v, w as usize));
+                                out.outlier_frequencies
+                                    .extend(std::iter::repeat_n(1, w as usize));
+                            } else {
+                                out.outliers.push(v);
+                                out.outlier_frequencies.push(w as usize);
+                            }
+                        }
                     }
                     out.box_plot = Some(whiskers);
                 }
                 Density => out.points = density(&s, 1.)?,
                 Histogram | BrokenLine => {
-                    let (bins, width) = bin_data(&data, req.start, req.width, &s)?;
+                    let (bins, width) = bin_data(&data, &weights, req.start, req.width, &s)?;
                     if req.overlay {
-                        out.overlay = density(&s, width * data.len() as f64)?;
+                        out.overlay = density(&s, width * s.n)?;
                     }
                     out.points = bins
                         .iter()

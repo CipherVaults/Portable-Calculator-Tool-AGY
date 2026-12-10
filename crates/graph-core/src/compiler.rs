@@ -1167,10 +1167,15 @@ pub(crate) fn compile_variables(
     let mut tokens = tokenize(expression)?;
     for token in &mut tokens {
         if let TokenKind::Ident(name) = &token.kind {
-            if let Some((_, value)) = bindings
-                .iter()
-                .find(|(id, _)| name.eq_ignore_ascii_case(id))
-            {
+            if let Some((_, value)) = bindings.iter().find(|(id, _)| {
+                // Uppercase coordinate/constant names are valid coefficients.
+                // Preserve the lowercase independent variables and Euler constant.
+                if matches!(*id, "X" | "T" | "Y" | "E") {
+                    expression.get(token.span.start..token.span.end) == Some(*id)
+                } else {
+                    name.eq_ignore_ascii_case(id)
+                }
+            }) {
                 if !value.is_finite() {
                     return Err(GraphError::new(
                         "invalid_binding",

@@ -1,5 +1,5 @@
 //! Rotate the symmetric quadratic form to its principal axes before sampling each branch.
-use crate::{instrument::Window, numerical::domain, AngleUnit, GraphError};
+use crate::{assurance::Assurance, instrument::Window, numerical::domain, AngleUnit, GraphError};
 use serde::{Deserialize, Serialize};
 
 type Point = [f64; 2];
@@ -9,16 +9,84 @@ type Line = [f64; 3]; // ax + by + c = 0, with a unit normal.
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ConicRequest {
     model: Model,
-    coefficients: [f64; 6],
+    #[serde(default)]
+    coefficients: Option<Vec<f64>>,
+    #[serde(default)]
+    params: Option<Vec<f64>>,
     window: Window,
     pixel_width: u32,
     #[serde(default)]
     angle_unit: AngleUnit,
 }
 #[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 enum Model {
     General,
+    ParabolaY,
+    ParabolaX,
+    CircleCenter,
+    Ellipse,
+    HyperbolaX,
+    HyperbolaY,
+    PolarConic,
+    ParametricConic,
+}
+
+impl ConicRequest {
+    /// Reduce each input equation to Ax² + Bxy + Cy² + Dx + Ey + F = 0.
+    fn implicit(&self) -> Result<[f64; 6], GraphError> {
+        use Model::*;
+        let params = self.params.as_deref().unwrap_or_default();
+        let centered = |h: f64, k: f64, a: f64, c: f64, rhs: f64| {
+            [
+                a,
+                0.,
+                c,
+                -2. * a * h,
+                -2. * c * k,
+                a * h * h + c * k * k - rhs,
+            ]
+        };
+        if !matches!(self.model, General) && self.coefficients.is_some() {
+            return Err(domain("Use params for conic templates."));
+        }
+        let q = match (&self.model, params) {
+            (General, []) => self
+                .coefficients
+                .as_deref()
+                .and_then(|c| c.try_into().ok())
+                .ok_or_else(|| domain("A general conic requires six coefficients."))?,
+            // y = ax²+bx+c, or equivalently x = ay²+by+c.
+            (ParabolaY, &[a, b, c]) if a != 0. => [a, 0., 0., b, -1., c],
+            (ParabolaX, &[a, b, c]) if a != 0. => [0., 0., a, -1., b, c],
+            (CircleCenter, &[h, k, r]) if r > 0. => centered(h, k, 1., 1., r * r),
+            // [h,k,a,b]; a is the transverse semi-axis for either hyperbola.
+            // The parametric ellipse is (h+a*cos(t), k+b*sin(t)).
+            (Ellipse | ParametricConic | HyperbolaX | HyperbolaY, &[h, k, a, b])
+                if a > 0. && b > 0. =>
+            {
+                let (x, y) = match self.model {
+                    HyperbolaX => (b * b, -a * a),
+                    HyperbolaY => (-a * a, b * b),
+                    _ => (b * b, a * a),
+                };
+                centered(h, k, x, y, a * a * b * b)
+            }
+            // One coefficient: r = 2A cos(theta). Two: r = l/(1+e cos(theta)).
+            (PolarConic, &[a]) if a != 0. => [1., 0., 1., -2. * a, 0., 0.],
+            (PolarConic, &[l, e]) if l > 0. && e >= 0. => {
+                [1. - e * e, 0., 1., 2. * l * e, 0., -l * l]
+            }
+            _ => return Err(domain("Invalid conic template parameters or dimensions.")),
+        };
+        if q.iter().all(|c| c.is_finite()) {
+            Ok(q)
+        } else {
+            Err(domain(
+                "The conic coefficients exceed the finite graph range.",
+            ))
+        }
+    }
 }
 #[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,7 +95,7 @@ pub struct Features {
     vertices: Vec<Point>,
     foci: Vec<Point>,
     eccentricity: Option<f64>,
-    radius: Option<f64>,
+    pub(crate) radius: Option<f64>,
     x_intercepts: Vec<Point>,
     y_intercepts: Vec<Point>,
     directrices: Vec<Line>,
@@ -42,8 +110,8 @@ pub struct ConicResult {
     pub(crate) features: Features,
     pub(crate) segments: Vec<Vec<Point>>,
     quality: &'static str,
-    #[serde(rename = "arithmeticTier")]
-    arithmetic_tier: &'static str,
+    #[serde(flatten)]
+    assurance: Assurance,
 }
 
 #[inline]
@@ -106,15 +174,21 @@ fn real_quadratic_roots(q2: f64, q1: f64, q0: f64) -> Vec<f64> {
     roots
 }
 
-pub(crate) fn section(coefficients: [f64; 6], extent: f64, samples: u32) -> Option<ConicResult> {
+pub(crate) fn section(
+    coefficients: [f64; 6],
+    x: Point,
+    y: Point,
+    samples: u32,
+) -> Option<ConicResult> {
     analyze(ConicRequest {
         model: Model::General,
-        coefficients,
+        coefficients: Some(coefficients.to_vec()),
+        params: None,
         window: Window {
-            x_min: -extent,
-            x_max: extent,
-            y_min: -extent,
-            y_max: extent,
+            x_min: x[0],
+            x_max: x[1],
+            y_min: y[0],
+            y_max: y[1],
         },
         pixel_width: samples.clamp(crate::MIN_PIXEL_WIDTH, crate::MAX_PIXEL_WIDTH),
         angle_unit: AngleUnit::Rad,
@@ -136,17 +210,17 @@ fn sample_path(n: u32, locate: impl Fn(f64) -> Point) -> Vec<Point> {
         .collect()
 }
 pub fn analyze(req: ConicRequest) -> Result<ConicResult, GraphError> {
-    let Model::General = req.model;
+    let coefficients = req.implicit()?;
     let _unit = req.angle_unit;
     req.window.validate()?;
     if !(crate::MIN_PIXEL_WIDTH..=crate::MAX_PIXEL_WIDTH).contains(&req.pixel_width) {
         return Err(domain("Pixel width is outside the sampler range."));
     }
-    let scale = req.coefficients.iter().map(|v| v.abs()).fold(0.0, f64::max);
+    let scale = coefficients.iter().map(|v| v.abs()).fold(0.0, f64::max);
     if !(scale.is_finite() && scale > 0.0) {
         return Err(domain("Supply a nonzero finite quadratic equation."));
     }
-    let [a, b, c, d, e, f] = req.coefficients.map(|v| v / scale);
+    let [a, b, c, d, e, f] = coefficients.map(|v| v / scale);
     let angle = 0.5 * libm::atan2(b, a - c);
     let (s, t) = (libm::sin(angle), libm::cos(angle));
     let (mut u, mut v) = ([t, s], [-s, t]);
@@ -330,6 +404,9 @@ pub fn analyze(req: ConicRequest) -> Result<ConicResult, GraphError> {
         features,
         segments,
         quality: "binary64",
-        arithmetic_tier: "binary64",
+        assurance: Assurance {
+            convergence: "not_applicable",
+            ..Assurance::new("principal_axis_reduction", &["Classification uses floating-point tolerances. Segments are samples for display."])
+        },
     })
 }

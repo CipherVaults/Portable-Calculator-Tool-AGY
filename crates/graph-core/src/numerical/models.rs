@@ -2,6 +2,7 @@
 //! Predictions and saved polynomials use the centered fit even when expanding
 //! coefficients in the original coordinate system would lose precision.
 use super::{domain, finite, median, Result, ShiftedMoments, SumAccumulator};
+use crate::assurance::Assurance;
 use serde::{Deserialize, Serialize};
 
 mod nonlinear;
@@ -30,7 +31,8 @@ pub struct Request {
     pub x: Vec<f64>,
     pub y: Vec<f64>,
     pub forecast_at: Option<f64>,
-    pub frequency: Option<Vec<usize>>,
+    #[serde(default, alias = "freq")]
+    pub frequency: Option<Vec<u64>>,
 }
 
 #[derive(Serialize)]
@@ -45,36 +47,41 @@ pub struct Fit {
     raw_correlation: Option<f64>,
     r_squared_scale: &'static str,
     mse: Option<f64>,
-    predictions: Vec<f64>,
-    residuals: Vec<f64>,
+    predictions: Vec<Option<f64>>,
+    residuals: Vec<Option<f64>>,
+    excluded_rows: Vec<usize>,
+    converged: Option<bool>,
+    iterations: Option<u32>,
+    residual_rms: f64,
     forecast: Option<f64>,
     expression: String,
     curve: Vec<[f64; 2]>,
     summary_points: Vec<[f64; 2]>,
-    arithmetic_tier: &'static str,
+    #[serde(flatten)]
+    assurance: Assurance,
 }
 
-pub(super) fn indices(n: usize, frequencies: Option<&[usize]>) -> Result<Vec<usize>> {
+/// Validate replication counts without allocating per replicated observation.
+pub(super) fn frequencies(n: usize, weights: Option<&[u64]>) -> Result<Vec<f64>> {
     if n == 0 || n > 4096 {
         return Err(domain("Supply 1 to 4096 observations."));
     }
-    let Some(f) = frequencies else {
-        return Ok((0..n).collect());
+    let Some(weights) = weights else {
+        return Ok(vec![1.; n]);
     };
-    if f.len() != n {
+    if weights.len() != n {
         return Err(domain("Frequency and data lists must have equal length."));
     }
-    let mut rows = Vec::new();
-    for (i, &count) in f.iter().enumerate() {
-        if count > 4096 - rows.len() {
-            return Err(domain("The total frequency must be at most 4096."));
-        }
-        rows.extend(std::iter::repeat_n(i, count));
+    let total = weights
+        .iter()
+        .try_fold(0u64, |s, &w| s.checked_add(w))
+        .filter(|&sum| (1..=1_000_000_000).contains(&sum))
+        .ok_or_else(|| domain("Total frequency must be between 1 and 1000000000."))?;
+    // Preserve v1 inputs that could previously be expanded in 4096 slots.
+    if n > 999 && total > 4096 {
+        return Err(domain("Large frequencies support at most 999 input rows."));
     }
-    if rows.is_empty() {
-        return Err(domain("The total frequency must be positive."));
-    }
-    Ok(rows)
+    Ok(weights.iter().map(|&w| w as f64).collect())
 }
 
 fn sum(values: impl IntoIterator<Item = f64>) -> f64 {
@@ -84,15 +91,11 @@ fn sum(values: impl IntoIterator<Item = f64>) -> f64 {
     }
     acc.value()
 }
-fn mean(x: &[f64]) -> f64 {
-    sum(x.iter().copied()) / x.len() as f64
-}
-fn dot(a: &[f64], b: &[f64]) -> f64 {
-    sum(a.iter().zip(b).map(|(x, y)| x * y))
-}
-
-// Twice-reorthogonalized modified Gram-Schmidt. Only two to five columns.
-fn least_squares(mut cols: Vec<Vec<f64>>, y: &[f64]) -> Result<Vec<f64>> {
+// Twice-reorthogonalized modified Gram-Schmidt in the frequency-weighted inner product.
+fn least_squares(mut cols: Vec<Vec<f64>>, y: &[f64], weights: &[f64]) -> Result<Vec<f64>> {
+    let dot =
+        |a: &[f64], b: &[f64]| sum(a.iter().zip(b).zip(weights).map(|((&x, &y), &w)| x * y * w));
+    let rank_tolerance = 1e-13 * libm::sqrt(sum(weights.iter().copied()));
     let size = cols.len();
     let mut r = [[0.0; 5]; 5];
     let mut c = vec![0.0; size];
@@ -109,7 +112,7 @@ fn least_squares(mut cols: Vec<Vec<f64>>, y: &[f64]) -> Result<Vec<f64>> {
             }
         }
         let norm = finite(libm::sqrt(dot(col, col)))?;
-        if norm <= 1e-13 * libm::sqrt(y.len() as f64) {
+        if norm <= rank_tolerance {
             return Err(domain("The regression design is rank deficient."));
         }
         r[j][j] = norm;
@@ -125,14 +128,15 @@ fn least_squares(mut cols: Vec<Vec<f64>>, y: &[f64]) -> Result<Vec<f64>> {
 }
 
 struct Polynomial {
-    center: f64,
+    origin: f64,
+    offset: f64,
+    y_origin: f64,
     scale: f64,
     ascending: Vec<f64>,
 }
 impl Polynomial {
-    fn fit(x: &[f64], y: &[f64], degree: usize) -> Result<Self> {
-        let moments = ShiftedMoments::compute(x, None)?;
-        let center = moments.display_mean()?;
+    fn fit(x: &[f64], y: &[f64], weights: &[f64], degree: usize) -> Result<Self> {
+        let moments = ShiftedMoments::compute(x, Some(weights))?;
         let scale = finite(
             x.iter()
                 .map(|&v| moments.centered(v).abs())
@@ -152,15 +156,19 @@ impl Polynomial {
                     .collect(),
             );
         }
+        let y_origin = y[0];
+        let dy: Vec<_> = y.iter().map(|&v| v - y_origin).collect();
         Ok(Self {
-            center,
+            origin: moments.origin,
+            offset: moments.mean_offset,
+            y_origin,
             scale,
-            ascending: least_squares(cols, y)?,
+            ascending: least_squares(cols, &dy, weights)?,
         })
     }
     fn predict(&self, x: f64) -> f64 {
-        let t = (x - self.center) / self.scale;
-        self.ascending.iter().rev().fold(0., |s, a| s * t + a)
+        let t = ((x - self.origin) - self.offset) / self.scale;
+        self.y_origin + self.ascending.iter().rev().fold(0., |s, a| s * t + a)
     }
     fn expanded(&self) -> Result<Vec<f64>> {
         let mut c = Vec::<f64>::new();
@@ -168,25 +176,31 @@ impl Polynomial {
             let mut next = vec![0.0; c.len() + 1];
             next[0] = v;
             for (i, &a) in c.iter().enumerate() {
-                next[i] -= (a / self.scale) * self.center;
+                next[i] -= (a / self.scale) * self.offset;
+                next[i] -= (a / self.scale) * self.origin;
                 next[i + 1] += a / self.scale;
             }
             c = next;
         }
+        c[0] += self.y_origin;
         c.into_iter().map(finite).collect()
     }
     fn expression(&self, x: &str) -> String {
-        let t = format!("(({x}-({:e}))/({:e}))", self.center, self.scale);
+        let t = format!(
+            "((({x}-({:e}))-({:e}))/({:e}))",
+            self.origin, self.offset, self.scale
+        );
         let mut terms = self.ascending.iter().rev();
         let mut expr = format!("({:e})", terms.next().copied().unwrap_or_default());
         for a in terms {
             expr = format!("({expr}*{t}+({a:e}))");
         }
-        expr
+        format!("(({:e})+{expr})", self.y_origin)
     }
 }
 
 struct Fitted {
+    iterations: Option<u32>,
     coefficients: Vec<f64>,
     expression: String,
     evaluator: Box<dyn Fn(f64) -> f64>,
@@ -194,16 +208,17 @@ struct Fitted {
     summary_points: Vec<[f64; 2]>,
 }
 
-fn correlation(x: &[f64], y: &[f64]) -> Option<f64> {
-    let mx = ShiftedMoments::compute(x, None).ok()?;
-    let my = ShiftedMoments::compute(y, None).ok()?;
+fn correlation(x: &[f64], y: &[f64], weights: &[f64]) -> Option<f64> {
+    let mx = ShiftedMoments::compute(x, Some(weights)).ok()?;
+    let my = ShiftedMoments::compute(y, Some(weights)).ok()?;
     if mx.m2 <= 0.0 || my.m2 <= 0.0 {
         return None;
     }
     let cross = sum(x
         .iter()
         .zip(y)
-        .map(|(&xi, &yi)| mx.centered(xi) * my.centered(yi)));
+        .zip(weights)
+        .map(|((&xi, &yi), &w)| mx.centered(xi) * my.centered(yi) * w));
     let r = cross / libm::sqrt(mx.m2) / libm::sqrt(my.m2);
     r.is_finite().then(|| r.clamp(-1., 1.))
 }
@@ -223,7 +238,7 @@ fn transformed(values: &[f64], log: bool) -> Result<Vec<f64>> {
     }
 }
 
-fn least_squares_fit(model: Model, x: &[f64], y: &[f64]) -> Result<Fitted> {
+fn least_squares_fit(model: Model, x: &[f64], y: &[f64], weights: &[f64]) -> Result<Fitted> {
     use Model::*;
     let degree = match model {
         Quadratic => 2,
@@ -235,7 +250,7 @@ fn least_squares_fit(model: Model, x: &[f64], y: &[f64]) -> Result<Fitted> {
     let log_y = matches!(model, ExponentialE | ExponentialBase | Power);
     let tx = transformed(x, log_x)?;
     let ty = transformed(y, log_y)?;
-    let p = Polynomial::fit(&tx, &ty, degree)?;
+    let p = Polynomial::fit(&tx, &ty, weights, degree)?;
     let mut coefficients = p.expanded()?;
     if log_y {
         coefficients[0] = finite(libm::exp(coefficients[0]))?;
@@ -259,32 +274,63 @@ fn least_squares_fit(model: Model, x: &[f64], y: &[f64]) -> Result<Fitted> {
         }
     });
     Ok(Fitted {
+        iterations: None,
         coefficients,
         evaluator,
         expression,
-        r: (degree == 1).then(|| correlation(&tx, &ty)).flatten(),
+        r: (degree == 1)
+            .then(|| correlation(&tx, &ty, weights))
+            .flatten(),
         summary_points: Vec::new(),
     })
 }
 
-fn med_med(x: &[f64], y: &[f64]) -> Result<Fitted> {
-    let mut pairs: Vec<_> = x.iter().copied().zip(y.iter().copied()).collect();
+fn weighted_median(mut group: Vec<(f64, usize)>, count: usize) -> Result<f64> {
+    group.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let (mut left, mut end) = (None, 0);
+    for (v, w) in group {
+        end += w;
+        if end > (count - 1) / 2 && left.is_none() {
+            left = Some(v);
+        }
+        if end > count / 2 {
+            return Ok(median(&[left.unwrap_or(v), v]));
+        }
+    }
+    Err(domain("The median group is empty."))
+}
+
+fn med_med(x: &[f64], y: &[f64], weights: &[f64], n: usize) -> Result<Fitted> {
+    let mut pairs: Vec<_> = x
+        .iter()
+        .zip(y)
+        .zip(weights)
+        .map(|((&x, &y), &w)| (x, y, w as usize))
+        .collect();
     pairs.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
-    let side = (x.len() + 1) / 3;
+    let side = (n + 1) / 3;
     let mut points = Vec::with_capacity(3);
-    for group in [
-        &pairs[..side],
-        &pairs[side..x.len() - side],
-        &pairs[x.len() - side..],
-    ] {
-        let xs: Vec<_> = group.iter().map(|p| p.0).collect();
-        let mut ys: Vec<_> = group.iter().map(|p| p.1).collect();
-        ys.sort_by(f64::total_cmp);
-        points.push([median(&xs), median(&ys)]);
+    for (start, stop) in [(0, side), (side, n - side), (n - side, n)] {
+        let (mut xs, mut ys) = (Vec::new(), Vec::new());
+        let mut begin = 0;
+        for &(x, y, w) in &pairs {
+            let end = begin + w;
+            let overlap = end.min(stop).saturating_sub(begin.max(start));
+            if overlap > 0 {
+                xs.push((x, overlap));
+                ys.push((y, overlap));
+            }
+            begin = end;
+        }
+        points.push([
+            weighted_median(xs, stop - start)?,
+            weighted_median(ys, stop - start)?,
+        ]);
     }
     let a = finite((points[2][1] - points[0][1]) / (points[2][0] - points[0][0]))?;
     let b = finite(sum(points.iter().map(|p| p[1] - a * p[0])) / 3.0)?;
     Ok(Fitted {
+        iterations: None,
         coefficients: vec![a, b],
         expression: format!("({a:e})*x+({b:e})"),
         evaluator: Box::new(move |v| a * v + b),
@@ -295,45 +341,58 @@ fn med_med(x: &[f64], y: &[f64]) -> Result<Fitted> {
 
 pub fn fit(req: Request) -> Result<Fit> {
     use Model::*;
-    if req.x.len() != req.y.len() || req.x.iter().chain(&req.y).any(|v| !v.is_finite()) {
-        return Err(domain("Use matching lists of finite x and y observations."));
+    if req.x.len() != req.y.len() {
+        return Err(domain("Use matching lists of x and y observations."));
     }
-    if req.frequency.is_some() && matches!(req.model, Sinusoidal | Logistic) {
-        return Err(domain("Use individual observations for a nonlinear fit."));
+    let frequencies = frequencies(req.x.len(), req.frequency.as_deref())?;
+    let mut excluded_rows = Vec::new();
+    let (mut x, mut y, mut weights) = (Vec::new(), Vec::new(), Vec::new());
+    for (i, &w) in frequencies.iter().enumerate() {
+        if w == 0. {
+            excluded_rows.push(i);
+        } else {
+            x.push(finite(req.x[i])?);
+            y.push(finite(req.y[i])?);
+            weights.push(w);
+        }
     }
-    let rows = indices(req.x.len(), req.frequency.as_deref())?;
-    let x: Vec<_> = rows.iter().map(|&i| req.x[i]).collect();
-    let y: Vec<_> = rows.iter().map(|&i| req.y[i]).collect();
+    let total = sum(weights.iter().copied()) as usize;
     let size = match req.model {
         MedMed | Quadratic | Logistic => 3,
         Cubic | Sinusoidal => 4,
         Quartic => 5,
         _ => 2,
     };
-    if x.len() < size {
+    if total < size {
         return Err(domain("Insufficient observations for this regression."));
     }
     let fitted = match req.model {
-        MedMed => med_med(&x, &y)?,
-        Sinusoidal => nonlinear::sinusoidal(&x, &y)?,
-        Logistic => nonlinear::logistic(&x, &y)?,
-        m => least_squares_fit(m, &x, &y)?,
+        MedMed => med_med(&x, &y, &weights, total)?,
+        Sinusoidal => nonlinear::sinusoidal(&x, &y, &weights)?,
+        Logistic => nonlinear::logistic(&x, &y, &weights)?,
+        m => least_squares_fit(m, &x, &y, &weights)?,
     };
     let predict = |v: f64| finite((fitted.evaluator)(v));
-    let predictions: Vec<_> = req.x.iter().copied().map(predict).collect::<Result<_>>()?;
-    let residuals: Vec<_> = req
-        .y
-        .iter()
-        .zip(&predictions)
-        .map(|(v, p)| finite(v - p))
-        .collect::<Result<_>>()?;
-    let sse = finite(sum(rows.iter().map(|&i| residuals[i] * residuals[i])))?;
-    let mse = if x.len() > size && req.model != MedMed {
-        Some(finite(sse / (x.len() - size) as f64)?)
+    let mut predictions = vec![None; req.x.len()];
+    let mut residuals = vec![None; req.x.len()];
+    let mut sse = SumAccumulator::default();
+    for (i, &w) in frequencies.iter().enumerate().filter(|(_, w)| **w > 0.) {
+        let prediction = predict(req.x[i])?;
+        let r = finite(req.y[i] - prediction)?;
+        predictions[i] = Some(prediction);
+        residuals[i] = Some(r);
+        let squared = r * r;
+        let weighted = squared * w;
+        sse.add(weighted);
+        sse.add(libm::fma(squared, w, -weighted));
+    }
+    let sse = finite(sse.value())?;
+    let mse = if total > size && req.model != MedMed {
+        Some(finite(sse / (total - size) as f64)?)
     } else {
         None
     };
-    let y_moments = ShiftedMoments::compute(&y, None)?;
+    let y_moments = ShiftedMoments::compute(&y, Some(&weights))?;
     let r_squared_original = if y_moments.m2 > 0.0 {
         Some(finite(1.0 - sse / y_moments.m2)?)
     } else {
@@ -341,7 +400,7 @@ pub fn fit(req: Request) -> Result<Fit> {
     };
     let transformed_r = fitted.r;
     let transformed_r_squared = fitted.r.map(|r| r * r);
-    let raw_correlation = correlation(&x, &y);
+    let raw_correlation = correlation(&x, &y, &weights);
     let (r_squared, r_squared_scale) = match req.model {
         MedMed | Sinusoidal | Logistic => (None, "none"),
         Quadratic | Cubic | Quartic => (r_squared_original, "original"),
@@ -357,7 +416,29 @@ pub fn fit(req: Request) -> Result<Fit> {
             Ok([v, predict(v)?])
         })
         .collect::<Result<_>>()?;
+    let method = match req.model {
+        Sinusoidal => "weighted_profile_frequency_search",
+        Logistic => "weighted_levenberg_marquardt",
+        MedMed => "weighted_median_median",
+        _ => "centered_scaled_weighted_qr",
+    };
+    let limitations: &[&str] = match req.model {
+        Sinusoidal => &["Frequency refinement is local within selected brackets; other oscillations may fit."],
+        Logistic => &["Damped least squares refines local solutions; weakly observed asymptotes may be uncertain."],
+        _ => &["Predictions outside the observed range extrapolate."],
+    };
+    let mut assurance = Assurance::new(method, limitations);
+    assurance.convergence = if fitted.iterations.is_some() {
+        "converged"
+    } else {
+        "not_applicable"
+    };
     Ok(Fit {
+        excluded_rows,
+        iterations: fitted.iterations,
+        converged: fitted.iterations.map(|_| true),
+        residual_rms: libm::sqrt(sse / total as f64),
+        assurance,
         coefficients: fitted.coefficients,
         r: fitted.r,
         r_squared,
@@ -373,7 +454,6 @@ pub fn fit(req: Request) -> Result<Fit> {
         expression: fitted.expression,
         curve,
         summary_points: fitted.summary_points,
-        arithmetic_tier: "binary64",
     })
 }
 
@@ -494,6 +574,72 @@ mod tests {
                 2e-10,
             );
         }
+    }
+
+    #[test]
+    fn weighted_nonlinear_fits_match_replicated_noisy_observations() {
+        for model in [Model::Sinusoidal, Model::Logistic] {
+            let x: Vec<_> = (0..24).map(|i| f64::from(i) / 4.).collect();
+            let y: Vec<_> = x
+                .iter()
+                .enumerate()
+                .map(|(i, v)| {
+                    let signal = if model == Model::Logistic {
+                        7. / (1. + 3. * libm::exp(-0.8 * v))
+                    } else {
+                        3. + 2. * libm::sin(1.7 * v - 0.3)
+                    };
+                    signal + 0.004 * ((i % 5) as f64 - 2.)
+                })
+                .collect();
+            let frequency: Vec<u64> = (0..x.len()).map(|i| (1 + i % 3) as u64).collect();
+            let repeat = |values: &[f64]| {
+                values
+                    .iter()
+                    .zip(&frequency)
+                    .flat_map(|(&v, &w)| std::iter::repeat_n(v, w as usize))
+                    .collect::<Vec<_>>()
+            };
+            let replicated = run(model, repeat(&x), repeat(&y), 1.25).unwrap();
+            let weighted = fit(Request {
+                model,
+                x,
+                y,
+                frequency: Some(frequency),
+                forecast_at: Some(1.25),
+            })
+            .unwrap();
+            assert_eq!(weighted.converged, Some(true));
+            assert!(weighted.iterations.is_some_and(|n| n > 0));
+            near(weighted.residual_rms, replicated.residual_rms, 1e-10);
+            for (&a, &b) in weighted.coefficients.iter().zip(&replicated.coefficients) {
+                near(a, b, 1e-8);
+            }
+        }
+    }
+
+    #[test]
+    fn weighted_medians_split_rows_at_group_boundaries() {
+        let req = Request {
+            model: Model::MedMed,
+            x: vec![0., 1., 2., 3.],
+            y: vec![1., 2., 5., 8.],
+            frequency: Some(vec![250_000_000; 4]),
+            forecast_at: None,
+        };
+        let r = fit(req).unwrap();
+        assert_eq!(r.summary_points, [[0., 1.], [1.5, 3.5], [3., 8.]]);
+    }
+
+    #[test]
+    fn unrepresentable_mean_keeps_shifted_coordinates_in_forecasts_and_saved_expression() {
+        let x = vec![1e16, 1e16 + 2.];
+        let fit = run(Model::LinearAxB, x.clone(), vec![7., 11.], x[1]).unwrap();
+        let saved = compile(&fit.expression, AngleUnit::Rad).unwrap();
+        for (&x, &y) in x.iter().zip(&[7., 11.]) {
+            near(saved.eval(x), y, 1e-13);
+        }
+        near(fit.forecast.unwrap(), 11., 1e-13);
     }
 
     #[test]

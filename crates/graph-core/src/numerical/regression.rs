@@ -27,7 +27,8 @@ pub struct Fit {
     correlation: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     forecast: Option<f64>,
-    arithmetic_tier: &'static str,
+    #[serde(flatten)]
+    assurance: crate::assurance::Assurance,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -39,7 +40,8 @@ pub struct Paired {
     covariance: f64,
     sample_covariance: Option<f64>,
     correlation: Option<f64>,
-    arithmetic_tier: &'static str,
+    #[serde(flatten)]
+    assurance: crate::assurance::Assurance,
 }
 fn valid(x: &[f64], y: &[f64]) -> Result<()> {
     if x.is_empty() || x.len() != y.len() || x.len() > 4096 {
@@ -106,7 +108,7 @@ pub fn paired_weighted(
         covariance,
         sample_covariance: (w_total > 1.0).then(|| product / (w_total - 1.0)),
         correlation: corr,
-        arithmetic_tier: "binary64",
+        assurance: crate::assurance::Assurance::new("centeredWeightedCovariance", &["Covariance uses frequency weights. Sample covariance uses the total frequency minus one."]),
     })
 }
 pub fn fit(model: Model, x: Vec<f64>, y: Vec<f64>, forecast_at: Option<f64>) -> Result<Fit> {
@@ -231,6 +233,9 @@ pub fn fit(model: Model, x: Vec<f64>, y: Vec<f64>, forecast_at: Option<f64>) -> 
         transformed_r,
         transformed_r_squared,
         r_squared_scale: "original",
-        arithmetic_tier: "binary64",
+        assurance: crate::assurance::Assurance::new(
+            "centeredScaledLeastSquares",
+            &["Transformed fits minimize errors on the transformed scale."],
+        ),
     })
 }

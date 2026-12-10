@@ -11,6 +11,7 @@ mod database;
 mod financial;
 pub mod graph;
 pub mod percent;
+mod platform;
 pub mod prog;
 mod scientific;
 mod stat_lists;
@@ -444,6 +445,11 @@ pub struct ApiError {
 }
 
 impl ApiError {
+    /// A known host capability has no implementation in the requested profile.
+    pub const UNSUPPORTED_PLATFORM: StaticError = StaticError {
+        code: "unsupported_platform",
+        message: "This operation is unavailable on the selected platform.",
+    };
     /// Static unknown-op error descriptor.
     pub const UNKNOWN_OP: StaticError = StaticError {
         code: "unknown_op",
@@ -544,10 +550,6 @@ pub(crate) fn parse_strict_json<T: for<'de> Deserialize<'de>>(req: &str) -> Resu
     Ok(value)
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct EmptyRequest {}
-
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct EngineVersions {
@@ -566,16 +568,19 @@ struct MetaVersionsResult {
     app: &'static str,
     engines: EngineVersions,
     history_snapshot_field: &'static str,
+    platform_profiles: platform::Profiles,
 }
 
 fn call_meta_versions(req: &str) -> String {
     let trimmed = req.trim();
     if !trimmed.is_empty() {
-        if let Err(err) = parse_strict_json::<EmptyRequest>(trimmed) {
+        if let Err(err) = parse_strict_json::<platform::Request>(trimmed).and_then(platform::check)
+        {
             return err.to_json();
         }
     }
     let result = MetaVersionsResult {
+        platform_profiles: platform::Profiles,
         api: API_VERSION,
         app: APP_VERSION,
         history_snapshot_field: store::HISTORY_SNAPSHOT_FIELD,

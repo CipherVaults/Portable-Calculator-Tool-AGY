@@ -73,6 +73,12 @@ pub struct Object {
     id: String,
     kind: String,
     #[serde(default)]
+    hidden: bool,
+    #[serde(default)]
+    label: Option<String>,
+    #[serde(default)]
+    color: Option<String>,
+    #[serde(default)]
     refs: Vec<String>,
     value: Option<f64>,
     x: Option<f64>,
@@ -128,6 +134,11 @@ pub struct Request {
 pub struct Shape {
     id: String,
     kind: &'static str,
+    hidden: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    label: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    color: Option<String>,
     points: Vec<P>,
     #[serde(skip_serializing_if = "Option::is_none")]
     radius: Option<f64>,
@@ -143,6 +154,9 @@ impl Shape {
         Self {
             id: String::new(),
             kind,
+            hidden: false,
+            label: None,
+            color: None,
             points,
             radius: None,
             value: None,
@@ -179,7 +193,8 @@ impl Shape {
 pub struct Scene {
     objects: Vec<Shape>,
     values: Vec<Option<f64>>,
-    residual: f64,
+    #[serde(flatten)]
+    assurance: crate::assurance::Assurance,
 }
 #[derive(Serialize)]
 pub struct Table {
@@ -284,6 +299,9 @@ impl<'a> Figure<'a> {
                 s = Shape::missing();
             }
             s.id.clone_from(&o.id);
+            s.hidden = o.hidden;
+            s.label.clone_from(&o.label);
+            s.color.clone_from(&o.color);
             shapes.push(s);
         }
         Ok(shapes)
@@ -320,10 +338,19 @@ impl<'a> Figure<'a> {
             };
             values.push(v.filter(|n| n.is_finite()));
         }
+        let mut assurance = crate::assurance::Assurance::new("orderedEuclideanConstruction", &[
+            "Display paths are sampled. Degenerate or undefined constructions have no measurement.",
+        ]);
+        assurance.convergence = if self.req.constraints.is_empty() {
+            "not_applicable"
+        } else {
+            assurance.residual = Some(residual);
+            "converged"
+        };
         Ok(Scene {
             objects: shapes,
             values,
-            residual,
+            assurance,
         })
     }
     fn refs<'b>(&self, ids: &[String], shapes: &'b [Shape]) -> G<Vec<&'b Shape>> {

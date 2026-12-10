@@ -108,6 +108,11 @@ pub enum Object {
         a: Point,
         b: Point,
     },
+    LineSymmetric {
+        #[serde(alias = "origin")]
+        point: Point,
+        direction: Point,
+    },
     Plane {
         normal: Point,
         offset: f64,
@@ -117,9 +122,37 @@ pub enum Object {
         b: Point,
         c: Point,
     },
+    PlaneVectors {
+        #[serde(alias = "origin")]
+        point: Point,
+        u: Point,
+        v: Point,
+    },
     Sphere {
         center: Point,
         radius: f64,
+    },
+    /// x²+y²+z²+ax+by+cz+d=0.
+    SphereExpanded {
+        #[serde(default)]
+        coefficients: Option<[f64; 4]>,
+        #[serde(default)]
+        a: Option<f64>,
+        #[serde(default)]
+        b: Option<f64>,
+        #[serde(default)]
+        c: Option<f64>,
+        #[serde(default)]
+        d: Option<f64>,
+    },
+    Point3d {
+        point: Point,
+    },
+    Vector3d {
+        #[serde(default)]
+        origin: Point,
+        #[serde(alias = "vector")]
+        direction: Point,
     },
     Cylinder {
         center: Point,
@@ -150,7 +183,16 @@ pub enum Object {
     RevolveY {
         expression: String,
         range: Range,
+        #[serde(default, rename = "profileAxis")]
+        profile_axis: RevolveProfileAxis,
     },
+}
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RevolveProfileAxis {
+    #[default]
+    XOfY,
+    YOfX,
 }
 #[derive(Clone, Copy)]
 enum Flat {
@@ -183,21 +225,32 @@ impl Axial {
         }
     }
 }
+#[derive(Clone, Copy)]
+enum SphereForm {
+    CenterRadius,
+    Expanded([f64; 4]),
+}
+
 enum Surface {
     Flat(Flat),
-    Sphere(Point, f64),
+    Sphere(Point, f64, SphereForm),
     Axial(Axial),
     Explicit(CompiledProgram),
     Parametric([CompiledProgram; 3], Range, Option<Range>),
     Revolution(CompiledProgram, Range, bool),
+    RadialProfile(CompiledProgram, Range),
+    Marker(Point),
+    Vector(Point, Point),
 }
 impl Object {
     fn flat(&self) -> G<Flat> {
         match *self {
-            Self::Line { point, direction } => Ok(Flat::Line {
-                origin: check_point(point)?,
-                direction: unit(check_point(direction)?)?,
-            }),
+            Self::Line { point, direction } | Self::LineSymmetric { point, direction } => {
+                Ok(Flat::Line {
+                    origin: check_point(point)?,
+                    direction: unit(check_point(direction)?)?,
+                })
+            }
             Self::LinePoints { a, b } => Ok(Flat::Line {
                 origin: check_point(a)?,
                 direction: unit(sub(check_point(b)?, a))?,
@@ -228,6 +281,10 @@ impl Object {
                     normal: n,
                 })
             }
+            Self::PlaneVectors { point, u, v } => Ok(Flat::Plane {
+                origin: check_point(point)?,
+                normal: unit(cross(unit(check_point(u)?)?, unit(check_point(v)?)?))?,
+            }),
             _ => Err(invalid(
                 "object",
                 "Select two lines or planes for a relationship.",
@@ -243,8 +300,43 @@ impl Object {
             compile_variables(rhs, angle_unit, &[], Some(vars))
         };
         match self {
-            Self::Sphere { center, radius } => {
-                Ok(Surface::Sphere(check_point(*center)?, positive(*radius)?))
+            Self::Sphere { center, radius } => Ok(Surface::Sphere(
+                check_point(*center)?,
+                positive(*radius)?,
+                SphereForm::CenterRadius,
+            )),
+            Self::SphereExpanded {
+                coefficients,
+                a,
+                b,
+                c,
+                d,
+            } => {
+                let [a, b, c, d] = match (*coefficients, [*a, *b, *c, *d]) {
+                    (Some(q), [None, None, None, None]) => q,
+                    (None, [Some(a), Some(b), Some(c), Some(d)]) => [a, b, c, d],
+                    _ => {
+                        return Err(invalid(
+                            "coefficients",
+                            "Supply either four coefficients or the four terms a, b, c and d.",
+                        ))
+                    }
+                };
+                let center = check_point([-a / 2., -b / 2., -c / 2.])?;
+                let q = [a, b, c, d];
+                let radius = relationship::expanded_radius(q)?;
+                Ok(Surface::Sphere(
+                    center,
+                    positive(radius)?,
+                    SphereForm::Expanded(q),
+                ))
+            }
+            Self::Point3d { point } => Ok(Surface::Marker(check_point(*point)?)),
+            Self::Vector3d { origin, direction } => {
+                let origin = check_point(*origin)?;
+                let direction = check_point(*direction)?;
+                check_point(add(origin, direction))?;
+                Ok(Surface::Vector(origin, direction))
             }
             Self::Cylinder {
                 center: origin,
@@ -293,6 +385,14 @@ impl Object {
                     t_range.map(range).transpose()?,
                 ))
             }
+            Self::RevolveY {
+                expression,
+                range: r,
+                profile_axis: RevolveProfileAxis::YOfX,
+            } => Ok(Surface::RadialProfile(
+                expr(expression, "y", ["x", ""])?,
+                range(*r)?,
+            )),
             Self::RevolveX {
                 expression,
                 range: r,
@@ -300,6 +400,7 @@ impl Object {
             | Self::RevolveY {
                 expression,
                 range: r,
+                profile_axis: RevolveProfileAxis::XOfY,
             } => {
                 let x_axis = matches!(self, Self::RevolveX { .. });
                 let (lhs, arg) = if x_axis { ("y", "x") } else { ("x", "y") };
@@ -314,25 +415,40 @@ impl Object {
     }
 }
 impl Surface {
-    fn domain(&self, extent: f64) -> (Range, Option<Range>) {
-        let view = [-extent, extent];
+    fn domain(&self, view: &View) -> (Range, Option<Range>) {
+        let span = [-view.extent, view.extent];
         match self {
-            Self::Flat(Flat::Line { .. }) => (view, None),
-            Self::Flat(Flat::Plane { .. }) | Self::Explicit(_) => (view, Some(view)),
+            Self::Flat(Flat::Line { origin, direction }) => {
+                (view.projection(*origin, *direction), None)
+            }
+            Self::Flat(Flat::Plane { origin, normal }) if view.clip.iter().any(|flag| *flag) => {
+                let (u, v) = basis(*normal);
+                (
+                    view.projection(*origin, u),
+                    Some(view.projection(*origin, v)),
+                )
+            }
+            Self::Flat(Flat::Plane { .. }) => (span, Some(span)),
+            Self::Explicit(_) => (view.axes[0], Some(view.axes[1])),
+            Self::Marker(_) => ([0., 0.], None),
+            Self::Vector(..) => ([0., 1.], None),
             Self::Sphere(..) => ([0.0, TAU], Some([-FRAC_PI_2, FRAC_PI_2])),
             Self::Axial(a) => ([0.0, TAU], Some(a.heights())),
             Self::Parametric(_, s, t) => (*s, *t),
-            Self::Revolution(_, r, _) => (*r, Some([0.0, TAU])),
+            Self::Revolution(_, r, _) | Self::RadialProfile(_, r) => (*r, Some([0.0, TAU])),
         }
     }
     fn at(&self, s: f64, t: f64) -> Option<Point> {
         let p = match self {
+            Self::Marker(p) => *p,
+            Self::Vector(origin, direction) => add(*origin, scale(*direction, s)),
+            Self::RadialProfile(p, _) => [s * libm::cos(t), p.eval(s), s * libm::sin(t)],
             Self::Flat(Flat::Line { origin, direction }) => add(*origin, scale(*direction, s)),
             Self::Flat(Flat::Plane { origin, normal }) => {
                 let (u, v) = basis(*normal);
                 add(*origin, add(scale(u, s), scale(v, t)))
             }
-            Self::Sphere(c, r) => add(
+            Self::Sphere(c, r, _) => add(
                 *c,
                 scale(
                     [
@@ -377,24 +493,72 @@ fn default_extent() -> f64 {
 fn default_resolution() -> usize {
     24
 }
-fn sampling(objects: &[Object], extent: f64, n: usize) -> G<()> {
-    positive(extent)?;
-    if objects.len() > 3 || !(4..=48).contains(&n) {
+#[derive(Clone, Copy)]
+struct View {
+    extent: f64,
+    axes: [Range; 3],
+    clip: [bool; 3],
+}
+impl View {
+    fn new(extent: f64, axes: [Option<Range>; 3]) -> G<Self> {
+        positive(extent)?;
+        let axes_checked = axes.map(|r| r.unwrap_or([-extent, extent]));
+        for bounds in axes_checked {
+            range(bounds)?;
+        }
+        Ok(Self {
+            extent,
+            axes: axes_checked,
+            clip: axes.map(|r| r.is_some()),
+        })
+    }
+    fn contains(&self, p: Point) -> bool {
+        (0..3).all(|i| !self.clip[i] || (self.axes[i][0]..=self.axes[i][1]).contains(&p[i]))
+    }
+    fn projection(&self, origin: Point, dir: Point) -> Range {
+        if !self.clip.iter().any(|flag| *flag) {
+            return [-self.extent, self.extent];
+        }
+        let mut endpoints = [0., 0.];
+        for i in 0..3 {
+            let [a, b] = self.axes[i].map(|v| (v - origin[i]) * dir[i]);
+            endpoints[0] += a.min(b);
+            endpoints[1] += a.max(b);
+        }
+        endpoints
+    }
+    fn at(&self, surface: &Surface, s: f64, t: f64) -> Option<Point> {
+        surface.at(s, t).filter(|p| self.contains(*p))
+    }
+}
+fn sampling(objects: &[Object], n: usize, u: Option<usize>, v: Option<usize>) -> G<(usize, usize)> {
+    let (u, v) = (u.unwrap_or(n), v.unwrap_or(n));
+    if objects.len() > 3 || ![n, u, v].into_iter().all(|count| (2..=50).contains(&count)) {
         return Err(invalid(
             "scene",
-            "Use up to three objects and a resolution from 4 to 48.",
+            "Use up to three objects and resolutions from 2 to 50.",
         ));
     }
-    Ok(())
+    Ok((u, v))
 }
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SceneRequest {
     pub objects: Vec<Object>,
     #[serde(default = "default_extent")]
     pub extent: f64,
     #[serde(default = "default_resolution")]
     pub resolution: usize,
+    #[serde(default)]
+    pub x_range: Option<Range>,
+    #[serde(default)]
+    pub y_range: Option<Range>,
+    #[serde(default)]
+    pub z_range: Option<Range>,
+    #[serde(default)]
+    pub u_resolution: Option<usize>,
+    #[serde(default)]
+    pub v_resolution: Option<usize>,
     #[serde(default, rename = "angleUnit")]
     pub angle_unit: AngleUnit,
 }
@@ -433,10 +597,24 @@ fn segment_continuous(
     p0: Point,
     u1: [f64; 2],
     p1: Point,
-    extent: f64,
+    view: &View,
 ) -> bool {
+    let custom = view.clip.iter().any(|clip| *clip);
+    let metric = |p: Point| {
+        if custom {
+            std::array::from_fn(|i| {
+                let [lo, hi] = view.axes[i];
+                2. * ((p[i] - lo) / (hi - lo)) - 1.
+            })
+        } else {
+            p
+        }
+    };
+    let probe = |u: Range| view.at(surface, u[0], u[1]).map(metric);
+    let (p0, p1) = (metric(p0), metric(p1));
+    let extent = if custom { 1. } else { view.extent };
     let um = [0.5 * (u0[0] + u1[0]), 0.5 * (u0[1] + u1[1])];
-    let Some(pm) = surface.at(um[0], um[1]) else {
+    let Some(pm) = probe(um) else {
         return false;
     };
     let orig_jump = max_delta(p0, p1);
@@ -457,7 +635,7 @@ fn segment_continuous(
     // cannot hide behind symmetric endpoint magnitudes (e.g. `1/(x - 0.1)^2`).
     let uq1 = [0.75 * u0[0] + 0.25 * u1[0], 0.75 * u0[1] + 0.25 * u1[1]];
     let uq3 = [0.25 * u0[0] + 0.75 * u1[0], 0.25 * u0[1] + 0.75 * u1[1]];
-    let (Some(pq1), Some(pq3)) = (surface.at(uq1[0], uq1[1]), surface.at(uq3[0], uq3[1])) else {
+    let (Some(pq1), Some(pq3)) = (probe(uq1), probe(uq3)) else {
         return false;
     };
     let samples = [(u0, p0), (uq1, pq1), (um, pm), (uq3, pq3), (u1, p1)];
@@ -481,7 +659,7 @@ fn segment_continuous(
     let initial_jump = orig_jump.max(best_jump);
     for _ in 0..10 {
         let m = [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])];
-        let Some(p_mid) = surface.at(m[0], m[1]) else {
+        let Some(p_mid) = probe(m) else {
             return false;
         };
         if max_coord(p_mid) > blowup_limit {
@@ -519,41 +697,47 @@ fn segment_continuous(
 }
 
 pub fn scene(r: SceneRequest) -> G<Scene> {
-    sampling(&r.objects, r.extent, r.resolution)?;
+    let view = View::new(r.extent, [r.x_range, r.y_range, r.z_range])?;
+    let (nu, nv) = sampling(&r.objects, r.resolution, r.u_resolution, r.v_resolution)?;
     let mut meshes = Vec::new();
     for object in r.objects {
         let surface = object.prepare(r.angle_unit)?;
-        let (s_range, t_range) = surface.domain(r.extent);
-        let n = r.resolution;
-        let cols = n + 1;
-        let base_rows = if t_range.is_some() { n + 1 } else { 1 };
+        let (s_range, t_range) = surface.domain(&view);
+        let cols = match surface {
+            Surface::Marker(_) => 1,
+            Surface::Vector(..) => 2,
+            _ => nu + 1,
+        };
+        let base_rows = if t_range.is_some() { nv + 1 } else { 1 };
         let mut points = Vec::with_capacity((base_rows + 2) * cols);
         let mut params = Vec::with_capacity(base_rows * cols);
         for j in 0..base_rows {
-            let t = t_range.map_or(0.0, |v| interpolate(v, j, n));
+            let t = t_range.map_or(0.0, |v| interpolate(v, j, nv));
             for i in 0..cols {
-                let s = interpolate(s_range, i, n);
+                let s = interpolate(s_range, i, (cols - 1).max(1));
                 params.push([s, t]);
-                points.push(surface.at(s, t));
+                points.push(view.at(&surface, s, t));
             }
         }
         let is_analytic_primitive = matches!(
             surface,
-            Surface::Flat(_) | Surface::Sphere(..) | Surface::Axial(_)
+            Surface::Flat(_)
+                | Surface::Sphere(..)
+                | Surface::Axial(_)
+                | Surface::Marker(_)
+                | Surface::Vector(..)
         );
         // Duplicate the center along each end row to form triangular end caps within the same grid.
         if let Surface::Axial(a) = surface {
             let [lo, hi] = a.heights();
+            let cap = |h| {
+                let p = add(a.origin, scale(a.axis, h));
+                view.contains(p).then_some(p)
+            };
             if !a.cone {
-                points.splice(
-                    ..0,
-                    std::iter::repeat_n(Some(add(a.origin, scale(a.axis, lo))), cols),
-                );
+                points.splice(..0, std::iter::repeat_n(cap(lo), cols));
             }
-            points.extend(std::iter::repeat_n(
-                Some(add(a.origin, scale(a.axis, hi))),
-                cols,
-            ));
+            points.extend(std::iter::repeat_n(cap(hi), cols));
         }
         let rows = points.len() / cols;
         let mut valid_row_edges = vec![false; rows * cols.saturating_sub(1)];
@@ -593,7 +777,7 @@ pub fn scene(r: SceneRequest) -> G<Scene> {
                     let b = a + 1;
                     let ok = match (points[a], points[b]) {
                         (Some(pa), Some(pb)) => {
-                            segment_continuous(&surface, params[a], pa, params[b], pb, r.extent)
+                            segment_continuous(&surface, params[a], pa, params[b], pb, &view)
                         }
                         _ => false,
                     };
@@ -609,7 +793,7 @@ pub fn scene(r: SceneRequest) -> G<Scene> {
                     let b = a + cols;
                     let ok = match (points[a], points[b]) {
                         (Some(pa), Some(pb)) => {
-                            segment_continuous(&surface, params[a], pa, params[b], pb, r.extent)
+                            segment_continuous(&surface, params[a], pa, params[b], pb, &view)
                         }
                         _ => false,
                     };
@@ -635,14 +819,14 @@ pub fn scene(r: SceneRequest) -> G<Scene> {
                                     p00,
                                     params[i11],
                                     p11,
-                                    r.extent,
+                                    &view,
                                 ) && segment_continuous(
                                     &surface,
                                     params[i01],
                                     p01,
                                     params[i10],
                                     p10,
-                                    r.extent,
+                                    &view,
                                 )
                             }
                             _ => false,
@@ -696,7 +880,7 @@ pub fn trace(r: TraceRequest) -> G<Trace> {
         return Err(invalid("trace", "Use finite trace coordinates."));
     }
     let surface = r.object.prepare(r.angle_unit)?;
-    let (s_range, t_range) = surface.domain(r.extent);
+    let (s_range, t_range) = surface.domain(&View::new(r.extent, [None; 3])?);
     // Unbounded planes, lines and explicit graphs can be traced beyond the current view window.
     if !matches!(surface, Surface::Flat(_) | Surface::Explicit(_))
         && (!(s_range[0]..=s_range[1]).contains(&r.s)

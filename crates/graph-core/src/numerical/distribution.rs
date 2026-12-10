@@ -72,17 +72,47 @@ pub enum Query {
         p: f64,
     },
     /// Symmetric central interval `[lower, upper]` with `P[lower <= X <= upper] = p` (Normal / Student-t).
-    #[serde(alias = "invNormCenter", alias = "centerInverse")]
+    #[serde(alias = "centerInverse")]
     InverseCenter {
         p: f64,
     },
+    InvNormCenter {
+        area: f64,
+    },
+    // Keep the original p-based alias, including its Student-t and zero cases.
+    #[serde(untagged)]
+    LegacyCenter {
+        kind: LegacyCenterName,
+        p: f64,
+    },
+}
+#[derive(Deserialize)]
+pub enum LegacyCenterName {
+    #[serde(rename = "invNormCenter")]
+    InvNormCenter,
 }
 #[derive(Serialize)]
 #[serde(untagged)]
 pub enum Probability {
-    Finite { value: f64 },
-    Infinite { endpoint: &'static str },
-    CenterInterval { lower: f64, upper: f64 },
+    Finite {
+        value: f64,
+    },
+    Infinite {
+        endpoint: &'static str,
+    },
+    CenterInterval {
+        lower: f64,
+        upper: f64,
+    },
+    #[serde(rename_all = "camelCase")]
+    NormalCenter {
+        value: f64,
+        low: f64,
+        high: f64,
+        z_low: f64,
+        z_up: f64,
+        tail: &'static str,
+    },
 }
 const ITER: usize = 2048;
 const BETA_ITER: usize = 8192;
@@ -495,7 +525,118 @@ fn hyper_mass(population: u32, successes: u32, draws: u32, x: f64) -> (f64, f64,
     (point / sum, below / sum, above / sum)
 }
 
+/// For p = s / 2^d, every n-trial mass has denominator 2^(nd).
+/// Compute exact prefix counts when the entire experiment fits in u128.
+struct DyadicBinomial {
+    prefix: Vec<u128>,
+    bits: u32,
+}
+
+impl DyadicBinomial {
+    fn parameters(n: u32, p: f64) -> Option<(u128, u128, u32)> {
+        if n == 0 || p <= 0. || p >= 1. {
+            return None;
+        }
+        let bits = p.to_bits();
+        let exponent = (bits >> 52) as u32;
+        if exponent == 0 {
+            return None;
+        } // Subnormal denominators exceed 2^127.
+        let significand = (1 << 52) | (bits & ((1 << 52) - 1));
+        let twos = significand.trailing_zeros();
+        let denominator_bits = 1075 - exponent - twos;
+        let total_bits = denominator_bits.checked_mul(n)?;
+        if total_bits > 127 {
+            return None;
+        }
+        let successes = u128::from(significand >> twos);
+        let failures = (1_u128 << denominator_bits) - successes;
+        Some((successes, failures, total_bits))
+    }
+
+    fn new(n: u32, p: f64) -> Option<Self> {
+        let (successes, failures, total_bits) = Self::parameters(n, p)?;
+        let mut counts = vec![0_u128; n as usize + 1];
+        counts[0] = 1;
+        for i in 1..=n as usize {
+            // In descending order both terms still refer to the preceding trial.
+            for k in (1..=i).rev() {
+                counts[k] = counts[k - 1] * successes + counts[k] * failures;
+            }
+            counts[0] *= failures;
+        }
+        let mut prefix = 0;
+        for count in &mut counts {
+            prefix += *count;
+            *count = prefix;
+        }
+        Some(Self {
+            prefix: counts,
+            bits: total_bits,
+        })
+    }
+
+    fn total(&self) -> u128 {
+        1_u128 << self.bits
+    }
+
+    fn count_leq(&self, x: f64) -> u128 {
+        if x < 0. {
+            0
+        } else {
+            self.prefix.get(x as usize).copied().unwrap_or(self.total())
+        }
+    }
+
+    fn probability(&self, count: u128) -> f64 {
+        libm::scalbn(count as f64, -(self.bits as i32))
+    }
+
+    fn quantile(&self, p: f64, upper: bool) -> Result<f64> {
+        if !(0.0..=1.0).contains(&p) {
+            return Err(domain("Quantile probability must be between zero and one."));
+        }
+        // Scaling a binary64 by this power of two is exact. Comparing integers
+        // distinguishes an exact jump from its immediate floating-point neighbor.
+        let threshold = libm::ceil(libm::scalbn(p, self.bits as i32)) as u128;
+        let index = if upper {
+            self.prefix
+                .partition_point(|&c| c <= self.total() - threshold)
+                .min(self.prefix.len() - 1)
+        } else {
+            self.prefix.partition_point(|&c| c < threshold)
+        };
+        Ok(index as f64)
+    }
+
+    fn evaluate(&self, q: &Query) -> Result<Option<f64>> {
+        let counts = match *q {
+            Query::Density { x } if libm::floor(x) == x => {
+                self.count_leq(x) - self.count_leq(x - 1.)
+            }
+            Query::Density { .. } => 0,
+            Query::Cdf { x } => self.count_leq(x),
+            Query::Survival { x } => self.total() - self.count_leq(x),
+            Query::RightInclusive { x } => self.total() - self.count_leq(libm::ceil(x) - 1.),
+            Query::Interval { lo, hi } => {
+                if lo > hi {
+                    return Err(domain("Interval endpoints must be ordered."));
+                }
+                self.count_leq(hi) - self.count_leq(libm::ceil(lo) - 1.)
+            }
+            Query::Inverse { p } => return self.quantile(p, false).map(Some),
+            Query::InverseSurvival { p } => return self.quantile(p, true).map(Some),
+            _ => return Ok(None),
+        };
+        Ok(Some(self.probability(counts)))
+    }
+}
+
 impl Family {
+    pub(super) fn has_exact_binomial_counts(self) -> bool {
+        matches!(self, Self::Binomial { n, p } if DyadicBinomial::parameters(n, p).is_some())
+    }
+
     fn valid(self) -> bool {
         match self {
             Self::Normal { mean, sigma } => mean.is_finite() && sigma.is_finite() && sigma > 0.0,
@@ -524,7 +665,7 @@ impl Family {
             }
         }
     }
-    fn discrete(self) -> bool {
+    pub(super) fn discrete(self) -> bool {
         matches!(
             self,
             Self::Binomial { .. }
@@ -574,6 +715,14 @@ impl Family {
                 }
                 if p == 1.0 {
                     return Ok((0.0, 1.0));
+                }
+                if k == 0.0 {
+                    let log_mass = f64::from(n) * libm::log1p(-p);
+                    return Ok((libm::exp(log_mass), -libm::expm1(log_mass)));
+                }
+                if k == f64::from(n - 1) {
+                    let log_mass = f64::from(n) * libm::log(p);
+                    return Ok((-libm::expm1(log_mass), libm::exp(log_mass)));
                 }
                 beta(f64::from(n) - k, k + 1.0, 1.0 - p, p)
             }
@@ -988,11 +1137,61 @@ pub fn evaluate(f: Family, q: Query) -> Result<Probability> {
             "Distribution parameters are outside the supported range.",
         ));
     }
-    if let Query::InverseCenter { p } = q {
-        let (lower, upper) = f.inverse_center(p)?;
-        return Ok(Probability::CenterInterval { lower, upper });
+    if let Family::Binomial { n, p } = f {
+        if let Some(table) = DyadicBinomial::new(n, p) {
+            if let Some(value) = table.evaluate(&q)? {
+                return Ok(Probability::Finite { value });
+            }
+        }
     }
     let x = match q {
+        Query::InverseCenter { p } | Query::LegacyCenter { p, .. } => {
+            let (lower, upper) = f.inverse_center(p)?;
+            return Ok(Probability::CenterInterval { lower, upper });
+        }
+        Query::InvNormCenter { area } if area > 0.0 && area < 1.0 => {
+            let Family::Normal { mean, sigma } = f else {
+                return Err(domain("A center area requires a Normal distribution."));
+            };
+            // In the center, invert erf directly to retain arbitrarily small areas.
+            // Near one, invert the short tail using erfc.
+            let z = if area < 0.5 {
+                let (mut lo, mut hi) = (0.0, (2.0 * area).min(1.0));
+                for _ in 0..64 {
+                    let mid = lo + (hi - lo) * 0.5;
+                    if mid == lo || mid == hi {
+                        break;
+                    }
+                    if libm::erf(mid * core::f64::consts::FRAC_1_SQRT_2) < area {
+                        lo = mid;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                hi
+            } else {
+                -Family::Normal {
+                    mean: 0.0,
+                    sigma: 1.0,
+                }
+                .inverse((1.0 - area) / 2.0)?
+            };
+            let low = finite(libm::fma(-sigma, z, mean))?;
+            let high = finite(libm::fma(sigma, z, mean))?;
+            return Ok(Probability::NormalCenter {
+                value: high,
+                low,
+                high,
+                z_low: -z,
+                z_up: z,
+                tail: "center",
+            });
+        }
+        Query::InvNormCenter { .. } => {
+            return Err(domain(
+                "Supply one central area strictly between zero and one.",
+            ))
+        }
         Query::Density { x } => f.density(x)?,
         Query::Cdf { x } => f.tails(x)?.0,
         Query::Survival { x } => f.tails(x)?.1,
@@ -1005,7 +1204,6 @@ pub fn evaluate(f: Family, q: Query) -> Result<Probability> {
         }
         Query::Inverse { p } => f.inverse(p)?,
         Query::InverseSurvival { p } => f.inverse_survival(p)?,
-        Query::InverseCenter { .. } => 0.0,
         Query::Interval { lo, hi } => {
             if lo > hi {
                 return Err(domain("Interval endpoints must be ordered."));
@@ -1035,6 +1233,63 @@ pub fn evaluate(f: Family, q: Query) -> Result<Probability> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dyadic_binomial_quantiles_distinguish_exact_jumps_from_adjacent_probabilities() {
+        for (n, chance, k, cdf, survival) in [
+            (3, 0.5, 2., 7. / 8., 1. / 8.),
+            (3, 0.25, 1., 54. / 64., 10. / 64.),
+        ] {
+            let family = Family::Binomial { n, p: chance };
+            let value = |q| match evaluate(family, q).unwrap() {
+                Probability::Finite { value } => value,
+                _ => panic!("expected finite answer"),
+            };
+            assert_eq!(value(Query::Cdf { x: k }), cdf);
+            assert_eq!(value(Query::Survival { x: k }), survival);
+            assert_eq!(value(Query::Inverse { p: cdf }), k);
+            assert_eq!(value(Query::Inverse { p: cdf.next_up() }), k + 1.);
+            assert_eq!(value(Query::Inverse { p: cdf.next_down() }), k);
+            assert_eq!(value(Query::InverseSurvival { p: survival }), k + 1.);
+            assert_eq!(
+                value(Query::InverseSurvival {
+                    p: survival.next_up()
+                }),
+                k
+            );
+            assert_eq!(
+                value(Query::InverseSurvival {
+                    p: survival.next_down()
+                }),
+                k + 1.
+            );
+            assert_eq!(value(Query::Inverse { p: 0. }), 0.);
+            assert_eq!(value(Query::Inverse { p: 1. }), f64::from(n));
+            assert_eq!(value(Query::InverseSurvival { p: 0. }), f64::from(n));
+            assert_eq!(value(Query::InverseSurvival { p: 1. }), 0.);
+        }
+    }
+
+    #[test]
+    fn exact_binomial_masses_retain_small_tails_and_respect_the_u128_limit() {
+        let fair = DyadicBinomial::new(127, 0.5).unwrap();
+        let mass = libm::scalbn(1., -127);
+        for q in [
+            Query::Density { x: 127. },
+            Query::Interval { lo: 127., hi: 127. },
+            Query::Survival { x: 126. },
+            Query::RightInclusive { x: 127. },
+            Query::Cdf { x: 0. },
+        ] {
+            assert_eq!(fair.evaluate(&q).unwrap(), Some(mass));
+        }
+        assert_eq!(fair.quantile(mass, true).unwrap(), 127.);
+        assert_eq!(fair.quantile(mass.next_up(), true).unwrap(), 126.);
+        assert!(DyadicBinomial::new(128, 0.5).is_none());
+        assert!(DyadicBinomial::new(64, 0.25).is_none());
+        assert!(DyadicBinomial::new(1, mass).is_some());
+        assert!(DyadicBinomial::new(1, mass * 0.5).is_none());
+    }
 
     fn gamma_direct(a: f64, x: f64) -> Result<(f64, f64)> {
         let sigma = (x - a) / a;
