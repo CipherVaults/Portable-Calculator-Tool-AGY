@@ -1,6 +1,6 @@
 //! Exact list arithmetic and bounded, reproducible worksheet commands.
 use crate::formula::{invalid, parse_mode, Context, Expr, Result};
-use calc_num::Dec;
+use calc_num::{AngleUnit, Dec};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]
@@ -25,6 +25,8 @@ pub enum Request {
         start: Dec,
         end: Dec,
         step: Dec,
+        #[serde(default, rename = "angleUnit")]
+        angle_unit: AngleUnit,
     },
     Random {
         seed: u32,
@@ -100,7 +102,7 @@ fn factors(mut value: u64) -> Result<Vec<(u64, u32)>> {
     }
     Ok(output)
 }
-struct Index<'a>(&'a str, Dec);
+struct Index<'a>(&'a str, Dec, AngleUnit);
 impl Context for Index<'_> {
     fn name(&self, name: &str) -> Result<Dec> {
         if name == self.0 {
@@ -111,6 +113,9 @@ impl Context for Index<'_> {
     }
     fn call(&self, _: &str, _: &[Expr]) -> Result<Dec> {
         Err(invalid("Unknown sequence function."))
+    }
+    fn angle(&self) -> AngleUnit {
+        self.2
     }
 }
 fn next(seed: &mut u32) -> u32 {
@@ -208,6 +213,7 @@ pub fn run(request: Request) -> Result<Output> {
             start,
             end,
             step,
+            angle_unit,
         } => {
             if variable.len() != 1
                 || !variable.bytes().all(|b| b.is_ascii_alphabetic())
@@ -228,7 +234,7 @@ pub fn run(request: Request) -> Result<Output> {
                 if values.len() == 999 {
                     return Err(invalid("Sequence exceeds 999 entries."));
                 }
-                values.push(rule.evaluate(&Index(&var, x))?);
+                values.push(rule.evaluate(&Index(&var, x, angle_unit))?);
                 if x == end {
                     break;
                 }
@@ -276,4 +282,58 @@ pub fn run(request: Request) -> Result<Output> {
             }
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn d(s: &str) -> Dec {
+        Dec::parse(s).unwrap()
+    }
+
+    #[test]
+    fn num25_seq_respects_explicit_angle_unit() {
+        let deg_out = run(Request::Seq {
+            expression: "sin(k)".to_string(),
+            variable: "k".to_string(),
+            start: d("30"),
+            end: d("30"),
+            step: d("1"),
+            angle_unit: AngleUnit::Deg,
+        })
+        .unwrap();
+        let Output::List { values } = deg_out else {
+            panic!("expected list output");
+        };
+        assert_eq!(values, vec![d("0.5")]);
+
+        let rad_out = run(Request::Seq {
+            expression: "sin(k)".to_string(),
+            variable: "k".to_string(),
+            start: d("30"),
+            end: d("30"),
+            step: d("1"),
+            angle_unit: AngleUnit::Rad,
+        })
+        .unwrap();
+        let Output::List { values: rad_vals } = rad_out else {
+            panic!("expected list output");
+        };
+        assert_eq!(rad_vals, vec![d("30").sin(AngleUnit::Rad).unwrap()]);
+
+        let grad_out = run(Request::Seq {
+            expression: "sin(k)".to_string(),
+            variable: "k".to_string(),
+            start: d("100"),
+            end: d("100"),
+            step: d("1"),
+            angle_unit: AngleUnit::Grad,
+        })
+        .unwrap();
+        let Output::List { values: grad_vals } = grad_out else {
+            panic!("expected list output");
+        };
+        assert_eq!(grad_vals, vec![d("1")]);
+    }
 }

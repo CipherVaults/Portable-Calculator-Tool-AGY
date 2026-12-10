@@ -7,15 +7,15 @@ use serde::{Deserialize, Serialize};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Request {
-    expression: String,
-    ans: Option<String>,
+    pub(super) expression: String,
+    pub(super) ans: Option<String>,
 }
 
 #[derive(Serialize)]
 pub struct Output {
     #[serde(flatten)]
-    z: Complex,
-    value: String,
+    pub(super) z: Complex,
+    pub(super) value: String,
 }
 
 fn exp(z: Complex) -> Result<Complex> {
@@ -25,33 +25,6 @@ fn exp(z: Complex) -> Result<Complex> {
         return Ok(Complex::real(r.neg()));
     }
     Complex::polar(r, z.im, AngleUnit::Rad)
-}
-
-fn root(z: Complex) -> Result<Complex> {
-    if z.im.is_zero() {
-        let magnitude = z.re.abs().sqrt()?;
-        return Ok(if z.re.is_negative() {
-            Complex {
-                re: Dec::ZERO,
-                im: magnitude,
-            }
-        } else {
-            Complex::real(magnitude)
-        });
-    }
-    // Compute the larger component first to avoid cancellation near the negative real axis.
-    let r = norm(&[z.re, z.im])?;
-    let large = r.mul(Dec::HALF)?.add(z.re.abs().mul(Dec::HALF)?)?.sqrt()?;
-    let small = z.im.abs().div(large)?.mul(Dec::HALF)?;
-    let (re, im) = if z.re.is_negative() {
-        (small, large)
-    } else {
-        (large, small)
-    };
-    Ok(Complex {
-        re,
-        im: if z.im.is_negative() { im.neg() } else { im },
-    })
 }
 
 fn eval(expr: &Expr, ans: Complex) -> Result<Complex> {
@@ -95,9 +68,10 @@ fn eval(expr: &Expr, ans: Complex) -> Result<Complex> {
         Expr::Call(name, args) if args.len() == 1 => {
             let z = eval(&args[0], ans)?;
             match name.as_str() {
-                "SQRT" => root(z),
+                "SQRT" => z.sqrt(),
                 "EXP" => exp(z),
                 "ABS" => Ok(Complex::real(norm(&[z.re, z.im])?)),
+                "ARG" => Ok(Complex::real(z.arg(AngleUnit::Rad)?)),
                 "LN" => Ok(Complex {
                     re: norm(&[z.re, z.im])?.ln()?,
                     im: z.arg(AngleUnit::Rad)?,

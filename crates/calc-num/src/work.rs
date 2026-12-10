@@ -197,6 +197,13 @@ impl WorkDec {
         Self::from_u128_exp(false, v as u128, 0)
     }
 
+    pub fn from_i128(v: i128) -> Self {
+        if v == 0 {
+            return WorkDec::ZERO;
+        }
+        Self::from_u128_exp(v < 0, v.unsigned_abs(), 0)
+    }
+
     pub fn from_dec(d: Dec) -> Self {
         if d.is_zero() {
             return WorkDec::ZERO;

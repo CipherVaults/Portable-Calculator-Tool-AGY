@@ -65,6 +65,135 @@ pub(super) fn reduced(a: &Matrix) -> Result<(Vec<Vec<Fraction>>, Vec<usize>)> {
     Ok((r, pivots))
 }
 
+fn inverse_exact_fraction(a: &Matrix) -> Option<Result<Matrix>> {
+    let n = a.len();
+    let mut aug: Vec<Vec<Fraction>> = a
+        .iter()
+        .enumerate()
+        .map(|(i, row)| {
+            let mut r = Vec::with_capacity(2 * n);
+            for v in row {
+                r.push(Fraction::literal(&v.to_canonical_string())?);
+            }
+            for j in 0..n {
+                r.push(Fraction {
+                    num: i128::from(i == j),
+                    den: 1,
+                });
+            }
+            Some(r)
+        })
+        .collect::<Option<Vec<_>>>()?;
+
+    for k in 0..n {
+        let Some(pivot) = (k..n).find(|&i| aug[i][k].num != 0) else {
+            return Some(Err(domain("The matrix is singular.")));
+        };
+        aug.swap(k, pivot);
+        let inv = Fraction::new(aug[k][k].den, aug[k][k].num)?;
+        for x in &mut aug[k][k..(2 * n)] {
+            *x = x.mul(inv)?;
+        }
+        let piv_row = aug[k].clone();
+        for (i, row) in aug.iter_mut().enumerate() {
+            if i == k || row[k].num == 0 {
+                continue;
+            }
+            let neg_f = Fraction {
+                num: row[k].num.checked_neg()?,
+                den: row[k].den,
+            };
+            for j in k..(2 * n) {
+                let prod = piv_row[j].mul(neg_f)?;
+                row[j] = row[j].add(prod)?;
+            }
+        }
+    }
+    let out = aug
+        .iter()
+        .map(|row| {
+            row[n..(2 * n)]
+                .iter()
+                .map(|&f| fraction_to_dec(f))
+                .collect::<Result<Vec<_>>>()
+        })
+        .collect::<Result<Matrix>>();
+    Some(out)
+}
+
+fn inverse_pivoted_dec(a: &Matrix) -> Result<Matrix> {
+    let n = a.len();
+    let mut aug: Vec<Vec<Dec>> = a
+        .iter()
+        .enumerate()
+        .map(|(i, row)| {
+            let mut r = Vec::with_capacity(2 * n);
+            r.extend_from_slice(row);
+            for j in 0..n {
+                r.push(if i == j { Dec::ONE } else { Dec::ZERO });
+            }
+            r
+        })
+        .collect();
+    let mut scales = Vec::with_capacity(n);
+    for row in a {
+        let s = row.iter().map(|v| v.abs()).max().unwrap_or(Dec::ZERO);
+        if s.is_zero() {
+            return Err(domain("The matrix is singular."));
+        }
+        scales.push(s);
+    }
+    for k in 0..n {
+        let mut pivot_row = k;
+        let mut best_ratio = Dec::ZERO;
+        for i in k..n {
+            let ratio = aug[i][k].abs().div(scales[i])?;
+            if ratio > best_ratio {
+                best_ratio = ratio;
+                pivot_row = i;
+            }
+        }
+        if aug[pivot_row][k].is_zero() {
+            return Err(domain("The matrix is singular."));
+        }
+        if pivot_row != k {
+            aug.swap(k, pivot_row);
+            scales.swap(k, pivot_row);
+        }
+        let piv = aug[k][k];
+        aug[k][k] = Dec::ONE;
+        for x in &mut aug[k][(k + 1)..(2 * n)] {
+            *x = x.div(piv)?;
+        }
+        let piv_row = aug[k].clone();
+        for (i, row) in aug.iter_mut().enumerate() {
+            if i == k || row[k].is_zero() {
+                continue;
+            }
+            let factor = row[k];
+            row[k] = Dec::ZERO;
+            for j in (k + 1)..(2 * n) {
+                row[j] = Dec::difference_of_products(row[j], Dec::ONE, factor, piv_row[j])?;
+            }
+        }
+    }
+    Ok(aug.into_iter().map(|row| row[n..].to_vec()).collect())
+}
+
+fn invert_matrix(a: &Matrix) -> Result<Matrix> {
+    let n = square(a)?;
+    if n == 1 {
+        if a[0][0].is_zero() {
+            return Err(domain("The matrix is singular."));
+        }
+        return Ok(vec![vec![Dec::ONE.div(a[0][0])?]]);
+    }
+    if let Some(res) = inverse_exact_fraction(a) {
+        return res;
+    }
+    inverse_pivoted_dec(a)
+}
+
 pub fn matrix(req: MatrixRequest) -> Result<MatrixOutput> {
     use MatrixAction::*;
     let a = &req.a;
@@ -101,23 +230,12 @@ pub fn matrix(req: MatrixRequest) -> Result<MatrixOutput> {
             exact,
         });
     }
-    if matches!(req.action, Det | Inverse) {
+    if matches!(req.action, Det) {
         square(a)?;
-        let det = determinant(a)?;
-        if matches!(req.action, Det) {
-            return scalar(Value::Number(det));
-        }
-        if det.is_zero() {
-            return Err(domain("The matrix is singular."));
-        }
-        let inverse = (0..m)
-            .map(|i| {
-                (0..n)
-                    .map(|j| cofactor(a, j, i)?.div(det))
-                    .collect::<Result<_>>()
-            })
-            .collect::<Result<_>>()?;
-        return scalar(Value::Matrix(inverse));
+        return scalar(Value::Number(determinant(a)?));
+    }
+    if matches!(req.action, Inverse) {
+        return scalar(Value::Matrix(invert_matrix(a)?));
     }
     if matches!(req.action, Transpose) {
         return scalar(Value::Matrix(

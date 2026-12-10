@@ -126,6 +126,12 @@ pub struct ConvertResult {
     pub factor: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inverse_factor: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub factor_exact: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inverse_factor_exact: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exact_ratio: Option<String>,
     pub steps: Vec<UnitTraceStep>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub all_units: Vec<UnitComparison>,
@@ -1179,6 +1185,178 @@ fn factor_rational(spec: FactorSpec) -> Result<(Dec, Dec), UnitError> {
     }
 }
 
+fn gcd_u128(mut a: u128, mut b: u128) -> u128 {
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
+}
+
+fn reduce_u128(num: u128, den: u128) -> Option<(u128, u128)> {
+    if den == 0 {
+        return None;
+    }
+    if num == 0 {
+        return Some((0, 1));
+    }
+    let g = gcd_u128(num, den);
+    Some((num / g, den / g))
+}
+
+fn mul_rat_u128(a: (u128, u128), b: (u128, u128)) -> Option<(u128, u128)> {
+    let g1 = gcd_u128(a.0, b.1);
+    let g2 = gcd_u128(b.0, a.1);
+    reduce_u128(
+        (a.0 / g1).checked_mul(b.0 / g2)?,
+        (a.1 / g2).checked_mul(b.1 / g1)?,
+    )
+}
+
+fn parse_pos_rat_str(s: &str) -> Option<(u128, u128)> {
+    let (base, exp) = match s.split_once(['e', 'E']) {
+        Some((b, e)) => (b, e.parse::<i32>().ok()?),
+        None => (s, 0),
+    };
+    let (whole, frac) = base.split_once('.').unwrap_or((base, ""));
+    let mut digits = 0u128;
+    for b in whole.bytes().chain(frac.bytes()) {
+        if !b.is_ascii_digit() {
+            return None;
+        }
+        digits = digits.checked_mul(10)?.checked_add(u128::from(b - b'0'))?;
+    }
+    if digits == 0 {
+        return Some((0, 1));
+    }
+    let power = exp.checked_sub(i32::try_from(frac.len()).ok()?)?;
+    let scale = 10u128.checked_pow(power.unsigned_abs())?;
+    if power >= 0 {
+        reduce_u128(digits.checked_mul(scale)?, 1)
+    } else {
+        reduce_u128(digits, scale)
+    }
+}
+
+/// Returns `true` iff the reduced positive rational `num / den` has an exact finite decimal
+/// expansion that fits within 34 significant digits (`< 10^34`) without rounding.
+fn is_exact_dec34(num: u128, den: u128) -> bool {
+    const TEN_POW_34: u128 = 10_000_000_000_000_000_000_000_000_000_000_000;
+    if num == 0 {
+        return true;
+    }
+    let mut d = den;
+    let mut twos = 0u32;
+    while d.is_multiple_of(2) {
+        d /= 2;
+        twos += 1;
+    }
+    let mut fives = 0u32;
+    while d.is_multiple_of(5) {
+        d /= 5;
+        fives += 1;
+    }
+    if d != 1 {
+        return false;
+    }
+    let mut coeff = num;
+    if twos > fives {
+        let Some(p5) = 5u128.checked_pow(twos - fives) else {
+            return false;
+        };
+        let Some(prod) = coeff.checked_mul(p5) else {
+            return false;
+        };
+        coeff = prod;
+    } else if fives > twos {
+        let Some(p2) = 2u128.checked_pow(fives - twos) else {
+            return false;
+        };
+        let Some(prod) = coeff.checked_mul(p2) else {
+            return false;
+        };
+        coeff = prod;
+    }
+    while coeff > 0 && coeff.is_multiple_of(10) {
+        coeff /= 10;
+    }
+    coeff < TEN_POW_34
+}
+
+fn format_ratio_u128(n: u128, d: u128) -> String {
+    if d == 1 {
+        n.to_string()
+    } else {
+        format!("{n}/{d}")
+    }
+}
+
+fn linear_factor_provenance(
+    from_spec: FactorSpec,
+    to_spec: FactorSpec,
+    same_unit: bool,
+) -> (bool, bool, Option<String>) {
+    if same_unit {
+        return (true, true, Some("1".to_string()));
+    }
+    match (from_spec, to_spec) {
+        (FactorSpec::Rational { num: na, den: da }, FactorSpec::Rational { num: nb, den: db }) => {
+            let ratio = (|| {
+                let a = mul_rat_u128(parse_pos_rat_str(na)?, {
+                    let (dn, dd) = parse_pos_rat_str(da)?;
+                    (dd, dn)
+                })?;
+                let b = mul_rat_u128(parse_pos_rat_str(nb)?, {
+                    let (dn, dd) = parse_pos_rat_str(db)?;
+                    (dd, dn)
+                })?;
+                mul_rat_u128(a, (b.1, b.0))
+            })();
+            match ratio {
+                Some((n, d)) => (
+                    is_exact_dec34(n, d),
+                    is_exact_dec34(d, n),
+                    Some(format_ratio_u128(n, d)),
+                ),
+                None => (false, false, None),
+            }
+        }
+        (FactorSpec::Rational { num: na, den: da }, FactorSpec::RadianInTurns) => {
+            // 1 from = (2 * na / da) * pi rad
+            let coeff = (|| {
+                let a = mul_rat_u128(parse_pos_rat_str(na)?, {
+                    let (dn, dd) = parse_pos_rat_str(da)?;
+                    (dd, dn)
+                })?;
+                mul_rat_u128((2, 1), a)
+            })();
+            let ratio = coeff.map(|(n, d)| match (n, d) {
+                (1, 1) => "pi".to_string(),
+                (1, d) => format!("pi/{d}"),
+                (n, 1) => format!("{n}*pi"),
+                (n, d) => format!("{n}*pi/{d}"),
+            });
+            (false, false, ratio)
+        }
+        (FactorSpec::RadianInTurns, FactorSpec::Rational { num: nb, den: db }) => {
+            // 1 rad = (db / (2 * nb)) / pi to_units
+            let coeff = (|| {
+                let b = mul_rat_u128(parse_pos_rat_str(nb)?, {
+                    let (dn, dd) = parse_pos_rat_str(db)?;
+                    (dd, dn)
+                })?;
+                mul_rat_u128((1, 2), (b.1, b.0))
+            })();
+            let ratio = coeff.map(|(n, d)| match (n, d) {
+                (1, 1) => "1/pi".to_string(),
+                (n, 1) => format!("{n}/pi"),
+                (n, d) => format!("{n}/({d}*pi)"),
+            });
+            (false, false, ratio)
+        }
+        _ => (false, false, None),
+    }
+}
+
 fn convert_linear(x: Dec, from_spec: FactorSpec, to_spec: FactorSpec) -> Result<Dec, UnitError> {
     let (na, da) = factor_rational(from_spec)?;
     let (nb, db) = factor_rational(to_spec)?;
@@ -1186,6 +1364,12 @@ fn convert_linear(x: Dec, from_spec: FactorSpec, to_spec: FactorSpec) -> Result<
     if let (Ok(num_mul), Ok(den_mul)) = (na.mul(db), da.mul(nb)) {
         if let Ok(top) = x.mul(num_mul) {
             return top.div(den_mul).map_err(|e| UnitError::from_num(e, None));
+        }
+        // Ratio-first fallback avoids intermediate SI-base overflow near 1e±9999 when output fits.
+        if let Ok(ratio) = num_mul.div(den_mul) {
+            if let Ok(direct) = x.mul(ratio) {
+                return Ok(direct);
+            }
         }
     }
     // Staged fallback for extreme exponents near 1e±9999
@@ -1351,99 +1535,116 @@ pub fn convert(
         )
     })?;
 
-    let clean_val: String = value_str
-        .trim()
-        .chars()
-        .filter(|&c| c != ',' && c != '_' && c != ' ')
-        .collect();
-    if clean_val.is_empty() {
+    // Strict canonical ASCII decimal input (rejects ambiguous commas, malformed grouping,
+    // underscores, interior spaces, and non-ASCII digits at the canonical engine boundary).
+    let trimmed = value_str.trim();
+    if trimmed.is_empty() {
         return Err(UnitError::new(
             "invalid_number",
             Some("value"),
             "Enter a valid numeric value to convert.",
         ));
     }
-    let input = Dec::parse(&clean_val).map_err(|e| UnitError::from_num(e, Some("value")))?;
+    let input = Dec::parse(trimmed).map_err(|e| UnitError::from_num(e, Some("value")))?;
 
-    let (result, base_val, factor_opt, inv_factor_opt, steps) = match (from_unit.spec, to_unit.spec)
-    {
+    let (
+        result,
+        base_val_opt,
+        factor_opt,
+        inv_factor_opt,
+        factor_exact_opt,
+        inv_factor_exact_opt,
+        exact_ratio_opt,
+        steps,
+    ) = match (from_unit.spec, to_unit.spec) {
         (FactorSpec::Temp(from_s), FactorSpec::Temp(to_s)) => {
             let (out, eq) = convert_temp(input, from_s, to_s)?;
-            let kelvin = temp_to_kelvin(input, from_s)?;
-            let mut steps = vec![
-                UnitTraceStep {
-                    kind: UnitStepKind::Input,
-                    text: format!(
-                        "{} {} ({}) → {}",
-                        input.to_display_string(),
-                        from_unit.symbol,
-                        from_unit.name,
-                        to_unit.name
-                    ),
-                },
-                UnitTraceStep {
+            let kelvin_opt = temp_to_kelvin(input, from_s).ok();
+            let mut steps = vec![UnitTraceStep {
+                kind: UnitStepKind::Input,
+                text: format!(
+                    "{} {} ({}) → {}",
+                    input.to_display_string(),
+                    from_unit.symbol,
+                    from_unit.name,
+                    to_unit.name
+                ),
+            }];
+            if let Some(kelvin) = kelvin_opt {
+                steps.push(UnitTraceStep {
                     kind: UnitStepKind::Step,
                     text: format!("SI base: {} K", kelvin.to_canonical_string()),
-                },
-                UnitTraceStep {
-                    kind: UnitStepKind::Step,
-                    text: format!(
-                        "Formula: {eq} = {} {}",
-                        out.to_canonical_string(),
-                        to_unit.symbol
-                    ),
-                },
-                UnitTraceStep {
-                    kind: UnitStepKind::Result,
-                    text: format!(
-                        "{} {} = {} {}",
-                        input.to_display_string(),
-                        from_unit.symbol,
-                        out.to_display_string(),
-                        to_unit.symbol
-                    ),
-                },
-            ];
-            if kelvin < Dec::ZERO {
+                });
+            } else {
                 steps.push(UnitTraceStep {
                     kind: UnitStepKind::Note,
-                    text: "Note: value is below absolute zero (0 K / −273.15 °C).".to_string(),
+                    text: "Note: SI base intermediate exceeds 1e±9999 range; result computed directly."
+                        .to_string(),
                 });
             }
-            (out, kelvin, None, None, steps)
+            steps.push(UnitTraceStep {
+                kind: UnitStepKind::Step,
+                text: format!(
+                    "Formula: {eq} = {} {}",
+                    out.to_canonical_string(),
+                    to_unit.symbol
+                ),
+            });
+            steps.push(UnitTraceStep {
+                kind: UnitStepKind::Result,
+                text: format!(
+                    "{} {} = {} {}",
+                    input.to_display_string(),
+                    from_unit.symbol,
+                    out.to_display_string(),
+                    to_unit.symbol
+                ),
+            });
+            if let Some(kelvin) = kelvin_opt {
+                if kelvin < Dec::ZERO {
+                    steps.push(UnitTraceStep {
+                        kind: UnitStepKind::Note,
+                        text: "Note: value is below absolute zero (0 K / −273.15 °C).".to_string(),
+                    });
+                }
+            }
+            (out, kelvin_opt, None, None, None, None, None, steps)
         }
         (from_spec, to_spec) => {
-            let out = if from_unit.id == to_unit.id {
+            let same_unit = from_unit.id == to_unit.id;
+            let out = if same_unit {
                 input
             } else {
                 convert_linear(input, from_spec, to_spec)?
             };
-            let base_val = to_si_base_linear(input, from_spec)?;
-            let factor = if from_unit.id == to_unit.id {
+            let base_val_opt = to_si_base_linear(input, from_spec).ok();
+            let factor = if same_unit {
                 Dec::ONE
             } else {
                 convert_linear(Dec::ONE, from_spec, to_spec)?
             };
-            let inv_factor = if from_unit.id == to_unit.id {
+            let inv_factor = if same_unit {
                 Dec::ONE
             } else {
                 convert_linear(Dec::ONE, to_spec, from_spec)?
             };
+            let (factor_exact, inv_exact, exact_ratio) =
+                linear_factor_provenance(from_spec, to_spec, same_unit);
             let factor_str = factor.to_canonical_string();
             let inv_str = inv_factor.to_canonical_string();
-            let mut steps = vec![
-                UnitTraceStep {
-                    kind: UnitStepKind::Input,
-                    text: format!(
-                        "{} {} ({}) → {} ({})",
-                        input.to_display_string(),
-                        from_unit.symbol,
-                        from_unit.name,
-                        to_unit.symbol,
-                        to_unit.name
-                    ),
-                },
-                UnitTraceStep {
+            let mut steps = vec![UnitTraceStep {
+                kind: UnitStepKind::Input,
+                text: format!(
+                    "{} {} ({}) → {} ({})",
+                    input.to_display_string(),
+                    from_unit.symbol,
+                    from_unit.name,
+                    to_unit.symbol,
+                    to_unit.name
+                ),
+            }];
+            if let Some(base_val) = base_val_opt {
+                steps.push(UnitTraceStep {
                     kind: UnitStepKind::Step,
                     text: format!(
                         "Via SI base ({}): {} {} → {} {} → {} {}",
@@ -1455,11 +1656,30 @@ pub fn convert(
                         out.to_canonical_string(),
                         to_unit.symbol
                     ),
-                },
-                UnitTraceStep {
-                    kind: UnitStepKind::Step,
-                    text: format!(
-                        "Exact factor: 1 {} = {} {} (1 {} = {} {})",
+                });
+            } else {
+                steps.push(UnitTraceStep {
+                    kind: UnitStepKind::Note,
+                    text: "Note: SI base intermediate exceeds 1e±9999 range; result computed directly."
+                        .to_string(),
+                });
+            }
+            let factor_step = if factor_exact && inv_exact {
+                format!(
+                    "Exact factor: 1 {} = {} {} (1 {} = {} {})",
+                    from_unit.symbol,
+                    factor_str,
+                    to_unit.symbol,
+                    to_unit.symbol,
+                    inv_str,
+                    from_unit.symbol
+                )
+            } else {
+                let fwd_eq = if factor_exact { "=" } else { "≈" };
+                let inv_eq = if inv_exact { "=" } else { "≈" };
+                match &exact_ratio {
+                    Some(ratio) => format!(
+                        "Conversion factor: 1 {} {fwd_eq} {} {} (1 {} {inv_eq} {} {}; exact ratio {ratio})",
                         from_unit.symbol,
                         factor_str,
                         to_unit.symbol,
@@ -1467,25 +1687,47 @@ pub fn convert(
                         inv_str,
                         from_unit.symbol
                     ),
-                },
-                UnitTraceStep {
-                    kind: UnitStepKind::Result,
-                    text: format!(
-                        "{} {} = {} {}",
-                        input.to_display_string(),
+                    None => format!(
+                        "Conversion factor: 1 {} {fwd_eq} {} {} (1 {} {inv_eq} {} {})",
                         from_unit.symbol,
-                        out.to_display_string(),
-                        to_unit.symbol
+                        factor_str,
+                        to_unit.symbol,
+                        to_unit.symbol,
+                        inv_str,
+                        from_unit.symbol
                     ),
-                },
-            ];
+                }
+            };
+            steps.push(UnitTraceStep {
+                kind: UnitStepKind::Step,
+                text: factor_step,
+            });
+            steps.push(UnitTraceStep {
+                kind: UnitStepKind::Result,
+                text: format!(
+                    "{} {} = {} {}",
+                    input.to_display_string(),
+                    from_unit.symbol,
+                    out.to_display_string(),
+                    to_unit.symbol
+                ),
+            });
             if let Some(note) = from_unit.note.or(to_unit.note) {
                 steps.push(UnitTraceStep {
                     kind: UnitStepKind::Note,
                     text: format!("Definition: {note}"),
                 });
             }
-            (out, base_val, Some(factor_str), Some(inv_str), steps)
+            (
+                out,
+                base_val_opt,
+                Some(factor_str),
+                Some(inv_str),
+                Some(factor_exact),
+                Some(inv_exact),
+                exact_ratio,
+                steps,
+            )
         }
     };
 
@@ -1505,6 +1747,11 @@ pub fn convert(
         }
     }
 
+    let (base_value, base_display) = match base_val_opt {
+        Some(b) => (b.to_canonical_string(), b.to_display_string()),
+        None => (String::new(), String::new()),
+    };
+
     Ok(ConvertResult {
         category: cat.id,
         from: from_unit.id,
@@ -1519,10 +1766,13 @@ pub fn convert(
         display: result.to_display_string(),
         base_unit_id: cat.base_unit_id,
         base_symbol: cat.base_symbol,
-        base_value: base_val.to_canonical_string(),
-        base_display: base_val.to_display_string(),
+        base_value,
+        base_display,
         factor: factor_opt,
         inverse_factor: inv_factor_opt,
+        factor_exact: factor_exact_opt,
+        inverse_factor_exact: inv_factor_exact_opt,
+        exact_ratio: exact_ratio_opt,
         steps,
         all_units,
     })
@@ -1797,5 +2047,76 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn root01_num26_rejects_ambiguous_commas_and_malformed_grouping() {
+        for bad in ["1,5", "1,2,3", "1,000", "1_000", "1 000", "١٫٥", "١"] {
+            let err = convert("length", "km", "m", bad, false).unwrap_err();
+            assert_eq!(
+                err.code, "invalid_number",
+                "expected invalid_number for {bad:?}"
+            );
+            assert_eq!(err.field.as_deref(), Some("value"));
+        }
+        assert_eq!(
+            convert("length", "km", "m", "1.5", false).unwrap().value,
+            "1500"
+        );
+    }
+
+    #[test]
+    fn root02_identity_and_extreme_conversions_avoid_si_base_overflow() {
+        let km_id = convert("length", "km", "km", "1e9999", false).unwrap();
+        assert_eq!(km_id.value, "1e+9999");
+        assert!(km_id.base_value.is_empty());
+
+        let m_id = convert("length", "m", "m", "1e9999", false).unwrap();
+        assert_eq!(m_id.value, "1e+9999");
+        assert_eq!(m_id.base_value, "1e+9999");
+
+        let mm_tiny = convert("length", "mm", "mm", "1e-9999", false).unwrap();
+        assert_eq!(mm_tiny.value, "1e-9999");
+        assert!(mm_tiny.base_value.is_empty());
+
+        let km_to_mi = convert("length", "km", "mi", "1e9999", false).unwrap();
+        assert!(km_to_mi
+            .value
+            .starts_with("6.213711922373339696174341843633182e+9998"));
+    }
+
+    #[test]
+    fn root03_separates_exact_definition_ratio_from_rounded_decimal_factor() {
+        // 1 km -> mi has a repeating decimal factor (NOT exact), while 1 mi = 1.609344 km IS exact
+        let km_mi = convert("length", "km", "mi", "1", false).unwrap();
+        assert_eq!(km_mi.factor_exact, Some(false));
+        assert_eq!(km_mi.inverse_factor_exact, Some(true));
+        assert_eq!(km_mi.exact_ratio.as_deref(), Some("15625/25146"));
+        let factor_step = km_mi
+            .steps
+            .iter()
+            .find(|s| s.text.contains("factor"))
+            .unwrap();
+        assert!(!factor_step.text.starts_with("Exact factor:"));
+        assert!(factor_step.text.starts_with("Conversion factor:"));
+        assert!(factor_step.text.contains("1 km ≈ "));
+        assert!(factor_step.text.contains("1 mi = 1.609344 km"));
+        assert!(factor_step.text.contains("exact ratio 15625/25146"));
+
+        // 1 km -> m is exact in BOTH directions -> keeps "Exact factor:" wording
+        let km_m = convert("length", "km", "m", "1", false).unwrap();
+        assert_eq!(km_m.factor_exact, Some(true));
+        assert_eq!(km_m.inverse_factor_exact, Some(true));
+        assert_eq!(km_m.exact_ratio.as_deref(), Some("1000"));
+        assert!(km_m
+            .steps
+            .iter()
+            .any(|s| s.text.starts_with("Exact factor:")));
+
+        // 1 deg -> rad is irrational in both directions -> exact ratio "pi/180"
+        let deg_rad = convert("angle", "deg", "rad", "1", false).unwrap();
+        assert_eq!(deg_rad.factor_exact, Some(false));
+        assert_eq!(deg_rad.inverse_factor_exact, Some(false));
+        assert_eq!(deg_rad.exact_ratio.as_deref(), Some("pi/180"));
     }
 }

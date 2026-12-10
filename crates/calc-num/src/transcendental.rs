@@ -476,6 +476,117 @@ impl Dec {
             .to_dec()
     }
 
+    /// Returns `true` if `self` is an odd mathematical integer.
+    #[inline]
+    fn is_odd_integer(self) -> bool {
+        self.coeff_raw() != 0 && self.exp_raw() == 0 && (self.coeff_raw() & 1) == 1
+    }
+
+    /// If `self` is a non-integer finite decimal whose reduced rational `p/q` has an odd
+    /// denominator `q`, returns `Some(p_is_odd)`. Otherwise returns `None`.
+    fn odd_denom_parity(self) -> Option<bool> {
+        let exp = self.exp_raw();
+        if self.coeff_raw() == 0 || exp >= 0 {
+            return None;
+        }
+        let k = (-exp) as u32;
+        if k >= 128 {
+            return None;
+        }
+        let mask = (1u128 << k) - 1;
+        let coeff = self.coeff_raw();
+        if (coeff & mask) != 0 {
+            return None;
+        }
+        Some(((coeff >> k) & 1) == 1)
+    }
+
+    /// Exact rational power `self^(num / den)` at 63-digit working precision, supporting real
+    /// odd-denominator roots of negative bases (e.g. `(-8)^(1/3) == -2`) while rejecting
+    /// even-denominator roots of negative bases (e.g. `(-1)^(1/2)` -> domain error).
+    pub fn pow_rational(self, num: i128, den: i128) -> Result<Self, NumError> {
+        if den == 0 {
+            return Err(NumError::DivideByZero);
+        }
+        let (num, den) = if den < 0 {
+            (
+                num.checked_neg().ok_or(NumError::Overflow)?,
+                den.checked_neg().ok_or(NumError::Overflow)?,
+            )
+        } else {
+            (num, den)
+        };
+        let mut a = num.unsigned_abs();
+        let mut b = den.unsigned_abs();
+        while b != 0 {
+            (a, b) = (b, a % b);
+        }
+        let g = a as i128;
+        let p = num / g;
+        let q = den / g;
+
+        if p == 0 {
+            return Ok(Dec::ONE);
+        }
+        if q == 1 {
+            if let Ok(n) = i64::try_from(p) {
+                return self.pow_int(n);
+            }
+            let exp_dec = Dec::from_parts(p < 0, p.unsigned_abs(), 0)?;
+            return self.pow(exp_dec);
+        }
+        if self.is_zero() {
+            return if p < 0 {
+                Err(NumError::DivideByZero)
+            } else {
+                Ok(Dec::ZERO)
+            };
+        }
+        if self == Dec::ONE {
+            return Ok(Dec::ONE);
+        }
+        if self.is_negative() {
+            if (q & 1) == 0 {
+                return Err(NumError::Domain(
+                    "Negative base raised to an even-denominator rational exponent is undefined in real numbers."
+                        .to_string(),
+                ));
+            }
+            let mag = self.abs().pow_rational(p, q)?;
+            return Ok(if (p & 1) != 0 { mag.neg() } else { mag });
+        }
+        // Positive base, q >= 2
+        if q == 2 {
+            if let Ok(n) = i64::try_from(p) {
+                return WorkDec::from_dec(self).sqrt()?.pow_i64(n)?.to_dec();
+            }
+        }
+        if q == 3 && p == 1 {
+            return self.cbrt();
+        }
+        if q == 3 && p == -1 {
+            let r = self.cbrt()?;
+            return Dec::ONE.div(r);
+        }
+        let lx = work_ln(WorkDec::from_dec(self))?;
+        let prod = lx.mul(WorkDec::from_i128(p))?.div(WorkDec::from_i128(q))?;
+        work_exp(prod)?.to_dec()
+    }
+
+    /// Evaluate exact rational multiple `(num / den) * pi` at 63-digit working precision, rounded once.
+    pub fn pi_rational(num: i128, den: i128) -> Result<Self, NumError> {
+        if den == 0 {
+            return Err(NumError::DivideByZero);
+        }
+        if num == 0 {
+            return Ok(Dec::ZERO);
+        }
+        WorkDec::PI
+            .mul(WorkDec::from_i128(num))?
+            .div(WorkDec::from_i128(den))?
+            .to_dec()
+    }
+
     /// General power `self^exponent` with exact integer/root handling and 63-digit `exp(y * ln(x))`.
     pub fn pow(self, exponent: Self) -> Result<Self, NumError> {
         if exponent.is_zero() {
@@ -502,19 +613,24 @@ impl Dec {
             return Dec::ONE.div(self.sqrt()?);
         }
         if self.is_negative() {
-            // Check if exponent is a very large integer (is_integer() == true)
+            // Large integer exponent outside i64: determine parity from coefficient/exponent
+            // and evaluate magnitude through the positive-base path with real range checks.
             if exponent.is_integer() {
+                let odd = exponent.is_odd_integer();
                 if self == Dec::NEG_ONE {
-                    // Since exp >= 1, last digit is 0 => even!
-                    return Ok(Dec::ONE);
+                    return Ok(if odd { Dec::NEG_ONE } else { Dec::ONE });
                 }
-                let grows =
-                    (self.abs().cmp(&Dec::ONE) == Ordering::Greater) == exponent.is_positive();
-                return Err(if grows {
-                    NumError::Overflow
-                } else {
-                    NumError::Underflow
-                });
+                let lx = work_ln(WorkDec::from_dec(self.abs()))?;
+                let prod = WorkDec::from_dec(exponent).mul(lx)?;
+                let mag = work_exp(prod)?.to_dec()?;
+                return Ok(if odd { mag.neg() } else { mag });
+            }
+            // Finite decimal whose exact reduced rational has an odd denominator (e.g. 0.2 = 1/5).
+            if let Some(odd_num) = exponent.odd_denom_parity() {
+                let lx = work_ln(WorkDec::from_dec(self.abs()))?;
+                let prod = WorkDec::from_dec(exponent).mul(lx)?;
+                let mag = work_exp(prod)?.to_dec()?;
+                return Ok(if odd_num { mag.neg() } else { mag });
             }
             return Err(NumError::Domain(
                 "Negative base raised to a non-integer exponent is undefined in real numbers."
@@ -834,6 +950,29 @@ impl Dec {
         }
         let neg = self.is_negative();
         let ax = WorkDec::from_dec(self.abs());
+        // For |x| < 0.1, use the direct odd Maclaurin series to avoid catastrophic cancellation
+        // in ln(|x| + sqrt(x^2 + 1)):
+        // asinh(x) = sum_{k>=0} (-1)^k * ((2k-1)!! / (2k)!!) * x^(2k+1) / (2k+1).
+        if self.sci_exp() < -1 {
+            if self.sci_exp() < -35 {
+                // Cubic term |x^3 / 6| < 10^-70 * |x|, well below 63-digit working precision.
+                return Ok(self);
+            }
+            let x2 = ax.mul(ax)?;
+            let mut sum = ax;
+            let mut coeff = ax;
+            let mut k = 1u32;
+            while k <= 80 {
+                coeff = coeff.mul(x2)?.mul_u32(2 * k - 1)?.div_u32(2 * k)?.neg();
+                let add_term = coeff.div_u32(2 * k + 1)?;
+                if add_term.is_zero() || sum.sci_exp().saturating_sub(add_term.sci_exp()) > 65 {
+                    break;
+                }
+                sum = sum.add(add_term)?;
+                k += 1;
+            }
+            return (if neg { sum.neg() } else { sum }).to_dec();
+        }
         let res = if self.sci_exp() > 35 {
             // For |x| > 10^35, sqrt(x^2 + 1) == |x| to > 70 digits -> asinh(x) = ln(2|x|)
             work_ln(ax)?.add(WorkDec::LN2)?

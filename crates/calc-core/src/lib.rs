@@ -318,4 +318,98 @@ mod tests {
         st = scientific_press(st, &SciKey::Equals).unwrap();
         assert_eq!(st.display, "2");
     }
+
+    #[test]
+    fn num03_exact_radians_special_trig_and_odd_rational_powers() {
+        // cos(pi/3) = exact 1/2 and numerical value 0.5
+        let cos_pi3 = scientific_eval("cos(pi/3)", AngleUnit::Rad, None).unwrap();
+        assert_eq!(cos_pi3.exact.as_deref(), Some("1/2"));
+        assert_eq!(cos_pi3.value, "0.5");
+
+        // sin(pi/3) = exact sqrt(3)/2
+        let sin_pi3 = scientific_eval("sin(pi/3)", AngleUnit::Rad, None).unwrap();
+        assert_eq!(sin_pi3.exact.as_deref(), Some("sqrt(3)/2"));
+        assert_eq!(sin_pi3.value, "0.8660254037844386467637231707529362");
+
+        // asin(0.5) in Rad = exact pi/6; in Deg = 30; in Grad = 100/3
+        let asin_rad = scientific_eval("asin(0.5)", AngleUnit::Rad, None).unwrap();
+        assert_eq!(asin_rad.exact.as_deref(), Some("pi/6"));
+        assert_eq!(asin_rad.value, "0.5235987755982988730771072305465838");
+
+        let asin_deg = scientific_eval("asin(0.5)", AngleUnit::Deg, None).unwrap();
+        assert_eq!(asin_deg.exact.as_deref(), Some("30"));
+        assert_eq!(asin_deg.value, "30");
+
+        let acos_rad = scientific_eval("acos(-0.5)", AngleUnit::Rad, None).unwrap();
+        assert_eq!(acos_rad.exact.as_deref(), Some("2*pi/3"));
+
+        let atan_rad = scientific_eval("atan(1/sqrt(3))", AngleUnit::Rad, None).unwrap();
+        assert_eq!(atan_rad.exact.as_deref(), Some("pi/6"));
+
+        let roundtrip = scientific_eval("cos(2*asin(0.5))", AngleUnit::Rad, None).unwrap();
+        assert_eq!(roundtrip.exact.as_deref(), Some("1/2"));
+        assert_eq!(roundtrip.value, "0.5");
+
+        // Arbitrary decimal argument remains approximate
+        let approx = scientific_eval("sin(0.5)", AngleUnit::Rad, None).unwrap();
+        assert_eq!(approx.exact, None);
+
+        // Pole at tan(pi/2) in Rad
+        assert_eq!(
+            scientific_eval("tan(pi/2)", AngleUnit::Rad, None)
+                .unwrap_err()
+                .code,
+            "domain_error"
+        );
+
+        // Real odd-denominator negative-base rational exponents
+        let cbrt_neg8 = scientific_eval("(-8)^(1/3)", AngleUnit::Rad, None).unwrap();
+        assert_eq!(cbrt_neg8.exact.as_deref(), Some("-2"));
+        assert_eq!(cbrt_neg8.value, "-2");
+
+        let neg8_2_3 = scientific_eval("(-8)^(2/3)", AngleUnit::Rad, None).unwrap();
+        assert_eq!(neg8_2_3.exact.as_deref(), Some("4"));
+        assert_eq!(neg8_2_3.value, "4");
+
+        let neg8_inv3 = scientific_eval("(-8)^(-1/3)", AngleUnit::Rad, None).unwrap();
+        assert_eq!(neg8_inv3.exact.as_deref(), Some("-1/2"));
+        assert_eq!(neg8_inv3.value, "-0.5");
+
+        let non_perfect_neg = scientific_eval("(-2)^(1/3)", AngleUnit::Rad, None).unwrap();
+        assert_eq!(non_perfect_neg.exact, None);
+        assert_eq!(
+            non_perfect_neg.value,
+            "-1.259921049894873164767210607278228"
+        );
+
+        // Even-denominator negative-base rational exponents MUST remain domain errors in real mode
+        assert_eq!(
+            scientific_eval("(-1)^(1/2)", AngleUnit::Rad, None)
+                .unwrap_err()
+                .code,
+            "domain_error"
+        );
+        assert_eq!(
+            scientific_eval("(-8)^(1/4)", AngleUnit::Rad, None)
+                .unwrap_err()
+                .code,
+            "domain_error"
+        );
+
+        // Classic exact identities preserved
+        assert_eq!(
+            scientific_eval("2/6+1/3", AngleUnit::Deg, None)
+                .unwrap()
+                .exact
+                .as_deref(),
+            Some("2/3")
+        );
+        assert_eq!(
+            scientific_eval("sqrt(8)/3+2^3", AngleUnit::Deg, None)
+                .unwrap()
+                .exact
+                .as_deref(),
+            Some("8+2*sqrt(2)/3")
+        );
+    }
 }

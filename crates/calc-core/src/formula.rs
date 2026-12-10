@@ -20,9 +20,7 @@ pub(crate) enum Expr {
 pub(crate) trait Context {
     fn name(&self, name: &str) -> Result<Dec>;
     fn call(&self, name: &str, args: &[Expr]) -> Result<Dec>;
-    fn angle(&self) -> AngleUnit {
-        AngleUnit::Rad
-    }
+    fn angle(&self) -> AngleUnit;
 }
 
 impl Expr {
@@ -63,11 +61,16 @@ impl Expr {
                 }
                 ("ABS", [a]) => Ok(a.evaluate(ctx)?.abs()),
                 ("SQRT", [a]) => a.evaluate(ctx)?.sqrt(),
+                ("CBRT", [a]) => a.evaluate(ctx)?.cbrt(),
                 ("SIN", [a]) => a.evaluate(ctx)?.sin(ctx.angle()),
                 ("COS", [a]) => a.evaluate(ctx)?.cos(ctx.angle()),
                 ("TAN", [a]) => a.evaluate(ctx)?.tan(ctx.angle()),
+                ("ASIN" | "ARCSIN", [a]) => a.evaluate(ctx)?.asin(ctx.angle()),
+                ("ACOS" | "ARCCOS", [a]) => a.evaluate(ctx)?.acos(ctx.angle()),
+                ("ATAN" | "ARCTAN", [a]) => a.evaluate(ctx)?.atan(ctx.angle()),
                 ("EXP", [a]) => a.evaluate(ctx)?.exp(),
                 ("LN", [a]) => a.evaluate(ctx)?.ln(),
+                ("LOG" | "LOG10", [a]) => a.evaluate(ctx)?.log10(),
                 _ => ctx.call(name, args),
             },
             Self::Range(..) => Err(invalid("A range requires an aggregate function.")),
@@ -206,12 +209,16 @@ impl Parser<'_> {
         while let Some(op) = self.peek() {
             let implied = self.implicit && matches!(op, b'(' | b'A'..=b'Z' | b'a'..=b'z');
             let op = if implied { b'*' } else { op };
-            let precedence = match op {
-                b'=' | b'<' | b'>' => 1,
-                b'+' | b'-' => 3,
-                b'*' | b'/' => 5,
-                b'^' => 7,
-                _ => break,
+            let precedence = if implied {
+                6
+            } else {
+                match op {
+                    b'=' | b'<' | b'>' => 1,
+                    b'+' | b'-' => 3,
+                    b'*' | b'/' => 5,
+                    b'^' => 7,
+                    _ => break,
+                }
             };
             if precedence < min {
                 break;

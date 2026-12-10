@@ -1,11 +1,15 @@
 //! Sparse, transactional worksheet recalculation with stable row-major results.
+#![forbid(unsafe_code)]
+
 use crate::formula::{self, invalid, Context, Expr, Result};
 use calc_num::{AngleUnit, Dec};
+use core::cell::Cell as StdCell;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-const MAX_CELLS: usize = 256;
-const MAX_EDGES: usize = 4096;
+pub const MAX_CELLS: usize = 2048;
+const MAX_EDGES: usize = 32_768;
+const MAX_WORK_BUDGET: usize = 131_072;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Address(u16, u8);
@@ -78,14 +82,14 @@ pub struct Request {
     angle_unit: AngleUnit,
 }
 
-#[derive(Clone, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub enum Value {
     Number(Dec),
     Boolean(bool),
     Text(String),
 }
-#[derive(Clone, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct OutputCell {
     address: String,
     source: String,
@@ -93,7 +97,7 @@ pub struct OutputCell {
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<&'static str>,
 }
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct Output {
     revision: u32,
     changed: Vec<String>,
@@ -111,13 +115,40 @@ struct Formula {
 type Grid = BTreeMap<Address, String>;
 type Results = BTreeMap<Address, OutputCell>;
 
-struct Cells<'a> {
-    results: &'a Results,
+struct ConstContext {
     angle: AngleUnit,
 }
 
+impl Context for ConstContext {
+    fn angle(&self) -> AngleUnit {
+        self.angle
+    }
+    fn name(&self, _: &str) -> Result<Dec> {
+        Err(invalid("Not a bare constant expression."))
+    }
+    fn call(&self, _: &str, _: &[Expr]) -> Result<Dec> {
+        Err(invalid("Not a bare constant function."))
+    }
+}
+
+struct Cells<'a> {
+    results: &'a Results,
+    angle: AngleUnit,
+    budget: &'a StdCell<usize>,
+}
+
 impl Cells<'_> {
+    fn charge(&self, units: usize) -> Result<()> {
+        let rem = self.budget.get();
+        if units > rem {
+            return Err(invalid("Worksheet evaluation budget exceeded."));
+        }
+        self.budget.set(rem - units);
+        Ok(())
+    }
+
     fn value(&self, address: Address) -> Result<Option<&Value>> {
+        self.charge(1)?;
         match self.results.get(&address) {
             Some(cell) if cell.error.is_some() => {
                 Err(invalid("Referenced cell contains an error."))
@@ -141,6 +172,7 @@ impl Context for Cells<'_> {
         }
     }
     fn call(&self, name: &str, args: &[Expr]) -> Result<Dec> {
+        self.charge(1)?;
         if let ("CELLIF", [condition, yes, no]) = (name, args) {
             return if condition.evaluate(self)?.is_zero() {
                 no
@@ -177,15 +209,27 @@ impl Context for Cells<'_> {
         if matches!(name, "CELLPROD" | "PRODUCT") {
             return vals.iter().try_fold(Dec::ONE, |acc, &val| acc.mul(val));
         }
+        if matches!(name, "MEDIAN" | "CELLMEDIAN") {
+            if vals.is_empty() {
+                return Err(invalid("MEDIAN requires a number."));
+            }
+            vals.sort();
+            let mid = vals.len() / 2;
+            return if vals.len() % 2 == 1 {
+                Ok(vals[mid])
+            } else {
+                vals[mid - 1].add(vals[mid])?.mul(Dec::HALF)
+            };
+        }
         let sum = vals.iter().try_fold(Dec::ZERO, |s, &v| s.add(v))?;
         match name {
-            "SUM" => Ok(sum),
-            "MEAN" | "AVG" | "AVERAGE" => sum.div(n),
-            "MIN" => vals
+            "SUM" | "CELLSUM" => Ok(sum),
+            "MEAN" | "CELLMEAN" | "AVG" | "AVERAGE" => sum.div(n),
+            "MIN" | "CELLMIN" => vals
                 .into_iter()
                 .min()
                 .ok_or_else(|| invalid("MIN requires a number.")),
-            "MAX" => vals
+            "MAX" | "CELLMAX" => vals
                 .into_iter()
                 .max()
                 .ok_or_else(|| invalid("MAX requires a number.")),
@@ -268,18 +312,33 @@ fn reaches_self(start: Address, formulas: &BTreeMap<Address, Formula>) -> bool {
     false
 }
 
-fn literal(source: &str) -> Value {
+/// Evaluate a non-formula entry: explicit `'` / `"` text markers, booleans, plain decimals,
+/// or bare constant expressions committed as frozen numbers (e.g. `10+10` -> `20`,
+/// `sin(30)` in `DEG` -> `0.5`).
+fn commit_entry(source: &str, angle: AngleUnit) -> (String, Value) {
     if let Some(s) = source.strip_prefix('\'') {
-        Value::Text(s.to_owned())
-    } else if source.eq_ignore_ascii_case("true") {
-        Value::Boolean(true)
-    } else if source.eq_ignore_ascii_case("false") {
-        Value::Boolean(false)
-    } else if let Ok(n) = Dec::parse(source.trim()) {
-        Value::Number(n)
-    } else {
-        Value::Text(source.to_owned())
+        return (source.to_owned(), Value::Text(s.to_owned()));
     }
+    if let Some(rest) = source.strip_prefix('"') {
+        let stripped = rest.strip_suffix('"').unwrap_or(rest);
+        return (source.to_owned(), Value::Text(stripped.to_owned()));
+    }
+    let trimmed = source.trim();
+    if trimmed.eq_ignore_ascii_case("true") {
+        return (source.to_owned(), Value::Boolean(true));
+    }
+    if trimmed.eq_ignore_ascii_case("false") {
+        return (source.to_owned(), Value::Boolean(false));
+    }
+    if let Ok(n) = Dec::parse(trimmed) {
+        return (source.to_owned(), Value::Number(n));
+    }
+    if let Ok(expr) = formula::parse_mode(trimmed, true) {
+        if let Ok(n) = expr.evaluate(&ConstContext { angle }) {
+            return (n.to_canonical_string(), Value::Number(n));
+        }
+    }
+    (source.to_owned(), Value::Text(source.to_owned()))
 }
 
 fn worksheet_value(expr: &Expr, cells: &Cells<'_>) -> Result<Value> {
@@ -289,7 +348,7 @@ fn worksheet_value(expr: &Expr, cells: &Cells<'_>) -> Result<Value> {
             .value(Address::parse(s)?)?
             .cloned()
             .unwrap_or(Value::Number(Dec::ZERO))),
-        Expr::Call(name, args) if name == "IF" && args.len() == 3 => {
+        Expr::Call(name, args) if matches!(name.as_str(), "IF" | "CELLIF") && args.len() == 3 => {
             if args[0].evaluate(cells)?.is_zero() {
                 worksheet_value(&args[2], cells)
             } else {
@@ -361,73 +420,154 @@ fn translate(source: &str, from: Address, to: Address) -> Result<String> {
     Ok(out)
 }
 
+fn evaluate_cell(
+    adr: Address,
+    source: &str,
+    info: &Formula,
+    out: &Results,
+    angle: AngleUnit,
+    budget: &StdCell<usize>,
+) -> Result<OutputCell> {
+    if info.invalid {
+        return Ok(OutputCell {
+            address: adr.label(),
+            source: source.to_owned(),
+            value: None,
+            error: Some("invalid_formula"),
+        });
+    }
+    if let Some(expr) = &info.expression {
+        let (value, error) = match worksheet_value(
+            expr,
+            &Cells {
+                results: out,
+                angle,
+                budget,
+            },
+        ) {
+            Ok(v) => (Some(v), None),
+            Err(calc_num::NumError::Domain(reason))
+                if reason == "Worksheet evaluation budget exceeded." =>
+            {
+                return Err(invalid("Worksheet evaluation budget exceeded."));
+            }
+            Err(calc_num::NumError::Domain(reason))
+                if reason == "Referenced cell contains an error." =>
+            {
+                (None, Some("dependency_error"))
+            }
+            Err(_) => (None, Some("formula_error")),
+        };
+        Ok(OutputCell {
+            address: adr.label(),
+            source: source.to_owned(),
+            value,
+            error,
+        })
+    } else {
+        let (committed_source, value) = commit_entry(source, angle);
+        Ok(OutputCell {
+            address: adr.label(),
+            source: committed_source,
+            value: Some(value),
+            error: None,
+        })
+    }
+}
+
 fn calculate(grid: &Grid, angle: AngleUnit) -> Result<Results> {
     let mut remaining = MAX_EDGES;
     let formulas = grid
         .iter()
         .map(|(adr, s)| Ok((*adr, inspect(s, &mut remaining)?)))
         .collect::<Result<BTreeMap<_, _>>>()?;
-    let mut out = Results::new();
-    for (adr, source) in grid {
-        if reaches_self(*adr, &formulas) {
-            out.insert(
-                *adr,
-                OutputCell {
-                    address: adr.label(),
-                    source: source.clone(),
-                    value: None,
-                    error: Some("circular_reference"),
-                },
-            );
+
+    let mut in_degree: BTreeMap<Address, usize> = BTreeMap::new();
+    let mut dependents: BTreeMap<Address, Vec<Address>> = BTreeMap::new();
+    for (&adr, info) in &formulas {
+        let mut count = 0usize;
+        for &dep in &info.dependencies {
+            if grid.contains_key(&dep) {
+                count += 1;
+                dependents.entry(dep).or_default().push(adr);
+            }
         }
+        in_degree.insert(adr, count);
     }
-    while out.len() != grid.len() {
-        let old = out.len();
-        for (adr, info) in &formulas {
-            if out.contains_key(adr)
-                || info
-                    .dependencies
-                    .iter()
-                    .any(|d| grid.contains_key(d) && !out.contains_key(d))
-            {
+
+    let mut ready: BTreeSet<Address> = in_degree
+        .iter()
+        .filter_map(|(&adr, &deg)| (deg == 0).then_some(adr))
+        .collect();
+    let mut out = Results::new();
+    let budget = StdCell::new(MAX_WORK_BUDGET);
+
+    let drain_ready = |ready: &mut BTreeSet<Address>,
+                       in_degree: &mut BTreeMap<Address, usize>,
+                       out: &mut Results|
+     -> Result<()> {
+        while let Some(adr) = ready.pop_first() {
+            if out.contains_key(&adr) {
                 continue;
             }
-            let source = &grid[adr];
-            let (value, error) = if info.invalid {
-                (None, Some("invalid_formula"))
-            } else if let Some(expr) = &info.expression {
-                match worksheet_value(
-                    expr,
-                    &Cells {
-                        results: &out,
-                        angle,
-                    },
-                ) {
-                    Ok(v) => (Some(v), None),
-                    Err(calc_num::NumError::Domain(reason))
-                        if reason == "Referenced cell contains an error." =>
-                    {
-                        (None, Some("dependency_error"))
-                    }
-                    Err(_) => (None, Some("formula_error")),
-                }
-            } else {
-                (Some(literal(source)), None)
+            let Some(source) = grid.get(&adr) else {
+                continue;
             };
-            out.insert(
-                *adr,
-                OutputCell {
-                    address: adr.label(),
-                    source: source.clone(),
-                    value,
-                    error,
-                },
-            );
+            let Some(info) = formulas.get(&adr) else {
+                continue;
+            };
+            let cell = evaluate_cell(adr, source, info, out, angle, &budget)?;
+            out.insert(adr, cell);
+            if let Some(deps) = dependents.get(&adr) {
+                for &next in deps {
+                    if let Some(deg) = in_degree.get_mut(&next) {
+                        *deg = deg.saturating_sub(1);
+                        if *deg == 0 && !out.contains_key(&next) {
+                            ready.insert(next);
+                        }
+                    }
+                }
+            }
         }
-        if old == out.len() {
+        Ok(())
+    };
+
+    drain_ready(&mut ready, &mut in_degree, &mut out)?;
+
+    if out.len() != grid.len() {
+        let mut cycle_nodes = Vec::new();
+        for (&adr, source) in grid {
+            if !out.contains_key(&adr) && reaches_self(adr, &formulas) {
+                out.insert(
+                    adr,
+                    OutputCell {
+                        address: adr.label(),
+                        source: source.clone(),
+                        value: None,
+                        error: Some("circular_reference"),
+                    },
+                );
+                cycle_nodes.push(adr);
+            }
+        }
+        for adr in cycle_nodes {
+            if let Some(deps) = dependents.get(&adr) {
+                for &next in deps {
+                    if let Some(deg) = in_degree.get_mut(&next) {
+                        *deg = deg.saturating_sub(1);
+                        if *deg == 0 && !out.contains_key(&next) {
+                            ready.insert(next);
+                        }
+                    }
+                }
+            }
+        }
+        drain_ready(&mut ready, &mut in_degree, &mut out)?;
+        if out.len() != grid.len() {
             return Err(invalid("Worksheet could not be ordered."));
         }
     }
+
     Ok(out)
 }
 
@@ -501,4 +641,157 @@ pub fn recalculate(req: Request) -> Result<Output> {
         cells: result.into_values().collect(),
         cycles,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn d(s: &str) -> Dec {
+        Dec::parse(s).unwrap()
+    }
+
+    fn cell(address: &str, source: &str) -> Cell {
+        Cell {
+            address: address.to_string(),
+            source: source.to_string(),
+        }
+    }
+
+    #[test]
+    fn mg07_bare_constant_expressions_text_markers_and_catalog_aliases() {
+        let out = recalculate(Request {
+            version: 1,
+            revision: 1,
+            cells: vec![
+                cell("A1", "10+10"),
+                cell("A2", "sin(30)"),
+                cell("A3", "\"10+10\""),
+                cell("A4", "'sin(30)"),
+                cell("A5", "Hydrogen"),
+                cell("B1", "1"),
+                cell("B2", "3"),
+                cell("B3", "10"),
+                cell("B4", "2"),
+                cell("C1", "=CellSum(B1:B2)"),
+                cell("C2", "=CellMin(B1:B4)"),
+                cell("C3", "=CellMax(B1:B4)"),
+                cell("C4", "=CellMean(B1:B4)"),
+                cell("C5", "=CellMedian(B1:B2)"),
+                cell("C6", "=CellMedian(B1:B3)"),
+                cell("C7", "=CellMedian(B1:B4)"),
+                cell("C8", "=CellMedian(A3:A5)"),
+            ],
+            edits: vec![],
+            fill: None,
+            angle_unit: AngleUnit::Deg,
+        })
+        .unwrap();
+
+        let by_addr: BTreeMap<&str, &OutputCell> =
+            out.cells.iter().map(|c| (c.address.as_str(), c)).collect();
+
+        // Bare constant expressions commit as frozen numbers
+        assert_eq!(by_addr["A1"].value, Some(Value::Number(d("20"))));
+        assert_eq!(by_addr["A1"].source, "20");
+        assert_eq!(by_addr["A2"].value, Some(Value::Number(d("0.5"))));
+        assert_eq!(by_addr["A2"].source, "0.5");
+
+        // Explicit text markers and plain labels stay text
+        assert_eq!(by_addr["A3"].value, Some(Value::Text("10+10".to_string())));
+        assert_eq!(
+            by_addr["A4"].value,
+            Some(Value::Text("sin(30)".to_string()))
+        );
+        assert_eq!(
+            by_addr["A5"].value,
+            Some(Value::Text("Hydrogen".to_string()))
+        );
+
+        // Catalog aliases: CellSum, CellMin, CellMax, CellMean, CellMedian (even & odd)
+        assert_eq!(by_addr["C1"].value, Some(Value::Number(d("4"))));
+        assert_eq!(by_addr["C2"].value, Some(Value::Number(d("1"))));
+        assert_eq!(by_addr["C3"].value, Some(Value::Number(d("10"))));
+        assert_eq!(by_addr["C4"].value, Some(Value::Number(d("4"))));
+        assert_eq!(by_addr["C5"].value, Some(Value::Number(d("2")))); // median(1, 3) = 2
+        assert_eq!(by_addr["C6"].value, Some(Value::Number(d("3")))); // median(1, 3, 10) = 3
+        assert_eq!(by_addr["C7"].value, Some(Value::Number(d("2.5")))); // median(1, 2, 3, 10) = 2.5
+        assert_eq!(by_addr["C8"].error, Some("formula_error")); // text-only median errors
+    }
+
+    #[test]
+    fn mg08_472_periodic_table_and_2048_cell_budget() {
+        // 118 elements x 4 columns = 472 populated cells + summary row
+        let mut cells = Vec::with_capacity(476);
+        for row in 1..=118u16 {
+            cells.push(cell(&format!("A{row}"), &row.to_string()));
+            cells.push(cell(&format!("B{row}"), &format!("El{row}")));
+            cells.push(cell(&format!("C{row}"), &format!("{}.5", row * 2)));
+            cells.push(cell(&format!("D{row}"), &format!("=C{row}*2")));
+        }
+        cells.push(cell("E1", "=CellSum(A1:A118)"));
+        let out = recalculate(Request {
+            version: 1,
+            revision: 1,
+            cells,
+            edits: vec![],
+            fill: None,
+            angle_unit: AngleUnit::Deg,
+        })
+        .unwrap();
+        assert_eq!(out.cells.len(), 473);
+        let e1 = out.cells.iter().find(|c| c.address == "E1").unwrap();
+        assert_eq!(e1.value, Some(Value::Number(d("7021"))));
+
+        // Exactly 2048 cells succeeds; 2049 cells is rejected
+        let mut max_cells = Vec::with_capacity(MAX_CELLS);
+        for i in 0..MAX_CELLS {
+            let col = char::from(b'A' + (i / 512) as u8);
+            let row = (i % 512) + 1;
+            max_cells.push(cell(&format!("{col}{row}"), &i.to_string()));
+        }
+        assert!(recalculate(Request {
+            version: 1,
+            revision: 2,
+            cells: max_cells,
+            edits: vec![],
+            fill: None,
+            angle_unit: AngleUnit::Deg,
+        })
+        .is_ok());
+
+        let mut over = Vec::with_capacity(MAX_CELLS + 1);
+        for i in 0..=MAX_CELLS {
+            let col = char::from(b'A' + (i / 512) as u8);
+            let row = (i % 512) + 1;
+            over.push(cell(&format!("{col}{row}"), "1"));
+        }
+        assert!(recalculate(Request {
+            version: 1,
+            revision: 3,
+            cells: over,
+            edits: vec![],
+            fill: None,
+            angle_unit: AngleUnit::Deg,
+        })
+        .is_err());
+
+        // Circular reference + downstream dependency_error preserved
+        let cyc = recalculate(Request {
+            version: 1,
+            revision: 4,
+            cells: vec![
+                cell("A1", "=A2+1"),
+                cell("A2", "=A1+1"),
+                cell("B1", "=A1+5"),
+            ],
+            edits: vec![],
+            fill: None,
+            angle_unit: AngleUnit::Deg,
+        })
+        .unwrap();
+        assert_eq!(cyc.cycles, vec!["A1", "A2"]);
+        let b1 = cyc.cells.iter().find(|c| c.address == "B1").unwrap();
+        assert_eq!(b1.error, Some("dependency_error"));
+    }
 }

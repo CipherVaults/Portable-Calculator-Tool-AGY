@@ -1,8 +1,10 @@
 //! Small matrices, vectors, polynomial roots and complex arithmetic at 34 decimal digits.
 pub mod expression;
 pub mod inequality;
+mod poly;
 mod quartic;
 
+use crate::fraction::Fraction;
 use calc_num::{AngleUnit, Dec, NumError};
 use serde::{Deserialize, Serialize};
 
@@ -96,26 +98,73 @@ impl Complex {
         })
     }
 
+    pub(super) fn sqrt(self) -> Result<Self> {
+        if self.im.is_zero() {
+            let magnitude = self.re.abs().sqrt()?;
+            return Ok(if self.re.is_negative() {
+                Self {
+                    re: Dec::ZERO,
+                    im: magnitude,
+                }
+            } else {
+                Self::real(magnitude)
+            });
+        }
+        // Compute the larger component first to avoid cancellation near the negative real axis.
+        let r = norm(&[self.re, self.im])?;
+        let large = r
+            .mul(Dec::HALF)?
+            .add(self.re.abs().mul(Dec::HALF)?)?
+            .sqrt()?;
+        let small = self.im.abs().div(large)?.mul(Dec::HALF)?;
+        let (re, im) = if self.re.is_negative() {
+            (small, large)
+        } else {
+            (large, small)
+        };
+        Ok(Self {
+            re,
+            im: if self.im.is_negative() { im.neg() } else { im },
+        })
+    }
+
+    fn pow_int(self, n: i64) -> Result<Self> {
+        let mut base = if n < 0 {
+            Self::real(Dec::ONE).div(self)?
+        } else {
+            self
+        };
+        let mut k = n.unsigned_abs();
+        let mut product = Self::real(Dec::ONE);
+        while k > 0 {
+            if k & 1 != 0 {
+                product = product.mul(base)?;
+            }
+            k >>= 1;
+            if k > 0 {
+                base = base.mul(base)?;
+            }
+        }
+        Ok(product)
+    }
+
     fn pow(self, exponent: Self) -> Result<Self> {
         if exponent.im.is_zero() {
             if let Some(n) = exponent.re.to_i64_exact() {
-                let mut base = if n < 0 {
-                    Self::real(Dec::ONE).div(self)?
-                } else {
-                    self
-                };
-                let mut k = n.unsigned_abs();
-                let mut product = Self::real(Dec::ONE);
-                while k > 0 {
-                    if k & 1 != 0 {
-                        product = product.mul(base)?;
-                    }
-                    k >>= 1;
-                    if k > 0 {
-                        base = base.mul(base)?;
-                    }
+                return self.pow_int(n);
+            }
+            // Exact half-integer powers (e.g. (-1)^(1/2) == i, (-1)^(-1/2) == -i) avoid
+            // cos(pi/2) 1-ULP residue from polar exp(0.5 * ln(z)).
+            if exponent.re == Dec::HALF {
+                return self.sqrt();
+            }
+            if exponent.re == Dec::HALF.neg() {
+                return Self::real(Dec::ONE).div(self.sqrt()?);
+            }
+            if let Some(twice) = exponent.re.mul(Dec::TWO).ok().and_then(Dec::to_i64_exact) {
+                if (twice & 1) != 0 && twice.unsigned_abs() <= 1024 {
+                    return self.sqrt()?.pow_int(twice);
                 }
-                return Ok(product);
             }
         }
         if self.re.is_zero()
@@ -245,9 +294,9 @@ pub struct AlgebraResult {
 
 fn square(m: &Matrix) -> Result<usize> {
     let n = m.len();
-    if !(2..=4).contains(&n) || m.iter().any(|row| row.len() != n) {
+    if !(1..=16).contains(&n) || m.iter().any(|row| row.len() != n) {
         return Err(domain(
-            "Expected a square matrix of order two through four.",
+            "Expected a square matrix of order one through sixteen.",
         ));
     }
     Ok(n)
@@ -257,62 +306,124 @@ fn minor2(a: Dec, b: Dec, c: Dec, d: Dec) -> Result<Dec> {
     Dec::difference_of_products(a, d, b, c)
 }
 
-fn cofactor(m: &Matrix, i: usize, j: usize) -> Result<Dec> {
-    // Called exclusively on a validated 2x2 or 3x3 matrix.
-    if m.len() == 4 {
-        let minor: Matrix = m
-            .iter()
-            .enumerate()
-            .filter(|(r, _)| *r != i)
-            .map(|(_, row)| {
-                row.iter()
-                    .enumerate()
-                    .filter(|(c, _)| *c != j)
-                    .map(|(_, &x)| x)
-                    .collect()
-            })
-            .collect();
-        let v = determinant(&minor)?;
-        return Ok(if (i + j).is_multiple_of(2) {
-            v
-        } else {
-            v.neg()
-        });
-    }
-    let mut entries = m
+fn fraction_to_dec(f: Fraction) -> Result<Dec> {
+    let num = Dec::from_parts(f.num < 0, f.num.unsigned_abs(), 0)?;
+    let den = Dec::from_parts(false, f.den.unsigned_abs(), 0)?;
+    num.div(den)
+}
+
+fn det_exact_fraction(m: &Matrix) -> Option<Fraction> {
+    let n = m.len();
+    let mut a: Vec<Vec<Fraction>> = m
         .iter()
-        .enumerate()
-        .filter(|(r, _)| *r != i)
-        .flat_map(|(_, row)| {
+        .map(|row| {
             row.iter()
-                .enumerate()
-                .filter(|(c, _)| *c != j)
-                .map(|(_, v)| *v)
-        });
-    let value = match (
-        entries.next(),
-        entries.next(),
-        entries.next(),
-        entries.next(),
-    ) {
-        (Some(a), None, None, None) => a,
-        (Some(a), Some(b), Some(c), Some(d)) => minor2(a, b, c, d)?,
-        _ => return Err(domain("Invalid matrix size.")),
-    };
-    Ok(if (i + j).is_multiple_of(2) {
-        value
-    } else {
-        value.neg()
-    })
+                .map(|v| Fraction::literal(&v.to_canonical_string()))
+                .collect::<Option<Vec<_>>>()
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let mut det = Fraction { num: 1, den: 1 };
+    let mut neg = false;
+    for k in 0..n {
+        let Some(pivot) = (k..n).find(|&i| a[i][k].num != 0) else {
+            return Some(Fraction { num: 0, den: 1 });
+        };
+        if pivot != k {
+            a.swap(k, pivot);
+            neg = !neg;
+        }
+        let piv = a[k][k];
+        det = det.mul(piv)?;
+        let inv_piv = Fraction::new(piv.den, piv.num)?;
+        let piv_row = a[k].clone();
+        for row in a.iter_mut().skip(k + 1) {
+            if row[k].num == 0 {
+                continue;
+            }
+            let factor = row[k].mul(inv_piv)?;
+            let neg_factor = Fraction {
+                num: factor.num.checked_neg()?,
+                den: factor.den,
+            };
+            for (cell, &p) in row[(k + 1)..n].iter_mut().zip(&piv_row[(k + 1)..n]) {
+                let prod = p.mul(neg_factor)?;
+                *cell = cell.add(prod)?;
+            }
+        }
+    }
+    if neg {
+        det.num = det.num.checked_neg()?;
+    }
+    Some(det)
 }
 
 fn determinant(m: &Matrix) -> Result<Dec> {
-    if m.len() == 2 {
+    let n = m.len();
+    if n == 1 {
+        return Ok(m[0][0]);
+    }
+    if n == 2 {
         return minor2(m[0][0], m[0][1], m[1][0], m[1][1]);
     }
-    m[0].iter()
-        .enumerate()
-        .try_fold(Dec::ZERO, |sum, (j, v)| sum.add(v.mul(cofactor(m, 0, j)?)?))
+    if let Some(f) = det_exact_fraction(m) {
+        return fraction_to_dec(f);
+    }
+    // Scaled partial-pivoting LU elimination in 34-digit Dec with fused multiply-subtract.
+    let mut u = m.clone();
+    let mut scales = Vec::with_capacity(n);
+    for row in &u {
+        let s = row.iter().map(|v| v.abs()).max().unwrap_or(Dec::ZERO);
+        if s.is_zero() {
+            return Ok(Dec::ZERO);
+        }
+        scales.push(s);
+    }
+    let mut neg = false;
+    for k in 0..n {
+        let mut pivot_row = k;
+        let mut best_ratio = Dec::ZERO;
+        for i in k..n {
+            let ratio = u[i][k].abs().div(scales[i])?;
+            if ratio > best_ratio {
+                best_ratio = ratio;
+                pivot_row = i;
+            }
+        }
+        if u[pivot_row][k].is_zero() {
+            return Ok(Dec::ZERO);
+        }
+        if pivot_row != k {
+            u.swap(k, pivot_row);
+            scales.swap(k, pivot_row);
+            neg = !neg;
+        }
+        let piv = u[k][k];
+        let piv_row = u[k].clone();
+        for row in u.iter_mut().skip(k + 1) {
+            if row[k].is_zero() {
+                continue;
+            }
+            let factor = row[k].div(piv)?;
+            for (cell, &p) in row[(k + 1)..n].iter_mut().zip(&piv_row[(k + 1)..n]) {
+                *cell = Dec::difference_of_products(*cell, Dec::ONE, factor, p)?;
+            }
+        }
+    }
+    // Multiply diagonal entries pairing largest and smallest magnitudes to avoid avoidable intermediate overflow.
+    let mut diag: Vec<Dec> = (0..n).map(|i| u[i][i]).collect();
+    diag.sort_by_key(|v| v.abs());
+    let mut det = Dec::ONE;
+    let mut lo = 0usize;
+    let mut hi = n;
+    while lo < hi {
+        hi -= 1;
+        det = det.mul(diag[hi])?;
+        if lo < hi {
+            det = det.mul(diag[lo])?;
+            lo += 1;
+        }
+    }
+    Ok(if neg { det.neg() } else { det })
 }
 
 #[derive(Deserialize)]
@@ -392,7 +503,9 @@ pub fn vector(req: VectorRequest) -> Result<AlgebraResult> {
     }
     let value = match req.action {
         Dot => Value::Number((0..a.len()).try_fold(Dec::ZERO, |sum, k| sum.add(a[k].mul(b[k])?))?),
-        Cross if a.len() == 2 => Value::Number(minor2(a[0], a[1], b[0], b[1])?),
+        Cross if a.len() == 2 => {
+            Value::Vector(vec![Dec::ZERO, Dec::ZERO, minor2(a[0], a[1], b[0], b[1])?])
+        }
         Cross => Value::Vector(
             (0..3)
                 .map(|i| {
@@ -403,36 +516,166 @@ pub fn vector(req: VectorRequest) -> Result<AlgebraResult> {
                 .collect::<Result<_>>()?,
         ),
         Angle => {
-            let (na, nb) = (norm(&a)?, norm(&b)?);
-            let cosine = (0..a.len()).try_fold(Dec::ZERO, |sum, k| {
-                sum.add(a[k].div(na)?.mul(b[k].div(nb)?)?)
-            })?;
-            Value::Number(cosine.clamp(Dec::NEG_ONE, Dec::ONE).acos(req.angle_unit)?)
+            // Scale by max-component norm before forming atan2(||a x b||, a . b) so tiny angles
+            // (e.g. 1e-20 rad) and extreme scales never collapse to 0 or overflow.
+            let sa = a.iter().map(|v| v.abs()).max().unwrap_or(Dec::ZERO);
+            let sb = b.iter().map(|v| v.abs()).max().unwrap_or(Dec::ZERO);
+            if sa.is_zero() || sb.is_zero() {
+                return Err(domain("The angle with a zero vector is undefined."));
+            }
+            let pa: Vec<Dec> = a.iter().map(|x| x.div(sa)).collect::<Result<_>>()?;
+            let pb: Vec<Dec> = b.iter().map(|x| x.div(sb)).collect::<Result<_>>()?;
+            let (cross_norm, dot) = if pa.len() == 2 {
+                (
+                    minor2(pa[0], pa[1], pb[0], pb[1])?.abs(),
+                    Dec::difference_of_products(pa[0], pb[0], pa[1].neg(), pb[1])?,
+                )
+            } else {
+                let c = [
+                    minor2(pa[1], pa[2], pb[1], pb[2])?,
+                    minor2(pa[2], pa[0], pb[2], pb[0])?,
+                    minor2(pa[0], pa[1], pb[0], pb[1])?,
+                ];
+                let d = (0..3).try_fold(Dec::ZERO, |sum, k| sum.add(pa[k].mul(pb[k])?))?;
+                (norm(&c)?, d)
+            };
+            Value::Number(
+                Complex {
+                    re: dot,
+                    im: cross_norm,
+                }
+                .arg(req.angle_unit)?,
+            )
         }
         Norm | Unit => return Err(domain("Unexpected vector action.")),
     };
     Ok(AlgebraResult { value })
 }
 
-/// Cramer's rule over a fixed-size decimal matrix retains exact integer cofactors.
+fn solve_linear_exact_fraction(matrix: &Matrix, rhs: &[Dec]) -> Option<Result<Vec<Dec>>> {
+    let n = matrix.len();
+    let mut aug: Vec<Vec<Fraction>> = matrix
+        .iter()
+        .zip(rhs)
+        .map(|(row, b)| {
+            let mut r = Vec::with_capacity(n + 1);
+            for v in row {
+                r.push(Fraction::literal(&v.to_canonical_string())?);
+            }
+            r.push(Fraction::literal(&b.to_canonical_string())?);
+            Some(r)
+        })
+        .collect::<Option<Vec<_>>>()?;
+
+    for k in 0..n {
+        let Some(pivot) = (k..n).find(|&i| aug[i][k].num != 0) else {
+            return Some(Err(domain("The system has no unique solution.")));
+        };
+        aug.swap(k, pivot);
+        let inv = Fraction::new(aug[k][k].den, aug[k][k].num)?;
+        for x in &mut aug[k][k..=n] {
+            *x = x.mul(inv)?;
+        }
+        let piv_row = aug[k].clone();
+        for (i, row) in aug.iter_mut().enumerate() {
+            if i == k || row[k].num == 0 {
+                continue;
+            }
+            let neg_f = Fraction {
+                num: row[k].num.checked_neg()?,
+                den: row[k].den,
+            };
+            for j in k..=n {
+                let prod = piv_row[j].mul(neg_f)?;
+                row[j] = row[j].add(prod)?;
+            }
+        }
+    }
+    let out = aug
+        .iter()
+        .map(|row| fraction_to_dec(row[n]))
+        .collect::<Result<Vec<_>>>();
+    Some(out)
+}
+
+fn solve_linear_pivoted_dec(matrix: &Matrix, rhs: &[Dec]) -> Result<Vec<Dec>> {
+    let n = matrix.len();
+    let mut aug: Vec<Vec<Dec>> = matrix
+        .iter()
+        .zip(rhs)
+        .map(|(row, b)| {
+            let mut r = Vec::with_capacity(n + 1);
+            r.extend_from_slice(row);
+            r.push(*b);
+            r
+        })
+        .collect();
+    let mut scales = Vec::with_capacity(n);
+    for row in matrix {
+        let s = row.iter().map(|v| v.abs()).max().unwrap_or(Dec::ZERO);
+        if s.is_zero() {
+            return Err(domain("The system has no unique solution."));
+        }
+        scales.push(s);
+    }
+    for k in 0..n {
+        let mut pivot_row = k;
+        let mut best_ratio = Dec::ZERO;
+        for i in k..n {
+            let ratio = aug[i][k].abs().div(scales[i])?;
+            if ratio > best_ratio {
+                best_ratio = ratio;
+                pivot_row = i;
+            }
+        }
+        if aug[pivot_row][k].is_zero() {
+            return Err(domain("The system has no unique solution."));
+        }
+        if pivot_row != k {
+            aug.swap(k, pivot_row);
+            scales.swap(k, pivot_row);
+        }
+        let piv = aug[k][k];
+        let piv_row = aug[k].clone();
+        for row in aug.iter_mut().skip(k + 1) {
+            if row[k].is_zero() {
+                continue;
+            }
+            let factor = row[k].div(piv)?;
+            row[k] = Dec::ZERO;
+            for (cell, &p) in row[(k + 1)..=n].iter_mut().zip(&piv_row[(k + 1)..=n]) {
+                *cell = Dec::difference_of_products(*cell, Dec::ONE, factor, p)?;
+            }
+        }
+    }
+    let mut x = vec![Dec::ZERO; n];
+    for i in (0..n).rev() {
+        let mut acc = aug[i][n];
+        for j in (i + 1)..n {
+            acc = Dec::difference_of_products(acc, Dec::ONE, aug[i][j], x[j])?;
+        }
+        x[i] = acc.div(aug[i][i])?;
+    }
+    Ok(x)
+}
+
+/// Solve `matrix * x = rhs` for square orders `1..=16` (exact rational Gauss-Jordan fast-path
+/// with scaled partial-pivoting 34-digit `Dec` LU elimination fallback).
 pub fn linear(matrix: Matrix, rhs: Vec<Dec>) -> Result<Vec<Dec>> {
     let n = square(&matrix)?;
     if rhs.len() != n {
         return Err(domain("The right-hand side must match the matrix order."));
     }
-    let d = determinant(&matrix)?;
-    if d.is_zero() {
-        return Err(domain("The system has no unique solution."));
+    if n == 1 {
+        if matrix[0][0].is_zero() {
+            return Err(domain("The system has no unique solution."));
+        }
+        return Ok(vec![rhs[0].div(matrix[0][0])?]);
     }
-    (0..n)
-        .map(|j| {
-            let mut replaced = matrix.clone();
-            for (row, b) in replaced.iter_mut().zip(&rhs) {
-                row[j] = *b;
-            }
-            determinant(&replaced)?.div(d)
-        })
-        .collect()
+    if let Some(res) = solve_linear_exact_fraction(&matrix, &rhs) {
+        return res;
+    }
+    solve_linear_pivoted_dec(&matrix, &rhs)
 }
 
 fn quadratic(a: Dec, b: Dec, c: Dec) -> Result<Vec<Complex>> {
@@ -589,12 +832,303 @@ pub fn polynomial(coeffs: &[Dec]) -> Result<Vec<Complex>> {
         }
         [a, b, c, d] => cubic(a, b, c, d)?,
         [a, b, c, d, e] => quartic::roots(a, b, c, d, e)?,
+        [_, _, _, _, _, _] | [_, _, _, _, _, _, _] => poly::roots(coeffs)?,
         _ => {
             return Err(domain(
-                "Expected three through five polynomial coefficients.",
+                "Expected three through seven polynomial coefficients.",
             ))
         }
     };
     roots.sort_by_key(|z| (z.re, z.im));
     Ok(roots)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn d(s: &str) -> Dec {
+        Dec::parse(s).unwrap()
+    }
+
+    #[test]
+    fn num05_num06_stable_vector_angle_and_3d_cross_for_2d() {
+        // NUM-05: angle([1, 0], [1, 1e-20]) in radians stays ~1e-20, never collapses to 0
+        let res = vector(VectorRequest {
+            action: VectorAction::Angle,
+            a: vec![d("1"), d("0")],
+            b: Some(vec![d("1"), d("1e-20")]),
+            angle_unit: AngleUnit::Rad,
+        })
+        .unwrap();
+        let Value::Number(ang) = res.value else {
+            panic!("expected scalar angle");
+        };
+        assert_eq!(ang, d("1e-20"));
+
+        // Nearly antiparallel & highly scaled vectors
+        let anti = vector(VectorRequest {
+            action: VectorAction::Angle,
+            a: vec![d("1e5000"), d("0")],
+            b: Some(vec![d("-1e-5000"), d("1e-5020")]),
+            angle_unit: AngleUnit::Rad,
+        })
+        .unwrap();
+        let Value::Number(anti_ang) = anti.value else {
+            panic!("expected scalar angle");
+        };
+        assert!(
+            anti_ang
+                .sub(Dec::PI.sub(d("1e-20")).unwrap())
+                .unwrap()
+                .abs()
+                <= d("1e-32")
+        );
+
+        // 3D tiny angle
+        let res3 = vector(VectorRequest {
+            action: VectorAction::Angle,
+            a: vec![d("1"), d("0"), d("0")],
+            b: Some(vec![d("1"), d("1e-20"), d("0")]),
+            angle_unit: AngleUnit::Rad,
+        })
+        .unwrap();
+        let Value::Number(ang3) = res3.value else {
+            panic!("expected scalar angle");
+        };
+        assert_eq!(ang3, d("1e-20"));
+
+        // Zero vector remains undefined
+        assert!(vector(VectorRequest {
+            action: VectorAction::Angle,
+            a: vec![d("0"), d("0")],
+            b: Some(vec![d("1"), d("0")]),
+            angle_unit: AngleUnit::Rad,
+        })
+        .is_err());
+
+        // NUM-06: 2D cross([1, 2], [3, 4]) returns 3-component vector [0, 0, -2]
+        let cross2 = vector(VectorRequest {
+            action: VectorAction::Cross,
+            a: vec![d("1"), d("2")],
+            b: Some(vec![d("3"), d("4")]),
+            angle_unit: AngleUnit::Rad,
+        })
+        .unwrap();
+        let Value::Vector(v) = cross2.value else {
+            panic!("expected 3-component vector from 2D cross");
+        };
+        assert_eq!(v, vec![d("0"), d("0"), d("-2")]);
+    }
+
+    #[test]
+    fn num07_matrix_1x1_and_linear_2_through_6() {
+        // 1x1 determinant & inverse
+        let det1 = matrix(MatrixRequest {
+            action: MatrixAction::Det,
+            a: vec![vec![d("5")]],
+            b: None,
+        })
+        .unwrap();
+        let MatrixOutput::Scalar(AlgebraResult {
+            value: Value::Number(v),
+        }) = det1
+        else {
+            panic!("expected scalar det");
+        };
+        assert_eq!(v, d("5"));
+
+        let inv1 = matrix(MatrixRequest {
+            action: MatrixAction::Inverse,
+            a: vec![vec![d("4")]],
+            b: None,
+        })
+        .unwrap();
+        let MatrixOutput::Scalar(AlgebraResult {
+            value: Value::Matrix(inv),
+        }) = inv1
+        else {
+            panic!("expected 1x1 inverse matrix");
+        };
+        assert_eq!(inv, vec![vec![d("0.25")]]);
+
+        // Singular 1x1 rejected
+        assert!(matrix(MatrixRequest {
+            action: MatrixAction::Inverse,
+            a: vec![vec![d("0")]],
+            b: None,
+        })
+        .is_err());
+
+        // Extreme-scale diagonal inverse succeeds without det overflow
+        let inv_big = matrix(MatrixRequest {
+            action: MatrixAction::Inverse,
+            a: vec![vec![d("1e5000"), d("0")], vec![d("0"), d("1e5000")]],
+            b: None,
+        })
+        .unwrap();
+        let MatrixOutput::Scalar(AlgebraResult {
+            value: Value::Matrix(m_big),
+        }) = inv_big
+        else {
+            panic!("expected 2x2 inverse");
+        };
+        assert_eq!(m_big[0][0], d("1e-5000"));
+        assert_eq!(m_big[1][1], d("1e-5000"));
+
+        // 5x5 and 6x6 simultaneous linear systems
+        let a6 = vec![
+            vec![d("2"), d("1"), d("0"), d("0"), d("0"), d("1")],
+            vec![d("1"), d("3"), d("1"), d("0"), d("0"), d("0")],
+            vec![d("0"), d("1"), d("4"), d("1"), d("0"), d("0")],
+            vec![d("0"), d("0"), d("1"), d("5"), d("1"), d("0")],
+            vec![d("0"), d("0"), d("0"), d("1"), d("6"), d("1")],
+            vec![d("1"), d("0"), d("0"), d("0"), d("1"), d("7")],
+        ];
+        let expected_x = vec![d("1"), d("2"), d("3"), d("4"), d("5"), d("6")];
+        let rhs6: Vec<Dec> = a6
+            .iter()
+            .map(|row| {
+                row.iter()
+                    .zip(&expected_x)
+                    .fold(Dec::ZERO, |s, (a, x)| s.add(a.mul(*x).unwrap()).unwrap())
+            })
+            .collect();
+        let solved6 = linear(a6, rhs6).unwrap();
+        assert_eq!(solved6, expected_x);
+
+        // 5x5 system with non-integer decimal solution
+        let a5 = vec![
+            vec![d("1"), d("2"), d("0"), d("0"), d("0")],
+            vec![d("0"), d("1"), d("2"), d("0"), d("0")],
+            vec![d("0"), d("0"), d("1"), d("2"), d("0")],
+            vec![d("0"), d("0"), d("0"), d("1"), d("2")],
+            vec![d("2"), d("0"), d("0"), d("0"), d("1")],
+        ];
+        let rhs5 = vec![d("3"), d("4"), d("5"), d("6"), d("7")];
+        let x5 = linear(a5.clone(), rhs5.clone()).unwrap();
+        for (row, &b) in a5.iter().zip(&rhs5) {
+            let dot = row
+                .iter()
+                .zip(&x5)
+                .fold(Dec::ZERO, |s, (a, x)| s.add(a.mul(*x).unwrap()).unwrap());
+            assert!(dot.sub(b).unwrap().abs() <= d("1e-32"));
+        }
+    }
+
+    #[test]
+    fn num09_polynomial_degree_5_and_6_real_repeated_and_complex() {
+        let check_poly = |coeffs: &[Dec], roots: &[Complex], tol: Dec| {
+            assert_eq!(roots.len(), coeffs.len() - 1);
+            for &z in roots {
+                let mut val = Complex::real(coeffs[0]);
+                for &c in coeffs.iter().skip(1) {
+                    val = val.mul(z).unwrap();
+                    val.re = val.re.add(c).unwrap();
+                }
+                assert!(
+                    val.re.abs().max(val.im.abs()) <= tol,
+                    "residual too large for root ({}, {}): ({}, {})",
+                    z.re,
+                    z.im,
+                    val.re,
+                    val.im
+                );
+            }
+        };
+
+        // Degree 5 real distinct: (x-1)(x-2)(x-3)(x-4)(x-5) = x^5 - 15x^4 + 85x^3 - 225x^2 + 274x - 120
+        let p5 = [d("1"), d("-15"), d("85"), d("-225"), d("274"), d("-120")];
+        let r5 = polynomial(&p5).unwrap();
+        check_poly(&p5, &r5, d("1e-28"));
+        let reals5: Vec<Dec> = r5
+            .iter()
+            .map(|z| {
+                assert!(z.im.is_zero());
+                z.re
+            })
+            .collect();
+        for (got, want) in reals5.iter().zip([d("1"), d("2"), d("3"), d("4"), d("5")]) {
+            assert!(got.sub(want).unwrap().abs() <= d("1e-30"));
+        }
+
+        // Degree 5 repeated real: (x - 2)^5 = x^5 - 10x^4 + 40x^3 - 80x^2 + 80x - 32
+        let p5_rep = [d("1"), d("-10"), d("40"), d("-80"), d("80"), d("-32")];
+        let r5_rep = polynomial(&p5_rep).unwrap();
+        check_poly(&p5_rep, &r5_rep, d("1e-30"));
+        for z in &r5_rep {
+            assert_eq!(z.re, d("2"));
+            assert_eq!(z.im, d("0"));
+        }
+
+        // Degree 5 non-solvable Bring radical: x^5 - x - 1 = 0 (1 real + 2 complex conjugate pairs)
+        let bring = [d("1"), d("0"), d("0"), d("0"), d("-1"), d("-1")];
+        let r_bring = polynomial(&bring).unwrap();
+        check_poly(&bring, &r_bring, d("1e-30"));
+        assert_eq!(r_bring.iter().filter(|z| z.im.is_zero()).count(), 1);
+        assert_eq!(r_bring.iter().filter(|z| !z.im.is_zero()).count(), 4);
+
+        // Degree 6 real distinct: (x-1)(x-2)(x-3)(x-4)(x-5)(x-6)
+        let p6 = [
+            d("1"),
+            d("-21"),
+            d("175"),
+            d("-735"),
+            d("1624"),
+            d("-1764"),
+            d("720"),
+        ];
+        let r6 = polynomial(&p6).unwrap();
+        check_poly(&p6, &r6, d("1e-26"));
+        for (got, want) in r6
+            .iter()
+            .zip([d("1"), d("2"), d("3"), d("4"), d("5"), d("6")])
+        {
+            assert!(got.im.is_zero());
+            assert!(got.re.sub(want).unwrap().abs() <= d("1e-28"));
+        }
+
+        // Degree 6 repeated complex conjugate pairs: (x^2 + 1)^3 = x^6 + 3x^4 + 3x^2 + 1
+        let p6_cplx = [d("1"), d("0"), d("3"), d("0"), d("3"), d("0"), d("1")];
+        let r6_cplx = polynomial(&p6_cplx).unwrap();
+        check_poly(&p6_cplx, &r6_cplx, d("1e-30"));
+        assert_eq!(
+            r6_cplx
+                .iter()
+                .filter(|z| z.re.is_zero() && z.im == d("1"))
+                .count(),
+            3
+        );
+        assert_eq!(
+            r6_cplx
+                .iter()
+                .filter(|z| z.re.is_zero() && z.im == d("-1"))
+                .count(),
+            3
+        );
+
+        // Degree 6 non-even mixed complex & real: (x^2 + 2x + 2)(x^2 - 2x + 5)(x - 1)(x + 3)
+        // (x^2+2x+2)(x^2-2x+5) = x^4 + 3x^2 + 6x + 10; (x-1)(x+3) = x^2 + 2x - 3
+        // Product = x^6 + 2x^5 + 0x^4 + 12x^3 + 13x^2 + 2x - 30
+        let p6_mix = [d("1"), d("2"), d("0"), d("12"), d("13"), d("2"), d("-30")];
+        let r6_mix = polynomial(&p6_mix).unwrap();
+        check_poly(&p6_mix, &r6_mix, d("1e-28"));
+        assert_eq!(r6_mix.iter().filter(|z| z.im.is_zero()).count(), 2);
+        assert_eq!(r6_mix.iter().filter(|z| !z.im.is_zero()).count(), 4);
+    }
+
+    #[test]
+    fn complex_half_power_is_exact_i() {
+        let z = Complex::real(d("-1"))
+            .pow(Complex::real(Dec::HALF))
+            .unwrap();
+        assert_eq!(z.re, Dec::ZERO);
+        assert_eq!(z.im, Dec::ONE);
+        let out = expression::evaluate(expression::Request {
+            expression: "(-1)^(1/2)".to_string(),
+            ans: None,
+        })
+        .unwrap();
+        assert_eq!(out.value, "i");
+    }
 }

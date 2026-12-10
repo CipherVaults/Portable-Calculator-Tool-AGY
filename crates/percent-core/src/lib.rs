@@ -5,6 +5,9 @@
 //! against the original v1.1 JavaScript implementation.
 #![forbid(unsafe_code)]
 
+mod decimal;
+
+use decimal::{DecErr, PctDec};
 use serde::{Deserialize, Serialize};
 
 /// Engine version; matches `CARGO_PKG_VERSION` in `Cargo.toml`.
@@ -463,6 +466,505 @@ pub fn calculate_tip_split(bill: f64, tip_percent: f64, people: f64) -> TipSplit
     }
 }
 
+/// Structured error returned by the 34-digit decimal percentage functions (`ROOT-04`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecimalError {
+    pub code: &'static str,
+    pub field: Option<&'static str>,
+    pub message: &'static str,
+}
+
+impl DecimalError {
+    fn from_dec(err: DecErr, field: Option<&'static str>) -> Self {
+        match err {
+            DecErr::Parse => Self {
+                code: "invalid_number",
+                field,
+                message: "Input values must be valid canonical decimal numbers.",
+            },
+            DecErr::DivideByZero => Self {
+                code: "domain_error",
+                field,
+                message: "Divisor cannot be zero.",
+            },
+            DecErr::OutOfRange => Self {
+                code: "result_out_of_range",
+                field: None,
+                message: "Calculation result is outside finite floating-point range.",
+            },
+        }
+    }
+}
+
+/// Exact 34-digit scalar percentage outcome alongside its `f64` summary (`ROOT-04`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecimalScalarResult {
+    pub value: f64,
+    pub value_exact: String,
+    pub label: String,
+    pub live_result: String,
+}
+
+/// Exact 34-digit discount outcome (`ROOT-04`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecimalDiscountResult {
+    pub final_price: f64,
+    pub saved: f64,
+    pub final_exact: String,
+    pub saved_exact: String,
+    pub final_text: String,
+    pub saved_text: String,
+    pub label: String,
+    pub copy_text: String,
+}
+
+/// Exact 34-digit markup & margin outcome (`ROOT-04`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecimalMarkupMarginResult {
+    pub profit: f64,
+    pub markup: f64,
+    pub margin: f64,
+    pub profit_exact: String,
+    pub markup_exact: String,
+    pub margin_exact: String,
+    pub profit_text: String,
+    pub markup_text: String,
+    pub margin_text: String,
+    pub label: String,
+    pub live_result: String,
+    pub copy_text: String,
+}
+
+/// Exact 34-digit tax outcome (`ROOT-04`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecimalTaxResult {
+    pub net: f64,
+    pub tax: f64,
+    pub total: f64,
+    pub net_exact: String,
+    pub tax_exact: String,
+    pub total_exact: String,
+    pub net_text: String,
+    pub tax_text: String,
+    pub total_text: String,
+    pub label: String,
+    pub live_result: String,
+    pub copy_text: String,
+}
+
+/// Exact 34-digit tip-split outcome (`ROOT-04`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecimalTipSplitResult {
+    pub tip_amount: f64,
+    pub total_bill: f64,
+    pub per_person: f64,
+    pub tip_exact: String,
+    pub total_exact: String,
+    pub per_person_exact: String,
+    pub tip_text: String,
+    pub total_text: String,
+    pub per_person_text: String,
+    pub label: String,
+    pub live_result: String,
+    pub copy_text: String,
+}
+
+fn parse_dec_field(raw: &str, field: &'static str) -> Result<PctDec, DecimalError> {
+    PctDec::parse(raw).map_err(|e| DecimalError::from_dec(e, Some(field)))
+}
+
+/// Full 34-digit decimal percentage change: `((new - original) / original) * 100`.
+/// Preserves nonzero differences beyond the IEEE-754 `2^53` integer boundary (`ROOT-04`).
+pub fn calculate_percentage_change_decimal(
+    original_value: &str,
+    new_value: &str,
+) -> Result<DecimalScalarResult, DecimalError> {
+    let orig = parse_dec_field(original_value, "originalValue")?;
+    let next = parse_dec_field(new_value, "newValue")?;
+    if orig.is_zero() {
+        return Err(DecimalError {
+            code: "domain_error",
+            field: Some("originalValue"),
+            message: "Original value cannot be zero",
+        });
+    }
+    let diff = next
+        .sub(orig)
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    // Prefer single rounding (diff * 100) / orig when it fits; fall back to (diff / orig) * 100.
+    let pct = diff
+        .mul(PctDec::HUNDRED)
+        .and_then(|num| num.div(orig))
+        .or_else(|_| diff.div(orig).and_then(|q| q.mul(PctDec::HUNDRED)))
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let value = pct
+        .to_f64_checked()
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let value_exact = pct.to_canonical_string();
+    let abs_text = pct.abs().format_two_places();
+    let suffix = if pct.is_positive() {
+        "increase"
+    } else if pct.is_negative() {
+        "decrease"
+    } else {
+        "no change"
+    };
+    let label = if !pct.is_zero() {
+        format!("{abs_text}% {suffix}")
+    } else {
+        "0.00% no change".to_string()
+    };
+    let live_result = format!("{abs_text}% {suffix}");
+    Ok(DecimalScalarResult {
+        value,
+        value_exact,
+        label,
+        live_result,
+    })
+}
+
+/// Full 34-digit decimal percentage of total: `(part / total) * 100`.
+pub fn calculate_percentage_of_total_decimal(
+    part: &str,
+    total: &str,
+) -> Result<DecimalScalarResult, DecimalError> {
+    let p = parse_dec_field(part, "part")?;
+    let t = parse_dec_field(total, "total")?;
+    if t.is_zero() {
+        return Err(DecimalError {
+            code: "domain_error",
+            field: Some("total"),
+            message: "Total cannot be zero",
+        });
+    }
+    let pct = p
+        .mul(PctDec::HUNDRED)
+        .and_then(|num| num.div(t))
+        .or_else(|_| p.div(t).and_then(|q| q.mul(PctDec::HUNDRED)))
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let value = pct
+        .to_f64_checked()
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let label = format!("{}%", pct.format_two_places());
+    Ok(DecimalScalarResult {
+        value,
+        value_exact: pct.to_canonical_string(),
+        live_result: label.clone(),
+        label,
+    })
+}
+
+/// Full 34-digit decimal portion: `(percent / 100) * number`.
+pub fn calculate_percentage_portion_decimal(
+    percent: &str,
+    number: &str,
+) -> Result<DecimalScalarResult, DecimalError> {
+    let pct = parse_dec_field(percent, "percent")?;
+    let num = parse_dec_field(number, "number")?;
+    let out = pct
+        .mul(num)
+        .and_then(|p| p.div(PctDec::HUNDRED))
+        .or_else(|_| pct.div(PctDec::HUNDRED).and_then(|r| r.mul(num)))
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let value = out
+        .to_f64_checked()
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let label = out.format_two_places();
+    Ok(DecimalScalarResult {
+        value,
+        value_exact: out.to_canonical_string(),
+        live_result: label.clone(),
+        label,
+    })
+}
+
+/// Full 34-digit decimal discount calculation.
+pub fn calculate_discount_decimal(
+    price: &str,
+    discount_percent: &str,
+) -> Result<DecimalDiscountResult, DecimalError> {
+    let p = parse_dec_field(price, "price")?;
+    let d = parse_dec_field(discount_percent, "discountPercent")?;
+    let saved_dec = p
+        .mul(d)
+        .and_then(|v| v.div(PctDec::HUNDRED))
+        .or_else(|_| d.div(PctDec::HUNDRED).and_then(|r| p.mul(r)))
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let final_dec = p
+        .sub(saved_dec)
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let final_price = final_dec
+        .to_f64_checked()
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let saved = saved_dec
+        .to_f64_checked()
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let final_text = final_dec.format_two_places();
+    let saved_text = saved_dec.format_two_places();
+    let label = format!("Final: {final_text}<br>Saved: {saved_text}");
+    let copy_text = format!("Final: {final_text}\nSaved: {saved_text}");
+    Ok(DecimalDiscountResult {
+        final_price,
+        saved,
+        final_exact: final_dec.to_canonical_string(),
+        saved_exact: saved_dec.to_canonical_string(),
+        final_text,
+        saved_text,
+        label,
+        copy_text,
+    })
+}
+
+/// Full 34-digit decimal base/original value: `value / (percent / 100)`.
+pub fn calculate_original_value_decimal(
+    value: &str,
+    percent: &str,
+) -> Result<DecimalScalarResult, DecimalError> {
+    let v = parse_dec_field(value, "value")?;
+    let p = parse_dec_field(percent, "percent")?;
+    if p.is_zero() {
+        return Err(DecimalError {
+            code: "domain_error",
+            field: Some("percent"),
+            message: "Percent cannot be zero",
+        });
+    }
+    let out = v
+        .mul(PctDec::HUNDRED)
+        .and_then(|num| num.div(p))
+        .or_else(|_| p.div(PctDec::HUNDRED).and_then(|r| v.div(r)))
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let out_f64 = out
+        .to_f64_checked()
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let label = out.format_two_places();
+    Ok(DecimalScalarResult {
+        value: out_f64,
+        value_exact: out.to_canonical_string(),
+        live_result: label.clone(),
+        label,
+    })
+}
+
+/// Full 34-digit decimal markup and profit margin.
+pub fn calculate_markup_margin_decimal(
+    cost: &str,
+    selling_price: &str,
+) -> Result<DecimalMarkupMarginResult, DecimalError> {
+    let c = parse_dec_field(cost, "cost")?;
+    let s = parse_dec_field(selling_price, "sellingPrice")?;
+    if c.is_zero() {
+        return Err(DecimalError {
+            code: "domain_error",
+            field: Some("cost"),
+            message: "Cost cannot be zero",
+        });
+    }
+    if s.is_zero() {
+        return Err(DecimalError {
+            code: "domain_error",
+            field: Some("sellingPrice"),
+            message: "Selling price cannot be zero",
+        });
+    }
+    let profit_dec = s.sub(c).map_err(|e| DecimalError::from_dec(e, None))?;
+    let markup_dec = profit_dec
+        .mul(PctDec::HUNDRED)
+        .and_then(|num| num.div(c))
+        .or_else(|_| profit_dec.div(c).and_then(|q| q.mul(PctDec::HUNDRED)))
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let margin_dec = profit_dec
+        .mul(PctDec::HUNDRED)
+        .and_then(|num| num.div(s))
+        .or_else(|_| profit_dec.div(s).and_then(|q| q.mul(PctDec::HUNDRED)))
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let profit = profit_dec
+        .to_f64_checked()
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let markup = markup_dec
+        .to_f64_checked()
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let margin = margin_dec
+        .to_f64_checked()
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let profit_text = profit_dec.format_two_places();
+    let markup_text = format!("{}%", markup_dec.format_two_places());
+    let margin_text = format!("{}%", margin_dec.format_two_places());
+    let label = format!("Profit: {profit_text}<br>Markup: {markup_text} · Margin: {margin_text}");
+    let live_result =
+        format!("Profit: {profit_text} | Markup: {markup_text} | Margin: {margin_text}");
+    let copy_text = format!("Profit: {profit_text}\nMarkup: {markup_text}\nMargin: {margin_text}");
+    Ok(DecimalMarkupMarginResult {
+        profit,
+        markup,
+        margin,
+        profit_exact: profit_dec.to_canonical_string(),
+        markup_exact: markup_dec.to_canonical_string(),
+        margin_exact: margin_dec.to_canonical_string(),
+        profit_text,
+        markup_text,
+        margin_text,
+        label,
+        live_result,
+        copy_text,
+    })
+}
+
+/// Full 34-digit decimal tax calculation.
+pub fn calculate_tax_decimal(
+    amount: &str,
+    rate_percent: &str,
+    mode: TaxMode,
+) -> Result<DecimalTaxResult, DecimalError> {
+    let amt = parse_dec_field(amount, "amount")?;
+    let rate = parse_dec_field(rate_percent, "ratePercent")?;
+    let (net_dec, tax_dec, total_dec, label, live_result, copy_text) = match mode {
+        TaxMode::Add => {
+            let net = amt;
+            let tax = amt
+                .mul(rate)
+                .and_then(|v| v.div(PctDec::HUNDRED))
+                .or_else(|_| rate.div(PctDec::HUNDRED).and_then(|r| amt.mul(r)))
+                .map_err(|e| DecimalError::from_dec(e, None))?;
+            let total = amt.add(tax).map_err(|e| DecimalError::from_dec(e, None))?;
+            let net_text = net.format_two_places();
+            let tax_text = tax.format_two_places();
+            let total_text = total.format_two_places();
+            let label = format!("Total: {total_text}<br>Tax: {tax_text} (Net: {net_text})");
+            let live = format!("Total: {total_text} | Tax: {tax_text}");
+            let copy = format!("Total: {total_text}\nTax: {tax_text}\nNet: {net_text}");
+            (net, tax, total, label, live, copy)
+        }
+        TaxMode::Extract => {
+            let divisor = PctDec::HUNDRED
+                .add(rate)
+                .map_err(|e| DecimalError::from_dec(e, None))?;
+            if divisor.is_zero() {
+                return Err(DecimalError {
+                    code: "domain_error",
+                    field: Some("ratePercent"),
+                    message: "Tax rate cannot be -100%",
+                });
+            }
+            let total = amt;
+            let net = amt
+                .mul(PctDec::HUNDRED)
+                .and_then(|v| v.div(divisor))
+                .or_else(|_| amt.div(divisor).and_then(|q| q.mul(PctDec::HUNDRED)))
+                .map_err(|e| DecimalError::from_dec(e, None))?;
+            let tax = amt.sub(net).map_err(|e| DecimalError::from_dec(e, None))?;
+            let net_text = net.format_two_places();
+            let tax_text = tax.format_two_places();
+            let total_text = total.format_two_places();
+            let label = format!("Net: {net_text}<br>Tax: {tax_text} (Total: {total_text})");
+            let live = format!("Net: {net_text} | Tax: {tax_text}");
+            let copy = format!("Net: {net_text}\nTax: {tax_text}\nTotal: {total_text}");
+            (net, tax, total, label, live, copy)
+        }
+    };
+    let net = net_dec
+        .to_f64_checked()
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let tax = tax_dec
+        .to_f64_checked()
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let total = total_dec
+        .to_f64_checked()
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    Ok(DecimalTaxResult {
+        net,
+        tax,
+        total,
+        net_exact: net_dec.to_canonical_string(),
+        tax_exact: tax_dec.to_canonical_string(),
+        total_exact: total_dec.to_canonical_string(),
+        net_text: net_dec.format_two_places(),
+        tax_text: tax_dec.format_two_places(),
+        total_text: total_dec.format_two_places(),
+        label,
+        live_result,
+        copy_text,
+    })
+}
+
+/// Full 34-digit decimal tip-split calculation.
+pub fn calculate_tip_split_decimal(
+    bill: &str,
+    tip_percent: &str,
+    people: &str,
+) -> Result<DecimalTipSplitResult, DecimalError> {
+    let b = parse_dec_field(bill, "bill")?;
+    let tp = parse_dec_field(tip_percent, "tipPercent")?;
+    let ppl = parse_dec_field(people, "people")?;
+    if b.is_negative() {
+        return Err(DecimalError {
+            code: "domain_error",
+            field: Some("bill"),
+            message: "Bill amount cannot be negative",
+        });
+    }
+    if tp.is_negative() {
+        return Err(DecimalError {
+            code: "domain_error",
+            field: Some("tipPercent"),
+            message: "Tip % cannot be negative",
+        });
+    }
+    if !ppl.is_integer() || ppl.is_negative() || ppl.is_zero() || ppl.cmp_abs(PctDec::ONE).is_lt() {
+        return Err(DecimalError {
+            code: "domain_error",
+            field: Some("people"),
+            message: "People must be a whole number (1 or more)",
+        });
+    }
+    let tip_dec = b
+        .mul(tp)
+        .and_then(|v| v.div(PctDec::HUNDRED))
+        .or_else(|_| tp.div(PctDec::HUNDRED).and_then(|r| b.mul(r)))
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let total_dec = b
+        .add(tip_dec)
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let each_dec = total_dec
+        .div(ppl)
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let tip_amount = tip_dec
+        .to_f64_checked()
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let total_bill = total_dec
+        .to_f64_checked()
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let per_person = each_dec
+        .to_f64_checked()
+        .map_err(|e| DecimalError::from_dec(e, None))?;
+    let tip_text = tip_dec.format_two_places();
+    let total_text = total_dec.format_two_places();
+    let per_person_text = each_dec.format_two_places();
+    let label = format!("Each: {per_person_text}<br>Total: {total_text} · Tip: {tip_text}");
+    let live_result = format!("Each: {per_person_text} · Total: {total_text}");
+    let copy_text = format!("Each: {per_person_text}\nTotal: {total_text} · Tip: {tip_text}");
+    Ok(DecimalTipSplitResult {
+        tip_amount,
+        total_bill,
+        per_person,
+        tip_exact: tip_dec.to_canonical_string(),
+        total_exact: total_dec.to_canonical_string(),
+        per_person_exact: each_dec.to_canonical_string(),
+        tip_text,
+        total_text,
+        per_person_text,
+        label,
+        live_result,
+        copy_text,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -762,5 +1264,61 @@ mod tests {
                 live_result: "0.00".into(),
             }
         );
+    }
+
+    #[test]
+    fn root04_percentage_change_preserves_large_integer_difference_beyond_f64() {
+        // 2^53 = 9007199254740992 -> 2^53 + 1 = 9007199254740993 collapses to 0 in f64,
+        // but full 34-digit decimal arithmetic preserves the exact nonzero percentage change.
+        let inc =
+            calculate_percentage_change_decimal("9007199254740992", "9007199254740993").unwrap();
+        assert!(inc.value > 0.0);
+        assert!((inc.value - 1.1102230246251565e-14).abs() < 1e-29);
+        assert_eq!(inc.value_exact, "1.11022302462515654042363166809082e-14");
+        assert_eq!(inc.label, "0.00% increase");
+        assert_eq!(inc.live_result, "0.00% increase");
+
+        let dec =
+            calculate_percentage_change_decimal("9007199254740993", "9007199254740992").unwrap();
+        assert!(dec.value < 0.0);
+        assert_eq!(dec.label, "0.00% decrease");
+
+        let same =
+            calculate_percentage_change_decimal("9007199254740992", "9007199254740992").unwrap();
+        assert_eq!(same.value, 0.0);
+        assert_eq!(same.value_exact, "0");
+        assert_eq!(same.label, "0.00% no change");
+
+        // Strict canonical decimal parsing rejects ambiguous commas / malformed grouping
+        let bad = calculate_percentage_change_decimal("1,5", "2").unwrap_err();
+        assert_eq!(bad.code, "invalid_number");
+        assert_eq!(bad.field, Some("originalValue"));
+
+        // Markup & margin also preserve exact 1-unit difference at 2^53
+        let mk = calculate_markup_margin_decimal("9007199254740992", "9007199254740993").unwrap();
+        assert_eq!(mk.profit_exact, "1");
+        assert_eq!(mk.profit, 1.0);
+        assert!(mk.markup > 0.0);
+        assert!(mk.margin > 0.0);
+
+        // Ordinary exact decimal cases
+        let basic = calculate_percentage_change_decimal("150", "180").unwrap();
+        assert_eq!(basic.value_exact, "20");
+        assert_eq!(basic.label, "20.00% increase");
+
+        let disc = calculate_discount_decimal("79.99", "20").unwrap();
+        assert_eq!(disc.final_exact, "63.992");
+        assert_eq!(disc.saved_exact, "15.998");
+        assert_eq!(disc.final_text, "63.99");
+        assert_eq!(disc.saved_text, "16.00");
+
+        let tax = calculate_tax_decimal("115", "15", TaxMode::Extract).unwrap();
+        assert_eq!(tax.net_exact, "100");
+        assert_eq!(tax.tax_exact, "15");
+
+        let tip = calculate_tip_split_decimal("100", "20", "3").unwrap();
+        assert_eq!(tip.tip_exact, "20");
+        assert_eq!(tip.total_exact, "120");
+        assert_eq!(tip.per_person_exact, "40");
     }
 }

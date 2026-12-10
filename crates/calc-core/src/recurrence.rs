@@ -1,8 +1,10 @@
-//! Simultaneous bounded recurrence tables. Each generation reads earlier rows only.
+//! Simultaneous bounded recurrence tables with topological same-generation DAG evaluation.
+#![forbid(unsafe_code)]
+
 use crate::formula::{self, invalid, Context, Expr, Result};
-use calc_num::Dec;
+use calc_num::{AngleUnit, Dec};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -12,6 +14,7 @@ pub struct Rule {
     rhs: String,
     seeds: Vec<Dec>,
 }
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Request {
@@ -22,7 +25,10 @@ pub struct Request {
     step: i32,
     #[serde(default)]
     with_cumulative: bool,
+    #[serde(default)]
+    angle_unit: AngleUnit,
 }
+
 #[derive(Serialize)]
 pub struct Row {
     n: i32,
@@ -30,6 +36,7 @@ pub struct Row {
     #[serde(skip_serializing_if = "Option::is_none")]
     sums: Option<BTreeMap<String, Dec>>,
 }
+
 #[derive(Serialize)]
 pub struct Output {
     rows: Vec<Row>,
@@ -40,13 +47,19 @@ pub struct Output {
 fn offset(args: &[Expr]) -> Result<i32> {
     match args {
         [Expr::Name(n)] if n == "N" => Ok(0),
-        [Expr::Binary(b'+', n, k)]
-            if matches!(n.as_ref(),Expr::Name(n) if n=="N")
-                && matches!(k.as_ref(),Expr::Literal(k) if *k==Dec::ONE) =>
-        {
-            Ok(1)
+        [Expr::Binary(b'+', lhs, rhs)] => {
+            let lit = match (lhs.as_ref(), rhs.as_ref()) {
+                (Expr::Name(n), Expr::Literal(k)) if n == "N" => Some(*k),
+                (Expr::Literal(k), Expr::Name(n)) if n == "N" => Some(*k),
+                _ => None,
+            };
+            match lit {
+                Some(k) if k == Dec::ONE => Ok(1),
+                Some(k) if k == Dec::TWO => Ok(2),
+                _ => Err(invalid("Use a term at n, n+1, or n+2.")),
+            }
         }
-        _ => Err(invalid("Use a prior term at n or n+1.")),
+        _ => Err(invalid("Use a term at n, n+1, or n+2.")),
     }
 }
 
@@ -56,8 +69,14 @@ struct Terms<'a> {
     names: &'a BTreeMap<String, usize>,
     older: &'a [Dec],
     previous: &'a [Dec],
+    current: &'a [Option<Dec>],
+    angle: AngleUnit,
 }
+
 impl Context for Terms<'_> {
+    fn angle(&self) -> AngleUnit {
+        self.angle
+    }
     fn name(&self, name: &str) -> Result<Dec> {
         if name == "N" {
             Ok(Dec::from_i64(i64::from(self.n)))
@@ -66,16 +85,59 @@ impl Context for Terms<'_> {
         }
     }
     fn call(&self, name: &str, args: &[Expr]) -> Result<Dec> {
-        let index = self
+        let index = *self
             .names
             .get(name)
             .ok_or_else(|| invalid("Unknown sequence."))?;
         match self.order - offset(args)? {
-            1 => Ok(self.previous[*index]),
-            2 => Ok(self.older[*index]),
+            0 => self
+                .current
+                .get(index)
+                .and_then(|v| *v)
+                .ok_or_else(|| invalid("Current-generation dependency is unavailable.")),
+            1 => Ok(self.previous[index]),
+            2 => Ok(self.older[index]),
             _ => Err(invalid("A rule cannot reference a future term.")),
         }
     }
+}
+
+fn topo_order(rule_count: usize, deps: &[BTreeSet<usize>]) -> Result<Vec<usize>> {
+    let mut in_degree = vec![0usize; rule_count];
+    let mut dependents = vec![Vec::new(); rule_count];
+    for (rule_idx, rule_deps) in deps.iter().enumerate() {
+        for &dep in rule_deps {
+            if dep == rule_idx {
+                return Err(invalid(
+                    "Circular current-generation dependency in recurrence rule.",
+                ));
+            }
+            in_degree[rule_idx] += 1;
+            dependents[dep].push(rule_idx);
+        }
+    }
+    let mut queue = VecDeque::new();
+    for (idx, &deg) in in_degree.iter().enumerate() {
+        if deg == 0 {
+            queue.push_back(idx);
+        }
+    }
+    let mut order = Vec::with_capacity(rule_count);
+    while let Some(u) = queue.pop_front() {
+        order.push(u);
+        for &v in &dependents[u] {
+            in_degree[v] -= 1;
+            if in_degree[v] == 0 {
+                queue.push_back(v);
+            }
+        }
+    }
+    if order.len() != rule_count {
+        return Err(invalid(
+            "Circular current-generation dependency between recurrence rules.",
+        ));
+    }
+    Ok(order)
 }
 
 pub fn table(req: Request) -> Result<Output> {
@@ -92,16 +154,15 @@ pub fn table(req: Request) -> Result<Output> {
         .checked_mul(i32::from(req.count - 1))
         .and_then(|d| req.start.checked_add(d))
         .ok_or_else(|| invalid("Sequence index overflow."))?;
-    if last.min(req.start) < req.initial_index {
+    let first_requested = last.min(req.start);
+    let last_requested = last.max(req.start);
+    if first_requested < req.initial_index {
         return Err(invalid("Requested row precedes the initial index."));
     }
-    let generations = i64::from(last.max(req.start)) - i64::from(req.initial_index) + 1;
-    if generations * req.rules.len() as i64 > 100_000 {
-        return Err(invalid("Sequence exceeds its transition budget."));
-    }
+
     let mut names = BTreeMap::new();
-    let mut expressions = Vec::new();
-    let mut nodes = 0;
+    let mut expressions = Vec::with_capacity(req.rules.len());
+    let mut nodes = 0i64;
     for (i, r) in req.rules.iter().enumerate() {
         if r.id.len() != 1
             || !matches!(r.id.as_bytes()[0].to_ascii_lowercase(), b'a'..=b'h')
@@ -113,7 +174,10 @@ pub fn table(req: Request) -> Result<Output> {
         }
         expressions.push(formula::parse(&r.rhs)?);
     }
-    for (r, expr) in req.rules.iter().zip(&expressions) {
+
+    let mut same_gen_deps = vec![BTreeSet::new(); req.rules.len()];
+    for (i, (r, expr)) in req.rules.iter().zip(&expressions).enumerate() {
+        let rule_order = i32::from(r.order);
         expr.visit(&mut |node| {
             nodes += 1;
             match node {
@@ -122,18 +186,37 @@ pub fn table(req: Request) -> Result<Output> {
                 }
                 Expr::Range(..) => Err(invalid("Ranges are unavailable in a sequence.")),
                 Expr::Call(n, args) if names.contains_key(n) => {
-                    if offset(args)? >= i32::from(r.order) {
-                        Err(invalid(
-                            "A rule cannot reference the current or a future generation.",
-                        ))
+                    let delta = rule_order - offset(args)?;
+                    if delta < 0 {
+                        Err(invalid("A rule cannot reference a future generation."))
                     } else {
+                        if delta == 0 {
+                            if let Some(&dep_idx) = names.get(n) {
+                                same_gen_deps[i].insert(dep_idx);
+                            }
+                        }
                         Ok(())
                     }
                 }
                 Expr::Call(n, _)
                     if !matches!(
                         n.as_str(),
-                        "IF" | "ABS" | "SQRT" | "SIN" | "COS" | "TAN" | "EXP" | "LN"
+                        "IF" | "ABS"
+                            | "SQRT"
+                            | "CBRT"
+                            | "SIN"
+                            | "COS"
+                            | "TAN"
+                            | "ASIN"
+                            | "ARCSIN"
+                            | "ACOS"
+                            | "ARCCOS"
+                            | "ATAN"
+                            | "ARCTAN"
+                            | "EXP"
+                            | "LN"
+                            | "LOG"
+                            | "LOG10"
                     ) =>
                 {
                     Err(invalid("Unknown sequence or function."))
@@ -142,17 +225,36 @@ pub fn table(req: Request) -> Result<Output> {
             }
         })?;
     }
+
+    let eval_order = topo_order(req.rules.len(), &same_gen_deps)?;
+
+    // Manual p. 114: pure-explicit rule sets accumulate sums starting at table Start;
+    // recursive or mixed rule sets evaluate and accumulate from initial_index.
+    let pure_explicit = req.rules.iter().all(|r| r.order == 0);
+    let eval_origin = if pure_explicit {
+        first_requested
+    } else {
+        req.initial_index
+    };
+    let generations = i64::from(last_requested) - i64::from(eval_origin) + 1;
+    if generations * req.rules.len() as i64 > 100_000 {
+        return Err(invalid("Sequence exceeds its transition budget."));
+    }
     if generations * nodes > 2_000_000 {
         return Err(invalid("Sequence expression work limit exceeded."));
     }
+
     let mut rows = Vec::new();
     let mut previous = vec![Dec::ZERO; req.rules.len()];
     let mut older = previous.clone();
     let mut sums = previous.clone();
+
     for j in 0..generations {
-        let index = (i64::from(req.initial_index) + j) as i32;
-        let mut current = Vec::with_capacity(previous.len());
-        for (r, expr) in req.rules.iter().zip(&expressions) {
+        let index = (i64::from(eval_origin) + j) as i32;
+        let mut current_opt = vec![None; req.rules.len()];
+        for &idx in &eval_order {
+            let r = &req.rules[idx];
+            let expr = &expressions[idx];
             let value = if let Some(seed) = r.seeds.get(j as usize) {
                 *seed
             } else {
@@ -162,16 +264,22 @@ pub fn table(req: Request) -> Result<Output> {
                     names: &names,
                     older: &older,
                     previous: &previous,
+                    current: &current_opt,
+                    angle: req.angle_unit,
                 })?
             };
-            current.push(value);
+            current_opt[idx] = Some(value);
+        }
+        let mut current = Vec::with_capacity(req.rules.len());
+        for slot in current_opt {
+            current.push(slot.ok_or_else(|| invalid("Recurrence evaluation failed."))?);
         }
         if req.with_cumulative {
             for (total, value) in sums.iter_mut().zip(&current) {
                 *total = total.add(*value)?;
             }
         }
-        if index >= req.start.min(last)
+        if index >= first_requested
             && (i64::from(index) - i64::from(req.start)) % i64::from(req.step) == 0
         {
             let named = |terms: &[Dec]| {
@@ -198,4 +306,227 @@ pub fn table(req: Request) -> Result<Output> {
         rows,
         work: generations as usize * req.rules.len(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn d(s: &str) -> Dec {
+        Dec::parse(s).unwrap()
+    }
+
+    #[test]
+    fn mg04_pure_explicit_cumulative_starts_at_table_start() {
+        // Pure explicit a(n) = n, initialIndex = 0, Start = 3, Count = 2 -> sums 3, 7 (NOT 6, 10!)
+        let out = table(Request {
+            rules: vec![Rule {
+                id: "a".to_string(),
+                order: 0,
+                rhs: "n".to_string(),
+                seeds: vec![],
+            }],
+            initial_index: 0,
+            start: 3,
+            count: 2,
+            step: 1,
+            with_cumulative: true,
+            angle_unit: AngleUnit::Deg,
+        })
+        .unwrap();
+        assert_eq!(out.rows.len(), 2);
+        assert_eq!(out.rows[0].n, 3);
+        assert_eq!(out.rows[0].values["a"], d("3"));
+        assert_eq!(out.rows[0].sums.as_ref().unwrap()["a"], d("3"));
+        assert_eq!(out.rows[1].n, 4);
+        assert_eq!(out.rows[1].values["a"], d("4"));
+        assert_eq!(out.rows[1].sums.as_ref().unwrap()["a"], d("7"));
+
+        // Recursive rule keeps summing from initialIndex (0+1+2+3=6, +4=10)
+        let rec = table(Request {
+            rules: vec![Rule {
+                id: "a".to_string(),
+                order: 1,
+                rhs: "a(n)+1".to_string(),
+                seeds: vec![d("0")],
+            }],
+            initial_index: 0,
+            start: 3,
+            count: 2,
+            step: 1,
+            with_cumulative: true,
+            angle_unit: AngleUnit::Deg,
+        })
+        .unwrap();
+        assert_eq!(rec.rows[0].sums.as_ref().unwrap()["a"], d("6"));
+        assert_eq!(rec.rows[1].sums.as_ref().unwrap()["a"], d("10"));
+    }
+
+    #[test]
+    fn mg05_recurrence_respects_angle_unit() {
+        let deg = table(Request {
+            rules: vec![Rule {
+                id: "a".to_string(),
+                order: 0,
+                rhs: "sin(30)".to_string(),
+                seeds: vec![],
+            }],
+            initial_index: 0,
+            start: 0,
+            count: 1,
+            step: 1,
+            with_cumulative: false,
+            angle_unit: AngleUnit::Deg,
+        })
+        .unwrap();
+        assert_eq!(deg.rows[0].values["a"], d("0.5"));
+
+        let rad = table(Request {
+            rules: vec![Rule {
+                id: "a".to_string(),
+                order: 0,
+                rhs: "sin(30)".to_string(),
+                seeds: vec![],
+            }],
+            initial_index: 0,
+            start: 0,
+            count: 1,
+            step: 1,
+            with_cumulative: false,
+            angle_unit: AngleUnit::Rad,
+        })
+        .unwrap();
+        assert_eq!(
+            rad.rows[0].values["a"],
+            d("30").sin(AngleUnit::Rad).unwrap()
+        );
+    }
+
+    #[test]
+    fn mg06_acyclic_same_generation_dependencies_both_orders_and_cycle_rejection() {
+        // Declaration order [a, b]
+        let ab = table(Request {
+            rules: vec![
+                Rule {
+                    id: "a".to_string(),
+                    order: 0,
+                    rhs: "n".to_string(),
+                    seeds: vec![],
+                },
+                Rule {
+                    id: "b".to_string(),
+                    order: 0,
+                    rhs: "2*a(n)".to_string(),
+                    seeds: vec![],
+                },
+            ],
+            initial_index: 0,
+            start: 1,
+            count: 3,
+            step: 1,
+            with_cumulative: false,
+            angle_unit: AngleUnit::Deg,
+        })
+        .unwrap();
+        assert_eq!(ab.rows[2].values["a"], d("3"));
+        assert_eq!(ab.rows[2].values["b"], d("6"));
+
+        // Reversed declaration order [b, a] works identically via topological DAG
+        let ba = table(Request {
+            rules: vec![
+                Rule {
+                    id: "b".to_string(),
+                    order: 0,
+                    rhs: "2*a(n)".to_string(),
+                    seeds: vec![],
+                },
+                Rule {
+                    id: "a".to_string(),
+                    order: 0,
+                    rhs: "n".to_string(),
+                    seeds: vec![],
+                },
+            ],
+            initial_index: 0,
+            start: 1,
+            count: 3,
+            step: 1,
+            with_cumulative: false,
+            angle_unit: AngleUnit::Deg,
+        })
+        .unwrap();
+        assert_eq!(ba.rows[2].values["a"], d("3"));
+        assert_eq!(ba.rows[2].values["b"], d("6"));
+
+        // Mixed recursive + current-gen explicit dependency (manual p. 113)
+        let mixed = table(Request {
+            rules: vec![
+                Rule {
+                    id: "b".to_string(),
+                    order: 0,
+                    rhs: "2*a(n)".to_string(),
+                    seeds: vec![],
+                },
+                Rule {
+                    id: "a".to_string(),
+                    order: 1,
+                    rhs: "a(n)+2".to_string(),
+                    seeds: vec![d("1")],
+                },
+            ],
+            initial_index: 0,
+            start: 0,
+            count: 3,
+            step: 1,
+            with_cumulative: false,
+            angle_unit: AngleUnit::Deg,
+        })
+        .unwrap();
+        assert_eq!(mixed.rows[0].values["a"], d("1"));
+        assert_eq!(mixed.rows[0].values["b"], d("2"));
+        assert_eq!(mixed.rows[2].values["a"], d("5"));
+        assert_eq!(mixed.rows[2].values["b"], d("10"));
+
+        // Genuine cycle a(n)=b(n), b(n)=a(n) is rejected with clear cycle error
+        let cyc = table(Request {
+            rules: vec![
+                Rule {
+                    id: "a".to_string(),
+                    order: 0,
+                    rhs: "b(n)+1".to_string(),
+                    seeds: vec![],
+                },
+                Rule {
+                    id: "b".to_string(),
+                    order: 0,
+                    rhs: "a(n)+1".to_string(),
+                    seeds: vec![],
+                },
+            ],
+            initial_index: 0,
+            start: 0,
+            count: 2,
+            step: 1,
+            with_cumulative: false,
+            angle_unit: AngleUnit::Deg,
+        });
+        assert!(cyc.is_err());
+
+        // Self-cycle a(n)=a(n)+1 is rejected
+        let self_cyc = table(Request {
+            rules: vec![Rule {
+                id: "a".to_string(),
+                order: 0,
+                rhs: "a(n)+1".to_string(),
+                seeds: vec![],
+            }],
+            initial_index: 0,
+            start: 0,
+            count: 2,
+            step: 1,
+            with_cumulative: false,
+            angle_unit: AngleUnit::Deg,
+        });
+        assert!(self_cyc.is_err());
+    }
 }
