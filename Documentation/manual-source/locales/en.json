@@ -14,12 +14,15 @@
     "key": "Key",
     "action": "Action",
     "applications": "Apps and operations",
-    "back": "Return to calculator"
+    "back": "Return to calculator",
+    "readWide": "Full-width reading",
+    "waveGuide": "Wave 1 preview · availability depends on your build",
+    "desktopOnly": "desktop app only"
   },
   "quick-start": {
     "title": "Quick start",
     "body": "Open a workspace from the top bar. In Standard, Scientific or Programmer, type the digits and operators directly. Try {quick}, then press {enter}. The result is {five}. Use the title bar to move, minimize, maximize or close the desktop window.",
-    "tip": "Use the focus menu to show all six workspaces, an everyday selection, a student desk, an engineering desk or a custom selection. Hiding a workspace keeps its saved work. Switch with {workspaces}, find a command with {palette}, or open an independent Mini with {mini}."
+    "tip": "Choose a focus profile to show the workspaces you need. Hidden workspaces keep their data. Switch with {workspaces} and find a command with {palette}."
   },
   "standard": {
     "title": "Standard and shared memory",
@@ -39,7 +42,7 @@
     "keys": "Choose an app on the LCD with the direction pad and {ok}, or select it directly. {exe} evaluates, {back} returns one level and {home} opens the launcher. The page rocker moves between pages. On the desktop the companion follows the handheld.",
     "editing": "Use {shift} or {alpha} for the printed secondary legends. In a stacked fraction, enter the numerator, move down to the denominator, then right to leave it. {format} changes the result display. Open {catalog} for functions and {tools} for operations in the current app. Check the angle unit in instrument settings.",
     "apps": "Try the inputs below in their corresponding apps. In the spreadsheet, edit a source cell and evaluate again to update its dependants. In statistics, distinguish a density from a cumulative probability.",
-    "errors": "In Calculate, {negativeRoot} gives the principal complex root. A singular matrix has no inverse. Use the arrow keys to move through a menu, {enter} to confirm and Esc to return to the editor.",
+    "errors": "In Complex mode, {negativeRoot} gives the principal square root. In Real mode this input gives a domain error. A singular matrix has no inverse. Use the arrow keys to move through a menu, {enter} to confirm and Esc to return to the editor.",
     "deck": "Handheld keys, from top to bottom",
     "row1": "Wake the instrument or open its app launcher. The outer arrows change tabs. Use the up arrow or page rocker to move through a list.",
     "row2": "Open instrument settings, go back one level, move left or right, confirm a choice, or page down. On the keyboard use Esc, the arrows and Page Down.",
@@ -50,12 +53,14 @@
     "row7": "Enter digits, multiply or divide. On the keyboard use * or /.",
     "row8": "Enter digits, add or subtract. On the keyboard use + or −.",
     "row9": "Enter zero, a decimal point or an exponent of ten. Choose a result format or evaluate with Enter.",
-    "trace": "You can draw up to six functions together. Add {secondCurve}, open {tools} and choose Trace. Move left or right to read the coordinates. In {solve}, choose the intersection of the first two curves and step through the two solutions."
+    "trace": "Scientific Pro shares 20 graph slots with Dyna. Add {secondCurve}, open {tools} and choose Trace. Move left or right to read the coordinates. In {solve}, choose the intersection of the first two curves and step through the two solutions.",
+    "wave": "In the general solver enter {motion}, choose V and bind {motionData}. Check both sides after solving: {velocity}. Set the angle unit before solving a trigonometric equation. For improperIntegral, split the interval at known trouble spots. On [0,1], 1/√x integrates to 2 and 1/x diverges."
   },
   "programmer": {
     "title": "Programmer and bit matrix",
     "body": "Choose the word size before entering a number. The four readouts show one bit pattern in hexadecimal, decimal, octal and binary. In byte mode, enter {hex} in hexadecimal. All eight bits are set. Its unsigned value is {u255} and its signed two’s-complement value is {negOne}.",
-    "tip": "Flip bit 7 to clear the sign bit. The new hexadecimal value is {sevenF}. For wider words choose 16, 32 or 64 bits. Logical right shift fills with zero, arithmetic right shift extends the sign, and rotation through carry includes the carry flag."
+    "tip": "Flip bit 7 to clear the sign bit. The new hexadecimal value is {sevenF}. For wider words choose 16, 32 or 64 bits. Logical right shift fills with zero, arithmetic right shift extends the sign, and rotation through carry includes the carry flag.",
+    "wave": "XNOR sets bits where the two input bits agree. At eight bits, XNOR of 0F and 33 gives C3 in hexadecimal."
   },
   "units": {
     "title": "Unit converters",
@@ -75,7 +80,7 @@
   },
   "minis-dock": {
     "title": "Minis and dock",
-    "body": "Open a Basic or Scientific Mini from the window menu or with {mini}. In desktop Settings you can bind the keyboard Calculator key to open a new Mini on each press. Up to 50 can run at once. Each starts unpinned. Use the pin control to keep it above other windows.",
+    "body": "The native desktop app opens a Basic or Scientific Mini with {mini}. In Windows desktop Settings, bind the Calculator key to open a new Mini. Pin a window to keep it on top. On the web and on phones, use the calculator workspace. Separate Mini windows and the system Calculator key belong to the native desktop app. Up to 50 Minis can open at once.",
     "tip": "On desktop Basic opens at {basic} or {wide} with history. It remembers its size and dock state. Scientific starts at {sciSize} when space permits, including a 36-pixel header. Its initial height fits within 82% of the monitor. Drag a corner to resize proportionally. Use {dock} for the main history and memory dock.",
     "history": "Search history by tool. Open an entry to inspect its steps or add a note. Pin a result to keep it when older unprotected entries expire."
   },
@@ -87,17 +92,27 @@
   "shortcuts-privacy": {
     "title": "Shortcuts, privacy and limits",
     "body": "CipherVaults stores your work locally without telemetry. Retention applies to unprotected history. Pinned entries and entries with marks or notes are kept. Export JSON for a portable backup or CSV to examine history. A newer unsupported document stays read-only.",
-    "tip": "Decimal arithmetic uses up to 34 significant digits. Graphs and numerical solvers use approximations. Civil dates range from {dateLo} to {dateHi}, with regional holiday presets for {years}. Tabular Islamic holiday estimates can be adjusted by up to two days."
+    "tip": "Decimal arithmetic uses up to 34 significant digits. Graphs and numerical solvers use approximations. Civil dates range from {dateLo} to {dateHi}, with regional holiday presets for {years}. Tabular Islamic holiday estimates can be adjusted by up to two days.",
+    "extensions": "Reference conventions and PCT extensions",
+    "scopeLabel": "Scope",
+    "conventionLabel": "Convention",
+    "referenceMode": "OS 2.20 reference",
+    "referenceRule": "Zero raised to a positive power is defined. Factorials use nonnegative integers. The standard dice have 4, 6, 8, 12 or 20 faces.",
+    "pctMode": "PCT scientific extensions",
+    "pctRule": "PCT gives 0^0 = 1, extends factorial through Γ(x+1) where finite, accepts positive fractional degrees of freedom for χ² and F, and offers dice with any integer number of faces from 4 to 20.",
+    "wave": "FIX sets decimal places, SCI sets significant digits, and NORM1/2 select when small values switch to exponential notation. The exact tier preserves supported symbolic results. Decimal34 rounds to 34 significant digits. Graphs and inference use binary64. An unavailable error estimate is unknown. A numerical result alone cannot establish the suitability of a physical model."
   },
   "worksheet-lists": {
     "title": "Calculate, history and lists",
     "body": "In Calculate, choose a menu item with 1–9 or A–L even when option numbers are hidden. One-way tabs stop at the last page. Cyclical tabs return to the first. Use SHIFT+INS to wrap a term. Edit a history entry to update later answers that use Ans.",
-    "tip": "By default FORMAT switches exact/decimal display and SHIFT+FORMAT opens the format menu. Settings can swap these actions. SHIFT+EXE requests an approximation. Choose ×10^(□), E or ᴇ for the exponent key. Use a list numbered 1–26 for Seq or RanSamp#. Repeat a seed to repeat a sample. SolveN searches the specified interval numerically and may miss closely spaced roots. Open VARIABLE to insert statistics or the most recent table or equation solution. A matrix cell uses a one-based row and column."
+    "tip": "By default FORMAT switches exact/decimal display and SHIFT+FORMAT opens the format menu. Settings can swap these actions. SHIFT+EXE requests an approximation. Choose ×10^(□), E or ᴇ for the exponent key. Use a list numbered 1–26 for Seq or RanSamp#. Repeat a seed to repeat a sample. SolveN searches the specified interval numerically and may miss closely spaced roots. Open VARIABLE to insert statistics or the most recent table or equation solution. A matrix cell uses a one-based row and column.",
+    "wave": "Store matrices and vectors in Mat A–Z and Vct A–Z. Enter real and imaginary components separately for complex matrices. Compare Int(−1.7), Intg(−1.7) and Frac(−1.7). Use RndFix for decimal places, MOD for a remainder and MOD_Exp for modular powers. Pol and Rec use the selected angle unit. Repeat the seed for RanInt#, RanNorm#, RanBin# or RanList# to replay a sample."
   },
   "database": {
     "title": "Periodic table and constants",
     "body": "Open Database from HOME. Select an element to see its atomic weight, electron configuration and chemical series. Search by symbol, name or atomic number, or select weight to find values at or above your entry. Use + to enlarge the grid.",
-    "tip": "Select a constant to read its value, unit and uncertainty. A star saves the record in My Drawer. Save a personal value or reset it to its published value. Select A–Z or enter a cell address before transferring the number. Insert sends it to Calculate."
+    "tip": "Select a constant to read its value, unit and uncertainty. A star saves the record in My Drawer. Save a personal value or reset it to its published value. Select A–Z or enter a cell address before transferring the number. Insert sends it to Calculate.",
+    "wave": "Transfer all 118 elements to the sheet in one action. The 118 rows each contain the atomic number, symbol, electron configuration and atomic weight. Check the destination before transfer."
   },
   "financial": {
     "title": "Financial calculations",
@@ -107,12 +122,14 @@
   "graph-sketch": {
     "title": "Graph regions, sketches and linked tables",
     "body": "In Graph & Table, enter each boundary as a function. Choose union or intersection for combined shading. A dashed line excludes the boundary and a solid line includes it. Use x=f(y) for a horizontal graph. Set a parameter list or a closed domain after the expression.",
-    "tip": "Choose Modify in TOOLS and step the coefficient with the left and right arrows. Choose a sketch tool and point at the graph. A segment or circle needs two points. Drag for freehand ink. Open the linked table and graph to inspect a value on the curve. The page rocker hides or restores the graph tabs."
+    "tip": "Choose Modify in TOOLS and step the coefficient with the left and right arrows. Choose a sketch tool and point at the graph. A segment or circle needs two points. Drag for freehand ink. Open the linked table and graph to inspect a value on the curve. The page rocker hides or restores the graph tabs.",
+    "wave": "Plot a Cartesian curve, polar curve and parametric curve in the same window. In Dyna, vary B and hold A fixed to see which term changes. In Conic, choose a polar or parametric template, then trace a point and check it in the defining equation."
   },
   "trials-sheets": {
     "title": "Probability, recurrence and spreadsheets",
     "body": "In Probability Simulation, choose coins, dice, a spinner, marbles, cards or integers. Set the seed, trials and weights where available. Calculate and inspect the frequency bars. Choose a destination list before exporting. Distribution accepts a list of inputs for a batch, including geometric and hypergeometric probabilities.",
-    "tip": "For a cobweb graph, use a first-order recurrence with step 1. The phase graph pairs successive terms. In Spreadsheet, CSV import replaces the current sheet. Export before importing if you need a copy. Enter a range such as A1:B3 for charting. CellIf selects a branch, CellProd multiplies a range and Grab reads a cell."
+    "tip": "For a cobweb graph, use a first-order recurrence with step 1. The phase graph pairs successive terms. In Spreadsheet, CSV import replaces the current sheet. Export before importing if you need a copy. Enter a range such as A1:B3 for charting. CellIf selects a branch, CellProd multiplies a range and Grab reads a cell.",
+    "wave": "Continue a simulation with its next seed and the remaining pool for draws without replacement. Export separate draw columns to lists. For an explicit recurrence request up to 999 rows. In a named workbook, select a range, fill a sequence and sort whole rows by one column to keep paired data together."
   },
   "graph-3d": {
     "title": "3D Graph",
@@ -121,7 +138,8 @@
     "functions": "For an explicit surface, enter the right-hand side of {surface3d}. For a parametric curve, enter X, Y and Z as functions of s and set its interval. For a surface, add t and a second interval. To turn a profile into a surface of revolution, enter {profileX} about X or {profileY} about Y and set the interval along that axis.",
     "view": "Drag or use the arrow keys to rotate. Zoom in or out, choose an isometric, front, top or side view, or reset the view. Use {tools} for automatic rotation. Toggle the axes, box, grid or transparency. Trace reads the coordinates on the selected object. Use the tab keys to move between views and {back} to return.",
     "slice": "Choose Cross X, Y or Z to hold that coordinate constant. Move the slider or enter a coordinate. Read the contour in the two remaining coordinates. A sphere can produce a circle, a tangent point or an empty section. Curved outlines are drawn as polylines. Increase the grid divisions to inspect finer features of a sampled function. For an entered function, a finite grid can miss small components or tangencies. If the search finds no contour at the current resolution, inspect the defining equation and parameter interval. Adjust the view extent or increase the grid divisions, then slice again.",
-    "relations": "Select two lines, a line and a plane, or two planes. Read the intersection point or line, angle in degrees and shortest distance. Perpendicular objects that meet are orthogonal. Two nonparallel lines that never meet are skew. Distinct parallel objects have positive separation. Coincident objects occupy the same line or plane. A line contained in a plane has zero distance along its entire length. Exact coordinates are fractions of the stored binary64 inputs. The angle and distance are rounded for display."
+    "relations": "Select two lines, a line and a plane, or two planes. Read the intersection point or line, angle in degrees and shortest distance. Perpendicular objects that meet are orthogonal. Two nonparallel lines that never meet are skew. Distinct parallel objects have positive separation. Coincident objects occupy the same line or plane. A line contained in a plane has zero distance along its entire length. Exact coordinates are fractions of the stored binary64 inputs. The angle and distance are rounded for display.",
+    "wave": "Set the X, Y and Z ranges independently. Compare the same surface at 2 and 50 subdivisions. For a profile given as y=f(x), revolving about Y traces circles whose radius is |x|. Use a section to inspect the surface between grid lines."
   },
   "statistics-lab": {
     "title": "Statistics and Data Lab",
@@ -129,13 +147,15 @@
     "models": "Fill a list with {seqLab}, or enter {doubleList} to calculate from an existing list. In Regression, choose the X and Y lists, a model and a prediction point. Save the fitted equation to an empty graph slot or save the residuals (observed minus predicted) to an empty list.",
     "charts": "Choose a chart and its input lists. Set the histogram start and width, enable the normal density overlay, or mark box-plot outliers beyond 1.5 times the interquartile range. For paired data, configure up to three graph slots. Trace follows points and zoom changes the visible scale.",
     "inference": "For a test or interval, choose lists or summary statistics where available. Z mean procedures require known population deviations. For two-sample t, select pooled variance only when a common population variance is appropriate. Choose the alternative for a test or a confidence level for an interval. Read the shaded tail with the p-value. The two-way ANOVA interaction plot connects cell means across the levels of the first factor.",
-    "csv": "To replace only selected columns, set the import destination to List and choose the first list. Export supports a comma or semicolon separator and a decimal point or decimal comma with semicolons."
+    "csv": "To replace only selected columns, set the import destination to List and choose the first list. Export supports a comma or semicolon separator and a decimal point or decimal comma with semicolons.",
+    "wave": "invNormCenter returns two bounds with equal tail areas. Set a zero frequency to exclude an observation from a weighted fit. For a binomial proportion choose Wilson or Clopper–Pearson and record the method. For independent groups with unequal variances, choose Welch’s one-way ANOVA."
   },
   "geometry": {
     "title": "Dynamic geometry",
     "draw": "Open Geometry from {home}. Draw the free points first, then select them in order to make a segment, circle or polygon. A circle takes its center first and a point on the rim second. Use the same drawing on the LCD or the desktop canvas. Save the figure by name to reopen it locally.",
     "construct": "Construct a midpoint, an intersection or a tangent from existing objects. Under Transform, select the object to copy and then its mirror line, center or translation vector. A rotation uses degrees. Dilating a figure by 2 multiplies its area by 4.",
     "measure": "Measure angles, lengths and areas. To keep a right angle while dragging, lock the angle at 90° with the vertex in the middle of the selection. Use @1 and @2 for the first two measurements. For two circles, measure the intersection area to find the area they share.",
-    "animate": "Place a point on a path and select it as the moving point. Choose a trace point, add its coordinate measurements and record the animation table. Each row contains the path parameter and the measurements at that step. Choose a destination list or spreadsheet cell for export. List export replaces consecutive destination lists. The spreadsheet holds up to 256 occupied cells in A1:Z999. Reduce steps or measurements if space runs out."
+    "animate": "Place a point on a path and select it as the moving point. Choose a trace point, add its coordinate measurements and record the animation table. Each row contains the path parameter and the measurements at that step. Choose a destination list or spreadsheet cell for export. List export replaces consecutive destination lists. The spreadsheet holds up to 2048 occupied cells in A1:Z999. Reduce steps or measurements if space runs out.",
+    "wave": "Name the construction and label the points you will measure. Hide a guide or change its color to distinguish it from the result. Drag a free point and check that its dependent objects still follow. Reopen the saved construction to check the display settings."
   }
 }

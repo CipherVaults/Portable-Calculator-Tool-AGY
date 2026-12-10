@@ -1,4 +1,4 @@
-/* The standalone file and the embedded single-file reader use the same controller. */
+/* Both entry points mount one translated document and one chapter index at a time. */
 (function createManualReader() {
   const embedded = document.getElementById("pcalc-manual-template");
   let reader = document.querySelector(".manual-page > .pct-reader");
@@ -12,36 +12,45 @@
   }
   if (!reader) return;
   const root = document.documentElement;
-  const sources = new Map(Array.from(reader.querySelectorAll("template"), t => [t.dataset.readerSource, t]));
   const live = reader.querySelector(".reader-live");
+  const el = selector => live.querySelector(selector);
+  const sources = new Map(Array.from(reader.querySelectorAll("template"), t => [t.dataset.readerSource, t]));
+  const slugs = Array.from(sources.get("en").content.querySelectorAll("article"), a => a.dataset.id);
+  const params = new URLSearchParams(location.search);
   const themeMedia = matchMedia("(prefers-color-scheme: light)");
   const contrastMedia = matchMedia("(prefers-contrast: more)");
-  const params = new URLSearchParams(location.search);
-  const slugs = Array.from(sources.get("en").content.querySelectorAll("article"), a => a.dataset.id);
+  const compact = matchMedia("(max-width: 55rem), (max-height: 30rem)");
+  const active = () => !dialog || dialog.open;
+  const scroller = () => dialog || document.scrollingElement;
+  const drawer = () => el(".reader-index-dialog");
+  const article = id => el('article[data-id="' + id + '"]');
+  const slugFromHash = () => {
+    const id = location.hash.slice(1).replace(/^\/manual\/?/, "");
+    return slugs.includes(id) || id === "scientific-graph-table" ? id : null;
+  };
+  let lang, choice, contrast, scale, anchor = slugs[0], hover, keyFocus;
+  let hostOpener, hostState, overrideLang = false, overrideTheme = false, fromKeyboard = false;
+  let fullWidth = false, frame = 0, lastRoute = "";
   const allow = (value, valid) => valid.includes(value) ? value : null;
-  const validThemes = ["terminal", "daylight", "retro", "system"];
-  const validContrast = ["high", "more", "normal", "system"];
-  const validScale = ["100", "115", "130", "150"];
   function saved(name) {
     try { return localStorage.getItem("pcalc:v1:" + name); } catch { return null; }
   }
-  let lang, choice, contrast, scale, anchor = slugs[0], hover = null, keyFocus = null;
-  let search = "", opener, previous = null, localeOverride = false, themeOverride = false;
-  let fromKeyboard = false, scrollFrame = 0;
-  const active = () => !dialog || dialog.open;
-  const main = () => live.querySelector(".reader-articles");
-  const article = id => Array.from(main().querySelectorAll("article")).find(a => a.dataset.id === id);
-  const slugFromHash = () => {
-    const h = location.hash.slice(1).replace(/^\/manual\/?/, "");
-    return h === "scientific-graph-table" || slugs.includes(h) ? h : null;
-  };
+  function preferences(args = {}) {
+    const preferLang = sources.has(args.lang) ? args.lang : saved("lang");
+    if (!overrideLang) lang = sources.has(preferLang) ? preferLang : "en";
+    const themes = ["terminal", "daylight", "retro", "system"];
+    if (!overrideTheme) choice = allow(args.theme, themes) || allow(saved("theme"), themes) || "terminal";
+    const contrasts = ["normal", "high", "more", "system"];
+    const scales = ["100", "115", "130", "150"];
+    contrast = allow(args.contrast, contrasts) || allow(saved("contrast"), contrasts) || "high";
+    scale = allow(args.scale, scales) || allow(saved("scale"), scales) || "100";
+  }
   function paint() {
-    const shown = keyFocus || hover || anchor;
-    for (const el of live.querySelectorAll("[data-id]")) {
-      el.classList.toggle("reading", el.dataset.id === shown);
-      if (el.tagName === "A") {
-        if (el.dataset.id === anchor) el.setAttribute("aria-current", "location");
-        else el.removeAttribute("aria-current");
+    for (const node of live.querySelectorAll("[data-id]")) {
+      node.classList.toggle("reading", node.dataset.id === (keyFocus || hover || anchor));
+      if (node.tagName === "A") {
+        if (node.dataset.id === anchor) node.setAttribute("aria-current", "location");
+        else node.removeAttribute("aria-current");
       }
     }
   }
@@ -50,163 +59,275 @@
     root.dataset.contrast = contrast === "system" ? (contrastMedia.matches ? "more" : "normal")
       : contrast === "normal" ? "normal" : "more";
     root.dataset.scale = scale;
-    live.querySelector("[data-theme-select]").value = choice;
+    el("[data-theme-select]").value = choice;
+  }
+  function position() {
+    const here = [...live.querySelectorAll("article")].find(a => a.getBoundingClientRect().bottom > 1) ||
+      live.querySelector("article:last-of-type");
+    return { id: here.dataset.id, fraction: Math.max(0, -here.getBoundingClientRect().top / here.offsetHeight),
+      start: scroller().scrollTop <= 1 };
+  }
+  function restore(pos) {
+    if (pos?.start || !pos || !slugs.includes(pos.id)) {
+      scroller().scrollTop = 0;
+      anchor = slugs[0];
+    } else {
+      const target = article(pos.id);
+      const fraction = Number.isFinite(pos.fraction) ? Math.max(0, Math.min(1, pos.fraction)) : 0;
+      scroller().scrollTop += target.getBoundingClientRect().top + target.offsetHeight * fraction;
+      anchor = pos.id;
+    }
+    paint();
+  }
+  const storageKey = () => "pcalc:manual:v3:" + lang;
+  function remember() {
+    try { sessionStorage.setItem(storageKey(), JSON.stringify(position())); } catch { /* Storage is optional offline. */ }
+  }
+  function resume() {
+    try { return JSON.parse(sessionStorage.getItem(storageKey())); } catch { return null; }
   }
   function activate(id, focus = false) {
-    const chapter = id === "scientific-graph-table" ? "scientific" : id;
-    const target = article(chapter);
-    if (!target || target.hidden) return;
-    anchor = chapter;
-    const scroller = main();
-    scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top -
-      scroller.clientTop - parseFloat(getComputedStyle(scroller).paddingBlockStart);
-    if (focus) target.focus({ preventScroll: true });
+    const section = id === "scientific-graph-table";
+    anchor = section ? "scientific" : id;
+    const target = section ? el("[data-anchor]") : article(id);
+    if (!target) return;
+    scroller().scrollTop += target.getBoundingClientRect().top;
+    if (focus) article(anchor).focus({ preventScroll: true });
     paint();
+  }
+  (dialog || window).addEventListener("scroll", () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      if (!active() || drawer()?.open) return;
+      anchor = position().id;
+      paint();
+      remember();
+    });
+  }, { passive: true });
+  function layout() {
+    const modal = drawer().open;
+    el(".reader-rail").hidden = compact.matches || fullWidth;
+    el("[data-dismiss]").hidden = !modal;
+    el("[data-wide]").setAttribute("aria-pressed", String(fullWidth));
+    const contents = el("[data-contents]");
+    contents.setAttribute("aria-expanded", String(modal || !el(".reader-rail").hidden));
+    if (compact.matches || fullWidth) contents.setAttribute("aria-haspopup", "dialog");
+    else contents.removeAttribute("aria-haspopup");
   }
   function filter() {
-    const term = search.trim().normalize("NFKC").toLocaleLowerCase(lang);
-    const chapters = Array.from(main().querySelectorAll("article"));
+    const search = el("nav input");
+    const normal = t => t.normalize("NFKC").toLocaleLowerCase(lang);
+    const term = normal(search.value.trim());
     let count = 0;
-    for (const a of chapters) {
-      const match = !term || a.textContent.normalize("NFKC").toLocaleLowerCase(lang).includes(term);
-      a.hidden = !match;
-      live.querySelector('nav a[data-id="' + a.dataset.id + '"]').hidden = !match;
-      if (match) count++;
+    for (const link of live.querySelectorAll("nav a")) {
+      link.hidden = !!term && !normal(article(link.dataset.id).textContent).includes(term);
+      if (!link.hidden) count++;
     }
-    live.querySelector("[data-clear]").hidden = !term;
-    live.querySelector("[data-empty]").hidden = count > 0;
-    const status = live.querySelector("[role=status]");
+    el("[data-clear]").hidden = !term;
+    el("[data-empty]").hidden = count > 0;
+    const status = el("[role=status]");
     status.textContent = term ? status.dataset.countLabel + " · " + count : "";
-    hover = keyFocus = null;
-    const visible = chapters.find(a => !a.hidden);
-    if (visible && article(anchor)?.hidden) anchor = visible.dataset.id;
-    paint();
   }
-  function render(restoreId) {
+  function resetSearch() {
+    el("nav input").value = "";
+    filter();
+  }
+  function showIndex() {
+    if (drawer().open) return;
+    drawer().append(el("nav"));
+    drawer().showModal();
+    layout();
+    el("nav input").focus({ preventScroll: true });
+  }
+  function hideIndex(returnFocus) {
+    if (!drawer()?.open) return;
+    drawer().close();
+    el(".reader-rail").append(el("nav"));
+    resetSearch();
+    layout();
+    if (returnFocus) el("[data-contents]").focus({ preventScroll: true });
+  }
+  function dismissIndex() {
+    if (history.state?.pctIndex) history.back();
+    else hideIndex(true);
+  }
+  function render(pos, id) {
     live.replaceChildren(sources.get(lang).content.cloneNode(true));
     root.lang = lang;
     root.dir = lang === "ar" ? "rtl" : "ltr";
-    document.title = "PCT · " + live.querySelector("h1").textContent;
-    live.querySelector("[data-return]").hidden = !dialog;
-    live.querySelector('input[type="search"]').value = search;
+    document.title = "PCT · " + el("h1").textContent;
+    if (dialog) dialog.setAttribute("aria-label", document.title);
+    el("[data-return]").hidden = !dialog;
     hover = keyFocus = null;
     applyTheme();
-    filter();
-    activate(restoreId || anchor);
-    const scroller = main();
-    scroller.addEventListener("scroll", () => {
-      cancelAnimationFrame(scrollFrame);
-      scrollFrame = requestAnimationFrame(() => {
-        if (!active() || scroller !== main()) return;
-        const y = scroller.getBoundingClientRect().top + 36;
-        const visible = [...scroller.querySelectorAll("article")].filter(el => !el.hidden);
-        const current = visible.find(el => el.getBoundingClientRect().bottom > y);
-        if (current) { anchor = current.dataset.id; paint(); }
-      });
-    }, { passive: true });
-  }
-  function preferences(args = {}) {
-    const preferLang = sources.has(args.lang) ? args.lang : saved("lang");
-    if (!localeOverride) lang = sources.has(preferLang) ? preferLang : "en";
-    if (!themeOverride) choice = allow(args.theme, validThemes) || allow(saved("theme"), validThemes) || "terminal";
-    contrast = allow(args.contrast, validContrast) || allow(saved("contrast"), validContrast) || "high";
-    scale = allow(args.scale, validScale) || allow(saved("scale"), validScale) || "100";
+    layout();
+    if (id) activate(id);
+    else restore(pos);
   }
   function open(args) {
-    opener = document.activeElement;
-    previous = { lang: root.lang, dir: root.dir, ...root.dataset, title: document.title };
-    lang = choice = null;
-    localeOverride = themeOverride = false;
-    search = "";
+    hostOpener = document.activeElement;
+    hostState = { lang: root.lang, dir: root.dir, ...root.dataset, title: document.title };
+    overrideLang = overrideTheme = false;
     preferences(args);
     dialog.showModal();
     document.body.dataset.manualOpen = "true";
-    render(slugFromHash() || slugs[0]);
-    dialog.setAttribute("aria-label", document.title);
-    live.querySelector("input").focus({ preventScroll: true });
+    render(resume(), slugFromHash());
+    el("[data-contents]").focus({ preventScroll: true });
   }
   function exitReader() {
     if (!dialog?.open) return;
+    hideIndex(false);
+    remember();
     dialog.close();
     delete document.body.dataset.manualOpen;
     for (const k of ["theme", "contrast", "scale"]) {
-      if (previous[k] === undefined) delete root.dataset[k];
-      else root.dataset[k] = previous[k];
+      if (hostState[k] === undefined) delete root.dataset[k];
+      else root.dataset[k] = hostState[k];
     }
-    root.lang = previous.lang;
-    root.dir = previous.dir;
-    document.title = previous.title;
-    opener?.focus({ preventScroll: true });
+    root.lang = hostState.lang;
+    root.dir = hostState.dir;
+    document.title = hostState.title;
+    hostOpener?.focus({ preventScroll: true });
   }
   function closeRoute() {
-    if (history.state?.pctManual) history.back();
+    const depth = history.state?.pctDepth || 0;
+    if (depth && history.state.pctHostEntry) history.go(-depth);
     else { history.replaceState(null, "", location.pathname + location.search); exitReader(); }
+  }
+  function route() {
+    const id = slugFromHash();
+    const url = location.href;
+    const changed = url !== lastRoute;
+    lastRoute = url;
+    if (dialog && !location.hash.startsWith("#/manual")) { exitReader(); return; }
+    if (dialog && !dialog.open) open(Object.fromEntries(params));
+    if (history.state?.pctIndex) { showIndex(); return; }
+    hideIndex(true);
+    if (changed) {
+      if (history.state?.pctPosition) restore(history.state.pctPosition);
+      else if (id) activate(id);
+      else restore(null);
+    }
+  }
+  function navigate(id, fromIndex) {
+    remember();
+    const hash = (dialog || location.hash.startsWith("#/manual/") ? "#/manual/" : "#") + id;
+    const state = { ...history.state };
+    delete state.pctIndex;
+    delete state.pctPosition;
+    if (fromIndex) {
+      hideIndex(true);
+      history.replaceState(state, "", hash);
+    } else if (location.hash !== hash) {
+      history.replaceState({ ...state, pctPosition: position() }, "");
+      if (dialog) state.pctDepth = (state.pctDepth || 0) + 1;
+      history.pushState(state, "", hash);
+    }
+    lastRoute = location.href;
+    resetSearch();
+    hover = keyFocus = null;
+    activate(id, !fromIndex);
   }
   if (dialog) {
     window.addEventListener("pcalc-open-manual", e => {
       if (dialog.open) return;
-      history.pushState({ pctManual: true }, "", "#/manual");
+      history.pushState({ pctDepth: 1, pctHostEntry: true }, "", "#/manual");
       open(e.detail);
+      lastRoute = location.href;
     });
     dialog.addEventListener("cancel", e => { e.preventDefault(); closeRoute(); });
     dialog.addEventListener("keydown", e => e.stopPropagation());
     if (location.hash.startsWith("#/manual")) open(Object.fromEntries(params));
   } else {
     preferences(Object.fromEntries(params));
-    render(slugFromHash());
-    // Reusing a native manual window preserves its reading position and local choices.
+    render(resume(), slugFromHash());
     if (typeof BroadcastChannel === "function") {
       const channel = new BroadcastChannel("pcalc-manual-open");
       channel.onmessage = e => {
-        const prior = lang;
+        const before = lang, pos = position();
         preferences(e.data);
-        if (lang !== prior) render(anchor);
-        else applyTheme();
+        if (before !== lang) {
+          const wasOpen = drawer().open;
+          hideIndex(false);
+          render(pos);
+          if (wasOpen) showIndex();
+        } else applyTheme();
       };
     }
   }
-  themeMedia.addEventListener("change", () => { if (active()) applyTheme(); });
-  contrastMedia.addEventListener("change", () => { if (active()) applyTheme(); });
-  window.addEventListener("hashchange", () => {
-    if (dialog && !location.hash.startsWith("#/manual")) { exitReader(); return; }
-    if (dialog && !dialog.open) open(Object.fromEntries(params));
-    activate(slugFromHash() || slugs[0]);
+  lastRoute = location.href;
+  if (active() && history.state?.pctIndex) showIndex();
+  window.addEventListener("popstate", route);
+  window.addEventListener("hashchange", route);
+  // A second native modal leaves the outer reading document inert during pagination.
+  // Restore the same index and search after the browser finishes its print preview.
+  let printedSearch = null;
+  window.addEventListener("beforeprint", () => {
+    if (!drawer()?.open) return;
+    printedSearch = el("nav input").value;
+    hideIndex(false);
   });
-  function changeLang(value, selector) {
-    if (!sources.has(value)) return;
-    localeOverride = true;
-    lang = value;
-    render(anchor);
-    live.querySelector(selector)?.focus({ preventScroll: true });
-  }
+  window.addEventListener("afterprint", () => {
+    if (printedSearch === null) return;
+    if (active() && history.state?.pctIndex) {
+      showIndex();
+      el("nav input").value = printedSearch;
+      filter();
+    }
+    printedSearch = null;
+  });
+  compact.addEventListener("change", () => { if (active()) layout(); });
+  for (const media of [themeMedia, contrastMedia]) media.addEventListener("change", () => { if (active()) applyTheme(); });
+  live.addEventListener("cancel", e => {
+    if (e.target !== drawer()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dismissIndex();
+  }, true);
   live.addEventListener("click", e => {
-    const node = e.target.closest("button, nav a");
+    const node = e.target.closest("button, a");
     if (!node) return;
-    if (node.dataset.lang) changeLang(node.dataset.lang, '[data-lang="' + node.dataset.lang + '"]');
+    if (node.matches("[data-contents]")) {
+      if (el(".reader-rail").hidden) {
+        history.replaceState({ ...history.state, pctPosition: position() }, "");
+        const state = { ...history.state, pctIndex: true };
+        if (dialog) state.pctDepth = (state.pctDepth || 0) + 1;
+        history.pushState(state, "");
+        showIndex();
+      } else el("nav input").focus();
+    }
+    if (node.matches("[data-wide]")) {
+      const pos = position();
+      fullWidth = !fullWidth;
+      layout();
+      restore(pos);
+    }
+    if (node.matches("[data-dismiss]")) dismissIndex();
     if (node.matches("[data-print]")) window.print();
     if (node.matches("[data-return]")) closeRoute();
-    if (node.matches("[data-clear]")) {
-      search = live.querySelector("input").value = "";
-      filter(); activate(slugFromHash() || anchor); live.querySelector("input").focus();
-    }
-    if (node.matches("nav a")) {
+    if (node.matches("[data-clear]")) { resetSearch(); el("nav input").focus({ preventScroll: true }); }
+    if (node.matches("nav a, a[data-chapter]")) {
       e.preventDefault();
-      const id = node.dataset.id;
-      if (dialog) history.replaceState(history.state, "", "#/manual/" + id);
-      else if (location.hash !== "#" + id) history.pushState(null, "", "#" + id);
-      activate(id, fromKeyboard);
+      navigate(node.dataset.id || node.dataset.chapter, drawer().open);
     }
   });
   live.addEventListener("change", e => {
-    if (e.target.matches(".reader-lang-select")) changeLang(e.target.value, ".reader-lang-select");
+    const pos = position();
+    if (e.target.matches(".reader-lang-select") && sources.has(e.target.value)) {
+      remember();
+      lang = e.target.value;
+      overrideLang = true;
+      render(pos);
+      el(".reader-lang-select").focus({ preventScroll: true });
+    }
     if (e.target.matches("[data-theme-select]")) {
-      choice = e.target.value; themeOverride = true; applyTheme();
+      choice = e.target.value;
+      overrideTheme = true;
+      applyTheme();
+      restore(pos);
     }
   });
-  live.addEventListener("input", e => {
-    if (e.target.type !== "search") return;
-    search = e.target.value; filter(); activate(slugFromHash() || anchor);
-  });
+  live.addEventListener("input", e => { if (e.target.type === "search") filter(); });
   live.addEventListener("pointerdown", e => {
     if (e.pointerType === "touch") hover = null;
     fromKeyboard = false;
@@ -216,7 +337,8 @@
   live.addEventListener("keydown", () => { fromKeyboard = true; });
   live.addEventListener("pointerover", e => {
     if (e.pointerType === "touch") return;
-    hover = e.target.closest("[data-id]")?.dataset.id || null; paint();
+    hover = e.target.closest("[data-id]")?.dataset.id || null;
+    paint();
   });
   live.addEventListener("pointerleave", () => { hover = null; paint(); });
   live.addEventListener("focusin", e => {

@@ -1094,7 +1094,457 @@ def judge(case, raw):
         )
 
 
-if __name__ == "__main__":
+# SHA-256 of canonical JSON [request, certified fields]. These digests pin the
+# offline adapters, including the declared order of coefficients and groups.
+STRD_PINS = {
+    "StRD-NumAcc1": "ad5583f109650d2b99c21bc8b6b3c945c1739c52f24f65d49ec6aa22b488e433",
+    "StRD-NumAcc4": "927a06ab5764d3eeb9966a43f1bb43ea835e82cd130c0f15727bde61487811ca",
+    "StRD-Pontius": "77e933e620a6ad562ea3788c4d14ae92c6cd8f205fe3256f21721a42a2ce36c6",
+    "StRD-SiRstv": "a80696077759a3ddb69530261cc684b99c03265a97c1b152d7271250ab0dfcd0",
+}
+
+
+def sprint_random(req):
+    """Index the published SplitMix64 permutation directly with Python integers.
+
+    https://prng.di.unimi.it/splitmix.c supplies the generator parameters.
+    Normal sampling uses a 100-digit Box–Muller transform of two grid values.
+    """
+    modulus = 1 << 64
+    def word(seed, index):
+        state = (seed + (index + 1)*0x9E3779B97F4A7C15) % modulus
+        for shift, multiplier in [(30, 0xBF58476D1CE4E5B9), (27, 0x94D049BB133111EB)]:
+            state = ((state ^ (state >> shift))*multiplier) % modulus
+        return state ^ (state >> 31)
+    action = req["action"]
+    if action == "ranStream":
+        return mp.mpf(word(req["streamId"], req["step"]))/modulus
+    if action == "ranBin":
+        # All trials succeed at p=1 for every valid uniform generator.
+        if req["p"] != "1":
+            raise ValueError("binomial endpoint fixture requires p=1")
+        return [req["n"]]*req["count"]
+    words = (word(req["seed"], i) for i in range(4*req["count"]))
+    if action == "ranInt":
+        width = req["max"]-req["min"]+1
+        accepted = (w for w in words if w >= modulus % width)
+        return [req["min"] + next(accepted)%width for _ in range(req["count"])]
+    grid = (mp.mpf(w)/modulus for w in words)
+    if action == "ranList":
+        return [next(grid) for _ in range(req["count"])]
+    if action == "ranNorm":
+        return [mp.mpf(req["mean"]) + mp.mpf(req["sigma"])*mp.sqrt(-2*mp.log1p(-next(grid)))
+                * mp.cos(2*mp.pi*next(grid)) for _ in range(req["count"])]
+    raise ValueError("unknown random sampler")
+
+
+def sprint_reference(name, req):
+    from scipy import stats
+    if name == "temperatureDifference":
+        return str(Decimal("274.15") - Decimal("273.15"))
+    if name in ("randomValues", "randomStream"):
+        return sprint_random(req)
+    if name == "biasedCoin":
+        # The established simulator maps a uint32 word into 10,000 equal
+        # discrete mass units by multiply-high with rejection of a short tail.
+        limit = 1 << 32
+        state = req["seed"]
+        lower_mass = int(Decimal(str(req["probabilities"][0]))*10000)
+        values = []
+        while len(values) < req["trials"]:
+            state = (1664525*state+1013904223)%limit
+            bucket, remainder = divmod(state*10000, limit)
+            if remainder >= limit % 10000:
+                values.append(int(bucket >= lower_mass))
+        return values
+    if name == "squares":
+        return [n * n for n in range(req["start"], req["start"] + req["count"])]
+    if name == "normalCdfs":
+        return [mp.erfc(-mp.mpf(str(q["x"]))/mp.sqrt(2))/2 for q in req["queries"]]
+    if name in ("normalHigh", "normalLow", "zHigh", "zLow"):
+        z = mp.sqrt(2) * mp.erfinv(mp.mpf(str(req["query"]["area"])))
+        if name.endswith("Low"):
+            z = -z
+        return z if name.startswith("z") else req["family"]["mean"] + req["family"]["sigma"] * z
+    if name in ("ciLower", "ciUpper"):
+        method = {"clopperPearson": "exact", "wilson": "wilson"}[req["intervalMethod"]]
+        ci = stats.binomtest(req["sample"]["successes"], req["sample"]["n"]).proportion_ci(req["level"], method)
+        return float(ci.low if name == "ciLower" else ci.high)
+    if name in ("welchF", "welchP"):
+        groups = [[v for g, v in zip(req["factorA"], req["values"]) if g == group]
+                  for group in sorted(set(req["factorA"]))]
+        test = stats.f_oneway(*groups, equal_var=False)
+        return float(test.statistic if name == "welchF" else test.pvalue)
+    if name == "weightedFit":
+        # Weighted normal equations, solved exactly over the rationals.
+        from fractions import Fraction
+        x, y, weights = req["x"], req["y"], req["freq"]
+        total = sum(weights)
+        sx, sy = sum(f*v for f,v in zip(weights,x)), sum(f*v for f,v in zip(weights,y))
+        sxx = sum(f*v*v for f,v in zip(weights,x))
+        sxy = sum(f*a*b for f,a,b in zip(weights,x,y))
+        slope = Fraction(total*sxy-sx*sy, total*sxx-sx*sx)
+        return [mp.mpf(v.numerator)/v.denominator for v in ((sy-slope*sx)/total, slope)]
+    if name == "gaussianArea":
+        # Closed-form antiderivative, independent of production quadrature.
+        return mp.sqrt(mp.pi)/2000 * (mp.erf(863) + mp.erf(137))
+    analytic = {
+        "sqrt2": lambda: mp.sqrt(2), "sqrt3": lambda: mp.sqrt(3),
+        "polarAngle": lambda: mp.degrees(mp.atan2(4,3)),
+        "sixthTurn": lambda: mp.asin(mp.mpf("0.5")), "threeQuarterPi": lambda: mp.arg(mp.mpc(-1,1)),
+        "sectionArea": lambda: mp.pi * (5**2 - 3**2), "modPower": lambda: pow(2,100,97),
+        "ellipseEccentricity": lambda: mp.sqrt(1-mp.mpf(3)**2/5**2),
+    }
+    return analytic[name]()
+
+
+def sprint_json(value):
+    if isinstance(value, mp.mpf):
+        if not mp.isfinite(value):
+            raise ValueError("non-finite independent reference")
+        return mp.nstr(value, 100)
+    if isinstance(value, Decimal):
+        return str(value)
+    raise TypeError(type(value))
+
+
+def sprint_strd_verify(case):
+    from hashlib import sha256
+    id_, r, checks = case["id"], case["req"], case["checks"]
+    payload = json.dumps([r, checks], sort_keys=True, separators=(",", ":")).encode()
+    if sha256(payload).hexdigest() != STRD_PINS[id_]:
+        raise ValueError("Pinned StRD adapter changed: " + id_)
+    # Independently recompute published fields from decimal observations. The
+    # NIST source values are printed to about 15 significant digits.
+    if id_.startswith("StRD-NumAcc"):
+        x = [mp.mpf(str(v)) for v in r["values"]]
+        weights = r.get("frequency", [1]*len(x))
+        n = sum(weights)
+        mean = mp.fdot(x, weights)/n
+        variance = mp.fsum(f*(v-mean)**2 for f,v in zip(weights,x))/(n-1)
+        reproduced = dict(mean=mean, sampleStd=mp.sqrt(variance))
+    elif id_ == "StRD-Pontius":
+        design = mp.matrix([[x*x,x,1] for x in r["x"]])
+        y = mp.matrix([mp.mpf(str(v)) for v in r["y"]])
+        coef, residual = mp.qr_solve(design, y)
+        total_ss = mp.fsum((v-mp.fsum(y)/len(y))**2 for v in y)
+        reproduced = dict(coefficients=list(coef), mse=residual**2/(len(y)-3), rSquared=1-residual**2/total_ss)
+    else:
+        groups = [[mp.mpf(str(v)) for g,v in zip(r["factorA"],r["values"]) if g == k]
+                  for k in sorted(set(r["factorA"]))]
+        mean = mp.fsum(mp.fsum(group) for group in groups)/len(r["values"])
+        means = [mp.fsum(group)/len(group) for group in groups]
+        ss_a = mp.fsum(len(group)*(mu-mean)**2 for group,mu in zip(groups,means))
+        ss_e = mp.fsum((v-mu)**2 for group,mu in zip(groups,means) for v in group)
+        df_a, df_e = len(groups)-1, len(r["values"])-len(groups)
+        reproduced = {"statistic": (ss_a/df_a)/(ss_e/df_e), "rows.0.ss": ss_a, "rows.1.ss": ss_e,
+                      "rows.0.df": df_a, "rows.1.df": df_e, "rows.0.ms": ss_a/df_a, "rows.1.ms": ss_e/df_e}
+    for path, expected in checks.items():
+        values = reproduced[path] if isinstance(expected, list) else [reproduced[path]]
+        published = expected if isinstance(expected, list) else [expected]
+        if any(not mp.almosteq(a, mp.mpf(str(b)), rel_eps=mp.mpf("1e-14")) for a,b in zip(values,published)):
+            raise ValueError(f"{id_} {path}: observations disagree with published statistics")
+
+
+def sprint_references(manifest):
+    if len({c["id"] for c in manifest}) != len(manifest) or not manifest:
+        raise ValueError("empty or duplicate sprint registration")
+    expected = []
+    for c in manifest:
+        if not c["checks"]:
+            raise ValueError("missing expectations " + c["id"])
+        checks = {path: sprint_reference(target[1:], c["req"])
+                  if isinstance(target, str) and target.startswith("@") else target
+                  for path, target in c["checks"].items()}
+        resolved = {**c, "checks": checks}
+        if c["id"].startswith("StRD-"):
+            sprint_strd_verify(c)
+            resolved["fixtureSha256"] = STRD_PINS[c["id"]]
+        expected.append(resolved)
+    return expected
+
+
+def sprint_curve(curve):
+    points = [p for segment in curve["segments"] for p in segment]
+    if len(points) < 8 or curve.get("error") or len({tuple(p) for p in points}) < 8:
+        raise ValueError("missing sampled curve or insufficient distinct points")
+    return points
+
+
+def sprint_grid(req, result):
+    mesh, = result["meshes"]
+    nx = req.get("uResolution", req["resolution"])
+    ny = req.get("vResolution", req["resolution"])
+    if mesh["rows"] != ny+1 or mesh["cols"] != nx+1 or len(mesh["points"]) != (nx+1)*(ny+1):
+        return False
+    expected = []
+    for j in range(ny+1):
+        for i in range(nx+1):
+            x = req["xRange"][0]+(req["xRange"][1]-req["xRange"][0])*i/nx
+            y = req["yRange"][0]+(req["yRange"][1]-req["yRange"][0])*j/ny
+            z = x+y
+            if req["zRange"][0] <= z <= req["zRange"][1]:
+                expected.append([x,y,z])
+    # Clipped vertices have no coordinate. Compare complete point sets to
+    # avoid coupling our reference to row-major versus column-major traversal.
+    actual = sorted(p for p in mesh["points"] if p is not None)
+    return len(actual) == len(expected) and all(math.dist(a,b) < 1e-12 for a,b in zip(actual,sorted(expected)))
+
+
+def sprint_sim_columns(req, r):
+    from itertools import accumulate
+    columns, trials = r["columns"], r["trials"]
+    if len(trials) != req["trials"] or any(len(row) != req.get("draws",1) for row in trials):
+        return False
+    flat = [row[0] for row in trials]
+    if req["kind"] == "dice":
+        return (all(1 <= x <= 6 for row in trials for x in row)
+                and all(columns["draw" + str(i+1)] == [row[i] for row in trials] for i in range(3))
+                and columns["sum"] == [sum(row) for row in trials])
+    if req["kind"] == "coin":
+        return all(face in (0,1) for face in flat) and columns["outcome"] == flat and columns["cumulativeHeads"] == list(accumulate(flat))
+    if sorted(flat) != list(range(1,53)) or columns["card"] != flat:
+        return False
+    # Card numbering starts at 1 (ace of the first suit). Accept zero- or
+    # one-based display indices only when every row uses the same convention.
+    ranks, suits = columns["rank"], columns["suit"]
+    return (len(ranks) == len(suits) == len(flat)
+            and any(ranks == [(c-1)%13+offset for c in flat] for offset in (0,1))
+            and any(suits == [(c-1)//13+offset for c in flat] for offset in (0,1)))
+
+
+def sprint_metadata(result, key, group, nested_key=None, *, optional=False):
+    """Read the shared diagnostics/provenance record or its flattened form."""
+    nested = result.get(group, {})
+    if nested is None:
+        nested = {}
+    if not isinstance(nested, dict):
+        raise ValueError(f"invalid {group} metadata")
+    field = nested_key or key
+    if key in result:
+        value = result[key]
+        if field in nested and (type(value) is not type(nested[field]) or value != nested[field]):
+            raise ValueError(f"conflicting flat and nested {key}")
+        return value
+    if optional:
+        return nested.get(field)
+    return nested[field]
+
+
+def sprint_project(case, path, steps):
+    req = case["req"]
+    out = json.loads(steps[0]["raw"])
+    if path in ("$error", "$semanticError"):
+        if out.get("ok") != "false":
+            raise ValueError("expected a structured rejection")
+        error = out["error"]
+        if path == "$error":
+            return error["code"]
+        return error["code"] in ("unbound_variable","unknown_variable","unknown_symbol","unbound_symbol",
+                                 "invalid_expression","domain_error","invalid_input")
+    if out.get("ok") != "true":
+        raise ValueError(str(out.get("error")))
+    r = out["result"]
+    if path in ("catalogEdition", "constantsEdition"):
+        edition = {"catalogEdition": "unitsCatalogEdition", "constantsEdition": "constantsCatalogEdition"}[path]
+        return sprint_metadata(r, path, "provenance", edition)
+    # Missing estimates can be null or omitted. A numerical result explicitly
+    # required by an operation (e.g. solver residual) still goes through the
+    # ordinary required-field lookup and numerical comparison below.
+    if case["checks"][path] is None and path in ("conditionEstimate", "residual", "errorEstimate", "rigorousBound"):
+        return sprint_metadata(r, path, "diagnostics", optional=True)
+    if path == "$lookupStatus":
+        # Catalog lookup has no iterative solution or empirical error estimate.
+        # The descriptor as a whole is optional. Never invent a status field.
+        for key in ("convergence", "missingDiagnosticStatus"):
+            status = sprint_metadata(r, key, "diagnostics", optional=True)
+            if status is not None and status not in ("unknown", "not_applicable"):
+                return False
+        return True
+    if path == "$verticesOrdered":
+        return sorted(r["features"]["vertices"], key=lambda p: tuple(round(v, 12) for v in p))
+    if path == "$eigenPairs":
+        return sorted([[mp.mpf(z["re"]),mp.mpf(z["im"])] for z in r["eigenvalues"]])
+    if path == "$complexMatrix":
+        matrix = r["valueComplex"] if "valueComplex" in r else r["value"]
+        return [[[z["re"],z["im"]] if isinstance(z,dict) else z for z in row] for row in matrix]
+    if path == "$numericDisplay":
+        display = r["linearText"].lower()
+        return ["e" in display, str(Decimal(display))]
+    if path == "$sheetValues":
+        return {c["address"]: c["value"] for c in r["cells"]}
+    if path == "$recurrenceValues":
+        return [row["values"]["a"] for row in r["rows"]]
+    if path == "$mixedResiduals":
+        curves = {curve["id"]: curve for curve in r["curves"]}
+        if set(curves) != {"f1","f2","f3"}:
+            raise ValueError("wrong mixed plot slots")
+        residuals = []
+        for slot, mode in zip(("f1","f2","f3"), ("rect","polar","parametric")):
+            curve = curves[slot]
+            if curve["plotType"] != mode:
+                raise ValueError("wrong per-slot plot type")
+            pts = sprint_curve(curve)
+            if mode == "rect":
+                residuals.append(max(abs(x-y) for x,y in pts))
+            else:
+                a = 1 if mode == "polar" else 2
+                if {((x>0),(y>0)) for x,y in pts if abs(x)>1e-5 and abs(y)>1e-5} != {(False,False),(True,False),(False,True),(True,True)}:
+                    raise ValueError("missing quadrants of the periodic curve")
+                residuals.append(max(abs((x/a)**2+y*y-1) for x,y in pts))
+        return residuals
+    if path == "$dynaResidual":
+        pts = sprint_curve(r["sample"]["curves"][0])
+        if req.get("plotType") == "polar":
+            return max(abs(math.hypot(x,y)-3) for x,y in pts)
+        return max(abs(y-(6*x+1)) for x,y in pts)
+    if path == "$searchDiagnostics":
+        return (isinstance(r["truncated"],bool) and r["searchIntervals"] > 0
+                and r["tolerance"] > 0 and bool(r["method"]))
+    if path == "$meshGrid":
+        return sprint_grid(req, r)
+    if path == "$batchValues":
+        return [p["value"] for p in r["probabilities"]]
+    if path == "$inferenceMetadata":
+        return bool(r["methodMetadata"]) and isinstance(r["assumptions"],list) and bool(r["assumptions"])
+    if path == "$quadDiagnostics":
+        estimate = sprint_metadata(r, "errorEstimate", "diagnostics", optional=True)
+        if estimate is not None:
+            # Decimal strings and binary64 JSON numbers are both admissible.
+            numeric = mp.mpf(str(estimate))
+            if not mp.isfinite(numeric) or numeric < 0:
+                return False
+        return type(r["evaluations"]) is int and r["evaluations"] > 0 and bool(r["method"])
+    if path == "$trialColumns":
+        return sprint_sim_columns(req, r)
+    if path == "$poolChain":
+        if len(steps) != 3:
+            return False
+        first, second, combined = [json.loads(step["raw"])["result"] for step in steps]
+        pool = list(req["weights"])
+        for row in first["trials"]:
+            pool[row[0]-1] -= 1
+        draws = [x for row in combined["trials"] for x in row]
+        return (first["remainingPool"] == pool and len(first["trials"]) == req["trials"]
+                and len(second["trials"]) == case["continueTrials"] and first["trials"]+second["trials"] == combined["trials"]
+                and [draws.count(i+1) for i in range(len(pool))] == req["weights"]
+                and second["remainingPool"] == combined["remainingPool"] == [0]*len(pool)
+                and second["nextSeed"] == combined["nextSeed"])
+    if path == "$platformProfiles":
+        states = {"available", "unavailable", "preview", "requires_permission"}
+        profiles = r["platformProfiles"]
+        capabilities = ("miniWindows","windowChrome","osCalcKey","workerCancellation","scientificMath","geometry","graph3d","offlineManual")
+        return (all(profiles[p][k] in states for p in ("native_desktop","browser_pwa","single_file","native_mobile") for k in capabilities)
+                and profiles["native_desktop"]["miniWindows"] == "available"
+                and profiles["native_desktop"]["osCalcKey"] in ("available","requires_permission")
+                and all(profiles[p][k] == "unavailable" for p in ("browser_pwa","single_file","native_mobile") for k in ("miniWindows","osCalcKey")))
+    for key in path.split("."):
+        r = r[int(key)] if isinstance(r,list) else r[key]
+    return r
+
+
+def sprint_judge(case, steps):
+    # Each failed field survives independently in the report, including missing
+    # or malformed diagnostics. Raw envelopes accompany the report in Node.
+    checks = {}
+    for path, expected in case["checks"].items():
+        try:
+            actual = sprint_project(case,path,steps)
+            literal = case["id"] == "SA-EX-04" and path in ("value", "unit", "definitionExact", "standardUncertainty", "constantsEdition")
+            passed, absolute, relative = measure(actual, expected, case, literal=literal)
+            checks[path] = {"pass": bool(passed), "absolute": None if absolute is None else mp.nstr(absolute,12),
+                            "relative": None if relative is None else mp.nstr(relative,12)}
+            if "minLre" in case:
+                lre = -mp.log10(relative) if relative else mp.inf
+                checks[path].update(lre=str(lre) if not mp.isfinite(lre) else mp.nstr(lre,12),
+                                    **{"pass": bool(passed and lre >= case["minLre"])})
+        except (KeyError, ValueError, ArithmeticError, IndexError, TypeError) as exc:
+            checks[path] = {"pass": False, "error": str(exc)}
+    if case.get("repeat"):
+        checks["$seedReplay"] = {"pass": len(steps) == 2 and steps[0] == steps[1]}
+    return {"passed": all(row["pass"] for row in checks.values()), "checks": checks}
+
+
+def sprint_main(command):
+    import hashlib
+    import subprocess
+    from pathlib import Path
+    import scipy
+    import numpy
+    mp.mp.dps = 100
+    versions = dict(python=sys.version.split()[0], mpmath=mp.__version__, scipy=scipy.__version__, numpy=numpy.__version__)
+    def digest(rows):
+        canonical = json.dumps(rows, default=sprint_json, sort_keys=True, separators=(",",":"), allow_nan=False)
+        return hashlib.sha256(canonical.encode()).hexdigest()
+    if command == "v3-sprint-selfcheck":
+        module = Path(__file__).with_name("math-stress-v3-sprint.mjs")
+        manifest = json.loads(subprocess.check_output(["node", str(module), "--manifest"], encoding="utf-8"))
+        first = sprint_references(manifest)
+        reference_hash = digest(first)
+        if reference_hash != digest(sprint_references(manifest)):
+            raise ValueError("independent expectations changed on repeat")
+        # Guard rejection/precision paths against false success, including a
+        # representable decimal that would underflow in a binary64 comparator.
+        tiny = next(c for c in first if c["id"] == "v3-matrix-scaled-inverse")
+        broken = [{"raw": json.dumps(dict(ok="true", result=dict(value=[[0,0],[0,0]])))}]
+        if sprint_judge(tiny, broken)["passed"]:
+            raise ValueError("scoring treated a nonzero inverse as zero")
+        for code in ("unknown_op", "invalid_request"):
+            failure = [{"raw": json.dumps(dict(ok="false", error=dict(code=code, message="schema mismatch")))}]
+            if any(sprint_judge(c,failure)["passed"] for c in first if not c.get("deferred")):
+                raise ValueError("schema or dispatch failure passed a semantic check")
+        constant = next(c for c in first if c["id"] == "SA-EX-04")
+        def check_wire(case, result, want):
+            observed = sprint_judge(case, [{"raw": json.dumps(dict(ok="true", result=result))}])
+            if observed["passed"] != want:
+                raise ValueError(f"{case['id']} comparator contract failed: {observed['checks']}")
+        identity = {key:value for key,value in constant["checks"].items() if value is not None and not key.startswith("$")}
+        check_wire(constant, identity, True)
+        for status in ("not_applicable", "unknown"):
+            nested = {**identity, "provenance": {"constantsCatalogEdition": identity["constantsEdition"]},
+                      "diagnostics": {"rigorousBound": None, "errorEstimate": None, "convergence": status}}
+            nested.pop("constantsEdition")
+            check_wire(constant, nested, True)
+            check_wire(constant, {**identity, "rigorousBound": None, "missingDiagnosticStatus": status}, True)
+        for field in ("conditionEstimate", "residual", "errorEstimate", "rigorousBound"):
+            for fake in (0, False, "0"):
+                check_wire(constant, {**identity, field: fake}, False)
+                check_wire(constant, {**identity, "diagnostics": {field: fake}}, False)
+                check_wire(constant, {**identity, field: None, "diagnostics": {field: fake}}, False)
+        check_wire(constant, {**identity, "standardUncertainty": 0}, False)
+        check_wire(constant, {**identity, "diagnostics": {"convergence": "converged"}}, False)
+        solver = next(c for c in first if c["id"] == "v3-solver-trajectory")
+        solver_wire = dict(solver["checks"])
+        solver_wire.pop("rigorousBound")
+        check_wire(solver, solver_wire, True)
+        solver_wire.pop("residual")
+        check_wire(solver, solver_wire, False)
+        answer = dict(references=len(first), executable=sum(not c.get("deferred",False) for c in first),
+                      assuranceVectors=sum(c["id"].startswith("SA-EX") for c in first), strd=len(STRD_PINS),
+                      sha256=reference_hash, tools=versions)
+    elif command == "v3-sprint-references":
+        refs = sprint_references(json.load(sys.stdin))
+        answer = dict(cases=refs, tools=versions, sha256=digest(refs))
+    elif command == "v3-sprint-judge":
+        data = json.load(sys.stdin)
+        indexed = {c["id"]: c for c in sprint_references(data["manifest"]) if not c.get("deferred")}
+        if list(indexed) != [v["id"] for v in data["observations"]]:
+            raise ValueError("missing, duplicate or unexpected observations")
+        answer = []
+        for obs in data["observations"]:
+            case = indexed[obs["id"]]
+            native = sprint_judge(case,obs["native"])
+            wasm = sprint_judge(case,obs["wasm"])
+            answer.append(dict(id=obs["id"], native=native, wasm=wasm, parity=obs["parity"],
+                               **{"pass": native["passed"] and wasm["passed"] and obs["parity"]}))
+    else:
+        raise ValueError("unknown sprint command")
+    print(json.dumps(answer, default=sprint_json, allow_nan=False))
+
+
+if __name__ == "__main__" and sys.argv[1].startswith("v3-sprint-"):
+    sprint_main(sys.argv[1])
+elif __name__ == "__main__":
     from pathlib import Path
     from runpy import run_path
     from stat_lists_oracle import add_lists

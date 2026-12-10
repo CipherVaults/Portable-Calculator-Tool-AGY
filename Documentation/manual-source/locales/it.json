@@ -14,12 +14,15 @@
     "key": "Tasto",
     "action": "Funzione",
     "applications": "Applicazioni e operazioni",
-    "back": "Torna alla calcolatrice"
+    "back": "Torna alla calcolatrice",
+    "readWide": "Lettura a tutta larghezza",
+    "waveGuide": "Anteprima della prima fase · disponibilità secondo la versione installata",
+    "desktopOnly": "solo nell’app per computer"
   },
   "quick-start": {
     "title": "Per iniziare",
     "body": "Apri un’area di lavoro dalla barra superiore. Nelle modalità standard, scientifica e programmatore puoi digitare subito numeri e operatori. Prova {quick}, quindi premi {enter} per ottenere {five}. Usa la barra del titolo per spostare, ridurre, ingrandire o chiudere la finestra.",
-    "tip": "Dal menu dei profili puoi mostrare tutte e sei le aree, una selezione per l’uso quotidiano, lo studio o l’ingegneria, oppure una tua combinazione. Nascondere un’area conserva il lavoro salvato. Cambia area con {workspaces}, cerca un comando con {palette} o apri una Mini indipendente con {mini}."
+    "tip": "Scegli un profilo per mostrare le aree di lavoro che ti servono. Le aree nascoste conservano i dati. Cambia area con {workspaces} e cerca un comando con {palette}."
   },
   "standard": {
     "title": "Calcolatrice standard e memoria condivisa",
@@ -39,7 +42,7 @@
     "keys": "Seleziona una app sul display con le frecce e {ok}, oppure toccala direttamente. {exe} esegue il calcolo, {back} torna indietro di un livello e {home} apre il menu iniziale. Il bilanciere cambia pagina. Sul desktop il pannello di supporto segue lo strumento.",
     "editing": "Usa {shift} o {alpha} per le funzioni secondarie stampate. Nella frazione a due livelli inserisci il numeratore, scendi al denominatore e spostati a destra per uscire. {format} cambia la rappresentazione del risultato. Apri {catalog} per le funzioni e {tools} per le operazioni dell’app. Controlla l’unità angolare nelle impostazioni dello strumento.",
     "apps": "Prova i dati seguenti nelle rispettive app. Nel foglio elettronico modifica una cella sorgente e conferma per aggiornare quelle dipendenti. In statistica distingui la densità dalla probabilità cumulata.",
-    "errors": "Nell’app di calcolo, {negativeRoot} restituisce la radice complessa principale. Una matrice singolare non è invertibile. Scorri il menu con le frecce, conferma con {enter} e torna all’editor con Esc.",
+    "errors": "In modalità complessa, {negativeRoot} dà la radice quadrata principale. In modalità reale lo stesso ingresso produce un errore di dominio. Una matrice singolare non è invertibile. Scorri il menu con le frecce, conferma con {enter} e torna all’editor con Esc.",
     "deck": "Tasti dello strumento, dall’alto in basso",
     "row1": "Riattiva la calcolatrice o apri il menu delle applicazioni. Le frecce esterne cambiano scheda. Scorri un elenco con la freccia su o con il tasto per cambiare pagina.",
     "row2": "Apri le impostazioni, torna indietro, spostati a sinistra o a destra, conferma o scendi di una pagina. Sulla tastiera puoi usare Esc, le frecce e Pag Giù.",
@@ -50,12 +53,14 @@
     "row7": "Inserisci cifre, moltiplica o dividi. Sulla tastiera usa * o /.",
     "row8": "Inserisci cifre, somma o sottrai. Sulla tastiera usa + o −.",
     "row9": "Inserisci zero, un punto decimale o un esponente di dieci. Scegli il formato del risultato o calcola con Invio.",
-    "trace": "Puoi tracciare fino a sei funzioni insieme. Aggiungi {secondCurve}, apri {tools} e attiva il tracciamento. Leggi le coordinate con le frecce sinistra e destra. In {solve} scegli l’intersezione delle prime due curve, poi passa da una soluzione all’altra."
+    "trace": "La calcolatrice scientifica condivide 20 spazi per le funzioni con il grafico dinamico. Aggiungi {secondCurve}, apri {tools} e attiva il tracciamento. Leggi le coordinate con le frecce sinistra e destra. In {solve} scegli l’intersezione delle prime due curve, poi passa da una soluzione all’altra.",
+    "wave": "Nel risolutore inserisci {motion}, scegli V come incognita e assegna {motionData}. Verifica entrambi i membri con {velocity}. Imposta l’unità angolare prima di risolvere equazioni trigonometriche. Con improperIntegral, suddividi l’intervallo nei punti critici noti. Su [0,1], l’integrale di 1/√x vale 2 e quello di 1/x diverge."
   },
   "programmer": {
     "title": "Programmatore e matrice di bit",
     "body": "Scegli prima la lunghezza della parola. Le quattro letture mostrano gli stessi bit in esadecimale, decimale, ottale e binario. In modalità byte inserisci {hex} in esadecimale. Gli otto bit valgono uno. Senza segno il valore è {u255}, in complemento a due con segno è {negOne}.",
-    "tip": "Inverti il bit 7 per azzerare il segno. Il valore esadecimale diventa {sevenF}. Sono disponibili anche parole da 16, 32 e 64 bit. Nello scorrimento a destra quello logico inserisce zeri, quello aritmetico estende il segno. La rotazione con riporto include il bit di riporto."
+    "tip": "Inverti il bit 7 per azzerare il segno. Il valore esadecimale diventa {sevenF}. Sono disponibili anche parole da 16, 32 e 64 bit. Nello scorrimento a destra quello logico inserisce zeri, quello aritmetico estende il segno. La rotazione con riporto include il bit di riporto.",
+    "wave": "XNOR imposta un bit a 1 quando i due bit in ingresso coincidono. A otto bit, XNOR tra 0F e 33 dà C3 in esadecimale."
   },
   "units": {
     "title": "Conversione delle unità",
@@ -75,7 +80,7 @@
   },
   "minis-dock": {
     "title": "Finestre Mini e pannello laterale",
-    "body": "Apri una Mini di base o scientifica dal menu della finestra o con {mini}. Nelle impostazioni desktop puoi associare il tasto Calcolatrice all’apertura di una nuova Mini a ogni pressione. Possono essercene fino a 50. Usa la puntina per tenerne una in primo piano.",
+    "body": "Nell’app per computer, {mini} apre una Mini di base o scientifica. Su Windows puoi assegnare al tasto Calcolatrice l’apertura di una nuova Mini e usare la puntina per tenerla in primo piano. Sul web e sul telefono usa l’area principale. Le finestre Mini indipendenti e il tasto Calcolatrice del sistema sono funzioni dell’app per computer. Si possono aprire fino a 50 Mini alla volta.",
     "tip": "Sul desktop la Mini di base si apre a {basic}, oppure a {wide} con la cronologia, e ricorda dimensioni e stato del pannello. La scientifica parte da {sciSize} se lo spazio lo consente, inclusa la barra da 36 pixel. All’apertura l’altezza è limitata all’82% dello schermo. Trascina un angolo per mantenere le proporzioni. {dock} apre cronologia e memoria nella finestra principale.",
     "history": "Cerca nella cronologia per strumento. Apri una voce per vedere i passaggi o aggiungere una nota. Fissa un risultato per conservarlo quando scadono le voci precedenti non protette."
   },
@@ -87,17 +92,27 @@
   "shortcuts-privacy": {
     "title": "Scorciatoie, riservatezza e limiti",
     "body": "L’applicazione di CipherVaults salva il lavoro localmente senza telemetria. Il periodo di conservazione riguarda le voci non protette. Quelle fissate, contrassegnate o annotate vengono conservate. Esporta in JSON per un backup o in CSV per consultare la cronologia. Un documento di una versione successiva non supportata rimane di sola lettura.",
-    "tip": "L’aritmetica decimale usa fino a 34 cifre significative. Grafici e solutori numerici usano approssimazioni. Le date civili vanno da {dateLo} a {dateHi}. I calendari delle festività regionali coprono {years}. Le stime del calendario islamico tabulare sono regolabili fino a due giorni in entrambe le direzioni."
+    "tip": "L’aritmetica decimale usa fino a 34 cifre significative. Grafici e solutori numerici usano approssimazioni. Le date civili vanno da {dateLo} a {dateHi}. I calendari delle festività regionali coprono {years}. Le stime del calendario islamico tabulare sono regolabili fino a due giorni in entrambe le direzioni.",
+    "extensions": "Convenzioni di riferimento ed estensioni PCT",
+    "scopeLabel": "Ambito",
+    "conventionLabel": "Convenzione",
+    "referenceMode": "Sistema di riferimento 2.20",
+    "referenceRule": "Zero può avere un esponente positivo. Il fattoriale accetta interi non negativi. I dadi di riferimento hanno 4, 6, 8, 12 o 20 facce.",
+    "pctMode": "Estensioni scientifiche PCT",
+    "pctRule": "PCT calcola 0^0 = 1, estende il fattoriale tramite Γ(x+1) dove il valore è finito, accetta gradi di libertà frazionari positivi per χ² e F e offre dadi con qualsiasi numero intero di facce da 4 a 20.",
+    "wave": "FIX imposta i decimali, SCI le cifre significative e NORM1/2 la soglia per la notazione esponenziale dei valori piccoli. Il calcolo esatto conserva le forme simboliche supportate. decimal34 arrotonda a 34 cifre significative. Grafici e inferenza usano binary64. Una stima dell’errore assente resta sconosciuta. Il risultato numerico da solo non convalida un modello fisico."
   },
   "worksheet-lists": {
     "title": "Calcolo, cronologia ed elenchi",
     "body": "In Calcolo, i tasti 1–9 e A–L selezionano una voce anche con i numeri nascosti. Le schede unidirezionali si fermano all’ultima, quelle cicliche tornano alla prima. SHIFT+INS racchiude un termine. Modificando una voce della cronologia si ricalcolano le successive che usano Ans.",
-    "tip": "Di norma FORMAT alterna valore esatto e decimale e SHIFT+FORMAT apre il menu dei formati. Puoi invertire le funzioni nelle impostazioni. SHIFT+EXE approssima. Scegli ×10^(□), E o ᴇ per il tasto esponente. Usa gli elenchi 1–26 con Seq o RanSamp#. Ripeti il seme per riprodurre il campione. La ricerca numerica di SolveN può perdere radici molto vicine. Apri VARIABLE per inserire statistiche, l’ultima tabella o una soluzione di equazione. Righe e colonne delle matrici si numerano da 1."
+    "tip": "Di norma FORMAT alterna valore esatto e decimale e SHIFT+FORMAT apre il menu dei formati. Puoi invertire le funzioni nelle impostazioni. SHIFT+EXE approssima. Scegli ×10^(□), E o ᴇ per il tasto esponente. Usa gli elenchi 1–26 con Seq o RanSamp#. Ripeti il seme per riprodurre il campione. La ricerca numerica di SolveN può perdere radici molto vicine. Apri VARIABLE per inserire statistiche, l’ultima tabella o una soluzione di equazione. Righe e colonne delle matrici si numerano da 1.",
+    "wave": "Salva matrici e vettori in Mat A–Z e Vct A–Z. Per le matrici complesse inserisci separatamente la parte reale e quella immaginaria. Confronta Int(−1.7), Intg(−1.7) e Frac(−1.7). Usa RndFix per le cifre decimali, MOD per il resto e MOD_Exp per le potenze modulari. Pol e Rec usano l’unità angolare scelta. Riutilizza il seme di RanInt#, RanNorm#, RanBin# o RanList# per riprodurre il campione."
   },
   "database": {
     "title": "Tavola periodica e costanti",
     "body": "Apri la banca dati da HOME. Seleziona un elemento per leggere peso atomico, configurazione elettronica e serie chimica. Cerca per simbolo, nome o numero atomico. La ricerca per peso parte dal minimo inserito. Ingrandisci con +.",
-    "tip": "Ogni costante indica valore, unità e incertezza. La stella salva la scheda nel cassetto personale. Puoi salvare un valore tuo o ripristinare quello pubblicato. Scegli A–Z o digita un indirizzo di cella prima del trasferimento. Inserisci invia il valore a Calcolo."
+    "tip": "Ogni costante indica valore, unità e incertezza. La stella salva la scheda nel cassetto personale. Puoi salvare un valore tuo o ripristinare quello pubblicato. Scegli A–Z o digita un indirizzo di cella prima del trasferimento. Inserisci invia il valore a Calcolo.",
+    "wave": "Trasferisci tutti i 118 elementi nel foglio in un solo passaggio. Ogni riga contiene numero atomico, simbolo, configurazione elettronica e peso atomico. Controlla la destinazione prima del trasferimento."
   },
   "financial": {
     "title": "Calcoli finanziari",
@@ -107,12 +122,14 @@
   "graph-sketch": {
     "title": "Regioni, disegni e tabelle collegate",
     "body": "In Grafico e tabella inserisci ciascun confine come funzione. Scegli unione o intersezione delle aree. Una linea tratteggiata esclude il confine, una continua lo include. Usa x=f(y) per grafici orizzontali. Aggiungi la lista dei parametri o il dominio chiuso dopo l’espressione.",
-    "tip": "Scegli Modifica in TOOLS e varia il coefficiente con le frecce laterali. Seleziona uno strumento e indica un punto sul grafico. Segmento e cerchio richiedono due punti. Trascina per disegnare a mano libera. Apri la tabella collegata per individuare un valore sulla curva. Il bilanciere nasconde o mostra le schede."
+    "tip": "Scegli Modifica in TOOLS e varia il coefficiente con le frecce laterali. Seleziona uno strumento e indica un punto sul grafico. Segmento e cerchio richiedono due punti. Trascina per disegnare a mano libera. Apri la tabella collegata per individuare un valore sulla curva. Il bilanciere nasconde o mostra le schede.",
+    "wave": "Traccia curve cartesiane, polari e parametriche nella stessa finestra. Nel grafico dinamico varia B tenendo fisso A. Nelle coniche scegli un modello polare o parametrico e verifica nell’equazione le coordinate di un punto della curva."
   },
   "trials-sheets": {
     "title": "Simulazioni, ricorrenze e fogli",
     "body": "Simula monete, dadi, ruote, biglie, carte o interi. Imposta seme, prove e pesi disponibili. Avvia il calcolo, leggi le barre delle frequenze e scegli la lista per l’esportazione. Anche le distribuzioni geometrica e ipergeometrica accettano liste di input.",
-    "tip": "Per il diagramma a ragnatela usa una ricorrenza di primo ordine con passo 1. Il diagramma di fase abbina termini consecutivi. Importare CSV sostituisce il foglio corrente. Esportalo prima se serve una copia. Indica un intervallo come A1:B3 per il grafico. CellIf seleziona un ramo, CellProd moltiplica un intervallo e Grab legge una cella."
+    "tip": "Per il diagramma a ragnatela usa una ricorrenza di primo ordine con passo 1. Il diagramma di fase abbina termini consecutivi. Importare CSV sostituisce il foglio corrente. Esportalo prima se serve una copia. Indica un intervallo come A1:B3 per il grafico. CellIf seleziona un ramo, CellProd moltiplica un intervallo e Grab legge una cella.",
+    "wave": "Continua la simulazione con il seme successivo e, nelle estrazioni senza reinserimento, con gli elementi rimasti. Esporta le colonne delle estrazioni in liste distinte. Una ricorrenza esplicita ammette fino a 999 righe. In una cartella di lavoro con nome, seleziona un intervallo, compilalo con una successione e ordina righe intere per una colonna per conservare le coppie."
   },
   "graph-3d": {
     "title": "Grafico 3D",
@@ -121,7 +138,8 @@
     "functions": "Per una superficie esplicita inserisci il membro destro di {surface3d}. Per una curva parametrica esprimi X, Y e Z in funzione di s e specifica l’intervallo. Per una superficie aggiungi t e un secondo intervallo. Per una superficie di rotazione inserisci {profileX} attorno a X o {profileY} attorno a Y e l’intervallo sull’asse.",
     "view": "Trascina o usa le frecce per ruotare. Regola lo zoom, scegli la vista isometrica, frontale, dall’alto o laterale oppure ripristina la vista. Attiva la rotazione automatica da {tools}. Mostra o nascondi assi, riquadro e griglia e regola la trasparenza. La traccia indica le coordinate. Cambia scheda con i tasti dedicati e torna indietro con {back}.",
     "slice": "Scegli il taglio X, Y o Z per fissare la coordinata. Sposta il cursore o inserisci un valore. Leggi il contorno nelle due coordinate rimanenti. La sezione di una sfera può essere un cerchio, un punto di tangenza o l’insieme vuoto. Le curve sono disegnate mediante spezzate. Aumenta le suddivisioni per vedere dettagli più fini delle funzioni campionate. Per una funzione immessa, una griglia finita può non rilevare piccole componenti o tangenze. Se la ricerca non trova contorni alla risoluzione attuale, controlla l’equazione e l’intervallo dei parametri. Regola l’estensione della vista o aumenta le suddivisioni della griglia, quindi ripeti la sezione.",
-    "relations": "Seleziona due rette, due piani o una retta e un piano. Leggi il punto o la retta di intersezione, l’angolo in gradi e la distanza minima. L’intersezione ad angolo retto è ortogonale. Due rette non parallele che non si incontrano sono sghembe. Oggetti paralleli distinti hanno distanza positiva. Gli oggetti coincidenti occupano la stessa retta o lo stesso piano. Ogni punto di una retta contenuta in un piano ha distanza zero dal piano. Le coordinate esatte sono frazioni calcolate dai valori binari a 64 bit memorizzati. L’angolo e la distanza sono arrotondati per la visualizzazione."
+    "relations": "Seleziona due rette, due piani o una retta e un piano. Leggi il punto o la retta di intersezione, l’angolo in gradi e la distanza minima. L’intersezione ad angolo retto è ortogonale. Due rette non parallele che non si incontrano sono sghembe. Oggetti paralleli distinti hanno distanza positiva. Gli oggetti coincidenti occupano la stessa retta o lo stesso piano. Ogni punto di una retta contenuta in un piano ha distanza zero dal piano. Le coordinate esatte sono frazioni calcolate dai valori binari a 64 bit memorizzati. L’angolo e la distanza sono arrotondati per la visualizzazione.",
+    "wave": "Imposta separatamente gli intervalli di X, Y e Z. Confronta la superficie con 2 e 50 suddivisioni. Ruotando y=f(x) intorno a Y, ogni punto descrive un cerchio di raggio |x|. Esamina una sezione tra le linee della griglia."
   },
   "statistics-lab": {
     "title": "Statistica e laboratorio dati",
@@ -129,13 +147,15 @@
     "models": "Riempi una lista con {seqLab} oppure calcola da una lista esistente con {doubleList}. In Regressione scegli le liste X e Y, il modello e il punto di previsione. Salva l’equazione in una funzione vuota o i residui (osservato meno previsto) in una lista vuota.",
     "charts": "Scegli il grafico e le liste. Imposta inizio e ampiezza delle classi, sovrapponi la densità normale oppure mostra i valori anomali oltre le soglie di 1,5 intervalli interquartili. Per dati appaiati puoi usare tre grafici insieme. La traccia segue i punti e lo zoom cambia la scala.",
     "inference": "Scegli liste o statistiche di sintesi quando disponibili. Le procedure Z per le medie richiedono deviazioni standard della popolazione note. Per due campioni usa la varianza combinata nel test t se è ragionevole assumere varianze uguali. Scegli l’ipotesi alternativa o il livello di confidenza. Leggi il valore p con la coda ombreggiata. Il grafico di interazione dell’ANOVA a due fattori unisce le medie delle celle sui livelli del primo fattore.",
-    "csv": "Per sostituire solo alcune colonne scegli Lista come destinazione e seleziona la prima lista. In esportazione puoi separare i campi con virgole o punti e virgola. Con il punto e virgola è disponibile la virgola decimale."
+    "csv": "Per sostituire solo alcune colonne scegli Lista come destinazione e seleziona la prima lista. In esportazione puoi separare i campi con virgole o punti e virgola. Con il punto e virgola è disponibile la virgola decimale.",
+    "wave": "invNormCenter restituisce due limiti con uguale probabilità nelle code. Una frequenza nulla esclude l’osservazione dall’adattamento ponderato. Per una proporzione binomiale scegli Wilson o Clopper–Pearson e annota il metodo. Per gruppi indipendenti con varianze diverse usa l’ANOVA a una via di Welch."
   },
   "geometry": {
     "title": "Geometria dinamica",
     "draw": "Apri Geometria da {home}. Disegna i punti liberi e selezionali in ordine per creare un segmento, un cerchio o un poligono. Per il cerchio scegli il centro, poi un punto della circonferenza. I due schermi mostrano lo stesso disegno. Salva la figura con un nome per riaprirla.",
     "construct": "Costruisci un punto medio, un’intersezione o una tangente dagli oggetti esistenti. Per una trasformazione scegli l’oggetto e poi l’asse, il centro o il vettore di traslazione. La rotazione è espressa in gradi. Un’omotetia di rapporto 2 quadruplica l’area.",
     "measure": "Misura angoli, lunghezze e aree. Per mantenere un angolo retto durante il trascinamento, seleziona il vertice per secondo e blocca l’angolo a 90°. Usa @1 e @2 per le prime due misure. L’area di intersezione di due cerchi è la superficie comune.",
-    "animate": "Posiziona un punto su un percorso e sceglilo come punto mobile. Scegli il punto da tracciare, aggiungi le sue coordinate alle misure e registra la tabella. Ogni riga contiene il parametro e le misure del passo. Scegli una lista o una cella iniziale per l’esportazione. L’esportazione sostituisce liste consecutive a partire da quella scelta. Il foglio accetta 256 celle occupate in A1:Z999. Riduci i passi o le misure se manca spazio."
+    "animate": "Posiziona un punto su un percorso e sceglilo come punto mobile. Scegli il punto da tracciare, aggiungi le sue coordinate alle misure e registra la tabella. Ogni riga contiene il parametro e le misure del passo. Scegli una lista o una cella iniziale per l’esportazione. L’esportazione sostituisce liste consecutive a partire da quella scelta. Il foglio accetta 2048 celle occupate in A1:Z999. Riduci i passi o le misure se manca spazio.",
+    "wave": "Dai un nome alla costruzione e contrassegna i punti da misurare. Nascondi una guida o cambiane il colore. Trascina un punto libero e osserva gli oggetti che lo seguono. Riapri la costruzione salvata per verificare le impostazioni."
   }
 }

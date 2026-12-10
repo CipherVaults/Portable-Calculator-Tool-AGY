@@ -6,8 +6,6 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-import { findLocalBrowser } from "./browser-boot.mjs";
 import { ENGINE_WASM, WasmEngine, buildBridge } from "./check-wasm.mjs";
 import { startStaticServer } from "./serve-web.mjs";
 
@@ -148,6 +146,8 @@ function runAuditEngineRegression(binary, wasm) {
 }
 
 async function runAuditUiAndQolRegression() {
+  const { chromium } = await import("playwright-core");
+  const { findLocalBrowser } = await import("./browser-boot.mjs");
   const server = await startStaticServer();
   let browser;
   const rows = [];
@@ -369,6 +369,10 @@ async function runAuditUiAndQolRegression() {
 }
 
 async function main() {
+  if (process.argv.includes("--v3-sprint")) {
+    const { runSprint } = await import("./math-stress-v3-sprint.mjs");
+    return runSprint({ root, output, run, oracle, WasmEngine, ENGINE_WASM, buildBridge });
+  }
   mkdirSync(output, { recursive: true });
   const cases = oracle("cases").filter(c => (!spatialOnly || c.op.startsWith("graph3d.")) &&
     (!statsOnly || c.op.startsWith("stats.")) && (!geometryOnly || c.op.startsWith("geometry.")));
