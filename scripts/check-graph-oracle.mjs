@@ -398,13 +398,13 @@ async function main() {
       assert(overRows.ok === "false" && overRows.error.code === "invalid_count", "count=201 must fail");
 
       const overFns = await callBoth("graph.sample", {
-        functions: Array.from({ length: 7 }, (_, i) => ({ id: "f" + (i + 1), expression: "x", enabled: true })),
+        functions: Array.from({ length: 21 }, (_, i) => ({ id: "f" + (i + 1), expression: "x", enabled: true })),
         xMin: -1,
         xMax: 1,
         yMin: -1,
         yMax: 1,
       });
-      assert(overFns.ok === "false" && overFns.error.code === "too_many_functions", "7 functions must fail");
+      assert(overFns.ok === "false" && overFns.error.code === "too_many_functions", "21 functions must fail");
 
       const deepExpr = await callBoth("graph.sample", {
         functions: [{ id: "f1", expression: "(".repeat(70) + "x" + ")".repeat(70), enabled: true }],

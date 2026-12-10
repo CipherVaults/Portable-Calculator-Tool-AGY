@@ -821,10 +821,10 @@ async function checkGeneratedInstrumentRequests(wasm, bridge) {
     add("calc.matrix", {
       action: "inverse", a: [["1", String(b)], ["0", "1"]],
     }, { a: [["1", String(b)], ["2", String(2 * b)]] }, "value.0.1", -b);
-    // The roots of (x²-a²)(x²+c²) are ±a and ±ic.
+    // The roots of (x²-a²)(x²+c²) are ±a and ±ic. Degree 7 (8 coefficients) exceeds the degree-6 cap.
     add("calc.equation", {
       action: "polynomial", coefficients: ["1", "0", String(c * c - a * a), "0", String(-a * a * c * c)],
-    }, { coefficients: ["1", "0", "0", "0", "0", "1"] }, "roots.0.re", -a);
+    }, { coefficients: ["1", "0", "0", "0", "0", "0", "0", "1"] }, "roots.0.re", -a);
   }
 
   let accepted = 0;
@@ -1138,7 +1138,7 @@ async function main() {
     ["calc.matrix", 64 * 1024],
     ["calc.vector", 64 * 1024],
     ["calc.stats", 64 * 1024],
-    ["calc.sheet.recalculate", 64 * 1024],
+    ["calc.sheet.recalculate", 256 * 1024],
     ["calc.worksheet", 64 * 1024],
     ["financial.calculate", 64 * 1024],
     ["graph.explore", 64 * 1024],

@@ -45,6 +45,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
+          cache: "npm"
+          cache-dependency-path: scripts/package-lock.json
 
       - name: Check Rust formatting
         run: cargo fmt --all -- --check
@@ -63,6 +65,28 @@ jobs:
 
       - name: Validate i18n catalog keys and placeholders
         run: node scripts/check-i18n.mjs
+
+      - name: Verify 12-language user manual freshness and parity
+        run: node scripts/build-manual.mjs --check
+
+      - name: Verify web JS syntax and locale-number parser contracts
+        run: |
+          find web/src -name '*.js' -print0 | xargs -0 -n 1 node --check
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import { parseLocalizedNumber, normalizeExpressionNumbers, splitLocalizedList } from "./web/src/locale-number.js";
+            assert.equal(parseLocalizedNumber("1,5", "de").canonical, "1.5");
+            assert.equal(parseLocalizedNumber("1.234,5", "de").canonical, "1234.5");
+            assert.equal(parseLocalizedNumber("1,5", "en").ok, false);
+            assert.equal(parseLocalizedNumber("1,2,3", "en").ok, false);
+            assert.equal(parseLocalizedNumber("1,2,3", "de").ok, false);
+            assert.equal(parseLocalizedNumber("\u0661\u066B\u0665", "ar").canonical, "1.5");
+            assert.equal(parseLocalizedNumber("\u22122,5e-3", "fr").canonical, "-2.5e-3");
+            assert.equal(normalizeExpressionNumbers("gcd(12, 18)"), "gcd(12, 18)");
+            assert.equal(normalizeExpressionNumbers("\u0661\u066B\u0665 + \u0662"), "1.5 + 2");
+            assert.deepEqual(splitLocalizedList("1,5; 2,5; 3", "de").values, ["1.5", "2.5", "3"]);
+            console.log("locale-number contract OK");
+          '
 
       - name: Clippy (native workspace)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -93,6 +117,24 @@ jobs:
 
       - name: Run M3 safety-eval (CSV formula defense, 6 MiB note guard, caps, schema guard & mutant proofs)
         run: node scripts/safety-eval.mjs --ci
+
+      - name: Run headless browser boot, instrument, graph, session & CSP suite (Ubuntu)
+        timeout-minutes: 10
+        run: node scripts/browser-boot.mjs
+
+      - name: Run Settings IDB migration & 72-combo layout QA (Ubuntu)
+        timeout-minutes: 8
+        run: node scripts/settings-qa.mjs
+
+      - name: Run 12-locale Date and Units conversion QA (Ubuntu)
+        timeout-minutes: 10
+        run: |
+          node scripts/date-results-qa.mjs
+          node scripts/units-locale-qa.mjs
+
+      - name: Run 12-locale Manual reader & offline PWA QA (Ubuntu)
+        timeout-minutes: 8
+        run: node scripts/manual-qa.mjs
 
       - name: Run real Tauri window smoke test (Ubuntu Xvfb)
         timeout-minutes: 5
@@ -132,6 +174,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
+          cache: "npm"
+          cache-dependency-path: scripts/package-lock.json
 
       - name: Install locked build tools
         run: npm ci --ignore-scripts --prefix scripts
@@ -147,6 +191,32 @@ jobs:
 
       - name: Validate i18n catalog keys and placeholders
         run: node scripts/check-i18n.mjs
+
+      - name: Verify 12-language user manual freshness and parity (Windows)
+        run: node scripts/build-manual.mjs --check
+
+      - name: Verify web JS syntax and locale-number parser contracts (Windows)
+        shell: pwsh
+        run: |
+          Get-ChildItem web/src -Recurse -Filter *.js | ForEach-Object {
+            node --check $_.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          @'
+          import assert from "node:assert/strict";
+          import { parseLocalizedNumber, normalizeExpressionNumbers, splitLocalizedList } from "./web/src/locale-number.js";
+          assert.equal(parseLocalizedNumber("1,5", "de").canonical, "1.5");
+          assert.equal(parseLocalizedNumber("1.234,5", "de").canonical, "1234.5");
+          assert.equal(parseLocalizedNumber("1,5", "en").ok, false);
+          assert.equal(parseLocalizedNumber("1,2,3", "en").ok, false);
+          assert.equal(parseLocalizedNumber("1,2,3", "de").ok, false);
+          assert.equal(parseLocalizedNumber("\u0661\u066B\u0665", "ar").canonical, "1.5");
+          assert.equal(parseLocalizedNumber("\u22122,5e-3", "fr").canonical, "-2.5e-3");
+          assert.equal(normalizeExpressionNumbers("gcd(12, 18)"), "gcd(12, 18)");
+          assert.equal(normalizeExpressionNumbers("\u0661\u066B\u0665 + \u0662"), "1.5 + 2");
+          assert.deepEqual(splitLocalizedList("1,5; 2,5; 3", "de").values, ["1.5", "2.5", "3"]);
+          console.log("locale-number contract OK");
+          '@ | node --input-type=module
 
       - name: Clippy (Windows workspace)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -171,6 +241,26 @@ jobs:
 
       - name: Run M3 safety-eval (Windows)
         run: node scripts/safety-eval.mjs --ci
+
+      - name: Run headless browser boot, instrument, graph, session & CSP suite (Windows)
+        timeout-minutes: 10
+        run: node scripts/browser-boot.mjs
+
+      - name: Run Settings IDB migration & 72-combo layout QA (Windows)
+        timeout-minutes: 8
+        run: node scripts/settings-qa.mjs
+
+      - name: Run 12-locale Date and Units conversion QA (Windows)
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          node scripts/date-results-qa.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/units-locale-qa.mjs
+
+      - name: Run 12-locale Manual reader & offline PWA QA (Windows)
+        timeout-minutes: 8
+        run: node scripts/manual-qa.mjs
 
       - name: Run real Tauri window smoke test (Windows)
         shell: pwsh

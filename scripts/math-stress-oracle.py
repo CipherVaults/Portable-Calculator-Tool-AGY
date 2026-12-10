@@ -534,7 +534,7 @@ def algebra():
         cross = (
             [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
             if n == 3
-            else 25
+            else [0, 0, a[0] * b[1] - a[1] * b[0]]
         )
         for act, expected in [
             ("norm", length),

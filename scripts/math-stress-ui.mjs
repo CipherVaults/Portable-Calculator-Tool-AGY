@@ -148,6 +148,14 @@ export async function runMathUi(cases = [], serverOptions = {}) {
       await menu(unit.toUpperCase());
       currentAngle = unit;
     };
+    let currentComplex = "Real";
+    const setComplex = async (mode) => {
+      if (!mode || mode === currentComplex) return;
+      await key("settings");
+      await menu(/complex mode/i);
+      await menu(mode);
+      currentComplex = mode;
+    };
     const format = async (name) => {
       await key("shift");
       await key("format");
@@ -225,6 +233,7 @@ export async function runMathUi(cases = [], serverOptions = {}) {
         c.equation,
         error ? "domain error" : checkExact ? c.checks.exact : c.checks.value,
         async () => {
+          await setComplex(c.op === "calc.complex.eval" ? "a+bi" : "Real");
           await angle(c.req.angleUnit || "deg");
           await key("ac");
           await expr(c.req.expression, c.id === "calc-cancel");
@@ -255,6 +264,33 @@ export async function runMathUi(cases = [], serverOptions = {}) {
         { relative: c.rtol, absolute: c.atol },
       );
     }
+    await setComplex("Real");
+    await observe(
+      "ux01-real-vs-complex-mode",
+      "Real mode rejects sqrt(-1) and (-1)^(1/2) while accepting 1+i; Complex a+bi evaluates both to i",
+      ["domain error", "domain error", "1+i", "i", "i"],
+      async () => {
+        await setComplex("Real");
+        await key("ac");
+        await expr("sqrt(-1)");
+        const r1 = /domain|undefined|negative|complex/i.test(await answer("#sciError")) ? "domain error" : await read("#sciError");
+        await key("ac");
+        await expr("(-1)^(1/2)");
+        const r2 = /domain|undefined|negative|complex|real/i.test(await answer("#sciError")) ? "domain error" : await read("#sciError");
+        await key("ac");
+        await expr("1+i");
+        const r3 = (await answer("#sciDisplay")).replace(/\s+/g, "");
+        await setComplex("a+bi");
+        await key("ac");
+        await expr("sqrt(-1)");
+        const r4 = (await answer("#sciDisplay")).replace(/\s+/g, "");
+        await key("ac");
+        await expr("(-1)^(1/2)");
+        const r5 = (await answer("#sciDisplay")).replace(/\s+/g, "");
+        await setComplex("Real");
+        return [r1, r2, r3, r4, r5];
+      },
+    );
     await open("calculate");
     for (const [name, source, label, expected] of [
       ["exact", "17/3", /exact/i, "17/3"],
