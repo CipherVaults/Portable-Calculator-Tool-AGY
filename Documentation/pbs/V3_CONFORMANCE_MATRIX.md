@@ -1,10 +1,32 @@
 # PCT v3 conformance matrix
 
-**Pending post-merge verification.** This register tracks 73 findings, 106 reference-guide capabilities, eight scientific assurance gates and twelve standards or reference mappings. Product code is anchored at `14f4fe478e35f3c4fceef35eb59a00eea9c319bf`. Ledger E-13 records tests on `c5953b3`. Documentation changes brought those records to this baseline. A baseline disposition identifies the scope previously exercised. The original acceptance criteria can be broader.
+**Wave 1 local integration qualification.** This register tracks 73 findings, 106 reference-guide capabilities, eight scientific assurance gates and twelve standards or reference mappings. The baseline columns preserve the pre-merge assessments at `14f4fe478e35f3c4fceef35eb59a00eea9c319bf` and the E-13 results at `c5953b3`. E-14 records the local runs on the integrated tree based on `ec871cf7a37bde81745b691904a2eadbd65fd80d`. [Execution ledger](EXECUTION_AND_CODING_LEDGER.md)
 
-**Reading a row.** The last column uses **P** for **Pending post-merge verification**, **D** for a deferred milestone and **X** for an excluded capability. These codes describe the release gate. The engine column names the operation used by the workflow; “host” and “UI” identify work without a numerical operation. A mixed result can contain exact identities, rounded scalars and sampled geometry. Display or persistence alone has no arithmetic tier (—).
+**Reading a row.** **V** records the stated example on its named surface. **P** means the full acceptance scenario still needs evidence. A suffix such as **API**, **browser**, **Windows** or **reader** points to observations in the lookup below. **D** identifies a later milestone and **X** an exclusion. The engine column names the operation or host under test. A mixed tier can combine exact identities, rounded scalars and sampled geometry.
 
-**Evidence.** The audit probe IDs below identify historical reproductions. The M- identifiers are qualification scenarios defined by the action and expected result in each row. They are a checklist for the actual user route. An engine oracle exercises only its numerical portion. Record expected and observed values, host, commit, artifact digest, and any failed step at qualification. An unrun scenario has no observed value. [Baseline ledger](EXECUTION_AND_CODING_LEDGER.md#e-13--v300-geometry-gpt-6-pro-audit-p1p2-hardening--agy-100-pro-qol) · [Methods and limits](../SCIENTIFIC_METHODS_AND_LIMITS.md) · [Independent suite](../../scripts/math-stress-v3-sprint.mjs) · [Reader scenarios](../../scripts/manual-qa.mjs)
+**Audit section 16.3 scope.** The local finding and capability evidence applies to the tested inputs, tolerances, hosts and artifacts. The original probe IDs identify historical reproductions. M- and Q- IDs describe acceptance scenarios. Match the required actions, output, platform and persistence checks before closing an entire row. Antigravity owns the independent Security/D4 gate and the owner holds release acceptance. Certification, whole-standard conformance and domain accreditation are outside this evidence. [Methods and limits](../SCIENTIFIC_METHODS_AND_LIMITS.md)
+
+## Post-merge evidence lookup
+
+| Artifact | Bytes | SHA-256 |
+|---|---:|---|
+| Deterministic raw-ABI WASM, two identical builds | 2,012,206 | `fd9a3daa399b32237ec7304530c51bbaf18d774c2a5fbecc36e38b85de348f67` |
+| Windows release executable used for native scenes | 16,654,336 | `73f752c308ce34f8919cd5d77b51cb71f7c68ad47abadec2175302c33e12ab0a` |
+| Generated multilingual manual HTML checked by the generator | 781,401 | `122d50b670f421d5070733bd12cfcdd363d95da645584239a782a494aa88015b` |
+
+The sprint oracle records native API bridge SHA-256 `767c9c18058eebfd003b0ce95283cc44601f54c58de6bfde48a86e65b9a94a49` and independent reference-manifest SHA-256 `5515dda2d8e85eb1c0f47a39032085e25a8dd4393020cd2d48f3700f764e5c8a`. Its bridge serves API requests. The Windows executable in the table hosts the actual desktop windows. The E-14 evidence directory contains the following reports.
+
+| Finding or capability | Observed on the integrated build | Evidence in the local receipt |
+|---|---|---|
+| All groups in the executable cross-reference below | 96/96 registered independent cases passed. 96/96 matched native and WASM response sequences. Each case records requests, responses, fields and comparison rules. | `math-stress/V3_SPRINT_ORACLES.json` → `cases`, `observations`, `results` by case ID |
+| Numerical and UI regression corpus | 547/547 engine cases, 547/547 byte-identical responses, 645/645 browser UI observations, 49/49 additional engine regressions and 4/4 browser audit/QoL scenarios passed. 547/547 engine cases had a paired UI observation. | `math-stress/MATH_ACCURACY_REPORT.json` → `summary`, `engine`, `ui`, `auditEngine`, `auditUi` |
+| ROOT-04 · Percentage change | From 9007199254740992 to 9007199254740993 the API returned the decimal percentage `1.11022302462515654042363166809082e-14`. The Chromium Percentage workspace displayed an increase. | `audit-root04-percent` and `audit-ui-root04-percent` |
+| B06, SA3-05, STD-03/04 · Units and constants | SA-EX-01…03 check exact length and affine temperature semantics. SA-EX-04 checks the worksheet constant. Native/WASM lookup probes separately check exact and measured CODATA records, edition and stated uncertainty. Cross-app propagation remains a separate criterion. | Sprint report and `logs/parity.log` |
+| SA3-04, STD-07 · Statistics | Four pinned StRD adapters cover two univariate datasets, one polynomial regression and one ANOVA. Inspect the field errors and required LRE for each adapter. | Sprint report → `StRD-NumAcc1`, `StRD-NumAcc4`, `StRD-Pontius`, `StRD-SiRstv` |
+| MG-14, J04/07/09/10 · Geometry | Browser observations exercise named-figure reload and measurement-table transfer to Statistics and Spreadsheet. Release WebView2 exercises a dragged locked angle, Euler construction, lens, circle locus and a tangent in Scientific Mini. | Math UI IDs `geo-named-figure`, `geo-export-lists`, `geo-export-sheet` and the five `desktop-geometry/` scenes |
+| UX-19 · A4-075…077 platform separation | Served web on desktop and emulated phone, and single-file HTML, redirect legacy Mini routes to the Scientific workspace. The migration test declines and then confirms an import, comparing original slot bytes, the active backup, an unsupported slot and a companion list. Windows workflow observations check independent Mini slots and restored Basic and Scientific windows. | `logs/boot.log`, `desktop-workflows/native-workflows.json` |
+| UX-25, STD-12 · A4-079…081 reader | Chromium exercised 216 localized chapters, 1788 table rows, 96 worked chapter links and 9 measured layouts. Tests cover temporary contents/search, focus return, RTL, restored position, 320 CSS px reflow at 200% text, offline reading, and standalone and embedded print. The Windows workflow also opens the native reader in twelve locales. | `logs/manualqa.log`, `manual/measurements.json` and `desktop-workflows/native-workflows.json` |
+| Windows desktop presentation and workflows | 15/15 standard and 5/5 Geometry scenes, 20/20 workflow captures, `SMOKE_TEST_OK` and 0 orphan processes. E-14 records the observations from the visual review. Physical mobile devices, assistive-technology user trials, Linux native windows and independent D4 approval retain separate gates. | `desktop-standard/`, `desktop-geometry/`, `desktop-workflows/` and corresponding logs |
 
 ## Findings
 
@@ -15,31 +37,31 @@ Sprint reconciliation of the 73 original items designates 45 baseline closures, 
 | NUM-01 · Result tier and guarantees | calc.scientific.eval / graph.sample<br>Calculate / Graph → result details | mixed | N045 | E-13 baseline | P |
 | NUM-02 · Large powers of negative bases | calc.scientific.eval<br>Calculate → powers | decimal34 | N001 | E-13 baseline | P |
 | NUM-03 · Exact angles and real odd roots | calc.scientific.eval / calc.complex.eval<br>Calculate → exact form | mixed | N005 | E-13 baseline | P |
-| NUM-04 · Variance around a large offset | calc.stats / stats.inference<br>Statistics → summary / t test | binary64 | N045 | E-13 baseline | P |
+| NUM-04 · Variance around a large offset | calc.stats / stats.inference<br>Statistics → summary / t test | binary64 | N045 | E-13 baseline | P · API |
 | NUM-05 · Nearly parallel vectors | calc.vector<br>Vector → angle | decimal34 | N011 | E-13 baseline | P |
 | NUM-06 · Two-dimensional cross product shape | calc.vector<br>Vector → cross product | decimal34 | N010 | E-13 baseline | P |
-| NUM-07 · Matrix actions, registers and complex entries | calc.matrix / calc.worksheet / calc.vector<br>Matrix and Vector → bank / operations | mixed | N013 | Partial | P |
-| NUM-08 · Small pivots and scaled inverses | calc.matrix<br>Matrix → RREF / inverse | mixed | N013 | Open | P |
-| NUM-09 · Polynomial and general equation solvers | calc.equation / calc.worksheet<br>Equation → Solver | mixed | N028 | Partial | P |
-| NUM-10 · Integer, coordinate and complex functions | calc.scientific.eval / calc.worksheet / calc.complex.eval<br>Calculate → Catalog | mixed | N033 | Open | P |
+| NUM-07 · Matrix actions, registers and complex entries | calc.matrix / calc.worksheet / calc.vector<br>Matrix and Vector → bank / operations | mixed | N013 | Partial | P · API |
+| NUM-08 · Small pivots and scaled inverses | calc.matrix<br>Matrix → RREF / inverse | mixed | N013 | Open | P · API |
+| NUM-09 · Polynomial and general equation solvers | calc.equation / calc.worksheet<br>Equation → Solver | mixed | N028 | Partial | P · API |
+| NUM-10 · Integer, coordinate and complex functions | calc.scientific.eval / calc.worksheet / calc.complex.eval<br>Calculate → Catalog | mixed | N033 | Open | P · API |
 | NUM-11 · F survival tail | calc.stats<br>Distribution → upper tail | binary64 | N015 | E-13 baseline | P |
 | NUM-12 · Extreme normal and Cauchy scales | calc.stats<br>Distribution → density / cumulative | binary64 | N016 | E-13 baseline | P |
 | NUM-13 · Degrees of freedom and Poisson tails | calc.stats / stats.inference<br>Distribution → Poisson / test | binary64 | N019 | E-13 baseline | P |
-| NUM-14 · Central inverse normal and batch queries | calc.stats<br>Distribution → central area / list | binary64 | Q-NUM-14 | Partial | P |
+| NUM-14 · Central inverse normal and batch queries | calc.stats<br>Distribution → central area / list | binary64 | Q-NUM-14 | Partial | P · API |
 | NUM-15 · Modes, quartiles and frequency summaries | calc.stats / stats.lists<br>Statistics → summary | binary64 | N047 | E-13 baseline | P |
-| NUM-16 · Regression coefficients and R² scale | stats.regression<br>Statistics → Regression | binary64 | N043 | E-13 baseline | P |
-| NUM-17 · Frequency-weighted fits and charts | stats.regression / stats.chart<br>Statistics → frequency list | binary64 | N049 | Open | P |
-| NUM-18 · Interval methods and unequal-variance ANOVA | stats.inference<br>Statistics → intervals / tests | binary64 | Q-NUM-18 | Open | P |
+| NUM-16 · Regression coefficients and R² scale | stats.regression<br>Statistics → Regression | binary64 | N043 | E-13 baseline | P · API |
+| NUM-17 · Frequency-weighted fits and charts | stats.regression / stats.chart<br>Statistics → frequency list | binary64 | N049 | Open | P · API |
+| NUM-18 · Interval methods and unequal-variance ANOVA | stats.inference<br>Statistics → intervals / tests | binary64 | Q-NUM-18 | Open | P · API |
 | NUM-19 · Derivative under a large vertical offset | calc.calculus<br>Calculate → derivative | binary64 | N056 | E-13 baseline | P |
-| NUM-20 · Finite quadrature and improper integrals | calc.calculus<br>Calculus → integral | binary64 | N032 | Open | P |
+| NUM-20 · Finite quadrature and improper integrals | calc.calculus<br>Calculus → integral | binary64 | N032 | Open | P · API |
 | NUM-21 · Cash-flow IRR with trailing zeros | financial.calculate<br>Financial → cash flows | mixed | N029 | E-13 baseline | P |
 | NUM-22 · Fixed-percent depreciation rate | financial.calculate<br>Financial → depreciation | decimal34 | N050 | E-13 baseline | P |
-| NUM-23 · Seeded random functions | calc.worksheet<br>Calculate → random catalog | mixed | N058 | Open | P |
-| NUM-24 · Continuation and structured simulation columns | calc.probSim<br>Probability Simulation → continue / export | mixed | Q-NUM-24 | Open | P |
+| NUM-23 · Seeded random functions | calc.worksheet<br>Calculate → random catalog | mixed | N058 | Open | P · API |
+| NUM-24 · Continuation and structured simulation columns | calc.probSim<br>Probability Simulation → continue / export | mixed | Q-NUM-24 | Open | P · API |
 | NUM-25 · Angle context in sequences | calc.worksheet<br>Calculate → Seq | decimal34 | N051 | E-13 baseline | P |
 | NUM-26 · Canonical decimal input | units.convert<br>Units → localized input | decimal34 | N025 | E-13 baseline | P |
 | NUM-27 · Intentional numerical extensions | calc.scientific.eval / calc.stats / calc.probSim<br>Manual → Shortcuts, privacy and limits | mixed | N059 | Open | P |
-| NUM-28 · Wide dot-product and matrix accumulation | calc.vector / calc.matrix<br>Vector → dot / Matrix → multiply | decimal34 | N012 | Open | P |
+| NUM-28 · Wide dot-product and matrix accumulation | calc.vector / calc.matrix<br>Vector → dot / Matrix → multiply | decimal34 | N012 | Open | P · API |
 | NUM-29 · Tiny inverse hyperbolic sine | calc.scientific.eval<br>Calculate → asinh | decimal34 | N060 | E-13 baseline | P |
 | MG-01 · Implicit multiplication precedence across views | calc.scientific.eval / graph.trace / graph3d.trace<br>Calculate / Graph / 3D → trace | mixed | scientific_6/2(1+2) | E-13 baseline | P |
 | MG-02 · Cusps and vertical tangents | graph.explore / graph.trace<br>Graph → trace / tangent | binary64 | trace_nondiff_abs | E-13 baseline | P |
@@ -49,13 +71,13 @@ Sprint reconciliation of the 73 original items designates 45 baseline closures, 
 | MG-06 · Ordering acyclic recurrence rules | calc.recurrence.table<br>Recursion → linked rules | decimal34 | recurrence_acyclic_samegen | E-13 baseline | P |
 | MG-07 · Cell entry and formula aliases | calc.sheet.recalculate<br>Spreadsheet → cell entry | decimal34 | sheet_literal_alias_10+10 | E-13 baseline | P |
 | MG-08 · Capacity for periodic-table transfer | database.lookup / calc.sheet.recalculate<br>Database → Spreadsheet | mixed | sheet_257_cells | E-13 baseline | P |
-| MG-09 · Composite expressions and bound coefficients | graph.solve / graph.explore<br>Graph → G-Solv | binary64 | Q-MG-09 | Partial | P |
+| MG-09 · Composite expressions and bound coefficients | graph.solve / graph.explore<br>Graph → G-Solv | binary64 | Q-MG-09 | Partial | P · API |
 | MG-10 · Discontinuities in surface meshes | graph3d.scene<br>3D Graph → mesh | binary64 | 3d_pole_mesh | E-13 baseline | P |
-| MG-11 · Dynamic coefficients and graph types | graph.dynamic.frame<br>Dyna → parameter selection | binary64 | dynamic_param_B | Open | P |
-| MG-12 · Mixed graph editor, styles and arbitrary rows | graph.sample / graph.table<br>Graph & Table → definitions / rows | binary64 | Q-MG-12 | Open | P |
-| MG-13 · 3D templates, independent extents and profile axis | graph3d.scene / graph3d.trace<br>3D Graph → entry / view window | mixed | 3d_revolveY_x | Open | P |
-| MG-14 · Geometric construction and display state | geometry.scene / geometry.animate<br>Geometry → construct / save / reopen | mixed | Q-MG-14 | Partial | P |
-| MG-15 · Spreadsheet ranges and workbooks | calc.sheet.recalculate<br>Spreadsheet → range / workbook | decimal34 | Q-MG-15 | Open | P |
+| MG-11 · Dynamic coefficients and graph types | graph.dynamic.frame<br>Dyna → parameter selection | binary64 | dynamic_param_B | Open | P · API |
+| MG-12 · Mixed graph editor, styles and arbitrary rows | graph.sample / graph.table<br>Graph & Table → definitions / rows | binary64 | Q-MG-12 | Open | P · API |
+| MG-13 · 3D templates, independent extents and profile axis | graph3d.scene / graph3d.trace<br>3D Graph → entry / view window | mixed | 3d_revolveY_x | Open | P · API |
+| MG-14 · Geometric construction and display state | geometry.scene / geometry.animate<br>Geometry → construct / save / reopen | mixed | Q-MG-14 | Partial | P · browser, Windows |
+| MG-15 · Spreadsheet ranges and workbooks | calc.sheet.recalculate<br>Spreadsheet → range / workbook | decimal34 | Q-MG-15 | Open | P · API |
 | UX-01 · Real and complex result selection | calc.scientific.eval / calc.complex.eval<br>Calculate → number mode | mixed | Q-UX-01 | E-13 baseline | P |
 | UX-02 · Localized numeric entry | units.convert<br>Units → amount | decimal34 | Q-UX-02 | E-13 baseline | P |
 | UX-03 · Visible save status and recovery | host persistence<br>Settings → save status / export | — | Q-UX-03 | E-13 baseline | P |
@@ -69,22 +91,22 @@ Sprint reconciliation of the 73 original items designates 45 baseline closures, 
 | UX-11 · Shared memory persistence | calc.memory / host<br>Memory → close and reopen | mixed | Q-UX-11 | E-13 baseline | P |
 | UX-12 · Unbroken numeric results | units.convert / UI<br>Units → result display | decimal34 | Q-UX-12 | E-13 baseline | P |
 | UX-13 · Provenance through presentation | units.convert / UI<br>Units → conversion details | mixed | Q-UX-13 | E-13 baseline | P |
-| UX-14 · FIX, SCI, NORM1 and NORM2 | calc.scientific.format<br>Instrument settings → display format | decimal34 | Q-UX-14 | Open | P |
+| UX-14 · FIX, SCI, NORM1 and NORM2 | calc.scientific.format<br>Instrument settings → display format | decimal34 | Q-UX-14 | Open | P · API |
 | UX-15 · Clipboard and capture actions | host / UI<br>Instrument → secondary keys | — | Q-UX-15 | Open | P |
-| UX-16 · Accessible shifted key names | UI<br>Instrument → SHIFT / ALPHA | — | Q-UX-16 | E-13 baseline | P |
+| UX-16 · Accessible shifted key names | UI<br>Instrument → SHIFT / ALPHA | — | Q-UX-16 | E-13 baseline | P · browser |
 | UX-17 · Semantic math navigation | UI<br>Calculate → natural input / result | — | Q-UX-17 | Open | P |
-| UX-18 · Dock focus and tab semantics | UI<br>History → open and close | — | Q-UX-18 | E-13 baseline | P |
-| UX-19 · Scientific workflows on phones | meta.versions / UI<br>Phone → edit / graph / restore | mixed | Q-UX-19 | Partial | P · real devices |
+| UX-18 · Dock focus and tab semantics | UI<br>History → open and close | — | Q-UX-18 | E-13 baseline | P · browser |
+| UX-19 · Scientific workflows on phones | meta.versions / UI<br>Phone → edit / graph / restore | mixed | Q-UX-19 | Partial | P · API, browser, Windows / physical devices pending |
 | UX-20 · Worker timeout and recovery | host transport<br>Calculate → interrupt and recover | — | Q-UX-20 | E-13 baseline | P · coordinator replay |
 | UX-21 · Coherent offline updates | host service worker<br>PWA → update and reopen | — | Q-UX-21 | Open | P |
 | UX-22 · Native mobile package | future host<br>Android → install / resume | — | Q-UX-22 | Later milestone | D · WP10 |
 | UX-23 · Typed state boundaries | host / UI<br>Cross-workspace state → change / restore | — | Q-UX-23 | Later milestone | D · typed state |
 | UX-24 · Desktop hierarchy and context | UI<br>Scientific companion → Follow / Pin | — | Q-UX-24 | Open | P |
-| UX-25 · Manual-linked task qualification | manual reader / UI<br>Manual → read / search / print | — | A4-079…081 | Open | P |
-| ROOT-01 · Canonical parser and locale boundary | units.convert<br>Units → edit localized amount | decimal34 | U01-comma | E-13 baseline | P |
+| UX-25 · Manual-linked task qualification | manual reader / UI<br>Manual → read / search / print | — | A4-079…081 | Open | P · reader |
+| ROOT-01 · Canonical parser and locale boundary | units.convert<br>Units → edit localized amount | decimal34 | U01-comma | E-13 baseline | P · API, browser |
 | ROOT-02 · Identity conversion near exponent limit | units.convert<br>Units → same unit | decimal34 | U04-identity-range | E-13 baseline | P |
-| ROOT-03 · Rational factors and rounded expansions | units.convert<br>Units → conversion details | mixed | U06-rounded-factor-label | E-13 baseline | P |
-| ROOT-04 · Large decimal-string percentage difference | percent.change<br>Percentage → change | decimal34 | P01-large-difference | E-13 baseline | P |
+| ROOT-03 · Rational factors and rounded expansions | units.convert<br>Units → conversion details | mixed | U06-rounded-factor-label | E-13 baseline | P · API, browser |
+| ROOT-04 · Large decimal-string percentage difference | percent.change<br>Percentage → change | decimal34 | P01-large-difference | E-13 baseline | V · API and Chromium example |
 
 Q- identifiers below complete the acceptance definition for findings without historical probe IDs. Each is a proposed task for the indicated surface. Existing probe IDs in the table refer to the first historical probe for the finding.
 
@@ -132,10 +154,10 @@ The page numbers refer to the OS 2.20 software guide. The 42 baseline capabiliti
 |---|---|---|---|---|
 | G01 · 20 stored definitions shared with Dyna (77,92-93) | graph.explore / binary64 | M-G01 · Create 20 definitions, open Dyna, edit one and return. Identity, selection and expression persist across both apps. | Baseline | P |
 | G02 · Per-function Cartesian y=, horizontal X=, and inequality relations (78,80-81) | graph.sample / binary64 | M-G02 · Exercise all 10 relations, show strict boundaries distinctly and preserve relation metadata through save, restore and export. | Baseline | P |
-| G03 · Mix Cartesian, polar and parametric functions in one plot (78) | graph.sample / binary64 | M-G03 · Plot y=x, r=1 and a parametric ellipse simultaneously, with independent domains and trace labels. | Open | P |
-| G04 · Composite function references (79) | graph.explore / binary64 | M-G04 · Nested y1(y2(x)) and domains agree with direct evaluation. Cycles reject. Five-level manual examples pass every evaluator. | Open | P |
-| G05 · Parameter-list families and a single-value parameter suffix (79) | graph.explore / binary64 | M-G05 · Both manual family syntaxes produce equivalent curves. Stable family-instance IDs let trace and solve select each member. | Open | P |
-| G06 · Inline list-valued graph families (79) | graph.explore / binary64 | M-G06 · Plot list-valued expressions. Mismatched lengths give a dimension error, never silent truncation. | Open | P |
+| G03 · Mix Cartesian, polar and parametric functions in one plot (78) | graph.sample / binary64 | M-G03 · Plot y=x, r=1 and a parametric ellipse simultaneously, with independent domains and trace labels. | Open | P · API |
+| G04 · Composite function references (79) | graph.explore / binary64 | M-G04 · Nested y1(y2(x)) and domains agree with direct evaluation. Cycles reject. Five-level manual examples pass every evaluator. | Open | P · API |
+| G05 · Parameter-list families and a single-value parameter suffix (79) | graph.explore / binary64 | M-G05 · Both manual family syntaxes produce equivalent curves. Stable family-instance IDs let trace and solve select each member. | Open | P · API |
+| G06 · Inline list-valued graph families (79) | graph.explore / binary64 | M-G06 · Plot list-valued expressions. Mismatched lengths give a dimension error, never silent truncation. | Open | P · API |
 | G07 · Function domain restrictions (79) | graph.explore / binary64 | M-G07 · Trace and analysis reject points outside the domain. Endpoints and nested restricted functions match manual cases. | Baseline | P |
 | G08 · Linear equation templates and vertical-line cases (79-80) | graph.sample / binary64 | M-G08 · Template coefficients including b=0 produce the correct relation. Completely degenerate equations receive an explanation. | Open | P |
 | G09 · Enable or disable stored functions without deleting them (81) | UI / document state / — | M-G09 · Disable a curve, retain its expression, perform table/solve/export, then restore without retyping. | Open | P |
@@ -147,11 +169,11 @@ The page numbers refer to the OS 2.20 software guide. The 42 baseline capabiliti
 | G15 · Trace keyboard movement and curve selection (87) | graph.trace / graph.explore / binary64 | M-G15 · Select every family member and enter a coordinate directly. Distinguish parameter values from Cartesian x. | Baseline | P |
 | G16 · Derivative at trace and derivative table column (82,87,271-272) | graph.trace / graph.explore / binary64 | M-G16 · One derivative service handles corners, endpoints and vertical tangents. Distinguish undefined, infinite and unresolved results. | Open | P |
 | G17 · Root, extrema, intercept, intersection and xCal/yCal (85-87) | graph.solve / binary64 | M-G17 · Eligible expressions solve consistently. Unsupported types visibly disable actions. Solutions include valid domains. | Baseline | P |
-| G18 · Signed integral, absolute area and between-curve bounds (85-86) | graph.solve / binary64 | M-G18 · Expose absolute area. Support manual/root/intersection/mixed bounds. Distinguish signed integral from geometric area. | Open | P |
+| G18 · Signed integral, absolute area and between-curve bounds (85-86) | graph.solve / binary64 | M-G18 · Expose absolute area. Support manual/root/intersection/mixed bounds. Distinguish signed integral from geometric area. | Open | P · API |
 | G19 · Numerical analysis coverage and completeness (85-87) | graph.solve / binary64 | M-G19 · Return quality, domain, tolerance, residuals, search budget and truncation flags. Absence within a search is not proof of nonexistence. | Open | P |
 | G20 · Modify coefficients and copy a modified formula (87-88) | graph.explore / binary64 | M-G20 · Modify five coefficients, type values, copy a definition into a slot and evaluate it in Calculate with preserved bindings. | Open | P |
 | G21 · Sketch tangent, normal, inverse, shapes and text (88-89) | graph.trace / graph.explore / binary64 | M-G21 · Separate vertical tangents from nonexistent derivatives. Qualify abs(x), cbrt(x) and endpoints. Support the intended Conic/Recursion subsets. | Open | P |
-| G22 · Editable arbitrary table rows and list-driven domain (89-91) | graph.table / UI / binary64 | M-G22 · Edit one x, insert/delete rows and choose a shared list as the domain while keeping Graph Link synchronized. | Open | P |
+| G22 · Editable arbitrary table rows and list-driven domain (89-91) | graph.table / UI / binary64 | M-G22 · Edit one x, insert/delete rows and choose a shared list as the domain while keeping Graph Link synchronized. | Open | P · API |
 | G23 · Store table columns to shared lists (90-91) | graph.table / UI / binary64 | M-G23 · Store a selected column to a list with an overwrite choice and explicit null/domain-error policy. | Open | P |
 | G24 · Split table/graph and Graph Link (91) | graph.table / UI / binary64 | M-G24 · Keyboard/pointer selection moves the same marker in LCD and companion. Extend this contract to irregular/list domains. | Baseline | P |
 | G25 · Image backgrounds and graph settings (84,269-272) | UI / document state / — | M-G25 · Check basic axes, grid and labels. Background image import is deferred. | Outside core | D |
@@ -162,8 +184,8 @@ The page numbers refer to the OS 2.20 software guide. The 42 baseline capabiliti
 | Capability · guide pages | Engine / tier | Route and qualification scenario | Baseline | Gate |
 |---|---|---|---|---|
 | D01 · Shared definitions and one selected dynamic function (92-93) | graph.dynamic.frame / binary64 | M-D01 · Compatibility mode enforces the manual selection rule. A workspace extension may intentionally animate a family. | Baseline | P |
-| D02 · Animate a chosen coefficient and retain fixed alpha values (93-94) | graph.dynamic.frame / binary64 | M-D02 · Animate B in A*sin(B*x)+C with A and C fixed. Persist parameter identity and values. | Open | P |
-| D03 · Cartesian, polar and parametric animation (93) | graph.dynamic.frame / binary64 | M-D03 · Animate a selected coefficient in all three graph types with correct units and domains. | Open | P |
+| D02 · Animate a chosen coefficient and retain fixed alpha values (93-94) | graph.dynamic.frame / binary64 | M-D02 · Animate B in A*sin(B*x)+C with A and C fixed. Persist parameter identity and values. | Open | P · API |
+| D03 · Cartesian, polar and parametric animation (93) | graph.dynamic.frame / binary64 | M-D03 · Animate a selected coefficient in all three graph types with correct units and domains. | Open | P · API |
 | D04 · Start/end/step and bounded frame sweeps (93-94) | graph.dynamic.frame / binary64 | M-D04 · Test endpoint inclusion, descending steps, nondivisible ranges and invalid direction. Show the actual frame count. | Baseline | P |
 | D05 · Step, speed, ping-pong and looping controls (94-95,267) | UI / document state / — | M-D05 · Separate mathematical steps from the display clock. Offer once/ping-pong/loop and reachable Stop. Pause inactive surfaces safely. | Open | P |
 | D06 · Locus trails and processing-speed policy (95,267) | UI / document state / — | M-D06 · Offer optional trails with visible limits. Clearing a trail preserves the function. Rendering speed must not change the numerical sequence. | Open | P |
@@ -172,11 +194,11 @@ The page numbers refer to the OS 2.20 software guide. The 42 baseline capabiliti
 
 | Capability · guide pages | Engine / tier | Route and qualification scenario | Baseline | Gate |
 |---|---|---|---|---|
-| C01 · Cartesian/polar/parametric template catalog (96-97) | graph.conic.analyze / mixed | M-C01 · Translate every manual template into a canonical conic, preserve the original entry form and support polar/parametric views. | Open | P |
-| C02 · Conic classification and degeneracies (96-99) | graph.conic.analyze / mixed | M-C02 · Test scale/rotation invariance and near-degenerate conditioning. Never fabricate a focus for a degenerate case. | Baseline | P |
+| C01 · Cartesian/polar/parametric template catalog (96-97) | graph.conic.analyze / mixed | M-C01 · Translate every manual template into a canonical conic, preserve the original entry form and support polar/parametric views. | Open | P · API |
+| C02 · Conic classification and degeneracies (96-99) | graph.conic.analyze / mixed | M-C02 · Test scale/rotation invariance and near-degenerate conditioning. Never fabricate a focus for a degenerate case. | Baseline | P · API |
 | C03 · Focus, directrix, vertex, center, eccentricity and asymptotes (98-99) | graph.conic.analyze / mixed | M-C03 · Expose appropriate features for each classification and identify the selected point/line on the graph. | Baseline | P |
 | C04 · Symmetry axis and latus rectum (98-99) | graph.conic.analyze / mixed | M-C04 · Expose axes and lengths/segments with consistent units. Manual parabola cases must be reachable by keys and companion UI. | Baseline | P |
-| C05 · Radius and x/y intercepts (98-99) | graph.conic.analyze / mixed | M-C05 · Expose circle radius and all finite intercepts, including tangency and no-intercept cases. | Baseline | P |
+| C05 · Radius and x/y intercepts (98-99) | graph.conic.analyze / mixed | M-C05 · Expose circle radius and all finite intercepts, including tangency and no-intercept cases. | Baseline | P · API |
 | C06 · Modify, trace, zoom, sketch and pan inside Conic (97-99) | graph.conic.analyze / mixed | M-C06 · Run coefficient Modify, conic trace and permitted sketches without switching applications. | Open | P |
 
 ### 3D Graph
@@ -184,17 +206,17 @@ The page numbers refer to the OS 2.20 software guide. The 42 baseline capabiliti
 | Capability · guide pages | Engine / tier | Route and qualification scenario | Baseline | Gate |
 |---|---|---|---|---|
 | S01 · Three-object scenes and function/template selection (100-105) | graph3d.scene / binary64 | M-S01 · Toggle visibility while retaining each draft. Mix three objects and preserve slot identity. | Open | P |
-| S02 · Line and plane template variants (101-103) | graph3d.scene / binary64 | M-S02 · Every manual entry form maps to a deterministic core object and reopens in its original form. | Open | P |
-| S03 · Sphere, cylinder and cone templates (101-103) | graph3d.scene / binary64 | M-S03 · Verify positive dimensions, zero-axis rejection, end caps and equivalent expanded sphere coefficients. | Open | P |
+| S02 · Line and plane template variants (101-103) | graph3d.scene / binary64 | M-S02 · Every manual entry form maps to a deterministic core object and reopens in its original form. | Open | P · API |
+| S03 · Sphere, cylinder and cone templates (101-103) | graph3d.scene / binary64 | M-S03 · Verify positive dimensions, zero-axis rejection, end caps and equivalent expanded sphere coefficients. | Open | P · API |
 | S04 · Degenerate geometry errors (103) | graph3d.scene / binary64 | M-S04 · Every manual degenerate case fails clearly before drawing. Tiny valid directions remain distinct from zero. | Baseline | P |
 | S05 · Explicit and two-parameter surfaces (103-104) | graph3d.scene / binary64 | M-S05 · Honor the declared angle profile and separate domain topology from finite corner values. | Baseline | P |
-| S06 · Solids of revolution about X and Y (103-104) | graph3d.scene / binary64 | M-S06 · Support the reference system convention or explicitly expose both profile conventions. Validate coordinates against the chosen parameterization. | Open | P |
-| S07 · Independent XYZ view ranges and sampling grids (105-106) | graph3d.scene / binary64 | M-S07 · Separate axis bounds, parameter domains and grid resolutions. Show measured resource presets rather than unexplained limits. | Open | P |
+| S06 · Solids of revolution about X and Y (103-104) | graph3d.scene / binary64 | M-S06 · Support the reference system convention or explicitly expose both profile conventions. Validate coordinates against the chosen parameterization. | Open | P · API |
+| S07 · Independent XYZ view ranges and sampling grids (105-106) | graph3d.scene / binary64 | M-S07 · Separate axis bounds, parameter domains and grid resolutions. Show measured resource presets rather than unexplained limits. | Open | P · API |
 | S08 · Numeric camera angles, presets, manual rotation and spin (105-106,109) | UI / document state / — | M-S08 · Numeric viewpoint angles explicitly use degrees. Keyboard rotation, reset and automatic stop leave geometry unchanged. | Open | P |
 | S09 · Line/area colors and separate axis labels (104-105,268) | UI / document state / — | M-S09 · Persist object line/fill colors and independent axis/label visibility. Do not rely on color alone. | Open | P |
-| S10 · Template cross sections and analytic classification (106-107) | graph3d.slice / mixed | M-S10 · Qualify sphere tangency/empty/circle, plane coincidence and tilted finite cone/cylinder cap behavior. | Baseline | P |
+| S10 · Template cross sections and analytic classification (106-107) | graph3d.slice / mixed | M-S10 · Qualify sphere tangency/empty/circle, plane coincidence and tilted finite cone/cylinder cap behavior. | Baseline | P · API |
 | S11 · Cross sections of arbitrary surfaces (Beyond baseline) | graph3d.slice / mixed | M-S11 · A missing sampled contour never proves an empty section. Export extent, resolution and method with the result. | Baseline | P |
-| S12 · Line/plane intersections, relationships, angles and distances (107-109) | graph3d.relate / mixed | M-S12 · Label exactness as exact for the parsed binary64 coordinates. Test scaling, translation and operand swapping. | Baseline | P |
+| S12 · Line/plane intersections, relationships, angles and distances (107-109) | graph3d.relate / mixed | M-S12 · Label exactness as exact for the parsed binary64 coordinates. Test scaling, translation and operand swapping. | Baseline | P · API |
 | S13 · Trace coordinate entry and object navigation (108) | graph3d.trace / binary64 | M-S13 · Keyboard and pointer trace agree with kernel coordinates. Distinguish parameters from Cartesian coordinates. | Baseline | P |
 | S14 · Surface topology at discontinuities (Scientific correctness) | graph3d.scene / binary64 | M-S14 · Adaptive edge/cell checks mark discontinuities. No face or wire crosses the pole. Unresolved cells receive diagnostics. | Baseline | P |
 | S15 · 3D plot-point and text sketches (109-110) | UI / document state / — | M-S15 · Add world-coordinate points/text with projection, picking, persistence and export. | Open | P |
@@ -207,7 +229,7 @@ The page numbers refer to the OS 2.20 software guide. The 42 baseline capabiliti
 | R02 · Acyclic mixed-order dependencies (112-113) | calc.recurrence.table / decimal34 | M-R02 · Evaluate current-generation dependencies topologically. Accept legal rules in either declaration order and explain genuine cycles. | Baseline | P |
 | R03 · Cumulative sum origin by formula type (114) | calc.recurrence.table / decimal34 | M-R03 · Define the sum origin from the rule-set type and test Start greater than initial index, including AGY stride extensions. | Baseline | P |
 | R04 · Angle context and expression function coverage (112,267) | calc.recurrence.table / decimal34 | M-R04 · Use the shared AST/context. Sin(30) in DEG is .5. Catalog availability matches the kernel. | Baseline | P |
-| R05 · Table range up to 999 rows and index 1e6 (112) | calc.recurrence.table / decimal34 | M-R05 · Provide direct access for explicit formulas. Support baseline examples and clearly report work budgets for large recursive calculations. | Open | P |
+| R05 · Table range up to 999 rows and index 1e6 (112) | calc.recurrence.table / decimal34 | M-R05 · Provide direct access for explicit formulas. Support baseline examples and clearly report work budgets for large recursive calculations. | Open | P · API |
 | R06 · Sequence graphs, styles, selection and list export (114-118) | UI / document state / — | M-R06 · Graph selected terms or sums as points/lines. Preserve precision in exports and keep graph/table linkage. | Open | P |
 | R07 · Phase graphs for selected sequence pairs (115-116) | UI / document state / — | M-R07 · Choose any eligible pair, including cumulative columns, with an actionable error for a missing rule. | Open | P |
 | R08 · Step-by-step web graphs and an independent start (116-117) | UI / document state / — | M-R08 · Provide an independent seed, single-step/play controls and a reproducible fixed-point/convergence view. | Open | P |
@@ -220,12 +242,12 @@ The page numbers refer to the OS 2.20 software guide. The 42 baseline capabiliti
 | W02 · Constants evaluate once. Formulas remain live (60-61) | calc.sheet.recalculate / decimal34 | M-W02 · Commit 10+10 as frozen 20 and =A1*2 as a live formula. Make text entry explicit. | Baseline | P |
 | W03 · Text-entry marker and cell value types (60) | calc.sheet.recalculate / decimal34 | M-W03 · Accept the compatibility marker. Additional workspace conventions must roundtrip unambiguously. | Baseline | P |
 | W04 · Cell references and relative/absolute Fill (61-64) | calc.sheet.recalculate / decimal34 | M-W04 · Verify $A1, A$1 and $A$1 translation. Localize out-of-range errors and preserve atomic rollback. | Baseline | P |
-| W05 · Global alpha/list/matrix/vector bindings (61,68-69) | calc.sheet.recalculate / decimal34 | M-W05 · A assigned in Calculate is usable in Sheet. Recalculation tracks context revisions and transfer policies for text, blanks and errors. | Open | P |
+| W05 · Global alpha/list/matrix/vector bindings (61,68-69) | calc.sheet.recalculate / decimal34 | M-W05 · A assigned in Calculate is usable in Sheet. Recalculation tracks context revisions and transfer policies for text, blanks and errors. | Open | P · API |
 | W06 · CellIf/Min/Max/Mean/Median/Sum/Prod catalog (65-66) | calc.sheet.recalculate / decimal34 | M-W06 · Every catalog token executes. Aliases resolve centrally. Median and range-error cases are qualified. | Baseline | P |
 | W07 · GRAB reference insertion (64-65) | calc.sheet.recalculate / decimal34 | M-W07 · Insert a reference at the caret. Retain modifiers and keyboard/touch behavior. | Baseline | P |
 | W08 · Range/row/column selection and copy/cut/paste (59-64) | UI / document state / — | M-W08 · Provide keyboard/touch ranges, repeated paste with relative-reference changes, and atomic cut/move dependency updates. | Open | P |
 | W09 · Sequence-fill dialog (62) | calc.sheet.recalculate / decimal34 | M-W09 · Generate sequences into a selected cell with an overwrite preview and bounded work. | Open | P |
-| W10 · Sort, structural edits and clearing policies (66-67) | calc.sheet.recalculate / decimal34 | M-W10 · Structural edits update references with undo. Distinguish contents, format and all-state clearing. | Open | P |
+| W10 · Sort, structural edits and clearing policies (66-67) | calc.sheet.recalculate / decimal34 | M-W10 · Structural edits update references with undo. Distinguish contents, format and all-state clearing. | Open | P · API |
 | W11 · Named workbook New/Open/Save As/Delete (67) | UI / document state / — | M-W11 · Provide named versioned workbooks, duplication, recovery and safe import/export. | Open | P |
 | W12 · Cell colors and formatting (68) | UI / document state / — | M-W12 · Keep formatting separate from values. Preserve it during editing and provide high-contrast alternatives. | Open | P |
 | W13 · Manual/automatic recalculation and variable changes (70,266) | calc.sheet.recalculate / decimal34 | M-W13 · Manual mode retains cached values until Recalc. Stale results are visibly identified after a context change. | Open | P |
@@ -242,8 +264,8 @@ The page numbers refer to the OS 2.20 software guide. The 42 baseline capabiliti
 | B03 · Element details, illustrations and descriptions (189-190) | database.lookup / catalog | M-B03 · Add appropriately licensed offline educational content as an optional module, with provenance and text alternatives. | Outside core | D |
 | B04 · Weight overrides, bracket status and reset (191-192) | database.lookup / catalog | M-B04 · Keep reference values immutable. Identify overrides and edition. Expose bracket meaning and individual/all reset. | Open | P |
 | B05 · Full periodic-table transfer to Spreadsheet (192) | database.lookup / calc.sheet.recalculate / mixed | M-B05 · Transfer all 118 rows and four fields to the chosen sheet in one action and inspect the first and last records. | Open | P |
-| B06 · Physical constants, CODATA edition and uncertainty (192-194) | database.lookup / mixed | M-B06 · Carry metadata into calculations rather than discarding it when copying a number. Distinguish an exact quantity from a rounded decimal expansion. | Baseline | P |
-| B07 · Constant overrides, favorites and variable transfer (193-194) | database.lookup / mixed | M-B07 · Persist preferences safely and identify reference versus user values in every transfer. Define reset behavior for favorites. | Baseline | P |
+| B06 · Physical constants, CODATA edition and uncertainty (192-194) | database.lookup / mixed | M-B06 · Carry metadata into calculations rather than discarding it when copying a number. Distinguish an exact quantity from a rounded decimal expansion. | Baseline | P · API, browser |
+| B07 · Constant overrides, favorites and variable transfer (193-194) | database.lookup / mixed | M-B07 · Persist preferences safely and identify reference versus user values in every transfer. Define reset behavior for favorites. | Baseline | P · browser |
 
 ### Geometry
 
@@ -252,13 +274,13 @@ The page numbers refer to the OS 2.20 software guide. The 42 baseline capabiliti
 | J01 · A dependency-based Geometry document (159-162) | geometry.scene / mixed | M-J01 · Create a versioned construction DAG with stable IDs, dependencies, transactions, undo/redo and its own angle/grid context. | Baseline | P |
 | J02 · Points, segments, lines, rays, vectors, circles and arcs (163-164) | geometry.scene / mixed | M-J02 · Create primitives, move parent points and preserve incidence. Distinguish finite segments, rays and infinite lines. | Baseline | P |
 | J03 · Polygons, regular polygons and function graphs (163-164) | geometry.scene / mixed | M-J03 · Constraints preserve shape during dragging. Support the manual's 3–12 regular polygons and declared function angle convention. | Baseline | P |
-| J04 · Selection, move, hide, color, labels and undo/redo (164-168) | geometry.scene / mixed | M-J04 · Provide keyboard/touch selection, stacking and undo. Compatibility character limits can be separate from a larger workspace mode. | Open | P |
+| J04 · Selection, move, hide, color, labels and undo/redo (164-168) | geometry.scene / mixed | M-J04 · Provide keyboard/touch selection, stacking and undo. Compatibility character limits can be separate from a larger workspace mode. | Open | P · browser, Windows |
 | J05 · Perpendicular/parallel lines, bisectors, midpoint, intersection and tangent (169-171) | geometry.scene / mixed | M-J05 · Recompute using robust predicates. Report degenerate/ambiguous states without arbitrary branch jumps. | Baseline | P |
 | J06 · Reflection, translation, rotation, dilation and point reflection (171-173) | geometry.scene / mixed | M-J06 · Preserve parent links and parameters. Qualify compositions, negative scale and angle units. | Baseline | P |
-| J07 · Measurements, equations and locked constraints (174-178) | geometry.scene / mixed | M-J07 · Reproduce the manual's locked 90-degree triangle while dragging. Diagnose under/overconstrained systems. | Baseline | P |
+| J07 · Measurements, equations and locked constraints (174-178) | geometry.scene / mixed | M-J07 · Reproduce the manual's locked 90-degree triangle while dragging. Diagnose under/overconstrained systems. | Baseline | P · browser, Windows |
 | J08 · Live measurement expressions and annotations (177-180) | geometry.scene / mixed | M-J08 · Update labels from dependencies, detect cycles and preserve units and source expressions in export. | Baseline | P |
-| J09 · Animation, loci, trace and measurement tables (181-187) | geometry.animate / binary64 | M-J09 · Animate a point on a path, inspect steps and export reproducible measurement tables with up to 26 baseline columns. | Baseline | P |
-| J10 · Named construction files and background images (166-168) | UI / document state / — | M-J10 · Save and reopen a named construction, preserving identity, display state and measurements. Background image imports are deferred. | Open | P |
+| J09 · Animation, loci, trace and measurement tables (181-187) | geometry.animate / binary64 | M-J09 · Animate a point on a path, inspect steps and export reproducible measurement tables with up to 26 baseline columns. | Baseline | P · browser, Windows |
+| J10 · Named construction files and background images (166-168) | UI / document state / — | M-J10 · Save and reopen a named construction, preserving identity, display state and measurements. Background image imports are deferred. | Open | P · browser, Windows |
 
 ### Offline laboratory
 
@@ -289,28 +311,28 @@ These are reference and qualification mappings. Gate status concerns PCT evidenc
 |---|---|---|---|---|---|
 | SA3-01 · Freeze qualified scope and method inventory | meta.versions / results inspector | mixed | A4-056 | E-13 scoped tiers | P |
 | SA3-02 · Reproduce earlier findings and actual user routes | pcalc-api / user routes above | mixed | A4-057 | E-13 regression subset | P |
-| SA3-03 · Predeclare domain/tolerance/algorithm and verify independently | calc.*, graph.*, stats.* / Calculate and Statistics | mixed | A4-058 | Baseline oracle | P |
-| SA3-04 · NIST StRD statistical tests | calc.stats, stats.regression, stats.inference / Statistics | binary64 | A4-059 · StRD fixtures | StRD gate open | P |
-| SA3-05 · Units and constants provenance | units.convert, database.lookup / Units and Database | mixed | A4-060 · SA-EX-01…04 | Versioned constants / unit ratios | P |
+| SA3-03 · Predeclare domain/tolerance/algorithm and verify independently | calc.*, graph.*, stats.* / Calculate and Statistics | mixed | A4-058 | Baseline oracle | P · API |
+| SA3-04 · NIST StRD statistical tests | calc.stats, stats.regression, stats.inference / Statistics | binary64 | A4-059 · StRD fixtures | StRD gate open | P · API |
+| SA3-05 · Units and constants provenance | units.convert, database.lookup / Units and Database | mixed | A4-060 · SA-EX-01…04 | Versioned constants / unit ratios | P · API |
 | SA3-06 · Warnings propagate to all outputs | all result consumers / LCD, history, copy, export | mixed | A4-061 | Partial result metadata | P |
 | SA3-07 · Fault injection and bounded execution | host storage and worker / import and recovery | — | A4-062 · coordinator | E-13 recovery subset | P |
 | SA3-08 · Reproducible validation and independent review | release evidence / independent replay | mixed | A4-063 · coordinator | Local baseline ledger | P |
 | STD-01 · IEEE 754-2019 | calc.scientific.eval / Calculate | mixed | A4-056, A4-058 | Scoped tiers | P |
 | STD-02 · IEEE 1788-2015 (inactive-reserved) | Future interval methods / no v3 route | — | A4-067 · enclosure distinction | Outside scope | D · v4.x |
-| STD-03 · BIPM SI 9th ed v4.01 (2026) | units.convert / Units | mixed | A4-060, A4-072 | Conversion oracles | P |
-| STD-04 · NIST CODATA 2022 | database.lookup / Database | mixed | SA-EX-04, A4-073 | 2022 catalog | P |
+| STD-03 · BIPM SI 9th ed v4.01 (2026) | units.convert / Units | mixed | A4-060, A4-072 | Conversion oracles | P · API |
+| STD-04 · NIST CODATA 2022 | database.lookup / Database | mixed | SA-EX-04, A4-073 | 2022 catalog | P · API |
 | STD-05 · JCGM 100:2008 + Amd.1:2026; GUM-1/6/5 | Future quantity model / uncertainty workspace | — | SA-EX-06…09, A4-068…070 | No propagation workspace | P · uncertainty deferred |
 | STD-06 · JCGM 101:2008; 102:2011 | Future propagation / uncertainty workspace | — | A4-071 | No propagation workspace | D · v4.x |
-| STD-07 · NIST StRD | calc.stats, stats.regression, stats.inference / Statistics | binary64 | A4-059 · StRD fixtures | Independent baseline oracle | P |
+| STD-07 · NIST StRD | calc.stats, stats.regression, stats.inference / Statistics | binary64 | A4-059 · StRD fixtures | Independent baseline oracle | P · API |
 | STD-08 · NIST DLMF | calc.stats / Distribution | binary64 | A4-058, SA-EX-12 | Tail and boundary tests | P |
 | STD-09 · ISO/IEC 25010:2023 | quality across engine and host / workspaces | mixed | A4-056, A4-063 | Partial E-13 evidence | P |
 | STD-10 · ISO/IEC/IEEE 29119-2:2021 | verification records / actual user routes | mixed | A4-057…059, A4-063 | E-13 test records | P |
 | STD-11 · ASME VVUQ / V&V 10-2019 (R2025) | intended-use guidance / manual and exports | — | A4-063, A4-074 | No domain qualification | P |
-| STD-12 · WCAG 2.2 | UI / reader, calculator, result navigation | — | A4-079…083, A4-095 | Prior browser checks | P |
+| STD-12 · WCAG 2.2 | UI / reader, calculator, result navigation | — | A4-079…083, A4-095 | Prior browser checks | P · reader |
 
 ## Executable cross-reference
 
-These IDs select the mathematical or wire-contract part of the associated findings. The sprint switch runs the complete set. The M- scenarios above additionally cover UI entry, persistence, and visual behavior where applicable. The case manifest specifies the input, fields, tolerances and negative controls. Self-checking that manifest computes expected values without a candidate engine.
+These IDs locate the post-merge native/WASM observations in the sprint report. They cover the mathematical or wire-contract part of each group. The M- scenarios above additionally cover UI entry, persistence, and visual behavior where applicable. The case manifest specifies the input, fields, tolerances and negative controls. Self-checking that manifest computes expected values without a candidate engine.
 
 | Related scope | Registered case IDs |
 |---|---|
@@ -344,7 +366,7 @@ On the isolated baseline, 96 of 96 case sequences returned byte-identical native
 | Pontius | 9 | 13.1869 across the coefficient vector |
 | SiRstv | 10 | 13.0592 for the F statistic |
 
-The reference self-check used Python 3.14.3, mpmath 1.3.0, NumPy 2.5.5 and SciPy 1.18.1. The reference-manifest SHA-256 is `5515dda2d8e85eb1c0f47a39032085e25a8dd4393020cd2d48f3700f764e5c8a`. Native bridge SHA-256 was `153f31a76c8436f5ac1d8ac9904f8e27d90a2d3669bef5d440297bd538e8e3aa`. The baseline WASM matched the E-13 SHA-256, `c5df38efa2e3018951e0cd516cd49c87c26fd746486b19310ba42557355b392a`. Run the gated suite on the integrated build to obtain the release observations.
+The reference self-check used Python 3.14.3, mpmath 1.3.0, NumPy 2.5.5 and SciPy 1.18.1. The reference-manifest SHA-256 is `5515dda2d8e85eb1c0f47a39032085e25a8dd4393020cd2d48f3700f764e5c8a`. Native bridge SHA-256 was `153f31a76c8436f5ac1d8ac9904f8e27d90a2d3669bef5d440297bd538e8e3aa`. The baseline WASM matched the E-13 SHA-256, `c5df38efa2e3018951e0cd516cd49c87c26fd746486b19310ba42557355b392a`. The post-merge evidence lookup above gives the integrated artifact identities and local observations.
 
 ## Evidence inputs and limits
 
@@ -355,4 +377,4 @@ The revisions below identify the specific UTF-8 CSV inputs used to prepare this 
 - `Scientific_Assurance_Traceability.csv` — SHA-256 `22890c40068a7b08a3f1da73d15e251903555c23edd56d4c1f9c538e210bf247`.
 - `v4_acceptance_tests_rev02.csv` — SHA-256 `97d8229d6a7f077df3584f2dbf7eee0ce69ad9bdf7b516dcca1c68afef77463e`.
 
-The web/phone platform profile covers the normal calculator workspace. Independent Mini windows belong to native desktop. The OS calculator-key binding uses Windows AppKey 18. The mobile reader gates are A4-079 through A4-081. Native host behavior, assistive technology, physical mobile devices, D4 visual acceptance and a public reproducibility bundle require separate evidence. The Android package, optional programming runtime, offline lab, hardware acquisition and exam mode carry no Wave 1 release claim.
+The web/phone platform profile covers the normal calculator workspace. Independent Mini windows belong to native desktop. The OS calculator-key binding uses Windows AppKey 18. The mobile reader gates are A4-079 through A4-081. The E-14 Windows checks cover the named native workflows. Other native hosts, assistive-technology user trials, physical mobile devices, D4 visual acceptance and a public reproducibility bundle retain separate evidence requirements. The Android package, optional programming runtime, offline lab, hardware acquisition and exam mode carry no Wave 1 release claim.

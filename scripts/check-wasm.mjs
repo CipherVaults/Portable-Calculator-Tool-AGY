@@ -387,6 +387,27 @@ function getCalcGoldenCases() {
   ];
   return [
     ...graphCases.map(([op,req])=>({op,req:JSON.stringify(req),expectOk:true})),
+    {
+      op: "calc.recurrence.table",
+      req: JSON.stringify({
+        rules: [{ id: "a", order: 0, rhs: "n", seeds: [] }],
+        initialIndex: 0, start: 0, step: 1, count: 999,
+      }),
+      expectOk: true,
+      expectFields: { completed: 999, work: 999 },
+    },
+    ...[
+      ["speed of light in vacuum", "299792458", true, "0", "exact"],
+      ["Newtonian constant of gravitation", "6.67430e-11", false, "0.00015e-11", "approximate"],
+    ].map(([key, value, definitionExact, standardUncertainty, exactness]) => ({
+      op: "database.lookup",
+      req: JSON.stringify({ library: "constants", key }),
+      expectOk: true,
+      expectFields: {
+        value, definitionExact, standardUncertainty, exactness,
+        constantsEdition: "NIST-CODATA-2022", errorEstimate: null, rigorousBound: null,
+      },
+    })),
     // Exact 34-digit decimal arithmetic & half-even rounding
     { op: "calc.scientific.eval", req: '{"expression":"0.1 + 0.2","angleUnit":"deg"}', expectOk: true, expectValue: "0.3" },
     { op: "calc.scientific.eval", req: '{"expression":"1 / 3","angleUnit":"deg"}', expectOk: true, expectValue: "0.3333333333333333333333333333333333" },
@@ -750,7 +771,7 @@ async function checkGeneratedInstrumentRequests(wasm, bridge) {
     add("calc.recurrence.table", {
       rules: [{ id: "a", order: 1, seeds: [String(b)], rhs: `a(n)+${a}` }],
       initialIndex: 0, start: 0, step: 1, count: last + 1, withCumulative: true,
-    }, { count: 201 }, `rows.${last}.sums.a`, (last + 1) * b + a * last * (last + 1) / 2);
+    }, { count: 1000 }, `rows.${last}.sums.a`, (last + 1) * b + a * last * (last + 1) / 2);
 
     const hi = b + c;
     add("calc.inequality.solve", {
@@ -989,15 +1010,11 @@ async function main() {
         if (parsed.ok !== "true") {
           throw new Error(`calc golden #${j} expected ok:true, got ${wasmOut}`);
         }
-        if (item.expectValue !== undefined && parsed.result.value !== item.expectValue) {
-          throw new Error(
-            `calc golden #${j} value mismatch: want ${item.expectValue}, got ${parsed.result.value}`
-          );
-        }
-        if (item.expectDisplay !== undefined && parsed.result.display !== item.expectDisplay) {
-          throw new Error(
-            `calc golden #${j} display mismatch: want ${item.expectDisplay}, got ${parsed.result.display}`
-          );
+        const expectedFields = { value: item.expectValue, display: item.expectDisplay, ...item.expectFields };
+        for (const [field, expected] of Object.entries(expectedFields)) {
+          if (expected !== undefined && parsed.result[field] !== expected) {
+            throw new Error(`calc golden #${j} (${item.op}) ${field}: want ${expected}, got ${parsed.result[field]}`);
+          }
         }
       } else {
         if (parsed.ok !== "false" || parsed.error.code !== item.expectCode) {

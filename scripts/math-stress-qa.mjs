@@ -369,10 +369,6 @@ async function runAuditUiAndQolRegression() {
 }
 
 async function main() {
-  if (process.argv.includes("--v3-sprint")) {
-    const { runSprint } = await import("./math-stress-v3-sprint.mjs");
-    return runSprint({ root, output, run, oracle, WasmEngine, ENGINE_WASM, buildBridge });
-  }
   mkdirSync(output, { recursive: true });
   const cases = oracle("cases").filter(c => (!spatialOnly || c.op.startsWith("graph3d.")) &&
     (!statsOnly || c.op.startsWith("stats.")) && (!geometryOnly || c.op.startsWith("geometry.")));
@@ -381,14 +377,18 @@ async function main() {
   }
   buildBridge();
   const binary = join(
-    root,
-    "target",
+    process.env.CARGO_TARGET_DIR || join(root, "target"),
     "release",
     "examples",
     process.platform === "win32" ? "api_bridge.exe" : "api_bridge",
   );
   const bytes = readFileSync(ENGINE_WASM);
   const wasm = new WasmEngine((await WebAssembly.instantiate(bytes)).instance);
+  let sprint;
+  if (process.argv.includes("--v3-sprint")) {
+    const { runSprint } = await import("./math-stress-v3-sprint.mjs");
+    sprint = await runSprint({ binary, bytes, output, oracle, run, wasm });
+  }
   const inputs = [];
   const requests = cases.map((c) => {
     const req = { ...c.req };
@@ -453,6 +453,7 @@ async function main() {
   const enginePass = engine.filter((c) => c.pass).length;
   const uiPass = ui.filter((c) => c.pass).length;
   const summary = {
+    ...(sprint && { sprint }),
     engineCases: engine.length,
     enginePass,
     uiObservations: ui.length,
@@ -474,6 +475,7 @@ async function main() {
     geometryCases: cases.filter(c => c.op.startsWith("geometry.")).length,
     geometryUiObservations: ui.filter(r => r.id.startsWith("geo-")).length,
     pass:
+      (sprint?.pass ?? true) &&
       enginePass === cases.length &&
       auditEnginePass === auditEngine.length &&
       (diagnostic || (!uiFailure && ui.length > 0 && uiPass === ui.length && missing.length === 0 && auditUiPass === auditUi.length)),
@@ -488,6 +490,7 @@ async function main() {
     `Run at ${new Date().toISOString()} on ${cleanSource ? "clean commit" : "the working tree based on"} \`${head}\`.`,
     `Native bridge SHA-256 \`${sha256(readFileSync(binary))}\`. WASM SHA-256 \`${hash}\`.`,
     "",
+    ...(sprint ? [`Wave 1 independent references ${sprint.passed}/${sprint.executed}. Full observations in [V3_SPRINT_ORACLES.json](V3_SPRINT_ORACLES.json).`] : []),
     `Engine ${enginePass}/${cases.length}. Byte-identical native/WASM envelopes ${summary.matchedParity}/${cases.length}.`,
     diagnostic
       ? "Engine-only diagnostic run."

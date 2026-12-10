@@ -282,6 +282,8 @@ export function createProbSimApp({ changeTab, listBook }) {
         const columns = {};
         for (const [key, values] of Object.entries(batch.columns || {})) {
           const earlier = result.columns?.[key];
+          // A sum column exists only if every trial's integer sum fits the engine's range.
+          if (!Array.isArray(earlier) && key === "sum") continue;
           if (!Array.isArray(earlier)) throw Error(t("sci.invalid"));
           const offset = key === "cumulativeHeads" ? earlier.at(-1) || 0 : 0;
           columns[key] = earlier.concat(values.map(n => n + offset));

@@ -268,7 +268,8 @@ async function detectLaunchContext() {
       // ignore if command unavailable
     }
   }
-  const rejectedMini = mini && platformCapabilities().miniWindows === "unavailable";
+  const legacyMiniSlot = /^(?:[1-9]|[1-4]\d|50)$/.test(params.get("mini") || "");
+  const rejectedMini = (mini || legacyMiniSlot) && platformCapabilities().miniWindows === "unavailable";
   if (rejectedMini) {
     const route = new URL(window.location.href);
     for (const key of ["mini", "slot", "hist"]) route.searchParams.delete(key);

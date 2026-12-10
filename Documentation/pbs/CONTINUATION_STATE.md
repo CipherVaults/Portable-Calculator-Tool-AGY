@@ -2,6 +2,14 @@
 
 **Last updated:** 2026-12-10
 
+## Wave 1 integration handoff · 10 December 2026
+
+Antigravity’s next action is independent Security/D4 and governance review of the local `dev` candidate based on `ec871cf7a37bde81745b691904a2eadbd65fd80d`. Use the executable and engine digests in [ledger E-14](EXECUTION_AND_CODING_LEDGER.md#e-14--wave-1-integration-and-local-qualification) to match the candidate to its evidence. Publication to `origin/dev`, Wave 2 authorization, owner acceptance and release promotion remain separate decisions.
+
+The local evidence directory is `qa_v3_rev02_wave1`. Start with `verified-artifacts.json`, then `math-stress/V3_SPRINT_ORACLES.json` and `math-stress/MATH_ACCURACY_REPORT.md`. Gate commands and exit statuses are in `logs/`. The standard (15), Geometry (5) and workflow (20) capture directories contain the desktop evidence. See the [conformance matrix](V3_CONFORMANCE_MATRIX.md) for the scope of the reference cases and outstanding review routes.
+
+To reproduce, use PowerShell, the locked Rust and JavaScript dependencies, local Chromium/WebView2, and the Python reference library versions recorded in the sprint report. Build the manual, deterministic WASM and web assets before packaging. Set `PCT_MATH_QA_DIR` to the intended report directory and run `node scripts/math-stress-qa.mjs --v3-sprint` for both math suites. Run the standard, Geometry and workflow desktop gates sequentially with separate output directories.
+
 ## v3.0.0 Geometry + GPT-6 Pro Audit P1/P2 + AGY-100 PRO QoL handoff · 10 December 2026
 
 Verified product tip on `dev`: `c5953b3ab7f022dffc743b03a9f4046530478a71` (commits `4a83282`, `a298587`, `2acf488`, `c5953b3` on top of Geometry baseline `fd65ff7`), plus cherry-picked `origin/main` visual `README.md` + 17 `docs/screenshots/*.png` (`30b9457`) and AI PBS v1.1 records. See [E-13](EXECUTION_AND_CODING_LEDGER.md#e-13--v300-geometry-gpt-6-pro-audit-p1p2-hardening--agy-100-pro-qol) for the full verification matrix, artifact hashes, and fixed finding IDs.

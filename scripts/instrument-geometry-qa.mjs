@@ -20,9 +20,12 @@ export async function verifyInstrumentRegistration(page, {touch = false, fittedM
     const rect = node => node.getBoundingClientRect().toJSON();
     const body = document.querySelector("#card-scientific");
     return {face:rect(body), lcd:rect(document.querySelector("#sciLcd")),
-      keys:[...body.querySelectorAll("button[data-key-id]")].map(k => ({
-        id:k.dataset.keyId, cap:rect(k.querySelector(".instrument-cap")), hit:rect(k)
-      })), scrollWidth:document.documentElement.scrollWidth, viewport:innerWidth,
+      keys:[...body.querySelectorAll("button[data-key-id]")].map(k => {
+        const cap = k.querySelector(".instrument-cap");
+        const paint = getComputedStyle(cap);
+        return {id:k.dataset.keyId, cap:rect(cap), hit:rect(k),
+          radius:paint.borderTopLeftRadius, backgroundImage:paint.backgroundImage};
+      }), scrollWidth:document.documentElement.scrollWidth, viewport:innerWidth,
       direction:getComputedStyle(body).direction};
   })()`);
   const unit = face.width / 368;
@@ -46,13 +49,16 @@ export async function verifyInstrumentRegistration(page, {touch = false, fittedM
   for (const [row, [cy, ids]] of ROWS.entries()) {
     const columns = row < 5 ? CONTROL_COLUMNS : NUMBER_COLUMNS;
     for (const [column, id] of ids.entries()) {
-      const {cap, hit} = byId.get(id);
+      const {cap, hit, radius, backgroundImage} = byId.get(id);
       near((cap.x + cap.width / 2 - face.x) / unit, columns[column], id + " x");
       near((cap.y + cap.height / 2 - face.y) / unit, id === "down" ? 425 : cy, id + " y");
       if (!id.startsWith("page-")) {
         const diameter = id === "ok" ? 34 : (row < 2 || id === "down") ? 31 : row < 5 ? 31.5 : 40;
         near(cap.width / unit, diameter, id + " diameter");
-        assert(Math.abs(cap.width / cap.height - 1) < .02, id + " is not circular");
+        assert(Math.abs(cap.width / cap.height - 1) < .02, id + " cap proportions");
+        const roundControl = ["up", "down", "left", "right", "ok"].includes(id);
+        assert.equal(radius, roundControl ? "50%" : "32%", id + " cap corners");
+        assert.equal(backgroundImage, "none", id + " flat cap finish");
       }
       if (touch) assert(Math.min(hit.width, hit.height) >= 44, id + " touch target below 44 CSS px");
     }

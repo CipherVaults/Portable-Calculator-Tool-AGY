@@ -11,13 +11,13 @@ export async function verifyScientificUi(page) {
     await key("home");
     await click('[data-app="' + app + '"]');
   };
-  const set = (selector, value) =>
+  const set = (selector, value, event = null) =>
     page.evaluate(
       "(()=>{const f=document.querySelector(" +
         JSON.stringify(selector) +
         ");f.value=" +
         JSON.stringify(value) +
-        ';f.dispatchEvent(new Event(f.tagName==="SELECT"?"change":"input",{bubbles:true}));})()',
+        ';f.dispatchEvent(new Event(' + JSON.stringify(event) + ' ?? (f.tagName==="SELECT"?"change":"input"),{bubbles:true}));})()',
     );
 
   const waitText = (text) =>
@@ -123,10 +123,25 @@ export async function verifyScientificUi(page) {
   await open("equation");
   await key("exe");
   await waitText("= 2");
+  await key("prev");
+  await set("#sci-equation-action", "solver");
+  await set("#sci-equation-equation", "TEMP=DELTA_T+1");
+  await set("#sci-equation-target", "TEMP");
+  await set("#sci-equation-bindings", "DELTA_T=7");
+  await key("exe");
+  await waitText("TEMP = 8");
   await open("matrix");
   await set("#sci-matrix-action", "rref");
   await key("exe");
   await page.waitFor('document.querySelectorAll("#sciLcdViewport .book-matrix-row").length===2');
+  await key("prev");
+  await set("#sci-matrix-action", "scale");
+  await set("#sci-matrix-size", "1");
+  await set("#sci-matrix-matrixMode", "complex");
+  await set("#sci-matrix-A00", "1+i");
+  await set("#sci-matrix-scalar", "i");
+  await key("exe");
+  await page.waitFor('/[-−]1\\s*\\+\\s*i/.test(document.querySelector("#sciLcdViewport .book-matrix-row")?.textContent)');
   await open("stat");
   for (const tab of ["lists", "models", "chart", "tests", "intervals", "parameters"]) {
     await page.waitFor('document.querySelector("#card-scientific").dataset.lcdTab === ' + JSON.stringify(tab));
@@ -137,6 +152,37 @@ export async function verifyScientificUi(page) {
   await open("distribution");
   await key("exe");
   await waitText("0.84134");
+  await open("probsim");
+  // With this seed the first pair overflows the signed sum and the second fits.
+  for (const [field, value] of Object.entries({
+    kind: "integer", trials: "1", seed: "39", draws: "2", min: "1073741822", max: "1073741825",
+  })) await set('#sciLcdViewport [data-prob-field="' + field + '"]', value);
+  await click('#sciLcdViewport [data-prob-action="restart"]');
+  await page.waitFor('document.querySelector(\'#sciLcdViewport [data-prob-progress="1"]\')');
+  await key("prev");
+  await click('#sciLcdViewport [data-prob-action="continue"]');
+  await page.waitFor('document.querySelector(\'#sciLcdViewport [data-prob-progress="2"]\')');
+  const preview = await page.evaluate('document.querySelector("#sciLcdViewport .prob-export output").textContent');
+  assert.match(preview, /x1 → .*1 · x2 → .*2$/);
+  assert.ok(!preview.includes("Σ"));
+
+  await open("graph3d");
+  const pane = "#sciWbSolverPane ";
+  await set(pane + '[data-g3-field="z"]', "sin(x)+cos(y)");
+  await click(pane + '[data-g3-action="draw"]');
+  await page.waitFor('document.querySelector("#sciWbSolverPane .g3-window summary")');
+  await click(pane + ".g3-window summary");
+  for (const [field, value] of Object.entries({ zRange: "-3; 1", uResolution: "8", vResolution: "12" })) {
+    await set(pane + '[data-g3-field="' + field + '"]', value, "change");
+  }
+  await click(pane + '[data-g3-tab="slice"]');
+  await page.waitFor('document.querySelector(\'#sciWbSolverPane [data-g3-result="resolution"]\')?.textContent === "8 × 12"');
+  assert.equal(await page.evaluate('document.querySelector(\'#sciWbSolverPane [data-g3-result="sampleExtent"]\').textContent'),
+    "X (-5, 5) · Y (-5, 5) · Z (-3, 1)");
+  assert.deepEqual(await page.evaluate(`(() => {
+    const slider = document.querySelector('#sciWbSolverPane [data-g3-field="slider"]');
+    return [slider.min, slider.max, slider.step];
+  })()`), ["-3", "1", "0.02"]);
   await open("calculate");
   await key("tools");
   await page.evaluate(

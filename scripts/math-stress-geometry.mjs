@@ -14,11 +14,11 @@ const paint = page => page.evaluate(() => new Promise(done =>
 
 // All construction and measurement inputs go through the same controls as a
 // user. Read only the numbers, cells and SVG marks rendered on each surface.
-export function geometryDriver(page, mini = false) {
+export function geometryDriver(page, lcdOnly = false) {
   const lcd = page.locator(".geo-lcd");
   const desktop = page.locator(".geo-companion");
-  const pane = mini ? lcd : desktop;
-  const scopes = mini ? [lcd] : [lcd, desktop];
+  const pane = lcdOnly ? lcd : desktop;
+  const scopes = lcdOnly ? [lcd] : [lcd, desktop];
   const field = name => pane.locator(`[data-geo-field="${name}"]`);
   const action = name => pane.locator(`[data-geo-action="${name}"]`);
   const mark = (scope, id) => scope.locator(`[data-geo-object="${id}"]`).first();
@@ -31,7 +31,7 @@ export function geometryDriver(page, mini = false) {
   async function tool(group, name) {
     await pane.locator(`[data-geo-group="${group}"]`).click();
     const item = pane.locator(`[data-geo-tool="${name}"]`);
-    if (mini && !(await item.count()) && await action("page").count()) await action("page").click();
+    if (lcdOnly && !(await item.count()) && await action("page").count()) await action("page").click();
     await item.click();
     if (["new", "undo", "redo", "pause"].includes(name)) {
       await pane.locator(".geo-panel-heading").waitFor({state:"detached"});
@@ -351,22 +351,26 @@ async function checkGeometryLocales(ui) {
   const themes = ["terminal","daylight","retro"];
   const groups = ["draw","construct","transform","measure","animate","figure"];
   for (const [i,[lang]] of languageMenu.entries()) {
-    const theme = themes[i % themes.length], mini = i % 2 === 0;
+    const theme = themes[i % themes.length], phone = i % 2 === 0;
     const catalog = JSON.parse(readFileSync(new URL("../web/i18n/" + lang + ".json", import.meta.url)));
     const expected = {lang, dir:lang === "ar" ? "rtl" : "ltr", theme, contrast:"more",
       groups:groups.map(group => catalog["geo." + group]), x:2};
     await ui.observe("geo-locale-" + lang, lang + " Geometry menus, high contrast and coordinate measurement",
       expected, async () => {
         const page = await ui.page.context().browser().newPage({
-          viewport:mini ? {width:310,height:694} : {width:1440,height:900},
+          viewport:phone ? {width:310,height:694} : {width:1440,height:900},
+          hasTouch:phone, isMobile:phone,
         });
         try {
           page.setDefaultTimeout(3500);
           const url = new URL(ui.page.url());
-          url.search = new URLSearchParams({lang,theme,view:"scientific",...(mini ? {mini:"1"} : {})}).toString();
+          url.search = new URLSearchParams({lang,theme,view:"scientific"}).toString();
           await page.goto(url.href);
           await page.waitForSelector('html[data-engine-ready="true"]');
-          const driver = geometryDriver(page, mini);
+          assert.equal(await page.locator("body.is-mini-mode").count(), 0);
+          // The ordinary phone layout presents the LCD without a companion pane.
+          assert.equal(await page.locator(".instrument-phone-nav").isVisible(), phone);
+          const driver = geometryDriver(page, phone);
           await driver.open();
           await driver.create({objects:[{kind:"point",id:"A",x:2,y:3}],measures:[{kind:"x",refs:["A"]}]});
           const state = await page.locator("html").evaluate(n => ({lang:n.lang,dir:n.dir,

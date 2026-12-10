@@ -15,6 +15,7 @@ import { runListUi } from "./stats-lists-qa.mjs";
 
 const numeric = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i;
 const normalize = (v) => String(v).trim().replaceAll("−", "-").replaceAll(" ", "");
+const decimalNotation = (s) => s.replace(/\s*×\s*10\^([+-]?\d+)/g, "e$1");
 
 function differences(actual, expected, tolerance, errors) {
   if (Array.isArray(expected))
@@ -29,8 +30,8 @@ function differences(actual, expected, tolerance, errors) {
       typeof actual === "object" &&
       Object.entries(expected).every(([key, val]) => differences(actual[key], val, tolerance, errors))
     );
-  const a = normalize(actual),
-    b = normalize(expected);
+  const b = normalize(expected);
+  const a = numeric.test(b) ? decimalNotation(normalize(actual)) : normalize(actual);
   if (!numeric.test(a) || !numeric.test(b)) return a === b;
   // Match decimal coefficients at a common scale before subtraction. Binary64
   // subtraction here would silently pass adjacent 34-digit mantissas.
@@ -207,6 +208,7 @@ export async function runMathUi(cases = [], serverOptions = {}) {
           await key("settings");
           await menu(/number format|decimal mode|display format/i);
           await menu("SCI");
+          await menu("SCI 5");
         } else await format(names[representation]);
         if (["exact", "improper", "mixed"].includes(representation))
           return loc("#sciExactDisplay:visible").getAttribute("aria-label");
@@ -217,6 +219,7 @@ export async function runMathUi(cases = [], serverOptions = {}) {
           await key("settings");
           await menu(/number format|decimal mode|display format/i);
           await menu("NORM");
+          await menu("NORM 1");
         }
         return actual.replace(" × 10^", "e");
       });
@@ -570,7 +573,7 @@ async function sciencePanels(ui, cases, angle) {
           return Array.isArray(expected[0]) ? matrix : matrix.flat();
         }
         const parseComplex = (s) => {
-          s = normalize(s).replaceAll(" ", "");
+          s = decimalNotation(normalize(s)).replaceAll(" ", "");
           if (!s.endsWith("i")) return [s, "0"];
           const body = s.slice(0, -1);
           const j = Array.from(body).findIndex(
@@ -582,8 +585,16 @@ async function sciencePanels(ui, cases, angle) {
             imaginary === "" || imaginary === "+" ? "1" : imaginary === "-" ? "-1" : imaginary,
           ];
         };
-        if (view === "complex") return parseComplex(await host.innerText());
-        if (view === "polar") return (await host.innerText()).split("∠").map((s) => s.trim());
+        const readQuantity = () => host.evaluate(el => {
+          // The result precedes its diagnostic rows. Preserve the exponent in
+          // textbook superscripts when converting the displayed number to text.
+          const group = el.querySelector(".book-results:has(> small)");
+          const value = (group ? group.firstChild : el).cloneNode(true);
+          for (const sup of value.querySelectorAll?.("sup") ?? []) sup.prepend("^");
+          return value.textContent;
+        });
+        if (view === "complex") return parseComplex(await readQuantity());
+        if (view === "polar") return (await readQuantity()).split("∠").map((s) => s.trim());
         if (view === "roots") {
           const arr = (await host.locator(".book-results span").allTextContents()).map((s) =>
             parseComplex(s.split("=")[1]),
@@ -633,7 +644,7 @@ async function sciencePanels(ui, cases, angle) {
             result.predictions = await host.locator("tbody td:nth-child(2)").allTextContents();
           return result;
         }
-        return normalize(await host.innerText()).replace(/\s/g, "");
+        return normalize(await readQuantity()).replace(/\s/g, "");
       },
       { relative: c.rtol, absolute: c.atol },
     );

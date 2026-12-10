@@ -141,8 +141,13 @@ try {
   await closeWindow(resumed);
   await click(main, "#manualTopBtn");
   const manual = await attach(t => new URL(t.url).pathname === "/manual/index.html", false);
+  await manual.waitFor('document.querySelector(".reader-live .reader-lang-select")?.getClientRects().length > 0');
   for (const [lang] of languageMenu) {
-    await click(manual, '.reader-live [data-lang="' + lang + '"]');
+    await manual.evaluate(`(() => {
+      const select = document.querySelector(".reader-live .reader-lang-select");
+      select.value = ${JSON.stringify(lang)};
+      select.dispatchEvent(new Event("change", {bubbles:true}));
+    })()`);
     await manual.waitFor("document.documentElement.lang === " + JSON.stringify(lang));
     assert.equal(await manual.evaluate('document.querySelectorAll(".reader-live article").length'), chapterOrder.length);
     await click(manual, '.reader-live nav a[data-id="statistics-lab"]');

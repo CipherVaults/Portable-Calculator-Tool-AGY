@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="terminal"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XNKK38ZjvRAAjeP1D83F5PNv2Q+8rfpgZLL0iBb2CJQ='; style-src 'sha256-PTkQLWDyZDFrWTosQqiZDlraMtV2VHolDEXvQ8m3wmM='; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XNKK38ZjvRAAjeP1D83F5PNv2Q+8rfpgZLL0iBb2CJQ='; style-src 'sha256-S6gxYCnYZMZTvncJd1tPyCzOcBJ8Dw9C/HobVfmwCiw='; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>PCT · Offline user manual</title>
 <style>/* Portable Calculator Tool — Role-Based Design Tokens (3 Complete WCAG AA Themes)
  * Themes: Terminal (default obsidian dark) · Daylight (warm archival paper) · Retro (Win95/98 + XP-nod)
@@ -995,7 +995,7 @@
 }
 /* Instrument molding, bezel, crowns and the two printed legend inks. */
 .sci-hw-scope {
-  --face-base: linear-gradient(140deg, #24272b, #191c21);
+  --face-base: #24292c;
   --face-edge: #101316;
   --face-rim: #383b3d;
   --face-seam: #111317;
@@ -1003,14 +1003,14 @@
   --face-well: #0c0f12;
   --face-reflection: #454b4d;
   --face-silk: #e1e4df;
-  --face-teal-ink: #78e4ca;
-  --face-amber-ink: #ffba65;
+  --face-teal-ink: #75dec4;
+  --face-amber-ink: #ffbc6a;
   --face-off: #53cfad;
   --face-ink: #182025;
-  --face-light-ink: #ebede9;
+  --face-light-ink: #eef0e9;
   --face-brand: #ebeee9;
   --face-imprint: #b9c3c2;
-  --face-glass: linear-gradient(145deg, #121719 0%, #040607 65%, #0a0c0d);
+  --face-glass: linear-gradient(145deg, #161c1d, #0b1011);
   --face-glass-lip: #50585a;
   --face-screen-edge: #111719;
   --face-screen-lip: #494f4e;
@@ -1020,14 +1020,16 @@
   --face-lcd-off-inset: rgba(0, 0, 0, 0.55);
   --face-strip: #000000;
   --face-strip-ink: #ffffff;
-  --face-cap: radial-gradient(ellipse at 40% 27%, #f3f0eb 0%, #e4e1dd 32%, #d2d0cd 66%, #b8b9b8 100%);
-  --face-graphite: radial-gradient(ellipse at 40% 27%, #4a4d4f, #363a3c 40%, #25282a 100%);
-  --face-shift: radial-gradient(ellipse at 40% 27%, #7ce5cb, #48d5b4 38%, #199e89 100%);
-  --face-alpha: radial-gradient(ellipse at 40% 27%, #ffd18b, #fab651 38%, #d88923 100%);
+  --face-cap: #dedfda;
+  --face-graphite: #363d40;
+  --face-shift: #64d0b5;
+  --face-alpha: #f0b571;
+  --cap-bevel: #737b79;
+  --cap-contact: #111719;
   --face-glyph-cutout: #eeece9;
 }
 :root[data-sci-finish="daylight"] .sci-hw-scope {
-  --face-base: linear-gradient(140deg, #f4f5f7, #eaecef);
+  --face-base: #e8e9e6;
   --face-edge: #919598;
   --face-rim: #fafbfa;
   --face-seam: #c2c6ca;
@@ -1035,18 +1037,52 @@
   --face-well: #8a9394;
   --face-reflection: #fdfffb;
   --face-silk: #333d40;
-  --face-teal-ink: #005c50;
-  --face-amber-ink: #7d470e;
+  --face-teal-ink: #0b6155;
+  --face-amber-ink: #80501c;
   --face-off: #73dabe;
+  --face-cap: #f3f2e9;
+  --face-ink: #202721;
+  --face-graphite: #434b49;
+  --face-light-ink: #ffffff;
+  --cap-bevel: #87918a;
+  --cap-contact: #616a65;
+  --face-glass: linear-gradient(145deg, #30393a, #161c1d);
+}
+:where(:root[data-theme="retro"]) .sci-hw-scope {
+  --face-cap: #e4e3d7;
+  --face-ink: #181e1c;
+  --face-graphite: #3f4848;
+  --face-light-ink: #ffffff;
+  --cap-bevel: #747a72;
+  --cap-contact: #424742;
+}
+:root[data-sci-finish="daylight"]:where([data-theme="retro"]) .sci-hw-scope {
+  --face-base: #c1beb0;
+  --face-teal-ink: #004e44;
+  --face-amber-ink: #6f3b08;
+  --face-glass: linear-gradient(145deg, #273333, #161c1d);
+  --face-cap: #e4e3d7;
+  --cap-bevel: #747a72;
+  --cap-contact: #424742;
 }
 :root[data-contrast="more"] .sci-hw-scope {
-  --face-ink: #0c1316;
-  --face-shift: radial-gradient(ellipse at 40% 27%, #a4f5e2, #64e4c7 38%, #35bda2 100%);
-  --face-alpha: radial-gradient(ellipse at 40% 27%, #ffe3b6, #ffcd80 38%, #e9a345 100%);
+  --face-base: #181d20;
+  --face-imprint: #eef0e9;
+  --face-cap: #ffffff;
+  --face-ink: #101010;
+  --face-graphite: #151a1c;
+  --face-light-ink: #ffffff;
+  --face-shift: #a3ffeb;
+  --face-alpha: #ffdcac;
+  --face-teal-ink: #a3ffeb;
+  --face-amber-ink: #ffdcac;
+  --cap-bevel: #ffffff;
+  --cap-contact: #101010;
 }
 :root[data-sci-finish="daylight"][data-contrast="more"] .sci-hw-scope {
-  --face-teal-ink: #004d43;
-  --face-amber-ink: #683b0b;
+  --face-base: #f5f5ee;
+  --face-teal-ink: #003e34;
+  --face-amber-ink: #572900;
 }
 
 :root { --lcd-active-ink:#005b50; --lcd-active-bg:#d8f0e8; --lcd-error-ink:#8d231b; }

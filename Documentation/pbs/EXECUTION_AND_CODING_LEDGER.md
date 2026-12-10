@@ -330,3 +330,46 @@ The editable FigCraft has six LCD and desktop frames for Graph, Cross section an
 | Native Windows release `.exe` | `target/release/portable-calculator-tool.exe`: `15,598,080 B`, SHA-256 `549586482184db1b6cf2a048d3d590e8b73bc7afd1888a3c278e9c97f254370d`. `desktop-visual-qa.ps1` **15/15** standard + **5/5** Geometry + `desktop-workflows-qa.mjs` **20/20** (Calculator-key dual Mini + 3 Settings themes + 12 native Manual windows), `SMOKE_TEST_OK`, `ORPHAN_PROCESS_COUNT=0`, `FINAL_APP_PROCS=0`. Eight key PNGs visually inspected via `read_file` with crisp contrast and zero regressions. |
 
 **Scoped precision & remaining scope (Audit Section 16.3, WP4–WP11).** Scalar arithmetic, units, finance, and canonical-string percentage operations run in 34-digit decimal (`±9999` exponent domain) with explicit exact-vs-rounded factor labeling; graphing, 3D meshes, numerical calculus, statistics, distributions, and legacy JSON-number percentage calls run in deterministic `libm`-only binary64 with declared diagnostics (`arithmeticTier`, `method`, `derivativeStatus`, discontinuity masks). Remaining WP4–WP11 work (extended numerical diagnostics, additional OS 2.20 catalog/CAS commands, expanded Dyna/data workflows, post-baseline Geometry polish, nonvisual graph narration, Android host packaging, and v3.0.0 screenshot refresh/manual closure/owner promotion sign-off) remains tracked for subsequent milestones.
+
+---
+
+## E-14 — Wave 1 integration and local qualification
+
+10 December 2026. Local `dev` integration from `ec871cf7a37bde81745b691904a2eadbd65fd80d`. The four merged lanes are the input. This entry covers local numerical, web and Windows qualification. The independent Security/D4 and governance decisions belong to Antigravity.
+
+The browser gate now follows legacy Mini URLs through the normal workspace on desktop, phone and single-file HTML. Its migration exercise checks cancellation, opt-in confirmation, the active-session backup, original slot bytes and the companion list file. Native smoke and workflow tests use the real Mini windows, the enabled History replay control and the manual language selector.
+
+Parity covers the accepted 999-row recurrence and first rejected count of 1,000. A unique keyed constant from the reference database exposes the same edition, exactness and measurement uncertainty as the worksheet. The Scientific forms preserve named Solver targets and bindings and send complex matrix scalars using the engine's complex field. A continued integer simulation retains its draw columns across sum overflow. The 3D slice controls use axis-specific ranges and mesh dimensions. The manual embeds the current theme tokens.
+
+The sprint runner executes the independent references and the established UI and audit suites in one invocation against the same bridge and WASM. Its UI observers read the rendered numbers, navigate the current format menus and check the worksheet export header and data. Native cap checks measure rounded keys and the circular directional controls.
+
+The browser fixture server closes outstanding test connections when its tab finishes. This avoids waiting for Chromium to discard a speculative connection. During integration the first double-build spanned the keyed-constant API edit. The qualification receipt uses two builds of the same source.
+
+Side-by-side inspection against the E-13 captures covered Scientific, Scientific Mini, Graphing, Geometry locus, Units, Settings Terminal, Arabic RTL and Daylight. The flat caps and directional keys fit the Mini through the EXE row. The graph curves, locus markers and value tables remained readable. Settings Terminal matched the archived PNG byte for byte. The Arabic capture preserves its mirrored layout and reflects the new countdown time.
+
+Qualified Git subtrees are `crates` `9aefdcf5f19a5562f2ea89be7ff99ae9c30b6b3c`, `web` `2e8e89b7296d169a597e4f7b4c75230ed51e1d5a`, `scripts` `4b4ef1177b1d9fac9dedc92a7cfc6edcfec7a995`, `src-tauri` `5468e43fd65fb9b1453e8d840654b2ec74bf737d`. The external math reports record the Git and artifact identities of the run.
+
+| Qualified artifact | Identity |
+|---|---|
+| Offline WASM | 2,012,206 bytes, SHA-256 `fd9a3daa399b32237ec7304530c51bbaf18d774c2a5fbecc36e38b85de348f67`. Two builds matched byte for byte. Download limit 2,500,000 bytes. Runtime memory ceiling 67,108,864 bytes. |
+| Windows release executable | 16,654,336 bytes, SHA-256 `73f752c308ce34f8919cd5d77b51cb71f7c68ad47abadec2175302c33e12ab0a`. The Geometry and workflow receipts carry this digest. |
+| Native reference bridge | 5,094,400 bytes, SHA-256 `767c9c18058eebfd003b0ce95283cc44601f54c58de6bfde48a86e65b9a94a49`. |
+| Generated offline manual | 781,401 bytes, SHA-256 `122d50b670f421d5070733bd12cfcdd363d95da645584239a782a494aa88015b`. 12 languages × 18 chapters. |
+| Single-file web application | 5,946,533 bytes, SHA-256 `cff99efe56778cab7d3ee961a8b11ea79faedaaf952ed0d38223792ceb942509`. |
+| Independent reference manifest | SHA-256 `5515dda2d8e85eb1c0f47a39032085e25a8dd4393020cd2d48f3700f764e5c8a`. |
+
+| Gate commands | Local result |
+|---|---|
+| `node scripts/build-wasm.mjs --check-twice`<br>`node scripts/check-wasm.mjs` | Two identical builds. 24,792 fixtures in each of three time zones. 275,000 seeded random requests and 5,120 additional instrument cases. All 53 size-boundary pairs, six malformed inputs and eight float round trips passed. |
+| `node scripts/build-manual.mjs --check`<br>`node scripts/build-web.mjs` | 12 languages × 18 chapters. 94 served assets and the standalone file. The served and embedded WASM bytes match the engine artifact. |
+| `node scripts/check-web.mjs`<br>`node scripts/check-i18n.mjs` | 57 JavaScript and 12 CSS files. Zero DOM sinks, inline style writes or keyframes. 315 AA and 330 AAA token pairs. Twelve catalogs, 1,462 keys and four plural groups. |
+| `node scripts/check-unicode.mjs`<br>`node scripts/check-unsafe.mjs`<br>`node scripts/check-versions.mjs` | Tracked source hygiene, engine restrictions, desktop capability checks and independent application/engine versions passed. |
+| `cargo fmt --all -- --check`<br>`cargo clippy --workspace --all-targets --locked -- -D warnings`<br>`cargo clippy --target wasm32-unknown-unknown -p calc-num -p calc-core -p date-core -p percent-core -p units-core -p graph-core -p pcalc-api -p pcalc-wasm --locked -- -D warnings` | Formatting and both Clippy invocations passed with warnings denied. |
+| `cargo test --workspace --locked`<br>`cargo run --release --locked -p date-core --example gen_golden -- --check` | 362 Rust tests passed, zero ignored. The date generator checked 13,965 cases and the 22,063,565-byte fixture with zero diff. |
+| `python scripts/check-calc-oracle.py`<br>`node scripts/check-prog-units-oracle.mjs`<br>`node scripts/check-graph-oracle.mjs`<br>`node scripts/check-scientific-oracle.mjs` | 729 decimal, 423 programmer, 524 units, 68 graph and 550 scientific checks. The graph benchmark passed both median budgets. |
+| `node scripts/safety-eval.mjs --ci` | Storage, import, CSV, limits and all four mutation checks passed in CI mode. |
+| `node scripts/browser-boot.mjs`<br>`node scripts/settings-qa.mjs`<br>`node scripts/date-results-qa.mjs`<br>`node scripts/units-locale-qa.mjs`<br>`node scripts/manual-qa.mjs <manual-dir>` | Served PWA and single-file browser boot, native-only control separation and opt-in Mini migration passed with zero page/console errors. 72 Settings combinations, 72 localized Date results and 1,296 Units conversions. The reader passed 216 chapters, 1,788 table rows, 96 links/examples and nine reading layouts. |
+| `node scripts/math-stress-qa.mjs --v3-sprint` | 96/96 independent sprint references, 547/547 established engine and parity cases, 645/645 UI observations covering all 547 cases, 49/49 audit engine and 4/4 audit UI/QoL. |
+| `cargo build --release --locked -p portable-calculator-tool`<br>`scripts/desktop-visual-qa.ps1 -SkipBuild -OutputDirectory <standard-dir>`<br>`scripts/desktop-visual-qa.ps1 -SkipBuild -Geometry -OutputDirectory <geometry-dir>`<br>`node scripts/desktop-workflows-qa.mjs <workflows-dir>` | Release build passed. Native captures comprised 15 standard, five Geometry and 20 workflow scenes. Both visual runs returned SMOKE_TEST_OK. All three native suites reported zero orphan processes. |
+
+**Audit §16.3.** Exact symbolic identities apply only to supported forms. Decimal operations use the project’s 34-digit profile. Binary64 graphing, statistics and numerical methods are qualified on the recorded inputs, branches and tolerances. A measurement uncertainty is distinct from a numerical error estimate. Unsupported bounds remain unknown. The run supplies local evidence for the exercised methods and surfaces. Standards certification, physical-device qualification, independent security review, owner acceptance and release are outside this result.

@@ -126,6 +126,11 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
     tParam = 0;
   let camera = { yaw: g3Views.iso[0], pitch: g3Views.iso[1], zoom: 1, preset: "iso" };
   const sceneOptions = {};
+  const axisRange = (key) => sceneOptions[key + "Range"] || [-extent, extent];
+  const sliceStep = () => {
+    const [lo, hi] = axisRange(axis);
+    return (hi - lo) / 200;
+  };
   let objectDisplay = drafts.map((_, i) => ({ visible: true, color: i }));
   const flags = { axis: true, labels: true, box: false, grid: true, transparent: false, trace: false };
   const views = new Map();
@@ -171,7 +176,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
       tab === "slice" ? { axis, value: sliceValue, sections: sections.map((entry) => entry.section) } : null;
     const scene = {
       extent,
-      ranges: ["x","y","z"].map(a => sceneOptions[a+"Range"] || [-extent,extent]),
+      ranges: ["x","y","z"].map(axisRange),
       camera,
       meshes: meshes.filter(e => objectDisplay[e.slot].visible)
         .map(e => ({ ...e, color: objectDisplay[e.slot].color })),
@@ -331,8 +336,12 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
             }),
           );
         if (section.method === "sampled") {
-          output(group, "sampleExtent", g3Caption("extent"), sampleExtent, "±" + g3Value(sampleExtent));
-          output(group, "resolution", g3Caption("mesh"), divisions);
+          const bounds = Array.isArray(sampleExtent)
+            ? sampleExtent.map((range, i) => "XYZ"[i] + " " + g3Value(range)).join(" · ")
+            : "±" + g3Value(sampleExtent);
+          output(group, "sampleExtent", g3Caption("extent"), sampleExtent, bounds);
+          output(group, "resolution", g3Caption("mesh"), divisions,
+            Array.isArray(divisions) ? divisions.map(g3Value).join(" × ") : g3Value(divisions));
         }
         output(group, "center", g3Caption("center"), section.center);
         output(group, "radius", g3Caption("radius"), section.radius);
@@ -526,12 +535,15 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
           angleUnit: activeAngleUnit(),
         });
         if (ticket !== detailTicket) return;
+        const axes = ["x", "y", "z"];
+        const sampleExtent = axes.some(k => sceneOptions[k + "Range"]) ? axes.map(axisRange) : r.extent;
+        const u = sceneOptions.uResolution ?? r.resolution, v = sceneOptions.vResolution ?? r.resolution;
         sections = r.sections.map((section, i) => ({
           slot: active[i].slot,
           color: objectDisplay[active[i].slot].color,
           section,
-          sampleExtent: r.extent,
-          divisions: r.resolution,
+          sampleExtent,
+          divisions: u === v ? u : [u, v],
         }));
       } else if (tab === "relations" && pairs().includes(pair)) {
         const [a, b] = pair.split(",").map(Number);
@@ -791,13 +803,14 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
   }
   function sliceControls() {
     const panel = el("div", { className: "g3-controls" });
+    const [lo, hi] = axisRange(axis);
     const slider = el("input", {
       type: "range",
       dataset: { g3Field: "slider" },
       attrs: {
-        min: -extent,
-        max: extent,
-        step: extent / 100,
+        min: lo,
+        max: hi,
+        step: sliceStep(),
         value: sliceValue,
         "aria-label": g3Caption("cross") + " " + axis.toUpperCase(),
       },
@@ -817,9 +830,9 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
       ),
       field("value", axis.toUpperCase() + " =", sliceValue, null, sliceEdit),
       el("div", { className: "g3-stepper" }, [
-        button("sliceDown", "−", () => sliceEdit(sliceValue - extent / 100)),
+        button("sliceDown", "−", () => sliceEdit(sliceValue - sliceStep())),
         slider,
-        button("sliceUp", "+", () => sliceEdit(sliceValue + extent / 100)),
+        button("sliceUp", "+", () => sliceEdit(sliceValue + sliceStep())),
       ]),
     );
     return panel;
@@ -1045,7 +1058,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
     const up = key === "page-up" || key === "up";
     if (tab === "slice") {
       if (["page-up", "page-down"].includes(key) || (!isField && ["up", "down"].includes(key))) {
-        sliceEdit(sliceValue + ((up ? 1 : -1) * extent) / 100);
+        sliceEdit(sliceValue + (up ? 1 : -1) * sliceStep());
         return true;
       }
       if (!isField && ["left", "right"].includes(key)) {

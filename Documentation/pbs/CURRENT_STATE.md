@@ -4,6 +4,12 @@
 **PBS Version:** AI PBS v1.1
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
 
+## Wave 1 integration on local dev · 10 December 2026
+
+The local v3.0.0 candidate integrates the four Wave 1 lanes from `ec871cf7a37bde81745b691904a2eadbd65fd80d`. The Windows qualification passed 362 Rust tests, all 96 sprint reference cases, 547/547 established engine cases with byte-identical native/WASM envelopes, 645/645 UI observations, 49/49 audit engine checks and 4/4 audit UI checks. Browser and phone use the regular workspace. Legacy Mini sessions can be imported explicitly with a backup. Native desktop retains independent Basic and Scientific Mini windows.
+
+The two WASM builds produced 2,012,206 bytes, SHA-256 `fd9a3daa399b32237ec7304530c51bbaf18d774c2a5fbecc36e38b85de348f67`. The tested Windows executable was 16,654,336 bytes, SHA-256 `73f752c308ce34f8919cd5d77b51cb71f7c68ad47abadec2175302c33e12ab0a`. The 40 native captures and scoped numerical claims are indexed in [ledger E-14](EXECUTION_AND_CODING_LEDGER.md#e-14--wave-1-integration-and-local-qualification). Antigravity owns the independent Security/D4 review and governance decision before publication or Wave 2.
+
 ## v3.0.0 Geometry + GPT-6 Pro Audit P1/P2 Hardening + AGY-100 PRO QoL on dev · 10 December 2026
 
 Verified product tip on `dev`: `c5953b3ab7f022dffc743b03a9f4046530478a71` (building on Geometry baseline `fd65ff73ac0036452a0716bef0c09c71d6786bd5` via commits `4a83282`, `a298587`, `2acf488`, `c5953b3`), followed by cherry-picked `origin/main` visual `README.md` + 17 `docs/screenshots/*.png` (`30b9457`) and these AI PBS v1.1 continuity records. Branch `main` remains untouched at `04914485cad478f8dae2124c5a3dcded9b38309e`; owner acceptance and release promotion remain separate decisions.

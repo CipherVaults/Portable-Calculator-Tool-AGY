@@ -98,6 +98,8 @@ const SCI_STATS = [
 ];
 const SCI_VECTOR_OPS = ["dot", "cross", "norm", "unit", "angle", "vAdd", "vSub", "vScale"];
 const scienceDecimalPattern = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+const solverIdentifier = /^[A-Z_][A-Z0-9_]*$/;
+const solverConstants = new Set(["E", "PI", "TRUE", "FALSE"]);
 function scienceDecimalInput(raw) {
   const normalized = normalizeAsciiDigits(String(raw)).trim();
   const parsed = parseLocalizedNumber(normalized, getCurrentLocale());
@@ -720,13 +722,14 @@ export function mountScienceForm(
     if (kind === "equation") {
       if (op === "solver") {
         const target = readField("target").toUpperCase();
-        if (!/^[A-Z]$/.test(target)) throw Error(t("sci.invalid"));
+        if (!solverIdentifier.test(target) || solverConstants.has(target)) throw Error(t("sci.invalid"));
         const parameters = Object.fromEntries(Object.entries(bindings()).filter(([k, v]) =>
-          /^[A-Z]$/.test(k) && scienceDecimalPattern.test(v)));
+          solverIdentifier.test(k) && !solverConstants.has(k) && scienceDecimalPattern.test(v)));
         for (const pair of readField("bindings").split(/[;\n]/).filter(v => v.trim())) {
-          const parsed = /^\s*([A-Z])\s*=\s*(.+?)\s*$/i.exec(pair);
-          if (!parsed) throw Error(t("sci.invalid"));
-          parameters[parsed[1].toUpperCase()] = scienceDecimalInput(parsed[2]);
+          const parsed = /^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.+?)\s*$/i.exec(pair);
+          const name = parsed?.[1].toUpperCase();
+          if (!name || solverConstants.has(name)) throw Error(t("sci.invalid"));
+          parameters[name] = scienceDecimalInput(parsed[2]);
         }
         delete parameters[target];
         return ["calc.worksheet", { action: "solver", equation: normalizeAsciiDigits(readField("equation")), target,
@@ -779,7 +782,10 @@ export function mountScienceForm(
         request.a = a;
         if (b) request.b = b;
       }
-      if (inputs.has("scalar")) request.scalar = decimalText("scalar");
+      if (inputs.has("scalar")) {
+        if (request.aComplex) request.scalarComplex = scienceComplexPair(readField("scalar"));
+        else request.scalar = decimalText("scalar");
+      }
       if (inputs.has("exponent")) request.exponent = numeric("exponent");
       if (inputs.has("rowA")) request.rowA = numeric("rowA") - 1;
       if (inputs.has("rowB")) request.rowB = numeric("rowB") - 1;

@@ -60,7 +60,11 @@ export function startStaticServer({ dir = DEFAULT_DIR, port = 0, extraHeaders = 
         server,
         port: addr.port,
         url: `http://127.0.0.1:${addr.port}`,
-        close: () => new Promise((r) => server.close(() => r())),
+        close: () => new Promise((done) => {
+          server.close(done);
+          // Chromium can keep a speculative connection open after its test tab closes.
+          server.closeAllConnections();
+        }),
       });
     });
   });

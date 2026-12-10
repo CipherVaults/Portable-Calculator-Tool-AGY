@@ -279,6 +279,9 @@ export async function bundleUiCases({ page, loc, key, menu, field, open, tab, ob
     ["12", true, true],
     async () => {
       await open("sheet");
+      await key("settings");
+      await menu(/angle unit/i);
+      await menu("RAD");
       await tab("formula");
       await loc(".lcd-content input[type=file]").setInputFiles({
         name: "curve.csv",
@@ -295,7 +298,7 @@ export async function bundleUiCases({ page, loc, key, menu, field, open, tab, ob
       const csv = await readFile(await (await download).path(), "utf8");
       await tab("chart");
       await loc(".lcd-content canvas").waitFor();
-      return [result, true, csv.startsWith("3,4,12")];
+      return [result, true, csv === "PCT-Worksheet,1,rad,value\r\n3,4,12\r\n4,5,0"];
     },
   );
   await observe(

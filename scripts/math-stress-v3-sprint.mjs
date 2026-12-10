@@ -1,4 +1,4 @@
-// Pre-merge contract adapters. All reference values, including the numerical
+// Wave 1 API contract checks. All reference values, including the numerical
 // recipes beginning with @, are independent of the native and WASM outputs.
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -246,14 +246,9 @@ function observe(c, call) {
   return steps;
 }
 
-export async function runSprint({ root, output, oracle, run, WasmEngine, ENGINE_WASM, buildBridge }) {
+export async function runSprint({ binary, bytes, output, oracle, run, wasm }) {
   const manifest = sprintManifest();
   const reference = oracle("v3-sprint-references", manifest);
-  buildBridge();
-  const target = process.env.CARGO_TARGET_DIR || join(root, "target");
-  const binary = join(target, "release", "examples", process.platform === "win32" ? "api_bridge.exe" : "api_bridge");
-  const bytes = readFileSync(ENGINE_WASM);
-  const wasm = new WasmEngine((await WebAssembly.instantiate(bytes)).instance);
   const executeNative = (op, req) => run(binary, [], JSON.stringify({ op, req }) + "\n").trimEnd();
   const observations = manifest.filter(c => !c.deferred).map(c => {
     const native = observe(c, executeNative);
@@ -274,7 +269,7 @@ export async function runSprint({ root, output, oracle, run, WasmEngine, ENGINE_
     tools: reference.tools, cases: reference.cases, observations, results,
     scope: "Engine comparisons only. UI, real devices and human review have separate gates.",
     deferred: manifest.filter(c => c.deferred).map(c => ({ id: c.id, reason: c.deferred })),
-    passed, executed: results.length, pass: passed === results.length,
+    passed, executed: results.length, pass: passed === manifest.length,
   };
   mkdirSync(output, { recursive: true });
   writeFileSync(join(output, "V3_SPRINT_ORACLES.json"), JSON.stringify(report) + "\n");
@@ -282,7 +277,7 @@ export async function runSprint({ root, output, oracle, run, WasmEngine, ENGINE_
     console.error(row.id, JSON.stringify({ native: row.native, wasm: row.wasm, parity: row.parity }));
   }
   console.log(`Wave 1 engine oracles ${passed}/${results.length}. ${join(output, "V3_SPRINT_ORACLES.json")}`);
-  if (!report.pass) process.exitCode = 1;
+  return { passed, executed: results.length, pass: report.pass };
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url && process.argv.includes("--manifest")) {
