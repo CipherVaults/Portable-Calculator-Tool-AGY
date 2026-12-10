@@ -14,12 +14,15 @@
     "key": "Tuş",
     "action": "İşlev",
     "applications": "Uygulamalar ve işlemler",
-    "back": "Hesap makinesine dön"
+    "back": "Hesap makinesine dön",
+    "readWide": "Tam genişlikte okuma",
+    "waveGuide": "Birinci aşama önizlemesi · kullanılabilirlik sürüme bağlıdır",
+    "desktopOnly": "yalnızca masaüstü uygulamasında"
   },
   "quick-start": {
     "title": "Hızlı başlangıç",
     "body": "Üst çubuktan bir çalışma alanı açın. Standart, bilimsel ve programcı alanlarında sayıları ve işlem işaretlerini doğrudan yazabilirsiniz. {quick} yazıp {enter} tuşuna basın. Sonuç {five} olur. Masaüstü penceresini başlık çubuğundan taşıyabilir, küçültebilir, büyütebilir veya kapatabilirsiniz.",
-    "tip": "Odak menüsünden altı alanın tümünü, günlük kullanım, öğrenim veya mühendislik profilini ya da kendi seçiminizi açın. Bir alanı gizlemek kayıtlı çalışmanızı korur. {workspaces} ile alan değiştirin, {palette} ile komut arayın veya {mini} ile bağımsız bir Mini açın."
+    "tip": "Gerekli çalışma alanlarını göstermek için bir odak profili seçin. Gizlenen alanların verileri saklanır. {workspaces} ile alan değiştirin, {palette} ile komut arayın."
   },
   "standard": {
     "title": "Standart hesap makinesi ve ortak bellek",
@@ -39,7 +42,7 @@
     "keys": "Ekrandaki bir uygulamayı yön tuşları ve {ok} ile seçin veya doğrudan dokunun. {exe} hesaplar, {back} bir düzey geri döner ve {home} ana menüyü açar. Sayfa tuşuyla sayfalar arasında geçin. Masaüstündeki yardımcı panel cihazla eş zamanlı çalışır.",
     "editing": "Tuşlardaki ikincil işlevlere {shift} veya {alpha} ile erişin. Kesirde payı girin, paydaya inin ve sağa giderek kesirden çıkın. {format} sonuç gösterimini değiştirir. İşlevler için {catalog}, geçerli uygulamadaki işlemler için {tools} menüsünü açın. Açı birimini cihaz ayarlarından kontrol edin.",
     "apps": "Aşağıdaki girdileri ilgili uygulamalarda deneyin. Hesap tablosunda bir kaynak hücreyi değiştirip onaylayarak bağlı hücreleri güncelleyin. İstatistikte yoğunluk ile birikimli olasılığı ayırt edin.",
-    "errors": "Hesaplama uygulamasında {negativeRoot} karmaşık karekökün asal değerini verir. Tekil bir matrisin tersi yoktur. Menüde oklarla ilerleyin, {enter} ile onaylayın ve Esc ile düzenleyiciye dönün.",
+    "errors": "Karmaşık sayı modunda {negativeRoot} karekökün asal değerini verir. Gerçek sayı modunda bu girdi tanım kümesi hatasına yol açar. Tekil bir matrisin tersi yoktur. Menüde oklarla ilerleyin, {enter} ile onaylayın ve Esc ile düzenleyiciye dönün.",
     "deck": "El cihazının tuşları, yukarıdan aşağıya",
     "row1": "Cihazı uyandırın veya uygulama menüsünü açın. Uçlardaki oklar sekmeleri değiştirir. Listede ilerlemek için yukarı oku veya sayfa tuşunu kullanın.",
     "row2": "Cihaz ayarlarını açın, bir düzey geri dönün, sola veya sağa gidin, seçimi onaylayın ya da bir sayfa aşağı inin. Klavyede Esc, oklar ve Page Down tuşlarını kullanabilirsiniz.",
@@ -50,12 +53,14 @@
     "row7": "Rakam girin, çarpın veya bölün. Klavyede * veya / kullanın.",
     "row8": "Rakam girin, toplayın veya çıkarın. Klavyede + veya − kullanın.",
     "row9": "Sıfır, ondalık nokta veya onun üs kuvvetini girin. Sonucun gösterim biçimini seçin ya da Enter ile hesaplayın.",
-    "trace": "Aynı anda altı işlev çizebilirsiniz. {secondCurve} ekleyin, {tools} menüsünü açıp izlemeyi seçin. Koordinatları okumak için sağa veya sola ilerleyin. {solve} menüsünde ilk iki eğrinin kesişimini seçip iki çözümü de inceleyin."
+    "trace": "Bilimsel hesap makinesi ve dinamik grafik 20 işlev yuvasını paylaşır. {secondCurve} ekleyin, {tools} menüsünü açıp izlemeyi seçin. Koordinatları okumak için sağa veya sola ilerleyin. {solve} menüsünde ilk iki eğrinin kesişimini seçip iki çözümü de inceleyin.",
+    "wave": "Denklem çözücüye {motion} girin, bilinmeyen olarak V’yi seçip {motionData} değerlerini atayın. {velocity} sonucunu iki tarafta da yerine koyun. Trigonometrik denklemlerde önce açı birimini seçin. improperIntegral için aralığı bilinen tekil noktalarda bölün. [0,1] aralığında 1/√x integrali 2 olur, 1/x integrali ise ıraksar."
   },
   "programmer": {
     "title": "Programcı ve bit matrisi",
     "body": "Sayıyı girmeden önce sözcük uzunluğunu seçin. Dört gösterge aynı bitleri onaltılık, onluk, sekizlik ve ikilik tabanda gösterir. Bayt modunda onaltılık {hex} girin. Sekiz bitin tümü birdir. İşaretsiz değer {u255}, işaretli ikinin tümleyeni değeri {negOne} olur.",
-    "tip": "İşaret bitini temizlemek için 7. biti değiştirin. Onaltılık değer {sevenF} olur. 16, 32 veya 64 bitlik sözcükler de seçilebilir. Mantıksal sağa kaydırma sıfır ekler, aritmetik kaydırma işareti korur ve elde üzerinden döndürme elde bitini de içerir."
+    "tip": "İşaret bitini temizlemek için 7. biti değiştirin. Onaltılık değer {sevenF} olur. 16, 32 veya 64 bitlik sözcükler de seçilebilir. Mantıksal sağa kaydırma sıfır ekler, aritmetik kaydırma işareti korur ve elde üzerinden döndürme elde bitini de içerir.",
+    "wave": "XNOR iki giriş biti eşitse sonuç bitini 1 yapar. Sekiz bitte onaltılık 0F ve 33 için XNOR sonucu C3 olur."
   },
   "units": {
     "title": "Birim dönüştürücüleri",
@@ -75,7 +80,7 @@
   },
   "minis-dock": {
     "title": "Mini pencereler ve yan panel",
-    "body": "Pencere menüsünden veya {mini} ile temel ya da bilimsel Mini açın. Masaüstü ayarlarında Hesap Makinesi tuşunu her basışta yeni bir Mini açacak şekilde atayabilirsiniz. Aynı anda en çok 50 Mini çalışır. Bir pencereyi önde tutmak için raptiyeyi kullanın.",
+    "body": "Masaüstü uygulamasında {mini} ile temel veya bilimsel bir Mini açılır. Windows’ta sistem hesap makinesi tuşunu yeni bir Mini açmaya atayabilir, pencereyi önde tutmak için sabitleyebilirsiniz. Tarayıcıda ve telefonda ana çalışma alanını kullanın. Bağımsız Mini pencereleri ve sistem tuşu masaüstü uygulamasına özgüdür. Aynı anda en fazla 50 Mini açılabilir.",
     "tip": "Masaüstünde temel Mini {basic}, geçmiş açıkken {wide} boyutunda başlar. Boyutu ve panel durumu saklanır. Bilimsel Mini yeterli yer varsa 36 piksellik başlık dahil {sciSize} boyutunda açılır. İlk yükseklik ekranın %82’sini aşmaz. Oranları koruyarak boyutlandırmak için köşeden sürükleyin. Ana geçmiş ve bellek panelini {dock} ile açın.",
     "history": "Geçmişte araca göre arama yapın. İşlem adımlarını görmek veya not eklemek için kaydı açın. Korumasız eski kayıtların saklama süresi dolduğunda da tutmak istediğiniz sonucu sabitleyin."
   },
@@ -87,17 +92,27 @@
   "shortcuts-privacy": {
     "title": "Kısayollar, gizlilik ve sınırlar",
     "body": "CipherVaults uygulaması çalışmanızı telemetri göndermeden cihazda saklar. Saklama süresi korumasız geçmişe uygulanır. Sabitlenen, işaretlenen veya not eklenen kayıtlar korunur. Yedek için JSON, geçmişi incelemek için CSV olarak dışa aktarın. Desteklenmeyen yeni sürümlü belgeler salt okunur açılır.",
-    "tip": "Ondalık aritmetikte en çok 34 anlamlı basamak kullanılır. Grafikler ve sayısal çözücüler yaklaşık sonuç verir. Takvim tarihleri {dateLo} ile {dateHi}, bölgesel tatil listeleri {years} aralığını kapsar. Tablolu hicri takvimle tahmin edilen bayramlar iki güne kadar kaydırılabilir."
+    "tip": "Ondalık aritmetikte en çok 34 anlamlı basamak kullanılır. Grafikler ve sayısal çözücüler yaklaşık sonuç verir. Takvim tarihleri {dateLo} ile {dateHi}, bölgesel tatil listeleri {years} aralığını kapsar. Tablolu hicri takvimle tahmin edilen bayramlar iki güne kadar kaydırılabilir.",
+    "extensions": "Başvuru kuralları ve PCT uzantıları",
+    "scopeLabel": "Kapsam",
+    "conventionLabel": "Kural",
+    "referenceMode": "2.20 başvuru sistemi",
+    "referenceRule": "Sıfırın pozitif kuvveti tanımlıdır. Faktöriyel negatif olmayan tam sayıları kabul eder. Standart zarların 4, 6, 8, 12 veya 20 yüzü vardır.",
+    "pctMode": "PCT bilimsel uzantıları",
+    "pctRule": "PCT, 0^0 için 1 verir, faktöriyeli sonlu olduğu yerde Γ(x+1) ile genişletir, χ² ve F için pozitif kesirli serbestlik derecelerini kabul eder. Zarların yüz sayısı 4 ile 20 arasındaki herhangi bir tam sayı olabilir.",
+    "wave": "FIX ondalık basamakları, SCI anlamlı basamakları, NORM1/2 küçük sayılarda üstel gösterime geçiş eşiğini belirler. Kesin hesaplama desteklenen sembolik biçimleri korur. decimal34, 34 anlamlı basamağa yuvarlar. Grafikler ve istatistiksel çıkarım binary64 kullanır. Hesaplanmamış hata tahmini bilinmiyor olarak değerlendirilir. Sayısal sonuç tek başına fiziksel modelin uygunluğunu göstermez."
   },
   "worksheet-lists": {
     "title": "Hesap, geçmiş ve listeler",
     "body": "Hesap ekranında numaralar gizliyken bile 1–9 ve A–L ile menü seçilir. Tek yönlü sekmeler son sekmede durur, döngüsel sekmeler başa döner. SHIFT+INS mevcut terimi sarar. Geçmişteki bir satırı değiştirdiğinizde Ans kullanan sonraki satırlar yeniden hesaplanır.",
-    "tip": "Varsayılan olarak FORMAT tam değer ile ondalık gösterimi değiştirir, SHIFT+FORMAT biçim menüsünü açar. Ayarlarda bu iki işlevin yerini değiştirebilirsiniz. SHIFT+EXE yaklaşık değeri verir. Üs tuşu için ×10^(□), E veya ᴇ seçin. Seq ve RanSamp# ile 1–26 numaralı listeleri kullanın. Aynı tohum aynı örneklemi üretir. SolveN sayısal aramada birbirine yakın kökleri kaçırabilir. İstatistik, son değer tablosu veya denklem çözümü eklemek için VARIABLE menüsünü açın. Matrisin satır ve sütun numaraları 1’den başlar."
+    "tip": "Varsayılan olarak FORMAT tam değer ile ondalık gösterimi değiştirir, SHIFT+FORMAT biçim menüsünü açar. Ayarlarda bu iki işlevin yerini değiştirebilirsiniz. SHIFT+EXE yaklaşık değeri verir. Üs tuşu için ×10^(□), E veya ᴇ seçin. Seq ve RanSamp# ile 1–26 numaralı listeleri kullanın. Aynı tohum aynı örneklemi üretir. SolveN sayısal aramada birbirine yakın kökleri kaçırabilir. İstatistik, son değer tablosu veya denklem çözümü eklemek için VARIABLE menüsünü açın. Matrisin satır ve sütun numaraları 1’den başlar.",
+    "wave": "Matrisleri Mat A–Z, vektörleri Vct A–Z alanlarına kaydedin. Karmaşık matris öğelerinin gerçek ve sanal kısımlarını ayrı girin. Int(−1.7), Intg(−1.7) ve Frac(−1.7) sonuçlarını karşılaştırın. RndFix ondalık basamak sayısına göre yuvarlar, MOD kalanı, MOD_Exp modüler kuvveti verir. Pol ve Rec seçili açı birimini kullanır. RanInt#, RanNorm#, RanBin# veya RanList# ile aynı örneklemi üretmek için aynı tohumu kullanın."
   },
   "database": {
     "title": "Periyodik tablo ve sabitler",
     "body": "HOME üzerinden veri tabanını açın. Bir element seçerek atom ağırlığını, elektron dizilimini ve kimyasal grubunu görün. Simge, ad veya atom numarasıyla arayın. Ağırlık araması girdiğiniz alt sınırdan başlar. Tabloyu + ile büyütün.",
-    "tip": "Bir sabit seçildiğinde değeri, birimi ve belirsizliği gösterilir. Yıldızla kaydı kişisel çekmeceye ekleyin. Kendi değerinizi kaydedebilir veya yayımlanan değere dönebilirsiniz. Aktarmadan önce A–Z arasından değişken seçin ya da hücre adresi girin. Ekle komutu değeri hesap ekranına gönderir."
+    "tip": "Bir sabit seçildiğinde değeri, birimi ve belirsizliği gösterilir. Yıldızla kaydı kişisel çekmeceye ekleyin. Kendi değerinizi kaydedebilir veya yayımlanan değere dönebilirsiniz. Aktarmadan önce A–Z arasından değişken seçin ya da hücre adresi girin. Ekle komutu değeri hesap ekranına gönderir.",
+    "wave": "118 elementin tamamını tek işlemle sayfaya aktarın. Her satır atom numarasını, sembolü, elektron dizilimini ve atom ağırlığını içerir. Aktarmadan önce hedefi kontrol edin."
   },
   "financial": {
     "title": "Finans hesapları",
@@ -107,12 +122,14 @@
   "graph-sketch": {
     "title": "Grafik bölgeleri, çizim ve bağlantılı tablo",
     "body": "Grafik ve tablo ekranında her sınırı bir fonksiyon olarak girin. Tarama için birleşim veya kesişim seçin. Kesikli çizgi sınırı dışarıda bırakır, düz çizgi sınırı içerir. Yatay grafik için x=f(y) kullanın. İfadenin ardından parametre listesi veya kapalı aralık girin.",
-    "tip": "TOOLS içinden Değiştir seçeneğini açıp sağ ve sol oklarla katsayıyı adım adım değiştirin. Çizim aracını seçip grafikte nokta belirtin. Doğru parçası ve çember iki nokta gerektirir. Serbest çizimde sürükleyin. Bağlantılı tablo eğri üzerindeki değeri gösterir. Sayfa tuşu grafik sekmelerini gizler veya geri getirir."
+    "tip": "TOOLS içinden Değiştir seçeneğini açıp sağ ve sol oklarla katsayıyı adım adım değiştirin. Çizim aracını seçip grafikte nokta belirtin. Doğru parçası ve çember iki nokta gerektirir. Serbest çizimde sürükleyin. Bağlantılı tablo eğri üzerindeki değeri gösterir. Sayfa tuşu grafik sekmelerini gizler veya geri getirir.",
+    "wave": "Kartezyen, kutupsal ve parametrik eğrileri aynı pencerede çizin. Dinamik grafikte A sabitken B’yi değiştirin. Koniklerde kutupsal veya parametrik bir şablon seçip eğri üzerindeki bir noktanın koordinatlarını denklemde sınayın."
   },
   "trials-sheets": {
     "title": "Olasılık, yineleme ve hesap tablosu",
     "body": "Benzetimde yazı tura, zar, çark, bilye, kart veya tam sayı seçin. Tohumu, deneme sayısını ve varsa ağırlıkları girin. Hesaplayıp sıklık sütunlarını okuyun ve dışa aktarmak için hedef listeyi seçin. Geometrik ve hipergeometrik dağılımlar da bir giriş listesini toplu işler.",
-    "tip": "Örümcek ağı grafiği için adımı 1 olan birinci dereceden yineleme kullanın. Faz grafiği ardışık terimleri eşler. CSV içe aktarma mevcut sayfayı değiştirir. Kopyasını tutmak için önce dışa aktarın. Grafik için A1:B3 gibi bir aralık seçin. CellIf bir dalı seçer, CellProd aralıktaki değerleri çarpar ve Grab hücreyi okur."
+    "tip": "Örümcek ağı grafiği için adımı 1 olan birinci dereceden yineleme kullanın. Faz grafiği ardışık terimleri eşler. CSV içe aktarma mevcut sayfayı değiştirir. Kopyasını tutmak için önce dışa aktarın. Grafik için A1:B3 gibi bir aralık seçin. CellIf bir dalı seçer, CellProd aralıktaki değerleri çarpar ve Grab hücreyi okur.",
+    "wave": "Benzetime sonraki tohumla devam edin. Geri koymadan çekilişte kalan öğeleri de koruyun. Çekiliş sütunlarını ayrı listelere aktarın. Açık formüllü bir dizi için 999 satıra kadar isteyebilirsiniz. Adlandırılmış çalışma kitabında bir aralık seçip diziyle doldurun. Eşleşmeleri korumak için satırları bölmeden tek sütuna göre sıralayın."
   },
   "graph-3d": {
     "title": "Üç boyutlu grafikler",
@@ -121,7 +138,8 @@
     "functions": "Açık yüzey için {surface3d} eşitliğinin sağ tarafını yazın. Parametrik eğri için X, Y ve Z bileşenlerini s cinsinden girip aralığı belirleyin. Yüzey için t parametresi ve ikinci aralık ekleyin. Dönel yüzey için X çevresinde {profileX} veya Y çevresinde {profileY} profilini ve eksen boyunca aralığı girin.",
     "view": "Döndürmek için sürükleyin veya okları kullanın. Yakınlaştırmayı ayarlayın, izometrik, ön, üst veya yan görünümü seçin ya da görünümü sıfırlayın. {tools} ile otomatik döndürmeyi açın. Eksenleri, kutuyu, ızgarayı ve saydamlığı değiştirebilirsiniz. İzleme, seçilen nesnenin koordinatlarını gösterir. Sekme tuşlarıyla görünümler arasında geçin ve {back} ile dönün.",
     "slice": "Bir koordinatı sabitlemek için X, Y veya Z kesitini seçin. Kaydırıcıyı hareket ettirin veya bir değer girin. Konturu kalan iki koordinatta okuyun. Kürenin kesiti çember, teğet noktası veya boş küme olabilir. Eğri sınırlar kırık çizgilerle gösterilir. Örneklenmiş bir fonksiyonda daha ince ayrıntılar için ızgara bölümlerini artırın. Girilen bir fonksiyonda sonlu ızgara küçük bileşenleri veya teğet noktalarını kaçırabilir. Arama geçerli çözünürlükte bir eğri bulamazsa denklemi ve parametre aralığını kontrol edin. Görünüm aralığını ayarlayın veya ızgaradaki bölme sayısını artırıp kesiti yeniden alın.",
-    "relations": "İki doğru, iki düzlem veya bir doğru ve bir düzlem seçin. Kesişim noktasını ya da doğrusunu, derece cinsinden açıyı ve en kısa uzaklığı okuyun. Dik açıyla kesişen nesneler diktir. Paralel olmayan ve kesişmeyen doğrular aykırıdır. Birbirinden farklı paralel nesneler arasında pozitif uzaklık vardır. Çakışık nesneler aynı doğruyu veya düzlemi kaplar. Düzlemde yatan doğrunun her noktasında uzaklık sıfırdır. Kesin koordinatlar, saklanan 64 bit ikili girdilerden hesaplanan kesirlerdir. Açı ve uzaklık ekranda yuvarlanarak gösterilir."
+    "relations": "İki doğru, iki düzlem veya bir doğru ve bir düzlem seçin. Kesişim noktasını ya da doğrusunu, derece cinsinden açıyı ve en kısa uzaklığı okuyun. Dik açıyla kesişen nesneler diktir. Paralel olmayan ve kesişmeyen doğrular aykırıdır. Birbirinden farklı paralel nesneler arasında pozitif uzaklık vardır. Çakışık nesneler aynı doğruyu veya düzlemi kaplar. Düzlemde yatan doğrunun her noktasında uzaklık sıfırdır. Kesin koordinatlar, saklanan 64 bit ikili girdilerden hesaplanan kesirlerdir. Açı ve uzaklık ekranda yuvarlanarak gösterilir.",
+    "wave": "X, Y ve Z aralıklarını ayrı ayrı ayarlayın. Aynı yüzeyi 2 ve 50 bölmede karşılaştırın. y=f(x) eğrisi Y ekseni etrafında döndüğünde her nokta |x| yarıçaplı bir çember çizer. Izgara çizgileri arasını bir kesitle inceleyin."
   },
   "statistics-lab": {
     "title": "İstatistik ve veri laboratuvarı",
@@ -129,13 +147,15 @@
     "models": "Listeyi {seqLab} ile doldurun veya {doubleList} ile başka bir listeden hesaplayın. Regresyon için X ve Y listelerini, modeli ve tahmin noktasını seçin. Denklemi boş bir fonksiyon alanına, artıkları (gözlem eksi tahmin) boş bir listeye kaydedin.",
     "charts": "Grafiği ve listelerini seçin. Sınıf başlangıcını ve genişliğini ayarlayın, normal yoğunluğu ekleyin veya çeyrekler arası açıklığın 1,5 katına dayanan sınırların dışındaki değerleri işaretleyin. Eşleştirilmiş veriler için üç grafik kullanabilirsiniz. Noktaları izleyin ve ölçeği yakınlaştırmayla değiştirin.",
     "inference": "Uygun olduğunda listeleri veya özet istatistikleri seçin. Ortalama için Z işlemlerinde anakütle standart sapması bilinmelidir. İki örneklemli t işleminde varyansları yalnızca eşitlik varsayımı uygunsa birleştirin. Alternatif hipotezi veya güven düzeyini seçin. p değerini gölgeli kuyrukla birlikte okuyun. İki yönlü ANOVA etkileşim grafiği, hücre ortalamalarını birinci faktörün düzeyleri boyunca birleştirir.",
-    "csv": "Yalnızca belirli sütunları değiştirmek için içe aktarma hedefini Liste yapıp ilk listeyi seçin. Dışa aktarırken ayırıcı olarak virgül veya noktalı virgül kullanabilirsiniz. Noktalı virgülle ondalık virgül de seçilebilir."
+    "csv": "Yalnızca belirli sütunları değiştirmek için içe aktarma hedefini Liste yapıp ilk listeyi seçin. Dışa aktarırken ayırıcı olarak virgül veya noktalı virgül kullanabilirsiniz. Noktalı virgülle ondalık virgül de seçilebilir.",
+    "wave": "invNormCenter kuyruk olasılıkları eşit iki sınır verir. Ağırlıklı regresyonda bir gözlemi dışlamak için frekansını sıfır yapın. Binom oranı için Wilson veya Clopper–Pearson aralığını seçip yöntemi kaydedin. Varyansları farklı bağımsız gruplarda tek yönlü Welch varyans analizini kullanın."
   },
   "geometry": {
     "title": "Dinamik geometri",
     "draw": "{home} üzerinden Geometri’yi açın. Önce serbest noktaları çizin, sonra doğru parçası, çember veya çokgen oluşturmak için sırayla seçin. Çember için önce merkezi, sonra çevre üzerindeki bir noktayı seçin. İki ekran aynı çizimi gösterir. Şekli yeniden açmak için ad vererek kaydedin.",
     "construct": "Mevcut nesnelerden orta nokta, kesişim veya teğet oluşturun. Dönüşüm için önce nesneyi, sonra yansıma doğrusunu, merkezi veya öteleme vektörünü seçin. Dönme açısı derece cinsindendir. Ölçek katsayısı 2 olduğunda alan 4 katına çıkar.",
     "measure": "Açı, uzunluk ve alan ölçün. Sürüklerken dik açıyı korumak için köşeyi ikinci nokta olarak seçin ve açıyı 90° olarak sabitleyin. İlk iki ölçüm için @1 ve @2 kullanın. İki dairenin kesişim alanı ortak bölgenin alanıdır.",
-    "animate": "Yola bir nokta yerleştirip hareketli nokta olarak seçin. İz noktasını belirleyin, koordinatlarını ölçümlere ekleyin ve tabloyu kaydedin. Her satır o adımdaki yol parametresini ve ölçümleri içerir. Aktarmak için hedef listeyi veya başlangıç hücresini seçin. Dışa aktarma, hedef listeden başlayarak ardışık listelerin içeriğini değiştirir. A1:Z999 aralığında 256 hücre dolu olabilir. Yer yetmiyorsa adım veya ölçüm sayısını azaltın."
+    "animate": "Yola bir nokta yerleştirip hareketli nokta olarak seçin. İz noktasını belirleyin, koordinatlarını ölçümlere ekleyin ve tabloyu kaydedin. Her satır o adımdaki yol parametresini ve ölçümleri içerir. Aktarmak için hedef listeyi veya başlangıç hücresini seçin. Dışa aktarma, hedef listeden başlayarak ardışık listelerin içeriğini değiştirir. A1:Z999 aralığında 2048 hücre dolu olabilir. Yer yetmiyorsa adım veya ölçüm sayısını azaltın.",
+    "wave": "Çizime ad verin ve ölçülecek noktaları etiketleyin. Yardımcı çizgiyi gizleyin veya rengini değiştirin. Serbest bir noktayı sürükleyip bağlı nesnelerin hareketini izleyin. Görünümü denetlemek için kaydedilen çizimi yeniden açın."
   }
 }

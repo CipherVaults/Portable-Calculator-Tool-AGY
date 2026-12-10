@@ -14,12 +14,15 @@
     "key": "Taste",
     "action": "Funktion",
     "applications": "Anwendungen und Rechenarten",
-    "back": "Zurück zum Rechner"
+    "back": "Zurück zum Rechner",
+    "readWide": "Volle Lesebreite",
+    "waveGuide": "Vorschau auf die erste Ausbaustufe · abhängig von der installierten Version",
+    "desktopOnly": "nur in der Desktop-App"
   },
   "quick-start": {
     "title": "Erste Schritte",
     "body": "Öffne einen Arbeitsbereich über die obere Leiste. Im Standard-, Wissenschafts- oder Programmiermodus kannst du Zahlen und Rechenzeichen direkt eintippen. Gib {quick} ein und bestätige mit {enter}. Das Ergebnis ist {five}. Über die Titelleiste lässt sich das Desktopfenster verschieben, minimieren, maximieren oder schließen.",
-    "tip": "Im Profilmenü kannst du alle sechs Bereiche, eine Auswahl für Alltag, Studium oder Technik oder eine eigene Zusammenstellung anzeigen. Ausgeblendete Bereiche behalten gespeicherte Inhalte. Wechsle mit {workspaces}, suche einen Befehl mit {palette} oder öffne ein unabhängiges Minifenster mit {mini}."
+    "tip": "Wähle ein Profil für die benötigten Arbeitsbereiche. Ausgeblendete Bereiche behalten ihre Daten. Wechsle mit {workspaces} den Bereich und suche mit {palette} nach Befehlen."
   },
   "standard": {
     "title": "Standardrechner und gemeinsamer Speicher",
@@ -39,7 +42,7 @@
     "keys": "Wähle eine LCD-Anwendung mit dem Steuerkreuz und {ok} oder direkt auf dem Bildschirm. {exe} wertet aus, {back} geht eine Ebene zurück und {home} öffnet die Übersicht. Die Seitenwippe blättert weiter. Auf dem Desktop folgt die Begleitansicht dem Gerät.",
     "editing": "Mit {shift} oder {alpha} erreichst du die aufgedruckte Zweitbelegung. Gib im gestapelten Bruch den Zähler ein, gehe nach unten zum Nenner und dann nach rechts aus dem Bruch. {format} ändert die Ergebnisdarstellung. {catalog} öffnet die Funktionen, {tools} die Werkzeuge der App. Prüfe die Winkeleinheit in den Geräteeinstellungen.",
     "apps": "Probiere die Eingaben unten in der angegebenen Anwendung aus. Ändere in der Tabellenkalkulation eine Quellzelle und bestätige, um abhängige Werte zu aktualisieren. Unterscheide in der Statistik zwischen Dichte und kumulierter Wahrscheinlichkeit.",
-    "errors": "Im Rechenblatt liefert {negativeRoot} die komplexe Hauptwurzel. Eine singuläre Matrix besitzt keine Inverse. Bewege dich im Menü mit den Pfeiltasten, bestätige mit {enter} und kehre mit Esc zum Editor zurück.",
+    "errors": "Im komplexen Modus liefert {negativeRoot} die Hauptwurzel. Im reellen Modus führt diese Eingabe zu einem Bereichsfehler. Eine singuläre Matrix besitzt keine Inverse. Bewege dich im Menü mit den Pfeiltasten, bestätige mit {enter} und kehre mit Esc zum Editor zurück.",
     "deck": "Die Tasten von oben nach unten",
     "row1": "Wecke den Rechner oder öffne die App-Übersicht. Die äußeren Pfeile wechseln den Reiter. Mit dem Aufwärtspfeil oder der Seitenwippe blätterst du durch eine Liste.",
     "row2": "Öffne die Geräteeinstellungen, gehe zurück, bewege dich nach links oder rechts, bestätige oder blättere abwärts. Auf der Tastatur helfen Esc, die Pfeiltasten und Bild ab.",
@@ -50,12 +53,14 @@
     "row7": "Gib Ziffern ein, multipliziere oder dividiere. Verwende auf der Tastatur * oder /.",
     "row8": "Gib Ziffern ein, addiere oder subtrahiere. Verwende auf der Tastatur + oder −.",
     "row9": "Gib eine Null, einen Dezimalpunkt oder einen Zehnerexponenten ein. Wähle das Ergebnisformat oder berechne den Wert mit der Eingabetaste.",
-    "trace": "Du kannst bis zu sechs Funktionen gemeinsam zeichnen. Ergänze {secondCurve}, öffne {tools} und aktiviere die Kurvenverfolgung. Lies mit den Pfeiltasten links und rechts die Koordinaten ab. Wähle in {solve} den Schnittpunkt der ersten beiden Kurven und wechsle zwischen beiden Lösungen."
+    "trace": "Der wissenschaftliche Rechner teilt 20 Funktionsplätze mit dem dynamischen Graphen. Ergänze {secondCurve}, öffne {tools} und aktiviere die Kurvenverfolgung. Lies mit den Pfeiltasten links und rechts die Koordinaten ab. Wähle in {solve} den Schnittpunkt der ersten beiden Kurven und wechsle zwischen beiden Lösungen.",
+    "wave": "Gib im Gleichungslöser {motion} ein, wähle V als Unbekannte und setze {motionData}. Prüfe mit {velocity} beide Seiten. Stelle für trigonometrische Gleichungen zuerst die Winkeleinheit ein. Teile bei improperIntegral das Intervall an bekannten Problemstellen. Auf [0,1] hat das Integral von 1/√x den Wert 2, das von 1/x divergiert."
   },
   "programmer": {
     "title": "Programmierer und Bitmatrix",
     "body": "Wähle vor der Eingabe die Wortbreite. Die vier Anzeigen zeigen dasselbe Bitmuster hexadezimal, dezimal, oktal und binär. Gib im Byte-Modus den Hexwert {hex} ein. Alle acht Bits sind gesetzt. Ohne Vorzeichen ist der Wert {u255}, mit Vorzeichen im Zweierkomplement {negOne}.",
-    "tip": "Schalte Bit 7 aus, um das Vorzeichenbit zu löschen. Der Hexwert lautet jetzt {sevenF}. Weitere Wortbreiten sind 16, 32 und 64 Bit. Logisches Rechtsschieben füllt mit Nullen, arithmetisches übernimmt das Vorzeichen und die Rotation durch den Übertrag bezieht das Übertragsbit ein."
+    "tip": "Schalte Bit 7 aus, um das Vorzeichenbit zu löschen. Der Hexwert lautet jetzt {sevenF}. Weitere Wortbreiten sind 16, 32 und 64 Bit. Logisches Rechtsschieben füllt mit Nullen, arithmetisches übernimmt das Vorzeichen und die Rotation durch den Übertrag bezieht das Übertragsbit ein.",
+    "wave": "XNOR setzt ein Bit, wenn beide Eingangsbits übereinstimmen. Bei acht Bit ergibt XNOR aus 0F und 33 den Hexadezimalwert C3."
   },
   "units": {
     "title": "Einheiten umrechnen",
@@ -75,7 +80,7 @@
   },
   "minis-dock": {
     "title": "Minifenster und Seitenleiste",
-    "body": "Öffne über das Fenstermenü oder {mini} einen einfachen oder wissenschaftlichen Mini. In den Desktopeinstellungen kannst du der Rechnertaste das Öffnen eines neuen Minifensters zuweisen. Bis zu 50 dürfen gleichzeitig geöffnet sein. Mit der Stecknadel hältst du ein Fenster im Vordergrund.",
+    "body": "In der Desktop-App öffnet {mini} einen einfachen oder wissenschaftlichen Mini. Unter Windows lässt sich die Rechnertaste einem neuen Mini zuweisen, die Stecknadel hält ihn im Vordergrund. Nutze im Browser und am Telefon den Hauptarbeitsbereich. Eigenständige Minifenster und die Rechnertaste des Betriebssystems gehören zur Desktop-App. Bis zu 50 Minis können gleichzeitig geöffnet sein.",
     "tip": "Der einfache Mini startet auf dem Desktop mit {basic}, mit Verlauf mit {wide}. Größe und Zustand der Leiste bleiben gespeichert. Der wissenschaftliche Mini startet bei genügend Platz mit {sciSize}, einschließlich einer 36 Pixel hohen Titelleiste. Die Starthöhe beträgt höchstens 82% der Monitorhöhe. Ziehe eine Ecke für proportionale Größenänderung. {dock} öffnet Verlauf und Speicher im Hauptfenster.",
     "history": "Durchsuche den Verlauf nach Werkzeug. Öffne einen Eintrag, um Rechenschritte zu lesen oder eine Notiz hinzuzufügen. Durch Anheften bleibt ein Ergebnis erhalten, wenn ältere ungeschützte Einträge ablaufen."
   },
@@ -87,17 +92,27 @@
   "shortcuts-privacy": {
     "title": "Tastenkürzel, Datenschutz und Grenzen",
     "body": "Die Anwendung von CipherVaults speichert deine Arbeit lokal ohne Telemetrie. Die Aufbewahrungsfrist betrifft ungeschützte Einträge. Angeheftete, markierte oder kommentierte Einträge bleiben erhalten. Exportiere JSON als Sicherung oder CSV zur Auswertung. Dokumente in einem neueren unbekannten Format bleiben schreibgeschützt.",
-    "tip": "Dezimalrechnungen verwenden bis zu 34 signifikante Stellen. Graphen und numerische Lösungsverfahren arbeiten mit Näherungen. Kalenderdaten reichen von {dateLo} bis {dateHi}. Regionale Feiertage decken {years} ab. Geschätzte islamische Feiertage nach dem tabellarischen Kalender lassen sich um bis zu zwei Tage verschieben."
+    "tip": "Dezimalrechnungen verwenden bis zu 34 signifikante Stellen. Graphen und numerische Lösungsverfahren arbeiten mit Näherungen. Kalenderdaten reichen von {dateLo} bis {dateHi}. Regionale Feiertage decken {years} ab. Geschätzte islamische Feiertage nach dem tabellarischen Kalender lassen sich um bis zu zwei Tage verschieben.",
+    "extensions": "Referenzkonventionen und PCT-Erweiterungen",
+    "scopeLabel": "Geltungsbereich",
+    "conventionLabel": "Konvention",
+    "referenceMode": "Referenzsystem 2.20",
+    "referenceRule": "Null darf einen positiven Exponenten haben. Die Fakultät verwendet nichtnegative ganze Zahlen. Die Referenzwürfel haben 4, 6, 8, 12 oder 20 Seiten.",
+    "pctMode": "Wissenschaftliche Erweiterungen von PCT",
+    "pctRule": "PCT berechnet 0^0 = 1, erweitert die Fakultät mit Γ(x+1), sofern der Wert endlich ist, und erlaubt positive gebrochene Freiheitsgrade bei χ² und F. Würfel können jede ganzzahlige Seitenzahl von 4 bis 20 haben.",
+    "wave": "FIX bestimmt die Nachkommastellen, SCI die signifikanten Stellen und NORM1/2 den Umschaltpunkt zur Exponentialdarstellung kleiner Werte. Exakte Rechnungen erhalten unterstützte symbolische Formen. decimal34 rundet auf 34 signifikante Stellen. Graphen und statistische Inferenz verwenden binary64. Fehlt eine Fehlerschätzung, ist sie unbekannt. Ein Zahlenwert allein belegt die Eignung eines physikalischen Modells nicht."
   },
   "worksheet-lists": {
     "title": "Rechnen, Verlauf und Listen",
     "body": "Im Rechenfenster wählen 1–9 und A–L auch bei ausgeblendeten Nummern einen Menüpunkt. Einwegreiter enden am letzten Reiter, zyklische führen zum Anfang. SHIFT+INS umschließt einen Term. Eine Änderung im Verlauf berechnet nachfolgende Ans-Verweise neu.",
-    "tip": "Standardmäßig wechselt FORMAT zwischen exakter und dezimaler Anzeige, SHIFT+FORMAT öffnet das Formatmenü. Die Einstellungen können beide Funktionen vertauschen. SHIFT+EXE liefert eine Näherung. Wählen Sie ×10^(□), E oder ᴇ für die Exponententaste. Seq und RanSamp# verwenden Liste 1–26. Derselbe Startwert wiederholt die Stichprobe. SolveN kann eng benachbarte Nullstellen im Suchintervall übersehen. Über VARIABLE fügen Sie Statistikwerte, die letzte Tabelle oder eine Gleichungslösung ein. Zeile und Spalte einer Matrix beginnen bei 1."
+    "tip": "Standardmäßig wechselt FORMAT zwischen exakter und dezimaler Anzeige, SHIFT+FORMAT öffnet das Formatmenü. Die Einstellungen können beide Funktionen vertauschen. SHIFT+EXE liefert eine Näherung. Wählen Sie ×10^(□), E oder ᴇ für die Exponententaste. Seq und RanSamp# verwenden Liste 1–26. Derselbe Startwert wiederholt die Stichprobe. SolveN kann eng benachbarte Nullstellen im Suchintervall übersehen. Über VARIABLE fügen Sie Statistikwerte, die letzte Tabelle oder eine Gleichungslösung ein. Zeile und Spalte einer Matrix beginnen bei 1.",
+    "wave": "Speichere Matrizen in Mat A–Z und Vektoren in Vct A–Z. Gib bei komplexen Matrizen Real- und Imaginärteil getrennt ein. Vergleiche Int(−1.7), Intg(−1.7) und Frac(−1.7). RndFix rundet auf Nachkommastellen, MOD liefert den Rest und MOD_Exp berechnet modulare Potenzen. Pol und Rec verwenden die gewählte Winkeleinheit. Derselbe Startwert wiederholt eine Stichprobe mit RanInt#, RanNorm#, RanBin# oder RanList#."
   },
   "database": {
     "title": "Periodensystem und Konstanten",
     "body": "Öffnen Sie die Datenbank über HOME. Ein Element zeigt Atomgewicht, Elektronenkonfiguration und Stoffgruppe. Suchen Sie nach Symbol, Name oder Ordnungszahl. Die Gewichtssuche beginnt beim eingegebenen Mindestwert. Mit + vergrößern Sie die Tabelle.",
-    "tip": "Eine Konstante zeigt Wert, Einheit und Unsicherheit. Der Stern speichert den Eintrag im persönlichen Fach. Eigene Werte lassen sich speichern und zurücksetzen. Wählen Sie vor dem Übertragen A–Z oder eine Zelladresse. Einfügen übernimmt den Wert ins Rechenfenster."
+    "tip": "Eine Konstante zeigt Wert, Einheit und Unsicherheit. Der Stern speichert den Eintrag im persönlichen Fach. Eigene Werte lassen sich speichern und zurücksetzen. Wählen Sie vor dem Übertragen A–Z oder eine Zelladresse. Einfügen übernimmt den Wert ins Rechenfenster.",
+    "wave": "Übertrage alle 118 Elemente in einem Schritt ins Tabellenblatt. Jede Zeile enthält Ordnungszahl, Symbol, Elektronenkonfiguration und Atomgewicht. Prüfe vorher das Ziel."
   },
   "financial": {
     "title": "Finanzrechnung",
@@ -107,12 +122,14 @@
   "graph-sketch": {
     "title": "Graphbereiche, Skizzen und Wertetabellen",
     "body": "Geben Sie unter Graph und Tabelle jede Grenze als Funktion ein. Vereinigung und Schnittmenge kombinieren die Schraffuren. Eine gestrichelte Grenze ist ausgeschlossen, eine durchgezogene eingeschlossen. Verwenden Sie x=f(y) für horizontale Graphen. Parameterliste oder abgeschlossenes Intervall folgen dem Ausdruck.",
-    "tip": "Wählen Sie unter TOOLS die Koeffizientenänderung und benutzen Sie die Pfeile nach links und rechts. Wählen Sie ein Zeichenwerkzeug und klicken Sie in den Graphen. Strecke und Kreis brauchen zwei Punkte. Ziehen zeichnet freihändig. Die gekoppelte Tabelle zeigt Werte auf der Kurve. Die Seitenwippe blendet die Graphreiter ein und aus."
+    "tip": "Wählen Sie unter TOOLS die Koeffizientenänderung und benutzen Sie die Pfeile nach links und rechts. Wählen Sie ein Zeichenwerkzeug und klicken Sie in den Graphen. Strecke und Kreis brauchen zwei Punkte. Ziehen zeichnet freihändig. Die gekoppelte Tabelle zeigt Werte auf der Kurve. Die Seitenwippe blendet die Graphreiter ein und aus.",
+    "wave": "Zeichne kartesische, polare und parametrische Kurven im selben Fenster. Ändere im dynamischen Graphen B bei festem A. Wähle bei Kegelschnitten eine polare oder parametrische Vorlage und setze die Koordinaten eines Kurvenpunkts zur Probe in die Gleichung ein."
   },
   "trials-sheets": {
     "title": "Zufallsversuche, Rekursion und Tabellen",
     "body": "Wählen Sie in der Simulation Münzen, Würfel, Drehscheibe, Kugeln, Karten oder Ganzzahlen. Geben Sie Startwert, Versuchszahl und verfügbare Gewichte an. Berechnen Sie die Häufigkeiten und wählen Sie eine Zielliste für den Export. Verteilungen verarbeiten auch Listen, einschließlich geometrischer und hypergeometrischer Modelle.",
-    "tip": "Ein Spinnwebdiagramm benötigt eine Rekursion erster Ordnung mit Schrittweite 1. Das Phasendiagramm paart aufeinanderfolgende Glieder. Ein CSV-Import ersetzt das Blatt. Exportieren Sie es vorher, wenn Sie eine Kopie benötigen. Geben Sie etwa A1:B3 zum Zeichnen ein. CellIf wählt einen Zweig, CellProd bildet das Bereichsprodukt und Grab liest eine Zelle."
+    "tip": "Ein Spinnwebdiagramm benötigt eine Rekursion erster Ordnung mit Schrittweite 1. Das Phasendiagramm paart aufeinanderfolgende Glieder. Ein CSV-Import ersetzt das Blatt. Exportieren Sie es vorher, wenn Sie eine Kopie benötigen. Geben Sie etwa A1:B3 zum Zeichnen ein. CellIf wählt einen Zweig, CellProd bildet das Bereichsprodukt und Grab liest eine Zelle.",
+    "wave": "Setze die Simulation mit dem nächsten Startwert fort. Beim Ziehen ohne Zurücklegen brauchst du auch den Restbestand. Exportiere Ziehungsspalten in getrennte Listen. Eine explizite Folge erlaubt bis zu 999 Zeilen. Wähle in einer benannten Arbeitsmappe einen Bereich, fülle eine Folge aus und sortiere ganze Zeilen nach einer Spalte, damit Wertepaare zusammenbleiben."
   },
   "graph-3d": {
     "title": "3D-Grafik",
@@ -121,7 +138,8 @@
     "functions": "Geben Sie für eine explizite Fläche die rechte Seite von {surface3d} ein. Für eine Parameterkurve verwenden Sie X, Y und Z als Funktionen von s mit einem Intervall. Ergänzen Sie für eine Fläche t mit zweitem Intervall. Für eine Rotationsfläche geben Sie {profileX} um X oder {profileY} um Y und das zugehörige Achsenintervall ein.",
     "view": "Ziehen oder Pfeiltasten drehen die Szene. Ändern Sie den Zoom, wählen Sie Isometrie, Vorder-, Seiten- oder Draufsicht oder setzen Sie die Ansicht zurück. Unter {tools} finden Sie die automatische Drehung. Schalten Sie Achsen, Rahmen, Gitter und Transparenz um. Die Spur zeigt Koordinaten. Wechseln Sie mit den Registertasten die Ansicht und kehren Sie mit {back} zurück.",
     "slice": "Wählen Sie Schnitt X, Y oder Z, um eine Koordinate festzulegen. Verschieben Sie den Regler oder geben Sie den Wert ein. Lesen Sie den Umriss in den beiden übrigen Koordinaten. Bei einer Kugel ergibt sich ein Kreis, ein Berührpunkt oder ein leerer Schnitt. Kurven werden durch Polygonzüge dargestellt. Ein feineres Gitter zeigt mehr Details einer abgetasteten Funktion. Bei eingegebenen Funktionen kann ein endliches Gitter kleine Komponenten oder Berührpunkte übersehen. Wenn die Suche bei der aktuellen Auflösung keine Kontur findet, prüfen Sie die Gleichung und das Parameterintervall. Passen Sie die Größe des Sichtfensters an oder erhöhen Sie die Anzahl der Gitterteilungen und führen Sie den Schnitt erneut aus.",
-    "relations": "Wählen Sie zwei Geraden, zwei Ebenen oder eine Gerade und eine Ebene. Lesen Sie Schnittpunkt oder Schnittgerade, Winkel in Grad und kürzesten Abstand ab. Ein rechtwinkliger Schnitt ist orthogonal. Nicht parallele Geraden ohne Schnittpunkt sind windschief. Verschiedene parallele Objekte haben positiven Abstand. Deckungsgleiche Objekte bilden dieselbe Gerade oder Ebene. Liegt eine Gerade in einer Ebene, beträgt der Abstand überall null. Die exakten Koordinaten sind Brüche aus den gespeicherten binären 64-Bit-Eingaben. Winkel und Abstand werden für die Anzeige gerundet."
+    "relations": "Wählen Sie zwei Geraden, zwei Ebenen oder eine Gerade und eine Ebene. Lesen Sie Schnittpunkt oder Schnittgerade, Winkel in Grad und kürzesten Abstand ab. Ein rechtwinkliger Schnitt ist orthogonal. Nicht parallele Geraden ohne Schnittpunkt sind windschief. Verschiedene parallele Objekte haben positiven Abstand. Deckungsgleiche Objekte bilden dieselbe Gerade oder Ebene. Liegt eine Gerade in einer Ebene, beträgt der Abstand überall null. Die exakten Koordinaten sind Brüche aus den gespeicherten binären 64-Bit-Eingaben. Winkel und Abstand werden für die Anzeige gerundet.",
+    "wave": "Stelle die Bereiche für X, Y und Z einzeln ein. Vergleiche dieselbe Fläche bei 2 und 50 Unterteilungen. Dreht sich y=f(x) um Y, beschreibt jeder Punkt einen Kreis mit Radius |x|. Untersuche den Bereich zwischen Gitterlinien mit einem Schnitt."
   },
   "statistics-lab": {
     "title": "Statistik und Datenlabor",
@@ -129,13 +147,15 @@
     "models": "Füllen Sie eine Liste mit {seqLab} oder berechnen Sie mit {doubleList} eine neue Liste. Wählen Sie für die Regression X- und Y-Liste, Modell und Prognosestelle. Speichern Sie die Gleichung auf einem freien Funktionsplatz oder die Residuen (Beobachtung minus Prognose) in einer leeren Liste.",
     "charts": "Wählen Sie Diagramm und Listen. Stellen Sie Klassenbeginn und Breite ein, überlagern Sie die Normaldichte oder markieren Sie im Boxplot Ausreißer jenseits der 1,5-fachen Quartilsabstandsgrenzen. Für Wertepaare sind drei Diagramme möglich. Verfolgen Sie Punkte und ändern Sie den Maßstab mit Zoom.",
     "inference": "Wählen Sie für Tests und Intervalle Listen oder zusammengefasste Daten, sofern verfügbar. Z-Verfahren für Mittelwerte benötigen bekannte Populationsstreuungen. Verwenden Sie beim Zweistichproben-t-Test eine gepoolte Varianz nur bei angenommener Varianzgleichheit. Wählen Sie die Alternative oder das Konfidenzniveau. Die markierte Fläche gehört zum p-Wert. Im Interaktionsdiagramm verbinden Linien die Zellmittelwerte über die Stufen des ersten Faktors.",
-    "csv": "Um nur bestimmte Spalten zu ersetzen, wählen Sie als Importziel die Liste und stellen die erste Zielliste ein. Beim Export sind Komma oder Semikolon als Trennzeichen möglich. Mit Semikolon ist auch das Dezimalkomma verfügbar."
+    "csv": "Um nur bestimmte Spalten zu ersetzen, wählen Sie als Importziel die Liste und stellen die erste Zielliste ein. Beim Export sind Komma oder Semikolon als Trennzeichen möglich. Mit Semikolon ist auch das Dezimalkomma verfügbar.",
+    "wave": "invNormCenter liefert zwei Grenzen mit gleicher Wahrscheinlichkeit in beiden Randbereichen. Häufigkeit null schließt einen Messpunkt vom gewichteten Fit aus. Wähle für einen Binomialanteil Wilson oder Clopper–Pearson und halte die Methode fest. Verwende bei unabhängigen Gruppen mit ungleichen Varianzen die einfaktorielle Welch-ANOVA."
   },
   "geometry": {
     "title": "Dynamische Geometrie",
     "draw": "Öffnen Sie Geometrie über {home}. Zeichnen Sie freie Punkte und wählen Sie diese der Reihe nach für eine Strecke, einen Kreis oder ein Vieleck. Beim Kreis wählen Sie zuerst den Mittelpunkt, dann einen Punkt auf dem Rand. Beide Anzeigen zeigen dieselbe Zeichnung. Speichern Sie die Figur unter einem Namen.",
     "construct": "Konstruieren Sie aus vorhandenen Objekten einen Mittelpunkt, einen Schnittpunkt oder eine Tangente. Für eine Abbildung wählen Sie das Objekt und danach Spiegelachse, Zentrum oder Verschiebungsvektor. Drehwinkel werden in Grad angegeben. Eine Streckung mit Faktor 2 vervierfacht den Flächeninhalt.",
     "measure": "Messen Sie Winkel, Längen und Flächen. Für einen rechten Winkel beim Ziehen wählen Sie den Scheitel als zweiten Punkt und fixieren den Winkel auf 90°. @1 und @2 bezeichnen die ersten beiden Messwerte. Die Schnittfläche zweier Kreisscheiben ist ihr gemeinsamer Flächeninhalt.",
-    "animate": "Setzen Sie einen Punkt auf eine Bahn und wählen Sie ihn als bewegten Punkt. Wählen Sie den Spurpunkt, fügen Sie seine Koordinaten als Messwerte hinzu und zeichnen Sie die Tabelle auf. Jede Zeile enthält Parameter und Messwerte eines Schritts. Wählen Sie zum Export eine Liste oder eine Startzelle. Der Export ersetzt aufeinanderfolgende Listen ab der gewählten Liste. Im Bereich A1:Z999 dürfen 256 Zellen belegt sein. Verringern Sie bei Platzmangel die Zahl der Schritte oder Messwerte."
+    "animate": "Setzen Sie einen Punkt auf eine Bahn und wählen Sie ihn als bewegten Punkt. Wählen Sie den Spurpunkt, fügen Sie seine Koordinaten als Messwerte hinzu und zeichnen Sie die Tabelle auf. Jede Zeile enthält Parameter und Messwerte eines Schritts. Wählen Sie zum Export eine Liste oder eine Startzelle. Der Export ersetzt aufeinanderfolgende Listen ab der gewählten Liste. Im Bereich A1:Z999 dürfen 2048 Zellen belegt sein. Verringern Sie bei Platzmangel die Zahl der Schritte oder Messwerte.",
+    "wave": "Benenne die Konstruktion und beschrifte die Messpunkte. Blende eine Hilfslinie aus oder ändere ihre Farbe. Ziehe an einem freien Punkt und beobachte die abhängigen Objekte. Öffne die gespeicherte Konstruktion erneut und prüfe die Darstellung."
   }
 }

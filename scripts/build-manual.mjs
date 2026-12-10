@@ -66,8 +66,6 @@ function localePane(lang, source, catalog) {
   };
   const options = languageMenu.map(([id, , name]) => '<option lang="' + id + '" value="' + id + '"' +
     (id === lang ? ' selected' : '') + '>' + name + '</option>').join("");
-  const buttons = languageMenu.map(([id, label, name]) => '<button type="button" data-lang="' + id +
-    '" lang="' + id + '" aria-label="' + name + '" aria-pressed="' + (id === lang) + '">' + label + '</button>').join("");
   const number = i => String(i + 1).padStart(2, "0");
   const title = id => source[id].title;
   const nav = chapterOrder.map((id, i) => '<a href="#' + id + '" data-id="' + id + '"><small>' +
@@ -114,7 +112,17 @@ function localePane(lang, source, catalog) {
       ["CE / C / ⌫", c.clear], ["Delete / Esc / Backspace", c.clear],
     ].map(([k, label]) => [key(k), esc(label)]));
     if (id === "shortcuts-privacy") body += table(c.title, [u.key, u.action],
-      shortcuts.map(([k, label]) => [key(k), esc(app(label))]));
+      shortcuts.map(([k, label]) => [key(k), esc(app(label) + (label === "shortcut.openMini" ? " · " + u.desktopOnly : ""))]));
+    if (c.wave) body += '<h3>' + esc(u.waveGuide) + '</h3>' + p(c.wave);
+    if (c.extensions) body += table(c.extensions, [c.scopeLabel, c.conventionLabel], [
+      [prose(c.referenceMode), prose(c.referenceRule)], [prose(c.pctMode), prose(c.pctRule)],
+    ]);
+    const adjacent = [i - 1, i + 1].filter(j => j >= 0 && j < chapterOrder.length).map(j => {
+      const target = chapterOrder[j];
+      return '<a href="#' + target + '" data-chapter="' + target + '" rel="' +
+        (j < i ? "prev" : "next") + '">' + number(j) + ' · ' + esc(title(target)) + '</a>';
+    }).join("");
+    body += '<footer class="reader-adjacent">' + adjacent + '</footer>';
     return '<article data-id="' + id + '" id="reader-' + lang + '-' + id + '" tabindex="-1"><h2>' +
       '<small>' + number(i) + ' / </small>' + esc(c.title) + '</h2>' + body + '</article>';
   }).join("\n");
@@ -122,19 +130,25 @@ function localePane(lang, source, catalog) {
     esc(app("modal.settings.theme" + t[0].toUpperCase() + t.slice(1))) + '</option>').join("");
   return '<template data-reader-source="' + lang + '"><div class="reader-pane" lang="' + lang +
     '" dir="' + (lang === "ar" ? "rtl" : "ltr") + '"><header class="reader-header"><div class="reader-heading">' +
-    '<div><p class="reader-product">PCT <span>/</span> AGY-100 PRO</p><h1>' + esc(u.title) + '</h1><p>' +
-    esc(u.reference) + '</p></div><div class="reader-actions"><select data-theme-select aria-label="' +
-    esc(app("modal.settings.theme")) + '">' + themes + '</select><button data-print type="button">' + esc(u.print) +
-    '</button><button data-return type="button" hidden>' + esc(u.back) + '</button></div></div>' +
-    '<div class="reader-languages" role="group" aria-label="' + esc(app("modal.settings.language")) +
-    '"><strong>' + esc(app("modal.settings.language")) + '</strong><div class="reader-lang-buttons">' +
-    buttons + '</div><select class="reader-lang-select" aria-label="' + esc(app("modal.settings.language")) + '">' +
-    options + '</select></div></header><div class="reader-layout"><nav aria-label="' + esc(u.contents) +
-    '"><input type="search" placeholder="' + esc(u.search) + '" aria-label="' + esc(u.search) +
-    '"><button data-clear hidden type="button">' + esc(u.clear) + '</button><h2>' + esc(u.contents) +
-    '</h2>' + nav + '</nav><main class="reader-articles">' + articles + '<p data-empty hidden>' +
-    esc(u.empty) + '</p></main></div><p role="status" class="reader-sr" data-count-label="' +
-    esc(u.matches) + '"></p></div></template>';
+    '<div><p class="reader-product">PCT <span>/</span> AGY-100 PRO</p><h1>' + esc(u.title) +
+    '</h1></div><button data-return type="button" hidden aria-label="' + esc(u.back) +
+    '" title="' + esc(u.back) + '">↩</button><div class="reader-actions"><button data-contents aria-expanded="false" type="button" ' +
+    'aria-controls="reader-index-' + lang + '" aria-label="' + esc(u.contents + " · " + u.search) +
+    '" title="' + esc(u.search) + '">' + esc(u.contents) +
+    '</button><select class="reader-lang-select" aria-label="' + esc(app("modal.settings.language")) + '">' +
+    options + '</select><select data-theme-select aria-label="' + esc(app("modal.settings.theme")) + '">' + themes +
+    '</select><button data-wide type="button" aria-pressed="false">' + esc(u.readWide) +
+    '</button></div></div></header>' +
+    '<div class="reader-layout"><aside class="reader-rail"><nav id="reader-index-' + lang + '" aria-label="' +
+    esc(u.contents) + '"><div class="reader-index-heading"><h2>' + esc(u.contents) +
+    '</h2><button data-dismiss type="button" hidden>' + esc(app("window.close")) +
+    '</button></div><input type="search" placeholder="' + esc(u.search) + '" aria-label="' + esc(u.search) +
+    '"><button data-clear hidden type="button">' + esc(u.clear) + '</button><p role="status" class="reader-sr" data-count-label="' +
+    esc(u.matches) + '"></p><p data-empty hidden>' + esc(u.empty) + '</p>' + nav +
+    '<button data-print type="button">' + esc(u.print) + '</button><p class="reader-edition">' +
+    esc(u.reference) + '</p></nav></aside><main class="reader-articles">' +
+    articles + '</main></div><dialog class="reader-index-dialog" aria-label="' + esc(u.contents) +
+    '"></dialog></div></template>';
 }
 
 export function buildManual({ check = false } = {}) {
@@ -154,12 +168,14 @@ export function buildManual({ check = false } = {}) {
     '<meta http-equiv="Content-Security-Policy" content="' + csp + '">\n<title>PCT · ' + en.ui.title +
     '</title>\n<style>' + css + '</style>\n</head><body class="manual-page">\n' + body +
     '\n<script>' + js + '</script>\n</body></html>\n';
-  if (check) assert.equal(read("web/manual/index.html") === html, true, "Manual is stale. Run build-manual.mjs.");
+  const digest = bytes => createHash("sha256").update(bytes).digest("hex");
+  const sha256 = digest(html);
+  if (check) assert.equal(digest(readFileSync(new URL("web/manual/index.html", root))), sha256, "Manual bytes are stale. Run build-manual.mjs.");
   else writeFileSync(new URL("web/manual/index.html", root), html, "utf8");
-  return { body, bytes: Buffer.byteLength(html) };
+  return { body, bytes: Buffer.byteLength(html), sha256 };
 }
 
 if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) {
-  const { bytes } = buildManual({ check: process.argv.includes("--check") });
-  console.log("Manual OK: " + languageMenu.length + " languages × " + chapterOrder.length + " chapters, " + bytes + " bytes.");
+  const { bytes, sha256 } = buildManual({ check: process.argv.includes("--check") });
+  console.log("Manual OK: " + languageMenu.length + " languages × " + chapterOrder.length + " chapters, " + bytes + " bytes, SHA-256 " + sha256 + ".");
 }

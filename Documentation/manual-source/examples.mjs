@@ -20,6 +20,7 @@ export const keys = {
 };
 
 export const values = {
+  motion: "H = V·T − 0.5·G·T²", motionData: "H = 14, T = 2, G = 9.8", velocity: "V = 16.8",
   seqLab: "Seq(x²,x,1,5)", doubleList: "List 1 × 2",
   quick: "2 + 3", five: "5", standard: "2 + 3 = 5", percent: "200 + 10 % = 220",
   curve: "y₁ = x² − 4", minusTwo: "−2", one: "1", vertex: "(0, −4)", roots: "x = −2, x = 2",
