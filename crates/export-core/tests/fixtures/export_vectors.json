@@ -1,0 +1,349 @@
+{
+ "generator": "gen_lane1_vectors.py",
+ "generatorVersion": "1",
+ "status": "independent_reference_not_app_result",
+ "csv": [
+  {
+   "id": "X-CSV-01",
+   "requirements": [
+    "A4-043"
+   ],
+   "rows": [
+    [
+     {
+      "kind": "text",
+      "value": "label"
+     },
+     {
+      "kind": "text",
+      "value": "value"
+     }
+    ],
+    [
+     {
+      "kind": "text",
+      "value": "=SUM(A1:A9)"
+     },
+     {
+      "kind": "number",
+      "value": "-5"
+     }
+    ],
+    [
+     {
+      "kind": "text",
+      "value": "-5"
+     },
+     {
+      "kind": "number",
+      "value": "-0.000001"
+     }
+    ],
+    [
+     {
+      "kind": "text",
+      "value": "+1"
+     },
+     {
+      "kind": "number",
+      "value": "1234567890123456789012345678901234"
+     }
+    ],
+    [
+     {
+      "kind": "text",
+      "value": "@cmd"
+     },
+     {
+      "kind": "null",
+      "value": null
+     }
+    ],
+    [
+     {
+      "kind": "text",
+      "value": "a,b \"q\""
+     },
+     {
+      "kind": "number",
+      "value": "0"
+     }
+    ],
+    [
+     {
+      "kind": "text",
+      "value": "\uff1dHYPERLINK()"
+     },
+     {
+      "kind": "text",
+      "value": "line1\nline2"
+     }
+    ]
+   ],
+   "expected": {
+    "csvUtf8Hex": "6c6162656c2c76616c75650d0a273d53554d2841313a4139292c2d350d0a272d352c2d302e3030303030310d0a272b312c313233343536373839303132333435363738393031323334353637383930313233340d0a2740636d642c0d0a22612c62202222712222222c300d0a27efbc9d48595045524c494e4b28292c226c696e65310a6c696e6532220d0a",
+    "csvText": "label,value\r\n'=SUM(A1:A9),-5\r\n'-5,-0.000001\r\n'+1,1234567890123456789012345678901234\r\n'@cmd,\r\n\"a,b \"\"q\"\"\",0\r\n'\uff1dHYPERLINK(),\"line1\nline2\"\r\n",
+    "rules": [
+     "typed numbers are written raw, sign preserved",
+     "text starting with = + - @ TAB CR (and full-width = + - @) gets a leading apostrophe",
+     "RFC 4180 quoting, CRLF record separator, UTF-8 without BOM",
+     "canonical mode: '.' decimal and ',' separator regardless of locale"
+    ]
+   },
+   "knownDivergence": "web/src/storage-core.js sanitizeCsvCell at c5cb56d prefixes every value starting with '-', so typed negative numbers become text; V4-08 must type cells before escaping"
+  }
+ ],
+ "xlsx": [
+  {
+   "id": "X-XLSX-01",
+   "requirements": [
+    "A4-044",
+    "A4-061"
+   ],
+   "rule": "numeric cell only if the decimal has <=15 significant digits AND binary64 round-trips it exactly; otherwise exact text cell plus a separately labelled approximate column",
+   "cases": [
+    {
+     "value": "0.1",
+     "significantDigits": 1,
+     "binary64RoundTripExact": true,
+     "cell": "numeric",
+     "approxNumeric": null
+    },
+    {
+     "value": "123456789012345",
+     "significantDigits": 15,
+     "binary64RoundTripExact": true,
+     "cell": "numeric",
+     "approxNumeric": null
+    },
+    {
+     "value": "1234567890123456",
+     "significantDigits": 16,
+     "binary64RoundTripExact": true,
+     "cell": "text_exact_plus_marked_approx_numeric",
+     "approxNumeric": "1234567890123456.0"
+    },
+    {
+     "value": "1234567890123456789012345678901234",
+     "significantDigits": 34,
+     "binary64RoundTripExact": false,
+     "cell": "text_exact_plus_marked_approx_numeric",
+     "approxNumeric": "1.2345678901234568e+33"
+    },
+    {
+     "value": "0.30000000000000004",
+     "significantDigits": 17,
+     "binary64RoundTripExact": true,
+     "cell": "text_exact_plus_marked_approx_numeric",
+     "approxNumeric": "0.30000000000000004"
+    },
+    {
+     "value": "9007199254740993",
+     "significantDigits": 16,
+     "binary64RoundTripExact": false,
+     "cell": "text_exact_plus_marked_approx_numeric",
+     "approxNumeric": "9007199254740992.0"
+    },
+    {
+     "value": "-2.5e-300",
+     "significantDigits": 2,
+     "binary64RoundTripExact": true,
+     "cell": "numeric",
+     "approxNumeric": null
+    },
+    {
+     "value": "1e-400",
+     "significantDigits": 1,
+     "binary64RoundTripExact": false,
+     "cell": "text_exact_plus_marked_approx_numeric",
+     "approxNumeric": "0.0"
+    },
+    {
+     "value": "1e400",
+     "significantDigits": 1,
+     "binary64RoundTripExact": false,
+     "cell": "text_exact_plus_marked_approx_numeric",
+     "approxNumeric": null
+    },
+    {
+     "value": "0",
+     "significantDigits": 1,
+     "binary64RoundTripExact": true,
+     "cell": "numeric",
+     "approxNumeric": null
+    },
+    {
+     "value": "-0.000001",
+     "significantDigits": 1,
+     "binary64RoundTripExact": true,
+     "cell": "numeric",
+     "approxNumeric": null
+    }
+   ]
+  }
+ ],
+ "escaping": [
+  {
+   "id": "X-ESC-01",
+   "requirements": [
+    "A4-045",
+    "A4-046"
+   ],
+   "cases": [
+    {
+     "input": "50% of $10 & x_1^2",
+     "latex": "50\\% of \\$10 \\& x\\_1\\textasciicircum{}2",
+     "markdown": "50% of $10 & x\\_1^2",
+     "svgText": "50% of $10 &amp; x_1^2",
+     "tsv": "50% of $10 & x_1^2"
+    },
+    {
+     "input": "\\input{/etc/passwd}",
+     "latex": "\\textbackslash{}input\\{/etc/passwd\\}",
+     "markdown": "\\\\input\\{/etc/passwd\\}",
+     "svgText": "\\input{/etc/passwd}",
+     "tsv": "\\\\input{/etc/passwd}"
+    },
+    {
+     "input": "\\write18{rm -rf}",
+     "latex": "\\textbackslash{}write18\\{rm -rf\\}",
+     "markdown": "\\\\write18\\{rm \\-rf\\}",
+     "svgText": "\\write18{rm -rf}",
+     "tsv": "\\\\write18{rm -rf}"
+    },
+    {
+     "input": "a{b}~c#",
+     "latex": "a\\{b\\}\\textasciitilde{}c\\#",
+     "markdown": "a\\{b\\}\\~c\\#",
+     "svgText": "a{b}~c#",
+     "tsv": "a{b}~c#"
+    },
+    {
+     "input": "<script>alert(1)</script>",
+     "latex": "<script>alert(1)</script>",
+     "markdown": "\\<script\\>alert\\(1\\)\\</script\\>",
+     "svgText": "&lt;script&gt;alert(1)&lt;/script&gt;",
+     "tsv": "<script>alert(1)</script>"
+    },
+    {
+     "input": "[link](javascript:x)",
+     "latex": "[link](javascript:x)",
+     "markdown": "\\[link\\]\\(javascript:x\\)",
+     "svgText": "[link](javascript:x)",
+     "tsv": "[link](javascript:x)"
+    },
+    {
+     "input": "**bold** | pipe",
+     "latex": "**bold** | pipe",
+     "markdown": "\\*\\*bold\\*\\* \\| pipe",
+     "svgText": "**bold** | pipe",
+     "tsv": "**bold** | pipe"
+    },
+    {
+     "input": "1 < 2 > 0 \"q\" 'a' & b",
+     "latex": "1 < 2 > 0 \"q\" 'a' \\& b",
+     "markdown": "1 \\< 2 \\> 0 \"q\" 'a' & b",
+     "svgText": "1 &lt; 2 &gt; 0 &quot;q&quot; &#39;a&#39; &amp; b",
+     "tsv": "1 < 2 > 0 \"q\" 'a' & b"
+    },
+    {
+     "input": "tab\there\nnl\\bs",
+     "latex": "tab\there\nnl\\textbackslash{}bs",
+     "markdown": "tab\there\nnl\\\\bs",
+     "svgText": "tab\there\nnl\\bs",
+     "tsv": "tab\\there\\nnl\\\\bs"
+    }
+   ],
+   "rules": [
+    "all user text is escaped; no user string can open a TeX control sequence, Markdown link/HTML, or SVG element",
+    "SVG output contains no script, foreignObject, event attributes or external href"
+   ]
+  }
+ ],
+ "bundlePaths": [
+  {
+   "id": "X-PATH-01",
+   "requirements": [
+    "A4-046",
+    "A4-019"
+   ],
+   "note": "evaluated in order; duplicate detection is cumulative",
+   "cases": [
+    {
+     "entry": "manifest.json",
+     "expected": "ok"
+    },
+    {
+     "entry": "objects/ab12.json",
+     "expected": "ok"
+    },
+    {
+     "entry": "blobs/sha256-ab",
+     "expected": "ok"
+    },
+    {
+     "entry": "../evil",
+     "expected": "dot_or_empty_segment"
+    },
+    {
+     "entry": "objects/../../evil",
+     "expected": "dot_or_empty_segment"
+    },
+    {
+     "entry": "/etc/passwd",
+     "expected": "absolute_path"
+    },
+    {
+     "entry": "C:/x",
+     "expected": "absolute_path"
+    },
+    {
+     "entry": "objects\\x",
+     "expected": "backslash"
+    },
+    {
+     "entry": "objects/CON.json",
+     "expected": "reserved_name"
+    },
+    {
+     "entry": "objects/a.",
+     "expected": "trailing_dot_or_space"
+    },
+    {
+     "entry": "objects//x",
+     "expected": "dot_or_empty_segment"
+    },
+    {
+     "entry": "objects/x\u0000y",
+     "expected": "nul_byte"
+    },
+    {
+     "entry": "OBJECTS/ab12.json",
+     "expected": "unexpected_top_level"
+    },
+    {
+     "entry": "objects/caf\u00e9",
+     "expected": "ok"
+    },
+    {
+     "entry": "objects/cafe\u0301",
+     "expected": "duplicate_after_nfc_casefold"
+    },
+    {
+     "entry": "secrets/key",
+     "expected": "unexpected_top_level"
+    },
+    {
+     "entry": "objects/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "expected": "too_long"
+    }
+   ],
+   "limits": {
+    "maxEntries": 100000,
+    "maxUncompressedBytes": 134217728,
+    "maxCompressionRatio": 100,
+    "note": "proposed limits; check before decompression and while streaming"
+   }
+  }
+ ]
+}

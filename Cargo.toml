@@ -10,6 +10,7 @@ members = [
     "crates/pcalc-api",
     "crates/pcalc-wasm",
     "crates/pcalc-store",
+    "crates/export-core",
     "src-tauri",
 ]
 

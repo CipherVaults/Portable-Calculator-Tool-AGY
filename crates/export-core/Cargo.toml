@@ -1,0 +1,13 @@
+[package]
+name = "export-core"
+version = "0.1.0"
+edition = "2021"
+description = "Pure, offline Export Center core for Portable Calculator Tool v4 (V4-08): typed CSV/TSV, JSON/JSONL, Markdown and LaTeX writers with hashed manifests."
+authors = ["Ahmed Emara"]
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.11"

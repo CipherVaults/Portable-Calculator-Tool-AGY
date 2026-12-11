@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agy:export_manifest.schema.json",
+  "title": "AGY export manifest (0.2-draft)",
+  "description": "Written by export-core as AGY canonical JSON (RFC 8785 profile). Its digest is SHA-256(\"agy.manifest.v1\" || 0x00 || manifest bytes), the same tagged form the project store uses. A desktop file writer commits the manifest last, so a manifest on disk means the export finished. Supersedes the 0.1-draft shape.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "bundleFormat", "generator", "projectId", "sourceRevision", "format", "scope", "provenance", "precisionPolicy", "columns", "cellCounts", "warnings", "lossyConversions", "artifacts", "notes"],
+  "properties": {
+    "schemaVersion": { "const": "0.2-draft" },
+    "bundleFormat": { "const": "agy-project-bundle" },
+    "generator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": { "name": { "type": "string" }, "version": { "type": "string" } }
+    },
+    "projectId": { "$ref": "export_request.schema.json#/$defs/id" },
+    "sourceRevision": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "format": { "enum": ["csv", "tsv", "json", "jsonl", "markdown", "latex"] },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "objects", "dependencies"],
+      "properties": {
+        "kind": { "enum": ["result", "calculation", "graph_data", "selected_objects", "project"] },
+        "objects": { "type": "array", "items": { "$ref": "export_request.schema.json#/$defs/id" } },
+        "dependencies": {
+          "description": "Objects pulled in only because a picked object depends on them.",
+          "type": "array",
+          "items": { "$ref": "export_request.schema.json#/$defs/id" }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["receiptIds", "methods", "precisionTier", "evidenceStatus"],
+      "properties": {
+        "receiptIds": { "type": "array", "items": { "$ref": "export_request.schema.json#/$defs/id" } },
+        "methods": { "type": "array", "items": { "$ref": "export_request.schema.json#/$defs/methodRef" } },
+        "precisionTier": { "description": "unknown when the host gave none.", "$ref": "export_request.schema.json#/$defs/code" },
+        "evidenceStatus": { "$ref": "export_request.schema.json#/$defs/evidenceStatus" }
+      }
+    },
+    "precisionPolicy": {
+      "const": "exact_decimal_text",
+      "description": "Numbers travel as decimal text from the engine to the file; nothing is rounded through binary64 on the way."
+    },
+    "columns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "unit"],
+        "properties": { "name": { "type": "string" }, "unit": { "type": ["string", "null"] } }
+      }
+    },
+    "cellCounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["number", "exact", "text", "null", "approximate", "failed"],
+      "properties": {
+        "number": { "$ref": "#/$defs/count" },
+        "exact": { "$ref": "#/$defs/count" },
+        "text": { "$ref": "#/$defs/count" },
+        "null": { "$ref": "#/$defs/count" },
+        "approximate": { "$ref": "#/$defs/count" },
+        "failed": { "$ref": "#/$defs/count" }
+      }
+    },
+    "warnings": { "type": "array", "maxItems": 100, "items": { "type": "string" } },
+    "lossyConversions": {
+      "description": "Everything this format could not carry exactly. Empty means the file is lossless. For presentation_only formats (Markdown, LaTeX) the list names only changes to the visible text. Each code has a translation key export.lossy.<camelCase> in i18n/<locale>.json.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "count"],
+        "properties": {
+          "code": {
+            "enum": [
+              "formula_guard_prefix_added",
+              "approximation_provenance_not_shown",
+              "failed_cells_written_as_text",
+              "cell_kind_not_recorded",
+              "null_and_empty_text_not_distinguished",
+              "title_not_included",
+              "warnings_in_manifest_only",
+              "empty_rows_written_as_blank_lines",
+              "line_breaks_shown_as_spaces",
+              "control_characters_replaced"
+            ]
+          },
+          "count": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "sha256", "bytes", "mediaType", "fidelity"],
+        "properties": {
+          "path": { "type": "string", "pattern": "^artifacts/export(-exact-data)?\\.(csv|tsv|json|jsonl|md|tex)$" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Plain SHA-256 of the artifact bytes." },
+          "bytes": { "type": "integer", "minimum": 0, "maximum": 134217728 },
+          "mediaType": { "type": "string" },
+          "fidelity": { "enum": ["lossless", "exact_text_with_marked_approximations", "presentation_only"] }
+        }
+      }
+    },
+    "notes": {
+      "description": "Plain-language notes. key and params select the text in the person's language (i18n/<locale>.json, {{name}} placeholders); text is the English wording.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "params", "text"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^export\\.note\\.[A-Za-z]+$" },
+          "params": { "type": "object", "additionalProperties": { "type": "string" } },
+          "text": { "type": "string", "maxLength": 500 }
+        }
+      }
+    },
+    "csv": {
+      "description": "Present only for format csv.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "separator", "decimalMark", "spreadsheetSafe"],
+      "properties": {
+        "mode": { "enum": ["spreadsheet_safe", "exact_data"] },
+        "separator": { "enum": [",", ";"] },
+        "decimalMark": { "enum": [".", ","] },
+        "spreadsheetSafe": { "type": "boolean" }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "format": { "const": "csv" } } },
+      "then": { "required": ["csv"] },
+      "else": { "not": { "required": ["csv"] } }
+    }
+  ],
+  "$defs": {
+    "count": { "type": "integer", "minimum": 0 }
+  }
+}

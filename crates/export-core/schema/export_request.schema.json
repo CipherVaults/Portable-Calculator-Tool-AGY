@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agy:export_request.schema.json",
+  "title": "AGY export request (0.2-draft)",
+  "description": "What the host passes to export_core::ExportRequest::from_json. The table travels separately (ExportTable::from_json). Unknown fields are refused. The core re-checks every rule below and adds two that a schema cannot express: csvLocale and csvMode apply only to format csv, and csvMode exact_data takes only csvLocale canonical.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "projectId", "revision", "scope", "format"],
+  "properties": {
+    "schemaVersion": { "const": "0.2-draft" },
+    "projectId": { "$ref": "#/$defs/id" },
+    "revision": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["result", "calculation", "graph_data", "selected_objects", "project"] },
+        "objects": {
+          "description": "Objects the person picked. Required and non-empty for selected_objects.",
+          "type": "array",
+          "maxItems": 10000,
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "graph": {
+          "description": "Host-provided dependency graph. The export includes the picked objects and everything they depend on, transitively, and nothing else. A dependency that is not in the graph is refused.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "dependsOn"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "dependsOn": { "type": "array", "items": { "$ref": "#/$defs/id" } }
+            }
+          }
+        }
+      }
+    },
+    "format": {
+      "enum": ["csv", "tsv", "json", "jsonl", "markdown", "latex", "xlsx", "svg", "png", "pdf", "bundle"],
+      "description": "xlsx, svg, png, pdf and bundle are designed but refused with format_not_built."
+    },
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "csvLocale": { "enum": ["canonical", "locale"] },
+        "csvMode": { "enum": ["spreadsheet_safe", "exact_data"] },
+        "includeApproxColumn": { "type": "boolean" },
+        "pageSize": { "enum": ["A4", "Letter"] }
+      }
+    },
+    "provenance": {
+      "description": "Copied from the results' receipts. Anything left out is recorded as unknown; the export never invents a stronger claim.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "receiptIds": { "type": "array", "maxItems": 10000, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "methods": {
+          "type": "array",
+          "maxItems": 256,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/methodRef" }
+        },
+        "precisionTier": { "$ref": "#/$defs/code" },
+        "evidenceStatus": { "$ref": "#/$defs/evidenceStatus" }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$" },
+    "code": { "type": "string", "pattern": "^[a-z0-9_]{1,64}$" },
+    "methodRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "version": { "type": "string", "pattern": "^[A-Za-z0-9._+-]{1,64}$" }
+      }
+    },
+    "evidenceStatus": {
+      "enum": ["exact", "exact_within_supported_domain", "approximate", "checked", "bounded", "inconclusive", "failed", "mixed", "unknown"]
+    }
+  }
+}

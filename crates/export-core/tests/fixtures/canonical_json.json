@@ -1,0 +1,120 @@
+{
+ "generator": "gen_lane1_vectors.py",
+ "generatorVersion": "1",
+ "profile": "RFC 8785 JCS; ints |n|<=2^53-1; no floats; hash=SHA-256(tag||0x00||bytes)",
+ "tags": [
+  "agy.receipt.v1",
+  "agy.object.v1",
+  "agy.revision.v1",
+  "agy.manifest.v1"
+ ],
+ "cases": [
+  {
+   "id": "C-01",
+   "requirements": [
+    "A4-012",
+    "A4-042"
+   ],
+   "note": "RFC 8785 3.2.3 key order",
+   "input": {
+    "\u20ac": "\u20ac",
+    "\r": "\r",
+    "\ufb33": "\ufb33",
+    "1": "1",
+    "\ud83d\ude00": "\ud83d\ude00",
+    "\u0080": "\u0080",
+    "\u00f6": "\u00f6"
+   },
+   "expected": {
+    "canonicalUtf8Hex": "7b225c72223a225c72222c2231223a2231222c22c280223a22c280222c22c3b6223a22c3b6222c22e282ac223a22e282ac222c22f09f9880223a22f09f9880222c22efacb3223a22efacb3227d",
+    "sha256_receipt_v1": "8bab5c8df72f914ca50f762eecb7d9cc8c831e04a6524a12209358028a50cdb6",
+    "sha256_object_v1": "4a3b662ccb7c455efad3bdf0fa59dc9668d543ce256512e530eaedce2a43aef3"
+   }
+  },
+  {
+   "id": "C-02",
+   "requirements": [
+    "A4-042"
+   ],
+   "note": "decimals are strings; exact rational as parts",
+   "input": {
+    "kind": "rational",
+    "numerator": "-1",
+    "denominator": "3"
+   },
+   "expected": {
+    "canonicalUtf8Hex": "7b2264656e6f6d696e61746f72223a2233222c226b696e64223a22726174696f6e616c222c226e756d657261746f72223a222d31227d",
+    "sha256_receipt_v1": "2d8e2a314dcc4b9d381bb159a514e99ebb3bbe9e9473e348760bf0efe2dd083b",
+    "sha256_object_v1": "ed70d5994fc31c27096586c0910d81831b1c1bc4a82ac38ffbdbecca498225d3"
+   }
+  },
+  {
+   "id": "C-03",
+   "requirements": [
+    "A4-042"
+   ],
+   "note": "control chars and quotes",
+   "input": {
+    "t": "a\"b\\c\n\t\u0001\u007f"
+   },
+   "expected": {
+    "canonicalUtf8Hex": "7b2274223a22615c22625c5c635c6e5c745c75303030317f227d",
+    "sha256_receipt_v1": "5bf3acb4f61b8ce5ec14cdace8898e8c531cf4b2caff6acdec36894c62c1a909",
+    "sha256_object_v1": "285cdef192d9a178eb533d4e2e4f19e8a9ed9b35d14b6acf4e2c470efa64ec66"
+   }
+  },
+  {
+   "id": "C-04",
+   "requirements": [
+    "A4-042"
+   ],
+   "note": "nested, empty containers, null and booleans",
+   "input": {
+    "z": [],
+    "a": {},
+    "m": [
+     null,
+     true,
+     false,
+     0,
+     -9007199254740991
+    ]
+   },
+   "expected": {
+    "canonicalUtf8Hex": "7b2261223a7b7d2c226d223a5b6e756c6c2c747275652c66616c73652c302c2d393030373139393235343734303939315d2c227a223a5b5d7d",
+    "sha256_receipt_v1": "4b56dee797d971877eac0c0692d911a69951cdcb93f2b2503c0ad817567ed781",
+    "sha256_object_v1": "175659111ce6da548ca285f41c5244cc80dbc76453706fb20fa4eb082a1445a7"
+   }
+  }
+ ],
+ "rejects": [
+  {
+   "id": "C-R01",
+   "input_json": "{\"a\":1.5}",
+   "expected": {
+    "status": "float_not_allowed_in_hashed_payload"
+   }
+  },
+  {
+   "id": "C-R02",
+   "input_json": "{\"a\":9007199254740992}",
+   "expected": {
+    "status": "integer_out_of_profile"
+   }
+  },
+  {
+   "id": "C-R03",
+   "input_json": "{\"a\":1,\"a\":2}",
+   "expected": {
+    "status": "duplicate_key"
+   }
+  },
+  {
+   "id": "C-R04",
+   "input_json": "{\"a\":\"\\ud800\"}",
+   "expected": {
+    "status": "lone_surrogate"
+   }
+  }
+ ]
+}
