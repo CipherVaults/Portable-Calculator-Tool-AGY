@@ -132,6 +132,8 @@
   "prog.bitCount": "{{n}} bit",
   "units.matrixHint": "Dönüştürülecek hedef birimi seçin.",
   "modal.about.publisher": "Yayıncı: CipherVaults · Antigravity Edition · Rust + Raw-ABI WASM",
+  "modal.about.license": "© 2026 Ahmed Emara · Apache License 2.0 kapsamında açık kaynak",
+  "modal.about.aiCredits": "Geliştirmeye katkı veren yapay zekâ modelleri",
   "pct.final": "Son fiyat",
   "pct.saved": "Tasarruf",
   "pct.profit": "Kâr",

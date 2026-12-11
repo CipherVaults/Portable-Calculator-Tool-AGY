@@ -17,7 +17,10 @@
     "back": "Return to calculator",
     "readWide": "Full-width reading",
     "waveGuide": "Wave 1 preview · availability depends on your build",
-    "desktopOnly": "desktop app only"
+    "desktopOnly": "desktop app only",
+    "about": "About and credits",
+    "aboutBody": "Portable Calculator Tool is created and owned by Ahmed Emara and published by CipherVaults as open source under the Apache License 2.0. It runs offline and sends no telemetry.",
+    "aiCredits": "AI development credits"
   },
   "quick-start": {
     "title": "Quick start",

@@ -17,7 +17,10 @@
     "back": "電卓に戻る",
     "readWide": "全幅で読む",
     "waveGuide": "第1段階の機能プレビュー · 利用可否はお使いの版によります",
-    "desktopOnly": "デスクトップアプリ専用"
+    "desktopOnly": "デスクトップアプリ専用",
+    "about": "このアプリについて・クレジット",
+    "aboutBody": "Portable Calculator Tool は Ahmed Emara が作成・所有し、CipherVaults が Apache License 2.0 のもとでオープンソースとして公開しています。オフラインで動作し、テレメトリーは送信しません。",
+    "aiCredits": "AI 開発クレジット"
   },
   "quick-start": {
     "title": "はじめに",

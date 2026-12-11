@@ -132,6 +132,8 @@
   "prog.bitCount": "عدد البتات: {{n}}",
   "units.matrixHint": "اختر الوحدة التي تريد التحويل إليها.",
   "modal.about.publisher": "الناشر CipherVaults · إصدار Antigravity · Rust + Raw-ABI WASM",
+  "modal.about.license": "© 2026 Ahmed Emara · مفتوح المصدر بموجب رخصة Apache License 2.0",
+  "modal.about.aiCredits": "نماذج الذكاء الاصطناعي المساهمة في التطوير",
   "pct.final": "السعر النهائي",
   "pct.saved": "التوفير",
   "pct.profit": "الربح",

@@ -17,7 +17,10 @@
     "back": "Hesap makinesine dön",
     "readWide": "Tam genişlikte okuma",
     "waveGuide": "Birinci aşama önizlemesi · kullanılabilirlik sürüme bağlıdır",
-    "desktopOnly": "yalnızca masaüstü uygulamasında"
+    "desktopOnly": "yalnızca masaüstü uygulamasında",
+    "about": "Hakkında ve katkılar",
+    "aboutBody": "Portable Calculator Tool, sahibi Ahmed Emara tarafından geliştirildi ve CipherVaults tarafından Apache License 2.0 kapsamında açık kaynak olarak yayımlanıyor. Çevrimdışı çalışır ve telemetri göndermez.",
+    "aiCredits": "Geliştirmeye katkı veren yapay zekâ modelleri"
   },
   "quick-start": {
     "title": "Hızlı başlangıç",

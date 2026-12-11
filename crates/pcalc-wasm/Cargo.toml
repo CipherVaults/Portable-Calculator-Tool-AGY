@@ -3,8 +3,8 @@ name = "pcalc-wasm"
 version = "3.0.0"
 edition = "2021"
 description = "Raw-ABI WebAssembly build of the unified Portable Calculator engine (zero wasm-bindgen)."
-authors = ["Mohamed Sayed", "Ahmed Emara", "Antigravity"]
-license = "UNLICENSED"
+authors = ["Ahmed Emara"]
+license = "Apache-2.0"
 publish = false
 
 [lib]

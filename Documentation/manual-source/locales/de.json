@@ -17,7 +17,10 @@
     "back": "Zurück zum Rechner",
     "readWide": "Volle Lesebreite",
     "waveGuide": "Vorschau auf die erste Ausbaustufe · abhängig von der installierten Version",
-    "desktopOnly": "nur in der Desktop-App"
+    "desktopOnly": "nur in der Desktop-App",
+    "about": "Über und Mitwirkende",
+    "aboutBody": "Portable Calculator Tool wurde von Ahmed Emara entwickelt, der es besitzt. CipherVaults veröffentlicht es als Open Source unter der Apache License 2.0. Es läuft offline und sendet keine Telemetrie.",
+    "aiCredits": "An der Entwicklung beteiligte KI-Modelle"
   },
   "quick-start": {
     "title": "Erste Schritte",

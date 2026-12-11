@@ -132,6 +132,8 @@
   "prog.bitCount": "{{n}}비트",
   "units.matrixHint": "환산할 대상 단위를 선택하세요.",
   "modal.about.publisher": "발행사 CipherVaults · Antigravity Edition · Rust + Raw-ABI WASM",
+  "modal.about.license": "© 2026 Ahmed Emara · Apache License 2.0에 따른 오픈 소스",
+  "modal.about.aiCredits": "AI 개발 크레딧",
   "pct.final": "최종 가격",
   "pct.saved": "절약 금액",
   "pct.profit": "이익",

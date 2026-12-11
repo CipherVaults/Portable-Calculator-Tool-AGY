@@ -1,0 +1,66 @@
+Portable Calculator Tool (AGY-100 PRO)
+Copyright 2026 Ahmed Emara
+
+Developed by Ahmed Emara and published in the CipherVaults GitHub
+organization: https://github.com/CipherVaults/Portable-Calculator-Tool-AGY
+
+Licensed under the Apache License, Version 2.0. See the LICENSE file.
+
+The date and percentage engines (crates/date-core and crates/percent-core,
+including their test fixtures) come from the same author's earlier Date
+Calculator Tool and Percentage Calculator Tool projects.
+
+Third-party software
+--------------------
+Compiled builds include third-party Rust crates resolved through Cargo.lock,
+for example serde, serde_json, libm, tauri and wry, together with their
+transitive dependencies. Each crate keeps its own copyright notice and
+license. Most use MIT, Apache-2.0, BSD-style, Zlib or Unicode-3.0 terms, or
+offer a choice between them. Cargo.lock is the authoritative list; run
+`cargo tree --locked` to reproduce the graph for a target. The WebAssembly
+engine used by the web app links only MIT, Apache-2.0 or Unlicense crates.
+
+Five crates in the Windows and Linux desktop dependency graph are licensed
+only under the Mozilla Public License 2.0 (https://mozilla.org/MPL/2.0/):
+cssparser 0.38.0, cssparser-macros 0.7.1, dtoa-short 0.3.5, option-ext
+0.2.0 and selectors 0.41.0. This project uses them unmodified. Their source
+code is available from crates.io (https://crates.io/crates/<name>/<version>)
+and from their upstream repositories.
+
+The desktop app renders through the operating system's web view (Microsoft
+Edge WebView2 on Windows, WebKitGTK on Linux). Those components have their
+own terms and are not covered by this project's license.
+
+binaryen and playwright-core (both Apache-2.0) are development tools used to
+build and test the project. They are not shipped in the application.
+
+Reference data
+--------------
+The project gratefully acknowledges these publications. Their publishers do
+not endorse this project, and the Apache License grants no rights in them.
+
+- SI definitions and prefixes: BIPM, The International System of Units (SI
+  Brochure), ninth edition, version 4.01 (2026).
+- Physical constants: CODATA 2022 recommended values, published by NIST
+  (constants database version 9.0).
+- Element data: IUPAC/CIAAW 2021 standard atomic weights and the 4 May 2022
+  IUPAC periodic table; electron configurations and series from PubChem.
+- Unit conversions: NIST Special Publication 811.
+- Statistical test references: NIST Statistical Reference Datasets (StRD,
+  NIST Standard Reference Database 140), datasets NumAcc1 and NumAcc4 (Simon
+  and Lesage, 1989), Pontius (P. Pontius, NIST) and SiRstv (J. Ehrstein and
+  M. C. Croarkin, NIST). These are used as test inputs only.
+
+Artwork and fonts
+-----------------
+Application icons, the AGY-100 PRO instrument artwork and the interface
+graphics were created for this project. They are drawn in code or derived
+from the project's own icon master, assets/icon-master.png. The application
+bundles no font files and uses fonts installed on the user's system.
+
+The PDF manual in docs/ embeds subsets of system fonts such as Segoe UI and
+Noto Sans Arabic under those fonts' own embedding terms. Those fonts are not
+licensed under Apache-2.0.
+
+Names of other calculator makers and products are not used in this product.
+The Apache License does not grant trademark rights (Section 6).

@@ -132,6 +132,8 @@
   "prog.bitCount": "{{n}} 位",
   "units.matrixHint": "选择要换算到的目标单位。",
   "modal.about.publisher": "由 CipherVaults 发布 · Antigravity Edition · Rust + Raw-ABI WASM",
+  "modal.about.license": "© 2026 Ahmed Emara · 依据 Apache License 2.0 开源",
+  "modal.about.aiCredits": "AI 开发致谢",
   "pct.final": "最终价格",
   "pct.saved": "节省金额",
   "pct.profit": "利润",

@@ -132,6 +132,8 @@
   "prog.bitCount": "{{n}} ビット",
   "units.matrixHint": "換算先の単位を選択します。",
   "modal.about.publisher": "発行元 CipherVaults · Antigravity Edition · Rust + Raw-ABI WASM",
+  "modal.about.license": "© 2026 Ahmed Emara · Apache License 2.0 に基づくオープンソース",
+  "modal.about.aiCredits": "AI 開発クレジット",
   "pct.final": "最終価格",
   "pct.saved": "割引額",
   "pct.profit": "利益",

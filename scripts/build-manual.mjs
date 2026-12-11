@@ -15,6 +15,8 @@ const esc = (text) => String(text).replace(/[&<>"']/g, c => (
 const math = (text) => '<bdi dir="ltr">' + esc(text) + '</bdi>';
 const key = (text) => '<kbd dir="ltr">' + esc(text) + '</kbd>';
 const hash = (text) => createHash("sha256").update(text).digest("base64");
+// Model names are proper names: every locale shows them exactly as written.
+const AI_DEVELOPMENT_MODELS = "Gemini 4 Neon xHigh · GPT-6.2 Astra Ultra · Claude Opus 5.5 xHigh";
 const placeholders = (t) => [...t.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
 
 function validateLocale(locale, source, reference) {
@@ -117,6 +119,9 @@ function localePane(lang, source, catalog) {
     if (c.extensions) body += table(c.extensions, [c.scopeLabel, c.conventionLabel], [
       [prose(c.referenceMode), prose(c.referenceRule)], [prose(c.pctMode), prose(c.pctRule)],
     ]);
+    if (id === "shortcuts-privacy") body += '<h3 data-anchor="about-credits">' + esc(u.about) + '</h3>' +
+      p(u.aboutBody) + '<p><strong>' + esc(u.aiCredits) + '</strong> <bdi dir="ltr" lang="en">' +
+      esc(AI_DEVELOPMENT_MODELS) + '</bdi></p>';
     const adjacent = [i - 1, i + 1].filter(j => j >= 0 && j < chapterOrder.length).map(j => {
       const target = chapterOrder[j];
       return '<a href="#' + target + '" data-chapter="' + target + '" rel="' +

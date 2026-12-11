@@ -17,7 +17,10 @@
     "back": "返回计算器",
     "readWide": "全宽阅读",
     "waveGuide": "第一阶段功能预览 · 以所安装的版本为准",
-    "desktopOnly": "仅桌面应用"
+    "desktopOnly": "仅桌面应用",
+    "about": "关于与致谢",
+    "aboutBody": "Portable Calculator Tool 由 Ahmed Emara 创建并拥有，由 CipherVaults 依据 Apache License 2.0 以开源方式发布。它离线运行，不发送任何遥测数据。",
+    "aiCredits": "AI 开发致谢"
   },
   "quick-start": {
     "title": "快速入门",

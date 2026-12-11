@@ -17,7 +17,10 @@
     "back": "Voltar à calculadora",
     "readWide": "Leitura em largura total",
     "waveGuide": "Prévia da primeira etapa · a disponibilidade depende da versão instalada",
-    "desktopOnly": "somente no aplicativo de computador"
+    "desktopOnly": "somente no aplicativo de computador",
+    "about": "Sobre e créditos",
+    "aboutBody": "O Portable Calculator Tool foi criado por Ahmed Emara, seu proprietário, e é publicado pela CipherVaults como código aberto sob a Apache License 2.0. Funciona offline e não envia telemetria.",
+    "aiCredits": "Créditos de desenvolvimento com IA"
   },
   "quick-start": {
     "title": "Primeiros passos",

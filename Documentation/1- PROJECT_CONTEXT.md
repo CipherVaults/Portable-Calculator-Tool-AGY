@@ -2,7 +2,7 @@
 
 **Project:** Portable Calculator Tool (Antigravity Edition)
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
-**Owners:** Mohamed Sayed and Ahmed Emara (CipherVaults)
+**Owner:** Ahmed Emara (sole owner; published by CipherVaults)
 **App Identifier:** `com.portablecalculator.tool`
 **Current Version:** `0.1.0` (`v0.1.0-dev` on `dev`)
 **PBS Version:** AI PBS v1.1

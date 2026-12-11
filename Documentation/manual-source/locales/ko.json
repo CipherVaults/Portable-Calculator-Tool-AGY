@@ -17,7 +17,10 @@
     "back": "계산기로 돌아가기",
     "readWide": "전체 너비로 읽기",
     "waveGuide": "1단계 기능 미리 보기 · 설치한 버전에 따라 다릅니다",
-    "desktopOnly": "데스크톱 앱 전용"
+    "desktopOnly": "데스크톱 앱 전용",
+    "about": "정보 및 크레딧",
+    "aboutBody": "Portable Calculator Tool은 Ahmed Emara가 만들고 소유하며, CipherVaults가 Apache License 2.0에 따라 오픈 소스로 공개합니다. 오프라인으로 동작하며 원격 측정 데이터를 보내지 않습니다.",
+    "aiCredits": "AI 개발 크레딧"
   },
   "quick-start": {
     "title": "시작하기",

@@ -1035,6 +1035,12 @@ body.is-mini-mode .history-result {
   color: var(--text-body);
 }
 
+.credits-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-label);
+}
+
 .credit-dot {
   color: var(--text-subtle);
   font-weight: 600;

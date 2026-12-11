@@ -132,6 +132,8 @@
   "prog.bitCount": "{{n}} bit",
   "units.matrixHint": "Seleziona un’unità come destinazione della conversione.",
   "modal.about.publisher": "Pubblicato da CipherVaults · Antigravity Edition · Rust + Raw-ABI WASM",
+  "modal.about.license": "© 2026 Ahmed Emara · Open source con licenza Apache License 2.0",
+  "modal.about.aiCredits": "Crediti di sviluppo con IA",
   "pct.final": "Prezzo finale",
   "pct.saved": "Risparmio",
   "pct.profit": "Utile",
