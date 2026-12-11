@@ -1,0 +1,605 @@
+{
+ "generator": "gen_lane2_vectors.py",
+ "generatorVersion": "1",
+ "dimensionOrder": [
+  "L",
+  "M",
+  "T",
+  "I",
+  "Theta",
+  "N",
+  "J"
+ ],
+ "status": "independent_reference_not_app_result",
+ "cases": [
+  {
+   "id": "Q-01",
+   "requirements": [
+    "SA-EX-09",
+    "A4-048",
+    "A4-072"
+   ],
+   "operation": "add",
+   "arguments": [
+    [
+     "1",
+     "m"
+    ],
+    [
+     "1",
+     "s"
+    ]
+   ],
+   "expected": {
+    "status": "incompatible_dimensions"
+   }
+  },
+  {
+   "id": "Q-02",
+   "requirements": [
+    "A4-048"
+   ],
+   "operation": "add",
+   "arguments": [
+    [
+     "1",
+     "km"
+    ],
+    [
+     "1",
+     "m"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "siValue": "1001",
+    "dimension": [
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "exact": true,
+    "displayUnitPolicy": "left_operand_unit",
+    "displayValue": "1.001",
+    "displayUnit": "km"
+   }
+  },
+  {
+   "id": "Q-03",
+   "requirements": [
+    "A4-048"
+   ],
+   "operation": "mul",
+   "arguments": [
+    [
+     "2",
+     "m"
+    ],
+    [
+     "3",
+     "s"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "siValue": "6",
+    "dimension": [
+     1,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0
+    ],
+    "exact": true
+   }
+  },
+  {
+   "id": "Q-04",
+   "requirements": [
+    "A4-048"
+   ],
+   "operation": "div",
+   "arguments": [
+    [
+     "1",
+     "m"
+    ],
+    [
+     "2",
+     "s"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "siValue": "0.5",
+    "dimension": [
+     1,
+     0,
+     -1,
+     0,
+     0,
+     0,
+     0
+    ],
+    "exact": true
+   }
+  },
+  {
+   "id": "Q-05",
+   "requirements": [
+    "A4-048"
+   ],
+   "operation": "div",
+   "arguments": [
+    [
+     "1",
+     "m"
+    ],
+    [
+     "1",
+     "km"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "siValue": "0.001",
+    "dimension": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "exact": true,
+    "note": "dimensionless result; no residual unit like m/km"
+   }
+  },
+  {
+   "id": "Q-06",
+   "requirements": [
+    "A4-048"
+   ],
+   "operation": "sqrt",
+   "arguments": [
+    [
+     "4",
+     "m^2"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "siValue": "2",
+    "dimension": [
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "exact": true
+   }
+  },
+  {
+   "id": "Q-07",
+   "requirements": [
+    "A4-048",
+    "A4-072"
+   ],
+   "operation": "sqrt",
+   "arguments": [
+    [
+     "4",
+     "m"
+    ]
+   ],
+   "expected": {
+    "status": "dimension_exponent_not_integral"
+   }
+  },
+  {
+   "id": "Q-08",
+   "requirements": [
+    "A4-072"
+   ],
+   "operation": "sin",
+   "arguments": [
+    [
+     "1",
+     "m"
+    ]
+   ],
+   "expected": {
+    "status": "dimensioned_function_argument"
+   }
+  },
+  {
+   "id": "Q-09",
+   "requirements": [
+    "A4-072"
+   ],
+   "operation": "ln",
+   "arguments": [
+    [
+     "2",
+     "m"
+    ]
+   ],
+   "expected": {
+    "status": "dimensioned_function_argument"
+   }
+  },
+  {
+   "id": "Q-10",
+   "requirements": [
+    "A4-048"
+   ],
+   "operation": "exp",
+   "arguments": [
+    [
+     "0",
+     "m/m"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "siValue": "1",
+    "dimension": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "exact": true
+   }
+  },
+  {
+   "id": "Q-11",
+   "requirements": [
+    "A4-048"
+   ],
+   "operation": "pow",
+   "arguments": [
+    [
+     "2",
+     "m"
+    ],
+    [
+     "3",
+     "1"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "siValue": "8",
+    "dimension": [
+     3,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "exact": true
+   }
+  },
+  {
+   "id": "Q-12",
+   "requirements": [
+    "A4-072"
+   ],
+   "operation": "pow",
+   "arguments": [
+    [
+     "2",
+     "m"
+    ],
+    [
+     "0.5",
+     "1"
+    ]
+   ],
+   "expected": {
+    "status": "dimension_exponent_not_integral"
+   }
+  },
+  {
+   "id": "Q-13",
+   "requirements": [
+    "A4-048"
+   ],
+   "operation": "mul",
+   "arguments": [
+    [
+     "1",
+     "in"
+    ],
+    [
+     "1",
+     "in"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "siValue": "0.00064516",
+    "dimension": [
+     2,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "exact": true,
+    "note": "inch = 0.0254 m exactly"
+   }
+  },
+  {
+   "id": "Q-T01",
+   "requirements": [
+    "SA-EX-02",
+    "A4-072"
+   ],
+   "operation": "convert",
+   "arguments": [
+    [
+     "0",
+     "degC_abs"
+    ],
+    "K_abs"
+   ],
+   "expected": {
+    "status": "ok",
+    "value": "273.15",
+    "unit": "K_abs",
+    "exact": true
+   }
+  },
+  {
+   "id": "Q-T02",
+   "requirements": [
+    "SA-EX-03",
+    "A4-072"
+   ],
+   "operation": "convert",
+   "arguments": [
+    [
+     "1",
+     "degC_diff"
+    ],
+    "K_diff"
+   ],
+   "expected": {
+    "status": "ok",
+    "value": "1",
+    "unit": "K_diff",
+    "exact": true
+   }
+  },
+  {
+   "id": "Q-T03",
+   "requirements": [
+    "A4-072"
+   ],
+   "operation": "convert",
+   "arguments": [
+    [
+     "10",
+     "degF_diff"
+    ],
+    "K_diff"
+   ],
+   "expected": {
+    "status": "ok",
+    "value": "5.555555555555555555555555555555556",
+    "rational": "50/9",
+    "unit": "K_diff",
+    "exact": false,
+    "exactRatio": true,
+    "note": "exact ratio, non-terminating decimal"
+   }
+  },
+  {
+   "id": "Q-T04",
+   "requirements": [
+    "A4-072"
+   ],
+   "operation": "convert",
+   "arguments": [
+    [
+     "32",
+     "degF_abs"
+    ],
+    "degC_abs"
+   ],
+   "expected": {
+    "status": "ok",
+    "value": "0",
+    "unit": "degC_abs",
+    "exact": true
+   }
+  },
+  {
+   "id": "Q-T05",
+   "requirements": [
+    "A4-072"
+   ],
+   "operation": "add",
+   "arguments": [
+    [
+     "20",
+     "degC_abs"
+    ],
+    [
+     "10",
+     "K_diff"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "value": "30",
+    "unit": "degC_abs",
+    "siValue": "303.15",
+    "dimension": [
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "id": "Q-T06",
+   "requirements": [
+    "A4-072"
+   ],
+   "operation": "add",
+   "arguments": [
+    [
+     "20",
+     "degC_abs"
+    ],
+    [
+     "10",
+     "degC_abs"
+    ]
+   ],
+   "expected": {
+    "status": "affine_absolute_addition"
+   }
+  },
+  {
+   "id": "Q-T07",
+   "requirements": [
+    "A4-072"
+   ],
+   "operation": "sub",
+   "arguments": [
+    [
+     "30",
+     "degC_abs"
+    ],
+    [
+     "20",
+     "degC_abs"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "value": "10",
+    "unit": "K_diff",
+    "dimension": [
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    "note": "difference of absolutes is a difference"
+   }
+  },
+  {
+   "id": "Q-T08",
+   "requirements": [
+    "A4-072"
+   ],
+   "operation": "mul",
+   "arguments": [
+    [
+     "2",
+     "1"
+    ],
+    [
+     "20",
+     "degC_abs"
+    ]
+   ],
+   "expected": {
+    "status": "affine_scaling"
+   }
+  },
+  {
+   "id": "Q-T09",
+   "requirements": [
+    "A4-072"
+   ],
+   "operation": "sub",
+   "arguments": [
+    [
+     "20",
+     "degC_abs"
+    ],
+    [
+     "300",
+     "K_abs"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "value": "-6.85",
+    "unit": "K_diff"
+   }
+  },
+  {
+   "id": "Q-T10",
+   "requirements": [
+    "A4-072"
+   ],
+   "operation": "mul",
+   "arguments": [
+    [
+     "2",
+     "1"
+    ],
+    [
+     "10",
+     "K_diff"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "value": "20",
+    "unit": "K_diff"
+   }
+  },
+  {
+   "id": "Q-T11",
+   "requirements": [
+    "A4-072"
+   ],
+   "operation": "add",
+   "arguments": [
+    [
+     "1",
+     "K_abs"
+    ],
+    [
+     "1",
+     "m"
+    ]
+   ],
+   "expected": {
+    "status": "incompatible_dimensions"
+   }
+  }
+ ]
+}

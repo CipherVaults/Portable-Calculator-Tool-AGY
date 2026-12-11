@@ -1,0 +1,631 @@
+{
+ "generator": "gen_lane2_vectors.py",
+ "generatorVersion": "1",
+ "oracle": "fractions.Fraction exact + mpmath 1.4.1 @60 digits",
+ "status": "independent_reference_not_app_result",
+ "cases": [
+  {
+   "id": "U-LIN-01",
+   "requirements": [
+    "SA-EX-06",
+    "A4-068"
+   ],
+   "method": "first_order_gum_law_of_propagation",
+   "model": "L*W",
+   "inputs": [
+    {
+     "name": "L",
+     "value": "2",
+     "standardUncertainty": "0.01",
+     "unit": "m"
+    },
+    {
+     "name": "W",
+     "value": "3",
+     "standardUncertainty": "0.02",
+     "unit": "m"
+    }
+   ],
+   "correlation": [
+    [
+     "1",
+     "0"
+    ],
+    [
+     "0",
+     "1"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "value": "6",
+    "unit": "m^2",
+    "sensitivities": [
+     "3",
+     "2"
+    ],
+    "variance": "0.0025",
+    "standardUncertainty": "0.05",
+    "standardUncertaintyRef50": "0.05",
+    "coverageClaim": null
+   },
+   "comparison": {
+    "value": "exact",
+    "variance": "exact",
+    "standardUncertainty": "abs<=1e-33*|ref| (one Decimal34 rounding)"
+   }
+  },
+  {
+   "id": "U-LIN-02",
+   "requirements": [
+    "SA-EX-07",
+    "A4-069"
+   ],
+   "method": "first_order_gum_law_of_propagation",
+   "model": "L*W",
+   "inputs": [
+    {
+     "name": "L",
+     "value": "2",
+     "standardUncertainty": "0.01",
+     "unit": "m"
+    },
+    {
+     "name": "W",
+     "value": "3",
+     "standardUncertainty": "0.02",
+     "unit": "m"
+    }
+   ],
+   "correlation": [
+    [
+     "1",
+     "0.5"
+    ],
+    [
+     "0.5",
+     "1"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "value": "6",
+    "unit": "m^2",
+    "sensitivities": [
+     "3",
+     "2"
+    ],
+    "variance": "0.0037",
+    "standardUncertainty": "0.06082762530298219688999684245202067",
+    "standardUncertaintyRef50": "0.060827625302982196889996842452020670620849700947864",
+    "coverageClaim": null
+   },
+   "comparison": {
+    "value": "exact",
+    "variance": "exact",
+    "standardUncertainty": "abs<=1e-33*|ref| (one Decimal34 rounding)"
+   }
+  },
+  {
+   "id": "U-LIN-03",
+   "requirements": [
+    "A4-049"
+   ],
+   "method": "first_order_gum_law_of_propagation",
+   "model": "a*b",
+   "inputs": [
+    {
+     "name": "a",
+     "value": "3",
+     "standardUncertainty": "0.01",
+     "unit": "m"
+    },
+    {
+     "name": "b",
+     "value": "4",
+     "standardUncertainty": "0.02",
+     "unit": "m"
+    }
+   ],
+   "correlation": [
+    [
+     "1",
+     "0"
+    ],
+    [
+     "0",
+     "1"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "value": "12",
+    "unit": "m^2",
+    "sensitivities": [
+     "4",
+     "3"
+    ],
+    "variance": "0.0052",
+    "standardUncertainty": "0.07211102550927978586238442534940992",
+    "standardUncertaintyRef50": "0.072111025509279785862384425349409918925025931476905",
+    "coverageClaim": null
+   },
+   "comparison": {
+    "value": "exact",
+    "variance": "exact",
+    "standardUncertainty": "abs<=1e-33*|ref| (one Decimal34 rounding)"
+   }
+  },
+  {
+   "id": "U-LIN-04",
+   "requirements": [
+    "A4-050",
+    "A4-070"
+   ],
+   "method": "first_order_gum_law_of_propagation",
+   "model": "L*W",
+   "inputs": [
+    {
+     "name": "L",
+     "value": "2",
+     "standardUncertainty": "0.01",
+     "unit": "m"
+    },
+    {
+     "name": "W",
+     "value": "3",
+     "standardUncertainty": "0.02",
+     "unit": "m"
+    }
+   ],
+   "correlation": [
+    [
+     "1",
+     "1"
+    ],
+    [
+     "1",
+     "1"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "value": "6",
+    "unit": "m^2",
+    "sensitivities": [
+     "3",
+     "2"
+    ],
+    "variance": "0.0049",
+    "standardUncertainty": "0.07",
+    "standardUncertaintyRef50": "0.07",
+    "coverageClaim": null
+   },
+   "comparison": {
+    "value": "exact",
+    "variance": "exact",
+    "standardUncertainty": "abs<=1e-33*|ref| (one Decimal34 rounding)"
+   },
+   "note": "Singular but valid covariance; must not be rejected or repaired."
+  },
+  {
+   "id": "U-LIN-05",
+   "requirements": [
+    "A4-069",
+    "A4-070"
+   ],
+   "method": "first_order_gum_law_of_propagation",
+   "model": "V^2/R",
+   "inputs": [
+    {
+     "name": "V",
+     "value": "12",
+     "standardUncertainty": "0.05",
+     "unit": "V"
+    },
+    {
+     "name": "R",
+     "value": "4",
+     "standardUncertainty": "0.02",
+     "unit": "ohm"
+    }
+   ],
+   "correlation": [
+    [
+     "1",
+     "-0.3"
+    ],
+    [
+     "-0.3",
+     "1"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "value": "36",
+    "unit": "W",
+    "sensitivities": [
+     "6",
+     "-9"
+    ],
+    "variance": "0.1548",
+    "standardUncertainty": "0.3934463114581200391406465998581601",
+    "standardUncertaintyRef50": "0.39344631145812003914064659985816009767561797919303",
+    "coverageClaim": null
+   },
+   "comparison": {
+    "value": "exact",
+    "variance": "exact",
+    "standardUncertainty": "abs<=1e-33*|ref| (one Decimal34 rounding)"
+   }
+  },
+  {
+   "id": "U-LIN-06",
+   "requirements": [
+    "A4-049",
+    "SA3-03"
+   ],
+   "method": "first_order_gum_law_of_propagation",
+   "model": "4*pi^2*L/T^2",
+   "inputs": [
+    {
+     "name": "L",
+     "value": "1.0000",
+     "standardUncertainty": "0.0005",
+     "unit": "m"
+    },
+    {
+     "name": "T",
+     "value": "2.0064",
+     "standardUncertainty": "0.0010",
+     "unit": "s"
+    }
+   ],
+   "correlation": [
+    [
+     "1",
+     "0"
+    ],
+    [
+     "0",
+     "1"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "value": "9.806740838695519054768849529865824",
+    "unit": "m/s^2",
+    "sensitivities": [
+     "9.806740838695519054768849529865824",
+     "9.775459368715629041834977601540893"
+    ],
+    "variance": "0.0001196026473387447877866746706919166",
+    "standardUncertainty": "0.0109362995267478289649633459815628",
+    "standardUncertaintyRef50": "0.010936299526747828964963345981562798079534066576982",
+    "nonlinearityFlag": false,
+    "coverageClaim": null
+   },
+   "comparison": {
+    "all": "rel<=1e-30 (transcendental pi path; method-specific, pre-registered)"
+   }
+  },
+  {
+   "id": "U-UNIT-01",
+   "requirements": [
+    "A4-048",
+    "A4-068"
+   ],
+   "method": "first_order_gum_law_of_propagation",
+   "model": "L*W",
+   "inputs": [
+    {
+     "name": "L",
+     "value": "200",
+     "standardUncertainty": "1",
+     "unit": "cm"
+    },
+    {
+     "name": "W",
+     "value": "3.00",
+     "standardUncertainty": "0.02",
+     "unit": "m"
+    }
+   ],
+   "correlation": [
+    [
+     "1",
+     "0"
+    ],
+    [
+     "0",
+     "1"
+    ]
+   ],
+   "expected": {
+    "status": "ok",
+    "siValue": "6",
+    "dimension": [
+     2,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "siVariance": "0.0025",
+    "siStandardUncertainty": "0.05",
+    "coverageClaim": null
+   },
+   "comparison": {
+    "all": "exact (cm->m factor 1/100 is exact)"
+   }
+  },
+  {
+   "id": "U-EXP-01",
+   "requirements": [
+    "A4-068",
+    "SA3-03"
+   ],
+   "method": "first_order_gum_law_of_propagation",
+   "model": "L*W",
+   "inputs": [
+    {
+     "name": "L",
+     "value": "2",
+     "standardUncertainty": "0.01",
+     "unit": "m"
+    },
+    {
+     "name": "W",
+     "value": "3",
+     "standardUncertainty": "0.02",
+     "unit": "m"
+    }
+   ],
+   "correlation": [
+    [
+     "1",
+     "0"
+    ],
+    [
+     "0",
+     "1"
+    ]
+   ],
+   "coverageFactor": "2",
+   "expected": {
+    "status": "ok",
+    "standardUncertainty": "0.05",
+    "expandedUncertainty": "0.1",
+    "coverageFactor": "2",
+    "coverageProbability": null,
+    "requiredWarning": "coverage_probability_not_established"
+   },
+   "comparison": {
+    "all": "exact"
+   }
+  },
+  {
+   "id": "U-INV-01",
+   "requirements": [
+    "SA-EX-08",
+    "A4-050",
+    "A4-070"
+   ],
+   "method": "first_order_gum_law_of_propagation",
+   "covariance": [
+    [
+     "1",
+     "2"
+    ],
+    [
+     "2",
+     "1"
+    ]
+   ],
+   "expected": {
+    "status": "invalid_covariance",
+    "detail": "not_positive_semidefinite",
+    "repairAttempted": false,
+    "value": null,
+    "standardUncertainty": null
+   },
+   "note": "eigenvalues 3 and -1"
+  },
+  {
+   "id": "U-INV-02",
+   "requirements": [
+    "A4-070"
+   ],
+   "method": "first_order_gum_law_of_propagation",
+   "correlation": [
+    [
+     "1",
+     "0.5"
+    ],
+    [
+     "0.4",
+     "1"
+    ]
+   ],
+   "expected": {
+    "status": "invalid_covariance",
+    "detail": "asymmetric",
+    "repairAttempted": false,
+    "value": null,
+    "standardUncertainty": null
+   }
+  },
+  {
+   "id": "U-INV-03",
+   "requirements": [
+    "A4-070"
+   ],
+   "method": "first_order_gum_law_of_propagation",
+   "correlation": [
+    [
+     "1",
+     "1.2"
+    ],
+    [
+     "1.2",
+     "1"
+    ]
+   ],
+   "expected": {
+    "status": "invalid_covariance",
+    "detail": "not_positive_semidefinite",
+    "repairAttempted": false,
+    "value": null,
+    "standardUncertainty": null
+   },
+   "note": "|rho|>1 is caught by the PSD test as well as the range test; report either detail code, never accept"
+  },
+  {
+   "id": "U-INV-04",
+   "requirements": [
+    "A4-070"
+   ],
+   "method": "first_order_gum_law_of_propagation",
+   "correlation": [
+    [
+     "1",
+     "0.9",
+     "0.9"
+    ],
+    [
+     "0.9",
+     "1",
+     "-0.9"
+    ],
+    [
+     "0.9",
+     "-0.9",
+     "1"
+    ]
+   ],
+   "expected": {
+    "status": "invalid_covariance",
+    "detail": "not_positive_semidefinite",
+    "repairAttempted": false,
+    "value": null,
+    "standardUncertainty": null
+   },
+   "note": "every pairwise |rho|<1 yet the 3x3 matrix is indefinite"
+  },
+  {
+   "id": "U-INV-05",
+   "requirements": [
+    "A4-070"
+   ],
+   "method": "first_order_gum_law_of_propagation",
+   "covariance": [
+    [
+     "-0.0001",
+     "0"
+    ],
+    [
+     "0",
+     "1"
+    ]
+   ],
+   "expected": {
+    "status": "invalid_covariance",
+    "detail": "negative_variance",
+    "repairAttempted": false,
+    "value": null,
+    "standardUncertainty": null
+   }
+  },
+  {
+   "id": "U-INV-06",
+   "requirements": [
+    "A4-050"
+   ],
+   "method": "first_order_gum_law_of_propagation",
+   "model": "L*W",
+   "inputs": [
+    {
+     "name": "L",
+     "value": "2.00",
+     "standardUncertainty": null,
+     "unit": "m"
+    },
+    {
+     "name": "W",
+     "value": "3.00",
+     "standardUncertainty": "0.02",
+     "unit": "m"
+    }
+   ],
+   "correlation": null,
+   "expected": {
+    "status": "missing_uncertainty",
+    "field": "inputs[0].standardUncertainty",
+    "note": "absent uncertainty is never treated as zero; absent correlation is never assumed zero"
+   }
+  },
+  {
+   "id": "U-INV-07",
+   "requirements": [
+    "A4-070",
+    "SA-EX-09"
+   ],
+   "method": "first_order_gum_law_of_propagation",
+   "model": "L+t",
+   "inputs": [
+    {
+     "name": "L",
+     "value": "2",
+     "standardUncertainty": "0.01",
+     "unit": "m"
+    },
+    {
+     "name": "t",
+     "value": "3",
+     "standardUncertainty": "0.01",
+     "unit": "s"
+    }
+   ],
+   "correlation": [
+    [
+     "1",
+     "0"
+    ],
+    [
+     "0",
+     "1"
+    ]
+   ],
+   "expected": {
+    "status": "incompatible_dimensions"
+   }
+  },
+  {
+   "id": "U-INV-08",
+   "requirements": [
+    "A4-070"
+   ],
+   "method": "first_order_gum_law_of_propagation",
+   "model": "sqrt(x)",
+   "inputs": [
+    {
+     "name": "x",
+     "value": "0",
+     "standardUncertainty": "0.1",
+     "unit": "1"
+    }
+   ],
+   "correlation": [
+    [
+     "1"
+    ]
+   ],
+   "expected": {
+    "status": "not_differentiable_at_point",
+    "note": "derivative of sqrt is unbounded at 0; no finite sensitivity may be reported"
+   }
+  }
+ ]
+}

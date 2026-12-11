@@ -1,0 +1,16 @@
+[package]
+name = "science-core"
+version = "0.1.0"
+edition = "2021"
+description = "Exact, deterministic unit-aware quantities, first-order uncertainty propagation and parameter sweeps for Portable Calculator Tool (V4-09). No floating point."
+authors = ["Ahmed Emara"]
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+calc-num = { path = "../calc-num" }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+units-core = { path = "../units-core" }

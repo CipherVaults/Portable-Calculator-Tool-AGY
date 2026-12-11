@@ -1,0 +1,194 @@
+{
+ "generator": "gen_lane2_vectors.py",
+ "generatorVersion": "1",
+ "oracle": "closed-form Gaussian/lognormal moments (Fraction/mpmath)",
+ "thresholdPolicy": "proposed 0.05 variance ratio; review before build",
+ "status": "independent_reference_not_app_result",
+ "cases": [
+  {
+   "id": "U-NL-01",
+   "requirements": [
+    "A4-070",
+    "A4-071",
+    "SA3-03"
+   ],
+   "model": "x*y",
+   "inputs": [
+    {
+     "name": "x",
+     "value": "0.1",
+     "standardUncertainty": "1",
+     "unit": "1",
+     "distribution": "normal"
+    },
+    {
+     "name": "y",
+     "value": "0.1",
+     "standardUncertainty": "1",
+     "unit": "1",
+     "distribution": "normal"
+    }
+   ],
+   "correlation": [
+    [
+     "1",
+     "0"
+    ],
+    [
+     "0",
+     "1"
+    ]
+   ],
+   "expected": {
+    "firstOrderVariance": "0.02",
+    "gumSecondOrderVariance": "1.02",
+    "nonlinearityRatio": "50",
+    "nonlinearityThreshold": "0.05",
+    "nonlinearityFlag": true,
+    "exactMean": "0.01",
+    "exactVariance": "1.02",
+    "exactCentral4": "9.3612",
+    "status": "ok_with_warning",
+    "requiredWarning": "linearization_inadequate"
+   },
+   "monteCarloAcceptance": {
+    "draws": 200000,
+    "zScore": 5,
+    "meanTolerance": "0.0112915897906",
+    "varianceTolerance": "0.0322505813901",
+    "note": "statistical acceptance band derived from exact moments; a failure means method error or RNG defect"
+   }
+  },
+  {
+   "id": "U-NL-02",
+   "requirements": [
+    "A4-070",
+    "A4-071",
+    "SA3-03"
+   ],
+   "model": "x*y",
+   "inputs": [
+    {
+     "name": "x",
+     "value": "10",
+     "standardUncertainty": "0.1",
+     "unit": "1",
+     "distribution": "normal"
+    },
+    {
+     "name": "y",
+     "value": "20",
+     "standardUncertainty": "0.2",
+     "unit": "1",
+     "distribution": "normal"
+    }
+   ],
+   "correlation": [
+    [
+     "1",
+     "0"
+    ],
+    [
+     "0",
+     "1"
+    ]
+   ],
+   "expected": {
+    "firstOrderVariance": "8",
+    "gumSecondOrderVariance": "8.0004",
+    "nonlinearityRatio": "0.00005",
+    "nonlinearityThreshold": "0.05",
+    "nonlinearityFlag": false,
+    "exactMean": "200",
+    "exactVariance": "8.0004",
+    "exactCentral4": "192.05760144",
+    "status": "ok"
+   },
+   "monteCarloAcceptance": {
+    "draws": 200000,
+    "zScore": 5,
+    "meanTolerance": "0.0316235671612",
+    "varianceTolerance": "0.126516402731",
+    "note": "statistical acceptance band derived from exact moments; a failure means method error or RNG defect"
+   }
+  },
+  {
+   "id": "U-NL-03",
+   "requirements": [
+    "A4-070",
+    "A4-071",
+    "SA3-03"
+   ],
+   "model": "x^2",
+   "inputs": [
+    {
+     "name": "x",
+     "value": "0",
+     "standardUncertainty": "1",
+     "unit": "1",
+     "distribution": "normal"
+    }
+   ],
+   "correlation": [
+    [
+     "1"
+    ]
+   ],
+   "expected": {
+    "firstOrderVariance": "0",
+    "gumSecondOrderVariance": "2",
+    "nonlinearityRatio": null,
+    "nonlinearityThreshold": "0.05",
+    "nonlinearityFlag": true,
+    "exactMean": "1",
+    "exactVariance": "2",
+    "exactCentral4": "60",
+    "status": "inconclusive",
+    "requiredWarning": "first_order_degenerate_zero_sensitivity"
+   },
+   "monteCarloAcceptance": {
+    "draws": 200000,
+    "zScore": 5,
+    "meanTolerance": "0.0158113883008",
+    "varianceTolerance": "0.0836660026534",
+    "note": "statistical acceptance band derived from exact moments; a failure means method error or RNG defect"
+   }
+  },
+  {
+   "id": "U-NL-04",
+   "requirements": [
+    "A4-070",
+    "A4-071",
+    "SA3-03"
+   ],
+   "model": "exp(x)",
+   "inputs": [
+    {
+     "name": "x",
+     "value": "0",
+     "standardUncertainty": "0.5",
+     "unit": "1",
+     "distribution": "normal"
+    }
+   ],
+   "expected": {
+    "firstOrderVariance": "0.25",
+    "gumSecondOrderVariance": "0.34375",
+    "nonlinearityRatio": "0.375",
+    "nonlinearityFlag": true,
+    "exactMean": "1.133148453066826316829007227811794",
+    "exactVariance": "0.3646958540123866627752302197517271",
+    "exactCentral4": "1.183520556658948293434509897466029",
+    "status": "ok_with_warning",
+    "requiredWarning": "linearization_inadequate"
+   },
+   "monteCarloAcceptance": {
+    "draws": 200000,
+    "zScore": 5,
+    "meanTolerance": "0.00675181321954",
+    "varianceTolerance": "0.011459262033",
+    "note": "statistical acceptance band derived from exact moments; a failure means method error or RNG defect"
+   }
+  }
+ ]
+}

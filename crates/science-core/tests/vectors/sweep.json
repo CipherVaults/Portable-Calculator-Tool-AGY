@@ -1,0 +1,260 @@
+{
+ "generator": "gen_lane2_vectors.py",
+ "generatorVersion": "1",
+ "status": "independent_reference_not_app_result",
+ "cases": [
+  {
+   "id": "S-GRID-01",
+   "requirements": [
+    "A4-051"
+   ],
+   "grid": {
+    "kind": "linear",
+    "start": "0",
+    "stop": "1",
+    "count": 4
+   },
+   "expected": {
+    "points": [
+     "0",
+     "0.3333333333333333333333333333333333",
+     "0.6666666666666666666666666666666667",
+     "1"
+    ],
+    "rule": "each point is the exact rational start+i*(stop-start)/(n-1), rounded once half-even to 34 digits; endpoints exact"
+   }
+  },
+  {
+   "id": "S-GRID-02",
+   "requirements": [
+    "A4-051"
+   ],
+   "grid": {
+    "kind": "linear",
+    "start": "0.1",
+    "stop": "0.3",
+    "count": 3
+   },
+   "expected": {
+    "points": [
+     "0.1",
+     "0.2",
+     "0.3"
+    ],
+    "note": "no binary64 drift: middle point is exactly 0.2"
+   }
+  },
+  {
+   "id": "S-GRID-03",
+   "requirements": [
+    "A4-051"
+   ],
+   "grid": {
+    "kind": "log10",
+    "start": "0.001",
+    "stop": "1000",
+    "count": 7
+   },
+   "expected": {
+    "points": [
+     "0.001",
+     "0.01",
+     "0.1",
+     "1",
+     "10",
+     "100",
+     "1000"
+    ]
+   }
+  },
+  {
+   "id": "S-GRID-04",
+   "requirements": [
+    "A4-051"
+   ],
+   "grid": {
+    "kind": "linear",
+    "start": "0",
+    "stop": "1",
+    "count": 0
+   },
+   "expected": {
+    "status": "invalid_grid",
+    "field": "count"
+   }
+  },
+  {
+   "id": "S-GRID-05",
+   "requirements": [
+    "A4-051"
+   ],
+   "grid": {
+    "kind": "log10",
+    "start": "-1",
+    "stop": "10",
+    "count": 3
+   },
+   "expected": {
+    "status": "invalid_grid",
+    "field": "start",
+    "note": "log grid needs positive bounds of the same sign"
+   }
+  },
+  {
+   "id": "S-GRID-06",
+   "requirements": [
+    "A4-051"
+   ],
+   "grid": {
+    "kind": "linear",
+    "start": "0",
+    "stop": "1",
+    "count": 10002
+   },
+   "expected": {
+    "status": "grid_too_large",
+    "limit": 10001,
+    "note": "proposed cap; pre-register before build"
+   }
+  },
+  {
+   "id": "S-RUN-01",
+   "requirements": [
+    "A4-051"
+   ],
+   "model": "sqrt(x)",
+   "grid": {
+    "kind": "linear",
+    "start": "-1",
+    "stop": "1",
+    "count": 5
+   },
+   "expected": {
+    "rows": [
+     {
+      "index": 0,
+      "x": "-1",
+      "status": "domain_error",
+      "y": null
+     },
+     {
+      "index": 1,
+      "x": "-0.5",
+      "status": "domain_error",
+      "y": null
+     },
+     {
+      "index": 2,
+      "x": "0",
+      "status": "ok",
+      "y": "0"
+     },
+     {
+      "index": 3,
+      "x": "0.5",
+      "status": "ok",
+      "y": "0.707106781186547524400844362104849"
+     },
+     {
+      "index": 4,
+      "x": "1",
+      "status": "ok",
+      "y": "1"
+     }
+    ],
+    "okCount": 3,
+    "failedCount": 2,
+    "status": "completed_with_failures"
+   }
+  },
+  {
+   "id": "S-RUN-02",
+   "requirements": [
+    "A4-051"
+   ],
+   "model": "ln(x)",
+   "grid": {
+    "kind": "linear",
+    "start": "0",
+    "stop": "2",
+    "count": 3
+   },
+   "expected": {
+    "rows": [
+     {
+      "index": 0,
+      "x": "0",
+      "status": "domain_error",
+      "y": null
+     },
+     {
+      "index": 1,
+      "x": "1",
+      "status": "ok",
+      "y": "0"
+     },
+     {
+      "index": 2,
+      "x": "2",
+      "status": "ok",
+      "y": "0.6931471805599453094172321214581766"
+     }
+    ],
+    "okCount": 2,
+    "failedCount": 1,
+    "status": "completed_with_failures"
+   }
+  },
+  {
+   "id": "S-ORDER-01",
+   "requirements": [
+    "A4-051"
+   ],
+   "grids": [
+    {
+     "name": "a",
+     "kind": "linear",
+     "start": "1",
+     "stop": "2",
+     "count": 2
+    },
+    {
+     "name": "b",
+     "kind": "linear",
+     "start": "10",
+     "stop": "30",
+     "count": 3
+    }
+   ],
+   "expected": {
+    "order": [
+     [
+      "1",
+      "10"
+     ],
+     [
+      "1",
+      "20"
+     ],
+     [
+      "1",
+      "30"
+     ],
+     [
+      "2",
+      "10"
+     ],
+     [
+      "2",
+      "20"
+     ],
+     [
+      "2",
+      "30"
+     ]
+    ],
+    "rule": "row-major; first declared parameter is outermost; index = i_a*count_b + i_b"
+   }
+  }
+ ]
+}
