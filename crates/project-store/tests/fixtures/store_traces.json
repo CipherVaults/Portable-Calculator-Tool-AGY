@@ -1,0 +1,404 @@
+{
+ "generator": "gen_lane1_vectors.py",
+ "generatorVersion": "1",
+ "status": "reference_model_trace_not_app_result",
+ "model": "RefStore (single writer, content-addressed blobs, HEAD pointer swap)",
+ "traces": [
+  {
+   "id": "ST-TRACE-01",
+   "phases": [
+    "validate",
+    "write_blobs",
+    "fsync_blobs",
+    "write_revision",
+    "fsync_revision",
+    "swap_head",
+    "fsync_dir"
+   ],
+   "steps": [
+    {
+     "step": 1,
+     "description": "first commit on empty project",
+     "requirements": [
+      "A4-013"
+     ],
+     "request": {
+      "scope": "proj-A",
+      "key": "k1",
+      "expected_head": null,
+      "objects": {
+       "note:1": {
+        "text": "hello"
+       }
+      },
+      "actor": "human"
+     },
+     "expected": {
+      "status": "committed",
+      "head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "revisionNumber": 1
+     },
+     "stateAfter": {
+      "head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "revisionCount": 1
+     }
+    },
+    {
+     "step": 2,
+     "description": "same key same request replays without a second revision",
+     "requirements": [
+      "A4-033"
+     ],
+     "request": {
+      "scope": "proj-A",
+      "key": "k1",
+      "expected_head": null,
+      "objects": {
+       "note:1": {
+        "text": "hello"
+       }
+      },
+      "actor": "human"
+     },
+     "expected": {
+      "status": "replayed",
+      "head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "revisionNumber": 1
+     },
+     "stateAfter": {
+      "head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "revisionCount": 1
+     }
+    },
+    {
+     "step": 3,
+     "description": "same key different payload is refused",
+     "requirements": [
+      "A4-033"
+     ],
+     "request": {
+      "scope": "proj-A",
+      "key": "k1",
+      "expected_head": null,
+      "objects": {
+       "note:1": {
+        "text": "changed"
+       }
+      },
+      "actor": "human"
+     },
+     "expected": {
+      "status": "idempotency_key_reused_with_different_request"
+     },
+     "stateAfter": {
+      "head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "revisionCount": 1
+     }
+    },
+    {
+     "step": 4,
+     "description": "agent writes against stale head -> conflict, no overwrite",
+     "requirements": [
+      "A4-017"
+     ],
+     "request": {
+      "scope": "proj-A",
+      "key": "k2",
+      "expected_head": null,
+      "objects": {
+       "note:1": {
+        "text": "agent"
+       }
+      },
+      "actor": "agent"
+     },
+     "expected": {
+      "status": "conflict",
+      "currentHead": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134"
+     },
+     "stateAfter": {
+      "head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "revisionCount": 1
+     }
+    },
+    {
+     "step": 5,
+     "description": "crash injected at phase validate",
+     "requirements": [
+      "A4-015",
+      "A4-016",
+      "A4-062"
+     ],
+     "request": {
+      "scope": "proj-A",
+      "key": "k3-validate",
+      "expected_head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "objects": {
+       "note:1": {
+        "text": "v2"
+       },
+       "list:1": {
+        "values": [
+         "1",
+         "2"
+        ]
+       }
+      },
+      "actor": "human"
+     },
+     "crashAt": "validate",
+     "expected": {
+      "status": "crashed",
+      "phase": "validate",
+      "visibleHeadAfterRecovery": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "orphansForGc": []
+     },
+     "stateAfter": {
+      "head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "revisionCount": 1
+     }
+    },
+    {
+     "step": 6,
+     "description": "crash injected at phase write_blobs",
+     "requirements": [
+      "A4-015",
+      "A4-016",
+      "A4-062"
+     ],
+     "request": {
+      "scope": "proj-A",
+      "key": "k3-write_blobs",
+      "expected_head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "objects": {
+       "note:1": {
+        "text": "v2"
+       },
+       "list:1": {
+        "values": [
+         "1",
+         "2"
+        ]
+       }
+      },
+      "actor": "human"
+     },
+     "crashAt": "write_blobs",
+     "expected": {
+      "status": "crashed",
+      "phase": "write_blobs",
+      "visibleHeadAfterRecovery": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "orphansForGc": []
+     },
+     "stateAfter": {
+      "head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "revisionCount": 1
+     }
+    },
+    {
+     "step": 7,
+     "description": "crash injected at phase fsync_blobs",
+     "requirements": [
+      "A4-015",
+      "A4-016",
+      "A4-062"
+     ],
+     "request": {
+      "scope": "proj-A",
+      "key": "k3-fsync_blobs",
+      "expected_head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "objects": {
+       "note:1": {
+        "text": "v2"
+       },
+       "list:1": {
+        "values": [
+         "1",
+         "2"
+        ]
+       }
+      },
+      "actor": "human"
+     },
+     "crashAt": "fsync_blobs",
+     "expected": {
+      "status": "crashed",
+      "phase": "fsync_blobs",
+      "visibleHeadAfterRecovery": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "orphansForGc": [
+       "sha256:0a0330565fdcf73eed0db417489fc7e521c273e4e24b20c5078745053a15c365",
+       "sha256:ed367219c2c50ee435390e9d26966fb5861d41e3876b6a345143b69bcb3b07bf"
+      ]
+     },
+     "stateAfter": {
+      "head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "revisionCount": 1
+     }
+    },
+    {
+     "step": 8,
+     "description": "crash injected at phase write_revision",
+     "requirements": [
+      "A4-015",
+      "A4-016",
+      "A4-062"
+     ],
+     "request": {
+      "scope": "proj-A",
+      "key": "k3-write_revision",
+      "expected_head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "objects": {
+       "note:1": {
+        "text": "v2"
+       },
+       "list:1": {
+        "values": [
+         "1",
+         "2"
+        ]
+       }
+      },
+      "actor": "human"
+     },
+     "crashAt": "write_revision",
+     "expected": {
+      "status": "crashed",
+      "phase": "write_revision",
+      "visibleHeadAfterRecovery": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "orphansForGc": [
+       "sha256:0a0330565fdcf73eed0db417489fc7e521c273e4e24b20c5078745053a15c365",
+       "sha256:ed367219c2c50ee435390e9d26966fb5861d41e3876b6a345143b69bcb3b07bf"
+      ]
+     },
+     "stateAfter": {
+      "head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "revisionCount": 1
+     }
+    },
+    {
+     "step": 9,
+     "description": "crash injected at phase fsync_revision",
+     "requirements": [
+      "A4-015",
+      "A4-016",
+      "A4-062"
+     ],
+     "request": {
+      "scope": "proj-A",
+      "key": "k3-fsync_revision",
+      "expected_head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "objects": {
+       "note:1": {
+        "text": "v2"
+       },
+       "list:1": {
+        "values": [
+         "1",
+         "2"
+        ]
+       }
+      },
+      "actor": "human"
+     },
+     "crashAt": "fsync_revision",
+     "expected": {
+      "status": "crashed",
+      "phase": "fsync_revision",
+      "visibleHeadAfterRecovery": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "orphansForGc": [
+       "sha256:0a0330565fdcf73eed0db417489fc7e521c273e4e24b20c5078745053a15c365",
+       "sha256:95618ef53f70da67ca9adcf73b42b412996714a2e03379c1dbcb6bc646462f14",
+       "sha256:ed367219c2c50ee435390e9d26966fb5861d41e3876b6a345143b69bcb3b07bf"
+      ]
+     },
+     "stateAfter": {
+      "head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "revisionCount": 1
+     }
+    },
+    {
+     "step": 10,
+     "description": "crash injected at phase swap_head",
+     "requirements": [
+      "A4-015",
+      "A4-016",
+      "A4-062"
+     ],
+     "request": {
+      "scope": "proj-A",
+      "key": "k3-swap_head",
+      "expected_head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "objects": {
+       "note:1": {
+        "text": "v2"
+       },
+       "list:1": {
+        "values": [
+         "1",
+         "2"
+        ]
+       }
+      },
+      "actor": "human"
+     },
+     "crashAt": "swap_head",
+     "expected": {
+      "status": "crashed",
+      "phase": "swap_head",
+      "visibleHeadAfterRecovery": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "orphansForGc": [
+       "sha256:0a0330565fdcf73eed0db417489fc7e521c273e4e24b20c5078745053a15c365",
+       "sha256:95618ef53f70da67ca9adcf73b42b412996714a2e03379c1dbcb6bc646462f14",
+       "sha256:ed367219c2c50ee435390e9d26966fb5861d41e3876b6a345143b69bcb3b07bf"
+      ]
+     },
+     "stateAfter": {
+      "head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "revisionCount": 1
+     }
+    },
+    {
+     "step": 11,
+     "description": "crash injected at phase fsync_dir",
+     "requirements": [
+      "A4-015",
+      "A4-016",
+      "A4-062"
+     ],
+     "request": {
+      "scope": "proj-A",
+      "key": "k3-fsync_dir",
+      "expected_head": "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+      "objects": {
+       "note:1": {
+        "text": "v2"
+       },
+       "list:1": {
+        "values": [
+         "1",
+         "2"
+        ]
+       }
+      },
+      "actor": "human"
+     },
+     "crashAt": "fsync_dir",
+     "expected": {
+      "status": "crashed",
+      "phase": "fsync_dir",
+      "visibleHeadAfterProcessKill": "sha256:95618ef53f70da67ca9adcf73b42b412996714a2e03379c1dbcb6bc646462f14",
+      "visibleHeadAfterPowerLoss": [
+       "sha256:4246149d1d84cdb11ab56616c432b5b18ea36a81d934c01fdb373d514ffb8134",
+       "sha256:95618ef53f70da67ca9adcf73b42b412996714a2e03379c1dbcb6bc646462f14"
+      ],
+      "rule": "exactly one of the listed heads, never a mixture"
+     },
+     "stateAfter": {
+      "head": "sha256:95618ef53f70da67ca9adcf73b42b412996714a2e03379c1dbcb6bc646462f14",
+      "revisionCount": 2
+     }
+    }
+   ]
+  }
+ ]
+}

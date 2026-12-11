@@ -1,0 +1,413 @@
+{
+ "generator": "gen_lane1_vectors.py",
+ "generatorVersion": "1",
+ "status": "reference_model_not_app_result",
+ "states": [
+  "accepted",
+  "running",
+  "succeeded",
+  "failed",
+  "cancelled",
+  "conflict",
+  "timed_out"
+ ],
+ "terminal": [
+  "cancelled",
+  "conflict",
+  "failed",
+  "succeeded",
+  "timed_out"
+ ],
+ "transitions": [
+  {
+   "from": "accepted",
+   "to": "running",
+   "allowed": true
+  },
+  {
+   "from": "accepted",
+   "to": "succeeded",
+   "allowed": false
+  },
+  {
+   "from": "accepted",
+   "to": "failed",
+   "allowed": false
+  },
+  {
+   "from": "accepted",
+   "to": "cancelled",
+   "allowed": true
+  },
+  {
+   "from": "accepted",
+   "to": "conflict",
+   "allowed": false
+  },
+  {
+   "from": "accepted",
+   "to": "timed_out",
+   "allowed": true
+  },
+  {
+   "from": "running",
+   "to": "accepted",
+   "allowed": false
+  },
+  {
+   "from": "running",
+   "to": "succeeded",
+   "allowed": true
+  },
+  {
+   "from": "running",
+   "to": "failed",
+   "allowed": true
+  },
+  {
+   "from": "running",
+   "to": "cancelled",
+   "allowed": true
+  },
+  {
+   "from": "running",
+   "to": "conflict",
+   "allowed": true
+  },
+  {
+   "from": "running",
+   "to": "timed_out",
+   "allowed": true
+  },
+  {
+   "from": "succeeded",
+   "to": "accepted",
+   "allowed": false
+  },
+  {
+   "from": "succeeded",
+   "to": "running",
+   "allowed": false
+  },
+  {
+   "from": "succeeded",
+   "to": "failed",
+   "allowed": false
+  },
+  {
+   "from": "succeeded",
+   "to": "cancelled",
+   "allowed": false
+  },
+  {
+   "from": "succeeded",
+   "to": "conflict",
+   "allowed": false
+  },
+  {
+   "from": "succeeded",
+   "to": "timed_out",
+   "allowed": false
+  },
+  {
+   "from": "failed",
+   "to": "accepted",
+   "allowed": false
+  },
+  {
+   "from": "failed",
+   "to": "running",
+   "allowed": false
+  },
+  {
+   "from": "failed",
+   "to": "succeeded",
+   "allowed": false
+  },
+  {
+   "from": "failed",
+   "to": "cancelled",
+   "allowed": false
+  },
+  {
+   "from": "failed",
+   "to": "conflict",
+   "allowed": false
+  },
+  {
+   "from": "failed",
+   "to": "timed_out",
+   "allowed": false
+  },
+  {
+   "from": "cancelled",
+   "to": "accepted",
+   "allowed": false
+  },
+  {
+   "from": "cancelled",
+   "to": "running",
+   "allowed": false
+  },
+  {
+   "from": "cancelled",
+   "to": "succeeded",
+   "allowed": false
+  },
+  {
+   "from": "cancelled",
+   "to": "failed",
+   "allowed": false
+  },
+  {
+   "from": "cancelled",
+   "to": "conflict",
+   "allowed": false
+  },
+  {
+   "from": "cancelled",
+   "to": "timed_out",
+   "allowed": false
+  },
+  {
+   "from": "conflict",
+   "to": "accepted",
+   "allowed": false
+  },
+  {
+   "from": "conflict",
+   "to": "running",
+   "allowed": false
+  },
+  {
+   "from": "conflict",
+   "to": "succeeded",
+   "allowed": false
+  },
+  {
+   "from": "conflict",
+   "to": "failed",
+   "allowed": false
+  },
+  {
+   "from": "conflict",
+   "to": "cancelled",
+   "allowed": false
+  },
+  {
+   "from": "conflict",
+   "to": "timed_out",
+   "allowed": false
+  },
+  {
+   "from": "timed_out",
+   "to": "accepted",
+   "allowed": false
+  },
+  {
+   "from": "timed_out",
+   "to": "running",
+   "allowed": false
+  },
+  {
+   "from": "timed_out",
+   "to": "succeeded",
+   "allowed": false
+  },
+  {
+   "from": "timed_out",
+   "to": "failed",
+   "allowed": false
+  },
+  {
+   "from": "timed_out",
+   "to": "cancelled",
+   "allowed": false
+  },
+  {
+   "from": "timed_out",
+   "to": "conflict",
+   "allowed": false
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "J-01",
+   "requirements": [
+    "A4-021"
+   ],
+   "events": [
+    "submit",
+    "cancel_requested"
+   ],
+   "expected": {
+    "final": "cancelled",
+    "computeStarted": false,
+    "committed": false
+   }
+  },
+  {
+   "id": "J-02",
+   "requirements": [
+    "A4-021"
+   ],
+   "events": [
+    "submit",
+    "start",
+    "cancel_requested",
+    "checkpoint_observed"
+   ],
+   "expected": {
+    "final": "cancelled",
+    "cancelAcknowledged": true,
+    "stopObserved": true,
+    "committed": false
+   }
+  },
+  {
+   "id": "J-03",
+   "requirements": [
+    "A4-021",
+    "A4-022"
+   ],
+   "events": [
+    "submit",
+    "start",
+    "cancel_requested",
+    "result_arrives"
+   ],
+   "expected": {
+    "final": "cancelled",
+    "resultDiscarded": true,
+    "committed": false,
+    "note": "late result after cancel never publishes (no stale commit)"
+   }
+  },
+  {
+   "id": "J-04",
+   "requirements": [
+    "A4-021"
+   ],
+   "events": [
+    "submit",
+    "start",
+    "cancel_requested(non_interruptible)"
+   ],
+   "expected": {
+    "cancelAcknowledged": true,
+    "stopObserved": false,
+    "reportedLimit": "not_interruptible",
+    "finalWhenComputeEnds": "cancelled",
+    "committed": false
+   }
+  },
+  {
+   "id": "J-05",
+   "requirements": [
+    "A4-022"
+   ],
+   "events": [
+    "submit",
+    "start",
+    "exec_budget_exceeded"
+   ],
+   "expected": {
+    "final": "timed_out",
+    "committed": false
+   }
+  },
+  {
+   "id": "J-06",
+   "requirements": [
+    "A4-022"
+   ],
+   "events": [
+    "submit",
+    "queue_budget_exceeded"
+   ],
+   "expected": {
+    "final": "timed_out",
+    "computeStarted": false
+   }
+  },
+  {
+   "id": "J-07",
+   "requirements": [
+    "A4-017"
+   ],
+   "events": [
+    "submit",
+    "start",
+    "result_arrives",
+    "head_moved_before_commit"
+   ],
+   "expected": {
+    "final": "conflict",
+    "committed": false
+   }
+  },
+  {
+   "id": "J-08",
+   "requirements": [
+    "A4-033"
+   ],
+   "events": [
+    "submit(key=j1)",
+    "submit(key=j1, same request)"
+   ],
+   "expected": {
+    "jobsCreated": 1,
+    "secondReturnsSameJobId": true
+   }
+  },
+  {
+   "id": "J-09",
+   "requirements": [
+    "A4-020"
+   ],
+   "events": [
+    "submit(heavy mesh)",
+    "submit(percent.calculate)"
+   ],
+   "expected": {
+    "lightJobNotQueuedBehindHeavy": true,
+    "lanes": [
+     "interactive",
+     "heavy"
+    ]
+   }
+  },
+  {
+   "id": "J-10",
+   "requirements": [
+    "A4-022"
+   ],
+   "events": [
+    "submit a",
+    "submit b",
+    "start a",
+    "start b",
+    "worker_crash(a)"
+   ],
+   "expected": {
+    "a": "failed",
+    "b": "unaffected",
+    "workerRestarted": true
+   }
+  },
+  {
+   "id": "J-11",
+   "requirements": [
+    "A4-023"
+   ],
+   "events": [
+    "submit(heavy) on single-file profile without Worker"
+   ],
+   "expected": {
+    "final": "failed",
+    "errorCode": "unsupported_platform",
+    "note": "refuse rather than promise cancellation"
+   }
+  }
+ ]
+}

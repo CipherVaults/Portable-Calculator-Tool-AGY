@@ -1,0 +1,11 @@
+[package]
+name = "project-store"
+version = "0.1.0"
+edition = "2021"
+description = "Crash-safe revisioned project store and bounded job supervisor for Portable Calculator Tool v4 (V4-03, V4-04)."
+authors = ["Ahmed Emara"]
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+sha2 = "0.11"

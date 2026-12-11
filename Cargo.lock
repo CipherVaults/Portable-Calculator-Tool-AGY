@@ -2659,6 +2659,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "project-store"
+version = "0.1.0"
+dependencies = [
+ "sha2",
+]
+
+[[package]]
 name = "quick-xml"
 version = "0.42.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
