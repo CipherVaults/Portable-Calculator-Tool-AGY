@@ -21,9 +21,12 @@ pub struct Rat {
 /// Rationals whose numerator or denominator grows past this many bits are
 /// rounded to [`COMPACT_DIGITS`] significant digits (and marked inexact by the caller).
 pub const COMPACT_BITS: u64 = 4096;
-/// Largest whole-number exponent accepted by [`Rat::pow_int`].
-pub const MAX_INT_EXPONENT: u64 = 10_000;
-/// Largest exact power result, in bits of numerator or denominator (about 79 000 digits).
+/// Largest whole-number exponent accepted by [`Rat::pow_int`]. Generous on purpose: the
+/// real bound on work and memory is [`MAX_POW_BITS`]; this one only bounds 0, 1 and -1,
+/// whose powers cost a few steps however large the exponent.
+pub const MAX_INT_EXPONENT: u64 = 1_000_000_000;
+/// Largest exact power result, in bits of numerator or denominator (about 79 000 digits,
+/// far past the Decimal34 display range, so it never hides a showable answer).
 pub const MAX_POW_BITS: u64 = 1 << 18;
 /// Significant decimal digits kept when a rational is compacted (well beyond Decimal34).
 pub const COMPACT_DIGITS: u32 = 60;
@@ -647,12 +650,16 @@ mod tests {
         assert!(Rat::ratio(-1, 2).unwrap() < Rat::ratio(1, 3).unwrap());
         assert_eq!(r("1.1").pow_int(-2).unwrap(), Rat::ratio(100, 121).unwrap());
         assert_eq!(Rat::zero().pow_int(-1), Err(NumError::DivideByZero));
-        assert_eq!(r("2").pow_int(10_001), Err(NumError::Overflow));
+        // 2^20000 has 20001 bits: allowed. 2^300000 needs 300001 bits: refused.
+        assert_eq!(r("2").pow_int(20_000).map(|x| x.size_bits()), Ok(20_001));
+        assert_eq!(r("2").pow_int(300_000), Err(NumError::Overflow));
+        assert_eq!(r("1").pow_int(1_000_000_000), Ok(r("1")));
+        assert_eq!(r("1").pow_int(1_000_000_001), Err(NumError::Overflow));
         assert_eq!(
             r("1.000000000000000000000000000000001").pow_int(4000),
             Err(NumError::Overflow)
         );
-        assert_eq!(r("-1").pow_int(9_999), Ok(r("-1")));
+        assert_eq!(r("-1").pow_int(999_999_999), Ok(r("-1")));
         assert_eq!(r("-7").to_i64(), Some(-7));
     }
 }

@@ -3,16 +3,18 @@
 
 //! Conformance against the Track B reference vectors (copied byte-for-byte into
 //! `tests/vectors/`). Expected values come from the independent Python reference
-//! (exact fractions plus mpmath at 60 digits), never from this crate.
+//! (exact fractions plus mpmath at 60 digits), never from this crate. rev02 acceptance
+//! IDs carried by the vectors: A4-048, A4-049, A4-050, A4-051, A4-068, A4-069, A4-070,
+//! A4-071, A4-072.
 //!
-//! Two vector entries are not used as written, each for a recorded reason:
-//! - S-GRID-06 pins the old proposed cap of 10001 points; the adopted cap is 100000
-//!   (decision recorded in HANDOFF-V4-09.md). The test checks the new cap instead.
-//! - U-LIN-06 lists the sensitivity to T as +9.7754...; the true derivative of
-//!   4 pi^2 L / T^2 with respect to T is negative. The reference generator's
-//!   `mp_to_fraction` drops the sign of negative mpmath values (`man_exp` is unsigned).
-//!   The test checks the magnitude against the vector and the sign separately;
-//!   `reference_supplement.json` carries the corrected value from a second generator.
+//! S-GRID-06 was updated in track-b (Dec 11) from the old proposed cap of 10001 points to
+//! the adopted board cap of 100000; this copy matches the updated file.
+//!
+//! One entry is not used as written, for a recorded reason: U-LIN-06 lists the
+//! sensitivity to T as +9.7754...; the true derivative of 4 pi^2 L / T^2 with respect to
+//! T is negative. The reference generator's `mp_to_fraction` drops the sign of negative
+//! mpmath values (`man_exp` is unsigned). The test checks the magnitude against the
+//! vector and the sign separately; the generator fix is listed in HANDOFF-V4-09.md.
 
 #![forbid(unsafe_code)]
 
@@ -362,23 +364,21 @@ fn sweep_vectors() {
         let id = s(&case["id"]);
         let exp = &case["expected"];
         if id == "S-GRID-06" {
-            // Superseded cap (see the file header): 10002 points now run; 100001 are refused.
-            assert_eq!(exp["limit"], 10001);
-            assert_eq!(
-                shown_points(&grid(&case["grid"]))
-                    .expect("10002 points fit")
-                    .len(),
-                10002
-            );
-            let big = Grid::Linear {
-                start: "0".into(),
-                stop: "1".into(),
-                count: 100_001,
-            };
-            let e = sweep::grid_points(&big, "grid").unwrap_err();
+            // Adopted cap: 100000 points run, one more is refused (never truncated).
+            assert_eq!(exp["limit"], sweep::MAX_POINTS);
+            let e = sweep::grid_points(&grid(&case["grid"]), "grid").unwrap_err();
             assert_eq!(
                 (e.code, e.limit),
-                ("grid_too_large", Some(sweep::MAX_POINTS))
+                (s(&exp["status"]), Some(sweep::MAX_POINTS))
+            );
+            let at_cap = Grid::Linear {
+                start: "0".into(),
+                stop: "1".into(),
+                count: sweep::MAX_POINTS,
+            };
+            assert_eq!(
+                sweep::grid_points(&at_cap, "grid").expect("cap fits").len() as u64,
+                sweep::MAX_POINTS
             );
             continue;
         }

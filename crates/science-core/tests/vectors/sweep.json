@@ -109,12 +109,12 @@
     "kind": "linear",
     "start": "0",
     "stop": "1",
-    "count": 10002
+    "count": 100001
    },
    "expected": {
     "status": "grid_too_large",
-    "limit": 10001,
-    "note": "proposed cap; pre-register before build"
+    "limit": 100000,
+    "note": "adopted board cap of 100000 sweep points (Dec 11); refused, never truncated"
    }
   },
   {

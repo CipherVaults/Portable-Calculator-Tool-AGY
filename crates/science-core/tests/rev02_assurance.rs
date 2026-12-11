@@ -6,9 +6,11 @@
 //! for the families this lane owns: units (SA-EX-01..03), uncertainty (SA-EX-06..08)
 //! and quantities (SA-EX-09). Also pins the unit-table record (STD-03, SA3-05).
 //!
-//! Acceptance IDs (v4_acceptance_tests_rev02.csv): A4-050, A4-060 (unit catalog part),
-//! A4-070, A4-072. The vector file names units `degC_absolute`/`K_difference`; this
-//! engine spells them `degC_abs`/`K_diff`, mapped below.
+//! Acceptance IDs (v4_acceptance_tests_rev02.csv): SA-EX-01..03 -> A4-060 (SI unit part
+//! only; no CODATA constants here) and A4-072; SA-EX-06 -> A4-068; SA-EX-07 -> A4-069;
+//! SA-EX-08 -> A4-050 and A4-070; SA-EX-09 -> A4-070 and A4-072; the unit table record ->
+//! A4-060 (STD-03, SA3-05). The vector file names units `degC_absolute`/`K_difference`;
+//! this engine spells them `degC_abs`/`K_diff`, mapped below.
 
 #![forbid(unsafe_code)]
 

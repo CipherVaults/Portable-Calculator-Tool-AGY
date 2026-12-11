@@ -3,6 +3,8 @@
 
 //! Regressions for the findings of the independent math review (Dec 11, 2026).
 //! Expected values are worked out by hand from the definitions, not from this crate.
+//! rev02 acceptance IDs: A4-058 (large integer exponents, exact domain checks), A4-070
+//! (two-sided nonlinearity flag), A4-072 (temperature kind kept through mul/div), A4-051 (sweeps).
 
 #![forbid(unsafe_code)]
 
@@ -134,10 +136,16 @@ fn huge_exponents_are_refused_quickly() {
     let base = q("1.000000000000000000000000000000001", "1");
     assert_eq!(base.pow(&q("4000", "1")).unwrap_err().code, "overflow");
     assert_eq!(
-        q("2", "1").pow(&q("20000", "1")).unwrap_err().code,
+        q("2", "1").pow(&q("300000", "1")).unwrap_err().code,
         "overflow"
     );
-    assert!(q("2", "1").pow(&q("100", "1")).is_ok());
+    // Big but showable powers are not refused (modern hardware, Dec 11 direction):
+    // 2^20000 to 34 digits, from Python's decimal module (prec 34, half-even).
+    let big = q("2", "1").pow(&q("20000", "1")).expect("2^20000");
+    assert_eq!(
+        big.display_value_string().expect("fits Decimal34"),
+        "3.980276840337966592354307206191202e+6020"
+    );
     assert!(Quantity::parse("1", "(km/m)^3").is_ok());
     let limit = if cfg!(debug_assertions) { 60 } else { 5 };
     assert!(
