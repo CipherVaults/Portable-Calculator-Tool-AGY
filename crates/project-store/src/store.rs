@@ -27,8 +27,9 @@ use crate::error::StoreError;
 use crate::ids::{IdempotencyKey, ObjectId, ObjectKey, ProjectId, RevisionId};
 use crate::vfs::{Area, Phase, RealFs, Vfs};
 
-/// Largest canonical object body (16 MiB; a v2 note body may be up to 6 MiB of text).
-pub const MAX_OBJECT_BYTES: usize = 16 * 1024 * 1024;
+/// Largest canonical object body: 40 MiB. A v2 note body may hold 6 MiB of text, and JSON
+/// escaping can grow control characters up to six times, so one imported note must fit.
+pub const MAX_OBJECT_BYTES: usize = 40 * 1024 * 1024;
 /// Most objects in one revision.
 pub const MAX_OBJECTS_PER_REVISION: usize = 10_000;
 /// Largest logical project (sum of canonical object bodies in one revision): 128 MiB, the

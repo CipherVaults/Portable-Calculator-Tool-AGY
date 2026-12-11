@@ -1,0 +1,24 @@
+{
+  "bundleFormat": "portable-calculator-bundle",
+  "bundleVersion": 1,
+  "schemaVersion": 1,
+  "appVersion": "2.0.0",
+  "exportedAt": "2026-12-11T12:00:00.000Z",
+  "counts": {
+    "history": 0,
+    "countdowns": 0,
+    "notes": 0
+  },
+  "parts": {
+    "settings": null,
+    "countdowns": {
+      "schemaVersion": 1,
+      "items": []
+    },
+    "history": {
+      "schemaVersion": 1,
+      "entries": []
+    },
+    "notes": []
+  }
+}

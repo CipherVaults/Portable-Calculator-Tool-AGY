@@ -202,7 +202,7 @@ fn emit(v: &Value, out: &mut Vec<u8>, depth: usize) -> Result<(), CanonError> {
     Ok(())
 }
 
-fn emit_str(s: &str, out: &mut Vec<u8>) {
+pub(crate) fn emit_str(s: &str, out: &mut Vec<u8>) {
     out.push(b'"');
     for ch in s.chars() {
         match ch {
