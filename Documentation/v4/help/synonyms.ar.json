@@ -1,0 +1,2257 @@
+{
+  "schemaVersion": "pct.help-synonyms/1",
+  "copyright": "Copyright 2026 Ahmed Emara. Licensed under the Apache License, Version 2.0.",
+  "locale": "ar",
+  "note": "Arabic (Modern Standard Arabic) search terms, chosen for how Arabic speakers search rather than translated word for word. Each locale gets its own synonyms file; terms are not machine translated. Matching is case-insensitive. Common spelling variants (alef with or without hamza, final ta marbuta written as ha, alef maqsura written as ya) and widely used Latin-script terms (IRR, RREF, sd, csv, vat, mcp, ai) are listed as separate terms. Search filters every result by the target page's platforms, so desktop-only pages never appear on web, tablet or phone; an entry with a platforms list is shown only there.",
+  "entries": [
+    {
+      "term": "فائدة",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "الفائدة",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "سعر الفائدة",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "فائدة مركبة",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "الفائدة المركبة",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "فائدة بسيطة",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "قسط القرض",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "أقساط القرض",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "قرض",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "القرض",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "رهن عقاري",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "قرض عقاري",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "تمويل عقاري",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "المعدل الفعلي",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "معدل الفائدة الفعلي",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "المعدل الاسمي",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "معدل العائد الداخلي",
+      "helpIds": [
+        "help.financial"
+      ],
+      "noteKey": "v4help.synonym.n005"
+    },
+    {
+      "term": "IRR",
+      "helpIds": [
+        "help.financial"
+      ],
+      "noteKey": "v4help.synonym.n005"
+    },
+    {
+      "term": "إهلاك",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "الإهلاك",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "اهلاك",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "استهلاك الأصول",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "القيمة الحالية",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "القيمة المستقبلية",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "تدفقات نقدية",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "نقطة التعادل",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "سندات",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "نسبة مئوية",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "النسبة المئوية",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "نسبه مئويه",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "بالمئة",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "بالمائة",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "في المئة",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "نسبة التغير",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "نسبة التغير المئوي",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "التغير المئوي",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "نسبة الارتفاع",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "نسبة الانخفاض",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "نقطة مئوية",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n009"
+    },
+    {
+      "term": "نقاط مئوية",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n009"
+    },
+    {
+      "term": "خصم",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "الخصم",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "تخفيض",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "تنزيلات",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "نسبة الزيادة على التكلفة",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "الزيادة على التكلفة",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "هامش الزيادة",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "هامش الربح",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "هامش",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "نسبة الربح",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "ضريبة القيمة المضافة",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "القيمة المضافة",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "vat",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "ضريبة المبيعات",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "ضريبة",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "الضريبة",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "إكرامية",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "اكرامية",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "بقشيش",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "انحراف معياري",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "الانحراف المعياري",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "sd",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "التباين الإحصائي",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "تباين",
+      "helpIds": [
+        "help.statistics",
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "التباين",
+      "helpIds": [
+        "help.statistics",
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "تشتت",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "الوسط الحسابي",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "وسط حسابي",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "المتوسط الحسابي",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "متوسط",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "المتوسط",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "الوسيط",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "المنوال",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "الربيعات",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "ربيعات",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "الربيعيات",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "انحدار",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "الانحدار",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "الانحدار الخطي",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "خط الانحدار",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "أفضل خط",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "خط أفضل توفيق",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "الخط الموفق",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "البواقي",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "بواقي",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "إحصاء",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "احصاء",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "ارتباط",
+      "helpIds": [
+        "help.statistics",
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n025"
+    },
+    {
+      "term": "الارتباط",
+      "helpIds": [
+        "help.statistics",
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n025"
+    },
+    {
+      "term": "معامل الارتباط",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "مدخلات مرتبطة",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "اختبار الفرضيات",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "اختبار فرضية",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "اختبار الفروض",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "اختبار t",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "القيمة الاحتمالية",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "قيمة p",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "p-value",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "فترة الثقة",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "فترات الثقة",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "مجال الثقة",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "التوزيع العكسي",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "البحث العكسي",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "معكوس التوزيع",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "المئين",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "المئينات",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "القيمة الحرجة",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "قيمة حرجة",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "التوزيع الطبيعي",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "توزيع طبيعي",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "التوزيع الاعتدالي",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "توزيع غاوس",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "منحنى الجرس",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "المنحنى الجرسي",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "توزيع t",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "توزيع ستيودنت",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "توزيع ستودنت",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "ذو الحدين",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "توزيع ذي الحدين",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "ثنائي الحدين",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "توزيع بواسون",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "كاي تربيع",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "رتبة",
+      "helpIds": [
+        "help.matrix-vector",
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n036"
+    },
+    {
+      "term": "الرتبة",
+      "helpIds": [
+        "help.matrix-vector",
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n036"
+    },
+    {
+      "term": "رتبة المصفوفة",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "الاختزال الصفي",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "RREF",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "المحددة",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "محددة",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "محدد المصفوفة",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "معكوس المصفوفة",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "المصفوفة العكسية",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "مقلوب المصفوفة",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "الضرب الاتجاهي",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "الضرب المتجهي",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "الضرب القياسي",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "الضرب النقطي",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "الضرب الداخلي",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "مصفوفة",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "مصفوفات",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "مصفوفه",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "متجه",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "متجهات",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "مقطع دائري",
+      "helpIds": [
+        "help.graph3d",
+        "help.geometry"
+      ],
+      "noteKey": "v4help.synonym.n041"
+    },
+    {
+      "term": "دائرة المقطع",
+      "helpIds": [
+        "help.graph3d",
+        "help.geometry"
+      ],
+      "noteKey": "v4help.synonym.n041"
+    },
+    {
+      "term": "مقطع الكرة",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "مقطع عرضي",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "المقطع العرضي",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "مقطع",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "المقطع",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "تقطيع",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "كرة",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "الكرة",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "كره",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "ثلاثي الأبعاد",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "ثلاثي الابعاد",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "3d",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "مثلث",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "المثلث",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "مضلع",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "زاوية",
+      "helpIds": [
+        "help.geometry",
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "الزاوية",
+      "helpIds": [
+        "help.geometry",
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "الزوايا",
+      "helpIds": [
+        "help.geometry",
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "مساحة",
+      "helpIds": [
+        "help.geometry",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "المساحة",
+      "helpIds": [
+        "help.geometry",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "جذور",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "الجذور",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "جذور المعادلة",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "أصفار",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "اصفار",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "أصفار الدالة",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "حل",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "حل معادلة",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "حل المعادلات",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "معادلة",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "معادلة تربيعية",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "كثيرة الحدود",
+      "helpIds": [
+        "help.equation",
+        "help.inequality"
+      ]
+    },
+    {
+      "term": "متباينة",
+      "helpIds": [
+        "help.inequality"
+      ]
+    },
+    {
+      "term": "متباينات",
+      "helpIds": [
+        "help.inequality"
+      ]
+    },
+    {
+      "term": "رسم",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "رسم بياني",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "الرسم البياني",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "رسوم بيانية",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "منحنى",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "منحني",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "جدول القيم",
+      "helpIds": [
+        "help.graph-table",
+        "help.graphing"
+      ]
+    },
+    {
+      "term": "جدول قيم",
+      "helpIds": [
+        "help.graph-table",
+        "help.graphing"
+      ]
+    },
+    {
+      "term": "قطع مكافئ",
+      "helpIds": [
+        "help.graph-table",
+        "help.conic"
+      ]
+    },
+    {
+      "term": "القطع المكافئ",
+      "helpIds": [
+        "help.graph-table",
+        "help.conic"
+      ]
+    },
+    {
+      "term": "دالة تربيعية",
+      "helpIds": [
+        "help.graph-table",
+        "help.conic"
+      ]
+    },
+    {
+      "term": "قطع ناقص",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "القطع الناقص",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "قطع زائد",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "القطع الزائد",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "قطوع مخروطية",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "قطبي",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "إحداثيات قطبية",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "احداثيات قطبية",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "الإحداثيات القطبية",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "وسيطي",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "معادلات وسيطية",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "بارامتري",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "متتالية",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "المتتالية",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "متتاليات",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "علاقة تكرارية",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "متتالية حسابية",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "متتالية هندسية",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "فيبوناتشي",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "فيبوناشي",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "fibonacci",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "كسر",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "كسور",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "الكسور",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "عدد مركب",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "أعداد مركبة",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "الأعداد المركبة",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "اعداد مركبة",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "الاعداد المركبة",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "تخيلي",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "عدد تخيلي",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "الجزء التخيلي",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "تكامل",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "التكامل",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "تكاملات",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "hex",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "سداسي عشري",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "السداسي العشري",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "ست عشري",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "ثنائي",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "النظام الثنائي",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "المتمم الثنائي",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "متمم الاثنين",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "المكمل الثنائي",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "عمليات البتات",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "عمليات بتية",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "بت",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "xor",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "تحويل الوحدات",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "تحويل وحدات",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "محول الوحدات",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "محول وحدات",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "درجة الحرارة",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "درجة حرارة",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "حرارة",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "مئوية",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "فهرنهايت",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "كلفن",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "كالفن",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "ثابت",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "ثوابت",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "الثوابت الفيزيائية",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "ثوابت فيزيائية",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "سرعة الضوء",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "الجدول الدوري",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "جدول دوري",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "العناصر الكيميائية",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "الوزن الذري",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "وزن ذري",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "الكتلة الذرية",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "الفرق بين تاريخين",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "عدد الأيام بين تاريخين",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "الأيام بين تاريخين",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "حساب التاريخ",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "أيام العمل",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "ايام العمل",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "أيام عمل",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "العمر",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "حساب العمر",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "العد التنازلي",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "عد تنازلي",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "رقم الأسبوع",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "رقم الاسبوع",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "عشوائي",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "أعداد عشوائية",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "أرقام عشوائية",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "نرد",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "النرد",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "زهر النرد",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "رمي عملة",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "قطعة نقود",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "محاكاة",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "المحاكاة",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "مونت كارلو",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "مونتي كارلو",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "monte carlo",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "عدم اليقين",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "عدم يقين",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "اللايقين",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "انتشار الخطأ",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "انتشار الأخطاء",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "انتشار عدم اليقين",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "التفاوت المسموح",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n084"
+    },
+    {
+      "term": "تفاوت",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n084"
+    },
+    {
+      "term": "التفاوت",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n084"
+    },
+    {
+      "term": "سماحية",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n084"
+    },
+    {
+      "term": "وحدات القياس",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "وحدات",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "النظام الدولي للوحدات",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "جدول بيانات",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "جدول البيانات",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "جداول البيانات",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "خلية",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "خلايا",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "csv",
+      "helpIds": [
+        "help.statistics",
+        "help.spreadsheet",
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "نسخ احتياطي",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "نسخة احتياطية",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "النسخ الاحتياطي",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "ذاكرة",
+      "helpIds": [
+        "help.history-memory",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "الذاكرة",
+      "helpIds": [
+        "help.history-memory",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "السجل",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "سجل",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "سجل العمليات",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "اختصارات",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "الاختصارات",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "اختصارات لوحة المفاتيح",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "الوضع الداكن",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "الوضع الليلي",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "مظهر داكن",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "المظهر",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "اللغة",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "لغة",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "العربية",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "حجم الخط",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "حاسبة مصغرة",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "الحاسبة المصغرة",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "حاسبة صغيرة",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "نافذة مصغرة",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "إيصال",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "ايصال",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "الإيصال",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "سجل الحساب",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "مشروع",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "مشاريع",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "تصدير",
+      "helpIds": [
+        "help.history-memory",
+        "help.graphing",
+        "help.export-center"
+      ],
+      "noteKey": "v4help.synonym.n096"
+    },
+    {
+      "term": "التصدير",
+      "helpIds": [
+        "help.history-memory",
+        "help.graphing",
+        "help.export-center"
+      ],
+      "noteKey": "v4help.synonym.n096"
+    },
+    {
+      "term": "ai",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "ذكاء اصطناعي",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "الذكاء الاصطناعي",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "مساعد ذكي",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "وكيل",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "mcp",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "جولة",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "جولة إرشادية",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "الجولات الإرشادية",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "شرح",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "الدقة",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "دقة",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "دقة النتائج",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "موثوقية",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "معتمد",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    },
+    {
+      "term": "اعتماد",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    },
+    {
+      "term": "شهادة",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    },
+    {
+      "term": "شهادة اعتماد",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    }
+  ]
+}

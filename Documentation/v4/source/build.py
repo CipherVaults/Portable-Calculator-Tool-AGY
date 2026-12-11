@@ -313,7 +313,8 @@ for k in sorted(S):
     w.writerow([k, "string", S[k], context(k), " ".join(placeholders(S[k]))] + [status(loc, k) for loc in LOCALES])
 for doc in ["trust/TRUST_CENTER.md", "trust/MATHEMATICAL_METHODS.md", "trust/ACCESSIBILITY.md"]:
     w.writerow(["doc:" + doc, "document", "", "Long document; translate as a whole after review", ""] + ["todo"] * len(LOCALES))
-w.writerow(["doc:help/synonyms.en.json", "document", "", "Write native search terms per locale; do not translate word by word", ""] + ["todo"] * len(LOCALES))
+w.writerow(["doc:help/synonyms.en.json", "document", "", "Write native search terms per locale; do not translate word by word", ""]
+          + ["done" if os.path.exists(os.path.join(OUT, "help/synonyms.%s.json" % loc)) else "todo" for loc in LOCALES])
 with open(os.path.join(OUT, "i18n/LOCALE_KEYS.csv"), "w", encoding="utf-8", newline="\n") as f:
     f.write(buf.getvalue())
 

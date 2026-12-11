@@ -1,0 +1,1747 @@
+{
+  "schemaVersion": "pct.help-synonyms/1",
+  "copyright": "Copyright 2026 Ahmed Emara. Licensed under the Apache License, Version 2.0.",
+  "locale": "ko",
+  "note": "Korean search terms, including the Latin-script terms Korean users type (such as IRR, RREF, sd and VAT). Each locale gets its own synonyms file; terms are not machine translated. Matching is case-insensitive. Search filters every result by the target page's platforms, so desktop-only pages never appear on web, tablet or phone; an entry with a platforms list is shown only there.",
+  "entries": [
+    {
+      "term": "이자",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "이율",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "금리",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "복리",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "단리",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "대출 상환액",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "월 상환액",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "원리금",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "대출 상환",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "주택담보대출",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "주담대",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "모기지",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "실효 이자율",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "실효이자율",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "명목 이자율",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "내부수익률",
+      "helpIds": [
+        "help.financial"
+      ],
+      "noteKey": "v4help.synonym.n005"
+    },
+    {
+      "term": "irr",
+      "helpIds": [
+        "help.financial"
+      ],
+      "noteKey": "v4help.synonym.n005"
+    },
+    {
+      "term": "순현재가치",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "npv",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "현재가치",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "미래가치",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "현금 흐름",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "감가상각",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "채권",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "손익분기점",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "퍼센트",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "백분율",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "사칙연산",
+      "helpIds": [
+        "help.standard"
+      ]
+    },
+    {
+      "term": "백분율 변화",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "증감률",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "변화율",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "증가율",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "감소율",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "퍼센트포인트",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n009"
+    },
+    {
+      "term": "%p",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n009"
+    },
+    {
+      "term": "할인",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "할인율",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "마크업",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "원가 대비 이익률",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "마진",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "마진율",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "이익률",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "부가세",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "부가가치세",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "vat",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "세금",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "판매세",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "팁",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "봉사료",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "표준편차",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "sd",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "모표준편차",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "표본표준편차",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "분산",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "평균",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "산술평균",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "중앙값",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "중위수",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "사분위수",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "회귀",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "회귀분석",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "회귀 분석",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "선형 회귀",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "추세선",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "회귀직선",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "최소제곱법",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "잔차",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "상관",
+      "helpIds": [
+        "help.statistics",
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n025"
+    },
+    {
+      "term": "상관계수",
+      "helpIds": [
+        "help.statistics",
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n025"
+    },
+    {
+      "term": "상관관계",
+      "helpIds": [
+        "help.statistics",
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n025"
+    },
+    {
+      "term": "가설 검정",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "가설검정",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "t검정",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "p값",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "p-value",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "유의확률",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "신뢰 구간",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "신뢰구간",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "역분포",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "역누적분포",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "분위수",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "백분위수",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "임계값",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "임곗값",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "정규분포",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "표준정규분포",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "종 모양 곡선",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "종형 곡선",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "t분포",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "스튜던트 t분포",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "이항분포",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "포아송분포",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "푸아송분포",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "카이제곱분포",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "확률밀도",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "누적확률",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "랭크",
+      "helpIds": [
+        "help.matrix-vector",
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n036"
+    },
+    {
+      "term": "rref",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "행 축약",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "기약 행 사다리꼴",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "순위",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "행렬식",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "det",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "역행렬",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "외적",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "벡터곱",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "내적",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "스칼라곱",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "전치행렬",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "행렬",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "원 단면",
+      "helpIds": [
+        "help.graph3d",
+        "help.geometry"
+      ],
+      "noteKey": "v4help.synonym.n041"
+    },
+    {
+      "term": "단면",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "단면도",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "절단",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "자르기",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "구면",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "구의 방정식",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "삼각형",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "직각삼각형",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "작도",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "각도",
+      "helpIds": [
+        "help.geometry",
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "라디안",
+      "helpIds": [
+        "help.geometry",
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "넓이",
+      "helpIds": [
+        "help.geometry",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "면적",
+      "helpIds": [
+        "help.geometry",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "근",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "방정식의 근",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "영점",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "x절편",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "방정식 풀이",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "해 구하기",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "연립방정식",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "이차방정식",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "삼차방정식",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "근의 공식",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "부등식",
+      "helpIds": [
+        "help.inequality"
+      ]
+    },
+    {
+      "term": "이차부등식",
+      "helpIds": [
+        "help.inequality"
+      ]
+    },
+    {
+      "term": "그래프",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "그래프 그리기",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "함수 그래프",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "플롯",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "함숫값 표",
+      "helpIds": [
+        "help.graph-table",
+        "help.graphing"
+      ]
+    },
+    {
+      "term": "값의 표",
+      "helpIds": [
+        "help.graph-table",
+        "help.graphing"
+      ]
+    },
+    {
+      "term": "대응표",
+      "helpIds": [
+        "help.graph-table",
+        "help.graphing"
+      ]
+    },
+    {
+      "term": "포물선",
+      "helpIds": [
+        "help.graph-table",
+        "help.conic"
+      ]
+    },
+    {
+      "term": "이차함수 그래프",
+      "helpIds": [
+        "help.graph-table",
+        "help.conic"
+      ]
+    },
+    {
+      "term": "타원",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "쌍곡선",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "이차곡선",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "원뿔곡선",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "동적 그래프",
+      "helpIds": [
+        "help.dynamic-graph"
+      ]
+    },
+    {
+      "term": "극좌표",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "매개변수 방정식",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "매개변수 곡선",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "수열",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "점화식",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "등차수열",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "등비수열",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "피보나치",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "피보나치 수열",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "분수",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "기약분수",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "복소수",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "허수",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "허수 단위",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "적분",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "정적분",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "제곱근",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "루트",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "거듭제곱",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "로그",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "삼각함수",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "십육진수",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "16진수",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "hex",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "이진수",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "2진수",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "팔진수",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "8진수",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "진법 변환",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "2의 보수",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "이의 보수",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "비트 연산",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "비트 시프트",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "단위 변환",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "단위 환산",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "온도",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "섭씨",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "화씨",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "켈빈",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "절대온도",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "상수",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "물리 상수",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "물리상수",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "주기율표",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "원소",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "원자량",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "날짜 계산",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "날짜 차이",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "두 날짜 사이",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "일수 계산",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "영업일",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "근무일",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "나이",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "만 나이",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "카운트다운",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "디데이",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "d-day",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "주차",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "iso 주차",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "주 번호",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "난수",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "무작위",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "랜덤",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "주사위",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "동전 던지기",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "시뮬레이션",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "모의 실험",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "모의실험",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "몬테카를로",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "monte carlo",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "불확도",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "측정불확도",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "측정 불확도",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "불확실성",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "표준불확도",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "gum",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "오차 전파",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "오차전파",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "허용오차",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n084"
+    },
+    {
+      "term": "공차",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n084"
+    },
+    {
+      "term": "측정 단위",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "단위",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "si 단위",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "스프레드시트",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "표 계산",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "csv",
+      "helpIds": [
+        "help.statistics",
+        "help.spreadsheet",
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "백업",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "복원",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "메모리",
+      "helpIds": [
+        "help.history-memory",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "기록",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "계산 기록",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "히스토리",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "단축키",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "바로 가기 키",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "다크 모드",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "다크모드",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "어두운 테마",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "테마",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "언어",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "한국어",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "글자 크기",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "고대비",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "미니 계산기",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "미니 창",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "내역서",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "계산 내역서",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "영수증",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "프로젝트",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "내보내기",
+      "helpIds": [
+        "help.history-memory",
+        "help.graphing",
+        "help.export-center"
+      ],
+      "noteKey": "v4help.synonym.n096"
+    },
+    {
+      "term": "ai",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "인공지능",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "ai 어시스턴트",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "에이전트",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "mcp",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "투어",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "가이드",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "둘러보기",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "튜토리얼",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "사용법",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "정확도",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "정밀도",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "신뢰 센터",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "검증",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "승인",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "인증",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    }
+  ]
+}

@@ -1,0 +1,1671 @@
+{
+  "schemaVersion": "pct.help-synonyms/1",
+  "copyright": "Copyright 2026 Ahmed Emara. Licensed under the Apache License, Version 2.0.",
+  "locale": "zh-Hans",
+  "note": "Simplified Chinese (zh-Hans) search terms for mainland readers. Each locale gets its own synonyms file; terms are not machine translated. Matching is case-insensitive. Search filters every result by the target page's platforms, so desktop-only pages never appear on web, tablet or phone; an entry with a platforms list is shown only there.",
+  "entries": [
+    {
+      "term": "利息",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "利率",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "复利",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "单利",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "贷款还款",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "月供",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "等额本息",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "房贷",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "按揭",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "有效年利率",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "实际年利率",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "名义利率",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "年化收益率",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "内部收益率",
+      "helpIds": [
+        "help.financial"
+      ],
+      "noteKey": "v4help.synonym.n005"
+    },
+    {
+      "term": "IRR",
+      "helpIds": [
+        "help.financial"
+      ],
+      "noteKey": "v4help.synonym.n005"
+    },
+    {
+      "term": "折旧",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "现金流",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "摊还",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "债券",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "盈亏平衡",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "百分比",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "百分数",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "百分号",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "百分比变化",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "变化率",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "增长率",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "涨幅",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "跌幅",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "百分点",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n009"
+    },
+    {
+      "term": "折扣",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "打折",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "加价率",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "加成率",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "利润率",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "毛利率",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "增值税",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "税费",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "销售税",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "含税价",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "小费",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "标准差",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "sd",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "总体标准差",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "样本标准差",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "方差",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "平均数",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "均值",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "平均值",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "中位数",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "四分位数",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "箱线图",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "直方图",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "散点图",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "回归",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "回归分析",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "线性回归",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "最佳拟合直线",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "拟合直线",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "趋势线",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "残差",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "相关性",
+      "helpIds": [
+        "help.statistics",
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n025"
+    },
+    {
+      "term": "相关系数",
+      "helpIds": [
+        "help.statistics",
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n025"
+    },
+    {
+      "term": "假设检验",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "t 检验",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "卡方检验",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "显著性检验",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "p值",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "p 值",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "置信区间",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "频数",
+      "helpIds": [
+        "help.statistics",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "排序",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "统计",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "逆分布",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "分布反函数",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "逆累积分布",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "分位数",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "分位点",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "临界值",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "正态分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "高斯分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "钟形曲线",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "t 分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "学生 t 分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "二项分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "泊松分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "卡方分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "F 分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "几何分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "超几何分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "累积概率",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "概率密度",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "秩",
+      "helpIds": [
+        "help.matrix-vector",
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n036"
+    },
+    {
+      "term": "RREF",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "行最简形",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "行化简",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "行列式",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "逆矩阵",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "矩阵求逆",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "叉积",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "向量积",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "叉乘",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "点积",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "数量积",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "内积",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "点乘",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "矩阵",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "向量",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "转置",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "截面圆",
+      "helpIds": [
+        "help.graph3d",
+        "help.geometry"
+      ],
+      "noteKey": "v4help.synonym.n041"
+    },
+    {
+      "term": "截面",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "横截面",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "剖面",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "切片",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "球面",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "球体",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "三维",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "3D",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "三维图形",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "三角形",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "几何",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "动态几何",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "角度",
+      "helpIds": [
+        "help.geometry",
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "夹角",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "面积",
+      "helpIds": [
+        "help.geometry",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "根",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "求根",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "零点",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "解方程",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "求解",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "方程组",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "一元二次方程",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "多项式",
+      "helpIds": [
+        "help.equation",
+        "help.inequality"
+      ]
+    },
+    {
+      "term": "不等式",
+      "helpIds": [
+        "help.inequality"
+      ]
+    },
+    {
+      "term": "绘图",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "画图",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "函数图像",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "图像",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "数值表",
+      "helpIds": [
+        "help.graph-table",
+        "help.graphing"
+      ]
+    },
+    {
+      "term": "函数值表",
+      "helpIds": [
+        "help.graph-table",
+        "help.graphing"
+      ]
+    },
+    {
+      "term": "交点",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "极小值",
+      "helpIds": [
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "动态图像",
+      "helpIds": [
+        "help.dynamic-graph"
+      ]
+    },
+    {
+      "term": "抛物线",
+      "helpIds": [
+        "help.graph-table",
+        "help.conic"
+      ]
+    },
+    {
+      "term": "椭圆",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "双曲线",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "圆锥曲线",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "离心率",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "焦点",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "极坐标",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "参数方程",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "数列",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "递推",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "递推数列",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "等差数列",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "等比数列",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "斐波那契",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "fibonacci",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "蛛网图",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "分数",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "带分数",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "复数",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "虚数",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "积分",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "定积分",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "反常积分",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "弧度",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "科学计算器",
+      "helpIds": [
+        "help.scientific-pro",
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "科学专业版",
+      "helpIds": [
+        "help.scientific-pro"
+      ]
+    },
+    {
+      "term": "标准计算器",
+      "helpIds": [
+        "help.standard"
+      ]
+    },
+    {
+      "term": "四舍五入",
+      "helpIds": [
+        "help.standard",
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "有效数字",
+      "helpIds": [
+        "help.standard",
+        "help.scientific-pro"
+      ]
+    },
+    {
+      "term": "十六进制",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "HEX",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "二进制",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "八进制",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "进制转换",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "补码",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "二进制补码",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "位运算",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "按位运算",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "移位",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "程序员",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "单位换算",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "单位转换",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "温度",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "摄氏度",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "华氏度",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "开尔文",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "热力学温度",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "计量单位",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "国际单位制",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "常数",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "物理常数",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "元素周期表",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "化学元素",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "原子量",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "相对原子质量",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "日期间隔",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "相隔天数",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "日期差",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "工作日",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "年龄",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "倒计时",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "周数",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "第几周",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "随机",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "随机数",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "骰子",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "掷骰子",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "抛硬币",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "模拟",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "概率模拟",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "概率",
+      "helpIds": [
+        "help.probability",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "蒙特卡洛",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "蒙特卡罗",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "monte carlo",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "不确定度",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "测量不确定度",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "标准不确定度",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "GUM",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "误差传递",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "误差传播",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "不确定度传播",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "公差",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n084"
+    },
+    {
+      "term": "容差",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n084"
+    },
+    {
+      "term": "物理量",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "电子表格",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "单元格",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "CSV",
+      "helpIds": [
+        "help.statistics",
+        "help.spreadsheet",
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "备份",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "存储",
+      "helpIds": [
+        "help.history-memory",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "记忆库",
+      "helpIds": [
+        "help.history-memory",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "历史记录",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "快捷键",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "深色模式",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "暗色模式",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "夜间模式",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "主题",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "语言",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "高对比度",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "文字大小",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "字体大小",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "迷你计算器",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "迷你窗口",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "悬浮窗",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "计算记录",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "项目",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "导出",
+      "helpIds": [
+        "help.history-memory",
+        "help.graphing",
+        "help.export-center"
+      ],
+      "noteKey": "v4help.synonym.n096"
+    },
+    {
+      "term": "导出中心",
+      "helpIds": [
+        "help.export-center"
+      ]
+    },
+    {
+      "term": "AI",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "人工智能",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "智能体",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "AI 助手",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "MCP",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "教程",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "新手引导",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "导览",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "精度",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "准确性",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "信任中心",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "认证",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    },
+    {
+      "term": "合规",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    }
+  ]
+}

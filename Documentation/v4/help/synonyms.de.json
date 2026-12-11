@@ -1,0 +1,2816 @@
+{
+  "schemaVersion": "pct.help-synonyms/1",
+  "copyright": "Copyright 2026 Ahmed Emara. Licensed under the Apache License, Version 2.0.",
+  "locale": "de",
+  "note": "German search terms. Each locale gets its own synonyms file; terms are not machine translated. Matching is case-insensitive. Search filters every result by the target page's platforms, so desktop-only pages never appear on web, tablet or phone; an entry with a platforms list is shown only there.",
+  "entries": [
+    {
+      "term": "Zinsen",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Zins",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Zinssatz",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Zinsrechnung",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Zinseszins",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Zinseszinsrechnung",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Kreditrate",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Kredit",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Ratenkredit",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Darlehen",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Annuität",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Annuitätendarlehen",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Hypothek",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Baufinanzierung",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Sparplan",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Effektivzins",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "effektiver Jahreszins",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Nominalzins",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Zinsumrechnung",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "interner Zinsfuß",
+      "helpIds": [
+        "help.financial"
+      ],
+      "noteKey": "v4help.synonym.n005"
+    },
+    {
+      "term": "IZF",
+      "helpIds": [
+        "help.financial"
+      ],
+      "noteKey": "v4help.synonym.n005"
+    },
+    {
+      "term": "IRR",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Rendite",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Abschreibung",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "AfA",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "lineare Abschreibung",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "degressive Abschreibung",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Tilgung",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Tilgungsplan",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Amortisation",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Barwert",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Endwert",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Kapitalwert",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "NPV",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Zahlungsstrom",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Cashflow",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Gewinnschwelle",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Break-even",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Anleihe",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Prozent",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "Prozentrechnung",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "Prozente",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "prozentuale Veränderung",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "Prozentänderung",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "prozentuale Abweichung",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "Wachstumsrate",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "Prozentpunkte",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n009"
+    },
+    {
+      "term": "Prozentpunkt",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n009"
+    },
+    {
+      "term": "Grundwert",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "Prozentwert",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "Prozentsatz",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "Rabatt",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "Preisnachlass",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "Skonto",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "Aufschlag",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "Preisaufschlag",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "Kalkulationsaufschlag",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "Marge",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Gewinnmarge",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Handelsspanne",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Preiskalkulation",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "Mehrwertsteuer",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "MwSt",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "Umsatzsteuer",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "USt",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "Steuer",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "brutto",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "netto",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "Trinkgeld",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "Statistik",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Datenlabor",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Standardabweichung",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "sd",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "empirische Standardabweichung",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "Stichprobenstandardabweichung",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "Streuung",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Varianz",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Mittelwert",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "arithmetisches Mittel",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Durchschnitt",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Median",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Zentralwert",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Modalwert",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Spannweite",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Quartil",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Quartilsabstand",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Boxplot",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Histogramm",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Häufigkeit",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Häufigkeitstabelle",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Stichprobe",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Grundgesamtheit",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Regression",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "lineare Regression",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Methode der kleinsten Quadrate",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Ausgleichsgerade",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Regressionsgerade",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Trendlinie",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Residuum",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Residuen",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Streudiagramm",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Punktwolke",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Korrelation",
+      "helpIds": [
+        "help.statistics",
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n025"
+    },
+    {
+      "term": "Korrelationskoeffizient",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Bestimmtheitsmaß",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Hypothesentest",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Signifikanztest",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Nullhypothese",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Signifikanzniveau",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "t-Test",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Chi-Quadrat-Test",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "p-Wert",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "Konfidenzintervall",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Vertrauensintervall",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Konfidenzniveau",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "Verteilung",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "Wahrscheinlichkeitsverteilung",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "inverse Verteilung",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "Quantilfunktion",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "Quantil",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "Perzentil",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "kritischer Wert",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "Verteilungsfunktion",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "Dichtefunktion",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "kumulierte Wahrscheinlichkeit",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "Normalverteilung",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "Gauß-Verteilung",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "Standardnormalverteilung",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "z-Wert",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "Glockenkurve",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "Gaußsche Glockenkurve",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "t-Verteilung",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "Student-t-Verteilung",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "Chi-Quadrat-Verteilung",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "F-Verteilung",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "Binomialverteilung",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "Bernoulli-Kette",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "Poisson-Verteilung",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "geometrische Verteilung",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "hypergeometrische Verteilung",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "Wahrscheinlichkeit",
+      "helpIds": [
+        "help.distribution",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "Stochastik",
+      "helpIds": [
+        "help.distribution",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "Rang",
+      "helpIds": [
+        "help.matrix-vector",
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n036"
+    },
+    {
+      "term": "RREF",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "Zeilenstufenform",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "reduzierte Zeilenstufenform",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "Gauß-Algorithmus",
+      "helpIds": [
+        "help.matrix-vector",
+        "help.equation"
+      ]
+    },
+    {
+      "term": "Gauß-Jordan",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "Determinante",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "inverse Matrix",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "Kehrmatrix",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "Kreuzprodukt",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "Vektorprodukt",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "Skalarprodukt",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "Matrix",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "Matrizenmultiplikation",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "Einheitsmatrix",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "Transponierte",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "Vektor",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "Schnittkreis",
+      "helpIds": [
+        "help.graph3d",
+        "help.geometry"
+      ],
+      "noteKey": "v4help.synonym.n041"
+    },
+    {
+      "term": "Kugelschnitt",
+      "helpIds": [
+        "help.graph3d",
+        "help.geometry"
+      ],
+      "noteKey": "v4help.synonym.n041"
+    },
+    {
+      "term": "Querschnitt",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "Schnittebene",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "Schnitt",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "Kugel",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "Ebene",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "Gerade im Raum",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "Zylinder",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "Kegel",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "3D",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "dreidimensional",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "Raumgeometrie",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "Lagebeziehung",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "Geometrie",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "dynamische Geometrie",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "Dreieck",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "rechtwinkliges Dreieck",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "Satz des Pythagoras",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "Pythagoras",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "Winkel",
+      "helpIds": [
+        "help.geometry",
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "Flächeninhalt",
+      "helpIds": [
+        "help.geometry",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "Fläche",
+      "helpIds": [
+        "help.geometry",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "Umfang",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "Vieleck",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "Polygon",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "Strecke",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "Kreis",
+      "helpIds": [
+        "help.geometry",
+        "help.conic"
+      ]
+    },
+    {
+      "term": "Konstruktion",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "Spiegelung",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "Drehung",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "zentrische Streckung",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "Nullstellen",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "Nullstelle",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "lösen",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "Gleichung lösen",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "Gleichung",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "Gleichungssystem",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "lineares Gleichungssystem",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "LGS",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "quadratische Gleichung",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "Mitternachtsformel",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "abc-Formel",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "pq-Formel",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "kubische Gleichung",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "Polynom",
+      "helpIds": [
+        "help.equation",
+        "help.inequality"
+      ]
+    },
+    {
+      "term": "Newton-Verfahren",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "Ungleichung",
+      "helpIds": [
+        "help.inequality"
+      ]
+    },
+    {
+      "term": "plotten",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "Plot",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "Graph",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "Funktionsgraph",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "Schaubild",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "Funktion zeichnen",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "Funktionsplotter",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "GTR",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "Wertetabelle",
+      "helpIds": [
+        "help.graph-table",
+        "help.graphing"
+      ]
+    },
+    {
+      "term": "Wertetafel",
+      "helpIds": [
+        "help.graph-table",
+        "help.graphing"
+      ]
+    },
+    {
+      "term": "Schnittpunkt",
+      "helpIds": [
+        "help.graph-table",
+        "help.graphing"
+      ]
+    },
+    {
+      "term": "Tiefpunkt",
+      "helpIds": [
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "Hochpunkt",
+      "helpIds": [
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "Extrempunkt",
+      "helpIds": [
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "Minimum",
+      "helpIds": [
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "Maximum",
+      "helpIds": [
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "Kurvendiskussion",
+      "helpIds": [
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "Scheitelpunkt",
+      "helpIds": [
+        "help.graph-table",
+        "help.conic"
+      ]
+    },
+    {
+      "term": "Parabel",
+      "helpIds": [
+        "help.graph-table",
+        "help.conic"
+      ]
+    },
+    {
+      "term": "Funktionenschar",
+      "helpIds": [
+        "help.dynamic-graph"
+      ]
+    },
+    {
+      "term": "Parameter variieren",
+      "helpIds": [
+        "help.dynamic-graph"
+      ]
+    },
+    {
+      "term": "Schieberegler",
+      "helpIds": [
+        "help.dynamic-graph"
+      ]
+    },
+    {
+      "term": "Ellipse",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "Hyperbel",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "Kegelschnitt",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "Brennpunkt",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "Exzentrizität",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "Polarkoordinaten",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "polar",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "Polarkurve",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "Parameterdarstellung",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "parametrisch",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "Folge",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "Zahlenfolge",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "rekursive Folge",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "Rekursion",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "arithmetische Folge",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "geometrische Folge",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "Fibonacci",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "Fibonacci-Folge",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "Spinnwebdiagramm",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "Bruch",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "Bruchrechnung",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "kürzen",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "komplexe Zahl",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "imaginär",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "imaginäre Einheit",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "Integral",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "integrieren",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "bestimmtes Integral",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "Wurzel",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "Quadratwurzel",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "Potenz",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "Logarithmus",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "Trigonometrie",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "Sinus",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "Bogenmaß",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "Dezimalzahl",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "hex",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "hexadezimal",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "Hexadezimalsystem",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "binär",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "Binärzahl",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "Dualzahl",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "Dualsystem",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "oktal",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "Zahlensystem",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "Zweierkomplement",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "bitweise",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "Bitoperation",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "Bitverschiebung",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "XOR",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "Programmierer",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "Informatik",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "Einheiten umrechnen",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "Einheitenumrechnung",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "umrechnen",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "Umrechnung",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "Zoll",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "Pfund",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "Meile",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "Kilowattstunde",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "Byte",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "KiB",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "Temperatur",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "Kelvin",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "Celsius",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "Fahrenheit",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "Maßeinheiten",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "Einheiten",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "SI-Einheiten",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "Temperaturdifferenz",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.units"
+      ]
+    },
+    {
+      "term": "Rechnen mit Einheiten",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.units"
+      ]
+    },
+    {
+      "term": "Konstante",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "Naturkonstante",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "physikalische Konstante",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "Lichtgeschwindigkeit",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "Avogadro-Konstante",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "Planck-Konstante",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "CODATA",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "Periodensystem",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "PSE",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "chemisches Element",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "Ordnungszahl",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "Atomgewicht",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "Atommasse",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "molare Masse",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "Datum",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "Datumsrechner",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "Datumsdifferenz",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "Tage zwischen zwei Daten",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "Tage zählen",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "Arbeitstage",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "Werktage",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "Feiertage",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "Alter",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "Countdown",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "Kalenderwoche",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "KW",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "Wochennummer",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "Zufall",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "Zufallszahl",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "Zufallsgenerator",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "Würfel",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "würfeln",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "Münzwurf",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "Glücksrad",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "Urne",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "Zufallsexperiment",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "Simulation",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "Seed",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "Monte Carlo",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "Monte-Carlo",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "Unsicherheit",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "Messunsicherheit",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "Standardunsicherheit",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "Fehlerfortpflanzung",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "Gaußsche Fehlerfortpflanzung",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "Fehlerrechnung",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "Messfehler",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "Messwert",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "GUM",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "Toleranz",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n084"
+    },
+    {
+      "term": "physikalische Größe",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "Größen",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "Tabellenkalkulation",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "Tabelle",
+      "helpIds": [
+        "help.spreadsheet",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "Zelle",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "Zellbezug",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "Diagramm",
+      "helpIds": [
+        "help.spreadsheet",
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "CSV",
+      "helpIds": [
+        "help.statistics",
+        "help.spreadsheet",
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "Sicherung",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "Backup",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "Datensicherung",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "Speicher",
+      "helpIds": [
+        "help.history-memory",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "Speicherplätze",
+      "helpIds": [
+        "help.history-memory",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "Verlauf",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "Rechenverlauf",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "Historie",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "Import",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "Notiz",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "anheften",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "Tastenkürzel",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "Tastaturkürzel",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "Tastenkombination",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "Shortcuts",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "Dunkelmodus",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "Dark Mode",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "dunkles Design",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "Design",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "Farbschema",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "Sprache",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "Textgröße",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "Schriftgröße",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "Kontrast",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "hoher Kontrast",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "Barrierefreiheit",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "Datenschutz",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "Einstellungen",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "offline",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "Minirechner",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "Mini-Rechner",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "Mini",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "Minis",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "Rechnertaste",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "immer im Vordergrund",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "Beleg",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "Rechenprotokoll",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "Quittung",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "Protokoll",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "Projekt",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "Reproduzierbarkeit",
+      "helpIds": [
+        "help.projects-receipts",
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "Nachvollziehbarkeit",
+      "helpIds": [
+        "help.projects-receipts",
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "Export",
+      "helpIds": [
+        "help.history-memory",
+        "help.graphing",
+        "help.export-center"
+      ],
+      "noteKey": "v4help.synonym.n096"
+    },
+    {
+      "term": "exportieren",
+      "helpIds": [
+        "help.history-memory",
+        "help.graphing",
+        "help.export-center"
+      ],
+      "noteKey": "v4help.synonym.n096"
+    },
+    {
+      "term": "Exportcenter",
+      "helpIds": [
+        "help.export-center"
+      ]
+    },
+    {
+      "term": "SVG",
+      "helpIds": [
+        "help.graphing",
+        "help.export-center"
+      ]
+    },
+    {
+      "term": "PNG",
+      "helpIds": [
+        "help.graphing",
+        "help.export-center"
+      ]
+    },
+    {
+      "term": "JSON",
+      "helpIds": [
+        "help.history-memory",
+        "help.export-center"
+      ]
+    },
+    {
+      "term": "KI",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "AI",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "MCP",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "KI-Assistent",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "künstliche Intelligenz",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "Agentensteuerung",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "Agent Control",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "Agent",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "Chatbot",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "Sprachmodell",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "LLM",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "CLI",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "Tour",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "geführte Tour",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "Tutorial",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "Einführung",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "Anleitung",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "Erste Schritte",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "Demo",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "Genauigkeit",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "Rechengenauigkeit",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "Präzision",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "Rundungsfehler",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "Zuverlässigkeit",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "zertifiziert",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    },
+    {
+      "term": "Zertifizierung",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    },
+    {
+      "term": "Zertifikat",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    },
+    {
+      "term": "Freigabe",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "Konformität",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "Normen",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "Trust Center",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "Taschenrechner",
+      "helpIds": [
+        "help.standard"
+      ]
+    },
+    {
+      "term": "Standardrechner",
+      "helpIds": [
+        "help.standard"
+      ]
+    },
+    {
+      "term": "einfacher Rechner",
+      "helpIds": [
+        "help.standard"
+      ]
+    },
+    {
+      "term": "Grundrechenarten",
+      "helpIds": [
+        "help.standard"
+      ]
+    },
+    {
+      "term": "Prozenttaste",
+      "helpIds": [
+        "help.standard"
+      ]
+    },
+    {
+      "term": "wissenschaftlicher Taschenrechner",
+      "helpIds": [
+        "help.scientific-pro"
+      ]
+    },
+    {
+      "term": "Wissenschaftlich Pro",
+      "helpIds": [
+        "help.scientific-pro"
+      ]
+    },
+    {
+      "term": "AGY-100",
+      "helpIds": [
+        "help.scientific-pro"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1884 @@
+{
+  "schemaVersion": "pct.help-synonyms/1",
+  "copyright": "Copyright 2026 Ahmed Emara. Licensed under the Apache License, Version 2.0.",
+  "locale": "ja",
+  "note": "Japanese search terms. Each locale gets its own synonyms file; terms are not machine translated. Matching is case-insensitive. Search filters every result by the target page's platforms, so desktop-only pages never appear on web, tablet or phone; an entry with a platforms list is shown only there.",
+  "entries": [
+    {
+      "term": "利息",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "金利",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "利子",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "利率",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "複利",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "複利計算",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "単利",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "ローン返済",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "返済額",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "ローン",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "元利均等",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "住宅ローン",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "償還表",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "実効金利",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "実質年利",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "年利",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "内部収益率",
+      "helpIds": [
+        "help.financial"
+      ],
+      "noteKey": "v4help.synonym.n005"
+    },
+    {
+      "term": "IRR",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "減価償却",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "キャッシュフロー",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "損益分岐点",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "債券",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "現在価値",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "将来価値",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "金融計算",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "パーセント",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "％",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "%",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "百分率",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "パーセンテージ",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "増減率",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "変化率",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "増加率",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "減少率",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "伸び率",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "パーセントポイント",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n009"
+    },
+    {
+      "term": "ポイント差",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n009"
+    },
+    {
+      "term": "割引",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "値引き",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "割引率",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "値入率",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "マークアップ",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "利益率",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "粗利率",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "マージン",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "粗利",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "消費税",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "VAT",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "付加価値税",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "売上税",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "税込",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "税抜",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "税率",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "チップ",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "割り勘",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "割合",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "標準偏差",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "母標準偏差",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "標本標準偏差",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "不偏標準偏差",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "sd",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "分散",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "不偏分散",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "平均",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "平均値",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "相加平均",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "中央値",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "メジアン",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "四分位数",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "四分位範囲",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "箱ひげ図",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "回帰",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "回帰分析",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "回帰直線",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "近似直線",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "最小二乗法",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "残差",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "相関",
+      "helpIds": [
+        "help.statistics",
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n025"
+    },
+    {
+      "term": "相関係数",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "仮説検定",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "検定",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "t検定",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "カイ二乗検定",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "p値",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "有意確率",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "信頼区間",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "区間推定",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "度数",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "ヒストグラム",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "散布図",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "統計",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "データ分析",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "逆累積",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "逆累積分布",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "逆分布",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "分位点",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "パーセント点",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "分位数",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "臨界値",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "棄却域",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "正規分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "標準正規分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "ベルカーブ",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "ガウス分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "t分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "スチューデントのt分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "二項分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "ポアソン分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "カイ二乗分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "F分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "分布",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "累積確率",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "確率密度",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "ランク",
+      "helpIds": [
+        "help.matrix-vector",
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n036"
+    },
+    {
+      "term": "階数",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "RREF",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "行基本変形",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "掃き出し法",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "順位",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "行列式",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "逆行列",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "外積",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "ベクトル積",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "内積",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "スカラー積",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "行列",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "ベクトル",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "転置",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "断面の円",
+      "helpIds": [
+        "help.graph3d",
+        "help.geometry"
+      ],
+      "noteKey": "v4help.synonym.n041"
+    },
+    {
+      "term": "切り口の円",
+      "helpIds": [
+        "help.graph3d",
+        "help.geometry"
+      ],
+      "noteKey": "v4help.synonym.n041"
+    },
+    {
+      "term": "断面",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "切断面",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "切り口",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "切断",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "スライス",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "球",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "球面",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "3Dグラフ",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "立体",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "空間図形",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "三角形",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "作図",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "幾何",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "図形",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "角度",
+      "helpIds": [
+        "help.geometry",
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "角",
+      "helpIds": [
+        "help.geometry",
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "面積",
+      "helpIds": [
+        "help.geometry",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "根",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "方程式の解",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "零点",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "ゼロ点",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "x切片",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "方程式",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "解く",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "方程式を解く",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "連立方程式",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "二次方程式",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "三次方程式",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "プロット",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "描画",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "グラフ",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "関数のグラフ",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "数表",
+      "helpIds": [
+        "help.graph-table",
+        "help.graphing"
+      ]
+    },
+    {
+      "term": "値の表",
+      "helpIds": [
+        "help.graph-table",
+        "help.graphing"
+      ]
+    },
+    {
+      "term": "関数表",
+      "helpIds": [
+        "help.graph-table",
+        "help.graphing"
+      ]
+    },
+    {
+      "term": "放物線",
+      "helpIds": [
+        "help.graph-table",
+        "help.conic"
+      ]
+    },
+    {
+      "term": "二次関数",
+      "helpIds": [
+        "help.graph-table",
+        "help.conic"
+      ]
+    },
+    {
+      "term": "楕円",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "双曲線",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "二次曲線",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "円錐曲線",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "極座標",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "媒介変数",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "パラメトリック",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "数列",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "漸化式",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "フィボナッチ",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "fibonacci",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "不等式",
+      "helpIds": [
+        "help.inequality"
+      ]
+    },
+    {
+      "term": "ダイナミックグラフ",
+      "helpIds": [
+        "help.dynamic-graph"
+      ]
+    },
+    {
+      "term": "分数",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "約分",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "複素数",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "虚数",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "虚数単位",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "積分",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "定積分",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "広義積分",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "平方根",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "ルート",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "関数電卓",
+      "helpIds": [
+        "help.scientific-pro",
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "AGY-100",
+      "helpIds": [
+        "help.scientific-pro"
+      ]
+    },
+    {
+      "term": "16進数",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "十六進数",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "hex",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "2進数",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "二進数",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "8進数",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "2の補数",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "二の補数",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "ビット演算",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "論理演算",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "ビットシフト",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "xor",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "プログラマー",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "単位変換",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "単位換算",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "換算",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "インチ",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "温度",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "摂氏",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "華氏",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "ケルビン",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "絶対温度",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "単位",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "SI単位",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "定数",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "物理定数",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "光速",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "周期表",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "元素",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "原子量",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "CODATA",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "日数計算",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "日付の差",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "何日後",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "日付計算",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "営業日",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "祝日",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "年齢",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "満年齢",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "カウントダウン",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "週番号",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "ISO週",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "乱数",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "ランダム",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "サイコロ",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "コイン",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "シミュレーション",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "確率シミュレーション",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "モンテカルロ",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "モンテカルロ法",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "不確かさ",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "標準不確かさ",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "測定の不確かさ",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "GUM",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "物理量",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "誤差の伝播",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "誤差伝播",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "不確かさの伝播",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "許容差",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n084"
+    },
+    {
+      "term": "公差",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n084"
+    },
+    {
+      "term": "許容誤差",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n084"
+    },
+    {
+      "term": "表計算",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "スプレッドシート",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "CSV",
+      "helpIds": [
+        "help.statistics",
+        "help.spreadsheet",
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "バックアップ",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "復元",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "メモリ",
+      "helpIds": [
+        "help.history-memory",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "メモリー",
+      "helpIds": [
+        "help.history-memory",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "履歴",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "計算履歴",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "標準電卓",
+      "helpIds": [
+        "help.standard"
+      ]
+    },
+    {
+      "term": "電卓",
+      "helpIds": [
+        "help.standard"
+      ]
+    },
+    {
+      "term": "ショートカット",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "キーボードショートカット",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "ダークモード",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "テーマ",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "ハイコントラスト",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "文字サイズ",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "言語",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "日本語",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "ミニ電卓",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "ミニ",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "レシート",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "計算記録",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "プロジェクト",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "エクスポート",
+      "helpIds": [
+        "help.history-memory",
+        "help.graphing",
+        "help.export-center"
+      ],
+      "noteKey": "v4help.synonym.n096"
+    },
+    {
+      "term": "書き出し",
+      "helpIds": [
+        "help.history-memory",
+        "help.graphing",
+        "help.export-center"
+      ],
+      "noteKey": "v4help.synonym.n096"
+    },
+    {
+      "term": "出力",
+      "helpIds": [
+        "help.history-memory",
+        "help.graphing",
+        "help.export-center"
+      ],
+      "noteKey": "v4help.synonym.n096"
+    },
+    {
+      "term": "エクスポートセンター",
+      "helpIds": [
+        "help.export-center"
+      ]
+    },
+    {
+      "term": "AI",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "AIアシスタント",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "エージェント",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "エージェント制御",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "MCP",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "ツアー",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "ガイド",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "チュートリアル",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "精度",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "正確さ",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "信頼性",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "トラストセンター",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "認証",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    },
+    {
+      "term": "認定",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    },
+    {
+      "term": "承認",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    }
+  ]
+}

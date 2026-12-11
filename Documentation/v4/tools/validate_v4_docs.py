@@ -28,6 +28,7 @@ import codecs
 import csv
 import json
 import re
+from collections import Counter
 import sys
 from pathlib import Path
 
@@ -257,6 +258,13 @@ for k in set(en) & set(csv_keys):
         fail("LOCALE_KEYS.csv: English text differs for %s" % k)
     if sorted(x for x in csv_keys[k]["placeholders"].split() if x) != sorted(set(PH.findall(en[k]))):
         fail("LOCALE_KEYS.csv: placeholder list differs for %s" % k)
+# Numbers and fixed tokens that every translation keeps exactly as in English.
+# Every English number must appear; a translation may add a small whole number (0 to 10)
+# where its language writes it as a digit. Comma-decimal locales may write 0,1 for 0.1,
+# matching web/src/locale-number.js. HOME is a translated key label (sci.home), so it is not kept.
+COMMA_DECIMAL = {"de", "fr", "es", "it", "pt-BR", "ru", "tr"}
+NUM = re.compile(r"\d+(?:\.\d+)?")
+KEEP = re.compile(r"\b(?:STD-\d{2}|D-\d{3}|A4-\d{3}|SA3-\d{2}|V4-\d{2}|IEEE 754-2019|JCGM \d+|ISO \d+(?:-\d+)?|IEC \d+(?:-\d+)?|NIST SP \d+|WCAG 2\.2|CODATA|IUPAC|CIAAW|OWASP|DLMF|PCT|Ctrl\+K|EXE|SHIFT|FORMAT|G-Solv|RREF)\b")
 pending = []
 for loc in LOCALES[1:]:
     todo = sum(1 for r_ in rows if r_.get(loc) != "done")
@@ -282,10 +290,45 @@ for loc in LOCALES[1:]:
             fail("%s: placeholders differ in %s" % (loc, k))
         if not tr[k].strip():
             fail("%s: empty text for %s" % (loc, k))
+        tr_text = re.sub(r"(\d),(\d)", r"\1.\2", tr[k]) if loc in COMMA_DECIMAL else tr[k]
+        missing = Counter(NUM.findall(en[k])) - Counter(NUM.findall(tr_text))
+        extra = Counter(NUM.findall(tr_text)) - Counter(NUM.findall(en[k]))
+        if missing or any(not (x.isdigit() and int(x) <= 10) for x in extra):
+            fail("%s: numbers differ from English in %s (missing %s, added %s)" % (loc, k, sorted(missing), sorted(extra)))
+        for tok in KEEP.findall(en[k]):
+            if tok not in tr[k]:
+                fail("%s: %s must keep %r unchanged" % (loc, k, tok))
+        if loc != "ar" and re.search("[\u0600-\u06ff]", tr[k]):
+            fail("%s: Arabic script in %s" % (loc, k))
+        if re.search("[\u0660-\u0669\u06f0-\u06f9]", tr[k]):
+            fail("%s: %s uses Arabic-Indic digits; store ASCII digits, the app formats them" % (loc, k))
+    syn_path = ROOT / ("help/synonyms.%s.json" % loc)
+    if syn_path.exists():
+        sl = json.loads(syn_path.read_text(encoding="utf-8"))
+        if sl.get("locale") != loc or sl.get("schemaVersion") != syn["schemaVersion"]:
+            fail("%s: synonyms file has the wrong locale or schema version" % loc)
+        seen = set()
+        for e in sl.get("entries", []):
+            t = e.get("term", "").strip().lower()
+            if not t or t in seen:
+                fail("%s: synonym term empty or repeated: %r" % (loc, t))
+            seen.add(t)
+            for h in e.get("helpIds", []):
+                if h not in help_set:
+                    fail("%s: synonym %r: unknown page %s" % (loc, t, h))
+            if not e.get("helpIds"):
+                fail("%s: synonym %r has no page" % (loc, t))
+            if "noteKey" in e:
+                need_key(e["noteKey"], "%s synonym %s" % (loc, t))
+            plats = sorted({pl for h in e.get("helpIds", []) if h in pages_by_id for pl in pages_by_id[h]["platforms"]})
+            if plats != PLATFORMS_ALL and sorted(e.get("platforms", PLATFORMS_ALL)) != plats:
+                fail("%s: synonym %r must say platforms %s" % (loc, t, plats))
 
 # ---- honest wording and brand names in every file ----
 CLAIM = re.compile(r"\b(certif\w*|complian\w*|compl(y|ies)|conform\w*|endorse\w*|accredit\w*|guarantee\w*|verified|validated|approve[ds]?|proven|meets)\b", re.I)
-NEG = re.compile(r"\b(not|no|none|never|cannot|can't|isn't|aren't|doesn't|does not|without|nor)\b", re.I)
+NEG = re.compile(r"\b(not|no|none|never|cannot|can't|isn't|aren't|doesn't|does not|without|nor"
+                 r"|não|nem|nunca|sem|non|ne|pas|jamais|sans|ni|nicht|keine?[mnrs]?|nie|niemals|ohne|weder"
+                 r"|değil|yok|hiçbir|asla)\b", re.I)
 # Brand names are stored rot13-encoded so this file does not contain them itself.
 BRANDS = [codecs.decode(b, "rot13") for b in (
     "pnfvb", "pynffjvm", "sk-pt100", "sk-pt50", "gv-84", "gv-83", "gv-afcver", "grknf vafgehzragf", "uc cevzr",

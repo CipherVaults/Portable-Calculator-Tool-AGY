@@ -1,0 +1,2623 @@
+{
+  "schemaVersion": "pct.help-synonyms/1",
+  "copyright": "Copyright 2026 Ahmed Emara. Licensed under the Apache License, Version 2.0.",
+  "locale": "ru",
+  "note": "Russian search terms, chosen for how Russian speakers search rather than translated word for word. Words with the letter ё are also listed spelled with е, because many people type е. Each locale gets its own synonyms file; terms are not machine translated. Matching is case-insensitive. Search filters every result by the target page's platforms, so desktop-only pages never appear on web, tablet or phone; an entry with a platforms list is shown only there.",
+  "entries": [
+    {
+      "term": "проценты по кредиту",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "процентная ставка",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "начисление процентов",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "простые проценты",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "сложные проценты",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "сложный процент",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "капитализация процентов",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "платёж по кредиту",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "платеж по кредиту",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "аннуитетный платёж",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "аннуитетный платеж",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "аннуитет",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "кредит",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "ежемесячный платёж",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "ежемесячный платеж",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "график платежей",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "pmt",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "плт",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "ипотека",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "ипотечный кредит",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "эффективная ставка",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "эффективная процентная ставка",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "номинальная ставка",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "внутренняя норма доходности",
+      "helpIds": [
+        "help.financial"
+      ],
+      "noteKey": "v4help.synonym.n005"
+    },
+    {
+      "term": "внд",
+      "helpIds": [
+        "help.financial"
+      ],
+      "noteKey": "v4help.synonym.n005"
+    },
+    {
+      "term": "irr",
+      "helpIds": [
+        "help.financial"
+      ],
+      "noteKey": "v4help.synonym.n005"
+    },
+    {
+      "term": "внутренняя норма рентабельности",
+      "helpIds": [
+        "help.financial"
+      ],
+      "noteKey": "v4help.synonym.n005"
+    },
+    {
+      "term": "npv",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "чистая приведённая стоимость",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "чистая приведенная стоимость",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "чдд",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "денежный поток",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "денежные потоки",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "временная стоимость денег",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "облигации",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "точка безубыточности",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "себестоимость",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "амортизация",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "амортизационные отчисления",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "финансовый калькулятор",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "процент",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "проценты",
+      "helpIds": [
+        "help.percentage",
+        "help.standard",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "процент от числа",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "сколько процентов",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "калькулятор процентов",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "процентное изменение",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "изменение в процентах",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "на сколько процентов",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "прирост в процентах",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "процентные пункты",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n009"
+    },
+    {
+      "term": "процентный пункт",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n009"
+    },
+    {
+      "term": "п.п.",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n009"
+    },
+    {
+      "term": "скидка",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "цена со скидкой",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "наценка",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "торговая наценка",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "маржа",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "маржинальность",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "рентабельность продаж",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "ндс",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "налог на добавленную стоимость",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "налог с продаж",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "налог",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "чаевые",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "разделить счёт",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "разделить счет",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "стандартное отклонение",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "среднеквадратическое отклонение",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "среднеквадратичное отклонение",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "ско",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "sd",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "сигма",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "дисперсия",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "выборочная дисперсия",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "среднее",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "среднее арифметическое",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "среднее значение",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "выборочное среднее",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "медиана",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "квартиль",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "квартили",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "межквартильный размах",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "регрессия",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "линейная регрессия",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "регрессионный анализ",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "линия тренда",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "линия регрессии",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "метод наименьших квадратов",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "мнк",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "аппроксимация",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "остатки",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "остатки регрессии",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "корреляция",
+      "helpIds": [
+        "help.statistics",
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n025"
+    },
+    {
+      "term": "коэффициент корреляции",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "коррелированные величины",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "проверка гипотез",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "статистический критерий",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "t-тест",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "t-критерий",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "критерий стьюдента",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "z-тест",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "хи-квадрат",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "дисперсионный анализ",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "anova",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "p-значение",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "p-value",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "уровень значимости",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "доверительный интервал",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "статистика",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "описательная статистика",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "выборка",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "лаборатория данных",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "обратное распределение",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "обратная функция распределения",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "обратное нормальное распределение",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "квантиль",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "процентиль",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "перцентиль",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "критическое значение",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "критическая точка",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "табличное значение",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "нормальное распределение",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "распределение гаусса",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "гауссово распределение",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "колоколообразная кривая",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "кривая гаусса",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "колокол гаусса",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "распределение стьюдента",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "t-распределение",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "биномиальное распределение",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "схема бернулли",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "формула бернулли",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "распределение пуассона",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "геометрическое распределение",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "гипергеометрическое распределение",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "распределение фишера",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "f-распределение",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "функция распределения",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "плотность распределения",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "плотность вероятности",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "распределение вероятностей",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "ранг",
+      "helpIds": [
+        "help.matrix-vector",
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n036"
+    },
+    {
+      "term": "ранг матрицы",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "rref",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "ступенчатый вид",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "метод гаусса",
+      "helpIds": [
+        "help.matrix-vector",
+        "help.equation"
+      ]
+    },
+    {
+      "term": "ранжирование",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "определитель",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "детерминант",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "обратная матрица",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "матрица",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "транспонирование",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "векторное произведение",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "вектор",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "скалярное произведение",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "сечение сферы",
+      "helpIds": [
+        "help.graph3d",
+        "help.geometry"
+      ],
+      "noteKey": "v4help.synonym.n041"
+    },
+    {
+      "term": "круговое сечение",
+      "helpIds": [
+        "help.graph3d",
+        "help.geometry"
+      ],
+      "noteKey": "v4help.synonym.n041"
+    },
+    {
+      "term": "сечение шара",
+      "helpIds": [
+        "help.graph3d",
+        "help.geometry"
+      ],
+      "noteKey": "v4help.synonym.n041"
+    },
+    {
+      "term": "сечение",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "поперечное сечение",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "сечение плоскостью",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "срез",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "разрез",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "сфера",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "шар",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "3d-график",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "3d",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "трёхмерный график",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "трехмерный график",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "поверхность",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "цилиндр",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "конус",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "треугольник",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "геометрия",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "геометрические построения",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "многоугольник",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "гомотетия",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "динамическая геометрия",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "угол",
+      "helpIds": [
+        "help.geometry",
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "радианы",
+      "helpIds": [
+        "help.calculate",
+        "help.units"
+      ]
+    },
+    {
+      "term": "площадь",
+      "helpIds": [
+        "help.geometry",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "корни",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "корни уравнения",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "корень уравнения",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "нули функции",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "нули",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "решить уравнение",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "уравнение",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "решение уравнений",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "система уравнений",
+      "helpIds": [
+        "help.equation",
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "квадратное уравнение",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "кубическое уравнение",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "дискриминант",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "многочлен",
+      "helpIds": [
+        "help.equation",
+        "help.inequality"
+      ]
+    },
+    {
+      "term": "полином",
+      "helpIds": [
+        "help.equation",
+        "help.inequality"
+      ]
+    },
+    {
+      "term": "неравенство",
+      "helpIds": [
+        "help.inequality"
+      ]
+    },
+    {
+      "term": "неравенства",
+      "helpIds": [
+        "help.inequality"
+      ]
+    },
+    {
+      "term": "решение неравенств",
+      "helpIds": [
+        "help.inequality"
+      ]
+    },
+    {
+      "term": "построить график",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "построение графиков",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "график",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "графики",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "график функции",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "таблица значений",
+      "helpIds": [
+        "help.graph-table",
+        "help.graphing"
+      ]
+    },
+    {
+      "term": "табулирование функции",
+      "helpIds": [
+        "help.graph-table",
+        "help.graphing"
+      ]
+    },
+    {
+      "term": "парабола",
+      "helpIds": [
+        "help.graph-table",
+        "help.conic"
+      ]
+    },
+    {
+      "term": "эллипс",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "гипербола",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "окружность",
+      "helpIds": [
+        "help.conic",
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "конические сечения",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "кривые второго порядка",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "коники",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "эксцентриситет",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "полярные координаты",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "полярный график",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "параметрический график",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "параметрическая кривая",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "динамический график",
+      "helpIds": [
+        "help.dynamic-graph"
+      ]
+    },
+    {
+      "term": "изменение коэффициентов",
+      "helpIds": [
+        "help.dynamic-graph"
+      ]
+    },
+    {
+      "term": "последовательность",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "прогрессия",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "арифметическая прогрессия",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "геометрическая прогрессия",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "рекуррентная формула",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "рекуррентное соотношение",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "рекурсия",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "диаграмма ламерея",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "паутинная диаграмма",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "фибоначчи",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "числа фибоначчи",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "дробь",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "дроби",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "обыкновенная дробь",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "смешанная дробь",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "комплексное число",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "комплексные числа",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "мнимая единица",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "мнимая часть",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "интеграл",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "интегрирование",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "определённый интеграл",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "определенный интеграл",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "квадратный корень",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "логарифм",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "тригонометрия",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "степень",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "инженерный калькулятор",
+      "helpIds": [
+        "help.scientific-pro"
+      ]
+    },
+    {
+      "term": "научный калькулятор",
+      "helpIds": [
+        "help.scientific-pro"
+      ]
+    },
+    {
+      "term": "инженерный pro",
+      "helpIds": [
+        "help.scientific-pro"
+      ]
+    },
+    {
+      "term": "калькулятор",
+      "helpIds": [
+        "help.standard",
+        "help.scientific-pro"
+      ]
+    },
+    {
+      "term": "обычный калькулятор",
+      "helpIds": [
+        "help.standard"
+      ]
+    },
+    {
+      "term": "простой калькулятор",
+      "helpIds": [
+        "help.standard"
+      ]
+    },
+    {
+      "term": "hex",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "шестнадцатеричная система",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "шестнадцатеричное число",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "двоичная система",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "двоичный код",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "двоичное число",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "системы счисления",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "перевод систем счисления",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "восьмеричная система",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "дополнительный код",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "побитовые операции",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "битовые операции",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "xor",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "логические операции",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "битовый сдвиг",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "калькулятор программиста",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "перевод единиц",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "конвертер единиц",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "перевести единицы",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "преобразование единиц",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "конвертер величин",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "дюйм",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "фунт",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "температура",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "градусы цельсия",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "фаренгейт",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "кельвин",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "кельвины",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "физические константы",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "константа",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "константы",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "физическая постоянная",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "фундаментальные константы",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "скорость света",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "постоянная планка",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "codata",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "таблица менделеева",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "периодическая таблица",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "периодическая система",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "химические элементы",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "атомная масса",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "атомный вес",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "молярная масса",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "дней между датами",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "разница дат",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "разница между датами",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "сколько дней",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "количество дней",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "дата",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "календарь",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "рабочие дни",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "праздники",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "возраст",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "сколько лет",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "обратный отсчёт",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "обратный отсчет",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "таймер",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "номер недели",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "неделя года",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "случайное число",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "случайные числа",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "генератор случайных чисел",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "рандом",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "игральные кости",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "кубик",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "монетка",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "подбрасывание монеты",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "моделирование",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "симуляция",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "вероятность",
+      "helpIds": [
+        "help.probability",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "теория вероятностей",
+      "helpIds": [
+        "help.probability",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "монте-карло",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "метод монте-карло",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "монте карло",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "неопределённость",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "неопределенность",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "погрешность",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "неопределённость измерений",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "неопределенность измерений",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "стандартная неопределённость",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "стандартная неопределенность",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "gum",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "коэффициент чувствительности",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "интервал охвата",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "распространение погрешностей",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "погрешность косвенных измерений",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "распространение неопределённости",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "распространение неопределенности",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "бюджет неопределённости",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "бюджет неопределенности",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "допуск",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n084"
+    },
+    {
+      "term": "единицы измерения",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "единицы си",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "система си",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "физические величины",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.units"
+      ]
+    },
+    {
+      "term": "размерность",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "электронная таблица",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "ячейки",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "таблица",
+      "helpIds": [
+        "help.spreadsheet",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "csv",
+      "helpIds": [
+        "help.statistics",
+        "help.spreadsheet",
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "импорт данных",
+      "helpIds": [
+        "help.statistics",
+        "help.spreadsheet",
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "резервная копия",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "бэкап",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "резервное копирование",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "память",
+      "helpIds": [
+        "help.history-memory",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "ячейки памяти",
+      "helpIds": [
+        "help.history-memory",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "история",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "журнал вычислений",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "история вычислений",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "горячие клавиши",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "сочетания клавиш",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "тёмная тема",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "темная тема",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "ночной режим",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "тема оформления",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "размер шрифта",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "контрастность",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "настройки",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "специальные возможности",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "язык интерфейса",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "язык",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "сменить язык",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "мини-калькулятор",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "мини калькулятор",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "мини-окно",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "поверх всех окон",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "протокол расчёта",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "протокол расчета",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "запись расчёта",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "запись расчета",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "квитанция",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "проект",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "проекты",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "воспроизводимость",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "экспорт",
+      "helpIds": [
+        "help.history-memory",
+        "help.graphing",
+        "help.export-center"
+      ],
+      "noteKey": "v4help.synonym.n096"
+    },
+    {
+      "term": "экспортировать",
+      "helpIds": [
+        "help.history-memory",
+        "help.graphing",
+        "help.export-center"
+      ],
+      "noteKey": "v4help.synonym.n096"
+    },
+    {
+      "term": "выгрузка",
+      "helpIds": [
+        "help.history-memory",
+        "help.graphing",
+        "help.export-center"
+      ],
+      "noteKey": "v4help.synonym.n096"
+    },
+    {
+      "term": "центр экспорта",
+      "helpIds": [
+        "help.export-center"
+      ]
+    },
+    {
+      "term": "сохранить график",
+      "helpIds": [
+        "help.graphing",
+        "help.export-center"
+      ]
+    },
+    {
+      "term": "ии",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "ai",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "искусственный интеллект",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "ии-агент",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "ии-ассистент",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "нейросеть",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "агент",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "mcp",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "обучающий тур",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "обучающие туры",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "тур",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "обучение",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "знакомство с приложением",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "точность",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "надёжность",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "надежность",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "центр доверия",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "стандарты",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "проверка результатов",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "справочные стандарты",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "сертификация",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    },
+    {
+      "term": "сертифицирован",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    },
+    {
+      "term": "сертификат",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    }
+  ]
+}

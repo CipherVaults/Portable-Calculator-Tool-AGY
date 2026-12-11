@@ -1,0 +1,2168 @@
+{
+  "schemaVersion": "pct.help-synonyms/1",
+  "copyright": "Copyright 2026 Ahmed Emara. Licensed under the Apache License, Version 2.0.",
+  "locale": "tr",
+  "note": "Turkish search terms. Each locale gets its own synonyms file; terms are not machine translated. Matching is case-insensitive. Search filters every result by the target page's platforms, so desktop-only pages never appear on web, tablet or phone; an entry with a platforms list is shown only there. Terms are stored in lowercase. Turkish has dotted i/İ and dotless ı/I, so an uppercase I typed by a user may stand for either; matching should try both.",
+  "entries": [
+    {
+      "term": "faiz",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "faiz hesaplama",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "bileşik faiz",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "basit faiz",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "kredi taksiti",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "kredi ödemesi",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "taksit hesaplama",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "konut kredisi",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "ipotek",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "mortgage",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "efektif faiz",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "efektif faiz oranı",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "yıllık efektif faiz",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "iç verim oranı",
+      "helpIds": [
+        "help.financial"
+      ],
+      "noteKey": "v4help.synonym.n005"
+    },
+    {
+      "term": "iç karlılık oranı",
+      "helpIds": [
+        "help.financial"
+      ],
+      "noteKey": "v4help.synonym.n005"
+    },
+    {
+      "term": "irr",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "net bugünkü değer",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "nbd",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "npv",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "nakit akışı",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "amortisman",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "değer kaybı",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "kredi itfası",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "itfa planı",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "tahvil",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "başabaş noktası",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "yüzde",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "yüzdelik",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "yüzde hesaplama",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "yüzde değişim",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "yüzde artış",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "yüzde azalış",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "artış oranı",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "yüzde puan",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n009"
+    },
+    {
+      "term": "yüzde puanı",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n009"
+    },
+    {
+      "term": "puan farkı",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n009"
+    },
+    {
+      "term": "indirim",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "iskonto",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "kâr ekleme oranı",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "kâr oranı",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "kar oranı",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "markup",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "marj",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "kâr marjı",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "kar marjı",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "brüt marj",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "kdv",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "katma değer vergisi",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "kdv dahil",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "kdv hariç",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "kdv hesaplama",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "vergi",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "satış vergisi",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "bahşiş",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "hesap bölme",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "standart sapma",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "sd",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "ss",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "stdev",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "örneklem standart sapması",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "anakütle standart sapması",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "popülasyon standart sapması",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "varyans",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "değişke",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "ortalama",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "aritmetik ortalama",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "ortalama değer",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "medyan",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "ortanca",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "çeyrek",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "çeyreklik",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "kartil",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "çeyrekler açıklığı",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "regresyon",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "doğrusal regresyon",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "en küçük kareler",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "en iyi uyum doğrusu",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "regresyon doğrusu",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "trend çizgisi",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "eğilim çizgisi",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "artık",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "artıklar",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "korelasyon",
+      "helpIds": [
+        "help.statistics",
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n025"
+    },
+    {
+      "term": "bağıntı katsayısı",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "korelasyon katsayısı",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "hipotez testi",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "t testi",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "anlamlılık testi",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "ki-kare testi",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "p değeri",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "p-değeri",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "p-value",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "güven aralığı",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "güven düzeyi",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "serpilme diyagramı",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "frekans",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "frekans tablosu",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "istatistik",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "veri analizi",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "ters dağılım",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "ters normal",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "kantil",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "yüzdebirlik",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "kritik değer",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "z değeri",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "normal dağılım",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "gauss dağılımı",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "çan eğrisi",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "t dağılımı",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "student t",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "binom",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "binom dağılımı",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "poisson",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "ki-kare",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "ki kare",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "olasılık dağılımı",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "birikimli olasılık",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "kümülatif olasılık",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "rank",
+      "helpIds": [
+        "help.matrix-vector",
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n036"
+    },
+    {
+      "term": "rref",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "satır indirgeme",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "eşelon form",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "gauss eliminasyonu",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "determinant",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "det",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "ters matris",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "matrisin tersi",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "vektörel çarpım",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "çapraz çarpım",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "skaler çarpım",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "iç çarpım",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "nokta çarpım",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "matris",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "vektör",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "transpoz",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "devrik matris",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "çember kesiti",
+      "helpIds": [
+        "help.graph3d",
+        "help.geometry"
+      ],
+      "noteKey": "v4help.synonym.n041"
+    },
+    {
+      "term": "kesit çemberi",
+      "helpIds": [
+        "help.graph3d",
+        "help.geometry"
+      ],
+      "noteKey": "v4help.synonym.n041"
+    },
+    {
+      "term": "kesit",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "kesit alma",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "dilimleme",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "kesme düzlemi",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "küre",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "silindir",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "koni",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "düzlem",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "yüzey",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "3b grafik",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "3d",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "üç boyutlu",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "üçgen",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "dik üçgen",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "pisagor",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "çember",
+      "helpIds": [
+        "help.geometry",
+        "help.conic"
+      ]
+    },
+    {
+      "term": "çokgen",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "geometri",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "açı",
+      "helpIds": [
+        "help.geometry",
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "açı ölçme",
+      "helpIds": [
+        "help.geometry",
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "alan",
+      "helpIds": [
+        "help.geometry",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "alan hesaplama",
+      "helpIds": [
+        "help.geometry",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "kökler",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "kök bulma",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "sıfır yerleri",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "fonksiyonun sıfırları",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "çöz",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "denklem çözme",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "denklem",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "ikinci dereceden denklem",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "doğrusal denklem sistemi",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "polinom",
+      "helpIds": [
+        "help.equation",
+        "help.inequality"
+      ]
+    },
+    {
+      "term": "eşitsizlik",
+      "helpIds": [
+        "help.inequality"
+      ]
+    },
+    {
+      "term": "grafik çiz",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "grafik çizme",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "grafik",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "fonksiyon grafiği",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "değer tablosu",
+      "helpIds": [
+        "help.graph-table",
+        "help.graphing"
+      ]
+    },
+    {
+      "term": "parabol",
+      "helpIds": [
+        "help.graph-table",
+        "help.conic"
+      ]
+    },
+    {
+      "term": "elips",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "hiperbol",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "konik",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "dış merkezlik",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "kutupsal",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "polar",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "parametrik",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "dinamik grafik",
+      "helpIds": [
+        "help.dynamic-graph"
+      ]
+    },
+    {
+      "term": "dizi",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "diziler",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "yineleme",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "aritmetik dizi",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "geometrik dizi",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "fibonacci",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "kesir",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "kesirler",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "karmaşık sayı",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "kompleks sayı",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "sanal sayı",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "sanal kısım",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "integral",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "belirli integral",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "karekök",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "üslü sayı",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "bilimsel hesap makinesi",
+      "helpIds": [
+        "help.scientific-pro"
+      ]
+    },
+    {
+      "term": "standart hesap makinesi",
+      "helpIds": [
+        "help.standard"
+      ]
+    },
+    {
+      "term": "dört işlem",
+      "helpIds": [
+        "help.standard"
+      ]
+    },
+    {
+      "term": "hex",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "onaltılık",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "heksadesimal",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "ikilik",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "ikilik taban",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "ikili sayı",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "binary",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "sekizlik",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "taban dönüştürme",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "ikinin tümleyeni",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "ikiye tümleyen",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "bit işlemleri",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "bitsel işlem",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "xor",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "programcı hesap makinesi",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "birim çevirme",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "birim dönüştürme",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "birim çevir",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "birim dönüştürücü",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "sıcaklık",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "sıcaklık dönüştürme",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "santigrat",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "celsius",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "fahrenhayt",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "fahrenheit",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "kelvin",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "ölçü birimleri",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "si birimleri",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "inç",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "libre",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "mil",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "kilobayt",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "sabit",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "fiziksel sabitler",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "ışık hızı",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "avogadro sayısı",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "periyodik tablo",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "periyodik cetvel",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "element",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "atom ağırlığı",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "atom kütlesi",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "mol kütlesi",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "iki tarih arası",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "gün farkı",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "tarih farkı",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "kaç gün",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "iş günü",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "iş günleri",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "yaş",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "yaş hesaplama",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "geri sayım",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "hafta numarası",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "kaçıncı hafta",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "tarih hesaplama",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "rastgele",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "rasgele",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "rastgele sayı",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "zar",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "zar atma",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "yazı tura",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "simülasyon",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "benzetim",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "olasılık",
+      "helpIds": [
+        "help.probability",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "monte carlo",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "belirsizlik",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "ölçüm belirsizliği",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "standart belirsizlik",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "gum",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "hata yayılımı",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "belirsizlik yayılımı",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "hata analizi",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "tolerans",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n084"
+    },
+    {
+      "term": "fiziksel büyüklük",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "hesap tablosu",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "elektronik tablo",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "hücre",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "csv",
+      "helpIds": [
+        "help.statistics",
+        "help.spreadsheet",
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "yedek",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "yedekleme",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "geri yükleme",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "içe aktarma",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "bellek",
+      "helpIds": [
+        "help.history-memory",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "hafıza",
+      "helpIds": [
+        "help.history-memory",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "geçmiş",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "işlem geçmişi",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "kısayollar",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "klavye kısayolları",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "kısayol tuşları",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "karanlık mod",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "koyu tema",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "gece modu",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "tema",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "dil",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "dil değiştirme",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "türkçe",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "metin boyutu",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "yazı boyutu",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "yüksek kontrast",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "erişilebilirlik",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "ayarlar",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "mini hesap makinesi",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "mini pencere",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "küçük hesap makinesi",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "üstte tut",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "makbuz",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "hesaplama kaydı",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "proje",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "dışa aktar",
+      "helpIds": [
+        "help.history-memory",
+        "help.graphing",
+        "help.export-center"
+      ],
+      "noteKey": "v4help.synonym.n096"
+    },
+    {
+      "term": "dışa aktarma",
+      "helpIds": [
+        "help.history-memory",
+        "help.graphing",
+        "help.export-center"
+      ],
+      "noteKey": "v4help.synonym.n096"
+    },
+    {
+      "term": "dışarı aktar",
+      "helpIds": [
+        "help.history-memory",
+        "help.graphing",
+        "help.export-center"
+      ],
+      "noteKey": "v4help.synonym.n096"
+    },
+    {
+      "term": "export",
+      "helpIds": [
+        "help.history-memory",
+        "help.graphing",
+        "help.export-center"
+      ],
+      "noteKey": "v4help.synonym.n096"
+    },
+    {
+      "term": "png",
+      "helpIds": [
+        "help.graphing",
+        "help.export-center"
+      ]
+    },
+    {
+      "term": "svg",
+      "helpIds": [
+        "help.graphing",
+        "help.export-center"
+      ]
+    },
+    {
+      "term": "yapay zekâ",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "yapay zeka",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "ai",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "yz",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "yapay zekâ asistanı",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "asistan",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "ajan",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "mcp",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "tur",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "rehber",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "rehberli tur",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "öğretici",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "nasıl kullanılır",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "doğruluk",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "hassasiyet",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "güvenilirlik",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "güven merkezi",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "referans standartlar",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "gizlilik",
+      "helpIds": [
+        "help.settings-appearance",
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "sertifikalı",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    },
+    {
+      "term": "sertifika",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    },
+    {
+      "term": "onaylı",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    },
+    {
+      "term": "akredite",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    }
+  ]
+}

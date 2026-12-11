@@ -2,7 +2,7 @@
 
 Copyright 2026 Ahmed Emara. Licensed under the Apache License, Version 2.0.
 
-**Status:** English content checkpoint. Draft content only; no app code changed and nothing here is loaded by the app yet. Translations into the 11 other languages follow in a later commit on this branch.
+**Status:** draft content in 12 languages. No app code changed and nothing here is loaded by the app yet. The 11 translations passed the checkers and an independent review; they still need fluent human review.
 
 ## In plain words
 
@@ -43,7 +43,7 @@ Open Risks / Next Owner: see the list below; next owner is the V4-07 UI implemen
 
 ## Open risks and what is not covered
 
-1. **Translations pending.** All 465 English strings, the three trust documents and the search synonyms still need the 11 other languages (ar, es, fr, de, pt-BR, it, ru, tr, zh-Hans, ja, ko), with matching keys and placeholders. The validator reports them as pending and fails in `--release` mode until they exist.
+1. **Translations need fluent review.** All 465 strings and native search terms exist in ar, es, fr, de, pt-BR, it, ru, tr, zh-Hans, ja and ko, with matching keys, placeholders and numbers (comma decimals in de, fr, es, it, pt-BR, ru and tr). An independent reviewer fixed 4 strings and found no systemic problem. Open points for fluent reviewers: the conic example's "focal distance" wording in ru, tr, ar and ko; stray spaces around the HOME label in zh-Hans and ja and its case ending in ru; the wording around official sign-off in fr, pt-BR and it; the three trust documents are still English only, so `--release` fails on those 3 rows per locale until they are translated after review.
 2. **Command ids are provisional.** They come from the rev02 proposed registry (46 commands). When Codex's V4-01 registry lands, rerun the validator with `--registry` pointing at it and update the map and recipes.
 3. **Not confirmed against a real v4 build.** Guide expectations come from independent computation. Each step must be run against the real app before a guide ships; a disagreement is a finding to investigate, not text to change.
 4. **v3 Copy and auto-save record history.** In v3, Copy and auto-save add history entries. The v4 guide runner must route them to the guide's scratch project so the "no history added" checks hold.
