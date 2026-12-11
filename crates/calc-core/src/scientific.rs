@@ -293,11 +293,37 @@ fn can_start_implicit_factor(tok: &Token) -> bool {
 struct EvalVal {
     dec: Dec,
     exact: Option<ExactVal>,
+    /// Set only for the bare constant `e` (a parenthesized `(e)` keeps it). Any operation
+    /// builds a new value without it, so `e^x` can be routed to the `exp` kernel instead
+    /// of raising the rounded 34-digit constant to a power.
+    is_euler: bool,
 }
 
 impl EvalVal {
     fn approx(dec: Dec) -> Self {
-        Self { dec, exact: None }
+        Self {
+            dec,
+            exact: None,
+            is_euler: false,
+        }
+    }
+
+    fn euler() -> Self {
+        Self {
+            dec: Dec::E,
+            exact: None,
+            is_euler: true,
+        }
+    }
+
+    /// Operand text for the step trace: the constant `e` is shown by name, because its
+    /// powers are computed by the `exp` kernel rather than from the rounded digits.
+    fn trace_text(&self) -> String {
+        if self.is_euler {
+            "e".to_string()
+        } else {
+            self.dec.to_canonical_string()
+        }
     }
 
     fn with_exact(dec: Dec, exact: Option<ExactVal>) -> Self {
@@ -308,11 +334,20 @@ impl EvalVal {
             Some(d) => d,
             None => dec,
         };
-        Self { dec, exact }
+        Self {
+            dec,
+            exact,
+            is_euler: false,
+        }
     }
 }
 
 fn eval_pow(left: &EvalVal, rhs: &EvalVal) -> Result<EvalVal, NumError> {
+    if left.is_euler {
+        // `e^x` is exp(x). Raising the rounded constant would multiply its ~1e-34 relative
+        // rounding error by |x| (1.8e-31 at x = 1000).
+        return Ok(EvalVal::approx(rhs.dec.exp()?));
+    }
     if let Some(exp_f) = rhs.exact.as_ref().and_then(ExactVal::rational) {
         let dec = if exp_f.den > 1 {
             left.dec.pow_rational(exp_f.num, exp_f.den)?
@@ -539,7 +574,7 @@ impl<'a> Parser<'a> {
                 StepKind::Step,
                 format!(
                     "{} {op} {} = {}",
-                    left.dec.to_canonical_string(),
+                    left.trace_text(),
                     rhs.dec.to_canonical_string(),
                     result.dec.to_canonical_string()
                 ),
@@ -581,18 +616,19 @@ impl<'a> Parser<'a> {
                         start: span.start,
                         end,
                     };
-                    let res = val.dec.mul(val.dec).map_err(|e| {
+                    let res = if val.is_euler {
+                        Dec::from_i64(2).exp()
+                    } else {
+                        val.dec.mul(val.dec)
+                    }
+                    .map_err(|e| {
                         CalcError::from_num(e, Some("expression".to_string()), Some(span))
                     })?;
                     let exact = val.exact.as_ref().and_then(|e| e.pow_int(2));
                     let next = EvalVal::with_exact(res, exact);
                     self.push_step(
                         StepKind::Step,
-                        format!(
-                            "{}² = {}",
-                            val.dec.to_canonical_string(),
-                            next.dec.to_canonical_string()
-                        ),
+                        format!("{}² = {}", val.trace_text(), next.dec.to_canonical_string()),
                     );
                     val = next;
                 }
@@ -603,18 +639,19 @@ impl<'a> Parser<'a> {
                         start: span.start,
                         end,
                     };
-                    let res = val.dec.pow_int(3).map_err(|e| {
+                    let res = if val.is_euler {
+                        Dec::from_i64(3).exp()
+                    } else {
+                        val.dec.pow_int(3)
+                    }
+                    .map_err(|e| {
                         CalcError::from_num(e, Some("expression".to_string()), Some(span))
                     })?;
                     let exact = val.exact.as_ref().and_then(|e| e.pow_int(3));
                     let next = EvalVal::with_exact(res, exact);
                     self.push_step(
                         StepKind::Step,
-                        format!(
-                            "{}³ = {}",
-                            val.dec.to_canonical_string(),
-                            next.dec.to_canonical_string()
-                        ),
+                        format!("{}³ = {}", val.trace_text(), next.dec.to_canonical_string()),
                     );
                     val = next;
                 }
@@ -661,6 +698,7 @@ impl<'a> Parser<'a> {
                 EvalVal {
                     dec: *value,
                     exact: ExactVal::from_literal(&value.to_canonical_string()),
+                    is_euler: false,
                 },
                 tok.span,
             )),
@@ -672,6 +710,7 @@ impl<'a> Parser<'a> {
                     EvalVal {
                         dec: val,
                         exact: ExactVal::from_literal(raw),
+                        is_euler: false,
                     },
                     tok.span,
                 ))
@@ -709,18 +748,20 @@ impl<'a> Parser<'a> {
                         EvalVal {
                             dec: Dec::PI,
                             exact: Some(ExactVal::pi()),
+                            is_euler: false,
                         },
                         tok.span,
                     ));
                 }
                 if name == "e" {
-                    return Ok((EvalVal::approx(Dec::E), tok.span));
+                    return Ok((EvalVal::euler(), tok.span));
                 }
                 if name == "ans" {
                     return Ok((
                         EvalVal {
                             dec: self.ans,
                             exact: self.ans_exact.clone(),
+                            is_euler: false,
                         },
                         tok.span,
                     ));
@@ -829,6 +870,7 @@ impl<'a> Parser<'a> {
                     TrigOutcome::Exact { exact, dec } => EvalVal {
                         dec,
                         exact: Some(exact),
+                        is_euler: false,
                     },
                     TrigOutcome::Pole(msg) => {
                         return Err(map_err(NumError::Domain(msg.to_string())));
@@ -862,6 +904,7 @@ impl<'a> Parser<'a> {
                     EvalVal {
                         dec,
                         exact: Some(exact),
+                        is_euler: false,
                     }
                 } else {
                     let r = match name {
@@ -1919,5 +1962,38 @@ mod catalog_tests {
                 "{expr}"
             );
         }
+    }
+
+    #[test]
+    fn powers_of_e_use_exp_not_the_rounded_constant() {
+        // Expected values: mpmath 1.4.1 exp() at 80 digits, rounded to 34 significant digits
+        // (generator: ref_exp.py, kept with the PR handoff notes).
+        for (expression, expected) in [
+            ("e^(1000)", "1.970071114017046993888879352243323e+434"),
+            ("e^(-10000)", "1.135483865314736098540938875066248e-4343"),
+            ("e^(1/3)", "1.395612425086089528628125319602587"),
+            ("e^(2.5)", "12.18249396070347343807017595116797"),
+            ("(e)^(100)", "2.688117141816135448412625551580014e+43"),
+            ("e^(-1000.5)", "3.078724698804883464177286839363786e-435"),
+            ("e^(23025)", "4.270176462662951634812865930866055e+9999"),
+            ("e^(0.001)", "1.001000500166708341668055753993058"),
+            ("e^2", "7.389056098930650227230427460575008"),
+            ("e\u{b2}", "7.389056098930650227230427460575008"),
+            ("e\u{b3}", "20.08553692318766774092852965458172"),
+        ] {
+            let out = scientific_eval(expression, AngleUnit::Rad, None).unwrap();
+            assert_eq!(
+                Dec::parse(&out.value).unwrap(),
+                Dec::parse(expected).unwrap(),
+                "{expression}"
+            );
+        }
+        let out = scientific_eval("e^(1000)", AngleUnit::Rad, None).unwrap();
+        assert!(
+            out.steps
+                .iter()
+                .any(|step| step.text.starts_with("e ^ 1000 =")),
+            "trace should name the constant e"
+        );
     }
 }

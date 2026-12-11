@@ -564,4 +564,16 @@ mod tests {
         assert_eq!(out.assurance.residual, Some(Dec::ZERO));
         assert!(out.converged);
     }
+
+    #[test]
+    fn powers_of_e_in_equations_use_exp() {
+        // Expected values: mpmath 1.4.1 exp() rounded to 34 significant digits.
+        for (equation, expected) in [
+            ("x=E^(-10000)", "1.135483865314736098540938875066248e-4343"),
+            ("x=2*e^3", "40.17107384637533548185705930916344"),
+        ] {
+            let out = solve(request(equation)).unwrap();
+            assert_eq!(out.rgt, Some(d(expected)), "{equation}");
+        }
+    }
 }

@@ -117,6 +117,13 @@ pub enum Probability {
 const ITER: usize = 2048;
 const BETA_ITER: usize = 8192;
 const EPS: f64 = 1e-15;
+/// Larger shape from which `log_beta` uses the Stirling difference. At 20 the series
+/// remainder after the `z^-9` term is below 1e-17, and an mpmath sweep showed the Stirling
+/// form at or below the direct form's error from here up to `1e8`.
+const LOG_BETA_STIRLING_MIN: f64 = 20.0;
+/// Smallest large shape for the BGRAT expansion (TOMS 708 uses it from 15; 20 keeps it inside
+/// the range where `log_gamma_ratio` was checked against mpmath).
+const BGRAT_MIN_SHAPE: f64 = 20.0;
 const INV_SQRT_TAU: f64 = 0.398_942_280_401_432_7;
 const ZETA_3: f64 = 1.202_056_903_159_594_2;
 
@@ -250,6 +257,36 @@ fn gamma_temme(a: f64, x: f64) -> Result<(f64, f64)> {
     }
 }
 
+/// `sum_{k>=0} (-1)^k zeta(k + 2) a^k / (k + 2)`, the tail of the Maclaurin series of
+/// `ln Gamma(1 + a)` divided by `a^2`. Sixteen terms give full binary64 precision for
+/// `|a| < 0.1` (the next term is below 1e-18 of the sum). Zeta values from mpmath 1.4.1.
+fn zeta_series(a: f64) -> f64 {
+    const ZETA: [f64; 16] = [
+        1.644_934_066_848_226_4,
+        1.202_056_903_159_594_2,
+        1.082_323_233_711_138_1,
+        1.036_927_755_143_37,
+        1.017_343_061_984_449_2,
+        1.008_349_277_381_923,
+        1.004_077_356_197_944_4,
+        1.002_008_392_826_082_1,
+        1.000_994_575_127_818,
+        1.000_494_188_604_119_4,
+        1.000_246_086_553_308,
+        1.000_122_713_347_578_5,
+        1.000_061_248_135_058_8,
+        1.000_030_588_236_307,
+        1.000_015_282_259_408_6,
+        1.000_007_637_197_637_9,
+    ];
+    let mut series = 0.0;
+    for (k, zeta) in ZETA.iter().enumerate().rev() {
+        let sign = if k % 2 == 0 { 1.0 } else { -1.0 };
+        series = series * a + sign * zeta / (k as f64 + 2.0);
+    }
+    series
+}
+
 // Regularized lower/upper incomplete gamma, using Temme asymptotic expansion for large `a`
 // near `x ~= a`, a series on the left, and the modified Lentz continued fraction on the right.
 fn gamma(a: f64, x: f64) -> Result<(f64, f64)> {
@@ -272,12 +309,10 @@ fn gamma(a: f64, x: f64) -> Result<(f64, f64)> {
     if a < 0.1 && x <= 1.0 {
         // P = x^a / Gamma(1+a) * (1 + sum((-x)^n*a / (n!*(a+n)))).
         // Keep the leading 1 separate so Q remains accurate even when P rounds to one.
-        let log_gamma_one = if a < 1e-7 {
-            a * (-core::f64::consts::EULER_GAMMA
-                + a * (core::f64::consts::PI * core::f64::consts::PI) / 12.0)
-        } else {
-            libm::lgamma(1.0 + a)
-        };
+        // ln Gamma(1 + a) = -gamma a + sum_{k>=2} (-1)^k zeta(k) a^k / k. Summing the series
+        // avoids rounding 1 + a, which would leave about 6e-17 absolute error in the log and
+        // swamp a tiny Q (Q is about a E1(x) when a is small).
+        let log_gamma_one = a * (-core::f64::consts::EULER_GAMMA + a * zeta_series(a));
         let log_prefix = a * libm::log(x) - log_gamma_one;
         let mut factorial_term = 1.0;
         let mut correction = 0.0;
@@ -304,22 +339,29 @@ fn gamma(a: f64, x: f64) -> Result<(f64, f64)> {
             }
         }
     } else {
-        let mut b = x + 1.0 - a;
-        let mut c = 1e300;
-        let mut d = 1.0 / guard(b);
-        let mut h = d;
-        for i in 1..=ITER {
-            let i = i as f64;
-            let an = -i * (i - a);
-            b += 2.0;
-            d = 1.0 / guard(an * d + b);
-            c = guard(b + an / c);
-            let delta = c * d;
-            h *= delta;
-            if (delta - 1.0).abs() < EPS {
-                let q = bounded(libm::exp(log_scale + libm::log(h)))?;
-                return Ok((1.0 - q, q));
-            }
+        let h = gamma_upper_fraction(a, x)?;
+        let q = bounded(libm::exp(log_scale + libm::log(h)))?;
+        return Ok((1.0 - q, q));
+    }
+    Err(domain("Gamma iteration limit exceeded."))
+}
+
+/// Modified Lentz continued fraction for `Q(a, x) / (x^a e^-x / Gamma(a))`, used for `x >= a + 1`.
+fn gamma_upper_fraction(a: f64, x: f64) -> Result<f64> {
+    let mut b = x + 1.0 - a;
+    let mut c = 1e300;
+    let mut d = 1.0 / guard(b);
+    let mut h = d;
+    for i in 1..=ITER {
+        let i = i as f64;
+        let an = -i * (i - a);
+        b += 2.0;
+        d = 1.0 / guard(an * d + b);
+        c = guard(b + an / c);
+        let delta = c * d;
+        h *= delta;
+        if (delta - 1.0).abs() < EPS {
+            return Ok(h);
         }
     }
     Err(domain("Gamma iteration limit exceeded."))
@@ -346,8 +388,28 @@ fn beta_fraction(a: f64, b: f64, x: f64) -> Result<f64> {
     }
     Err(domain("Beta iteration limit exceeded."))
 }
+/// `ln B(a, b)`. For a large shape the direct `lgamma(a) + lgamma(b) - lgamma(a + b)`
+/// subtracts two nearly equal values of size `a ln a`, losing about `log10(a ln a)` digits
+/// (absolute error 1e-9 at `a = 1e6`, which became 2.5e-10 relative in Student t and F tails).
+/// Above `LOG_BETA_STIRLING_MIN` the difference `lgamma(l) - lgamma(l + s)` is formed from
+/// Stirling's series, where the large terms cancel analytically:
+/// `-(l - 1/2) ln(1 + s/l) - s ln(l + s) + s + delta(l) - delta(l + s)`.
 fn log_beta(a: f64, b: f64) -> f64 {
-    libm::lgamma(a) + libm::lgamma(b) - libm::lgamma(a + b)
+    let (small, large) = if a <= b { (a, b) } else { (b, a) };
+    if large < LOG_BETA_STIRLING_MIN {
+        return libm::lgamma(a) + libm::lgamma(b) - libm::lgamma(a + b);
+    }
+    libm::lgamma(small) + log_gamma_ratio(large, small)
+}
+
+/// `ln(Gamma(large) / Gamma(large + small))` for `large >= LOG_BETA_STIRLING_MIN`, from the
+/// difference of Stirling's series so the `large ln large` terms never meet in floating point.
+fn log_gamma_ratio(large: f64, small: f64) -> f64 {
+    let sum = large + small;
+    -(large - 0.5) * libm::log1p(small / large) - small * libm::log(sum)
+        + small
+        + stirling_delta(large)
+        - stirling_delta(sum)
 }
 
 fn stirling_delta(z: f64) -> f64 {
@@ -400,6 +462,8 @@ fn log_a_beta(a: f64, b: f64) -> f64 {
         let a2 = a * a;
         -a * (psi0 + core::f64::consts::EULER_GAMMA) + 0.5 * a2 * (z2 - psi1)
             - (a2 * a / 3.0) * (ZETA_3 + 0.5 * psi2)
+    } else if b >= LOG_BETA_STIRLING_MIN {
+        libm::lgamma(1.0 + a) + log_gamma_ratio(b, a)
     } else {
         libm::lgamma(1.0 + a) + libm::lgamma(b) - libm::lgamma(a + b)
     }
@@ -452,6 +516,20 @@ fn beta(a: f64, b: f64, x: f64, xc: f64) -> Result<(f64, f64)> {
     if a == 1.0 {
         return Ok((-libm::expm1(b * log_xc), libm::exp(b * log_xc)));
     }
+    // A large shape with an argument near one: the continued fraction would amplify the
+    // rounding of that argument, so use the expansion in `1 - x` (TOMS 708 region for BGRAT;
+    // the small-complement corner and shapes below machine epsilon keep the series below).
+    let (large, small, x_large, y_large) = if a >= b { (a, b, x, xc) } else { (b, a, xc, x) };
+    if (f64::EPSILON..=1.0).contains(&small)
+        && large >= BGRAT_MIN_SHAPE
+        && y_large < 0.29
+        && !(y_large < 0.1 && libm::pow(y_large * large, small) <= 0.7)
+    {
+        if let Some(w) = beta_large_a_small_b(large, small, x_large, y_large) {
+            let w = bounded(w)?;
+            return Ok(if a >= b { (w, 1.0 - w) } else { (1.0 - w, w) });
+        }
+    }
     if a < 0.05 && x < (a + 1.0) / (a + b + 2.0) {
         return beta_small_a(a, b, x, log_x);
     }
@@ -486,6 +564,74 @@ fn beta(a: f64, b: f64, x: f64, xc: f64) -> Result<(f64, f64)> {
         let q = bounded(libm::exp(l + libm::log(beta_fraction(b, a, xc)? / b)))?;
         Ok((1.0 - q, q))
     }
+}
+
+/// Asymptotic expansion of `I_x(a, b)` for a large `a` and `b <= 1` (BGRAT, DiDonato and
+/// Morris 1992, ACM TOMS 18(3), section 9; the same expansion R and SciPy use).
+///
+/// It works from `y = 1 - x`, so an argument just below one keeps its full relative accuracy.
+/// The continued fraction instead needs `x` itself, and there a one-ulp rounding of `x` is
+/// amplified about `a * y` times (4e-11 relative in the Student t tail at df = 1e6).
+/// Returns `None` when the expansion cannot be formed or has not converged; the caller then
+/// keeps the continued fraction.
+fn beta_large_a_small_b(a: f64, b: f64, x: f64, y: f64) -> Option<f64> {
+    const TERMS: usize = 30;
+    let bm1 = b - 1.0;
+    let nu = a + 0.5 * bm1;
+    let lnx = if y > 0.375 {
+        libm::log(x)
+    } else {
+        libm::log1p(-y)
+    };
+    let z = -nu * lnx;
+    if !(b * z > 0.0 && z.is_finite()) {
+        return None;
+    }
+    // r = z^b e^-z / Gamma(b); u = r * Gamma(a + b) / (Gamma(a) nu^b).
+    let log_r = b * libm::log(z) - z - libm::lgamma(b);
+    let log_u = log_r - (log_gamma_ratio(a, b) + b * libm::log(nu));
+    // j_0 = Q(b, z) / r.
+    // From z = 1 the continued fraction converges quickly (under 100 steps); below it the
+    // series form of gamma() is used. Taking the series for 1 < z < 1 + b would compute
+    // Q = 1 - P with heavy cancellation when b is tiny.
+    let q_over_r = if z >= 1.0 {
+        gamma_upper_fraction(b, z).ok()?
+    } else {
+        gamma(b, z).ok()?.1 / libm::exp(log_r)
+    };
+    if !q_over_r.is_finite() {
+        return None;
+    }
+    let v = 0.25 / (nu * nu);
+    let t2 = 0.25 * lnx * lnx;
+    let mut c = [0.0; TERMS];
+    let mut d = [0.0; TERMS];
+    let (mut j, mut sum, mut t, mut cn, mut n2) = (q_over_r, q_over_r, 1.0, 1.0, 0.0);
+    for n in 1..=TERMS {
+        let bp2n = b + n2;
+        j = (bp2n * (bp2n + 1.0) * j + (z + bp2n + 1.0) * t) * v;
+        n2 += 2.0;
+        t *= t2;
+        cn /= n2 * (n2 + 1.0);
+        c[n - 1] = cn;
+        let mut s = 0.0;
+        let mut coef = b - n as f64;
+        for i in 1..n {
+            s += coef * c[i - 1] * d[n - 1 - i];
+            coef += b;
+        }
+        d[n - 1] = bm1 * cn + s / n as f64;
+        let dj = d[n - 1] * j;
+        sum += dj;
+        if sum.is_nan() || sum <= 0.0 {
+            return None;
+        }
+        if dj.abs() <= 0.5 * f64::EPSILON * sum {
+            let w = libm::exp(log_u + libm::log(sum));
+            return w.is_finite().then_some(w);
+        }
+    }
+    None
 }
 
 // Normalize the mass recurrence at its mode. Starting there keeps weights
@@ -1341,5 +1487,132 @@ mod tests {
                 );
             }
         }
+    }
+
+    fn finite(family: Family, query: Query) -> f64 {
+        match evaluate(family, query).unwrap() {
+            Probability::Finite { value } => value,
+            _ => panic!("expected finite answer"),
+        }
+    }
+
+    fn assert_rel(actual: f64, expected: f64, tol: f64, label: &str) {
+        let rel = ((actual - expected) / expected).abs();
+        assert!(
+            rel <= tol,
+            "{label}: got {actual:e}, expected {expected:e}, rel {rel:e}"
+        );
+    }
+
+    // Expected values in the tests below come from mpmath 1.4.1 at 60 digits, evaluated at the
+    // exact binary64 inputs used here (generator: ref_tests.py, kept with the PR handoff notes).
+
+    #[test]
+    fn student_t_stays_accurate_at_very_large_df() {
+        for (df, inv975, inv_tiny) in [
+            (1e5, 1.959_987_707_534_609_3, -6.362_000_419_843_691_5),
+            (1e6, 1.959_966_356_814_106_6, -6.361_406_848_876_743),
+            (2e6, 1.959_965_170_676_374_5, -6.361_373_875_493_984),
+        ] {
+            let family = Family::StudentT { df };
+            assert_rel(
+                finite(family, Query::Inverse { p: 0.975 }),
+                inv975,
+                1e-14,
+                "t inv 0.975",
+            );
+            assert_rel(
+                finite(family, Query::Inverse { p: 1e-10 }),
+                inv_tiny,
+                1e-14,
+                "t inv 1e-10",
+            );
+        }
+        let family = Family::StudentT { df: 1e6 };
+        assert_rel(
+            finite(family, Query::Survival { x: 1.96 }),
+            0.024_998_033_792_634_895,
+            1e-14,
+            "t sf",
+        );
+        assert_rel(
+            finite(family, Query::Density { x: 1.96 }),
+            0.058_441_033_085_845_48,
+            1e-14,
+            "t pdf",
+        );
+        assert_rel(
+            finite(family, Query::Cdf { x: -8.0 }),
+            6.227_531_716_601_26e-16,
+            1e-13,
+            "t far tail",
+        );
+    }
+
+    #[test]
+    fn incomplete_beta_with_one_large_and_one_small_shape_is_accurate() {
+        // The large-shape expansion region (one F shape tiny, one large).
+        let family = Family::F { df1: 0.5, df2: 1e5 };
+        assert_rel(
+            finite(family, Query::Survival { x: 20.0 }),
+            4.921_849_330_126_057e-4,
+            1e-13,
+            "F sf",
+        );
+        // Tiny small shape with the gamma argument between 1 and 1 + b: must not use 1 - P.
+        let family = Family::F {
+            df1: 2e-10,
+            df2: 40.0,
+        };
+        assert_rel(
+            finite(
+                family,
+                Query::Survival {
+                    x: 10_523_948_833.713_01,
+                },
+            ),
+            2.193_033_615_271_758_6e-11,
+            1e-12,
+            "F sf tiny df1",
+        );
+    }
+
+    #[test]
+    fn small_shape_gamma_tail_keeps_full_precision() {
+        let family = Family::ChiSquare { df: 2e-3 };
+        assert_rel(
+            finite(family, Query::Survival { x: 1.5 }),
+            3.406_168_462_657_451e-4,
+            1e-14,
+            "chi2 sf 1.5",
+        );
+        assert_rel(
+            finite(family, Query::Survival { x: 0.25 }),
+            1.622_813_890_312_121_4e-3,
+            1e-14,
+            "chi2 sf 0.25",
+        );
+    }
+
+    #[test]
+    fn log_beta_avoids_cancellation_for_large_shapes() {
+        assert_rel(
+            log_beta(1e6, 0.5),
+            -6.335_390_211_057_437,
+            1e-15,
+            "log_beta(1e6, 0.5)",
+        );
+        assert_rel(
+            log_beta(3e5, 2.5),
+            -31.244_167_763_609_04,
+            1e-15,
+            "log_beta(3e5, 2.5)",
+        );
+        assert_rel(
+            log_beta(1e6, 1e6),
+            -1_386_300.003_362_921,
+            1e-15,
+            "log_beta(1e6, 1e6)",
+        );
     }
 }
