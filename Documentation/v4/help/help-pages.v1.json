@@ -1,0 +1,1510 @@
+{
+  "schemaVersion": "pct.help-pages/1",
+  "copyright": "Copyright 2026 Ahmed Emara. Licensed under the Apache License, Version 2.0.",
+  "status": "draft_content_not_implemented",
+  "headingKeys": {
+    "what": "v4help.heading.what",
+    "how": "v4help.heading.how",
+    "example": "v4help.heading.example",
+    "method": "v4help.heading.method",
+    "why": "v4help.heading.why",
+    "limits": "v4help.heading.limits",
+    "export": "v4help.heading.export",
+    "related": "v4help.heading.related"
+  },
+  "pages": [
+    {
+      "helpId": "help.standard",
+      "workspace": "standard",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.standard.title",
+      "sections": {
+        "what": "v4help.standard.what",
+        "how": "v4help.standard.how",
+        "example": "v4help.standard.example",
+        "method": "v4help.standard.method",
+        "why": "v4help.standard.why",
+        "limits": "v4help.standard.limits",
+        "export": "v4help.standard.export"
+      },
+      "relatedHelpIds": [
+        "help.percentage",
+        "help.history-memory",
+        "help.scientific-pro"
+      ],
+      "commandIds": [
+        "standard.calculate"
+      ],
+      "whyBasis": [
+        "STD-01",
+        "PCT-DESIGN"
+      ],
+      "values": {
+        "sum": "2 + 3",
+        "five": "5",
+        "pctIn": "200 + 10%",
+        "pctOut": "220"
+      },
+      "checkIds": [
+        "std-2-plus-3",
+        "std-200-plus-10pct"
+      ]
+    },
+    {
+      "helpId": "help.percentage",
+      "workspace": "percentage",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.percentage.title",
+      "sections": {
+        "what": "v4help.percentage.what",
+        "how": "v4help.percentage.how",
+        "example": "v4help.percentage.example",
+        "method": "v4help.percentage.method",
+        "why": "v4help.percentage.why",
+        "limits": "v4help.percentage.limits",
+        "export": "v4help.percentage.export"
+      },
+      "relatedHelpIds": [
+        "help.standard",
+        "help.financial"
+      ],
+      "commandIds": [
+        "percent.calculate"
+      ],
+      "whyBasis": [
+        "REF:common finance and accounting usage"
+      ],
+      "values": {
+        "old": "80",
+        "new": "100",
+        "change": "+25%",
+        "cost": "80",
+        "price": "100",
+        "markup": "25%",
+        "margin": "20%"
+      },
+      "checkIds": [
+        "pct-change-80-100",
+        "markup-margin"
+      ]
+    },
+    {
+      "helpId": "help.date",
+      "workspace": "date",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.date.title",
+      "sections": {
+        "what": "v4help.date.what",
+        "how": "v4help.date.how",
+        "example": "v4help.date.example",
+        "method": "v4help.date.method",
+        "why": "v4help.date.why",
+        "limits": "v4help.date.limits",
+        "export": "v4help.date.export"
+      },
+      "relatedHelpIds": [
+        "help.financial",
+        "help.history-memory"
+      ],
+      "commandIds": [
+        "date.calculate"
+      ],
+      "whyBasis": [
+        "REF:ISO 8601"
+      ],
+      "values": {
+        "start": "2024-01-31",
+        "end": "2024-02-29",
+        "lo": "0001-01-01",
+        "hi": "9999-12-31",
+        "years": "1900–2199"
+      },
+      "checkIds": [
+        "date-month-end"
+      ]
+    },
+    {
+      "helpId": "help.programmer",
+      "workspace": "programmer",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.programmer.title",
+      "sections": {
+        "what": "v4help.programmer.what",
+        "how": "v4help.programmer.how",
+        "example": "v4help.programmer.example",
+        "method": "v4help.programmer.method",
+        "why": "v4help.programmer.why",
+        "limits": "v4help.programmer.limits",
+        "export": "v4help.programmer.export"
+      },
+      "relatedHelpIds": [
+        "help.standard"
+      ],
+      "commandIds": [
+        "programmer.calculate"
+      ],
+      "whyBasis": [
+        "REF:two's complement integer model"
+      ],
+      "values": {
+        "hex": "FF",
+        "unsigned": "255",
+        "signed": "−1",
+        "a": "0F",
+        "b": "33",
+        "xnor": "C3"
+      },
+      "checkIds": [
+        "prog-ff",
+        "prog-xnor"
+      ]
+    },
+    {
+      "helpId": "help.units",
+      "workspace": "units",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.units.title",
+      "sections": {
+        "what": "v4help.units.what",
+        "how": "v4help.units.how",
+        "example": "v4help.units.example",
+        "method": "v4help.units.method",
+        "why": "v4help.units.why",
+        "limits": "v4help.units.limits",
+        "export": "v4help.units.export"
+      },
+      "relatedHelpIds": [
+        "help.database",
+        "help.quantities-uncertainty"
+      ],
+      "commandIds": [
+        "units.convert"
+      ],
+      "whyBasis": [
+        "STD-03",
+        "REF:NIST SP 811",
+        "REF:IEC 80000-13"
+      ],
+      "values": {
+        "inch": "1 in",
+        "metres": "0.0254 m",
+        "cold": "−40 °C",
+        "coldF": "−40 °F"
+      },
+      "checkIds": [
+        "unit-inch",
+        "unit-minus-40"
+      ]
+    },
+    {
+      "helpId": "help.graphing",
+      "workspace": "graphing",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.graphing.title",
+      "sections": {
+        "what": "v4help.graphing.what",
+        "how": "v4help.graphing.how",
+        "example": "v4help.graphing.example",
+        "method": "v4help.graphing.method",
+        "why": "v4help.graphing.why",
+        "limits": "v4help.graphing.limits",
+        "export": "v4help.graphing.export"
+      },
+      "relatedHelpIds": [
+        "help.graph-table",
+        "help.equation"
+      ],
+      "commandIds": [
+        "graph.define",
+        "graph.analyze"
+      ],
+      "whyBasis": [
+        "STD-01",
+        "PCT-DESIGN"
+      ],
+      "values": {
+        "curve": "y = x² − 4",
+        "vertex": {
+          "type": "point",
+          "coords": [
+            "0",
+            "−4"
+          ]
+        },
+        "roots": {
+          "type": "list",
+          "items": [
+            "x = −2",
+            "x = 2"
+          ]
+        }
+      },
+      "checkIds": [
+        "parabola-vertex",
+        "parabola-roots"
+      ]
+    },
+    {
+      "helpId": "help.scientific-pro",
+      "workspace": "scientific-pro",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.scientificPro.title",
+      "sections": {
+        "what": "v4help.scientificPro.what",
+        "how": "v4help.scientificPro.how",
+        "example": "v4help.scientificPro.example",
+        "method": "v4help.scientificPro.method",
+        "why": "v4help.scientificPro.why",
+        "limits": "v4help.scientificPro.limits",
+        "export": "v4help.scientificPro.export"
+      },
+      "relatedHelpIds": [
+        "help.calculate",
+        "help.trust-center"
+      ],
+      "commandIds": [
+        "scientific.calculate"
+      ],
+      "whyBasis": [
+        "PCT-DESIGN"
+      ],
+      "values": {
+        "input": "1/3 + 1/6",
+        "result": "1/2"
+      },
+      "checkIds": [
+        "frac-1-3-plus-1-6"
+      ]
+    },
+    {
+      "helpId": "help.calculate",
+      "workspace": "calculate",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.calculate.title",
+      "sections": {
+        "what": "v4help.calculate.what",
+        "how": "v4help.calculate.how",
+        "example": "v4help.calculate.example",
+        "method": "v4help.calculate.method",
+        "why": "v4help.calculate.why",
+        "limits": "v4help.calculate.limits",
+        "export": "v4help.calculate.export"
+      },
+      "relatedHelpIds": [
+        "help.scientific-pro",
+        "help.equation"
+      ],
+      "commandIds": [
+        "scientific.calculate"
+      ],
+      "whyBasis": [
+        "STD-08"
+      ],
+      "values": {
+        "fracIn": "1/3 + 1/6",
+        "fracOut": "1/2",
+        "cIn": "(3 + 4i) ÷ (1 − 2i)",
+        "cOut": "−1 + 2i",
+        "intIn": "∫₀¹ x² dx",
+        "intOut": "0.3333333333"
+      },
+      "checkIds": [
+        "frac-1-3-plus-1-6",
+        "complex-div",
+        "int-x2"
+      ]
+    },
+    {
+      "helpId": "help.statistics",
+      "workspace": "statistics",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.statistics.title",
+      "sections": {
+        "what": "v4help.statistics.what",
+        "how": "v4help.statistics.how",
+        "example": "v4help.statistics.example",
+        "method": "v4help.statistics.method",
+        "why": "v4help.statistics.why",
+        "limits": "v4help.statistics.limits",
+        "export": "v4help.statistics.export"
+      },
+      "relatedHelpIds": [
+        "help.distribution",
+        "help.spreadsheet",
+        "help.graph-table"
+      ],
+      "commandIds": [
+        "statistics.analyze"
+      ],
+      "whyBasis": [
+        "STD-07"
+      ],
+      "values": {
+        "data": {
+          "type": "list",
+          "items": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ]
+        },
+        "mean": "2.5",
+        "x": {
+          "type": "list",
+          "items": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ],
+          "brackets": "braces"
+        },
+        "y": {
+          "type": "list",
+          "items": [
+            "3",
+            "5",
+            "7",
+            "9"
+          ],
+          "brackets": "braces"
+        },
+        "line": "ŷ = 2x + 1"
+      },
+      "checkIds": [
+        "mean-1-4",
+        "linreg-4pt"
+      ]
+    },
+    {
+      "helpId": "help.distribution",
+      "workspace": "distribution",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.distribution.title",
+      "sections": {
+        "what": "v4help.distribution.what",
+        "how": "v4help.distribution.how",
+        "example": "v4help.distribution.example",
+        "method": "v4help.distribution.method",
+        "why": "v4help.distribution.why",
+        "limits": "v4help.distribution.limits",
+        "export": "v4help.distribution.export"
+      },
+      "relatedHelpIds": [
+        "help.statistics",
+        "help.trust-center"
+      ],
+      "commandIds": [
+        "distribution.calculate"
+      ],
+      "whyBasis": [
+        "STD-08"
+      ],
+      "values": {
+        "z": "0",
+        "phi": "0.5"
+      },
+      "checkIds": [
+        "phi-0"
+      ]
+    },
+    {
+      "helpId": "help.spreadsheet",
+      "workspace": "spreadsheet",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.spreadsheet.title",
+      "sections": {
+        "what": "v4help.spreadsheet.what",
+        "how": "v4help.spreadsheet.how",
+        "example": "v4help.spreadsheet.example",
+        "method": "v4help.spreadsheet.method",
+        "why": "v4help.spreadsheet.why",
+        "limits": "v4help.spreadsheet.limits",
+        "export": "v4help.spreadsheet.export"
+      },
+      "relatedHelpIds": [
+        "help.statistics",
+        "help.geometry",
+        "help.database"
+      ],
+      "commandIds": [
+        "sheet.recalculate"
+      ],
+      "whyBasis": [
+        "PCT-DESIGN"
+      ],
+      "values": {
+        "a1": "A1 = 5",
+        "b1": "B1 = 7",
+        "c1": "C1 = A1 + B1",
+        "result": "12"
+      },
+      "checkIds": [
+        "sheet-sum"
+      ]
+    },
+    {
+      "helpId": "help.graph-table",
+      "workspace": "graph-table",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.graphTable.title",
+      "sections": {
+        "what": "v4help.graphTable.what",
+        "how": "v4help.graphTable.how",
+        "example": "v4help.graphTable.example",
+        "method": "v4help.graphTable.method",
+        "why": "v4help.graphTable.why",
+        "limits": "v4help.graphTable.limits",
+        "export": "v4help.graphTable.export"
+      },
+      "relatedHelpIds": [
+        "help.graphing",
+        "help.dynamic-graph",
+        "help.equation"
+      ],
+      "commandIds": [
+        "graph.define",
+        "graph.analyze"
+      ],
+      "whyBasis": [
+        "PCT-DESIGN"
+      ],
+      "values": {
+        "curve": "y₁ = x² − 4",
+        "roots": "x = ±2",
+        "vertex": {
+          "type": "point",
+          "coords": [
+            "0",
+            "−4"
+          ]
+        },
+        "start": "−2",
+        "step": "1",
+        "rows": {
+          "type": "list",
+          "items": [
+            {
+              "type": "point",
+              "coords": [
+                "−2",
+                "0"
+              ]
+            },
+            {
+              "type": "point",
+              "coords": [
+                "−1",
+                "−3"
+              ]
+            },
+            {
+              "type": "point",
+              "coords": [
+                "0",
+                "−4"
+              ]
+            },
+            {
+              "type": "point",
+              "coords": [
+                "1",
+                "−3"
+              ]
+            },
+            {
+              "type": "point",
+              "coords": [
+                "2",
+                "0"
+              ]
+            }
+          ]
+        }
+      },
+      "checkIds": [
+        "parabola-vertex",
+        "parabola-roots",
+        "parabola-table"
+      ]
+    },
+    {
+      "helpId": "help.dynamic-graph",
+      "workspace": "dynamic-graph",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.dynamicGraph.title",
+      "sections": {
+        "what": "v4help.dynamicGraph.what",
+        "how": "v4help.dynamicGraph.how",
+        "example": "v4help.dynamicGraph.example",
+        "method": "v4help.dynamicGraph.method",
+        "why": "v4help.dynamicGraph.why",
+        "limits": "v4help.dynamicGraph.limits",
+        "export": "v4help.dynamicGraph.export"
+      },
+      "relatedHelpIds": [
+        "help.graph-table"
+      ],
+      "commandIds": [
+        "graph.define",
+        "graph.sweep"
+      ],
+      "whyBasis": [
+        "PCT-DESIGN"
+      ]
+    },
+    {
+      "helpId": "help.conic",
+      "workspace": "conic",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.conic.title",
+      "sections": {
+        "what": "v4help.conic.what",
+        "how": "v4help.conic.how",
+        "example": "v4help.conic.example",
+        "method": "v4help.conic.method",
+        "why": "v4help.conic.why",
+        "limits": "v4help.conic.limits",
+        "export": "v4help.conic.export"
+      },
+      "relatedHelpIds": [
+        "help.param-polar",
+        "help.graph-table"
+      ],
+      "commandIds": [
+        "graph.define",
+        "graph.analyze"
+      ],
+      "whyBasis": [
+        "REF:analytic geometry standard forms"
+      ],
+      "values": {
+        "ellipse": "x²/25 + y²/9 = 1",
+        "c": "c = 4",
+        "e": "e = 0.8"
+      },
+      "checkIds": [
+        "ellipse-c-e"
+      ]
+    },
+    {
+      "helpId": "help.param-polar",
+      "workspace": "param-polar",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.paramPolar.title",
+      "sections": {
+        "what": "v4help.paramPolar.what",
+        "how": "v4help.paramPolar.how",
+        "example": "v4help.paramPolar.example",
+        "method": "v4help.paramPolar.method",
+        "why": "v4help.paramPolar.why",
+        "limits": "v4help.paramPolar.limits",
+        "export": "v4help.paramPolar.export"
+      },
+      "relatedHelpIds": [
+        "help.conic",
+        "help.graph-table"
+      ],
+      "commandIds": [
+        "graph.define"
+      ],
+      "whyBasis": [
+        "PCT-DESIGN"
+      ],
+      "values": {
+        "param": {
+          "type": "list",
+          "items": [
+            "x = cos t",
+            "y = sin t"
+          ]
+        }
+      }
+    },
+    {
+      "helpId": "help.recursion",
+      "workspace": "recursion",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.recursion.title",
+      "sections": {
+        "what": "v4help.recursion.what",
+        "how": "v4help.recursion.how",
+        "example": "v4help.recursion.example",
+        "method": "v4help.recursion.method",
+        "why": "v4help.recursion.why",
+        "limits": "v4help.recursion.limits",
+        "export": "v4help.recursion.export"
+      },
+      "relatedHelpIds": [
+        "help.spreadsheet"
+      ],
+      "commandIds": [
+        "recurrence.calculate"
+      ],
+      "whyBasis": [
+        "PCT-DESIGN"
+      ],
+      "values": {
+        "rule": "aₙ₊₂ = aₙ₊₁ + aₙ",
+        "start": "a₁ = a₂ = 1",
+        "terms": {
+          "type": "list",
+          "items": [
+            "1",
+            "1",
+            "2",
+            "3",
+            "5",
+            "8"
+          ]
+        }
+      },
+      "checkIds": [
+        "fibonacci"
+      ]
+    },
+    {
+      "helpId": "help.equation",
+      "workspace": "equation",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.equation.title",
+      "sections": {
+        "what": "v4help.equation.what",
+        "how": "v4help.equation.how",
+        "example": "v4help.equation.example",
+        "method": "v4help.equation.method",
+        "why": "v4help.equation.why",
+        "limits": "v4help.equation.limits",
+        "export": "v4help.equation.export"
+      },
+      "relatedHelpIds": [
+        "help.inequality",
+        "help.calculate",
+        "help.graph-table"
+      ],
+      "commandIds": [
+        "equation.solve"
+      ],
+      "whyBasis": [
+        "REF:standard numerical analysis",
+        "PCT-DESIGN"
+      ],
+      "values": {
+        "cubic": "x³ − 6x² + 11x − 6 = 0",
+        "roots": {
+          "type": "list",
+          "items": [
+            "1",
+            "2",
+            "3"
+          ]
+        }
+      },
+      "checkIds": [
+        "cubic-roots"
+      ]
+    },
+    {
+      "helpId": "help.inequality",
+      "workspace": "inequality",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.inequality.title",
+      "sections": {
+        "what": "v4help.inequality.what",
+        "how": "v4help.inequality.how",
+        "example": "v4help.inequality.example",
+        "method": "v4help.inequality.method",
+        "why": "v4help.inequality.why",
+        "limits": "v4help.inequality.limits",
+        "export": "v4help.inequality.export"
+      },
+      "relatedHelpIds": [
+        "help.equation"
+      ],
+      "commandIds": [
+        "equation.solve"
+      ],
+      "whyBasis": [
+        "REF:intermediate value theorem"
+      ],
+      "values": {
+        "ineq": "x² − 5x + 6 < 0",
+        "range": "2 < x < 3"
+      },
+      "checkIds": [
+        "inequality"
+      ]
+    },
+    {
+      "helpId": "help.matrix-vector",
+      "workspace": "matrix-vector",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.matrixVector.title",
+      "sections": {
+        "what": "v4help.matrixVector.what",
+        "how": "v4help.matrixVector.how",
+        "example": "v4help.matrixVector.example",
+        "method": "v4help.matrixVector.method",
+        "why": "v4help.matrixVector.why",
+        "limits": "v4help.matrixVector.limits",
+        "export": "v4help.matrixVector.export"
+      },
+      "relatedHelpIds": [
+        "help.calculate",
+        "help.equation"
+      ],
+      "commandIds": [
+        "matrix.operate",
+        "vector.operate"
+      ],
+      "whyBasis": [
+        "REF:standard linear algebra",
+        "PCT-DESIGN"
+      ],
+      "values": {
+        "m": {
+          "type": "matrix",
+          "rows": [
+            [
+              "1",
+              "2"
+            ],
+            [
+              "3",
+              "4"
+            ]
+          ]
+        },
+        "det": "−2"
+      },
+      "checkIds": [
+        "det-2x2"
+      ]
+    },
+    {
+      "helpId": "help.database",
+      "workspace": "database",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.database.title",
+      "sections": {
+        "what": "v4help.database.what",
+        "how": "v4help.database.how",
+        "example": "v4help.database.example",
+        "method": "v4help.database.method",
+        "why": "v4help.database.why",
+        "limits": "v4help.database.limits",
+        "export": "v4help.database.export"
+      },
+      "relatedHelpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ],
+      "commandIds": [
+        "database.lookup"
+      ],
+      "whyBasis": [
+        "STD-04",
+        "REF:IUPAC/CIAAW atomic weights 2021"
+      ],
+      "values": {
+        "c": "299792458 m/s"
+      },
+      "checkIds": [
+        "speed-of-light"
+      ]
+    },
+    {
+      "helpId": "help.financial",
+      "workspace": "financial",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.financial.title",
+      "sections": {
+        "what": "v4help.financial.what",
+        "how": "v4help.financial.how",
+        "example": "v4help.financial.example",
+        "method": "v4help.financial.method",
+        "why": "v4help.financial.why",
+        "limits": "v4help.financial.limits",
+        "export": "v4help.financial.export"
+      },
+      "relatedHelpIds": [
+        "help.percentage",
+        "help.date"
+      ],
+      "commandIds": [
+        "finance.calculate"
+      ],
+      "whyBasis": [
+        "REF:time value of money (finance textbooks)"
+      ],
+      "values": {
+        "nominal": "12%",
+        "times": "2",
+        "eff": "12.36%"
+      },
+      "checkIds": [
+        "eff-rate"
+      ]
+    },
+    {
+      "helpId": "help.probability",
+      "workspace": "probability",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.probability.title",
+      "sections": {
+        "what": "v4help.probability.what",
+        "how": "v4help.probability.how",
+        "example": "v4help.probability.example",
+        "method": "v4help.probability.method",
+        "why": "v4help.probability.why",
+        "limits": "v4help.probability.limits",
+        "export": "v4help.probability.export"
+      },
+      "relatedHelpIds": [
+        "help.distribution",
+        "help.statistics"
+      ],
+      "commandIds": [
+        "simulation.run"
+      ],
+      "whyBasis": [
+        "PCT-DESIGN"
+      ],
+      "values": {
+        "p": "1/4"
+      },
+      "checkIds": [
+        "two-heads"
+      ]
+    },
+    {
+      "helpId": "help.graph3d",
+      "workspace": "graph3d",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.graph3d.title",
+      "sections": {
+        "what": "v4help.graph3d.what",
+        "how": "v4help.graph3d.how",
+        "example": "v4help.graph3d.example",
+        "method": "v4help.graph3d.method",
+        "why": "v4help.graph3d.why",
+        "limits": "v4help.graph3d.limits",
+        "export": "v4help.graph3d.export"
+      },
+      "relatedHelpIds": [
+        "help.geometry",
+        "help.graph-table"
+      ],
+      "commandIds": [
+        "graph3d.define",
+        "graph3d.slice",
+        "graph3d.analyze"
+      ],
+      "whyBasis": [
+        "PCT-DESIGN"
+      ],
+      "values": {
+        "r": "5",
+        "z": "z = 3",
+        "circle": "x² + y² = 16",
+        "radius": "4"
+      },
+      "checkIds": [
+        "sphere-slice-z3"
+      ]
+    },
+    {
+      "helpId": "help.geometry",
+      "workspace": "geometry",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.geometry.title",
+      "sections": {
+        "what": "v4help.geometry.what",
+        "how": "v4help.geometry.how",
+        "example": "v4help.geometry.example",
+        "method": "v4help.geometry.method",
+        "why": "v4help.geometry.why",
+        "limits": "v4help.geometry.limits",
+        "export": "v4help.geometry.export"
+      },
+      "relatedHelpIds": [
+        "help.graph3d",
+        "help.spreadsheet"
+      ],
+      "commandIds": [
+        "geometry.define",
+        "geometry.measure",
+        "geometry.animate"
+      ],
+      "whyBasis": [
+        "PCT-DESIGN"
+      ],
+      "values": {
+        "tri": {
+          "type": "list",
+          "items": [
+            {
+              "type": "point",
+              "coords": [
+                "0",
+                "0"
+              ],
+              "label": "A"
+            },
+            {
+              "type": "point",
+              "coords": [
+                "4",
+                "0"
+              ],
+              "label": "B"
+            },
+            {
+              "type": "point",
+              "coords": [
+                "0",
+                "3"
+              ],
+              "label": "C"
+            }
+          ]
+        },
+        "sides": {
+          "type": "list",
+          "items": [
+            "3",
+            "4",
+            "5"
+          ]
+        },
+        "area": "6",
+        "area2": "24"
+      },
+      "checkIds": [
+        "triangle-3-4-5",
+        "dilate-area"
+      ]
+    },
+    {
+      "helpId": "help.history-memory",
+      "workspace": "history",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.historyMemory.title",
+      "sections": {
+        "what": "v4help.historyMemory.what",
+        "how": "v4help.historyMemory.how",
+        "example": "v4help.historyMemory.example",
+        "method": "v4help.historyMemory.method",
+        "why": "v4help.historyMemory.why",
+        "limits": "v4help.historyMemory.limits",
+        "export": "v4help.historyMemory.export"
+      },
+      "relatedHelpIds": [
+        "help.settings-appearance",
+        "help.standard"
+      ],
+      "commandIds": [
+        "artifact.read",
+        "import.preview"
+      ],
+      "whyBasis": [
+        "REF:OWASP CSV Injection",
+        "PCT-DESIGN"
+      ]
+    },
+    {
+      "helpId": "help.minis",
+      "workspace": "minis",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop"
+      ],
+      "desktopOnly": true,
+      "titleKey": "v4help.minis.title",
+      "sections": {
+        "what": "v4help.minis.what",
+        "how": "v4help.minis.how",
+        "example": "v4help.minis.example",
+        "method": "v4help.minis.method",
+        "why": "v4help.minis.why",
+        "limits": "v4help.minis.limits",
+        "export": "v4help.minis.export"
+      },
+      "relatedHelpIds": [
+        "help.standard",
+        "help.history-memory"
+      ],
+      "commandIds": [],
+      "whyBasis": [
+        "PCT-DESIGN"
+      ],
+      "note": "Desktop only (A4-075, A4-076). The web and phone app use the calculator workspace instead and do not show this page."
+    },
+    {
+      "helpId": "help.settings-appearance",
+      "workspace": "settings",
+      "status": "shipped_v3",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.settings.title",
+      "sections": {
+        "what": "v4help.settings.what",
+        "how": "v4help.settings.how",
+        "example": "v4help.settings.example",
+        "method": "v4help.settings.method",
+        "why": "v4help.settings.why",
+        "limits": "v4help.settings.limits",
+        "export": "v4help.settings.export"
+      },
+      "relatedHelpIds": [
+        "help.history-memory",
+        "help.guides"
+      ],
+      "commandIds": [
+        "capabilities.list"
+      ],
+      "whyBasis": [
+        "STD-12"
+      ]
+    },
+    {
+      "helpId": "help.quantities-uncertainty",
+      "workspace": "quantities-uncertainty",
+      "status": "upcoming_v4",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.quantities.title",
+      "sections": {
+        "what": "v4help.quantities.what",
+        "how": "v4help.quantities.how",
+        "example": "v4help.quantities.example",
+        "method": "v4help.quantities.method",
+        "why": "v4help.quantities.why",
+        "limits": "v4help.quantities.limits",
+        "export": "v4help.quantities.export"
+      },
+      "relatedHelpIds": [
+        "help.units",
+        "help.projects-receipts",
+        "help.trust-center"
+      ],
+      "commandIds": [
+        "quantity.evaluate",
+        "uncertainty.propagate"
+      ],
+      "whyBasis": [
+        "STD-03",
+        "STD-05",
+        "STD-06",
+        "D-001",
+        "D-002"
+      ],
+      "values": {
+        "a": "3 m ± 0.01 m",
+        "b": "4 m ± 0.02 m",
+        "area": "12 m²",
+        "u": "≈ 0.0721 m²"
+      },
+      "checkIds": [
+        "area-uncertainty"
+      ],
+      "dependsOnWorkPackages": [
+        "V4-02",
+        "V4-09"
+      ],
+      "note": "Science engine is on branch duet/v4-science-uncertainty and is not merged or wired to the app yet."
+    },
+    {
+      "helpId": "help.projects-receipts",
+      "workspace": "project",
+      "status": "upcoming_v4",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.projects.title",
+      "sections": {
+        "what": "v4help.projects.what",
+        "how": "v4help.projects.how",
+        "example": "v4help.projects.example",
+        "method": "v4help.projects.method",
+        "why": "v4help.projects.why",
+        "limits": "v4help.projects.limits",
+        "export": "v4help.projects.export"
+      },
+      "relatedHelpIds": [
+        "help.export-center",
+        "help.trust-center"
+      ],
+      "commandIds": [
+        "project.inspect",
+        "project.draft",
+        "plan.preview",
+        "plan.apply",
+        "project.undo",
+        "receipt.get",
+        "receipt.replay",
+        "job.status",
+        "job.cancel"
+      ],
+      "whyBasis": [
+        "PCT-DESIGN"
+      ],
+      "dependsOnWorkPackages": [
+        "V4-02",
+        "V4-03",
+        "V4-04",
+        "V4-06"
+      ]
+    },
+    {
+      "helpId": "help.export-center",
+      "workspace": "artifact",
+      "status": "upcoming_v4",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.exportCenter.title",
+      "sections": {
+        "what": "v4help.exportCenter.what",
+        "how": "v4help.exportCenter.how",
+        "example": "v4help.exportCenter.example",
+        "method": "v4help.exportCenter.method",
+        "why": "v4help.exportCenter.why",
+        "limits": "v4help.exportCenter.limits",
+        "export": "v4help.exportCenter.export"
+      },
+      "relatedHelpIds": [
+        "help.projects-receipts",
+        "help.graphing"
+      ],
+      "commandIds": [
+        "export.preview",
+        "export.create",
+        "artifact.read",
+        "import.preview"
+      ],
+      "whyBasis": [
+        "PCT-DESIGN"
+      ],
+      "dependsOnWorkPackages": [
+        "V4-08"
+      ]
+    },
+    {
+      "helpId": "help.agent-control",
+      "workspace": "agent-control",
+      "status": "upcoming_v4",
+      "platforms": [
+        "desktop"
+      ],
+      "desktopOnly": true,
+      "titleKey": "v4help.agentControl.title",
+      "sections": {
+        "what": "v4help.agentControl.what",
+        "how": "v4help.agentControl.how",
+        "example": "v4help.agentControl.example",
+        "method": "v4help.agentControl.method",
+        "why": "v4help.agentControl.why",
+        "limits": "v4help.agentControl.limits",
+        "export": "v4help.agentControl.export"
+      },
+      "relatedHelpIds": [
+        "help.projects-receipts",
+        "help.guides"
+      ],
+      "commandIds": [
+        "capabilities.list",
+        "project.inspect",
+        "project.draft",
+        "plan.preview",
+        "plan.apply",
+        "project.undo",
+        "view.present",
+        "view.inspect"
+      ],
+      "whyBasis": [
+        "PCT-DESIGN"
+      ],
+      "dependsOnWorkPackages": [
+        "V4-01",
+        "V4-03",
+        "V4-05",
+        "V4-06"
+      ],
+      "note": "Desktop only. The web and phone app do not show this page."
+    },
+    {
+      "helpId": "help.guides",
+      "workspace": "guides",
+      "status": "upcoming_v4",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.guides.title",
+      "sections": {
+        "what": "v4help.guides.what",
+        "how": "v4help.guides.how",
+        "example": "v4help.guides.example",
+        "method": "v4help.guides.method",
+        "why": "v4help.guides.why",
+        "limits": "v4help.guides.limits",
+        "export": "v4help.guides.export"
+      },
+      "relatedHelpIds": [
+        "help.trust-center",
+        "help.agent-control"
+      ],
+      "commandIds": [
+        "help.search",
+        "help.get",
+        "demo.replay"
+      ],
+      "whyBasis": [
+        "PCT-DESIGN"
+      ],
+      "values": {
+        "old": "150",
+        "new": "180",
+        "result": "20%"
+      },
+      "dependsOnWorkPackages": [
+        "V4-07"
+      ]
+    },
+    {
+      "helpId": "help.trust-center",
+      "workspace": "trust",
+      "status": "upcoming_v4",
+      "platforms": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ],
+      "desktopOnly": false,
+      "titleKey": "v4help.trustCenter.title",
+      "sections": {
+        "what": "v4help.trustCenter.what",
+        "how": "v4help.trustCenter.how",
+        "example": "v4help.trustCenter.example",
+        "method": "v4help.trustCenter.method",
+        "why": "v4help.trustCenter.why",
+        "limits": "v4help.trustCenter.limits",
+        "export": "v4help.trustCenter.export"
+      },
+      "relatedHelpIds": [
+        "help.quantities-uncertainty",
+        "help.projects-receipts"
+      ],
+      "commandIds": [
+        "capabilities.list"
+      ],
+      "whyBasis": [
+        "PCT-DESIGN"
+      ],
+      "dependsOnWorkPackages": [
+        "V4-01",
+        "V4-07",
+        "V4-10"
+      ]
+    }
+  ]
+}

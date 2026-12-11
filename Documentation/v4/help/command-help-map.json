@@ -1,0 +1,303 @@
+{
+  "schemaVersion": "pct.command-help-map/1",
+  "copyright": "Copyright 2026 Ahmed Emara. Licensed under the Apache License, Version 2.0.",
+  "registrySource": "rev02 proposed_command_registry.json, registryVersion 0.1-draft, status proposed_not_implemented",
+  "provisional": true,
+  "note": "Command ids are provisional until the V4-01 registry lands (owned by Codex). CI should fail when a registry command has no entry here and no exclusion, or when an entry points to a missing help page (A4-039, A4-052).",
+  "exclusions": [],
+  "commands": {
+    "capabilities.list": {
+      "primaryHelpId": "help.trust-center",
+      "helpIds": [
+        "help.settings-appearance",
+        "help.agent-control",
+        "help.trust-center"
+      ]
+    },
+    "help.search": {
+      "primaryHelpId": "help.guides",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    "help.get": {
+      "primaryHelpId": "help.guides",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    "standard.calculate": {
+      "primaryHelpId": "help.standard",
+      "helpIds": [
+        "help.standard"
+      ]
+    },
+    "percent.calculate": {
+      "primaryHelpId": "help.percentage",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    "date.calculate": {
+      "primaryHelpId": "help.date",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    "programmer.calculate": {
+      "primaryHelpId": "help.programmer",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    "units.convert": {
+      "primaryHelpId": "help.units",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    "scientific.calculate": {
+      "primaryHelpId": "help.scientific-pro",
+      "helpIds": [
+        "help.scientific-pro",
+        "help.calculate"
+      ]
+    },
+    "equation.solve": {
+      "primaryHelpId": "help.equation",
+      "helpIds": [
+        "help.equation",
+        "help.inequality"
+      ]
+    },
+    "matrix.operate": {
+      "primaryHelpId": "help.matrix-vector",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    "vector.operate": {
+      "primaryHelpId": "help.matrix-vector",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    "graph.define": {
+      "primaryHelpId": "help.graphing",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table",
+        "help.dynamic-graph",
+        "help.conic",
+        "help.param-polar"
+      ]
+    },
+    "graph.analyze": {
+      "primaryHelpId": "help.graphing",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table",
+        "help.conic"
+      ]
+    },
+    "graph.sweep": {
+      "primaryHelpId": "help.dynamic-graph",
+      "helpIds": [
+        "help.dynamic-graph"
+      ]
+    },
+    "graph3d.define": {
+      "primaryHelpId": "help.graph3d",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    "graph3d.slice": {
+      "primaryHelpId": "help.graph3d",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    "graph3d.analyze": {
+      "primaryHelpId": "help.graph3d",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    "geometry.define": {
+      "primaryHelpId": "help.geometry",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    "geometry.measure": {
+      "primaryHelpId": "help.geometry",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    "geometry.animate": {
+      "primaryHelpId": "help.geometry",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    "statistics.analyze": {
+      "primaryHelpId": "help.statistics",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    "distribution.calculate": {
+      "primaryHelpId": "help.distribution",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    "sheet.recalculate": {
+      "primaryHelpId": "help.spreadsheet",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    "recurrence.calculate": {
+      "primaryHelpId": "help.recursion",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    "finance.calculate": {
+      "primaryHelpId": "help.financial",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    "simulation.run": {
+      "primaryHelpId": "help.probability",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    "database.lookup": {
+      "primaryHelpId": "help.database",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    "quantity.evaluate": {
+      "primaryHelpId": "help.quantities-uncertainty",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    "uncertainty.propagate": {
+      "primaryHelpId": "help.quantities-uncertainty",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    "project.inspect": {
+      "primaryHelpId": "help.projects-receipts",
+      "helpIds": [
+        "help.projects-receipts",
+        "help.agent-control"
+      ]
+    },
+    "project.draft": {
+      "primaryHelpId": "help.projects-receipts",
+      "helpIds": [
+        "help.projects-receipts",
+        "help.agent-control"
+      ]
+    },
+    "plan.preview": {
+      "primaryHelpId": "help.projects-receipts",
+      "helpIds": [
+        "help.projects-receipts",
+        "help.agent-control"
+      ]
+    },
+    "plan.apply": {
+      "primaryHelpId": "help.projects-receipts",
+      "helpIds": [
+        "help.projects-receipts",
+        "help.agent-control"
+      ]
+    },
+    "project.undo": {
+      "primaryHelpId": "help.projects-receipts",
+      "helpIds": [
+        "help.projects-receipts",
+        "help.agent-control"
+      ]
+    },
+    "job.status": {
+      "primaryHelpId": "help.projects-receipts",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    "job.cancel": {
+      "primaryHelpId": "help.projects-receipts",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    "receipt.get": {
+      "primaryHelpId": "help.projects-receipts",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    "receipt.replay": {
+      "primaryHelpId": "help.projects-receipts",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    "view.present": {
+      "primaryHelpId": "help.agent-control",
+      "helpIds": [
+        "help.agent-control"
+      ]
+    },
+    "view.inspect": {
+      "primaryHelpId": "help.agent-control",
+      "helpIds": [
+        "help.agent-control"
+      ]
+    },
+    "demo.replay": {
+      "primaryHelpId": "help.guides",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    "export.preview": {
+      "primaryHelpId": "help.export-center",
+      "helpIds": [
+        "help.export-center"
+      ]
+    },
+    "export.create": {
+      "primaryHelpId": "help.export-center",
+      "helpIds": [
+        "help.export-center"
+      ]
+    },
+    "artifact.read": {
+      "primaryHelpId": "help.history-memory",
+      "helpIds": [
+        "help.history-memory",
+        "help.export-center"
+      ]
+    },
+    "import.preview": {
+      "primaryHelpId": "help.history-memory",
+      "helpIds": [
+        "help.history-memory",
+        "help.export-center"
+      ]
+    }
+  }
+}

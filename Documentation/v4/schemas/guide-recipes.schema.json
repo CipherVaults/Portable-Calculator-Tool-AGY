@@ -1,0 +1,581 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pct:v4/guide-recipes/1",
+  "title": "PCT v4 guide recipes",
+  "description": "Versioned data for guided tours. Command ids are provisional until the V4-01 registry lands. Copyright 2026 Ahmed Emara. Licensed under the Apache License, Version 2.0.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "copyright",
+    "status",
+    "commandIdsProvisional",
+    "commonInvariants",
+    "policy",
+    "recipes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "pct.guide-recipes/1"
+    },
+    "copyright": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "draft_content_not_implemented",
+        "implemented"
+      ]
+    },
+    "commandIdsProvisional": {
+      "type": "boolean"
+    },
+    "commonInvariants": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "policy": {
+      "type": "object",
+      "required": [
+        "progress",
+        "reset",
+        "undo",
+        "sandbox",
+        "interruption",
+        "modes",
+        "themes",
+        "accessibility",
+        "dataPolicy",
+        "values",
+        "comparison"
+      ],
+      "properties": {
+        "modes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/mode"
+          }
+        }
+      }
+    },
+    "recipes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/recipe"
+      }
+    }
+  },
+  "$defs": {
+    "mode": {
+      "enum": [
+        "interactive",
+        "guided",
+        "demo_playback",
+        "reference"
+      ]
+    },
+    "platform": {
+      "enum": [
+        "desktop",
+        "web",
+        "tablet",
+        "phone"
+      ]
+    },
+    "key": {
+      "type": "string",
+      "pattern": "^v4guide\\.[A-Za-z0-9]+(\\.[A-Za-z0-9]+)+$"
+    },
+    "recipe": {
+      "type": "object",
+      "required": [
+        "id",
+        "recipeVersion",
+        "minAppVersion",
+        "titleKey",
+        "summaryKey",
+        "workspace",
+        "workspacesUsed",
+        "platforms",
+        "desktopOnly",
+        "designTargetMinutes",
+        "prerequisites",
+        "dependsOnWorkPackages",
+        "sampleProject",
+        "learnKeys",
+        "steps"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^guide\\.[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "recipeVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "minAppVersion": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "titleKey": {
+          "$ref": "#/$defs/key"
+        },
+        "summaryKey": {
+          "$ref": "#/$defs/key"
+        },
+        "workspace": {
+          "type": "string"
+        },
+        "workspacesUsed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "platforms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/platform"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "desktopOnly": {
+          "type": "boolean"
+        },
+        "desktopOnlyReason": {
+          "type": "string"
+        },
+        "designTargetMinutes": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "prerequisites": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^guide\\."
+          }
+        },
+        "prerequisitesAreAdvisory": {
+          "type": "boolean"
+        },
+        "dependsOnWorkPackages": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^V4-[0-9]{2}$"
+          }
+        },
+        "availability": {
+          "type": "string"
+        },
+        "sampleProject": {
+          "type": "object",
+          "required": [
+            "kind",
+            "seedData"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "guide_scratch",
+                "guide_demo"
+              ]
+            },
+            "seedData": {
+              "type": "string"
+            },
+            "settingsOverride": {
+              "type": "object",
+              "required": [
+                "scope"
+              ],
+              "properties": {
+                "scope": {
+                  "const": "guide_only"
+                }
+              }
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "learnKeys": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/key"
+          },
+          "minItems": 1
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "desktopOnly": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "desktopOnlyReason"
+        ],
+        "properties": {
+          "platforms": {
+            "const": [
+              "desktop"
+            ]
+          }
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": [
+        "id",
+        "textKey",
+        "altTextKey",
+        "highlightTarget",
+        "commands",
+        "expect"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^s[0-9]+$"
+        },
+        "textKey": {
+          "$ref": "#/$defs/key"
+        },
+        "altTextKey": {
+          "$ref": "#/$defs/key"
+        },
+        "highlightTarget": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(\\.[A-Za-z0-9]+)+$",
+          "description": "Semantic target id, not a CSS selector or screen position."
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "provisional"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "provisional": {
+                "type": "boolean"
+              },
+              "args": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "expect": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/expectation"
+          }
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        "helpId": {
+          "type": "string",
+          "pattern": "^help\\."
+        },
+        "platforms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/platform"
+          }
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^V4-[0-9]{2}$"
+          }
+        },
+        "uiAction": {
+          "$ref": "#/$defs/uiAction"
+        }
+      },
+      "anyOf": [
+        {
+          "properties": {
+            "commands": {
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "required": [
+            "uiAction"
+          ]
+        }
+      ],
+      "description": "Every step either runs at least one command or names a uiAction, so demo playback can replay and check it."
+    },
+    "value": {
+      "description": "A displayed value. Strings are canonical (period decimal point, ASCII digits) and reformatted per locale at display time; values with several numbers are typed.",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "items"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "list"
+            },
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/value"
+              }
+            },
+            "brackets": {
+              "enum": [
+                "braces"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "coords"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "point"
+            },
+            "coords": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 3,
+              "items": {
+                "type": "string"
+              }
+            },
+            "label": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "rows"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "matrix"
+            },
+            "rows": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "uiAction": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "description": "An interface action the step performs instead of, or as well as, a command. Demo playback performs it through the interface.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "navigate",
+            "open_panel",
+            "key",
+            "enter_data",
+            "settings",
+            "view_change",
+            "copy_preview",
+            "grant",
+            "revoke",
+            "finish"
+          ]
+        },
+        "args": {
+          "type": "object"
+        }
+      }
+    },
+    "expectation": {
+      "type": "object",
+      "required": [
+        "field"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "equals": {},
+        "approxEquals": {},
+        "relTol": {
+          "type": "string"
+        },
+        "absTol": {
+          "type": "string"
+        },
+        "startsWith": {
+          "type": "string"
+        },
+        "contains": {
+          "type": "string"
+        },
+        "containsResultOf": {
+          "type": "string",
+          "pattern": "^s[0-9]+$"
+        },
+        "excludes": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "unchangedFrom": {
+          "type": "string",
+          "pattern": "^s[0-9]+$"
+        },
+        "checkId": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "tier": {
+          "enum": [
+            "exact",
+            "decimal34",
+            "binary64"
+          ]
+        },
+        "exactness": {
+          "enum": [
+            "exact"
+          ]
+        },
+        "exact": {
+          "type": "boolean"
+        },
+        "decision": {
+          "type": "string",
+          "pattern": "^D-[0-9]{3}$"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "equals"
+          ]
+        },
+        {
+          "required": [
+            "approxEquals"
+          ]
+        },
+        {
+          "required": [
+            "startsWith"
+          ]
+        },
+        {
+          "required": [
+            "contains"
+          ]
+        },
+        {
+          "required": [
+            "containsResultOf"
+          ]
+        },
+        {
+          "required": [
+            "excludes"
+          ]
+        },
+        {
+          "required": [
+            "category"
+          ]
+        },
+        {
+          "required": [
+            "unchangedFrom"
+          ]
+        }
+      ],
+      "if": {
+        "required": [
+          "approxEquals"
+        ]
+      },
+      "then": {
+        "anyOf": [
+          {
+            "required": [
+              "relTol"
+            ]
+          },
+          {
+            "required": [
+              "absTol"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

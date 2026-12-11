@@ -1,0 +1,311 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pct:v4/help-pages/1",
+  "title": "PCT v4 help pages",
+  "description": "One help page per workspace or feature. Copyright 2026 Ahmed Emara. Licensed under the Apache License, Version 2.0.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "copyright",
+    "status",
+    "headingKeys",
+    "pages"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "pct.help-pages/1"
+    },
+    "copyright": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "draft_content_not_implemented",
+        "implemented"
+      ]
+    },
+    "headingKeys": {
+      "type": "object",
+      "required": [
+        "what",
+        "how",
+        "example",
+        "method",
+        "why",
+        "limits",
+        "export",
+        "related"
+      ]
+    },
+    "pages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "helpId",
+          "workspace",
+          "status",
+          "platforms",
+          "desktopOnly",
+          "titleKey",
+          "sections",
+          "relatedHelpIds",
+          "commandIds",
+          "whyBasis"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "helpId": {
+            "type": "string",
+            "pattern": "^help\\.[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "workspace": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "shipped_v3",
+              "upcoming_v4"
+            ]
+          },
+          "platforms": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "desktop",
+                "web",
+                "tablet",
+                "phone"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "desktopOnly": {
+            "type": "boolean"
+          },
+          "titleKey": {
+            "type": "string",
+            "pattern": "^v4help\\."
+          },
+          "sections": {
+            "type": "object",
+            "required": [
+              "what",
+              "how",
+              "example",
+              "method",
+              "why",
+              "limits",
+              "export"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "what": {
+                "type": "string",
+                "pattern": "^v4help\\."
+              },
+              "how": {
+                "type": "string",
+                "pattern": "^v4help\\."
+              },
+              "example": {
+                "type": "string",
+                "pattern": "^v4help\\."
+              },
+              "method": {
+                "type": "string",
+                "pattern": "^v4help\\."
+              },
+              "why": {
+                "type": "string",
+                "pattern": "^v4help\\."
+              },
+              "limits": {
+                "type": "string",
+                "pattern": "^v4help\\."
+              },
+              "export": {
+                "type": "string",
+                "pattern": "^v4help\\."
+              }
+            }
+          },
+          "relatedHelpIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^help\\."
+            },
+            "minItems": 1
+          },
+          "commandIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/value"
+            }
+          },
+          "checkIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dependsOnWorkPackages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^V4-[0-9]{2}$"
+            }
+          },
+          "note": {
+            "type": "string"
+          },
+          "whyBasis": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^(STD-[0-9]{2}|D-[0-9]{3}|REF:.+|PCT-DESIGN)$"
+            },
+            "description": "What the why note rests on: a standards-register id, an owner decision, another named reference, or PCT-DESIGN for a PCT design choice."
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "desktopOnly": {
+                  "const": true
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "note"
+              ],
+              "properties": {
+                "platforms": {
+                  "const": [
+                    "desktop"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "upcoming_v4"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "dependsOnWorkPackages"
+              ],
+              "properties": {
+                "dependsOnWorkPackages": {
+                  "minItems": 1
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "value": {
+      "description": "A displayed value. Strings are canonical (period decimal point, ASCII digits) and reformatted per locale at display time; values with several numbers are typed.",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "items"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "list"
+            },
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/value"
+              }
+            },
+            "brackets": {
+              "enum": [
+                "braces"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "coords"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "point"
+            },
+            "coords": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 3,
+              "items": {
+                "type": "string"
+              }
+            },
+            "label": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "rows"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "matrix"
+            },
+            "rows": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

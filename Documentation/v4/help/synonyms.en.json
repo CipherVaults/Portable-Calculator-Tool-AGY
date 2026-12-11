@@ -1,0 +1,663 @@
+{
+  "schemaVersion": "pct.help-synonyms/1",
+  "copyright": "Copyright 2026 Ahmed Emara. Licensed under the Apache License, Version 2.0.",
+  "locale": "en",
+  "note": "English search terms. Each locale gets its own synonyms file; terms are not machine translated. Matching is case-insensitive. Search filters every result by the target page's platforms, so desktop-only pages never appear on web, tablet or phone; an entry with a platforms list is shown only there.",
+  "entries": [
+    {
+      "term": "interest",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "compound interest",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "loan payment",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "mortgage",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "effective rate",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "internal rate of return",
+      "helpIds": [
+        "help.financial"
+      ],
+      "noteKey": "v4help.synonym.n005"
+    },
+    {
+      "term": "depreciation",
+      "helpIds": [
+        "help.financial"
+      ]
+    },
+    {
+      "term": "percent",
+      "helpIds": [
+        "help.percentage",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "percentage change",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "percentage points",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n009"
+    },
+    {
+      "term": "discount",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "markup",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "margin",
+      "helpIds": [
+        "help.percentage",
+        "help.financial"
+      ]
+    },
+    {
+      "term": "vat",
+      "helpIds": [
+        "help.percentage"
+      ],
+      "noteKey": "v4help.synonym.n013"
+    },
+    {
+      "term": "sales tax",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "tip",
+      "helpIds": [
+        "help.percentage"
+      ]
+    },
+    {
+      "term": "standard deviation",
+      "helpIds": [
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n016"
+    },
+    {
+      "term": "variance",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "mean",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "average",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "median",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "quartile",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "regression",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "line of best fit",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "residual",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "correlation",
+      "helpIds": [
+        "help.statistics",
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n025"
+    },
+    {
+      "term": "hypothesis test",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "p-value",
+      "helpIds": [
+        "help.statistics",
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "confidence interval",
+      "helpIds": [
+        "help.statistics"
+      ]
+    },
+    {
+      "term": "inverse distribution",
+      "helpIds": [
+        "help.distribution"
+      ],
+      "noteKey": "v4help.synonym.n029"
+    },
+    {
+      "term": "quantile",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "critical value",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "normal distribution",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "bell curve",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "t distribution",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "binomial",
+      "helpIds": [
+        "help.distribution"
+      ]
+    },
+    {
+      "term": "rank",
+      "helpIds": [
+        "help.matrix-vector",
+        "help.statistics"
+      ],
+      "noteKey": "v4help.synonym.n036"
+    },
+    {
+      "term": "determinant",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "inverse matrix",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "cross product",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "dot product",
+      "helpIds": [
+        "help.matrix-vector"
+      ]
+    },
+    {
+      "term": "circle section",
+      "helpIds": [
+        "help.graph3d",
+        "help.geometry"
+      ],
+      "noteKey": "v4help.synonym.n041"
+    },
+    {
+      "term": "cross section",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "slice",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "sphere",
+      "helpIds": [
+        "help.graph3d"
+      ]
+    },
+    {
+      "term": "triangle",
+      "helpIds": [
+        "help.geometry"
+      ]
+    },
+    {
+      "term": "angle",
+      "helpIds": [
+        "help.geometry",
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "area",
+      "helpIds": [
+        "help.geometry",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "roots",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "zeros",
+      "helpIds": [
+        "help.equation",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "solve",
+      "helpIds": [
+        "help.equation"
+      ]
+    },
+    {
+      "term": "plot",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "graph",
+      "helpIds": [
+        "help.graphing",
+        "help.graph-table"
+      ]
+    },
+    {
+      "term": "table of values",
+      "helpIds": [
+        "help.graph-table",
+        "help.graphing"
+      ]
+    },
+    {
+      "term": "parabola",
+      "helpIds": [
+        "help.graph-table",
+        "help.conic"
+      ]
+    },
+    {
+      "term": "ellipse",
+      "helpIds": [
+        "help.conic"
+      ]
+    },
+    {
+      "term": "polar",
+      "helpIds": [
+        "help.param-polar"
+      ]
+    },
+    {
+      "term": "sequence",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "fibonacci",
+      "helpIds": [
+        "help.recursion"
+      ]
+    },
+    {
+      "term": "fraction",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "complex number",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "imaginary",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "integral",
+      "helpIds": [
+        "help.calculate"
+      ]
+    },
+    {
+      "term": "hex",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "binary",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "two's complement",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "bitwise",
+      "helpIds": [
+        "help.programmer"
+      ]
+    },
+    {
+      "term": "convert units",
+      "helpIds": [
+        "help.units"
+      ]
+    },
+    {
+      "term": "temperature",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "kelvin",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "constant",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "periodic table",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "atomic weight",
+      "helpIds": [
+        "help.database"
+      ]
+    },
+    {
+      "term": "days between dates",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "business days",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "age",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "countdown",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "week number",
+      "helpIds": [
+        "help.date"
+      ]
+    },
+    {
+      "term": "random",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "dice",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "simulation",
+      "helpIds": [
+        "help.probability"
+      ]
+    },
+    {
+      "term": "monte carlo",
+      "helpIds": [
+        "help.quantities-uncertainty",
+        "help.probability"
+      ]
+    },
+    {
+      "term": "uncertainty",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "error propagation",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "tolerance",
+      "helpIds": [
+        "help.quantities-uncertainty"
+      ],
+      "noteKey": "v4help.synonym.n084"
+    },
+    {
+      "term": "units of measure",
+      "helpIds": [
+        "help.units",
+        "help.quantities-uncertainty"
+      ]
+    },
+    {
+      "term": "spreadsheet",
+      "helpIds": [
+        "help.spreadsheet"
+      ]
+    },
+    {
+      "term": "csv",
+      "helpIds": [
+        "help.statistics",
+        "help.spreadsheet",
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "backup",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "memory",
+      "helpIds": [
+        "help.history-memory",
+        "help.standard"
+      ]
+    },
+    {
+      "term": "history",
+      "helpIds": [
+        "help.history-memory"
+      ]
+    },
+    {
+      "term": "shortcuts",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "dark mode",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "language",
+      "helpIds": [
+        "help.settings-appearance"
+      ]
+    },
+    {
+      "term": "mini calculator",
+      "helpIds": [
+        "help.minis"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "receipt",
+      "helpIds": [
+        "help.projects-receipts"
+      ]
+    },
+    {
+      "term": "export",
+      "helpIds": [
+        "help.history-memory",
+        "help.graphing",
+        "help.export-center"
+      ],
+      "noteKey": "v4help.synonym.n096"
+    },
+    {
+      "term": "ai",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "mcp",
+      "helpIds": [
+        "help.agent-control"
+      ],
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "term": "tour",
+      "helpIds": [
+        "help.guides"
+      ]
+    },
+    {
+      "term": "accuracy",
+      "helpIds": [
+        "help.trust-center"
+      ]
+    },
+    {
+      "term": "certified",
+      "helpIds": [
+        "help.trust-center"
+      ],
+      "noteKey": "v4help.synonym.n101"
+    }
+  ]
+}
