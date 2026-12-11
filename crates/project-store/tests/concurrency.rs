@@ -16,7 +16,7 @@
 //! this lane's checks). They say nothing about power loss on real hardware; that is covered
 //! only by the in-memory model in `crash.rs`.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Barrier};
 
 use project_store::vfs::{FaultFs, FaultPoint, RealFs};
@@ -434,7 +434,7 @@ fn sigkill_during_commits_never_breaks_the_project() {
 }
 
 #[cfg(unix)]
-fn recover(root: &Path, round: u64) -> ProjectStore {
+fn recover(root: &std::path::Path, round: u64) -> ProjectStore {
     let st = ProjectStore::open_dir(root)
         .unwrap_or_else(|e| panic!("round {round}: reopen after SIGKILL: {e}"));
     st.verify()

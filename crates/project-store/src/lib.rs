@@ -9,6 +9,9 @@
 //! - [`vfs`]: the filesystem surface the store uses, plus a crash-injecting wrapper.
 //! - [`migrate`]: lossless import and export of v1/v2 `portable-calculator-bundle` backups.
 //! - [`simfs`]: an in-memory power-loss model used by the crash tests.
+//! - [`job`]: job states, the transition table, budgets and status records (all targets).
+//! - `supervisor` (not on wasm): two lanes of worker threads with budgets, cancel, idempotent
+//!   submission, crash isolation and publish-with-expected-head.
 //!
 //! The crate has no network code and no `unsafe`.
 
@@ -17,9 +20,12 @@
 pub mod canon;
 pub mod error;
 pub mod ids;
+pub mod job;
 pub mod migrate;
 pub mod simfs;
 pub mod store;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod supervisor;
 pub mod vfs;
 
 pub use canon::{CanonError, Value};

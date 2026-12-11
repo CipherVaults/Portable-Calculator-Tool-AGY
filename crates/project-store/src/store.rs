@@ -202,7 +202,21 @@ impl ProjectStore<RealFs> {
 
 fn temp_name(stem: &str, attempt: u64) -> String {
     let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
-    format!("{stem}.{}.{seq}.{attempt}.tmp", std::process::id())
+    format!("{stem}.{}.{seq}.{attempt}.tmp", process_tag())
+}
+
+/// The process id where the platform has one. On wasm `std::process::id` is unsupported (it
+/// panics), and there is only one process, so 0 is used; exclusive create still keeps names
+/// from colliding.
+fn process_tag() -> u32 {
+    #[cfg(target_family = "wasm")]
+    {
+        0
+    }
+    #[cfg(not(target_family = "wasm"))]
+    {
+        std::process::id()
+    }
 }
 
 fn blob_name(id: &ObjectId) -> String {
