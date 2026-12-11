@@ -293,7 +293,16 @@ impl<F: Vfs> ProjectStore<F> {
             std::str::from_utf8(&raw).map_err(|_| StoreError::Corrupt { what: "project" })?;
         let v = Value::parse(text).map_err(|_| StoreError::Corrupt { what: "project" })?;
         let obj = v.as_obj().ok_or(StoreError::Corrupt { what: "project" })?;
-        if obj.get("format").and_then(Value::as_str) != Some(PROJECT_FORMAT) || obj.len() != 2 {
+        let format = obj.get("format").and_then(Value::as_str);
+        if format != Some(PROJECT_FORMAT) {
+            if format.is_some_and(is_newer_project_format) {
+                return Err(StoreError::Unsupported {
+                    what: "project_format",
+                });
+            }
+            return Err(StoreError::Corrupt { what: "project" });
+        }
+        if obj.len() != 2 {
             return Err(StoreError::Corrupt { what: "project" });
         }
         let id = obj
@@ -325,7 +334,7 @@ impl<F: Vfs> ProjectStore<F> {
             .read(Area::Root, HEAD, 128)
             .map_err(StoreError::io("read_head"))?
         else {
-            return Ok(None);
+            return self.no_head();
         };
         let text = std::str::from_utf8(&raw).map_err(|_| StoreError::Corrupt { what: "head" })?;
         let line = text
@@ -334,6 +343,29 @@ impl<F: Vfs> ProjectStore<F> {
         RevisionId::parse(line)
             .map(Some)
             .map_err(|_| StoreError::Corrupt { what: "head" })
+    }
+
+    /// HEAD is absent. That is a fresh project, or a first commit that died before moving the
+    /// head. The store never deletes HEAD, so a revision that has a parent means HEAD was
+    /// lost: refuse instead of reading the project as empty (which would let `gc` delete the
+    /// whole history and a new first commit start over).
+    fn no_head(&self) -> Result<Option<RevisionId>, StoreError> {
+        for name in self
+            .fs
+            .list(Area::Revisions)
+            .map_err(StoreError::io("list_revisions"))?
+        {
+            let Some(stem) = content_stem(&name) else {
+                continue;
+            };
+            let id = RevisionId::from_hex(stem.to_string());
+            if let Ok(r) = self.read_revision(&id) {
+                if r.parent.is_some() {
+                    return Err(StoreError::Corrupt { what: "head" });
+                }
+            }
+        }
+        Ok(None)
     }
 
     /// Reads and integrity-checks one revision.
@@ -752,11 +784,24 @@ impl<F: Vfs> ProjectStore<F> {
         // --- phase 6/7: move the head, then make the move durable (commit point) ----------
         self.phase(Phase::SwapHead)?;
         let head_line = format!("{rev_id}\n");
-        self.install(Area::Root, HEAD, head_line.as_bytes(), "write_head")?;
-        self.phase(Phase::FsyncDir)?;
-        self.fs
-            .sync_dir(Area::Root)
-            .map_err(StoreError::io("sync_head"))?;
+        if let Err(e) = self.install(Area::Root, HEAD, head_line.as_bytes(), "write_head") {
+            // The rename may have happened before the failure (a platform that syncs after
+            // renaming). Never report "nothing changed" when the head did move.
+            return match self.head() {
+                Ok(Some(h)) if h == rev_id => Err(StoreError::Unconfirmed { head: rev_id }),
+                _ => Err(e),
+            };
+        }
+        // Past the commit point: the new head is visible, so a failure here is reported as
+        // Unconfirmed, never as "nothing changed".
+        let durable = self.phase(Phase::FsyncDir).and_then(|()| {
+            self.fs
+                .sync_dir(Area::Root)
+                .map_err(StoreError::io("sync_head"))
+        });
+        if durable.is_err() {
+            return Err(StoreError::Unconfirmed { head: rev_id });
+        }
         Ok(CommitOutcome::Committed {
             head: rev_id,
             number,
@@ -861,7 +906,7 @@ impl<F: Vfs> ProjectStore<F> {
     }
 
     /// True when `rev` (claimed number `number`) is in the head's history and inside the
-    /// idempotency window.
+    /// idempotency window. Walks back from the head; `gc` uses `live_by_number` instead.
     fn is_live(
         &self,
         rev: &RevisionId,
@@ -895,7 +940,11 @@ impl<F: Vfs> ProjectStore<F> {
             .iter()
             .flat_map(|r| r.objects.values().map(ObjectId::hex))
             .collect();
-        let head_rev = revs.first();
+        // History is newest first and numbers go down by one, so index it once (instead of
+        // walking back from the head for every idempotency record).
+        let head_number = revs.first().map_or(0, |r| r.number);
+        let by_number: BTreeMap<u64, &RevisionId> =
+            revs.iter().map(|r| (r.number, &r.id)).collect();
         let mut report = GcReport::default();
 
         for name in self
@@ -956,7 +1005,7 @@ impl<F: Vfs> ProjectStore<F> {
                 .read(Area::Idem, &name, MAX_SMALL_FILE)
                 .map_err(StoreError::io("read_idempotency"))?;
             let live = match raw.as_deref().and_then(parse_idem_any) {
-                Some((rev, number)) => self.is_live(&rev, number, head_rev)?,
+                Some((rev, number)) => live_by_number(&by_number, head_number, &rev, number),
                 None => false,
             };
             if !live {
@@ -985,6 +1034,31 @@ impl<F: Vfs> ProjectStore<F> {
             .remove(area, name)
             .map_err(StoreError::io("gc_remove"))
     }
+}
+
+/// The map form of `is_live`, for `gc`.
+fn live_by_number(
+    by_number: &BTreeMap<u64, &RevisionId>,
+    head_number: u64,
+    rev: &RevisionId,
+    number: u64,
+) -> bool {
+    if number == 0 || number > head_number || head_number - number >= IDEMPOTENCY_WINDOW {
+        return false;
+    }
+    by_number.get(&number).is_some_and(|id| *id == rev)
+}
+
+/// True for `agy.project.vN` with N above this build's version.
+fn is_newer_project_format(format: &str) -> bool {
+    let current = PROJECT_FORMAT
+        .rsplit_once(".v")
+        .and_then(|(_, n)| n.parse::<u64>().ok());
+    let found = format
+        .strip_prefix("agy.project.v")
+        .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        .and_then(|n| n.parse::<u64>().ok());
+    matches!((current, found), (Some(c), Some(f)) if f > c)
 }
 
 fn parse_idem_fields(raw: &[u8]) -> Option<BTreeMap<String, Value>> {

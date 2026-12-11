@@ -210,7 +210,23 @@ impl Vfs for RealFs {
         let mut created_root = false;
         if let Some(parent) = self.root.parent() {
             if !parent.as_os_str().is_empty() {
+                // Folders that do not exist yet, outermost first. Each new folder's entry
+                // lives in its own parent, so that parent is synced once the folder exists.
+                let mut missing = Vec::new();
+                let mut cur = Some(parent);
+                while let Some(dir) = cur.filter(|d| !d.as_os_str().is_empty()) {
+                    if std::fs::symlink_metadata(dir).is_ok() {
+                        break;
+                    }
+                    missing.push(dir.to_path_buf());
+                    cur = dir.parent();
+                }
                 std::fs::create_dir_all(parent)?;
+                for dir in missing.iter().rev() {
+                    if let Some(up) = dir.parent().filter(|u| !u.as_os_str().is_empty()) {
+                        fsync_dir_path(up)?;
+                    }
+                }
             }
             created_root = private_dir(&self.root)?;
             if created_root && !parent.as_os_str().is_empty() {

@@ -3,13 +3,19 @@
 
 //! Job records and the job state machine (V4-04, DESIGN.md section 3).
 //!
-//! This module has no threads, no clock of its own and no I/O, so it builds for every target,
-//! wasm included. A host that runs jobs elsewhere (for example a Web Worker) uses these types
-//! and the transition table directly. The native threaded runner is in `supervisor`.
+//! This module has no threads and no I/O, so it builds for every target, wasm included. Its
+//! only clock, [`SystemClock`], is left out on `wasm32-unknown-unknown`, where the standard
+//! clock is not available; a browser host passes its own [`Clock`]. A host that runs jobs
+//! elsewhere (for example a Web Worker) uses these types and the transition table directly.
+//! The native threaded runner is in `supervisor`.
+//!
+//! Which hosts may run heavy jobs at all is decided by [`HostProfile::admit`] (A4-023).
 
 use std::fmt;
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+use std::time::Instant;
 
 use crate::canon::{tagged_sha256_hex, CanonError, Value};
 use crate::ids::RevisionId;
@@ -113,6 +119,44 @@ impl Lane {
         match self {
             Lane::Interactive => 0,
             Lane::Heavy => 1,
+        }
+    }
+}
+
+/// Where the app is running, for the one admission rule that depends on it (A4-023).
+///
+/// Heavy jobs need a worker that can be stopped without freezing the page. The desktop app
+/// has worker threads, and the web app has a Web Worker. The single-file web build opened
+/// straight from disk may have no Worker at all; there a heavy job is refused up front with
+/// `unsupported_platform`, instead of running on the page's only thread with a cancel button
+/// that could not work. Light jobs run everywhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostProfile {
+    /// Desktop app: native worker threads (the `supervisor` module).
+    Desktop,
+    /// Web or installed web app with a working Web Worker.
+    WebWithWorker,
+    /// Single-file web build without a usable Worker.
+    SingleFileNoWorker,
+}
+
+impl HostProfile {
+    /// `Ok` when a job of `lane` may be queued on this host, otherwise the refusal code the
+    /// job is created with (state `failed`, no transition, nothing run).
+    pub fn admit(self, lane: Lane) -> Result<(), JobErrorCode> {
+        match (self, lane) {
+            (HostProfile::SingleFileNoWorker, Lane::Heavy) => {
+                Err(JobErrorCode::UnsupportedPlatform)
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Heavy-lane workers a native supervisor should start on this host.
+    pub fn heavy_workers(self) -> usize {
+        match self.admit(Lane::Heavy) {
+            Ok(()) => 1,
+            Err(_) => 0,
         }
     }
 }
@@ -333,11 +377,13 @@ pub trait Clock: Send + Sync {
 }
 
 /// The real monotonic clock.
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 #[derive(Debug, Clone, Copy)]
 pub struct SystemClock {
     start: Instant,
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl SystemClock {
     pub fn new() -> Self {
         Self {
@@ -346,12 +392,14 @@ impl SystemClock {
     }
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl Default for SystemClock {
     fn default() -> Self {
         Self::new()
     }
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl Clock for SystemClock {
     fn now(&self) -> Duration {
         self.start.elapsed()
@@ -378,5 +426,23 @@ impl ManualClock {
 impl Clock for ManualClock {
     fn now(&self) -> Duration {
         *self.now.lock().unwrap_or_else(|p| p.into_inner())
+    }
+}
+
+#[cfg(test)]
+mod host_tests {
+    use super::*;
+
+    #[test]
+    fn only_the_no_worker_single_file_build_refuses_heavy_jobs() {
+        for p in [HostProfile::Desktop, HostProfile::WebWithWorker] {
+            assert_eq!(p.admit(Lane::Heavy), Ok(()));
+            assert_eq!(p.admit(Lane::Interactive), Ok(()));
+            assert_eq!(p.heavy_workers(), 1);
+        }
+        let p = HostProfile::SingleFileNoWorker;
+        assert_eq!(p.admit(Lane::Heavy), Err(JobErrorCode::UnsupportedPlatform));
+        assert_eq!(p.admit(Lane::Interactive), Ok(()));
+        assert_eq!(p.heavy_workers(), 0);
     }
 }

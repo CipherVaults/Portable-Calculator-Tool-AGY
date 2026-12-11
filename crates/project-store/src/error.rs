@@ -9,8 +9,8 @@ use std::io;
 use crate::canon::CanonError;
 use crate::ids::RevisionId;
 
-/// Failure of a store operation. Every variant that comes back from `commit` means
-/// nothing new became visible: the head is unchanged.
+/// Failure of a store operation. Every variant that comes back from `commit` except
+/// [`StoreError::Unconfirmed`] means nothing new became visible: the head is unchanged.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StoreError {
     /// `expected_head` is not the current head; nothing was written.
@@ -27,8 +27,17 @@ pub enum StoreError {
     Corrupt { what: &'static str },
     /// The named item does not exist.
     NotFound { what: &'static str },
-    /// Another holder has the project's writer lock (only from `try_` operations).
+    /// Reserved for a future non-blocking lock attempt. No operation returns it today:
+    /// every operation waits for the project's writer lock.
     Busy,
+    /// The project was written by a newer format version this build cannot read. Nothing
+    /// was read past the version check and nothing was written.
+    Unsupported { what: &'static str },
+    /// The head moved to `head`, but the step that makes the move survive power loss
+    /// failed. The new revision is visible now; it may be lost on power loss. Repeating
+    /// the same request with the same idempotency key finishes the job (it replays and
+    /// syncs) and answers with the same head.
+    Unconfirmed { head: RevisionId },
     /// The project root already holds a project.
     AlreadyExists,
     /// An operating-system I/O failure during the named step.
@@ -50,6 +59,8 @@ impl StoreError {
             StoreError::Corrupt { .. } => "corrupt",
             StoreError::NotFound { .. } => "not_found",
             StoreError::Busy => "busy",
+            StoreError::Unsupported { .. } => "unsupported_version",
+            StoreError::Unconfirmed { .. } => "unconfirmed",
             StoreError::AlreadyExists => "already_exists",
             StoreError::Io { .. } => "io",
         }
@@ -73,6 +84,10 @@ impl fmt::Display for StoreError {
             StoreError::TooLarge { limit } => write!(f, "too_large: {limit}"),
             StoreError::Corrupt { what } => write!(f, "corrupt: {what}"),
             StoreError::NotFound { what } => write!(f, "not_found: {what}"),
+            StoreError::Unsupported { what } => write!(f, "unsupported_version: {what}"),
+            StoreError::Unconfirmed { .. } => f.write_str(
+                "unconfirmed: the change is visible but not yet safe against power loss",
+            ),
             StoreError::Io { step, kind } => write!(f, "io: {step} ({kind})"),
             other => f.write_str(other.code()),
         }

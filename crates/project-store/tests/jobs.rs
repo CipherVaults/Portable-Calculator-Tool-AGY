@@ -1039,3 +1039,158 @@ fn status_json_has_the_schema_shape() {
     assert_eq!(Budgets::HEAVY.validate(), Ok(()));
     no_illegal(&h);
 }
+
+// ------------------------------------------------------------------- review follow-ups
+
+struct PanickingPublisher;
+
+impl Publisher for PanickingPublisher {
+    fn publish(
+        &self,
+        _job: &JobId,
+        _actor: Actor,
+        _base: Option<&RevisionId>,
+        _changes: Vec<Change>,
+    ) -> Result<RevisionId, PublishError> {
+        panic!("publisher bug")
+    }
+}
+
+#[test]
+fn a_panicking_publisher_fails_the_job_and_the_worker_keeps_going() {
+    let mut cfg = SupervisorConfig::new("panicky");
+    cfg.interactive_workers = 1;
+    cfg.heavy_workers = 0;
+    let p: Arc<dyn Publisher> = Arc::new(PanickingPublisher);
+    let sup = Supervisor::start(cfg, Some(p)).expect("start");
+    let out = || JobOutput {
+        value: None,
+        changes: change(1),
+    };
+    for tag in ["first", "second"] {
+        let id = sup
+            .submit(spec(Lane::Interactive, tag), quick(out()))
+            .expect("submit");
+        let st = sup.wait(&id, LONG).expect("status");
+        assert_eq!(st.state, JobState::Failed, "{tag}: never stuck in running");
+        assert_eq!(st.error, Some(JobErrorCode::StoreFailed), "{tag}");
+        assert_eq!(st.result_head, None, "{tag}");
+    }
+    // The single worker survived both panics and still runs plain jobs.
+    let id = sup
+        .submit(
+            spec(Lane::Interactive, "plain"),
+            quick(JobOutput::default()),
+        )
+        .expect("submit");
+    assert_eq!(sup.wait(&id, LONG).expect("st").state, JobState::Succeeded);
+    sup.shutdown(LONG);
+}
+
+#[test]
+fn keeping_zero_finished_jobs_is_refused() {
+    let mut cfg = SupervisorConfig::new("zero");
+    cfg.max_retained = 0;
+    assert_eq!(
+        Supervisor::start(cfg, None).err(),
+        Some(SubmitError::Invalid("max_retained_zero"))
+    );
+}
+
+#[test]
+fn job_ids_do_not_repeat_after_a_restart() {
+    let id_of = || {
+        let mut cfg = SupervisorConfig::new("same-label");
+        cfg.heavy_workers = 0;
+        let sup = Supervisor::start(cfg, None).expect("start");
+        let id = sup
+            .submit(spec(Lane::Interactive, "same"), quick(JobOutput::default()))
+            .expect("submit");
+        sup.shutdown(LONG);
+        id
+    };
+    assert_ne!(id_of(), id_of(), "a restart must not reuse a job id");
+}
+
+#[test]
+fn heavy_jobs_on_a_no_worker_host_use_the_shared_refusal_code() {
+    use project_store::job::HostProfile;
+    let host = HostProfile::SingleFileNoWorker;
+    let mut cfg = SupervisorConfig::new("single-file");
+    cfg.heavy_workers = host.heavy_workers();
+    let sup = Supervisor::start(cfg, None).expect("start");
+    let id = sup
+        .submit(spec(Lane::Heavy, "mesh"), quick(JobOutput::default()))
+        .expect("refused job is still recorded");
+    let st = sup.status(&id).expect("status");
+    assert_eq!(st.state, JobState::Failed);
+    assert_eq!(Err(st.error.expect("code")), host.admit(Lane::Heavy));
+    sup.shutdown(LONG);
+}
+
+mod common;
+
+#[test]
+fn a_save_whose_last_sync_fails_is_retried_and_confirmed() {
+    use common::ErrFs;
+    use project_store::simfs::SimFs;
+    let sim = Arc::new(SimFs::new());
+    let fs = Arc::new(ErrFs::new(Arc::clone(&sim)));
+    let pid = ProjectId::new("proj-unconfirmed").expect("pid");
+    let store = Arc::new(ProjectStore::create(Arc::clone(&fs), pid.clone()).expect("create"));
+    let h0 = store
+        .commit(CommitRequest {
+            scope: pid,
+            idempotency_key: None,
+            expected_head: None,
+            changes: change(0),
+            actor: Actor::Human,
+            session: None,
+        })
+        .expect("seed")
+        .head()
+        .clone();
+
+    // Count a publish's steps on a copy, then fail only the last one (the head's sync).
+    let probe_sim = Arc::new(sim.after_process_kill());
+    let probe = Arc::new(ErrFs::new(Arc::clone(&probe_sim)));
+    let probe_store = Arc::new(ProjectStore::open(Arc::clone(&probe)).expect("open"));
+    probe.arm(usize::MAX, std::io::ErrorKind::Other, false);
+    probe_store
+        .publish(
+            &JobId::derive("probe", 1, "d"),
+            Actor::Agent,
+            Some(&h0),
+            change(5),
+        )
+        .expect("probe publish");
+    let steps = probe.ops();
+
+    let mut cfg = SupervisorConfig::new("unconfirmed");
+    cfg.heavy_workers = 0;
+    let p: Arc<dyn Publisher> = store.clone();
+    let sup = Supervisor::start(cfg, Some(p)).expect("start");
+    fs.arm(steps - 1, std::io::ErrorKind::StorageFull, false);
+    let mut sp = spec(Lane::Interactive, "save");
+    sp.base_head = Some(h0.clone());
+    let id = sup
+        .submit(
+            sp,
+            quick(JobOutput {
+                value: None,
+                changes: change(5),
+            }),
+        )
+        .expect("submit");
+    let st = sup.wait(&id, LONG).expect("status");
+    assert_eq!(fs.fired(), 1, "the head's sync failed once");
+    assert_eq!(st.state, JobState::Succeeded, "{st:?}");
+    let head = store.head().expect("head").expect("some");
+    assert_eq!(st.result_head.as_ref(), Some(&head));
+    assert_ne!(head, h0);
+    // Confirmed means durable: a power cut right now keeps the new head.
+    let lost = Arc::new(sim.after_power_loss(|_, _| false));
+    let after = ProjectStore::open(lost).expect("open after power loss");
+    assert_eq!(after.head().expect("head"), Some(head));
+    sup.shutdown(LONG);
+}

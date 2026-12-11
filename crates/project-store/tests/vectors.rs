@@ -167,7 +167,14 @@ fn store_trace_replays_on_power_loss_model() {
             let err = store
                 .commit(request)
                 .expect_err("crash must stop the commit");
-            assert_eq!(err.code(), "io", "step {n}");
+            // A stop after the head moved is past the commit point: the store must not say
+            // "nothing changed" there, so it answers Unconfirmed instead of a plain I/O error.
+            let want = if phase == Phase::FsyncDir {
+                "unconfirmed"
+            } else {
+                "io"
+            };
+            assert_eq!(err.code(), want, "step {n}");
             assert!(fs.crashed(), "step {n} crashed");
             drop(store);
 

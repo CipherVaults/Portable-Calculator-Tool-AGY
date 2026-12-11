@@ -171,6 +171,8 @@ impl Lenient<'_> {
             Some(b'{') => {
                 self.i += 1;
                 let mut pairs: Vec<(Vec<u16>, Value)> = Vec::new();
+                let mut seen: std::collections::HashSet<Vec<u16>> =
+                    std::collections::HashSet::new();
                 self.ws();
                 if self.s.get(self.i) == Some(&b'}') {
                     self.i += 1;
@@ -185,7 +187,7 @@ impl Lenient<'_> {
                     }
                     self.i += 1;
                     let v = self.value(depth + 1)?;
-                    if pairs.iter().any(|(pk, _)| *pk == k) {
+                    if !seen.insert(k.clone()) {
                         return Err(LegacyError::DuplicateKey);
                     }
                     pairs.push((k, v));

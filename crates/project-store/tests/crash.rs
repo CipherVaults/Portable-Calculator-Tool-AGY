@@ -20,7 +20,7 @@ use std::sync::Arc;
 use project_store::simfs::SimFs;
 use project_store::{
     Actor, Change, CommitOutcome, CommitRequest, IdempotencyKey, ObjectKey, ProjectId,
-    ProjectStore, RevisionId, Value,
+    ProjectStore, RevisionId, StoreError, Value,
 };
 
 type Snap = BTreeMap<ObjectKey, Value>;
@@ -243,6 +243,16 @@ fn every_crash_point_recovers_to_old_or_new() {
         let h = check_recovered(Arc::clone(&killed), &old, &new, &format!("op {i} kill"));
         saw_old |= h == old.0;
         saw_new |= h == new.0;
+        // The error tells the truth about the head: "unconfirmed" exactly when the new head
+        // is already visible, a plain failure (head unchanged) otherwise.
+        match &res {
+            Err(StoreError::Unconfirmed { head }) => {
+                assert_eq!(head, &new.0, "op {i}: unconfirmed names the new head");
+                assert_eq!(h, new.0, "op {i}: unconfirmed but the head did not move");
+            }
+            Err(e) => assert_eq!(h, old.0, "op {i}: {e} but the head moved"),
+            Ok(_) => unreachable!(),
+        }
 
         // 2. power loss, every (or a sample of) subset of unsynced directory changes
         let pending = total_pending(&m);

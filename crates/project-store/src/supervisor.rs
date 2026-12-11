@@ -85,7 +85,7 @@ impl JobSpec {
                 "maxOutputBytes",
                 Value::int(self.budgets.max_output_bytes.min(9_007_199_254_740_991) as i64)?,
             ),
-            ("actor", Value::str(format!("{:?}", self.actor))),
+            ("actor", Value::str(self.actor.as_str())),
         ])?;
         Ok(tagged_sha256_hex(TAG_JOB_REQUEST, &v.to_canonical()?))
     }
@@ -187,7 +187,14 @@ impl<F: Vfs + 'static> Publisher for ProjectStore<F> {
             actor,
             session: None,
         };
-        match self.commit(req) {
+        let mut outcome = self.commit(req.clone());
+        if let Err(StoreError::Unconfirmed { .. }) = outcome {
+            // The head moved but its final sync failed. The same request with the same key
+            // replays, and a replay finishes the syncs first, so one retry either confirms
+            // the commit or reports why it cannot.
+            outcome = self.commit(req);
+        }
+        match outcome {
             Ok(CommitOutcome::Committed { head, .. })
             | Ok(CommitOutcome::Replayed { head, .. }) => Ok(head),
             Err(StoreError::Conflict { .. }) => Err(PublishError::Conflict),
@@ -209,7 +216,8 @@ pub struct SupervisorConfig {
     pub heavy_queue: usize,
     /// Most finished jobs kept for status and idempotent replay; older ones are forgotten.
     pub max_retained: usize,
-    /// Label mixed into job ids so two supervisors do not produce the same ids.
+    /// Label mixed into job ids. Each start also mixes in a fresh random value, so ids do
+    /// not repeat across restarts even with the same label.
     pub instance: String,
     pub clock: Arc<dyn Clock>,
 }
@@ -313,6 +321,8 @@ struct State {
 
 struct Shared {
     state: Mutex<State>,
+    /// `instance` plus this start's random value; mixed into job ids.
+    run_label: String,
     changed: Condvar,
     clock: Arc<dyn Clock>,
     publisher: Option<Arc<dyn Publisher>>,
@@ -431,6 +441,11 @@ impl Supervisor {
         if config.interactive_queue == 0 || config.heavy_queue == 0 {
             return Err(SubmitError::Invalid("queue_zero"));
         }
+        if config.max_retained == 0 {
+            // A finished job must stay visible at least until its submitter can read it.
+            return Err(SubmitError::Invalid("max_retained_zero"));
+        }
+        let run_label = format!("{}\n{:016x}", config.instance, run_nonce());
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
                 jobs: HashMap::new(),
@@ -444,6 +459,7 @@ impl Supervisor {
             changed: Condvar::new(),
             clock: Arc::clone(&config.clock),
             publisher,
+            run_label,
             config,
         });
         let sup = Supervisor {
@@ -523,7 +539,7 @@ impl Supervisor {
             }
         }
         st.seq += 1;
-        let id = JobId::derive(&cfg.instance, st.seq, &digest);
+        let id = JobId::derive(&self.shared.run_label, st.seq, &digest);
         let mut job = Job {
             status: JobStatus {
                 id: id.clone(),
@@ -632,7 +648,7 @@ impl Supervisor {
 
     /// Waits until the job is terminal or `timeout` (real time) passes, and returns its status.
     pub fn wait(&self, id: &JobId, timeout: Duration) -> Option<JobStatus> {
-        let end = Instant::now() + timeout;
+        let end = deadline_after(timeout);
         let retain = self.shared.config.max_retained;
         let mut st = self.shared.lock();
         loop {
@@ -708,7 +724,7 @@ impl Supervisor {
             st.queues = [VecDeque::new(), VecDeque::new()];
         }
         self.shared.changed.notify_all();
-        let end = Instant::now() + wait;
+        let end = deadline_after(wait);
         let mut handles = std::mem::take(&mut *self.workers_lock());
         let mut joined = 0;
         loop {
@@ -738,6 +754,26 @@ impl Drop for Supervisor {
     fn drop(&mut self) {
         let _ = self.shutdown(Duration::from_secs(2));
     }
+}
+
+/// `now + d`, or a point far enough ahead when that would overflow.
+fn deadline_after(d: Duration) -> Instant {
+    let now = Instant::now();
+    now.checked_add(d)
+        .or_else(|| now.checked_add(Duration::from_secs(60 * 60 * 24 * 365)))
+        .unwrap_or(now)
+}
+
+/// A value that differs between starts of the process and between supervisors.
+fn run_nonce() -> u64 {
+    use std::hash::{BuildHasher, Hasher};
+    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+    h.write_u128(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos()),
+    );
+    h.finish()
 }
 
 fn worker_loop(sh: &Shared, lane: Lane) {
@@ -892,8 +928,15 @@ fn worker_loop(sh: &Shared, lane: Lane) {
                         None => (None, Actor::Human),
                     };
                     drop(st);
-                    let published =
-                        publisher.publish(&id, actor, base.as_ref(), out.changes.clone());
+                    let changes = out.changes.clone();
+                    // A publisher that panics must not kill the worker or leave the job
+                    // Running forever.
+                    let published = catch_unwind(AssertUnwindSafe(|| {
+                        publisher.publish(&id, actor, base.as_ref(), changes)
+                    }))
+                    .unwrap_or(Err(PublishError::Failed {
+                        code: "publisher_panicked",
+                    }));
                     st = sh.lock();
                     if let Some(job) = st.jobs.get_mut(&id) {
                         job.publishing = false;
