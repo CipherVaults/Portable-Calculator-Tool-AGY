@@ -256,6 +256,28 @@ fn eval_err(e: EvalError) -> ScienceError {
     ScienceError::new(e.code(), "model", e.message())
 }
 
+/// One postfix step of a compiled model, for evaluators outside this crate
+/// (the binary64 Monte Carlo check). Operands are pushed before their operator.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Step {
+    Num(Rat),
+    Pi,
+    E,
+    Var(usize),
+    Neg,
+    Add,
+    Sub,
+    Mul,
+    Div,
+    /// `base^n` for an exact whole-number exponent.
+    PowInt(i64),
+    /// `base^r` for a constant, non-whole exponent (base must be positive, or zero with r > 0).
+    PowConst(Rat),
+    /// `base^exponent` with an input in the exponent (base must be positive).
+    Pow,
+    Call(Func),
+}
+
 impl Model {
     /// Parse `src` over the input names, in order.
     pub fn parse(src: &str, names: &[String]) -> Result<Self, ScienceError> {
@@ -342,6 +364,54 @@ impl Model {
                 }
             }
         })
+    }
+
+    /// The model as postfix steps, same meaning as [`Model::eval_jet`].
+    pub fn program(&self) -> Result<Vec<Step>, ScienceError> {
+        let mut out = Vec::new();
+        Self::emit(&self.expr, &mut out)?;
+        Ok(out)
+    }
+
+    fn emit(e: &Expr, out: &mut Vec<Step>) -> Result<(), ScienceError> {
+        match e {
+            Expr::Num(r) => out.push(Step::Num(r.clone())),
+            Expr::Pi => out.push(Step::Pi),
+            Expr::E => out.push(Step::E),
+            Expr::Var(i) => out.push(Step::Var(*i)),
+            Expr::Neg(a) => {
+                Self::emit(a, out)?;
+                out.push(Step::Neg);
+            }
+            Expr::Call(f, a) => {
+                Self::emit(a, out)?;
+                out.push(Step::Call(*f));
+            }
+            Expr::Add(a, b) | Expr::Sub(a, b) | Expr::Mul(a, b) | Expr::Div(a, b) => {
+                Self::emit(a, out)?;
+                Self::emit(b, out)?;
+                out.push(match e {
+                    Expr::Add(..) => Step::Add,
+                    Expr::Sub(..) => Step::Sub,
+                    Expr::Mul(..) => Step::Mul,
+                    _ => Step::Div,
+                });
+            }
+            Expr::Pow(a, b) => {
+                Self::emit(a, out)?;
+                if b.has_var() {
+                    Self::emit(b, out)?;
+                    out.push(Step::Pow);
+                } else {
+                    let (r, exact) = Self::constant(b)?;
+                    out.push(match r.to_i64() {
+                        Some(n) if exact => Step::PowInt(n),
+                        _ => Step::PowConst(r),
+                    });
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Evaluate as a truncated Taylor jet around `point` (one value per input).

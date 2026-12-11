@@ -1,0 +1,16 @@
+[package]
+name = "science-mc"
+version = "0.1.0"
+edition = "2021"
+description = "Seeded, bounded, cancellable binary64 Monte Carlo check for the science engine of Portable Calculator Tool (V4-09)."
+authors = ["Ahmed Emara"]
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+libm = "0.2"
+science-core = { path = "../science-core" }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"

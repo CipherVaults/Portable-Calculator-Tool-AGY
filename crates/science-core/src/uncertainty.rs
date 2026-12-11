@@ -274,7 +274,8 @@ fn valid_name(s: &str) -> bool {
 }
 
 /// Inputs after validation, in coherent SI units.
-pub(crate) struct Prepared {
+#[derive(Clone, Debug)]
+pub struct Prepared {
     pub model: Model,
     pub values: Vec<Rat>,
     pub uncertainties: Vec<Rat>,
@@ -286,7 +287,7 @@ pub(crate) struct Prepared {
 
 /// Validate a request in the documented order: input shape and names, the correlation
 /// matrix, missing uncertainties, missing correlation, numbers, units, the model, dimensions.
-pub(crate) fn prepare(req: &PropagateRequest) -> Result<Prepared, ScienceError> {
+pub fn prepare(req: &PropagateRequest) -> Result<Prepared, ScienceError> {
     let n = req.inputs.len();
     if n == 0 || n > MAX_INPUTS {
         return Err(ScienceError::new(
