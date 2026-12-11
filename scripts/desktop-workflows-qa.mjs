@@ -84,7 +84,7 @@ async function calculatorKey(slot, view) {
 
 try {
   const main = await attach(t => new URL(t.url).hostname === "tauri.localhost"
-    && !new URL(t.url).searchParams.has("mini"));
+    && !new URL(t.url).searchParams.has("mini") && !new URL(t.url).searchParams.has("standby"));
   receipt.launchToObservedReadyMs = Math.round(performance.now() - start);
   const basic = await calculatorKey(1, "standard");
   await click(basic, "#miniHistoryBtn");

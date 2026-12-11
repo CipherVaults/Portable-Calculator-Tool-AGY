@@ -28,7 +28,7 @@ try {
   let page;
   const deadline = Date.now() + 15000;
   do {
-    page = context.pages().find(p => /^https?:\/\/tauri\.localhost\//.test(p.url()));
+    page = context.pages().find(p => /^https?:\/\/tauri\.localhost\//.test(p.url()) && !/[?&]standby=/.test(p.url()));
     if (!page) await delay(75);
   } while (!page && Date.now() < deadline);
   assert(page, "No native calculator window");

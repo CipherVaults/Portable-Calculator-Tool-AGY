@@ -399,6 +399,46 @@ async function registerServiceWorkerIfServed(save) {
   } catch { /* Offline use and file-based boot remain available. */ }
 }
 
+// The route a cold native Mini opens with, as built by the desktop shell.
+const PROMOTED_MINI_ROUTE =
+  /^\?mini=1&slot=(?:[1-9]|[1-4]\d|50)&view=(?:standard|scientific)(?:&[A-Za-z]+=[A-Za-z0-9-]+)*$/;
+
+// A pre-warmed standby Mini parks here, hidden, before it reads any setting,
+// history row or slot session. Promotion hands it the route a cold Mini would
+// have opened with, so the rest of boot runs unchanged on current data.
+async function awaitMiniPromotion() {
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (typeof invoke !== "function" || !new URLSearchParams(window.location.search).has("standby")) return;
+  let promotion;
+  try {
+    promotion = await invoke("mini_standby_wait");
+  } catch {
+    // Retired at shutdown: stay parked until the window closes.
+    await new Promise(() => {});
+  }
+  if (!promotion || typeof promotion.route !== "string" || !PROMOTED_MINI_ROUTE.test(promotion.route)) return;
+  window.history.replaceState(null, "", window.location.pathname + promotion.route);
+  window.pcalcPrepaint?.();
+  performance.mark("pcalc:mini-promoted");
+}
+
+// Native Minis start hidden on a theme-colored surface and are shown once this
+// frame has painted. Animation frames can pause while the window is hidden, so
+// a short timer stands in for them.
+function revealNativeMini() {
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (typeof invoke !== "function") return;
+  let sent = false;
+  const ready = () => {
+    if (sent) return;
+    sent = true;
+    performance.mark("pcalc:mini-ready");
+    invoke("mini_window_ready").catch(() => {});
+  };
+  requestAnimationFrame(() => requestAnimationFrame(ready));
+  setTimeout(ready, document.visibilityState === "visible" ? 250 : 0);
+}
+
 async function boot() {
   observePlatform();
   const nativeWindows = platformCapabilities().miniWindows === "available";
@@ -406,6 +446,7 @@ async function boot() {
     if (nativeWindows) template.replaceWith(template.content);
     else template.remove();
   }
+  await awaitMiniPromotion();
   const launch = await detectLaunchContext();
   initThemeSystem(launch.theme || null, { persistLocal: !launch.theme });
   initA11yPrefs({ scale: launch.scale, contrast: launch.contrast });
@@ -544,7 +585,9 @@ async function boot() {
   applyContrastPref(launch.contrast || (hasDurableContrast ? settings.contrast : readContrastMirror()) || "high", {
     persistLocal: !launch.contrast && hasDurableContrast,
   });
-  delete document.documentElement.dataset.settingsPending;
+  // A Mini stays on its theme surface until its Basic or Scientific Pro view is
+  // mounted, so no boot-time layout can ever reach the screen.
+  if (!isMiniMode) delete document.documentElement.dataset.settingsPending;
   let historyEntries = histLoad.entries;
 
   if (!settings.dateCalendar) settings.dateCalendar = structuredClone(DEFAULT_SETTINGS.dateCalendar);
@@ -3437,7 +3480,15 @@ async function boot() {
     }
     return saveDoc("state", state);
   });
+  if (isMiniMode) {
+    delete document.documentElement.dataset.settingsPending;
+    revealNativeMini();
+  }
   await runTauriSmokeTestIfRequested();
 }
 
-boot();
+boot().catch((err) => {
+  // Never leave a half-booted window blank: show what rendered and keep the error.
+  delete document.documentElement.dataset.settingsPending;
+  throw err;
+});

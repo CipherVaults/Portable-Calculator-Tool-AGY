@@ -22,7 +22,7 @@ try {
     page = browser
       .contexts()[0]
       .pages()
-      .find((p) => /^https?:\/\/tauri\.localhost\//.test(p.url()));
+      .find((p) => /^https?:\/\/tauri\.localhost\//.test(p.url()) && !/[?&]standby=/.test(p.url()));
     if (!page) await delay(100);
   }
   assert(page, "Application window unavailable");

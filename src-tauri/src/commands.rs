@@ -2,12 +2,15 @@
 //! Windows AppKey 18, and `--smoke-test`.
 #![forbid(unsafe_code)]
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
+use std::time::Duration;
 
 use pcalc_api::store::{ContrastPreference, Doc, MiniDefaultMode, SettingsDoc};
 use pcalc_store::{DocStore, LoadOutcome, StoreError};
 use serde::Serialize;
+use tauri::window::Color;
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::appkey::{self, AppKeyStatus};
@@ -26,6 +29,82 @@ const MINI_BASIC_DEFAULT_HEIGHT: f64 = 590.0;
 const MINI_SCI_DEFAULT_WIDTH: f64 = 336.0;
 const MINI_SCI_TITLE: f64 = 36.0;
 const MINI_SCI_RISE: f64 = 187.5 / 88.0;
+/// A hidden Mini is shown after this long even if its first frame never reports.
+const MINI_REVEAL_TIMEOUT: Duration = Duration::from_millis(1500);
+/// The first standby Mini is prepared after the opening window has settled.
+pub const MINI_STANDBY_FIRST_DELAY: Duration = Duration::from_millis(2000);
+/// A promoted standby is replaced after the promoted window has painted.
+const MINI_STANDBY_REFILL_DELAY: Duration = Duration::from_millis(1200);
+/// Hidden standby windows carry a title the Mini and Main window scans never match.
+const MINI_STANDBY_TITLE: &str = "Portable Calculator standby";
+/// Every window shares one WebView2 browser process, so all pass the same switches:
+/// wry's defaults, plus no native-occlusion throttling. A Mini that painted while
+/// hidden then presents that frame the moment it is shown, not a stale one.
+const WEBVIEW_ARGS: &str =
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion";
+
+/// Route a promoted standby Mini receives in place of the cold-start query.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MiniPromotion {
+    pub route: String,
+}
+
+/// The single pre-warmed, hidden Mini that a Mini request promotes.
+struct StandbyMini {
+    label: String,
+    promote: mpsc::Sender<MiniPromotion>,
+}
+
+/// Native Mini bookkeeping. Window labels are not slot numbers: a promoted
+/// standby keeps its label and occupies whichever slot it was promoted into.
+struct MiniRegistry {
+    opening: [bool; MINI_LIMIT],
+    slots: [Option<String>; MINI_LIMIT],
+    /// Hidden Minis that show on their first painted frame or the reveal timeout.
+    awaiting_paint: Vec<String>,
+    standby: Option<StandbyMini>,
+    /// Promotion receivers, taken by the standby page's `mini_standby_wait`.
+    standby_inbox: HashMap<String, mpsc::Receiver<MiniPromotion>>,
+    standby_building: bool,
+    standby_seq: u64,
+    /// Set once the last visible window has closed, so no new standby starts.
+    exiting: bool,
+}
+
+impl MiniRegistry {
+    fn new() -> Self {
+        Self {
+            opening: [false; MINI_LIMIT],
+            slots: std::array::from_fn(|_| None),
+            awaiting_paint: Vec::new(),
+            standby: None,
+            standby_inbox: HashMap::new(),
+            standby_building: false,
+            standby_seq: 0,
+            exiting: false,
+        }
+    }
+
+    fn take_awaiting(&mut self, label: &str) -> bool {
+        let before = self.awaiting_paint.len();
+        self.awaiting_paint.retain(|l| l != label);
+        before != self.awaiting_paint.len()
+    }
+
+    fn forget(&mut self, label: &str) {
+        self.take_awaiting(label);
+        for slot in &mut self.slots {
+            if slot.as_deref() == Some(label) {
+                *slot = None;
+            }
+        }
+        self.standby_inbox.remove(label);
+        if self.standby.as_ref().is_some_and(|s| s.label == label) {
+            self.standby = None;
+        }
+    }
+}
 
 /// Shared application state injected into Tauri commands.
 pub struct AppState {
@@ -37,7 +116,7 @@ pub struct AppState {
     pub initial_lang: Option<String>,
     pub initial_scale: Option<String>,
     pub initial_contrast: Option<String>,
-    opening_minis: Mutex<[bool; MINI_LIMIT]>,
+    minis: Mutex<MiniRegistry>,
 }
 
 /// Display preferences requested on the command line (`--theme`, `--lang`, `--scale`, `--contrast`).
@@ -61,7 +140,7 @@ impl AppState {
             initial_lang: prefs.lang,
             initial_scale: prefs.scale,
             initial_contrast: prefs.contrast,
-            opening_minis: Mutex::new([false; MINI_LIMIT]),
+            minis: Mutex::new(MiniRegistry::new()),
         }
     }
 }
@@ -208,16 +287,79 @@ fn append_display_query(
     }
 }
 
-/// Reserve labels while WebView2 is starting. Never hold the mutex across a GUI operation.
+/// Reserve slots while WebView2 is starting. Never hold the mutex across a GUI operation.
 fn reserve_mini_slot(
     opening: &mut [bool; MINI_LIMIT],
-    live: impl Fn(&str) -> bool,
+    occupied: impl Fn(usize) -> bool,
 ) -> Result<usize, &'static str> {
     let slot = (0..MINI_LIMIT)
-        .find(|i| !opening[*i] && !live(&format!("mini-{}", i + 1)))
+        .find(|i| !opening[*i] && !occupied(*i))
         .ok_or("mini_limit")?;
     opening[slot] = true;
     Ok(slot)
+}
+
+/// Native window and WebView2 surface painted before the first web frame:
+/// the `--bg-canvas` token of the theme and contrast the Mini will render.
+fn theme_surface(theme: &str, high_contrast: bool) -> Color {
+    let (r, g, b) = match (theme, high_contrast) {
+        ("daylight", false) => (0xF4, 0xF1, 0xEA),
+        ("daylight", true) => (0xFB, 0xF8, 0xF1),
+        ("retro", false) => (0xC0, 0xC0, 0xC0),
+        ("retro", true) => (0xD4, 0xD0, 0xC8),
+        (_, false) => (0x0E, 0x0F, 0x12),
+        (_, true) => (0x00, 0x00, 0x00),
+    };
+    Color(r, g, b, 255)
+}
+
+/// Resolve the surface color from the requested theme, else the stored one.
+/// `system` follows the Windows app theme, as `prefers-color-scheme` does.
+fn launch_surface(
+    theme: Option<&str>,
+    contrast: Option<&str>,
+    settings: Option<&SettingsDoc>,
+) -> Color {
+    let pref = theme
+        .and_then(parse_valid_theme)
+        .or_else(|| settings.and_then(|s| parse_valid_theme(&s.theme)))
+        .unwrap_or_else(|| "terminal".to_string());
+    let resolved = if pref == "system" {
+        if system_prefers_light() {
+            "daylight".to_string()
+        } else {
+            "terminal".to_string()
+        }
+    } else {
+        pref
+    };
+    let high_contrast = match contrast.and_then(parse_valid_contrast).as_deref() {
+        Some("more") => true,
+        Some(_) => false,
+        None => !matches!(
+            settings.and_then(|s| s.contrast),
+            Some(ContrastPreference::Normal | ContrastPreference::System)
+        ),
+    };
+    theme_surface(&resolved, high_contrast)
+}
+
+/// Windows app theme, which WebView2 reports as `prefers-color-scheme`.
+#[cfg(windows)]
+fn system_prefers_light() -> bool {
+    use winreg::enums::{HKEY_CURRENT_USER, KEY_READ};
+    winreg::RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey_with_flags(
+            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+            KEY_READ,
+        )
+        .and_then(|key| key.get_value::<u32, _>("AppsUseLightTheme"))
+        .is_ok_and(|value| value != 0)
+}
+
+#[cfg(not(windows))]
+fn system_prefers_light() -> bool {
+    false
 }
 
 /// Compute logical height of a monitor from its physical pixels and DPI scale factor.
@@ -397,6 +539,16 @@ fn append_stored_contrast(path: &mut String, settings: Option<&SettingsDoc>) {
     path.push_str(pref);
 }
 
+fn lock_minis(state: &AppState) -> Result<std::sync::MutexGuard<'_, MiniRegistry>, String> {
+    state
+        .minis
+        .lock()
+        .map_err(|_| "mini_unavailable".to_string())
+}
+
+/// Opens a Mini without a white or half-booted frame. The window stays hidden on a
+/// theme-colored native surface until its page reports a painted frame. A warm
+/// standby Mini is promoted when one is ready; otherwise a new window starts hidden.
 pub fn launch_mini_window(
     app: &AppHandle,
     theme: Option<&str>,
@@ -405,23 +557,37 @@ pub fn launch_mini_window(
     new_window: bool,
 ) -> Result<(), String> {
     let state = app.state::<AppState>();
-    let slot = {
-        let mut opening = state.opening_minis.lock().map_err(|_| "mini_unavailable")?;
+    let (slot, standby) = {
+        let mut reg = lock_minis(&state)?;
+        reg.exiting = false;
         let windows = app.webview_windows();
         if !new_window {
-            if let Some(win) = (1..=MINI_LIMIT).find_map(|n| windows.get(&format!("mini-{n}"))) {
-                drop(opening);
+            let shown = reg.slots.iter().flatten().find(|label| {
+                windows.contains_key(label.as_str()) && !reg.awaiting_paint.contains(label)
+            });
+            if let Some(win) = shown.and_then(|label| windows.get(label)) {
+                drop(reg);
                 return win
                     .unminimize()
                     .and_then(|()| win.show())
                     .and_then(|()| win.set_focus())
                     .map_err(|_| "mini_unavailable".to_string());
             }
-            if opening.contains(&true) {
+            if reg.opening.contains(&true) || !reg.awaiting_paint.is_empty() {
                 return Ok(());
             }
         }
-        reserve_mini_slot(&mut opening, |label| windows.contains_key(label))?
+        let slots = reg.slots.clone();
+        let slot = reserve_mini_slot(&mut reg.opening, |i| {
+            slots[i]
+                .as_deref()
+                .is_some_and(|label| windows.contains_key(label))
+        })?;
+        let standby = reg
+            .standby
+            .take()
+            .filter(|s| windows.contains_key(s.label.as_str()));
+        (slot, standby)
     };
     let settings = load_settings_doc(&state.store);
     let mode = match view {
@@ -434,39 +600,282 @@ pub fn launch_mini_window(
     };
     let mon_h = monitor_logical_height(app.primary_monitor().ok().flatten(), false);
     let (width, height, hist_open) = resolve_mini_launch_size(mode, settings.as_ref(), mon_h);
-    let route = match mode {
+    let view_route = match mode {
         MiniDefaultMode::Standard => "standard",
         MiniDefaultMode::Scientific => "scientific",
     };
     let number = slot + 1;
-    let mut path = format!("index.html?mini=1&slot={number}&view={route}");
+    let mut route = format!("?mini=1&slot={number}&view={view_route}");
     if hist_open {
-        path.push_str("&hist=1");
+        route.push_str("&hist=1");
     }
     append_display_query(
-        &mut path,
+        &mut route,
         theme,
         lang,
         state.initial_scale.as_deref(),
         state.initial_contrast.as_deref(),
     );
-    append_stored_contrast(&mut path, settings.as_ref());
+    append_stored_contrast(&mut route, settings.as_ref());
     let title = if number == 1 {
         "Portable Calculator — Mini".to_string()
     } else {
         format!("Portable Calculator — Mini {number}")
     };
-    let builder =
-        WebviewWindowBuilder::new(app, format!("mini-{number}"), WebviewUrl::App(path.into()))
-            .title(title)
-            .decorations(false)
-            .inner_size(width, height)
-            .min_inner_size(MINI_MIN_WIDTH.min(width), MINI_MIN_HEIGHT.min(height))
-            .resizable(true)
-            .always_on_top(false);
+    let surface = launch_surface(theme, state.initial_contrast.as_deref(), settings.as_ref());
+    let min_size = tauri::LogicalSize::new(MINI_MIN_WIDTH.min(width), MINI_MIN_HEIGHT.min(height));
+
+    if let Some(standby) = standby {
+        if let Some(win) = app.get_webview_window(&standby.label) {
+            {
+                let mut reg = lock_minis(&state)?;
+                reg.opening[slot] = false;
+                reg.slots[slot] = Some(standby.label.clone());
+                reg.awaiting_paint.push(standby.label.clone());
+            }
+            let _ = win.set_title(&title);
+            let _ = win.set_background_color(Some(surface));
+            let _ = win.set_min_size(Some(min_size));
+            let _ = win.set_size(tauri::Size::Logical(tauri::LogicalSize::new(width, height)));
+            if standby
+                .promote
+                .send(MiniPromotion {
+                    route: route.clone(),
+                })
+                .is_ok()
+            {
+                schedule_reveal(app, standby.label);
+                schedule_standby(app, MINI_STANDBY_REFILL_DELAY);
+                return Ok(());
+            }
+            // The parked page is gone: retire it and open a fresh window instead.
+            {
+                let mut reg = lock_minis(&state)?;
+                reg.forget(&standby.label);
+                reg.opening[slot] = true;
+            }
+            let _ = win.destroy();
+        }
+    }
+
+    let label = format!("mini-{number}");
+    lock_minis(&state)?.awaiting_paint.push(label.clone());
+    let builder = WebviewWindowBuilder::new(
+        app,
+        label.clone(),
+        WebviewUrl::App(format!("index.html{route}").into()),
+    )
+    .title(title)
+    .additional_browser_args(WEBVIEW_ARGS)
+    .decorations(false)
+    .inner_size(width, height)
+    .min_inner_size(min_size.width, min_size.height)
+    .resizable(true)
+    .always_on_top(false)
+    .visible(false)
+    .background_color(surface);
     let built = with_app_icon(app, builder).and_then(|builder| builder.build());
-    state.opening_minis.lock().map_err(|_| "mini_unavailable")?[slot] = false;
-    built.map(|_| ()).map_err(|_| "mini_unavailable".into())
+    {
+        let mut reg = lock_minis(&state)?;
+        reg.opening[slot] = false;
+        if built.is_ok() {
+            reg.slots[slot] = Some(label.clone());
+        } else {
+            reg.take_awaiting(&label);
+        }
+    }
+    built.map_err(|_| "mini_unavailable".to_string())?;
+    schedule_reveal(app, label);
+    schedule_standby(app, MINI_STANDBY_REFILL_DELAY);
+    Ok(())
+}
+
+fn reveal_mini(win: &WebviewWindow) {
+    let _ = win.show();
+    let _ = win.set_focus();
+}
+
+/// Never leave a Mini hidden: show it after the timeout if no painted frame reported.
+fn schedule_reveal(app: &AppHandle, label: String) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(MINI_REVEAL_TIMEOUT);
+        let state = app.state::<AppState>();
+        let due = state
+            .minis
+            .lock()
+            .map(|mut reg| reg.take_awaiting(&label))
+            .unwrap_or(false);
+        if due {
+            if let Some(win) = app.get_webview_window(&label) {
+                reveal_mini(&win);
+            }
+        }
+    });
+}
+
+/// Prepare the standby Mini after `delay`, off the caller's thread.
+pub fn schedule_standby(app: &AppHandle, delay: Duration) {
+    if app.state::<AppState>().smoke_test {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(delay);
+        prepare_standby_mini(&app);
+    });
+}
+
+/// True while any window other than `except` is shown or about to be. The hidden
+/// standby never counts; a promoted one counts from promotion on.
+fn app_in_use(app: &AppHandle, except: &str) -> bool {
+    let awaiting = match app.state::<AppState>().minis.lock() {
+        Ok(reg) => reg.awaiting_paint.clone(),
+        Err(_) => return true,
+    };
+    app.webview_windows().iter().any(|(label, win)| {
+        label != except && (awaiting.contains(label) || win.is_visible().unwrap_or(false))
+    })
+}
+
+/// Build the single hidden standby Mini. It loads and parks before reading any
+/// stored data, so promotion boots it on current settings, history and session.
+fn prepare_standby_mini(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let (label, promote) = {
+        let Ok(mut reg) = state.minis.lock() else {
+            return;
+        };
+        if state.smoke_test || reg.exiting || reg.standby.is_some() || reg.standby_building {
+            return;
+        }
+        reg.standby_building = true;
+        reg.standby_seq += 1;
+        let label = format!("mini-standby-{}", reg.standby_seq);
+        let (promote, receiver) = mpsc::channel();
+        // Register the receiver first: the page may ask for it before build() returns.
+        reg.standby_inbox.insert(label.clone(), receiver);
+        (label, promote)
+    };
+    let finish = |standby: Option<StandbyMini>| -> bool {
+        let Ok(mut reg) = state.minis.lock() else {
+            return false;
+        };
+        reg.standby_building = false;
+        match standby {
+            Some(standby) if !reg.exiting => {
+                reg.standby = Some(standby);
+                true
+            }
+            Some(standby) => {
+                reg.standby_inbox.remove(&standby.label);
+                false
+            }
+            None => false,
+        }
+    };
+    if !app_in_use(app, "") {
+        if let Ok(mut reg) = state.minis.lock() {
+            reg.standby_inbox.remove(&label);
+        }
+        finish(None);
+        return;
+    }
+    let settings = load_settings_doc(&state.store);
+    let mode = settings
+        .as_ref()
+        .map(|s| s.mini_default_mode)
+        .unwrap_or_default();
+    let mon_h = monitor_logical_height(app.primary_monitor().ok().flatten(), false);
+    let (width, height, _) = resolve_mini_launch_size(mode, settings.as_ref(), mon_h);
+    let builder = WebviewWindowBuilder::new(
+        app,
+        label.clone(),
+        WebviewUrl::App("index.html?standby=1".into()),
+    )
+    .title(MINI_STANDBY_TITLE)
+    .additional_browser_args(WEBVIEW_ARGS)
+    .decorations(false)
+    .inner_size(width, height)
+    .min_inner_size(MINI_MIN_WIDTH.min(width), MINI_MIN_HEIGHT.min(height))
+    .resizable(true)
+    .always_on_top(false)
+    .visible(false)
+    .focused(false)
+    .background_color(launch_surface(
+        None,
+        state.initial_contrast.as_deref(),
+        settings.as_ref(),
+    ));
+    match with_app_icon(app, builder).and_then(|builder| builder.build()) {
+        Ok(win) => {
+            let kept = finish(Some(StandbyMini {
+                label: label.clone(),
+                promote,
+            }));
+            if !kept {
+                let _ = win.destroy();
+            }
+        }
+        Err(_) => {
+            if let Ok(mut reg) = state.minis.lock() {
+                reg.standby_inbox.remove(&label);
+            }
+            finish(None);
+        }
+    }
+}
+
+/// Window lifecycle: forget a closed Mini, and retire the hidden standby when the
+/// last visible window closes so the process exits with no orphaned WebView2.
+pub fn on_window_destroyed(app: &AppHandle, label: &str) {
+    let in_use = app_in_use(app, label);
+    let state = app.state::<AppState>();
+    let retire = {
+        let Ok(mut reg) = state.minis.lock() else {
+            return;
+        };
+        reg.forget(label);
+        if in_use {
+            None
+        } else {
+            reg.exiting = true;
+            reg.standby_inbox.clear();
+            reg.standby.take()
+        }
+    };
+    if let Some(standby) = retire {
+        if let Some(win) = app.get_webview_window(&standby.label) {
+            let _ = win.destroy();
+        }
+    }
+}
+
+/// Called by a Mini page once its first frame has painted: show it now.
+#[tauri::command]
+pub fn mini_window_ready(window: WebviewWindow, state: State<'_, AppState>) -> Result<(), String> {
+    if lock_minis(&state)?.take_awaiting(window.label()) {
+        reveal_mini(&window);
+    }
+    Ok(())
+}
+
+/// A standby page parks here before reading stored data. `None` means this
+/// window is not a standby and boots normally; an error means it was retired.
+#[tauri::command]
+pub async fn mini_standby_wait(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+) -> Result<Option<MiniPromotion>, String> {
+    let receiver = lock_minis(&state)?.standby_inbox.remove(window.label());
+    let Some(receiver) = receiver else {
+        return Ok(None);
+    };
+    tauri::async_runtime::spawn_blocking(move || receiver.recv())
+        .await
+        .map_err(|_| "mini_retired".to_string())?
+        .map(Some)
+        .map_err(|_| "mini_retired".to_string())
 }
 
 fn with_app_icon<'a>(
@@ -502,12 +911,20 @@ pub fn open_or_focus_main_window(app: &AppHandle, smoke_test: bool) -> Result<()
         state.initial_scale.as_deref(),
         state.initial_contrast.as_deref(),
     );
-    append_stored_contrast(&mut path, load_settings_doc(&state.store).as_ref());
+    let settings = load_settings_doc(&state.store);
+    append_stored_contrast(&mut path, settings.as_ref());
+    let surface = launch_surface(
+        state.initial_theme.as_deref(),
+        state.initial_contrast.as_deref(),
+        settings.as_ref(),
+    );
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(path.into()))
         .title(title)
+        .additional_browser_args(WEBVIEW_ARGS)
         .decorations(false)
         .inner_size(1320.0, 820.0)
         .min_inner_size(360.0, 560.0)
+        .background_color(surface)
         .visible(!smoke_test);
     with_app_icon(app, builder)
         .and_then(|builder| builder.build())
@@ -589,6 +1006,7 @@ pub async fn open_manual_window(
     );
     WebviewWindowBuilder::new(&app, "manual", WebviewUrl::App(url.into()))
         .title("Portable Calculator Tool — User Manual")
+        .additional_browser_args(WEBVIEW_ARGS)
         .inner_size(1020.0, 740.0)
         .min_inner_size(640.0, 520.0)
         .resizable(true)
@@ -804,23 +1222,68 @@ mod tests {
         let mut live = std::collections::HashSet::new();
         for slot in 0..MINI_LIMIT {
             assert_eq!(
-                reserve_mini_slot(&mut opening, |label| live.contains(label)),
+                reserve_mini_slot(&mut opening, |i| live.contains(&i)),
                 Ok(slot)
             );
             if slot % 2 == 0 {
-                live.insert(format!("mini-{}", slot + 1));
+                live.insert(slot);
                 opening[slot] = false;
             }
         }
         assert_eq!(
-            reserve_mini_slot(&mut opening, |label| live.contains(label)),
+            reserve_mini_slot(&mut opening, |i| live.contains(&i)),
             Err("mini_limit")
         );
-        live.remove("mini-7");
+        live.remove(&6);
         assert_eq!(
-            reserve_mini_slot(&mut opening, |label| live.contains(label)),
+            reserve_mini_slot(&mut opening, |i| live.contains(&i)),
             Ok(6)
         );
+    }
+
+    #[test]
+    fn promoted_standby_keeps_its_label_in_the_reused_slot() {
+        let mut reg = MiniRegistry::new();
+        let (promote, receiver) = mpsc::channel();
+        reg.standby_inbox
+            .insert("mini-standby-1".to_string(), receiver);
+        reg.standby = Some(StandbyMini {
+            label: "mini-standby-1".to_string(),
+            promote,
+        });
+        reg.slots[1] = Some("mini-standby-1".to_string());
+        reg.awaiting_paint.push("mini-standby-1".to_string());
+        assert!(reg.take_awaiting("mini-standby-1"));
+        assert!(!reg.take_awaiting("mini-standby-1"));
+        reg.forget("mini-standby-1");
+        assert!(reg.slots.iter().all(Option::is_none));
+        assert!(reg.standby.is_none() && reg.standby_inbox.is_empty());
+    }
+
+    #[test]
+    fn native_surfaces_match_theme_canvas_tokens() {
+        assert_eq!(
+            theme_surface("terminal", false),
+            Color(0x0E, 0x0F, 0x12, 255)
+        );
+        assert_eq!(theme_surface("terminal", true), Color(0, 0, 0, 255));
+        assert_eq!(
+            theme_surface("daylight", false),
+            Color(0xF4, 0xF1, 0xEA, 255)
+        );
+        assert_eq!(theme_surface("retro", true), Color(0xD4, 0xD0, 0xC8, 255));
+        let normal: SettingsDoc =
+            serde_json::from_str(r#"{"schemaVersion":2,"contrast":"normal","theme":"retro"}"#)
+                .unwrap();
+        assert_eq!(
+            launch_surface(None, None, Some(&normal)),
+            Color(0xC0, 0xC0, 0xC0, 255)
+        );
+        assert_eq!(
+            launch_surface(Some("daylight"), Some("more"), Some(&normal)),
+            Color(0xFB, 0xF8, 0xF1, 255)
+        );
+        assert_eq!(launch_surface(None, None, None), Color(0, 0, 0, 255));
     }
 
     #[test]

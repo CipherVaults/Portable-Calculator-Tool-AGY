@@ -10,13 +10,13 @@ use std::time::Duration;
 
 use commands::{
     appkey_set_enabled, appkey_status, close_mini_window, engine_call, get_launch_config,
-    is_smoke_test, launch_mini_window, note_delete, note_list, note_load, note_save,
-    open_main_window, open_manual_window, open_mini_window, open_new_mini_window,
-    open_or_focus_main_window, parse_valid_contrast, parse_valid_lang, parse_valid_scale,
-    parse_valid_theme, parse_valid_view, report_smoke_result, set_always_on_top, store_clear,
-    store_load, store_save, store_save_if, window_close, window_is_maximized, window_minimize,
-    window_resize_mini, window_start_dragging, window_toggle_maximize, AppState, LaunchPrefs,
-    SMOKE_SENTINEL,
+    is_smoke_test, launch_mini_window, mini_standby_wait, mini_window_ready, note_delete,
+    note_list, note_load, note_save, on_window_destroyed, open_main_window, open_manual_window,
+    open_mini_window, open_new_mini_window, open_or_focus_main_window, parse_valid_contrast,
+    parse_valid_lang, parse_valid_scale, parse_valid_theme, parse_valid_view, report_smoke_result,
+    schedule_standby, set_always_on_top, store_clear, store_load, store_save, store_save_if,
+    window_close, window_is_maximized, window_minimize, window_resize_mini, window_start_dragging,
+    window_toggle_maximize, AppState, LaunchPrefs, MINI_STANDBY_FIRST_DELAY, SMOKE_SENTINEL,
 };
 use pcalc_store::DocStore;
 use tauri::Manager;
@@ -164,6 +164,9 @@ fn main() {
                 open_or_focus_main_window(app.handle(), smoke_test)?;
             }
 
+            // A hidden standby Mini makes the next Mini open at once (never in smoke tests).
+            schedule_standby(app.handle(), MINI_STANDBY_FIRST_DELAY);
+
             if smoke_test {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
@@ -177,6 +180,11 @@ fn main() {
 
             Ok(())
         })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Destroyed = event {
+                on_window_destroyed(window.app_handle(), window.label());
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             engine_call,
             project_links::open_project_link,
@@ -184,6 +192,8 @@ fn main() {
             open_mini_window,
             open_new_mini_window,
             close_mini_window,
+            mini_window_ready,
+            mini_standby_wait,
             open_main_window,
             open_manual_window,
             set_always_on_top,
