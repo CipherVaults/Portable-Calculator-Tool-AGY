@@ -65,11 +65,18 @@ try {
   await page.waitForSelector("html[data-engine-ready=true]");
   await page.locator("#unitsValueInput").fill("12345");
   await page.locator("#calcUnitsBtn").click();
-  const handle = await page.waitForFunction(async () => {
+  // Poll from Node until the row is saved. An async waitForFunction predicate
+  // returns a Promise, which is truthy at once, so it raced the history write.
+  const savedRow = async () => {
     const { loadHistoryEntries } = await import("./src/storage.js");
-    return (await loadHistoryEntries()).entries.find(row => row.tool === "units" && row.inputs.value === "12345");
-  });
-  const canonical = await handle.jsonValue();
+    return (await loadHistoryEntries()).entries.find(row => row.tool === "units" && row.inputs.value === "12345") ?? null;
+  };
+  let canonical = null;
+  for (const deadline = Date.now() + 10000; !canonical && Date.now() < deadline;) {
+    canonical = await page.evaluate(savedRow);
+    if (!canonical) await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.ok(canonical, "the Units conversion must be saved to history");
   assert.ok(canonical.ref.traceLines.some(line => line.startsWith("Via SI base (")));
   await page.locator("#settingsBtn").click();
   await page.locator("[data-settings-target=appearance]").click();
