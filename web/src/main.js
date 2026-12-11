@@ -1765,6 +1765,19 @@ async function boot() {
       }
     }
 
+    // SA3-07: a Scientific session saved by a newer app version (or a newer
+    // generation from another window) stays read-only; never overwrite it.
+    const touchesSession =
+      Boolean(b.project?.scientificSession) || Object.keys(b.project?.statListFiles || {}).length > 0;
+    if (touchesSession) {
+      const sessionState = scientificTool?.getPersistState?.();
+      if (sessionState?.readOnly && (sessionState.reason === "newer_schema" || sessionState.state === "conflict")) {
+        const reasonKey = sessionState.reason === "newer_schema" ? "persist.newerSchema" : "persist.conflict";
+        showImportStatus(t("import.errorFailed", { reason: t(reasonKey) }), true);
+        return;
+      }
+    }
+
     // -----------------------------------------------------------------------
     // Atomic staged commit with full rollback stack on ANY stage failure
     // -----------------------------------------------------------------------
@@ -1836,20 +1849,24 @@ async function boot() {
         });
       }
 
+      // SA3-07: register each project stage's rollback BEFORE it runs. These stages
+      // write several localStorage keys one by one, so a quota or write failure in
+      // the middle of a stage must still restore the keys that stage already wrote.
       if (b.project) {
         if (b.project.geometryFigures) {
+          rollbackStack.push(() => restoreRawGeometryFigures(prevGeoSnap));
           if (!importGeometryFigures(b.project.geometryFigures)) {
             throw Error(t("geo.app"));
           }
-          rollbackStack.push(() => restoreRawGeometryFigures(prevGeoSnap));
         }
         if (b.project.memoryBank) {
+          rollbackStack.push(() => saveMemoryBank(prevMemorySnap));
           if (!saveMemoryBank(b.project.memoryBank)) {
             throw Error(t("rail.memoryStatus"));
           }
-          rollbackStack.push(() => saveMemoryBank(prevMemorySnap));
         }
         if (b.project.scientificSession || b.project.statListFiles) {
+          rollbackStack.push(() => scientificTool?.restoreProjectStorage?.(prevProjectSnap));
           const okProj = scientificTool?.applyImportedProject?.({
             scientificSession: b.project.scientificSession,
             statListFiles: b.project.statListFiles,
@@ -1857,7 +1874,6 @@ async function boot() {
           if (okProj === false) {
             throw Error(t("tool.scientific"));
           }
-          rollbackStack.push(() => scientificTool?.restoreProjectStorage?.(prevProjectSnap));
         }
       }
     } catch (err) {

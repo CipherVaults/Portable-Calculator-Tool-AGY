@@ -438,8 +438,14 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
         return false;
       }
     },
+    // SA3-07: data written by a newer app version, or by a newer generation in
+    // another window, must never be overwritten by a backup import.
+    protectsNewerData() {
+      return readOnly && (persistReason === "newer_schema" || persistState === "conflict");
+    },
     importAllListFiles(listFiles) {
       if (!storage || !listFiles || typeof listFiles !== "object") return true;
+      if (api.protectsNewerData()) return false;
       try {
         for (let i = 1; i <= 6; i++) {
           const k = key + ":lists:" + i;
@@ -467,7 +473,7 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
       return true;
     },
     replaceDocument(doc) {
-      if (!storage || !isInstrumentSessionDocument(doc)) return false;
+      if (!storage || !isInstrumentSessionDocument(doc) || api.protectsNewerData()) return false;
       const next = JSON.stringify({ version: 1, revision: revision + 1, document: doc });
       const byteLen = new TextEncoder().encode(next).byteLength;
       if (next.length > INSTRUMENT_SESSION_LIMIT || byteLen > INSTRUMENT_SESSION_LIMIT) {

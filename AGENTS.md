@@ -19,7 +19,7 @@ This file holds persistent engineering instructions for AI and human collaborato
 - **Hardened atomic store (`pcalc-store`):** Cross-platform Windows + Linux `DocStore` with exclusive `docs.lock`, symlink/non-regular file refusal, raw `schemaVersion`-first inspection (newer → read-only, never backed up, never cleared), clock-setback-safe 3-backup pruning (FI-05), re-validating `clear()` returning `recovered` if valid again (FI-13), and per-note files in `notes/`.
 - **Fixtures:** `crates/date-core/tests/fixtures/vectors.json` and `crates/percent-core/tests/fixtures/golden.json` are inherited oracles and are never edited to make code pass. `crates/date-core/tests/fixtures/golden.json` is verified by `cargo run -p date-core --example gen_golden --locked -- --check`.
 - **Unicode & Line-Ending Hygiene:** `git config core.autocrlf false`; `.gitattributes` enforces LF across all text files. `scripts/check-unicode.mjs` blocks raw BOM (`U+FEFF`), invisible zero-width chars (`U+200B..U+200D`), and bidi control characters (`U+202A..U+202E`, `U+2066..U+2069`, `U+200E..U+200F`) in tracked source files (FI-11).
-- **Decoupled Versions:** App version (`0.1.0` in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `crates/pcalc-api/Cargo.toml`, `crates/pcalc-wasm/Cargo.toml`) is checked independently from engine crate versions (`date-core` `1.0.0`, `percent-core` `2.3.0`) by `scripts/check-versions.mjs`.
+- **Decoupled Versions:** App version (`3.0.0` in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `crates/pcalc-api/Cargo.toml`, `crates/pcalc-wasm/Cargo.toml`, `crates/pcalc-store/Cargo.toml`) is checked independently from engine crate versions (`date-core` `1.0.0`, `percent-core` `2.3.0`) by `scripts/check-versions.mjs`.
 - **Public-repo privacy:** Never commit local user paths, temp/scratch paths, secrets, or personal email addresses.
 - **Windows shell rule:** Run `cargo` / Tauri builds from PowerShell (not Git Bash, where `/usr/bin/link` shadows the MSVC linker).
 
@@ -43,4 +43,7 @@ node scripts/check-wasm.mjs
 node scripts/check-unsafe.mjs
 node scripts/check-unicode.mjs
 node scripts/check-versions.mjs
+node scripts/build-web.mjs
+node scripts/safety-eval.mjs --ci
+node scripts/security-v3-qa.mjs   # SA3-07 static policy, import/CSV probes, WASM boundary fuzz, browser fault injection
 ```

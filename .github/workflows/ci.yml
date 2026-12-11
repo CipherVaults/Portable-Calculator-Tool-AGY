@@ -118,6 +118,10 @@ jobs:
       - name: Run M3 safety-eval (CSV formula defense, 6 MiB note guard, caps, schema guard & mutant proofs)
         run: node scripts/safety-eval.mjs --ci
 
+      - name: Run SA3-07 security, crash-resilience & adversarial boundary QA (Ubuntu)
+        timeout-minutes: 10
+        run: node scripts/security-v3-qa.mjs
+
       - name: Run headless browser boot, instrument, graph, session & CSP suite (Ubuntu)
         timeout-minutes: 10
         run: node scripts/browser-boot.mjs
@@ -241,6 +245,10 @@ jobs:
 
       - name: Run M3 safety-eval (Windows)
         run: node scripts/safety-eval.mjs --ci
+
+      - name: Run SA3-07 security, crash-resilience & adversarial boundary QA (Windows)
+        timeout-minutes: 10
+        run: node scripts/security-v3-qa.mjs
 
       - name: Run headless browser boot, instrument, graph, session & CSP suite (Windows)
         timeout-minutes: 10

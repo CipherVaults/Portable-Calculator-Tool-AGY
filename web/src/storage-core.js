@@ -32,6 +32,16 @@ export function byteLengthUtf8(str) {
   return textEncoder.encode(String(str ?? "")).length;
 }
 
+/**
+ * Stores a user-named entry as an own enumerable property. Plain assignment with a
+ * name such as "__proto__" would replace the object's prototype instead, silently
+ * dropping that entry from backups (SA3-07).
+ */
+export function setOwnEntry(target, name, value) {
+  Object.defineProperty(target, name, { value, enumerable: true, writable: true, configurable: true });
+  return target;
+}
+
 export function isProtectedEntry(entry) {
   if (!entry || typeof entry !== "object") return false;
   return Boolean(entry.pinned || entry.mark || entry.note);
@@ -148,14 +158,18 @@ export function pruneHistoryByRetention(entries, retentionDays, nowMs = Date.now
   return { kept, prunedIds };
 }
 
+// A complete signed decimal literal ("-2", "+0.5", "-1.5e-3") cannot carry a formula,
+// so it stays numeric in spreadsheets instead of becoming quoted text.
+const CSV_PLAIN_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
 /**
  * CSV Formula Injection Defense (OWASP):
  * Prefixes any cell starting with '=', '+', '-', '@', '\t', or '\r' with a single quote "'",
- * then applies RFC 4180 quoting when needed.
+ * except a complete signed decimal literal, then applies RFC 4180 quoting when needed.
  */
 export function sanitizeCsvCell(raw) {
   let s = raw === null || raw === undefined ? "" : String(raw);
-  if (/^[=+\-@\t\r]/.test(s)) {
+  if (/^[=+\-@\t\r]/.test(s) && !CSV_PLAIN_NUMBER.test(s)) {
     s = "'" + s;
   }
   if (/[",\n\r]/.test(s)) {
@@ -319,7 +333,7 @@ function validateGeometryFiguresPart(figures) {
     ) {
       return { ok: false, code: "invalid_geometry_figures", message: "Geometry figure '" + name + "' has invalid structure." };
     }
-    out[name] = doc;
+    setOwnEntry(out, name, doc);
   }
   return { ok: true, value: out };
 }

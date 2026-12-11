@@ -19,6 +19,7 @@ import {
   enforceHistoryCaps,
   inspectRawSchemaVersion,
   isProtectedEntry,
+  setOwnEntry,
 } from "./storage-core.js";
 
 const DB_NAME = "portable-calculator-tool-v1";
@@ -1257,9 +1258,15 @@ export function exportGeometryFigures() {
       if (!name) continue;
       const raw = window.localStorage.getItem(k);
       if (!raw) continue;
-      const parsed = JSON.parse(raw);
+      let parsed = null;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        // One unreadable figure must not drop the remaining figures from the backup.
+        continue;
+      }
       if (parsed?.version === 1 && parsed.figure) {
-        figures[name] = parsed;
+        setOwnEntry(figures, name, parsed);
       }
     }
   } catch {
