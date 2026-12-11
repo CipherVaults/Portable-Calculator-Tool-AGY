@@ -34,13 +34,18 @@ impl Expr {
                 _ => ctx.name(name),
             },
             Self::Unary(e) => Ok(e.evaluate(ctx)?.neg()),
-            Self::Binary(op, a, b) => {
-                let (a, b) = (a.evaluate(ctx)?, b.evaluate(ctx)?);
+            Self::Binary(op, lhs, rhs) => {
+                let (a, b) = (lhs.evaluate(ctx)?, rhs.evaluate(ctx)?);
                 match op {
                     b'+' => a.add(b),
                     b'-' => a.sub(b),
                     b'*' => a.mul(b),
                     b'/' => a.div(b),
+                    // `E^x` bound to the constant e is exp(x); raising the rounded constant
+                    // multiplies its rounding error by |x|.
+                    b'^' if a == Dec::E && matches!(lhs.as_ref(), Self::Name(n) if n == "E") => {
+                        b.exp()
+                    }
                     b'^' => a.pow(b),
                     b'=' => Ok(Dec::from_i64((a == b) as i64)),
                     b'<' => Ok(Dec::from_i64((a < b) as i64)),
