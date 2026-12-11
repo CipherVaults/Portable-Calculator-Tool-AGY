@@ -3,6 +3,16 @@ import { verifyInstrumentGraph } from "./instrument-graph-qa.mjs";
 import { verifyNaturalEditor } from "./natural-editor-qa.mjs";
 import assert from "node:assert/strict";
 
+// Page expression listing HOME tiles whose icon or label spills outside the tile (an empty list passes).
+export const HOME_TILE_OVERFLOW = `[...document.querySelectorAll("#sciHomeGrid [data-app]")].filter((tile) => {
+  const box = tile.getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(tile);
+  const content = range.getBoundingClientRect();
+  return content.top < box.top - 0.5 || content.bottom > box.bottom + 0.5 ||
+    content.left < box.left - 0.5 || content.right > box.right + 0.5;
+}).map((tile) => tile.dataset.app)`;
+
 export async function verifyScientificUi(page) {
   const click = (selector) =>
     page.evaluate("document.querySelector(" + JSON.stringify(selector) + ").click()");
@@ -40,6 +50,7 @@ export async function verifyScientificUi(page) {
     const viewport = sciLcdViewport.getBoundingClientRect();
     return Math.abs(home.width - viewport.width) < 1 && Math.abs(home.height - viewport.height) < 1;
   })()`), "HOME should cover the full LCD content area");
+  assert.deepEqual(await page.evaluate(HOME_TILE_OVERFLOW), [], "HOME icons and labels must stay inside their tiles");
   const centres = await page.evaluate(
     '[...document.querySelectorAll(".instrument-cap")].map(b=>[b.getBoundingClientRect().x,b.getBoundingClientRect().y])',
   );

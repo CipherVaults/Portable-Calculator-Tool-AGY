@@ -11,6 +11,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { cdpPages } from "./browser-boot.mjs";
+import { HOME_TILE_OVERFLOW } from "./scientific-ui-qa.mjs";
 import { chapterOrder, languageMenu } from "../Documentation/manual-source/examples.mjs";
 
 const exe = fileURLToPath(new URL("../target/release/portable-calculator-tool.exe", import.meta.url));
@@ -106,6 +107,7 @@ try {
   const sci = await calculatorKey(2, "scientific");
   await click(sci, '[data-key-id="home"]');
   await sci.waitFor('document.querySelectorAll("#sciHomeGrid [data-app]").length === 17 && sciHomeGrid.querySelector("[data-app=graph3d]") && sciHomeGrid.querySelector("[data-app=geometry]")');
+  assert.deepEqual(await sci.evaluate(HOME_TILE_OVERFLOW), [], "Scientific Mini HOME icons and labels must stay inside their tiles");
   await capture(sci, "scientific-mini-home");
   receipt.dualSlots = (await browser.findPages()).map(t => new URL(t.url).searchParams.get("slot")).filter(Boolean).sort();
   assert.deepEqual(receipt.dualSlots, ["1", "2"]);

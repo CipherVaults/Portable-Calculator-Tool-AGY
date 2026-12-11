@@ -171,20 +171,23 @@
   flex: 1;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: repeat(4, minmax(0, 1fr));
+  /* The 17 apps take five rows. A row never gets shorter than its tile, so HOME scrolls before tiles overlap. */
+  grid-auto-rows: minmax(min-content, 1fr);
   gap: 0;
   padding: 0.1em;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 #sciLcdViewport #sciHomeGrid button {
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 0.12em;
-  padding: 0.08em;
+  gap: 0.06em;
+  padding: 0.04em 0.08em;
   text-align: center;
   font-size: 0.86em;
-  line-height: 1.05;
+  line-height: 1;
 }
 #sciHomeGrid [data-option]::after {
   content: attr(data-option);
@@ -194,11 +197,11 @@
   font-weight: 700;
 }
 #sciHomeGrid svg {
-  inline-size: 2.15em;
-  block-size: 2.15em;
-  padding: 0.25em;
+  inline-size: 1.8em;
+  block-size: 1.8em;
+  padding: 0.21em;
   box-sizing: border-box;
-  border-radius: 0.55em;
+  border-radius: 0.46em;
   color: var(--hw-home-tile-fg);
   background: var(--hw-home-tile-1);
   flex-shrink: 0;
