@@ -7,7 +7,7 @@
 
 use science_core::uncertainty::{prepare, propagate, CorrelationSpec, InputSpec, PropagateRequest};
 use science_mc::rng::Rng;
-use science_mc::{estimate, parse_seed, run, MAX_SAMPLES};
+use science_mc::{estimate, parse_seed, run, INVALID_DRAW_POLICY, MAX_SAMPLES, RNG_ID};
 use serde_json::Value;
 
 fn load(path: &str) -> Value {
@@ -358,4 +358,78 @@ fn cancel_keeps_nothing() {
     let err = run(&req, Some(100_000), "1", &mut stop_second).unwrap_err();
     assert_eq!(err.code, "cancelled");
     assert_eq!(calls, vec![(4096, 100_000), (8192, 100_000)]);
+}
+
+/// A4-071 / STD-06: a Monte Carlo result records how it was made (generator, inputs,
+/// correlation, invalid-draw policy, unit table) and never claims more than it is:
+/// no coverage interval, never exact, with a simple two-halves stability check.
+#[test]
+fn results_record_how_they_were_made() {
+    let req = PropagateRequest {
+        model: "x * y".into(),
+        inputs: vec![
+            InputSpec {
+                unit: Some("m".into()),
+                ..input("x", "3", "0.1")
+            },
+            input("y", "4", "0.2"),
+        ],
+        correlation: matrix(&[&["1", "0.25"], &["0.25", "1"]]),
+        ..Default::default()
+    };
+    let r = run(&req, None, "7", &mut go).expect("run");
+    assert_eq!(r.method, "monte_carlo_propagation_normal_inputs");
+    assert_eq!(r.rng, RNG_ID);
+    assert!(r.rng.contains("xoshiro256**") && r.rng.contains("SplitMix64"));
+    assert_eq!(r.seed, "7");
+    assert_eq!(r.inputs.len(), 2);
+    assert_eq!(
+        (r.inputs[0].name.as_str(), r.inputs[0].distribution),
+        ("x", "normal")
+    );
+    assert_eq!(
+        (
+            r.inputs[0].mean.as_str(),
+            r.inputs[0].standard_deviation.as_str()
+        ),
+        ("3", "0.1")
+    );
+    assert_eq!(r.inputs[0].unit, "m");
+    assert_eq!(r.dependence, "correlation_matrix");
+    assert_eq!(
+        r.correlation,
+        Some(vec![
+            vec!["1".to_string(), "0.25".to_string()],
+            vec!["0.25".to_string(), "1".to_string()],
+        ])
+    );
+    assert_eq!(r.invalid_draw_policy, INVALID_DRAW_POLICY);
+    assert_eq!(r.coverage_interval, None);
+    assert!(!r.exact);
+    assert_eq!(r.unit_table, science_core::units::table_ref());
+    assert_eq!(r.convergence.method, "compare_halves");
+    assert_eq!(r.convergence.verdict, "stable");
+    assert_eq!(r.warnings, vec!["coverage_interval_not_computed"]);
+    let json = serde_json::to_value(&r).expect("json");
+    assert!(json["coverageInterval"].is_null());
+    assert_eq!(json["exact"], false);
+    assert_eq!(json["invalidDrawPolicy"], INVALID_DRAW_POLICY);
+
+    // Independent inputs (stated as "identity") say so and carry no matrix.
+    let ind = PropagateRequest {
+        correlation: Some(CorrelationSpec::Named("identity".into())),
+        ..req
+    };
+    let r = run(&ind, Some(1_000), "7", &mut go).expect("run");
+    assert_eq!((r.dependence, r.correlation), ("independent", None));
+
+    // Undefined draws are excluded, counted and named in the warnings.
+    let ln = PropagateRequest {
+        model: "ln(x)".into(),
+        inputs: vec![input("x", "0.5", "1")],
+        ..Default::default()
+    };
+    let r = run(&ln, Some(20_000), "5", &mut go).expect("run");
+    assert!(r.failed_draws > 0);
+    assert!(r.warnings.contains(&"invalid_draws_excluded"));
 }

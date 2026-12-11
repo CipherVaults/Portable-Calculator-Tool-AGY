@@ -107,6 +107,7 @@ pub struct SweepResult {
     pub failed_count: u64,
     /// False when any grid point or value needed a rounded (transcendental) step.
     pub exact: bool,
+    pub unit_table: crate::units::UnitTableRef,
 }
 
 fn grid_err(field: &str, msg: &str) -> ScienceError {
@@ -478,6 +479,7 @@ pub fn run(
         rows,
         ok_count,
         failed_count,
+        unit_table: crate::units::table_ref(),
         exact,
     })
 }

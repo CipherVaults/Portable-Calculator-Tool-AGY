@@ -125,6 +125,11 @@ pub struct UncertaintyResult {
     pub nonlinearity: Nonlinearity,
     /// True when no rounded step (pi, e, a transcendental value) entered the result before the final rounding.
     pub exact: bool,
+    /// Numerical rounding of the printed numbers, stated apart from the measurement
+    /// uncertainty above: `exact_then_rounded_to_34_digits` or
+    /// `elementary_functions_at_34_digits` (see the crate docs for the bound).
+    pub numerical_rounding: &'static str,
+    pub unit_table: crate::units::UnitTableRef,
     pub warnings: Vec<&'static str>,
 }
 
@@ -619,6 +624,12 @@ pub fn propagate(req: &PropagateRequest) -> Result<UncertaintyResult, ScienceErr
         coverage_claim: None,
         nonlinearity,
         exact: jet.exact,
+        numerical_rounding: if jet.exact {
+            "exact_then_rounded_to_34_digits"
+        } else {
+            "elementary_functions_at_34_digits"
+        },
+        unit_table: crate::units::table_ref(),
         warnings,
     })
 }

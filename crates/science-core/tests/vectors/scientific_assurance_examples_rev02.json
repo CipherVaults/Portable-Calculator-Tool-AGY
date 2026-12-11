@@ -1,0 +1,232 @@
+{
+  "status": "analytic_reference_examples_not_app_tests",
+  "scope": "Adapter-independent expected semantics; proposed quantity/uncertainty features are not implied implemented. Reference derivation is independent of AGY. Pre-register actual method-specific tolerances before running. Decimal strings preserve exact input.",
+  "cases": [
+    {
+      "id": "SA-EX-01",
+      "family": "units",
+      "input": {
+        "magnitude": "1",
+        "from": "km",
+        "to": "m"
+      },
+      "expected": {
+        "value": "1000",
+        "unit": "m",
+        "exact": true
+      },
+      "rule": "exact",
+      "derivation": "SI decimal kilo prefix 10^3"
+    },
+    {
+      "id": "SA-EX-02",
+      "family": "units",
+      "input": {
+        "magnitude": "0",
+        "from": "degC_absolute",
+        "to": "K_absolute"
+      },
+      "expected": {
+        "value": "273.15",
+        "unit": "K",
+        "exact": true
+      },
+      "rule": "exact",
+      "derivation": "T/K=t/degC+273.15"
+    },
+    {
+      "id": "SA-EX-03",
+      "family": "units",
+      "input": {
+        "magnitude": "1",
+        "from": "degC_difference",
+        "to": "K_difference"
+      },
+      "expected": {
+        "value": "1",
+        "unit": "K",
+        "exact": true
+      },
+      "rule": "exact",
+      "derivation": "Temperature intervals have equal magnitude in kelvin and degrees Celsius"
+    },
+    {
+      "id": "SA-EX-04",
+      "family": "constants",
+      "input": {
+        "id": "speed_of_light_vacuum",
+        "edition": "CODATA 2022"
+      },
+      "expected": {
+        "value": "299792458",
+        "unit": "m/s",
+        "definitionExact": true,
+        "standardUncertainty": "0"
+      },
+      "rule": "exact",
+      "derivation": "SI defining constant; NIST CODATA database"
+    },
+    {
+      "id": "SA-EX-05",
+      "family": "stats",
+      "input": {
+        "values": [
+          "10000000000000000",
+          "10000000000000002"
+        ]
+      },
+      "expected": {
+        "populationSd": "1",
+        "sampleSdExact": "sqrt(2)",
+        "sampleSdReference70digits": "1.414213562373095048801688724209698078569671875376948073176679737990732"
+      },
+      "rule": "exact analytical values or predeclared numerical comparison",
+      "derivation": "deviations from exact mean are ±1; population variance=1, sample variance=2"
+    },
+    {
+      "id": "SA-EX-06",
+      "family": "uncertainty",
+      "input": {
+        "model": "L*W",
+        "L": {
+          "value": "2.00",
+          "u": "0.01",
+          "unit": "m"
+        },
+        "W": {
+          "value": "3.00",
+          "u": "0.02",
+          "unit": "m"
+        },
+        "rho": "0",
+        "method": "first_order"
+      },
+      "expected": {
+        "value": "6",
+        "unit": "m^2",
+        "variance": "0.0025",
+        "varianceUnit": "m^4",
+        "standardUncertainty": "0.05",
+        "coverageClaim": null
+      },
+      "rule": "exact derived rational target or predeclared numeric comparison",
+      "derivation": "3²·0.01²+2²·0.02²"
+    },
+    {
+      "id": "SA-EX-07",
+      "family": "uncertainty",
+      "input": {
+        "model": "L*W",
+        "L": {
+          "value": "2.00",
+          "u": "0.01",
+          "unit": "m"
+        },
+        "W": {
+          "value": "3.00",
+          "u": "0.02",
+          "unit": "m"
+        },
+        "rho": "0.5",
+        "method": "first_order"
+      },
+      "expected": {
+        "value": "6",
+        "unit": "m^2",
+        "variance": "0.0037",
+        "varianceUnit": "m^4",
+        "standardUncertaintyExact": "sqrt(0.0037)",
+        "standardUncertaintyReference70digits": "0.06082762530298219688999684245202067062084970094786411186419153046486333",
+        "coverageClaim": null
+      },
+      "rule": "exact analytical variance or predeclared numeric comparison",
+      "derivation": "0.0025+2·3·2·0.5·0.01·0.02"
+    },
+    {
+      "id": "SA-EX-08",
+      "family": "uncertainty",
+      "input": {
+        "covariance": [
+          [
+            "1",
+            "2"
+          ],
+          [
+            "2",
+            "1"
+          ]
+        ]
+      },
+      "expected": {
+        "status": "invalid_covariance"
+      },
+      "rule": "reject materially non-positive-semidefinite covariance; no silently repaired data",
+      "derivation": "eigenvalues 3 and -1"
+    },
+    {
+      "id": "SA-EX-09",
+      "family": "quantity",
+      "input": {
+        "operation": "add",
+        "left": {
+          "value": "1",
+          "unit": "m"
+        },
+        "right": {
+          "value": "1",
+          "unit": "s"
+        }
+      },
+      "expected": {
+        "status": "incompatible_dimensions"
+      },
+      "rule": "reject",
+      "derivation": "length and time differ in dimension"
+    },
+    {
+      "id": "SA-EX-10",
+      "family": "3d",
+      "input": {
+        "sphereRadius": "5",
+        "planeZ": "3"
+      },
+      "expected": {
+        "radius": "4",
+        "areaExact": "16*pi"
+      },
+      "rule": "analytical exact if supported; sampled approximation labeled",
+      "derivation": "r²=R²-z²=16"
+    },
+    {
+      "id": "SA-EX-11",
+      "family": "percent",
+      "input": {
+        "original": "150",
+        "new": "180"
+      },
+      "expected": {
+        "percentChange": "20"
+      },
+      "rule": "exact",
+      "derivation": "100·(180-150)/150"
+    },
+    {
+      "id": "SA-EX-12",
+      "family": "distribution",
+      "input": {
+        "family": "binomial",
+        "n": 2,
+        "p": "0.5",
+        "query": "lower_quantile",
+        "probability": "0.25"
+      },
+      "expected": {
+        "k": 0,
+        "cdfAtK": "0.25",
+        "cdfBeforeK": "0"
+      },
+      "rule": "minimum support integer k satisfying F(k)>=p",
+      "derivation": "P(X=0)=(1/2)^2; F(-1)=0"
+    }
+  ]
+}

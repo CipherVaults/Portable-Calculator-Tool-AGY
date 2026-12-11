@@ -34,12 +34,48 @@ pub const MAX_SAMPLES: u64 = 1_000_000;
 /// How often (in draws) the progress callback is asked whether to go on.
 pub const PROGRESS_EVERY: u64 = 4096;
 
+/// The generator and transform, with a version that changes whenever the numbers would.
+pub const RNG_ID: &str = "xoshiro256** 1.0, seeded by 4 SplitMix64 outputs; Box-Muller normals via libm; pct-science-mc v1";
+/// What happens to a draw where the model is undefined.
+pub const INVALID_DRAW_POLICY: &str = "excluded_from_statistics_and_counted_in_failed_draws";
+
+/// One input's sampling distribution, in coherent SI units.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McInput {
+    pub name: String,
+    pub distribution: &'static str,
+    pub mean: String,
+    pub standard_deviation: String,
+    pub unit: String,
+}
+
+/// A simple stability check: the two halves of the draws should agree.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Convergence {
+    pub method: &'static str,
+    pub first_half_mean: String,
+    pub second_half_mean: String,
+    /// `(mean_2 - mean_1) / (2 sd / sqrt(n))`; |z| <= 3 is expected for a stable estimate.
+    pub half_difference_z: String,
+    /// `stable` (|z| <= 3) or `halves_disagree`.
+    pub verdict: &'static str,
+}
+
 /// The Monte Carlo block of an uncertainty result.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct McSummary {
+    pub method: &'static str,
+    pub rng: &'static str,
     pub samples: u64,
     pub seed: String,
+    pub inputs: Vec<McInput>,
+    /// `independent` or `correlation_matrix` (then `correlation` holds it).
+    pub dependence: &'static str,
+    pub correlation: Option<Vec<Vec<String>>>,
+    pub invalid_draw_policy: &'static str,
     /// Draws whose model value was undefined or not finite (for example ln of a negative draw).
     pub failed_draws: u64,
     pub mean: String,
@@ -48,7 +84,16 @@ pub struct McSummary {
     /// Standard error of the mean, `sd / sqrt(n)`.
     pub standard_error: String,
     pub unit: String,
+    pub convergence: Convergence,
+    /// Always null: no coverage interval is computed or claimed.
+    pub coverage_interval: Option<String>,
+    /// Always false: a Monte Carlo result is a statistical estimate.
+    pub exact: bool,
+    /// `binary64`: the sampling arithmetic, separate from the statistical standard error
+    /// above and from the measurement uncertainty being estimated.
     pub arithmetic_tier: &'static str,
+    pub unit_table: science_core::units::UnitTableRef,
+    pub warnings: Vec<&'static str>,
 }
 
 /// Raw binary64 estimates, for tests and callers that format their own output.
@@ -58,6 +103,24 @@ pub struct Estimate {
     pub failed: u64,
     pub mean: f64,
     pub variance: f64,
+    /// Mean of the valid draws among the first and the second half of the draws.
+    pub half_means: (f64, f64),
+}
+
+#[derive(Clone, Copy, Default)]
+struct Welford {
+    n: u64,
+    mean: f64,
+    m2: f64,
+}
+
+impl Welford {
+    fn push(&mut self, y: f64) {
+        self.n += 1;
+        let delta = y - self.mean;
+        self.mean += delta / self.n as f64;
+        self.m2 += delta * (y - self.mean);
+    }
 }
 
 /// Parse a decimal seed of 1 to 20 digits within `u64`.
@@ -316,8 +379,9 @@ pub fn estimate(
     let mut z = vec![0.0f64; n];
     let mut x = vec![0.0f64; n];
     let mut stack = Vec::with_capacity(ops.len());
-    let (mut count, mut failed) = (0u64, 0u64);
-    let (mut mean, mut m2) = (0.0f64, 0.0f64);
+    let mut failed = 0u64;
+    let (mut all, mut halves) = (Welford::default(), [Welford::default(); 2]);
+    let half = samples / 2;
     for draw in 0..samples {
         if draw % PROGRESS_EVERY == 0 && draw > 0 && !progress(draw, samples) {
             return Err(ScienceError::new(
@@ -350,26 +414,33 @@ pub fn estimate(
             failed += 1;
             continue;
         }
-        // Welford's update.
-        count += 1;
-        let delta = y - mean;
-        mean += delta / count as f64;
-        m2 += delta * (y - mean);
+        all.push(y);
+        if let Some(h) = halves.get_mut(usize::from(draw >= half)) {
+            h.push(y);
+        }
     }
     progress(samples, samples);
-    if count < 2 {
+    if all.n < 2 || halves.iter().any(|h| h.n == 0) {
         return Err(ScienceError::new(
             "domain_error",
             "model",
             "The model is undefined for almost every draw.",
         ));
     }
+    let [h1, h2] = halves;
     Ok(Estimate {
-        n: count,
+        n: all.n,
         failed,
-        mean,
-        variance: m2 / (count - 1) as f64,
+        mean: all.mean,
+        variance: all.m2 / (all.n - 1) as f64,
+        half_means: (h1.mean, h2.mean),
     })
+}
+
+fn exact_str(r: &Rat, field: &str) -> Result<String, ScienceError> {
+    r.to_dec()
+        .map(|d| d.to_canonical_string())
+        .map_err(|e| ScienceError::from_num(&e, field))
 }
 
 fn show(x: f64, field: &str) -> Result<String, ScienceError> {
@@ -396,15 +467,75 @@ pub fn run(
     let p = prepare(req)?;
     let e = estimate(&p, samples, seed_v, progress)?;
     let sd = libm::sqrt(e.variance);
+    let z = if sd > 0.0 {
+        (e.half_means.1 - e.half_means.0) / (2.0 * sd / libm::sqrt(e.n as f64))
+    } else {
+        0.0
+    };
+    let stable = z.abs() <= 3.0;
+    let mut warnings = vec!["coverage_interval_not_computed"];
+    if e.failed > 0 {
+        warnings.push("invalid_draws_excluded");
+    }
+    if !stable {
+        warnings.push("monte_carlo_halves_disagree");
+    }
+    let inputs = req
+        .inputs
+        .iter()
+        .zip(p.values.iter().zip(&p.uncertainties).zip(&p.in_tys))
+        .map(|(inp, ((v, u), ty))| {
+            Ok(McInput {
+                name: inp.name.clone(),
+                distribution: "normal",
+                mean: exact_str(v, "monteCarlo.inputs")?,
+                standard_deviation: exact_str(u, "monteCarlo.inputs")?,
+                unit: science_core::units::UnitSpec::coherent(ty.dim, ty.temp).symbol,
+            })
+        })
+        .collect::<Result<Vec<_>, ScienceError>>()?;
+    let correlation = match &p.correlation {
+        None => None,
+        Some(r) => Some(
+            r.iter()
+                .map(|row| {
+                    row.iter()
+                        .map(|x| exact_str(x, "monteCarlo.correlation"))
+                        .collect::<Result<Vec<_>, _>>()
+                })
+                .collect::<Result<Vec<_>, _>>()?,
+        ),
+    };
     Ok(McSummary {
+        method: "monte_carlo_propagation_normal_inputs",
+        rng: RNG_ID,
         samples,
         seed: seed_v.to_string(),
+        inputs,
+        dependence: if correlation.is_some() {
+            "correlation_matrix"
+        } else {
+            "independent"
+        },
+        correlation,
+        invalid_draw_policy: INVALID_DRAW_POLICY,
         failed_draws: e.failed,
         mean: show(e.mean, "monteCarlo.mean")?,
         variance: show(e.variance, "monteCarlo.variance")?,
         standard_deviation: show(sd, "monteCarlo.standardDeviation")?,
         standard_error: show(sd / libm::sqrt(e.n as f64), "monteCarlo.standardError")?,
         unit: science_core::units::UnitSpec::coherent(p.out_ty.dim, p.out_ty.temp).symbol,
+        convergence: Convergence {
+            method: "compare_halves",
+            first_half_mean: show(e.half_means.0, "monteCarlo.convergence")?,
+            second_half_mean: show(e.half_means.1, "monteCarlo.convergence")?,
+            half_difference_z: show(z, "monteCarlo.convergence")?,
+            verdict: if stable { "stable" } else { "halves_disagree" },
+        },
+        coverage_interval: None,
+        exact: false,
         arithmetic_tier: "binary64",
+        unit_table: science_core::units::table_ref(),
+        warnings,
     })
 }

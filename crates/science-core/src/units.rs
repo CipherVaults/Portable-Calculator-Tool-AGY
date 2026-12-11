@@ -113,6 +113,61 @@ impl Dim {
     }
 }
 
+/// Identity of the unit table, recorded in every result (STD-03, SA3-05).
+pub const UNIT_TABLE_ID: &str = "pct-science-units";
+/// Bump when any unit, factor, offset or kind changes; the digest test then needs updating.
+pub const UNIT_TABLE_VERSION: &str = "1";
+/// Where the factors come from. Every factor in the table is exact.
+pub const UNIT_TABLE_SOURCE: &str = "SI units, prefixes and exact definitions per the SI Brochure (BIPM, 9th edition), eV from the exact elementary charge; other units by their exact international definitions (inch 0.0254 m, pound 0.45359237 kg, standard gravity 9.80665 m/s^2, thermochemical calorie 4.184 J, standard atmosphere 101325 Pa). No measured (CODATA) constants.";
+
+/// The unit table a result was computed with.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnitTableRef {
+    pub id: &'static str,
+    pub version: &'static str,
+    pub source: &'static str,
+    /// `fnv1a64:` digest of every unit's symbol, dimension, factor, offset and kind.
+    pub digest: String,
+}
+
+/// Digest of the unit table's content (not a security hash: it detects unrecorded changes).
+pub fn table_digest() -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut feed = |s: &str| {
+        for b in s.bytes().chain(std::iter::once(b'\n')) {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    };
+    for d in UNITS {
+        let kind = match d.kind {
+            Kind::Linear => "linear",
+            Kind::AbsRatio => "abs_ratio",
+            Kind::AbsOffset => "abs_offset",
+            Kind::Diff => "diff",
+            Kind::BareKelvin => "bare_kelvin",
+        };
+        feed(&format!(
+            "{}|{:?}|{}|{}|{}",
+            d.sym, d.dim, d.factor, d.offset, kind
+        ));
+    }
+    for (sym, dim) in NAMED_DERIVED {
+        feed(&format!("named|{sym}|{:?}", dim.as_array()));
+    }
+    format!("fnv1a64:{h:016x}")
+}
+
+pub fn table_ref() -> UnitTableRef {
+    UnitTableRef {
+        id: UNIT_TABLE_ID,
+        version: UNIT_TABLE_VERSION,
+        source: UNIT_TABLE_SOURCE,
+        digest: table_digest(),
+    }
+}
+
 /// Named derived units preferred when rendering a coherent SI result.
 const NAMED_DERIVED: &[(&str, Dim)] = &[
     ("N", Dim([1, 1, -2, 0, 0, 0, 0])),
