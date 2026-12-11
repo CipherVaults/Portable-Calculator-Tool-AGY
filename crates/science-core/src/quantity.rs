@@ -56,6 +56,20 @@ impl Ty {
     fn is_offset_abs(&self) -> bool {
         self.is_abs() && self.offset_scale
     }
+
+    /// A temperature whose kind (reading or difference) was lost by multiplying or
+    /// dividing by another dimensioned quantity, e.g. `(m1*T1 + m2*T2)/(m1 + m2)`.
+    pub fn is_unknown_temperature(&self) -> bool {
+        self.dim == Dim::THETA && self.temp.is_none()
+    }
+}
+
+fn unknown_kind_err() -> ScienceError {
+    ScienceError::new(
+        "temperature_kind_unknown",
+        "",
+        "This temperature came from multiplying or dividing, so it is not known whether it is a reading or a difference; it can only be combined with differences or other such results, and shown in K.",
+    )
 }
 
 fn incompatible(a: &Ty, b: &Ty) -> ScienceError {
@@ -101,6 +115,17 @@ pub(crate) fn ty_add(a: &Ty, b: &Ty) -> Result<Ty, ScienceError> {
             offset_scale: false,
         });
     }
+    if a.is_unknown_temperature() || b.is_unknown_temperature() {
+        // Unknown with unknown or with a difference stays unknown; with a reading it is refused.
+        if a.is_abs() || b.is_abs() {
+            return Err(unknown_kind_err());
+        }
+        return Ok(Ty {
+            dim: a.dim,
+            temp: None,
+            offset_scale: false,
+        });
+    }
     match (a.is_abs(), b.is_abs()) {
         (true, true) => Err(ScienceError::new(
             "affine_absolute_addition",
@@ -118,6 +143,17 @@ pub(crate) fn ty_sub(a: &Ty, b: &Ty) -> Result<Ty, ScienceError> {
         return Err(incompatible(a, b));
     }
     if a.dim != Dim::THETA {
+        return Ok(Ty {
+            dim: a.dim,
+            temp: None,
+            offset_scale: false,
+        });
+    }
+    if a.is_unknown_temperature() || b.is_unknown_temperature() {
+        // Unknown with unknown or with a difference stays unknown; with a reading it is refused.
+        if a.is_abs() || b.is_abs() {
+            return Err(unknown_kind_err());
+        }
         return Ok(Ty {
             dim: a.dim,
             temp: None,
@@ -294,16 +330,15 @@ impl Quantity {
         self.unit.from_si(&self.si).to_dec().map_err(num_err)
     }
 
-    pub fn si_value_string(&self) -> String {
-        self.si_value()
-            .map(|d| d.to_canonical_string())
-            .unwrap_or_default()
+    /// The SI value as a canonical 34-digit string; an error (never an empty string) when
+    /// the value is outside the 34-digit range.
+    pub fn si_value_string(&self) -> Result<String, ScienceError> {
+        self.si_value().map(|d| d.to_canonical_string())
     }
 
-    pub fn display_value_string(&self) -> String {
-        self.display_value()
-            .map(|d| d.to_canonical_string())
-            .unwrap_or_default()
+    /// The value in its display unit as a canonical 34-digit string, or the range error.
+    pub fn display_value_string(&self) -> Result<String, ScienceError> {
+        self.display_value().map(|d| d.to_canonical_string())
     }
 
     fn with(si: Rat, ty: Ty, unit: UnitSpec, exact: bool) -> Self {
@@ -392,10 +427,7 @@ impl Quantity {
             if n == 0 && self.si.is_zero() {
                 return Err(num_err(NumError::Domain("0^0 is undefined.".to_string())));
             }
-            let si = self
-                .si
-                .pow_int(n)
-                .ok_or_else(|| num_err(NumError::DivideByZero))?;
+            let si = self.si.pow_int(n).map_err(num_err)?;
             let unit = if n == 1 {
                 self.unit.clone()
             } else {
@@ -466,6 +498,10 @@ impl Quantity {
         if spec.symbol == "K" {
             // Bare K takes the kind of the quantity it receives.
             spec.temp = self.ty.temp;
+        }
+        if self.ty.is_unknown_temperature() && (spec.temp.is_some() || spec.offset_scale) {
+            // Converting would assert a kind (and maybe apply an offset) that is not known.
+            return Err(unknown_kind_err().with_field("unit"));
         }
         if let (Some(a), Some(b)) = (self.ty.temp, spec.temp) {
             if a != b {

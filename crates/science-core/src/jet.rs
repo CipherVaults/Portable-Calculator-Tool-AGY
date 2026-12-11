@@ -204,6 +204,14 @@ pub fn derivatives(f: Func, v: &Rat, order: u8) -> Result<(Vec<Rat>, bool), Eval
             (vec![t, s, d2, d3], zero)
         }
         Func::Asin | Func::Acos => {
+            // Check the exact argument: rounding 1 + 1e-40 to 34 digits must not make it valid.
+            if v.abs() > Rat::one() {
+                return Err(NumError::Domain(format!(
+                    "{}() is defined only from -1 to 1.",
+                    f.name()
+                ))
+                .into());
+            }
             let val = if f == Func::Asin {
                 vd.asin(AngleUnit::Rad)
             } else {
@@ -507,7 +515,8 @@ impl Jet {
             let coef = g.div(&fact).unwrap_or_else(Rat::zero);
             out = out.add(&hk.scale(&coef)?)?;
         }
-        out.exact = self.exact && ds_exact;
+        // `&=`: keep a `false` set when a coefficient was compacted on the way.
+        out.exact &= self.exact && ds_exact;
         out.finish()
     }
 
@@ -540,7 +549,7 @@ impl Jet {
                 .recip()
                 .ok_or(EvalError::Num(NumError::DivideByZero))?;
             let mut out = self.scale(&r)?;
-            out.exact = self.exact && o.exact;
+            out.exact &= self.exact && o.exact;
             return Ok(out);
         }
         self.mul(&o.recip(sp)?, sp)

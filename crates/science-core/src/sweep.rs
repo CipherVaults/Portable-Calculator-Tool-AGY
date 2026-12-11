@@ -6,7 +6,9 @@
 //! Rules:
 //! - linear points are the exact rationals `start + i (stop - start) / (count - 1)`;
 //!   log10 points are `start (stop/start)^(i/(count-1))`, exact whenever that power is
-//!   rational (for example decades), otherwise rounded once from a 34-digit power;
+//!   rational (for example decades); otherwise `start * 10^n * 10^x` with the whole decades
+//!   `n` exact and `10^x` (0 <= x < 2) a 34-digit power that can be off by about a unit in
+//!   the last digit, then rounded to the 34 digits shown, which is the value used;
 //!   endpoints are always exact; each point is shown rounded once to 34 digits;
 //! - rows are in row-major order, the first axis outermost (`index = i_a * count_b + i_b`);
 //! - a failing point keeps its row with a status and no value; nothing is dropped;
@@ -14,6 +16,7 @@
 //! - the progress callback can cancel; a cancelled sweep returns `cancelled` and no rows.
 
 use crate::error::ScienceError;
+use crate::jet::EvalError;
 use crate::model::Model;
 use crate::quantity::Ty;
 use crate::rational::Rat;
@@ -120,7 +123,10 @@ fn too_large(field: &str) -> ScienceError {
 }
 
 fn bound(s: &str, field: &str) -> Result<Rat, ScienceError> {
-    Rat::parse_strict(s, true).ok_or_else(|| grid_err(field, "Not a decimal number."))
+    let v = Rat::parse_strict(s, true).ok_or_else(|| grid_err(field, "Not a decimal number."))?;
+    // Every given value must be showable, so no row ever carries an empty input.
+    v.to_dec().map_err(|e| ScienceError::from_num(&e, field))?;
+    Ok(v)
 }
 
 fn check_count(count: u64, field: &str) -> Result<(), ScienceError> {
@@ -140,12 +146,27 @@ fn gcd(mut a: u64, mut b: u64) -> u64 {
     a
 }
 
+/// `floor(r)` for a rational that fits in `i64`.
+fn floor_i64(r: &Rat) -> Option<i64> {
+    let (qt, rem) = r.numerator().divrem(r.denominator())?;
+    let qt = i64::try_from(qt.to_u128()?).ok()?;
+    Some(if r.is_negative() {
+        if rem.is_zero() {
+            -qt
+        } else {
+            -qt - 1
+        }
+    } else {
+        qt
+    })
+}
+
 /// `q^(p/r)` exactly when the `r`-th root of `q` is rational.
 fn rational_power(q: &Rat, p: u64, r: u64) -> Option<Rat> {
     let a = q.numerator().exact_root(r)?;
     let b = q.denominator().exact_root(r)?;
     let base = Rat::from_parts(false, a, b);
-    base.pow_int(i64::try_from(p).ok()?)
+    base.pow_int(i64::try_from(p).ok()?).ok()
 }
 
 /// The points of one grid. `prefix` names the grid in errors (for example `axes[0].grid`).
@@ -213,9 +234,30 @@ pub fn grid_points(grid: &Grid, prefix: &str) -> Result<Vec<GridPoint>, ScienceE
                 ));
             }
             let q = b.div(&a).unwrap_or_else(Rat::one);
-            let qd = q
-                .to_dec()
-                .map_err(|e| ScienceError::from_num(&e, &f("stop")))?;
+            // b/a = m * 10^k with m in [1, 10) exactly. A point is then
+            // a * 10^n * 10^x with n = floor(e k) exact and x = frac(e k) + e log10(m) in a
+            // small range, so even 1e-5000..1e5000 keeps 34-digit accuracy and decades
+            // stay exact.
+            let k = q
+                .floor_log10()
+                .ok_or_else(|| grid_err(&f("stop"), "The grid range is too wide."))?;
+            let ten = Rat::from_i64(10);
+            let m = ten
+                .pow_int(k)
+                .ok()
+                .and_then(|tk| q.div(&tk))
+                .ok_or_else(|| grid_err(&f("stop"), "The grid range is too wide."))?;
+            let log10_m = if m == Rat::one() {
+                Rat::zero()
+            } else {
+                m.to_dec()
+                    .and_then(|d| d.log10())
+                    .map(Rat::from_dec)
+                    .map_err(|e| ScienceError::from_num(&e, &f("stop")))?
+            };
+            // Exact roots are tried only on small ratios: the root search grows with the
+            // size of the numbers, and a huge range must not stall before cancellation.
+            let try_exact = q.size_bits() <= 2048;
             let n1 = count - 1;
             let mut out = Vec::with_capacity(usize::try_from(*count).unwrap_or(0));
             for i in 0..*count {
@@ -231,27 +273,49 @@ pub fn grid_points(grid: &Grid, prefix: &str) -> Result<Vec<GridPoint>, ScienceE
                         value: b.clone(),
                         exact: true,
                     }
-                } else if let Some(v) = rational_power(&q, p, r) {
+                } else if let Some(v) = try_exact.then(|| rational_power(&q, p, r)).flatten() {
                     GridPoint {
                         value: a.mul(&v),
                         exact: true,
                     }
                 } else {
+                    // Not rounded once in every case: 10^x comes from a 34-digit power,
+                    // which can be off by about a unit in the last digit. The point is then
+                    // rounded to the 34 digits shown, and that shown value is the one used.
                     let e = Rat::from_i64(i64::try_from(p).unwrap_or(0))
                         .div(&Rat::from_i64(i64::try_from(r).unwrap_or(1)))
                         .unwrap_or_else(Rat::zero);
-                    let pw = e
-                        .to_dec()
-                        .and_then(|ed| qd.pow(ed))
+                    let ek = e.mul(&Rat::from_i64(k));
+                    let n = floor_i64(&ek)
+                        .ok_or_else(|| grid_err(&f("stop"), "The grid range is too wide."))?;
+                    let x = ek.sub(&Rat::from_i64(n)).add(&e.mul(&log10_m));
+                    let (tenx, exact) = if x.is_zero() {
+                        (Rat::one(), true)
+                    } else {
+                        let d = x
+                            .to_dec()
+                            .and_then(|xd| Dec::TEN.pow(xd))
+                            .map_err(|e| ScienceError::from_num(&e, &f("stop")))?;
+                        (Rat::from_dec(d), false)
+                    };
+                    let v = ten
+                        .pow_int(n)
+                        .map(|tn| a.mul(&tn).mul(&tenx))
                         .map_err(|e| ScienceError::from_num(&e, &f("stop")))?;
-                    let v = Rat::from_dec(pw).mul(&a);
-                    // Round once more to the shown 34 digits so the point used is the point shown.
-                    let shown = v
-                        .to_dec()
-                        .map_err(|e| ScienceError::from_num(&e, &f("stop")))?;
-                    GridPoint {
-                        value: Rat::from_dec(shown),
-                        exact: false,
+                    if exact {
+                        GridPoint {
+                            value: v,
+                            exact: true,
+                        }
+                    } else {
+                        // Round to the shown 34 digits so the point used is the point shown.
+                        let shown = v
+                            .to_dec()
+                            .map_err(|e| ScienceError::from_num(&e, &f("stop")))?;
+                        GridPoint {
+                            value: Rat::from_dec(shown),
+                            exact: false,
+                        }
                     }
                 };
                 out.push(point);
@@ -261,6 +325,7 @@ pub fn grid_points(grid: &Grid, prefix: &str) -> Result<Vec<GridPoint>, ScienceE
     }
 }
 
+#[cfg(test)]
 fn show(r: &Rat) -> String {
     r.to_dec().map(Dec::to_canonical_string).unwrap_or_default()
 }
@@ -351,17 +416,26 @@ pub fn run(
             rem /= len;
         }
         let mut shown = Vec::with_capacity(points.len());
+        let mut shown_err: Option<EvalError> = None;
         let mut si = Vec::with_capacity(names.len());
         for ((k, pts), spec) in idx.iter().zip(&points).zip(&specs) {
             let p = pts
                 .get(usize::try_from(*k).unwrap_or(0))
                 .map(|p| p.value.clone())
                 .unwrap_or_else(Rat::zero);
-            shown.push(show(&p));
+            match p.to_dec() {
+                Ok(d) => shown.push(d.to_canonical_string()),
+                Err(e) => {
+                    // An interior linear point can underflow (e.g. next to zero): the row
+                    // fails with that code instead of showing an empty input.
+                    shown_err.get_or_insert(EvalError::Num(e));
+                    shown.push(String::new());
+                }
+            }
             si.push(spec.to_si(&p));
         }
         si.extend(fixed_vals.iter().cloned());
-        let (status, y) = match model.eval(&si) {
+        let (status, y) = match shown_err.map_or_else(|| model.eval(&si), Err) {
             Ok((v, ex)) => match v.to_dec() {
                 Ok(d) => {
                     exact &= ex;

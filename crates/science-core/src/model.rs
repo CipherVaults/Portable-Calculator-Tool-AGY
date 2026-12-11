@@ -24,6 +24,10 @@ use crate::rational::Rat;
 use calc_num::Dec;
 
 /// Longest accepted model text, in bytes.
+/// pi and e to 60 digits, so the constants add no error at the 34-digit output.
+const PI_60: &str = "3.14159265358979323846264338327950288419716939937510582097494459";
+const E_60: &str = "2.71828182845904523536028747135266249775724709369995957496696763";
+
 pub const MAX_MODEL_LEN: usize = 4096;
 /// Deepest accepted nesting of sub-expressions.
 pub const MAX_DEPTH: usize = 64;
@@ -419,7 +423,8 @@ impl Model {
         Self::jet(&self.expr, sp, point)
     }
 
-    /// Evaluate at a point; returns the exact or once-rounded value and whether it is exact.
+    /// Evaluate at a point; returns the value and whether it is exact. A value that went
+    /// through pi, e or an elementary function is rounded (see the crate docs for the bound).
     pub fn eval(&self, point: &[Rat]) -> Result<(Rat, bool), EvalError> {
         let sp = JetSpace::new(point.len(), 0);
         let j = self.eval_jet(&sp, point)?;
@@ -429,8 +434,14 @@ impl Model {
     fn jet(e: &Expr, sp: &JetSpace, point: &[Rat]) -> Result<Jet, EvalError> {
         Ok(match e {
             Expr::Num(r) => sp.constant(r.clone(), true),
-            Expr::Pi => sp.constant(Rat::from_dec(Dec::PI), false),
-            Expr::E => sp.constant(Rat::from_dec(Dec::E), false),
+            Expr::Pi => sp.constant(
+                Rat::parse_decimal(PI_60).unwrap_or_else(|| Rat::from_dec(Dec::PI)),
+                false,
+            ),
+            Expr::E => sp.constant(
+                Rat::parse_decimal(E_60).unwrap_or_else(|| Rat::from_dec(Dec::E)),
+                false,
+            ),
             Expr::Var(i) => sp.var(*i, point.get(*i).cloned().unwrap_or_else(Rat::zero)),
             Expr::Neg(a) => Self::jet(a, sp, point)?.neg(),
             Expr::Add(a, b) => Self::jet(a, sp, point)?.add(&Self::jet(b, sp, point)?)?,

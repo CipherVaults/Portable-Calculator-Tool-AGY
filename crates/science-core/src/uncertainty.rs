@@ -17,7 +17,14 @@
 //!
 //! The nonlinearity check adds the GUM second-order term for independent inputs,
 //! `sum_ij (f_ij^2 / 2 + f_i f_ijj) u_i^2 u_j^2`, and flags the result when
-//! `(u2^2 - u1^2) / u1^2` exceeds the threshold (default 0.05, a non-blocking warning).
+//! `|u2^2 - u1^2| / u1^2` exceeds the threshold (default 0.05, a non-blocking warning).
+//! The second-order term can be negative; when the second-order total is not positive
+//! it is not a variance, and the result is `inconclusive`
+//! (`second_order_estimate_not_positive`): use the Monte Carlo check instead.
+//!
+//! `u_c^2` is exact for exact sensitivities; with elementary functions the sensitivities
+//! carry the 34-digit rounding described in the crate docs. That numerical rounding is
+//! separate from, and far smaller than, the uncertainty being reported.
 
 use crate::error::ScienceError;
 use crate::jet::{Jet, JetSpace};
@@ -404,7 +411,11 @@ fn unit_symbol(ty: &Ty) -> String {
 
 fn sensitivity_unit(out: &Ty, input: &Ty) -> String {
     match out.dim.div(input.dim) {
-        Some(d) if d == out.dim && input.dim.is_dimensionless() => unit_symbol(out),
+        // d(output)/d(dimensionless) has the output's dimension but is a change, never a
+        // reading: an absolute temperature output gives plain K, not K_abs.
+        Some(d) if d == out.dim && input.dim.is_dimensionless() => {
+            UnitSpec::coherent(d, None).symbol
+        }
         Some(d) => UnitSpec::coherent(d, None).symbol,
         None => String::new(),
     }
@@ -529,14 +540,23 @@ pub fn propagate(req: &PropagateRequest) -> Result<UncertaintyResult, ScienceErr
     let nonlinearity = if assess {
         let u2: Vec<Rat> = p.uncertainties.iter().map(|u| u.mul(u)).collect();
         let total = var.add(&second_order_term(&jet, &sp, &u2));
+        // The second-order terms can be negative (f_i * f_ijj < 0, e.g. sin(x) at 0), so
+        // the check is two-sided: |ratio| > threshold. A total that is not positive is
+        // not a variance at all: the first-order answer cannot be judged this way.
+        let not_positive = !var.is_zero() && (total.is_zero() || total.is_negative());
         let (ratio, flag) = if var.is_zero() {
             (None, !total.is_zero())
+        } else if not_positive {
+            (None, true)
         } else {
             let r = total.sub(&var).div(&var).unwrap_or_else(Rat::zero);
-            let flag = r > threshold;
+            let flag = r.abs() > threshold;
             (Some(render(&r, "nonlinearity.ratio")?), flag)
         };
-        if var.is_zero() && flag {
+        if not_positive {
+            status = "inconclusive";
+            warnings.push("second_order_estimate_not_positive");
+        } else if var.is_zero() && flag {
             status = "inconclusive";
             warnings.push("first_order_degenerate_zero_sensitivity");
         } else if flag {
@@ -545,7 +565,11 @@ pub fn propagate(req: &PropagateRequest) -> Result<UncertaintyResult, ScienceErr
         }
         Nonlinearity {
             assessed: true,
-            gum_second_order_variance: Some(render(&total, "nonlinearity.gumSecondOrderVariance")?),
+            gum_second_order_variance: if not_positive {
+                None
+            } else {
+                Some(render(&total, "nonlinearity.gumSecondOrderVariance")?)
+            },
             ratio,
             threshold: render(&threshold, "nonlinearityThreshold")?,
             flag,

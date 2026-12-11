@@ -21,6 +21,10 @@ pub struct Rat {
 /// Rationals whose numerator or denominator grows past this many bits are
 /// rounded to [`COMPACT_DIGITS`] significant digits (and marked inexact by the caller).
 pub const COMPACT_BITS: u64 = 4096;
+/// Largest whole-number exponent accepted by [`Rat::pow_int`].
+pub const MAX_INT_EXPONENT: u64 = 10_000;
+/// Largest exact power result, in bits of numerator or denominator (about 79 000 digits).
+pub const MAX_POW_BITS: u64 = 1 << 18;
 /// Significant decimal digits kept when a rational is compacted (well beyond Decimal34).
 pub const COMPACT_DIGITS: u32 = 60;
 
@@ -171,17 +175,26 @@ impl Rat {
         Self::one().div(self)
     }
 
-    /// Integer power. `None` for `0^negative`.
-    pub fn pow_int(&self, e: i64) -> Option<Self> {
+    /// Integer power. `DivideByZero` for `0^negative`; `Overflow` when the exponent is
+    /// beyond [`MAX_INT_EXPONENT`] or the exact result would exceed [`MAX_POW_BITS`] bits,
+    /// so a request cannot make the engine run for minutes or exhaust memory.
+    pub fn pow_int(&self, e: i64) -> Result<Self, NumError> {
         let mag = e.unsigned_abs();
+        if mag > MAX_INT_EXPONENT {
+            return Err(NumError::Overflow);
+        }
+        let grows = !(self.num.bits() <= 1 && self.den.bits() <= 1);
+        if grows && self.size_bits().saturating_mul(mag) > MAX_POW_BITS {
+            return Err(NumError::Overflow);
+        }
         let num = self.num.pow(mag);
         let den = self.den.pow(mag);
         let neg = self.neg && mag % 2 == 1;
         let r = Self::from_parts(neg, num, den);
         if e < 0 {
-            r.recip()
+            r.recip().ok_or(NumError::DivideByZero)
         } else {
-            Some(r)
+            Ok(r)
         }
     }
 
@@ -633,6 +646,13 @@ mod tests {
         assert_eq!(a.mul(&b).div(&b).unwrap(), a);
         assert!(Rat::ratio(-1, 2).unwrap() < Rat::ratio(1, 3).unwrap());
         assert_eq!(r("1.1").pow_int(-2).unwrap(), Rat::ratio(100, 121).unwrap());
+        assert_eq!(Rat::zero().pow_int(-1), Err(NumError::DivideByZero));
+        assert_eq!(r("2").pow_int(10_001), Err(NumError::Overflow));
+        assert_eq!(
+            r("1.000000000000000000000000000000001").pow_int(4000),
+            Err(NumError::Overflow)
+        );
+        assert_eq!(r("-1").pow_int(9_999), Ok(r("-1")));
         assert_eq!(r("-7").to_i64(), Some(-7));
     }
 }

@@ -170,6 +170,41 @@ fn correlated_inputs_follow_the_correlation() {
 }
 
 #[test]
+fn three_correlated_inputs_match_the_first_order_variance() {
+    // x + 2y - z, u = (1, 0.5, 2): c_i u_i = (1, 1, -2), so for this linear model
+    // Var = 1 + 1 + 4 + 2(0.3) + 2(-2)(-0.2) + 2(-2)(0.4) = 5.8 exactly, mean 2.
+    let req = PropagateRequest {
+        model: "x + 2*y - z".into(),
+        inputs: vec![
+            input("x", "1", "1"),
+            input("y", "2", "0.5"),
+            input("z", "3", "2"),
+        ],
+        correlation: matrix(&[
+            &["1", "0.3", "-0.2"],
+            &["0.3", "1", "0.4"],
+            &["-0.2", "0.4", "1"],
+        ]),
+        ..Default::default()
+    };
+    assert_eq!(propagate(&req).expect("first order").variance, "5.8");
+    let n = 400_000u64;
+    let e = estimate(&prepare(&req).expect("prepare"), n, 2026, &mut go).expect("mc");
+    let nf = n as f64;
+    assert!(
+        (e.mean - 2.0).abs() <= 5.0 * (5.8 / nf).sqrt(),
+        "mean {}",
+        e.mean
+    );
+    // Normal output: sd of the sample variance is about var * sqrt(2/n) (band +/- 1.3%).
+    assert!(
+        (e.variance - 5.8).abs() <= 5.0 * 5.8 * (2.0 / nf).sqrt(),
+        "variance {}",
+        e.variance
+    );
+}
+
+#[test]
 fn singular_correlation_is_handled_not_repaired() {
     // rho = 1 (positive semidefinite, singular): x and y move together exactly.
     let corr = matrix(&[&["1", "1"], &["1", "1"]]);

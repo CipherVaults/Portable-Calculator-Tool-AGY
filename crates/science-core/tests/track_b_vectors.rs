@@ -85,11 +85,15 @@ fn quantity_vectors() {
         assert_eq!(status, s(&exp["status"]), "{id}");
         let Ok(qty) = got else { continue };
         if let Some(si) = exp.get("siValue") {
-            assert_eq!(qty.si_value_string(), s(si), "{id} siValue");
+            assert_eq!(qty.si_value_string().expect("si"), s(si), "{id} siValue");
         }
         for key in ["value", "displayValue"] {
             if let Some(val) = exp.get(key) {
-                assert_eq!(qty.display_value_string(), s(val), "{id} {key}");
+                assert_eq!(
+                    qty.display_value_string().expect("display"),
+                    s(val),
+                    "{id} {key}"
+                );
             }
         }
         for key in ["unit", "displayUnit"] {

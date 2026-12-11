@@ -65,6 +65,7 @@ pub const FAILURE_CODES: &[&str] = &[
     "affine_absolute_addition",
     "affine_scaling",
     "temperature_kind_mismatch",
+    "temperature_kind_unknown",
     "unknown_unit",
     "invalid_number",
     "missing_uncertainty",
@@ -88,6 +89,7 @@ pub const FAILURE_CODES: &[&str] = &[
 pub const WARNING_CODES: &[&str] = &[
     "linearization_inadequate",
     "first_order_degenerate_zero_sensitivity",
+    "second_order_estimate_not_positive",
     "coverage_probability_not_established",
     "not_assessed_correlated",
 ];

@@ -586,10 +586,16 @@ impl UnitParser<'_> {
             .get(start..self.pos)
             .and_then(|t| t.parse().ok())
             .ok_or_else(|| self.err("Unit exponents must be whole numbers."))?;
+        // Limit exponents even on dimensionless units (km/m)^n, so the exact factor stays small.
+        if !(-127..=127).contains(&n) {
+            return Err(self.err("Unit exponent out of range (-127 to 127)."));
+        }
         let d = dim
             .pow_int(n)
             .ok_or_else(|| self.err("Unit exponent out of range."))?;
-        let fp = f.pow_int(n).ok_or_else(|| self.err("Zero unit factor."))?;
+        let fp = f
+            .pow_int(n)
+            .map_err(|_| self.err("Unit factor out of range."))?;
         Ok((d, fp))
     }
 }
