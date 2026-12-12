@@ -517,15 +517,24 @@ const PAGE_HELPERS = `(() => {
       const s = document.getElementById("historyImportStatus");
       return { shown: !s.classList.contains("hidden") && s.textContent.length > 0, text: s.textContent, error: s.classList.contains("is-error") };
     },
+    // Fails the listed matching writes and logs every matching write (call number, outcome,
+    // envelope revision and the calling frames), so a failed probe can name the writer.
     injectSetItemFault(source, failOn) {
       const pattern = new RegExp(source);
       const original = Storage.prototype.setItem;
       let calls = 0;
       window.__sa3.faultHits = 0;
+      window.__sa3.writeLog = [];
+      const describe = (value) => {
+        try { const v = JSON.parse(String(value)); return v && typeof v === "object" && "revision" in v ? "rev " + v.revision : String(value).length + " chars"; } catch { return String(value).length + " chars"; }
+      };
       Storage.prototype.setItem = function (key, value) {
         if (this === window.localStorage && pattern.test(String(key))) {
           calls += 1;
-          if (failOn.includes(calls)) {
+          const failed = failOn.includes(calls);
+          const frames = String(new Error().stack).split("\\n").slice(2, 6).map((l) => l.trim().replace(/^at /, "").replace(/\\(?https?:\\/\\/[^/]+\\//, "(")).join(" < ");
+          window.__sa3.writeLog.push("#" + calls + (failed ? " FAILED " : " ok ") + describe(value) + " via " + frames);
+          if (failed) {
             window.__sa3.faultHits += 1;
             throw new DOMException("SA3-07 injected storage failure", "QuotaExceededError");
           }
@@ -603,9 +612,22 @@ function diffKeys(a, b) {
     out.push(`docs.${k} {${fields.join("; ").slice(0, 400)}}`);
   }
   for (const k of new Set([...Object.keys(a.local), ...Object.keys(b.local)])) {
-    if (a.local[k] !== b.local[k]) out.push("localStorage:" + k);
+    if (a.local[k] !== b.local[k]) out.push(`localStorage:${k} (${describeValueChange(a.local[k], b.local[k])})`);
   }
   return out;
+}
+
+// Names what changed in a stored value: envelope revision and top-level document fields, or sizes.
+function describeValueChange(before, after) {
+  const parse = (v) => { try { return JSON.parse(v); } catch { return undefined; } };
+  const x = before === undefined ? undefined : parse(before);
+  const y = after === undefined ? undefined : parse(after);
+  if (x?.document && y?.document && typeof x.document === "object" && typeof y.document === "object") {
+    const fields = [...new Set([...Object.keys(x.document), ...Object.keys(y.document)])]
+      .filter((f) => !isDeepStrictEqual(x.document[f], y.document[f]));
+    return `rev ${x.revision} -> ${y.revision}; document fields ${fields.join(", ") || "none"}`;
+  }
+  return `${before === undefined ? "absent" : before.length + " chars"} -> ${after === undefined ? "absent" : after.length + " chars"}`;
 }
 
 async function runBrowserProbes(base) {
@@ -690,10 +712,17 @@ async function runBrowserProbes(base) {
     });
     await page.evaluate(`window.__sa3.injectSetItemFault("^pcalc:instrument:main$", [1]); window.__sa3.watchBanner()`);
     const sess = await importAndWait(`window.__sa3.importText(${JSON.stringify(JSON.stringify(sessionImport))})`);
-    const sessHits = await page.evaluate(`(() => { const n = window.__sa3.faultHits; window.__sa3.clearFault(); return n; })()`);
+    const { hits: sessHits, log: importWrites } = await page.evaluate(`(() => {
+      const out = { hits: window.__sa3.faultHits, log: window.__sa3.writeLog };
+      window.__sa3.clearFault();
+      window.__sa3.injectSetItemFault("^pcalc:instrument:main$", []);
+      return out;
+    })()`);
     check("browser", sessHits === 1 && sess.error, `session quota fault must surface an import error (hits=${sessHits}, status=${sess.text})`);
     const S2 = await page.evaluate(`window.__sa3.dump()`);
-    check("browser", diffKeys(S0, S2).length === 0, `session quota failure left a partial commit: ${diffKeys(S0, S2).join(", ")}`);
+    const laterWrites = await page.evaluate(`(() => { const log = window.__sa3.writeLog; window.__sa3.clearFault(); return log; })()`);
+    check("browser", diffKeys(S0, S2).length === 0, `session quota failure left a partial commit: ${diffKeys(S0, S2).join(", ")}` +
+      ` · writes during import: ${importWrites.join(" ; ")} · writes after: ${laterWrites.join(" ; ") || "none"}`);
     const bannerLog = await page.evaluate(`window.__sa3.bannerLog`);
     const shown = bannerLog.find((b) => !b.hidden && b.state === "quota-error");
     check("browser", shown && shown.root === "quota-error" && shown.text === en["persist.quotaError"] && shown.button,
