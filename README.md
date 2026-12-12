@@ -1,154 +1,189 @@
 # Portable Calculator Tool — PCT AGY-100 PRO
 
-**`v3.0.0` (`dev`) · `v2.3.0` (latest promoted release)** · 100% offline, zero-telemetry Rust + raw-ABI WebAssembly calculator suite for **Windows**, **Linux**, **Web PWA**, and **self-contained single-file HTML** — centered on the **`PCT AGY-100 PRO`** scientific handheld workbench alongside five dedicated everyday workspaces.
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![CI](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/workflows/ci.yml)
 
-[**Live Web App**](https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/) · [**Latest Release (`v2.3.0`)**](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/tag/v2.3.0) · [**139-Page Offline Manual (PDF)**](docs/Portable_Calculator_Tool_User_Manual.pdf) · [**Precision & Scope Limits**](#architecture-offline-security--stated-limits) · [**Build Locally**](#building--verifying-locally)
+**`v3.0.0` release candidate on `dev` · `v2.3.0` is the latest published release** · An offline calculator suite with no telemetry, built on Rust and raw-ABI WebAssembly for **Windows**, **Linux**, the **web (installable PWA)** and a **self-contained single-file HTML** page. It centers on the **`PCT AGY-100 PRO`** scientific instrument alongside five everyday workspaces.
 
-![PCT AGY-100 PRO Desktop Workbench showing Natural Display textbook radical math on the handheld LCD synced with live 2D Graph & Table and shaded definite integral](docs/screenshots/01-hero-agy-100-pro.png)
-*`PCT AGY-100 PRO` Desktop Workbench (`v2.3.0`, Terminal theme): 1:1 fixed-deck handheld with Natural Display textbook notation paired with a synchronized desktop Graph & Table companion and shaded definite integral (`∫ = 0.25`).*
+[**Live Web App**](https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/) (serves `v2.3.0` until `v3.0.0` is published) · [**Latest Release (`v2.3.0`)**](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/tag/v2.3.0) · [**Scientific Methods & Limits**](Documentation/SCIENTIFIC_METHODS_AND_LIMITS.md) · [**Security**](SECURITY.md) · [**Contributing**](CONTRIBUTING.md) · [**Build Locally**](#building--verifying-locally)
 
-> **Active on `dev` (`v3.0.0`):** Adds interactive **Geometry** (`HOME → H`: constructions, locked-measurement dragging, analytic loci, animations, and Statistics/Spreadsheet transfer), GPT-6 Pro audit mathematical & persistence hardening (strict Real/Complex mode, zero-`Intl` locale parsing, atomic v2 project backups, 34-digit decimal Percentage strings, cusp/pole guards, 20-slot shared Graph/Dyna bank, degree 5–6 polynomials, 2048-cell Spreadsheet), and `AGY-100 PRO` mobile touch & edge-to-edge LCD power-off QoL. The gallery below showcases verified native `v2.3.0` builds; `v3.0.0` screenshots refresh on promotion to `main`.
+![PCT AGY-100 PRO desktop workbench in the Terminal theme: the flat-key handheld shows sqrt(8)/3 + 2^3 in Natural Display with the exact form 8 + 2√2/3, and the desktop companion shows the 34-digit decimal value](docs/screenshots/01-hero-agy-100-pro.png)
+*`PCT AGY-100 PRO` on the Windows desktop (`v3.0.0` release candidate, Terminal theme). The flat-top keys keep their positions in every mode and language. The LCD shows the exact form `8 + 2√2/3` and the companion shows the 34-digit decimal value.*
+
+> **Release status.** `v3.0.0` is a release candidate on the `dev` branch. It has passed the automated verification recorded in [Current State](Documentation/pbs/CURRENT_STATE.md). It becomes a release only after the owner's hands-on acceptance and explicit promotion to `main`. Until then, downloads and the live web app remain `v2.3.0`.
+
+---
+
+## What's New in `v3.0.0`
+
+- **Geometry (`HOME → H`).** Construct points, lines, circles and polygons, lock lengths or angles and drag free points while every measurement updates. Trace analytic loci, animate a point and send the measurement table to Statistics lists or the Spreadsheet.
+- **General multi-variable solver.** Solve an equation for any named variable with the others bound, for example `H = V·T − 0.5·G·T²` for `V` with `H = 14`, `T = 2`, `G = 9.8` gives `V = 16.8`. The result reports its method, status and residual.
+- **Algebra and data.** Named matrix and vector registers, complex matrix entries, row operations, degree 5–6 polynomials, seeded random and modular functions, a 2,048-cell Spreadsheet with named workbooks, 999-row recurrences and a shared 20-slot Graph/Dyna function bank.
+- **Statistics.** Weighted regression (including zero-frequency rows), Wilson and Clopper–Pearson binomial intervals, one-way Welch ANOVA and explicit status for improper integrals.
+- **Scientific assurance (`SA3`).** Results state which arithmetic produced them: exact forms, 34-digit decimal or binary64 numerical methods, with diagnostics where they apply. See [Scientific Methods and Limits](Documentation/SCIENTIFIC_METHODS_AND_LIMITS.md).
+- **A layout for each platform.** The Windows and Linux desktop app keeps independent Basic and Scientific Mini windows, and Windows can bind the keyboard's Calculator key. Browsers, tablets and phones get the full workspace sized for touch: tapping the instrument's keys does not summon the on-screen keyboard, and the PWA installs to a phone home screen with standard, maskable and Apple touch icons.
+- **Mobile-first manual.** The offline manual has 18 chapters in 12 languages. On phones the header scrolls away, articles use the full width, and contents and search open as temporary panels. Wider screens show a contents rail.
+- **Desktop Minis open cleanly.** A Mini window now appears already painted in its theme, with no white frame and no glimpse of another view, and the next Mini opens from a prepared hidden window in under a tenth of a second.
+- **Precision fixes.** Powers of `e` are computed at the full 34 significant digits, and Student *t* and *F* results stay accurate at very large degrees of freedom.
+- **Safer data handling.** Full project backups include the memory bank, Scientific session, list files and Geometry figures. Imports are validated completely before any write and roll back if a later stage fails. Pinned, marked or noted history is never evicted silently.
+- **Open source.** PCT is now licensed under the [Apache License 2.0](LICENSE).
 
 ---
 
 ## At a Glance — Six Workspaces in One Offline App
 
-Switch workspaces with **`Alt+1` – `Alt+6`**, jump anywhere via the Command Palette (**`Ctrl+K`**), or tailor the top bar with **Focus Profiles** (`All-in-One`, `Casual`, `Student`, `Engineer`, or `Custom`) without losing saved work.
+Switch workspaces with **`Alt+1` – `Alt+6`**, jump anywhere with the Command Palette (**`Ctrl+K`**), or tailor the top bar with **Focus Profiles** (`All-in-One`, `Casual`, `Student`, `Engineer` or `Custom`) without losing saved work.
 
-| Workspace | Shortcut | Core Highlights in `v2.3.0` |
+| Workspace | Shortcut | Highlights |
 | --- | :---: | --- |
-| **Standard** | `Alt+1` | 34-digit decimal arithmetic, Windows Calculator `%` semantics, repeat `=`, shared **20-Slot Memory Bank**, typed handoffs |
-| **Scientific (`PCT AGY-100 PRO`)** | `Alt+2` | 1:1 original handheld + synchronized desktop companion, **16-App In-LCD `HOME` Launcher**, Natural Display, 2D & 3D Graphing, Statistics & Data Lab, Financial (9 modes), Database (Periodic Table + CODATA), Prob Sim, Spreadsheet |
-| **Programmer** | `Alt+3` | Exact masked two's-complement **QWORD / DWORD / WORD / BYTE** integer math, live **HEX / DEC / OCT / BIN**, **16-Pod 64-Bit Toggle Keypad**, bitwise ops, non-wrapping shifts, rotate-through-carry (`CF`) |
-| **Units** | `Alt+4` | **12 NIST SP 811 categories** in 34-digit decimal precision, exact affine temperatures, SI decimal & IEC binary data storage, interactive **All-Units Matrix** |
-| **Date** | `Alt+5` | Live or custom-start **Countdown** with 8 named marks & 42-cell mini calendar, **Date Difference**, **Add / Subtract**, **Business Days** (US/UK/Egypt/custom holidays), **Age**, **Date Info** |
-| **Percentage** | `Alt+6` | **8 dedicated calculators** (`% change`, `% of total`, `x% of y`, `discount`, `reverse %`, `markup & margin`, `tax / vat`, `tip & split`) with live segmented **Ratio Bar** |
+| **Standard** | `Alt+1` | 34-digit decimal arithmetic, Windows Calculator `%` behavior, repeat `=`, shared **20-slot Memory Bank**, handoffs to other tools |
+| **Scientific (`PCT AGY-100 PRO`)** | `Alt+2` | Handheld instrument with a synchronized desktop companion, **17-app in-LCD `HOME`**, Natural Display, Geometry, 2D and 3D graphing, Statistics & Data Lab, Financial (9 modes), Database (periodic table + CODATA 2022), Probability Simulation, Spreadsheet, general solver |
+| **Programmer** | `Alt+3` | Exact masked two's-complement **QWORD / DWORD / WORD / BYTE** math, live **HEX / DEC / OCT / BIN**, 64-bit toggle keypad, bitwise ops including XNOR, non-wrapping shifts, rotate through carry (`CF`) |
+| **Units** | `Alt+4` | **12 NIST SP 811 categories** in 34-digit decimal precision, exact affine temperatures, SI decimal and IEC binary data sizes, **All-Units Matrix** with exact-versus-rounded factor labels |
+| **Date** | `Alt+5` | Live or custom-start **Countdown** with 8 named marks and a 42-cell calendar, **Date Difference**, **Add / Subtract**, **Business Days** (US/UK/Egypt/custom holidays), **Age**, **Date Info** |
+| **Percentage** | `Alt+6` | **8 calculators** (`% change`, `% of total`, `x% of y`, `discount`, `reverse %`, `markup & margin`, `tax / vat`, `tip & split`) with a segmented **Ratio Bar** |
 
 ---
 
-## `PCT AGY-100 PRO` — Fixed-Deck Handheld, 16-App In-LCD OS & Dual Dynamic Minis
+## `PCT AGY-100 PRO` — Fixed-Deck Handheld and 17-App In-LCD OS
 
-Designed from the ground up as an original **`PCT AGY-100 PRO`** scientific instrument with **zero third-party trademarks**, the handheld keeps its physical key deck strictly locked in place across every mode and language — including Arabic RTL. All menus (`Catalog`, `Tools`, `G-Solv`, `Variable`, `Format`, `Settings`) render cleanly inside the LCD viewport so muscle memory never shifts.
+The **`PCT AGY-100 PRO`** is an original instrument design. Its key deck stays in place across every mode and language, including Arabic RTL. Menus such as `Catalog`, `Tools`, `G-Solv`, `Variable`, `Format` and `Settings` open inside the LCD, so key positions never shift.
 
-![Dual Dynamic Pocket Minis and PCT AGY-100 PRO In-LCD OS: Basic Pocket Mini, 16-App HOME Launcher, and In-LCD G-Solv overlay](docs/screenshots/02-pocket-minis-in-lcd-os.png)
-*Left to right: **Basic Pocket Mini** with active calculation and Memory counter (`M▾ (2)`), **`PCT AGY-100 PRO` Pocket Mini** displaying the **16-App `HOME` Launcher**, and the **In-LCD `G-Solv` overlay** over a live shaded graph while every physical key stays locked in place.*
+![Native desktop Mini windows: a Basic Mini and a PCT AGY-100 PRO Mini with the HOME launcher](docs/screenshots/02-pocket-minis-in-lcd-os.png)
+*Desktop Mini windows (Windows app): independent Basic and Scientific Minis share History and keep their own sizes.*
 
-- **16-App In-LCD `HOME` Launcher (`1` – `G`):** `1` Calculate · `2` Statistics · `3` Distribution · `4` Spreadsheet · `5` Graph & Table · `6` Dynamic graph · `7` Conic · `8` Param / Polar · `9` Recursion · `A` Equation · `B` Inequality · `C` Matrix / Vector · `D` Database · `E` Financial · `F` Probability Sim · `G` 3D Graph.
-- **Natural Display & Exact-Form Cycling:** Textbook fractions, radicals, powers, and matrices with **`FORMAT`** cycling (exact fraction/radical, mixed fraction, decimal, engineering, scientific), prime factorization (`Factor`), numerical root-finding (`SolveN`), numerical derivatives (`d/dx`, `d²/dx²`), signed definite integrals, finite sums, Base-N mode, and sparse `A1–Z999` Spreadsheet (`CellIf` and formula recalculation).
-- **Dual Dynamic Minis (up to 50 independent windows):** Pop out compact **Basic** or **`PCT AGY-100 PRO`** Minis via the toolbar, **`Ctrl+Shift+M`**, or optional Windows Calculator key (**`AppKey 18`**) registration. Toggle **Basic / Sci Pro** per window, pin windows always-on-top on desktop, persist independent window sizes, share live History across all windows, and restore saved scientific workspaces via **Edit & Re-run**.
+- **17-app `HOME` launcher (`1` – `H`):** `1` Calculate · `2` Statistics · `3` Distribution · `4` Spreadsheet · `5` Graph & Table · `6` Dynamic graph · `7` Conic · `8` Param / Polar · `9` Recursion · `A` Equation · `B` Inequality · `C` Matrix / Vector · `D` Database · `E` Financial · `F` Probability Sim · `G` 3D Graph · `H` Geometry.
+- **Natural Display and exact forms:** Textbook fractions, radicals, powers and matrices. **`FORMAT`** cycles exact fraction or radical, mixed fraction, decimal, engineering and scientific forms, with `FIX`, `SCI` and a normal-notation threshold. Also prime factorization, `SolveN`, numerical derivatives, signed definite integrals, finite sums and Base-N mode.
+- **Desktop Minis (desktop app only):** Open up to 50 Basic or Scientific Mini windows from the toolbar, **`Ctrl+Shift+M`** or, on Windows, the optional Calculator key binding. Pin a Mini on top, keep separate window sizes, share History across windows and restore saved work with **Edit & Re-run**. Browsers and phones use the regular workspace instead; existing browser Mini data can be imported once with a backup.
 
 ---
 
-## 3D Graph Flagship (`v2.2.0`) & 2D Pro Graphing
+## Geometry and the General Solver (`v3.0.0`)
 
-Both the handheld LCD and desktop canvas stay synchronized against the same Rust graphing engine (`graph-core`).
-
-| 3D Cross-Section Slicing (`Daylight` Theme) | 3D Analytic Line & Plane Relationships (`Terminal` Theme) |
+| Locked Right Angle While Dragging | Analytic Locus and Animation Table |
 | :---: | :---: |
-| ![3D Graph Cross-Section of a radius-5 sphere sliced at Z = 3 yielding a radius-4 circle in the XY inset in Daylight theme](docs/screenshots/04-graph-3d-cross-section-daylight.png) | ![3D Graph Line and Plane intersection showing INTERSECT at (3, 2, 2), 45 degree angle, and 0 shortest distance](docs/screenshots/05-graph-3d-line-plane.png) |
-| *Sphere (`x² + y² + z² = 25`) sliced at `Z = 3`: live 2D XY inset and analytic section equation `x² + y² = 16` (`r = 4`) in the **Daylight** theme.* | *Line and plane `Z = 2` analysis: exact intersection point `(3, 2, 2)`, `45°` incidence angle, and `0` shortest distance.* |
+| ![Geometry with a locked right angle: dragging a vertex keeps the measured angle at 90 degrees on both the LCD and the desktop canvas](docs/screenshots/18-geometry-locked-angle.png) | ![Geometry locus: the midpoint M of a moving point traces a dashed circle, with the animation table below](docs/screenshots/19-geometry-locus.png) |
+| *Lock a length or angle, then drag a free point. The constraint holds and the measurements update on both displays.* | *Trace the locus of a constructed point and step an animation. The table can be sent to Statistics lists or the Spreadsheet.* |
 
-![2D Shaded Inequalities with interactive Modify parameter stepping](docs/screenshots/03-graph-2d-inequalities.png)
-*2D Graphing with **Shaded Inequalities** (`y ≥ Ax² - 1` solid boundary, `y < 2 - x` dashed boundary), interactive **`Modify`** parameter stepping (`A = 2`), and live Table of Values.*
-
-- **3D Graph (`HOME → G`):** Explicit surfaces `Z = f(X, Y)`, spheres, cylinders, cones, planes, 3D parametric curves, parametric surfaces (such as a torus), and surfaces of revolution (`X`/`Y` axes). Includes isometric/front/top/side presets, auto-rotation, transparent mode, synchronized trace coordinates, **analytic Cross-Section slicing** (`X`, `Y`, `Z` planes with 2D inset), and **geometric Relationship readouts** (intersection points, angles, orthogonal and skew distances).
-- **2D Pro Graphing (`HOME → 5–9`):** Up to 6 simultaneous curves (`y = f(x)`, `x = f(y)`, polar, parametric, conic templates, dynamic parameter animation, and recursion cobweb/phase plots), **shaded inequalities** (union & intersection) with live **`Modify`** stepping, **`G-Solv`** (roots, maxima/minima, y-intercepts, intersections, signed definite integrals, `X-Cal`/`Y-Cal`), automatic vertical asymptote/pole and domain-boundary splitting, synced Table of Values (up to 200 rows), and offline SVG, PNG, and formula-safe CSV export.
+![General multi-variable solver: H = V·T − 0.5·G·T² solved for V with H = 14, T = 2 and G = 9.8 gives V = 16.8 with method and residual details](docs/screenshots/20-multi-variable-solver.png)
+*General solver (`HOME → A → Solve for a variable`): `H = V·T − 0.5·G·T²` solved for `V` with `H = 14`, `T = 2`, `G = 9.8` gives `V = 16.8`. The result lists its method, status and residual.*
 
 ---
 
-## Full Statistics & Data Lab (`v2.3.0`)
+## 3D and 2D Graphing
 
-Open **Scientific → `HOME` → Statistics** (in either the full workbench or the standalone Pocket Mini) for a complete offline statistics workspace synced across handheld LCD and desktop panels.
+The handheld LCD and the desktop canvas draw from the same Rust graphing engine (`graph-core`).
 
-| Simultaneous Multi-Regression & Trace (`Terminal` Theme) | Two-Way ANOVA & Interaction Plot (`Classic Retro` Theme) |
+| 3D Cross-Section (`Daylight` Theme) | 3D Line and Plane Relationship (`Terminal` Theme) |
 | :---: | :---: |
-| ![Statistics and Data Lab displaying three simultaneous regression curves with live trace cursor](docs/screenshots/06-statistics-data-lab.png) | ![Two-Way ANOVA table and interaction plot rendered in the Classic Win95/98 Retro theme](docs/screenshots/07-statistics-anova-retro.png) |
-| *Up to 3 simultaneous regression curves (`ax+b`, `ax²+bx+c`, `a+b ln x`) overlaid with interactive point tracing (`2, 5`).* | *Two-Way ANOVA (`SS`, `df`, `MS`, `F`, `p`) with synced interaction plot in the **Classic Win95/98 Retro** theme.* |
+| ![3D Graph cross-section of a radius-5 sphere at Z = 3, giving a radius-4 circle in the XY inset, in the Daylight theme](docs/screenshots/04-graph-3d-cross-section-daylight.png) | ![3D Graph line and plane relationship showing the intersection point, angle and shortest distance](docs/screenshots/05-graph-3d-line-plane.png) |
+| *Sphere `x² + y² + z² = 25` cut at `Z = 3`: the XY inset shows the section `x² + y² = 16` (`r = 4`).* | *Line and plane analysis with the exact intersection point, incidence angle and shortest distance.* |
 
-- **156 Persistent Data Lists:** 6 persistent list files × 26 lists (`List 1`–`List 26`), custom list names, per-cell color tags, linked multi-list sorting, formula fills (`Seq(x²,x,1,5)`, `List 1 × 2`), and CSV import/export supporting comma or semicolon separators and decimal point or comma formatting.
-- **12 Regression Models:** Linear (`ax + b`, `a + bx`), Med–Med, Quadratic, Cubic, Quartic, Logarithmic (`a + b ln x`), Exponential (`a·e^(bx)`, `a·b^x`), Power (`a·x^b`), Sinusoidal (`a sin(bx + c) + d`), and Logistic (`c / (1 + a·e^(-bx))`) — with point prediction (`ŷ`), residual list export, and one-click saving to Graph slots.
-- **7 Statistical Charts:** Scatter, Box Plot (with `1.5 × IQR` outlier markers), Histogram (custom start/width + Normal density curve overlay), Broken Line, Bar, Pie, and Normal Q–Q plot.
-- **12 Hypothesis Tests & Confidence Intervals:** 1-/2-sample Z and t tests & intervals, 1-/2-proportion Z, Regression t, χ² goodness-of-fit and independence (with contribution lists), 2-sample F, and **One-Way & Two-Way ANOVA** with interaction plots.
+![2D graphing with shaded inequalities and interactive Modify parameter stepping](docs/screenshots/03-graph-2d-inequalities.png)
+*2D graphing with **shaded inequalities**, interactive **`Modify`** coefficient stepping and a linked table of values.*
+
+- **3D Graph (`HOME → G`):** Explicit surfaces `Z = f(X, Y)`, spheres, cylinders, cones, planes, parametric curves and surfaces, and surfaces of revolution about X or Y. View presets, auto-rotation, transparency, synchronized trace, **cross-sections** on X, Y or Z planes, and **relationship readouts** (intersection, angle, distance). Independent axis ranges and edge masks where a surface crosses an undefined region.
+- **2D graphing (`HOME → 5–9`):** Overlay Cartesian, polar and parametric curves, conic templates, Dyna parameter animation and recursion cobweb/phase plots. Shaded inequalities, **`G-Solv`** (roots, extrema, intercepts, intersections, signed integrals, `X-Cal`/`Y-Cal`), cusp and vertical-tangent classification, pole and domain splitting, a linked table of up to 200 rows, and SVG, PNG and formula-safe CSV export.
 
 ---
 
-## Scientific Database, Financial Suite & Probability Sim (`v2.1.0`)
+## Statistics & Data Lab
 
-| Full-Color Periodic Table & 2022 CODATA Constants | Financial Suite — 9 Modes (Compound Interest TVM) |
+| Multiple Regressions with Trace | Two-Way ANOVA (`Classic Retro` Theme) |
 | :---: | :---: |
-| ![Database Periodic Table with Gold (79 Au) selected on both handheld LCD and desktop](docs/screenshots/08-database-periodic-table.png) | ![Financial Suite Compound Interest TVM solving for monthly payment on both LCD and desktop](docs/screenshots/09-financial-suite-tvm.png) |
-| *118-element color-coded Periodic Table (**IUPAC 2021** / 4 May 2022 table) with `79 · Au Gold` synced across LCD and desktop, plus **355 CODATA 2022** physical constants and custom **My Drawer** favorites.* | *9-mode Financial engine solving Compound Interest TVM (`n = 360`, `I% = 6`, `PV = 100000` → `PMT ≈ -599.5505252`) with full amortization, cash-flow, and bond support.* |
+| ![Statistics and Data Lab showing several regression curves over a scatter plot with a trace cursor](docs/screenshots/06-statistics-data-lab.png) | ![Two-way ANOVA table rendered in the Classic Retro theme](docs/screenshots/07-statistics-anova-retro.png) |
+| *Up to 3 regression curves over the same data with point tracing.* | *Two-way ANOVA (`SS`, `df`, `MS`, `F`, `p`) in the **Classic Retro** theme.* |
 
-- **Database (`HOME → D`):** Browse all **118 elements** by chemical series and search **355 physical constants** (2022 CODATA / NIST) completely offline. Store any value directly into variables (`A–Z`), Spreadsheet cells, or the active expression, or customize entries in **My Drawer**.
-- **Financial Suite (`HOME → E`):** 9 dedicated modes — **Simple Interest**, **Compound Interest (TVM)**, **Cash Flow** (`NPV`, `IRR`, `NFV`, `PBP`, including named `List 1–26` cash flows), **Amortization**, **Interest Conversion** (`EFF` / `APR`), **Cost / Sell / Margin**, **Day Count** (`365` / `360`), **Depreciation** (`SYD`, `SL`, `FP`, `DB`), and **Bond** (Price / Yield).
-- **Probability Simulation (`HOME → F`):** 6 seeded offline simulations — **Coin Toss**, **Roll Dice**, **Spinner**, **Draw Marbles**, **Draw Cards**, and **Random Integer** — with custom event weights, live histograms, frequency tables, and direct export to `List 1–26`.
+- **156 persistent lists:** 6 files × 26 lists with names, per-cell color tags, linked multi-list sorting, formula fills and CSV import/export with comma or semicolon separators and decimal point or comma.
+- **12 regression models**, **7 chart types** (scatter, box, histogram with Normal overlay, broken line, bar, pie, Normal Q–Q) and **hypothesis tests and intervals**: Z and t, proportions, regression t, χ² goodness of fit and independence, 2-sample F, one-way ANOVA (including Welch) and two-way ANOVA with interaction plots.
+- **New in `v3.0.0`:** weighted regression with frequency columns, Wilson and Clopper–Pearson binomial intervals, and central Normal bounds.
+
+---
+
+## Database, Financial Suite & Probability Simulation
+
+| Periodic Table and CODATA 2022 Constants | Financial Suite — Compound Interest (TVM) |
+| :---: | :---: |
+| ![Database with gold (79 Au) selected on the handheld LCD and the desktop companion](docs/screenshots/08-database-periodic-table.png) | ![Financial suite solving the monthly payment for n = 360, I% = 6, PV = 100000](docs/screenshots/09-financial-suite-tvm.png) |
+| *118 elements (IUPAC 2021 atomic weights, 4 May 2022 table) and **355 CODATA 2022** constants, offline.* | *Compound-interest TVM: `n = 360`, `I% = 6`, `PV = 100000` gives `PMT ≈ -599.5505252`.* |
+
+- **Database (`HOME → D`):** Browse elements by series and search constants. Store a value into a variable, a Spreadsheet cell or the current expression, or keep favorites in **My Drawer**. All 118 elements can be sent to four Spreadsheet columns.
+- **Financial (`HOME → E`):** Simple interest, compound interest (TVM), cash flow (`NPV`, `IRR`, `NFV`, `PBP`), amortization, interest conversion, cost/sell/margin, day count, depreciation and bonds.
+- **Probability Simulation (`HOME → F`):** Seeded coin, dice (4 to 20 faces), spinner, marbles, cards and random integers, including draws without replacement that continue from the remaining pool.
 
 ---
 
 ## Five Everyday Workspaces
 
-| Standard Calculator & 20-Slot Memory Bank | 64-Bit Programmer & 16-Pod Bit Matrix |
+| Standard Calculator & 20-Slot Memory Bank | 64-Bit Programmer |
 | :---: | :---: |
-| ![Standard Calculator showing calculation and populated 20-slot Memory Bank](docs/screenshots/10-standard-memory-bank.png) | ![64-Bit Programmer showing 0xCAFEBABE across HEX, DEC, OCT, BIN and glowing 16-pod bit matrix](docs/screenshots/11-programmer-64bit-matrix.png) |
-| *34-digit decimal arithmetic, Windows Calculator `%` behavior, shared **20-Slot Memory Bank** (`M1`–`M20`), and one-click `→ Percentage` / `→ Scientific` handoffs.* | *Exact masked **QWORD / DWORD / WORD / BYTE** two's-complement math (`0xCAFEBABE`), live **HEX / DEC / OCT / BIN**, safe `INT_MIN ÷ −1` / `÷ 0`, non-wrapping shifts, rotate-through-carry (`CF`), and interactive **64-Bit Toggle Keypad**.* |
+| ![Standard calculator with a populated 20-slot memory bank](docs/screenshots/10-standard-memory-bank.png) | ![64-bit Programmer showing 0xCAFEBABE across HEX, DEC, OCT and BIN with the bit keypad](docs/screenshots/11-programmer-64bit-matrix.png) |
+| *34-digit decimal arithmetic, Windows Calculator `%` behavior and a shared **20-slot Memory Bank**.* | *Exact masked integer math with live **HEX / DEC / OCT / BIN** and a 64-bit toggle keypad.* |
 
-| 12 NIST SP 811 Unit Converters & All-Units Matrix | Date & Countdown (Custom Start + 42-Cell Calendar) |
+| 12 NIST SP 811 Unit Converters | Date & Countdown |
 | :---: | :---: |
-| ![12 NIST Unit Converters converting 1 km to miles to 34 digits alongside the All-Units Matrix](docs/screenshots/12-units-nist-converter.png) | ![Date and Countdown workspace showing active ticking milestone countdown, Custom Start toggle, and 42-cell calendar](docs/screenshots/13-date-countdown-calendar.png) |
-| *34-digit decimal conversions across **Length, Mass, Temperature, Area, Volume, Speed, Time, Data Storage (SI & IEC), Energy, Power, Pressure, and Angle**, showing exact definitions and live comparison cards.* | *Live ticking or **Custom Start** countdowns with 8 named marks, 42-cell mini calendar, and Saved Countdowns — alongside **Date Difference**, **Add / Subtract**, **Business Days** (US/UK/Egypt/custom holidays), **Age**, and **Date Info**.* |
+| ![Unit converter showing 1 km in miles to 34 digits with the All-Units Matrix](docs/screenshots/12-units-nist-converter.png) | ![Date workspace with a live countdown, custom start and calendar](docs/screenshots/13-date-countdown-calendar.png) |
+| *34-digit decimal conversions with exact definitions marked separately from rounded expansions.* | *Live or custom-start countdowns with named marks and a 42-cell calendar, plus five more date calculators.* |
 
-![Percentage Calculator showing 8 modes, 20.00% increase result, segmented Ratio Bar, and tool-scoped History](docs/screenshots/14-percentage-ratio-bar.png)
-*Percentage Tool (`percent-core 2.3.0`): 8 modes (`% change`, `% of total`, `x% of y`, `discount`, `reverse %`, `markup & margin`, `tax / vat`, `tip & split`), visual **Ratio Bar**, quick adjustment chips, and live tool-scoped History.*
+![Percentage calculator showing a 20.00% increase with the Ratio Bar](docs/screenshots/14-percentage-ratio-bar.png)
+*Percentage (`percent-core 2.3.0`): 8 calculators with a visual **Ratio Bar** and tool-scoped History. Large inputs keep full decimal precision.*
+
+> Images 03, 10, 11 and 14 are `v2.3.0` native captures of views that did not change visually in `v3.0.0`. All other screenshots come from the `v3.0.0` release candidate: the Windows app, or the web app at phone size.
 
 ---
 
-## Themes, 6-Section Settings, 12 Languages (Mirrored Arabic RTL) & Offline Manual
+## Phones, Themes, 12 Languages & the Offline Manual
 
-| Redesigned 6-Section Settings (High Contrast Default) | Mirrored Arabic RTL Layout |
+| Phone Workspace (Web App, 390 × 844) | Mobile-First Manual Reader (Web App, 390 × 844) |
 | :---: | :---: |
-| ![Redesigned 6-section PCT Settings modal showing Terminal, Daylight, Retro, System themes and High Contrast default](docs/screenshots/15-settings-high-contrast.png) | ![Full mirrored Arabic RTL Date Countdown workspace with LTR-isolated numbers and dates](docs/screenshots/16-arabic-rtl.png) |
-| *6 clear sections, **High contrast** enabled by default, **Terminal / Daylight / Retro / System** themes, 12 languages, and **100% – 150%** text scaling.* | *Full logical-CSS mirrored **Arabic RTL** layout with Western (`0-9`) / Arabic-Indic (`٠-٩`) numeral toggle and strict LTR isolation for math, HEX/BIN, and dates.* |
+| ![The web app on a phone-sized screen with the PCT AGY-100 PRO instrument sized for touch](docs/screenshots/22-phone-scientific.png) | ![The offline manual on a phone-sized screen showing the Geometry chapter at full width](docs/screenshots/21-phone-manual-reader.png) |
+| *The web app on a phone-sized screen. Instrument keys respond to touch without opening the on-screen keyboard.* | *The offline manual on a phone-sized screen: full-width chapters, with contents and search on demand.* |
 
-![PCT AGY-100 PRO 12-Language Offline User Manual open to Chapter 17 Statistics and Data Lab](docs/screenshots/17-offline-manual-12lang.png)
-*Built-in **12-Language PCT-Style Offline Manual** (`EN`, `العربية`, `ES`, `FR`, `DE`, `PT-BR`, `IT`, `RU`, `TR`, `中文`, `日本語`, `한국어`) with 17 chapters, chapter search, theme sync, and `Print / PDF` export (also tracked at [docs/Portable_Calculator_Tool_User_Manual.pdf](docs/Portable_Calculator_Tool_User_Manual.pdf)).*
+| Settings (High Contrast) | Arabic RTL |
+| :---: | :---: |
+| ![Settings dialog with themes, languages and high contrast](docs/screenshots/15-settings-high-contrast.png) | ![The app mirrored for Arabic right-to-left with numbers and dates kept left-to-right](docs/screenshots/16-arabic-rtl.png) |
+| *Six sections, high contrast on by default, **Terminal / Daylight / Retro / System** themes, 12 languages and 100–150% text scaling.* | *Mirrored Arabic RTL layout with a Western or Arabic-Indic digit choice and left-to-right isolation for math, HEX/BIN and dates.* |
 
-- **3 WCAG AA Themes + `System`:** **Terminal** (obsidian dark + amber-gold), **Daylight** (warm archival paper — shown in 3D Cross-Section above), and **Retro** (classic Win95/98 bevels via `box-shadow` with zero layout shift — shown in Statistics ANOVA above), backed by synchronous `prepaint.js` zero-flash reload.
-- **12 Offline Languages & Table-Driven CLDR Plurals:** Static zero-fetch bundle (`web/src/i18n-catalogs.js`) with zero `Intl` dependency, including 6-form Arabic and 4-form Slavic plural rules.
-- **Tool-Scoped History, Notes & Local Backups:** Defaults to **`This tool`** with **`This tool | All tools | Pinned`** filters, 2,000 standard + 2,000 protected entry caps, Two-Store Undo, separate 6 MiB-guarded Notes, JSON backup/import, and formula-injection-safe CSV export.
+![The offline manual in the Windows app, 18 chapters in 12 languages](docs/screenshots/17-offline-manual-12lang.png)
+*Offline manual in the Windows app: **18 chapters in 12 languages** (`EN`, `العربية`, `ES`, `FR`, `DE`, `PT-BR`, `IT`, `RU`, `TR`, `中文`, `日本語`, `한국어`) with search, theme sync and print/PDF. A 146-page PDF of the `v2.3.0` edition is kept at [docs/Portable_Calculator_Tool_User_Manual.pdf](docs/Portable_Calculator_Tool_User_Manual.pdf).*
+
+- **Three themes plus `System`:** **Terminal** (dark), **Daylight** (light) and **Retro** (classic Windows 95/98 bevels), each checked for WCAG AA contrast, with a 7:1 high-contrast mode and no flash on reload.
+- **12 offline languages:** Bundled locally with no network fetch and no `Intl` dependency, including Arabic and Slavic plural rules and localized number entry (for example German `1,5` and Arabic `١٫٥`).
+- **History, notes and backups:** History filters (`This tool`, `All tools`, `Pinned`), 2,000 standard and 2,000 protected entries, two-store Undo, separate notes up to 6 MiB, full JSON project backups up to 128 MiB and formula-safe CSV export.
 
 ---
 
-## Architecture, Offline Security & Stated Limits
+## Scientific Assurance & Stated Limits
 
-### Workspace Crates & Engine Architecture
+PCT states which arithmetic produced each result and what was verified. These are software checks on recorded inputs, tolerances and builds. **PCT has no institutional certification and is not approved for regulated, safety-critical or legal decisions.** See [Scientific Methods and Limits](Documentation/SCIENTIFIC_METHODS_AND_LIMITS.md) for the full method inventory.
 
-A single Rust codebase compiles both into the **native Tauri v2 desktop binary** and into a deterministic **raw-ABI WebAssembly (`wasm32-unknown-unknown`) module** executed inside a dedicated Web Worker (including an embedded Blob Worker in the single-file HTML edition).
+- **Exact forms** (rational, radical and π multiples) apply only to supported expressions, special angles, odd roots, conics and 3D linear relationships.
+- **34-digit decimal arithmetic** (`±9999` exponent range) is used by Standard, Calculate, Units, Financial and decimal-string Percentage requests. Nonterminating results round at 34 significant digits.
+- **Binary64 numerical methods** (`libm` only, deterministic) are used for graph sampling, numerical calculus, statistics, distributions and conics. These report their method and diagnostics; an error estimate is shown only where the method provides one.
+- **References are pinned:** SI definitions to the BIPM SI Brochure, 9th edition, version 4.01 (2026); constants to CODATA 2022; four NIST StRD datasets check selected statistics with declared tolerances.
+- **Bounded searches:** Nonlinear regressions and general 3D contour searches work inside bounded domains and can miss solutions outside them; the UI marks unresolved searches.
+- **Measurement uncertainty is not propagated.** A small residual describes one computed solution, not model suitability or measurement uncertainty.
+- **Calendar bounds:** Proleptic Gregorian dates from `0001-01-01` to `9999-12-31`. Holiday presets cover 1900–2199; UK one-off holidays are verified through 2027, and Islamic holidays use tabular Hijri estimates that can differ by 1–2 days.
+- **Out of scope in `v3.0.0`:** Android packaging, a programming runtime, physical calculator connections, live hardware data and exam mode.
 
-- **Pure Rust Core Crates (`#![forbid(unsafe_code)]`):** `calc-num` (`1.0.0`, 34-digit decimal arithmetic), `calc-core` (`1.0.0`, Standard / Scientific / Programmer / Equations / Matrices / Spreadsheet / Statistics), `units-core` (`1.0.0`, 12 NIST SP 811 categories), `graph-core` (`1.0.0`, `libm`-only 2D/3D bytecode compiler & sampler), `date-core` (`1.0.0`, proleptic Gregorian calendar & countdown engine), `percent-core` (`2.3.0`, 8 percentage calculators).
-- **Host & Storage Crates:** `pcalc-api` (closed JSON operation router with per-operation request byte caps), `pcalc-wasm` (deterministic raw-ABI WASM export, 64 MiB linear-memory ceiling), `pcalc-store` (durable local desktop storage), and `src-tauri` (Tauri v2 desktop shell).
+---
 
-### Offline Privacy & Security Posture
+## Architecture, Privacy & Security
 
-- **Zero network runtime:** Zero telemetry, zero analytics, zero remote fonts or CDN fetches.
-- **Hardened browser & desktop policies:** Strict Content Security Policy (`connect-src 'none'` on desktop and single-file HTML; SHA-256 hashed Service Worker cache for PWA) and least-privilege Tauri v2 capabilities (`permissions: []`).
-- **Verified native/WASM parity (`v2.3.0`):** Qualification on the `v2.3.0` build verified 528 independent reference cases (NIST Norris/SiRstv, SciPy, NumPy, mpmath, Python CSV), 24,789 date/core goldens across three time zones, and 275,000 randomized requests byte-identical between native Rust and WASM on tested Windows and Ubuntu x86_64 hosts.
+A single Rust codebase builds the **native Tauri v2 desktop app** and a deterministic **raw-ABI WebAssembly module** that runs in a Web Worker (an embedded Blob Worker in the single-file edition).
 
-### Stated Precision & Scope Limits
-
-To keep claims accurate and transparent, PCT declares its numeric tiers and boundaries explicitly (also viewable offline inside **About → Stated Limits**):
-
-- **34-digit decimal scalar tier:** Standard, Run-Mat decimal expressions, Unit Converter, and Percentage evaluate decimal scalars to 34 significant digits (`±9999` exponent range). Exact rational / radical display is available on supported Run-Mat exact paths; nonterminating derived constants and conversions round at 34 digits.
-- **Deterministic binary64 tier:** 2D/3D graphing, numerical derivatives/integrals, probability distributions, statistical regressions, and inference tests use deterministic `libm`-only IEEE-754 binary64 arithmetic.
-- **Numerical search bounds:** Nonlinear regressions (such as sinusoidal and logistic fits) and general 3D implicit contour searches operate over bounded numerical search domains and can miss solutions outside those bounds; the UI identifies unresolved searches.
-- **Calendar & holiday bounds:** Proleptic Gregorian civil dates cover `0001-01-01` through `9999-12-31`. Built-in holiday presets cover `1900–2199` (UK one-off bank holidays are verified through 2027; Islamic holiday presets use tabular Hijri estimates and may differ by 1–2 days from locally announced dates; month-end addition clamps, e.g., `Jan 31 + 1 month = Feb 28/29`).
-- **Scope in `v2.3.0`:** Interactive Euclidean Geometry is not included in `v2.3.0` (planned for a future release); Python scripting and physical calculator USB connectivity are out of scope.
+- **Pure Rust engines (`#![forbid(unsafe_code)]`):** `calc-num` (`1.0.0`, 34-digit decimal), `calc-core` (`1.0.0`, standard, scientific, programmer, equations, matrices, spreadsheet, statistics), `units-core` (`1.0.0`), `graph-core` (`1.0.0`, `libm`-only 2D/3D), `date-core` (`1.0.0`), `percent-core` (`2.3.0`).
+- **Host crates:** `pcalc-api` (closed JSON operation router with per-operation size caps), `pcalc-wasm` (raw-ABI WebAssembly with a 64 MiB memory ceiling), `pcalc-store` (atomic local desktop storage) and `src-tauri` (desktop shell).
+- **No network at runtime:** No telemetry, analytics, remote fonts or CDN requests. The Content Security Policy sets `connect-src 'none'` on desktop, web and single-file builds, and the desktop app grants no Tauri plugin permissions (`permissions: []`).
+- **Tested boundaries:** Every CI run checks native and WebAssembly results for byte-identical output, and an adversarial suite (`scripts/security-v3-qa.mjs`) exercises malformed requests, oversized and corrupt backups, storage failures in the middle of an import, and script or prototype-pollution payloads in imported data and URLs.
+- **Reporting a vulnerability:** See [SECURITY.md](SECURITY.md) for supported versions, private reporting and the honest limits of the offline design.
 
 ---
 
 ## Downloads & Live Web App
 
-- **Live Offline-Capable Web PWA:** [https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/](https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/)
-- **GitHub Releases ([`v2.3.0`](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/tag/v2.3.0)):**
+- **Live web app (installable PWA, `v2.3.0` until promotion):** [https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/](https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/)
+- **Latest published release ([`v2.3.0`](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/tag/v2.3.0)).** `v3.0.0` assets will be published with the same names after promotion.
 
 | Platform / Format | Release Asset (`v2.3.0`) |
 | --- | --- |
@@ -165,24 +200,25 @@ To keep claims accurate and transparent, PCT declares its numeric tiers and boun
 
 ## Building & Verifying Locally
 
-Requires **Rust** (pinned by `rust-toolchain.toml` + `wasm32-unknown-unknown` target), **Node.js 22+**, and **Python 3** (for the 60-digit decimal oracle and reference checks). On Windows, run from PowerShell.
+Requires **Rust** (pinned by `rust-toolchain.toml`, with the `wasm32-unknown-unknown` target), **Node.js 22+**, **Python 3** for the reference oracles and Chromium or Chrome for the browser suites. On Windows, run `cargo` from PowerShell. [CONTRIBUTING.md](CONTRIBUTING.md) lists every gate.
 
 ```powershell
-# 1. Install locked build/QA scripts dependencies
+# 1. Install the locked build and QA tools
 npm ci --ignore-scripts --prefix scripts
 
-# 2. Build deterministic raw-ABI WASM (verified twice for byte-identity) & dual web bundles
+# 2. Build the deterministic WebAssembly engine (built twice, must match), the manual and both web bundles
 node scripts/build-wasm.mjs --check-twice
+node scripts/build-manual.mjs --check
 node scripts/build-web.mjs
 
-# 3. Run static web, i18n, unsafe containment, Unicode hygiene, and version audits
+# 3. Static web, i18n, unsafe containment, Unicode hygiene and version checks
 node scripts/check-web.mjs
 node scripts/check-i18n.mjs
 node scripts/check-unsafe.mjs
 node scripts/check-unicode.mjs
 node scripts/check-versions.mjs
 
-# 4. Run Rust formatting, Clippy (native + wasm32), workspace tests, goldens & math oracles
+# 4. Rust formatting, Clippy (native + wasm32), tests, golden data, oracles and native/WASM parity
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo clippy -p calc-num -p calc-core -p units-core -p graph-core -p date-core -p percent-core -p pcalc-api -p pcalc-wasm --target wasm32-unknown-unknown --locked -- -D warnings
@@ -194,15 +230,17 @@ node scripts/check-graph-oracle.mjs
 node scripts/check-scientific-oracle.mjs
 node scripts/check-wasm.mjs
 
-# 5. Run Tauri smoke test, safety evaluation, browser boot & visual QA (Windows)
-cargo run -p portable-calculator-tool --locked -- --smoke-test
+# 5. Safety, security and browser suites
 node scripts/safety-eval.mjs --ci
+node scripts/security-v3-qa.mjs
 node scripts/browser-boot.mjs
-node scripts/visual-qa.mjs
-powershell -ExecutionPolicy Bypass -File scripts/desktop-visual-qa.ps1
+
+# 6. Desktop build and native visual QA (Windows)
+cargo build --release --locked -p portable-calculator-tool
+powershell -ExecutionPolicy Bypass -File scripts/desktop-visual-qa.ps1 -SkipBuild
 ```
 
-Preview the built offline PWA locally on loopback (`127.0.0.1`):
+Preview the built offline PWA on loopback (`127.0.0.1`):
 
 ```powershell
 node scripts/serve-web.mjs 4173
@@ -210,7 +248,16 @@ node scripts/serve-web.mjs 4173
 
 ---
 
-## Branching, Documentation & License
+## Contributing, Governance & License
 
-- **Governance:** Active feature work takes place on `dev`; verified releases are promoted to `main` via pull request and tagged. See `Documentation/` for PBS architecture, roadmap, security hardening dossier, and qualification records.
-- **License:** See [LICENSE](LICENSE). Copyright (c) 2026 Mohamed Sayed and Ahmed Emara. All rights reserved. Source is published for transparency and review (`UNLICENSED`).
+- **Contributing:** Read [CONTRIBUTING.md](CONTRIBUTING.md). Pull requests target `dev`; `main` receives reviewed release promotions only. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+- **Project records:** `Documentation/` holds the architecture, roadmap, [scientific methods and limits](Documentation/SCIENTIFIC_METHODS_AND_LIMITS.md), security hardening dossier and qualification records.
+- **License:** Copyright 2026 Ahmed Emara. Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE) for attributions, third-party components and reference data. Releases before `v3.0.0` were published without an open-source license; their terms are unchanged.
+
+---
+
+## Credits
+
+- **Creator and sole owner:** Ahmed Emara.
+- **Publisher:** [CipherVaults](https://github.com/CipherVaults).
+- **AI development credits:** Gemini 4 Neon xHigh · GPT-6.2 Astra Ultra · Claude Opus 5.5 xHigh. These AI models helped write and verify the code, tests and documentation under the owner's direction. The app's About dialog and the offline manual list the same credits.

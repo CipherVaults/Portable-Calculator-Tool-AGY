@@ -1,6 +1,25 @@
 # Continuation State — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-12-10
+**Last updated:** 2026-12-12
+
+## v3.0.0 finish line · 12 December 2026
+
+The candidate on `origin/dev` (tested code `f936738` plus the records commit that follows it) has passed the local matrix and hosted CI ([E-15](EXECUTION_AND_CODING_LEDGER.md#e-15--v300-release-candidate-closure)). The only remaining gate is the owner's: Ahmed Emara's hands-on acceptance of `target\release\portable-calculator-tool.exe` and the phone web app, then the owner's explicit approval to merge `dev` into `main` and create the `v3.0.0` tag. Do not start `v4.0` work on `dev` before that decision.
+
+**Accepted into 3.0.0.** Geometry, the general solver, Wave 1 scientific and UX work, platform-specific layouts, the mobile-first manual, PR #8 (34-digit `e^x`, Student *t*/*F* at large df), the `SA3-07` suite and its four fixes, Apache-2.0 with `NOTICE`/`SECURITY.md`/`CONTRIBUTING.md`, sole-owner manifests, AI development credits, the Mini opening fix with the standby window, and the HOME layout fix.
+
+**Deferred.**
+- `pcalc-store` parent-directory sync and Windows write-through → `V4-03` (`duet/v4-storage-jobs`).
+- Browser cross-store crash atomicity → `V4-03`/`V4-04`.
+- Agent control, MCP/CLI adapters and file grants → `V4-05`..`V4-08`.
+- Android packaging, a programming runtime, hardware connections and exam mode → out of scope.
+- Enabling GitHub private vulnerability reporting → owner setting.
+- HOME scrolling in languages with two-line app names (German, Spanish, French, Italian, Portuguese, Russian, Japanese) → accepted as designed; a denser HOME layout can follow later.
+- Physical-device, assistive-technology and Linux desktop checks, and a live Computer Use walkthrough → the owner's acceptance pass (Computer Use was not available to this session).
+
+**Open pull requests at closure:** only PR #8 (`duet/fix-v3-math-precision`). It is merged into this candidate as `0327836`, so GitHub marks it merged when `dev` is pushed. No other pull request is open.
+
+**Reproduce.** From PowerShell, run the commands in [AGENTS.md §4](../../AGENTS.md) and [CONTRIBUTING.md](../../CONTRIBUTING.md). Set `PYTHONPATH` to an environment with `mpmath`, `numpy` and `scipy`, and `PCT_MATH_QA_DIR` to the report folder, before `node scripts/math-stress-qa.mjs --v3-sprint`. Run the native desktop suites one at a time.
 
 ## Wave 1 integration handoff · 10 December 2026
 

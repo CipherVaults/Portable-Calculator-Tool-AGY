@@ -4,6 +4,8 @@
 
 **Reading a row.** **V** records the stated example on its named surface. **P** means the full acceptance scenario still needs evidence. A suffix such as **API**, **browser**, **Windows** or **reader** points to observations in the lookup below. **D** identifies a later milestone and **X** an exclusion. The engine column names the operation or host under test. A mixed tier can combine exact identities, rounded scalars and sampled geometry.
 
+**E-15 release-candidate closure (11 December 2026).** `scripts/security-v3-qa.mjs` now supplies browser, API and static evidence for **SA3-07** and the **UX-06** rollback scenario. It found and fixed a rollback-ordering partial commit, a newer-schema session overwrite and two Geometry backup omissions. **GOV-01** activated Apache-2.0 under the owner's sole-ownership authorization. Claude Duet's PR #8 (34-digit `e^x`, Student *t* and *F* at large degrees of freedom) was merged after both CI jobs passed. The candidate also adds the AI development credits, the desktop Mini opening fix and the 17-app HOME layout fix. The [ledger E-15 entry](EXECUTION_AND_CODING_LEDGER.md#e-15--v300-release-candidate-closure) holds the full gate matrix and artifact digests, and the [security dossier §7](SECURITY_HARDENING_DOSSIER.md#7-v300-sa3-07-security-crash-resilience--adversarial-boundary-audit-11-december-2026) the probe inventory and limits. Rows not named here keep their E-14 status.
+
 **Audit section 16.3 scope.** The local finding and capability evidence applies to the tested inputs, tolerances, hosts and artifacts. The original probe IDs identify historical reproductions. M- and Q- IDs describe acceptance scenarios. Match the required actions, output, platform and persistence checks before closing an entire row. Antigravity owns the independent Security/D4 gate and the owner holds release acceptance. Certification, whole-standard conformance and domain accreditation are outside this evidence. [Methods and limits](../SCIENTIFIC_METHODS_AND_LIMITS.md)
 
 ## Post-merge evidence lookup
@@ -83,7 +85,7 @@ Sprint reconciliation of the 73 original items designates 45 baseline closures, 
 | UX-03 · Visible save status and recovery | host persistence<br>Settings → save status / export | — | Q-UX-03 | E-13 baseline | P |
 | UX-04 · Full scientific project backup | host persistence<br>Settings → export project | — | Q-UX-04 | E-13 baseline | P |
 | UX-05 · Matched import and export limits | host persistence<br>Settings → project import | — | Q-UX-05 | E-13 baseline | P |
-| UX-06 · Rollback across project stores | host persistence<br>Settings → restore project | — | Q-UX-06 | E-13 baseline | P · coordinator replay |
+| UX-06 · Rollback across project stores | host persistence<br>Settings → restore project | — | Q-UX-06 | E-13 baseline | V · browser (E-15 fault injection) |
 | UX-07 · Protected history retention | history.validate_doc / host<br>History → pin and restore | — | Q-UX-07 | E-13 baseline | P |
 | UX-08 · Replay with scientific context | history.validate_entry / UI<br>History → replay | mixed | Q-UX-08 | Open | P |
 | UX-09 · Shared function bank | graph.sample / graph.dynamic.frame<br>Graph → Dyna → Graph | binary64 | Q-UX-09 | E-13 baseline | P |
@@ -315,7 +317,7 @@ These are reference and qualification mappings. Gate status concerns PCT evidenc
 | SA3-04 · NIST StRD statistical tests | calc.stats, stats.regression, stats.inference / Statistics | binary64 | A4-059 · StRD fixtures | StRD gate open | P · API |
 | SA3-05 · Units and constants provenance | units.convert, database.lookup / Units and Database | mixed | A4-060 · SA-EX-01…04 | Versioned constants / unit ratios | P · API |
 | SA3-06 · Warnings propagate to all outputs | all result consumers / LCD, history, copy, export | mixed | A4-061 | Partial result metadata | P |
-| SA3-07 · Fault injection and bounded execution | host storage and worker / import and recovery | — | A4-062 · coordinator | E-13 recovery subset | P |
+| SA3-07 · Fault injection and bounded execution | host storage and worker / import and recovery | — | A4-062 · coordinator | E-13 recovery subset | V · browser, API, static (E-15) · cross-store crash atomicity D · V4-03 |
 | SA3-08 · Reproducible validation and independent review | release evidence / independent replay | mixed | A4-063 · coordinator | Local baseline ledger | P |
 | STD-01 · IEEE 754-2019 | calc.scientific.eval / Calculate | mixed | A4-056, A4-058 | Scoped tiers | P |
 | STD-02 · IEEE 1788-2015 (inactive-reserved) | Future interval methods / no v3 route | — | A4-067 · enclosure distinction | Outside scope | D · v4.x |

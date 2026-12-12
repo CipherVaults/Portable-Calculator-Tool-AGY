@@ -1,8 +1,16 @@
 # Current State — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-12-10
+**Last updated:** 2026-12-12
 **PBS Version:** AI PBS v1.1
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
+
+## v3.0.0 release candidate on origin/dev · 12 December 2026
+
+The tested code is `f936738`; this record and the refreshed README and screenshots were committed after it, with no code change. `dev` contains the Wave 1 candidate, Claude Duet's PR #8 precision fixes (merged as `0327836`) and the local closure: the `SA3-07` security suite and four import fixes, Apache-2.0 (GOV-01, sole owner Ahmed Emara), AI development credits in About, the manual, README and the release notes, desktop Minis that open without a white or wrong-view frame, and a 17-app HOME whose names no longer overlap. `main` is untouched at `04914485cad478f8dae2124c5a3dcded9b38309e`; no tag or release exists.
+
+All 31 local gates passed on `f936738` from PowerShell on Windows: formatting, native and wasm32 Clippy with warnings denied, 370 Rust tests, the date golden check, the double WASM build and native/WASM parity, the four reference oracles, `safety-eval` in both modes, `security-v3-qa`, the five browser suites, the `--v3-sprint` math run (96/96 references, 547/547 engine, 645/645 UI), the release build and the 15 + 5 + 20 native desktop scenes with `SMOKE_TEST_OK` and zero orphan processes. A scripted walkthrough of the owner's checklist, the README captures and 12 Mini openings in three themes also ran on the final executable. Hosted CI on Ubuntu and Windows runs on the pushed `dev`.
+
+The release-candidate artifacts are WASM 2,020,650 bytes, SHA-256 `beffc510fd4dedc9521edaab7494f76438ab1206b1f5704efda8ce1ac250bcb6`, and the Windows release executable 16,721,920 bytes, SHA-256 `8e5bfc82b77f3dcf5c9facc9d599b2428e19484bbddb6561cac3b982eaea4a92`. Evidence and commands are in [ledger E-15](EXECUTION_AND_CODING_LEDGER.md#e-15--v300-release-candidate-closure). Accepted for 3.0.0 and deferred items are listed in [Continuation State](CONTINUATION_STATE.md).
 
 ## Wave 1 integration on local dev · 10 December 2026
 
