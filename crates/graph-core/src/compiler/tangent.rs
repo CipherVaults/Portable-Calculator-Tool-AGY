@@ -46,7 +46,7 @@ fn clean_zero(v: f64) -> f64 {
 }
 
 #[inline]
-fn angle_scale(unit: AngleUnit) -> f64 {
+pub(crate) fn angle_scale(unit: AngleUnit) -> f64 {
     match unit {
         AngleUnit::Rad => 1.0,
         AngleUnit::Deg => PI / 180.0,
@@ -59,7 +59,28 @@ impl CompiledProgram {
     /// with a cancellation-aware one-sided finite-difference fallback for indeterminate forms
     /// (such as `sqrt(x^2)` or `cbrt(x)^2` at `0`).
     pub(crate) fn classify_derivative(&self, x: f64) -> DerivativeEvaluation {
-        if !x.is_finite() {
+        self.derivative_in(x, [f64::NEG_INFINITY, f64::INFINITY])
+    }
+
+    /// Quadrature may land on a continuous corner. Its single-node
+    /// convention is the mean of the two finite one-sided derivatives.
+    /// The point readout still reports the corner as a cusp.
+    pub(crate) fn integral_derivative(&self, x: f64, bounds: [f64; 2]) -> Option<f64> {
+        let result = self.derivative_in(x, bounds);
+        if result.status == DerivativeStatus::Cusp {
+            if let (SidedDual::Finite(left), SidedDual::Finite(right)) =
+                (self.dual_sided(x, -1.0), self.dual_sided(x, 1.0))
+            {
+                return Some(0.5 * left + 0.5 * right);
+            }
+        }
+        result.value
+    }
+
+    /// A plotted endpoint has a value, but no two-sided derivative. Respect
+    /// the same interval if automatic differentiation needs sampled values.
+    pub(crate) fn derivative_in(&self, x: f64, [lo, hi]: [f64; 2]) -> DerivativeEvaluation {
+        if !x.is_finite() || x <= lo || x >= hi {
             return DerivativeEvaluation {
                 value: None,
                 status: DerivativeStatus::DomainError,
@@ -120,7 +141,7 @@ impl CompiledProgram {
                 status: DerivativeStatus::Cusp,
                 method: DerivativeMethod::Automatic,
             },
-            _ => self.classify_derivative_fallback(x, y),
+            _ => self.classify_derivative_fallback(x, y, (x - lo).min(hi - x)),
         }
     }
 
@@ -598,8 +619,9 @@ impl CompiledProgram {
         }
     }
 
-    fn classify_derivative_fallback(&self, x: f64, center: f64) -> DerivativeEvaluation {
-        let mut h = 0.001 * x.abs().max(1.0);
+    fn classify_derivative_fallback(&self, x: f64, center: f64, room: f64) -> DerivativeEvaluation {
+        // The widest samples are at ±2h. Stay inside both open endpoints.
+        let mut h = (0.001 * x.abs().max(1.0)).min(room * 0.25);
         let mut best: Option<f64> = None;
         let mut prev: Option<f64> = None;
         let mut best_error = f64::INFINITY;
@@ -613,6 +635,9 @@ impl CompiledProgram {
         let mut diverging_steps = 0u32;
 
         for step in 0..12 {
+            if x - h == x || x + h == x {
+                break;
+            }
             let (left, right) = (self.eval(x - h), self.eval(x + h));
             let (far_left, far_right) = (self.eval(x - 2.0 * h), self.eval(x + 2.0 * h));
             if !left.is_finite() || !right.is_finite() {

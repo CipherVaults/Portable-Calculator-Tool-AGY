@@ -1,8 +1,8 @@
 //! Rectangular relations, parameter families and table-linked samples.
-use crate::compiler::{compile_bound, CompiledProgram, DerivativeStatus};
+use crate::compiler::DerivativeStatus;
 use crate::instrument::Window;
 use crate::numerical::domain;
-use crate::sampler::{sample_bound, validate_functions_list};
+use crate::sampler::{sample_bound, validate_functions_list, PlotType, Projection};
 use crate::{AngleUnit, FunctionSpec, GraphError, MAX_EXPR_BYTES};
 use serde::{Deserialize, Serialize};
 
@@ -126,7 +126,8 @@ fn parse_rule(text: &str, coefficient: f64) -> Result<Rule<'_>> {
             {
                 return Err(domain("Invalid parameter list."));
             }
-            parameter = n.to_ascii_lowercase();
+            // The compiler treats T as a coefficient and t as the parameter.
+            parameter = n.to_owned();
             vals = list;
         } else if let [lo, hi] = list.as_slice() {
             if lo >= hi {
@@ -192,6 +193,22 @@ fn inline_family(src: &str) -> Result<Vec<String>> {
     Ok(expressions)
 }
 
+fn slot_rule(f: &FunctionSpec, coefficient: f64) -> Result<Rule<'_>> {
+    let mut rule = parse_rule(&f.expression, coefficient)?;
+    let kind = f.plot_type.unwrap_or_default();
+    rule.cartesian = kind == PlotType::Rect;
+    if !rule.cartesian && rule.parameter == "t" {
+        return Err(domain(
+            "Use uppercase T for a coefficient. Lowercase t is the curve parameter.",
+        ));
+    }
+    let [lo, hi] = crate::sampler::curve_domain(f, kind);
+    let [a, b] = rule.domain.unwrap_or([f64::NEG_INFINITY, f64::INFINITY]);
+    let clipped = [a.max(lo), b.min(hi)];
+    rule.domain = clipped.iter().any(|v| v.is_finite()).then_some(clipped);
+    Ok(rule)
+}
+
 fn addresses(functions: &[FunctionSpec]) -> Vec<String> {
     functions
         .iter()
@@ -223,15 +240,7 @@ pub(crate) fn solve_source(
     }
     let rules = functions
         .iter()
-        .map(|f| {
-            let mut rule = parse_rule(&f.expression, 1.0)?;
-            rule.cartesian = f.plot_type.unwrap_or_default() == crate::sampler::PlotType::Rect;
-            let [lo, hi] = rule.domain.unwrap_or([f64::NEG_INFINITY, f64::INFINITY]);
-            let lo = f.x_min.map_or(lo, |x| x.max(lo));
-            let hi = f.x_max.map_or(hi, |x| x.min(hi));
-            rule.domain = (lo.is_finite() || hi.is_finite()).then_some([lo, hi]);
-            Ok(rule)
-        })
+        .map(|f| slot_rule(f, 1.0))
         .collect::<Result<Vec<_>>>()?;
     let mut expression = expand(
         rules[selected].source,
@@ -287,14 +296,25 @@ fn expand(
             "G-Solve requires a single Cartesian function for each referenced slot.",
         ));
     }
+    // A reference to a fixed slot uses the slot's own coefficient, even
+    // when its caller has a parameter with the same name.
+    let referenced = stack.len() > 1;
+    if referenced && current.is_some_and(|r| r.values.len() != 1) {
+        return Err(domain("Curve references require a single parameter value."));
+    }
     let bound = |token: &str| {
-        let bindings = solve_bindings?;
-        if let Some(rule) =
-            current.filter(|r| r.explicit_parameter && r.parameter.eq_ignore_ascii_case(token))
-        {
+        if let Some(rule) = current.filter(|r| {
+            (referenced || solve_bindings.is_some())
+                && r.explicit_parameter
+                && if r.parameter == "T" {
+                    token == "T"
+                } else {
+                    r.parameter.eq_ignore_ascii_case(token)
+                }
+        }) {
             return rule.values.first().copied();
         }
-        bindings
+        solve_bindings?
             .iter()
             .find(|(key, _)| {
                 if matches!(*key, "X" | "Y" | "T" | "E") {
@@ -409,7 +429,7 @@ fn expand(
                 if let Some(value) = bound(&token[..1]) {
                     out.push_str(&format!("({value:e})"));
                 } else {
-                    out.push(char::from(word.as_bytes()[0]));
+                    out.push(char::from(token.as_bytes()[0]));
                 }
                 out.push(' ');
                 out.push_str(&word[1..]);
@@ -420,13 +440,13 @@ fn expand(
                 if let Some(value) = bound(&token[..1]) {
                     out.push_str(&format!("({value:e})"));
                 } else {
-                    out.push(char::from(word.as_bytes()[0]));
+                    out.push(char::from(token.as_bytes()[0]));
                 }
                 out.push('(');
                 out.push_str(argument);
                 out.push(')');
             } else {
-                out.push_str(&word);
+                out.push_str(if token == "T" { token } else { &word });
             }
         }
         if out.len() > MAX_EXPR_BYTES {
@@ -449,6 +469,8 @@ struct Curve {
 struct Row {
     x: f64,
     values: Vec<Option<f64>>,
+    #[serde(rename = "xCoordinates", skip_serializing_if = "Option::is_none")]
+    x_coordinates: Option<Vec<Option<f64>>>,
 }
 #[derive(Serialize)]
 struct Table {
@@ -467,19 +489,35 @@ pub struct Output {
     grid: [u16; 2],
 }
 struct Series {
-    program: CompiledProgram,
-    bounds: Option<[f64; 2]>,
+    projection: Projection,
+    projected: bool,
+    bounds: [f64; 2],
     horizontal: bool,
     relation: Relation,
     source_index: usize,
 }
 impl Series {
-    fn value(&self, x: f64) -> Option<f64> {
-        if self.bounds.is_some_and(|b| x < b[0] || x > b[1]) {
+    // The independent variable is y on horizontal relations and t or θ
+    // on projected curves. Only return a complete finite Cartesian pair.
+    fn point(&self, t: f64) -> Option<[f64; 2]> {
+        if !t.is_finite() || t < self.bounds[0] || t > self.bounds[1] {
             return None;
         }
-        let y = self.program.eval(x);
-        y.is_finite().then_some(y)
+        let mut point = self.projection.at(t);
+        if self.horizontal {
+            point.swap(0, 1);
+        }
+        point.iter().all(|n| n.is_finite()).then_some(point)
+    }
+    fn dependent(&self, point: [f64; 2]) -> f64 {
+        if self.horizontal {
+            point[0]
+        } else {
+            point[1]
+        }
+    }
+    fn value(&self, t: f64) -> Option<f64> {
+        self.point(t).map(|p| self.dependent(p))
     }
 }
 pub fn run(req: Request) -> Result<Output> {
@@ -506,7 +544,7 @@ pub fn run(req: Request) -> Result<Output> {
     let rules = req
         .functions
         .iter()
-        .map(|f| parse_rule(&f.expression, a))
+        .map(|f| slot_rule(f, a))
         .collect::<Result<Vec<_>>>()?;
     let ids = addresses(&req.functions);
     let mut curves = Vec::new();
@@ -518,11 +556,22 @@ pub fn run(req: Request) -> Result<Output> {
             continue;
         }
         let expression = expand(rule.source, &rules, &ids, "x", &mut vec![i], 0, None)?;
+        let kind = f.plot_type.unwrap_or_default();
         let family = inline_family(&expression)?;
-        let family_size = family.len() * rule.values.len();
-        for (index, (expression, value)) in family
-            .iter()
-            .flat_map(|expr| rule.values.iter().map(move |v| (expr, v)))
+        // Inline lists are zipped across both coordinates. A coordinate
+        // without a list is shared by every member of the other list.
+        let mut x_family = Vec::new();
+        if let (PlotType::Parametric, Some(x)) = (kind, f.x_expression.as_deref()) {
+            let x = expand(x, &rules, &ids, "x", &mut vec![i], 0, None)?;
+            x_family = inline_family(&x)?;
+            if x.contains('{') && expression.contains('{') && x_family.len() != family.len() {
+                return Err(domain("Inline lists in a curve must have equal lengths."));
+            }
+        }
+        let width = family.len().max(x_family.len());
+        let family_size = width * rule.values.len();
+        for (index, (member, value)) in (0..width)
+            .flat_map(|member| rule.values.iter().map(move |v| (member, v)))
             .enumerate()
         {
             if curves.len() >= 24 {
@@ -535,7 +584,20 @@ pub fn run(req: Request) -> Result<Output> {
                     .filter(|(k, _)| !k.eq_ignore_ascii_case(&rule.parameter))
                     .map(|(k, v)| (k.as_str(), *v)),
             );
-            let program = compile_bound(expression, req.angle_unit, &bindings)?;
+            let projected = kind != PlotType::Rect;
+            if projected && (rule.horizontal || rule.relation != Relation::Eq) {
+                return Err(domain(
+                    "Inequalities and horizontal relations require a Cartesian slot.",
+                ));
+            }
+            let mut spec = FunctionSpec {
+                id: f.id.clone(),
+                expression: family[member % family.len()].clone(),
+                x_expression: x_family.get(member).or_else(|| x_family.first()).cloned(),
+                ..f.clone()
+            };
+            let projection = Projection::new(&spec, kind, req.angle_unit, &bindings)?;
+            let bounds = rule.domain.unwrap_or([f64::NEG_INFINITY, f64::INFINITY]);
             let mut view = if rule.horizontal {
                 Window {
                     x_min: w.y_min,
@@ -547,16 +609,16 @@ pub fn run(req: Request) -> Result<Output> {
                 w
             };
             if let Some(b) = rule.domain {
-                view.x_min = view.x_min.max(b[0]);
-                view.x_max = view.x_max.min(b[1]);
+                if projected {
+                    spec.parameter_min = b[0].is_finite().then_some(b[0]);
+                    spec.parameter_max = b[1].is_finite().then_some(b[1]);
+                } else {
+                    view.x_min = view.x_min.max(b[0]);
+                    view.x_max = view.x_max.min(b[1]);
+                }
             }
             let mut segments = Vec::new();
-            if view.x_min < view.x_max {
-                let spec = FunctionSpec {
-                    id: f.id.clone(),
-                    expression: expression.clone(),
-                    ..f.clone()
-                };
+            if view.x_min < view.x_max && bounds[0] < bounds[1] {
                 let sample =
                     sample_bound(&view.request(vec![spec], req.angle_unit, 256), &bindings)?;
                 if let Some(c) = sample.curves.into_iter().next() {
@@ -580,41 +642,52 @@ pub fn run(req: Request) -> Result<Output> {
                 segments,
             });
             series.push(Series {
-                program,
-                bounds: rule.domain,
+                projection,
+                projected,
+                bounds,
                 horizontal: rule.horizontal,
                 relation: rule.relation,
                 source_index: i,
             });
         }
     }
+    let has_projected = series.iter().any(|s| s.projected);
     let rows = req
         .xs
         .iter()
-        .map(|&x| Row {
-            x,
-            values: series.iter().map(|s| s.value(x)).collect(),
+        .map(|&x| {
+            let mut values = Vec::with_capacity(series.len());
+            let mut x_coordinates = has_projected.then(|| Vec::with_capacity(series.len()));
+            for s in &series {
+                let point = s.point(x);
+                values.push(point.map(|p| s.dependent(p)));
+                if let Some(coords) = &mut x_coordinates {
+                    coords.push(point.filter(|_| s.projected).map(|p| p[0]));
+                }
+            }
+            Row {
+                x,
+                values,
+                x_coordinates,
+            }
         })
         .collect();
     let selected_series = series.iter().find(|s| s.source_index == req.selected);
-    let trace = req
+    let trace_point = req
         .trace
-        .and_then(|t| selected_series.and_then(|s| s.value(t).map(|v| (s, t, v))));
-    let trace_point = trace.map(|(s, t, v)| if s.horizontal { [v, t] } else { [t, v] });
+        .and_then(|t| selected_series.and_then(|s| s.point(t)));
     let (slope, derivative_status) = match (req.trace, selected_series) {
         (Some(t), Some(s)) => {
-            if !t.is_finite() || s.value(t).is_none() {
-                (None, Some(DerivativeStatus::DomainError))
-            } else if s.bounds.is_some_and(|b| t <= b[0] || t >= b[1]) {
+            if trace_point.is_none() || t <= s.bounds[0] || t >= s.bounds[1] {
                 // Restricted domain boundary endpoint has no two-sided derivative.
                 (None, Some(DerivativeStatus::DomainError))
             } else {
-                let eval = s.program.classify_derivative(t);
+                let (slope, status) = s.projection.slope(t, s.bounds);
                 if !s.horizontal {
-                    (eval.value, Some(eval.status))
+                    (slope, Some(status))
                 } else {
-                    match eval.status {
-                        DerivativeStatus::Finite => match eval.value {
+                    match status {
+                        DerivativeStatus::Finite => match slope {
                             Some(0.0) => (None, Some(DerivativeStatus::Vertical)),
                             Some(d) => {
                                 let inv = 1.0 / d;

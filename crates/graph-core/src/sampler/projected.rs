@@ -3,14 +3,14 @@
 use super::*;
 use crate::numerical::{domain, integrate};
 
-pub(super) struct Projection {
+pub(crate) struct Projection {
     kind: PlotType,
     y: CompiledProgram,
     x: Option<CompiledProgram>,
     unit: AngleUnit,
 }
 impl Projection {
-    pub(super) fn new(
+    pub(crate) fn new(
         spec: &FunctionSpec,
         kind: PlotType,
         unit: AngleUnit,
@@ -28,7 +28,7 @@ impl Projection {
         };
         Ok(Self { y, x, unit, kind })
     }
-    pub(super) fn at(&self, t: f64) -> [f64; 2] {
+    pub(crate) fn at(&self, t: f64) -> [f64; 2] {
         let y = self.y.eval(t);
         if self.kind == PlotType::Rect {
             [t, y]
@@ -41,29 +41,82 @@ impl Projection {
             ]
         }
     }
-    fn tangent(&self, t: f64) -> [f64; 2] {
-        let h = 0.0001 * t.abs().max(1.0);
-        let (a, b, c, d) = (
-            self.at(t - 2.0 * h),
-            self.at(t - h),
-            self.at(t + h),
-            self.at(t + 2.0 * h),
-        );
-        std::array::from_fn(|i| ((a[i] - d[i]) + 8.0 * (c[i] - b[i])) / (12.0 * h))
+    // For polar curves the independent variable may be in degrees or
+    // gradians. The derivative of the angle includes radians per unit.
+    fn polar_tangent(&self, t: f64, dr: f64) -> [f64; 2] {
+        let c = crate::compiler::eval_cos(t, self.unit);
+        let s = crate::compiler::eval_sin(t, self.unit);
+        let angular = self.y.eval(t) * crate::compiler::angle_scale(self.unit);
+        [dr * c - angular * s, dr * s + angular * c]
     }
-    pub(super) fn slope(&self, t: f64) -> (Option<f64>, DerivativeStatus) {
-        if self.kind == PlotType::Rect {
-            let derivative = self.y.classify_derivative(t);
-            return (derivative.value, derivative.status);
-        }
-        let [dx, dy] = self.tangent(t);
-        let slope = dy / dx;
-        if slope.is_finite() && dx.abs() > 1e-12 * dy.abs() {
-            (Some(clean_zero(slope)), DerivativeStatus::Finite)
-        } else if dx.is_finite() && dy.is_finite() && dy.abs() > 0.0 {
-            (None, DerivativeStatus::Vertical)
+
+    // The line integral y dx needs only dx/dt. Quadrature samples the
+    // endpoints for a magnitude check, so take the interior limit there.
+    fn integrand(&self, t: f64, bounds: [f64; 2]) -> f64 {
+        let [lo, hi] = bounds;
+        let inside = if t == lo {
+            t.next_up()
+        } else if t == hi {
+            t.next_down()
         } else {
-            (None, DerivativeStatus::Unresolved)
+            t
+        };
+        let point = self.at(t);
+        if !point.iter().all(|v| v.is_finite()) {
+            return f64::NAN;
+        }
+        let dx = if let Some(x) = &self.x {
+            x.integral_derivative(inside, bounds)
+        } else {
+            self.y
+                .integral_derivative(inside, bounds)
+                .map(|dr| self.polar_tangent(inside, dr)[0])
+        };
+        point[1] * dx.unwrap_or(f64::NAN)
+    }
+
+    pub(crate) fn slope(&self, t: f64, bounds: [f64; 2]) -> (Option<f64>, DerivativeStatus) {
+        use DerivativeStatus::{Cusp, DomainError, Finite, Unresolved, Vertical};
+        let y = self.y.derivative_in(t, bounds);
+        if self.kind == PlotType::Rect {
+            return (y.value, y.status);
+        }
+        let [dx, dy] = if let Some(x) = &self.x {
+            let x = x.derivative_in(t, bounds);
+            match (x.status, y.status) {
+                (DomainError, _) | (_, DomainError) => return (None, DomainError),
+                (Finite, Finite) => match (x.value, y.value) {
+                    (Some(dx), Some(dy)) => [dx, dy],
+                    _ => return (None, Unresolved),
+                },
+                (Finite, Vertical) => return (None, Vertical),
+                (Vertical, Finite) => return (Some(0.0), Finite),
+                (Cusp, Finite) if y.value != Some(0.0) => return (None, Cusp),
+                (Finite, Cusp) if x.value != Some(0.0) => return (None, Cusp),
+                _ => return (None, Unresolved),
+            }
+        } else if let Some(dr) = y.value {
+            self.polar_tangent(t, dr)
+        } else if y.status == Vertical {
+            // An infinite radius derivative dominates angular motion.
+            [
+                crate::compiler::eval_cos(t, self.unit),
+                crate::compiler::eval_sin(t, self.unit),
+            ]
+        } else {
+            return (None, y.status);
+        };
+        if !dx.is_finite() || !dy.is_finite() || (dx == 0.0 && dy == 0.0) {
+            return (None, Unresolved);
+        }
+        if dx == 0.0 {
+            return (None, Vertical);
+        }
+        let slope = dy / dx;
+        if slope.is_finite() {
+            (Some(clean_zero(slope)), Finite)
+        } else {
+            (None, Unresolved)
         }
     }
 }
@@ -152,7 +205,7 @@ pub(super) fn trace(spec: &FunctionSpec, kind: PlotType, req: &TraceRequest) -> 
                 if x.is_finite() && y.is_finite() {
                     value.x_coordinate = Some(clean_zero(x));
                     value.y = Some(clean_zero(y));
-                    let (slope, status) = p.slope(req.x);
+                    let (slope, status) = p.slope(req.x, curve_domain(spec, kind));
                     value.dy_dx = slope;
                     value.derivative_status = Some(status);
                 } else {
@@ -308,7 +361,8 @@ pub(super) fn sample_curve(
     }
     curve.roots.sort_by(f64::total_cmp);
     if let Some(range) = req.integral.as_ref().filter(|r| r.id == spec.id) {
-        let value = integrate(&|t| proj.at(t)[1] * proj.tangent(t)[0], range.a, range.b)?;
+        let interval = [range.a.min(range.b), range.a.max(range.b)];
+        let value = integrate(&|t| proj.integrand(t, interval), range.a, range.b)?;
         curve.integral = Some(area(range, value, |t| proj.at(t))?);
     }
     Ok((curve, intervals + 1))

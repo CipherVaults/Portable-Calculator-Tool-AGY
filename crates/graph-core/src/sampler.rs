@@ -4,6 +4,7 @@
 
 mod projected;
 use crate::numerical::domain;
+pub(crate) use projected::Projection;
 use serde::{Deserialize, Serialize};
 
 use crate::compiler::{compile, AngleUnit, CompiledProgram, DerivativeStatus, GraphError};
@@ -1255,7 +1256,7 @@ pub fn trace(req: &TraceRequest) -> Result<TraceResult, GraphError> {
             None
         };
 
-        let deriv = prog.classify_derivative(x);
+        let deriv = prog.derivative_in(x, curve_domain(spec, kind));
         let dy_dx = deriv.value;
         let derivative_status = Some(deriv.status);
 
@@ -1416,7 +1417,11 @@ pub fn table(req: &TableRequest) -> Result<TableResult, GraphError> {
                 coords.push(point.map(|v| clean_zero(v[0])));
             }
             if let Some(slopes) = &mut derivatives {
-                slopes.push(p.and_then(|p| p.slope(x).0));
+                slopes.push(
+                    point
+                        .and(p)
+                        .and_then(|p| p.slope(x, curve_domain(spec, col.plot_type)).0),
+                );
             }
         }
         rows.push(TableRow {
@@ -1437,10 +1442,15 @@ pub fn table(req: &TableRequest) -> Result<TableResult, GraphError> {
 }
 
 fn in_domain(spec: &FunctionSpec, kind: PlotType, t: f64) -> bool {
+    let [lo, hi] = curve_domain(spec, kind);
+    lo <= t && t <= hi
+}
+
+pub(crate) fn curve_domain(spec: &FunctionSpec, kind: PlotType) -> [f64; 2] {
     let (lo, hi) = if kind == PlotType::Rect {
         (spec.x_min, spec.x_max)
     } else {
         (spec.parameter_min, spec.parameter_max)
     };
-    lo.is_none_or(|v| t >= v) && hi.is_none_or(|v| t <= v)
+    [lo.unwrap_or(f64::NEG_INFINITY), hi.unwrap_or(f64::INFINITY)]
 }

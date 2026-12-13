@@ -5,7 +5,7 @@ mod levels;
 mod quadratic;
 mod tangent;
 pub use tangent::DerivativeStatus;
-pub(crate) use tangent::{DerivativeEvaluation, DerivativeMethod};
+pub(crate) use tangent::{angle_scale, DerivativeEvaluation, DerivativeMethod};
 
 use serde::{Deserialize, Serialize};
 
