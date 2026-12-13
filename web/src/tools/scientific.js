@@ -995,7 +995,7 @@ export function initScientificTool({
     lastTabs.set(app, tab);
     graphReturn = null;
     graphFullscreen = false;
-    editingRow = null;
+    // A view change keeps the worksheet draft and its edit destination together.
     wrapNext = false;
     dismissAll();
     modifier = "";
@@ -1969,15 +1969,17 @@ export function initScientificTool({
       return;
     }
     if (key === "ac") {
-      editingRow = null;
-      refreshTitle();
-      wrapNext = false;
       const f = activeField();
+      if (f === expression) {
+        editingRow = null;
+        refreshTitle();
+      }
+      wrapNext = false;
       if (f) {
         f.value = "";
         f.dispatchEvent(new Event("input", { bubbles: true }));
       }
-      if (app === "calculate") {
+      if (f === expression) {
         canonical = "0";
         exact = null;
         paintValue();
@@ -2212,12 +2214,18 @@ export function initScientificTool({
     if (s.complexMode) complexMode = s.complexMode;
     if (s.resultFormat) resultFormat = s.resultFormat;
   }
+  // Explicit history restores and external calculations replace the formula.
+  // They must never inherit a worksheet row recalled in a previous view.
+  function replaceFormula(source) {
+    editingRow = null;
+    setApp("calculate", "worksheet");
+    expression.value = source;
+  }
   async function restoreEntry(entry, recalculate = false) {
     editFormula();
     let data = historySnapshot(entry)?.inputs || entry.inputs || {};
     if (recalculate && data.expression) {
-      setApp("calculate", "worksheet");
-      expression.value = data.expression;
+      replaceFormula(data.expression);
       await evaluate(true);
       return "card-scientific";
     }
@@ -2271,9 +2279,8 @@ export function initScientificTool({
         }
       }
     } else {
-      setApp("calculate", "worksheet");
       exprRevision++;
-      expression.value = data.expression || "";
+      replaceFormula(data.expression || "");
       angleUnit = data.angleUnit || "deg";
       if (data.bindings && typeof data.bindings === "object") {
         symbols.clear();
@@ -2330,7 +2337,7 @@ export function initScientificTool({
     worksheetRows = Array.isArray(saved.worksheet) ? saved.worksheet : [];
     writesAfter = worksheetOverrides(worksheetRows, saved.worksheetWrites);
     const target = c.correction;
-    if (app === "calculate" && tab === "worksheet" && Number.isInteger(target?.index) &&
+    if (Number.isInteger(target?.index) &&
         target.index >= 0 && target.index < worksheetRows.length &&
         worksheetRows[target.index].source === target.source)
       editingRow = target.index;
@@ -2416,8 +2423,7 @@ export function initScientificTool({
       render();
     },
     evaluateExpression: async (source, unit, save = true) => {
-      setMode("run");
-      expression.value = source;
+      replaceFormula(source);
       if (unit) angleUnit = unit;
       await evaluate(save);
     },

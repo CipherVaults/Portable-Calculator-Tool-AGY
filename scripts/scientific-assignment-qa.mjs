@@ -297,6 +297,72 @@ test("a correction draft keeps its visible row and dependencies after reload", a
   checkScalar(await submit("8", 3), [...rows, ["8", "15", "8"]], { A: "5" });
 });
 
+// Switching views must not turn a pending correction into a new assignment.
+async function verifyCorrectionReturn({ page, append, recall, input, committed, submit, tap }, visit) {
+  const title = () => page.evaluate('sciLcdStatus.querySelector("strong").textContent');
+  const home = async app => {
+    await tap("home");
+    await page.evaluate('sciHomeGrid.querySelector("[data-app=' + app + ']").click()');
+  };
+  await append("2→A", 1);
+  await append("A*3", 2);
+  await recall(1, "2→A");
+  await input("5→A");
+  const before = await committed('d.calculator.expression === "5→A" && d.calculator.correction?.index === 0');
+  assert.equal(await title(), "Editing row 1");
+  await visit({ page, tap, home });
+  assert.equal(await page.evaluate("sciExprInput.value"), "5→A");
+  assert.equal(await title(), "Editing row 1");
+  const after = await committed('d.app === "calculate" && d.tab === "worksheet" && d.calculator.correction?.index === 0');
+  checkUnchanged(before, after);
+  checkScalar(await submit("5→A", 2), [["5→A", "0", "5"], ["A*3", "5", "15"]], { A: "5" }, 0);
+  assert.equal(await title(), "Calculate");
+}
+
+test("choosing Calculate again from HOME preserves the pending correction", ctx =>
+  verifyCorrectionReturn(ctx, ({ home }) => home("calculate")));
+
+test("AC in Equation clears its coefficient and leaves the worksheet correction intact", async ctx => {
+  await ctx.page.setViewport({ width: 390, height: 844 });
+  await verifyCorrectionReturn(ctx, async ({ page, tap, home }) => {
+    await home("equation");
+    const coefficient = 'document.getElementById("sci-equation-a")';
+    assert.equal(await page.evaluate(coefficient + '.value'), "1");
+    await page.evaluate(coefficient + '.focus()');
+    await tap("ac");
+    assert.equal(await page.evaluate(coefficient + '.value'), "");
+    await home("calculate");
+  });
+});
+
+test("reloading the History tab keeps a draft attached to its original row", ctx =>
+  verifyCorrectionReturn(ctx, async ({ page, tap }) => {
+    await tap("next");
+    // The worksheet input is detached while History is visible.
+    await page.waitFor('(' + saved + ')?.tab === "history"');
+    await page.goto(await page.evaluate("location.href"));
+    await page.waitFor('document.documentElement.dataset.engineReady === "true"', 45000);
+    await page.waitFor('sciLcdViewport.querySelector("[data-history-index]")');
+    await tap("prev");
+  }));
+
+test("an explicit History recalculation starts a new row after a pending correction", async ({
+  page, append, recall, input, committed,
+}) => {
+  await append("2+1", 1);
+  await append("7+1", 2);
+  await recall(1, "2+1");
+  await input("6+1");
+  await committed('d.calculator.correction?.index === 0 && ' + history + '.includes("8")');
+  await page.evaluate('(() => {' +
+    'const prior = [...historyList.querySelectorAll(".history-item")].find(el => ' +
+    'el.querySelector(".history-result").textContent.trim() === "8");' +
+    'prior.querySelectorAll(".hcard-replay-btn")[1].click();' +
+  '})()');
+  const state = await committed('d.calculator.expression === "7+1" && d.calculator.evaluated && !d.calculator.correction');
+  checkScalar(state, [["2+1", "0", "3"], ["7+1", "3", "8"], ["7+1", "8", "8"]], {});
+});
+
 export async function verifyScientificAssignment(browser) {
   const failures = [];
   for (const { name, run } of cases) {
