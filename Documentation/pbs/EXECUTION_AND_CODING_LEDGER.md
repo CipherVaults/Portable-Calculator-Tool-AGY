@@ -532,3 +532,17 @@ All 509 source files matched tree `3200cc364e847986e3af5974d31ae0029878e93c`. `n
 14 December 2026 · M4 · `3f34879` (tree `aff1b1bfe1745d28a54ff47f84e7c45c28327651`). In Calculate enter 2→A, then A×3. Recall the first row and change it to 5→A. Choosing Calculate again, clearing a coefficient in Equation or reloading History must preserve the pending edit. EXE updates both answers to 5 and 15 and keeps two rows. A separate History recalculation still starts a new row.
 
 All three navigation cases failed on `0b50490`. The isolated assignment suite then passed all 16 cases. All 509 files matched the tested tree. `node scripts/build-web.mjs`, `node scripts/check-web.mjs` and `node scripts/check-unicode.mjs` passed. The single HTML SHA-256 is `cccd4b5c7628ea658eddaa46b8037d966de8b8b6463c5b7190fe0d3182c0b374`. Hardware acceptance and independent review remain open.
+
+## E-28 · Scientific startup
+
+14 December 2026 · M4 · 6e1d1a1 (tree `b89af2b8845ad547af1ffda477cd18655e1f020d`). Opening Date leaves Scientific untouched. Viewing Scientific draws the sample without starting a saved worksheet. Calculating FResult[2,2] and immediately switching away preserves the value 0.375. A save requested during the first redraw of a restored graph preserves the existing table.
+
+The isolated export matched all 510 files. `node scripts/build-web.mjs`, `node scripts/check-web.mjs`, `node scripts/browser-boot.mjs` and `node scripts/security-v3-qa.mjs` passed locally. Independent review remains open.
+
+## E-29 · Angles and Arabic expression order
+
+14 December 2026 · M4 · c1cb9cc (tree `857599813922cc443dbbfb368f1dfb43b2ccbdfe`). Enter 1, SHIFT, +, 1, 5, SHIFT, + and EXE. One degree and 15 minutes gives 5/4. Changing the first row from 1°15°→A to 1°30°→A changes A×4 from 5 to 6. The input, typeset preview and recalled expressions keep mathematical order while Arabic labels read right to left.
+
+All 511 files matched the test tree. `node scripts/build-web.mjs`, `node scripts/check-web.mjs`, `node scripts/check-i18n.mjs`, `node scripts/build-manual.mjs --check` and `node scripts/manual-qa.mjs` passed. Chromium checked 216 localized chapters, 1,836 table rows, 96 worked links and nine reading layouts. `node scripts/browser-boot.mjs` passed, including 15 continuation cases, 16 assignment cases, 22 graph cases, startup and Arabic glyph and caret positions. `node scripts/security-v3-qa.mjs` passed with 650 static, 117 Node, 2,885 WASM and 51 browser checks. Cached web and single-file tests gave 5/4 and 1/4 offline.
+
+`cargo build --release -p portable-calculator-tool --locked` and `node scripts/desktop-workflows-qa.mjs` passed on Windows. Additional main and Mini angle checks gave both fractions. One shutdown observation found two WebView processes after the observation interval. An isolated repeat on the same executable found zero. Retain the first observation for reliability review. Independent review, translation and physical-device acceptance are pending.
