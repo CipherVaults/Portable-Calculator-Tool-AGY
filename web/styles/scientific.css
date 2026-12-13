@@ -545,6 +545,12 @@
   font-size: calc(12 * var(--sci-u));
   font-weight: 750;
 }
+/* Keep OFF at full size in the Mini's 12.25-unit gap. A 9.9-unit
+   badge leaves room for the right parenthesis to travel above it. */
+body.is-mini-mode .instrument-key[data-key-id="ac"] .instrument-secondary {
+  line-height: .75;
+  padding-block-start: .075em;
+}
 .instrument-key:is(.is-pointer-down, .is-key-pressed) .instrument-cap {
   translate: 0 min(2px, calc(.036 * var(--diameter, 31.5) * var(--sci-u)));
   --depth: calc(.35 * var(--sci-u));

@@ -56,6 +56,18 @@ export function assertKeyTravel(rest, pressed, moving, mode) {
   sameBox(rest.glyph, pressed.glyph, "glyph", travel);
 }
 
+export function assertMiniOffClearance(keys, unit, mode = "rest") {
+  const above = keys.find(key => key.id === "close").cap;
+  const ac = keys.find(key => key.id === "ac");
+  const badge = ac.offBadge;
+  assert(badge?.text === "OFF" && badge.width > 0 && badge.height > 0, "Missing Mini OFF badge");
+  assert(Math.abs(badge.fontSize - 12 * unit) <= EPS, "Mini OFF font size " + badge.fontSize);
+  const upper = badge.y - (above.y + above.height);
+  const lower = ac.cap.y - (badge.y + badge.height);
+  assert(upper > 0, "Mini OFF upper clearance " + upper + "px " + mode);
+  assert(lower > 0, "Mini OFF lower clearance " + lower + "px " + mode);
+}
+
 // Runs in the document under both CDP and Playwright. Exercise the two
 // physical feedback classes without issuing calculator commands or saving
 // settings. Finish only key transitions, even in a background WebView.
@@ -65,6 +77,7 @@ function measureDeck() {
   const deck = body.querySelector(".instrument-deck");
   const rocker = body.querySelector(".instrument-rocker");
   const buttons = [...deck.querySelectorAll("button[data-key-id]")];
+  const isMini = document.body.classList.contains("is-mini-mode");
   const rect = node => node.getBoundingClientRect().toJSON();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const upright = node => {
@@ -77,8 +90,10 @@ function measureDeck() {
     const cap = button.querySelector(".instrument-cap");
     const glyph = cap.querySelector("svg");
     const legends = [...button.querySelectorAll(".instrument-legend, .instrument-legend > span, .instrument-legend svg")];
+    const off = isMini && button.dataset.keyId === "ac" && button.querySelector(".instrument-secondary");
     const paint = getComputedStyle(cap);
     return {id:button.dataset.keyId, hit:rect(button), cap:rect(cap), glyph:rect(glyph), legends:legends.map(rect),
+      offBadge:off ? {...rect(off), text:off.textContent, fontSize:parseFloat(getComputedStyle(off).fontSize)} : null,
       upright:[button, cap, glyph, ...legends].every(upright), radius:paint.borderRadius,
       transparent:paint.backgroundImage === "none" && paint.backgroundColor === "rgba(0, 0, 0, 0)" && paint.boxShadow === "none"};
   });
@@ -108,13 +123,15 @@ function measureDeck() {
     else root.dataset.tactileKeys = original;
   }
   return {face:rect(body), lcd:rect(body.querySelector("#sciLcd")), rocker:rect(rocker),
-    keys, presses, reduced, scrollWidth:root.scrollWidth, viewport:innerWidth, direction:getComputedStyle(body).direction};
+    keys, presses, reduced, isMini, scrollWidth:root.scrollWidth, viewport:innerWidth, direction:getComputedStyle(body).direction};
 }
 
-function checkPresses({keys, presses, reduced, rocker}) {
+function checkPresses({keys, presses, reduced, rocker, isMini, face}) {
+  if (isMini) assertMiniOffClearance(keys, face.width / 368);
   for (const press of presses) {
     const mode = press.name + " tactile=" + press.tactile + " reduced=" + reduced;
     assert.deepEqual(press.rocker, rocker, mode + " moved Page rocker");
+    if (isMini) assertMiniOffClearance(press.keys, face.width / 368, mode);
     const moving = !reduced && press.tactile === "on";
     keys.forEach((key, i) => assertKeyTravel(key, press.keys[i], moving, mode));
   }
@@ -130,6 +147,7 @@ export async function verifyInstrumentRegistration(page, {touch = false, fittedM
     assert(Math.abs(actual - expected) <= 2, message + ": " + actual + " vs " + expected);
   assert(Math.abs(face.height - face.width * 187.5 / 88) < .15, "Front enclosure must follow the published dimensions");
   if (fittedMini) {
+    assert(initial.isMini, "Expected Scientific Mini mode");
     const bottom = await page.evaluate("innerHeight");
     assert(Math.abs(face.bottom - bottom) <= 1, "Scientific Mini leaves space below the enclosure");
     assert(Math.abs(face.top - 36) <= 1, "Scientific Mini leaves space under its title bar");
