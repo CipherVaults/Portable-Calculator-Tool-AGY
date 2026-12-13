@@ -506,3 +506,29 @@ All 503 tracked files matched the isolated sources. `node --test scripts/instrum
 Edits replay the original inputs and stage writes until every later calculation succeeds. Manual changes, including repeat writes of an identical value, take precedence at their original positions. Optional v1 session data records a bounded letter set per retained row and an unfinished correction's index and source. A missing write record cannot authorize propagating a new store through an old row. Existing ordinary calculations and new rows remain available. A matching saved correction reopens with its row number visible. Review compatibility before promotion.
 
 All 504 tracked paths matched the isolated export. `node scripts/build-web.mjs`, `node scripts/check-web.mjs`, `node scripts/check-i18n.mjs`, `node scripts/build-manual.mjs --check` and `node scripts/check-unicode.mjs` passed. `node scripts/browser-boot.mjs` passed including 12 assignment and 15 continuation cases. A local Chromium probe calculated through T offline in all 36 locale and theme combinations at 390 × 844 CSS pixels. `cargo build --release -p portable-calculator-tool --locked` succeeded. A separate Windows QA profile verified entry, variable use, recalculation, both answer settings and selection in the main window and Mini. The QA processes exited. The single HTML SHA-256 is `2888909f89a6e9b2568cade470ee36272f83ea0f455ce21968df0a896867120a`. The previous [hosted run](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49159295759) passed both platforms at `1ced76f`. Independent review and hardware acceptance remain outstanding.
+
+## E-24 · Trace, Root and table coordinates
+
+14 December 2026 · M4 · `4c19395`, `ce6c419`, `023578d`. Trace accepts a coordinate, OK marks the selected point and Back cancels a draft. Up and Down change curves. The limit of 32 temporary marks is an app choice. Root previews the proposed curve, solves on confirmation and remembers a keyboard selection. Leaving a table while a new range is being evaluated must not restore the previous result.
+
+The engine uses the same coordinates, domains and slopes in projections, Trace and tables. `cargo test -p graph-core -p pcalc-api --locked` passed 163 tests. `node scripts/build-wasm.mjs --check-twice` produced the same 2,022,876 bytes twice. `node scripts/check-wasm.mjs` passed, including 24,792 golden cases in each of three time zones. The engine SHA-256 is `d59faaa758cfa60b662dc23417ce7d2a1d61726e6192c584138ca13475368473`. An integrable singular endpoint can still reach the evaluation budget. Review these cases separately.
+
+At `023578d`, `node scripts/browser-boot.mjs` passed with 22 Trace and solver cases. The Windows release-profile build passed isolated desktop and Mini checks. [Hosted Windows passed and Ubuntu failed](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49170643326). Independent review remains open.
+
+## E-25 · Graph variable entry
+
+14 December 2026 · M4 · `a703be0`. The function key inserts x, y, θ or t according to the draft. Lowercase t keeps the parameter separate from the T coefficient. A collapsed panel cannot receive an invisible entry. Both plots hide the previous coordinate while choosing a curve.
+
+`node scripts/browser-boot.mjs` passed including the Graph, Projected and Dynamic workflows. Targeted browser checks went from 7/25 to 25/25. Simulated touch passed at 390 × 844 CSS pixels across 12 languages and three finishes. Hardware and assistive technology checks remain open.
+
+## E-26 · Numerical probability trials
+
+14 December 2026 · M4 · `0b50490`. The binary experiment displays 0 or 1. With multiple draws, the result and accessible chart name show the possible totals, including 0 through 3 for three draws. Σ x is the cumulative sum of single draws. Saved fields, request identifiers and sampling are unchanged.
+
+All 509 source files matched tree `3200cc364e847986e3af5974d31ae0029878e93c`. `node scripts/build-web.mjs`, `node scripts/check-web.mjs`, `node scripts/check-i18n.mjs`, `node scripts/build-manual.mjs --check` and `node scripts/check-unicode.mjs` passed. Fourteen browser cases covered 12 served languages and English and Arabic offline. With weights 0 and 1, eight results all equaled 1. Continuing produced 16. With three draws the eight totals all equaled 3. The standalone file preserved the draw count across a language change.
+
+## E-27 · Worksheet navigation
+
+14 December 2026 · M4 · `3f34879` (tree `aff1b1bfe1745d28a54ff47f84e7c45c28327651`). In Calculate enter 2→A, then A×3. Recall the first row and change it to 5→A. Choosing Calculate again, clearing a coefficient in Equation or reloading History must preserve the pending edit. EXE updates both answers to 5 and 15 and keeps two rows. A separate History recalculation still starts a new row.
+
+All three navigation cases failed on `0b50490`. The isolated assignment suite then passed all 16 cases. All 509 files matched the tested tree. `node scripts/build-web.mjs`, `node scripts/check-web.mjs` and `node scripts/check-unicode.mjs` passed. The single HTML SHA-256 is `cccd4b5c7628ea658eddaa46b8037d966de8b8b6463c5b7190fe0d3182c0b374`. Hardware acceptance and independent review remain open.

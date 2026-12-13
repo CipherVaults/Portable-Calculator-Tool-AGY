@@ -1,12 +1,12 @@
 # Current State — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-14
 **PBS Version:** AI PBS v1.1
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
 
-## v3.0.0 fidelity work · 13 December 2026
+## v3.0.0 fidelity work · 14 December 2026
 
-Engineering has resumed on `dev`. The [baseline audit](EXECUTION_AND_CODING_LEDGER.md#e-16--scientific-fidelity-baseline) identified differences in answer continuation, function entry and copying a selection. The LCD now shows the actual angle unit first. The [new artwork](../../assets/README.md) and [shallow key profile](EXECUTION_AND_CODING_LEDGER.md#e-17--artwork-and-key-profile) are in development. Scientific offers [both continuation choices](EXECUTION_AND_CODING_LEDGER.md#e-19--scientific-entry-and-correction). [Compact navigation and Percentage Change](EXECUTION_AND_CODING_LEDGER.md#e-20--phone-navigation-and-percentage-change) are under integrated review. The Mini has [new OFF spacing](EXECUTION_AND_CODING_LEDGER.md#e-22--mini-off-clearance). Calculate now supports [variable assignment and replay](EXECUTION_AND_CODING_LEDGER.md#e-23--scientific-assignment-and-replay). The older candidate is historical evidence. See [Continuation State](CONTINUATION_STATE.md) for the release blockers.
+Engineering has resumed on `dev`. The [baseline audit](EXECUTION_AND_CODING_LEDGER.md#e-16--scientific-fidelity-baseline) identified differences in answer continuation, function entry and copying a selection. The LCD now shows the actual angle unit first. The [new artwork](../../assets/README.md) and [shallow key profile](EXECUTION_AND_CODING_LEDGER.md#e-17--artwork-and-key-profile) are in development. Scientific offers [both continuation choices](EXECUTION_AND_CODING_LEDGER.md#e-19--scientific-entry-and-correction). [Compact navigation and Percentage Change](EXECUTION_AND_CODING_LEDGER.md#e-20--phone-navigation-and-percentage-change) are under integrated review. The Mini has [new OFF spacing](EXECUTION_AND_CODING_LEDGER.md#e-22--mini-off-clearance). Calculate now supports [variable assignment and replay](EXECUTION_AND_CODING_LEDGER.md#e-23--scientific-assignment-and-replay). [Trace and Root](EXECUTION_AND_CODING_LEDGER.md#e-24--trace-root-and-table-coordinates) share graph coordinates with the table. The [variable key](EXECUTION_AND_CODING_LEDGER.md#e-25--graph-variable-entry) follows each draft. [Probability Simulation](EXECUTION_AND_CODING_LEDGER.md#e-26--numerical-probability-trials) shows binary outcomes and their totals. [Worksheet corrections](EXECUTION_AND_CODING_LEDGER.md#e-27--worksheet-navigation) survive navigation. The older candidate is historical evidence. See [Continuation State](CONTINUATION_STATE.md) for the release blockers.
 
 ## Previous v3.0.0 release candidate · 12 December 2026
 
