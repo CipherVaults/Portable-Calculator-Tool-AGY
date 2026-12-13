@@ -15,6 +15,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { verifyEnlargedInstrument } from "./instrument-geometry-qa.mjs";
 import { verifyScientificUi } from "./scientific-ui-qa.mjs";
+import { verifyScientificStartup } from "./scientific-startup-qa.mjs";
 import { verifyGraphVariables } from "./graph-variable-qa.mjs";
 import { verifyGraphTrace } from "./graph-trace-qa.mjs";
 import { verifyScientificAssignment } from "./scientific-assignment-qa.mjs";
@@ -556,6 +557,7 @@ async function runBootTests() {
     await verifyScientificAssignment(browser);
     await verifyGraphTrace(browser);
     await verifyGraphVariables(browser);
+    await verifyScientificStartup(browser);
     await verifyInstrumentSession(browser);
     await verifyPhoneWorkspaces(browser);
 

@@ -2204,6 +2204,7 @@ export function createInstrumentGraph({
   }
   return {
     captureSession, restoreSession,
+    isDrawingTable: () => app === "graph" && !!getDoc().loading && getDoc().loading === pending,
     storeRegression(slot, expression, sine) {
       if (!Number.isInteger(slot) || slot < 1 || slot > INSTRUMENT_MAX_FUNCTIONS || !expression) return false;
       const d = docs.get("graph") ?? igDocument("graph", sharedFunctions);
@@ -2227,7 +2228,7 @@ export function createInstrumentGraph({
       syncSharedFunctions(d.functions, "graph");
       return true;
     },
-    mount(host, id, next) {
+    mount(host, id, next, refreshPlot = true) {
       if (id !== app) leavePlot();
       else if (next !== "graph") {
         closeTraceEditor(false);
@@ -2250,7 +2251,7 @@ export function createInstrumentGraph({
         }
       const d = getDoc();
       render();
-      if (!d.result && !d.error && (!d.loading || d.loading !== pending)) refresh();
+      if (refreshPlot && !d.result && !d.error && (!d.loading || d.loading !== pending)) refresh();
     },
     mountCompanion(host) {
       companion = host;

@@ -1063,7 +1063,7 @@ export function initScientificTool({
       tab === "result" && results.has(kind) ? results.get(kind).node : formHosts.get(kind),
     );
   }
-  function render() {
+  function render(refreshPlot = true) {
     if (!graphApp()) graph.unmount();
     if (app === "calculate") {
       if (tab === "history") historyView(content);
@@ -1071,7 +1071,7 @@ export function initScientificTool({
         content.replaceChildren(sheet);
         paintValue();
       }
-    } else if (graphApp()) graph.mount(content, app, tab);
+    } else if (graphApp()) graph.mount(content, app, tab, refreshPlot && isToolActive());
     else if (inStatLab()) dataLab().render(content, tab);
     else if (["sheet", "recursion", "inequality", "base"].includes(app) || extraApps.has(app)) {
       const id = app;
@@ -2377,8 +2377,31 @@ export function initScientificTool({
   if (session.initial) {
     applySessionDocument(session.initial);
   }
-  render();
-  session.attach(captureSession, card);
+  // Establish the session baseline before the first visible plot computes
+  // its table. Other tools should not start an invisible graph calculation.
+  render(false);
+  function withoutTable(snapshot) {
+    const draft = { ...snapshot, variableData: { ...snapshot.variableData } };
+    delete draft.variableData.FResult;
+    return draft;
+  }
+  let firstPlot = app === "graph" ? {
+    source: JSON.stringify(withoutTable(captureSession())),
+    variables: { ...variableData },
+  } : null;
+  function captureForStorage() {
+    const snapshot = captureSession();
+    if (firstPlot === null) return snapshot;
+    // A sample is usable in Calculate and explicit exports. Drawing it alone
+    // is not an edit. On restore, a pagehide during the first draw must not
+    // replace a saved table with the transient empty one.
+    const draft = withoutTable(snapshot);
+    if (JSON.stringify(draft) !== firstPlot.source) firstPlot = null;
+    else if (!session.initial) return draft;
+    else if (graph.isDrawingTable()) return { ...draft, variableData: firstPlot.variables };
+    return snapshot;
+  }
+  session.attach(captureForStorage, card);
   session.onStateChange((info) => {
     card.dataset.sessionState = info.state;
     onPersistStateChange?.(info);
