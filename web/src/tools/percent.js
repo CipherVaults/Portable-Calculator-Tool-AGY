@@ -19,7 +19,7 @@ import {
   toggleInputSign,
 } from "../dom.js";
 import { getCurrentLocale, localizeDigits, t } from "../i18n.js";
-import { parseLocalizedFiniteNumber } from "../locale-number.js";
+import { formatLocaleScalarInput, parseLocalizedFiniteNumber } from "../locale-number.js";
 
 const percentFieldErrors = new WeakMap();
 const percentFieldCanon = new WeakMap();
@@ -165,9 +165,10 @@ export function initPercentTool({
   const changeRatioOrigLabel = byId("changeRatioOrigLabel");
   const changeDeltaChip = byId("changeDeltaChip");
 
-  function updateChangeRatioBar(origVal, newVal, pct) {
+  let changeRevision = 0;
+  function updateChangeRatioBar(origVal, newVal, pct, delta = null) {
     if (!changeRatioBar) return;
-    if (!Number.isFinite(origVal) || !Number.isFinite(newVal) || origVal === 0) {
+    if (!Number.isFinite(pct) || delta === null) {
       changeRatioBar.dataset.ratioStep = "0";
       changeRatioBar.dataset.ratioDir = "neutral";
       if (changeRatioLabel) changeRatioLabel.textContent = "—";
@@ -179,22 +180,30 @@ export function initPercentTool({
       }
       return;
     }
-    const diff = Number((newVal - origVal).toFixed(6));
     const step = Math.max(1, Math.min(10, Math.round(Math.abs(pct) / 10)));
     changeRatioBar.dataset.ratioStep = pct === 0 ? "0" : String(step);
     changeRatioBar.dataset.ratioDir = pct > 0 ? "pos" : pct < 0 ? "neg" : "neutral";
-    if (changeRatioOrigLabel) changeRatioOrigLabel.textContent = localizeDigits(String(origVal));
-    if (changeRatioLabel) changeRatioLabel.textContent = localizeDigits(String(newVal));
+    if (changeRatioOrigLabel) changeRatioOrigLabel.textContent = formatLocaleScalarInput(origVal);
+    if (changeRatioLabel) changeRatioLabel.textContent = formatLocaleScalarInput(newVal);
     if (changeDeltaChip) {
-      const sign = diff > 0 ? "+" : diff < 0 ? "−" : "";
-      changeDeltaChip.textContent = (diff > 0 ? "▲ " : diff < 0 ? "▼ " : "• ") + sign + localizeDigits(String(Math.abs(diff)));
+      const negative = delta.startsWith("-");
+      const positive = !negative && delta !== "0";
+      const prefix = negative ? "▼ −" : positive ? "▲ +" : "• ";
+      changeDeltaChip.textContent = prefix + formatLocaleScalarInput(negative ? delta.slice(1) : delta);
       changeDeltaChip.classList.remove("hidden");
-      changeDeltaChip.classList.toggle("is-pos", diff > 0);
-      changeDeltaChip.classList.toggle("is-neg", diff < 0);
+      changeDeltaChip.classList.toggle("is-pos", positive);
+      changeDeltaChip.classList.toggle("is-neg", negative);
     }
   }
 
+  function beginChange() {
+    copyTexts.change = stepTexts.change = "";
+    if (copyStepsChangeBtn) copyStepsChangeBtn.disabled = true;
+    return ++changeRevision;
+  }
+
   async function runChange(record = false, save = true) {
+    const revision = beginChange();
     const a = parseNum(changeOrig.value, changeOrig);
     const b = parseNum(changeNew.value, changeNew);
     const exprLine =
@@ -207,48 +216,54 @@ export function initPercentTool({
       ") × 100";
     if (!validateNumericFields([[changeOrig, a], [changeNew, b]])) {
       renderErrorResult(changeResult, invalidNumericMessage([changeOrig, changeNew]));
-      updateChangeRatioBar(NaN, NaN, 0);
+      updateChangeRatioBar();
       renderSingleLiveResult(changeLiveResult, "—");
-      copyTexts.change = "";
-      stepTexts.change = "";
-      if (copyStepsChangeBtn) copyStepsChangeBtn.disabled = true;
       return;
     }
     if (a === null || b === null) {
       renderInlineResult(changeResult, null);
-      updateChangeRatioBar(NaN, NaN, 0);
+      updateChangeRatioBar();
       renderTraceList(
         changeTrace,
         [a === null && b === null ? t("percent.change.hint") : exprLine],
         a === null && b === null
       );
       renderSingleLiveResult(changeLiveResult, "—");
-      copyTexts.change = "";
-      stepTexts.change = "";
-      if (copyStepsChangeBtn) copyStepsChangeBtn.disabled = true;
       return;
     }
     const aCanon = canonOf(changeOrig, a);
     const bCanon = canonOf(changeNew, b);
-    const resp = await engineCall("percent.change", { originalValue: aCanon, newValue: bCanon });
+    // Subtract in an isolated decimal reducer. Never round through a JS
+    // number or share state with the user's Standard calculator.
+    const [resp, difference] = await Promise.all([
+      engineCall("percent.change", { originalValue: aCanon, newValue: bCanon }),
+      engineCall("calc.standard.press", {
+        state: { accumulator: bCanon, pendingOp: "sub", entry: aCanon }, key: "equals",
+      }),
+    ]);
+    if (revision !== changeRevision) return;
     if (resp.ok !== "true") {
       const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "newValue" ? changeNew : changeOrig;
       setFieldError(targetInp, msg);
       renderErrorResult(changeResult, msg);
-      updateChangeRatioBar(NaN, NaN, 0);
+      updateChangeRatioBar();
       renderTraceList(changeTrace, [exprLine]);
       renderSingleLiveResult(changeLiveResult, "—");
-      copyTexts.change = "";
-      stepTexts.change = "";
-      if (copyStepsChangeBtn) copyStepsChangeBtn.disabled = true;
       return;
     }
     const r = resp.result;
     const key = r.value > 0 ? "percent.change.increase" : r.value < 0 ? "percent.change.decrease" : "percent.change.unchanged";
-    const localized = text => t(key, { value: localizeDigits(text.split("%", 1)[0]) });
+    const localized = text => {
+      const magnitude = text.split("%", 1)[0];
+      // The two-place label can round a genuine change down to zero.
+      const value = magnitude === "0.00" && r.value !== 0 ? "<" + formatLocaleScalarInput("0.01")
+        : formatLocaleScalarInput(magnitude);
+      return t(key, { value });
+    };
     renderInlineResult(changeResult, localized(r.label));
-    updateChangeRatioBar(a, b, r.value);
+    const delta = difference.ok === "true" && !difference.result.error ? difference.result.display : null;
+    updateChangeRatioBar(aCanon, bCanon, r.value, delta);
     renderTraceList(changeTrace, [exprLine]);
     renderSingleLiveResult(changeLiveResult, localized(r.liveResult));
     copyTexts.change = localized(r.label);
@@ -286,8 +301,9 @@ export function initPercentTool({
   byId("copyChangeBtn").addEventListener("click", async () => {
     if (!copyTexts.change) await runChange(false);
     if (copyTexts.change) {
+      const revision = changeRevision;
       await copyToClipboard(copyTexts.change, byId("copyChangeBtn"), t("action.copy"), t("action.copied"));
-      await runChange(true);
+      if (revision === changeRevision) await runChange(true);
     }
   });
   copyStepsChangeBtn?.addEventListener("click", () =>
@@ -1096,13 +1112,25 @@ export function initPercentTool({
 
   // Quick % delta chips on Percentage Change & Discount presets
   document.querySelectorAll("#card-change [data-pct-delta]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const delta = Number(btn.dataset.pctDelta);
-      const base = parseNum(changeOrig.value);
-      const orig = Number.isFinite(base) && base !== 0 ? base : 100;
-      if (!Number.isFinite(base) || base === 0) changeOrig.value = String(orig);
-      const nextVal = Number((orig * (1 + delta / 100)).toFixed(4));
-      changeNew.value = String(nextVal);
+    btn.addEventListener("click", async () => {
+      if (!changeOrig.value.trim()) changeOrig.value = "100";
+      const base = parseNum(changeOrig.value, changeOrig);
+      if (!Number.isFinite(base)) return runChange(false);
+      const revision = beginChange();
+      const response = await engineCall("percent.what", {
+        percent: String(100 + Number(btn.dataset.pctDelta)),
+        number: canonOf(changeOrig, base),
+      });
+      if (revision !== changeRevision) return;
+      if (response.ok !== "true") {
+        const message = percentErrorMessage(response.error);
+        setFieldError(changeOrig, message);
+        renderErrorResult(changeResult, message);
+        updateChangeRatioBar();
+        renderSingleLiveResult(changeLiveResult, "—");
+        return;
+      }
+      changeNew.value = formatLocaleScalarInput(response.result.valueExact);
       runChange(true);
     });
   });

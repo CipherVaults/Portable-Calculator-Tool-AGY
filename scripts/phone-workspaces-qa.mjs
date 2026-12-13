@@ -102,6 +102,28 @@ export async function verifyPhoneWorkspaces(browser) {
 
     await resize(320);
     await fit();
+    const change = (a, b, follow = "") => read(`(() => {
+      changeOrig.value = ${JSON.stringify(a)};
+      changeNew.value = ${JSON.stringify(b)};
+      changeNew.dispatchEvent(new Event("input", {bubbles:true}));
+      ${follow}
+    })()`);
+    await change("9007199254740992", "9007199254740993");
+    await page.waitFor('changeResult.textContent.includes("<0.01% increase")');
+    assert.deepEqual(await read("[changeRatioOrigLabel.textContent, changeRatioLabel.textContent, changeDeltaChip.textContent]"),
+      ["9007199254740992", "9007199254740993", "▲ +1"]);
+    await change("0.000001", "0", `document.querySelector('[data-pct-delta="10"]').click()`);
+    await page.waitFor('changeNew.value === "0.0000011" && changeResult.textContent.includes("10.00% increase")');
+    assert.equal(await read("changeDeltaChip.textContent"), "▲ +1e-7");
+
+    // Submit and clear in the same turn. Use a later result from the shared
+    // engine as a fence before inspecting the cleared comparison.
+    await change("150", "160", "resetChangeBtn.click(); whatX.value='20'; whatY.value='135'; calcWhatBtn.click()");
+    await page.waitFor('whatResult.textContent.includes("27")');
+    assert.deepEqual(await read('[changeOrig.value,changeNew.value,changeResult.querySelector(".result-value").textContent,changeDeltaChip.textContent]'),
+      ["", "", "—", ""], "Clear suppresses late calculations");
+    await change("150", "180");
+    await page.waitFor('changeResult.textContent.includes("20.00% increase")');
     await read('settingsBtn.click(); settingsLangSelect.value = "ar"; settingsLangSelect.dispatchEvent(new Event("change", {bubbles:true}))');
     await page.waitFor('document.documentElement.lang === "ar" && document.documentElement.dir === "rtl"');
     await read('closeSettingsXBtn.click(); document.querySelector("[data-sign-target=changeNew]").click()');
@@ -110,7 +132,7 @@ export async function verifyPhoneWorkspaces(browser) {
       ["ltr", "ltr", "ltr"], "Signs precede their digits inside the RTL layout");
     await fit();
     assert.deepEqual(page.getErrors(), []);
-    console.log("Phone workspaces OK. Verified fit, swap, resize focus, keyboard navigation, Workspaces reveal, Casual preset and RTL signs.");
+    console.log("Phone workspaces OK. Verified fit, exact change, presets, Clear, swap, resize focus, keyboard navigation, Workspaces reveal, Casual preset and RTL signs.");
   } finally {
     await page?.close();
     await server.close();
