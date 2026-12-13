@@ -2258,6 +2258,12 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+@media (max-width: 640px) {
+  :root[data-scale="150"] .inst-mode-strip-dct {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  }
+}
+
 :root[data-scale="150"] .dct-hero-row,
 :root[data-scale="150"] .dct-split-body,
 :root[data-scale="150"] .dct-dual-stage,

@@ -267,7 +267,20 @@ export function mountInstrumentHardware(card, onKey) {
     document.body.classList.toggle("instrument-navigation-open", expanded);
     nav.setAttribute("aria-expanded", String(expanded));
   };
-  nav.addEventListener("click", () => setExpanded(nav.getAttribute("aria-expanded") !== "true"));
+  nav.addEventListener("click", () => {
+    const opening = nav.getAttribute("aria-expanded") !== "true";
+    setExpanded(opening);
+    // The picker also opens navigation before stepping onto Scientific.
+    // Preserve its focus and scroll position during that transition.
+    if (!opening || !nav.getClientRects().length) return;
+    const target = [
+      document.getElementById("phoneWorkspace"),
+      document.querySelector('#mainToolTabs [aria-selected="true"]'),
+      ...document.querySelectorAll("#mainToolTabs [data-tool-tab]"),
+    ].find(control => control?.getClientRects().length);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+  });
   document.getElementById("mainToolTabs").addEventListener("click", () => setExpanded(false));
   const tool = card.closest(".tool-view");
   const zoom = document.getElementById("sciPhoneZoom");

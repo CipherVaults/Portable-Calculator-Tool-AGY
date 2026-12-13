@@ -72,6 +72,20 @@ export async function verifyPhoneWorkspaces(browser) {
       assert.deepEqual(await read("[document.documentElement.dataset.activeTool, phoneWorkspace.value, document.activeElement.id]"),
         [tool, tool, "phoneWorkspace"]);
     }
+    // Open Workspaces from the bottom row of the keypad, where the
+    // previously hidden header can be an entire viewport above the user.
+    await resize(320);
+    await key("2", "Digit2", 50, 1);
+    await read("window.scrollTo(0,document.documentElement.scrollHeight)");
+    await settle();
+    await read("sciPhoneWorkspaces.click()");
+    await settle();
+    assert.deepEqual(await read(`(() => {
+      const r = phoneWorkspace.getBoundingClientRect();
+      return [document.activeElement.id, sciPhoneWorkspaces.getAttribute("aria-controls"),
+        r.top >= 0 && r.bottom <= innerHeight && document.elementFromPoint(r.x + r.width/2, r.y + r.height/2) === phoneWorkspace];
+    })()`), ["phoneWorkspace", "appHeader", true], "Workspaces reveals a usable selector");
+    await resize(390);
     await key("6", "Digit6", 54, 1);
     await read('settingsBtn.click(); document.querySelector("[data-focus-choice=casual]").click()');
     await page.waitFor("phoneWorkspace.options.length === 3");
@@ -96,7 +110,7 @@ export async function verifyPhoneWorkspaces(browser) {
       ["ltr", "ltr", "ltr"], "Signs precede their digits inside the RTL layout");
     await fit();
     assert.deepEqual(page.getErrors(), []);
-    console.log("Phone workspaces OK. Verified fit, swap, resize focus, keyboard navigation, Casual preset and RTL signs.");
+    console.log("Phone workspaces OK. Verified fit, swap, resize focus, keyboard navigation, Workspaces reveal, Casual preset and RTL signs.");
   } finally {
     await page?.close();
     await server.close();
