@@ -15,19 +15,115 @@ const ROWS = [
   [731, ["0", "decimal", "exp10", "format", "exe"]],
 ];
 
+// Chromium lays out in fractional CSS pixels. Allow rounding of the nested
+// grid boxes, while keeping a deliberate subpixel offset detectable.
+const EPS = .05;
+
+export function assertCapRegistration(key, unit) {
+  const {id, cap, glyph, radius, transparent, upright} = key;
+  assert(upright, id + " tilted or scaled");
+  if (id === "page-up" || id === "page-down") {
+    assert(transparent, id + " must share the Page rocker");
+  } else {
+    assert.equal(radius, "50%", id + " cap corners");
+  }
+  // Check the outer SVG box. The asymmetric ink inside its viewBox is
+  // measured separately. Only exp has an optical nudge, to the right.
+  assert(glyph.width > 0 && glyph.height > 0, id + " missing glyph");
+  const dx = glyph.x - cap.x + (glyph.width - cap.width) / 2;
+  const dy = glyph.y - cap.y + (glyph.height - cap.height) / 2;
+  assert(Math.abs(dx) <= EPS || (id === "exp" && Math.abs(dx - .35 * unit) <= EPS),
+    id + " glyph x offset " + dx);
+  assert(Math.abs(dy) <= EPS, id + " glyph y offset " + dy);
+}
+
+export function assertKeyTravel(rest, pressed, moving, mode) {
+  const label = rest.id + " " + mode;
+  const sameBox = (a, b, part, dy = 0) => {
+    for (const axis of ["x", "y", "width", "height"]) {
+      const delta = b[axis] - a[axis];
+      assert(Math.abs(delta - (axis === "y" ? dy : 0)) <= EPS, label + " " + part + " " + axis + " changed by " + delta);
+    }
+  };
+  assert.equal(pressed.id, rest.id);
+  assert(pressed.upright, label + " tilted or scaled");
+  sameBox(rest.hit, pressed.hit, "hit target");
+  assert.equal(pressed.legends.length, rest.legends.length, label + " printed legends");
+  rest.legends.forEach((box, i) => sameBox(box, pressed.legends[i], "legend " + i));
+  const travel = moving ? pressed.cap.y - rest.cap.y : 0;
+  if (moving) assert(travel > EPS && travel <= 2.001, label + " invalid downward travel " + travel + "px");
+  sameBox(rest.cap, pressed.cap, "cap", travel);
+  sameBox(rest.glyph, pressed.glyph, "glyph", travel);
+}
+
+// Runs in the document under both CDP and Playwright. Exercise the two
+// physical feedback classes without issuing calculator commands or saving
+// settings. Finish only key transitions, even in a background WebView.
+function measureDeck() {
+  const root = document.documentElement;
+  const body = document.querySelector("#card-scientific");
+  const deck = body.querySelector(".instrument-deck");
+  const rocker = body.querySelector(".instrument-rocker");
+  const buttons = [...deck.querySelectorAll("button[data-key-id]")];
+  const rect = node => node.getBoundingClientRect().toJSON();
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const upright = node => {
+    const style = getComputedStyle(node);
+    const m = new DOMMatrixReadOnly(style.transform === "none" ? undefined : style.transform);
+    return m.is2D && m.a === 1 && m.b === 0 && m.c === 0 && m.d === 1 &&
+      (style.rotate === "none" || style.rotate === "0deg") && (style.scale === "none" || style.scale === "1");
+  };
+  const sample = () => buttons.map(button => {
+    const cap = button.querySelector(".instrument-cap");
+    const glyph = cap.querySelector("svg");
+    const legends = [...button.querySelectorAll(".instrument-legend, .instrument-legend > span, .instrument-legend svg")];
+    const paint = getComputedStyle(cap);
+    return {id:button.dataset.keyId, hit:rect(button), cap:rect(cap), glyph:rect(glyph), legends:legends.map(rect),
+      upright:[button, cap, glyph, ...legends].every(upright), radius:paint.borderRadius,
+      transparent:paint.backgroundImage === "none" && paint.backgroundColor === "rgba(0, 0, 0, 0)" && paint.boxShadow === "none"};
+  });
+  const feedback = (name, active) => {
+    for (const button of buttons) button.classList.toggle(name, active);
+    for (const effect of deck.getAnimations({subtree:true})) {
+      if (effect instanceof CSSTransition) effect.finish();
+    }
+  };
+  const keys = sample();
+  const presses = [];
+  const original = root.dataset.tactileKeys;
+  try {
+    for (const tactile of reduced ? ["on"] : ["on", "off"]) {
+      root.dataset.tactileKeys = tactile;
+      for (const name of ["is-pointer-down", "is-key-pressed"]) {
+        try {
+          feedback(name, true);
+          presses.push({name, tactile, keys:sample(), rocker:rect(rocker)});
+        } finally {
+          feedback(name, false);
+        }
+      }
+    }
+  } finally {
+    if (original === undefined) delete root.dataset.tactileKeys;
+    else root.dataset.tactileKeys = original;
+  }
+  return {face:rect(body), lcd:rect(body.querySelector("#sciLcd")), rocker:rect(rocker),
+    keys, presses, reduced, scrollWidth:root.scrollWidth, viewport:innerWidth, direction:getComputedStyle(body).direction};
+}
+
+function checkPresses({keys, presses, reduced, rocker}) {
+  for (const press of presses) {
+    const mode = press.name + " tactile=" + press.tactile + " reduced=" + reduced;
+    assert.deepEqual(press.rocker, rocker, mode + " moved Page rocker");
+    const moving = !reduced && press.tactile === "on";
+    keys.forEach((key, i) => assertKeyTravel(key, press.keys[i], moving, mode));
+  }
+}
+
 export async function verifyInstrumentRegistration(page, {touch = false, fittedMini = false} = {}) {
-  const {face, lcd, keys, scrollWidth, viewport, direction} = await page.evaluate(`(() => {
-    const rect = node => node.getBoundingClientRect().toJSON();
-    const body = document.querySelector("#card-scientific");
-    return {face:rect(body), lcd:rect(document.querySelector("#sciLcd")),
-      keys:[...body.querySelectorAll("button[data-key-id]")].map(k => {
-        const cap = k.querySelector(".instrument-cap");
-        const paint = getComputedStyle(cap);
-        return {id:k.dataset.keyId, cap:rect(cap), hit:rect(k),
-          radius:paint.borderTopLeftRadius, backgroundImage:paint.backgroundImage};
-      }), scrollWidth:document.documentElement.scrollWidth, viewport:innerWidth,
-      direction:getComputedStyle(body).direction};
-  })()`);
+  const read = () => page.evaluate(`(${measureDeck})()`);
+  const initial = await read();
+  const {face, lcd, keys, rocker, scrollWidth, viewport, direction} = initial;
   const unit = face.width / 368;
   assert(unit > 0, "Scientific face is hidden");
   const near = (actual, expected, message) =>
@@ -42,6 +138,10 @@ export async function verifyInstrumentRegistration(page, {touch = false, fittedM
   near((lcd.y - face.y) / unit, 92, "LCD vertical inset");
   near(lcd.width / unit, 304, "LCD width");
   near(lcd.height / unit, 173, "LCD height");
+  near((rocker.x - face.x) / unit, 296.7, "Page rocker x");
+  near((rocker.y - face.y) / unit, 317.4, "Page rocker y");
+  near(rocker.width / unit, 36.6, "Page rocker width");
+  near(rocker.height / unit, 83.6, "Page rocker height");
   assert.equal(direction, "ltr", "Fixed hardware order");
   assert.equal(keys.length, 50);
   assert(scrollWidth <= viewport + 1, "Page overflows horizontally");
@@ -49,16 +149,16 @@ export async function verifyInstrumentRegistration(page, {touch = false, fittedM
   for (const [row, [cy, ids]] of ROWS.entries()) {
     const columns = row < 5 ? CONTROL_COLUMNS : NUMBER_COLUMNS;
     for (const [column, id] of ids.entries()) {
-      const {cap, hit, radius, backgroundImage} = byId.get(id);
+      const key = byId.get(id);
+      assert(key, "Missing key " + id);
+      const {cap, hit} = key;
+      assertCapRegistration(key, unit);
       near((cap.x + cap.width / 2 - face.x) / unit, columns[column], id + " x");
       near((cap.y + cap.height / 2 - face.y) / unit, id === "down" ? 425 : cy, id + " y");
       if (!id.startsWith("page-")) {
         const diameter = id === "ok" ? 34 : (row < 2 || id === "down") ? 31 : row < 5 ? 31.5 : 40;
         near(cap.width / unit, diameter, id + " diameter");
         assert(Math.abs(cap.width / cap.height - 1) < .02, id + " cap proportions");
-        const roundControl = ["up", "down", "left", "right", "ok"].includes(id);
-        assert.equal(radius, roundControl ? "50%" : "32%", id + " cap corners");
-        assert.equal(backgroundImage, "none", id + " flat cap finish");
       }
       if (touch) assert(Math.min(hit.width, hit.height) >= 44, id + " touch target below 44 CSS px");
     }
@@ -70,6 +170,18 @@ export async function verifyInstrumentRegistration(page, {touch = false, fittedM
       const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
       assert(overlapX < .05 || overlapY < .05, key.id + " overlaps " + other.id);
     }
+  }
+  checkPresses(initial);
+  const setMotion = value => page.emulateMedia
+    ? page.emulateMedia({reducedMotion:value})
+    : page.send("Emulation.setEmulatedMedia", {features:value ? [{name:"prefers-reduced-motion", value}] : []});
+  try {
+    await setMotion(initial.reduced ? "no-preference" : "reduce");
+    const opposite = await read();
+    assert.equal(opposite.reduced, !initial.reduced, "Reduced motion emulation was not applied");
+    checkPresses(opposite);
+  } finally {
+    await setMotion(null);
   }
   return {face, lcd, targetCount: keys.length, minimumHit: Math.min(...keys.map(k=>k.hit.width))};
 }

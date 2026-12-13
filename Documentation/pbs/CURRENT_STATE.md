@@ -6,7 +6,7 @@
 
 ## v3.0.0 fidelity work · 13 December 2026
 
-Engineering has resumed on `dev`. The [baseline audit](EXECUTION_AND_CODING_LEDGER.md#e-16--scientific-fidelity-baseline) found differences in how Scientific continues an answer, enters a function and copies a selection. The first change removes a simulated battery reading and checks what users actually see when they follow a desktop Mini link in a browser. Keep the desktop window checks separate. The older candidate is historical evidence. See [Continuation State](CONTINUATION_STATE.md) for the release blockers.
+Engineering has resumed on `dev`. The [baseline audit](EXECUTION_AND_CODING_LEDGER.md#e-16--scientific-fidelity-baseline) identified differences in answer continuation, function entry and copying a selection. The LCD now shows the actual angle unit first. The [new artwork](../../assets/README.md) and [shallow key profile](EXECUTION_AND_CODING_LEDGER.md#e-17--artwork-and-key-profile) are in development. The older candidate is historical evidence. See [Continuation State](CONTINUATION_STATE.md) for the release blockers.
 
 ## Previous v3.0.0 release candidate · 12 December 2026
 

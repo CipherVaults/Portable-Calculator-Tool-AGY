@@ -63,7 +63,7 @@ const instrumentArtwork = {
     ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "13", "fill": "currentColor"}, "AC"]
   ],
   "alpha": [
-    ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "10.5", "fill": "currentColor"}, "ALPHA"]
+    ["text", {"x": "12.4", "y": "16.5", "text-anchor": "middle", "textLength": "30", "lengthAdjust": "spacingAndGlyphs", "font-family": "Segoe UI", "font-weight": "600", "font-size": "10.5", "fill": "currentColor"}, "ALPHA"]
   ],
   "back": [
     ["polyline", {"points": "10.000,4.000 3.000,10.000 10.000,16.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
@@ -167,7 +167,7 @@ const instrumentArtwork = {
     ["polyline", {"points": "15.000,4.000 19.000,6.000 19.000,2.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
     ["polyline", {"points": "19.277,17.428 18.685,18.105 18.036,18.722 17.335,19.274 16.590,19.756 15.805,20.163 14.988,20.492 14.146,20.742 13.286,20.908 12.414,20.990 11.540,20.988 10.669,20.901 9.809,20.730 8.968,20.477 8.153,20.143 7.370,19.732 6.627,19.247 5.929,18.692 5.282,18.071", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
     ["polyline", {"points": "9.000,20.000 5.000,18.000 5.000,22.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
-    ["text", {"x": "1.5", "y": "13.161999999999999", "font-family": "Bahnschrift", "font-size": "5.8", "font-weight": "600", "fill": "currentColor"}, "FORMAT"]
+    ["text", {"x": "12.45", "y": "13.95", "text-anchor": "middle", "textLength": "22.2", "lengthAdjust": "spacingAndGlyphs", "font-family": "Bahnschrift", "font-size": "6.9", "font-weight": "600", "fill": "currentColor"}, "FORMAT"]
   ],
   "fraction": [
     ["path", {"d": "M8 2 L16 2 L16 7 L8 7 Z M3 11 L21 11 L21 13 L3 13 Z M8 17 L16 17 L16 22 L8 22 Z", "fill-rule": "evenodd", "fill": "currentColor"}]

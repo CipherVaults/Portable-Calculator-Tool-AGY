@@ -450,13 +450,25 @@
   aspect-ratio: 1;
   display: grid;
   place-items: center;
-  border-radius: 32%;
-  background: var(--crown, var(--face-cap));
+  border-radius: 50%;
+  /* Keep the reading surface broad. The shoulder darkens only near its rim.
+     The light is separate from the pigment and the stationary key well. */
+  --glint: 37% 19%;
+  --sheen: color-mix(in srgb, var(--face-screen) 19%, transparent);
+  --shade: color-mix(in srgb, var(--face-strip) 22%, transparent);
+  --edge-light: color-mix(in srgb, var(--face-screen) 46%, transparent);
+  --depth: calc(1.6 * var(--sci-u));
+  background:
+    radial-gradient(ellipse 69% 60% at var(--glint), var(--sheen), transparent 92%),
+    radial-gradient(circle closest-side, transparent 76%, var(--shade) 108%),
+    var(--crown, var(--face-cap));
   color: var(--ink, var(--face-ink));
-  box-shadow: inset 0 0 0 min(1px, var(--sci-u)) var(--cap-bevel),
-    0 min(2px, calc(2 * var(--sci-u))) 0 var(--cap-contact),
-    0 min(3px, calc(3 * var(--sci-u))) 2px var(--face-well);
-  transition: translate .06s ease;
+  box-shadow:
+    inset 0 calc(.85 * var(--sci-u)) calc(.65 * var(--sci-u)) var(--edge-light),
+    inset 0 calc(-1 * var(--sci-u)) calc(1.2 * var(--sci-u)) var(--shade),
+    0 var(--depth) calc(.7 * var(--sci-u)) var(--face-well),
+    0 calc(1.25 * var(--depth)) calc(1.45 * var(--depth)) var(--shade);
+  transition: translate .06s ease, box-shadow .06s ease;
   pointer-events: none;
 }
 .instrument-cap svg { inline-size: 76%; block-size: 76%; overflow: visible; }
@@ -465,10 +477,11 @@
   --ink: var(--face-light-ink);
   --diameter: 31;
 }
+.instrument-key:is([data-row="0"], [data-row="1"], [data-key-id="down"]) .instrument-cap {
+  --sheen: color-mix(in srgb, var(--face-screen) 9%, transparent);
+}
 .instrument-key:is([data-row="0"], [data-row="1"], [data-row="2"], [data-row="3"]) .instrument-cap svg { inline-size: 59%; block-size: 59%; }
 .instrument-key[data-key-id="ok"] { --diameter: 34; }
-.instrument-key:is([data-key-id="ok"], [data-key-id="up"], [data-key-id="down"],
-  [data-key-id="left"], [data-key-id="right"]) .instrument-cap { border-radius: 50%; }
 .instrument-key[data-key-id="down"] { --cy: 425; --dy: -1; }
 .instrument-key[data-key-id="shift"] { --crown: var(--face-shift); }
 .instrument-key[data-key-id="alpha"] { --crown: var(--face-alpha); }
@@ -478,6 +491,8 @@
 .instrument-key:is([data-key-id="on"], [data-key-id="ok"]) .instrument-cap svg { inline-size: 88%; block-size: 88%; }
 .instrument-key[data-key-id="delete"] .instrument-cap svg { inline-size: 57%; block-size: 57%; }
 .instrument-key:is([data-key-id="ac"], [data-key-id="exe"], [data-key-id="format"], [data-key-id="exp10"]) .instrument-cap svg { inline-size: 89%; block-size: 89%; }
+/* Optical adjustment for the italic e and its exponent box. */
+.instrument-key[data-key-id="exp"] .instrument-cap svg { translate: calc(.35 * var(--sci-u)) 0; }
 .instrument-key:is([data-key-id="up"], [data-key-id="down"], [data-key-id="left"], [data-key-id="right"])::before {
   content: "";
   position: absolute;
@@ -521,9 +536,9 @@
 .instrument-key[data-key-id="settings"] .instrument-legend {
   translate: 0 calc(2 * var(--sci-u));
 }
+.instrument-key[data-key-id="ac"] .instrument-legend { justify-content: center; }
 .instrument-key[data-key-id="ac"] .instrument-secondary {
   padding-inline: calc(2.2 * var(--sci-u));
-  margin-inline-start: calc(-10 * var(--sci-u));
   border-radius: calc(3 * var(--sci-u));
   background: var(--face-off);
   color: var(--face-ink);
@@ -531,9 +546,11 @@
   font-weight: 750;
 }
 .instrument-key:is(.is-pointer-down, .is-key-pressed) .instrument-cap {
-  translate: 0 min(1.5px, calc(1.5 * var(--sci-u)));
-  box-shadow: inset 0 0 0 min(1px, var(--sci-u)) var(--cap-bevel),
-    0 min(1px, var(--sci-u)) 0 var(--cap-contact);
+  translate: 0 min(2px, calc(.036 * var(--diameter, 31.5) * var(--sci-u)));
+  --depth: calc(.35 * var(--sci-u));
+  --glint: 43% 27%;
+  --edge-light: color-mix(in srgb, var(--face-screen) 21%, transparent);
+  --shade: color-mix(in srgb, var(--face-strip) 30%, transparent);
 }
 .instrument-key:is(.is-key-held, [aria-pressed="true"]) .instrument-cap {
   outline: 2px solid var(--face-teal-ink);

@@ -4,7 +4,7 @@
 
 ## Active v3.0.0 work · 13 December 2026
 
-The [fidelity audit](EXECUTION_AND_CODING_LEDGER.md#e-16--scientific-fidelity-baseline) reopens engineering before acceptance. Keep the existing key locations. Compare a shallow circular crown, the flat draft and the earlier rounded face at equal scale. Check light, shadow, legibility, focus and press travel independently from the fixed touch targets. Keep the page rocker distinct.
+The [fidelity audit](EXECUTION_AND_CODING_LEDGER.md#e-16--scientific-fidelity-baseline) reopens engineering before acceptance. Review the new key profile, FORMAT lettering, ALPHA spacing and OFF alignment at actual size. Test focus, holding, pointer cancellation and reduced motion with physical devices. Keep the page rocker distinct. Resolve the outstanding hosted QA failure through independent review before promotion.
 
 Resolve the Scientific input cases in E-16 with the same behavior on keyboard and touch. Test correction, precision, reuse and history in both continuation preferences. Requalify the actual desktop build and installable web app, including physical devices and accessibility, before requesting acceptance. Keep v4 separate. No promotion or release is approved.
 
