@@ -68,6 +68,11 @@ export async function verifyScientificUi(page) {
   await key("next");
   assert.equal(await page.evaluate("sciLcdSoftbar.lastElementChild.disabled"), true);
   await open("calculate");
+  assert.deepEqual(
+    await page.evaluate('[sciLcdStatus.firstElementChild.textContent, sciLcdStatus.querySelector("svg") !== null]'),
+    ["Deg", false],
+    "Lead with the actual angle unit without a simulated battery",
+  );
   await set("#sciExprInput", "1/3+sqrt(2)");
   await key("exe");
   await page.waitFor(

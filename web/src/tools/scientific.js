@@ -959,7 +959,6 @@ export function initScientificTool({
       return;
     }
     status.replaceChildren(
-      instrumentGlyph("battery"),
       el("span", { text: { deg: "Deg", rad: "Rad", grad: "Grad" }[graphApp() ? graphAngle : angleUnit] }),
       el("span", { text: policyLabel() }),
       el("span", { text: complexMode === "real" ? "Real" : complexMode === "rect" ? "a+bi" : "r∠θ" }),

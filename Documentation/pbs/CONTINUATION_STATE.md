@@ -1,8 +1,14 @@
 # Continuation State — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-13
 
-## v3.0.0 finish line · 12 December 2026
+## Active v3.0.0 work · 13 December 2026
+
+The [fidelity audit](EXECUTION_AND_CODING_LEDGER.md#e-16--scientific-fidelity-baseline) reopens engineering before acceptance. Keep the existing key locations. Compare a shallow circular crown, the flat draft and the earlier rounded face at equal scale. Check light, shadow, legibility, focus and press travel independently from the fixed touch targets. Keep the page rocker distinct.
+
+Resolve the Scientific input cases in E-16 with the same behavior on keyboard and touch. Test correction, precision, reuse and history in both continuation preferences. Requalify the actual desktop build and installable web app, including physical devices and accessibility, before requesting acceptance. Keep v4 separate. No promotion or release is approved.
+
+## Historical v3.0.0 finish line · 12 December 2026
 
 The candidate on `origin/dev` (tested code `f936738` plus the records commit that follows it) has passed the local matrix and hosted CI ([E-15](EXECUTION_AND_CODING_LEDGER.md#e-15--v300-release-candidate-closure)). The only remaining gate is the owner's: Ahmed Emara's hands-on acceptance of `target\release\portable-calculator-tool.exe` and the phone web app, then the owner's explicit approval to merge `dev` into `main` and create the `v3.0.0` tag. Do not start `v4.0` work on `dev` before that decision.
 

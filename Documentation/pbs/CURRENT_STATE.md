@@ -1,10 +1,14 @@
 # Current State — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-13
 **PBS Version:** AI PBS v1.1
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
 
-## v3.0.0 release candidate on origin/dev · 12 December 2026
+## v3.0.0 fidelity work · 13 December 2026
+
+Engineering has resumed on `dev`. The [baseline audit](EXECUTION_AND_CODING_LEDGER.md#e-16--scientific-fidelity-baseline) found differences in how Scientific continues an answer, enters a function and copies a selection. The first change removes a simulated battery reading and checks what users actually see when they follow a desktop Mini link in a browser. Keep the desktop window checks separate. The older candidate is historical evidence. See [Continuation State](CONTINUATION_STATE.md) for the release blockers.
+
+## Previous v3.0.0 release candidate · 12 December 2026
 
 The tested code is `f936738`; this record and the refreshed README and screenshots were committed after it, with no code change. `dev` contains the Wave 1 candidate, Claude Duet's PR #8 precision fixes (merged as `0327836`) and the local closure: the `SA3-07` security suite and four import fixes, Apache-2.0 (GOV-01, sole owner Ahmed Emara), AI development credits in About, the manual, README and the release notes, desktop Minis that open without a white or wrong-view frame, and a 17-app HOME whose names no longer overlap. `main` is untouched at `04914485cad478f8dae2124c5a3dcded9b38309e`; no tag or release exists.
 

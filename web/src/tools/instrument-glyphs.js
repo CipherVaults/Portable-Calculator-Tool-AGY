@@ -23,11 +23,6 @@ const instrumentArtwork = {
     ["circle", {"cx": "7", "cy": "17", "r": "1.6", "fill": "currentColor"}],
     ["circle", {"cx": "17", "cy": "17", "r": "1.6", "fill": "currentColor"}]
   ],
-  "battery": [
-    ["rect", {"x":"2","y":"5","width":"17","height":"14","rx":"1","fill":"none","stroke":"currentColor","stroke-width":"2"}],
-    ["rect", {"x":"5","y":"8","width":"11","height":"8","fill":"currentColor"}],
-    ["rect", {"x":"20","y":"9","width":"2","height":"6","fill":"currentColor"}]
-  ],
   "mixed-fraction": [
     ["rect", {"x":"0","y":"9","width":"6","height":"5","fill":"currentColor"}],
     ["rect", {"x":"14","y":"2","width":"8","height":"5","fill":"currentColor"}],

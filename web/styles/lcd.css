@@ -14,11 +14,6 @@
   text-overflow: ellipsis;
   font-weight: 500;
 }
-#sciLcdStatus svg {
-  inline-size: 1.15em;
-  block-size: 1.15em;
-  flex: none;
-}
 #sciLcdSoftbar {
   gap: 0;
   padding-inline: 0;

@@ -422,3 +422,23 @@ The matrix below ran on `f936738`, from PowerShell on Windows (Rust 1.99.1, Node
 On the same executable, the `-Graph3D` (5 scenes) and `-Statistics` (15 scenes) captures, four README scenes, the walkthrough and the 12 Mini openings all ended with zero orphan processes. The README screenshots come from these runs, except images 03, 10, 11 and 14, which are `v2.3.0` captures of views that did not change.
 
 **Not covered.** Physical phone and tablet checks, assistive-technology sessions, Linux desktop runs, installer packaging, an independent security review and the owner's visual acceptance are outside this entry.
+
+## E-16 · Scientific fidelity baseline
+
+13 December 2026 · Lead engineering · Windows · `dev` base `95de090079e6faf5f8ec09a4f7208af711d37e11`.
+
+The M1 survey covered 31 questions on the local draft with 18 pre-existing changes. Six matched in the inspected paths, 16 matched partly, five were missing, two were wrong and two could not be verified. The full observations and reference materials remain outside the repository. The 50 controls have 28 shifted functions and 29 ALPHA entries. The isolated routing probe found 23 aligned controls, 16 partial and 11 with a mismatch. A routed action alone does not establish its result.
+
+| Reproduction in Calculate | Observed before changes | Target |
+| --- | --- | --- |
+| 2 + 3 EXE × 4 EXE | 14 from the original expression | 20 from Ans by default. Keep formula editing available as a preference and after deliberate cursor movement. |
+| sin 3 0 ) EXE in degrees | Extra closing parenthesis and a syntax error | One closing parenthesis and 0.5 |
+| SHIFT power 2 Right 1 6 EXE | 0.25 | Enter base first and get 4 without changing existing formulas. |
+| SHIFT radical 5 Right 3 2 EXE | Incomplete index | Fifth root of 32 gives 2. |
+| 1 2 3 SHIFT 0 Left OK | Evaluated 123 | Offer Copy and Cut without adding a history entry. |
+
+The first repair removes the unconditional full battery from the LCD and keeps the angle unit visible. The visual test now checks a German desktop Mini link in a 390 × 600 browser. It must open the main Scientific view with an explanation and no desktop controls. The old assertion waited for an unavailable native window and stopped after 22 captures.
+
+**Evidence.** On the local draft, `node scripts/browser-boot.mjs`, `settings-qa.mjs`, `date-results-qa.mjs`, `units-locale-qa.mjs` and `manual-qa.mjs` passed. Coverage included 72 settings layouts, 72 date results, 1,296 conversions and 216 manual chapters. The existing Windows executable passed five Geometry and 20 workflow captures. Three standard native attempts timed out at the 10-second readiness check, twice during Mini scenarios and once before Daylight. The isolated attempt completed both Mini scenarios. Keep native startup open.
+
+**Candidate checks.** An isolated export of the base with only the five changed product and QA files used the existing 2,020,650-byte engine from E-15, verified by SHA-256. `node scripts/build-web.mjs`, `node scripts/check-web.mjs`, `node scripts/build-manual.mjs --check`, `node scripts/browser-boot.mjs` and `node scripts/visual-qa.mjs` passed, with 30 distinct visual captures. The 18 prior changes were excluded. No engine rebuild or new native qualification is claimed here. The key profile, input and graph work, physical devices, accessibility review and owner acceptance remain open.

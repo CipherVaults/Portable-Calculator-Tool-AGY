@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Captures visual QA screenshots into the optional output directory or target/visual-qa/ using local Chrome/Edge CDP
 // against served target/web/, verifying zero console/page errors, zero horizontal overflow,
-// Countdown mini calendar above the fold at 1280x800, Standard/Scientific/Mini views,
+// Countdown mini calendar above the fold at 1280x800, Standard/Scientific views, browser Mini fallback,
 // tool-scoped History + Notes, Shortcuts Modal, and phone responsive views.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -18,13 +18,68 @@ function assert(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 
-async function saveShot(page, name) {
+async function saveShot(page, name, verifyImage) {
   assert(!page.getErrors().length, `${name}: ${page.getErrors().join("\n")}`);
   const b64 = await page.screenshotBase64();
+  if (verifyImage) await verifyImage(b64);
   const outPath = join(OUT_QA, name);
   writeFileSync(outPath, Buffer.from(b64, "base64"));
   console.log(`Captured ${name}`);
   return outPath;
+}
+
+async function captureBrowserMiniFallback(browser, url) {
+  const page = await browser.newPage();
+  const name = "phone-mini-redirect-scientific-de-390x600.png";
+  const catalog = JSON.parse(readFileSync(join(ROOT, "web", "i18n", "de.json"), "utf8"));
+  try {
+    await page.setViewport({ width: 390, height: 600, mobile: true, deviceScaleFactor: 1 });
+    await page.goto(`${url}/index.html?mini=1&slot=49&hist=1&view=standard&lang=de`);
+    await page.waitFor('document.documentElement.dataset.engineReady === "true"');
+    const state = await page.evaluate(`(async () => {
+      await document.fonts.ready;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const root = document.documentElement;
+      const { host, layout, surface, activeTool } = root.dataset;
+      const notice = document.getElementById("miniLaunchStatus");
+      const onScreen = el => {
+        const r = el.getBoundingClientRect();
+        return el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+          r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth;
+      };
+      return {
+        host, layout, surface, activeTool, lang: root.lang, params: Object.fromEntries(new URL(location.href).searchParams),
+        viewport: [innerWidth, innerHeight], overflow: root.scrollWidth > innerWidth,
+        lcd: onScreen(document.getElementById("sciLcd")),
+        notice: onScreen(notice) && notice.dataset.i18n === "platform.miniRoute" && notice.innerText.trim(),
+        native: document.body.classList.contains("is-mini-mode") ||
+          !!document.querySelector("#miniPopoutBtn, #miniHeaderBar, #miniModePreference, #desktopAppKeyBox, #winCaptions"),
+        slotStorage: Object.keys(localStorage).some(key => key.startsWith("pcalc:instrument:mini"))
+      };
+    })()`);
+    assert(state.host === "browser_pwa" && state.layout === "phone" && state.surface === "main" &&
+      state.activeTool === "scientific" && state.lcd && !state.native && !state.slotStorage &&
+      state.lang === "de" && state.notice === catalog["platform.miniRoute"] &&
+      state.params.view === "scientific" && state.params.lang === "de" &&
+      ["mini", "slot", "hist"].every(key => !(key in state.params)) &&
+      state.viewport[0] === 390 && state.viewport[1] === 600 && !state.overflow,
+      `${name}: unexpected browser fallback ${JSON.stringify(state)}`);
+    // Decode the actual capture locally so a blank compositor frame cannot pass the DOM checks.
+    return await saveShot(page, name, async b64 => {
+      const valid = await page.evaluate(`(async () => {
+        const bytes = Uint8Array.from(atob(${JSON.stringify(b64)}), c => c.charCodeAt(0));
+        const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+        if (image.width !== 390 || image.height !== 600) return false;
+        const ctx = new OffscreenCanvas(390, 600).getContext("2d");
+        ctx.drawImage(image, 0, 0);
+        const pixels = new Uint32Array(ctx.getImageData(0, 0, 390, 600).data.buffer);
+        return new Set(pixels).size >= 8;
+      })()`);
+      assert(valid, `${name}: blank or incorrectly sized screenshot`);
+    });
+  } finally {
+    await page.close();
+  }
 }
 
 async function click(page, selector) {
@@ -417,24 +472,8 @@ async function main() {
     assert(errs.length === 0, `Visual QA console/page errors:\n${errs.join("\n")}`);
     await page.close();
 
-    // 13. desktop-mini-390x600.png (Mini Pop-Out view)
-    const miniPage = await browser.newPage();
-    await miniPage.setViewport({ width: 390, height: 600, mobile: false, deviceScaleFactor: 1 });
-    await miniPage.goto(`${server.url}/index.html?mini=1`);
-    await miniPage.waitFor(`document.documentElement.dataset.engineReady === "true" && document.body.classList.contains("is-mini-mode")`);
-    await miniPage.evaluate(`(() => {
-      for (const k of ["1", "2", "5", "mul", "8", "equals"]) {
-        document.querySelector('#tool-standard [data-std-key="' + k + '"]').click();
-      }
-    })()`);
-    await miniPage.waitFor(`document.getElementById("stdDisplay").textContent.trim() === "1,000"`);
-    assert(
-      await miniPage.evaluate(`document.documentElement.scrollWidth <= window.innerWidth`),
-      "Horizontal overflow on desktop-mini-390x600"
-    );
-    captured.push(await saveShot(miniPage, "desktop-mini-390x600.png"));
-    assert(miniPage.getErrors().length === 0, `Mini Visual QA console errors:\n${miniPage.getErrors().join("\n")}`);
-    await miniPage.close();
+    // 13. A legacy Mini link opens the Scientific workspace in a browser.
+    captured.push(await captureBrowserMiniFallback(browser, server.url));
 
     // M7 Theme, Specimen, RTL & Multilingual 390px Visual QA Captures
     // 14. desktop-specimen-terminal-1280x800.png
@@ -507,6 +546,7 @@ async function main() {
     assert(m7Page.getErrors().length === 0, `M7 Visual QA console/page errors:\n${m7Page.getErrors().join("\n")}`);
     await m7Page.close();
 
+    assert(captured.length === 30 && new Set(captured).size === 30, "Expected 30 distinct visual QA screenshots");
     console.log(
       `visual-qa OK: captured ${captured.length} screenshots (Countdown calendar above fold: top=${cdLayout.calTop}px, bottom=${cdLayout.calBottom}px <= 800px; 0 console/page errors; 0 horizontal overflow):`
     );
