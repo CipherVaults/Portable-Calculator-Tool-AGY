@@ -146,6 +146,23 @@ try {
   await page.locator('input[data-contrast-choice=high]').check();
   await page.waitForFunction(() => localStorage.getItem("pcalc:v1:contrast") === "more");
 
+  const peer = await context.newPage();
+  peer.on("pageerror", error => failures.push(error.message));
+  try {
+    await peer.goto(server.url);
+    await peer.locator('html[data-engine-ready="true"]').waitFor();
+    await page.locator('[data-settings-target="scientific"]').click();
+    assert.equal(await peer.locator("#sciAfterResult").inputValue(), "answer");
+    for (const mode of ["edit", "answer"]) {
+      await page.locator("#sciAfterResult").selectOption(mode);
+      await peer.waitForFunction(value => document.getElementById("sciAfterResult").value === value, mode);
+      assert.equal(JSON.parse(await settingsRecord()).cardLayouts.scientific.postResultMode, mode);
+    }
+  } finally {
+    await peer.close();
+  }
+  await page.locator('[data-settings-target="appearance"]').click();
+
   const locales = ["en", "ar", "es", "fr", "de", "pt-BR", "it", "ru", "tr", "zh-Hans", "ja", "ko"];
   for (const lang of locales) {
     await page.locator("#settingsLangSelect").selectOption(lang);
@@ -162,7 +179,7 @@ try {
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#settingsBtn").evaluate(n => n === document.activeElement), true);
   assert.deepEqual(failures, []);
-  console.log("Settings QA passed: 5 legacy migrations, durable preference and override, 3 protected documents, overlapping theme/contrast and Mini writes, failed-write controls and mirrors, 4 theme transitions, OS contrast, focus restoration and 72 locale/size/scale combinations.");
+  console.log("Settings QA passed: 5 legacy migrations, durable preference and override, 3 protected documents, overlapping theme/contrast and Mini writes, failed-write controls and mirrors, 4 theme transitions, OS contrast, focus restoration, both Scientific choices in a second open window and 72 locale/size/scale combinations.");
 } finally {
   await browser.close();
   await server.close();

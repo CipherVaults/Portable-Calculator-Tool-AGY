@@ -89,7 +89,13 @@ function semanticExpression(source) {
       case "fraction": return mathNode("mfrac", renderNode(node.numerator), renderNode(node.denominator));
       case "binary": return mathNode("mrow", renderNode(node.left), mathNode("mo", node.op), renderNode(node.right));
       case "unary": return mathNode("mrow", mathNode("mo", node.op), renderNode(node.operand));
-      case "call": return mathNode("mrow", mathNode("mi", node.name), mathNode("mo", "("),
+      case "call":
+        if (node.name === "root" && node.args.length === 2)
+          return mathNode("mroot", renderNode(node.args[0]), renderNode(node.args[1]));
+        if (node.name === "log" && node.args.length === 2)
+          return mathNode("mrow", mathNode("msub", mathNode("mi", "log"), renderNode(node.args[1])),
+            mathNode("mo", "("), renderNode(node.args[0]), mathNode("mo", ")"));
+        return mathNode("mrow", mathNode("mi", node.name), mathNode("mo", "("),
         ...node.args.flatMap((arg, i) => i ? [mathNode("mo", ","), renderNode(arg)] : [renderNode(arg)]), mathNode("mo", ")"));
       default: return mathNode("mtext", source);
     }
@@ -99,12 +105,14 @@ function semanticExpression(source) {
   return math;
 }
 
-export function createMathEditor(field, view) {
+export function createMathEditor(field, view, { captureResult, restoreResult } = {}) {
   const undoStack = [],
     redoStack = [];
   let updating = false,
     expected = field.value;
-  const snapshot = () => ({ value: field.value, start: field.selectionStart, end: field.selectionEnd });
+  const snapshot = () => ({
+    value: field.value, start: field.selectionStart, end: field.selectionEnd, result: captureResult?.(),
+  });
   function remember() {
     const state = snapshot(),
       last = undoStack.at(-1);
@@ -126,7 +134,8 @@ export function createMathEditor(field, view) {
     const current = containing()[0];
     for (const s of slots()) s.classList.toggle("is-current", s === current);
     const names = { numerator: "math.numerator", denominator: "math.denominator", exponent: "math.exponent",
-      radicand: "math.radicand", base: "math.base", lower: "math.lower", upper: "math.upper" };
+      radicand: "math.radicand", base: "math.base", "log-base": "math.base",
+      "root-index": "math.rootIndex", lower: "math.lower", upper: "math.upper" };
     if (current) field.setAttribute("aria-description", t(names[current.dataset.mathSlot] || "math.argument"));
     else field.removeAttribute("aria-description");
   }
@@ -170,6 +179,7 @@ export function createMathEditor(field, view) {
     field.value = s.value;
     select(s.start, s.end);
     changed();
+    if (s.result) restoreResult?.(s.result);
     return true;
   }
   function preceding(at) {
@@ -181,7 +191,7 @@ export function createMathEditor(field, view) {
     const match = /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$|[A-Za-z_][A-Za-z_0-9]*$/u.exec(prefix);
     return match?.index ?? at;
   }
-  function insert(template, { erase = false, overwrite = false, replace = false } = {}) {
+  function insert(template, { erase = false, overwrite = false, replace = false, entry = null } = {}) {
     let a = field.selectionStart,
       b = field.selectionEnd;
     let removingLane = false;
@@ -235,7 +245,8 @@ export function createMathEditor(field, view) {
     if (!erase && !replace && a === b && (fraction || power)) a = preceding(a);
     let chosen = replace ? "" : field.value.slice(a, b);
     if (chosen === "□") chosen = "";
-    let text = template;
+    // Close trig explicitly unless wrapping a selected operand.
+    let text = entry === "trig" && !chosen ? template.replace("□)", "") : template;
     if (power) {
       // Group multi-term bases and signed literals to keep power precedence exact.
       const base =
@@ -250,7 +261,8 @@ export function createMathEditor(field, view) {
       return false;
     remember();
     field.setRangeText(text, a, b, "end");
-    const next = text.indexOf("□");
+    // Preserve the source order log(value,base) and root(value,index).
+    const next = entry === "base" || entry === "index" ? text.lastIndexOf("□") : text.indexOf("□");
     if (next >= 0) select(a + next, a + next + 1);
     else select(a + text.length);
     changed();
@@ -288,6 +300,7 @@ export function createMathEditor(field, view) {
             exponent: 1,
             argument: 0,
             "log-base": -1,
+            "root-index": 1,
             at: -1,
             integrand: 0,
             summand: 0,
@@ -329,6 +342,7 @@ export function createMathEditor(field, view) {
   view.addEventListener("click", pickLane);
   field.addEventListener("select", highlight);
   field.addEventListener("beforeinput", (event) => {
+    if (event.defaultPrevented) return;
     if (!event.inputType.startsWith("history")) {
       remember();
       expected = null;

@@ -183,6 +183,7 @@ export function initScientificTool({
   onSubmodeChanged,
   onPersistStateChange,
   getResumeOnPowerOn = () => false,
+  getPostResultMode = () => "answer",
   surface = "main",
 }) {
   const card = byId("card-scientific");
@@ -224,10 +225,11 @@ export function initScientificTool({
     display = byId("sciDisplay"),
     error = byId("sciError");
   const natural = el("div", { id: "sciNatural", attrs: { role: "group", dir: "ltr" } });
-  const mathEditor = createMathEditor(expression, natural);
+  const mathEditor = createMathEditor(expression, natural, { captureResult, restoreResult });
   const exactDisplay = el("div", { id: "sciExactDisplay", attrs: { role: "math", dir: "ltr" } });
+  const latestAns = el("div", { id: "sciLatestAns", attrs: { dir: "ltr", role: "status", hidden: "" } });
   sheet.prepend(natural);
-  sheet.append(exactDisplay);
+  sheet.append(exactDisplay, latestAns);
   const content = el("div", { className: "lcd-content" });
   viewport.replaceChildren(content);
   const graph = createInstrumentGraph({
@@ -267,6 +269,8 @@ export function initScientificTool({
     exact = null,
     approximateDisplay = false,
     evaluated = false,
+    resultCaret = null,
+    awaitingResult = null,
     exprRevision = 0,
     pending = Promise.resolve();
   let graphReturn = null,
@@ -396,6 +400,7 @@ export function initScientificTool({
         canonical,
         exact,
         evaluated,
+        ...(answerReady() ? { answerReady: true } : {}),
         special: worksheetText,
         approximate: approximateDisplay,
       },
@@ -425,18 +430,84 @@ export function initScientificTool({
     field.setSelectionRange(index, index + 1);
     return true;
   }
-  function insert(text, erase = false) {
+  // Keep showing the result while the user navigates to correct its formula.
+  // Only an untouched, successful scalar submission can start an Ans chain.
+  function editFormula() {
+    resultCaret = null;
+    awaitingResult = null;
+  }
+  function answerReady() {
+    return resultCaret !== null && evaluated && canonical === ans && editingRow === null &&
+      expression.selectionStart === resultCaret && expression.selectionEnd === resultCaret;
+  }
+  function followsAnswer() {
+    return answerReady() && getPostResultMode() !== "edit";
+  }
+  function captureResult() {
+    if (!evaluated || worksheetText) return null;
+    return { canonical, exact, approximateDisplay, ready: answerReady(), epoch: worksheetEpoch };
+  }
+  function restoreResult(saved) {
+    if (saved.epoch !== worksheetEpoch) return;
+    canonical = saved.canonical;
+    exact = saved.exact;
+    evaluated = true;
+    // Undo restores an editor snapshot, never the worksheet or its current Ans.
+    if (saved.ready && canonical === ans) resultCaret = expression.selectionEnd;
+    chooseFormat(saved.approximateDisplay ? "decimal" : resultFormat, saved.approximateDisplay);
+    session.schedule();
+  }
+  const operator = /^[+*/^!%×÷−-]/;
+  function waitingForAnswer() {
+    return awaitingResult !== null && awaitingResult.ticket === exprRevision &&
+      expression.selectionStart === awaitingResult.caret && expression.selectionEnd === awaitingResult.caret &&
+      (awaitingResult.target !== null || getPostResultMode() !== "edit");
+  }
+  function queueEdit(key) {
+    if (!waitingForAnswer()) return false;
+    const { queue, target } = awaitingResult;
+    // After an operator the next edit belongs to the new draft. A correction
+    // also has to finish before another keystroke can reuse its row.
+    if (!queue.length && target === null) return false;
+    if (queue.length < expression.maxLength) queue.push({ key });
+    return true;
+  }
+  function continueInput(request) {
+    if (awaitingResult !== request) return;
+    awaitingResult = null;
+    // Replay dependent keys only after a successful result. A failed EXE
+    // leaves its original draft and cannot silently multiply an older Ans.
+    if (request.ticket !== exprRevision || !request.queue.length || worksheetText) return;
+    // The user may have opened another LCD screen while EXE was pending.
+    // Never redirect worksheet keystrokes into a newly focused field.
+    if (!isToolActive() || app !== "calculate" || tab !== "worksheet" ||
+        lcdScreenStack.length || activeField() !== expression) return;
+    for (const action of request.queue) {
+      if (action.submit) evaluate(true, null, action.approximate);
+      else if (action.key) dispatch(action.key);
+      else insert(action.text, false, action.entry);
+    }
+  }
+  function insert(text, erase = false, entry = null) {
     const field = (inStatLab() && statLab.editSelectedCell()) || activeField();
     if (!field || !["text", "search", "textarea"].includes(field.type)) return;
     if (field === expression) {
-      const replace =
-        evaluated && !erase && field.selectionStart === field.selectionEnd && !/^[+*/^−-]/.test(text);
+      // The worksheet can navigate structured slots. Plain fields keep their own grammar.
+      if (entry === "index") text = "root(□,□)";
+      const waiting = !erase && waitingForAnswer();
+      if (waiting && (awaitingResult.target !== null || awaitingResult.queue.length || operator.test(text))) {
+        if (awaitingResult.queue.length < expression.maxLength) awaitingResult.queue.push({ text, entry });
+        return;
+      }
+      const replace = !erase && (waiting || followsAnswer());
+      if (replace && operator.test(text))
+        text = "Ans" + text.replace(/^×/, "*").replace(/^÷/, "/").replace(/^−/, "-");
       if (wrapNext && !erase) {
         mathEditor.wrapFollowing();
         wrapNext = false;
-        return mathEditor.insert(text);
+        return mathEditor.insert(text, { entry });
       }
-      return mathEditor.insert(text, { erase, overwrite, replace });
+      return mathEditor.insert(text, { erase, overwrite, replace, entry });
     }
     focusWithoutSoftKeyboard(field);
     let start = field.selectionStart,
@@ -468,6 +539,7 @@ export function initScientificTool({
           error.classList.toggle("hidden", !error.textContent);
           expression.removeAttribute("aria-invalid");
           dmsText = null;
+          editFormula();
           expression.value = row.source;
           angleUnit = row.unit;
           canonical = row.value;
@@ -499,7 +571,12 @@ export function initScientificTool({
     });
   }
   let dmsText = null;
+  function showLatestAns() {
+    latestAns.hidden = !evaluated || canonical === ans || Boolean(worksheetText);
+    latestAns.textContent = latestAns.hidden ? "" : t("sci.ansPrefix") + " " + localizeDigits(ans);
+  }
   function paintValue() {
+    showLatestAns();
     mathEditor.render();
     const format = approximateDisplay ? "decimal" : resultFormat;
     if (evaluated && worksheetText) {
@@ -525,7 +602,28 @@ export function initScientificTool({
           );
   }
   expression.maxLength = 4096;
+  expression.addEventListener("pointerdown", editFormula);
+  natural.addEventListener("pointerdown", editFormula);
+  expression.addEventListener("keydown", ev => {
+    if (ev.isComposing || !/^(Arrow\w+|Home|End|Backspace|Delete)$/.test(ev.key)) return;
+    const key = { ArrowLeft: "left", ArrowRight: "right", Backspace: "delete" }[ev.key];
+    if (key && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey && queueEdit(key)) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      return;
+    }
+    editFormula();
+  }, true);
+  // Focused keyboard input normally bypasses deck dispatch. Intercept just
+  // the first typed character and let native paste, IME and undo run normally.
+  expression.addEventListener("beforeinput", ev => {
+    if (!ev.cancelable || ev.defaultPrevented || ev.isComposing || ev.inputType !== "insertText" ||
+        ev.data?.length !== 1 || !(followsAnswer() || waitingForAnswer())) return;
+    ev.preventDefault();
+    insert(ev.data);
+  }, true);
   expression.addEventListener("input", () => {
+    editFormula();
     exprRevision++;
     evaluated = false;
     approximateDisplay = false;
@@ -714,18 +812,25 @@ export function initScientificTool({
         seed = row.nextSeed;
       }
       ans = row.value;
+      // An intervening Undo may have restored a previous answer. An older
+      // request can advance Ans, but cannot make that selection answer-ready.
+      if (ticket !== exprRevision && canonical !== ans) resultCaret = null;
       const value = first.value;
       if (ticket === exprRevision) {
         canonical = value;
         exact = first.exact;
         worksheetText = first.special;
         evaluated = true;
+        if (awaitingResult === request && target === null && !first.special && expression.selectionStart === expression.selectionEnd)
+          resultCaret = expression.selectionEnd;
         error.classList.toggle("hidden", !first.capsule.warnings.length);
         error.textContent = first.capsule.warnings.join(" · ");
         expression.removeAttribute("aria-invalid");
         chooseFormat(approximate ? "decimal" : resultFormat, approximate);
         drawCompanionList();
       }
+      showLatestAns();
+      continueInput(request);
       if (save) {
         session.schedule();
         const inputs = {
@@ -759,6 +864,7 @@ export function initScientificTool({
         });
       }
     } catch (e) {
+      if (awaitingResult === request) awaitingResult = null;
       if (ticket === exprRevision) {
         error.textContent = e.message;
         error.classList.remove("hidden");
@@ -767,6 +873,13 @@ export function initScientificTool({
     }
   }
   function evaluate(save = true, previousAns = null, approximate = false) {
+    if (save && waitingForAnswer()) {
+      const queue = awaitingResult.queue;
+      if (queue.length && !queue.at(-1).submit && queue.length < expression.maxLength)
+        queue.push({ submit: true, approximate });
+      return pending;
+    }
+    editFormula();
     const source = normalizeExpressionNumbers(expression.value),
       unit = angleUnit,
       ticket = ++exprRevision;
@@ -774,6 +887,11 @@ export function initScientificTool({
     // Bind the edit destination at submission. Resolve Ans only when preceding
     // calculations finish so queued expressions can still build on one another.
     const request = { ticket, save, approximate, target: save ? editingRow : null, epoch: worksheetEpoch };
+    if (save && expression.selectionStart === expression.selectionEnd) {
+      request.caret = expression.selectionEnd;
+      request.queue = [];
+      awaitingResult = request;
+    }
     pending = pending
       .catch(() => {})
       .then(() => calculateSource(source, unit, previousAns ?? ans, request));
@@ -1514,6 +1632,11 @@ export function initScientificTool({
   function dispatch(key, meta = null) {
     lastDeckInputWasTouch = Boolean(meta?.touch);
     blurSoftKeyboardIfNeeded();
+    if (!lcdScreenStack.length && app === "calculate" && tab === "worksheet" &&
+        ["left", "right", "up", "down", "delete"].includes(key)) {
+      if (["left", "right", "delete"].includes(key) && queueEdit(key)) return;
+      editFormula();
+    }
     if (clipAnchor !== null && !lcdScreenStack.length && modifier !== "shift") {
       const field = activeField();
       if (field === expression && (key === "left" || key === "right")) {
@@ -1639,8 +1762,10 @@ export function initScientificTool({
         else chooseFormat(approximateDisplay || resultFormat === "decimal" ? "exact" : "decimal");
       } else if (key === "exe") {
         evaluate(true, null, true);
-      } else if (LCD_SECOND[key]) insert(LCD_SECOND[key]);
-      else return;
+      } else if (LCD_SECOND[key]) {
+        const entry = { radical: "index", power: "base", sin: "trig", cos: "trig", tan: "trig" }[key];
+        insert(LCD_SECOND[key], false, entry);
+      } else return;
       modifier = "";
       drawChrome();
       return;
@@ -1759,7 +1884,7 @@ export function initScientificTool({
       return;
     }
     const token = LCD_PRIMARY[key] ?? (/^\d$/.test(key) ? key : null);
-    if (token !== null) insert(token);
+    if (token !== null) insert(token, false, ["sin", "cos", "tan"].includes(key) ? "trig" : null);
   }
   document.addEventListener("keydown", (ev) => {
     if (
@@ -1967,6 +2092,7 @@ export function initScientificTool({
     if (s.resultFormat) resultFormat = s.resultFormat;
   }
   async function restoreEntry(entry, recalculate = false) {
+    editFormula();
     let data = historySnapshot(entry)?.inputs || entry.inputs || {};
     if (recalculate && data.expression) {
       setApp("calculate", "worksheet");
@@ -2093,11 +2219,14 @@ export function initScientificTool({
     symbols.clear();
     for (const [id, v] of Object.entries(saved.symbols || {})) symbols.set(id, v);
     expression.value = c.expression;
+    editFormula();
     expression.setSelectionRange(c.start, c.end);
     ans = c.ans;
     canonical = c.canonical;
     exact = c.exact;
     evaluated = c.evaluated;
+    if (c.answerReady === true && evaluated && !worksheetText && c.start === c.end && canonical === ans)
+      resultCaret = c.end;
     deferredForms.clear();
     for (const [id, data] of Object.entries(saved.forms || {})) {
       deferredForms.set(id, data);

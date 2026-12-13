@@ -257,6 +257,15 @@
     600 1.5em Cambria,
     serif;
 }
+#sciLatestAns {
+  border-block-start: 1px solid currentColor;
+  margin-block-start: .25em;
+  padding-block-start: .18em;
+  text-align: end;
+  font-size: .94em;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
 #sciExprInput {
   inline-size: 100%;
   padding: 0.24em;

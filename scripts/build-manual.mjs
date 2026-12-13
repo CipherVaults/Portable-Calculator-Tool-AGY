@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { languageMenu, chapterOrder, keys, values, examples, shortcuts, hardwareRows } from "../Documentation/manual-source/examples.mjs";
+import { languageMenu, chapterOrder, keys, values, examples, afterResultExamples, shortcuts, hardwareRows } from "../Documentation/manual-source/examples.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8").replaceAll("\r\n", "\n");
@@ -33,8 +33,9 @@ function validateLocale(locale, source, reference) {
   }
 }
 
-function prose(text) {
+function prose(text, labels = {}) {
   return esc(text).replace(/\{(\w+)\}/g, (_, id) => {
+    if (Object.hasOwn(labels, id)) return '<strong>' + esc(labels[id]) + '</strong>';
     if (Object.hasOwn(keys, id)) return key(keys[id]);
     assert(Object.hasOwn(values, id), "unknown manual token " + id);
     return math(values[id]);
@@ -66,6 +67,9 @@ function localePane(lang, source, catalog) {
     assert.equal(typeof catalog[id], "string", lang + ": missing app label " + id);
     return catalog[id];
   };
+  const worked = (rows, input = math) => table(u.example, [u.action, u.input, u.output], rows.map(
+    ([label, a, b]) => [esc(app(label)), input(a), math(b)]
+  ));
   const options = languageMenu.map(([id, , name]) => '<option lang="' + id + '" value="' + id + '"' +
     (id === lang ? ' selected' : '') + '>' + name + '</option>').join("");
   const number = i => String(i + 1).padStart(2, "0");
@@ -81,7 +85,12 @@ function localePane(lang, source, catalog) {
         p(c.graphSteps) + parabola(u, app) + p(c.graphRead) + '<hr><h3>PCT AGY-100 PRO</h3>' +
         p(c.keys) + p(c.editing) + table(c.deck, [u.key, u.action],
           hardwareRows.map((row, i) => [key(row), prose(c["row" + (i + 1)])])) +
-        p(c.trace) + p(c.apps);
+        '<h3>' + esc(app("modal.settings.afterResult")) + '</h3><p>' +
+        prose(c.nextKeys, { settings: app("modal.settings.title"), section: app("modal.settings.sectionScientific"),
+          calculate: app("lcd.calculate") }) + '</p>' +
+        worked(afterResultExamples, steps => steps.map(math).join(" <br>")) + p(c.correction) + p(c.ansChain) +
+        '<h3>' + esc(c.orderTitle) + '</h3>' + p(c.order) + p(c.typed) +
+        '<h3>' + esc(u.applications) + '</h3>' + p(c.trace) + p(c.apps);
     } else if (id === "statistics-lab") {
       body = p(c.body) + p(c.csv) + '<h3>' + esc(app("lab.models")) + '</h3>' + p(c.models) +
         math("ax+b · a+bx · Med–Med · ax²+bx+c · ax³+bx²+cx+d · ax⁴+bx³+cx²+dx+e · a+b ln(x) · aeᵇˣ · abˣ · axᵇ · a sin(bx+c)+d · c/(1+a exp(−bx))") +
@@ -105,9 +114,7 @@ function localePane(lang, source, catalog) {
     }
     if (id === "date-countdown") body += p(c.closures) + p(app("date.info.subtitle"));
     if (id === "minis-dock") body += p(c.history);
-    if (examples[id]) body += table(u.example, [u.action, u.input, u.output], examples[id].map(
-      ([label, a, b]) => [esc(app(label)), math(a), math(b)]
-    ));
+    if (examples[id]) body += worked(examples[id]);
     if (id === "scientific") body += p(c.errors);
     if (id === "standard") body += table(c.memory, [u.key, u.action], [
       ["MC / MR", c.recall], ["M+ / M− / MS", c.adjust], ["1/x · x² · √x", c.unary],

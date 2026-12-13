@@ -36,6 +36,7 @@ export function initModals({
   updateSettings,
   resetCardLayouts,
   getShortcutBindings,
+  getActiveTool,
   onExportJson,
   onExportCsv,
   onTriggerImport,
@@ -82,6 +83,7 @@ export function initModals({
   const focusProfileHint = byId("focusProfileHint");
   const settingsTactileCheckbox = byId("settingsTactileCheckbox");
   const settingsSciResumeCheckbox = byId("settingsSciResumeCheckbox");
+  const postResultSelect = byId("sciAfterResult");
   const resetFocusDefaultsBtn = byId("resetFocusDefaultsBtn");
 
   function populateLanguageSelect() {
@@ -252,6 +254,16 @@ export function initModals({
 
   function renderShortcutsModal() {
     if (!shortcutsList || typeof getShortcutBindings !== "function") return;
+    const help = byId("sciContinuationHelp");
+    help.hidden = getActiveTool() !== "scientific";
+    if (!help.hidden) {
+      const edit = getSettings().cardLayouts?.scientific?.postResultMode === "edit";
+      const hint = byId(edit ? "afterResultEdit" : "afterResultAnswer");
+      help.replaceChildren(
+        el("strong", { text: t(edit ? "modal.settings.editFormula" : "modal.settings.useResult") }),
+        " · ", ...Array.from(hint.childNodes, node => node.cloneNode(true)),
+      );
+    }
     const bindings = getShortcutBindings();
     const rows = bindings.map((b) => {
       const keyNodes = [];
@@ -303,6 +315,10 @@ export function initModals({
     if (settingsSciResumeCheckbox) {
       settingsSciResumeCheckbox.checked = Boolean(settings.cardLayouts?.scientific?.resumeOnPowerOn);
     }
+    const editFormula = settings.cardLayouts?.scientific?.postResultMode === "edit";
+    postResultSelect.value = editFormula ? "edit" : "answer";
+    byId("afterResultAnswer").hidden = editFormula;
+    byId("afterResultEdit").hidden = !editFormula;
 
     const miniMode = byId("settingsMiniModeSelect");
     if (miniMode) miniMode.value = settings.miniDefaultMode || "standard";
@@ -486,6 +502,22 @@ export function initModals({
   settingsTactileCheckbox?.addEventListener("change", async () => {
     await updateSettings({ tactileKeys: Boolean(settingsTactileCheckbox.checked) });
     syncSettingsUi();
+  });
+
+  postResultSelect.addEventListener("change", async () => {
+    const postResultMode = postResultSelect.value === "edit" ? "edit" : "answer";
+    postResultSelect.disabled = true;
+    try {
+      await updateSettings({
+        cardLayouts: (layouts) => ({
+          ...(layouts || {}),
+          scientific: { ...(layouts?.scientific || {}), postResultMode },
+        }),
+      });
+    } finally {
+      postResultSelect.disabled = false;
+      syncSettingsUi();
+    }
   });
 
   settingsSciResumeCheckbox?.addEventListener("change", async () => {

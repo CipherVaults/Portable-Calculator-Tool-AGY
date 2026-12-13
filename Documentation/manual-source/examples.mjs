@@ -17,12 +17,17 @@ export const keys = {
   store: "MS", recall: "MR", home: "HOME", solve: "G-Solv", ok: "OK", exe: "EXE",
   back: "↶", shift: "SHIFT", alpha: "ALPHA", format: "FORMAT", catalog: "CATALOG",
   tools: "TOOLS", dock: "Ctrl+H",
+  ac: "AC", editKeys: "← →", continueKeys: "× 4 EXE",
+  logKeys: "SHIFT ▫ˣ 2 → 16 EXE", rootKeys: "SHIFT √▫ 5 → 32 EXE",
 };
 
 export const values = {
   motion: "H = V·T − 0.5·G·T²", motionData: "H = 14, T = 2, G = 9.8", velocity: "V = 16.8",
   seqLab: "Seq(x²,x,1,5)", doubleList: "List 1 × 2",
   quick: "2 + 3", five: "5", standard: "2 + 3 = 5", percent: "200 + 10 % = 220",
+  ans: "Ans", ansChain: "2 EXE · Ans × 3 EXE · Ans + 1 EXE", updated: "5, 15, 16",
+  two: "2", seven: "7", fourteen: "14", sixteen: "16",
+  logValue: "log₂(16) = 4", rootValue: "⁵√32 = 2", logText: "log(16,2)", rootText: "root(32,5)",
   curve: "y₁ = x² − 4", minusTwo: "−2", one: "1", vertex: "(0, −4)", roots: "x = −2, x = 2",
   hex: "FF", u255: "255", negOne: "−1", sevenF: "7F", cold: "−40",
   basic: "380 × 590", wide: "655 × 590", sciSize: "336 × 754",
@@ -43,6 +48,13 @@ export const hardwareRows = [
   "4 · 5 · 6 · × · ÷",
   "1 · 2 · 3 · + · −",
   "0 · . · ×10ˣ · FORMAT · EXE",
+];
+
+export const afterResultExamples = [
+  ["modal.settings.useResult", ["2 + 3 EXE", "× 4 EXE"], "5 × 4 = 20"],
+  ["modal.settings.editFormula", ["2 + 3 EXE", "× 4 EXE"], "2 + 3 × 4 = 14"],
+  ["modal.settings.useResult", ["2 + 3 EXE", "7 EXE"], "7"],
+  ["modal.settings.editFormula", ["2 + 3 EXE", "7 EXE"], "2 + 37 = 39"],
 ];
 
 export const examples = {

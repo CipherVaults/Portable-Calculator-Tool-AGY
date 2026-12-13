@@ -156,12 +156,18 @@ export function textbookExpression(source, editable = false) {
         el("span", { className: "book-radicand" }, [lane(args[0], "radicand", group, 0)]),
       );
     }
+    if (name === "root" && args.length === 2)
+      return bookRow(
+        el("sup", {}, [lane(args[1], "root-index", group, 0)]),
+        "√",
+        el("span", { className: "book-radicand" }, [lane(args[0], "radicand", group, 1)]),
+      );
     if (name === "log" && args.length === 2)
       return bookRow(
         "log",
-        el("sub", {}, [lane(args[1], "log-base", group, 1)]),
+        el("sub", {}, [lane(args[1], "log-base", group, 0)]),
         "(",
-        lane(args[0], "argument", group, 0),
+        lane(args[0], "argument", group, 1),
         ")",
       );
     if (name === "exp" && args.length === 1)

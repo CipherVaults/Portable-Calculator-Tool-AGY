@@ -116,6 +116,7 @@ export async function verifyScientificUi(page) {
     ["Deg", false],
     "Lead with the actual angle unit without a simulated battery",
   );
+  await verifyWorksheetEntry(page, key);
   await set("#sciExprInput", "1/3+sqrt(2)");
   await key("exe");
   await page.waitFor(
@@ -267,4 +268,98 @@ export async function verifyScientificUi(page) {
   console.log(
     "scientific-ui OK: seventeen HOME apps, five fixed-deck overlays, nested BACK, exact/mixed calculation, sheet recalc, recurrence, inequality, RREF, statistics, probability, Base-N and plots.",
   );
+}
+
+async function verifyWorksheetEntry(page, key) {
+  const source = async expected => assert.equal(await page.evaluate("sciExprInput.value"), expected);
+  const lane = async name => assert.deepEqual(await page.evaluate(`[
+    sciNatural.querySelector(".is-current")?.dataset.mathSlot,
+    sciExprInput.value.slice(sciExprInput.selectionStart, sciExprInput.selectionEnd)
+  ]`), [name, "□"]);
+  const type = async ch => {
+    assert(await page.evaluate("document.activeElement === sciExprInput"), "worksheet lost keyboard focus");
+    for (const type of ["keyDown", "keyUp"]) {
+      await page.send("Input.dispatchKeyEvent", {type, key:ch,
+        ...(type === "keyDown" && ch.length === 1 ? {text:ch} : {})});
+    }
+  };
+  const result = async value => {
+    await page.waitFor(`sciDisplay.textContent === ${JSON.stringify(value)} && !sciExprInput.hasAttribute("aria-invalid")`);
+  };
+  for (const focused of [false, true]) {
+    const digits = async text => { for (const ch of text) await (focused ? type(ch) : key(ch)); };
+    const right = () => focused ? type("ArrowRight") : key("right");
+    const run = () => focused ? type("Enter") : key("exe");
+    await key("ac");
+    await key("sin");
+    await source("sin(");
+    await digits("30");
+    await (focused ? type(")") : key("close"));
+    await source("sin(30)");
+    await run();
+    await result("0.5");
+    await key("ac");
+    await key("sin");
+    await digits("30");
+    await run();
+    await page.waitFor('sciExprInput.getAttribute("aria-invalid") === "true"');
+    await source("sin(30");
+    await (focused ? type(")") : key("close"));
+    await run();
+    await result("0.5");
+    for (const [op, fn, first, second, a, b, value] of [
+      ["power", "log", "log-base", "argument", "2", "16", "4"],
+      ["radical", "root", "root-index", "radicand", "5", "32", "2"],
+    ]) {
+      await key("ac");
+      await key("shift");
+      await key(op);
+      await lane(first);
+      await digits(a);
+      await source(fn + "(□," + a + ")");
+      await right();
+      await lane(second);
+      await digits(b);
+      await source(fn + "(" + b + "," + a + ")");
+      await right();
+      assert(await page.evaluate("sciExprInput.selectionStart === sciExprInput.value.length"), "Right must leave the call");
+      await run();
+      await result(value);
+    }
+  }
+  for (const trig of ["sin", "cos", "tan"]) {
+    await key("ac");
+    await key(trig);
+    await source(trig + "(");
+    await key("ac");
+    await key("shift");
+    await key(trig);
+    await source("a" + trig + "(");
+  }
+  await key("ac");
+  for (const id of ["shift", "power", "2", "right", "shift", "radical", "5", "right", "3", "2"]) await key(id);
+  await source("log(root(32,5),2)");
+  await key("exe");
+  await result("1");
+  for (const [text, value] of [["(32)^(1/(5))","2"], ["root(-8,3)","-2"], ["log(2,16)","0.25"]]) {
+    await key("ac");
+    await page.evaluate("sciExprInput.focus()");
+    await page.send("Input.insertText", {text});
+    await source(text);
+    await type("Enter");
+    await result(value);
+  }
+  const saved = 'JSON.parse(localStorage.getItem("pcalc:instrument:main"))?.document.worksheet';
+  await page.waitFor('(' + saved + ')?.at(-1)?.source === "log(2,16)"');
+  const rows = await page.evaluate(saved);
+  for (const formula of ["sin(30)", "log(16,2)", "root(32,5)", "(32)^(1/(5))", "log(2,16)"]) {
+    assert(rows.some(row => row.source === formula), "Missing saved source " + formula);
+  }
+  assert(!rows.some(row => row.source === "sin(30"), "Unclosed trig draft was committed");
+  await key("next");
+  await page.waitFor('sciLcdViewport.querySelector("[data-history-index]")?.textContent.startsWith("log(2,16) = 0.25")');
+  await page.evaluate('sciLcdViewport.querySelector("[data-history-index]").click()');
+  await source("log(2,16)");
+  await result("0.25");
+  console.log("entry OK: deck + focused typing, six trig openers, correction, base/index first, nested calls, legacy power, odd negative root, saved rows and recall.");
 }

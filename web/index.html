@@ -1821,6 +1821,17 @@
         </section>
         <section class="settings-category" aria-labelledby="settings-scientific">
           <h2 id="settings-scientific" tabindex="-1" data-i18n="modal.settings.sectionScientific">Scientific &amp; Calculator</h2>
+          <div class="settings-field">
+            <label class="settings-label" for="sciAfterResult" data-i18n="modal.settings.afterResult">After a Scientific calculation</label>
+            <select class="history-filter" id="sciAfterResult" aria-describedby="afterResultHint">
+              <option value="answer" data-i18n="modal.settings.useResult">Use the answer</option>
+              <option value="edit" data-i18n="modal.settings.editFormula">Edit the formula</option>
+            </select>
+            <div class="settings-hint" id="afterResultHint" aria-live="polite" aria-atomic="true">
+              <span id="afterResultAnswer"><span data-i18n="modal.settings.answerHint">A new digit starts over. An operator uses the answer.</span> <bdi dir="ltr">2 + 3 = 5 → 5 × 4 = 20</bdi></span>
+              <span id="afterResultEdit" hidden><span data-i18n="modal.settings.editHint">Keep typing in the original formula.</span> <bdi dir="ltr">2 + 3 = 5 → 2 + 3 × 4 = 14</bdi></span>
+            </div>
+          </div>
           <label class="settings-toggle-row" for="settingsTactileCheckbox">
             <span><strong data-i18n="modal.settings.tactileKeys">Tactile keys</strong><span class="contrast-description" data-i18n="modal.settings.tactileHint">Keys move slightly when you press them.</span></span>
             <input class="settings-checkbox" type="checkbox" id="settingsTactileCheckbox" checked>
@@ -2036,6 +2047,7 @@
       <button class="modal-close-x" id="closeShortcutsXBtn" type="button" aria-label="Close Keyboard Shortcuts dialog" data-i18n-aria-label="access.closeHelp">[ × ]</button>
     </div>
     <p class="settings-hint" data-i18n="modal.shortcuts.subtitle">Conflict-free shortcuts across Date, Percentage, History, and Modals.</p>
+    <div class="settings-hint" id="sciContinuationHelp" hidden></div>
     <ul class="shortcuts-list" id="shortcutsList"></ul>
     <div class="modal-footer">
       <button class="utility-btn" id="openManualBtn" type="button" data-i18n="manual.openBtn">Open User Manual (HTML)</button>

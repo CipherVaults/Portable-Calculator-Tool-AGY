@@ -2462,6 +2462,18 @@ body.is-mini-mode .history-result {
   border-block-end: 1px solid var(--border-default);
 }
 .settings-category .settings-field { gap: .65rem; }
+#settingsModal #sciAfterResult { min-block-size: 44px; }
+#afterResultHint { margin: 0; }
+#afterResultHint bdi, #sciContinuationHelp bdi {
+  display: block;
+  padding-block-start: .38rem;
+  color: var(--text-primary);
+  text-align: match-parent;
+  font-variant-numeric: tabular-nums;
+  font-size: 1rem;
+  font-weight: 650;
+  text-wrap: balance;
+}
 .settings-category .settings-hint, .settings-category .settings-status { font-size: .84rem; line-height: 1.45; }
 .settings-category .mode-toggle, .settings-category .settings-pref-control, .settings-category .settings-field { max-inline-size: 100%; }
 .settings-category .focus-preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -2739,12 +2739,17 @@ async function boot() {
   });
 
   // Initialize Modals & Tools
+  const postResultMode = () => settings.cardLayouts?.scientific?.postResultMode === "edit" ? "edit" : "answer";
   const modals = initModals({
     getSettings: () => settings,
     updateSettings: async (edits) => {
       const prevRetention = settings.historyRetentionDays;
       const previousMode = settings.miniDefaultMode;
+      const previousContinuation = postResultMode();
       if (!await writeSettings(edits)) return false;
+      if (previousContinuation !== postResultMode()) {
+        syncChannel?.postMessage({ type: "scientific_continuation_changed" });
+      }
       if (previousMode !== settings.miniDefaultMode) {
         syncChannel?.postMessage({ type: "mini_default", mode: settings.miniDefaultMode });
       }
@@ -2780,6 +2785,7 @@ async function boot() {
       renderNavigation();
       return true;
     },
+    getActiveTool: () => activeTool,
     getShortcutBindings: () => shortcuts.listBindings(),
     onExportJson: handleExportJson,
     onExportCsv: handleExportCsv,
@@ -2821,6 +2827,11 @@ async function boot() {
       sel.dispatchEvent(new Event("change", { bubbles: true }));
       syncMiniModeSegButtons();
     });
+  });
+  // A Mini may already be open. Read the committed preference from the store
+  // so a delayed notification cannot restore an older choice.
+  syncChannel?.addEventListener("message", (ev) => {
+    if (ev.data?.type === "scientific_continuation_changed") reconcileDisplayPreferences();
   });
   byId("settingsMiniModeSelect")?.addEventListener("change", syncMiniModeSegButtons);
   byId("settingsBtn")?.addEventListener("click", syncMiniModeSegButtons);
@@ -3106,6 +3117,7 @@ async function boot() {
   });
 
   scientificTool = initScientificTool({
+    getPostResultMode: postResultMode,
     openTool:isMiniMode ? undefined : (_tool,entry)=>restoreHistoryEntry(entry),
     getHistory: () => historyEntries,
     onSubmodeChanged: (mode) => {
