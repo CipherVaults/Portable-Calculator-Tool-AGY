@@ -13,6 +13,7 @@ export const chapterOrder = [
 ];
 
 export const keys = {
+  dmsMark: "SHIFT +", dmsKeys: "1 SHIFT + 15 SHIFT + EXE",
   enter: "Enter", workspaces: "Alt+1 … Alt+6", palette: "Ctrl+K", mini: "Ctrl+Shift+M",
   store: "MS", recall: "MR", home: "HOME", solve: "G-Solv", ok: "OK", exe: "EXE",
   back: "↶", shift: "SHIFT", alpha: "ALPHA", format: "FORMAT", catalog: "CATALOG",
@@ -22,6 +23,7 @@ export const keys = {
 };
 
 export const values = {
+  dmsFraction: "5/4",
   motion: "H = V·T − 0.5·G·T²", motionData: "H = 14, T = 2, G = 9.8", velocity: "V = 16.8",
   seqLab: "Seq(x²,x,1,5)", doubleList: "List 1 × 2",
   quick: "2 + 3", five: "5", standard: "2 + 3 = 5", percent: "200 + 10 % = 220",

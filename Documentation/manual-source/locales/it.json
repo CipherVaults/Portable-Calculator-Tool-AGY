@@ -50,6 +50,7 @@
     "orderTitle": "Quale numero va inserito per primo?",
     "order": "Per {logValue}, inserisci prima la base con {logKeys}. Per {rootValue}, inserisci prima l’indice con {rootKeys}. La freccia destra passa alla casella successiva.",
     "typed": "Se scrivi la formula, metti il numero al primo posto in {logText} e {rootText}.",
+    "dms": "In {calculate}, premi {dmsMark} dopo ogni valore in gradi, primi o secondi. Prova {dmsKeys} per inserire 1 grado e 15 primi. Il risultato è {dmsFraction} (1,25°). La conversione in radianti si esegue a parte.",
     "apps": "Prova i dati seguenti nelle rispettive app. Nel foglio elettronico modifica una cella sorgente e conferma per aggiornare quelle dipendenti. In statistica distingui la densità dalla probabilità cumulata.",
     "errors": "In modalità complessa, {negativeRoot} dà la radice quadrata principale. In modalità reale lo stesso ingresso produce un errore di dominio. Una matrice singolare non è invertibile. Scorri il menu con le frecce, conferma con {enter} e torna all’editor con Esc.",
     "deck": "Tasti dello strumento, dall’alto in basso",

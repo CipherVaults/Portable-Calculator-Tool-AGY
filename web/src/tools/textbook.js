@@ -87,7 +87,7 @@ export function textbookExpression(source, editable = false) {
       if (tokens[pos++] !== ")") throw new RangeError();
       left = bookRow("(", body, ")");
     } else if (first === "-" || first === "+") {
-      left = bookRow(first === "-" ? "−" : "+", read(25, depth + 1));
+      left = bookRow(first === "-" ? "−" : "+", read(minPower === 33 ? 33 : 25, depth + 1));
     } else if (/^[a-zA-Z_]/.test(first) && tokens[pos] === "(" && !/^(?:[A-Z]|pi|e|Ans)$/.test(first)) {
       pos++;
       const args = [read(0, depth + 1)];
@@ -106,6 +106,20 @@ export function textbookExpression(source, editable = false) {
     if (editable && first === "(") left.dataset.mathGroupBody = "true";
     while (pos < tokens.length) {
       const op = tokens[pos];
+      if (op === "°") {
+        if (minPower > 31) break;
+        // All components belong to one operand. Fraction, square and the
+        // exponent cursor must see the same source range as the evaluator.
+        const parts = [left, tokens[pos++]];
+        for (const suffix of ["′", "″"]) {
+          if (!/^[.\d]/.test(tokens[pos])) break;
+          const number = read(32, depth + 1);
+          if (tokens[pos] !== suffix && tokens[pos] !== "°") throw new RangeError();
+          parts.push(number, tokens[pos++]);
+        }
+        left = ranged(bookRow(...parts), begin, pos, 31);
+        continue;
+      }
       if (op === "!" || op === "%") {
         pos++;
         left = ranged(bookRow(left, op), begin, pos, 60);
@@ -126,7 +140,7 @@ export function textbookExpression(source, editable = false) {
           const exponent = lane(right,"exponent",group,1,true);
           // In the stacked entry style the mantissa and power of ten form one
           // visible operand. A sexagesimal suffix supplies its own boundary.
-          const value = bookRow(lane(left,"base",group,0), " × 10", el("sup",{},[exponent]));
+          const value = bookRow(lane(left,"base",group,0), bookText(" × 10"), el("sup",{},[exponent]));
           left = ["°","′","″"].includes(tokens[pos]) ? value : bookRow("(",value,")");
         } else left = bookRow(left, " ᴇ ", right);
       } else if (op === "/" || op === "⁄")

@@ -50,6 +50,7 @@
     "orderTitle": "Önce hangi sayı girilir?",
     "order": "{logValue} için önce tabanı girin. Tuş sırası {logKeys} şeklindedir. {rootValue} için {rootKeys} tuşlarıyla önce kökün derecesini girin. Sağ ok bir sonraki kutuya geçer.",
     "typed": "İfadeyi yazarak girerken {logText} ve {rootText} içinde önce sayıyı yazın.",
+    "dms": "{calculate} uygulamasında derece, dakika ve saniye değerlerinin her birinden sonra {dmsMark} tuşlarına basın. 1 derece 15 dakika girmek için {dmsKeys} sırasını izleyin. Sonuç {dmsFraction} derece (1,25 derece) olur. Radyana dönüştürme ayrı bir işlemdir.",
     "apps": "Aşağıdaki girdileri ilgili uygulamalarda deneyin. Hesap tablosunda bir kaynak hücreyi değiştirip onaylayarak bağlı hücreleri güncelleyin. İstatistikte yoğunluk ile birikimli olasılığı ayırt edin.",
     "errors": "Karmaşık sayı modunda {negativeRoot} karekökün asal değerini verir. Gerçek sayı modunda bu girdi tanım kümesi hatasına yol açar. Tekil bir matrisin tersi yoktur. Menüde oklarla ilerleyin, {enter} ile onaylayın ve Esc ile düzenleyiciye dönün.",
     "deck": "El cihazının tuşları, yukarıdan aşağıya",

@@ -50,6 +50,7 @@
     "orderTitle": "Which number goes first?",
     "order": "For {logValue}, enter the base first with {logKeys}. For {rootValue}, enter the index first with {rootKeys}. The right arrow moves to the next box.",
     "typed": "When typing, put the number first in {logText} and {rootText}.",
+    "dms": "In {calculate}, press {dmsMark} after each value in degrees, minutes or seconds. Try {dmsKeys} for 1 degree 15 minutes. The result is {dmsFraction}, or 1.25°. Converting degrees to radians is a separate step.",
     "apps": "Try the inputs below in their corresponding apps. In the spreadsheet, edit a source cell and evaluate again to update its dependants. In statistics, distinguish a density from a cumulative probability.",
     "errors": "In Complex mode, {negativeRoot} gives the principal square root. In Real mode this input gives a domain error. A singular matrix has no inverse. Use the arrow keys to move through a menu, {enter} to confirm and Esc to return to the editor.",
     "deck": "Handheld keys, from top to bottom",

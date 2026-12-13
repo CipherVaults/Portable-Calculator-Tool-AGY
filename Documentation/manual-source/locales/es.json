@@ -50,6 +50,7 @@
     "orderTitle": "¿Qué número va primero?",
     "order": "Para calcular {logValue}, introduce primero la base con {logKeys}. Para {rootValue}, introduce primero el índice con {rootKeys}. La flecha derecha te lleva a la siguiente casilla.",
     "typed": "Si escribes la fórmula, coloca el número en primer lugar en {logText} y {rootText}.",
+    "dms": "En {calculate}, pulsa {dmsMark} después de cada valor de grados, minutos o segundos. Prueba {dmsKeys} para introducir 1 grado y 15 minutos. El resultado es {dmsFraction} (1,25°). La conversión a radianes se hace por separado.",
     "apps": "Prueba las entradas siguientes en su aplicación. En la hoja de cálculo, modifica una celda de origen y evalúa para actualizar las dependientes. En estadística, distingue la densidad de la probabilidad acumulada.",
     "errors": "En modo complejo, {negativeRoot} da la raíz cuadrada principal. En modo real, la misma entrada da un error de dominio. Una matriz singular no tiene inversa. Recorre el menú con las flechas, confirma con {enter} y vuelve al editor con Esc.",
     "deck": "Teclas del instrumento, de arriba abajo",

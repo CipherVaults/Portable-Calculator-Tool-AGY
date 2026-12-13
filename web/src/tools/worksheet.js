@@ -1,6 +1,47 @@
 import { engineCall } from "../engine.js";
 import { t } from "../i18n.js";
 
+// The repeated ° key delimits degrees, minutes and seconds (guide p. 289).
+// Keep the user's source for editing and replay. Only the engine evaluates
+// the parenthesized arithmetic, including any exponent and leading sign.
+export function sexagesimalInput(source, ans) {
+  if (!source.includes("°")) return source;
+  const tokens = Array.from(source.matchAll(
+    /\[[^\[\]]*\]|(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+|ᴇ(?:[+-]?\d+|\([+-]?\d+\)))?|[A-Za-z_]\w*|[^\s]/gu,
+  ));
+  const numeric = token => /^[.\d]/.test(token);
+  const invalid = () => { throw Error(t("sci.invalid")); };
+  let output = "", previous = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    const first = tokens[i], degrees = first[0];
+    if (/^[°′″]$/.test(degrees)) invalid();
+    if (tokens[i + 1]?.[0] !== "°") continue;
+    if (!numeric(degrees) && (degrees !== "Ans" || ans.endsWith("i"))) invalid();
+    if (numeric(tokens[i - 1]?.[0])) invalid();
+    i++;
+    const parts = [degrees];
+    while (numeric(tokens[i + 1]?.[0])) {
+      const mark = tokens[i + 2]?.[0];
+      const suffix = parts.length === 1 ? "′" : "″";
+      if (parts.length >= 3 || (mark !== "°" && mark !== suffix)) invalid();
+      parts.push(tokens[i + 1][0]);
+      i += 2;
+    }
+    // A pasted temperature such as 20°C must never become 20 × variable C.
+    // Bracketed unit conversions stay intact as single tokens.
+    if (/^[CF]$/i.test(tokens[i + 1]?.[0])) invalid();
+    const [d, m, s] = parts;
+    // In -1°30° the unary sign applies to the whole literal. A negative
+    // previous answer already carries its sign inside the Ans binding.
+    const sign = d === "Ans" && ans.startsWith("-") ? "-" : "+";
+    const rest = s ? "(" + m + "*60+" + s + ")/3600" : m ? m + "/60" : "";
+    const component = rest ? d + sign + rest : d;
+    output += source.slice(previous, first.index) + "(" + component + ")";
+    previous = tokens[i].index + 1;
+  }
+  return output + source.slice(previous);
+}
+
 // Only a final, single capital letter denotes scalar storage. A list destination
 // and a bracketed unit conversion belong to their existing evaluators.
 export function worksheetStore(source) {

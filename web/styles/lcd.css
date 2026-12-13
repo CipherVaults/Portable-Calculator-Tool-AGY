@@ -247,6 +247,19 @@
 #sciNatural {
   min-block-size: 1.6em;
 }
+/* Arabic-Indic digits can reverse terms around an operator even inside an
+   LTR block. Keep each math row in entry order, including stacked operands. */
+#sciExprInput:not(:placeholder-shown),
+#sciDisplay,
+#sciLatestAns,
+.sci-history-math,
+#sciNatural > [aria-hidden="true"],
+#sciNatural .book-row,
+#sciExactDisplay,
+#sciExactDisplay .book-row {
+  direction: ltr;
+  unicode-bidi: isolate-override;
+}
 #sciExactDisplay,
 #sciDisplay {
   text-align: end;

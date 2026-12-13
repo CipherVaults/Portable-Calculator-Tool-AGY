@@ -1,6 +1,7 @@
 import { textbookExpression } from "./textbook.js";
 import { el } from "../dom.js";
 import { t } from "../i18n.js";
+import { normalizeExpressionNumbers } from "../locale-number.js";
 
 // Slot offsets refer to the editable UTF-16 source. The same source can be pasted,
 // copied, restored from history, or assembled by inserting templates on the deck.
@@ -155,8 +156,11 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
     if (field.value) {
       const visual = el("span");
       visual.setAttribute("aria-hidden", "true");
-      visual.append(textbookExpression(field.value, true));
-      view.append(visual, semanticExpression(field.value));
+      // Each digit and decimal separator maps to one UTF-16 code unit.
+      // Parse localized numbers without moving the caret or changing the source.
+      const parsed = normalizeExpressionNumbers(field.value);
+      visual.append(textbookExpression(parsed, true));
+      view.append(visual, semanticExpression(parsed));
     }
     highlight();
   }
@@ -187,7 +191,7 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
       .filter((n) => Number(n.dataset.mathEnd) === at && Number(n.dataset.mathRank) >= 25)
       .sort((a, b) => Number(a.dataset.mathStart) - Number(b.dataset.mathStart));
     if (nodes.length) return Number(nodes[0].dataset.mathStart);
-    const prefix = field.value.slice(0, at);
+    const prefix = normalizeExpressionNumbers(field.value.slice(0, at));
     const match = /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$|[A-Za-z_][A-Za-z_0-9]*$/u.exec(prefix);
     return match?.index ?? at;
   }
@@ -383,7 +387,7 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
     const at=field.selectionStart;
     const node=[...view.querySelectorAll("[data-math-start]")].filter(n=>Number(n.dataset.mathStart)===at &&
       Number(n.dataset.mathRank)>=25).sort((a,b)=>Number(b.dataset.mathEnd)-Number(a.dataset.mathEnd))[0];
-    const atom=/^(?:[\d.]+|[a-zA-Z]+|π)/.exec(field.value.slice(at));
+    const atom=/^(?:[\d.]+|[a-zA-Z]+|π)/.exec(normalizeExpressionNumbers(field.value.slice(at)));
     select(at,node ? Number(node.dataset.mathEnd) : at+(atom?.[0].length || 0));
   }
   return { render, insert, move, undo, wrapFollowing };

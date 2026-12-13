@@ -50,6 +50,7 @@
     "orderTitle": "Welche Zahl kommt zuerst?",
     "order": "Geben Sie für {logValue} zuerst die Basis ein. Die Tastenfolge ist {logKeys}. Bei {rootValue} beginnen Sie mit dem Wurzelexponenten und drücken {rootKeys}. Der Rechtspfeil führt zum nächsten Feld.",
     "typed": "Bei direkter Texteingabe steht in {logText} und {rootText} die Zahl an erster Stelle.",
+    "dms": "Drücken Sie in {calculate} nach jeder Angabe für Grad, Minuten oder Sekunden {dmsMark}. Geben Sie mit {dmsKeys} einen Winkel von 1 Grad und 15 Minuten ein. Das ergibt {dmsFraction} Grad (1,25°). Die Umrechnung ins Bogenmaß erfolgt separat.",
     "apps": "Probiere die Eingaben unten in der angegebenen Anwendung aus. Ändere in der Tabellenkalkulation eine Quellzelle und bestätige, um abhängige Werte zu aktualisieren. Unterscheide in der Statistik zwischen Dichte und kumulierter Wahrscheinlichkeit.",
     "errors": "Im komplexen Modus liefert {negativeRoot} die Hauptwurzel. Im reellen Modus führt diese Eingabe zu einem Bereichsfehler. Eine singuläre Matrix besitzt keine Inverse. Bewege dich im Menü mit den Pfeiltasten, bestätige mit {enter} und kehre mit Esc zum Editor zurück.",
     "deck": "Die Tasten von oben nach unten",

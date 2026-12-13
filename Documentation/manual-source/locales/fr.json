@@ -50,6 +50,7 @@
     "orderTitle": "Quel nombre saisir en premier ?",
     "order": "Pour {logValue}, saisissez d’abord la base avec {logKeys}. Pour {rootValue}, commencez par l’indice avec {rootKeys}. La flèche droite passe à la case suivante.",
     "typed": "En saisie directe, le nombre se place en premier dans {logText} et {rootText}.",
+    "dms": "Dans {calculate}, appuyez sur {dmsMark} après chaque valeur en degrés, minutes ou secondes. Essayez {dmsKeys} pour saisir 1 degré et 15 minutes. Vous obtenez {dmsFraction} (1,25°). La conversion en radians se fait séparément.",
     "apps": "Essayez les saisies ci-dessous dans les applications indiquées. Dans le tableur, modifiez une cellule source et validez pour recalculer les cellules dépendantes. En statistique, distinguez densité et probabilité cumulée.",
     "errors": "En mode complexe, {negativeRoot} donne la racine carrée principale. En mode réel, la même saisie produit une erreur de domaine. Une matrice singulière n’a pas d’inverse. Parcourez le menu avec les flèches, validez avec {enter} et revenez à l’éditeur avec Échap.",
     "deck": "Les touches, de haut en bas",

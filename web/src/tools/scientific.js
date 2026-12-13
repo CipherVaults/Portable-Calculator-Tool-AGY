@@ -12,7 +12,7 @@ import { createProbSimApp } from "./prob-sim.js";
 import { createGraph3dApp } from "./graph3d.js";
 import { createGeometryApp } from "./geometry.js";
 import { createStatLab } from "./stat-lab.js";
-import { worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay } from "./worksheet.js";
+import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay } from "./worksheet.js";
 import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
@@ -483,7 +483,7 @@ export function initScientificTool({
     chooseFormat(saved.approximateDisplay ? "decimal" : resultFormat, saved.approximateDisplay);
     session.schedule();
   }
-  const operator = /^[+*/^!%×÷−→-]/;
+  const operator = /^[+*/^!%×÷−→°-]/;
   function waitingForAnswer() {
     return awaitingResult !== null && awaitingResult.ticket === exprRevision &&
       expression.selectionStart === awaitingResult.caret && expression.selectionEnd === awaitingResult.caret &&
@@ -559,7 +559,7 @@ export function initScientificTool({
     if (host === content && worksheetRows.length) {
       [...worksheetRows].reverse().forEach((row, i) => {
         const position = worksheetStart + worksheetRows.length - i - 1;
-        const button = lcdButton([row.source + " = " + row.display, ...(row.capsule?.warnings || [])].join(" · "), () => {
+        const button = lcdButton("", () => {
           // Recall owns the display immediately, even if another EXE is in flight.
           exprRevision++;
           editingRow = position;
@@ -577,6 +577,13 @@ export function initScientificTool({
           changeTab("worksheet");
           focusWithoutSoftKeyboard(expression);
         });
+        // Keep localized formulas in entry order without overriding the language of warnings.
+        button.append(el("bdi", {
+          className: "sci-history-math",
+          attrs: { dir: "ltr" },
+          text: localizeDigits(row.source + " = " + row.display),
+        }));
+        for (const warning of row.capsule?.warnings || []) button.append(" · " + warning);
         button.dataset.historyIndex = String(i);
         host.append(button);
       });
@@ -624,7 +631,7 @@ export function initScientificTool({
     display.hidden = Boolean(pretty);
     display.textContent =
       evaluated && format === "dms" && dmsText
-        ? dmsText
+        ? localizeDigits(dmsText)
         : localizeDigits(
             textbookDecimal(canonical, format === "eng" ? "ENG" : format === "sci" ? "SCI" : numberFormat, displayPolicy),
           );
@@ -705,7 +712,7 @@ export function initScientificTool({
         display,
       };
     }
-    const indexed = source.replace(
+    const indexed = sexagesimalInput(source, previousAns).replace(
       /\b(FResult|RResult|SimResult|PlyResult)\[(\d+),(\d+)\]/g,
       (_, key, r, c) => {
         const value = bindings[key]?.[Number(r) - 1]?.[Number(c) - 1];
@@ -1482,7 +1489,7 @@ export function initScientificTool({
             display.hidden = false;
             exactDisplay.hidden = true;
             dmsText = r.result.linearText;
-            display.textContent = dmsText;
+            display.textContent = localizeDigits(dmsText);
           } else {
             error.textContent = r.error?.message || t("sci.invalid");
             error.classList.remove("hidden");
@@ -1868,7 +1875,9 @@ export function initScientificTool({
         evaluate(true, null, true);
       } else if (LCD_SECOND[key]) {
         const entry = { radical: "index", power: "base", sin: "trig", cos: "trig", tan: "trig" }[key];
-        insert(LCD_SECOND[key], false, entry);
+        // Other workspaces take ordinary expressions, without worksheet syntax.
+        const token = key === "plus" && activeField() === expression ? "°" : LCD_SECOND[key];
+        insert(token, false, entry);
       } else return;
       modifier = "";
       drawChrome();

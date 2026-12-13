@@ -90,6 +90,7 @@ function localePane(lang, source, catalog) {
           calculate: app("lcd.calculate") }) + '</p>' +
         worked(afterResultExamples, steps => steps.map(math).join(" <br>")) + p(c.correction) + p(c.ansChain) +
         '<h3>' + esc(c.orderTitle) + '</h3>' + p(c.order) + p(c.typed) +
+        '<p>' + prose(c.dms, { calculate: app("lcd.calculate") }) + '</p>' +
         '<h3>' + esc(u.applications) + '</h3>' + p(c.trace) + p(c.apps);
     } else if (id === "statistics-lab") {
       body = p(c.body) + p(c.csv) + '<h3>' + esc(app("lab.models")) + '</h3>' + p(c.models) +
