@@ -264,7 +264,11 @@ const extended = [
     await openRoot(ctx);
     await tap("exe");
     await expectRoot(ctx,-1,0);
-    await tap("right");
+    // A hardware key can move the pointer with no click or form change.
+    // Wait for the saved index before pagehide can flush the document.
+    await page.evaluate("document.activeElement.blur()");
+    for (const type of ["keyDown","keyUp"])
+      await page.send("Input.dispatchKeyEvent",{type,key:"ArrowRight",code:"ArrowRight",windowsVirtualKeyCode:39});
     await expectRoot(ctx,0,1);
     await page.goto(await page.evaluate("location.href"));
     await page.waitFor('document.documentElement.dataset.engineReady==="true"',45000);

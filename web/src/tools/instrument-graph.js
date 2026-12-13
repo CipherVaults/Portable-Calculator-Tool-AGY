@@ -1881,6 +1881,7 @@ export function createInstrumentGraph({
         Math.min(d.result.solution.points.length - 1, d.solutionIndex + delta),
       );
       render();
+      onTraceChange();
       return true;
     } else if (key === "up" || key === "down") {
       let index = d.selected + delta;
