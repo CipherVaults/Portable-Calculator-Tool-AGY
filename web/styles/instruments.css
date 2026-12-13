@@ -2306,7 +2306,7 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
     gap: .4rem;
   }
   :root[data-layout="phone"] body:not(.is-mini-mode) #phoneWorkspace,
-  #phonePctMode {
+  #phonePctMode, #phoneUnitCategory {
     display: block;
     min-inline-size: 0;
     min-block-size: 44px;
@@ -2319,11 +2319,24 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
     border: 1px solid var(--inst-subcard-border);
     border-radius: var(--radius-key);
   }
-  #phonePctMode { inline-size: 100%; color: var(--accent-gold); font-size: max(1rem, 16px); }
+  #phonePctMode, #phoneUnitCategory { inline-size: 100%; color: var(--accent-gold); font-size: max(1rem, 16px); }
   #phoneWorkspace { flex: 1 1 9.2rem; inline-size: 9.2rem; }
   #focusProfileChipBtn { max-inline-size: 100%; min-block-size: 44px; }
   #focusProfileChipLabel { white-space: normal; overflow-wrap: anywhere; }
-  #tool-percent .inst-shell { min-inline-size: 0; padding: .45rem; }
+  #tool-percent .inst-shell, #card-units { min-inline-size: 0; padding: .45rem; }
+  #card-units .inst-shell-head, #card-units .units-cat-pills { display: none; }
+  #phoneUnitCategory { margin-block-end: .45rem; }
+  #card-units .units-stage-card { padding: 0; border: none; background: transparent; box-shadow: none; }
+  #card-units .units-dual-row { gap: .3rem; }
+  #card-units .units-side-box { padding: .5rem; gap: .35rem; }
+  #card-units .units-side-label { font-size: .82rem; letter-spacing: normal; overflow-wrap: anywhere; }
+  #card-units .units-select { min-inline-size: 0; min-block-size: 44px; font-size: max(1rem, 16px); padding-inline: .35rem; }
+  #card-units .units-value-row { padding-inline: .45rem .12rem; }
+  #card-units .units-value-row input { min-inline-size: 0; inline-size: 100%; }
+  #unitsSwapBtn, #unitsSignBtn { inline-size: 44px; min-block-size: 44px; }
+  #unitsSwapBtn { block-size: 44px; justify-self: center; }
+  #card-units .units-exact-strip { flex-wrap: wrap; }
+  #card-units .units-exact-text { overflow-wrap: anywhere; }
   #card-change { gap: .6rem; }
   #card-change .pct-input-stage {
     container-type: inline-size;

@@ -401,12 +401,13 @@
             <span class="inst-shell-sub" id="unitsActiveCategoryBadge">Length · 11 units · exact NIST SP 811</span>
           </div>
           <div class="calc-card-body">
+            <select class="phone-switch" id="phoneUnitCategory" aria-label="Unit converter categories" data-i18n-aria-label="access.unitCats"></select>
             <div class="units-cat-pills" id="unitsCatPills" role="group" aria-label="Unit converter categories" data-i18n-aria-label="access.unitCats"></div>
 
             <div class="units-stage-card">
               <div class="units-dual-row">
                 <div class="units-side-box units-side-from">
-                  <span class="units-side-label" data-i18n="units.fromValue">FROM VALUE &amp; UNIT</span>
+                  <label class="units-side-label" for="unitsValueInput" data-i18n="units.fromValue">FROM VALUE &amp; UNIT</label>
                   <select class="units-select" id="unitsFromSelect" aria-label="From unit" data-i18n-aria-label="units.fromUnit"></select>
                   <div class="units-value-row pct-big-input-wrap">
                     <input class="num-ltr" type="text" inputmode="decimal" id="unitsValueInput" value="1" autocomplete="off" spellcheck="false" data-i18n-placeholder="units.valuePlaceholder" placeholder="100">

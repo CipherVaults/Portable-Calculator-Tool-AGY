@@ -19,7 +19,13 @@ try {
       document.getElementById("unitsExactDefText").children.length > 0);
     const checked = await page.evaluate(async locale => {
       const { engineCall } = await import("./src/engine.js");
-      const { t, localizeDigits } = await import("./src/i18n.js");
+      const { t, localizeDigits, getLocaleMeta, getDigitsMode } = await import("./src/i18n.js");
+      const separators = locale === "ar" && getDigitsMode() === "arabic-indic"
+        ? { decimal: "٫", group: "٬" } : getLocaleMeta(locale);
+      // Derive the expected punctuation directly from the engine string.
+      // Check every digit without converting long values to JavaScript numbers.
+      const shown = raw => localizeDigits(raw.replace(/(\d)([.,])(?=\d)/g,
+        (_, digit, mark) => digit + (mark === "." ? separators.decimal : separators.group)));
       const catalog = (await engineCall("units.catalog")).result;
       let count = 0;
       for (const cat of catalog.categories) {
@@ -35,18 +41,21 @@ try {
           document.getElementById("unitsToSelect").value = target.id;
           input.dispatchEvent(new Event("input", { bubbles:true }));
           const strip = document.getElementById("unitsExactDefText");
-          const expected = localizeDigits(result.steps.find(s => s.kind === "result").text);
+          const expected = shown(result.steps.find(s => s.kind === "result").text);
           const ready = () => [...strip.children].some(child => child.textContent === expected);
           const deadline = performance.now() + 5000;
           while (!ready() && performance.now() < deadline) await new Promise(requestAnimationFrame);
           const text = strip.textContent;
+          const hero = document.querySelector("#unitsResult .units-result-num");
+          if (hero?.textContent !== shown(result.display) || hero.title !== result.value + " " + result.toSymbol)
+            throw Error(JSON.stringify({ locale, req, expected: shown(result.display), actual: hero?.textContent }));
           const wanted = [
-            expected, localizeDigits(result.baseValue), t("units.trace.base"),
+            expected, shown(result.baseValue), t("units.trace.base"),
             t(cat.affine ? "units.trace.formula" : "units.trace.factor"),
             t("units.name." + unit.id.replaceAll("_", ".")),
           ];
           if (result.steps.some(s => s.text.startsWith("Note:"))) wanted.push(t("units.trace.belowZero"));
-          if (result.factor) wanted.push(localizeDigits(result.factor), localizeDigits(result.inverseFactor));
+          if (result.factor) wanted.push(shown(result.factor), shown(result.inverseFactor));
           if (wanted.some(word => !text.includes(word)) ||
             /(?:Via SI base \(|Exact factor:|Definition:|Formula:|value is below absolute zero)/.test(text)) {
             throw Error(JSON.stringify({ locale, req, wanted, text }));

@@ -3,6 +3,7 @@ import { startStaticServer } from "./serve-web.mjs";
 
 // Give the profile and language changes their own origin within browser-boot.
 export async function verifyPhoneWorkspaces(browser) {
+  await verifyUnitPicker(browser);
   const server = await startStaticServer();
   let page;
   try {
@@ -135,6 +136,90 @@ export async function verifyPhoneWorkspaces(browser) {
     console.log("Phone workspaces OK. Verified fit, exact change, presets, Clear, swap, resize focus, keyboard navigation, Workspaces reveal, Casual preset and RTL signs.");
   } finally {
     await page?.close();
+    await server.close();
+  }
+}
+
+async function verifyUnitPicker(browser) {
+  const server = await startStaticServer();
+  const page = await browser.newPage();
+  const read = code => page.evaluate(code);
+  const resize = async width => {
+    await page.setViewport({ width, height:780, mobile:true });
+    await read("document.fonts.ready.then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)))))");
+  };
+  try {
+    await resize(360);
+    await page.goto(server.url + "/?view=units&lang=de&theme=retro");
+    await page.send("Page.bringToFront");
+    await page.waitFor('document.documentElement.dataset.engineReady==="true" && document.hasFocus() && !!unitsResult.querySelector(".units-result-num")',45000);
+    const number = 'unitsResult.querySelector(".units-result-num")';
+    const selected = 'unitsCatPills.querySelector("[aria-pressed=true]")';
+    const fit = async () => {
+      const problems = await read('[' + number + ',unitsResult.querySelector(".units-result-unit"),phoneUnitCategory,unitsFromSelect,unitsValueInput,unitsToSelect].filter(el=>{const r=el.getBoundingClientRect();return !r.width || r.left < -1 || r.top < -1 || r.right > innerWidth+1 || r.bottom > innerHeight+1 || !el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}).map(el=>el.id||el.className)');
+      assert.deepEqual(problems, [], "Units first screen");
+    };
+    await fit();
+    assert.deepEqual(await read("[phoneUnitCategory.options.length,phoneUnitCategory.value,unitsCatPills.offsetWidth]"),[12,"length",0]);
+    await read("phoneUnitCategory.focus()");
+    for (const [key,n,wanted] of [["ArrowDown",40,"mass"],["ArrowDown",40,"temperature"],["Home",36,"length"]]) {
+      for (const type of ["keyDown","keyUp"])
+        await page.send("Input.dispatchKeyEvent",{type,key,code:key,windowsVirtualKeyCode:n});
+      assert.deepEqual(await read("[phoneUnitCategory.value,"+selected+".dataset.unitCat,document.activeElement.id]"),[wanted,wanted,"phoneUnitCategory"]);
+    }
+    await read('unitsFromSelect.value="km"; unitsToSelect.value="m"; unitsValueInput.value="1,2345"; unitsValueInput.dispatchEvent(new Event("input",{bubbles:true}))');
+    await page.waitFor(number+'?.title === "1234.5 m"');
+    assert.equal(await read(number+'.textContent'),"1.234,5");
+    assert.equal(await read('unitsAllGrid.querySelector("[data-unit-id=m] .units-tile-val").textContent'),"1.234,5");
+    await fit();
+    await resize(1024);
+    await page.waitFor("document.activeElement === "+selected);
+    await resize(390);
+    await page.waitFor("document.activeElement === phoneUnitCategory");
+    await read("unitsValueInput.focus(); unitsValueInput.setSelectionRange(1,4)");
+    await resize(1024);
+    await resize(360);
+    assert.deepEqual(await read("[document.activeElement.id,unitsValueInput.value,unitsValueInput.selectionStart,unitsValueInput.selectionEnd,unitsToSelect.value]"),["unitsValueInput","1,2345",1,4,"m"]);
+
+    // A decimal and a grouping separator trade places between these locales.
+    const language = async locale => {
+      await read('settingsBtn.click(); settingsLangSelect.value=' + JSON.stringify(locale) +
+        '; settingsLangSelect.dispatchEvent(new Event("change",{bubbles:true}))');
+      await page.waitFor('document.documentElement.lang===' + JSON.stringify(locale));
+      await read("closeSettingsXBtn.click()");
+    };
+    const input = value => read('unitsValueInput.value=' + JSON.stringify(value) +
+      '; unitsValueInput.dispatchEvent(new Event("input",{bubbles:true}))');
+    await language("en");
+    assert.equal(await read("unitsValueInput.value"), "1.2345");
+    await input("1.234");
+    await page.waitFor(number + '?.title==="1234 m"');
+    await language("de");
+    assert.equal(await read("unitsValueInput.value"), "1,234");
+    await read('unitsToSelect.value="cm"; unitsToSelect.dispatchEvent(new Event("change",{bubbles:true}))');
+    await page.waitFor(number + '?.title.endsWith(" cm")');
+    assert.equal(await read(number + ".title"), "123400 cm");
+    assert.equal(await read(number + ".textContent"), "123.400");
+    assert.ok(await read('unitsExactDefText.textContent.includes("123.400 cm")'));
+    await input("1,");
+    await language("en");
+    assert.equal(await read("unitsValueInput.value"), "1.");
+    await input("1,2");
+    await page.waitFor('unitsValueInput.getAttribute("aria-invalid")==="true"');
+    await language("de");
+    await read('unitsToSelect.value="m"; unitsToSelect.dispatchEvent(new Event("change",{bubbles:true}))');
+    await read('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
+    assert.deepEqual(await read('[unitsValueInput.value,unitsValueInput.getAttribute("aria-invalid"),copyUnitsBtn.disabled]'),
+      ["1,2", "true", true], "Invalid draft must remain invalid until edited");
+    await read("unitsSignBtn.click()");
+    await page.waitFor(number + '?.title==="-1200 m"');
+    assert.equal(await read("unitsValueInput.value"), "-1,2");
+    await input("1,25");
+    await page.waitFor(number + '?.title==="1250 m"');
+    assert.deepEqual(page.getErrors(), []);
+    console.log("Phone Units OK. Category navigation, first-screen fit, locale formatting, selection and resize focus.");
+  } finally {
+    await page.close();
     await server.close();
   }
 }

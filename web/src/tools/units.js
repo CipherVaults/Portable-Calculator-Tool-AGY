@@ -5,7 +5,7 @@
 
 import { engineCall } from "../engine.js";
 import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList } from "../dom.js";
-import { getCurrentLocale, localizeDigits, t } from "../i18n.js";
+import { formatLocaleNumber, getCurrentLocale, getDigitsMode, localizeDigits, t } from "../i18n.js";
 import { formatLocaleScalarInput, parseLocalizedNumber } from "../locale-number.js";
 
 export const UNIT_CATEGORY_DOTS = {
@@ -34,6 +34,7 @@ export function initUnitsTool({
   surface = "main",
 }) {
   let categories = [];
+  let fieldLocale = getCurrentLocale(), fieldDigits = getDigitsMode();
   let activeCategoryId = "length";
   let lastResult = null;
   let lastError = null;
@@ -41,6 +42,7 @@ export function initUnitsTool({
   let busyChain = Promise.resolve();
 
   const catPillsEl = byId("unitsCatPills");
+  const phoneCategory = byId("phoneUnitCategory");
   const catBadgeEl = byId("unitsActiveCategoryBadge");
   const valueInput = byId("unitsValueInput");
   const signBtn = byId("unitsSignBtn");
@@ -92,7 +94,12 @@ export function initUnitsTool({
     const cat = categories.find(item => item.id === inputs?.category);
     const from = cat?.units.find(unit => unit.id === inputs.from);
     const to = cat?.units.find(unit => unit.id === inputs.to);
-    const math = text => el("bdi", { className: "num-ltr", text: localizeDigits(text) });
+    // Only localize numeric punctuation in the displayed working. The stored
+    // trace and exact values retain their original machine-readable spelling.
+    const math = text => el("bdi", {
+      className: "num-ltr",
+      text: text.replace(/\d+(?:,\d{3})*(?:\.\d+)?/g, displayNumber),
+    });
     const labeled = (label, value) => [label, " · ", math(value)];
     const definitionLabels = {
       "Exact": "units.exactDefinition", "Binary": "units.trace.binary", "Decimal": "units.trace.decimal",
@@ -211,6 +218,12 @@ export function initUnitsTool({
     }
   }
 
+  // Preserve the engine's displayed precision, including very long values.
+  // Its grouping character is always a comma, independent of the input locale.
+  function displayNumber(text) {
+    return formatLocaleNumber(text.replaceAll(",", ""), { grouping: text.includes(",") });
+  }
+
   function renderResultBox(
     text,
     { isError = false, unitSymbol = "", fullValue = null, isApprox = false, exactRatio = null } = {},
@@ -222,7 +235,7 @@ export function initUnitsTool({
       resultEl.replaceChildren(el("div", { className: "result-primary" }, [prefix, valSpan]));
       return;
     }
-    const localizedNum = localizeDigits(text);
+    const localizedNum = displayNumber(text);
     const numSpan = el("span", {
       className: "units-result-num num-ltr",
       text: localizedNum,
@@ -269,7 +282,7 @@ export function initUnitsTool({
     resultEl.replaceChildren(...children);
   }
 
-  function renderCategoryPills() {
+  function renderCategoryPills(refreshLabels = false) {
     if (!catPillsEl) return;
     const pills = categories.map((cat) => {
       const dotClass = UNIT_CATEGORY_DOTS[cat.id] || "";
@@ -290,8 +303,23 @@ export function initUnitsTool({
       btn.addEventListener("click", () => selectCategory(cat.id, true));
       return btn;
     });
+    const keepFocus = catPillsEl.contains(document.activeElement);
     catPillsEl.replaceChildren(...pills);
+    if (refreshLabels || !phoneCategory.options.length) {
+      phoneCategory.replaceChildren(...categories.map(cat =>
+        el("option", { value: cat.id, text: categoryName(cat) })));
+    }
+    phoneCategory.value = activeCategoryId;
+    if (keepFocus) focusCategory();
   }
+
+  function focusCategory() {
+    const control = phoneCategory.getClientRects().length ? phoneCategory :
+      catPillsEl.querySelector('[aria-pressed="true"]');
+    control?.focus();
+  }
+
+  phoneCategory.addEventListener("change", () => selectCategory(phoneCategory.value));
 
   function populateUnitSelects(cat, fromOverride = null, toOverride = null) {
     if (!cat || !fromSelect || !toSelect) return;
@@ -337,7 +365,7 @@ export function initUnitsTool({
         },
         [
           el("div", { className: "units-tile-head" }, headChildren),
-          el("bdi", { className: "units-tile-val num-ltr", text: localizeDigits(item.display) }),
+          el("bdi", { className: "units-tile-val num-ltr", text: displayNumber(item.display) }),
           el("span", { className: "units-tile-name", text: unitName(item) }),
         ]
       );
@@ -368,6 +396,26 @@ export function initUnitsTool({
     if (toSciBtn) toSciBtn.disabled = true;
   }
 
+  function useCurrentLocale() {
+    fieldLocale = getCurrentLocale();
+    fieldDigits = getDigitsMode();
+  }
+
+  // A period in 1.234 can change from decimal point to thousands separator.
+  // Parse with the locale used for entry. Keep invalid drafts untouched and
+  // invalid until the user edits, even if a new locale would accept the text.
+  function relocalizeInput() {
+    if (fieldLocale === getCurrentLocale() && fieldDigits === getDigitsMode()) return;
+    const raw = valueInput.value.trim();
+    const parsed = parseLocalizedNumber(raw, fieldLocale);
+    if (!parsed.ok) return;
+    useCurrentLocale();
+    if (parsed.empty) return;
+    const sign = raw.startsWith("+") ? "+" : "";
+    const pendingPoint = /[.,٫]$/.test(raw) ? "." : "";
+    valueInput.value = sign + formatLocaleScalarInput(parsed.canonical + pendingPoint, fieldLocale);
+  }
+
   function runConvert(saveMode = "none") {
     busyChain = busyChain.then(async () => {
       const cat = currentCategory();
@@ -379,7 +427,7 @@ export function initUnitsTool({
         cancelAutoSave("units:" + cat.id);
         return;
       }
-      const parsed = parseLocalizedNumber(rawVal, getCurrentLocale());
+      const parsed = parseLocalizedNumber(rawVal, fieldLocale);
       if (!parsed.ok) {
         setValueError({ code: parsed.code, messageKey: parsed.messageKey });
         clearOutput();
@@ -466,6 +514,7 @@ export function initUnitsTool({
   // Sign ± toggle button
   signBtn?.addEventListener("click", () => {
     if (!valueInput) return;
+    useCurrentLocale();
     const raw = valueInput.value.trim();
     if (!raw) {
       valueInput.value = "-";
@@ -481,6 +530,7 @@ export function initUnitsTool({
   document.querySelectorAll("#card-units [data-unit-quick]").forEach((btn) => {
     btn.addEventListener("click", () => {
       if (!valueInput) return;
+      useCurrentLocale();
       valueInput.value = btn.dataset.unitQuick || "1";
       document.querySelectorAll("#card-units [data-unit-quick]").forEach((chip) => {
         chip.classList.toggle("is-active", chip === btn);
@@ -489,7 +539,10 @@ export function initUnitsTool({
     });
   });
 
-  valueInput?.addEventListener("input", () => runConvert("auto"));
+  valueInput?.addEventListener("input", () => {
+    useCurrentLocale();
+    runConvert("auto");
+  });
   valueInput?.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter") {
       ev.preventDefault();
@@ -564,12 +617,14 @@ export function initUnitsTool({
 
   return {
     ready: readyPromise,
+    focusCategory,
     traceRows,
     onLocaleChanged() {
+      relocalizeInput();
       const cat = currentCategory();
       if (!cat) return;
       if (lastError) setValueError(lastError);
-      renderCategoryPills();
+      renderCategoryPills(true);
       populateUnitSelects(cat, fromSelect.value, toSelect.value);
       if (typeof onCategorySelected === "function") {
         onCategorySelected(cat.id, categoryName(cat), cat.units.length);
@@ -605,7 +660,8 @@ export function initUnitsTool({
       const catId = inp.category || entry?.calculator || "length";
       selectCategory(catId, false, inp.from || null, inp.to || null);
       if (valueInput && inp.value !== undefined) {
-        valueInput.value = formatLocaleScalarInput(inp.value, getCurrentLocale());
+        useCurrentLocale();
+        valueInput.value = formatLocaleScalarInput(inp.value, fieldLocale);
       }
       await runConvert("none");
       return "card-units";
