@@ -456,3 +456,11 @@ The keypad keeps its original positions and shared Page rocker. The 48 circular 
 `node --test scripts/instrument-geometry-qa.test.mjs` passed three groups covering shape, registration and travel. `node scripts/instrument-light-qa.mjs` checked 576 rendered cap surfaces across three themes, two contrasts and two viewport sizes. The minimum computed ink contrast against the sampled reading area was 6.96 to 1 in normal and 13.71 to 1 in high contrast. Maximum contrast within a face was 1.33 to 1. The independent checks rejected a bright dome and illegible ink. These tests cannot establish real-world legibility or tactile preference.
 
 Hosted QA for `2ea870b` reported a failure on Ubuntu. Keep the gate open for independent review. Physical phones, pinned launch icons, macOS behavior, the other M1 corrections and final acceptance remain outstanding.
+
+## E-18 · Scientific worksheet recall
+
+13 December 2026 · M4 · Development on `d9a6c45`. After saving 2 + 3, submitting 7 + 8 and recalling the earlier row in one event turn could display and save 2 + 3 = 15. The regression failed on the prior built web app. This is a controlled ordering test. Its frequency during normal use is unknown.
+
+EXE now captures which worksheet row to change at submission. A subsequent recall controls the display. Pending calculations still resolve Ans in sequence, and row positions survive the 30-row window shifting. Editing the recalled formula to 2 + 4 keeps the later 7 + 8 row with prior answer 6 and latest answer 15.
+
+The isolated export with these two changed code files passed `node scripts/build-web.mjs`, `node scripts/check-web.mjs` and `node scripts/browser-boot.mjs` using the existing E-16 engine. The focused browser test also passed 17 consecutive cycles across the row limit. Native and physical-device qualification remains open. The preceding hosted run on `d9a6c45` passed Windows and repeated the Ubuntu failure under independent review.

@@ -289,6 +289,9 @@ export function initScientificTool({
     seed = session.initial?.seed ?? 1,
     worksheetText = session.initial?.calculator.special ?? "";
   let worksheetRows = session.initial?.worksheet ?? [];
+  // Positions remain stable when the oldest row drops out of the 30-row window.
+  // The epoch changes when a different document takes over the instrument.
+  let worksheetStart = 0, worksheetEpoch = 0;
   const listBook = createStatLists(session);
   const variableData = Object.assign(Object.create(null), session.initial?.variableData);
   const extraApps = new Set(["financial", "database", "probsim", "graph3d", "geometry"]);
@@ -456,8 +459,15 @@ export function initScientificTool({
     host.replaceChildren();
     if (host === content && worksheetRows.length) {
       [...worksheetRows].reverse().forEach((row, i) => {
+        const position = worksheetStart + worksheetRows.length - i - 1;
         const button = lcdButton([row.source + " = " + row.display, ...(row.capsule?.warnings || [])].join(" · "), () => {
-          editingRow = worksheetRows.length - i - 1;
+          // Recall owns the display immediately, even if another EXE is in flight.
+          exprRevision++;
+          editingRow = position;
+          error.textContent = (row.capsule?.warnings || []).join(" · ");
+          error.classList.toggle("hidden", !error.textContent);
+          expression.removeAttribute("aria-invalid");
+          dmsText = null;
           expression.value = row.source;
           angleUnit = row.unit;
           canonical = row.value;
@@ -648,10 +658,13 @@ export function initScientificTool({
         Array.isArray(v) ? v.map(w => typeof w === "string" ? w : JSON.stringify(w)) : v ? [String(v)] : [])],
       bindingsSnapshot: structuredClone(row.bindings) };
   }
-  async function calculateSource(source, unit, previousAns, ticket, save, approximate) {
+  async function calculateSource(source, unit, previousAns, request) {
+    const { ticket, save, approximate, target, epoch } = request;
+    if (epoch !== worksheetEpoch) return;
     try {
-      const idx = save ? editingRow : null;
+      const idx = target === null ? null : target - worksheetStart;
       const edited = idx === null ? null : worksheetRows[idx];
+      if (idx !== null && !edited) throw Error(t("sci.invalid"));
       const listEdit = listBook.beginWorksheet();
       const draftLists = listEdit.lists;
       const bindings = {
@@ -691,12 +704,13 @@ export function initScientificTool({
           applyLists(row);
         }
       }
+      if (epoch !== worksheetEpoch) return;
       if (save) {
         listEdit.apply(changedLists);
-        worksheetRows = (edited ? worksheetRows.slice(0, idx) : worksheetRows)
-          .concat(replacements)
-          .slice(-30);
-        editingRow = null;
+        const updated = (edited ? worksheetRows.slice(0, idx) : worksheetRows).concat(replacements);
+        worksheetStart += Math.max(0, updated.length - 30);
+        worksheetRows = updated.slice(-30);
+        if (ticket === exprRevision) editingRow = null;
         seed = row.nextSeed;
       }
       ans = row.value;
@@ -757,9 +771,12 @@ export function initScientificTool({
       unit = angleUnit,
       ticket = ++exprRevision;
     if (!source.trim()) return Promise.resolve();
+    // Bind the edit destination at submission. Resolve Ans only when preceding
+    // calculations finish so queued expressions can still build on one another.
+    const request = { ticket, save, approximate, target: save ? editingRow : null, epoch: worksheetEpoch };
     pending = pending
       .catch(() => {})
-      .then(() => calculateSource(source, unit, previousAns ?? ans, ticket, save, approximate));
+      .then(() => calculateSource(source, unit, previousAns ?? ans, request));
     return pending;
   }
   function changeTab(next) {
@@ -2008,6 +2025,7 @@ export function initScientificTool({
       }
     } else {
       setApp("calculate", "worksheet");
+      exprRevision++;
       expression.value = data.expression || "";
       angleUnit = data.angleUnit || "deg";
       if (data.bindings && typeof data.bindings === "object") {
@@ -2056,6 +2074,10 @@ export function initScientificTool({
     exponentKey = o.exponentKey ?? "engineering";
     seed = saved.seed ?? 1;
     worksheetText = c.special ?? "";
+    exprRevision++;
+    worksheetEpoch++;
+    worksheetStart = 0;
+    editingRow = null;
     worksheetRows = Array.isArray(saved.worksheet) ? saved.worksheet : [];
     for (const k of Object.keys(variableData)) delete variableData[k];
     if (saved.variableData && typeof saved.variableData === "object") {

@@ -13,6 +13,48 @@ export const HOME_TILE_OVERFLOW = `[...document.querySelectorAll("#sciHomeGrid [
     content.left < box.left - 0.5 || content.right > box.right + 0.5;
 }).map((tile) => tile.dataset.app)`;
 
+// Keep the submission and recall in one event turn. The order is reproducible
+// regardless of whether the engine is a Web Worker or a native invocation.
+export async function verifyWorksheetRecall(page) {
+  const saved = 'JSON.parse(localStorage.getItem("pcalc:instrument:main"))?.document';
+  const result = `(() => {
+    const doc = ${saved};
+    const display = sciDisplay.hidden ? sciExactDisplay.getAttribute("aria-label") : sciDisplay.textContent;
+    return [sciExprInput.value, display, doc.calculator.expression, doc.calculator.canonical,
+      doc.calculator.ans, doc.worksheet.slice(-2).map(r => [r.source, r.value])];
+  })()`;
+  const type = source => page.evaluate(`(() => {
+    sciExprInput.value = ${JSON.stringify(source)};
+    sciExprInput.dispatchEvent(new Event("input", {bubbles:true}));
+  })()`);
+  const press = id => `document.querySelector('[data-key-id="${id}"]').click()`;
+  const waitForRow = source => page.waitFor(
+    `(${saved})?.worksheet?.at(-1)?.source === ${JSON.stringify(source)}`,
+  );
+  await page.evaluate(press("ac"));
+  await type("2+3");
+  await page.evaluate(press("exe"));
+  await waitForRow("2+3");
+  await type("7+8");
+  await page.evaluate(`(() => {
+    ${press("exe")};
+    ${press("next")};
+    sciLcdViewport.querySelector('[data-history-index="0"]').click();
+  })()`);
+  await waitForRow("7+8");
+  assert.deepEqual(await page.evaluate(result),
+    ["2+3", "5", "2+3", "5", "15", [["2+3","5"], ["7+8","15"]]],
+    "A delayed answer cannot take over a recalled formula or overwrite its row");
+  await type("2+4");
+  await page.evaluate(press("exe"));
+  await page.waitFor(`(${saved})?.worksheet?.at(-2)?.source === "2+4"`);
+  assert.deepEqual(await page.evaluate(result),
+    ["2+4", "6", "2+4", "6", "15", [["2+4","6"], ["7+8","15"]]],
+    "The correction stays on the recalled row, even after the other answer lands");
+  assert.equal(await page.evaluate(`(${saved}).worksheet.at(-1).prior`), "6");
+  await page.evaluate(press("ac"));
+}
+
 export async function verifyScientificUi(page) {
   const click = (selector) =>
     page.evaluate("document.querySelector(" + JSON.stringify(selector) + ").click()");
@@ -68,6 +110,7 @@ export async function verifyScientificUi(page) {
   await key("next");
   assert.equal(await page.evaluate("sciLcdSoftbar.lastElementChild.disabled"), true);
   await open("calculate");
+  await verifyWorksheetRecall(page);
   assert.deepEqual(
     await page.evaluate('[sciLcdStatus.firstElementChild.textContent, sciLcdStatus.querySelector("svg") !== null]'),
     ["Deg", false],
