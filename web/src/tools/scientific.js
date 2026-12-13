@@ -442,6 +442,10 @@ export function initScientificTool({
     return app === "calculate" && tab === "worksheet" && !lcdScreenStack.length;
   }
   function activeField() {
+    if (graphApp() && tab === "functions") {
+      const field = graph.functionField(lastField);
+      if (field) return field;
+    }
     if (lastField?.isConnected && content.contains(lastField)) return lastField;
     if (app === "calculate" && tab === "worksheet") return expression;
     return content.querySelector("input:not([disabled]),textarea");
@@ -1988,7 +1992,8 @@ export function initScientificTool({
       insert({ power: "*10^(□)", mantissa: "ᴇ", engineering: "ᴇ(□)" }[exponentKey]);
       return;
     }
-    const token = LCD_PRIMARY[key] ?? (/^\d$/.test(key) ? key : null);
+    const variable = key === "var-x" && graphApp() ? activeField()?.dataset.graphVariable : null;
+    const token = variable ?? LCD_PRIMARY[key] ?? (/^\d$/.test(key) ? key : null);
     if (token !== null) insert(token, false, ["sin", "cos", "tan"].includes(key) ? "trig" : null);
   }
   document.addEventListener("keydown", (ev) => {

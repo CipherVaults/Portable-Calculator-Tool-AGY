@@ -140,13 +140,17 @@ async function expectRoot({page}, x, index) {
 const extended = [
   ["Down previews the second curve and OK solves it without opening another menu", async ctx => {
     const {tap,page} = ctx;
+    await page.evaluate('document.querySelector("[data-wb-choice=graph]").click()');
     await openRoot(ctx);
     await tap("down");
+    await page.waitFor('!!document.querySelector(".ig-companion .ig-canvas")');
+    assert.equal(await page.evaluate('document.querySelectorAll(".ig-companion .ig-coordinate, .ig-companion .ig-readout").length'),0);
     assert.equal(await page.evaluate('sciLcdViewport.querySelector(".ig-root-picker select").value'), "f2");
     assert.equal(await page.evaluate('(' + doc + ')?.selected'), 0);
     await tap("up","down","ok");
     await page.waitFor('(' + readout + ')?.includes("Root") && (' + readout + ')?.includes("(2.5, 0)")');
     await page.waitFor('(' + doc + ')?.selected===1');
+    await page.waitFor('document.querySelector(".ig-companion .ig-coordinate")?.textContent === "(2.5, 0)"');
   }],
   ["Right during the first solve advances to the next root", async ctx => {
     await openRoot(ctx);

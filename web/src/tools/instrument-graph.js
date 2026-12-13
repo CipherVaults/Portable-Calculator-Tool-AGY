@@ -859,6 +859,17 @@ export function createInstrumentGraph({
       }
     });
   }
+  // During curve choice both plots preview the candidate line. Neither
+  // accepts a Trace gesture or displays the last committed coordinates.
+  function curvePreview() {
+    const plot = igElement("div", "ig-plot");
+    const canvas = igElement("canvas", "ig-canvas");
+    canvas.dataset.instrumentGraph = app;
+    canvas.setAttribute("aria-hidden", "true");
+    plot.append(canvas);
+    observer?.observe(canvas);
+    return plot;
+  }
   function canvasView(host, compact) {
     const wrap = igElement("div", "ig-plot"),
       canvas = igElement("canvas", "ig-canvas");
@@ -1142,7 +1153,6 @@ export function createInstrumentGraph({
         if(app==="graph"){
           const row=igElement("div","ig-function-row"), expr=inputs.get("y"+i), symbol=inputs.get("relation"+i);
           const exprLabel=expr.parentElement,symbolLabel=symbol.parentElement;
-          expr.setAttribute("aria-label","ƒ"+igSubscript(i)+"(t)");
           symbol.setAttribute("aria-label",t("graph.plotType")+" "+String(i+1));
           row.append(symbolLabel,exprLabel);form.append(row);
           const detail = igElement("details");
@@ -1150,6 +1160,29 @@ export function createInstrumentGraph({
           for (const prefix of ["enabled","type","x","line","color","xMin","xMax","parameterMin","parameterMax","parameterPitch"]) detail.append(inputs.get(prefix+i).parentElement);
           form.append(detail);
         }
+        const type = inputs.get(app === "projected" ? "plotType" : "type"+i);
+        const axis = inputs.get("relation"+i);
+        const x = inputs.get("x"+i), y = inputs.get("y"+i);
+        // The draft may differ from the plotted slot. Keep the independent
+        // variable and the accessible expression name in step with that draft.
+        const updateVariable = () => {
+          const kind = app === "dynamic" && type.value === "rect" ? d.plotType : type.value;
+          const horizontal = axis?.value.startsWith("x");
+          const variable = kind === "parametric" ? "t" : kind === "polar" ? "θ" : horizontal ? "y" : "x";
+          // Uppercase T is a coefficient. The graph compiler reserves t for the parameter.
+          x.dataset.graphVariable = "t";
+          y.dataset.graphVariable = variable;
+          x.setAttribute("aria-label", "x"+igSubscript(i)+"(t)");
+          const prefix = kind === "polar" ? "r" : kind === "parametric" ? "y" : horizontal ? "x" : "ƒ";
+          y.setAttribute("aria-label", prefix+igSubscript(i)+"("+variable+")");
+          x.parentElement.hidden = kind !== "parametric";
+        };
+        for (const selector of [type,axis]) {
+          if (!selector) continue;
+          selector.addEventListener("change", updateVariable);
+          selector.addEventListener("input", updateVariable);
+        }
+        updateVariable();
       }
       if (app==="graph") field("region",t("bundle.region"),d.region,[["union","∪"],["intersection","∩"]]);
       if (app === "graph") {
@@ -1271,12 +1304,7 @@ export function createInstrumentGraph({
         // Keep a native picker for touch and assistive technology. Highlight
         // the proposed curve without changing the committed selection.
         form.classList.add("ig-root-picker");
-        const preview = igElement("div", "ig-plot");
-        const canvas = igElement("canvas", "ig-canvas");
-        canvas.dataset.instrumentGraph = app;
-        canvas.setAttribute("aria-hidden", "true");
-        preview.append(canvas);
-        form.prepend(preview);
+        form.prepend(curvePreview());
         const choice = inputs.get("selected");
         choice.dir = "ltr";
         choice.addEventListener("input", repaint);
@@ -1524,7 +1552,8 @@ export function createInstrumentGraph({
       if (d.error) companion.append(igElement("output", "ig-error", d.error));
       else if (companionTab === "table") displayTable(companion, false);
       else {
-        canvasView(companion, false);
+        if (preview) companion.append(curvePreview());
+        else canvasView(companion, false);
         const details = igElement("div", "ig-details"),
           tableBox = igElement("div", "ig-table-box");
         if (d.result?.table) {
@@ -1533,7 +1562,7 @@ export function createInstrumentGraph({
           details.append(tableBox);
         }
         const analysis = igElement("div", "ig-analysis"),
-          value = d.action ? d.result?.solution?.integral : null;
+          value = !preview && d.action ? d.result?.solution?.integral : null;
         if (value != null) {
           analysis.append(
             igElement("h3", null, label(d.action)),
@@ -1543,7 +1572,7 @@ export function createInstrumentGraph({
         }
         const coordinate = d.action && d.showSolution
           ? d.result?.solution?.points?.[d.solutionIndex] : d.result?.tracePoint;
-        if (coordinate) analysis.append(igElement("div", "ig-coordinate", pointLabel(coordinate)));
+        if (!preview && coordinate) analysis.append(igElement("div", "ig-coordinate", pointLabel(coordinate)));
         if (app === "conic") features(analysis);
         details.append(analysis);
         companion.append(details);
@@ -2234,6 +2263,19 @@ export function createInstrumentGraph({
       observer?.disconnect();
     },
     move,
+    functionField(previous) {
+      if (tab !== "functions" || app === "conic") return null;
+      const form = lcd?.querySelector("form.ig-form");
+      if (!form) return null;
+      const focused = document.activeElement;
+      const field = form.contains(focused) && focused.matches("input,select") ? focused : previous;
+      const name = form.contains(field) ? field?.dataset.graphField : "";
+      if (name && field.tagName === "INPUT" && !field.closest("details:not([open]), [hidden]"))
+        return field;
+      // A closed details panel must never receive an invisible keystroke.
+      const row = name?.match(/^(?:type|relation|x|y)(\d+)$/)?.[1] ?? "0";
+      return form.querySelector('[data-graph-field="y'+row+'"]');
+    },
     startTraceEntry,
     traceBack,
     tools,
