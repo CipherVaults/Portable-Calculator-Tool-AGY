@@ -46,7 +46,7 @@
     "editing": "按 {shift} 或 {alpha} 使用键面上标注的第二功能或字母。输入分式时，先填分子，向下移至分母，再向右移出分式。用 {format} 切换结果的显示方式。通过 {catalog} 查找函数，通过 {tools} 查看当前应用的操作。角度单位可在仪器设置中确认。",
     "nextKeys": "打开{settings}，选择{section}。在{calculate}中，每次尝试前先按 {ac}。第一次按 {exe} 后，等到显示 {five}，不要移动光标。",
     "correction": "默认情况下，按运算符会沿用上次的结果，按数字则开始新的计算。编辑原算式时，先算乘法再算加法。无论采用哪种设置，都可以先移动光标来编辑原算式。输入 {quick} {exe} 后，先按 {editKeys}，再按 {continueKeys}，结果是 {fourteen}。",
-    "ansChain": "依次按 {alpha} 和 {format} 即可输入 {ans}。分三行输入 {ansChain}，最后的结果是 {seven}。把第一行的 {two} 改成 {five}，再按 {exe}，三行结果变为 {updated}。修改的那一行显示 {five}，而 {ans} 保存的是最后的结果 {sixteen}。",
+    "ansChain": "依次按 {alpha} 和 {format} 即可输入 {ans}。分三行输入 {ansChain}，最后的结果是 {seven}。把第一行的 {two} 改成 {five}，再按 {exe}，三行结果变为 {updated}。修改的那一行显示 {five}，而 {ans} 保存的是最后的结果 {sixteen}。要把 {five} 存入 A，依次按 {five}、{shift}、x、{alpha}、x 和 {exe}。A × 3 的结果是 15。修改赋值式后再次按 {exe}，后续各行会重新计算。要取消，请在按 {exe} 之前按 {ac}。VARIABLE 菜单中的 A ← Ans 是另一条命令，用于把最新结果存入 A。",
     "orderTitle": "先输入哪个数？",
     "order": "计算 {logValue} 时，按 {logKeys}，先输入底数。计算 {rootValue} 时，按 {rootKeys}，先输入根指数。按向右键移到下一个输入框。",
     "typed": "直接键入公式时，{logText} 的真数和 {rootText} 的被开方数都写在前面。",

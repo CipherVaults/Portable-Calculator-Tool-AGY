@@ -46,7 +46,7 @@
     "editing": "{shift} 또는 {alpha}로 키에 인쇄된 보조 기능이나 문자를 선택합니다. 분수에서는 분자를 입력한 뒤 아래로 이동해 분모를 쓰고 오른쪽으로 빠져나옵니다. {format}으로 결과 표시 방식을 바꿉니다. 함수는 {catalog}, 현재 앱의 작업은 {tools}에서 찾을 수 있습니다. 각도 단위는 기기 설정에서 확인하세요.",
     "nextKeys": "{settings}을 열고 {section}를 선택하세요. {calculate}에서 각 예제를 시작하기 전에 {ac}를 누르세요. 처음 {exe}를 누른 뒤에는 커서를 움직이지 말고 {five}가 표시될 때까지 기다리세요.",
     "correction": "기본 설정에서는 연산자를 누르면 이전 결과를 사용하고 숫자를 누르면 새 계산을 시작합니다. 원래 수식을 편집하면 곱셈이 덧셈보다 먼저 계산됩니다. 두 모드 모두 커서를 먼저 움직이면 수식을 편집할 수 있습니다. {quick} {exe} 다음에 {editKeys}를 누르고 이어서 {continueKeys}를 누르면 결과는 {fourteen}입니다.",
-    "ansChain": "{alpha} 다음에 {format}을 누르면 {ans}를 입력할 수 있습니다. {ansChain}을 세 줄로 나누어 입력하면 마지막 결과는 {seven}입니다. 첫 줄의 {two}를 {five}로 바꾸고 {exe}를 누르면 결과가 차례로 {updated}이 됩니다. 수정한 줄에는 {five}가 표시되고 {ans}에는 마지막 결과인 {sixteen}이 저장됩니다.",
+    "ansChain": "{alpha} 다음에 {format}을 누르면 {ans}를 입력할 수 있습니다. {ansChain}을 세 줄로 나누어 입력하면 마지막 결과는 {seven}입니다. 첫 줄의 {two}를 {five}로 바꾸고 {exe}를 누르면 결과가 차례로 {updated}이 됩니다. 수정한 줄에는 {five}가 표시되고 {ans}에는 마지막 결과인 {sixteen}이 저장됩니다. A에 {five}를 저장하려면 {five}, {shift}, x, {alpha}, x, {exe}를 차례로 누르세요. A × 3의 결과는 15입니다. 대입식을 수정하고 {exe}를 다시 누르면 이후의 줄도 다시 계산됩니다. 취소하려면 {exe}를 누르기 전에 {ac}를 누르세요. VARIABLE 메뉴의 A ← Ans는 마지막 결과를 A에 저장하는 별도 명령입니다.",
     "orderTitle": "어떤 수를 먼저 입력할까요?",
     "order": "{logValue}를 계산할 때는 {logKeys} 순서로 밑을 먼저 입력하세요. {rootValue}를 계산할 때는 {rootKeys} 순서로 근호의 차수를 먼저 입력하세요. 오른쪽 화살표를 누르면 다음 칸으로 이동합니다.",
     "typed": "수식을 직접 입력할 때는 {logText}의 진수와 {rootText}의 근호 안에 있는 수를 각각 먼저 씁니다.",

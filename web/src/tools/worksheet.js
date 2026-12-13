@@ -1,6 +1,56 @@
 import { engineCall } from "../engine.js";
 import { t } from "../i18n.js";
 
+// Only a final, single capital letter denotes scalar storage. A list destination
+// and a bracketed unit conversion belong to their existing evaluators.
+export function worksheetStore(source) {
+  const match = /(?:→|->)\s*([A-Z])\s*$/.exec(source);
+  return match ? { expression: source.slice(0, match.index).trim(), name: match[1], end: match.index } : null;
+}
+
+// A user can store the same value twice. Comparing numbers alone would let
+// correcting a prior row overwrite that later choice. Record only the names
+// changed between each pair of rows, including after the final row. An old
+// document cannot establish ownership, even for two identical snapshots.
+// Unknown boundaries permit normal replay, but never propagate a new store.
+export function worksheetOverrides(rows, saved) {
+  if (!Array.isArray(saved) || saved.length !== rows.length) return rows.map(() => null);
+  return saved.map(names => typeof names === "string" && /^[A-Z]{0,26}$/.test(names) ? names : null);
+}
+
+export function worksheetReplay() {
+  const changes = new Map();
+  // Calculate privately until every dependent row succeeds. An absent prior
+  // value is a deletion when an assignment is removed or retargeted.
+  function advance(row, original, writes, following) {
+    const now = worksheetStore(row.source)?.name;
+    const old = original && worksheetStore(original.source)?.name;
+    if (old && old !== now) changes.set(old, row.bindings[old]);
+    if (now) changes.set(now, row.value);
+    if (!original || !changes.size) return;
+    if (writes === null) throw Error(t("sci.replayConflict"));
+    for (const name of changes.keys()) {
+      const previous = name === old ? original.value : original.bindings[name];
+      if (writes.includes(name) || following[name] !== previous) changes.delete(name);
+    }
+  }
+  function bindingsAt(snapshot) {
+    const next = { ...snapshot };
+    for (const [name, value] of changes) {
+      if (value === undefined) delete next[name];
+      else next[name] = value;
+    }
+    return next;
+  }
+  function commit(symbols) {
+    for (const [name, value] of changes) {
+      if (value === undefined) symbols.delete(name);
+      else symbols.set(name, value);
+    }
+  }
+  return { advance, bindingsAt, commit };
+}
+
 // Keep list operands and random state explicit. Every arithmetic operation uses
 // the same closed Rust API on desktop and in the offline worker.
 const worksheetDecimal = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;

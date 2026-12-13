@@ -15,6 +15,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { verifyEnlargedInstrument } from "./instrument-geometry-qa.mjs";
 import { verifyScientificUi } from "./scientific-ui-qa.mjs";
+import { verifyScientificAssignment } from "./scientific-assignment-qa.mjs";
 import { verifyScientificContinuation } from "./scientific-continuation-qa.mjs";
 import { verifyPhoneWorkspaces } from "./phone-workspaces-qa.mjs";
 import { verifyInstrumentSession } from "./instrument-session-qa.mjs";
@@ -550,6 +551,7 @@ async function runBootTests() {
     // Exercise the twelve-app instrument through its physical controls and live Rust engine.
     await verifyScientificUi(page);
     await verifyScientificContinuation(browser);
+    await verifyScientificAssignment(browser);
     await verifyInstrumentSession(browser);
     await verifyPhoneWorkspaces(browser);
 

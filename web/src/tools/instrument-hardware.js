@@ -242,12 +242,12 @@ export function mountInstrumentHardware(card, onKey) {
     card.append(liveRegion);
   }
   let currentModifier = "";
-  function setModifier(nextModifier = "", { announce = true } = {}) {
+  function setModifier(nextModifier = "", { announce = true, assign = false } = {}) {
     const mod = ["shift", "alpha", "a-lock"].includes(nextModifier) ? nextModifier : "";
     const changed = mod !== currentModifier;
     currentModifier = mod;
     for (const [id, button] of keys) {
-      const label = resolveKeyLabel(id, mod);
+      const label = assign && id === "var-x" && mod === "shift" ? t("sci.storeVariable") : resolveKeyLabel(id, mod);
       button.setAttribute("aria-label", label);
       if (mod) {
         delete button.dataset.i18nAriaLabel;

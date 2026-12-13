@@ -12,7 +12,7 @@ import { createProbSimApp } from "./prob-sim.js";
 import { createGraph3dApp } from "./graph3d.js";
 import { createGeometryApp } from "./geometry.js";
 import { createStatLab } from "./stat-lab.js";
-import { worksheetCommand } from "./worksheet.js";
+import { worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay } from "./worksheet.js";
 import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
@@ -292,7 +292,17 @@ export function initScientificTool({
     exponentKey = session.initial?.options.exponentKey ?? "engineering",
     seed = session.initial?.seed ?? 1,
     worksheetText = session.initial?.calculator.special ?? "";
-  let worksheetRows = session.initial?.worksheet ?? [];
+  let worksheetRows = [];
+  let writesAfter = [], manualRevision = 0;
+  function editIndex() {
+    return editingRow === null ? -1 : editingRow - worksheetStart;
+  }
+  function noteManualWrite(names) {
+    manualRevision++;
+    const last = writesAfter.length - 1;
+    if (last >= 0 && writesAfter[last] !== null)
+      writesAfter[last] = [...new Set(writesAfter[last] + names)].sort().join("");
+  }
   // Positions remain stable when the oldest row drops out of the 30-row window.
   // The epoch changes when a different document takes over the instrument.
   let worksheetStart = 0, worksheetEpoch = 0;
@@ -369,6 +379,7 @@ export function initScientificTool({
   });
   const nameOfTab = (k) => t(LCD_TAB_NAMES[k]);
   function captureSession() {
+    const index = editIndex();
     const savedForms = new Map(deferredForms);
     for (const [id, form] of [...forms, ...aux]) savedForms.set(id, form.capture());
     return {
@@ -387,6 +398,7 @@ export function initScientificTool({
         exponentKey,
       },
       worksheet: worksheetRows,
+      worksheetWrites: writesAfter.slice(),
       listFile: listBook.active(),
       lists: { ...(session.readListFile(1) === null ? session.initial?.lists : {}),
         ...(listBook.answer() ? { Ans: listBook.answer() } : {}) },
@@ -394,6 +406,7 @@ export function initScientificTool({
       variableData,
       calculator: {
         expression: expression.value,
+        ...(worksheetRows[index] ? { correction: { index, source: worksheetRows[index].source } } : {}),
         start: expression.selectionStart || 0,
         end: expression.selectionEnd || 0,
         ans,
@@ -418,6 +431,9 @@ export function initScientificTool({
       saved,
       ["result", "table"].includes(lastTabs.get(id)) || (app === id && ["result", "table"].includes(tab)),
     );
+  }
+  function canAssign() {
+    return app === "calculate" && tab === "worksheet" && !lcdScreenStack.length;
   }
   function activeField() {
     if (lastField?.isConnected && content.contains(lastField)) return lastField;
@@ -457,7 +473,7 @@ export function initScientificTool({
     chooseFormat(saved.approximateDisplay ? "decimal" : resultFormat, saved.approximateDisplay);
     session.schedule();
   }
-  const operator = /^[+*/^!%×÷−-]/;
+  const operator = /^[+*/^!%×÷−→-]/;
   function waitingForAnswer() {
     return awaitingResult !== null && awaitingResult.ticket === exprRevision &&
       expression.selectionStart === awaitingResult.caret && expression.selectionEnd === awaitingResult.caret &&
@@ -648,6 +664,18 @@ export function initScientificTool({
   });
   sheet.querySelector("#sciEvalBtn").addEventListener("click", () => evaluate());
   async function computeRow(source, unit, previousAns, bindings, state, listData) {
+    const store = worksheetStore(source);
+    if (!store) {
+      if (/(?:→|->)\s*(?:[A-Za-z]+)?\s*$/.test(source) && !/(?:→|->)\s*List\s*Ans\s*$/i.test(source))
+        throw Error(t("sci.assignHint"));
+      return computeValue(source, unit, previousAns, bindings, state, listData);
+    }
+    if (!store.expression || /(?:→|->)(?!\s*\[)/.test(store.expression)) throw Error(t("sci.assignHint"));
+    const row = await computeValue(store.expression, unit, previousAns, bindings, state, listData);
+    if (row.special || row.values || row.destination) throw Error(t("sci.assignHint"));
+    return { ...row, source };
+  }
+  async function computeValue(source, unit, previousAns, bindings, state, listData) {
     if (source.includes("□")) throw Error(t("sci.invalid"));
     const named = /^(FResult|RResult|SimResult|PlyResult)$/.exec(source.trim());
     if (named && Array.isArray(bindings[named[1]])) {
@@ -776,10 +804,11 @@ export function initScientificTool({
       if (idx !== null && !edited) throw Error(t("sci.invalid"));
       const listEdit = listBook.beginWorksheet();
       const draftLists = listEdit.lists;
+      const replay = worksheetReplay();
+      const liveSymbols = Object.fromEntries(symbols);
       const bindings = {
-        ...Object.fromEntries(Object.entries(variableData).filter(([key]) => source.includes(key))),
-        ...Object.fromEntries(symbols),
-        ...edited?.bindings,
+        ...Object.fromEntries(Object.entries(variableData).filter(([key]) => key.length > 1 && source.includes(key))),
+        ...(edited ? edited.bindings : liveSymbols),
       };
       let row = await computeRow(source, unit, edited?.prior ?? previousAns, bindings, edited?.seed ?? seed, {
         ...draftLists,
@@ -803,10 +832,15 @@ export function initScientificTool({
           draftLists[result.destination] = changedLists[result.destination] = result.destinationValues;
       };
       applyLists(row);
+      const advance = index => replay.advance(row, worksheetRows[index], writesAfter[index],
+        worksheetRows[index + 1]?.bindings ?? liveSymbols);
+      advance(edited ? idx : worksheetRows.length);
       if (edited) {
-        for (const later of worksheetRows.slice(idx + 1)) {
+        for (let i = idx + 1; i < worksheetRows.length; i++) {
+          const later = worksheetRows[i];
           const atRow = { ...draftLists, ...later.readLists, ...changedLists };
-          row = await computeRow(later.source, later.unit, row.value, later.bindings, row.nextSeed, atRow);
+          row = await computeRow(later.source, later.unit, row.value, replay.bindingsAt(later.bindings), row.nextSeed, atRow);
+          advance(i);
           row.capsule = makeCapsule(row);
           row.readLists = reads(later.source, atRow);
           replacements.push(row);
@@ -815,11 +849,17 @@ export function initScientificTool({
       }
       if (epoch !== worksheetEpoch) return;
       if (save) {
+        if (request.revision !== manualRevision) throw Error(t("sci.replayConflict"));
         listEdit.apply(changedLists);
+        replay.commit(symbols);
+        if (!edited) writesAfter = [...writesAfter, ""].slice(-30);
         const updated = (edited ? worksheetRows.slice(0, idx) : worksheetRows).concat(replacements);
         worksheetStart += Math.max(0, updated.length - 30);
         worksheetRows = updated.slice(-30);
-        if (ticket === exprRevision) editingRow = null;
+        if (ticket === exprRevision && editingRow !== null) {
+          editingRow = null;
+          refreshTitle();
+        }
         seed = row.nextSeed;
       }
       ans = row.value;
@@ -897,8 +937,15 @@ export function initScientificTool({
     if (!source.trim()) return Promise.resolve();
     // Bind the edit destination at submission. Resolve Ans only when preceding
     // calculations finish so queued expressions can still build on one another.
-    const request = { ticket, save, approximate, target: save ? editingRow : null, epoch: worksheetEpoch };
+    const request = { ticket, save, approximate, target: save ? editingRow : null,
+      epoch: worksheetEpoch, revision: manualRevision };
     if (save && expression.selectionStart === expression.selectionEnd) {
+      // Keep a following keystroke inside the formula, never after the
+      // destination letter. Set the caret before queuing even a rapid EXE.
+      const store = worksheetStore(expression.value);
+      if (store && expression.selectionEnd === expression.value.length &&
+          (editingRow !== null || getPostResultMode() === "edit"))
+        expression.setSelectionRange(store.end, store.end);
       request.caret = expression.selectionEnd;
       request.queue = [];
       awaitingResult = request;
@@ -1020,6 +1067,7 @@ export function initScientificTool({
         const hooks = {
           storeVariable: (name, value) => {
             symbols.set(name, String(value));
+            noteManualWrite(name);
             session.schedule();
           },
           storeCell: async (address, value) => {
@@ -1087,6 +1135,13 @@ export function initScientificTool({
     drawCompanionList();
     session.schedule();
   }
+  const lcdTitle = el("strong", { attrs: { dir: "auto" } });
+  function refreshTitle() {
+    if (lcdScreenStack.at(-1)?.kind === "home") lcdTitle.textContent = t("sci.home");
+    else if (canAssign() && worksheetRows[editIndex()])
+      lcdTitle.textContent = t("sci.editRow", { row: editIndex() + 1 });
+    else lcdTitle.textContent = title();
+  }
   function drawChrome() {
     const top = lcdScreenStack.at(-1);
     const sleeping = top?.kind === "sleep";
@@ -1098,18 +1153,19 @@ export function initScientificTool({
     softbar.setAttribute("aria-hidden", String(sleeping));
     byId("sciAlphaBtn")?.setAttribute("aria-pressed", String(!sleeping && (modifier === "alpha" || modifier === "a-lock")));
     byId("sciShiftMirrorBtn")?.setAttribute("aria-pressed", String(!sleeping && modifier === "shift"));
-    hw.setModifier(sleeping ? "" : modifier, { announce: !sleeping });
+    hw.setModifier(sleeping ? "" : modifier, { announce: !sleeping, assign: canAssign() });
     if (sleeping) {
       status.replaceChildren();
       softbar.replaceChildren();
       return;
     }
+    refreshTitle();
     status.replaceChildren(
       el("span", { text: { deg: "Deg", rad: "Rad", grad: "Grad" }[graphApp() ? graphAngle : angleUnit] }),
       el("span", { text: policyLabel() }),
       el("span", { text: complexMode === "real" ? "Real" : complexMode === "rect" ? "a+bi" : "r∠θ" }),
       el("b", { text: modifier.toUpperCase() }),
-      el("strong", { text: top?.kind === "home" ? t("sci.home") : title() }),
+      lcdTitle,
     );
     if (top?.kind === "home") {
       softbar.replaceChildren(
@@ -1345,6 +1401,7 @@ export function initScientificTool({
             label: id + " ← Ans",
             run: () => {
               symbols.set(id, ans);
+              noteManualWrite(id);
               drawCompanionList();
               session.schedule();
             },
@@ -1355,6 +1412,7 @@ export function initScientificTool({
                   label: t("action.clear"),
                   run: () => {
                     symbols.delete(id);
+                    noteManualWrite(id);
                     drawCompanionList();
                     session.schedule();
                   },
@@ -1750,7 +1808,11 @@ export function initScientificTool({
     }
     if (modifier === "shift" && key === "var-x") {
       modifier = "";
-      showMenu("variable");
+      if (canAssign()) {
+        insert("→");
+        drawChrome();
+        hw.announce(t("sci.assignHint"));
+      } else showMenu("variable");
       return;
     }
     if (modifier === "alpha" || modifier === "a-lock") {
@@ -1891,6 +1953,7 @@ export function initScientificTool({
     }
     if (key === "ac") {
       editingRow = null;
+      refreshTitle();
       wrapNext = false;
       const f = activeField();
       if (f) {
@@ -1980,6 +2043,11 @@ export function initScientificTool({
       if (key === "exe" && ev.shiftKey) modifier = "shift";
       dispatch(key);
       flash(key);
+      return;
+    }
+    if (!inField && canAssign() && ev.key === ">" && expression.value.slice(0, expression.selectionStart).endsWith("-")) {
+      ev.preventDefault();
+      insert(">");
       return;
     }
     if (!inField && !lcdScreenStack.length && ev.key.length === 1 && /^[\da-zA-Z.()+*/^,=!-]$/.test(ev.key)) {
@@ -2185,6 +2253,7 @@ export function initScientificTool({
       angleUnit = data.angleUnit || "deg";
       if (data.bindings && typeof data.bindings === "object") {
         symbols.clear();
+        noteManualWrite("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
         for (const [k, v] of Object.entries(data.bindings))
           if (/^[A-Z]$/.test(k) && typeof v === "string") symbols.set(k, v);
       }
@@ -2194,7 +2263,8 @@ export function initScientificTool({
         worksheetText = data.special ?? "";
         seed = data.capsule.seed ?? seed;
         readPolicy(data.capsule.displayPolicy);
-        Object.assign(variableData, data.capsule.bindingsSnapshot || {});
+        for (const [key, value] of Object.entries(data.capsule.bindingsSnapshot || {}))
+          if (!/^[A-Z]$/.test(key)) variableData[key] = value;
         evaluated = true;
         paintValue();
         error.textContent = (data.capsule.warnings || []).join(" · ");
@@ -2234,6 +2304,12 @@ export function initScientificTool({
     worksheetStart = 0;
     editingRow = null;
     worksheetRows = Array.isArray(saved.worksheet) ? saved.worksheet : [];
+    writesAfter = worksheetOverrides(worksheetRows, saved.worksheetWrites);
+    const target = c.correction;
+    if (app === "calculate" && tab === "worksheet" && Number.isInteger(target?.index) &&
+        target.index >= 0 && target.index < worksheetRows.length &&
+        worksheetRows[target.index].source === target.source)
+      editingRow = target.index;
     for (const k of Object.keys(variableData)) delete variableData[k];
     if (saved.variableData && typeof saved.variableData === "object") {
       Object.assign(variableData, saved.variableData);
@@ -2329,7 +2405,7 @@ export function initScientificTool({
     clearAll: () => dispatch("ac"),
     onLocaleChanged: () => {
       dismissAll();
-      hw.setModifier(modifier, { announce: false });
+      hw.setModifier(modifier, { announce: false, assign: canAssign() });
       render();
     },
     onMemoryUpdated: drawCompanionList,
