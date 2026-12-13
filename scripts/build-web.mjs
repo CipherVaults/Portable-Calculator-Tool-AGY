@@ -275,6 +275,7 @@ function buildSingleFileHtml(manualBody) {
 
   const headInject =
     `  <meta http-equiv="Content-Security-Policy" content="${singleCsp}">\n` +
+    `  <link rel="icon" type="image/png" href="data:image/png;base64,${icon128B64}">\n` +
     `  <script>${prepaintSrc}</script>\n` +
     `  <style>${cssCombined}</style>\n`;
 

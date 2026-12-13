@@ -16,53 +16,26 @@ function svgEl(tag, attrs = {}, children = []) {
   return node;
 }
 
-/**
- * Renders the theme-adaptive App Icon matching the active theme:
- * - "terminal": Dark obsidian rounded badge with luminous gold ± mark
- * - "daylight": Crisp archival white rounded badge with deep ochre ± mark
- * - "retro": Authentic beveled Windows 95/98 classic calculator icon (navy screen + 2x3 raised grid)
- */
+// Simplify the same P and equals sign for Main, Mini and About. Keep the
+// counter open and the two bars apart even in the 18px title bar.
 export function buildThemeAppIcon(theme = "terminal", size = 24) {
-  const resolved = theme === "retro" ? "retro" : theme === "daylight" ? "daylight" : "terminal";
-  if (resolved === "retro") {
-    return svgEl(
-      "svg",
-      {
-        class: "app-theme-svg app-theme-svg-retro",
-        viewBox: "0 0 48 48",
-        width: size,
-        height: size,
-        "aria-hidden": "true",
-        focusable: "false",
-      },
-      [
-        svgEl("rect", { class: "ico-retro-body", x: 4, y: 4, width: 40, height: 40 }),
-        svgEl("path", { class: "ico-retro-hi", d: "M5 42 V5 H42" }),
-        svgEl("rect", { class: "ico-retro-scr", x: 9, y: 9, width: 30, height: 10 }),
-        svgEl("rect", { class: "ico-retro-key", x: 9, y: 23, width: 8, height: 6 }),
-        svgEl("rect", { class: "ico-retro-key", x: 20, y: 23, width: 8, height: 6 }),
-        svgEl("rect", { class: "ico-retro-key-green", x: 31, y: 23, width: 8, height: 6 }),
-        svgEl("rect", { class: "ico-retro-key", x: 9, y: 32, width: 8, height: 6 }),
-        svgEl("rect", { class: "ico-retro-key", x: 20, y: 32, width: 8, height: 6 }),
-        svgEl("rect", { class: "ico-retro-key-navy", x: 31, y: 32, width: 8, height: 6 }),
-      ]
-    );
-  }
-  return svgEl(
-    "svg",
-    {
-      class: "app-theme-svg app-theme-svg-modern",
-      viewBox: "0 0 48 48",
-      width: size,
-      height: size,
-      "aria-hidden": "true",
-      focusable: "false",
-    },
-    [
-      svgEl("rect", { class: "ico-modern-badge", x: 4, y: 4, width: 40, height: 40, rx: 10 }),
-      svgEl("path", { class: "ico-modern-mark", d: "M16 19 H32 M24 11 V27 M16 34 H32" }),
-    ]
-  );
+  const retro = theme === "retro";
+  return svgEl("svg", {
+    class: "app-theme-svg",
+    viewBox: "0 0 128 128",
+    width: size,
+    height: size,
+    "aria-hidden": "true",
+    focusable: "false",
+  }, [
+    svgEl("rect", { class: "ico-pct-case", x: 3, y: 3, width: 122, height: 122, rx: retro ? 13 : 30 }),
+    svgEl("path", {
+      class: "ico-pct-letter",
+      "fill-rule": "evenodd",
+      d: "M24 34Q24 20 38 20H76C93 20 105 31 105 46S93 72 76 72H50V98Q50 107 41 107H33Q24 107 24 98ZM49 38A8 8 0 0 0 49 54H78A8 8 0 0 0 78 38Z",
+    }),
+    ...[79, 96.5].map(y => svgEl("rect", { class: "ico-pct-equals", x: 58, y, width: 44, height: 10.5, rx: retro ? 2 : 5.25 })),
+  ]);
 }
 
 /**

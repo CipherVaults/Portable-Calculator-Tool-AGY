@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """
 Portable Calculator Tool — Icon Generator
-Generates assets/icon-master.png (1024x1024 transparent-corner RGBA) and all
-src-tauri/icons/* (PNGs, multi-res ICO, valid macOS ICNS) + PWA PNGs (192, 512).
+Generates src-tauri/icons/ and web/src/install-icons/ from the 1024px exports
+assets/icon-master.png (transparent corners) and assets/icon-maskable.png (opaque).
 
 Usage:
-  # Regenerate all Tauri + PWA icons from committed assets/icon-master.png:
+  # Regenerate all Tauri + web icons from the two committed exports:
   python scripts/generate-icons.py
+
+  # Verify all packaged icons and built copies after node scripts/build-web.mjs:
+  python scripts/generate-icons.py --check
 
   # Re-extract assets/icon-master.png from a raw square master image first:
   python scripts/generate-icons.py --from-raw /path/to/master.jpg
@@ -21,7 +24,10 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS_MASTER = ROOT / "assets" / "icon-master.png"
+ASSETS_MASKABLE = ROOT / "assets" / "icon-maskable.png"
 TAURI_ICONS = ROOT / "src-tauri" / "icons"
+INSTALL_ICONS = ROOT / "web" / "src" / "install-icons"
+BUILT_ICONS = ROOT / "target" / "web" / "icons"
 
 PNG_TARGETS: dict[str, int] = {
     "32x32.png": 32,
@@ -44,6 +50,7 @@ PNG_TARGETS: dict[str, int] = {
 }
 
 ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
+FAVICON_SIZES = [16, 32, 48]
 
 # Standard Apple ICNS PNG chunk types
 ICNS_ENTRIES: list[tuple[bytes, int]] = [
@@ -122,9 +129,9 @@ def encode_png_bytes(im: Image.Image, size: int) -> bytes:
     return buf.getvalue()
 
 
-def build_ico(master: Image.Image, dst: Path) -> None:
-    """Write a standard multi-resolution PNG-compressed Windows ICO (16..256)."""
-    frames: list[tuple[int, bytes]] = [(s, encode_png_bytes(master, s)) for s in ICO_SIZES]
+def build_ico(master: Image.Image, dst: Path, sizes: list[int]) -> None:
+    """Write a multi-resolution ICO with PNG frames."""
+    frames = [(s, encode_png_bytes(master, s)) for s in sizes]
     count = len(frames)
     header = struct.pack("<HHH", 0, 1, count)
     offset = 6 + 16 * count
@@ -148,33 +155,49 @@ def build_icns(master: Image.Image, dst: Path) -> None:
     dst.write_bytes(b"icns" + struct.pack(">I", total_len) + bytes(chunks))
 
 
-def generate_all(master: Image.Image) -> None:
+def install_pngs(master: Image.Image, maskable: Image.Image) -> dict[str, tuple[Image.Image, int]]:
+    return {
+        "favicon-32x32.png": (master, 32),
+        "apple-touch-icon.png": (maskable, 180),
+        "maskable-192.png": (maskable, 192),
+        "maskable-512.png": (maskable, 512),
+    }
+
+
+def generate_all(master: Image.Image, maskable: Image.Image) -> None:
     TAURI_ICONS.mkdir(parents=True, exist_ok=True)
     for filename, size in PNG_TARGETS.items():
         out_path = TAURI_ICONS / filename
         out_path.write_bytes(encode_png_bytes(master, size))
-    build_ico(master, TAURI_ICONS / "icon.ico")
+    build_ico(master, TAURI_ICONS / "icon.ico", ICO_SIZES)
     build_icns(master, TAURI_ICONS / "icon.icns")
+    INSTALL_ICONS.mkdir(parents=True, exist_ok=True)
+    for filename, (source, size) in install_pngs(master, maskable).items():
+        (INSTALL_ICONS / filename).write_bytes(encode_png_bytes(source, size))
+    build_ico(master, INSTALL_ICONS / "favicon.ico", FAVICON_SIZES)
 
 
-def check_icons(master: Image.Image) -> None:
-    """Decode every packaged size and compare its RGBA pixels with the master."""
-    if master.size != (1024, 1024) or master.getchannel("A").getextrema() != (0, 255):
-        raise ValueError("Expected a 1024px master with transparent and opaque pixels")
-
-    def compare(image: Image.Image, size: int, label: str) -> None:
-        expected = master.resize((size, size), Image.Resampling.LANCZOS)
+def check_icons(master: Image.Image, maskable: Image.Image) -> None:
+    """Decode each size and compare RGBA pixels with the corresponding export."""
+    def compare(image: Image.Image, size: int, label: str, source: Image.Image = master) -> None:
+        expected = source.resize((size, size), Image.Resampling.LANCZOS).convert("RGBA")
         if image.size != expected.size or image.convert("RGBA").tobytes() != expected.tobytes():
             raise ValueError(f"Artwork differs at {label}")
 
+    def check_png(path: Path, size: int, source: Image.Image = master) -> None:
+        with Image.open(path, formats=["PNG"]) as image:
+            compare(image, size, str(path.relative_to(ROOT)), source)
+
+    def check_ico(path: Path, sizes: list[int]) -> None:
+        with Image.open(path, formats=["ICO"]) as image:
+            if image.ico.nb_items != len(sizes) or image.ico.sizes() != {(s, s) for s in sizes}:
+                raise ValueError(f"Unexpected ICO directory in {path.relative_to(ROOT)}")
+            for size in sizes:
+                compare(image.ico.getimage((size, size)), size, f"{path.relative_to(ROOT)} {size}")
+
     for filename, size in PNG_TARGETS.items():
-        with Image.open(TAURI_ICONS / filename) as image:
-            compare(image, size, filename)
-    with Image.open(TAURI_ICONS / "icon.ico") as image:
-        if image.ico.sizes() != {(s, s) for s in ICO_SIZES}:
-            raise ValueError("Incomplete ICO directory")
-        for size in ICO_SIZES:
-            compare(image.ico.getimage((size, size)), size, f"ICO {size}")
+        check_png(TAURI_ICONS / filename, size)
+    check_ico(TAURI_ICONS / "icon.ico", ICO_SIZES)
     with (TAURI_ICONS / "icon.icns").open("rb") as handle:
         magic, length = struct.unpack(">4sI", handle.read(8))
         if magic != b"icns" or length != (TAURI_ICONS / "icon.icns").stat().st_size:
@@ -187,10 +210,13 @@ def check_icons(master: Image.Image) -> None:
                 compare(image, size, f"ICNS {size}")
         if handle.read(1):
             raise ValueError("Unexpected ICNS data")
-    for size in (192, 512):
-        with Image.open(ROOT / "target" / "web" / "icons" / f"{size}x{size}.png") as image:
-            compare(image, size, f"PWA {size}")
-    print("icons OK: 1024px master, 17 PNGs, 7 ICO frames, 7 ICNS chunks and 2 built PWA icons")
+    for filename in ("128x128.png", "192x192.png", "512x512.png", "icon.png"):
+        check_png(BUILT_ICONS / filename, PNG_TARGETS[filename])
+    for directory in (INSTALL_ICONS, BUILT_ICONS):
+        for filename, (source, size) in install_pngs(master, maskable).items():
+            check_png(directory / filename, size, source)
+        check_ico(directory / "favicon.ico", FAVICON_SIZES)
+    print("icons OK: 2 masters, 17 native PNGs, 7 ICO frames, 7 ICNS chunks, 5 install icons and 9 built icons")
 
 
 def main() -> None:
@@ -204,12 +230,12 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    if args.check:
-        if args.from_raw is not None:
-            parser.error("--check uses the committed master")
-        with Image.open(ASSETS_MASTER) as source:
-            check_icons(source.convert("RGBA"))
-        return
+    if args.check and args.from_raw is not None:
+        parser.error("--check uses the committed masters")
+    with Image.open(ASSETS_MASKABLE, formats=["PNG"]) as source:
+        if source.size != (1024, 1024) or source.convert("RGBA").getchannel("A").getextrema() != (255, 255):
+            parser.error("Expected an opaque 1024px square icon-maskable.png")
+        maskable = source.convert("RGB")
 
     if args.from_raw is not None:
         master = extract_master_from_raw(args.from_raw)
@@ -219,11 +245,18 @@ def main() -> None:
     else:
         if not ASSETS_MASTER.exists():
             raise SystemExit(f"Missing {ASSETS_MASTER}; pass --from-raw <image> first.")
-        master = Image.open(ASSETS_MASTER).convert("RGBA")
+        with Image.open(ASSETS_MASTER, formats=["PNG"]) as source:
+            master = source.convert("RGBA")
 
-    generate_all(master)
+    if master.size != (1024, 1024) or master.getchannel("A").getextrema() != (0, 255):
+        parser.error("Expected a 1024px square icon-master.png with transparent and opaque pixels")
+    if args.check:
+        check_icons(master, maskable)
+        return
+    generate_all(master, maskable)
     print(
-        f"generate-icons OK: emitted {len(PNG_TARGETS)} PNGs + icon.ico ({len(ICO_SIZES)} sizes) + icon.icns ({len(ICNS_ENTRIES)} sizes) in src-tauri/icons/."
+        f"generate-icons OK: {len(PNG_TARGETS)} PNGs + icon.ico ({len(ICO_SIZES)} sizes) + "
+        f"icon.icns ({len(ICNS_ENTRIES)} sizes) in src-tauri/icons/ and 5 icons in web/src/install-icons/."
     )
 
 

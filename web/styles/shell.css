@@ -216,55 +216,18 @@ body:not(.is-mini-mode) .dock-toggle-btn[aria-expanded="true"] {
   stroke-linejoin: round;
 }
 
-/* Theme-Adaptive App Icon SVG Role Token Bindings */
-.ico-modern-badge {
+.ico-pct-case {
   fill: var(--ico-badge-bg);
-  stroke: var(--ico-badge-stroke);
-  stroke-width: 2.8;
+  stroke: var(--ico-muted);
+  stroke-width: 4;
 }
-
-.ico-modern-mark {
-  fill: none;
-  stroke: var(--ico-mark-stroke);
-  stroke-width: 4.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.ico-retro-body {
-  fill: var(--ico-retro-body);
-  stroke: var(--ico-retro-stroke);
-  stroke-width: 2.2;
-}
-
-.ico-retro-hi {
-  fill: none;
-  stroke: var(--ico-retro-hi);
-  stroke-width: 2.4;
-}
-
-.ico-retro-scr {
-  fill: var(--ico-retro-scr);
-  stroke: var(--ico-retro-stroke);
-  stroke-width: 1.6;
-}
-
-.ico-retro-key {
-  fill: var(--ico-retro-key);
-  stroke: var(--ico-retro-key-stroke);
-  stroke-width: 1.4;
-}
-
-.ico-retro-key-green {
-  fill: var(--ico-retro-key-green);
-  stroke: var(--ico-retro-stroke);
-  stroke-width: 1.4;
-}
-
-.ico-retro-key-navy {
-  fill: var(--ico-retro-key-navy);
-  stroke: var(--ico-retro-stroke);
-  stroke-width: 1.4;
+.ico-pct-letter { fill: var(--ico-accent-b); }
+.ico-pct-equals { fill: var(--ico-accent-a); }
+:root[data-theme="retro"] .ico-pct-letter { fill: var(--ico-retro-scr); }
+:root[data-theme="retro"] .ico-pct-equals { fill: var(--ico-retro-key-green); }
+@media (forced-colors: active) {
+  .ico-pct-case { fill: Canvas; stroke: CanvasText; }
+  .ico-pct-letter, .ico-pct-equals { fill: CanvasText; }
 }
 
 /* Teal-Tinted Focus Profile Pill (ArtCraft 02A / 03A / 05A) */
