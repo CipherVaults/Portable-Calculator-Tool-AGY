@@ -62,7 +62,7 @@
     "row7": "Insira dígitos, multiplique ou divida. No teclado, use * ou /.",
     "row8": "Insira dígitos, some ou subtraia. No teclado, use + ou −.",
     "row9": "Insira zero, o ponto decimal ou um expoente de dez. Escolha o formato do resultado ou calcule com Enter.",
-    "trace": "O modo científico compartilha 20 espaços para funções com o gráfico dinâmico. Adicione {secondCurve}, abra {tools} e ative o rastreamento. Use as setas para a esquerda e para a direita para ler as coordenadas. Em {solve}, selecione a interseção das duas primeiras curvas e percorra as duas soluções.",
+    "trace": "O modo científico compartilha 20 espaços para funções com o gráfico dinâmico. Adicione {secondCurve}, abra {tools} e ative o rastreamento. Use as setas para a esquerda e para a direita para se mover e ler as coordenadas. Com o rastreamento ativo, digite um valor e pressione {ok} ou {exe} para ir até ele. Pressione {back} para cancelar a entrada. Em um ponto do gráfico, pressione {ok} para marcá-lo. Pressione {ok} novamente no mesmo ponto para remover a marcação. Quando você não está digitando um valor, {back} encerra o rastreamento e limpa todas as marcações. Em {solve}, selecione a interseção das duas primeiras curvas e percorra as duas soluções.",
     "wave": "No solucionador, digite {motion}, escolha a incógnita V e atribua {motionData}. Confira os dois lados com {velocity}. Ajuste a unidade angular antes de resolver uma equação trigonométrica. Com improperIntegral, divida o intervalo nos pontos problemáticos conhecidos. Em [0,1], a integral de 1/√x vale 2 e a de 1/x diverge."
   },
   "programmer": {

@@ -62,7 +62,7 @@
     "row7": "Enter digits, multiply or divide. On the keyboard use * or /.",
     "row8": "Enter digits, add or subtract. On the keyboard use + or −.",
     "row9": "Enter zero, a decimal point or an exponent of ten. Choose a result format or evaluate with Enter.",
-    "trace": "Scientific Pro shares 20 graph slots with Dyna. Add {secondCurve}, open {tools} and choose Trace. Move left or right to read the coordinates. In {solve}, choose the intersection of the first two curves and step through the two solutions.",
+    "trace": "Scientific Pro shares 20 graph slots with Dyna. Add {secondCurve}, open {tools} and choose Trace. Use the left and right arrows to move along the curve and read the coordinates. With Trace active, enter a value and press {ok} or {exe} to jump to it. Press {back} to cancel entry. At a plotted point, press {ok} to mark it. Press {ok} again at that point to remove the mark. When you’re not entering a value, {back} ends Trace and clears all marks. In {solve}, choose the intersection of the first two curves and step through the two solutions.",
     "wave": "In the general solver enter {motion}, choose V and bind {motionData}. Check both sides after solving: {velocity}. Set the angle unit before solving a trigonometric equation. For improperIntegral, split the interval at known trouble spots. On [0,1], 1/√x integrates to 2 and 1/x diverges."
   },
   "programmer": {

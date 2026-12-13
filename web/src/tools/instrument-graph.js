@@ -3,9 +3,10 @@ import { engineCall, historySnapshot } from "../engine.js";
 import { SVG_NS } from "../icons.js";
 import { copyToClipboard, downloadTextFile } from "../dom.js";
 import { escapeCsvRow } from "../storage-core.js";
-import { normalizeAsciiDigits, localizeDigits, getCurrentLocale } from "../i18n.js";
-import { parseLocalizedFiniteNumber } from "../locale-number.js";
+import { normalizeAsciiDigits, localizeDigits, getCurrentLocale, getLocaleMeta } from "../i18n.js";
+import { normalizeExpressionNumbers, parseLocalizedFiniteNumber } from "../locale-number.js";
 import { placeSketch, bindSketch, sketchGeometry, sketchModes } from "./graph-sketch.js";
+import { paintTraceLabels } from "./trace-labels.js";
 import { readGraphPalette } from "./graphing.js";
 
 const INSTRUMENT_MAX_FUNCTIONS = 20;
@@ -86,11 +87,40 @@ function functionSlot(f, i) {
     lineStyle: lineStyles.includes(f.lineStyle) ? f.lineStyle : "solid" };
 }
 
+function igTraceAxis(d, index = d.selected) {
+  const slot = d.functions[index];
+  const type = slot?.plotType || d.plotType;
+  if (type === "polar") return "θ";
+  if (type === "parametric") return "t";
+  return /^\s*x\s*(?:[<>≤≥]|=)/i.test(slot?.expression || "") ? "y" : "x";
+}
+function igSeriesLabel(d, index, formula, compact = false) {
+  const axis = igTraceAxis(d, index);
+  const n = igSubscript(index);
+  if (axis === "t") {
+    const x = d.functions[index]?.xExpression || "t";
+    return "(x" + n + ", y" + n + ") = (" + igFormula(x) + ", " + igFormula(formula) + ")";
+  }
+  if (axis === "θ") return "r" + n + " = " + igFormula(formula);
+  if (/^\s*[xy]\s*(?:=|<|>|≥|≤)/i.test(formula)) return igFormula(formula);
+  const dependent = axis === "y" ? "x" : "y";
+  return (compact ? dependent : dependent.toUpperCase()) + n + (compact ? "  " : " = ") + igFormula(formula);
+}
 function igTraceRange(d) {
-  const type=d.functions[d.selected]?.plotType || d.plotType;
   const slot = d.functions[d.selected];
-  return type==="rect" ? [slot?.xMin ?? d.window.xMin,slot?.xMax ?? d.window.xMax] :
-    [slot?.parameterMin ?? d.parameterMin,slot?.parameterMax ?? d.parameterMax];
+  const axis = igTraceAxis(d);
+  if (axis === "y") return [d.window.yMin, d.window.yMax];
+  if (axis === "x") return [slot?.xMin ?? d.window.xMin, slot?.xMax ?? d.window.xMax];
+  // Only the separate projected plot sends a global parameter range.
+  // Mixed Graph & Table slots use graph-core's angle-specific default turn.
+  const projected = d.plotType !== "rect";
+  const turn = d.angleUnit === "deg" ? 360 : d.angleUnit === "grad" ? 400 : 2 * Math.PI;
+  return [slot?.parameterMin ?? (projected ? d.parameterMin : 0),
+    slot?.parameterMax ?? (projected ? d.parameterMax : turn)];
+}
+function igClampTrace(d) {
+  const [lo, hi] = igTraceRange(d);
+  d.trace = Math.max(lo, Math.min(hi, d.trace));
 }
 function igDocument(app, sharedFunctions = null) {
   const rectangular = app === "graph";
@@ -121,6 +151,7 @@ function igDocument(app, sharedFunctions = null) {
     selected: 0,
     trace: rectangular ? -0.5 : 0,
     traceActive: false,
+    tracePins: [],
     bounds: [-1, 0],
     input: 0,
     action: rectangular ? "integral" : "",
@@ -135,7 +166,7 @@ function igDocument(app, sharedFunctions = null) {
     drafts: new Map(),
   };
 }
-function igPaint(canvas, doc, compact, allocation) {
+function igPaint(canvas, doc, compact, allocation, picking = null) {
   const { width, height } = allocation || canvas.getBoundingClientRect();
   if (width < 1 || height < 1) return;
   const ratio = window.devicePixelRatio || 1;
@@ -147,7 +178,7 @@ function igPaint(canvas, doc, compact, allocation) {
   if (!ctx) return;
   const p = readGraphPalette();
   const sample = doc.result?.sample,
-    solve = doc.result?.solution;
+    solve = !picking && doc.action ? doc.result?.solution : null;
   const view = doc.window;
   const px = (x) => ((x - view.xMin) / (view.xMax - view.xMin)) * width;
   const py = (y) => ((view.yMax - y) / (view.yMax - view.yMin)) * height;
@@ -166,6 +197,7 @@ function igPaint(canvas, doc, compact, allocation) {
   };
   const textSize = compact ? Math.max(7, Math.min(11, width / 32)) : 12;
   ctx.font = textSize + "px " + p.fontMono;
+  ctx.direction = "ltr";
   for (const vertical of [true, false]) {
     const min = vertical ? view.xMin : view.yMin,
       max = vertical ? view.xMax : view.yMax;
@@ -238,9 +270,13 @@ function igPaint(canvas, doc, compact, allocation) {
   for (const [i, curve] of (sample?.curves || []).entries()) {
     const slot = doc.functions.find(f => f.id === curve.id) || doc.functions[i];
     const dash = slot?.lineStyle === "dotted" ? [1,3] : slot?.lineStyle === "dashed" || curve.dashed ? [4,3] : [];
+    ctx.save();
     ctx.setLineDash(dash);
-    for (const path of curve.segments) stroke(path, p.curves[slot?.color ?? i % 6], compact ? 1.55 : 2.2);
-    ctx.setLineDash([]);
+    const selected = picking === curve.id;
+    if (picking && !selected) ctx.globalAlpha = 0.42;
+    const weight = (compact ? 1.55 : 2.2) * (selected ? 2 : 1);
+    for (const path of curve.segments) stroke(path, p.curves[slot?.color ?? i % 6], weight);
+    ctx.restore();
   }
   for(const item of doc.sketches) {
     for(const path of sketchGeometry(item,view)) stroke(path,p.gold,1.6);
@@ -252,10 +288,11 @@ function igPaint(canvas, doc, compact, allocation) {
     ctx.strokeStyle=p.crosshair;ctx.lineWidth=1;ctx.beginPath();
     ctx.moveTo(px(x)-5,py(y));ctx.lineTo(px(x)+5,py(y));ctx.moveTo(px(x),py(y)-5);ctx.lineTo(px(x),py(y)+5);ctx.stroke();
   }
-  const point = solve?.points?.[doc.solutionIndex] || doc.result?.tracePoint;
-  if (point?.every(Number.isFinite)) {
+  const point = doc.action ? solve?.points?.[doc.solutionIndex] : doc.result?.tracePoint;
+  const traceVisible = !picking && doc.traceActive && !doc.action && !doc.modify && !doc.sketchMode;
+  if ((traceVisible || solve?.points?.length) && point?.every(Number.isFinite)) {
     const [x, y] = point;
-    if (doc.traceActive) {
+    if (traceVisible) {
       ctx.save();
       ctx.setLineDash([2, 3]);
       stroke(
@@ -281,14 +318,28 @@ function igPaint(canvas, doc, compact, allocation) {
     ctx.arc(px(x), py(y), compact ? 2.4 : 3.5, 0, 2 * Math.PI);
     ctx.fill();
   }
-  if (compact) {
+  if (traceVisible && doc.tracePins?.length) {
+    const readout = canvas.parentElement?.querySelector(".ig-readout");
+    const lines = compact ? Math.min(3, sample?.curves.length ?? 0) : 0;
+    paintTraceLabels(ctx, {
+      pins: doc.tracePins.map(({point,curve}) => ({
+        point, label:"(" + point.map(igNumber).join(", ") + ")",
+        color:doc.functions[curve]?.color ?? curve % 6,
+      })),
+      active: point, width, height, px, py, textSize, palette:p,
+      readout: readout && { x:readout.offsetLeft, y:readout.offsetTop, width:readout.offsetWidth, height:readout.offsetHeight },
+      formulas: lines ? { x:0, y:0, width:width*.56+5, height:lines*(textSize+2)+3 } : null,
+    });
+  }
+  if (compact && !picking) {
     ctx.font = textSize + "px " + p.fontUi;
     (sample?.curves || []).slice(0, 3).forEach((curve, i) => {
       const formula = curve.expression;
       if (!formula) return;
-      ctx.fillStyle = p.curves[doc.functions.find(f => f.id === curve.id)?.color ?? i % 6];
+      const slot = doc.functions.findIndex(f => f.id === curve.id);
+      ctx.fillStyle = p.curves[doc.functions[slot]?.color ?? i % 6];
       ctx.fillText(
-        "y" + igSubscript(i) + "  " + igFormula(formula),
+        igSeriesLabel(doc, slot < 0 ? i : slot, formula, true),
         5,
         (i + 1) * (textSize + 2),
         width * 0.56,
@@ -300,8 +351,10 @@ function igPaint(canvas, doc, compact, allocation) {
 export function createInstrumentGraph({
   t,
   onChange = () => {},
+  onTraceChange = () => {},
   recordHistory,
   publishVariable = () => {},
+  invalidateTable = () => {},
   readList, storeList, capsule,
   surface = "main",
   settings = () => ({}),
@@ -327,10 +380,12 @@ export function createInstrumentGraph({
     return docs.get(targetApp);
   };
   function syncSharedFunctions(nextFunctions, sourceApp = null) {
+    invalidateTable();
     sharedFunctions = nextFunctions.slice(0, INSTRUMENT_MAX_FUNCTIONS).map(functionSlot);
     for (const peerId of ["graph", "dynamic"]) {
       const peer = docs.get(peerId);
       if (!peer) continue;
+      clearTracePins(peer);
       peer.functions = sharedFunctions.map((f) => ({ ...f }));
       const firstEnabled = peer.functions.findIndex((f) => f.enabled && f.expression.trim());
       if (peer.selected >= peer.functions.length || !peer.functions[peer.selected]?.enabled) {
@@ -449,6 +504,19 @@ export function createInstrumentGraph({
     if (reply.ok !== "true") throw new Error(reply.error?.message || t("graph.noSolution"));
     return reply.result;
   }
+  function rootChoices(d) {
+    return d.functions.flatMap((f,i) => f.enabled && f.expression.trim() &&
+      assessSolveCapability({...d, selected:i}, "root").supported
+      ? [[f.id, "y" + igSubscript(i) + " = " + f.expression]] : []);
+  }
+  function startSolution(d, action) {
+    d.action = action;
+    d.traceActive = d.modify = false;
+    d.sketchMode = d.sketchNotice = "";
+    d.showSolution = true;
+    d.solutionIndex = 0;
+    if (d.result) d.result.solution = null;
+  }
   function solveRequest(d) {
     const selected = d.functions[d.selected];
     const other =
@@ -471,7 +539,7 @@ export function createInstrumentGraph({
   function coefficientNames(d) {
     const names=new Set();
     for(const f of d.functions){
-      const source=f.expression.split("[")[0].replace(/\d(?:\.\d*)?E[+-]?\d+/g,"");
+      const source=[f.expression.split("[")[0], f.xExpression || ""].join(" ").replace(/\d(?:\.\d*)?E[+-]?\d+/g,"");
       for(const m of source.matchAll(/(?<![A-Za-z])([A-DF-WZ])(?=x|y|sin|cos|tan|\b)/g))names.add(m[1]);
     }
     return [...names];
@@ -487,7 +555,26 @@ export function createInstrumentGraph({
     d.revision++;
     d.error = "";
     d.loading = token;
+    if (!tracing(d)) clearTracePins(d);
+    d.pinFull = false;
     const base = { functions: d.functions.map(functionWire), angleUnit: d.angleUnit };
+    const selected = d.selected, at = d.trace;
+    const request = { pins:d.tracePins, mark:false, steps:[] };
+    d.traceRequest = request;
+    if (active === "graph") {
+      // Worksheet rows have their own saved bindings. Only the live matrix
+      // belongs to the current functions, table inputs and coefficients.
+      const key = JSON.stringify([base, d.tableStart, d.tableStep, d.count, d.xs, d.derivatives,
+        d.coefficient, d.modifyCoefficients]);
+      if (d.tableKey !== key) {
+        invalidateTable();
+        d.tableKey = key;
+        if (d.result) {
+          d.result = null;
+          if (lcd) render();
+        }
+      }
+    }
     let sample,
       table,
       solution = null,
@@ -519,7 +606,8 @@ export function createInstrumentGraph({
         sample = frames.sample;
       } else if (active === "graph" && (d.modify || coefficientNames(d).length || d.functions.some(f =>
         f.enabled && (/^\s*[xy]\s*(?:[<>≤≥]|=)/i.test(f.expression) ||
-          /[\[{]|\by\d|\bA(?:x|y)?\b|\(\s*[a-z]\s*=/i.test(f.expression))))) {
+          /[\[{]|\by\d|\bA(?:x|y)?\b|\(\s*[a-z]\s*=/i.test(f.expression) ||
+          /[\[{]|\by\d/i.test(f.xExpression || ""))))) {
         explore=await call("graph.explore", exploreRequest(d));
         sample={curves:explore.curves};table=explore.table;tracePoint=explore.tracePoint;
         if (d.action) {
@@ -558,8 +646,8 @@ export function createInstrumentGraph({
           call("graph.trace", { ...base, x: d.trace, plotType: d.plotType }),
         ]);
         [sample, table] = result;
-        const tp = result[2].values[d.selected];
-        if (tp?.y != null) tracePoint = [tp.xCoordinate ?? d.trace, tp.y];
+        const tp = result[2].values[selected];
+        if (tp?.y != null) tracePoint = [tp.xCoordinate ?? at, tp.y];
         if (d.action && !projected && (!d.functions[d.selected]?.plotType || d.functions[d.selected].plotType === "rect")) {
           try {
             solution = await call("graph.solve", solveRequest(d));
@@ -570,21 +658,188 @@ export function createInstrumentGraph({
       }
       const error = sample?.curves.find((c) => c.error)?.error;
       if (error) throw new Error(error.message);
-      if (token !== pending || active !== app) return;
+      // A later arrow can supersede this cursor, but its predecessor may
+      // still owe the user a mark. A fresh pins array closes that session.
+      if (active !== app || docs.get(active) !== d) return;
+      const mark = request.mark && request.pins === d.tracePins && tracing(d);
+      if (mark) toggleTracePin(d, tracePoint, selected);
+      if (token !== pending) {
+        if (mark && !d.loading) render();
+        return;
+      }
       if (active === "dynamic" && d.trailOn && d.result?.sample && d.result.frames?.frameIndex !== d.frame) {
         d.trail.push(...d.result.sample.curves.map(c => c.segments));
         d.trail = d.trail.slice(-24);
       }
       d.result = { sample, table, solution, conic, frames, tracePoint, explore };
-      if (active==="graph" && table) publishVariable("FResult",table.rows.map(row=>[row.x,...row.values]));
+      if (d.action) {
+        const count = solution?.points?.length ?? 0;
+        let index = d.solutionIndex < count ? d.solutionIndex : 0;
+        for (const step of request.steps) index = Math.max(0, Math.min(count - 1, index + step));
+        if (d.solutionIndex !== index) {
+          d.solutionIndex = index;
+          onTraceChange();
+        }
+      }
+      if (active === "graph") {
+        if (table) publishVariable("FResult",table.rows.map(row=>[row.x,...row.values]));
+        else invalidateTable();
+      }
     } catch (err) {
-      if (token !== pending || active !== app) return;
+      if (token !== pending || active !== app || docs.get(active) !== d) return;
+      if (active === "graph") invalidateTable();
       d.error = String(err.message || err);
       d.result = null;
     }
     d.loading = 0;
-    render();
+    d.traceRequest = null;
+    if (lcd) render();
   }
+  // Trace entry is a short-lived editor over the plot. Neither an unfinished
+  // number nor a stale worker response may move the saved cursor.
+  let traceEditor = null;
+  const tracing = d => lcd && app === "graph" && tab === "graph" && d.traceActive &&
+    !d.action && !d.modify && !d.sketchMode;
+  const pointLabel = point => "(" + point.map(igNumber).join(", ") + ")";
+  function closeTraceEditor(focus = true) {
+    if (!traceEditor) return;
+    traceEditor.form.remove();
+    traceEditor = null;
+    if (focus) {
+      // A sample may have arrived while the editor held the old LCD in place.
+      render();
+      lcd?.querySelector(".ig-canvas")?.focus({ preventScroll: true });
+    }
+  }
+  function traceBack() {
+    if (traceEditor) {
+      closeTraceEditor();
+      return true;
+    }
+    const d = getDoc();
+    if (app === "graph" && tab === "graph" && d.action && d.showSolution) {
+      d.showSolution = false;
+      d.action = "";
+      d.traceActive = false;
+      if (d.result) d.result.solution = null;
+      render();
+      refresh();
+      onTraceChange();
+      return true;
+    }
+    if (!tracing(d)) return false;
+    d.traceActive = false;
+    clearTracePins(d);
+    render();
+    onTraceChange();
+    return true;
+  }
+  function startTraceEntry(text) {
+    const d = getDoc();
+    if (traceEditor || !tracing(d) || !/^[0-9.,+−π-]$/.test(normalizeExpressionNumbers(text))) return;
+    const plot = lcd?.querySelector(".ig-plot");
+    if (!plot) return;
+    const form = igElement("form", "ig-trace-entry");
+    const input = igElement("input");
+    const axis = igTraceAxis(d);
+    input.type = "text";
+    input.dir = "ltr";
+    input.inputMode = "decimal";
+    input.maxLength = 192;
+    input.autocomplete = "off";
+    input.dataset.graphField = "trace";
+    input.setAttribute("aria-label", t("graph.traceTitle") + " · " + axis);
+    const confirm = igElement("button", null, "OK");
+    confirm.type = "submit";
+    const cancel = igElement("button", null, "×");
+    cancel.type = "button";
+    cancel.setAttribute("aria-label", t("action.cancel"));
+    cancel.addEventListener("click", () => closeTraceEditor());
+    const error = igElement("output");
+    error.setAttribute("role", "alert");
+    error.id = "ig-trace-error";
+    input.setAttribute("aria-describedby", error.id);
+    error.dir = "auto";
+    form.dir = "ltr";
+    form.append(igElement("span", null, axis + " ="), input, confirm, cancel, error);
+    plot.append(form);
+    const editor = { form, doc:d, revision: 0 };
+    traceEditor = editor;
+    input.addEventListener("input", () => {
+      editor.revision++;
+      error.textContent = "";
+      input.removeAttribute("aria-invalid");
+    });
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const rev = ++editor.revision;
+      const current = () => traceEditor === editor && rev === editor.revision && form.isConnected &&
+        getDoc() === d && tracing(d);
+      function invalid(message, dir = "auto") {
+        if (!current()) return;
+        error.dir = dir;
+        error.textContent = message;
+        input.setAttribute("aria-invalid", "true");
+        input.focus({ preventScroll: true });
+      }
+      try {
+        let source = normalizeExpressionNumbers(input.value).trim().replaceAll("−", "-");
+        // A deck dot always means decimal, even if the system locale groups
+        // thousands with dots. Keep commas inside function calls intact.
+        if (/^[+-]?\d*,\d+(?:e[+-]?\d+)?$/i.test(source) && getLocaleMeta(getCurrentLocale()).decimal === ",")
+          source = source.replace(",", ".");
+        if (!source) throw Error(t("error.invalidNumber"));
+        const value = await call("calc.scientific.document", {
+          version: 1, root: { kind:"expression", source }, angleUnit:d.angleUnit,
+          bindings: {}, requestedRepresentation:"decimal",
+        });
+        if (!current()) return;
+        const at = Number(value.value);
+        if (value.value == null || String(value.value).trim() === "" || !Number.isFinite(at)) throw Error(t("error.invalidNumber"));
+        const [lo,hi] = igTraceRange(d);
+        if (at < lo || at > hi) {
+          invalid(igNumber(lo) + " ≤ " + axis + " ≤ " + igNumber(hi), "ltr");
+          return;
+        }
+        closeTraceEditor();
+        d.trace = at;
+        refresh();
+        onTraceChange();
+      } catch {
+        invalid(t("error.invalidNumber"));
+      }
+    });
+    return input;
+  }
+
+  function clearTracePins(d) {
+    d.tracePins = [];
+    d.traceRequest = null;
+    d.pinFull = false;
+  }
+  function leavePlot(finishTable = false) {
+    closeTraceEditor(false);
+    const d = getDoc();
+    clearTracePins(d);
+    // On the way to Calculate, let the latest matching table finish.
+    // Switching graph documents or clearing data invalidates its token.
+    if (d.loading && !(finishTable && app === "graph")) {
+      pending++;
+      d.loading = 0;
+      d.result = null;
+    }
+  }
+  function toggleTracePin(d, point, curve) {
+    if (!point?.every(Number.isFinite)) return;
+    const pins = d.tracePins;
+    const index = pins.findIndex(pin => pin.curve === curve &&
+      pin.point.every((v,i) => Math.abs(v - point[i]) <=
+        8 * Number.EPSILON * Math.max(1, Math.abs(v), Math.abs(point[i]))));
+    if (index >= 0) pins.splice(index, 1);
+    else if (pins.length < 32) pins.push({ point:point.slice(), curve });
+    else d.pinFull = true;
+  }
+
   function switchTab(next) {
     if (next !== "parameters") currentForm = null;
     tab = next;
@@ -598,8 +853,9 @@ export function createInstrumentGraph({
       pendingPaint = 0;
       for (const host of [lcd, companion]) {
         if (!host) continue;
+        const picking = lcd?.querySelector(".ig-root-picker select")?.value;
         for (const c of host.querySelectorAll("canvas[data-instrument-graph]"))
-          igPaint(c, getDoc(), host === lcd);
+          igPaint(c, getDoc(), host === lcd, null, picking);
       }
     });
   }
@@ -619,7 +875,7 @@ export function createInstrumentGraph({
       return { x:(a[0]+b[0])/2, y:(a[1]+b[1])/2, span:Math.hypot(a[0]-b[0],a[1]-b[1]) };
     }
     canvas.addEventListener("pointerdown", e => {
-      if (e.button !== 0 || pointers.size >= 2) return;
+      if (traceEditor || e.button !== 0 || pointers.size >= 2) return;
       pointers.set(e.pointerId,[e.clientX,e.clientY]);
       canvas.setPointerCapture(e.pointerId);
       gesture = { ...position(), view:{...activeDoc.window} };
@@ -644,12 +900,18 @@ export function createInstrumentGraph({
       if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
       if (pointers.size) { gesture = { ...position(),view:{...activeDoc.window},remembered:true }; return; }
       if (!moved && !cancelled) {
-        const rect = canvas.getBoundingClientRect(), f = Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width));
-        const [lo,hi] = igTraceRange(activeDoc);
-        activeDoc.trace = lo + f*(hi-lo);
+        const rect = canvas.getBoundingClientRect();
+        const axis = igTraceAxis(activeDoc);
+        const f = axis === "y" ? (rect.bottom - e.clientY) / rect.height : (e.clientX - rect.left) / rect.width;
+        const [lo,hi] = axis === "x" ? [activeDoc.window.xMin, activeDoc.window.xMax] : igTraceRange(activeDoc);
+        activeDoc.trace = lo + Math.max(0, Math.min(1, f)) * (hi-lo);
+        igClampTrace(activeDoc);
         activeDoc.traceActive = true; activeDoc.action = "";
       }
-      if (moved || !cancelled) refresh();
+      if (moved || !cancelled) {
+        refresh();
+        onTraceChange();
+      }
       moved = false; gesture = null;
     }
     canvas.addEventListener("pointerup",e=>finish(e,false));
@@ -664,9 +926,9 @@ export function createInstrumentGraph({
     host.append(wrap);
     observer?.observe(canvas);
     const d = getDoc(),
-      sol = d.result?.solution;
-    const point = sol?.points?.[d.solutionIndex] || d.result?.tracePoint;
-    let readout = "";
+      sol = d.action ? d.result?.solution : null;
+    const point = d.action ? sol?.points?.[d.solutionIndex] : d.result?.tracePoint;
+    let readout = "", coordinate = false;
     if (d.sketchNotice) readout = t("graph.noTangent");
     else if (d.sketchMode) readout = t("bundle." + d.sketchMode);
     else if (d.modify) readout = d.modifyKey + " = " + igNumber(d.modifyCoefficients[d.modifyKey] ?? (d.modifyKey === "A" ? d.coefficient : 0));
@@ -683,8 +945,30 @@ export function createInstrumentGraph({
             point.map(igNumber).join(", ") +
             ")"
           : t("graph.noSolution");
-    else if (d.traceActive && point) readout = "(" + point.map(igNumber).join(", ") + ")";
-    if (readout) wrap.append(igElement("output", "ig-readout", readout));
+    else if (tracing(d) && d.pinFull) readout = t("graph.pinLimit");
+    else if (d.traceActive && !d.action && point) {
+      const axis = igTraceAxis(d);
+      const parameter = axis === "t" || axis === "θ" ? axis + " = " + igNumber(d.trace) + "  " : "";
+      readout = parameter + pointLabel(point);
+      coordinate = true;
+    }
+    else if (tracing(d) && !d.loading && d.result) readout = t("graph.traceUndefined");
+    if (readout) {
+      const output = igElement("output", "ig-readout", readout);
+      if (coordinate) output.dir = "ltr";
+      if (point && point[0] < (d.window.xMin + d.window.xMax) / 2 &&
+          point[1] < d.window.yMin + .27 * (d.window.yMax - d.window.yMin))
+        output.classList.add("ig-readout-end");
+      wrap.append(output);
+    }
+    if (tracing(d) && d.tracePins.length) {
+      const list = igElement("ol", "sr-only");
+      list.setAttribute("aria-label", t("graph.pinnedPoints"));
+      list.setAttribute("aria-live", "polite");
+      for (const pin of d.tracePins)
+        list.append(igElement("li", "ig-trace-pin", "ƒ" + igSubscript(pin.curve) + " " + pointLabel(pin.point)));
+      wrap.append(list);
+    }
     const diagnostics = d.result?.solution || d.result?.conic || d.result?.frames;
     if (diagnostics) {
       const notes = [...(diagnostics.warnings || []), ...(diagnostics.limitations || [])];
@@ -704,9 +988,18 @@ export function createInstrumentGraph({
   function tableColumns(d, table) {
     const projected = app === "projected", curves = d.result?.explore?.curves;
     const mixed = table.rows.some(row=>Array.isArray(row.xCoordinates));
-    const domain = projected || mixed ? "t / x" : curves?.every(c=>c.horizontal) ? "y" : curves?.some(c=>c.horizontal) ? "x / y" : "x";
+    const axes = new Set();
+    d.functions.forEach((slot, i) => {
+      if (slot.enabled && slot.expression.trim()) axes.add(igTraceAxis(d, i));
+    });
+    const domain = ["x", "y", "t", "θ"].filter(axis => axes.has(axis)).join(" / ") || "x";
     const cols = [{label:domain,read:r=>r.x}];
-    if (curves) curves.forEach((c,i)=>cols.push({label:(c.horizontal?"x":"y")+c.id.slice(1),read:r=>r.values[i]}));
+    if (curves) curves.forEach((c,i) => {
+      const slot = d.functions.find(f => f.id === c.id);
+      if (mixed && slot?.plotType && slot.plotType !== "rect")
+        cols.push({label:"x"+c.id.slice(1), read:r=>r.xCoordinates?.[i]});
+      cols.push({label:(c.horizontal?"x":"y")+c.id.slice(1),read:r=>r.values[i]});
+    });
     else d.functions.forEach((f,i)=>{
       const sub=igSubscript(i);
       if (projected || (mixed && f.plotType && f.plotType!=="rect"))
@@ -917,7 +1210,7 @@ export function createInstrumentGraph({
       for (const [key, label] of [["xScale","Δx"],["yScale","Δy"],["parameterPitch","Δt"]])
         field(key,label,d.scales[key] ?? "");
     } else if (kind === "trace") {
-      field("trace", (d.functions[d.selected]?.plotType || d.plotType) === "rect" ? "x" : "t", d.trace);
+      field("trace", igTraceAxis(d), d.trace);
     } else if (kind === "table") {
       field("start", t("graph.tableStart"), d.tableStart);
       field("step", t("graph.tableStep"), d.tableStep);
@@ -934,19 +1227,22 @@ export function createInstrumentGraph({
             const x = inputs.get("xs"); x.value = values.join("; "); x.dispatchEvent(new Event("input"));
           } catch(err) { inputs.get("xs").setCustomValidity(err.message); inputs.get("xs").reportValidity(); inputs.get("xs").setCustomValidity(""); }
         });
-        const rows = d.result?.table?.rows;
-        if (rows?.length) {
-          const schema=tableColumns(d,d.result.table);
-          field("column",t("graph.tableTitle"),"0",schema.map((col,i)=>[String(i),col.label]));
-          addButton(t("graph.replaceList"), () => {
-            try {
-              const values = rows.map(schema[Number(val("column"))].read);
-              if (!values.every(Number.isFinite) || storeList(Number(val("list")),values) === false) throw Error(t("sci.invalid"));
-            } catch(err) {
-              inputs.get("column").setCustomValidity(err.message); inputs.get("column").reportValidity(); inputs.get("column").setCustomValidity("");
-            }
-          });
-        }
+        field("column", t("graph.tableTitle"), "0", []);
+        const column = inputs.get("column");
+        column.dataset.preferred = draft.get("column") || "0";
+        addButton(t("graph.replaceList"), () => {
+          // A retained form may span a worker response. Read the currently
+          // committed rows at the moment the user copies a column.
+          const table = d.result?.table;
+          if (!table?.rows.length || column.selectedIndex < 0) return;
+          const values = table.rows.map(tableColumns(d,table)[column.selectedIndex].read);
+          if (!values.every(Number.isFinite) || storeList(Number(val("list")),values) === false) {
+            column.setCustomValidity(t("sci.invalid"));
+            column.reportValidity();
+            column.setCustomValidity("");
+          }
+        });
+        form.lastElementChild.classList.add("ig-copy-column");
       }
     } else if (kind === "dynamic") {
       field("paramId", t("lcd.variables"), d.parameter.id || "A", [..."ABCDEFGHIJKLMNOPQRSTUVWXYZk"].map(k=>[k,k]));
@@ -963,12 +1259,33 @@ export function createInstrumentGraph({
       field("min", "t min", d.parameterMin);
       field("max", "t max", d.parameterMax);
     } else {
-      const choices = d.functions
-        .filter((f) => f.enabled)
-        .map((f, i) => [f.id, "y" + igSubscript(i) + " = " + f.expression]);
-      field("selected", "y", d.functions[d.selected].id, choices);
-      if (["areaBetween", "intersection"].includes(kind))
-        field("other", "y′", d.other || choices[1]?.[0], choices);
+      const choices = kind === "root" ? rootChoices(d) :
+        d.functions.flatMap((f, i) => f.enabled && f.expression.trim()
+        ? [[f.id, "y" + igSubscript(i) + " = " + f.expression]] : []);
+      // A cancelled draft may outlive a removed or disabled slot.
+      const valid = id => choices.some(([key]) => key === id);
+      for (const key of ["selected", "other"]) if (!valid(draft.get(key))) draft.delete(key);
+      const current = d.functions[d.selected]?.id;
+      field("selected", kind === "root" ? label(kind) : "y", valid(current) ? current : choices[0]?.[0], choices);
+      if (kind === "root") {
+        // Keep a native picker for touch and assistive technology. Highlight
+        // the proposed curve without changing the committed selection.
+        form.classList.add("ig-root-picker");
+        const preview = igElement("div", "ig-plot");
+        const canvas = igElement("canvas", "ig-canvas");
+        canvas.dataset.instrumentGraph = app;
+        canvas.setAttribute("aria-hidden", "true");
+        preview.append(canvas);
+        form.prepend(preview);
+        const choice = inputs.get("selected");
+        choice.dir = "ltr";
+        choice.addEventListener("input", repaint);
+        choice.addEventListener("change", repaint);
+      }
+      if (["areaBetween", "intersection"].includes(kind)) {
+        const fallback = choices.find(([key]) => key !== val("selected"))?.[0];
+        field("other", "y′", valid(d.other) && d.other !== val("selected") ? d.other : fallback, choices);
+      }
       if (["areaBetween", "integral", "absoluteIntegral"].includes(kind)) {
         field("a", "a", d.bounds[0]);
         field("b", "b", d.bounds[1]);
@@ -1075,6 +1392,8 @@ export function createInstrumentGraph({
         rememberWindow(d); d.window = win; d.scales = scales;
       } else if (kind === "trace") {
         d.trace=num("trace"); d.action=""; d.traceActive=true;
+        d.modify = false;
+        d.sketchMode = "";
       } else if (kind === "table") {
         const xs = numbers("xs");
         if (xs.length > 200 || !xs.every(Number.isFinite)) {
@@ -1090,10 +1409,17 @@ export function createInstrumentGraph({
         d.parameterMin = num("min");
         d.parameterMax = num("max");
       } else {
-        d.action = kind;
-        d.showSolution = true;
-        d.solutionIndex = 0;
-        d.selected = d.functions.findIndex((f) => f.id === val("selected"));
+        const index = d.functions.findIndex(f => f.enabled && f.expression.trim() && f.id === val("selected"));
+        if (index < 0) return;
+        if (inputs.has("other") && val("selected") === val("other")) {
+          const other = inputs.get("other");
+          other.setCustomValidity(t("sci.invalid"));
+          other.reportValidity();
+          other.setCustomValidity("");
+          return;
+        }
+        startSolution(d, kind);
+        d.selected = index;
         if (inputs.has("other")) d.other = val("other");
         if (inputs.has("a")) d.bounds = [num("a"), num("b")];
         if (inputs.has("input")) d.input = num("input");
@@ -1132,10 +1458,27 @@ export function createInstrumentGraph({
     if (!output.childNodes.length) output.append(igElement("div", null, t("graph.noSolution")));
     host.append(output);
   }
+  function syncTableColumns(d) {
+    const column = lcd?.querySelector("select[data-graph-field=column]");
+    if (!column) return;
+    const table = d.result?.table;
+    const schema = table?.rows.length ? tableColumns(d, table) : [];
+    column.disabled = column.form.querySelector(".ig-copy-column").disabled = !schema.length;
+    if (column.length === schema.length && schema.every((c,i) => c.label === column.options[i].text)) return;
+    const preferred = column.value || column.dataset.preferred;
+    column.replaceChildren(...schema.map((c,i) => new Option(c.label, String(i))));
+    if (schema[Number(preferred)]) column.value = preferred;
+  }
   function render() {
     observer?.disconnect();
     const d = getDoc();
-    if (lcd) {
+    const focused = document.activeElement;
+    const plotFocus = focused?.classList.contains("ig-canvas") &&
+      [lcd, companion].find(host => host?.contains(focused));
+    if (traceEditor && (!traceEditor.form.isConnected || traceEditor.doc !== d || !tracing(d)))
+      closeTraceEditor(false);
+    if (traceEditor) observer?.observe(lcd.querySelector(".ig-canvas"));
+    if (lcd && !traceEditor) {
       // Retain input drafts, caret and scroll position during asynchronous sample delivery.
       const formTab = ["functions", "parameters", "type", "form"].includes(tab);
       const marker = app + ":" + tab + ":" + (currentForm || "");
@@ -1152,6 +1495,9 @@ export function createInstrumentGraph({
         else canvasView(lcd, true);
       }
     }
+    if (app === "graph" && currentForm === "table") syncTableColumns(d);
+    const preview = lcd?.querySelector(".ig-root-picker canvas");
+    if (preview) observer?.observe(preview);
     if (companion) {
       companion.replaceChildren();
       companion.classList.add("ig-companion");
@@ -1170,8 +1516,7 @@ export function createInstrumentGraph({
           const series = igElement("span", "ig-series");
           const swatch = igElement("span", "graph-legend-c" + color, "●");
           swatch.setAttribute("aria-hidden", "true");
-          const prefix = /^\s*[xy]\s*(?:=|<|>|≥|≤)/i.test(f.expression) ? "" : "Y" + igSubscript(i) + " = ";
-          series.append(swatch, prefix + igFormula(f.expression));
+          series.append(swatch, igSeriesLabel(d, i, f.expression));
           legend.append(series);
         });
       }
@@ -1188,7 +1533,7 @@ export function createInstrumentGraph({
           details.append(tableBox);
         }
         const analysis = igElement("div", "ig-analysis"),
-          value = d.result?.solution?.integral;
+          value = d.action ? d.result?.solution?.integral : null;
         if (value != null) {
           analysis.append(
             igElement("h3", null, label(d.action)),
@@ -1196,15 +1541,15 @@ export function createInstrumentGraph({
             igElement("div", null, "[" + d.bounds.map(igNumber).join(", ") + "]"),
           );
         }
-        if (d.result?.tracePoint)
-          analysis.append(
-            igElement("div", null, "(" + d.result.tracePoint.map(igNumber).join(", ") + ")"),
-          );
+        const coordinate = d.action && d.showSolution
+          ? d.result?.solution?.points?.[d.solutionIndex] : d.result?.tracePoint;
+        if (coordinate) analysis.append(igElement("div", "ig-coordinate", pointLabel(coordinate)));
         if (app === "conic") features(analysis);
         details.append(analysis);
         companion.append(details);
       }
     }
+    if (plotFocus) plotFocus.querySelector(".ig-canvas")?.focus({ preventScroll:true });
     repaint();
   }
   function edit(kind) {
@@ -1218,11 +1563,30 @@ export function createInstrumentGraph({
       entries.push(
         action(t("graph.traceTitle"), () => {
           getDoc().traceActive = true;
+          igClampTrace(getDoc());
           getDoc().action = "";
+          getDoc().modify = false;
+          getDoc().sketchMode = "";
           switchTab("graph");
           refresh();
         }),
       );
+      if (getDoc().tracePins.length) entries.push(action(t("graph.clearPoints"), () => {
+        const d = getDoc();
+        const current = d.traceRequest;
+        clearTracePins(d);
+        if (current) {
+          current.mark = false;
+          current.pins = d.tracePins;
+          d.traceRequest = current;
+        }
+        if (traceEditor) {
+          // Preserve the unsubmitted number and its text selection.
+          lcd.querySelector(".ig-trace-pin")?.parentElement.remove();
+          traceEditor.form.querySelector("input").focus({ preventScroll:true });
+        }
+        render();
+      }));
       const dNow = getDoc();
       entries.push({
         label: "G-Solv",
@@ -1238,10 +1602,10 @@ export function createInstrumentGraph({
           "areaBetween", "absoluteIntegral",
         ].map((name) => {
           const cap = assessSolveCapability(dNow, name);
-          if (!cap.supported) {
+          if (!cap.supported && !(name === "root" && rootChoices(dNow).length)) {
             return action(label(name) + " · " + t("graph.unsupportedTag"), () => {
-              dNow.action = name;
-              dNow.showSolution = true;
+              leavePlot();
+              startSolution(dNow, name);
               dNow.result = {
                 ...(dNow.result || {}),
                 solution: { error: cap.reason, points: [], intervals: [], polygons: [] },
@@ -1454,6 +1818,16 @@ export function createInstrumentGraph({
         form.requestSubmit();
         return true;
       }
+      if (form.classList.contains("ig-root-picker") && ["up","down"].includes(key)) {
+        const select = form.querySelector("select");
+        const next = Math.max(0, Math.min(select.length - 1, select.selectedIndex + delta));
+        if (next !== select.selectedIndex) {
+          select.selectedIndex = next;
+          select.dispatchEvent(new Event("change",{ bubbles:true }));
+        }
+        select.focus({ preventScroll:true });
+        return true;
+      }
       const fields = Array.from(form.querySelectorAll("input,select,button"));
       if (!fields.length) return false;
       const idx = fields.indexOf(document.activeElement);
@@ -1471,6 +1845,15 @@ export function createInstrumentGraph({
       }
       repaint();return true;
     }
+    if (tracing(d) && (key === "ok" || key === "exe")) {
+      if (d.loading && d.traceRequest) d.traceRequest.mark = !d.traceRequest.mark;
+      else if (!d.loading) {
+        d.pinFull = false;
+        toggleTracePin(d, d.result?.tracePoint, d.selected);
+        render();
+      }
+      return true;
+    }
     if(app==="graph" && d.modify && ["left","right"].includes(key)) {
       const k=d.modifyKey;
       d.modifyCoefficients[k]=(d.modifyCoefficients[k]??(k==="A"?d.coefficient:0))+delta*d.modifyStep;
@@ -1486,7 +1869,13 @@ export function createInstrumentGraph({
       d.traceActive = true;
     } else if (app === "dynamic") {
       d.frame = Math.max(0, Math.min((d.result?.frames?.frameCount || 1) - 1, d.frame + delta));
-    } else if (d.result?.solution?.points?.length && ["left", "right"].includes(key)) {
+    } else if (d.action && d.showSolution && ["left", "right"].includes(key)) {
+      if (d.loading) {
+        const steps = d.traceRequest?.steps;
+        if (steps && steps.length < 128) steps.push(delta);
+        return true;
+      }
+      if (!d.result?.solution?.points?.length) return true;
       d.solutionIndex = Math.max(
         0,
         Math.min(d.result.solution.points.length - 1, d.solutionIndex + delta),
@@ -1494,7 +1883,11 @@ export function createInstrumentGraph({
       render();
       return true;
     } else if (key === "up" || key === "down") {
-      d.selected = Math.max(0, Math.min(d.functions.length - 1, d.selected + delta));
+      let index = d.selected + delta;
+      while (d.functions[index] && (!d.functions[index].enabled || !d.functions[index].expression.trim()))
+        index += delta;
+      if (d.functions[index]) d.selected = index;
+      igClampTrace(d);
       d.traceActive = true;
       d.action = "";
     } else if (key === "left" || key === "right") {
@@ -1507,6 +1900,7 @@ export function createInstrumentGraph({
       d.action = "";
     } else return false;
     refresh();
+    onTraceChange();
     return true;
   }
   if (typeof ResizeObserver === "function") {
@@ -1573,6 +1967,7 @@ export function createInstrumentGraph({
         input,
         bounds: integral,
         action,
+        ...(action === "integral" && d.showSolution ? { showSolution: true } : {}),
         parameter,
         frame,
         coefficients,
@@ -1676,6 +2071,7 @@ export function createInstrumentGraph({
         ["xCal", "yCal", "absoluteIntegral"].includes(s.action)
       )
         d.action = s.action;
+      d.showSolution = !!d.action && (d.action !== "integral" || s.showSolution === true);
       if (d.functions.some((f) => f.id === s.other)) d.other = s.other;
       if (Array.isArray(s.bounds) && s.bounds.length === 2 && s.bounds.every(Number.isFinite))
         d.bounds = s.bounds;
@@ -1802,6 +2198,11 @@ export function createInstrumentGraph({
       return true;
     },
     mount(host, id, next) {
+      if (id !== app) leavePlot();
+      else if (next !== "graph") {
+        closeTraceEditor(false);
+        clearTracePins(getDoc());
+      }
       if (id !== app) {
         stop();
         currentForm = null;
@@ -1826,11 +2227,14 @@ export function createInstrumentGraph({
       render();
     },
     unmount() {
+      if (lcd) leavePlot(true);
       lcd = null;
       stop();
       observer?.disconnect();
     },
     move,
+    startTraceEntry,
+    traceBack,
     tools,
     refresh,
     saveHistory,
@@ -1853,7 +2257,12 @@ export function createInstrumentGraph({
     },
     setAngle(unit) {
       if (!["deg", "rad", "grad"].includes(unit)) return;
+      closeTraceEditor(false);
       for (const d of docs.values()) {
+        if (d.angleUnit !== unit) {
+          clearTracePins(d);
+          if (d === docs.get("graph")) invalidateTable();
+        }
         d.angleUnit = unit;
         d.result = null;
       }
@@ -1877,6 +2286,8 @@ export function createInstrumentGraph({
       if (!p) return false;
       app = "graph";
       const d = getDoc();
+      closeTraceEditor(false);
+      clearTracePins(d);
       d.functions = p[0].map((expression, i) => ({ id: "f" + (i + 1), expression, enabled: true }));
       syncSharedFunctions(d.functions, "graph");
       const [xMin, xMax, yMin, yMax] = p[1];
@@ -1947,6 +2358,7 @@ export function createInstrumentGraph({
         : Object.hasOwn(instrumentSolveNames, prior) || ["xCal", "yCal"].includes(prior)
           ? prior
           : "";
+      d.showSolution = !!d.action;
       d.input = Number(inp.solve?.input ?? 0);
       d.bounds = [Number(inp.solve?.a ?? -1), Number(inp.solve?.b ?? 0)];
       d.selected = Math.max(

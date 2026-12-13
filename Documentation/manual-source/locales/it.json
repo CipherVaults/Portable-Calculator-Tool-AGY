@@ -62,7 +62,7 @@
     "row7": "Inserisci cifre, moltiplica o dividi. Sulla tastiera usa * o /.",
     "row8": "Inserisci cifre, somma o sottrai. Sulla tastiera usa + o −.",
     "row9": "Inserisci zero, un punto decimale o un esponente di dieci. Scegli il formato del risultato o calcola con Invio.",
-    "trace": "La calcolatrice scientifica condivide 20 spazi per le funzioni con il grafico dinamico. Aggiungi {secondCurve}, apri {tools} e attiva il tracciamento. Leggi le coordinate con le frecce sinistra e destra. In {solve} scegli l’intersezione delle prime due curve, poi passa da una soluzione all’altra.",
+    "trace": "La calcolatrice scientifica condivide 20 spazi per le funzioni con il grafico dinamico. Aggiungi {secondCurve}, apri {tools} e attiva il tracciamento. Spostati con le frecce sinistra e destra per leggere le coordinate. Con il tracciamento attivo, inserisci un valore e premi {ok} o {exe} per raggiungerlo. Premi {back} per annullare l’inserimento. Su un punto del grafico, premi {ok} per contrassegnarlo. Premi di nuovo {ok} sullo stesso punto per rimuovere il contrassegno. Quando non stai inserendo un valore, {back} termina il tracciamento e rimuove tutti i contrassegni. In {solve} scegli l’intersezione delle prime due curve, poi passa da una soluzione all’altra.",
     "wave": "Nel risolutore inserisci {motion}, scegli V come incognita e assegna {motionData}. Verifica entrambi i membri con {velocity}. Imposta l’unità angolare prima di risolvere equazioni trigonometriche. Con improperIntegral, suddividi l’intervallo nei punti critici noti. Su [0,1], l’integrale di 1/√x vale 2 e quello di 1/x diverge."
   },
   "programmer": {

@@ -222,6 +222,9 @@ export async function verifyInstrumentGraph(page) {
   await field("step", 0.5);
   await field("count", 5);
   await key("exe");
+  // The previous table is discarded on a range change. Wait for the
+  // restored example's computed point before selecting it.
+  await page.waitFor('document.querySelector(\'.lcd-content tr[data-row="1"] td:nth-child(2)\')?.textContent==="0.375"');
   await click('.lcd-content tr[data-row="1"]');
   await key("prev");
   await solve("Integral", { a: -1, b: 0 });

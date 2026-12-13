@@ -28,12 +28,84 @@
 }
 .ig-readout {
   position: absolute;
+  /* The graph's x axis grows toward the physical right in every locale. */
   inset-inline-start: 2%;
   inset-block-end: 1%;
+  max-inline-size: 96%;
+  overflow-wrap: anywhere;
   color: var(--graph-paper-axis);
   background: var(--graph-paper-bg);
   font: inherit;
   pointer-events: none;
+}
+/* Arithmetic retains its written order, including two adjacent signed
+   Arabic-Indic numbers. Interface labels still follow the document. */
+.ig-readout[dir="ltr"],
+.ig-trace-entry :is(input, output[dir="ltr"]),
+.ig-trace-pin,
+.ig-analysis .ig-coordinate,
+.ig-legend .ig-series,
+.ig-table th,
+.ig-table td {
+  direction: ltr;
+  unicode-bidi: isolate-override;
+}
+.ig-readout-end:dir(ltr),
+.ig-readout:not(.ig-readout-end):dir(rtl) {
+  inset-inline: auto 2%;
+}
+.ig-plot:has(.ig-trace-entry) .ig-readout {
+  display: none;
+}
+.ig-trace-entry {
+  position: absolute;
+  inset-inline: 3%;
+  inset-block-end: 4%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .35em;
+  padding: .35em;
+  background: var(--graph-paper-bg);
+  color: var(--graph-paper-axis);
+  border: 1px solid currentColor;
+  border-radius: .35em;
+}
+#sciLcdViewport .ig-trace-entry :is(input, button) {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  block-size: auto;
+  min-block-size: max(2em, 24px);
+  font: inherit;
+  padding: .25em .45em;
+  color: inherit;
+  background: inherit;
+  border: 1px solid currentColor;
+  border-radius: .2em;
+}
+#sciLcdViewport .ig-trace-entry button {
+  min-inline-size: max(2.5em, 24px);
+  cursor: pointer;
+}
+#sciLcdViewport .ig-trace-entry [type="submit"] {
+  background: var(--graph-paper-axis);
+  color: var(--graph-paper-bg);
+}
+.ig-trace-entry output {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+.ig-trace-entry output:empty {
+  display: none;
+}
+@media (pointer: coarse) {
+  #sciLcdViewport .ig-trace-entry :is(input, button) {
+    min-block-size: 44px;
+    font-size: max(1em, 16px);
+  }
+  #sciLcdViewport .ig-trace-entry button {
+    min-inline-size: 44px;
+  }
 }
 .ig-table {
   border-collapse: collapse;
@@ -67,6 +139,15 @@
   color: var(--graph-paper-axis);
   background: var(--graph-paper-bg);
 }
+.ig-root-picker {
+  grid-template: minmax(2.8em, 1fr) auto / minmax(0, 1fr) auto;
+  align-content: stretch;
+  padding: 0.2em;
+}
+.ig-root-picker > .ig-plot { grid-column: 1 / -1; }
+.ig-root-picker .ig-field { grid-template-columns: auto minmax(0, 1fr); gap: 0.25em; }
+.ig-root-picker .ig-field > span { max-inline-size: 7em; overflow-wrap: anywhere; }
+.ig-root-picker :is(select, button) { min-block-size: 1.9em; }
 .ig-function-row { display: grid; grid-template-columns: minmax(4em, auto) minmax(0, 1fr); gap: 0.4em; }
 .ig-function-row .ig-field { display: block; }
 .ig-function-row .ig-field > span { display: none; }

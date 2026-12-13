@@ -62,7 +62,7 @@
     "row7": "Rakam girin, çarpın veya bölün. Klavyede * veya / kullanın.",
     "row8": "Rakam girin, toplayın veya çıkarın. Klavyede + veya − kullanın.",
     "row9": "Sıfır, ondalık nokta veya onun üs kuvvetini girin. Sonucun gösterim biçimini seçin ya da Enter ile hesaplayın.",
-    "trace": "Bilimsel hesap makinesi ve dinamik grafik 20 işlev yuvasını paylaşır. {secondCurve} ekleyin, {tools} menüsünü açıp izlemeyi seçin. Koordinatları okumak için sağa veya sola ilerleyin. {solve} menüsünde ilk iki eğrinin kesişimini seçip iki çözümü de inceleyin.",
+    "trace": "Bilimsel hesap makinesi ve dinamik grafik 20 işlev yuvasını paylaşır. {secondCurve} ekleyin, {tools} menüsünü açıp izlemeyi seçin. Sol ve sağ ok tuşlarıyla ilerleyerek koordinatları okuyun. İzleme sırasında bir değer girip {ok} veya {exe} tuşuna basarak o konuma gidin. Girişi iptal etmek için {back} tuşuna basın. Grafikteki bir noktayı işaretlemek için o noktada {ok} tuşuna basın. İşareti kaldırmak için aynı noktada tekrar {ok} tuşuna basın. Değer girmediğiniz sırada {back} tuşu izlemeyi sonlandırır ve tüm işaretleri temizler. {solve} menüsünde ilk iki eğrinin kesişimini seçip iki çözümü de inceleyin.",
     "wave": "Denklem çözücüye {motion} girin, bilinmeyen olarak V’yi seçip {motionData} değerlerini atayın. {velocity} sonucunu iki tarafta da yerine koyun. Trigonometrik denklemlerde önce açı birimini seçin. improperIntegral için aralığı bilinen tekil noktalarda bölün. [0,1] aralığında 1/√x integrali 2 olur, 1/x integrali ise ıraksar."
   },
   "programmer": {

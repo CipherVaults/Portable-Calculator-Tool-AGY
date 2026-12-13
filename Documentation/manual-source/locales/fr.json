@@ -62,7 +62,7 @@
     "row7": "Saisissez des chiffres, multipliez ou divisez. Sur le clavier, utilisez * ou /.",
     "row8": "Saisissez des chiffres, additionnez ou soustrayez. Sur le clavier, utilisez + ou −.",
     "row9": "Saisissez zéro, un point décimal ou un exposant de dix. Choisissez le format du résultat ou lancez le calcul avec Entrée.",
-    "trace": "Le mode scientifique partage 20 emplacements de courbes avec le graphe dynamique. Ajoutez {secondCurve}, ouvrez {tools} et activez le suivi de courbe. Lisez les coordonnées avec les flèches gauche et droite. Dans {solve}, choisissez l’intersection des deux premières courbes, puis parcourez les deux solutions.",
+    "trace": "Le mode scientifique partage 20 emplacements de courbes avec le graphe dynamique. Ajoutez {secondCurve}, ouvrez {tools} et activez le suivi de courbe. Déplacez-vous avec les flèches gauche et droite pour lire les coordonnées. Pendant le suivi, saisissez une valeur et appuyez sur {ok} ou {exe} pour y accéder. Appuyez sur {back} pour annuler la saisie. Sur un point de la courbe, appuyez sur {ok} pour le marquer. Appuyez de nouveau sur {ok} au même point pour retirer la marque. En dehors de la saisie, {back} met fin au suivi et efface toutes les marques. Dans {solve}, choisissez l’intersection des deux premières courbes, puis parcourez les deux solutions.",
     "wave": "Dans le solveur, saisissez {motion}, choisissez l’inconnue V et fixez {motionData}. Vérifiez les deux membres avec {velocity}. Réglez l’unité d’angle avant de résoudre une équation trigonométrique. Avec improperIntegral, scindez l’intervalle aux points singuliers connus. Sur [0,1], l’intégrale de 1/√x vaut 2 et celle de 1/x diverge."
   },
   "programmer": {

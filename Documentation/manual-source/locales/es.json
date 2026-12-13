@@ -62,7 +62,7 @@
     "row7": "Introduce cifras, multiplica o divide. En el teclado usa * o /.",
     "row8": "Introduce cifras, suma o resta. En el teclado usa + o −.",
     "row9": "Introduce un cero, un punto decimal o un exponente de diez. Elige un formato de resultado o calcula con Intro.",
-    "trace": "Scientific Pro comparte 20 espacios para gráficas con el gráfico dinámico. Añade {secondCurve}, abre {tools} y activa el seguimiento. Usa las flechas izquierda y derecha para leer las coordenadas. En {solve}, elige la intersección de las dos primeras curvas y recorre las dos soluciones.",
+    "trace": "Scientific Pro comparte 20 espacios para gráficas con el gráfico dinámico. Añade {secondCurve}, abre {tools} y activa el seguimiento. Usa las flechas izquierda y derecha para desplazarte y leer las coordenadas. Con el seguimiento activo, introduce un valor y pulsa {ok} o {exe} para ir a él. Pulsa {back} para cancelar la entrada. Pulsa {ok} en un punto de la gráfica para marcarlo. Vuelve a pulsar {ok} en ese punto para quitar la marca. Si no estás introduciendo un valor, {back} cierra el seguimiento y borra todas las marcas. En {solve}, elige la intersección de las dos primeras curvas y recorre las dos soluciones.",
     "wave": "En el solucionador introduce {motion}, elige la incógnita V y asigna {motionData}. Comprueba ambos miembros al obtener {velocity}. Revisa la unidad angular antes de resolver ecuaciones trigonométricas. Con improperIntegral, divide el intervalo en los puntos problemáticos conocidos. En [0,1], la integral de 1/√x vale 2 y la de 1/x diverge."
   },
   "programmer": {

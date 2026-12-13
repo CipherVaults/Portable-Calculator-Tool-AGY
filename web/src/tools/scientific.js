@@ -236,6 +236,12 @@ export function initScientificTool({
     t,
     recordHistory,
     publishVariable,
+    invalidateTable: () => {
+      if (!Object.hasOwn(variableData, "FResult")) return;
+      delete variableData.FResult;
+      session.schedule();
+    },
+    onTraceChange: () => session.schedule(),
     capsule: result => makeCapsule({ unit: angleUnit, seed, bindings: Object.fromEntries(symbols), ...result }),
     readList: (id) => listBook.read(listBook.active(), id).values,
     storeList,
@@ -505,7 +511,9 @@ export function initScientificTool({
     }
   }
   function insert(text, erase = false, entry = null) {
-    const field = (inStatLab() && statLab.editSelectedCell()) || activeField();
+    const trace = !erase && app === "graph" && tab === "graph" && !lcdScreenStack.length &&
+      graph.startTraceEntry(text);
+    const field = trace || (inStatLab() && statLab.editSelectedCell()) || activeField();
     if (!field || !["text", "search", "textarea"].includes(field.type)) return;
     if (field === expression) {
       // The worksheet can navigate structured slots. Plain fields keep their own grammar.
@@ -1251,6 +1259,7 @@ export function initScientificTool({
   }
   function back() {
     if (!lcdScreenStack.length) {
+      if (app === "graph" && tab === "graph" && graph.traceBack()) return;
       if (inStatLab() && statLab.back()) return;
       if (aux.get(app)?.back?.()) return;
       if (tab === "result" && !graphApp()) {
@@ -1920,6 +1929,10 @@ export function initScientificTool({
     const focused = document.activeElement;
     if (key === "ok" && content.contains(focused)) {
       if (focused.tagName === "SELECT") {
+        if (graphApp() && focused.closest(".ig-root-picker")) {
+          graph.move("ok");
+          return;
+        }
         openChoices(focused);
         return;
       }
@@ -2043,6 +2056,12 @@ export function initScientificTool({
       if (key === "exe" && ev.shiftKey) modifier = "shift";
       dispatch(key);
       flash(key);
+      return;
+    }
+    if (!inField && !lcdScreenStack.length && app === "graph" && tab === "graph" &&
+        /^[٠-٩۰-۹٫]$/.test(ev.key)) {
+      ev.preventDefault();
+      insert(ev.key);
       return;
     }
     if (!inField && canAssign() && ev.key === ">" && expression.value.slice(0, expression.selectionStart).endsWith("-")) {

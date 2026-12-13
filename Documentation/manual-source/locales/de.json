@@ -62,7 +62,7 @@
     "row7": "Gib Ziffern ein, multipliziere oder dividiere. Verwende auf der Tastatur * oder /.",
     "row8": "Gib Ziffern ein, addiere oder subtrahiere. Verwende auf der Tastatur + oder −.",
     "row9": "Gib eine Null, einen Dezimalpunkt oder einen Zehnerexponenten ein. Wähle das Ergebnisformat oder berechne den Wert mit der Eingabetaste.",
-    "trace": "Der wissenschaftliche Rechner teilt 20 Funktionsplätze mit dem dynamischen Graphen. Ergänze {secondCurve}, öffne {tools} und aktiviere die Kurvenverfolgung. Lies mit den Pfeiltasten links und rechts die Koordinaten ab. Wähle in {solve} den Schnittpunkt der ersten beiden Kurven und wechsle zwischen beiden Lösungen.",
+    "trace": "Der wissenschaftliche Rechner teilt 20 Funktionsplätze mit dem dynamischen Graphen. Ergänze {secondCurve}, öffne {tools} und aktiviere die Kurvenverfolgung. Bewege den Cursor mit den Pfeiltasten nach links oder rechts und lies die Koordinaten ab. Gib bei aktiver Kurvenverfolgung einen Wert ein und drücke {ok} oder {exe}, um dorthin zu springen. Mit {back} brichst du die Eingabe ab. Drücke an einem Kurvenpunkt {ok}, um ihn zu markieren. Drücke dort erneut {ok}, um die Markierung zu entfernen. Außerhalb der Eingabe beendet {back} die Kurvenverfolgung und löscht alle Markierungen. Wähle in {solve} den Schnittpunkt der ersten beiden Kurven und wechsle zwischen beiden Lösungen.",
     "wave": "Gib im Gleichungslöser {motion} ein, wähle V als Unbekannte und setze {motionData}. Prüfe mit {velocity} beide Seiten. Stelle für trigonometrische Gleichungen zuerst die Winkeleinheit ein. Teile bei improperIntegral das Intervall an bekannten Problemstellen. Auf [0,1] hat das Integral von 1/√x den Wert 2, das von 1/x divergiert."
   },
   "programmer": {
