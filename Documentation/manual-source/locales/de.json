@@ -136,7 +136,7 @@
   },
   "trials-sheets": {
     "title": "Zufallsversuche, Rekursion und Tabellen",
-    "body": "Wählen Sie in der Simulation Münzen, Würfel, Drehscheibe, Kugeln, Karten oder Ganzzahlen. Geben Sie Startwert, Versuchszahl und verfügbare Gewichte an. Berechnen Sie die Häufigkeiten und wählen Sie eine Zielliste für den Export. Verteilungen verarbeiten auch Listen, einschließlich geometrischer und hypergeometrischer Modelle.",
+    "body": "Wählen Sie in der Simulation einen Versuch mit zwei Ergebnissen (0 oder 1), Würfel, Drehscheibe, Kugeln, Karten oder Ganzzahlen. Geben Sie Startwert, Versuchszahl und verfügbare Gewichte an. Berechnen Sie die Häufigkeiten und wählen Sie eine Zielliste für den Export. Verteilungen verarbeiten auch Listen, einschließlich geometrischer und hypergeometrischer Modelle.",
     "tip": "Ein Spinnwebdiagramm benötigt eine Rekursion erster Ordnung mit Schrittweite 1. Das Phasendiagramm paart aufeinanderfolgende Glieder. Ein CSV-Import ersetzt das Blatt. Exportieren Sie es vorher, wenn Sie eine Kopie benötigen. Geben Sie etwa A1:B3 zum Zeichnen ein. CellIf wählt einen Zweig, CellProd bildet das Bereichsprodukt und Grab liest eine Zelle.",
     "wave": "Setze die Simulation mit dem nächsten Startwert fort. Beim Ziehen ohne Zurücklegen brauchst du auch den Restbestand. Exportiere Ziehungsspalten in getrennte Listen. Eine explizite Folge erlaubt bis zu 999 Zeilen. Wähle in einer benannten Arbeitsmappe einen Bereich, fülle eine Folge aus und sortiere ganze Zeilen nach einer Spalte, damit Wertepaare zusammenbleiben."
   },

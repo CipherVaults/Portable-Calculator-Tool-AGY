@@ -213,6 +213,25 @@ export async function verifyScientificUi(page) {
   await key("exe");
   await waitText("0.84134");
   await open("probsim");
+  // With every draw fixed at 1 the single outcome and the three-draw
+  // total differ. The chart name must describe what its bars count.
+  assert.equal(await page.evaluate(
+    'sciLcdViewport.querySelector("[data-prob-field=kind]").selectedOptions[0].textContent',
+  ), "0 or 1");
+  await set("#sciLcdViewport [data-prob-field=weights]", "0; 1");
+  await set("#sciLcdViewport [data-prob-field=trials]", "8");
+  for (const [draws, title] of [["1", "0 or 1"], ["3", "Total · 0–3"]]) {
+    await set("#sciLcdViewport [data-prob-field=draws]", draws);
+    await click("#sciLcdViewport [data-prob-action=restart]");
+    await page.waitFor('sciLcdViewport.querySelector(\'[data-prob-progress="8"]\')');
+    assert.deepEqual(await page.evaluate('[' +
+      'sciLcdViewport.querySelector(".prob-heading strong").textContent,' +
+      'sciLcdViewport.querySelector(".prob-chart").getAttribute("aria-label"),' +
+      '[...sciLcdViewport.querySelectorAll(".prob-frequencies tr > *")].map(c=>c.textContent),' +
+      'sciLcdViewport.querySelector(".prob-export output").textContent.includes("Σ x")]'),
+      [title, title, [draws, "8"], draws === "1"]);
+    await key("prev");
+  }
   // With this seed the first pair overflows the signed sum and the second fits.
   for (const [field, value] of Object.entries({
     kind: "integer", trials: "1", seed: "39", draws: "2", min: "1073741822", max: "1073741825",

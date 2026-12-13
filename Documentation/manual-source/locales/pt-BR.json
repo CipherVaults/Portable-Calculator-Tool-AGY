@@ -136,7 +136,7 @@
   },
   "trials-sheets": {
     "title": "Simulações, recorrências e planilhas",
-    "body": "Simule moedas, dados, roletas, bolinhas, cartas ou inteiros. Ajuste semente, ensaios e pesos disponíveis. Calcule, leia as barras de frequência e escolha a lista de destino ao exportar. As distribuições geométrica e hipergeométrica também aceitam uma lista de entradas.",
+    "body": "Simule um experimento com dois resultados possíveis (0 ou 1), dados, roletas, bolinhas, cartas ou inteiros. Ajuste semente, ensaios e pesos disponíveis. Calcule, leia as barras de frequência e escolha a lista de destino ao exportar. As distribuições geométrica e hipergeométrica também aceitam uma lista de entradas.",
     "tip": "O diagrama de teia requer recorrência de primeira ordem com passo 1. O diagrama de fase associa termos consecutivos. Importar CSV substitui a planilha atual. Exporte antes se precisar de uma cópia. Informe um intervalo como A1:B3 para gerar um gráfico. CellIf escolhe uma alternativa, CellProd multiplica um intervalo e Grab lê uma célula.",
     "wave": "Continue a simulação com a próxima semente e, em sorteios sem reposição, os elementos restantes. Exporte as colunas de sorteios para listas separadas. Uma recorrência explícita admite até 999 linhas. Em uma pasta de trabalho nomeada, selecione um intervalo, preencha uma sequência e ordene linhas inteiras por uma coluna para preservar os pares."
   },

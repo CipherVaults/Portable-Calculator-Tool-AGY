@@ -136,7 +136,7 @@
   },
   "trials-sheets": {
     "title": "Simulations, récurrences et tableur",
-    "body": "Simulez des pièces, des dés, une roue, des billes, des cartes ou des entiers. Réglez la graine, le nombre d’essais et les poids disponibles. Lancez le calcul, lisez les barres de fréquence et choisissez une liste pour l’export. Les lois géométrique et hypergéométrique acceptent aussi des listes en entrée.",
+    "body": "Simulez une expérience à deux issues (0 ou 1), des dés, une roue, des billes, des cartes ou des entiers. Réglez la graine, le nombre d’essais et les poids disponibles. Lancez le calcul, lisez les barres de fréquence et choisissez une liste pour l’export. Les lois géométrique et hypergéométrique acceptent aussi des listes en entrée.",
     "tip": "Le diagramme en toile requiert une récurrence d’ordre un de pas 1. Le diagramme de phase associe les termes consécutifs. L’import CSV remplace la feuille. Exportez-la auparavant pour en conserver une copie. Tracez une plage telle que A1:B3. CellIf choisit une branche, CellProd multiplie une plage et Grab lit une cellule.",
     "wave": "Poursuivez une simulation avec la graine suivante et, pour un tirage sans remise, les éléments restants. Exportez les colonnes de tirages vers des listes distinctes. Une suite explicite accepte jusqu’à 999 lignes. Dans un classeur nommé, sélectionnez une plage, remplissez-la avec une suite et triez les lignes entières selon une colonne afin de conserver les paires."
   },

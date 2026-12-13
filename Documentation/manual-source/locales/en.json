@@ -136,7 +136,7 @@
   },
   "trials-sheets": {
     "title": "Probability, recurrence and spreadsheets",
-    "body": "In Probability Simulation, choose coins, dice, a spinner, marbles, cards or integers. Set the seed, trials and weights where available. Calculate and inspect the frequency bars. Choose a destination list before exporting. Distribution accepts a list of inputs for a batch, including geometric and hypergeometric probabilities.",
+    "body": "In Probability Simulation, choose a trial with two possible outcomes (0 or 1), dice, a spinner, marbles, cards or integers. Set the seed, trials and weights where available. Calculate and inspect the frequency bars. Choose a destination list before exporting. Distribution accepts a list of inputs for a batch, including geometric and hypergeometric probabilities.",
     "tip": "For a cobweb graph, use a first-order recurrence with step 1. The phase graph pairs successive terms. In Spreadsheet, CSV import replaces the current sheet. Export before importing if you need a copy. Enter a range such as A1:B3 for charting. CellIf selects a branch, CellProd multiplies a range and Grab reads a cell.",
     "wave": "Continue a simulation with its next seed and the remaining pool for draws without replacement. Export separate draw columns to lists. For an explicit recurrence request up to 999 rows. In a named workbook, select a range, fill a sequence and sort whole rows by one column to keep paired data together."
   },

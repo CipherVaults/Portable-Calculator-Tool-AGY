@@ -1040,7 +1040,7 @@
   "finance.end": "Fin de période",
   "finance.coupons": "Dates des coupons",
   "finance.balanceChart": "Valeur comptable par année",
-  "bundle.coin": "Pile ou face",
+  "bundle.binaryTrial": "0 ou 1",
   "bundle.dice": "Lancer de dés",
   "bundle.spinner": "Roue",
   "bundle.marble": "Tirage de billes",

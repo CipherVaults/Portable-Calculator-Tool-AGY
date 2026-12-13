@@ -136,7 +136,7 @@
   },
   "trials-sheets": {
     "title": "Simulación, recurrencias y hoja de cálculo",
-    "body": "En la simulación elija monedas, dados, ruleta, canicas, cartas o enteros. Ajuste semilla, ensayos y pesos disponibles. Calcule, lea las barras de frecuencia y elija una lista de destino al exportar. Las distribuciones geométrica e hipergeométrica también admiten listas de entrada.",
+    "body": "En la simulación elija un ensayo con dos resultados posibles (0 o 1), dados, ruleta, canicas, cartas o enteros. Ajuste semilla, ensayos y pesos disponibles. Calcule, lea las barras de frecuencia y elija una lista de destino al exportar. Las distribuciones geométrica e hipergeométrica también admiten listas de entrada.",
     "tip": "El diagrama de telaraña requiere una recurrencia de primer orden con paso 1. El de fase empareja términos consecutivos. Importar CSV reemplaza la hoja actual. Expórtela antes si necesita una copia. Indique un rango como A1:B3 para graficar. CellIf elige una rama, CellProd multiplica un rango y Grab lee una celda.",
     "wave": "Continúa la simulación con la siguiente semilla y los elementos que quedan si el muestreo es sin reposición. Exporta cada columna de extracciones a una lista. Una recurrencia explícita admite hasta 999 filas. En un libro con nombre, selecciona un rango, rellena una sucesión y ordena filas enteras por una columna para conservar los pares."
   },

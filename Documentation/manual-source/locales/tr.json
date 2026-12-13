@@ -136,7 +136,7 @@
   },
   "trials-sheets": {
     "title": "Olasılık, yineleme ve hesap tablosu",
-    "body": "Benzetimde yazı tura, zar, çark, bilye, kart veya tam sayı seçin. Tohumu, deneme sayısını ve varsa ağırlıkları girin. Hesaplayıp sıklık sütunlarını okuyun ve dışa aktarmak için hedef listeyi seçin. Geometrik ve hipergeometrik dağılımlar da bir giriş listesini toplu işler.",
+    "body": "Benzetimde iki sonuçlu deney (0 veya 1), zar, çark, bilye, kart veya tam sayı seçin. Tohumu, deneme sayısını ve varsa ağırlıkları girin. Hesaplayıp sıklık sütunlarını okuyun ve dışa aktarmak için hedef listeyi seçin. Geometrik ve hipergeometrik dağılımlar da bir giriş listesini toplu işler.",
     "tip": "Örümcek ağı grafiği için adımı 1 olan birinci dereceden yineleme kullanın. Faz grafiği ardışık terimleri eşler. CSV içe aktarma mevcut sayfayı değiştirir. Kopyasını tutmak için önce dışa aktarın. Grafik için A1:B3 gibi bir aralık seçin. CellIf bir dalı seçer, CellProd aralıktaki değerleri çarpar ve Grab hücreyi okur.",
     "wave": "Benzetime sonraki tohumla devam edin. Geri koymadan çekilişte kalan öğeleri de koruyun. Çekiliş sütunlarını ayrı listelere aktarın. Açık formüllü bir dizi için 999 satıra kadar isteyebilirsiniz. Adlandırılmış çalışma kitabında bir aralık seçip diziyle doldurun. Eşleşmeleri korumak için satırları bölmeden tek sütuna göre sıralayın."
   },

@@ -33,6 +33,8 @@ export function createProbSimApp({ changeTab, listBook }) {
     visibleTrials = 0,
     support = [0, 1];
   function caption(key) {
+    // Preserve the existing experiment ID in saved sessions and engine requests.
+    if (key === "coin") return localizeDigits(t("bundle.binaryTrial"));
     return t("bundle." + key);
   }
   function face(n) {
@@ -135,10 +137,15 @@ export function createProbSimApp({ changeTab, listBook }) {
       support[0] + i,
       frequencies[support[0] + i] || 0,
     ]);
+    // Multiple binary draws are summed. Use the completed range even while
+    // the user edits the settings for the next trial in the other pane.
+    const title = completedKind === "coin" && support[1] > 1
+      ? t("lab.total") + " · " + localizeDigits("0–" + support[1])
+      : caption(completedKind);
     const palette = readGraphPalette(),
       canvas = el("canvas", {
         className: "prob-chart",
-        attrs: { role: "img", "aria-label": caption(completedKind) },
+        attrs: { role: "img", "aria-label": title },
       });
     canvas.width = 640;
     canvas.height = 196;
@@ -165,7 +172,7 @@ export function createProbSimApp({ changeTab, listBook }) {
     }
     panel.append(
       el("div", { className: "prob-heading" }, [
-        el("strong", { text: caption(completedKind) }),
+        el("strong", { text: title }),
         el("output", {
           attrs: { "data-prob-progress": String(visibleTrials) },
           text:
@@ -193,7 +200,7 @@ export function createProbSimApp({ changeTab, listBook }) {
     const available = Object.entries(result.columns || {});
     const columns = available.length ? available : [["outcome", result.outcomes]];
     const first = Number(state.list);
-    const columnLabel = k => ({ rank: "r", suit: "♠", cumulativeHeads: "Σ H", outcome: "x", sum: "Σ", card: caption("card") })[k] ||
+    const columnLabel = k => ({ rank: "r", suit: "♠", cumulativeHeads: "Σ x", outcome: "x", sum: "Σ", card: caption("card") })[k] ||
       (k.startsWith("draw") ? "x" + localizeDigits(k.slice(4)) : k);
     list.append(el("output", { text: columns.map(([k], i) =>
       columnLabel(k) + " → " + caption("list") + " " + localizeDigits(String(first + i))).join(" · ") }));

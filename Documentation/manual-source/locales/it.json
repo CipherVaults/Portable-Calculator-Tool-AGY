@@ -136,7 +136,7 @@
   },
   "trials-sheets": {
     "title": "Simulazioni, ricorrenze e fogli",
-    "body": "Simula monete, dadi, ruote, biglie, carte o interi. Imposta seme, prove e pesi disponibili. Avvia il calcolo, leggi le barre delle frequenze e scegli la lista per l’esportazione. Anche le distribuzioni geometrica e ipergeometrica accettano liste di input.",
+    "body": "Simula una prova con due esiti possibili (0 o 1), dadi, ruote, biglie, carte o interi. Imposta seme, prove e pesi disponibili. Avvia il calcolo, leggi le barre delle frequenze e scegli la lista per l’esportazione. Anche le distribuzioni geometrica e ipergeometrica accettano liste di input.",
     "tip": "Per il diagramma a ragnatela usa una ricorrenza di primo ordine con passo 1. Il diagramma di fase abbina termini consecutivi. Importare CSV sostituisce il foglio corrente. Esportalo prima se serve una copia. Indica un intervallo come A1:B3 per il grafico. CellIf seleziona un ramo, CellProd moltiplica un intervallo e Grab legge una cella.",
     "wave": "Continua la simulazione con il seme successivo e, nelle estrazioni senza reinserimento, con gli elementi rimasti. Esporta le colonne delle estrazioni in liste distinte. Una ricorrenza esplicita ammette fino a 999 righe. In una cartella di lavoro con nome, seleziona un intervallo, compilalo con una successione e ordina righe intere per una colonna per conservare le coppie."
   },
