@@ -34,6 +34,7 @@
     <div class="desktop-titlebar" id="desktopTitlebar">
       <div class="header-brand" id="titlebarDragRegion">
         <span class="app-theme-icon-slot" id="appThemeIcon" aria-hidden="true"></span>
+        <select id="phoneWorkspace" class="phone-switch" aria-label="Calculator tool" data-i18n-aria-label="access.toolTabs"></select>
         <div class="header-brand-text">
           <h1 class="desktop-titlebar-title">PCT</h1>
         </div>
@@ -1100,6 +1101,7 @@
         <div class="inst-shell-head">
           <span class="inst-shell-title" data-i18n="tool.percent">Percentage</span>
         </div>
+        <select id="phonePctMode" class="phone-switch" aria-label="Percentage calculator modes" data-i18n-aria-label="access.pctModes"></select>
         <div class="inst-mode-strip inst-mode-strip-pct" id="pctModeStrip" role="tablist" aria-label="Percentage calculator modes" data-i18n-aria-label="access.pctModes">
           <button class="inst-mode-pill is-active" type="button" role="tab" aria-selected="true" data-pct-mode="change"><span class="mode-dot mode-dot-gold" aria-hidden="true"></span><span data-i18n="nav.change">% Change</span></button>
           <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="percent"><span class="mode-dot mode-dot-emerald" aria-hidden="true"></span><span data-i18n="nav.percent">X is % of Y</span></button>
@@ -1118,7 +1120,7 @@
               <div class="pct-hero-top">
                 <div class="pct-hero-badges">
                   <span class="pct-mode-badge" data-i18n="percent.change.title">Percentage Change</span>
-                  <span class="pct-delta-chip hidden" id="changeDeltaChip"></span>
+                  <span class="pct-delta-chip hidden" id="changeDeltaChip" dir="ltr"></span>
                 </div>
                 <div class="pct-handoff-pills">
                   <button class="pct-handoff-btn" type="button" data-pct-handoff="standard" data-pct-source="change" data-i18n="sci.toStandard">→ Standard</button>

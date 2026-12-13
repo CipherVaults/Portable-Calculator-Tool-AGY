@@ -2249,6 +2249,11 @@ async function boot() {
     miniSciBtn?.setAttribute("aria-selected", String(activeTool === "scientific"));
 
     document.documentElement.dataset.activeTool = activeTool;
+    syncPhoneWorkspace();
+    const workspaceMenu = byId("sciPhoneWorkspaces");
+    if (activeTool !== "scientific" && workspaceMenu.getAttribute("aria-expanded") === "true") {
+      workspaceMenu.click();
+    }
     historyDock?.sync();
 
     renderNavigation();
@@ -2532,11 +2537,19 @@ async function boot() {
       chipLabel.textContent = t(FOCUS_PRESETS[profile]?.labelKey || "focus.profileAll");
     }
     if (!isMiniMode) {
+      const phoneOptions = [];
       document.querySelectorAll("#mainToolTabs [data-tool-tab]").forEach((tab) => {
         const toolId = tab.dataset.toolTab;
         const hidden = !visibleSet.has(toolId);
         tab.classList.toggle("hidden", hidden);
+        if (!hidden) {
+          const option = new Option(tab.textContent, toolId);
+          option.dataset.i18n = tab.dataset.i18n;
+          phoneOptions.push(option);
+        }
       });
+      byId("phoneWorkspace").replaceChildren(...phoneOptions);
+      syncPhoneWorkspace();
       const effectiveTool = activeTool === "graphing" ? "scientific" : activeTool;
       if (!visibleSet.has(effectiveTool) && visible.length > 0) {
         setActiveTool(visible[0], false);
@@ -2549,6 +2562,70 @@ async function boot() {
       btn.setAttribute("aria-pressed", String(on));
     });
   }
+
+  function syncPhoneWorkspace() {
+    const picker = byId("phoneWorkspace");
+    if (isMiniMode || !picker.options.length) return;
+    // Handoffs, history and shortcuts can open a tool outside a focus preset.
+    // Reflect that destination without changing the saved list of visible tools.
+    picker.querySelector("option:disabled")?.remove();
+    picker.value = activeTool;
+    if (!picker.value) {
+      const tab = document.querySelector('#mainToolTabs [aria-selected="true"]');
+      if (!tab) return;
+      const current = new Option(tab.textContent, activeTool);
+      current.disabled = true;
+      picker.add(current);
+      picker.value = activeTool;
+    }
+  }
+
+  function focusWorkspaceControl() {
+    const controls = [
+      byId("phoneWorkspace"),
+      document.querySelector('#mainToolTabs [aria-selected="true"]'),
+      byId("sciPhoneWorkspaces"),
+      byId("mainWorkspace"),
+    ];
+    controls.find(control => control?.getClientRects().length)?.focus();
+  }
+
+  const workspacePicker = byId("phoneWorkspace");
+  let steppingWorkspace = false;
+  workspacePicker.addEventListener("keydown", event => {
+    steppingWorkspace = !event.altKey && ["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key);
+  });
+  workspacePicker.addEventListener("pointerdown", () => { steppingWorkspace = false; });
+  workspacePicker.addEventListener("blur", () => { steppingWorkspace = false; });
+  workspacePicker.addEventListener("change", () => {
+    // Native selects commit each arrow-key step. Do not hide the control
+    // midway through a keyboard trip from Standard to Programmer.
+    const menu = byId("sciPhoneWorkspaces");
+    if (steppingWorkspace && workspacePicker.value === "scientific" && menu.getAttribute("aria-expanded") !== "true") {
+      menu.click();
+    }
+    setActiveTool(workspacePicker.value);
+    if (!workspacePicker.getClientRects().length) focusWorkspaceControl();
+  });
+
+  // Transfer focus only when a breakpoint removes the user's current control.
+  // A focused editor, an open dialog or an ordinary click must win the race.
+  document.addEventListener("focusout", event => {
+    const old = event.target;
+    if (isMiniMode || event.relatedTarget || old.getClientRects().length) return;
+    const switches = "#phoneWorkspace, #mainToolTabs [data-tool-tab], #sciPhoneWorkspaces, #phonePctMode, #pctModeStrip [data-pct-mode]";
+    if (!old.matches(switches)) return;
+    requestAnimationFrame(() => {
+      if (document.activeElement !== document.body || old.getClientRects().length) return;
+      if (old.matches("#phonePctMode, [data-pct-mode]") && activeTool === "percent") {
+        const phone = byId("phonePctMode");
+        const active = document.querySelector('#pctModeStrip [aria-selected="true"]');
+        (phone.getClientRects().length ? phone : active)?.focus();
+      } else {
+        focusWorkspaceControl();
+      }
+    });
+  });
 
   byId("focusProfileChipBtn")?.addEventListener("click", () => {
     modals.openSettings();
@@ -2911,6 +2988,9 @@ async function boot() {
       handler: () => {
         if (isMiniMode && mode !== "standard" && mode !== "scientific") return false;
         setActiveTool(mode);
+        if (!isMiniMode && (document.activeElement === document.body || !document.activeElement?.getClientRects().length)) {
+          focusWorkspaceControl();
+        }
         return true;
       },
     });
@@ -3210,8 +3290,8 @@ async function boot() {
   function switchModeFromPalette(mode) {
     specimenOpen = false;
     setActiveTool(mode, !isMiniMode);
-    const [mainTab, miniTab] = MODE_TABS[mode] || [];
-    byId(isMiniMode ? miniTab : mainTab)?.focus();
+    if (isMiniMode) byId(MODE_TABS[mode]?.[1])?.focus();
+    else focusWorkspaceControl();
   }
 
   function revealCard(tool, calc) {

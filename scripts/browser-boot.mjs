@@ -16,6 +16,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { verifyEnlargedInstrument } from "./instrument-geometry-qa.mjs";
 import { verifyScientificUi } from "./scientific-ui-qa.mjs";
 import { verifyScientificContinuation } from "./scientific-continuation-qa.mjs";
+import { verifyPhoneWorkspaces } from "./phone-workspaces-qa.mjs";
 import { verifyInstrumentSession } from "./instrument-session-qa.mjs";
 import { startStaticServer } from "./serve-web.mjs";
 
@@ -550,6 +551,7 @@ async function runBootTests() {
     await verifyScientificUi(page);
     await verifyScientificContinuation(browser);
     await verifyInstrumentSession(browser);
+    await verifyPhoneWorkspaces(browser);
 
     // Test Countdown + 42-cell mini calendar
     await page.evaluate(`(() => {

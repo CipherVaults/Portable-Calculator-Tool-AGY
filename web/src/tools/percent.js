@@ -186,8 +186,8 @@ export function initPercentTool({
     if (changeRatioOrigLabel) changeRatioOrigLabel.textContent = localizeDigits(String(origVal));
     if (changeRatioLabel) changeRatioLabel.textContent = localizeDigits(String(newVal));
     if (changeDeltaChip) {
-      const sign = diff > 0 ? "+" : "";
-      changeDeltaChip.textContent = (diff > 0 ? "▲ " : diff < 0 ? "▼ " : "• ") + sign + diff;
+      const sign = diff > 0 ? "+" : diff < 0 ? "−" : "";
+      changeDeltaChip.textContent = (diff > 0 ? "▲ " : diff < 0 ? "▼ " : "• ") + sign + localizeDigits(String(Math.abs(diff)));
       changeDeltaChip.classList.remove("hidden");
       changeDeltaChip.classList.toggle("is-pos", diff > 0);
       changeDeltaChip.classList.toggle("is-neg", diff < 0);
@@ -1051,6 +1051,7 @@ export function initPercentTool({
   const PCT_MODES = ["change", "percent", "what", "discount", "base", "markup", "tax", "tip"];
   function setActiveMode(nextMode) {
     const mode = PCT_MODES.includes(nextMode) ? nextMode : "change";
+    byId("phonePctMode").value = mode;
     document.querySelectorAll("#pctModeStrip [data-pct-mode]").forEach((btn) => {
       const active = btn.dataset.pctMode === mode;
       btn.classList.toggle("is-active", active);
@@ -1061,9 +1062,37 @@ export function initPercentTool({
     });
   }
 
+  const phoneMode = byId("phonePctMode");
   document.querySelectorAll("#pctModeStrip [data-pct-mode]").forEach((btn) => {
+    const caption = btn.querySelector("[data-i18n]");
+    const option = new Option(caption.textContent, btn.dataset.pctMode);
+    option.dataset.i18n = caption.dataset.i18n;
+    phoneMode.add(option);
     btn.addEventListener("click", () => setActiveMode(btn.dataset.pctMode));
   });
+  phoneMode.addEventListener("change", () => setActiveMode(phoneMode.value));
+
+  // Keep reading and tab order aligned, retaining all bound fields and buttons.
+  const changeCard = byId("card-change");
+  const inputs = changeCard.querySelector(".pct-input-stage");
+  const quick = changeCard.querySelector(".pct-quick-section");
+  const handoff = changeCard.querySelector(".pct-handoff-pills");
+  const hero = changeCard.querySelector(".pct-hero-well");
+  const compact = window.matchMedia("(max-width: 640px)");
+  function fitChange() {
+    const focus = document.activeElement;
+    if (compact.matches) {
+      changeCard.prepend(inputs);
+      changeCard.append(quick, handoff);
+    } else {
+      changeCard.prepend(hero);
+      inputs.append(quick);
+      hero.querySelector(".pct-hero-top").append(handoff);
+    }
+    if (changeCard.contains(focus) && document.activeElement !== focus) focus.focus({preventScroll:true});
+  }
+  compact.addEventListener("change", fitChange);
+  fitChange();
 
   // Quick % delta chips on Percentage Change & Discount presets
   document.querySelectorAll("#card-change [data-pct-delta]").forEach((btn) => {

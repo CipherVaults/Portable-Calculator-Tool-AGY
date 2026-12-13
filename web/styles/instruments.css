@@ -2284,3 +2284,104 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
 :root[data-scale="150"] #card-units .units-cat-pills {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+
+/* Compact navigation mirrors the full-size tab strips. */
+.phone-switch { display: none; }
+@media (max-width: 640px) {
+  :root[data-layout="phone"] body:not(.is-mini-mode) #mainToolTabs,
+  #tool-percent .inst-shell-head, #pctModeStrip { display: none; }
+  :root[data-layout="phone"] body:not(.is-mini-mode) .header-brand-text {
+    position: absolute;
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+  :root[data-layout="phone"] body:not(.is-mini-mode) #titlebarDragRegion {
+    flex-wrap: wrap;
+    gap: .4rem;
+  }
+  :root[data-layout="phone"] body:not(.is-mini-mode) #phoneWorkspace,
+  #phonePctMode {
+    display: block;
+    min-inline-size: 0;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    padding-inline: .35rem;
+    background: var(--inst-subcard-bg);
+    color: var(--text-primary);
+    font: inherit;
+    font-weight: 700;
+    border: 1px solid var(--inst-subcard-border);
+    border-radius: var(--radius-key);
+  }
+  #phonePctMode { inline-size: 100%; color: var(--accent-gold); font-size: max(1rem, 16px); }
+  #phoneWorkspace { flex: 1 1 9.2rem; inline-size: 9.2rem; }
+  #focusProfileChipBtn { max-inline-size: 100%; min-block-size: 44px; }
+  #focusProfileChipLabel { white-space: normal; overflow-wrap: anywhere; }
+  #tool-percent .inst-shell { min-inline-size: 0; padding: .45rem; }
+  #card-change { gap: .6rem; }
+  #card-change .pct-input-stage {
+    container-type: inline-size;
+    padding: .4rem 0;
+    box-shadow: none;
+    border: none;
+    background: transparent;
+  }
+  #card-change .pct-dual-inputs { grid-template-columns: minmax(0,1fr) 44px minmax(0,1fr); gap: 4px; }
+  #card-change .pct-field-card { min-inline-size: 0; }
+  #card-change .pct-field-card label { text-transform: none; letter-spacing: normal; overflow-wrap: anywhere; font-size: .82rem; }
+  #card-change .pct-big-input-wrap { padding-inline: 5px 2px; gap: 2px; }
+  #card-change .pct-big-input-wrap input { font-size: 1.1rem; min-inline-size: 0; inline-size: 100%; }
+  #card-change .sign-toggle-btn { inline-size: 44px; min-block-size: 44px; }
+  #swapChangeBtn { inline-size: 44px; block-size: 44px; margin-block-end: .35rem; }
+  #card-change .pct-hero-well { padding: .72rem; min-inline-size: 0; }
+  #card-change :is(.pct-mode-badge, .pct-delta-chip, .pct-ratio-caption > span) {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  #card-change .pct-ratio-caption { gap: .5rem; }
+  #card-change .pct-hero-result .result-value { font-size: 1.85rem; overflow-wrap: anywhere; }
+  /* The result includes localized prose as well as digits. */
+  :root[dir="rtl"] #card-change .pct-hero-result .result-value {
+    font-family: var(--font-ui);
+    letter-spacing: normal;
+    direction: rtl;
+  }
+  #card-change .pct-action-bar { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .45rem; }
+  #calcChangeBtn { grid-column: 1 / -1; }
+  #card-change .pct-action-bar button, #card-change .pct-handoff-btn {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    min-block-size: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding-inline: .45rem;
+  }
+  #card-change .pct-handoff-pills { justify-content: center; }
+  #card-change .pct-quick-chips { display:grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
+  #card-change .pct-chip-btn { min-block-size: 44px; padding-inline: .15rem; }
+}
+/* Leave room for both signed sample values as well as three 44px controls.
+   At larger text scales, stacked fields keep the sign and the caret visible. */
+@container (width < calc(158px + 5.6rem)) {
+  #card-change .pct-dual-inputs { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 390px) {
+  :root[data-layout="phone"] body:not(.is-mini-mode) #phoneWorkspace {
+    font-size: max(.9rem, 16px);
+    padding-inline: .2rem;
+  }
+  #phonePctMode { font-size: max(.78rem, 16px); padding-inline: .15rem; }
+}
+@media (max-width: 359px) {
+  #card-change .pct-quick-chips { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #card-change .pct-hero-result .result-value { font-size: 1.62rem; }
+  #tool-percent .inst-shell { padding-inline: .25rem; }
+  #card-change .pct-hero-well { padding-inline: .5rem; }
+}
+
+/* Keep the sign before the number while retaining right-aligned RTL fields. */
+:root[dir="rtl"] #tool-percent input[inputmode="decimal"] {
+  direction: ltr;
+  text-align: end;
+}
