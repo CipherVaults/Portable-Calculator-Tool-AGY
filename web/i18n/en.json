@@ -1456,7 +1456,7 @@
   "platform.companion": "Companion",
   "platform.pin": "Pin view",
   "platform.follow": "Follow LCD",
-  "math.extend": "Use the arrow keys to select text, then open the clipboard again.",
+  "math.extend": "Select text with Left or Right, then press OK to copy or cut.",
   "math.copyScreen": "Copy screen text",
   "math.restore": "Restore original",
   "math.recalculate": "Recalculate now",

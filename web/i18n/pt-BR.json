@@ -1456,7 +1456,7 @@
   "platform.companion": "Painel auxiliar",
   "platform.pin": "Fixar visualização",
   "platform.follow": "Acompanhar o visor",
-  "math.extend": "Selecione o texto com as setas e abra novamente a área de transferência.",
+  "math.extend": "Selecione o texto com as setas para a esquerda ou a direita e pressione OK para copiar ou recortar.",
   "math.copyScreen": "Copiar texto da tela",
   "math.restore": "Restaurar original",
   "math.recalculate": "Recalcular agora",

@@ -1456,7 +1456,7 @@
   "platform.companion": "Pannello affiancato",
   "platform.pin": "Fissa vista",
   "platform.follow": "Segui il display",
-  "math.extend": "Seleziona il testo con le frecce e riapri gli appunti.",
+  "math.extend": "Seleziona il testo con le frecce sinistra o destra, poi premi OK per copiare o tagliare.",
   "math.copyScreen": "Copia testo dello schermo",
   "math.restore": "Ripristina originale",
   "math.recalculate": "Ricalcola ora",

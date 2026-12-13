@@ -1452,7 +1452,7 @@
   "platform.companion": "辅助面板",
   "platform.pin": "固定视图",
   "platform.follow": "跟随液晶屏",
-  "math.extend": "用方向键选择文本，然后重新打开剪贴板。",
+  "math.extend": "用左右方向键选择文本，然后按 OK 选择复制或剪切。",
   "math.copyScreen": "复制屏幕文字",
   "math.restore": "还原原始结果",
   "math.recalculate": "立即重新计算",

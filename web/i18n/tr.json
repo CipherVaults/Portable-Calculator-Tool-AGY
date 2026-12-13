@@ -1456,7 +1456,7 @@
   "platform.companion": "Yardımcı görünüm",
   "platform.pin": "Görünümü sabitle",
   "platform.follow": "Ekranı izle",
-  "math.extend": "Ok tuşlarıyla metin seçip panoyu yeniden açın.",
+  "math.extend": "Sol veya sağ okla metni seçin, ardından kopyalamak veya kesmek için OK tuşuna basın.",
   "math.copyScreen": "Ekran metnini kopyala",
   "math.restore": "Özgün sonucu geri yükle",
   "math.recalculate": "Şimdi yeniden hesapla",

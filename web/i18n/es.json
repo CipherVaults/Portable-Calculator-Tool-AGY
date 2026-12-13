@@ -1456,7 +1456,7 @@
   "platform.companion": "Panel auxiliar",
   "platform.pin": "Fijar vista",
   "platform.follow": "Seguir la pantalla",
-  "math.extend": "Selecciona texto con las flechas y vuelve a abrir el portapapeles.",
+  "math.extend": "Selecciona texto con las flechas izquierda o derecha y pulsa OK para copiar o cortar.",
   "math.copyScreen": "Copiar texto de la pantalla",
   "math.restore": "Restaurar original",
   "math.recalculate": "Recalcular ahora",

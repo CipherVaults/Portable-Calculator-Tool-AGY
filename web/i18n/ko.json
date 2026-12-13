@@ -1452,7 +1452,7 @@
   "platform.companion": "보조 패널",
   "platform.pin": "보기 고정",
   "platform.follow": "액정 화면 따라가기",
-  "math.extend": "방향키로 텍스트를 선택한 다음 클립보드를 다시 여세요.",
+  "math.extend": "왼쪽 또는 오른쪽 화살표로 텍스트를 선택한 후 OK를 눌러 복사하거나 잘라내세요.",
   "math.copyScreen": "화면 텍스트 복사",
   "math.restore": "원래 결과 복원",
   "math.recalculate": "지금 다시 계산",

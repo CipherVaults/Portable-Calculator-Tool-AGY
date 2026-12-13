@@ -200,6 +200,29 @@ test("navigation cancels queued input without changing the submitted row", async
   assert.deepEqual([state.source, state.saved, state.rows, state.ans], ["2+3", "2+3", [first], "5"]);
 });
 
+test("OK opens Copy or Cut on a selection without submitting the worksheet", async ({ tap, page, committed }) => {
+  const selection = () => page.evaluate("[sciExprInput.value, sciExprInput.selectionStart, sciExprInput.selectionEnd, sciExprInput.selectionDirection]");
+  const actions = () => page.evaluate('[...document.querySelectorAll("#sciLcdMenu button")].map(b => b.textContent.trim())');
+  await tap("ac", "1", "2", "3", "shift", "0", "left", "ok");
+  const items = await actions();
+  assert.equal(items.length, 2);
+  assert.match(items[0], /Copy selection/);
+  assert.match(items[1], /Cut/);
+  await tap("back");
+  assert.deepEqual(await selection(), ["123", 2, 3, "backward"]);
+  assert(await page.evaluate("document.activeElement === sciExprInput"));
+  await tap("shift", "0", "ok");
+  assert.deepEqual(await selection(), ["123", 2, 3, "backward"]);
+  await tap("ac", "shift", "decimal");
+  assert.equal((await selection())[0], "3");
+  await tap("ac", "1", "2", "3", "shift", "0", "left", "left", "ok", "down", "ok");
+  assert.equal((await selection())[0], "1");
+  await tap("shift", "decimal");
+  assert.equal((await selection())[0], "123");
+  const state = await committed('d.calculator.expression === "123"');
+  assert.deepEqual([state.rows, state.evaluated], [[], false]);
+});
+
 // Isolate each experiment on a different origin. Only a reload within the
 // same experiment should inherit a previous preference or worksheet.
 export async function verifyScientificContinuation(browser) {

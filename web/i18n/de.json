@@ -1456,7 +1456,7 @@
   "platform.companion": "Begleitansicht",
   "platform.pin": "Ansicht anheften",
   "platform.follow": "Display folgen",
-  "math.extend": "Text mit den Pfeiltasten markieren und die Zwischenablage erneut öffnen.",
+  "math.extend": "Mit dem linken oder rechten Pfeil Text markieren und zum Kopieren oder Ausschneiden OK drücken.",
   "math.copyScreen": "Bildschirmtext kopieren",
   "math.restore": "Original wiederherstellen",
   "math.recalculate": "Jetzt neu berechnen",

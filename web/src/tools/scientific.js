@@ -605,6 +605,16 @@ export function initScientificTool({
   expression.addEventListener("pointerdown", editFormula);
   natural.addEventListener("pointerdown", editFormula);
   expression.addEventListener("keydown", ev => {
+    if (clipAnchor !== null && !lcdScreenStack.length && !ev.isComposing &&
+        !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      const selectionKey = { ArrowLeft: "left", ArrowRight: "right", Enter: "ok", Escape: "back" }[ev.key];
+      if (selectionKey) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        dispatch(selectionKey);
+        return;
+      }
+    }
     if (ev.isComposing || !/^(Arrow\w+|Home|End|Backspace|Delete)$/.test(ev.key)) return;
     const key = { ArrowLeft: "left", ArrowRight: "right", Backspace: "delete" }[ev.key];
     if (key && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey && queueEdit(key)) {
@@ -623,6 +633,7 @@ export function initScientificTool({
     insert(ev.data);
   }, true);
   expression.addEventListener("input", () => {
+    clipAnchor = null;
     editFormula();
     exprRevision++;
     evaluated = false;
@@ -1149,7 +1160,7 @@ export function initScientificTool({
     if (lcdScreenStack.at(-1)?.label === label) return;
     if (!lcdScreenStack.length) {
       const f = activeField();
-      opener = f ? { node: f, start: f.selectionStart, end: f.selectionEnd } : null;
+      opener = f ? { node: f, start: f.selectionStart, end: f.selectionEnd, direction: f.selectionDirection } : null;
     }
     if (items.length > LCD_OPTION_KEYS.length) {
       const tail = items.slice(20);
@@ -1209,7 +1220,7 @@ export function initScientificTool({
     if (!lcdScreenStack.length && opener?.node.isConnected) {
       focusWithoutSoftKeyboard(opener.node);
       if (opener.start !== null && opener.node.setSelectionRange)
-        opener.node.setSelectionRange(opener.start, opener.end);
+        opener.node.setSelectionRange(opener.start, opener.end, opener.direction);
     }
   }
   function drawOverlay(focus = false) {
@@ -1629,6 +1640,26 @@ export function initScientificTool({
     const idx = nodes.indexOf(document.activeElement);
     focusWithoutSoftKeyboard(nodes[Math.max(0, Math.min(nodes.length - 1, idx + (key === "up" ? -1 : 1)))]);
   }
+  function selectionMenu(field) {
+    const { selectionStart: start, selectionEnd: end, selectionDirection: direction } = field;
+    if (start === null || start === end) return;
+    const selected = field.value.slice(start, end);
+    const restore = () => {
+      focusWithoutSoftKeyboard(field);
+      field.setSelectionRange(start, end, direction);
+    };
+    // Copy and Cut share the instrument's private buffer with SHIFT + decimal.
+    const actions = [{ label: t("sci.keyCopy"), run() {
+      clipboard = selected;
+      restore();
+    } }];
+    if (field === expression) actions.push({ label: t("sci.cut"), run() {
+      restore();
+      if (field.value.slice(start, end) === selected && mathEditor.insert("")) clipboard = selected;
+    } });
+    frame("menu", t("sci.keyCopy"), actions);
+  }
+
   function dispatch(key, meta = null) {
     lastDeckInputWasTouch = Boolean(meta?.touch);
     blurSoftKeyboardIfNeeded();
@@ -1646,6 +1677,10 @@ export function initScientificTool({
         return;
       }
       if (key !== "shift") clipAnchor = null;
+      if (field === expression && (key === "ok" || key === "exe" || key === "back")) {
+        if (key !== "back") selectionMenu(field);
+        return;
+      }
     }
     if (key === "on") {
       const wasSleeping = lcdScreenStack.at(-1)?.kind === "sleep";
@@ -1737,18 +1772,12 @@ export function initScientificTool({
         if (f && f.selectionStart !== null) {
           const start = f.selectionStart, end = f.selectionEnd;
           if (start === end && f === expression) {
+            editFormula();
             clipAnchor = start;
             hw.announce(t("math.extend"));
           } else {
             clipAnchor = null;
-            const selection = f.value.slice(start, end);
-            const actions = [{ label: t("sci.keyCopy"), run: () => { clipboard = selection; } }];
-            if (f === expression && start !== end) actions.push({ label: t("sci.cut"), run: () => {
-              clipboard = selection;
-              f.setSelectionRange(start, end);
-              mathEditor.insert("");
-            } });
-            frame("menu", t("sci.keyCopy"), actions);
+            selectionMenu(f);
           }
         }
       } else if (key === "decimal") insert(clipboard);

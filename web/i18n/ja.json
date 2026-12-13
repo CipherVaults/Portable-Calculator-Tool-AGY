@@ -1452,7 +1452,7 @@
   "platform.companion": "補助画面",
   "platform.pin": "表示を固定",
   "platform.follow": "液晶に追従",
-  "math.extend": "矢印キーで文字を選択し、クリップボードを再度開いてください。",
+  "math.extend": "左右の矢印キーで文字を選択し、OKを押してコピーまたは切り取りを選びます。",
   "math.copyScreen": "画面の文字をコピー",
   "math.restore": "元の結果を復元",
   "math.recalculate": "今すぐ再計算",

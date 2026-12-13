@@ -1456,7 +1456,7 @@
   "platform.companion": "Panneau associé",
   "platform.pin": "Épingler la vue",
   "platform.follow": "Suivre l’écran",
-  "math.extend": "Sélectionnez le texte avec les flèches, puis rouvrez le presse-papiers.",
+  "math.extend": "Sélectionnez le texte avec les flèches gauche ou droite, puis appuyez sur OK pour copier ou couper.",
   "math.copyScreen": "Copier le texte de l’écran",
   "math.restore": "Restaurer l’original",
   "math.recalculate": "Recalculer maintenant",
