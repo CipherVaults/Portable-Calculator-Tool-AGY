@@ -42,15 +42,20 @@ export async function connectDesktop({ flush, noteOpen }) {
     busy = quitting = false;
     stage = "idle";
   }
+  function translatePrompt() {
+    const ask = stage === "ask";
+    const waiting = stage === "waiting";
+    title.textContent = t(ask ? "desktop.ask" : waiting ? "desktop.quit" : "desktop.review");
+    detail.textContent = t(ask ? "desktop.prompt" : waiting ? "desktop.wait" : "desktop.unsaved");
+    quit.textContent = t(ask ? "desktop.quit" : "desktop.discard");
+  }
   function show(next) {
     stage = next;
     const ask = next === "ask";
     const waiting = next === "waiting";
-    title.textContent = t(ask ? "desktop.ask" : waiting ? "desktop.quit" : "desktop.review");
-    detail.textContent = t(ask ? "desktop.prompt" : waiting ? "desktop.wait" : "desktop.unsaved");
+    translatePrompt();
     keep.hidden = remember.hidden = !ask;
     quit.hidden = waiting;
-    quit.textContent = t(ask ? "desktop.quit" : "desktop.discard");
     dialog.setAttribute("aria-describedby", ask ? "desktopInfo desktopRemember" : "desktopInfo");
     byId("desktopChoiceError").hidden = true;
     clearTimeout(quietTimer);
@@ -150,6 +155,7 @@ export async function connectDesktop({ flush, noteOpen }) {
     reply("quit").catch(() => { error.hidden = false; });
   });
   const language = new MutationObserver(() => {
+    if (dialog.open) translatePrompt();
     invoke("desktop_preference", { lang: lang() }).catch(() => {});
   });
   language.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });

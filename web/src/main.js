@@ -17,6 +17,8 @@ import {
   LOCALE_META,
   applyI18nToDom,
   formatLocalTimeHHMM,
+  getCurrentLocale,
+  getDigitsMode,
   loadI18n,
   normalizeLocale,
   setDigitsMode,
@@ -252,11 +254,13 @@ async function detectLaunchContext() {
         if (!view && typeof cfg.view === "string" && VALID_TOOLS.has(cfg.view)) {
           view = cfg.view;
         }
-        if (!theme && typeof cfg.theme === "string") {
+        // A promoted or secondary Mini gets its own explicit flags in
+        // its route. The original process may have started hours earlier.
+        if (!mini && !theme && typeof cfg.theme === "string") {
           const parsedTheme = normalizeThemePreference(cfg.theme);
           if (parsedTheme) theme = parsedTheme;
         }
-        if (!lang && typeof cfg.lang === "string") {
+        if (!mini && !lang && typeof cfg.lang === "string") {
           const parsedLang = normalizeLocale(cfg.lang);
           if (parsedLang) lang = parsedLang;
         }
@@ -624,6 +628,9 @@ async function boot() {
     const saved = await saveSettings(fields);
     if (!saved) return false;
     for (const key of Object.keys(fields)) settings[key] = saved[key];
+    // An older read cannot undo this window's successful edit. If a read
+    // is in progress, repeat it to include other fields changed by a peer.
+    if (displayReading) reconcileDisplayPreferences();
     return true;
   }
   const settingsStatus = getStoreStatus("settings");
@@ -731,13 +738,6 @@ async function boot() {
             btn.classList.toggle("active", on);
             btn.setAttribute("aria-pressed", String(on));
           });
-        }
-        if (isMiniMode && ev.data?.type === "mini_preferences") {
-          const theme = normalizeThemePreference(ev.data.theme);
-          const lang = normalizeLocale(ev.data.lang);
-          if (theme) applyTheme(theme, { persistLocal: false });
-          if (lang) setLocale(lang, { persistLocal: false });
-          refreshLocalizedUi();
         }
         if (ev.data && ev.data.type === "history_updated") {
           const ids = ev.data.ids;
@@ -1979,8 +1979,10 @@ async function boot() {
       settings = nextSettings;
       if (!launch.contrast) applyContrastPref(settings.contrast);
       applyTheme(settings.theme, { persistLocal: true });
+      launch.lang = launch.digits = launch.theme = null;
       setLocale(settings.language, { persistLocal: true });
       setDigitsMode(settings.digits, { persistLocal: true });
+      notifyLocaleChange();
       refreshLocalizedUi();
       modals.syncSettingsUi();
       syncConfirmCdCheckbox();
@@ -2316,13 +2318,11 @@ async function boot() {
     }
   }
 
-  // Mini Pop-Out Launcher (Tauri native window OR Web popup window)
+  // Only pass explicit session overrides. Ordinary Minis share the saved preferences.
   async function launchMiniPopout(newWindow = false, modeOverride = null) {
     if (!nativeWindows) return unsupportedPlatform();
-    const theme = document.documentElement.dataset.themePref;
-    const lang = document.documentElement.lang;
+    const { theme, lang } = launch;
     const view = modeOverride === "scientific" || modeOverride === "standard" ? modeOverride : null;
-    syncChannel?.postMessage({ type: "mini_preferences", theme, lang });
     const invoke = window.__TAURI__?.core?.invoke;
     byId("miniLaunchStatus").classList.add("hidden");
     try {
@@ -2577,8 +2577,8 @@ async function boot() {
   let dateToolRef = null;
   let historyDock = null;
 
-  function applyFocusProfileTabs() {
-    applyWorkspacePrefsToDom(settings, { persistLocal: true });
+  function applyFocusProfileTabs(persistLocal = true) {
+    applyWorkspacePrefsToDom(settings, { persistLocal });
     const profile = normalizeFocusProfile(settings.focusProfile);
     const visible = resolveVisibleTools(settings);
     const visibleSet = new Set(visible);
@@ -2702,13 +2702,13 @@ async function boot() {
   byId("mainToolTabs")?.addEventListener("keydown", moveTab);
   document.querySelector(".mini-mode-tabs")?.addEventListener("keydown", moveTab);
 
-  function refreshLocalizedUi() {
+  function refreshLocalizedUi(persistLocal = true) {
     applyI18nToDom(document);
     document.title = t("app.pageTitle");
     updateFooterText();
     renderSessionPersistBanner();
     syncHistoryModeBadge();
-    applyFocusProfileTabs();
+    applyFocusProfileTabs(persistLocal);
     renderNavigation();
     syncHistoryFilterOptions();
     renderHistory();
@@ -2733,13 +2733,17 @@ async function boot() {
   async function handleSelectLocale(nextLocale) {
     const norm = normalizeLocale(nextLocale) || "en";
     if (!await writeSettings({ language: norm })) return;
+    launch.lang = null;
     setLocale(norm, { persistLocal: true });
+    notifyLocaleChange();
     refreshLocalizedUi();
   }
 
   async function handleSelectDigits(nextDigits) {
     if (!await writeSettings({ digits: nextDigits })) return;
+    launch.digits = null;
     setDigitsMode(nextDigits, { persistLocal: true });
+    notifyLocaleChange();
     refreshLocalizedUi();
   }
 
@@ -2757,8 +2761,21 @@ async function boot() {
     modals.syncSettingsUi();
   }
 
+  // Notifications only request a fresh read. The portable store is authoritative,
+  // even when signals arrive out of order or localStorage has been disabled.
+  let displayRead = 0;
+  let displayReading = false;
+  function notifyLocaleChange() {
+    try { syncChannel?.postMessage({ type: "locale_changed" }); }
+    catch { /* The storage event and window activation are fallbacks. */ }
+  }
+
   async function reconcileDisplayPreferences() {
+    const ticket = ++displayRead;
+    displayReading = true;
     const latest = await loadDoc("settings", DEFAULT_SETTINGS);
+    if (ticket !== displayRead) return;
+    displayReading = false;
     if (getStoreStatus("settings").status !== "ok") return;
     if (!launch.contrast && latest.schemaVersion === 2) {
       settings.contrast = latest.contrast;
@@ -2771,20 +2788,29 @@ async function boot() {
       settings.theme = latest.theme;
       applyTheme(latest.theme, { persistLocal: false });
     }
-    applyWorkspacePrefsToDom(settings, { persistLocal: false });
+    settings.language = normalizeLocale(latest.language) || "en";
+    settings.digits = latest.digits === "arabic-indic" ? "arabic-indic" : "latin";
+    const languageChanged = !launch.lang && getCurrentLocale() !== settings.language;
+    const digitsChanged = !launch.digits && getDigitsMode() !== settings.digits;
+    if (languageChanged) setLocale(settings.language, { persistLocal: false });
+    if (digitsChanged) setDigitsMode(settings.digits, { persistLocal: false });
+    if (languageChanged || digitsChanged) refreshLocalizedUi(false);
+    else applyWorkspacePrefsToDom(settings, { persistLocal: false });
     modals.syncSettingsUi();
   }
 
-  // Other windows (Main, Minis) pick up text size / contrast changes from shared localStorage.
+  // Text size is local to this device. Other keys mirror saved preferences.
+  const displayKeys = new Set(["pcalc:v1:contrast", "pcalc:v1:sciFinish", "pcalc:v1:theme",
+    "pcalc:v1:tactileKeys", "pcalc:v1:lang", "pcalc:v1:digits"]);
   window.addEventListener("storage", (ev) => {
     if (ev.key === "pcalc:v1:scale") applyTextScale(ev.newValue, { persistLocal: false });
-    else if (["pcalc:v1:contrast", "pcalc:v1:sciFinish", "pcalc:v1:theme", "pcalc:v1:tactileKeys"].includes(ev.key)) reconcileDisplayPreferences();
+    else if (displayKeys.has(ev.key)) reconcileDisplayPreferences();
   });
-  if (window.__TAURI__ && isMiniMode) {
+  if (window.__TAURI__) {
     window.addEventListener("focus", () => {
+      reconcileDisplayPreferences();
       try {
         const savedScale = normalizeTextScale(localStorage.getItem("pcalc:v1:scale"));
-        reconcileDisplayPreferences();
         if (savedScale && !launch.scale) applyTextScale(savedScale, { persistLocal: false });
       } catch {
         // storage may be disabled
@@ -2958,7 +2984,7 @@ async function boot() {
   // A Mini may already be open. Read the committed preference from the store
   // so a delayed notification cannot restore an older choice.
   syncChannel?.addEventListener("message", (ev) => {
-    if (ev.data?.type === "scientific_continuation_changed") reconcileDisplayPreferences();
+    if (["scientific_continuation_changed", "locale_changed"].includes(ev.data?.type)) reconcileDisplayPreferences();
   });
   byId("settingsMiniModeSelect")?.addEventListener("change", syncMiniModeSegButtons);
   byId("settingsBtn")?.addEventListener("click", syncMiniModeSegButtons);

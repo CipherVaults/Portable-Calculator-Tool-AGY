@@ -44,6 +44,76 @@ async function settingsRecord(raw, mirror) {
   }, { raw, mirror });
 }
 
+async function checkSharedLanguage() {
+  const group = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const start = async suffix => {
+    const tab = await group.newPage();
+    tab.on("pageerror", e => failures.push(e.message));
+    await tab.goto(server.url + "/?view=scientific" + suffix);
+    await tab.locator('html[data-engine-ready="true"]').waitFor();
+    return tab;
+  };
+  const choose = (tab, lang) => tab.evaluate(code => {
+    const menu = document.getElementById("settingsLangSelect");
+    menu.value = code;
+    menu.dispatchEvent(new Event("change", { bubbles: true }));
+  }, lang);
+  const digit = (tab, mode) => tab.locator('[data-digits-choice="' + mode + '"]').evaluate(b => b.click());
+  const check = async (tab, lang, mode = "latin") => {
+    await tab.waitForFunction(([lang, digits]) => {
+      const root = document.documentElement;
+      return root.lang === lang && root.dataset.digits === digits &&
+        document.getElementById("settingsLangSelect").value === lang &&
+        document.querySelector("[data-digits-choice][aria-pressed=true]")?.dataset.digitsChoice === digits;
+    }, [lang, mode], { timeout: 8000 });
+    assert.equal(await tab.getAttribute("html", "dir"), lang === "ar" ? "rtl" : "ltr");
+  };
+  try {
+    const writer = await start("");
+    const reader = await start("");
+    const fixed = await start("&lang=ja&digits=latin");
+    await fixed.locator("#settingsBtn").click();
+    await writer.locator("#settingsBtn").click();
+    await reader.locator("#sciHomeGrid [data-app=calculate]").click();
+    await reader.locator("#sciExprInput").fill("18+6*4");
+    await reader.locator("#sciExprInput").evaluate(input => input.setSelectionRange(2, 4, "backward"));
+    for (const lang of ["ja", "zh-Hans", "ko", "de", "es", "fr", "it", "pt-BR", "ru", "tr", "en", "ar"]) {
+      await choose(writer, lang);
+      await check(writer, lang);
+      await check(reader, lang);
+      assert.deepEqual(await reader.evaluate(() => {
+        const current = document.activeElement;
+        return [current.id, current.value, current.selectionStart, current.selectionEnd, current.selectionDirection];
+      }), ["sciExprInput", "18+6*4", 2, 4, "backward"], lang);
+    }
+    await digit(writer, "arabic-indic");
+    await check(reader, "ar", "arabic-indic");
+    await check(fixed, "ja");
+    await reader.locator("[data-key-id=exe]").click();
+    await reader.waitForFunction(() => document.getElementById("sciDisplay").textContent === "٤٢");
+    await digit(reader, "latin");
+    await check(writer, "ar");
+    await reader.waitForFunction(() => document.getElementById("sciDisplay").textContent === "42");
+    await reader.locator("[data-key-id=shift]").click();
+    await reader.locator("[data-key-id=ac]").click();
+    const instrument = reader.locator("#card-scientific");
+    assert.equal(await instrument.getAttribute("data-lcd-power"), "off");
+    await choose(writer, "ko");
+    await check(reader, "ko");
+    assert.equal(await instrument.getAttribute("data-lcd-power"), "off");
+    // A deliberate selection in a launch-overridden window rejoins live updates.
+    await choose(fixed, "fr");
+    await check(reader, "fr");
+    await check(writer, "fr");
+    await choose(reader, "zh-Hans");
+    await check(fixed, "zh-Hans");
+    await check(writer, "zh-Hans");
+    await writer.reload();
+    await writer.locator('html[lang="zh-Hans"][data-engine-ready="true"]').waitFor();
+    console.log("Language sync OK. Twelve languages, Arabic digits, selection, sleep, launch override, reverse change and reload.");
+  } finally { await group.close(); }
+}
+
 // Exercise the finish on a working calculator. A second window must observe
 // the committed preference without replacing the expression or other settings.
 async function checkScientificFinish() {
@@ -150,6 +220,7 @@ try {
   await page.goto(server.url);
   await ready();
   assert.equal(JSON.parse(await settingsRecord()).contrast, "high");
+  await checkSharedLanguage();
   await checkScientificFinish();
   await verifyPercentageLocales(browser, server);
   const legacy = { schemaVersion: 1, theme: "retro", miniSciWidth: 390, miniSciHeight: 680,

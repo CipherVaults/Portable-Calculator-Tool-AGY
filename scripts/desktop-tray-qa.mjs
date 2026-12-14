@@ -44,7 +44,7 @@ async function verify(profile, args, run) {
   async function attach(match) {
     const page = await browser.waitForPage(match, 20000);
     pages.push(page);
-    await page.waitFor('document.documentElement.dataset.engineReady === "true" && document.getElementById("desktopSettings")?.hidden === false');
+    await page.waitFor('document.documentElement?.dataset.engineReady === "true" && document.getElementById("desktopSettings")?.hidden === false');
     return page;
   }
   async function launch(match, ...options) {

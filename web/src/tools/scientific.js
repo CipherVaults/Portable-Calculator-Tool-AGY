@@ -2543,11 +2543,23 @@ export function initScientificTool({
     clearAll: () => dispatch("ac"),
     onLocaleChanged: () => {
       const current = lcdScreenStack.at(-1);
+      if (current?.kind === "sleep") {
+        current.label = t("sci.keyOff");
+        drawOverlay();
+        return;
+      }
       const selected = current?.kind === "home" ? current.index : -1;
+      const focusHome = overlay?.contains(document.activeElement);
       dismissAll();
       hw.setModifier(modifier, { announce: false, assign: canAssign() });
-      render();
-      if (selected >= 0) home(false, selected);
+      if (app === "calculate" && tab === "worksheet") {
+        // Keep the live input attached so a language change in a different
+        // window does not steal focus, move the caret or save a new session.
+        paintValue();
+        drawChrome();
+        drawCompanionList();
+      } else render(false);
+      if (selected >= 0) home(focusHome, selected);
     },
     onMemoryUpdated: drawCompanionList,
   };
