@@ -496,7 +496,7 @@
   "news.v3.solve": "En el solucionador de ecuaciones, elige la incógnita e introduce los valores conocidos. Puedes resolver la misma ecuación para otra variable.",
   "news.v3.answer": "Tras un cálculo en Científica, puedes usar el resultado o seguir editando la fórmula. Elige la opción en Ajustes.",
   "news.v3.graph": "Revisa los límites de los ejes antes de dibujar la gráfica. Si prefieres dibujarla directamente, desactiva el aviso.",
-  "news.v3.theme": "Elige el acabado del AGY-100 Pro independientemente del tema de la aplicación. Los ajustes y el manual usan colores más suaves y cálidos.",
+  "news.v3.theme": "Elige el acabado del AGY-100 Pro independientemente del tema de la aplicación. El tema oscuro ahora usa tonos más suaves y discretos.",
   "news.v3.tray": "En Windows puedes dejar una Mini lista en el área de notificación. Elige «Salir por completo» antes de desconectar una unidad portátil.",
   "modal.about.credits": "CRÉDITOS",
   "modal.about.privacy": "PRIVACIDAD Y EJECUCIÓN",
