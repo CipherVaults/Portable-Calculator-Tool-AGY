@@ -1,4 +1,4 @@
-import { el, downloadTextFile, trackDraftComposition, updateDraftText } from "../dom.js";
+import { el, downloadTextFile, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
 import { engineCall } from "../engine.js";
 import { t, localizeDigits, getCurrentLocale, getLocaleMeta, normalizeLocale } from "../i18n.js";
 import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList,
@@ -1278,23 +1278,6 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     cursor = Math.max(0, Math.min(pts.length - 1, (cursor ?? 0) + delta));
     refresh();
   }
-  // Keep the active native editor, open groups and scroll positions. A
-  // language change does not change which controls belong to the panel.
-  function relabel(node, translated) {
-    if (node.nodeName !== translated.nodeName) return false;
-    if (node.nodeType === Node.TEXT_NODE) {
-      if (node.data !== translated.data) node.data = translated.data;
-      return true;
-    }
-    for (const name of ["aria-label", "title", "placeholder"]) {
-      if (translated.hasAttribute(name)) node.setAttribute(name, translated.getAttribute(name));
-    }
-    if (node.matches("input, textarea")) return true;
-    if (node.childNodes.length !== translated.childNodes.length) return false;
-    for (let i = 0; i < node.childNodes.length; i++)
-      if (!relabel(node.childNodes[i], translated.childNodes[i])) return false;
-    return true;
-  }
   function draw(host, companion, languageChange = false) {
     renderCache = new Map();
     const root = el("div", {
@@ -1334,7 +1317,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       else root.append(...nodes);
     } else root.append(...nodes);
     const previous = host.firstElementChild;
-    if (!languageChange || previous?.dataset.statTab !== tab || !relabel(previous, root))
+    if (!languageChange || previous?.dataset.statTab !== tab || !relabelControls(previous, root))
       host.replaceChildren(root);
     else if (!companion) {
       const note = previous.querySelector(".stat-lesson[open]");

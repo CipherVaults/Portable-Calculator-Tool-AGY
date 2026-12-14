@@ -373,3 +373,21 @@ export function updateDraftText(input, raw) {
     input.setSelectionRange(offset(selectionStart), offset(selectionEnd), selectionDirection);
   }
 }
+
+// Keep the active native editor, open groups and scroll positions. A
+// language change does not change which controls belong to the panel.
+export function relabelControls(node, translated) {
+  if (node.nodeName !== translated.nodeName) return false;
+  if (node.nodeType === Node.TEXT_NODE) {
+    if (node.data !== translated.data) node.data = translated.data;
+    return true;
+  }
+  for (const name of ["aria-label", "title", "placeholder", "dir"]) {
+    if (translated.hasAttribute(name)) node.setAttribute(name, translated.getAttribute(name));
+  }
+  if (node.matches("input, textarea")) return true;
+  if (node.childNodes.length !== translated.childNodes.length) return false;
+  for (let i = 0; i < node.childNodes.length; i++)
+    if (!relabelControls(node.childNodes[i], translated.childNodes[i])) return false;
+  return true;
+}

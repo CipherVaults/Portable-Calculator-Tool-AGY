@@ -152,8 +152,18 @@ export async function graph3dCases(ui, cases) {
   const g = graph3dDriver(ui.page);
   await g.open();
   let isolatedSlices = false;
+  let unit;
   for (const c of selected) {
     const req = c.req, checks = c.checks;
+    // The spatial API defaults to radians. A fresh calculator opens in
+    // degrees, including when running the 3D suite in isolation.
+    const requested = req.angleUnit || "rad";
+    if (requested !== unit) {
+      await g.key("settings");
+      await ui.menu(/angle unit/i);
+      await ui.menu(requested.toUpperCase());
+      unit = requested;
+    }
     const tolerance = { absolute: "2e-7", relative: "2e-7" }; // displayed coordinate precision
     if (c.op === "graph3d.relate") {
       const expected = { classification: checks.classification, angle: checks.angleDegrees, distance: checks.distance };

@@ -30,7 +30,7 @@ const instrumentSessionApps = new Set([
   "calculus",
 ]);
 const numberDraftApps = new Set([
-  "distribution", "equation", "calculus", "complex", "stat", "matrix", "financial", "sheet", "recursion", "inequality",
+  "distribution", "equation", "calculus", "complex", "stat", "matrix", "financial", "sheet", "recursion", "inequality", "graph3d",
 ]);
 const instrumentSessionOwn = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const instrumentSessionText = (v, max = INSTRUMENT_FORM_LIMIT) => typeof v === "string" && v.length <= max;

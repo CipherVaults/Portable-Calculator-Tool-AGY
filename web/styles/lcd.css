@@ -827,6 +827,8 @@
 }
 #sciWbSolverPane .g3-plot-tools button[aria-pressed="true"] { background: var(--graph-paper-axis); color: var(--graph-paper-bg); }
 .g3-legend, .g3-tabs, .g3-button-row, .g3-stepper { display: flex; flex-wrap: wrap; gap: .32rem; }
+.g3-pending { align-self: center; font-size: .88em; font-weight: 600; overflow-wrap: anywhere; }
+.g3-readouts small { display: block; margin-block-start: .24em; line-height: 1.35; }
 #sciWbSolverPane .g3-legend button {
   display: inline-flex;
   align-items: center;

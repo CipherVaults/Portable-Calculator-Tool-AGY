@@ -1,6 +1,7 @@
-import { el } from "../dom.js";
-import { t, localizeDigits, normalizeAsciiDigits, getCurrentLocale } from "../i18n.js";
-import { parseLocalizedFiniteNumber } from "../locale-number.js";
+import { el, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
+import { t, localizeDigits, getCurrentLocale, getLocaleMeta } from "../i18n.js";
+import { formatLocaleScalarInput, normalizeExpressionNumbers, parseLocalizedFiniteNumber,
+  translateNumberDraft } from "../locale-number.js";
 import { engineCall } from "../engine.js";
 import { g3Paint, g3PaintSection } from "./graph3d-render.js";
 
@@ -52,33 +53,127 @@ const objectLabels = { lineSymmetric: () => t("g3.lineResult") + " · (x−a)/u 
 const g3Caption = (key) => (objectLabels[key]?.() || (key === "graph" ? t("sci.graph") : t("g3." + key)));
 const g3Classification = (code) => (getCurrentLocale() === "en" ? code : g3Caption(g3ClassLabels[code]));
 
-function g3Number(text) {
-  const parsed = parseLocalizedFiniteNumber(text, getCurrentLocale());
+const spatialNotes = new Map([
+  ["The finite parameter grid may miss components or tangencies.", "sampleNote"],
+  ["Polylines sample the analytic section for display.", "analyticNote"],
+  ["Incidence uses exact binary input coordinates. Angles and distances are rounded.", "incidenceNote"],
+]);
+function appendNotes(group, result) {
+  for (const note of [...(result.warnings || []), ...(result.limitations || [])]) {
+    const key = spatialNotes.get(note);
+    group.append(el("small", { text: key ? g3Caption(key) : String(note) }));
+  }
+}
+
+function g3Number(text, locale = getCurrentLocale()) {
+  if (Number.isFinite(text)) return text; // An HTML range or an internal step is already numeric.
+  const parsed = parseLocalizedFiniteNumber(text, locale);
   if (!parsed.ok || parsed.empty) throw Error(t(parsed.messageKey || "error.invalidNumber"));
   return parsed.number;
 }
-function g3Draft(kind) {
-  return { kind, ...g3Defaults[kind] };
+function dimensions(key) {
+  if (["kind", "profileAxis", "expression", "x", "y", "z"].includes(key)) return 0;
+  if (["radius", "height", "offset"].includes(key)) return 1;
+  if (key === "coefficients") return 4;
+  return key.toLowerCase().endsWith("range") ? 2 : 3;
 }
-function g3Object(draft) {
+function g3Parts(raw, count) {
+  // A semicolon separates coordinates even when the decimal mark is a
+  // comma. Preserve older "0,0,0" and "-3,3" fields with known arity.
+  const text = raw.trim().replaceAll("，", ",");
+  let parts;
+  if (/[;；؛،、]/.test(text)) {
+    parts = text.split(/[;；؛،、]/);
+  } else {
+    const spaced = text.split(/,\s+|\s+/);
+    parts = spaced.length === count ? spaced : text.split(",");
+  }
+  if (parts.length !== count || parts.some(v => !v.trim())) throw Error(t("error.invalidNumber"));
+  return parts.map(v => v.trim());
+}
+function g3Tuple(raw, count, locale = getCurrentLocale()) {
+  return g3Parts(raw, count).map(v => g3Number(v, locale));
+}
+function g3Translate(raw, key, from, to) {
+  const count = dimensions(key);
+  if (count === 1) return translateNumberDraft(raw, from, to, false, 320);
+  if (!count || from === to || !raw.trim()) return { raw, locale: to };
+  try {
+    const before = g3Tuple(raw, count, from);
+    const matches = text => {
+      try { return g3Tuple(text, count, to).every((n, i) => n === before[i]); }
+      catch { return false; }
+    };
+    const parts = g3Parts(raw, count);
+    const next = parts.map(value => translateNumberDraft(value, from, to, false, 320));
+    if (next.every((item, i) => item.raw === parts[i]) && matches(raw)) return { raw, locale: to };
+    const translated = next.map(item => /[０-９]/.test(item.raw)
+      ? normalizeExpressionNumbers(item.raw) : item.raw).join("; ");
+    if (translated.length <= 320 && matches(translated)) return { raw: translated, locale: to };
+  } catch {
+    // A semicolon or ideographic separator makes the component boundary
+    // unambiguous even before the final coordinate has been entered.
+    const parts = raw.split(/([;；؛،、])/);
+    if (parts.length > 1 && parts.length <= count * 2 - 1) {
+      for (let i = 0; i < parts.length; i += 2) {
+        const text = parts[i].trim();
+        if (!text || /^[+＋\-－−]$/.test(text)) continue;
+        const next = translateNumberDraft(text, from, to, false, 320);
+        if (next.locale !== to) return { raw, locale: from };
+        parts[i] = parts[i].replace(text, next.raw);
+      }
+      const edited = parts.join("");
+      if (edited.length <= 320) return { raw: edited, locale: to };
+    }
+  }
+  return { raw, locale: from };
+}
+function g3Draft(kind, unit) {
+  const draft = { kind, ...g3Defaults[kind] };
+  // Only new examples use a full turn in the selected unit. The user's
+  // own formulas and parameter bounds remain literal on a settings change.
+  if (unit === "deg" || unit === "grad") {
+    const turn = unit === "deg" ? 360 : 400;
+    if (kind === "parametric") draft.sRange = draft.tRange = "0," + turn;
+    if (kind === "curve") {
+      draft.sRange = "0," + 2 * turn;
+      draft.z = "s*pi/" + (3 * turn / 2) + "-2";
+    }
+  }
+  if (getLocaleMeta(getCurrentLocale()).decimal === ",") {
+    for (const key of Object.keys(g3Defaults[kind])) {
+      const count = dimensions(key);
+      if (count > 1) draft[key] = g3Tuple(draft[key], count, "en").map(n => formatLocaleScalarInput(n)).join("; ");
+    }
+  }
+  return draft;
+}
+function g3Object(draft, source) {
   const { kind } = draft;
   if (kind === "none") return null;
   const obj = { kind: kind === "curve" ? "parametric" : kind };
   for (const key of Object.keys(g3Defaults[kind])) {
-    const value = normalizeAsciiDigits(draft[key]).trim();
+    const value = draft[key].trim();
     if (key === "profileAxis") {
       if (value === "yOfX") obj.profileAxis = value;
     } else if (["expression", "x", "y", "z"].includes(key)) {
       if (!value) throw Error(t("sci.invalid"));
-      obj[key] = value;
-    } else if (["radius", "height", "offset"].includes(key)) obj[key] = g3Number(value);
-    else {
-      const arr = value.split(/[\s,;،]+/).map(g3Number);
-      if (arr.length !== (key === "coefficients" ? 4 : key.toLowerCase().endsWith("range") ? 2 : 3)) throw Error(t("error.invalidNumber"));
-      obj[key] = arr;
+      obj[key] = normalizeExpressionNumbers(value);
+    } else {
+      const count = dimensions(key);
+      obj[key] = count === 1 ? g3Number(value, source(key)) : g3Tuple(value, count, source(key));
     }
   }
   return obj;
+}
+// Store the geometry actually sent to the engine in a known grammar. An
+// incomplete subsequent edit and its locale belong to the draft alone.
+function g3Snapshot(draft, obj) {
+  const saved = { ...draft };
+  for (const key of Object.keys(g3Defaults[draft.kind])) {
+    if (dimensions(key)) saved[key] = Array.isArray(obj[key]) ? obj[key].join("; ") : String(obj[key]);
+  }
+  return saved;
 }
 function g3FieldName(key, kind) {
   const math = {
@@ -96,18 +191,35 @@ function g3FieldName(key, kind) {
     axis: "u (x, y, z)", u: "u⃗", v: "v⃗", origin: "O", coefficients: "A, B, C, D", profileAxis: "f",
   };
   if (kind === "curve" && ["x", "y", "z"].includes(key)) return key.toUpperCase() + "(s)";
-  return math[key] || g3Caption(key);
+  let label = math[key] || g3Caption(key);
+  if (dimensions(key) > 1 && getLocaleMeta(getCurrentLocale()).decimal === ",") {
+    if (math[key] && label.includes(",")) label = label.replaceAll(",", ";");
+    else label += " (x; y; z)";
+  }
+  return label;
 }
 function g3Value(v) {
-  if (Array.isArray(v)) return "(" + v.map(g3Value).join(", ") + ")";
-  return typeof v === "number" ? localizeDigits(String(Number(v.toPrecision(9)))) : String(v);
+  if (Array.isArray(v)) return "(" + v.map(g3Value).join(getLocaleMeta(getCurrentLocale()).decimal === "," ? "; " : ", ") + ")";
+  return typeof v === "number" ? formatLocaleScalarInput(Number(v.toPrecision(9))) : String(v);
 }
 
 export function createGraph3dApp({ changeTab, changed, angle }) {
   const activeAngleUnit = () => (typeof angle === "function" && ["rad", "deg", "grad"].includes(angle()) ? angle() : "rad");
-  let lastAngleUnit = activeAngleUnit();
-  let drafts = ["explicit", "plane", "none"].map(g3Draft);
-  let committed = drafts.map((d) => ({ ...d }));
+  let requestedAngle = activeAngleUnit();
+  let drafts = ["explicit", "plane", "none"].map(kind => g3Draft(kind, activeAngleUnit()));
+  let committed = drafts.map(d => g3Snapshot(d, g3Object(d, getCurrentLocale)));
+  const inputLocales = new Map();
+  const valueLocales = new WeakMap();
+  const composing = new Map();
+  const draftKey = (i, key) => "o" + i + "-" + key;
+  function setOrigins(i, saved = {}) {
+    for (const key of Object.keys(g3Defaults[drafts[i].kind])) {
+      if (!dimensions(key)) continue;
+      const id = draftKey(i, key);
+      inputLocales.set(id, saved[id] || getCurrentLocale());
+    }
+  }
+  drafts.forEach((_, i) => setOrigins(i));
   let entries = [],
     meshes = [],
     sections = [],
@@ -197,8 +309,40 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
   function syncField(key, value, source) {
     for (const view of visible())
       for (const input of view.root.querySelectorAll('[data-g3-field="' + key + '"]')) {
-        if (input !== source) input.value = String(value);
+        if (input === source) continue;
+        if (input.type === "text" && typeof value === "number") {
+          valueLocales.set(input, getCurrentLocale());
+          input.value = formatLocaleScalarInput(value);
+        } else input.value = String(value);
       }
+  }
+  function refreshLocale() {
+    const target = getCurrentLocale();
+    drafts.forEach((draft, i) => {
+      for (const key of Object.keys(g3Defaults[draft.kind])) {
+        if (!dimensions(key)) continue;
+        const id = draftKey(i, key);
+        if (composing.has(id)) continue;
+        const next = g3Translate(draft[key], key, inputLocales.get(id), target);
+        draft[key] = next.raw;
+        inputLocales.set(id, next.locale);
+      }
+    });
+    for (const view of visible()) {
+      for (const field of view.root.querySelectorAll('input[type="text"][data-g3-field]')) {
+        const key = field.dataset.g3Field;
+        if (view.root.dataset.g3Mode === "objects") {
+          if (!composing.has(draftKey(currentSlot, key)) && dimensions(key) && Object.hasOwn(drafts[currentSlot], key))
+            updateDraftText(field, drafts[currentSlot][key]);
+        } else if (!composing.has(field)) {
+          const from = valueLocales.get(field) || target;
+          const next = key.endsWith("Range") ? g3Translate(field.value, key, from, target)
+            : translateNumberDraft(field.value, from, target, false, 320);
+          valueLocales.set(field, next.locale);
+          updateDraftText(field, next.raw);
+        }
+      }
+    }
   }
   function syncButtons() {
     for (const v of visible()) {
@@ -286,12 +430,24 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
       f.maxLength = 320;
       f.autocomplete = "off";
       f.spellcheck = false;
+      const id = mode === "input" ? draftKey(currentSlot, key) : f;
+      valueLocales.set(f, getCurrentLocale());
+      trackDraftComposition(f, composing, () => id, refreshLocale);
+      f.addEventListener("input", () => {
+        if (composing.has(id)) return;
+        if (mode === "input" && dimensions(key)) inputLocales.set(id, getCurrentLocale());
+        else valueLocales.set(f, getCurrentLocale());
+      });
     }
-    f.value = String(value);
+    f.value = !options && typeof value === "number" ? formatLocaleScalarInput(value) : String(value);
     f.addEventListener(mode, () => {
-      syncField(key, f.value, f);
       try {
-        onEdit(f.value);
+        const raw = f.value;
+        const locale = valueLocales.get(f);
+        const parsed = options || mode === "input" ? raw
+          : key.endsWith("Range") ? g3Tuple(raw, 2, locale) : g3Number(raw, locale);
+        syncField(key, raw, f);
+        onEdit(parsed);
         changed();
       } catch (err) {
         message = err.message;
@@ -314,12 +470,13 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
     return el("span", {
       attrs: { dir: "ltr" },
       dataset: { g3Result: key, value: JSON.stringify(vector) },
-      text: localizeDigits("(" + vector.join(", ") + ")"),
+      text: localizeDigits(g3Value(vector)),
     });
   }
   function drawReadout(v) {
     const panel = v.readout;
     if (!panel) return;
+    if (v.pending) v.pending.hidden = !initialized || !needsCommit || tab !== "objects";
     panel.replaceChildren();
     if (message) panel.append(el("span", { className: "g3-error", text: message, attrs: { role: "alert" } }));
     if (tab === "slice") {
@@ -346,8 +503,6 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
         output(group, "center", g3Caption("center"), section.center);
         output(group, "radius", g3Caption("radius"), section.radius);
         output(group, "area", t("geo.area"), section.areaExact ?? section.area);
-        for (const note of [...(section.warnings || []), ...(section.limitations || [])])
-          group.append(el("small",{text:String(note)}));
         if (section.kind === "point") output(group, "point", g3Caption("point"), section.polylines[0]?.[0]);
         const coefficients = section.coefficients;
         output(group, "coefficients", "Au² + Buv + Cv² + Du + Ev + F = 0", coefficients);
@@ -390,6 +545,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
             }),
           );
         }
+        appendNotes(group, section);
         panel.append(group);
       }
     } else if (tab === "relations") {
@@ -450,6 +606,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
           output(panel, "linePoint", "r₀", line.point);
           output(panel, "direction", "v̂", line.direction);
         }
+        appendNotes(panel, relation);
       } else if (!pairs().length) panel.append(el("span", { text: g3Caption("noPair") }));
     } else if (tab === "graph" && flags.trace) output(panel, "point", g3Caption("trace"), tracePoint ?? "—");
     if (v.summary) {
@@ -570,25 +727,36 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
     }
     if (ticket === detailTicket) updateOutputs();
   }
-  async function commit(showGraph = false, restored = null) {
+  function readDraft(draft, slot) {
+    return g3Object(draft, key => inputLocales.get(draftKey(slot, key)));
+  }
+  function changedAfterRestore(snapshot) {
+    try {
+      return drafts.some((draft, slot) =>
+        JSON.stringify(g3Snapshot(draft, readDraft(draft, slot))) !== JSON.stringify(snapshot[slot]));
+    } catch { return true; } // A partially typed coordinate is a valid draft, not a scene.
+  }
+  async function commit(showGraph = false, restored = null, drawnLocales = {}) {
     const ticket = ++sceneTicket;
     ++detailTicket;
     try {
       const snapshot = (restored || drafts).map((d) => ({ ...d }));
       const next = snapshot.flatMap((d, slot) => {
-        const object = g3Object(d);
+        const object = restored && restored[slot] !== drafts[slot]
+          ? g3Object(d, () => drawnLocales["drawn" + slot] ?? getCurrentLocale()) : readDraft(d, slot);
+        snapshot[slot] = g3Snapshot(d, object);
         return object ? [{ slot, object }] : [];
       });
       const currentAngle = activeAngleUnit();
+      requestedAngle = currentAngle;
       const result = next.length
         ? await call("scene", { objects: next.map((e) => e.object), extent, resolution, ...sceneOptions, angleUnit: currentAngle })
         : { meshes: [] };
       if (ticket !== sceneTicket) return false;
-      lastAngleUnit = currentAngle;
       entries = next;
       meshes = result.meshes.map((mesh, i) => ({ slot: entries[i].slot, kind: entries[i].object.kind, mesh }));
       committed = snapshot;
-      needsCommit = restored !== null && JSON.stringify(snapshot) !== JSON.stringify(drafts);
+      needsCommit = restored !== null && changedAfterRestore(snapshot);
       initialized = true;
       message = "";
       if (!entries.some((e) => e.slot === traceSlot)) traceSlot = entries[0]?.slot ?? 0;
@@ -607,12 +775,25 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
       return false;
     }
   }
+  function angleChanged() {
+    if (requestedAngle === activeAngleUnit()) return;
+    // Never leave a trace or section computed with the previous unit on
+    // screen. A settings change must not submit an unfinished object.
+    meshes = [];
+    sections = [];
+    tracePoint = null;
+    relation = null;
+    updateOutputs();
+    const units = Object.fromEntries(committed.map((_, i) => ["drawn" + i, "en"]));
+    commit(false, committed, units);
+  }
   function edit(key, value) {
     ++sceneTicket;
     needsCommit = true;
     message = "";
     if (key === "kind") {
-      drafts[currentSlot] = g3Draft(value);
+      drafts[currentSlot] = g3Draft(value, activeAngleUnit());
+      setOrigins(currentSlot);
       refresh();
     } else drafts[currentSlot][key] = value;
     updateOutputs();
@@ -668,7 +849,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
       let label = g3FieldName(key,d.kind);
       if (d.kind === "revolveY" && d.profileAxis === "yOfX") {
         if (key === "expression") label = "Y(X)";
-        if (key === "range") label = "Xₘᵢₙ, Xₘₐₓ";
+        if (key === "range") label = g3FieldName(key, "revolveX");
       }
       form.append(field(key, label, d[key], isProfile ? [["xOfY","X(Y)"],["yOfX","Y(X)"]] : null,
         v=>{edit(key,v);if(isProfile) refresh();},isProfile ? "change" : "input"));
@@ -703,9 +884,8 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
       field("extent", g3Caption("extent"), extent, null, (v) => adjustView("extent", v)),
       field("mesh", g3Caption("mesh"), resolution, null, (v) => adjustView("mesh", v)),
       ...["x","y","z"].map(key => field(key+"Range", key+"ₘᵢₙ; "+key+"ₘₐₓ",
-        (sceneOptions[key+"Range"] || [-extent,extent]).join("; "),null,v=>{
-          const range = v.trim().split(/\s*;\s*|\s+/).map(g3Number);
-          if (range.length !== 2 || range[1] <= range[0]) throw Error(t("sci.invalid"));
+        (sceneOptions[key+"Range"] || [-extent,extent]).map(n => formatLocaleScalarInput(n)).join("; "), null, range => {
+          if (range[1] <= range[0]) throw Error(t("sci.invalid"));
           sceneOptions[key+"Range"]=range; commit();
         })),
       ...["u","v"].map(key=>field(key+"Resolution",g3Caption("mesh")+" "+key,sceneOptions[key+"Resolution"] ?? resolution,null,v=>{
@@ -815,7 +995,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
         "aria-label": g3Caption("cross") + " " + axis.toUpperCase(),
       },
     });
-    slider.addEventListener("input", () => sliceEdit(slider.value));
+    slider.addEventListener("input", () => sliceEdit(slider.valueAsNumber));
     panel.append(
       field(
         "axis",
@@ -898,7 +1078,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
     views.set(wide, view);
     return view;
   }
-  function draw(v) {
+  function draw(v, preview = false) {
     if (v.canvas) watch.unobserve(v.canvas);
     if (v.sectionCanvas) watch.unobserve(v.sectionCanvas);
     const { wide, root } = v;
@@ -941,10 +1121,10 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
           attrs: { role: "img", "aria-label": g3Caption("slice") + " " + axis.toUpperCase() },
         });
         chart.append(v.sectionCanvas);
-        watch.observe(v.sectionCanvas);
+        if (!preview) watch.observe(v.sectionCanvas);
       }
       root.append(chart);
-      attachCanvas(canvas);
+      if (!preview) attachCanvas(canvas);
       if (!wide) {
         v.summary = el("output", { className: "g3-lcd-summary", attrs: { "aria-live": "polite" } });
         root.append(v.summary);
@@ -974,6 +1154,10 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
             chooseTab("objects");
           }),
         );
+      v.pending = el("span", {
+        className: "g3-pending", text: g3Caption("previousScene"), attrs: { role: "status" },
+      });
+      legend.append(v.pending);
       root.append(legend);
       const nav = el("nav", { className: "g3-tabs", attrs: { "aria-label": g3Caption("app") } });
       for (const name of g3Tabs) {
@@ -995,8 +1179,20 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
     root.append(panel);
     drawReadout(v);
   }
+  function renderView(view, languageChange) {
+    if (languageChange && view.root.dataset.g3Mode === tab) {
+      const root = el("section", { attrs: { "aria-label": g3Caption("app") } });
+      draw({ root, wide: view.wide }, true);
+      if (relabelControls(view.root, root)) {
+        if (view.pending) view.pending.hidden = !initialized || !needsCommit || tab !== "objects";
+        return;
+      }
+    }
+    view.root.setAttribute("aria-label", g3Caption("app"));
+    draw(view);
+  }
   function refresh() {
-    visible().forEach(draw);
+    visible().forEach(v => draw(v));
     schedule();
   }
   let windowOpen = false;
@@ -1147,7 +1343,8 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
       }
       return details();
     },
-    render(node, next) {
+    angleChanged,
+    render(node, next, languageChange = false) {
       const previous = tab;
       tab = next;
       if (previous !== tab) {
@@ -1156,14 +1353,14 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
         running = false;
         lastTime = 0;
       }
-      draw(mount(node, false));
+      renderView(mount(node, false), languageChange);
       schedule();
-      const currentAngle = activeAngleUnit();
-      if ((!initialized && !sceneTicket) || (initialized && currentAngle !== lastAngleUnit)) commit();
+      if (!initialized && !sceneTicket) commit();
+      else if (requestedAngle !== activeAngleUnit()) angleChanged();
       else if (previous !== tab) details();
     },
-    renderCompanion(node) {
-      draw(mount(node, true));
+    renderCompanion(node, languageChange = false) {
+      renderView(mount(node, true), languageChange);
       schedule();
     },
     unmount() {
@@ -1174,13 +1371,19 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
       watch.disconnect();
       views.clear();
     },
+    refreshLocale,
     capture() {
-      const fields = {};
+      const fields = {}, numberLocales = {};
       drafts.forEach((d, i) => {
-        for (const [key, value] of Object.entries(d)) fields["o" + i + "-" + key] = value;
+        for (const [key, value] of Object.entries(d)) {
+          const id = draftKey(i, key);
+          fields[id] = value;
+          if (dimensions(key)) numberLocales[id] = inputLocales.get(id);
+        }
       });
       committed.forEach((d, i) => {
         fields["drawn" + i] = JSON.stringify(d);
+        numberLocales["drawn" + i] = "en";
       });
       Object.assign(fields, {
         currentSlot: String(currentSlot),
@@ -1196,18 +1399,20 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
         camera: JSON.stringify(camera),
         flags: JSON.stringify(flags),
       });
-      return { fields };
+      return { fields, numberLocales };
     },
     restore(data) {
       const f = data?.fields || {};
       drafts = drafts.map((d, i) => {
         const kind = f["o" + i + "-kind"];
         if (!Object.hasOwn(g3Defaults, kind)) return d;
-        const restored = g3Draft(kind);
+        const restored = g3Draft(kind, activeAngleUnit());
         for (const key of Object.keys(g3Defaults[kind]))
           if (typeof f["o" + i + "-" + key] === "string") restored[key] = f["o" + i + "-" + key];
         return restored;
       });
+      drafts.forEach((_, i) => setOrigins(i, data?.numberLocales));
+      refreshLocale();
       const safe = (v, lo, hi, fallback) =>
         v !== undefined && Number.isFinite(Number(v)) && Number(v) >= lo && Number(v) <= hi
           ? Number(v)
@@ -1256,7 +1461,7 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
           return d;
         }
       });
-      return commit(false, previous);
+      return commit(false, previous, data?.numberLocales);
     },
   };
 }

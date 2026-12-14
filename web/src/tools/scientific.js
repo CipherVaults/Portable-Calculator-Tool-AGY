@@ -1290,7 +1290,7 @@ export function initScientificTool({
         aux.set(id, factory ? factory(hooks) : createLcdApp(id, hooks));
       }
       recoverForm(id, aux.get(id));
-      aux.get(id).render(content, tab);
+      aux.get(id).render(content, tab, languageChange);
     } else showForm(app);
     card.dataset.lcdApp = app;
     card.dataset.lcdTab = tab;
@@ -1806,6 +1806,7 @@ export function initScientificTool({
             angleUnit = unit;
             graphAngle = unit;
             graph.setAngle(unit);
+            if (app === "graph3d") aux.get(app)?.angleChanged();
             refreshWorksheet();
           },
         })),
@@ -2485,7 +2486,7 @@ export function initScientificTool({
       byId("sciWbGraphPane").hidden = true;
       host.hidden = false;
       host.classList.remove("hidden");
-      aux.get(companionTab).renderCompanion(host);
+      aux.get(companionTab).renderCompanion(host, languageChange === true);
       return;
     }
     if (["graph", "table"].includes(companionTab)) {

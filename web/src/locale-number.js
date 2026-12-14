@@ -341,11 +341,31 @@ export function translateNumberDraft(raw, from, to, list = false, maxLength = 40
     const value = parseLocalizedNumber(text, locale);
     return value.ok && !value.empty ? [value.canonical] : null;
   };
+  // Complete only the exponent for validation. Remove the test digit
+  // before displaying the input, so a pending sign stays editable.
+  if (/[eEＥｅᴇ][+＋\-－−]?$/.test(raw)) {
+    const next = translateNumberDraft(raw + "0", from, to, list, maxLength + 1, separator);
+    if (next.locale === to && next.raw.endsWith("0"))
+      return { raw: next.raw.slice(0, -1), locale: to };
+  }
   const values = read(raw, from);
   const matches = text => {
     const check = read(text, to);
     return check && check.length === values.length && check.every((v, i) => v === values[i]);
   };
+  const decimal = getLocaleMeta(from).decimal;
+  const destination = getLocaleMeta(to).decimal;
+  if (decimal !== destination) {
+    // The next keystroke matters. "1." must keep its decimal point, and
+    // "1.2" must not turn into a grouped integer when the user types 34.
+    const normal = localeNumNormalizeDigits(raw).replaceAll("−", "-");
+    if (normal.includes(decimal)) {
+      const next = normal.replaceAll(decimal, destination);
+      const marker = !list && /^[+-]?[.,]$/.test(normal.trim());
+      if (next.length <= maxLength && (marker || (values && matches(next))))
+        return { raw: next, locale: to };
+    }
+  }
   if (values) {
     if (matches(raw)) return { raw, locale: to };
     const translated = values.map(value => formatLocaleScalarInput(value, to)).join(separator);

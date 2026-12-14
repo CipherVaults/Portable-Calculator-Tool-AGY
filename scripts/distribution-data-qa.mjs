@@ -19,6 +19,17 @@ function checkDataColumns() {
     const one = translateNumberDraft(entries[1], from, to);
     assert.equal(parseLocalizedNumber(one.raw, to).canonical, "1.234", from + " → " + to);
     assert.equal(one.locale, to);
+    const exponent = translateNumberDraft(entries[1] + "e-", from, to);
+    assert.equal(parseLocalizedNumber(exponent.raw + "2", to).canonical, "1.234e-2");
+    for (const start of ["1.", "1.2"]) {
+      const typed = formatLocaleScalarInput(start, from);
+      const rest = start === "1." ? "234" : "34";
+      const next = translateNumberDraft(typed, from, to);
+      assert.equal(next.raw, formatLocaleScalarInput(start, to), from + " → " + to + " editing");
+      assert.equal(parseLocalizedNumber(next.raw + rest, to).canonical, "1.234");
+      const pending = translateNumberDraft("0; " + typed, from, to, true);
+      assert.deepEqual(splitLocalizedList(pending.raw + rest, to).values, ["0", "1.234"]);
+    }
     const series = translateNumberDraft(entries.join("; "), from, to, true);
     assert.deepEqual(splitLocalizedList(series.raw, to).values, numbers);
     assert.equal(series.locale, to);
