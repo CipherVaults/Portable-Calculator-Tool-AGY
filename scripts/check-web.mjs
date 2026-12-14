@@ -220,7 +220,7 @@ function checkInstrumentContrast(css) {
       const palette=tokens([...base,scope.trim(),
         ...(name==="daylight"?[finish+scope]:[]),
         ...(high?[":root"+hc+scope]:[]),
-        ...(name==="retro"?[finish+scope]:[]),
+        ...(name!=="daylight"?[finish+scope]:[]),
         ...(high?[finish+hc+scope]:[])]);
       const state=theme+" "+name+" "+mode;
       for(const [fg,back] of textPairs)pair(palette,fg,back,mode,state);

@@ -270,10 +270,36 @@ html:has(.reader-index-dialog[open]), body:has(.reader-index-dialog[open]), .rea
     border-width: 1px;
     border-radius: .24em;
   }
-  :root[data-theme="terminal"] .pct-reader nav a.reading small {
-    color: var(--reader-ink);
+}
+@media screen and (forced-colors: none) {
+  :root[data-theme="terminal"] :is(.reader-header, .reader-rail, .reader-index-dialog) {
+    background-image: var(--plate-grain);
   }
-  :root[data-theme="terminal"] :is(.reader-rail, .reader-index-dialog) {
-    background-image: var(--plate-light);
+  :root[data-theme="terminal"] .pct-reader nav a.reading small,
+  :root[data-theme="terminal"] .reader-articles h2 small {
+    color: var(--reader-folio);
+  }
+  :root[data-theme="terminal"] .reader-articles article.reading h2 small {
+    color: var(--reader-rail-active);
+  }
+  :root[data-theme="terminal"] .reader-articles :is(kbd, thead) {
+    background-color: var(--label-chip);
+  }
+  :root[data-theme="terminal"] .reader-articles kbd {
+    border-block-end-width: 2px;
+    box-shadow: var(--plate-lift);
+  }
+  :root[data-theme="terminal"] .reader-graph {
+    --reader-plot: var(--reader-graph-bed);
+    --reader-grid: var(--reader-graph-grid);
+    --reader-axis: var(--reader-graph-axis);
+    --reader-curve: var(--reader-graph-ink);
+  }
+}
+@media print {
+  .pct-reader :is(a, summary, kbd, h2 small, .reader-edition) {
+    color: CanvasText;
+    background: Canvas;
+    box-shadow: none;
   }
 }

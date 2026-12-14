@@ -7,43 +7,44 @@
 
 :root,
 :root[data-theme="terminal"] {
-  --settings-page: #18191B;
-  --settings-rail: #0F1011;
-  --settings-selection: #445958;
-  --settings-selection-ink: #CEDDDB;
-  --settings-action: #79A5A0;
-  --settings-on-action: #101112;
+  --settings-page: #191C22;
+  --settings-rail: #121418;
+  --settings-selection: #313843;
+  --settings-selection-ink: #DDDFE3;
+  --settings-action: #E9A715;
+  --settings-on-action: #141D22;
   color-scheme: dark;
+  --print-gold: #D2AC61;
 
   /* Surfaces */
-  --bg-canvas: #0F1011;
-  --bg-surface: #18191B;
-  --bg-surface-hover: #222426;
-  --bg-well: #0F1011;
-  --bg-weekend: #17191A;
-  --bg-key: #27282A;
-  --bg-key-hover: #2D2F31;
-  --bg-key-op: #1C1D1F;
-  --bg-backdrop: rgba(7, 7, 8, 0.80);
+  --bg-canvas: #0E0F12;
+  --bg-surface: #191C22;
+  --bg-surface-hover: #262B36;
+  --bg-well: #0D0F13;
+  --bg-weekend: #191C22;
+  --bg-key: #2A2F39;
+  --bg-key-hover: #3C4351;
+  --bg-key-op: #262B34;
+  --bg-backdrop: rgba(12, 17, 17, .78);
 
   /* Text (all >= 4.5:1 against --bg-canvas, --bg-surface, --bg-well, --bg-weekend) */
-  --text-primary: #F2F4F3;
-  --text-body: #F2F4F3;
-  --text-secondary: #CBCBCA;
-  --text-label: #B5BABA;
-  --text-muted: #A4A8A8;
-  --text-subtle: #9C9F9F;
-  --text-on-accent: #101112;
+  --text-primary: #D2D4CE;
+  --text-body: #CACDC7;
+  --text-secondary: #C8C7C2;
+  --text-label: #B8BAB7;
+  --text-muted: #B0B2AE;
+  --text-subtle: #A6A8A4;
+  --text-on-accent: #141D22;
 
   /* Accents */
-  --accent-gold: #79A5A0;
-  --accent-secondary: #79A5A0;
-  --accent-gold-tint: rgba(121, 165, 160, 0.12);
-  --accent-gold-tint-strong: rgba(121, 165, 160, 0.21);
-  --accent-gold-border: rgba(121, 165, 160, 0.55);
-  --accent-secondary-tint: rgba(121, 165, 160, 0.12);
-  --accent-secondary-tint-soft: rgba(121, 165, 160, 0.07);
-  --accent-secondary-border: rgba(121, 165, 160, 0.55);
+  --accent-gold: #E9A715;
+  --accent-secondary: #A1B4D1;
+  --accent-gold-tint: rgba(233, 167, 21, .15);
+  --accent-gold-tint-strong: rgba(233, 167, 21, .23);
+  --accent-gold-border: rgba(233, 167, 21, .64);
+  --accent-secondary-tint: rgba(153, 173, 207, .12);
+  --accent-secondary-tint-soft: rgba(153, 173, 207, .07);
+  --accent-secondary-border: rgba(153, 173, 207, .55);
   --accent-danger: #f08a8a;
   --accent-danger-tint: rgba(240, 138, 138, 0.12);
 
@@ -70,10 +71,10 @@
   --graph-crosshair: #D6D3CD;
 
   /* Borders */
-  --border-subtle: #313233;
-  --border-default: #3C3D3F;
-  --border-input: #4C4D4E;
-  --border-strong: #6E6F6F;
+  --border-subtle: #30343D;
+  --border-default: #3E4450;
+  --border-input: #606675;
+  --border-strong: #828692;
 
   /* Shadows & Theme Chrome (bevels are none in Terminal — zero visual change) */
   --shadow-modal: 0 20px 50px rgba(0, 0, 0, 0.65);
@@ -290,34 +291,50 @@
 :root[data-theme="terminal"][data-contrast="more"] {
   --settings-selection-ink: #FAFFFE;
   --settings-on-action: #000000;
+  --print-gold: #E6C37E;
   --plate-key-ink: #000000;
   --key3d-eq-fg: #000000;
-  --reader-active: #86B2AC;
-  --reader-folio: #86B2AC;
+  --key3d-num-grad: var(--cap-grain, none), #333A46;
+  --key3d-num-fg: #D9DCD5;
+  --std-op-fg: #D5D9D2;
+  --key3d-op-fg: #D5D9D2;
+  --key3d-op-grad: var(--cap-grain, none), #242A34;
+  --key3d-num-border: #596170;
+  --key3d-op-border: #525968;
+  --key3d-eq-grad: var(--cap-grain, none), #E9A715;
+  --plate-key: #E9A715;
+  --settings-action: #E9A715;
+  --reader-selection: #E5B34E;
+  --titlebar-pill-bg: #262B35;
+  --titlebar-pill-border: #505663;
+  --reader-active: #B0BBD1;
+  --accent-detail: #B3C0D6;
+  --reader-folio: #E6C37E;
+  --reader-rail-active: #ECC05C;
   --reader-selected-ink: #000000;
-  --bg-canvas: #000000;
-  --bg-surface: #18191B;
-  --bg-surface-hover: #171718;
-  --bg-well: #000000;
+  --bg-canvas: #0E0F12;
+  --bg-surface: #191C22;
+  --bg-surface-hover: #21252E;
+  --bg-well: #0E0F12;
   --bg-weekend: #090909;
-  --bg-key: #181818;
-  --bg-key-hover: #242424;
-  --bg-key-op: #121212;
+  --bg-key: #282D37;
+  --bg-key-hover: #383F4A;
+  --bg-key-op: #222733;
   --bg-backdrop: rgba(0, 0, 0, 0.88);
 
-  --text-primary: #FFFFFF;
-  --text-body: #F8F7F5;
-  --text-secondary: #ECEAE6;
-  --text-label: #E1E0DE;
-  --text-muted: #D6D3CF;
-  --text-subtle: #CAC7C4;
-  --text-on-accent: #000000;
+  --text-primary: #D5D9D2;
+  --text-body: #D9DCD5;
+  --text-secondary: #D3D7D0;
+  --text-label: #CDD3CC;
+  --text-muted: #C4CDC6;
+  --text-subtle: #BDC8C3;
+  --text-on-accent: #080F10;
 
-  --accent-gold: #8DBBB6;
-  --accent-secondary: #DBD5C9;
-  --accent-gold-tint: rgba(141, 187, 182, 0.12);
-  --accent-gold-tint-strong: rgba(141, 187, 182, 0.21);
-  --accent-gold-border: rgba(141, 187, 182, 0.78);
+  --accent-gold: #ECC05C;
+  --accent-secondary: #BCC9DE;
+  --accent-gold-tint: rgba(233, 167, 21, .12);
+  --accent-gold-tint-strong: rgba(233, 167, 21, .21);
+  --accent-gold-border: rgba(233, 167, 21, .77);
   --accent-secondary-tint: rgba(219, 213, 201, 0.12);
   --accent-secondary-tint-soft: rgba(219, 213, 201, 0.07);
   --accent-secondary-border: rgba(219, 213, 201, 0.78);
@@ -508,20 +525,20 @@
 /* ========================================================================= */
 :root {
   /* Unified Frameless Titlebar & Window Chrome (Terminal Obsidian Default) */
-  --titlebar-bg: #101113;
-  --titlebar-border: #303234;
-  --titlebar-text: #F2F4F3;
-  --titlebar-pill-bg: #18191B;
-  --titlebar-pill-border: #3C3D3F;
-  --titlebar-pill-hover: #27282A;
+  --titlebar-bg: #101217;
+  --titlebar-border: #303441;
+  --titlebar-text: #D2D4CE;
+  --titlebar-pill-bg: #292E38;
+  --titlebar-pill-border: #434B59;
+  --titlebar-pill-hover: #383E4D;
   --titlebar-btn-bg: transparent;
   --titlebar-btn-hover: rgba(255, 255, 255, 0.08);
   --titlebar-btn-active: rgba(255, 255, 255, 0.05);
   --titlebar-close-hover-bg: #C42B1C;
   --titlebar-close-hover-fg: #FFFFFF;
-  --profile-chip-bg: #223130;
-  --profile-chip-border: #658D89;
-  --profile-chip-text: #CEDDDB;
+  --profile-chip-bg: #222732;
+  --profile-chip-border: #4A5261;
+  --profile-chip-text: #CED0D6;
   --radius-chrome: 9px;
   --radius-panel: 16px;
   --radius-subpanel: 13px;
@@ -529,21 +546,21 @@
   --radius-pill-sm: 9px;
   --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.48);
   --modal-backdrop: rgba(7, 7, 8, 0.72);
-  --accent-detail: #97BFBA;
-  --accent-detail-bg: rgba(121, 165, 160, 0.11);
-  --accent-detail-border: rgba(121, 165, 160, 0.50);
+  --accent-detail: #A5B5D0;
+  --accent-detail-bg: rgba(153, 173, 207, .11);
+  --accent-detail-border: rgba(153, 173, 207, .5);
   --hero-danger-bg: rgba(239, 68, 68, 0.14);
   --hero-danger-border: rgba(239, 68, 68, 0.45);
   --hero-danger-fg: #F87171;
-  --inst-subcard-bg: #151618;
-  --inst-subcard-border: #303234;
-  --inst-input-bg: #0F1011;
-  --inst-input-border: #4C4D4E;
-  --inst-input-focus-border: #79A5A0;
-  --dock-card-border: #343638;
-  --dock-card-active-border: #79A5A0;
-  --dock-replay-bg: #252729;
-  --dock-replay-border: #3C3D3F;
+  --inst-subcard-bg: #14171D;
+  --inst-subcard-border: #383E48;
+  --inst-input-bg: #0D0F13;
+  --inst-input-border: #505866;
+  --inst-input-focus-border: #A1B4D1;
+  --dock-card-border: #383E49;
+  --dock-card-active-border: #535865;
+  --dock-replay-bg: #262B34;
+  --dock-replay-border: #444B59;
   --dot-gold: #F5A623;
   --dot-indigo: #A7BFFF;
   --dot-blue: #4D9EFF;
@@ -558,9 +575,9 @@
   --ico-badge-bg: #1D1D1D;
   --ico-badge-stroke: #E9B76B;
   --ico-mark-stroke: #E9A715;
-  --ico-stroke: #F2F4F3;
-  --ico-accent-a: #79A5A0;
-  --ico-accent-b: #ACC7C3;
+  --ico-stroke: #CACDC7;
+  --ico-accent-a: #A1B4D1;
+  --ico-accent-b: #D8BB86;
   --ico-muted: #858989;
   --ico-retro-body: #D4D0C8;
   --ico-retro-hi: #FFFFFF;
@@ -572,28 +589,28 @@
   --ico-retro-key-stroke: #808080;
 
   /* 3D Sculpted Tactile Keycaps & Instrument Wells (Dark Terminal) */
-  --inst-chassis-grad: var(--mold-grain, none), linear-gradient(8deg, rgba(255, 255, 255, .036), transparent 46%, rgba(0, 0, 0, .075)), #18191B;
-  --inst-chassis-border: #3C3D3F;
-  --inst-display-bg: #0F1011;
-  --inst-display-border: #424446;
-  --inst-display-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.65);
-  --key3d-num-grad: var(--mold-grain, none), linear-gradient(174deg, rgba(255, 255, 255, .095), rgba(255, 255, 255, .016) 9%, transparent 37%, transparent 78%, rgba(0, 0, 0, .16)), linear-gradient(108deg, transparent 8%, rgba(255, 255, 255, .026) 38%, transparent 67%), #27282A;
-  --key3d-num-border: #4C4D4E;
-  --key3d-num-fg: #F2F4F3;
-  --key3d-op-grad: var(--mold-grain, none), linear-gradient(174deg, rgba(255, 255, 255, .095), rgba(255, 255, 255, .016) 9%, transparent 37%, transparent 78%, rgba(0, 0, 0, .16)), linear-gradient(108deg, transparent 8%, rgba(255, 255, 255, .026) 38%, transparent 67%), #1C1D1F;
-  --key3d-op-border: #444648;
-  --key3d-op-fg: #D7DFDD;
-  --key3d-eq-grad: var(--mold-grain, none), linear-gradient(174deg, rgba(255, 255, 255, .095), rgba(255, 255, 255, .016) 9%, transparent 37%, transparent 78%, rgba(0, 0, 0, .16)), linear-gradient(108deg, transparent 8%, rgba(255, 255, 255, .026) 38%, transparent 67%), #79A5A0;
-  --key3d-eq-border: #91B8B3;
-  --key3d-eq-fg: #101112;
-  --key3d-alt-grad: var(--mold-grain, none), linear-gradient(174deg, rgba(255, 255, 255, .095), rgba(255, 255, 255, .016) 9%, transparent 37%, transparent 78%, rgba(0, 0, 0, .16)), linear-gradient(108deg, transparent 8%, rgba(255, 255, 255, .026) 38%, transparent 67%), #B4C3C1;
-  --key3d-alt-border: #C9D4D3;
-  --key3d-alt-fg: #16191A;
-  --key3d-shadow: inset 0 1px 0 rgba(255, 255, 255, .148), inset -1px 0 0 rgba(255, 255, 255, .03), inset 0 -1px 0 rgba(0, 0, 0, .36), 0 2px 0 #0B0C0D, -1px 3px 4px rgba(0, 0, 0, .46);
-  --key3d-shadow-accent: inset 0 1px 0 rgba(255, 255, 255, .25), 0 2px 0 #455E5B, -2px 1px 7px rgba(0, 0, 0, .38);
-  --key3d-pressed-shadow: 0 1px 0 #090B0F, inset 0 2px 4px rgba(0, 0, 0, 0.55);
+  --inst-chassis-grad: var(--mold-grain, none), #191C22;
+  --inst-chassis-border: #383E4D;
+  --inst-display-bg: #0A0C10;
+  --inst-display-border: #3B404E;
+  --inst-display-shadow: inset 0 2px 5px rgba(9, 15, 16, .48);
+  --key3d-num-grad: var(--cap-grain, none), #363D4A;
+  --key3d-num-border: #505969;
+  --key3d-num-fg: #CACDC7;
+  --key3d-op-grad: var(--cap-grain, none), #272D38;
+  --key3d-op-border: #404958;
+  --key3d-op-fg: #CACDC7;
+  --key3d-eq-grad: var(--cap-grain, none), #E9A715;
+  --key3d-eq-border: #E7BB59;
+  --key3d-eq-fg: #141D22;
+  --key3d-alt-grad: var(--cap-grain, none), #A7B6CE;
+  --key3d-alt-border: #B8C4D3;
+  --key3d-alt-fg: #141D22;
+  --key3d-shadow: inset 0 1px 0 rgba(220, 229, 222, .068), inset 0 -1.5px 1px rgba(12, 21, 22, .24), inset 0 0 0 1px rgba(30, 46, 47, .115), 0 2px 0 #1D2028, 0 3px 0 #101116, 0 4px 4px rgba(8, 13, 14, .40), 0 0 0 1px #0E0F12;
+  --key3d-shadow-accent: inset 0 1px 0 rgba(220, 229, 222, .068), inset 0 -1.5px 1px rgba(12, 21, 22, .24), inset 0 0 0 1px rgba(30, 46, 47, .115), 0 2px 0 #97691B, 0 3px 0 #101116, 0 4px 4px rgba(8, 13, 14, .38), 0 0 0 1px #0E0F12;
+  --key3d-pressed-shadow: inset 0 1px 2px rgba(11, 18, 19, .38), 0 0 0 1px #121A1B;
   --key-travel-y: 2px;
-  --std-op-fg: #F2F4F3;
+  --std-op-fg: #CACDC7;
 
   /* Archival High-DPI White Graph Canvas Palette (ArtCraft 02A) */
   --graph-paper-bg: #FAFBFD;
@@ -615,31 +632,31 @@
   --graph-solv-border: #2C3548;
   --graph-solv-fg: #F8FAFC;
   --graph-solv-accent: #B1D1FF;
-  --switch-edge: #878D8C;
-  --switch-track-off: #393C3E;
-  --switch-track-on: #79A5A0;
-  --switch-knob: #E5E8E7;
+  --switch-edge: #8891A0;
+  --switch-track-off: #333744;
+  --switch-track-on: #E9A715;
+  --switch-knob: #D9D9D8;
   --splitter-bg: #1B202C;
   --splitter-dot: #5A657D;
 
   /* Ratio Bar & Semantic Status Chips (PCT / DCT / Units / Programmer) */
-  --ratio-base-bg: #79A5A0;
+  --ratio-base-bg: #A1B4D1;
   --ratio-delta-pos-bg: #D09B4D;
   --ratio-delta-neg-bg: #EF4444;
-  --ratio-track-bg: #18191B;
-  --chip-pos-bg: #223130;
-  --chip-pos-border: #658D89;
-  --chip-pos-fg: #CEDDDB;
-  --bit-on-grad: var(--mold-grain, none), linear-gradient(174deg, rgba(255, 255, 255, .095), rgba(255, 255, 255, .016) 9%, transparent 37%, transparent 78%, rgba(0, 0, 0, .16)), linear-gradient(108deg, transparent 8%, rgba(255, 255, 255, .026) 38%, transparent 67%), #89B4AF;
+  --ratio-track-bg: #191C22;
+  --chip-pos-bg: #212938;
+  --chip-pos-border: #6C809F;
+  --chip-pos-fg: #CED9EB;
+  --bit-on-grad: var(--cap-grain, none), #CFAC69;
   --bit-on-border: #B0C8C6;
   --bit-on-fg: #101112;
-  --bit-off-grad: var(--mold-grain, none), linear-gradient(174deg, rgba(255, 255, 255, .095), rgba(255, 255, 255, .016) 9%, transparent 37%, transparent 78%, rgba(0, 0, 0, .16)), linear-gradient(108deg, transparent 8%, rgba(255, 255, 255, .026) 38%, transparent 67%), #1C1D1F;
-  --bit-off-border: #3C3D3F;
-  --bit-off-fg: #CBCBCA;
-  --dock-bg: #141517;
-  --dock-card-bg: #18191B;
-  --dock-splitter-bg: #27282A;
-  --dock-splitter-dot: #808684;
+  --bit-off-grad: var(--cap-grain, none), #272D38;
+  --bit-off-border: #525866;
+  --bit-off-fg: #CACDC7;
+  --dock-bg: #12151C;
+  --dock-card-bg: #1D2028;
+  --dock-splitter-bg: #2B2E30;
+  --dock-splitter-dot: #808694;
 
   /* Win95/98 Titlebar Gradient & Status Bar (activated cleanly in retro-win95.css) */
   --retro-titlebar-grad: linear-gradient(90deg, #0A246A 0%, #2D63B5 100%);
@@ -1184,19 +1201,19 @@
   --reader-curve: #214F91;
   --reader-title: #142f70;
   --reader-title-ink: #ffffff;
-  --reader-shell: #111213;
-  --reader-nav: #18191B;
+  --reader-shell: #0F1116;
+  --reader-nav: #191C22;
   --reader-card: #19191A;
-  --reader-well: #161617;
+  --reader-well: #111318;
   --reader-ink: #DBD5C9;
   --reader-muted: #B8B3AA;
-  --reader-edge: #7A7975;
-  --reader-rail-idle: #3C3B3A;
-  --reader-rail-active: #79A5A0;
-  --reader-active: #79A5A0;
-  --reader-halo: #364342;
-  --reader-selection: #79A5A0;
-  --reader-selected-ink: #101112;
+  --reader-edge: #777F8C;
+  --reader-rail-idle: #383E49;
+  --reader-rail-active: #E9A715;
+  --reader-active: #A1B4D1;
+  --reader-halo: #2A303A;
+  --reader-selection: #E9A715;
+  --reader-selected-ink: #141D22;
 }
 :root:is([data-theme="daylight"],[data-theme="retro"]) {
   --reader-shell: #F3F0E9;
@@ -1252,25 +1269,29 @@
 /* Shared across the calculator, the downloadable reader and the embedded reader.
    Reflect the same soft light along raised edges. Keep writing surfaces matte. */
 :root {
-  --plate-light: linear-gradient(8deg, rgba(255, 255, 255, .036), transparent 46%, rgba(0, 0, 0, .075));
+  --plate-light: none;
   --plate-grain: var(--mold-grain, none);
-  --plate-rim: inset 0 1px 0 rgba(255, 255, 255, .11), inset 0 -1px 0 rgba(0, 0, 0, .55);
-  --plate-button: #27282A;
-  --plate-edge: #6E6F6F;
-  --plate-join: #3C3D3F;
-  --plate-cap: linear-gradient(174deg, rgba(255, 255, 255, .095), rgba(255, 255, 255, .016) 9%, transparent 37%, transparent 78%, rgba(0, 0, 0, .16)), linear-gradient(108deg, transparent 8%, rgba(255, 255, 255, .026) 38%, transparent 67%);
-  --plate-lift: inset 0 1px 0 rgba(255, 255, 255, .105), 0 1px 0 rgba(0, 0, 0, .55), -1px 2px 4px rgba(0, 0, 0, .32);
+  --plate-rim: inset 0 -1px 0 rgba(12, 20, 21, .44);
+  --plate-button: #292D36;
+  --plate-edge: #747883;
+  --plate-join: #414651;
+  --plate-cap: var(--cap-grain, none);
+  --plate-lift: 0 1px 0 #13151A, 0 2px 2px rgba(11, 18, 19, .30);
   --plate-socket: inset 0 2px 3px rgba(0, 0, 0, .46), inset 0 -1px 0 rgba(255, 255, 255, .085);
   --plate-knob: inset 0 -2px 2px rgba(20, 28, 46, .16), 0 1px 3px rgba(0, 0, 0, .4);
-  --plate-key: #79A5A0;
-  --plate-key-ink: #101112;
-  --reader-page-line: #464442;
-  --reader-folio: #79A5A0;
+  --plate-key: #E9A715;
+  --plate-key-ink: #141D22;
+  --reader-page-line: #3F454F;
+  --reader-graph-bed: #14171D;
+  --reader-graph-grid: #384050;
+  --reader-graph-axis: #9CAFCF;
+  --reader-graph-ink: #ECC05C;
+  --reader-folio: #D2AC61;
 }
-/* The resin control sample uses 41% relief and 28% sheen. A -120deg light
-   maps to an 8deg gradient in the surface study. The label stays untextured. */
+/* The original Scientific ink is shown in diffuse light. Fine grain remains
+   on the polymer. Flat top surfaces have no simulated fixed reflection. */
 :root[data-theme="terminal"] {
-  --label-chip: #354241;
+  --label-chip: #30343A;
   --label-edge: inset 0 1px 0 rgba(255, 253, 246, .065), inset 0 -1px 0 rgba(0, 0, 0, .32), 0 1px 0 rgba(0, 0, 0, .56);
   --plate-knob: inset 0 -2px 2px rgba(22, 26, 25, .16), 0 1px 3px rgba(0, 0, 0, .44);
 }
@@ -1310,4 +1331,49 @@
 }
 @media (forced-colors: active), (prefers-contrast: more) {
   :root[data-theme] { --plate-grain: none; --plate-light: none; --plate-cap: none; }
+}
+
+/* The two neutral TextureCraft tiles stay on the shell and key tops.
+   The standalone manual and the embedded one use these same surfaces. */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  :root[data-theme="terminal"],
+  :root[data-sci-finish="obsidian"] .sci-hw-scope {
+    --mold-grain: url("data:image/png;base64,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");
+    --cap-grain: url("data:image/png;base64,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");
+  }
+}
+
+/* A separate finish choice travels with the instrument across app themes. */
+:root[data-sci-finish="obsidian"] .sci-hw-scope {
+  --face-base: #252A32;
+  --face-edge: #171922;
+  --face-rim: #383E4D;
+  --face-seam: #181B24;
+  --face-lip: #363C47;
+  --face-well: #14171D;
+  --face-silk: #CACDC7;
+  --face-teal-ink: #A7BBDE;
+  --face-ink: #141D22;
+  --face-light-ink: #DBDED7;
+  --face-brand: #D2D4CE;
+  --face-imprint: #BECAC4;
+  --face-glass: #14181F;
+  --face-glass-lip: #434954;
+  --face-cap: #D4D6CD;
+  --face-graphite: #4D5665;
+  --face-shift: #9EB5DD;
+  --face-coat: var(--mold-grain, none), linear-gradient(#252A32, #252A32);
+  --face-bounce: rgba(218, 229, 222, .045);
+  --face-glint: transparent;
+  --face-contact: rgba(5, 10, 11, .61);
+  --face-off: #A4B9DA;
+}
+:root[data-sci-finish="obsidian"][data-contrast="more"] .sci-hw-scope {
+  --face-base: #222831;
+  --face-cap: #E8EBE4;
+  --face-graphite: #424B5C;
+  --face-light-ink: #E8EBE4;
+  --face-coat: var(--mold-grain, none), linear-gradient(#222831, #222831);
+  --face-shift: #B7CDF4;
+  --face-teal-ink: #B7CDF4;
 }

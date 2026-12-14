@@ -2748,3 +2748,24 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
 #tool-date .date-number, #tool-date .cd-from-stamp { direction: ltr; unicode-bidi: isolate-override; }
 #tool-date .date-number { overflow-wrap: anywhere; }
 #tool-date .mini-cal-nav:focus-visible, #tool-date .mini-cal-cell:focus-visible { z-index: 1; }
+
+/* Standard. Recessed seats, fine grain and printed legends. No luminous hover. */
+:root[data-theme="terminal"] #card-standard .std-keypad .calc-key {
+  font-family: Bahnschrift, "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: 1.43rem;
+  border-radius: calc(var(--radius-key) + 2px);
+}
+:root[data-theme="terminal"] #card-standard .std-keypad .calc-key:hover {
+  filter: none;
+  border-color: var(--accent-detail);
+}
+:root[data-theme="terminal"] #card-standard .std-keypad .calc-key-op:hover { color: var(--std-op-fg); }
+:root[data-theme="terminal"] #card-standard .std-keypad .calc-key-eq:hover { color: var(--key3d-eq-fg); }
+
+:root[data-theme="terminal"] #card-standard .std-keypad .calc-key:is(
+  [data-std-key="div"], [data-std-key="mul"], [data-std-key="sub"], [data-std-key="add"]
+) { color: var(--print-gold); }
+:root[data-theme="terminal"] #card-standard .section-title { color: var(--text-secondary); }
+:root[data-theme="terminal"] #card-standard .std-hero-screen .calc-expr-line { color: var(--accent-detail); }

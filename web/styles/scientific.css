@@ -1148,3 +1148,8 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
     outline-offset: -2px;
   }
 }
+
+:root[data-sci-finish="obsidian"] .instrument-deck .instrument-key .instrument-cap {
+  --sheen: transparent;
+  --edge-light: color-mix(in srgb, var(--face-silk) 15%, transparent);
+}

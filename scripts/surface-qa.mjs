@@ -43,6 +43,17 @@ function measureSurfaces({ reader, rtl, high }) {
     pair(".reader-actions button");
     check("reader pressed", token("reader-selected-ink"), token("reader-selection"));
     check("chapter edge", token("reader-rail-active"), token("reader-halo"), 3);
+    if (root.dataset.theme === "terminal") {
+      const chart = pick(".reader-graph svg");
+      const plot = css(chart).backgroundColor;
+      check("manual curve", css(chart.querySelector(".curve")).stroke, plot, 3);
+      check("manual axes", css(chart.querySelector(".axes")).stroke, plot, 3);
+      pair(".reader-articles article.reading h2 small", ".reader-articles article.reading");
+      pair(".reader-articles article:not(.reading) h2 small", ".reader-articles article:not(.reading)");
+      if (css(pick(".reader-articles article")).backgroundImage !== "none") issues.push("textured paper");
+      if (matchMedia("(forced-colors: none) and (prefers-contrast: no-preference)").matches &&
+          !css(pick(".reader-header")).backgroundImage.includes("data:image/png")) issues.push("missing shell");
+    }
     if (root.scrollWidth > root.clientWidth + 1) issues.push("reader overflow");
   } else {
     pair(".settings-category h2", ".settings-shell");

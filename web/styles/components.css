@@ -2927,3 +2927,18 @@ body.is-mini-mode .history-result {
 :root[data-theme="terminal"] #settingsModal .mode-toggle .mode-btn.active {
   background-image: var(--plate-grain), var(--plate-light);
 }
+
+/* Use the second printed ink for small orientation marks, never for a wash. */
+:root[data-theme="terminal"] .settings-rail [data-settings-icon],
+:root[data-theme="terminal"] .history-item.is-protected .history-calc,
+:root[data-theme="terminal"] .dock-tab.active .dock-tab-count { color: var(--print-gold); }
+:root[data-theme="terminal"] .history-scope-btn.active {
+  background: var(--bg-key);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+:root[data-theme="terminal"] .history-item.is-latest {
+  border-inline-start-color: var(--accent-secondary);
+}
+:root[data-theme="terminal"] .dock-tab.active { border-block-end-color: var(--print-gold); }
+:root[data-theme="terminal"] .dock-status-line { color: var(--text-muted); }

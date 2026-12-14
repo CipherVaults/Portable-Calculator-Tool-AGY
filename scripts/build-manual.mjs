@@ -209,7 +209,7 @@ export function buildManual({ check = false } = {}) {
   const css = read("web/styles/tokens.css") + "\n" + read("web/manual/manual.css");
   const js = read("web/manual/manual.js");
   const csp = "default-src 'none'; script-src 'sha256-" + hash(js) + "'; style-src 'sha256-" +
-    hash(css) + "'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+    hash(css) + "'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
   const html = '<!DOCTYPE html>\n<html lang="en" data-theme="terminal"><head><meta charset="UTF-8">\n' +
     '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">\n' +
     '<meta http-equiv="Content-Security-Policy" content="' + csp + '">\n<title>PCT · ' + en.ui.title +

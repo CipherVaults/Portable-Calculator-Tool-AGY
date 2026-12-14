@@ -19,7 +19,7 @@
 [Read the 3.0 patch notes](Documentation/RELEASE_NOTES_v3.0.0.md) for three examples to try and a guide to settings that change how the calculator behaves. A shorter version is available offline in **About** and **Manual → Quick start** in all 12 languages.
 
 - **Scientific starts at HOME.** On a fresh start, Calculate is highlighted. Existing sessions can resume your work. Choose whether to use the answer or edit the formula after a calculation. Review the graph range before drawing or switch that prompt off.
-- **Independent finishes.** Choose the AGY-100 Pro finish separately from the app theme. The title bar, Mini and About share the teal and gold launcher artwork. Settings and the manual use a quieter palette.
+- **Independent finishes.** Choose the AGY-100 Pro finish separately from the app theme. The P on the title bar, Mini and About follows the app theme. Obsidian brings back gold keys, blue details and charcoal surfaces. The manual pairs a textured cover with smooth pages and warm ink.
 - **Offline updates.** The web app verifies each file before offering a new version. An incomplete update leaves the previous offline copy in place.
 
 - **Geometry (`HOME → H`).** Construct points, lines, circles and polygons, lock lengths or angles and drag free points while every measurement updates. Trace analytic loci, animate a point and send the measurement table to Statistics lists or the Spreadsheet.
