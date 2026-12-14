@@ -45,6 +45,51 @@ async function historyRows(legacy) {
   } finally { db.close(); }
 }
 
+// Text order alone cannot detect a detached percent mark in a mixed RTL
+// sentence. Check the actual glyphs at both digit settings.
+async function checkArabicSign(page) {
+  await page.selectOption("#phonePctMode", "change");
+  const location = await page.locator("#changeResult .pct-number").first().evaluate(number => {
+    const t = number.firstChild;
+    const end = t.data.indexOf("٪");
+    if (end < 1) return null;
+    const bounds = index => {
+      const range = document.createRange();
+      range.setStart(t, index);
+      range.setEnd(t, index + 1);
+      return range.getBoundingClientRect();
+    };
+    const digit = bounds(end - 1);
+    const mark = bounds(end);
+    return { gap: mark.left - digit.right, line: Math.abs(digit.top - mark.top), width: mark.width };
+  });
+  assert.ok(location && location.width > 0 && Math.abs(location.gap) < 3 && location.line < 4,
+    "Arabic percent belongs immediately after its digits " + JSON.stringify(location));
+}
+
+async function checkPhoneForms(page, lang) {
+  for (const [mode, left] of cards) {
+    await page.selectOption("#phonePctMode", mode);
+    const issue = await page.locator("#card-" + mode).evaluate((card, field) => {
+      const bounds = card.getBoundingClientRect();
+      if (document.documentElement.scrollWidth > innerWidth + 1) return "page overflow";
+      const input = document.getElementById(field);
+      if (input.clientWidth < input.scrollWidth - 2 || !input.clientHeight) return field;
+      const buttons = card.querySelectorAll(".pct-handoff-btn");
+      if (buttons.length !== 2) return "missing handoff";
+      for (const item of [...buttons, ...card.querySelectorAll(".result-value,.result-sub")]) {
+        const r = item.getBoundingClientRect();
+        if (r.left < bounds.left - 1 || r.right > bounds.right + 1 || r.width < 1 ||
+            item.scrollWidth > item.clientWidth + 2 || (item.matches("button") && r.height < 44)) {
+          return item.textContent;
+        }
+      }
+      return null;
+    }, left);
+    assert.equal(issue, null, lang + " " + mode + " at 150% " + issue);
+  }
+}
+
 export async function verifyPercentageLocales(browser, server) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 860 } });
   const errors = [];
@@ -92,16 +137,38 @@ export async function verifyPercentageLocales(browser, server) {
     const saved = await page.evaluate(historyRows);
     assert.equal(saved.length, 8);
     for (const row of saved) assert.equal(row.inputs.numberFormat, "canonical");
+    const scale = async size => {
+      await page.locator('[data-scale-choice="' + size + '"]').evaluate(button => button.click());
+      await page.waitForFunction(value => document.documentElement.dataset.scale === value, String(size));
+    };
+    await page.setViewportSize({ width: 360, height: 800 });
+    await scale(150);
     for (const lang of locales) {
       await choose(lang);
       await verify(lang);
+      await checkPhoneForms(page, lang);
       if (lang === "ar") {
+        await checkArabicSign(page);
         await digits("arabic-indic");
         await verify(lang, true);
+        await checkArabicSign(page);
+        assert.equal(await page.getAttribute("#changeOrig", "placeholder"), "١٥٠");
+        assert.equal(await page.textContent('[data-pct-delta="10"]'), "+١٠٪");
         await digits("latin");
         await verify(lang);
       }
     }
+    await page.selectOption("#phonePctMode", "tax");
+    await page.focus("#taxAmount");
+    await page.locator("#taxAmount").evaluate(input => input.setSelectionRange(1, 4));
+    await page.setViewportSize({ width: 1366, height: 860 });
+    await page.locator("#card-tax .pct-hero-badges .mode-toggle").waitFor();
+    assert.deepEqual(await page.evaluate(() => {
+      const input = document.activeElement;
+      return [input.id, input.selectionStart, input.selectionEnd];
+    }), ["taxAmount", 1, 4]);
+    await scale(100);
+    await page.locator('[data-pct-mode="change"]').evaluate(button => button.click());
     assert.deepEqual(await page.evaluate(historyRows), saved, "No records changed or added on language change");
     await choose("de");
     const replay = async ([mode, left, right], expected = "1,234") => {

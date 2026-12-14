@@ -9,7 +9,7 @@
 
 import { engineCall, historySnapshot, getEngineMeta, getEngineMode, initEngine } from "./engine.js";
 import { connectDesktop } from "./desktop-session.js";
-import { byId, copyToClipboard, downloadTextFile, el, trapTabKey } from "./dom.js";
+import { byId, copyToClipboard, downloadTextFile, el, percentageText, trapTabKey } from "./dom.js";
 import { platformCapabilities, observePlatform, unsupportedPlatform } from "./platform-capabilities.js";
 import { offerMiniMigration } from "./mini-migration.js";
 import { fitMiniTabs, fitScientificMini, isFittedScientificMini } from "./mini-windows.js";
@@ -1368,14 +1368,20 @@ async function boot() {
       headTags.push(lineageBtn);
     }
 
+    const expression = el("div", { className: "history-inputs num-ltr", text: entry.expression });
+    const result = el("div", { className: "history-result num-ltr", text: entry.result });
+    if (entry.tool === "percent") {
+      percentageText(expression);
+      percentageText(result);
+    }
     const rowBody = [
       el("div", { className: "history-card-head" }, [
         el("div", { className: "history-card-tags" }, headTags),
         pinBtn,
       ]),
       el("div", { className: "history-card-body" }, [
-        el("div", { className: "history-inputs num-ltr", text: entry.expression }),
-        el("div", { className: "history-result num-ltr", text: entry.result }),
+        expression,
+        result,
         ...(capsule?.warnings || []).map(warning => el("div", { text: warning })),
       ]),
       el("div", { className: "history-card-foot" }, [

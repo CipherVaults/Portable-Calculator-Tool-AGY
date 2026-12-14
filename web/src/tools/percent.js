@@ -11,6 +11,8 @@ import {
   clearCardFieldErrors,
   clearFieldError,
   copyToClipboard,
+  el,
+  percentageText,
   renderErrorResult,
   renderInlineResult,
   renderSingleLiveResult,
@@ -210,9 +212,39 @@ export function initPercentTool({
     return getCurrentLocale() === "ar" ? result.replace("%", "٪") : result;
   }
 
+  function renderAmount(node, primary, details) {
+    renderInlineResult(node, primary, details);
+    if (primary) node.querySelectorAll(".result-value, .result-sub").forEach(percentageText);
+  }
+
+  const presets = [...document.querySelectorAll("#tool-percent .pct-chip-btn")].map(button =>
+    [button, button.textContent]);
+  const examples = [...document.querySelectorAll("#tool-percent input[placeholder]")].map(input =>
+    [input, input.placeholder]);
+  function translatePresets() {
+    for (const [button, label] of presets) button.textContent = formatResult(label);
+    for (const [input, label] of examples) input.placeholder = formatResult(label);
+  }
+  translatePresets();
+
   function paintBreakdown(result, liveResult, fields) {
-    const rows = fields.map(([label, value]) => t(label) + ": " + formatResult(value));
-    renderInlineResult(result, rows[0], [rows.slice(1).join(" · ")]);
+    const amounts = fields.map(([label, value]) => [t(label), formatResult(value)]);
+    const rows = amounts.map(([label, value]) => label + ": " + value);
+    // Reuse unchanged live regions while typing. Give the amount its own
+    // line so a translated label cannot push a colon onto the figure.
+    if (result.textContent !== rows.join("") || !result.querySelector(".pct-breakdown")) {
+      const parts = amounts.map(([label, value], index) => {
+        const name = el("span", { className: "pct-amount-name", text: label });
+        const separator = el("span", { className: "sr-only", text: ": " });
+        const figure = el("bdi", { className: "pct-number", text: value, attrs: { dir: "ltr" } });
+        const line = [name, separator, figure];
+        if (index) return el("div", { className: "result-sub pct-detail" }, line);
+        return el("div", { className: "result-primary" }, [
+          el("span", { className: "result-value pct-breakdown" }, line),
+        ]);
+      });
+      result.replaceChildren(...parts);
+    }
     renderSingleLiveResult(liveResult, rows.join(" · "));
     return rows.join("\n");
   }
@@ -296,7 +328,7 @@ export function initPercentTool({
       return;
     }
     if (a === null || b === null) {
-      renderInlineResult(changeResult, null);
+      renderAmount(changeResult, null);
       updateChangeRatioBar();
       renderTraceList(
         changeTrace,
@@ -335,7 +367,7 @@ export function initPercentTool({
         : formatLocaleScalarInput(magnitude);
       return t(key, { value });
     };
-    renderInlineResult(changeResult, localized(r.label));
+    renderAmount(changeResult, localized(r.label));
     const delta = difference.ok === "true" && !difference.result.error ? difference.result.display : null;
     updateChangeRatioBar(a, b, r.value, delta);
     renderTraceList(changeTrace, [exprLine]);
@@ -405,7 +437,7 @@ export function initPercentTool({
       return;
     }
     if (x === null || y === null) {
-      renderInlineResult(percentResult, null);
+      renderAmount(percentResult, null);
       renderTraceList(
         percentTrace,
         [x === null && y === null ? t("percent.percent.hint") : exprLine],
@@ -433,7 +465,7 @@ export function initPercentTool({
     const short = padded.replace(/(\.\d)0$/, "$1").replace(/\.0$/, "");
     const label = formatResult(short === r.valueExact ? r.label : r.valueExact + "%");
     handoffValues.percent = r.valueExact;
-    renderInlineResult(percentResult, label);
+    renderAmount(percentResult, label);
     renderTraceList(percentTrace, [exprLine]);
     renderSingleLiveResult(percentLiveResult, label);
     copyTexts.percent = label;
@@ -500,7 +532,7 @@ export function initPercentTool({
       return;
     }
     if (p === null || n === null) {
-      renderInlineResult(whatResult, null);
+      renderAmount(whatResult, null);
       renderTraceList(
         whatTrace,
         [p === null && n === null ? t("percent.what.hint") : exprLine],
@@ -524,7 +556,7 @@ export function initPercentTool({
     const r = resp.result;
     const label = formatLocaleScalarInput(r.label);
     handoffValues.what = r.valueExact;
-    renderInlineResult(whatResult, label);
+    renderAmount(whatResult, label);
     renderTraceList(whatTrace, [exprLine]);
     renderSingleLiveResult(whatLiveResult, label);
     copyTexts.what = label;
@@ -596,7 +628,7 @@ export function initPercentTool({
       return;
     }
     if (price === null || pct === null) {
-      renderInlineResult(discountResult, null);
+      renderAmount(discountResult, null);
       renderTraceList(
         discountTrace,
         price === null && pct === null ? [t("percent.discount.hint")] : lines,
@@ -685,7 +717,7 @@ export function initPercentTool({
       return;
     }
     if (val === null || pct === null) {
-      renderInlineResult(baseResult, null);
+      renderAmount(baseResult, null);
       renderTraceList(
         baseTrace,
         [val === null && pct === null ? t("percent.base.hint") : exprLine],
@@ -709,7 +741,7 @@ export function initPercentTool({
     const r = resp.result;
     const label = formatLocaleScalarInput(r.label);
     handoffValues.base = r.valueExact;
-    renderInlineResult(baseResult, label);
+    renderAmount(baseResult, label);
     renderTraceList(baseTrace, [exprLine]);
     renderSingleLiveResult(baseLiveResult, label);
     copyTexts.base = label;
@@ -782,7 +814,7 @@ export function initPercentTool({
       return;
     }
     if (cost === null || price === null) {
-      renderInlineResult(markupResult, null);
+      renderAmount(markupResult, null);
       renderTraceList(
         markupTrace,
         cost === null && price === null ? [t("percent.markup.hint")] : lines,
@@ -892,7 +924,7 @@ export function initPercentTool({
       return;
     }
     if (amount === null || rate === null) {
-      renderInlineResult(taxResult, null);
+      renderAmount(taxResult, null);
       renderTraceList(
         taxTrace,
         amount === null && rate === null
@@ -971,6 +1003,7 @@ export function initPercentTool({
   const tipBill = byId("tipBill");
   const tipPercent = byId("tipPercent");
   const tipPeople = byId("tipPeople");
+  tipPeople.value = formatResult(tipPeople.value);
   const tipResult = byId("tipResult");
   const tipTrace = byId("tipTrace");
   const tipLiveResult = byId("tipLiveResult");
@@ -995,7 +1028,7 @@ export function initPercentTool({
       return;
     }
     if (bill === null || pct === null || people === null) {
-      renderInlineResult(tipResult, null);
+      renderAmount(tipResult, null);
       renderTraceList(
         tipTrace,
         bill === null && pct === null ? [t("percent.tip.hint")] : lines,
@@ -1049,7 +1082,7 @@ export function initPercentTool({
 
   document.querySelectorAll("#card-tip .preset-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      tipPercent.value = btn.dataset.tip || "15";
+      tipPercent.value = formatResult(btn.dataset.tip || "15");
       runTip(false);
     });
   });
@@ -1060,7 +1093,7 @@ export function initPercentTool({
     clearCardFieldErrors(byId("card-tip"));
     tipBill.value = "";
     tipPercent.value = "";
-    tipPeople.value = "1";
+    tipPeople.value = formatResult("1");
     runTip(false);
   });
   byId("copyTipBtn").addEventListener("click", async () => {
@@ -1132,31 +1165,42 @@ export function initPercentTool({
   phoneMode.addEventListener("change", () => setActiveMode(phoneMode.value));
 
   // Keep reading and tab order aligned, retaining all bound fields and buttons.
-  const changeCard = byId("card-change");
-  const inputs = changeCard.querySelector(".pct-input-stage");
-  const quick = changeCard.querySelector(".pct-quick-section");
-  const handoff = changeCard.querySelector(".pct-handoff-pills");
-  const hero = changeCard.querySelector(".pct-hero-well");
   const compact = window.matchMedia("(max-width: 640px)");
-  function fitChange() {
+  const forms = PCT_MODES.map(id => {
+    const card = byId("card-" + id);
+    return {
+      card,
+      inputs: card.querySelector(".pct-input-stage"),
+      quick: card.querySelector(".pct-quick-section"),
+      handoff: card.querySelector(".pct-handoff-pills"),
+      hero: card.querySelector(".pct-hero-well"),
+      tax: card.querySelector(".pct-hero-badges .mode-toggle"),
+    };
+  });
+  function arrangeForms() {
     const focus = document.activeElement;
-    if (compact.matches) {
-      changeCard.prepend(inputs);
-      changeCard.append(quick, handoff);
-    } else {
-      changeCard.prepend(hero);
-      inputs.append(quick);
-      hero.querySelector(".pct-hero-top").append(handoff);
+    for (const { card, inputs, quick, handoff, hero, tax } of forms) {
+      if (compact.matches) {
+        card.prepend(inputs);
+        if (tax) inputs.prepend(tax);
+        if (quick) card.append(quick);
+        card.append(handoff);
+      } else {
+        card.prepend(hero);
+        if (tax) hero.querySelector(".pct-hero-badges").append(tax);
+        if (quick) inputs.append(quick);
+        hero.querySelector(".pct-hero-top").append(handoff);
+      }
+      if (card.contains(focus) && document.activeElement !== focus) focus.focus({ preventScroll: true });
     }
-    if (changeCard.contains(focus) && document.activeElement !== focus) focus.focus({preventScroll:true});
   }
-  compact.addEventListener("change", fitChange);
-  fitChange();
+  compact.addEventListener("change", arrangeForms);
+  if (compact.matches) arrangeForms();
 
   // Quick % delta chips on Percentage Change & Discount presets
   document.querySelectorAll("#card-change [data-pct-delta]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      if (!changeOrig.value.trim()) changeOrig.value = "100";
+      if (!changeOrig.value.trim()) changeOrig.value = formatResult("100");
       const base = parseNum(changeOrig);
       if (typeof base !== "string") return runChange(false);
       const current = beginRun("change", copyStepsChangeBtn);
@@ -1180,16 +1224,16 @@ export function initPercentTool({
 
   document.querySelectorAll("#card-discount [data-discount-preset]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      discountPercent.value = btn.dataset.discountPreset || "";
-      if (!discountPrice.value.trim()) discountPrice.value = "100";
+      discountPercent.value = formatResult(btn.dataset.discountPreset || "");
+      if (!discountPrice.value.trim()) discountPrice.value = formatResult("100");
       runDiscount(true);
     });
   });
 
   document.querySelectorAll("#card-tax [data-tax-preset]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      taxRate.value = btn.dataset.taxPreset || "";
-      if (!taxAmount.value.trim()) taxAmount.value = "100";
+      taxRate.value = formatResult(btn.dataset.taxPreset || "");
+      if (!taxAmount.value.trim()) taxAmount.value = formatResult("100");
       runTax(true);
     });
   });
@@ -1281,6 +1325,7 @@ export function initPercentTool({
   return {
     setActiveMode,
     onLocaleChanged() {
+      translatePresets();
       if (fieldLocale !== getCurrentLocale() || fieldDigits !== getDigitsMode()) {
         for (const field of numberFields) relocalizeField(field, fieldLocale);
         fieldLocale = getCurrentLocale();
