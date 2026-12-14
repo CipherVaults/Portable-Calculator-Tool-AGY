@@ -4,7 +4,6 @@ import { t, localizeDigits, getCurrentLocale, getLocaleMeta, normalizeLocale } f
 import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList,
   formatLocaleScalarInput, normalizeExpressionNumbers, translateNumberDraft } from "../locale-number.js";
 import { statPlot } from "./stat-plot.js";
-import { scienceDiagnosticRows } from "./scientific-panels.js";
 
 const statModels = {
   linearAxB: "ax + b",
@@ -69,10 +68,77 @@ function statTestTitle(id) {
     (id.startsWith("prop") ? statCaption("prop") + " Z" : id.charAt(0).replace("f", "F").replace("z", "Z"))
   );
 }
+// Only replace known engine messages. If a new limitation is introduced,
+// show the actual message until its translation is available.
+const statMessages = new Map([
+  ["Known population SD; normal sampling distribution of the mean.", "knownSigma"],
+  ["Independent groups; sample SD uses n - 1 and group variances may differ.", "welchT"],
+  ["Normally distributed observations; sample SD uses n - 1. Pooled samples assume equal variances.", "studentT"],
+  ["Binomial sampling; normal approximation with estimated standard error.", "waldRule"],
+  ["Binomial sampling; two-sided Wilson score inversion without continuity correction.", "wilsonRule"],
+  ["Independent Bernoulli trials with constant success probability; equal-tailed exact binomial interval.", "exactRule"],
+  ["Independent Bernoulli trials and sufficiently large expected counts for the normal approximation.", "proportionRule"],
+  ["Independent normal errors around a linear mean with constant variance.", "slopeRule"],
+  ["Independent counts with sufficiently large expected frequencies.", "chiRule"],
+  ["Independent normal samples; sample variances use n - 1.", "fRule"],
+  ["Independent normal samples; group variances may differ. Sample variances use n - 1.", "welchRule"],
+  ["Independent observations with normal, equal-variance errors.", "anovaRule"],
+  ["The p-value is a null-model tail probability, not P(H0 true).", "pMeaning"],
+  ["Inference depends on the model and sampling design.", "scope"],
+  ["Unreplicated additive model: interaction is confounded with residual error.", "unreplicated"],
+  ["Type I sequential sums of squares in order A, B, A x B.", "sequential"],
+  ["Frequency refinement is local within selected brackets; other oscillations may fit.", "waveLimit"],
+  ["Damped least squares refines local solutions; weakly observed asymptotes may be uncertain.", "logisticLimit"],
+  ["Predictions outside the observed range extrapolate.", "extrapolation"],
+]);
+function statNote(message) {
+  const key = statMessages.get(message);
+  return key ? statCaption(key) : String(message);
+}
+
+const statMethods = new Map([
+  ["weighted_profile_frequency_search", "methodWave"],
+  ["weighted_levenberg_marquardt", "methodLogistic"],
+  ["weighted_median_median", "methodMedian"],
+  ["centered_scaled_weighted_qr", "methodQR"],
+]);
+function statProcedure(outcome, title) {
+  const method = outcome.methodMetadata?.procedure ?? outcome.method;
+  if (statMethods.has(method)) return statCaption(statMethods.get(method));
+  const names = {
+    student_t: "Student", welch_t: "Welch", welch_anova: "Welch",
+    wald: "Wald", wilson: "Wilson", clopper_pearson: "Clopper–Pearson", pearson_chi_squared: "Pearson",
+  };
+  return Object.hasOwn(names, method) ? title + " · " + names[method] : title;
+}
+function statSymbol(kind) {
+  if (kind.startsWith("chi")) return "χ²";
+  if (kind === "f2" || kind.startsWith("anova")) return "F";
+  return /^(z|propZ)/.test(kind) ? "z" : "t";
+}
+function fitScale(model) {
+  if (model.rSquaredScale === "original") return statCaption("originalFit");
+  if (model.rSquaredScale === "transformed") return statCaption("transformedFit");
+  return "";
+}
+function statSource(source) {
+  const names = {
+    factorA: "A", factorB: "B", interaction: "A × B",
+    error: statCaption("error"), total: statCaption("total"),
+    between: statCaption("effect"), within: statCaption("error"), a: "A", b: "B",
+  };
+  return Object.hasOwn(names, source) ? names[source] : source;
+}
+function diagnosticValues(outcome) {
+  return Object.entries({
+    errorEstimate: "ε", conditionEstimate: "κ", iterations: "k", residualRms: "RMS", evaluations: "N",
+  }).filter(([key]) => outcome[key] != null);
+}
+
 const statSeq = (n) => Array.from({ length: n }, (_, i) => i + 1);
 const statChoice = (values) => values.map((v) => [String(v), statNo(v)]);
 const statDisplay = (n) =>
-  n == null ? "—" : typeof n === "number" ? statNo(Number(n.toPrecision(15))) : String(n);
+  n == null ? "—" : typeof n === "number" ? formatLocaleScalarInput(Number(n.toPrecision(15))) : String(n);
 const statListText = (raw, locale) => {
   const split = splitLocalizedList(raw, locale);
   if (!split.ok) throw Error(t(split.messageKey || "error.invalidNumber"));
@@ -362,6 +428,38 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
   }
   function group(title, ...nodes) {
     return el("details", { className: "stat-tools" }, [el("summary", { text: title }), ...nodes]);
+  }
+  // Reveal just the part of the explanation below the LCD. A page-wide
+  // scroll would pull the keypad out from under a finger on a phone.
+  function revealNote(note) {
+    const frame = note.closest(".lcd-content");
+    if (!frame?.clientHeight || !note.open) return;
+    const box = frame.getBoundingClientRect();
+    const row = note.getBoundingClientRect();
+    const needed = row.bottom - box.bottom;
+    if (needed <= 0 || row.top <= box.top) return;
+    // Leave whole answer rows above the note when there is space.
+    const starts = Array.from(note.previousElementSibling.children,
+      item => item.getBoundingClientRect().top - box.top);
+    const offset = starts.find(top => top >= needed) ?? row.top - box.top;
+    frame.scrollTop += Math.floor(offset);
+  }
+  function lesson(message) {
+    const note = group(statCaption("explainP"), el("p", { text: statNote(message) }));
+    note.classList.add("stat-lesson");
+    let before, after;
+    note.addEventListener("toggle", () => {
+      const frame = note.closest(".lcd-content");
+      if (!frame?.clientHeight) return;
+      if (note.open) {
+        before = frame.scrollTop;
+        revealNote(note);
+        after = frame.scrollTop;
+      } else if (after === frame.scrollTop) {
+        frame.scrollTop = before;
+      }
+    });
+    return note;
   }
   function listPanel(companion) {
     if (!selection) loadedCell();
@@ -817,8 +915,9 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
           ],
         };
       } else {
-        const inference = await callStats("inference", inferenceRequest());
-        next = { inference, layers: inference.plot ? [{ kind: "tails", ...inference.plot }] : [] };
+        const request = inferenceRequest();
+        const inference = await callStats("inference", request);
+        next = { inference, level: request.level, layers: inference.plot ? [{ kind: "tails", ...inference.plot }] : [] };
       }
       if (task !== generation) return;
       result = next;
@@ -826,19 +925,32 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       traceLayer = 0;
       zoom = 1;
       refresh();
-      lcd?.querySelector(".stat-result")?.scrollIntoView({ block: "nearest" });
+      if (lcd?.querySelector(".stat-result")) lcd.scrollTop = 0;
       if ((next.inference || next.model) && recordStatResult) {
         const outcome = next.inference || next.model;
-        const numbers = Object.entries({estimate:"θ̂", statistic:"T", p:"p", df:"df", df2:"df₂",
+        const kind = tab === "intervals" ? s.interval : s.test;
+        const numbers = Object.entries({estimate:"θ̂", statistic:statSymbol(kind), p:"p", df:"df", df2:"df₂",
           lower:"L", upper:"U", se:"SE", r:"r", rSquared:"R²", mse:"MSE"}).filter(([key])=>outcome[key] != null)
-          .map(([k,label])=>label+" = "+outcome[k]);
+          .map(([k,label])=>label+" = "+formatLocaleScalarInput(outcome[k]));
         if (next.model?.expression) numbers.unshift("ŷ = " + next.model.expression);
         for (const row of outcome.rows ?? []) {
-          if (row.f != null || row.p != null) numbers.push(String(row.source) + " · F = " + (row.f ?? "—") + " · p = " + (row.p ?? "—"));
+          if (row.f != null || row.p != null)
+            numbers.push(statSource(row.source) + " · F = " + (formatLocaleScalarInput(row.f) || "—")
+              + " · p = " + (formatLocaleScalarInput(row.p) || "—"));
         }
-        const info = scienceDiagnosticRows(outcome).map(([k,v])=>k+" = "+v);
-        const label = next.model ? t("lab.models") + " · " + statModels[s.model] : statTestTitle(tab === "intervals" ? s.interval : s.test);
-        await recordStatResult(label, [...numbers,...info].join(" · "),
+        const title = next.model ? statCaption("models") + " · " + statModels[s.model] : statTestTitle(kind);
+        const label = next.model ? title : statProcedure(outcome, title);
+        const info = [
+          next.model ? statProcedure(outcome, title) : "",
+          next.level == null ? "" : statCaption("level") + " " + statDisplay(100 * next.level) + "%",
+          fitScale(outcome),
+          ...(outcome.warnings ?? []).map(statNote),
+          ...(outcome.limitations ?? []).map(statNote),
+          ...(outcome.assumptions ?? []).map(statNote),
+          ...diagnosticValues(outcome).map(([k, symbol]) => symbol + " = " + formatLocaleScalarInput(outcome[k])),
+          outcome.arithmeticTier,
+        ];
+        await recordStatResult(label, [...numbers, ...info].filter(Boolean).join(" · "),
           {workbench:"stat", statTab:tab, fields:{...s}, numberLocales:savedLocales(), listFile:currentFile()}, outcome);
       }
     } catch (e) {
@@ -850,10 +962,13 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       }
     }
   }
-  function readout(key, label, value) {
+  function readout(key, label, value, symbol = "") {
+    const caption = el("span", { text: label });
+    if (symbol) caption.append(" · ", el("bdi", { text: symbol, attrs: { dir: "ltr" } }));
+    const name = symbol ? label + " · " + symbol : label;
     return el("div", { className: "stat-reading" }, [
-      el("span", { text: label }),
-      el("output", { text: statDisplay(value), dataset: { statResult: key }, attrs: { dir: "ltr" } }),
+      caption,
+      el("output", { text: statDisplay(value), dataset: { statResult: key }, attrs: { dir: "ltr", "aria-label": name } }),
     ]);
   }
   function numericTable(headers, rows, key) {
@@ -873,7 +988,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         el(
           "tr",
           {},
-          row.map((v) => el("td", { text: statDisplay(v) })),
+          row.map((v) => el("td", { text: statDisplay(v), attrs: { dir: typeof v === "number" ? "ltr" : "auto" } })),
         ),
       );
     table.append(body);
@@ -929,6 +1044,25 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       );
     return actions(...buttons);
   }
+  function addNotes(shown, outcome, title) {
+    const body = [];
+    if (statMethods.has(outcome.method))
+      body.push(el("p", { text: statProcedure(outcome, title) }));
+    for (const message of outcome.assumptions ?? []) {
+      if (statMessages.get(message) === "pMeaning") continue;
+      body.push(el("p", { text: statNote(message) }));
+    }
+    for (const message of outcome.limitations ?? []) {
+      const note = el("p", { text: statNote(message) });
+      if (statMessages.get(message) === "scope") body.push(note);
+      else shown.append(note);
+    }
+    for (const [key, symbol] of diagnosticValues(outcome))
+      body.push(readout(key, symbol, outcome[key]));
+    if (outcome.arithmeticTier) body.push(readout("precision", t("sci.tier"), outcome.arithmeticTier));
+    const label = outcome.assumptions?.length ? t("sci.assumptions") : t("sci.method");
+    shown.append(group(label + " · " + t("sci.tier"), ...body));
+  }
   function resultPanel() {
     const { model, inference, layers } = result;
     const shown = el("section", { className: "stat-result", attrs: { "aria-label": t("lcd.result") } });
@@ -936,13 +1070,13 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       shown.append(el("output", {text:result.storedText}));
       return shown;
     }
-    for (const [label,value] of scienceDiagnosticRows(inference || model || {})) {
-      shown.append(el("p",{text:label+" · "+value}));
-    }
+    for (const warning of (inference || model)?.warnings ?? [])
+      shown.append(el("p", { className: "stat-error", text: t("sci.warnings") + " · " + statNote(warning) }));
+    const graph = document.createDocumentFragment();
     if (layers?.length) {
-      shown.append(statPlot(layers, { zoom, cursor, traceLayer, label: t(statTabs[tab]) }));
+      graph.append(statPlot(layers, { zoom, cursor, traceLayer, label: t(statTabs[tab]) }));
       if (tab === "chart" && layers.length > 1)
-        shown.append(
+        graph.append(
           el(
             "div",
             { className: "stat-legend" },
@@ -955,22 +1089,28 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
           ),
         );
       if (tab === "chart" || tab === "models") {
-        if (layers[0].kind !== "pie") shown.append(plotControls(layers));
+        if (layers[0].kind !== "pie") graph.append(plotControls(layers));
         const pt = cursor === null ? null : layers[traceLayer]?.points[cursor];
-        if (pt) shown.append(readout("trace", t("g3.trace"), pt.map(statDisplay).join(", ")));
+        if (pt) graph.append(readout("trace", t("g3.trace"), pt.map(statDisplay).join(getLocaleMeta(getCurrentLocale()).decimal === "," ? " ; " : ", ")));
       }
     }
+    if (!model && !inference) shown.append(graph);
     if (model) {
-      shown.append(
-        el("div", {
-          className: "stat-equation",
-          text: "ŷ = " + (s.model === "medMed" ? "ax + b" : statModels[s.model]),
-          attrs: { dir: "ltr" },
-        }),
+      const equation = "ŷ = " + (s.model === "medMed" ? "ax + b" : statModels[s.model]);
+      const primary = el("div", { className: "stat-primary" }, [
+        el("div", { className: "stat-equation", text: equation, attrs: { dir: "ltr" } }),
         ...model.coefficients.map((v, i) => readout("coefficient" + i, "abcde"[i], v)),
-        ...Object.entries({ r: "r", rSquared: "r²", mse: "MSe", forecast: "ŷ" }).map(([k, l]) =>
-          readout(k, l, model[k]),
-        ),
+      ]);
+      for (const [k, label] of Object.entries({ r: "r", rSquared: "R²", mse: "MSe", forecast: "ŷ" })) {
+        const scale = k === "rSquared" ? fitScale(model) : k === "forecast" ? statCaption("predict") : "";
+        const row = readout(k, scale || label, model[k], scale ? label : "");
+        // A missing forecast is different from a prediction of zero.
+        row.hidden = model[k] == null;
+        primary.append(row);
+      }
+      shown.append(primary, graph);
+      addNotes(shown, model, equation);
+      shown.append(
         input("functionSlot", statCaption("saveFunction"), {
           options: statSeq(6).map((i) => [String(i), "y" + statNo(i)]),
         }),
@@ -1011,47 +1151,41 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     }
     if (inference) {
       const kind = tab === "intervals" ? s.interval : s.test;
-      const statistic = /^(chi)/.test(kind)
-        ? "χ²"
-        : /^(f2|anova)/.test(kind)
-          ? "F"
-          : /^(z|propZ)/.test(kind)
-            ? "z"
-            : "t";
+      const title = statProcedure(inference, statTestTitle(kind));
+      const heading = result.level == null ? title
+        : title + " · " + statCaption("intervals") + " " + statDisplay(100 * result.level) + "%";
+      const primary = el("div", { className: "stat-primary" }, [
+        el("div", { className: "stat-title", text: heading }),
+      ]);
       const labels = {
-        estimate: "θ̂",
-        statistic,
-        p: "p",
-        df: "df",
-        df2: "df₂",
-        se: "SE",
-        critical: "q",
-        lower: "L",
-        upper: "U",
+        lower: [statCaption("lower")], upper: [statCaption("upper")], estimate: [statCaption("estimate"), "θ̂"],
+        statistic: [statCaption("statistic"), statSymbol(kind)], p: [statCaption("pValue")],
       };
-      for (const [k, label] of Object.entries(labels))
-        if (inference[k] != null) shown.append(readout(k, label, inference[k]));
+      for (const [key, [label, symbol]] of Object.entries(labels))
+        if (inference[key] != null) primary.append(readout(key, label, inference[key], symbol));
+      shown.append(primary);
+      const explanation = inference.assumptions?.find(m => statMessages.get(m) === "pMeaning");
+      if (explanation) shown.append(lesson(explanation));
+      shown.append(graph);
+      const extra = {
+        df: [statCaption("degrees"), inference.df2 == null ? "df" : "df₁"],
+        df2: [statCaption("degrees"), "df₂"],
+        se: [statCaption("standardError")],
+        critical: [statCaption("critical")],
+      };
+      for (const [key, [label, symbol]] of Object.entries(extra))
+        if (inference[key] != null) shown.append(readout(key, label, inference[key], symbol));
       for (const [k, label] of Object.entries({ left: "x ≤", right: "x ≥" }))
         if (inference.plot?.[k] != null) shown.append(readout("plot." + k, label, inference.plot[k]));
       if (inference.regression)
         for (const [k, v] of Object.entries(inference.regression))
-          shown.append(readout("regression." + k, k === "r2" ? "r²" : k, v));
+          shown.append(readout("regression." + k, k === "r2" ? "r²" :
+            k === "residual_sd" ? statCaption("residualSd") : k, v));
       if (inference.rows) {
-        const sources = {
-          factorA: "A",
-          factorB: "B",
-          interaction: "A × B",
-          error: statCaption("error"),
-          total: statCaption("total"),
-          between: statCaption("effect"),
-          within: statCaption("error"),
-          a: "A",
-          b: "B",
-        };
         shown.append(
           numericTable(
             [statCaption("effect"), "SS", "df", "MS", "F", "p"],
-            inference.rows.map((r) => [sources[r.source] ?? r.source, r.ss, r.df, r.ms, r.f, r.p]),
+            inference.rows.map((r) => [statSource(r.source), r.ss, r.df, r.ms, r.f, r.p]),
             "anova",
           ),
         );
@@ -1109,6 +1243,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
             ),
           ),
         );
+      addNotes(shown, inference, title);
     }
     if (tab === "chart")
       for (const l of layers) {
@@ -1201,6 +1336,10 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     const previous = host.firstElementChild;
     if (!languageChange || previous?.dataset.statTab !== tab || !relabel(previous, root))
       host.replaceChildren(root);
+    else if (!companion) {
+      const note = previous.querySelector(".stat-lesson[open]");
+      if (note && note.contains(document.activeElement)) revealNote(note);
+    }
     renderCache = null;
   }
   return {

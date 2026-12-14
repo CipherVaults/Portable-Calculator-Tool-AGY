@@ -31,10 +31,25 @@ export async function verifyStatisticsLocales(browser, server) {
       return Number(value.replace(/[٠-٩]/g, x => String(x.charCodeAt(0) - 1632)).replace(/[,٫]/, "."));
     };
     const expectedMean = 2.345;
-    const infer = async sigma => {
+    const infer = async (sigma, locale = lang) => {
       await action("run").click();
       for (const host of [pane, lcd]) {
         assert.equal(await read("estimate", host), expectedMean, lang + " saved decimals");
+        const answer = host.locator(".stat-result");
+        const catalog = I18N_CATALOGS[locale];
+        const expected = formatLocaleScalarInput("2.345", locale);
+        assert.equal(await answer.locator('[data-stat-result="estimate"]').textContent(), expected);
+        assert.equal(await answer.locator(".stat-tools summary").first().textContent(), catalog["lab.explainP"]);
+        const text = await answer.textContent();
+        for (const name of ["estimate", "statistic", "pValue", "pMeaning", "scope", "knownSigma"])
+          assert(text.includes(catalog["lab." + name]), locale + " " + name);
+        assert(!/normal_known_sigma|procedure|Known population SD|undefined/.test(text), locale);
+        assert(await answer.evaluate(root => {
+          const primary = root.querySelector(".stat-primary");
+          const ticks = [...root.querySelectorAll(".stat-ordinate")].map(e => e.textContent);
+          return root.firstElementChild === primary && !!primary?.querySelector('[data-stat-result="p"]') &&
+            ticks.length === 5 && /^[0٠۰]$/.test(ticks[0]) && root.scrollWidth <= root.clientWidth + 1;
+        }), locale + " visible answer and nonnegative density");
         assert(Math.abs(await read("statistic", host) - expectedMean * Math.sqrt(3) / sigma) < 1e-12, lang);
       }
     };
@@ -53,6 +68,24 @@ export async function verifyStatisticsLocales(browser, server) {
       await action("saveCell").click();
       await action("tab-tests").click();
       await infer(1);
+      const lesson = lcd.locator(".stat-result .stat-tools").first();
+      const pageTop = await page.evaluate(() => scrollY);
+      await lesson.locator("summary").click();
+      await page.waitForFunction(() => {
+        const note = document.querySelector(".stat-lcd .stat-lesson[open]");
+        if (!note) return false;
+        const frame = note.closest(".lcd-content").getBoundingClientRect();
+        const row = note.getBoundingClientRect();
+        return row.top <= frame.top + 1 || row.bottom <= frame.bottom + 1;
+      });
+      assert.equal(await page.evaluate(() => scrollY), pageTop);
+      await switchTo(target);
+      assert(await lesson.evaluate(el => el.open));
+      assert.equal(await lesson.locator("p").textContent(), I18N_CATALOGS[target]["lab.pMeaning"]);
+      assert.equal(await lcd.locator('[data-stat-result="estimate"]').textContent(),
+        formatLocaleScalarInput("2.345", target));
+      await switchTo(lang);
+      assert(await lesson.evaluate(el => el.open));
       await action("tab-lists").click();
       const pending = ["9.876", ...observations.slice(1)];
       await field("value").fill(format(pending[0]));
@@ -82,12 +115,12 @@ export async function verifyStatisticsLocales(browser, server) {
         });
         await open("ja");
         assert.equal(await sigma.inputValue(), "1.234");
-        await infer(1.234);
+        await infer(1.234, "ja");
       }
       assert.deepEqual(errors, []);
     } finally {
       await page.close();
     }
   }
-  console.log("Statistics locales OK. Twelve list editors, saved and pending decimals, selection, labels, Z statistics and reload.");
+  console.log("Statistics locales OK. Twelve list editors, saved and pending decimals, selection, Z statistics, localized answers, open explanations, graph baselines and reload.");
 }

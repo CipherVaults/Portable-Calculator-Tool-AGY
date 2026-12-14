@@ -1,5 +1,5 @@
 import { SVG_NS } from "../icons.js";
-import { localizeDigits } from "../i18n.js";
+import { formatLocaleScalarInput as labelNumber } from "../locale-number.js";
 
 function statSvg(tag, attrs, text) {
   const node = document.createElementNS(SVG_NS, tag);
@@ -12,7 +12,6 @@ function statSvg(tag, attrs, text) {
 export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
   const width = 440,
     height = 195,
-    left = 45,
     right = 428,
     top = 10,
     bottom = 165;
@@ -39,7 +38,7 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
               ...attrs,
             });
       mark.append(
-        statSvg("title", {}, localizeDigits(id + " · " + Number((100 * fraction).toPrecision(5)) + "%")),
+        statSvg("title", {}, labelNumber(id) + " · " + labelNumber(Number((100 * fraction).toPrecision(5))) + "%"),
       );
       svg.append(mark);
       if (fraction >= 0.055) {
@@ -48,7 +47,7 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
           statSvg(
             "text",
             { x, y, class: "stat-pie-label", "text-anchor": "middle" },
-            localizeDigits(String(id)),
+            labelNumber(id),
           ),
         );
       }
@@ -94,10 +93,16 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
   const xc = at && zoom > 1 ? at[0] : xMin / 2 + xMax / 2;
   const yc = at && zoom > 1 ? at[1] : yMin / 2 + yMax / 2;
   xMin = xc - spanX / 2;
-  yMin = yc - spanY / 2;
+  // Probability density cannot be negative. Keep the baseline visible
+  // on first display without clipping the density or changing its scale.
+  const density = yMin >= 0 && layers.every(l => l.kind === "density" || l.kind === "tails");
+  yMin = density ? Math.max(0, yc - spanY / 2) : yc - spanY / 2;
+  const number = (n) => labelNumber(Number(n.toPrecision(3)));
+  const ordinates = Array.from({ length: 5 }, (_, i) => number(yMin + (spanY * i) / 4));
+  // Reserve space for thin tails and negative or exponential labels.
+  const left = Math.max(45, 9 + 7 * Math.max(...ordinates.map(text => text.length)));
   const px = (n) => left + ((n - xMin) / spanX) * (right - left);
   const py = (n) => bottom - ((n - yMin) / spanY) * (bottom - top);
-  const number = (n) => localizeDigits(String(Number(n.toPrecision(3))));
   const line = (x1, y1, x2, y2, cls) => statSvg("line", { x1, y1, x2, y2, class: cls });
   const boxesOnly = layers.every((layer) => layer.kind === "box");
   const categories = layers[0]?.categories ?? (layers.length === 1 && layers[0].kind === "bar"
@@ -123,8 +128,8 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
     if (!boxesOnly) svg.append(
       statSvg(
         "text",
-        { x: left - 4, y: y + 4, "text-anchor": "end", class: "stat-tick" },
-        number(yMin + (spanY * i) / 4),
+        { x: left - 4, y: y + 4, "text-anchor": "end", class: "stat-tick stat-ordinate" },
+        ordinates[i],
       ),
     );
   }
@@ -142,7 +147,7 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
             "text-anchor": i === 0 ? "start" : i === categories.length - 1 ? "end" : "middle",
             class: "stat-tick",
           },
-          (layers[0].kind === "interaction" ? "A = " : "") + localizeDigits(String(level)),
+          (layers[0].kind === "interaction" ? "A = " : "") + labelNumber(level),
         ),
       );
     });
@@ -221,7 +226,7 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
             "data-stat-cutoff": side,
           });
           marker.append(
-            statSvg("title", {}, (side === "left" ? "x ≤ " : "x ≥ ") + localizeDigits(String(cut))),
+            statSvg("title", {}, (side === "left" ? "x ≤ " : "x ≥ ") + labelNumber(cut)),
           );
           g.append(marker);
         }

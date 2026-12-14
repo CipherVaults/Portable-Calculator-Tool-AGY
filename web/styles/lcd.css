@@ -963,10 +963,29 @@
 .stat-tools { padding-block: .2em; min-inline-size: 0; }
 .stat-tools summary { cursor: pointer; font-weight: 600; }
 .stat-tools[open] summary { margin-block-end: .35em; }
-.stat-result { display: grid; gap: .34em; min-inline-size: 0; }
+.stat-result { display: grid; grid-template-columns: minmax(0,1fr); gap: .34em; min-inline-size: 0; overflow-wrap: anywhere; }
+.stat-result p { line-height: 1.45; margin-block: .24em; }
+.stat-title, .stat-equation { font-weight: 700; text-align: start; }
+.stat-companion .stat-primary { padding-block-end: .2em; }
+.stat-companion :is(.stat-title, .stat-equation) { margin-block-end: .38em; font-size: 1.08em; }
+.stat-companion .stat-primary .stat-reading { padding-block: .24em; }
+.stat-companion .stat-primary output { font-weight: 600; }
+.stat-companion .stat-primary ~ .stat-plot { max-block-size: clamp(12rem,31vh,21rem); }
+.stat-companion .stat-result .stat-tools > summary { padding-block: .32em; }
+.stat-companion .stat-result :is(p,summary) { max-inline-size: 65ch; }
+.stat-lcd .stat-primary { line-height: 1.25; }
+.stat-lcd .stat-result summary { min-block-size: 26px; line-height: 1.4; padding-block: .36em; box-sizing: border-box; }
+.stat-lcd .stat-result p { font-size: max(1em,12px); }
+.stat-lcd .stat-result summary:focus-visible { outline-offset: -2px; }
+@media (pointer: coarse) {
+  .stat-lcd .stat-result summary { min-block-size: 32px; padding-block: .56em; }
+}
+.stat-lcd .stat-reading { border-color: var(--graph-paper-border); }
+.stat-result .stat-reading[hidden] { display: none; }
 .stat-result .stat-field { max-inline-size: 26em; }
 .stat-result > button { justify-self: start; }
-.stat-reading { display:flex; justify-content:space-between; gap:1em; border-block-end:1px solid var(--border-subtle); }
+.stat-reading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:0 .65em; border-block-end:1px solid var(--border-subtle); }
+.stat-reading > span { margin-inline-end: auto; }
 .stat-reading output, .stat-equation, .stat-stored-expression { font-family: var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stat-error { font-weight: 700; }
 .stat-plot {
@@ -1003,6 +1022,7 @@
   border: 1px solid currentColor; padding: .1em .35em;
 }
 .stat-lcd .stat-plot { max-block-size: 8em; }
+.stat-lcd .stat-primary ~ .stat-plot { max-block-size: 12em; }
 .stat-lcd :is(.stat-data,.stat-numeric) { font-size:.92em; }
 .stat-lcd .stat-data :is(td,th), .stat-lcd .stat-numeric :is(td,th) { border-color:var(--graph-paper-border); }
 .stat-lcd .stat-field :is(input,textarea,select) { color:var(--hw-lcd-fg); background:var(--hw-lcd-bg); }

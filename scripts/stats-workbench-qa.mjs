@@ -422,7 +422,8 @@ async function verifyStatsLocales(ui) {
     await ui.observe(
       "stats-locale-" + lang,
       lang + " Statistics navigation and inference in " + (mini ? "Mini" : "desktop"),
-      [cat["lab.file"], cat["lab.tests"], "0.5", theme, lang === "ar" ? "rtl" : "ltr", true],
+      [cat["lab.file"], cat["lab.tests"], ["de","es","fr","it","pt-BR","ru","tr"].includes(lang) ? "0,5" : "0.5",
+        theme, lang === "ar" ? "rtl" : "ltr", true],
       async () => {
         const page = await browser.newPage({
           viewport: mini ? { width: 380, height: 820 } : { width: 1280, height: 800 },
