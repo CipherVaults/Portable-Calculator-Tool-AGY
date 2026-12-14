@@ -2,7 +2,7 @@ import { applyLauncherPreference } from "./launcher-icon.js";
 /* Portable Calculator Tool — Customizable Focus Profiles & Hardware Preferences
  * Allows Casual users, Students, Engineers, and All-in-One users to hide unneeded
  * workspaces without losing safe defaults, and governs Scientific Pro hardware finish
- * in Retro, Right History Dock mode, and Tactile 3D Keys.
+ * in all themes, Right History Dock mode, and Tactile 3D Keys.
  */
 
 export const ALL_WORKSPACE_TOOLS = Object.freeze([
@@ -63,46 +63,28 @@ export function normalizeFocusProfile(raw) {
   return Object.prototype.hasOwnProperty.call(FOCUS_PRESETS, low) ? low : "all";
 }
 
-// Older documents and pre-paint mirrors have an Obsidian or Daylight
-// preference that only affected Retro. Keep that behaviour until a choice
-// is made here. New choices are explicit across every workspace theme.
+// The calculator has its own finish. An explicit selection always wins.
+// The retired automatic setting opens in Obsidian. Documents from before
+// that setting keep their original Daylight or Obsidian preference.
 const SCI_FINISHES = ["obsidian", "daylight", "retro"];
 
-function finishPreference(settings) {
+export function sciFinishChoice(settings) {
   const choice = settings?.cardLayouts?.scientific?.finish;
-  if (choice === "auto") return "auto";
-  if (SCI_FINISHES.includes(choice)) return "pin-" + choice;
-  const legacy = settings?.sciFinish;
-  return legacy === "daylight" || legacy === "obsidian" ? legacy : "auto";
-}
-
-function finishForTheme(theme, pref) {
-  if (pref === "pin-obsidian") return "obsidian";
-  if (pref === "pin-daylight") return "daylight";
-  if (pref === "pin-retro") return "retro";
-  return theme === "retro" && (pref === "obsidian" || pref === "daylight") ? pref : "auto";
-}
-
-export function sciFinishChoice(settings, theme) {
-  return finishForTheme(theme, finishPreference(settings));
+  if (SCI_FINISHES.includes(choice)) return choice;
+  if (choice == null && settings?.sciFinish === "daylight") return "daylight";
+  return "obsidian";
 }
 
 export function sciFinishEdits(raw) {
-  const finish = SCI_FINISHES.includes(raw) ? raw : "auto";
+  const finish = SCI_FINISHES.includes(raw) ? raw : "obsidian";
   return {
     // The old portable field accepts only the two original finishes.
-    ...(finish === "obsidian" || finish === "daylight" ? { sciFinish: finish } : {}),
+    ...(finish !== "retro" ? { sciFinish: finish } : {}),
     cardLayouts: (layouts) => ({
       ...layouts,
       scientific: { ...layouts?.scientific, finish },
     }),
   };
-}
-
-export function resolvedSciFinish(theme, pref) {
-  const choice = finishForTheme(theme, pref);
-  if (choice !== "auto") return choice;
-  return theme === "daylight" || theme === "retro" ? theme : "obsidian";
 }
 
 export function normalizeHistoryDockMode(raw) {
@@ -134,7 +116,8 @@ export function detectMatchingProfile(tools) {
 
 export function applyWorkspacePrefsToDom(settings, { persistLocal = true } = {}) {
   const profile = normalizeFocusProfile(settings?.focusProfile);
-  const pref = finishPreference(settings);
+  const sciFinish = sciFinishChoice(settings);
+  const pref = "pin-" + sciFinish;
   const dockMode = normalizeHistoryDockMode(settings?.historyDock);
   const tactile = settings?.tactileKeys !== false;
 
@@ -142,7 +125,7 @@ export function applyWorkspacePrefsToDom(settings, { persistLocal = true } = {})
     const root = document.documentElement;
     root.dataset.focusProfile = profile;
     root.dataset.sciFinishPref = pref;
-    root.dataset.sciFinish = resolvedSciFinish(root.dataset.theme, pref);
+    root.dataset.sciFinish = sciFinish;
     root.dataset.historyDock = dockMode;
     root.dataset.tactileKeys = tactile ? "on" : "off";
     applyLauncherPreference(settings, persistLocal);
@@ -162,7 +145,7 @@ export function applyWorkspacePrefsToDom(settings, { persistLocal = true } = {})
   return {
     focusProfile: profile,
     visibleTools: resolveVisibleTools(settings),
-    sciFinish: sciFinishChoice(settings, typeof document !== "undefined" ? document.documentElement.dataset.theme : settings?.theme),
+    sciFinish,
     historyDock: dockMode,
     tactileKeys: tactile,
   };

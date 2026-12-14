@@ -875,7 +875,7 @@
   "focus.profileCustom": "カスタム",
   "focus.profileCustomDesc": "表示するワークスペースのカスタム構成。",
   "modal.settings.sciFinish": "AGY-100 Pro の外装",
-  "modal.settings.sciFinishAuto": "アプリに合わせる",
+  "modal.settings.launcherAuto": "アプリに合わせる",
   "modal.settings.sciFinishObsidian": "オブシディアンダーク",
   "modal.settings.sciFinishDaylight": "デイライトアイボリー",
   "modal.settings.sciFinishRetro": "レトログレー",

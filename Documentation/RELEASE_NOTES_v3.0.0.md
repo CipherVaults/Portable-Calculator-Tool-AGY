@@ -17,12 +17,12 @@ Scientific now opens at HOME on a fresh start. Choose Calculate to enter a formu
 | Start the next calculation with the last answer | In Settings, choose **Use the answer** under **After a Scientific calculation**. An operator continues the calculation. A new digit starts a fresh one. |
 | Change the formula you just evaluated | Choose **Edit the formula** in the same setting. |
 | Draw without confirming the axes each time | Open Graph & Table, press the instrument’s Settings key and turn off **Check range before drawing**. You can still open **View window** to change the limits. |
-| Keep Retro keys with a dark workspace | Set **AGY-100 Pro finish** to **Retro Grey**. Choose **Follow app theme** to link them again. |
+| Keep Retro keys with a dark workspace | Open **Settings → Scientific → AGY-100 Pro finish** and select **Retro Grey**. Changing the app theme keeps the same calculator in the main window and Mini. |
 | Look up a feature offline | Open **Manual** and search the 18 chapters. Quick start includes a short guide to the changes in all 12 interface languages. |
 
 Obsidian brings back the gold keys and blue details of v2.3. Fine-grained charcoal surrounds the keys. A gold line marks your place in the manual, with warm 18 px text on smooth pages at default scale. The reading area stays clear of texture, including in the standalone manual.
 
-The P on the title bar, in Mini and in About follows your app theme. Obsidian uses a gold P, Daylight uses a deep blue P on ivory and Retro has a stepped navy P. The Windows executable uses gold. You can still choose a separate finish for the AGY-100 Pro.
+The P on the title bar, in Mini and in About follows your app theme. Obsidian uses a gold P, Daylight uses a deep blue P on ivory and Retro has a stepped navy P. The Windows executable uses gold. The calculator uses the same three finishes as the 3D material study. The shell, keys and glass use pre-rendered materials. The LCD, lettering and controls stay live. New calculators and those previously set to follow the app start in Obsidian. Existing fixed finishes stay in place.
 
 ## More ways to work
 

@@ -189,6 +189,7 @@ function checkInstrumentContrast(css) {
   const textPairs=[
     ["face-silk","face-base"],["face-teal-ink","face-base"],["face-amber-ink","face-base"],
     ["face-brand","face-glass"],["face-imprint","face-glass"],["face-ink","face-cap"],
+    ["face-light-ink","face-ok"],["face-ink","face-exe"],
     ["face-light-ink","face-graphite"],["face-ink","face-alpha"],["face-ink","face-shift"],["face-ink","face-off"],
     ["face-strip-ink","face-strip"],["face-screen-ink","face-screen"],["lcd-active-ink","lcd-active-bg"],
     ["face-screen-ink","lcd-active-bg"],["lcd-error-ink","face-screen"],["hw-lcd-accent","face-screen"],
@@ -218,10 +219,8 @@ function checkInstrumentContrast(css) {
       const scope=" .sci-hw-scope", finish=':root[data-sci-finish="'+name+'"]';
       // The enclosure is independent of the workspace in all nine pairings.
       const palette=tokens([...base,scope.trim(),
-        ...(name==="daylight"?[finish+scope]:[]),
         ...(high?[":root"+hc+scope]:[]),
-        ...(name!=="daylight"?[finish+scope]:[]),
-        ...(high?[finish+hc+scope]:[])]);
+        finish+scope, ...(high?[finish+hc+scope]:[])]);
       const state=theme+" "+name+" "+mode;
       for(const [fg,back] of textPairs)pair(palette,fg,back,mode,state);
       for(const fg of ["face-silk","face-teal-ink","face-amber-ink"])pair(palette,fg,"face-coat",mode,state);
@@ -564,11 +563,11 @@ for (const file of [...walk(OUT_WEB), OUT_SINGLE]) {
   const choices = ["auto", "obsidian", "daylight", "pin-obsidian", "pin-daylight", "pin-retro"];
   for (const theme of ["terminal", "daylight", "retro"]) {
     for (const saved of [null, ...choices, "constructor", "__proto__", "pin-constructor", "retro"]) {
-      const pref = choices.includes(saved) ? saved : "auto";
+      const pref = saved === "pin-retro" ? "pin-retro" : saved === "pin-daylight" || saved === "daylight" ? "pin-daylight" : "pin-obsidian";
       cases.push(["?theme=" + theme, theme, "en", "100", "more", saved, pref]);
     }
   }
-  for (const [search, theme, lang, scale, contrast, saved = null, pref = "auto"] of cases) {
+  for (const [search, theme, lang, scale, contrast, saved = null, pref = "pin-obsidian"] of cases) {
     const attrs = {};
     const context = vm.createContext({
       URLSearchParams,
@@ -584,8 +583,7 @@ for (const file of [...walk(OUT_WEB), OUT_SINGLE]) {
       },
     });
     vm.runInContext(prepaintSrc, context);
-    const expected = pref.startsWith("pin-") ? pref.slice(4)
-      : theme === "retro" ? (pref === "auto" ? "retro" : pref) : theme === "daylight" ? "daylight" : "obsidian";
+    const expected = pref.slice(4);
     if (attrs["data-sci-finish-pref"] !== pref || attrs["data-sci-finish"] !== expected) {
       errors.push("Wrong pre-paint Scientific finish for " + theme + " with " + saved);
     }

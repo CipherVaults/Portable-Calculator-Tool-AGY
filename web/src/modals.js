@@ -13,7 +13,7 @@ import {
   tp,
 } from "./i18n.js";
 import { mountIcon } from "./icons.js";
-import { getActiveTheme, getThemePreference, onThemeChange } from "./theme.js";
+import { getThemePreference } from "./theme.js";
 import { getA11yPrefs } from "./a11y-prefs.js";
 import { extractCalendarSpec } from "./storage.js";
 import {
@@ -288,14 +288,13 @@ export function initModals({
     host.querySelectorAll("input").forEach(input => { input.checked = !excluded.includes(input.dataset.holiday); });
   }
   function syncFinishField() {
-    const sciFinish = sciFinishChoice(getSettings(), getActiveTheme());
+    const sciFinish = sciFinishChoice(getSettings());
     document.querySelectorAll("#settingsSciFinishToggle [data-sci-finish-choice]").forEach((btn) => {
       const on = btn.dataset.sciFinishChoice === sciFinish;
       btn.classList.toggle("active", on);
       btn.setAttribute("aria-pressed", String(on));
     });
   }
-  onThemeChange(syncFinishField);
 
   async function syncDesktopAppKeyUi() {
     const invoke = window.__TAURI__?.core?.invoke;

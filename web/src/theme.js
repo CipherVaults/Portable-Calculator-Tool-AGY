@@ -4,7 +4,6 @@
  */
 
 import { syncLauncherIcon } from "./launcher-icon.js";
-import { resolvedSciFinish } from "./focus-profiles.js";
 
 export const VALID_THEME_PREFS = Object.freeze(["terminal", "daylight", "retro", "system"]);
 export const VALID_RESOLVED_THEMES = Object.freeze(["terminal", "daylight", "retro"]);
@@ -67,7 +66,6 @@ export function applyTheme(pref, { persistLocal = true } = {}) {
   if (typeof document !== "undefined") {
     const root = document.documentElement;
     root.dataset.theme = resolved;
-    root.dataset.sciFinish = resolvedSciFinish(resolved, root.dataset.sciFinishPref);
     root.dataset.themePref = norm;
     // In-app marks follow the workspace, even with a fixed launcher icon.
     syncLauncherIcon();

@@ -895,7 +895,7 @@
   "focus.profileCustom": "مخصص",
   "focus.profileCustomDesc": "اختيار مخصص لمساحات العمل الظاهرة.",
   "modal.settings.sciFinish": "مظهر هيكل AGY-100 Pro",
-  "modal.settings.sciFinishAuto": "اتّباع مظهر التطبيق",
+  "modal.settings.launcherAuto": "اتّباع مظهر التطبيق",
   "modal.settings.sciFinishObsidian": "أوبسيديان داكن",
   "modal.settings.sciFinishDaylight": "عاجي نهاري",
   "modal.settings.sciFinishRetro": "رمادي كلاسيكي",

@@ -265,9 +265,26 @@ function checkInlineScript(source, name) {
   new Script(source, { filename: name, displayErrors: false });
 }
 
+// Resolve only the fixed, local instrument maps. A portable file must never
+// depend on its original directory or the presence of a network.
+function inlineInstrumentMaps(css) {
+  const used = new Set();
+  const result = css.replace(/url\("\.\.\/materials\/(agy-(?:obsidian|daylight|retro)-(?:shell|caps)\.webp)"\)/g,
+    (_, name) => {
+      const bytes = readFileSync(join(WEB_SRC, "materials", name));
+      if (bytes.toString("ascii", 0, 4) !== "RIFF" || bytes.toString("ascii", 8, 12) !== "WEBP")
+        throw new Error("Invalid instrument map " + name);
+      used.add(name);
+      return 'url("data:image/webp;base64,' + bytes.toString("base64") + '")';
+    });
+  if (used.size !== 6 || result.includes("../materials/")) throw new Error("Incomplete instrument finish");
+  return result;
+}
+
 function prepareSingleFileHtml(manualBody) {
   const rawHtml = readFileSync(join(WEB_SRC, "index.html"), "utf8");
-  const cssCombined = [...CSS_ORDER, "manual/manual.css"].map((rel) => readFileSync(join(WEB_SRC, rel), "utf8")).join("\n");
+  const cssCombined = inlineInstrumentMaps([...CSS_ORDER, "manual/manual.css"]
+    .map((rel) => readFileSync(join(WEB_SRC, rel), "utf8")).join("\n"));
   const prepaintSrc = readFileSync(join(WEB_SRC, "src", "prepaint.js"), "utf8").trim();
   const jsModules = JS_BUNDLE_ORDER.map((rel) => {
     let src = readFileSync(join(WEB_SRC, rel), "utf8");

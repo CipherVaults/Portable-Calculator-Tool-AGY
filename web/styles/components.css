@@ -2798,7 +2798,6 @@ body.is-mini-mode .history-result {
   block-size: var(--finish-size);
   border-radius: 50%;
   border: 1px solid currentColor;
-  background: var(--finish-sample-auto);
 }
 #settingsSciFinishToggle [data-sci-finish-choice="retro"]::before { background: var(--finish-sample-retro); }
 #settingsSciFinishToggle [data-sci-finish-choice="obsidian"]::before { background: var(--finish-sample-obsidian); }

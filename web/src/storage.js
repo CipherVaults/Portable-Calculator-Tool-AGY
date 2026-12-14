@@ -76,11 +76,11 @@ export const DEFAULT_SETTINGS = Object.freeze({
   },
 });
 
-// An existing sciFinish may be a Retro-only preference. Only a new
-// document starts with an explicit "follow the app" setting.
+// Write the new instrument preference only into a fresh settings record.
+// A record from an older installation can still carry the two-color field.
 const FIRST_RUN_SETTINGS = Object.freeze({
   ...DEFAULT_SETTINGS,
-  cardLayouts: { ...DEFAULT_SETTINGS.cardLayouts, scientific: { finish: "auto" } },
+  cardLayouts: { ...DEFAULT_SETTINGS.cardLayouts, scientific: { finish: "obsidian" } },
 });
 
 export const DEFAULT_STATE = Object.freeze({

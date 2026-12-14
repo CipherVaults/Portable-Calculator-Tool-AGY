@@ -879,7 +879,7 @@
   "focus.profileCustom": "Personalizado",
   "focus.profileCustomDesc": "Selección personalizada de espacios de trabajo.",
   "modal.settings.sciFinish": "Acabado del AGY-100 Pro",
-  "modal.settings.sciFinishAuto": "Usar el tema de la aplicación",
+  "modal.settings.launcherAuto": "Usar el tema de la aplicación",
   "modal.settings.sciFinishObsidian": "Obsidiana oscuro",
   "modal.settings.sciFinishDaylight": "Marfil claro",
   "modal.settings.sciFinishRetro": "Gris retro",

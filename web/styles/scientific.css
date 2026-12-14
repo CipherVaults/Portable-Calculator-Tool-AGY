@@ -866,7 +866,8 @@
   --sheen: color-mix(in srgb, var(--face-screen) 9%, transparent);
 }
 .instrument-key:is([data-row="0"], [data-row="1"], [data-row="2"], [data-row="3"]) .instrument-cap svg { inline-size: 59%; block-size: 59%; }
-.instrument-key[data-key-id="ok"] { --diameter: 34; }
+.instrument-key[data-key-id="ok"] { --diameter: 34; --crown: var(--face-ok); }
+.instrument-key[data-key-id="exe"] { --crown: var(--face-exe); }
 .instrument-key[data-key-id="down"] { --cy: 425; --dy: -1; }
 .instrument-key[data-key-id="shift"] { --crown: var(--face-shift); }
 .instrument-key[data-key-id="alpha"] { --crown: var(--face-alpha); }
@@ -1149,9 +1150,74 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
   }
 }
 
-:root[data-sci-finish="obsidian"] .instrument-deck .instrument-key .instrument-cap {
-  --sheen: transparent;
-  --edge-light: color-mix(in srgb, var(--face-silk) 15%, transparent);
+/* Orthographic passes from the AGY assembly. Each finish supplies a
+   fixed shell and a six by nine sheet of unprinted, independently moving
+   keys. The LCD, ink, focus and hit areas stay live at every resolution. */
+:root[data-sci-finish="obsidian"] .sci-hw-scope {
+  --agy-shell: url("../materials/agy-obsidian-shell.webp");
+  --agy-caps: url("../materials/agy-obsidian-caps.webp");
+}
+:root[data-sci-finish="daylight"] .sci-hw-scope {
+  --agy-shell: url("../materials/agy-daylight-shell.webp");
+  --agy-caps: url("../materials/agy-daylight-caps.webp");
+}
+:root[data-sci-finish="retro"] .sci-hw-scope {
+  --agy-shell: url("../materials/agy-retro-shell.webp");
+  --agy-caps: url("../materials/agy-retro-caps.webp");
+}
+
+@media (forced-colors: none) {
+  #tool-scientific:not(.instrument-enlarged) #card-scientific::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--agy-shell) center / 100% 100% no-repeat;
+  }
+  .instrument-glass, .instrument-yoke::before, .instrument-yoke::after { z-index: -2; }
+  /* The molded part includes the four wells. */
+  .instrument-deck .instrument-key::before { display: none; }
+  .instrument-key[data-column="0"] { --map-x: 0%; }
+  .instrument-key[data-column="1"] { --map-x: 20%; }
+  .instrument-key[data-column="2"] { --map-x: 40%; }
+  .instrument-key[data-column="3"] { --map-x: 60%; }
+  .instrument-key[data-column="4"] { --map-x: 80%; }
+  .instrument-key[data-column="5"] { --map-x: 100%; }
+  .instrument-key[data-row="0"] { --map-y: 0%; }
+  .instrument-key[data-row="1"] { --map-y: 12.5%; }
+  .instrument-key[data-row="2"] { --map-y: 25%; }
+  .instrument-key[data-row="3"] { --map-y: 37.5%; }
+  .instrument-key[data-row="4"] { --map-y: 50%; }
+  .instrument-key[data-row="5"] { --map-y: 62.5%; }
+  .instrument-key[data-row="6"] { --map-y: 75%; }
+  .instrument-key[data-row="7"] { --map-y: 87.5%; }
+  .instrument-key[data-row="8"] { --map-y: 100%; }
+  .instrument-enlarged .instrument-key[data-key-id^="page-"] { --map-x: 0%; --map-y: 0%; }
+  .instrument-key:not([data-key-id^="page-"]) .instrument-cap,
+  .instrument-enlarged .instrument-key[data-key-id^="page-"] .instrument-cap {
+    background: var(--agy-caps) var(--map-x) var(--map-y) / 600% 900% no-repeat var(--crown, var(--face-cap));
+  }
+  #tool-scientific:not(.instrument-enlarged) .instrument-key:not([data-key-id^="page-"]) .instrument-cap {
+    box-shadow: 0 var(--depth) calc(.65 * var(--sci-u)) var(--face-contact);
+  }
+  .instrument-key:not([data-key-id^="page-"]):is(.is-pointer-down, .is-key-pressed) .instrument-cap::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 calc(1.5 * var(--sci-u)) calc(1.5 * var(--sci-u)) var(--face-contact);
+  }
+  .instrument-rocker::before {
+    inset: 0;
+    background: var(--agy-caps) 100% 0% / 600% 450% no-repeat var(--face-graphite);
+    box-shadow: none;
+  }
+  .instrument-rocker::after { opacity: 0; }
+  .instrument-rocker:has(+ .instrument-deck [data-key-id^="page-"]:is(.is-pointer-down, .is-key-pressed))::before {
+    background: linear-gradient(var(--page-edge), transparent 39%, var(--face-contact) 125%),
+      var(--agy-caps) 100% 0% / 600% 450% no-repeat var(--face-graphite);
+  }
 }
 
 /* Compact navigation stays in the flow of the page. */

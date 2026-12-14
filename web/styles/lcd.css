@@ -1,3 +1,9 @@
+/* Workspace focus colors and the classic input bevel stop at the LCD. */
+#sciLcd {
+  --focus-ring-color: var(--lcd-active-ink);
+  --inst-input-focus-border: var(--lcd-active-ink);
+}
+
 #sciLcdStatus,
 #sciLcdSoftbar {
   display: flex;
@@ -434,6 +440,7 @@
 }
 #sciLcdViewport input,
 #sciLcdViewport select {
+  box-shadow: none;
   background: var(--face-screen);
   color: var(--face-screen-ink);
   padding: 0.12em 0.3em;

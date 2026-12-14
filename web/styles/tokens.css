@@ -870,8 +870,7 @@
 
 /* ========================================================================= */
 /* SCIENTIFIC PRO (AGY-100 PRO) SCOPED PHYSICAL HARDWARE TOKENS              */
-/* The instrument keeps its round keys in all three themes. Retro can also  */
-/* keep an existing Obsidian or Daylight finish.                            */
+/* The calculator owns its materials. The app owns the surrounding shell.   */
 /* ========================================================================= */
 .sci-hw-scope {
   --bg-page: #0E0F12;
@@ -1019,7 +1018,8 @@
   --hw-exe-shadow: 0 3px 0 #7E4E00, 0 4px 6px rgba(40, 36, 30, 0.28), inset 0 1.5px 0 rgba(255, 242, 188, 0.85);
   --hw-ctrl-shadow: 0 3px 0 #1B1E24, 0 4px 5px rgba(30, 28, 24, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
-/* Instrument molding, bezel, crowns and the two printed legend inks. */
+/* Base controls for an uninitialized instrument. Named finishes are
+   specified below, independently of the workspace and its accent colors. */
 .sci-hw-scope {
   --face-base: #24292c;
   --face-edge: #101316;
@@ -1088,16 +1088,11 @@
   --cap-bevel: #ffffff;
   --cap-contact: #101010;
 }
-:root[data-sci-finish="daylight"][data-contrast="more"] .sci-hw-scope {
-  --face-base: #f5f5ee;
-  --face-teal-ink: #003e34;
-  --face-amber-ink: #572900;
-}
 
-/* Light runs from the upper part of the shell to the hand rest. Check every
-   stop below against all three printed inks, including the darkest edge. */
+/* Light runs across the curved edge. The enlarged layout uses these
+   materials without the fixed holes in the standard instrument. */
 .sci-hw-scope {
-  --face-coat: linear-gradient(153deg, #343a3f, #282e31 42%, #22272a 96%);
+  --face-coat: linear-gradient(153deg, #2c3033, #292e31 42%, #21262a);
   --face-bounce: rgba(255, 255, 255, .075);
   --face-groove: rgba(0, 0, 0, .36);
   --face-glint: rgba(255, 255, 255, .09);
@@ -1105,7 +1100,7 @@
   --face-focus: #7de9ed;
 }
 :root[data-sci-finish="daylight"] .sci-hw-scope {
-  --face-coat: linear-gradient(153deg, #f3f1e9, #ede9de 45%, #e2ddcf);
+  --face-coat: linear-gradient(153deg, #f3f1e9, #ede9de 45%, #e5dfd2);
   --face-edge: #908979;
   --face-rim: #fcfbf4;
   --face-seam: #bdb6a7;
@@ -1116,7 +1111,6 @@
   --face-focus: #003e95;
 }
 :root[data-sci-finish="retro"] .sci-hw-scope {
-  /* Keep the original slate controls when the app is dark. */
   --bg-page: #0B0D11;
   --bg-surface: #151922;
   --bg-surface-hover: #1D2230;
@@ -1133,56 +1127,24 @@
   --text-label: #B4C0D4;
   --text-muted: #8E9BB2;
   --accent-secondary: #B4D0FF;
-  --face-base: #c8cdcf;
-  --face-coat: linear-gradient(153deg, #d8dcde, #c8cdcf 48%, #bec4c7);
+  --face-coat: linear-gradient(153deg, #d8dcde, #c6cdd1 48%, #bec4c7);
   --face-edge: #3b4552;
-  --face-rim: #a5b4c2;
+  --face-rim: #b6bfcb;
   --face-seam: #144892;
   --face-lip: #e4e8e9;
-  --face-well: #6b7682;
   --face-bounce: rgba(255, 255, 255, .41);
   --face-groove: rgba(11, 31, 67, .24);
   --face-contact: rgba(17, 30, 54, .46);
-  --face-silk: #1d2f45;
-  --face-teal-ink: #073979;
-  --face-amber-ink: #662c0a;
   --face-focus: #002263;
-  --face-glass: linear-gradient(147deg, #24374e, #141f2d 44%, #101827);
-  --face-glass-lip: #4d6382;
-  --face-cap: #f1f3f4;
-  --face-graphite: #243e62;
-  --face-ink: #172337;
-  --face-light-ink: #ffffff;
-  --face-shift: #96ccfa;
-  --face-alpha: #f4b576;
-  --face-off: #a9dbfc;
   --face-strip: #122e5a;
   --cap-bevel: #6b7581;
-}
-:root[data-contrast="more"] .sci-hw-scope {
-  --face-coat: linear-gradient(153deg, #22292d, #181d20 52%, #151a1c);
-}
-:root[data-sci-finish="daylight"][data-contrast="more"] .sci-hw-scope {
-  --face-coat: linear-gradient(153deg, #fcfbf4, #f5f2e7 52%, #ede8da);
-}
-:root[data-sci-finish="retro"][data-contrast="more"] .sci-hw-scope {
-  --face-base: #d2d5d7;
-  --face-coat: linear-gradient(153deg, #dfe2e3, #d2d5d7 52%, #c8cdcf);
-  --face-silk: #10233b;
-  --face-teal-ink: #002861;
-  --face-amber-ink: #522300;
-  --face-graphite: #142a4b;
-  --face-shift: #b4e3ff;
-  --face-alpha: #ffd6a2;
-  --face-off: #b4e3ff;
 }
 
 /* Small previews use the same pigment and trim as the full instrument. */
 :root {
-  --finish-sample-auto: linear-gradient(120deg, #282e31 33%, #ede8da 34% 66%, #5680af 67%);
-  --finish-sample-obsidian: linear-gradient(135deg, #454b4d, #181d20 72%);
-  --finish-sample-ivory: linear-gradient(135deg, #fcfbf4, #ede8da 72%);
-  --finish-sample-retro: linear-gradient(135deg, #dfe2e3, #c8cdcf 67%, #144892 68%);
+  --finish-sample-obsidian: linear-gradient(135deg, #292e31 60%, #65d0b4 61% 80%, #f0b271 81%);
+  --finish-sample-ivory: linear-gradient(135deg, #e5dfd2 60%, #363d40 61% 80%, #65d0b4 81%);
+  --finish-sample-retro: linear-gradient(135deg, #c6cdd1 60%, #243e62 61% 80%, #98cbf5 81%);
   --settings-touch: 44px;
   --finish-size: 1.125em;
   --finish-gap: .5em;
@@ -1336,44 +1298,85 @@
 /* The two neutral TextureCraft tiles stay on the shell and key tops.
    The standalone manual and the embedded one use these same surfaces. */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  :root[data-theme="terminal"],
-  :root[data-sci-finish="obsidian"] .sci-hw-scope {
+  :root[data-theme="terminal"] {
     --mold-grain: url("data:image/png;base64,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");
     --cap-grain: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFgAAABYBAMAAACDuy0HAAAAMFBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////8A8XGrAAAAEHRSTlMLCQcGBQQDAgEAAQIDBAUG5o03GgAACehJREFUeNodlkF67EaOhPNaMwdoj3v2fpJ6bRVJbVsiMzXLfswEykuLCYDejcUEwFnOvCrW6wvYp5qv+ggBRPwRoVxypRSZ08xjtdcK7+ToXe1aD40OLGycbItRLMBxqcxItax++/nqS+vY4pENa/XO2Y3iTk7fTLvQIP56uHqCL5RySy7HOHPWh23pqK2mdq1d9nYTGQOVyDo2Mh++TSzwqwkMJclTbXZFexylq3g8jo8wYTB9U5vS/ng0enV08et67uVSsKoNyyzxt+Tbm1WVOfy3m1N24HGy5oqONpjkRZBzVIoKNjH3nxvBNRRGS7ns/g4/rtvwKGZw5ISQ9f1kZszOb/4YAViDDabCCf960PH29foP/RZH7359+tA3GUoDEksr99G4QIhXPHqKhCZt/eefBOMIVWmFuvUVgQ2uRslLD8wBr9RoqrOZzQ61TDfan/x352W3f8dIraI/gJwwMYc44etRqFZGZiBr+l/dENdXvEUWf6Y3jB1yqyxE4aPnIpv8eNNDmQtoosmpnO2Rlm0UIx7sjb9FWUmCQ5V3t8n5je5SQX0xImesB/H3RS4v58/EIxhL+EW3it+xuBlh5azPXWzpf0lkLgjz7ZRGUqu9F14CLgOkr9IVw3Q2xiMNxY4e15SIvdMOIkAemUksWBPeXPKJjvKbPwuxgBzECVSnmO8GII+wXXOdQvxekPL7E00fn7tYm/X5mR20T9efqPgi8AV1IWQHCDJOUuzucP5iPLJ/ttMNql65uQEhC4/+d0LSOAUS3EyMsDNuVaYW87kbXZJClYNnb8hALR6eLIyTObbYSM8X0I2HZFtrOzTjyoVNXqcqnDMSQyCP9SZvhnMvBTYGFyC0kiprS+AtE1W22lptAScr1Iws1uvV8rDQDcs/jCPV6pRaNFJoyffajoAVMuhGk4mQDknFb2W0yEnr1rxnMNJ3Mqhu4ZLLn6dnNmHYYVrW4+DH9kO78OYaZym7KZQe58S3FBiLHrCfwXDnm+lV8I8LW+b5BPjOE1jsCLY/jPsUXKEkHeITL8T1MBWR7Q/GMZaJOTdVwz8iJoDrEGaoiRq3bVoq4wRMnN7ddlviDR1kyjSj2lo95uDAxrB9LWVKERWj/OyCKy+JiblU1YIa2QqdSrAOJBEXi4QgzGu58Fp7O14gxlg6T2+mxXBisuAjtTUWKbG/2YpuFQ98GjyTlIOfMZKCs124gISDf3SG3Fgui/ixP1W7LgSZxOphMx9FpiS3XagtISXFinmpJIXI9VK5a84x/YWMX1iehGuZ9gLNMODFT8hch5ULE1ts3LsKpgmvL3I2XstjKcllNQmL6fFeByo9iA3O7nq4ZG5925i7kodj1TcpWbgL7Fjel+yqjXD+cv7ywUcZWas3GGj1Vxv8kzmll1LDXWzvTv9TiE8E2NpaRk4CT+bJpHx0HYlO1dxKiIcl+typsL3NfbF5UTIHL01LjYDcBDhxnu9gZKNopYx2TJFSdaqT2a0QoLM/ifFe65TbymZbuOna5tQfV+2Np+X7Isu7Tj8lYzdEAbZ5ukMMGC0II4nXyRVELeqoos14taelnOb7o10RfUXDGGJ/Z4g9EEMVjDF12Cu6gIgiX5klw4hez8QcVm/o22M08ua24Ffxv5GrGKwWz0+b6LcpwrZHtCMgAasTT8rixXjHOmmdmTmz6NqsaPZSfWeWwIICF2JzM+9m0HQtR5tF3GUbsrNZdl4m5OEI2vGtoZvProxRFJeWTjnGCI9imdGE78GXhhTmad5AMiXYAYSSURpJZHRDdjRD597AxOPQwvlUiQCZQErUF7F2Hns+/9KfmqatsOkV5cfeR5AxFKcqe7URp/IgJxkTyYyYhT579zEC80M0HhT0W6DyLlYzf3vrvtcVvDgto8PQla9Q8lyqEuicIaFgyGljiEeVn5KeNH7+akn8vUSGm4FHV5nokypG3jBY7oFi3riM5bZZeyHrjMdTuhdS1k8pQhmxXvQhB9nPp6n6M7KoHT6jUaUrel1h+VRYAQS4vvEjFgl4kYHUJJFX2S838wlRJ6Oy6y6Q5LVwqzXLYBa6p3UqKCIF4Lt+LDigsbECMN9nlnCaN6oVvEkYepF2o/EovJLR+3ygbZWLyJVaYRYuSN8Xuk2/zwFwOyeNm5wEKMuVRcgeiu5TBKsgsSTv1/4088QhLkoCkYXOvayPvi1mcZkWeDdLkB4JB8kiUFuTENtbMy1eMEl0cz4PyQjxyaIT1nZfUnxnJ0gOP9/j6665TzjbOmszKujSxYuYJ5jGAjuf7UyXFHpSkks1l4+aqvPZJUr8dUkvvUZQAoeIa3TAIYYjXS2hHXLPq+NCX1gjbvDhsyYmgyhsTUC+phZ0sjnH25kr9Jyl8mJ/Hn/YI/fpwr0QM7rqkpEfYqiYhSudiSma8cHXSH89z0X45TFqcf1h9G9sPL33t4AuL/86vdbhSWqnR/2y0a12dawrvYNP4FSMt/jqIVoysrJqdzwO69nSi8DvzfwM07ncsqZaSmZ/Ol7vRDrGuM2mvXes6YfdBtm//M1uEkcocq8sAa2q8e2NAhAOewYoV8bBDSzaxzI9O3NJl+5be2U+Ji+QjiuF8mm7TyPKcC1cm+y0zE6wH/RvbnfmFYdbj8o+WaC7OmhouWq+NTOT+DfvfrK1rsdWax4dK0ZnG1qgpEADi5VOLp1vw5u14csATPbFIdlXd4F1TfwuNaSV3/yWnp1ApweQxglvR/HjOriPBH2/x8GlpfKbBq6S9rZ2DBY/KLGmWt16slW0U87/B4/E7L0IecD8HY/lOgC2X6KY03Yxs1SklNPfC+dVaWQq9MT5HJC3tqff9Un8g3sbe9yRHmveutaVJ0u2SXw1Hl5iaeETeUrMFZ8Qq/1y9bPXXYTYGeyqvhy9cKwUZ7OwqnpP8bZzuehX4tq8E/7Gz1+bWHIrAzA353QMEF6xRS5ZB0xpwecmeCCjXIZCSfgEyRg4S8aEGOzIDbT5JLAC/5w+iP4i+HBTG+woSYwjw/Uj8cRjoMgZTHgEuklqoO6rPKjPE1bhBvIBPhU7/KdIQX7niSpPDDhwq1SnKK7ME6yRb6SA7MXsyaRdgp2VoCze2kfvgIn72NCc/8MdyvLG52XTLKx68zGUQUDBfK0QBZ/v2f7XdE1RDzEX2Vhwc6EPtMAHXA8XOLzUU2GY/V7PZNN9Pxb2ictUeOHRiYKMVNxV/DCLyJmRxeJj7/2xJX70/6zs9wcBsoYJmefCRHr4MVb54C7WDeuHCd8h5xXf56j3waKBd1bemwBufI5jUgVGdD4bbZOMuxE/iIhJbTWUbEwM64YNKscZeMmEeBWIq0yfbE5QvWlcKQUszPG27+DlkEPmyMwg5vNAS5IpRv5gA8+Vy/L/mC2yaOJaNXoAAAAASUVORK5CYII=");
   }
 }
 
-/* A separate finish choice travels with the instrument across app themes. */
+/* Approved AGY-100 PRO material study. These are the sRGB equivalents
+   of the three physical pigment sets. Preserve all three with their
+   projections. Review any change to this design separately from app themes.
+   Extra contrast strengthens print without dyeing the plastic. */
 :root[data-sci-finish="obsidian"] .sci-hw-scope {
-  --face-base: #252A32;
-  --face-edge: #171922;
-  --face-rim: #383E4D;
-  --face-seam: #181B24;
-  --face-lip: #363C47;
-  --face-well: #14171D;
-  --face-silk: #CACDC7;
-  --face-teal-ink: #A7BBDE;
-  --face-ink: #141D22;
-  --face-light-ink: #DBDED7;
-  --face-brand: #D2D4CE;
-  --face-imprint: #BECAC4;
-  --face-glass: #14181F;
-  --face-glass-lip: #434954;
-  --face-cap: #D4D6CD;
-  --face-graphite: #4D5665;
-  --face-shift: #9EB5DD;
-  --face-coat: var(--mold-grain, none), linear-gradient(#252A32, #252A32);
-  --face-bounce: rgba(218, 229, 222, .045);
-  --face-glint: transparent;
-  --face-contact: rgba(5, 10, 11, .61);
-  --face-off: #A4B9DA;
+  --face-base: #292e31;
+  --face-well: #13181c;
+  --face-silk: #e8ebe4;
+  --face-teal-ink: #6dd1b0;
+  --face-amber-ink: #f5b571;
+  --face-off: #65d0b4;
+  --face-ink: #141d22;
+  --face-light-ink: #e8ebe4;
+  --face-brand: #e8ebe4;
+  --face-imprint: #e8ebe4;
+  --face-glass: #101619;
+  --face-glass-lip: #50585a;
+  --face-cap: #e9e6e0;
+  --face-graphite: #363d40;
+  --face-ok: #363d40;
+  --face-shift: #65d0b4;
+  --face-alpha: #f0b271;
+  --face-exe: #e9e6e0;
 }
 :root[data-sci-finish="obsidian"][data-contrast="more"] .sci-hw-scope {
-  --face-base: #222831;
-  --face-cap: #E8EBE4;
-  --face-graphite: #424B5C;
-  --face-light-ink: #E8EBE4;
-  --face-coat: var(--mold-grain, none), linear-gradient(#222831, #222831);
-  --face-shift: #B7CDF4;
-  --face-teal-ink: #B7CDF4;
+  --face-teal-ink: #90ebce;
+  --face-amber-ink: #ffca83;
+}
+:root[data-sci-finish="daylight"] .sci-hw-scope {
+  --face-base: #e5dfd2;
+  --face-well: #13181c;
+  --face-silk: #141d22;
+  --face-teal-ink: #0a5049;
+  --face-amber-ink: #6d300b;
+  --face-off: #65d0b4;
+  --face-ink: #141d22;
+  --face-light-ink: #e8ebe4;
+  --face-brand: #e8ebe4;
+  --face-imprint: #e8ebe4;
+  --face-glass: #101619;
+  --face-glass-lip: #50585a;
+  --face-cap: #efece3;
+  --face-graphite: #363d40;
+  --face-ok: #363d40;
+  --face-shift: #65d0b4;
+  --face-alpha: #f0b271;
+  --face-exe: #efece3;
+}
+:root[data-sci-finish="daylight"][data-contrast="more"] .sci-hw-scope {
+  --face-teal-ink: #01322c;
+  --face-amber-ink: #401602;
+}
+:root[data-sci-finish="retro"] .sci-hw-scope {
+  --face-base: #c6cdd1;
+  --face-well: #13181c;
+  --face-silk: #141d22;
+  --face-teal-ink: #163970;
+  --face-amber-ink: #642809;
+  --face-off: #65d0b4;
+  --face-ink: #141d22;
+  --face-light-ink: #e8ebe4;
+  --face-brand: #e8ebe4;
+  --face-imprint: #e8ebe4;
+  --face-glass: #101619;
+  --face-glass-lip: #243e62;
+  --face-cap: #e9ebee;
+  --face-graphite: #243e62;
+  --face-ok: #184888;
+  --face-shift: #98cbf5;
+  --face-alpha: #f0b271;
+  --face-exe: #98cbf5;
+}
+:root[data-sci-finish="retro"][data-contrast="more"] .sci-hw-scope {
+  --face-teal-ink: #051d43;
+  --face-amber-ink: #351000;
 }

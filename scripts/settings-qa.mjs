@@ -1,5 +1,6 @@
 // Exercise the built Settings dialog and its durable IndexedDB migration in Chromium.
 import assert from "node:assert/strict";
+import { verifyInstrumentFinish } from "./instrument-finish-qa.mjs";
 import { verifyInstrumentSpeech, verifySleepingKeys } from "./instrument-speech-qa.mjs";
 import { verifyCatalogHistory } from "./catalog-history-qa.mjs";
 import { verifyLauncherIcons } from "./launcher-icons-qa.mjs";
@@ -156,7 +157,7 @@ async function checkScientificFinish() {
   const theme = name => page.locator('[data-theme-choice="' + name + '"]').click();
   await page.locator("[data-settings-target=appearance]").click();
   await theme("retro");
-  await page.locator('html[data-sci-finish=retro]').waitFor();
+  await page.locator('html[data-theme=retro][data-sci-finish=obsidian]').waitFor();
   await page.locator("[data-settings-target=scientific]").click();
   await page.locator("#sciAfterResult").selectOption("edit");
   await page.waitForFunction(() => document.getElementById("sciAfterResult").disabled === false);
@@ -164,17 +165,17 @@ async function checkScientificFinish() {
   peer.on("pageerror", error => failures.push(error.message));
   try {
     await peer.goto(server.url + "/?view=scientific");
-    await peer.locator('html[data-engine-ready="true"][data-sci-finish=retro]').waitFor();
+    await peer.locator('html[data-engine-ready="true"][data-sci-finish=obsidian]').waitFor();
     await peer.locator("#settingsBtn").click();
     const shells = new Map();
-    const choices = ["auto", "daylight", "retro", "obsidian"];
+    const choices = ["daylight", "retro", "obsidian"];
     const select = async choice => {
       await page.locator('[data-sci-finish-choice="' + choice + '"]').press("Space");
-      const mirror = choice === "auto" ? "auto" : "pin-" + choice;
+      const mirror = "pin-" + choice;
       await page.waitForFunction(value => localStorage.getItem("pcalc:v1:sciFinish") === value, mirror);
     };
     const verify = async (name, choice) => {
-      const finish = choice === "auto" ? (name === "terminal" ? "obsidian" : name) : choice;
+      const finish = choice;
       for (const tab of [page, peer]) {
         await tab.locator('html[data-theme="' + name + '"][data-sci-finish="' + finish + '"]').waitFor();
         await tab.locator('[data-sci-finish-choice="' + choice + '"][aria-pressed=true]').waitFor({ state: "attached" });
@@ -214,11 +215,11 @@ async function checkScientificFinish() {
       await theme(name);
       await verify(name, "retro");
     }
-    await select("auto");
     await peer.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
-    for (const name of ["terminal", "daylight", "retro"]) {
+    for (const [name, choice] of [["terminal", "obsidian"], ["daylight", "daylight"], ["retro", "retro"]]) {
       await theme(name);
-      await verify(name, "auto");
+      await select(choice);
+      await verify(name, choice);
       const outlines = await peer.locator('.instrument-key:not([data-key-id^="page-"]) .instrument-cap, .instrument-rocker, .instrument-lcd')
         .evaluateAll(nodes => nodes.filter(n => {
           const style = getComputedStyle(n);
@@ -241,7 +242,17 @@ async function checkScientificFinish() {
     assert.equal(await page.locator("html").getAttribute("data-sci-finish"), sciFinish);
     assert.deepEqual(JSON.parse(await settingsRecord()), { ...saved, schemaVersion: 2, contrast: "high" });
   }
-  console.log("Scientific finishes OK. Nine pairs, three automatic themes, two windows, answer, layout, keyboard, reload and four existing settings records.");
+  // This older "auto" record has a stale two-color field. Its theme and
+  // a temporary launch override must never recolor a fixed instrument.
+  const old = { schemaVersion: 2, theme: "daylight", contrast: "normal", sciFinish: "daylight",
+    cardLayouts: { scientific: { finish: "auto", postResultMode: "edit" } } };
+  await settingsRecord(JSON.stringify(old), "normal");
+  await page.goto(server.url + "/?view=scientific&theme=retro");
+  await ready();
+  assert.equal(await page.locator("html").getAttribute("data-sci-finish"), "obsidian");
+  assert.deepEqual(JSON.parse(await settingsRecord()), old);
+  assert.equal(await page.evaluate(() => localStorage.getItem("pcalc:v1:sciFinish")), "pin-obsidian");
+  console.log("Scientific finishes OK. Nine pairs, two windows, answer, layout, keyboard, reload, forced colors and five existing records.");
 }
 
 // Each of these checks creates its own disposable browser contexts. Bound the
@@ -250,6 +261,7 @@ async function checkScientificFinish() {
 // writes, and all checks on the outer settings page strictly sequential.
 async function checkIsolatedPages() {
   const queue = [
+    () => verifyInstrumentFinish(browser, server),
     () => verifyWorksheetView(browser, server),
     () => verifyGraphWindow(browser, server),
     () => verifyStatisticsLocales(browser, server),
@@ -433,7 +445,7 @@ try {
   await page.locator('[data-settings-target="appearance"]').click();
 
   await page.locator("[data-theme-choice=retro]").click();
-  await page.locator("html[data-sci-finish=retro]").waitFor();
+  await page.locator("html[data-theme=retro][data-sci-finish=obsidian]").waitFor();
   const locales = ["en", "ar", "es", "fr", "de", "pt-BR", "it", "ru", "tr", "zh-Hans", "ja", "ko"];
   for (const lang of locales) {
     await page.locator("#settingsLangSelect").selectOption(lang);
@@ -468,7 +480,7 @@ try {
           return { clipped, overflow: shell.scrollWidth > shell.clientWidth + 1,
             fits: fits.length, obstruction: covered.map(el => el.className) };
         });
-        assert.deepEqual(layout, { clipped: [], overflow: false, fits: 4, obstruction: [] }, [lang, width, scale].join(" / "));
+        assert.deepEqual(layout, { clipped: [], overflow: false, fits: 3, obstruction: [] }, [lang, width, scale].join(" / "));
       }
     }
   }
