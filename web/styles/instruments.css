@@ -1558,6 +1558,7 @@
 }
 
 .prog-single-stage {
+  container: programmer / inline-size;
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
@@ -1620,6 +1621,16 @@
   color: var(--hero-emerald);
 }
 
+/* Prefer a break between digit groups, including 64-bit binary. A single
+   localized unsigned number may still be wider than its entire line. */
+#card-programmer :is(.prog-hero-val, .prog-radix-val, .prog-radix-sub) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
 #card-programmer .prog-radix-rows {
   display: flex;
   flex-direction: column;
@@ -1640,11 +1651,14 @@
   background: var(--accent-gold-tint);
 }
 
+/* Seven logic keys above six shift/rotate keys. Use the full width on both rows. */
 #card-programmer .prog-ops-grid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.32rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .32rem;
 }
+#card-programmer .prog-ops-grid .calc-key { flex: 1 0 calc((100% - 1.92rem) / 7); }
+#card-programmer .prog-ops-grid .calc-key:nth-last-child(-n+6) { flex-basis: calc((100% - 1.6rem) / 6); }
 
 #card-programmer .prog-ops-grid .calc-key {
   min-block-size: 32px;
@@ -1666,6 +1680,50 @@
   font-weight: 700;
 }
 
+/* Keep word sizes paired when the instrument is narrow or text is large. */
+#card-programmer :is(.prog-topbar-right, .prog-pill-group, .prog-shift-group) {
+  max-inline-size: 100%;
+  flex-wrap: wrap;
+}
+#card-programmer .prog-topbar .mode-btn {
+  flex: 1 0 auto;
+  white-space: nowrap;
+  direction: ltr;
+}
+@container programmer (max-width: 23rem) {
+  #card-programmer .prog-radix-row {
+    flex-wrap: wrap;
+    column-gap: .36rem;
+    row-gap: .12rem;
+    min-block-size: 44px;
+    padding-inline: .45rem;
+  }
+  #card-programmer .prog-radix-val-group { gap: .1rem; }
+  #card-programmer .prog-pill-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    inline-size: 100%;
+  }
+  #card-programmer :is(.prog-topbar-right, .prog-shift-group) {
+    flex: 1 1 auto;
+  }
+  #card-programmer :is(.prog-topbar .mode-btn, .prog-carry-btn, .calc-key) {
+    min-block-size: 44px;
+    padding-inline: .15rem;
+  }
+  #card-programmer .prog-ops-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  #card-programmer .prog-ops-grid .calc-key { grid-column: span 3; }
+  #card-programmer .prog-ops-grid .calc-key:nth-child(n+5):nth-child(-n+7) { grid-column: span 4; }
+  #card-programmer .prog-ops-grid .calc-key:nth-last-child(-n+2) { grid-column: span 6; }
+}
+@container programmer (max-width: 14rem) {
+  #card-programmer .prog-keypad .calc-key[data-prog-key="mod"] { font-size: .74rem; }
+  #card-programmer .prog-keypad { gap: .18rem; }
+}
+
 /* Right Dock 16 Sculpted 4-Bit Nibble Pods (ArtCraft 06B) */
 .prog-bit-panel {
   display: flex;
@@ -1679,6 +1737,19 @@
   align-items: center;
   justify-content: flex-end;
 }
+
+.right-dock .prog-bit-summary-badge { overflow-wrap: anywhere; }
+.right-dock .prog-preset-btn {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* A nibble is four adjacent bits. Keep each four-button group intact. */
+.right-dock .prog-bit-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(200px, 9.75rem)), 1fr));
+}
+.right-dock .prog-bit-grid .prog-bit-btn { padding-inline: 0; }
+.right-dock .prog-nibble { min-inline-size: 0; }
 
 .prog-bit-summary-badge {
   font-size: 0.74rem;

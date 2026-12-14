@@ -750,9 +750,31 @@ body.is-tauri-desktop .win-captions {
 .dock-tabs {
   display: inline-flex;
   align-items: center;
-  gap: 1.05rem;
+  flex-wrap: wrap;
+  gap: .15rem .5rem;
   min-inline-size: 0;
 }
+.right-dock.is-drawer #dockWidthCycleBtn { display: none; }
+.right-dock .dock-tab {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-inline-size: 100%;
+}
+.right-dock.is-drawer {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.right-dock.is-drawer :is(.dock-pane, .dock-context-slot, .dock-context-host, .dock-context-list, .history-list, .dock-mem-list) {
+  flex: none;
+  overflow: visible;
+  max-block-size: none;
+}
+.right-dock.is-drawer .right-dock-header {
+  padding-inline: .65rem;
+  gap: .3rem;
+}
+.right-dock.is-drawer .dock-header-controls { align-self: start; }
+.right-dock:not(.is-drawer) .dock-pane { overflow-y: auto; }
 
 .dock-tab {
   position: relative;
@@ -867,6 +889,9 @@ body.is-tauri-desktop .win-captions {
   flex-shrink: 0;
 }
 
+.dock-footer-actions {
+  flex-wrap: wrap;
+}
 .dock-footer-status {
   display: flex;
   flex-direction: column;
@@ -878,9 +903,7 @@ body.is-tauri-desktop .win-captions {
   font-size: 0.68rem;
   font-weight: 500;
   color: var(--hero-emerald);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .dock-mini-link {
@@ -1589,6 +1612,18 @@ body.is-mini-mode .mini-header-actions .mini-tool-btn {
   }
 }
 
+@media (max-width: 760px), (max-height: 500px) {
+  .app-footer { flex-wrap: wrap; }
+  .app-footer-text {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app-footer-links {
+    flex-wrap: wrap;
+    max-inline-size: 100%;
+  }
+}
+
 /* ========================================================================= */
 /* HIGH TEXT-SCALE REFLOW (130% / 150% AAA ACCESSIBILITY — ZERO H-OVERFLOW)  */
 /* ========================================================================= */
@@ -1644,11 +1679,7 @@ body.is-mini-mode .mini-header-actions .mini-tool-btn {
 :root[data-scale="150"] body:not(.is-mini-mode) .workspace-shell[data-dock-open="true"],
 :root[data-scale="150"] body:not(.is-mini-mode) .workspace-shell[data-dock-open="true"][data-dock-size="sm"],
 :root[data-scale="150"] body:not(.is-mini-mode) .workspace-shell[data-dock-open="true"][data-dock-size="lg"],
-:root[data-scale="150"] body:not(.is-mini-mode) .workspace-shell[data-dock-open="true"][data-dock-tool="programmer"],
-:root[data-scale="150"] .workspace-shell[data-dock-open="true"],
-:root[data-scale="150"] .workspace-shell[data-dock-open="true"][data-dock-size="sm"],
-:root[data-scale="150"] .workspace-shell[data-dock-open="true"][data-dock-size="lg"],
-:root[data-scale="150"] .workspace-shell[data-dock-open="true"][data-dock-tool="programmer"] {
+:root[data-scale="150"] body:not(.is-mini-mode) .workspace-shell[data-dock-open="true"][data-dock-tool="programmer"] {
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -1656,7 +1687,9 @@ body.is-mini-mode .mini-header-actions .mini-tool-btn {
   display: none;
 }
 
-:root[data-scale="150"] .right-dock {
+/* A large-text desktop sidebar can flow below the workspace. A drawer
+   still belongs in front of its backdrop, including in a native Mini. */
+:root[data-scale="150"] body:not(.is-mini-mode) .right-dock:not(.is-drawer) {
   position: static;
   block-size: auto;
   max-block-size: none;

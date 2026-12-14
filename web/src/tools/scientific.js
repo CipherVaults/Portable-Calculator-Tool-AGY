@@ -2035,7 +2035,7 @@ export function initScientificTool({
       ev.isComposing ||
       ev.ctrlKey ||
       ev.metaKey ||
-      document.querySelector(".modal-backdrop:not(.hidden)")
+      document.querySelector(".modal-backdrop:not(.hidden), .right-dock.is-drawer")
     )
       return;
     if (ev.altKey) {

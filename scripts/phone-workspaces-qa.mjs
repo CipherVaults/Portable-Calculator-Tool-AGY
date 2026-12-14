@@ -3,6 +3,7 @@ import { startStaticServer } from "./serve-web.mjs";
 
 // Give the profile and language changes their own origin within browser-boot.
 export async function verifyPhoneWorkspaces(browser) {
+  await verifyCalculatorDrawer(browser);
   await verifyUnitPicker(browser);
   const server = await startStaticServer();
   let page;
@@ -220,6 +221,107 @@ async function verifyUnitPicker(browser) {
     console.log("Phone Units OK. Category navigation, first-screen fit, locale formatting, selection and resize focus.");
   } finally {
     await page.close();
+    await server.close();
+  }
+}
+
+// Use actual keydown, character and keyup events. Calling .click() alone
+// misses Enter being intercepted by the calculator behind the drawer.
+async function verifyCalculatorDrawer(browser) {
+  const server = await startStaticServer();
+  let page;
+  try {
+    page = await browser.newPage();
+    const read = expression => page.evaluate(expression);
+    const settle = () => read("document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))))");
+    const key = async (key, windowsVirtualKeyCode, modifiers = 0, code = key) => {
+      for (const type of ["keyDown", "keyUp"]) {
+        await page.send("Input.dispatchKeyEvent", {
+          type, key, code, windowsVirtualKeyCode, modifiers,
+          text: type === "keyDown" && key === "Enter" ? "\r" : "",
+        });
+      }
+      await settle();
+    };
+    const open = async () => {
+      await read("stdMemDrawerBtn.focus()");
+      await key("Enter", 13);
+      await page.waitFor('stdMemDrawerBtn.getAttribute("aria-expanded") === "true"');
+      assert.equal(await read(`(() => {
+        const r = dockCloseBtn.getBoundingClientRect();
+        return document.activeElement === dockTabMemoryBtn &&
+          rightHistoryDock.getAttribute("aria-modal") === "true" &&
+          dockCloseBtn.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      })()`), true, "Open Memory receives focus above its backdrop");
+    };
+    await page.setViewport({ width: 390, height: 844, mobile: true });
+    await page.goto(server.url + "/?view=standard&lang=ar&scale=150");
+    await page.send("Page.bringToFront");
+    await page.waitFor('document.documentElement.dataset.engineReady === "true" && document.hasFocus()');
+    await read(`document.querySelector('[data-std-key="8"]').click(); stdMemMs.focus()`);
+    await page.waitFor('stdDisplay.textContent === "8"');
+    await key("Enter", 13);
+    const value = 'dockMemoryList.querySelector(".mem-slot-val")?.textContent';
+    await page.waitFor(value + ' === "8"');
+    await open();
+    assert.equal(await read(`(() => {
+      const range = document.createRange();
+      const x = (e, i) => {
+        range.setStart(e.firstChild, i);
+        range.setEnd(e.firstChild, i + 1);
+        return range.getBoundingClientRect().x;
+      };
+      const cells = dockMemoryList.querySelectorAll(".mem-slot-btn");
+      return document.documentElement.dir === "rtl" && [stdMemMPlus, stdMemMMinus, cells[1], cells[2]]
+        .every(e => x(e, 1) > x(e, 0) && (e.getAttribute("aria-label") || e.title));
+    })()`), true, "M+ and M− read left to right on an Arabic page");
+    await key("Tab", 9, 8);
+    assert.equal(await read('document.activeElement === dockMemoryList.querySelectorAll(".mem-slot-btn")[3]'), true);
+    await key("Tab", 9);
+    assert.equal(await read("document.activeElement.id"), "dockTabMemoryBtn");
+    await key("7", 55, 0, "Digit7");
+    await key("Escape", 27);
+    assert.deepEqual(await read('[document.activeElement.id, stdMemDrawerBtn.getAttribute("aria-expanded"), stdDisplay.textContent]'),
+      ["stdMemDrawerBtn", "false", "8"], "No keystrokes reach the calculator behind the drawer");
+    await open();
+    const actions = 'dockMemoryList.querySelectorAll(".mem-slot-btn")';
+    await read(actions + "[1].focus()");
+    await key("Enter", 13);
+    await page.waitFor(value + ' === "16"');
+    assert.equal(await read("document.activeElement === " + actions + "[1]"), true, "Same action stays focused");
+    await read(`{ const add = ${actions}[1]; add.click(); add.click(); add.click(); }`);
+    await page.waitFor(value + ' === "40"');
+    await read(actions + "[0].focus()");
+    await key("Enter", 13);
+    await page.waitFor('stdDisplay.textContent === "40"');
+    await read(actions + "[3].focus()");
+    await key("Enter", 13);
+    await page.waitFor("stdMemMr.disabled && stdMemMc.disabled && document.activeElement === dockTabMemoryBtn");
+    await key("Escape", 27);
+    await key("+", 187, 8, "Equal");
+    await key("2", 50, 0, "Digit2");
+    await key("Enter", 13);
+    await page.waitFor('stdDisplay.textContent === "42"');
+    await read('tabProgrammerBtn.click();progRowHex.click()');
+    await page.waitFor(`!document.querySelector('[data-prog-key="f"]').disabled`);
+    await read(`for (let i = 0; i < 16; i++) document.querySelector('[data-prog-key="f"]').click()`);
+    await page.waitFor('progValDec.textContent === "-1"');
+    await settle();
+    assert.equal(await read(`document.documentElement.scrollWidth <= 391 &&
+      [progWidthByte, progValDecUnsigned, progValBin, ...document.querySelectorAll(".prog-ops-grid button")]
+        .every(el => el.clientWidth && el.scrollWidth <= el.clientWidth + 1)`), true, "Full-width QWORD fits large text");
+    assert.equal(await read('progValDecUnsigned.textContent.replace(/[^0-9]/g, "")'), "18446744073709551615");
+    await read("historyDockToggleBtn.focus(); historyDockToggleBtn.click(); dockTabContextBtn.click()");
+    await page.waitFor('rightHistoryDock.classList.contains("is-drawer")');
+    await read("progPresetInvertBtn.focus()");
+    await key("Enter", 13);
+    await page.waitFor('progValDec.textContent === "0"');
+    await key("Escape", 27);
+    assert.equal(await read("document.activeElement.id"), "historyDockToggleBtn");
+    assert.deepEqual(page.getErrors(), []);
+    console.log("Phone Memory and Programmer OK. RTL, keyboard focus, rapid memory actions and 64-bit reflow.");
+  } finally {
+    await page?.close();
     await server.close();
   }
 }

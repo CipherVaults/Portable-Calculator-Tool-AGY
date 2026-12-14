@@ -52,7 +52,8 @@ const FOCUSABLE_SELECTOR =
 export function focusableWithin(container) {
   if (!container) return [];
   return [...container.querySelectorAll(FOCUSABLE_SELECTOR)].filter(
-    (node) => node.getClientRects().length > 0 && !node.closest(".hidden, [inert]")
+    (node) => node.tabIndex >= 0 && !node.matches(":disabled") &&
+      node.getClientRects().length > 0 && !node.closest(".hidden, [inert]")
   );
 }
 

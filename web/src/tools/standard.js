@@ -107,7 +107,8 @@ export function initStandardTool({
     const hasMem = slots.length > 0;
 
     if (memDrawerBtn) {
-      memDrawerBtn.textContent = t("std.memoryDrawer", { count: slots.length });
+      byId("stdMemoryCount").textContent = hasMem ? localizeDigits(String(slots.length)) : "";
+      memDrawerBtn.setAttribute("aria-label", t("std.memoryDrawer", { count: localizeDigits(slots.length) }));
     }
     const mcBtn = byId("stdMemMc");
     const mrBtn = byId("stdMemMr");
@@ -142,7 +143,14 @@ export function initStandardTool({
     renderMemoryPanel();
   }
 
-  async function runMemorySlotAction(action, slotIdx) {
+  function runMemorySlotAction(action, slotIdx) {
+    // A late response from an earlier press must never replace the next sum.
+    // Read the bank only when this turn on the keypad queue begins.
+    busyChain = busyChain.then(() => applyMemorySlotAction(action, slotIdx));
+    return busyChain;
+  }
+
+  async function applyMemorySlotAction(action, slotIdx) {
     syncSharedMemoryIntoState();
     const value = state.error ? "0" : state.display || state.entry || "0";
     const req = {
@@ -157,7 +165,7 @@ export function initStandardTool({
     if (resp.ok !== "true") return;
     const res = resp.result;
     state.memory = res.memory;
-    setMemoryBank(res.memory);
+    if (action !== "mr") setMemoryBank(res.memory);
     if (action === "mr" && typeof res.recalled === "string") {
       state.entry = res.recalled;
       state.display = res.recalled;
@@ -181,7 +189,9 @@ export function initStandardTool({
         return;
       }
       state = resp.result;
-      setMemoryBank(state.memory);
+      // Digits, recall and equals are read-only. Republishing their snapshots
+      // would overwrite a newer memory change from another window.
+      if (["mc", "ms", "m_plus", "m_minus"].includes(key)) setMemoryBank(state.memory);
       render();
 
       if (key === "equals" && !state.error && state.expression) {
@@ -266,8 +276,8 @@ export function initStandardTool({
 
   // Keyboard support when Standard calculator is active and no input/modal is focused
   document.addEventListener("keydown", (ev) => {
-    if (!isToolActive()) return;
-    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (!isToolActive() || ev.defaultPrevented) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return;
     const target = ev.target;
     if (
       target &&
@@ -278,10 +288,16 @@ export function initStandardTool({
     ) {
       return;
     }
-    if (document.querySelector(".modal-backdrop:not(.hidden)")) return;
+    if (document.querySelector(".modal-backdrop:not(.hidden), .right-dock.is-drawer")) return;
+    // Enter activates the focused toolbar or drawer control. On the
+    // calculator keypad it retains the familiar equals shortcut.
+    const control = target?.closest?.("button:not(.calc-key), a, [role=tab]");
+    if (ev.key === "Enter" && control) return;
     const mapped = STD_KEY_MAP.get(ev.key);
     if (!mapped) return;
     ev.preventDefault();
+    // Once typing resumes, the next Enter belongs to the calculation.
+    if (control) displayEl?.focus({ preventScroll: true });
     flashKeycap(mapped);
     pressKey(mapped);
   });

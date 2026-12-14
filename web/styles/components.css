@@ -570,12 +570,20 @@
 
 .history-scope-toggle {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.32rem;
   border: none;
   background: transparent;
 }
 
+.history-scope-toggle .history-scope-btn {
+  flex: 1 1 auto;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-inline: .45rem;
+}
 .history-scope-btn {
   background: var(--dock-card-bg);
   border: 1px solid var(--dock-card-border);
@@ -748,6 +756,7 @@
 
 .history-card-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.4rem;
@@ -762,6 +771,8 @@
 
 .history-row-actions {
   display: flex;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
   gap: 0.22rem;
   align-items: center;
   flex-shrink: 0;
@@ -808,6 +819,11 @@
   color: var(--accent-danger);
 }
 
+.history-row-actions .hcard-replay-btn {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .hcard-replay-btn {
   display: inline-flex;
   align-items: center;
@@ -1763,8 +1779,8 @@ body.is-mini-mode .history-result {
 
 .history-data-actions {
   display: flex;
-  gap: 0.5rem;
-  flex-wrap: nowrap;
+  gap: .16rem .5rem;
+  flex-wrap: wrap;
   align-items: center;
 }
 

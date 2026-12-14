@@ -7,6 +7,18 @@ import { engineCall } from "../engine.js";
 import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList } from "../dom.js";
 import { calcErrorMessage, getCurrentLocale, localizeWordWidth, t } from "../i18n.js";
 
+// Prefer breaks after grouping separators. WBR preserves the exact text
+// for copy, replay and assistive technology, even in an RTL workspace.
+function groupedDecimal(value) {
+  const groups = String(value).split(",");
+  const number = el("bdi", { className: "num-ltr" });
+  groups.forEach((group, index) => {
+    if (index) number.append(",", el("wbr"));
+    number.append(group);
+  });
+  return number;
+}
+
 function programmerStep({ text }) {
   if (getCurrentLocale() === "en") return text;
   if (text === "RSH mode → Arithmetic (sign-extending)") return t("prog.arithShift");
@@ -233,10 +245,12 @@ export function initProgrammerTool({
 
     // Simultaneous HEX / DEC / OCT / BIN readout rows
     if (hexValEl) hexValEl.textContent = r.hex;
-    if (decValEl) decValEl.textContent = r.decSignedGrouped;
+    if (decValEl) decValEl.replaceChildren(groupedDecimal(r.decSignedGrouped));
     if (decUnsignedEl) {
       const showUnsigned = r.decSigned !== r.decUnsigned;
-      decUnsignedEl.textContent = showUnsigned ? t("prog.unsignedPrefix") + " " + r.decUnsignedGrouped : "";
+      if (showUnsigned) {
+        decUnsignedEl.replaceChildren(t("prog.unsignedPrefix") + " ", groupedDecimal(r.decUnsignedGrouped));
+      } else decUnsignedEl.replaceChildren();
       decUnsignedEl.classList.toggle("hidden", !showUnsigned);
     }
     if (octValEl) octValEl.textContent = r.oct;
@@ -437,10 +451,6 @@ export function initProgrammerTool({
   carryBtn?.addEventListener("click", () => pressKey("toggle_carry"));
 
   // Bind keypad & bitwise operator buttons BEFORE promoting bit panel to Right Dock
-  const xorKey = document.querySelector('#tool-programmer [data-prog-key="xor"]');
-  xorKey?.after(el("button", {
-    type: "button", className: xorKey.className, text: "XNOR", dataset: { progKey: "xnor" },
-  }));
   document.querySelectorAll("#tool-programmer [data-prog-key]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const k = btn.dataset.progKey;
@@ -504,8 +514,8 @@ export function initProgrammerTool({
   }
 
   document.addEventListener("keydown", (ev) => {
-    if (!isToolActive()) return;
-    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (!isToolActive() || ev.defaultPrevented) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return;
     const target = ev.target;
     if (
       target &&
@@ -516,7 +526,9 @@ export function initProgrammerTool({
     ) {
       return;
     }
-    if (document.querySelector(".modal-backdrop:not(.hidden)")) return;
+    if (document.querySelector(".modal-backdrop:not(.hidden), .right-dock.is-drawer")) return;
+    const control = target?.closest?.("button:not(.calc-key), a, [role=tab]");
+    if (ev.key === "Enter" && control) return;
     const mapped = PROG_KB_MAP.get(ev.key);
     if (!mapped) return;
     if (DIGIT_VALUE.has(mapped)) {
@@ -524,6 +536,8 @@ export function initProgrammerTool({
       if (DIGIT_VALUE.get(mapped) >= base) return;
     }
     ev.preventDefault();
+    // Once typing resumes, the next Enter belongs to the calculation.
+    if (control) displayEl?.focus({ preventScroll: true });
     flashProgKeycap(mapped);
     pressKey(mapped);
   });

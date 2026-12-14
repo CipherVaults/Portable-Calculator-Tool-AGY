@@ -157,16 +157,16 @@
           <div class="std-instrument-body">
             <div class="calc-screen std-hero-screen">
               <div class="calc-expr-line num-ltr" id="stdExprLine">&nbsp;</div>
-              <div class="calc-display-value num-ltr" id="stdDisplay" role="status" aria-live="polite">0</div>
+              <div class="calc-display-value num-ltr" id="stdDisplay" tabindex="-1" role="status" aria-live="polite">0</div>
               <div class="calc-screen-error hidden" id="stdError" role="alert"></div>
             </div>
             <div class="calc-mem-bar" role="group" aria-label="Standard memory toolbar" data-i18n-aria-label="access.stdMem">
-              <button class="calc-mem-btn" id="stdMemMc" type="button" data-std-key="mc" disabled>MC</button>
-              <button class="calc-mem-btn" id="stdMemMr" type="button" data-std-key="mr" disabled>MR</button>
-              <button class="calc-mem-btn" id="stdMemMPlus" type="button" data-std-key="m_plus">M+</button>
-              <button class="calc-mem-btn" id="stdMemMMinus" type="button" data-std-key="m_minus">M−</button>
-              <button class="calc-mem-btn" id="stdMemMs" type="button" data-std-key="ms">MS</button>
-              <button class="calc-mem-btn" id="stdMemDrawerBtn" type="button" aria-expanded="false">M▾ (0)</button>
+              <button class="calc-mem-btn" id="stdMemMc" type="button" dir="ltr" title="Clear all memory slots" data-i18n-title="std.memoryClear" data-std-key="mc" disabled>MC</button>
+              <button class="calc-mem-btn" id="stdMemMr" type="button" dir="ltr" title="Recall the latest saved value" data-i18n-title="std.memoryRecall" data-std-key="mr" disabled>MR</button>
+              <button class="calc-mem-btn" id="stdMemMPlus" type="button" dir="ltr" title="Add to the latest saved value" data-i18n-title="std.memoryAdd" data-std-key="m_plus">M+</button>
+              <button class="calc-mem-btn" id="stdMemMMinus" type="button" dir="ltr" title="Subtract from the latest saved value" data-i18n-title="std.memorySubtract" data-std-key="m_minus">M−</button>
+              <button class="calc-mem-btn" id="stdMemMs" type="button" dir="ltr" title="Save this value in a new slot" data-i18n-title="std.memoryStore" data-std-key="ms">MS</button>
+              <button class="calc-mem-btn" id="stdMemDrawerBtn" type="button" dir="ltr" aria-controls="dockMemoryPane" aria-expanded="false" data-i18n-title="std.memoryTitle">M<span id="stdMemoryCount">0</span></button>
             </div>
             <div class="std-keypad" role="group" aria-label="Standard calculator keypad" data-i18n-aria-label="access.stdKeys">
               <button class="calc-key calc-key-op" type="button" data-std-key="percent" aria-label="Percent" data-i18n-aria-label="access.percent">%</button>
@@ -288,7 +288,7 @@
 
               <div class="calc-screen prog-hero-screen">
                 <div class="calc-expr-line num-ltr" id="progExprLine">&nbsp;</div>
-                <div class="calc-display-value prog-hero-val num-ltr" id="progDisplay" role="status" aria-live="polite">0</div>
+                <div class="calc-display-value prog-hero-val num-ltr" id="progDisplay" tabindex="-1" role="status" aria-live="polite">0</div>
                 <div class="calc-screen-error hidden" id="progError" role="alert"></div>
               </div>
 
@@ -301,7 +301,7 @@
                   <span class="prog-radix-tag">DEC</span>
                   <span class="prog-radix-val-group">
                     <span class="prog-radix-val num-ltr" id="progValDec">0</span>
-                    <span class="prog-radix-sub num-ltr hidden" id="progValDecUnsigned"></span>
+                    <span class="prog-radix-sub hidden" id="progValDecUnsigned"></span>
                   </span>
                 </button>
                 <button class="prog-radix-row" id="progRowOct" type="button" data-prog-radix="oct" aria-pressed="false">
@@ -318,6 +318,7 @@
                 <button class="calc-key calc-key-fn" type="button" data-prog-key="and">AND</button>
                 <button class="calc-key calc-key-fn" type="button" data-prog-key="or">OR</button>
                 <button class="calc-key calc-key-fn" type="button" data-prog-key="xor">XOR</button>
+                <button class="calc-key calc-key-fn" type="button" data-prog-key="xnor">XNOR</button>
                 <button class="calc-key calc-key-fn" type="button" data-prog-key="not">NOT</button>
                 <button class="calc-key calc-key-fn" type="button" data-prog-key="nand">NAND</button>
                 <button class="calc-key calc-key-fn" type="button" data-prog-key="nor">NOR</button>

@@ -1254,6 +1254,7 @@ input[type="time"]::-webkit-date-and-time-value {
 }
 
 .mem-panel-count {
+  white-space: nowrap;
   font-size: var(--text-xs);
   color: var(--text-muted);
 }
@@ -1274,13 +1275,15 @@ input[type="time"]::-webkit-date-and-time-value {
 
 .mem-slot-row {
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  padding-block: 0.3rem;
-  padding-inline: 0.5rem;
+  background: var(--dock-card-bg);
+  border: 1px solid var(--dock-card-border);
+  border-radius: var(--radius-key);
+  padding: 0.5rem;
 }
 
 .mem-slot-idx {
@@ -1294,23 +1297,68 @@ input[type="time"]::-webkit-date-and-time-value {
   font-size: var(--text-sm);
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
+  /* Keep the number next to its slot. Move the actions down as a group. */
   flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-inline-size: calc(100% - 3.5ch - .5rem);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  user-select: text;
 }
 
 .mem-slot-actions {
   display: flex;
-  gap: 0.24rem;
-  flex-shrink: 0;
+  flex: 1 0 auto;
+  max-inline-size: 100%;
+  flex-wrap: wrap;
+  gap: .24rem;
 }
 
+.dock-mem-list { max-block-size: none; }
+#dockMemoryPane .mem-panel-header { gap: .4rem; flex-wrap: wrap; }
+#stdMemDrawerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .12em;
+}
+#stdMemoryCount {
+  font-size: .76em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+#card-standard .calc-mem-bar .calc-mem-btn {
+  min-inline-size: 0;
+  padding-inline: 1px;
+}
+#card-standard .calc-mem-bar[role="group"] {
+  gap: 2px;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.23fr);
+}
+#stdMemDrawerBtn::after {
+  content: "";
+  inline-size: .34em;
+  block-size: .34em;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: translateY(-.08em) rotate(45deg);
+  margin-inline-start: .12em;
+}
+#stdMemDrawerBtn[aria-expanded="true"]::after { transform: translateY(.08em) rotate(225deg); }
+#stdMemDrawerBtn #stdMemoryCount:empty { display: none; }
+
+
 .mem-slot-btn {
+  direction: ltr;
+  unicode-bidi: isolate;
+  min-inline-size: 32px;
+  flex: 1 0 auto;
+  min-block-size: 32px;
+  white-space: nowrap;
   background: var(--bg-well);
   border: 1px solid var(--border-strong);
   color: var(--text-label);
+  border-radius: var(--radius-key);
   font-size: 0.66rem;
   padding-block: 0.14rem;
   padding-inline: 0.38rem;
