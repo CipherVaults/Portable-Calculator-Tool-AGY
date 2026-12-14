@@ -3630,12 +3630,19 @@ async function boot() {
     if (history.state?.companion) history.back();
   };
   let returningToInstrument = false;
-  function focusInstrument() {
+  function focusInstrument(afterHistory = false) {
     const lcd = byId("sciLcd");
     const input = byId("sciExprInput");
     const target = input?.getClientRects().length && !input.closest("[inert]") ? input : byId("sciHomeBtn");
     target?.focus({ preventScroll: true });
-    lcd.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const reveal = () => {
+      if (activeTool !== "scientific" || layout.dataset.companionSheet === "true" || !lcd.getClientRects().length) return;
+      lcd.scrollIntoView({ block: "nearest", inline: "nearest" });
+    };
+    // Browser scroll restoration finishes after popstate. Reveal the LCD
+    // only for an explicit launch, leaving ordinary Back at its old position.
+    if (afterHistory) requestAnimationFrame(reveal);
+    else reveal();
   }
   function returnToInstrument() {
     if (companionPanel.getAttribute("aria-modal") === "true") {
@@ -3652,7 +3659,7 @@ async function boot() {
   window.addEventListener("popstate", () => {
     const active = activeTool === "scientific";
     showSheet(Boolean(history.state?.companion), active && !returningToInstrument);
-    if (returningToInstrument && active) focusInstrument();
+    if (returningToInstrument && active) focusInstrument(true);
     returningToInstrument = false;
   });
   window.addEventListener("resize", () => {

@@ -14,6 +14,12 @@
   overflow: hidden;
 }
 
+/* Keep the instrument anchored to the space available in the app.
+   In a split view the companion scrolls inside its own grid cell. */
+:root[data-split="available"] body:not(.is-mini-mode) .sci-right-workbench {
+  contain: size;
+}
+
 .sci-wb-topbar {
   display: flex;
   align-items: center;
@@ -55,17 +61,16 @@
 
 /* Calculate stays typeset in the companion, including when the LCD uses
    a different physical finish. Let the toolbar scroll out of the way. */
-#sciRightWorkbench:has(#sciWbSolverPane:not([hidden]) > .sheet-review) {
+#sciRightWorkbench.companion-list {
   overflow: auto;
   scrollbar-width: thin;
   scroll-padding-block: .5rem;
 }
-.sci-wb-stage:has(#sciWbSolverPane:not([hidden]) > .sheet-review),
-#sciRightWorkbench:has(#sciWbSolverPane:not([hidden]) > .sheet-review) .companion-header {
+#sciRightWorkbench.companion-list :is(.sci-wb-stage, .companion-header, #sciWbSolverPane) {
   flex: none;
   overflow: visible;
 }
-#sciRightWorkbench:has(#sciWbSolverPane:not([hidden]) > .sheet-review) #companionDocument {
+#sciRightWorkbench[data-panel="calculate"] #companionDocument {
   border: none;
   padding-inline: .4rem;
   font: 600 .87rem var(--font-mono);
@@ -73,7 +78,7 @@
   direction: ltr;
   unicode-bidi: isolate;
 }
-#sciWbSolverPane:not([hidden]):has(> .sheet-review) {
+#sciRightWorkbench[data-panel="calculate"] #sciWbSolverPane:not([hidden]) {
   display: block;
   container-type: inline-size;
   overflow: visible;
@@ -719,12 +724,24 @@
 .instrument-key:is([data-row="5"], [data-row="6"], [data-row="7"], [data-row="8"])[data-column="2"] { --cx: 183; }
 .instrument-key:is([data-row="5"], [data-row="6"], [data-row="7"], [data-row="8"])[data-column="3"] { --cx: 247; }
 .instrument-key:is([data-row="5"], [data-row="6"], [data-row="7"], [data-row="8"])[data-column="4"] { --cx: 310; }
+/* The close rows are 45 units apart. At phone widths from 352 to
+   360 CSS px borrow up to one unit from the larger gaps per row.
+   Centre the printed cap and legend on the original moulding. */
+:root[data-layout="phone"] #tool-scientific:not(.instrument-enlarged) .instrument-key {
+  --phone-target: clamp(45 * var(--sci-u), 44px, 46 * var(--sci-u));
+}
+.instrument-key[data-row="0"] { --extra-rows: 2; }
+.instrument-key:is([data-row="1"], [data-row="2"]):not([data-key-id="down"]) { --extra-rows: 1; }
+.instrument-key[data-row="4"] { --extra-rows: -1; }
 #card-scientific .instrument-key {
+  --hit-size: var(--phone-target, calc(45 * var(--sci-u)));
+  --row-gap: calc(var(--hit-size) - 45 * var(--sci-u));
+  --cap-offset: calc(var(--dy, 0) * var(--sci-u) + var(--extra-rows, 0) * var(--row-gap));
   position: absolute;
-  inset-inline-start: calc((var(--cx) - 22.5) * var(--sci-u));
-  inset-block-start: calc((var(--cy) - var(--dy, 0) - 22.5) * var(--sci-u));
-  inline-size: calc(45 * var(--sci-u));
-  block-size: calc(45 * var(--sci-u));
+  inset-inline-start: calc(var(--cx) * var(--sci-u) - var(--hit-size) / 2);
+  inset-block-start: calc(var(--cy) * var(--sci-u) - var(--cap-offset) - var(--hit-size) / 2);
+  inline-size: var(--hit-size);
+  block-size: var(--hit-size);
   min-inline-size: 0;
   min-block-size: 0;
   padding: 0;
@@ -741,7 +758,7 @@
 .instrument-cap {
   position: absolute;
   inset-inline-start: 50%;
-  inset-block-start: calc(50% + var(--dy, 0) * var(--sci-u));
+  inset-block-start: calc(50% + var(--cap-offset));
   transform: translate(-50%, -50%);
   inline-size: calc(var(--diameter, 31.5) * var(--sci-u));
   aspect-ratio: 1;
@@ -795,7 +812,7 @@
   content: "";
   position: absolute;
   inset-inline-start: 50%;
-  inset-block-start: calc(50% + var(--dy) * var(--sci-u));
+  inset-block-start: calc(50% + var(--cap-offset));
   transform: translate(-50%, -50%);
   border-radius: 50%;
   inline-size: calc(43.6 * var(--sci-u));
@@ -811,7 +828,7 @@
 .instrument-legend {
   position: absolute;
   inset-inline-start: 50%;
-  inset-block-end: calc(50% + (var(--diameter, 31.5) / 2 - var(--dy, 0) + 1) * var(--sci-u));
+  inset-block-end: calc(50% + (var(--diameter, 31.5) / 2 + 1) * var(--sci-u) - var(--cap-offset));
   transform: translateX(-50%);
   inline-size: calc((var(--diameter, 31.5) + 6) * var(--sci-u));
   display: flex;
@@ -826,7 +843,7 @@
 .instrument-legend svg { inline-size: calc(10 * var(--sci-u)); block-size: calc(10 * var(--sci-u)); display: block; }
 .instrument-key:is([data-row="0"], [data-row="1"], [data-row="2"]) .instrument-legend {
   justify-content: center;
-  inset-block-end: calc(50% + (var(--diameter, 31.5) / 2 - var(--dy, 0) + 5) * var(--sci-u));
+  inset-block-end: calc(50% + (var(--diameter, 31.5) / 2 + 5) * var(--sci-u) - var(--cap-offset));
   color: var(--face-silk);
 }
 .instrument-key[data-key-id="shift"] .instrument-legend { color: var(--face-teal-ink); }
@@ -914,8 +931,10 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
     border: 0;
     box-shadow: none;
   }
-  body:not(.is-mini-mode) .instrument-slot {
-    block-size: max(calc(min(100vw, 360px) * 187.5 / 88), calc(100dvh - 44px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  /* Fill what remains after the actual navigation, safe area and frame.
+     Keep a usable minimum on shorter screens and let the page scroll. */
+  body:not(.is-mini-mode) #tool-scientific:not(.instrument-enlarged) .sci-workbench-layout {
+    min-block-size: calc(min(100vw, 352px) * 187.5 / 88);
   }
 }
 @media (min-width: 961px) {

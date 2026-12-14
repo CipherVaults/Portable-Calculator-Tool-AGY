@@ -2127,6 +2127,7 @@ export function initScientificTool({
     }
     const inField = ev.target.matches?.("input,textarea,select,[contenteditable=true]");
     if (inField && !viewport.contains(ev.target)) return;
+    if (ev.target.closest?.(".sci-wb-tabs")) return;
     if (ev.target.closest?.(".sheet-review") && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
         "PageUp", "PageDown", "Home", "End", "Backspace"].includes(ev.key)) return;
     if (ev.target.closest?.(".sci-right-workbench[aria-modal=true]") ||
@@ -2246,14 +2247,21 @@ export function initScientificTool({
     host.classList.remove("hidden");
     const appTab = byId("sciWorkbenchLayout").querySelector('[data-wb-choice="app"]');
     if (appTab) {
-      appTab.hidden = !directory && !companionApps.has(documentApp);
-      if (!appTab.hidden) appTab.textContent = directory ? t("lcd.apps") : title(documentApp);
+      appTab.textContent = directory || !companionApps.has(documentApp) ? t("lcd.apps") : title(documentApp);
+    }
+    const workbench = byId("sciRightWorkbench");
+    if (workbench.dataset.panel !== companionTab) {
+      workbench.dataset.panel = companionTab;
+      workbench.classList.toggle("companion-list", ["home", "calculate", "history", "variable"].includes(companionTab));
+      workbench.scrollTop = 0;
+      host.scrollTop = 0;
     }
     for (const button of byId("sciWorkbenchLayout").querySelectorAll("[data-wb-choice]")) {
-      button.setAttribute(
-        "aria-selected",
-        String(button.dataset.wbChoice === (directory || companionApps.has(companionTab) ? "app" : companionTab)),
-      );
+      const selected = button.dataset.wbChoice === (directory || companionApps.has(companionTab) ? "app" : companionTab);
+      button.setAttribute("aria-selected", String(selected));
+      const focus = button.parentElement.contains(document.activeElement);
+      button.tabIndex = (focus ? document.activeElement === button : selected) ? 0 : -1;
+      if (selected) (graphPane ? byId("sciWbGraphPane") : host).setAttribute("aria-labelledby", button.id);
     }
     if (directory) return showHomeDirectory(host);
     if (companionTab === "calculate") return worksheetView(host);
@@ -2297,7 +2305,9 @@ export function initScientificTool({
       );
   }
   function companion(next) {
-    const current = lcdScreenStack.at(-1)?.kind === "home" ? "home" : app;
+    // Graph and Table have their own tabs. Keep a route to every
+    // application here, even when the instrument is behind a phone sheet.
+    const current = lcdScreenStack.at(-1)?.kind === "home" || !companionApps.has(app) ? "home" : app;
     companionTab = next === "app" ? current : next;
     byId("sciWbGraphPane").hidden = !["graph", "table"].includes(next);
     const panel = byId("sciWbSolverPane");
@@ -2334,11 +2344,38 @@ export function initScientificTool({
           role: "tab",
           "aria-selected": String(v === "app"),
         });
+        b.id = "sciWbTab-" + v;
         b.dataset.wbChoice = v;
         b.dataset.i18n = k;
+        b.setAttribute("aria-controls", ["graph", "table"].includes(v) ? "sciWbGraphPane" : "sciWbSolverPane");
         return b;
       }),
     );
+    for (const panel of [byId("sciWbGraphPane"), byId("sciWbSolverPane")]) panel.setAttribute("role", "tabpanel");
+    tabs.addEventListener("focusin", ev => {
+      for (const button of tabs.querySelectorAll("[data-wb-choice]")) button.tabIndex = button === ev.target ? 0 : -1;
+    });
+    tabs.addEventListener("focusout", ev => {
+      if (tabs.contains(ev.relatedTarget)) return;
+      for (const button of tabs.querySelectorAll("[data-wb-choice]"))
+        button.tabIndex = button.getAttribute("aria-selected") === "true" ? 0 : -1;
+    });
+    // Manual activation keeps the current calculation while exploring tabs.
+    tabs.addEventListener("keydown", ev => {
+      if (ev.defaultPrevented || ev.isComposing || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+      const items = [...tabs.querySelectorAll("[data-wb-choice]:not([hidden])")];
+      const index = items.indexOf(ev.target);
+      if (index < 0) return;
+      const forward = getComputedStyle(tabs).direction === "rtl" ? -1 : 1;
+      let next;
+      if (ev.key === "Home") next = 0;
+      else if (ev.key === "End") next = items.length - 1;
+      else if (ev.key === "ArrowLeft") next = index - forward;
+      else if (ev.key === "ArrowRight") next = index + forward;
+      else return;
+      ev.preventDefault();
+      items[(next + items.length) % items.length].focus();
+    });
     graph.mountCompanion(byId("sciWbGraphPane"));
   }
   function applySettings(s) {
