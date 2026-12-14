@@ -34,10 +34,13 @@ export function mathDocument(source) {
           args.push(read(0, depth + 1));
         }
         if (parts[index++] !== ")") throw new Error();
+        // The document API accepts alphanumeric function names. Keep the
+        // catalog spelling in the source and send the engine's equivalent alias.
+        const name = /^mod_exp$/i.test(token) ? "modexp" : token;
         node =
           token === "sqrt" && args.length === 1
             ? { kind: "root", radicand: args[0] }
-            : { kind: "call", name: token, args };
+            : { kind: "call", name, args };
       } else node = { kind: "symbol", id: token };
     } else throw new Error();
     while (index < parts.length) {

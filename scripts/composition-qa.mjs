@@ -17,6 +17,9 @@ function checkNumericWidth() {
   }
   for (const [raw, expected] of [
     ["（１２＋９）＊２", "(12+9)*2"], ["log（１０，２）", "log(10,2)"], ["½＋②", "½+②"], ["２＾３／４", "2^3/4"],
+    ["ｓｉｎ（ｘ）", "sin(x)"], ["Ｙ＝２＊（ｘ＋１）", "Y=2*(x+1)"], ["Ａｎｓ＋２！", "Ans+2!"],
+    ["ＭＯＤ＿Ｅｘｐ（２，３，５）", "MOD_Exp(2,3,5)"], ["２π＋３²", "2π+3²"],
+    ["２０％＜＝１", "20%<=1"], ["１２［ｃｍ］→［ｍ］", "12[cm]→[m]"], ["面積。⑩＋③", "面積。⑩+③"],
   ]) {
     const source = normalizeExpressionNumbers(raw);
     assert.equal(source, expected);
@@ -182,9 +185,25 @@ export async function verifyComposition(browser, server) {
       await commit("（１２＋９）＊２");
       await page.press("#sciExprInput", "Enter");
       await page.waitForFunction(() => document.getElementById("sciDisplay").textContent === "42");
+      await page.fill("#sciExprInput", "");
+      await compose("ｓｑｒｔ（９）");
+      await candidateKey(page, "sciExprInput", "Enter");
+      await commit("ｓｑｒｔ（８１）＋３！");
+      assert.equal(await page.inputValue("#sciExprInput"), "ｓｑｒｔ（８１）＋３！");
+      await page.press("#sciExprInput", "Enter");
+      await page.waitForFunction(() => document.getElementById("sciDisplay").textContent === "15");
+      await page.fill("#sciExprInput", "Ａｎｓ＋１");
+      await page.press("#sciExprInput", "Enter");
+      await page.waitForFunction(() => document.getElementById("sciDisplay").textContent === "16");
+      for (const [formula, answer] of [["ＭＯＤ＿Ｅｘｐ（２，３，５）", "3"], ["MOD_Exp(2,100,97)", "16"]]) {
+        await page.fill("#sciExprInput", formula);
+        await page.press("#sciExprInput", "Enter");
+        await page.waitForFunction(value => document.getElementById("sciDisplay").textContent === value, answer);
+        assert.equal(await page.inputValue("#sciExprInput"), formula);
+      }
       assert.deepEqual((await page.evaluate(historyExpressions)).filter(t => t.includes("→")), ["10 → 25"]);
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   }
-  console.log("Composition OK. Japanese, Chinese and Korean candidates, cancel, session, undo/redo, history, command search and full-width numbers.");
+  console.log("Composition OK. Japanese, Chinese and Korean candidates, cancel, session, undo/redo, history, command search and full-width formulas.");
 }

@@ -247,13 +247,14 @@ export function parseLocalizedFiniteNumber(raw, locale = getCurrentLocale()) {
 }
 
 /**
- * Expression-safe numeral normalization for Scientific Calculate / formula inputs.
+ * Fold only the full-width forms of formula characters, one UTF-16 unit at a time.
+ * Keep selection offsets, superscripts, fractions, circled numbers and prose intact.
  * Converts Arabic-Indic & Extended Arabic-Indic digits to ASCII and Arabic decimal U+066B to '.',
  * while preserving commas strictly as function argument separators (e.g. log(10, 2), Seq(k,k,1,5,1)).
  */
 export function normalizeExpressionNumbers(raw) {
   return localeNumNormalizeDigits(raw)
-    .replace(/[（）＊／＾]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/[Ａ-Ｚａ-ｚ＿（）［］＊／＾！％＜＝＞]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
     .replaceAll("\u066B", ".");
 }
 
