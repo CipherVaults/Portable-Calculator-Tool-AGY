@@ -3,7 +3,7 @@ import { launcherChoice, launcherEdits } from "./launcher-icon.js";
 /* Portable Calculator Tool — Settings, About & Keyboard Shortcuts Modals */
 
 import { engineCall, getEngineMeta, getEngineMode } from "./engine.js";
-import { byId, copyToClipboard, el, trapTabKey } from "./dom.js";
+import { byId, copyToClipboard, el, onBackdropDismiss, trapTabKey } from "./dom.js";
 import {
   LOCALE_META,
   formatLocaleNumber,
@@ -873,15 +873,9 @@ export function initModals({
     if (typeof onOpenManual === "function") onOpenManual();
   });
 
-  settingsModal.addEventListener("click", (ev) => {
-    if (ev.target === settingsModal) closeModal(settingsModal);
-  });
-  aboutModal.addEventListener("click", (ev) => {
-    if (ev.target === aboutModal) closeModal(aboutModal);
-  });
-  shortcutsModal?.addEventListener("click", (ev) => {
-    if (ev.target === shortcutsModal) closeModal(shortcutsModal);
-  });
+  onBackdropDismiss(settingsModal, () => closeModal(settingsModal));
+  onBackdropDismiss(aboutModal, () => closeModal(aboutModal));
+  onBackdropDismiss(shortcutsModal, () => closeModal(shortcutsModal));
 
   function closeAnyModal() {
     let closed = false;

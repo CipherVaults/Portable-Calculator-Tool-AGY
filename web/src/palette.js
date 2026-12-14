@@ -5,7 +5,7 @@
  * Zero DOM sinks and zero .style writes: nodes are built with el() / textContent only.
  */
 
-import { byId, el, trapTabKey } from "./dom.js";
+import { byId, el, onBackdropDismiss, trapTabKey } from "./dom.js";
 import { t } from "./i18n.js";
 
 const PALETTE_MAX_RESULTS = 60;
@@ -232,9 +232,7 @@ export function initFindPalette({ getItems, searchHistory }) {
     }
     trapTabKey(card || modal, ev);
   });
-  modal.addEventListener("click", (ev) => {
-    if (ev.target === modal) close();
-  });
+  onBackdropDismiss(modal, close);
   closeBtn?.addEventListener("click", () => close());
 
   return {

@@ -18,6 +18,7 @@ import {
   renderTraceList,
   setFieldError,
   toggleInputSign,
+  onBackdropDismiss,
   trapTabKey,
 } from "../dom.js";
 import { addPresentation, agePresentation, betweenPresentation, businessPresentation, countdownPresentation, holidayLabel, infoPresentation } from "./date-presentation.js";
@@ -350,9 +351,7 @@ export function initDateTool({
   confirmNewBtn?.addEventListener("click", () => closeConfirmModal("new"));
   confirmCancelBtn?.addEventListener("click", () => closeConfirmModal("cancel"));
   confirmCloseXBtn?.addEventListener("click", () => closeConfirmModal("cancel"));
-  confirmModal?.addEventListener("click", (ev) => {
-    if (ev.target === confirmModal) closeConfirmModal("cancel");
-  });
+  onBackdropDismiss(confirmModal, () => closeConfirmModal("cancel"));
   confirmModal?.addEventListener("keydown", (ev) => {
     if (confirmCard) trapTabKey(confirmCard, ev);
   });

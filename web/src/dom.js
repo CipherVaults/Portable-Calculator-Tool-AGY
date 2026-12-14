@@ -391,3 +391,34 @@ export function relabelControls(node, translated) {
     if (!relabelControls(node.childNodes[i], translated.childNodes[i])) return false;
   return true;
 }
+
+// A click may be retargeted to the common ancestor of down and up.
+// Releasing a slider, a scroll or a text selection outside the card can
+// therefore look like a backdrop click. Require a short, deliberate tap.
+export function onBackdropDismiss(backdrop, dismiss) {
+  if (!backdrop) return;
+  let start = null;
+  function reset() { start = null; }
+  backdrop.addEventListener("pointerdown", event => {
+    start = event.target === backdrop && event.isPrimary && event.button === 0
+      ? { id: event.pointerId, x: event.clientX, y: event.clientY, released: false } : null;
+  }, true);
+  function check(event) {
+    if (!start || event.pointerId !== start.id) return;
+    if (event.target !== backdrop || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) {
+      reset();
+    } else if (event.type === "pointerup") {
+      start.released = document.elementFromPoint(event.clientX, event.clientY) === backdrop;
+    }
+  }
+  backdrop.addEventListener("pointermove", check, true);
+  backdrop.addEventListener("pointerup", check, true);
+  backdrop.addEventListener("pointercancel", reset, true);
+  backdrop.addEventListener("dragstart", reset, true);
+  backdrop.addEventListener("click", event => {
+    // Assistive activation may have no pointing device or down/up pair.
+    const deliberate = start?.released || (!event.detail && !event.pointerType);
+    reset();
+    if (event.target === backdrop && deliberate) dismiss();
+  });
+}
