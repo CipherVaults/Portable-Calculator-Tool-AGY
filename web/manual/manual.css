@@ -248,3 +248,32 @@ html:has(.reader-index-dialog[open]), body:has(.reader-index-dialog[open]), .rea
   .pct-reader .reading[data-id] { outline: 2px solid Highlight; outline-offset: -2px; }
   .pct-reader nav a[aria-current] { text-decoration: underline; }
 }
+
+/* A printed instruction label inside a molded surround. Keep the reading
+   area flat, follow text scaling and reserve the slim keyline for the edge. */
+@media screen {
+  :root[data-theme="terminal"] .reader-articles article {
+    font-size: 1.125rem;
+    line-height: 1.55;
+    max-inline-size: 48em;
+    box-shadow: var(--label-edge);
+    border-radius: .56em;
+  }
+  :root[data-theme="terminal"] .reader-articles p {
+    font-size: 1em;
+    line-height: 1.55;
+    max-inline-size: 70ch;
+  }
+  :root[data-theme="terminal"] .reader-articles kbd {
+    background: var(--label-chip);
+    border-color: var(--reader-edge);
+    border-width: 1px;
+    border-radius: .24em;
+  }
+  :root[data-theme="terminal"] .pct-reader nav a.reading small {
+    color: var(--reader-ink);
+  }
+  :root[data-theme="terminal"] :is(.reader-rail, .reader-index-dialog) {
+    background-image: var(--plate-light);
+  }
+}

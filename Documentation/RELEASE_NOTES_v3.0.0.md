@@ -20,7 +20,7 @@ Scientific now opens at HOME on a fresh start. Choose Calculate to enter a formu
 | Keep Retro keys with a dark workspace | Set **AGY-100 Pro finish** to **Retro Grey**. Choose **Follow app theme** to link them again. |
 | Look up a feature offline | Open **Manual** and search the 18 chapters. Quick start includes a short guide to the changes in all 12 interface languages. |
 
-The teal P and gold equals sign now match the launcher across themes. The dark theme pairs matte graphite with muted brass accents in Settings, the manual and the main controls. Daylight keeps its paper tones. Retro keeps its blue title bars and classic gray controls.
+The teal P and gold equals sign now match the launcher across themes. Obsidian pairs a molded graphite finish with muted teal accents in Settings, the manual and the main controls. The manual uses warm ink on a smooth label with an 18 px reading size at default scale. Daylight keeps its paper tones. Retro keeps its blue title bars and classic gray controls.
 
 ## More ways to work
 

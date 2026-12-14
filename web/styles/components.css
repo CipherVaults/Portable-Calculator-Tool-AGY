@@ -2916,3 +2916,14 @@ body.is-mini-mode .history-result {
   #settingsModal .settings-checkbox::after { content: none; }
   #settingsModal :is(.mode-btn.active, .contrast-card:has(:checked)) { outline: 2px solid Highlight; outline-offset: -3px; }
 }
+
+:root[data-theme="terminal"] #settingsModal .settings-checkbox:checked::after {
+  background: var(--settings-on-action);
+}
+:root[data-theme="terminal"] #settingsModal .settings-category .focus-card-btn.active .focus-card-desc,
+:root[data-theme="terminal"] #settingsModal .settings-category .focus-card-btn.active .focus-card-title {
+  color: var(--settings-selection-ink);
+}
+:root[data-theme="terminal"] #settingsModal .mode-toggle .mode-btn.active {
+  background-image: var(--plate-grain), var(--plate-light);
+}
