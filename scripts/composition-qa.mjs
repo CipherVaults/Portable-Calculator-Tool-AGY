@@ -201,6 +201,34 @@ export async function verifyComposition(browser, server) {
         await page.waitForFunction(value => document.getElementById("sciDisplay").textContent === value, answer);
         assert.equal(await page.inputValue("#sciExprInput"), formula);
       }
+      // Same-turn confirmation must reach the calculator before the next
+      // action. Reproduce both physical Enter and an on-screen EXE tap.
+      for (const [action, draft, answer] of [
+        ["keyboard", "ｓｑｒｔ（８１）＋３！", "15"],
+        ["deck", "（３５－７）／４", "7"],
+      ]) {
+        await page.fill("#sciExprInput", "");
+        const order = await page.evaluate(([action, draft]) => {
+          const node = document.getElementById("sciExprInput");
+          const events = [];
+          const input = () => events.push("input");
+          node.addEventListener("input", input);
+          node.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+          node.value = draft;
+          node.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing: true, data: draft }));
+          node.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: draft }));
+          if (action === "keyboard")
+            node.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }));
+          else document.querySelector('[data-key-id="exe"]').click();
+          events.push("action");
+          node.dispatchEvent(new InputEvent("input", { bubbles: true, data: draft, inputType: "insertCompositionText" }));
+          node.removeEventListener("input", input);
+          return events;
+        }, [action, draft]);
+        assert.deepEqual(order, ["input", "action"], lang + " " + action);
+        await page.waitForFunction(value => document.getElementById("sciDisplay").textContent === value, answer);
+        assert.equal(await page.inputValue("#sciExprInput"), draft);
+      }
       assert.deepEqual((await page.evaluate(historyExpressions)).filter(t => t.includes("→")), ["10 → 25"]);
       assert.deepEqual(errors, []);
     } finally { await page.close(); }

@@ -62,15 +62,44 @@ export function focusableWithin(container) {
 // draft input outside the calculator until the native edit is confirmed.
 export function installCompositionHandling(doc = document) {
   const pending = new WeakMap();
+  const waiting = new Set();
+  const recent = new WeakMap();
   const field = target => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+
+  // An accepted composition may still be waiting for a final native input.
+  // Finish that edit before EXE, a shortcut or a tap can observe the value.
+  // A late fallback must never invalidate an answer that is already in flight.
+  function publish(node, edit) {
+    if (pending.get(node) !== edit || edit.active) return;
+    pending.delete(node);
+    waiting.delete(node);
+    if (!node.isConnected || node.value === edit.original) return;
+    const input = new InputEvent("input", {
+      bubbles: true, inputType: "insertFromComposition", data: edit.data,
+    });
+    edit.published = node.value;
+    edit.event = input;
+    recent.set(node, edit);
+    node.dispatchEvent(input);
+  }
+  function finishAccepted() {
+    for (const node of waiting) publish(node, pending.get(node));
+  }
   doc.addEventListener("keydown", event => {
     if (event.isComposing || event.keyCode === 229 || pending.get(event.target)?.active) {
       event.stopImmediatePropagation();
+      return;
     }
+    finishAccepted();
   }, true);
+  for (const type of ["pointerdown", "pointerup", "click", "focusout"])
+    doc.addEventListener(type, finishAccepted, true);
   doc.addEventListener("compositionstart", event => {
     const node = event.target;
-    if (field(node)) pending.set(node, { active: true, original: node.value });
+    if (!field(node)) return;
+    finishAccepted();
+    recent.delete(node);
+    pending.set(node, { active: true, original: node.value });
   }, true);
   doc.addEventListener("beforeinput", event => {
     if (pending.has(event.target)) event.stopImmediatePropagation();
@@ -78,8 +107,19 @@ export function installCompositionHandling(doc = document) {
   doc.addEventListener("input", event => {
     const node = event.target;
     const edit = pending.get(node);
-    if (!edit) return;
-    if (!edit.active) pending.delete(node);
+    if (!edit) {
+      const previous = recent.get(node);
+      if (previous && previous.event !== event) {
+        recent.delete(node);
+        if (node.value === previous.published && /composition/i.test(event.inputType))
+          event.stopImmediatePropagation();
+      }
+      return;
+    }
+    if (!edit.active) {
+      pending.delete(node);
+      waiting.delete(node);
+    }
     if (edit.active || node.value === edit.original) event.stopImmediatePropagation();
   }, true);
   doc.addEventListener("compositionend", event => {
@@ -87,16 +127,13 @@ export function installCompositionHandling(doc = document) {
     const edit = pending.get(node);
     if (!edit) return;
     edit.active = false;
-    // Some browsers deliver a final input after compositionend. A native
-    // commit wins. Otherwise publish the completed edit once, including
-    // when the final native input still carried isComposing.
+    edit.data = event.data;
+    waiting.add(node);
+    // Prefer a native commit when it arrives first. Otherwise publish
+    // exactly once, even if the last native input still had isComposing.
     setTimeout(() => {
-      if (pending.get(node) !== edit) return;
-      pending.delete(node);
-      if (!node.isConnected || node.value === edit.original) return;
-      node.dispatchEvent(new InputEvent("input", {
-        bubbles: true, inputType: "insertFromComposition", data: event.data,
-      }));
+      publish(node, edit);
+      if (recent.get(node) === edit) recent.delete(node);
     }, 0);
   }, true);
 }
