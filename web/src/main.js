@@ -9,7 +9,7 @@
 
 import { engineCall, historySnapshot, getEngineMeta, getEngineMode, initEngine } from "./engine.js";
 import { connectDesktop } from "./desktop-session.js";
-import { byId, copyToClipboard, downloadTextFile, el, percentageText, trapTabKey } from "./dom.js";
+import { byId, copyToClipboard, downloadTextFile, el, installCompositionHandling, percentageText, trapTabKey } from "./dom.js";
 import { platformCapabilities, observePlatform, unsupportedPlatform } from "./platform-capabilities.js";
 import { offerMiniMigration } from "./mini-migration.js";
 import { fitMiniTabs, fitScientificMini, isFittedScientificMini } from "./mini-windows.js";
@@ -470,6 +470,7 @@ function revealNativeWindow() {
 }
 
 async function boot() {
+  installCompositionHandling();
   observePlatform();
   const nativeWindows = platformCapabilities().miniWindows === "available";
   for (const template of document.querySelectorAll("template[data-native-controls]")) {

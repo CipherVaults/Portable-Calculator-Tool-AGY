@@ -14,7 +14,10 @@ const LOCALE_NUM_VALID_GROUP_SPACE_RE = /^[1-9]\d{0,2}(?: \d{3})+$/;
 const LOCALE_NUM_VALID_GROUP_ARABIC_RE = /^[1-9]\d{0,2}(?:\u066C\d{3})+$/;
 
 function localeNumNormalizeDigits(text) {
+  // Fold only full-width numeric characters. Broad compatibility folding
+  // would also turn superscripts and circled numerals into ordinary digits.
   return String(text ?? "")
+    .replace(/[０-９＋－．，Ｅｅ]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
     .replace(/[\u0660-\u0669]/g, (ch) => String(ch.charCodeAt(0) - 0x0660))
     .replace(/[\u06F0-\u06F9]/g, (ch) => String(ch.charCodeAt(0) - 0x06f0));
 }
@@ -249,7 +252,9 @@ export function parseLocalizedFiniteNumber(raw, locale = getCurrentLocale()) {
  * while preserving commas strictly as function argument separators (e.g. log(10, 2), Seq(k,k,1,5,1)).
  */
 export function normalizeExpressionNumbers(raw) {
-  return localeNumNormalizeDigits(raw).replaceAll("\u066B", ".");
+  return localeNumNormalizeDigits(raw)
+    .replace(/[（）＊／＾]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replaceAll("\u066B", ".");
 }
 
 /**

@@ -114,9 +114,8 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
   const snapshot = () => ({
     value: field.value, start: field.selectionStart, end: field.selectionEnd, result: captureResult?.(),
   });
-  function remember() {
-    const state = snapshot(),
-      last = undoStack.at(-1);
+  function remember(state = snapshot()) {
+    const last = undoStack.at(-1);
     if (!last || last.value !== state.value || last.start !== state.start || last.end !== state.end) {
       undoStack.push(state);
       if (undoStack.length > 100) undoStack.shift();
@@ -345,6 +344,15 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
   view.addEventListener("pointerdown", pickLane);
   view.addEventListener("click", pickLane);
   field.addEventListener("select", highlight);
+  // A cancelled candidate must leave both Undo and Redo untouched.
+  // Capture the caret before pre-edit but remember it only on commit.
+  let beforeComposition = null;
+  field.addEventListener("compositionstart", () => {
+    beforeComposition = snapshot();
+  });
+  field.addEventListener("compositionend", () => {
+    if (field.value === beforeComposition?.value) beforeComposition = null;
+  });
   field.addEventListener("beforeinput", (event) => {
     if (event.defaultPrevented) return;
     if (!event.inputType.startsWith("history")) {
@@ -357,7 +365,11 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
   field.addEventListener(
     "input",
     () => {
-      if (expected === null) expected = field.value;
+      if (beforeComposition) {
+        remember(beforeComposition);
+        beforeComposition = null;
+        expected = field.value;
+      } else if (expected === null) expected = field.value;
     },
     { capture: true },
   );

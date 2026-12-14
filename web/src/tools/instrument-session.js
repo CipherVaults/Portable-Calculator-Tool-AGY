@@ -507,7 +507,11 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
         return false;
       }
     },
-    attach(capture, element) {
+    attach(read, element) {
+      // A save can already be queued when composition starts. Freeze the
+      // last accepted state for timers, explicit saves and pagehide alike.
+      let composing = null;
+      const capture = () => composing && element.contains(composing.target) ? composing.snapshot : read();
       attachedCapture = capture;
       if (readOnly) {
         setPersistState(persistState, persistReason);
@@ -527,6 +531,19 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
         setPersistState("unsaved", null);
         timer = setTimeout(() => flush(capture), 180);
       };
+      element.addEventListener("compositionstart", event => {
+        composing = { target: event.target, snapshot: null };
+        try {
+          composing.snapshot = read();
+        } catch {
+          setPersistState("unsaved", "capture_failed");
+        }
+      }, true);
+      element.addEventListener("compositionend", event => {
+        if (event.target !== composing?.target) return;
+        composing = null;
+        schedule();
+      }, true);
       for (const event of ["input", "change", "click", "keyup"]) element.addEventListener(event, schedule);
       window.addEventListener("pagehide", () => flush(capture));
       document.addEventListener("visibilitychange", () => {

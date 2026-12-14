@@ -57,6 +57,50 @@ export function focusableWithin(container) {
   );
 }
 
+// While a native input method owns a candidate, its arrows, Enter and Escape
+// belong to the candidate list. Leave the browser default untouched. Hold
+// draft input outside the calculator until the native edit is confirmed.
+export function installCompositionHandling(doc = document) {
+  const pending = new WeakMap();
+  const field = target => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+  doc.addEventListener("keydown", event => {
+    if (event.isComposing || event.keyCode === 229 || pending.get(event.target)?.active) {
+      event.stopImmediatePropagation();
+    }
+  }, true);
+  doc.addEventListener("compositionstart", event => {
+    const node = event.target;
+    if (field(node)) pending.set(node, { active: true, original: node.value });
+  }, true);
+  doc.addEventListener("beforeinput", event => {
+    if (pending.has(event.target)) event.stopImmediatePropagation();
+  }, true);
+  doc.addEventListener("input", event => {
+    const node = event.target;
+    const edit = pending.get(node);
+    if (!edit) return;
+    if (!edit.active) pending.delete(node);
+    if (edit.active || node.value === edit.original) event.stopImmediatePropagation();
+  }, true);
+  doc.addEventListener("compositionend", event => {
+    const node = event.target;
+    const edit = pending.get(node);
+    if (!edit) return;
+    edit.active = false;
+    // Some browsers deliver a final input after compositionend. A native
+    // commit wins. Otherwise publish the completed edit once, including
+    // when the final native input still carried isComposing.
+    setTimeout(() => {
+      if (pending.get(node) !== edit) return;
+      pending.delete(node);
+      if (!node.isConnected || node.value === edit.original) return;
+      node.dispatchEvent(new InputEvent("input", {
+        bubbles: true, inputType: "insertFromComposition", data: event.data,
+      }));
+    }, 0);
+  }, true);
+}
+
 /** Keydown handler body for a modal: keeps Tab / Shift+Tab inside `container`. */
 export function trapTabKey(container, ev) {
   if (ev.key !== "Tab" || ev.ctrlKey || ev.altKey || ev.metaKey) return false;
