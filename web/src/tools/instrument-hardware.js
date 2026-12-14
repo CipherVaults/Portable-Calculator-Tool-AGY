@@ -327,20 +327,39 @@ export function mountInstrumentHardware(card, onKey) {
   const tool = card.closest(".tool-view");
   const zoom = document.getElementById("sciPhoneZoom");
   const restore = document.getElementById("sciRestoreFace");
+  const slot = card.closest(".instrument-slot");
+  const lcd = card.querySelector("#sciLcd");
+  document.getElementById("sciShowDisplay").addEventListener("click", () => {
+    lcd.focus({ preventScroll: true });
+    // Scroll the instrument first. Only move the page if part of the
+    // display would still be outside the viewport.
+    slot.scrollTop += lcd.getBoundingClientRect().top - slot.getBoundingClientRect().top - 3;
+    const box = lcd.getBoundingClientRect();
+    if (box.top < 0 || box.bottom > window.innerHeight) {
+      lcd.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    }
+  });
   const enlarge = (expanded = true) => {
     tool.classList.toggle("instrument-enlarged", expanded);
     zoom.setAttribute("aria-pressed", String(expanded));
-    if (expanded) restore.focus({preventScroll: true});
-    else keys.get("settings").focus({preventScroll: true});
+    // A short phone may scroll the whole page in standard mode. A large
+    // keypad scrolls inside its own slot. Start each layout at the display.
+    slot.scrollTop = 0;
+    const target = expanded ? restore : keys.get("settings");
+    target.focus({ preventScroll: true });
+    if (slot.getBoundingClientRect().top < 0) {
+      slot.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
+    }
   };
   zoom.addEventListener("click", () => enlarge(!tool.classList.contains("instrument-enlarged")));
   restore.addEventListener("click", () => enlarge(false));
   return {
-    lcd: card.querySelector("#sciLcd"),
+    lcd,
     viewport: card.querySelector("#sciLcdViewport"),
     status: card.querySelector("#sciLcdStatus"),
     softbar: card.querySelector("#sciLcdSoftbar"),
     enlarge,
+    enlarged: () => tool.classList.contains("instrument-enlarged"),
     setModifier,
     announce(text) {
       if (liveRegion) liveRegion.textContent = text || "";

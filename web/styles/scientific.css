@@ -905,43 +905,32 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
   body.is-mini-mode .mini-header-actions { gap: 0; }
   body.is-mini-mode .mini-header-bar { padding-inline: 2px; gap: 0; }
 }
-@media (max-width: 960px) {
-  .sci-workbench-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .sci-workbench-layout > :is(.workbench-splitter, .sci-right-workbench) { display: none; }
-  :root[data-active-tool="scientific"] body:not(.is-mini-mode) {
-    padding: 0;
-  }
-  :root[data-active-tool="scientific"] body:not(.is-mini-mode) #mainWorkspace {
-    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
-    padding-inline: 0;
-  }
-  :root[data-active-tool="scientific"] body:not(.is-mini-mode):not(.instrument-navigation-open) .header,
-  :root[data-active-tool="scientific"] body:not(.is-mini-mode) :is(.app-footer, .quick-nav) { display: none; }
-  body:not(.is-mini-mode) .instrument-phone-nav {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-inline: .65rem;
-    font-size: var(--text-sm);
-    color: var(--text-primary);
-  }
-  .instrument-phone-nav button {
-    background: transparent;
-    color: var(--text-primary);
-    padding-inline: .3rem;
-    min-block-size: 44px;
-    border: 0;
-    box-shadow: none;
-  }
-  /* Fill what remains after the actual navigation, safe area and frame.
-     Keep a usable minimum on shorter screens and let the page scroll. */
-  body:not(.is-mini-mode) #tool-scientific:not(.instrument-enlarged) .sci-workbench-layout {
-    min-block-size: calc(min(100vw, 352px) * 187.5 / 88);
-  }
+/* Use the same split decision as navigation, including phones turned
+   on their side and tablets with enough room for a companion. */
+:root[data-active-tool="scientific"][data-split="unavailable"] body:not(.is-mini-mode) {
+  padding: 0;
+}
+:root[data-active-tool="scientific"][data-split="unavailable"] body:not(.is-mini-mode) #mainWorkspace {
+  padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+:root[data-active-tool="scientific"][data-split="unavailable"] body:not(.is-mini-mode):not(.instrument-navigation-open) .header,
+:root[data-active-tool="scientific"][data-split="unavailable"] body:not(.is-mini-mode) :is(.app-footer, .quick-nav) { display: none; }
+:root[data-active-tool="scientific"][data-split="unavailable"] body:not(.is-mini-mode):not(.instrument-navigation-open) .app {
+  /* Collapse the unused landscape rail when the header is closed. */
+  display: flex;
+}
+/* Fill what remains after the actual navigation, safe area and frame.
+   Keep a usable minimum on shorter screens and let the page scroll. */
+:root[data-split="unavailable"] body:not(.is-mini-mode) #tool-scientific:not(.instrument-enlarged) .sci-workbench-layout {
+  min-block-size: calc(min(100vw, 352px) * 187.5 / 88);
+}
+/* Keep split panels usable beside a large-text dock. Otherwise both
+   follow the actual space left by the translated header and footer. */
+:root[data-split="available"] body:not(.is-mini-mode) .sci-workbench-layout {
+  min-block-size: min(420px, 60dvh);
 }
 @media (min-width: 961px) {
-  body:not(.is-mini-mode) .sci-workbench-layout { min-block-size: min(600px, calc(100dvh - 160px)); }
   :root[data-focus-profile="student"] .sci-workbench-layout { grid-template-columns: minmax(0, 1fr); }
   :root[data-focus-profile="student"] .sci-workbench-layout > :is(.workbench-splitter, .sci-right-workbench) { display: none; }
 }
@@ -971,17 +960,38 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
 .instrument-enlarged .instrument-zoom-bar {
   display: flex;
   justify-content: end;
-  padding-inline: .5rem;
+  padding: .2rem .4rem .4rem;
 }
-.instrument-zoom-bar button { min-block-size: 44px; color: var(--text-primary); background: var(--bg-key); }
+.instrument-zoom-bar button {
+  display: inline-flex;
+  gap: .5em;
+  align-items: center;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  font: 600 var(--text-sm)/1.2 var(--font-ui);
+  padding: .35em .8em;
+  border-radius: var(--radius-chrome);
+  border: 1px solid var(--accent-green-border);
+  background: var(--accent-green-tint-soft);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.instrument-zoom-bar svg {
+  flex: 0 0 auto;
+  inline-size: 1.2em;
+  block-size: 1.2em;
+}
 .instrument-enlarged .instrument-slot {
+  /* Keep both dimensions contained so a tall keypad never stretches
+     the workbench or moves the companion beside it. */
   display: block;
-  container-type: normal;
   overflow: auto;
   overscroll-behavior: contain;
 }
 .instrument-enlarged #card-scientific {
-  --sci-u: 1.2px;
+  /* Follow the space inside the panel. Six key stations share the
+     available width, with room for their legends and travel. */
+  --sci-u: clamp(1px, calc((100cqi - 1.2rem) / 246), 2.2px);
   aspect-ratio: auto;
   display: flex;
   flex-direction: column;
@@ -1008,6 +1018,16 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
   grid-template-rows: 1.6em minmax(0, 1fr) 1.8em;
   font-size: 1rem;
 }
+/* Format and unit must stay intact even on a narrow screen at 150%. */
+.instrument-enlarged :is(#sciLcdStatus, #sciLcdSoftbar) {
+  font-size: clamp(14px, .78em, 18px);
+}
+.instrument-enlarged #sciLcdStatus {
+  white-space: nowrap;
+  gap: .45em;
+}
+.instrument-enlarged #sciLcdStatus b:empty { display: none; }
+.instrument-enlarged #sciLcdStatus strong { min-inline-size: 0; }
 .instrument-enlarged .instrument-deck {
   display: grid;
   grid-template-columns: repeat(30, minmax(0, 1fr));
@@ -1017,23 +1037,34 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
   position: relative;
   inset: auto;
   inline-size: 100%;
-  block-size: max(64px, 4rem);
+  block-size: max(64px, calc(59 * var(--sci-u)));
   grid-column: span 5;
 }
 .instrument-enlarged #card-scientific .instrument-key:is([data-row="5"], [data-row="6"], [data-row="7"], [data-row="8"]) { grid-column: span 6; }
 .instrument-enlarged .instrument-key::before { display: none; }
 .instrument-enlarged .instrument-key:is([data-key-id="page-up"], [data-key-id="page-down"]) .instrument-cap { background: var(--face-graphite); }
-.instrument-enlarged .instrument-key .instrument-cap { inset-block-start: 63%; }
-.instrument-enlarged .instrument-key .instrument-legend { inset-block-start: 0; inset-block-end: auto; }
-@media (max-width: 330px) {
+.instrument-enlarged .instrument-key .instrument-cap { inset-block-start: 60%; }
+.instrument-enlarged .instrument-key .instrument-legend {
+  inline-size: calc(var(--diameter, 31.5) * var(--sci-u));
+  inset-block-end: calc(40% + (var(--diameter, 31.5) / 2 + 4) * var(--sci-u));
+}
+.instrument-enlarged #sciLcd:focus-visible {
+  outline: 2px solid var(--face-focus);
+  outline-offset: 2px;
+}
+.instrument-zoom-bar:last-child {
+  justify-content: center;
+  padding-block: .45rem;
+}
+.instrument-zoom-bar:last-child button { min-inline-size: min(100%, 12rem); justify-content: center; }
+@container instrument (max-width: 287px) {
   .instrument-enlarged .instrument-deck { grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); }
   .instrument-enlarged #card-scientific .instrument-key:nth-child(n) { grid-column: span 1; }
 }
-@media (max-width: 960px) {
-  body:not(.is-mini-mode) .instrument-enlarged .instrument-slot {
-    block-size: calc(100dvh - 90px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  }
+:root[data-split="unavailable"] body:not(.is-mini-mode) #tool-scientific.instrument-enlarged {
+  block-size: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--instrument-frame, 0px));
 }
+:root[data-theme="retro"] #tool-scientific.instrument-enlarged { --instrument-frame: 4px; }
 
 /* System palettes suppress fills and shadows. Keep the same silhouettes and
    make focus, held keys and the joined page rocker visible without colour. */

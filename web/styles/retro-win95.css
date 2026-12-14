@@ -189,15 +189,13 @@
   border-radius: 0;
 }
 
-:root[data-theme="retro"] .right-dock:not(.is-drawer),
-:root[data-theme="retro"] .sci-right-workbench {
+:root[data-theme="retro"] .right-dock:not(.is-drawer) {
   block-size: calc(100dvh - 7.45rem);
   max-block-size: calc(100dvh - 7.45rem);
 }
 
 @media (min-width: 1024px) {
-  :root[data-theme="retro"]:not([data-scale="130"]):not([data-scale="150"]) body:not(.is-mini-mode) .right-dock:not(.is-drawer),
-  :root[data-theme="retro"]:not([data-scale="130"]):not([data-scale="150"]) body:not(.is-mini-mode) .sci-right-workbench {
+  :root[data-theme="retro"]:not([data-scale="130"]):not([data-scale="150"]) body:not(.is-mini-mode) .right-dock:not(.is-drawer) {
     position: static;
     block-size: 100%;
     max-block-size: 100%;

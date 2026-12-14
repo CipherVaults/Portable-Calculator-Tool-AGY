@@ -209,19 +209,39 @@
     <!-- =================================================================== -->
     <section class="tool-view hidden" id="tool-scientific" role="tabpanel" aria-labelledby="tabScientificBtn">
       <nav class="instrument-phone-nav">
-        <button id="sciPhoneWorkspaces" type="button" aria-expanded="false" aria-controls="appHeader"><span aria-hidden="true">☰</span> <span data-i18n="lcd.workspaces">Workspaces</span></button>
-        <button id="sciPhoneZoom" type="button" aria-pressed="false" data-i18n-aria-label="modal.settings.textSize">⊕</button>
-        <button id="phoneCompanionBtn" type="button" aria-controls="sciRightWorkbench" aria-expanded="false" data-i18n="platform.companion">Companion</button>
-        <button id="phoneHistoryBtn" type="button" aria-controls="rightHistoryDock" data-i18n="label.history">History</button>
-        <button id="phoneSettingsBtn" type="button" data-i18n="action.settings">Settings</button>
+        <button type="button" id="sciPhoneWorkspaces" aria-expanded="false" aria-controls="appHeader" data-i18n-title="lcd.workspaces">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg>
+          <span data-i18n="sci.barSwitch">Switch</span>
+        </button>
+        <button type="button" id="sciPhoneZoom" aria-pressed="false" aria-controls="card-scientific" data-i18n-title="sci.largeKeys">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5M7 10.5h7"/><path class="zoom-plus" d="M10.5 7v7"/></svg>
+          <span data-i18n="sci.barZoom">Zoom</span>
+        </button>
+        <button type="button" id="phoneCompanionBtn" aria-controls="sciRightWorkbench" aria-expanded="false" data-i18n-title="platform.companion">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2.5"/><path d="M12 5v14m4-10h2m-2 4h2"/></svg>
+          <span data-i18n="sci.barPanel">Panel</span>
+        </button>
+        <button type="button" id="phoneHistoryBtn" aria-controls="rightHistoryDock" data-i18n-title="label.history">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v5h5M3.6 9a9 9 0 1 1-.25 5.5M12 7v5l3.5 2"/></svg>
+          <span data-i18n="sci.barHistory">History</span>
+        </button>
+        <button type="button" id="phoneSettingsBtn" data-i18n-title="action.settings">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h3m5 0h10M3 12h10m5 0h3M3 18h4m5 0h9"/><circle cx="8.5" cy="6" r="2.2"/><circle cx="15.5" cy="12" r="2.2"/><circle cx="9.5" cy="18" r="2.2"/></svg>
+          <span data-i18n="sci.barSettings">Settings</span>
+        </button>
       </nav>
-      <div class="instrument-zoom-bar"><button type="button" id="sciRestoreFace" aria-controls="card-scientific">⊖ 100%</button></div>
       <div class="sci-workbench-layout" id="sciWorkbenchLayout" data-wb-tab="graph">
         <div class="instrument-slot">
+          <div class="instrument-zoom-bar">
+            <button type="button" id="sciRestoreFace" aria-controls="card-scientific">
+              <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5M8 12h8"/></svg>
+              <span data-i18n="sci.regularKeys">Standard layout</span>
+            </button>
+          </div>
           <article class="calc-section sci-hw-scope" id="card-scientific" data-calc="scientific" dir="ltr">
             <div class="instrument-glass" aria-hidden="true"></div>
             <div class="instrument-brand" aria-hidden="true"><strong>PCT</strong><span>AGY-100 PRO</span></div>
-            <div class="instrument-lcd" id="sciLcd">
+            <div class="instrument-lcd" id="sciLcd" role="group" aria-labelledby="sciLcdStatus" tabindex="-1">
               <div id="sciLcdStatus"></div>
               <div id="sciLcdViewport">
                 <div id="sciWorksheet">
@@ -239,6 +259,12 @@
             <div class="instrument-rocker" aria-hidden="true"></div>
             <div class="instrument-deck"></div>
           </article>
+          <div class="instrument-zoom-bar">
+            <button type="button" id="sciShowDisplay" aria-controls="sciLcd">
+              <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16m-8 16V8m-6 6 6-6 6 6"/></svg>
+              <span data-i18n="sci.showDisplay">Show display</span>
+            </button>
+          </div>
         </div>
 
         <!-- Vertical Splitter Grab Handle (ArtCraft 02A) -->

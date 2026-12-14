@@ -11,15 +11,49 @@
   min-block-size: 44px;
 }
 :root[data-split="unavailable"] body:not(.is-mini-mode) .sci-workbench-layout {
+  gap: 0;
   grid-template-columns: minmax(0, 1fr);
 }
 :root[data-split="unavailable"] body:not(.is-mini-mode) .sci-workbench-layout > :is(.workbench-splitter, .sci-right-workbench) { display: none; }
 :root[data-split="unavailable"] body:not(.is-mini-mode) .instrument-phone-nav {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: stretch;
+  background: var(--bg-surface);
+  border-block-start: 1px solid var(--border-subtle);
+  padding-inline: max(2px, env(safe-area-inset-left)) max(2px, env(safe-area-inset-right));
+}
+.instrument-phone-nav button {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-evenly;
-  padding-inline: max(.25rem, env(safe-area-inset-left)) max(.25rem, env(safe-area-inset-right));
+  justify-content: center;
+  gap: 3px;
+  padding: 5px 0;
+  font: 500 clamp(12px, min(.84rem, 3.55vw), 16px)/1.2 var(--font-ui);
+  background: transparent;
+  color: var(--text-body);
+  border: 0;
+  border-radius: var(--radius-chrome);
+  box-shadow: none;
+}
+.instrument-phone-nav button span {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+.instrument-phone-nav svg {
+  inline-size: 20px;
+  block-size: 20px;
+  flex-shrink: 0;
+}
+.instrument-phone-nav button:is([aria-pressed="true"], [aria-expanded="true"], :active) {
+  background: var(--accent-green-tint);
+  color: var(--text-primary);
+}
+#sciPhoneZoom[aria-pressed="true"] .zoom-plus { display: none; }
+.instrument-phone-nav button:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: -2px;
 }
 :root[data-split="unavailable"] body:not(.is-mini-mode) #sciWorkbenchLayout[data-companion-sheet="true"] > .instrument-slot { display: none; }
 :root[data-split="unavailable"] body:not(.is-mini-mode) #sciWorkbenchLayout[data-companion-sheet="true"] > #sciRightWorkbench {
@@ -29,7 +63,6 @@
   inset: 0;
   box-sizing: border-box;
   block-size: 100dvh;
-  /* The desktop Retro panel normally leaves room for the application frame. */
   max-block-size: 100dvh;
   overflow: auto;
   overscroll-behavior: contain;
@@ -41,17 +74,16 @@
   grid-template-columns: minmax(368px, 40%) .5rem minmax(0, 1fr);
 }
 :root[data-layout="tablet"][data-split="available"] body:not(.is-mini-mode) .instrument-slot {
-  container-type: inline-size;
   overflow-y: auto;
   align-items: start;
   overscroll-behavior: contain;
 }
-:root[data-layout="tablet"][data-split="available"] body:not(.is-mini-mode) #card-scientific {
+:root[data-layout="tablet"][data-split="available"] body:not(.is-mini-mode) #tool-scientific:not(.instrument-enlarged) #card-scientific {
   --sci-u: min(1.12px, calc(100cqi / 368));
   align-self: start;
 }
 :root[data-layout="tablet"][data-split="available"] body:not(.is-mini-mode) .sci-right-workbench { display: flex; }
-:root[data-layout="tablet"][data-split="available"] body:not(.is-mini-mode) .workbench-splitter { display: grid; }
+:root[data-layout="tablet"][data-split="available"] body:not(.is-mini-mode) .sci-workbench-layout > .workbench-splitter { display: grid; }
 :root[data-layout="phone"] body:not(.is-mini-mode) .right-dock.is-drawer {
   inset: 0;
   inline-size: 100%;

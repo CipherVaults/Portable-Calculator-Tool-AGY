@@ -1624,7 +1624,7 @@ export function initScientificTool({
       return;
     }
     const settingItems = [
-      { label: t("modal.settings.textSize") + " 150%", run: () => hw.enlarge() },
+      { label: hw.enlarged() ? t("sci.regularKeys") : t("sci.largeKeys"), run: () => hw.enlarge(!hw.enlarged()) },
       {
         label: t("sci.angleUnit"),
         items: ["deg", "rad", "grad"].map((unit) => ({
