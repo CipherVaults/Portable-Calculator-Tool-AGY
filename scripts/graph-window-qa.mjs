@@ -13,7 +13,7 @@ export async function verifyGraphWindow(browser, server) {
     const page = await browser.newPage({ viewport:{ width, height }, hasTouch:touch, isMobile:touch });
     const faults = [];
     page.on("pageerror", err => faults.push(err.message));
-    const key = id => page.locator("[data-key-id=" + id + "]").evaluate(n => n.click());
+    const key = id => page.locator('[data-key-id="' + id + '"]').evaluate(n => n.click());
     const field = name => page.locator(".lcd-content [data-graph-field=" + name + "]");
     const press = control => touch ? control.tap() : control.click();
     const review = page.locator(".lcd-content .ig-window[data-review]");
@@ -70,7 +70,8 @@ export async function verifyGraphWindow(browser, server) {
       assert.equal(await field("y1").inputValue(), "");
       await key("next");
       await review.waitFor();
-      assert.equal(await field("xMax").inputValue(), "2.8", lang);
+      const comma = ["de","es","fr","it","pt-BR","ru","tr"].includes(lang);
+      assert.equal(await field("xMax").inputValue(), comma ? "2,8" : "2.8", lang);
       await invalid("yMin", "", "graph.errorInvalidBounds");
       await field("yMin").fill("-5");
       assert.equal(await review.locator("[role=alert]").count(), 0);
@@ -127,6 +128,81 @@ export async function verifyGraphWindow(browser, server) {
       await key("prev");
       await key("exe");
       await review.waitFor();
+      // A displayed bound must round-trip. In German a generated "1.005"
+      // would silently change 1.005 into 1005 on the next EXE.
+      const change = async name => {
+        await page.evaluate(locale => {
+          const select = document.getElementById("settingsLangSelect");
+          select.value = locale;
+          select.dispatchEvent(new Event("change", { bubbles:true }));
+        }, name);
+        await page.waitForFunction(locale => document.documentElement.lang === locale, name);
+      };
+      const max = field("xMax");
+      const expected = comma ? "1,005" : "1.005";
+      await max.fill("1");
+      await max.evaluate(input => input.setSelectionRange(1, 1));
+      for (const button of ["decimal","0","0","5"]) await key(button);
+      assert.equal(await max.inputValue(), expected, lang + " decimal key");
+      // A tap on a deck key intentionally hides the phone keyboard.
+      await max.focus();
+      await max.evaluate(input => input.setSelectionRange(1, 4, "backward"));
+      await change(comma ? "ja" : "de");
+      assert.equal(await max.inputValue(), comma ? "1.005" : "1,005", lang);
+      assert.deepEqual(await max.evaluate(input => [input === document.activeElement,
+        input.selectionStart, input.selectionEnd, input.selectionDirection]), [true, 1, 4, "backward"], lang);
+      await change(lang);
+      assert.equal(await max.inputValue(), expected, lang);
+      await key("exe");
+      await draw();
+      await key("prev");
+      await key("exe");
+      await review.waitFor();
+      assert.equal(await max.inputValue(), expected, lang + " unedited bound");
+      await field("yMax").fill("8");
+      await key("exe");
+      await draw();
+      await page.waitForFunction(() => JSON.parse(localStorage.getItem("pcalc:instrument:main"))
+        ?.document.graph.documents.graph.window.yMax === 8);
+      assert.deepEqual((await saved()).graph.documents.graph.window,
+        { xMin:-3, xMax:1.005, yMin:-5, yMax:8 }, lang + " persisted bounds");
+      if (lang === "de") {
+        await key("prev");
+        await key("exe");
+        await field("xMin").fill("0,995");
+        await field("xScale").fill("0,001");
+        await page.waitForFunction(() => JSON.parse(localStorage.getItem("pcalc:instrument:main"))
+          ?.document.graph.documents.graph.drafts.drawWindow?.xScale === "0,001");
+        await page.goto(server.url + "/?view=scientific&lang=ja");
+        await review.waitFor();
+        assert.equal(await field("xMin").inputValue(), "0.995");
+        assert.equal(await field("xScale").inputValue(), "0.001");
+        await max.fill("0.004");
+        await key("exe");
+        const alert = review.getByRole("alert");
+        const previous = await alert.textContent();
+        await change("de");
+        assert.notEqual(previous, t["graph.windowOrder"]);
+        assert.equal(await alert.textContent(), t["graph.windowOrder"]);
+        assert.equal(await max.inputValue(), "0,004");
+        await change("ja");
+        await max.dispatchEvent("compositionstart", { bubbles:true });
+        await max.fill("１．２３６");
+        await change("de");
+        assert.equal(await max.inputValue(), "１．２３６");
+        await max.dispatchEvent("compositionend", { bubbles:true });
+        await page.waitForFunction(() => document.querySelector("[data-graph-field=xMax]")?.value === "1,236");
+        await key("exe");
+        await draw();
+        await key("prev");
+        await field("xMin0").evaluate(n => { n.closest("details").open = true; });
+        await field("xMin0").fill("1,005");
+        await field("xMax0").fill("1.005");
+        await change("ja");
+        assert.equal(await field("xMin0").inputValue(), "1.005");
+        assert.equal(await field("xMax0").inputValue(), "1005");
+        assert(await field("xMax0").isVisible());
+      }
       assert.deepEqual(faults, []);
     } catch (error) {
       throw new Error("Graph window " + lang + " " + width + "x" + height, { cause:error });
@@ -134,5 +210,5 @@ export async function verifyGraphWindow(browser, server) {
       await page.close();
     }
   }
-  console.log("Graph window OK. 12 locales, three themes, Back, validation, one sample per confirmation, five table rows, direct draw, reload and manual range.");
+  console.log("Graph window OK. 12 locales, three themes, Back, validation, one sample per confirmation, five table rows, direct draw, manual range, reload, decimal key and localized bounds.");
 }

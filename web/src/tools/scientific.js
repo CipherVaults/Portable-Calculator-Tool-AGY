@@ -2309,7 +2309,8 @@ export function initScientificTool({
       return;
     }
     const variable = key === "var-x" && graphApp() ? activeField()?.dataset.graphVariable : null;
-    const token = variable ?? LCD_PRIMARY[key] ?? (/^\d$/.test(key) ? key : null);
+    const decimal = key === "decimal" && graphApp() ? activeField()?.dataset.graphDecimal : null;
+    const token = variable ?? decimal ?? LCD_PRIMARY[key] ?? (/^\d$/.test(key) ? key : null);
     if (token !== null) insert(token, false, ["sin", "cos", "tan"].includes(key) ? "trig" : null);
   }
   document.addEventListener("keydown", (ev) => {
@@ -2361,6 +2362,11 @@ export function initScientificTool({
       return;
     }
     if (inField && !lcdScreenStack.length && !["Enter", "Escape"].includes(ev.key)) {
+      if (ev.target.dataset.graphDecimal && ev.code === "NumpadDecimal" && [".", ","].includes(ev.key)) {
+        ev.preventDefault();
+        insert(ev.target.dataset.graphDecimal);
+        return;
+      }
       // Leave editing, selection and input-method composition to the field.
       if (ev.target === expression) {
         if (ev.key.length === 1) flashCharacter(ev.key);
@@ -2867,6 +2873,7 @@ export function initScientificTool({
       for (const form of forms.values()) form.refreshLocale();
       for (const controller of aux.values()) controller.refreshLocale?.();
       statLab?.refreshLocale();
+      if (graphApp()) graph.refreshLocale();
       const saved = results.get("distribution");
       if (saved?.localize) {
         const expanded = saved.details.open;

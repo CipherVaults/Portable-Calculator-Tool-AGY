@@ -1,11 +1,11 @@
 /* One per-window graph document, rendered independently at LCD and companion resolution. */
 import { engineCall, historySnapshot } from "../engine.js";
 import { SVG_NS } from "../icons.js";
-import { copyToClipboard, downloadTextFile } from "../dom.js";
+import { copyToClipboard, downloadTextFile, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
 import { graphCorrection, graphErrorText, graphIssue, markGraphField } from "./graph-correction.js";
 import { escapeCsvRow } from "../storage-core.js";
-import { normalizeAsciiDigits, localizeDigits, getCurrentLocale, getLocaleMeta } from "../i18n.js";
-import { normalizeExpressionNumbers, parseLocalizedFiniteNumber } from "../locale-number.js";
+import { normalizeAsciiDigits, localizeDigits, getCurrentLocale, getLocaleMeta, normalizeLocale } from "../i18n.js";
+import { normalizeExpressionNumbers, parseLocalizedFiniteNumber, formatLocaleScalarInput, translateNumberDraft } from "../locale-number.js";
 import { placeSketch, bindSketch, sketchGeometry, sketchModes } from "./graph-sketch.js";
 import { paintTraceLabels } from "./trace-labels.js";
 import { readGraphPalette } from "./graphing.js";
@@ -349,6 +349,33 @@ function igPaint(canvas, doc, compact, allocation, picking = null) {
   }
 }
 
+// These fields use semicolons or whitespace, not formula argument syntax.
+// Translate a whole field together. An incomplete binding must retain its
+// original grammar until the user edits it, even after a session restore.
+function igTranslateDraft(key, raw, from, to) {
+  if (!from || from === to || !raw.trim()) return { raw, locale: to };
+  const scalar = text => translateNumberDraft(text, from, to, false, 512);
+  const fixed = key === "fixed";
+  if (!fixed && key !== "xs" && key !== "params") return scalar(raw);
+  const separator = fixed || raw.includes(";") ? /(;)/ : /(\s+)/;
+  const pieces = raw.split(separator);
+  for (let i = 0; i < pieces.length; i += 2) {
+    const part = pieces[i];
+    if (!part.trim()) continue;
+    const start = fixed ? part.indexOf("=") + 1 : 0;
+    if (fixed && !start) return { raw, locale: from };
+    const next = scalar(part.slice(start));
+    if (next.locale !== to) return { raw, locale: from };
+    pieces[i] = part.slice(0, start) + next.raw;
+  }
+  const translated = pieces.join("");
+  return translated.length <= 512 ? { raw: translated, locale: to } : { raw, locale: from };
+}
+
+function igListInput(values) {
+  return values.map(value => formatLocaleScalarInput(value)).join("; ");
+}
+
 export function createInstrumentGraph({
   t,
   onChange = () => {},
@@ -366,6 +393,8 @@ export function createInstrumentGraph({
   // Keep the keyboard's spelling across remounts (e.g. a phone sheet).
   // This belongs to one submission, never to a saved project or replay.
   const functionText = new WeakMap();
+  const draftLocales = new WeakMap();
+  const refreshForms = new WeakMap();
   let sharedFunctions = ["x^3-x", "x/5-0.5"].map((expression, i) => ({
     id: "f" + (i + 1),
     expression,
@@ -1108,6 +1137,26 @@ export function createInstrumentGraph({
     if (kind === "drawWindow") kind = "window";
     const inputs = new Map(),
       draft = d.drafts.get(draftKey) || new Map();
+    const locales = draftLocales.get(draft) || new Map();
+    draftLocales.set(draft, locales);
+    const composing = new Map();
+    const numeric = new Map();
+    const refreshNumbers = () => {
+      const target = getCurrentLocale();
+      for (const [key, initial] of numeric) {
+        const input = inputs.get(key);
+        if (composing.has(input)) continue;
+        const next = draft.has(key)
+          ? igTranslateDraft(key, draft.get(key), locales.get(key), target)
+          : { raw: initial(), locale: target };
+        updateDraftText(input, next.raw);
+        input.dataset.graphDecimal = formatLocaleScalarInput(".");
+        if (draft.has(key)) draft.set(key, next.raw);
+        locales.set(key, next.locale);
+      }
+    };
+    trackDraftComposition(form, composing, field => field, refreshNumbers);
+    refreshForms.set(form, refreshNumbers);
     const field = (key, text, value, choices) => {
       const l = igElement("label", "ig-field");
       l.append(igElement("span", null, text));
@@ -1124,15 +1173,28 @@ export function createInstrumentGraph({
         input.spellcheck = false;
         input.maxLength = 512;
       }
-      const raw = kind === "functions" && functionText.get(d.functions)?.get(key);
-      input.value = draft.has(key) ? draft.get(key)
-        : raw && normalizeExpressionNumbers(raw) === String(value) ? raw : String(value);
+      const number = !choices && kind !== "sketchText" && !/^[xy]\d+$/.test(key);
+      if (number) {
+        input.dir = "ltr";
+        numeric.set(key, () => {
+          if (Array.isArray(value)) return igListInput(value);
+          if (key === "fixed") return Object.entries(value)
+            .map(([k,v]) => k + "=" + formatLocaleScalarInput(v)).join("; ");
+          return formatLocaleScalarInput(value);
+        });
+      } else {
+        const raw = kind === "functions" && functionText.get(d.functions)?.get(key);
+        input.value = draft.has(key) ? draft.get(key)
+          : raw && normalizeExpressionNumbers(raw) === String(value) ? raw : String(value);
+      }
       input.dataset.graphField = key;
       inputs.set(key, input);
-      const edited = () => {
+      const edited = event => {
         // Removing a focused input may dispatch one last change after the
         // form has already committed or the range review was cancelled.
         if (form.dataset.dirty === "false") return;
+        if (event.type === "change" && draft.get(key) === input.value) return;
+        if (number && !composing.has(input)) locales.set(key, getCurrentLocale());
         draft.set(key, input.value);
         d.drafts.set(draftKey, draft);
         form.dataset.dirty = "true";
@@ -1147,14 +1209,14 @@ export function createInstrumentGraph({
       const source = inputs.get(k)?.value.trim() || "";
       return /^[xy]\d+$/.test(k) ? normalizeExpressionNumbers(source) : normalizeAsciiDigits(source);
     };
-    const scalar = value => {
-      const parsed = parseLocalizedFiniteNumber(value,getCurrentLocale());
+    const scalar = (value, key) => {
+      const parsed = parseLocalizedFiniteNumber(value, locales.get(key) || getCurrentLocale());
       return parsed.ok && !parsed.empty ? parsed.number : NaN;
     };
-    const num = k => scalar(inputs.get(k)?.value || "");
+    const num = k => scalar(inputs.get(k)?.value || "", k);
     const numbers = k => {
       const source=val(k);
-      return source ? source.split(source.includes(";") ? ";" : /\s+/).map(scalar) : [];
+      return source ? source.split(source.includes(";") ? ";" : /\s+/).map(value => scalar(value, k)) : [];
     };
     const booleanOptions = [["yes", t("palette.stateOn")], ["no", t("palette.stateOff")]];
     const addButton = (text, handler) => {
@@ -1270,7 +1332,7 @@ export function createInstrumentGraph({
       const defaults = { parabolaY:[1,0,0],parabolaX:[1,0,0],circleCenter:[0,0,2],
         ellipse:[0,0,2,1],hyperbolaX:[0,0,2,1],hyperbolaY:[0,0,2,1],
         polarConic:[1,0.5],parametricConic:[0,0,2,1] };
-      field("params", t("lcd.parameters"), d.conicParams.join("; "));
+      field("params", t("lcd.parameters"), d.conicParams);
       const selectModel = () => {
         const model = inputs.get("model").value, label = inputs.get("params").parentElement;
         label.firstChild.textContent = model === "polarConic" ? "ℓ; e" : model === "circleCenter" ? "h; k; r" :
@@ -1279,7 +1341,7 @@ export function createInstrumentGraph({
         for (const k of "ABCDEF") inputs.get(k).parentElement.hidden = model !== "general";
       };
       inputs.get("model").addEventListener("change", () => {
-        inputs.get("params").value = (defaults[inputs.get("model").value] || []).join("; ");
+        inputs.get("params").value = igListInput(defaults[inputs.get("model").value] || []);
         inputs.get("params").dispatchEvent(new Event("input"));
         selectModel();
       });
@@ -1314,7 +1376,7 @@ export function createInstrumentGraph({
       field("step", t("graph.tableStep"), d.tableStep);
       field("count", t("graph.tableRows"), d.count);
       if (app === "graph") {
-        field("xs", "x₁; x₂; …", d.xs.join("; "));
+        field("xs", "x₁; x₂; …", d.xs);
         field("derivatives", "dy/dx", d.derivatives ? "yes" : "no", booleanOptions);
         const lists = Array.from({length:26}, (_,i)=>[i+1,t("bundle.list")+" "+localizeDigits(String(i+1))]);
         field("list", t("bundle.list"), d.tableList, lists);
@@ -1322,7 +1384,7 @@ export function createInstrumentGraph({
           try {
             const values = readList(Number(val("list")));
             if (!values.length || values.length > 200) throw Error(t("sci.tableRange"));
-            const x = inputs.get("xs"); x.value = values.join("; "); x.dispatchEvent(new Event("input"));
+            const x = inputs.get("xs"); x.value = igListInput(values); x.dispatchEvent(new Event("input"));
           } catch(err) { inputs.get("xs").setCustomValidity(err.message); inputs.get("xs").reportValidity(); inputs.get("xs").setCustomValidity(""); }
         });
         field("column", t("graph.tableTitle"), "0", []);
@@ -1344,7 +1406,7 @@ export function createInstrumentGraph({
       }
     } else if (kind === "dynamic") {
       field("paramId", t("lcd.variables"), d.parameter.id || "A", [..."ABCDEFGHIJKLMNOPQRSTUVWXYZk"].map(k=>[k,k]));
-      field("fixed", t("graph.fixedCoefficients"), Object.entries(d.fixedCoefficients).map(([k,v])=>k+"="+v).join("; "));
+      field("fixed", t("graph.fixedCoefficients"), d.fixedCoefficients);
       field("plotType",t("graph.plotType"),d.plotType,plotTypes.map(k=>[k,t("graph."+k)]));
       field("min","t₀",d.parameterMin); field("max","tₙ",d.parameterMax);
       field("speed",t("graph.speed"),d.speed,[["slow",t("graph.speedSlow")],["normal",t("graph.speedNormal")],["fast",t("graph.speedFast")],["step",t("graph.speedStep")]]);
@@ -1405,6 +1467,7 @@ export function createInstrumentGraph({
       const input = inputs.get(key);
       const error = igElement("div", "ig-window-error", t(message));
       error.id = "ig-window-error";
+      error.dataset.message = message;
       error.dir = "auto";
       error.setAttribute("role", "alert");
       input.setAttribute("aria-invalid", "true");
@@ -1503,10 +1566,10 @@ export function createInstrumentGraph({
         for (const binding of val("fixed").split(";").map(s=>s.trim()).filter(Boolean)) {
           const parts = binding.split("=").map(s=>s.trim());
           if (parts.length !== 2 || !/^[A-Za-z]$/.test(parts[0]) || parts[0].toUpperCase() === paramId.toUpperCase() ||
-              !parts[1] || !Number.isFinite(scalar(parts[1]))) {
+              !parts[1] || !Number.isFinite(scalar(parts[1], "fixed"))) {
             inputs.get("fixed").setCustomValidity(t("sci.invalid")); inputs.get("fixed").reportValidity(); inputs.get("fixed").setCustomValidity("");return;
           }
-          fixed[parts[0]] = scalar(parts[1]);
+          fixed[parts[0]] = scalar(parts[1], "fixed");
         }
         d.fixedCoefficients = fixed; d.plotType = val("plotType"); d.parameterMin = num("min"); d.parameterMax = num("max");
         d.speed = val("speed"); d.playMode = val("playMode"); d.trailOn = val("trail") === "yes"; d.trail = [];
@@ -1571,7 +1634,27 @@ export function createInstrumentGraph({
       switchTab(destination);
       if (d.revision === revision) refresh();
     });
+    if (!host) return form;
+    refreshNumbers();
     host.append(form);
+  }
+
+  // Refresh the active native editors in place. Replacing them would dismiss
+  // composition, lose the selection and close expanded function details.
+  function refreshLocale() {
+    const form = lcd?.querySelector("form.ig-form");
+    if (!form) return;
+    refreshForms.get(form)?.();
+    const translated = formView(null);
+    const error = form.querySelector(".ig-window-error");
+    if (error) {
+      const copy = error.cloneNode();
+      copy.textContent = t(error.dataset.message);
+      const field = form.querySelector("[aria-errormessage=ig-window-error]").dataset.graphField;
+      translated.querySelector("[data-graph-field=" + field + "]").closest(".ig-field").parentElement.after(copy);
+    }
+    syncTableColumns(getDoc(), translated);
+    relabelControls(form, translated);
   }
   function features(host) {
     const cr = getDoc().result?.conic;
@@ -1600,8 +1683,8 @@ export function createInstrumentGraph({
     if (!output.childNodes.length) output.append(igElement("div", null, t("graph.noSolution")));
     host.append(output);
   }
-  function syncTableColumns(d) {
-    const column = lcd?.querySelector("select[data-graph-field=column]");
+  function syncTableColumns(d, host = lcd) {
+    const column = host?.querySelector("select[data-graph-field=column]");
     if (!column) return;
     const table = d.result?.table;
     const schema = table?.rows.length ? tableColumns(d, table) : [];
@@ -2144,6 +2227,8 @@ export function createInstrumentGraph({
         conicParams: d.conicParams, speed: d.speed, playMode: d.playMode, fixedCoefficients: d.fixedCoefficients,
         trailOn: d.trailOn, region:d.region,coefficient:d.coefficient,coefficientsByName:d.modifyCoefficients,modify:d.modify,modifyStep:d.modifyStep,modifyKey:d.modifyKey,
         drafts: Object.fromEntries([...d.drafts].map(([k, v]) => [k, Object.fromEntries(v)])),
+        draftLocales: Object.fromEntries([...d.drafts].map(([kind, fields]) => [kind,
+          Object.fromEntries([...(draftLocales.get(fields) || [])].filter(([k]) => fields.has(k)))])),
       };
     }
     return { documents, sharedFunctions, app, form: currentForm };
@@ -2261,7 +2346,11 @@ export function createInstrumentGraph({
         const entries = Object.entries(fields).filter(
           ([k, v]) => /^[A-Za-z][A-Za-z0-9]{0,23}$/.test(k) && typeof v === "string" && v.length <= 512,
         );
-        d.drafts.set(kind, new Map(entries));
+        const draft = new Map(entries);
+        const source = s.draftLocales?.[kind];
+        draftLocales.set(draft, new Map(entries.map(([key]) =>
+          [key, normalizeLocale(source?.[key]) || getCurrentLocale()])));
+        d.drafts.set(kind, draft);
       }
       docs.set(id, d);
     }
@@ -2415,6 +2504,7 @@ export function createInstrumentGraph({
       const row = name?.match(/^(?:type|relation|x|y)(\d+)$/)?.[1] ?? "0";
       return form.querySelector('[data-graph-field="y'+row+'"]');
     },
+    refreshLocale,
     startTraceEntry,
     traceBack,
     tools,
