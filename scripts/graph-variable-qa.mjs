@@ -1,3 +1,4 @@
+import { preferLastApp } from "./instrument-start-qa.mjs";
 import assert from "node:assert/strict";
 import { startStaticServer } from "./serve-web.mjs";
 
@@ -39,6 +40,7 @@ export async function verifyGraphVariables(browser, {dir} = {}) {
       await page.goto(server.url + "/index.html?view=scientific&lang=en");
       await page.send("Page.bringToFront");
       await page.waitFor('document.documentElement.dataset.engineReady==="true" && document.hasFocus()',45000);
+      await preferLastApp(page);
       await tap("home");
       await page.evaluate("sciHomeGrid.querySelector('[data-app=" + app + "]').click()");
       for (let i=0; i<4 && !(await page.evaluate("!!" + input("y0"))); i++) await tap("prev");

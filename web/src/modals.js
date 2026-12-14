@@ -23,6 +23,7 @@ import {
   normalizeFocusProfile,
   normalizeHistoryDockMode,
   sciFinishChoice,
+  sciStartChoice,
   sciFinishEdits,
   resolveVisibleTools,
 } from "./focus-profiles.js";
@@ -37,6 +38,7 @@ const SETTINGS_HOLIDAYS = {
 export function initModals({
   getSettings,
   updateSettings,
+  saveStartScreen,
   resetCardLayouts,
   getShortcutBindings,
   getActiveTool,
@@ -85,7 +87,7 @@ export function initModals({
   const openSpecimenBtn = byId("openSpecimenBtn");
   const focusProfileHint = byId("focusProfileHint");
   const settingsTactileCheckbox = byId("settingsTactileCheckbox");
-  const settingsSciResumeCheckbox = byId("settingsSciResumeCheckbox");
+  const startScreen = byId("sciStartScreen");
   const postResultSelect = byId("sciAfterResult");
   const resetFocusDefaultsBtn = byId("resetFocusDefaultsBtn");
 
@@ -413,9 +415,7 @@ export function initModals({
     if (settingsTactileCheckbox) {
       settingsTactileCheckbox.checked = settings.tactileKeys !== false;
     }
-    if (settingsSciResumeCheckbox) {
-      settingsSciResumeCheckbox.checked = Boolean(settings.cardLayouts?.scientific?.resumeOnPowerOn);
-    }
+    startScreen.value = sciStartChoice(settings);
     const editFormula = settings.cardLayouts?.scientific?.postResultMode === "edit";
     postResultSelect.value = editFormula ? "edit" : "answer";
     byId("afterResultAnswer").hidden = editFormula;
@@ -634,15 +634,14 @@ export function initModals({
     }
   });
 
-  settingsSciResumeCheckbox?.addEventListener("change", async () => {
-    const resume = Boolean(settingsSciResumeCheckbox.checked);
-    await updateSettings({
-      cardLayouts: (layouts) => ({
-        ...(layouts || {}),
-        scientific: { ...(layouts?.scientific || {}), resumeOnPowerOn: resume },
-      }),
-    });
-    syncSettingsUi();
+  startScreen.addEventListener("change", async () => {
+    startScreen.disabled = true;
+    try {
+      await saveStartScreen(startScreen.value);
+    } finally {
+      startScreen.disabled = false;
+      startScreen.value = sciStartChoice(getSettings());
+    }
   });
 
   resetFocusDefaultsBtn?.addEventListener("click", async () => {

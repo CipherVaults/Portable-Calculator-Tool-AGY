@@ -51,7 +51,7 @@ export async function verifyCatalogHistory(browser, server) {
     try {
       await page.goto(server.url + "/?view=scientific&scale=150&lang=" + lang);
       await page.waitForSelector("html[data-engine-ready=true]");
-      await keys("1", "catalog", "0");
+      await keys("catalog", "0");
       assert.equal(await page.locator(".catalog-hint").textContent(), words["sci.catalogEmpty"]);
       await keys("ok", "1", "3");
       assert.equal(await expr.inputValue(), integral);

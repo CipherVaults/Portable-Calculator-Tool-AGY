@@ -208,6 +208,7 @@
   outline-offset: -2px;
 }
 #sciLcdViewport .lcd-home,
+#sciLcdViewport .lcd-settings-page,
 #sciLcdViewport .lcd-sleep {
   inset: 0;
   inline-size: 100%;
@@ -1149,6 +1150,30 @@
   white-space: normal;
   gap: .4em;
 }
+/* Use whole rows in the launcher. A translation that needs more than
+   one line can still grow, including with larger LCD lettering. */
+#sciLcdViewport .lcd-settings-page #sciLcdMenu {
+  flex: 1;
+  min-block-size: 0;
+  container-type: size;
+  padding-block: 0;
+  --visible-rows: 6;
+}
+#sciLcd[data-lcd-size="115"] .lcd-settings-page #sciLcdMenu { --visible-rows: 5; }
+#sciLcd[data-lcd-size="130"] .lcd-settings-page #sciLcdMenu { --visible-rows: 4; }
+#sciLcdViewport .lcd-settings-page #sciLcdMenu:not(:has(> :nth-child(5))) { --visible-rows: 4; }
+#sciLcdViewport .lcd-settings-page #sciLcdMenu button {
+  min-block-size: calc(100cqb / var(--visible-rows));
+  padding-block: .18em;
+  border-block-end: 1px solid var(--face-screen-lip);
+}
+#sciLcdViewport .lcd-setting-value {
+  margin-inline-start: auto;
+  max-inline-size: 55%;
+  text-align: end;
+  font-weight: 600;
+}
+#sciLcdViewport .lcd-setting-value + .lcd-chevron { margin-inline-start: 0; }
 #sciLcdViewport .lcd-check {
   flex: none;
   margin-inline-start: auto;

@@ -51,6 +51,7 @@ const LCD_APPS = [
   ["projected", "lcd.projected", "param"],
   ["matrix", "sci.matrix", "matrix"],
   ["geometry", "geo.app", "geometry"],
+  ["settings", "sci.barSettings", "settings"],
 ];
 const LCD_NAMES = Object.fromEntries(LCD_APPS.map(([id, key]) => [id, key]));
 const LCD_TABS = {
@@ -192,7 +193,8 @@ export function initScientificTool({
   onLaunchFromCompanion,
   onSubmodeChanged,
   onPersistStateChange,
-  getResumeOnPowerOn = () => false,
+  getStartScreen = () => "calculate",
+  saveStartScreen = async () => false,
   getPostResultMode = () => "answer",
   surface = "main",
 }) {
@@ -277,6 +279,7 @@ export function initScientificTool({
     results = new Map(),
     symbols = new Map();
   const session = openInstrumentSession(surface);
+  let started = isToolActive();
   const deferredForms = new Map(Object.entries(session.initial?.forms || {}));
   const lcdScreenStack = [],
     lastTabs = new Map();
@@ -1173,6 +1176,7 @@ export function initScientificTool({
   }
   function setApp(next, requested) {
     if (!LCD_TABS[next]) return;
+    started = true;
     if (next !== app) aux.get(app)?.unmount?.();
     lastTabs.set(app, tab);
     graphReturn = null;
@@ -1370,9 +1374,11 @@ export function initScientificTool({
     drawCompanionList(languageChange);
     session.schedule();
   }
-  const lcdTitle = el("strong", { attrs: { dir: "auto" } });
+  const lcdTitle = el("bdi", { attrs: { dir: "auto" } });
+  const statusTitle = el("strong", {}, [lcdTitle]);
   function refreshTitle() {
-    if (lcdScreenStack.at(-1)?.kind === "home") lcdTitle.textContent = t("sci.home");
+    if (settingsIndex() >= 0) lcdTitle.textContent = t("sci.barSettings");
+    else if (lcdScreenStack.at(-1)?.kind === "home") lcdTitle.textContent = t("sci.home");
     else if (canAssign() && worksheetRows[editIndex()])
       lcdTitle.textContent = t("sci.editRow", { row: editIndex() + 1 });
     else lcdTitle.textContent = title();
@@ -1425,8 +1431,17 @@ export function initScientificTool({
       el("span", { text: policyLabel() }),
       el("span", { text: complexMode === "real" ? "Real" : complexMode === "rect" ? "a+bi" : "r∠θ" }),
       el("b", { text: modifier.toUpperCase() }),
-      lcdTitle,
+      statusTitle,
     );
+    if (settingsIndex() >= 0) {
+      softbar.replaceChildren(
+        lcdButton("▲", () => navigate("up"), { "aria-label": t("sci.cursorUp") }),
+        lcdButton(t("db.back"), () => leaveSettings(false)),
+        lcdButton(t("action.done"), () => leaveSettings(true)),
+        lcdButton("▼", () => navigate("down"), { "aria-label": t("sci.cursorDown") }),
+      );
+      return;
+    }
     if (top?.kind === "home") {
       softbar.replaceChildren(
         lcdButton("|←", () => navigate("left"), { "aria-label": t("sci.cursorLeft") }),
@@ -1490,7 +1505,7 @@ export function initScientificTool({
     }
     const index = kind === "home" ? Math.max(0, LCD_APPS.findIndex(([id]) => id === app)) : 0;
     // Reserve zero for additions so existing category numbers keep working.
-    const shortcuts = kind === "catalog" ? "0" + LCD_OPTION_KEYS : LCD_OPTION_KEYS;
+    const shortcuts = kind === "catalog" || origin === "settings" ? "0" + LCD_OPTION_KEYS : LCD_OPTION_KEYS;
     lcdScreenStack.push({ kind, label, items, shortcuts, index: selected ?? index, origin });
     drawChrome();
     drawOverlay(focus);
@@ -1628,7 +1643,17 @@ export function initScientificTool({
       viewport.append(overlay);
       return;
     }
-    if (f.kind !== "home") overlay.append(el("header", { text: f.label }));
+    // The HOME tile is a destination. Use the whole display for its menu
+    // and current values. A shortcut over an active worksheet can stay compact.
+    const fullSettings = settingsIndex() > 0 && lcdScreenStack[settingsIndex() - 1].kind === "home";
+    if (fullSettings) overlay.classList.add("lcd-settings-page");
+    if (f.kind !== "home" && !(fullSettings && f.origin === "settings"))
+      overlay.append(el("header", { text: f.label }));
+    if (settingsIndex() >= 0 && f.origin !== "settings" && startError && f.items[0]?.key === "start") {
+      overlay.append(el("div", {
+        className: "catalog-hint", text: t("modal.settings.saveError"), attrs: { role: "alert" },
+      }));
+    }
     if (f.kind === "recent" && !catalogHistory.length)
       overlay.append(el("div", { className: "catalog-hint", text: t("sci.catalogEmpty") }));
     const list = el("div", {
@@ -1655,6 +1680,10 @@ export function initScientificTool({
       if (settingsIndex() >= 0 && item.key) {
         b.dataset.setting = item.key;
         if (item.key === "exponent") b.replaceChildren(el("bdi", { text: item.label, attrs: { dir: "ltr" } }));
+        if (fullSettings && item.detail && item.items) {
+          b.append(el("bdi", { className: "lcd-setting-value", text: item.detail }));
+          b.setAttribute("aria-label", item.label + ", " + item.detail);
+        }
         if (item.pressed) b.append(el("span", { className:"lcd-check", text:" ✓", attrs:{ "aria-hidden":"true" } }));
       }
       if (typeof item.pressed === "boolean") b.setAttribute("aria-pressed", String(item.pressed));
@@ -1695,6 +1724,12 @@ export function initScientificTool({
     const item = f.items[f.index];
     if (!item) return;
     if (item.back) return back();
+    // Keep HOME underneath Settings. Returning must reveal the same tile,
+    // with the underlying application, selection and draft still intact.
+    if (f.kind === "home" && LCD_APPS[f.index][0] === "settings") {
+      syncHomeHighlight();
+      return openSettings(0, true);
+    }
     if (item.history) return frame("recent", item.label, historyChoices());
     if (item.items) {
       // Start a list of settings at the top. Only a group of alternatives
@@ -1890,6 +1925,12 @@ export function initScientificTool({
   let plotStyle = { ...plotDefaults };
   let screenStyle = { ...displayDefaults };
   let explicitSettings = false;
+  let startError = false;
+  function refreshStartChoice(saved = true) {
+    startError = !saved;
+    if (settingsIndex() >= 0) updateSettings(overlay?.contains(document.activeElement));
+    if (!saved) hw.announce(t("modal.settings.saveError"));
+  }
   const settingsIndex = () => lcdScreenStack.findIndex(f => f.origin === "settings");
   const settingPanel = surface === "mini" ? null : createSettingPanel({
     select(index) {
@@ -1918,6 +1959,7 @@ export function initScientificTool({
     return {
       ...screenStyle,
       numbers: showOptionNumbers,
+      start: getStartScreen(), startError,
       angle: graphApp() ? graphAngle : angleUnit,
       number: numberFormat, policy: policyLabel(),
       complex: { complex: "rect", "a+bi": "rect" }[complexMode] || complexMode,
@@ -1941,6 +1983,7 @@ export function initScientificTool({
   }
   function openSettings(selected, focus) {
     if (settingsIndex() >= 0) return leaveSettings(true);
+    startError = false;
     frame("menu", t("sci.barSettings"), instrumentSettingItems(screenOptions(), applySetting), focus, selected, "settings");
   }
   function leaveSettings(all) {
@@ -1999,6 +2042,11 @@ export function initScientificTool({
         complexMode = value;
         if (app === "complex") forms.get("complex")?.show?.();
         break;
+      case "start":
+        saveStartScreen(value).then(saved => {
+          if (!saved) refreshStartChoice(false);
+        });
+        return;
       case "numbers": showOptionNumbers = value; break;
       case "exponent": exponentKey = value; break;
       case "format": formatKey = value; break;
@@ -2204,9 +2252,15 @@ export function initScientificTool({
       expression.removeAttribute("aria-invalid");
       if (wasSleeping) {
         hw.announce(t("sci.powerOn"));
-        if (!getResumeOnPowerOn()) {
-          render();
+        const start = getStartScreen();
+        if (start === "home") {
+          render(false);
           home();
+          return;
+        }
+        if (start === "calculate") {
+          setApp("calculate", "worksheet");
+          focusWithoutSoftKeyboard(expression);
           return;
         }
       }
@@ -2577,6 +2631,15 @@ export function initScientificTool({
     LCD_APPS.forEach(([id, , glyph], i) => {
       const shortcut = LCD_OPTION_KEYS[i];
       const button = lcdButton("", () => {
+        if (id === "settings") {
+          const grid = lcdScreenStack.at(-1);
+          if (grid?.kind === "home") {
+            grid.index = i;
+            syncHomeHighlight();
+          }
+          settingPanel.openFrom(button);
+          return;
+        }
         if (independent) setApp(id);
         else visitPanel(() => setApp(id));
         onLaunchFromCompanion?.();
@@ -3047,25 +3110,35 @@ export function initScientificTool({
     graph.restoreSession(saved.graph);
     if (evaluated && !approximateDisplay && resultFormat === "dms") chooseFormat("dms");
   }
-  if (session.initial) {
-    applySessionDocument(session.initial);
+  if (session.initial) applySessionDocument(session.initial);
+  const opening = getStartScreen();
+  const restored = { app, tab };
+  function prepareStart(choice) {
+    // Select the destination before mounting a plot or form. A directory
+    // overlays the saved app, so Back can always return to the draft.
+    app = restored.app;
+    tab = restored.tab;
+    if (choice === "calculate") {
+      if (app !== "calculate") lastTabs.set(app, tab);
+      app = "calculate";
+      tab = "worksheet";
+    }
+    followInstrument();
+    render(false);
+    if (choice === "home") home(false);
   }
-  // Establish the session baseline before the first visible plot computes
-  // its table. Other tools should not start an invisible graph calculation.
-  render(false);
-  // A fresh instrument opens HOME with Calculate selected. A restored
-  // worksheet, graph or form keeps its application, tab and draft. Do not
-  // steal focus or move the page while Scientific is in the background.
-  if (!session.initial) home(false);
+  // Establish the initial session baseline without recording a navigation.
+  prepareStart(opening);
   function withoutTable(snapshot) {
     const draft = { ...snapshot, variableData: { ...snapshot.variableData } };
     delete draft.variableData.FResult;
     return draft;
   }
-  let firstPlot = app === "graph" ? {
+  const plotBaseline = () => app === "graph" ? {
     source: JSON.stringify(withoutTable(captureSession())),
     variables: { ...variableData },
   } : null;
+  let firstPlot = plotBaseline();
   function captureForStorage() {
     const snapshot = captureSession();
     if (firstPlot === null) return snapshot;
@@ -3113,6 +3186,7 @@ export function initScientificTool({
       }
       if (scientificSession) {
         if (!session.replaceDocument(scientificSession)) return false;
+        started = true;
         applySessionDocument(scientificSession);
       }
       render();
@@ -3120,6 +3194,14 @@ export function initScientificTool({
     },
     getPersistState: () => session.getState(),
     onActivated: () => {
+      // Settings may have changed while Scientific was still unopened.
+      // Once in use, switching workspaces never restarts the instrument.
+      if (!started && opening !== getStartScreen()) {
+        dismissAll();
+        prepareStart(getStartScreen());
+        firstPlot = plotBaseline();
+      }
+      started = true;
       render();
     },
     evaluateExpression: async (source, unit, save = true) => {
@@ -3169,6 +3251,7 @@ export function initScientificTool({
       } else render(false, true);
       if (selected >= 0) home(focusHome, selected);
     },
+    onStartChanged: refreshStartChoice,
     onHistoryUpdated: refreshCompanionHistory,
     onMemoryUpdated: drawCompanionList,
   };

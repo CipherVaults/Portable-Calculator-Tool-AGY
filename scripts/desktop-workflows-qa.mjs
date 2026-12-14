@@ -157,11 +157,12 @@ try {
   await click(main, "#closeSettingsBtn");
   const sci = await calculatorKey(2, "scientific");
   await verifyLaunch(sci, "scientific");
-  assert.equal(await sci.evaluate('sciHomeGrid.querySelector("[aria-current=true]").dataset.app'), "calculate");
+  assert.equal(await sci.evaluate('document.querySelector("#card-scientific").dataset.lcdApp'), "calculate");
+  assert.equal(await sci.evaluate('!!document.getElementById("sciHomeGrid")'), false);
   await pressDigit(sci, "1");
-  await sci.waitFor('document.getElementById("sciExprInput")?.getClientRects().length > 0');
+  await sci.waitFor('sciExprInput.value === "1"');
   await click(sci, '[data-key-id="home"]');
-  await sci.waitFor('document.querySelectorAll("#sciHomeGrid [data-app]").length === 17 && sciHomeGrid.querySelector("[data-app=graph3d]") && sciHomeGrid.querySelector("[data-app=geometry]")');
+  await sci.waitFor('document.querySelectorAll("#sciHomeGrid [data-app]").length === 18 && sciHomeGrid.querySelector("[data-app=settings]") && sciHomeGrid.querySelector("[data-app=graph3d]") && sciHomeGrid.querySelector("[data-app=geometry]")');
   assert.deepEqual(await sci.evaluate(HOME_TILE_OVERFLOW), [], "Scientific Mini HOME icons and labels must stay inside their tiles");
   await capture(sci, "scientific-mini-home");
   receipt.dualSlots = (await browser.findPages()).map(t => new URL(t.url).searchParams.get("slot")).filter(Boolean).sort();

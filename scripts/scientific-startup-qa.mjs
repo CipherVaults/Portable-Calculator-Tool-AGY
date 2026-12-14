@@ -1,3 +1,4 @@
+import { preferLastApp } from "./instrument-start-qa.mjs";
 import assert from "node:assert/strict";
 import { startStaticServer } from "./serve-web.mjs";
 import { HOME_TILE_OVERFLOW } from "./scientific-ui-qa.mjs";
@@ -12,8 +13,25 @@ async function phoneDirectory(page, url, ready) {
     await page.waitFor(ready, 45000);
     await page.evaluate("document.fonts.ready");
     assert.equal(await page.evaluate("document.documentElement.lang"), lang);
-    assert.equal(await page.evaluate("sciHomeGrid.querySelectorAll('[data-app]').length"), 17, lang);
+    assert.equal(await page.evaluate('document.querySelector("#card-scientific").dataset.lcdApp'), "calculate");
+    assert.equal(await page.evaluate('!!document.getElementById("sciHomeGrid")'), false);
+    await page.evaluate("sciHomeBtn.click()");
+    assert.equal(await page.evaluate("sciHomeGrid.querySelectorAll('[data-app]').length"), 18, lang);
     assert.deepEqual(await page.evaluate(HOME_TILE_OVERFLOW), [], "LCD tile overflow in " + lang);
+    await page.evaluate('sciHomeGrid.querySelector("[data-app=settings]").click()');
+    const fit = await page.evaluate('(() => {' +
+      'const bounds = n => n.getBoundingClientRect(), menu = document.getElementById("sciLcdMenu");' +
+      'const first = menu.querySelector("[data-setting=start]");' +
+      'const nodes = [...menu.querySelectorAll("button,.lcd-setting-value"),sciLcdStatus.querySelector("strong")];' +
+      'return { shortcut: first.dataset.option, hasValue: !!first.querySelector(".lcd-setting-value")?.textContent,' +
+      'width: bounds(menu).width > bounds(sciLcdViewport).width*.92,' +
+      'titleRight: bounds(sciLcdStatus).right - bounds(nodes.at(-1)).right < 13,' +
+      'clipped: nodes.some(n => n.scrollWidth > n.clientWidth+2 || n.scrollHeight > n.clientHeight+2) }; })()');
+    assert.deepEqual(fit, {shortcut:"0",hasValue:true,width:true,titleRight:true,clipped:false}, lang);
+    await page.evaluate('sciLcdMenu.querySelector("[data-setting=start]").click()');
+    assert.equal(await page.evaluate('sciLcdMenu.querySelector("[aria-pressed=true]").dataset.option'), "1", lang);
+    await page.evaluate('sciLcdSoftbar.querySelectorAll("button")[2].click()');
+    await page.waitFor('document.activeElement.dataset.app === "settings"');
     await page.evaluate("phoneCompanionBtn.click()");
     await page.waitFor('sciRightWorkbench.getAttribute("aria-modal") === "true"');
     const directory = await page.evaluate('(() => {' +
@@ -23,7 +41,7 @@ async function phoneDirectory(page, url, ready) {
       'pane.contains(document.elementFromPoint(innerWidth/2,innerHeight-2)), count:rows.length,' +
       'clipped: [pane,sciWbSolverPane,...rows].some(e=>e.scrollWidth > e.clientWidth+1),' +
       'untranslated: rows.some(b=>b.textContent.includes("home."))};})()');
-    assert.deepEqual(directory, {covered:true,count:17,clipped:false,untranslated:false}, lang);
+    assert.deepEqual(directory, {covered:true,count:18,clipped:false,untranslated:false}, lang);
     await page.evaluate("phoneInstrumentBtn.click()");
     await page.waitFor('!sciRightWorkbench.hasAttribute("aria-modal") && !history.state?.companion');
   }
@@ -51,13 +69,18 @@ export async function verifyScientificStartup(browser, { dir } = {}) {
     await idle();
     assert.equal(await page.evaluate(envelope), null, "Date started a Scientific session");
     await page.evaluate("tabScientificBtn.click()");
+    await page.waitFor('sciExprInput.getClientRects().length && !document.querySelector(".lcd-overlay")');
+    await idle();
+    assert.equal(await page.evaluate(envelope), null, "Opening Calculate created a document");
+    await page.evaluate("sciHomeBtn.click()");
     await page.waitFor('document.getElementById("sciHomeGrid")?.getClientRects().length > 0');
     await idle();
     const order = await page.evaluate('[...sciHomeGrid.querySelectorAll("[data-app]")].map(b=>[b.dataset.app,b.dataset.option,b.getAttribute("aria-current")])');
-    assert.equal(order.length, 17);
+    assert.equal(order.length, 18);
+    assert.deepEqual(order.slice(-2).map(row => row[0]), ["geometry", "settings"]);
     assert.deepEqual(order.slice(0, 12).map(row=>row[0]), ["calculate","equation","distribution","stat",
       "graph","inequality","recursion","conic","graph3d","dynamic","sheet","database"]);
-    assert.equal(order.map(row=>row[1]).join(""), "123456789ABCDEFGH");
+    assert.equal(order.map(row=>row[1]).join(""), "123456789ABCDEFGHI");
     assert.deepEqual(order.filter(row=>row[2]==="true").map(row=>row[0]), ["calculate"]);
     assert.equal(await page.evaluate('sciWbGraphPane.hidden'), true, "A graph was drawn before selection");
     assert.equal(await page.evaluate(envelope), null, "Opening HOME alone created a document");
@@ -95,6 +118,7 @@ export async function verifyScientificStartup(browser, { dir } = {}) {
     assert.equal(await page.evaluate("sciExprInput.value"), "FResult[2,2]");
     // Return to a saved graph and force a save before the asynchronous draw
     // can publish its table. Check both the transition and the settled view.
+    await preferLastApp(page);
     await page.evaluate('document.querySelector("[data-key-id=home]").click();' +
       'sciHomeGrid.querySelector("[data-app=graph]").click()');
     await page.waitFor(table);
@@ -120,6 +144,7 @@ export async function verifyScientificStartup(browser, { dir } = {}) {
       await page.setViewport({width:390,height:844,mobile:true});
       await page.goto(fresh.url + "/index.html?view=scientific&lang=ja&theme=retro");
       await page.waitFor(ready,45000);
+      await page.evaluate("sciHomeBtn.click()");
       assert.equal(await page.evaluate('sciHomeGrid.querySelector("[aria-current=true]").dataset.app'), "calculate");
       await page.evaluate('phoneCompanionBtn.click()');
       assert.ok(await page.evaluate('(() => {' +
@@ -141,7 +166,7 @@ export async function verifyScientificStartup(browser, { dir } = {}) {
       await fresh.close();
     }
     assert.deepEqual(page.getErrors(), []);
-    console.log("Scientific startup OK. HOME in all 12 locales at 150%, shortcuts, explicit sample, immediate save on switch, unchanged worksheet and graph on reload.");
+    console.log("Scientific startup OK. Calculate, then HOME in all 12 locales at 150%, shortcuts, explicit sample, immediate save on switch, unchanged worksheet and graph on reload.");
   } finally {
     await page.close();
     await server.close();

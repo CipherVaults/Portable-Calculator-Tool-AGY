@@ -52,6 +52,7 @@ async function exercise(page, lang, base, theme, scale, phone, digits) {
   await page.waitForSelector("html[data-engine-ready=true]");
   await page.evaluate(() => document.fonts.ready);
   assert.equal(await page.locator("html").getAttribute("lang"), lang);
+  await page.locator("[data-key-id=home]").click();
   await page.locator("#sciHomeGrid [data-app=calculate]").click();
   await companion();
   if (phone) assert.equal(await page.locator("#sciRightWorkbench").getAttribute("aria-modal"), "true");

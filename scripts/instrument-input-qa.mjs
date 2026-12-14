@@ -12,6 +12,7 @@ export async function verifyInstrumentInput(browser, server) {
     try {
       await page.goto(server.url + "/?view=scientific&lang=" + lang + "&theme=" + theme + "&scale=150");
       await page.waitForSelector("html[data-engine-ready=true]");
+      await page.locator("[data-key-id=home]").tap();
       await page.locator("#sciHomeGrid [data-app=calculate]").tap();
       const expression = page.locator("#sciExprInput");
       await expression.waitFor({ state: "visible" });

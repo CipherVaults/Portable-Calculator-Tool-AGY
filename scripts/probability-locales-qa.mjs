@@ -1,3 +1,4 @@
+import { preferLastApp } from "./instrument-start-qa.mjs";
 import assert from "node:assert/strict";
 import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
 import { formatLocaleScalarInput } from "../web/src/locale-number.js";
@@ -103,6 +104,8 @@ export async function verifyProbabilityLocales(browser, server) {
   };
   try {
     await open("en");
+    await preferLastApp(page);
+    await page.locator("[data-key-id=home]").tap();
     await page.locator("#sciHomeGrid [data-app=probsim]").tap();
     await field("bias").selectOption("probabilities");
     for (const from of trialLanguages) {

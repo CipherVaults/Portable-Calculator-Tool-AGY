@@ -147,7 +147,7 @@ async function exerciseKeys(page) {
   await page.locator('[data-prog-key="3"]').click();
   await page.keyboard.press("4");
   await page.locator("#tabScientificBtn").click();
-  await page.locator("#sciHomeGrid [data-app=calculate]").click();
+  assert.equal(await page.locator(".lcd-overlay").count(), 0);
   await page.locator('[data-key-id="5"]').click();
   await page.locator("#sciExprInput").focus();
   await page.keyboard.press("2");

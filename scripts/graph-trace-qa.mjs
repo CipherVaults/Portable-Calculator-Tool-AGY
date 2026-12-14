@@ -1,3 +1,4 @@
+import { preferLastApp } from "./instrument-start-qa.mjs";
 import assert from "node:assert/strict";
 import { startStaticServer } from "./serve-web.mjs";
 
@@ -405,6 +406,7 @@ export async function verifyGraphTrace(browser, {dir} = {}) {
         await page.setViewport({width:1280,height:800});
         await page.goto(server.url + "/index.html?view=scientific&lang=en");
         await page.waitFor('document.documentElement.dataset.engineReady === "true"',45000);
+        await preferLastApp(page);
         const ctx = controls(page);
         const initial = await ctx.activate();
         try {

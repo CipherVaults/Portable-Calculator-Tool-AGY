@@ -63,6 +63,7 @@ export async function verifyGraphZoom(browser, server, locales = ["en", "ar", "j
       });
       await page.goto(server.url + "/?view=scientific&lang=" + lang + "&theme=" + theme + "&scale=150");
       await page.waitForSelector("html[data-engine-ready=true]");
+      await key("home");
       await hit(page.locator("#sciHomeGrid [data-app=graph]"));
       await plot();
       const baseline = await sampleCount();

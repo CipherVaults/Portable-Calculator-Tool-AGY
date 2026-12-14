@@ -28,6 +28,7 @@ export async function verifyInstrumentSpeech(browser, server) {
     try {
       await page.goto(server.url + "/?view=scientific&lang=" + lang);
       await page.waitForSelector("html[data-engine-ready=true]");
+      await hit("home");
       const calculate = await page.locator("#sciHomeGrid [data-app=calculate]").getAttribute("aria-label");
       await check("1", words["sci.keyShortcut"].replace("{{key}}", "1").replace("{{item}}", calculate));
       await read("HOME");

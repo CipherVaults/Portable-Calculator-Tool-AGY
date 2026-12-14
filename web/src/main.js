@@ -99,6 +99,8 @@ import {
   normalizeFocusProfile,
   normalizeHistoryDockMode,
   resolveVisibleTools,
+  sciStartChoice,
+  sciStartEdits,
 } from "./focus-profiles.js";
 
 const AUTO_SAVE_DEBOUNCE_MS = 800;
@@ -2778,6 +2780,7 @@ async function boot() {
       settings.contrast = latest.contrast;
       applyContrastPref(latest.contrast, { persistLocal: false });
     }
+    const previousStart = sciStartChoice(settings);
     settings.sciFinish = latest.sciFinish;
     settings.tactileKeys = latest.tactileKeys !== false;
     settings.cardLayouts = latest.cardLayouts ?? structuredClone(DEFAULT_SETTINGS.cardLayouts);
@@ -2793,6 +2796,7 @@ async function boot() {
     if (digitsChanged) setDigitsMode(settings.digits, { persistLocal: false });
     if (languageChanged || digitsChanged) refreshLocalizedUi(false);
     else applyWorkspacePrefsToDom(settings, { persistLocal: false });
+    if (previousStart !== sciStartChoice(settings)) scientificTool?.onStartChanged();
     modals.syncSettingsUi();
   }
 
@@ -2889,7 +2893,19 @@ async function boot() {
 
   // Initialize Modals & Tools
   const postResultMode = () => settings.cardLayouts?.scientific?.postResultMode === "edit" ? "edit" : "answer";
+  // This preference belongs to the calculator, including the Scientific Mini.
+  // A write from the LCD must not reset the workspace or reopen a modal.
+  async function saveStartScreen(value) {
+    const edits = sciStartEdits(value);
+    if (!edits || !await writeSettings(edits)) return false;
+    try { syncChannel?.postMessage({ type: "scientific_start_changed" }); }
+    catch { /* The window activation read still sees the committed value. */ }
+    modals.syncSettingsUi();
+    scientificTool?.onStartChanged();
+    return true;
+  }
   const modals = initModals({
+    saveStartScreen,
     getSettings: () => settings,
     updateSettings: async (edits, { soundOnly = false } = {}) => {
       if (soundOnly) {
@@ -2986,7 +3002,7 @@ async function boot() {
   // A Mini may already be open. Read the committed preference from the store
   // so a delayed notification cannot restore an older choice.
   syncChannel?.addEventListener("message", (ev) => {
-    if (["scientific_continuation_changed", "locale_changed", "key_sound_changed"].includes(ev.data?.type)) reconcileDisplayPreferences();
+    if (["scientific_continuation_changed", "scientific_start_changed", "locale_changed", "key_sound_changed"].includes(ev.data?.type)) reconcileDisplayPreferences();
   });
   byId("settingsMiniModeSelect")?.addEventListener("change", syncMiniModeSegButtons);
   byId("settingsBtn")?.addEventListener("click", syncMiniModeSegButtons);
@@ -3293,7 +3309,8 @@ async function boot() {
       renderNavigation();
     },
     onPersistStateChange: (info) => renderSessionPersistBanner(info),
-    getResumeOnPowerOn: () => Boolean(settings.cardLayouts?.scientific?.resumeOnPowerOn),
+    getStartScreen: () => sciStartChoice(settings),
+    saveStartScreen,
     onOpenHistoryDock: () => historyDock?.openHistory(),
     isToolActive: () => activeTool === "scientific",
     getMemoryBank: () => sharedMemoryBank,

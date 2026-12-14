@@ -1,5 +1,6 @@
 // Exercise the built Settings dialog and its durable IndexedDB migration in Chromium.
 import assert from "node:assert/strict";
+import { verifyOpeningScreen } from "./instrument-start-qa.mjs";
 import { verifyInstrumentFinish } from "./instrument-finish-qa.mjs";
 import { verifyInstrumentSpeech, verifySleepingKeys } from "./instrument-speech-qa.mjs";
 import { verifyCatalogHistory } from "./catalog-history-qa.mjs";
@@ -102,6 +103,7 @@ async function checkSharedLanguage() {
     const fixed = await start("&lang=ja&digits=latin");
     await fixed.locator("#settingsBtn").click();
     await writer.locator("#settingsBtn").click();
+    await reader.locator("[data-key-id=home]").click();
     await reader.locator("#sciHomeGrid [data-app=calculate]").click();
     await reader.locator("#sciExprInput").fill("18+6*4");
     await reader.locator("#sciExprInput").evaluate(input => input.setSelectionRange(2, 4, "backward"));
@@ -255,12 +257,61 @@ async function checkScientificFinish() {
   console.log("Scientific finishes OK. Nine pairs, two windows, answer, layout, keyboard, reload, forced colors and five existing records.");
 }
 
-// Each of these checks creates its own disposable browser contexts. Bound the
-// number of concurrent suites so long navigation runs can share their idle time
-// without opening a page per locale at once. Keep migrations, shared-window
-// writes, and all checks on the outer settings page strictly sequential.
-async function checkIsolatedPages() {
+async function checkStartRecords() {
+  const visit = async () => {
+    await page.goto(server.url + "/?view=scientific");
+    await ready();
+  };
+  for (const [existing, expected] of [
+    [{resumeOnPowerOn:true}, "resume"], [{resumeOnPowerOn:false}, "home"],
+    [{startScreen:"unsupported"}, "calculate"], [{startScreen:"home", resumeOnPowerOn:true}, "home"],
+  ]) {
+    const scientific = { ...existing, finish: "retro", postResultMode: "edit" };
+    const raw = JSON.stringify({ schemaVersion:2, contrast:"normal", cardLayouts:{ scientific } });
+    await settingsRecord(raw, "normal");
+    await visit();
+    await page.locator("#settingsBtn").click();
+    await page.locator("[data-settings-target=scientific]").click();
+    assert.equal(await page.locator("#sciStartScreen").inputValue(), expected);
+    await page.locator("#closeSettingsBtn").click();
+    assert.equal(await page.locator("#sciHomeGrid").count(), Number(expected === "home"));
+    assert.equal(await settingsRecord(), raw, "reading an older choice should not rewrite it");
+  }
+  // Changing the choice from another workspace affects the first activation.
+  await page.goto(server.url + "/?view=date");
+  await ready();
+  await page.locator("#settingsBtn").click();
+  await page.locator("[data-settings-target=scientific]").click();
+  await page.locator("#sciStartScreen").selectOption("calculate");
+  await page.waitForSelector("#sciStartScreen:enabled");
+  await page.locator("#closeSettingsBtn").click();
+  await page.locator("#tabScientificBtn").click();
+  assert.equal(await page.locator(".lcd-overlay").count(), 0);
+  assert.deepEqual(JSON.parse(await settingsRecord()).cardLayouts.scientific,
+    { finish:"retro", postResultMode:"edit", startScreen:"calculate" });
+  const protectedDoc = '{"schemaVersion":3,"future":true}';
+  await settingsRecord(protectedDoc, null);
+  await visit();
+  await page.locator("[data-key-id=home]").click();
+  await page.locator("#sciHomeGrid [data-app=settings]").click();
+  await page.locator("#sciLcdMenu [data-setting=start]").click();
+  await page.locator("#sciLcdMenu [data-setting=start]").nth(1).click();
+  await page.locator(".lcd-settings-page [role=alert]").waitFor();
+  assert.equal(await page.locator('#sciLcdMenu [aria-pressed="true"]').getAttribute("data-option"), "1");
+  assert.equal(await settingsRecord(), protectedDoc);
+  await settingsRecord(null, null);
+  await page.goto(server.url);
+  await ready();
+  console.log("Start preferences OK. Legacy choices, safe fallback, first activation, preserved neighbors and a refused write.");
+}
+
+// All writes to the shared profile stay in one sequential task. The other
+// tasks own separate browser contexts. Three workers overlap navigations
+// without opening one browser per locale or weakening the hosted time limit.
+async function checkBrowserContexts() {
   const queue = [
+    checkSharedProfile,
+    () => verifyOpeningScreen(browser, server),
     () => verifyInstrumentFinish(browser, server),
     () => verifyWorksheetView(browser, server),
     () => verifyGraphWindow(browser, server),
@@ -305,18 +356,18 @@ async function checkIsolatedPages() {
       }
     }
   }
-  await Promise.all([runNext(), runNext()]);
-  if (failures.length) throw new AggregateError(failures, failures.length + " isolated browser checks failed");
-  console.log(total + " isolated browser checks passed in " + Math.ceil((performance.now() - started) / 1000) + "s.");
+  await Promise.all([runNext(), runNext(), runNext()]);
+  if (failures.length) throw new AggregateError(failures, failures.length + " browser context checks failed");
+  console.log(total + " browser context checks passed in " + Math.ceil((performance.now() - started) / 1000) + "s.");
 }
 
-try {
+async function checkSharedProfile() {
   await page.goto(server.url);
   await ready();
   assert.equal(JSON.parse(await settingsRecord()).contrast, "high");
   await checkSharedLanguage();
   await checkScientificFinish();
-  await checkIsolatedPages();
+  await checkStartRecords();
   const legacy = { schemaVersion: 1, theme: "retro", miniSciWidth: 390, miniSciHeight: 680,
     visibleTools: ["date", "percent"], focusProfile: "custom", confirmCountdownEdit: false };
   for (const [mirror, expected] of [[null, "high"], ["broken", "high"], ["more", "high"], ["system", "system"], ["normal", "normal"]]) {
@@ -521,7 +572,11 @@ try {
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#settingsBtn").evaluate(n => n === document.activeElement), true);
   assert.deepEqual(failures, []);
-  console.log("Settings QA passed: 5 legacy migrations, durable preference and override, 3 protected documents, overlapping theme/contrast and Mini writes, failed-write controls and mirrors, 4 theme transitions, OS contrast, focus restoration, both Scientific choices in a second open window, forced colors across three finishes and 120 locale/size/scale combinations.");
+}
+
+try {
+  await checkBrowserContexts();
+  console.log("Settings QA passed: 5 legacy migrations, durable preference and override, 3 protected documents, overlapping theme/contrast and Mini writes, failed-write controls and mirrors, 4 theme transitions, OS contrast, focus restoration, Scientific preferences in a second open window, forced colors across three finishes and 120 locale/size/scale combinations.");
 } finally {
   await browser.close();
   await server.close();

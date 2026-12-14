@@ -225,7 +225,7 @@ await verify(profile, ["--view=scientific"], async ({attach, launch, parked, gon
     assert.equal(measured.dir, lang === "ar" ? "rtl" : "ltr");
     await cancel(first, lang === "ja" || lang === "ar");
   }
-  await first.evaluate('sciHomeGrid.querySelector("[data-app=calculate]").click();sciExprInput.focus()');
+  await first.evaluate("sciExprInput.focus()");
   await first.send("Input.insertText", {text:"18+6"});
   // Close before the normal save delay. The next main window must restore this draft.
   await first.evaluate(request);
@@ -318,7 +318,7 @@ await verify(profile, ["--view=standard"], async ({attach, launch, parked}) => {
 const conflict = temporary();
 await verify(conflict, ["--view=scientific", "--lang=zh-Hans"], async ({attach}) => {
   const page = await attach(main);
-  await page.evaluate('sciHomeGrid.querySelector("[data-app=calculate]").click();sciExprInput.focus()');
+  await page.evaluate("sciExprInput.focus()");
   // Simulate another revision arriving before this draft can be stored.
   await page.evaluate('localStorage.setItem("pcalc:instrument:main",JSON.stringify({version:99}))');
   await page.send("Input.insertText", {text:"11+15"});

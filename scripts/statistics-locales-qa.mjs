@@ -1,3 +1,4 @@
+import { preferLastApp } from "./instrument-start-qa.mjs";
 import assert from "node:assert/strict";
 import { formatLocaleScalarInput, parseLocalizedNumber, splitLocalizedList } from "../web/src/locale-number.js";
 import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
@@ -55,6 +56,8 @@ export async function verifyStatisticsLocales(browser, server) {
     };
     try {
       await open(lang);
+      await preferLastApp(page);
+      await page.locator("[data-key-id=home]").click();
       await page.locator("#sciHomeGrid [data-app=stat]").click();
       const batch = field("batch");
       const reveal = async () => batch.evaluate(el => { el.closest("details").open = true; });

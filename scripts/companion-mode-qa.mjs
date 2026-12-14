@@ -49,6 +49,7 @@ export async function verifyCompanionModes(browser, server) {
       await page.goto(server.url + "/?view=scientific&digits=latin&" + new URLSearchParams({ lang, theme, scale }));
       await page.locator('html[data-engine-ready="true"]').waitFor();
       await open();
+      await click("#companionHomeBtn");
       await panel("home");
       await click("[data-launch-app=calculate]");
       await page.waitForFunction(() => !history.state?.companion);

@@ -21,6 +21,10 @@ export function instrumentSettingItems(s, apply) {
     })),
   });
   const items = [
+    // Zero is available in every app. Keep the numbered settings in place.
+    pick("start", t("lcd.startScreen"), [
+      ["calculate", t("lcd.calculate")], ["home", t("sci.home")], ["resume", t("lcd.resume")],
+    ], s.start, true),
     entry("enlarge", t(s.enlarged ? "sci.regularKeys" : "sci.largeKeys"), !s.enlarged),
     pick("angle", t("sci.angleUnit"), [
       ["deg", "DEG", t("units.name.deg")], ["rad", "RAD", t("units.name.rad")], ["grad", "GRAD", t("units.name.grad")],
@@ -89,6 +93,7 @@ export function createSettingPanel({ select, move, back, done }) {
   const toolbar = pane.querySelector(".sci-wb-topbar");
   let frame = null, savedTop = 0, focusNext = false;
   let stopPreview;
+  let returnTo = button;
   const active = () => !host.hidden;
   const current = () => host.querySelector('[aria-current="true"]');
   const wantsFocus = () => focusNext || host.contains(document.activeElement);
@@ -118,7 +123,8 @@ export function createSettingPanel({ select, move, back, done }) {
       host.replaceChildren();
       frame = null;
       focusNext = false;
-      if (restore) button.focus({ preventScroll: true });
+      if (restore) (returnTo.isConnected ? returnTo : button).focus({ preventScroll: true });
+      returnTo = button;
     }
   };
   function render(next, options, display, plotPreview) {
@@ -141,6 +147,12 @@ export function createSettingPanel({ select, move, back, done }) {
       });
       const choices = el("div", { className: "instrument-choices" });
       host.replaceChildren(heading);
+      if (frame.origin !== "settings" && frame.items[0]?.key === "start") {
+        host.append(el("p", { className: "companion-note", text: t("lcd.startHint") }));
+        if (options.startError) host.append(el("p", {
+          className: "companion-note", text: t("modal.settings.saveError"), attrs: { role: "alert" },
+        }));
+      }
       if (display) {
         const sample = el("div", {
           className: "instrument-sample", attrs: { dir: "ltr", "aria-hidden": "true" },
@@ -197,12 +209,15 @@ export function createSettingPanel({ select, move, back, done }) {
     event.preventDefault();
     event.stopPropagation();
   });
+  function openFrom(source) {
+    if (button.disabled || active()) return;
+    returnTo = source;
+    focusNext = true;
+    select(null);
+  }
   button.addEventListener("click", () => {
     if (active()) done();
-    else {
-      focusNext = true;
-      select(null);
-    }
+    else openFrom(button);
   });
-  return { active, wantsFocus, render };
+  return { active, wantsFocus, render, openFrom };
 }

@@ -1,3 +1,4 @@
+import { preferLastApp } from "./instrument-start-qa.mjs";
 import assert from "node:assert/strict";
 import { startStaticServer } from "./serve-web.mjs";
 
@@ -337,6 +338,7 @@ test("AC in Equation clears its coefficient and leaves the worksheet correction 
 
 test("reloading the History tab keeps a draft attached to its original row", ctx =>
   verifyCorrectionReturn(ctx, async ({ page, tap }) => {
+    await preferLastApp(page);
     await tap("next");
     // The worksheet input is detached while History is visible.
     await page.waitFor('(' + saved + ')?.tab === "history"');

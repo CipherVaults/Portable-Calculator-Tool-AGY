@@ -87,6 +87,29 @@ export function sciFinishEdits(raw) {
   };
 }
 
+// The physical ON key and both Settings views read the same durable choice.
+// Keep the intent of explicit two-way preferences from earlier previews.
+const SCI_STARTS = ["calculate", "home", "resume"];
+
+export function sciStartChoice(settings) {
+  const prefs = settings?.cardLayouts?.scientific;
+  if (SCI_STARTS.includes(prefs?.startScreen)) return prefs.startScreen;
+  if (prefs?.resumeOnPowerOn === true) return "resume";
+  if (prefs?.resumeOnPowerOn === false) return "home";
+  return "calculate";
+}
+
+export function sciStartEdits(startScreen) {
+  if (!SCI_STARTS.includes(startScreen)) return null;
+  return {
+    cardLayouts: layouts => {
+      const scientific = { ...layouts?.scientific, startScreen };
+      delete scientific.resumeOnPowerOn;
+      return { ...layouts, scientific };
+    },
+  };
+}
+
 export function normalizeHistoryDockMode(raw) {
   if (!raw || typeof raw !== "string") return "auto";
   const low = raw.trim().toLowerCase();

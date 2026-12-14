@@ -153,6 +153,7 @@ export async function verifyComposition(browser, server) {
       assert.deepEqual(counts, [0, 1, 2]);
 
       await page.click("#tabScientificBtn");
+      await page.locator("[data-key-id=home]").click();
       await page.locator("#sciHomeGrid [data-app=calculate]").click();
       // A pending timer, a keyup or pagehide can all save the worksheet
       // without a text input event. Only confirmed characters may survive.

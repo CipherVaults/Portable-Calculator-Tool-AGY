@@ -52,6 +52,7 @@ export async function verifyOfflineUpdate(browser) {
     await page.goto(start);
     await page.waitFor(ready, 30000);
     assert.deepEqual(await versions(), [oldName]);
+    await page.evaluate("sciHomeBtn.click()");
     await page.evaluate(`document.querySelector('#sciHomeGrid [data-app="calculate"]').click()`);
     await page.waitFor('document.getElementById("sciExprInput").offsetWidth > 0');
     await page.evaluate(`{

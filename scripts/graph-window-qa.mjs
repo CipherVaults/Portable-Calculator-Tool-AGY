@@ -1,3 +1,4 @@
+import { preferLastApp } from "./instrument-start-qa.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -63,6 +64,8 @@ export async function verifyGraphWindow(browser, server) {
       });
       await page.goto(server.url + "/?view=scientific&lang=" + lang + "&theme=" + theme + "&scale=150");
       await page.waitForSelector("html[data-engine-ready=true]");
+      await preferLastApp(page);
+      await key("home");
       await press(page.locator("#sciHomeGrid [data-app=graph]"));
       await draw();
       await key("prev");

@@ -22,6 +22,7 @@ export async function verifyGraphCorrection(browser, server) {
     try {
       await page.goto(server.url + "/?view=scientific&lang=" + lang + "&theme=" + theme + "&scale=150");
       await page.waitForSelector("html[data-engine-ready=true]");
+      await key("home");
       await press("#sciHomeGrid [data-app=graph]");
       for (const [name, source, start, selected, replacement, via] of [
         ["y1", "π+１．２．３x", 5, "．", "/", "lcd"],

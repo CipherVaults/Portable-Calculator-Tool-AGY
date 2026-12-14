@@ -151,7 +151,7 @@ function localePane(lang, source, catalog) {
     if (examples[id]) body += worked(examples[id]);
     if (id === "scientific") body += p(c.errors) + '<h3>' + esc(app("platform.companion")) + '</h3>' +
       p(app("platform.linkManual")) + '<h3>' + esc(app("platform.instrumentSettings")) + '</h3>' +
-      p(app("lcd.displayManual")) + p(app("lcd.plotManual")) +
+      p(app("lcd.startManual")) + p(app("lcd.displayManual")) + p(app("lcd.plotManual")) +
       '<h3>' + esc(app("modal.sound.sound")) + '</h3>' + p(app("modal.sound.manual"));
     if (id === "standard") body += table(c.memory, [u.key, u.action], [
       ["MC / MR", c.recall], ["M+ / M− / MS", c.adjust], ["1/x · x² · √x", c.unary],

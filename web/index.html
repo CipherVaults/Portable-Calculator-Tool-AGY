@@ -1946,6 +1946,15 @@
         <section class="settings-category" aria-labelledby="settings-scientific">
           <h2 id="settings-scientific" tabindex="-1" data-i18n="modal.settings.sectionScientific">Scientific &amp; Calculator</h2>
           <div class="settings-field">
+            <label class="settings-label" for="sciStartScreen" data-i18n="lcd.startScreen">Opening screen</label>
+            <select class="history-filter" id="sciStartScreen" aria-describedby="sciStartHint">
+              <option value="calculate" data-i18n="lcd.calculate">Calculate</option>
+              <option value="home" data-i18n="sci.home">HOME</option>
+              <option value="resume" data-i18n="lcd.resume">Last app</option>
+            </select>
+            <p class="settings-hint" id="sciStartHint" data-i18n="lcd.startHint">Choose what appears at launch and after pressing ON to wake the calculator. Your drafts stay in place.</p>
+          </div>
+          <div class="settings-field">
             <label class="settings-label" for="sciAfterResult" data-i18n="modal.settings.afterResult">After a Scientific calculation</label>
             <select class="history-filter" id="sciAfterResult" aria-describedby="afterResultHint">
               <option value="answer" data-i18n="modal.settings.useResult">Use the answer</option>
@@ -2000,10 +2009,6 @@
             </div>
             <div role="status" class="settings-hint" id="keySoundError" hidden data-i18n="modal.sound.error">Sound is unavailable. You can keep calculating.</div>
           </div>
-          <label class="settings-toggle-row" for="settingsSciResumeCheckbox">
-            <span><strong data-i18n="modal.settings.sciResumePowerOn">Resume last app on power-on</strong><span class="contrast-description" data-i18n="modal.settings.sciResumePowerOnHint">Return to your last active app instead of HOME after powering off.</span></span>
-            <input class="settings-checkbox" type="checkbox" id="settingsSciResumeCheckbox">
-          </label>
           <div class="settings-field" id="settingsFinishField">
             <span class="settings-label" data-i18n="modal.settings.sciFinish">AGY-100 Pro finish</span>
             <div class="mode-toggle" id="settingsSciFinishToggle" role="group" aria-label="AGY-100 Pro finish" aria-describedby="settingsFinishHint" data-i18n-aria-label="modal.settings.sciFinish">

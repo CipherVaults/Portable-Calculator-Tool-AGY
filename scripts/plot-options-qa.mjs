@@ -1,3 +1,4 @@
+import { preferLastApp } from "./instrument-start-qa.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { SHIPPING_LOCALES } from "./scientific-startup-qa.mjs";
@@ -60,6 +61,8 @@ export async function verifyPlotOptions(browser, server, languages = SHIPPING_LO
       const theme = ["terminal","retro","daylight"][i % 3];
       await page.goto(server.url + "/?view=scientific&scale=150&lang=" + lang + "&theme=" + theme);
       await page.waitForSelector("html[data-engine-ready=true]");
+      await preferLastApp(page);
+      await key("home");
       await tap(loc("#sciHomeGrid [data-app=graph]"));
       await committed();
       assert.equal(await loc(".ig-companion .ig-coordinate").count(), 0, "no unexplained point under integral");

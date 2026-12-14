@@ -55,6 +55,7 @@ export async function verifyLcdSettings(browser, server) {
       const theme = ["terminal", "daylight", "retro"][idx % 3];
       await page.goto(server.url + "/?view=scientific&scale=150&lang=" + lang + "&theme=" + theme);
       await ready();
+      await page.locator("[data-key-id=home]").click();
       await open();
       await settings();
       await check();

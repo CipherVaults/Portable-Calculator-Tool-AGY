@@ -2,7 +2,7 @@
 
 **Development preview** · Changes since 2.3.0
 
-Scientific now opens at HOME on a fresh start. Choose Calculate to enter a formula, Geometry to work with shapes, or Graph & Table to see how a formula behaves. If you return to an existing session, you can pick up your work where you left it.
+Scientific opens in **Calculate**. Press **HOME** to see the 17 apps and the new **Settings** tile (I). Choose **Opening screen** to start on HOME or return to your last app and tab instead. The same choice applies when you turn the calculator back on. Switching tools keeps your current work in place.
 
 ## Three things to try
 

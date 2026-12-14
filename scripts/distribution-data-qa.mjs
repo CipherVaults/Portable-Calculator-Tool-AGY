@@ -1,3 +1,4 @@
+import { preferLastApp } from "./instrument-start-qa.mjs";
 import assert from "node:assert/strict";
 import { parseLocalizedNumber, splitLocalizedList, formatLocaleScalarInput, translateNumberDraft } from "../web/src/locale-number.js";
 import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
@@ -81,6 +82,8 @@ async function checkLanguageChange(browser, server) {
   };
   try {
     await load("de");
+    await preferLastApp(page);
+    await key("home");
     await key("3");
     await field("x").fill("1,5");
     await field("sigma").fill("1,234");
@@ -167,6 +170,7 @@ export async function verifyDistributionData(browser, server) {
     try {
       await page.goto(server.url + "/?view=scientific&scale=150&lang=" + lang);
       await page.waitForSelector("html[data-engine-ready=true]");
+      await preferLastApp(page);
       await open("distribution");
       assert.equal(await field("lo").isVisible(), false);
       await field("mean").fill("4");

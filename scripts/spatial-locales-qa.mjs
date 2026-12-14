@@ -1,3 +1,4 @@
+import { preferLastApp } from "./instrument-start-qa.mjs";
 import assert from "node:assert/strict";
 import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
 
@@ -33,6 +34,8 @@ export async function verifySpatialNumbers(browser, server) {
   };
   try {
     await open("de");
+    await preferLastApp(page);
+    await page.locator("[data-key-id=home]").click();
     await page.locator("#sciHomeGrid [data-app=graph3d]").click();
     await pane.locator(".g3-legend [data-g3-slot]").first().waitFor();
     await field("kind").selectOption("sphere");

@@ -67,6 +67,7 @@ export async function verifyCompanionNavigation(browser, server) {
         assert.ok(now.every((v, i) => Math.abs(v - initial[i]) <= 1), lang + " EXE moved " + step);
       };
       await open();
+      await page.click("#companionHomeBtn");
       await reachLast("[data-launch-app]");
       await page.click("[data-launch-app=calculate]");
       await page.waitForFunction(() => !history.state?.companion);
@@ -105,7 +106,7 @@ export async function verifyCompanionNavigation(browser, server) {
       await page.locator("#sciWbGraphPane table tr").first().waitFor();
       await press("Home", "app", "table");
       await press("Enter", "app");
-      assert.equal(await page.locator("[data-launch-app]").count(), 17);
+      assert.equal(await page.locator("[data-launch-app]").count(), 18);
       await page.click("[data-launch-app=calculate]");
       await page.waitForFunction(() => !history.state?.companion);
       await input.waitFor();
@@ -147,6 +148,7 @@ async function verifyShortPhone(browser, server) {
     await p.locator("#phoneInstrumentBtn").tap();
     assert.equal((await settle()).top, before, "Back must preserve the scroll position");
     await open();
+    await p.locator("#companionHomeBtn").tap();
     await p.locator("[data-launch-app=calculate]").tap();
     assert.ok((await settle()).whole, "Opening Calculate must show the whole LCD");
     await open();

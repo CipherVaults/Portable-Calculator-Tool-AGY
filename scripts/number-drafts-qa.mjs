@@ -1,3 +1,4 @@
+import { preferLastApp } from "./instrument-start-qa.mjs";
 // Compare the requests produced by the built UI. Numeric values are
 // strings for decimal34 and numbers for floating-point operations.
 import assert from "node:assert/strict";
@@ -43,6 +44,7 @@ async function verifyDraftPair(page, origin, from, to) {
   const value = { ja: "１．２３４", "zh-Hans": "１．２３４", ko: "１．２３４", ar: "١٫٢٣٤" }[from] ??
     formatLocaleScalarInput("1.234", from);
   await load(from);
+  await preferLastApp(page);
   await open("equation");
   const coefficient = control("#sci-equation-a");
   await coefficient.fill(value);

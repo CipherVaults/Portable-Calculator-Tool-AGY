@@ -1,5 +1,6 @@
 // Install the pinned browser driver with npm ci --prefix scripts. Use the installed
 // Chromium browser, or set PCT_CHROMIUM to a specific local executable.
+import { preferLastApp } from "./instrument-start-qa.mjs";
 import { chromium } from "playwright-core";
 import { findLocalBrowser } from "./browser-boot.mjs";
 import { startStaticServer } from "./serve-web.mjs";
@@ -67,6 +68,8 @@ export async function runMathUi(cases = [], serverOptions = {}) {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(server.url + "/?view=scientific&lang=en");
     await page.waitForSelector('html[data-engine-ready="true"]');
+    // Saved-form exercises explicitly ask for their previous tab on restart.
+    await preferLastApp(page);
     const loc = (s) => page.locator(s);
     const key = (id) => loc('[data-key-id="' + id + '"]').click();
     const menu = (v) =>

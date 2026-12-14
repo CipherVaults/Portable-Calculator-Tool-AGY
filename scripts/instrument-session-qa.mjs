@@ -1,3 +1,4 @@
+import { preferLastApp } from "./instrument-start-qa.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { startStaticServer } from "./serve-web.mjs";
@@ -32,6 +33,7 @@ export async function verifyInstrumentSession(browser) {
     );
   try {
     const main = await create("view=scientific&lang=en");
+    await preferLastApp(main);
     await open(main, "calculate");
     await input(main, "#sciExprInput", "47+");
     await main.evaluate("sciExprInput.setSelectionRange(2,2)");

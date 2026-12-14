@@ -212,8 +212,8 @@ async function runAuditUiAndQolRegression() {
       return true;
     });
 
-    // UX-03, UX-06, UX-16, UX-18, UX-20, QoL #2 (edge-to-edge OFF), QoL #3 (OFF->ON HOME + opt-in Resume)
-    await check("audit-ui-ux-and-power-qol", "Save banner, shifted aria-label, history aria-expanded, worker restart, atomic import rollback, full-LCD OFF, OFF->ON HOME & Resume toggle", async () => {
+    // UX-03, UX-06, UX-16, UX-18, UX-20, QoL #2 (edge-to-edge OFF), QoL #3 (OFF to ON with the configured start screen)
+    await check("audit-ui-ux-and-power-qol", "Save banner, shifted aria-label, history aria-expanded, worker restart, atomic import rollback, full-LCD OFF, Calculate on wake, HOME and Last app", async () => {
       await page.goto(server.url + "/?view=scientific&lang=en");
       await page.waitForSelector('html[data-engine-ready="true"]');
       // UX-03
@@ -272,10 +272,10 @@ async function runAuditUiAndQolRegression() {
       await page.waitForFunction(() => document.documentElement.dataset.theme === "terminal");
       await page.click("#closeSettingsBtn");
 
-      // QoL #2 & #3: Evaluate 42, SHIFT+AC full-LCD OFF, ON -> HOME (default), preserve Ans, then opt-in Resume
+      // QoL #2 & #3: Evaluate 42, SHIFT+AC full-LCD OFF, ON -> Calculate, preserve Ans, then use HOME and Last app
       await page.click('[data-key-id="home"]');
       await page.click('[data-app="calculate"]');
-      await page.fill("#sciExprInput", "42");
+      await page.fill("#sciExprInput", "6*7");
       await page.click('[data-key-id="exe"]');
       await page.waitForFunction(() => (document.getElementById("sciDisplay")?.textContent || "").trim() === "42");
       await page.click('[data-key-id="shift"]');
@@ -294,25 +294,37 @@ async function runAuditUiAndQolRegression() {
       });
       if (!offOk) return "SHIFT+AC did not blank full LCD edge-to-edge";
       await page.click('[data-key-id="on"]');
-      await page.locator("#sciHomeGrid").waitFor({ state: "visible" });
-      await page.click('[data-app="calculate"]');
+      if (await page.locator("#sciHomeGrid").count()) return "default wake covered Calculate";
+      if (await page.locator("#sciExprInput").inputValue() !== "6*7") return "wake lost the worksheet";
       await page.fill("#sciExprInput", "Ans+1");
       await page.click('[data-key-id="exe"]');
       await page.waitForFunction(() => (document.getElementById("sciDisplay")?.textContent || "").trim() === "43");
 
-      // Enable Settings opt-in Resume on power-on
-      await page.click("#settingsBtn");
-      await page.click('[data-settings-target="scientific"]');
-      const resumeBox = page.locator("#settingsSciResumeCheckbox");
-      if (await resumeBox.isChecked()) return "resumeOnPowerOn should default to false";
-      await resumeBox.check();
-      await page.click("#closeSettingsBtn");
-      await page.click('[data-key-id="shift"]');
-      await page.click('[data-key-id="ac"]');
-      await page.waitForFunction(() => document.getElementById("sciLcd")?.dataset.power === "off");
-      await page.click('[data-key-id="on"]');
-      await page.locator("#sciExprInput").waitFor({ state: "visible" });
-      if (await page.locator("#sciHomeGrid").isVisible()) return "opt-in resume opened HOME instead of Calculate";
+      async function opening(value) {
+        await page.click("#settingsBtn");
+        await page.click('[data-settings-target="scientific"]');
+        const start = page.locator("#sciStartScreen");
+        const previous = await start.inputValue();
+        await start.selectOption(value);
+        await page.waitForFunction(() => !document.getElementById("sciStartScreen").disabled);
+        if (await start.inputValue() !== value) throw new Error("Opening screen could not be saved");
+        await page.click("#closeSettingsBtn");
+        return previous;
+      }
+      async function cycle() {
+        await page.click('[data-key-id="shift"]');
+        await page.click('[data-key-id="ac"]');
+        await page.waitForFunction(() => document.getElementById("sciLcd").dataset.power === "off");
+        await page.click('[data-key-id="on"]');
+      }
+      if (await opening("home") !== "calculate") return "the default opening screen should be Calculate";
+      await cycle();
+      await page.locator("#sciHomeGrid").waitFor({ state: "visible" });
+      await page.click('[data-app="equation"]');
+      if (await opening("resume") !== "home") return "HOME was not retained";
+      await cycle();
+      if (await page.locator("#sciHomeGrid").count()) return "Last app opened HOME";
+      if (await page.locator("#card-scientific").getAttribute("data-lcd-app") !== "equation") return "Last app lost Equation";
       return true;
     });
 
@@ -324,9 +336,7 @@ async function runAuditUiAndQolRegression() {
       try {
         await mPage.goto(server.url + "/?view=scientific&lang=en");
         await mPage.waitForSelector('html[data-engine-ready="true"]');
-        // HOME can cover the still-mounted worksheet. Enter Calculate by touch
-        // before testing its keys. On HOME, 2 selects another application.
-        await mPage.locator('#sciHomeGrid [data-app="calculate"]').tap();
+        // The first digit should enter the worksheet directly.
         await mPage.locator("#sciHomeGrid").waitFor({ state: "hidden" });
         await mPage.locator("#sciExprInput").waitFor({ state: "visible" });
         const mode = await mPage.locator("#sciExprInput").getAttribute("inputmode");

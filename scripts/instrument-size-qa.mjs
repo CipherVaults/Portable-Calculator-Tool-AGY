@@ -39,6 +39,7 @@ export async function verifyInstrumentSize(browser, server) {
     try {
       await page.goto(server.url + "/?view=scientific&lang=" + lang + "&theme=" + theme + "&scale=150");
       await page.waitForSelector("html[data-engine-ready=true]");
+      await page.locator("[data-key-id=home]").tap();
       await page.locator("#sciHomeGrid [data-app=calculate]").tap();
       await page.locator("#sciExprInput").fill("12+34");
       const normal = await read();
@@ -47,7 +48,7 @@ export async function verifyInstrumentSize(browser, server) {
       const zoom = page.locator("#sciPhoneZoom");
       if (split) {
         await page.locator("#sciSetupKey").click();
-        await page.locator("#sciLcdMenu button").first().click();
+        await page.locator("#sciLcdMenu [data-setting=enlarge]").click();
       } else {
         await zoom.tap();
       }
