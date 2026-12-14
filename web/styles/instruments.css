@@ -2366,7 +2366,8 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
 .phone-switch { display: none; }
 @media (max-width: 640px) {
   :root[data-layout="phone"] body:not(.is-mini-mode) #mainToolTabs,
-  #tool-percent .inst-shell-head, #pctModeStrip { display: none; }
+  #tool-percent .inst-shell-head, #pctModeStrip,
+  #tool-date .inst-shell-head, #dctModeStrip { display: none; }
   :root[data-layout="phone"] body:not(.is-mini-mode) .header-brand-text {
     position: absolute;
     clip-path: inset(50%);
@@ -2377,7 +2378,7 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
     gap: .4rem;
   }
   :root[data-layout="phone"] body:not(.is-mini-mode) #phoneWorkspace,
-  #phonePctMode, #phoneUnitCategory {
+  #phonePctMode, #phoneUnitCategory, #phoneDateMode {
     display: block;
     min-inline-size: 0;
     min-block-size: 44px;
@@ -2390,11 +2391,11 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
     border: 1px solid var(--inst-subcard-border);
     border-radius: var(--radius-key);
   }
-  #phonePctMode, #phoneUnitCategory { inline-size: 100%; color: var(--accent-gold); font-size: max(1rem, 16px); }
+  #phonePctMode, #phoneUnitCategory, #phoneDateMode { inline-size: 100%; color: var(--accent-gold); font-size: max(1rem, 16px); }
   #phoneWorkspace { flex: 1 1 9.2rem; inline-size: 9.2rem; }
   #focusProfileChipBtn { max-inline-size: 100%; min-block-size: 44px; }
   #focusProfileChipLabel { white-space: normal; overflow-wrap: anywhere; }
-  #tool-percent .inst-shell, #card-units { min-inline-size: 0; padding: .45rem; }
+  #tool-percent .inst-shell, #card-units, #tool-date .inst-shell { min-inline-size: 0; padding: .45rem; }
   #card-units .inst-shell-head, #card-units .units-cat-pills { display: none; }
   #phoneUnitCategory { margin-block-end: .45rem; }
   #card-units .units-stage-card { padding: 0; border: none; background: transparent; box-shadow: none; }
@@ -2475,3 +2476,180 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
   direction: ltr;
   text-align: end;
 }
+
+/* Date cards may be narrow beside the History pane on a full desktop. */
+#tool-date .dct-controls-card { container: date-controls / inline-size; }
+#tool-date .dct-calendar-card { container: calendar / inline-size; }
+#tool-date .dct-hero-clock-card { container: countdown / inline-size; }
+#tool-date .dct-input-stage { container: date-entry / inline-size; }
+#tool-date .dct-mode-hero { container: date-result / inline-size; }
+#tool-date :is(.dct-pill-btn, .mode-btn, .today-btn, .dct-bottom-cta button, .dct-controls-card label, .dct-input-stage label, .inst-mode-pill, .date-working button) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  text-wrap: balance;
+}
+#tool-date :is(.dct-op-toggle, .dct-from-toggle, .dct-leap-row .mode-toggle) {
+  max-inline-size: 100%;
+  flex-wrap: wrap;
+}
+#tool-date :is(.dct-op-toggle, .dct-from-toggle, .dct-leap-row) .mode-btn {
+  flex: 1 1 auto;
+}
+#tool-date :is(.cd-target-row, .dct-custom-start-row, .cd-label-mark-row) {
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+}
+#tool-date :is(.dct-controls-card, .dct-input-stage) .date-row {
+  flex-wrap: wrap;
+  gap: .3rem;
+}
+#tool-date .date-row input {
+  flex: 1 1 10.5rem;
+  min-inline-size: min(100%, 10.5rem);
+  max-inline-size: 100%;
+}
+#tool-date :is(.input-row, .date-row, .dct-seg-box, .dct-info-hero, .dct-hero-summary, .dct-cal-chip, .dct-cal-chip span) {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+#tool-date :is(.dct-ctrl-actions, .dct-bottom-cta) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.2rem), 1fr));
+}
+#tool-date .dct-cal-chip { flex-wrap: wrap; max-inline-size: 100%; }
+#tool-date .dct-seg-lbl { letter-spacing: normal; text-align: center; overflow-wrap: anywhere; }
+#tool-date .dct-seg-box { padding-inline: .14rem; }
+#tool-date .dct-seg-val { font-size: clamp(1rem, 8.8cqi, 1.95rem); }
+#tool-date #cdSegDays.long-days { font-size: clamp(.88rem, 4.3cqi, 1.36rem); }
+#tool-date .dct-hero-result .result-value {
+  text-wrap: balance;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  font-size: clamp(1.08rem, 7cqi, 1.92rem);
+}
+#tool-date :is(.info-val, .info-key) { min-inline-size: 0; overflow-wrap: anywhere; }
+#tool-date .mini-cal-weekdays, #tool-date .mini-cal-grid {
+  column-gap: clamp(2px, .95cqi, .28rem);
+}
+#tool-date .mini-cal-cell {
+  min-inline-size: 0;
+  padding-inline: 0;
+  min-block-size: 38px;
+  font-size: clamp(.75rem, 5.4cqi, .95rem);
+}
+#tool-date .mini-cal-dow {
+  font-size: clamp(11px, 4.1cqi, .68rem);
+  text-transform: none;
+  letter-spacing: normal;
+}
+#tool-date .mini-cal-nav { flex: none; padding-inline: .3rem; }
+#tool-date .mini-cal-title { min-inline-size: 0; overflow-wrap: anywhere; text-wrap: balance; }
+#tool-date .mini-cal-head { gap: .25rem; }
+@container calendar (max-width: 22rem) {
+  #tool-date .mini-cal-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  #tool-date .mini-cal-today { grid-column: 1 / -1; justify-self: stretch; }
+}
+@container date-controls (max-width: 28rem) {
+  #tool-date :is(.cd-target-row, .dct-custom-start-row, .cd-label-mark-row, .dct-target-row) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container date-controls (max-width: 25.8rem) {
+  #tool-date .dct-ctrl-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container date-controls (max-width: 19.6rem) {
+  #tool-date .dct-bottom-cta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #tool-date .dct-bottom-cta .calc-btn { grid-column: 1 / -1; }
+}
+@container date-entry (max-width: 32rem) {
+  #tool-date :is(.dct-dual-stage, .dct-add-top-row) { grid-template-columns: minmax(0, 1fr); }
+  #tool-date .dct-swap-dial { justify-self: center; }
+}
+@container date-entry (max-width: 14rem) {
+  #tool-date .dct-add-grid { column-gap: .36rem; }
+  #tool-date .dct-offset-wrap input { padding-inline: .15rem; }
+}
+@container date-result (max-width: 19rem) {
+  #tool-date .dct-info-hero .info-rows { grid-template-columns: minmax(0,1fr); gap: .1rem; }
+  #tool-date .info-key:not(:first-child) { margin-block-start: .35rem; }
+}
+@container countdown (max-width: 41rem) {
+  #tool-date .dct-hero-row { grid-template-columns: minmax(0, 1fr); gap: .45rem; }
+  #tool-date .dct-seg-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .28rem; }
+}
+@container countdown (max-width: 16rem) {
+  #tool-date .dct-seg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (pointer: coarse) {
+  #tool-date :is(.mini-cal-cell, .mini-cal-nav, .today-btn, .dct-pill-btn, .mode-btn, .dct-bottom-cta button, .input-row input, .input-row select, .quick-pill, .date-working button) {
+    min-block-size: 44px;
+  }
+}
+@media (max-width: 640px) {
+  :root[data-active-tool="date"] #mainWorkspace { padding-inline: .3rem; }
+  #tool-date .inst-shell { padding: .35rem; gap: .45rem; }
+  #card-countdown-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: .45rem; }
+  #tool-date :is(.dct-controls-card, .dct-calendar-card, .dct-input-stage, .dct-mode-hero, .dct-hero-clock-card) {
+    padding: .46rem;
+  }
+  #tool-date .dct-calendar-card { padding-inline: .2rem; }
+  #tool-date .dct-hero-clock-card .dct-hero-meta { flex-wrap: wrap; }
+  #tool-date .dct-ctrl-actions { gap: .3rem; }
+  #tool-date .dct-pill-btn, #tool-date .dct-bottom-cta button {
+    padding: .2rem .32rem;
+    line-height: 1.2;
+  }
+  #tool-date :is(.dct-offset-wrap .sign-toggle-btn, .dct-swap-dial) { min-inline-size: 44px; min-block-size: 44px; }
+  #tool-date .dct-add-grid .input-row { align-self: end; }
+  #tool-date .dct-op-toggle .mode-btn { padding-inline: .32rem; }
+  #tool-date .dct-custom-start-row { padding-inline: .28rem; }
+  #tool-date .date-row .today-btn { flex: 1 1 auto; }
+}
+
+#cdSavedSelect {
+  min-inline-size: 0;
+  inline-size: 100%;
+  min-block-size: 44px;
+  color: var(--text-primary);
+  background: var(--inst-input-bg);
+  border: 1px solid var(--inst-input-border);
+  border-radius: var(--radius-key);
+  font: inherit;
+  padding-inline: .38rem;
+}
+#cdDetailsBtn {
+  margin-block-start: .25rem;
+  min-block-size: 32px;
+  padding-inline: .7rem;
+  border: 1px solid var(--inst-subcard-border);
+  border-radius: var(--radius-key);
+  background: var(--inst-subcard-bg);
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  white-space: normal;
+  max-inline-size: 100%;
+}
+#cdStatus { overflow-wrap: anywhere; text-wrap: pretty; }
+#cdStatus:lang(ja), #cdStatus:lang(zh-Hans), #cdStatus:lang(ko) { text-wrap: balance; }
+#tool-date .dct-ctrl-actions { padding-block-start: .45rem; border-block-start: 1px solid var(--inst-subcard-border); }
+@media (pointer: coarse) {
+  #cdDetailsBtn { min-block-size: 44px; }
+}
+@media (max-width: 640px) {
+  #tool-date .dct-bottom-cta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #tool-date .dct-bottom-cta .calc-btn { grid-column: 1 / -1; }
+  #tool-date .dct-seg-box { padding-block: .3rem; }
+  #tool-date .dct-hero-summary { text-align: center; }
+  #tool-date .dct-hero-row { gap: .1rem; }
+}
+#cdDetailsBtn:hover, #cdDetailsBtn[aria-expanded="true"] { border-color: var(--accent-gold); color: var(--accent-gold); }
+:root[dir="rtl"] #tool-date :is(.result-value, .result-sub, .date-working li, .info-val) {
+  direction: rtl;
+  text-align: start;
+}
+#tool-date .date-number, #tool-date .cd-from-stamp { direction: ltr; unicode-bidi: isolate-override; }
+#tool-date .date-number { overflow-wrap: anywhere; }
+#tool-date .mini-cal-nav:focus-visible, #tool-date .mini-cal-cell:focus-visible { z-index: 1; }

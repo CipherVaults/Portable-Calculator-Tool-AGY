@@ -136,10 +136,26 @@ export function initDateTool({
     info: "",
   };
 
+  // Keep the characters of an ISO date, a signed offset or a calculation
+  // together. Leave surrounding Arabic prose and event names in reading order.
+  function isolateDateNumbers(node) {
+    if (!node || node.childElementCount || getCurrentLocale() !== "ar") return;
+    const text = node.textContent;
+    const tokens = text.split(/([+−-]?[0-9٠-٩]+(?:[.,:٬٫-][0-9٠-٩]+)*(?: +(?:[+−=×÷→-] +)?[+−-]?[0-9٠-٩]+(?:[.,:٬٫-][0-9٠-٩]+)*)*)/);
+    if (tokens.length < 2) return;
+    node.replaceChildren(...tokens.map((token, index) =>
+      index % 2 ? el("bdi", { className: "date-number", text: token }) : token));
+  }
+
   function displayWorkedResult(mode, r, view, resultNode, traceNode, liveNode) {
     const lines = getCurrentLocale() === "en" ? r.traceLines : view.trace;
     if (resultNode) renderInlineResult(resultNode, view.main, view.details, view.warning);
     renderTraceList(traceNode, lines);
+    if (getCurrentLocale() === "ar") {
+      const written = resultNode || byId("infoResult");
+      written.querySelectorAll(".result-value, .result-sub, .info-val").forEach(isolateDateNumbers);
+      traceNode.querySelectorAll("li").forEach(isolateDateNumbers);
+    }
     if (liveNode) renderSingleLiveResult(liveNode, view.live);
     copyTexts[mode] = getCurrentLocale() === "en" ? r.copyText :
       [view.main, ...view.details, ...(view.copyDetails || []), view.warning].filter(Boolean).join("\n");
@@ -256,13 +272,24 @@ export function initDateTool({
   const cdTrace = byId("cdTrace");
   const cdDetails = byId("cdDetails");
   const cdDetailsBtn = byId("cdDetailsBtn");
-  cdDetailsBtn?.addEventListener("click", () => {
-    cdDetails.hidden = !cdDetails.hidden;
+  const cdAnnouncement = byId("cdAnnouncement");
+  const wideCountdown = window.matchMedia("(min-width: 960px)");
+  let showDetails = null;
+  let lastPhase = "";
+  function syncDetails() {
+    const available = !cdPhase.classList.contains("hidden");
+    cdDetailsBtn.classList.toggle("hidden", !available);
+    cdDetails.hidden = !available || !(showDetails ?? wideCountdown.matches);
     cdDetailsBtn.setAttribute("aria-expanded", String(!cdDetails.hidden));
     const key = cdDetails.hidden ? "date.countdown.showDetails" : "date.countdown.hideDetails";
     cdDetailsBtn.dataset.i18n = key;
     cdDetailsBtn.textContent = t(key);
+  }
+  cdDetailsBtn.addEventListener("click", () => {
+    showDetails = cdDetails.hidden;
+    syncDetails();
   });
+  wideCountdown.addEventListener("change", syncDetails);
   const cdResult = byId("cdResult");
   const cdCopyStepsBtn = byId("copyStepsCdBtn");
   const cdFromNowClock = byId("cdFromNowClock");
@@ -342,7 +369,10 @@ export function initDateTool({
   );
 
   function setCountdownSegments(days, hours, minutes, seconds) {
-    if (cdSegDays) cdSegDays.textContent = days;
+    if (cdSegDays) {
+      cdSegDays.textContent = days;
+      cdSegDays.classList.toggle("long-days", String(days).length > 3);
+    }
     if (cdSegHours) cdSegHours.textContent = hours;
     if (cdSegMinutes) cdSegMinutes.textContent = minutes;
     if (cdSegSeconds) cdSegSeconds.textContent = seconds;
@@ -394,11 +424,13 @@ export function initDateTool({
 
   function populateMarkSelect() {
     if (!cdMarkSelect) return;
+    const selected = cdMarkSelect.value;
     const opts = [el("option", { value: "", text: formatMarkOptionLabel(null) })];
     for (const m of NAMED_MARKS) {
       opts.push(el("option", { value: m.id, text: formatMarkOptionLabel(m) }));
     }
     cdMarkSelect.replaceChildren(...opts);
+    cdMarkSelect.value = selected;
   }
   populateMarkSelect();
 
@@ -603,6 +635,7 @@ export function initDateTool({
     const doc = getCountdowns();
     const items = Array.isArray(doc.items) ? doc.items : [];
     const options = [];
+    cdSelect.classList.toggle("hidden", !items.length);
     if (items.length === 0) {
       options.push(el("option", { value: "", text: t("date.countdown.noneSaved") }));
     } else {
@@ -611,7 +644,7 @@ export function initDateTool({
         const prefix = meta ? meta.glyph + " " : "";
         const startPrefix = item.startDate ? item.startDate + " → " : "";
         const suffix = item.targetTime ? " " + item.targetTime : "";
-        const noteTag = item.note ? " [note]" : "";
+        const noteTag = item.note ? " · " + t("action.noteAttached") : "";
         options.push(
           el("option", {
             value: item.id,
@@ -619,6 +652,9 @@ export function initDateTool({
           })
         );
       }
+    }
+    if (items.length) {
+      options.unshift(el("option", { value: "", text: t("date.countdown.savedLabel"), attrs: { disabled: "true" } }));
     }
     cdSelect.replaceChildren(...options);
     const activeSaved = items.find((it) => it.id === activeCountdownId) || null;
@@ -843,6 +879,9 @@ export function initDateTool({
       cdClock.className = "countdown-big is-idle num-ltr sr-only";
       setCountdownSegments("--", "--", "--", "--");
       cdPhase.classList.add("hidden");
+      lastPhase = "";
+      cdAnnouncement.textContent = "";
+      syncDetails();
       cdStatus.textContent = t("date.countdown.idle");
       renderTraceList(cdTrace, [t("date.countdown.hint")], true);
       cdStatus.dataset.i18n = "date.countdown.idle";
@@ -893,6 +932,9 @@ export function initDateTool({
       cdClock.textContent = "—";
       setCountdownSegments("--", "--", "--", "--");
       cdPhase.classList.add("hidden");
+      lastPhase = "";
+      cdAnnouncement.textContent = "";
+      syncDetails();
       cdStatus.textContent = msg;
       delete cdStatus.dataset.i18n;
       cdTrace?.replaceChildren();
@@ -939,12 +981,16 @@ export function initDateTool({
     });
     const label = cdLabel.value.trim();
     delete cdStatus.dataset.i18n;
+    const parts = [];
+    if (label) parts.push(label);
     if (isCustomStart) {
       const startStamp = localizeDigits(startDateVal + (startTimeVal ? " " + startTimeVal : ""));
-      const fromTarget = t("date.countdown.fromLabel") + " " + startStamp + " · " + target;
-      cdStatus.textContent = label ? label + " · " + fromTarget : fromTarget;
-    } else {
-      cdStatus.textContent = label ? label + " · " + target : target;
+      parts.push(t("date.countdown.fromLabel") + " " + startStamp);
+    }
+    parts.push(target);
+    if (cdStatus.textContent !== parts.join(" · ")) {
+      cdStatus.textContent = parts.join(" · ");
+      isolateDateNumbers(cdStatus);
     }
     const view = countdownPresentation(r);
     if (r.status === "future" && r.targetDate >= r.nowDate) {
@@ -963,6 +1009,13 @@ export function initDateTool({
             ")"
         );
       }
+    }
+    // The timer changes every second. Announce a new result or a phase
+    // change once, keeping the individual ticks available on demand.
+    if (!isTick || lastPhase !== r.status) {
+      lastPhase = r.status;
+      syncDetails();
+      if (cdAnnouncement.textContent !== view.main) cdAnnouncement.textContent = view.main;
     }
     displayWorkedResult("countdown", r, view, cdResult, cdTrace);
     if (cdCopyStepsBtn) cdCopyStepsBtn.disabled = false;
@@ -2048,12 +2101,16 @@ export function initDateTool({
     byId("resetInfoBtn").click();
   }
 
-  // DCT Mode Switcher (Zero-Scroll 6-mode pill strip + dynamic header + Right Dock sync)
+  // A single selection drives both the phone picker and the wider tab strip.
+  const phoneMode = byId("phoneDateMode");
+  const tabs = [...document.querySelectorAll("#dctModeStrip [data-dct-mode]")];
   function setActiveMode(nextMode) {
     const mode = DCT_MODES.includes(nextMode) ? nextMode : "countdown";
     currentDctMode = mode;
-    document.querySelectorAll("#dctModeStrip [data-dct-mode]").forEach((btn) => {
+    phoneMode.value = mode;
+    tabs.forEach((btn) => {
       const active = btn.dataset.dctMode === mode;
+      btn.tabIndex = active ? 0 : -1;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-selected", String(active));
     });
@@ -2067,9 +2124,26 @@ export function initDateTool({
     onModeChanged?.(mode);
   }
 
-  document.querySelectorAll("#dctModeStrip [data-dct-mode]").forEach((btn) => {
+  tabs.forEach((btn, index) => {
+    const caption = btn.querySelector("[data-i18n]");
+    const option = new Option(caption.textContent, btn.dataset.dctMode);
+    option.dataset.i18n = caption.dataset.i18n;
+    phoneMode.add(option);
+    btn.setAttribute("aria-controls", "card-" + btn.dataset.dctMode);
     btn.addEventListener("click", () => setActiveMode(btn.dataset.dctMode));
+    btn.addEventListener("keydown", event => {
+      if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+      const forward = document.documentElement.dir === "rtl" ? -1 : 1;
+      const offset = { ArrowRight: forward, ArrowLeft: -forward, ArrowUp: -1, ArrowDown: 1 }[event.key];
+      const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+        : offset ? (index + offset + tabs.length) % tabs.length : -1;
+      if (next < 0) return;
+      event.preventDefault();
+      setActiveMode(tabs[next].dataset.dctMode);
+      tabs[next].focus();
+    });
   });
+  phoneMode.addEventListener("change", () => setActiveMode(phoneMode.value));
 
   async function restoreEntry(entry) {
     const inp = entry.inputs || {};
@@ -2149,7 +2223,14 @@ export function initDateTool({
     return null;
   }
 
+  function localizeQuickTargets() {
+    document.querySelectorAll("#card-countdown .quick-pill").forEach(isolateDateNumbers);
+  }
+  localizeQuickTargets();
   onLocaleChange(() => {
+    localizeQuickTargets();
+    populateMarkSelect();
+    renderCountdownSelect();
     onSettingsChanged();
     if (betweenStart.value && betweenEnd.value) runBetween(false, false);
     if (ageBirth.value) runAge(false, false);

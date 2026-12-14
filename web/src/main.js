@@ -2665,13 +2665,15 @@ async function boot() {
   document.addEventListener("focusout", event => {
     const old = event.target;
     if (isMiniMode || event.relatedTarget || old.getClientRects().length) return;
-    const switches = "#phoneWorkspace, #mainToolTabs [data-tool-tab], #sciPhoneWorkspaces, #phonePctMode, #pctModeStrip [data-pct-mode], #phoneUnitCategory, #unitsCatPills [data-unit-cat]";
+    const switches = "#phoneWorkspace, #mainToolTabs [data-tool-tab], #sciPhoneWorkspaces, #phonePctMode, #pctModeStrip [data-pct-mode], #phoneDateMode, #dctModeStrip [data-dct-mode], #phoneUnitCategory, #unitsCatPills [data-unit-cat]";
     if (!old.matches(switches)) return;
     requestAnimationFrame(() => {
       if (document.activeElement !== document.body || old.getClientRects().length) return;
-      if (old.matches("#phonePctMode, [data-pct-mode]") && activeTool === "percent") {
-        const phone = byId("phonePctMode");
-        const active = document.querySelector('#pctModeStrip [aria-selected="true"]');
+      const isPercent = old.matches("#phonePctMode, [data-pct-mode]") && activeTool === "percent";
+      const isDate = old.matches("#phoneDateMode, [data-dct-mode]") && activeTool === "date";
+      if (isPercent || isDate) {
+        const phone = byId(isDate ? "phoneDateMode" : "phonePctMode");
+        const active = byId(isDate ? "dctModeStrip" : "pctModeStrip").querySelector('[aria-selected="true"]');
         (phone.getClientRects().length ? phone : active)?.focus();
       } else if (old.matches("#phoneUnitCategory, [data-unit-cat]") && activeTool === "units") {
         unitsTool.focusCategory();

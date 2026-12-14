@@ -6,6 +6,7 @@ import { engineCall } from "./engine.js";
 import { el } from "./dom.js";
 import { localizeDigits, t } from "./i18n.js";
 import { extractCalendarSpec } from "./storage.js";
+import { holidayLabel } from "./tools/date-presentation.js";
 
 export function createMiniCalendar({
   titleEl,
@@ -24,8 +25,9 @@ export function createMiniCalendar({
   let viewYear = todayParts[0] || 2026;
   let viewMonth = todayParts[1] || 1;
   let renderSeq = 0;
+  titleEl.setAttribute("aria-live", "polite");
 
-  async function render() {
+  async function render(requestedDate = null) {
     const seq = ++renderSeq;
     const settings = getSettings();
     const firstDayOfWeek = settings?.dateCalendar?.firstDayOfWeek === "sunday" ? "sunday" : "monday";
@@ -44,15 +46,18 @@ export function createMiniCalendar({
     if (seq !== renderSeq || resp.ok !== "true") return;
     const grid = resp.result;
 
-    titleEl.textContent = t("cal.monthYear", {
+    const heading = t("cal.monthYear", {
       month: t("cal.months").split("|")[viewMonth - 1],
       year: localizeDigits(viewYear),
     });
+    if (titleEl.textContent !== heading) titleEl.textContent = heading;
     prevBtn.disabled = viewYear <= 1 && viewMonth <= 1;
     nextBtn.disabled = viewYear >= 9999 && viewMonth >= 12;
 
     const weekendSet = new Set(req.calendar.weekend || [6, 7]);
     const weekdays = t("cal.shortWeekdays").split("|");
+    const weekdayNames = t("date.weekdays").split("|");
+    const months = t("cal.monthsInDate").split("|");
     const headerNodes = grid.weekdayHeaders.map((_, idx) => {
       const isoDow = firstDayOfWeek === "sunday" ? (idx === 0 ? 7 : idx) : idx + 1;
       return el("span", {
@@ -83,11 +88,25 @@ export function createMiniCalendar({
         classes.push("has-mark");
       }
 
-      const titleParts = [];
-      if (cell.holidayNames.length > 0) titleParts.push(cell.holidayNames.join(" / "));
-      if (markInfo && markInfo.title) titleParts.push(markInfo.title);
-      const titleText = titleParts.length > 0 ? titleParts.join(" · ") : cell.date;
-      const ariaLabel = markInfo && markInfo.title ? cell.label + ", " + markInfo.title : cell.label;
+      // ISO values and the weekday index come from the engine. The English
+      // engine label cannot describe a date in the user's chosen language.
+      const [year, month] = cell.date.split("-");
+      const label = t("cal.spokenDate", {
+        year: localizeDigits(year),
+        month: months[Number(month) - 1],
+        day: cell.day,
+        weekday: weekdayNames[cell.isoWeekday - 1],
+      });
+      const details = [label];
+      if (cell.isToday) details.push(t("cal.legendToday"));
+      if (cell.weekend) details.push(t("cal.legendWeekend"));
+      if (cell.isRangeStart) details.push(t("date.between.startDate"));
+      if (cell.isRangeEnd) details.push(t("date.between.endDate"));
+      if (cell.inRange && !cell.isRangeStart && !cell.isRangeEnd) details.push(t("cal.legendRange"));
+      for (const name of cell.holidayNames) details.push(holidayLabel({ name, date: cell.date }, req.calendar));
+      if (cell.approximate) details.push(t("cal.legendEstimated"));
+      if (markInfo?.title) details.push(markInfo.title);
+      const ariaLabel = details.join(" · ");
 
       const children = [el("span", { className: "cal-cell-num num-ltr", text: localizeDigits(String(cell.day)) })];
       if (markInfo && markInfo.glyph) {
@@ -107,7 +126,10 @@ export function createMiniCalendar({
           className: classes.join(" "),
           attrs: {
             "aria-label": ariaLabel,
-            title: titleText,
+            tabindex: "-1",
+            title: ariaLabel,
+            "aria-current": cell.isToday ? "date" : null,
+            "aria-pressed": classes.includes("endpoint") ? "true" : "false",
             disabled: cell.outOfRange ? "true" : null,
           },
           dataset: { date: cell.date },
@@ -121,8 +143,66 @@ export function createMiniCalendar({
       }
       return btn;
     });
+    // Only one tab stop per month. Repainting a picked date should keep
+    // the user's place, but never take focus back from another control.
+    const active = gridEl.contains(document.activeElement) ? document.activeElement : null;
+    const preferred = requestedDate || active?.dataset.date;
+    const available = cellNodes.filter(btn => !btn.disabled);
+    const current = available.filter(btn => !btn.classList.contains("out"));
+    const first = available.find(btn => btn.dataset.date === preferred) ||
+      current.find(btn => btn.classList.contains("endpoint")) ||
+      current.find(btn => btn.classList.contains("today")) || current[0];
+    if (first) first.tabIndex = 0;
     gridEl.replaceChildren(...cellNodes);
+    if (active) first?.focus({ preventScroll: !requestedDate });
   }
+
+  gridEl.addEventListener("focusin", event => {
+    if (!event.target.matches(".mini-cal-cell")) return;
+    const last = gridEl.querySelector('[tabindex="0"]');
+    if (last && last !== event.target) last.tabIndex = -1;
+    event.target.tabIndex = 0;
+  });
+
+  async function moveDay(key) {
+    const active = document.activeElement;
+    if (!gridEl.contains(active) || !active.dataset.date) return;
+    const cells = [...gridEl.children];
+    const index = cells.indexOf(active);
+    const forward = document.documentElement.dir === "rtl" ? -1 : 1;
+    const column = index % 7;
+    const days = {
+      ArrowRight: forward, ArrowLeft: -forward, ArrowDown: 7, ArrowUp: -7,
+      Home: -column, End: 6 - column,
+    }[key];
+    const target = days === undefined ? null : cells[index + days];
+    if (target?.disabled || target === active) return;
+    if (target && !target.classList.contains("out")) {
+      target.focus();
+      return;
+    }
+    if (target) return focusDate(target.dataset.date, true);
+    // Ask the calendar engine for month-end clamping, leap days and dates
+    // outside the 42 visible buttons. Never change the selection here.
+    const seq = renderSeq;
+    const result = await engineCall("date.add_subtract", {
+      date: active.dataset.date,
+      operation: key === "PageUp" || days < 0 ? "subtract" : "add",
+      years: "", months: days === undefined ? "1" : "", weeks: "",
+      days: days === undefined ? "" : String(Math.abs(days)), businessDays: false,
+      calendar: extractCalendarSpec(getSettings()),
+    });
+    if (seq !== renderSeq || document.activeElement !== active || result.ok !== "true") return;
+    return focusDate(result.result.resultDate, true);
+  }
+
+  let moving = Promise.resolve();
+  gridEl.addEventListener("keydown", event => {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing ||
+        !["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "Home", "End", "PageUp", "PageDown"].includes(event.key)) return;
+    event.preventDefault();
+    moving = moving.then(() => moveDay(event.key));
+  });
 
   prevBtn.addEventListener("click", () => {
     if (viewMonth === 1) {
@@ -155,14 +235,14 @@ export function createMiniCalendar({
     render();
   });
 
-  function focusDate(isoDate) {
+  function focusDate(isoDate, moveFocus = false) {
     if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return;
     const parts = isoDate.split("-").map(Number);
     if (parts[0] >= 1 && parts[0] <= 9999 && parts[1] >= 1 && parts[1] <= 12) {
       viewYear = parts[0];
       viewMonth = parts[1];
     }
-    render();
+    return render(moveFocus ? isoDate : null);
   }
 
   return {

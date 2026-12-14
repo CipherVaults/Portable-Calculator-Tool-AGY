@@ -93,6 +93,7 @@ try {
       tested++;
     }
   }
+  await verifyPhoneCalendar(browser, server, errors);
   // A saved record keeps the original computation; replay uses the current language.
   const replay = await browser.newPage();
   replay.on("pageerror", (err) => errors.push(String(err)));
@@ -121,4 +122,128 @@ try {
 } finally {
   await browser.close();
   await server.close();
+}
+
+// Follow focus through a month replacement as well as a change of language.
+// Use a touch viewport so Chromium applies the coarse-pointer calendar rules.
+async function verifyPhoneCalendar(browser, server, errors) {
+  const phone = await browser.newPage({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
+  phone.on("pageerror", err => errors.push(String(err)));
+  await phone.goto(server.url + "/?view=date&lang=fr&scale=150");
+  await phone.waitForFunction(() => document.documentElement.dataset.engineReady === "true");
+  const mode = phone.locator("#phoneDateMode");
+  const day = date => phone.locator('#infoCalGrid [data-date="' + date + '"]');
+  const focusDay = async date => {
+    await phone.waitForFunction(iso => document.activeElement?.dataset?.date === iso, date);
+    assert.equal(await phone.locator('#infoCalGrid button[tabindex="0"]').count(), 1);
+    assert.equal(await day(date).getAttribute("tabindex"), "0");
+  };
+  const move = async (key, date) => {
+    await phone.keyboard.press(key);
+    await focusDay(date);
+  };
+  const language = async lang => {
+    await phone.selectOption("#settingsLangSelect", lang, { force: true });
+    await phone.waitForFunction(code => document.documentElement.lang === code, lang);
+  };
+
+  assert.equal(await mode.locator("option").count(), 6);
+  assert.equal(await phone.locator("#dctModeStrip").isVisible(), false);
+  await phone.locator("#cdMarkSelect").selectOption("event");
+  await mode.selectOption("info");
+  await phone.locator("#infoDate").fill("2024-01-31");
+  await phone.waitForSelector('#infoCalGrid .selected[data-date="2024-01-31"]');
+  await day("2024-01-31").focus();
+  await move("PageDown", "2024-02-29");
+  await move("ArrowRight", "2024-03-01");
+  await move("ArrowLeft", "2024-02-29");
+  await move("ArrowUp", "2024-02-22");
+  await move("ArrowDown", "2024-02-29");
+  assert.equal(await phone.inputValue("#infoDate"), "2024-01-31");
+  await phone.keyboard.press("Enter");
+  await phone.waitForSelector('#infoCalGrid .selected[data-date="2024-02-29"]');
+  await focusDay("2024-02-29");
+  await phone.keyboard.press("Tab");
+  assert.equal(await phone.evaluate(() => infoCalGrid.contains(document.activeElement)), false);
+  await day("2024-02-29").focus();
+  await move("PageUp", "2024-01-29");
+  await move("PageDown", "2024-02-29");
+
+  for (const [lang] of languageMenu) {
+    const catalog = I18N_CATALOGS[lang];
+    await language(lang);
+    const weekday = catalog["date.weekdays"].split("|")[3];
+    await phone.waitForFunction(word =>
+      document.querySelector('#infoCalGrid [data-date="2024-02-29"]')?.getAttribute("aria-label")?.includes(word), weekday);
+    const label = await day("2024-02-29").getAttribute("aria-label");
+    assert(label.includes(catalog["cal.monthsInDate"].split("|")[1]), lang + " spoken month");
+    assert.equal(await day("2024-02-29").getAttribute("aria-pressed"), "true");
+    assert.equal(await phone.getByRole("button", { name: label, exact: true }).count(), 1, lang + " date name");
+    assert.equal(await phone.inputValue("#cdMarkSelect"), "event");
+    assert((await phone.locator("#cdMarkSelect option:checked").textContent()).includes(catalog["mark.event"]));
+    assert.equal(await mode.inputValue(), "info");
+    assert.equal(await mode.locator("option:checked").textContent(), catalog["nav.info"]);
+    assert.equal(await phone.inputValue("#infoDate"), "2024-02-29");
+    const fit = await phone.evaluate(() => {
+      const buttons = [...infoCalGrid.querySelectorAll("button")];
+      const inside = btn => {
+        const rect = btn.getBoundingClientRect();
+        return rect.width >= 24 && rect.height >= 44 && rect.x >= -1 && rect.right <= 361 &&
+          rect.width <= infoCalGrid.clientWidth / 7 + .1 && btn.scrollWidth <= btn.clientWidth + 1;
+      };
+      return document.documentElement.scrollWidth <= 361 && buttons.length === 42 &&
+        buttons.every(inside) && infoCalTodayBtn.scrollWidth <= infoCalTodayBtn.clientWidth + 1;
+    });
+    assert(fit, lang + " large-text calendar and Today control");
+    if (lang === "ar") {
+      await day("2024-02-29").focus();
+      await move("ArrowLeft", "2024-03-01");
+      await move("ArrowRight", "2024-02-29");
+    }
+  }
+
+  await mode.focus();
+  await phone.setViewportSize({ width: 1024, height: 768 });
+  await phone.waitForFunction(() => document.activeElement?.dataset.dctMode === "info");
+  await phone.keyboard.press("Home");
+  await phone.waitForFunction(() => document.activeElement?.dataset.dctMode === "countdown");
+  await phone.setViewportSize({ width: 360, height: 780 });
+  await phone.waitForFunction(() => document.activeElement === phoneDateMode);
+  assert.equal(await mode.inputValue(), "countdown");
+  assert.equal(await phone.inputValue("#cdMarkSelect"), "event");
+  // A complete result should fit on the first phone screen. Inspect glyph
+  // positions too. The text alone is correct even if bidi reverses the date.
+  await language("ar");
+  await phone.evaluate(() => {
+    cdTarget.value = "2090-03-01";
+    cdTarget.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await phone.waitForFunction(() => cdStatus.textContent.includes("2090-03-01") && !!cdAnnouncement.textContent);
+  const inOrder = async () => phone.evaluate(() => {
+    const stamp = cdStatus.querySelector(".date-number");
+    if (!stamp) return false;
+    const range = document.createRange();
+    let x = -1;
+    for (let i = 0; i < 10; i++) {
+      range.setStart(stamp.firstChild, i);
+      range.setEnd(stamp.firstChild, i + 1);
+      const next = range.getBoundingClientRect().x;
+      if (next <= x) return false;
+      x = next;
+    }
+    return true;
+  });
+  assert.equal(await inOrder(), true, "Year, month, day in Arabic");
+  assert.equal(await phone.evaluate(() => cdDetails.hidden && cdTarget.getBoundingClientRect().bottom < innerHeight), true);
+  await phone.locator("#cdDetailsBtn").tap();
+  const prior = await phone.evaluate(() => ({ timer: cdClock.textContent, spoken: cdAnnouncement.textContent }));
+  await phone.waitForFunction(time => cdClock.textContent !== time, prior.timer);
+  assert.deepEqual(await phone.evaluate(() => [cdDetails.hidden, cdAnnouncement.textContent]), [false, prior.spoken]);
+  await phone.evaluate(() => document.querySelector('#settingsDigitsToggle [data-digits-choice="arabic-indic"]').click());
+  await phone.waitForFunction(() => cdStatus.textContent.includes("٢٠٩٠-٠٣-٠١"));
+  assert.equal(await inOrder(), true, "Year, month, day with Arabic-Indic digits");
+  await phone.locator("#cdDetailsBtn").tap();
+  assert.equal(await phone.locator("#cdDetails").isVisible(), false);
+  await phone.close();
+  console.log("Date navigation OK. 12 localized calendars, leap day, keyboard, RTL, mark, resize and touch layout.");
 }

@@ -266,8 +266,10 @@ export function holidayLabel(hit, calendar) {
       if (calendar.customHolidays.some((item) => item.date === hit.date && item.name === name)) return name;
       const base = name.replace(/ \((?:observed|substitute day)\)$/, "");
       const key =
-        base === "Royal Wedding Day" ? "royalWedding" + hit.actualDate.slice(0, 4) : holidayKeys.get(base);
+        base === "Royal Wedding Day" ? "royalWedding" + (hit.actualDate || hit.date).slice(0, 4) : holidayKeys.get(base);
       if (!key) return name;
+      // A month cell carries holiday names, not the original observance dates.
+      if (base !== name && !hit.actualDate) return t("holiday." + key) + " (" + t("cal.observed") + ")";
       return (
         t("holiday." + key) +
         (base === name ? "" : " (" + localizeDigits(hit.actualDate) + " → " + localizeDigits(hit.date) + ")")

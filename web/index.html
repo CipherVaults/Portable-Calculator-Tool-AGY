@@ -632,6 +632,7 @@
           <span class="inst-shell-title" id="dctHeaderTitle" data-i18n="date.countdown.title">Countdown</span>
           <span class="inst-shell-sub" id="dctHeaderSub" data-i18n="date.countdown.subtitle">Live time remaining from now until a target date and optional local time, with saved countdowns and mini calendar.</span>
         </div>
+        <select id="phoneDateMode" class="phone-switch" data-i18n-aria-label="access.dateModes" aria-label="Date calculator modes"></select>
         <div class="inst-mode-strip inst-mode-strip-dct" id="dctModeStrip" role="tablist" aria-label="Date calculator modes" data-i18n-aria-label="access.dateModes">
           <button class="inst-mode-pill is-active" type="button" role="tab" aria-selected="true" data-dct-mode="countdown"><span class="mode-dot mode-dot-emerald" aria-hidden="true"></span><span data-i18n="nav.countdown">Countdown</span></button>
           <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-dct-mode="between"><span class="mode-dot mode-dot-blue" aria-hidden="true"></span><span data-i18n="nav.between">Date Diff</span></button>
@@ -675,8 +676,10 @@
                   </div>
                   <div class="dct-hero-summary">
                     <div class="countdown-big is-idle num-ltr sr-only" id="cdClock" role="timer" aria-labelledby="cdTitle">—</div>
-                    <div class="result dct-inline-summary" id="cdResult" role="status" aria-live="polite">
-                      <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
+                    <span class="sr-only" id="cdAnnouncement" role="status" aria-atomic="true"></span>
+                    <button class="link-btn hidden" type="button" id="cdDetailsBtn" aria-controls="cdDetails" aria-expanded="false" data-i18n="date.countdown.showDetails">Show details</button>
+                    <div id="cdDetails" hidden>
+                      <div class="result dct-inline-summary" id="cdResult"></div>
                     </div>
                   </div>
                 </div>
@@ -684,24 +687,7 @@
 
               <div class="dct-split-body">
                 <div class="dct-controls-card">
-                  <select class="sr-only" id="cdSavedSelect" aria-label="Saved countdown" data-i18n-aria-label="date.countdown.savedLabel"></select>
-                  <div class="dct-ctrl-actions">
-                    <button class="dct-pill-btn dct-pill-new" id="cdNewBtn" type="button" data-i18n="action.new">+ New</button>
-                    <button class="dct-pill-btn" id="cdDuplicateBtn" type="button" disabled data-i18n="action.duplicate">Duplicate</button>
-                    <button class="dct-pill-btn" id="cdNoteBtn" type="button" disabled data-i18n="action.note">Note</button>
-                    <button class="dct-pill-btn dct-pill-danger" id="cdForgetBtn" type="button" data-i18n="action.forget">Delete</button>
-                  </div>
-                  <button class="cd-note-chip hidden" id="cdNoteChip" type="button"></button>
-                  <div class="cd-label-mark-row">
-                    <div class="input-row">
-                      <label for="cdLabel" data-i18n="date.countdown.nameLabel">Countdown name</label>
-                      <input type="text" id="cdLabel" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-placeholder="date.countdown.namePlaceholder" placeholder="e.g., Release day or Milestone">
-                    </div>
-                    <div class="input-row">
-                      <label for="cdMarkSelect" data-i18n="date.countdown.markLabel">Mark</label>
-                      <select id="cdMarkSelect" aria-label="Countdown mark" data-i18n-aria-label="access.mark"></select>
-                    </div>
-                  </div>
+                  <select class="hidden" id="cdSavedSelect" aria-label="Saved countdown" data-i18n-aria-label="date.countdown.savedLabel"></select>
                   <div class="cd-target-section">
                     <div class="cd-target-row">
                       <div class="input-row">
@@ -747,11 +733,28 @@
                       </div>
                     </div>
                   </div>
+                  <div class="cd-label-mark-row">
+                    <div class="input-row">
+                      <label for="cdLabel" data-i18n="date.countdown.nameLabel">Countdown name</label>
+                      <input type="text" id="cdLabel" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-placeholder="date.countdown.namePlaceholder" placeholder="e.g., Release day or Milestone">
+                    </div>
+                    <div class="input-row">
+                      <label for="cdMarkSelect" data-i18n="date.countdown.markLabel">Mark</label>
+                      <select id="cdMarkSelect" aria-label="Countdown mark" data-i18n-aria-label="access.mark"></select>
+                    </div>
+                  </div>
                   <div class="dct-bottom-cta">
                     <button class="calc-btn dct-cta-primary" id="calcCdBtn" type="button" data-i18n="action.calculate">Save Countdown</button>
                     <button class="copy-btn" id="copyCdBtn" type="button" data-i18n="action.copy">Copy</button>
                     <button class="reset-btn" id="resetCdBtn" type="button" data-i18n="action.clear">Clear</button>
                   </div>
+                  <div class="dct-ctrl-actions">
+                    <button class="dct-pill-btn dct-pill-new" id="cdNewBtn" type="button" data-i18n="action.new">+ New</button>
+                    <button class="dct-pill-btn" id="cdDuplicateBtn" type="button" disabled data-i18n="action.duplicate">Duplicate</button>
+                    <button class="dct-pill-btn" id="cdNoteBtn" type="button" disabled data-i18n="action.note">Note</button>
+                    <button class="dct-pill-btn dct-pill-danger" id="cdForgetBtn" type="button" data-i18n="action.forget">Delete</button>
+                  </div>
+                  <button class="cd-note-chip hidden" id="cdNoteChip" type="button"></button>
                 </div>
 
                 <div class="dct-calendar-card right-panel">
