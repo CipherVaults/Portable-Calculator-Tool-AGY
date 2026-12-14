@@ -567,6 +567,8 @@
   "note.errorTooLarge": "메모 본문이 항목당 6 MiB 안전 한도를 초과합니다.",
   "note.errorHeadlineLong": "제목이 120자를 초과합니다.",
   "note.errorReadOnly": "새 버전에서 저장되었거나 검증할 수 없어 읽기 전용입니다.",
+  "note.changed": "다른 창에서 메모가 변경되었거나 해당 기록이 삭제되었습니다. 다시 열기 전에 초안을 복사하세요.",
+  "note.unconfirmed": "저장 여부를 확인할 수 없습니다. 초안을 복사하고 저장된 기록을 확인한 후 다시 시도하세요.",
   "note.errorSaveFailed": "메모를 저장할 수 없습니다.",
   "history.modeAutoBadge": "자동 저장",
   "history.modeManualBadge": "수동",

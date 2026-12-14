@@ -894,23 +894,40 @@ export async function loadHistoryEntries() {
 // IndexedDB serializes overlapping readwrite transactions across the entire origin.
 // Maintain the two cap counts with the rows, then evict oldest-first ONLY for unprotected
 // entries (UX-07: NEVER silently evict pinned/marked/noted protected entries).
-async function mutateWebHistory(entries, deletedIds, evictedIds = [], patchExisting = false) {
+async function mutateWebHistory(entries, deletedIds, evictedIds = [], patchExisting = false, note = null) {
   lastHistoryError = null;
+  let tx;
   try {
     const db = await openIdb();
-    const tx = openIdbTx(db, [HISTORY_STORE, DOCS_STORE], "readwrite");
+    // The body, its parent and both history counts must commit together.
+    tx = note ? db.transaction([HISTORY_STORE, DOCS_STORE, NOTES_STORE], "readwrite")
+      : openIdbTx(db, [HISTORY_STORE, DOCS_STORE], "readwrite");
     const store = tx.objectStore(HISTORY_STORE);
     const docs = tx.objectStore(DOCS_STORE);
     const changes = new Map(entries.map((entry) => [entry.id, entry]));
     for (const id of deletedIds) changes.set(id, null);
-    const [counts, oldRows] = await Promise.all([
+    const [counts, oldRows, failure, meta] = await Promise.all([
       idbReq(docs.get(HISTORY_COUNTS_KEY)),
       Promise.all(Array.from(changes.keys(), (id) => idbReq(store.get(id)))),
+      note && checkNoteSnapshot(tx, note),
+      note && idbReq(docs.get(HISTORY_META_KEY)),
     ]);
+    if (note) {
+      const row = oldRows[0];
+      if (failure) note.error = failure;
+      else if (!row) note.error = "conflict";
+      else if ((meta != null && inspectRawSchemaVersion(meta).status !== "ok") ||
+          row.schemaVersion > CURRENT_SCHEMA_VERSION || historySnapshot(row)?.version > CURRENT_SCHEMA_VERSION)
+        note.error = "read_only";
+      if (note.error) {
+        abortNoteEdit(tx);
+        return false;
+      }
+    }
     if (patchExisting && oldRows.some(needsHistoryMigration)) {
       await idbTxDone(tx);
       const refreshed = await loadHistoryEntries();
-      return !refreshed.status.readOnly && mutateWebHistory(entries, deletedIds, evictedIds, true);
+      return !refreshed.status.readOnly && mutateWebHistory(entries, deletedIds, evictedIds, true, note);
     }
     const prevCounts = counts ?? { total: 0, protected: 0 };
     let { total, protected: protectedCount } = prevCounts;
@@ -971,9 +988,13 @@ async function mutateWebHistory(entries, deletedIds, evictedIds = [], patchExist
       });
     }
     docs.put({ total, protected: protectedCount }, HISTORY_COUNTS_KEY);
+    if (note) applyNote(tx.objectStore(NOTES_STORE), note);
     await idbTxDone(tx);
     return true;
   } catch {
+    // A synchronous exception while queuing the final request does not
+    // by itself abort earlier writes in the same transaction.
+    if (note) abortNoteEdit(tx);
     if (!lastHistoryError) lastHistoryError = "write_failed";
     return false;
   }
@@ -1042,8 +1063,135 @@ export async function deleteHistoryEntriesBatch(ids) {
 /* SEPARATE NOTES STORE (`notes` IDB object store / `pcalc-store` `notes/`)  */
 /* ========================================================================= */
 
-export async function loadNote(id) {
+// Keep an editor's original snapshot. Closing another window or deleting
+// the parent row must never cause a later Save to recreate that row.
+function noteMatches(current, expected) {
+  if (current == null || expected == null) return current == null && expected == null;
+  return current.schemaVersion === expected.schemaVersion && current.id === expected.id &&
+    current.updatedAtMs === expected.updatedAtMs && current.headline === expected.headline &&
+    current.body === expected.body && !current._readOnly && !expected._readOnly;
+}
+
+function applyNote(store, change) {
+  if (change.next) store.put(change.next);
+  else store.delete(change.id);
+}
+
+async function checkNoteSnapshot(tx, change) {
+  const stored = await idbReq(tx.objectStore(NOTES_STORE).get(change.id));
+  if (stored == null) return change.before ? "conflict" : null;
+  const inspected = inspectRawSchemaVersion(stored);
+  if (inspected.status !== "ok") return "read_only";
+  return noteMatches(inspected.parsed, change.before) ? null : "conflict";
+}
+
+function abortNoteEdit(tx) {
+  try { tx?.abort(); } catch { /* The failed request may already have aborted it. */ }
+}
+
+function parentWithLink(doc, field, change) {
+  const rows = doc?.[field];
+  if (!Array.isArray(rows) || !rows.some(row => row.id === change.id)) return null;
+  return { ...doc, [field]: rows.map(row => row.id === change.id ? { ...row, note: change.link } : row) };
+}
+
+async function writeCountdownNote(change) {
+  let tx;
+  try {
+    const db = await openIdb();
+    tx = db.transaction([DOCS_STORE, NOTES_STORE], "readwrite");
+    const docs = tx.objectStore(DOCS_STORE);
+    const [raw, failure] = await Promise.all([idbReq(docs.get("countdowns")), checkNoteSnapshot(tx, change)]);
+    const checked = inspectRawSchemaVersion(raw);
+    const updated = checked.status === "ok" && parentWithLink(checked.parsed, "items", change);
+    if (failure || !updated) {
+      abortNoteEdit(tx);
+      return { ok: false, error: failure || (raw && checked.status !== "ok" ? "read_only" : "conflict") };
+    }
+    docs.put(JSON.stringify(updated), "countdowns");
+    applyNote(tx.objectStore(NOTES_STORE), change);
+    await idbTxDone(tx);
+    return { ok: true, document: updated };
+  } catch {
+    abortNoteEdit(tx);
+    return { ok: false, error: "write_failed" };
+  }
+}
+
+// Existing native stores keep separate files. Serialize participating
+// editors, compare the note snapshot, and update only its link on the
+// latest parent document. Never undo a change made by another writer.
+async function writeDesktopNote(invoke, name, change) {
+  async function prepareLink() {
+    const result = await invoke("store_load", { name });
+    if (result.status !== "ok") return { error: result.status === "empty" ? "conflict" : "read_only" };
+    const expected = result.doc;
+    const doc = JSON.parse(expected);
+    const history = name === "history";
+    const next = parentWithLink(doc, history ? "entries" : "items", change);
+    if (!next) return { error: "conflict" };
+    if (history) {
+      const capped = enforceHistoryCaps(next.entries);
+      if (capped.protectedCapExceeded &&
+          capped.protectedCount > doc.entries.filter(isProtectedEntry).length) return { error: "protected_cap_reached" };
+      next.entries = capped.kept;
+    }
+    return { expected, next };
+  }
+
+  const storeNote = value => value ? saveNote(value) : deleteNote(change.id);
+  async function commit() {
+    const current = await loadNote(change.id, true);
+    if (current?._readOnly) return { ok: false, error: "read_only" };
+    if (!noteMatches(current, change.before)) return { ok: false, error: "conflict" };
+    let plan = await prepareLink();
+    if (plan.error) return { ok: false, error: plan.error };
+    const body = await storeNote(change.next);
+    if (!body.ok) return { ok: false, error: body.error };
+    let error = "write_failed";
+    try {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        if (attempt) plan = await prepareLink();
+        if (plan.error) { error = plan.error; break; }
+        const result = await invoke("store_save_if", { name, expected: plan.expected, json: JSON.stringify(plan.next) });
+        if (result.ok) return { ok: true, document: plan.next };
+        error = result.error;
+        if (error !== "conflict") break;
+      }
+    } catch {
+      // After an interrupted IPC response the commit outcome is unknown.
+      return { ok: false, error: "unconfirmed" };
+    }
+    const now = await loadNote(change.id, true);
+    if (!noteMatches(now, change.next) || !(await storeNote(current)).ok) {
+      return { ok: false, error: "unconfirmed" };
+    }
+    return { ok: false, error };
+  }
+  return navigator.locks ? navigator.locks.request("pcalc-note-edit", commit) : commit();
+}
+
+export async function commitNoteEdit(target, id, before, next) {
+  if (!["history", "countdown"].includes(target) || !id || (next && next.id !== id) || (before && before.id !== id))
+    return { ok: false, error: "invalid" };
+  const name = target === "history" ? "history" : "countdowns";
+  if (before?._readOnly || getStoreStatus(name).readOnly) return { ok: false, error: "read_only" };
+  const link = next ? { headline: next.headline, hasBody: Boolean(next.body.trim()) } : null;
+  const change = { id, before, next, link };
+  try {
+    const invoke = getStorageTauriInvoke();
+    if (invoke) return await writeDesktopNote(invoke, name, change);
+    if (target === "countdown") return await writeCountdownNote(change);
+    const ok = await mutateWebHistory([{ id, note: link }], [], [], true, change);
+    return { ok, error: ok ? null : change.error || lastHistoryError || "write_failed" };
+  } catch {
+    return { ok: false, error: "write_failed" };
+  }
+}
+
+export async function loadNote(id, editing = false) {
   if (!id) return null;
+  const unreadable = editing ? { _readOnly: true, _status: "unreadable" } : null;
   const invoke = getStorageTauriInvoke();
   if (invoke) {
     try {
@@ -1054,10 +1202,9 @@ export async function loadNote(id) {
       if (outcome && outcome.status === "newer") {
         return { _readOnly: true, _status: "newer", schemaVersion: outcome.schemaVersion };
       }
-    } catch {
-      // ignore
-    }
-    return null;
+      if (outcome?.status === "empty") return null;
+    } catch { /* An editor must distinguish a failed read from absence. */ }
+    return unreadable;
   }
   try {
     const db = await openIdb();
@@ -1074,7 +1221,7 @@ export async function loadNote(id) {
     }
     return check.parsed;
   } catch {
-    return null;
+    return unreadable;
   }
 }
 

@@ -567,6 +567,8 @@
   "note.errorTooLarge": "Notizinhalt überschreitet das Sicherheitslimit von 6 MiB pro Notiz.",
   "note.errorHeadlineLong": "Überschrift überschreitet 120 Zeichen.",
   "note.errorReadOnly": "Diese Notiz ist schreibgeschützt, da sie aus einer neueren Version stammt oder nicht verifiziert werden konnte.",
+  "note.changed": "Die Notiz wurde in einem anderen Fenster geändert oder ihr Eintrag entfernt. Kopiere deinen Entwurf vor dem erneuten Öffnen.",
+  "note.unconfirmed": "Das Speichern konnte nicht bestätigt werden. Kopiere deinen Entwurf und prüfe den gespeicherten Eintrag vor einem neuen Versuch.",
   "note.errorSaveFailed": "Notiz konnte nicht gespeichert werden.",
   "history.modeAutoBadge": "Auto-Speichern",
   "history.modeManualBadge": "manuell",

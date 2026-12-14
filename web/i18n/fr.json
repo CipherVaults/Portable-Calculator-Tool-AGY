@@ -567,6 +567,8 @@
   "note.errorTooLarge": "Le contenu de la note dépasse la limite de sécurité de 6 Mio.",
   "note.errorHeadlineLong": "Le titre dépasse 120 caractères.",
   "note.errorReadOnly": "Cette note est en lecture seule car enregistrée par une version plus récente ou non vérifiée.",
+  "note.changed": "La note a été modifiée dans une autre fenêtre ou son entrée a été supprimée. Copiez votre brouillon avant de la rouvrir.",
+  "note.unconfirmed": "Impossible de confirmer l’enregistrement. Copiez votre brouillon et vérifiez l’entrée enregistrée avant de réessayer.",
   "note.errorSaveFailed": "Impossible d'enregistrer la note.",
   "history.modeAutoBadge": "auto",
   "history.modeManualBadge": "manuel",

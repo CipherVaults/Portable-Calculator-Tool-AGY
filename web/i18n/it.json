@@ -567,6 +567,8 @@
   "note.errorTooLarge": "Il testo della nota supera il limite di sicurezza di 6 MiB.",
   "note.errorHeadlineLong": "Il titolo supera i 120 caratteri.",
   "note.errorReadOnly": "Questa nota è in sola lettura perché salvata da una versione più recente o non verificabile.",
+  "note.changed": "La nota è cambiata in un’altra finestra o la voce è stata rimossa. Copia la bozza prima di riaprirla.",
+  "note.unconfirmed": "Impossibile confermare il salvataggio. Copia la bozza e controlla la voce salvata prima di riprovare.",
   "note.errorSaveFailed": "Impossibile salvare la nota.",
   "history.modeAutoBadge": "salvataggio auto",
   "history.modeManualBadge": "manuale",

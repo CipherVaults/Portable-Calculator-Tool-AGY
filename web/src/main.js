@@ -1275,23 +1275,7 @@ async function boot() {
         targetValue: entry.expression,
         existingLink: entry.note,
         trigger: ev.currentTarget,
-        onSaved: async (_id, link) => {
-          if (!await patchHistoryEntry(entry.id, { note: link })) {
-            if (getLastHistoryError() === "protected_cap_reached") {
-              showImportStatus(t("history.protectedCapReached", { max: MAX_HISTORY_PROTECTED }), true);
-              return false;
-            }
-            await reloadSharedHistory();
-            return false;
-          }
-          await reloadSharedHistory();
-          notifyHistorySync();
-        },
-        onDeleted: async () => {
-          if (!await patchHistoryEntry(entry.id, { note: null })) {
-            await reloadSharedHistory();
-            return false;
-          }
+        onCommitted: async () => {
           await reloadSharedHistory();
           notifyHistorySync();
         },
@@ -3258,7 +3242,13 @@ async function boot() {
     scheduleAutoSave,
     cancelAutoSave,
     openSettings: modals.openSettings,
-    openNoteEditor: noteModal.openNoteEditor,
+    openNoteEditor: options => noteModal.openNoteEditor({
+      ...options,
+      onCommitted(doc) {
+        countdownsDoc = doc;
+        options.onCommitted();
+      },
+    }),
     onCountdownsChanged: (count) => {
       historyDock?.setContextLabel("date", t("nav.countdown") + " (" + count + ")");
     },

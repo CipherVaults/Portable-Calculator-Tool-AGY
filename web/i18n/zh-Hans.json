@@ -567,6 +567,8 @@
   "note.errorTooLarge": "备注正文超出单条 6 MiB 安全上限。",
   "note.errorHeadlineLong": "标题超过 120 个字符。",
   "note.errorReadOnly": "此备注由更新版本保存或无法校验，现为只读状态。",
+  "note.changed": "笔记已在其他窗口中更改，或对应的记录已删除。请先复制草稿，再重新打开。",
+  "note.unconfirmed": "无法确认是否已保存。请复制草稿并检查已保存的记录，然后重试。",
   "note.errorSaveFailed": "无法保存备注。",
   "history.modeAutoBadge": "自动保存",
   "history.modeManualBadge": "手动",

@@ -567,6 +567,8 @@
   "note.errorTooLarge": "O corpo da nota excede o limite de segurança de 6 MiB.",
   "note.errorHeadlineLong": "O título excede 120 caracteres.",
   "note.errorReadOnly": "Esta nota é somente leitura pois foi salva por uma versão mais nova ou não pôde ser verificada.",
+  "note.changed": "A nota mudou em outra janela ou a entrada foi removida. Copie seu rascunho antes de reabri-la.",
+  "note.unconfirmed": "Não foi possível confirmar o salvamento. Copie o rascunho e confira a entrada salva antes de tentar de novo.",
   "note.errorSaveFailed": "Não foi possível salvar a nota.",
   "history.modeAutoBadge": "automático",
   "history.modeManualBadge": "manual",

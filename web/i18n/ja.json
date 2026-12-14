@@ -567,6 +567,8 @@
   "note.errorTooLarge": "メモ本文が1件あたり 6 MiB の安全上限を超えています。",
   "note.errorHeadlineLong": "見出しは120文字以内にしてください。",
   "note.errorReadOnly": "新しいバージョンで保存されたか検証できないため、このメモは読み取り専用です。",
+  "note.changed": "別のウィンドウでメモが変更されたか、元の記録が削除されました。開き直す前に下書きをコピーしてください。",
+  "note.unconfirmed": "保存を確認できませんでした。下書きをコピーし、保存済みの記録を確認してからもう一度お試しください。",
   "note.errorSaveFailed": "メモを保存できませんでした。",
   "history.modeAutoBadge": "自動保存",
   "history.modeManualBadge": "手動",

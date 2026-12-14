@@ -5,17 +5,18 @@
  */
 
 import { engineCall } from "./engine.js";
-import { byId, clearFieldError, el, setFieldError, onBackdropDismiss, trapTabKey } from "./dom.js";
+import { byId, clearFieldError, copyToClipboard, el, setFieldError, onBackdropDismiss, trapTabKey } from "./dom.js";
 import { formatLocaleNumber, getCurrentLocale, t } from "./i18n.js";
 import { platformCapabilities } from "./platform-capabilities.js";
 import {
   CURRENT_SCHEMA_VERSION,
+  MAX_HISTORY_PROTECTED,
   MAX_NOTE_BODY_BYTES,
   MAX_NOTE_HEADLINE_CHARS,
   NOTE_PRESETS,
   byteLengthUtf8,
 } from "./storage-core.js";
-import { deleteNote, loadNote, saveNote } from "./storage.js";
+import { commitNoteEdit, loadNote } from "./storage.js";
 
 function formatBytesCompact(bytes) {
   if (bytes < 1024) return formatLocaleNumber(bytes) + " B";
@@ -36,6 +37,13 @@ export function initNoteModal() {
   const deleteBtn = byId("deleteNoteBtn");
   const closeXBtn = byId("closeNoteXBtn");
   const cancelBtn = byId("cancelNoteBtn");
+
+  const copyDraft = byId("copyNoteDraft");
+  copyDraft.addEventListener("click", async () => {
+    const text = [headlineInput.value, bodyInput.value].filter(Boolean).join("\n");
+    await copyToClipboard(text, copyDraft, t("action.copy"), t("action.copied"));
+    if (copyDraft.isConnected && !copyDraft.hidden) copyDraft.focus();
+  });
 
   const fields = byId("noteEditorFields"), actions = byId("noteActions");
   const guideButton = byId("noteGuideBtn"), guide = byId("noteGuide");
@@ -67,6 +75,7 @@ export function initNoteModal() {
   }
 
   function showError(message = "") {
+    copyDraft.hidden = !message || !dirty() || !(headlineInput.value || bodyInput.value);
     errorBox.textContent = message;
     errorBox.classList.toggle("hidden", !message);
   }
@@ -129,6 +138,7 @@ export function initNoteModal() {
     const paused = Boolean(pending || busy);
     fields.inert = paused;
     actions.hidden = paused;
+    if (paused) copyDraft.hidden = true;
     closeXBtn.disabled = Boolean(busy);
     decision.hidden = !pending;
     progress.hidden = !busy;
@@ -177,10 +187,11 @@ export function initNoteModal() {
     return true;
   }
 
-  async function openNoteEditor({ id, targetTitle, targetValue, existingLink, onSaved, onDeleted, trigger, relatedTrigger }) {
+  async function openNoteEditor({ id, targetTitle, targetValue, existingLink, targetType, onCommitted, trigger, relatedTrigger }) {
     if (context) return;
-    context = { id, onSaved, onDeleted, trigger: trigger || document.activeElement, relatedTrigger };
-    const stored = await loadNote(id);
+    context = { id, targetType, onCommitted, trigger: trigger || document.activeElement, relatedTrigger };
+    const stored = await loadNote(id, true);
+    context.original = stored;
     context.readOnly = Boolean(stored?._readOnly);
     context.attached = Boolean(stored || existingLink);
     titleEl.replaceChildren(el("bdi", { text: targetTitle || id }));
@@ -205,7 +216,7 @@ export function initNoteModal() {
 
   async function writeNote(action) {
     if (!context || context.readOnly || busy || pending) return;
-    const { id, onSaved, onDeleted } = context;
+    const { id, targetType, original, onCommitted } = context;
     const headline = headlineInput.value.trim();
     const body = bodyInput.value;
     if (action === "save") {
@@ -222,25 +233,24 @@ export function initNoteModal() {
     progress.focus();
     let error = "";
     try {
-      if (action === "delete") {
-        const deleted = await deleteNote(id);
-        if (!deleted.ok) error = t(deleted.error === "read_only" ? "note.errorReadOnly" : "note.errorSaveFailed");
-        else if (await onDeleted?.(id) === false) error = t("note.errorSaveFailed");
-      } else {
+      let noteDoc = null;
+      if (action === "save") {
         // Limit by Unicode scalar values. Keep the intermediate substring
         // small even when the body approaches the per-note limit.
         const title = headline || Array.from(body.trimStart().slice(0, 120)).slice(0, 60).join("").replace(/[\r\n]+/g, " ").trim();
-        const noteDoc = { schemaVersion: CURRENT_SCHEMA_VERSION, id, headline: title, body, updatedAtMs: Date.now() };
+        noteDoc = { schemaVersion: CURRENT_SCHEMA_VERSION, id, headline: title, body, updatedAtMs: Date.now() };
         const validated = await engineCall("notes.validate", noteDoc);
         if (validated.ok !== "true") error = t("note.errorSaveFailed");
-        else {
-          const saved = await saveNote(noteDoc);
-          if (!saved.ok) error = t(saved.error === "read_only" ? "note.errorReadOnly" : "note.errorSaveFailed");
-          else {
-            const link = { headline: title, hasBody: Boolean(body.trim()) };
-            if (await onSaved?.(id, link, noteDoc) === false) error = t("note.errorSaveFailed");
-          }
-        }
+      }
+      if (!error) {
+        const result = await commitNoteEdit(targetType, id, original, noteDoc);
+        if (result.ok) await onCommitted(result.document);
+        else if (result.error === "protected_cap_reached")
+          error = t("history.protectedCapReached", { max: MAX_HISTORY_PROTECTED });
+        else if (result.error === "conflict") error = t("note.changed");
+        else if (result.error === "read_only") error = t("note.errorReadOnly");
+        else if (result.error === "unconfirmed") error = t("note.unconfirmed");
+        else error = t("note.errorSaveFailed");
       }
     } catch {
       error = t("note.errorSaveFailed");

@@ -567,6 +567,8 @@
   "note.errorTooLarge": "Note body exceeds the 6 MiB per-note safety limit.",
   "note.errorHeadlineLong": "Headline exceeds 120 characters.",
   "note.errorReadOnly": "This note is read-only because it was saved by a newer version or could not be verified.",
+  "note.changed": "This note changed in another window or its entry was removed. Copy your draft before reopening it.",
+  "note.unconfirmed": "We couldn’t confirm the save. Copy your draft and check the saved entry before trying again.",
   "note.errorSaveFailed": "Could not save note.",
   "history.modeAutoBadge": "auto-save",
   "history.modeManualBadge": "manual",

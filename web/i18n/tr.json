@@ -567,6 +567,8 @@
   "note.errorTooLarge": "Not içeriği not başına 6 MiB güvenlik sınırını aşıyor.",
   "note.errorHeadlineLong": "Başlık 120 karakteri aşıyor.",
   "note.errorReadOnly": "Bu not daha yeni bir sürümle kaydedildiği veya doğrulanamadığı için salt okunurdur.",
+  "note.changed": "Not başka bir pencerede değiştirildi veya kayıt silindi. Yeniden açmadan önce taslağınızı kopyalayın.",
+  "note.unconfirmed": "Kayıt doğrulanamadı. Yeniden denemeden önce taslağınızı kopyalayın ve kaydedilen veriyi kontrol edin.",
   "note.errorSaveFailed": "Not kaydedilemedi.",
   "history.modeAutoBadge": "oto-kayıt",
   "history.modeManualBadge": "elle",

@@ -1207,18 +1207,7 @@ export function initDateTool({
       targetValue: active.targetDate,
       existingLink: active.note,
       trigger,
-      onSaved: async (id, link) => {
-        const doc = getCountdowns();
-        const items = (doc.items || []).map((it) => (it.id === id ? { ...it, note: link } : it));
-        await saveCountdowns({ schemaVersion: 1, items });
-        renderCountdownSelect();
-      },
-      onDeleted: async (id) => {
-        const doc = getCountdowns();
-        const items = (doc.items || []).map((it) => (it.id === id ? { ...it, note: null } : it));
-        await saveCountdowns({ schemaVersion: 1, items });
-        renderCountdownSelect();
-      },
+      onCommitted: renderCountdownSelect,
     });
   }
 

@@ -567,6 +567,8 @@
   "note.errorTooLarge": "El cuerpo de la nota supera el límite de seguridad de 6 MiB.",
   "note.errorHeadlineLong": "El titular supera los 120 caracteres.",
   "note.errorReadOnly": "Esta nota es de solo lectura porque proviene de una versión más nueva o no pudo verificarse.",
+  "note.changed": "La nota cambió en otra ventana o se eliminó su entrada. Copia el borrador antes de volver a abrirla.",
+  "note.unconfirmed": "No se pudo confirmar el guardado. Copia el borrador y comprueba la entrada guardada antes de volver a intentarlo.",
   "note.errorSaveFailed": "No se pudo guardar la nota.",
   "history.modeAutoBadge": "autoguardado",
   "history.modeManualBadge": "manual",
