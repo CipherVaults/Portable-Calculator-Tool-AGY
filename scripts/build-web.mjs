@@ -67,6 +67,7 @@ const JS_BUNDLE_ORDER = [
   "src/specimen.js",
   "src/tools/standard.js",
   "src/tools/textbook.js",
+  "src/tools/scientific-errors.js",
   "src/tools/scientific-catalog.js",
   "src/tools/instrument-glyphs.js",
   "src/tools/instrument-hardware.js",

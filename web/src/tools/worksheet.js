@@ -1,4 +1,5 @@
 import { engineCall } from "../engine.js";
+import { scientificErrorMessage } from "./scientific-errors.js";
 import { t } from "../i18n.js";
 
 // The repeated ° key delimits degrees, minutes and seconds (guide p. 289).
@@ -177,7 +178,7 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
     if (endpoint === "calc.worksheet" && ["sample", "random"].includes(request.action) && request.seed === nextSeed)
       request.seed = Number(BigInt.asUintN(32, BigInt(nextSeed)));
     const response = await engineCall(endpoint, request);
-    if (response.ok !== "true") throw Error(response.error?.message || t("sci.invalid"));
+    if (response.ok !== "true") throw Error(scientificErrorMessage(response.error));
     const result = response.result;
     for (const key of ["method","exactness","arithmeticTier"])
       if (result[key] !== undefined) provenance[key] = result[key];

@@ -1,6 +1,7 @@
 /* Catalog insertions use the same Rust operations as the corresponding workbench.
  * Separate structured functions are reduced to decimal operands before Run-Mat evaluation. */
 import { engineCall } from "../engine.js";
+import { scientificErrorMessage } from "./scientific-errors.js";
 import { t } from "../i18n.js";
 
 export const SCIENTIFIC_CATALOG = [
@@ -39,7 +40,7 @@ const SCIENTIFIC_CALL = new RegExp("\\b(" + Object.keys(SCIENTIFIC_ARGUMENTS).jo
 
 async function catalogValue(op, args) {
   const response = await engineCall(op, args);
-  if (response.ok !== "true") throw new Error(response.error?.message || t("sci.invalid"));
+  if (response.ok !== "true") throw new Error(scientificErrorMessage(response.error));
   return String(response.result.value ?? response.result.re);
 }
 

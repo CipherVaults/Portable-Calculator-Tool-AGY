@@ -1,0 +1,54 @@
+/* Scientific operations can share the same domain_error code. Translate
+ * recognized diagnostics at presentation time only. Keep new or unfamiliar
+ * messages intact so a more specific explanation is never lost. */
+import { calcErrorMessage, localizeDigits, t } from "../i18n.js";
+
+const scientificMessages = new Map([
+  ["Incomplete or unsupported expression node.", "sci.checkExpression"],
+  ["Cannot divide by zero.", "calc.divide"],
+  ["Expected an operand.", "sci.needNumber"],
+  ["Expected a number, constant, function, or '('.", "sci.needNumber"],
+  ["Unexpected trailing token in expression.", "sci.checkEnd"],
+  ["Expected closing parenthesis ')'.", "sci.closeGroup"],
+  ["Unclosed parenthesis '('.", "sci.closeGroup"],
+  ["Unexpected token in expression.", "sci.checkOrder"],
+  ["Expression document exceeds its limit.", "sci.shortSteps"],
+  ["Logarithm requires a positive argument and a positive base other than one.", "sci.logBase"],
+  ["Negative base raised to an even-denominator rational exponent is undefined in real numbers.", "sci.realPower"],
+  ["Factorial is undefined for negative integers.", "sci.negativeFact"],
+]);
+
+const tangentAngles = new Map([["90 degrees", "90°"], ["100 gradians", "100 gon"], ["pi/2", "π/2"]]);
+const logarithms = new Map([["Natural", "ln"], ["Base-10", "log"], ["Base-2", "log2"]]);
+
+export function scientificErrorMessage(error) {
+  const message = error?.message;
+  if (!message || typeof message !== "string") return error?.code === "divide_by_zero" ? t("calc.divide") : t("sci.invalid");
+  const key = scientificMessages.get(message);
+  if (key) return t(key);
+  let hit = /^Unexpected character '([\p{L}\p{N}\p{P}\p{S}])'\.$/u.exec(message);
+  if (hit) return t("sci.unsupportedChar", { symbol: hit[1] });
+  if (/^Expected '\)' closing function '\w+'\.$/.test(message)) return t("sci.closeGroup");
+  hit = /^Function '(\w+)' requires at least one argument\.$/.exec(message);
+  if (hit) return t("sci.emptyFunction", { fn: hit[1] });
+  hit = /^Unknown function '(\w+)' with (\d+) argument\(s\)\.$/.exec(message);
+  if (hit) return t("sci.checkCall", { fn: hit[1], n: Number(hit[2]) });
+  hit = /^(?:Unbound symbol (\w+)|Unknown identifier '(\w+)')\.$/.exec(message);
+  if (hit) return t("sci.nameFirst", { name: hit[1] || hit[2] });
+  if (/^Expression exceeds maximum of \d+ tokens\.$/.test(message)) return t("sci.shortSteps");
+  hit = /^Expression nesting exceeds maximum depth of (\d+)\.$/.exec(message);
+  if (hit) return t("sci.lessNesting", { n: Number(hit[1]) });
+  hit = /^(Natural|Base-10|Base-2) logarithm is only defined for positive numbers\.$/.exec(message);
+  if (hit) return t("sci.positiveLog", { fn: logarithms.get(hit[1]) });
+  hit = /^Tangent is undefined at odd multiples of (.+)\.$/.exec(message);
+  if (hit && tangentAngles.has(hit[1])) return t("sci.tanOdd", { angle: localizeDigits(tangentAngles.get(hit[1])) });
+  hit = /^(asin|acos) input must be between -1 and 1\.$/.exec(message);
+  if (hit) return t("sci.inUnit", { fn: hit[1] });
+  if (message === "atanh input must be strictly between -1 and 1.") return t("sci.insideUnit", { fn: "atanh" });
+  if (message === "acosh input must be greater than or equal to 1.") return t("sci.atLeastOne", { fn: "acosh" });
+  hit = /^(nPr|nCr) requires non-negative integer arguments\.$/.exec(message);
+  if (hit) return t("sci.wholeArgs", { fn: hit[1] });
+  hit = /^(nPr|nCr) requires r <= n\.$/.exec(message);
+  if (hit) return t("sci.rLimit", { fn: hit[1] });
+  return calcErrorMessage(error);
+}

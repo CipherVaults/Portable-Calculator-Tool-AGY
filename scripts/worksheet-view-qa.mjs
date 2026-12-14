@@ -1,5 +1,6 @@
 // Exercise the built companion. Desktop, phone and the LCD all use the
 // ordinary worksheet and its calculation history. The clipboard stays local.
+import { verifyScientificErrors } from "./scientific-errors-qa.mjs";
 import assert from "node:assert/strict";
 import { SHIPPING_LOCALES } from "./scientific-startup-qa.mjs";
 
@@ -184,6 +185,9 @@ async function exercise(page, lang, base, theme, scale, phone, digits) {
     assert.equal(await sel("copy").evaluate(button => button === document.activeElement), true);
     await check();
   }
+  await device();
+  const checks = await verifyScientificErrors(page, lang, digits);
+  assert.equal(checks, 24);
   assert.deepEqual(issues, []);
 }
 
@@ -199,5 +203,5 @@ export async function verifyWorksheetView(browser, server) {
   try {
     await exercise(desktop, "en", server.url + "/", "terminal", 100, false, "latin");
   } finally { await desktop.close(); }
-  console.log("Worksheet OK. Twelve phone locales at 150%, desktop, 39 examples, format changes, errors, copying and row corrections.");
+  console.log("Worksheet OK. Twelve phone locales at 150%, desktop, 39 examples, 312 invalid expressions, format changes, errors, copying and row corrections.");
 }

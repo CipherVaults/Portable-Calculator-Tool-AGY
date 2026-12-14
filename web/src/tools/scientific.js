@@ -1,4 +1,5 @@
 import { engineCall, historySnapshot } from "../engine.js";
+import { scientificErrorMessage } from "./scientific-errors.js";
 import { el, byId, focusableWithin } from "../dom.js";
 import { t, localizeDigits } from "../i18n.js";
 import { normalizeExpressionNumbers } from "../locale-number.js";
@@ -227,6 +228,8 @@ export function initScientificTool({
   const expression = byId("sciExprInput"),
     display = byId("sciDisplay"),
     error = byId("sciError");
+  error.setAttribute("dir", "auto");
+  expression.setAttribute("aria-errormessage", "sciError");
   const natural = el("div", { id: "sciNatural", attrs: { role: "group", dir: "ltr" } });
   const mathEditor = createMathEditor(expression, natural, { captureResult, restoreResult });
   const exactDisplay = el("div", { id: "sciExactDisplay", attrs: { role: "math", dir: "ltr" } });
@@ -678,6 +681,18 @@ export function initScientificTool({
     const shown = (evaluated && (worksheetText || (format === "dms" && dmsText))) || decimal;
     return { format, mode, pretty, decimal, shown };
   }
+  // The LCD has its own viewport. A tall stack of fractions can place
+  // the input, answer or correction below it. Never move the whole page.
+  function revealWorksheetLine(line) {
+    if (sheet.parentElement !== content || !sheet.isConnected || !content.clientHeight) return;
+    content.scrollLeft = 0;
+    if (content.scrollHeight <= content.clientHeight) return;
+    const frame = content.getBoundingClientRect();
+    const row = line.getBoundingClientRect();
+    if (!row.height) return;
+    if (row.top < frame.top || row.height > frame.height) content.scrollTop += Math.floor(row.top - frame.top);
+    else if (row.bottom > frame.bottom) content.scrollTop += Math.ceil(row.bottom - frame.bottom);
+  }
   function paintValue() {
     showLatestAns();
     mathEditor.render();
@@ -689,6 +704,7 @@ export function initScientificTool({
     }
     display.hidden = Boolean(pretty);
     display.textContent = localizeDigits(shown);
+    if (evaluated) revealWorksheetLine(pretty ? exactDisplay : display);
   }
   expression.maxLength = 4096;
   expression.addEventListener("pointerdown", editFormula);
@@ -732,6 +748,7 @@ export function initScientificTool({
     error.classList.add("hidden");
     expression.removeAttribute("aria-invalid");
     paintValue();
+    revealWorksheetLine(expression);
     if (companionTab === "calculate") drawCompanionList();
   });
   content.addEventListener("focusin", (ev) => {
@@ -831,7 +848,7 @@ export function initScientificTool({
         }
       }
     }
-    if (r.ok !== "true") throw Error(r.error?.message || t("sci.invalid"));
+    if (r.ok !== "true") throw Error(scientificErrorMessage(r.error));
     const value = String(r.result.value);
     return {
       source,
@@ -998,6 +1015,7 @@ export function initScientificTool({
         error.textContent = e.message;
         error.classList.remove("hidden");
         expression.setAttribute("aria-invalid", "true");
+        revealWorksheetLine(error);
         refreshWorksheet();
       }
     }
@@ -1569,9 +1587,10 @@ export function initScientificTool({
             dmsText = r.result.linearText;
             display.textContent = localizeDigits(dmsText);
           } else {
-            error.textContent = r.error?.message || t("sci.invalid");
+            error.textContent = scientificErrorMessage(r.error);
             error.classList.remove("hidden");
           }
+          revealWorksheetLine(r.ok === "true" ? display : error);
           refreshWorksheet();
         }
       });
