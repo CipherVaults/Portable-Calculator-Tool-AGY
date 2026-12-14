@@ -98,6 +98,22 @@ async function checkLaunchBurst(main) {
   }
 }
 
+async function verifyLaunch(page, name) {
+  await page.waitFor('performance.getEntriesByType("mark").some(m=>m.name.startsWith("pcalc:reveal-"))');
+  const bounds = 'screenX>=screen.availLeft-1 && screenY>=screen.availTop-1 && ' +
+    'screenX+outerWidth<=screen.availLeft+screen.availWidth+1 && screenY+outerHeight<=screen.availTop+screen.availHeight+1';
+  await page.waitFor(bounds);
+  const geometry = await page.evaluate('[screenX,screenY,outerWidth,outerHeight,screen.availLeft,screen.availTop,screen.availWidth,screen.availHeight]');
+  receipt.launchBounds ??= {};
+  receipt.launchBounds[name] = geometry;
+}
+
+async function pressDigit(page, key) {
+  for (const type of ["keyDown", "keyUp"]) {
+    await page.send("Input.dispatchKeyEvent", {type, key, code:"Digit" + key, windowsVirtualKeyCode:key.charCodeAt(0)});
+  }
+}
+
 async function calculatorKey(slot, view) {
   // The registered AppKey command line is "<exe> --mini". --visual-qa
   // selects the isolated instance's namespace on both sides of this launch.
@@ -117,7 +133,12 @@ try {
   const main = await attach(t => new URL(t.url).hostname === "tauri.localhost"
     && !new URL(t.url).searchParams.has("mini") && !new URL(t.url).searchParams.has("standby"));
   receipt.launchToObservedReadyMs = Math.round(performance.now() - start);
+  await verifyLaunch(main, "main");
   const basic = await calculatorKey(1, "standard");
+  await verifyLaunch(basic, "basic");
+  await pressDigit(basic, "7");
+  await basic.waitFor('stdDisplay.textContent.trim() === "7"');
+  await click(basic, '[data-std-key="clear"]');
   await click(basic, "#miniHistoryBtn");
   await basic.waitFor(saved + ".then(s=>s.miniBasicHistoryOpen===true)");
   await capture(basic, "basic-mini-history");
@@ -135,6 +156,10 @@ try {
   await main.waitFor(saved + '.then(s=>s.miniDefaultMode==="scientific")');
   await click(main, "#closeSettingsBtn");
   const sci = await calculatorKey(2, "scientific");
+  await verifyLaunch(sci, "scientific");
+  assert.equal(await sci.evaluate('sciHomeGrid.querySelector("[aria-current=true]").dataset.app'), "calculate");
+  await pressDigit(sci, "1");
+  await sci.waitFor('document.getElementById("sciExprInput")?.getClientRects().length > 0');
   await click(sci, '[data-key-id="home"]');
   await sci.waitFor('document.querySelectorAll("#sciHomeGrid [data-app]").length === 17 && sciHomeGrid.querySelector("[data-app=graph3d]") && sciHomeGrid.querySelector("[data-app=geometry]")');
   assert.deepEqual(await sci.evaluate(HOME_TILE_OVERFLOW), [], "Scientific Mini HOME icons and labels must stay inside their tiles");
@@ -157,6 +182,7 @@ try {
   const size = await sci.evaluate("[innerWidth,innerHeight]");
   await closeWindow(sci);
   const reopened = await calculatorKey(2, "scientific");
+  await verifyLaunch(reopened, "restored");
   assert.deepEqual(await reopened.evaluate("[innerWidth,innerHeight]"), size);
   receipt.restoredScientificSize = size;
   await closeWindow(reopened);

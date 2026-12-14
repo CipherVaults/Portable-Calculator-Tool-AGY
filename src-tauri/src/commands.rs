@@ -29,8 +29,8 @@ const MINI_BASIC_DEFAULT_HEIGHT: f64 = 590.0;
 const MINI_SCI_DEFAULT_WIDTH: f64 = 336.0;
 const MINI_SCI_TITLE: f64 = 36.0;
 const MINI_SCI_RISE: f64 = 187.5 / 88.0;
-/// A hidden Mini is shown after this long even if its first frame never reports.
-const MINI_REVEAL_TIMEOUT: Duration = Duration::from_millis(1500);
+/// Last resort if a WebView cannot send its ready signal.
+const REVEAL_TIMEOUT: Duration = Duration::from_secs(5);
 /// The first standby Mini is prepared after the opening window has settled.
 pub const MINI_STANDBY_FIRST_DELAY: Duration = Duration::from_millis(2000);
 /// A promoted standby is replaced after the promoted window has painted.
@@ -61,8 +61,8 @@ struct StandbyMini {
 struct MiniRegistry {
     opening: [bool; MINI_LIMIT],
     slots: [Option<String>; MINI_LIMIT],
-    /// Hidden Minis that show on their first painted frame or the reveal timeout.
-    awaiting_paint: Vec<String>,
+    /// Hidden windows, with a separate ticket for each reuse of the main label.
+    awaiting_paint: HashMap<String, u64>,
     standby: Option<StandbyMini>,
     /// Promotion receivers, taken by the standby page's `mini_standby_wait`.
     standby_inbox: HashMap<String, mpsc::Receiver<MiniPromotion>>,
@@ -77,7 +77,7 @@ impl MiniRegistry {
         Self {
             opening: [false; MINI_LIMIT],
             slots: std::array::from_fn(|_| None),
-            awaiting_paint: Vec::new(),
+            awaiting_paint: HashMap::new(),
             standby: None,
             standby_inbox: HashMap::new(),
             standby_building: false,
@@ -93,10 +93,17 @@ impl MiniRegistry {
         format!("mini-{kind}-{}", self.window_seq)
     }
 
+    fn wait_for_paint(&mut self, label: String) {
+        self.window_seq += 1;
+        self.awaiting_paint.insert(label, self.window_seq);
+    }
+
     fn take_awaiting(&mut self, label: &str) -> bool {
-        let before = self.awaiting_paint.len();
-        self.awaiting_paint.retain(|l| l != label);
-        before != self.awaiting_paint.len()
+        self.awaiting_paint.remove(label).is_some()
+    }
+
+    fn take_timeout(&mut self, label: &str, ticket: u64) -> bool {
+        self.awaiting_paint.get(label) == Some(&ticket) && self.take_awaiting(label)
     }
 
     fn forget(&mut self, label: &str) {
@@ -575,7 +582,8 @@ pub fn launch_mini_window(
         reg.exiting = false;
         if !new_window {
             let shown = reg.slots.iter().flatten().find(|label| {
-                windows.contains_key(label.as_str()) && !reg.awaiting_paint.contains(label)
+                windows.contains_key(label.as_str())
+                    && !reg.awaiting_paint.contains_key(label.as_str())
             });
             if let Some(win) = shown.and_then(|label| windows.get(label)) {
                 drop(reg);
@@ -585,7 +593,7 @@ pub fn launch_mini_window(
                     .and_then(|()| win.set_focus())
                     .map_err(|_| "mini_unavailable".to_string());
             }
-            if reg.opening.contains(&true) || !reg.awaiting_paint.is_empty() {
+            if reg.opening.contains(&true) || reg.awaiting_paint.keys().any(|k| k != "main") {
                 return Ok(());
             }
         }
@@ -643,7 +651,7 @@ pub fn launch_mini_window(
                 let mut reg = lock_minis(&state)?;
                 reg.opening[slot] = false;
                 reg.slots[slot] = Some(standby.label.clone());
-                reg.awaiting_paint.push(standby.label.clone());
+                reg.wait_for_paint(standby.label.clone());
             }
             let _ = win.set_title(&title);
             let _ = win.set_background_color(Some(surface));
@@ -673,7 +681,7 @@ pub fn launch_mini_window(
     let label = {
         let mut reg = lock_minis(&state)?;
         let label = reg.next_label("window");
-        reg.awaiting_paint.push(label.clone());
+        reg.wait_for_paint(label.clone());
         label
     };
     let builder = WebviewWindowBuilder::new(
@@ -706,25 +714,73 @@ pub fn launch_mini_window(
     Ok(())
 }
 
-fn reveal_mini(win: &WebviewWindow) {
+// Fit each axis in physical pixels. A window prepared at the Basic size may
+// be much taller after promotion to Scientific. The OS cascade can also put
+// the bottom row behind the taskbar. Never assume a zero or positive origin.
+fn fit_axis(start: i32, size: u32, origin: i32, span: u32, gap: u32) -> (i32, u32) {
+    if span == 0 || size == 0 {
+        return (start, size);
+    }
+    let length = if size > span && span > gap.saturating_mul(2) {
+        span - 2 * gap
+    } else {
+        size.min(span)
+    };
+    let margin = gap.min((span - length) / 2);
+    let lower = origin.saturating_add_unsigned(margin);
+    let upper = origin.saturating_add_unsigned(span - length - margin);
+    (start.clamp(lower, upper), length)
+}
+
+fn fit_work_area(win: &WebviewWindow) {
+    let Ok(Some(mon)) = win.current_monitor() else {
+        return;
+    };
+    let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else {
+        return;
+    };
+    let area = mon.work_area();
+    let gap = (8.0 * mon.scale_factor()).round() as u32;
+    let (x, width) = fit_axis(pos.x, size.width, area.position.x, area.size.width, gap);
+    let (y, height) = fit_axis(pos.y, size.height, area.position.y, area.size.height, gap);
+    // Even a frameless resizable window can have invisible Windows borders.
+    // set_size changes the client. Do not grow the other axis by the frame.
+    if width != size.width || height != size.height {
+        if let Ok(inner) = win.inner_size() {
+            let w = inner.width.saturating_sub(size.width - width).max(1);
+            let h = inner.height.saturating_sub(size.height - height).max(1);
+            let _ = win.set_size(tauri::PhysicalSize::new(w, h));
+        }
+    }
+    if x != pos.x || y != pos.y {
+        let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+    }
+}
+
+fn reveal_window(win: &WebviewWindow) {
+    fit_work_area(win);
     let _ = win.show();
     let _ = win.set_focus();
 }
 
-/// Never leave a Mini hidden: show it after the timeout if no painted frame reported.
+/// A timer left behind by a closed main window must not reveal its replacement.
 fn schedule_reveal(app: &AppHandle, label: String) {
+    let ticket = lock_minis(&app.state::<AppState>())
+        .ok()
+        .and_then(|reg| reg.awaiting_paint.get(&label).copied());
+    let Some(ticket) = ticket else { return };
     let app = app.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(MINI_REVEAL_TIMEOUT);
+        std::thread::sleep(REVEAL_TIMEOUT);
         let state = app.state::<AppState>();
         let due = state
             .minis
             .lock()
-            .map(|mut reg| reg.take_awaiting(&label))
+            .map(|mut reg| reg.take_timeout(&label, ticket))
             .unwrap_or(false);
         if due {
             if let Some(win) = app.get_webview_window(&label) {
-                reveal_mini(&win);
+                reveal_window(&win);
             }
         }
     });
@@ -750,7 +806,7 @@ fn app_in_use(app: &AppHandle, except: &str) -> bool {
         Err(_) => return true,
     };
     app.webview_windows().iter().any(|(label, win)| {
-        label != except && (awaiting.contains(label) || win.is_visible().unwrap_or(false))
+        label != except && (awaiting.contains_key(label) || win.is_visible().unwrap_or(false))
     })
 }
 
@@ -869,11 +925,12 @@ pub fn on_window_destroyed(app: &AppHandle, label: &str) {
     }
 }
 
-/// Called by a Mini page once its first frame has painted: show it now.
+/// Reveal only the caller, once. A smoke window is never registered here.
 #[tauri::command]
-pub fn mini_window_ready(window: WebviewWindow, state: State<'_, AppState>) -> Result<(), String> {
-    if lock_minis(&state)?.take_awaiting(window.label()) {
-        reveal_mini(&window);
+pub fn window_ready(window: WebviewWindow, state: State<'_, AppState>) -> Result<(), String> {
+    let pending = lock_minis(&state)?.take_awaiting(window.label());
+    if pending {
+        reveal_window(&window);
     }
     Ok(())
 }
@@ -914,6 +971,9 @@ pub fn open_or_focus_main_window(app: &AppHandle, smoke_test: bool) -> Result<()
         .lock()
         .map_err(|_| "window_unavailable")?;
     if let Some(win) = app.get_webview_window("main") {
+        if lock_minis(&state)?.awaiting_paint.contains_key("main") {
+            return Ok(());
+        }
         return win
             .unminimize()
             .and_then(|()| win.show())
@@ -940,17 +1000,42 @@ pub fn open_or_focus_main_window(app: &AppHandle, smoke_test: bool) -> Result<()
         state.initial_contrast.as_deref(),
         settings.as_ref(),
     );
+    let wait_for_frame = cfg!(windows) && !smoke_test;
+    if wait_for_frame {
+        lock_minis(&state)?.wait_for_paint("main".into());
+    }
+    // Choose the main viewport before the first layout. Leave space for the
+    // taskbar and the invisible resize frame at laptop DPI settings.
+    let (width, height) = if wait_for_frame {
+        app.primary_monitor()
+            .ok()
+            .flatten()
+            .map(|mon| {
+                let size = mon.work_area().size.to_logical::<f64>(mon.scale_factor());
+                (
+                    (size.width - 32.0).clamp(360.0, 1320.0),
+                    (size.height - 32.0).clamp(560.0, 820.0),
+                )
+            })
+            .unwrap_or((1320.0, 820.0))
+    } else {
+        (1320.0, 820.0)
+    };
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(path.into()))
         .title(title)
         .additional_browser_args(WEBVIEW_ARGS)
         .decorations(false)
-        .inner_size(1320.0, 820.0)
+        .inner_size(width, height)
         .min_inner_size(360.0, 560.0)
         .background_color(surface)
-        .visible(!smoke_test);
-    with_app_icon(app, builder)
-        .and_then(|builder| builder.build())
-        .map_err(|e| format!("failed to open main window: {e}"))?;
+        .visible(!smoke_test && !wait_for_frame);
+    if let Err(e) = with_app_icon(app, builder).and_then(|builder| builder.build()) {
+        lock_minis(&state)?.take_awaiting("main");
+        return Err(format!("failed to open main window: {e}"));
+    }
+    if wait_for_frame {
+        schedule_reveal(app, "main".into());
+    }
     Ok(())
 }
 
@@ -1121,7 +1206,11 @@ pub fn window_resize_mini(
         .map_err(|_| "window_unavailable")?;
     window
         .set_size(tauri::Size::Logical(tauri::LogicalSize::new(w, h)))
-        .map_err(|_| "window_unavailable".into())
+        .map_err(|_| "window_unavailable".to_string())?;
+    if mode.as_deref() != Some("scientific-drag") {
+        fit_work_area(&window);
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -1260,6 +1349,29 @@ mod tests {
     use serde_json::Value;
 
     #[test]
+    fn placement_respects_scaled_taskbars_and_negative_origins() {
+        assert_eq!(fit_axis(225, 884, 0, 1020, 10), (126, 884));
+        assert_eq!(fit_axis(46, 1025, 0, 1020, 10), (10, 1000));
+        assert_eq!(fit_axis(-2000, 410, -1920, 1920, 12), (-1908, 410));
+        assert_eq!(fit_axis(-350, 410, -1920, 1920, 12), (-422, 410));
+        assert_eq!(fit_axis(20, 1000, 48, 1003, 10), (49, 1000));
+        assert_eq!(fit_axis(316, 400, 0, 800, 8), (316, 400));
+        assert_eq!(fit_axis(22, 400, 100, 0, 8), (22, 400));
+    }
+
+    #[test]
+    fn a_reopened_main_window_ignores_the_previous_reveal_timeout() {
+        let mut reg = MiniRegistry::new();
+        reg.wait_for_paint("main".into());
+        let old = reg.awaiting_paint["main"];
+        reg.forget("main");
+        reg.wait_for_paint("main".into());
+        assert!(!reg.take_timeout("main", old));
+        assert!(reg.take_awaiting("main"));
+        assert!(!reg.take_awaiting("main"));
+    }
+
+    #[test]
     fn fifty_minis_include_pending_windows_and_reuse_closed_slots() {
         let mut opening = [false; MINI_LIMIT];
         let mut live = std::collections::HashSet::new();
@@ -1289,11 +1401,11 @@ mod tests {
         let mut reg = MiniRegistry::new();
         let first = reg.next_label("window");
         reg.slots[0] = Some(first.clone());
-        reg.awaiting_paint.push(first.clone());
+        reg.wait_for_paint(first.clone());
         reg.forget(&first);
         let second = reg.next_label("window");
         reg.slots[0] = Some(second.clone());
-        reg.awaiting_paint.push(second.clone());
+        reg.wait_for_paint(second.clone());
         assert!(!reg.take_awaiting(&first));
         reg.forget(&first);
         assert_eq!(reg.slots[0].as_ref(), Some(&second));
@@ -1311,7 +1423,7 @@ mod tests {
             promote,
         });
         reg.slots[1] = Some("mini-standby-1".to_string());
-        reg.awaiting_paint.push("mini-standby-1".to_string());
+        reg.wait_for_paint("mini-standby-1".to_string());
         assert!(reg.take_awaiting("mini-standby-1"));
         assert!(!reg.take_awaiting("mini-standby-1"));
         reg.forget("mini-standby-1");

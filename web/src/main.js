@@ -422,21 +422,45 @@ async function awaitMiniPromotion() {
   performance.mark("pcalc:mini-promoted");
 }
 
-// Native Minis start hidden on a theme-colored surface and are shown once this
-// frame has painted. Animation frames can pause while the window is hidden, so
-// a short timer stands in for them.
-function revealNativeMini() {
+// A frame callback can fire before WebView2 has composited any content.
+// Wait for both the mounted layout and a contentful paint where supported.
+// The timer also handles runtimes that suspend hidden-window frame callbacks.
+function revealNativeWindow() {
   const invoke = window.__TAURI__?.core?.invoke;
   if (typeof invoke !== "function") return;
   let sent = false;
-  const ready = () => {
+  let layout = false;
+  let painted = false;
+  let observer;
+  const ready = reason => {
     if (sent) return;
     sent = true;
-    performance.mark("pcalc:mini-ready");
-    invoke("mini_window_ready").catch(() => {});
+    clearTimeout(timer);
+    observer?.disconnect();
+    performance.mark("pcalc:reveal-" + reason);
+    if (document.body.classList.contains("is-mini-mode")) performance.mark("pcalc:mini-ready");
+    invoke("window_ready").catch(() => {});
   };
-  requestAnimationFrame(() => requestAnimationFrame(ready));
-  setTimeout(ready, document.visibilityState === "visible" ? 250 : 0);
+  const canObserve = window.PerformanceObserver?.supportedEntryTypes?.includes("paint");
+  // A new Windows profile can spend more than half a second compiling
+  // shaders. A fully suspended host needs a short fallback instead.
+  const timer = setTimeout(() => ready("timeout"),
+    canObserve && document.visibilityState === "visible" ? 1200 : 250);
+  if (canObserve) {
+    observer = new PerformanceObserver(entries => {
+      if (!entries.getEntriesByName("first-contentful-paint").length) return;
+      painted = true;
+      performance.mark("pcalc:content");
+      if (layout) ready("paint");
+    });
+    observer.observe({ type: "paint", buffered: true });
+  }
+  document.body.getBoundingClientRect();
+  document.fonts.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+    layout = true;
+    performance.mark("pcalc:layout");
+    if (painted || !observer) ready("layout");
+  })));
 }
 
 async function boot() {
@@ -564,6 +588,7 @@ async function boot() {
     await initEngine();
   } catch (err) {
     showRescueView(err instanceof Error ? err.message : String(err));
+    if (nativeWindows) revealNativeWindow();
     await runTauriSmokeTestIfRequested();
     return;
   }
@@ -585,9 +610,9 @@ async function boot() {
   applyContrastPref(launch.contrast || (hasDurableContrast ? settings.contrast : readContrastMirror()) || "high", {
     persistLocal: !launch.contrast && hasDurableContrast,
   });
-  // A Mini stays on its theme surface until its Basic or Scientific Pro view is
-  // mounted, so no boot-time layout can ever reach the screen.
-  if (!isMiniMode) delete document.documentElement.dataset.settingsPending;
+  // Delay the native surface until the requested view has mounted. The web app
+  // can finish setting its preferences without waiting for desktop chrome.
+  if (!nativeWindows) delete document.documentElement.dataset.settingsPending;
   let historyEntries = histLoad.entries;
 
   if (!settings.dateCalendar) settings.dateCalendar = structuredClone(DEFAULT_SETTINGS.dateCalendar);
@@ -3599,15 +3624,14 @@ async function boot() {
     }
     return saveDoc("state", state);
   });
-  if (isMiniMode) {
-    delete document.documentElement.dataset.settingsPending;
-    revealNativeMini();
-  }
+  delete document.documentElement.dataset.settingsPending;
+  if (nativeWindows) revealNativeWindow();
   await runTauriSmokeTestIfRequested();
 }
 
 boot().catch((err) => {
   // Never leave a half-booted window blank: show what rendered and keep the error.
   delete document.documentElement.dataset.settingsPending;
+  revealNativeWindow();
   throw err;
 });
