@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assertCapRegistration, assertKeyTravel, assertMiniOffClearance } from "./instrument-geometry-qa.mjs";
+import { assertCapRegistration, assertKeyTravel, assertOffClearance } from "./instrument-geometry-qa.mjs";
 
 // Small independent measurements in CSS pixels. Mutate one property at a
 // time so an unrelated failure cannot make the negative test pass.
@@ -75,21 +75,21 @@ function miniKeys(unit) {
   return [close, ac];
 }
 
-test("Mini OFF keeps full-size lettering and rejects contact or overlap on either side", () => {
+test("OFF keeps full-size lettering and rejects contact or overlap on either side", () => {
   const [close, ac] = miniKeys(1);
-  const check = change => assertMiniOffClearance([close, {...ac, offBadge:{...ac.offBadge, ...change}}], 1);
+  const check = change => assertOffClearance([close, {...ac, offBadge:{...ac.offBadge, ...change}}], 1);
   check({});
   for (const y of [0, -1]) assert.throws(() => check({y}), /upper clearance/);
   for (const y of [2.35, 3.35]) assert.throws(() => check({y}), /lower clearance/);
   assert.throws(() => check({fontSize:11}), /font size/);
-  assert.throws(() => check({text:""}), /Missing Mini OFF/);
-  assert.throws(() => check({height:0}), /Missing Mini OFF/);
+  assert.throws(() => check({text:""}), /Missing OFF/);
+  assert.throws(() => check({height:0}), /Missing OFF/);
 });
 
-test("Mini right parenthesis must clear OFF even while held alone", () => {
+test("The right parenthesis must clear OFF even while held alone", () => {
   for (const unit of [.6, 1, 1.5]) {
     const [close, ac] = miniKeys(unit);
-    const check = dy => assertMiniOffClearance([press(close, dy * unit), ac], unit, "pressed");
+    const check = dy => assertOffClearance([press(close, dy * unit), ac], unit, "pressed");
     check(0);
     check(.036 * 31.5);
     assert.throws(() => check(1.5), /upper clearance .*pressed/);

@@ -839,8 +839,8 @@
 
 /* ========================================================================= */
 /* SCIENTIFIC PRO (AGY-100 PRO) SCOPED PHYSICAL HARDWARE TOKENS              */
-/* Explicitly exempt from Classic Win95/98 Retro gray — always renders in    */
-/* authentic sculpted Obsidian Dark OR Bright Daylight Ivory hardware!       */
+/* The instrument keeps its round keys in all three themes. Retro can also  */
+/* keep an existing Obsidian or Daylight finish.                            */
 /* ========================================================================= */
 .sci-hw-scope {
   --bg-page: #0B0D11;
@@ -1043,23 +1043,6 @@
   --cap-contact: #616a65;
   --face-glass: linear-gradient(145deg, #30393a, #161c1d);
 }
-:where(:root[data-theme="retro"]) .sci-hw-scope {
-  --face-cap: #e4e3d7;
-  --face-ink: #181e1c;
-  --face-graphite: #3f4848;
-  --face-light-ink: #ffffff;
-  --cap-bevel: #747a72;
-  --cap-contact: #424742;
-}
-:root[data-sci-finish="daylight"]:where([data-theme="retro"]) .sci-hw-scope {
-  --face-base: #c1beb0;
-  --face-teal-ink: #004e44;
-  --face-amber-ink: #6f3b08;
-  --face-glass: linear-gradient(145deg, #273333, #161c1d);
-  --face-cap: #e4e3d7;
-  --cap-bevel: #747a72;
-  --cap-contact: #424742;
-}
 :root[data-contrast="more"] .sci-hw-scope {
   --face-base: #181d20;
   --face-imprint: #eef0e9;
@@ -1078,6 +1061,83 @@
   --face-base: #f5f5ee;
   --face-teal-ink: #003e34;
   --face-amber-ink: #572900;
+}
+
+/* Light runs from the upper part of the shell to the hand rest. Check every
+   stop below against all three printed inks, including the darkest edge. */
+.sci-hw-scope {
+  --face-coat: linear-gradient(153deg, #343a3f, #282e31 42%, #22272a 96%);
+  --face-bounce: rgba(255, 255, 255, .075);
+  --face-groove: rgba(0, 0, 0, .36);
+  --face-glint: rgba(255, 255, 255, .09);
+  --face-contact: rgba(0, 0, 0, .58);
+  --face-focus: #7de9ed;
+}
+:root[data-sci-finish="daylight"] .sci-hw-scope {
+  --face-coat: linear-gradient(153deg, #f3f1e9, #ede9de 45%, #e2ddcf);
+  --face-edge: #908979;
+  --face-rim: #fcfbf4;
+  --face-seam: #bdb6a7;
+  --face-lip: #f6f3eb;
+  --face-bounce: rgba(255, 255, 255, .48);
+  --face-groove: rgba(66, 53, 25, .20);
+  --face-contact: rgba(62, 52, 28, .41);
+  --face-focus: #003e95;
+}
+:root[data-sci-finish="retro"] .sci-hw-scope {
+  --face-base: #c8cdcf;
+  --face-coat: linear-gradient(153deg, #d8dcde, #c8cdcf 48%, #bec4c7);
+  --face-edge: #3b4552;
+  --face-rim: #a5b4c2;
+  --face-seam: #144892;
+  --face-lip: #e4e8e9;
+  --face-well: #6b7682;
+  --face-bounce: rgba(255, 255, 255, .41);
+  --face-groove: rgba(11, 31, 67, .24);
+  --face-contact: rgba(17, 30, 54, .46);
+  --face-silk: #1d2f45;
+  --face-teal-ink: #073979;
+  --face-amber-ink: #662c0a;
+  --face-focus: #002263;
+  --face-glass: linear-gradient(147deg, #24374e, #141f2d 44%, #101827);
+  --face-glass-lip: #4d6382;
+  --face-cap: #f1f3f4;
+  --face-graphite: #243e62;
+  --face-ink: #172337;
+  --face-light-ink: #ffffff;
+  --face-shift: #96ccfa;
+  --face-alpha: #f4b576;
+  --face-off: #a9dbfc;
+  --face-strip: #122e5a;
+  --cap-bevel: #6b7581;
+}
+:root[data-contrast="more"] .sci-hw-scope {
+  --face-coat: linear-gradient(153deg, #22292d, #181d20 52%, #151a1c);
+}
+:root[data-sci-finish="daylight"][data-contrast="more"] .sci-hw-scope {
+  --face-coat: linear-gradient(153deg, #fcfbf4, #f5f2e7 52%, #ede8da);
+}
+:root[data-sci-finish="retro"][data-contrast="more"] .sci-hw-scope {
+  --face-base: #d2d5d7;
+  --face-coat: linear-gradient(153deg, #dfe2e3, #d2d5d7 52%, #c8cdcf);
+  --face-silk: #10233b;
+  --face-teal-ink: #002861;
+  --face-amber-ink: #522300;
+  --face-graphite: #142a4b;
+  --face-shift: #b4e3ff;
+  --face-alpha: #ffd6a2;
+  --face-off: #b4e3ff;
+}
+
+/* Small previews use the same pigment and trim as the full instrument. */
+:root {
+  --finish-sample-auto: linear-gradient(120deg, #282e31 33%, #ede8da 34% 66%, #5680af 67%);
+  --finish-sample-obsidian: linear-gradient(135deg, #454b4d, #181d20 72%);
+  --finish-sample-ivory: linear-gradient(135deg, #fcfbf4, #ede8da 72%);
+  --finish-sample-retro: linear-gradient(135deg, #dfe2e3, #c8cdcf 67%, #144892 68%);
+  --settings-touch: 44px;
+  --finish-size: 1.125em;
+  --finish-gap: .5em;
 }
 
 :root { --lcd-active-ink:#005b50; --lcd-active-bg:#d8f0e8; --lcd-error-ink:#8d231b; }

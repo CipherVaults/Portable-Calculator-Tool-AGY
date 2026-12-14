@@ -24,7 +24,10 @@
   var SCALES = { "100": "100", "115": "115", "130": "130", "150": "150" };
   var CONTRASTS = { system: "system", normal: "normal", standard: "normal", high: "high", aaa: "high", more: "high" };
   var PROFILES = { all: "all", casual: "casual", student: "student", engineer: "engineer", custom: "custom" };
-  var SCI_FINISHES = { obsidian: "obsidian", daylight: "daylight" };
+  var SCI_FINISHES = {
+    auto: "auto", obsidian: "obsidian", daylight: "daylight",
+    "pin-obsidian": "pin-obsidian", "pin-daylight": "pin-daylight", "pin-retro": "pin-retro",
+  };
   var DOCK_MODES = { auto: "auto", open: "open", hidden: "hidden" };
   var TACTILE_MODES = { on: "on", off: "off" };
   var THEME_COLORS = {
@@ -123,8 +126,11 @@
     root.setAttribute("data-contrast", contrast);
     root.setAttribute("data-contrast-pref", contrastPref);
     root.setAttribute("data-focus-profile", savedProfile || "all");
-    root.setAttribute("data-retro-finish", savedSciFinish || "obsidian");
-    root.setAttribute("data-sci-finish", resolvedTheme === "daylight" ? "daylight" : resolvedTheme === "retro" ? savedSciFinish || "obsidian" : "obsidian");
+    var finish = resolvedTheme === "terminal" ? "obsidian" : resolvedTheme;
+    if (savedSciFinish && savedSciFinish.indexOf("pin-") === 0) finish = savedSciFinish.slice(4);
+    else if (resolvedTheme === "retro" && savedSciFinish && savedSciFinish !== "auto") finish = savedSciFinish;
+    root.setAttribute("data-sci-finish-pref", savedSciFinish || "auto");
+    root.setAttribute("data-sci-finish", finish);
     root.setAttribute("data-history-dock", savedDockMode || "auto");
     root.setAttribute("data-tactile-keys", savedTactile || "on");
 

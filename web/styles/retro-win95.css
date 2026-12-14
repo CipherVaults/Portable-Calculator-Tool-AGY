@@ -1,7 +1,7 @@
 /* Portable Calculator Tool — Classic Windows 95 / 98 Retro Frame & Theme Rules
  * Inspired by classic PCT Retro & FFmpeg Encoder Win95/98 raised/sunken 3D bevel chrome.
  * Pure logical CSS properties + role tokens ONLY (zero raw color literals, zero @keyframes).
- * Scientific Pro (.sci-hw-scope) is intentionally excluded and retains its sculpted Obsidian/Daylight finish!
+ * Scientific Pro uses its own moulding and keys, including the grey case with blue trim.
  */
 
 :root[data-theme="retro"] body {

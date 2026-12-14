@@ -96,7 +96,7 @@
   },
   "appearance": {
     "title": "Temalar, dil ve erişilebilirlik",
-    "body": "Terminal, aydınlık, retro veya cihaz temasını seçin. Yüksek karşıtlık varsayılandır. Standart seçenek temanın daha yumuşak renklerini kullanır. Cihaz seçeneği sistemin karşıtlık tercihini izler. Bilimsel cihazın kasa görünümü retro temada seçilebilir.",
+    "body": "Terminal, aydınlık, retro veya cihaz temasını seçin. Yüksek karşıtlık varsayılandır. Standart seçenek temanın daha yumuşak renklerini kullanır. Cihaz seçeneği sistemin karşıtlık tercihini izler. Bilimsel bölümünde AGY-100 Pro kasasının görünümünü uygulama temasına bağlayabilir veya sabitleyebilirsiniz. Örneğin koyu bir çalışma alanında retro gri bir kasa kullanabilirsiniz. Bilimsel mini hesap makinesi de aynı kasayı kullanır.",
     "tip": "On iki dil ve %100 ile %150 arasında metin boyutları sunulur. Arapçada gezinme yönü tersine döner ve Arap-Hint rakamları seçilebilir. Formüllerin okuma sırası korunur. Kılavuz dilini değiştirdiğinizde bölüm ve hesap makinesinin dili korunur."
   },
   "shortcuts-privacy": {

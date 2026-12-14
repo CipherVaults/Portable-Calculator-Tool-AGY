@@ -43,10 +43,113 @@ async function settingsRecord(raw, mirror) {
   }, { raw, mirror });
 }
 
+// Exercise the finish on a working calculator. A second window must observe
+// the committed preference without replacing the expression or other settings.
+async function checkScientificFinish() {
+  await page.goto(server.url + "/?view=scientific");
+  await ready();
+  await page.locator("[data-key-id=home]").click();
+  await page.locator("#sciHomeGrid [data-app=calculate]").click();
+  await page.locator("#sciExprInput").fill("18+6*4");
+  await page.locator("[data-key-id=exe]").click();
+  await page.waitForFunction(() => document.getElementById("sciDisplay").textContent === "42");
+  await page.locator("#settingsBtn").click();
+  const theme = name => page.locator('[data-theme-choice="' + name + '"]').click();
+  await page.locator("[data-settings-target=appearance]").click();
+  await theme("retro");
+  await page.locator('html[data-sci-finish=retro]').waitFor();
+  await page.locator("[data-settings-target=scientific]").click();
+  await page.locator("#sciAfterResult").selectOption("edit");
+  await page.waitForFunction(() => document.getElementById("sciAfterResult").disabled === false);
+  const peer = await context.newPage();
+  peer.on("pageerror", error => failures.push(error.message));
+  try {
+    await peer.goto(server.url + "/?view=scientific");
+    await peer.locator('html[data-engine-ready="true"][data-sci-finish=retro]').waitFor();
+    await peer.locator("#settingsBtn").click();
+    const shells = new Map();
+    const choices = ["auto", "daylight", "retro", "obsidian"];
+    const select = async choice => {
+      await page.locator('[data-sci-finish-choice="' + choice + '"]').press("Space");
+      const mirror = choice === "auto" ? "auto" : "pin-" + choice;
+      await page.waitForFunction(value => localStorage.getItem("pcalc:v1:sciFinish") === value, mirror);
+    };
+    const verify = async (name, choice) => {
+      const finish = choice === "auto" ? (name === "terminal" ? "obsidian" : name) : choice;
+      for (const tab of [page, peer]) {
+        await tab.locator('html[data-theme="' + name + '"][data-sci-finish="' + finish + '"]').waitFor();
+        await tab.locator('[data-sci-finish-choice="' + choice + '"][aria-pressed=true]').waitFor({ state: "attached" });
+        assert.deepEqual(await tab.locator('[data-sci-finish-choice][aria-pressed=true]')
+          .evaluateAll(nodes => nodes.map(n => n.dataset.sciFinishChoice)), [choice]);
+      }
+      const skin = await page.locator("#card-scientific").evaluate(n => {
+        const style = getComputedStyle(n);
+        return ["--face-coat", "--face-cap", "--face-glass", "--face-teal-ink", "--face-seam",
+          "--face-graphite", "--face-ink", "--face-strip", "--face-off"].map(k => style.getPropertyValue(k).trim());
+      });
+      assert(skin.every(Boolean));
+      if (shells.has(finish)) assert.deepEqual(skin, shells.get(finish), name + " changed " + finish);
+      shells.set(finish, skin);
+      const settings = JSON.parse(await settingsRecord());
+      assert.equal(settings.cardLayouts.scientific.finish, choice);
+      assert.equal(settings.cardLayouts.scientific.postResultMode, "edit");
+      assert(["obsidian", "daylight"].includes(settings.sciFinish));
+      assert.equal(await page.locator("#sciExprInput").inputValue(), "18+6*4");
+      assert.equal(await page.locator("#sciDisplay").textContent(), "42");
+    };
+    for (const name of ["retro", "daylight", "terminal"]) {
+      await theme(name);
+      assert(await page.locator("#settingsFinishField").isVisible());
+      for (const choice of choices) {
+        await select(choice);
+        await verify(name, choice);
+      }
+    }
+    assert.equal(new Set([...shells.values()].map(skin => skin[0])).size, 3);
+    await select("retro");
+    await peer.reload();
+    await peer.locator('html[data-engine-ready="true"][data-sci-finish=retro]').waitFor();
+    await peer.locator("#settingsBtn").click();
+    await verify("terminal", "retro");
+    for (const name of ["daylight", "terminal"]) {
+      await theme(name);
+      await verify(name, "retro");
+    }
+    await select("auto");
+    await peer.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+    for (const name of ["terminal", "daylight", "retro"]) {
+      await theme(name);
+      await verify(name, "auto");
+      const outlines = await peer.locator('.instrument-key:not([data-key-id^="page-"]) .instrument-cap, .instrument-rocker, .instrument-lcd')
+        .evaluateAll(nodes => nodes.filter(n => {
+          const style = getComputedStyle(n);
+          return style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0 && style.transitionDuration === "0s";
+        }).length);
+      assert.equal(outlines, 50, name + " needs 48 keys, one rocker and one LCD in forced colors");
+    }
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#sciDisplay").textContent(), "42");
+  } finally {
+    await peer.close();
+  }
+  // Neither stored finish can be reinterpreted as an old default. Missing
+  // layout metadata and an upgraded v1 document are both common.
+  for (const schemaVersion of [1, 2]) for (const sciFinish of ["daylight", "obsidian"]) {
+    const saved = { schemaVersion, theme: "retro", sciFinish, ...(schemaVersion === 2 ? { contrast: "high" } : {}) };
+    await settingsRecord(JSON.stringify(saved), "more");
+    await page.goto(server.url);
+    await ready();
+    assert.equal(await page.locator("html").getAttribute("data-sci-finish"), sciFinish);
+    assert.deepEqual(JSON.parse(await settingsRecord()), { ...saved, schemaVersion: 2, contrast: "high" });
+  }
+  console.log("Scientific finishes OK. Nine pairs, three automatic themes, two windows, answer, layout, keyboard, reload and four existing settings records.");
+}
+
 try {
   await page.goto(server.url);
   await ready();
   assert.equal(JSON.parse(await settingsRecord()).contrast, "high");
+  await checkScientificFinish();
   const legacy = { schemaVersion: 1, theme: "retro", miniSciWidth: 390, miniSciHeight: 680,
     visibleTools: ["date", "percent"], focusProfile: "custom", confirmCountdownEdit: false };
   for (const [mirror, expected] of [[null, "high"], ["broken", "high"], ["more", "high"], ["system", "system"], ["normal", "normal"]]) {
@@ -134,7 +237,7 @@ try {
   for (const theme of ["daylight", "retro", "system", "terminal"]) {
     await page.locator('[data-theme-choice="' + theme + '"]').click();
     await page.waitForFunction(value => document.documentElement.dataset.themePref === value, theme);
-    assert.equal(await page.locator("#settingsFinishField").isHidden(), theme !== "retro");
+    assert(await page.locator("#settingsFinishField").isVisible());
   }
   const radio = page.locator('input[data-contrast-choice=system]');
   await radio.check();
@@ -163,23 +266,42 @@ try {
   }
   await page.locator('[data-settings-target="appearance"]').click();
 
+  await page.locator("[data-theme-choice=retro]").click();
+  await page.locator("html[data-sci-finish=retro]").waitFor();
   const locales = ["en", "ar", "es", "fr", "de", "pt-BR", "it", "ru", "tr", "zh-Hans", "ja", "ko"];
   for (const lang of locales) {
     await page.locator("#settingsLangSelect").selectOption(lang);
     await page.waitForFunction(code => document.documentElement.lang === code, lang);
-    for (const width of [390, 1020, 1280]) {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : width === 1020 ? 740 : 800 });
+    for (const [width, height] of [[320, 640], [390, 844], [844, 390], [1020, 740], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
       for (const scale of ["100", "150"]) {
         await page.locator('[data-scale-choice="' + scale + '"]').click();
-        const clipped = await page.locator(".settings-scroll").evaluate(n => n.scrollWidth > n.clientWidth + 1);
-        assert.equal(clipped, false, [lang, width, scale].join(" / "));
+        await page.locator('html[data-scale="' + scale + '"]').waitFor();
+        const layout = await page.locator(".settings-shell").evaluate(shell => {
+          const bounds = shell.getBoundingClientRect();
+          const pane = shell.querySelector(".settings-scroll");
+          const selectors = ".modal-header, #settingsModalTitle, #closeSettingsXBtn, #settingsSectionSelect, #closeSettingsBtn, .settings-modal-footer, .settings-scroll";
+          const clipped = [...shell.querySelectorAll(selectors)].filter(el => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && (r.left < bounds.left - 1 || r.right > bounds.right + 1 ||
+              r.top < bounds.top - 1 || r.bottom > bounds.bottom + 1);
+          }).map(n => n.id || n.className);
+          const choices = [...shell.querySelectorAll("[data-sci-finish-choice]")];
+          const fits = choices.filter(el => {
+            const rect = el.getBoundingClientRect();
+            return rect.width >= 44 && rect.height >= 44 &&
+              el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1;
+          });
+          return { clipped, overflow: pane.scrollWidth > pane.clientWidth + 1, fits: fits.length };
+        });
+        assert.deepEqual(layout, { clipped: [], overflow: false, fits: 4 }, [lang, width, scale].join(" / "));
       }
     }
   }
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#settingsBtn").evaluate(n => n === document.activeElement), true);
   assert.deepEqual(failures, []);
-  console.log("Settings QA passed: 5 legacy migrations, durable preference and override, 3 protected documents, overlapping theme/contrast and Mini writes, failed-write controls and mirrors, 4 theme transitions, OS contrast, focus restoration, both Scientific choices in a second open window and 72 locale/size/scale combinations.");
+  console.log("Settings QA passed: 5 legacy migrations, durable preference and override, 3 protected documents, overlapping theme/contrast and Mini writes, failed-write controls and mirrors, 4 theme transitions, OS contrast, focus restoration, both Scientific choices in a second open window, forced colors across three finishes and 120 locale/size/scale combinations.");
 } finally {
   await browser.close();
   await server.close();

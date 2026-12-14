@@ -307,11 +307,13 @@
   padding: 0;
   border: 0;
   border-radius: calc(49 * var(--sci-u));
-  background: var(--face-base);
+  background: var(--face-coat) var(--face-base);
   box-shadow: inset 0 0 0 calc(2 * var(--sci-u)) var(--face-edge),
     inset 0 0 0 calc(5 * var(--sci-u)) var(--face-rim),
     inset 0 0 0 calc(7.5 * var(--sci-u)) var(--face-seam),
-    inset 0 0 0 calc(10 * var(--sci-u)) var(--face-lip);
+    inset 0 0 0 calc(10 * var(--sci-u)) var(--face-lip),
+    inset calc(2 * var(--sci-u)) calc(5 * var(--sci-u)) calc(7 * var(--sci-u)) calc(9 * var(--sci-u)) var(--face-bounce),
+    inset calc(-2 * var(--sci-u)) calc(-4 * var(--sci-u)) calc(6 * var(--sci-u)) calc(9 * var(--sci-u)) var(--face-groove);
   overflow: hidden;
   direction: ltr;
   font-family: Bahnschrift, "Segoe UI", sans-serif;
@@ -323,8 +325,11 @@
   inline-size: calc(340 * var(--sci-u));
   block-size: calc(288.5 * var(--sci-u));
   border-radius: calc(36 * var(--sci-u));
-  box-shadow: inset 0 0 0 calc(1.8 * var(--sci-u)) var(--face-glass-lip);
-  background: var(--face-glass);
+  box-shadow: inset 0 0 0 calc(1.8 * var(--sci-u)) var(--face-glass-lip),
+    inset 0 calc(3 * var(--sci-u)) calc(1.5 * var(--sci-u)) var(--face-glint),
+    0 calc(1.5 * var(--sci-u)) calc(2.5 * var(--sci-u)) var(--face-groove);
+  background: linear-gradient(125deg, var(--face-glint), transparent 31%, transparent 62%, var(--face-glint) 130%),
+    var(--face-glass);
 }
 .instrument-brand, .instrument-imprint {
   position: absolute;
@@ -466,8 +471,9 @@
   box-shadow:
     inset 0 calc(.85 * var(--sci-u)) calc(.65 * var(--sci-u)) var(--edge-light),
     inset 0 calc(-1 * var(--sci-u)) calc(1.2 * var(--sci-u)) var(--shade),
-    0 var(--depth) calc(.7 * var(--sci-u)) var(--face-well),
-    0 calc(1.25 * var(--depth)) calc(1.45 * var(--depth)) var(--shade);
+    0 0 0 calc(.65 * var(--sci-u)) var(--face-contact),
+    0 var(--depth) calc(.55 * var(--sci-u)) var(--face-well),
+    calc(.44 * var(--depth)) calc(1.34 * var(--depth)) calc(1.35 * var(--depth)) var(--face-contact);
   transition: translate .06s ease, box-shadow .06s ease;
   pointer-events: none;
 }
@@ -544,10 +550,8 @@
   color: var(--face-ink);
   font-size: calc(12 * var(--sci-u));
   font-weight: 750;
-}
-/* Keep OFF at full size in the Mini's 12.25-unit gap. A 9.9-unit
-   badge leaves room for the right parenthesis to travel above it. */
-body.is-mini-mode .instrument-key[data-key-id="ac"] .instrument-secondary {
+  /* The 9.9-unit badge leaves room for the closing parenthesis to
+     travel in the 12.25-unit gap on both the main and Mini keypads. */
   line-height: .75;
   padding-block-start: .075em;
 }
@@ -565,7 +569,7 @@ body.is-mini-mode .instrument-key[data-key-id="ac"] .instrument-secondary {
 .instrument-key[data-key-id="alpha"][aria-pressed="true"] .instrument-cap { outline-color: var(--face-amber-ink); }
 #card-scientific .instrument-key:disabled { cursor: default; }
 .instrument-key:disabled .instrument-cap { background: var(--cap-bevel); box-shadow: none; }
-#card-scientific .instrument-key:focus-visible { outline: 2px solid var(--face-teal-ink); outline-offset: 0; }
+#card-scientific .instrument-key:focus-visible { outline: 2px solid var(--face-focus); outline-offset: 0; }
 :root[data-tactile-keys="off"] .instrument-key:is(.is-pointer-down, .is-key-pressed) .instrument-cap { translate: none; }
 @media (prefers-reduced-motion: reduce) {
   .instrument-key .instrument-cap { transition: none; }
@@ -714,5 +718,20 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
 @media (max-width: 960px) {
   body:not(.is-mini-mode) .instrument-enlarged .instrument-slot {
     block-size: calc(100dvh - 90px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}
+
+/* System palettes suppress fills and shadows. Keep the same silhouettes and
+   make focus, held keys and the joined page rocker visible without colour. */
+@media (forced-colors: active) {
+  #card-scientific, .instrument-glass, .instrument-lcd,
+  .instrument-rocker, .instrument-key:not([data-key-id^="page-"]) .instrument-cap {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+  #card-scientific .instrument-key:focus-visible { outline: 2px dashed Highlight; outline-offset: -2px; }
+  #card-scientific .instrument-key:is(.is-key-held, [aria-pressed="true"], .is-pointer-down, .is-key-pressed) .instrument-cap {
+    outline: 3px double ButtonText;
+    outline-offset: -2px;
   }
 }

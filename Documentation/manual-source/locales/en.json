@@ -96,7 +96,7 @@
   },
   "appearance": {
     "title": "Themes, language and accessibility",
-    "body": "Choose Terminal, Daylight, Retro or your device’s theme. High contrast is the default. Standard uses the theme’s softer colors. The device option follows your contrast preference. The Scientific hardware finish selector appears in Retro.",
+    "body": "Choose Terminal, Daylight, Retro or your device’s theme. High contrast is the default. Standard uses the theme’s softer colors. The device option follows your contrast preference. Choose the AGY-100 Pro finish under Scientific. It can follow the app theme or stay fixed. For example, use Retro Grey in a dark workspace. The Scientific Mini shares the same finish.",
     "tip": "Choose among twelve languages and text sizes from 100% to 150%. Arabic mirrors navigation and can display Arabic-Indic digits. Formulas retain their reading order. Changing the language here keeps your current chapter and leaves the calculator language unchanged."
   },
   "shortcuts-privacy": {

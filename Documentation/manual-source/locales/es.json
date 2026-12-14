@@ -96,7 +96,7 @@
   },
   "appearance": {
     "title": "Temas, idioma y accesibilidad",
-    "body": "Elige el tema de terminal, diurno, retro o el del dispositivo. El contraste alto es el predeterminado. El estándar usa los colores más suaves del tema. La opción del dispositivo sigue su preferencia de contraste. El acabado del instrumento científico se elige en el tema retro.",
+    "body": "Elige el tema de terminal, diurno, retro o el del dispositivo. El contraste alto es el predeterminado. El estándar usa los colores más suaves del tema. La opción del dispositivo sigue su preferencia de contraste. En la sección Científica, elija si el acabado del AGY-100 Pro sigue el tema de la aplicación o permanece fijo. Por ejemplo, puede usar el gris retro en un espacio de trabajo oscuro. La calculadora científica Mini usa el mismo acabado.",
     "tip": "Hay doce idiomas y tamaños de texto del 100% al 150%. La navegación se invierte en árabe y permite cifras arábigo-índicas. Las fórmulas conservan su sentido de lectura. Cambiar el idioma del manual conserva el capítulo y el idioma de la calculadora."
   },
   "shortcuts-privacy": {

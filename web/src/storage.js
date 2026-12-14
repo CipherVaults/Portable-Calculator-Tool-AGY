@@ -75,6 +75,13 @@ export const DEFAULT_SETTINGS = Object.freeze({
   },
 });
 
+// An existing sciFinish may be a Retro-only preference. Only a new
+// document starts with an explicit "follow the app" setting.
+const FIRST_RUN_SETTINGS = Object.freeze({
+  ...DEFAULT_SETTINGS,
+  cardLayouts: { ...DEFAULT_SETTINGS.cardLayouts, scientific: { finish: "auto" } },
+});
+
 export const DEFAULT_STATE = Object.freeze({
   schemaVersion: 1,
   lastRoute: "date",
@@ -433,7 +440,7 @@ async function commitSettings(fields, { migrate = false, replace = false } = {})
         if ((await engineCall("settings.validate", current)).ok !== "true") return null;
       }
       if (migrate && current?.schemaVersion === 2) return current;
-      const base = current || DEFAULT_SETTINGS;
+      const base = current || FIRST_RUN_SETTINGS;
       const next = replace ? { ...fields } : { ...base };
       if (!replace) {
         // Rerun field edits against the current document after a conflict. In

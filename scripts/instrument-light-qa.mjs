@@ -52,9 +52,10 @@ async function inspect(page, url, theme, high, mobile) {
       return {id:k.dataset.keyId, ink, x:rect.x+rect.width/2, y:rect.y+rect.height/2, r:rect.width*.375};
     });
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    return {items,theme:root.dataset.theme,contrast:root.dataset.contrast};
+    return {items, theme:root.dataset.theme, finish:root.dataset.sciFinish, contrast:root.dataset.contrast};
   })()`);
   assert.equal(caps.theme, theme);
+  assert.equal(caps.finish, theme === "terminal" ? "obsidian" : theme);
   assert.equal(caps.contrast, high ? "more" : "normal");
   assert.equal(caps.items.length, 48);
   const png = await page.screenshotBase64();

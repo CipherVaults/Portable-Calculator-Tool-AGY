@@ -96,7 +96,7 @@
   },
   "appearance": {
     "title": "Thèmes, langue et accessibilité",
-    "body": "Choisissez le thème terminal, clair, rétro ou celui de l’appareil. Le contraste élevé est activé par défaut. Le mode standard utilise les couleurs plus douces du thème. Le réglage de l’appareil suit sa préférence de contraste. La finition de l’instrument scientifique se choisit en mode rétro.",
+    "body": "Choisissez le thème terminal, clair, rétro ou celui de l’appareil. Le contraste élevé est activé par défaut. Le mode standard utilise les couleurs plus douces du thème. Le réglage de l’appareil suit sa préférence de contraste. Dans la section Scientifique, la finition de l’AGY-100 Pro peut suivre le thème de l’application ou rester fixe. Vous pouvez par exemple associer un boîtier gris rétro à un espace de travail sombre. La calculatrice scientifique Mini reprend cette finition.",
     "tip": "Douze langues et des tailles de texte de 100% à 150% sont disponibles. En arabe, la navigation s’inverse et les chiffres arabo-indiens sont disponibles. Les formules gardent leur sens de lecture. Changer la langue du manuel conserve le chapitre et la langue de la calculatrice."
   },
   "shortcuts-privacy": {

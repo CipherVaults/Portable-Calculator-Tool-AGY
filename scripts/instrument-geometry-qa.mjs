@@ -56,16 +56,16 @@ export function assertKeyTravel(rest, pressed, moving, mode) {
   sameBox(rest.glyph, pressed.glyph, "glyph", travel);
 }
 
-export function assertMiniOffClearance(keys, unit, mode = "rest") {
+export function assertOffClearance(keys, unit, mode = "rest") {
   const above = keys.find(key => key.id === "close").cap;
   const ac = keys.find(key => key.id === "ac");
   const badge = ac.offBadge;
-  assert(badge?.text === "OFF" && badge.width > 0 && badge.height > 0, "Missing Mini OFF badge");
-  assert(Math.abs(badge.fontSize - 12 * unit) <= EPS, "Mini OFF font size " + badge.fontSize);
+  assert(badge?.text === "OFF" && badge.width > 0 && badge.height > 0, "Missing OFF badge");
+  assert(Math.abs(badge.fontSize - 12 * unit) <= EPS, "OFF font size " + badge.fontSize);
   const upper = badge.y - (above.y + above.height);
   const lower = ac.cap.y - (badge.y + badge.height);
-  assert(upper > 0, "Mini OFF upper clearance " + upper + "px " + mode);
-  assert(lower > 0, "Mini OFF lower clearance " + lower + "px " + mode);
+  assert(upper > 0, "OFF upper clearance " + upper + "px " + mode);
+  assert(lower > 0, "OFF lower clearance " + lower + "px " + mode);
 }
 
 // Runs in the document under both CDP and Playwright. Exercise the two
@@ -90,7 +90,7 @@ function measureDeck() {
     const cap = button.querySelector(".instrument-cap");
     const glyph = cap.querySelector("svg");
     const legends = [...button.querySelectorAll(".instrument-legend, .instrument-legend > span, .instrument-legend svg")];
-    const off = isMini && button.dataset.keyId === "ac" && button.querySelector(".instrument-secondary");
+    const off = button.dataset.keyId === "ac" && button.querySelector(".instrument-secondary");
     const paint = getComputedStyle(cap);
     return {id:button.dataset.keyId, hit:rect(button), cap:rect(cap), glyph:rect(glyph), legends:legends.map(rect),
       offBadge:off ? {...rect(off), text:off.textContent, fontSize:parseFloat(getComputedStyle(off).fontSize)} : null,
@@ -126,12 +126,12 @@ function measureDeck() {
     keys, presses, reduced, isMini, scrollWidth:root.scrollWidth, viewport:innerWidth, direction:getComputedStyle(body).direction};
 }
 
-function checkPresses({keys, presses, reduced, rocker, isMini, face}) {
-  if (isMini) assertMiniOffClearance(keys, face.width / 368);
+function checkPresses({keys, presses, reduced, rocker, face}) {
+  assertOffClearance(keys, face.width / 368);
   for (const press of presses) {
     const mode = press.name + " tactile=" + press.tactile + " reduced=" + reduced;
     assert.deepEqual(press.rocker, rocker, mode + " moved Page rocker");
-    if (isMini) assertMiniOffClearance(press.keys, face.width / 368, mode);
+    assertOffClearance(press.keys, face.width / 368, mode);
     const moving = !reduced && press.tactile === "on";
     keys.forEach((key, i) => assertKeyTravel(key, press.keys[i], moving, mode));
   }

@@ -20,7 +20,8 @@ import {
   detectMatchingProfile,
   normalizeFocusProfile,
   normalizeHistoryDockMode,
-  normalizeSciFinish,
+  sciFinishChoice,
+  sciFinishEdits,
   resolveVisibleTools,
 } from "./focus-profiles.js";
 
@@ -184,13 +185,12 @@ export function initModals({
     host.querySelectorAll("input").forEach(input => { input.checked = !excluded.includes(input.dataset.holiday); });
   }
   function syncFinishField() {
-    const field = byId("settingsFinishField");
-    const hide = getActiveTheme() !== "retro";
-    if (hide && field.contains(document.activeElement)) {
-      showSection("appearance");
-      settingsModal.querySelector("[data-theme-choice].active")?.focus();
-    }
-    field.hidden = hide;
+    const sciFinish = sciFinishChoice(getSettings(), getActiveTheme());
+    document.querySelectorAll("#settingsSciFinishToggle [data-sci-finish-choice]").forEach((btn) => {
+      const on = btn.dataset.sciFinishChoice === sciFinish;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
   }
   onThemeChange(syncFinishField);
 
@@ -296,12 +296,6 @@ export function initModals({
     }
     document.querySelectorAll("#settingsVisibleToolsGrid [data-vis-tool]").forEach((cb) => {
       cb.checked = visibleSet.has(cb.dataset.visTool);
-    });
-    const sciFinish = normalizeSciFinish(settings.sciFinish);
-    document.querySelectorAll("#settingsSciFinishToggle [data-sci-finish-choice]").forEach((btn) => {
-      const on = btn.dataset.sciFinishChoice === sciFinish;
-      btn.classList.toggle("active", on);
-      btn.setAttribute("aria-pressed", String(on));
     });
     const dockMode = normalizeHistoryDockMode(settings.historyDock);
     document.querySelectorAll("#settingsDockModeToggle [data-dock-choice]").forEach((btn) => {
@@ -487,7 +481,7 @@ export function initModals({
 
   document.querySelectorAll("#settingsSciFinishToggle [data-sci-finish-choice]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      await updateSettings({ sciFinish: normalizeSciFinish(btn.dataset.sciFinishChoice) });
+      await updateSettings(sciFinishEdits(btn.dataset.sciFinishChoice));
       syncSettingsUi();
     });
   });
@@ -532,7 +526,7 @@ export function initModals({
   });
 
   resetFocusDefaultsBtn?.addEventListener("click", async () => {
-    await updateSettings({ focusProfile: "all", visibleTools: [], sciFinish: "obsidian", historyDock: "auto", tactileKeys: true });
+    await updateSettings({ focusProfile: "all", visibleTools: [], historyDock: "auto", tactileKeys: true });
     syncSettingsUi();
   });
 

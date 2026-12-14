@@ -95,7 +95,6 @@ import {
   applyWorkspacePrefsToDom,
   normalizeFocusProfile,
   normalizeHistoryDockMode,
-  normalizeSciFinish,
   resolveVisibleTools,
 } from "./focus-profiles.js";
 
@@ -645,7 +644,6 @@ async function boot() {
   if (!settings.digits) settings.digits = "latin";
   if (!settings.miniDefaultMode) settings.miniDefaultMode = "standard";
   settings.focusProfile = normalizeFocusProfile(settings.focusProfile);
-  settings.sciFinish = normalizeSciFinish(settings.sciFinish);
   settings.historyDock = normalizeHistoryDockMode(settings.historyDock);
   if (!Array.isArray(settings.visibleTools)) settings.visibleTools = [];
   if (typeof settings.tactileKeys !== "boolean") settings.tactileKeys = true;
@@ -2607,12 +2605,6 @@ async function boot() {
         setActiveTool(visible[0], false);
       }
     }
-    const sciFinish = normalizeSciFinish(settings.sciFinish);
-    document.querySelectorAll("#sciQuickFinishToggle [data-sci-quick-finish]").forEach((btn) => {
-      const on = btn.dataset.sciQuickFinish === sciFinish;
-      btn.classList.toggle("active", on);
-      btn.setAttribute("aria-pressed", String(on));
-    });
   }
 
   function syncPhoneWorkspace() {
@@ -2772,9 +2764,9 @@ async function boot() {
       settings.contrast = latest.contrast;
       applyContrastPref(latest.contrast, { persistLocal: false });
     }
-    settings.sciFinish = normalizeSciFinish(latest.sciFinish);
+    settings.sciFinish = latest.sciFinish;
     settings.tactileKeys = latest.tactileKeys !== false;
-    if (latest.cardLayouts) settings.cardLayouts = latest.cardLayouts;
+    settings.cardLayouts = latest.cardLayouts ?? structuredClone(DEFAULT_SETTINGS.cardLayouts);
     if (!launch.theme) {
       settings.theme = latest.theme;
       applyTheme(latest.theme, { persistLocal: false });
@@ -3268,11 +3260,6 @@ async function boot() {
     getResumeOnPowerOn: () => Boolean(settings.cardLayouts?.scientific?.resumeOnPowerOn),
     onOpenHistoryDock: () => historyDock?.openHistory(),
     isToolActive: () => activeTool === "scientific",
-    onSelectSciFinish: async (choice) => {
-      await writeSettings({ sciFinish: normalizeSciFinish(choice) });
-      applyFocusProfileTabs();
-      modals.syncSettingsUi();
-    },
     getMemoryBank: () => sharedMemoryBank,
     setMemoryBank: setSharedMemoryBank,
     recordHistory,

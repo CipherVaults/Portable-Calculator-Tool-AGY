@@ -1694,12 +1694,12 @@
       </nav>
       <label class="settings-mobile-nav"><span data-i18n="modal.settings.title">Settings</span>
         <select id="settingsSectionSelect" class="history-filter">
-          <option value="workspace" data-i18n="modal.settings.sectionWorkspace">Workspace &amp; Focus</option>
-          <option value="appearance" data-i18n="modal.settings.sectionAppearance">Appearance &amp; Language</option>
-          <option value="scientific" data-i18n="modal.settings.sectionScientific">Scientific &amp; Calculator</option>
-          <option value="date" data-i18n="modal.settings.sectionDate">Date &amp; Calendar</option>
-          <option value="percentage" data-i18n="modal.settings.sectionPercentage">Percentage &amp; Formatting</option>
-          <option value="history" data-i18n="modal.settings.sectionHistory">History &amp; Privacy</option>
+          <option value="workspace" data-i18n="lcd.workspaces">Workspaces</option>
+          <option value="appearance" data-i18n="modal.settings.mobileAppearance">Theme &amp; Language</option>
+          <option value="scientific" data-i18n="tool.scientific">Scientific</option>
+          <option value="date" data-i18n="tool.date">Date</option>
+          <option value="percentage" data-i18n="tool.percent">Percentage</option>
+          <option value="history" data-i18n="label.history">History</option>
         </select>
       </label>
       <div class="settings-scroll" id="settingsScroll">
@@ -1848,13 +1848,15 @@
             <span><strong data-i18n="modal.settings.sciResumePowerOn">Resume last app on power-on</strong><span class="contrast-description" data-i18n="modal.settings.sciResumePowerOnHint">Return to your last active app instead of HOME after powering off.</span></span>
             <input class="settings-checkbox" type="checkbox" id="settingsSciResumeCheckbox">
           </label>
-          <div class="settings-field" id="settingsFinishField" hidden>
-            <span class="settings-label" data-i18n="modal.settings.sciFinish">Scientific Pro hardware finish</span>
-            <div class="mode-toggle" id="settingsSciFinishToggle" role="group" aria-label="Scientific Pro hardware finish" data-i18n-aria-label="modal.settings.sciFinish">
-              <button class="mode-btn active" data-sci-finish-choice="obsidian" type="button" aria-pressed="true" data-i18n="modal.settings.sciFinishObsidian">Obsidian Dark</button>
+          <div class="settings-field" id="settingsFinishField">
+            <span class="settings-label" data-i18n="modal.settings.sciFinish">AGY-100 Pro finish</span>
+            <div class="mode-toggle" id="settingsSciFinishToggle" role="group" aria-label="AGY-100 Pro finish" aria-describedby="settingsFinishHint" data-i18n-aria-label="modal.settings.sciFinish">
+              <button class="mode-btn active" data-sci-finish-choice="auto" type="button" aria-pressed="true" data-i18n="modal.settings.sciFinishAuto">Follow app theme</button>
+              <button class="mode-btn" data-sci-finish-choice="obsidian" type="button" aria-pressed="false" data-i18n="modal.settings.sciFinishObsidian">Obsidian Dark</button>
               <button class="mode-btn" data-sci-finish-choice="daylight" type="button" aria-pressed="false" data-i18n="modal.settings.sciFinishDaylight">Daylight Ivory</button>
+              <button class="mode-btn" data-sci-finish-choice="retro" type="button" aria-pressed="false" data-i18n="modal.settings.sciFinishRetro">Retro Grey</button>
             </div>
-            <p class="settings-hint" data-i18n="modal.settings.sciFinishHint">Scientific Pro preserves its sculpted handheld hardware finish even when Classic Win95/98 Retro is active.</p>
+            <p class="settings-hint" id="settingsFinishHint" data-i18n="modal.settings.sciFinishHint">Choose a finish to keep it when the app theme changes. This also applies to the Scientific Mini.</p>
           </div>
           <div class="instrument-pref-summary">
             <span><span data-i18n="sci.angleUnit">Angle unit</span> <bdi id="settingsAngleValue" dir="ltr"></bdi></span>

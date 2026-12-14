@@ -181,7 +181,6 @@ export function initScientificTool({
   recordHistory,
   isToolActive,
   openTool,
-  onSelectSciFinish,
   onLaunchFromCompanion,
   onSubmodeChanged,
   onPersistStateChange,
@@ -2283,9 +2282,6 @@ export function initScientificTool({
     );
     graph.mountCompanion(byId("sciWbGraphPane"));
   }
-  document
-    .querySelectorAll("[data-sci-quick-finish]")
-    .forEach((b) => b.addEventListener("click", () => onSelectSciFinish?.(b.dataset.sciQuickFinish)));
   function applySettings(s) {
     if (!s) return;
     if (["deg", "rad", "grad"].includes(s.angleUnit)) {

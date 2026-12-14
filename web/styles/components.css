@@ -2456,6 +2456,7 @@ body.is-mini-mode .history-result {
 /* Settings navigation and reading pane share one fixed dialog header and footer. */
 #settingsModal .settings-shell {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   inline-size: min(68rem, calc(100vi - 2rem));
   max-inline-size: none;
@@ -2473,7 +2474,10 @@ body.is-mini-mode .history-result {
   background-color: var(--settings-rail);
   border-color: var(--border-default);
 }
-#settingsModal .settings-modal-footer { justify-content: flex-end; }
+#settingsModal .settings-modal-footer { justify-content: flex-end; gap: var(--finish-gap); overflow-wrap: anywhere; }
+#settingsModal .modal-header { min-inline-size: 0; }
+#settingsModal .modal-close-x { flex: none; min-inline-size: var(--settings-touch); min-block-size: var(--settings-touch); }
+#settingsModal #settingsSectionSelect { min-inline-size: 0; inline-size: 100%; min-block-size: var(--settings-touch); }
 .settings-body {
   display: grid;
   grid-template-columns: minmax(12.5rem, 24%) minmax(0, 1fr);
@@ -2578,6 +2582,38 @@ body.is-mini-mode .history-result {
   background: var(--settings-action);
   color: var(--settings-on-action);
 }
+#settingsModal #settingsSciFinishToggle {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: stretch;
+  gap: var(--finish-gap);
+}
+#settingsModal #settingsSciFinishToggle .mode-btn {
+  display: inline-flex;
+  min-inline-size: 0;
+  min-block-size: var(--settings-touch);
+  align-items: center;
+  justify-content: center;
+  gap: var(--finish-gap);
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+#settingsSciFinishToggle .mode-btn::before {
+  content: "";
+  flex: none;
+  inline-size: var(--finish-size);
+  block-size: var(--finish-size);
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  background: var(--finish-sample-auto);
+}
+#settingsSciFinishToggle [data-sci-finish-choice="retro"]::before { background: var(--finish-sample-retro); }
+#settingsSciFinishToggle [data-sci-finish-choice="obsidian"]::before { background: var(--finish-sample-obsidian); }
+#settingsSciFinishToggle [data-sci-finish-choice="daylight"]::before { background: var(--finish-sample-ivory); }
+#settingsSciFinishToggle [aria-pressed="true"] { text-decoration: underline; text-underline-offset: .2em; }
+@media (forced-colors: active) {
+  #settingsSciFinishToggle .mode-btn::before { display: none; }
+}
 .settings-contrast { display: grid; gap: .45rem; border: none; margin: 0; padding-inline: 0; min-inline-size: 0; }
 .settings-contrast legend { padding: 0; }
 .contrast-card {
@@ -2603,15 +2639,22 @@ body.is-mini-mode .history-result {
 .settings-privacy { padding-block-start: 1rem; border-block-start: 1px solid var(--border-default); color: var(--text-secondary); }
 #settingsModal [hidden] { display: none; }
 @media (max-width: 46rem) {
-  #settingsModal .settings-shell { inline-size: calc(100vi - .75rem); block-size: calc(100dvb - .75rem); }
+  #settingsModal {
+    padding-block: max(.375rem, env(safe-area-inset-top)) max(.375rem, env(safe-area-inset-bottom));
+    padding-inline: max(.375rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+  #settingsModal .settings-shell { inline-size: 100%; block-size: 100%; min-inline-size: 0; }
+  #settingsModal .modal-header, #settingsModal .settings-modal-footer { padding: .4rem .75rem; }
+  #settingsModal #settingsModalTitle > [aria-hidden="true"] { display: none; }
+  .settings-mobile-nav > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
   .settings-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .settings-rail { display: none; }
-  .settings-mobile-nav { display: grid; gap: .3rem; padding: .55rem .9rem; background: var(--settings-rail); }
+  .settings-mobile-nav { display: grid; grid-template-columns: minmax(0, 1fr); min-inline-size: 0; padding: .35rem .75rem; background: var(--settings-rail); }
   .settings-category .visible-tools-grid, .settings-category .focus-preset-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
   .settings-category .custom-holiday-form { display: flex; flex-direction: column; align-items: stretch; }
 }
 
-#settingsModalTitle { display: flex; align-items: center; gap: .32rem; margin: 0; }
+#settingsModalTitle { display: flex; min-inline-size: 0; overflow-wrap: anywhere; align-items: center; gap: .32rem; margin: 0; }
 .settings-header-icon { display: inline-flex; align-items: center; margin-inline-end: .15rem; }
 .settings-category > .settings-toggle-row { justify-content: space-between; }
 .settings-shell .settings-category .settings-field:has(> #settingsLangSelect),
