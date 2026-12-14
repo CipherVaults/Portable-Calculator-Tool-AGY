@@ -118,7 +118,7 @@
 }
 
 .mode-dot-gold { background: var(--dot-gold); }
-.mode-dot-emerald { background: var(--dot-emerald); }
+.mode-dot-indigo { background: var(--dot-indigo); }
 .mode-dot-blue { background: var(--dot-blue); }
 .mode-dot-purple { background: var(--dot-purple); }
 .mode-dot-pink { background: var(--dot-pink); }
@@ -207,9 +207,9 @@
 }
 
 .pct-delta-chip.is-pos {
-  background: var(--hero-emerald-bg);
-  border: 1px solid var(--hero-emerald-border);
-  color: var(--hero-emerald);
+  background: var(--accent-detail-bg);
+  border: 1px solid var(--accent-detail-border);
+  color: var(--accent-detail);
 }
 
 .pct-delta-chip.is-neg {
@@ -268,7 +268,7 @@
 #tool-percent .pct-hero-result .result-value {
   font-size: 2.35rem;
   font-weight: 800;
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
@@ -327,7 +327,7 @@
   letter-spacing: normal;
 }
 
-/* Visual Ratio Bar (ArtCraft 05A blue + emerald/red segmented track, zero runtime .style writes) */
+/* Visual Ratio Bar (ArtCraft 05A segmented track, zero runtime .style writes) */
 .pct-ratio-wrap {
   display: flex;
   flex-direction: column;
@@ -580,9 +580,9 @@
 }
 
 .pct-chip-btn.is-active {
-  background: var(--key3d-teal-grad);
-  border-color: var(--key3d-teal-border);
-  color: var(--key3d-teal-fg);
+  background: var(--key3d-alt-grad);
+  border-color: var(--key3d-alt-border);
+  color: var(--key3d-alt-fg);
 }
 
 /* Bold Bottom Action Bar (Wide Gold CTA + Sculpted Secondary Buttons) */
@@ -625,9 +625,9 @@
 
 .dct-hero-meta .cd-phase {
   border-radius: 999px;
-  background: var(--hero-emerald-bg);
-  border: 1px solid var(--hero-emerald-border);
-  color: var(--hero-emerald);
+  background: var(--accent-detail-bg);
+  border: 1px solid var(--accent-detail-border);
+  color: var(--accent-detail);
   padding-block: 0.14rem;
   padding-inline: 0.62rem;
   font-size: 0.66rem;
@@ -684,7 +684,7 @@
 }
 
 .dct-seg-box-sec .dct-seg-val {
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
 }
 
 .dct-seg-lbl {
@@ -714,7 +714,7 @@
 
 .dct-inline-summary .result-sub {
   font-size: 0.72rem;
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
   margin-block-start: 0.16rem;
 }
 
@@ -765,9 +765,9 @@
 }
 
 .dct-pill-new {
-  background: var(--key3d-teal-grad);
-  border-color: var(--key3d-teal-border);
-  color: var(--key3d-teal-fg);
+  background: var(--key3d-alt-grad);
+  border-color: var(--key3d-alt-border);
+  color: var(--key3d-alt-fg);
 }
 
 .dct-pill-danger {
@@ -877,7 +877,7 @@
 }
 
 .dct-controls-card .cd-from-label {
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
   font-weight: 700;
   text-transform: uppercase;
   font-size: 0.66rem;
@@ -985,7 +985,7 @@
 #tool-date .dct-hero-result .result-value {
   font-size: 1.92rem;
   font-weight: 800;
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
   letter-spacing: -0.015em;
   line-height: 1.2;
 }
@@ -1161,7 +1161,7 @@
   padding-inline: 0.68rem;
   background: var(--inst-input-bg);
   border: 1px solid var(--inst-input-border);
-  border-inline-start: 3px solid var(--hero-emerald);
+  border-inline-start: 3px solid var(--accent-detail);
   border-radius: var(--radius-chrome);
   margin: 0;
   font-size: var(--text-xs);
@@ -1367,7 +1367,7 @@
 }
 
 .units-side-label-to {
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
 }
 
 .units-select {
@@ -1398,7 +1398,7 @@
 
 .units-hero-result {
   background: var(--inst-display-bg);
-  border: 1px solid var(--hero-emerald-border);
+  border: 1px solid var(--accent-detail-border);
   border-radius: var(--radius-key);
   padding-block: 0.55rem;
   padding-inline: 0.78rem;
@@ -1423,7 +1423,7 @@
 .units-hero-result .result-value {
   font-size: 1.24rem;
   font-weight: 800;
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
   line-height: 1.24;
   display: inline-flex;
   flex-wrap: wrap;
@@ -1553,8 +1553,8 @@
 
 .units-all-tile.is-target,
 .units-all-tile.is-selected {
-  border-color: var(--hero-emerald-border);
-  background: var(--hero-emerald-bg);
+  border-color: var(--accent-detail-border);
+  background: var(--accent-detail-bg);
 }
 
 .units-tile-head {
@@ -1578,7 +1578,7 @@
 }
 
 .units-tile-tag-src { color: var(--accent-gold); }
-.units-tile-tag-tgt { color: var(--hero-emerald); }
+.units-tile-tag-tgt { color: var(--accent-detail); }
 
 .units-tile-val {
   display: block;
@@ -1652,9 +1652,9 @@
 }
 
 #card-programmer .prog-shift-group .mode-btn.active {
-  background: var(--key3d-teal-grad);
-  border-color: var(--key3d-teal-border);
-  color: var(--key3d-teal-fg);
+  background: var(--key3d-alt-grad);
+  border-color: var(--key3d-alt-border);
+  color: var(--key3d-alt-fg);
 }
 
 .prog-hero-screen {
@@ -1670,7 +1670,7 @@
 .prog-hero-val {
   font-size: 2.15rem;
   font-weight: 800;
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
 }
 
 /* Prefer a break between digit groups, including 64-bit binary. A single
@@ -1806,7 +1806,7 @@
 .prog-bit-summary-badge {
   font-size: 0.74rem;
   font-weight: 700;
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
 }
 
 .prog-bit-grid {
@@ -1827,8 +1827,8 @@
 }
 
 .prog-nibble.has-active-bits {
-  border-color: var(--hero-emerald-border);
-  background: var(--hero-emerald-bg);
+  border-color: var(--accent-detail-border);
+  background: var(--accent-detail-bg);
 }
 
 .prog-nibble-bits {
@@ -1864,7 +1864,7 @@
 }
 
 .prog-nibble-hex.is-nonzero {
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
   font-weight: 700;
 }
 
@@ -1904,10 +1904,10 @@
   cursor: pointer;
 }
 
-.prog-preset-teal {
-  background: var(--key3d-teal-grad);
-  border-color: var(--key3d-teal-border);
-  color: var(--key3d-teal-fg);
+.prog-preset-alt {
+  background: var(--key3d-alt-grad);
+  border-color: var(--key3d-alt-border);
+  color: var(--key3d-alt-fg);
 }
 
 .prog-handoff-row {

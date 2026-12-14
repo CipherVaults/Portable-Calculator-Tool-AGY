@@ -559,7 +559,7 @@
 .sci-directory svg {
   inline-size: 1.78rem;
   block-size: 1.78rem;
-  color: var(--accent-green);
+  color: var(--accent-secondary);
 }
 .sci-directory button:nth-child(4n+2) svg { color: var(--mark-milestone); }
 .sci-directory button:nth-child(4n+3) svg { color: var(--accent-gold); }
@@ -573,8 +573,8 @@
   background: var(--bg-well);
 }
 #sciWbSolverPane .sci-directory button[aria-current=true] {
-  background: var(--accent-green-tint);
-  border-color: var(--accent-green);
+  background: var(--accent-secondary-tint);
+  border-color: var(--accent-secondary);
 }
 #sciWbSolverPane .sci-directory button:is(:hover, :focus-visible) {
   color: var(--accent-gold);

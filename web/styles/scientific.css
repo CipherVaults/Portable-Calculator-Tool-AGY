@@ -125,7 +125,7 @@
 }
 .sheet-answer {
   border-block-start: 1px solid var(--border-default);
-  background: var(--accent-green-tint-soft);
+  background: var(--accent-secondary-tint-soft);
 }
 .sheet-formula .sheet-caption { color: var(--text-secondary); }
 .sheet-review .sheet-math {
@@ -172,10 +172,10 @@
   }
   .sheet-source { margin-block-end: auto; }
 }
-.sheet-answer > .sheet-caption { color: var(--accent-green); }
+.sheet-answer > .sheet-caption { color: var(--accent-secondary); }
 .sheet-value {
   font-size: clamp(1.65rem, 5cqi, 3.2rem);
-  color: var(--accent-green);
+  color: var(--accent-secondary);
 }
 .sheet-review .sheet-pair {
   gap: .1em .8em;
@@ -192,9 +192,9 @@
   overflow-wrap: anywhere;
 }
 #sciWbSolverPane .sheet-controls :is([data-sheet-action=copy], [data-sheet-action=submit]) {
-  background: var(--accent-green-tint);
-  border-color: var(--accent-green-border);
-  color: var(--accent-green);
+  background: var(--accent-secondary-tint);
+  border-color: var(--accent-secondary-border);
+  color: var(--accent-secondary);
 }
 #sciWbSolverPane .sheet-controls button:is(:hover,:focus-visible) {
   border-color: var(--accent-gold);
@@ -234,7 +234,7 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
-.sheet-previous .sci-history-math:last-of-type { color: var(--accent-green); }
+.sheet-previous .sci-history-math:last-of-type { color: var(--accent-secondary); }
 .sheet-previous .sheet-note { grid-column: 1 / -1; padding: 0; }
 .sheet-equation {
   display: flex;
@@ -250,7 +250,7 @@
   text-underline-offset: .2em;
 }
 #sciWbSolverPane .sheet-previous button:is(:hover, :focus-visible) {
-  border-color: var(--accent-green);
+  border-color: var(--accent-secondary);
   background: var(--bg-key-hover);
 }
 @container (max-width: 28rem) {
@@ -303,19 +303,19 @@
 }
 #sciWbSolverPane .sheet-review .sci-examples button:is(:hover,:focus-visible) {
   background: var(--bg-key-hover);
-  border-color: var(--accent-green);
+  border-color: var(--accent-secondary);
 }
 .sci-examples svg {
   inline-size: min(100%, 8.5rem);
   margin-block-start: .25rem;
   margin-inline: auto;
-  stroke: var(--accent-green);
+  stroke: var(--accent-secondary);
   stroke-width: 1.65;
   stroke-linejoin: round;
   stroke-linecap: round;
   fill: none;
 }
-.sci-examples .example-fill { fill: var(--accent-green-tint); }
+.sci-examples .example-fill { fill: var(--accent-secondary-tint); }
 .sci-examples .example-accent {
   fill: var(--accent-gold-tint-strong);
   stroke: var(--accent-gold);
@@ -329,7 +329,7 @@
   padding-block-start: .55rem;
   font-size: 1.45rem;
   text-align: center;
-  color: var(--accent-green);
+  color: var(--accent-secondary);
 }
 @container (max-width: 42rem) {
   #sciWbSolverPane .sheet-review .sci-examples {
@@ -951,8 +951,8 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
   color: var(--text-secondary);
 }
 .sci-wb-tabs > [aria-selected="true"] {
-  border-block-end-color: var(--accent-green);
-  color: var(--accent-green);
+  border-block-end-color: var(--accent-secondary);
+  color: var(--accent-secondary);
   font-weight: 700;
 }
 
@@ -971,8 +971,8 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
   font: 600 var(--text-sm)/1.2 var(--font-ui);
   padding: .35em .8em;
   border-radius: var(--radius-chrome);
-  border: 1px solid var(--accent-green-border);
-  background: var(--accent-green-tint-soft);
+  border: 1px solid var(--accent-secondary-border);
+  background: var(--accent-secondary-tint-soft);
   color: var(--text-primary);
   overflow-wrap: anywhere;
 }

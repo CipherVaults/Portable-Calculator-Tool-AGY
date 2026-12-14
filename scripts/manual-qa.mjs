@@ -55,7 +55,7 @@ async function capture(name) {
 async function rails(chapter, lang) {
   const rows = await dom(() => [...document.querySelectorAll(".reader-live [data-id]")].map(e => {
     const s = getComputedStyle(e);
-    const token = s.getPropertyValue(e.classList.contains("reading") ? "--reader-emerald" : "--reader-gold").trim();
+    const token = s.getPropertyValue(e.classList.contains("reading") ? "--reader-rail-active" : "--reader-rail-idle").trim();
     return {id:e.dataset.id, reading:e.classList.contains("reading"), direction:s.direction,
       edge:s.borderInlineStartWidth, opposite:s.borderInlineEndWidth, color:s.borderInlineStartColor,
       expected:"rgb("+token.slice(1).match(/../g).map(h=>parseInt(h,16)).join(", ")+")"};

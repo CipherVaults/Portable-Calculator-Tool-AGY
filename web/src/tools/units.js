@@ -10,12 +10,12 @@ import { formatLocaleScalarInput, parseLocalizedNumber } from "../locale-number.
 
 export const UNIT_CATEGORY_DOTS = {
   length: "",
-  mass: "rail-dot-green",
+  mass: "rail-dot-secondary",
   temperature: "rail-dot-deadline",
   area: "rail-dot-milestone",
   volume: "rail-dot-work",
   speed: "rail-dot-personal",
-  time: "rail-dot-green",
+  time: "rail-dot-secondary",
   data: "rail-dot-milestone",
   energy: "",
   power: "rail-dot-urgent",

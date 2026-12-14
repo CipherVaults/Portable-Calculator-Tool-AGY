@@ -116,30 +116,30 @@ const RAW_I18N_KEY_RE =
 
 const STANDARD_NAV = [
   { href: "#card-standard", key: "nav.standard", calc: "standard", dot: "" },
-  { href: "#stdMemoryPanel", key: "nav.stdMemory", calc: "stdMemory", dot: "rail-dot-green" },
+  { href: "#stdMemoryPanel", key: "nav.stdMemory", calc: "stdMemory", dot: "rail-dot-secondary" },
   { href: "#historySection", key: "nav.history", calc: "history", dot: "rail-dot-milestone" },
 ];
 
 const SCIENTIFIC_NAV = [
   { href: "#card-scientific", key: "nav.scientific", calc: "scientific", dot: "" },
-  { href: "#sciMemoryPanel", key: "nav.sciMemory", calc: "sciMemory", dot: "rail-dot-green" },
+  { href: "#sciMemoryPanel", key: "nav.sciMemory", calc: "sciMemory", dot: "rail-dot-secondary" },
   { href: "#historySection", key: "nav.history", calc: "history", dot: "rail-dot-milestone" },
 ];
 
 const PROGRAMMER_NAV = [
   { href: "#card-programmer", key: "nav.progKeypad", calc: "programmer", dot: "" },
-  { href: "#progBitPanel", key: "nav.progBits", calc: "progBits", dot: "rail-dot-green" },
+  { href: "#progBitPanel", key: "nav.progBits", calc: "progBits", dot: "rail-dot-secondary" },
   { href: "#historySection", key: "nav.history", calc: "history", dot: "rail-dot-milestone" },
 ];
 
 const UNITS_NAV = [
   { href: "#card-units", key: "nav.unitLength", calc: "length", dot: "" },
-  { href: "#card-units", key: "nav.unitMass", calc: "mass", dot: "rail-dot-green" },
+  { href: "#card-units", key: "nav.unitMass", calc: "mass", dot: "rail-dot-secondary" },
   { href: "#card-units", key: "nav.unitTemperature", calc: "temperature", dot: "rail-dot-deadline" },
   { href: "#card-units", key: "nav.unitArea", calc: "area", dot: "rail-dot-milestone" },
   { href: "#card-units", key: "nav.unitVolume", calc: "volume", dot: "rail-dot-work" },
   { href: "#card-units", key: "nav.unitSpeed", calc: "speed", dot: "rail-dot-personal" },
-  { href: "#card-units", key: "nav.unitTime", calc: "time", dot: "rail-dot-green" },
+  { href: "#card-units", key: "nav.unitTime", calc: "time", dot: "rail-dot-secondary" },
   { href: "#card-units", key: "nav.unitData", calc: "data", dot: "rail-dot-milestone" },
   { href: "#card-units", key: "nav.unitEnergy", calc: "energy", dot: "" },
   { href: "#card-units", key: "nav.unitPower", calc: "power", dot: "rail-dot-urgent" },
@@ -150,28 +150,28 @@ const UNITS_NAV = [
 
 const GRAPHING_NAV = [
   { href: "#card-graph-plot", key: "nav.graphPlot", calc: "graph-plot", dot: "" },
-  { href: "#graphFunctionsPanel", key: "nav.graphFunctions", calc: "graph-functions", dot: "rail-dot-green" },
+  { href: "#graphFunctionsPanel", key: "nav.graphFunctions", calc: "graph-functions", dot: "rail-dot-secondary" },
   { href: "#card-graph-table", key: "nav.graphTable", calc: "graph-table", dot: "rail-dot-milestone" },
   { href: "#historySection", key: "nav.history", calc: "history", dot: "rail-dot-personal" },
 ];
 
 const DATE_NAV = [
   { href: "#card-countdown", key: "nav.countdown", calc: "countdown", dot: "" },
-  { href: "#card-between", key: "nav.between", calc: "between", dot: "rail-dot-green" },
+  { href: "#card-between", key: "nav.between", calc: "between", dot: "rail-dot-secondary" },
   { href: "#card-add", key: "nav.add", calc: "add", dot: "rail-dot-milestone" },
   { href: "#card-business", key: "nav.business", calc: "business", dot: "rail-dot-work" },
   { href: "#card-age", key: "nav.age", calc: "age", dot: "rail-dot-personal" },
-  { href: "#card-info", key: "nav.info", calc: "info", dot: "rail-dot-green" },
+  { href: "#card-info", key: "nav.info", calc: "info", dot: "rail-dot-secondary" },
   { href: "#historySection", key: "nav.history", calc: "history", dot: "rail-dot-milestone" },
 ];
 
 const PERCENT_NAV = [
   { href: "#card-change", key: "nav.change", calc: "change", dot: "" },
-  { href: "#card-percent", key: "nav.percent", calc: "percent", dot: "rail-dot-green" },
+  { href: "#card-percent", key: "nav.percent", calc: "percent", dot: "rail-dot-secondary" },
   { href: "#card-what", key: "nav.what", calc: "what", dot: "rail-dot-milestone" },
   { href: "#card-discount", key: "nav.discount", calc: "discount", dot: "rail-dot-personal" },
   { href: "#card-base", key: "nav.base", calc: "base", dot: "rail-dot-work" },
-  { href: "#card-markup", key: "nav.markup", calc: "markup", dot: "rail-dot-green" },
+  { href: "#card-markup", key: "nav.markup", calc: "markup", dot: "rail-dot-secondary" },
   { href: "#card-tax", key: "nav.tax", calc: "tax", dot: "" },
   { href: "#card-tip", key: "nav.tip", calc: "tip", dot: "rail-dot-milestone" },
   { href: "#historySection", key: "nav.history", calc: "history", dot: "rail-dot-milestone" },

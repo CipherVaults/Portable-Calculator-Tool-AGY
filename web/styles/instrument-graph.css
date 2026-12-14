@@ -247,9 +247,9 @@
 .ig-companion .ig-edit-error {
   min-block-size: 44px;
   padding: .5rem .9rem;
-  background: var(--accent-green-tint);
-  color: var(--accent-green);
-  border: 1px solid var(--accent-green-border);
+  background: var(--accent-secondary-tint);
+  color: var(--accent-secondary);
+  border: 1px solid var(--accent-secondary-border);
   border-radius: var(--radius-chrome);
   line-height: 1.35;
   cursor: pointer;

@@ -479,7 +479,7 @@
 :root[data-theme="retro"] .calc-screen,
 :root[data-theme="retro"] .inst-display-well,
 :root[data-theme="retro"] .history-list,
-:root[data-theme="retro"] input,
+:root[data-theme="retro"] input:where(:not(.settings-checkbox)),
 :root[data-theme="retro"] select,
 :root[data-theme="retro"] textarea {
   background: var(--bg-well);

@@ -45,7 +45,7 @@ html:has(.reader-index-dialog[open]), body:has(.reader-index-dialog[open]), .rea
 .reader-rail { position: sticky; inset-block-start: 0; max-block-size: 100dvh; overflow: auto; background: var(--reader-nav); border-inline-end: 1px solid var(--reader-edge); }
 .pct-reader nav { padding: 1rem; }
 .pct-reader nav a, .reader-articles article {
-  --rail: var(--reader-gold);
+  --rail: var(--reader-rail-idle);
   --rail-inner: var(--reader-keyline, transparent);
   --rail-inner-width: 1px;
   position: relative; overflow-wrap: anywhere;
@@ -59,7 +59,7 @@ html:has(.reader-index-dialog[open]), body:has(.reader-index-dialog[open]), .rea
 .pct-reader nav small { flex: 0 0 2.2ch; white-space: nowrap; }
 .pct-reader nav a[aria-current] { font-weight: 700; }
 .pct-reader .reading[data-id] {
-  --rail: var(--reader-emerald);
+  --rail: var(--reader-rail-active);
   --rail-inner: var(--reader-halo);
   --rail-inner-width: 3px;
 }
@@ -147,4 +147,80 @@ html:has(.reader-index-dialog[open]), body:has(.reader-index-dialog[open]), .rea
   .reader-articles :is(h2,h3,caption,figcaption) { break-after: avoid; }
   .reader-articles thead { display: table-header-group; background: Canvas; }
   .reader-table-wrap { overflow: visible; }
+}
+
+/* A shallow binding on the page edge. Only the current chapter carries
+   the full selection accent, including on the right in Arabic. */
+@media screen {
+  .reader-header {
+    background-color: var(--reader-nav);
+    background-image: var(--plate-light);
+    border-color: var(--reader-page-line);
+    box-shadow: var(--plate-rim);
+  }
+  .reader-rail { border-color: var(--reader-page-line); }
+  .reader-rail, .reader-index-dialog { background-image: var(--plate-grain); }
+  .reader-heading .reader-product span { color: var(--reader-folio); }
+  .reader-articles article {
+    border-block-color: var(--reader-page-line);
+    border-inline-end-color: var(--reader-page-line);
+    box-shadow: var(--plate-lift);
+  }
+  .reader-articles article:not(.reading), .pct-reader nav a:not(.reading) {
+    --rail-inner: transparent;
+  }
+  .reader-articles h2 {
+    color: var(--reader-ink);
+    font: 650 clamp(1.2rem, 1.5vw, 1.53rem)/1.35 var(--font-ui);
+    text-transform: none;
+    letter-spacing: normal;
+    text-wrap: pretty;
+    margin-block-end: .86rem;
+  }
+  .reader-articles h2 small {
+    color: var(--reader-folio);
+    font: 650 .8rem/1.4 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    vertical-align: .14em;
+  }
+  .reader-articles :is(hr, td, th, .reader-adjacent, .reader-graph) { border-color: var(--reader-page-line); }
+  .reader-articles kbd {
+    box-decoration-break: clone;
+    background-color: var(--plate-button);
+    background-image: var(--plate-cap);
+    border-color: var(--reader-edge);
+    border-block-end-width: 2px;
+    color: var(--reader-ink);
+    font-weight: 600;
+  }
+  .reader-adjacent { padding-block-start: .8rem; }
+  .pct-reader a { text-underline-offset: .2em; }
+  .pct-reader nav small { color: var(--reader-muted); font-variant-numeric: tabular-nums; }
+  .pct-reader nav a.reading small { color: var(--reader-active); }
+  .pct-reader nav a:not(.reading):hover { background-color: var(--reader-card); }
+  .pct-reader :is(button, select) {
+    background-color: var(--plate-button);
+    background-image: var(--plate-cap);
+    box-shadow: var(--plate-lift);
+  }
+  .pct-reader :is(button, select):hover { border-color: var(--reader-active); }
+  .pct-reader input, .pct-reader button:active { box-shadow: var(--plate-socket); }
+  .pct-reader button[aria-pressed="true"] {
+    background-color: var(--reader-selection);
+    background-image: none;
+    box-shadow: var(--plate-socket);
+  }
+  :root:not([data-theme="retro"]) .reader-articles article { border-radius: .55rem; }
+  :root:not([data-theme="retro"]) .pct-reader :is(select, input, button) { border-radius: .42rem; }
+  :root[data-theme="retro"] .reader-articles article { box-shadow: var(--bevel-sunken); }
+  :root[data-theme="retro"] .reader-heading .reader-product span { color: var(--reader-title-ink); }
+  :root[data-contrast="more"] .pct-reader :is(article, .reader-rail, .reader-heading) {
+    border-block-color: var(--reader-edge);
+    border-inline-end-color: var(--reader-edge);
+  }
+  :root[data-contrast="more"] .reader-articles h2 small { color: var(--reader-ink); }
+}
+@media (forced-colors: active) {
+  .pct-reader .reading[data-id] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .pct-reader nav a[aria-current] { text-decoration: underline; }
 }

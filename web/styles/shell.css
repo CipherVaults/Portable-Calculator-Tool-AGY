@@ -224,13 +224,13 @@ body:not(.is-mini-mode) .dock-toggle-btn[aria-expanded="true"] {
 .ico-pct-letter { fill: var(--ico-accent-b); }
 .ico-pct-equals { fill: var(--ico-accent-a); }
 :root[data-theme="retro"] .ico-pct-letter { fill: var(--ico-retro-scr); }
-:root[data-theme="retro"] .ico-pct-equals { fill: var(--ico-retro-key-green); }
+:root[data-theme="retro"] .ico-pct-equals { fill: var(--ico-retro-key-alt); }
 @media (forced-colors: active) {
   .ico-pct-case { fill: Canvas; stroke: CanvasText; }
   .ico-pct-letter, .ico-pct-equals { fill: CanvasText; }
 }
 
-/* Teal-Tinted Focus Profile Pill (ArtCraft 02A / 03A / 05A) */
+/* Focus profile (ArtCraft 02A / 03A / 05A) */
 .focus-profile-chip {
   display: inline-flex;
   align-items: center;
@@ -902,7 +902,7 @@ body.is-tauri-desktop .win-captions {
 .dock-status-line {
   font-size: 0.68rem;
   font-weight: 500;
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
   overflow-wrap: anywhere;
 }
 
@@ -945,7 +945,7 @@ body.is-tauri-desktop .win-captions {
 .rail-block {
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
-  border-inline-start: 2px solid var(--accent-green);
+  border-inline-start: 2px solid var(--accent-secondary);
   padding-block: 0.72rem;
   padding-inline: 0.78rem;
   box-shadow: var(--bevel-raised);
@@ -968,7 +968,7 @@ body.is-tauri-desktop .win-captions {
   font-size: var(--text-xs);
   font-weight: 600;
   text-transform: uppercase;
-  color: var(--accent-green);
+  color: var(--accent-secondary);
   letter-spacing: 0.04em;
 }
 
@@ -1013,8 +1013,8 @@ body.is-tauri-desktop .win-captions {
   background: var(--accent-gold);
 }
 
-.rail-dot-green {
-  background: var(--accent-green);
+.rail-dot-secondary {
+  background: var(--accent-secondary);
 }
 
 .rail-dot-milestone {
@@ -1699,3 +1699,21 @@ body.is-mini-mode .mini-header-actions .mini-tool-btn {
 :root[data-scale="150"] .app-footer {
   flex-wrap: wrap;
 }
+
+/* Shallow, static highlights cost no sensor, animation or 3D work. */
+:root:not([data-theme="retro"]) .header {
+  background-image: var(--plate-grain), var(--plate-light);
+  box-shadow: var(--plate-rim);
+}
+:root:not([data-theme="retro"]) .right-dock {
+  background-image: var(--plate-light);
+  box-shadow: var(--plate-rim);
+}
+:root:not([data-theme="retro"]) .desktop-toolbar :is(.utility-btn, .tool-tab:not(.active)) {
+  background-image: var(--plate-cap);
+  box-shadow: var(--plate-lift);
+}
+:root:not([data-theme="retro"]) .desktop-toolbar :is(.utility-btn, .tool-tab):active {
+  box-shadow: var(--plate-socket);
+}
+:root:not([data-theme="retro"]) .focus-profile-chip { box-shadow: var(--plate-rim); }

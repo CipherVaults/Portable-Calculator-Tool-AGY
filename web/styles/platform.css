@@ -47,7 +47,7 @@
   flex-shrink: 0;
 }
 .instrument-phone-nav button:is([aria-pressed="true"], [aria-expanded="true"], :active) {
-  background: var(--accent-green-tint);
+  background: var(--accent-secondary-tint);
   color: var(--text-primary);
 }
 #sciPhoneZoom[aria-pressed="true"] .zoom-plus { display: none; }

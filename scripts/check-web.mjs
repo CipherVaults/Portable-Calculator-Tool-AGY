@@ -251,7 +251,7 @@ let instrumentContrast="";
     "--text-muted",
     "--text-subtle",
     "--accent-gold",
-    "--accent-green",
+    "--accent-secondary",
     "--accent-danger",
     "--mark-star",
     "--mark-milestone",
@@ -342,7 +342,7 @@ let instrumentContrast="";
       ...settingsPairs,
       ...fgTokens.flatMap((fg) => bgTokens.map((bg) => [fg, bg])),
       ["--text-on-accent", "--accent-gold"],
-      ["--text-on-accent", "--accent-green"],
+      ["--text-on-accent", "--accent-secondary"],
     ];
     for (const [fg, bg] of aaaPairs) {
       const ratio = contrastRatio(hc.get(fg) || "", hc.get(bg) || "");
