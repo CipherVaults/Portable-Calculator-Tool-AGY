@@ -13,6 +13,7 @@ import { verifyNumberDrafts } from "./number-drafts-qa.mjs";
 import { verifyDistributionData } from "./distribution-data-qa.mjs";
 import { verifyInstrumentSize } from "./instrument-size-qa.mjs";
 import { verifyInstrumentInput } from "./instrument-input-qa.mjs";
+import { verifyKeySounds } from "./key-sound-qa.mjs";
 import { verifyGraphZoom } from "./graph-zoom-qa.mjs";
 import { verifyPlotOptions } from "./plot-options-qa.mjs";
 import { verifyGraphWindow } from "./graph-window-qa.mjs";
@@ -259,6 +260,7 @@ async function checkIsolatedPages() {
     () => verifyComposition(browser, server),
     () => verifyInstrumentSpeech(browser, server),
     () => verifyGraphZoom(browser, server, ["en", "ar", "ja"]),
+    () => verifyKeySounds(browser, server, ["en", "ar", "ja"]),
     () => verifyPlotOptions(browser, server, ["en", "ar", "ja"]),
     () => verifyGraphCorrection(browser, server),
     () => verifyPercentageLocales(browser, server),

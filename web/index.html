@@ -1680,6 +1680,7 @@
         <li data-i18n="news.v3.solve">In the equation solver, choose the unknown and enter the values you know. You can solve the same equation for a different variable.</li>
         <li data-i18n="news.v3.answer">After a Scientific calculation, use the answer or keep editing the formula. Choose the behavior in Settings.</li>
         <li data-i18n="news.v3.graph">Review the axis ranges before drawing a graph. Turn off the prompt if you prefer to draw immediately.</li>
+        <li data-i18n="news.v3.sound">Turn on quiet key sounds in Settings. A held key sounds different when you release it.</li>
         <li data-i18n="news.v3.theme">Choose the AGY-100 Pro finish independently of the app theme. Settings and the manual now use softer, warmer colors.</li>
         <li data-i18n="news.v3.tray">On Windows, you can keep one Mini ready in the system tray. Choose Quit completely before unplugging a portable drive.</li>
       </ul>
@@ -1954,6 +1955,46 @@
             <span><strong data-i18n="modal.settings.tactileKeys">Tactile keys</strong><span class="contrast-description" data-i18n="modal.settings.tactileHint">Keys move slightly when you press them.</span></span>
             <input class="settings-checkbox" type="checkbox" id="settingsTactileCheckbox" checked>
           </label>
+          <label class="settings-toggle-row" for="keySoundEnabled">
+            <span><strong data-i18n="modal.sound.sound">Key sounds</strong><span class="contrast-description" data-i18n="modal.sound.soundHint">Soft presses and releases in Standard, Scientific and Programmer.</span></span>
+            <input class="settings-checkbox" type="checkbox" id="keySoundEnabled" aria-controls="keySoundOptions">
+          </label>
+          <div id="keySoundOptions" hidden>
+            <div class="settings-field">
+              <label class="settings-label" for="keySoundTouch" data-i18n="modal.sound.touch">Touch</label>
+              <select class="history-filter" id="keySoundTouch">
+                <option value="auto" id="keySoundAuto">Automatic</option>
+                <option value="pad" data-i18n="modal.sound.pad">Thumb press</option>
+                <option value="tap" data-i18n="modal.sound.tap">Fingertip</option>
+                <option value="roll" data-i18n="modal.sound.roll">Resting thumb</option>
+              </select>
+            </div>
+            <div class="settings-field">
+              <label class="settings-label" for="keySoundSurface" data-i18n="modal.sound.surface">Surface</label>
+              <select class="history-filter" id="keySoundSurface">
+                <option value="stone" data-i18n="modal.sound.stone">Marble</option>
+                <option value="hand" data-i18n="modal.sound.hand">Held in hand</option>
+                <option value="wood" data-i18n="modal.sound.wood">Wooden desk</option>
+                <option value="oak" data-i18n="modal.sound.oak">Heavy oak</option>
+                <option value="board" data-i18n="modal.sound.board">Hollow desk</option>
+                <option value="cloth" data-i18n="modal.sound.cloth">Soft bedding</option>
+              </select>
+            </div>
+            <div class="settings-field key-sound-slider">
+              <label class="settings-label" for="keySoundVolume"><span data-i18n="modal.sound.volume">Volume</span><span class="key-sound-value" aria-hidden="true" id="keySoundVolumeValue" dir="ltr"></span></label>
+              <input type="range" min="0" max="100" step="1" id="keySoundVolume" value="24">
+            </div>
+            <div class="settings-field key-sound-slider">
+              <label class="settings-label" for="keySoundRelease"><span data-i18n="modal.sound.release">Key return</span><span class="key-sound-value" aria-hidden="true" id="keySoundReleaseValue" dir="ltr"></span></label>
+              <input type="range" min="0" max="100" step="1" id="keySoundRelease" value="50" aria-describedby="keyReturnHint">
+            </div>
+            <div class="settings-hint" id="keyReturnHint" data-i18n="modal.sound.releaseHint">Quick taps have a softer return. Set this to 0% to hear only the press.</div>
+            <div class="key-sound-actions">
+              <button type="button" id="testKeySound" data-i18n="modal.sound.test">Press and hold</button>
+              <button type="button" id="resetKeySound" data-i18n="modal.sound.reset">Reset sound</button>
+            </div>
+            <div role="status" class="settings-hint" id="keySoundError" hidden data-i18n="modal.sound.error">Sound is unavailable. You can keep calculating.</div>
+          </div>
           <label class="settings-toggle-row" for="settingsSciResumeCheckbox">
             <span><strong data-i18n="modal.settings.sciResumePowerOn">Resume last app on power-on</strong><span class="contrast-description" data-i18n="modal.settings.sciResumePowerOnHint">Return to your last active app instead of HOME after powering off.</span></span>
             <input class="settings-checkbox" type="checkbox" id="settingsSciResumeCheckbox">

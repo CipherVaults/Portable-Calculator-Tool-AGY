@@ -3003,3 +3003,57 @@ body.is-mini-mode .history-result {
 @media (forced-colors: active) {
   .launcher-choices .mode-btn[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -4px; }
 }
+
+/* Native ranges keep keyboard increments, touch input and forced colors. */
+#keySoundOptions:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(15rem, 50% - .5rem)), 1fr));
+  gap: .8rem 1rem;
+  padding-block: .7rem 1rem;
+  border-block-end: 1px solid var(--plate-join);
+}
+#keySoundOptions[hidden], #keySoundError[hidden] { display: none; }
+#keySoundOptions .settings-field { min-inline-size: 0; margin-block: 0; }
+#keySoundOptions .history-filter { inline-size: 100%; min-inline-size: 0; }
+.key-sound-slider .settings-label { display: flex; align-items: baseline; gap: .6rem; }
+.key-sound-slider .key-sound-value { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.key-sound-slider input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 2.45rem;
+  margin: 0;
+  accent-color: var(--settings-action);
+  cursor: pointer;
+}
+.key-sound-actions, #keySoundOptions .settings-hint { grid-column: 1 / -1; }
+.key-sound-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.key-sound-actions button {
+  flex: 1 1 9rem;
+  min-inline-size: 0;
+  min-block-size: 2.7rem;
+  padding: .56rem .8rem;
+  border: 1px solid var(--plate-edge);
+  border-radius: var(--radius-chrome);
+  color: var(--text-primary);
+  background: var(--plate-button);
+  background-image: var(--plate-cap);
+  box-shadow: var(--plate-lift);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+#testKeySound {
+  color: var(--key3d-eq-fg);
+  background: var(--key3d-eq-grad);
+  border-color: var(--key3d-eq-border);
+  box-shadow: var(--key3d-shadow-accent);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+:root:not([data-tactile-keys="off"]) #testKeySound:active {
+  box-shadow: var(--key3d-pressed-shadow);
+  transform: translateY(var(--key-travel-y));
+}

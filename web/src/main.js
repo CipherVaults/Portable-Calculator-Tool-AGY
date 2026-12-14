@@ -2897,7 +2897,12 @@ async function boot() {
   const postResultMode = () => settings.cardLayouts?.scientific?.postResultMode === "edit" ? "edit" : "answer";
   const modals = initModals({
     getSettings: () => settings,
-    updateSettings: async (edits) => {
+    updateSettings: async (edits, { soundOnly = false } = {}) => {
+      if (soundOnly) {
+        if (!await writeSettings(edits)) return false;
+        syncChannel?.postMessage({ type: "key_sound_changed" });
+        return true;
+      }
       const prevRetention = settings.historyRetentionDays;
       const previousMode = settings.miniDefaultMode;
       const previousContinuation = postResultMode();
@@ -2987,7 +2992,7 @@ async function boot() {
   // A Mini may already be open. Read the committed preference from the store
   // so a delayed notification cannot restore an older choice.
   syncChannel?.addEventListener("message", (ev) => {
-    if (["scientific_continuation_changed", "locale_changed"].includes(ev.data?.type)) reconcileDisplayPreferences();
+    if (["scientific_continuation_changed", "locale_changed", "key_sound_changed"].includes(ev.data?.type)) reconcileDisplayPreferences();
   });
   byId("settingsMiniModeSelect")?.addEventListener("change", syncMiniModeSegButtons);
   byId("settingsBtn")?.addEventListener("click", syncMiniModeSegButtons);

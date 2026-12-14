@@ -1,3 +1,4 @@
+import { keySoundDown, keySoundUp, keySoundShortcut } from "../key-sound.js";
 import { el } from "../dom.js";
 import { t } from "../i18n.js";
 import { drawInstrumentGlyph } from "./instrument-glyphs.js";
@@ -139,9 +140,10 @@ function connectKeypad(deck, onKey, lightKey) {
   let timer = 0;
   let skipClick = null;
   let pointerKind = "";
-  function release(suppressClick) {
+  function release(suppressClick, valid = false) {
     if (!held) return;
     clearTimeout(timer);
+    keySoundUp(held.pointerId, valid);
     held.button.classList.remove("is-pointer-down", "is-key-held");
     if (suppressClick || held.repeated) skipClick = held.button;
     held = null;
@@ -166,6 +168,7 @@ function connectKeypad(deck, onKey, lightKey) {
     if (pointerKind === "mouse" || pointerKind === "touch") event.preventDefault();
     held = { button, pointerId: event.pointerId, touch: pointerKind === "touch", repeated: false };
     lightKey(button, "pointer");
+    keySoundDown(button, event);
     timer = window.setTimeout(repeat, 450);
   });
   deck.addEventListener("mousedown", (event) => {
@@ -192,7 +195,7 @@ function connectKeypad(deck, onKey, lightKey) {
     if (!held || event.pointerId !== held.pointerId) return;
     const { button, repeated, touch } = held;
     const valid = !button.disabled && !document.hidden && inside(button, event);
-    release(touch || !valid);
+    release(touch || !valid, valid);
     if (touch && valid && !repeated) onKey(button.dataset.keyId, { touch: true });
   });
   for (const type of ["pointercancel", "lostpointercapture"]) {
@@ -215,6 +218,7 @@ function connectKeypad(deck, onKey, lightKey) {
     event.stopPropagation();
     const button = event.target.closest(".instrument-key");
     if (!button || button.disabled || event.isComposing) return;
+    keySoundShortcut(button, event);
     if (event.repeat) {
       if (event.key === "Enter") event.preventDefault();
       return;
@@ -369,6 +373,10 @@ export function mountInstrumentHardware(card, onKey) {
     announce(text) {
       if (liveRegion) liveRegion.textContent = text || "";
     },
-    flash(id) { lightKey(keys.get(id)); },
+    flash(id, event) {
+      const button = keys.get(id);
+      lightKey(button);
+      keySoundShortcut(button, event);
+    },
   };
 }

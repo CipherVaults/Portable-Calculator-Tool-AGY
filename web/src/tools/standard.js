@@ -3,6 +3,7 @@
  * Zero JS math; 34-digit IEEE-754 decimal precision; Windows Calculator % semantics.
  */
 
+import { keySoundShortcut } from "../key-sound.js";
 import { engineCall } from "../engine.js";
 import { byId, copyToClipboard } from "../dom.js";
 import { calcErrorMessage, getCurrentLocale, localizeDigits, t } from "../i18n.js";
@@ -72,9 +73,10 @@ export function initStandardTool({
   const toPercentBtn = byId("stdToPercentBtn");
   const toSciBtn = byId("stdToSciBtn");
 
-  function flashKeycap(key) {
+  function flashKeycap(key, event) {
     const btn = document.querySelector('#tool-standard [data-std-key="' + key + '"]');
     if (!btn) return;
+    keySoundShortcut(btn, event);
     btn.classList.add("is-key-pressed");
     const prev = keyFlashTimers.get(btn);
     if (prev) window.clearTimeout(prev);
@@ -298,7 +300,7 @@ export function initStandardTool({
     ev.preventDefault();
     // Once typing resumes, the next Enter belongs to the calculation.
     if (control) displayEl?.focus({ preventScroll: true });
-    flashKeycap(mapped);
+    flashKeycap(mapped, ev);
     pressKey(mapped);
   });
 

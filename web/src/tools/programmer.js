@@ -3,6 +3,7 @@
  * Zero JS bitwise math; lossless 64-bit QWORD/DWORD/WORD/BYTE state via hex strings.
  */
 
+import { keySoundShortcut } from "../key-sound.js";
 import { engineCall } from "../engine.js";
 import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList } from "../dom.js";
 import { calcErrorMessage, getCurrentLocale, localizeWordWidth, t } from "../i18n.js";
@@ -513,9 +514,10 @@ export function initProgrammerTool({
 
   // Keyboard support when Programmer mode is active + tactile 2px keycap depression
   const progFlashTimers = new Map();
-  function flashProgKeycap(key) {
+  function flashProgKeycap(key, event) {
     const btn = document.querySelector('#tool-programmer [data-prog-key="' + key + '"]');
     if (!btn) return;
+    keySoundShortcut(btn, event);
     btn.classList.add("is-key-pressed");
     const prev = progFlashTimers.get(btn);
     if (prev) window.clearTimeout(prev);
@@ -553,7 +555,7 @@ export function initProgrammerTool({
     ev.preventDefault();
     // Once typing resumes, the next Enter belongs to the calculation.
     if (control) displayEl?.focus({ preventScroll: true });
-    flashProgKeycap(mapped);
+    flashProgKeycap(mapped, ev);
     pressKey(mapped);
   });
 

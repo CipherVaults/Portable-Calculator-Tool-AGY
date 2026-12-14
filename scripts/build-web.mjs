@@ -60,6 +60,8 @@ const JS_BUNDLE_ORDER = [
   "src/tools/catalog-history.js",
   "src/storage-core.js",
   "src/platform-capabilities.js",
+  "src/key-samples.js",
+  "src/key-sound.js",
   "src/storage.js",
   "src/engine.js",
   "src/marks.js",
@@ -262,7 +264,14 @@ function buildSingleFileHtml(manualBody) {
   const cssCombined = [...CSS_ORDER, "manual/manual.css"].map((rel) => readFileSync(join(WEB_SRC, rel), "utf8")).join("\n");
   const prepaintSrc = readFileSync(join(WEB_SRC, "src", "prepaint.js"), "utf8").trim();
   const jsModules = JS_BUNDLE_ORDER.map((rel) => {
-    const src = readFileSync(join(WEB_SRC, rel), "utf8");
+    let src = readFileSync(join(WEB_SRC, rel), "utf8");
+    if (rel === "src/key-sound.js") {
+      // The served calculator imports this bank only when sound is enabled.
+      // The standalone page already includes it and must work with no server.
+      const loader = 'import("./key-samples.js").then(module => module.PCT_KEY_BANKS)';
+      if (!src.includes(loader)) throw new Error("Missing key sample import in standalone build");
+      src = src.replace(loader, "Promise.resolve(PCT_KEY_BANKS)");
+    }
     return `/* --- ${rel} --- */\n${stripModuleSyntax(src)}`;
   }).join("\n\n");
   const manualJs = readFileSync(join(WEB_SRC, "manual/manual.js"), "utf8");

@@ -2507,9 +2507,9 @@ export function initScientificTool({
       }
       // Leave editing, selection and input-method composition to the field.
       if (ev.target === expression) {
-        if (ev.key.length === 1) flashCharacter(ev.key);
-        else if (ev.key === "Backspace" || ev.key === "Delete") hw.flash("delete");
-        else if (ev.key.startsWith("Arrow")) hw.flash(key);
+        if (ev.key.length === 1) flashCharacter(ev.key, ev);
+        else if (ev.key === "Backspace" || ev.key === "Delete") hw.flash("delete", ev);
+        else if (ev.key.startsWith("Arrow")) hw.flash(key, ev);
       }
       return;
     }
@@ -2534,7 +2534,7 @@ export function initScientificTool({
       if (ev.repeat && ["exe", "home", "back"].includes(key)) return;
       if (key === "exe" && ev.shiftKey) modifier = "shift";
       dispatch(key);
-      hw.flash(key);
+      hw.flash(key, ev);
       return;
     }
     if (!inField && !lcdScreenStack.length && app === "graph" && tab === "graph" &&
@@ -2552,17 +2552,17 @@ export function initScientificTool({
       ev.preventDefault();
       if (ev.key === "=" && app === "calculate") evaluate();
       else insert(ev.key);
-      flashCharacter(ev.key);
+      flashCharacter(ev.key, ev);
     }
   });
-  function flashCharacter(character) {
+  function flashCharacter(character, ev) {
     const value = normalizeExpressionNumbers(character);
     const id = {
       "+": "plus", "-": "minus", "−": "minus", "*": "times", "×": "times",
       "/": "divide", "÷": "divide", "^": "power", ".": "decimal", ",": "comma",
       "(": "open", ")": "close", x: "var-x", X: "var-x", "=": "exe",
     }[value];
-    if (id || /^\d$/.test(value)) hw.flash(id || value);
+    if (id || /^\d$/.test(value)) hw.flash(id || value, ev);
   }
   function syncHomeHighlight() {
     if (companionTab !== "home" || surface === "mini") return;

@@ -1,3 +1,4 @@
+import { bindKeySound, keySoundDefaults, normalizeKeySound } from "./key-sound.js";
 import { launcherChoice, launcherEdits } from "./launcher-icon.js";
 /* Portable Calculator Tool — Settings, About & Keyboard Shortcuts Modals */
 
@@ -87,6 +88,64 @@ export function initModals({
   const settingsSciResumeCheckbox = byId("settingsSciResumeCheckbox");
   const postResultSelect = byId("sciAfterResult");
   const resetFocusDefaultsBtn = byId("resetFocusDefaultsBtn");
+
+  // Only a small preference object belongs in settings. Audio, PCM buffers
+  // and live key state never enter a saved worksheet or a backup.
+  const soundOn = byId("keySoundEnabled"), soundOptions = byId("keySoundOptions");
+  const touchSelect = byId("keySoundTouch"), surfaceSelect = byId("keySoundSurface");
+  const soundVolume = byId("keySoundVolume"), soundRelease = byId("keySoundRelease");
+  const keyAudio = bindKeySound(failed => { byId("keySoundError").hidden = !failed; });
+  const readSound = () => normalizeKeySound(getSettings().cardLayouts?.scientific?.keySound);
+  let soundWrites = 0;
+  function showLevel(control) {
+    const n = Number(control.value);
+    const unit = getCurrentLocale() === "ar" && getDigitsMode() === "arabic-indic" ? "٪" : "%";
+    const text = getCurrentLocale() === "tr" ? "%" + formatLocaleNumber(n) : formatLocaleNumber(n) + unit;
+    byId(control.id + "Value").textContent = text;
+    control.setAttribute("aria-valuetext", text);
+  }
+  function syncKeySound() {
+    const prefs = readSound();
+    byId("keySoundAuto").textContent = t("modal.sound.auto") + " · " +
+      (keyAudio.automatic === "tap" ? t("modal.sound.tap") : t("modal.sound.pad"));
+    if (soundWrites) return;
+    soundOn.checked = prefs.enabled;
+    soundOptions.hidden = !prefs.enabled;
+    touchSelect.value = prefs.touch;
+    surfaceSelect.value = prefs.surface;
+    soundVolume.value = String(prefs.volume);
+    soundRelease.value = String(prefs.release);
+    for (const control of [soundVolume, soundRelease]) showLevel(control);
+    keyAudio.configure(prefs);
+  }
+  async function saveSound(patch) {
+    soundWrites++;
+    try {
+      await updateSettings({
+        cardLayouts: layouts => {
+          const scientific = layouts?.scientific || {};
+          const keySound = { ...normalizeKeySound(scientific.keySound), ...patch };
+          return { ...layouts, scientific: { ...scientific, keySound } };
+        },
+      }, { soundOnly: true });
+    } finally {
+      soundWrites--;
+      syncKeySound();
+    }
+  }
+  soundOn.addEventListener("change", () => {
+    // Mute immediately even if storage is slow.
+    if (!soundOn.checked) keyAudio.configure(keySoundDefaults);
+    saveSound({ enabled: soundOn.checked });
+  });
+  touchSelect.addEventListener("change", () => saveSound({ touch: touchSelect.value }));
+  surfaceSelect.addEventListener("change", () => saveSound({ surface: surfaceSelect.value }));
+  for (const [control, key] of [[soundVolume, "volume"], [soundRelease, "release"]]) {
+    control.addEventListener("input", () => showLevel(control));
+    control.addEventListener("change", () => saveSound({ [key]: Number(control.value) }));
+  }
+  byId("resetKeySound").addEventListener("click", () => saveSound({ ...keySoundDefaults, enabled: true }));
+  syncKeySound();
 
   function populateLanguageSelect() {
     if (!settingsLangSelect) return;
@@ -330,6 +389,7 @@ export function initModals({
   }
 
   function syncSettingsUi() {
+    syncKeySound();
     const settings = getSettings();
     const activeProfile = normalizeFocusProfile(settings.focusProfile);
     const visibleTools = resolveVisibleTools(settings);

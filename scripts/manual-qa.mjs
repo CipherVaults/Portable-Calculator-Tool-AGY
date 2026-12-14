@@ -149,7 +149,7 @@ try {
           li.querySelector("strong").textContent, li.querySelector("bdi[dir=ltr]").textContent,
         ])];
     });
-    assert.deepEqual(details.slice(0, 3), [false, 6, true], lang + " version notes and credits");
+    assert.deepEqual(details.slice(0, 3), [false, 7, true], lang + " version notes and credits");
     const toolCredits = details[3];
     assert.equal(toolCredits.length, 10);
     assert.equal(new Set(toolCredits.map(([role]) => role)).size, 10);
