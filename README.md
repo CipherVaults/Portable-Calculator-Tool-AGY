@@ -16,6 +16,12 @@
 
 ## What's New in `v3.0.0`
 
+[Read the 3.0 patch notes](Documentation/RELEASE_NOTES_v3.0.0.md) for three examples to try and a guide to settings that change how the calculator behaves. A shorter version is available offline in **About** and **Manual → Quick start** in all 12 languages.
+
+- **Scientific starts at HOME.** On a fresh start, Calculate is highlighted. Existing sessions can resume your work. Choose whether to use the answer or edit the formula after a calculation. Review the graph range before drawing or switch that prompt off.
+- **Independent finishes.** Choose the AGY-100 Pro finish separately from the app theme. The title bar, Mini and About share the teal and gold launcher artwork. Settings and the manual use a quieter palette.
+- **Offline updates.** The web app verifies each file before offering a new version. An incomplete update leaves the previous offline copy in place.
+
 - **Geometry (`HOME → H`).** Construct points, lines, circles and polygons, lock lengths or angles and drag free points while every measurement updates. Trace analytic loci, animate a point and send the measurement table to Statistics lists or the Spreadsheet.
 - **General multi-variable solver.** Solve an equation for any named variable with the others bound, for example `H = V·T − 0.5·G·T²` for `V` with `H = 14`, `T = 2`, `G = 9.8` gives `V = 16.8`. The result reports its method, status and residual.
 - **Algebra and data.** Named matrix and vector registers, complex matrix entries, row operations, degree 5–6 polynomials, seeded random and modular functions, a 2,048-cell Spreadsheet with named workbooks, 999-row recurrences and a shared 20-slot Graph/Dyna function bank.
@@ -23,9 +29,9 @@
 - **Scientific assurance (`SA3`).** Results state which arithmetic produced them: exact forms, 34-digit decimal or binary64 numerical methods, with diagnostics where they apply. See [Scientific Methods and Limits](Documentation/SCIENTIFIC_METHODS_AND_LIMITS.md).
 - **A layout for each platform.** The Windows and Linux desktop app keeps independent Basic and Scientific Mini windows, and Windows can bind the keyboard's Calculator key. Browsers, tablets and phones get the full workspace sized for touch: tapping the instrument's keys does not summon the on-screen keyboard, and the PWA installs to a phone home screen with standard, maskable and Apple touch icons.
 - **Mobile-first manual.** The offline manual has 18 chapters in 12 languages. On phones the header scrolls away, articles use the full width, and contents and search open as temporary panels. Wider screens show a contents rail.
-- **Desktop Minis open cleanly.** A Mini window now appears already painted in its theme, with no white frame and no glimpse of another view, and the next Mini opens from a prepared hidden window in under a tenth of a second.
+- **Windows Minis.** The app prepares one Mini and waits for the calculator to paint before showing it. Keep a Mini ready in the system tray or turn that off in **Settings → Advanced**. Choose **Quit completely** before unplugging a portable drive.
 - **Precision fixes.** Powers of `e` are computed at the full 34 significant digits, and Student *t* and *F* results stay accurate at very large degrees of freedom.
-- **Safer data handling.** Full project backups include the memory bank, Scientific session, list files and Geometry figures. Imports are validated completely before any write and roll back if a later stage fails. Pinned, marked or noted history is never evicted silently.
+- **Safer data handling.** Full project backups include the memory bank, Scientific session, list files and Geometry figures. PCT validates a full backup before writing it. Keep your original copy until you have checked the restored data. Linux import recovery remains under review. Pinned, marked or noted history is never evicted silently.
 - **Open source.** PCT is now licensed under the [Apache License 2.0](LICENSE).
 
 ---
@@ -260,4 +266,4 @@ node scripts/serve-web.mjs 4173
 
 - **Creator and sole owner:** Ahmed Emara.
 - **Publisher:** [CipherVaults](https://github.com/CipherVaults).
-- **AI development credits:** Gemini 4 Neon xHigh · GPT-6.2 Astra Ultra · Claude Opus 5.5 xHigh. These AI models helped write and verify the code, tests and documentation under the owner's direction. The app's About dialog and the offline manual list the same credits.
+- **AI development credits:** Gemini 4 Neon xHigh · GPT-6.2 Astra Ultra · Claude Opus 5.5 xHigh · GPT-6.3 Astra Persistent. These AI models helped write and verify the code, tests and documentation under the owner's direction. The app's About dialog and the offline manual list the same credits.

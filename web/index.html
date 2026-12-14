@@ -1634,28 +1634,27 @@
 <!-- ===================================================================== -->
 <div class="modal-backdrop hidden" id="aboutModal" role="dialog" aria-modal="true" aria-labelledby="aboutModalTitle">
   <div class="modal-card">
-    <div class="modal-header">
-      <div class="modal-title" id="aboutModalTitle" data-i18n="modal.about.title">ABOUT // PORTABLE CALCULATOR TOOL</div>
-      <button class="modal-close-x" id="closeAboutXBtn" type="button" aria-label="Close About dialog" data-i18n-aria-label="access.closeAbout">[ × ]</button>
-    </div>
+    <div id="aboutModalTitle" class="sr-only" data-i18n="modal.about.title">About Portable Calculator Tool</div>
     <div class="about-identity">
       <img class="app-icon" id="aboutThemeIcon" src="./icons/icon-master.svg" width="44" height="44" alt="" draggable="false">
-      <div>
+      <div class="about-nameplate">
         <div class="about-app-name" data-i18n="app.title">Portable Calculator Tool</div>
-        <div class="about-version-pill" id="aboutVersionPill">v3.0.0</div>
+        <div class="about-version-pill" id="aboutVersionPill" dir="ltr">v3.0.0</div>
       </div>
+      <button class="modal-close-x" id="closeAboutXBtn" type="button" aria-label="Close About dialog" data-i18n-aria-label="access.closeAbout">×</button>
     </div>
-    <div class="about-box">
-      <div class="about-box-title" data-i18n="modal.about.engines">Calculation engines</div>
-      <div class="credits-row math-ltr" id="aboutEngines"></div>
-    </div>
-    <div class="about-box about-links">
-      <div><a id="aboutWebApp" href="https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/" target="_blank" rel="noopener noreferrer" data-i18n="modal.about.webApp">Live web app</a>
-        <button class="utility-btn" type="button" data-copy-link="aboutWebApp" data-i18n="action.copy">Copy</button></div>
-      <div><a id="aboutRepository" href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY" target="_blank" rel="noopener noreferrer" data-i18n="modal.about.repository">GitHub repository</a>
-        <button class="utility-btn" type="button" data-copy-link="aboutRepository" data-i18n="action.copy">Copy</button></div>
-    </div>
-    <div class="about-box">
+    <details class="about-box about-changes" id="aboutChanges">
+      <summary tabindex="0" data-i18n="news.v3.title">What’s new in 3.0</summary>
+      <ul>
+        <li data-i18n="news.v3.geometry">Open Geometry from HOME in Scientific. Lock the length of one side of a triangle, then drag a corner and watch the angles change.</li>
+        <li data-i18n="news.v3.solve">In the equation solver, choose the unknown and enter the values you know. You can solve the same equation for a different variable.</li>
+        <li data-i18n="news.v3.answer">After a Scientific calculation, use the answer or keep editing the formula. Choose the behavior in Settings.</li>
+        <li data-i18n="news.v3.graph">Review the axis ranges before drawing a graph. Turn off the prompt if you prefer to draw immediately.</li>
+        <li data-i18n="news.v3.theme">Choose the AGY-100 Pro finish independently of the app theme. Settings and the manual now use softer, warmer colors.</li>
+        <li data-i18n="news.v3.tray">On Windows, you can keep one Mini ready in the system tray. Choose Quit completely before unplugging a portable drive.</li>
+      </ul>
+    </details>
+    <div class="about-box about-credits">
       <div class="about-box-title" data-i18n="modal.about.credits">CREDITS</div>
       <div class="credits-row">
         <span class="credit-pill credit-pill-gold">Ahmed Emara</span>
@@ -1667,13 +1666,24 @@
       <div class="credits-row">
         <span class="credit-pill credit-pill-slate" id="aboutLicense" data-i18n="modal.about.license">© 2026 Ahmed Emara · Open source under the Apache License 2.0</span>
       </div>
-      <div class="credits-row" id="aboutAiCredits">
-        <span class="credits-label" data-i18n="modal.about.aiCredits">AI development credits</span>
-        <span class="credit-pill credit-pill-slate" dir="ltr" lang="en">Gemini 4 Neon xHigh</span>
-        <span class="credit-pill credit-pill-slate" dir="ltr" lang="en">GPT-6.2 Astra Ultra</span>
-        <span class="credit-pill credit-pill-slate" dir="ltr" lang="en">Claude Opus 5.5 xHigh</span>
-      </div>
+      <div class="credits-label" id="aiCreditsLabel" data-i18n="modal.about.aiCredits">AI development credits</div>
+      <ul id="aboutAiCredits" aria-labelledby="aiCreditsLabel">
+        <li class="credit-pill" dir="ltr" lang="en">Gemini 4 Neon xHigh</li>
+        <li class="credit-pill" dir="ltr" lang="en">GPT-6.2 Astra Ultra</li>
+        <li class="credit-pill" dir="ltr" lang="en">Claude Opus 5.5 xHigh</li>
+        <li class="credit-pill" dir="ltr" lang="en">GPT-6.3 Astra Persistent</li>
+      </ul>
     </div>
+    <div class="about-box about-links">
+      <div><a id="aboutWebApp" href="https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/" target="_blank" rel="noopener noreferrer" data-i18n="modal.about.webApp">Live web app</a>
+        <button class="utility-btn" type="button" data-copy-link="aboutWebApp" data-i18n="action.copy">Copy</button></div>
+      <div><a id="aboutRepository" href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY" target="_blank" rel="noopener noreferrer" data-i18n="modal.about.repository">GitHub repository</a>
+        <button class="utility-btn" type="button" data-copy-link="aboutRepository" data-i18n="action.copy">Copy</button></div>
+    </div>
+    <details class="about-box about-runtime">
+      <summary tabindex="0" data-i18n="modal.about.engines">Calculation engines</summary>
+      <div class="credits-row math-ltr" id="aboutEngines"></div>
+    </details>
     <div class="about-box">
       <div class="about-box-title" data-i18n="modal.about.privacy">PRIVACY &amp; RUNTIME</div>
       <div class="privacy-indicators">

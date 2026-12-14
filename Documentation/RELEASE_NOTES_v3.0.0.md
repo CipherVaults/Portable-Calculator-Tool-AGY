@@ -1,0 +1,42 @@
+# Portable Calculator Tool 3.0.0
+
+**Development preview** · Changes since 2.3.0
+
+Scientific now opens at HOME on a fresh start. Choose Calculate to enter a formula, Geometry to work with shapes, or Graph & Table to see how a formula behaves. If you return to an existing session, you can pick up your work where you left it.
+
+## Three things to try
+
+1. **Make a triangle move.** Open Geometry from Scientific HOME. Draw a triangle, lock the length of one side and drag a free vertex. Watch the angles change while the locked side holds its length. You can send measurements to a list or spreadsheet.
+2. **Find a missing value.** In Equation, choose **Solve for a variable**. Enter `A = B × C` for the area of a rectangle. Choose `C` as the unknown. In Variables, enter `A=18; B=6`. An area of 18 and a width of 6 give a height of 3. The solver reports how it found the answer and how closely it satisfies the equation.
+3. **Read a graph.** Enter `x² − 4` in Graph & Table. Choose a range that includes −2 and 2. Use Trace to find both points where the curve crosses the horizontal axis, then check the values in Table.
+
+## Make the calculator yours
+
+| If you want to… | Where to look |
+| --- | --- |
+| Start the next calculation with the last answer | In Settings, choose **Use the answer** under **After a Scientific calculation**. An operator continues the calculation. A new digit starts a fresh one. |
+| Change the formula you just evaluated | Choose **Edit the formula** in the same setting. |
+| Draw without confirming the axes each time | Open Graph & Table, press the instrument’s Settings key and turn off **Check range before drawing**. You can still open **View window** to change the limits. |
+| Keep Retro keys with a dark workspace | Set **AGY-100 Pro finish** to **Retro Grey**. Choose **Follow app theme** to link them again. |
+| Look up a feature offline | Open **Manual** and search the 18 chapters. Quick start includes a short guide to the changes in all 12 interface languages. |
+
+The teal P and gold equals sign now match the launcher across themes. Obsidian uses warm graphite, Daylight pairs paper with brown ink, and Retro keeps its raised edges with plum accents. The manual and Settings share those finishes.
+
+## More ways to work
+
+- Store named matrices and vectors, work with complex matrix entries and solve polynomials up to degree six. Spreadsheet supports 2,048 cells. Recurrence can produce 999 rows.
+- Use weighted regression, binomial confidence intervals and one-way Welch ANOVA. The calculator distinguishes exact expressions, decimal arithmetic and numerical estimates. [Methods and limits](SCIENTIFIC_METHODS_AND_LIMITS.md) explains where rounding and search bounds matter.
+- Graph labels keep their natural width. The plot looks for space around curves and markers. The accessible description retains the full formulas.
+- Switch languages while editing. Graph ranges keep their numerical meaning when the decimal separator changes. Japanese, Chinese and Korean keyboard composition can finish before the calculator handles a command.
+
+## Windows and offline use
+
+Windows can keep one Mini ready for the next press of the Calculator key. The first time you close the last window, you can choose whether to stay in the tray. Change this later in **Settings → Advanced**. To stop the app entirely, choose **Quit completely**. Quit before disconnecting a drive that holds the portable app.
+
+The installable web app checks every file before offering an update. If a file is missing or belongs to another build, the current offline copy stays in use. Close other calculator tabs before accepting an update. The standalone HTML file contains its own calculator and manual.
+
+## Before trying the preview
+
+Keep a backup of your existing work. Full project backups include the memory bank, Scientific session, list files and Geometry figures. Import recovery on Linux and Windows shutdown under load still need independent verification. Keep your original data until you have checked the restored copy.
+
+The [project credits](../README.md#credits) are also in About and the offline manual. [Engineering status](pbs/CURRENT_STATE.md) tracks the remaining checks before release.

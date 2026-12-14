@@ -140,6 +140,13 @@ try {
     assert.equal(await dom(()=>document.querySelectorAll(".reader-live article").length),chapterOrder.length);
     assert.equal(await dom(()=>document.querySelector(".reader-lang-select").options.length),languageMenu.length);
     assert.equal(await dom(()=>{const ids=[...document.querySelectorAll("[id]")].map(e=>e.id);return ids.length-new Set(ids).size}),0);
+    const details = await dom(() => {
+      const notes = document.querySelector(".reader-live .reader-changes");
+      const credits = document.querySelector('.reader-live article[data-id="shortcuts-privacy"]');
+      return [notes.open, notes.querySelectorAll("li").length,
+        credits.textContent.includes("GPT-6.3 Astra Persistent")];
+    });
+    assert.deepEqual(details, [false, 6, true], lang + " version notes and credits");
     const rows=await dom(()=>document.querySelectorAll(".reader-live tbody tr").length);
     assert(rows >= Object.values(examples).reduce((sum,a)=>sum+a.length,0));
     rowCount+=rows;
@@ -262,8 +269,27 @@ try {
   copyFileSync(resolve("target/web-single/portable-calculator-tool.html"),calculator);
   await page.goto(pathToFileURL(calculator).href+"?lang=ja&theme=daylight");
   await page.waitFor('document.documentElement.dataset.engineReady==="true"');
+  await click("#aboutBtn");
+  const whatsNew = await dom(() => {
+    const notes = document.getElementById("aboutChanges");
+    const names = [...document.querySelectorAll("#aboutAiCredits li")].map(node => node.textContent);
+    const collapsed = !notes.open;
+    notes.querySelector("summary").click();
+    return { collapsed, open:notes.open, names, topics:[...notes.querySelectorAll("li")].map(n => n.textContent) };
+  });
+  assert(whatsNew.collapsed && whatsNew.open && whatsNew.names.includes("GPT-6.3 Astra Persistent"));
+  await click("#closeAboutXBtn");
   await click("#manualTopBtn");
   await page.waitFor('document.querySelector(".reader-dialog")?.open');
+  const printed = await dom(() => {
+    const notes = document.querySelector(".reader-live .reader-changes");
+    const topics = [...notes.querySelectorAll("li")].map(n => n.textContent);
+    window.dispatchEvent(new Event("beforeprint"));
+    const during = notes.open;
+    window.dispatchEvent(new Event("afterprint"));
+    return { during, after:notes.open, topics };
+  });
+  assert.deepEqual(printed, {during:true, after:false, topics:whatsNew.topics});
   await layoutSample(320,568,true,"embedded");
   await verifyDrawer(false);
   await press("Escape",27);

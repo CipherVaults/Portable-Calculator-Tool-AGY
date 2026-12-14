@@ -114,9 +114,9 @@
     if (compact.matches || fullWidth) contents.setAttribute("aria-haspopup", "dialog");
     else contents.removeAttribute("aria-haspopup");
   }
+  const normal = t => t.normalize("NFKC").toLocaleLowerCase(lang);
   function filter() {
     const search = el("nav input");
-    const normal = t => t.normalize("NFKC").toLocaleLowerCase(lang);
     const term = normal(search.value.trim());
     let count = 0;
     for (const link of live.querySelectorAll("nav a")) {
@@ -211,6 +211,9 @@
   }
   function navigate(id, fromIndex) {
     remember();
+    const term = normal(el("nav input").value.trim());
+    const changes = article(id)?.querySelector(".reader-changes");
+    if (term && changes && normal(changes.textContent).includes(term)) changes.open = true;
     const hash = (dialog || location.hash.startsWith("#/manual/") ? "#/manual/" : "#") + id;
     const state = { ...history.state };
     delete state.pctIndex;
@@ -262,12 +265,21 @@
   // A second native modal leaves the outer reading document inert during pagination.
   // Restore the same index and search after the browser finishes its print preview.
   let printedSearch = null;
+  let expandedForPrint = null;
   window.addEventListener("beforeprint", () => {
+    if (active() && !expandedForPrint) {
+      expandedForPrint = el(".reader-changes:not([open])");
+      if (expandedForPrint) expandedForPrint.open = true;
+    }
     if (!drawer()?.open) return;
     printedSearch = el("nav input").value;
     hideIndex(false);
   });
   window.addEventListener("afterprint", () => {
+    if (expandedForPrint) {
+      expandedForPrint.open = false;
+      expandedForPrint = null;
+    }
     if (printedSearch === null) return;
     if (active() && history.state?.pctIndex) {
       showIndex();

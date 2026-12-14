@@ -82,6 +82,21 @@ html:has(.reader-index-dialog[open]), body:has(.reader-index-dialog[open]), .rea
 }
 .reader-articles article.reading h2 { color: var(--reader-active); }
 .reader-articles h3 { font: 700 clamp(1.3rem,2vw,1.85rem)/1.28 var(--font-ui); margin: 0 0 .65rem; color: var(--reader-ink); }
+.reader-changes {
+  max-inline-size: 76ch;
+  overflow-wrap: anywhere;
+  margin-block: 1rem;
+  border-block: 1px solid var(--reader-page-line);
+}
+.reader-changes summary {
+  color: var(--reader-active);
+  font-weight: 600;
+  cursor: pointer;
+  min-block-size: 44px;
+  padding-block: .7rem;
+}
+.reader-changes ul { padding-inline-start: 1.35rem; margin-block: .25rem 1rem; }
+.reader-changes li + li { margin-block-start: .6rem; }
 .reader-articles p { max-inline-size: 76ch; margin: .5rem 0 1rem; font-size: 1.04rem; }
 .reader-articles hr { margin-block: 1.25rem; border: 0; border-block-start: 1px solid var(--reader-edge); }
 .reader-articles kbd { font: .88em/1.3 var(--font-mono); border: 1px solid var(--reader-edge); padding: .05em .25em; border-radius: 3px; white-space: normal; }

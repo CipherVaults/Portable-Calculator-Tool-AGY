@@ -15,8 +15,13 @@ const esc = (text) => String(text).replace(/[&<>"']/g, c => (
 const math = (text) => '<bdi dir="ltr">' + esc(text) + '</bdi>';
 const key = (text) => '<kbd dir="ltr">' + esc(text) + '</kbd>';
 const hash = (text) => createHash("sha256").update(text).digest("base64");
-// Model names are proper names: every locale shows them exactly as written.
-const AI_DEVELOPMENT_MODELS = "Gemini 4 Neon xHigh · GPT-6.2 Astra Ultra · Claude Opus 5.5 xHigh";
+// Use the About list verbatim in each language. Model names are proper names.
+const credits = read("web/index.html").match(/<ul id="aboutAiCredits"[^>]*>([\s\S]*?)<\/ul>/);
+assert(credits, "About credits are missing");
+const models = [...credits[1].matchAll(/<li [^>]*>([^<]+)<\/li>/g)].map(match => match[1].trim());
+assert(models.length && new Set(models).size === models.length, "Expected distinct AI credits");
+const developmentModels = models.join(" · ");
+assert(read("README.md").includes(developmentModels), "README and About credits disagree");
 const placeholders = (t) => [...t.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
 
 function validateLocale(locale, source, reference) {
@@ -118,6 +123,11 @@ function localePane(lang, source, catalog) {
     } else {
       body = p(c.body) + p(c.tip);
     }
+    if (id === "quick-start") {
+      const topics = ["geometry", "solve", "answer", "graph", "theme", "tray"];
+      body += '<details class="reader-changes"><summary>' + esc(app("news.v3.title")) + '</summary><ul>' +
+        topics.map(topic => '<li>' + esc(app("news.v3." + topic)) + '</li>').join("") + '</ul></details>';
+    }
     if (id === "date-countdown") body += p(c.closures) + p(app("date.info.subtitle"));
     if (id === "minis-dock") body += p(c.history);
     if (examples[id]) body += worked(examples[id]);
@@ -134,7 +144,7 @@ function localePane(lang, source, catalog) {
     ]);
     if (id === "shortcuts-privacy") body += '<h3 data-anchor="about-credits">' + esc(u.about) + '</h3>' +
       p(u.aboutBody) + '<p><strong>' + esc(u.aiCredits) + '</strong> <bdi dir="ltr" lang="en">' +
-      esc(AI_DEVELOPMENT_MODELS) + '</bdi></p>';
+      esc(developmentModels) + '</bdi></p>';
     const adjacent = [i - 1, i + 1].filter(j => j >= 0 && j < chapterOrder.length).map(j => {
       const target = chapterOrder[j];
       return '<a href="#' + target + '" data-chapter="' + target + '" rel="' +
