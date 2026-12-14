@@ -1215,6 +1215,7 @@
   "db.conversion": "Umrechnungen",
   "finance.app": "Finanzen",
   "prob.app": "Zufallssimulation",
+  "prob.listLimit": "Dieser Lauf umfasst {{count}} Versuche. Eine Liste fasst höchstens 999.",
   "prob.invalidWeights": "Pro Ergebnis ein ganzzahliges Gewicht von 0 bis 999 eingeben. Mindestens eines muss positiv sein.",
   "prob.invalidSeries": "Je Ergebnis eine Wahrscheinlichkeit mit höchstens vier Nachkommastellen eingeben. Mit Semikolon trennen.",
   "prob.sum": "Die Summe der Wahrscheinlichkeiten muss 1 sein.",

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
 import { formatLocaleScalarInput } from "../web/src/locale-number.js";
-import { trialInteger, trialSeries, trialDraft } from "../web/src/tools/prob-data.js";
+import { trialInteger, trialSeries, trialDraft, reopenTrials, trialRecord } from "../web/src/tools/prob-data.js";
 
 const trialLanguages = Object.keys(I18N_CATALOGS);
 const samples = {
@@ -43,6 +43,26 @@ function verifyInputs() {
 
 export async function verifyProbabilityLocales(browser, server) {
   verifyInputs();
+  // Missing or inconsistent data must never trigger an unbounded replay.
+  const sign = JSON.stringify({ kind: "coin", draws: 1, replacement: true, seed: 5 });
+  const saved = trialRecord(sign, {
+    count: 1002, nextSeed: 11, rngAlgorithm: "example", frequencies: { 0: 503, 1: 499 },
+  }, [0, 1]);
+  let requests = 0;
+  const validate = async (op, request) => {
+    requests++;
+    assert.equal(op, "calc.probSim");
+    assert.equal(request.trials, 1);
+    return { ok: "true", result: { rngAlgorithm: "example", frequencies: { 1: 1 }, remainingPool: [] } };
+  };
+  for (const count of [-1, 0, 0.25, Number.MAX_SAFE_INTEGER + 1]) {
+    const run = JSON.stringify({ ...JSON.parse(saved.run), count });
+    assert.equal(await reopenTrials({ ...saved, run }, validate), null);
+  }
+  assert.equal(requests, 0);
+  for (const runs0 of ["[503,498]", "[1,1002]", "[1002,-1]", "[0.5,1001.5]", "[1002]", "[1002,0]", null])
+    assert.equal(await reopenTrials({ ...saved, runs0 }, validate), null);
+  assert.equal((await reopenTrials(saved, validate)).data.count, 1002);
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -66,6 +86,16 @@ export async function verifyProbabilityLocales(browser, server) {
       select.dispatchEvent(new Event("change", { bubbles: true }));
     }, lang);
     await page.waitForFunction(code => document.documentElement.lang === code, lang);
+  };
+  const rows = () => lcd.locator(".prob-frequencies tbody td").allTextContents();
+  const savedRun = async count => {
+    await page.waitForFunction(n => {
+      const doc = JSON.parse(localStorage.getItem("pcalc:instrument:main"))?.document;
+      const run = doc?.forms.probsim?.fields.run;
+      return doc?.tab === "result" && run && JSON.parse(run).count === n;
+    }, count);
+    return page.evaluate(() => JSON.parse(JSON.parse(
+      localStorage.getItem("pcalc:instrument:main")).document.forms.probsim.fields.run));
   };
   const open = async lang => {
     await page.goto(server.url + "/?view=scientific&lang=" + lang);
@@ -125,6 +155,22 @@ export async function verifyProbabilityLocales(browser, server) {
     await open("zh-Hans");
     await progress(12);
     assert.deepEqual(await page.evaluate(() => window.experiments.at(-1).probabilities), [0.25, 0.75]);
+    await back();
+    await field("trials").fill("4");
+    await action("continue");
+    await progress(16);
+    const checkpoint = await savedRun(16);
+    const firstRows = await rows();
+    assert.equal(firstRows.reduce((total, n) => total + Number(n), 0), 16);
+    await open("ja");
+    await progress(16);
+    assert.deepEqual(await rows(), firstRows);
+    assert.deepEqual(await page.evaluate(() => window.experiments.map(x => x.trials)), [16]);
+    await back();
+    await field("trials").fill("4");
+    await action("continue");
+    await progress(20);
+    assert.equal(await page.evaluate(() => window.experiments.at(-1).seed), checkpoint.nextSeed);
     // A progress frame cannot replace an editor after Previous. Record
     // the first visible count, including when motion is disabled.
     await back();
@@ -158,9 +204,26 @@ export async function verifyProbabilityLocales(browser, server) {
       await progress(999);
       await back();
     }
+    await field("trials").fill("3");
+    await action("continue");
+    await progress(1002);
+    const longRun = await savedRun(1002);
+    const longRows = await rows();
+    assert.equal(longRows.reduce((total, n) => total + Number(n), 0), 1002);
+    await open("ko");
+    await progress(1002);
+    assert.deepEqual(await rows(), longRows);
+    assert.deepEqual(await page.evaluate(() => window.experiments.map(x => x.trials)), [1]);
+    assert.equal(await lcd.locator(".prob-export").count(), 0);
+    await lcd.locator(".prob-limit").waitFor();
+    await back();
+    await field("trials").fill("1");
+    await action("continue");
+    await progress(1003);
+    assert.equal(await page.evaluate(() => window.experiments.at(-1).seed), longRun.nextSeed);
     assert.deepEqual(errors, []);
   } finally {
     await page.close();
   }
-  console.log("Probability OK. All 10001 binary splits, 132 language changes, twelve touch views, continuation, errors, reload, progress and reduced motion.");
+  console.log("Probability OK. All 10001 binary splits, 132 language changes, twelve touch views, short and long continuation, malformed totals, reload, progress and reduced motion.");
 }

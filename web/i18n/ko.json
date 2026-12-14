@@ -1211,6 +1211,7 @@
   "db.conversion": "환산",
   "finance.app": "재무 계산",
   "prob.app": "확률 모의 실험",
+  "prob.listLimit": "이번 시행 횟수는 {{count}}회입니다. 목록에는 최대 999회까지 저장할 수 있습니다.",
   "prob.invalidWeights": "각 결과에 0~999의 정수 가중치를 입력하세요. 하나 이상은 양수여야 합니다.",
   "prob.invalidSeries": "각 결과의 확률을 소수점 아래 네 자리까지 입력하고 세미콜론으로 구분하세요.",
   "prob.sum": "확률의 합은 1이어야 합니다.",

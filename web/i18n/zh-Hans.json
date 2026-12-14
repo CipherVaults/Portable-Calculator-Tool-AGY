@@ -1211,6 +1211,7 @@
   "db.conversion": "换算",
   "finance.app": "金融计算",
   "prob.app": "概率模拟",
+  "prob.listLimit": "本次试验共 {{count}} 次。每个列表最多可保存 999 次试验的数据。",
   "prob.invalidWeights": "为每个结果输入 0 到 999 之间的整数权重。至少有一个权重必须大于 0。",
   "prob.invalidSeries": "请输入每个结果的概率，最多保留四位小数。各项用分号隔开。",
   "prob.sum": "所有概率之和必须为 1。",

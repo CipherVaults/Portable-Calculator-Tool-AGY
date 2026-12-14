@@ -1215,6 +1215,7 @@
   "db.conversion": "Conversioni",
   "finance.app": "Finanza",
   "prob.app": "Simulazione di probabilità",
+  "prob.listLimit": "La simulazione comprende {{count}} prove. Una lista ne contiene al massimo 999.",
   "prob.invalidWeights": "Assegna a ogni esito un peso intero da 0 a 999. Almeno un peso deve essere positivo.",
   "prob.invalidSeries": "Inserisci una probabilità per esito con al massimo quattro decimali. Separa i valori con il punto e virgola.",
   "prob.sum": "La somma delle probabilità deve essere 1.",

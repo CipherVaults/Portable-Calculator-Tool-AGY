@@ -1,7 +1,8 @@
 import { el, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
 import { t, getCurrentLocale, localizeDigits } from "../i18n.js";
 import { formatLocaleScalarInput } from "../locale-number.js";
-import { trialInteger, trialSeries, trialDraft, trialIssue } from "./prob-data.js";
+import { trialInteger, trialSeries, trialDraft, trialIssue,
+  trialSupport, trialRecord, reopenTrials, appendTrials } from "./prob-data.js";
 import { engineCall } from "../engine.js";
 import { readGraphPalette } from "./graphing.js";
 
@@ -27,6 +28,9 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
     interval: "20",
   };
   let result = null,
+    savedRun = null,
+    restoring = false,
+    animating = null,
     host = null,
     companion = null,
     tab = "parameters",
@@ -191,7 +195,7 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
     }
     form.append(el("button", { type: "submit", text: caption("restartSeed"), dataset: { probAction: "restart" } }));
     const more = el("button", { type: "button", text: caption("continueTrials"), dataset: { probAction: "continue" } });
-    more.disabled = !result;
+    more.disabled = !result && !savedRun;
     more.addEventListener("click", () => calculate(true, true, true));
     form.append(more, el("output", {
       className: "lcd-error prob-note",
@@ -209,11 +213,12 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
       panel.append(el("span", { text: "—" }));
       return panel;
     }
-    const interim = visibleTrials < result.trials.length;
+    const interim = animating && visibleTrials < result.count;
     let frequencies = result.frequencies;
     if (interim) {
-      frequencies = {};
-      for (const trial of result.trials.slice(0, visibleTrials)) {
+      frequencies = { ...animating.prior };
+      const shown = visibleTrials - (result.count - animating.rows.length);
+      for (const trial of animating.rows.slice(0, shown)) {
         const outcomes = completedKind === "integer" ? trial : [trial.reduce((acc, v) => acc + v, 0)];
         for (const n of outcomes) frequencies[n] = (frequencies[n] || 0) + 1;
       }
@@ -258,6 +263,7 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
       const examples = bins.length > 60 ? [bins[0], bins.at(-1)] : bins;
       const widest = Math.max(...examples.map(([n]) => ctx.measureText(face(n)).width)) + 14;
       const step = Math.max(1, Math.ceil(widest / slot));
+      let lastLabelEnd = -Infinity;
       ctx.fillStyle = ink;
       ctx.fillRect(16, baseline, canvas.width - 32, 2);
       bins.forEach(([, count], i) => {
@@ -271,7 +277,11 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
         if (i % step === 0) {
           const label = face(bins[i][0]);
           const half = ctx.measureText(label).width / 2;
-          ctx.fillText(label, Math.min(canvas.width - half, Math.max(half, x)), canvas.height - 6);
+          const center = Math.min(canvas.width - half - 3, Math.max(half + 3, x));
+          if (center - half >= lastLabelEnd + 12) {
+            ctx.fillText(label, center, canvas.height - 6);
+            lastLabelEnd = center + half;
+          }
         }
         if (count && slot >= 20) {
           const value = localizeDigits(String(count));
@@ -279,7 +289,7 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
         }
       });
     }
-    const progress = caption("trials") + " · " + localizeDigits(String(visibleTrials) + " / " + result.trials.length);
+    const progress = caption("trials") + " · " + localizeDigits(String(visibleTrials) + " / " + result.count);
     if (existing) {
       const count = existing.querySelector("[data-prob-progress]");
       count.dataset.probProgress = String(visibleTrials);
@@ -298,14 +308,34 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
     );
     // Avoid rebuilding the full table and export controls on every frame.
     if (interim) return panel;
-    const table = el("table", { className: "lcd-data", attrs: { "aria-label": title } });
+    const body = el("tbody");
+    const table = el("table", { className: "lcd-data", attrs: { "aria-label": title } }, [
+      el("thead", {}, [el("tr", {}, [
+        el("th", { text: t("lcd.result"), attrs: { scope: "col", dir: "auto" } }),
+        el("th", { text: t("lab.observed"), attrs: { scope: "col", dir: "auto" } }),
+      ])]),
+      body,
+    ]);
     for (const [value, n] of entries)
-      table.append(
+      body.append(
         el("tr", {}, [
-          el("th", { text: face(Number(value)) }),
+          el("th", { text: face(Number(value)), attrs: { scope: "row", dir: "ltr" } }),
           el("td", { text: localizeDigits(String(n)) }),
         ]),
       );
+    const details = el("details", { className: "prob-frequencies" }, [
+      el("summary", { text: t("sci.table") }),
+      table,
+    ]);
+    details.open = wide;
+    if (result.count > 999) {
+      panel.append(el("output", {
+        className: "prob-limit",
+        attrs: { dir: "auto" },
+        text: localizeDigits(t("prob.listLimit", { count: result.count })),
+      }), details);
+      return panel;
+    }
     const list = el("div");
     control(
       list,
@@ -314,8 +344,7 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
       Array.from({ length: 26 }, (_, i) => [String(i + 1), localizeDigits(String(i + 1))]),
     );
     const save = el("button", { type: "button", text: caption("exportList") });
-    const available = Object.entries(result.columns || {});
-    const columns = available.length ? available : [["outcome", result.outcomes]];
+    const columns = Object.entries(result.columns);
     const first = Number(state.list);
     const columnLabel = k => ({ rank: "r", suit: "♠", cumulativeHeads: "Σ x", outcome: "x", sum: "Σ", card: caption("card") })[k] ||
       (k.startsWith("draw") ? "x" + localizeDigits(k.slice(4)) : k);
@@ -332,12 +361,9 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
         draw();
       }
     });
-    const details = el("details", { className: "prob-frequencies" }, [
-      el("summary", { text: t("sci.table") }),
-      table,
-    ]);
-    details.open = wide;
-    panel.append(details, el("div", { className: "prob-export" }, [list, save]));
+    const controls = el("div", { className: "prob-export" }, [list, save]);
+    if (wide) panel.append(controls, details);
+    else panel.append(details, controls);
     return panel;
   }
   function onCompanion() {
@@ -348,7 +374,12 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
   }
   function companionView() {
     if (!onCompanion()) return;
+    const open = companion.querySelector(".prob-frequencies")?.open;
     companion.replaceChildren(el("h2", { text: t("prob.app") }), results(true));
+    if (open === false) {
+      const next = companion.querySelector(".prob-frequencies");
+      if (next) next.open = false;
+    }
     if (notice()) companion.append(el("output", { text: notice() }));
   }
   let lastPanel = "";
@@ -388,6 +419,38 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
     if (n === null || !bounded) fail("error.invalidNumber", key);
     return n;
   }
+  function install(req, signature, data) {
+    experiment = signature;
+    completedKind = req.kind;
+    completedSides = req.sides;
+    support = trialSupport(req);
+    result = data;
+    savedRun = null;
+    message = issue = invalid = "";
+  }
+  async function recoverRun(token) {
+    const restored = await reopenTrials(savedRun, engineCall);
+    if (token !== generation) return false;
+    if (!restored) fail("bundle.restartSeed", "seed");
+    install(restored.req, restored.signature, restored.data);
+    visibleTrials = result.count;
+    return true;
+  }
+  async function showSavedRun() {
+    if (restoring || !savedRun) return;
+    const ticket = ++generation;
+    restoring = true;
+    try {
+      if (!await recoverRun(ticket)) return;
+    } catch {
+      if (ticket !== generation) return;
+      issue = "bundle.restartSeed";
+    } finally {
+      restoring = false;
+    }
+    if (onInstrument() && tab === "result") draw();
+    else if (onCompanion()) companionView();
+  }
   async function calculate(save = true, show = save, continuation = false) {
     const token = ++generation;
     try {
@@ -416,6 +479,7 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
       }
       const signature = JSON.stringify({ ...req, trials: undefined });
       if (continuation) {
+        if (savedRun && !await recoverRun(token)) return;
         if (!result || signature !== experiment || !Number.isInteger(result.nextSeed))
           fail("bundle.restartSeed", "seed");
         req.seed = result.nextSeed;
@@ -434,45 +498,25 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
         fail("prob." + reason, field);
       }
       const batch = r.result;
-      if (continuation) {
-        const totals = { ...result.frequencies };
-        for (const [k, n] of Object.entries(batch.frequencies)) totals[k] = (totals[k] || 0) + n;
-        const columns = {};
-        for (const [key, values] of Object.entries(batch.columns || {})) {
-          const earlier = result.columns?.[key];
-          // A sum column exists only if every trial's integer sum fits the engine's range.
-          if (!Array.isArray(earlier) && key === "sum") continue;
-          if (!Array.isArray(earlier)) throw Error(t("sci.invalid"));
-          const offset = key === "cumulativeHeads" ? earlier.at(-1) || 0 : 0;
-          columns[key] = earlier.concat(values.map(n => n + offset));
-        }
-        result = { ...batch, trials: result.trials.concat(batch.trials),
-          outcomes: result.outcomes.concat(batch.outcomes), frequencies: totals, columns };
-      } else result = batch;
-      experiment = signature;
-      completedKind = kind;
-      completedSides = req.sides;
-      support =
-        kind === "integer"
-          ? [req.min, req.max]
-          : kind === "coin"
-            ? [0, req.draws]
-            : kind === "dice"
-              ? [req.draws, req.draws * req.sides]
-              : [1, req.sides];
-      message = issue = invalid = "";
+      const previous = continuation ? result : null;
+      const next = appendTrials(previous, batch);
+      if (!next) fail("sci.invalid", "trials");
+      install(req, signature, next);
       const stride = Math.max(1, Math.min(999, Number(state.interval) || 20));
-      const total = result.trials.length;
+      const total = result.count;
       const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
       visibleTrials = show && !motion.matches ? Math.min(total - batch.trials.length + stride, total) : total;
+      animating = visibleTrials === total ? null : { prior: previous?.frequencies, rows: batch.trials };
       function advance() {
         if (token !== generation || visibleTrials === total) return;
         if (!onInstrument() || tab !== "result") {
           visibleTrials = total;
+          animating = null;
           return;
         }
         visibleTrials = motion.matches ? total : Math.min(total, visibleTrials + stride);
         if (visibleTrials === total) {
+          animating = null;
           draw();
           return;
         }
@@ -505,7 +549,11 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
     render(node, next, languageChange) {
       host = node;
       tab = next;
-      if (tab === "parameters" && result) visibleTrials = result.trials.length;
+      if (tab === "parameters" && result) {
+        visibleTrials = result.count;
+        animating = null;
+      }
+      if (tab === "result" && savedRun) showSavedRun();
       if (languageChange) refreshDraft();
       draw(languageChange);
     },
@@ -515,16 +563,27 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
     },
     calculate,
     capture: () => ({
-      fields: { ...state },
+      fields: { ...state, ...(result ? trialRecord(experiment, result, support) : savedRun) },
       ...(state.bias === "probabilities" ? { numberLocales: { weights: weightLocale } } : {}),
     }),
     restore(data, resultView = true) {
+      ++generation;
+      animating = null;
+      savedRun = null;
+      result = null;
+      message = issue = invalid = "";
       for (const k of Object.keys(state))
         if (typeof data?.fields?.[k] === "string") state[k] = data.fields[k];
       if (!probabilityModes.includes(state.kind)) state.kind = "coin";
       weightLocale = data?.numberLocales?.weights || getCurrentLocale();
       refreshDraft();
-      if (resultView) return calculate(false);
+      if (typeof data?.fields?.run === "string") {
+        // Keep an unfinished form independent of its last completed sample.
+        // Visiting parameters alone never submits a hidden experiment.
+        savedRun = Object.fromEntries(Object.entries(data.fields)
+          .filter(([key]) => /^run(?:s[0-7])?$/.test(key)));
+        if (resultView) return showSavedRun();
+      } else if (resultView) return calculate(false);
     },
   };
 }

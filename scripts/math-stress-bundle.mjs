@@ -49,7 +49,7 @@ export async function bundleUiCases({ page, loc, key, menu, field, open, tab, ob
       }
       await loc(".lcd-content button[type=submit]").click();
       await loc(".lcd-content canvas").waitFor();
-      return loc(".lcd-content table tr").evaluateAll(
+      return loc(".lcd-content .prob-frequencies tbody tr").evaluateAll(
         (trs, { kind, sides }) =>
           Object.fromEntries(
             trs.map((tr) => {

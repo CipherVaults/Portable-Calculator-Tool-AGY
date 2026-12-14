@@ -1215,6 +1215,7 @@
   "db.conversion": "Conversions",
   "finance.app": "Financial",
   "prob.app": "Probability Sim",
+  "prob.listLimit": "This run has {{count}} trials. A calculator list holds up to 999.",
   "prob.invalidWeights": "Give each outcome a whole weight from 0 to 999. At least one must be positive.",
   "prob.invalidSeries": "Enter one probability per outcome, with up to four decimal places. Separate them with a semicolon.",
   "prob.sum": "The probabilities must add up to 1.",

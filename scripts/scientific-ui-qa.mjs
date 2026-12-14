@@ -230,7 +230,7 @@ export async function verifyScientificUi(page) {
     assert.deepEqual(await page.evaluate('[' +
       'sciLcdViewport.querySelector(".prob-heading strong").textContent,' +
       'sciLcdViewport.querySelector(".prob-chart").getAttribute("aria-label"),' +
-      '[...sciLcdViewport.querySelectorAll(".prob-frequencies tr > *")].map(c=>c.textContent),' +
+      '[...sciLcdViewport.querySelectorAll(".prob-frequencies tbody tr > *")].map(c=>c.textContent),' +
       'sciLcdViewport.querySelector(".prob-export output").textContent.includes("Σ x")]'),
       [title, title, [draws, "8"], draws === "1"]);
     await key("prev");

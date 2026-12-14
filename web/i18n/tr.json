@@ -1215,6 +1215,7 @@
   "db.conversion": "Dönüşümler",
   "finance.app": "Finans",
   "prob.app": "Olasılık benzetimi",
+  "prob.listLimit": "Bu simülasyonda {{count}} deneme var. Bir listeye en fazla 999 deneme sığar.",
   "prob.invalidWeights": "Her sonuç için 0 ile 999 arasında bir tam sayı ağırlığı girin. En az biri pozitif olmalıdır.",
   "prob.invalidSeries": "Her sonuç için en fazla dört ondalık basamaklı bir olasılık girin. Değerleri noktalı virgülle ayırın.",
   "prob.sum": "Olasılıkların toplamı 1 olmalıdır.",

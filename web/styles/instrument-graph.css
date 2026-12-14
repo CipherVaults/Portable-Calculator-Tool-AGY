@@ -26,6 +26,10 @@
 .prob-frequencies table { inline-size: 100%; }
 #sciWbSolverPane .prob-results { max-inline-size: 58rem; gap: 1rem; padding: 1rem; border: 1px solid var(--border-default); border-radius: 0.5rem; background: var(--bg-surface); }
 #sciWbSolverPane .prob-export :is(select,button) { padding-block: 0.4rem; padding-inline: 0.65rem; }
+.prob-limit { line-height: 1.4; overflow-wrap: anywhere; }
+.prob-frequencies thead th { overflow-wrap: anywhere; }
+.prob-frequencies :is(td,th) { font-variant-numeric: tabular-nums; }
+#sciWbSolverPane .prob-frequencies :is(td,th):last-child { text-align: end; }
 #sciWbSolverPane .prob-frequencies :is(td,th) { text-align: start; border-block-end: 1px solid var(--border-subtle); }
 .ig-canvas {
   display: block;
