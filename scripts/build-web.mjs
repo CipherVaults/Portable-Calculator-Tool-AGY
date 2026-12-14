@@ -204,18 +204,19 @@ function buildServedPwa() {
 
   const manifestEntries = {};
   const combined = createHash("sha256");
-  const swAssets = ["./"];
+  const swTemplate = readFileSync(join(WEB_SRC, "sw.template.js"), "utf8");
+  combined.update("sw.template.js:" + sha256Hex(Buffer.from(swTemplate, "utf8")) + "\n");
+  const swAssets = [];
   for (const rel of files) {
     const buf = readFileSync(join(OUT_WEB, rel));
     const digest = sha256Hex(buf);
     manifestEntries[rel] = { sha256: digest, bytes: buf.length };
     combined.update(rel + ":" + digest + "\n");
-    swAssets.push("./" + rel);
+    swAssets.push(["./" + rel, Buffer.from(digest, "hex").toString("base64")]);
   }
   const cacheVersion = combined.digest("hex").slice(0, 12);
   const cacheName = `pcalc-${cacheVersion}`;
 
-  const swTemplate = readFileSync(join(WEB_SRC, "sw.template.js"), "utf8");
   const swOut = swTemplate
     .replace('"__PCALC_CACHE_NAME__"', JSON.stringify(cacheName))
     .replace("__PCALC_ASSETS__", JSON.stringify(swAssets, null, 2));
@@ -235,7 +236,7 @@ function buildServedPwa() {
     "utf8"
   );
 
-  return { cacheName, assetCount: swAssets.length };
+  return { cacheName, assetCount: buildManifest.assetCount };
 }
 
 function buildSingleFileHtml(manualBody) {

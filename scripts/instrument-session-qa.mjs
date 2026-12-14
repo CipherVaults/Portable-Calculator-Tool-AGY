@@ -45,8 +45,9 @@ export async function verifyInstrumentSession(browser) {
     await input(main, '[data-field="source"]', "99+");
     await click(main, '[data-key-id="catalog"]');
     const saved = 'JSON.parse(localStorage.getItem("pcalc:instrument:main"))?.document';
+    // A prior Calculate autosave can still be current until the first sheet save settles.
     await main.waitFor(
-      "(" + saved + ')?.forms.sheet.fields.source==="99+" && (' + saved + ').calculator.expression==="47+"',
+      "(" + saved + ')?.forms.sheet?.fields.source==="99+" && (' + saved + ').calculator.expression==="47+"',
     );
     const reloadUrl = await main.evaluate("location.href");
     await main.goto(reloadUrl);

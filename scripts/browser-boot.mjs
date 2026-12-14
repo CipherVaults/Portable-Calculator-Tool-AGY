@@ -22,6 +22,7 @@ import { verifyGraphTrace } from "./graph-trace-qa.mjs";
 import { verifyScientificAssignment } from "./scientific-assignment-qa.mjs";
 import { verifyScientificContinuation } from "./scientific-continuation-qa.mjs";
 import { verifyPhoneWorkspaces } from "./phone-workspaces-qa.mjs";
+import { verifyOfflineUpdate } from "./offline-update-qa.mjs";
 import { verifyInstrumentSession } from "./instrument-session-qa.mjs";
 import { startStaticServer } from "./serve-web.mjs";
 
@@ -563,6 +564,7 @@ async function runBootTests() {
     await verifyScientificStartup(browser);
     await verifyArabicExpressions(browser);
     await verifyInstrumentSession(browser);
+    await verifyOfflineUpdate(browser);
     await verifyPhoneWorkspaces(browser);
 
     // Test Countdown + 42-cell mini calendar

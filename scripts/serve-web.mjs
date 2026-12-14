@@ -21,7 +21,7 @@ const MIME = {
   ".ico": "image/x-icon",
 };
 
-export function startStaticServer({ dir = DEFAULT_DIR, port = 0, extraHeaders = {} } = {}) {
+export function startStaticServer({ dir = DEFAULT_DIR, port = 0, extraHeaders = {}, fixture } = {}) {
   const baseDir = resolve(dir);
   const server = createServer((req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") {
@@ -39,8 +39,10 @@ export function startStaticServer({ dir = DEFAULT_DIR, port = 0, extraHeaders = 
     }
     const ext = extname(safePath).toLowerCase();
     const contentType = MIME[ext] || "application/octet-stream";
-    const body = readFileSync(safePath);
-    res.writeHead(200, {
+    // Only an in-process QA caller can substitute a deployment response.
+    const override = fixture?.(rel);
+    const body = override?.body ?? readFileSync(safePath);
+    res.writeHead(override?.status ?? 200, {
       "Content-Type": contentType,
       "Content-Length": body.length,
       "X-Content-Type-Options": "nosniff",
