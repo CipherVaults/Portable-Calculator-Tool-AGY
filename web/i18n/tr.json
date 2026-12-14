@@ -676,6 +676,8 @@
   "sci.wholeArgs": "{{fn}} için n ve r sıfır veya pozitif tam sayı olmalıdır.",
   "sci.rLimit": "{{fn}} için r, n değerinden büyük olamaz.",
   "sci.checkExpression": "İfadede eksik bir değer veya desteklenmeyen bir ad olup olmadığını kontrol edin.",
+  "sci.extraPoint": "Fazladan yazılan ondalık noktayı silin veya bir işlem işareti ekleyin.",
+  "sci.numberGap": "Boşluğu silin veya bir işlem işareti ekleyin. İki tam üçte bir için {{example}} yazın.",
   "sci.invalid": "Bu işlemin değerlerini kontrol edin.",
   "sci.previousRows": "Önceki hesaplamalar",
   "sci.recallRow": "{{row}}. satırı düzenle",

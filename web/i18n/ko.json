@@ -672,6 +672,8 @@
   "sci.wholeArgs": "{{fn}}의 n과 r에는 0 이상의 정수를 입력하세요.",
   "sci.rLimit": "{{fn}}에서 r은 n보다 클 수 없습니다.",
   "sci.checkExpression": "식에 빠진 값이나 지원하지 않는 이름이 있는지 확인하세요.",
+  "sci.extraPoint": "소수점을 하나 지우거나 연산 기호를 넣으세요.",
+  "sci.numberGap": "공백을 지우거나 연산 기호를 넣으세요. 2와 3분의 1은 {{example}}로 입력하세요.",
   "sci.invalid": "이 연산에 입력한 값을 확인하세요.",
   "sci.previousRows": "이전 계산",
   "sci.recallRow": "{{row}}행 편집",

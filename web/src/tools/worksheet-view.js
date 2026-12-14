@@ -1,6 +1,7 @@
 /* The companion reads the same confirmed worksheet as the LCD. It never
  * evaluates a preview, looks up history by text or changes the active Ans. */
 import { copyToClipboard, el } from "../dom.js";
+import { calculationNotice } from "./scientific-errors.js";
 import { SVG_NS } from "../icons.js";
 import { localizeDigits, t } from "../i18n.js";
 import { normalizeExpressionNumbers } from "../locale-number.js";
@@ -185,7 +186,7 @@ export function renderWorksheet(host, state) {
         el("h2", { className: "sheet-caption", text: caption }),
         state.example && el("p", { className: "example-context", text: localizeDigits(t(state.example.question)) }),
         source && worksheetMath(source, "sheet-source"),
-        notice && el("p", { className: "sheet-note", text: notice }),
+        notice && calculationNotice(el("p", { className: "sheet-note" }), notice),
         controls,
       ]),
       primary && worksheetAnswer(state),

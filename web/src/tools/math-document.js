@@ -1,4 +1,4 @@
-import { textbookExpression } from "./textbook.js";
+import { adjacentNumbers, textbookExpression } from "./textbook.js";
 import { el } from "../dom.js";
 import { t } from "../i18n.js";
 import { normalizeExpressionNumbers } from "../locale-number.js";
@@ -63,7 +63,7 @@ export function mathDocument(source) {
     return node;
   }
   try {
-    if (parts.length <= 256) {
+    if (parts.length <= 256 && !adjacentNumbers(parts)) {
       const node = read(0, 0);
       if (index === parts.length) return node;
     }

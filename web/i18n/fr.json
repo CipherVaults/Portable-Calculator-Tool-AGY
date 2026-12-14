@@ -676,6 +676,8 @@
   "sci.wholeArgs": "Pour {{fn}}, n et r doivent être des entiers positifs ou nuls.",
   "sci.rLimit": "Pour {{fn}}, r ne peut pas dépasser n.",
   "sci.checkExpression": "Vérifiez s’il manque une valeur ou si un nom de l’expression n’est pas reconnu.",
+  "sci.extraPoint": "Supprimez le point décimal en trop ou ajoutez un signe d’opération.",
+  "sci.numberGap": "Supprimez l’espace ou ajoutez un signe d’opération. Pour deux et un tiers, saisissez {{example}}.",
   "sci.invalid": "Vérifiez les valeurs de cette opération.",
   "sci.previousRows": "Calculs précédents",
   "sci.recallRow": "Modifier la ligne {{row}}",

@@ -672,6 +672,8 @@
   "sci.wholeArgs": "{{fn}} 的 n 和 r 必须是非负整数。",
   "sci.rLimit": "{{fn}} 的 r 不能大于 n。",
   "sci.checkExpression": "请检查表达式中是否缺少数值，或使用了不支持的名称。",
+  "sci.extraPoint": "请删除多余的小数点，或插入运算符。",
+  "sci.numberGap": "请删除空格或插入运算符。带分数“二又三分之一”请输入 {{example}}。",
   "sci.invalid": "请检查此运算的输入值。",
   "sci.previousRows": "之前的计算",
   "sci.recallRow": "编辑第 {{row}} 行",

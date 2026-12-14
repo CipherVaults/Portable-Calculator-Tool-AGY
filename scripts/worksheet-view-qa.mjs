@@ -187,7 +187,7 @@ async function exercise(page, lang, base, theme, scale, phone, digits) {
   }
   await device();
   const checks = await verifyScientificErrors(page, lang, digits);
-  assert.equal(checks, 24);
+  assert.equal(checks, 29);
   assert.deepEqual(issues, []);
 }
 
@@ -203,5 +203,5 @@ export async function verifyWorksheetView(browser, server) {
   try {
     await exercise(desktop, "en", server.url + "/", "terminal", 100, false, "latin");
   } finally { await desktop.close(); }
-  console.log("Worksheet OK. Twelve phone locales at 150%, desktop, 39 examples, 312 invalid expressions, format changes, errors, copying and row corrections.");
+  console.log("Worksheet OK. Twelve phone locales at 150%, desktop, 39 examples, 377 invalid expressions, format changes, errors, copying and row corrections.");
 }

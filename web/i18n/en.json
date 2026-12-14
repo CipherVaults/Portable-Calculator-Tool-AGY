@@ -676,6 +676,8 @@
   "sci.wholeArgs": "Use whole numbers of zero or more for n and r in {{fn}}.",
   "sci.rLimit": "For {{fn}}, r cannot be greater than n.",
   "sci.checkExpression": "Check for a missing value or an unsupported name in the expression.",
+  "sci.extraPoint": "Remove the extra decimal point or insert an operator.",
+  "sci.numberGap": "Remove the space or add an operator. For two and a third, enter {{example}}.",
   "sci.invalid": "Check the values for this operation.",
   "sci.previousRows": "Earlier calculations",
   "sci.recallRow": "Edit row {{row}}",

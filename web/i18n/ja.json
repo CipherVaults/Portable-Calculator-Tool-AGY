@@ -672,6 +672,8 @@
   "sci.wholeArgs": "{{fn}} の n と r には 0 以上の整数を入力してください。",
   "sci.rLimit": "{{fn}} の r は n 以下にしてください。",
   "sci.checkExpression": "値が抜けていないか、式に使えない名前がないか確認してください。",
+  "sci.extraPoint": "余分な小数点を削除するか、演算記号を入れてください。",
+  "sci.numberGap": "空白を削除するか、演算記号を入れてください。帯分数の「2 と 3 分の 1」は {{example}} と入力します。",
   "sci.invalid": "演算に使用する値を確認してください。",
   "sci.previousRows": "これまでの計算",
   "sci.recallRow": "{{row}} 行目を編集",

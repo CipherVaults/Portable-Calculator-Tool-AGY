@@ -676,6 +676,8 @@
   "sci.wholeArgs": "Verwende für n und r in {{fn}} ganze Zahlen ab 0.",
   "sci.rLimit": "Bei {{fn}} darf r nicht größer als n sein.",
   "sci.checkExpression": "Prüfe, ob ein Wert fehlt oder ein Name im Ausdruck nicht unterstützt wird.",
+  "sci.extraPoint": "Entferne den zusätzlichen Dezimalpunkt oder füge ein Rechenzeichen ein.",
+  "sci.numberGap": "Entferne das Leerzeichen oder setze ein Rechenzeichen. Für zwei und ein Drittel gib {{example}} ein.",
   "sci.invalid": "Prüfe die Werte für diese Rechnung.",
   "sci.previousRows": "Bisherige Rechnungen",
   "sci.recallRow": "Zeile {{row}} bearbeiten",

@@ -1,5 +1,5 @@
 import { engineCall, historySnapshot } from "../engine.js";
-import { scientificErrorMessage } from "./scientific-errors.js";
+import { calculationNotice, scientificErrorMessage } from "./scientific-errors.js";
 import { el, byId, focusableWithin } from "../dom.js";
 import { t, localizeDigits } from "../i18n.js";
 import { normalizeExpressionNumbers } from "../locale-number.js";
@@ -1012,7 +1012,7 @@ export function initScientificTool({
     } catch (e) {
       if (awaitingResult === request) awaitingResult = null;
       if (ticket === exprRevision) {
-        error.textContent = e.message;
+        calculationNotice(error, e.message);
         error.classList.remove("hidden");
         expression.setAttribute("aria-invalid", "true");
         revealWorksheetLine(error);
@@ -1587,7 +1587,7 @@ export function initScientificTool({
             dmsText = r.result.linearText;
             display.textContent = localizeDigits(dmsText);
           } else {
-            error.textContent = scientificErrorMessage(r.error);
+            calculationNotice(error, scientificErrorMessage(r.error));
             error.classList.remove("hidden");
           }
           revealWorksheetLine(r.ok === "true" ? display : error);

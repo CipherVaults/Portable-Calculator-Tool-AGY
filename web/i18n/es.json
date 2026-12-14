@@ -676,6 +676,8 @@
   "sci.wholeArgs": "En {{fn}}, n y r deben ser enteros no negativos.",
   "sci.rLimit": "En {{fn}}, r no puede ser mayor que n.",
   "sci.checkExpression": "Comprueba si falta un valor o si hay un nombre no admitido en la expresión.",
+  "sci.extraPoint": "Quita el punto decimal sobrante o añade un signo de operación.",
+  "sci.numberGap": "Quita el espacio o añade un signo de operación. Para dos y un tercio, escribe {{example}}.",
   "sci.invalid": "Revisa los valores de esta operación.",
   "sci.previousRows": "Cálculos anteriores",
   "sci.recallRow": "Editar la fila {{row}}",

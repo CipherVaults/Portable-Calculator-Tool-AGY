@@ -41,6 +41,13 @@ export function textbookResult(source) {
   return bookRow(bookText(mixed[1].replace("-", "−")), " ", bookFraction(bookText(mixed[2]), bookText(mixed[3])));
 }
 
+// Let the engine diagnose adjacent literals in the original source. A
+// structured product would change the calculation and hide the separator.
+export function adjacentNumbers(tokens) {
+  const number = /^(?:\d|\.\d)/;
+  return tokens.some((s, i) => i > 0 && number.test(s) && number.test(tokens[i - 1]));
+}
+
 export function textbookExpression(source, editable = false) {
   const raw = String(source || "0");
   if (raw.length > 2048) return bookText(raw);
@@ -50,7 +57,7 @@ export function textbookExpression(source, editable = false) {
   );
   const tokens = matches.map((match) => match[0]);
   // Bound parser recursion and DOM growth even on pasted, unvalidated input.
-  if (tokens.length > 256) return bookText(raw);
+  if (tokens.length > 256 || adjacentNumbers(tokens)) return bookText(raw);
   let pos = 0;
   function ranged(node, begin, end, rank) {
     if (!editable) return node;

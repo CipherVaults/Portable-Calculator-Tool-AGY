@@ -2,6 +2,7 @@
 import { engineCall, historySnapshot } from "../engine.js";
 import { SVG_NS } from "../icons.js";
 import { copyToClipboard, downloadTextFile } from "../dom.js";
+import { calculationNotice, scientificErrorMessage } from "./scientific-errors.js";
 import { escapeCsvRow } from "../storage-core.js";
 import { normalizeAsciiDigits, localizeDigits, getCurrentLocale, getLocaleMeta } from "../i18n.js";
 import { normalizeExpressionNumbers, parseLocalizedFiniteNumber } from "../locale-number.js";
@@ -501,7 +502,7 @@ export function createInstrumentGraph({
         : "Y-Cal";
   async function call(op, data) {
     const reply = await engineCall(op, data);
-    if (reply.ok !== "true") throw new Error(reply.error?.message || t("graph.noSolution"));
+    if (reply.ok !== "true") throw new Error(reply.error?.message ? scientificErrorMessage(reply.error) : t("graph.noSolution"));
     return reply.result;
   }
   function rootChoices(d) {
@@ -657,7 +658,7 @@ export function createInstrumentGraph({
         }
       }
       const error = sample?.curves.find((c) => c.error)?.error;
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(scientificErrorMessage(error));
       // A later arrow can supersede this cursor, but its predecessor may
       // still owe the user a mark. A fresh pins array closes that session.
       if (active !== app || docs.get(active) !== d) return;
@@ -1098,7 +1099,10 @@ export function createInstrumentGraph({
       l.append(input);
       form.append(l);
     };
-    const val = (k) => normalizeAsciiDigits(inputs.get(k)?.value.trim() || "");
+    const val = (k) => {
+      const source = inputs.get(k)?.value.trim() || "";
+      return /^[xy]\d+$/.test(k) ? normalizeExpressionNumbers(source) : normalizeAsciiDigits(source);
+    };
     const scalar = value => {
       const parsed = parseLocalizedFiniteNumber(value,getCurrentLocale());
       return parsed.ok && !parsed.empty ? parsed.number : NaN;
@@ -1514,7 +1518,7 @@ export function createInstrumentGraph({
         lcd.replaceChildren();
         lcd.dataset.graphForm = formTab ? marker : "";
         if (formTab) formView(lcd);
-        else if (d.error) lcd.append(igElement("output", "ig-error", d.error));
+        else if (d.error) lcd.append(calculationNotice(igElement("output", "ig-error"), d.error));
         else if (tab === "link") {
           const split=igElement("div","ig-link"),plot=igElement("div","ig-link-plot"),table=igElement("div","ig-link-table");
           lcd.append(split);split.append(plot,table);canvasView(plot,true);displayTable(table,true);
@@ -1549,7 +1553,7 @@ export function createInstrumentGraph({
         });
       }
       companion.append(legend);
-      if (d.error) companion.append(igElement("output", "ig-error", d.error));
+      if (d.error) companion.append(calculationNotice(igElement("output", "ig-error"), d.error));
       else if (companionTab === "table") displayTable(companion, false);
       else {
         if (preview) companion.append(curvePreview());

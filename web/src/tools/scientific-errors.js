@@ -7,6 +7,7 @@ const scientificMessages = new Map([
   ["Incomplete or unsupported expression node.", "sci.checkExpression"],
   ["Cannot divide by zero.", "calc.divide"],
   ["Expected an operand.", "sci.needNumber"],
+  ["Remove the extra decimal point or insert an operator.", "sci.extraPoint"],
   ["Expected a number, constant, function, or '('.", "sci.needNumber"],
   ["Unexpected trailing token in expression.", "sci.checkEnd"],
   ["Expected closing parenthesis ')'.", "sci.closeGroup"],
@@ -21,9 +22,27 @@ const scientificMessages = new Map([
 const tangentAngles = new Map([["90 degrees", "90°"], ["100 gradians", "100 gon"], ["pi/2", "π/2"]]);
 const logarithms = new Map([["Natural", "ln"], ["Base-10", "log"], ["Base-2", "log2"]]);
 
+const mixedExample = () => localizeDigits("2+1/3");
+
+// An example inside Arabic prose must retain the calculation's reading order.
+// Keep textContent, copying and accessible names free of directional controls.
+export function calculationNotice(node, text) {
+  const example = mixedExample();
+  const index = text.indexOf(example);
+  if (index < 0) node.textContent = text;
+  else {
+    const math = document.createElement("bdi");
+    math.dir = "ltr";
+    math.textContent = example;
+    node.replaceChildren(text.slice(0, index), math, text.slice(index + example.length));
+  }
+  return node;
+}
+
 export function scientificErrorMessage(error) {
   const message = error?.message;
   if (!message || typeof message !== "string") return error?.code === "divide_by_zero" ? t("calc.divide") : t("sci.invalid");
+  if (message === "Use an operator between numbers.") return t("sci.numberGap", { example: mixedExample() });
   const key = scientificMessages.get(message);
   if (key) return t(key);
   let hit = /^Unexpected character '([\p{L}\p{N}\p{P}\p{S}])'\.$/u.exec(message);

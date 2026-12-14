@@ -6,6 +6,11 @@ import { readFileSync } from "node:fs";
 const tall = value => "1/(".repeat(9) + value + ")".repeat(9);
 const errors = [
   ["1/0", "calc.divide"],
+  ["１．２．３", "sci.extraPoint"],
+  ["٠٫٣٫٤", "sci.extraPoint"],
+  ["1e2.5", "sci.extraPoint"],
+  ["2 1/3", "sci.numberGap", { example: "2+1/3" }],
+  ["1\u202f000", "sci.numberGap", { example: "2+1/3" }],
   ["sqrt(-9)", "calc.sqrt"],
   ["1+", "sci.needNumber"],
   ["2+3)", "sci.checkEnd"],
@@ -67,6 +72,11 @@ export async function verifyScientificErrors(page, lang, digits) {
       };
     });
     assert.equal(result.message, expected, note);
+    if (key === "sci.numberGap") {
+      for (const output of ["#sciError", ".sheet-formula .sheet-note"]) {
+        assert.equal(await page.locator(output + " bdi[dir=ltr]").textContent(), number("2+1/3"), note);
+      }
+    }
     assert.equal(result.companion, expected, note);
     assert.equal(result.result || result.old, false, note + " displayed a stale result");
     assert.ok(result.full, note + " lost part of the correction");

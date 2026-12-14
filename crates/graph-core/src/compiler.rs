@@ -172,6 +172,25 @@ fn tokenize(input: &str) -> Result<Vec<Token>, GraphError> {
                     }
                 }
             }
+            // Implicit multiplication accepts 2π and (2)3. Two bare literals
+            // are ambiguous, especially repeated decimals and pasted digit groups.
+            if let Some(Token {
+                kind: TokenKind::Number(_),
+                span,
+            }) = tokens.last()
+            {
+                let message = if start == span.end {
+                    "Remove the extra decimal point or insert an operator."
+                } else {
+                    "Use an operator between numbers."
+                };
+                return Err(GraphError::new(
+                    "syntax_error",
+                    Some("expression".to_string()),
+                    message.to_string(),
+                    Some(GraphSpan { start, end: i }),
+                ));
+            }
             let slice = input.get(start..i).unwrap_or("");
             let span = GraphSpan { start, end: i };
             let val: f64 = slice.parse().map_err(|_| {

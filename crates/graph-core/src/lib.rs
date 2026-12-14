@@ -55,6 +55,31 @@ mod tests {
     }
 
     #[test]
+    fn adjacent_number_literals_require_an_operator() {
+        for (expr, start, end) in [
+            ("1.2.3", 3, 5),
+            ("1..3", 2, 4),
+            (".2.8", 2, 4),
+            ("1.0e-3.5", 6, 8),
+            ("1e2.5", 3, 5),
+            ("12 345", 3, 6),
+            ("2 1/3", 2, 3),
+            ("1\t2", 2, 3),
+            ("1\u{202f}000", 4, 7),
+            ("π+sin(3.4.5)", 10, 12),
+        ] {
+            let err = compile(expr, AngleUnit::Deg).unwrap_err();
+            assert_eq!(err.code, "syntax_error", "{expr}");
+            assert_eq!(err.span, Some(GraphSpan { start, end }), "{expr}");
+        }
+        for expr in [
+            "(2)3", "2π", "2e", "2e3", "1.2e-3", "2sin(30)", "2. * .5", "2+1/3",
+        ] {
+            assert!(compile(expr, AngleUnit::Deg).is_ok(), "{expr}");
+        }
+    }
+
+    #[test]
     fn bytecode_compiler_handles_precedence_implicit_mul_and_angle_units() {
         let p = compile("2x^2 - 3x + 1", AngleUnit::Rad).unwrap();
         assert!((p.eval(3.0) - 10.0).abs() < 1e-12);

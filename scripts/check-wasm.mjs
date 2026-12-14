@@ -417,6 +417,12 @@ function getCalcGoldenCases() {
     { op: "calc.scientific.eval", req: '{"expression":"2^3^2","angleUnit":"deg"}', expectOk: true, expectValue: "512" },
     { op: "calc.scientific.eval", req: '{"expression":"-2^2","angleUnit":"deg"}', expectOk: true, expectValue: "-4" },
     { op: "calc.scientific.eval", req: '{"expression":"3(4+5)","angleUnit":"deg"}', expectOk: true, expectValue: "27" },
+    // Reject ambiguous literals before implicit multiplication, including raw document fallback.
+    ...["1.2.3", ".2.8", "1..3", "1e2.5", "12 345", "2 1/3", "1\u202f000"].flatMap(expression => [
+      { op: "calc.scientific.eval", req: JSON.stringify({ expression, angleUnit: "deg" }), expectOk: false, expectCode: "syntax_error" },
+      { op: "calc.scientific.document", req: JSON.stringify({ version: 1, root: { kind: "expression", source: expression } }), expectOk: false, expectCode: "domain_error" },
+    ]),
+    { op: "calc.scientific.eval", req: '{"expression":"1.2 * .3","angleUnit":"deg"}', expectOk: true, expectValue: "0.36" },
     { op: "calc.scientific.eval", req: '{"expression":"2sin(30)","angleUnit":"deg"}', expectOk: true, expectValue: "1" },
     // Exact trig reduction (Deg & Grad) + poles
     { op: "calc.scientific.eval", req: '{"expression":"sin(30)","angleUnit":"deg"}', expectOk: true, expectValue: "0.5" },
@@ -480,6 +486,14 @@ function getCalcGoldenCases() {
     { op: "graph.sample", req: '{"functions":[{"id":"f1","expression":"floor(x)","enabled":true}],"xMin":-3,"xMax":3,"yMin":-5,"yMax":5,"pixelWidth":300,"angleUnit":"rad"}', expectOk: true },
     { op: "graph.trace", req: '{"functions":[{"id":"f1","expression":"x^2 - 4","enabled":true},{"id":"f2","expression":"sin(x)","enabled":true}],"x":2,"angleUnit":"rad","snapXRange":[-10,10]}', expectOk: true },
     { op: "graph.table", req: '{"functions":[{"id":"f1","expression":"2x + 1","enabled":true},{"id":"f2","expression":"1/x","enabled":true}],"xStart":-2,"xStep":1,"count":5,"angleUnit":"rad"}', expectOk: true },
+    {
+      op: "graph.table",
+      req: JSON.stringify({
+        functions: ["1.2.3x", "2 1/3", "1\u202f000", "2x"].map((expression, i) => ({ id: "f" + i, expression, enabled: true })),
+        xStart: 3, xStep: 1, count: 1, angleUnit: "rad",
+      }),
+      expectOk: true, expectValues: [null, null, null, 6], expectErrors: ["syntax_error", "syntax_error", "syntax_error", null],
+    },
     { op: "graph.sample", req: '{"functions":[],"xMin":5,"xMax":5,"yMin":-1,"yMax":1}', expectOk: false, expectCode: "invalid_bounds" },
   ];
 }
@@ -1009,6 +1023,13 @@ async function main() {
       if (item.expectOk) {
         if (parsed.ok !== "true") {
           throw new Error(`calc golden #${j} expected ok:true, got ${wasmOut}`);
+        }
+        if (item.expectValues) {
+          const codes = parsed.result.columns.map(c => c.error?.code ?? null);
+          if (JSON.stringify(codes) !== JSON.stringify(item.expectErrors) ||
+              JSON.stringify(parsed.result.rows[0]?.values) !== JSON.stringify(item.expectValues)) {
+            throw new Error("Graph table column results or syntax diagnostics changed: " + wasmOut);
+          }
         }
         const expectedFields = { value: item.expectValue, display: item.expectDisplay, ...item.expectFields };
         for (const [field, expected] of Object.entries(expectedFields)) {

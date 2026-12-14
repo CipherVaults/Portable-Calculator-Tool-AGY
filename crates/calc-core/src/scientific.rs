@@ -134,6 +134,25 @@ fn tokenize(input: &str, bindings: &BTreeMap<String, Dec>) -> Result<Vec<Token>,
                     }
                 }
             }
+            // Implicit multiplication accepts 2π and (2)3. Two bare literals
+            // are ambiguous, especially repeated decimals and pasted digit groups.
+            if let Some(Token {
+                kind: TokenKind::Number(_),
+                span,
+            }) = tokens.last()
+            {
+                let message = if start == span.end {
+                    "Remove the extra decimal point or insert an operator."
+                } else {
+                    "Use an operator between numbers."
+                };
+                return Err(CalcError::new(
+                    "syntax_error",
+                    Some("expression".to_string()),
+                    message.to_string(),
+                    Some(CalcSpan { start, end: i }),
+                ));
+            }
             let slice = input.get(start..i).unwrap_or("");
             tokens.push(Token {
                 kind: TokenKind::Number(slice.to_string()),
@@ -1911,6 +1930,34 @@ pub fn scientific_press(mut state: SciState, key: &SciKey) -> Result<SciState, C
 #[cfg(test)]
 mod catalog_tests {
     use super::*;
+    #[test]
+    fn adjacent_number_literals_require_an_operator() {
+        for (expr, start, end) in [
+            ("1.2.3", 3, 5),
+            ("1..3", 2, 4),
+            (".2.8", 2, 4),
+            ("1.0e-3.5", 6, 8),
+            ("1e2.5", 3, 5),
+            ("12 345", 3, 6),
+            ("2 1/3", 2, 3),
+            ("1\t2", 2, 3),
+            ("1\u{202f}000", 4, 7),
+            ("π+sin(3.4.5)", 10, 12),
+        ] {
+            let err = scientific_eval(expr, AngleUnit::Deg, None).unwrap_err();
+            assert_eq!(err.code, "syntax_error", "{expr}");
+            assert_eq!(err.span, Some(CalcSpan { start, end }), "{expr}");
+        }
+        for expr in [
+            "(2)3", "2π", "2e", "2e3", "1.2e-3", "2sin(30)", "2. * .5", "2+1/3",
+        ] {
+            assert!(
+                scientific_eval(expr, AngleUnit::Deg, None).is_ok(),
+                "{expr}"
+            );
+        }
+    }
+
     #[test]
     fn scalar_catalog_examples_and_rounding_ties() {
         for (expression, value) in [
