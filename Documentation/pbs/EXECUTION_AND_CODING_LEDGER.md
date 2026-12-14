@@ -624,3 +624,301 @@ A browser study covered 540 combinations of twelve languages, three themes, thre
 14 December 2026 · 2c31d98 (tree `f1c548175abf43d6636ad93dc89d00f8b7095a29`). Phone layouts show the inputs before the result and put shortcuts after the main actions. Amounts have their own line when a label is needed. Arabic signs and figures stay together. Japanese, Simplified Chinese and Korean result text uses the control font stack.
 
 `node scripts/settings-qa.mjs` measures the gap between the last Arabic digit and its percent sign, checks all eight phone forms at 150% text in twelve languages and preserves a selection when widening the window. A separate sweep completed 576 cases at six viewport and scale combinations. Windows checked 104 populated forms. Phone sizes here are browser simulations. Actual IME composition, fonts, screen reader speech and touch need device trials.
+
+## Development review · 14 December 2026
+
+E-43 through E-89 cover the work after the first Windows and language review. Each revision links to its changes and the checks recorded at commit time. A linked Actions result covers the tree at that revision. Rows without a run were tested locally or as part of a later push. Subsequent green runs leave the earlier independent storage and shutdown reviews open.
+
+## E-43 · Settings viewport
+
+[6319990](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/6319990cdf580b5ff01f7b685c23d67e5f38029a) · Tree `f794b9a40c71cffdf1efe33890a75b010d5d1093` · [Run 49211992188](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49211992188) passed
+
+Settings scrolls as one document. Shortcuts return to a section without covering the controls. Failed saves are visible beside the affected controls.
+
+## E-44 · Composing text
+
+[fc5f9f4](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/fc5f9f47739f9cf596be253f36f775a65c82f83f) · Tree `6bf9b479fddec7497b3d177dbb899c052e1b16a3` · [Run 49214523614](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49214523614) passed
+
+Draft text stays separate until an input method confirms it. E-88 covers an action in the same turn as the confirmation.
+
+## E-45 · Worksheet review
+
+[92fdcae](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/92fdcaec6f4c4f4fda6e21eb45ab5609883cafba) · Tree `5408a45006033a0c7f1259ba5e3aaa9124a264c5` · [Run 49219749328](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49219749328) passed
+
+Review an example, choose a row and edit it without losing the working calculation.
+
+## E-46 · Scientific errors
+
+[47b519c](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/47b519cb9e2c81766c420540a1fba72a288afb52) · Tree `bd34fb574b1accfadaaeb6e09f0e66f9e29b27bf` · [Run 49221439313](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49221439313) passed
+
+Errors use the active language and leave the last valid answer available.
+
+## E-47 · Scientific navigation
+
+[18b0279](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/18b02793a881dd544443f0ce61b0e6c54b4e582c) · Tree `53b4a8258f8792ec12256b5d3dd0177d9e0d8f9b` · [Run 49224772905](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49224772905) passed
+
+Retain the route back from Graph and keep the keypad stable while the view changes.
+
+## E-48 · Number grammar
+
+[0cfdfbd](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/0cfdfbdf0840e9cde4ddf3fdf681ac5d7fdf9acb) · Tree `db897ff17cd6d6941bb6baa16a91abb41b362044` · [Run 49227226275](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49227226275) passed
+
+Reject ambiguous numbers consistently in Scientific and Graph.
+
+## E-49 · Full-width formulas
+
+[e817921](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/e8179214c2a7f75190ba3898f19e727ab4d3579f) · Tree `0c6671c7f978eb752af62179300d1391dfd758ed` · [Run 49228894227](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49228894227) passed
+
+Accept supported full-width digits, punctuation and functions from East Asian keyboards.
+
+## E-50 · Graph correction
+
+[fc3d7b5](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/fc3d7b569746e231b29d89ede3a40d5e4f26c916) · Tree `5ab95f1fb54e8a4f6b172f0cf49d07c9cb30fe3e` · [Run 49231187793](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49231187793) passed
+
+Return an error to the intended formula and select the affected part.
+
+## E-51 · Swipes and keys
+
+[3e24e1d](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/3e24e1d9daa986aaab72cd39bf7e6570795c6505) · Tree `cfb117e84d30857516234c2b175d80fd03981f6d` · [Run 49233990767](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49233990767) passed
+
+After a sideways swipe the next intentional key still registers.
+
+## E-52 · Large keys
+
+[e284b63](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/e284b63116cdecb676f309087dc3c45ff36d0ed1) · Tree `de95acd20592ae5ab44177c62e20e629a5163b99` · [Run 49237948643](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49237948643) passed
+
+Keep the display and enlarged controls reachable together.
+
+## E-53 · Spoken key names
+
+[88c4cb1](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/88c4cb19b1142a6ba0ffa2a273e6e49730080d7c) · Tree `a6d2af826a4e282fcdf0dfa76668ca9bbc0db703` · [Run 49239948875](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49239948875) passed
+
+Name the current action of each key as the shift state changes. Physical assistive-technology review remains open.
+
+## E-54 · Catalog
+
+[d485486](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/d4854860271f4495d371a9a6b2ac6e237932ba01) · Tree `1968ea33c8f09ff2964ab6f8529eff2cd0d63649` · [Run 49244381965](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49244381965) passed
+
+Recall recent entries and pin choices within the ten available places.
+
+## E-55 · Distribution handoff
+
+[ee362bb](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/ee362bb00a22207e36842fb30a8a4284b7a8f6ce) · Tree `b127c7699e1ccf8186b5c1f5364a183d9bd5703e` · [Run 49253051047](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49253051047) passed
+
+Carry Distribution results into Calculate while preserving the original inputs.
+
+## E-56 · Edited decimals
+
+[1d982f2](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/1d982f22167b736412ac8c89f73bbf182c7e06b1) · Tree `93da5c8b18fdf2c6afe594c93c1c336dce0d5b19` · [Run 49255198504](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49255198504) failed
+
+Keep values in Scientific forms stable across language changes.
+
+## E-57 · Statistics lists
+
+[c457fbd](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/c457fbd51eef4a90e439216d0ff67cf00a969654) · Tree `50d453f66b798e17c01d9e4a75cb41c35839f82e` · [Run 49257219954](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49257219954) failed
+
+Preserve lists and decimal estimates across languages.
+
+## E-58 · Late worksheet results
+
+[4db551d](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/4db551d163e42ae9fc53dd6f679247104196c6ee) · Tree `f615b7193ce159594076cca7ce528cd42051220e` · [Run 49263656129](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49263656129) passed
+
+A delayed saved result no longer replaces the active editor. The test holds a worker response while the coefficient selection changes.
+
+E-56 and E-57 failed the Settings step on Windows and Ubuntu. Both jobs passed on E-58.
+
+## E-59 · Statistics explanations
+
+[8188683](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/8188683a6886d4bf4d1a0635f5b337396cd48841) · Tree `f56dd8a0174438a204c5788943fa44ff6e1f722e` · [Run 49266392253](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49266392253) passed
+
+Explain calculated statistics in the selected language.
+
+## E-60 · 3D Graph inputs
+
+[3fc7a5c](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/3fc7a5c955e66cc8b51ce9d82da95a2818c28774) · Tree `f482e2af078694e49d7e5c045c5329beb5510eda` · [Run 49268696748](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49268696748) passed
+
+Keep coordinates, cross-sections and trace units aligned when display language or angle units change.
+
+## E-61 · Probability values
+
+[4edba4d](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/4edba4d2f35368ffc4825c5409f4edc6a37a3050) · Tree `aeb19281d4e2c8cdb72e4defc35b9c80a5386c96` · [Run 49273389341](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49273389341) passed
+
+Keep numeric trials, controls and results legible in all twelve languages.
+
+## E-62 · Programmer input order
+
+[13273fc](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/13273fc85ee0eef91778ac1af3e5ce090faff23c) · Tree `741dfdcda631909c4cc1ea3f757bcb99f9754c7d` · [Run 49276910493](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49276910493) passed
+
+Copy and transfer the value associated with the requested action even if a worker replies later.
+
+## E-63 · Probability continuation
+
+[53e7a30](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/53e7a30f2abcbf3a4e619d2289786ee2e09dd78a) · Tree `a0b722d498a8fe76eacae4922fc358d0c541b1a6` · [Run 49280743835](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49280743835) passed
+
+Reopen the full experiment and continue it. The tests cover all 10,001 binary splits. The simulation uses numeric outcomes.
+
+## E-64 · Early material study
+
+[fd09141](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/fd09141c5eca6fee49f4306fa23dab8f113411d9) · Tree `49da7e05f23fceb9d43eec6ef9c317c3233f7d3b` · [Run 49284748620](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49284748620) passed
+
+Apply an initial ink-blue and brass study to controls and the reader. E-77 records the later finish.
+
+## E-65 · Graph window
+
+[85cc68d](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/85cc68d2dc694960b6e3c71b072d0c72f2f1e604) · Tree `980a066efbec421b5b71e52763df25fc39b3d974`
+
+Review the graph bounds before drawing. The local math stress run reported 547 engine and parity cases, 645 UI observations, 49 engine audits, four UI audits and 75 spatial checks. After one disconnect, three unchanged desktop reruns completed.
+
+## E-66 · Graph bounds
+
+[07ec75b](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/07ec75b075d0d665559fdf5f24d44e93b50db5cc) · Tree `4c14fd069df2049939b520278eb82d67cc053f6c` · [Run 49297921764](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49297921764) passed
+
+Preserve numeric values when revisiting a range and switching languages.
+
+## E-67 · Graph readability
+
+[0483684](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/0483684cda8138e3e774477016de82af712c889d) · Tree `b29b6b4c56c8a5ec94e588888167202b0baff466` · [Run 49300812411](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49300812411) passed
+
+Separate scales and formulas from the plotted lines.
+
+## E-68 · Offline updates
+
+[bf90174](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/bf90174b962015a57c00d6b30ac69398699e6bd5) · Tree `84d53ce34312da7e2ee0cf61cea696bd5a5aa608`
+
+Verify the offline update before replacing an existing working cache.
+
+## E-69 · First launcher mark
+
+[b0088ec](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/b0088ec961ec3e8a37bc108d4f8ae0c5b9918925) · Tree `6d48985be39ccac4cbdabdce2bfc3032dfeb8825` · [Run 49305622357](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49305622357) passed
+
+Use the original teal mark inside the app. The finish-specific artwork follows at E-76.
+
+## E-70 · Reading surfaces
+
+[65be0ed](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/65be0ed932cedb5b73facc156427551c85027804) · Tree `6ca6a06ec1e7ed7be09a6dd0c418efedaf8b1778`
+
+Apply a warmer material study to the app and manual. The later approved palette is recorded at E-77.
+
+## E-71 · Preview changes
+
+[7a07a59](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/7a07a594d521d084c04cd814619402a0fae1a567) · Tree `12e9d28a4cacf78b2cfd99e9c258b493c40765b3` · [Run 49308970051](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49308970051) passed
+
+Explain the v3.0 development changes in About and the offline manual.
+
+## E-72 · Retro finish
+
+[db5432c](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/db5432c90783df3cfacd6931ae586b174f433664) · Tree `c9bd9e9c7eb8079c501e037f25ac171c94b01d52`
+
+Restore the classic Retro colors and remove the fixed shine from Obsidian.
+
+## E-73 · Page key
+
+[bc80923](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/bc809234d94d6de5841b9b464ca0ba03f39c97d8) · Tree `a58b2aacc02e7562948f86ceb9dde603a559c84c`
+
+Tilt the two ends of the rocker independently. A change of direction releases the previous end.
+
+## E-74 · Tool credits
+
+[a7db94a](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/a7db94aff0681225145aeb498417b16c0108d1a2) · Tree `69e21b3152d6e6ae10f8e61b251d67db82fde07d`
+
+Record tools used for the calculator and references in About and the manual.
+
+## E-75 · Molded keys
+
+[c7d9c54](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/c7d9c54638a8646fbc377c0da491cb950e85c865) · Tree `81580a3656fb1f13bfad2dc75acea3acb8b6ce95` · [Run 49346033289](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49346033289) passed
+
+Separate the controls from the smooth reading surface. The interim color study is superseded by E-77.
+
+## E-76 · Theme marks
+
+[41eff85](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/41eff8577c6b9ec7884f08c48e140abe4bcda704) · Tree `2c7d117006bb16804090e383418c969fd74d116d` · [Run 49357178195](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49357178195) passed
+
+Use a distinct P and equals mark for each finish, with a gold Windows default.
+
+## E-77 · Obsidian and manual
+
+[b79a49e](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/b79a49e96f7cf23f3a5d102866f8625dc03237cc) · Tree `4f3d41f5a362fca0ad624e4aabf81aba39ac654a` · [Run 49361070695](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49361070695) passed
+
+Use gold for the selected control and slate blue for secondary controls on matte graphite. The reading page uses warm ink. Daylight and Retro retain their separate colors.
+
+## E-78 · Scientific workbench
+
+[6cf185b](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/6cf185b37637b496619e11755fbc44f95f0f461f) · Tree `b0c0c7a4a0953a9e6cce3a7544ce76e970f29f51` · [Run 49366639608](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49366639608) failed
+
+Back returns to the previous view. Link the panel to the handheld or keep a reference panel open independently while calculating.
+
+## E-79 · Calculator settings
+
+[6c896a4](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/6c896a40faac91ba43553cad9d84e49e45287898) · Tree `6aef69f5c53638ff243c25bcc203723c5f3297c3` · [Run 49368436379](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49368436379) passed
+
+The LCD and workbench share display settings. Change letter size and brightness while preserving the current work.
+
+## E-80 · Launcher choice
+
+[f473185](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/f4731854e479a392ca80614e1b01fcb205afb5c6) · Tree `83f6e88695a671e078e394c04bd98d726bc157c3`
+
+Offer a separate icon choice for the active Windows app and web launchers. A pinned shortcut or installed web icon may retain the mark cached by the operating system.
+
+## E-81 · Graph redraw
+
+[b239453](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/b239453332637ded4a7c1ec2f7084922f7b981ff) · Tree `3b32095f5c577f5c66c3663653338a544fb8a898` · [Run 49376931748](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49376931748) failed
+
+Retire the old sample while drawing a new range. Keep the displayed curves and table on the same result.
+
+## E-82 · Graph display
+
+[22bffe3](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/22bffe33c1d3f756a40fe7d9dda146b934843ef9) · Tree `e56feb464051a0ebde308cab940a29a4de321870` · [Run 49381915415](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49381915415) passed
+
+Preview the grid, axes, scale labels, formulas and trace coordinate choices. The display reset leaves the functions and range intact.
+
+## E-83 · Graph zoom
+
+[4f5e67e](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/4f5e67e334cd32de60d75712af8ffd313d9906bc) · Tree `63da1a29172c74e5f25c783837599879ddf409c6`
+
+Choose two opposite corners with the keypad or touch. Use Back to correct a corner. Restore the previous range or use equal units on the LCD.
+
+## E-84 · Settings verification
+
+[4c0ccdd](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/4c0ccdd515b3f0432c54c9bba6e5702aac31eaad) · Tree `7158768edf070b837c9cee400a1b175138f6f317` · [Run 49384613007](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49384613007) passed
+
+Run independent browser checks two at a time with the same assertions and shared cases. No workflow timeout was extended.
+
+Ubuntu failed the Settings step at E-78 and E-81. Windows passed those two runs. Both platforms passed at E-79, E-82 and E-84. The time limit and the workflows are unchanged.
+
+## E-85 · Optional key sounds
+
+[8c44f2a](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/8c44f2a8f9268924a95cb0f95f12278de1b45f51) · Tree `64aec5cb831364dd64b9589e412c5e8f46fe4dc7`
+
+Press and return respond separately to contact, key shape and hold time. Automatic uses Thumb press on the web and Fingertip on Windows. Sound starts off. The selected profile starts at 24% volume and 50% return.
+
+## E-86 · Dialog dismissal
+
+[11d04c4](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/11d04c4a84f4e0af8a11da0f5c6ae3f3cc91abdf) · Tree `36d805cfe078a4394d94902c4d2517f059adfc21`
+
+A drag that starts inside a dialog and ends outside leaves it open. Intentional backdrop dismissal and Escape remain available.
+
+## E-87 · Note drafts
+
+[9d20c29](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/9d20c2974fa6be8358d0097dd210bc370274685e) · Tree `17bed27adc210b17ecbd62935082190e70b05f1c`
+
+Preserve unsaved text, ask before deletion and restore focus. The first local settings run stalled at composition. The unchanged retest passed and E-88 addresses the reproduced input race.
+
+## E-88 · Immediate calculations
+
+[e682e4c](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/e682e4c448649d7967d2a7f7993b3dbccb14df22) · Tree `df9c89ff9962d5f695178651f4923eb41b2dec90`
+
+Commit accepted input before Enter or EXE. A full-width expression that previously left 3 on screen now gives 15. Four consecutive simulated composition runs passed.
+
+## E-89 · Note links
+
+[8e07bff](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/8e07bffeaf0e84483b2af8a15c5356a8f2354d6b) · Tree `5e2279af634bc1ffa0c148c92ef3610c31afbaf4` · [Run 49394723548](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49394723548) started
+
+Detect stale saves and deletions. Keep the draft available to copy. IndexedDB commits the note, parent and history counts together. Windows checks the parent and compensates for a refused link. Separate files still require interruption testing.
+
+### Checks at E-89
+
+The local build passed `node scripts/check-web.mjs`, `node scripts/check-i18n.mjs`, `node scripts/build-manual.mjs --check`, `node scripts/build-web.mjs`, `node scripts/manual-qa.mjs`, `node scripts/browser-boot.mjs`, `node scripts/settings-qa.mjs` (27 isolated checks plus shared cases), `node scripts/safety-eval.mjs --ci` and `node scripts/security-v3-qa.mjs`. The safety, Unicode and version checks ran against the staged tree. The note checks covered twelve languages, six refused writes and two browser windows.
+
+The Windows build used `cargo build --release -p portable-calculator-tool --locked`. Both `node scripts/desktop-tray-qa.mjs <out>` and `node scripts/desktop-workflows-qa.mjs <out> --stress` passed. A separate isolated main and Mini exercise checked a conflicting note and a successful edit after reopening. No remaining child processes were detected in those runs.
+
+**Remaining risk.** E-89 protects edits made through the note editor. A different path still writes the entire countdown list. A stale rename can remove a link. A failed copy can leave a detached note and a failed deletion can lose the body of a note. Reproduce with disposable data. Check each write and the 200-entry boundary before acceptance.
