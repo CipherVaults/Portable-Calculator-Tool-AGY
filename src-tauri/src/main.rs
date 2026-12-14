@@ -3,6 +3,8 @@
 
 mod appkey;
 mod commands;
+#[cfg(windows)]
+mod desktop;
 mod project_links;
 
 use std::sync::atomic::Ordering;
@@ -102,6 +104,10 @@ fn main() {
 
     let smoke_test = flags.smoke_test;
     let ephemeral_store = smoke_test || flags.visual_qa;
+    #[cfg(windows)]
+    let tray_qa = flags.visual_qa && raw_args.iter().any(|a| a == "--tray-qa");
+    #[cfg(windows)]
+    let enable_tray = !flags.no_single_instance && !smoke_test && (!flags.visual_qa || tray_qa);
     let start_mini = flags.mini && !smoke_test;
     let prefs = LaunchPrefs {
         view: flags.view.clone(),
@@ -132,6 +138,10 @@ fn main() {
         // Exercise Calculator-key forwarding between QA windows in a separate
         // single-instance namespace, with the same isolated in-memory store.
         context.config_mut().identifier.push_str(".visual-qa");
+        #[cfg(windows)]
+        if tray_qa {
+            context.config_mut().identifier.push_str(".tray");
+        }
     }
     builder
         .setup(move |app| {
@@ -148,6 +158,12 @@ fn main() {
             let state = AppState::new(store, smoke_test, prefs.clone());
             let reported = state.smoke_reported.clone();
             app.manage(state);
+            #[cfg(windows)]
+            if enable_tray {
+                // A missing icon must never strand an invisible process.
+                let _ =
+                    desktop::install(app.handle(), prefs.lang.as_deref().unwrap_or("en"), tray_qa);
+            }
 
             if start_mini {
                 launch_mini_window(
@@ -166,6 +182,10 @@ fn main() {
                     .name("window-launch".into())
                     .spawn(move || {
                         for (handle, second) in requests {
+                            #[cfg(windows)]
+                            if desktop::quitting(&handle) {
+                                continue;
+                            }
                             if second.mini {
                                 let _ = launch_mini_window(
                                     &handle,
@@ -198,12 +218,26 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            #[cfg(windows)]
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if desktop::close_requested(window.app_handle(), window.label()) {
+                    api.prevent_close();
+                }
+            }
             if let tauri::WindowEvent::Destroyed = event {
+                #[cfg(windows)]
+                desktop::destroyed(window.app_handle(), window.label());
                 on_window_destroyed(window.app_handle(), window.label());
             }
         })
         .invoke_handler(tauri::generate_handler![
             engine_call,
+            #[cfg(windows)]
+            desktop::desktop_attach,
+            #[cfg(windows)]
+            desktop::desktop_preference,
+            #[cfg(windows)]
+            desktop::desktop_reply,
             project_links::open_project_link,
             get_launch_config,
             open_mini_window,
@@ -233,9 +267,22 @@ fn main() {
             is_smoke_test,
             report_smoke_result,
         ])
-        .run(context)
+        .build(context)
         .unwrap_or_else(|err| {
             eprintln!("error while running Portable Calculator Tool: {err}");
             std::process::exit(1);
+        })
+        .run(|app, event| {
+            #[cfg(windows)]
+            if let tauri::RunEvent::ExitRequested {
+                code: None, api, ..
+            } = event
+            {
+                if desktop::resident(app) {
+                    api.prevent_exit();
+                }
+            }
+            #[cfg(not(windows))]
+            let _ = (app, event);
         });
 }

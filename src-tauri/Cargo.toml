@@ -19,4 +19,5 @@ tauri = { version = "2", features = [] }
 tauri-plugin-single-instance = "2"
 
 [target.'cfg(windows)'.dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
 winreg = "0.55"

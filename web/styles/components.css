@@ -2374,6 +2374,69 @@ body.is-mini-mode .history-result {
   }
 }
 
+/* The last calculator can be a compact Mini, including with large text. */
+#desktopClose {
+  box-sizing: border-box;
+  inline-size: min(27rem, calc(100vi - 1rem));
+  max-inline-size: calc(100vi - 1rem);
+  max-block-size: calc(100dvh - 1rem);
+  margin: auto;
+  padding: clamp(.85rem, 4vi, 1.5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-modal);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+#desktopClose::backdrop { background: var(--bg-backdrop); }
+/* Freeze input while peers finish saving, without flashing a dialog on a fast exit. */
+#desktopClose[data-quiet], #desktopClose[data-quiet]::backdrop { opacity: 0; }
+#desktopClose h2 { margin: 0; font-size: 1.25rem; line-height: 1.25; text-wrap: balance; }
+#desktopClose:is(:lang(ja), :lang(zh), :lang(ko)) { letter-spacing: normal; }
+#desktopClose:lang(ja) { font-family: "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", sans-serif; font-weight: 500; }
+#desktopClose:lang(ko) { word-break: keep-all; }
+#desktopClose p { margin-block: .65rem; font-size: .92rem; line-height: 1.5; }
+#desktopRemember { color: var(--text-secondary); }
+#desktopClose [hidden] { display: none; }
+.desktop-close-actions { display: grid; gap: .5rem; margin-block-start: 1rem; }
+#desktopClose button, #desktopQuitNow {
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  block-size: auto;
+  padding: .65rem .75rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: .95rem;
+  line-height: 1.35;
+  letter-spacing: normal;
+  text-align: center;
+  justify-content: center;
+  text-transform: none;
+}
+#desktopClose #desktopKeep {
+  color: var(--text-on-accent);
+  background: var(--accent-green);
+  border: 1px solid var(--accent-green);
+  box-shadow: var(--bevel-raised);
+}
+#desktopClose #desktopKeep:active { box-shadow: var(--bevel-sunken); }
+@media (max-width: 32rem), (max-height: 38rem) {
+  #desktopClose { padding: .7rem; }
+  #desktopClose h2 { font-size: 1.05rem; }
+  #desktopClose p { font-size: .85rem; line-height: 1.38; margin-block: .5rem; }
+  #desktopClose button { padding: .4rem; font-size: .87rem; }
+  .desktop-close-actions { gap: .4rem; margin-block-start: .7rem; }
+}
+#desktopResident { flex-shrink: 0; }
+#desktopSettings .settings-toggle-row { justify-content: space-between; }
+#desktopClose button:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+
 /* Settings navigation and reading pane share one fixed dialog header and footer. */
 #settingsModal .settings-shell {
   display: grid;

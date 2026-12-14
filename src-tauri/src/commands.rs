@@ -173,6 +173,8 @@ pub struct LaunchConfig {
     pub scale: Option<String>,
     pub contrast: Option<String>,
     pub always_on_top: bool,
+    #[cfg(windows)]
+    pub desktop_tray: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -848,7 +850,7 @@ fn prepare_standby_mini(app: &AppHandle) {
             None => false,
         }
     };
-    if !app_in_use(app, "") {
+    if !keep_in_tray(app) && !app_in_use(app, "") {
         if let Ok(mut reg) = state.minis.lock() {
             reg.standby_inbox.remove(&label);
         }
@@ -900,10 +902,20 @@ fn prepare_standby_mini(app: &AppHandle) {
     }
 }
 
-/// Window lifecycle: forget a closed Mini, and retire the hidden standby when the
-/// last visible window closes so the process exits with no orphaned WebView2.
+#[cfg(windows)]
+fn keep_in_tray(app: &AppHandle) -> bool {
+    crate::desktop::resident(app)
+}
+
+#[cfg(not(windows))]
+fn keep_in_tray(_: &AppHandle) -> bool {
+    false
+}
+
+/// Retire the parked Mini on final close unless the tray owns the session.
+/// A closed calculator is always destroyed, including its active document.
 pub fn on_window_destroyed(app: &AppHandle, label: &str) {
-    let in_use = app_in_use(app, label);
+    let in_use = keep_in_tray(app) || app_in_use(app, label);
     let state = app.state::<AppState>();
     let retire = {
         let Ok(mut reg) = state.minis.lock() else {
@@ -1055,6 +1067,8 @@ pub fn get_launch_config(window: WebviewWindow, state: State<'_, AppState>) -> L
         scale: state.initial_scale.clone(),
         contrast: state.initial_contrast.clone(),
         always_on_top: window.is_always_on_top().unwrap_or(false),
+        #[cfg(windows)]
+        desktop_tray: crate::desktop::available(window.app_handle()),
     }
 }
 

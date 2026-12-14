@@ -8,6 +8,7 @@
  */
 
 import { engineCall, historySnapshot, getEngineMeta, getEngineMode, initEngine } from "./engine.js";
+import { connectDesktop } from "./desktop-session.js";
 import { byId, copyToClipboard, downloadTextFile, el, trapTabKey } from "./dom.js";
 import { platformCapabilities, observePlatform, unsupportedPlatform } from "./platform-capabilities.js";
 import { offerMiniMigration } from "./mini-migration.js";
@@ -240,6 +241,7 @@ async function detectLaunchContext() {
     params.get("specimen") === "true" ||
     window.location.hash === "#/specimen";
   let alwaysOnTop = false;
+  let desktopTray = false;
 
   const invoke = window.__TAURI__?.core?.invoke;
   if (typeof invoke === "function") {
@@ -247,6 +249,7 @@ async function detectLaunchContext() {
       const cfg = await invoke("get_launch_config");
       if (cfg && typeof cfg === "object") {
         if (cfg.mini) mini = true;
+        desktopTray = cfg.desktopTray === true;
         if (!view && typeof cfg.view === "string" && VALID_TOOLS.has(cfg.view)) {
           view = cfg.view;
         }
@@ -278,7 +281,7 @@ async function detectLaunchContext() {
     mini = false;
     view = "scientific";
   }
-  return { mini, rejectedMini: rejectedMini ? unsupportedPlatform() : null, view, theme, lang, digits, miniHist, scale, contrast, specimen, alwaysOnTop };
+  return { mini, rejectedMini: rejectedMini ? unsupportedPlatform() : null, view, theme, lang, digits, miniHist, scale, contrast, specimen, alwaysOnTop, desktopTray };
 }
 
 async function runTauriSmokeTestIfRequested() {
@@ -472,6 +475,10 @@ async function boot() {
   }
   await awaitMiniPromotion();
   const launch = await detectLaunchContext();
+  for (const template of document.querySelectorAll("template[data-desktop-session]")) {
+    if (launch.desktopTray) template.replaceWith(template.content);
+    else template.remove();
+  }
   initThemeSystem(launch.theme || null, { persistLocal: !launch.theme });
   initA11yPrefs({ scale: launch.scale, contrast: launch.contrast });
   await loadI18n(launch.lang || null, launch.digits || null, { persistLocal: false });
@@ -599,7 +606,22 @@ async function boot() {
     loadDoc("countdowns", DEFAULT_COUNTDOWNS),
     loadHistoryEntries(),
   ]);
-  async function writeSettings(fields) {
+  // Track writes already underway when a Windows close request arrives.
+  // Only the originating window should commit its pending work.
+  const pendingWrites = new Set();
+  function trackWrite(operation) {
+    if (launch.desktopTray) {
+      pendingWrites.add(operation);
+      const done = () => pendingWrites.delete(operation);
+      operation.then(done, done);
+    }
+    return operation;
+  }
+
+  function writeSettings(fields) {
+    return trackWrite(commitSettings(fields));
+  }
+  async function commitSettings(fields) {
     const saved = await saveSettings(fields);
     if (!saved) return false;
     for (const key of Object.keys(fields)) settings[key] = saved[key];
@@ -1523,7 +1545,10 @@ async function boot() {
     }
   }
 
-  async function recordHistory({
+  function recordHistory(fields) {
+    return trackWrite(commitHistory(fields));
+  }
+  async function commitHistory({
     tool,
     calculator,
     expression,
@@ -3616,14 +3641,20 @@ async function boot() {
   byId("phoneHistoryBtn").addEventListener("click", () => historyDock.openHistory());
   if (history.state?.companion) showSheet(true, false);
   if (!nativeWindows) offerMiniMigration(scientificTool, () => setActiveTool("scientific"));
-  registerServiceWorkerIfServed(async () => {
-    if (!scientificTool.flushSession()) return false;
+  async function flushPending() {
+    const writes = [...pendingWrites];
+    let saved = scientificTool.flushSession();
     for (const pending of [...autoSaveTimers.values()]) {
       window.clearTimeout(pending.timer);
-      if (!await pending.commit()) return false;
+      if (!await pending.commit()) saved = false;
     }
-    return saveDoc("state", state);
-  });
+    const results = await Promise.allSettled(writes);
+    return saved && results.every(result => result.status === "fulfilled" && result.value);
+  }
+  registerServiceWorkerIfServed(async () => await flushPending() && saveDoc("state", state));
+  if (launch.desktopTray) {
+    await connectDesktop({ flush: flushPending, noteOpen: () => noteModal.isOpen() });
+  }
   delete document.documentElement.dataset.settingsPending;
   if (nativeWindows) revealNativeWindow();
   await runTauriSmokeTestIfRequested();

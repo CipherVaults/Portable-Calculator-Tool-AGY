@@ -1686,6 +1686,7 @@
         <button type="button" data-settings-target="date"><span data-settings-icon="clock" aria-hidden="true"></span><span data-i18n="modal.settings.sectionDate">Date &amp; Calendar</span></button>
         <button type="button" data-settings-target="percentage"><span data-settings-icon="graph" aria-hidden="true"></span><span data-i18n="modal.settings.sectionPercentage">Percentage &amp; Formatting</span></button>
         <button type="button" data-settings-target="history"><span data-settings-icon="book" aria-hidden="true"></span><span data-i18n="modal.settings.sectionHistory">History &amp; Privacy</span></button>
+        <template data-desktop-session><button id="desktopSettingsNav" type="button" data-settings-target="advanced" hidden><span data-settings-icon="gear" aria-hidden="true"></span><span data-i18n="desktop.advanced">Advanced</span></button></template>
       </nav>
       <label class="settings-mobile-nav"><span data-i18n="modal.settings.title">Settings</span>
         <select id="settingsSectionSelect" class="history-filter">
@@ -1992,6 +1993,18 @@
           <button class="utility-btn" id="settingsClearHistory" type="button" data-i18n="action.clearHistory">Clear history</button>
           <p class="settings-privacy" data-i18n="modal.settings.privacyHint">Calculations stay on this device. PCT works offline and sends no telemetry.</p>
         </section>
+        <template data-desktop-session><section class="settings-category" id="desktopSettings" aria-labelledby="settings-advanced" hidden>
+          <h2 id="settings-advanced" tabindex="-1" data-i18n="desktop.advanced">Advanced</h2>
+          <div class="settings-field">
+            <label class="settings-toggle-row" for="desktopResident">
+              <span data-i18n="desktop.stay">Keep PCT in the tray when the last calculator closes</span>
+              <input id="desktopResident" class="settings-checkbox" type="checkbox" aria-describedby="desktopHint" checked>
+            </label>
+            <p class="settings-hint" id="desktopHint" data-i18n="desktop.hint"></p>
+            <p id="desktopError" role="alert" class="settings-error" hidden data-i18n="modal.settings.saveError"></p>
+          </div>
+          <button type="button" class="utility-btn" id="desktopQuitNow" data-i18n="desktop.quit">Quit completely</button>
+        </section></template>
       </div>
     </div>
     <footer class="modal-footer settings-modal-footer">
@@ -2002,6 +2015,19 @@
 </div>
 
 <!-- ===================================================================== -->
+<!-- Windows tray choice, outside the settings and note dialogs. -->
+<template data-desktop-session><dialog id="desktopClose" aria-labelledby="desktopTitle" aria-describedby="desktopInfo desktopRemember">
+  <h2 id="desktopTitle"></h2>
+  <p id="desktopInfo"></p>
+  <p id="desktopRemember" data-i18n="desktop.remember"></p>
+  <p id="desktopChoiceError" role="alert" class="settings-error" hidden data-i18n="modal.settings.saveError"></p>
+  <div class="desktop-close-actions">
+    <button id="desktopKeep" type="button" class="calc-btn" data-i18n="desktop.keep">Keep in tray</button>
+    <button id="desktopQuit" type="button" class="utility-btn"></button>
+    <button id="desktopCancel" type="button" class="utility-btn" data-i18n="action.cancel">cancel</button>
+  </div>
+</dialog></template>
+
 <!-- SHARED NOTE EDITOR MODAL (HISTORY & COUNTDOWNS · SEPARATE STORE)      -->
 <!-- ===================================================================== -->
 <div class="modal-backdrop hidden" id="noteModal" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">
