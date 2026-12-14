@@ -41,6 +41,7 @@ import {
   validateImportBundle,
 } from "./storage-core.js";
 import {
+  commitCountdownEdit,
   DEFAULT_COUNTDOWNS,
   DEFAULT_SETTINGS,
   DEFAULT_STATE,
@@ -3234,9 +3235,11 @@ async function boot() {
   const dateTool = initDateTool({
     getSettings: () => settings,
     getCountdowns: () => countdownsDoc,
-    saveCountdowns: async (nextDoc) => {
-      countdownsDoc = nextDoc;
-      await saveDoc("countdowns", countdownsDoc);
+    adoptCountdowns: doc => { countdownsDoc = doc; },
+    saveCountdowns: async edit => {
+      const result = await commitCountdownEdit(edit);
+      if (result.document) countdownsDoc = result.document;
+      return result;
     },
     recordHistory,
     scheduleAutoSave,

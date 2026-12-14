@@ -792,12 +792,17 @@
                   <div class="cd-label-mark-row">
                     <div class="input-row">
                       <label for="cdLabel" data-i18n="date.countdown.nameLabel">Countdown name</label>
-                      <input type="text" id="cdLabel" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-placeholder="date.countdown.namePlaceholder" placeholder="e.g., Release day or Milestone">
+                      <input type="text" id="cdLabel" dir="auto" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-placeholder="date.countdown.namePlaceholder" placeholder="e.g., Release day or Milestone">
                     </div>
                     <div class="input-row">
                       <label for="cdMarkSelect" data-i18n="date.countdown.markLabel">Mark</label>
                       <select id="cdMarkSelect" aria-label="Countdown mark" data-i18n-aria-label="access.mark"></select>
                     </div>
+                  </div>
+                  <div id="cdWriteWarning" hidden>
+                    <p id="cdWriteMessage" role="alert"></p>
+                    <button class="utility-btn" id="cdReviewSaved" type="button" data-i18n="date.countdown.loadSaved" hidden>Load saved</button>
+                    <button class="utility-btn" id="cdSaveNew" type="button" data-i18n="date.countdown.saveNew" hidden>Save as new</button>
                   </div>
                   <div class="dct-bottom-cta">
                     <button class="calc-btn dct-cta-primary" id="calcCdBtn" type="button" data-i18n="action.calculate">Save Countdown</button>
@@ -2280,7 +2285,7 @@
 <!-- ===================================================================== -->
 <!-- CONFIRM SAVED COUNTDOWN MODIFICATION MODAL (THEME-MATCHED)            -->
 <!-- ===================================================================== -->
-<div class="modal-backdrop hidden" id="confirmCountdownModal" role="dialog" aria-modal="true" aria-labelledby="cdConfirmTitle">
+<div class="modal-backdrop hidden" id="confirmCountdownModal" role="dialog" aria-modal="true" aria-labelledby="cdConfirmTitle" aria-describedby="cdConfirmBody">
   <div class="modal-card cd-confirm-card">
     <div class="modal-header">
       <div class="modal-title" id="cdConfirmTitle" data-i18n="date.countdown.confirmTitle">Modify saved countdown?</div>
@@ -2295,6 +2300,7 @@
       <button class="reset-btn" id="cdConfirmCancelBtn" type="button" data-i18n="action.cancel">Cancel</button>
       <button class="utility-btn" id="cdConfirmNewBtn" type="button" data-i18n="date.countdown.confirmNew">Start new countdown</button>
       <button class="calc-btn" id="cdConfirmUpdateBtn" type="button" data-i18n="date.countdown.confirmUpdate">Update saved</button>
+      <button class="reset-btn" id="cdConfirmDeleteBtn" type="button" data-i18n="action.forget" hidden>Delete</button>
     </div>
   </div>
 </div>

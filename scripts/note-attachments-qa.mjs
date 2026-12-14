@@ -2,7 +2,7 @@
 // IndexedDB and compare all related records before and after the attempt.
 import assert from "node:assert/strict";
 
-function failWrite() {
+export function failWrite() {
   window.rejectStore = null;
   for (const name of ["put", "delete"]) {
     const original = IDBObjectStore.prototype[name];
@@ -16,7 +16,7 @@ function failWrite() {
   }
 }
 
-async function records() {
+export async function records() {
   const db = await new Promise((resolve, reject) => {
     const req = indexedDB.open("portable-calculator-tool-v1", 2);
     req.onsuccess = () => resolve(req.result);

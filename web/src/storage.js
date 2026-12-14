@@ -12,6 +12,7 @@ import { platformCapabilities } from "./platform-capabilities.js";
 import { t } from "./i18n.js";
 import {
   CURRENT_SCHEMA_VERSION,
+  MAX_COUNTDOWNS,
   MAX_HISTORY_UNPROTECTED,
   MAX_HISTORY_PROTECTED,
   byteLengthUtf8,
@@ -1093,6 +1094,159 @@ function parentWithLink(doc, field, change) {
   const rows = doc?.[field];
   if (!Array.isArray(rows) || !rows.some(row => row.id === change.id)) return null;
   return { ...doc, [field]: rows.map(row => row.id === change.id ? { ...row, note: change.link } : row) };
+}
+
+// Only replace the edited countdown. Read the latest document even for a
+// rename, since another window may have attached a note or added a date.
+function sameCountdown(row, before) {
+  if (!row || !before) return !row && !before;
+  return ["id", "title", "targetDate", "targetTime", "targetUtcOffsetMinutes",
+    "startDate", "startTime", "mark", "savedAtMs", "finishedSeenAtMs"]
+    .every(field => (row[field] ?? null) === (before[field] ?? null));
+}
+
+async function readCountdownsForEdit(invoke, db) {
+  let raw;
+  if (invoke) {
+    const result = await invoke("store_load", { name: "countdowns" });
+    if (result.status !== "empty" && (result.status !== "ok" || !result.doc)) return null;
+    raw = result.doc ?? null;
+  } else if (db) {
+    const tx = db.transaction(DOCS_STORE, "readonly");
+    raw = await idbReq(tx.objectStore(DOCS_STORE).get("countdowns")) ?? null;
+  } else {
+    raw = window.localStorage.getItem(LS_PREFIX + "countdowns");
+  }
+  const checked = raw == null ? { status: "ok", parsed: DEFAULT_COUNTDOWNS }
+    : inspectRawSchemaVersion(raw, "countdowns");
+  if (checked.status !== "ok") return null;
+  const doc = checked.parsed;
+  if ((await engineCall("countdowns.validate", doc)).ok !== "true" ||
+      new Set(doc.items.map(row => row.id)).size !== doc.items.length) return null;
+  return { raw, doc };
+}
+
+function applyCountdownEdit(doc, edit) {
+  const { kind, before, item } = edit;
+  const id = before?.id ?? item.id;
+  const row = doc.items.find(candidate => candidate.id === id);
+  if (!sameCountdown(row, before)) return { error: "changed" };
+  // A stale editor may rename an item with a new note. It may never
+  // delete the note or duplicate an old body without seeing the change.
+  if (kind !== "save" && (!row ||
+      row.note?.headline !== before.note?.headline ||
+      row.note?.hasBody !== before.note?.hasBody)) return { error: "changed" };
+  const items = doc.items.slice();
+  if (kind === "remove") items.splice(items.indexOf(row), 1);
+  else if (kind === "save" && row) {
+    items[items.indexOf(row)] = { ...item, note: row.note ?? null };
+  } else {
+    if (items.length >= MAX_COUNTDOWNS) return { error: "full" };
+    if (items.some(existing => existing.id === item.id)) return { error: "changed" };
+    items.unshift(item);
+  }
+  return { next: { ...doc, items } };
+}
+
+async function saveWebCountdown(db, expected, json, edit, note) {
+  if (!db) {
+    // Single-file storage has no note store without IndexedDB.
+    if (note || edit.before?.note) return "read_only";
+    const key = LS_PREFIX + "countdowns";
+    if (window.localStorage.getItem(key) !== expected) return "conflict";
+    window.localStorage.setItem(key, json);
+    return null;
+  }
+  let tx;
+  try {
+    tx = db.transaction(note ? [DOCS_STORE, NOTES_STORE] : [DOCS_STORE], "readwrite");
+    const docs = tx.objectStore(DOCS_STORE);
+    const [raw, failure, changed] = await Promise.all([
+      idbReq(docs.get("countdowns")),
+      note && checkNoteSnapshot(tx, note),
+      edit.kind === "copy" && edit.source && checkNoteSnapshot(tx, edit.source),
+    ]);
+    if (failure || changed || JSON.stringify(raw ?? null) !== JSON.stringify(expected)) {
+      abortNoteEdit(tx);
+      return failure || changed ? "changed" : "conflict";
+    }
+    docs.put(json, "countdowns");
+    if (note) applyNote(tx.objectStore(NOTES_STORE), note);
+    await idbTxDone(tx);
+    return null;
+  } catch {
+    abortNoteEdit(tx);
+    return "write_failed";
+  }
+}
+
+async function saveNativeCountdown(invoke, expected, json, edit, note) {
+  const compare = (before, next) => invoke("store_save_if", {
+    name: "countdowns", expected: before, json: next,
+  });
+  if (edit.kind === "copy" && edit.source && !noteMatches(await loadNote(edit.source.id, true), edit.source.before))
+    return "changed";
+  if (note && !noteMatches(await loadNote(note.id, true), note.before)) return "changed";
+  const copy = note?.next;
+  if (copy && !(await saveNote(copy)).ok) return "write_failed";
+  try {
+    // Save before removing any attached body. If the parent write fails,
+    // only an unused copy made by this operation can need cleanup.
+    const result = await compare(expected, json);
+    if (!result.ok) {
+      if (copy && (!noteMatches(await loadNote(copy.id, true), copy) || !(await deleteNote(copy.id)).ok))
+        return "unconfirmed";
+      return result.error || "write_failed";
+    }
+    if (note?.before && !(await deleteNote(note.id)).ok) {
+      if (!noteMatches(await loadNote(note.id, true), note.before) || !(await compare(result.doc ?? json, expected)).ok)
+        return "unconfirmed";
+      return "write_failed";
+    }
+    return null;
+  } catch {
+    // A missing IPC response is not proof that the change was rejected.
+    return "unconfirmed";
+  }
+}
+
+export async function commitCountdownEdit(edit) {
+  if (getStoreStatus("countdowns").readOnly) return { error: "read_only" };
+  const { kind, before, item, source } = edit;
+  if (!["save", "remove", "copy"].includes(kind) || (kind !== "remove" && !item?.id) ||
+      (kind !== "save" && !before?.id) || (kind === "save" && before && before.id !== item.id))
+    return { error: "invalid" };
+  if (source && (!source.before || source.id !== before?.id || source.before._readOnly ||
+      source.before.id !== source.id || source.before.headline !== before.note?.headline))
+    return { error: "read_only" };
+  if (kind !== "save" && Boolean(before.note) !== Boolean(source)) return { error: "changed" };
+  const note = kind === "remove" && source ? { ...source, next: null }
+    : kind === "copy" && source ? { id: item.id, before: null,
+      next: { ...source.before, id: item.id, updatedAtMs: item.savedAtMs } } : null;
+  try {
+    const invoke = getStorageTauriInvoke();
+    const db = invoke ? null : await openIdb().catch(() => null);
+    const commit = async () => {
+      if (note?.next && (await engineCall("notes.validate", note.next)).ok !== "true") return { error: "read_only" };
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const loaded = await readCountdownsForEdit(invoke, db);
+        if (!loaded) return { error: "read_only" };
+        const { next, error } = applyCountdownEdit(loaded.doc, edit);
+        if (error) return { error, latest: loaded.doc };
+        if ((await engineCall("countdowns.validate", next)).ok !== "true") return { error: "invalid" };
+        const json = JSON.stringify(next);
+        const failure = invoke ? await saveNativeCountdown(invoke, loaded.raw, json, edit, note)
+          : await saveWebCountdown(db, loaded.raw, json, edit, note);
+        if (!failure) return { document: next };
+        if (failure !== "conflict") return { error: failure, latest: failure === "changed" ? loaded.doc : null };
+      }
+      return { error: "changed" };
+    };
+    if (!db && navigator.locks) return await navigator.locks.request("pcalc-note-edit", commit);
+    return await commit();
+  } catch {
+    return { error: "write_failed" };
+  }
 }
 
 async function writeCountdownNote(change) {

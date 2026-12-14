@@ -2420,6 +2420,47 @@ body.is-mini-mode .history-result {
 /* ========================================================================= */
 /* THEME-MATCHED SAVED COUNTDOWN CONFIRMATION MODAL (#confirmCountdownModal) */
 /* ========================================================================= */
+#cdWriteWarning {
+  padding-block: .65rem;
+  padding-inline: .85rem;
+  border-inline-start: .2rem solid var(--accent-gold);
+  background: var(--inst-subcard-bg);
+  color: var(--text-primary);
+  border-radius: var(--radius-chrome);
+  line-height: 1.45;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+#cdWriteMessage { margin: 0; }
+#cdWriteWarning button { margin-block-start: .55rem; }
+#cdWriteWarning button, .cd-confirm-card .cd-confirm-actions button {
+  max-inline-size: 100%;
+  min-block-size: 2.75rem;
+  white-space: normal;
+  line-height: 1.35;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.cd-confirm-card .cd-confirm-body { overflow-wrap: anywhere; }
+#cdConfirmDeleteBtn { color: var(--accent-danger); }
+#cdWriteWarning[hidden], #cdWriteWarning [hidden], #confirmCountdownModal [hidden] { display: none; }
+
+#card-countdown .cd-note-chip {
+  min-block-size: 2.75rem;
+  min-inline-size: 0;
+  padding-inline: .75rem;
+  padding-block: .47rem;
+  border-radius: var(--radius-chrome);
+  overflow-wrap: anywhere;
+}
+#card-countdown #cdNoteBtn {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.3;
+  block-size: auto;
+}
+
 .cd-confirm-card {
   max-inline-size: 468px;
   display: flex;
