@@ -57,68 +57,56 @@ const capViewBoxes = {
 };
 
 const instrumentSpeech = {
-  home: "sci.home", settings: "action.settings", left: "sci.cursorLeft", right: "sci.cursorRight",
-  up: "sci.cursorUp", down: "sci.cursorDown", catalog: "sci.catalog", tools: "sci.tools",
-  format: "sci.format", exe: "sci.evalBtn", ac: "action.clear",
-};
-
-const instrumentNames = {
-  "var-x": "x, θ, T, y", fraction: "a / b", radical: "√x", power: "xʸ", square: "x²",
-  exp: "eˣ", comma: ",", open: "(", close: ")", decimal: ".", exp10: "×10ˣ",
-  delete: "⌫", times: "×", divide: "÷", plus: "+", minus: "−", prev: "|‹", next: "›|",
-  back: "↩", "page-up": "Page Up", "page-down": "Page Down",
+  on: "sci.keyOn", home: "sci.home", prev: "sci.keyPrev", next: "sci.keyNext",
+  up: "sci.cursorUp", down: "sci.cursorDown", left: "sci.cursorLeft", right: "sci.cursorRight",
+  "page-up": "db.previous", "page-down": "db.next", back: "db.back", ok: "sci.keyOK",
+  settings: "action.settings", shift: "sci.keyShift", alpha: "sci.keyAlpha", variable: "lcd.variables",
+  catalog: "sci.catalog", tools: "sci.tools", fraction: "sci.keyFraction", radical: "access.sqrt",
+  power: "sci.keyPower", square: "access.square", exp: "sci.keyExponential", comma: "sci.keyComma",
+  sin: "sci.keySine", cos: "sci.keyCosine", tan: "sci.keyTangent",
+  open: "sci.keyOpen", close: "sci.keyClose", delete: "sci.keyErase", ac: "action.clear",
+  times: "access.multiply", divide: "access.divide", plus: "sci.keyAdd", minus: "access.subtract",
+  decimal: "access.decimal", exp10: "sci.keyTen", format: "sci.format", exe: "sci.keyExecute",
 };
 
 const instrumentShiftSpeech = {
-  fraction: "sci.formatMixed",
-  "0": "sci.keyCopy",
-  decimal: "sci.keyPaste",
-  exp10: "math.copyScreen",
-  format: "sci.format",
-  delete: "sci.keyInsert",
-  ac: "sci.keyOff",
-  "var-x": "lcd.variables",
+  alpha: "sci.keyLock", "var-x": "lcd.variables", fraction: "sci.formatMixed",
+  radical: "sci.keyRootIndex", power: "sci.keyLogBase", square: "sci.keyLogTen", exp: "sci.keyLogNatural",
+  comma: "sci.keyColon", sin: "sci.keyArcSin", cos: "sci.keyArcCos", tan: "sci.keyArcTan",
+  open: "access.equals", "7": "sci.keyPi", "8": "units.cat.angle", "9": "sci.keyImaginary",
+  delete: "sci.keyInsert", ac: "sci.keyOff", "4": "sci.keyLeftBracket", "5": "sci.keyRightBracket",
+  "2": "sci.keyTheta", plus: "lcd.dms", minus: "sci.keyNegative", "0": "sci.keyClip",
+  decimal: "sci.keyPaste", exp10: "math.copyScreen", exe: "sci.keyApprox",
 };
 
-const instrumentShiftNames = {
-  radical: "ˣ√□",
-  power: "logₐ□",
-  square: "log",
-  exp: "ln",
-  comma: ":",
-  sin: "sin⁻¹",
-  cos: "cos⁻¹",
-  tan: "tan⁻¹",
-  open: "=",
-  "7": "π",
-  "8": "∠",
-  "9": "i",
-  "4": "[",
-  "5": "]",
-  "1": "r",
-  "2": "θ",
-  plus: "° ′ ″",
-  minus: "(−)",
-  exe: "≈",
-  alpha: "A-LOCK",
-};
-
-function resolveKeyLabel(id, modifier = "") {
-  const speech = instrumentSpeech[id];
-  const primary = speech ? t(speech) : instrumentNames[id] || id.toUpperCase();
-  const [shiftLegend, alphaLegend] = instrumentLegends[id] || [];
+// Keep legend artwork independent of speech. In particular, a screen reader
+// can omit punctuation and read a superscript minus one as a reciprocal.
+function resolveKeyLabel(id, modifier = "", context = {}) {
+  if (context.menu) {
+    if (id === "prev" || id === "next") return t(id === "prev" ? "sci.cursorLeft" : "sci.cursorRight");
+    if (id === "exe") return t("sci.keyConfirm");
+  }
+  if (id === "format" && modifier !== "alpha" && modifier !== "a-lock") {
+    const toggle = modifier === "shift" ? !context.toggleFormat : context.toggleFormat;
+    return toggle ? t("sci.exactToggle") : t("sci.format");
+  }
   if (modifier === "shift") {
+    if (id === "var-x" && context.assign) return t("sci.storeVariable");
+    if (id === "1") return t("sci.keyVariable", { name: "r" });
     if (instrumentShiftSpeech[id]) return t(instrumentShiftSpeech[id]);
-    if (instrumentShiftNames[id]) return instrumentShiftNames[id];
-    if (shiftLegend && !shiftLegend.startsWith("@")) return shiftLegend;
-    return primary;
   }
   if (modifier === "alpha" || modifier === "a-lock") {
     if (id === "decimal") return t("sci.keySpace");
-    if (alphaLegend) return alphaLegend;
-    return primary;
+    if (id === "exp10") return t("sci.keyQuote");
+    if (id === "format") return t("sci.keyAns");
+    const letter = instrumentLegends[id]?.[1];
+    if (letter) return t("sci.keyLetter", { letter });
   }
-  return primary;
+  if (id === "var-x") {
+    const name = context.variable === "θ" ? t("sci.keyTheta") : context.variable || "x";
+    return t("sci.keyVariable", { name });
+  }
+  return instrumentSpeech[id] ? t(instrumentSpeech[id]) : id;
 }
 
 function physicalKey(id, row, column) {
@@ -128,10 +116,7 @@ function physicalKey(id, row, column) {
     className: "instrument-key",
     dataset: { keyId: id, row: String(row), column: String(column) },
   });
-  const speech = instrumentSpeech[id];
-  const name = resolveKeyLabel(id, "");
-  button.setAttribute("aria-label", name);
-  if (speech) button.dataset.i18nAriaLabel = speech;
+  button.setAttribute("aria-label", resolveKeyLabel(id));
   if (id === "shift" || id === "alpha") button.setAttribute("aria-pressed", "false");
 
   const [shift, alpha] = instrumentLegends[id] || [];
@@ -284,20 +269,20 @@ export function mountInstrumentHardware(card, onKey) {
     card.append(liveRegion);
   }
   let currentModifier = "";
-  function setModifier(nextModifier = "", { announce = true, assign = false } = {}) {
+  function setModifier(nextModifier = "", context = {}) {
     const mod = ["shift", "alpha", "a-lock"].includes(nextModifier) ? nextModifier : "";
     const changed = mod !== currentModifier;
     currentModifier = mod;
     for (const [id, button] of keys) {
-      const label = assign && id === "var-x" && mod === "shift" ? t("sci.storeVariable") : resolveKeyLabel(id, mod);
-      button.setAttribute("aria-label", label);
-      if (mod) {
-        delete button.dataset.i18nAriaLabel;
-      } else if (instrumentSpeech[id]) {
-        button.dataset.i18nAriaLabel = instrumentSpeech[id];
-      }
+      const key = resolveKeyLabel(id, mod, context);
+      const item = context.shortcut?.(id);
+      const label = item ? t("sci.keyShortcut", { key, item }) : key;
+      if (label !== button.getAttribute("aria-label")) button.setAttribute("aria-label", label);
+      // While the screen is off, ON is the only physical key that works.
+      const inactive = Boolean(context.sleeping) && id !== "on";
+      if (inactive !== button.disabled) button.disabled = inactive;
     }
-    if (announce && changed && liveRegion) {
+    if (context.announce !== false && changed && liveRegion) {
       if (mod === "shift") liveRegion.textContent = t("sci.modShiftOn");
       else if (mod === "alpha") liveRegion.textContent = t("sci.modAlphaOn");
       else if (mod === "a-lock") liveRegion.textContent = t("sci.modAlphaLockOn");
@@ -330,6 +315,10 @@ export function mountInstrumentHardware(card, onKey) {
   const slot = card.closest(".instrument-slot");
   const lcd = card.querySelector("#sciLcd");
   document.getElementById("sciShowDisplay").addEventListener("click", () => {
+    if (card.dataset.lcdPower === "off") {
+      keys.get("on").focus();
+      return;
+    }
     lcd.focus({ preventScroll: true });
     // Scroll the instrument first. Only move the page if part of the
     // display would still be outside the viewport.
@@ -345,7 +334,7 @@ export function mountInstrumentHardware(card, onKey) {
     // A short phone may scroll the whole page in standard mode. A large
     // keypad scrolls inside its own slot. Start each layout at the display.
     slot.scrollTop = 0;
-    const target = expanded ? restore : keys.get("settings");
+    const target = expanded ? restore : keys.get(card.dataset.lcdPower === "off" ? "on" : "settings");
     target.focus({ preventScroll: true });
     if (slot.getBoundingClientRect().top < 0) {
       slot.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });

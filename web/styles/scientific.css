@@ -880,7 +880,7 @@
 }
 .instrument-key[data-key-id="alpha"][aria-pressed="true"] .instrument-cap { outline-color: var(--face-amber-ink); }
 #card-scientific .instrument-key:disabled { cursor: default; }
-.instrument-key:disabled .instrument-cap { background: var(--cap-bevel); box-shadow: none; }
+#card-scientific:not([data-lcd-power="off"]) .instrument-key:disabled .instrument-cap { background: var(--cap-bevel); box-shadow: none; }
 #card-scientific .instrument-key:focus-visible { outline: 2px solid var(--face-focus); outline-offset: 0; }
 :root[data-tactile-keys="off"] .instrument-key:is(.is-pointer-down, .is-key-pressed) .instrument-cap { translate: none; }
 @media (prefers-reduced-motion: reduce) {

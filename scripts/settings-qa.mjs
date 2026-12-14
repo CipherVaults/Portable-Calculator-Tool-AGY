@@ -1,5 +1,6 @@
 // Exercise the built Settings dialog and its durable IndexedDB migration in Chromium.
 import assert from "node:assert/strict";
+import { verifyInstrumentSpeech, verifySleepingKeys } from "./instrument-speech-qa.mjs";
 import { verifyInstrumentSize } from "./instrument-size-qa.mjs";
 import { verifyInstrumentInput } from "./instrument-input-qa.mjs";
 import { verifyGraphCorrection } from "./graph-correction-qa.mjs";
@@ -107,6 +108,7 @@ async function checkSharedLanguage() {
     await choose(writer, "ko");
     await check(reader, "ko");
     assert.equal(await instrument.getAttribute("data-lcd-power"), "off");
+    await verifySleepingKeys(reader, "ko");
     // A deliberate selection in a launch-overridden window rejoins live updates.
     await choose(fixed, "fr");
     await check(reader, "fr");
@@ -235,6 +237,7 @@ try {
   await verifyGraphCorrection(browser, server);
   await verifyInstrumentInput(browser, server);
   await verifyInstrumentSize(browser, server);
+  await verifyInstrumentSpeech(browser, server);
   const legacy = { schemaVersion: 1, theme: "retro", miniSciWidth: 390, miniSciHeight: 680,
     visibleTools: ["date", "percent"], focusProfile: "custom", confirmCountdownEdit: false };
   for (const [mirror, expected] of [[null, "high"], ["broken", "high"], ["more", "high"], ["system", "system"], ["normal", "normal"]]) {

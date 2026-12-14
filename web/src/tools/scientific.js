@@ -758,7 +758,12 @@ export function initScientificTool({
     if (companionTab === "calculate") drawCompanionList();
   });
   content.addEventListener("focusin", (ev) => {
-    if (ev.target.matches("input,textarea")) lastField = ev.target;
+    if (!ev.target.matches("input,textarea")) return;
+    lastField = ev.target;
+    if (graphApp()) refreshKeyNames(false);
+  });
+  content.addEventListener("change", (ev) => {
+    if (graphApp() && ev.target.matches("select")) refreshKeyNames(false);
   });
   sheet.querySelector("#sciEvalBtn").addEventListener("click", () => evaluate());
   async function computeRow(source, unit, previousAns, bindings, state, listData) {
@@ -1245,6 +1250,29 @@ export function initScientificTool({
       lcdTitle.textContent = t("sci.editRow", { row: editIndex() + 1 });
     else lcdTitle.textContent = title();
   }
+  // One shortcut decision serves both keyboard dispatch and spoken names.
+  // The first twelve letter positions work directly in a numbered LCD menu.
+  function optionShortcut(key) {
+    const index = LCD_ALPHA_KEYS.indexOf(key);
+    if (index >= 0 && (index < 12 || modifier === "alpha" || modifier === "a-lock")) {
+      return String.fromCharCode(65 + index);
+    }
+    return /^[0-9]$/.test(key) ? key : "";
+  }
+  function refreshKeyNames(announce = true) {
+    const top = lcdScreenStack.at(-1);
+    const sleeping = top?.kind === "sleep";
+    const menu = Boolean(top && !sleeping);
+    hw.setModifier(sleeping ? "" : modifier, {
+      sleeping, menu, announce: announce && !sleeping, assign: canAssign(),
+      variable: graphApp() && !top ? activeField()?.dataset.graphVariable : null,
+      toggleFormat: formatKey === "toggle",
+      shortcut: menu ? id => {
+        const code = optionShortcut(id);
+        return code ? top.items[LCD_OPTION_KEYS.indexOf(code)]?.label : null;
+      } : null,
+    });
+  }
   function drawChrome() {
     const top = lcdScreenStack.at(-1);
     const sleeping = top?.kind === "sleep";
@@ -1256,7 +1284,7 @@ export function initScientificTool({
     softbar.setAttribute("aria-hidden", String(sleeping));
     byId("sciAlphaBtn")?.setAttribute("aria-pressed", String(!sleeping && (modifier === "alpha" || modifier === "a-lock")));
     byId("sciShiftMirrorBtn")?.setAttribute("aria-pressed", String(!sleeping && modifier === "shift"));
-    hw.setModifier(sleeping ? "" : modifier, { announce: !sleeping, assign: canAssign() });
+    refreshKeyNames();
     if (sleeping) {
       status.replaceChildren();
       softbar.replaceChildren();
@@ -1272,10 +1300,10 @@ export function initScientificTool({
     );
     if (top?.kind === "home") {
       softbar.replaceChildren(
-        lcdButton("|←", () => navigate("left")),
+        lcdButton("|←", () => navigate("left"), { "aria-label": t("sci.cursorLeft") }),
         lcdButton(t("lcd.apps"), () => drawOverlay(true), { "aria-pressed": "true" }),
         lcdButton(t("palette.hintOpen"), () => activate(top)),
-        lcdButton("→|", () => navigate("right")),
+        lcdButton("→|", () => navigate("right"), { "aria-label": t("sci.cursorRight") }),
       );
       return;
     }
@@ -1303,7 +1331,11 @@ export function initScientificTool({
     return app === "distribution" ? tabs[index] : tabs[(index + tabs.length) % tabs.length];
   }
   function tabArrow(label, delta) {
-    const button = lcdButton(label, () => stepTab(delta));
+    const previous = delta < 0;
+    const name = lcdScreenStack.length
+      ? t(previous ? "sci.cursorLeft" : "sci.cursorRight")
+      : t(previous ? "sci.keyPrev" : "sci.keyNext");
+    const button = lcdButton(label, () => stepTab(delta), { "aria-label": name });
     button.disabled = !lcdScreenStack.length && !adjacentTab(delta);
     return button;
   }
@@ -1916,10 +1948,9 @@ export function initScientificTool({
       return;
     }
     if (lcdScreenStack.length) {
-      const index = LCD_ALPHA_KEYS.indexOf(key);
-      const alpha = index >= 0 && (index < 12 || modifier === "alpha" || modifier === "a-lock");
-      if (alpha || /^[0-9]$/.test(key)) {
-        selectOption(alpha ? String.fromCharCode(65 + index) : key);
+      const shortcut = optionShortcut(key);
+      if (shortcut) {
+        selectOption(shortcut);
         return;
       }
     }
@@ -1929,6 +1960,7 @@ export function initScientificTool({
       dismissAll();
       modifier = "";
       frame("sleep", t("sci.keyOff"), []);
+      byId("sciOnKey").focus();
       hw.announce(t("sci.powerOff"));
       return;
     }
@@ -2663,13 +2695,14 @@ export function initScientificTool({
       const current = lcdScreenStack.at(-1);
       if (current?.kind === "sleep") {
         current.label = t("sci.keyOff");
+        refreshKeyNames(false);
         drawOverlay();
         return;
       }
       const selected = current?.kind === "home" ? current.index : -1;
       const focusHome = overlay?.contains(document.activeElement);
       dismissAll();
-      hw.setModifier(modifier, { announce: false, assign: canAssign() });
+      refreshKeyNames(false);
       if (app === "calculate" && tab === "worksheet") {
         // Keep the live input attached so a language change in a different
         // window does not steal focus, move the caret or save a new session.
