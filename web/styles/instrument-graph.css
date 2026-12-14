@@ -37,6 +37,7 @@
   block-size: 100%;
   touch-action: manipulation;
 }
+.ig-readout[hidden], .ig-coordinate[hidden], .ig-legend[hidden] { display: none; }
 .ig-readout {
   position: absolute;
   /* The graph's x axis grows toward the physical right in every locale. */

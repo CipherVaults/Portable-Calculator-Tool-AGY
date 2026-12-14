@@ -1,3 +1,4 @@
+import { plotDefaults } from "./plot-preferences.js";
 import { engineCall, historySnapshot } from "../engine.js";
 import { calculationNotice, scientificErrorMessage } from "./scientific-errors.js";
 import { el, byId, focusableWithin } from "../dom.js";
@@ -254,6 +255,7 @@ export function initScientificTool({
     },
     onTraceChange: () => session.schedule(),
     confirmWindow: () => confirmGraphWindow,
+    plotStyle: () => plotStyle,
     onEditFunction: (target, field, fromCompanion) => {
       if (app !== target || tab !== "functions" || lcdScreenStack.length) setApp(target, "functions");
       const input = content.querySelector('[data-graph-field="' + field + '"]');
@@ -424,6 +426,7 @@ export function initScientificTool({
         lcdSize: screenStyle.size,
         lcdLight: screenStyle.light,
         confirmGraphWindow,
+        plot: { ...plotStyle },
         formatKey,
         exponentKey,
       },
@@ -1652,6 +1655,7 @@ export function initScientificTool({
       if (settingsIndex() >= 0 && item.key) {
         b.dataset.setting = item.key;
         if (item.key === "exponent") b.replaceChildren(el("bdi", { text: item.label, attrs: { dir: "ltr" } }));
+        if (item.pressed) b.append(el("span", { className:"lcd-check", text:" ✓", attrs:{ "aria-hidden":"true" } }));
       }
       if (typeof item.pressed === "boolean") b.setAttribute("aria-pressed", String(item.pressed));
       if (f.shortcuts[i]) {
@@ -1693,7 +1697,10 @@ export function initScientificTool({
     if (item.back) return back();
     if (item.history) return frame("recent", item.label, historyChoices());
     if (item.items) {
-      const chosen = settingsIndex() >= 0 ? item.items.findIndex(it => it.pressed) : -1;
+      // Start a list of settings at the top. Only a group of alternatives
+      // should open on the current value, never on an unrelated toggle.
+      const chosen = settingsIndex() >= 0 && item.items.every(it => typeof it.pressed === "boolean")
+        ? item.items.findIndex(it => it.pressed) : -1;
       frame(item.section ?? "menu", item.label, item.items, true, Math.max(0, chosen));
       return;
     }
@@ -1880,6 +1887,7 @@ export function initScientificTool({
     }
   }
   const displayDefaults = { font: "classic", size: 100, light: 100 };
+  let plotStyle = { ...plotDefaults };
   let screenStyle = { ...displayDefaults };
   let explicitSettings = false;
   const settingsIndex = () => lcdScreenStack.findIndex(f => f.origin === "settings");
@@ -1916,6 +1924,7 @@ export function initScientificTool({
       enlarged: hw.enlarged(),
       exponent: exponentKey, format: formatKey,
       graph: app === "graph", confirm: confirmGraphWindow,
+      plot: graphApp() ? plotStyle : null,
     };
   }
   function syncSettingPanel() {
@@ -1924,9 +1933,10 @@ export function initScientificTool({
     if (index < 0) explicitSettings = false;
     const show = index >= 0 && (!independent || explicitSettings);
     const root = lcdScreenStack[index];
-    const preview = show && root.items[root.index]?.key === "display" && index < lcdScreenStack.length - 1;
+    const preview = show && index < lcdScreenStack.length - 1 ? root.items[root.index]?.key : null;
     const wasActive = settingPanel.active();
-    settingPanel.render(show ? lcdScreenStack.at(-1) : null, show && screenOptions(), preview);
+    settingPanel.render(show ? lcdScreenStack.at(-1) : null, show && screenOptions(),
+      preview === "display", preview === "plot" ? graph.preview : null);
     if (wasActive !== show) syncPanelControls();
   }
   function openSettings(selected, focus) {
@@ -1993,6 +2003,14 @@ export function initScientificTool({
       case "exponent": exponentKey = value; break;
       case "format": formatKey = value; break;
       case "window": confirmGraphWindow = value; break;
+      case "axes": case "grid": case "labels": case "coordinates": case "equations":
+        plotStyle[key] = value;
+        graph.restyle();
+        break;
+      case "resetPlot":
+        plotStyle = { ...plotDefaults };
+        graph.restyle();
+        break;
       case "font": case "size": case "light": screenStyle[key] = value; break;
       case "resetDisplay": screenStyle = { ...displayDefaults }; break;
       default: return;
@@ -2979,6 +2997,7 @@ export function initScientificTool({
       light: o.lcdLight ?? displayDefaults.light,
     };
     confirmGraphWindow = o.confirmGraphWindow ?? true;
+    plotStyle = { ...(o.plot ?? plotDefaults) };
     formatKey = o.formatKey ?? "toggle";
     exponentKey = o.exponentKey ?? "engineering";
     seed = saved.seed ?? 1;

@@ -1,5 +1,6 @@
 /* One per-window graph document, rendered independently at LCD and companion resolution. */
 import { engineCall, historySnapshot } from "../engine.js";
+import { plotDefaults, plotGuides } from "./plot-preferences.js";
 import { SVG_NS } from "../icons.js";
 import { copyToClipboard, downloadTextFile, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
 import { graphCorrection, graphErrorText, graphIssue, markGraphField } from "./graph-correction.js";
@@ -46,6 +47,9 @@ function igElement(tag, cls, text) {
 function igNumber(value) {
   if (!Number.isFinite(value)) return "—";
   return localizeDigits(String(Number(value.toPrecision(7))));
+}
+function igTick(value, precision = 7) {
+  return localizeDigits(String(Number(value.toPrecision(precision))));
 }
 function igFormula(source) {
   const superscript = {
@@ -175,7 +179,7 @@ function igPlotLabels(doc) {
     return [{ text:igSeriesLabel(doc, index, curve.expression, true), color:doc.functions[index]?.color ?? i % 6 }];
   });
 }
-function igPaint(canvas, doc, compact, allocation, picking = null) {
+function igPaint(canvas, doc, compact, allocation, picking = null, options = plotDefaults) {
   const { width, height } = allocation || canvas.getBoundingClientRect();
   if (width < 1 || height < 1) return;
   const ratio = window.devicePixelRatio || 1;
@@ -204,39 +208,38 @@ function igPaint(canvas, doc, compact, allocation, picking = null) {
     });
     ctx.stroke();
   };
-  const textSize = compact ? Math.max(7, Math.min(11, width / 32)) : 12;
-  const legend = compact && !picking && sample?.curves.length;
-  const avoid = [], paths = [], ticks = [];
+  const textSize = compact ? Math.max(7, Math.min(11, width / 32)) : allocation ? 12
+    : Math.max(12, Math.min(19, Math.round(parseFloat(getComputedStyle(canvas).fontSize) * .85)));
+  const legend = options.equations && !picking && sample?.curves.length &&
+    (compact || canvas.classList.contains("instrument-plot-preview"));
+  const avoid = [], paths = [];
   function keepPoint([x, y], r = 4) {
     avoid.push({ x:px(x) - r, y:py(y) - r, width:r*2, height:r*2 });
   }
   ctx.font = textSize + "px " + p.fontMono;
   ctx.direction = "ltr";
-  for (const vertical of [true, false]) {
-    const min = vertical ? view.xMin : view.yMin,
-      max = vertical ? view.xMax : view.yMax;
-    const target = (max - min) / (vertical ? 6 : 4);
-    const power = 10 ** Math.floor(Math.log10(target));
-    const step = doc.scales[vertical ? "xScale" : "yScale"] ||
-      (target / power <= 1 ? 1 : target / power <= 2 ? 2 : target / power <= 5 ? 5 : 10) * power;
-    for (let j = 0, start = Math.ceil(min / step) * step; j < 16; j++) {
-      const at = start + j * step;
-      if (at > max) break;
-      const path = vertical
-        ? [
-            [at, view.yMin],
-            [at, view.yMax],
-          ]
-        : [
-            [view.xMin, at],
-            [view.xMax, at],
-          ];
-      const axis = Math.abs(at) < step * 0.001;
-      stroke(path, axis ? p.axis : p.gridMajor, axis ? 1.1 : 0.8);
-      if (!axis && (vertical || !compact)) {
-        ticks.push({ horizontal:vertical, at:vertical ? px(at) : py(at), text:igNumber(at) });
-      }
+  const { lines, dots, ticks, marks } = plotGuides(view, doc.scales, options, px, py, igTick);
+  for (const { path, axis } of lines)
+    stroke(path, axis ? p.axis : p.gridMajor, axis ? 1.1 : 0.8);
+  if (marks.length) {
+    ctx.strokeStyle = p.axis;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const [x1, y1, x2, y2] of marks) {
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
     }
+    ctx.stroke();
+  }
+  if (dots.length) {
+    ctx.fillStyle = p.axis;
+    ctx.beginPath();
+    for (const [x, y] of dots) {
+      const radius = compact ? .85 : 1.15;
+      ctx.moveTo(px(x) + radius, py(y));
+      ctx.arc(px(x), py(y), radius, 0, Math.PI * 2);
+    }
+    ctx.fill();
   }
   if (doc.result?.explore) {
     const {grid:[cols,rows],regionRuns}=doc.result.explore;
@@ -339,7 +342,7 @@ function igPaint(canvas, doc, compact, allocation, picking = null) {
   }
   const pins = traceVisible && doc.tracePins?.length;
   const output = canvas.parentElement?.querySelector(".ig-readout");
-  const readout = output && {
+  const readout = output && !output.hidden && {
     x:output.offsetLeft, y:output.offsetTop, width:output.offsetWidth, height:output.offsetHeight,
   };
   if (readout) avoid.push(readout);
@@ -365,6 +368,7 @@ function igPaint(canvas, doc, compact, allocation, picking = null) {
     });
   }
   if (sample) canvas.removeAttribute("aria-busy");
+  return true;
 }
 
 // These fields use semicolons or whitespace, not formula argument syntax.
@@ -399,6 +403,7 @@ export function createInstrumentGraph({
   onChange = () => {},
   onTraceChange = () => {},
   confirmWindow = () => true,
+  plotStyle = () => plotDefaults,
   onEditFunction = () => null,
   recordHistory,
   publishVariable = () => {},
@@ -413,11 +418,9 @@ export function createInstrumentGraph({
   const functionText = new WeakMap();
   const draftLocales = new WeakMap();
   const refreshForms = new WeakMap();
-  let sharedFunctions = ["x^3-x", "x/5-0.5"].map((expression, i) => ({
-    id: "f" + (i + 1),
-    expression,
-    enabled: true,
-  }));
+  // Use the same slot defaults on first draw and after session restoration.
+  let sharedFunctions = ["x^3-x", "x/5-0.5"].map((expression, i) =>
+    functionSlot({ id:"f" + (i + 1), expression }, i));
   let app = "graph",
     tab = "graph",
     companionTab = "graph",
@@ -915,16 +918,42 @@ export function createInstrumentGraph({
     onChange(next);
     render();
   }
+  // Visual choices must not commit a formula, change a trace, or sample again.
+  let previewCanvas = null;
+  const deferredPaint = new WeakSet();
+  function preview(canvas) {
+    previewCanvas = canvas;
+    observer?.observe(canvas);
+    repaint();
+    return () => {
+      observer?.unobserve(canvas);
+      if (previewCanvas === canvas) previewCanvas = null;
+    };
+  }
+  function restyle() {
+    for (const host of [lcd, companion]) {
+      if (!host) continue;
+      for (const label of host.querySelectorAll("[data-plot-label]")) {
+        label.hidden = !plotStyle()[label.dataset.plotLabel];
+      }
+    }
+    repaint();
+  }
   let pendingPaint = 0;
   function repaint() {
     if (pendingPaint) return;
     pendingPaint = requestAnimationFrame(() => {
       pendingPaint = 0;
+      if (previewCanvas) igPaint(previewCanvas, getDoc(), false, null, null, plotStyle());
       for (const host of [lcd, companion]) {
         if (!host) continue;
         const picking = lcd?.querySelector(".ig-root-picker select")?.value;
-        for (const c of host.querySelectorAll("canvas[data-instrument-graph]"))
-          igPaint(c, getDoc(), host === lcd, null, picking);
+        for (const c of host.querySelectorAll("canvas[data-instrument-graph]")) {
+          // On phones one of the two screens is hidden. Its next visible
+          // bounds can be exactly the same as before the sheet was opened.
+          if (igPaint(c, getDoc(), host === lcd, null, picking, plotStyle())) deferredPaint.delete(c);
+          else deferredPaint.add(c);
+        }
       }
     });
   }
@@ -1056,7 +1085,11 @@ export function createInstrumentGraph({
     else if (tracing(d) && !d.loading && d.result) readout = t("graph.traceUndefined");
     if (readout) {
       const output = igElement("output", "ig-readout", readout);
-      if (coordinate) output.dir = "ltr";
+      if (coordinate) {
+        output.dir = "ltr";
+        output.dataset.plotLabel = "coordinates";
+        output.hidden = !plotStyle().coordinates;
+      }
       if (point && point[0] < (d.window.xMin + d.window.xMax) / 2 &&
           point[1] < d.window.yMin + .27 * (d.window.yMax - d.window.yMin))
         output.classList.add("ig-readout-end");
@@ -1759,6 +1792,7 @@ export function createInstrumentGraph({
   }
   function render() {
     observer?.disconnect();
+    if (previewCanvas) observer?.observe(previewCanvas);
     const d = getDoc();
     const focused = document.activeElement;
     const plotFocus = focused?.classList.contains("ig-canvas") &&
@@ -1824,6 +1858,10 @@ export function createInstrumentGraph({
         legend.append(series);
       });
     }
+    if (companionTab !== "table") {
+      legend.dataset.plotLabel = "equations";
+      legend.hidden = !plotStyle().equations;
+    }
     companion.append(legend);
     if (d.error) companion.append(problemView(d, true));
     else if (companionTab === "table") displayTable(companion, false);
@@ -1846,9 +1884,17 @@ export function createInstrumentGraph({
           igElement("div", null, "[" + d.bounds.map(igNumber).join(", ") + "]"),
         );
       }
+      // A remembered trace point is not an answer to an integral.
       const coordinate = d.action && d.showSolution
-        ? d.result?.solution?.points?.[d.solutionIndex] : d.result?.tracePoint;
-      if (!preview && coordinate) analysis.append(igElement("div", "ig-coordinate", pointLabel(coordinate)));
+        ? d.result?.solution?.points?.[d.solutionIndex] : d.traceActive && !d.action ? d.result?.tracePoint : null;
+      if (!preview && coordinate) {
+        const value = igElement("div", "ig-coordinate", pointLabel(coordinate));
+        if (!(d.action && d.showSolution)) {
+          value.dataset.plotLabel = "coordinates";
+          value.hidden = !plotStyle().coordinates;
+        }
+        analysis.append(value);
+      }
       if (app === "conic") features(analysis);
       details.append(analysis);
       companion.append(details);
@@ -2006,7 +2052,7 @@ export function createInstrumentGraph({
       height = 540;
     if (kind === "png") {
       const canvas = igElement("canvas");
-      igPaint(canvas, d, false, { width, height });
+      igPaint(canvas, d, false, { width, height }, null, plotStyle());
       canvas.toBlob((blob) => {
         if (!blob) return;
         const link = igElement("a");
@@ -2027,6 +2073,7 @@ export function createInstrumentGraph({
       const node = document.createElementNS(SVG_NS, name);
       for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
       svg.append(node);
+      return node;
     };
     const diag = d.result.solution || d.result.conic || d.result.frames;
     if (diag) {
@@ -2040,14 +2087,19 @@ export function createInstrumentGraph({
     const coordinates = (path) =>
       path.map(([x, y]) => px(x).toFixed(3) + "," + py(y).toFixed(3)).join(" ");
     make("rect", { x: 0, y: 0, width, height, fill: p.bg });
+    const { lines, dots, ticks, marks } = plotGuides(win, d.scales, plotStyle(), px, py, igTick);
+    for (const { path: [[x1, y1], [x2, y2]], axis } of lines) {
+      make("line", { x1:px(x1), x2:px(x2), y1:py(y1), y2:py(y2),
+        stroke:axis ? p.axis : p.gridMajor, "stroke-width":axis ? 1.1 : .8 });
+    }
+    for (const [x1, y1, x2, y2] of marks) make("line", { x1, y1, x2, y2, stroke:p.axis });
+    for (const [x, y] of dots) make("circle", { cx:px(x), cy:py(y), r:1.15, fill:p.axis });
     if(d.result.explore){
       const {grid:[cols,rows],regionRuns}=d.result.explore;
       for(const [r,from,to,mask] of regionRuns) for(let i=0;(mask>>>i)!==0;i++) if(mask&(1<<i)) {
         make("rect",{x:width*from/cols,y:height*r/rows,width:width*(to-from)/cols,height:height/rows,fill:p.curves[i%p.curves.length],"fill-opacity":0.26});
       }
     }
-    make("line", { x1: px(0), x2: px(0), y1: 0, y2: height, stroke: p.axis });
-    make("line", { x1: 0, x2: width, y1: py(0), y2: py(0), stroke: p.axis });
     for (const polygon of d.result.solution?.polygons || [])
       make("polygon", { points: coordinates(polygon), fill: p.shade });
     for (const [i, curve] of d.result.sample.curves.entries()) {
@@ -2065,6 +2117,25 @@ export function createInstrumentGraph({
       for(const path of sketchGeometry(item,win))make("polyline",{points:coordinates(path),fill:"none",stroke:p.gold,"stroke-width":2});
       if(item.kind==="point")make("circle",{cx:px(item.point[0]),cy:py(item.point[1]),r:3,fill:p.gold});
       if(item.kind==="text"){const text=document.createElementNS(SVG_NS,"text");text.setAttribute("x",String(px(item.point[0])));text.setAttribute("y",String(py(item.point[1])));text.setAttribute("fill",p.gold);text.textContent=item.text;svg.append(text);}
+    }
+    // Match the scale labels on the PNG. Only measure widths with canvas.
+    // All SVG text, including annotations, is appended as plain text nodes.
+    const measures = igElement("canvas").getContext("2d");
+    if (measures && ticks.length) {
+      const paths = d.result.sample.curves.flatMap(curve => curve.segments);
+      const avoid = [];
+      measures.font = "12px " + p.fontMono;
+      for (const item of d.sketches) {
+        for (const path of sketchGeometry(item, win)) paths.push(path);
+        if (item.kind === "point") avoid.push({ x:px(item.point[0])-4, y:py(item.point[1])-4, width:8, height:8 });
+        if (item.kind === "text") avoid.push({ x:px(item.point[0]), y:py(item.point[1])-12,
+          width:measures.measureText(item.text).width, height:14 });
+      }
+      paintPlotTicks(measures, { paths, avoid, width, height, textSize:12, palette:p, px, py }, ticks,
+        (text, x, y) => {
+          make("text", { x, y, "font-family":p.fontMono, "font-size":12, "dominant-baseline":"central",
+            direction:"ltr", fill:p.textMuted }).textContent = text;
+        });
     }
     downloadTextFile(
       "graph.svg",
@@ -2222,7 +2293,8 @@ export function createInstrumentGraph({
       const ratio = window.devicePixelRatio || 1;
       if (entries.some(({ target, contentRect: box }) =>
         box.width > 0 && box.height > 0 &&
-        (target.width !== Math.round(box.width * ratio) || target.height !== Math.round(box.height * ratio))
+        (deferredPaint.has(target) || target.width !== Math.round(box.width * ratio) ||
+          target.height !== Math.round(box.height * ratio))
       )) repaint();
     });
   }
@@ -2493,7 +2565,7 @@ export function createInstrumentGraph({
     return true;
   }
   return {
-    captureSession, restoreSession,
+    captureSession, restoreSession, restyle, preview,
     isDrawingTable: () => app === "graph" && !!getDoc().loading && getDoc().loading === pending,
     storeRegression(slot, expression, sine) {
       if (!Number.isInteger(slot) || slot < 1 || slot > INSTRUMENT_MAX_FUNCTIONS || !expression) return false;

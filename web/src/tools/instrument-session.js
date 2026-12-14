@@ -1,3 +1,4 @@
+import { validPlotOptions } from "./plot-preferences.js";
 import { normalizeLocale, t } from "../i18n.js";
 import { DISTRIBUTION_NAMES, isDistributionValue } from "./distribution-data.js";
 import { isCatalogHistory } from "./catalog-history.js";
@@ -174,6 +175,7 @@ export function isInstrumentSessionDocument(s) {
     typeof c.evaluated !== "boolean" ||
     ![c.start, c.end].every((v) => Number.isInteger(v) && v >= 0 && v <= c.expression.length) ||
     ![o.angleUnit, o.graphAngle].every((v) => ["deg", "rad", "grad"].includes(v)) ||
+    (o.plot !== undefined && !validPlotOptions(o.plot)) ||
     (o.confirmGraphWindow !== undefined && typeof o.confirmGraphWindow !== "boolean") ||
     (o.showOptionNumbers !== undefined && typeof o.showOptionNumbers !== "boolean") ||
     (o.lcdFont !== undefined && !["classic", "book", "mono"].includes(o.lcdFont)) ||

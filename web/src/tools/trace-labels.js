@@ -125,7 +125,7 @@ function plotBand({ paths, px, py, width, height, avoid }, start, size, column =
 
 // Prefer the familiar side of a tick. Try the opposite side if the plotted
 // line crosses the number, and skip ticks that cannot be read without overlap.
-export function paintPlotTicks(ctx, scene, ticks) {
+export function paintPlotTicks(ctx, scene, ticks, draw = (text, x, y) => ctx.fillText(text, x, y)) {
   const {width, height, textSize, palette, avoid, py} = scene;
   const h = Math.ceil(textSize) + 1;
   if (width < 20 || height < h + 4 || !ticks.length) return;
@@ -139,23 +139,28 @@ export function paintPlotTicks(ctx, scene, ticks) {
   const yWidth = Math.max(0, ...measured.filter(t => !t.horizontal).map(t => t.width));
   const axis = py(0);
   const inset = 3 + width / 512;
+  // Keep vertical marks next to their own axis, or on the inside edge
+  // when zero lies outside the viewing window.
+  const column = Math.max(0, Math.min(width, scene.px(0)));
+  const left = column - yWidth - inset, right = column + inset;
   const below = Math.min(height - h - 1, Math.max(1, axis + 3));
   const above = Math.max(1, Math.min(height - h - 1, axis - h - 3));
   const bands = new Map();
   for (const { horizontal, at, width:w, text } of measured) {
     const candidates = horizontal
       ? [[at+inset, below], [at-w-inset, below], [at+inset, above], [at-w-inset, above]]
-      : [[3, at-h-2], [3, at+2]];
+      : [[left + yWidth-w, at-h-2], [left + yWidth-w, at+2], [right, at-h-2], [right, at+2]];
     for (const [x,y] of candidates) {
       if (x < 1 || x + w > width - 1 || y < 1 || y + h > height - 1) continue;
       if (avoid.some(r => r && x < r.x + r.width + 2 && y < r.y + r.height + 2 &&
         x+w+2 > r.x && y+h+2 > r.y)) continue;
-      const k = horizontal ? y : -1;
-      if (!bands.has(k)) bands.set(k, horizontal ? plotBand(scene, y, h) : plotBand(scene, 3, yWidth, true));
+      const k = horizontal ? y : x < column ? -1 : -2;
+      if (!bands.has(k)) bands.set(k, horizontal
+        ? plotBand(scene, y, h) : plotBand(scene, k === -1 ? left : right, yWidth, true));
       const {used, scale} = bands.get(k);
       const lo = horizontal ? x : y, hi = lo + (horizontal ? w : h);
       if (used.subarray(Math.floor(lo / scale), Math.ceil(hi / scale)).includes(1)) continue;
-      ctx.fillText(text, x, y + h/2);
+      draw(text, x, y + h/2);
       avoid.push({x,y,width:w,height:h});
       break;
     }

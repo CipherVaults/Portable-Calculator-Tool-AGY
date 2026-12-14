@@ -1142,13 +1142,10 @@
   white-space: normal;
   gap: .4em;
 }
-#sciLcdViewport #sciLcdMenu [data-setting][aria-pressed="true"]::after {
-  content: "✓";
+#sciLcdViewport .lcd-check {
   flex: none;
   margin-inline-start: auto;
 }
-#sciLcdViewport #sciLcdMenu [data-setting]:is([data-setting="format"], [data-setting="exponent"],
-  [data-setting="numbers"], [data-setting="window"])::after { content: none; }
 #sciLcdViewport .lcd-overlay header { overflow-wrap: anywhere; }
 #sciRightWorkbench[data-settings] {
   overflow-y: auto;
@@ -1244,6 +1241,14 @@
   color: var(--accent-secondary);
   text-align: center;
   line-height: 1;
+}
+.instrument-plot-preview {
+  display: block;
+  inline-size: 100%;
+  block-size: clamp(6rem, 18vh, 12rem);
+  margin-block-end: .85em;
+  outline: 1px solid var(--border-default);
+  border-radius: .28em;
 }
 .instrument-sample {
   display: flex;

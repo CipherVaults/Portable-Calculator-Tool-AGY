@@ -13,6 +13,7 @@ import { verifyNumberDrafts } from "./number-drafts-qa.mjs";
 import { verifyDistributionData } from "./distribution-data-qa.mjs";
 import { verifyInstrumentSize } from "./instrument-size-qa.mjs";
 import { verifyInstrumentInput } from "./instrument-input-qa.mjs";
+import { verifyPlotOptions } from "./plot-options-qa.mjs";
 import { verifyGraphWindow } from "./graph-window-qa.mjs";
 import { verifyGraphCorrection } from "./graph-correction-qa.mjs";
 import { verifyLcdSettings } from "./lcd-settings-qa.mjs";
@@ -250,6 +251,7 @@ try {
   await verifyCompanionModes(browser, server);
   await verifyLcdSettings(browser, server);
   await verifyGraphWindow(browser, server);
+  await verifyPlotOptions(browser, server, ["en", "ar", "ja"]);
   await verifyGraphCorrection(browser, server);
   await verifyInstrumentInput(browser, server);
   await verifyInstrumentSize(browser, server);

@@ -11,14 +11,13 @@ export function instrumentSettingItems(s, apply) {
     key, label, stay, run: () => apply(key, value),
   });
   const toggle = (key, label, checked) => ({
-    ...entry(key, label + (checked ? " ✓" : ""), !checked, true),
-    caption: label, pressed: checked, detail: t(checked ? "lcd.on" : "lab.off"),
+    ...entry(key, label, !checked, true),
+    pressed: checked, detail: t(checked ? "lcd.on" : "lab.off"),
   });
   const pick = (key, label, names, value, stay = false) => ({
     key, label, detail: names.find(([k]) => k === value)?.[1],
     items: names.map(([id, text, detail]) => ({
       ...entry(key, text, id, stay), detail, pressed: id === value,
-      ...(key === "exponent" || key === "format" ? { label: text + (id === value ? " ✓" : ""), caption: text } : {}),
     })),
   });
   const items = [
@@ -57,6 +56,21 @@ export function instrumentSettingItems(s, apply) {
       entry("resetDisplay", t("lcd.resetDisplay"), null, true),
     ],
   });
+  if (s.plot) items.push({
+    key: "plot", label: t("lcd.plot"),
+    items: [
+      pick("grid", t("g3.grid"), [
+        ["lines", t("lcd.gridLines")], ["dots", t("lcd.gridDots")], ["off", t("lab.off")],
+      ], s.plot.grid, true),
+      pick("axes", t("g3.axis"), [
+        ["scale", t("lcd.scaled")], ["axes", t("lcd.plainAxes")], ["off", t("lab.off")],
+      ], s.plot.axes, true),
+      toggle("labels", t("g3.labels"), s.plot.labels),
+      toggle("equations", t("lcd.equations"), s.plot.equations),
+      toggle("coordinates", t("lcd.coordinates"), s.plot.coordinates),
+      entry("resetPlot", t("lcd.resetPlot"), null, true),
+    ],
+  });
   return items;
 }
 
@@ -74,6 +88,7 @@ export function createSettingPanel({ select, move, back, done }) {
   const button = byId("companionSettingsBtn");
   const toolbar = pane.querySelector(".sci-wb-topbar");
   let frame = null, savedTop = 0, focusNext = false;
+  let stopPreview;
   const active = () => !host.hidden;
   const current = () => host.querySelector('[aria-current="true"]');
   const wantsFocus = () => focusNext || host.contains(document.activeElement);
@@ -106,13 +121,19 @@ export function createSettingPanel({ select, move, back, done }) {
       if (restore) button.focus({ preventScroll: true });
     }
   };
-  function render(next, options, display) {
+  function render(next, options, display, plotPreview) {
+    if (frame !== next) {
+      stopPreview?.();
+      stopPreview = null;
+    }
     open(!!next);
     if (!next) return;
     const focus = wantsFocus();
     focusNext = false;
     const changed = frame !== next;
     if (changed) {
+      // Replacing checkmarks should leave the chosen row under the finger.
+      const top = frame && frame.label === next.label && frame.kind === next.kind ? pane.scrollTop : 0;
       frame = next;
       const heading = el("h2", {
         id: "sciWbSettingsTitle",
@@ -127,6 +148,13 @@ export function createSettingPanel({ select, move, back, done }) {
         applyInstrumentDisplay(sample, options);
         host.append(el("div", { className: "sci-hw-scope" }, [sample]));
       }
+      if (plotPreview) {
+        const sample = el("canvas", {
+          className: "instrument-plot-preview", attrs: { dir: "ltr", "aria-hidden": "true" },
+        });
+        host.append(sample);
+        stopPreview = plotPreview(sample);
+      }
       host.append(choices);
       frame.items.forEach((item, i) => {
         const row = el("button", {
@@ -135,7 +163,7 @@ export function createSettingPanel({ select, move, back, done }) {
         if (typeof item.pressed === "boolean") row.setAttribute("aria-pressed", String(item.pressed));
         if (options.numbers) row.append(el("kbd", { text: frame.shortcuts[i], attrs: { dir: "ltr" } }));
         const text = el("span", { className: "instrument-text" });
-        text.append(el("bdi", { text: item.caption ?? item.label, attrs: { dir: item.key === "exponent" ? "ltr" : "auto" } }));
+        text.append(el("bdi", { text: item.label, attrs: { dir: item.key === "exponent" ? "ltr" : "auto" } }));
         if (item.detail) text.append(el("bdi", { text: item.detail, className: "instrument-detail" }));
         row.append(text);
         const marker = item.items ? "›" : item.pressed ? "✓" : "";
@@ -146,7 +174,7 @@ export function createSettingPanel({ select, move, back, done }) {
         });
         choices.append(row);
       });
-      pane.scrollTop = 0;
+      pane.scrollTop = top;
     }
     for (const [i, node] of host.querySelectorAll("button").entries()) {
       node.setAttribute("aria-current", String(i === next.index));
