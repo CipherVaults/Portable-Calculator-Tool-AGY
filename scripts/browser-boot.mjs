@@ -126,8 +126,10 @@ export function cdpPages(httpBase) {
     return attach(await resp.json());
   }
 
-  async function findPages() {
-    const response = await fetch(httpBase + "/json/list");
+  async function findPages(timeoutMs = 5000) {
+    // A stalled WebView can keep the socket open for minutes. Bound the
+    // request itself so the caller's window discovery deadline still applies.
+    const response = await fetch(httpBase + "/json/list", { signal: AbortSignal.timeout(timeoutMs) });
     return (await response.json()).filter((t) => t.type === "page");
   }
 
@@ -136,7 +138,7 @@ export function cdpPages(httpBase) {
     let lastError = "";
     while (Date.now() < deadline) {
       try {
-        const pages = await findPages();
+        const pages = await findPages(Math.max(1, Math.min(5000, deadline - Date.now())));
         const target = pages.find(match);
         if (target) return await attach(target);
         lastError = pages.map((p) => p.url).join(", ");

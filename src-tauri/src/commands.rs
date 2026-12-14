@@ -17,7 +17,7 @@ use crate::appkey::{self, AppKeyStatus};
 
 /// Sentinel string identifying a Portable Calculator smoke-test run.
 pub const SMOKE_SENTINEL: &str = "portable-calc-smoke-test";
-const MINI_LIMIT: usize = 50;
+pub(crate) const MINI_LIMIT: usize = 50;
 const MINI_MIN_WIDTH: f64 = 290.0;
 const MINI_MIN_HEIGHT: f64 = 500.0;
 const MINI_RESIZE_MIN_HEIGHT: f64 = 480.0;
@@ -67,7 +67,7 @@ struct MiniRegistry {
     /// Promotion receivers, taken by the standby page's `mini_standby_wait`.
     standby_inbox: HashMap<String, mpsc::Receiver<MiniPromotion>>,
     standby_building: bool,
-    standby_seq: u64,
+    window_seq: u64,
     /// Set once the last visible window has closed, so no new standby starts.
     exiting: bool,
 }
@@ -81,9 +81,16 @@ impl MiniRegistry {
             standby: None,
             standby_inbox: HashMap::new(),
             standby_building: false,
-            standby_seq: 0,
+            window_seq: 0,
             exiting: false,
         }
+    }
+
+    // Labels never repeat within a process. A pending reveal timer or late
+    // Destroyed event cannot act on the next occupant of a reused slot.
+    fn next_label(&mut self, kind: &str) -> String {
+        self.window_seq += 1;
+        format!("mini-{kind}-{}", self.window_seq)
     }
 
     fn take_awaiting(&mut self, label: &str) -> bool {
@@ -116,6 +123,9 @@ pub struct AppState {
     pub initial_lang: Option<String>,
     pub initial_scale: Option<String>,
     pub initial_contrast: Option<String>,
+    // A WebView2 build can re-enter the native event loop. Serialize builders
+    // separately from Mini bookkeeping so ready, close and paint can still run.
+    window_launch: Mutex<()>,
     minis: Mutex<MiniRegistry>,
 }
 
@@ -140,6 +150,7 @@ impl AppState {
             initial_lang: prefs.lang,
             initial_scale: prefs.scale,
             initial_contrast: prefs.contrast,
+            window_launch: Mutex::new(()),
             minis: Mutex::new(MiniRegistry::new()),
         }
     }
@@ -557,10 +568,11 @@ pub fn launch_mini_window(
     new_window: bool,
 ) -> Result<(), String> {
     let state = app.state::<AppState>();
+    let _launch = state.window_launch.lock().map_err(|_| "mini_unavailable")?;
+    let windows = app.webview_windows();
     let (slot, standby) = {
         let mut reg = lock_minis(&state)?;
         reg.exiting = false;
-        let windows = app.webview_windows();
         if !new_window {
             let shown = reg.slots.iter().flatten().find(|label| {
                 windows.contains_key(label.as_str()) && !reg.awaiting_paint.contains(label)
@@ -658,8 +670,12 @@ pub fn launch_mini_window(
         }
     }
 
-    let label = format!("mini-{number}");
-    lock_minis(&state)?.awaiting_paint.push(label.clone());
+    let label = {
+        let mut reg = lock_minis(&state)?;
+        let label = reg.next_label("window");
+        reg.awaiting_paint.push(label.clone());
+        label
+    };
     let builder = WebviewWindowBuilder::new(
         app,
         label.clone(),
@@ -742,6 +758,9 @@ fn app_in_use(app: &AppHandle, except: &str) -> bool {
 /// stored data, so promotion boots it on current settings, history and session.
 fn prepare_standby_mini(app: &AppHandle) {
     let state = app.state::<AppState>();
+    let Ok(_launch) = state.window_launch.lock() else {
+        return;
+    };
     let (label, promote) = {
         let Ok(mut reg) = state.minis.lock() else {
             return;
@@ -750,8 +769,7 @@ fn prepare_standby_mini(app: &AppHandle) {
             return;
         }
         reg.standby_building = true;
-        reg.standby_seq += 1;
-        let label = format!("mini-standby-{}", reg.standby_seq);
+        let label = reg.next_label("standby");
         let (promote, receiver) = mpsc::channel();
         // Register the receiver first: the page may ask for it before build() returns.
         reg.standby_inbox.insert(label.clone(), receiver);
@@ -890,6 +908,11 @@ fn with_app_icon<'a>(
 
 /// Helper to create or focus the full desktop main window.
 pub fn open_or_focus_main_window(app: &AppHandle, smoke_test: bool) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    let _launch = state
+        .window_launch
+        .lock()
+        .map_err(|_| "window_unavailable")?;
     if let Some(win) = app.get_webview_window("main") {
         return win
             .unminimize()
@@ -902,7 +925,6 @@ pub fn open_or_focus_main_window(app: &AppHandle, smoke_test: bool) -> Result<()
     } else {
         "Portable Calculator Tool".to_string()
     };
-    let state = app.state::<AppState>();
     let mut path = String::from("index.html");
     append_display_query(
         &mut path,
@@ -951,6 +973,17 @@ pub fn get_launch_config(window: WebviewWindow, state: State<'_, AppState>) -> L
     }
 }
 
+// Do not tie up the async executor waiting on a build, the launch lock or a
+// WebView message. The parked page still needs it to accept its promotion.
+async fn window_task<F>(task: F) -> Result<(), String>
+where
+    F: FnOnce() -> Result<(), String> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(task)
+        .await
+        .map_err(|_| "window_unavailable".to_string())?
+}
+
 #[tauri::command]
 pub async fn open_mini_window(
     app: AppHandle,
@@ -959,7 +992,8 @@ pub async fn open_mini_window(
     view: Option<String>,
 ) -> Result<(), String> {
     let view = view.as_deref().and_then(parse_mini_view);
-    launch_mini_window(&app, theme.as_deref(), lang.as_deref(), view, false)
+    window_task(move || launch_mini_window(&app, theme.as_deref(), lang.as_deref(), view, false))
+        .await
 }
 
 #[tauri::command]
@@ -970,7 +1004,8 @@ pub async fn open_new_mini_window(
     view: Option<String>,
 ) -> Result<(), String> {
     let view = view.as_deref().and_then(parse_mini_view);
-    launch_mini_window(&app, theme.as_deref(), lang.as_deref(), view, true)
+    window_task(move || launch_mini_window(&app, theme.as_deref(), lang.as_deref(), view, true))
+        .await
 }
 
 /// A Mini opens only as Basic (`standard`) or Scientific Pro (`scientific`).
@@ -990,29 +1025,37 @@ pub async fn open_manual_window(
     scale: Option<String>,
     contrast: Option<String>,
 ) -> Result<(), String> {
-    if let Some(existing) = app.get_webview_window("manual") {
-        let _ = existing.unminimize();
-        let _ = existing.show();
-        let _ = existing.set_focus();
-        return Ok(());
-    }
-    let mut url = "manual/index.html".to_string();
-    append_display_query(
-        &mut url,
-        theme.as_deref(),
-        lang.as_deref(),
-        scale.as_deref(),
-        contrast.as_deref(),
-    );
-    WebviewWindowBuilder::new(&app, "manual", WebviewUrl::App(url.into()))
-        .title("Portable Calculator Tool — User Manual")
-        .additional_browser_args(WEBVIEW_ARGS)
-        .inner_size(1020.0, 740.0)
-        .min_inner_size(640.0, 520.0)
-        .resizable(true)
-        .build()
-        .map_err(|_| "manual_window_failed".to_string())?;
-    Ok(())
+    window_task(move || {
+        let state = app.state::<AppState>();
+        let _launch = state
+            .window_launch
+            .lock()
+            .map_err(|_| "manual_window_failed")?;
+        if let Some(existing) = app.get_webview_window("manual") {
+            let _ = existing.unminimize();
+            let _ = existing.show();
+            let _ = existing.set_focus();
+            return Ok(());
+        }
+        let mut url = "manual/index.html".to_string();
+        append_display_query(
+            &mut url,
+            theme.as_deref(),
+            lang.as_deref(),
+            scale.as_deref(),
+            contrast.as_deref(),
+        );
+        WebviewWindowBuilder::new(&app, "manual", WebviewUrl::App(url.into()))
+            .title("Portable Calculator Tool — User Manual")
+            .additional_browser_args(WEBVIEW_ARGS)
+            .inner_size(1020.0, 740.0)
+            .min_inner_size(640.0, 520.0)
+            .resizable(true)
+            .build()
+            .map_err(|_| "manual_window_failed".to_string())?;
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -1083,7 +1126,7 @@ pub fn window_resize_mini(
 
 #[tauri::command]
 pub async fn open_main_window(app: AppHandle) -> Result<(), String> {
-    open_or_focus_main_window(&app, false)
+    window_task(move || open_or_focus_main_window(&app, false)).await
 }
 
 #[tauri::command]
@@ -1239,6 +1282,22 @@ mod tests {
             reserve_mini_slot(&mut opening, |i| live.contains(&i)),
             Ok(6)
         );
+    }
+
+    #[test]
+    fn late_reveal_and_close_do_not_touch_a_reused_slot() {
+        let mut reg = MiniRegistry::new();
+        let first = reg.next_label("window");
+        reg.slots[0] = Some(first.clone());
+        reg.awaiting_paint.push(first.clone());
+        reg.forget(&first);
+        let second = reg.next_label("window");
+        reg.slots[0] = Some(second.clone());
+        reg.awaiting_paint.push(second.clone());
+        assert!(!reg.take_awaiting(&first));
+        reg.forget(&first);
+        assert_eq!(reg.slots[0].as_ref(), Some(&second));
+        assert!(reg.take_awaiting(&second));
     }
 
     #[test]

@@ -68,6 +68,36 @@ async function closeWindow(page) {
   throw Error("Native window did not close");
 }
 
+// A fast series of Calculator-key commands may arrive while WebView2
+// is creating the next standby. Every request must finish, even the ones
+// that arrive during another build. Use the same isolated QA namespace.
+async function checkLaunchBurst(main) {
+  const modes = ["standard", "scientific", "standard", "scientific"];
+  const commands = modes.map(mode => spawn(exe, ["--visual-qa", "--mini", "--view=" + mode],
+    { env, windowsHide: true, stdio: "ignore" }));
+  try {
+    const exits = Promise.all(commands.map(proc => once(proc, "exit").then(([code]) => code)));
+    const requests = [main.evaluate('window.__TAURI__.core.invoke("open_new_mini_window",{view:"standard"})')];
+    const spawned = [...modes, "standard"];
+    const slots = spawned.map((_, index) =>
+      attach(t => new URL(t.url).searchParams.get("slot") === String(index + 1)));
+    assert.deepEqual(await Promise.race([exits, delay(10000, [])]), modes.map(() => 0));
+    await Promise.all(requests);
+    const opened = await Promise.all(slots);
+    const actual = await Promise.all(opened.map(async page => {
+      await page.waitFor("document.documentElement.dataset.activeTool === new URL(location.href).searchParams.get('view')");
+      assert.deepEqual(page.getErrors(), []);
+      return page.evaluate("document.documentElement.dataset.activeTool");
+    }));
+    assert.deepEqual(actual.slice().sort(), spawned.sort());
+    assert.equal(new Set(opened.map(p => p.targetId)).size, spawned.length);
+    await Promise.all(opened.map(closeWindow));
+    return actual;
+  } finally {
+    for (const proc of commands) if (proc.exitCode === null) proc.kill();
+  }
+}
+
 async function calculatorKey(slot, view) {
   // The registered AppKey command line is "<exe> --mini". --visual-qa
   // selects the isolated instance's namespace on both sides of this launch.
@@ -141,6 +171,14 @@ try {
   receipt.restoredBasic = await resumed.evaluate('({width:innerWidth,height:innerHeight,history:new URL(location.href).searchParams.get("hist")})');
   assert.equal(receipt.restoredBasic.history, "1");
   await closeWindow(resumed);
+  if (process.argv.includes("--stress")) {
+    receipt.bursts = [];
+    for (let i = 0; i < 3; i++) {
+      if (i === 1) await delay(1200);
+      receipt.bursts.push(await checkLaunchBurst(main));
+    }
+    console.log("Repeated Mini launch bursts", receipt.bursts);
+  }
   await click(main, "#manualTopBtn");
   const manual = await attach(t => new URL(t.url).pathname === "/manual/index.html", false);
   await manual.waitFor('document.querySelector(".reader-live .reader-lang-select")?.getClientRects().length > 0');

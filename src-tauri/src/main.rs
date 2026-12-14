@@ -113,21 +113,18 @@ fn main() {
 
     let mut builder = tauri::Builder::default().invoke_system(include_str!("ipc.js"));
 
+    // The Windows single-instance callback runs in the window procedure. A
+    // WebView2 build pumps messages and can re-enter it during standby refill.
+    // Return immediately, even when a launch arrives before setup finishes.
+    let mut forwarded = None;
     if !smoke_test && !flags.no_single_instance {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            let second = parse_cli_flags(&argv);
-            if second.mini {
-                let _ = launch_mini_window(
-                    app,
-                    second.theme.as_deref(),
-                    second.lang.as_deref(),
-                    second.view.as_deref(),
-                    true,
-                );
-            } else {
-                let _ = open_or_focus_main_window(app, false);
-            }
-        }));
+        let (send, receive) = std::sync::mpsc::sync_channel(commands::MINI_LIMIT + 1);
+        forwarded = Some(receive);
+        builder = builder.plugin(tauri_plugin_single_instance::init(
+            move |app, argv, _cwd| {
+                let _ = send.try_send((app.clone(), parse_cli_flags(&argv)));
+            },
+        ));
     }
 
     let mut context = tauri::generate_context!();
@@ -162,6 +159,26 @@ fn main() {
                 )?;
             } else {
                 open_or_focus_main_window(app.handle(), smoke_test)?;
+            }
+
+            if let Some(requests) = forwarded {
+                std::thread::Builder::new()
+                    .name("window-launch".into())
+                    .spawn(move || {
+                        for (handle, second) in requests {
+                            if second.mini {
+                                let _ = launch_mini_window(
+                                    &handle,
+                                    second.theme.as_deref(),
+                                    second.lang.as_deref(),
+                                    second.view.as_deref(),
+                                    true,
+                                );
+                            } else {
+                                let _ = open_or_focus_main_window(&handle, false);
+                            }
+                        }
+                    })?;
             }
 
             // A hidden standby Mini makes the next Mini open at once (never in smoke tests).
