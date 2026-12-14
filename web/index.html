@@ -69,13 +69,13 @@
     </div>
   </header>
 
-  <!-- Compact Mini Pop-Out Header (visible only in Mini mode — single sleek 38px bar with normal OS captions) -->
+  <!-- Compact Mini Pop-Out Header (visible only in Mini mode — single 36px bar with normal OS captions) -->
   <template data-native-controls><div class="mini-header-bar" id="miniHeaderBar">
     <div class="mini-header-start" id="miniDragRegion">
       <span class="app-theme-icon-slot mini-app-icon-slot" id="miniThemeIcon" aria-hidden="true"></span>
       <div class="tool-tabs mini-mode-tabs" role="tablist" aria-label="Mini calculator mode" data-i18n-aria-label="access.miniMode">
-        <button class="tool-tab active" id="miniTabStandardBtn" type="button" role="tab" aria-selected="true" data-i18n="mini.basic">Basic</button>
-        <button class="tool-tab" id="miniTabScientificBtn" type="button" role="tab" aria-selected="false" data-i18n="mini.sciPro">Sci Pro</button>
+        <button class="tool-tab active" id="miniTabStandardBtn" type="button" role="tab" aria-selected="true" aria-controls="tool-standard" title="Basic" data-i18n-title="mini.basic"><span data-i18n="mini.basic">Basic</span></button>
+        <button class="tool-tab" id="miniTabScientificBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-scientific" title="Scientific Pro · AGY-100 PRO" data-i18n-title="mini.advanced"><span class="mini-full" data-i18n="tool.scientific">Scientific</span><span class="mini-short" data-i18n="mini.sciPro">Sci</span></button>
       </div>
     </div>
     <div class="mini-header-actions">

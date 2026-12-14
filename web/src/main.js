@@ -12,7 +12,7 @@ import { connectDesktop } from "./desktop-session.js";
 import { byId, copyToClipboard, downloadTextFile, el, trapTabKey } from "./dom.js";
 import { platformCapabilities, observePlatform, unsupportedPlatform } from "./platform-capabilities.js";
 import { offerMiniMigration } from "./mini-migration.js";
-import { fitScientificMini, isFittedScientificMini } from "./mini-windows.js";
+import { fitMiniTabs, fitScientificMini, isFittedScientificMini } from "./mini-windows.js";
 import {
   LOCALE_META,
   applyI18nToDom,
@@ -2297,6 +2297,8 @@ async function boot() {
     miniStdBtn?.setAttribute("aria-selected", String(activeTool === "standard"));
     miniSciBtn?.classList.toggle("active", activeTool === "scientific");
     miniSciBtn?.setAttribute("aria-selected", String(activeTool === "scientific"));
+    if (miniStdBtn) miniStdBtn.tabIndex = activeTool === "standard" ? 0 : -1;
+    if (miniSciBtn) miniSciBtn.tabIndex = activeTool === "scientific" ? 0 : -1;
 
     document.documentElement.dataset.activeTool = activeTool;
     syncPhoneWorkspace();
@@ -2683,8 +2685,8 @@ async function boot() {
     modals.openSettings();
   });
 
-  byId("mainToolTabs")?.addEventListener("keydown", (ev) => {
-    const visibleTabs = [...document.querySelectorAll("#mainToolTabs [data-tool-tab]")].filter(
+  function moveTab(ev) {
+    const visibleTabs = [...ev.currentTarget.querySelectorAll('[role="tab"]')].filter(
       (btn) => !btn.classList.contains("hidden"),
     );
     if (visibleTabs.length < 2) return;
@@ -2699,10 +2701,12 @@ async function boot() {
     if (nextIdx >= 0) {
       ev.preventDefault();
       const target = visibleTabs[nextIdx];
-      target.click();
+      if (target !== document.activeElement) target.click();
       target.focus();
     }
-  });
+  }
+  byId("mainToolTabs")?.addEventListener("keydown", moveTab);
+  document.querySelector(".mini-mode-tabs")?.addEventListener("keydown", moveTab);
 
   function refreshLocalizedUi() {
     applyI18nToDom(document);
@@ -3569,6 +3573,7 @@ async function boot() {
   syncHistoryModeBadge();
   applyFocusProfileTabs();
   setActiveTool(activeTool, false, { keepSpecimen: specimenOpen });
+  if (isMiniMode) fitMiniTabs(byId("miniHeaderBar"));
   syncThemeAppIcons();
   modals.syncAboutUi();
   renderStoreSafetyBanner();

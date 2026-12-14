@@ -17,7 +17,7 @@ assert.equal(process.platform, "win32");
 const exe = fileURLToPath(new URL("../target/release/portable-calculator-tool.exe", import.meta.url));
 const proof = resolve(process.argv[2] || "target/visual-qa/desktop-tray");
 mkdirSync(proof, { recursive: true });
-const receipt = { sha256: createHash("sha256").update(readFileSync(exe)).digest("hex"), layouts: [], exits: [] };
+const receipt = { sha256: createHash("sha256").update(readFileSync(exe)).digest("hex"), layouts: [], headers: [], exits: [] };
 const log = () => writeFileSync(join(proof, "tray.json"), JSON.stringify(receipt, null, 2) + "\n");
 const isCalc = p => new URL(p.url).hostname === "tauri.localhost" && ["/", "/index.html"].includes(new URL(p.url).pathname);
 const standby = p => isCalc(p) && new URL(p.url).searchParams.has("standby");
@@ -102,7 +102,73 @@ async function verify(profile, args, run) {
   }
 }
 
+// Use rendered bounds. An intact string can still be covered by another
+// control at 150% text size or after the direction changes.
+function inspectMiniHeader() {
+  const bar = document.getElementById("miniHeaderBar");
+  const frame = bar.getBoundingClientRect();
+  const buttons = [...bar.querySelectorAll("button")].filter(b => b.getClientRects().length > 0);
+  const rects = buttons.map(button => button.getBoundingClientRect());
+  const tabs = buttons.filter(b => b.getAttribute("role") === "tab");
+  const inside = (r, box) => r.left >= box.left - 1 && r.right <= box.right + 1 &&
+    r.top >= box.top - 1 && r.bottom <= box.bottom + 1;
+  const overlap = rects.some((r,i) => rects.slice(i + 1).some(s => r.right > s.left + .5 && r.left < s.right - .5));
+  const visible = rects.every((r,i) => inside(r,frame) && r.width >= 23 && r.height >= 23 &&
+    document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("button") === buttons[i]);
+  const symbols = bar.dataset.tabs === "symbols";
+  const readable = tabs.length === 2 && tabs.every(b => {
+    const labels = [...b.querySelectorAll("svg, span")].filter(x => x.getClientRects().length);
+    if (labels.length !== 1) return false;
+    const label = labels[0].getBoundingClientRect();
+    return label.width > 0 && inside(label, b.getBoundingClientRect()) && b.title &&
+      (symbols ? b.getAttribute("aria-label") === b.title : labels[0].textContent.trim().length > 0);
+  });
+  const selected = tabs.filter(b => b.tabIndex === 0 && b.getAttribute("aria-selected") === "true").length === 1;
+  const free = bar.querySelector(".mini-header-start").getBoundingClientRect().width -
+    bar.querySelector(".mini-mode-tabs").getBoundingClientRect().width;
+  return {fit:bar.dataset.tabs || "full",symbols,visible,readable,overlap,selected,free,lang:document.documentElement.lang,width:innerWidth};
+}
+
+// WebView2 may deliver a native resize after the selected tab has changed.
+async function settledHeader() {
+  await document.fonts.ready;
+  let last;
+  let stable = 0;
+  const limit = performance.now() + 3000;
+  while (stable < 4 && performance.now() < limit) {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    const current = [innerWidth,innerHeight,document.getElementById("miniHeaderBar").dataset.tabs].join("/");
+    stable = current === last ? stable + 1 : 0;
+    last = current;
+  }
+  return stable >= 4;
+}
+
+async function checkTabs(page, key) {
+  assert(await page.evaluate("(" + settledHeader.toString() + ")()"), "Mini did not settle");
+  const bar = await page.evaluate("(" + inspectMiniHeader.toString() + ")()");
+  receipt.headers.push({key,...bar});
+  log();
+  if (["ja","zh-Hans","ko","ar","de","ru","en"].includes(bar.lang)) {
+    writeFileSync(join(proof, key + "-bar.png"),Buffer.from(await page.screenshotBase64(),"base64"));
+  }
+  assert(bar.visible && bar.readable && !bar.overlap && bar.selected && bar.free >= 12, key + " " + JSON.stringify(bar));
+}
+async function checkTabKeys(page, mode) {
+  const scientific = mode === "scientific";
+  const before = scientific ? "miniTabScientificBtn" : "miniTabStandardBtn";
+  const after = scientific ? "miniTabStandardBtn" : "miniTabScientificBtn";
+  await page.evaluate(before + ".focus()");
+  for (const [key, target] of [["ArrowRight",after],["ArrowLeft",before]]) {
+    for (const type of ["keyDown","keyUp"]) await page.send("Input.dispatchKeyEvent", {type,key,code:key,windowsVirtualKeyCode:key==="ArrowRight"?39:37});
+    await page.waitFor(target + '.tabIndex === 0 && document.activeElement.id === "' + target + '"');
+    await page.waitFor(target + '.getAttribute("aria-selected") === "true"');
+    assert(await page.evaluate("(" + settledHeader.toString() + ")()"));
+  }
+}
+
 async function ask(page, key) {
+  if (key.startsWith("mini-")) await checkTabs(page, key);
   await page.evaluate(request);
   await page.waitFor('desktopClose.open && document.activeElement.id === "desktopKeep"');
   const state = await page.evaluate('(() => {' +
@@ -260,6 +326,7 @@ for (const [lang, view, theme] of [["ja","scientific","daylight"],["ar","standar
         '; settingsLangSelect.dispatchEvent(new Event("change",{bubbles:true}))');
       await mini.waitFor("document.documentElement.lang===" + JSON.stringify(lang));
     }
+    await checkTabKeys(mini, view);
     assert.equal((await ask(mini,"mini-"+lang)).lang,lang);
     await pressed(mini, "desktopQuit");
   });

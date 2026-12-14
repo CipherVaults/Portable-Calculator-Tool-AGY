@@ -585,11 +585,9 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
   min-block-size: 36px;
 }
 :root[data-active-tool="scientific"] body.is-mini-mode #miniHistoryBtn { display: none; }
-@media (max-width: 290px) {
-  body.is-mini-mode .mini-header-start, body.is-mini-mode .mini-header-actions { gap: 0; }
-  body.is-mini-mode .mini-header-actions .mini-tool-btn,
-  body.is-mini-mode .mini-win-captions .win-caption-btn { inline-size: 20px; }
-  body.is-mini-mode .mini-header-bar { padding-inline-start: 2px; gap: 0; }
+@media (max-width: 275px) {
+  body.is-mini-mode .mini-header-actions { gap: 0; }
+  body.is-mini-mode .mini-header-bar { padding-inline: 2px; gap: 0; }
 }
 @media (max-width: 960px) {
   .sci-workbench-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }

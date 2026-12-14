@@ -1389,43 +1389,93 @@ body.is-mini-mode .calc-grid {
   }
 }
 
-body.is-mini-mode .mini-header-bar .tool-tabs {
-  display: inline-flex;
-  inline-size: auto;
-  width: auto;
-  max-inline-size: none;
-  flex-shrink: 0;
+/* One row includes both mode switches, the window tools and native captions.
+   Keep a stable height even with larger text and fallback fonts. */
+body.is-mini-mode .mini-header-start {
+  flex: 1 1 0;
 }
-
+body.is-mini-mode .mini-header-bar .mini-mode-tabs {
+  display: inline-flex;
+  inline-size: max-content;
+  max-inline-size: none;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+}
 body.is-mini-mode .mini-header-bar .tool-tab {
-  padding-block: 0.2rem;
-  padding-inline: 0.48rem;
-  min-block-size: 24px;
-  font-size: 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-inline-size: 30px;
+  block-size: 28px;
+  padding-block: 0;
+  padding-inline: clamp(5px, .42rem, 8px);
+  line-height: 1.25;
+  font-size: .72rem;
   white-space: nowrap;
-  overflow: visible;
-  text-overflow: clip;
   border-inline-start: none;
   border-block-start: none;
 }
-
-@media (max-width: 325px) {
+.mini-mode-tabs svg, .mini-header-bar[data-tabs] .mini-app-icon-slot,
+.mini-header-bar:not([data-tabs="brief"]) .mini-short,
+.mini-header-bar[data-tabs="brief"] .mini-full,
+.mini-header-bar[data-tabs="symbols"] .mini-mode-tabs span {
+  display: none;
+}
+body.is-mini-mode .mini-header-bar[data-tabs="symbols"] .tool-tab {
+  inline-size: 32px;
+  padding-inline: 0;
+}
+.mini-header-bar[data-tabs="symbols"] .mini-mode-tabs svg {
+  display: block;
+  inline-size: 18px;
+  block-size: 18px;
+}
+body.is-mini-mode .mini-header-bar {
+  gap: 3px;
+  padding-inline: 5px 0;
+}
+:root[dir="rtl"] body.is-mini-mode .mini-header-bar {
+  padding-inline: 0 5px;
+}
+body.is-mini-mode .mini-win-captions {
+  margin-inline: 0;
+}
+body.is-mini-mode .mini-win-captions .win-caption-btn {
+  min-inline-size: 24px;
+  min-block-size: 26px;
+}
+:root[data-theme="retro"] body.is-mini-mode .mini-win-captions {
+  align-items: center;
+  padding-inline: 0;
+  margin-inline: 0;
+}
+:root[data-theme="retro"] body.is-mini-mode .mini-header-bar {
+  padding-inline: 4px;
+}
+body.is-mini-mode .mini-header-actions .mini-tool-btn {
+  inline-size: 24px;
+  min-inline-size: 24px;
+}
+@media (max-width: 360px) {
   body.is-mini-mode .mini-app-icon-slot {
     display: none;
   }
-
-  body.is-mini-mode .mini-header-actions .mini-tool-btn {
-    inline-size: 22px;
-  }
-
   body.is-mini-mode .mini-win-captions .win-caption-btn {
     inline-size: 26px;
   }
-
   body.is-mini-mode .mini-header-bar .tool-tab {
-    padding-inline: 0.36rem;
-    font-size: 0.68rem;
+    padding-inline: 5px;
+    font-size: .68rem;
   }
+}
+
+@media (max-width: 310px) {
+  body.is-mini-mode .mini-header-bar { gap: 2px; }
+  body.is-mini-mode .mini-header-bar[data-tabs="symbols"] .tool-tab { inline-size: 30px; }
+  body.is-mini-mode .mini-win-captions .win-caption-btn { inline-size: 24px; }
 }
 
 /* ========================================================================= */

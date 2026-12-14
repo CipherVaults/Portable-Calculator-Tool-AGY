@@ -1,3 +1,4 @@
+import { drawInstrumentGlyph } from "./tools/instrument-glyphs.js";
 import { unsupportedPlatform } from "./platform-capabilities.js";
 
 export const SCIENTIFIC_RISE = 187.5 / 88;
@@ -29,3 +30,37 @@ export function fitScientificMini(width, height, dragging = false) {
 export async function openWebMini() { return unsupportedPlatform(); }
 export async function registerWebMini() { return unsupportedPlatform(); }
 export function focusWebMain() { return unsupportedPlatform(); }
+
+// Measure the actual translated text. Font substitution, scaling and the
+// optional History button all change what fits in a native Mini title bar.
+export function fitMiniTabs(bar) {
+  const start = bar.querySelector(".mini-header-start");
+  const tabs = bar.querySelector(".mini-mode-tabs");
+  const buttons = [...tabs.querySelectorAll("[role=tab]")];
+  for (const [i, button] of buttons.entries()) {
+    button.append(drawInstrumentGlyph(i ? "radical" : "calculate"));
+  }
+  const fit = () => {
+    if (!bar.isConnected || !bar.clientWidth) return;
+    delete bar.dataset.tabs;
+    const available = start.getBoundingClientRect().width;
+    const labelWidth = tabs.getBoundingClientRect().width;
+    const logo = start.querySelector(".mini-app-icon-slot").getBoundingClientRect().width;
+    const gap = parseFloat(getComputedStyle(start).columnGap) || 0;
+    // The logo doubles as a drag target. Leave a grab area without it too.
+    if (labelWidth + Math.max(18, logo + gap) > available) {
+      bar.dataset.tabs = labelWidth + 18 <= available ? "labels" : "brief";
+      if (tabs.getBoundingClientRect().width + 18 > available) bar.dataset.tabs = "symbols";
+    }
+    for (const button of buttons) {
+      if (bar.dataset.tabs === "symbols") button.setAttribute("aria-label", button.title);
+      else button.removeAttribute("aria-label");
+    }
+  };
+  new ResizeObserver(fit).observe(start);
+  new MutationObserver(fit).observe(document.documentElement, {
+    attributes: true, attributeFilter: ["lang", "dir", "data-theme", "data-scale", "data-active-tool"],
+  });
+  document.fonts?.ready.then(fit);
+  fit();
+}
