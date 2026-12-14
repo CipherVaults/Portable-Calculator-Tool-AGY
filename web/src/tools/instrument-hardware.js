@@ -165,7 +165,7 @@ function connectKeypad(deck, onKey, lightKey) {
     pointerKind = event.pointerType;
     if (pointerKind === "mouse" || pointerKind === "touch") event.preventDefault();
     held = { button, pointerId: event.pointerId, touch: pointerKind === "touch", repeated: false };
-    button.classList.add("is-pointer-down");
+    lightKey(button, "pointer");
     timer = window.setTimeout(repeat, 450);
   });
   deck.addEventListener("mousedown", (event) => {
@@ -220,7 +220,7 @@ function connectKeypad(deck, onKey, lightKey) {
       return;
     }
     if (event.key === " ") spaceKey = button;
-    lightKey(button, event.key === " ");
+    lightKey(button, event.key === " " ? "space" : "flash");
   });
   deck.addEventListener("keyup", event => { if (event.key === " ") releaseSpace(); });
   deck.addEventListener("focusout", releaseSpace);
@@ -249,15 +249,30 @@ export function mountInstrumentHardware(card, onKey) {
   }));
   deck.replaceChildren(fragment);
   const flashes = new WeakMap();
-  function lightKey(button, held = false) {
+  function clearCue(button) {
+    clearTimeout(flashes.get(button));
+    flashes.delete(button);
+    button.classList.remove("is-key-pressed");
+  }
+  function lightKey(button, source = "flash") {
     if (!button) return;
+    const id = button.dataset.keyId;
+    // A pointer holds the Page cap at one end. Keyboard shortcuts still act,
+    // but cannot pivot it through the finger or leave both ends depressed.
+    if (id === "page-up" || id === "page-down") {
+      const opposite = keys.get(id === "page-up" ? "page-down" : "page-up");
+      if (opposite.classList.contains("is-pointer-down")) return;
+      clearCue(opposite);
+    }
+    if (source === "pointer") {
+      button.classList.add("is-pointer-down");
+      return;
+    }
     // A rapid second stroke owns the release time of this cap alone.
     clearTimeout(flashes.get(button));
+    flashes.delete(button);
     button.classList.add("is-key-pressed");
-    if (!held) flashes.set(button, window.setTimeout(() => {
-      button.classList.remove("is-key-pressed");
-      flashes.delete(button);
-    }, 110));
+    if (source === "flash") flashes.set(button, window.setTimeout(() => clearCue(button), 110));
   }
   connectKeypad(deck, onKey, lightKey);
   let liveRegion = card.querySelector("#sciModifierLive");

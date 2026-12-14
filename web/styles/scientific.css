@@ -694,13 +694,81 @@
   inline-size: calc(104 * var(--sci-u));
   block-size: calc(16 * var(--sci-u));
 }
+/* Two buttons share one moving cap. Only its skin and the printed arrows
+   move. The well and both accessible touch targets stay registered. */
 .instrument-rocker {
   inset-inline-start: calc(296.7 * var(--sci-u));
   inset-block-start: calc(317.4 * var(--sci-u));
   inline-size: calc(36.6 * var(--sci-u));
   block-size: calc(83.6 * var(--sci-u));
-  background: var(--face-graphite);
-  box-shadow: inset 0 calc(-2 * var(--sci-u)) 0 calc(1.8 * var(--sci-u)) var(--face-well);
+  pointer-events: none;
+  box-shadow: 0 0 0 calc(.6 * var(--sci-u)) var(--face-contact),
+    0 calc(1.5 * var(--sci-u)) calc(1.7 * var(--sci-u)) var(--face-contact);
+}
+.instrument-rocker::before, .instrument-rocker::after {
+  content: "";
+  position: absolute;
+  transform-origin: center;
+}
+.instrument-rocker::before {
+  inset: calc(.7 * var(--sci-u)) calc(1.1 * var(--sci-u)) calc(2.6 * var(--sci-u));
+  border-radius: inherit;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--face-screen) 6%, transparent), transparent 43%),
+    var(--face-graphite);
+  box-shadow:
+    inset 0 calc(.85 * var(--sci-u)) calc(.65 * var(--sci-u)) color-mix(in srgb, var(--face-screen) 25%, transparent),
+    inset 0 calc(-1.2 * var(--sci-u)) calc(1.4 * var(--sci-u)) var(--face-contact),
+    0 calc(1.4 * var(--sci-u)) 0 var(--face-contact);
+}
+/* The narrow raised grip catches a highlight on one edge of each rib. */
+.instrument-rocker::after {
+  --ridge-step: calc(3.25 * var(--sci-u));
+  --ridge-glint: color-mix(in srgb, var(--face-screen) 19%, transparent);
+  --ledge: calc(.68 * var(--sci-u));
+  inset-inline: 23%;
+  inset-block-start: calc(50% - 1.1 * var(--sci-u));
+  block-size: calc(.95 * var(--sci-u));
+  border-radius: var(--sci-u);
+  background: var(--face-contact);
+  box-shadow:
+    0 calc(-1 * var(--ridge-step) - var(--ledge)) 0 var(--ridge-glint),
+    0 calc(-1 * var(--ridge-step)) 0 var(--face-contact),
+    0 calc(-1 * var(--ledge)) 0 var(--ridge-glint),
+    0 calc(var(--ridge-step) - var(--ledge)) 0 var(--ridge-glint),
+    0 var(--ridge-step) 0 var(--face-contact);
+}
+.instrument-rocker:has(+ .instrument-deck [data-key-id="page-up"]:is(.is-pointer-down, .is-key-pressed)) {
+  --page-pitch: 3.2deg;
+  --page-edge: 0deg;
+  --pivot-settle: .6;
+}
+.instrument-rocker:has(+ .instrument-deck [data-key-id="page-down"]:is(.is-pointer-down, .is-key-pressed)) {
+  --page-pitch: -3.2deg;
+  --page-edge: 180deg;
+  --pivot-settle: .13;
+}
+.instrument-rocker:has(+ .instrument-deck [data-key-id^="page-"]:is(.is-pointer-down, .is-key-pressed))::before {
+  background: linear-gradient(var(--page-edge), transparent 27%, var(--face-contact) 116%), var(--face-graphite);
+  box-shadow: inset 0 0 var(--sci-u) var(--face-contact),
+    inset 0 calc(.45 * var(--sci-u)) 0 color-mix(in srgb, var(--face-screen) 13%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-tactile-keys="off"]) .instrument-rocker::before,
+  :root:not([data-tactile-keys="off"]) .instrument-rocker::after {
+    transition: transform .085s ease-out;
+  }
+  :root:not([data-tactile-keys="off"]) .instrument-rocker:has(+ .instrument-deck [data-key-id^="page-"]:is(.is-pointer-down, .is-key-pressed))::before,
+  :root:not([data-tactile-keys="off"]) .instrument-rocker:has(+ .instrument-deck [data-key-id^="page-"]:is(.is-pointer-down, .is-key-pressed))::after {
+    transform: perspective(calc(116 * var(--sci-u))) translateY(calc(var(--pivot-settle) * var(--sci-u)))
+      translateZ(calc(-2.65 * var(--sci-u))) rotateX(var(--page-pitch));
+    transition-duration: .05s;
+  }
+  :root:not([data-tactile-keys="off"]) #tool-scientific:not(.instrument-enlarged)
+    .instrument-deck:has([data-key-id^="page-"]:is(.is-pointer-down, .is-key-pressed))
+    .instrument-key[data-key-id^="page-"]:not(.is-pointer-down, .is-key-pressed) .instrument-cap {
+    translate: 0 min(.19px, calc(.105 * var(--sci-u)));
+  }
 }
 .instrument-deck { display: contents; }
 .instrument-key[data-column="0"] { --cx: 52; }

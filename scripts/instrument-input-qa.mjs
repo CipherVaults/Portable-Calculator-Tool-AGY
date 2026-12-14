@@ -96,11 +96,49 @@ export async function verifyInstrumentInput(browser, server) {
       await page.keyboard.press("+");
       assert.deepEqual(await held("is-key-pressed"), ["plus"]);
       assert.equal(await expression.inputValue(), "77+");
+      // Both ends belong to one cap. Reverse it before the first 110 ms
+      // keyboard cue fades, then hand it directly to the pointer.
+      await tick(150);
+      const pageUp = await centre("page-up");
+      const pageDown = await centre("page-down");
+      const turn = async (keyName, direction) => {
+        await key("page-up").focus();
+        await page.keyboard.press(keyName);
+        assert.deepEqual(await held("is-key-pressed"), [direction]);
+        await tick(45);
+      };
+      await turn("PageDown", "page-down");
+      await turn("PageUp", "page-up");
+      await turn("PageDown", "page-down");
+      await tick(70);
+      assert.deepEqual(await held("is-key-pressed"), []);
+      for (const [half, opposite, point] of [
+        ["page-up", "PageDown", pageUp], ["page-down", "PageUp", pageDown],
+      ]) {
+        await key(half).focus();
+        await page.keyboard.press(opposite);
+        await finger("touchStart", point);
+        assert.deepEqual(await held("is-pointer-down"), [half]);
+        assert.deepEqual(await held("is-key-pressed"), []);
+        await page.keyboard.press(opposite);
+        assert.deepEqual(await held("is-key-pressed"), []);
+        assert.deepEqual(await held("is-pointer-down"), [half]);
+        await finger("touchCancel");
+        await tick(135);
+        assert.deepEqual(await held("is-pointer-down"), []);
+        assert.deepEqual(await held("is-key-pressed"), []);
+        await key(half).focus();
+        await page.keyboard.down("Space");
+        await tick(530);
+        assert.deepEqual(await held("is-key-pressed"), [half]);
+        await page.keyboard.up("Space");
+        assert.deepEqual(await held("is-key-pressed"), []);
+      }
       assert.deepEqual(errors, []);
       await page.clock.resume();
     } finally {
       await page.close();
     }
   }
-  console.log("Keypad OK. Cancel, swipe, immediate touch, mouse re-entry, arrow repeat, Space, Enter and rapid typing.");
+  console.log("Keypad OK. Cancel, swipe, immediate touch, mouse re-entry, arrow repeat, Space, Enter, rapid typing and Page reversals.");
 }

@@ -56,6 +56,38 @@ export function assertKeyTravel(rest, pressed, moving, mode) {
   sameBox(rest.glyph, pressed.glyph, "glyph", travel);
 }
 
+// A Page stroke has one moving face, one grip and two fixed hit areas.
+// Compare the two arrows independently. A whole-cap translation or a
+// mirrored pivot would satisfy the ordinary vertical key checks alone.
+export function assertPagePivot(rest, stroke, moving) {
+  const { pressed, keys, facePitch, gripPitch, compressed } = stroke;
+  const label = pressed + " Page rocker";
+  const sign = pressed === "page-up" ? 1 : -1;
+  assert.equal(facePitch, gripPitch, label + " detached grip");
+  assert.equal(compressed, moving, label + " unexpected depth");
+  if (moving) {
+    assert(sign * facePitch > .02 && sign * facePitch < .1, label + " wrong end tilted");
+  } else {
+    assert.equal(facePitch, 0, label + " must stay still");
+  }
+  const travel = new Map();
+  for (const k of keys) {
+    const before = rest.find(b => b.id === k.id);
+    assert(before && !travel.has(k.id), label + " invalid arrow");
+    const dy = k.cap.y - before.cap.y;
+    assertKeyTravel(before, k, moving && dy > EPS, label);
+    travel.set(k.id, dy);
+  }
+  const near = travel.get(pressed);
+  const far = travel.get(pressed === "page-up" ? "page-down" : "page-up");
+  if (moving) {
+    assert(near > EPS && far > 0 && far < .2 * near, label + " unequal arrow travel required");
+  } else {
+    assert.equal(near, 0, label + " near arrow moved");
+    assert.equal(far, 0, label + " far arrow moved");
+  }
+}
+
 export function assertOffClearance(keys, unit, mode = "rest") {
   const above = keys.find(key => key.id === "close").cap;
   const ac = keys.find(key => key.id === "ac");
@@ -105,7 +137,7 @@ function measureDeck() {
     return m.is2D && m.a === 1 && m.b === 0 && m.c === 0 && m.d === 1 &&
       (style.rotate === "none" || style.rotate === "0deg") && (style.scale === "none" || style.scale === "1");
   };
-  const sample = () => buttons.map(button => {
+  const sample = (list = buttons) => list.map(button => {
     const cap = button.querySelector(".instrument-cap");
     const glyph = cap.querySelector("svg");
     const legends = [...button.querySelectorAll(".instrument-legend, .instrument-legend > span, .instrument-legend svg")];
@@ -118,9 +150,10 @@ function measureDeck() {
       upright:[button, cap, glyph, ...legends].every(upright), radius:paint.borderRadius,
       transparent:paint.backgroundImage === "none" && paint.backgroundColor === "rgba(0, 0, 0, 0)" && paint.boxShadow === "none"};
   });
-  const feedback = (name, active) => {
-    for (const button of buttons) button.classList.toggle(name, active);
-    for (const effect of deck.getAnimations({subtree:true})) {
+  const pageKeys = buttons.filter(b => b.dataset.keyId.startsWith("page-"));
+  const feedback = (name, active, list = buttons) => {
+    for (const button of list) button.classList.toggle(name, active);
+    for (const effect of [...deck.getAnimations({subtree:true}), ...rocker.getAnimations({subtree:true})]) {
       if (effect instanceof CSSTransition) effect.finish();
     }
   };
@@ -131,9 +164,24 @@ function measureDeck() {
     for (const tactile of reduced ? ["on"] : ["on", "off"]) {
       root.dataset.tactileKeys = tactile;
       for (const name of ["is-pointer-down", "is-key-pressed"]) {
+        const pivots = [];
+        const surface = part => {
+          const m = getComputedStyle(rocker, part).transform;
+          return new DOMMatrixReadOnly(m === "none" ? undefined : m);
+        };
+        for (const button of pageKeys) {
+          try {
+            feedback(name, true, [button]);
+            const face = surface("::before");
+            pivots.push({pressed:button.dataset.keyId, keys:sample(pageKeys),
+              facePitch:face.m23, gripPitch:surface("::after").m23, compressed:face.m43 < 0});
+          } finally {
+            feedback(name, false, [button]);
+          }
+        }
         try {
           feedback(name, true);
-          presses.push({name, tactile, keys:sample(), rocker:rect(rocker)});
+          presses.push({name, tactile, pivots, keys:sample(), rocker:rect(rocker)});
         } finally {
           feedback(name, false);
         }
@@ -156,6 +204,8 @@ function checkPresses({keys, presses, reduced, rocker, face}) {
     assertOffClearance(press.keys, face.width / 368, mode);
     assertFaceLettering(press.keys, mode);
     const moving = !reduced && press.tactile === "on";
+    assert.equal(press.pivots.length, 2, mode + " missing Page key");
+    for (const stroke of press.pivots) assertPagePivot(keys, stroke, moving);
     keys.forEach((key, i) => assertKeyTravel(key, press.keys[i], moving, mode));
   }
 }

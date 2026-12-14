@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assertCapRegistration, assertFaceLettering, assertKeyTravel, assertOffClearance } from "./instrument-geometry-qa.mjs";
+import { assertCapRegistration, assertFaceLettering, assertKeyTravel, assertOffClearance, assertPagePivot } from "./instrument-geometry-qa.mjs";
 
 // Small independent measurements in CSS pixels. Mutate one property at a
 // time so an unrelated failure cannot make the negative test pass.
@@ -118,4 +118,20 @@ test("Small cap lettering stays readable and SETTINGS clears ON during travel", 
   keys[2].cap.y--;
   keys[3].caption.y++;
   assert.throws(() => assertFaceLettering(keys), /SETTINGS reaches cap/);
+});
+
+test("Page switch pivots at one end while both targets stay registered", () => {
+  const rest = [key("page-up"), key("page-down")];
+  for (const [which, sign] of [[0,1], [1,-1]]) {
+    const tapped = {pressed:rest[which].id, facePitch:.055 * sign, gripPitch:.055 * sign, compressed:true,
+      keys:rest.map((k,i) => press(k,i === which ? 1.12 : .1))};
+    assertPagePivot(rest, tapped, true);
+    const still = {...tapped, facePitch:0, gripPitch:0, compressed:false, keys:rest};
+    assertPagePivot(rest, still, false);
+    assert.throws(() => assertPagePivot(rest, {...tapped, keys:rest.map(k => press(k,1))}, true), /unequal arrow/);
+    assert.throws(() => assertPagePivot(rest, {...tapped, gripPitch:0}, true), /detached grip/);
+    assert.throws(() => assertPagePivot(rest, {...tapped, facePitch:-.055 * sign, gripPitch:-.055 * sign}, true), /wrong end/);
+    assert.throws(() => assertPagePivot(rest, tapped, false), /unexpected depth/);
+    assert.throws(() => assertPagePivot(rest, {...still, keys:tapped.keys}, false), /cap y changed/);
+  }
 });
