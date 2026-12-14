@@ -242,6 +242,11 @@ export async function runMathUi(cases = [], serverOptions = {}) {
           await expr(c.req.expression, c.id === "calc-cancel");
           if (error) {
             const message = await answer("#sciError");
+            if (c.req.expression === "asin(2)" && error === "domain_error") {
+              const invalid = await loc("#sciExprInput").getAttribute("aria-invalid");
+              return invalid === "true" && normalize(message) ===
+                "asin accepts values from -1 to 1, including both endpoints." ? "domain error" : message;
+            }
             return /domain|zero|positive|range|undefined|negative|between|must be/i.test(message)
               ? "domain error"
               : message;
@@ -566,6 +571,13 @@ async function sciencePanels(ui, cases, angle) {
         }
         await page.waitForSelector('#card-scientific[data-lcd-tab="result"]');
         const host = loc(".lcd-content");
+        if (kind === "distribution") {
+          // Read the rendered number independently of the event caption,
+          // reusable variables and expandable precision notes below it.
+          const value = ".lcd-content .distribution-answer > strong";
+          await loc(value).waitFor({ state: "visible" });
+          return decimalNotation(normalize(await read(value)));
+        }
         if (view === "matrix") {
           const matrix = await host
             .locator(".book-matrix-row")

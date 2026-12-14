@@ -56,6 +56,13 @@ export async function graphCases({ page, loc, key, menu, field, open, tab, read,
         );
     }, w);
   };
+  function projectedFields(r) {
+    const fn = r.functions[0];
+    // A polar curve has one editable radius. The x(t) field only belongs
+    // to a parametric pair, even if it was visible in the previous plot.
+    if (r.plotType === "polar") return { plotType: "polar", y0: fn.expression };
+    return { plotType: r.plotType, x0: fn.xExpression, y0: fn.expression };
+  }
   const functions = async (type, args) => {
     await open(type);
     await tab("functions");
@@ -122,9 +129,7 @@ export async function graphCases({ page, loc, key, menu, field, open, tab, read,
           const fn = r.functions[0];
           await functions(
             projected ? "projected" : "graph",
-            projected
-              ? { plotType: r.plotType, x0: fn.xExpression || "0", y0: fn.expression }
-              : { y0: fn.expression, y1: "" },
+            projected ? projectedFields(r) : { y0: fn.expression, y1: "" },
           );
           await tool("Table of Values");
           await set({
@@ -205,12 +210,7 @@ export async function graphCases({ page, loc, key, menu, field, open, tab, read,
         c.equation,
         k.$curveSamples,
         async () => {
-          const fn = r.functions[0];
-          await functions("projected", {
-            plotType: r.plotType,
-            x0: fn.xExpression || "0",
-            y0: fn.expression,
-          });
+          await functions("projected", projectedFields(r));
           const view = { xMin: r.xMin, xMax: r.xMax, yMin: r.yMin, yMax: r.yMax };
           await windowRange(view);
           const curves = await paths(view);

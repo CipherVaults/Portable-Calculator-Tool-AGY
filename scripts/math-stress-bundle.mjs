@@ -22,11 +22,17 @@ export async function bundleUiCases({ page, loc, key, menu, field, open, tab, ob
         await field("#sci-distribution-x", "0,1,2");
         await key("exe");
         await loc('#card-scientific[data-lcd-tab="result"]').waitFor();
-        const text = await read(".lcd-content");
-        return text
-          .match(/\[([^\]]+)\]/)?.[1]
-          .split(",")
-          .map((s) => Number(s.trim()));
+        const target = ".lcd-content .distribution-answer > strong";
+        await loc(target).waitFor({ state: "visible" });
+        const text = (await read(target)).trim();
+        const list = /^\[([^\]]+)\]$/.exec(text);
+        if (!list) throw Error("Missing displayed probability list: " + text);
+        return list[1].split(";").map(s => {
+          const number = s.trim().replaceAll("−", "-").replace(/\s*×\s*10\^([+-]?\d+)$/, "e$1");
+          if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(number))
+            throw Error("Invalid displayed probability: " + s);
+          return Number(number);
+        });
       },
       1e-12,
     );

@@ -150,6 +150,10 @@ export function initProgrammerTool({
   let state = progDefaultState();
   let stepText = "";
   let busyChain = Promise.resolve();
+  let pending = 0;
+  let inputRadix = state.radix;
+  let requestError = null;
+  const card = byId("card-programmer");
 
   const exprLineEl = byId("progExprLine");
   const displayEl = byId("progDisplay");
@@ -221,21 +225,34 @@ export function initProgrammerTool({
     displayEl.classList.toggle("is-xlong", len > 28);
   }
 
+  function updateDigits() {
+    const base = RADIX_BASE[inputRadix] || 10;
+    document.querySelectorAll("#tool-programmer [data-prog-key]").forEach((btn) => {
+      const k = btn.dataset.progKey;
+      if (DIGIT_VALUE.has(k)) {
+        const val = DIGIT_VALUE.get(k);
+        const allowed = val < base;
+        btn.disabled = !allowed;
+        btn.classList.toggle("is-disabled-digit", !allowed);
+      }
+    });
+  }
+
   function render() {
     const r = state.readouts || progDefaultState().readouts;
     const widthBits = WIDTH_BITS[state.width] || 64;
-    const base = RADIX_BASE[state.radix] || 10;
+    const error = requestError || state.error;
 
     if (exprLineEl) exprLineEl.textContent = state.expression || "\u00A0";
     if (displayEl) {
-      const shown = state.error ? t("calc.error") : state.display || "0";
+      const shown = error ? t("calc.error") : state.display || "0";
       displayEl.textContent = shown;
-      displayEl.classList.toggle("is-error", Boolean(state.error));
+      displayEl.classList.toggle("is-error", Boolean(error));
       renderDisplaySizeClass(shown);
     }
     if (errorEl) {
-      if (state.error) {
-        errorEl.textContent = calcErrorMessage(state.error);
+      if (error) {
+        errorEl.textContent = calcErrorMessage(error);
         errorEl.classList.remove("hidden");
       } else {
         errorEl.textContent = "";
@@ -283,17 +300,6 @@ export function initProgrammerTool({
       carryBtn.setAttribute("aria-pressed", String(cf));
     }
 
-    // Enable/disable keypad digits cleanly by active radix
-    document.querySelectorAll("#tool-programmer [data-prog-key]").forEach((btn) => {
-      const k = btn.dataset.progKey;
-      if (DIGIT_VALUE.has(k)) {
-        const val = DIGIT_VALUE.get(k);
-        const allowed = val < base;
-        btn.disabled = !allowed;
-        btn.classList.toggle("is-disabled-digit", !allowed);
-      }
-    });
-
     // 64-bit Bit-Toggle Keypad
     const bits = Array.isArray(state.bits) && state.bits.length === 64 ? state.bits : new Array(64).fill(0);
     for (let i = 0; i < 64; i += 1) {
@@ -340,7 +346,7 @@ export function initProgrammerTool({
 
     // LIVE FORMULA trace
     const steps = Array.isArray(state.steps) ? state.steps : [];
-    if (steps.length > 0) {
+    if (!error && steps.length > 0) {
       const lines = steps.map(programmerStep);
       renderTraceList(traceEl, lines);
       stepText = lines.join("\n");
@@ -351,7 +357,7 @@ export function initProgrammerTool({
       if (copyStepsBtn) copyStepsBtn.disabled = true;
     }
 
-    const hasValid = !state.error;
+    const hasValid = !error;
     const summaryText = hasValid
       ? "0x" + r.hexRaw + " · DEC " + r.decSignedGrouped
       : "—";
@@ -361,18 +367,17 @@ export function initProgrammerTool({
     if (toSciBtn) toSciBtn.disabled = !hasValid;
   }
 
-  function pressKey(keyPayload) {
-    busyChain = busyChain.then(async () => {
-      const resp = await engineCall("prog.press", { state, key: keyPayload });
-      if (resp.ok !== "true") {
-        if (errorEl) {
-          errorEl.textContent = calcErrorMessage(resp.error);
-          errorEl.classList.remove("hidden");
-        }
-        return;
-      }
-      state = resp.result;
+  // A key, bit change or read has a position in the same input stream. A slow
+  // Worker must never turn "7, F, Copy, 0" into a copy of either 7 or 7F0.
+  function submit(op, payload, keyPayload) {
+    pending += 1;
+    if (pending === 1) card?.setAttribute("aria-busy", "true");
+    const next = busyChain.then(async () => {
+      const resp = await engineCall(op, { state, ...payload });
+      requestError = resp.ok === "true" ? null : resp.error || {};
+      if (!requestError) state = resp.result;
       render();
+      if (requestError) return;
 
       if (keyPayload === "equals" && !state.error && state.expression) {
         const r = state.readouts;
@@ -403,23 +408,46 @@ export function initProgrammerTool({
         });
       }
     });
+    busyChain = next.catch(() => {
+      requestError = {};
+      render();
+    }).finally(() => {
+      pending -= 1;
+      if (pending === 0) {
+        if (inputRadix !== state.radix) {
+          inputRadix = state.radix;
+          updateDigits();
+        }
+        card?.removeAttribute("aria-busy");
+      }
+    });
     return busyChain;
   }
 
+  function pressKey(keyPayload) {
+    const radix = keyPayload?.set_radix?.radix;
+    if (radix) {
+      // The next physical or onscreen key belongs to the requested base,
+      // even while the last value is still on the display.
+      inputRadix = radix;
+      updateDigits();
+    }
+    return submit("prog.press", { key: keyPayload }, keyPayload);
+  }
+
   function toggleBit(index) {
-    busyChain = busyChain.then(async () => {
-      const resp = await engineCall("prog.toggle_bit", { state, index });
-      if (resp.ok !== "true") {
-        if (errorEl) {
-          errorEl.textContent = calcErrorMessage(resp.error);
-          errorEl.classList.remove("hidden");
-        }
-        return;
-      }
-      state = resp.result;
-      render();
-    });
-    return busyChain;
+    return submit("prog.toggle_bit", { index });
+  }
+
+  function afterInput(action) {
+    return () => {
+      const perform = () => {
+        if (isToolActive() && !requestError && !state.error) action();
+      };
+      // Preserve direct clipboard activation on the normal, idle path.
+      if (pending) busyChain.then(perform);
+      else perform();
+    };
   }
 
   buildBitToggleGrid();
@@ -463,38 +491,25 @@ export function initProgrammerTool({
     dockProgHost.replaceChildren(bitPanelEl);
   }
 
-  copyBtn?.addEventListener("click", () => {
-    if (!state.error) {
-      const r = state.readouts;
-      const toCopy =
-        state.radix === "hex"
-          ? "0x" + r.hexRaw
-          : state.radix === "oct"
-            ? "0o" + r.octRaw
-            : state.radix === "bin"
-              ? "0b" + r.binRaw
-              : r.decSigned;
-      copyToClipboard(toCopy, copyBtn, t("action.copy"), t("action.copied"));
-    }
-  });
+  copyBtn?.addEventListener("click", afterInput(() => {
+    const r = state.readouts;
+    const text =
+      state.radix === "hex"
+        ? "0x" + r.hexRaw
+        : state.radix === "oct"
+          ? "0o" + r.octRaw
+          : state.radix === "bin"
+            ? "0b" + r.binRaw
+            : r.decSigned;
+    copyToClipboard(text, copyBtn, t("action.copy"), t("action.copied"));
+  }));
 
-  copyStepsBtn?.addEventListener("click", () => {
-    if (stepText) {
-      copyToClipboard(stepText, copyStepsBtn, t("action.copySteps"), t("action.copied"));
-    }
-  });
+  copyStepsBtn?.addEventListener("click", afterInput(() => {
+    if (stepText) copyToClipboard(stepText, copyStepsBtn, t("action.copySteps"), t("action.copied"));
+  }));
 
-  toStdBtn?.addEventListener("click", () => {
-    if (!state.error && typeof handoffToStandard === "function") {
-      handoffToStandard(state.readouts.decSigned);
-    }
-  });
-
-  toSciBtn?.addEventListener("click", () => {
-    if (!state.error && typeof handoffToScientific === "function") {
-      handoffToScientific(state.readouts.decSigned);
-    }
-  });
+  toStdBtn?.addEventListener("click", afterInput(() => handoffToStandard?.(state.readouts.decSigned)));
+  toSciBtn?.addEventListener("click", afterInput(() => handoffToScientific?.(state.readouts.decSigned)));
 
   // Keyboard support when Programmer mode is active + tactile 2px keycap depression
   const progFlashTimers = new Map();
@@ -532,7 +547,7 @@ export function initProgrammerTool({
     const mapped = PROG_KB_MAP.get(ev.key);
     if (!mapped) return;
     if (DIGIT_VALUE.has(mapped)) {
-      const base = RADIX_BASE[state.radix] || 10;
+      const base = RADIX_BASE[inputRadix] || 10;
       if (DIGIT_VALUE.get(mapped) >= base) return;
     }
     ev.preventDefault();
@@ -542,6 +557,7 @@ export function initProgrammerTool({
     pressKey(mapped);
   });
 
+  updateDigits();
   render();
 
   return {

@@ -65,18 +65,26 @@ export async function crossWorkspaceCases(ui, cases) {
       .first()
       .click();
   const readProg = async () => {
-    const signed = clean(await read("#progValDec"));
-    const unsignedReadout = loc("#progValDecUnsigned");
-    const unsigned = (await unsignedReadout.isVisible())
-      ? clean(await unsignedReadout.innerText()).match(/\d+$/)[0]
-      : signed;
-    const digits = async (id) => clean(await read("#progVal" + id)).replace(/^0+(?=.)/, "");
+    // Wait for the actual input queue. Sampling five rows on different frames
+    // can combine part of a number with its completed conversion.
+    const rows = await loc('#card-programmer:not([aria-busy="true"])').evaluate((card) => {
+      const readout = (id) => card.querySelector("#progVal" + id).innerText;
+      return {
+        signed: readout("Dec"),
+        unsigned: card.querySelector("#progValDecUnsigned").getClientRects().length ? readout("DecUnsigned") : "",
+        hex: readout("Hex"),
+        oct: readout("Oct"),
+        bin: readout("Bin"),
+      };
+    });
+    const signed = clean(rows.signed);
+    const digits = (text) => clean(text).replace(/^0+(?=.)/, "");
     return {
-      "readouts.decUnsigned": unsigned,
+      "readouts.decUnsigned": rows.unsigned ? clean(rows.unsigned).match(/\d+$/)[0] : signed,
       "readouts.decSigned": signed,
-      "readouts.hexRaw": await digits("Hex"),
-      "readouts.octRaw": await digits("Oct"),
-      "readouts.binRaw": await digits("Bin"),
+      "readouts.hexRaw": digits(rows.hex),
+      "readouts.octRaw": digits(rows.oct),
+      "readouts.binRaw": digits(rows.bin),
     };
   };
   for (const c of cases.filter((c) => c.op.startsWith("prog."))) {

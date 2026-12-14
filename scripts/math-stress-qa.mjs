@@ -324,11 +324,11 @@ async function runAuditUiAndQolRegression() {
       try {
         await mPage.goto(server.url + "/?view=scientific&lang=en");
         await mPage.waitForSelector('html[data-engine-ready="true"]');
-        if (!(await mPage.locator("#sciExprInput").count())) {
-          await mPage.locator('[data-key-id="home"]').tap();
-          await mPage.locator('[data-app="calculate"]').tap();
-          await mPage.locator("#sciExprInput").waitFor({ state: "attached" });
-        }
+        // HOME can cover the still-mounted worksheet. Enter Calculate by touch
+        // before testing its keys. On HOME, 2 selects another application.
+        await mPage.locator('#sciHomeGrid [data-app="calculate"]').tap();
+        await mPage.locator("#sciHomeGrid").waitFor({ state: "hidden" });
+        await mPage.locator("#sciExprInput").waitFor({ state: "visible" });
         const mode = await mPage.locator("#sciExprInput").getAttribute("inputmode");
         if (mode !== "none") return "sciExprInput inputmode=" + mode;
         for (const k of ["2", "plus", "3", "exe"]) {
