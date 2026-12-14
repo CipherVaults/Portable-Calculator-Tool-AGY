@@ -1,8 +1,8 @@
-import { el } from "../dom.js";
+import { el, updateDraftText, trackDraftComposition } from "../dom.js";
 import { SVG_NS } from "../icons.js";
 import { engineCall } from "../engine.js";
-import { t, normalizeAsciiDigits, localizeDigits, calcErrorMessage, getCurrentLocale } from "../i18n.js";
-import { parseLocalizedNumber, splitLocalizedList } from "../locale-number.js";
+import { t, normalizeAsciiDigits, localizeDigits, calcErrorMessage, getCurrentLocale, normalizeLocale } from "../i18n.js";
+import { parseLocalizedNumber, splitLocalizedList, translateNumberDraft } from "../locale-number.js";
 
 const FINANCE_MODES = {
   simple: { fields: "days rate pv basis", defaults: { days: "730", rate: "5", pv: "-3000" } },
@@ -110,7 +110,11 @@ function financeFields(state) {
   });
 }
 
-function financialRequest(state, readList) {
+function financialNumericField(key) {
+  return !FINANCE_INTEGERS.has(key) && !["mode", "solve", "begin", "start", "end"].includes(key);
+}
+
+function financialRequest(state, readList, locales) {
   const request = { mode: state.mode };
   if (state.solve) request.solve = state.solve;
   for (const key of financeFields(state)) {
@@ -123,7 +127,7 @@ function financialRequest(state, readList) {
         if (!Array.isArray(list) || !list.length) throw Error(t("sci.invalid"));
         request.flows = list.map(String);
       } else {
-        const split = splitLocalizedList(text, getCurrentLocale());
+        const split = splitLocalizedList(text, locales.get(key));
         if (!split.ok) throw Error(t(split.messageKey || "error.invalidNumber"));
         request.flows = split.values;
       }
@@ -133,7 +137,7 @@ function financialRequest(state, readList) {
     } else if (key === "start" || key === "end") {
       request[key] = text;
     } else {
-      const parsed = parseLocalizedNumber(state[key], getCurrentLocale());
+      const parsed = parseLocalizedNumber(state[key], locales.get(key));
       if (!parsed.ok || parsed.empty) throw Error(t(parsed.messageKey || "error.invalidNumber"));
       request[key] = parsed.canonical;
     }
@@ -208,12 +212,63 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     failure = "";
   const forms = new Map();
   const mirrors = new Map();
+  const locales = new Map();
+  const composing = new Map();
+  function resetLocales(saved = {}) {
+    locales.clear();
+    composing.clear();
+    for (const key of FINANCE_MODES[state.mode].fields.split(" ")) {
+      if (financialNumericField(key))
+        locales.set(key, normalizeLocale(saved?.[key]) ?? getCurrentLocale());
+    }
+    refreshLocale();
+  }
+  resetLocales();
+  function refreshLocale() {
+    const current = getCurrentLocale();
+    for (const [key, previous] of locales) {
+      if (composing.has(key)) continue;
+      const raw = state[key];
+      if (key === "flows" && /^List\s*\d+$/i.test(raw.trim())) {
+        locales.set(key, current);
+        continue;
+      }
+      const next = translateNumberDraft(raw, previous, current, key === "flows");
+      state[key] = next.raw;
+      locales.set(key, next.locale);
+      for (const form of forms.values()) {
+        const control = form.querySelector('[data-finance-field="' + key + '"]');
+        if (control) updateDraftText(control, next.raw);
+      }
+    }
+    for (const form of forms.values()) {
+      for (const [key, label] of [["mode", "sci.operation"], ["solve", "finance.solve"],
+        ["begin", "finance.timing"], ["cost", "percent.markup.cost"], ["sell", "percent.markup.selling"]]) {
+        const field = form.querySelector('[data-finance-field="' + key + '"]');
+        if (!field) continue;
+        field.previousElementSibling.textContent = t(label);
+        if (key === "mode")
+          for (const option of field.options) option.textContent = t("finance." + option.value);
+        if (key === "solve")
+          for (const option of field.options) option.textContent = financeCaption(option.value);
+        if (key === "begin")
+          for (const option of field.options) option.textContent = t(option.value === "true" ? "finance.begin" : "finance.end");
+      }
+      form.querySelector('[type="submit"]').textContent = t("action.calculate");
+    }
+    for (const host of mirrors.values()) drawResult(host);
+  }
   function setState(key, value) {
     ticket++;
     failure = "";
     result = null;
-    if (key === "mode") state = financeDefaults(value);
-    else state[key] = value;
+    if (key === "mode") {
+      state = financeDefaults(value);
+      resetLocales();
+    } else {
+      state[key] = value;
+      if (locales.has(key) && !composing.has(key)) locales.set(key, getCurrentLocale());
+    }
     for (const [surface, form] of forms) {
       if (key === "mode" || key === "solve") drawForm(form, surface);
       else {
@@ -236,6 +291,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     }
     control.value = state[key] ?? "";
     control.dataset.financeField = key;
+    if (locales.has(key)) trackDraftComposition(control, composing, () => key, refreshLocale);
     control.dataset.field = key;
     control.addEventListener(choices ? "change" : "input", () => setState(key, control.value));
     form.append(el("label", { className: "lcd-field" }, [el("span", { text: label }), control]));
@@ -371,12 +427,12 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
   function capture() {
     const fields = { mode: state.mode, solve: state.solve };
     for (const key of FINANCE_MODES[state.mode].fields.split(" ")) fields[key] = state[key];
-    return { fields };
+    return { fields, numberLocales: Object.fromEntries(locales) };
   }
   async function calculate(save = true, show = save) {
     const current = ++ticket;
     try {
-      const response = await engineCall("financial.calculate", financialRequest(state, readList));
+      const response = await engineCall("financial.calculate", financialRequest(state, readList, locales));
       if (ticket !== current) return;
       if (response.ok !== "true") throw Error(calcErrorMessage(response.error) || t("sci.invalid"));
       result = response.result;
@@ -424,6 +480,11 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
       host.replaceChildren(tab === "result" ? output("lcd") : makeForm("lcd"));
     },
     renderCompanion(host) {
+      if (forms.has("companion") && host.contains(forms.get("companion")) &&
+          forms.get("companion").contains(document.activeElement)) {
+        host.querySelector("h3").textContent = t("finance." + state.mode);
+        return;
+      }
       host.replaceChildren(
         el("h3", { text: t("finance." + state.mode) }),
         makeForm("companion"),
@@ -432,6 +493,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     },
     capture,
     calculate,
+    refreshLocale,
     move() {
       return false;
     },
@@ -445,6 +507,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
       }
       failure = "";
       result = null;
+      resetLocales(data?.numberLocales);
       ticket++;
       for (const [surface, form] of forms) drawForm(form, surface);
       for (const host of mirrors.values()) drawResult(host);

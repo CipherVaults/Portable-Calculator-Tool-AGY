@@ -1,9 +1,9 @@
-import { el, downloadTextFile } from "../dom.js";
+import { el, downloadTextFile, updateDraftText, trackDraftComposition } from "../dom.js";
 import { worksheetCsvText, worksheetReadCsv, worksheetRangePoints, worksheetPlot, worksheetBounds,
   worksheetAddress, worksheetWalk, worksheetRewrite } from "./worksheet-graphs.js";
 import { engineCall } from "../engine.js";
-import { t, normalizeAsciiDigits, localizeDigits, getCurrentLocale } from "../i18n.js";
-import { parseLocalizedFiniteNumber, parseLocalizedNumber } from "../locale-number.js";
+import { t, normalizeAsciiDigits, localizeDigits, getCurrentLocale, normalizeLocale } from "../i18n.js";
+import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList, translateNumberDraft } from "../locale-number.js";
 
 function lcdField(parent, caption, value, options) {
   const control = options
@@ -48,6 +48,34 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   const error = el("div", { className: "lcd-error", attrs: { role: "alert" } });
   const submit = el("button", { type: "submit", text: t("action.calculate") });
   const fields = new Map();
+  const locales = new Map();
+  const composing = new Map();
+  const lists = new Set(["coefficients", "seeds", "seedsB", "seedsC"]);
+  function refreshLocale() {
+    const current = getCurrentLocale();
+    for (const [key, previous] of locales) {
+      if (composing.has(key)) continue;
+      const field = fields.get(key);
+      const next = translateNumberDraft(field.value, previous, current, lists.has(key), field.maxLength);
+      updateDraftText(field, next.raw);
+      locales.set(key, next.locale);
+    }
+    submit.textContent = t("action.calculate");
+  }
+  function resetLocales(saved) {
+    composing.clear();
+    const numbers = {
+      sheet: ["seqStart", "seqStep", "seqEnd"],
+      inequality: ["coefficients", "lo", "hi"],
+      recursion: ["seeds", "seedsB", "seedsC", "initial", "start", "count", "step"],
+    };
+    for (const key of numbers[id] || []) {
+      // Previously each comma in these particular lists separated two items.
+      const previous = normalizeLocale(saved?.[key]) ?? (lists.has(key) ? "en" : getCurrentLocale());
+      locales.set(key, previous);
+    }
+    refreshLocale();
+  }
   let revision = 0,
     sheetCells = [],
     selected = "C3",
@@ -150,7 +178,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     const count = rect.width * rect.height;
     const ticket = ++generation;
     const decimal = name => {
-      const parsed = parseLocalizedNumber(value(name), getCurrentLocale());
+      const parsed = parseLocalizedNumber(value(name), locales.get(name));
       if (!parsed.ok || parsed.empty) throw Error(t("error.invalidNumber"));
       return parsed.canonical;
     };
@@ -221,14 +249,14 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     return normalizeAsciiDigits(fields.get(key).value.trim());
   }
   function number(key) {
-    const parsed = parseLocalizedFiniteNumber(fields.get(key).value, getCurrentLocale());
+    const parsed = parseLocalizedFiniteNumber(fields.get(key).value, locales.get(key));
     if (!parsed.ok || parsed.empty) throw Error(t(parsed.messageKey || "error.invalidNumber"));
     return parsed.number;
   }
   function list(key) {
-    return value(key)
-      .split(/[\s,;،]+/)
-      .filter(Boolean);
+    const result = splitLocalizedList(value(key), locales.get(key));
+    if (!result.ok) throw Error(t(result.messageKey || "error.invalidNumber"));
+    return result.values;
   }
   const sheetAddress = /^[A-Z][1-9]\d{0,2}$/;
   function sheetSelect(address) {
@@ -419,6 +447,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   }
   function capture() {
     const data = { fields: Object.fromEntries([...fields].map(([k, f]) => [k, f.value])) };
+    if (locales.size) data.numberLocales = Object.fromEntries(locales);
     if (id === "sheet") Object.assign(data, {cells: serializeCells(sources), tags: Object.fromEntries(tags), books, activeBook, stale});
     return data;
   }
@@ -631,6 +660,14 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     );
     add("b", "B", "1");
   }
+  resetLocales();
+  for (const key of locales.keys()) {
+    const field = fields.get(key);
+    trackDraftComposition(field, composing, () => key, refreshLocale);
+    field.addEventListener("input", () => {
+      if (!composing.has(key)) locales.set(key, getCurrentLocale());
+    });
+  }
   inputs.append(submit, error);
   inputs.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -642,6 +679,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   });
   if (id === "sheet") calculate(false, false, null, true);
   return {
+    refreshLocale,
     documentName: () => id==="sheet" ? activeBook : "",
     renderCompanion(host) {companion=host;syncCompanion();},
     render(host, tab) {
@@ -750,6 +788,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       }
       for (const [key, v] of Object.entries(data.fields || {}))
         if (fields.has(key) && typeof v === "string") fields.get(key).value = v;
+      resetLocales(data.numberLocales);
       if (id === "inequality") fields.get("model").dispatchEvent(new Event("change"));
       if (id === "sheet" && sheetAddress.test(value("address").toUpperCase())) {
         selected = value("address").toUpperCase();

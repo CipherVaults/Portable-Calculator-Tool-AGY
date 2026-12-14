@@ -2,9 +2,9 @@
  * Decimal inputs stay strings. Floating graph and distribution inputs are parsed
  * explicitly, so a blank field can never be silently submitted as zero. */
 import { engineCall } from "../engine.js";
-import { el } from "../dom.js";
+import { el, updateDraftText, trackDraftComposition } from "../dom.js";
 import { getCurrentLocale, localizeDigits, normalizeAsciiDigits, normalizeLocale, t } from "../i18n.js";
-import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList, translateNumberDraft } from "../locale-number.js";
+import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList, translateNumberDraft, formatLocaleScalarInput } from "../locale-number.js";
 import { textbookExpression, textbookMatrix } from "./textbook.js";
 
 const SCI_OPERATIONS = {
@@ -100,20 +100,53 @@ const SCI_VECTOR_OPS = ["dot", "cross", "norm", "unit", "angle", "vAdd", "vSub",
 const scienceDecimalPattern = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 const solverIdentifier = /^[A-Z_][A-Z0-9_]*$/;
 const solverConstants = new Set(["E", "PI", "TRUE", "FALSE"]);
-function scienceDecimalInput(raw) {
+function scienceDecimalInput(raw, locale) {
   const normalized = normalizeAsciiDigits(String(raw)).trim();
-  const parsed = parseLocalizedNumber(normalized, getCurrentLocale());
+  const parsed = parseLocalizedNumber(normalized, locale);
   if (!parsed.ok || parsed.empty || !scienceDecimalPattern.test(parsed.canonical)) throw Error(t("error.invalidNumber"));
   return parsed.canonical;
 }
-function scienceComplexPair(raw) {
-  const text = normalizeAsciiDigits(String(raw)).replace(/\s/g, "").replaceAll("−", "-");
-  if (!text.endsWith("i")) return [scienceDecimalInput(text), "0"];
+function scienceComplexPair(raw, locale) {
+  const text = String(raw).replace(/\s/g, "").replaceAll("−", "-").replaceAll("－", "-")
+    .replaceAll("＋", "+").replace(/[Ｅｅ]/g, "e").replaceAll("ｉ", "i");
+  if (!text.endsWith("i")) return [scienceDecimalInput(text, locale), "0"];
   const term = text.slice(0, -1);
   const pos = Array.from(term).findIndex((c, i) => i > 0 && /[+-]/.test(c) && !/e/i.test(term[i-1]));
   const imaginary = pos < 0 ? term : term.slice(pos);
-  return [pos < 0 ? "0" : scienceDecimalInput(term.slice(0, pos)),
-    imaginary === "" || imaginary === "+" ? "1" : imaginary === "-" ? "-1" : scienceDecimalInput(imaginary)];
+  return [pos < 0 ? "0" : scienceDecimalInput(term.slice(0, pos), locale),
+    imaginary === "" || imaginary === "+" ? "1" : imaginary === "-" ? "-1" : scienceDecimalInput(imaginary, locale)];
+}
+
+// Compound inputs have their own syntax. Never run a number formatter
+// over the variable names, formulas, exponents or list separators in them.
+function scientificDraft(raw, from, to, key, max) {
+  if (key === "bindings") {
+    let valid = true;
+    const text = raw.split(/([;\n])/).map(pair => {
+      if (!pair.trim() || pair === ";") return pair;
+      const assignment = /^(\s*[A-Z_][A-Z0-9_]*\s*=\s*)(.+?)(\s*)$/i.exec(pair);
+      if (!assignment) { valid = false; return pair; }
+      const next = translateNumberDraft(assignment[2], from, to);
+      if (next.locale !== to) valid = false;
+      return assignment[1] + next.raw + assignment[3];
+    }).join("");
+    return valid && text.length <= max ? { raw: text, locale: to } : { raw, locale: from };
+  }
+  if (/[iｉ]\s*$/.test(raw) && from && from !== to) {
+    try {
+      const [real, imaginary] = scienceComplexPair(raw, from);
+      try {
+        const [x, y] = scienceComplexPair(raw, to);
+        if (x === real && y === imaginary) return { raw, locale: to };
+      } catch { /* A translated decimal separator may be necessary. */ }
+      const text = formatLocaleScalarInput(real, to) + (/^[+-]/.test(imaginary) ? "" : "+") +
+        formatLocaleScalarInput(imaginary, to) + "i";
+      const [a, b] = scienceComplexPair(text, to);
+      if (a === real && b === imaginary && text.length <= max) return { raw: text, locale: to };
+    } catch { /* Keep the exact draft and its original syntax until edited. */ }
+    return { raw, locale: from };
+  }
+  return translateNumberDraft(raw, from, to, ["values", "xs", "ys", "breakpoints", "x"].includes(key), max);
 }
 
 function scienceLabel(text) {
@@ -447,7 +480,7 @@ export function mountScienceForm(
   host.append(form);
   let inputs = new Map();
   const locales = new WeakMap();
-  const composing = new WeakSet();
+  const composing = new WeakMap();
   const drafts = new Map();
   let currentKey = "";
   let revision = 0;
@@ -460,14 +493,17 @@ export function mountScienceForm(
   function readField(name) {
     return (inputs.get(name)?.value || "").trim();
   }
+  function language(name) {
+    return locales.get(inputs.get(name)) ?? getCurrentLocale();
+  }
   function numeric(name) {
-    const parsed = parseLocalizedFiniteNumber(readField(name), locales.get(inputs.get(name)) ?? getCurrentLocale());
+    const parsed = parseLocalizedFiniteNumber(readField(name), language(name));
     if (!parsed.ok || parsed.empty) throw new Error(t(parsed.messageKey || "error.invalidNumber"));
     return parsed.number;
   }
   function decimalText(name) {
     const raw = readField(name);
-    const parsed = parseLocalizedNumber(raw, getCurrentLocale());
+    const parsed = parseLocalizedNumber(raw, language(name));
     if (parsed.ok && !parsed.empty) return parsed.canonical;
     if (parsed.code === "malformed_grouping") throw new Error(t(parsed.messageKey));
     return normalizeAsciiDigits(raw);
@@ -522,37 +558,29 @@ export function mountScienceForm(
   function cellKey(name, row, col) {
     return name + row + (row >= 10 || col >= 10 ? "_" : "") + col;
   }
-  function valuesGrid(name, rows, cols) {
+  function valuesGrid(name, rows, cols, read = decimalText) {
     return Array.from({ length: rows }, (_, r) =>
-      Array.from({ length: cols }, (_, c) => decimalText(cellKey(name, r, c))),
+      Array.from({ length: cols }, (_, c) => read(cellKey(name, r, c))),
     );
   }
   function snapshot() {
     const fields = Object.fromEntries(Array.from(inputs, ([k, v]) => [k, v.value]));
-    if (kind !== "distribution") return { fields };
     const numberLocales = Object.fromEntries(Array.from(inputs)
       .filter(([, input]) => locales.has(input))
       .map(([k, input]) => [k, locales.get(input)]));
     return { fields, numberLocales };
   }
+  function tracksNumber(key, input) {
+    // Rectangular RREF has an explicit, locale-independent comma/row syntax.
+    return input.tagName === "INPUT" && !["equation", "expression", "target", "matrix"].includes(key);
+  }
   function refreshLocale() {
-    if (kind !== "distribution") return;
     const current = getCurrentLocale();
     for (const [key, input] of inputs) {
-      if (key === "query") {
-        input.setAttribute("aria-label", t("sci.operation"));
-        continue;
-      }
-      if (composing.has(input)) continue;
-      const next = translateNumberDraft(input.value, locales.get(input), current, key === "x", input.maxLength);
-      if (input.value !== next.raw) {
-        const { selectionStart, selectionEnd, selectionDirection, value } = input;
-        input.value = next.raw;
-        if (document.activeElement === input) {
-          const offset = n => n === value.length ? next.raw.length : Math.min(n, next.raw.length);
-          input.setSelectionRange(offset(selectionStart), offset(selectionEnd), selectionDirection);
-        }
-      }
+      if (key === "query") input.setAttribute("aria-label", t("sci.operation"));
+      if (!tracksNumber(key, input) || composing.has(input)) continue;
+      const next = scientificDraft(input.value, locales.get(input), current, key, input.maxLength);
+      updateDraftText(input, next.raw);
       locales.set(input, next.locale);
     }
     for (const label of form.querySelectorAll("[data-i18n]")) label.textContent = t(label.dataset.i18n);
@@ -568,7 +596,7 @@ export function mountScienceForm(
   function registerControls(vector, dimension) {
     const kind = vector ? "vct" : "mat", prefix = vector ? "Vct " : "Mat ";
     const names = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "Ans"];
-    const group = el("details", {}, [el("summary",{text:t("sci.register")})]);
+    const group = el("details", {}, [el("summary",{text:t("sci.register"), dataset:{i18n:"sci.register"}})]);
     fields.append(group);
     const register = choice(group, "register", "sci.register", names.map(name => [name, prefix + name]));
     const operand = choice(group, "operand", "sci.operation", (vector ? ["u", "v"] : ["A", "B"])
@@ -610,7 +638,12 @@ export function mountScienceForm(
         }
         if (!vector) inputs.get("matrixMode").value = rows.some(row => row.some(Array.isArray)) ? "complex" : mode;
         if (rectangular) inputs.get("matrix").value = rows.map(row => row.map(asText).join(",")).join(";");
-        else rows.forEach((row,r) => row.forEach((v,c) => {inputs.get(cellKey(current,r,c)).value = asText(v);}));
+        else rows.forEach((row,r) => row.forEach((v,c) => {
+          const cell = inputs.get(cellKey(current,r,c));
+          cell.value = asText(v);
+          locales.set(cell, "en"); // Register values use the engine's decimal point.
+        }));
+        refreshLocale();
         inputs.get("register").value = req.name;
         changed();
       }
@@ -621,6 +654,7 @@ export function mountScienceForm(
     for (const [op, caption] of [["store",t("db.save")],["recall",t("sci.recall")],
       ["toList",prefix.trim()+" → "+t("lab.lists")],["fromList",t("lab.lists")+" → "+prefix.trim()]]) {
       const button = el("button",{type:"button",text:caption,dataset:{matrixBank:op}});
+      if (op === "store" || op === "recall") button.dataset.i18n = op === "store" ? "db.save" : "sci.recall";
       button.addEventListener("click",()=>run(op).catch(e=>{error.textContent=e.message;}));
       group.append(button);
     }
@@ -642,7 +676,7 @@ export function mountScienceForm(
     for (const [k, input] of inputs) {
       if (typeof saved?.fields?.[k] !== "string") continue;
       input.value = saved.fields[k];
-      if (kind === "distribution" && k !== "query")
+      if (tracksNumber(k, input))
         locales.set(input, normalizeLocale(saved.numberLocales?.[k]) ?? getCurrentLocale());
     }
     distributionFields();
@@ -853,7 +887,7 @@ export function mountScienceForm(
           : { a: numeric("a"), b: numeric("b") };
       const options = {};
       if (readField("breakpoints")) {
-        const parsed = splitLocalizedList(readField("breakpoints"), getCurrentLocale());
+        const parsed = splitLocalizedList(readField("breakpoints"), language("breakpoints"));
         if (!parsed.ok || !parsed.values.length || !parsed.values.every(v => Number.isFinite(Number(v))))
           throw Error(t("error.invalidNumber"));
         options.breakpoints = parsed.values.map(Number);
@@ -878,7 +912,7 @@ export function mountScienceForm(
           const parsed = /^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.+?)\s*$/i.exec(pair);
           const name = parsed?.[1].toUpperCase();
           if (!name || solverConstants.has(name)) throw Error(t("sci.invalid"));
-          parameters[name] = scienceDecimalInput(parsed[2]);
+          parameters[name] = scienceDecimalInput(parsed[2], language("bindings"));
         }
         delete parameters[target];
         return ["calc.worksheet", { action: "solver", equation: normalizeAsciiDigits(readField("equation")), target,
@@ -919,20 +953,24 @@ export function mountScienceForm(
         ];
       }
       const request = { action: op };
+      // A complex cell may contain two localized parts. Parse it once,
+      // without re-reading a canonical decimal as a grouped integer.
+      const read = readField("matrixMode") === "complex" ? readField : decimalText;
       const a = op === "rref"
         ? readField("matrix").split(";").map(row => normalizeAsciiDigits(row).trim().split(/[\s,،]+/))
-        : valuesGrid("A", n, n);
-      const b = inputs.has("B00") ? valuesGrid("B", n, n) : null;
+        : valuesGrid("A", n, n, read);
+      const b = inputs.has("B00") ? valuesGrid("B", n, n, read) : null;
       if (readField("matrixMode") === "complex") {
-        const pairs = rows => rows.map(row => row.map(scienceComplexPair));
-        request.aComplex = pairs(a);
-        if (b) request.bComplex = pairs(b);
+        const pairs = (rows, name) => rows.map((row, r) => row.map((v, c) =>
+          scienceComplexPair(v, op === "rref" ? "en" : language(cellKey(name, r, c)))));
+        request.aComplex = pairs(a, "A");
+        if (b) request.bComplex = pairs(b, "B");
       } else {
         request.a = a;
         if (b) request.b = b;
       }
       if (inputs.has("scalar")) {
-        if (request.aComplex) request.scalarComplex = scienceComplexPair(readField("scalar"));
+        if (request.aComplex) request.scalarComplex = scienceComplexPair(readField("scalar"), language("scalar"));
         else request.scalar = decimalText("scalar");
       }
       if (inputs.has("exponent")) request.exponent = numeric("exponent");
@@ -945,7 +983,7 @@ export function mountScienceForm(
       const q = readField("query");
       const family = { kind: op };
       for (const k of inputs.keys()) if (!["query", "x", "lo"].includes(k)) family[k] = numeric(k);
-      const split = splitLocalizedList(readField("x"), locales.get(inputs.get("x")) ?? getCurrentLocale());
+      const split = splitLocalizedList(readField("x"), language("x"));
       if (!split.ok || !split.values.length || split.values.length > 999 || split.values.some((v) => !Number.isFinite(Number(v))))
         throw Error(t(split.messageKey || "error.invalidNumber"));
       const terms = split.values;
@@ -965,7 +1003,7 @@ export function mountScienceForm(
     }
     if (kind === "stat" && op !== "summary") {
       const list = (k) => {
-        const split = splitLocalizedList(readField(k), getCurrentLocale());
+        const split = splitLocalizedList(readField(k), language(k));
         if (!split.ok) throw new Error(t(split.messageKey || "error.invalidNumber"));
         return split.values.map(Number);
       };
@@ -983,7 +1021,7 @@ export function mountScienceForm(
       ];
     }
     if (op === "summary") {
-      const split = splitLocalizedList(readField("values"), getCurrentLocale());
+      const split = splitLocalizedList(readField("values"), language("values"));
       if (!split.ok || !split.values.length) throw new Error(t(split.messageKey || "error.invalidNumber"));
       const values = split.values.map(Number);
       if (values.some((x) => !Number.isFinite(x)))
@@ -1116,11 +1154,7 @@ export function mountScienceForm(
     ev.preventDefault();
     calculate();
   });
-  fields.addEventListener("compositionstart", event => composing.add(event.target));
-  fields.addEventListener("compositionend", event => {
-    composing.delete(event.target);
-    if (locales.has(event.target)) refreshLocale();
-  });
+  trackDraftComposition(fields, composing, input => input, refreshLocale);
   fields.addEventListener("input", event => {
     if (locales.has(event.target) && !composing.has(event.target)) locales.set(event.target, getCurrentLocale());
     changed();

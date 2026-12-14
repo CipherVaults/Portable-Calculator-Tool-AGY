@@ -344,3 +344,32 @@ export async function copyToClipboard(text, btn, defaultLabel, copiedLabel) {
   }
   return ok;
 }
+
+// The document composition handler may still need to publish the final
+// native edit. Keep the field's original locale until that edit has run.
+// A newer composition or a form reset invalidates the pending callback.
+export function trackDraftComposition(root, active, keyFor, refresh) {
+  root.addEventListener("compositionstart", event => active.set(keyFor(event.target), event));
+  root.addEventListener("compositionend", event => {
+    const key = keyFor(event.target);
+    const started = active.get(key);
+    if (!started) return;
+    setTimeout(() => {
+      if (active.get(key) !== started) return;
+      active.delete(key);
+      refresh();
+    }, 0);
+  });
+}
+
+// Retain the user's selection when changed punctuation needs a new spelling.
+// Keep the end anchored if normalization adds or removes grouping characters.
+export function updateDraftText(input, raw) {
+  if (input.value === raw) return;
+  const { selectionStart, selectionEnd, selectionDirection, value } = input;
+  input.value = raw;
+  if (document.activeElement === input && selectionStart !== null) {
+    const offset = n => n === value.length ? raw.length : Math.min(n, raw.length);
+    input.setSelectionRange(offset(selectionStart), offset(selectionEnd), selectionDirection);
+  }
+}

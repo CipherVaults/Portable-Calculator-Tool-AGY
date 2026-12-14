@@ -2844,6 +2844,7 @@ export function initScientificTool({
     clearAll: () => dispatch("ac"),
     onLocaleChanged: () => {
       for (const form of forms.values()) form.refreshLocale();
+      for (const controller of aux.values()) controller.refreshLocale?.();
       const saved = results.get("distribution");
       if (saved?.localize) {
         const expanded = saved.details.open;
@@ -2867,7 +2868,8 @@ export function initScientificTool({
         paintValue();
         drawChrome();
         drawCompanionList();
-      } else if (app === "distribution" && tab === "parameters") {
+      } else if ((forms.has(app) && content.contains(formHosts.get(app))) ||
+        (aux.get(app)?.refreshLocale && content.querySelector("form.lcd-form"))) {
         // Keep the original form mounted, including its IME and selection.
         drawChrome();
         drawCompanionList();

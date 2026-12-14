@@ -29,6 +29,9 @@ const instrumentSessionApps = new Set([
   "base",
   "calculus",
 ]);
+const numberDraftApps = new Set([
+  "distribution", "equation", "calculus", "complex", "stat", "matrix", "financial", "sheet", "recursion", "inequality",
+]);
 const instrumentSessionOwn = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const instrumentSessionText = (v, max = INSTRUMENT_FORM_LIMIT) => typeof v === "string" && v.length <= max;
 const instrumentDecimalPart = "(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?";
@@ -178,7 +181,7 @@ export function isInstrumentSessionDocument(s) {
       instrumentSessionApps.has(id) &&
       instrumentSessionOwn(data) &&
       instrumentSessionFields(data.fields, id === "matrix" ? 530 : 160) &&
-      (data.numberLocales === undefined || (id === "distribution" &&
+      (data.numberLocales === undefined || (numberDraftApps.has(id) &&
         instrumentSessionOwn(data.numberLocales) &&
         Object.entries(data.numberLocales).every(([name, locale]) =>
           Object.hasOwn(data.fields, name) && typeof locale === "string" && normalizeLocale(locale) === locale))) &&
