@@ -451,14 +451,13 @@ export function initScientificTool({
     if (!deferredForms.has(id)) return;
     const saved = deferredForms.get(id);
     deferredForms.delete(id);
-    const resultView = ["result", "table"].includes(lastTabs.get(id)) ||
-      (app === id && ["result", "table"].includes(tab));
-    if (id === "distribution" && resultView) {
-      // Reconstruct the old view without committing a new calculation.
-      // If it fails, let the user fix the original inputs.
+    const resultView = ["result", "table"].includes(app === id ? tab : lastTabs.get(id));
+    if (forms.get(id) === controller && resultView) {
+      // Restoring a saved answer may finish after the user has returned to
+      // the inputs. Cache it without navigating or rewriting variables.
       controller.restore(saved, true, true).then(() => {
         if (app === id && tab === "result" && !controller.restoring() && !results.has(id))
-          changeTab("parameters");
+          changeTab(id === "equation" ? "coefficients" : "parameters");
       });
     } else controller.restore(saved, resultView);
   }
@@ -1164,18 +1163,18 @@ export function initScientificTool({
               }
               result.outputs = values;
             }
-            if (k === "stat") {
+            if (!restoring && k === "stat") {
               publishVariable("Xbar", result.data?.mean);
               publishVariable("R2", result.data?.r2 ?? result.data?.rSquared);
             }
-            if (k === "equation" && result.data?.roots)
+            if (!restoring && k === "equation" && result.data?.roots)
               publishVariable(
                 "PlyResult",
                 result.data.roots.map((z) => [
                   String(z.im) === "0" ? z.re : z.re + (String(z.im).startsWith("-") ? "" : "+") + z.im + "i",
                 ]),
               );
-            if (k === "equation" && result.data?.values && !result.data.coverage)
+            if (!restoring && k === "equation" && result.data?.values && !result.data.coverage)
               publishVariable(
                 "SimResult",
                 result.data.values.map((v) => [v]),

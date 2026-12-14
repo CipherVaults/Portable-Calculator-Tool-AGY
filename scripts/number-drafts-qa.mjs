@@ -107,8 +107,21 @@ async function verifyDraftPair(page, origin, from, to) {
   assert.deepEqual((await calc("financial.calculate")).flows, ["-1.234", "2.345", "3.456"]);
   await page.waitForSelector('[data-lcd-app="financial"][data-lcd-tab="result"]');
   await switchTo(from);
+  // Deliver the stored result after the user has returned to the editor.
+  // A slower device must not jump back to the answer mid-selection.
+  await page.evaluate(() => { window.holdNextEquation = true; });
   await open("equation");
-  if (!await coefficient.isVisible()) await key("prev");
+  await page.waitForFunction(() => Boolean(window.releaseEquation));
+  await key("prev");
+  await coefficient.waitFor();
+  await focus(coefficient);
+  await page.evaluate(() => window.releaseEquation());
+  const route = await page.locator("#card-scientific").getAttribute("data-lcd-tab");
+  assert.equal(route, "coefficients", "A restored result moved the editor to " + route);
+  await retained(coefficient);
+  await key("next");
+  await page.waitForSelector('[data-lcd-app="equation"][data-lcd-tab="result"]');
+  await key("prev");
   await control("#sci-equation-action").selectOption("solver");
   const bindings = "H=1,234;T=2;G=9,8";
   await control("#sci-equation-bindings").fill(bindings);
@@ -144,6 +157,19 @@ export async function verifyNumberDrafts(browser, server) {
         Worker.prototype.postMessage = function(message, ...args) {
           if (message?.op && typeof message.req === "string")
             window.numberRequests.push({ op: message.op, args: JSON.parse(message.req) });
+          if (window.holdNextEquation && message?.op === "calc.equation") {
+            window.holdNextEquation = false;
+            window.releaseEquation = () => new Promise(resolve => {
+              const done = ev => {
+                if (ev.data?.id !== message.id) return;
+                this.removeEventListener("message", done);
+                requestAnimationFrame(() => resolve());
+              };
+              this.addEventListener("message", done);
+              send.call(this, message, ...args);
+            });
+            return;
+          }
           return send.call(this, message, ...args);
         };
       });
@@ -153,5 +179,5 @@ export async function verifyNumberDrafts(browser, server) {
       await page.close();
     }
   }
-  console.log("Number drafts OK. Twelve languages, decimal coefficients, complex cells, deposits, saved flows, solver variables, recurrence and inequalities.");
+  console.log("Number drafts OK. Twelve languages, decimal coefficients, complex cells, deposits, saved flows, delayed result restoration, solver variables, recurrence and inequalities.");
 }
