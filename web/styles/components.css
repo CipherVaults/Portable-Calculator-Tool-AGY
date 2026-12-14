@@ -3057,3 +3057,138 @@ body.is-mini-mode .history-result {
   box-shadow: var(--key3d-pressed-shadow);
   transform: translateY(var(--key-travel-y));
 }
+
+/* The editor scrolls as a single surface. Keep the action row in the
+   document flow, including when a touch keyboard reduces the viewport. */
+#noteModal .modal-card {
+  container-type: inline-size;
+  inline-size: min(100%, 44rem);
+  max-block-size: calc(100dvh - 2rem);
+  padding: clamp(1rem, 3vw, 1.65rem);
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+#noteModal .modal-title { margin: 0; font-size: 1.26rem; line-height: 1.25; }
+#noteModal .modal-close-x {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  padding: 0;
+  font-size: 1.45rem;
+  line-height: 1;
+}
+#noteModal .note-target-title {
+  padding: .65rem .85rem;
+  margin-block-end: 1.05rem;
+  border-inline-start: .24rem solid var(--accent-secondary);
+  background: var(--bg-well);
+  color: var(--text-primary);
+  font-size: .97rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  max-block-size: 6rem;
+  overflow-y: auto;
+}
+#noteEditorFields .input-row { margin-block: .75rem 0; }
+#noteEditorFields .note-field-header { flex-wrap: wrap; gap: .25rem .75rem; margin-block-end: .35rem; }
+#noteEditorFields .note-field-header label { font-size: .91rem; font-weight: 600; }
+#noteEditorFields .note-counter {
+  color: var(--text-muted);
+  font: inherit;
+  font-size: .85rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+#noteHeadlineCount { white-space: nowrap; }
+#noteModal #noteHeadlineInput, #noteBodyInput {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  font-family: var(--font-ui);
+  font-size: max(1rem, 16px);
+  font-weight: 400;
+  line-height: 1.55;
+  padding: .64rem .8rem;
+  text-align: start;
+}
+#noteBodyInput {
+  min-height: 0;
+  min-block-size: 6.5rem;
+  height: clamp(8rem, 25dvh, 17rem);
+  border-radius: var(--radius-chrome);
+  unicode-bidi: plaintext;
+}
+#noteModal .note-foot, #noteGuideDetails {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .15rem .6rem;
+}
+#noteBodyStats { display: flex; flex-wrap: wrap; gap: .15rem .85rem; }
+.note-guide-toggle {
+  min-block-size: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 600;
+  color: var(--accent-secondary);
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  padding: .25rem 0;
+}
+.note-guide-toggle svg { flex-shrink: 0; }
+.note-guide-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+#noteGuide { padding-block: .5rem; }
+#noteGuideDetails { margin-block-start: .5rem; }
+#notePresetGroup { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#notePresetGroup button {
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  padding: .45rem .55rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  line-height: 1.35;
+}
+#noteModal .note-modal-actions-right {
+  margin-inline-start: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  inline-size: min(100%, 16rem);
+}
+#noteModal .note-decision-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+#noteModal :is(.note-modal-actions, .note-decision-actions) button {
+  min-block-size: 2.75rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: .5rem .95rem;
+  line-height: 1.35;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+#noteModal :is(.note-modal-actions, #noteDecision, #noteProgress) {
+  border-block-start: 1px solid var(--plate-join);
+  padding-block-start: .95rem;
+  margin-block-start: .65rem;
+}
+#notePrompt { margin-block: 0 .8rem; font-weight: 600; font-size: 1rem; line-height: 1.5; }
+#noteModal [hidden] { display: none; }
+@container (max-width: 28rem) {
+  #notePresetGroup { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #noteBodyInput { height: clamp(6.5rem, 21dvh, 14rem); }
+  #noteModal .modal-header { margin-block-end: .6rem; }
+  #noteModal .note-target-title { margin-block-end: .5rem; padding-block: .45rem; }
+  #noteEditorFields .input-row { margin-block-start: .55rem; }
+  #noteModal :is(.note-modal-actions, #noteDecision) { padding-block-start: .6rem; margin-block-start: .5rem; }
+  #noteModal .note-modal-actions, #noteModal .note-modal-actions-right { gap: .45rem; }
+  #noteModal .note-modal-actions-right { flex: 1 1 100%; }
+  #noteModal :is(.note-modal-actions, .note-decision-actions) button { flex: 1 1 6rem; padding-inline: .45rem; }
+}

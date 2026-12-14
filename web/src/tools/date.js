@@ -1203,7 +1203,8 @@ export function initDateTool({
     openNoteEditor({
       targetType: "countdown",
       id: active.id,
-      targetTitle: active.title + " · " + active.targetDate,
+      targetTitle: active.title,
+      targetValue: active.targetDate,
       existingLink: active.note,
       trigger,
       onSaved: async (id, link) => {

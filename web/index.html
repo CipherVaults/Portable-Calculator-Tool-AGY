@@ -2186,39 +2186,55 @@
 
 <!-- SHARED NOTE EDITOR MODAL (HISTORY & COUNTDOWNS · SEPARATE STORE)      -->
 <!-- ===================================================================== -->
-<div class="modal-backdrop hidden" id="noteModal" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">
+<div class="modal-backdrop hidden" id="noteModal" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle" aria-describedby="noteModalTargetTitle">
   <div class="modal-card modal-card-wide">
     <div class="modal-header">
-      <div class="modal-title" id="noteModalTitle" data-i18n="note.modalTitle">NOTE // ATTACHED RECORD</div>
-      <button class="modal-close-x" id="closeNoteXBtn" type="button" aria-label="Close Note editor" data-i18n-aria-label="access.closeNote">[ × ]</button>
+      <h2 class="modal-title" id="noteModalTitle" data-i18n="note.modalTitle">Note</h2>
+      <button class="modal-close-x" id="closeNoteXBtn" type="button" aria-label="Close Note editor" data-i18n-aria-label="access.closeNote">×</button>
     </div>
-    <div class="note-target-title num-ltr" id="noteModalTargetTitle"></div>
-    <div class="input-row">
-      <div class="note-field-header">
-        <label for="noteHeadlineInput" data-i18n="note.headlineLabel">Headline (single line, max 120 chars)</label>
-        <span class="note-counter num-ltr" id="noteHeadlineCount">0 / 120</span>
+    <div class="note-target-title" id="noteModalTargetTitle"></div>
+    <div id="noteEditorFields">
+      <div class="input-row">
+        <div class="note-field-header">
+          <label for="noteHeadlineInput" data-i18n="note.headlineLabel">Title</label>
+          <span class="note-counter num-ltr" id="noteHeadlineCount">0 / 120</span>
+        </div>
+        <input type="text" id="noteHeadlineInput" dir="auto" maxlength="240" autocomplete="off" aria-describedby="noteHeadlineCount" data-i18n-placeholder="note.headlinePlaceholder" placeholder="Optional title">
       </div>
-      <input type="text" id="noteHeadlineInput" maxlength="120" autocomplete="off" data-i18n-placeholder="note.headlinePlaceholder" placeholder="Short summary shown in History &amp; Countdowns">
-    </div>
-    <div class="settings-field">
-      <span class="settings-label" data-i18n="note.presetLabel">Length guide</span>
-      <div class="mode-toggle" id="notePresetGroup" role="group" aria-label="Note length presets" data-i18n-aria-label="access.notePresets"></div>
-    </div>
-    <div class="input-row">
-      <div class="note-field-header">
-        <label for="noteBodyInput" data-i18n="note.bodyLabel">Body (stored separately, 6 MiB guard)</label>
-        <span class="note-counter num-ltr" id="noteBodyStats">0 words · 0 B / 6.00 MiB</span>
+      <div class="input-row">
+        <div class="note-field-header">
+          <label for="noteBodyInput" data-i18n="note.bodyLabel">Your notes</label>
+        </div>
+        <textarea class="note-textarea" dir="auto" id="noteBodyInput" data-i18n-placeholder="note.bodyPlaceholder" placeholder="Show your working or add a reminder…"></textarea>
       </div>
-      <textarea class="note-textarea" id="noteBodyInput" data-i18n-placeholder="note.bodyPlaceholder" placeholder="Add detailed working notes, assumptions, or context..."></textarea>
+      <div class="note-foot">
+        <button type="button" id="noteGuideBtn" class="note-guide-toggle" aria-controls="noteGuide" aria-expanded="false">
+          <span data-i18n="note.presetLabel">Length guide</span>
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="note-counter" id="noteBodyStats"></div>
+      </div>
+      <div id="noteGuide" hidden>
+        <div class="mode-toggle" id="notePresetGroup" role="group" aria-label="Note length presets" data-i18n-aria-label="access.notePresets"></div>
+        <div class="note-counter" id="noteGuideDetails"></div>
+      </div>
     </div>
     <p class="settings-error hidden" id="noteModalError" role="alert"></p>
-    <div class="note-modal-actions">
-      <button class="reset-btn hidden" id="deleteNoteBtn" type="button" data-i18n="action.deleteNote">delete note</button>
+    <div class="note-modal-actions" id="noteActions">
+      <button class="reset-btn hidden" id="deleteNoteBtn" type="button" data-i18n="note.delete">Delete</button>
       <div class="note-modal-actions-right">
-        <button class="reset-btn" id="cancelNoteBtn" type="button" data-i18n="action.cancel">cancel</button>
-        <button class="calc-btn" id="saveNoteBtn" type="button" data-i18n="action.saveNote">save note</button>
+        <button class="reset-btn" id="cancelNoteBtn" type="button" data-i18n="note.cancel">Cancel</button>
+        <button class="calc-btn" id="saveNoteBtn" type="button" aria-keyshortcuts="Control+S Meta+S" data-i18n="note.save">Save</button>
       </div>
     </div>
+    <div id="noteDecision" role="group" aria-labelledby="notePrompt" hidden>
+      <p id="notePrompt"></p>
+      <div class="note-decision-actions">
+        <button class="calc-btn" type="button" id="noteKeepBtn" data-i18n="note.keepEditing">Keep editing</button>
+        <button class="reset-btn" type="button" id="noteProceedBtn" aria-describedby="notePrompt"></button>
+      </div>
+    </div>
+    <div role="status" tabindex="-1" id="noteProgress" hidden></div>
   </div>
 </div>
 

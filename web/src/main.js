@@ -1259,6 +1259,7 @@ async function boot() {
       type: "button",
       className: entry.note ? "hcard-icon-btn has-note" : "hcard-icon-btn",
       text: "✎",
+      dataset: { noteEntry: entry.id },
       attrs: {
         "aria-label": entry.note ? t("action.editNote") : t("action.addNote"),
         title: entry.note ? t("action.editNote") : t("action.addNote"),
@@ -1267,23 +1268,30 @@ async function boot() {
     noteBtn.addEventListener("click", (ev) => {
       noteModal.openNoteEditor({
         targetType: "history",
+        relatedTrigger: () => Array.from(historyList.querySelectorAll("[data-note-entry]"))
+          .find(button => button.dataset.noteEntry === entry.id),
         id: entry.id,
-        targetTitle: historyLabel(entry) + " · " + entry.expression,
+        targetTitle: historyLabel(entry),
+        targetValue: entry.expression,
         existingLink: entry.note,
         trigger: ev.currentTarget,
         onSaved: async (_id, link) => {
           if (!await patchHistoryEntry(entry.id, { note: link })) {
             if (getLastHistoryError() === "protected_cap_reached") {
               showImportStatus(t("history.protectedCapReached", { max: MAX_HISTORY_PROTECTED }), true);
-              return;
+              return false;
             }
-            return reloadSharedHistory();
+            await reloadSharedHistory();
+            return false;
           }
           await reloadSharedHistory();
           notifyHistorySync();
         },
         onDeleted: async () => {
-          if (!await patchHistoryEntry(entry.id, { note: null })) return reloadSharedHistory();
+          if (!await patchHistoryEntry(entry.id, { note: null })) {
+            await reloadSharedHistory();
+            return false;
+          }
           await reloadSharedHistory();
           notifyHistorySync();
         },
@@ -2715,6 +2723,7 @@ async function boot() {
     renderNavigation();
     syncHistoryFilterOptions();
     renderHistory();
+    noteModal.relabel();
     standardTool?.onLocaleChanged?.();
     scientificTool?.onLocaleChanged?.();
 
@@ -3038,7 +3047,7 @@ async function boot() {
         findPalette.close();
         return true;
       }
-      noteModal.closeIfOpen();
+      if (noteModal.closeIfOpen(() => findPalette.open())) return true;
       modals.closeAnyModal();
       findPalette.open();
       return true;
