@@ -16,7 +16,8 @@ import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides,
 import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
-import { textbookExpression, textbookDecimal, textbookMixed } from "./textbook.js";
+import { renderWorksheet } from "./worksheet-view.js";
+import { textbookResult, textbookDecimal, textbookMixed } from "./textbook.js";
 import {
   SCIENTIFIC_CATALOG,
   reduceCatalogExpression,
@@ -555,30 +556,86 @@ export function initScientificTool({
   function appHistory() {
     return getHistory().filter((r) => r.tool === "scientific" || r.tool === "graphing");
   }
+  let activeExample = null;
+  function pickExample(example) {
+    if (expression.value || editingRow !== null || evaluated || awaitingResult) return;
+    activeExample = example;
+    replaceFormula(example.source);
+    expression.dispatchEvent(new Event("input", { bubbles: true }));
+    onLaunchFromCompanion?.();
+    focusWithoutSoftKeyboard(expression);
+  }
+  function recallWorksheetRow(position, row) {
+    if (worksheetRows[position - worksheetStart] !== row) return;
+    // A recalled row owns the display even if another EXE is in flight.
+    activeExample = null;
+    exprRevision++;
+    editingRow = position;
+    error.textContent = Array.isArray(row.capsule?.warnings) ? row.capsule.warnings.join(" · ") : "";
+    error.classList.toggle("hidden", !error.textContent);
+    expression.removeAttribute("aria-invalid");
+    dmsText = null;
+    editFormula();
+    expression.value = row.source;
+    angleUnit = row.unit;
+    canonical = row.value;
+    worksheetText = row.special || "";
+    exact = row.exact;
+    evaluated = true;
+    if (app === "calculate" && !lcdScreenStack.length) changeTab("worksheet");
+    else setApp("calculate", "worksheet");
+    focusWithoutSoftKeyboard(expression);
+  }
+  function openSheetEditor() {
+    editFormula();
+    if (!canAssign()) setApp("calculate", "worksheet");
+    onLaunchFromCompanion?.();
+    focusWithoutSoftKeyboard(expression);
+    session.schedule();
+  }
+  function worksheetView(host) {
+    const invalid = expression.getAttribute("aria-invalid") === "true";
+    const ready = evaluated && !invalid;
+    const { pretty, decimal, shown, format, mode } = answerPresentation();
+    const hasExact = ready && !worksheetText && exact && exact !== decimal;
+    const paired = hasExact && format !== "dms" && pretty !== decimal;
+    const decimalKind = mode === "ENG" ? t("sci.formatEng")
+      : mode === "SCI" || decimal.includes(" × 10^") ? t("sci.formatSci") : t("sci.formatDecimal");
+    const exactKind = format === "mixed" && pretty ? t("sci.formatMixed") : t("sci.formatExact");
+    byId("companionDocument").textContent = angleUnit.toUpperCase() + " · " + policyLabel();
+    renderWorksheet(host, {
+      source: normalizeExpressionNumbers(expression.value),
+      primary: ready ? { text: pretty || shown, kind: pretty ? exactKind : decimalKind } : null,
+      secondary: paired ? (pretty ? { text: decimal, kind: decimalKind } : { text: exact, kind: exactKind }) : null,
+      copyValue: pretty ? exact : worksheetText || (format === "dms" && dmsText) || canonical,
+      latest: ready && canonical !== ans && !worksheetText ? ans : "",
+      notice: error.classList.contains("hidden") ? "" : error.textContent,
+      invalid, value: canonical, special: worksheetText, correction: editingRow,
+      rows: worksheetRows, offset: worksheetStart,
+      edit: openSheetEditor, example: activeExample?.source === expression.value ? activeExample : null,
+      pick: pickExample,
+      submit() {
+        if (!canAssign()) setApp("calculate", "worksheet");
+        evaluate();
+        onLaunchFromCompanion?.();
+        focusWithoutSoftKeyboard(expression);
+      },
+      recall(position, row) {
+        recallWorksheetRow(position, row);
+        onLaunchFromCompanion?.();
+      },
+    });
+  }
+  function refreshWorksheet() {
+    if (companionTab === "calculate") drawCompanionList();
+  }
   function historyView(host) {
     const rows = appHistory();
     host.replaceChildren();
     if (host === content && worksheetRows.length) {
       [...worksheetRows].reverse().forEach((row, i) => {
         const position = worksheetStart + worksheetRows.length - i - 1;
-        const button = lcdButton("", () => {
-          // Recall owns the display immediately, even if another EXE is in flight.
-          exprRevision++;
-          editingRow = position;
-          error.textContent = (row.capsule?.warnings || []).join(" · ");
-          error.classList.toggle("hidden", !error.textContent);
-          expression.removeAttribute("aria-invalid");
-          dmsText = null;
-          editFormula();
-          expression.value = row.source;
-          angleUnit = row.unit;
-          canonical = row.value;
-          worksheetText = row.special || "";
-          exact = row.exact;
-          evaluated = true;
-          changeTab("worksheet");
-          focusWithoutSoftKeyboard(expression);
-        });
+        const button = lcdButton("", () => recallWorksheetRow(position, row));
         // Keep localized formulas in entry order without overriding the language of warnings.
         button.append(el("bdi", {
           className: "sci-history-math",
@@ -612,31 +669,26 @@ export function initScientificTool({
     latestAns.hidden = !evaluated || canonical === ans || Boolean(worksheetText);
     latestAns.textContent = latestAns.hidden ? "" : t("sci.ansPrefix") + " " + localizeDigits(ans);
   }
+  function answerPresentation() {
+    const format = approximateDisplay ? "decimal" : resultFormat;
+    const pretty = evaluated && !worksheetText &&
+      (format === "mixed" ? textbookMixed(exact) : ["exact", "improper"].includes(format) ? exact : null);
+    const mode = format === "eng" ? "ENG" : format === "sci" ? "SCI" : numberFormat;
+    const decimal = textbookDecimal(canonical, mode, displayPolicy);
+    const shown = (evaluated && (worksheetText || (format === "dms" && dmsText))) || decimal;
+    return { format, mode, pretty, decimal, shown };
+  }
   function paintValue() {
     showLatestAns();
     mathEditor.render();
-    const format = approximateDisplay ? "decimal" : resultFormat;
-    if (evaluated && worksheetText) {
-      display.hidden = false;
-      exactDisplay.hidden = true;
-      display.textContent = localizeDigits(worksheetText);
-      return;
-    }
-    const pretty =
-      evaluated &&
-      (format === "mixed" ? textbookMixed(exact) : ["exact", "improper"].includes(format) ? exact : null);
+    const { pretty, shown } = answerPresentation();
     exactDisplay.hidden = !pretty;
     if (pretty) {
-      exactDisplay.replaceChildren(textbookExpression(pretty));
+      exactDisplay.replaceChildren(textbookResult(pretty));
       exactDisplay.setAttribute("aria-label", pretty);
     }
     display.hidden = Boolean(pretty);
-    display.textContent =
-      evaluated && format === "dms" && dmsText
-        ? localizeDigits(dmsText)
-        : localizeDigits(
-            textbookDecimal(canonical, format === "eng" ? "ENG" : format === "sci" ? "SCI" : numberFormat, displayPolicy),
-          );
+    display.textContent = localizeDigits(shown);
   }
   expression.maxLength = 4096;
   expression.addEventListener("pointerdown", editFormula);
@@ -670,6 +722,7 @@ export function initScientificTool({
     insert(ev.data);
   }, true);
   expression.addEventListener("input", () => {
+    if (activeExample?.source !== expression.value) activeExample = null;
     clipAnchor = null;
     editFormula();
     exprRevision++;
@@ -900,7 +953,10 @@ export function initScientificTool({
         error.textContent = first.capsule.warnings.join(" · ");
         expression.removeAttribute("aria-invalid");
         chooseFormat(approximate ? "decimal" : resultFormat, approximate);
-        drawCompanionList();
+        if (companionTab !== "calculate") drawCompanionList();
+      } else {
+        // A newer edit owns the input, but a completed row is now available.
+        refreshWorksheet();
       }
       showLatestAns();
       continueInput(request);
@@ -942,6 +998,7 @@ export function initScientificTool({
         error.textContent = e.message;
         error.classList.remove("hidden");
         expression.setAttribute("aria-invalid", "true");
+        refreshWorksheet();
       }
     }
   }
@@ -1496,6 +1553,7 @@ export function initScientificTool({
     if (!temporary) resultFormat = format;
     dmsText = null;
     paintValue();
+    refreshWorksheet();
     if (evaluated && format === "dms") {
       const ticket = exprRevision;
       engineCall("calc.scientific.format", {
@@ -1514,6 +1572,7 @@ export function initScientificTool({
             error.textContent = r.error?.message || t("sci.invalid");
             error.classList.remove("hidden");
           }
+          refreshWorksheet();
         }
       });
     }
@@ -1549,6 +1608,7 @@ export function initScientificTool({
             angleUnit = unit;
             graphAngle = unit;
             graph.setAngle(unit);
+            refreshWorksheet();
           },
         })),
       },
@@ -1559,6 +1619,7 @@ export function initScientificTool({
             numberFormat = mode;
             if (mode !== "ENG") displayPolicy[{ FIX: "fixDigits", SCI: "sciDigits", NORM: "norm" }[mode]] = n;
             paintValue();
+            refreshWorksheet();
             drawChrome();
             session.schedule();
           };
@@ -2047,6 +2108,8 @@ export function initScientificTool({
     }
     const inField = ev.target.matches?.("input,textarea,select,[contenteditable=true]");
     if (inField && !viewport.contains(ev.target)) return;
+    if (ev.target.closest?.(".sheet-review") && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+        "PageUp", "PageDown", "Home", "End", "Backspace"].includes(ev.key)) return;
     if (ev.target.closest?.(".sci-right-workbench[aria-modal=true]") ||
         (ev.key === "Enter" && ev.target.closest?.(".sci-right-workbench button"))) return;
     if (lcdScreenStack.length && /^[a-z0-9]$/i.test(ev.key)) {
@@ -2145,23 +2208,6 @@ export function initScientificTool({
     host.replaceChildren(el("h2", { className: "sci-directory-title", text: t("home.choose") }), directory);
     syncHomeHighlight();
   }
-  function suggestExpressions(host) {
-    const examples = el("div", { className: "sci-examples" });
-    for (const [label, source] of [["⅓ + ⅙", "1/3+1/6"], ["√81", "sqrt(81)"], ["2¹⁰", "2^10"]]) {
-      examples.append(lcdButton(label, () => {
-        if (expression.value || editingRow !== null || evaluated || awaitingResult) return;
-        replaceFormula(source);
-        expression.dispatchEvent(new Event("input", { bubbles: true }));
-        onLaunchFromCompanion?.();
-        focusWithoutSoftKeyboard(expression);
-      }, { dir: "ltr", "aria-label": source }));
-    }
-    host.replaceChildren(
-      el("h2", { className: "sci-directory-title", text: t("home.try") }),
-      el("p", { text: t("home.tryHint") }),
-      examples,
-    );
-  }
   function drawCompanionList() {
     if (surface === "mini") return;
     const host = byId("sciWbSolverPane");
@@ -2191,13 +2237,7 @@ export function initScientificTool({
       );
     }
     if (directory) return showHomeDirectory(host);
-    if (companionTab === "calculate") {
-      if (!expression.value && editingRow === null && !evaluated && error.classList.contains("hidden"))
-        return suggestExpressions(host);
-      const lines = [expression.value, evaluated ? (worksheetText || canonical) : "", error.classList.contains("hidden") ? "" : error.textContent];
-      host.replaceChildren(...lines.filter(Boolean).map(line => el("p", { className: "num-ltr", text: line })));
-      return;
-    }
+    if (companionTab === "calculate") return worksheetView(host);
     if (forms.has(companionTab) && companionTab !== "stat") {
       const answer = results.get(companionTab);
       const preserved = answer?.text || "";
@@ -2360,6 +2400,7 @@ export function initScientificTool({
       }
     } else {
       exprRevision++;
+      activeExample = null;
       replaceFormula(data.expression || "");
       angleUnit = data.angleUnit || "deg";
       if (data.bindings && typeof data.bindings === "object") {
@@ -2380,6 +2421,8 @@ export function initScientificTool({
         paintValue();
         error.textContent = (data.capsule.warnings || []).join(" · ");
         error.classList.toggle("hidden", !error.textContent);
+        expression.removeAttribute("aria-invalid");
+        refreshWorksheet();
         session.schedule();
       } else await evaluate(false, data.ans ?? null);
     }

@@ -53,6 +53,298 @@
   scrollbar-width: thin;
 }
 
+/* Calculate stays typeset in the companion, including when the LCD uses
+   a different physical finish. Let the toolbar scroll out of the way. */
+#sciRightWorkbench:has(#sciWbSolverPane:not([hidden]) > .sheet-review) {
+  overflow: auto;
+  scrollbar-width: thin;
+  scroll-padding-block: .5rem;
+}
+.sci-wb-stage:has(#sciWbSolverPane:not([hidden]) > .sheet-review),
+#sciRightWorkbench:has(#sciWbSolverPane:not([hidden]) > .sheet-review) .companion-header {
+  flex: none;
+  overflow: visible;
+}
+#sciRightWorkbench:has(#sciWbSolverPane:not([hidden]) > .sheet-review) #companionDocument {
+  border: none;
+  padding-inline: .4rem;
+  font: 600 .87rem var(--font-mono);
+  color: var(--text-secondary);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+#sciWbSolverPane:not([hidden]):has(> .sheet-review) {
+  display: block;
+  container-type: inline-size;
+  overflow: visible;
+}
+.sheet-review {
+  max-inline-size: 62rem;
+  margin-inline: auto;
+  padding-block: clamp(.45rem, 2cqi, 1.25rem);
+  padding-inline: clamp(.1rem, 1.5cqi, 1.45rem);
+  color: var(--text-primary);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.sheet-review :is(h2, h3, p, ol) { margin: 0; }
+.sheet-review :is(h2, h3) {
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.sheet-review :is(.sheet-controls, .sheet-pair) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  gap: .5rem .8rem;
+}
+.sheet-current {
+  --sheet-pad: clamp(.67rem, 2.5cqi, 1.65rem);
+  overflow: clip;
+  background: linear-gradient(135deg, var(--bg-surface), var(--bg-well));
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-panel);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sheet-formula, .sheet-answer {
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--sheet-pad);
+  gap: .4rem;
+}
+.sheet-answer {
+  border-block-start: 1px solid var(--border-default);
+  background: var(--accent-green-tint-soft);
+}
+.sheet-formula .sheet-caption { color: var(--text-secondary); }
+.sheet-review .sheet-math {
+  display: block;
+  font-family: "Cambria Math", Cambria, "Times New Roman", serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 400;
+  white-space: pre;
+  line-height: 1.26;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow: auto;
+  padding-block: .09em;
+  user-select: text;
+  scrollbar-width: thin;
+}
+.sheet-math, .sheet-math .book-row, .sheet-math > span {
+  direction: ltr;
+  unicode-bidi: isolate-override;
+}
+.sheet-review :is(.sheet-caption, .sheet-status, .example-context, .sheet-note) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.sheet-number {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sheet-power {
+  display: inline-block;
+  white-space: pre;
+  unicode-bidi: isolate-override;
+  direction: ltr;
+}
+.sheet-power sup { font-size: .7em; }
+.sheet-source {
+  font-size: clamp(1.37rem, 4.25cqi, 2.55rem);
+}
+@container (min-width: 36rem) {
+  .sheet-current:has(.sheet-answer) { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); }
+  .sheet-answer {
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--border-default);
+  }
+  .sheet-source { margin-block-end: auto; }
+}
+.sheet-answer > .sheet-caption { color: var(--accent-green); }
+.sheet-value {
+  font-size: clamp(1.65rem, 5cqi, 3.2rem);
+  color: var(--accent-green);
+}
+.sheet-review .sheet-pair {
+  gap: .1em .8em;
+  color: var(--text-secondary);
+}
+.sheet-other { font-size: clamp(1.12rem, 2.5cqi, 1.55rem); }
+.sheet-review .sheet-controls { margin-block-start: auto; padding-block-start: .3rem; }
+#sciWbSolverPane .sheet-controls button, #sciWbSolverPane .sheet-previous button {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  white-space: normal;
+  padding: .5rem .9rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+#sciWbSolverPane .sheet-controls :is([data-sheet-action=copy], [data-sheet-action=submit]) {
+  background: var(--accent-green-tint);
+  border-color: var(--accent-green-border);
+  color: var(--accent-green);
+}
+#sciWbSolverPane .sheet-controls button:is(:hover,:focus-visible) {
+  border-color: var(--accent-gold);
+  color: var(--text-primary);
+  background: var(--bg-key-hover);
+}
+.sheet-status { color: var(--text-secondary); }
+.sheet-note {
+  color: var(--text-primary);
+  font-weight: 600;
+  padding-block-start: .75rem;
+}
+.sheet-previous { margin-block-start: 1.55rem; }
+.sheet-review .sheet-hint, .sheet-review > p {
+  color: var(--text-secondary);
+  font-size: .94rem;
+  margin-block: .4rem .9rem;
+}
+.sheet-review ol { list-style: none; padding: 0; }
+.sheet-previous li { border-block-start: 1px solid var(--border-default); }
+#sciWbSolverPane .sheet-previous button {
+  inline-size: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(43%);
+  align-items: baseline;
+  gap: .35rem .8rem;
+  background: transparent;
+  border-radius: 0;
+  border: 1px solid transparent;
+  color: var(--text-primary);
+  box-shadow: none;
+  font: 500 1rem var(--font-ui);
+}
+.sheet-previous .sci-history-math {
+  font: 1.15rem "Cambria Math", Cambria, "Times New Roman", serif;
+  white-space: normal;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.sheet-previous .sci-history-math:last-of-type { color: var(--accent-green); }
+.sheet-previous .sheet-note { grid-column: 1 / -1; padding: 0; }
+.sheet-equation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .1rem .45rem;
+  justify-self: start;
+  min-inline-size: 0;
+}
+.sheet-link {
+  font: 600 .88rem var(--font-ui);
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+#sciWbSolverPane .sheet-previous button:is(:hover, :focus-visible) {
+  border-color: var(--accent-green);
+  background: var(--bg-key-hover);
+}
+@container (max-width: 28rem) {
+  #sciWbSolverPane .sheet-previous button {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: .2rem;
+  }
+}
+:root[data-theme=retro] .sheet-current {
+  border-radius: 0;
+  border: 2px inset var(--border-default);
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  #sciWbSolverPane .sheet-controls button { border: 1px solid ButtonText; }
+  .sheet-current, .sheet-previous li { border-color: CanvasText; }
+}
+.sheet-review :is(.example-context, .example-prompt, .sheet-hint, .sheet-link) {
+  text-wrap: pretty;
+  line-break: strict;
+}
+.sheet-review:lang(ko) :is(.example-context, .example-prompt, .sheet-hint, .sheet-link, .sheet-controls, p) {
+  word-break: keep-all;
+}
+.sheet-review .example-context { line-height: 1.52; color: var(--text-body); }
+.sheet-review .sci-directory-title {
+  margin-block: .65rem .35rem;
+  font-size: clamp(1.4rem, 3.7cqi, 2rem);
+}
+#sciWbSolverPane .sheet-review .sci-examples {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  padding: .4rem 0;
+}
+#sciWbSolverPane .sheet-review .sci-examples button {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-content: start;
+  gap: .8rem;
+  min-inline-size: 0;
+  padding: clamp(.75rem, 2cqi, 1.5rem);
+  background: linear-gradient(150deg, var(--bg-key), var(--bg-surface));
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-panel);
+  font: 500 1rem/1.5 var(--font-ui);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#sciWbSolverPane .sheet-review .sci-examples button:is(:hover,:focus-visible) {
+  background: var(--bg-key-hover);
+  border-color: var(--accent-green);
+}
+.sci-examples svg {
+  inline-size: min(100%, 8.5rem);
+  margin-block-start: .25rem;
+  margin-inline: auto;
+  stroke: var(--accent-green);
+  stroke-width: 1.65;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
+}
+.sci-examples .example-fill { fill: var(--accent-green-tint); }
+.sci-examples .example-accent {
+  fill: var(--accent-gold-tint-strong);
+  stroke: var(--accent-gold);
+}
+.sheet-review .example-equation {
+  user-select: none;
+  display: grid;
+  place-items: center;
+  min-block-size: 3.65rem;
+  border-block-start: 1px solid var(--border-default);
+  padding-block-start: .55rem;
+  font-size: 1.45rem;
+  text-align: center;
+  color: var(--accent-green);
+}
+@container (max-width: 42rem) {
+  #sciWbSolverPane .sheet-review .sci-examples {
+    grid-template-columns: minmax(0,1fr);
+  }
+  #sciWbSolverPane .sheet-review .sci-examples button {
+    grid-template: "icon prompt" auto "icon example" auto / minmax(2.4rem, 24%) minmax(0,1fr);
+    gap: .35rem .85rem;
+    align-items: center;
+  }
+  .sci-examples svg { grid-area: icon; }
+  .sci-examples .example-prompt { grid-area: prompt; }
+  .sheet-review .example-equation { grid-area: example; display: block; min-block-size: 0; text-align: start; font-size: 1.2rem; border: 0; padding: 0; }
+}
+:root[data-theme=retro] #sciWbSolverPane .sheet-review .sci-examples button { border-radius: 0; }
+@media (forced-colors: active) {
+  .sci-examples svg, .sci-examples .example-accent { stroke: ButtonText; }
+  .sci-examples :is(.example-fill, .example-accent) { fill: none; }
+}
+
 .sci-wb-pane.hidden {
   display: none;
 }

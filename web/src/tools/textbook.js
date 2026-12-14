@@ -33,6 +33,14 @@ export function textbookMatrix(rows) {
   );
 }
 
+// A mixed number is one value, not an expression with adjacent factors.
+// Limit this notation to the display. Typed expressions use normal precedence.
+export function textbookResult(source) {
+  const mixed = /^(-?\d+) (\d+)\/(\d+)$/.exec(source);
+  if (!mixed) return textbookExpression(source);
+  return bookRow(bookText(mixed[1].replace("-", "−")), " ", bookFraction(bookText(mixed[2]), bookText(mixed[3])));
+}
+
 export function textbookExpression(source, editable = false) {
   const raw = String(source || "0");
   if (raw.length > 2048) return bookText(raw);

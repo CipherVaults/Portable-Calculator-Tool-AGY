@@ -1,5 +1,6 @@
 // Exercise the built Settings dialog and its durable IndexedDB migration in Chromium.
 import assert from "node:assert/strict";
+import { verifyWorksheetView } from "./worksheet-view-qa.mjs";
 import { verifyComposition } from "./composition-qa.mjs";
 import { verifyPercentageLocales } from "./percentage-qa.mjs";
 import { chromium } from "playwright-core";
@@ -225,6 +226,7 @@ try {
   await checkScientificFinish();
   await verifyPercentageLocales(browser, server);
   await verifyComposition(browser, server);
+  await verifyWorksheetView(browser, server);
   const legacy = { schemaVersion: 1, theme: "retro", miniSciWidth: 390, miniSciHeight: 680,
     visibleTools: ["date", "percent"], focusProfile: "custom", confirmCountdownEdit: false };
   for (const [mirror, expected] of [[null, "high"], ["broken", "high"], ["more", "high"], ["system", "system"], ["normal", "normal"]]) {

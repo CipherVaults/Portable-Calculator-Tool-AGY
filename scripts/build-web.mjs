@@ -79,6 +79,7 @@ const JS_BUNDLE_ORDER = [
   "src/tools/instrument-graph.js",
   "src/tools/scientific-panels.js",
   "src/tools/worksheet.js",
+  "src/tools/worksheet-view.js",
   "src/tools/database.js",
   "src/tools/financial.js",
   "src/tools/prob-sim.js",
