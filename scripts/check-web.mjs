@@ -496,10 +496,15 @@ if (!existsSync(OUT_SINGLE)) {
       }
     }
     const execScriptBlocks = [...singleHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-    if (execScriptBlocks.length < 1 || execScriptBlocks.length > 2) {
-      errors.push(`target/web-single: expected 1-2 executable inline <script> blocks, found ${execScriptBlocks.length}`);
+    if (execScriptBlocks.length !== 2) {
+      errors.push(`target/web-single: expected 2 executable inline <script> blocks, found ${execScriptBlocks.length}`);
     } else {
       for (let i = 0; i < execScriptBlocks.length; i++) {
+        try {
+          new vm.Script(execScriptBlocks[i][1], { filename: "standalone-" + (i + 1) + ".js", displayErrors: false });
+        } catch (error) {
+          errors.push(`target/web-single: invalid script block #${i + 1} (${error.message})`);
+        }
         const expectedScriptHash = `'sha256-${sha256Base64(execScriptBlocks[i][1])}'`;
         if (!csp.includes(expectedScriptHash)) {
           errors.push(`target/web-single: script block #${i + 1} CSP hash mismatch (expected ${expectedScriptHash})`);

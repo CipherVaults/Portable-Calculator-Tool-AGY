@@ -18,6 +18,7 @@ import {
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Script } from "node:vm";
 import { languageMenu } from "../Documentation/manual-source/examples.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -256,10 +257,15 @@ function buildServedPwa() {
   return { cacheName, assetCount: buildManifest.assetCount };
 }
 
-function buildSingleFileHtml(manualBody) {
-  rmSync(OUT_SINGLE_DIR, { recursive: true, force: true });
-  mkdirSync(OUT_SINGLE_DIR, { recursive: true });
+// Each served module has its own scope. The standalone app shares one,
+// so two individually valid modules can make the complete file invalid.
+// Parse the final scripts without executing any browser code.
+function checkInlineScript(source, name) {
+  if (/<\/script[\s/>]/i.test(source)) throw new Error(name + " closes its script element early");
+  new Script(source, { filename: name, displayErrors: false });
+}
 
+function prepareSingleFileHtml(manualBody) {
   const rawHtml = readFileSync(join(WEB_SRC, "index.html"), "utf8");
   const cssCombined = [...CSS_ORDER, "manual/manual.css"].map((rel) => readFileSync(join(WEB_SRC, rel), "utf8")).join("\n");
   const prepaintSrc = readFileSync(join(WEB_SRC, "src", "prepaint.js"), "utf8").trim();
@@ -278,6 +284,9 @@ function buildSingleFileHtml(manualBody) {
   const jsBundle = `"use strict";\n${manualJs}\n(() => {\n${jsModules}\n})();\n`;
 
   const workerSrc = readFileSync(join(WEB_SRC, "src", "worker", "engine-worker.js"), "utf8").trim();
+  checkInlineScript(prepaintSrc, "standalone-prepaint.js");
+  checkInlineScript(jsBundle, "standalone-app.js");
+  new Script(workerSrc, { filename: "standalone-worker.js", displayErrors: false });
   const wasmB64 = readFileSync(ENGINE_WASM).toString("base64");
   const appMark = (file) => "data:image/svg+xml;base64," +
     readFileSync(join(ROOT, "assets", file)).toString("base64");
@@ -315,7 +324,7 @@ function buildSingleFileHtml(manualBody) {
     `  <script>${prepaintSrc}</script>\n` +
     `  <style>${cssCombined}</style>\n`;
 
-  outHtml = outHtml.replace("</head>", `${headInject}</head>`);
+  outHtml = outHtml.replace("</head>", () => `${headInject}</head>`);
 
   const bodyInject =
     `<template id="pcalc-manual-template">${manualBody}</template>\n` +
@@ -324,9 +333,8 @@ function buildSingleFileHtml(manualBody) {
     `<script>${jsBundle}</script>\n`;
 
   outHtml = outHtml.replace("</body>", () => `${bodyInject}</body>`);
-  writeFileSync(OUT_SINGLE_HTML, outHtml, "utf8");
-
   return {
+    html: outHtml,
     bytes: Buffer.byteLength(outHtml, "utf8"),
     styleHash,
     prepaintHash,
@@ -346,8 +354,12 @@ function main() {
   const body = /<body class="manual-page">\s*([\s\S]+?)\s*<script>/.exec(manualHtml)?.[1];
   if (!body) throw new Error("Missing published manual reader");
   const manual = { body, bytes: Buffer.byteLength(manualHtml) };
+  // A syntax error must leave both previously built outputs available.
+  const single = prepareSingleFileHtml(manual.body);
   const pwa = buildServedPwa();
-  const single = buildSingleFileHtml(manual.body);
+  rmSync(OUT_SINGLE_DIR, { recursive: true, force: true });
+  mkdirSync(OUT_SINGLE_DIR, { recursive: true });
+  writeFileSync(OUT_SINGLE_HTML, single.html, "utf8");
   console.log(
     `build-web OK: synced 12-locale static i18n-catalogs.js, emitted target/web/ (${pwa.assetCount} assets, cache=${pwa.cacheName}) and target/web-single/portable-calculator-tool.html (${single.bytes} B, style=sha256-${single.styleHash.slice(0, 12)}..., prepaint=sha256-${single.prepaintHash.slice(0, 12)}..., script=sha256-${single.scriptHash.slice(0, 12)}...).`
   );
