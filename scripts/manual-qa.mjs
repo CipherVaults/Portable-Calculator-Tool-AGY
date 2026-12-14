@@ -144,9 +144,17 @@ try {
       const notes = document.querySelector(".reader-live .reader-changes");
       const credits = document.querySelector('.reader-live article[data-id="shortcuts-privacy"]');
       return [notes.open, notes.querySelectorAll("li").length,
-        credits.textContent.includes("GPT-6.3 Astra Persistent")];
+        credits.textContent.includes("GPT-6.3 Astra Persistent"),
+        [...credits.querySelectorAll(".reader-tools li")].map(li => [
+          li.querySelector("strong").textContent, li.querySelector("bdi[dir=ltr]").textContent,
+        ])];
     });
-    assert.deepEqual(details, [false, 6, true], lang + " version notes and credits");
+    assert.deepEqual(details.slice(0, 3), [false, 6, true], lang + " version notes and credits");
+    const toolCredits = details[3];
+    assert.equal(toolCredits.length, 10);
+    assert.equal(new Set(toolCredits.map(([role]) => role)).size, 10);
+    assert(toolCredits.some(([role, tool]) => role && tool === "Unreal Engine 5.9"));
+    assert(toolCredits.some(([role, tool]) => role && tool === "SoundCraft"));
     const rows=await dom(()=>document.querySelectorAll(".reader-live tbody tr").length);
     assert(rows >= Object.values(examples).reduce((sum,a)=>sum+a.length,0));
     rowCount+=rows;
@@ -275,9 +283,17 @@ try {
     const names = [...document.querySelectorAll("#aboutAiCredits li")].map(node => node.textContent);
     const collapsed = !notes.open;
     notes.querySelector("summary").click();
-    return { collapsed, open:notes.open, names, topics:[...notes.querySelectorAll("li")].map(n => n.textContent) };
+    const tools = document.getElementById("aboutTools");
+    const initiallyClosed = !tools.open;
+    tools.querySelector("summary").click();
+    const toolCredits = [...tools.querySelectorAll("dl > div")].map(row => [
+      row.querySelector("dt").textContent, row.querySelector("dd bdi[dir=ltr]").textContent,
+    ]);
+    return { initiallyClosed, expanded:tools.open, toolCredits, collapsed, open:notes.open, names, topics:[...notes.querySelectorAll("li")].map(n => n.textContent) };
   });
   assert(whatsNew.collapsed && whatsNew.open && whatsNew.names.includes("GPT-6.3 Astra Persistent"));
+  assert(whatsNew.initiallyClosed && whatsNew.expanded);
+  assert.equal(whatsNew.toolCredits.length, 10);
   await click("#closeAboutXBtn");
   await click("#manualTopBtn");
   await page.waitFor('document.querySelector(".reader-dialog")?.open');
@@ -287,9 +303,14 @@ try {
     window.dispatchEvent(new Event("beforeprint"));
     const during = notes.open;
     window.dispatchEvent(new Event("afterprint"));
-    return { during, after:notes.open, topics };
+    const toolCredits = [...document.querySelectorAll(".reader-live .reader-tools li")].map(li => [
+      li.querySelector("strong").textContent, li.querySelector("bdi[dir=ltr]").textContent,
+    ]);
+    return { during, after:notes.open, topics, toolCredits };
   });
-  assert.deepEqual(printed, {during:true, after:false, topics:whatsNew.topics});
+  assert.deepEqual(printed, {
+    during:true, after:false, topics:whatsNew.topics, toolCredits:whatsNew.toolCredits,
+  });
   await layoutSample(320,568,true,"embedded");
   await verifyDrawer(false);
   await press("Escape",27);

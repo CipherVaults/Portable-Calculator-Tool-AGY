@@ -1061,6 +1061,30 @@ body.is-mini-mode .history-result {
   text-wrap: pretty;
 }
 :root[dir="rtl"] #aboutAiCredits .credit-pill { text-align: end; }
+#aboutTools {
+  margin-block-start: .75rem;
+  border-block-start: 1px solid var(--border-default);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+#aboutTools > p {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  margin: 0;
+  line-height: 1.55;
+}
+#aboutTools dl { margin: .65rem 0 0; }
+#aboutTools dl > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .08rem 1rem;
+  padding-block: .55rem;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+#aboutTools dl > div + div { border-block-start: 1px solid var(--plate-join); }
+#aboutTools dt { color: var(--text-primary); font-weight: 600; }
+#aboutTools dd { margin: 0; color: var(--text-body); }
 #aboutEngines { padding-block: .35rem .85rem; }
 #aboutEngines .credit-pill { overflow-wrap: anywhere; max-inline-size: 100%; }
 #aboutModal :is(.about-limits, .about-privacy-text) { font-size: var(--text-sm); }

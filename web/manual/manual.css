@@ -82,6 +82,15 @@ html:has(.reader-index-dialog[open]), body:has(.reader-index-dialog[open]), .rea
 }
 .reader-articles article.reading h2 { color: var(--reader-active); }
 .reader-articles h3 { font: 700 clamp(1.3rem,2vw,1.85rem)/1.28 var(--font-ui); margin: 0 0 .65rem; color: var(--reader-ink); }
+.reader-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: .85rem 1.35rem;
+  list-style: none;
+  padding-inline-start: 0;
+  overflow-wrap: anywhere;
+}
+.reader-tools li { break-inside: avoid; }
 .reader-changes {
   max-inline-size: 76ch;
   overflow-wrap: anywhere;

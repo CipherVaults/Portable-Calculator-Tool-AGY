@@ -267,3 +267,20 @@ node scripts/serve-web.mjs 4173
 - **Creator and sole owner:** Ahmed Emara.
 - **Publisher:** [CipherVaults](https://github.com/CipherVaults).
 - **AI development credits:** Gemini 4 Neon xHigh · GPT-6.2 Astra Ultra · Claude Opus 5.5 xHigh · GPT-6.3 Astra Persistent. These AI models helped write and verify the code, tests and documentation under the owner's direction. The app's About dialog and the offline manual list the same credits.
+
+### Tools used
+
+We used ArtCraft and other tools to design, build and test PCT. You don’t need to install them.
+
+| Work | Tools |
+| --- | --- |
+| Interface and key markings | FigCraft · VectorCraft |
+| Case and key geometry | CADCraft · SolidCraft |
+| Materials and surface grain | MaterialCraft · TextureCraft |
+| Video analysis | FilmCraft · FFmpeg |
+| Key sound studies | SoundCraft |
+| 3D modeling and assembly | Blender |
+| Path-traced lighting references | Unreal Engine 5.9 |
+| Interactive 3D prototype | WebGL 2 |
+| Calculation engine and desktop app | Rust · WebAssembly · Tauri |
+| Automated tests | Playwright · GitHub Actions |

@@ -16,12 +16,28 @@ const math = (text) => '<bdi dir="ltr">' + esc(text) + '</bdi>';
 const key = (text) => '<kbd dir="ltr">' + esc(text) + '</kbd>';
 const hash = (text) => createHash("sha256").update(text).digest("base64");
 // Use the About list verbatim in each language. Model names are proper names.
-const credits = read("web/index.html").match(/<ul id="aboutAiCredits"[^>]*>([\s\S]*?)<\/ul>/);
+const aboutPage = read("web/index.html");
+const credits = aboutPage.match(/<ul id="aboutAiCredits"[^>]*>([\s\S]*?)<\/ul>/);
 assert(credits, "About credits are missing");
 const models = [...credits[1].matchAll(/<li [^>]*>([^<]+)<\/li>/g)].map(match => match[1].trim());
 assert(models.length && new Set(models).size === models.length, "Expected distinct AI credits");
 const developmentModels = models.join(" · ");
 assert(read("README.md").includes(developmentModels), "README and About credits disagree");
+// Proper names and role identifiers come from About. The manual translates
+// the role using the same catalog, then isolates each name in RTL text.
+const tools = aboutPage.match(/<details id="aboutTools">([\s\S]*?)<\/details>/);
+assert(tools, "About tool credits are missing");
+const toolCredits = [...tools[1].matchAll(
+  /<dt data-i18n="(modal\.about\.tools\.\w+)">([^<]+)<\/dt>\s*<dd><bdi dir="ltr" lang="en">([^<]+)<\/bdi><\/dd>/g
+)].map(([, key, label, name]) => ({ key, label, name }));
+assert(toolCredits.length && toolCredits.length === (tools[1].match(/<dt\b/g) || []).length, "Incomplete tool credits");
+assert.equal(new Set(toolCredits.map(t => t.key)).size, toolCredits.length, "Duplicate tool role");
+const readme = read("README.md");
+const english = json("web/i18n/en.json");
+for (const { key, label, name } of toolCredits) {
+  assert.equal(label, esc(english[key]), "English tool role differs from About");
+  assert(readme.includes("| " + label + " | " + name + " |"), "README and About disagree on " + name);
+}
 const placeholders = (t) => [...t.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
 
 function validateLocale(locale, source, reference) {
@@ -144,7 +160,10 @@ function localePane(lang, source, catalog) {
     ]);
     if (id === "shortcuts-privacy") body += '<h3 data-anchor="about-credits">' + esc(u.about) + '</h3>' +
       p(u.aboutBody) + '<p><strong>' + esc(u.aiCredits) + '</strong> <bdi dir="ltr" lang="en">' +
-      esc(developmentModels) + '</bdi></p>';
+      esc(developmentModels) + '</bdi></p><h3>' + esc(app("modal.about.tools")) + '</h3>' +
+      p(app("modal.about.toolInfo")) + '<ul class="reader-tools">' +
+      toolCredits.map(({key, name}) => '<li><strong>' + esc(app(key)) + '</strong><br>' +
+        '<bdi dir="ltr" lang="en">' + esc(name) + '</bdi></li>').join("") + '</ul>';
     const adjacent = [i - 1, i + 1].filter(j => j >= 0 && j < chapterOrder.length).map(j => {
       const target = chapterOrder[j];
       return '<a href="#' + target + '" data-chapter="' + target + '" rel="' +
