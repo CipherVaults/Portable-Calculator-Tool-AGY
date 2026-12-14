@@ -552,3 +552,75 @@ All 511 files matched the test tree. `node scripts/build-web.mjs`, `node scripts
 14 December 2026 · M3 · b34b224 (tree `f56628e879cc44dfa9482faec4b886ead48344f5`). A phone category selector replaces the grid at narrow widths. One Tab moves from category to source unit. Enter 1.234 km in English, switch to German and choose centimetres. The input should read 1,234 and the result should read 123.400 cm. The exact value remains 123400. An unfinished decimal retains its separator. An invalid draft remains editable.
 
 The 511-file export passed `node scripts/build-web.mjs`, `node scripts/check-web.mjs`, `node scripts/check-i18n.mjs`, `node scripts/units-locale-qa.mjs` (1,296 conversions in 12 languages and Arabic history replay), `node scripts/browser-boot.mjs` and `node scripts/security-v3-qa.mjs`. In 12 simulated phone layouts the answer to 1 km in metres was visible without scrolling in three cases before and all 12 afterward. These covered 360 and 390 CSS pixels, two text scales and English, German and Arabic. `cargo build --release -p portable-calculator-tool --locked` passed. A separate 22-scene Windows check verified conversion across languages and both Minis. Native phone pickers, software keyboards, enlarged text and hardware review remain open.
+
+## E-31 · Queued Mini launches
+
+14 December 2026 · 818f138 (tree `2813e9ddd8776ea60672f08003f6e242c54159ad`). Forwarded launches used to overlap WebView creation and could leave the next Mini waiting. Windows now queues requests, creates windows off the event loop and gives a reused storage slot a fresh window identity.
+
+The isolated Windows workflow passed three runs of 20 scenes each. Across those runs 45 rapid requests completed and no child processes remained. `cargo test -p portable-calculator-tool --locked` passed nine tests. This measures reliability. See E-33 for the separate launch observations.
+
+## E-32 · Scientific opens on HOME
+
+14 December 2026 · acc68b1 (tree `7363b950a91b3ef3e40498fcc476ce8f97dd8581`). A new Scientific session starts on the directory with Calculate selected. The first twelve positions follow the handheld layout. Five additional apps remain accessible by scrolling inside the LCD. A saved active session still restores its work. The user can choose to load an example.
+
+`node scripts/browser-boot.mjs` covered all twelve phone locales at 150% text, session recovery and the single file. A separate 84-layout study checked HOME. Keep new, resumed and explicitly requested views separate when checking startup.
+
+## E-33 · First visible Windows frame
+
+14 December 2026 · 34c5597 (tree `207e887ba0aa7c20752b927cf7bc98f602bb2780`). Main and Mini windows wait for a mounted layout and a content paint, with bounded fallbacks. Restored windows account for resize borders and the work area. Each reveal belongs to one launch.
+
+On one Windows display at 125%, eleven usable launches showed content without a sampled blank frame. Four warm Basic launches settled in 209–272 ms and four Scientific launches in 324–411 ms. With a new profile the corresponding single observations were 1,222 and 1,558 ms. A short flash between samples is possible. `node scripts/desktop-workflows-qa.mjs <out> --stress` passed 20 scenes with 15 rapid requests. No process remained.
+
+## E-34 · Windows tray and full exit
+
+14 December 2026 · 32af025 (tree `de55c21be8c2f8fb487edca8fb6f7431c85f8dc1`). Portable and installed Windows sessions explain the last window close. Keeping the app in the tray is the default choice. Users can cancel or quit completely, and change the saved choice under Advanced. An explicit quit coordinates note review and saving across windows. This adds no login task.
+
+`node scripts/desktop-tray-qa.mjs <out>` checked 38 localized dialogs and eight exits in an isolated Windows profile. `cargo test -p portable-calculator-tool --locked` passed 15 tests. Test tray icon interaction, shortcuts and packaged persistence on the real shell before acceptance.
+
+## E-35 · Localized Mini captions
+
+14 December 2026 · 25d7a1b (tree `56ffb4e05418f27cbb778d117a3b71913a47a2b4`). At large text sizes the two Mini tabs compete with window controls and the drag strip. They now use the rendered label width and can fall back to named symbols. Arrow navigation keeps focus on the matching tab.
+
+A browser study covered 540 combinations of twelve languages, three themes, three text scales and five layouts. `node scripts/desktop-tray-qa.mjs <out>` covered 26 actual Windows headers, 38 dialogs and eight exits. Check screen reader names and touch target comfort on hardware.
+
+## E-36 · Memory operations in order
+
+14 December 2026 · 420b288 (tree `046bc2634b7262d21dea884cf2159d994596a0a6`). With 16 stored and 8 on screen, three fast presses of M+ should leave 40. Memory and key operations share one queue in the current window. Ordinary typing no longer broadcasts the bank. Long history controls and grouped Programmer values have room to wrap.
+
+`node scripts/browser-boot.mjs` exercised rapid additions, recall, focus in Arabic and a full QWORD. Keep concurrent edits from two independent windows in the review plan.
+
+## E-37 · Date entry and calendars
+
+14 December 2026 · 5ed6e2a (tree `5f30299c8d583438f6709e7229cec16337d97fde`). Date fields now adapt to the card width. On a 360-pixel French phone layout at 150% text the countdown target gained space from 73 to 272 CSS pixels. The clock can update without repeating a live announcement every second.
+
+`node scripts/date-results-qa.mjs` checked 72 results and copies, twelve calendars, keyboard focus, leap days, countdown and right-to-left text. Private browser sweeps covered 864 Date layouts and 1,008 drawer and value cases. Mobile native pickers still need device checks.
+
+## E-38 · Independent instrument finishes
+
+14 December 2026 · 108d598 (tree `bf83a7161473c90d35a1cab0035949d0a7206dcf`). Settings offers Follow app, Obsidian, Daylight and Retro for the AGY-100 PRO. The choice stays in sync across windows and applies at first paint. Existing preferences retain their prior appearance.
+
+`node scripts/settings-qa.mjs` exercised nine fixed theme pairs, three automatic pairs and 120 layouts. `node scripts/instrument-light-qa.mjs` covered 576 caps. A separate Windows check held 42 on screen while changing finishes and exposed a stale Mini language, addressed in E-40.
+
+## E-39 · Percentage values across languages
+
+14 December 2026 · 3b6adc9 (tree `4f44e5e36d0c42f3e9124f0725d316f63e6e4352`). Enter 1.234 and 2 in English Percentage Change, then switch to German. The first field should show 1,234 and the result should remain an increase of 62,07%. Previously a separator could change the answer to a 99,84% decrease. New history entries record the original decimal values.
+
+`node scripts/settings-qa.mjs` covered eight forms in twelve languages, two Arabic digit settings, sixteen history replays, invalid drafts, swap and handoff. The exact value 0.02468 arrived in Standard. A Windows run verified 104 populated forms and eight unchanged records.
+
+## E-40 · Language changes in open windows
+
+14 December 2026 · b1e0b17 (tree `539b67795abc3c7117cbae03d48bc9cd1f1e3d11`). Main and Mini windows now read the latest committed language and digit settings when notified. An explicit launch override remains local until the user changes it. A sleeping calculator stays asleep, and language changes preserve the editor and selection.
+
+`node scripts/settings-qa.mjs` tested changes in both directions, reload and launch overrides. A three-window Windows sequence kept 42 in the main window, 7 in Basic and HOME in Scientific through twelve language and finish changes. A further overlapping close case led to E-41.
+
+## E-41 · One close question at a time
+
+14 December 2026 · 3ceed33 (tree `a07f0c9f93226c1cfa8ff2b5913b8d7d301c9edf`). Opening and closing another Mini while the last-window decision was pending could ask twice. The decision owner is now tracked separately from windows saving their data. A language change refreshes the existing question.
+
+`cargo test -p portable-calculator-tool --locked` passed 16 tests. `node scripts/desktop-tray-qa.mjs <out>` covered 38 dialogs, 26 headers and eight exits. `node scripts/desktop-workflows-qa.mjs <out> --stress` passed 20 scenes including 15 rapid requests, with zero leftover children. The three-window overlap case also passed.
+
+## E-42 · Readable Percentage results
+
+14 December 2026 · 2c31d98 (tree `f1c548175abf43d6636ad93dc89d00f8b7095a29`). Phone layouts show the inputs before the result and put shortcuts after the main actions. Amounts have their own line when a label is needed. Arabic signs and figures stay together. Japanese, Simplified Chinese and Korean result text uses the control font stack.
+
+`node scripts/settings-qa.mjs` measures the gap between the last Arabic digit and its percent sign, checks all eight phone forms at 150% text in twelve languages and preserves a selection when widening the window. A separate sweep completed 576 cases at six viewport and scale combinations. Windows checked 104 populated forms. Phone sizes here are browser simulations. Actual IME composition, fonts, screen reader speech and touch need device trials.
