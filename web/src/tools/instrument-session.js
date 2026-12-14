@@ -176,6 +176,9 @@ export function isInstrumentSessionDocument(s) {
     ![o.angleUnit, o.graphAngle].every((v) => ["deg", "rad", "grad"].includes(v)) ||
     (o.confirmGraphWindow !== undefined && typeof o.confirmGraphWindow !== "boolean") ||
     (o.showOptionNumbers !== undefined && typeof o.showOptionNumbers !== "boolean") ||
+    (o.lcdFont !== undefined && !["classic", "book", "mono"].includes(o.lcdFont)) ||
+    (o.lcdSize !== undefined && ![100, 115, 130].includes(o.lcdSize)) ||
+    (o.lcdLight !== undefined && ![100, 92, 84].includes(o.lcdLight)) ||
     !["NORM", "SCI", "FIX", "ENG"].includes(o.numberFormat) ||
     !["real", "complex", "rect", "polar", "a+bi"].includes(o.complexMode) ||
     !["exact", "decimal", "mixed", "improper", "eng", "sci", "dms"].includes(o.resultFormat)

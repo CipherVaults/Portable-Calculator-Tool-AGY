@@ -297,14 +297,16 @@
                   <span data-i18n="platform.pin">Independent</span>
                 </button>
               </div>
-              <button id="companionSettingsBtn" type="button" class="utility-btn" data-i18n-title="platform.instrumentSettings" data-i18n-aria-label="platform.instrumentSettings">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9m4 0h5M3 12h4m4 0h10M3 18h11m4 0h3"/><circle cx="14" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg>
+              <button id="companionSettingsBtn" aria-controls="sciWbSettings" aria-expanded="false" type="button" class="utility-btn" data-i18n-title="platform.instrumentSettings" data-i18n-aria-label="platform.instrumentSettings">
+                <svg class="settings-sliders" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9m4 0h5M3 12h4m4 0h10M3 18h11m4 0h3"/><circle cx="14" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg>
+                <svg class="settings-done" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>
                 <span data-i18n="sci.barSettings">Settings</span>
               </button>
             </div>
             <span id="companionLinkHint" data-i18n="platform.followTip" hidden></span>
             <span id="companionPinHint" data-i18n="platform.pinTip" hidden></span>
           </div>
+          <section id="sciWbSettings" aria-labelledby="sciWbSettingsTitle" hidden></section>
           <div class="sci-wb-topbar">
             <div class="sci-wb-tabs" role="tablist" aria-label="Scientific workbench panels" data-i18n-aria-label="access.sciPanels"></div>
           </div>

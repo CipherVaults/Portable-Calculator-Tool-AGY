@@ -8,6 +8,7 @@ import { normalizeExpressionNumbers } from "../locale-number.js";
 import { mountInstrumentHardware, instrumentGlyph } from "./instrument-hardware.js";
 import { createInstrumentGraph } from "./instrument-graph.js";
 import { createMathEditor, mathDocument } from "./math-document.js";
+import { instrumentSettingItems, createSettingPanel, applyInstrumentDisplay } from "./instrument-settings.js";
 import { openInstrumentSession } from "./instrument-session.js";
 import { createDatabaseApp } from "./database.js";
 import { createFinancialApp } from "./financial.js";
@@ -419,6 +420,9 @@ export function initScientificTool({
         complexMode,
         resultFormat,
         showOptionNumbers,
+        lcdFont: screenStyle.font,
+        lcdSize: screenStyle.size,
+        lcdLight: screenStyle.light,
         confirmGraphWindow,
         formatKey,
         exponentKey,
@@ -693,12 +697,13 @@ export function initScientificTool({
       btn.dataset.rowId = row.id;
       btn.className = "companion-history";
       const formula = el("bdi", { className: "sci-history-math", attrs: { dir: "ltr" } });
-      const source = row.tool === "scientific" && row.inputs?.expression
+      const input = historySnapshot(row)?.inputs || row.inputs;
+      const source = row.tool === "scientific" && input?.expression
         ? row.expression.replace(/\*+|\/+/g, op => op === "*" ? "×" : op === "/" ? "÷" : op)
         : row.expression;
       formula.append(localizeDigits(source) + " = ", el("strong", { text: localizeDigits(row.result) }));
       btn.replaceChildren(formula, el("span", { className: "companion-recall", text: t("platform.recall") }));
-      const notices = (historySnapshot(row)?.inputs || row.inputs)?.capsule?.warnings;
+      const notices = input?.capsule?.warnings;
       if (Array.isArray(notices) && notices.length)
         btn.append(el("span", { className: "companion-warning", text: notices.join(" · ") }));
     });
@@ -1352,6 +1357,7 @@ export function initScientificTool({
       recoverForm(id, aux.get(id));
       aux.get(id).render(content, tab, languageChange);
     } else showForm(app);
+    applyInstrumentDisplay(lcd, screenStyle);
     card.dataset.lcdApp = app;
     card.dataset.lcdTab = tab;
     softbar.hidden = graphFullscreen && graphApp() && tab === "graph" && !lcdScreenStack.length;
@@ -1488,6 +1494,7 @@ export function initScientificTool({
   }
   function dismissAll() {
     lcdScreenStack.length = 0;
+    syncSettingPanel();
     if (!independent && ["home", "variable"].includes(companionTab)) companionTab = followedView();
     overlay?.remove();
     overlay = null;
@@ -1500,6 +1507,7 @@ export function initScientificTool({
     softbar.setAttribute("aria-hidden", "false");
   }
   function back() {
+    if (settingsIndex() >= 0) return leaveSettings(false);
     if (!lcdScreenStack.length) {
       if (app === "graph" && tab === "graph" && graph.traceBack()) return;
       if (inStatLab() && statLab.back()) return;
@@ -1600,6 +1608,9 @@ export function initScientificTool({
     return row;
   }
   function drawOverlay(focus = false) {
+    if (settingPanel?.wantsFocus() || settingPanel?.active() &&
+      byId("sciRightWorkbench").contains(document.activeElement)) focus = false;
+    syncSettingPanel();
     overlay?.remove();
     overlay = null;
     const f = lcdScreenStack.at(-1);
@@ -1637,6 +1648,10 @@ export function initScientificTool({
       if (f.kind === "home") {
         b.dataset.app = LCD_APPS[i][0];
         b.replaceChildren(instrumentGlyph(LCD_APPS[i][2]), el("span", { text: item.label }));
+      }
+      if (settingsIndex() >= 0 && item.key) {
+        b.dataset.setting = item.key;
+        if (item.key === "exponent") b.replaceChildren(el("bdi", { text: item.label, attrs: { dir: "ltr" } }));
       }
       if (typeof item.pressed === "boolean") b.setAttribute("aria-pressed", String(item.pressed));
       if (f.shortcuts[i]) {
@@ -1678,7 +1693,14 @@ export function initScientificTool({
     if (item.back) return back();
     if (item.history) return frame("recent", item.label, historyChoices());
     if (item.items) {
-      frame(item.section ?? "menu", item.label, item.items);
+      const chosen = settingsIndex() >= 0 ? item.items.findIndex(it => it.pressed) : -1;
+      frame(item.section ?? "menu", item.label, item.items, true, Math.max(0, chosen));
+      return;
+    }
+    if (settingsIndex() >= 0) {
+      if (!item.stay) leaveSettings(true);
+      item.run?.();
+      if (item.stay) updateSettings(true);
       return;
     }
     const previous = graphApp() && f.kind === "menu" ? { tab, stack: [...lcdScreenStack] } : null;
@@ -1857,7 +1879,132 @@ export function initScientificTool({
       if (Number.isInteger(n) && n >= min && n <= max) displayPolicy[key] = n;
     }
   }
+  const displayDefaults = { font: "classic", size: 100, light: 100 };
+  let screenStyle = { ...displayDefaults };
+  let explicitSettings = false;
+  const settingsIndex = () => lcdScreenStack.findIndex(f => f.origin === "settings");
+  const settingPanel = surface === "mini" ? null : createSettingPanel({
+    select(index) {
+      if (index === null) {
+        hw.flash("settings");
+        explicitSettings = true;
+        if (settingsIndex() < 0) showMenu("settings", 0, false);
+        else drawOverlay();
+        return;
+      }
+      const top = lcdScreenStack.at(-1);
+      if (settingsIndex() < 0 || !top?.items[index]) return;
+      top.index = index;
+      activate(top);
+    },
+    move(index) {
+      const top = lcdScreenStack.at(-1);
+      if (settingsIndex() < 0 || !top?.items[index]) return;
+      top.index = index;
+      drawOverlay();
+    },
+    back: () => leaveSettings(false),
+    done: () => leaveSettings(true),
+  });
+  function screenOptions() {
+    return {
+      ...screenStyle,
+      numbers: showOptionNumbers,
+      angle: graphApp() ? graphAngle : angleUnit,
+      number: numberFormat, policy: policyLabel(),
+      complex: { complex: "rect", "a+bi": "rect" }[complexMode] || complexMode,
+      enlarged: hw.enlarged(),
+      exponent: exponentKey, format: formatKey,
+      graph: app === "graph", confirm: confirmGraphWindow,
+    };
+  }
+  function syncSettingPanel() {
+    if (!settingPanel) return;
+    const index = settingsIndex();
+    if (index < 0) explicitSettings = false;
+    const show = index >= 0 && (!independent || explicitSettings);
+    const root = lcdScreenStack[index];
+    const preview = show && root.items[root.index]?.key === "display" && index < lcdScreenStack.length - 1;
+    const wasActive = settingPanel.active();
+    settingPanel.render(show ? lcdScreenStack.at(-1) : null, show && screenOptions(), preview);
+    if (wasActive !== show) syncPanelControls();
+  }
+  function openSettings(selected, focus) {
+    if (settingsIndex() >= 0) return leaveSettings(true);
+    frame("menu", t("sci.barSettings"), instrumentSettingItems(screenOptions(), applySetting), focus, selected, "settings");
+  }
+  function leaveSettings(all) {
+    const index = settingsIndex();
+    if (index < 0) return;
+    const inPanel = settingPanel?.wantsFocus() || settingPanel?.active() &&
+      byId("sciRightWorkbench").contains(document.activeElement);
+    lcdScreenStack.length = all ? index : lcdScreenStack.length - 1;
+    drawChrome();
+    drawOverlay(!inPanel);
+    if (settingsIndex() >= 0) return;
+    // A menu opened over HOME returns there. Do not make a new worksheet
+    // just to close a display preference, including on touch devices.
+    if (!inPanel && !lcdScreenStack.length && opener?.node.isConnected) {
+      focusWithoutSoftKeyboard(opener.node);
+      if (opener.start !== null && opener.node.setSelectionRange)
+        opener.node.setSelectionRange(opener.start, opener.end, opener.direction);
+    }
+  }
+  function updateSettings(focus) {
+    const start = settingsIndex();
+    if (start < 0) return;
+    let items = instrumentSettingItems(screenOptions(), applySetting);
+    // Replace the menu frames as a unit so both screens have current labels,
+    // current check marks and the same highlighted shortcut.
+    for (let i = start; i < lcdScreenStack.length; ++i) {
+      const f = lcdScreenStack[i];
+      const parent = lcdScreenStack[i - 1];
+      if (i > start) items = parent.items[parent.index].items;
+      lcdScreenStack[i] = { ...f, items, label: i === start ? t("sci.barSettings") : parent.items[parent.index].label };
+    }
+    drawChrome();
+    drawOverlay(focus);
+  }
+  function applySetting(key, value) {
+    switch (key) {
+      case "enlarge":
+        hw.enlarge(value);
+        if (settingPanel && byId("sciRightWorkbench").getAttribute("aria-modal") === "true") onLaunchFromCompanion?.();
+        break;
+      case "angle":
+        angleUnit = graphAngle = value;
+        graph.setAngle(value);
+        if (app === "graph3d") aux.get(app)?.angleChanged();
+        refreshWorksheet();
+        break;
+      case "number": {
+        const [mode, digits] = value;
+        numberFormat = mode;
+        if (mode !== "ENG") displayPolicy[{ FIX: "fixDigits", SCI: "sciDigits", NORM: "norm" }[mode]] = digits;
+        paintValue();
+        refreshWorksheet();
+        break;
+      }
+      case "complex":
+        complexMode = value;
+        if (app === "complex") forms.get("complex")?.show?.();
+        break;
+      case "numbers": showOptionNumbers = value; break;
+      case "exponent": exponentKey = value; break;
+      case "format": formatKey = value; break;
+      case "window": confirmGraphWindow = value; break;
+      case "font": case "size": case "light": screenStyle[key] = value; break;
+      case "resetDisplay": screenStyle = { ...displayDefaults }; break;
+      default: return;
+    }
+    applyInstrumentDisplay(lcd, screenStyle);
+    if (key === "numbers" && companionTab === "home") drawCompanionList();
+    drawChrome();
+    session.schedule();
+  }
   function showMenu(key, selected, focus = true) {
+    if (key === "settings") return openSettings(selected, focus);
+    if (settingsIndex() >= 0) leaveSettings(true);
     if (app === "stat" && key === "tools") {
       frame("menu", t("sci.tools"), LCD_TABS.stat.filter(k => k !== "result").map(k => ({
         label: nameOfTab(k), run: () => changeTab(k),
@@ -1868,103 +2015,8 @@ export function initScientificTool({
       frame("menu", t("sci.tools"), aux.get(app).tools());
       return;
     }
-    const settingItems = [
-      { label: hw.enlarged() ? t("sci.regularKeys") : t("sci.largeKeys"), run: () => hw.enlarge(!hw.enlarged()) },
-      {
-        label: t("sci.angleUnit"),
-        items: ["deg", "rad", "grad"].map((unit) => ({
-          label: unit.toUpperCase(),
-          run: () => {
-            angleUnit = unit;
-            graphAngle = unit;
-            graph.setAngle(unit);
-            if (app === "graph3d") aux.get(app)?.angleChanged();
-            refreshWorksheet();
-          },
-        })),
-      },
-      {
-        label: t("sci.decimalMode"),
-        items: ["NORM", "FIX", "SCI", "ENG"].map(mode => {
-          const apply = (n) => {
-            numberFormat = mode;
-            if (mode !== "ENG") displayPolicy[{ FIX: "fixDigits", SCI: "sciDigits", NORM: "norm" }[mode]] = n;
-            paintValue();
-            refreshWorksheet();
-            drawChrome();
-            session.schedule();
-          };
-          return mode === "ENG" ? { label: mode, run: apply } : {
-            label: mode, items: Array.from({ length: mode === "NORM" ? 2 : 10 }, (_, i) => {
-              const n = mode === "FIX" ? i : i + 1;
-              return { label: mode + " " + n, run: () => apply(n) };
-            }),
-          };
-        }),
-      },
-      {
-        label: t("sci.complexMode"),
-        items: [
-          ["real", "Real"],
-          ["rect", "a+bi"],
-          ["polar", "r∠θ"],
-        ].map(([v, label]) => ({
-          label,
-          run: () => {
-            complexMode = v;
-            if (app === "complex") {
-              forms.get("complex")?.show?.();
-              drawChrome();
-              session.schedule();
-            } else if (app === "calculate") {
-              drawChrome();
-              session.schedule();
-            } else {
-              setApp(v === "real" ? "calculate" : "complex");
-            }
-          },
-        })),
-      },
-    ];
-    settingItems.push({
-      label: t("lcd.optionNumbers") + (showOptionNumbers ? " ✓" : ""),
-      run: () => {
-        showOptionNumbers = !showOptionNumbers;
-        showMenu("settings");
-      },
-    });
-    settingItems.push(
-      {
-        label: "×10ˣ",
-        items: ["power", "mantissa", "engineering"].map((mode, i) => ({
-          label: ["×10^(□)", "a ᴇ n", "(a × 10ⁿ)"][i] + (mode === exponentKey ? " ✓" : ""),
-          run: () => {
-            exponentKey = mode;
-          },
-        })),
-      },
-      {
-        label: "FORMAT",
-        items: ["toggle", "menu"].map((mode, i) => ({
-          label: [t("sci.formatDecimal"), t("sci.format")][i] + (mode === formatKey ? " ✓" : ""),
-          run: () => {
-            formatKey = mode;
-          },
-        })),
-      },
-    );
-    if (app === "graph") settingItems.push({
-      label: t("lcd.checkGraphRange") + (confirmGraphWindow ? " ✓" : ""),
-      pressed: confirmGraphWindow,
-      run: () => {
-        confirmGraphWindow = !confirmGraphWindow;
-        session.schedule();
-        showMenu("settings", settingItems.length - 1);
-      },
-    });
     const base = { label: "Base-N", run: () => setApp("base") };
     const menus = {
-      settings: [t("action.settings"), settingItems],
       variable: [t("lcd.variables"), variables()],
       format: [
         t("sci.format"),
@@ -2399,6 +2451,7 @@ export function initScientificTool({
     }
     const inField = ev.target.matches?.("input,textarea,select,[contenteditable=true]");
     if (inField && !viewport.contains(ev.target)) return;
+    if (ev.target.closest?.("#sciWbSettings")) return;
     if (ev.target.closest?.(".sci-wb-tabs, .ig-edit-error, .companion-header, .companion-history") &&
         !/^[0-9+*/.()=-]$/.test(ev.key)) return;
     if (ev.target.closest?.(".sheet-review") && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
@@ -2635,10 +2688,10 @@ export function initScientificTool({
     const workbench = byId("sciRightWorkbench");
     workbench.dataset.mode = independent ? "independent" : "linked";
     const previous = byId("companionBackBtn");
-    const backLabel = independent || panelTrail.length ? "platform.panelBack" : "platform.calcBack";
+    const backLabel = settingPanel.active() ? "db.back" : independent || panelTrail.length ? "platform.panelBack" : "platform.calcBack";
     previous.title = t(backLabel);
     previous.setAttribute("aria-label", t(backLabel));
-    previous.disabled = independent && !panelTrail.length && companionTab === "home";
+    previous.disabled = !settingPanel.active() && independent && !panelTrail.length && companionTab === "home";
     byId("companionLinkBtn").setAttribute("aria-pressed", String(!independent));
     byId("companionPinBtn").setAttribute("aria-pressed", String(independent));
     byId("companionSettingsBtn").disabled = lcdScreenStack.at(-1)?.kind === "sleep";
@@ -2646,12 +2699,15 @@ export function initScientificTool({
   function choosePanelMode(free) {
     if (free === independent) return;
     independent = free;
+    explicitSettings = false;
+    syncSettingPanel();
     pinnedTab = tab;
     panelTrail.length = 0;
     if (!independent) companionTab = currentPanel();
     drawCompanionList();
   }
   function previousPanel() {
+    if (settingPanel.active()) return leaveSettings(false);
     const overlay = lcdScreenStack.at(-1);
     if (!independent && overlay && overlay.kind !== "home" && overlay.origin !== "variable") {
       hw.flash("back");
@@ -2728,15 +2784,10 @@ export function initScientificTool({
         visitPanel(() => home(false));
       }
     });
-    byId("companionSettingsBtn").addEventListener("click", () => {
-      hw.flash("settings");
-      showMenu("settings");
-      if (byId("sciRightWorkbench").getAttribute("aria-modal") === "true") onLaunchFromCompanion?.();
-    });
     byId("sciRightWorkbench").addEventListener("keydown", ev => {
       if (ev.defaultPrevented || ev.isComposing || ev.key !== "Escape" || ev.altKey || ev.metaKey || ev.ctrlKey ||
           ev.target.closest("input, textarea, select, [contenteditable=true], [aria-modal=true], .ig-edit-error")) return;
-      if (!independent && !panelTrail.length) return;
+      if (!settingPanel.active() && !independent && !panelTrail.length) return;
       ev.preventDefault();
       ev.stopPropagation();
       previousPanel();
@@ -2922,6 +2973,11 @@ export function initScientificTool({
     resultFormat = o.resultFormat;
     approximateDisplay = c.approximate === true;
     showOptionNumbers = o.showOptionNumbers ?? true;
+    screenStyle = {
+      font: o.lcdFont ?? displayDefaults.font,
+      size: o.lcdSize ?? displayDefaults.size,
+      light: o.lcdLight ?? displayDefaults.light,
+    };
     confirmGraphWindow = o.confirmGraphWindow ?? true;
     formatKey = o.formatKey ?? "toggle";
     exponentKey = o.exponentKey ?? "engineering";

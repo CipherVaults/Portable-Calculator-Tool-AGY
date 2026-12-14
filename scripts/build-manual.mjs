@@ -148,7 +148,8 @@ function localePane(lang, source, catalog) {
     if (id === "minis-dock") body += p(c.history);
     if (examples[id]) body += worked(examples[id]);
     if (id === "scientific") body += p(c.errors) + '<h3>' + esc(app("platform.companion")) + '</h3>' +
-      p(app("platform.linkManual"));
+      p(app("platform.linkManual")) + '<h3>' + esc(app("platform.instrumentSettings")) + '</h3>' +
+      p(app("lcd.displayManual"));
     if (id === "standard") body += table(c.memory, [u.key, u.action], [
       ["MC / MR", c.recall], ["M+ / M− / MS", c.adjust], ["1/x · x² · √x", c.unary],
       ["CE / C / ⌫", c.clear], ["Delete / Esc / Backspace", c.clear],

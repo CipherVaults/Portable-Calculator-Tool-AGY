@@ -14,6 +14,7 @@ import { verifyInstrumentSize } from "./instrument-size-qa.mjs";
 import { verifyInstrumentInput } from "./instrument-input-qa.mjs";
 import { verifyGraphWindow } from "./graph-window-qa.mjs";
 import { verifyGraphCorrection } from "./graph-correction-qa.mjs";
+import { verifyLcdSettings } from "./lcd-settings-qa.mjs";
 import { verifyCompanionModes } from "./companion-mode-qa.mjs";
 import { verifyCompanionNavigation } from "./companion-navigation-qa.mjs";
 import { verifyWorksheetView } from "./worksheet-view-qa.mjs";
@@ -246,6 +247,7 @@ try {
   await verifyWorksheetView(browser, server);
   await verifyCompanionNavigation(browser, server);
   await verifyCompanionModes(browser, server);
+  await verifyLcdSettings(browser, server);
   await verifyGraphWindow(browser, server);
   await verifyGraphCorrection(browser, server);
   await verifyInstrumentInput(browser, server);
