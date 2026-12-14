@@ -1218,7 +1218,7 @@ export function initScientificTool({
     }
     if (answer?.details) content.append(answer.details);
   }
-  function render(refreshPlot = true) {
+  function render(refreshPlot = true, languageChange = false) {
     if (!graphApp()) graph.unmount();
     if (app === "calculate") {
       if (tab === "history") historyView(content);
@@ -1227,7 +1227,7 @@ export function initScientificTool({
         paintValue();
       }
     } else if (graphApp()) graph.mount(content, app, tab, refreshPlot && isToolActive());
-    else if (inStatLab()) dataLab().render(content, tab);
+    else if (inStatLab()) dataLab().render(content, tab, languageChange);
     else if (["sheet", "recursion", "inequality", "base"].includes(app) || extraApps.has(app)) {
       const id = app;
       if (!aux.has(id)) {
@@ -1299,7 +1299,7 @@ export function initScientificTool({
     card.classList.toggle("lcd-fullscreen", softbar.hidden);
     drawChrome();
     drawOverlay();
-    drawCompanionList();
+    drawCompanionList(languageChange);
     session.schedule();
   }
   const lcdTitle = el("strong", { attrs: { dir: "auto" } });
@@ -2428,7 +2428,7 @@ export function initScientificTool({
     host.replaceChildren(el("h2", { className: "sci-directory-title", text: t("home.choose") }), directory);
     syncHomeHighlight();
   }
-  function drawCompanionList() {
+  function drawCompanionList(languageChange = false) {
     if (surface === "mini") return;
     const host = byId("sciWbSolverPane");
     if (!host) return;
@@ -2476,7 +2476,8 @@ export function initScientificTool({
       byId("sciWbGraphPane").hidden = true;
       host.hidden = false;
       host.classList.remove("hidden");
-      dataLab().renderCompanion(host, displayedTab, displayedTab === "result" ? results.get("stat")?.node : null);
+      dataLab().renderCompanion(host, displayedTab, displayedTab === "result" ? results.get("stat")?.node : null,
+        languageChange === true);
       return;
     }
     if (
@@ -2845,6 +2846,7 @@ export function initScientificTool({
     onLocaleChanged: () => {
       for (const form of forms.values()) form.refreshLocale();
       for (const controller of aux.values()) controller.refreshLocale?.();
+      statLab?.refreshLocale();
       const saved = results.get("distribution");
       if (saved?.localize) {
         const expanded = saved.details.open;
@@ -2867,13 +2869,13 @@ export function initScientificTool({
         // window does not steal focus, move the caret or save a new session.
         paintValue();
         drawChrome();
-        drawCompanionList();
+        drawCompanionList(true);
       } else if ((forms.has(app) && content.contains(formHosts.get(app))) ||
         (aux.get(app)?.refreshLocale && content.querySelector("form.lcd-form"))) {
         // Keep the original form mounted, including its IME and selection.
         drawChrome();
-        drawCompanionList();
-      } else render(false);
+        drawCompanionList(true);
+      } else render(false, true);
       if (selected >= 0) home(focusHome, selected);
     },
     onMemoryUpdated: drawCompanionList,

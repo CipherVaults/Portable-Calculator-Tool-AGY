@@ -331,7 +331,7 @@ export function formatLocaleScalarInput(canonical, locale = getCurrentLocale()) 
 // Preserve the meaning of an unfinished form across language changes. In
 // German "1,5" is one value. In an English or Japanese list it is two.
 // Keep the original grammar for invalid drafts until the user edits them.
-export function translateNumberDraft(raw, from, to, list = false, maxLength = 4096) {
+export function translateNumberDraft(raw, from, to, list = false, maxLength = 4096, separator = "; ") {
   if (!raw.trim() || !from || from === to) return { raw, locale: to };
   const read = (text, locale) => {
     if (list) {
@@ -348,7 +348,7 @@ export function translateNumberDraft(raw, from, to, list = false, maxLength = 40
   };
   if (values) {
     if (matches(raw)) return { raw, locale: to };
-    const translated = values.map(value => formatLocaleScalarInput(value, to)).join("; ");
+    const translated = values.map(value => formatLocaleScalarInput(value, to)).join(separator);
     if (translated.length <= maxLength && matches(translated)) return { raw: translated, locale: to };
   }
   return { raw, locale: from };

@@ -45,6 +45,11 @@ const instrumentNumberPattern = new RegExp(
     ")?i)$",
 );
 const instrumentSessionNumber = (v) => instrumentSessionText(v, 192) && instrumentNumberPattern.test(v);
+function instrumentNumberLocales(data) {
+  return instrumentSessionOwn(data.fields) && instrumentSessionOwn(data.numberLocales) &&
+    Object.entries(data.numberLocales).every(([name, locale]) =>
+      Object.hasOwn(data.fields, name) && typeof locale === "string" && normalizeLocale(locale) === locale);
+}
 function instrumentSessionFields(fields, limit = 160) {
   if (!instrumentSessionOwn(fields) || Object.keys(fields).length > limit) return false;
   return Object.entries(fields).every(
@@ -141,6 +146,7 @@ export function isInstrumentSessionDocument(s) {
     (s.worksheet !== undefined && !instrumentWorksheet(s.worksheet)) ||
     (s.catalogHistory !== undefined && !isCatalogHistory(s.catalogHistory)) ||
     (s.variableData !== undefined && !instrumentBindings(s.variableData)) ||
+    (s.statLab?.numberLocales !== undefined && !instrumentNumberLocales(s.statLab)) ||
     (s.seed !== undefined && !instrumentSeed(s.seed)) ||
     (s.lists !== undefined &&
       !(
@@ -181,10 +187,7 @@ export function isInstrumentSessionDocument(s) {
       instrumentSessionApps.has(id) &&
       instrumentSessionOwn(data) &&
       instrumentSessionFields(data.fields, id === "matrix" ? 530 : 160) &&
-      (data.numberLocales === undefined || (numberDraftApps.has(id) &&
-        instrumentSessionOwn(data.numberLocales) &&
-        Object.entries(data.numberLocales).every(([name, locale]) =>
-          Object.hasOwn(data.fields, name) && typeof locale === "string" && normalizeLocale(locale) === locale))) &&
+      (data.numberLocales === undefined || (numberDraftApps.has(id) && instrumentNumberLocales(data))) &&
       (data.op === undefined || instrumentSessionText(data.op, 40)) &&
       (data.size === undefined || instrumentSessionText(data.size, 4)) &&
       (data.cells === undefined || (id === "sheet" && instrumentCells(data.cells))) &&

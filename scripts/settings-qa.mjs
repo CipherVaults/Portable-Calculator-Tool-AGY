@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { verifyInstrumentSpeech, verifySleepingKeys } from "./instrument-speech-qa.mjs";
 import { verifyCatalogHistory } from "./catalog-history-qa.mjs";
+import { verifyStatisticsLocales } from "./statistics-locales-qa.mjs";
 import { verifyNumberDrafts } from "./number-drafts-qa.mjs";
 import { verifyDistributionData } from "./distribution-data-qa.mjs";
 import { verifyInstrumentSize } from "./instrument-size-qa.mjs";
@@ -244,6 +245,7 @@ try {
   await verifyCatalogHistory(browser, server);
   await verifyDistributionData(browser, server);
   await verifyNumberDrafts(browser, server);
+  await verifyStatisticsLocales(browser, server);
   const legacy = { schemaVersion: 1, theme: "retro", miniSciWidth: 390, miniSciHeight: 680,
     visibleTools: ["date", "percent"], focusProfile: "custom", confirmCountdownEdit: false };
   for (const [mirror, expected] of [[null, "high"], ["broken", "high"], ["more", "high"], ["system", "system"], ["normal", "normal"]]) {
