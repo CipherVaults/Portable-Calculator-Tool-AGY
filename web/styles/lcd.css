@@ -382,10 +382,50 @@
   font: inherit;
   color: inherit;
 }
+#sciLcdViewport .sci-field > span,
+#sciLcdViewport .sci-grid-field legend,
+#sciLcdViewport .book-stats dt {
+  color: var(--face-screen-ink);
+  overflow-wrap: anywhere;
+}
+#sciLcdViewport .sci-field > span:lang(ko) { word-break: keep-all; }
+.distribution-answer {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  padding: .25em .4em;
+  gap: .18em .5em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.distribution-answer strong { font-size: 1.14em; }
+.distribution-details { padding: .24em .4em; overflow-wrap: anywhere; }
+.distribution-details :is(span, code, bdi) { display: block; margin-block-start: .35em; }
+.distribution-details summary { cursor: pointer; font-weight: 650; }
+:root[dir="rtl"] .distribution-details { direction: rtl; }
+.distribution-reuse {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35em;
+  padding: .18em;
+}
+#sciLcdViewport .distribution-reuse button {
+  display: inline-flex;
+  gap: .45em;
+  align-items: center;
+  padding: .2em .5em;
+  min-inline-size: 36px;
+  min-block-size: max(1.85em, 30px);
+  justify-content: center;
+  background: var(--face-strip);
+  color: var(--face-strip-ink);
+  font-weight: 650;
+}
 #sciLcdViewport .sci-form-controls,
 #sciLcdViewport .sci-fields {
   display: grid;
-  grid-template-columns: 1fr;
+  margin-block-end: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.15em;
 }
 #sciLcdViewport .sci-fields *,

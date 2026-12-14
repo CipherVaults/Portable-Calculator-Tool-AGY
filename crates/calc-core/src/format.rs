@@ -356,11 +356,26 @@ pub enum Node {
     },
     Placeholder,
 }
+// Names are case-sensitive. The distribution result p and memory P are distinct.
+const DOCUMENT_SYMBOLS: &[&str] = &[
+    "Ans",
+    "Xbar",
+    "R2",
+    "FResult",
+    "RResult",
+    "SimResult",
+    "PlyResult",
+    "p",
+    "xInv",
+    "x1InvN",
+    "x2InvN",
+    "zLow",
+    "zUp",
+    "tLow",
+    "tUp",
+];
 fn symbol(s: &str) -> bool {
-    matches!(
-        s,
-        "Ans" | "Xbar" | "R2" | "FResult" | "RResult" | "SimResult" | "PlyResult"
-    ) || (s.len() == 1 && s.as_bytes()[0].is_ascii_uppercase())
+    DOCUMENT_SYMBOLS.contains(&s) || (s.len() == 1 && s.as_bytes()[0].is_ascii_uppercase())
 }
 fn emit(
     node: &Node,
@@ -493,7 +508,10 @@ pub struct Rendered {
     format: Formatted,
 }
 pub fn document(req: Document) -> Result<Rendered> {
-    if req.version != 1 || req.bindings.len() > 33 || !req.bindings.keys().all(|s| symbol(s)) {
+    if req.version != 1
+        || req.bindings.len() > 26 + DOCUMENT_SYMBOLS.len()
+        || !req.bindings.keys().all(|s| symbol(s))
+    {
         return Err(invalid("Invalid document version or bindings."));
     }
     let mut source = String::new();

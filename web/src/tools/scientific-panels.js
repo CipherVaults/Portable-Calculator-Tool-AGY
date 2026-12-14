@@ -3,8 +3,8 @@
  * explicitly, so a blank field can never be silently submitted as zero. */
 import { engineCall } from "../engine.js";
 import { el } from "../dom.js";
-import { getCurrentLocale, localizeDigits, normalizeAsciiDigits, t } from "../i18n.js";
-import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList } from "../locale-number.js";
+import { getCurrentLocale, localizeDigits, normalizeAsciiDigits, normalizeLocale, t } from "../i18n.js";
+import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList, translateNumberDraft } from "../locale-number.js";
 import { textbookExpression, textbookMatrix } from "./textbook.js";
 
 const SCI_OPERATIONS = {
@@ -117,7 +117,7 @@ function scienceComplexPair(raw) {
 }
 
 function scienceLabel(text) {
-  return /^(sci|lcd|lab)\./.test(text)
+  return /^(sci|lcd|lab|math)\./.test(text)
     ? el("span", { text: t(text), dataset: { i18n: text } })
     : el("span", { text });
 }
@@ -236,7 +236,98 @@ function scienceAnswer(res, decimal, polar) {
   return { text, node: textbookExpression(text) };
 }
 
-function sciencePlot(points, observations, shadeTo = null) {
+function discreteFamily(kind) {
+  return ["binomial", "poisson", "geometric", "hypergeometric"].includes(kind);
+}
+
+function distributionCaption(query, family) {
+  const { kind, x, lo, hi, p, area } = query;
+  if (kind === "interval") return "P(" + lo + " ≤ X ≤ " + hi + ")";
+  if (kind === "survival") return "P(X > " + x + ")";
+  if (kind === "cdf") return "P(X ≤ " + x + ")";
+  if (kind === "inverse") return "Q(" + p + ")";
+  if (kind === "invNormCenter") return "P(x₁ ≤ X ≤ x₂) = " + area;
+  return discreteFamily(family) ? "P(X = " + x + ")" : "f(" + x + ")";
+}
+
+function distributionAnswer(args, result, decimal) {
+  const query = args.query ?? args.queries[0];
+  const describe = row => {
+    if (row.endpoint) return row.endpoint === "negativeInfinity" ? "−∞" : "+∞";
+    if (row.tail === "center")
+      return "[" + decimal(String(row.low)) + "; " + decimal(String(row.high)) + "]";
+    return decimal(String(row.value));
+  };
+  const value = result.probabilities ? "[" + result.probabilities.map(describe).join("; ") + "]" : describe(result);
+  const caption = args.query ? distributionCaption(query, args.family.kind) : "";
+  const marker = query.kind === "invNormCenter" ? " ⇒ " :
+    result.arithmeticTier === "exact" || result.endpoint ? " = " : " ≈ ";
+  const text = caption ? caption + marker + value : value;
+  const node = el("div", { className: "distribution-answer", attrs: { dir: "ltr" } }, [
+    ...(caption ? [el("span", { text: localizeDigits(caption + marker) })] : []),
+    el("strong", { text: localizeDigits(value) }),
+  ]);
+  const details = el("details", { className: "distribution-details" }, [
+    el("summary", { text: t("sci.method") + " · " + t("sci.tier") }),
+  ]);
+  if (result.probabilities) details.append(scienceLabel("sci.distOrder"));
+  // Preserve the original method ID, precision and all caveats in the
+  // calculation record. Keep the visible notes in the selected language.
+  const explanatoryNotes = new Map([
+    ["Finite-precision distribution kernel on its supported parameter domain.", "sci.distFinite"],
+    ["Exact integer binomial counts. Probabilities round once to binary64.", "sci.distCounts"],
+    ["Each query uses the same distribution parameters.", "sci.distParameters"],
+  ]);
+  const notes = new Set([...(result.limitations || []), ...(result.warnings || [])]);
+  const first = result.probabilities?.[0] ?? result;
+  if (result.probabilities) {
+    for (const row of result.probabilities)
+      for (const line of [...(row.limitations || []), ...(row.warnings || [])]) notes.add(line);
+  }
+  for (const line of notes)
+    details.append(explanatoryNotes.has(line) ? scienceLabel(explanatoryNotes.get(line)) : el("span", { text: line }));
+  if (query.kind === "invNormCenter" && args.query)
+    details.append(el("bdi", { text: localizeDigits("zLow = " + result.zLow + " · zUp = " + result.zUp), attrs: { dir: "ltr" } }));
+  details.append(el("code", { text: first.method + " · " + first.arithmeticTier, attrs: { dir: "ltr" } }));
+  return { text, node, details, notes: [...notes].map(line => explanatoryNotes.has(line) ? t(explanatoryNotes.get(line)) : line) };
+}
+
+function distributionView(args, data, decimal, plot) {
+  // Only rebuild the text. Locale changes must never submit another request,
+  // change stored results or add a second history entry.
+  const localize = () => {
+    const answer = distributionAnswer(args, data, decimal);
+    if (plot) {
+      plot.setAttribute("aria-label", t("sci.graph") + " · " + localizeDigits(answer.text));
+      answer.node = el("div", { className: "lcd-stat-result" }, [answer.node, plot]);
+    }
+    return answer;
+  };
+  return { ...localize(), localize };
+}
+
+async function normalCurve(query, result) {
+  // Draw in standard units. Sampling mu + k*sigma can overflow, or collapse
+  // to just mu when the spread is smaller than the spacing of nearby floats.
+  const xs = Array.from({ length: 129 }, (_, i) => i / 16 - 4);
+  const queries = xs.map(x => ({ kind: "density", x }));
+  if (query.kind === "inverse") queries.push(query);
+  const response = await engineCall("calc.stats", {
+    action: "distributionBatch", family: { kind: "normal", mean: 0, sigma: 1 }, queries,
+  });
+  const rows = response.result?.probabilities;
+  if (!rows) return null;
+  let range = null;
+  if (query.kind === "cdf" && result.bounds?.zUp !== undefined) range = [-Infinity, result.bounds.zUp];
+  if (query.kind === "survival" && result.bounds?.zLow !== undefined) range = [result.bounds.zLow, Infinity];
+  if (query.kind === "interval" && result.bounds?.zLow !== undefined && result.bounds?.zUp !== undefined)
+    range = [result.bounds.zLow, result.bounds.zUp];
+  if (query.kind === "invNormCenter") range = [result.zLow, result.zUp];
+  if (query.kind === "inverse" && Number.isFinite(rows.at(-1).value)) range = [-Infinity, rows.at(-1).value];
+  return sciencePlot(xs.map((x, i) => [x, rows[i].value]), [], range);
+}
+
+function sciencePlot(points, observations, range = null) {
   const canvas = el("canvas", {
     className: "lcd-stat-plot",
     attrs: { role: "img", "aria-label": t("sci.graph") },
@@ -260,17 +351,24 @@ function sciencePlot(points, observations, shadeTo = null) {
   ctx.strokeStyle = colors.getPropertyValue("--hw-lcd-accent");
   ctx.fillStyle = ctx.strokeStyle;
   ctx.lineWidth = 2.5;
-  if (shadeTo !== null) {
-    const shade = samples.filter((p) => p[0] <= shadeTo);
-    if (shade.length) {
+  if (range) {
+    // Clip the continuous curve at both bounds rather than dropping an
+    // entire sample interval at either end of a narrow band.
+    const left = Math.max(x0, range[0]), right = Math.min(x1, range[1]);
+    if (left < right) {
+      const x = project([left, 0])[0];
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(...project([shade[0][0], 0]));
-      for (const p of shade) ctx.lineTo(...project(p));
-      ctx.lineTo(...project([shade.at(-1)[0], 0]));
+      ctx.rect(x, 0, project([right, 0])[0] - x, canvas.height);
+      ctx.clip();
+      ctx.beginPath();
+      ctx.moveTo(...project([x0, 0]));
+      for (const point of samples) ctx.lineTo(...project(point));
+      ctx.lineTo(...project([x1, 0]));
       ctx.closePath();
-      ctx.globalAlpha = 0.22;
+      ctx.globalAlpha = 0.27;
       ctx.fill();
-      ctx.globalAlpha = 1;
+      ctx.restore();
     }
   }
   ctx.beginPath();
@@ -348,9 +446,12 @@ export function mountScienceForm(
   ]);
   host.append(form);
   let inputs = new Map();
+  const locales = new WeakMap();
+  const composing = new WeakSet();
   const drafts = new Map();
   let currentKey = "";
   let revision = 0;
+  let restoringTicket = null;
   let result = null;
   let polarResult = null;
   let curve = null;
@@ -360,7 +461,7 @@ export function mountScienceForm(
     return (inputs.get(name)?.value || "").trim();
   }
   function numeric(name) {
-    const parsed = parseLocalizedFiniteNumber(readField(name), getCurrentLocale());
+    const parsed = parseLocalizedFiniteNumber(readField(name), locales.get(inputs.get(name)) ?? getCurrentLocale());
     if (!parsed.ok || parsed.empty) throw new Error(t(parsed.messageKey || "error.invalidNumber"));
     return parsed.number;
   }
@@ -427,7 +528,34 @@ export function mountScienceForm(
     );
   }
   function snapshot() {
-    return Object.fromEntries(Array.from(inputs, ([k, v]) => [k, v.value]));
+    const fields = Object.fromEntries(Array.from(inputs, ([k, v]) => [k, v.value]));
+    if (kind !== "distribution") return { fields };
+    const numberLocales = Object.fromEntries(Array.from(inputs)
+      .filter(([, input]) => locales.has(input))
+      .map(([k, input]) => [k, locales.get(input)]));
+    return { fields, numberLocales };
+  }
+  function refreshLocale() {
+    if (kind !== "distribution") return;
+    const current = getCurrentLocale();
+    for (const [key, input] of inputs) {
+      if (key === "query") {
+        input.setAttribute("aria-label", t("sci.operation"));
+        continue;
+      }
+      if (composing.has(input)) continue;
+      const next = translateNumberDraft(input.value, locales.get(input), current, key === "x", input.maxLength);
+      if (input.value !== next.raw) {
+        const { selectionStart, selectionEnd, selectionDirection, value } = input;
+        input.value = next.raw;
+        if (document.activeElement === input) {
+          const offset = n => n === value.length ? next.raw.length : Math.min(n, next.raw.length);
+          input.setSelectionRange(offset(selectionStart), offset(selectionEnd), selectionDirection);
+        }
+      }
+      locales.set(input, next.locale);
+    }
+    for (const label of form.querySelectorAll("[data-i18n]")) label.textContent = t(label.dataset.i18n);
   }
   function storeAnswerRegister(op, data) {
     const vector = SCI_VECTOR_OPS.includes(op);
@@ -497,8 +625,28 @@ export function mountScienceForm(
       group.append(button);
     }
   }
+  function distributionFields() {
+    if (kind !== "distribution") return;
+    const query = inputs.get("query");
+    if (query.selectedIndex < 0) query.value = "cdf";
+    const q = query.value;
+    const lower = inputs.get("lo");
+    lower.disabled = lower.parentElement.hidden = q !== "interval";
+    const key = q === "interval" ? "math.upper" : q === "inverse" ? "sci.queryProbability" :
+      q === "invNormCenter" ? "sci.queryArea" : "sci.queryValue";
+    const label = inputs.get("x").parentElement.firstElementChild;
+    label.dataset.i18n = key;
+    label.textContent = t(key);
+  }
   function setValues(saved) {
-    for (const [k, input] of inputs) if (typeof saved?.[k] === "string") input.value = saved[k];
+    for (const [k, input] of inputs) {
+      if (typeof saved?.fields?.[k] !== "string") continue;
+      input.value = saved.fields[k];
+      if (kind === "distribution" && k !== "query")
+        locales.set(input, normalizeLocale(saved.numberLocales?.[k]) ?? getCurrentLocale());
+    }
+    distributionFields();
+    refreshLocale();
   }
   function rebuild() {
     drafts.set(currentKey, snapshot());
@@ -589,13 +737,13 @@ export function mountScienceForm(
       if (["rowSwap","rowAdd"].includes(op)) field(fields,"rowB","j","2");
       registerControls(vector, n);
     } else if (kind === "distribution") {
-      const query = el("select", { id: "sci-distribution-query" });
+      const query = el("select", { id: "sci-distribution-query", attrs: { "aria-label": t("sci.operation") } });
       for (const [v, label] of [
         ["cdf", "P(X ≤ x)"],
         ["survival", "P(X > x)"],
         ["interval", "P(a ≤ X ≤ b)"],
         ["inverse", "Q(p)"],
-        ["density", "f(x)"],
+        ["density", discreteFamily(op) ? "P(X = x)" : "f(x)"],
       ])
         query.append(el("option", { value: v, text: label }));
       if (op === "normal") query.append(el("option",{value:"invNormCenter",text:"P(zₗ ≤ Z ≤ zᵤ)"}));
@@ -625,8 +773,9 @@ export function mountScienceForm(
         ],
       }[op])
         field(fields, id, label, v);
-      field(fields, "x", "x / p / b", "1");
-      field(fields, "lo", "a", "0");
+      field(fields, "lo", "math.lower", "0");
+      field(fields, "x", "sci.queryValue", "1", false);
+      query.addEventListener("change", distributionFields);
     } else if (op === "summary") {
       field(fields, "values", "sci.sample", "2, 4, 4, 6", false);
     } else if (kind === "stat") {
@@ -796,7 +945,7 @@ export function mountScienceForm(
       const q = readField("query");
       const family = { kind: op };
       for (const k of inputs.keys()) if (!["query", "x", "lo"].includes(k)) family[k] = numeric(k);
-      const split = splitLocalizedList(readField("x"), getCurrentLocale());
+      const split = splitLocalizedList(readField("x"), locales.get(inputs.get("x")) ?? getCurrentLocale());
       if (!split.ok || !split.values.length || split.values.length > 999 || split.values.some((v) => !Number.isFinite(Number(v))))
         throw Error(t(split.messageKey || "error.invalidNumber"));
       const terms = split.values;
@@ -867,8 +1016,9 @@ export function mountScienceForm(
     }
     return answer;
   }
-  async function calculate(save = true) {
+  async function calculate(save = true, restoring = false) {
     const ticket = ++revision;
+    if (restoring) restoringTicket = ticket;
     const expr = expression(),
       values = snapshot(),
       opKey = action.value,
@@ -907,7 +1057,12 @@ export function mountScienceForm(
           polarResult = polar.every((r) => r.ok === "true") ? polar.map((r) => r.result.re) : null;
         }
       }
-      const answer = panelAnswer();
+      if (kind === "distribution" && args.query && args.family.kind === "normal") {
+        const plot = await normalCurve(args.query, result);
+        if (ticket !== revision) return;
+        curve = plot;
+      }
+      const answer = kind === "distribution" ? distributionView(args, result, decimal, curve) : panelAnswer();
       if (kind === "matrix") storeAnswerRegister(opKey, result);
       if (kind === "stat" && result.predictions) {
         const xs = args.x,
@@ -933,26 +1088,15 @@ export function mountScienceForm(
         );
         answer.node = el("div", {}, [answer.node, predictions]);
       }
-      if (kind === "distribution" && args.query && args.family.kind === "normal") {
-        const { mean, sigma } = args.family;
-        const xs = Array.from({ length: 65 }, (_, i) => mean + (i / 8 - 4) * sigma);
-        const densities = await engineCall("calc.stats", {action:"distributionBatch",family:args.family,
-          queries:xs.map(x=>({kind:"density",x}))});
-        if (ticket !== revision) return;
-        if (Array.isArray(densities.result?.probabilities)) {
-          const points=xs.map((x,i)=>[x,densities.result.probabilities[i]?.value]);
-          curve = sciencePlot(points, [], args.query.kind === "cdf" ? args.query.x : null);
-        }
-      }
-      if (curve) answer.node = el("div", { className: "lcd-stat-result" }, [answer.node, curve]);
-      publish(kind, { ...answer, data: result });
+      if (kind !== "distribution" && curve) answer.node = el("div", { className: "lcd-stat-result" }, [answer.node, curve]);
+      publish(kind, { ...answer, data: result }, args, restoring);
       if (save) {
         await recordHistory({
           tool: "scientific",
           calculator: "scientific",
           expression: expr,
           result: answer.text,
-          inputs: { workbench: kind, op: opKey, size: sizeKey, fields: values, angleUnit: submittedAngle,
+          inputs: { workbench: kind, op: opKey, size: sizeKey, ...values, angleUnit: submittedAngle,
             ...(capsule ? {capsule:capsule({...result, unit:submittedAngle, ...(args.bindings ? {bindings:args.bindings} : {})})} : {}) },
           ref: { traceLines: [expr, answer.text] },
           savedBy: "manual",
@@ -964,35 +1108,50 @@ export function mountScienceForm(
       result = null;
       error.textContent = err.message || t("sci.invalid");
       preview(kind, expr);
+    } finally {
+      if (restoringTicket === ticket) restoringTicket = null;
     }
   }
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
     calculate();
   });
-  fields.addEventListener("input", changed);
+  fields.addEventListener("compositionstart", event => composing.add(event.target));
+  fields.addEventListener("compositionend", event => {
+    composing.delete(event.target);
+    if (locales.has(event.target)) refreshLocale();
+  });
+  fields.addEventListener("input", event => {
+    if (locales.has(event.target) && !composing.has(event.target)) locales.set(event.target, getCurrentLocale());
+    changed();
+  });
   action.addEventListener("change", rebuild);
   size.addEventListener("change", rebuild);
   rebuild();
   return {
-    capture: () => ({ op: action.value, size: size.value, fields: snapshot(), ...(kind === "matrix" ? {bank:structuredClone(bank)} : {}) }),
+    capture: () => ({ op: action.value, size: size.value, ...snapshot(), ...(kind === "matrix" ? {bank:structuredClone(bank)} : {}) }),
+    refreshLocale,
     hasResult: () => Boolean(result),
+    restoring: () => restoringTicket === revision,
     recalculate: (record = false) => calculate(record),
     show,
     clear: () => {
       drafts.clear();
-      for (const field of inputs.values()) field.value = "";
+      for (const field of inputs.values()) {
+        if (kind === "distribution" && field === inputs.get("query")) continue;
+        field.value = "";
+      }
       changed();
     },
-    restore: async (data, commit = true) => {
+    restore: async (data, commit = true, restoring = false) => {
       if (!actions.some(([id]) => id === data.op)) return;
       action.value = data.op;
       size.value = /^(?:[1-9]|1[0-6])$/.test(data.size) ? data.size : "2";
       if (kind === "matrix" && data.bank) bank = structuredClone(data.bank);
       rebuild();
-      setValues(data.fields);
+      setValues(data);
       changed();
-      if (commit) await calculate(false);
+      if (commit) await calculate(false, restoring);
     },
   };
 }

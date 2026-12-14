@@ -2,6 +2,7 @@
  * Incomplete expressions remain editable and fall back to their literal text. */
 import { el } from "../dom.js";
 import { localizeDigits } from "../i18n.js";
+import { worksheetSymbol } from "./distribution-data.js";
 
 function bookText(text) {
   return document.createTextNode(localizeDigits(String(text)));
@@ -103,7 +104,7 @@ export function textbookExpression(source, editable = false) {
       left = bookRow("(", body, ")");
     } else if (first === "-" || first === "+") {
       left = bookRow(first === "-" ? "−" : "+", read(minPower === 33 ? 33 : 25, depth + 1));
-    } else if (/^[a-zA-Z_]/.test(first) && tokens[pos] === "(" && !/^(?:[A-Z]|pi|e|Ans)$/.test(first)) {
+    } else if (/^[a-zA-Z_]/.test(first) && tokens[pos] === "(" && !worksheetSymbol(first)) {
       pos++;
       const args = [read(0, depth + 1)];
       while (tokens[pos] === ",") {
@@ -144,7 +145,7 @@ export function textbookExpression(source, editable = false) {
       const power = { "=": 5, "+": 10, "-": 10, "*": 20, "/": 20, "⁄":29, "^": 30, "ᴇ":32 }[op];
       const implicit = power === undefined && /^[\d.(a-zA-Zπθ]/u.test(op);
       if (!implicit && power === undefined) throw new RangeError();
-      const p = implicit ? (/^(?:π|pi|e|Ans|[A-Z]|Xbar|R2|FResult|RResult|SimResult|PlyResult)$/.test(op) ? 28 : 24) : power;
+      const p = implicit ? (worksheetSymbol(op) ? 28 : 24) : power;
       if (p < minPower) break;
       const group = op + ":" + pos;
       if (!implicit) pos++;

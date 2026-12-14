@@ -292,3 +292,66 @@ fn hidden_construction_points_still_define_measured_geometry() {
     assert_eq!(out["objects"][2]["points"], json!([[0.0, 0.0], [3.0, 4.0]]));
     assert_eq!(out.get("residual"), Some(&Value::Null));
 }
+
+#[test]
+fn cumulative_variable_bounds_match_the_finite_tails() {
+    let batch = |family| {
+        ok(
+            "calc.stats",
+            json!({
+                "action":"distributionBatch","family":family,"queries":[
+                    {"kind":"interval","lo":-2,"hi":8},
+                    {"kind":"cdf","x":4},{"kind":"survival","x":6},
+                    {"kind":"density","x":3},{"kind":"inverse","p":0.5}
+                ]
+            }),
+        )["probabilities"]
+            .clone()
+    };
+    let n = batch(json!({"kind":"normal","mean":4,"sigma":2}));
+    let t = batch(json!({"kind":"studentT","df":10}));
+    assert_eq!(n[0]["bounds"], json!({"zLow":-3.0,"zUp":2.0}));
+    assert_eq!(n[1]["bounds"], json!({"zUp":0.0}));
+    assert_eq!(n[2]["bounds"], json!({"zLow":1.0}));
+    assert_eq!(t[0]["bounds"], json!({"tLow":-2.0,"tUp":8.0}));
+    assert_eq!(t[1]["bounds"], json!({"tUp":4.0}));
+    assert_eq!(t[2]["bounds"], json!({"tLow":6.0}));
+    for row in [&n[3], &n[4], &t[3], &t[4]] {
+        assert!(row.get("bounds").is_none());
+    }
+    let large = ok(
+        "calc.stats",
+        json!({
+            "action":"distribution","family":{"kind":"normal","mean":-1e308,"sigma":1e308},
+            "query":{"kind":"cdf","x":1e308}
+        }),
+    );
+    close(&large["bounds"]["zUp"], 2., 0.);
+    close(&large["value"], 0.977_249_868_051_820_8, 2e-14);
+    let overflow = ok(
+        "calc.stats",
+        json!({
+            "action":"distribution","family":{"kind":"normal","mean":0,"sigma":1e-300},
+            "query":{"kind":"cdf","x":1e300}
+        }),
+    );
+    assert!(overflow["bounds"].get("zUp").is_none());
+    close(&overflow["value"], 1., 0.);
+}
+
+#[test]
+fn distribution_variables_in_scientific_documents_are_case_sensitive() {
+    let mut req = json!({
+        "version":1, "root":{"kind":"expression","source":"P+p+(x2InvN-x1InvN)+xInv+zLow+zUp+tLow+tUp"},
+        "bindings":{"P":"9","p":"0.25","xInv":"1","x1InvN":"3","x2InvN":"7",
+            "zLow":"-1","zUp":"2","tLow":"-3","tUp":"4"}
+    });
+    assert_eq!(
+        ok("calc.scientific.document", req.clone())["value"],
+        "16.25"
+    );
+    req["root"] = json!({"kind":"symbol","id":"p"});
+    assert_eq!(ok("calc.scientific.document", req.clone())["value"], "0.25");
+    req["bindings"]["xINV"] = json!("42");
+    assert_eq!(call("calc.scientific.document", req)["ok"], "false");
+}

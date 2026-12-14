@@ -1,5 +1,7 @@
 /* Catalog history contains only built-in templates. Keep validation independent
  * of the UI, evaluator, worksheet contents and screen/clipboard history. */
+import { DISTRIBUTION_NAMES } from "./distribution-data.js";
+
 export const SCIENTIFIC_CATALOG = [
   ["sci.calculus", ["derivative(□,□)", "secondDerivative(□,□)", "integral(□,□,□)", "sum(□,□,□)", "product(□,□,□)"]],
   ["sci.complex", ["cabs(3,4)", "carg(1,1)", "Arg(", "ReP(", "ImP(", "Conjg(", "Pol(□,□)", "Rec(□,□)"]],
@@ -17,7 +19,10 @@ export const SCIENTIFIC_CATALOG = [
 ];
 
 export const CATALOG_SYMBOLS = ["{", "}", "[", "]", ";", "x"];
-const catalogTemplates = new Set([...SCIENTIFIC_CATALOG.flatMap(([, tokens]) => tokens), ...CATALOG_SYMBOLS]);
+const catalogTemplates = new Set([
+  ...SCIENTIFIC_CATALOG.flatMap(([, tokens]) => tokens), ...CATALOG_SYMBOLS,
+  ...DISTRIBUTION_NAMES.flatMap(name => [name, name + "[□]"]),
+]);
 const catalogLimit = 10;
 
 export function isCatalogHistory(entries) {

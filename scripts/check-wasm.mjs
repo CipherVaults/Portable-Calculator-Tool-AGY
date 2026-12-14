@@ -417,6 +417,18 @@ function getCalcGoldenCases() {
     { op: "calc.scientific.eval", req: '{"expression":"2^3^2","angleUnit":"deg"}', expectOk: true, expectValue: "512" },
     { op: "calc.scientific.eval", req: '{"expression":"-2^2","angleUnit":"deg"}', expectOk: true, expectValue: "-4" },
     { op: "calc.scientific.eval", req: '{"expression":"3(4+5)","angleUnit":"deg"}', expectOk: true, expectValue: "27" },
+    // Named Distribution results include normalized bounds and must not alias uppercase memories.
+    { op: "calc.scientific.document", req: JSON.stringify({ version: 1, root: {kind: "expression",
+      source:"P+p+(x2InvN-x1InvN)+xInv+zLow+zUp+tLow+tUp"}, bindings: {
+        P:"9",p:"0.25",xInv:"1",x1InvN:"3",x2InvN:"7",zLow:"-1",zUp:"2",tLow:"-3",tUp:"4"
+      }}), expectOk: true, expectValue: "16.25" },
+    ...[{kind:"normal",mean:4,sigma:2}, {kind:"studentT",df:10}].map(family => ({
+      op:"calc.stats", req:JSON.stringify({action:"distributionBatch",family,queries:[
+        {kind:"interval",lo:-2,hi:8},{kind:"cdf",x:4},{kind:"survival",x:6},{kind:"inverse",p:0.5}
+      ]}), expectOk:true,
+    })),
+    { op:"calc.stats", req:JSON.stringify({action:"distribution",family:{kind:"normal",mean:-1e308,sigma:1e308},
+      query:{kind:"cdf",x:1e308}}), expectOk:true },
     // Reject ambiguous literals before implicit multiplication, including raw document fallback.
     ...["1.2.3", ".2.8", "1..3", "1e2.5", "12 345", "2 1/3", "1\u202f000"].flatMap(expression => [
       { op: "calc.scientific.eval", req: JSON.stringify({ expression, angleUnit: "deg" }), expectOk: false, expectCode: "syntax_error" },

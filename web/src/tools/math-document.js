@@ -1,6 +1,7 @@
 import { adjacentNumbers, textbookExpression } from "./textbook.js";
 import { el } from "../dom.js";
 import { t } from "../i18n.js";
+import { worksheetSymbol } from "./distribution-data.js";
 import { normalizeExpressionNumbers } from "../locale-number.js";
 
 // Slot offsets refer to the editable UTF-16 source. The same source can be pasted,
@@ -26,7 +27,7 @@ export function mathDocument(source) {
       node = token === "+" ? operand : { kind: "unary", op: token, operand };
     } else if (/^(?:\d|\.\d)/.test(token)) node = { kind: "number", value: token };
     else if (/^(?:[A-Za-z_]|π)/.test(token)) {
-      if (parts[index] === "(" && !/^(?:Ans|pi|π|e|[A-Z])$/.test(token)) {
+      if (parts[index] === "(" && !worksheetSymbol(token)) {
         index++;
         const args = [read(0, depth + 1)];
         while (parts[index] === ",") {
@@ -52,7 +53,7 @@ export function mathDocument(source) {
         implicit = true;
         op = "*";
       }
-      const p = implicit ? (/^(?:π|pi|Ans|e|[A-Z]|Xbar|R2|FResult|RResult|SimResult|PlyResult)$/.test(parts[index]) ? 28 : 24) : precedence[op];
+      const p = implicit ? (worksheetSymbol(parts[index]) ? 28 : 24) : precedence[op];
       if (p < minimum) break;
       if (!implicit) index++;
       const right = read(op === "^" ? p : p + 1, depth + 1);

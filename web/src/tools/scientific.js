@@ -2,6 +2,7 @@ import { engineCall, historySnapshot } from "../engine.js";
 import { calculationNotice, scientificErrorMessage } from "./scientific-errors.js";
 import { el, byId, focusableWithin } from "../dom.js";
 import { buildIcon } from "../icons.js";
+import { DISTRIBUTION_NAMES, isDistributionValue, distributionResults, distributionInput, referencedResults } from "./distribution-data.js";
 import { t, localizeDigits } from "../i18n.js";
 import { normalizeExpressionNumbers } from "../locale-number.js";
 import { mountInstrumentHardware, instrumentGlyph } from "./instrument-hardware.js";
@@ -450,10 +451,16 @@ export function initScientificTool({
     if (!deferredForms.has(id)) return;
     const saved = deferredForms.get(id);
     deferredForms.delete(id);
-    controller.restore(
-      saved,
-      ["result", "table"].includes(lastTabs.get(id)) || (app === id && ["result", "table"].includes(tab)),
-    );
+    const resultView = ["result", "table"].includes(lastTabs.get(id)) ||
+      (app === id && ["result", "table"].includes(tab));
+    if (id === "distribution" && resultView) {
+      // Reconstruct the old view without committing a new calculation.
+      // If it fails, let the user fix the original inputs.
+      controller.restore(saved, true, true).then(() => {
+        if (app === id && tab === "result" && !controller.restoring() && !results.has(id))
+          changeTab("parameters");
+      });
+    } else controller.restore(saved, resultView);
   }
   function canAssign() {
     return app === "calculate" && tab === "worksheet" && !lcdScreenStack.length;
@@ -463,7 +470,7 @@ export function initScientificTool({
       const field = graph.functionField(lastField);
       if (field) return field;
     }
-    if (lastField?.isConnected && content.contains(lastField)) return lastField;
+    if (lastField?.isConnected && !lastField.disabled && content.contains(lastField)) return lastField;
     if (app === "calculate" && tab === "worksheet") return expression;
     return content.querySelector("input:not([disabled]),textarea");
   }
@@ -809,7 +816,12 @@ export function initScientificTool({
         display,
       };
     }
-    const indexed = sexagesimalInput(source, previousAns).replace(
+    const data = distributionInput(source, bindings, t);
+    if (data.values) return {
+      source, unit, prior: previousAns, bindings, seed: state, nextSeed: state, value: previousAns,
+      special: data.display, display: data.display, values: data.values, exact: null,
+    };
+    const indexed = sexagesimalInput(data.expression, previousAns).replace(
       /\b(FResult|RResult|SimResult|PlyResult)\[(\d+),(\d+)\]/g,
       (_, key, r, c) => {
         const value = bindings[key]?.[Number(r) - 1]?.[Number(c) - 1];
@@ -923,7 +935,7 @@ export function initScientificTool({
       const replay = worksheetReplay();
       const liveSymbols = Object.fromEntries(symbols);
       const bindings = {
-        ...Object.fromEntries(Object.entries(variableData).filter(([key]) => key.length > 1 && source.includes(key))),
+        ...referencedResults(source, variableData),
         ...(edited ? edited.bindings : liveSymbols),
       };
       let row = await computeRow(source, unit, edited?.prior ?? previousAns, bindings, edited?.seed ?? seed, {
@@ -1084,7 +1096,7 @@ export function initScientificTool({
     }
     if (graphApp() && ["functions", "parameters"].includes(tab) && next !== tab && graph.commitDraft?.(next))
       return;
-    if (next === "result" && !results.has(app) && forms.has(app)) {
+    if (next === "result" && !results.has(app) && forms.has(app) && !forms.get(app).restoring()) {
       forms.get(app).recalculate();
       return;
     }
@@ -1138,7 +1150,20 @@ export function initScientificTool({
           preview() {
             results.delete(kind);
           },
-          publish(k, result) {
+          publish(k, result, request, restoring) {
+            // Publishing a stored view (e.g. after switching tabs) cannot
+            // overwrite the most recent calculation with an old result.
+            if (k === "distribution" && request) {
+              const values = distributionResults(request, result.data);
+              if (!restoring) {
+                for (const [name, value] of Object.entries(values)) {
+                  if (value === null) delete variableData[name];
+                  else variableData[name] = value;
+                }
+                session.schedule();
+              }
+              result.outputs = values;
+            }
             if (k === "stat") {
               publishVariable("Xbar", result.data?.mean);
               publishVariable("R2", result.data?.r2 ?? result.data?.rSquared);
@@ -1156,7 +1181,7 @@ export function initScientificTool({
                 result.data.values.map((v) => [v]),
               );
             results.set(k, result);
-            if (app === k) {
+            if (app === k && (!restoring || tab === "result")) {
               tab = "result";
               lastTabs.set(app, tab);
               render();
@@ -1168,9 +1193,30 @@ export function initScientificTool({
       );
     }
     recoverForm(kind, forms.get(kind));
-    content.replaceChildren(
-      tab === "result" && results.has(kind) ? results.get(kind).node : formHosts.get(kind),
-    );
+    const answer = tab === "result" && results.get(kind);
+    if (tab === "result" && !answer && forms.get(kind).restoring()) {
+      content.replaceChildren(el("div", { text: t("lcd.result") + " …", attrs: { role: "status" } }));
+      return;
+    }
+    content.replaceChildren(answer ? answer.node : formHosts.get(kind));
+    if (kind === "distribution" && answer?.outputs) {
+      const row = el("div", { className: "distribution-reuse" });
+      for (const [name, value] of Object.entries(answer.outputs)) {
+        if (value === null || JSON.stringify(value) !== JSON.stringify(variableData[name])) continue;
+        const caption = t("sci.distributionRecall", { name });
+        const button = lcdButton("", () => {
+          setApp("calculate", "worksheet");
+          insert(name);
+        }, { title: caption, "aria-label": caption });
+        button.dataset.resultName = name;
+        button.append(el("bdi", { text: name, attrs: { dir: "ltr" } }), el("span", {
+          text: "↗", attrs: { "aria-hidden": "true" },
+        }));
+        row.append(button);
+      }
+      if (row.childElementCount) content.append(row);
+    }
+    if (answer?.details) content.append(answer.details);
   }
   function render(refreshPlot = true) {
     if (!graphApp()) graph.unmount();
@@ -1372,7 +1418,7 @@ export function initScientificTool({
       items = [...items.slice(0, 20), { label: tail[0].label + " …", items: tail }];
     }
     const index = kind === "home" ? Math.max(0, LCD_APPS.findIndex(([id]) => id === app)) : 0;
-    // Reserve zero for History so all existing category numbers keep working.
+    // Reserve zero for additions so existing category numbers keep working.
     const shortcuts = kind === "catalog" ? "0" + LCD_OPTION_KEYS : LCD_OPTION_KEYS;
     lcdScreenStack.push({ kind, label, items, shortcuts, index: selected ?? index });
     drawChrome();
@@ -1561,7 +1607,7 @@ export function initScientificTool({
     if (item.back) return back();
     if (item.history) return frame("recent", item.label, historyChoices());
     if (item.items) {
-      frame("menu", item.label, item.items);
+      frame(item.section ?? "menu", item.label, item.items);
       return;
     }
     const previous = graphApp() && f.kind === "menu" ? { tab, stack: [...lcdScreenStack] } : null;
@@ -1624,6 +1670,21 @@ export function initScientificTool({
       drawCompanionList();
     }
   }
+  function distributionVariables(fromCatalog) {
+    const choice = token => fromCatalog ? catalogChoice(token) : { label: token, run: () => insert(token) };
+    return {
+      label: t("sci.distribution"),
+      items: DISTRIBUTION_NAMES.map(name => {
+        const value = variableData[name];
+        if (Array.isArray(value)) return {
+          label: name + "   { " + localizeDigits(String(value.length)) + " }",
+          items: [choice(name), choice(name + "[□]")],
+        };
+        const number = value === undefined ? "—" : localizeDigits(textbookDecimal(value, numberFormat, displayPolicy));
+        return { ...choice(name), label: name + "   " + number };
+      }),
+    };
+  }
   function variables() {
     const scalar = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
     return [
@@ -1657,7 +1718,7 @@ export function initScientificTool({
       })),
       {
         label: t("lcd.variableData"),
-        items: Object.entries({
+        items: [distributionVariables(false), ...Object.entries({
           Xbar: "x̄",
           R2: "r²",
           FResult: "F Result",
@@ -1672,7 +1733,7 @@ export function initScientificTool({
               ? variableData[id].length + "×" + (variableData[id][0]?.length ?? 0)
               : (variableData[id] ?? "—")),
           run: () => insert(id),
-        })),
+        }))],
       },
       {
         label: "List 1–26",
@@ -1853,10 +1914,12 @@ export function initScientificTool({
                 },
               ]
             : []),
-          ...SCIENTIFIC_CATALOG.map(([k, tokens]) => ({
-            label: t(k),
-            items: tokens.map(catalogChoice),
-          })),
+          ...SCIENTIFIC_CATALOG.map(([k, tokens]) => {
+            const items = tokens.map(catalogChoice);
+            if (k === "lcd.variableData")
+              return { label: t(k), section: "catalog", items: [distributionVariables(true), ...items] };
+            return { label: t(k), items };
+          }),
           {
             label: t("lcd.symbols"),
             items: CATALOG_SYMBOLS.map(catalogChoice),
@@ -2255,7 +2318,7 @@ export function initScientificTool({
         "PageUp", "PageDown", "Home", "End", "Backspace"].includes(ev.key)) return;
     if (ev.target.closest?.(".sci-right-workbench[aria-modal=true]") ||
         (ev.key === "Enter" && ev.target.closest?.(".sci-right-workbench button"))) return;
-    if (ev.key === "Enter" && ev.target.closest?.(".catalog-pin")) return;
+    if (ev.key === "Enter" && ev.target.closest?.(".catalog-pin, .distribution-details summary")) return;
     if (lcdScreenStack.length && /^[a-z0-9]$/i.test(ev.key)) {
       ev.preventDefault();
       if (!ev.repeat) selectOption(ev.key.toUpperCase());
@@ -2405,7 +2468,7 @@ export function initScientificTool({
     if (forms.has(companionTab) && companionTab !== "stat") {
       const answer = results.get(companionTab);
       const preserved = answer?.text || "";
-      const notes = makeCapsule({ ...(answer?.data || {}), bindings: {} }).warnings;
+      const notes = answer?.notes ?? makeCapsule({ ...(answer?.data || {}), bindings: {} }).warnings;
       host.replaceChildren(...[preserved,...notes.filter(w => !preserved.includes(w))].filter(Boolean).map(text => el("p", { text })));
       return;
     }
@@ -2609,7 +2672,8 @@ export function initScientificTool({
         seed = data.capsule.seed ?? seed;
         readPolicy(data.capsule.displayPolicy);
         for (const [key, value] of Object.entries(data.capsule.bindingsSnapshot || {}))
-          if (!/^[A-Z]$/.test(key)) variableData[key] = value;
+          if (!/^[A-Z]$/.test(key) && (!DISTRIBUTION_NAMES.includes(key) || isDistributionValue(value)))
+            variableData[key] = value;
         evaluated = true;
         paintValue();
         error.textContent = (data.capsule.warnings || []).join(" · ");
@@ -2779,6 +2843,13 @@ export function initScientificTool({
     getCurrentValue: () => canonical,
     clearAll: () => dispatch("ac"),
     onLocaleChanged: () => {
+      for (const form of forms.values()) form.refreshLocale();
+      const saved = results.get("distribution");
+      if (saved?.localize) {
+        const expanded = saved.details.open;
+        Object.assign(saved, saved.localize());
+        saved.details.open = expanded;
+      }
       const current = lcdScreenStack.at(-1);
       if (current?.kind === "sleep") {
         current.label = t("sci.keyOff");
@@ -2794,6 +2865,10 @@ export function initScientificTool({
         // Keep the live input attached so a language change in a different
         // window does not steal focus, move the caret or save a new session.
         paintValue();
+        drawChrome();
+        drawCompanionList();
+      } else if (app === "distribution" && tab === "parameters") {
+        // Keep the original form mounted, including its IME and selection.
         drawChrome();
         drawCompanionList();
       } else render(false);

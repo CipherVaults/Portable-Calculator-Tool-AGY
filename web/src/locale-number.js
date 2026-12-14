@@ -263,9 +263,18 @@ export function normalizeExpressionNumbers(raw) {
  * for list delimiters in comma-decimal locales (de, fr, es, it, pt-BR, ru, tr).
  */
 export function splitLocalizedList(raw, locale = getCurrentLocale()) {
-  const cleaned = String(raw ?? "")
-    .replace(/^\s*\{|\}\s*$/g, "")
+  const rawList = String(raw ?? "")
+    .replace(/^\s*[{｛]|[}｝]\s*$/g, "")
     .trim();
+  // Preserve a valid grouped number from an IME. Otherwise treat the
+  // full-width comma like the ASCII comma in the chosen locale. Explicit
+  // list separators still allow grouping and decimal punctuation per item.
+  if (rawList.includes("，") && !rawList.includes(",")) {
+    const single = parseLocalizedNumber(rawList, locale);
+    if (single.ok && !single.empty)
+      return { ok: true, values: [single.canonical], code: null, messageKey: null };
+  }
+  const cleaned = rawList.replaceAll("，", ",").replace(/[、；؛]/g, ";");
   if (!cleaned) return { ok: true, values: [], code: null, messageKey: null };
 
   const normLocale = normalizeLocale(locale) || "en";
@@ -317,4 +326,30 @@ export function formatLocaleScalarInput(canonical, locale = getCurrentLocale()) 
   const decSep = normLocale === "ar" && getDigitsMode() === "arabic-indic" ? "\u066B" : meta.decimal;
   const localized = decSep === "." ? raw : raw.replace(".", decSep);
   return localizeDigits(localized);
+}
+
+// Preserve the meaning of an unfinished form across language changes. In
+// German "1,5" is one value. In an English or Japanese list it is two.
+// Keep the original grammar for invalid drafts until the user edits them.
+export function translateNumberDraft(raw, from, to, list = false, maxLength = 4096) {
+  if (!raw.trim() || !from || from === to) return { raw, locale: to };
+  const read = (text, locale) => {
+    if (list) {
+      const split = splitLocalizedList(text, locale);
+      return split.ok && split.values.length ? split.values : null;
+    }
+    const value = parseLocalizedNumber(text, locale);
+    return value.ok && !value.empty ? [value.canonical] : null;
+  };
+  const values = read(raw, from);
+  const matches = text => {
+    const check = read(text, to);
+    return check && check.length === values.length && check.every((v, i) => v === values[i]);
+  };
+  if (values) {
+    if (matches(raw)) return { raw, locale: to };
+    const translated = values.map(value => formatLocaleScalarInput(value, to)).join("; ");
+    if (translated.length <= maxLength && matches(translated)) return { raw: translated, locale: to };
+  }
+  return { raw, locale: from };
 }

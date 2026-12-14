@@ -911,10 +911,61 @@ fn binomial(n: u32, k: i32, p: f64, cumulative: bool) -> Result<f64> {
     finite(selected.value() / total.value())
 }
 
+// Reuse the same scale-safe normalization as the tail calculation. An
+// unbounded side or a score outside binary64 has no finite value to recall.
+#[derive(Serialize)]
+#[serde(untagged, rename_all_fields = "camelCase")]
+enum CumulativeBounds {
+    Normal {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        z_low: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        z_up: Option<f64>,
+    },
+    Student {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        t_low: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        t_up: Option<f64>,
+    },
+}
+
+fn cumulative_bounds(
+    family: distribution::Family,
+    query: &distribution::Query,
+) -> Option<CumulativeBounds> {
+    use distribution::Query::*;
+    let (lo, hi) = match *query {
+        Interval { lo, hi } => (Some(lo), Some(hi)),
+        Cdf { x } => (None, Some(x)),
+        Survival { x } | RightInclusive { x } => (Some(x), None),
+        _ => return None,
+    };
+    match family {
+        distribution::Family::Normal { mean, sigma } => {
+            let score = |x| {
+                let z = distribution::standardized_z(x, mean, sigma);
+                z.is_finite().then_some(z)
+            };
+            Some(CumulativeBounds::Normal {
+                z_low: lo.and_then(score),
+                z_up: hi.and_then(score),
+            })
+        }
+        distribution::Family::StudentT { .. } => Some(CumulativeBounds::Student {
+            t_low: lo,
+            t_up: hi,
+        }),
+        _ => None,
+    }
+}
+
 #[derive(Serialize)]
 pub struct MeasuredProbability {
     #[serde(flatten)]
     probability: distribution::Probability,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bounds: Option<CumulativeBounds>,
     #[serde(flatten)]
     assurance: crate::assurance::Assurance,
 }
@@ -951,6 +1002,7 @@ fn probability(
         }
     }
     Ok(MeasuredProbability {
+        bounds: cumulative_bounds(family, &query),
         probability: distribution::evaluate(family, query)?,
         assurance,
     })

@@ -1,4 +1,5 @@
-import { t } from "../i18n.js";
+import { normalizeLocale, t } from "../i18n.js";
+import { DISTRIBUTION_NAMES, isDistributionValue } from "./distribution-data.js";
 import { isCatalogHistory } from "./catalog-history.js";
 
 /* One local document per named instrument. Store only plain, bounded data,
@@ -56,6 +57,7 @@ function instrumentBindings(v) {
     instrumentSessionOwn(v) &&
     Object.entries(v).every(
       ([k, n]) =>
+        DISTRIBUTION_NAMES.includes(k) ? isDistributionValue(n) :
         (/^[A-Z]$/.test(k) || instrumentScalarNames.has(k)) &&
         (instrumentSessionNumber(n) ||
           (instrumentScalarNames.has(k) &&
@@ -176,6 +178,10 @@ export function isInstrumentSessionDocument(s) {
       instrumentSessionApps.has(id) &&
       instrumentSessionOwn(data) &&
       instrumentSessionFields(data.fields, id === "matrix" ? 530 : 160) &&
+      (data.numberLocales === undefined || (id === "distribution" &&
+        instrumentSessionOwn(data.numberLocales) &&
+        Object.entries(data.numberLocales).every(([name, locale]) =>
+          Object.hasOwn(data.fields, name) && typeof locale === "string" && normalizeLocale(locale) === locale))) &&
       (data.op === undefined || instrumentSessionText(data.op, 40)) &&
       (data.size === undefined || instrumentSessionText(data.size, 4)) &&
       (data.cells === undefined || (id === "sheet" && instrumentCells(data.cells))) &&
