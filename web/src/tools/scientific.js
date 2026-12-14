@@ -23,23 +23,25 @@ import {
   substituteScientificBindings,
 } from "./scientific-catalog.js";
 
+// The first three rows match the reference handset's number and letter keys.
+// Additional tools keep their own shortcuts on the following rows.
 const LCD_APPS = [
   ["calculate", "lcd.calculate", "calculate"],
-  ["stat", "lcd.stats", "statistics"],
-  ["distribution", "sci.distribution", "distribution"],
-  ["sheet", "lcd.sheet", "spreadsheet"],
-  ["graph", "lcd.graphTable", "graph"],
-  ["dynamic", "lcd.dynamic", "dyna"],
-  ["conic", "lcd.conic", "conic"],
-  ["projected", "lcd.projected", "param"],
-  ["recursion", "lcd.recursion", "recursion"],
   ["equation", "sci.equation", "equation"],
+  ["distribution", "sci.distribution", "distribution"],
+  ["stat", "lcd.stats", "statistics"],
+  ["graph", "lcd.graphTable", "graph"],
   ["inequality", "lcd.inequality", "inequality"],
-  ["matrix", "sci.matrix", "matrix"],
+  ["recursion", "lcd.recursion", "recursion"],
+  ["conic", "lcd.conic", "conic"],
+  ["graph3d", "g3.app", "graph3d"],
+  ["dynamic", "lcd.dynamic", "dyna"],
+  ["sheet", "lcd.sheet", "spreadsheet"],
   ["database", "db.database", "database"],
   ["financial", "finance.app", "financial"],
   ["probsim", "prob.app", "probability"],
-  ["graph3d", "g3.app", "graph3d"],
+  ["projected", "lcd.projected", "param"],
+  ["matrix", "sci.matrix", "matrix"],
   ["geometry", "geo.app", "geometry"],
 ];
 const LCD_NAMES = Object.fromEntries(LCD_APPS.map(([id, key]) => [id, key]));
@@ -180,6 +182,7 @@ export function initScientificTool({
   isToolActive,
   openTool,
   onSelectSciFinish,
+  onLaunchFromCompanion,
   onSubmodeChanged,
   onPersistStateChange,
   getResumeOnPowerOn = () => false,
@@ -260,8 +263,8 @@ export function initScientificTool({
   const deferredForms = new Map(Object.entries(session.initial?.forms || {}));
   const lcdScreenStack = [],
     lastTabs = new Map();
-  let app = "graph",
-    tab = "graph",
+  let app = "calculate",
+    tab = "worksheet",
     modifier = "",
     angleUnit = "deg",
     graphAngle = "rad",
@@ -284,7 +287,7 @@ export function initScientificTool({
     lastField = null,
     opener = null,
     selectedHistory = 0,
-    companionTab = "graph",
+    companionTab = "calculate",
     companionPinned = false,
     pinnedTab = null,
     clipboard = "",
@@ -677,6 +680,7 @@ export function initScientificTool({
     error.classList.add("hidden");
     expression.removeAttribute("aria-invalid");
     paintValue();
+    if (companionTab === "calculate") drawCompanionList();
   });
   content.addEventListener("focusin", (ev) => {
     if (ev.target.matches("input,textarea")) lastField = ev.target;
@@ -1007,7 +1011,7 @@ export function initScientificTool({
     dismissAll();
     modifier = "";
     app = next;
-    tab = requested || lastTabs.get(app) || LCD_TABS[app][0];
+    tab = requested || lastTabs.get(app) || (app === "graph" ? "graph" : LCD_TABS[app][0]);
     if (!LCD_TABS[app].includes(tab)) tab = LCD_TABS[app][0];
     if (!companionPinned) companionTab = followedView();
     render();
@@ -1231,7 +1235,7 @@ export function initScientificTool({
     const next = adjacentTab(delta);
     if (next) changeTab(next);
   }
-  function frame(kind, label, items) {
+  function frame(kind, label, items, focus = true, selected) {
     if (lcdScreenStack.at(-1)?.label === label) return;
     if (!lcdScreenStack.length) {
       const f = activeField();
@@ -1241,23 +1245,14 @@ export function initScientificTool({
       const tail = items.slice(20);
       items = [...items.slice(0, 20), { label: tail[0].label + " …", items: tail }];
     }
-    lcdScreenStack.push({
-      kind,
-      label,
-      items,
-      index:
-        kind === "home"
-          ? Math.max(
-              0,
-              LCD_APPS.findIndex((a) => a[0] === app),
-            )
-          : 0,
-    });
+    const index = kind === "home" ? Math.max(0, LCD_APPS.findIndex(([id]) => id === app)) : 0;
+    lcdScreenStack.push({ kind, label, items, index: selected ?? index });
     drawChrome();
-    drawOverlay(true);
+    drawOverlay(focus);
   }
   function dismissAll() {
     lcdScreenStack.length = 0;
+    if (companionTab === "home" && !companionPinned) companionTab = followedView();
     overlay?.remove();
     overlay = null;
     content.inert = false;
@@ -1290,7 +1285,11 @@ export function initScientificTool({
       home();
       return;
     }
-    lcdScreenStack.pop();
+    const closing = lcdScreenStack.pop();
+    if (closing.kind === "home" && companionTab === "home" && !companionPinned) {
+      companionTab = followedView();
+      drawCompanionList();
+    }
     drawChrome();
     drawOverlay(true);
     if (!lcdScreenStack.length && opener?.node.isConnected) {
@@ -1334,7 +1333,7 @@ export function initScientificTool({
       );
       if (f.kind === "home") {
         b.dataset.app = LCD_APPS[i][0];
-        b.prepend(instrumentGlyph(LCD_APPS[i][2]));
+        b.replaceChildren(instrumentGlyph(LCD_APPS[i][2]), el("span", { text: item.label }));
       }
       if (LCD_OPTION_KEYS[i]) {
         b.setAttribute("aria-keyshortcuts", LCD_OPTION_KEYS[i]);
@@ -1348,11 +1347,17 @@ export function initScientificTool({
     });
     overlay.append(list);
     viewport.append(overlay);
-    if (focus) {
-      const active = list.children[f.index];
-      active?.focus({ preventScroll: true });
-      active?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    }
+    if (focus || f.index > 0) revealOption(list, f.index, focus);
+  }
+  function revealOption(list, index, focus) {
+    const active = list.children[index];
+    if (!active) return;
+    if (focus) active.focus({ preventScroll: true });
+    // Reveal only inside the LCD. Never scroll the page to move the cursor.
+    const row = active.getBoundingClientRect();
+    const box = list.getBoundingClientRect();
+    if (row.top < box.top) list.scrollTop += row.top - box.top;
+    else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom;
   }
   function selectOption(shortcut) {
     const f = lcdScreenStack.at(-1);
@@ -1397,18 +1402,34 @@ export function initScientificTool({
         inRow ? Math.min(row + 3, f.items.length - 1) : f.items.length - 1,
         Math.max(inRow ? row : 0, f.index + delta),
       );
-      drawOverlay(true);
+      const grid = f.kind === "home" && byId("sciHomeGrid");
+      if (grid) {
+        // Keep the same nodes and scroll offset across key repeats.
+        const previous = grid.querySelector('[aria-current="true"]');
+        previous?.setAttribute("aria-current", "false");
+        previous?.setAttribute("tabindex", "-1");
+        grid.children[f.index].setAttribute("aria-current", "true");
+        grid.children[f.index].tabIndex = 0;
+        revealOption(grid, f.index, true);
+        syncHomeHighlight();
+      } else drawOverlay(true);
     }
     return true;
   }
-  function home() {
+  function home(focus = true, selected) {
     modifier = "";
     dismissAll();
     frame(
       "home",
       t("sci.home"),
       LCD_APPS.map(([id]) => ({ label: title(id), run: () => setApp(id) })),
+      focus,
+      selected,
     );
+    if (!companionPinned) {
+      companionTab = "home";
+      drawCompanionList();
+    }
   }
   function variables() {
     const scalar = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
@@ -2027,6 +2048,8 @@ export function initScientificTool({
     }
     const inField = ev.target.matches?.("input,textarea,select,[contenteditable=true]");
     if (inField && !viewport.contains(ev.target)) return;
+    if (ev.target.closest?.(".sci-right-workbench[aria-modal=true]") ||
+        (ev.key === "Enter" && ev.target.closest?.(".sci-right-workbench button"))) return;
     if (lcdScreenStack.length && /^[a-z0-9]$/i.test(ev.key)) {
       ev.preventDefault();
       if (!ev.repeat) selectOption(ev.key.toUpperCase());
@@ -2096,6 +2119,50 @@ export function initScientificTool({
     hw.press(id, true);
     window.setTimeout(() => hw.press(id, false), 110);
   }
+  function syncHomeHighlight() {
+    if (companionTab !== "home" || surface === "mini") return;
+    const current = lcdScreenStack.at(-1);
+    const selected = current?.kind === "home" ? LCD_APPS[current.index][0] : app;
+    for (const item of byId("sciWbSolverPane").querySelectorAll("[data-launch-app]")) {
+      item.setAttribute("aria-current", String(item.dataset.launchApp === selected));
+    }
+  }
+  function showHomeDirectory(host) {
+    const directory = el("div", { className: "sci-directory", attrs: { role: "group", "aria-label": t("lcd.apps") } });
+    LCD_APPS.forEach(([id, , glyph], i) => {
+      const shortcut = LCD_OPTION_KEYS[i];
+      const button = lcdButton("", () => {
+        setApp(id);
+        onLaunchFromCompanion?.();
+      }, { "aria-keyshortcuts": shortcut });
+      button.dataset.launchApp = id;
+      button.append(instrumentGlyph(glyph), el("span", {}, [
+        el("strong", { text: title(id) }),
+        el("span", { text: t("home." + id) }),
+      ]));
+      if (showOptionNumbers) button.append(el("kbd", { text: shortcut, attrs: { dir: "ltr" } }));
+      directory.append(button);
+    });
+    host.replaceChildren(el("h2", { className: "sci-directory-title", text: t("home.choose") }), directory);
+    syncHomeHighlight();
+  }
+  function suggestExpressions(host) {
+    const examples = el("div", { className: "sci-examples" });
+    for (const [label, source] of [["⅓ + ⅙", "1/3+1/6"], ["√81", "sqrt(81)"], ["2¹⁰", "2^10"]]) {
+      examples.append(lcdButton(label, () => {
+        if (expression.value || editingRow !== null || evaluated || awaitingResult) return;
+        replaceFormula(source);
+        expression.dispatchEvent(new Event("input", { bubbles: true }));
+        onLaunchFromCompanion?.();
+        focusWithoutSoftKeyboard(expression);
+      }, { dir: "ltr", "aria-label": source }));
+    }
+    host.replaceChildren(
+      el("h2", { className: "sci-directory-title", text: t("home.try") }),
+      el("p", { text: t("home.tryHint") }),
+      examples,
+    );
+  }
   function drawCompanionList() {
     if (surface === "mini") return;
     const host = byId("sciWbSolverPane");
@@ -2103,24 +2170,31 @@ export function initScientificTool({
     const documentApp = companionPinned && companionApps.has(companionTab) ? companionTab : app;
     const displayedTab = companionPinned ? pinnedTab : tab;
     const name = aux.get(documentApp)?.documentName?.();
-    byId("companionDocument").textContent = companionApps.has(companionTab) ? [name || title(documentApp), nameOfTab(displayedTab)].join(" · ") :
-      companionTab === "history" ? t("label.history") : companionTab === "variable" ? t("lcd.variables") : t("sci." + companionTab);
+    const directory = companionTab === "home";
+    const documentLabel = name || title(documentApp);
+    const tabLabel = nameOfTab(displayedTab);
+    byId("companionDocument").textContent = companionApps.has(companionTab)
+      ? documentLabel === tabLabel ? documentLabel : [documentLabel, tabLabel].join(" · ")
+      : companionTab === "history" ? t("label.history") : companionTab === "variable" ? t("lcd.variables") : t("sci." + companionTab);
     const graphPane = ["graph", "table"].includes(companionTab);
     byId("sciWbGraphPane").hidden = !graphPane;
     host.hidden = graphPane;
     host.classList.remove("hidden");
     const appTab = byId("sciWorkbenchLayout").querySelector('[data-wb-choice="app"]');
     if (appTab) {
-      appTab.hidden = !companionApps.has(documentApp);
-      if (!appTab.hidden) appTab.textContent = title(documentApp);
+      appTab.hidden = !directory && !companionApps.has(documentApp);
+      if (!appTab.hidden) appTab.textContent = directory ? t("lcd.apps") : title(documentApp);
     }
     for (const button of byId("sciWorkbenchLayout").querySelectorAll("[data-wb-choice]")) {
       button.setAttribute(
         "aria-selected",
-        String(button.dataset.wbChoice === (companionApps.has(companionTab) ? "app" : companionTab)),
+        String(button.dataset.wbChoice === (directory || companionApps.has(companionTab) ? "app" : companionTab)),
       );
     }
+    if (directory) return showHomeDirectory(host);
     if (companionTab === "calculate") {
+      if (!expression.value && editingRow === null && !evaluated && error.classList.contains("hidden"))
+        return suggestExpressions(host);
       const lines = [expression.value, evaluated ? (worksheetText || canonical) : "", error.classList.contains("hidden") ? "" : error.textContent];
       host.replaceChildren(...lines.filter(Boolean).map(line => el("p", { className: "num-ltr", text: line })));
       return;
@@ -2165,7 +2239,8 @@ export function initScientificTool({
       );
   }
   function companion(next) {
-    companionTab = next === "app" ? app : next;
+    const current = lcdScreenStack.at(-1)?.kind === "home" ? "home" : app;
+    companionTab = next === "app" ? current : next;
     byId("sciWbGraphPane").hidden = !["graph", "table"].includes(next);
     const panel = byId("sciWbSolverPane");
     panel.hidden = ["graph", "table"].includes(next);
@@ -2184,7 +2259,7 @@ export function initScientificTool({
       pin.setAttribute("aria-pressed", String(companionPinned));
       pin.dataset.i18n = companionPinned ? "platform.follow" : "platform.pin";
       pin.textContent = t(pin.dataset.i18n);
-      if (!companionPinned) companionTab = followedView();
+      if (!companionPinned) companionTab = lcdScreenStack.at(-1)?.kind === "home" ? "home" : followedView();
       drawCompanionList();
     });
     const tabs = byId("sciWorkbenchLayout").querySelector(".sci-wb-tabs");
@@ -2199,7 +2274,7 @@ export function initScientificTool({
       ...choices.map(([v, k]) => {
         const b = lcdButton(t(k), () => companion(v), {
           role: "tab",
-          "aria-selected": String(v === "graph"),
+          "aria-selected": String(v === "app"),
         });
         b.dataset.wbChoice = v;
         b.dataset.i18n = k;
@@ -2321,7 +2396,7 @@ export function initScientificTool({
     lastTabs.clear();
     for (const [id, last] of Object.entries(saved.lastTabs || {}))
       if (Object.hasOwn(LCD_TABS, id) && LCD_TABS[id].includes(last)) lastTabs.set(id, last);
-    app = LCD_TABS[saved.app] ? saved.app : "graph";
+    app = LCD_TABS[saved.app] ? saved.app : "calculate";
     tab =
       LCD_TABS[app].includes(saved.tab) || (graphApp() && saved.tab === "parameters")
         ? saved.tab
@@ -2380,6 +2455,7 @@ export function initScientificTool({
       if (deferredForms.has(id)) recoverForm(id, controller);
     }
     if (statLab && saved.statLab) statLab.restore(saved.statLab);
+    dismissAll();
     graph.restoreSession(saved.graph);
     if (evaluated && !approximateDisplay && resultFormat === "dms") chooseFormat("dms");
   }
@@ -2389,6 +2465,10 @@ export function initScientificTool({
   // Establish the session baseline before the first visible plot computes
   // its table. Other tools should not start an invisible graph calculation.
   render(false);
+  // A fresh instrument opens HOME with Calculate selected. A restored
+  // worksheet, graph or form keeps its application, tab and draft. Do not
+  // steal focus or move the page while Scientific is in the background.
+  if (!session.initial) home(false);
   function withoutTable(snapshot) {
     const draft = { ...snapshot, variableData: { ...snapshot.variableData } };
     delete draft.variableData.FResult;
@@ -2466,9 +2546,12 @@ export function initScientificTool({
     getCurrentValue: () => canonical,
     clearAll: () => dispatch("ac"),
     onLocaleChanged: () => {
+      const current = lcdScreenStack.at(-1);
+      const selected = current?.kind === "home" ? current.index : -1;
       dismissAll();
       hw.setModifier(modifier, { announce: false, assign: canAssign() });
       render();
+      if (selected >= 0) home(false, selected);
     },
     onMemoryUpdated: drawCompanionList,
   };

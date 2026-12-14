@@ -29,6 +29,8 @@
   inset: 0;
   box-sizing: border-box;
   block-size: 100dvh;
+  /* The desktop Retro panel normally leaves room for the application frame. */
+  max-block-size: 100dvh;
   overflow: auto;
   overscroll-behavior: contain;
   padding-block: max(.5rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-bottom));
@@ -80,10 +82,8 @@
 .g3-legend [data-g3-color="2"]::before { background: var(--spatial-object-3); }
 
 :root[data-layout="phone"] body:not(.is-mini-mode) .instrument-phone-nav {
+  /* Keep the last row of keys in reach, even when translated controls wrap. */
   order: 2;
-  position: sticky;
-  inset-block-end: 0;
-  z-index: 5;
   background: var(--bg-surface);
   padding-block-end: env(safe-area-inset-bottom);
 }

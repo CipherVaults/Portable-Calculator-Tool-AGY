@@ -16,7 +16,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { verifyEnlargedInstrument } from "./instrument-geometry-qa.mjs";
 import { verifyScientificUi } from "./scientific-ui-qa.mjs";
 import { verifyArabicExpressions } from "./scientific-rtl-qa.mjs";
-import { verifyScientificStartup } from "./scientific-startup-qa.mjs";
+import { SHIPPING_LOCALES, verifyScientificStartup } from "./scientific-startup-qa.mjs";
 import { verifyGraphVariables } from "./graph-variable-qa.mjs";
 import { verifyGraphTrace } from "./graph-trace-qa.mjs";
 import { verifyScientificAssignment } from "./scientific-assignment-qa.mjs";
@@ -822,8 +822,8 @@ async function runBootTests() {
     await desktopCspPage.goto(`${desktopCspServer.url}/index.html`);
     await desktopCspPage.waitFor(`document.documentElement?.dataset.engineReady === "true" &&
       document.documentElement.dataset.engineMode === "tauri" && document.documentElement.dataset.host === "native_desktop"`);
-    // Verify 0 raw i18n keys across en, ar (RTL), de, ja, en-XA, ar-XB under strict connect-src 'none' Desktop CSP!
-    for (const loc of ["en", "ar", "de", "ja", "en-XA", "ar-XB"]) {
+    // Change languages in place under the strict desktop CSP, including RTL.
+    for (const loc of [...SHIPPING_LOCALES, "en-XA", "ar-XB"]) {
       if (loc === "en-XA" || loc === "ar-XB") {
         // The preference picker lists the twelve shipping translations. Exercise QA
         // pseudo-locales through their supported launch parameter under the same CSP.
@@ -904,9 +904,9 @@ async function runBootTests() {
     await singlePage.waitFor(`document.getElementById("betweenResult").textContent.includes("365 days")`);
 
     await singlePage.evaluate('tabScientificBtn.click(); sciHomeBtn.click()');
-    await singlePage.waitFor('sciHomeGrid.querySelector("[data-app=graph3d]")?.dataset.option === "G"');
+    await singlePage.waitFor('sciHomeGrid.querySelector("[data-app=graph3d]")?.dataset.option === "9"');
     for (const type of ["keyDown","keyUp"]) await singlePage.send("Input.dispatchKeyEvent",
-      {type, key:"g", code:"KeyG", windowsVirtualKeyCode:71});
+      {type, key:"9", code:"Digit9", windowsVirtualKeyCode:57});
     const scope = "#sciWbSolverPane ";
     await singlePage.waitFor('document.querySelector("#card-scientific").dataset.lcdApp === "graph3d"');
     await singlePage.evaluate(`(() => {

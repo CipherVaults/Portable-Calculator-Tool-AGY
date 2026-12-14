@@ -97,8 +97,11 @@ export async function verifyScientificUi(page) {
     '[...document.querySelectorAll(".instrument-cap")].map(b=>[b.getBoundingClientRect().x,b.getBoundingClientRect().y])',
   );
   assert.equal(centres.length, 50);
-  assert.equal(await page.evaluate('sciHomeGrid.querySelector("[data-app=equation]").dataset.option'), "A");
+  assert.equal(await page.evaluate('sciHomeGrid.querySelector("[data-app=dynamic]").dataset.option'), "A");
   await key("var-x");
+  await page.waitFor('document.querySelector("#card-scientific").dataset.lcdApp === "dynamic"');
+  await key("home");
+  await key("2");
   await page.waitFor('document.querySelector("#card-scientific").dataset.lcdApp === "equation"');
   await key("home");
   await key("3");

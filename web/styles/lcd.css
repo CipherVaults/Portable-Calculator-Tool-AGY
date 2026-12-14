@@ -166,23 +166,38 @@
   flex: 1;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  /* The 17 apps take five rows. A row never gets shorter than its tile, so HOME scrolls before tiles overlap. */
-  grid-auto-rows: minmax(min-content, 1fr);
+  /* Three readable rows. Longer labels can grow their row. The remaining
+     shortcuts scroll inside the LCD, with the deck staying in place. */
+  container-type: size;
+  align-content: start;
+  grid-auto-rows: minmax(min-content, max-content);
   gap: 0;
   padding: 0.1em;
   overflow-y: auto;
   scrollbar-width: thin;
 }
 #sciLcdViewport #sciHomeGrid button {
+  min-block-size: calc(100cqb / 3);
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 0.06em;
-  padding: 0.04em 0.08em;
+  gap: .2em;
+  padding: .18em .1em;
   text-align: center;
-  font-size: 0.86em;
-  line-height: 1;
+  overflow-wrap: anywhere;
+  font-size: .97em;
+  line-height: 1.05;
+}
+#sciHomeGrid button > span {
+  flex: none;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+#sciHomeGrid:lang(ja) button > span {
+  font-family: "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-weight: 600;
+  line-height: 1.18;
 }
 #sciHomeGrid [data-option]::after {
   content: attr(data-option);
@@ -192,9 +207,9 @@
   font-weight: 700;
 }
 #sciHomeGrid svg {
-  inline-size: 1.8em;
-  block-size: 1.8em;
-  padding: 0.21em;
+  inline-size: 2em;
+  block-size: 2em;
+  padding: 0.2em;
   box-sizing: border-box;
   border-radius: 0.46em;
   color: var(--hw-home-tile-fg);
@@ -396,6 +411,91 @@
 #sciWbSolverPane button {
   text-align: start;
   padding: 0.45em;
+}
+/* Keep the companion useful when the instrument is waiting on HOME or
+   an empty worksheet. The selections go through the normal app and editor. */
+.sci-directory-title {
+  margin-block: .75rem .45rem;
+  color: var(--text-primary);
+  font-size: 1.35rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.sci-directory {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(14rem, 22%)), 1fr));
+  align-items: stretch;
+  gap: .15rem 1rem;
+  padding: .125rem .2rem 1rem;
+}
+#sciWbSolverPane .sci-directory button {
+  min-inline-size: 0;
+  min-block-size: 5.75rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .62rem;
+  padding: .75rem .5rem;
+  border: 0;
+  border-block-start: 1px solid var(--border-subtle);
+  border-radius: 0;
+  color: var(--text-primary);
+  box-shadow: none;
+  background: transparent;
+  text-transform: none;
+  font: inherit;
+  line-height: 1.38;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.sci-directory button > span { display: grid; gap: .2rem; }
+.sci-directory strong { font-size: 1rem; }
+.sci-directory button > span > span {
+  font-size: .855rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+.sci-directory svg {
+  inline-size: 1.78rem;
+  block-size: 1.78rem;
+  color: var(--accent-green);
+}
+.sci-directory button:nth-child(4n+2) svg { color: var(--mark-milestone); }
+.sci-directory button:nth-child(4n+3) svg { color: var(--accent-gold); }
+.sci-directory button:nth-child(4n) svg { color: var(--mark-deadline); }
+.sci-directory kbd {
+  font: 600 .82rem var(--font-mono);
+  padding: .12rem .32rem;
+  border: 1px solid var(--border-default);
+  border-radius: .25rem;
+  color: var(--text-secondary);
+  background: var(--bg-well);
+}
+#sciWbSolverPane .sci-directory button[aria-current=true] {
+  background: var(--accent-green-tint);
+  border-color: var(--accent-green);
+}
+#sciWbSolverPane .sci-directory button:is(:hover, :focus-visible) {
+  color: var(--accent-gold);
+  background: var(--bg-key-hover);
+  border-color: var(--accent-gold);
+}
+.sci-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  padding: .25rem;
+}
+#sciWbSolverPane .sci-examples button {
+  min-block-size: 44px;
+  padding-inline: 1.25rem;
+  font-size: 1.3rem;
+}
+@media (forced-colors: active) {
+  #sciWbSolverPane .sci-directory button[aria-current=true] {
+    border-inline-start: 3px solid Highlight;
+  }
 }
 #sciWbStage [hidden],
 #sciLcd [hidden] {
