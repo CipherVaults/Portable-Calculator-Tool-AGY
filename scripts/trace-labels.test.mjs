@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { paintTraceLabels } from "../web/src/tools/trace-labels.js";
+import { paintTraceLabels, paintCurveLabels, paintPlotTicks } from "../web/src/tools/trace-labels.js";
 
 // Record actual drawing commands. Independent geometry checks below never call a layout helper.
 const dark = {bg:"#000", textMuted:"#aaa", textPrimary:"#fff", curves:["gold","skyblue"], fontMono:"monospace"};
 const light = {bg:"#fafbfd", textMuted:"#515a67", textPrimary:"#1f2937", curves:["blue","red"], fontMono:"monospace"};
 const pin = (x,y,label="("+x+", "+y+")",color=0)=>({point:[x,y],label,color});
-function render({pins,width=277,height=125,active=null,formulas=null,readout=null,palette=dark,textSize=9,px=x=>x,py=y=>y}){
+function render({pins,width=277,height=125,active=null,formulas=null,readout=null,ticks=[],palette=dark,textSize=9,px=x=>x,py=y=>y}){
   const labels=[],marks=[],leaders=[],stack=[];
   let path;
   const ctx={
@@ -37,12 +37,12 @@ function render({pins,width=277,height=125,active=null,formulas=null,readout=nul
     },
   };
   const before={...ctx};
-  const options={pins,active,formulas,readout,palette,width,height,px,py,textSize};
+  const options={pins,active,formulas,readout,ticks,palette,width,height,px,py,textSize};
   const snapshot=JSON.stringify(options);
   paintTraceLabels(ctx,options);
   assert.deepEqual(ctx,before); assert.equal(stack.length,0); assert.equal(snapshot,JSON.stringify(options));
   const points=pins.map(p=>p.point).concat(active?[active]:[]).map(([x,y])=>[px(x),py(y)]);
-  const reserved=[readout,formulas].filter(Boolean).map(r=>[r.x,r.y,r.x+r.width,r.y+r.height]);
+  const reserved=[readout,formulas,...ticks].filter(Boolean).map(r=>[r.x,r.y,r.x+r.width,r.y+r.height]);
   for(const box of labels) {
     const {x,y,w,h}=box;
     assert(Math.abs((box.startX+box.endX)/2 - (x+w/2)) < 1e-9, "center the entire label");
@@ -122,4 +122,119 @@ test("deterministic sweep across sizes, pin density, and reserved areas",()=>{
     const options={...settings(width,height,textSize),pins:Array.from({length:1+scene%16},()=>cubic(Number((uniform()*2.6-1.3).toFixed(3)))),active:[0,0]};
     assert.deepEqual(render(options),render(options));
   }
+});
+
+// Walk the resulting text boxes with an independent line/rectangle test.
+// Clipping only the points inside the viewport would miss long diagonal lines.
+const labelInk = { ...dark, fontUi:"sans-serif" };
+function crossesBox([[x0,y0],[x1,y1]], {x,y,width,height}) {
+  let lo = 0, hi = 1;
+  for (const [at,delta,edge,size] of [[x0,x1-x0,x,width],[y0,y1-y0,y,height]]) {
+    if (!delta) {
+      if (at < edge || at > edge+size) return false;
+    } else {
+      const a = (edge-at)/delta, b = (edge+size-at)/delta;
+      lo = Math.max(lo, Math.min(a,b));
+      hi = Math.min(hi, Math.max(a,b));
+    }
+  }
+  return lo <= hi;
+}
+function markPlot({width=316, height=142, paths=[], ticks=[], avoid=[], formulas=["y₁  x²−4"]} = {}) {
+  const boxes=[], stack=[];
+  const ctx = {
+    font:"10px sans-serif", direction:"rtl", textBaseline:"alphabetic", textAlign:"center",
+    save(){ stack.push({...this}); },
+    restore(){ Object.assign(this,stack.pop()); },
+    measureText(s){ return {width:Array.from(s).length * Number(this.font.match(/([.0-9]+)px/)[1]) * .59}; },
+    strokeText(){},
+    fillText(text,x,y,maxWidth){
+      assert.equal(maxWidth,undefined,"no horizontal stretching");
+      assert.equal(this.direction,"ltr");
+      assert.equal(this.textBaseline,"middle");
+      const h = Number(this.font.match(/([.0-9]+)px/)[1]);
+      boxes.push({text,x,y:y-h/2,width:this.measureText(text).width,height:h});
+    }
+  };
+  const scene = { width, height, textSize:9, px:x=>x, py:y=>height/2-y, avoid:avoid.slice(),
+    paths:paths.map(line=>line.map(([x,y])=>[x,height/2-y])), palette:labelInk };
+  paintPlotTicks(ctx,scene,ticks);
+  const area = paintCurveLabels(ctx,scene,formulas.map(text=>({text,color:"gold"})));
+  assert.equal(stack.length,0);
+  assert.equal(ctx.direction,"rtl");
+  assert.equal(ctx.textBaseline,"alphabetic");
+  for (let i=0; i<boxes.length; i++) {
+    const box=boxes[i];
+    assert(box.x>=0 && box.y>=0 && box.x+box.width<=width && box.y+box.height<=height, JSON.stringify(box));
+    for (const r of [...avoid,...boxes.slice(0,i)]) {
+      assert(box.x+box.width<=r.x || box.x>=r.x+r.width || box.y+box.height<=r.y || box.y>=r.y+r.height);
+    }
+    for (const line of paths) for (let j=1; j<line.length;j++) {
+      assert(!crossesBox([line[j-1],line[j]],box),JSON.stringify([box,line[j-1],line[j]]));
+    }
+  }
+  return {area,boxes};
+}
+test("the lesson parabola retains both root ticks, the two edge values and its formula", () => {
+  const width=316,height=142;
+  const path=Array.from({length:641},(_,i)=>{
+    const x=-3+6*i/640;
+    return [width*(x+3)/6,height*(9-x*x)/10];
+  });
+  const ticks=[-3,-2,-1,1,2,3].map(x=>({text:String(x),horizontal:true,at:(x+3)*width/6}));
+  const {boxes,area}=markPlot({width,height,paths:[path],ticks});
+  assert.deepEqual(boxes.map(b=>b.text),[...ticks.map(t=>t.text),"y₁  x²−4"]);
+  assert(area.x>5);
+  assert(boxes[1].x+boxes[1].width < ticks[1].at);
+  assert(boxes[4].x>ticks[4].at);
+});
+test("a segment can cross a legend without either endpoint on screen", () => {
+  const {area,boxes}=markPlot({paths:[[[-100,-90],[500,360]]],avoid:[{x:0,y:0,width:80,height:25}]});
+  assert(area.x>80);
+  assert.equal(boxes.length,1);
+});
+test("long formulas end with an ellipsis and dense graphs keep their data visible", () => {
+  const text="y₂  sin(x)+".repeat(24);
+  const a=markPlot({width:220,height:94,formulas:[text,"y₃  x/2"]});
+  assert(a.boxes[0].text.endsWith("…"));
+  const dense=Array.from({length:30},(_,i)=>[[i*10,-1],[i*10,140]]);
+  assert.equal(markPlot({width:240,height:120,paths:dense}).boxes.length,0);
+  assert.equal(markPlot({width:80,height:18,formulas:["y₁","y₂"]}).area,null);
+});
+test("stable x and y labels stay inside the plot and away from crossings, pins and output", () => {
+  let seed=3687, shown=0;
+  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  for (let trial=0;trial<260;trial++) {
+    const width=95+random()*810, height=55+random()*320;
+    const paths=Array.from({length:trial%7+1},()=>[
+      [-.1*width,(random()*2-.5)*height], [1.1*width,(random()*2-.5)*height]
+    ]);
+    const ticks=Array.from({length:12},(_,i)=>({text:i%2?"−١٢٫٥":"3.5",horizontal:i%2===0,at:random()*(i%2?height:width)}));
+    const avoid=[{x:0,y:height-18,width:width*.5,height:18},{x:width*.47,y:4,width:12,height:12}];
+    const options={width,height,ticks,avoid,paths,formulas:["x₁ = y","y₂ = x²"]};
+    const result=markPlot(options);
+    assert.deepEqual(result,markPlot(options));
+    if (result.area) shown++;
+  }
+  assert(shown>160);
+});
+test("a clear strip can hold three labels above crowded curves", () => {
+  const stripe = Array.from({length:25}, (_,i) => [[10*i,21],[10*i,100]]);
+  const formulas = ["y₁  sin(x)", "y₂  cos(x)", "y₃  x/3"];
+  const {boxes} = markPlot({width:240, height:100, paths:stripe, formulas});
+  assert.deepEqual(boxes.map(b=>b.text),formulas);
+  assert.equal(new Set(boxes.map(b=>b.y)).size,1);
+  assert(boxes[1].x > boxes[0].x + boxes[0].width + 8);
+});
+test("pin callouts reserve the space occupied by axis numbers", () => {
+  const ticks = [{x:100,y:30,width:84,height:32}];
+  render({ticks,pins:[pin(92,58),pin(142,70),pin(190,52)]});
+});
+test("a curve can separate adjacent columns without obscuring any label", () => {
+  const formulas = ["y₁  sin(x)", "y₂  cos(x)", "y₃  x/3"];
+  const paths = [[[88,-10],[88,110]],[[0,33],[190,33]],[[0,68],[190,68]]];
+  const {boxes} = markPlot({width:175,height:100,paths,formulas});
+  assert.deepEqual(boxes.map(b=>b.text),formulas);
+  assert.equal(boxes[0].x,boxes[1].x);
+  assert(boxes[0].x<88 && boxes[2].x>88);
 });

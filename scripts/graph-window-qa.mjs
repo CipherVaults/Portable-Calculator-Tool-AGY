@@ -39,6 +39,18 @@ export async function verifyGraphWindow(browser, server) {
       await page.addInitScript(() => {
         const send = Worker.prototype.postMessage;
         window.drawCalls = [];
+        const labels = new WeakMap();
+        window.inkFor = canvas => labels.get(canvas) || [];
+        const context = CanvasRenderingContext2D.prototype;
+        const transform = context.setTransform, draw = context.fillText;
+        context.setTransform = function(...args) {
+          if (this.canvas.classList.contains("ig-canvas")) labels.set(this.canvas, []);
+          return transform.apply(this, args);
+        };
+        context.fillText = function(text, ...rest) {
+          labels.get(this.canvas)?.push({ text, squeezed:rest.length > 2 });
+          return draw.call(this, text, ...rest);
+        };
         Worker.prototype.postMessage = function(message, ...rest) {
           if (message?.op?.startsWith("graph.")) window.drawCalls.push(message.op);
           return send.call(this, message, ...rest);
@@ -87,6 +99,12 @@ export async function verifyGraphWindow(browser, server) {
       await page.waitForSelector(".ig-companion tbody tr", { state:"attached" });
       assert.deepEqual(await page.evaluate(() => window.drawCalls.slice().sort()),
         ["graph.sample", "graph.table", "graph.trace"], lang);
+      const plot = page.locator(".lcd-content .ig-canvas");
+      await page.waitForFunction(() => window.inkFor(document.querySelector(".lcd-content .ig-canvas")).length);
+      assert.equal(await plot.getAttribute("aria-description"), "y₁  x²−4", lang);
+      const ink = await plot.evaluate(canvas => window.inkFor(canvas));
+      for (const text of ["-2", "2", "y₁  x²−4"])
+        assert(ink.some(label => label.text === text && !label.squeezed), lang + " " + text);
       await key("tools");
       await press(menu(t["graph.tableTitle"]));
       for (const [k, v] of Object.entries({ start:"-2", step:"1", count:"5", xs:"" }))

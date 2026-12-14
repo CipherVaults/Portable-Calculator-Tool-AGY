@@ -7,7 +7,7 @@ import { escapeCsvRow } from "../storage-core.js";
 import { normalizeAsciiDigits, localizeDigits, getCurrentLocale, getLocaleMeta, normalizeLocale } from "../i18n.js";
 import { normalizeExpressionNumbers, parseLocalizedFiniteNumber, formatLocaleScalarInput, translateNumberDraft } from "../locale-number.js";
 import { placeSketch, bindSketch, sketchGeometry, sketchModes } from "./graph-sketch.js";
-import { paintTraceLabels } from "./trace-labels.js";
+import { paintTraceLabels, paintCurveLabels, paintPlotTicks } from "./trace-labels.js";
 import { readGraphPalette } from "./graphing.js";
 
 const INSTRUMENT_MAX_FUNCTIONS = 20;
@@ -167,6 +167,14 @@ function igDocument(app, sharedFunctions = null) {
     drafts: new Map(),
   };
 }
+function igPlotLabels(doc) {
+  return (doc.result?.sample?.curves || []).flatMap((curve, i) => {
+    if (!curve.expression) return [];
+    const slot = doc.functions.findIndex(f => f.id === curve.id);
+    const index = slot < 0 ? i : slot;
+    return [{ text:igSeriesLabel(doc, index, curve.expression, true), color:doc.functions[index]?.color ?? i % 6 }];
+  });
+}
 function igPaint(canvas, doc, compact, allocation, picking = null) {
   const { width, height } = allocation || canvas.getBoundingClientRect();
   if (width < 1 || height < 1) return;
@@ -197,6 +205,11 @@ function igPaint(canvas, doc, compact, allocation, picking = null) {
     ctx.stroke();
   };
   const textSize = compact ? Math.max(7, Math.min(11, width / 32)) : 12;
+  const legend = compact && !picking && sample?.curves.length;
+  const avoid = [], paths = [], ticks = [];
+  function keepPoint([x, y], r = 4) {
+    avoid.push({ x:px(x) - r, y:py(y) - r, width:r*2, height:r*2 });
+  }
   ctx.font = textSize + "px " + p.fontMono;
   ctx.direction = "ltr";
   for (const vertical of [true, false]) {
@@ -221,12 +234,7 @@ function igPaint(canvas, doc, compact, allocation, picking = null) {
       const axis = Math.abs(at) < step * 0.001;
       stroke(path, axis ? p.axis : p.gridMajor, axis ? 1.1 : 0.8);
       if (!axis && (vertical || !compact)) {
-        ctx.fillStyle = p.textMuted;
-        ctx.fillText(
-          igNumber(at),
-          vertical ? px(at) + 2 : 3,
-          vertical ? Math.min(height - 1, Math.max(textSize, py(0) + textSize + 1)) : py(at) - 2,
-        );
+        ticks.push({ horizontal:vertical, at:vertical ? px(at) : py(at), text:igNumber(at) });
       }
     }
   }
@@ -276,11 +284,21 @@ function igPaint(canvas, doc, compact, allocation, picking = null) {
     const selected = picking === curve.id;
     if (picking && !selected) ctx.globalAlpha = 0.42;
     const weight = (compact ? 1.55 : 2.2) * (selected ? 2 : 1);
-    for (const path of curve.segments) stroke(path, p.curves[slot?.color ?? i % 6], weight);
+    for (const path of curve.segments) {
+      paths.push(path);
+      stroke(path, p.curves[slot?.color ?? i % 6], weight);
+    }
     ctx.restore();
   }
   for(const item of doc.sketches) {
-    for(const path of sketchGeometry(item,view)) stroke(path,p.gold,1.6);
+    for (const path of sketchGeometry(item,view)) {
+      paths.push(path);
+      stroke(path,p.gold,1.6);
+    }
+    if (item.kind === "point") keepPoint(item.point);
+    if (item.kind === "text") avoid.push({
+      x:px(item.point[0]), y:py(item.point[1])-textSize, width:ctx.measureText(item.text).width, height:textSize+2,
+    });
     if(item.kind==="point"){ctx.beginPath();ctx.arc(px(item.point[0]),py(item.point[1]),3,0,2*Math.PI);ctx.fillStyle=p.gold;ctx.fill();}
     if(item.kind==="text"){ctx.fillStyle=p.gold;ctx.fillText(item.text,px(item.point[0]),py(item.point[1]));}
   }
@@ -319,32 +337,31 @@ function igPaint(canvas, doc, compact, allocation, picking = null) {
     ctx.arc(px(x), py(y), compact ? 2.4 : 3.5, 0, 2 * Math.PI);
     ctx.fill();
   }
-  if (traceVisible && doc.tracePins?.length) {
-    const readout = canvas.parentElement?.querySelector(".ig-readout");
-    const lines = compact ? Math.min(3, sample?.curves.length ?? 0) : 0;
+  const pins = traceVisible && doc.tracePins?.length;
+  const output = canvas.parentElement?.querySelector(".ig-readout");
+  const readout = output && {
+    x:output.offsetLeft, y:output.offsetTop, width:output.offsetWidth, height:output.offsetHeight,
+  };
+  if (readout) avoid.push(readout);
+  if ((traceVisible || solve?.points?.length) && point?.every(Number.isFinite)) keepPoint(point);
+  if (pins) for (const pin of doc.tracePins) keepPoint(pin.point);
+  if (doc.sketchMode && doc.sketchCursor) keepPoint(doc.sketchCursor, 6);
+  const scene = { paths, avoid, width, height, textSize, palette:p, px, py };
+  const firstTick = avoid.length;
+  paintPlotTicks(ctx, scene, ticks);
+  let formulas = null;
+  if (legend) {
+    const labels = igPlotLabels(doc).slice(0,3).map(({text, color}) => ({ text, color:p.curves[color] }));
+    formulas = paintCurveLabels(ctx, scene, labels);
+  }
+  if (pins) {
     paintTraceLabels(ctx, {
       pins: doc.tracePins.map(({point,curve}) => ({
         point, label:"(" + point.map(igNumber).join(", ") + ")",
         color:doc.functions[curve]?.color ?? curve % 6,
       })),
       active: point, width, height, px, py, textSize, palette:p,
-      readout: readout && { x:readout.offsetLeft, y:readout.offsetTop, width:readout.offsetWidth, height:readout.offsetHeight },
-      formulas: lines ? { x:0, y:0, width:width*.56+5, height:lines*(textSize+2)+3 } : null,
-    });
-  }
-  if (compact && !picking) {
-    ctx.font = textSize + "px " + p.fontUi;
-    (sample?.curves || []).slice(0, 3).forEach((curve, i) => {
-      const formula = curve.expression;
-      if (!formula) return;
-      const slot = doc.functions.findIndex(f => f.id === curve.id);
-      ctx.fillStyle = p.curves[doc.functions[slot]?.color ?? i % 6];
-      ctx.fillText(
-        igSeriesLabel(doc, slot < 0 ? i : slot, formula, true),
-        5,
-        (i + 1) * (textSize + 2),
-        width * 0.56,
-      );
+      readout, formulas, ticks:avoid.slice(firstTick),
     });
   }
 }
@@ -925,6 +942,8 @@ export function createInstrumentGraph({
     canvas.setAttribute("aria-label", t("graph.title"));
     canvas.tabIndex = 0;
     const activeDoc=getDoc();
+    const description = igPlotLabels(activeDoc).map(row => row.text).join(" · ");
+    if (description) canvas.setAttribute("aria-description", description);
     const onSketchUpdate = () => (activeDoc.sketchNotice ? render() : repaint());
     if(["graph","conic"].includes(app)) bindSketch(canvas,activeDoc,trace=>call("graph.explore",exploreRequest(activeDoc,trace)),onSketchUpdate);
     const pointers = new Map();
