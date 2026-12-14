@@ -15,7 +15,14 @@
 .worksheet-chart { display: block; inline-size: 100%; block-size: auto; aspect-ratio: 5 / 2; }
 .prob-chart { display: block; inline-size: 100%; block-size: auto; aspect-ratio: 160 / 49; }
 .prob-export { justify-content: start; flex-wrap: wrap; }
-.prob-export .lcd-field { display: inline-flex; align-items: center; gap: 0.4em; }
+.prob-export .lcd-field { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4em; }
+.prob-export output { flex-basis: 100%; line-height: 1.4; }
+.prob-results > *, .prob-parameters > *, .prob-parameters .lcd-field > * { min-inline-size: 0; }
+.prob-parameters .lcd-field > span, .prob-note, .prob-heading { overflow-wrap: anywhere; }
+.prob-parameters .lcd-field > span:lang(ko), .prob-note:lang(ko) { word-break: keep-all; }
+.prob-parameters .prob-note { line-height: 1.35; padding-block: .2em; }
+#sciLcdViewport .prob-heading { border-color: var(--graph-paper-grid-major); }
+.prob-frequencies summary { cursor: pointer; padding-block: .35em; }
 .prob-frequencies table { inline-size: 100%; }
 #sciWbSolverPane .prob-results { max-inline-size: 58rem; gap: 1rem; padding: 1rem; border: 1px solid var(--border-default); border-radius: 0.5rem; background: var(--bg-surface); }
 #sciWbSolverPane .prob-export :is(select,button) { padding-block: 0.4rem; padding-inline: 0.65rem; }
