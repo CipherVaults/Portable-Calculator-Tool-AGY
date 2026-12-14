@@ -364,6 +364,7 @@ function igPaint(canvas, doc, compact, allocation, picking = null) {
       readout, formulas, ticks:avoid.slice(firstTick),
     });
   }
+  if (sample) canvas.removeAttribute("aria-busy");
 }
 
 // These fields use semicolons or whitespace, not formula argument syntax.
@@ -959,6 +960,9 @@ export function createInstrumentGraph({
       canvas = igElement("canvas", "ig-canvas");
     canvas.dataset.instrumentGraph = app;
     canvas.setAttribute("aria-label", t("graph.title"));
+    // The first frame can contain just the axes. Announce completion only
+    // after the matching sample, ticks and curve labels have been drawn.
+    canvas.setAttribute("aria-busy", "true");
     canvas.tabIndex = 0;
     const activeDoc=getDoc();
     const description = igPlotLabels(activeDoc).map(row => row.text).join(" · ");
@@ -1147,17 +1151,16 @@ export function createInstrumentGraph({
   // Only a deliberate move from the Graph function list asks for a range.
   // Repaints, restoring a session and other plot tools must never prompt.
   const reviewingWindow = () => app === "graph" && tab === "parameters" && currentForm === "drawWindow";
+  function retirePlot(d) {
+    pending++;
+    d.loading = 0;
+    d.result = null;
+    d.error = "";
+    d.issue = null;
+  }
   function askForWindow(edited = false) {
     if (app !== "graph" || tab !== "functions" || !confirmWindow()) return false;
-    if (edited) {
-      // Retire the old plot before the companion can pair it with new formulas.
-      const d = getDoc();
-      pending++;
-      d.loading = 0;
-      d.result = null;
-      d.error = "";
-      d.issue = null;
-    }
+    if (edited) retirePlot(getDoc());
     currentForm = "drawWindow";
     switchTab("parameters");
     lcd?.querySelector(".ig-window .ig-submit")?.focus({ preventScroll:true });
@@ -1626,6 +1629,9 @@ export function createInstrumentGraph({
           scales[k] = num(k);
         }
         if (Object.keys(win).some(k => win[k] !== d.window[k])) rememberWindow(d);
+        // Back can have refreshed the edited function at the previous range.
+        // Never project that sample or its details onto the new axes.
+        retirePlot(d);
         d.window = win;
         d.scales = scales;
       } else if (kind === "trace") {

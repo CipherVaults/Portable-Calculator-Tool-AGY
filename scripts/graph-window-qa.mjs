@@ -53,6 +53,11 @@ export async function verifyGraphWindow(browser, server) {
         };
         Worker.prototype.postMessage = function(message, ...rest) {
           if (message?.op?.startsWith("graph.")) window.drawCalls.push(message.op);
+          if (window.holdSample && message?.op === "graph.sample") {
+            window.holdSample = false;
+            window.finishSample = () => send.call(this, message, ...rest);
+            return;
+          }
           return send.call(this, message, ...rest);
         };
       });
@@ -92,19 +97,38 @@ export async function verifyGraphWindow(browser, server) {
       await field("xMin").fill("-3");
       await field("xMax").fill("3");
       await field("yMax").fill("5");
-      await page.evaluate(() => { window.drawCalls.length = 0; });
+      // Force the first paint to precede the response. A busy graph cannot
+      // reuse the last curve or table against newly confirmed axes.
+      await page.evaluate(() => {
+        window.drawCalls.length = 0;
+        window.holdSample = true;
+      });
       if (index % 3 === 0) await press(review.locator("button"));
       else await key(index % 3 === 1 ? "ok" : "exe");
       await draw();
+      await page.waitForFunction(() => window.finishSample &&
+        window.inkFor(document.querySelector(".lcd-content .ig-canvas")).length);
+      const interim = await page.evaluate(() => {
+        const canvas = document.querySelector(".lcd-content .ig-canvas");
+        const ink = window.inkFor(canvas);
+        return { busy:canvas.getAttribute("aria-busy"), rows:document.querySelectorAll(".ig-companion tbody tr").length,
+          formula:ink.some(label => label.text.includes("y₁")) };
+      });
+      assert.deepEqual(interim, { busy:"true", rows:0, formula:false }, lang + " pending plot");
+      await page.evaluate(() => window.finishSample());
       await page.waitForSelector(".ig-companion tbody tr", { state:"attached" });
       assert.deepEqual(await page.evaluate(() => window.drawCalls.slice().sort()),
         ["graph.sample", "graph.table", "graph.trace"], lang);
-      const plot = page.locator(".lcd-content .ig-canvas");
-      await page.waitForFunction(() => window.inkFor(document.querySelector(".lcd-content .ig-canvas")).length);
-      assert.equal(await plot.getAttribute("aria-description"), "y₁  x²−4", lang);
-      const ink = await plot.evaluate(canvas => window.inkFor(canvas));
+      const painted = await page.waitForFunction(() => {
+        const canvas = document.querySelector(".lcd-content .ig-canvas");
+        if (!canvas || canvas.getAttribute("aria-busy") === "true") return false;
+        const ink = window.inkFor(canvas);
+        return ink.length && { description:canvas.getAttribute("aria-description"), ink };
+      });
+      const { description, ink } = await painted.jsonValue();
+      assert.equal(description, "y₁  x²−4", lang);
       for (const text of ["-2", "2", "y₁  x²−4"])
-        assert(ink.some(label => label.text === text && !label.squeezed), lang + " " + text);
+        assert(ink.some(label => label.text === text && !label.squeezed), lang + " " + text + " " + JSON.stringify(ink));
       await key("tools");
       await press(menu(t["graph.tableTitle"]));
       for (const [k, v] of Object.entries({ start:"-2", step:"1", count:"5", xs:"" }))
