@@ -38,6 +38,102 @@
   touch-action: manipulation;
 }
 .ig-readout[hidden], .ig-coordinate[hidden], .ig-legend[hidden] { display: none; }
+.ig-plot-heading, .ig-zoom-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+  min-inline-size: 0;
+}
+.ig-plot-heading {
+  justify-content: space-between;
+  row-gap: .5rem;
+}
+.ig-plot-heading .ig-legend { min-inline-size: 0; }
+.ig-zoom-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  margin-inline-start: auto;
+  gap: .35rem;
+  max-inline-size: 100%;
+}
+.ig-zoom-tools .utility-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-block-size: 2.6rem;
+  min-inline-size: 2.6rem;
+  padding-inline: .5rem;
+  font: 600 .9rem/1.25 var(--font-ui);
+  overflow-wrap: anywhere;
+}
+.ig-zoom-tools [data-zoom-command="box"] {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ig-zoom-tools [data-zoom-command="box"] span { grid-area: 1 / 1; }
+.ig-zoom-tools [aria-pressed="false"] span:last-child,
+.ig-zoom-tools [aria-pressed="true"] span:first-child { visibility: hidden; }
+.ig-zoom-tools .utility-btn:not([data-zoom-command="box"]) {
+  font-size: 1.26rem;
+  line-height: 1;
+}
+.ig-zoom-tools .utility-btn:disabled {
+  opacity: .55;
+  cursor: default;
+  color: var(--text-secondary);
+  border-color: var(--key3d-op-border);
+}
+.ig-zoom-tools .utility-btn[aria-pressed="true"] {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+  box-shadow: var(--key3d-pressed-shadow);
+}
+.ig-zoom-tools .utility-btn:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+.ig-zoom-tools .utility-btn:dir(rtl) svg { transform: scaleX(-1); }
+@media (pointer: coarse) {
+  .ig-zoom-tools .utility-btn { min-block-size: 44px; min-inline-size: 44px; }
+}
+
+.ig-canvas[data-region] {
+  cursor: crosshair;
+  touch-action: none;
+}
+.ig-region-prompt {
+  position: absolute;
+  inset-inline: 2%;
+  inset-block-end: 2%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 .6em;
+  inline-size: fit-content;
+  max-inline-size: 96%;
+  padding: .1em .35em;
+  font: inherit;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  color: var(--graph-paper-axis);
+  background: var(--graph-paper-bg);
+  pointer-events: none;
+}
+.ig-region-top { inset-block: 2% auto; }
+:root[data-contrast="more"] .ig-plot {
+  background: var(--bg-well);
+}
+:root[data-contrast="more"] :is(.ig-region-prompt, .ig-readout) {
+  background: var(--bg-well);
+  color: var(--text-primary);
+}
+.ig-region-prompt bdi {
+  unicode-bidi: isolate-override;
+  font-variant-numeric: tabular-nums;
+}
 .ig-readout {
   position: absolute;
   /* The graph's x axis grows toward the physical right in every locale. */

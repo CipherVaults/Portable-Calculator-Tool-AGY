@@ -81,6 +81,7 @@ const JS_BUNDLE_ORDER = [
   "src/tools/plot-preferences.js",
   "src/tools/instrument-session.js",
   "src/tools/graph-sketch.js",
+  "src/tools/graph-zoom.js",
   "src/tools/trace-labels.js",
   "src/tools/graph-correction.js",
   "src/tools/instrument-graph.js",

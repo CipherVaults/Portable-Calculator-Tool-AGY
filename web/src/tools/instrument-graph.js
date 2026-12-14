@@ -1,13 +1,14 @@
 /* One per-window graph document, rendered independently at LCD and companion resolution. */
 import { engineCall, historySnapshot } from "../engine.js";
 import { plotDefaults, plotGuides } from "./plot-preferences.js";
-import { SVG_NS } from "../icons.js";
+import { SVG_NS, buildIcon } from "../icons.js";
 import { copyToClipboard, downloadTextFile, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
 import { graphCorrection, graphErrorText, graphIssue, markGraphField } from "./graph-correction.js";
 import { escapeCsvRow } from "../storage-core.js";
 import { normalizeAsciiDigits, localizeDigits, getCurrentLocale, getLocaleMeta, normalizeLocale } from "../i18n.js";
 import { normalizeExpressionNumbers, parseLocalizedFiniteNumber, formatLocaleScalarInput, translateNumberDraft } from "../locale-number.js";
 import { placeSketch, bindSketch, sketchGeometry, sketchModes } from "./graph-sketch.js";
+import { bindPlotGesture, createRegionZoom, paintRegionZoom, zoomCoordinates, zoomEqualUnits, validZoomView } from "./graph-zoom.js";
 import { paintTraceLabels, paintCurveLabels, paintPlotTicks } from "./trace-labels.js";
 import { readGraphPalette } from "./graphing.js";
 
@@ -179,7 +180,7 @@ function igPlotLabels(doc) {
     return [{ text:igSeriesLabel(doc, index, curve.expression, true), color:doc.functions[index]?.color ?? i % 6 }];
   });
 }
-function igPaint(canvas, doc, compact, allocation, picking = null, options = plotDefaults) {
+function igPaint(canvas, doc, compact, allocation, picking = null, options = plotDefaults, region = null, pan = null) {
   const { width, height } = allocation || canvas.getBoundingClientRect();
   if (width < 1 || height < 1) return;
   const ratio = window.devicePixelRatio || 1;
@@ -191,8 +192,8 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
   if (!ctx) return;
   const p = readGraphPalette();
   const sample = doc.result?.sample,
-    solve = !picking && doc.action ? doc.result?.solution : null;
-  const view = doc.window;
+    solve = !region && !picking && doc.action ? doc.result?.solution : null;
+  const view = pan || doc.window;
   const px = (x) => ((x - view.xMin) / (view.xMax - view.xMin)) * width;
   const py = (y) => ((view.yMax - y) / (view.yMax - view.yMin)) * height;
   ctx.setTransform(w / width, 0, 0, h / height, 0, 0);
@@ -243,10 +244,15 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
   }
   if (doc.result?.explore) {
     const {grid:[cols,rows],regionRuns}=doc.result.explore;
+    // Inequality cells are samples in the committed window. Move them
+    // with their curves during a drag, until the new bounds are sampled.
+    const left = px(doc.window.xMin), top = py(doc.window.yMax);
+    const cw = (px(doc.window.xMax) - left) / cols;
+    const ch = (py(doc.window.yMin) - top) / rows;
     ctx.save();ctx.globalAlpha=0.26;
     for(const [row,start,end,mask] of regionRuns) {
       for(let i=0; (mask>>>i)!==0; i++) if(mask & (1<<i)) {
-        ctx.fillStyle=p.curves[i%p.curves.length];ctx.fillRect(start*width/cols,row*height/rows,(end-start)*width/cols,height/rows);
+        ctx.fillStyle=p.curves[i%p.curves.length];ctx.fillRect(left+start*cw, top+row*ch, (end-start)*cw, ch);
       }
     }
     ctx.restore();
@@ -304,6 +310,14 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
     });
     if(item.kind==="point"){ctx.beginPath();ctx.arc(px(item.point[0]),py(item.point[1]),3,0,2*Math.PI);ctx.fillStyle=p.gold;ctx.fill();}
     if(item.kind==="text"){ctx.fillStyle=p.gold;ctx.fillText(item.text,px(item.point[0]),py(item.point[1]));}
+  }
+  if (region) {
+    const cx = region.cursor[0] * width, cy = region.cursor[1] * height;
+    avoid.push({ x:cx-8, y:cy-8, width:16, height:16 });
+    paintPlotTicks(ctx, { paths, avoid, width, height, textSize, palette:p, px, py }, ticks);
+    paintRegionZoom(ctx, region, width, height, p);
+    if (sample) canvas.removeAttribute("aria-busy");
+    return true;
   }
   if(doc.sketchMode && doc.sketchCursor) {
     const [x,y]=doc.sketchCursor;
@@ -770,6 +784,9 @@ export function createInstrumentGraph({
   // Trace entry is a short-lived editor over the plot. Neither an unfinished
   // number nor a stale worker response may move the saved cursor.
   let traceEditor = null;
+  // The two corners form a temporary overlay, never a stored plot. Leave the
+  // current analysis, Trace pins and previous window untouched until commit.
+  let regionZoom = null, drag = null;
   const tracing = d => lcd && app === "graph" && tab === "graph" && d.traceActive &&
     !d.action && !d.modify && !d.sketchMode;
   const pointLabel = point => "(" + point.map(igNumber).join(", ") + ")";
@@ -784,6 +801,10 @@ export function createInstrumentGraph({
     }
   }
   function traceBack() {
+    if (regionZoom) {
+      regionZoom.back();
+      return true;
+    }
     if (traceEditor) {
       closeTraceEditor();
       return true;
@@ -808,7 +829,7 @@ export function createInstrumentGraph({
   }
   function startTraceEntry(text) {
     const d = getDoc();
-    if (traceEditor || !tracing(d) || !/^[0-9.,+−π-]$/.test(normalizeExpressionNumbers(text))) return;
+    if (regionZoom || traceEditor || !tracing(d) || !/^[0-9.,+−π-]$/.test(normalizeExpressionNumbers(text))) return;
     const plot = lcd?.querySelector(".ig-plot");
     if (!plot) return;
     const form = igElement("form", "ig-trace-entry");
@@ -890,6 +911,7 @@ export function createInstrumentGraph({
     d.pinFull = false;
   }
   function leavePlot(finishTable = false) {
+    regionZoom = null;
     closeTraceEditor(false);
     const d = getDoc();
     clearTracePins(d);
@@ -913,6 +935,7 @@ export function createInstrumentGraph({
   }
 
   function switchTab(next) {
+    if (next !== "graph") regionZoom = null;
     if (next !== "parameters") currentForm = null;
     tab = next;
     onChange(next);
@@ -944,6 +967,8 @@ export function createInstrumentGraph({
     if (pendingPaint) return;
     pendingPaint = requestAnimationFrame(() => {
       pendingPaint = 0;
+      if (drag && (!drag.canvas.isConnected || drag.doc !== getDoc() || drag.doc.window !== drag.origin ||
+          lcd?.inert || regionZoom)) drag = null;
       if (previewCanvas) igPaint(previewCanvas, getDoc(), false, null, null, plotStyle());
       for (const host of [lcd, companion]) {
         if (!host) continue;
@@ -951,7 +976,9 @@ export function createInstrumentGraph({
         for (const c of host.querySelectorAll("canvas[data-instrument-graph]")) {
           // On phones one of the two screens is hidden. Its next visible
           // bounds can be exactly the same as before the sheet was opened.
-          if (igPaint(c, getDoc(), host === lcd, null, picking, plotStyle())) deferredPaint.delete(c);
+          const region = c.hasAttribute("data-region") && regionZoom?.state;
+          if (region) updateRegionPrompt(c, region);
+          if (igPaint(c, getDoc(), host === lcd, null, picking, plotStyle(), region, drag?.view)) deferredPaint.delete(c);
           else deferredPaint.add(c);
         }
       }
@@ -984,6 +1011,14 @@ export function createInstrumentGraph({
     ]);
     return names.has(value) ? t(names.get(value)) : value;
   }
+  function updateRegionPrompt(canvas, state) {
+    const prompt = canvas.parentElement.querySelector(".ig-region-prompt");
+    const label = t(state.invalid ? "graph.zoomInvalid" : state.start ? "graph.zoomOpposite" : "graph.zoomFirst");
+    const coords = pointLabel(zoomCoordinates(getDoc().window, state.cursor));
+    if (prompt.firstChild.textContent !== label) prompt.firstChild.textContent = label;
+    if (prompt.lastChild.textContent !== coords) prompt.lastChild.textContent = coords;
+    prompt.classList.toggle("ig-region-top", state.cursor[1] > 0.5);
+  }
   function canvasView(host, compact) {
     const wrap = igElement("div", "ig-plot"),
       canvas = igElement("canvas", "ig-canvas");
@@ -996,56 +1031,51 @@ export function createInstrumentGraph({
     const activeDoc=getDoc();
     const description = igPlotLabels(activeDoc).map(row => row.text).join(" · ");
     if (description) canvas.setAttribute("aria-description", description);
+    if (regionZoom) {
+      const pick = regionZoom;
+      const prompt = igElement("div", "ig-region-prompt");
+      prompt.id = compact ? "igRegionLcd" : "igRegionCompanion";
+      if (compact) {
+        prompt.setAttribute("role", "status");
+        prompt.setAttribute("aria-atomic", "true");
+      }
+      const coordinate = igElement("bdi");
+      coordinate.dir = "ltr";
+      prompt.append(igElement("span"), coordinate);
+      canvas.dataset.region = "box";
+      canvas.setAttribute("aria-label", t("graph.zoomBox"));
+      canvas.setAttribute("aria-describedby", prompt.id);
+      wrap.append(canvas, prompt);
+      host.append(wrap);
+      updateRegionPrompt(canvas, pick.state);
+      pick.bind(canvas, () => regionZoom === pick && !lcd?.inert);
+      observer?.observe(canvas);
+      return;
+    }
     const onSketchUpdate = () => (activeDoc.sketchNotice ? render() : repaint());
     if(["graph","conic"].includes(app)) bindSketch(canvas,activeDoc,trace=>call("graph.explore",exploreRequest(activeDoc,trace)),onSketchUpdate);
-    const pointers = new Map();
-    let gesture = null, moved = false;
-    function position() {
-      const [a,b=a] = [...pointers.values()];
-      return { x:(a[0]+b[0])/2, y:(a[1]+b[1])/2, span:Math.hypot(a[0]-b[0],a[1]-b[1]) };
-    }
-    canvas.addEventListener("pointerdown", e => {
-      if (traceEditor || e.button !== 0 || pointers.size >= 2) return;
-      pointers.set(e.pointerId,[e.clientX,e.clientY]);
-      canvas.setPointerCapture(e.pointerId);
-      gesture = { ...position(), view:{...activeDoc.window} };
-      if (pointers.size === 2) moved = true;
-    });
-    canvas.addEventListener("pointermove", e => {
-      if (!gesture || !pointers.has(e.pointerId)) return;
-      pointers.set(e.pointerId,[e.clientX,e.clientY]);
-      const p = position(), rect = canvas.getBoundingClientRect(), w = gesture.view;
-      if (!moved && Math.hypot(p.x-gesture.x,p.y-gesture.y) < 4) return;
-      if (!moved || (!gesture.remembered && pointers.size===2)) rememberWindow(activeDoc);
-      moved = gesture.remembered = true;
-      const ratio = gesture.span && p.span ? Math.max(0.02,Math.min(50,gesture.span/p.span)) : 1;
-      const dx = w.xMax-w.xMin, dy = w.yMax-w.yMin;
-      const minX = w.xMin + dx*((gesture.x-rect.left) - ratio*(p.x-rect.left))/rect.width;
-      const maxY = w.yMax - dy*((gesture.y-rect.top) - ratio*(p.y-rect.top))/rect.height;
-      activeDoc.window = {xMin:minX,xMax:minX+dx*ratio,yMax:maxY,yMin:maxY-dy*ratio};
-      repaint();
-    });
-    function finish(e,cancelled) {
-      if (!pointers.delete(e.pointerId)) return;
-      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
-      if (pointers.size) { gesture = { ...position(),view:{...activeDoc.window},remembered:true }; return; }
-      if (!moved && !cancelled) {
-        const rect = canvas.getBoundingClientRect();
-        const axis = igTraceAxis(activeDoc);
-        const f = axis === "y" ? (rect.bottom - e.clientY) / rect.height : (e.clientX - rect.left) / rect.width;
-        const [lo,hi] = axis === "x" ? [activeDoc.window.xMin, activeDoc.window.xMax] : igTraceRange(activeDoc);
-        activeDoc.trace = lo + Math.max(0, Math.min(1, f)) * (hi-lo);
+    bindPlotGesture(canvas, {
+      active: () => canvas.isConnected && !lcd?.inert && !traceEditor && !regionZoom &&
+        (compact || !browseOnly) && activeDoc === getDoc() && (!drag || drag.canvas === canvas),
+      currentView: () => activeDoc.window,
+      preview: view => {
+        if (view) drag = { canvas, doc:activeDoc, origin:activeDoc.window, view };
+        else if (drag?.canvas === canvas) drag = null;
+        repaint();
+      },
+      commit: view => applyZoom(activeDoc, view),
+      tap(e) {
+        const rect = canvas.getBoundingClientRect(), axis = igTraceAxis(activeDoc);
+        const fraction = axis === "y" ? (rect.bottom-e.clientY) / rect.height : (e.clientX-rect.left) / rect.width;
+        const [lo,hi] = axis === "x" ? [activeDoc.window.xMin,activeDoc.window.xMax] : igTraceRange(activeDoc);
+        activeDoc.trace = lo + Math.max(0, Math.min(1, fraction)) * (hi-lo);
         igClampTrace(activeDoc);
-        activeDoc.traceActive = true; activeDoc.action = "";
-      }
-      if (moved || !cancelled) {
+        activeDoc.traceActive = true;
+        activeDoc.action = "";
         refresh();
         onTraceChange();
-      }
-      moved = false; gesture = null;
-    }
-    canvas.addEventListener("pointerup",e=>finish(e,false));
-    canvas.addEventListener("pointercancel",e=>finish(e,true));
+      },
+    });
     canvas.addEventListener("keydown", (e) => {
       if (!compact && e.key.startsWith("Arrow")) {
         e.preventDefault();
@@ -1794,6 +1824,10 @@ export function createInstrumentGraph({
     observer?.disconnect();
     if (previewCanvas) observer?.observe(previewCanvas);
     const d = getDoc();
+    if (regionZoom) {
+      if (d.error || regionZoom.doc !== d || regionZoom.view !== d.window) regionZoom = null;
+      else regionZoom.cancelDrag();
+    }
     const focused = document.activeElement;
     const plotFocus = focused?.classList.contains("ig-canvas") &&
       [lcd, companion].find(host => host?.contains(focused));
@@ -1826,9 +1860,54 @@ export function createInstrumentGraph({
   }
   // Switching only the reference pane must not unmount the LCD form,
   // commit a draft, clear a trace or send another engine request.
+  // These controls edit the active LCD window. An independent panel stays
+  // a read-only reference, including when another instrument app is open.
+  function plotHeading(legend, d) {
+    const heading = igElement("div", "ig-plot-heading");
+    const group = igElement("div", "ig-zoom-tools");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", t("graph.zoomMenu"));
+    const add = (key, label, text, run, disabled = false) => {
+      const button = igElement("button", "utility-btn", text);
+      button.type = "button";
+      button.dataset.zoomCommand = key;
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      button.disabled = disabled;
+      button.addEventListener("click", () => {
+        if (d !== getDoc() || !lcd || lcd.inert || browseOnly) return;
+        run();
+      });
+      group.append(button);
+      return button;
+    };
+    const box = t("graph.zoomBox"), cancel = t("graph.zoomCancel");
+    const selector = add("box", regionZoom ? cancel : box, null, () => {
+      if (regionZoom) {
+        regionZoom = null;
+        render();
+      } else startRegion(companion);
+    });
+    // Reserve the same width for both states. The graph stays under the
+    // pointer even when the translation wraps on a narrow phone.
+    for (const label of [box, cancel]) {
+      const span = igElement("span", null, label);
+      span.setAttribute("aria-hidden", "true");
+      selector.append(span);
+    }
+    selector.setAttribute("aria-pressed", String(!!regionZoom));
+    add("out", t("access.zoomOut"), "−", () => zoom(4 / 3), !!regionZoom);
+    add("in", t("access.zoomIn"), "+", () => zoom(.75), !!regionZoom);
+    const previous = add("previous", t("graph.viewBack"), null, () => previousWindow(d),
+      !!regionZoom || !d.viewStack.length);
+    previous.append(buildIcon("back", 28));
+    heading.append(legend, group);
+    return heading;
+  }
   function renderCompanion() {
     const d = getDoc();
     const preview = lcd?.querySelector(".ig-root-picker canvas");
+    const zoomFocus = companion.contains(document.activeElement) && document.activeElement.dataset.zoomCommand;
     for (const canvas of companion.querySelectorAll("canvas")) observer?.unobserve(canvas);
     companion.replaceChildren();
     companion.classList.add("ig-companion");
@@ -1862,7 +1941,9 @@ export function createInstrumentGraph({
       legend.dataset.plotLabel = "equations";
       legend.hidden = !plotStyle().equations;
     }
-    companion.append(legend);
+    const active = !browseOnly && app === "graph" && tab === "graph" && lcd &&
+      companionTab === "graph" && !preview && !d.error;
+    companion.append(active ? plotHeading(legend, d) : legend);
     if (d.error) companion.append(problemView(d, true));
     else if (companionTab === "table") displayTable(companion, false);
     else {
@@ -1887,7 +1968,7 @@ export function createInstrumentGraph({
       // A remembered trace point is not an answer to an integral.
       const coordinate = d.action && d.showSolution
         ? d.result?.solution?.points?.[d.solutionIndex] : d.traceActive && !d.action ? d.result?.tracePoint : null;
-      if (!preview && coordinate) {
+      if (!preview && !regionZoom && coordinate) {
         const value = igElement("div", "ig-coordinate", pointLabel(coordinate));
         if (!(d.action && d.showSolution)) {
           value.dataset.plotLabel = "coordinates";
@@ -1905,6 +1986,10 @@ export function createInstrumentGraph({
         canvas.setAttribute("role", "img");
       }
     }
+    if (zoomFocus && active) {
+      const btn = [...companion.querySelectorAll("[data-zoom-command]")].find(item => item.dataset.zoomCommand === zoomFocus);
+      (btn?.disabled ? companion.querySelector(".ig-canvas") : btn)?.focus({ preventScroll:true });
+    }
     repaint();
   }
   function edit(kind) {
@@ -1912,7 +1997,15 @@ export function createInstrumentGraph({
     switchTab("parameters");
   }
   function tools(id) {
-    const action = (label, run) => ({ label, run });
+    const action = (label, run) => ({ label, run:() => {
+      // Dismissing a menu resumes selection. Choosing a different tool
+      // ends the temporary selection.
+      if (regionZoom) {
+        regionZoom = null;
+        render();
+      }
+      return run();
+    } });
     const entries = [];
     if (id === "graph") {
       entries.push(
@@ -1999,19 +2092,30 @@ export function createInstrumentGraph({
         action(t("graph.clearTrail"), () => { d.trail = []; render(); }),
       );
     }
-    entries.push(
-      action(t("lcd.graphWindow"), () => edit("window")),
-      action(t("graph.zoomIn"), () => zoom(0.75)),
-      action(t("graph.zoomOut"), () => zoom(4 / 3)),
-    );
+    entries.push(action(t("lcd.graphWindow"), () => edit("window")));
     const active = getDoc();
+    const previous = action(t("graph.viewBack"), () => previousWindow(active));
+    if (id === "graph" && tab === "graph" && !active.error) {
+      entries.push({ label:t("graph.zoomMenu"), items:[
+        action(t("graph.zoomBox"), startRegion),
+        action(t("access.zoomIn"), () => zoom(0.75)),
+        action(t("access.zoomOut"), () => zoom(4 / 3)),
+        action(t("graph.zoomSquare"), () => {
+          const bounds = lcd.querySelector(".ig-canvas")?.getBoundingClientRect();
+          if (bounds) applyZoom(active, zoomEqualUnits(active.window, bounds.width, bounds.height));
+        }),
+        previous,
+      ] });
+    } else {
+      entries.push(action(t("graph.zoomIn"), () => zoom(0.75)), action(t("graph.zoomOut"), () => zoom(4 / 3)));
+    }
     entries.push({ label:t("graph.presetsLabel"), items: [
-      action(t("g3.reset"),()=>{rememberWindow(active);active.window=igDocument(id).window;refresh();}),
+      action(t("g3.reset"),()=>{applyZoom(active, igDocument(id).window);}),
       ...[[-10,10,-10,10],[-1,1,-1,1],[-2*Math.PI,2*Math.PI,-1.5,1.5]].map(([xMin,xMax,yMin,yMax]) =>
         action("["+igNumber(xMin)+", "+igNumber(xMax)+"] × ["+igNumber(yMin)+", "+igNumber(yMax)+"]", () => {
-          rememberWindow(active); active.window = {xMin,xMax,yMin,yMax}; refresh();
+          applyZoom(active, {xMin,xMax,yMin,yMax});
         })),
-      action(t("graph.viewBack"),()=>{ if(active.viewStack.length){active.window=active.viewStack.pop();refresh();} })
+      previous,
     ] });
     if (["projected", "graph"].includes(id))
       entries.push(action(t("graph.tableTitle"), () => edit("table")), action(t("graph.traceTitle")+" (x, t)",()=>edit("trace")));
@@ -2168,30 +2272,61 @@ export function createInstrumentGraph({
       const data = d.result?.explore ? (await call("graph.explore", {
         ...exploreRequest(d),xs:Array.from({length:count},(_,i)=>request.xStart+i*request.xStep)
       })).table : await call("graph.table",request);
-      if (current !== d.revision || d !== getDoc()) return;
+      if (regionZoom || current !== d.revision || d !== getDoc()) return;
       const ys = data.rows.flatMap(r=>r.values).filter(Number.isFinite);
       if (!ys.length) throw Error(t("graph.noSolution"));
       const lo=Math.min(...ys), hi=Math.max(...ys), pad=Math.max((hi-lo)/12,Math.abs(lo)*0.005,0.5);
-      rememberWindow(d); d.window={...view,yMin:lo-pad,yMax:hi+pad};refresh();
-    } catch(err) { d.issue=null; d.error=err.message; render(); }
+      applyZoom(d, { ...view, yMin:lo-pad, yMax:hi+pad });
+    } catch(err) {
+      if (regionZoom || current !== d.revision || d !== getDoc()) return;
+      d.issue=null; d.error=err.message; render();
+    }
+  }
+  function applyZoom(d, next, remember = true) {
+    if (!next || !validZoomView(next) || Object.keys(next).every(axis => d.window[axis] === next[axis])) return false;
+    if (remember) rememberWindow(d);
+    retirePlot(d);
+    d.window = next;
+    refresh();
+    if (lcd && tab === "graph") render();
+    onTraceChange();
+    return true;
+  }
+  function previousWindow(d) {
+    if (d.viewStack.length) applyZoom(d, d.viewStack.pop(), false);
+  }
+  function startRegion(host = lcd) {
+    const d = getDoc(), view = d.window;
+    if (app !== "graph" || tab !== "graph" || d.error || !validZoomView(view)) return;
+    closeTraceEditor(false);
+    const pick = createRegionZoom(view, repaint, next => {
+      if (regionZoom?.state !== pick.state) return;
+      regionZoom = null;
+      if (d === getDoc() && view === d.window && !applyZoom(d, next)) render();
+    });
+    regionZoom = { ...pick, doc:d, view };
+    render();
+    host.querySelector(".ig-canvas")?.focus({ preventScroll:true });
   }
   function zoom(scale) {
-    const d = getDoc();
-    rememberWindow(d);
+    const d = getDoc(), next = {};
     for (const axis of ["x", "y"]) {
-      const lo = axis + "Min",
-        hi = axis + "Max",
-        center = (d.window[hi] + d.window[lo]) / 2,
-        half = ((d.window[hi] - d.window[lo]) * scale) / 2;
-      d.window[lo] = center - half;
-      d.window[hi] = center + half;
+      const lo = axis + "Min", hi = axis + "Max";
+      const span = d.window[hi] - d.window[lo];
+      const center = d.window[lo] + span / 2, half = span * scale / 2;
+      next[lo] = center - half;
+      next[hi] = center + half;
     }
-    refresh();
+    applyZoom(d, next);
   }
   function move(direction) {
     const d = getDoc(),
       key = String(direction).toLowerCase(),
       delta = key === "page-up" ? -5 : key === "page-down" ? 5 : ["left", "up"].includes(key) ? -1 : 1;
+    if (regionZoom) {
+      regionZoom.key(key);
+      return true;
+    }
     const form = lcd?.querySelector("form");
     if (form) {
       if (key === "ok" || key === "exe") {
@@ -2593,6 +2728,7 @@ export function createInstrumentGraph({
     mount(host, id, next, refreshPlot = true) {
       if (id !== app) leavePlot();
       else if (next !== "graph") {
+        regionZoom = null;
         closeTraceEditor(false);
         clearTracePins(getDoc());
       }
