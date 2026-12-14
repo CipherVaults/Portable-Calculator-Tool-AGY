@@ -139,26 +139,12 @@ body:not(.is-mini-mode) .dock-toggle-btn[aria-expanded="true"] {
   display: none;
 }
 
-.app-theme-icon-slot {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 24px;
-  block-size: 24px;
-  flex-shrink: 0;
+/* Preserve the same launcher artwork, including in the draggable title bars. */
+.app-icon {
+  pointer-events: none;
 }
 
-.mini-app-icon-slot {
-  inline-size: 18px;
-  block-size: 18px;
-}
-
-.about-theme-icon-slot {
-  inline-size: 44px;
-  block-size: 44px;
-}
-
-.app-theme-svg,
+.app-icon,
 .ui-svg-icon {
   display: block;
   flex-shrink: 0;
@@ -214,20 +200,6 @@ body:not(.is-mini-mode) .dock-toggle-btn[aria-expanded="true"] {
   stroke-width: 1.15;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.ico-pct-case {
-  fill: var(--ico-badge-bg);
-  stroke: var(--ico-muted);
-  stroke-width: 4;
-}
-.ico-pct-letter { fill: var(--ico-accent-b); }
-.ico-pct-equals { fill: var(--ico-accent-a); }
-:root[data-theme="retro"] .ico-pct-letter { fill: var(--ico-retro-scr); }
-:root[data-theme="retro"] .ico-pct-equals { fill: var(--ico-retro-key-alt); }
-@media (forced-colors: active) {
-  .ico-pct-case { fill: Canvas; stroke: CanvasText; }
-  .ico-pct-letter, .ico-pct-equals { fill: CanvasText; }
 }
 
 /* Focus profile (ArtCraft 02A / 03A / 05A) */
@@ -1483,9 +1455,6 @@ body.is-mini-mode .mini-header-actions .mini-tool-btn {
   min-inline-size: 24px;
 }
 @media (max-width: 360px) {
-  body.is-mini-mode .mini-app-icon-slot {
-    display: none;
-  }
   body.is-mini-mode .mini-win-captions .win-caption-btn {
     inline-size: 26px;
   }

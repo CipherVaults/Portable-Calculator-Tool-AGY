@@ -2,7 +2,7 @@
 
 [The app icon](icon-master.svg) combines the initial P, an open display and two equal bars. [The horizontal logo](logo.svg) includes the full project name as original paths. It is drawn for a light background. Use the icon alone at small sizes. The project artwork is distributed under the repository license.
 
-One 128-unit grid defines the icon. The 45 × 16 display and the 7-unit gap between the two bars need to stay open. The simplified SVG in `web/src/icons.js` repeats this geometry for the Main, Mini and About surfaces. The role colors come from `web/styles/shell.css`. Check the 18, 24 and 44 pixel instances in all themes, including forced colors.
+One 128-unit grid defines the icon. The 45 × 16 display and the 7-unit gap between the two bars need to stay open. The Main, Mini and About surfaces use the same 1024 × 1024 vector master as the launcher. The graphite case, teal P and amber equals sign keep their colors across themes. The web build copies the SVG into the offline cache and embeds it in the standalone file. A Mini keeps the mark whenever the translated tabs and window controls leave room. Check the 18, 24 and 44 pixel instances in all themes, including forced colors.
 
 ## Rebuild the artwork
 

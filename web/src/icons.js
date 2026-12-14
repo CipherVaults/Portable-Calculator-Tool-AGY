@@ -1,4 +1,4 @@
-/* Portable Calculator Tool — Clean-Room Theme-Adaptive App Icons & Shell Icon Factory
+/* Portable Calculator Tool — Shell Icon Factory
  * Pure semantic SVG DOM construction (ZERO innerHTML, ZERO inline style attributes, ZERO external fetches).
  * All fills/strokes are driven by CSS classes bound to role tokens in web/styles/tokens.css.
  */
@@ -14,28 +14,6 @@ function svgEl(tag, attrs = {}, children = []) {
     if (child) node.appendChild(child);
   }
   return node;
-}
-
-// Simplify the same P and equals sign for Main, Mini and About. Keep the
-// counter open and the two bars apart even in the 18px title bar.
-export function buildThemeAppIcon(theme = "terminal", size = 24) {
-  const retro = theme === "retro";
-  return svgEl("svg", {
-    class: "app-theme-svg",
-    viewBox: "0 0 128 128",
-    width: size,
-    height: size,
-    "aria-hidden": "true",
-    focusable: "false",
-  }, [
-    svgEl("rect", { class: "ico-pct-case", x: 3, y: 3, width: 122, height: 122, rx: retro ? 13 : 30 }),
-    svgEl("path", {
-      class: "ico-pct-letter",
-      "fill-rule": "evenodd",
-      d: "M24 34Q24 20 38 20H76C93 20 105 31 105 46S93 72 76 72H50V98Q50 107 41 107H33Q24 107 24 98ZM49 38A8 8 0 0 0 49 54H78A8 8 0 0 0 78 38Z",
-    }),
-    ...[79, 96.5].map(y => svgEl("rect", { class: "ico-pct-equals", x: 58, y, width: 44, height: 10.5, rx: retro ? 2 : 5.25 })),
-  ]);
 }
 
 /**
@@ -199,9 +177,4 @@ export function buildIcon(name, size = 16) {
 export function mountIcon(container, name, size = 16) {
   if (!container) return;
   container.replaceChildren(buildIcon(name, size));
-}
-
-export function mountThemeAppIcon(container, theme = "terminal", size = 24) {
-  if (!container) return;
-  container.replaceChildren(buildThemeAppIcon(theme, size));
 }

@@ -90,7 +90,7 @@ import {
   normalizeTextScale,
 } from "./a11y-prefs.js";
 import { initFindPalette, paletteFold } from "./palette.js";
-import { mountIcon, mountThemeAppIcon } from "./icons.js";
+import { mountIcon } from "./icons.js";
 import { initHistoryDock } from "./history-dock.js";
 import {
   FOCUS_PRESETS,
@@ -498,25 +498,19 @@ async function boot() {
   document.body.classList.toggle("is-tauri-desktop", Boolean(window.__TAURI__));
   document.documentElement.dataset.surface = isMiniMode ? "mini" : "main";
 
-  function syncThemeAppIcons() {
-    const resolvedTheme = document.documentElement.dataset.theme || "terminal";
-    mountThemeAppIcon(byId("appThemeIcon"), resolvedTheme, 24);
-    mountThemeAppIcon(byId("miniThemeIcon"), resolvedTheme, 18);
-    mountThemeAppIcon(byId("aboutThemeIcon"), resolvedTheme, 44);
-    mountIcon(byId("settingsBtnIcon"), "gear", 15);
-    mountIcon(byId("manualTopIcon"), "manual", 14);
-    mountIcon(byId("dockToggleIcon"), "clock", 15);
-    mountIcon(byId("miniPinIcon"), "pin", 14);
-    mountIcon(byId("miniHistoryIcon"), "clock", 14);
-    mountIcon(byId("clearHistoryTrashIcon"), "trash", 15);
-    mountIcon(byId("winMinGlyph"), "winMin", 11);
-    mountIcon(byId("winMaxGlyph"), "winMax", 11);
-    mountIcon(byId("winCloseGlyph"), "winClose", 11);
-    mountIcon(byId("miniWinMinGlyph"), "winMin", 10);
-    mountIcon(byId("miniWinMaxGlyph"), "winMax", 10);
-    mountIcon(byId("miniWinCloseGlyph"), "winClose", 10);
-  }
-  syncThemeAppIcons();
+  // The shell glyphs follow CSS tokens. Keep the current maximize/restore glyph on theme changes.
+  mountIcon(byId("settingsBtnIcon"), "gear", 15);
+  mountIcon(byId("manualTopIcon"), "manual", 14);
+  mountIcon(byId("dockToggleIcon"), "clock", 15);
+  mountIcon(byId("miniPinIcon"), "pin", 14);
+  mountIcon(byId("miniHistoryIcon"), "clock", 14);
+  mountIcon(byId("clearHistoryTrashIcon"), "trash", 15);
+  mountIcon(byId("winMinGlyph"), "winMin", 11);
+  mountIcon(byId("winMaxGlyph"), "winMax", 11);
+  mountIcon(byId("winCloseGlyph"), "winClose", 11);
+  mountIcon(byId("miniWinMinGlyph"), "winMin", 10);
+  mountIcon(byId("miniWinMaxGlyph"), "winMax", 10);
+  mountIcon(byId("miniWinCloseGlyph"), "winClose", 10);
 
   // Wire custom frameless desktop window chrome (decorations: false on Tauri)
   (function wireFramelessChrome() {
@@ -2885,7 +2879,6 @@ async function boot() {
   });
 
   onThemeChange(() => {
-    syncThemeAppIcons();
     if (specimenOpen) specimenView?.render();
   });
 
@@ -3596,7 +3589,6 @@ async function boot() {
   applyFocusProfileTabs();
   setActiveTool(activeTool, false, { keepSpecimen: specimenOpen });
   if (isMiniMode) fitMiniTabs(byId("miniHeaderBar"));
-  syncThemeAppIcons();
   modals.syncAboutUi();
   renderStoreSafetyBanner();
 

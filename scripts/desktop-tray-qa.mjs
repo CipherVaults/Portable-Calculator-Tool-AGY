@@ -126,7 +126,13 @@ function inspectMiniHeader() {
   const selected = tabs.filter(b => b.tabIndex === 0 && b.getAttribute("aria-selected") === "true").length === 1;
   const free = bar.querySelector(".mini-header-start").getBoundingClientRect().width -
     bar.querySelector(".mini-mode-tabs").getBoundingClientRect().width;
-  return {fit:bar.dataset.tabs || "full",symbols,visible,readable,overlap,selected,free,lang:document.documentElement.lang,width:innerWidth};
+  const mark = bar.querySelector("#miniThemeIcon");
+  const image = mark.getBoundingClientRect();
+  const branded = mark.naturalWidth === 1024 && mark.naturalHeight === 1024 && !mark.draggable &&
+    (bar.dataset.tabs ? image.width === 0 :
+      image.width === 18 && image.height === 18 && inside(image, frame) &&
+      document.elementFromPoint(image.x + 9, image.y + 9)?.id === "miniDragRegion");
+  return {fit:bar.dataset.tabs || "full",symbols,visible,readable,overlap,selected,free,branded,lang:document.documentElement.lang,width:innerWidth};
 }
 
 // WebView2 may deliver a native resize after the selected tab has changed.
@@ -145,6 +151,7 @@ async function settledHeader() {
 }
 
 async function checkTabs(page, key) {
+  await page.evaluate('document.getElementById("miniThemeIcon").decode()');
   assert(await page.evaluate("(" + settledHeader.toString() + ")()"), "Mini did not settle");
   const bar = await page.evaluate("(" + inspectMiniHeader.toString() + ")()");
   receipt.headers.push({key,...bar});
@@ -152,7 +159,7 @@ async function checkTabs(page, key) {
   if (["ja","zh-Hans","ko","ar","de","ru","en"].includes(bar.lang)) {
     writeFileSync(join(proof, key + "-bar.png"),Buffer.from(await page.screenshotBase64(),"base64"));
   }
-  assert(bar.visible && bar.readable && !bar.overlap && bar.selected && bar.free >= 12, key + " " + JSON.stringify(bar));
+  assert(bar.branded && bar.visible && bar.readable && !bar.overlap && bar.selected && bar.free >= 12, key + " " + JSON.stringify(bar));
 }
 async function checkTabKeys(page, mode) {
   const scientific = mode === "scientific";

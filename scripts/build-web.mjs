@@ -183,6 +183,7 @@ function buildServedPwa() {
   // Copy PWA icons from src-tauri/icons
   const iconsDir = join(OUT_WEB, "icons");
   mkdirSync(iconsDir, { recursive: true });
+  copyFileSync(join(ROOT, "assets", "icon-master.svg"), join(iconsDir, "icon-master.svg"));
   for (const iconName of ["128x128.png", "192x192.png", "512x512.png", "icon.png"]) {
     copyFileSync(join(ROOT, "src-tauri", "icons", iconName), join(iconsDir, iconName));
   }
@@ -255,6 +256,7 @@ function buildSingleFileHtml(manualBody) {
 
   const workerSrc = readFileSync(join(WEB_SRC, "src", "worker", "engine-worker.js"), "utf8").trim();
   const wasmB64 = readFileSync(ENGINE_WASM).toString("base64");
+  const masterB64 = readFileSync(join(ROOT, "assets", "icon-master.svg")).toString("base64");
   const icon128B64 = readFileSync(join(ROOT, "src-tauri", "icons", "128x128.png")).toString("base64");
 
   const styleHash = sha256Base64(cssCombined);
@@ -280,7 +282,7 @@ function buildSingleFileHtml(manualBody) {
     .replace(/^\s*<link\s+rel="(?:manifest|icon|apple-touch-icon|stylesheet)"[^>]*>\r?\n/gm, "")
     .replace(/^\s*<script\s+src="\.\/src\/prepaint\.js"><\/script>\r?\n/gm, "")
     .replace(/^\s*<script\s+type="module"[^>]*><\/script>\r?\n/gm, "")
-    .replace(/src="\.\/icons\/128x128\.png"/g, `src="data:image/png;base64,${icon128B64}"`);
+    .replace(/src="\.\/icons\/icon-master\.svg"/g, `src="data:image/svg+xml;base64,${masterB64}"`);
 
   const headInject =
     `  <meta http-equiv="Content-Security-Policy" content="${singleCsp}">\n` +
