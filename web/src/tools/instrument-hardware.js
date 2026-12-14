@@ -52,10 +52,8 @@ const capViewBoxes = {
   cos: "0.17 1.4 24 24",
   open: "0.98 -0.32 24 24",
   close: "-0.55 -0.62 24 24",
-  alpha: "0.40 0.67 24 24",
   decimal: "0.2 3.62 24 24",
   exp10: "0.69 0.82 24 24",
-  format: "0.45 -0.51 24 24",
 };
 
 const instrumentSpeech = {
@@ -149,7 +147,7 @@ function physicalKey(id, row, column) {
   return button;
 }
 
-function connectKeypad(deck, onKey) {
+function connectKeypad(deck, onKey, lightKey) {
   const repeatKeys = new Set(["left", "right", "up", "down"]);
   let held = null;
   let timer = 0;
@@ -170,7 +168,7 @@ function connectKeypad(deck, onKey) {
     held.button.classList.add("is-key-held");
     if (!repeatKeys.has(held.button.dataset.keyId)) return;
     held.repeated = true;
-    onKey(held.button.dataset.keyId, { touch: pointerKind === "touch" });
+    onKey(held.button.dataset.keyId, { touch: held.touch });
     timer = window.setTimeout(repeat, 130);
   }
   deck.addEventListener("pointerdown", (event) => {
@@ -179,42 +177,75 @@ function connectKeypad(deck, onKey) {
     release(true);
     skipClick = null;
     pointerKind = event.pointerType;
-    if (pointerKind === "mouse") event.preventDefault();
-    held = { button, pointerId: event.pointerId, repeated: false };
+    if (pointerKind === "mouse" || pointerKind === "touch") event.preventDefault();
+    held = { button, pointerId: event.pointerId, touch: pointerKind === "touch", repeated: false };
     button.classList.add("is-pointer-down");
     timer = window.setTimeout(repeat, 450);
   });
   deck.addEventListener("mousedown", (event) => {
     if (pointerKind !== "touch") event.preventDefault();
   });
+  // The first finger of a pinch may still be stationary over its key.
+  document.addEventListener("pointerdown", (event) => {
+    if (held?.touch && event.pointerType === "touch" && !event.isPrimary) release(true);
+  }, true);
+  function inside(button, event) {
+    const box = button.getBoundingClientRect();
+    return event.clientX >= box.left && event.clientX <= box.right &&
+      event.clientY >= box.top && event.clientY <= box.bottom;
+  }
   deck.addEventListener("pointermove", (event) => {
-    if (!held || event.pointerId !== held.pointerId) return;
-    const box = held.button.getBoundingClientRect();
-    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) {
-      release(true);
-    }
+    if (held && event.pointerId === held.pointerId && !inside(held.button, event)) release(true);
   });
   deck.addEventListener("pointerout", (event) => {
     if (held && event.pointerId === held.pointerId && !held.button.contains(event.relatedTarget)) release(true);
   });
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  // Chromium can suppress the click on a fresh tap following a cancelled
+  // swipe. Commit once on a valid touch release, even when no click follows.
+  deck.addEventListener("pointerup", (event) => {
+    if (!held || event.pointerId !== held.pointerId) return;
+    const { button, repeated, touch } = held;
+    const valid = !button.disabled && !document.hidden && inside(button, event);
+    release(touch || !valid);
+    if (touch && valid && !repeated) onKey(button.dataset.keyId, { touch: true });
+  });
+  for (const type of ["pointercancel", "lostpointercapture"]) {
     deck.addEventListener(type, (event) => {
-      if (event.pointerId === held?.pointerId) release(type !== "pointerup");
+      if (event.pointerId === held?.pointerId) release(true);
     });
   }
   window.addEventListener("blur", () => release(true));
   document.addEventListener("visibilitychange", () => { if (document.hidden) release(true); });
+  // Preserve native button activation. Space activates on release. Enter
+  // activates on keydown and may move focus back to the expression.
+  let spaceKey = null;
+  function releaseSpace() {
+    spaceKey?.classList.remove("is-key-pressed");
+    spaceKey = null;
+  }
   deck.addEventListener("keydown", (event) => {
     pointerKind = "";
-    if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.stopPropagation();
+    const button = event.target.closest(".instrument-key");
+    if (!button || button.disabled || event.isComposing) return;
+    if (event.repeat) {
+      if (event.key === "Enter") event.preventDefault();
+      return;
+    }
+    if (event.key === " ") spaceKey = button;
+    lightKey(button, event.key === " ");
   });
+  deck.addEventListener("keyup", event => { if (event.key === " ") releaseSpace(); });
+  deck.addEventListener("focusout", releaseSpace);
+  window.addEventListener("blur", releaseSpace);
   deck.addEventListener("click", (event) => {
     const button = event.target.closest(".instrument-key");
     if (!button || button.disabled) return;
     // Keyboard and accessibility-generated clicks have zero detail.
     const pointerClick = event.detail > 0;
-    if (!pointerClick || skipClick !== button) {
-      onKey(button.dataset.keyId, { touch: pointerClick && pointerKind === "touch" });
+    if (!pointerClick || (event.pointerType !== "touch" && skipClick !== button)) {
+      onKey(button.dataset.keyId, { touch: false });
     }
     pointerKind = "";
     skipClick = null;
@@ -231,7 +262,18 @@ export function mountInstrumentHardware(card, onKey) {
     fragment.append(key);
   }));
   deck.replaceChildren(fragment);
-  connectKeypad(deck, onKey);
+  const flashes = new WeakMap();
+  function lightKey(button, held = false) {
+    if (!button) return;
+    // A rapid second stroke owns the release time of this cap alone.
+    clearTimeout(flashes.get(button));
+    button.classList.add("is-key-pressed");
+    if (!held) flashes.set(button, window.setTimeout(() => {
+      button.classList.remove("is-key-pressed");
+      flashes.delete(button);
+    }, 110));
+  }
+  connectKeypad(deck, onKey, lightKey);
   let liveRegion = card.querySelector("#sciModifierLive");
   if (!liveRegion) {
     liveRegion = el("span", {
@@ -303,6 +345,6 @@ export function mountInstrumentHardware(card, onKey) {
     announce(text) {
       if (liveRegion) liveRegion.textContent = text || "";
     },
-    press(id, down) { keys.get(id)?.classList.toggle("is-key-pressed", down); },
+    flash(id) { lightKey(keys.get(id)); },
   };
 }

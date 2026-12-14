@@ -63,7 +63,13 @@ const instrumentArtwork = {
     ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "13", "fill": "currentColor"}, "AC"]
   ],
   "alpha": [
-    ["text", {"x": "12.4", "y": "16.5", "text-anchor": "middle", "textLength": "30", "lengthAdjust": "spacingAndGlyphs", "font-family": "Segoe UI", "font-weight": "600", "font-size": "10.5", "fill": "currentColor"}, "ALPHA"]
+    // Original condensed lettering. The diagonal feet leave clearance at the round edge.
+    ["path", { fill: "currentColor", "fill-rule": "evenodd", transform: "translate(-1.6 7.8) scale(.08 .084)",
+      d: "M0 100 25 0H44L69 100H51L46 78H23L18 100ZM26 62H43L34.5 22Z " +
+         "M78 0H95V84H128V100H78Z " +
+         "M137 0H166Q194 0 194 32T166 65H154V100H137ZM154 16V49H164Q177 49 177 32T164 16Z " +
+         "M205 0H222V41H246V0H263V100H246V57H222V100H205Z " +
+         "M271 100 296 0H315L340 100H322L317 78H294L289 100ZM297 62H314L305.5 22Z" }]
   ],
   "back": [
     ["polyline", {"points": "10.000,4.000 3.000,10.000 10.000,16.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
@@ -163,11 +169,16 @@ const instrumentArtwork = {
     ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "10.5", "fill": "currentColor"}, "×10ˣ"]
   ],
   "format": [
-    ["polyline", {"points": "4.830,6.439 5.427,5.780 6.079,5.180 6.780,4.645 7.524,4.180 8.305,3.787 9.117,3.472 9.953,3.235 10.806,3.079 11.668,3.006 12.534,3.016 13.395,3.108 14.245,3.283 15.075,3.539 15.881,3.872 16.654,4.282 17.388,4.764 18.078,5.315 18.718,5.929", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
-    ["polyline", {"points": "15.000,4.000 19.000,6.000 19.000,2.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
-    ["polyline", {"points": "19.277,17.428 18.685,18.105 18.036,18.722 17.335,19.274 16.590,19.756 15.805,20.163 14.988,20.492 14.146,20.742 13.286,20.908 12.414,20.990 11.540,20.988 10.669,20.901 9.809,20.730 8.968,20.477 8.153,20.143 7.370,19.732 6.627,19.247 5.929,18.692 5.282,18.071", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
-    ["polyline", {"points": "9.000,20.000 5.000,18.000 5.000,22.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
-    ["text", {"x": "12.45", "y": "13.95", "text-anchor": "middle", "textLength": "22.2", "lengthAdjust": "spacingAndGlyphs", "font-family": "Bahnschrift", "font-size": "6.9", "font-weight": "600", "fill": "currentColor"}, "FORMAT"]
+    // Keep both arrows off the rim and leave the wordmark on the flat centre.
+    ["path", { d: "M5.5 6.4A9 9 0 0 1 18.5 6.4M15.1 5.85 18.5 6.4 18.4 3.1 M18.5 17.6A9 9 0 0 1 5.5 17.6M8.9 18.15 5.5 17.6 5.6 20.9",
+      fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }],
+    ["path", { fill: "currentColor", "fill-rule": "evenodd", transform: "translate(1.29 9.2) scale(.051 .056)",
+      d: "M0 0H51V16H17V43H45V59H17V100H0Z " +
+         "M59 31Q59 0 89 0T119 31V69Q119 100 89 100T59 69ZM76 31V69Q76 84 89 84T102 69V31Q102 16 89 16T76 31Z " +
+         "M132 0H163Q189 0 189 31Q189 52 174 59L193 100H174L158 63H149V100H132ZM149 16V47H161Q172 47 172 31T161 16Z " +
+         "M204 100V0H222L242 53 262 0H280V100H264V40L248 80H236L220 40V100Z " +
+         "M290 100 315 0H334L359 100H341L336 78H313L308 100ZM316 62H333L324.5 22Z " +
+         "M360 0H420V16H399V100H381V16H360Z" }]
   ],
   "fraction": [
     ["path", {"d": "M8 2 L16 2 L16 7 L8 7 Z M3 11 L21 11 L21 13 L3 13 Z M8 17 L16 17 L16 22 L8 22 Z", "fill-rule": "evenodd", "fill": "currentColor"}]

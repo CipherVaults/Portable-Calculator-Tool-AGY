@@ -751,7 +751,9 @@
   border-radius: 50%;
   box-shadow: none;
   cursor: pointer;
-  touch-action: manipulation;
+  /* A sideways slide off a key cancels it. Keep vertical page scrolling
+     and pinch zoom available without turning the slide into browser Back. */
+  touch-action: pan-y pinch-zoom;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -824,7 +826,7 @@
   box-shadow: none;
 }
 .instrument-key:is([data-row="5"], [data-row="6"], [data-row="7"], [data-row="8"]) .instrument-cap text { font-weight: 450; }
-.instrument-key:is([data-key-id="ac"], [data-key-id="exe"], [data-key-id="format"], [data-key-id="exp10"]) .instrument-cap text { font-weight: 650; }
+.instrument-key:is([data-key-id="ac"], [data-key-id="exe"], [data-key-id="exp10"]) .instrument-cap text { font-weight: 650; }
 .instrument-legend {
   position: absolute;
   inset-inline-start: 50%;
@@ -848,8 +850,9 @@
 }
 .instrument-key[data-key-id="shift"] .instrument-legend { color: var(--face-teal-ink); }
 .instrument-key[data-key-id="alpha"] .instrument-legend { color: var(--face-amber-ink); }
-.instrument-key[data-key-id="settings"] .instrument-legend {
-  translate: 0 calc(2 * var(--sci-u));
+/* Centre SETTINGS in the travel gap. A depressed ON still clears the ink. */
+#tool-scientific:not(.instrument-enlarged) .instrument-key[data-key-id="settings"] .instrument-legend {
+  translate: 0 calc(4 * var(--sci-u));
 }
 .instrument-key[data-key-id="ac"] .instrument-legend { justify-content: center; }
 .instrument-key[data-key-id="ac"] .instrument-secondary {

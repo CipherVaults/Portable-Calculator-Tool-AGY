@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assertCapRegistration, assertKeyTravel, assertOffClearance } from "./instrument-geometry-qa.mjs";
+import { assertCapRegistration, assertFaceLettering, assertKeyTravel, assertOffClearance } from "./instrument-geometry-qa.mjs";
 
 // Small independent measurements in CSS pixels. Mutate one property at a
 // time so an unrelated failure cannot make the negative test pass.
@@ -97,4 +97,25 @@ test("The right parenthesis must clear OFF even while held alone", () => {
     check(0);
     assert.throws(() => check(.036 * 31.5), /upper clearance .*pressed/);
   }
+});
+
+test("Small cap lettering stays readable and SETTINGS clears ON during travel", () => {
+  const keys = ["alpha","format"].map(id => ({
+    id, cap: {x: 10, width: 25}, word: {x: 12.5, width: 20, height: 5.25},
+  }));
+  keys.push({id: "on", cap: {y: 8, height: 24}},
+    {id: "settings", cap: {y: 42}, caption: {y: 33, height: 8, width: 28}});
+  assertFaceLettering(keys);
+  const word = keys[0].word;
+  for (const [delta, error] of [[{x: 12.7}, /off centre/], [{width: 21, x: 12}, /rim/],
+    [{height: 4.9}, /too small/], [{height: 0}, /missing/]]) {
+    keys[0].word = {...word, ...delta};
+    assert.throws(() => assertFaceLettering(keys), error);
+  }
+  keys[0].word = word;
+  keys[2].cap.y++;
+  assert.throws(() => assertFaceLettering(keys, "pressed"), /ON reaches SETTINGS caption pressed/);
+  keys[2].cap.y--;
+  keys[3].caption.y++;
+  assert.throws(() => assertFaceLettering(keys), /SETTINGS reaches cap/);
 });

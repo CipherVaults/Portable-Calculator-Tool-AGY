@@ -68,6 +68,25 @@ export function assertOffClearance(keys, unit, mode = "rest") {
   assert(lower > 0, "OFF lower clearance " + lower + "px " + mode);
 }
 
+// Measure the actual outlines rather than the square SVG viewport. A
+// substitute system font can have quite different side bearings.
+export function assertFaceLettering(keys, mode = "rest") {
+  for (const id of ["alpha", "format"]) {
+    const { cap, word } = keys.find(key => key.id === id);
+    assert(word?.width > 0 && word.height > 0, id + " missing lettering");
+    const left = word.x - cap.x;
+    const right = cap.x + cap.width - word.x - word.width;
+    assert(Math.abs(left - right) <= EPS * 2, id + " lettering off centre " + mode);
+    assert(Math.min(left, right) >= cap.width * .09, id + " lettering too near rim " + mode);
+    assert(word.height >= cap.width * .2 && word.width >= cap.width * .75, id + " lettering too small " + mode);
+  }
+  const above = keys.find(key => key.id === "on").cap;
+  const { cap, caption } = keys.find(key => key.id === "settings");
+  assert(caption?.height > 0 && caption.width > 0, "Missing SETTINGS");
+  assert(caption.y > above.y + above.height, "ON reaches SETTINGS caption " + mode);
+  assert(caption.y + caption.height < cap.y, "SETTINGS reaches cap " + mode);
+}
+
 // Runs in the document under both CDP and Playwright. Exercise the two
 // physical feedback classes without issuing calculator commands or saving
 // settings. Finish only key transitions, even in a background WebView.
@@ -93,6 +112,8 @@ function measureDeck() {
     const off = button.dataset.keyId === "ac" && button.querySelector(".instrument-secondary");
     const paint = getComputedStyle(cap);
     return {id:button.dataset.keyId, hit:rect(button), cap:rect(cap), glyph:rect(glyph), legends:legends.map(rect),
+      word:["alpha", "format"].includes(button.dataset.keyId) ? rect(glyph.lastElementChild) : null,
+      caption:button.dataset.keyId === "settings" ? rect(button.querySelector(".instrument-secondary")) : null,
       offBadge:off ? {...rect(off), text:off.textContent, fontSize:parseFloat(getComputedStyle(off).fontSize)} : null,
       upright:[button, cap, glyph, ...legends].every(upright), radius:paint.borderRadius,
       transparent:paint.backgroundImage === "none" && paint.backgroundColor === "rgba(0, 0, 0, 0)" && paint.boxShadow === "none"};
@@ -128,10 +149,12 @@ function measureDeck() {
 
 function checkPresses({keys, presses, reduced, rocker, face}) {
   assertOffClearance(keys, face.width / 368);
+  assertFaceLettering(keys);
   for (const press of presses) {
     const mode = press.name + " tactile=" + press.tactile + " reduced=" + reduced;
     assert.deepEqual(press.rocker, rocker, mode + " moved Page rocker");
     assertOffClearance(press.keys, face.width / 368, mode);
+    assertFaceLettering(press.keys, mode);
     const moving = !reduced && press.tactile === "on";
     keys.forEach((key, i) => assertKeyTravel(key, press.keys[i], moving, mode));
   }

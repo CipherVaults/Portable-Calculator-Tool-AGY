@@ -2160,7 +2160,15 @@ export function initScientificTool({
       wrapNext = true;
       return;
     }
-    if (inField && !lcdScreenStack.length && !["Enter", "Escape"].includes(ev.key)) return;
+    if (inField && !lcdScreenStack.length && !["Enter", "Escape"].includes(ev.key)) {
+      // Leave editing, selection and input-method composition to the field.
+      if (ev.target === expression) {
+        if (ev.key.length === 1) flashCharacter(ev.key);
+        else if (ev.key === "Backspace" || ev.key === "Delete") hw.flash("delete");
+        else if (ev.key.startsWith("Arrow")) hw.flash(key);
+      }
+      return;
+    }
     if (["graph3d", "geometry"].includes(app) && !inField && !lcdScreenStack.length && ["+", "-"].includes(ev.key)) {
       ev.preventDefault();
       dispatch(ev.key === "+" ? "plus" : "minus");
@@ -2182,7 +2190,7 @@ export function initScientificTool({
       if (ev.repeat && ["exe", "home", "back"].includes(key)) return;
       if (key === "exe" && ev.shiftKey) modifier = "shift";
       dispatch(key);
-      flash(key);
+      hw.flash(key);
       return;
     }
     if (!inField && !lcdScreenStack.length && app === "graph" && tab === "graph" &&
@@ -2200,12 +2208,17 @@ export function initScientificTool({
       ev.preventDefault();
       if (ev.key === "=" && app === "calculate") evaluate();
       else insert(ev.key);
-      flash(ev.key);
+      flashCharacter(ev.key);
     }
   });
-  function flash(id) {
-    hw.press(id, true);
-    window.setTimeout(() => hw.press(id, false), 110);
+  function flashCharacter(character) {
+    const value = normalizeExpressionNumbers(character);
+    const id = {
+      "+": "plus", "-": "minus", "−": "minus", "*": "times", "×": "times",
+      "/": "divide", "÷": "divide", "^": "power", ".": "decimal", ",": "comma",
+      "(": "open", ")": "close", x: "var-x", X: "var-x", "=": "exe",
+    }[value];
+    if (id || /^\d$/.test(value)) hw.flash(id || value);
   }
   function syncHomeHighlight() {
     if (companionTab !== "home" || surface === "mini") return;
