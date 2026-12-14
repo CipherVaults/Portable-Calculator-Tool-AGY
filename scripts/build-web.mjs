@@ -77,6 +77,7 @@ const JS_BUNDLE_ORDER = [
   "src/tools/instrument-session.js",
   "src/tools/graph-sketch.js",
   "src/tools/trace-labels.js",
+  "src/tools/graph-correction.js",
   "src/tools/instrument-graph.js",
   "src/tools/scientific-panels.js",
   "src/tools/worksheet.js",

@@ -248,6 +248,12 @@ export function initScientificTool({
       session.schedule();
     },
     onTraceChange: () => session.schedule(),
+    onEditFunction: (target, field, fromCompanion) => {
+      if (app !== target || tab !== "functions" || lcdScreenStack.length) setApp(target, "functions");
+      const input = content.querySelector('[data-graph-field="' + field + '"]');
+      if (fromCompanion) onLaunchFromCompanion?.(input);
+      return input;
+    },
     capsule: result => makeCapsule({ unit: angleUnit, seed, bindings: Object.fromEntries(symbols), ...result }),
     readList: (id) => listBook.read(listBook.active(), id).values,
     storeList,
@@ -2127,7 +2133,7 @@ export function initScientificTool({
     }
     const inField = ev.target.matches?.("input,textarea,select,[contenteditable=true]");
     if (inField && !viewport.contains(ev.target)) return;
-    if (ev.target.closest?.(".sci-wb-tabs")) return;
+    if (ev.target.closest?.(".sci-wb-tabs, .ig-edit-error")) return;
     if (ev.target.closest?.(".sheet-review") && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
         "PageUp", "PageDown", "Home", "End", "Backspace"].includes(ev.key)) return;
     if (ev.target.closest?.(".sci-right-workbench[aria-modal=true]") ||

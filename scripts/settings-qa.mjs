@@ -1,5 +1,6 @@
 // Exercise the built Settings dialog and its durable IndexedDB migration in Chromium.
 import assert from "node:assert/strict";
+import { verifyGraphCorrection } from "./graph-correction-qa.mjs";
 import { verifyCompanionNavigation } from "./companion-navigation-qa.mjs";
 import { verifyWorksheetView } from "./worksheet-view-qa.mjs";
 import { verifyComposition } from "./composition-qa.mjs";
@@ -229,6 +230,7 @@ try {
   await verifyComposition(browser, server);
   await verifyWorksheetView(browser, server);
   await verifyCompanionNavigation(browser, server);
+  await verifyGraphCorrection(browser, server);
   const legacy = { schemaVersion: 1, theme: "retro", miniSciWidth: 390, miniSciHeight: 680,
     visibleTools: ["date", "percent"], focusProfile: "custom", confirmCountdownEdit: false };
   for (const [mirror, expected] of [[null, "high"], ["broken", "high"], ["more", "high"], ["system", "system"], ["normal", "normal"]]) {

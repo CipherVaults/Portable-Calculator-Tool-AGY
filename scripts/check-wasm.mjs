@@ -494,6 +494,18 @@ function getCalcGoldenCases() {
       }),
       expectOk: true, expectValues: [null, null, null, 6], expectErrors: ["syntax_error", "syntax_error", "syntax_error", null],
     },
+    // A failing expanded relation keeps its row, never a span in generated source.
+    ...[
+      [{ expression: "y=3..2" }, "syntax_error", "functions[1].expression", null],
+      [{ plotType: "parametric", expression: "sin(t)", xExpression: "π+foo(t)" }, "unknown_identifier", "functions[1].xExpression", [3, 6]],
+    ].map(([bad, expectCode, expectField, expectSpan]) => ({
+      op: "graph.explore",
+      req: JSON.stringify({
+        functions: [{ id: "f1", expression: "2x" }, { id: "f2", ...bad }],
+        window: { xMin: -3, xMax: 3, yMin: -3, yMax: 3 },
+      }),
+      expectOk: false, expectCode, expectField, expectSpan,
+    })),
     { op: "graph.sample", req: '{"functions":[],"xMin":5,"xMax":5,"yMin":-1,"yMax":1}', expectOk: false, expectCode: "invalid_bounds" },
   ];
 }
@@ -1038,6 +1050,12 @@ async function main() {
           }
         }
       } else {
+        if (item.expectField) {
+          const { field, span } = parsed.error || {};
+          const range = span ? [span.start, span.end] : null;
+          if (field !== item.expectField || JSON.stringify(range) !== JSON.stringify(item.expectSpan))
+            throw new Error("Graph input location changed: " + wasmOut);
+        }
         if (parsed.ok !== "false" || parsed.error.code !== item.expectCode) {
           throw new Error(
             `calc golden #${j} error mismatch: want ${item.expectCode}, got ${wasmOut}`

@@ -2,7 +2,7 @@
 import { engineCall, historySnapshot } from "../engine.js";
 import { SVG_NS } from "../icons.js";
 import { copyToClipboard, downloadTextFile } from "../dom.js";
-import { calculationNotice, scientificErrorMessage } from "./scientific-errors.js";
+import { graphCorrection, graphErrorText, graphIssue, markGraphField } from "./graph-correction.js";
 import { escapeCsvRow } from "../storage-core.js";
 import { normalizeAsciiDigits, localizeDigits, getCurrentLocale, getLocaleMeta } from "../i18n.js";
 import { normalizeExpressionNumbers, parseLocalizedFiniteNumber } from "../locale-number.js";
@@ -353,6 +353,7 @@ export function createInstrumentGraph({
   t,
   onChange = () => {},
   onTraceChange = () => {},
+  onEditFunction = () => null,
   recordHistory,
   publishVariable = () => {},
   invalidateTable = () => {},
@@ -361,6 +362,9 @@ export function createInstrumentGraph({
   settings = () => ({}),
 }) {
   const docs = new Map();
+  // Keep the keyboard's spelling across remounts (e.g. a phone sheet).
+  // This belongs to one submission, never to a saved project or replay.
+  const functionText = new WeakMap();
   let sharedFunctions = ["x^3-x", "x/5-0.5"].map((expression, i) => ({
     id: "f" + (i + 1),
     expression,
@@ -502,7 +506,11 @@ export function createInstrumentGraph({
         : "Y-Cal";
   async function call(op, data) {
     const reply = await engineCall(op, data);
-    if (reply.ok !== "true") throw new Error(reply.error?.message ? scientificErrorMessage(reply.error) : t("graph.noSolution"));
+    if (reply.ok !== "true") {
+      const err = new Error(reply.error?.message ? graphErrorText(reply.error) : t("graph.noSolution"));
+      if (op === "graph.explore") err.graphError = reply.error;
+      throw err;
+    }
     return reply.result;
   }
   function rootChoices(d) {
@@ -555,6 +563,7 @@ export function createInstrumentGraph({
       active = app;
     d.revision++;
     d.error = "";
+    d.issue = null;
     d.loading = token;
     if (!tracing(d)) clearTracePins(d);
     d.pinFull = false;
@@ -657,8 +666,13 @@ export function createInstrumentGraph({
           }
         }
       }
-      const error = sample?.curves.find((c) => c.error)?.error;
-      if (error) throw new Error(scientificErrorMessage(error));
+      const failed = sample?.curves.find(c => c.error);
+      if (failed) {
+        const err = new Error(graphErrorText(failed.error));
+        err.graphError = failed.error;
+        err.curveId = failed.id;
+        throw err;
+      }
       // A later arrow can supersede this cursor, but its predecessor may
       // still owe the user a mark. A fresh pins array closes that session.
       if (active !== app || docs.get(active) !== d) return;
@@ -689,6 +703,9 @@ export function createInstrumentGraph({
     } catch (err) {
       if (token !== pending || active !== app || docs.get(active) !== d) return;
       if (active === "graph") invalidateTable();
+      d.issue = graphIssue(d.functions, err.graphError, err.curveId);
+      const raw = d.issue && functionText.get(d.functions)?.get(d.issue.field);
+      if (raw && normalizeExpressionNumbers(raw) === d.issue.value) d.issue.typed = raw;
       d.error = String(err.message || err);
       d.result = null;
     }
@@ -1085,7 +1102,9 @@ export function createInstrumentGraph({
         input.spellcheck = false;
         input.maxLength = 512;
       }
-      input.value = draft.has(key) ? draft.get(key) : String(value);
+      const raw = kind === "functions" && functionText.get(d.functions)?.get(key);
+      input.value = draft.has(key) ? draft.get(key)
+        : raw && normalizeExpressionNumbers(raw) === String(value) ? raw : String(value);
       input.dataset.graphField = key;
       inputs.set(key, input);
       const edited = () => {
@@ -1376,6 +1395,11 @@ export function createInstrumentGraph({
         d.functions = functions;
         d.selected = Math.max(0,functions.findIndex((f) => f.enabled));
         if (isSharedBank) syncSharedFunctions(functions, app);
+        const typed = new Map();
+        for (const [key, input] of inputs) {
+          if (/^[xy]\d+$/.test(key) && input.value.trim() !== val(key)) typed.set(key, input.value.trim());
+        }
+        if (typed.size) functionText.set(d.functions, typed);
         if(app==="graph") d.region=val("region");
         if (app === "projected") d.plotType = val("plotType");
         if (app === "graph" && d.action && !assessSolveCapability(d,d.action).supported) d.action = "";
@@ -1501,6 +1525,25 @@ export function createInstrumentGraph({
     column.replaceChildren(...schema.map((c,i) => new Option(c.label, String(i))));
     if (schema[Number(preferred)]) column.value = preferred;
   }
+  function editIssue(d, fromCompanion) {
+    const issue = d.issue;
+    if (!d.error || !issue || getDoc() !== d || d.loading) return;
+    const field = onEditFunction(app, issue.field, fromCompanion);
+    if (!field) return;
+    markGraphField(field, issue);
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  function problemView(d, fromCompanion) {
+    const issue = d.issue;
+    if (!issue) return graphCorrection(d.error);
+    const n = igSubscript(issue.index);
+    const axis = igTraceAxis(d, issue.index);
+    const prefix = axis === "θ" ? "r" : axis === "t" ? issue.field[0] : axis === "y" ? "X" : "Y";
+    const name = prefix + n + (axis === "t" ? "(t)" : "");
+    return graphCorrection(graphErrorText(issue.error), name, () => editIssue(d, fromCompanion),
+      fromCompanion ? issue : null);
+  }
   function render() {
     observer?.disconnect();
     const d = getDoc();
@@ -1518,7 +1561,7 @@ export function createInstrumentGraph({
         lcd.replaceChildren();
         lcd.dataset.graphForm = formTab ? marker : "";
         if (formTab) formView(lcd);
-        else if (d.error) lcd.append(calculationNotice(igElement("output", "ig-error"), d.error));
+        else if (d.error) lcd.append(problemView(d, false));
         else if (tab === "link") {
           const split=igElement("div","ig-link"),plot=igElement("div","ig-link-plot"),table=igElement("div","ig-link-table");
           lcd.append(split);split.append(plot,table);canvasView(plot,true);displayTable(table,true);
@@ -1553,7 +1596,7 @@ export function createInstrumentGraph({
         });
       }
       companion.append(legend);
-      if (d.error) companion.append(calculationNotice(igElement("output", "ig-error"), d.error));
+      if (d.error) companion.append(problemView(d, true));
       else if (companionTab === "table") displayTable(companion, false);
       else {
         if (preview) companion.append(curvePreview());
@@ -1826,7 +1869,7 @@ export function createInstrumentGraph({
       if (!ys.length) throw Error(t("graph.noSolution"));
       const lo=Math.min(...ys), hi=Math.max(...ys), pad=Math.max((hi-lo)/12,Math.abs(lo)*0.005,0.5);
       rememberWindow(d); d.window={...view,yMin:lo-pad,yMax:hi+pad};refresh();
-    } catch(err) { d.error=err.message; render(); }
+    } catch(err) { d.issue=null; d.error=err.message; render(); }
   }
   function zoom(scale) {
     const d = getDoc();
@@ -1865,6 +1908,10 @@ export function createInstrumentGraph({
       if (!fields.length) return false;
       const idx = fields.indexOf(document.activeElement);
       fields[Math.max(0, Math.min(fields.length - 1, idx + delta))].focus();
+      return true;
+    }
+    if (d.error && d.issue && (key === "ok" || key === "exe")) {
+      editIssue(d, false);
       return true;
     }
     if(["graph","conic"].includes(app) && d.sketchMode && tab==="graph") {

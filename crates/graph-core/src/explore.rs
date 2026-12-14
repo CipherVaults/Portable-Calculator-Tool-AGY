@@ -596,7 +596,25 @@ pub fn run(req: Request) -> Result<Output> {
                 x_expression: x_family.get(member).or_else(|| x_family.first()).cloned(),
                 ..f.clone()
             };
-            let projection = Projection::new(&spec, kind, req.angle_unit, &bindings)?;
+            // Unlike a per-curve error, a failed Explore request has no curve
+            // alongside its diagnostic. Retain the row but never point at bytes
+            // from a substituted family, relation or composite in the editor.
+            let projection =
+                Projection::new(&spec, kind, req.angle_unit, &bindings).map_err(|mut err| {
+                    let Some(field) = err.field.as_deref() else {
+                        return err;
+                    };
+                    let unchanged = match field {
+                        "expression" => spec.expression.trim() == f.expression,
+                        "xExpression" => spec.x_expression == f.x_expression,
+                        _ => return err,
+                    };
+                    if !unchanged {
+                        err.span = None;
+                    }
+                    err.field = Some(format!("functions[{i}].{field}"));
+                    err
+                })?;
             let bounds = rule.domain.unwrap_or([f64::NEG_INFINITY, f64::INFINITY]);
             let mut view = if rule.horizontal {
                 Window {

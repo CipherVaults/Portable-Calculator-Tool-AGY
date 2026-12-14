@@ -18,11 +18,15 @@ impl Projection {
     ) -> Result<Self, GraphError> {
         let y = crate::compiler::compile_bound(spec.expression.trim(), unit, bindings)?;
         let x = if kind == PlotType::Parametric {
-            Some(crate::compiler::compile_bound(
-                spec.x_expression.as_deref().unwrap_or("t"),
-                unit,
-                bindings,
-            )?)
+            let source = spec.x_expression.as_deref().unwrap_or("t");
+            Some(
+                crate::compiler::compile_bound(source, unit, bindings).map_err(|mut error| {
+                    if error.field.as_deref() == Some("expression") {
+                        error.field = Some("xExpression".into());
+                    }
+                    error
+                })?,
+            )
         } else {
             None
         };

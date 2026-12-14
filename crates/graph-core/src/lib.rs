@@ -101,6 +101,38 @@ mod tests {
     }
 
     #[test]
+    fn parametric_errors_identify_the_coordinate_and_keep_other_values() {
+        let pair = |id, x: &str, y| {
+            let mut spec = fn_spec(id, y);
+            spec.plot_type = Some(sampler::PlotType::Parametric);
+            spec.x_expression = Some(x.to_string());
+            spec
+        };
+        let result = table(&TableRequest {
+            functions: vec![
+                fn_spec("f1", "2x"),
+                pair("f2", "π+1.2.3", "t"),
+                pair("f3", "t", "1 2"),
+            ],
+            plot_type: sampler::PlotType::Rect,
+            xs: Some(vec![2.0]),
+            x_start: None,
+            x_step: None,
+            count: None,
+            angle_unit: AngleUnit::Rad,
+            derivatives: false,
+        })
+        .unwrap();
+        let x = result.columns[1].error.as_ref().unwrap();
+        assert_eq!(x.field.as_deref(), Some("xExpression"));
+        assert_eq!(x.span, Some(GraphSpan { start: 6, end: 8 }));
+        let y = result.columns[2].error.as_ref().unwrap();
+        assert_eq!(y.field.as_deref(), Some("expression"));
+        assert_eq!(y.span, Some(GraphSpan { start: 2, end: 3 }));
+        assert_eq!(result.rows[0].values, [Some(4.0), None, None]);
+    }
+
+    #[test]
     fn compiler_enforces_depth_length_and_reports_exact_span() {
         let deep = "(".repeat(MAX_DEPTH + 5) + "x" + &")".repeat(MAX_DEPTH + 5);
         let err = compile(&deep, AngleUnit::Rad).unwrap_err();

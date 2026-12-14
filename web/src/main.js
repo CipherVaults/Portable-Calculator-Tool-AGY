@@ -3630,9 +3630,9 @@ async function boot() {
     if (history.state?.companion) history.back();
   };
   let returningToInstrument = false;
-  function focusInstrument(afterHistory = false) {
+  function focusInstrument(afterHistory = false, preferred = null) {
     const lcd = byId("sciLcd");
-    const input = byId("sciExprInput");
+    const input = lcd.contains(preferred) ? preferred : byId("sciExprInput");
     const target = input?.getClientRects().length && !input.closest("[inert]") ? input : byId("sciHomeBtn");
     target?.focus({ preventScroll: true });
     const reveal = () => {
@@ -3644,22 +3644,24 @@ async function boot() {
     if (afterHistory) requestAnimationFrame(reveal);
     else reveal();
   }
-  function returnToInstrument() {
+  function returnToInstrument(preferred = null) {
     if (companionPanel.getAttribute("aria-modal") === "true") {
       showSheet(false, false);
       if (history.state?.companion) {
-        returningToInstrument = true;
+        returningToInstrument = { preferred };
+        // Focus the requested field while the tap can still invoke a keyboard.
+        preferred?.focus({ preventScroll: true });
         history.back();
         return;
       }
     }
-    focusInstrument();
+    focusInstrument(false, preferred);
   }
   back.addEventListener("click", closeSheet);
   window.addEventListener("popstate", () => {
     const active = activeTool === "scientific";
     showSheet(Boolean(history.state?.companion), active && !returningToInstrument);
-    if (returningToInstrument && active) focusInstrument(true);
+    if (returningToInstrument && active) focusInstrument(true, returningToInstrument.preferred);
     returningToInstrument = false;
   });
   window.addEventListener("resize", () => {
