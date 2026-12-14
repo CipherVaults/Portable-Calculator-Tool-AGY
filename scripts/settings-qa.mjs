@@ -1,6 +1,7 @@
 // Exercise the built Settings dialog and its durable IndexedDB migration in Chromium.
 import assert from "node:assert/strict";
 import { verifyInstrumentSpeech, verifySleepingKeys } from "./instrument-speech-qa.mjs";
+import { verifyCatalogHistory } from "./catalog-history-qa.mjs";
 import { verifyInstrumentSize } from "./instrument-size-qa.mjs";
 import { verifyInstrumentInput } from "./instrument-input-qa.mjs";
 import { verifyGraphCorrection } from "./graph-correction-qa.mjs";
@@ -238,6 +239,7 @@ try {
   await verifyInstrumentInput(browser, server);
   await verifyInstrumentSize(browser, server);
   await verifyInstrumentSpeech(browser, server);
+  await verifyCatalogHistory(browser, server);
   const legacy = { schemaVersion: 1, theme: "retro", miniSciWidth: 390, miniSciHeight: 680,
     visibleTools: ["date", "percent"], focusProfile: "custom", confirmCountdownEdit: false };
   for (const [mirror, expected] of [[null, "high"], ["broken", "high"], ["more", "high"], ["system", "system"], ["normal", "normal"]]) {

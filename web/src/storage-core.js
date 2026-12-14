@@ -2,6 +2,8 @@
  * Zero DOM dependencies so both browser runtime and Node safety-eval can verify identically.
  */
 
+import { isCatalogHistory } from "./tools/catalog-history.js";
+
 export const CURRENT_SCHEMA_VERSION = 1;
 export const CURRENT_BUNDLE_VERSION = 2;
 export const MAX_HISTORY_UNPROTECTED = 2000;
@@ -360,6 +362,7 @@ function validateProjectPart(project) {
       !isPlainObj(s) ||
       typeof s.app !== "string" ||
       typeof s.tab !== "string" ||
+      (s.catalogHistory !== undefined && !isCatalogHistory(s.catalogHistory)) ||
       !isPlainObj(s.calculator) ||
       !isPlainObj(s.options) ||
       !isPlainObj(s.graph) ||

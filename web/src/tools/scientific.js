@@ -1,6 +1,7 @@
 import { engineCall, historySnapshot } from "../engine.js";
 import { calculationNotice, scientificErrorMessage } from "./scientific-errors.js";
 import { el, byId, focusableWithin } from "../dom.js";
+import { buildIcon } from "../icons.js";
 import { t, localizeDigits } from "../i18n.js";
 import { normalizeExpressionNumbers } from "../locale-number.js";
 import { mountInstrumentHardware, instrumentGlyph } from "./instrument-hardware.js";
@@ -20,7 +21,9 @@ import { mountScienceForm } from "./scientific-panels.js";
 import { renderWorksheet } from "./worksheet-view.js";
 import { textbookResult, textbookDecimal, textbookMixed } from "./textbook.js";
 import {
-  SCIENTIFIC_CATALOG,
+  SCIENTIFIC_CATALOG, CATALOG_SYMBOLS, rememberCatalogInput, orderedCatalogHistory,
+} from "./catalog-history.js";
+import {
   reduceCatalogExpression,
   substituteScientificBindings,
 } from "./scientific-catalog.js";
@@ -303,6 +306,7 @@ export function initScientificTool({
     clipAnchor = null,
     overwrite = false,
     snapshot = null,
+    catalogHistory = [],
     graphFullscreen = false,
     wrapNext = false,
     editingRow = null,
@@ -417,6 +421,7 @@ export function initScientificTool({
       },
       worksheet: worksheetRows,
       worksheetWrites: writesAfter.slice(),
+      ...(catalogHistory.length ? { catalogHistory: catalogHistory.map(item => ({ ...item })) } : {}),
       listFile: listBook.active(),
       lists: { ...(session.readListFile(1) === null ? session.initial?.lists : {}),
         ...(listBook.answer() ? { Ans: listBook.answer() } : {}) },
@@ -523,10 +528,16 @@ export function initScientificTool({
     for (const action of request.queue) {
       if (action.submit) evaluate(true, null, action.approximate);
       else if (action.key) dispatch(action.key);
+      else if (action.catalog) insertFromCatalog(action.catalog);
       else insert(action.text, false, action.entry);
     }
   }
-  function insert(text, erase = false, entry = null) {
+  function insertFromCatalog(token) {
+    if (!insert(token, false, null, true)) return;
+    catalogHistory = rememberCatalogInput(catalogHistory, token);
+    session.schedule();
+  }
+  function insert(text, erase = false, entry = null, fromCatalog = false) {
     const trace = !erase && app === "graph" && tab === "graph" && !lcdScreenStack.length &&
       graph.startTraceEntry(text);
     const field = trace || (inStatLab() && statLab.editSelectedCell()) || activeField();
@@ -536,7 +547,8 @@ export function initScientificTool({
       if (entry === "index") text = "root(□,□)";
       const waiting = !erase && waitingForAnswer();
       if (waiting && (awaitingResult.target !== null || awaitingResult.queue.length || operator.test(text))) {
-        if (awaitingResult.queue.length < expression.maxLength) awaitingResult.queue.push({ text, entry });
+        if (awaitingResult.queue.length < expression.maxLength)
+          awaitingResult.queue.push(fromCatalog ? { catalog: text } : { text, entry });
         return;
       }
       const replace = !erase && (waiting || followsAnswer());
@@ -561,6 +573,7 @@ export function initScientificTool({
     field.setRangeText(text, start, end, "end");
     if (text.includes("□")) selectSlot(field, start);
     field.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
   }
   function appHistory() {
     return getHistory().filter((r) => r.tool === "scientific" || r.tool === "graphing");
@@ -1267,9 +1280,10 @@ export function initScientificTool({
       sleeping, menu, announce: announce && !sleeping, assign: canAssign(),
       variable: graphApp() && !top ? activeField()?.dataset.graphVariable : null,
       toggleFormat: formatKey === "toggle",
+      pinAction: top?.kind === "recent" && top.items[top.index]?.token ? pinLabel(top.items[top.index].token) : null,
       shortcut: menu ? id => {
         const code = optionShortcut(id);
-        return code ? top.items[LCD_OPTION_KEYS.indexOf(code)]?.label : null;
+        return code ? top.items[top.shortcuts.indexOf(code)]?.label : null;
       } : null,
     });
   }
@@ -1358,7 +1372,9 @@ export function initScientificTool({
       items = [...items.slice(0, 20), { label: tail[0].label + " …", items: tail }];
     }
     const index = kind === "home" ? Math.max(0, LCD_APPS.findIndex(([id]) => id === app)) : 0;
-    lcdScreenStack.push({ kind, label, items, index: selected ?? index });
+    // Reserve zero for History so all existing category numbers keep working.
+    const shortcuts = kind === "catalog" ? "0" + LCD_OPTION_KEYS : LCD_OPTION_KEYS;
+    lcdScreenStack.push({ kind, label, items, shortcuts, index: selected ?? index });
     drawChrome();
     drawOverlay(focus);
   }
@@ -1410,6 +1426,63 @@ export function initScientificTool({
         opener.node.setSelectionRange(opener.start, opener.end, opener.direction);
     }
   }
+  function catalogChoice(token) {
+    return { label: token, token, run: () => insertFromCatalog(token) };
+  }
+  function historyChoices() {
+    return catalogHistory.length
+      ? orderedCatalogHistory(catalogHistory).map(item => catalogChoice(item.token))
+      : [{ label: t("db.back"), back: true }];
+  }
+  function pinLabel(token) {
+    const active = catalogHistory.find(item => item.token === token)?.pinned;
+    return t(active ? "sci.unpinTemplate" : "sci.pinTemplate", { token });
+  }
+  function updatePin(button, token) {
+    const active = catalogHistory.find(item => item.token === token)?.pinned;
+    button.setAttribute("aria-pressed", String(active));
+    button.title = pinLabel(token);
+    button.setAttribute("aria-label", t("sci.pinTemplate", { token }));
+  }
+  function selectRecent(f, index, pin = false) {
+    f.index = index;
+    const list = byId("sciLcdMenu");
+    for (const [i, row] of Array.from(list.children).entries()) {
+      row.firstElementChild.setAttribute("aria-current", String(i === index));
+      for (const control of row.children) control.tabIndex = i === index ? 0 : -1;
+    }
+    const row = list.children[index];
+    (pin ? row.lastElementChild : row.firstElementChild).focus({ preventScroll: true });
+    revealOption(list, index, false);
+    refreshKeyNames(false);
+  }
+  function toggleCatalogPin(f, index, pin = false) {
+    const token = f.items[index]?.token;
+    if (!token) return;
+    catalogHistory = catalogHistory.map(item =>
+      item.token === token ? { token, pinned: !item.pinned } : item);
+    // Preserve the cursor and scroll position until History reopens.
+    const list = byId("sciLcdMenu");
+    const control = list.children[index].querySelector(".catalog-pin");
+    updatePin(control, token);
+    selectRecent(f, index, pin);
+    session.schedule();
+  }
+  function catalogRow(f, i, button) {
+    const token = f.items[i].token;
+    const row = el("div", { className: "catalog-row" });
+    button.replaceChildren(el("bdi", { text: token, attrs: { dir: "ltr" } }));
+    const pin = lcdButton("", () => toggleCatalogPin(f, i, true), {
+      tabindex: i === f.index ? "0" : "-1",
+    });
+    pin.className = "catalog-pin";
+    const icon = buildIcon("pin");
+    icon.setAttribute("viewBox", "7 7 34 34");
+    pin.append(icon);
+    updatePin(pin, token);
+    row.append(button, pin);
+    return row;
+  }
   function drawOverlay(focus = false) {
     overlay?.remove();
     overlay = null;
@@ -1418,7 +1491,7 @@ export function initScientificTool({
     if (!f) return;
     overlay = el("div", {
       className: "lcd-overlay lcd-" + f.kind,
-      attrs: { role: f.kind === "home" ? "group" : "menu", "aria-label": f.label },
+      attrs: { role: ["home", "recent"].includes(f.kind) ? "group" : "menu", "aria-label": f.label },
     });
     overlay.dataset.menu = f.label;
     if (f.kind === "sleep") {
@@ -1426,6 +1499,8 @@ export function initScientificTool({
       return;
     }
     if (f.kind !== "home") overlay.append(el("header", { text: f.label }));
+    if (f.kind === "recent" && !catalogHistory.length)
+      overlay.append(el("div", { className: "catalog-hint", text: t("sci.catalogEmpty") }));
     const list = el("div", {
       className: "lcd-menu-items",
       id: f.kind === "home" ? "sciHomeGrid" : "sciLcdMenu",
@@ -1447,15 +1522,15 @@ export function initScientificTool({
         b.dataset.app = LCD_APPS[i][0];
         b.replaceChildren(instrumentGlyph(LCD_APPS[i][2]), el("span", { text: item.label }));
       }
-      if (LCD_OPTION_KEYS[i]) {
-        b.setAttribute("aria-keyshortcuts", LCD_OPTION_KEYS[i]);
-        if (showOptionNumbers) b.dataset.option = LCD_OPTION_KEYS[i];
+      if (f.shortcuts[i]) {
+        b.setAttribute("aria-keyshortcuts", f.shortcuts[i]);
+        if (showOptionNumbers) b.dataset.option = f.shortcuts[i];
       }
-      if (item.items) {
+      if (item.items || item.history) {
         b.setAttribute("aria-haspopup", "menu");
         b.append(el("span", { className: "lcd-chevron", text: "›" }));
       }
-      list.append(b);
+      list.append(f.kind === "recent" && item.token ? catalogRow(f, i, b) : b);
     });
     overlay.append(list);
     viewport.append(overlay);
@@ -1464,7 +1539,7 @@ export function initScientificTool({
   function revealOption(list, index, focus) {
     const active = list.children[index];
     if (!active) return;
-    if (focus) active.focus({ preventScroll: true });
+    if (focus) (active.querySelector("button") ?? active).focus({ preventScroll: true });
     // Reveal only inside the LCD. Never scroll the page to move the cursor.
     const row = active.getBoundingClientRect();
     const box = list.getBoundingClientRect();
@@ -1473,7 +1548,7 @@ export function initScientificTool({
   }
   function selectOption(shortcut) {
     const f = lcdScreenStack.at(-1);
-    const index = LCD_OPTION_KEYS.indexOf(shortcut);
+    const index = f?.shortcuts.indexOf(shortcut) ?? -1;
     if (!f || index < 0 || index >= f.items.length) return false;
     f.index = index;
     modifier = "";
@@ -1483,6 +1558,8 @@ export function initScientificTool({
   function activate(f) {
     const item = f.items[f.index];
     if (!item) return;
+    if (item.back) return back();
+    if (item.history) return frame("recent", item.label, historyChoices());
     if (item.items) {
       frame("menu", item.label, item.items);
       return;
@@ -1514,6 +1591,10 @@ export function initScientificTool({
         inRow ? Math.min(row + 3, f.items.length - 1) : f.items.length - 1,
         Math.max(inRow ? row : 0, f.index + delta),
       );
+      if (f.kind === "recent" && f.items[f.index].token) {
+        selectRecent(f, f.index, document.activeElement?.classList.contains("catalog-pin"));
+        return true;
+      }
       const grid = f.kind === "home" && byId("sciHomeGrid");
       if (grid) {
         // Keep the same nodes and scroll offset across key repeats.
@@ -1763,6 +1844,7 @@ export function initScientificTool({
       catalog: [
         t("sci.catalog"),
         [
+          { label: t("label.history"), history: true },
           ...(snapshot
             ? [
                 {
@@ -1773,14 +1855,11 @@ export function initScientificTool({
             : []),
           ...SCIENTIFIC_CATALOG.map(([k, tokens]) => ({
             label: t(k),
-            items: tokens.map((token) => ({ label: token, run: () => insert(token) })),
+            items: tokens.map(catalogChoice),
           })),
           {
             label: t("lcd.symbols"),
-            items: ["{", "}", "[", "]", ";", "x"].map((token) => ({
-              label: token,
-              run: () => insert(token),
-            })),
+            items: CATALOG_SYMBOLS.map(catalogChoice),
           },
           base,
         ],
@@ -1825,7 +1904,8 @@ export function initScientificTool({
       ],
     };
     const [label, items] = menus[key];
-    frame("menu", label, items);
+    if (key === "catalog") frame("catalog", label, items, true, catalogHistory.length ? 0 : 1);
+    else frame("menu", label, items);
   }
   function openChoices(control) {
     frame(
@@ -1917,6 +1997,11 @@ export function initScientificTool({
       return;
     }
     if (lcdScreenStack.at(-1)?.kind === "sleep") return;
+    if (key === "tools" && lcdScreenStack.at(-1)?.kind === "recent") {
+      const f = lcdScreenStack.at(-1);
+      toggleCatalogPin(f, f.index);
+      return;
+    }
     if (key === "back") {
       modifier = "";
       back();
@@ -2170,6 +2255,7 @@ export function initScientificTool({
         "PageUp", "PageDown", "Home", "End", "Backspace"].includes(ev.key)) return;
     if (ev.target.closest?.(".sci-right-workbench[aria-modal=true]") ||
         (ev.key === "Enter" && ev.target.closest?.(".sci-right-workbench button"))) return;
+    if (ev.key === "Enter" && ev.target.closest?.(".catalog-pin")) return;
     if (lcdScreenStack.length && /^[a-z0-9]$/i.test(ev.key)) {
       ev.preventDefault();
       if (!ev.repeat) selectOption(ev.key.toUpperCase());
@@ -2539,6 +2625,7 @@ export function initScientificTool({
     if (!saved || typeof saved !== "object") return;
     const c = saved.calculator,
       o = saved.options;
+    catalogHistory = (saved.catalogHistory ?? []).map(item => ({ ...item }));
     lastTabs.clear();
     for (const [id, last] of Object.entries(saved.lastTabs || {}))
       if (Object.hasOwn(LCD_TABS, id) && LCD_TABS[id].includes(last)) lastTabs.set(id, last);

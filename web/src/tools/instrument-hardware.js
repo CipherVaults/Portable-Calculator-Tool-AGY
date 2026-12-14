@@ -83,6 +83,7 @@ const instrumentShiftSpeech = {
 // can omit punctuation and read a superscript minus one as a reciprocal.
 function resolveKeyLabel(id, modifier = "", context = {}) {
   if (context.menu) {
+    if (id === "tools" && context.pinAction) return t("sci.tools") + " · " + context.pinAction;
     if (id === "prev" || id === "next") return t(id === "prev" ? "sci.cursorLeft" : "sci.cursorRight");
     if (id === "exe") return t("sci.keyConfirm");
   }

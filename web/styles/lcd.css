@@ -146,6 +146,55 @@
   color: var(--face-strip);
   background: var(--face-strip-ink);
 }
+/* The history cursor never jumps when a pin changes. Token syntax stays
+   left-to-right, with an independent tap target on the leading edge. */
+#sciLcdViewport .lcd-recent {
+  min-inline-size: min(95%, 15em);
+}
+.catalog-hint {
+  padding: .48em .65em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.catalog-row {
+  display: grid;
+  --pin-size: max(2em, 28px);
+  grid-template-columns: var(--pin-size) minmax(0, 1fr);
+  align-items: stretch;
+}
+@media (any-pointer: coarse) {
+  .catalog-row { --pin-size: max(2em, 34px); }
+}
+#sciLcdViewport #sciLcdMenu .catalog-row button {
+  min-width: 0;
+  min-height: var(--pin-size);
+  padding-inline: .36em;
+}
+.catalog-row bdi {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+#sciLcdViewport #sciLcdMenu .catalog-row .catalog-pin {
+  grid-column: 1;
+  grid-row: 1;
+  justify-content: center;
+  padding: 0;
+  color: var(--face-strip);
+  border-inline-end: 1px solid var(--face-screen-lip);
+}
+.catalog-pin svg {
+  flex: none;
+  width: 1.3em;
+  height: 1.3em;
+  transform: rotate(35deg);
+}
+.catalog-pin .ico-accent-a {
+  stroke: currentColor;
+  stroke-width: 2.5;
+}
+.catalog-pin[aria-pressed="true"] svg { transform: none; }
+.catalog-pin[aria-pressed="true"] path { fill: currentColor; }
 #sciLcdViewport button:focus-visible,
 #sciLcdViewport select:focus-visible,
 #sciLcdViewport input:focus-visible {

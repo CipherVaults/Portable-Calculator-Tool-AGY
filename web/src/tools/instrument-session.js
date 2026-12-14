@@ -1,4 +1,5 @@
 import { t } from "../i18n.js";
+import { isCatalogHistory } from "./catalog-history.js";
 
 /* One local document per named instrument. Store only plain, bounded data,
    preserve envelopes from newer implementations verbatim, and expose explicit
@@ -133,6 +134,7 @@ export function isInstrumentSessionDocument(s) {
   if (
     (s.listFile !== undefined && (!Number.isInteger(s.listFile) || s.listFile < 1 || s.listFile > 6)) ||
     (s.worksheet !== undefined && !instrumentWorksheet(s.worksheet)) ||
+    (s.catalogHistory !== undefined && !isCatalogHistory(s.catalogHistory)) ||
     (s.variableData !== undefined && !instrumentBindings(s.variableData)) ||
     (s.seed !== undefined && !instrumentSeed(s.seed)) ||
     (s.lists !== undefined &&
