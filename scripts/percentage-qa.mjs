@@ -1,0 +1,163 @@
+import assert from "node:assert/strict";
+
+// Change the actual Settings controls with all eight Percentage forms populated.
+// An editor and its history must keep the amount even across decimal conventions.
+const cards = [
+  ["change", "changeOrig", "changeNew", "62.07"],
+  ["percent", "isWhatX", "isWhatY", "61.70"],
+  ["what", "whatX", "whatY", "0.02"],
+  ["discount", "discountPrice", "discountPercent", "1.21"],
+  ["base", "baseX", "baseY", "61.70"],
+  ["markup", "markupCost", "markupPrice", "0.77"],
+  ["tax", "taxAmount", "taxRate", "1.26"],
+  ["tip", "tipBill", "tipPercent", "0.42"],
+];
+const locales = ["de", "es", "fr", "it", "pt-BR", "ru", "tr", "ar", "ja", "zh-Hans", "ko", "en"];
+const format = (number, locale, eastern = false) => {
+  const decimal = eastern ? "٫" : ["en", "ar", "ja", "zh-Hans", "ko"].includes(locale) ? "." : ",";
+  const value = number.replace(".", decimal);
+  return eastern ? value.replace(/[0-9]/g, n => "٠١٢٣٤٥٦٧٨٩"[n]) : value;
+};
+
+async function historyRows(legacy) {
+  const db = await new Promise((resolve, reject) => {
+    const req = indexedDB.open("portable-calculator-tool-v1");
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction("history_entries", legacy ? "readwrite" : "readonly");
+      const store = tx.objectStore("history_entries");
+      const req = store.getAll();
+      if (legacy) req.onsuccess = () => {
+        for (const row of req.result) {
+          delete row.inputs.numberFormat;
+          if (row.calculator === "what") row.inputs.percent = "1,234";
+          if (row.calculator === "discount") row.expression = "1234 − 2%";
+          if (row.calculator === "tax") row.expression = "…";
+          store.put(row);
+        }
+      };
+      tx.oncomplete = () => resolve(req.result);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally { db.close(); }
+}
+
+export async function verifyPercentageLocales(browser, server) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 860 } });
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  const ready = () => page.locator('html[data-engine-ready="true"]').waitFor();
+  const choose = async lang => {
+    await page.evaluate(code => {
+      const select = document.getElementById("settingsLangSelect");
+      select.value = code;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }, lang);
+    await page.waitForFunction(code => document.documentElement.lang === code, lang);
+  };
+  const digits = async mode => {
+    await page.locator('[data-digits-choice="' + mode + '"]').evaluate(button => button.click());
+    await page.waitForFunction(code => document.documentElement.dataset.digits === code, mode);
+  };
+  const verify = async (lang, eastern = false) => {
+    const f = n => format(n, lang, eastern);
+    const checks = cards.map(([mode, left, right, result]) => [mode, left, right, f(result)]);
+    await page.waitForFunction(items => items.every(([mode,,, expected]) =>
+      document.getElementById(mode + "Result").textContent.includes(expected)), checks, { timeout: 5000 });
+    const values = await page.evaluate(items => items.map(([, left, right]) =>
+      [left, right].map(name => document.getElementById(name).value)), checks);
+    assert.deepEqual(values, cards.map(() => [f("1.234"), f("2")]), lang);
+    assert.equal(await page.inputValue("#tipPeople"), f("3"));
+    assert.equal(await page.textContent("#changeDeltaChip"), "▲ +" + f("0.766"));
+  };
+  try {
+    await page.goto(server.url + "/?view=percent");
+    await ready();
+    await page.evaluate(() => document.getElementById("historyModeManualBtn").click());
+    await page.locator('#historyModeManualBtn[aria-pressed=true]').waitFor({ state: "attached" });
+    await page.evaluate(items => {
+      const byId = id => document.getElementById(id);
+      for (const [mode, left, right] of items) {
+        byId(left).value = "1.234";
+        byId(right).value = "2";
+        if (mode === "tip") byId("tipPeople").value = "3";
+        byId("calc" + mode[0].toUpperCase() + mode.slice(1) + "Btn").click();
+      }
+    }, cards);
+    await verify("en");
+    await page.waitForFunction(() => document.querySelectorAll("#historyList [data-entry-id]").length === 8);
+    const saved = await page.evaluate(historyRows);
+    assert.equal(saved.length, 8);
+    for (const row of saved) assert.equal(row.inputs.numberFormat, "canonical");
+    for (const lang of locales) {
+      await choose(lang);
+      await verify(lang);
+      if (lang === "ar") {
+        await digits("arabic-indic");
+        await verify(lang, true);
+        await digits("latin");
+        await verify(lang);
+      }
+    }
+    assert.deepEqual(await page.evaluate(historyRows), saved, "No records changed or added on language change");
+    await choose("de");
+    const replay = async ([mode, left, right], expected = "1,234") => {
+      const id = saved.find(row => row.calculator === mode).id;
+      await page.evaluate(([a,b]) => {
+        document.getElementById(a).value = "";
+        document.getElementById(b).value = "";
+      }, [left, right]);
+      await page.locator('[data-entry-id="' + id + '"] .hcard-replay-btn').first().evaluate(button => button.click());
+      await page.waitForFunction(([a,b]) => document.getElementById(a).value && document.getElementById(b).value, [left, right]);
+      assert.equal(await page.inputValue("#" + left), expected, mode);
+      assert.equal(await page.inputValue("#" + right), "2");
+    };
+    for (const card of cards) await replay(card);
+    await verify("de");
+    await page.evaluate(historyRows, true);
+    await page.reload();
+    await ready();
+    for (const card of cards) {
+      const expected = { discount: "1234", tax: "1.234" }[card[0]];
+      await replay(card, expected);
+    }
+    assert.equal(await page.getAttribute("#taxAmount", "aria-invalid"), "true");
+    // A latent invalid number stays invalid after moving to a locale that
+    // accepts it. The other operand may still be mid-edit.
+    await choose("en");
+    await page.evaluate(() => {
+      const set = (id, value) => {
+        const node = document.getElementById(id);
+        node.value = value;
+        node.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      set("changeOrig", "1,2");
+      set("changeNew", "+2.");
+    });
+    await choose("de");
+    assert.equal(await page.inputValue("#changeOrig"), "1,2");
+    assert.equal(await page.inputValue("#changeNew"), "+2,");
+    assert.equal(await page.getAttribute("#changeOrig", "aria-invalid"), "true");
+    await page.evaluate(() => document.getElementById("swapChangeBtn").click());
+    assert.equal(await page.getAttribute("#changeNew", "aria-invalid"), "true");
+    await page.evaluate(() => {
+      const field = document.getElementById("changeNew");
+      field.value = "1,25";
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await page.waitForFunction(() => document.getElementById("changeDeltaChip").textContent.includes("0,75"));
+
+    // The price on a two-decimal readout is not the exact value to transfer.
+    await replay(cards[2]);
+    await page.waitForFunction(() => document.getElementById("whatResult").textContent.includes("0,02"));
+    await page.locator('[data-pct-handoff=standard][data-pct-source=what]').evaluate(button => button.click());
+    await page.waitForFunction(() => document.getElementById("stdDisplay").textContent === "0.02468");
+    await page.locator("#stdToPercentBtn").click();
+    await page.waitForFunction(() => document.getElementById("changeOrig").value === "0,02468");
+    assert.deepEqual(errors, []);
+    console.log("Percentage OK. Eight populated tools in twelve languages, both Arabic digit sets, 16 history replays, invalid drafts, swap and exact handoff.");
+  } finally { await page.close(); }
+}

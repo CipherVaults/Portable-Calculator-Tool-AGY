@@ -18,37 +18,92 @@ import {
   setFieldError,
   toggleInputSign,
 } from "../dom.js";
-import { getCurrentLocale, localizeDigits, t } from "../i18n.js";
+import { getCurrentLocale, getDigitsMode, t } from "../i18n.js";
 import { formatLocaleScalarInput, parseLocalizedFiniteNumber } from "../locale-number.js";
 
 const percentFieldErrors = new WeakMap();
-const percentFieldCanon = new WeakMap();
 
-function parseNum(raw, inputEl = null) {
-  const parsed = parseLocalizedFiniteNumber(raw, getCurrentLocale());
-  if (parsed.empty) {
-    if (inputEl) {
-      percentFieldErrors.delete(inputEl);
-      percentFieldCanon.delete(inputEl);
+// Remember an invalid draft across language changes. It stays invalid until
+// edited, even when its separators would form a number in the new locale.
+const blockedDrafts = new WeakMap();
+
+function draftNumber(input, locale) {
+  const blocked = blockedDrafts.get(input);
+  if (blocked?.raw === input.value) return blocked.error;
+  blockedDrafts.delete(input);
+  return parseLocalizedFiniteNumber(input.value, locale);
+}
+
+function relocalizeField(input, fromLocale) {
+  const raw = input.value.trim();
+  if (!raw) return;
+  const parsed = draftNumber(input, fromLocale);
+  if (!parsed.ok) {
+    blockedDrafts.set(input, { raw: input.value, error: parsed });
+    return;
+  }
+  // Preserve intentional precision and unfinished decimals without passing
+  // the digits through a JavaScript Number.
+  const sign = raw.startsWith("+") ? "+" : "";
+  const point = /[.,٫]$/.test(raw) ? "." : "";
+  const next = sign + formatLocaleScalarInput(parsed.canonical + point);
+  if (next === input.value) return;
+  const { selectionStart: start, selectionEnd: end, selectionDirection: direction } = input;
+  const delta = next.length - input.value.length;
+  input.value = next;
+  if (document.activeElement === input) {
+    input.setSelectionRange(Math.max(0, start + delta), Math.max(0, end + delta), direction);
+  }
+}
+
+// The first versions stored localized input strings without their locale.
+// For ambiguous separators use the numeric operands in the saved expression
+// as evidence. Never guess when both readings are still possible.
+function restoreScalar(input, raw, format, operand) {
+  blockedDrafts.delete(input);
+  const value = String(raw ?? "").trim();
+  if (!value) {
+    input.value = "";
+    return;
+  }
+  if (format === "canonical" || typeof raw === "number") {
+    if (/^[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(value)) {
+      input.value = formatLocaleScalarInput(value);
+      return;
     }
+  } else if (format == null) {
+    // The parser has three separator patterns. It accepts Arabic digits
+    // and Arabic separators in all three.
+    const candidates = new Set();
+    for (const locale of ["en", "de", "fr"]) {
+      const parsed = parseLocalizedFiniteNumber(value, locale);
+      if (parsed.ok) candidates.add(parsed.canonical);
+    }
+    const choices = [...candidates];
+    const matches = choices.length < 2 ? choices : choices.filter(n => n === operand || String(Number(n)) === operand);
+    if (matches.length === 1) {
+      input.value = formatLocaleScalarInput(matches[0]);
+      return;
+    }
+  }
+  input.value = value;
+  blockedDrafts.set(input, { raw: input.value, error: { ok: false, messageKey: "error.invalidNumber" } });
+}
+
+// Keep the engine request and the replay record on the same decimal string.
+// null means empty. NaN is only an invalid-field marker, never an operand.
+function parseNum(inputEl) {
+  const parsed = draftNumber(inputEl, getCurrentLocale());
+  if (parsed.empty) {
+    percentFieldErrors.delete(inputEl);
     return null;
   }
   if (!parsed.ok) {
-    if (inputEl) {
-      percentFieldErrors.set(inputEl, parsed.messageKey || "error.invalidNumber");
-      percentFieldCanon.delete(inputEl);
-    }
+    percentFieldErrors.set(inputEl, parsed.messageKey || "error.invalidNumber");
     return NaN;
   }
-  if (inputEl) {
-    percentFieldErrors.delete(inputEl);
-    percentFieldCanon.set(inputEl, parsed.canonical);
-  }
-  return parsed.number;
-}
-
-function canonOf(inputEl, fallbackNum) {
-  return (inputEl && percentFieldCanon.get(inputEl)) || String(fallbackNum);
+  percentFieldErrors.delete(inputEl);
+  return parsed.canonical;
 }
 
 function fmtIn(raw, fallback) {
@@ -124,6 +179,23 @@ export function initPercentTool({
     tip: "",
   };
   let taxMode = "add";
+  let fieldLocale = getCurrentLocale();
+  let fieldDigits = getDigitsMode();
+  const numberFields = [...document.querySelectorAll("#tool-percent input[inputmode]")];
+  for (const field of numberFields) {
+    field.addEventListener("input", () => blockedDrafts.delete(field));
+  }
+
+  // Typing, clearing and relocalizing all invalidate older engine replies.
+  const revisions = new Map();
+  function beginRun(mode, copySteps) {
+    const revision = (revisions.get(mode) || 0) + 1;
+    revisions.set(mode, revision);
+    copyTexts[mode] = stepTexts[mode] = "";
+    delete handoffValues[mode];
+    if (copySteps) copySteps.disabled = true;
+    return () => revisions.get(mode) === revision;
+  }
 
   // Bind all ± sign toggle buttons inside Percentage view
   document.querySelectorAll("#tool-percent .sign-toggle-btn[data-sign-target]").forEach((btn) => {
@@ -133,8 +205,13 @@ export function initPercentTool({
     });
   });
 
+  function formatResult(value) {
+    const result = formatLocaleScalarInput(value);
+    return getCurrentLocale() === "ar" ? result.replace("%", "٪") : result;
+  }
+
   function paintBreakdown(result, liveResult, fields) {
-    const rows = fields.map(([label, value]) => t(label) + ": " + localizeDigits(value));
+    const rows = fields.map(([label, value]) => t(label) + ": " + formatResult(value));
     renderInlineResult(result, rows[0], [rows.slice(1).join(" · ")]);
     renderSingleLiveResult(liveResult, rows.join(" · "));
     return rows.join("\n");
@@ -147,6 +224,11 @@ export function initPercentTool({
       const tmp = a.value;
       a.value = b.value;
       b.value = tmp;
+      const blocked = blockedDrafts.get(a);
+      if (blockedDrafts.has(b)) blockedDrafts.set(a, blockedDrafts.get(b));
+      else blockedDrafts.delete(a);
+      if (blocked) blockedDrafts.set(b, blocked);
+      else blockedDrafts.delete(b);
       runFn(false);
     });
   }
@@ -165,7 +247,6 @@ export function initPercentTool({
   const changeRatioOrigLabel = byId("changeRatioOrigLabel");
   const changeDeltaChip = byId("changeDeltaChip");
 
-  let changeRevision = 0;
   function updateChangeRatioBar(origVal, newVal, pct, delta = null) {
     if (!changeRatioBar) return;
     if (!Number.isFinite(pct) || delta === null) {
@@ -196,16 +277,10 @@ export function initPercentTool({
     }
   }
 
-  function beginChange() {
-    copyTexts.change = stepTexts.change = "";
-    if (copyStepsChangeBtn) copyStepsChangeBtn.disabled = true;
-    return ++changeRevision;
-  }
-
   async function runChange(record = false, save = true) {
-    const revision = beginChange();
-    const a = parseNum(changeOrig.value, changeOrig);
-    const b = parseNum(changeNew.value, changeNew);
+    const current = beginRun("change", copyStepsChangeBtn);
+    const a = parseNum(changeOrig);
+    const b = parseNum(changeNew);
     const exprLine =
       "((" +
       fmtIn(changeNew.value, t("percent.change.new")) +
@@ -231,17 +306,16 @@ export function initPercentTool({
       renderSingleLiveResult(changeLiveResult, "—");
       return;
     }
-    const aCanon = canonOf(changeOrig, a);
-    const bCanon = canonOf(changeNew, b);
     // Subtract in an isolated decimal reducer. Never round through a JS
     // number or share state with the user's Standard calculator.
+    const request = { originalValue: a, newValue: b };
     const [resp, difference] = await Promise.all([
-      engineCall("percent.change", { originalValue: aCanon, newValue: bCanon }),
+      engineCall("percent.change", request),
       engineCall("calc.standard.press", {
-        state: { accumulator: bCanon, pendingOp: "sub", entry: aCanon }, key: "equals",
+        state: { accumulator: b, pendingOp: "sub", entry: a }, key: "equals",
       }),
     ]);
-    if (revision !== changeRevision) return;
+    if (!current()) return;
     if (resp.ok !== "true") {
       const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "newValue" ? changeNew : changeOrig;
@@ -263,7 +337,7 @@ export function initPercentTool({
     };
     renderInlineResult(changeResult, localized(r.label));
     const delta = difference.ok === "true" && !difference.result.error ? difference.result.display : null;
-    updateChangeRatioBar(aCanon, bCanon, r.value, delta);
+    updateChangeRatioBar(a, b, r.value, delta);
     renderTraceList(changeTrace, [exprLine]);
     renderSingleLiveResult(changeLiveResult, localized(r.liveResult));
     copyTexts.change = localized(r.label);
@@ -274,10 +348,10 @@ export function initPercentTool({
     const payload = {
       tool: "percent",
       calculator: "change",
-      expression: aCanon + " → " + bCanon,
+      expression: a + " → " + b,
       result: localized(r.label),
       ref: { traceLines: [exprLine, "→ " + localized(r.liveResult)] },
-      inputs: { originalValue: changeOrig.value.trim(), newValue: changeNew.value.trim() },
+      inputs: { ...request, numberFormat: "canonical" },
     };
     if (record) {
       cancelAutoSave("percent:change");
@@ -301,9 +375,9 @@ export function initPercentTool({
   byId("copyChangeBtn").addEventListener("click", async () => {
     if (!copyTexts.change) await runChange(false);
     if (copyTexts.change) {
-      const revision = changeRevision;
+      const revision = revisions.get("change");
       await copyToClipboard(copyTexts.change, byId("copyChangeBtn"), t("action.copy"), t("action.copied"));
-      if (revision === changeRevision) await runChange(true);
+      if (revision === revisions.get("change")) await runChange(true);
     }
   });
   copyStepsChangeBtn?.addEventListener("click", () =>
@@ -321,15 +395,13 @@ export function initPercentTool({
   const copyStepsPercentBtn = byId("copyStepsPercentBtn");
 
   async function runPercent(record = false, save = true) {
-    const x = parseNum(isWhatX.value, isWhatX);
-    const y = parseNum(isWhatY.value, isWhatY);
+    const current = beginRun("percent", copyStepsPercentBtn);
+    const x = parseNum(isWhatX);
+    const y = parseNum(isWhatY);
     const exprLine = "(" + fmtIn(isWhatX.value, "X") + " / " + fmtIn(isWhatY.value, "Y") + ") × 100";
     if (!validateNumericFields([[isWhatX, x], [isWhatY, y]])) {
       renderErrorResult(percentResult, invalidNumericMessage([isWhatX, isWhatY]));
       renderSingleLiveResult(percentLiveResult, "—");
-      copyTexts.percent = "";
-      stepTexts.percent = "";
-      if (copyStepsPercentBtn) copyStepsPercentBtn.disabled = true;
       return;
     }
     if (x === null || y === null) {
@@ -340,12 +412,11 @@ export function initPercentTool({
         x === null && y === null
       );
       renderSingleLiveResult(percentLiveResult, "—");
-      copyTexts.percent = "";
-      stepTexts.percent = "";
-      if (copyStepsPercentBtn) copyStepsPercentBtn.disabled = true;
       return;
     }
-    const resp = await engineCall("percent.percent", { part: canonOf(isWhatX, x), total: canonOf(isWhatY, y) });
+    const request = { part: x, total: y };
+    const resp = await engineCall("percent.percent", request);
+    if (!current()) return;
     if (resp.ok !== "true") {
       const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "part" ? isWhatX : isWhatY;
@@ -353,17 +424,15 @@ export function initPercentTool({
       renderErrorResult(percentResult, msg);
       renderTraceList(percentTrace, [exprLine]);
       renderSingleLiveResult(percentLiveResult, "—");
-      copyTexts.percent = "";
-      stepTexts.percent = "";
-      if (copyStepsPercentBtn) copyStepsPercentBtn.disabled = true;
       return;
     }
     const r = resp.result;
     // Preserve the usual two-place layout when it already represents the result.
     // A rounded label would otherwise lose digits on screen, in history and on handoff.
-    const label = Number.isFinite(r.value) && Number.parseFloat(r.label) !== r.value
-      ? r.value + "%"
-      : r.label;
+    const padded = r.label.replace(/%$/, "");
+    const short = padded.replace(/(\.\d)0$/, "$1").replace(/\.0$/, "");
+    const label = formatResult(short === r.valueExact ? r.label : r.valueExact + "%");
+    handoffValues.percent = r.valueExact;
     renderInlineResult(percentResult, label);
     renderTraceList(percentTrace, [exprLine]);
     renderSingleLiveResult(percentLiveResult, label);
@@ -374,10 +443,10 @@ export function initPercentTool({
     const payload = {
       tool: "percent",
       calculator: "percent",
-      expression: x + " ÷ " + y + " × 100",
+      expression: request.part + " ÷ " + request.total + " × 100",
       result: label,
       ref: { traceLines: [exprLine, "→ " + label] },
-      inputs: { part: isWhatX.value.trim(), total: isWhatY.value.trim() },
+      inputs: { ...request, numberFormat: "canonical" },
     };
     if (record) {
       cancelAutoSave("percent:percent");
@@ -401,8 +470,9 @@ export function initPercentTool({
   byId("copyPercentBtn").addEventListener("click", async () => {
     if (!copyTexts.percent) await runPercent(false);
     if (copyTexts.percent) {
+      const revision = revisions.get("percent");
       await copyToClipboard(copyTexts.percent, byId("copyPercentBtn"), t("action.copy"), t("action.copied"));
-      await runPercent(true);
+      if (revision === revisions.get("percent")) await runPercent(true);
     }
   });
   copyStepsPercentBtn?.addEventListener("click", () =>
@@ -420,15 +490,13 @@ export function initPercentTool({
   const copyStepsWhatBtn = byId("copyStepsWhatBtn");
 
   async function runWhat(record = false, save = true) {
-    const p = parseNum(whatX.value, whatX);
-    const n = parseNum(whatY.value, whatY);
+    const current = beginRun("what", copyStepsWhatBtn);
+    const p = parseNum(whatX);
+    const n = parseNum(whatY);
     const exprLine = "(" + fmtIn(whatX.value, "X") + " / 100) × " + fmtIn(whatY.value, "Y");
     if (!validateNumericFields([[whatX, p], [whatY, n]])) {
       renderErrorResult(whatResult, invalidNumericMessage([whatX, whatY]));
       renderSingleLiveResult(whatLiveResult, "—");
-      copyTexts.what = "";
-      stepTexts.what = "";
-      if (copyStepsWhatBtn) copyStepsWhatBtn.disabled = true;
       return;
     }
     if (p === null || n === null) {
@@ -439,12 +507,11 @@ export function initPercentTool({
         p === null && n === null
       );
       renderSingleLiveResult(whatLiveResult, "—");
-      copyTexts.what = "";
-      stepTexts.what = "";
-      if (copyStepsWhatBtn) copyStepsWhatBtn.disabled = true;
       return;
     }
-    const resp = await engineCall("percent.what", { percent: canonOf(whatX, p), number: canonOf(whatY, n) });
+    const request = { percent: p, number: n };
+    const resp = await engineCall("percent.what", request);
+    if (!current()) return;
     if (resp.ok !== "true") {
       const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "number" ? whatY : whatX;
@@ -455,20 +522,22 @@ export function initPercentTool({
       return;
     }
     const r = resp.result;
-    renderInlineResult(whatResult, r.label);
+    const label = formatLocaleScalarInput(r.label);
+    handoffValues.what = r.valueExact;
+    renderInlineResult(whatResult, label);
     renderTraceList(whatTrace, [exprLine]);
-    renderSingleLiveResult(whatLiveResult, r.liveResult);
-    copyTexts.what = r.label;
-    stepTexts.what = exprLine + "\n-> " + r.liveResult;
+    renderSingleLiveResult(whatLiveResult, label);
+    copyTexts.what = label;
+    stepTexts.what = exprLine + "\n-> " + label;
     if (copyStepsWhatBtn) copyStepsWhatBtn.disabled = false;
 
     const payload = {
       tool: "percent",
       calculator: "what",
-      expression: p + "% × " + n,
-      result: r.label,
-      ref: { traceLines: [exprLine, "→ " + r.liveResult] },
-      inputs: { percent: whatX.value.trim(), number: whatY.value.trim() },
+      expression: request.percent + "% × " + request.number,
+      result: label,
+      ref: { traceLines: [exprLine, "→ " + label] },
+      inputs: { ...request, numberFormat: "canonical" },
     };
     if (record) {
       cancelAutoSave("percent:what");
@@ -492,8 +561,9 @@ export function initPercentTool({
   byId("copyWhatBtn").addEventListener("click", async () => {
     if (!copyTexts.what) await runWhat(false);
     if (copyTexts.what) {
+      const revision = revisions.get("what");
       await copyToClipboard(copyTexts.what, byId("copyWhatBtn"), t("action.copy"), t("action.copied"));
-      await runWhat(true);
+      if (revision === revisions.get("what")) await runWhat(true);
     }
   });
   copyStepsWhatBtn?.addEventListener("click", () =>
@@ -511,8 +581,9 @@ export function initPercentTool({
   const copyStepsDiscountBtn = byId("copyStepsDiscountBtn");
 
   async function runDiscount(record = false, save = true) {
-    const price = parseNum(discountPrice.value, discountPrice);
-    const pct = parseNum(discountPercent.value, discountPercent);
+    const current = beginRun("discount", copyStepsDiscountBtn);
+    const price = parseNum(discountPrice);
+    const pct = parseNum(discountPercent);
     const pTxt = fmtIn(discountPrice.value, t("percent.discount.price"));
     const dTxt = fmtIn(discountPercent.value, t("percent.discount.percent"));
     const lines = [
@@ -522,9 +593,6 @@ export function initPercentTool({
     if (!validateNumericFields([[discountPrice, price], [discountPercent, pct]])) {
       renderErrorResult(discountResult, invalidNumericMessage([discountPrice, discountPercent]));
       renderSingleLiveResult(discountLiveResult, "—");
-      copyTexts.discount = "";
-      stepTexts.discount = "";
-      if (copyStepsDiscountBtn) copyStepsDiscountBtn.disabled = true;
       return;
     }
     if (price === null || pct === null) {
@@ -535,21 +603,17 @@ export function initPercentTool({
         price === null && pct === null
       );
       renderSingleLiveResult(discountLiveResult, "—");
-      copyTexts.discount = "";
-      stepTexts.discount = "";
-      if (copyStepsDiscountBtn) copyStepsDiscountBtn.disabled = true;
       return;
     }
-    const resp = await engineCall("percent.discount", { price: canonOf(discountPrice, price), discountPercent: canonOf(discountPercent, pct) });
+    const request = { price, discountPercent: pct };
+    const resp = await engineCall("percent.discount", request);
+    if (!current()) return;
     if (resp.ok !== "true") {
       const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "discountPercent" ? discountPercent : discountPrice;
       setFieldError(targetInp, msg);
       renderErrorResult(discountResult, msg);
       renderSingleLiveResult(discountLiveResult, "—");
-      copyTexts.discount = "";
-      stepTexts.discount = "";
-      if (copyStepsDiscountBtn) copyStepsDiscountBtn.disabled = true;
       return;
     }
     const r = resp.result;
@@ -557,17 +621,17 @@ export function initPercentTool({
     const summary = paintBreakdown(discountResult, discountLiveResult, fields);
     renderTraceList(discountTrace, lines);
     copyTexts.discount = summary;
-    handoffValues.discount = r.finalText;
+    handoffValues.discount = r.finalExact;
     stepTexts.discount = lines.join("\n") + "\n→ " + summary;
     if (copyStepsDiscountBtn) copyStepsDiscountBtn.disabled = false;
 
     const payload = {
       tool: "percent",
       calculator: "discount",
-      expression: price + " − " + pct + "%",
+      expression: request.price + " − " + request.discountPercent + "%",
       result: summary,
       ref: { traceLines: [...lines, "→ " + summary] },
-      inputs: { price: discountPrice.value.trim(), discountPercent: discountPercent.value.trim() },
+      inputs: { ...request, numberFormat: "canonical" },
     };
     if (record) {
       cancelAutoSave("percent:discount");
@@ -591,8 +655,9 @@ export function initPercentTool({
   byId("copyDiscountBtn").addEventListener("click", async () => {
     if (!copyTexts.discount) await runDiscount(false);
     if (copyTexts.discount) {
+      const revision = revisions.get("discount");
       await copyToClipboard(copyTexts.discount, byId("copyDiscountBtn"), t("action.copy"), t("action.copied"));
-      await runDiscount(true);
+      if (revision === revisions.get("discount")) await runDiscount(true);
     }
   });
   copyStepsDiscountBtn?.addEventListener("click", () =>
@@ -610,15 +675,13 @@ export function initPercentTool({
   const copyStepsBaseBtn = byId("copyStepsBaseBtn");
 
   async function runBase(record = false, save = true) {
-    const val = parseNum(baseX.value, baseX);
-    const pct = parseNum(baseY.value, baseY);
+    const current = beginRun("base", copyStepsBaseBtn);
+    const val = parseNum(baseX);
+    const pct = parseNum(baseY);
     const exprLine = fmtIn(baseX.value, "X") + " / (" + fmtIn(baseY.value, "Y") + " / 100)";
     if (!validateNumericFields([[baseX, val], [baseY, pct]])) {
       renderErrorResult(baseResult, invalidNumericMessage([baseX, baseY]));
       renderSingleLiveResult(baseLiveResult, "—");
-      copyTexts.base = "";
-      stepTexts.base = "";
-      if (copyStepsBaseBtn) copyStepsBaseBtn.disabled = true;
       return;
     }
     if (val === null || pct === null) {
@@ -629,12 +692,11 @@ export function initPercentTool({
         val === null && pct === null
       );
       renderSingleLiveResult(baseLiveResult, "—");
-      copyTexts.base = "";
-      stepTexts.base = "";
-      if (copyStepsBaseBtn) copyStepsBaseBtn.disabled = true;
       return;
     }
-    const resp = await engineCall("percent.base", { value: canonOf(baseX, val), percent: canonOf(baseY, pct) });
+    const request = { value: val, percent: pct };
+    const resp = await engineCall("percent.base", request);
+    if (!current()) return;
     if (resp.ok !== "true") {
       const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "value" ? baseX : baseY;
@@ -642,26 +704,25 @@ export function initPercentTool({
       renderErrorResult(baseResult, msg);
       renderTraceList(baseTrace, [exprLine]);
       renderSingleLiveResult(baseLiveResult, "—");
-      copyTexts.base = "";
-      stepTexts.base = "";
-      if (copyStepsBaseBtn) copyStepsBaseBtn.disabled = true;
       return;
     }
     const r = resp.result;
-    renderInlineResult(baseResult, r.label);
+    const label = formatLocaleScalarInput(r.label);
+    handoffValues.base = r.valueExact;
+    renderInlineResult(baseResult, label);
     renderTraceList(baseTrace, [exprLine]);
-    renderSingleLiveResult(baseLiveResult, r.liveResult);
-    copyTexts.base = r.label;
-    stepTexts.base = exprLine + "\n-> " + r.liveResult;
+    renderSingleLiveResult(baseLiveResult, label);
+    copyTexts.base = label;
+    stepTexts.base = exprLine + "\n-> " + label;
     if (copyStepsBaseBtn) copyStepsBaseBtn.disabled = false;
 
     const payload = {
       tool: "percent",
       calculator: "base",
-      expression: val + " ÷ (" + pct + " / 100)",
-      result: r.label,
-      ref: { traceLines: [exprLine, "→ " + r.liveResult] },
-      inputs: { value: baseX.value.trim(), percent: baseY.value.trim() },
+      expression: request.value + " ÷ (" + request.percent + " / 100)",
+      result: label,
+      ref: { traceLines: [exprLine, "→ " + label] },
+      inputs: { ...request, numberFormat: "canonical" },
     };
     if (record) {
       cancelAutoSave("percent:base");
@@ -685,8 +746,9 @@ export function initPercentTool({
   byId("copyBaseBtn").addEventListener("click", async () => {
     if (!copyTexts.base) await runBase(false);
     if (copyTexts.base) {
+      const revision = revisions.get("base");
       await copyToClipboard(copyTexts.base, byId("copyBaseBtn"), t("action.copy"), t("action.copied"));
-      await runBase(true);
+      if (revision === revisions.get("base")) await runBase(true);
     }
   });
   copyStepsBaseBtn?.addEventListener("click", () =>
@@ -704,8 +766,9 @@ export function initPercentTool({
   const copyStepsMarkupBtn = byId("copyStepsMarkupBtn");
 
   async function runMarkup(record = false, save = true) {
-    const cost = parseNum(markupCost.value, markupCost);
-    const price = parseNum(markupPrice.value, markupPrice);
+    const current = beginRun("markup", copyStepsMarkupBtn);
+    const cost = parseNum(markupCost);
+    const price = parseNum(markupPrice);
     const cTxt = fmtIn(markupCost.value, t("percent.markup.cost"));
     const pTxt = fmtIn(markupPrice.value, t("percent.markup.selling"));
     const lines = [
@@ -716,9 +779,6 @@ export function initPercentTool({
     if (!validateNumericFields([[markupCost, cost], [markupPrice, price]])) {
       renderErrorResult(markupResult, invalidNumericMessage([markupCost, markupPrice]));
       renderSingleLiveResult(markupLiveResult, "—");
-      copyTexts.markup = "";
-      stepTexts.markup = "";
-      if (copyStepsMarkupBtn) copyStepsMarkupBtn.disabled = true;
       return;
     }
     if (cost === null || price === null) {
@@ -729,12 +789,11 @@ export function initPercentTool({
         cost === null && price === null
       );
       renderSingleLiveResult(markupLiveResult, "—");
-      copyTexts.markup = "";
-      stepTexts.markup = "";
-      if (copyStepsMarkupBtn) copyStepsMarkupBtn.disabled = true;
       return;
     }
-    const resp = await engineCall("percent.markup", { cost: canonOf(markupCost, cost), sellingPrice: canonOf(markupPrice, price) });
+    const request = { cost, sellingPrice: price };
+    const resp = await engineCall("percent.markup", request);
+    if (!current()) return;
     if (resp.ok !== "true") {
       const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "sellingPrice" ? markupPrice : markupCost;
@@ -742,9 +801,6 @@ export function initPercentTool({
       renderErrorResult(markupResult, msg);
       renderTraceList(markupTrace, lines);
       renderSingleLiveResult(markupLiveResult, "—");
-      copyTexts.markup = "";
-      stepTexts.markup = "";
-      if (copyStepsMarkupBtn) copyStepsMarkupBtn.disabled = true;
       return;
     }
     const r = resp.result;
@@ -752,17 +808,17 @@ export function initPercentTool({
     const summary = paintBreakdown(markupResult, markupLiveResult, fields);
     renderTraceList(markupTrace, lines);
     copyTexts.markup = summary;
-    handoffValues.markup = r.profitText;
+    handoffValues.markup = r.profitExact;
     stepTexts.markup = lines.join("\n") + "\n→ " + summary;
     if (copyStepsMarkupBtn) copyStepsMarkupBtn.disabled = false;
 
     const payload = {
       tool: "percent",
       calculator: "markup",
-      expression: t("percent.markup.cost") + " " + cost + " · " + t("percent.markup.selling") + " " + price,
+      expression: t("percent.markup.cost") + " " + request.cost + " · " + t("percent.markup.selling") + " " + request.sellingPrice,
       result: summary,
       ref: { traceLines: [...lines, "→ " + summary] },
-      inputs: { cost: markupCost.value.trim(), sellingPrice: markupPrice.value.trim() },
+      inputs: { ...request, numberFormat: "canonical" },
     };
     if (record) {
       cancelAutoSave("percent:markup");
@@ -786,8 +842,9 @@ export function initPercentTool({
   byId("copyMarkupBtn").addEventListener("click", async () => {
     if (!copyTexts.markup) await runMarkup(false);
     if (copyTexts.markup) {
+      const revision = revisions.get("markup");
       await copyToClipboard(copyTexts.markup, byId("copyMarkupBtn"), t("action.copy"), t("action.copied"));
-      await runMarkup(true);
+      if (revision === revisions.get("markup")) await runMarkup(true);
     }
   });
   copyStepsMarkupBtn?.addEventListener("click", () =>
@@ -820,8 +877,9 @@ export function initPercentTool({
   byId("taxModeExtractBtn").addEventListener("click", () => setTaxMode("extract"));
 
   async function runTax(record = false, save = true) {
-    const amount = parseNum(taxAmount.value, taxAmount);
-    const rate = parseNum(taxRate.value, taxRate);
+    const current = beginRun("tax", copyStepsTaxBtn);
+    const amount = parseNum(taxAmount);
+    const rate = parseNum(taxRate);
     const aTxt = fmtIn(taxAmount.value, t(taxMode === "add" ? "pct.net" : "pct.total"));
     const rTxt = fmtIn(taxRate.value, t("percent.tax.rate"));
     const lines =
@@ -831,9 +889,6 @@ export function initPercentTool({
     if (!validateNumericFields([[taxAmount, amount], [taxRate, rate]])) {
       renderErrorResult(taxResult, invalidNumericMessage([taxAmount, taxRate]));
       renderSingleLiveResult(taxLiveResult, "—");
-      copyTexts.tax = "";
-      stepTexts.tax = "";
-      if (copyStepsTaxBtn) copyStepsTaxBtn.disabled = true;
       return;
     }
     if (amount === null || rate === null) {
@@ -846,12 +901,11 @@ export function initPercentTool({
         amount === null && rate === null
       );
       renderSingleLiveResult(taxLiveResult, "—");
-      copyTexts.tax = "";
-      stepTexts.tax = "";
-      if (copyStepsTaxBtn) copyStepsTaxBtn.disabled = true;
       return;
     }
-    const resp = await engineCall("percent.tax", { amount: canonOf(taxAmount, amount), ratePercent: canonOf(taxRate, rate), mode: taxMode });
+    const request = { amount, ratePercent: rate, mode: taxMode };
+    const resp = await engineCall("percent.tax", request);
+    if (!current()) return;
     if (resp.ok !== "true") {
       const msg = percentErrorMessage(resp.error);
       const targetInp = resp.error?.field === "amount" ? taxAmount : taxRate;
@@ -859,9 +913,6 @@ export function initPercentTool({
       renderErrorResult(taxResult, msg);
       renderTraceList(taxTrace, lines);
       renderSingleLiveResult(taxLiveResult, "—");
-      copyTexts.tax = "";
-      stepTexts.tax = "";
-      if (copyStepsTaxBtn) copyStepsTaxBtn.disabled = true;
       return;
     }
     const r = resp.result;
@@ -871,17 +922,17 @@ export function initPercentTool({
     const summary = paintBreakdown(taxResult, taxLiveResult, fields);
     renderTraceList(taxTrace, lines);
     copyTexts.tax = summary;
-    handoffValues.tax = taxMode === "add" ? r.totalText : r.netText;
+    handoffValues.tax = taxMode === "add" ? r.totalExact : r.netExact;
     stepTexts.tax = lines.join("\n") + "\n→ " + summary;
     if (copyStepsTaxBtn) copyStepsTaxBtn.disabled = false;
 
     const payload = {
       tool: "percent",
       calculator: "tax",
-      expression: t(taxMode === "add" ? "percent.tax.modeAdd" : "percent.tax.modeExtract") + " " + amount + " @ " + rate + "%",
+      expression: t(taxMode === "add" ? "percent.tax.modeAdd" : "percent.tax.modeExtract") + " " + request.amount + " @ " + request.ratePercent + "%",
       result: summary,
       ref: { traceLines: [...lines, "→ " + summary] },
-      inputs: { amount: taxAmount.value.trim(), ratePercent: taxRate.value.trim(), mode: taxMode },
+      inputs: { ...request, numberFormat: "canonical" },
     };
     if (record) {
       cancelAutoSave("percent:tax");
@@ -905,8 +956,9 @@ export function initPercentTool({
   byId("copyTaxBtn").addEventListener("click", async () => {
     if (!copyTexts.tax) await runTax(false);
     if (copyTexts.tax) {
+      const revision = revisions.get("tax");
       await copyToClipboard(copyTexts.tax, byId("copyTaxBtn"), t("action.copy"), t("action.copied"));
-      await runTax(true);
+      if (revision === revisions.get("tax")) await runTax(true);
     }
   });
   copyStepsTaxBtn?.addEventListener("click", () =>
@@ -925,9 +977,10 @@ export function initPercentTool({
   const copyStepsTipBtn = byId("copyStepsTipBtn");
 
   async function runTip(record = false, save = true) {
-    const bill = parseNum(tipBill.value, tipBill);
-    const pct = parseNum(tipPercent.value, tipPercent);
-    const people = parseNum(tipPeople.value, tipPeople);
+    const current = beginRun("tip", copyStepsTipBtn);
+    const bill = parseNum(tipBill);
+    const pct = parseNum(tipPercent);
+    const people = parseNum(tipPeople);
     const bTxt = fmtIn(tipBill.value, t("percent.tip.bill"));
     const tTxt = fmtIn(tipPercent.value, t("pct.tip"));
     const pTxt = fmtIn(tipPeople.value, t("percent.tip.people"));
@@ -939,9 +992,6 @@ export function initPercentTool({
     if (!validateNumericFields([[tipBill, bill], [tipPercent, pct], [tipPeople, people]])) {
       renderErrorResult(tipResult, invalidNumericMessage([tipBill, tipPercent, tipPeople]));
       renderSingleLiveResult(tipLiveResult, "—");
-      copyTexts.tip = "";
-      stepTexts.tip = "";
-      if (copyStepsTipBtn) copyStepsTipBtn.disabled = true;
       return;
     }
     if (bill === null || pct === null || people === null) {
@@ -952,12 +1002,11 @@ export function initPercentTool({
         bill === null && pct === null
       );
       renderSingleLiveResult(tipLiveResult, "—");
-      copyTexts.tip = "";
-      stepTexts.tip = "";
-      if (copyStepsTipBtn) copyStepsTipBtn.disabled = true;
       return;
     }
-    const resp = await engineCall("percent.tip", { bill: canonOf(tipBill, bill), tipPercent: canonOf(tipPercent, pct), people });
+    const request = { bill, tipPercent: pct, people };
+    const resp = await engineCall("percent.tip", request);
+    if (!current()) return;
     if (resp.ok !== "true") {
       const msg = percentErrorMessage(resp.error);
       const field = resp.error?.field;
@@ -966,9 +1015,6 @@ export function initPercentTool({
       renderErrorResult(tipResult, msg);
       renderTraceList(tipTrace, lines);
       renderSingleLiveResult(tipLiveResult, "—");
-      copyTexts.tip = "";
-      stepTexts.tip = "";
-      if (copyStepsTipBtn) copyStepsTipBtn.disabled = true;
       return;
     }
     const r = resp.result;
@@ -976,21 +1022,17 @@ export function initPercentTool({
     const summary = paintBreakdown(tipResult, tipLiveResult, fields);
     renderTraceList(tipTrace, lines);
     copyTexts.tip = summary;
-    handoffValues.tip = r.perPersonText;
+    handoffValues.tip = r.perPersonExact;
     stepTexts.tip = lines.join("\n") + "\n→ " + summary;
     if (copyStepsTipBtn) copyStepsTipBtn.disabled = false;
 
     const payload = {
       tool: "percent",
       calculator: "tip",
-      expression: "(" + bill + " × (1 + " + pct + "%)) ÷ " + people,
+      expression: "(" + request.bill + " × (1 + " + request.tipPercent + "%)) ÷ " + request.people,
       result: summary,
       ref: { traceLines: [...lines, "→ " + summary] },
-      inputs: {
-        bill: tipBill.value.trim(),
-        tipPercent: tipPercent.value.trim(),
-        people: tipPeople.value.trim(),
-      },
+      inputs: { ...request, numberFormat: "canonical" },
     };
     if (record) {
       cancelAutoSave("percent:tip");
@@ -1024,8 +1066,9 @@ export function initPercentTool({
   byId("copyTipBtn").addEventListener("click", async () => {
     if (!copyTexts.tip) await runTip(false);
     if (copyTexts.tip) {
+      const revision = revisions.get("tip");
       await copyToClipboard(copyTexts.tip, byId("copyTipBtn"), t("action.copy"), t("action.copied"));
-      await runTip(true);
+      if (revision === revisions.get("tip")) await runTip(true);
     }
   });
   copyStepsTipBtn?.addEventListener("click", () =>
@@ -1114,14 +1157,14 @@ export function initPercentTool({
   document.querySelectorAll("#card-change [data-pct-delta]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       if (!changeOrig.value.trim()) changeOrig.value = "100";
-      const base = parseNum(changeOrig.value, changeOrig);
-      if (!Number.isFinite(base)) return runChange(false);
-      const revision = beginChange();
+      const base = parseNum(changeOrig);
+      if (typeof base !== "string") return runChange(false);
+      const current = beginRun("change", copyStepsChangeBtn);
       const response = await engineCall("percent.what", {
         percent: String(100 + Number(btn.dataset.pctDelta)),
-        number: canonOf(changeOrig, base),
+        number: base,
       });
-      if (revision !== changeRevision) return;
+      if (!current()) return;
       if (response.ok !== "true") {
         const message = percentErrorMessage(response.error);
         setFieldError(changeOrig, message);
@@ -1154,8 +1197,8 @@ export function initPercentTool({
   document.querySelectorAll("#tool-percent [data-pct-handoff]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const src = btn.dataset.pctSource;
-      if (!copyTexts[src]) return;
-      const value = handoffValues[src] || copyTexts[src].replace(/%$/, "");
+      const value = handoffValues[src];
+      if (!copyTexts[src] || !value) return;
       if (btn.dataset.pctHandoff === "standard") handoffToStandard?.(value);
       else if (btn.dataset.pctHandoff === "scientific") handoffToScientific?.(value);
     });
@@ -1163,55 +1206,59 @@ export function initPercentTool({
 
   async function restoreEntry(entry) {
     const inp = entry.inputs || {};
+    // Legacy expressions use ASCII numbers in operand order. Tip includes
+    // a constant factor of 1 between the bill and the percentage.
+    const operands = String(entry.expression || "").match(/[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi) || [];
+    if (entry.calculator === "tip") operands.splice(1, 1);
     if (entry.calculator && PCT_MODES.includes(entry.calculator)) {
       setActiveMode(entry.calculator);
     }
     if (entry.calculator === "change") {
-      changeOrig.value = inp.originalValue ?? "";
-      changeNew.value = inp.newValue ?? "";
+      restoreScalar(changeOrig, inp.originalValue, inp.numberFormat, operands[0]);
+      restoreScalar(changeNew, inp.newValue, inp.numberFormat, operands[1]);
       await runChange(false);
       return "card-change";
     }
     if (entry.calculator === "percent") {
-      isWhatX.value = inp.part ?? "";
-      isWhatY.value = inp.total ?? "";
+      restoreScalar(isWhatX, inp.part, inp.numberFormat, operands[0]);
+      restoreScalar(isWhatY, inp.total, inp.numberFormat, operands[1]);
       await runPercent(false);
       return "card-percent";
     }
     if (entry.calculator === "what") {
-      whatX.value = inp.percent ?? "";
-      whatY.value = inp.number ?? "";
+      restoreScalar(whatX, inp.percent, inp.numberFormat, operands[0]);
+      restoreScalar(whatY, inp.number, inp.numberFormat, operands[1]);
       await runWhat(false);
       return "card-what";
     }
     if (entry.calculator === "discount") {
-      discountPrice.value = inp.price ?? "";
-      discountPercent.value = inp.discountPercent ?? "";
+      restoreScalar(discountPrice, inp.price, inp.numberFormat, operands[0]);
+      restoreScalar(discountPercent, inp.discountPercent, inp.numberFormat, operands[1]);
       await runDiscount(false);
       return "card-discount";
     }
     if (entry.calculator === "base") {
-      baseX.value = inp.value ?? "";
-      baseY.value = inp.percent ?? "";
+      restoreScalar(baseX, inp.value, inp.numberFormat, operands[0]);
+      restoreScalar(baseY, inp.percent, inp.numberFormat, operands[1]);
       await runBase(false);
       return "card-base";
     }
     if (entry.calculator === "markup") {
-      markupCost.value = inp.cost ?? "";
-      markupPrice.value = inp.sellingPrice ?? "";
+      restoreScalar(markupCost, inp.cost, inp.numberFormat, operands[0]);
+      restoreScalar(markupPrice, inp.sellingPrice, inp.numberFormat, operands[1]);
       await runMarkup(false);
       return "card-markup";
     }
     if (entry.calculator === "tax") {
-      taxAmount.value = inp.amount ?? "";
-      taxRate.value = inp.ratePercent ?? "";
+      restoreScalar(taxAmount, inp.amount, inp.numberFormat, operands[0]);
+      restoreScalar(taxRate, inp.ratePercent, inp.numberFormat, operands[1]);
       setTaxMode(inp.mode || "add");
       return "card-tax";
     }
     if (entry.calculator === "tip") {
-      tipBill.value = inp.bill ?? "";
-      tipPercent.value = inp.tipPercent ?? "";
-      tipPeople.value = inp.people ?? "1";
+      restoreScalar(tipBill, inp.bill, inp.numberFormat, operands[0]);
+      restoreScalar(tipPercent, inp.tipPercent, inp.numberFormat, operands[1]);
+      restoreScalar(tipPeople, inp.people ?? "1", inp.numberFormat, operands[2]);
       await runTip(false);
       return "card-tip";
     }
@@ -1222,7 +1269,8 @@ export function initPercentTool({
     const clean = String(rawVal ?? "").trim();
     if (!clean) return;
     setActiveMode("change");
-    changeOrig.value = clean;
+    blockedDrafts.delete(changeOrig);
+    changeOrig.value = formatLocaleScalarInput(clean);
     if (!changeNew.value) changeNew.value = "";
     await runChange(false);
     changeNew.focus();
@@ -1233,6 +1281,11 @@ export function initPercentTool({
   return {
     setActiveMode,
     onLocaleChanged() {
+      if (fieldLocale !== getCurrentLocale() || fieldDigits !== getDigitsMode()) {
+        for (const field of numberFields) relocalizeField(field, fieldLocale);
+        fieldLocale = getCurrentLocale();
+        fieldDigits = getDigitsMode();
+      }
       taxAmountLabel.textContent = t(taxMode === "add" ? "percent.tax.amountAdd" : "percent.tax.amountExtract");
       for (const run of [runChange, runPercent, runWhat, runDiscount, runBase, runMarkup, runTax, runTip]) {
         run(false, false);
