@@ -420,6 +420,8 @@ export function createInstrumentGraph({
   let app = "graph",
     tab = "graph",
     companionTab = "graph",
+    browseOnly = false,
+    openGraph = null,
     lcd = null,
     companion = null;
   let currentForm = null,
@@ -759,6 +761,7 @@ export function createInstrumentGraph({
     d.loading = 0;
     d.traceRequest = null;
     if (lcd) render();
+    else if (companion && !companion.hidden) renderCompanion();
   }
   // Trace entry is a short-lived editor over the plot. Neither an unfinished
   // number nor a stale worker response may move the saved cursor.
@@ -935,6 +938,22 @@ export function createInstrumentGraph({
     observer?.observe(canvas);
     return plot;
   }
+  // Keep the original engine method and limits in saved diagnostics.
+  // Translate the labels where the graph is read.
+  function diagnosticText(value) {
+    const names = new Map([
+      ["adaptive_gauss_kronrod", "graph.gauss"],
+      ["sampled_residual_search", "graph.residual"],
+      ["sampled_extremum_refinement", "graph.extremum"],
+      ["sampled_common_domain", "graph.common"],
+      ["principal_axis_reduction", "graph.principal"],
+      ["direct_evaluation", "graph.direct"],
+      ["Finite sampling can miss narrow features, isolated roots and domain breaks.", "graph.samplingLimit"],
+      ["Values are rounded to binary64 precision.", "graph.binaryRounding"],
+      ["Classification uses floating-point tolerances. Segments are samples for display.", "graph.conicLimit"],
+    ]);
+    return names.has(value) ? t(names.get(value)) : value;
+  }
   function canvasView(host, compact) {
     const wrap = igElement("div", "ig-plot"),
       canvas = igElement("canvas", "ig-canvas");
@@ -1049,8 +1068,8 @@ export function createInstrumentGraph({
     }
     const diagnostics = d.result?.solution || d.result?.conic || d.result?.frames;
     if (diagnostics) {
-      const notes = [...(diagnostics.warnings || []), ...(diagnostics.limitations || [])];
-      if (diagnostics.method) notes.unshift(t("graph.method") + " · " + diagnostics.method);
+      const notes = [...(diagnostics.warnings || []), ...(diagnostics.limitations || [])].map(diagnosticText);
+      if (diagnostics.method) notes.unshift(t("platform.graphCaption") + " · " + diagnosticText(diagnostics.method));
       if (diagnostics.truncated) notes.push(t("graph.truncated"));
       if (notes.length) host.append(igElement("output","ig-details",notes.join(" · ")));
     }
@@ -1761,59 +1780,79 @@ export function createInstrumentGraph({
     if (app === "graph" && currentForm === "table") syncTableColumns(d);
     const preview = lcd?.querySelector(".ig-root-picker canvas");
     if (preview) observer?.observe(preview);
-    if (companion) {
-      companion.replaceChildren();
-      companion.classList.add("ig-companion");
-      const title = {
-        graph: "lcd.graphTable",
-        projected: "graph.plotType",
-        conic: "lcd.conic",
-        dynamic: "lcd.parameters",
-      }[app];
-      companion.append(igElement("h2", null, t(title)));
-      const legend = igElement("div", "ig-legend");
-      if (app !== "conic") {
-        d.functions.forEach((f, i) => {
-          const plotted = d.result?.sample?.curves?.findIndex((curve) => curve.id === f.id);
-          const color = (f.color ?? (plotted >= 0 ? plotted : i) % 6) + 1;
-          const series = igElement("span", "ig-series");
-          const swatch = igElement("span", "graph-legend-c" + color, "●");
-          swatch.setAttribute("aria-hidden", "true");
-          series.append(swatch, igSeriesLabel(d, i, f.expression));
-          legend.append(series);
-        });
+    if (companion) renderCompanion();
+    if (plotFocus) plotFocus.querySelector(".ig-canvas")?.focus({ preventScroll:true });
+    repaint();
+  }
+  // Switching only the reference pane must not unmount the LCD form,
+  // commit a draft, clear a trace or send another engine request.
+  function renderCompanion() {
+    const d = getDoc();
+    const preview = lcd?.querySelector(".ig-root-picker canvas");
+    for (const canvas of companion.querySelectorAll("canvas")) observer?.unobserve(canvas);
+    companion.replaceChildren();
+    companion.classList.add("ig-companion");
+    if (browseOnly && !lcd && !d.result && !d.error && !d.loading) {
+      const launch = igElement("button", "utility-btn companion-launch", t("platform.openOnCalc"));
+      launch.type = "button";
+      launch.addEventListener("click", () => openGraph(companionTab));
+      companion.append(igElement("p", "companion-note", t("platform.noPlot")), launch);
+      return;
+    }
+    const title = {
+      graph: "lcd.graphTable",
+      projected: "graph.plotType",
+      conic: "lcd.conic",
+      dynamic: "lcd.parameters",
+    }[app];
+    companion.append(igElement("h2", null, t(title)));
+    const legend = igElement("div", "ig-legend");
+    if (app !== "conic") {
+      d.functions.forEach((f, i) => {
+        const plotted = d.result?.sample?.curves?.findIndex((curve) => curve.id === f.id);
+        const color = (f.color ?? (plotted >= 0 ? plotted : i) % 6) + 1;
+        const series = igElement("span", "ig-series");
+        const swatch = igElement("span", "graph-legend-c" + color, "●");
+        swatch.setAttribute("aria-hidden", "true");
+        series.append(swatch, igSeriesLabel(d, i, f.expression));
+        legend.append(series);
+      });
+    }
+    companion.append(legend);
+    if (d.error) companion.append(problemView(d, true));
+    else if (companionTab === "table") displayTable(companion, false);
+    else {
+      if (preview) companion.append(curvePreview());
+      else canvasView(companion, false);
+      const details = igElement("div", "ig-details"),
+        tableBox = igElement("div", "ig-table-box");
+      if (d.result?.table) {
+        tableBox.append(igElement("h3", null, t("graph.tableTitle")));
+        displayTable(tableBox, false);
+        details.append(tableBox);
       }
-      companion.append(legend);
-      if (d.error) companion.append(problemView(d, true));
-      else if (companionTab === "table") displayTable(companion, false);
-      else {
-        if (preview) companion.append(curvePreview());
-        else canvasView(companion, false);
-        const details = igElement("div", "ig-details"),
-          tableBox = igElement("div", "ig-table-box");
-        if (d.result?.table) {
-          tableBox.append(igElement("h3", null, t("graph.tableTitle")));
-          displayTable(tableBox, false);
-          details.append(tableBox);
-        }
-        const analysis = igElement("div", "ig-analysis"),
-          value = !preview && d.action ? d.result?.solution?.integral : null;
-        if (value != null) {
-          analysis.append(
-            igElement("h3", null, label(d.action)),
-            igElement("output", null, "∫ = " + igNumber(value)),
-            igElement("div", null, "[" + d.bounds.map(igNumber).join(", ") + "]"),
-          );
-        }
-        const coordinate = d.action && d.showSolution
-          ? d.result?.solution?.points?.[d.solutionIndex] : d.result?.tracePoint;
-        if (!preview && coordinate) analysis.append(igElement("div", "ig-coordinate", pointLabel(coordinate)));
-        if (app === "conic") features(analysis);
-        details.append(analysis);
-        companion.append(details);
+      const analysis = igElement("div", "ig-analysis"),
+        value = !preview && d.action ? d.result?.solution?.integral : null;
+      if (value != null) {
+        analysis.append(
+          igElement("h3", null, label(d.action)),
+          igElement("output", null, "∫ = " + igNumber(value)),
+          igElement("div", null, "[" + d.bounds.map(igNumber).join(", ") + "]"),
+        );
+      }
+      const coordinate = d.action && d.showSolution
+        ? d.result?.solution?.points?.[d.solutionIndex] : d.result?.tracePoint;
+      if (!preview && coordinate) analysis.append(igElement("div", "ig-coordinate", pointLabel(coordinate)));
+      if (app === "conic") features(analysis);
+      details.append(analysis);
+      companion.append(details);
+    }
+    if (browseOnly) {
+      for (const canvas of companion.querySelectorAll("canvas")) {
+        canvas.tabIndex = -1;
+        canvas.setAttribute("role", "img");
       }
     }
-    if (plotFocus) plotFocus.querySelector(".ig-canvas")?.focus({ preventScroll:true });
     repaint();
   }
   function edit(kind) {
@@ -1986,7 +2025,7 @@ export function createInstrumentGraph({
     const diag = d.result.solution || d.result.conic || d.result.frames;
     if (diag) {
       const description = document.createElementNS(SVG_NS,"desc");
-      description.textContent = [diag.method,diag.arithmeticTier,...(diag.warnings||[]),...(diag.limitations||[]),
+      description.textContent = [diagnosticText(diag.method),diag.arithmeticTier,...(diag.warnings||[]).map(diagnosticText),...(diag.limitations||[]).map(diagnosticText),
         diag.truncated ? t("graph.truncated") : ""].filter(Boolean).join(" · ");
       svg.append(description);
     }
@@ -2487,21 +2526,25 @@ export function createInstrumentGraph({
       app = id;
       tab = next;
       if (next !== "parameters") currentForm = null;
-      companionTab = next === "table" ? "table" : "graph";
-      if (companion && !companion.hidden)
-        for (const item of companion
-          .closest("#sciWorkbenchLayout")
-          ?.querySelectorAll("[data-wb-choice]") || []) {
-          item.setAttribute("aria-selected", String(item.dataset.wbChoice === companionTab));
-        }
       const d = getDoc();
       render();
       if (refreshPlot && !reviewingWindow() && !d.result && !d.error && (!d.loading || d.loading !== pending))
         refresh();
     },
-    mountCompanion(host) {
+    mountCompanion(host, open) {
       companion = host;
-      render();
+      openGraph = open;
+    },
+    showCompanion(next, independent, refreshText = false) {
+      if (!companion) return;
+      if (next !== companionTab || independent !== browseOnly || refreshText || !companion.hasChildNodes()) {
+        companionTab = next;
+        browseOnly = independent;
+        renderCompanion();
+      } else {
+        for (const canvas of companion.querySelectorAll("canvas")) observer?.observe(canvas);
+        repaint();
+      }
     },
     unmount() {
       if (lcd) leavePlot(true);

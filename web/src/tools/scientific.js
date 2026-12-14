@@ -303,7 +303,7 @@ export function initScientificTool({
     opener = null,
     selectedHistory = 0,
     companionTab = "calculate",
-    companionPinned = false,
+    independent = false,
     pinnedTab = null,
     clipboard = "",
     clipAnchor = null,
@@ -660,6 +660,58 @@ export function initScientificTool({
   function refreshWorksheet() {
     if (companionTab === "calculate") drawCompanionList();
   }
+  // Reuse rows by ID. A newly saved answer must not move the reader's
+  // place or interrupt keyboard focus on an earlier calculation.
+  const historyRowData = new WeakMap();
+  function refreshCompanionHistory(languageChange = false) {
+    if (surface === "mini" || companionTab !== "history") return;
+    const host = byId("sciWbSolverPane");
+    const pane = byId("sciRightWorkbench");
+    const top = pane.getBoundingClientRect().top;
+    const old = new Map([...host.querySelectorAll(".companion-history")].map(b => [b.dataset.rowId, b]));
+    const anchor = pane.scrollTop > 0 && [...old.values()].find(b => b.getBoundingClientRect().bottom > top);
+    const y = anchor ? anchor.getBoundingClientRect().top : 0;
+    const items = appHistory().slice(0, 100);
+    if (!items.length) {
+      host.replaceChildren(el("p", { className: "companion-note", text: t("platform.noCalcHistory") }));
+      return;
+    }
+    if (!old.size) host.replaceChildren();
+    const ids = new Set(items.map(row => row.id));
+    for (const [id, btn] of old) if (!ids.has(id)) btn.remove();
+    items.forEach((row, index) => {
+      const btn = old.get(row.id) || lcdButton("", () => {
+        const saved = appHistory().find(r => r.id === row.id);
+        if (!saved) return;
+        recallHistory(saved);
+        onLaunchFromCompanion?.();
+      });
+      if (host.children[index] !== btn) host.insertBefore(btn, host.children[index] || null);
+      btn.dataset.historyIndex = String(index);
+      if (!languageChange && historyRowData.get(btn) === row) return;
+      historyRowData.set(btn, row);
+      btn.dataset.rowId = row.id;
+      btn.className = "companion-history";
+      const formula = el("bdi", { className: "sci-history-math", attrs: { dir: "ltr" } });
+      const source = row.tool === "scientific" && row.inputs?.expression
+        ? row.expression.replace(/\*+|\/+/g, op => op === "*" ? "×" : op === "/" ? "÷" : op)
+        : row.expression;
+      formula.append(localizeDigits(source) + " = ", el("strong", { text: localizeDigits(row.result) }));
+      btn.replaceChildren(formula, el("span", { className: "companion-recall", text: t("platform.recall") }));
+      const notices = (historySnapshot(row)?.inputs || row.inputs)?.capsule?.warnings;
+      if (Array.isArray(notices) && notices.length)
+        btn.append(el("span", { className: "companion-warning", text: notices.join(" · ") }));
+    });
+    if (anchor?.isConnected) pane.scrollTop += anchor.getBoundingClientRect().top - y;
+  }
+  function recallHistory(row) {
+    if (row.tool !== "graphing") return restoreEntry(row);
+    const input = historySnapshot(row)?.inputs || row.inputs || {};
+    const plot = ["polar", "parametric"].includes(input.plotType) ? "projected" : "graph";
+    const mode = ["graph", "projected", "dynamic", "conic"].includes(input.instrumentApp) ? input.instrumentApp : plot;
+    setMode(mode);
+    return graph.restoreEntry(row, { recalculate: false, angleUnit });
+  }
   function historyView(host) {
     const rows = appHistory();
     host.replaceChildren();
@@ -685,10 +737,7 @@ export function initScientificTool({
     }
     rows.slice(0, 100).forEach((r, i) => {
       const b = lcdButton([r.expression + " = " + r.result, ...((historySnapshot(r)?.inputs || r.inputs)?.capsule?.warnings || [])].join(" · "), () => {
-        if (r.tool === "graphing") {
-          setMode("graph");
-          graph.restoreEntry?.(r);
-        } else restoreEntry(r);
+        recallHistory(r);
       });
       b.dataset.historyIndex = String(i);
       b.setAttribute("aria-current", String(i === selectedHistory));
@@ -730,7 +779,9 @@ export function initScientificTool({
       exactDisplay.replaceChildren(textbookResult(pretty));
       exactDisplay.setAttribute("aria-label", pretty);
     }
-    display.hidden = Boolean(pretty);
+    // A previous answer remains available through Ans and History. It is
+    // not the answer to the unfinished expression currently on the LCD.
+    display.hidden = Boolean(pretty) || (!evaluated && expression.value !== "");
     display.textContent = localizeDigits(shown);
     if (evaluated) revealWorksheetLine(pretty ? exactDisplay : display);
   }
@@ -1108,7 +1159,7 @@ export function initScientificTool({
     }
     if (next !== "parameters") graphReturn = null;
     tab = next;
-    if (!companionPinned && graphApp()) companionTab = followedView();
+    if (graphApp() || app === "calculate") followInstrument();
     lastTabs.set(app, tab);
     render();
   }
@@ -1123,9 +1174,12 @@ export function initScientificTool({
     dismissAll();
     modifier = "";
     app = next;
-    tab = requested || lastTabs.get(app) || (app === "graph" ? "graph" : LCD_TABS[app][0]);
+    // Launching Calculate always lands on an editable sheet. History is
+    // a destination the user opens explicitly, never a remembered editor.
+    tab = requested || (app === "calculate" ? "worksheet" : lastTabs.get(app))
+      || (app === "graph" ? "graph" : LCD_TABS[app][0]);
     if (!LCD_TABS[app].includes(tab)) tab = LCD_TABS[app][0];
-    if (!companionPinned) companionTab = followedView();
+    followInstrument();
     render();
     onSubmodeChanged?.(app === "calculate" ? "run" : app === "graph" && tab === "table" ? "table" : app);
   }
@@ -1223,8 +1277,11 @@ export function initScientificTool({
   function render(refreshPlot = true, languageChange = false) {
     if (!graphApp()) graph.unmount();
     if (app === "calculate") {
-      if (tab === "history") historyView(content);
-      else {
+      sheet.hidden = tab === "history";
+      if (sheet.hidden) {
+        viewport.append(sheet);
+        historyView(content);
+      } else {
         content.replaceChildren(sheet);
         paintValue();
       }
@@ -1347,6 +1404,7 @@ export function initScientificTool({
     byId("sciAlphaBtn")?.setAttribute("aria-pressed", String(!sleeping && (modifier === "alpha" || modifier === "a-lock")));
     byId("sciShiftMirrorBtn")?.setAttribute("aria-pressed", String(!sleeping && modifier === "shift"));
     refreshKeyNames();
+    if (surface !== "mini") byId("companionSettingsBtn").disabled = sleeping;
     if (sleeping) {
       status.replaceChildren();
       softbar.replaceChildren();
@@ -1411,7 +1469,7 @@ export function initScientificTool({
     const next = adjacentTab(delta);
     if (next) changeTab(next);
   }
-  function frame(kind, label, items, focus = true, selected) {
+  function frame(kind, label, items, focus = true, selected, origin) {
     if (lcdScreenStack.at(-1)?.label === label) return;
     if (!lcdScreenStack.length) {
       const f = activeField();
@@ -1424,13 +1482,13 @@ export function initScientificTool({
     const index = kind === "home" ? Math.max(0, LCD_APPS.findIndex(([id]) => id === app)) : 0;
     // Reserve zero for additions so existing category numbers keep working.
     const shortcuts = kind === "catalog" ? "0" + LCD_OPTION_KEYS : LCD_OPTION_KEYS;
-    lcdScreenStack.push({ kind, label, items, shortcuts, index: selected ?? index });
+    lcdScreenStack.push({ kind, label, items, shortcuts, index: selected ?? index, origin });
     drawChrome();
     drawOverlay(focus);
   }
   function dismissAll() {
     lcdScreenStack.length = 0;
-    if (companionTab === "home" && !companionPinned) companionTab = followedView();
+    if (!independent && ["home", "variable"].includes(companionTab)) companionTab = followedView();
     overlay?.remove();
     overlay = null;
     content.inert = false;
@@ -1446,6 +1504,10 @@ export function initScientificTool({
       if (app === "graph" && tab === "graph" && graph.traceBack()) return;
       if (inStatLab() && statLab.back()) return;
       if (aux.get(app)?.back?.()) return;
+      if (app === "calculate" && tab === "history") {
+        changeTab("worksheet");
+        return;
+      }
       if (tab === "result" && !graphApp()) {
         tab = LCD_TABS[app][0];
         render();
@@ -1468,8 +1530,8 @@ export function initScientificTool({
       return;
     }
     const closing = lcdScreenStack.pop();
-    if (closing.kind === "home" && companionTab === "home" && !companionPinned) {
-      companionTab = followedView();
+    if (!independent && (closing.kind === "home" || closing.origin === "variable")) {
+      followInstrument();
       drawCompanionList();
     }
     drawChrome();
@@ -1674,8 +1736,8 @@ export function initScientificTool({
       focus,
       selected,
     );
-    if (!companionPinned) {
-      companionTab = "home";
+    if (!independent) {
+      followInstrument();
       drawCompanionList();
     }
   }
@@ -1795,7 +1857,7 @@ export function initScientificTool({
       if (Number.isInteger(n) && n >= min && n <= max) displayPolicy[key] = n;
     }
   }
-  function showMenu(key, selected) {
+  function showMenu(key, selected, focus = true) {
     if (app === "stat" && key === "tools") {
       frame("menu", t("sci.tools"), LCD_TABS.stat.filter(k => k !== "result").map(k => ({
         label: nameOfTab(k), run: () => changeTab(k),
@@ -1987,7 +2049,11 @@ export function initScientificTool({
     };
     const [label, items] = menus[key];
     if (key === "catalog") frame("catalog", label, items, true, catalogHistory.length ? 0 : 1);
-    else frame("menu", label, items, true, selected);
+    else frame("menu", label, items, focus, selected, key);
+    if (key === "variable" && !independent) {
+      followInstrument();
+      drawCompanionList();
+    }
   }
   function openChoices(control) {
     frame(
@@ -2333,7 +2399,8 @@ export function initScientificTool({
     }
     const inField = ev.target.matches?.("input,textarea,select,[contenteditable=true]");
     if (inField && !viewport.contains(ev.target)) return;
-    if (ev.target.closest?.(".sci-wb-tabs, .ig-edit-error")) return;
+    if (ev.target.closest?.(".sci-wb-tabs, .ig-edit-error, .companion-header, .companion-history") &&
+        !/^[0-9+*/.()=-]$/.test(ev.key)) return;
     if (ev.target.closest?.(".sheet-review") && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
         "PageUp", "PageDown", "Home", "End", "Backspace"].includes(ev.key)) return;
     if (ev.target.closest?.(".sci-right-workbench[aria-modal=true]") ||
@@ -2439,7 +2506,8 @@ export function initScientificTool({
     LCD_APPS.forEach(([id, , glyph], i) => {
       const shortcut = LCD_OPTION_KEYS[i];
       const button = lcdButton("", () => {
-        setApp(id);
+        if (independent) setApp(id);
+        else visitPanel(() => setApp(id));
         onLaunchFromCompanion?.();
       }, { "aria-keyshortcuts": shortcut });
       button.dataset.launchApp = id;
@@ -2451,14 +2519,16 @@ export function initScientificTool({
       directory.append(button);
     });
     host.replaceChildren(el("h2", { className: "sci-directory-title", text: t("home.choose") }), directory);
+    if (independent) directory.before(el("p", { className: "companion-note", text: t("platform.browseHint") }));
     syncHomeHighlight();
   }
   function drawCompanionList(languageChange = false) {
     if (surface === "mini") return;
     const host = byId("sciWbSolverPane");
     if (!host) return;
-    const documentApp = companionPinned && companionApps.has(companionTab) ? companionTab : app;
-    const displayedTab = companionPinned ? pinnedTab : tab;
+    syncPanelControls();
+    const documentApp = independent && companionApps.has(companionTab) ? companionTab : app;
+    const displayedTab = independent ? pinnedTab || tab : tab;
     const name = aux.get(documentApp)?.documentName?.();
     const directory = companionTab === "home";
     const documentLabel = name || title(documentApp);
@@ -2467,6 +2537,8 @@ export function initScientificTool({
       ? documentLabel === tabLabel ? documentLabel : [documentLabel, tabLabel].join(" · ")
       : companionTab === "history" ? t("label.history") : companionTab === "variable" ? t("lcd.variables") : t("sci." + companionTab);
     const graphPane = ["graph", "table"].includes(companionTab);
+    if (graphPane && graphApp()) byId("companionDocument").textContent = title(app);
+    byId("companionHomeBtn").hidden = directory || !companionApps.has(documentApp);
     byId("sciWbGraphPane").hidden = !graphPane;
     host.hidden = graphPane;
     host.classList.remove("hidden");
@@ -2495,6 +2567,7 @@ export function initScientificTool({
       const preserved = answer?.text || "";
       const notes = answer?.notes ?? makeCapsule({ ...(answer?.data || {}), bindings: {} }).warnings;
       host.replaceChildren(...[preserved,...notes.filter(w => !preserved.includes(w))].filter(Boolean).map(text => el("p", { text })));
+      if (!host.hasChildNodes()) host.append(el("p", { className: "companion-note", text: t("platform.emptyResult") }));
       return;
     }
     if (companionTab === "stat") {
@@ -2514,11 +2587,11 @@ export function initScientificTool({
       aux.get(companionTab).renderCompanion(host, languageChange === true);
       return;
     }
-    if (["graph", "table"].includes(companionTab)) {
-      byId("sciWbGraphPane").hidden = false;
-      host.hidden = true;
+    if (graphPane) {
+      graph.showCompanion(companionTab, independent, languageChange === true);
+      return;
     }
-    if (companionTab === "history") historyView(host);
+    if (companionTab === "history") refreshCompanionHistory(languageChange === true);
     if (companionTab === "variable")
       host.replaceChildren(
         ...variables().map((i) =>
@@ -2530,31 +2603,144 @@ export function initScientificTool({
         ),
       );
   }
+  // Only the right pane owns this stack. Store view names and scroll offsets,
+  // never a copy of a worksheet, cursor, graph data or undo history.
+  const panelTrail = [];
+  let movingFromPanel = false;
+  function panelPosition() {
+    return {
+      panel: companionTab, app, tab: independent ? pinnedTab : tab,
+      top: byId("sciRightWorkbench").scrollTop,
+      inner: byId(["graph", "table"].includes(companionTab) ? "sciWbGraphPane" : "sciWbSolverPane").scrollTop,
+    };
+  }
+  function visitPanel(run) {
+    panelTrail.push(panelPosition());
+    if (panelTrail.length > 32) panelTrail.shift();
+    movingFromPanel = true;
+    try { run(); } finally { movingFromPanel = false; }
+  }
+  function currentPanel() {
+    if (lcdScreenStack.some(f => f.origin === "variable")) return "variable";
+    if (lcdScreenStack.some(f => f.kind === "home")) return "home";
+    if (app === "calculate" && tab === "history") return "history";
+    return followedView();
+  }
+  function followInstrument() {
+    if (independent) return;
+    if (!movingFromPanel) panelTrail.length = 0;
+    companionTab = currentPanel();
+  }
+  function syncPanelControls() {
+    const workbench = byId("sciRightWorkbench");
+    workbench.dataset.mode = independent ? "independent" : "linked";
+    const previous = byId("companionBackBtn");
+    const backLabel = independent || panelTrail.length ? "platform.panelBack" : "platform.calcBack";
+    previous.title = t(backLabel);
+    previous.setAttribute("aria-label", t(backLabel));
+    previous.disabled = independent && !panelTrail.length && companionTab === "home";
+    byId("companionLinkBtn").setAttribute("aria-pressed", String(!independent));
+    byId("companionPinBtn").setAttribute("aria-pressed", String(independent));
+    byId("companionSettingsBtn").disabled = lcdScreenStack.at(-1)?.kind === "sleep";
+  }
+  function choosePanelMode(free) {
+    if (free === independent) return;
+    independent = free;
+    pinnedTab = tab;
+    panelTrail.length = 0;
+    if (!independent) companionTab = currentPanel();
+    drawCompanionList();
+  }
+  function previousPanel() {
+    const overlay = lcdScreenStack.at(-1);
+    if (!independent && overlay && overlay.kind !== "home" && overlay.origin !== "variable") {
+      hw.flash("back");
+      back();
+      return;
+    }
+    const prior = panelTrail.pop();
+    if (!prior) {
+      if (!independent) {
+        if (["history", "variable", "home"].includes(companionTab) && currentPanel() !== companionTab) {
+          companionTab = currentPanel();
+          drawCompanionList();
+        } else {
+          hw.flash("back");
+          back();
+        }
+      } else {
+        companionTab = "home";
+        drawCompanionList();
+      }
+      return;
+    }
+    movingFromPanel = true;
+    try {
+      if (independent) pinnedTab = prior.tab;
+      else {
+        if (prior.app !== app || prior.tab !== tab || lcdScreenStack.length)
+          setApp(prior.app, prior.tab);
+        if (prior.panel === "home") home(false);
+        else if (prior.panel === "variable") showMenu("variable", 0, false);
+      }
+      companionTab = prior.panel;
+      drawCompanionList();
+      byId("sciRightWorkbench").scrollTop = prior.top;
+      byId(["graph", "table"].includes(companionTab) ? "sciWbGraphPane" : "sciWbSolverPane").scrollTop = prior.inner;
+    } finally { movingFromPanel = false; }
+  }
   function companion(next) {
-    // Graph and Table have their own tabs. Keep a route to every
-    // application here, even when the instrument is behind a phone sheet.
-    const current = lcdScreenStack.at(-1)?.kind === "home" || !companionApps.has(app) ? "home" : app;
-    companionTab = next === "app" ? current : next;
-    byId("sciWbGraphPane").hidden = !["graph", "table"].includes(next);
-    const panel = byId("sciWbSolverPane");
-    panel.hidden = ["graph", "table"].includes(next);
-    panel.classList.remove("hidden");
-    for (const b of byId("sciWorkbenchLayout").querySelectorAll("[data-wb-choice]"))
-      b.setAttribute("aria-selected", String(b.dataset.wbChoice === next));
-    if (["graph", "table"].includes(next))
-      setApp(graphApp() && LCD_TABS[app].includes(next) ? app : "graph", next);
-    else drawCompanionList();
+    const current = !companionApps.has(app) || (!independent && lcdScreenStack.at(-1)?.kind === "home") ? "home" : app;
+    const target = next === "app" ? current : next;
+    if (companionTab === target) return;
+    visitPanel(() => {
+      if (!independent) {
+        if (target === "home") return home(false);
+        if (target === "history") {
+          selectedHistory = 0;
+          setApp("calculate", "history");
+          return;
+        }
+        if (target === "variable") return showMenu("variable", 0, false);
+        if (next === "app" && (lcdScreenStack.length || tab === "history")) {
+          setApp(app, app === "calculate" ? "worksheet" : tab);
+          return;
+        }
+      }
+      if (!independent && ["graph", "table"].includes(target)) {
+        if (graphApp() && LCD_TABS[app].includes(target) && !lcdScreenStack.length) changeTab(target);
+        else setApp(graphApp() && LCD_TABS[app].includes(target) ? app : "graph", target);
+        return;
+      }
+      if (independent && companionApps.has(target)) pinnedTab = tab;
+      companionTab = target;
+      drawCompanionList();
+    });
   }
   if (surface !== "mini") {
-    const pin = byId("companionPinBtn");
-    pin.addEventListener("click", () => {
-      companionPinned = !companionPinned;
-      pinnedTab = tab;
-      pin.setAttribute("aria-pressed", String(companionPinned));
-      pin.dataset.i18n = companionPinned ? "platform.follow" : "platform.pin";
-      pin.textContent = t(pin.dataset.i18n);
-      if (!companionPinned) companionTab = lcdScreenStack.at(-1)?.kind === "home" ? "home" : followedView();
-      drawCompanionList();
+    byId("companionPinBtn").addEventListener("click", () => choosePanelMode(true));
+    byId("companionLinkBtn").addEventListener("click", () => choosePanelMode(false));
+    byId("companionBackBtn").addEventListener("click", previousPanel);
+    byId("companionHomeBtn").addEventListener("click", () => {
+      if (independent) companion("home");
+      else {
+        hw.flash("home");
+        visitPanel(() => home(false));
+      }
+    });
+    byId("companionSettingsBtn").addEventListener("click", () => {
+      hw.flash("settings");
+      showMenu("settings");
+      if (byId("sciRightWorkbench").getAttribute("aria-modal") === "true") onLaunchFromCompanion?.();
+    });
+    byId("sciRightWorkbench").addEventListener("keydown", ev => {
+      if (ev.defaultPrevented || ev.isComposing || ev.key !== "Escape" || ev.altKey || ev.metaKey || ev.ctrlKey ||
+          ev.target.closest("input, textarea, select, [contenteditable=true], [aria-modal=true], .ig-edit-error")) return;
+      if (!independent && !panelTrail.length) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      previousPanel();
+      byId("companionBackBtn").focus({ preventScroll: true });
     });
     const tabs = byId("sciWorkbenchLayout").querySelector(".sci-wb-tabs");
     const choices = [
@@ -2602,7 +2788,10 @@ export function initScientificTool({
       ev.preventDefault();
       items[(next + items.length) % items.length].focus();
     });
-    graph.mountCompanion(byId("sciWbGraphPane"));
+    graph.mountCompanion(byId("sciWbGraphPane"), next => {
+      setApp("graph", next);
+      onLaunchFromCompanion?.();
+    });
   }
   function applySettings(s) {
     if (!s) return;
@@ -2724,7 +2913,7 @@ export function initScientificTool({
       LCD_TABS[app].includes(saved.tab) || (graphApp() && saved.tab === "parameters")
         ? saved.tab
         : LCD_TABS[app][0];
-    if (!companionPinned) companionTab = followedView();
+    followInstrument();
     angleUnit = o.angleUnit;
     graphAngle = o.graphAngle;
     numberFormat = o.numberFormat;
@@ -2905,6 +3094,7 @@ export function initScientificTool({
       } else render(false, true);
       if (selected >= 0) home(focusHome, selected);
     },
+    onHistoryUpdated: refreshCompanionHistory,
     onMemoryUpdated: drawCompanionList,
   };
 }

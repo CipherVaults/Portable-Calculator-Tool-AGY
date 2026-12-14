@@ -683,6 +683,7 @@ async function boot() {
     : launch.view || (VALID_TOOLS.has(state.lastRoute) ? state.lastRoute : "date");
 
   let sharedMemoryBank = loadMemoryBank();
+  let scientificTool = null;
   let historyVisibleLimit = HISTORY_PAGE_SIZE;
   const expandedWorkingIds = new Set();
   const pendingParentByCard = new Map();
@@ -1430,6 +1431,7 @@ async function boot() {
     }
 
     historyEntries.unshift(entry);
+    scientificTool?.onHistoryUpdated();
     const isProtected = isProtectedEntry(entry);
     if (isProtected) historyProtectedCount += 1;
     else historyUnprotectedCount += 1;
@@ -1469,6 +1471,7 @@ async function boot() {
   }
 
   function renderHistory(reuseRows = false) {
+    scientificTool?.onHistoryUpdated();
     const filter = currentHistoryFilter();
     historyRenderedFilter = filter;
     if (!reuseRows) {
@@ -2570,7 +2573,6 @@ async function boot() {
 
   let specimenView = null;
   let standardTool = null;
-  let scientificTool = null;
   let programmerTool = null;
   let unitsTool = null;
   let graphingTool = null;

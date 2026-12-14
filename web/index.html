@@ -273,9 +273,37 @@
         <!-- Synchronized Right Scientific Workbench (ArtCraft 02A: Archival White Graph + Side-by-Side Functions & Value Table) -->
         <section class="sci-right-workbench" id="sciRightWorkbench" aria-label="Scientific Pro Workbench" data-i18n-aria-label="access.sciBench">
           <div class="companion-header">
-            <button type="button" id="phoneInstrumentBtn" class="utility-btn" data-i18n="db.back">Back</button>
-            <span id="companionDocument" class="credit-pill"></span>
-            <button type="button" id="companionPinBtn" class="utility-btn" aria-pressed="false" data-i18n="platform.pin">Pin view</button>
+            <div class="companion-nav">
+              <button type="button" id="phoneInstrumentBtn" class="utility-btn" data-i18n-title="access.jumpCalculator" data-i18n-aria-label="access.jumpCalculator">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M8 6h8v4H8zM9 14h.3m5.5 0h.3M9 18h.3m5.5 0h.3"/></svg>
+              </button>
+              <button type="button" id="companionBackBtn" class="utility-btn">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l-7 7 7 7M3 12h17"/></svg>
+                <span data-i18n="db.back">Back</span>
+              </button>
+              <button type="button" id="companionHomeBtn" class="utility-btn" data-i18n-title="lcd.apps" data-i18n-aria-label="lcd.apps">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-7v-6h-4v6H3z"/></svg>
+              </button>
+              <span id="companionDocument"></span>
+            </div>
+            <div class="companion-tools">
+              <div class="companion-modes" role="group" data-i18n-aria-label="platform.companion">
+                <button id="companionLinkBtn" type="button" aria-pressed="true" data-i18n-title="platform.followTip" aria-describedby="companionLinkHint">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6m-5-1 3.6-3.6a4.25 4.25 0 0 1 6 6L16 14m-2 2-3.6 3.6a4.25 4.25 0 0 1-6-6L8 10"/></svg>
+                  <span data-i18n="platform.follow">Linked</span>
+                </button>
+                <button id="companionPinBtn" type="button" aria-pressed="false" data-i18n-title="platform.pinTip" aria-describedby="companionPinHint">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="7.5" height="16" rx="1.5"/><rect x="14" y="4" width="7.5" height="16" rx="1.5"/></svg>
+                  <span data-i18n="platform.pin">Independent</span>
+                </button>
+              </div>
+              <button id="companionSettingsBtn" type="button" class="utility-btn" data-i18n-title="platform.instrumentSettings" data-i18n-aria-label="platform.instrumentSettings">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9m4 0h5M3 12h4m4 0h10M3 18h11m4 0h3"/><circle cx="14" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg>
+                <span data-i18n="sci.barSettings">Settings</span>
+              </button>
+            </div>
+            <span id="companionLinkHint" data-i18n="platform.followTip" hidden></span>
+            <span id="companionPinHint" data-i18n="platform.pinTip" hidden></span>
           </div>
           <div class="sci-wb-topbar">
             <div class="sci-wb-tabs" role="tablist" aria-label="Scientific workbench panels" data-i18n-aria-label="access.sciPanels"></div>
