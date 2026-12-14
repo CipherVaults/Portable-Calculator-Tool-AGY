@@ -892,6 +892,8 @@
   "modal.settings.contrastMoreHint": "Текст и элементы управления лучше видны. Этот режим включён по умолчанию.",
   "modal.settings.contrastNormalHint": "Использует обычные, более мягкие цвета этой темы.",
   "modal.settings.contrastSystemHint": "Используется настройка контрастности устройства.",
+  "modal.settings.sectionMenu": "Перейти к разделу",
+  "modal.settings.backToSections": "Вернуться к разделам",
   "modal.settings.sectionWorkspace": "Рабочая область и фокус",
   "modal.settings.mobileAppearance": "Тема и язык",
   "modal.settings.sectionAppearance": "Оформление и язык",

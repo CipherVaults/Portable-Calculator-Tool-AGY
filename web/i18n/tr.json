@@ -884,6 +884,8 @@
   "modal.settings.contrastMoreHint": "Metin ve denetimlerin daha kolay görülmesini sağlar. Varsayılan ayardır.",
   "modal.settings.contrastNormalHint": "Bu temanın daha yumuşak olan normal renklerini kullanır.",
   "modal.settings.contrastSystemHint": "Cihazınızın karşıtlık ayarını izler.",
+  "modal.settings.sectionMenu": "Bölüme git",
+  "modal.settings.backToSections": "Bölümlere dön",
   "modal.settings.sectionWorkspace": "Çalışma alanı ve odak",
   "modal.settings.mobileAppearance": "Tema ve dil",
   "modal.settings.sectionAppearance": "Görünüm ve dil",

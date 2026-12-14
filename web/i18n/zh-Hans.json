@@ -880,6 +880,8 @@
   "modal.settings.contrastMoreHint": "让文字和控件更清晰。这是默认选项。",
   "modal.settings.contrastNormalHint": "使用此主题常规的柔和配色。",
   "modal.settings.contrastSystemHint": "跟随设备的对比度设置。",
+  "modal.settings.sectionMenu": "跳转到分区",
+  "modal.settings.backToSections": "返回分区列表",
   "modal.settings.sectionWorkspace": "工作区与专注模式",
   "modal.settings.mobileAppearance": "外观与语言",
   "modal.settings.sectionAppearance": "外观与语言",

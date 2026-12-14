@@ -884,6 +884,8 @@
   "modal.settings.contrastMoreHint": "Makes text and controls easier to see. This is the default.",
   "modal.settings.contrastNormalHint": "Uses the usual softer colors for this theme.",
   "modal.settings.contrastSystemHint": "Follows your device’s contrast preference.",
+  "modal.settings.sectionMenu": "Jump to section",
+  "modal.settings.backToSections": "Back to sections",
   "modal.settings.sectionWorkspace": "Workspace & Focus",
   "modal.settings.mobileAppearance": "Theme & Language",
   "modal.settings.sectionAppearance": "Appearance & Language",

@@ -884,6 +884,8 @@
   "modal.settings.contrastMoreHint": "Macht Text und Bedienelemente besser sichtbar. Das ist die Voreinstellung.",
   "modal.settings.contrastNormalHint": "Verwendet die gewohnten, dezenteren Farben dieses Designs.",
   "modal.settings.contrastSystemHint": "Übernimmt die Kontrasteinstellung deines Geräts.",
+  "modal.settings.sectionMenu": "Zum Abschnitt springen",
+  "modal.settings.backToSections": "Zurück zur Übersicht",
   "modal.settings.sectionWorkspace": "Arbeitsbereich und Fokus",
   "modal.settings.mobileAppearance": "Design und Sprache",
   "modal.settings.sectionAppearance": "Darstellung und Sprache",

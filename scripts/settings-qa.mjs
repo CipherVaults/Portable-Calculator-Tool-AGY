@@ -298,9 +298,19 @@ try {
   const future = '{"schemaVersion":3,"future":"other writer"}';
   await settingsRecord(future, "normal");
   await page.locator("[data-theme-choice=retro]").click();
-  await page.locator("#settingsSaveError").waitFor();
+  const alert = page.locator("#settingsSaveError");
+  await alert.waitFor();
+  await page.waitForFunction(() => {
+    const el = document.getElementById("settingsSaveError");
+    const r = el.getBoundingClientRect();
+    const pane = document.getElementById("settingsScroll").getBoundingClientRect();
+    return el.previousElementSibling.contains(document.getElementById("settingsThemeToggle")) &&
+      r.height && r.top >= pane.top && r.bottom <= pane.bottom;
+  });
   await page.locator("[data-contrast-choice=high]").click();
   await page.waitForFunction(() => document.querySelector("[data-contrast-choice=normal]").checked);
+  await page.waitForFunction(() =>
+    document.getElementById("settingsSaveError").previousElementSibling.id === "settingsContrastToggle");
   assert.equal(await settingsRecord(), future);
   assert.deepEqual(await page.evaluate(() => [
     document.documentElement.dataset.themePref, document.documentElement.dataset.contrastPref,
@@ -312,6 +322,7 @@ try {
     await page.waitForFunction(value => document.documentElement.dataset.themePref === value, theme);
     assert(await page.locator("#settingsFinishField").isVisible());
   }
+  await alert.waitFor({ state: "hidden" });
   const radio = page.locator('input[data-contrast-choice=system]');
   await radio.check();
   await page.waitForFunction(() => localStorage.getItem("pcalc:v1:contrast") === "system");
@@ -352,12 +363,12 @@ try {
         await page.locator('html[data-scale="' + scale + '"]').waitFor();
         const layout = await page.locator(".settings-shell").evaluate(shell => {
           const bounds = shell.getBoundingClientRect();
-          const pane = shell.querySelector(".settings-scroll");
-          const selectors = ".modal-header, #settingsModalTitle, #closeSettingsXBtn, #settingsSectionSelect, #closeSettingsBtn, .settings-modal-footer, .settings-scroll";
+          const selectors = ".modal-header, #settingsModalTitle, #closeSettingsXBtn, #settingsSectionSelect, #closeSettingsBtn, .settings-modal-footer, .settings-sections, .settings-up, [data-settings-target]";
           const clipped = [...shell.querySelectorAll(selectors)].filter(el => {
             const r = el.getBoundingClientRect();
             return r.width > 0 && (r.left < bounds.left - 1 || r.right > bounds.right + 1 ||
-              r.top < bounds.top - 1 || r.bottom > bounds.bottom + 1);
+              r.top + shell.scrollTop < bounds.top - 1 ||
+              r.bottom + shell.scrollTop > bounds.top + shell.clientTop + shell.scrollHeight + 2);
           }).map(n => n.id || n.className);
           const choices = [...shell.querySelectorAll("[data-sci-finish-choice]")];
           const fits = choices.filter(el => {
@@ -365,10 +376,52 @@ try {
             return rect.width >= 44 && rect.height >= 44 &&
               el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1;
           });
-          return { clipped, overflow: pane.scrollWidth > pane.clientWidth + 1, fits: fits.length };
+          // At the finish field the header, jump controls and footer should
+          // have completely scrolled away even in landscape.
+          shell.querySelector("#settingsFinishField").scrollIntoView({ block: "center" });
+          const covered = [...shell.querySelectorAll(".modal-header, .settings-rail, .settings-mobile-nav, .settings-modal-footer")].filter(el => {
+            const r = el.getBoundingClientRect();
+            return r.height && r.bottom > bounds.top && r.top < bounds.bottom;
+          });
+          return { clipped, overflow: shell.scrollWidth > shell.clientWidth + 1,
+            fits: fits.length, obstruction: covered.map(el => el.className) };
         });
-        assert.deepEqual(layout, { clipped: [], overflow: false, fits: 4 }, [lang, width, scale].join(" / "));
+        assert.deepEqual(layout, { clipped: [], overflow: false, fits: 4, obstruction: [] }, [lang, width, scale].join(" / "));
       }
+    }
+  }
+  for (const [width, height] of [[390, 844], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    const menu = page.locator("#settingsSectionSelect");
+    if (width === 390) {
+      await menu.focus();
+      await page.keyboard.press("Home");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("ArrowDown");
+      assert.equal(await menu.inputValue(), "scientific");
+      assert.ok(await menu.evaluate(n => n === document.activeElement));
+      await page.keyboard.press("Enter");
+      assert.equal(await page.evaluate(() => document.activeElement.id), "settings-scientific");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+    }
+    for (const id of ["scientific", "scientific", "workspace", "appearance", "date", "percentage", "history"]) {
+      const link = page.locator('[data-settings-target="' + id + '"]');
+      if (await menu.isVisible()) await menu.selectOption(id);
+      else {
+        await link.focus();
+        await page.keyboard.press("Enter");
+      }
+      const title = page.locator("#settings-" + id);
+      assert.ok(await title.evaluate(n => {
+        const bounds = n.closest("#settingsScroll").getBoundingClientRect();
+        const r = n.getBoundingClientRect();
+        return document.activeElement === n && r.top >= bounds.top && r.bottom <= bounds.bottom;
+      }), id);
+      await page.keyboard.press("Tab");
+      assert.ok(await page.locator(".settings-up:focus").isVisible());
+      await page.keyboard.press("Enter");
+      assert.ok(await (width === 390 ? menu : link).evaluate(n => document.activeElement === n));
     }
   }
   await page.keyboard.press("Escape");

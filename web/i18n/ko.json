@@ -880,6 +880,8 @@
   "modal.settings.contrastMoreHint": "글자와 조작 버튼이 더 잘 보입니다. 기본 설정입니다.",
   "modal.settings.contrastNormalHint": "기본 테마의 부드러운 색상을 사용합니다.",
   "modal.settings.contrastSystemHint": "기기의 대비 설정을 따릅니다.",
+  "modal.settings.sectionMenu": "섹션으로 이동",
+  "modal.settings.backToSections": "섹션 목록으로 돌아가기",
   "modal.settings.sectionWorkspace": "작업 공간 및 집중 모드",
   "modal.settings.mobileAppearance": "화면 및 언어",
   "modal.settings.sectionAppearance": "화면 및 언어",

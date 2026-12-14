@@ -100,43 +100,86 @@ export function initModals({
 
   const scrollPane = byId("settingsScroll");
   const sectionSelect = byId("settingsSectionSelect");
-  const sectionLinks = Array.from(settingsModal.querySelectorAll("[data-settings-target]"));
-  const sectionHeadings = sectionLinks.map(link => byId("settings-" + link.dataset.settingsTarget));
-  function markSection(id) {
-    sectionSelect.value = id;
-    for (const link of sectionLinks) {
-      if (link.dataset.settingsTarget === id) link.setAttribute("aria-current", "location");
-      else link.removeAttribute("aria-current");
-    }
+  const saveError = byId("settingsSaveError");
+  function resetWarning() {
+    scrollPane.querySelector(".modal-header").after(saveError);
   }
-  function showSection(id, focus = false) {
+  saveError.addEventListener("settings-write-failed", event => {
+    const target = event.detail;
+    const row = target?.closest(".settings-category > *");
+    if (!row || !scrollPane.contains(row) || !row.getClientRects().length) {
+      resetWarning();
+      return;
+    }
+    row.after(saveError);
+    requestAnimationFrame(() => {
+      if (!saveError.hidden && target === document.activeElement && row.nextElementSibling === saveError) {
+        saveError.scrollIntoView({ block: "nearest" });
+      }
+    });
+  });
+  const sectionLinks = Array.from(settingsModal.querySelectorAll("[data-settings-target]"));
+  // A single scroll surface leaves the whole dialog available for reading.
+  // Navigation is an action. Do not turn the last choice into a selection
+  // that prevents jumping to the same heading twice.
+  function showSection(id) {
     const heading = byId("settings-" + id);
     if (!heading || !scrollPane.contains(heading)) return;
-    const delta = heading.parentElement.getBoundingClientRect().top - scrollPane.getBoundingClientRect().top;
-    scrollPane.scrollTop += delta;
-    markSection(id);
-    if (focus) heading.focus({ preventScroll: true });
+    const section = heading.closest(".settings-category");
+    scrollPane.scrollTop += section.getBoundingClientRect().top - scrollPane.getBoundingClientRect().top;
+    heading.focus({ preventScroll: true });
   }
   for (const link of sectionLinks) {
-    link.addEventListener("click", event => showSection(link.dataset.settingsTarget, event.detail === 0));
+    const id = link.dataset.settingsTarget;
+    link.addEventListener("click", () => showSection(id));
+    const heading = byId("settings-" + id);
+    const back = el("button", {
+      type: "button", className: "settings-up", text: "↑",
+      attrs: {
+        "aria-label": t("modal.settings.backToSections"),
+        "data-i18n-aria-label": "modal.settings.backToSections",
+        "title": t("modal.settings.backToSections"),
+        "data-i18n-title": "modal.settings.backToSections",
+      },
+    });
+    const row = el("div", { className: "settings-heading" });
+    heading.before(row);
+    row.append(heading, back);
+    back.addEventListener("click", () => {
+      scrollPane.scrollTop = 0;
+      const target = sectionSelect.getClientRects().length ? sectionSelect : link;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "nearest" });
+    });
   }
-  sectionSelect.addEventListener("change", () => showSection(sectionSelect.value));
-  function syncVisibleSection() {
-    if (!scrollPane.clientHeight) return;
-    const bounds = scrollPane.getBoundingClientRect();
-    const marker = bounds.top + Math.min(72, bounds.height / 4);
-    const visible = sectionHeadings.filter(heading => heading.parentElement.getClientRects().length);
-    let active = visible[0];
-    for (const heading of visible) {
-      if (heading.parentElement.getBoundingClientRect().top <= marker) active = heading;
+  // A collapsed native select emits change on every arrow or type-ahead
+  // key. Give keyboard users a chance to reach the second item and beyond.
+  let browsingSections = false;
+  function jumpToSelection() {
+    const id = sectionSelect.value;
+    browsingSections = false;
+    sectionSelect.value = "";
+    if (id) showSection(id);
+  }
+  sectionSelect.addEventListener("keydown", event => {
+    if (event.isComposing) return;
+    if (event.key === "Enter" && browsingSections && sectionSelect.value) {
+      event.preventDefault();
+      jumpToSelection();
+      return;
     }
-    if (scrollPane.scrollTop > 0 && Math.ceil(scrollPane.scrollTop + scrollPane.clientHeight) >= scrollPane.scrollHeight)
-      active = visible.at(-1);
-    if (active) markSection(active.id.slice("settings-".length));
-  }
-  scrollPane.addEventListener("scroll", syncVisibleSection, { passive: true });
-  new ResizeObserver(syncVisibleSection).observe(scrollPane);
-  markSection("workspace");
+    if (event.altKey || event.ctrlKey || event.metaKey || event.key === " ") {
+      browsingSections = false;
+    } else if (event.key.length === 1 ||
+        ["ArrowDown", "ArrowUp", "Home", "End", "PageDown", "PageUp"].includes(event.key)) {
+      browsingSections = true;
+    }
+  });
+  sectionSelect.addEventListener("pointerdown", () => { browsingSections = false; });
+  sectionSelect.addEventListener("blur", () => { browsingSections = false; });
+  sectionSelect.addEventListener("change", () => {
+    if (!browsingSections) jumpToSelection();
+  });
   settingsModal.querySelectorAll("[data-settings-icon]").forEach(node => mountIcon(node, node.dataset.settingsIcon, 17));
   byId("settingsFormatLink").addEventListener("click", () => {
     showSection("appearance");
@@ -233,6 +276,10 @@ export function initModals({
     const opener = trigger || document.activeElement;
     lastTriggers.set(modal, opener && opener !== document.body ? opener : null);
     modal.classList.remove("hidden");
+    if (modal === settingsModal) {
+      resetWarning();
+      scrollPane.scrollTop = 0;
+    }
     const closeBtn = modal.querySelector(".modal-close-x");
     if (closeBtn) closeBtn.focus();
   }

@@ -1676,14 +1676,15 @@
 <!-- SETTINGS MODAL (ArtCraft 04A: Focus Profiles & Hardware Preferences)  -->
 <!-- ===================================================================== -->
 <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
-  <div class="modal-card modal-card-wide settings-shell">
+  <div class="modal-card modal-card-wide settings-shell" id="settingsScroll">
     <header class="modal-header">
       <h2 class="modal-title" id="settingsModalTitle"><span class="settings-header-icon" data-settings-icon="mini" aria-hidden="true"></span><span aria-hidden="true">PCT / </span><span data-i18n="modal.settings.title">Settings</span></h2>
       <button class="modal-close-x" id="closeSettingsXBtn" type="button" data-i18n-aria-label="window.close" aria-label="Close">×</button>
     </header>
+    <p id="settingsSaveError" role="alert" class="settings-error" hidden data-i18n="modal.settings.saveError">Your settings could not be saved on this device.</p>
     <div class="settings-body">
       <nav class="settings-rail" aria-labelledby="settingsNavLabel">
-        <strong id="settingsNavLabel" data-i18n="modal.settings.title">Settings</strong>
+        <span id="settingsNavLabel" class="sr-only" data-i18n="modal.settings.sectionMenu">Jump to section</span>
         <button type="button" data-settings-target="workspace"><span data-settings-icon="focus" aria-hidden="true"></span><span data-i18n="modal.settings.sectionWorkspace">Workspace &amp; Focus</span></button>
         <button type="button" data-settings-target="appearance"><span data-settings-icon="sliders" aria-hidden="true"></span><span data-i18n="modal.settings.sectionAppearance">Appearance &amp; Language</span></button>
         <button type="button" data-settings-target="scientific"><span data-settings-icon="mini" aria-hidden="true"></span><span data-i18n="modal.settings.sectionScientific">Scientific &amp; Calculator</span></button>
@@ -1692,8 +1693,9 @@
         <button type="button" data-settings-target="history"><span data-settings-icon="book" aria-hidden="true"></span><span data-i18n="modal.settings.sectionHistory">History &amp; Privacy</span></button>
         <template data-desktop-session><button id="desktopSettingsNav" type="button" data-settings-target="advanced" hidden><span data-settings-icon="gear" aria-hidden="true"></span><span data-i18n="desktop.advanced">Advanced</span></button></template>
       </nav>
-      <label class="settings-mobile-nav"><span data-i18n="modal.settings.title">Settings</span>
+      <label class="settings-mobile-nav"><span class="sr-only" data-i18n="modal.settings.sectionMenu">Jump to section</span>
         <select id="settingsSectionSelect" class="history-filter">
+          <option value="" disabled selected data-i18n="modal.settings.sectionMenu">Jump to section</option>
           <option value="workspace" data-i18n="lcd.workspaces">Workspaces</option>
           <option value="appearance" data-i18n="modal.settings.mobileAppearance">Theme &amp; Language</option>
           <option value="scientific" data-i18n="tool.scientific">Scientific</option>
@@ -1702,7 +1704,7 @@
           <option value="history" data-i18n="label.history">History</option>
         </select>
       </label>
-      <div class="settings-scroll" id="settingsScroll">
+      <div class="settings-sections">
         <section class="settings-category" aria-labelledby="settings-workspace">
           <h2 id="settings-workspace" tabindex="-1" data-i18n="modal.settings.sectionWorkspace">Workspace &amp; Focus</h2>
           <h3 data-i18n="focus.presetLabel">Focus profile preset</h3>
@@ -2014,7 +2016,6 @@
       </div>
     </div>
     <footer class="modal-footer settings-modal-footer">
-      <p id="settingsSaveError" role="alert" class="settings-error" hidden data-i18n="modal.settings.saveError">Your settings could not be saved on this device.</p>
       <button class="calc-btn" id="closeSettingsBtn" type="button" data-i18n="action.done">Done</button>
     </footer>
   </div>

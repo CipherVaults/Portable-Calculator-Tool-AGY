@@ -900,6 +900,8 @@
   "modal.settings.contrastMoreHint": "يجعل النصوص وعناصر التحكم أوضح. هذا هو الإعداد الافتراضي.",
   "modal.settings.contrastNormalHint": "يستخدم الألوان المعتادة الأكثر هدوءًا لهذا المظهر.",
   "modal.settings.contrastSystemHint": "يتبع إعداد التباين في جهازك.",
+  "modal.settings.sectionMenu": "انتقل إلى قسم",
+  "modal.settings.backToSections": "العودة إلى الأقسام",
   "modal.settings.sectionWorkspace": "مساحة العمل والتركيز",
   "modal.settings.mobileAppearance": "المظهر واللغة",
   "modal.settings.sectionAppearance": "المظهر واللغة",

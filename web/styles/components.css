@@ -2455,15 +2455,15 @@ body.is-mini-mode .history-result {
 
 /* Settings navigation and reading pane share one fixed dialog header and footer. */
 #settingsModal .settings-shell {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  inline-size: min(68rem, calc(100vi - 2rem));
+  display: block;
+  inline-size: min(61rem, calc(100vi - 2rem));
   max-inline-size: none;
   block-size: min(48rem, calc(100dvb - 2rem));
   max-block-size: none;
   padding: 0;
-  overflow: hidden;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   background: var(--settings-page);
   color: var(--text-primary);
 }
@@ -2478,55 +2478,65 @@ body.is-mini-mode .history-result {
 #settingsModal .modal-header { min-inline-size: 0; }
 #settingsModal .modal-close-x { flex: none; min-inline-size: var(--settings-touch); min-block-size: var(--settings-touch); }
 #settingsModal #settingsSectionSelect { min-inline-size: 0; inline-size: 100%; min-block-size: var(--settings-touch); }
-.settings-body {
-  display: grid;
-  grid-template-columns: minmax(12.5rem, 24%) minmax(0, 1fr);
-  min-block-size: 0;
-}
 .settings-rail {
-  display: flex;
-  flex-direction: column;
-  gap: .28rem;
-  padding: 1.45rem .65rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .4rem;
+  padding: .75rem clamp(.9rem, 3vw, 2.25rem);
   background: var(--settings-rail);
-  border-inline-end: 1px solid var(--border-default);
-  overflow: auto;
+  border-block-end: 1px solid var(--border-default);
 }
-.settings-rail strong {
-  font-size: 1.38rem;
-  line-height: 1.2;
-  padding: 0 .65rem 1rem;
-}
-.settings-rail button {
-  padding: .7rem .6rem;
+.settings-rail button, .settings-up {
   display: flex;
   align-items: center;
-  gap: .5rem;
-  background: transparent;
-  border: 0;
-  border-inline-start: 3px solid transparent;
-  border-radius: .28rem;
+  gap: .55rem;
+  min-block-size: var(--settings-touch);
+  padding: .45rem .6rem;
+  background: var(--bg-well);
+  border: 1px solid var(--border-default);
+  border-radius: .45rem;
   text-align: start;
   color: var(--text-body);
   font: inherit;
+  font-weight: 600;
+  font-size: .91rem;
   line-height: 1.35;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
-.settings-rail svg { flex: none; }
-.settings-rail button:hover { background: var(--bg-surface-hover); }
-.settings-rail button[aria-current] {
+.settings-rail button, .settings-category h2, #settingsModal #settingsSciFinishToggle .mode-btn {
+  text-wrap: balance;
+}
+#settingsModal:lang(ko) :is(button, h2, h3, .settings-hint) { word-break: keep-all; overflow-wrap: anywhere; }
+#settingsSaveError {
+  margin: .5rem .75rem;
+  padding: .65rem .85rem;
+  border-inline-start: .2rem solid var(--accent-gold);
+  font-size: .9rem;
+  line-height: 1.4;
+  background: var(--bg-well);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.settings-rail button > span:first-child { display: inline-flex; flex: none; }
+.settings-rail button:hover, .settings-up:hover {
+  border-color: currentColor;
   background: var(--settings-selection);
   color: var(--settings-selection-ink);
-  border-color: currentColor;
-  font-weight: 700;
 }
 .settings-mobile-nav { display: none; }
-.settings-scroll {
-  min-inline-size: 0;
-  min-block-size: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+.settings-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .65rem;
+}
+.settings-up {
+  justify-content: center;
+  background: transparent;
+  padding: 0;
+  inline-size: var(--settings-touch);
+  font-size: 1.2rem;
 }
 .settings-category {
   display: flex;
@@ -2646,9 +2656,9 @@ body.is-mini-mode .history-result {
   #settingsModal .settings-shell { inline-size: 100%; block-size: 100%; min-inline-size: 0; }
   #settingsModal .modal-header, #settingsModal .settings-modal-footer { padding: .4rem .75rem; }
   #settingsModal #settingsModalTitle > [aria-hidden="true"] { display: none; }
-  .settings-mobile-nav > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
-  .settings-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .settings-rail { display: none; }
+  .settings-category h2 { font-size: 1.28rem; letter-spacing: normal; }
+  .settings-category { padding-block: 1rem 1.5rem; }
   .settings-mobile-nav { display: grid; grid-template-columns: minmax(0, 1fr); min-inline-size: 0; padding: .35rem .75rem; background: var(--settings-rail); }
   .settings-category .visible-tools-grid, .settings-category .focus-preset-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
   .settings-category .custom-holiday-form { display: flex; flex-direction: column; align-items: stretch; }

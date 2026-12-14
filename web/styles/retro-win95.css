@@ -140,6 +140,8 @@
 
 :root[data-theme="retro"] .desktop-toolbar .utility-btn,
 :root[data-theme="retro"] .focus-profile-chip,
+:root[data-theme="retro"] .settings-rail button,
+:root[data-theme="retro"] .settings-up,
 :root[data-theme="retro"] .utility-btn,
 :root[data-theme="retro"] .calc-btn,
 :root[data-theme="retro"] .reset-btn,
@@ -157,6 +159,8 @@
   color: var(--text-on-accent);
 }
 
+:root[data-theme="retro"] .settings-rail button:not(:hover),
+:root[data-theme="retro"] .settings-up:not(:hover),
 :root[data-theme="retro"] .reset-btn,
 :root[data-theme="retro"] .copy-btn,
 :root[data-theme="retro"] .utility-btn,
@@ -165,6 +169,8 @@
   color: var(--text-primary);
 }
 
+:root[data-theme="retro"] .settings-rail button:active,
+:root[data-theme="retro"] .settings-up:active,
 :root[data-theme="retro"] .focus-profile-chip:active,
 :root[data-theme="retro"] .utility-btn:active,
 :root[data-theme="retro"] .calc-btn:active,

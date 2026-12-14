@@ -52,8 +52,7 @@
 }
 :root[data-layout="tablet"][data-split="available"] body:not(.is-mini-mode) .sci-right-workbench { display: flex; }
 :root[data-layout="tablet"][data-split="available"] body:not(.is-mini-mode) .workbench-splitter { display: grid; }
-:root[data-layout="phone"] body:not(.is-mini-mode) .right-dock.is-drawer,
-:root[data-layout="phone"] #settingsModal .settings-shell {
+:root[data-layout="phone"] body:not(.is-mini-mode) .right-dock.is-drawer {
   inset: 0;
   inline-size: 100%;
   max-inline-size: 100%;

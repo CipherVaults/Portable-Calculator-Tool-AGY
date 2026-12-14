@@ -494,17 +494,21 @@ export async function initializePortableSettings(mirror) {
   return doc;
 }
 
-function bySettingsSaveResult(saved) {
+function bySettingsSaveResult(saved, source = null) {
   const notice = typeof document === "undefined" ? null : document.getElementById("settingsSaveError");
-  if (notice) notice.hidden = saved;
+  if (!notice) return;
+  if (!saved) notice.dispatchEvent(new CustomEvent("settings-write-failed", { detail: source }));
+  notice.hidden = saved;
 }
 
 export function saveSettings(edits, { replace = false } = {}) {
   const fields = Object.fromEntries(Object.entries(edits).map(([key, edit]) =>
     [key, typeof edit === "function" ? edit : structuredClone(edit)]));
+  // A different control may have focus by the time a queued write finishes.
+  const source = typeof document === "undefined" ? null : document.activeElement;
   const write = async () => {
     const saved = await commitSettings(fields, { replace }).catch(() => null);
-    bySettingsSaveResult(Boolean(saved));
+    bySettingsSaveResult(Boolean(saved), source);
     if (saved && getStorageTauriInvoke() && platformCapabilities().miniWindows === "available") {
       try {
         window.localStorage.setItem("pcalc:mini-default", saved.miniDefaultMode === "scientific" ? "scientific" : "standard");

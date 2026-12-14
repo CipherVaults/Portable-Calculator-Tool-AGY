@@ -884,6 +884,8 @@
   "modal.settings.contrastMoreHint": "Rend le texte et les commandes plus visibles. C’est le réglage par défaut.",
   "modal.settings.contrastNormalHint": "Utilise les couleurs habituelles, plus douces, de ce thème.",
   "modal.settings.contrastSystemHint": "Suit le réglage de contraste de votre appareil.",
+  "modal.settings.sectionMenu": "Aller à la rubrique",
+  "modal.settings.backToSections": "Retour aux rubriques",
   "modal.settings.sectionWorkspace": "Espace de travail et concentration",
   "modal.settings.mobileAppearance": "Thème et langue",
   "modal.settings.sectionAppearance": "Apparence et langue",
