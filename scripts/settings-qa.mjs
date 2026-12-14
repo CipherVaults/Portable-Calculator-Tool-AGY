@@ -239,35 +239,62 @@ async function checkScientificFinish() {
   console.log("Scientific finishes OK. Nine pairs, three automatic themes, two windows, answer, layout, keyboard, reload and four existing settings records.");
 }
 
+// Each of these checks creates its own disposable browser contexts. Bound the
+// number of concurrent suites so long navigation runs can share their idle time
+// without opening a page per locale at once. Keep migrations, shared-window
+// writes, and all checks on the outer settings page strictly sequential.
+async function checkIsolatedPages() {
+  const queue = [
+    () => verifyWorksheetView(browser, server),
+    () => verifyGraphWindow(browser, server),
+    () => verifyStatisticsLocales(browser, server),
+    () => verifyLcdSettings(browser, server),
+    () => verifyProbabilityLocales(browser, server),
+    () => verifyLauncherIcons(browser, server),
+    () => verifySurfaces(browser, server.url),
+    () => verifyNumberDrafts(browser, server),
+    () => verifySpatialNumbers(browser, server),
+    () => verifyDistributionData(browser, server),
+    () => verifyCompanionModes(browser, server),
+    () => verifyComposition(browser, server),
+    () => verifyInstrumentSpeech(browser, server),
+    () => verifyGraphZoom(browser, server, ["en", "ar", "ja"]),
+    () => verifyPlotOptions(browser, server, ["en", "ar", "ja"]),
+    () => verifyGraphCorrection(browser, server),
+    () => verifyPercentageLocales(browser, server),
+    () => verifyCompanionNavigation(browser, server),
+    () => verifyInstrumentInput(browser, server),
+    () => verifyInstrumentSize(browser, server),
+    () => verifyCatalogHistory(browser, server),
+    () => verifyProgrammerQueue(browser, server),
+    () => verifyThemeLogos(browser, server.url),
+  ];
+  const failures = [];
+  const total = queue.length;
+  const started = performance.now();
+  async function runNext() {
+    while (queue.length) {
+      const check = queue.shift();
+      try {
+        await check();
+      } catch (error) {
+        failures.push(error);
+        console.error(error);
+      }
+    }
+  }
+  await Promise.all([runNext(), runNext()]);
+  if (failures.length) throw new AggregateError(failures, failures.length + " isolated browser checks failed");
+  console.log(total + " isolated browser checks passed in " + Math.ceil((performance.now() - started) / 1000) + "s.");
+}
+
 try {
   await page.goto(server.url);
   await ready();
   assert.equal(JSON.parse(await settingsRecord()).contrast, "high");
   await checkSharedLanguage();
   await checkScientificFinish();
-  await verifyPercentageLocales(browser, server);
-  await verifyComposition(browser, server);
-  await verifyWorksheetView(browser, server);
-  await verifyCompanionNavigation(browser, server);
-  await verifyCompanionModes(browser, server);
-  await verifyLcdSettings(browser, server);
-  await verifyGraphWindow(browser, server);
-  await verifyPlotOptions(browser, server, ["en", "ar", "ja"]);
-  await verifyGraphZoom(browser, server, ["en", "ar", "ja"]);
-  await verifyGraphCorrection(browser, server);
-  await verifyInstrumentInput(browser, server);
-  await verifyInstrumentSize(browser, server);
-  await verifyInstrumentSpeech(browser, server);
-  await verifyCatalogHistory(browser, server);
-  await verifyDistributionData(browser, server);
-  await verifyNumberDrafts(browser, server);
-  await verifyStatisticsLocales(browser, server);
-  await verifySpatialNumbers(browser, server);
-  await verifyProbabilityLocales(browser, server);
-  await verifyProgrammerQueue(browser, server);
-  await verifyLauncherIcons(browser, server);
-  await verifyThemeLogos(browser, server.url);
-  await verifySurfaces(browser, server.url);
+  await checkIsolatedPages();
   const legacy = { schemaVersion: 1, theme: "retro", miniSciWidth: 390, miniSciHeight: 680,
     visibleTools: ["date", "percent"], focusProfile: "custom", confirmCountdownEdit: false };
   for (const [mirror, expected] of [[null, "high"], ["broken", "high"], ["more", "high"], ["system", "system"], ["normal", "normal"]]) {
