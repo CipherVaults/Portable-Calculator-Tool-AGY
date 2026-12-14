@@ -202,6 +202,7 @@ pub enum Reply {
 enum Phase {
     #[default]
     Open,
+    Asking,
     Closing,
     Saved,
 }
@@ -230,19 +231,28 @@ enum Outcome {
 
 impl Session {
     fn begin(&mut self, label: &str) -> Option<Notice> {
+        // A visible first-close prompt still owns the decision if a new
+        // Mini opens and closes before the user replies. Windows that are
+        // only saving their work do not count as an open calculator.
         let last = !self
             .peers
             .iter()
-            .any(|(key, p)| key != label && p.phase == Phase::Open);
+            .any(|(key, p)| key != label && matches!(p.phase, Phase::Open | Phase::Asking));
         let peer = self.peers.get_mut(label)?;
         if self.quitting {
             return Some((peer.events.clone(), Signal::Quit));
         }
-        peer.phase = Phase::Closing;
-        let signal = if last && self.keep.is_none() {
-            Signal::Ask
-        } else {
-            Signal::Flush
+        let signal = match peer.phase {
+            Phase::Open if last && self.keep.is_none() => {
+                peer.phase = Phase::Asking;
+                Signal::Ask
+            }
+            Phase::Asking => Signal::Ask,
+            Phase::Open => {
+                peer.phase = Phase::Closing;
+                Signal::Flush
+            }
+            Phase::Closing | Phase::Saved => Signal::Flush,
         };
         Some((peer.events.clone(), signal))
     }
@@ -280,7 +290,7 @@ impl Session {
         let Some(peer) = self.peers.get_mut(label) else {
             return Outcome::Wait;
         };
-        if peer.phase != Phase::Closing {
+        if !matches!(peer.phase, Phase::Closing | Phase::Asking) {
             return Outcome::Wait;
         }
         peer.phase = Phase::Saved;
@@ -477,7 +487,7 @@ pub fn desktop_reply(window: WebviewWindow, reply: Reply) -> Result<(), &'static
             if session
                 .peers
                 .get(label)
-                .is_some_and(|p| p.phase == Phase::Closing)
+                .is_some_and(|p| matches!(p.phase, Phase::Closing | Phase::Asking))
             {
                 drop(session);
                 let _ = window.unminimize();
@@ -536,6 +546,23 @@ mod tests {
         assert_eq!(s.begin("mini-standby-2").unwrap().1, Signal::Ask);
         s.keep = Some(true);
         assert_eq!(s.ready("mini-standby-2"), Outcome::Close);
+    }
+
+    #[test]
+    fn a_new_mini_cannot_duplicate_a_pending_tray_question() {
+        let mut s = session(&["main"]);
+        assert_eq!(s.begin("main").unwrap().1, Signal::Ask);
+        s.peers.extend(session(&["mini-window-1"]).peers);
+        assert_eq!(s.begin("main").unwrap().1, Signal::Ask);
+        assert_eq!(s.begin("mini-window-1").unwrap().1, Signal::Flush);
+        assert_eq!(s.begin("mini-window-1").unwrap().1, Signal::Flush);
+        assert_eq!(s.ready("mini-window-1"), Outcome::Close);
+        assert_eq!(s.ready("mini-window-1"), Outcome::Wait);
+        s.cancel("main");
+        assert_eq!(s.ready("main"), Outcome::Wait);
+        assert_eq!(s.begin("main").unwrap().1, Signal::Ask);
+        s.keep = Some(true);
+        assert_eq!(s.ready("main"), Outcome::Close);
     }
 
     #[test]

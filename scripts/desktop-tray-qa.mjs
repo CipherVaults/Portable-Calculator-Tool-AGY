@@ -222,6 +222,26 @@ await verify(profile, ["--view=scientific"], async ({attach, launch, parked, gon
   // Close before the normal save delay. The next main window must restore this draft.
   await first.evaluate(request);
   await first.waitFor("desktopClose.open");
+  // Open a Mini while the user considers the first-close choice. It must
+  // follow shared settings, preserve the main draft and close without asking.
+  const prompt = "[desktopTitle.textContent, desktopInfo.textContent, desktopQuit.textContent, document.activeElement.id]";
+  const before = await first.evaluate(prompt);
+  const during = await launch(slot(1), "--mini", "--view=standard");
+  assert.equal(await during.evaluate("document.documentElement.lang"), SHIPPING_LOCALES.at(-1));
+  for (const lang of ["zh-Hans", "ar", "ja"]) {
+    await during.evaluate("settingsLangSelect.value=" + JSON.stringify(lang) +
+      '; settingsLangSelect.dispatchEvent(new Event("change",{bubbles:true}))');
+    await first.waitFor("document.documentElement.lang===" + JSON.stringify(lang));
+    assert.equal(await first.evaluate("desktopClose.open"), true);
+    assert.equal(await first.evaluate("sciExprInput.value"), "18+6");
+  }
+  const after = await first.evaluate(prompt);
+  assert.equal(after[3], before[3], "A live translation must not move focus");
+  for (let i = 0; i < 3; i++) assert.notEqual(after[i], before[i]);
+  await during.evaluate("setTimeout(()=>" + request + ",40)");
+  await gone(during);
+  assert.equal(await first.evaluate("desktopClose.open"), true);
+  assert.equal(await first.evaluate(choice), null);
   await pressed(first, "desktopKeep");
   console.log("Checking tray after first close");
   await gone(first);
