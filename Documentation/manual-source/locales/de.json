@@ -40,7 +40,10 @@
   "scientific": {
     "title": "Wissenschaftlicher Rechner",
     "graphTitle": "Graph und Wertetabelle vergleichen",
-    "graphSteps": "Öffne {home}, wähle die Graph- und Tabellenanwendung und gib {curve} als erste Funktion ein. Zeichne die Kurve. Beginne die Tabelle bei {minusTwo} mit Schrittweite {one}. Ordne jede Zeile dem entsprechenden Kurvenpunkt zu.",
+    "graphSteps": "Drücke {home} und wähle {graphApp}. Gib unter {functions} die Funktion {curve} ein und leere die zweite Zeile. Drücke {exe}.",
+    "graphRange": "Wo ist der tiefste Punkt der Kurve? In einem zu kleinen Ausschnitt ist er nicht zu sehen. Stelle unter {window} die Bereiche {rangeX} und {rangeY} ein. Drücke zum Zeichnen {exe}. Falls das Fenster fehlt, öffne es über {tools}.",
+    "graphRows": "Wähle unter {tools} die Option {table}. Beginne bei {minusTwo} mit Schrittweite {one} und {five} Zeilen. Lass die Liste einzelner x-Werte leer. Drücke {exe}. In welchen beiden Zeilen ist die Höhe null?",
+    "graphSkip": "Zum direkten Zeichnen öffne in {graphApp} die {settings} am Rechner und deaktiviere {prompt}.",
     "graphRead": "Der Tiefpunkt liegt bei {vertex}. Die Nullstellen sind {roots}. Mit {solve} findest du eine Nullstelle oder das Minimum im Graphen. Liegt eine Lösung außerhalb des Fensters, erweitere die Grenzen und suche erneut.",
     "keys": "Wähle eine LCD-Anwendung mit dem Steuerkreuz und {ok} oder direkt auf dem Bildschirm. {exe} wertet aus, {back} geht eine Ebene zurück und {home} öffnet die Übersicht. Die Seitenwippe blättert weiter. Auf dem Desktop folgt die Begleitansicht dem Gerät.",
     "editing": "Mit {shift} oder {alpha} erreichst du die aufgedruckte Zweitbelegung. Gib im gestapelten Bruch den Zähler ein, gehe nach unten zum Nenner und dann nach rechts aus dem Bruch. {format} ändert die Ergebnisdarstellung. {catalog} öffnet die Funktionen, {tools} die Werkzeuge der App. Prüfe die Winkeleinheit in den Geräteeinstellungen.",

@@ -67,6 +67,10 @@ export async function graphCases({ page, loc, key, menu, field, open, tab, read,
     await open(type);
     await tab("functions");
     await set(args);
+    if (type === "graph") {
+      await loc(".ig-window[data-review]").waitFor();
+      await key("exe");
+    }
     await loc(".lcd-content canvas").waitFor();
   };
   const windowRange = async (window) => {

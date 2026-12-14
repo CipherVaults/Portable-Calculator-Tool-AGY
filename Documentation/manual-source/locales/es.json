@@ -40,7 +40,10 @@
   "scientific": {
     "title": "Calculadora científica",
     "graphTitle": "Comparar una gráfica con su tabla",
-    "graphSteps": "Abre {home}, selecciona la aplicación de gráficas y tablas e introduce {curve} como primera función. Dibuja la curva. En la tabla empieza en {minusTwo} con un paso de {one}. Compara cada fila con el punto correspondiente.",
+    "graphSteps": "Pulsa {home} y elige {graphApp}. En {functions}, introduce {curve} y borra la segunda línea. Pulsa {exe}.",
+    "graphRange": "¿Dónde está el punto más bajo de la curva? Si la vista es demasiado estrecha, puede quedar fuera. En {window}, usa {rangeX} y {rangeY}. Pulsa {exe} para dibujar. Si la ventana no aparece, ábrela desde {tools}.",
+    "graphRows": "En {tools}, elige {table}. Empieza en {minusTwo} con un paso de {one} y pide {five} filas. Deja vacía la lista de valores individuales de x. Pulsa {exe}. ¿En qué dos filas la altura es cero?",
+    "graphSkip": "Para dibujar directamente la próxima vez, abre {settings} en la calculadora con {graphApp} en pantalla y desactiva {prompt}.",
     "graphRead": "La curva alcanza su mínimo en {vertex}. Sus raíces son {roots}. Usa {solve} para localizar una raíz o el mínimo. Si la solución queda fuera de la ventana, amplía los límites y repite la búsqueda.",
     "keys": "Selecciona una aplicación en la pantalla con las flechas y {ok}, o púlsala directamente. {exe} evalúa, {back} retrocede un nivel y {home} abre el menú principal. El balancín cambia de página. En el escritorio, el panel auxiliar sigue al instrumento.",
     "editing": "Usa {shift} o {alpha} para las funciones secundarias impresas. En una fracción apilada, escribe el numerador, baja al denominador y sal hacia la derecha. {format} cambia la presentación del resultado. Abre {catalog} para consultar funciones y {tools} para ver las operaciones de la aplicación. Comprueba la unidad angular en los ajustes del instrumento.",

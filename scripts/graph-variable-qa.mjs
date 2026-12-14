@@ -76,6 +76,8 @@ export async function verifyGraphVariables(browser, {dir} = {}) {
           await check("y0","θ");
           await check("y1","t");
           await tap("exe");
+          await page.waitFor('!!sciLcdViewport.querySelector(".ig-window[data-review]")');
+          await tap("exe");
           // At input 0.5 the two dependent coordinates must be θ sin θ and t.
           await page.waitFor('((doc)=>doc?.graph?.sharedFunctions?.[0]?.expression==="θ" && ' +
             'doc?.graph?.sharedFunctions?.[1]?.xExpression==="t" && ' +

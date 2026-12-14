@@ -252,6 +252,7 @@ export function initScientificTool({
       session.schedule();
     },
     onTraceChange: () => session.schedule(),
+    confirmWindow: () => confirmGraphWindow,
     onEditFunction: (target, field, fromCompanion) => {
       if (app !== target || tab !== "functions" || lcdScreenStack.length) setApp(target, "functions");
       const input = content.querySelector('[data-graph-field="' + field + '"]');
@@ -285,7 +286,8 @@ export function initScientificTool({
     displayPolicy = { fixDigits: 6, sciDigits: 10, norm: 1 },
     complexMode = "real",
     resultFormat = "exact",
-    showOptionNumbers = true;
+    showOptionNumbers = true,
+    confirmGraphWindow = true;
   let ans = "0",
     canonical = "0",
     exact = null,
@@ -417,6 +419,7 @@ export function initScientificTool({
         complexMode,
         resultFormat,
         showOptionNumbers,
+        confirmGraphWindow,
         formatKey,
         exponentKey,
       },
@@ -1385,6 +1388,8 @@ export function initScientificTool({
   }
   function adjacentTab(delta) {
     const tabs = LCD_TABS[app];
+    if (app === "graph" && tab === "parameters" && graph.reviewingWindow())
+      return delta < 0 ? "functions" : "graph";
     const index = tabs.indexOf(tab) + delta;
     // Distribution proceeds from inputs to results. Its arrows stop at each end.
     return app === "distribution" ? tabs[index] : tabs[(index + tabs.length) % tabs.length];
@@ -1444,6 +1449,10 @@ export function initScientificTool({
       if (tab === "result" && !graphApp()) {
         tab = LCD_TABS[app][0];
         render();
+        return;
+      }
+      if (app === "graph" && tab === "parameters" && graph.reviewingWindow()) {
+        changeTab("functions");
         return;
       }
       if (graphReturn && graphApp() && tab === "parameters") {
@@ -1567,6 +1576,7 @@ export function initScientificTool({
         b.dataset.app = LCD_APPS[i][0];
         b.replaceChildren(instrumentGlyph(LCD_APPS[i][2]), el("span", { text: item.label }));
       }
+      if (typeof item.pressed === "boolean") b.setAttribute("aria-pressed", String(item.pressed));
       if (f.shortcuts[i]) {
         b.setAttribute("aria-keyshortcuts", f.shortcuts[i]);
         if (showOptionNumbers) b.dataset.option = f.shortcuts[i];
@@ -1785,7 +1795,7 @@ export function initScientificTool({
       if (Number.isInteger(n) && n >= min && n <= max) displayPolicy[key] = n;
     }
   }
-  function showMenu(key) {
+  function showMenu(key, selected) {
     if (app === "stat" && key === "tools") {
       frame("menu", t("sci.tools"), LCD_TABS.stat.filter(k => k !== "result").map(k => ({
         label: nameOfTab(k), run: () => changeTab(k),
@@ -1881,6 +1891,15 @@ export function initScientificTool({
         })),
       },
     );
+    if (app === "graph") settingItems.push({
+      label: t("lcd.checkGraphRange") + (confirmGraphWindow ? " ✓" : ""),
+      pressed: confirmGraphWindow,
+      run: () => {
+        confirmGraphWindow = !confirmGraphWindow;
+        session.schedule();
+        showMenu("settings", settingItems.length - 1);
+      },
+    });
     const base = { label: "Base-N", run: () => setApp("base") };
     const menus = {
       settings: [t("action.settings"), settingItems],
@@ -1968,7 +1987,7 @@ export function initScientificTool({
     };
     const [label, items] = menus[key];
     if (key === "catalog") frame("catalog", label, items, true, catalogHistory.length ? 0 : 1);
-    else frame("menu", label, items);
+    else frame("menu", label, items, true, selected);
   }
   function openChoices(control) {
     frame(
@@ -2708,6 +2727,7 @@ export function initScientificTool({
     resultFormat = o.resultFormat;
     approximateDisplay = c.approximate === true;
     showOptionNumbers = o.showOptionNumbers ?? true;
+    confirmGraphWindow = o.confirmGraphWindow ?? true;
     formatKey = o.formatKey ?? "toggle";
     exponentKey = o.exponentKey ?? "engineering";
     seed = saved.seed ?? 1;

@@ -30,6 +30,7 @@ export const values = {
   ans: "Ans", ansChain: "2 EXE · Ans × 3 EXE · Ans + 1 EXE", updated: "5, 15, 16",
   two: "2", seven: "7", fourteen: "14", sixteen: "16",
   logValue: "log₂(16) = 4", rootValue: "⁵√32 = 2", logText: "log(16,2)", rootText: "root(32,5)",
+  rangeX: "−3 ≤ x ≤ 3", rangeY: "−5 ≤ y ≤ 5",
   curve: "y₁ = x² − 4", minusTwo: "−2", one: "1", vertex: "(0, −4)", roots: "x = −2, x = 2",
   hex: "FF", u255: "255", negOne: "−1", sevenF: "7F", cold: "−40",
   basic: "380 × 590", wide: "655 × 590", sciSize: "336 × 754",

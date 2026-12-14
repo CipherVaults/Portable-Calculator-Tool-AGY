@@ -353,6 +353,7 @@ export function createInstrumentGraph({
   t,
   onChange = () => {},
   onTraceChange = () => {},
+  confirmWindow = () => true,
   onEditFunction = () => null,
   recordHistory,
   publishVariable = () => {},
@@ -1076,6 +1077,25 @@ export function createInstrumentGraph({
     table.append(body);
     host.append(table);
   }
+  // Only a deliberate move from the Graph function list asks for a range.
+  // Repaints, restoring a session and other plot tools must never prompt.
+  const reviewingWindow = () => app === "graph" && tab === "parameters" && currentForm === "drawWindow";
+  function askForWindow(edited = false) {
+    if (app !== "graph" || tab !== "functions" || !confirmWindow()) return false;
+    if (edited) {
+      // Retire the old plot before the companion can pair it with new formulas.
+      const d = getDoc();
+      pending++;
+      d.loading = 0;
+      d.result = null;
+      d.error = "";
+      d.issue = null;
+    }
+    currentForm = "drawWindow";
+    switchTab("parameters");
+    lcd?.querySelector(".ig-window .ig-submit")?.focus({ preventScroll:true });
+    return true;
+  }
   function formView(host) {
     const d = getDoc(),
       form = igElement("form", "ig-form");
@@ -1084,8 +1104,10 @@ export function createInstrumentGraph({
         ? "functions"
         : currentForm || { conic: "conic", projected: "projected", dynamic: "dynamic" }[app] || "window";
     if (app === "conic" && kind === "functions") kind = "conic";
+    const draftKey = kind;
+    if (kind === "drawWindow") kind = "window";
     const inputs = new Map(),
-      draft = d.drafts.get(kind) || new Map();
+      draft = d.drafts.get(draftKey) || new Map();
     const field = (key, text, value, choices) => {
       const l = igElement("label", "ig-field");
       l.append(igElement("span", null, text));
@@ -1108,8 +1130,11 @@ export function createInstrumentGraph({
       input.dataset.graphField = key;
       inputs.set(key, input);
       const edited = () => {
+        // Removing a focused input may dispatch one last change after the
+        // form has already committed or the range review was cancelled.
+        if (form.dataset.dirty === "false") return;
         draft.set(key, input.value);
-        d.drafts.set(kind, draft);
+        d.drafts.set(draftKey, draft);
         form.dataset.dirty = "true";
       };
       input.addEventListener("input", edited);
@@ -1262,9 +1287,26 @@ export function createInstrumentGraph({
       for (const [i, key] of Array.from("ABCDEF").entries()) field(key, key, d.coefficients[i]);
       selectModel();
     } else if (kind === "window") {
-      for (const [key, value] of Object.entries(d.window)) field(key, t("graph." + key), value);
-      for (const [key, label] of [["xScale","Δx"],["yScale","Δy"],["parameterPitch","Δt"]])
+      form.classList.add("ig-window");
+      if (reviewingWindow()) form.dataset.review = "true";
+      const heading = igElement("div", "ig-window-heading");
+      heading.dir = "auto";
+      heading.append(igElement("strong", null, t("lcd.graphWindow")));
+      form.setAttribute("aria-label", t("lcd.graphWindow"));
+      form.append(heading);
+      const bounds = igElement("div", "ig-window-bounds");
+      for (const [key, value] of Object.entries(d.window)) {
+        field(key, t("graph." + key), value);
+        bounds.append(form.lastElementChild);
+      }
+      form.append(bounds);
+      const steps = igElement("div", "ig-window-steps");
+      for (const [key, label] of [["xScale","Δx"],["yScale","Δy"],["parameterPitch","Δt"]]) {
         field(key,label,d.scales[key] ?? "");
+        steps.append(form.lastElementChild);
+      }
+      form.append(steps);
+      for (const input of inputs.values()) input.dir = "ltr";
     } else if (kind === "trace") {
       field("trace", igTraceAxis(d), d.trace);
     } else if (kind === "table") {
@@ -1345,7 +1387,34 @@ export function createInstrumentGraph({
     }
     const submit = igElement("button", "ig-submit", "EXE");
     submit.type = "submit";
-    form.append(submit);
+    if (kind === "window") {
+      submit.textContent = t("g3.draw") + " · EXE";
+      form.querySelector(".ig-window-heading").append(submit);
+    } else form.append(submit);
+    const clearIssue = () => {
+      form.querySelector(".ig-window-error")?.remove();
+      const marked = form.querySelector("[aria-errormessage=ig-window-error]");
+      marked?.removeAttribute("aria-invalid");
+      marked?.removeAttribute("aria-errormessage");
+    };
+    if (kind === "window") form.addEventListener("input", e => {
+      if (e.target.getAttribute("aria-errormessage") === "ig-window-error") clearIssue();
+    });
+    const rangeIssue = (key, message) => {
+      clearIssue();
+      const input = inputs.get(key);
+      const error = igElement("div", "ig-window-error", t(message));
+      error.id = "ig-window-error";
+      error.dir = "auto";
+      error.setAttribute("role", "alert");
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-errormessage", error.id);
+      input.closest(".ig-field").parentElement.after(error);
+      input.focus({ preventScroll:true });
+      input.select();
+      form.scrollTop = Math.max(0, error.getBoundingClientRect().bottom -
+        form.getBoundingClientRect().bottom + form.scrollTop + 4);
+    };
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       let next = "graph";
@@ -1354,6 +1423,8 @@ export function createInstrumentGraph({
         if (["params","fixed","xs"].includes(key)) continue;
         if (["xScale","yScale","parameterPitch"].includes(key) && val(key) === "") continue;
         if (!Number.isFinite(num(key))) {
+          if (kind === "window") return rangeIssue(key, Object.hasOwn(d.window, key)
+            ? "graph.errorInvalidBounds" : "graph.windowStep");
           input.setCustomValidity(t("graph.errorInvalidBounds"));
           input.reportValidity();
           input.setCustomValidity("");
@@ -1392,6 +1463,10 @@ export function createInstrumentGraph({
           });
         }
         if (!functions.length) return;
+        // The illustrated starting plot contains a shaded sample integral.
+        // Editing its formulas must not run an unsolicited integral on them.
+        if (app === "graph" && form.dataset.dirty === "true" && d.action === "integral" && !d.showSolution)
+          d.action = "";
         d.functions = functions;
         d.selected = Math.max(0,functions.findIndex((f) => f.enabled));
         if (isSharedBank) syncSharedFunctions(functions, app);
@@ -1439,13 +1514,19 @@ export function createInstrumentGraph({
         d.frame = 0;
       } else if (kind === "window") {
         const win = Object.fromEntries(Object.keys(d.window).map((k) => [k,num(k)]));
-        if (!(win.xMax > win.xMin && win.yMax > win.yMin)) return;
+        for (const axis of ["x","y"]) {
+          const lo = win[axis+"Min"], hi = win[axis+"Max"];
+          if (hi <= lo) return rangeIssue(axis+"Max", "graph.windowOrder");
+          if (!Number.isFinite(hi - lo)) return rangeIssue(axis+"Max", "graph.errorInvalidBounds");
+        }
         const scales = {};
         for (const k of ["xScale","yScale","parameterPitch"]) if (val(k)) {
-          if (!(num(k) > 0)) return;
+          if (!(num(k) > 0)) return rangeIssue(k, "graph.windowStep");
           scales[k] = num(k);
         }
-        rememberWindow(d); d.window = win; d.scales = scales;
+        if (Object.keys(win).some(k => win[k] !== d.window[k])) rememberWindow(d);
+        d.window = win;
+        d.scales = scales;
       } else if (kind === "trace") {
         d.trace=num("trace"); d.action=""; d.traceActive=true;
         d.modify = false;
@@ -1481,9 +1562,14 @@ export function createInstrumentGraph({
         if (inputs.has("input")) d.input = num("input");
       }
       form.dataset.dirty = "false";
-      d.drafts.delete(kind);
-      switchTab(submitTab || next);
-      refresh();
+      d.drafts.delete(draftKey);
+      const destination = submitTab || next;
+      if (kind === "functions" && destination === "graph" && askForWindow(true)) return;
+      // Mounting an empty plot can already start a sample. Reuse that
+      // revision instead of issuing a second set of identical worker calls.
+      const revision = d.revision;
+      switchTab(destination);
+      if (d.revision === revision) refresh();
     });
     host.append(form);
   }
@@ -2067,7 +2153,7 @@ export function createInstrumentGraph({
     const ids = ["graph", "dynamic", "conic", "projected"];
     const forms = [
       "functions", "copySlot", "trace",
-      "window",
+      "window", "drawWindow",
       "table",
       "dynamic",
       "conic",
@@ -2302,7 +2388,8 @@ export function createInstrumentGraph({
         }
       const d = getDoc();
       render();
-      if (refreshPlot && !d.result && !d.error && (!d.loading || d.loading !== pending)) refresh();
+      if (refreshPlot && !reviewingWindow() && !d.result && !d.error && (!d.loading || d.loading !== pending))
+        refresh();
     },
     mountCompanion(host) {
       companion = host;
@@ -2333,9 +2420,17 @@ export function createInstrumentGraph({
     tools,
     refresh,
     saveHistory,
+    reviewingWindow,
     commitDraft(nextTab) {
-      const form = lcd?.querySelector('form[data-dirty="true"]');
-      if (!form) return false;
+      const review = reviewingWindow();
+      if (review && nextTab === "functions") {
+        const closed = lcd?.querySelector(".ig-window");
+        if (closed) closed.dataset.dirty = "false";
+        getDoc().drafts.delete("drawWindow");
+        return false;
+      }
+      const form = lcd?.querySelector(review ? ".ig-window" : 'form[data-dirty="true"]');
+      if (!form) return nextTab === "graph" && askForWindow();
       submitTab = nextTab;
       try {
         form.requestSubmit();

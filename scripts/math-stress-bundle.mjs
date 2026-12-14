@@ -82,12 +82,14 @@ export async function bundleUiCases({ page, loc, key, menu, field, open, tab, ob
     }
     await field("[data-graph-field=region]", c.req.region || "union");
     await key("exe");
+    await loc(".ig-window[data-review]").waitFor();
     if (c.req.functions.length > count) {
+      await key("exe");
       await tab("functions");
       await field("[data-graph-field=y" + count + "]", c.req.functions[count].expression);
       await key("exe");
+      await loc(".ig-window[data-review]").waitFor();
     }
-    await soft("View window");
     for (const [k, v] of Object.entries(c.req.window)) await field("[data-graph-field=" + k + "]", v);
     await key("exe");
     await loc(".lcd-content canvas").waitFor();

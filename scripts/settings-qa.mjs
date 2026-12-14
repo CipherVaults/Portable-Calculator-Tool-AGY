@@ -11,6 +11,7 @@ import { verifyNumberDrafts } from "./number-drafts-qa.mjs";
 import { verifyDistributionData } from "./distribution-data-qa.mjs";
 import { verifyInstrumentSize } from "./instrument-size-qa.mjs";
 import { verifyInstrumentInput } from "./instrument-input-qa.mjs";
+import { verifyGraphWindow } from "./graph-window-qa.mjs";
 import { verifyGraphCorrection } from "./graph-correction-qa.mjs";
 import { verifyCompanionNavigation } from "./companion-navigation-qa.mjs";
 import { verifyWorksheetView } from "./worksheet-view-qa.mjs";
@@ -242,6 +243,7 @@ try {
   await verifyComposition(browser, server);
   await verifyWorksheetView(browser, server);
   await verifyCompanionNavigation(browser, server);
+  await verifyGraphWindow(browser, server);
   await verifyGraphCorrection(browser, server);
   await verifyInstrumentInput(browser, server);
   await verifyInstrumentSize(browser, server);

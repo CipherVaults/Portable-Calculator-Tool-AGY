@@ -174,6 +174,7 @@ export function isInstrumentSessionDocument(s) {
     typeof c.evaluated !== "boolean" ||
     ![c.start, c.end].every((v) => Number.isInteger(v) && v >= 0 && v <= c.expression.length) ||
     ![o.angleUnit, o.graphAngle].every((v) => ["deg", "rad", "grad"].includes(v)) ||
+    (o.confirmGraphWindow !== undefined && typeof o.confirmGraphWindow !== "boolean") ||
     (o.showOptionNumbers !== undefined && typeof o.showOptionNumbers !== "boolean") ||
     !["NORM", "SCI", "FIX", "ENG"].includes(o.numberFormat) ||
     !["real", "complex", "rect", "polar", "a+bi"].includes(o.complexMode) ||

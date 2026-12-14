@@ -293,6 +293,8 @@ const extended = [
     await tap("back","back","back","prev");
     await page.evaluate('sciLcdViewport.querySelector("[data-graph-field=y1]").select()');
     await tap("delete","exe");
+    await page.waitFor('!!sciLcdViewport.querySelector(".ig-window[data-review]")');
+    await tap("exe");
     await page.waitFor('(' + doc + ')?.functions.length===1');
     await openRoot(ctx);
     assert.equal(await page.evaluate(choice + ".value"),"f1");

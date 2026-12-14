@@ -150,6 +150,27 @@
   color: var(--graph-paper-axis);
   background: var(--graph-paper-bg);
 }
+.ig-window { grid-template-columns: minmax(0, 1fr); gap: 0.32em; }
+.ig-window-heading,
+.ig-window-bounds,
+.ig-window-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.24em 0.7em;
+  align-items: center;
+}
+.ig-window-heading { grid-template-columns: minmax(0, 1fr) auto; overflow-wrap: anywhere; }
+.ig-window-steps {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block-start: 1px solid var(--graph-paper-border);
+  padding-block-start: 0.28em;
+}
+.ig-window .ig-field { grid-template-columns: auto minmax(0, 1fr); gap: 0.32em; }
+.ig-window :is(.ig-field, .ig-window-heading) { font-size: 1.1em; }
+#sciLcdViewport .ig-window .ig-field input { min-block-size: 2.15em; font-variant-numeric: tabular-nums; }
+#sciLcdViewport .ig-window .ig-submit { white-space: normal; line-height: 1.22; min-block-size: 2.23em; padding-inline: 0.6em; }
+.ig-window input[aria-invalid] { outline: 2px solid currentColor; outline-offset: -2px; }
+.ig-window-error { font-weight: 700; overflow-wrap: anywhere; font-size: 0.93em; }
 .ig-root-picker {
   grid-template: minmax(2.8em, 1fr) auto / minmax(0, 1fr) auto;
   align-content: stretch;

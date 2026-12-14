@@ -40,7 +40,10 @@
   "scientific": {
     "title": "Scientific Pro",
     "graphTitle": "Compare a graph and its table",
-    "graphSteps": "Open {home}, choose Graph & Table and enter {curve} as the first function. Draw the graph. In the table, start at {minusTwo} and use a step of {one}. Read each row alongside the corresponding point on the curve.",
+    "graphSteps": "Press {home} and choose {graphApp}. In {functions}, set {curve} and clear the second line. Press {exe}.",
+    "graphRange": "Where is the bottom of the curve? A narrow view can hide it. In {window}, use {rangeX} and {rangeY}. Press {exe} to draw. If the range editor is closed, open it from {tools}.",
+    "graphRows": "In {tools}, choose {table}. Start at {minusTwo}, set the step to {one} and request {five} rows. Leave the list of individual x values empty. Press {exe}. Which two rows have a height of zero?",
+    "graphSkip": "To draw directly next time, turn off {prompt} in the instrument’s {settings} while {graphApp} is open.",
     "graphRead": "The curve reaches its minimum at {vertex}. Its two roots are {roots}. Use {solve} on the graph to locate a root or the minimum. If a solution lies outside the window, expand the bounds and try again.",
     "keys": "Choose an app on the LCD with the direction pad and {ok}, or select it directly. {exe} evaluates, {back} returns one level and {home} opens the launcher. The page rocker moves between pages. On the desktop the companion follows the handheld.",
     "editing": "Use {shift} or {alpha} for the printed secondary legends. In a stacked fraction, enter the numerator, move down to the denominator, then right to leave it. {format} changes the result display. Open {catalog} for functions and {tools} for operations in the current app. Check the angle unit in instrument settings.",

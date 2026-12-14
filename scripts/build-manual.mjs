@@ -82,7 +82,12 @@ function localePane(lang, source, catalog) {
     const p = s => '<p>' + prose(s) + '</p>';
     if (id === "scientific") {
       body = '<h3 data-anchor="scientific-graph-table">' + esc(c.graphTitle) + '</h3>' +
-        p(c.graphSteps) + parabola(u, app) + p(c.graphRead) + '<hr><h3>PCT AGY-100 PRO</h3>' +
+        '<p>' + prose(c.graphSteps, { graphApp: app("lcd.graphTable"), functions: app("lcd.functions") }) +
+        '</p><p>' + prose(c.graphRange, { window: app("lcd.graphWindow") }) +
+        '</p><p>' + prose(c.graphRows, { table: app("graph.tableTitle") }) + '</p>' +
+        parabola(u, app) + p(c.graphRead) +
+        '<p>' + prose(c.graphSkip, { graphApp: app("lcd.graphTable"), settings: app("modal.settings.title"),
+          prompt: app("lcd.checkGraphRange") }) + '</p><hr><h3>PCT AGY-100 PRO</h3>' +
         p(c.keys) + p(c.editing) + table(c.deck, [u.key, u.action],
           hardwareRows.map((row, i) => [key(row), prose(c["row" + (i + 1)])])) +
         '<h3>' + esc(app("modal.settings.afterResult")) + '</h3><p>' +

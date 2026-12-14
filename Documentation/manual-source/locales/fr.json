@@ -40,7 +40,10 @@
   "scientific": {
     "title": "Calculatrice scientifique",
     "graphTitle": "Comparer une courbe à son tableau de valeurs",
-    "graphSteps": "Ouvrez {home}, choisissez l’application de graphes et de tableaux, puis saisissez {curve} comme première fonction. Tracez la courbe. Dans le tableau, partez de {minusTwo} avec un pas de {one}. Associez chaque ligne au point correspondant.",
+    "graphSteps": "Appuyez sur {home} et choisissez {graphApp}. Dans {functions}, saisissez {curve} et effacez la deuxième ligne. Appuyez sur {exe}.",
+    "graphRange": "Où se trouve le point le plus bas de la courbe ? Une fenêtre trop étroite peut le masquer. Dans {window}, réglez {rangeX} et {rangeY}. Appuyez sur {exe} pour tracer. Si la fenêtre ne s’affiche pas, ouvrez-la depuis {tools}.",
+    "graphRows": "Dans {tools}, choisissez {table}. Partez de {minusTwo}, avec un pas de {one} et {five} lignes. Laissez vide la liste des valeurs individuelles de x. Appuyez sur {exe}. Dans quelles lignes la hauteur est-elle nulle ?",
+    "graphSkip": "Pour tracer directement la prochaine fois, ouvrez les {settings} de la calculatrice dans {graphApp} et désactivez {prompt}.",
     "graphRead": "Le minimum est atteint en {vertex}. Les racines sont {roots}. Sur le graphe, utilisez {solve} pour rechercher une racine ou le minimum. Si la solution se trouve hors de la fenêtre, élargissez les bornes et recommencez.",
     "keys": "Sélectionnez une application à l’écran avec les flèches et {ok}, ou touchez-la directement. {exe} lance le calcul, {back} remonte d’un niveau et {home} ouvre l’accueil. La bascule permet de changer de page. Sur le bureau, le volet compagnon suit l’instrument.",
     "editing": "Utilisez {shift} ou {alpha} pour accéder aux fonctions secondaires imprimées. Dans une fraction, saisissez le numérateur, descendez au dénominateur, puis sortez par la droite. {format} change la présentation du résultat. Ouvrez {catalog} pour les fonctions et {tools} pour les opérations de l’application. Vérifiez l’unité d’angle dans les réglages de l’instrument.",

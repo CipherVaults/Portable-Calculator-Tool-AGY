@@ -14,6 +14,11 @@ export async function verifyGraphCorrection(browser, server) {
     const field = key => page.locator("[data-graph-field=" + key + "]");
     const key = name => page.locator("[data-key-id=" + name + "]").evaluate(node => node.click());
     const press = selector => touch ? page.tap(selector) : page.click(selector);
+    const draw = async () => {
+      await key("exe");
+      await page.waitForSelector(".ig-window[data-review]");
+      await key("exe");
+    };
     try {
       await page.goto(server.url + "/?view=scientific&lang=" + lang + "&theme=" + theme + "&scale=150");
       await page.waitForSelector("html[data-engine-ready=true]");
@@ -32,7 +37,7 @@ export async function verifyGraphCorrection(browser, server) {
           await field("y1").fill("sin(t)");
         }
         await field(name).fill(source);
-        await key("exe");
+        await draw();
         const edit = ".lcd-content .ig-edit-error";
         await page.waitForSelector(edit);
         assert.ok((await page.locator(edit + " bdi").textContent()).endsWith(name === "x1" ? "x₂(t)" : "Y₂"));
@@ -59,7 +64,7 @@ export async function verifyGraphCorrection(browser, server) {
         assert.equal(await field(name).inputValue(), source.slice(0, start) + replacement + source.slice(start + selected.length));
         assert.equal(await field("y0").inputValue(), first);
         assert.equal(await page.locator("#ig-field-error, [data-graph-field][aria-invalid]").count(), 0);
-        await key("exe");
+        await draw();
         await page.waitForSelector(".lcd-content .ig-canvas");
         await page.waitForSelector(".ig-companion tbody tr", { state: "attached" });
         assert.equal(await page.locator(".ig-edit-error").count(), 0);

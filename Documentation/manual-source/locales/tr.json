@@ -40,7 +40,10 @@
   "scientific": {
     "title": "Bilimsel hesap makinesi",
     "graphTitle": "Grafiği değer tablosuyla karşılaştırma",
-    "graphSteps": "{home} tuşuyla grafik ve tablo uygulamasını açın. İlk fonksiyona {curve} girip eğriyi çizin. Tabloda başlangıcı {minusTwo}, adımı {one} seçin. Her satırı eğrinin ilgili noktasıyla karşılaştırın.",
+    "graphSteps": "{home} tuşuna basıp {graphApp} uygulamasını seçin. {functions} sekmesinde {curve} yazın ve ikinci satırı temizleyin. {exe} tuşuna basın.",
+    "graphRange": "Eğrinin en alçak noktası nerede? Görüntü aralığı darsa bu nokta ekranın dışında kalabilir. {window} bölümünde {rangeX} ve {rangeY} aralıklarını ayarlayın. Çizmek için {exe} tuşuna basın. Pencere görünmüyorsa {tools} menüsünden açın.",
+    "graphRows": "{tools} menüsünden {table} seçeneğini açın. Başlangıç değeri {minusTwo}, adım {one} ve satır sayısı {five} olsun. Tek tek x değerleri listesini boş bırakın. {exe} tuşuna basın. Hangi iki satırda yükseklik sıfır?",
+    "graphSkip": "Bir dahaki sefere doğrudan çizmek için {graphApp} açıkken hesap makinesinin {settings} menüsünden {prompt} seçeneğini kapatın.",
     "graphRead": "Minimum nokta {vertex}, kökler ise {roots} olur. Grafikte {solve} ile bir kökü veya minimumu bulun. Çözüm pencerenin dışındaysa sınırları genişletip yeniden deneyin.",
     "keys": "Ekrandaki bir uygulamayı yön tuşları ve {ok} ile seçin veya doğrudan dokunun. {exe} hesaplar, {back} bir düzey geri döner ve {home} ana menüyü açar. Sayfa tuşuyla sayfalar arasında geçin. Masaüstündeki yardımcı panel cihazla eş zamanlı çalışır.",
     "editing": "Tuşlardaki ikincil işlevlere {shift} veya {alpha} ile erişin. Kesirde payı girin, paydaya inin ve sağa giderek kesirden çıkın. {format} sonuç gösterimini değiştirir. İşlevler için {catalog}, geçerli uygulamadaki işlemler için {tools} menüsünü açın. Açı birimini cihaz ayarlarından kontrol edin.",
