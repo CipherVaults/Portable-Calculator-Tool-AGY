@@ -68,6 +68,11 @@ export function applyTheme(pref, { persistLocal = true } = {}) {
     root.dataset.theme = resolved;
     root.dataset.sciFinish = resolvedSciFinish(resolved, root.dataset.sciFinishPref);
     root.dataset.themePref = norm;
+    // Only these marks follow the workspace. Windows uses its own resource.
+    for (const mark of document.querySelectorAll("img.app-icon")) {
+      const source = mark.dataset[resolved];
+      if (source && mark.getAttribute("src") !== source) mark.setAttribute("src", source);
+    }
     const meta = THEME_META[resolved] || THEME_META.terminal;
     const tc = document.querySelector('meta[name="theme-color"]');
     if (tc) tc.setAttribute("content", meta.themeColor);

@@ -1,5 +1,5 @@
 // Render the project SVG using the same cargo-tauri 2.12.4 as the desktop build.
-// Then run scripts/generate-icons.py to package the two 1024px masters.
+// Then run scripts/generate-icons.py to package the three 1024px masters.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -21,7 +21,8 @@ if (maskable.includes('id="housing"') || !maskable.includes("scale(.84)") || !ma
 }
 const fullBleed = join(out, "icon-maskable.svg");
 writeFileSync(fullBleed, maskable);
-for (const [file, name] of [[source, "icon-master"], [fullBleed, "icon-maskable"]]) {
+const obsidian = join(root, "assets", "icon-obsidian.svg");
+for (const [file, name] of [[source, "icon-master"], [fullBleed, "icon-maskable"], [obsidian, "icon-obsidian"]]) {
   const dir = join(out, name);
   execFileSync("cargo-tauri", ["icon", file, "--png", "1024", "--output", dir], { stdio: "inherit" });
   copyFileSync(join(dir, "1024x1024.png"), join(root, "assets", name + ".png"));

@@ -128,7 +128,8 @@ function inspectMiniHeader() {
     bar.querySelector(".mini-mode-tabs").getBoundingClientRect().width;
   const mark = bar.querySelector("#miniThemeIcon");
   const image = mark.getBoundingClientRect();
-  const branded = mark.naturalWidth === 1024 && mark.naturalHeight === 1024 && !mark.draggable &&
+  const branded = mark.getAttribute("src") === mark.dataset[document.documentElement.dataset.theme] &&
+    mark.naturalWidth === 1024 && mark.naturalHeight === 1024 && !mark.draggable &&
     (bar.dataset.tabs ? image.width === 0 :
       image.width === 18 && image.height === 18 && inside(image, frame) &&
       document.elementFromPoint(image.x + 9, image.y + 9)?.id === "miniDragRegion");

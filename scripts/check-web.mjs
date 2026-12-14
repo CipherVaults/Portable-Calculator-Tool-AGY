@@ -416,25 +416,32 @@ for (const file of textWebFiles) {
 }
 
 // 8. Verify built artifacts (target/web/ & target/web-single/) and SHA-256 CSP hashes
-// The app and launcher share one full-resolution SVG. The single file must carry
-// the same bytes even after it is copied out of the build directory.
-const appMark = readFileSync(join(ROOT, "assets", "icon-master.svg"));
-function checkAppMarks(html, src, output) {
+// Match the three in-app SVGs byte for byte in both builds. Native Windows
+// branding is packaged separately. Web install icons retain the teal master.
+function checkAppMarks(html, standalone, output) {
   const marks = html.match(/<img [^>]*class="app-icon[^"]*"[^>]*>/g) || [];
+  const sources = {};
+  for (const [theme, name] of [["terminal", "obsidian"], ["daylight", "daylight"], ["retro", "retro"]]) {
+    const file = "icon-" + name + ".svg";
+    const svg = readFileSync(join(ROOT, "assets", file));
+    const target = join(OUT_WEB, "icons", file);
+    if (!standalone && (!existsSync(target) || !readFileSync(target).equals(svg)))
+      errors.push(output + ": missing or altered " + file);
+    sources[theme] = standalone ? "data:image/svg+xml;base64," + svg.toString("base64") : "./icons/" + file;
+  }
   for (const id of ["appThemeIcon", "miniThemeIcon", "aboutThemeIcon"]) {
     const mark = marks.find(tag => tag.includes('id="' + id + '"'));
-    if (!mark?.includes('src="' + src + '"') || !mark.includes('alt=""') || !mark.includes('draggable="false"'))
-      errors.push(output + ": expected the original launcher mark for #" + id);
+    if (!mark?.includes('src="' + sources.terminal + '"') || !mark.includes('alt=""') ||
+        !mark.includes('draggable="false"') ||
+        Object.entries(sources).some(([theme, src]) => !mark.includes('data-' + theme + '="' + src + '"')))
+      errors.push(output + ": invalid theme artwork for #" + id);
   }
 }
 if (!existsSync(join(OUT_WEB, "index.html"))) {
   errors.push("target/web/index.html missing — run `node scripts/build-web.mjs` first");
 } else {
   const servedHtml = readFileSync(join(OUT_WEB, "index.html"), "utf8");
-  checkAppMarks(servedHtml, "./icons/icon-master.svg", "target/web");
-  const servedMark = join(OUT_WEB, "icons", "icon-master.svg");
-  if (!existsSync(servedMark) || !readFileSync(servedMark).equals(appMark))
-    errors.push("target/web: missing or altered launcher mark");
+  checkAppMarks(servedHtml, false, "target/web");
   const cspMatch = servedHtml.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i);
   if (!cspMatch || !/(?:^|;)\s*connect-src 'none'\s*(?:;|$)/.test(cspMatch[1]))
     errors.push("target/web/index.html: require connect-src 'none'");
@@ -464,7 +471,7 @@ if (!existsSync(OUT_SINGLE)) {
   errors.push("target/web-single/portable-calculator-tool.html missing — run `node scripts/build-web.mjs` first");
 } else {
   const singleHtml = readFileSync(OUT_SINGLE, "utf8");
-  checkAppMarks(singleHtml, "data:image/svg+xml;base64," + appMark.toString("base64"), "target/web-single");
+  checkAppMarks(singleHtml, true, "target/web-single");
   const cspMatch = singleHtml.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i);
   if (!cspMatch) {
     errors.push("target/web-single/portable-calculator-tool.html: missing CSP meta tag");

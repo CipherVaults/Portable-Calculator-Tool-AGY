@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 128 128">
+  <title>Portable Calculator Tool</title>
+  <defs>
+    <linearGradient id="edge" x1="0" y1="0" x2=".2" y2="1">
+      <stop stop-color="#686f7a"/><stop offset=".18" stop-color="#303744"/>
+      <stop offset=".93" stop-color="#0b0d12"/><stop offset="1" stop-color="#3c4452"/>
+    </linearGradient>
+    <linearGradient id="shell" x1="0" y1="0" x2=".35" y2="1">
+      <stop stop-color="#252a34"/><stop offset=".58" stop-color="#14171f"/><stop offset="1" stop-color="#10131a"/>
+    </linearGradient>
+    <linearGradient id="paint" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#f0b63b"/><stop offset=".47" stop-color="#e9a715"/><stop offset="1" stop-color="#d89819"/>
+    </linearGradient>
+    <path id="letter" fill-rule="evenodd" d="M24 34Q24 20 38 20H76C93 20 105 31 105 46S93 72 76 72H50V98Q50 107 41 107H33Q24 107 24 98ZM49 38A8 8 0 0 0 49 54H78A8 8 0 0 0 78 38Z"/>
+    <g id="keys"><rect x="58" y="79" width="44" height="10.5" rx="5.25"/><rect x="58" y="96.5" width="44" height="10.5" rx="5.25"/></g>
+    <g id="imprint"><use xlink:href="#letter"/><use xlink:href="#keys"/></g>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="30" fill="url(#edge)"/>
+  <rect x="4" y="4" width="120" height="118" rx="28" fill="url(#shell)"/>
+  <g stroke-linejoin="round">
+    <use xlink:href="#imprint" y="4" fill="#0c0f15" stroke="#0c0f15" stroke-width="3" opacity=".16"/>
+    <use xlink:href="#letter" y="2.2" fill="#895607"/>
+    <use xlink:href="#letter" fill="url(#paint)" stroke="#f7c85d" stroke-width=".75"/>
+    <use xlink:href="#keys" y="1.7" fill="#72809a"/>
+    <use xlink:href="#keys" fill="#c6d3e7"/>
+  </g>
+</svg>
