@@ -123,6 +123,8 @@ impl MiniRegistry {
 /// Shared application state injected into Tauri commands.
 pub struct AppState {
     pub store: DocStore,
+    #[cfg(windows)]
+    pub(crate) launcher: Mutex<crate::desktop::Launcher>,
     pub smoke_test: bool,
     pub smoke_reported: Arc<AtomicBool>,
     pub initial_view: Option<String>,
@@ -149,6 +151,11 @@ pub struct LaunchPrefs {
 impl AppState {
     pub fn new(store: DocStore, smoke_test: bool, prefs: LaunchPrefs) -> Self {
         Self {
+            #[cfg(windows)]
+            launcher: Mutex::new(crate::desktop::Launcher::from_settings(
+                load_settings_doc(&store).as_ref(),
+                system_prefers_light,
+            )),
             store,
             smoke_test,
             smoke_reported: Arc::new(AtomicBool::new(false)),
@@ -366,7 +373,7 @@ fn launch_surface(
 
 /// Windows app theme, which WebView2 reports as `prefers-color-scheme`.
 #[cfg(windows)]
-fn system_prefers_light() -> bool {
+pub(crate) fn system_prefers_light() -> bool {
     use winreg::enums::{HKEY_CURRENT_USER, KEY_READ};
     winreg::RegKey::predef(HKEY_CURRENT_USER)
         .open_subkey_with_flags(
@@ -700,7 +707,7 @@ pub fn launch_mini_window(
     .always_on_top(false)
     .visible(false)
     .background_color(surface);
-    let built = with_app_icon(app, builder).and_then(|builder| builder.build());
+    let built = build_window(app, builder);
     {
         let mut reg = lock_minis(&state)?;
         reg.opening[slot] = false;
@@ -883,7 +890,7 @@ fn prepare_standby_mini(app: &AppHandle) {
         state.initial_contrast.as_deref(),
         settings.as_ref(),
     ));
-    match with_app_icon(app, builder).and_then(|builder| builder.build()) {
+    match build_window(app, builder) {
         Ok(win) => {
             let kept = finish(Some(StandbyMini {
                 label: label.clone(),
@@ -965,13 +972,26 @@ pub async fn mini_standby_wait(
         .map_err(|_| "mini_retired".to_string())
 }
 
-fn with_app_icon<'a>(
+fn build_window<'a>(
     app: &'a AppHandle,
     builder: WebviewWindowBuilder<'a, tauri::Wry, AppHandle>,
-) -> tauri::Result<WebviewWindowBuilder<'a, tauri::Wry, AppHandle>> {
+) -> tauri::Result<WebviewWindow> {
+    #[cfg(windows)]
+    {
+        let mark = crate::desktop::window_mark(app);
+        let window = builder.icon(mark.image())?.build()?;
+        // WebView2 creation pumps messages. A settings write can update the
+        // other windows before this new (often parked) one is registered.
+        let latest = crate::desktop::window_mark(app);
+        if latest != mark {
+            let _ = window.set_icon(latest.image());
+        }
+        Ok(window)
+    }
+    #[cfg(not(windows))]
     match app.default_window_icon() {
-        Some(icon) => builder.icon(icon.clone()),
-        None => Ok(builder),
+        Some(icon) => builder.icon(icon.clone())?.build(),
+        None => builder.build(),
     }
 }
 
@@ -1041,7 +1061,7 @@ pub fn open_or_focus_main_window(app: &AppHandle, smoke_test: bool) -> Result<()
         .min_inner_size(360.0, 560.0)
         .background_color(surface)
         .visible(!smoke_test && !wait_for_frame);
-    if let Err(e) = with_app_icon(app, builder).and_then(|builder| builder.build()) {
+    if let Err(e) = build_window(app, builder) {
         lock_minis(&state)?.take_awaiting("main");
         return Err(format!("failed to open main window: {e}"));
     }
@@ -1144,14 +1164,13 @@ pub async fn open_manual_window(
             scale.as_deref(),
             contrast.as_deref(),
         );
-        WebviewWindowBuilder::new(&app, "manual", WebviewUrl::App(url.into()))
+        let builder = WebviewWindowBuilder::new(&app, "manual", WebviewUrl::App(url.into()))
             .title("Portable Calculator Tool — User Manual")
             .additional_browser_args(WEBVIEW_ARGS)
             .inner_size(1020.0, 740.0)
             .min_inner_size(640.0, 520.0)
-            .resizable(true)
-            .build()
-            .map_err(|_| "manual_window_failed".to_string())?;
+            .resizable(true);
+        build_window(&app, builder).map_err(|_| "manual_window_failed".to_string())?;
         Ok(())
     })
     .await
@@ -1264,19 +1283,39 @@ pub fn store_load(state: State<'_, AppState>, name: String) -> Result<LoadOutcom
     state.store.load(doc).map_err(StoreError::code)
 }
 
+#[cfg(windows)]
+fn saved_icon(app: &AppHandle, doc: Doc, json: Option<&str>) {
+    if doc != Doc::Settings {
+        return;
+    }
+    let settings = json.and_then(|s| serde_json::from_str::<SettingsDoc>(s).ok());
+    let choice = crate::desktop::Launcher::from_settings(settings.as_ref(), system_prefers_light);
+    crate::desktop::update_icon(app, Some(choice));
+}
+
 #[tauri::command]
-pub fn store_save(state: State<'_, AppState>, name: String, json: String) -> StoreMutationOutcome {
+pub fn store_save(
+    _app: AppHandle,
+    state: State<'_, AppState>,
+    name: String,
+    json: String,
+) -> StoreMutationOutcome {
     let Some(doc) = Doc::parse(&name) else {
         return StoreMutationOutcome::err(StoreError::UnknownDoc);
     };
     match state.store.save(doc, &json) {
-        Ok(canonical) => StoreMutationOutcome::ok_doc(canonical),
+        Ok(canonical) => {
+            #[cfg(windows)]
+            saved_icon(&_app, doc, Some(&canonical));
+            StoreMutationOutcome::ok_doc(canonical)
+        }
         Err(err) => StoreMutationOutcome::err(err),
     }
 }
 
 #[tauri::command]
 pub fn store_save_if(
+    _app: AppHandle,
     state: State<'_, AppState>,
     name: String,
     expected: Option<String>,
@@ -1286,18 +1325,30 @@ pub fn store_save_if(
         return StoreMutationOutcome::err(StoreError::UnknownDoc);
     };
     match state.store.save_if(doc, expected.as_deref(), &json) {
-        Ok(canonical) => StoreMutationOutcome::ok_doc(canonical),
+        Ok(canonical) => {
+            #[cfg(windows)]
+            saved_icon(&_app, doc, Some(&canonical));
+            StoreMutationOutcome::ok_doc(canonical)
+        }
         Err(err) => StoreMutationOutcome::err(err),
     }
 }
 
 #[tauri::command]
-pub fn store_clear(state: State<'_, AppState>, name: String) -> StoreMutationOutcome {
+pub fn store_clear(
+    _app: AppHandle,
+    state: State<'_, AppState>,
+    name: String,
+) -> StoreMutationOutcome {
     let Some(doc) = Doc::parse(&name) else {
         return StoreMutationOutcome::err(StoreError::UnknownDoc);
     };
     match state.store.clear(doc) {
-        Ok(backup) => StoreMutationOutcome::ok_backup(backup),
+        Ok(backup) => {
+            #[cfg(windows)]
+            saved_icon(&_app, doc, None);
+            StoreMutationOutcome::ok_backup(backup)
+        }
         Err(err) => StoreMutationOutcome::err(err),
     }
 }

@@ -26,10 +26,15 @@ html:has(.reader-index-dialog[open]), body:has(.reader-index-dialog[open]), .rea
 .reader-header { padding: 1.05rem clamp(1rem,3vw,3rem); border-block-end: 1px solid var(--reader-edge); }
 .reader-heading, .reader-actions { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
 .reader-heading { justify-content: space-between; gap: 1rem; }
+.reader-heading .reader-actions select { field-sizing: content; }
+.reader-brand { display: flex; gap: .78rem; align-items: center; min-inline-size: 0; }
+.reader-mark { inline-size: 3.1rem; block-size: 3.1rem; flex: none; }
+.reader-brand > div { min-inline-size: 0; overflow-wrap: anywhere; }
 .reader-heading [data-return] { order: 1; }
 .reader-heading h1 { font: 700 clamp(1.45rem, 2.5vw, 2.2rem)/1.2 var(--font-ui); margin: .25rem 0; color: var(--reader-ink); }
 .reader-heading p { margin: 0; font-size: .95rem; color: var(--reader-muted); }
 .reader-heading .reader-product { font: 700 .76rem/1.1 var(--font-mono); letter-spacing: .045em; color: var(--reader-ink); }
+.reader-actions [data-contents] svg { display: none; }
 .reader-product span { color: var(--reader-active); }
 .pct-reader :is(button, select, input) {
   font: inherit; background: var(--reader-well); color: var(--reader-ink); border: 1px solid var(--reader-edge);
@@ -135,13 +140,32 @@ html:has(.reader-index-dialog[open]), body:has(.reader-index-dialog[open]), .rea
 :root[data-theme="retro"] .pct-reader :is(button,select,article) { border-radius: 0; }
 @media (max-width: 55rem), (max-height: 30rem) {
   .reader-header { padding: .45rem .75rem; }
-  .reader-heading { gap: .25rem .75rem; }
-  .reader-heading [data-return] { order: 0; margin-inline-start: auto; }
-  .reader-dialog .reader-actions { flex-basis: 100%; }
-  .reader-heading h1 { font-size: 1.25rem; }
-  .reader-actions { gap: .25rem; }
+  .reader-heading { gap: .36rem .5rem; container-type: inline-size; }
+  .reader-brand { gap: .5rem; }
+  .reader-mark { inline-size: clamp(2rem, 9vw, 2.5rem); block-size: auto; }
+  .reader-heading h1 { font-size: 1.125rem; margin: .2rem 0; }
+  .reader-dialog .reader-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .reader-heading [data-return] { order: 0; min-inline-size: 2.75rem; margin-inline-start: auto; }
+  .reader-actions { gap: .36rem; min-inline-size: 0; grid-column: 1 / -1; }
   .reader-actions :is(button,select) { font-size: .88rem; padding-inline: .45rem; }
-  .reader-actions .reader-lang-select { inline-size: clamp(5.3rem, 27vw, 9rem); }
+  .reader-actions select { flex: 1 0 auto; }
+  @container (max-width: 23em) {
+    .reader-actions { flex-basis: 100%; }
+    .reader-actions select { padding-inline: .28rem; }
+    .reader-actions [data-contents] {
+      display: grid;
+      place-items: center;
+      min-inline-size: 2.75rem;
+      padding: .25rem;
+      flex: none;
+    }
+    .reader-actions [data-contents] svg { display: block; inline-size: 1.42rem; block-size: 1.42rem; }
+    .reader-actions [data-contents] span { display: none; }
+  }
+  @container (max-width: 17em) {
+    .reader-heading .reader-product { display: none; }
+    .reader-heading h1 { font-size: 1.06rem; }
+  }
   .reader-actions [data-wide], .reader-rail { display: none; }
   .reader-layout { display: block; }
   .reader-articles { padding: .45rem clamp(.25rem, 1.5vw, .75rem); border: 0; }

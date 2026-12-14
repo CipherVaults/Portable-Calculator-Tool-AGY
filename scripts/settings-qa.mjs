@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { verifyInstrumentSpeech, verifySleepingKeys } from "./instrument-speech-qa.mjs";
 import { verifyCatalogHistory } from "./catalog-history-qa.mjs";
+import { verifyLauncherIcons } from "./launcher-icons-qa.mjs";
 import { verifyThemeLogos } from "./theme-logos-qa.mjs";
 import { verifySurfaces } from "./surface-qa.mjs";
 import { verifyProgrammerQueue } from "./programmer-queue-qa.mjs";
@@ -260,6 +261,7 @@ try {
   await verifySpatialNumbers(browser, server);
   await verifyProbabilityLocales(browser, server);
   await verifyProgrammerQueue(browser, server);
+  await verifyLauncherIcons(browser, server);
   await verifyThemeLogos(browser, server.url);
   await verifySurfaces(browser, server.url);
   const legacy = { schemaVersion: 1, theme: "retro", miniSciWidth: 390, miniSciHeight: 680,

@@ -13,7 +13,10 @@ use tauri::{
     AppHandle, Manager, WebviewWindow, Wry,
 };
 
-use crate::commands::{launch_mini_window, open_or_focus_main_window, parse_valid_lang};
+use crate::commands::{
+    launch_mini_window, open_or_focus_main_window, parse_valid_lang, system_prefers_light, AppState,
+};
+use pcalc_api::store::SettingsDoc;
 
 const ICON: &str = "pcalc-tray";
 const OPEN: &str = "pcalc-open";
@@ -113,10 +116,106 @@ impl Desktop {
     }
 }
 
-pub fn install(app: &AppHandle, lang: &str, qa: bool) -> tauri::Result<()> {
-    let Some(icon) = app.default_window_icon() else {
-        return Ok(());
+// The executable and its shortcuts retain the gold application identity. Only
+// trusted, built-in RGBA images can reach the live taskbar and tray APIs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Mark {
+    #[default]
+    Gold,
+    Daylight,
+    Retro,
+}
+
+impl Mark {
+    pub(crate) fn image(self) -> tauri::image::Image<'static> {
+        match self {
+            Self::Gold => tauri::include_image!("../web/src/install-icons/192x192.png"),
+            Self::Daylight => {
+                tauri::include_image!("../web/src/install-icons/daylight/192x192.png")
+            }
+            Self::Retro => tauri::include_image!("../web/src/install-icons/retro/192x192.png"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Launcher {
+    mark: Mark,
+    follows_system: bool,
+}
+
+impl Launcher {
+    pub(crate) fn from_settings(doc: Option<&SettingsDoc>, light: impl FnOnce() -> bool) -> Self {
+        let Some(doc) = doc else {
+            return Self::default();
+        };
+        let choice = doc
+            .card_layouts
+            .get("appearance")
+            .and_then(|value| value.get("launcher"))
+            .and_then(|value| value.as_str());
+        let requested = match choice {
+            Some("auto") => doc.theme.as_str(),
+            Some("daylight") => "daylight",
+            Some("retro") => "retro",
+            _ => "obsidian",
+        };
+        let mark = match requested {
+            "daylight" => Mark::Daylight,
+            "retro" => Mark::Retro,
+            "system" if light() => Mark::Daylight,
+            _ => Mark::Gold,
+        };
+        Self {
+            mark,
+            follows_system: requested == "system",
+        }
+    }
+}
+
+pub(crate) fn window_mark(app: &AppHandle) -> Mark {
+    let state = app.state::<AppState>();
+    state
+        .launcher
+        .lock()
+        .map(|launch| launch.mark)
+        .unwrap_or_default()
+}
+
+// Successful document writes and OS notifications can arrive even without
+// the tray enabled. Never hold a lock across a call into the window system.
+pub(crate) fn update_icon(app: &AppHandle, saved: Option<Launcher>) {
+    let state = app.state::<AppState>();
+    let mark = {
+        let Ok(mut current) = state.launcher.lock() else {
+            return;
+        };
+        let previous = current.mark;
+        if let Some(next) = saved {
+            *current = next;
+        } else if current.follows_system {
+            current.mark = if system_prefers_light() {
+                Mark::Daylight
+            } else {
+                Mark::Gold
+            };
+        }
+        if previous == current.mark {
+            return;
+        }
+        current.mark
     };
+    let icon = mark.image();
+    for window in app.webview_windows().into_values() {
+        let _ = window.set_icon(icon.clone());
+    }
+    if let Some(tray) = app.tray_by_id(ICON) {
+        let _ = tray.set_icon(Some(icon));
+    }
+}
+
+pub fn install(app: &AppHandle, lang: &str, qa: bool) -> tauri::Result<()> {
+    let icon = window_mark(app).image();
     let texts = labels(lang);
     let make = |id, index: usize| MenuItem::with_id(app, id, texts[index], true, None::<&str>);
     let items = [
@@ -128,7 +227,7 @@ pub fn install(app: &AppHandle, lang: &str, qa: bool) -> tauri::Result<()> {
     let line = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&items[0], &items[1], &items[2], &line, &items[3]])?;
     TrayIconBuilder::with_id(ICON)
-        .icon(icon.clone())
+        .icon(icon)
         .tooltip(if qa {
             "PCT Tray QA"
         } else {
@@ -519,6 +618,55 @@ pub fn desktop_reply(window: WebviewWindow, reply: Reply) -> Result<(), &'static
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn launcher_uses_only_checked_preferences_and_ignores_the_instrument_finish() {
+        let read = |theme: &str, value: serde_json::Value, light| {
+            let doc: SettingsDoc = serde_json::from_value(serde_json::json!({
+                "schemaVersion":2, "theme":theme, "sciFinish":"retro",
+                "cardLayouts":{ "appearance":{ "launcher":value } }
+            }))
+            .unwrap();
+            Launcher::from_settings(Some(&doc), || light)
+        };
+        let auto = serde_json::json!("auto");
+        assert_eq!(Launcher::from_settings(None, || true), Launcher::default());
+        for v in [
+            serde_json::json!("system"),
+            serde_json::json!(null),
+            serde_json::json!([]),
+            serde_json::json!("obsidian"),
+        ] {
+            assert_eq!(read("daylight", v, true), Launcher::default());
+        }
+        assert_eq!(
+            read("retro", serde_json::json!("daylight"), false).mark,
+            Mark::Daylight
+        );
+        assert_eq!(
+            read("terminal", serde_json::json!("retro"), true).mark,
+            Mark::Retro
+        );
+        assert_eq!(read("retro", auto.clone(), false).mark, Mark::Retro);
+        assert_eq!(read("terminal", auto.clone(), true).mark, Mark::Gold);
+        for light in [false, true] {
+            let choice = read("system", auto.clone(), light);
+            assert!(choice.follows_system);
+            assert_eq!(choice.mark, if light { Mark::Daylight } else { Mark::Gold });
+        }
+    }
+
+    #[test]
+    fn embedded_marks_are_distinct_rgba_images() {
+        let images = [Mark::Gold, Mark::Daylight, Mark::Retro].map(Mark::image);
+        for (i, image) in images.iter().enumerate() {
+            assert_eq!(
+                (image.width(), image.height(), image.rgba().len()),
+                (192, 192, 192 * 192 * 4)
+            );
+            assert_ne!(image.rgba(), images[(i + 1) % images.len()].rgba());
+        }
+    }
 
     fn session(labels: &[&str]) -> Session {
         let mut state = Session::default();

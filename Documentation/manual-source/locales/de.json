@@ -99,7 +99,7 @@
   },
   "appearance": {
     "title": "Design, Sprache und Bedienungshilfen",
-    "body": "Wähle Terminal, Tageslicht, Retro oder das Systemdesign. Hoher Kontrast ist voreingestellt. Standard verwendet die weicheren Farben des Designs. Die Geräteoption übernimmt die Kontrastvorgabe des Systems. Unter „Wissenschaftlich“ kannst du das Gehäuse des AGY-100 Pro an das App-Design anpassen oder eine feste Variante wählen, etwa Retrograu für einen dunklen Arbeitsbereich. Der wissenschaftliche Minirechner übernimmt dieselbe Einstellung.",
+    "body": "Wähle Obsidian, Tageslicht, Retro oder das Systemdesign. Hoher Kontrast ist voreingestellt. Standard verwendet die weicheren Farben des Designs. Die Geräteoption übernimmt die Kontrastvorgabe des Systems. Unter „Wissenschaftlich“ kannst du das Gehäuse des AGY-100 Pro an das App-Design anpassen oder eine feste Variante wählen, etwa Retrograu für einen dunklen Arbeitsbereich. Der wissenschaftliche Minirechner übernimmt dieselbe Einstellung. Das App-Symbol kann dem Design folgen oder gleich bleiben. Der Browser fragt vor dem Ändern eines installierten Symbols eventuell nach. Unter Windows behalten angeheftete Verknüpfungen mitunter das ursprüngliche Symbol.",
     "tip": "Es gibt zwölf Sprachen und Schriftgrößen von 100% bis 150%. Arabisch spiegelt die Navigation und bietet arabisch-indische Ziffern. Formeln behalten ihre Leserichtung. Beim Sprachwechsel im Handbuch bleiben Kapitel und Rechnersprache erhalten."
   },
   "shortcuts-privacy": {

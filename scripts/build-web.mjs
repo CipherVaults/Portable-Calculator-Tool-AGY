@@ -48,6 +48,7 @@ const JS_BUNDLE_ORDER = [
   "src/i18n-catalogs.js",
   "src/i18n.js",
   "src/locale-number.js",
+  "src/launcher-icon.js",
   "src/theme.js",
   "src/a11y-prefs.js",
   "src/icons.js",
@@ -156,7 +157,9 @@ function copyDirClean(srcDir, dstDir) {
   for (const file of walkFiles(srcDir)) {
     const rel = relative(srcDir, file).replace(/\\/g, "/");
     if (rel === "sw.template.js") continue;
-    const dst = join(dstDir, rel.replace(/^src\/install-icons\//, "icons/"));
+    const dst = join(dstDir, rel
+      .replace(/^src\/install-icons\/([^/]+)$/, "icons/obsidian/$1")
+      .replace(/^src\/install-icons\//, "icons/"));
     mkdirSync(dirname(dst), { recursive: true });
     copyFileSync(file, dst);
   }
@@ -181,26 +184,31 @@ function buildServedPwa() {
   // Copy engine.wasm
   copyFileSync(ENGINE_WASM, join(OUT_WEB, "engine.wasm"));
 
-  // Copy PWA icons from src-tauri/icons
+  // The calculator finish is independent of the app and launcher marks.
   const iconsDir = join(OUT_WEB, "icons");
   mkdirSync(iconsDir, { recursive: true });
   for (const name of ["obsidian", "daylight", "retro"]) {
     const file = "icon-" + name + ".svg";
     copyFileSync(join(ROOT, "assets", file), join(iconsDir, file));
   }
-  for (const iconName of ["128x128.png", "192x192.png", "512x512.png", "icon.png"]) {
-    copyFileSync(join(ROOT, "src-tauri", "icons", iconName), join(iconsDir, iconName));
+  // A change of artwork is still the same app. Keep the existing relative
+  // identity and scope so subdirectory deployments retain the user's data.
+  const manifest = JSON.parse(readFileSync(join(OUT_WEB, "manifest.webmanifest"), "utf8"));
+  // A fixed light icon in a dark workspace must still launch on a dark surface.
+  const surfaces = { obsidian: "#0E0F12", daylight: "#F4F1EA", retro: "#C0C0C0" };
+  for (const finish of Object.keys(surfaces)) for (const [surface, color] of Object.entries(surfaces)) {
+    const id = finish === surface ? finish : finish + "-on-" + surface;
+    const file = id === "obsidian" ? "manifest.webmanifest" : "manifest-" + id + ".webmanifest";
+    const icon = (src, size, purpose) => ({
+      src: "./icons/" + finish + "/" + src, sizes: size + "x" + size, type: "image/png", purpose,
+    });
+    const variant = {
+      ...manifest, id: "./", start_url: "./", scope: "./", background_color: color, theme_color: color,
+      icons: [icon("192x192.png", 192, "any"), icon("512x512.png", 512, "any"),
+        icon("maskable-192.png", 192, "maskable"), icon("maskable-512.png", 512, "maskable")],
+    };
+    writeFileSync(join(OUT_WEB, file), JSON.stringify(variant, null, 2) + "\n");
   }
-
-  const manifestPath = join(OUT_WEB, "manifest.webmanifest");
-  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-  const icon = (src, size, purpose) => ({ src: "./icons/" + src, sizes: size + "x" + size, type: "image/png", purpose });
-  Object.assign(manifest, {
-    id: "./", start_url: "./", scope: "./",
-    icons: [icon("192x192.png", 192, "any"), icon("512x512.png", 512, "any"),
-      icon("maskable-192.png", 192, "maskable"), icon("maskable-512.png", 512, "maskable")],
-  });
-  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
 
   // Compute deterministic SHA-256 asset list for Service Worker
   const files = walkFiles(OUT_WEB)
@@ -262,7 +270,7 @@ function buildSingleFileHtml(manualBody) {
   const wasmB64 = readFileSync(ENGINE_WASM).toString("base64");
   const appMark = (file) => "data:image/svg+xml;base64," +
     readFileSync(join(ROOT, "assets", file)).toString("base64");
-  const icon128B64 = readFileSync(join(ROOT, "src-tauri", "icons", "128x128.png")).toString("base64");
+  const standaloneIcon = finish => appMark("icon-" + finish + ".svg");
 
   const styleHash = sha256Base64(cssCombined);
   const prepaintHash = sha256Base64(prepaintSrc);
@@ -291,7 +299,8 @@ function buildSingleFileHtml(manualBody) {
 
   const headInject =
     `  <meta http-equiv="Content-Security-Policy" content="${singleCsp}">\n` +
-    `  <link rel="icon" type="image/png" href="data:image/png;base64,${icon128B64}">\n` +
+    '  <link rel="icon" type="image/svg+xml" data-launcher href="' + standaloneIcon("obsidian") + '"' +
+    ["obsidian", "daylight", "retro"].map(k => ' data-' + k + '="' + standaloneIcon(k) + '"').join("") + '>\n' +
     `  <script>${prepaintSrc}</script>\n` +
     `  <style>${cssCombined}</style>\n`;
 

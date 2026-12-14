@@ -54,12 +54,25 @@
       }
     }
   }
+  function syncReaderMark() {
+    const theme = root.dataset.theme;
+    const mark = el(".reader-mark");
+    if (mark && mark.getAttribute("src") !== reader.dataset[theme]) mark.src = reader.dataset[theme];
+    // A separate manual tab has its own theme. The embedded reader leaves
+    // the calculator's tab, icon preference and install manifest alone.
+    if (dialog) return;
+    const pref = saved("launcher");
+    const icon = pref === "obsidian" ? "terminal" : allow(pref, ["daylight", "retro"]) || theme;
+    const link = document.querySelector('link[rel="icon"]');
+    if (link && link.getAttribute("href") !== reader.dataset[icon]) link.href = reader.dataset[icon];
+  }
   function applyTheme() {
     root.dataset.theme = choice === "system" ? (themeMedia.matches ? "daylight" : "terminal") : choice;
     root.dataset.contrast = contrast === "system" ? (contrastMedia.matches ? "more" : "normal")
       : contrast === "normal" ? "normal" : "more";
     root.dataset.scale = scale;
     el("[data-theme-select]").value = choice;
+    syncReaderMark();
   }
   function position() {
     const here = [...live.querySelectorAll("article")].find(a => a.getBoundingClientRect().bottom > 1) ||
@@ -244,6 +257,9 @@
   } else {
     preferences(Object.fromEntries(params));
     render(resume(), slugFromHash());
+    window.addEventListener("storage", e => {
+      if (e.key === "pcalc:v1:launcher" || e.key === null) syncReaderMark();
+    });
     if (typeof BroadcastChannel === "function") {
       const channel = new BroadcastChannel("pcalc-manual-open");
       channel.onmessage = e => {

@@ -416,8 +416,8 @@ for (const file of textWebFiles) {
 }
 
 // 8. Verify built artifacts (target/web/ & target/web-single/) and SHA-256 CSP hashes
-// Match the three in-app SVGs byte for byte in both builds. Native Windows
-// branding is packaged separately. Web install icons retain the teal master.
+// Match the three in-app SVGs byte for byte in both builds. The three
+// installable icon sets are verified in the launcher and offline tests.
 function checkAppMarks(html, standalone, output) {
   const marks = html.match(/<img [^>]*class="app-icon[^"]*"[^>]*>/g) || [];
   const sources = {};
@@ -574,6 +574,7 @@ for (const file of [...walk(OUT_WEB), OUT_SINGLE]) {
       },
       document: {
         documentElement: { setAttribute: (k, v) => { attrs[k] = String(v); } },
+        querySelectorAll: () => [],
         querySelector: () => null,
       },
     });

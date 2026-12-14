@@ -2803,7 +2803,7 @@ async function boot() {
   }
 
   // Text size is local to this device. Other keys mirror saved preferences.
-  const displayKeys = new Set(["pcalc:v1:contrast", "pcalc:v1:sciFinish", "pcalc:v1:theme",
+  const displayKeys = new Set(["pcalc:v1:launcher", "pcalc:v1:contrast", "pcalc:v1:sciFinish", "pcalc:v1:theme",
     "pcalc:v1:tactileKeys", "pcalc:v1:lang", "pcalc:v1:digits"]);
   window.addEventListener("storage", (ev) => {
     if (ev.key === "pcalc:v1:scale") applyTextScale(ev.newValue, { persistLocal: false });
@@ -2933,6 +2933,7 @@ async function boot() {
         cardLayouts: (layouts) => ({
           ...DEFAULT_SETTINGS.cardLayouts,
           ...(layouts?.scientific ? { scientific: layouts.scientific } : {}),
+          ...(layouts?.appearance ? { appearance: layouts.appearance } : {}),
         }),
       })) return false;
       applyCardLayout("date");

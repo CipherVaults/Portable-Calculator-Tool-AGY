@@ -8,11 +8,11 @@
   <meta name="theme-color" content="#0E0F12">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Portable Calculator Tool · offline · local</title>
+  <link rel="manifest" href="./manifest.webmanifest" data-launcher data-obsidian="./manifest.webmanifest" data-daylight="./manifest-daylight.webmanifest" data-retro="./manifest-retro.webmanifest" data-obsidian-on-daylight="./manifest-obsidian-on-daylight.webmanifest" data-obsidian-on-retro="./manifest-obsidian-on-retro.webmanifest" data-daylight-on-obsidian="./manifest-daylight-on-obsidian.webmanifest" data-daylight-on-retro="./manifest-daylight-on-retro.webmanifest" data-retro-on-obsidian="./manifest-retro-on-obsidian.webmanifest" data-retro-on-daylight="./manifest-retro-on-daylight.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/obsidian/apple-touch-icon.png" data-launcher data-obsidian="./icons/obsidian/apple-touch-icon.png" data-daylight="./icons/daylight/apple-touch-icon.png" data-retro="./icons/retro/apple-touch-icon.png">
+  <link rel="icon" type="image/x-icon" href="./icons/obsidian/favicon.ico" data-launcher data-obsidian="./icons/obsidian/favicon.ico" data-daylight="./icons/daylight/favicon.ico" data-retro="./icons/retro/favicon.ico">
+  <link rel="icon" sizes="32x32" type="image/png" href="./icons/obsidian/favicon-32x32.png" data-launcher data-obsidian="./icons/obsidian/favicon-32x32.png" data-daylight="./icons/daylight/favicon-32x32.png" data-retro="./icons/retro/favicon-32x32.png">
   <script src="./src/prepaint.js"></script>
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <link rel="icon" type="image/x-icon" href="./icons/favicon.ico">
-  <link rel="icon" sizes="32x32" type="image/png" href="./icons/favicon-32x32.png">
   <link rel="stylesheet" href="./styles/tokens.css">
   <link rel="stylesheet" href="./styles/base.css">
   <link rel="stylesheet" href="./styles/shell.css">
@@ -1863,12 +1863,38 @@
           <div class="settings-field">
             <span class="settings-label" data-i18n="modal.settings.theme">Theme</span>
             <div class="mode-toggle" id="settingsThemeToggle" role="group" aria-label="Theme" data-i18n-aria-label="modal.settings.theme">
-              <button class="mode-btn active" data-theme-choice="terminal" type="button" aria-pressed="true" data-i18n="modal.settings.themeTerminal">Terminal</button>
+              <button class="mode-btn active" data-theme-choice="terminal" type="button" aria-pressed="true" data-i18n="modal.settings.themeTerminal">Obsidian</button>
               <button class="mode-btn" data-theme-choice="daylight" type="button" aria-pressed="false" data-i18n="modal.settings.themeDaylight">Daylight</button>
               <button class="mode-btn" data-theme-choice="retro" type="button" aria-pressed="false" data-i18n="modal.settings.themeRetro">Retro</button>
               <button class="mode-btn" data-theme-choice="system" type="button" aria-pressed="false" data-i18n="modal.settings.themeSystem">System</button>
             </div>
            </div>
+          <div class="settings-field" id="launcherField">
+            <span class="settings-label" id="launcherLabel" data-i18n="modal.settings.launcher">App icon</span>
+            <div class="launcher-choices" role="group" aria-labelledby="launcherLabel" aria-describedby="launcherHint">
+              <button type="button" class="mode-btn" data-launcher-choice="auto" aria-pressed="false">
+                <span class="launcher-art launcher-stack" id="launcherPreview" aria-hidden="true">
+                  <img src="./icons/icon-obsidian.svg" alt="" draggable="false">
+                  <img src="./icons/icon-daylight.svg" alt="" draggable="false">
+                  <img src="./icons/icon-retro.svg" alt="" draggable="false">
+                </span>
+                <span data-i18n="modal.settings.sciFinishAuto">Follow app theme</span>
+              </button>
+              <button type="button" class="mode-btn" data-launcher-choice="obsidian" aria-pressed="false">
+                <img class="launcher-art" src="./icons/icon-obsidian.svg" draggable="false" alt="">
+                <span data-i18n="modal.settings.launcherGold">Gold</span>
+              </button>
+              <button type="button" class="mode-btn" data-launcher-choice="daylight" aria-pressed="false">
+                <img class="launcher-art" src="./icons/icon-daylight.svg" draggable="false" alt="">
+                <span data-i18n="modal.settings.themeDaylight">Daylight</span>
+              </button>
+              <button type="button" class="mode-btn" data-launcher-choice="retro" aria-pressed="false">
+                <img class="launcher-art" src="./icons/icon-retro.svg" draggable="false" alt="">
+                <span data-i18n="modal.settings.themeRetro">Retro</span>
+              </button>
+            </div>
+            <p id="launcherHint" class="settings-hint" data-i18n="modal.settings.launcherWeb">Your browser may ask before changing an installed icon.</p>
+          </div>
           <fieldset id="settingsContrastToggle" class="settings-contrast"><legend data-i18n="modal.settings.contrast">Contrast</legend>
             <label class="contrast-card">
               <input type="radio" name="settingsContrast" value="high" data-contrast-choice="high" aria-describedby="contrastMoreHint" checked>

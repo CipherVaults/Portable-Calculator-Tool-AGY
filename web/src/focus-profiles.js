@@ -1,3 +1,4 @@
+import { applyLauncherPreference } from "./launcher-icon.js";
 /* Portable Calculator Tool — Customizable Focus Profiles & Hardware Preferences
  * Allows Casual users, Students, Engineers, and All-in-One users to hide unneeded
  * workspaces without losing safe defaults, and governs Scientific Pro hardware finish
@@ -144,6 +145,7 @@ export function applyWorkspacePrefsToDom(settings, { persistLocal = true } = {})
     root.dataset.sciFinish = resolvedSciFinish(root.dataset.theme, pref);
     root.dataset.historyDock = dockMode;
     root.dataset.tactileKeys = tactile ? "on" : "off";
+    applyLauncherPreference(settings, persistLocal);
   }
 
   if (persistLocal) {

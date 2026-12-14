@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
 Portable Calculator Tool — Icon Generator
-Generates src-tauri/icons/ and web/src/install-icons/ from the 1024px exports
-assets/icon-master.png (teal), assets/icon-maskable.png (opaque) and
-assets/icon-obsidian.png (Windows).
+Packages the 1024px desktop masters and the three matching pairs of
+transparent and opaque launcher marks. Run node scripts/render-icons.mjs
+after changing any of the vector sources.
 
 Usage:
-  # Regenerate all Tauri + web icons from the three committed exports:
+  # Regenerate all Tauri + web icons from the committed exports:
   python scripts/generate-icons.py
 
   # Verify all packaged icons and built copies after node scripts/build-web.mjs:
@@ -157,8 +157,28 @@ def build_icns(master: Image.Image, dst: Path) -> None:
     dst.write_bytes(b"icns" + struct.pack(">I", total_len) + bytes(chunks))
 
 
+def launcher_sources(gold: Image.Image):
+    for finish in ("obsidian", "daylight", "retro"):
+        base = ROOT / "assets"
+        if finish == "obsidian":
+            ordinary = gold
+        else:
+            with Image.open(base / f"icon-{finish}.png", formats=["PNG"]) as source:
+                ordinary = source.convert("RGBA")
+        with Image.open(base / f"icon-{finish}-maskable.png", formats=["PNG"]) as source:
+            cover = source.convert("RGBA")
+        if ordinary.size != (1024, 1024) or ordinary.getchannel("A").getextrema() != (0, 255):
+            raise ValueError(f"Invalid {finish} transparent mark")
+        if cover.size != (1024, 1024) or cover.getchannel("A").getextrema() != (255, 255):
+            raise ValueError(f"Invalid {finish} full-bleed mark")
+        target = INSTALL_ICONS if finish == "obsidian" else INSTALL_ICONS / finish
+        yield target, BUILT_ICONS / finish, ordinary, cover.convert("RGB")
+
+
 def install_pngs(master: Image.Image, maskable: Image.Image) -> dict[str, tuple[Image.Image, int]]:
     return {
+        "192x192.png": (master, 192),
+        "512x512.png": (master, 512),
         "favicon-32x32.png": (master, 32),
         "apple-touch-icon.png": (maskable, 180),
         "maskable-192.png": (maskable, 192),
@@ -167,24 +187,25 @@ def install_pngs(master: Image.Image, maskable: Image.Image) -> dict[str, tuple[
 
 
 def icon_source(filename: str, master: Image.Image, windows: Image.Image) -> Image.Image:
-    # The PNGs used by the web manifest, macOS and Linux stay teal.
+    # Keep the existing macOS and Linux package icons.
     return windows if filename.endswith("Logo.png") else master
 
 
-def generate_all(master: Image.Image, maskable: Image.Image, windows: Image.Image) -> None:
+def generate_all(master: Image.Image, windows: Image.Image) -> None:
     TAURI_ICONS.mkdir(parents=True, exist_ok=True)
     for filename, size in PNG_TARGETS.items():
         out_path = TAURI_ICONS / filename
         out_path.write_bytes(encode_png_bytes(icon_source(filename, master, windows), size))
     build_ico(windows, TAURI_ICONS / "icon.ico", ICO_SIZES)
     build_icns(master, TAURI_ICONS / "icon.icns")
-    INSTALL_ICONS.mkdir(parents=True, exist_ok=True)
-    for filename, (source, size) in install_pngs(master, maskable).items():
-        (INSTALL_ICONS / filename).write_bytes(encode_png_bytes(source, size))
-    build_ico(master, INSTALL_ICONS / "favicon.ico", FAVICON_SIZES)
+    for directory, _, icon, cover in launcher_sources(windows):
+        directory.mkdir(parents=True, exist_ok=True)
+        for filename, (source, size) in install_pngs(icon, cover).items():
+            (directory / filename).write_bytes(encode_png_bytes(source, size))
+        build_ico(icon, directory / "favicon.ico", FAVICON_SIZES)
 
 
-def check_icons(master: Image.Image, maskable: Image.Image, windows: Image.Image) -> None:
+def check_icons(master: Image.Image, windows: Image.Image) -> None:
     """Decode each size and compare RGBA pixels with the corresponding export."""
     def compare(image: Image.Image, size: int, label: str, source: Image.Image = master) -> None:
         expected = source.resize((size, size), Image.Resampling.LANCZOS).convert("RGBA")
@@ -217,13 +238,12 @@ def check_icons(master: Image.Image, maskable: Image.Image, windows: Image.Image
                 compare(image, size, f"ICNS {size}")
         if handle.read(1):
             raise ValueError("Unexpected ICNS data")
-    for filename in ("128x128.png", "192x192.png", "512x512.png", "icon.png"):
-        check_png(BUILT_ICONS / filename, PNG_TARGETS[filename])
-    for directory in (INSTALL_ICONS, BUILT_ICONS):
-        for filename, (source, size) in install_pngs(master, maskable).items():
-            check_png(directory / filename, size, source)
-        check_ico(directory / "favicon.ico", FAVICON_SIZES)
-    print("icons OK: 3 masters, 17 native PNGs, 7 ICO frames, 7 ICNS chunks, 5 install icons and 9 built icons")
+    for directory, built, icon, cover in launcher_sources(windows):
+        for folder in (directory, built):
+            for filename, (source, size) in install_pngs(icon, cover).items():
+                check_png(folder / filename, size, source)
+            check_ico(folder / "favicon.ico", FAVICON_SIZES, icon)
+    print("icons OK: desktop PNGs, ICO frames, ICNS chunks and three complete source and built launcher sets")
 
 
 def main() -> None:
@@ -242,7 +262,6 @@ def main() -> None:
     with Image.open(ASSETS_MASKABLE, formats=["PNG"]) as source:
         if source.size != (1024, 1024) or source.convert("RGBA").getchannel("A").getextrema() != (255, 255):
             parser.error("Expected an opaque 1024px square icon-maskable.png")
-        maskable = source.convert("RGB")
 
     if args.from_raw is not None:
         master = extract_master_from_raw(args.from_raw)
@@ -262,12 +281,12 @@ def main() -> None:
     if windows.size != (1024, 1024) or windows.getchannel("A").getextrema() != (0, 255):
         parser.error("Expected a 1024px square Windows mark with transparent corners")
     if args.check:
-        check_icons(master, maskable, windows)
+        check_icons(master, windows)
         return
-    generate_all(master, maskable, windows)
+    generate_all(master, windows)
     print(
         f"generate-icons OK: {len(PNG_TARGETS)} PNGs + icon.ico ({len(ICO_SIZES)} sizes) + "
-        f"icon.icns ({len(ICNS_ENTRIES)} sizes) in src-tauri/icons/ and 5 icons in web/src/install-icons/."
+        f"icon.icns ({len(ICNS_ENTRIES)} sizes) in src-tauri/icons/ and 3 launcher sets in web/src/install-icons/."
     )
 
 

@@ -69,6 +69,7 @@
     }
 
     var savedTheme = null;
+    var savedLauncher = null;
     var savedLang = null;
     var savedScale = null;
     var savedContrast = null;
@@ -77,6 +78,8 @@
     var savedDockMode = null;
     var savedTactile = null;
     try {
+      savedLauncher = lookup({ auto: "auto", obsidian: "obsidian", daylight: "daylight", retro: "retro" },
+        window.localStorage.getItem("pcalc:v1:launcher"));
       savedTheme = normTheme(window.localStorage.getItem("pcalc:v1:theme"));
       savedLang = normLang(window.localStorage.getItem("pcalc:v1:lang"));
       savedScale = lookup(SCALES, window.localStorage.getItem("pcalc:v1:scale"));
@@ -119,6 +122,17 @@
     var root = document.documentElement;
     root.setAttribute("data-theme", resolvedTheme);
     root.setAttribute("data-theme-pref", prefTheme);
+    // Choose the saved icon before startup so installation sees the same
+    // artwork as the running app, even with a cold engine.
+    var surface = resolvedTheme === "terminal" ? "obsidian" : resolvedTheme;
+    var launcher = savedLauncher && savedLauncher !== "auto" ? savedLauncher : surface;
+    root.setAttribute("data-launcher-pref", savedLauncher || "auto");
+    root.setAttribute("data-launcher", launcher);
+    document.querySelectorAll("link[data-launcher]").forEach(function (link) {
+      var key = link.rel === "manifest" && surface !== launcher ? launcher + "-on-" + surface : launcher;
+      var next = link.getAttribute("data-" + key);
+      if (next && link.getAttribute("href") !== next) link.setAttribute("href", next);
+    });
     root.setAttribute("lang", lang);
     root.setAttribute("dir", dir);
     root.setAttribute("data-scale", scale);

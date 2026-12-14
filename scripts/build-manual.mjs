@@ -92,7 +92,7 @@ function localePane(lang, source, catalog) {
     ([label, a, b]) => [esc(app(label)), input(a), math(b)]
   ));
   const options = languageMenu.map(([id, , name]) => '<option lang="' + id + '" value="' + id + '"' +
-    (id === lang ? ' selected' : '') + '>' + name + '</option>').join("");
+    (id === lang ? ' selected' : '') + '>' + (id === 'pt-BR' ? 'Português (BR)' : name) + '</option>').join("");
   const number = i => String(i + 1).padStart(2, "0");
   const title = id => source[id].title;
   const nav = chapterOrder.map((id, i) => '<a href="#' + id + '" data-id="' + id + '"><small>' +
@@ -179,11 +179,15 @@ function localePane(lang, source, catalog) {
     esc(app("modal.settings.theme" + t[0].toUpperCase() + t.slice(1))) + '</option>').join("");
   return '<template data-reader-source="' + lang + '"><div class="reader-pane" lang="' + lang +
     '" dir="' + (lang === "ar" ? "rtl" : "ltr") + '"><header class="reader-header"><div class="reader-heading">' +
+    '<div class="reader-brand"><img class="reader-mark" alt="" draggable="false">' +
     '<div><p class="reader-product">PCT <span>/</span> AGY-100 PRO</p><h1>' + esc(u.title) +
-    '</h1></div><button data-return type="button" hidden aria-label="' + esc(u.back) +
-    '" title="' + esc(u.back) + '">↩</button><div class="reader-actions"><button data-contents aria-expanded="false" type="button" ' +
+    '</h1></div></div><button data-return type="button" hidden aria-label="' + esc(u.back) +
+    '" title="' + esc(u.back) + '">' + (lang === "ar" ? "↪" : "↩") + '</button><div class="reader-actions"><button data-contents aria-expanded="false" type="button" ' +
     'aria-controls="reader-index-' + lang + '" aria-label="' + esc(u.contents + " · " + u.search) +
-    '" title="' + esc(u.search) + '">' + esc(u.contents) +
+    '" title="' + esc(u.search) + '"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" ' +
+    'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M3 5h2m4 0h12M3 11h2m4 0h4m-10 6h2m4 0h2"/>' +
+    '<circle cx="17" cy="15" r="3.5"/><path d="m19.5 17.5 3 3"/></svg><span>' + esc(u.contents) + '</span>' +
     '</button><select class="reader-lang-select" aria-label="' + esc(app("modal.settings.language")) + '">' +
     options + '</select><select data-theme-select aria-label="' + esc(app("modal.settings.theme")) + '">' + themes +
     '</select><button data-wide type="button" aria-pressed="false">' + esc(u.readWide) +
@@ -207,7 +211,11 @@ export function buildManual({ check = false } = {}) {
     validateLocale(lang, source, en);
     return localePane(lang, source, json("web/i18n/" + lang + ".json"));
   }).join("\n");
-  const body = '<div class="pct-reader"><div class="reader-live"></div>' + panes + '</div>';
+  // One offline set shared by all languages, including the embedded reader.
+  const marks = [["terminal", "obsidian"], ["daylight", "daylight"], ["retro", "retro"]]
+    .map(([theme, name]) => ' data-' + theme + '="data:image/svg+xml;base64,' +
+      Buffer.from(read("assets/icon-" + name + ".svg")).toString("base64") + '"').join("");
+  const body = '<div class="pct-reader"' + marks + '><div class="reader-live"></div>' + panes + '</div>';
   const css = read("web/styles/tokens.css") + "\n" + read("web/manual/manual.css");
   const js = read("web/manual/manual.js");
   const csp = "default-src 'none'; script-src 'sha256-" + hash(js) + "'; style-src 'sha256-" +
@@ -215,7 +223,7 @@ export function buildManual({ check = false } = {}) {
   const html = '<!DOCTYPE html>\n<html lang="en" data-theme="terminal"><head><meta charset="UTF-8">\n' +
     '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">\n' +
     '<meta http-equiv="Content-Security-Policy" content="' + csp + '">\n<title>PCT · ' + en.ui.title +
-    '</title>\n<style>' + css + '</style>\n</head><body class="manual-page">\n' + body +
+    '</title>\n<link rel="icon" type="image/svg+xml">\n<style>' + css + '</style>\n</head><body class="manual-page">\n' + body +
     '\n<script>' + js + '</script>\n</body></html>\n';
   const digest = bytes => createHash("sha256").update(bytes).digest("hex");
   const sha256 = digest(html);

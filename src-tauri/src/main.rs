@@ -219,6 +219,10 @@ fn main() {
         })
         .on_window_event(|window, event| {
             #[cfg(windows)]
+            if let tauri::WindowEvent::ThemeChanged(_) = event {
+                desktop::update_icon(window.app_handle(), None);
+            }
+            #[cfg(windows)]
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if desktop::close_requested(window.app_handle(), window.label()) {
                     api.prevent_close();

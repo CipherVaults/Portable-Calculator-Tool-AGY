@@ -3,6 +3,7 @@
  * localStorage for zero-flash pre-paint, and notifies subscribers (e.g. Canvas 2D Graphing).
  */
 
+import { syncLauncherIcon } from "./launcher-icon.js";
 import { resolvedSciFinish } from "./focus-profiles.js";
 
 export const VALID_THEME_PREFS = Object.freeze(["terminal", "daylight", "retro", "system"]);
@@ -68,7 +69,8 @@ export function applyTheme(pref, { persistLocal = true } = {}) {
     root.dataset.theme = resolved;
     root.dataset.sciFinish = resolvedSciFinish(resolved, root.dataset.sciFinishPref);
     root.dataset.themePref = norm;
-    // Only these marks follow the workspace. Windows uses its own resource.
+    // In-app marks follow the workspace, even with a fixed launcher icon.
+    syncLauncherIcon();
     for (const mark of document.querySelectorAll("img.app-icon")) {
       const source = mark.dataset[resolved];
       if (source && mark.getAttribute("src") !== source) mark.setAttribute("src", source);

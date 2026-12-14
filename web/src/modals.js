@@ -1,3 +1,4 @@
+import { launcherChoice, launcherEdits } from "./launcher-icon.js";
 /* Portable Calculator Tool — Settings, About & Keyboard Shortcuts Modals */
 
 import { engineCall, getEngineMeta, getEngineMode } from "./engine.js";
@@ -371,6 +372,19 @@ export function initModals({
       byId("settingsNumberValue").textContent = instrument.numberFormat;
       byId("settingsComplexValue").textContent = ({ real: "ℝ", rect: "a+bi", polar: "r∠θ" })[instrument.complexMode];
     }
+    const host = document.documentElement.dataset.host;
+    const native = host === "native_desktop";
+    byId("launcherField").hidden = native && !/Windows/i.test(navigator.userAgent);
+    const icon = launcherChoice(getSettings(), native);
+    for (const btn of document.querySelectorAll("[data-launcher-choice]")) {
+      const active = btn.dataset.launcherChoice === icon;
+      btn.setAttribute("aria-pressed", String(active));
+      btn.classList.toggle("active", active);
+    }
+    const hint = byId("launcherHint");
+    hint.dataset.i18n = native ? "modal.settings.launcherWindows" : host === "single_file"
+      ? "modal.settings.launcherFile" : "modal.settings.launcherWeb";
+    hint.textContent = t(hint.dataset.i18n);
     const themePref = getThemePreference();
     document.querySelectorAll("#settingsThemeToggle [data-theme-choice]").forEach((btn) => {
       const on = btn.dataset.themeChoice === themePref;
@@ -577,6 +591,13 @@ export function initModals({
     syncSettingsUi();
   });
 
+  for (const btn of document.querySelectorAll("[data-launcher-choice]")) {
+    btn.addEventListener("click", async () => {
+      const edits = launcherEdits(btn.dataset.launcherChoice);
+      if (edits) await updateSettings(edits);
+      syncSettingsUi();
+    });
+  }
   document.querySelectorAll("#settingsThemeToggle [data-theme-choice]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       if (typeof onSelectTheme === "function") {
