@@ -1449,6 +1449,7 @@
   "lab.standardError": "Error estándar",
   "lab.critical": "Valor crítico",
   "lab.pMeaning": "Si se cumplen la hipótesis nula y los supuestos del modelo, el valor p indica la probabilidad de obtener un estadístico al menos tan extremo como el observado. No indica la probabilidad de que la hipótesis sea cierta.",
+  "lab.logDensity": "El eje x es logarítmico. A distancias iguales corresponden razones iguales. La altura es la densidad por década. El sombreado marca la cola visible.",
   "lab.scope": "Interpreta el resultado teniendo en cuenta el modelo y cómo se eligió la muestra.",
   "lab.knownSigma": "Se conoce la desviación estándar de la población. La media muestral sigue una distribución normal.",
   "lab.welchT": "Los grupos son independientes y sus varianzas pueden diferir. La varianza muestral se calcula dividiendo por n − 1.",

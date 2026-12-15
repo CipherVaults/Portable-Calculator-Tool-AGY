@@ -151,6 +151,10 @@ struct MethodMetadata {
 
 #[derive(Serialize)]
 struct Plot {
+    // The samples always remain (x, f(x)). A log-axis display must transform
+    // the height as well so that area continues to represent probability.
+    #[serde(rename = "xScale", skip_serializing_if = "Option::is_none")]
+    x_scale: Option<&'static str>,
     points: Vec<[f64; 2]>,
     #[serde(skip_serializing_if = "Option::is_none")]
     left: Option<f64>,
@@ -349,12 +353,55 @@ impl Plot {
         let signed = matches!(family, Family::Normal { .. } | Family::StudentT { .. });
         let lo = quantile(family, 0.001)?;
         let hi = quantile(family, 0.999)?;
+        // Some F and chi-square densities have an integrable singularity
+        // at zero. A uniform grid between the quantiles misses almost all
+        // of the probability mass. Sample equal distances in log x for
+        // positive laws spanning at least two orders of magnitude.
+        let log_axis = !signed && lo > 0.0 && hi / lo >= 100.0;
+        let (lo, hi) = if log_axis {
+            (
+                quantile(family, 0.0001)
+                    .ok()
+                    .filter(|x| *x > 0.0 && *x < lo)
+                    .unwrap_or(lo),
+                quantile(family, 0.9999)
+                    .ok()
+                    .filter(|x| *x > hi && x.is_finite())
+                    .unwrap_or(hi),
+            )
+        } else {
+            (lo, hi)
+        };
         let span = hi - lo;
-        let mut xs: Vec<_> = (0..=64).map(|i| lo + span * f64::from(i) / 64.0).collect();
+        let mut xs: Vec<_> = if log_axis {
+            let start = libm::log(lo);
+            let width = libm::log(hi) - start;
+            let mut grid: Vec<_> = (0..=256)
+                .map(|i| libm::exp(start + width * f64::from(i) / 256.0))
+                .collect();
+            grid.extend([lo, hi]);
+            grid
+        } else {
+            (0..=64).map(|i| lo + span * f64::from(i) / 64.0).collect()
+        };
         for cutoff in left.into_iter().chain(right) {
             // Keep the peak at full resolution when an observed tail lies far outside
             // the central quantiles. Include points on both sides of its boundary.
             let edge = cutoff.clamp(lo, hi);
+            if log_axis {
+                if cutoff > 0.0 {
+                    xs.push(cutoff);
+                    if edge != cutoff {
+                        let a = libm::log(edge);
+                        let distance = libm::log(cutoff) - a;
+                        for j in 1..32 {
+                            xs.push(libm::exp(a + distance * f64::from(j) / 32.0));
+                        }
+                    }
+                    xs.extend([cutoff / 1.1, cutoff * 1.1]);
+                }
+                continue;
+            }
             for j in 1..=8 {
                 let t = f64::from(j) / 8.0;
                 xs.push((1.0 - t) * edge + t * cutoff);
@@ -370,6 +417,13 @@ impl Plot {
             .map(|x| Ok([x, probability(family, Query::Density { x })?]))
             .collect::<Result<_>>()?;
         Ok(Self {
+            x_scale: if log_axis {
+                Some("log10")
+            } else if !signed {
+                Some("positive")
+            } else {
+                None
+            },
             points,
             left,
             right,

@@ -55,6 +55,16 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
     });
     return svg;
   }
+  const source = layers.length === 1 && layers[0].kind === "tails" ? layers[0] : null;
+  const logAxis = source?.xScale === "log10";
+  if (logAxis) {
+    // Area must still represent probability. For u = log10(x), the height
+    // is f(x) dx/du = f(x) x ln(10). Keep the original abscissae for labels.
+    const points = source.points.map(([x, y]) => [Math.log10(x), y * x * Math.LN10]);
+    const cut = x => Number.isFinite(x) ? (x > 0 ? Math.log10(x) : points[0][0]) : null;
+    layers = [{ ...source, points, left: cut(source.left), right: cut(source.right) }];
+    svg.setAttribute("data-stat-x-scale", "log10");
+  }
   let xMin = Infinity,
     xMax = -Infinity,
     yMin = Infinity,
@@ -93,6 +103,7 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
   const xc = at && zoom > 1 ? at[0] : xMin / 2 + xMax / 2;
   const yc = at && zoom > 1 ? at[1] : yMin / 2 + yMax / 2;
   xMin = xc - spanX / 2;
+  if (source?.xScale === "positive") xMin = Math.max(0, xMin);
   // Probability density cannot be negative. Keep the baseline visible
   // on first display without clipping the density or changing its scale.
   const density = yMin >= 0 && layers.every(l => l.kind === "density" || l.kind === "tails");
@@ -111,7 +122,7 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
     const x = left + ((right - left) * i) / 4,
       y = bottom - ((bottom - top) * i) / 4;
     if (!boxesOnly) svg.append(line(left, y, right, y, "stat-grid"));
-    if (!categories)
+    if (!categories && !logAxis)
       svg.append(
         line(x, top, x, bottom, "stat-grid"),
         statSvg(
@@ -132,6 +143,21 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
         ordinates[i],
       ),
     );
+  }
+  if (logAxis) {
+    // Anchor major gridlines to powers of ten, including 1 when visible.
+    const step = Math.max(1, Math.ceil(spanX / 6));
+    const first = Math.ceil(xMin / step) * step;
+    for (let k = first; k <= xMin + spanX; k += step) {
+      const x = px(k);
+      const tick = Math.abs(k) >= 4 ? "1e" + k : 10 ** k;
+      const anchor = x - left < 26 ? "start" : right - x < 26 ? "end" : "middle";
+      svg.append(
+        line(x, top, x, bottom, "stat-grid"),
+        statSvg("text", { x, y: bottom + 17, "text-anchor": anchor, class: "stat-tick" },
+          formatLocaleScalarInput(tick)),
+      );
+    }
   }
   if (categories)
     categories.forEach((level, i) => {
@@ -220,15 +246,28 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
           // Keep its exact position visible without inflating the shaded density.
           const x = px(cut),
             base = py(0);
+          g.append(line(x, top, x, base, "stat-tail-boundary"));
           const marker = statSvg("path", {
             d: `M${x - 3},${base - 6} L${x + 3},${base - 6} L${x},${base} Z`,
             class: "stat-mark",
             "data-stat-cutoff": side,
           });
           marker.append(
-            statSvg("title", {}, (side === "left" ? "x ≤ " : "x ≥ ") + formatLocaleScalarInput(cut)),
+            statSvg("title", {}, (side === "left" ? "x ≤ " : "x ≥ ") + formatLocaleScalarInput(logAxis ? source[side] : cut)),
           );
           g.append(marker);
+          if (logAxis && !(Number.isFinite(source.left) && Number.isFinite(source.right))) {
+            const value = formatLocaleScalarInput(Number(source[side].toPrecision(7)));
+            const space = value.length * 7 + 10;
+            const anchors = x < (right + left) / 2 ? ["end", "start"] : ["start", "end"];
+            const align = anchors.find(a => (a === "end" ? x - left : right - x) > space);
+            if (align) {
+              g.append(statSvg("text", {
+                x: x + (align === "end" ? -5 : 5), y: top + 12,
+                "text-anchor": align, class: "stat-tick stat-cutoff-label",
+              }, value));
+            }
+          }
         }
       }
       if (l.points?.length) g.append(path(l.points));

@@ -1081,7 +1081,10 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       shown.append(el("p", { className: "stat-error", text: t("sci.warnings") + " · " + statNote(warning) }));
     const graph = document.createDocumentFragment();
     if (layers?.length) {
-      graph.append(statPlot(layers, { zoom, cursor, traceLayer, label: t(statTabs[tab]) }));
+      const scaleNote = inference?.plot?.xScale === "log10" ? statCaption("logDensity") : "";
+      const label = [t(statTabs[tab]), scaleNote].filter(Boolean).join(" · ");
+      graph.append(statPlot(layers, { zoom, cursor, traceLayer, label }));
+      if (scaleNote) graph.append(el("p", { className: "stat-scale-note", text: scaleNote }));
       if (tab === "chart" && layers.length > 1)
         graph.append(
           el(

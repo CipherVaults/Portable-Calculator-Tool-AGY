@@ -1449,6 +1449,7 @@
   "lab.standardError": "Standart hata",
   "lab.critical": "Kritik değer",
   "lab.pMeaning": "Sıfır hipotezinin doğru olduğunu varsayın. p değeri, gözlenen kadar veya daha uç bir test istatistiği elde etme olasılığıdır. Hipotezin doğru olma olasılığını vermez.",
+  "lab.logDensity": "X ekseni logaritmiktir. Eşit uzaklıklar eşit oranları gösterir. Yükseklik her on katlık aralığın yoğunluğunu, gölge ise kuyruğun görünen bölümünü belirtir.",
   "lab.scope": "Sonucu yorumlarken modeli ve örneklemin nasıl seçildiğini dikkate alın.",
   "lab.knownSigma": "Anakütlenin standart sapması biliniyor. Örneklem ortalaması normal dağılıma uyuyor.",
   "lab.welchT": "Gruplar bağımsızdır. Varyansları farklı olabilir. Örneklem varyansları n − 1 ile hesaplanır.",

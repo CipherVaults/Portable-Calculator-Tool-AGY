@@ -1449,6 +1449,7 @@
   "lab.standardError": "Erro padrão",
   "lab.critical": "Valor crítico",
   "lab.pMeaning": "Suponha que a hipótese nula seja verdadeira. O valor p é a probabilidade de obter uma estatística de teste tão extrema quanto a observada ou mais extrema. Ele não indica a probabilidade de a hipótese ser verdadeira.",
+  "lab.logDensity": "O eixo x é logarítmico. Distâncias iguais representam razões iguais. A altura indica a densidade por década. O sombreado marca a parte visível da cauda.",
   "lab.scope": "Para interpretar o resultado, considere o modelo e como a amostra foi escolhida.",
   "lab.knownSigma": "O desvio padrão da população é conhecido. A média amostral segue uma distribuição normal.",
   "lab.welchT": "Os grupos são independentes e suas variâncias podem ser diferentes. As variâncias amostrais usam n − 1.",

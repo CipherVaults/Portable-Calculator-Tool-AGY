@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { startStaticServer } from "./serve-web.mjs";
 import { findLocalBrowser } from "./browser-boot.mjs";
+import { checkOrdinaryTails, checkTailArea } from "./plot-tail-qa.mjs";
 import { statsDriver } from "./stats-workbench-qa.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -107,11 +108,15 @@ async function exercise(browser, url, lang) {
       const note = scope.locator('[data-stat-precision="decimal34"]');
       assert.equal(await note.textContent(), messages["sci.centeredNote"]);
       record.f = f;
+      const fraction = await checkTailArea(scope, messages, asNumber);
+      if (record.tail !== undefined) assert.equal(fraction, record.tail);
+      record.tail = fraction;
     }
     await g.reveal(g.pane.locator('[data-stat-precision="decimal34"]'));
     await g.pane.locator('[data-stat-precision="decimal34"]').waitFor();
     if (["ar", "en", "ja", "zh-Hans"].includes(lang))
       await page.screenshot({ path: join(output, lang + ".png") });
+    if (lang === "en") await checkOrdinaryTails(g);
     assert.deepEqual(errors, []);
     return record;
   } catch (error) {

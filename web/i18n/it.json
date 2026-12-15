@@ -1449,6 +1449,7 @@
   "lab.standardError": "Errore standard",
   "lab.critical": "Valore critico",
   "lab.pMeaning": "Supponi che valga l’ipotesi nulla. Il valore p è la probabilità di ottenere una statistica del test almeno così estrema. Da solo non dice quanto sia probabile che l’ipotesi sia vera.",
+  "lab.logDensity": "L’asse x è logaritmico. A distanze uguali corrispondono rapporti uguali. L’altezza indica la densità per decade. L’area colorata mostra la coda visibile.",
   "lab.scope": "Per interpretare il risultato, considera il modello e il modo in cui è stato scelto il campione.",
   "lab.knownSigma": "La deviazione standard della popolazione è nota. La media campionaria segue una distribuzione normale.",
   "lab.welchT": "I gruppi sono indipendenti e possono avere varianze diverse. Le varianze campionarie usano n − 1.",

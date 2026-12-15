@@ -1449,6 +1449,7 @@
   "lab.standardError": "Standard error",
   "lab.critical": "Critical value",
   "lab.pMeaning": "Assume the null model holds. The p-value gives the chance of a test statistic this extreme or more extreme. It cannot tell you how likely the hypothesis is to be true.",
+  "lab.logDensity": "The x-axis uses a log scale. Equal distances mean equal ratios. Height is density per power of ten. Shading marks the tail within the displayed range.",
   "lab.scope": "Interpret the result in light of the model and how the sample was selected.",
   "lab.knownSigma": "The population standard deviation is known. The sample mean follows a normal distribution.",
   "lab.welchT": "The groups are independent. Their variances may differ. Sample variances use n − 1.",

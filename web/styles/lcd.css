@@ -1072,6 +1072,11 @@
 .stat-line, .stat-box { fill:none; stroke:currentColor; stroke-width:1.9; }
 .stat-mark, .stat-area, .stat-slice { fill:currentColor; }
 .stat-area { opacity:.4; }
+.stat-plot .stat-cutoff-label {
+  fill:var(--graph-paper-axis); stroke:var(--graph-paper-bg); stroke-width:3; paint-order:stroke; font-weight:700;
+}
+.stat-tail-boundary { stroke:currentColor; stroke-dasharray:3 3; stroke-width:1.1; }
+.stat-result .stat-scale-note { line-height:1.4; font-size:.9em; margin:.35em 0 .6em; }
 .stat-bar { fill:currentColor; fill-opacity:.6; stroke:currentColor; stroke-width:.9; }
 .stat-trace { fill:var(--graph-paper-bg); stroke:var(--graph-paper-axis); stroke-width:2; }
 .stat-pie-label { fill:var(--graph-paper-axis); stroke:var(--graph-paper-bg); stroke-width:3; paint-order:stroke; font: 600 12px var(--font-ui); }

@@ -115,3 +115,65 @@ fn invalid_designs_and_ambiguous_sample_shapes_are_refused() {
         assert_eq!(res["ok"], "false", "{res}");
     }
 }
+
+#[test]
+fn concentrated_f_density_preserves_tail_area_on_a_log_axis() {
+    // Two equal groups with means 2 and 5 and sample variances 1.
+    // For F(1,4) the CDF is 3u/2 - u^3/2 where u = sqrt(x/(x+4)).
+    let r = result(json!({"kind":"anova1","factorA":[1,1,1,2,2,2],"values":[1,2,3,4,5,6]}));
+    let plot = &r["plot"];
+    assert_eq!(plot["xScale"], "log10");
+    let cut = plot["right"].as_f64().unwrap();
+    close(&plot["right"], 13.5);
+    let cdf = |x: f64| {
+        let u = (x / (x + 4.0)).sqrt();
+        (3.0 * u - u * u * u) / 2.0
+    };
+    close(&r["p"], 1.0 - cdf(cut));
+    let points: Vec<_> = plot["points"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            let x = p[0].as_f64().unwrap();
+            let density = p[1].as_f64().unwrap();
+            assert!(x > 0.0 && density >= 0.0);
+            let expected = 3.0 / (x.sqrt() * (x + 4.0).powf(2.5)) * 4.0;
+            assert!(
+                (density / expected - 1.0).abs() < 1e-11,
+                "x {x}, f {density} vs {expected}"
+            );
+            (x, density * x * std::f64::consts::LN_10)
+        })
+        .collect();
+    assert!(points.len() <= 330);
+    assert!(points.windows(2).all(|w| w[1].0 > w[0].0));
+    assert!(points.iter().any(|p| p.0 == cut));
+    let integral = |from: f64| {
+        points
+            .windows(2)
+            .filter(|w| w[0].0 >= from)
+            .map(|w| (w[1].0.log10() - w[0].0.log10()) * (w[0].1 + w[1].1) / 2.0)
+            .sum::<f64>()
+    };
+    assert!((integral(0.0) - 1.0).abs() < 0.0005);
+    assert!((integral(cut) - (1.0 - cdf(cut))).abs() < 0.0002);
+}
+
+#[test]
+fn signed_tests_stay_linear_and_positive_tests_keep_cutoff_semantics() {
+    let normal =
+        result(json!({"kind":"z1","sample":{"mean":-1,"n":4},"sigma":1,"alternative":"less"}));
+    assert!(normal["plot"].get("xScale").is_none());
+    close(&normal["plot"]["left"], -2.0);
+    let f = result(json!({"kind":"f2","sample":{"sd":2,"n":32},"sample2":{"sd":1,"n":40}}));
+    assert_eq!(f["plot"]["xScale"], "positive");
+    let chi = result(json!({"kind":"chiGof","observed":[5,5],"expected":[5,5]}));
+    close(&chi["plot"]["right"], 0.0);
+    assert_eq!(chi["plot"]["xScale"], "log10");
+    assert!(chi["plot"]["points"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|p| p[0].as_f64().unwrap() > 0.0));
+}

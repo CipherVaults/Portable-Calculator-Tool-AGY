@@ -1449,6 +1449,7 @@
   "lab.standardError": "Standardfehler",
   "lab.critical": "Kritischer Wert",
   "lab.pMeaning": "Unter der Nullhypothese und den Modellannahmen gibt der p-Wert an, wie wahrscheinlich eine mindestens so extreme Prüfgröße ist. Er gibt keine Wahrscheinlichkeit dafür an, dass die Hypothese zutrifft.",
+  "lab.logDensity": "Die x-Achse ist logarithmisch. Gleiche Abstände bedeuten gleiche Verhältnisse. Die Höhe zeigt die Dichte pro Zehnerpotenz. Die Fläche markiert den sichtbaren Randbereich.",
   "lab.scope": "Beziehe das Modell und die Auswahl der Stichprobe in die Deutung ein.",
   "lab.knownSigma": "Die Standardabweichung der Grundgesamtheit ist bekannt. Der Stichprobenmittelwert ist normalverteilt.",
   "lab.welchT": "Die Gruppen sind unabhängig und dürfen unterschiedliche Varianzen haben. Die Stichprobenvarianz verwendet n − 1 als Nenner.",

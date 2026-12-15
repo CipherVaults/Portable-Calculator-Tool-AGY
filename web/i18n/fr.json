@@ -1449,6 +1449,7 @@
   "lab.standardError": "Erreur type",
   "lab.critical": "Valeur critique",
   "lab.pMeaning": "Si le modèle et l’hypothèse nulle sont valides, la valeur p donne la probabilité d’obtenir une statistique au moins aussi extrême. Elle ne donne pas la probabilité que l’hypothèse soit vraie.",
+  "lab.logDensity": "L’axe des x est logarithmique. À distances égales, les rapports sont égaux. La hauteur indique la densité par décade. La zone colorée marque la queue visible.",
   "lab.scope": "Pour interpréter le résultat, tenez compte du modèle et du mode de sélection de l’échantillon.",
   "lab.knownSigma": "L’écart type de la population est connu. La moyenne de l’échantillon suit une loi normale.",
   "lab.welchT": "Les groupes sont indépendants et leurs variances peuvent différer. La variance d’échantillon se calcule avec le diviseur n − 1.",
