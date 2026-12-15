@@ -212,7 +212,12 @@
     "check": "Si el determinante es cero, la matriz no tiene inversa. Prueba {singular}. La segunda fila es el doble de la primera. Comprueba que las filas sean independientes antes de invertir.",
     "vector": "Para medir un desplazamiento, elige la longitud del vector y escribe {vect}. Las dos componentes perpendiculares forman un triángulo rectángulo. La longitud es 5. Para obtener un vector unitario, la longitud debe ser distinta de cero.",
     "read": "Los corchetes muestran la matriz por filas. En {matA}, la primera fila contiene 1, 2 y la segunda 3, 4. Introduce cada valor en su propia casilla. En {identity} hay unos en la diagonal y ceros en el resto.",
-    "eigen": "Se calculan valores propios de matrices cuadradas de orden 1 y 2. Para órdenes 3 y 4 la matriz debe ser real y simétrica respecto de la diagonal principal. El menú de tamaños también sirve para otras operaciones."
+    "eigen": "Se calculan valores propios de matrices cuadradas de orden 1 y 2. Para órdenes 3 y 4 la matriz debe ser real y simétrica respecto de la diagonal principal. El menú de tamaños también sirve para otras operaciones.",
+    "grid": "{matrixRref} devuelve la forma escalonada reducida por filas. Elige {rows} y {cols} por separado, de 1 a 16. Cada casilla contiene un número. Para un complejo como {complexCell} selecciona primero {complexForm}. Al reducir una dimensión se eliminan las celdas que quedan fuera.",
+    "pivots": "Si la última columna representa los términos independientes de dos ecuaciones, las filas de la imagen dan {rrefX} e {rrefY}. {rank} cuenta las filas no nulas tras la reducción. {pivot} indica las posiciones de los unos iniciales, desde la columna 1. Se incluyen todas las columnas introducidas.",
+    "paste": "Usa {paste} para varias filas. Elige el {format} que coincide con el signo decimal y el separador de columnas. Un salto de línea o un punto y coma inicia otra fila. Omite los separadores de millares. Cada fila requiere la misma cantidad de valores. Escribe 0 en una celda vacía solo si vale cero.",
+    "apply": "{apply} o la primera pulsación de {exe} muestra la cuadrícula para revisarla. Pulsa {exe} en la cuadrícula para calcular. En entradas antiguas la coma separa columnas y el punto marca los decimales, aunque cambies el idioma.",
+    "precision": "Una fila con 3 y 1 da 1 y la aproximación decimal de {oneThird}. Abre {exactRows} para ver las fracciones disponibles. {method} muestra los detalles. Si aparece un aviso de rango numérico, un cambio mínimo en filas casi dependientes puede alterar el rango."
   },
   "complex-numbers": {
     "title": "Números complejos",

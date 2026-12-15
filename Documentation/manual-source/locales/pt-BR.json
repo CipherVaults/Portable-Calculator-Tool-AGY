@@ -212,7 +212,12 @@
     "check": "Determinante zero significa que não há inversa. Experimente {singular}. A segunda linha é o dobro da primeira. Confira se as linhas são independentes antes de inverter.",
     "vector": "Para medir um deslocamento, escolha a norma do vetor e digite {vect}. Os dois componentes perpendiculares formam um triângulo retângulo. O comprimento é 5. Para obter um vetor unitário, o comprimento deve ser diferente de zero.",
     "read": "A matriz entre colchetes é lida por linhas. Em {matA}, a primeira contém 1 e 2 e a segunda, 3 e 4. Cada valor tem sua própria caixa. Em {identity}, a diagonal contém uns e os demais elementos são zeros.",
-    "eigen": "É possível obter autovalores de matrizes quadradas de ordem 1 e 2. Nas ordens 3 e 4, a matriz precisa ser real e simétrica em relação à diagonal principal. O menu de tamanho também atende a outras operações."
+    "eigen": "É possível obter autovalores de matrizes quadradas de ordem 1 e 2. Nas ordens 3 e 4, a matriz precisa ser real e simétrica em relação à diagonal principal. O menu de tamanho também atende a outras operações.",
+    "grid": "{matrixRref} fornece a forma escalonada reduzida por linhas. Escolha {rows} e {cols} separadamente, de 1 a 16. Cada campo recebe um número. Para inserir um complexo como {complexCell}, selecione {complexForm} primeiro. Reduzir uma dimensão exclui as células fora da nova grade.",
+    "pivots": "Se a última coluna contém os termos independentes de duas equações, as linhas da imagem dão {rrefX} e {rrefY}. O {rank} conta as linhas não nulas após a redução. {pivot} indica as posições dos primeiros uns, a partir da coluna 1. O cálculo inclui todas as colunas inseridas.",
+    "paste": "Use {paste} para várias linhas. Selecione o {format} compatível com o sinal decimal e o separador de colunas dos dados. Separe as linhas com uma quebra de linha ou ponto e vírgula. Omita os separadores de milhar. Todas as linhas precisam da mesma quantidade de valores. Preencha uma célula vazia com 0 só se o valor for mesmo zero.",
+    "apply": "{apply} ou o primeiro toque em {exe} mostra a grade para conferência. Na grade, pressione {exe} para calcular. Nas entradas antigas salvas a vírgula separa as colunas e o ponto indica as casas decimais, mesmo após mudar o idioma.",
+    "precision": "Uma linha com 3 e 1 resulta em 1 e na aproximação decimal de {oneThird}. Abra {exactRows} para ler as frações disponíveis. {method} mostra os detalhes. Se houver aviso sobre o posto numérico, uma alteração mínima em linhas quase dependentes pode mudar o posto."
   },
   "complex-numbers": {
     "title": "Números complexos",

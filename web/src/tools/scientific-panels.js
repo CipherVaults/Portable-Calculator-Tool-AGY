@@ -2,6 +2,7 @@
  * Decimal inputs stay strings. Floating graph and distribution inputs are parsed
  * explicitly, so a blank field can never be silently submitted as zero. */
 import { normalTailText } from "./distribution-data.js";
+import { mountMatrixEntry, matrixAnswer } from "./matrix-entry.js";
 import { SCI_OPERATIONS } from "./instrument-directory.js";
 import { engineCall } from "../engine.js";
 import { el, updateDraftText, trackDraftComposition } from "../dom.js";
@@ -409,6 +410,10 @@ const scienceMessageKeys = new Map([
   ["The error estimate is heuristic. Finite samples can miss narrow peaks or interior singularities.", "sci.limitedSamples"],
   ["The exact array holds fractions; the value array gives decimal projections.", "sci.fractionTable"],
   ["Residual is the infinity norm of A times its computed inverse minus I. It does not bound forward error.", "sci.inverseResidual"],
+  ["Row-scaled rational elimination certifies pivot columns; displayed values use Decimal34.", "sci.pivotProof"],
+  ["Numerical rank uses a relative 1e-32 cancellation cutoff and can change with input perturbations.", "sci.rankCut"],
+  ["Ill-conditioned matrix: small backward residuals can coexist with large forward errors.", "sci.illConditioned"],
+  ["Ill-conditioned matrix: the infinity-norm condition estimate exceeds the Decimal34 exponent range.", "sci.conditionRange"],
   ["converged", "sci.goalMet"], ["stalled", "sci.goalStalled"],
   ["no_sign_change", "sci.goalNoSign"], ["domain_error", "sci.goalDomain"], ["not_converged", "sci.goalMissed"],
 ]);
@@ -436,7 +441,7 @@ export function scienceDiagnosticRows(data) {
 export function mountScienceForm(
   kind,
   host,
-  { angleUnit, complexMode, decimal, preview, publish, recordHistory, surface, bindings = () => ({}),
+  { angleUnit, settings, complexMode, decimal, preview, publish, recordHistory, surface, bindings = () => ({}),
     readList, storeList, changed: schedule = () => {}, capsule },
 ) {
   const actions = SCI_OPERATIONS[kind];
@@ -491,6 +496,7 @@ export function mountScienceForm(
   let polarResult = null;
   let curve = null;
   let bank = {};
+  let rectangle = null;
 
   function readField(name) {
     return (inputs.get(name)?.value || "").trim();
@@ -521,7 +527,7 @@ export function mountScienceForm(
     inputs.set(key, control);
     parent.append(el("label", { className: "sci-field" }, [scienceLabel(label), control]));
   }
-  function grid(name, rows, cols, defaults) {
+  function grid(name, rows, cols, defaults, parent = fields) {
     const matrix = el("div", { className: "sci-matrix-input", attrs: { dir: "ltr" } });
     for (let r = 0; r < rows; r++) {
       const row = el("div", { className: "sci-matrix-input-row" });
@@ -545,7 +551,7 @@ export function mountScienceForm(
       }
       matrix.append(row);
     }
-    fields.append(el("fieldset", { className: "sci-grid-field" }, [el("legend", { text: name }), matrix]));
+    parent.append(el("fieldset", { className: "sci-grid-field" }, [el("legend", { text: name }), matrix]));
   }
   function optional(parent, key, label, initial = "") {
     field(parent,key,label,initial,false);
@@ -573,8 +579,7 @@ export function mountScienceForm(
     return { fields, numberLocales };
   }
   function tracksNumber(key, input) {
-    // Rectangular RREF has an explicit, locale-independent comma/row syntax.
-    return input.tagName === "INPUT" && !["equation", "expression", "target", "matrix"].includes(key);
+    return input.tagName === "INPUT" && !["equation", "expression", "target"].includes(key);
   }
   function refreshLocale() {
     const current = getCurrentLocale();
@@ -585,6 +590,7 @@ export function mountScienceForm(
       updateDraftText(input, next.raw);
       locales.set(input, next.locale);
     }
+    rectangle?.feedback();
     for (const label of form.querySelectorAll("[data-i18n]")) label.textContent = t(label.dataset.i18n);
   }
   function storeAnswerRegister(op, data) {
@@ -639,7 +645,7 @@ export function mountScienceForm(
           if (!rectangular && Number(size.value) !== needed) throw Error(t("sci.invalid"));
         }
         if (!vector) inputs.get("matrixMode").value = rows.some(row => row.some(Array.isArray)) ? "complex" : mode;
-        if (rectangular) inputs.get("matrix").value = rows.map(row => row.map(asText).join(",")).join(";");
+        if (rectangular) rectangle.load(rows.map(row => row.map(asText)));
         else rows.forEach((row,r) => row.forEach((v,c) => {
           const cell = inputs.get(cellKey(current,r,c));
           cell.value = asText(v);
@@ -675,8 +681,13 @@ export function mountScienceForm(
     label.textContent = t(key);
   }
   function setValues(saved) {
+    if (rectangle && saved?.fields) {
+      inputs.get("matrixMode").value = saved.fields.matrixMode === "complex" ? "complex" : "real";
+      rectangle.restore(saved.fields);
+    }
     for (const [k, input] of inputs) {
       if (typeof saved?.fields?.[k] !== "string") continue;
+      if (rectangle && ["rows", "cols", "rowText", "rowSyntax"].includes(k)) continue;
       input.value = saved.fields[k];
       if (tracksNumber(k, input))
         locales.set(input, normalizeLocale(saved.numberLocales?.[k]) ?? getCurrentLocale());
@@ -698,7 +709,9 @@ export function mountScienceForm(
     }
     if (size.selectedOptions[0]?.disabled) size.value = vector ? "3" : "2";
     const n = Number(size.value);
-    currentKey = op + ":" + n;
+    currentKey = op === "rref" ? op : op + ":" + n;
+    rectangle = null;
+    go.hidden = false;
     inputs = new Map();
     fields.replaceChildren();
     sizeWrap.hidden = !((kind === "matrix" && op !== "rref") || (kind === "equation" && op === "linear"));
@@ -760,7 +773,11 @@ export function mountScienceForm(
         if (!["norm", "unit", "vScale"].includes(op))
           grid("v", 1, n, [Array.from({length:n}, (_, i) => i === 1 ? "1" : "0")]);
       } else if (op === "rref") {
-        field(fields, "matrix", "A", "1,2,5;2,5,12", false);
+        rectangle = mountMatrixEntry({
+          fields, inputs, locales, grid, cellKey, refreshLocale, changed, go,
+          validate: raw => readField("matrixMode") === "complex"
+            ? scienceComplexPair(raw, "en") : scienceDecimalInput(raw, "en"),
+        });
       } else {
         grid("A", n, n);
         if (["add", "sub", "mul", "augment"].includes(op)) grid("B", n, n);
@@ -830,6 +847,7 @@ export function mountScienceForm(
     const f = readField("expression");
     if (op === "solver") return readField("equation");
     if (op === "root") return f + " = 0";
+    if (op === "rref") return "RREF(A) · " + readField("rows") + " × " + readField("cols");
     if (kind === "calculus") {
       return (
         op +
@@ -958,13 +976,12 @@ export function mountScienceForm(
       // A complex cell may contain two localized parts. Parse it once,
       // without re-reading a canonical decimal as a grouped integer.
       const read = readField("matrixMode") === "complex" ? readField : decimalText;
-      const a = op === "rref"
-        ? readField("matrix").split(";").map(row => normalizeAsciiDigits(row).trim().split(/[\s,،]+/))
-        : valuesGrid("A", n, n, read);
+      const [rows, cols] = rectangle ? rectangle.size() : [n, n];
+      const a = valuesGrid("A", rows, cols, read);
       const b = inputs.has("B00") ? valuesGrid("B", n, n, read) : null;
       if (readField("matrixMode") === "complex") {
         const pairs = (rows, name) => rows.map((row, r) => row.map((v, c) =>
-          scienceComplexPair(v, op === "rref" ? "en" : language(cellKey(name, r, c)))));
+          scienceComplexPair(v, language(cellKey(name, r, c)))));
         request.aComplex = pairs(a, "A");
         if (b) request.bComplex = pairs(b, "B");
       } else {
@@ -1035,6 +1052,7 @@ export function mountScienceForm(
     ];
   }
   function changed() {
+    rectangle?.feedback();
     revision++;
     error.textContent = "";
     result = null;
@@ -1051,6 +1069,8 @@ export function mountScienceForm(
     if (kind === "calculus" && ["gaussKronrod15", "tanhSinh"].includes(result.method)) {
       return integralAnswer(result, answer, readField("expression"), [readField("a"), readField("b")]);
     }
+    if (kind === "matrix")
+      return matrixAnswer(answer, result, scienceDiagnosticRows(result).filter(([, value]) => value !== "—"));
     const diagnostics = scienceDiagnosticRows(result).map(([k, v]) => k + " = " + v);
     if (diagnostics.length) {
       answer.text += " · " + diagnostics.join(" · ");
@@ -1059,9 +1079,12 @@ export function mountScienceForm(
     return answer;
   }
   async function calculate(save = true, restoring = false) {
+    // EXE inside the paste editor confirms the preview. The next EXE computes.
+    if (save && rectangle?.applyRows()) return;
     const ticket = ++revision;
     if (restoring) restoringTicket = ticket;
     const expr = expression(),
+      submittedSettings = kind === "matrix" ? settings() : null,
       values = snapshot(),
       opKey = action.value,
       sizeKey = size.value,
@@ -1135,14 +1158,29 @@ export function mountScienceForm(
       if (kind !== "distribution" && curve) answer.node = el("div", { className: "lcd-stat-result" }, [answer.node, curve]);
       publish(kind, { ...answer, data: result }, args, restoring);
       if (save) {
+        const saved = { workbench: kind, op: opKey, size: sizeKey, ...values, angleUnit: submittedAngle };
+        if (capsule) saved.capsule = capsule({
+          ...result, unit: submittedAngle, ...(args.bindings ? { bindings: args.bindings } : {}),
+        });
+        if (submittedSettings && saved.capsule) {
+          // The instrument shows these warnings in the localized result itself.
+          saved.capsule.warnings = saved.capsule.warnings.map(w =>
+            scienceMessageKeys.has(w) ? t(scienceMessageKeys.get(w)) : w);
+        }
         await recordHistory({
           tool: "scientific",
           calculator: "scientific",
           expression: expr,
           result: answer.text,
-          inputs: { workbench: kind, op: opKey, size: sizeKey, ...values, angleUnit: submittedAngle,
-            ...(capsule ? {capsule:capsule({...result, unit:submittedAngle, ...(args.bindings ? {bindings:args.bindings} : {})})} : {}) },
+          inputs: saved,
           ref: { traceLines: [expr, answer.text] },
+          // The History card is a short preview. Retain every row for recall,
+          // copying and CSV, including the last cell of a wide reduction.
+          ...(submittedSettings ? { instrumentState: {
+            version: 1, mode: SCI_VECTOR_OPS.includes(opKey) ? "vector" : "matrix",
+            settings: submittedSettings, inputs: saved, result: answer.text,
+            steps: [expr, ...answer.text.split("\n").slice(1).filter(line => line.length < 512)],
+          } } : {}),
           savedBy: "manual",
           surface,
         });
@@ -1177,7 +1215,9 @@ export function mountScienceForm(
     show,
     clear: () => {
       drafts.clear();
+      rectangle?.close();
       for (const field of inputs.values()) {
+        if (kind === "matrix" && field.tagName === "SELECT") continue;
         if (kind === "distribution" && field === inputs.get("query")) continue;
         field.value = "";
       }

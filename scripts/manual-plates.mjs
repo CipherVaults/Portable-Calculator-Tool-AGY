@@ -16,7 +16,7 @@ const url = pathToFileURL(resolve(process.argv[3] || "target/web-single/portable
 const browser = await chromium.launch({ executablePath: findLocalBrowser(), args: ["--mute-audio"] });
 try {
   // Fresh profile for each sequence keeps these illustrations independent.
-  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr"]) {
+  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows"]) {
     if (process.argv[5] && process.argv[5] !== batch) continue;
     for (const [lang] of languageMenu) {
       if (process.argv[4] && process.argv[4] !== "all" && process.argv[4] !== lang) continue;
@@ -64,7 +64,19 @@ try {
         }
       };
       const graph = spec => fill("graph", spec);
-      if (batch === "irr") {
+      if (batch === "rows") {
+        await open("matrix");
+        await fill("#sci-matrix-", { action: "det", A00: "1", A01: "2", A10: "3", A11: "4" });
+        await screen("matrix");
+        await press("exe");
+        await page.locator("#card-scientific[data-lcd-tab=result]").waitFor();
+        await screen("matrix-result");
+        await press("prev");
+        await fill("#sci-matrix-", { action: "rref" });
+        assert.equal(await box("sci-matrix-cols").inputValue(), "3");
+        assert.equal(await box("sci-matrix-A12").inputValue(), "12");
+        await screen("matrix-rows");
+      } else if (batch === "irr") {
         await open("financial");
         await fill("finance", { mode:"cash", solve:"irr", flows:"-100; 230; -132" });
         await press("exe");

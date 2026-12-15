@@ -301,6 +301,24 @@ export function renderBook(ctx) {
         break;
       case "matrices":
         body = p(c.first) + pair("matrix", "det(A)", "det(A) = −2") + callout(u.ifWrong, c.check) +
+          h("row-reduction", "RREF(A)") +
+          withPicture(p(c.grid, {rows: app("sci.rows"), cols: app("sci.cols")}) +
+            p(c.pivots, {rank: app("sci.rank"), pivot: app("sci.pivotCols")}),
+            shoot("matrix-rows", "A · 2 × 3")) +
+          table(u.example + " · RREF(A)", [u.input, u.output, app("sci.rank"), app("sci.pivotCols")], [
+            ["[1,2,5; 2,5,12]", "[1,0,1; 0,1,2]", "2", "1 · 2"],
+            ["[3,1]", "[1,1/3]", "1", "1"],
+            ["[0,5; 0,0]", "[0,1; 0,0]", "1", "2"],
+            ["[0,0]", "[0,0]", "0", "—"],
+          ].map(row => row.map(math))) +
+          p(c.precision, {exactRows: app("sci.exactValues"), method: app("sci.method")}) +
+          h("paste-rows", app("sci.pasteRows")) +
+          p(c.paste, {paste: app("sci.pasteRows"), format: app("sci.rowFormat")}) +
+          table(app("sci.rowFormat"), [u.input, u.output], [
+            ["1.5 2 ↵ 3 4", "[1.5, 2; 3, 4]"],
+            ["1,5 2 ↵ 3 4", "[1.5, 2; 3, 4]"],
+            ["1.5,2 ↵ 3,4", "[1.5, 2; 3, 4]"],
+          ].map(row => row.map(math))) + p(c.apply, {apply: app("sci.applyRows")}) +
           h("eigenvalues", app("sci.eigen")) + p(c.eigen) + h("vectors", "‖v‖") + p(c.vector) +
           h("notation", "A · I₂") + p(c.read) + appendices();
         break;
@@ -546,7 +564,7 @@ export function renderBook(ctx) {
       '<h2><small dir="ltr">' + num(i) + ' / </small>' + esc(c.title) + '</h2>' + route(id) +
       body + foot + '<footer class="reader-adjacent" data-skip-search>' + adjacent + '</footer></article>';
   }).join("\n");
-  assert.equal(used.size, 56, lang + " missing a screen");
+  assert.equal(used.size, 57, lang + " missing a screen");
   const printContents = '<section class="reader-paper-index"><h2>' + esc(u.contents) + '</h2><div>' +
     parts.map(([part, ids]) => '<section><h3>' + esc(u[part]) + '</h3>' +
       ids.map(id => '<a href="#reader-' + lang + '-' + id + '"><bdi dir="ltr">' +

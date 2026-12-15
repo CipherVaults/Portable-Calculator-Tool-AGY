@@ -565,9 +565,86 @@
   display: flex;
   gap: 0.2em;
 }
-#sciLcdViewport .sci-matrix-input-row input {
-  inline-size: 23%;
+/* Keep the disclosure and EXE on the same line in the two-row
+   calculator view. Larger grids and open registers scroll with the form. */
+#sciLcdViewport .sci-workform:has(#sci-matrix-action) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-block: .22em;
+  gap: .1em .35em;
 }
+#sciLcdViewport .sci-fields:has(#sci-matrix-register) { display: contents; }
+#sciLcdViewport .sci-workform:has(#sci-matrix-action) :is(.sci-form-controls, .field-error),
+#sciLcdViewport .sci-fields:has(#sci-matrix-register) > :not(details:not([open])) { grid-column: 1 / -1; }
+#sciLcdViewport .sci-fields:has(#sci-matrix-register) > details:not([open]) { align-self: center; }
+#sciLcdViewport .sci-fields:has(#sci-matrix-register) > details > summary { cursor: pointer; }
+#sciLcdViewport #sci-matrix-submit { grid-column: 2; }
+#sciLcdViewport #sci-matrix-rowText:focus-visible {
+  outline: 2px solid var(--lcd-active-ink);
+  outline-offset: -2px;
+}
+#sciLcdViewport .sci-matrix-input {
+  overflow-x: auto;
+  padding: .15em;
+  scroll-padding-inline: .2em;
+}
+#sciLcdViewport .sci-matrix-input-row input {
+  flex: 1 1 0;
+  min-inline-size: 4.25em;
+  inline-size: 0;
+}
+#sciLcdViewport .matrix-entry [hidden],
+#sciLcdViewport .sci-workform button[hidden] { display: none; }
+#sciLcdViewport .matrix-shape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .2em .45em;
+}
+#sciLcdViewport .matrix-shape label {
+  display: inline-flex;
+  align-items: center;
+  gap: .25em;
+}
+#sciLcdViewport .matrix-paste {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .25em;
+}
+#sciLcdViewport .matrix-paste textarea {
+  resize: vertical;
+  min-inline-size: 0;
+  background: var(--face-screen);
+  color: var(--face-screen-ink);
+  border: 1px solid var(--face-screen-lip);
+}
+#sciLcdViewport .matrix-shape button {
+  background: var(--face-strip);
+  color: var(--face-strip-ink);
+  padding: .2em .5em;
+  border: 1px solid var(--face-screen-lip);
+}
+#sciLcdViewport .matrix-paste textarea[aria-invalid="true"] + div .matrix-size { font-weight: bold; }
+#sciLcdViewport .matrix-answer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .3em;
+  inline-size: 100%;
+  padding: .35em .45em;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+#sciLcdViewport .matrix-scroll { overflow-x: auto; direction: ltr; }
+#sciLcdViewport .matrix-answer summary { cursor: pointer; font-weight: 650; }
+#sciLcdViewport .matrix-facts { display: flex; flex-wrap: wrap; gap: .2em 1em; }
+#sciLcdViewport .matrix-method > div { margin-block: .25em; }
+:root[dir="rtl"] #sciLcdViewport .matrix-answer { direction: rtl; }
+#sciLcdViewport .matrix-answer > .matrix-scroll:first-child {
+  font-size: 1.13em;
+  font-variant-numeric: tabular-nums;
+}
+#sciLcdViewport .matrix-exact td { white-space: nowrap; text-align: center; }
+#sciLcdViewport .sci-saved-answer { overflow-wrap: anywhere; padding-inline: .45em; }
 #sciLcdViewport form button[type="submit"] {
   padding: 0.25em 0.6em;
   background: var(--face-strip);

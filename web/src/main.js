@@ -1312,9 +1312,11 @@ async function boot() {
         title: t("action.copy"),
       },
     });
-    copyBtn.addEventListener("click", () =>
-      copyToClipboard([historySnapshot(entry)?.result ?? entry.result, ...(capsule?.warnings || [])].join("\n"), copyBtn, "⧉", "✓")
-    );
+    copyBtn.addEventListener("click", () => {
+      const value = historySnapshot(entry)?.result ?? entry.result;
+      const warnings = Array.isArray(capsule?.warnings) ? capsule.warnings.filter(w => !value.includes(w)) : [];
+      copyToClipboard([value, ...warnings].join("\n"), copyBtn, "⧉", "✓");
+    });
 
     const delBtn = el("button", {
       type: "button",
@@ -1378,7 +1380,9 @@ async function boot() {
     }
 
     const expression = el("div", { className: "history-inputs num-ltr", text: entry.expression });
-    const result = el("div", { className: "history-result num-ltr", text: entry.result });
+    const full = historySnapshot(entry)?.result;
+    const clipped = typeof full === "string" && full.length > entry.result.length && full.startsWith(entry.result);
+    const result = el("div", { className: "history-result num-ltr", text: entry.result + (clipped ? "…" : "") });
     if (entry.tool === "percent") {
       percentageText(expression);
       percentageText(result);

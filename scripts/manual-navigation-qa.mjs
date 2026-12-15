@@ -99,6 +99,12 @@ async function answers(page) {
       await page.locator('#card-scientific[data-lcd-tab="result"]').waitFor({ state: "attached" });
       const lcd = await page.locator("#sciLcdViewport").innerText();
       let result = lcd.split(/\n(?:Method|Arithmetic precision|Lft)/)[0].replace(/λ\d+ = /g, "");
+      if (app === "matrix") {
+        result = (await page.locator("#sciLcdViewport .matrix-answer > .matrix-scroll").first().innerText()).replace(/λ\d+ = /g, "");
+        if (id === "rref") {
+          assert.deepEqual(await page.locator("#sciLcdViewport .matrix-facts bdi").allTextContents(), ["2", "1 · 2"]);
+        }
+      }
       if (app === "distribution") {
         assert(result.startsWith("P(X ≤ "), result);
         result = result.split("≈")[1].split("\np")[0];
@@ -329,7 +335,7 @@ async function navigation(page) {
     });
     assert.deepEqual(chapters, chapterOrder);
     assert.deepEqual(missing, []);
-    assert.equal(shots, 56);
+    assert.equal(shots, 57);
     assert.equal(new Set(anchors).size, anchors.length, lang);
     expected ??= anchors;
     assert.deepEqual(anchors, expected, lang);

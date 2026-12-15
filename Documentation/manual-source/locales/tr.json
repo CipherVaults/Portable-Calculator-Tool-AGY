@@ -212,7 +212,12 @@
     "check": "Determinant sıfırsa ters matris yoktur. {singular} örneğini deneyin. İkinci satır ilkinin iki katıdır. Tersini almadan önce satırların bağımsızlığını kontrol edin.",
     "vector": "Yer değiştirmeyi ölçmek için vektör uzunluğunu seçip {vect} girin. Dik bileşenler bir dik üçgen oluşturur. Uzunluk 5’tir. Birim vektör için uzunluk sıfırdan farklı olmalıdır.",
     "read": "Köşeli parantez içindeki matrisler satır satır okunur. {matA} matrisinin üst satırında 1 ve 2, alt satırında 3 ve 4 vardır. Her değeri ayrı kutuya girin. {identity} matrisinin ana köşegeninde birler, diğer yerlerinde sıfırlar vardır.",
-    "eigen": "1 ve 2 boyutlu kare matrislerin özdeğerleri hesaplanabilir. 3 ve 4 boyutlu matrisler gerçek sayılardan oluşmalı ve ana köşegene göre simetrik olmalıdır. Boyut menüsü başka işlemler için de kullanılır."
+    "eigen": "1 ve 2 boyutlu kare matrislerin özdeğerleri hesaplanabilir. 3 ve 4 boyutlu matrisler gerçek sayılardan oluşmalı ve ana köşegene göre simetrik olmalıdır. Boyut menüsü başka işlemler için de kullanılır.",
+    "grid": "{matrixRref}, indirgenmiş satır basamak biçimini verir. {rows} ve {cols} için 1 ile 16 arasında ayrı ayrı değer seçin. Her kutuya bir sayı girin. {complexCell} gibi karmaşık sayılar için önce {complexForm} seçin. Bir boyutu küçülttüğünüzde yeni tablonun dışında kalan hücreler silinir.",
+    "pivots": "Son sütun iki denklemin sağ taraflarını içeriyorsa resimdeki satırlar {rrefX} ve {rrefY} sonucunu verir. {rank} indirgeme sonrası sıfır olmayan satır sayısıdır. {pivot}, baştaki birlerin konumunu 1. sütundan başlayarak gösterir. Girilen tüm sütunlar hesaba katılır.",
+    "paste": "Birden çok satır için {paste} seçeneğini kullanın. {format} ayarı verilerinizdeki ondalık işareti ve sütun ayracıyla eşleşmelidir. Satırları satır sonu veya noktalı virgülle ayırın. Binlik ayırıcı kullanmayın. Her satırda eşit sayıda değer olmalıdır. Boş hücreye yalnızca değeri gerçekten sıfırsa 0 yazın.",
+    "apply": "{apply} düğmesi veya ilk {exe} basışı tabloyu kontrol etmeniz için gösterir. Hesaplamak için tabloda {exe} tuşuna basın. Daha önce kaydedilmiş girişlerde dil değişse bile virgül sütunları, nokta ondalık kısmı ayırır.",
+    "precision": "3 ve 1 içeren satır, 1 ile {oneThird} değerinin ondalık yaklaşımını verir. Kesirler varsa {exactRows} bölümünde görünür. {method} hesap ayrıntılarını gösterir. Sayısal rank uyarısı alırsanız neredeyse bağımlı satırlardaki küçük değişiklikler rankı değiştirebilir."
   },
   "complex-numbers": {
     "title": "Karmaşık sayılar",

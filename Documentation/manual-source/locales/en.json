@@ -212,7 +212,12 @@
     "check": "A zero determinant means there is no inverse. In {singular} the second row is twice the first. Check for dependent rows before choosing an inverse.",
     "vector": "To measure a displacement, choose the vector length and enter {vect}. The two perpendicular components make a right triangle. Its length is 5. A unit vector needs a nonzero length.",
     "read": "Each bracketed array is shown by rows. In {matA}, the top row is 1, 2 and the bottom row is 3, 4. Enter each value in its own box. {identity} has ones on the diagonal and zeros elsewhere.",
-    "eigen": "Eigenvalues are available for square matrices of order 1 and 2. Orders 3 and 4 require real entries and symmetry across the main diagonal. The size menu also serves other operations."
+    "eigen": "Eigenvalues are available for square matrices of order 1 and 2. Orders 3 and 4 require real entries and symmetry across the main diagonal. The size menu also serves other operations.",
+    "grid": "{matrixRref} gives the reduced row echelon form. Choose {rows} and {cols} independently, from 1 to 16. Each box holds one number. For a complex entry such as {complexCell}, select {complexForm} first. Reducing a dimension removes the cells outside the new grid.",
+    "pivots": "The two rows shown here give {rrefX} and {rrefY} if the last column holds the right sides of two equations. {rank} counts the nonzero rows after reduction. {pivot} lists the columns containing the first 1 of each nonzero row, starting at column 1. The count includes every column you entered.",
+    "paste": "Use {paste} for several rows at once. Match {format} to the decimal mark and column separator in your data. A line break or semicolon starts another row. Omit thousands separators. Every row needs the same number of entries. Substitute 0 for a blank only if its value really is zero.",
+    "apply": "{apply} or the first {exe} shows the grid for review. Press {exe} in the grid to calculate. In earlier saved inputs a comma separates columns and a point marks a decimal, even if you change language.",
+    "precision": "For a row containing 3 and 1, the result is 1 and the decimal approximation to {oneThird}. Open {exactRows} to read the fractions when available. {method} shows the calculation details. If a numerical rank warning appears, nearly dependent rows can change rank after a very small edit."
   },
   "complex-numbers": {
     "title": "Complex numbers",

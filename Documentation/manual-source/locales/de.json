@@ -212,7 +212,12 @@
     "check": "Bei Determinante null gibt es keine Inverse. Probieren Sie {singular}. Die zweite Zeile ist das Doppelte der ersten. Prüfen Sie vor dem Invertieren, ob die Zeilen unabhängig sind.",
     "vector": "Wählen Sie für eine Verschiebung die Vektorlänge und geben Sie {vect} ein. Die senkrechten Komponenten bilden ein rechtwinkliges Dreieck. Die Länge ist 5. Nur Vektoren mit einer Länge größer als null lassen sich normieren.",
     "read": "Die Einträge in eckigen Klammern stehen zeilenweise. Bei {matA} enthält die obere Zeile 1 und 2, die untere 3 und 4. Jeder Wert hat ein eigenes Feld. Bei {identity} stehen auf der Diagonalen Einsen und sonst Nullen.",
-    "eigen": "Eigenwerte lassen sich für quadratische Matrizen der Ordnung 1 und 2 berechnen. Für die Ordnungen 3 und 4 muss die Matrix reell und zur Hauptdiagonalen symmetrisch sein. Auch andere Operationen nutzen das Größenmenü."
+    "eigen": "Eigenwerte lassen sich für quadratische Matrizen der Ordnung 1 und 2 berechnen. Für die Ordnungen 3 und 4 muss die Matrix reell und zur Hauptdiagonalen symmetrisch sein. Auch andere Operationen nutzen das Größenmenü.",
+    "grid": "{matrixRref} liefert die reduzierte Zeilenstufenform. Wählen Sie für {rows} und {cols} unabhängig Werte von 1 bis 16. In jedes Feld gehört eine Zahl. Wählen Sie für komplexe Zahlen wie {complexCell} zuerst {complexForm}. Beim Verkleinern entfallen die Felder außerhalb des neuen Rasters.",
+    "pivots": "Wenn die letzte Spalte die rechten Seiten zweier Gleichungen enthält, ergeben die gezeigten Zeilen {rrefX} und {rrefY}. Der {rank} zählt die Zeilen, die nach der Reduktion nicht nur Nullen enthalten. {pivot} zeigt die Positionen der führenden Einsen ab Spalte 1. Alle eingegebenen Spalten zählen mit.",
+    "paste": "Nutzen Sie {paste} für mehrere Zeilen. Wählen Sie das {format} passend zu Dezimalzeichen und Spaltentrenner. Beginnen Sie eine neue Zeile mit einem Zeilenumbruch oder Semikolon. Lassen Sie Tausendertrennzeichen weg. Jede Zeile braucht gleich viele Werte. Tragen Sie nur dann 0 in eine leere Zelle ein, wenn ihr Wert wirklich null ist.",
+    "apply": "{apply} oder der erste Druck auf {exe} zeigt das Raster zur Kontrolle. Drücken Sie im Raster {exe}, um zu rechnen. Bei früher gespeicherten Eingaben trennt ein Komma die Spalten und der Punkt die Dezimalstellen, auch nach einem Sprachwechsel.",
+    "precision": "Eine Zeile mit 3 und 1 ergibt 1 und den Dezimalnäherungswert für {oneThird}. Unter {exactRows} sehen Sie die Brüche, sofern verfügbar. {method} zeigt die Rechendetails. Bei einer Warnung zum numerischen Rang können kleinste Änderungen an fast abhängigen Zeilen den Rang ändern."
   },
   "complex-numbers": {
     "title": "Komplexe Zahlen",

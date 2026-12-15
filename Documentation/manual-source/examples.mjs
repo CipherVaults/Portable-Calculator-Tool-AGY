@@ -53,6 +53,7 @@ export const keys = {
 };
 
 export const values = {
+  matrixRref: "RREF(A)", complexForm: "a + bi", complexCell: "2−3i", rrefX: "x = 1", rrefY: "y = 2", oneThird: "1/3",
   triple: "3x", yOne: "Y1", capX: "X", approx64: "≈ … binary64",
   ruleABC: "Ax² + Bx + C", stepSymbol: "Δ", localA: "(A=2)",
   quintic: "x⁵ − 15x⁴ + 85x³ − 225x² + 274x − 120 = 0",

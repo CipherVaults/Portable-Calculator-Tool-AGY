@@ -465,7 +465,7 @@ export async function runMathUi(cases = [], serverOptions = {}) {
 }
 
 function gridFields(prefix, matrix) {
-  return Object.fromEntries(matrix.flatMap((row, i) => row.map((v, j) => [prefix + i + j, v])));
+  return Object.fromEntries(matrix.flatMap((row, i) => row.map((v, j) => [prefix + i + (i >= 10 || j >= 10 ? "_" : "") + j, v])));
 }
 
 async function sciencePanels(ui, cases, angle) {
@@ -512,7 +512,7 @@ async function sciencePanels(ui, cases, angle) {
       size = r.a.length;
       values =
         action === "rref"
-          ? { matrix: r.a.map((row) => row.join(",")).join(";") }
+          ? { rows: r.a.length, cols: r.a[0].length, ...gridFields("A", r.a) }
           : {
               ...gridFields(vector ? "u" : "A", vector ? [r.a] : r.a),
               ...(r.b ? gridFields(vector ? "v" : "B", vector ? [r.b] : r.b) : {}),
@@ -604,7 +604,9 @@ async function sciencePanels(ui, cases, angle) {
           // The result precedes its diagnostic rows. Preserve the exponent in
           // textbook superscripts when converting the displayed number to text.
           const group = el.querySelector(".book-results:has(> small)");
-          const value = (group ? group.firstChild : el).cloneNode(true);
+          const primary = el.querySelector(".matrix-answer > .matrix-scroll");
+          if (primary && !primary.getClientRects().length) throw Error("Hidden matrix answer");
+          const value = (primary ?? group?.firstChild ?? el).cloneNode(true);
           for (const sup of value.querySelectorAll?.("sup") ?? []) sup.prepend("^");
           return value.textContent;
         });

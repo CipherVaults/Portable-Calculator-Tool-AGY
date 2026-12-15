@@ -413,7 +413,7 @@ export function initScientificTool({
     }
     if (lastField?.isConnected && !lastField.disabled && content.contains(lastField)) return lastField;
     if (app === "calculate" && tab === "worksheet") return expression;
-    return content.querySelector("input:not([disabled]),textarea");
+    return content.querySelector("input:not([disabled]), textarea:not([disabled])");
   }
   function selectSlot(field, start) {
     const index = field.value.indexOf("□", start);
@@ -1159,6 +1159,7 @@ export function initScientificTool({
         kind,
         mountScienceForm(kind, host, {
           angleUnit: () => angleUnit,
+          settings,
           bindings: () => Object.fromEntries(symbols),
           capsule: result => makeCapsule({unit:angleUnit, seed, bindings:Object.fromEntries(symbols), ...result}),
           readList: (id) => listBook.read(listBook.active(), id).values,
@@ -2513,7 +2514,8 @@ export function initScientificTool({
         "PageUp", "PageDown", "Home", "End", "Backspace"].includes(ev.key)) return;
     if (ev.target.closest?.(".sci-right-workbench[aria-modal=true]") ||
         (ev.key === "Enter" && ev.target.closest?.(".sci-right-workbench button"))) return;
-    if (ev.key === "Enter" && ev.target.closest?.(".catalog-pin, .distribution-details summary")) return;
+    if (ev.key === "Enter" && (ev.target.id === "sci-matrix-rowText" ||
+        ev.target.closest?.(".catalog-pin, .distribution-details summary, .matrix-answer summary"))) return;
     if (sleeping && ev.key.length === 1 && ev.key !== " ") {
       if (!ev.repeat) flashCharacter(ev.key, ev);
       return;
@@ -2978,8 +2980,10 @@ export function initScientificTool({
         await forms.get(app).restore(data, !frozen && !recalculate);
         if (recalculate) await forms.get(app).recalculate(true);
         if (frozen) {
-          const lines = [entry.result, ...(data.capsule.warnings || []).filter(w => !entry.result.includes(w))];
-          results.set(app, { text: entry.result, node: el("div", {}, lines.map(text => el("p", { text }))) });
+          const text = historySnapshot(entry)?.result ?? entry.result;
+          const lines = [...text.split("\n"), ...(data.capsule.warnings || []).filter(w => !text.includes(w))];
+          results.set(app, { text, node: el("div", { className: "sci-saved-answer" },
+            lines.map(line => el("p", { text: line, attrs: { dir: "auto" } }))) });
           changeTab("result");
         }
       }

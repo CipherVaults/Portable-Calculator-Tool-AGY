@@ -215,7 +215,7 @@ export function buildHistoryCsv(entries, notesById, snapshotField) {
         e.tool || "",
         e.calculator || "",
         e.expression || "",
-        e.result || "",
+        e[snapshotField]?.result || e.result || "",
         e.pinned ? "true" : "false",
         e.mark || "",
         e.savedBy || "manual",
