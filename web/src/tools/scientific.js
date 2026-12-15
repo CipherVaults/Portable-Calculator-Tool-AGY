@@ -21,6 +21,7 @@ import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides,
 import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
+import { functionOptions, graphSourceLabel, hasFunctionVariable, recallPoints, validFunctionRecall } from "./function-recall.js";
 import { renderWorksheet } from "./worksheet-view.js";
 import { textbookResult, textbookDecimal, textbookMixed } from "./textbook.js";
 import {
@@ -168,7 +169,8 @@ export function initScientificTool({
   const exactDisplay = el("div", { id: "sciExactDisplay", attrs: { role: "math", dir: "ltr" } });
   const latestAns = el("div", { id: "sciLatestAns", attrs: { dir: "ltr", role: "status", hidden: "" } });
   sheet.prepend(natural);
-  sheet.append(exactDisplay, latestAns);
+  const graphSource = el("div", { id: "sciGraphSource", attrs: { dir: "auto", role: "status", hidden: "" } });
+  sheet.append(exactDisplay, graphSource, latestAns);
   const content = el("div", { className: "lcd-content" });
   viewport.replaceChildren(content);
   const graph = createInstrumentGraph({
@@ -224,6 +226,7 @@ export function initScientificTool({
     exact = null,
     approximateDisplay = false,
     evaluated = false,
+    resultGraph = null,
     resultCaret = null,
     awaitingResult = null,
     exprRevision = 0,
@@ -375,6 +378,7 @@ export function initScientificTool({
         canonical,
         exact,
         evaluated,
+        ...(evaluated && resultGraph ? { functionGraph:resultGraph } : {}),
         ...(answerReady() ? { answerReady: true } : {}),
         special: worksheetText,
         approximate: approximateDisplay,
@@ -432,12 +436,13 @@ export function initScientificTool({
   }
   function captureResult() {
     if (!evaluated || worksheetText) return null;
-    return { canonical, exact, approximateDisplay, ready: answerReady(), epoch: worksheetEpoch };
+    return { canonical, exact, resultGraph, approximateDisplay, ready: answerReady(), epoch: worksheetEpoch };
   }
   function restoreResult(saved) {
     if (saved.epoch !== worksheetEpoch) return;
     canonical = saved.canonical;
     exact = saved.exact;
+    resultGraph = saved.resultGraph;
     evaluated = true;
     // Undo restores an editor snapshot, never the worksheet or its current Ans.
     if (saved.ready && canonical === ans) resultCaret = expression.selectionEnd;
@@ -547,6 +552,7 @@ export function initScientificTool({
     canonical = row.value;
     worksheetText = row.special || "";
     exact = row.exact;
+    resultGraph = row.functionGraph;
     evaluated = true;
     if (app === "calculate" && !lcdScreenStack.length) changeTab("worksheet");
     else setApp("calculate", "worksheet");
@@ -576,6 +582,7 @@ export function initScientificTool({
       copyValue: pretty ? exact : worksheetText || (format === "dms" && dmsText) || canonical,
       latest: ready && canonical !== ans && !worksheetText ? ans : "",
       notice: error.classList.contains("hidden") ? "" : error.textContent,
+      graph: ready ? resultGraph : null,
       invalid, value: canonical, special: worksheetText, correction: editingRow,
       rows: worksheetRows, offset: worksheetStart,
       edit: openSheetEditor, example: activeExample?.source === expression.value ? activeExample : null,
@@ -659,7 +666,7 @@ export function initScientificTool({
         button.append(el("bdi", {
           className: "sci-history-math",
           attrs: { dir: "ltr" },
-          text: localizeDigits(row.source + " = " + row.display),
+          text: localizeDigits(row.source + (row.functionGraph ? " ≈ " : " = ") + row.display),
         }));
         for (const warning of row.capsule?.warnings || []) button.append(" · " + warning);
         button.dataset.historyIndex = String(i);
@@ -708,6 +715,8 @@ export function initScientificTool({
   }
   function paintValue() {
     showLatestAns();
+    graphSource.hidden = !evaluated || !resultGraph || expression.getAttribute("aria-invalid") === "true";
+    graphSource.textContent = graphSource.hidden ? "" : graphSourceLabel(resultGraph);
     mathEditor.render();
     const { pretty, shown } = answerPresentation();
     exactDisplay.hidden = !pretty;
@@ -758,6 +767,7 @@ export function initScientificTool({
     editFormula();
     exprRevision++;
     evaluated = false;
+    resultGraph = null;
     approximateDisplay = false;
     worksheetText = "";
     error.classList.add("hidden");
@@ -775,17 +785,27 @@ export function initScientificTool({
     if (graphApp() && ev.target.matches("select")) refreshKeyNames(false);
   });
   sheet.querySelector("#sciEvalBtn").addEventListener("click", () => evaluate());
-  async function computeRow(source, unit, previousAns, bindings, state, listData) {
+  async function computeRow(source, unit, previousAns, bindings, state, listData, bank, saved) {
     const store = worksheetStore(source);
-    if (!store) {
-      if (/(?:→|->)\s*(?:[A-Za-z]+)?\s*$/.test(source) && !/(?:→|->)\s*List\s*Ans\s*$/i.test(source))
-        throw Error(t("sci.assignHint"));
-      return computeValue(source, unit, previousAns, bindings, state, listData);
+    if (!store && /(?:→|->)\s*(?:[A-Za-z]+|[Yy][0-9]+)?\s*$/.test(source) && !/(?:→|->)\s*List\s*Ans\s*$/i.test(source))
+      throw Error(t("sci.assignHint"));
+    const formula = store ? store.expression : source;
+    if (store && (!formula || /(?:→|->)(?!\s*\[)/.test(formula))) throw Error(t("sci.assignHint"));
+    let recall;
+    if (hasFunctionVariable(formula)) {
+      const numbers = Object.fromEntries(Object.entries(bindings).filter(([, v]) =>
+        typeof v === "string" && !v.endsWith("i")));
+      if (!previousAns.endsWith("i")) numbers.Ans = previousAns;
+      recall = await recallPoints(formula, bank, saved, unit, numbers);
     }
-    if (!store.expression || /(?:→|->)(?!\s*\[)/.test(store.expression)) throw Error(t("sci.assignHint"));
-    const row = await computeValue(store.expression, unit, previousAns, bindings, state, listData);
-    if (row.special || row.values || row.destination) throw Error(t("sci.assignHint"));
-    return { ...row, source };
+    const row = await computeValue(recall?.expression ?? formula, unit, previousAns, bindings, state, listData);
+    if (store && (row.special || row.values || row.destination)) throw Error(t("sci.assignHint"));
+    if (!recall) return store ? { ...row, source } : row;
+    // Display and store the entered expression. Decimal rendering of a
+    // binary64 graph value must never promise an exact answer.
+    return { ...row, source, functionGraph:recall.snapshot, exact:null,
+      exactness:"approximate", arithmeticTier:"binary64", precision:null,
+      method:row.method || "direct_evaluation" };
   }
   async function computeValue(source, unit, previousAns, bindings, state, listData) {
     if (source.includes("□")) throw Error(t("sci.invalid"));
@@ -930,7 +950,7 @@ export function initScientificTool({
       let row = await computeRow(source, unit, edited?.prior ?? previousAns, bindings, edited?.seed ?? seed, {
         ...draftLists,
         ...edited?.readLists,
-      });
+      }, request.functions, edited?.functionGraph);
       const reads = (line, sourceLists) =>
         Object.fromEntries(
           [...line.matchAll(/List\s*(2[0-6]|1\d|[1-9]|Ans)\b/gi)]
@@ -956,7 +976,8 @@ export function initScientificTool({
         for (let i = idx + 1; i < worksheetRows.length; i++) {
           const later = worksheetRows[i];
           const atRow = { ...draftLists, ...later.readLists, ...changedLists };
-          row = await computeRow(later.source, later.unit, row.value, replay.bindingsAt(later.bindings), row.nextSeed, atRow);
+          row = await computeRow(later.source, later.unit, row.value, replay.bindingsAt(later.bindings),
+            row.nextSeed, atRow, null, later.functionGraph);
           advance(i);
           row.capsule = makeCapsule(row);
           row.readLists = reads(later.source, atRow);
@@ -987,6 +1008,7 @@ export function initScientificTool({
       if (ticket === exprRevision) {
         canonical = value;
         exact = first.exact;
+        resultGraph = first.functionGraph;
         worksheetText = first.special;
         evaluated = true;
         if (awaitingResult === request && target === null && !first.special && expression.selectionStart === expression.selectionEnd)
@@ -1011,6 +1033,7 @@ export function initScientificTool({
           ans: first.prior,
           canonical: value,
           capsule: first.capsule, exact: first.exact, special: first.special,
+          ...(first.functionGraph ? { functionGraph:first.functionGraph } : {}),
           bindings: Object.fromEntries(symbols),
           ...(first.arithmeticTier ? { arithmeticTier: first.arithmeticTier } : {}),
           ...(first.precision != null ? { precision: first.precision } : {}),
@@ -1037,6 +1060,7 @@ export function initScientificTool({
     } catch (e) {
       if (awaitingResult === request) awaitingResult = null;
       if (ticket === exprRevision) {
+        graphSource.hidden = true;
         calculationNotice(error, e.message);
         error.classList.remove("hidden");
         expression.setAttribute("aria-invalid", "true");
@@ -1060,6 +1084,7 @@ export function initScientificTool({
     // Bind the edit destination at submission. Resolve Ans only when preceding
     // calculations finish so queued expressions can still build on one another.
     const request = { ticket, save, approximate, target: save ? editingRow : null,
+      functions:hasFunctionVariable(source) ? graph.functionBank() : null,
       epoch: worksheetEpoch, revision: manualRevision };
     if (save && expression.selectionStart === expression.selectionEnd) {
       // Keep a following keystroke inside the formula, never after the
@@ -1454,7 +1479,14 @@ export function initScientificTool({
     }
     const index = kind === "home" ? Math.max(0, LCD_APPS.findIndex(([id]) => id === app)) : 0;
     // Reserve zero for additions so existing category numbers keep working.
-    const shortcuts = kind === "catalog" || origin === "settings" ? "0" + LCD_OPTION_KEYS : LCD_OPTION_KEYS;
+    const functions = origin === "variable" && app === "calculate" && tab === "worksheet"
+      ? functionOptions(graph.functionBank(), insert) : [];
+    if (functions.length) {
+      items = [...functions, ...items];
+      selected ??= 1;
+    }
+    const shortcuts = kind === "catalog" || origin === "settings" || functions.length
+      ? "0" + LCD_OPTION_KEYS : LCD_OPTION_KEYS;
     lcdScreenStack.push({ kind, label, items, shortcuts, index: selected ?? index, origin });
     drawChrome();
     drawOverlay(focus);
@@ -2690,7 +2722,7 @@ export function initScientificTool({
     if (companionTab === "history") refreshCompanionHistory(languageChange === true);
     if (companionTab === "variable")
       host.replaceChildren(
-        ...variables().map((i) =>
+        ...[...functionOptions(graph.functionBank(), insert), ...variables()].map((i) =>
           lcdButton(i.label, () => {
             setApp("calculate");
             if (i.items) frame("menu", i.label, i.items);
@@ -2977,6 +3009,7 @@ export function initScientificTool({
       if (data.capsule && typeof data.canonical === "string") {
         canonical = ans = data.canonical;
         exact = data.exact ?? null;
+        resultGraph = validFunctionRecall(data.functionGraph) ? data.functionGraph : null;
         worksheetText = data.special ?? "";
         seed = data.capsule.seed ?? seed;
         readPolicy(data.capsule.displayPolicy);
@@ -3058,6 +3091,7 @@ export function initScientificTool({
     canonical = c.canonical;
     exact = c.exact;
     evaluated = c.evaluated;
+    resultGraph = c.functionGraph;
     if (c.answerReady === true && evaluated && !worksheetText && c.start === c.end && canonical === ans)
       resultCaret = c.end;
     deferredForms.clear();

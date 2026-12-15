@@ -2871,6 +2871,15 @@ export function createInstrumentGraph({
   }
   return {
     captureSession, restoreSession, restyle, preview,
+    functionBank() {
+      const d = docs.get("graph");
+      return {
+        functions: sharedFunctions.map(functionWire),
+        angleUnit: d?.angleUnit ?? "rad",
+        coefficient: d?.coefficient ?? 1,
+        modifyCoefficients: { ...d?.modifyCoefficients },
+      };
+    },
     isDrawingTable: () => app === "graph" && !!getDoc().loading && getDoc().loading === pending,
     storeRegression(slot, expression, sine) {
       if (!Number.isInteger(slot) || slot < 1 || slot > INSTRUMENT_MAX_FUNCTIONS || !expression) return false;

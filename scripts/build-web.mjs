@@ -85,6 +85,7 @@ const JS_BUNDLE_ORDER = [
   "src/tools/lcd-apps.js",
   "src/tools/instrument-settings.js",
   "src/tools/plot-preferences.js",
+  "src/tools/function-recall.js",
   "src/tools/instrument-session.js",
   "src/tools/graph-sketch.js",
   "src/tools/graph-zoom.js",

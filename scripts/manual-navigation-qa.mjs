@@ -329,7 +329,7 @@ async function navigation(page) {
     });
     assert.deepEqual(chapters, chapterOrder);
     assert.deepEqual(missing, []);
-    assert.equal(shots, 54);
+    assert.equal(shots, 55);
     assert.equal(new Set(anchors).size, anchors.length, lang);
     expected ??= anchors;
     assert.deepEqual(anchors, expected, lang);

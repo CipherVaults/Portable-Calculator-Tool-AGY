@@ -53,6 +53,7 @@ export const keys = {
 };
 
 export const values = {
+  triple: "3x", yOne: "Y1", capX: "X", approx64: "≈ … binary64",
   ruleABC: "Ax² + Bx + C", stepSymbol: "Δ", localA: "(A=2)",
   quintic: "x⁵ − 15x⁴ + 85x³ − 225x² + 274x − 120 = 0",
   boundEq: "H=V*T", bindings: "H=12; T=2", matA: "[1,2; 3,4]", identity: "I₂",

@@ -252,7 +252,12 @@ export function renderBook(ctx) {
         body = withPicture(p(c.first) + p(c.body), shoot("answer", "1/3 + 1/6 = 1/2")) + p(c.tip) +
           h("next", app("modal.settings.afterResult")) + p(c.nextKeys, { settings: mapped.settingsApp }) +
           worked(afterResultExamples, steps => steps.map(math).join(" <br>")) + p(c.correction) +
-          h("edit", u.continueWork) + p(c.edit) + p(c.ansChain) + p(c.resources) + appendices();
+          h("edit", u.continueWork) + p(c.edit) + p(c.ansChain) + p(c.resources) +
+          h("function-values", mapped.functions + " · Y1–Y20") +
+          withPicture(p(c.recall) + p(c.point), shoot("function-value", "Y1(10) ≈ 30")) +
+          table(u.example + " · Y1 = 3x", [u.input, u.output], [
+            ["Y1(10)", "30"], ["2 × Y1(1) + 1", "7"], ["10 → X", "10"], ["Y1", "30"],
+          ].map(row => row.map(math))) + p(c.bindings) + appendices();
         break;
       case "expressions":
         body = p(c.first) + p(c.editing) + h("order", c.orderTitle) + p(c.order) + p(c.typed) +
@@ -530,7 +535,7 @@ export function renderBook(ctx) {
       '<h2><small dir="ltr">' + num(i) + ' / </small>' + esc(c.title) + '</h2>' + route(id) +
       body + foot + '<footer class="reader-adjacent" data-skip-search>' + adjacent + '</footer></article>';
   }).join("\n");
-  assert.equal(used.size, 54, lang + " missing a screen");
+  assert.equal(used.size, 55, lang + " missing a screen");
   const printContents = '<section class="reader-paper-index"><h2>' + esc(u.contents) + '</h2><div>' +
     parts.map(([part, ids]) => '<section><h3>' + esc(u[part]) + '</h3>' +
       ids.map(id => '<a href="#reader-' + lang + '-' + id + '"><bdi dir="ltr">' +

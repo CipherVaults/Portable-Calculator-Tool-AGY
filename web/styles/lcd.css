@@ -398,6 +398,12 @@
     600 1.5em Cambria,
     serif;
 }
+#sciGraphSource {
+  margin-block-start: .4em;
+  text-align: end;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
 #sciLatestAns {
   border-block-start: 1px solid currentColor;
   margin-block-start: .25em;

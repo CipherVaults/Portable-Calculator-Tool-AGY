@@ -172,6 +172,14 @@
   }
   .sheet-source { margin-block-end: auto; }
 }
+.sheet-graph {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+}
+.sheet-graph > summary { cursor: pointer; padding-block: .35em; }
+.sheet-graph > div { padding-block: .15em; }
 .sheet-answer > .sheet-caption { color: var(--accent-secondary); }
 .sheet-value {
   font-size: clamp(1.65rem, 5cqi, 3.2rem);

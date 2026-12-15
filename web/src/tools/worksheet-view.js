@@ -1,6 +1,7 @@
 /* The companion reads the same confirmed worksheet as the LCD. It never
  * evaluates a preview, looks up history by text or changes the active Ans. */
 import { copyToClipboard, el } from "../dom.js";
+import { graphSourceLabel } from "./function-recall.js";
 import { calculationNotice } from "./scientific-errors.js";
 import { SVG_NS } from "../icons.js";
 import { localizeDigits, t } from "../i18n.js";
@@ -96,6 +97,20 @@ function startWorksheet(view, pick) {
   );
 }
 
+// The graph on screen may have changed. Explain the actual point calculation.
+function worksheetGraph(graph) {
+  const line = text => el("div", { text: localizeDigits(text), attrs: { dir: "ltr" } });
+  const coefficients = Object.entries(graph.coefficients).map(([k, v]) => k + " = " + v);
+  return el("details", { className: "sheet-graph" }, [
+    el("summary", { text: graphSourceLabel(graph) }),
+    ...graph.functions.map(f => {
+      const range = [f.xMin != null && f.xMin + " ≤ x", f.xMax != null && "x ≤ " + f.xMax].filter(Boolean);
+      return line(["Y" + f.id.slice(1) + " = " + f.expression, ...range].join(" · "));
+    }),
+    coefficients.length > 0 && line(coefficients.join(" · ")),
+  ]);
+}
+
 function worksheetAnswer(state) {
   const { primary, secondary, copyValue, notice } = state;
   const title = secondary ? primary.kind : t("lcd.result");
@@ -119,6 +134,7 @@ function worksheetAnswer(state) {
       el("span", { className: "sheet-caption", text: t("sci.ansPrefix") }),
       worksheetMath(state.latest, "sheet-other", true),
     ]),
+    state.graph && worksheetGraph(state.graph),
     state.example && el("p", {
       className: "example-context", text: localizeDigits(t(state.example.answer, { n: state.value })),
     }),
@@ -144,7 +160,7 @@ function worksheetPrevious(state) {
     button.append(
       el("bdi", { className: "sheet-equation", attrs: { dir: "ltr" } }, [
         el("span", { className: "sci-history-math", text: localizeDigits(row.source.replaceAll("*", "×")) }),
-        el("span", { className: "sci-history-math", text: "= " + localizeDigits(answer) }),
+        el("span", { className: "sci-history-math", text: (row.functionGraph ? "≈ " : "= ") + localizeDigits(answer) }),
       ]),
       el("span", { className: "sheet-link", text: description }),
     );

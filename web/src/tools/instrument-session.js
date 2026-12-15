@@ -1,3 +1,4 @@
+import { validFunctionRecall } from "./function-recall.js";
 import { validPlotOptions } from "./plot-preferences.js";
 import { normalizeLocale, t } from "../i18n.js";
 import { DISTRIBUTION_NAMES, isDistributionValue } from "./distribution-data.js";
@@ -124,6 +125,7 @@ function instrumentWorksheet(v) {
         instrumentSessionText(row.special, 65536) &&
         (row.exact === null || instrumentSessionText(row.exact)) &&
         instrumentBindings(row.bindings) &&
+        (row.functionGraph === undefined || validFunctionRecall(row.functionGraph)) &&
         instrumentSeed(row.seed) &&
         instrumentSeed(row.nextSeed),
     )
@@ -173,6 +175,7 @@ export function isInstrumentSessionDocument(s) {
     !instrumentSessionNumber(c.canonical) ||
     !(c.exact === null || instrumentSessionText(c.exact)) ||
     typeof c.evaluated !== "boolean" ||
+    (c.functionGraph !== undefined && !validFunctionRecall(c.functionGraph)) ||
     ![c.start, c.end].every((v) => Number.isInteger(v) && v >= 0 && v <= c.expression.length) ||
     ![o.angleUnit, o.graphAngle].every((v) => ["deg", "rad", "grad"].includes(v)) ||
     (o.plot !== undefined && !validPlotOptions(o.plot)) ||

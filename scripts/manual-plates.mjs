@@ -16,7 +16,7 @@ const url = pathToFileURL(resolve(process.argv[3] || "target/web-single/portable
 const browser = await chromium.launch({ executablePath: findLocalBrowser(), args: ["--mute-audio"] });
 try {
   // Fresh profile for each sequence keeps these illustrations independent.
-  for (const batch of ["overview", "inputs", "results", "modify"]) {
+  for (const batch of ["overview", "inputs", "results", "modify", "recall"]) {
     if (process.argv[5] && process.argv[5] !== batch) continue;
     for (const [lang] of languageMenu) {
       if (process.argv[4] && process.argv[4] !== "all" && process.argv[4] !== lang) continue;
@@ -64,7 +64,22 @@ try {
         }
       };
       const graph = spec => fill("graph", spec);
-      if (batch === "modify") {
+      if (batch === "recall") {
+        await open("graph");
+        const plot = lcd.locator(".ig-canvas:not([aria-busy=true])");
+        await plot.waitFor();
+        await press("prev");
+        await graph({ y1:"", y0:"3x" });
+        await press("exe");
+        if (await page.locator(".ig-window[data-review]").count()) await press("exe");
+        await plot.waitFor();
+        await open("calculate");
+        for (const id of ["variable", "0", "1", "1", "0", "exe"]) await press(id);
+        await box("sciGraphSource").waitFor();
+        assert.equal(await box("sciExprInput").inputValue(), "Y1(10)");
+        assert.equal(await box("sciDisplay").innerText(), "30");
+        await screen("function-value");
+      } else if (batch === "modify") {
         await open("graph");
         const settled = lcd.locator(".ig-canvas:not([aria-busy=true])");
         await settled.waitFor();
