@@ -722,6 +722,8 @@
   "sci.distFinite": "O cálculo usa precisão finita no intervalo de parâmetros aceito.",
   "sci.distCounts": "As contagens binomiais são exatas. As probabilidades são arredondadas uma vez em ponto flutuante de 64 bits.",
   "sci.distParameters": "Todos os valores usam os mesmos parâmetros da distribuição.",
+  "sci.distScaled": "O expoente é mantido à parte para preservar esta probabilidade muito pequena da distribuição normal.",
+  "sci.distBound": "A probabilidade é positiva, mas pequena demais para ser armazenada. O limite serve apenas como referência.",
   "sci.distOrder": "Os resultados seguem a ordem dos valores inseridos.",
   "sci.summary": "Estatística de uma variável",
   "sci.needNumber": "Digite um número ou uma expressão depois do operador ou do parêntese de abertura.",

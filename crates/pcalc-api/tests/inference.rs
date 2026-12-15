@@ -177,3 +177,74 @@ fn signed_tests_stay_linear_and_positive_tests_keep_cutoff_semantics() {
         .iter()
         .all(|p| p[0].as_f64().unwrap() > 0.0));
 }
+
+#[test]
+fn tiny_normal_probabilities_survive_the_public_api() {
+    fn decimal(tail: &Value, coefficient: f64, power: &str) {
+        // Parsing the whole decimal as f64 would test zero against zero.
+        let text = tail["decimal"].as_str().unwrap();
+        let (m, e) = text.split_once('e').unwrap();
+        assert_eq!(e, power);
+        assert!((m.parse::<f64>().unwrap() / coefficient - 1.0).abs() < 1e-10);
+        assert!(tail.get("upperBound").is_none());
+    }
+    let sample = |z: f64, alt: &str| {
+        result(json!({"kind":"z1","sigma":10,"sample":{"mean":z,"n":100},"alternative":alt}))
+    };
+    let two = sample(-40.0, "twoSided");
+    assert_eq!(two["p"], 0.0);
+    decimal(&two["normalTail"], 7.31178708183006, "-350");
+    let lower = sample(-38.0, "less");
+    assert!(lower["p"].as_f64().unwrap() > 0.0);
+    decimal(&lower["normalTail"], 2.88542836006878, "-316");
+    let bound = json!({"upperBound":"1e-9999"});
+    assert_eq!(sample(215.0, "greater")["normalTail"], bound);
+    // The one-sided 1e-9999 crossing lies between adjacent binary64 inputs.
+    let over = 214.556_569_748_682_28_f64;
+    let under = f64::from_bits(over.to_bits() - 1);
+    decimal(
+        &sample(under, "greater")["normalTail"],
+        1.000_000_000_004,
+        "-9999",
+    );
+    assert_eq!(sample(over, "greater")["normalTail"], bound);
+    assert!(sample(-40.0, "greater").get("normalTail").is_none());
+    assert!(sample(8.0, "greater").get("normalTail").is_none());
+
+    let prob = |q| {
+        let req = json!({
+            "action":"distribution","family":{"kind":"normal","mean":0,"sigma":1},"query":q
+        });
+        let answer: Value = serde_json::from_str(&call("calc.stats", &req.to_string())).unwrap();
+        assert_eq!(answer["ok"], "true", "{answer}");
+        answer["result"].clone()
+    };
+    let tail = prob(json!({"kind":"survival","x":40}));
+    decimal(&tail["normalTail"], 3.65589354091503, "-350");
+    assert_eq!(tail["value"], 0.0);
+    let reflected = prob(json!({"kind":"cdf","x":-40}));
+    assert_eq!(tail["normalTail"], reflected["normalTail"]);
+    assert_eq!(
+        prob(json!({"kind":"survival","x":1e200}))["normalTail"],
+        bound
+    );
+    let interval = |lo, hi| prob(json!({"kind":"interval","lo":lo,"hi":hi}));
+    assert!(interval(40.0, 40.0).get("normalTail").is_none());
+    // The two rounded CDFs are identical even though the interval is not empty.
+    let center = interval(0.0, 1e-29);
+    let v = center["value"].as_f64().unwrap();
+    assert!((v / 3.989422804014327e-30 - 1.0).abs() < 1e-12);
+    assert!(center.get("normalTail").is_none());
+    decimal(
+        &interval(0.0, f64::from_bits(1))["normalTail"],
+        1.971036754199135,
+        "-324",
+    );
+    let adjacent = f64::from_bits(40.0_f64.to_bits() + 1);
+    let narrow = interval(40.0, adjacent);
+    assert_eq!(
+        narrow["normalTail"],
+        interval(-adjacent, -40.0)["normalTail"]
+    );
+    decimal(&narrow["normalTail"], 1.0397160471868682, "-362");
+}

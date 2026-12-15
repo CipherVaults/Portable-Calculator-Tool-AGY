@@ -1,6 +1,7 @@
 /* Data entry for the Scientific workbench. Each form submits a closed Rust op.
  * Decimal inputs stay strings. Floating graph and distribution inputs are parsed
  * explicitly, so a blank field can never be silently submitted as zero. */
+import { normalTailText } from "./distribution-data.js";
 import { SCI_OPERATIONS } from "./instrument-directory.js";
 import { engineCall } from "../engine.js";
 import { el, updateDraftText, trackDraftComposition } from "../dom.js";
@@ -214,11 +215,18 @@ function distributionAnswer(args, result, decimal) {
     if (row.endpoint) return row.endpoint === "negativeInfinity" ? "−∞" : "+∞";
     if (row.tail === "center")
       return "[" + decimal(String(row.low)) + "; " + decimal(String(row.high)) + "]";
+    if (row.normalTail) {
+      if (row.normalTail.upperBound) return normalTailText(row.normalTail);
+      const formatted = decimal(row.normalTail.decimal);
+      // A fixed number of decimal places would display zero for this result.
+      return /^0(?:\.0*)?$/.test(formatted) ? normalTailText(row.normalTail) : formatted;
+    }
     return decimal(String(row.value));
   };
   const value = result.probabilities ? "[" + result.probabilities.map(describe).join("; ") + "]" : describe(result);
   const caption = args.query ? distributionCaption(query, args.family.kind) : "";
   const marker = query.kind === "invNormCenter" ? " ⇒ " :
+    result.normalTail?.upperBound ? " " :
     result.arithmeticTier === "exact" || result.endpoint ? " = " : " ≈ ";
   const text = caption ? caption + marker + value : value;
   const node = el("div", { className: "distribution-answer", attrs: { dir: "ltr" } }, [
@@ -229,6 +237,11 @@ function distributionAnswer(args, result, decimal) {
     el("summary", { text: t("sci.method") + " · " + t("sci.tier") }),
   ]);
   if (result.probabilities) details.append(scienceLabel("sci.distOrder"));
+  const rows = result.probabilities ?? [result];
+  const precisionNotes = [];
+  if (rows.some(row => row.normalTail?.decimal)) precisionNotes.push("sci.distScaled");
+  if (rows.some(row => row.normalTail?.upperBound)) precisionNotes.push("sci.distBound");
+  for (const key of precisionNotes) details.append(scienceLabel(key));
   // Preserve the original method ID, precision and all caveats in the
   // calculation record. Keep the visible notes in the selected language.
   const explanatoryNotes = new Map([
@@ -247,7 +260,8 @@ function distributionAnswer(args, result, decimal) {
   if (query.kind === "invNormCenter" && args.query)
     details.append(el("bdi", { text: localizeDigits("zLow = " + result.zLow + " · zUp = " + result.zUp), attrs: { dir: "ltr" } }));
   details.append(el("code", { text: first.method + " · " + first.arithmeticTier, attrs: { dir: "ltr" } }));
-  return { text, node, details, notes: [...notes].map(line => explanatoryNotes.has(line) ? t(explanatoryNotes.get(line)) : line) };
+  return { text, node, details, notes: [...precisionNotes.map(k => t(k)),
+    ...[...notes].map(line => explanatoryNotes.has(line) ? t(explanatoryNotes.get(line)) : line)] };
 }
 
 function distributionView(args, data, decimal, plot) {

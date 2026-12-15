@@ -166,3 +166,47 @@ deviation and checks an independently constructed F statistic of 13.5 on
 both the LCD and the companion. It also checks the precision explanation in
 the selected language. Times in its report include browser automation overhead.
 These checks do not measure human response time.
+
+## Very small normal probabilities
+
+For a standard normal variable, the probability above 38 is about
+2.885428360069 × 10⁻³¹⁶. Even the nearest binary64 value misses a relative
+error goal of 10⁻¹⁰. At 40 the nearest binary64 value is zero. Use the
+upper-tail option directly. Subtracting a rounded cumulative probability
+from one can give zero much earlier.
+
+The Distribution app and normal tests keep a separate exponent for the
+short tail from 37 standard deviations out. When an interval is very narrow
+the engine integrates over its width before rounding, including near the
+mean. The worksheet can recall a numeric result as `p` from Distribution.
+An upper bound has no reusable value. A list with a bound cannot replace a
+missing value with zero or silently drop an index.
+
+API clients reading `calc.stats` (normal CDF, survival and interval, including
+each row of a batch) or `stats.inference` (normal tests) should check these
+fields in order.
+
+1. `normalTail.upperBound` means a positive probability below that decimal
+   bound. Display the inequality. Do not substitute the bound for the answer.
+2. `normalTail.decimal` is an approximate decimal string such as
+   `"3.655893540915e-350"`. Keep it as a decimal or split the mantissa
+   and power before arithmetic. Parsing the whole string with a binary64
+   parser can lose all of its significant digits.
+3. If both are absent, read the ordinary numeric `value` or `p` field. These
+   fields remain available for compatibility, including a rounded zero
+   for probabilities too small for binary64.
+
+The calculation uses the first eight terms of the
+[asymptotic expansion of the complementary error function](https://dlmf.nist.gov/7.12#i)
+in the short tail. For a narrow interval it factors out the density at the
+nearer endpoint and integrates a local series on a unit interval. It separates
+the decimal exponent before exponentiating the mantissa. Inputs and test
+statistics still have binary64 precision. The number of digits printed does
+not establish an error bound for arbitrary inputs. This treatment covers
+normal probabilities, excluding density values and inverse queries.
+Other distribution families have their own numerical limits.
+
+Run `cargo test --locked -p pcalc-api --test inference` and, after the
+web build, `node scripts/settings-qa.mjs`. The latter checks Distribution
+and Statistics on the LCD, the desktop panel, reuse in a second expression
+and the disappearance of a stale result when only a bound is available.

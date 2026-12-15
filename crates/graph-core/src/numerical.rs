@@ -4,6 +4,7 @@ pub mod distribution;
 pub mod inequality;
 pub mod inference;
 pub mod models;
+mod normal_tail;
 mod quadrature;
 pub mod regression;
 use crate::{compile, AngleUnit, CompiledProgram, GraphError};
@@ -1001,6 +1002,8 @@ pub struct MeasuredProbability {
     probability: distribution::Probability,
     #[serde(skip_serializing_if = "Option::is_none")]
     bounds: Option<CumulativeBounds>,
+    #[serde(rename = "normalTail", skip_serializing_if = "Option::is_none")]
+    normal_tail: Option<normal_tail::NormalTail>,
     #[serde(flatten)]
     assurance: crate::assurance::Assurance,
 }
@@ -1036,9 +1039,12 @@ fn probability(
             assurance.exactness = "exact";
         }
     }
+    let bounds = cumulative_bounds(family, &query);
+    let (probability, normal_tail) = distribution::evaluate_measured(family, query)?;
     Ok(MeasuredProbability {
-        bounds: cumulative_bounds(family, &query),
-        probability: distribution::evaluate(family, query)?,
+        bounds,
+        normal_tail,
+        probability,
         assurance,
     })
 }
@@ -1104,9 +1110,14 @@ pub fn stats(req: StatsRequest) -> Result<Stats> {
                 return Err(domain("Normal standard deviation must be positive."));
             }
             if matches!(req, NormalCdf { .. }) {
-                let z =
-                    distribution::standardized_z(x, mean, sigma) * core::f64::consts::FRAC_1_SQRT_2;
-                0.5 * libm::erfc(-z)
+                let score = distribution::standardized_z(x, mean, sigma);
+                if score <= -37.0 {
+                    return Ok(Stats::Probability(probability(
+                        distribution::Family::Normal { mean, sigma },
+                        distribution::Query::Cdf { x },
+                    )?));
+                }
+                0.5 * libm::erfc(-score * core::f64::consts::FRAC_1_SQRT_2)
             } else {
                 distribution::normal_density(x, mean, sigma)
             }

@@ -722,6 +722,8 @@
   "sci.distFinite": "Il calcolo usa una precisione finita per i parametri ammessi.",
   "sci.distCounts": "I conteggi binomiali sono esatti. Le probabilità sono arrotondate una sola volta in virgola mobile a 64 bit.",
   "sci.distParameters": "Tutti i valori usano gli stessi parametri della distribuzione.",
+  "sci.distScaled": "L’esponente viene conservato separatamente per mantenere la precisione di questa piccolissima probabilità della distribuzione normale.",
+  "sci.distBound": "La probabilità è positiva, ma troppo piccola per essere memorizzata. Il limite è solo indicativo.",
   "sci.distOrder": "I risultati seguono l’ordine dei dati inseriti.",
   "sci.summary": "Statistica a una variabile",
   "sci.needNumber": "Inserisci un numero o un’espressione dopo l’operatore o la parentesi aperta.",

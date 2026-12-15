@@ -14,6 +14,13 @@ export function worksheetSymbol(token) {
   return /^[A-Z]$/.test(token) || scalarNames.has(token);
 }
 
+// Keep the decimal string intact. Decimal34 extends well below the
+// binary64 range. A strict bound must never turn into a stored zero.
+export function normalTailText(tail) {
+  const value = tail.decimal ?? tail.upperBound;
+  return (tail.upperBound ? "< " : "") + value.replace("e", " × 10^");
+}
+
 export function distributionResults(args, result) {
   const query = args.query ?? args.queries[0];
   const rows = result.probabilities ?? [result];
@@ -29,7 +36,9 @@ export function distributionResults(args, result) {
     return family === "normal"
       ? { x1InvN: column(row => row.value), x2InvN: null }
       : { xInv: column(row => row.value) };
-  const fields = { p: column(row => row.value) };
+  const ps = rows.map(row => row.normalTail?.upperBound ? null :
+    row.normalTail?.decimal ?? (Number.isFinite(row.value) ? String(row.value) : null));
+  const fields = { p: ps.every(isDistributionValue) ? (args.query ? ps[0] : ps) : null };
   if (["cdf", "survival", "interval"].includes(query.kind)) {
     const bounds = family === "normal" ? ["zLow", "zUp"] : family === "studentT" ? ["tLow", "tUp"] : [];
     for (const key of bounds) fields[key] = column(row => row.bounds?.[key]);

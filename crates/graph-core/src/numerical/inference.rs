@@ -104,6 +104,8 @@ pub struct Output {
     #[serde(skip_serializing_if = "Option::is_none")]
     p: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    normal_tail: Option<super::normal_tail::NormalTail>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     df: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     df2: Option<f64>,
@@ -465,6 +467,14 @@ fn test(out: &mut Output, family: Family, alternative: Alternative, statistic: f
     };
     out.statistic = Some(x);
     out.p = Some(p);
+    if let Family::Normal { .. } = family {
+        let z = match alternative {
+            Alternative::Less => -x,
+            Alternative::Greater => x,
+            Alternative::TwoSided => x.abs(),
+        };
+        out.normal_tail = super::normal_tail::tail(z, matches!(alternative, Alternative::TwoSided));
+    }
     out.plot = Plot::new(family, low, high).ok();
     Ok(())
 }

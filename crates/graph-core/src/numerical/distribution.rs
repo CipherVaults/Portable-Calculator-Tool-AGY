@@ -1278,11 +1278,33 @@ impl Family {
     }
 }
 pub fn evaluate(f: Family, q: Query) -> Result<Probability> {
+    evaluate_measured(f, q).map(|(probability, _)| probability)
+}
+
+pub(super) fn evaluate_measured(
+    f: Family,
+    q: Query,
+) -> Result<(Probability, Option<super::normal_tail::NormalTail>)> {
     if !f.valid() {
         return Err(domain(
             "Distribution parameters are outside the supported range.",
         ));
     }
+    if let (Family::Normal { mean, sigma }, Query::Interval { lo, hi }) = (f, &q) {
+        if let Some((value, tail)) = super::normal_tail::interval(mean, sigma, *lo, *hi) {
+            return Ok((
+                Probability::Finite {
+                    value: bounded(value)?,
+                },
+                tail,
+            ));
+        }
+    }
+    let tail = super::normal_tail::query(f, &q);
+    Ok((evaluate_validated(f, q)?, tail))
+}
+
+fn evaluate_validated(f: Family, q: Query) -> Result<Probability> {
     if let Family::Binomial { n, p } = f {
         if let Some(table) = DyadicBinomial::new(n, p) {
             if let Some(value) = table.evaluate(&q)? {
