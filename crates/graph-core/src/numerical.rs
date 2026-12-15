@@ -152,13 +152,8 @@ pub fn calculus(req: CalculusRequest) -> Result<Number> {
             breakpoints,
         } => {
             let p = compile(&expression, angle_unit)?;
-            let mut result = quadrature::ordinary(
-                &|x| p.eval(x),
-                a,
-                b,
-                tolerance,
-                breakpoints.unwrap_or_default(),
-            )?;
+            let mut result =
+                quadrature::compiled(&p, a, b, tolerance, breakpoints.unwrap_or_default())?;
             if matches!(p.ops(), [crate::OpCode::PushConst(v)] if *v == 0.0) {
                 result.assurance.exactness = "exact";
                 result.assurance.convergence = "not_applicable";
@@ -462,11 +457,35 @@ const QUADRATURE: [(f64, f64, f64); 7] = [
 ];
 
 pub fn integral(p: &CompiledProgram, a: f64, b: f64) -> Result<f64> {
-    integrate(&|x| p.eval(x), a, b)
+    checked_integral(quadrature::compiled(p, a, b, None, Vec::new())?, true)
 }
 
-pub(crate) fn integrate(eval: &impl Fn(f64) -> f64, a: f64, b: f64) -> Result<f64> {
-    let result = quadrature::ordinary(eval, a, b, None, Vec::new())?;
+pub(crate) fn integrate_at(
+    eval: &impl Fn(f64, f64) -> f64,
+    a: f64,
+    b: f64,
+    points: &[f64],
+    check_flat_tail: bool,
+) -> Result<f64> {
+    checked_integral(
+        quadrature::adaptive(eval, a, b, None, Vec::new(), points, check_flat_tail)?,
+        check_flat_tail,
+    )
+}
+
+pub(crate) fn unresolved_area() -> GraphError {
+    domain("The area is unresolved. Check for discontinuities or specify a breakpoint in Calculus.")
+}
+
+fn checked_integral(result: Number, require_resolved: bool) -> Result<f64> {
+    // A segment that is identically zero can be legitimate, for example
+    // between two coincident graphs. A nonzero residual at machine
+    // resolution can instead indicate a pole. Never return that estimate.
+    if result.status == Some("unresolved_narrow_feature")
+        && (require_resolved || result.assurance.error_estimate.is_some())
+    {
+        return Err(unresolved_area());
+    }
     if result.status == Some("budget_exhausted") {
         Err(domain(
             "Integration did not converge within the evaluation budget.",

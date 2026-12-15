@@ -221,7 +221,8 @@
     "title": "Cálculo e séries",
     "first": "Escolha d/dx, digite {quadratic} e defina x₀ como 3. A inclinação é 6. Agora escolha a integral com a = 0 e b = 1. Para {integral} o resultado é aproximadamente um terço.",
     "check": "A derivada mede a variação em um ponto. A integral soma áreas com sinal. Inverter os limites troca o sinal. Se a função for descontínua no intervalo, examine o gráfico antes de confiar no cálculo numérico.",
-    "breaks": "No intervalo de −1 a 1, a inclinação de {cusp} muda em zero. Para a integral com limites finitos, use 0 como ponto de divisão interno. Cada metade contribui com 0,5 e o total é 1. Dividir o intervalo não torna convergente uma integral divergente."
+    "breaks": "No intervalo de −1 a 1, a inclinação de {cusp} muda em zero. Para a integral com limites finitos, use 0 como ponto de divisão interno. Cada metade contribui com 0,5 e o total é 1. Dividir o intervalo não torna convergente uma integral divergente.",
+    "pole": "Em {poleFn} no intervalo {poleInterval}, o denominador é zero em {polePoint}. As integrais nos dois lados divergem. Mesmo que o gráfico pareça equilibrado, a integral comum não existe. Alterar a tolerância não resolve o problema."
   },
   "bases": {
     "title": "Base-N",

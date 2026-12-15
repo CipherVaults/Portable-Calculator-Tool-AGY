@@ -221,7 +221,8 @@
     "title": "Analisi e serie",
     "first": "Scegli d/dx, inserisci {quadratic} e imposta x₀ a 3. La pendenza è 6. Ora scegli l’integrale con a = 0 e b = 1. Per {integral} il risultato è circa un terzo.",
     "check": "La derivata misura la variazione in un punto. L’integrale somma aree con segno. Invertendo gli estremi cambia il segno. Se la funzione è discontinua nell’intervallo, esamina il grafico prima di fidarti del calcolo numerico.",
-    "breaks": "Nell’intervallo da −1 a 1 la pendenza di {cusp} cambia in zero. Nell’integrale a estremi finiti inserisci 0 come punto di suddivisione interno. Ogni metà vale 0,5 e il totale è 1. Suddividere l’intervallo non rende convergente un integrale divergente."
+    "breaks": "Nell’intervallo da −1 a 1 la pendenza di {cusp} cambia in zero. Nell’integrale a estremi finiti inserisci 0 come punto di suddivisione interno. Ogni metà vale 0,5 e il totale è 1. Suddividere l’intervallo non rende convergente un integrale divergente.",
+    "pole": "Per {poleFn} su {poleInterval} il denominatore si annulla in {polePoint}. Gli integrali su entrambi i lati divergono. Anche se il grafico sembra bilanciato, l’integrale ordinario non esiste. Cambiare la tolleranza non risolve il problema."
   },
   "bases": {
     "title": "Base-N",

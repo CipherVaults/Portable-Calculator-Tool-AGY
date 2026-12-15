@@ -13,6 +13,7 @@ import { verifyProbabilityLocales } from "./probability-locales-qa.mjs";
 import { verifySpatialNumbers } from "./spatial-locales-qa.mjs";
 import { verifyStatisticsLocales } from "./statistics-locales-qa.mjs";
 import { verifyNumberDrafts } from "./number-drafts-qa.mjs";
+import { verifyIntegrationLimits } from "./integration-limit-qa.mjs";
 import { verifyNormalTails } from "./normal-tail-qa.mjs";
 import { verifyDistributionData } from "./distribution-data-qa.mjs";
 import { verifyInstrumentSize } from "./instrument-size-qa.mjs";
@@ -351,6 +352,7 @@ async function checkBrowserContexts() {
     () => verifySpatialNumbers(browser, server),
     () => verifyDistributionData(browser, server),
     () => verifyNormalTails(browser, server),
+    () => verifyIntegrationLimits(browser, server),
     () => verifyCompanionModes(browser, server),
     () => verifyComposition(browser, server),
     () => verifyInstrumentSpeech(browser, server),

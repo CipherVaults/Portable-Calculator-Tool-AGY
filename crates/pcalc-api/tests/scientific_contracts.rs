@@ -196,11 +196,28 @@ fn endpoint_singularities_and_divergent_improper_integrals() {
 }
 
 #[test]
-fn narrow_peak_reports_uncertainty_and_resolves_with_breakpoint() {
-    let mut req = json!({"action":"integral","expression":"exp(-((x-0.12345)/0.00001)^2)","a":0,"b":1,"tolerance":1e-12});
+fn unlocated_peak_reports_uncertainty_and_resolves_with_breakpoint() {
+    // Substitute u = (x^3+x)/2. The cubic shift is outside the automatic
+    // landmark rules. An all-zero sample still cannot establish zero area.
+    let mut req = json!({"action":"integral","expression":
+        "(3*x^2+1)/2*exp(-(((x^3+x)/2-0.12345)/0.00001)^2)","a":0,"b":1,"tolerance":1e-12});
     let blind = ok("calc.calculus", req.clone());
     assert_eq!(blind["status"], "unresolved_narrow_feature");
+    assert_eq!(blind["exactness"], "inconclusive");
     assert_eq!(blind.get("errorEstimate"), Some(&Value::Null));
+    req["breakpoints"] = json!([0.23407480414425896]);
+    let guided = ok("calc.calculus", req);
+    assert_eq!(guided["status"], "converged");
+    close(&guided["value"], 1.772_453_850_905_516e-5, 1e-12);
+}
+
+#[test]
+fn translated_peak_is_found_with_and_without_a_breakpoint() {
+    let mut req = json!({"action":"integral","expression":"exp(-((x-0.12345)/0.00001)^2)","a":0,"b":1,"tolerance":1e-12});
+    let automatic = ok("calc.calculus", req.clone());
+    assert_eq!(automatic["status"], "converged");
+    close(&automatic["value"], 1.772_453_850_905_516e-5, 1e-12);
+    assert!(automatic["errorEstimate"].is_number());
     req["breakpoints"] = json!([0.12345]);
     let resolved = ok("calc.calculus", req.clone());
     assert_eq!(resolved["status"], "converged");

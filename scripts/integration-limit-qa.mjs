@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
+import { formatLocaleScalarInput } from "../web/src/locale-number.js";
+
+// A smooth change of variable hides a narrow peak from automatic splitting.
+// Verify the warning, the route back to the original fields and the recovered area.
+export async function verifyIntegrationLimits(browser, server, locales = ["en", "ar", "ja"]) {
+  for (const lang of locales) {
+    const mobile = lang !== "en";
+    const page = await browser.newPage({
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 960 },
+      isMobile: mobile, hasTouch: mobile,
+    });
+    const errors = [];
+    page.on("pageerror", e => errors.push(e.message));
+    const key = id => page.locator('[data-key-id="' + id + '"]').click();
+    const open = async app => {
+      await key("home");
+      await page.locator('#sciHomeGrid [data-app="' + app + '"]').click();
+    };
+    const label = id => I18N_CATALOGS[lang]["sci." + id];
+    const field = id => page.locator("#sci-calculus-" + id);
+    const answer = page.locator(".lcd-content .area-result");
+    const details = page.locator(".lcd-content .area-details");
+    const revise = page.locator("[data-area-review=breakpoints]");
+    const formula = "(3*x^2+1)/2*exp(-(((x^3+x)/2-0.12345)/0.00001)^2)";
+    const check = async (status, kind, note) => {
+      await key("exe");
+      await answer.waitFor();
+      const text = await answer.innerText();
+      assert.equal(await answer.getAttribute("data-area-status"), status, lang + " " + text);
+      assert(text.includes(label(kind)), lang + " " + text);
+      if (note) assert(text.includes(label(note)), lang + " " + text);
+      assert.equal(await revise.count(), note ? 1 : 0);
+      assert.equal(await answer.locator(".area-warning").count(), note ? 1 : 0);
+      assert.equal(await answer.locator("bdi").count(), status === "unresolved_narrow_feature" ? 0 : 1);
+      if (!mobile) {
+        const mirrored = page.locator("#sciWbSolverPane .area-companion");
+        await mirrored.waitFor();
+        assert.equal(await mirrored.locator(".area-result").textContent(), await answer.textContent());
+        assert.equal(await mirrored.locator("dd").count(), 4);
+      }
+      await details.locator("summary").click();
+      assert.equal(await details.locator("dd").count(), 4);
+      const meta = await details.innerText();
+      for (const key of ["areaDetails", "areaError", "areaWork"]) assert(meta.includes(label(key)), meta);
+      assert(!/unknown|undefined|adaptive_|budget_exhausted|unresolved_/.test(meta));
+      return text;
+    };
+    try {
+      await page.goto(server.url + "/?view=scientific&scale=" + (mobile ? "150" : "100") + "&lang=" + lang);
+      await page.waitForSelector("html[data-engine-ready=true]");
+      await open("calculate");
+      await key("tools");
+      await page.locator("#sciLcdMenu").getByRole("button", { name: label("calculus"), exact: true }).click();
+      await field("action").selectOption("integral");
+      await field("expression").fill(formula);
+      await field("a").fill("0");
+      await field("b").fill("1");
+      await check("unresolved_narrow_feature", "areaUnknown", "areaSplit");
+      await revise.click();
+      assert(await field("breakpoints").evaluate(el => document.activeElement === el));
+      assert.equal(await field("expression").inputValue(), formula);
+      await field("breakpoints").fill(formatLocaleScalarInput("0.23407480414425896", lang));
+      const recovered = await check("converged", "goalMet");
+      assert.match(recovered, /1[.,]77245|0[.,]0000177245/);
+      await key("prev");
+      await field("expression").fill("abs(sin(123456*x))");
+      await field("breakpoints").fill("");
+      await field("tolerance").fill("1e-16");
+      await check("budget_exhausted", "areaEstimate", "areaLimit");
+      assert.deepEqual(errors, []);
+    } finally {
+      await page.close();
+    }
+  }
+}

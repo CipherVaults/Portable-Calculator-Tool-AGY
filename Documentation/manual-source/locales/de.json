@@ -221,7 +221,8 @@
     "title": "Analysis und Reihen",
     "first": "Wähle d/dx, gib {quadratic} ein und setze x₀ auf 3. Die Steigung beträgt 6. Wähle dann das Integral mit a = 0 und b = 1. Für {integral} erhältst du ungefähr ein Drittel.",
     "check": "Die Ableitung misst die Änderung an einer Stelle. Das Integral addiert Flächen mit Vorzeichen. Vertauschte Grenzen kehren das Vorzeichen um. Bei Unstetigkeiten im Intervall prüfe zuerst den Graphen.",
-    "breaks": "Zwischen −1 und 1 ändert {cusp} bei null die Steigung. Gib beim Integral mit endlichen Grenzen 0 als innere Trennstelle ein. Beide Hälften ergeben je 0,5 und zusammen 1. Eine Trennstelle behebt keine Divergenz."
+    "breaks": "Zwischen −1 und 1 ändert {cusp} bei null die Steigung. Gib beim Integral mit endlichen Grenzen 0 als innere Trennstelle ein. Beide Hälften ergeben je 0,5 und zusammen 1. Eine Trennstelle behebt keine Divergenz.",
+    "pole": "Bei {poleFn} im Intervall {poleInterval} wird der Nenner an der Stelle {polePoint} null. Die Integrale auf beiden Seiten divergieren. Auch wenn der Graph ausgeglichen aussieht, existiert kein gewöhnliches Integral. Eine andere Toleranz ändert daran nichts."
   },
   "bases": {
     "title": "Zahlensysteme",

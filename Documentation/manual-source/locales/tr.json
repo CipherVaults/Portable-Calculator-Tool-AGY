@@ -221,7 +221,8 @@
     "title": "Analiz ve seriler",
     "first": "d/dx seçip {quadratic} girin ve x₀ değerini 3 yapın. Eğim 6’dır. Şimdi a = 0 ve b = 1 ile integrali seçin. {integral} yaklaşık üçte birdir.",
     "check": "Türev bir noktadaki değişim hızını ölçer. İntegral alanları işaretleriyle toplar. Sınırlar yer değiştirirse işaret değişir. Aralıkta süreksizlik varsa sayısal sonucu kullanmadan önce grafiğe bakın.",
-    "breaks": "−1 ile 1 arasında {cusp} eğimi sıfırda değişir. Sonlu sınırlı integralde iç bölme noktası olarak 0 girin. İki yarının her biri 0,5, toplamı 1’dir. Aralığı bölmek ıraksak bir integrali yakınsak yapmaz."
+    "breaks": "−1 ile 1 arasında {cusp} eğimi sıfırda değişir. Sonlu sınırlı integralde iç bölme noktası olarak 0 girin. İki yarının her biri 0,5, toplamı 1’dir. Aralığı bölmek ıraksak bir integrali yakınsak yapmaz.",
+    "pole": "{poleInterval} aralığında {poleFn} ifadesinin paydası {polePoint} noktasında sıfır olur. Her iki taraftaki integraller de ıraksar. Grafik dengeli görünse bile olağan integral yoktur. Toleransı değiştirmek bu durumu düzeltmez."
   },
   "bases": {
     "title": "Sayı tabanları",

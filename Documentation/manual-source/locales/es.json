@@ -221,7 +221,8 @@
     "title": "Cálculo y series",
     "first": "Elige d/dx, introduce {quadratic} y fija x₀ en 3. La pendiente es 6. Ahora elige la integral con a = 0 y b = 1. Para {integral} obtendrás aproximadamente un tercio.",
     "check": "La derivada mide el cambio en un punto. La integral suma áreas con signo. Al invertir los límites cambia el signo. Si la función se interrumpe dentro del intervalo, mira la gráfica antes de confiar en la aproximación.",
-    "breaks": "En el intervalo de −1 a 1, la pendiente de {cusp} cambia en cero. En la integral finita introduce 0 como punto de división interior. Cada mitad aporta 0,5 y la suma es 1. Dividir el intervalo no vuelve convergente una integral divergente."
+    "breaks": "En el intervalo de −1 a 1, la pendiente de {cusp} cambia en cero. En la integral finita introduce 0 como punto de división interior. Cada mitad aporta 0,5 y la suma es 1. Dividir el intervalo no vuelve convergente una integral divergente.",
+    "pole": "En {poleFn} sobre {poleInterval}, el denominador se anula en {polePoint}. Las integrales a ambos lados divergen. Aunque la gráfica parezca equilibrada, la integral ordinaria no existe. Cambiar la tolerancia no lo resuelve."
   },
   "bases": {
     "title": "Base-N",

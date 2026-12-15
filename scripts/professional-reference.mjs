@@ -58,14 +58,11 @@ assert.equal(results.length, 126);
 assert.deepEqual(result.failures, []);
 assert.equal(result.parity, result.total);
 
-// Only the two previously recorded binary64 spacing limits and three
-// previously recorded integration warnings may remain on a regression run.
-// A strict audit requires all raw targets and convergence as well.
+// Keep the two binary64 spacing limits visible on regression runs.
+// A strict audit requires all raw targets as well.
 for (const id of result.rawMisses)
   assert(["science-gaussian-38", "science-test-38"].includes(id), "New binary64 miss in " + id);
-for (const id of result.inconclusive)
-  assert(/^mathematics-peak-(18371|51234|98765)-10$/.test(id), "New inconclusive case " + id);
-
+assert.deepEqual(result.inconclusive, []);
 
 // These cases include probabilities below the binary64 subnormal range.
 // Compare coefficients at a common power rather than coercing to zero.
@@ -112,6 +109,54 @@ if (process.argv.includes("--tails")) {
   const plans = JSON.parse(run(python, [join(here, "normal-tail-reference.py")]));
   write("normal-plans.json", plans);
   for (const name of ["tails", "narrow", "cutoff"]) checkNormal(plans[name], name);
+}
+
+// Judge the original plans in full. An inconclusive answer that happens
+// to match the reference still fails this check.
+function checkIntegrals(name, { sha256, payload }, expectedHash, count, script) {
+  assert.equal(hash(payload), expectedHash);
+  assert.equal(sha256, expectedHash);
+  const plan = JSON.parse(payload);
+  assert.equal(plan.rows.length, count);
+  writeFileSync(join(dir, name + "-plan.json"), payload);
+  const messages = plan.rows.map(({ op, req }) => ({ op, req: JSON.stringify(req) }));
+  const input = messages.map(msg => JSON.stringify(msg)).join("\n") + "\n";
+  const native = run(bridge, [], input).split(/\r?\n/);
+  assert.equal(native.length, count);
+  const observations = messages.map(({ op, req }, i) => {
+    const answer = wasm.call(op, req);
+    const { ok, result } = JSON.parse(answer);
+    const { name, want } = plan.rows[i];
+    const expected = Number(want);
+    const delta = Math.abs(result?.value - expected);
+    const tolerance = Number(plan.atol) + Number(plan.rtol) * Math.abs(expected);
+    const parity = answer === native[i];
+    const work = result?.evaluations;
+    const pass = ok === "true" && parity && Number.isFinite(result?.value) && delta <= tolerance &&
+      result?.status === "converged" && result.convergence === "converged" &&
+      Number.isInteger(work) && work > 0 && work <= 16384;
+    return { name, pass, parity, delta, tolerance, work, native: native[i], wasm: answer };
+  });
+  const summary = {
+    sha256, total: count, passed: observations.filter(row => row.pass).length,
+    parity: observations.filter(row => row.parity).length,
+    maxEvaluations: Math.max(...observations.map(row => row.work ?? 0)),
+  };
+  write(name + "-results.json", {
+    summary, observations, inputs: hash(input),
+    hashes: { ...evidence.hashes, reference: hash(readFileSync(script)) },
+  });
+  console.log("Integration " + name, summary);
+  assert.deepEqual(observations.filter(row => !row.pass).map(row => row.name), []);
+}
+
+if (process.argv.includes("--integrals")) {
+  const script = join(here, "integration-reference.py");
+  const plans = JSON.parse(run(python, [script]));
+  checkIntegrals("translated", plans.translated,
+    "e2caf5efb756288b39594b7b19e2c9a1ef2de663a744c17bda591bb567ca29d8", 458, script);
+  checkIntegrals("transformed", plans.transformed,
+    "456476c36224c0ee10e6647e2cff5530ab25bb8cfb793bc539edc0d81da2ec2c", 88, script);
 }
 
 if (process.argv.includes("--ui")) {

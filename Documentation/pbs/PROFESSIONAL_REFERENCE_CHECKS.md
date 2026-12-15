@@ -14,7 +14,7 @@ is outside the normal search path. Run from the checkout root.
 ```sh
 node scripts/build-wasm.mjs --check-twice
 node scripts/build-web.mjs
-node scripts/professional-reference.mjs --tails --ui
+node scripts/professional-reference.mjs --tails --integrals --ui
 node scripts/professional-reference.mjs --strict
 ```
 
@@ -43,6 +43,10 @@ Use `PCT_MATH_QA_DIR` to preserve runs in separate folders. The default is
 - With `--tails`, `normal-plans.json` and the three results files record
   the more demanding normal-distribution checks. Each group has a separate
   registered digest. The 1,425 comparisons include overlapping cases.
+- With `--integrals`, the translated and transformed plans are saved as
+  exact JSON bytes. Check their hashes against the two registered digests
+  in the runner. Each results file includes both responses and the measured
+  error for every row.
 
 ## What gets checked
 
@@ -86,3 +90,60 @@ smallest storable exponent. It checks mantissas at a common exponent,
 with a maximum permitted relative error of 10⁻¹⁰. Below the storage range
 only a correctly labelled strict bound qualifies. A bound is never counted
 as a decimal estimate.
+
+## Narrow peaks and unresolved areas
+
+The three 10⁻¹⁰ peaks in the original professional plan now converge
+and meet their registered targets. In that plan, 124 cases return the
+requested results and two refuse the stipulated invalid problems.
+All 126 match using the preferred fields. The compatibility score is still
+124 of 126. The strict command exits with a failure on both 38-sigma cases.
+
+The finite integral routine uses Gauss–Kronrod quadrature. It locates
+potential peaks from translated parts of an expression and checks both
+ends of each panel for spikes and dips. Extra precision for a small
+difference such as `x - c` helps when `c` is large compared with the
+peak width. This does not increase the precision of input literals or
+change the binary64 arithmetic tier. At most 32 automatic interior points
+supplement the user’s 200 allowed breakpoints. The total budget remains
+16,384 function evaluations per adaptive call. Graph can split a range at
+crossings and run a separate integration on each segment.
+
+The `--integrals` option checks two more registered plans. It requires
+a converged status, a finite result, matching native and WebAssembly
+responses, and an absolute error no larger than 10⁻⁹ times one plus
+the magnitude of the reference. The target in the solver and this
+independent acceptance threshold serve different purposes.
+
+| Plan | Inputs | Analytical reference | Observed maximum evaluations |
+| --- | ---: | --- | ---: |
+| Translated | 458 | Arctangent, error function, exponential and power integrals with shifts, two peaks, reverse limits and optional breakpoints | 5,236 |
+| Transformed | 88 | Gaussian areas after linear, squared, sine and exponential substitutions with the corresponding derivative factor | 2,380 |
+
+Before the change, the first plan had 202 converged answers within
+tolerance and 79 outside tolerance marked as converged. The two engines
+agreed in every case, including on those errors. On the revised build
+all 546 comparisons pass with convergence. These two plans overlap the
+types of problems in the professional set. Keep the counts separate.
+
+**What to check when a result is in doubt**
+
+- A component of the expression can round to zero at every sample even
+  while the rest of the curve varies. The finite integrator tracks each
+  exponential and power separately. This also catches a missed peak
+  against a sloping background. The open-endpoint rule refuses cases where
+  the transformed samples provide no evidence for such a term.
+- With `unresolved_narrow_feature` the returned estimate is inconclusive.
+  The LCD withholds the number. Look for discontinuities and specify an
+  interior breakpoint at a suspected peak. With `budget_exhausted` an
+  estimate is shown with a warning. Split the interval and check each part.
+  A reported error estimate is a heuristic. It is never a guaranteed bound.
+- Graph refuses an unresolved residual at machine resolution. For example,
+  `1/(3*x-1)` on `[0,1]` has a pole at one third. A finite number obtained
+  by cancellation across it would be misleading. An ordinary integral
+  does not exist there.
+- The tests in `crates/pcalc-api/tests/integration_accuracy.rs` and
+  `scientific_contracts.rs` cover warnings as well as successful answers.
+  Run `node scripts/settings-qa.mjs` for the warning, input recovery and
+  revised answer on the LCD and desktop companion. These checks do not
+  prove that finite samples will reveal every feature or singularity.

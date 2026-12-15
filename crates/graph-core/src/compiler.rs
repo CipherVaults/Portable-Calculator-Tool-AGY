@@ -1,6 +1,7 @@
 //! Expression lexer, recursive-descent parser, and stack-based bytecode compiler
 //! for deterministic `libm`-only `y = f(x)` evaluation.
 #![forbid(unsafe_code)]
+mod integration;
 mod levels;
 mod quadratic;
 mod tangent;
@@ -346,11 +347,17 @@ impl CompiledProgram {
     }
 
     pub(crate) fn eval_pair(&self, x: f64, y: f64) -> f64 {
+        self.eval_observed(x, y, |_| {})
+    }
+
+    // Only quadrature records which powers and exponentials survive
+    // rounding. Other users keep the ordinary allocation-free evaluator.
+    fn eval_observed(&self, x: f64, y: f64, observed: impl Fn(usize)) -> f64 {
         let mut stack = [0.0_f64; MAX_STACK];
         let mut sp = 0usize;
         let unit = self.angle_unit;
 
-        for &op in &self.ops {
+        for (index, &op) in self.ops.iter().enumerate() {
             match op {
                 OpCode::PushConst(v) => {
                     if sp >= MAX_STACK {
@@ -399,7 +406,11 @@ impl CompiledProgram {
                         return f64::NAN;
                     }
                     sp -= 1;
-                    stack[sp - 1] = libm::pow(stack[sp - 1], stack[sp]);
+                    let base = stack[sp - 1];
+                    stack[sp - 1] = libm::pow(base, stack[sp]);
+                    if base == 0.0 || stack[sp - 1] != 0.0 {
+                        observed(index);
+                    }
                 }
                 OpCode::Mod => {
                     if sp < 2 {
@@ -540,6 +551,9 @@ impl CompiledProgram {
                         return f64::NAN;
                     }
                     stack[sp - 1] = libm::exp(stack[sp - 1]);
+                    if stack[sp - 1] != 0.0 {
+                        observed(index);
+                    }
                 }
                 OpCode::Sqrt => {
                     if sp < 1 {

@@ -1,7 +1,7 @@
 //! Cartesian projection for polar and parametric plots. The independent variable
 //! always stays in the user's chosen unit, including trace and integral bounds.
 use super::*;
-use crate::numerical::{domain, integrate};
+use crate::numerical::{domain, integrate_at};
 
 pub(crate) struct Projection {
     kind: PlotType,
@@ -56,7 +56,7 @@ impl Projection {
 
     // The line integral y dx needs only dx/dt. Quadrature samples the
     // endpoints for a magnitude check, so take the interior limit there.
-    fn integrand(&self, t: f64, bounds: [f64; 2]) -> f64 {
+    fn integrand(&self, t: f64, bounds: [f64; 2], amplitude: f64) -> f64 {
         let [lo, hi] = bounds;
         let inside = if t == lo {
             t.next_up()
@@ -76,7 +76,12 @@ impl Projection {
                 .integral_derivative(inside, bounds)
                 .map(|dr| self.polar_tangent(inside, dr)[0])
         };
-        point[1] * dx.unwrap_or(f64::NAN)
+        let y = if self.x.is_some() {
+            amplitude
+        } else {
+            amplitude * crate::compiler::eval_sin(t, self.unit)
+        };
+        y * dx.unwrap_or(f64::NAN)
     }
 
     pub(crate) fn slope(&self, t: f64, bounds: [f64; 2]) -> (Option<f64>, DerivativeStatus) {
@@ -366,7 +371,18 @@ pub(super) fn sample_curve(
     curve.roots.sort_by(f64::total_cmp);
     if let Some(range) = req.integral.as_ref().filter(|r| r.id == spec.id) {
         let interval = [range.a.min(range.b), range.a.max(range.b)];
-        let value = integrate(&|t| proj.integrand(t, interval), range.a, range.b)?;
+        let mut points = Vec::new();
+        let y = proj.y.for_integration(interval, &mut points);
+        let value = integrate_at(
+            &|t, low| proj.integrand(t, interval, y.eval_pair(t, low)),
+            range.a,
+            range.b,
+            &points,
+            proj.y.may_have_flat_tail(),
+        )?;
+        if range.a != range.b && y.missed_term() {
+            return Err(crate::numerical::unresolved_area());
+        }
         curve.integral = Some(area(range, value, |t| proj.at(t))?);
     }
     Ok((curve, intervals + 1))

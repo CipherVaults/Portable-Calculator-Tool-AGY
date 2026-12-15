@@ -1,7 +1,7 @@
 //! Addressed graph calculations for the handheld and its desktop companion.
 use crate::assurance::Assurance;
 use crate::compiler::compile_bound;
-use crate::numerical::{domain, integrate};
+use crate::numerical::{domain, integrate_at};
 use crate::sampler::{sample_bound, validate_functions_list, PlotType};
 use crate::{AngleUnit, FunctionSpec, GraphError, SampleRequest, SampleResult, TraceRequest};
 use serde::{Deserialize, Serialize};
@@ -519,14 +519,20 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
             res.work = work;
             cuts.extend(crossings.into_iter().filter(|x| *x > lo && *x < hi));
             cuts.push(hi);
+            let mut points = Vec::new();
+            let left = f.for_integration([lo, hi], &mut points);
+            let right = other
+                .as_ref()
+                .map(|g| g.for_integration([lo, hi], &mut points));
             let quadrature_evaluations = std::cell::Cell::new(0u32);
             let mut value = 0.0;
             for ab in cuts.windows(2) {
                 let (l, h) = (ab[0], ab[1]);
-                value += integrate(
-                    &|x| {
+                value += integrate_at(
+                    &|x, low| {
                         quadrature_evaluations.set(quadrature_evaluations.get() + 1);
-                        let y = diff(x);
+                        let y = left.eval_pair(x, low)
+                            - right.as_ref().map_or(0.0, |g| g.eval_pair(x, low));
                         if req.action == Integral {
                             y
                         } else {
@@ -535,6 +541,10 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
                     },
                     l,
                     h,
+                    &points,
+                    cuts.len() == 2
+                        && (f.may_have_flat_tail()
+                            || other.as_ref().is_some_and(|p| p.may_have_flat_tail())),
                 )?;
                 let mut polygon = Vec::with_capacity(130);
                 for i in 0..=64 {
@@ -549,6 +559,9 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
                     return Err(domain("Undefined point in integral."));
                 }
                 res.polygons.push(polygon);
+            }
+            if left.missed_term() || right.as_ref().is_some_and(|g| g.missed_term()) {
+                return Err(crate::numerical::unresolved_area());
             }
             res.work += quadrature_evaluations.get();
             res.integral = Some(if a > b && req.action == Integral {

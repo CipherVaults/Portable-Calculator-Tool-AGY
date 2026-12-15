@@ -467,6 +467,52 @@
 .distribution-details :is(span, code, bdi) { display: block; margin-block-start: .35em; }
 .distribution-details summary { cursor: pointer; font-weight: 650; }
 :root[dir="rtl"] .distribution-details { direction: rtl; }
+.book-results.area-result {
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.area-result bdi { max-inline-size: 100%; }
+.area-result small { font-size: inherit; }
+.area-details {
+  padding: .25em .45em;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.area-details summary { cursor: pointer; font-weight: 650; }
+.area-readings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: .45em .8em;
+  margin-block: .8em;
+  overflow-wrap: anywhere;
+}
+.area-readings dd { margin: 0; font-weight: 600; }
+.area-note { margin-block: .65em; }
+#sciLcdViewport .area-warning { color: var(--lcd-error-ink); }
+#sciWbSolverPane .area-companion {
+  max-inline-size: 65ch;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.area-companion h3 { margin-block: 0 .5em; }
+.area-companion .area-expression {
+  font-family: var(--font-mono);
+  border-block-end: 1px solid var(--border-subtle);
+  padding-block-end: .75em;
+}
+.area-companion .area-result { margin-block: 1em; }
+.area-companion .area-result bdi { font-size: 1.45em; font-weight: 650; }
+.area-companion .area-warning {
+  border-inline-start: .2em solid var(--accent-gold);
+  padding-inline-start: .55em;
+}
+.area-companion .area-readings { margin-block: 1.25em; }
+.area-companion .area-note,
+.area-companion .area-readings dt { color: var(--text-secondary); }
+
 .distribution-reuse {
   display: flex;
   flex-wrap: wrap;

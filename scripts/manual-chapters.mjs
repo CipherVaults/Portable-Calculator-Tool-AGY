@@ -307,7 +307,14 @@ export function renderBook(ctx) {
       case "calculus":
         body = p(c.first) + h("differentiation", "d/dx") +
           withPicture(p(c.check), shoot("calculus", "d(x²)/dx = 2x · x = 2 → 4", u.example)) +
-          h("area", "∫₀¹ x² dx") + diagram("calculus", c.title) + h("breaks", app("sci.breaks")) + p(c.breaks) + appendices();
+          h("area", "∫₀¹ x² dx") + diagram("calculus", c.title) +
+          h("breaks", app("sci.breaks")) + p(c.breaks) +
+          h("status", app("sci.areaDetails")) +
+          table(app("lcd.integral"), [u.onScreen, u.action], [
+            ["sci.goalMet", "sci.limitedSamples"],
+            ["sci.areaEstimate", "sci.areaLimit"],
+            ["sci.areaUnknown", "sci.areaSplit"],
+          ].map(pair => pair.map(id => esc(app(id))))) + p(c.pole) + appendices();
         break;
       case "bases":
         body = p(c.first) + withPicture(p(c.check), shoot("base", "DEC 42 · HEX 2A", u.example)) + appendices();

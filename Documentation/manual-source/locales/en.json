@@ -221,7 +221,8 @@
     "title": "Calculus and series",
     "first": "Choose d/dx, enter {quadratic} and set x₀ to 3. The slope is 6. Now choose the integral with a = 0 and b = 1. For {integral} expect about one third.",
     "check": "A derivative measures change at a point. An integral adds signed areas. Reversing its bounds changes the sign. If the function breaks inside the interval, inspect its graph before trusting a numerical answer.",
-    "breaks": "For {cusp} on [−1, 1], the slope changes at zero. With a finite integral, enter 0 as an interior breakpoint. The two halves each contribute 0.5 and the total is 1. A breakpoint cannot make a divergent integral finite."
+    "breaks": "For {cusp} on [−1, 1], the slope changes at zero. With a finite integral, enter 0 as an interior breakpoint. The two halves each contribute 0.5 and the total is 1. A breakpoint cannot make a divergent integral finite.",
+    "pole": "For {poleFn} on {poleInterval}, the denominator vanishes at {polePoint}. The two sides diverge. No ordinary integral exists, even if the graph looks balanced. Changing the tolerance cannot fix this."
   },
   "bases": {
     "title": "Base-N",

@@ -221,7 +221,8 @@
     "title": "Analyse et séries",
     "first": "Choisissez d/dx, entrez {quadratic} et fixez x₀ à 3. La pente vaut 6. Choisissez ensuite l’intégrale avec a = 0 et b = 1. Pour {integral}, vous obtenez environ un tiers.",
     "check": "La dérivée mesure la variation en un point. L’intégrale cumule des aires signées. Inverser les bornes change le signe. En cas de discontinuité dans l’intervalle, examinez la courbe avant de vous fier au calcul numérique.",
-    "breaks": "Sur l’intervalle de −1 à 1, la pente de {cusp} change en zéro. Pour l’intégrale sur cet intervalle fini, saisir 0 comme point de coupure intérieur. Chaque moitié donne 0,5 et le total vaut 1. Une coupure ne rend pas convergente une intégrale divergente."
+    "breaks": "Sur l’intervalle de −1 à 1, la pente de {cusp} change en zéro. Pour l’intégrale sur cet intervalle fini, saisir 0 comme point de coupure intérieur. Chaque moitié donne 0,5 et le total vaut 1. Une coupure ne rend pas convergente une intégrale divergente.",
+    "pole": "Pour {poleFn} sur {poleInterval}, le dénominateur s’annule en {polePoint}. Les intégrales de chaque côté divergent. Même si la courbe semble équilibrée, l’intégrale ordinaire n’existe pas. Changer la tolérance n’y remédie pas."
   },
   "bases": {
     "title": "Base-N",

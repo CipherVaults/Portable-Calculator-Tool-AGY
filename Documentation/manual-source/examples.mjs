@@ -55,6 +55,7 @@ export const keys = {
 export const values = {
   quintic: "x⁵ − 15x⁴ + 85x³ − 225x² + 274x − 120 = 0",
   boundEq: "H=V*T", bindings: "H=12; T=2", matA: "[1,2; 3,4]", identity: "I₂",
+  poleFn: "1/(3x − 1)", poleInterval: "[0, 1]", polePoint: "x = 1/3",
   diagPoint: "1+i", cusp: "abs(x)", cell: "A1", fixedCell: "$A$1",
   large: "10¹⁶", tempAbs: "0 °C = 273.15 K", tempDiff: "Δ1 °C = Δ1 K", bitLimit: "2ᵇ − 1",
   comparison: "|A − E| ≤ atol + rtol × |E|", eightBits: "0010 1010", rule: "2*a(n)", dynExpr: "A*x^2",

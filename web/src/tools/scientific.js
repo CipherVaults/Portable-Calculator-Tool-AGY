@@ -1209,6 +1209,14 @@ export function initScientificTool({
       }
       if (row.childElementCount) content.append(row);
     }
+    if (kind === "calculus" && answer?.reviseArea) {
+      const action = lcdButton(t("sci.breaks"), () => {
+        changeTab("parameters");
+        byId("sci-calculus-breakpoints")?.focus();
+      });
+      action.dataset.areaReview = "breakpoints";
+      content.append(el("div", { className: "distribution-reuse" }, [action]));
+    }
     if (answer?.details) content.append(answer.details);
   }
   function render(refreshPlot = true, languageChange = false) {
@@ -2648,6 +2656,10 @@ export function initScientificTool({
     if (companionTab === "calculate") return worksheetView(host);
     if (forms.has(companionTab) && companionTab !== "stat") {
       const answer = results.get(companionTab);
+      if (answer?.companion) {
+        host.replaceChildren(answer.companion);
+        return;
+      }
       const preserved = answer?.text || "";
       const notes = answer?.notes ?? makeCapsule({ ...(answer?.data || {}), bindings: {} }).warnings;
       host.replaceChildren(...[preserved,...notes.filter(w => !preserved.includes(w))].filter(Boolean).map(text => el("p", { text })));

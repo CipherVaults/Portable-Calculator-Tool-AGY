@@ -195,6 +195,47 @@ function scienceAnswer(res, decimal, polar) {
   return { text, node: textbookExpression(text) };
 }
 
+// Keep a failed accuracy check visible on the LCD, in History and
+// on the companion. A grid of identical samples cannot establish zero.
+function integralAnswer(result, answer, formula, bounds) {
+  const missed = result.status === "unresolved_narrow_feature";
+  const limited = result.status === "budget_exhausted";
+  const warning = missed || limited;
+  const status = t(missed ? "sci.areaUnknown" : limited ? "sci.areaEstimate" : "sci.goalMet");
+  const advice = warning ? t(missed ? "sci.areaSplit" : "sci.areaLimit") : "";
+  const method = result.method === "tanhSinh" ? "Tanh–sinh" : t("graph.gauss");
+  const rows = [
+    [t("sci.method"), method],
+    [t("sci.tier"), result.arithmeticTier],
+    [t("sci.areaError"), result.errorEstimate == null ? "—" : Number(result.errorEstimate).toExponential(3)],
+    [t("sci.areaWork"), String(result.evaluations)],
+  ];
+  const text = [warning && status, !missed && answer.text, warning ? advice : status,
+    ...rows.map(row => row.join(" = ")), t("sci.limitedSamples")].filter(Boolean).join(" · ");
+  const children = [];
+  if (warning) children.push(el("strong", { className: "area-warning", text: status }));
+  if (!missed) children.push(el("bdi", { attrs: { dir: "ltr" } }, [answer.node]));
+  children.push(el("small", { text: advice || status }));
+  const node = el("div", {
+    className: "book-results area-result", dataset: { areaStatus: result.status }, attrs: { dir: "auto" },
+  }, children);
+  const meta = el("dl", { className: "area-readings" });
+  for (const [key, value] of rows) {
+    meta.append(el("dt", { text: key }), el("dd", { text: value, attrs: { dir: "auto" } }));
+  }
+  const hint = el("p", { className: "area-note", text: t("sci.limitedSamples") });
+  const details = el("details", { className: "area-details", attrs: { dir: "auto" } }, [
+    el("summary", { text: t("sci.areaDetails") }), meta, hint,
+  ]);
+  const companion = el("section", { className: "area-companion" }, [
+    el("h3", { text: t("lcd.integral") }),
+    el("div", { className: "area-expression", attrs: { dir: "ltr" },
+      text: "∫ [" + bounds.join(", ") + "]  " + formula + " dx" }),
+    node.cloneNode(true), meta.cloneNode(true), hint.cloneNode(true),
+  ]);
+  return { text, node, details, companion, reviseArea: warning };
+}
+
 function discreteFamily(kind) {
   return ["binomial", "poisson", "geometric", "hypergeometric"].includes(kind);
 }
@@ -1007,6 +1048,9 @@ export function mountScienceForm(
   }
   function panelAnswer() {
     const answer = scienceAnswer(result, decimal, complexMode() === "polar" && polarResult);
+    if (kind === "calculus" && ["gaussKronrod15", "tanhSinh"].includes(result.method)) {
+      return integralAnswer(result, answer, readField("expression"), [readField("a"), readField("b")]);
+    }
     const diagnostics = scienceDiagnosticRows(result).map(([k, v]) => k + " = " + v);
     if (diagnostics.length) {
       answer.text += " · " + diagnostics.join(" · ");
