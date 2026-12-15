@@ -922,3 +922,100 @@ The local build passed `node scripts/check-web.mjs`, `node scripts/check-i18n.mj
 The Windows build used `cargo build --release -p portable-calculator-tool --locked`. Both `node scripts/desktop-tray-qa.mjs <out>` and `node scripts/desktop-workflows-qa.mjs <out> --stress` passed. A separate isolated main and Mini exercise checked a conflicting note and a successful edit after reopening. No remaining child processes were detected in those runs.
 
 **Remaining risk.** E-89 protects edits made through the note editor. A different path still writes the entire countdown list. A stale rename can remove a link. A failed copy can leave a detached note and a failed deletion can lose the body of a note. Reproduce with disposable data. Check each write and the 200-entry boundary before acceptance.
+
+The [E-89 run](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49394723548) subsequently passed on Windows and Ubuntu. E-91 addresses the stale countdown writes identified above. Review of the multi-file interruption case remains open.
+
+## Development review · 15 December 2026
+
+Each link identifies the exact commit checked by that hosted run. For intermediate commits, see the local checks in the commit message. Passing a later job leaves earlier failures in the record.
+
+## E-90 · Review record
+
+[771eed2](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/771eed2fc2fce160b53aeb88810bf344c52a11cf) · Tree `1b98cc9c6475b53b00ccf28ff0e8d375d5a3c382`
+
+Recorded the development review through E-89 and the outstanding countdown risk. The revision check covered 47 commit and tree pairs and 109 links and anchors.
+
+## E-91 · Linked countdown edits
+
+[7813a52](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/7813a5270e7978f96756d408414cd4474ddada4a) · Tree `783b8a901d3dced074b863ba4eec18aa3bb4fdfa`
+
+Preserve concurrent changes and detect outdated edits. Keep note bodies attached to their countdowns when a copy or deletion fails. Browser writes share a transaction. The Windows store uses separate files and still needs interruption review. Browser, manual and Windows main and Mini workflows exercised this change.
+
+## E-92 · Portable build checks
+
+[066aa0d](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/066aa0d4ced163c8cc3c184f04dd7b765ebaef8a) · Tree `eca064f61d5025150e6d3c3d14f81cfdd27b42f1` · [Run 49401575932](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49401575932) passed
+
+Parse the generated scripts before replacing an existing build. Local negative tests caught a duplicate constant, an early closing tag and invalid JavaScript with a valid hash. The 133 expected outputs matched E-91 byte for byte.
+
+## E-93 · Independent calculator finishes
+
+[e587c4b](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/e587c4ba69a3e51daac1ae11d642ef1089e816f8) · Tree `34f171bfac4a74473bf03431efdefd6ee9e62759` · [Run 49406916601](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49406916601) Windows Settings failed, Ubuntu passed
+
+The calculator keeps a dedicated Obsidian, Daylight or Retro finish. A fresh selection starts on Obsidian. The app theme and launcher have their own settings. Tested six surface maps and all nine theme pairs in both Windows views.
+
+## E-94 · Opening screen
+
+[b70b3e1](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/b70b3e16743cd4e48502bc050987c202ae430e4e) · Tree `8294f066cbd598e620f6818b0c2134a3afd4bfe3` · [Run 49414125677](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49414125677) passed
+
+New sessions start in Calculate. Open the calculator settings from the key or from HOME after the 17 applications. Choose Calculate, HOME or the last app. Retain explicit earlier choices. Tests exercised power cycles, a second window, draft recovery and a refused write.
+
+## E-95 · Illustrated reference
+
+[61bc5b4](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/61bc5b43f99bc0fb10bd89f1b48bfd163e29a56d) · Tree `9605c98729b3818bbb556eb11d5f63a4570e009c` · [Run 49439018729](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49439018729) Windows Settings failed, Ubuntu passed
+
+Reorganized the offline reference into 44 chapters in seven groups. Search, illustrations, answer tables, cross-links and printing use all 12 languages. The reader checks replayed 66 catalog examples, 57 menu results, nine conic forms, nine financial modes and ten spreadsheet formulas. The full local boot and settings checks preceded the final print adjustment. The [reviewer guide](../REVIEWER_GUIDE.md) separates demonstrations, evidence and unresolved checks.
+
+## E-96 · Powered-off keys
+
+[677fc42](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/677fc42904fb25b70d07d8c41c399aee6602378a) · Tree `725d5ffcd4f50a272f6360988c6cdd2da3def71d` · [Run 49443407501](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49443407501) Settings failed on Windows and Ubuntu
+
+SHIFT and AC show a brief signature for the selected calculator finish. ON interrupts it immediately. Other keys continue to move and sound without entering commands. New profiles have sound on at 24% volume and 50% return. Previously chosen silence is retained. Covered both input edges in Windows main and Mini windows.
+
+## E-97 · Local diagnostic report
+
+[a93b820](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/a93b8200a4520fa2cc79c70a9f0f096a7433f2aa) · Tree `9ecf286fb343c9c4d26be48bf6af1a9ca2ac4415` · [Run 49449071168](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49449071168) passed
+
+The [diagnostics reference](../DIAGNOSTICS.md) describes the allowlisted report, startup recovery and incomplete desktop sessions. Users review the report and choose whether to save or copy it. Tested nine diagnostic cases, 33 browser contexts, 12 report languages and 411 workspace tests. Abrupt termination can leave an incomplete session without identifying a cause.
+
+## E-98 · Statistical benchmarks
+
+[117c889](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/117c889f351c8a5e624a16faecb2bcbd55ba83d0) · Tree `ebc9d576cf6ba55dd8d9c90776c528245bb97d54`
+
+The [statistical checks](STATISTICAL_REFERENCE_CHECKS.md) distinguish the published measurements from their binary64 projections. The numeric path met the arithmetic tests, but 11 requests missed the source target after losing input detail. A negative control tested the judge. The graph checker also handles the minus sign shown on the LCD and implied coefficients.
+
+## E-99 · Decimal measurements
+
+[6a1f66f](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/6a1f66fed5a9b2a7a550ba9f59cd8fc1be3e86ea) · Tree `020085b07bf39965a8519af0ac43c0b5c1a39c1f` · [Run 49457352939](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49457352939) passed
+
+Summary statistics and supported ANOVA methods can now center decimal strings before the binary calculation. The 47-case decimal plan produced 45 answers within their stated targets and two expected refusals. Other statistics operations and existing numeric callers retain their documented precision limits. The local checks included 417 Rust tests, deterministic WASM, both browser formats, and input recovery in all 12 languages.
+
+## E-100 · Native test executable
+
+[5969e1b](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/5969e1bb8f5e682773d2142d16279be7b25b99a6) · Tree `55d24c64f10f145d1cabeec6d1662dd07ca0e632`
+
+Use the example executable identified by Cargo for parity checks. Checked 68 graph cases, 550 scientific cases, the 47-case decimal plan and the full WASM comparison with a separate build directory containing a space. The 550 cases were also run with the default directory.
+
+## E-101 · Probability plots
+
+[be869db](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/be869dbbd235f13a8699b95f83c09e76151e42d2) · Tree `d536210edec200397a892dbbf222a08005eecebc`
+
+A concentrated F density could hide the shaded tail. Use a logarithmic axis for qualifying positive ranges and display density per logarithmic interval. The raw probability and test statistic keep their original meanings. The shaded fraction measured 0.0212454 against a target of 0.0213116 on the finite plot. The local settings suite passed on rerun after a browser reload timed out.
+
+## E-102 · Multilingual statistics
+
+[3a11063](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/3a110636fe6c0ee4f62539e7c370c04d1ed0ef74) · Tree `3b55befaa515873f4e61382bf2e73c51504ea323` · [Run 49464479373](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49464479373) passed
+
+Keep inequalities in mathematical order in Arabic. Align table columns and keep values together in the LCD and companion. The tests check the direction of the actual glyphs, column edges, row labels and shaded area in all 12 languages, both served and single file.
+
+## E-103 · Interrupted web startup
+
+[cb1ceab](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/cb1ceab928a5e20c55da2b30de35e3a53934063a) · Tree `1d82429253b8e1f371805c90e83a28a28f1ed79e` · [Run 49468802902](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49468802902) passed
+
+A local stress run at E-102 captured two aborted module requests before the database opened. One of 361 attempts failed. The E-103 served app uses one startup module and one stylesheet. A transient resource failure gets one retry. If the module remains unavailable, a localized restart control replaces the blank page. Sound samples still load on demand.
+
+### Verification through E-103
+
+* On E-101, `cargo test --workspace --locked` passed 419 tests. Workspace formatting and Clippy, wasm32 Clippy, `node scripts/build-wasm.mjs --check-twice`, `node scripts/check-wasm.mjs`, the 550 scientific cases and the decimal reference suite passed. The 2,046,091-byte engine had SHA-256 `4c6b7666709c4cfb74fa02cd97c56cee1d6b664ea2724048591dd4aeb7f1e234`. The next two revisions used the same bytes.
+* On clean checkouts of E-102 and E-103, `node scripts/math-stress-qa.mjs --v3-sprint` passed 96 reference comparisons, 547 engine cases with native and WASM parity, 645 UI observations, 49 additional engine cases and four additional UI observations. The E-103 run was repeated from a clean checkout because the initial test folder had no Git revision to record. Totals for individual subjects overlap those sets.
+* On E-103, `node scripts/build-web.mjs`, `node scripts/check-web.mjs`, `node scripts/check-i18n.mjs`, `node scripts/browser-boot.mjs`, `node scripts/settings-qa.mjs` (34 contexts), `node scripts/date-results-qa.mjs` (72 results), `node scripts/units-locale-qa.mjs` (1,296 conversions), `node scripts/manual-qa.mjs` (636 captures), `node scripts/safety-eval.mjs --ci` and `node scripts/security-v3-qa.mjs` passed. The staged tree passed the unsafe, Unicode and version checks. A separate local stress run completed 1,098 startup attempts in three isolated Chromium profiles. Settings QA also interrupts real requests, verifies the recovery screen in twelve languages and checks that only one worker starts and the saved expression survives.
+* The Windows build from `cargo build --release -p portable-calculator-tool --locked` passed `node scripts/desktop-tray-qa.mjs <out>` and `node scripts/desktop-workflows-qa.mjs <out> --stress` with no orphan WebViews detected. Installed upgrades, physical devices, independent recovery review and the full feature and standards audit are separate checks. No release or external certification is recorded.
