@@ -95,6 +95,17 @@ pub struct Journal {
     ready: bool,
 }
 
+impl Drop for Journal {
+    fn drop(&mut self) {
+        if let Some((_, lock)) = &self.file {
+            // Closing our handle alone may leave the lease held by a
+            // duplicate, for example while another thread spawns a child.
+            // Release the lease here, never on a failed acquisition.
+            let _ = lock.unlock();
+        }
+    }
+}
+
 impl Journal {
     pub fn memory(version: [u16; 3]) -> Self {
         Self {
@@ -118,6 +129,8 @@ impl Journal {
         lock.try_lock().map_err(|_| JournalError::Unavailable)?;
         let path = dir.join(MARKER);
         let mut journal = Self::memory(version);
+        // Own the lease before any fallible read or validation.
+        journal.file = Some((path.clone(), lock));
         match read_regular_file_limited(&path, LIMIT, "diagnostics") {
             Ok(bytes) => {
                 let saved: Record =
@@ -135,7 +148,6 @@ impl Journal {
             Err(ReadError::TooLarge) => return Err(JournalError::Incompatible),
             Err(ReadError::Other(_)) => return Err(JournalError::Unavailable),
         }
-        journal.file = Some((path, lock));
         if journal.enabled() {
             journal.commit(journal.current)?;
         }
@@ -369,6 +381,33 @@ mod tests {
         drop(next);
         assert_eq!(dir.start().previous(), None);
         assert!(fs::metadata(dir.path()).unwrap().len() < LIMIT as u64);
+    }
+
+    #[test]
+    fn duplicated_handle_does_not_extend_the_journal_lease() {
+        let dir = Scratch::new();
+        let mut first = dir.start();
+        // Model a descriptor that exists in a child between fork and exec.
+        // The child need not know that it inherited an exclusive lease.
+        let duplicate = first.file.as_ref().unwrap().1.try_clone().unwrap();
+        first.ready().unwrap();
+        first.note_panic(SITE).unwrap();
+        assert!(matches!(
+            Journal::open(&dir.0, VERSION),
+            Err(JournalError::Unavailable)
+        ));
+        drop(first);
+        let mut second = dir.start();
+        assert_eq!(second.previous().unwrap().panic, Some(SITE));
+        drop(duplicate);
+        // Closing a stale descriptor must not release the new owner's lock.
+        assert!(matches!(
+            Journal::open(&dir.0, VERSION),
+            Err(JournalError::Unavailable)
+        ));
+        second.reset(false).unwrap();
+        drop(second);
+        assert!(!dir.start().enabled());
     }
 
     #[test]
