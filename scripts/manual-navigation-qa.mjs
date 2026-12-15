@@ -208,6 +208,39 @@ async function checkStatistics(page) {
   console.log("Offline Statistics OK: four paired values, line, coefficients, MSe and prediction.");
 }
 
+// The embedded file builds only one language. Check the complete mounted
+// document against the independent reader, down to SVG namespaces, alternate
+// text and the encoded images. The return button belongs only in the dialog.
+async function compareReaders(page) {
+  const published = await page.context().newPage();
+  const url = pathToFileURL(resolve("target/web/manual/index.html")).href;
+  await published.goto(url + "?lang=en");
+  const signature = tab => tab.evaluate(async () => {
+    const root = document.querySelector(".reader-live").cloneNode(true);
+    root.querySelector("[data-return]").removeAttribute("hidden");
+    const markup = new XMLSerializer().serializeToString(root);
+    const bytes = new TextEncoder().encode(markup);
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest));
+  });
+  try {
+    await page.locator("#manualTopBtn").click();
+    await page.locator(".reader-dialog[open]").waitFor();
+    for (const [lang] of languageMenu) {
+      for (const tab of [published, page]) {
+        await tab.locator(".reader-lang-select").selectOption(lang);
+        await tab.locator('.reader-live .reader-pane[lang="' + lang + '"]').waitFor();
+      }
+      assert.deepEqual(await signature(page), await signature(published), lang + " reader mismatch");
+    }
+    await page.locator(".reader-live [data-return]").click();
+    await page.locator(".reader-dialog").waitFor({ state: "hidden" });
+    console.log("Reader parity OK in all " + languageMenu.length + " languages.");
+  } finally {
+    await published.close();
+  }
+}
+
 async function navigation(page) {
   const loc = selector => page.locator(selector);
   const key = value => page.keyboard.press(value);
@@ -372,6 +405,7 @@ export async function checkReference() {
     const app = pathToFileURL(resolve("target/web-single/portable-calculator-tool.html")).href;
     await page.goto(app + "?lang=en&view=scientific");
     await page.locator('html[data-engine-ready="true"]').waitFor({ state: "attached" });
+    await compareReaders(page);
     const { entries, panels } = await answers(page);
     console.log("Offline answer tables OK: " + entries + " CATALOG examples, " + panels + " menu results.");
     await checkForms(page);

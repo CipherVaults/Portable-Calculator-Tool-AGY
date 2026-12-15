@@ -81,6 +81,12 @@ html:has(.reader-index-dialog[open]), body:has(.reader-index-dialog[open]), .rea
   max-inline-size: 72rem; margin-inline: auto; margin-block: 0 1rem; background: var(--reader-card);
   padding: clamp(1rem,2.5vw,2.15rem); border: 1px solid var(--reader-edge); border-inline-start: 4px solid var(--rail); border-radius: 4px;
 }
+@media screen {
+  .reader-articles article {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 100rem;
+  }
+}
 .reader-articles h2 {
   font: 700 .89rem/1.45 var(--font-mono); text-transform: uppercase; margin: 0 0 1.1rem;
   letter-spacing: .035em; color: var(--reader-muted);

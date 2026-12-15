@@ -15,7 +15,33 @@
   const live = reader.querySelector(".reader-live");
   const el = selector => live.querySelector(selector);
   const sources = new Map(Array.from(reader.querySelectorAll("template[data-reader-source]"), t => [t.dataset.readerSource, t]));
-  const slugs = Array.from(sources.get("en").content.querySelectorAll("article"), a => a.dataset.id);
+  const forms = reader.querySelector("template[data-reader-forms]");
+  const slugs = forms ? forms.dataset.readerForms.split(" ")
+    : Array.from(sources.get("en").content.querySelectorAll("article"), a => a.dataset.id);
+  let shapes;
+  function paneFor(language) {
+    const source = sources.get(language).content;
+    if (!forms) return source.cloneNode(true);
+    // Only the embedded single-file reader uses these instructions. Keep
+    // the other eleven translations as data until they are selected.
+    shapes ??= Array.from(forms.content.children, template => {
+      // SVG children live in a namespace wrapper in the template.
+      const shape = template.content.firstElementChild;
+      return shape.firstElementChild || shape;
+    });
+    const pane = document.createDocumentFragment();
+    let parent = pane;
+    for (const item of JSON.parse(source.textContent)) {
+      if (typeof item === "string") parent.append(item);
+      else if (item === -1) parent = parent.parentNode;
+      else {
+        const node = shapes[item].cloneNode(false);
+        parent.append(node);
+        parent = node;
+      }
+    }
+    return pane;
+  }
   const params = new URLSearchParams(location.search);
   const themeMedia = matchMedia("(prefers-color-scheme: light)");
   const contrastMedia = matchMedia("(prefers-contrast: more)");
@@ -314,7 +340,7 @@
   function render(pos, id, opening = false) {
     const finish = (!opening && el("[data-finish]")?.value) || saved("sciFinish")?.replace(/^pin-/, "");
     closePhoto();
-    live.replaceChildren(sources.get(lang).content.cloneNode(true));
+    live.replaceChildren(paneFor(lang));
     for (const caption of live.querySelectorAll("h3 + .reader-table-wrap caption")) {
       if (caption.textContent === caption.closest(".reader-table-wrap").previousElementSibling.textContent)
         caption.classList.add("reader-repeated");

@@ -352,6 +352,57 @@ function prepareServedApp() {
   return { html, js, css };
 }
 
+// The single-file app also contains the entire illustrated manual. Keep shared
+// element shapes as inert HTML templates. Each language can only clone one of those
+// elements, step back to its parent, or append plain text. No markup parser
+// runs on strings in the application.
+function packManual(body) {
+  const shapes = new Map(), langs = [];
+  let index;
+  const contents = body.replace(/<template data-reader-source="([\w-]+)">([\s\S]*?)<\/template>/g,
+    (_, lang, pane) => {
+      const steps = [], stack = [], slugs = [];
+      langs.push(lang);
+      if (/<(?!\/?[a-z])|<[^>]*</.test(pane)) throw new Error("Malformed reader markup");
+      for (const [part] of pane.matchAll(/<[^>]*>|[^<]+/g)) {
+        if (!part.startsWith("<")) {
+          // Templates decode entities as the browser reads them. Quotes
+          // inside a string must stay escaped until the selected language is read.
+          if (/&(?!amp;|lt;|gt;|#39;|quot;)/.test(part)) throw new Error("Unrecognized reader entity");
+          steps.push(part);
+          continue;
+        }
+        if (part.startsWith("</")) {
+          if (part !== "</" + stack.pop() + ">") throw new Error("Unbalanced reader tag " + part);
+          steps.push(-1);
+          continue;
+        }
+        const tag = /^<([a-z0-9]+)(?:\s|\/?>)/.exec(part)?.[1];
+        if (!tag || /^(script|style|template|textarea|iframe|object)$/.test(tag)) {
+          throw new Error("Unexpected reader element " + tag);
+        }
+        if (tag === "article") slugs.push(/\bdata-id="([a-z0-9-]+)"/.exec(part)?.[1]);
+        const leaf = part.endsWith("/>") || ["img", "br", "input"].includes(tag);
+        let shape = part + (leaf ? "" : "</" + tag + ">");
+        if (stack.includes("svg")) shape = "<svg>" + shape + "</svg>";
+        if (!shapes.has(shape)) shapes.set(shape, shapes.size);
+        steps.push(shapes.get(shape));
+        if (leaf) steps.push(-1);
+        else stack.push(tag);
+      }
+      if (stack.length || !slugs.length || slugs.some(k => !k)) throw new Error("Incomplete reader for " + lang);
+      const list = slugs.join(" ");
+      index ??= list;
+      if (index !== list) throw new Error("Inconsistent reader index for " + lang);
+      const text = JSON.stringify(steps).replaceAll("&quot;", "\\u0022");
+      return '<template data-reader-source="' + lang + '">' + text + '</template>';
+    });
+  if (langs.join() !== BUILTIN_LOCALES.join() || !body.includes('<div class="reader-live"></div>')) throw new Error("Missing embedded language");
+  const prototypes = Array.from(shapes.keys(), html => "<template>" + html + "</template>").join("");
+  return contents.replace('<div class="reader-live"></div>', match =>
+    match + '<template data-reader-forms="' + index + '">' + prototypes + '</template>');
+}
+
 function prepareSingleFileHtml(manualBody) {
   const rawHtml = readFileSync(join(WEB_SRC, "index.html"), "utf8");
   const cssCombined = inlineInstrumentMaps([...CSS_ORDER, "manual/manual.css"]
@@ -405,7 +456,7 @@ function prepareSingleFileHtml(manualBody) {
   outHtml = outHtml.replace("</head>", () => `${headInject}</head>`);
 
   const bodyInject =
-    `<template id="pcalc-manual-template">${manualBody}</template>\n` +
+    `<template id="pcalc-manual-template">${packManual(manualBody)}</template>\n` +
     `<script id="pcalc-worker-src" type="text/plain">${escapeScriptData(workerSrc)}</script>\n` +
     `<script id="pcalc-wasm-b64" type="application/octet-stream">${wasmB64}</script>\n` +
     `<script>${jsBundle}</script>\n`;

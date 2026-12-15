@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="terminal"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ir0xnawAAtwa/1Ds8M4WySn96FysDyjCsMScAfWaKVw='; style-src 'sha256-fn0KYpvKCjtmWlMc/sbS4uvhokSFMSTB3EdGV5jFsE8='; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HtNojMGT9fOfWDeydOPP2DLdWQrk5MWlyBQNv8m1rpg='; style-src 'sha256-BCyseDTNAr9sXzNSKO0B96s0u1Ktm6AMd93y4D1PGas='; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>PCT · Offline user manual</title>
 <link rel="icon" type="image/svg+xml">
 <style>/* Portable Calculator Tool — Role-Based Design Tokens (3 Complete WCAG AA Themes)
@@ -1469,6 +1469,12 @@ html:has(.reader-index-dialog[open]), body:has(.reader-index-dialog[open]), .rea
 .reader-articles article {
   max-inline-size: 72rem; margin-inline: auto; margin-block: 0 1rem; background: var(--reader-card);
   padding: clamp(1rem,2.5vw,2.15rem); border: 1px solid var(--reader-edge); border-inline-start: 4px solid var(--rail); border-radius: 4px;
+}
+@media screen {
+  .reader-articles article {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 100rem;
+  }
 }
 .reader-articles h2 {
   font: 700 .89rem/1.45 var(--font-mono); text-transform: uppercase; margin: 0 0 1.1rem;
@@ -3146,7 +3152,33 @@ html:has(.reader-zoom[open]), body:has(.reader-zoom[open]), .reader-dialog:has(.
   const live = reader.querySelector(".reader-live");
   const el = selector => live.querySelector(selector);
   const sources = new Map(Array.from(reader.querySelectorAll("template[data-reader-source]"), t => [t.dataset.readerSource, t]));
-  const slugs = Array.from(sources.get("en").content.querySelectorAll("article"), a => a.dataset.id);
+  const forms = reader.querySelector("template[data-reader-forms]");
+  const slugs = forms ? forms.dataset.readerForms.split(" ")
+    : Array.from(sources.get("en").content.querySelectorAll("article"), a => a.dataset.id);
+  let shapes;
+  function paneFor(language) {
+    const source = sources.get(language).content;
+    if (!forms) return source.cloneNode(true);
+    // Only the embedded single-file reader uses these instructions. Keep
+    // the other eleven translations as data until they are selected.
+    shapes ??= Array.from(forms.content.children, template => {
+      // SVG children live in a namespace wrapper in the template.
+      const shape = template.content.firstElementChild;
+      return shape.firstElementChild || shape;
+    });
+    const pane = document.createDocumentFragment();
+    let parent = pane;
+    for (const item of JSON.parse(source.textContent)) {
+      if (typeof item === "string") parent.append(item);
+      else if (item === -1) parent = parent.parentNode;
+      else {
+        const node = shapes[item].cloneNode(false);
+        parent.append(node);
+        parent = node;
+      }
+    }
+    return pane;
+  }
   const params = new URLSearchParams(location.search);
   const themeMedia = matchMedia("(prefers-color-scheme: light)");
   const contrastMedia = matchMedia("(prefers-contrast: more)");
@@ -3445,7 +3477,7 @@ html:has(.reader-zoom[open]), body:has(.reader-zoom[open]), .reader-dialog:has(.
   function render(pos, id, opening = false) {
     const finish = (!opening && el("[data-finish]")?.value) || saved("sciFinish")?.replace(/^pin-/, "");
     closePhoto();
-    live.replaceChildren(sources.get(lang).content.cloneNode(true));
+    live.replaceChildren(paneFor(lang));
     for (const caption of live.querySelectorAll("h3 + .reader-table-wrap caption")) {
       if (caption.textContent === caption.closest(".reader-table-wrap").previousElementSibling.textContent)
         caption.classList.add("reader-repeated");
