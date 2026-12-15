@@ -4,11 +4,13 @@
 
 ## Active v3.0.0 work · 15 December 2026
 
-Start from [E-109](EXECUTION_AND_CODING_LEDGER.md#e-109--graph-coefficient-editing). Reproduce the copied-curve failure from Calculate. Include all five coefficients, bare and explicit arguments, angle settings, edits, saved answers and a missing slot. Verify the script retry with a saved Scientific draft, a cold first visit, an installed web app and an update from an older build. Keep both web outputs, Windows portable and installer builds and Linux in scope. Do not run a publishing workflow to perform a test.
+Start from [E-115](EXECUTION_AND_CODING_LEDGER.md#e-115--read-signs-and-tables-in-print). Compare Mat Ans and Vct Ans after a vector, a single row, a single column, a scalar, an explicit save and reopening the calculator. A planar cross product left an earlier matrix visible in Mat Ans. Check complex components, unsupported shapes, old drafts, list transfer and the manual in each language. Keep the independent named registers intact.
+
+Recheck saved graph calls in History, clipboard and export after editing the original coefficients. Verify the script retry with a saved Scientific draft, a cold first visit, an installed web app and an update from an older build. Keep both web outputs, Windows portable and installer builds and Linux in scope. Do not run a publishing workflow to perform a test.
 
 ### Accuracy and reference review
 
-1. Compare the instrument against the fx-CG100 software guide at the operation and workflow level, including menus, input limits, corrections, output formats, saved state and exceptions. Track all 17 apps plus the Settings tile. Verify graph coefficient editing, cancellation, table values and numerical warnings first.
+1. Compare the instrument against the fx-CG100 software guide at the operation and workflow level, including menus, input limits, corrections, output formats, saved state and exceptions. Track all 17 apps plus the Settings tile. Keep coefficient editing, cancellation, table values, named memory and numerical warnings in the comparison.
 2. Start with the [reviewer guide](../REVIEWER_GUIDE.md) and the [conformance register](V3_CONFORMANCE_MATRIX.md). Retain the historical status. Map 73 findings, 106 reference capabilities, eight assurance areas and twelve reference groups to actual checks, documented differences and remaining risks on the tested revision.
 3. Reproduce the [statistical reference checks](STATISTICAL_REFERENCE_CHECKS.md) on both input paths. Use independent answers and tolerances selected before comparison. Include civil engineering, economics, mathematics, laboratory science and university teaching workflows. Test plausible wrong inputs, ill-conditioned cases, recovery and repeat use. Report native and WASM agreement separately from numerical and display accuracy.
 4. Recheck the Windows multi-file interruption case, independent Ubuntu import and recovery work, and shutdown under load. Keep the prior findings visible until independently reviewed. Check [diagnostics](../DIAGNOSTICS.md) on the actual package using invented data and verify that opting out is respected.

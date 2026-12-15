@@ -1077,3 +1077,53 @@ The executables extracted from both packages matched the Tauri build except for 
 ### Follow-up from Calculate
 
 After the copy comparison, Calculate rejected both `y1(1)` and `Y3(1)`. The [reference guide](https://support.casio.com/global/en/calc/manual/fx-CG100_1AUGRAPHv220_en/BONDSYslsipywd.html) describes function variables. Keep G20 open until the copied expression, current coefficients and saved-row replay all work from Calculate.
+
+## E-110 · Review record through E-109
+
+[00dc86d](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/00dc86d74b39ea5b972abcd3932302224c275f6b) · Tree `0e61861b14d162af3a03686777d7b81971f5858d`
+
+Recorded the evidence for numerical integration, the graph editor and the Windows installer payloads. No product code changed.
+
+## E-111 · Use a stored graph in Calculate
+
+[d22c285](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/d22c2853db171cd08e8e5695abd4325bb350e3ed) · Tree `2b7959848073d94f0a51ae03e4e4ebc66bd01fa7` · [Run 49537221797](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49537221797) passed on Windows and Ubuntu
+
+With Y1 set to `3x`, insert Y1 from VARIABLE → Functions and enter `Y1(10)`. The answer is 30. A saved row retains the equations and coefficients it used. An explicit point on a real Cartesian curve uses the graph evaluator and its domain rules. This path uses binary64. Enter formulas directly for sequences and calculus.
+
+The browser checked function recall across 12 languages. The [reference suite](PROFESSIONAL_REFERENCE_CHECKS.md) exercised 546 integrals, 1,425 probability cases and 718 interface checks. The two raw probability exceptions described there remain open. The local build passed manual navigation, boot, 38 settings contexts, safety, security, tray and native workflow checks.
+
+## E-112 · Distinguish close cash-flow roots
+
+[a629c3d](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/a629c3df01cc2b9730cad5c01b9369063d544733) · Tree `f6b4532e11883cb9b20e4bb0ad3ddf4f06270e3a` · [Run 49557294830](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49557294830) passed on Windows and Ubuntu
+
+The cash flows 100, −120, −99 and 121 have one distinct rate of 10%. Raising the last flow by 10⁻¹⁹ removes that solution. Lowering it by the same amount gives two. The previous search could add a spurious root or lose a pair. The new search isolates roots with integer arithmetic and checks the residual against the original payments. It can withhold an answer when separation or precision is insufficient.
+
+The [rate checks](../REVIEWER_GUIDE.md#verify-cash-flow-rates) passed 75 registered cases and 800 additional symbolic comparisons. The screens, restored payments, recalculation, copied answers and CSV were checked in all 12 languages. Workspace tests, native and WASM lint, date fixtures, two deterministic WASM builds and parity passed. See the reviewer guide for the tested limits.
+
+Replaying an earlier reference set gave matching native and WASM output on 671 requests. Of 528 original expectations, 527 matched. The older scalar cross product conflicts with NUM-06, which requires a three-component answer for two planar inputs. Of 27 additional expectations, 26 matched. N027 sends a decimal comma to the raw decimal-point API. In the interface, a localized 1.5 km became 1,500 m. The replay also exposed a separate delay after Clear.
+
+## E-113 · Discard obsolete conversions
+
+[53c5dd7](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/53c5dd779adf7293452e1f74e62ecb34565aebbb) · Tree `b4702e6835480dfed21d86ec58df5cfb7391410f` · [Run 49568092527](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49568092527) passed on Windows and Ubuntu
+
+A slow reply could restore 9,000 m after Clear and allow a transfer. Units now ties each conversion to its submitted inputs, cancels obsolete work and prevents transfer until the current result is ready. Delayed responses were tested in 12 languages alongside 1,296 conversion traces and 40 settings contexts. The browser simulated composition events. Physical input methods still need a device check.
+
+## E-114 · Read rectangular matrices and keep full answers
+
+[8f67894](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/8f678943799809293b2b5c0df4969e9010dc10ce) · Tree `e21b6329880b6f9d6196a2df361558efd03dca65` · [Run 49589110408](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49589110408) passed on Windows and Ubuntu
+
+A decimal comma could create a third column and change a reduction. RREF now accepts a grid with independent row and column counts up to 16 and an explicit format for pasted text. A stored draft keeps its original format. History keeps the complete result for copy, export and restore.
+
+The [entry checks](../../scripts/matrix-entry-qa.mjs) ran in all 12 languages. A 16 × 16 result was copied, exported and restored in three languages. The [professional suite](PROFESSIONAL_REFERENCE_CHECKS.md) passed 126 preferred comparisons and 718 interface checks. Two raw fields still missed tolerance. Boot, 41 settings contexts, safety, security, tray and native workflow stress passed. A later check found that a vector answer could leave an older Mat Ans accessible.
+
+## E-115 · Read signs and tables in print
+
+[2805d1b](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/2805d1b9f0a14a35a9263c15ce54c08ecbcd0b78) · Tree `adfa905084eba1c1862e6b984405bbf3c05a89bd` · [Run 49598147801](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49598147801) passed on Windows and Ubuntu
+
+The Arabic manual now keeps signs and numbers together in mixed text. Short tables stay together where possible. The next chapter can use space below related links. The browser manual checks counted 44 chapters per language, 684 screenshots, 2,028 anchors and 3,264 links across all 12 languages. Each printed edition also includes the keypad image.
+
+Local Chromium output covered all 12 languages on A4 and US Letter. The 24 PDFs contained 1,720 pages. Checks verified the page counters, link destinations and the short matrix comparison. Arabic and Japanese pages received additional visual inspection. Printer drivers, other PDF engines and a complete human review of translations remain open. This revision also passed web build, startup, Windows tray and native workflow stress checks.
+
+### Processor contention
+
+In a separate local run of `node scripts/math-stress-qa.mjs --v3-sprint` under heavy CPU load, 635 of 645 interface observations passed. Nine checks timed out waiting for startup and one waiting for HOME. The failures affected three 3D Graph checks and seven Statistics checks. All 547 engine cases passed. On the same revision a repeat with the original time limits passed 645 interface observations, 547 engine cases, 96 sprint checks, 49 additional engine cases and four additional interface checks. Keep both outcomes in the performance review. Neither run establishes a minimum hardware requirement.
