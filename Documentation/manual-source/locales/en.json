@@ -217,7 +217,13 @@
     "pivots": "The two rows shown here give {rrefX} and {rrefY} if the last column holds the right sides of two equations. {rank} counts the nonzero rows after reduction. {pivot} lists the columns containing the first 1 of each nonzero row, starting at column 1. The count includes every column you entered.",
     "paste": "Use {paste} for several rows at once. Match {format} to the decimal mark and column separator in your data. A line break or semicolon starts another row. Omit thousands separators. Every row needs the same number of entries. Substitute 0 for a blank only if its value really is zero.",
     "apply": "{apply} or the first {exe} shows the grid for review. Press {exe} in the grid to calculate. In earlier saved inputs a comma separates columns and a point marks a decimal, even if you change language.",
-    "precision": "For a row containing 3 and 1, the result is 1 and the decimal approximation to {oneThird}. Open {exactRows} to read the fractions when available. {method} shows the calculation details. If a numerical rank warning appears, nearly dependent rows can change rank after a very small edit."
+    "precision": "For a row containing 3 and 1, the result is 1 and the decimal approximation to {oneThird}. Open {exactRows} to read the fractions when available. {method} shows the calculation details. If a numerical rank warning appears, nearly dependent rows can change rank after a very small edit.",
+    "register": "A register holds a copy. On the input screen, open Register. Choose a slot from `Mat A` to `Mat Z` or `Vct A` to `Vct Z` under {name}. Pick the source under {gridName}. {saveTo} replaces that slot only.",
+    "recall": "{recallFrom} copies the slot into the selected grid. Here `Vct Ans → u` puts `[0,0,−2]` into `u`. With `|u|` selected, {exe} gives `2`. Recall a rectangular matrix into `A` to open `RREF(A)`.",
+    "answers": "A vector result also fills `Mat Ans` as one row. A matrix with one row or one column also fills `Vct Ans`. A scalar changes neither. The table shows consecutive results. A semicolon starts a new row.",
+    "components": "For `u × v`, use two or three real components in each vector. A planar input still gives three components. For complex entries, choose `u + v`, `u − v` or `su` and select `a + bi`.",
+    "lists": "The arrows use the saved slot. Select a number under {listName}. `Vct → List` copies the vector. `Mat → List` copies the {colLabel} you select, counting from 1. Either arrow replaces the list in the active file. Only real values can be transferred.",
+    "column": "The reverse arrow writes 1–16 values into a register. For an existing matrix, the length must equal its row count. In an empty slot, use column 1. With `[6,8]` the new matrix is `[6;8]`. Recall the slot to see it in the grid."
   },
   "complex-numbers": {
     "title": "Complex numbers",

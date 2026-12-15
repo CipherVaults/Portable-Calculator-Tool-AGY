@@ -16,7 +16,7 @@ const url = pathToFileURL(resolve(process.argv[3] || "target/web-single/portable
 const browser = await chromium.launch({ executablePath: findLocalBrowser(), args: ["--mute-audio"] });
 try {
   // Fresh profile for each sequence keeps these illustrations independent.
-  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows"]) {
+  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers"]) {
     if (process.argv[5] && process.argv[5] !== batch) continue;
     for (const [lang] of languageMenu) {
       if (process.argv[4] && process.argv[4] !== "all" && process.argv[4] !== lang) continue;
@@ -64,7 +64,26 @@ try {
         }
       };
       const graph = spec => fill("graph", spec);
-      if (batch === "rows") {
+      if (batch === "registers") {
+        await open("matrix");
+        await fill("#sci-matrix-", { action: "cross", size: "2", u00: "1", u01: "2", v00: "3", v01: "4" });
+        await press("exe");
+        await lcd.locator(".matrix-answer").waitFor();
+        await press("prev");
+        await fill("#sci-matrix-", { action: "norm" });
+        const details = lcd.locator("details:has(#sci-matrix-register)");
+        await details.locator("summary").click();
+        await fill("#sci-matrix-", { register: "Ans" });
+        await details.locator('[data-matrix-bank="recall"]').click();
+        await lcd.locator(".matrix-status").filter({ hasText: "Vct Ans" }).waitFor();
+        assert.equal(await box("sci-matrix-u02").inputValue(), "-2");
+        await details.evaluate(d => {
+          document.activeElement?.blur();
+          d.scrollIntoView({ block: "start" });
+        });
+        assert.equal(await details.locator(".sci-field > span").nth(2).innerText(), I18N_CATALOGS[lang]["bundle.list"]);
+        await screen("matrix-registers");
+      } else if (batch === "rows") {
         await open("matrix");
         await fill("#sci-matrix-", { action: "det", A00: "1", A01: "2", A10: "3", A11: "4" });
         await screen("matrix");

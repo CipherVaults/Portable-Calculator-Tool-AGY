@@ -5,6 +5,23 @@ import { t, localizeDigits, normalizeAsciiDigits } from "../i18n.js";
 import { formatLocaleScalarInput } from "../locale-number.js";
 
 const matrixEntryLimit = 16;
+
+// The engine returns vector components as a flat array and matrices by rows.
+// A complex determinant is also a pair, so only calc.vector can turn a flat
+// result into a row. Explicit register edits never pass through this function.
+export function matrixAnswerBank(bank, operation, value) {
+  if (!Array.isArray(value) || !value.length) return bank;
+  const rows = operation === "calc.vector" ? [value] : value;
+  if (!Array.isArray(rows[0])) return bank;
+  const next = { ...bank, mat: { ...bank.mat, Ans: structuredClone(rows) } };
+  if (rows.length === 1 || rows[0].length === 1) {
+    // Flatten only the row dimension. A complex component remains one cell.
+    const vector = rows.length === 1 ? rows[0] : rows.map(row => row[0]);
+    next.vct = { ...bank.vct, Ans: structuredClone(vector) };
+  }
+  return next;
+}
+
 const initialMatrix = [["1", "2", "5"], ["2", "5", "12"]];
 
 function matrixEntryRows(raw, syntax) {

@@ -2515,7 +2515,7 @@ export function initScientificTool({
     if (ev.target.closest?.(".sci-right-workbench[aria-modal=true]") ||
         (ev.key === "Enter" && ev.target.closest?.(".sci-right-workbench button"))) return;
     if (ev.key === "Enter" && (ev.target.id === "sci-matrix-rowText" ||
-        ev.target.closest?.(".catalog-pin, .distribution-details summary, .matrix-answer summary"))) return;
+        ev.target.closest?.(".catalog-pin, .distribution-details summary, .matrix-answer summary, .matrix-register summary"))) return;
     if (sleeping && ev.key.length === 1 && ev.key !== " ") {
       if (!ev.repeat) flashCharacter(ev.key, ev);
       return;

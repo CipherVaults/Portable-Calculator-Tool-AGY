@@ -2,7 +2,7 @@
  * Decimal inputs stay strings. Floating graph and distribution inputs are parsed
  * explicitly, so a blank field can never be silently submitted as zero. */
 import { normalTailText } from "./distribution-data.js";
-import { mountMatrixEntry, matrixAnswer } from "./matrix-entry.js";
+import { mountMatrixEntry, matrixAnswer, matrixAnswerBank } from "./matrix-entry.js";
 import { SCI_OPERATIONS } from "./instrument-directory.js";
 import { engineCall } from "../engine.js";
 import { el, updateDraftText, trackDraftComposition } from "../dom.js";
@@ -23,6 +23,7 @@ const SCI_STATS = [
   ["q3", "Q₃"],
   ["max", "max"],
 ];
+const VECTOR_ARITHMETIC = { vAdd: "add", vSub: "sub", vScale: "scale" };
 const SCI_VECTOR_OPS = ["dot", "cross", "norm", "unit", "angle", "vAdd", "vSub", "vScale"];
 const scienceDecimalPattern = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 const solverIdentifier = /^[A-Z_][A-Z0-9_]*$/;
@@ -77,7 +78,7 @@ function scientificDraft(raw, from, to, key, max) {
 }
 
 function scienceLabel(text) {
-  return /^(sci|lcd|lab|math)\./.test(text)
+  return /^(sci|lcd|lab|math|bundle|db)\./.test(text)
     ? el("span", { text: t(text), dataset: { i18n: text } })
     : el("span", { text });
 }
@@ -593,78 +594,154 @@ export function mountScienceForm(
     rectangle?.feedback();
     for (const label of form.querySelectorAll("[data-i18n]")) label.textContent = t(label.dataset.i18n);
   }
-  function storeAnswerRegister(op, data) {
-    const vector = SCI_VECTOR_OPS.includes(op);
-    const value = data.value;
-    if (!Array.isArray(value) || !value.length || (!vector && !Array.isArray(value[0]))) return;
-    const type = vector ? "vct" : "mat";
-    bank = {...bank, [type]:{...bank[type], Ans:structuredClone(value)}};
-    schedule();
+  function matrixOperand(name) {
+    const n = Number(size.value);
+    const vector = name === "u" || name === "v";
+    const [rows, cols] = rectangle ? rectangle.size() : [vector ? 1 : n, n];
+    // Parse both parts of a complex cell with its own input locale, once.
+    return valuesGrid(name, rows, cols, readField("matrixMode") === "complex"
+      ? key => scienceComplexPair(readField(key), language(key)) : decimalText);
   }
   function registerControls(vector, dimension) {
     const kind = vector ? "vct" : "mat", prefix = vector ? "Vct " : "Mat ";
     const names = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "Ans"];
-    const group = el("details", {}, [el("summary",{text:t("sci.register"), dataset:{i18n:"sci.register"}})]);
+    const feedback = el("bdi", { className: "matrix-status", attrs: { role: "status", dir: "ltr" } });
+    const group = el("details", { className: "matrix-register" }, [
+      el("summary", {}, [
+        el("span", { text: t("sci.register"), dataset: { i18n: "sci.register" } }),
+        feedback,
+      ]),
+    ]);
     fields.append(group);
-    const register = choice(group, "register", "sci.register", names.map(name => [name, prefix + name]));
-    const operand = choice(group, "operand", "sci.operation", (vector ? ["u", "v"] : ["A", "B"])
+    group.addEventListener("toggle", () => {
+      if (!group.open || !group.isConnected) return;
+      // Keep the disclosure and its first choices in sight inside the LCD.
+      // Never move the surrounding app or the user's document scroll.
+      const viewport = group.closest(".lcd-content");
+      if (!viewport) return;
+      const box = group.getBoundingClientRect(), frame = viewport.getBoundingClientRect();
+      if (box.bottom > frame.bottom) viewport.scrollTop += box.top - frame.top;
+    });
+    const register = choice(group, "register", "db.name", names.map(name => [name, prefix + name]));
+    const operand = choice(group, "operand", "sci.operand", (vector ? ["u", "v"] : ["A", "B"])
       .filter((name, i) => !i || inputs.has(name + "00")).map(name => [name, name]));
-    const lists = choice(group, "list", "lab.lists", Array.from({length:26}, (_, i) => [i+1, String(i+1)]));
-    if (!vector) field(group,"column","sci.column","1");
+    const memory = el("div", { className: "register-actions" });
+    group.append(memory);
+    const lists = choice(group, "list", "bundle.list", Array.from({length:26}, (_, i) => [i+1, String(i+1)]));
+    if (!vector) {
+      field(group, "column", "sci.column", "1");
+      // Only list transfer uses this field. An empty column in the collapsed
+      // register controls must never prevent EXE from submitting a matrix.
+      inputs.get("column").required = false;
+    }
+    const transfer = el("div", { className: "register-actions" });
+    group.append(transfer);
     async function run(op) {
       const ticket = ++revision;
+      error.textContent = feedback.textContent = "";
       const name = register.value;
       const item = bank[kind]?.[name];
       const req = {action:"matrixBank", op, kind, name, bank:{[kind]: item ? {[name]:item} : {}}};
       const current = operand.value;
       const mode = readField("matrixMode");
+      if (!item && (op === "recall" || op === "toList"))
+        throw Error(prefix + name + " · " + t("sci.emptyRegister"));
       if (op === "store") {
-        const args = request()[1];
-        const primary = current === "A" || current === "u";
-        req.value = primary ? args.aComplex ?? args.a : args.bComplex ?? args.b;
+        // Save just the chosen operand. A draft in the other grid or an
+        // unfinished scale factor has no bearing on that register.
+        const rows = matrixOperand(current);
+        req.value = vector ? rows[0] : rows;
       }
       if (op === "toList" || op === "fromList") {
-        if (!vector) req.column = numeric("column") - 1;
-        if (op === "fromList") req.list = readList(Number(lists.value));
+        if (!vector) {
+          const column = numeric("column");
+          if (!Number.isInteger(column) || column < 1 || column > (item?.[0]?.length ?? 1))
+            throw Error(t("sci.registerColumn"));
+          req.column = column - 1;
+        }
+        if (op === "fromList") {
+          req.list = readList(Number(lists.value));
+          if (!req.list?.length || req.list.length > 16 || (!vector && item && item.length !== req.list.length))
+            throw Error(t("sci.registerLength"));
+        }
       }
       const response = await engineCall("calc.worksheet", req);
       if (ticket !== revision) return;
       if (response.ok !== "true") throw Error(response.error?.message || t("sci.invalid"));
       const {value, bank:next} = response.result;
-      if (op === "toList" && !storeList(Number(lists.value),value)) throw Error(t("sci.invalid"));
+      if (op === "toList") {
+        if (value.some(cell => Array.isArray(cell) && cell[1] !== "0"))
+          throw Error(t("sci.realList"));
+        const real = value.map(cell => Array.isArray(cell) ? cell[0] : cell);
+        if (!storeList(Number(lists.value), real)) throw Error(t("sci.invalid"));
+      }
       if (op === "recall") {
         const rows = vector ? [value] : value;
-        const asText = cell => Array.isArray(cell) ? scienceComplex({re:cell[0],im:cell[1]}).replaceAll("−","-").replaceAll(" ","") : String(cell);
+        const asText = cell => Array.isArray(cell)
+          ? scienceComplex({ re: cell[0], im: cell[1] }).replaceAll("−", "-").replaceAll(" ", "")
+          : String(cell);
         const rectangular = !vector && (rows.length !== rows[0].length || action.value === "rref");
-        if (rectangular && current !== "A") throw Error(t("sci.invalid"));
-        if (rectangular) action.value = "rref";
         const needed = vector ? value.length : rows.length;
-        if (needed !== dimension || rectangular) {
+        // Check the destination before a rebuild can discard a user's draft.
+        if (rectangular && current !== "A") throw Error(t("sci.registerRectangle"));
+        if (vector && action.value === "cross" && ![2, 3].includes(needed))
+          throw Error(t("sci.crossLength"));
+        if (vector && !inputs.has("matrixMode") && value.some(cell => Array.isArray(cell) && cell[1] !== "0"))
+          throw Error(t("sci.complexVector"));
+        if (rectangular) action.value = "rref";
+        if (rectangular ? !rectangle : needed !== dimension) {
           size.value = String(needed);
           rebuild();
-          if (!rectangular && Number(size.value) !== needed) throw Error(t("sci.invalid"));
         }
-        if (!vector) inputs.get("matrixMode").value = rows.some(row => row.some(Array.isArray)) ? "complex" : mode;
+        if (inputs.has("matrixMode"))
+          inputs.get("matrixMode").value = rows.some(row => row.some(Array.isArray)) ? "complex" : mode;
         if (rectangular) rectangle.load(rows.map(row => row.map(asText)));
-        else rows.forEach((row,r) => row.forEach((v,c) => {
-          const cell = inputs.get(cellKey(current,r,c));
+        else rows.forEach((row, r) => row.forEach((v, c) => {
+          const cell = inputs.get(cellKey(current, r, c));
           cell.value = asText(v);
-          locales.set(cell, "en"); // Register values use the engine's decimal point.
+          locales.set(cell, "en");
         }));
         refreshLocale();
-        inputs.get("register").value = req.name;
+        inputs.get("register").value = name;
+        inputs.get("operand").value = current;
+        inputs.get("list").value = lists.value;
         changed();
+        if (!group.isConnected) {
+          const controls = inputs.get("register").closest("details");
+          controls.open = true;
+          controls.querySelector('[data-matrix-bank="recall"]').focus({ preventScroll: true });
+        }
       }
       bank = {...bank, [kind]:{...bank[kind], ...next[kind]}};
-      error.textContent = op === "recall" ? prefix + req.name : t("pct.saved");
+      const registerName = prefix + name;
+      const list = t("bundle.list") + " " + lists.value;
+      const route = op === "store" ? [current, registerName]
+        : op === "recall" ? [registerName, current]
+        : op === "toList" ? [registerName, list] : [list, registerName];
+      // Resizing can replace the old controls. A successful transfer belongs
+      // to the current register panel, away from the calculation error alert.
+      const status = fields.querySelector(".matrix-status");
+      status.replaceChildren(el("bdi", { text: route[0] }), " → ", el("bdi", { text: route[1] }));
       schedule();
     }
-    for (const [op, caption] of [["store",t("db.save")],["recall",t("sci.recall")],
-      ["toList",prefix.trim()+" → "+t("lab.lists")],["fromList",t("lab.lists")+" → "+prefix.trim()]]) {
-      const button = el("button",{type:"button",text:caption,dataset:{matrixBank:op}});
-      if (op === "store" || op === "recall") button.dataset.i18n = op === "store" ? "db.save" : "sci.recall";
-      button.addEventListener("click",()=>run(op).catch(e=>{error.textContent=e.message;}));
-      group.append(button);
+    for (const [op, key] of [["store", "db.save"], ["recall", "platform.recall"],
+      ["toList", null], ["fromList", null]]) {
+      const button = el("button", { type: "button", dataset: { matrixBank: op } });
+      if (key) {
+        button.dataset.i18n = key;
+        button.textContent = t(key);
+        memory.append(button);
+      } else {
+        const list = el("bdi", { text: t("bundle.list"), dataset: { i18n: "bundle.list" } });
+        const label = el("bdi", { attrs: { dir: "ltr" } }, op === "toList"
+          ? [prefix.trim() + " → ", list] : [list, " → " + prefix.trim()]);
+        button.append(label);
+        transfer.append(button);
+      }
+      button.addEventListener("click", () => run(op).catch(e => {
+        error.textContent = e.message;
+        error.scrollIntoView({ block: "nearest" });
+      }));
     }
   }
   function distributionFields() {
@@ -782,7 +859,7 @@ export function mountScienceForm(
         grid("A", n, n);
         if (["add", "sub", "mul", "augment"].includes(op)) grid("B", n, n);
       }
-      if (!SCI_VECTOR_OPS.includes(op))
+      if (!vector || Object.hasOwn(VECTOR_ARITHMETIC, op))
         choice(fields, "matrixMode", "sci.complexMode", [["real", "ℝ"], ["complex", "a + bi"]]);
       if (["vScale","scale","rowScale","rowAdd"].includes(op)) field(fields,"scalar","s","2");
       if (op === "pow") field(fields,"exponent","n","2");
@@ -960,34 +1037,25 @@ export function mountScienceForm(
       ];
     }
     if (kind === "matrix") {
-      if (SCI_VECTOR_OPS.includes(op)) {
-        return [
-          "calc.vector",
-          {
-            action: ({ vAdd: "add", vSub: "sub", vScale: "scale" })[op] || op,
-            angleUnit: angle,
-            a: valuesGrid("u", 1, n)[0],
-            ...(inputs.has("v00") ? { b: valuesGrid("v", 1, n)[0] } : {}),
-            ...(op === "vScale" ? { scalar: decimalText("scalar") } : {}),
-          },
-        ];
+      const vector = SCI_VECTOR_OPS.includes(op);
+      const complex = readField("matrixMode") === "complex";
+      const name = vector ? "v" : "B";
+      const a = matrixOperand(vector ? "u" : "A");
+      const b = inputs.has(name + "00") ? matrixOperand(name) : null;
+      const action = VECTOR_ARITHMETIC[op] ?? op;
+      if (vector && !complex) {
+        return ["calc.vector", {
+          action, angleUnit: angle, a: a[0],
+          ...(b ? { b: b[0] } : {}),
+          ...(op === "vScale" ? { scalar: decimalText("scalar") } : {}),
+        }];
       }
-      const request = { action: op };
-      // A complex cell may contain two localized parts. Parse it once,
-      // without re-reading a canonical decimal as a grouped integer.
-      const read = readField("matrixMode") === "complex" ? readField : decimalText;
-      const [rows, cols] = rectangle ? rectangle.size() : [n, n];
-      const a = valuesGrid("A", rows, cols, read);
-      const b = inputs.has("B00") ? valuesGrid("B", n, n, read) : null;
-      if (readField("matrixMode") === "complex") {
-        const pairs = (rows, name) => rows.map((row, r) => row.map((v, c) =>
-          scienceComplexPair(v, language(cellKey(name, r, c)))));
-        request.aComplex = pairs(a, "A");
-        if (b) request.bComplex = pairs(b, "B");
-      } else {
-        request.a = a;
-        if (b) request.b = b;
-      }
+      // Complex vector addition, subtraction and scaling are the same
+      // single-row operations used by the register engine. Keep the pair
+      // representation all the way through display, memory and History.
+      const request = complex
+        ? { action, aComplex: a, ...(b ? { bComplex: b } : {}) }
+        : { action, a, ...(b ? { b } : {}) };
       if (inputs.has("scalar")) {
         if (request.aComplex) request.scalarComplex = scienceComplexPair(readField("scalar"), language("scalar"));
         else request.scalar = decimalText("scalar");
@@ -1052,6 +1120,8 @@ export function mountScienceForm(
     ];
   }
   function changed() {
+    const status = fields.querySelector(".matrix-status");
+    if (status) status.textContent = "";
     rectangle?.feedback();
     revision++;
     error.textContent = "";
@@ -1130,7 +1200,13 @@ export function mountScienceForm(
         curve = plot;
       }
       const answer = kind === "distribution" ? distributionView(args, result, decimal, curve) : panelAnswer();
-      if (kind === "matrix") storeAnswerRegister(opKey, result);
+      if (kind === "matrix" && !restoring) {
+        const next = matrixAnswerBank(bank, name, result.value);
+        if (bank !== next) {
+          bank = next;
+          schedule();
+        }
+      }
       if (kind === "stat" && result.predictions) {
         const xs = args.x,
           ys = args.y;

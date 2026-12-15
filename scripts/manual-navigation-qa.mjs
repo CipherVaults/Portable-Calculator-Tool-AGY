@@ -342,7 +342,12 @@ async function navigation(page) {
     }
     assert.deepEqual(chapters, chapterOrder);
     assert.deepEqual(missing, []);
-    assert.equal(shots, 57);
+    assert.equal(shots, 58);
+    const registerTable = page.locator(".reader-live article[data-id=matrices] table")
+      .filter({ hasText: "Vct Ans" });
+    assert.equal(await registerTable.locator("tbody tr").count(), 4);
+    assert.deepEqual(await registerTable.locator("tbody tr").last().locator("th, td").allTextContents(),
+      ["det([1,2;3,4]) = −2", "[1,0;0,1]", "[1,0,0]"]);
     assert.equal(new Set(anchors).size, anchors.length, lang);
     expected ??= anchors;
     assert.deepEqual(anchors, expected, lang);

@@ -576,7 +576,33 @@
 #sciLcdViewport .sci-workform:has(#sci-matrix-action) :is(.sci-form-controls, .field-error),
 #sciLcdViewport .sci-fields:has(#sci-matrix-register) > :not(details:not([open])) { grid-column: 1 / -1; }
 #sciLcdViewport .sci-fields:has(#sci-matrix-register) > details:not([open]) { align-self: center; }
-#sciLcdViewport .sci-fields:has(#sci-matrix-register) > details > summary { cursor: pointer; }
+#sciLcdViewport .matrix-register > summary { cursor: pointer; }
+#sciLcdViewport .matrix-register[open] > summary { margin-block-end: .2em; }
+#sciLcdViewport .matrix-register summary:has(.matrix-status:not(:empty)) > span { margin-inline-end: .65em; }
+#sciLcdViewport .matrix-register .matrix-status {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+#sciLcdViewport .register-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .4em;
+  margin-block: .25em .4em;
+}
+#sciLcdViewport .register-actions button {
+  min-inline-size: 0;
+  min-block-size: max(24px, 1.8em);
+  padding: .12em .25em;
+  border: 1px solid var(--face-screen-lip);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#sciLcdViewport .register-actions button:is(:hover, :focus-visible, :active) {
+  color: var(--face-strip-ink);
+  background: var(--face-strip);
+}
+#sciLcdViewport .matrix-register :is(select, input) { min-inline-size: 0; }
+:root[dir="rtl"] #sciLcdViewport .matrix-register { direction: rtl; }
 #sciLcdViewport #sci-matrix-submit { grid-column: 2; }
 #sciLcdViewport #sci-matrix-rowText:focus-visible {
   outline: 2px solid var(--lcd-active-ink);
