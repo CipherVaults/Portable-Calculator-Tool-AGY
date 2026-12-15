@@ -44,7 +44,7 @@ const CSS_ORDER = [
   "styles/platform.css",
 ];
 
-// Topological ES module order for zero-dependency single-file bundle
+// Shared evaluation order for the served app, desktop and single-file HTML.
 const JS_BUNDLE_ORDER = [
   "src/i18n-catalogs.js",
   "src/i18n.js",
@@ -164,7 +164,8 @@ function walkFiles(dir, out = []) {
 function copyDirClean(srcDir, dstDir) {
   for (const file of walkFiles(srcDir)) {
     const rel = relative(srcDir, file).replace(/\\/g, "/");
-    if (rel === "sw.template.js") continue;
+    if (rel === "sw.template.js" || CSS_ORDER.includes(rel)) continue;
+    if (JS_BUNDLE_ORDER.includes(rel) && rel !== "src/key-samples.js") continue;
     const dst = join(dstDir, rel
       .replace(/^src\/install-icons\/([^/]+)$/, "icons/obsidian/$1")
       .replace(/^src\/install-icons\//, "icons/"));
@@ -194,7 +195,7 @@ function escapeScriptData(text) {
 // clock or local Git metadata. The release checksums still identify binaries.
 function diagnosticBuild(html) {
   const digest = createHash("sha256").update(html);
-  const sources = ["Cargo.lock", "src-tauri/tauri.conf.json", "src-tauri/Cargo.toml", "web/sw.template.js"];
+  const sources = ["scripts/build-web.mjs", "Cargo.lock", "src-tauri/tauri.conf.json", "src-tauri/Cargo.toml", "web/sw.template.js"];
   for (const dir of ["src-tauri/src", "crates/pcalc-store/src"]) {
     for (const file of walkFiles(join(ROOT, dir))) {
       if (file.endsWith(".rs") || file.endsWith(".js")) sources.push(relative(ROOT, file).replace(/\\/g, "/"));
@@ -209,13 +210,16 @@ function stampBuild(html, stamp) {
   return html.replace(tag, '<meta name="pct-build" content="' + stamp + '">');
 }
 
-function buildServedPwa(stamp) {
+function buildServedPwa(stamp, served) {
   rmSync(OUT_WEB, { recursive: true, force: true });
   mkdirSync(OUT_WEB, { recursive: true });
 
   copyDirClean(WEB_SRC, OUT_WEB);
   const index = join(OUT_WEB, "index.html");
-  writeFileSync(index, stampBuild(readFileSync(index, "utf8"), stamp));
+  writeFileSync(index, stampBuild(served.html, stamp));
+  writeFileSync(join(OUT_WEB, "src", "main.js"), served.js);
+  mkdirSync(join(OUT_WEB, "styles"), { recursive: true });
+  writeFileSync(join(OUT_WEB, "styles", "app.css"), served.css);
 
   // Copy engine.wasm
   copyFileSync(ENGINE_WASM, join(OUT_WEB, "engine.wasm"));
@@ -312,14 +316,11 @@ function inlineInstrumentMaps(css) {
   return result;
 }
 
-function prepareSingleFileHtml(manualBody) {
-  const rawHtml = readFileSync(join(WEB_SRC, "index.html"), "utf8");
-  const cssCombined = inlineInstrumentMaps([...CSS_ORDER, "manual/manual.css"]
-    .map((rel) => readFileSync(join(WEB_SRC, rel), "utf8")).join("\n"));
-  const prepaintSrc = readFileSync(join(WEB_SRC, "src", "prepaint.js"), "utf8").trim();
-  const jsModules = JS_BUNDLE_ORDER.map((rel) => {
+function packageModules(standalone) {
+  const order = JS_BUNDLE_ORDER.filter(rel => standalone || rel !== "src/key-samples.js");
+  return order.map((rel) => {
     let src = readFileSync(join(WEB_SRC, rel), "utf8");
-    if (rel === "src/key-sound.js") {
+    if (standalone && rel === "src/key-sound.js") {
       // The served calculator imports this bank only when sound is enabled.
       // The standalone page already includes it and must work with no server.
       const loader = 'import("./key-samples.js").then(module => module.PCT_KEY_BANKS)';
@@ -328,6 +329,32 @@ function prepareSingleFileHtml(manualBody) {
     }
     return `/* --- ${rel} --- */\n${stripModuleSyntax(src)}`;
   }).join("\n\n");
+}
+
+// A cancelled dependency anywhere in an ES module graph can prevent the entry
+// point from running, before storage or diagnostics have even started. Load
+// one script and one stylesheet. The optional sound bank and Worker stay lazy.
+function prepareServedApp() {
+  const src = readFileSync(join(WEB_SRC, "index.html"), "utf8");
+  const links = CSS_ORDER.map(file => '  <link rel="stylesheet" href="./' + file + '">').join("\n");
+  if (src.split(links).length !== 2) throw new Error("Served styles and portable style order differ");
+  const html = src.replace(links, '  <link rel="stylesheet" href="./styles/app.css">');
+  const css = CSS_ORDER.map(file => readFileSync(join(WEB_SRC, file), "utf8")).join("\n");
+  const modules = packageModules(false);
+  new Script('"use strict";\n' + modules, { filename: "served-app.js", displayErrors: false });
+  // Retain the existing read/engine API for consumers of the running app.
+  // Importing a second copy of storage or the engine would test different state.
+  const js = modules + "\nexport { engineCall, restartEngineWorker, t, localizeDigits, getLocaleMeta, " +
+    "getDigitsMode, loadHistoryEntries };\n";
+  return { html, js, css };
+}
+
+function prepareSingleFileHtml(manualBody) {
+  const rawHtml = readFileSync(join(WEB_SRC, "index.html"), "utf8");
+  const cssCombined = inlineInstrumentMaps([...CSS_ORDER, "manual/manual.css"]
+    .map((rel) => readFileSync(join(WEB_SRC, rel), "utf8")).join("\n"));
+  const prepaintSrc = readFileSync(join(WEB_SRC, "src", "prepaint.js"), "utf8").trim();
+  const jsModules = packageModules(true);
   const manualJs = readFileSync(join(WEB_SRC, "manual/manual.js"), "utf8");
   const jsBundle = `"use strict";\n${manualJs}\n(() => {\n${jsModules}\n})();\n`;
 
@@ -403,11 +430,12 @@ function main() {
   if (!body) throw new Error("Missing published manual reader");
   const manual = { body, bytes: Buffer.byteLength(manualHtml) };
   // A syntax error must leave both previously built outputs available.
+  const served = prepareServedApp();
   const single = prepareSingleFileHtml(manual.body);
   const stamp = diagnosticBuild(single.html);
   single.html = stampBuild(single.html, stamp);
   single.bytes = Buffer.byteLength(single.html);
-  const pwa = buildServedPwa(stamp);
+  const pwa = buildServedPwa(stamp, served);
   rmSync(OUT_SINGLE_DIR, { recursive: true, force: true });
   mkdirSync(OUT_SINGLE_DIR, { recursive: true });
   writeFileSync(OUT_SINGLE_HTML, single.html, "utf8");

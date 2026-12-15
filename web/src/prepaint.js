@@ -156,6 +156,75 @@
   }
 
   prepaint();
+  // Startup can lose the entry module before the app, localization or
+  // storage code runs. Only a failed resource gets a second request. Never
+  // repeat a boot that has already started or reload a user's active session.
+  function watchStartup() {
+    if (!document.currentScript?.src || window.__TAURI__ ||
+        !["https:", "http:"].includes(window.location.protocol)) return;
+    var failed = false;
+    function onError(event) {
+      var node = event.target;
+      if (!event.isTrusted || !node?.getAttribute) return;
+      if (node.tagName === "SCRIPT" && node.type === "module" &&
+          node.getAttribute("src") === "./src/main.js") failed = true;
+      if (node.tagName === "LINK" && node.rel === "stylesheet" &&
+          node.getAttribute("href") === "./styles/app.css") {
+        node.setAttribute("href", "./styles/app.css?retry=1");
+      }
+    }
+    window.addEventListener("error", onError, true);
+    window.addEventListener("load", function () {
+      window.removeEventListener("error", onError, true);
+      if (!failed || !document.documentElement.hasAttribute("data-settings-pending")) return;
+      // A failed module URL stays in the document's module map. The local
+      // worker maps this new URL to the same integrity-checked cache entry.
+      import("./main.js?retry=1").catch(startupHelp);
+    }, { once: true });
+  }
+
+  function startupHelp() {
+    var root = document.documentElement;
+    if (!root.hasAttribute("data-settings-pending")) return;
+    // The usual translations ship in the script that just failed to load.
+    var help = {
+      en: ["PCT couldn’t load. Check your connection and try again.", "Try again"],
+      ar: ["تعذّر تحميل PCT. تحقّق من اتصالك ثم حاول مرة أخرى.", "إعادة المحاولة"],
+      es: ["No se pudo cargar PCT. Comprueba tu conexión y vuelve a intentarlo.", "Reintentar"],
+      fr: ["Impossible de charger PCT. Vérifiez votre connexion et réessayez.", "Réessayer"],
+      de: ["PCT konnte nicht geladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.", "Erneut versuchen"],
+      "pt-br": ["Não foi possível carregar o PCT. Verifique sua conexão e tente novamente.", "Tentar novamente"],
+      it: ["Impossibile caricare PCT. Controlla la connessione e riprova.", "Riprova"],
+      ru: ["Не удалось загрузить PCT. Проверьте подключение и повторите попытку.", "Повторить"],
+      tr: ["PCT yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.", "Tekrar dene"],
+      "zh-hans": ["无法加载 PCT。请检查网络连接后重试。", "重试"],
+      ja: ["PCT を読み込めませんでした。接続を確認してから、もう一度お試しください。", "再試行"],
+      ko: ["PCT를 불러올 수 없습니다. 연결을 확인하고 다시 시도하세요.", "다시 시도"],
+    };
+    var copy = lookup(help, root.lang) || help.en;
+    var panel = document.createElement("main");
+    var title = document.createElement("h1");
+    var message = document.createElement("p");
+    var button = document.createElement("button");
+    panel.className = "rescue-panel startup-help";
+    title.className = "rescue-title";
+    title.textContent = "PCT";
+    message.className = "rescue-body";
+    message.id = "startupMessage";
+    message.textContent = copy[0];
+    button.className = "utility-btn";
+    button.type = "button";
+    button.textContent = copy[1];
+    button.setAttribute("aria-describedby", message.id);
+    button.addEventListener("click", function () { window.location.reload(); });
+    panel.append(title, message, button);
+    document.body.replaceChildren(panel);
+    root.setAttribute("data-engine-ready", "error");
+    root.removeAttribute("data-settings-pending");
+    button.focus();
+  }
+
+  watchStartup();
   // A pre-warmed standby Mini runs this again once promotion gives it its route.
   window.pcalcPrepaint = prepaint;
 })();

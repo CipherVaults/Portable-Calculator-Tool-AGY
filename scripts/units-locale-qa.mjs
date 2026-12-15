@@ -18,8 +18,7 @@ try {
     await page.waitForFunction(() => document.documentElement.dataset.engineReady === "true" &&
       document.getElementById("unitsExactDefText").children.length > 0);
     const checked = await page.evaluate(async locale => {
-      const { engineCall } = await import("./src/engine.js");
-      const { t, localizeDigits, getLocaleMeta, getDigitsMode } = await import("./src/i18n.js");
+      const { engineCall, t, localizeDigits, getLocaleMeta, getDigitsMode } = await import("./src/main.js");
       const separators = locale === "ar" && getDigitsMode() === "arabic-indic"
         ? { decimal: "٫", group: "٬" } : getLocaleMeta(locale);
       // Derive the expected punctuation directly from the engine string.
@@ -77,7 +76,7 @@ try {
   // Poll from Node until the row is saved. An async waitForFunction predicate
   // returns a Promise, which is truthy at once, so it raced the history write.
   const savedRow = async () => {
-    const { loadHistoryEntries } = await import("./src/storage.js");
+    const { loadHistoryEntries } = await import("./src/main.js");
     return (await loadHistoryEntries()).entries.find(row => row.tool === "units" && row.inputs.value === "12345") ?? null;
   };
   let canonical = null;

@@ -10,7 +10,9 @@ export async function verifyOfflineUpdate(browser) {
   const {cacheName, assets} = JSON.parse(read("build-manifest.json"));
   const oldName = cacheName + "-previous";
   const oldWorker = Buffer.from(read("sw.js").toString().replace(cacheName, oldName));
-  const module = "src/tools/instrument-graph.js";
+  // A separately imported bank tests repair without evaluating the entire
+  // calculator a second time under a different URL.
+  const module = "src/key-samples.js";
   const different = read(module);
   // Change whitespace without changing the module size or validity.
   const newline = different.indexOf("\n");
@@ -97,7 +99,7 @@ export async function verifyOfflineUpdate(browser) {
       let fetched = false;
       try {
         const loaded = await import("/${module}?repair=${phase}");
-        fetched = typeof loaded.createInstrumentGraph === "function";
+        fetched = !!loaded.PCT_KEY_BANKS;
       } catch { /* stale response */ }
       return [fetched, !!await cache.match("${module}")];
     })()`);

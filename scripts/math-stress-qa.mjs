@@ -242,7 +242,7 @@ async function runAuditUiAndQolRegression() {
       }
       // UX-20 Worker recovery
       const workerRecovered = await page.evaluate(async () => {
-        const { restartEngineWorker, engineCall } = await import("./src/engine.js");
+        const { restartEngineWorker, engineCall } = await import("./src/main.js");
         await restartEngineWorker();
         const r = await engineCall("calc.scientific.eval", { expression: "6/2(1+2)", angleUnit: "rad" });
         return r.ok === "true" && r.result.value === "1";

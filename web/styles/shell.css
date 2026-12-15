@@ -1093,6 +1093,18 @@ body.is-tauri-desktop .win-captions {
   margin-block-end: 1.5rem;
 }
 
+/* Recovery before the calculator and its normal translations are available. */
+.startup-help {
+  max-inline-size: 32rem;
+  margin-inline: auto;
+  margin-block: clamp(1rem, 13dvh, 9rem);
+  overflow-wrap: anywhere;
+}
+.startup-help .utility-btn {
+  margin-block-start: 1rem;
+  min-block-size: 2.75rem;
+}
+
 .rescue-title {
   font-size: var(--text-md);
   font-weight: 600;

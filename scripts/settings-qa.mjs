@@ -1,5 +1,6 @@
 // Exercise the built Settings dialog and its durable IndexedDB migration in Chromium.
 import assert from "node:assert/strict";
+import { verifyStartupRecovery } from "./startup-recovery-qa.mjs";
 import { verifyOpeningScreen } from "./instrument-start-qa.mjs";
 import { verifyInstrumentFinish } from "./instrument-finish-qa.mjs";
 import { verifyInstrumentSpeech, verifySleepingKeys } from "./instrument-speech-qa.mjs";
@@ -335,6 +336,7 @@ async function checkStartRecords() {
 async function checkBrowserContexts() {
   const queue = [
     checkSharedProfile,
+    () => verifyStartupRecovery(browser, server),
     () => verifyOpeningScreen(browser, server),
     () => verifyInstrumentFinish(browser, server),
     () => verifyWorksheetView(browser, server),
