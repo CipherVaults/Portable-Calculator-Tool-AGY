@@ -217,12 +217,32 @@ try {
     })()`);
     await manual.waitFor("document.documentElement.lang === " + JSON.stringify(lang));
     assert.equal(await manual.evaluate('document.querySelectorAll(".reader-live article").length'), chapterOrder.length);
-    await click(manual, '.reader-live nav a[data-id="statistics-lab"]');
-    await manual.waitFor('location.hash === "#statistics-lab"');
+    // Narrow displays use the temporary contents panel. Large windows
+    // should open with a section outline and a separate contents column.
+    const chapter = async id => {
+      if (await manual.evaluate('document.querySelector(".reader-live .reader-rail").hidden')) {
+        await click(manual, ".reader-live [data-find]");
+      }
+      await click(manual, '.reader-live nav a[data-id="' + id + '"]');
+      await manual.waitFor('location.hash === "#' + id + '"');
+      await manual.waitFor('document.querySelector(\'.reader-live nav a[data-id="' + id + '"]\').hasAttribute("aria-current")');
+    };
+    if (lang === "en") {
+      await chapter("scientific");
+      await manual.waitFor('document.querySelector(\'.reader-live article[data-id="scientific"] img\')?.naturalWidth > 0');
+      const pane = await manual.evaluate(`({
+        fits: document.documentElement.scrollWidth <= innerWidth + 1,
+        wide: matchMedia("(min-width: 76rem) and (min-height: 30.01rem)").matches,
+        outline: document.querySelector(".reader-live .reader-outline").offsetWidth > 0
+      })`);
+      assert(pane.fits);
+      assert.equal(pane.wide, pane.outline);
+      await capture(manual, "guide-scientific");
+    }
+    await chapter("statistics-lab");
     assert((await manual.evaluate('document.querySelector(\'.reader-live article[data-id="statistics-lab"]\').innerText')).includes("107.9199"));
     assert.equal(await manual.evaluate("document.documentElement.dir"), lang === "ar" ? "rtl" : "ltr");
-    await click(manual, '.reader-live nav a[data-id="geometry"]');
-    await manual.waitFor('location.hash === "#geometry"');
+    await chapter("geometry");
     assert((await manual.evaluate(`document.querySelector('.reader-live article[data-id="geometry"]').innerText`)).includes("3x + 4y = 25"));
     await capture(manual, "manual-" + lang);
   }

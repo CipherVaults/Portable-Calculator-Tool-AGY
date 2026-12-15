@@ -221,8 +221,19 @@ pub fn analyze(req: ConicRequest) -> Result<ConicResult, GraphError> {
         return Err(domain("Supply a nonzero finite quadratic equation."));
     }
     let [a, b, c, d, e, f] = coefficients.map(|v| v / scale);
-    let angle = 0.5 * libm::atan2(b, a - c);
-    let (s, t) = (libm::sin(angle), libm::cos(angle));
+    // A diagonal form already has an exact orthonormal basis. Rotating it by
+    // π/2 numerically would leak cos(π/2) into a zero coordinate or a tiny offset.
+    // Preserve the same axis order and handedness as atan2, including signed zero.
+    let (s, t) = if b == 0.0 {
+        if a < c {
+            (1.0_f64.copysign(b), 0.0)
+        } else {
+            (b, 1.0)
+        }
+    } else {
+        let angle = 0.5 * libm::atan2(b, a - c);
+        (libm::sin(angle), libm::cos(angle))
+    };
     let (mut u, mut v) = ([t, s], [-s, t]);
     let eig = |p: Point| a * p[0] * p[0] + b * p[0] * p[1] + c * p[1] * p[1];
     let (mut l, mut m) = (eig(u), eig(v));
@@ -409,4 +420,32 @@ pub fn analyze(req: ConicRequest) -> Result<ConicResult, GraphError> {
             ..Assurance::new("principal_axis_reduction", &["Classification uses floating-point tolerances. Segments are samples for display."])
         },
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn horizontal_parabola_preserves_zero_and_tiny_offsets() -> Result<(), GraphError> {
+        // x = 2y² + by + 1. A tolerance around zero would hide the displaced axis.
+        for b in [0.0, 4.0e-24, -4.0e-24] {
+            let result = analyze(ConicRequest {
+                model: Model::ParabolaX,
+                coefficients: None,
+                params: Some(vec![2.0, b, 1.0]),
+                window: Window {
+                    x_min: -4.0,
+                    x_max: 4.0,
+                    y_min: -3.0,
+                    y_max: 3.0,
+                },
+                pixel_width: 128,
+                angle_unit: AngleUnit::Rad,
+            })?;
+            assert_eq!(result.features.vertices, [[1.0, -b / 4.0]]);
+            assert_eq!(result.features.foci, [[1.125, -b / 4.0]]);
+        }
+        Ok(())
+    }
 }

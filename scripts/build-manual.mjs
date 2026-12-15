@@ -4,7 +4,10 @@ import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { languageMenu, chapterOrder, keys, values, examples, afterResultExamples, shortcuts, hardwareRows } from "../Documentation/manual-source/examples.mjs";
+import { languageMenu, chapterOrder, keys, values } from "../Documentation/manual-source/examples.mjs";
+
+import { renderBook } from "./manual-chapters.mjs";
+import { sharedDecks } from "./manual-figures.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8").replaceAll("\r\n", "\n");
@@ -93,91 +96,9 @@ function localePane(lang, source, catalog) {
   ));
   const options = languageMenu.map(([id, , name]) => '<option lang="' + id + '" value="' + id + '"' +
     (id === lang ? ' selected' : '') + '>' + (id === 'pt-BR' ? 'Português (BR)' : name) + '</option>').join("");
-  const number = i => String(i + 1).padStart(2, "0");
-  const title = id => source[id].title;
-  const nav = chapterOrder.map((id, i) => '<a href="#' + id + '" data-id="' + id + '"><small>' +
-    number(i) + '</small>' + esc(title(id)) + '</a>').join("\n");
-  const articles = chapterOrder.map((id, i) => {
-    const c = source[id];
-    let body;
-    const p = s => '<p>' + prose(s) + '</p>';
-    if (id === "scientific") {
-      body = '<h3 data-anchor="scientific-graph-table">' + esc(c.graphTitle) + '</h3>' +
-        '<p>' + prose(c.graphSteps, { graphApp: app("lcd.graphTable"), functions: app("lcd.functions") }) +
-        '</p><p>' + prose(c.graphRange, { window: app("lcd.graphWindow") }) +
-        '</p><p>' + prose(c.graphRows, { table: app("graph.tableTitle") }) + '</p>' +
-        parabola(u, app) + p(c.graphRead) +
-        '<p>' + prose(c.graphZoom, { zoom: app("graph.zoomMenu"), box: app("graph.zoomBox"),
-          previous: app("graph.viewBack"), square: app("graph.zoomSquare") }) + '</p>' +
-        '<p>' + prose(c.graphSkip, { graphApp: app("lcd.graphTable"), settings: app("modal.settings.title"),
-          prompt: app("lcd.checkGraphRange") }) + '</p><hr><h3>PCT AGY-100 PRO</h3>' +
-        p(c.keys) + p(c.editing) + table(c.deck, [u.key, u.action],
-          hardwareRows.map((row, i) => [key(row), prose(c["row" + (i + 1)])])) +
-        '<h3>' + esc(app("modal.settings.afterResult")) + '</h3><p>' +
-        prose(c.nextKeys, { settings: app("modal.settings.title"), section: app("modal.settings.sectionScientific"),
-          calculate: app("lcd.calculate") }) + '</p>' +
-        worked(afterResultExamples, steps => steps.map(math).join(" <br>")) + p(c.correction) + p(c.ansChain) +
-        '<h3>' + esc(c.orderTitle) + '</h3>' + p(c.order) + p(c.typed) +
-        '<p>' + prose(c.dms, { calculate: app("lcd.calculate") }) + '</p>' +
-        '<h3>' + esc(u.applications) + '</h3>' + p(c.trace) + p(c.apps);
-    } else if (id === "statistics-lab") {
-      body = p(c.body) + p(c.csv) + '<h3>' + esc(app("lab.models")) + '</h3>' + p(c.models) +
-        math("ax+b · a+bx · Med–Med · ax²+bx+c · ax³+bx²+cx+d · ax⁴+bx³+cx²+dx+e · a+b ln(x) · aeᵇˣ · abˣ · axᵇ · a sin(bx+c)+d · c/(1+a exp(−bx))") +
-        '<h3>' + esc(app("lab.graph")) + '</h3>' + p(c.charts) +
-        '<p>' + ["box","histogram","broken","pie","bar","qq","density"].map(k => esc(app("lab."+k))).join(" · ") + '</p>' +
-        '<h3>' + esc(app("lab.tests")) + ' / ' + esc(app("lab.intervals")) + '</h3>' + p(c.inference) +
-        '<p>' + ["Z, t (" + app("lab.oneSample") + " / " + app("lab.twoSample") + ")", app("lab.prop") + " Z",
-          app("lab.models") + " t", "χ² (" + app("lab.gof") + " / " + app("lab.independence") + ")",
-          "F", "ANOVA (" + app("lab.oneWay") + " / " + app("lab.twoWay") + ")"].map(esc).join(" · ") + '</p>';
-    } else if (id === "geometry") {
-      body = ["draw", "construct", "measure", "animate"].map(section =>
-        '<h3>' + esc(app("geo." + section)) + '</h3>' + p(c[section])
-      ).join("");
-    } else if (id === "graph-3d") {
-      body = p(c.body) + p(c.templates) + p(c.functions) +
-        '<h3>' + esc(app("g3.window")) + '</h3>' + p(c.view) +
-        '<h3>' + esc(app("g3.slice")) + '</h3>' + p(c.slice) +
-        '<h3>' + esc(app("g3.relations")) + '</h3>' + p(c.relations);
-    } else {
-      body = p(c.body) + p(c.tip);
-    }
-    if (id === "quick-start") {
-      const topics = ["geometry", "solve", "answer", "graph", "sound", "theme", "tray"];
-      body += '<details class="reader-changes"><summary>' + esc(app("news.v3.title")) + '</summary><ul>' +
-        topics.map(topic => '<li>' + esc(app("news.v3." + topic)) + '</li>').join("") + '</ul></details>';
-    }
-    if (id === "date-countdown") body += p(c.closures) + p(app("date.info.subtitle"));
-    if (id === "minis-dock") body += p(c.history);
-    if (examples[id]) body += worked(examples[id]);
-    if (id === "scientific") body += p(c.errors) + '<h3>' + esc(app("platform.companion")) + '</h3>' +
-      p(app("platform.linkManual")) + '<h3>' + esc(app("platform.instrumentSettings")) + '</h3>' +
-      p(app("lcd.startManual")) + p(app("lcd.displayManual")) + p(app("lcd.plotManual")) +
-      '<h3>' + esc(app("modal.sound.sound")) + '</h3>' + p(app("modal.sound.manual"));
-    if (id === "standard") body += table(c.memory, [u.key, u.action], [
-      ["MC / MR", c.recall], ["M+ / M− / MS", c.adjust], ["1/x · x² · √x", c.unary],
-      ["CE / C / ⌫", c.clear], ["Delete / Esc / Backspace", c.clear],
-    ].map(([k, label]) => [key(k), esc(label)]));
-    if (id === "shortcuts-privacy") body += table(c.title, [u.key, u.action],
-      shortcuts.map(([k, label]) => [key(k), esc(app(label) + (label === "shortcut.openMini" ? " · " + u.desktopOnly : ""))]));
-    if (c.wave) body += '<h3>' + esc(u.waveGuide) + '</h3>' + p(c.wave);
-    if (c.extensions) body += table(c.extensions, [c.scopeLabel, c.conventionLabel], [
-      [prose(c.referenceMode), prose(c.referenceRule)], [prose(c.pctMode), prose(c.pctRule)],
-    ]);
-    if (id === "shortcuts-privacy") body += '<h3 data-anchor="about-credits">' + esc(u.about) + '</h3>' +
-      p(u.aboutBody) + '<p><strong>' + esc(u.aiCredits) + '</strong> <bdi dir="ltr" lang="en">' +
-      esc(developmentModels) + '</bdi></p><h3>' + esc(app("modal.about.tools")) + '</h3>' +
-      p(app("modal.about.toolInfo")) + '<ul class="reader-tools">' +
-      toolCredits.map(({key, name}) => '<li><strong>' + esc(app(key)) + '</strong><br>' +
-        '<bdi dir="ltr" lang="en">' + esc(name) + '</bdi></li>').join("") + '</ul>';
-    const adjacent = [i - 1, i + 1].filter(j => j >= 0 && j < chapterOrder.length).map(j => {
-      const target = chapterOrder[j];
-      return '<a href="#' + target + '" data-chapter="' + target + '" rel="' +
-        (j < i ? "prev" : "next") + '">' + number(j) + ' · ' + esc(title(target)) + '</a>';
-    }).join("");
-    body += '<footer class="reader-adjacent">' + adjacent + '</footer>';
-    return '<article data-id="' + id + '" id="reader-' + lang + '-' + id + '" tabindex="-1"><h2>' +
-      '<small>' + number(i) + ' / </small>' + esc(c.title) + '</h2>' + body + '</article>';
-  }).join("\n");
+  const { nav, articles, printContents } = renderBook({
+    lang, app, source, esc, prose, math, key, table, worked, parabola, developmentModels, toolCredits,
+  });
   const themes = ["terminal", "daylight", "retro", "system"].map(t => '<option value="' + t + '">' +
     esc(app("modal.settings.theme" + t[0].toUpperCase() + t.slice(1))) + '</option>').join("");
   return '<template data-reader-source="' + lang + '"><div class="reader-pane" lang="' + lang +
@@ -194,17 +115,25 @@ function localePane(lang, source, catalog) {
     '</button><select class="reader-lang-select" aria-label="' + esc(app("modal.settings.language")) + '">' +
     options + '</select><select data-theme-select aria-label="' + esc(app("modal.settings.theme")) + '">' + themes +
     '</select><button data-wide type="button" aria-pressed="false">' + esc(u.readWide) +
-    '</button></div></div></header>' +
-    '<div class="reader-layout"><aside class="reader-rail"><nav id="reader-index-' + lang + '" aria-label="' +
+    '</button><a class="reader-about" href="#about-credits" data-chapter="about-credits">' +
+    esc(u.aboutLink) + '</a></div></div></header>' +
+    printContents + '<div class="reader-layout"><aside class="reader-rail"><nav id="reader-index-' + lang + '" aria-label="' +
     esc(u.contents) + '"><div class="reader-index-heading"><h2>' + esc(u.contents) +
-    '</h2><button data-dismiss type="button" hidden>' + esc(app("window.close")) +
+    '</h2><button data-leave type="button" aria-label="' + esc(u.back) + '" title="' + esc(u.back) + '">' +
+    (lang === "ar" ? "↪" : "↩") + ' PCT</button><button data-dismiss type="button" hidden>' + esc(app("window.close")) +
     '</button></div><input type="search" placeholder="' + esc(u.search) + '" aria-label="' + esc(u.search) +
     '"><button data-clear hidden type="button">' + esc(u.clear) + '</button><p role="status" class="reader-sr" data-count-label="' +
-    esc(u.matches) + '"></p><p data-empty hidden>' + esc(u.empty) + '</p>' + nav +
+    esc(u.matches) + '"></p><p data-empty hidden>' + esc(u.empty) + '</p><div class="reader-nav-list">' + nav + '</div>' +
     '<button data-print type="button">' + esc(u.print) + '</button><p class="reader-edition">' +
-    esc(u.reference) + '</p></nav></aside><main class="reader-articles">' +
-    articles + '</main></div><dialog class="reader-index-dialog" aria-label="' + esc(u.contents) +
-    '"></dialog></div></template>';
+    'PCT · v3.0.0</p></nav></aside><main class="reader-articles">' +
+    articles + '</main><aside class="reader-outline" aria-label="' + esc(u.onPage) +
+    '"><h2>' + esc(u.onPage) + '</h2><div data-outline></div><div data-see-also></div>' +
+    '<button type="button" data-find>' + esc(u.search) + ' <kbd>/</kbd></button></aside></div>' +
+    '<dialog class="reader-index-dialog" aria-label="' + esc(u.contents) + '"></dialog>' +
+    '<dialog class="reader-zoom" aria-label="' + esc(u.outputFigures) + '"><div class="reader-photo-header">' +
+    '<b></b><button type="button" data-zoom data-enlarge="' + esc(u.enlarge) + '" data-fit="' + esc(u.fit) +
+    '">' + esc(u.enlarge) + '</button><button type="button" data-close-photo>' + esc(app("window.close")) +
+    '</button></div><div class="reader-photo" tabindex="0"></div></dialog></div></template>';
 }
 
 export function buildManual({ check = false } = {}) {
@@ -218,7 +147,7 @@ export function buildManual({ check = false } = {}) {
   const marks = [["terminal", "obsidian"], ["daylight", "daylight"], ["retro", "retro"]]
     .map(([theme, name]) => ' data-' + theme + '="data:image/svg+xml;base64,' +
       Buffer.from(read("assets/icon-" + name + ".svg")).toString("base64") + '"').join("");
-  const body = '<div class="pct-reader"' + marks + '><div class="reader-live"></div>' + panes + '</div>';
+  const body = '<div class="pct-reader"' + marks + '><div class="reader-live"></div>' + sharedDecks() + panes + '</div>';
   const css = read("web/styles/tokens.css") + "\n" + read("web/manual/manual.css");
   const js = read("web/manual/manual.js");
   const csp = "default-src 'none'; script-src 'sha256-" + hash(js) + "'; style-src 'sha256-" +

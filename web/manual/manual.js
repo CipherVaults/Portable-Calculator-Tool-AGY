@@ -6,7 +6,7 @@
   if (embedded) {
     dialog = document.createElement("dialog");
     dialog.className = "reader-dialog";
-    dialog.append(embedded.content.cloneNode(true));
+    dialog.append(embedded.content);
     reader = dialog.querySelector(".pct-reader");
     document.body.append(dialog);
   }
@@ -14,7 +14,7 @@
   const root = document.documentElement;
   const live = reader.querySelector(".reader-live");
   const el = selector => live.querySelector(selector);
-  const sources = new Map(Array.from(reader.querySelectorAll("template"), t => [t.dataset.readerSource, t]));
+  const sources = new Map(Array.from(reader.querySelectorAll("template[data-reader-source]"), t => [t.dataset.readerSource, t]));
   const slugs = Array.from(sources.get("en").content.querySelectorAll("article"), a => a.dataset.id);
   const params = new URLSearchParams(location.search);
   const themeMedia = matchMedia("(prefers-color-scheme: light)");
@@ -23,11 +23,20 @@
   const active = () => !dialog || dialog.open;
   const scroller = () => dialog || document.scrollingElement;
   const drawer = () => el(".reader-index-dialog");
+  const outline = () => el("[data-outline]");
+  const zoom = () => el(".reader-zoom");
   const article = id => el('article[data-id="' + id + '"]');
+  const aliases = new Map([["trials-sheets","spreadsheet"], ["shortcuts-privacy","shortcuts"]]);
+  const chapter = id => id.split("--")[0];
   const slugFromHash = () => {
-    const id = location.hash.slice(1).replace(/^\/manual\/?/, "");
-    return slugs.includes(id) || id === "scientific-graph-table" ? id : null;
+    const fragment = location.hash.slice(1).replace(/^\/manual\/?/, "");
+    const id = aliases.get(fragment) || fragment;
+    if (!/^[a-z0-9-]+$/.test(id) || !slugs.includes(chapter(id))) return null;
+    return id;
   };
+  const headerFor = id => id.includes("--") ? el('[data-anchor="' + id + '"]') : null;
+  let index = [], contentsOpener = null, photoOpener = null;
+  let lastPaint = "", previousAnchor = "", previousHeading = "";
   let lang, choice, contrast, scale, anchor = slugs[0], hover, keyFocus;
   let hostOpener, hostState, overrideLang = false, overrideTheme = false, fromKeyboard = false;
   let fullWidth = false, frame = 0, lastRoute = "";
@@ -46,13 +55,86 @@
     scale = allow(args.scale, scales) || allow(saved("scale"), scales) || "100";
   }
   function paint() {
-    for (const node of live.querySelectorAll("[data-id]")) {
-      node.classList.toggle("reading", node.dataset.id === (keyFocus || hover || anchor));
-      if (node.tagName === "A") {
-        if (node.dataset.id === anchor) node.setAttribute("aria-current", "location");
-        else node.removeAttribute("aria-current");
+    const selected = keyFocus || hover || anchor;
+    if (lastPaint !== selected) {
+      for (const node of live.querySelectorAll("[data-id]")) {
+        node.classList.toggle("reading", node.dataset.id === selected);
+      }
+      lastPaint = selected;
+    }
+    if (previousAnchor !== anchor) {
+      previousAnchor = anchor;
+      el("nav [aria-current]")?.removeAttribute("aria-current");
+      const link = el('nav [data-id="' + anchor + '"]');
+      link.setAttribute("aria-current", "location");
+      const strip = el(".reader-nav-list");
+      if (!drawer().open && strip.clientHeight && !hover && !el("nav input").value &&
+          !strip.matches(":hover, :focus-within")) {
+        const box = link.getBoundingClientRect(), rail = strip.getBoundingClientRect();
+        if (box.top < rail.top || box.bottom > rail.bottom) {
+          strip.scrollTop += box.top - rail.top - Math.min(strip.clientHeight * .25, 120);
+        }
+      }
+      const current = article(anchor);
+      const targets = [current.querySelector("h2"), ...current.querySelectorAll("[data-anchor]")];
+      outline().replaceChildren(...targets.map((h,i) => {
+        const a = document.createElement("a");
+        a.dataset.chapter = h.dataset.anchor || anchor;
+        a.href = "#" + a.dataset.chapter;
+        a.textContent = h.textContent;
+        if (i === 0) a.className = "reader-leaf";
+        return a;
+      }));
+      el("[data-see-also]").replaceChildren(current.querySelector(".reader-related").cloneNode(true));
+      previousHeading = "";
+    }
+    let heading = anchor;
+    for (const h of article(anchor).querySelectorAll("[data-anchor]")) {
+      if (h.getBoundingClientRect().top > 8) break;
+      heading = h.dataset.anchor;
+    }
+    if (previousHeading !== heading) {
+      previousHeading = heading;
+      outline().querySelector("[aria-current]")?.removeAttribute("aria-current");
+      const current = outline().querySelector('[data-chapter="' + heading + '"]');
+      current.setAttribute("aria-current", "location");
+      const track = el(".reader-outline");
+      if (track.clientHeight && !track.matches(":hover, :focus-within")) {
+        const area = track.getBoundingClientRect(), item = current.getBoundingClientRect();
+        if (item.top < area.top || item.bottom > area.bottom) track.scrollTop += item.top - area.top - 90;
       }
     }
+  }
+  function setDeck(finish) {
+    const source = reader.querySelector('template[data-reader-deck="' + finish + '"]');
+    if (!source) return;
+    el("[data-deck]").replaceChildren(source.content.cloneNode(true));
+    el("[data-finish]").value = finish;
+  }
+  function photo(button) {
+    const image = button.querySelector("img");
+    if (!image) return;
+    photoOpener = button;
+    const close = el("[data-close-photo]");
+    const shot = image.cloneNode(true);
+    shot.loading = "eager";
+    const parent = el(".reader-photo");
+    parent.replaceChildren(shot);
+    parent.classList.remove("unscaled");
+    const label = button.getAttribute("aria-label");
+    el(".reader-photo-header b").textContent = label;
+    parent.setAttribute("aria-label", label);
+    const toggle = el("[data-zoom]");
+    toggle.textContent = toggle.dataset.enlarge;
+    zoom().showModal();
+    close.focus({ preventScroll: true });
+  }
+  function closePhoto() {
+    if (!zoom()?.open) return;
+    zoom().close();
+    el(".reader-photo").replaceChildren();
+    photoOpener?.focus({ preventScroll: true });
+    photoOpener = null;
   }
   function syncReaderMark() {
     const theme = root.dataset.theme;
@@ -75,20 +157,34 @@
     syncReaderMark();
   }
   function position() {
-    const here = [...live.querySelectorAll("article")].find(a => a.getBoundingClientRect().bottom > 1) ||
-      live.querySelector("article:last-of-type");
-    return { id: here.dataset.id, fraction: Math.max(0, -here.getBoundingClientRect().top / here.offsetHeight),
+    const here = index.find(row => row.article.getBoundingClientRect().bottom > 1)?.article || index.at(-1).article;
+    const top = here.getBoundingClientRect().top;
+    // Store a semantic section first so a change of script or text size keeps
+    // the same subject in view. Older sessions provided just a chapter ratio.
+    let section;
+    for (const h of here.querySelectorAll("[data-anchor]")) {
+      if (h.getBoundingClientRect().top > 2) break;
+      section = h;
+    }
+    return { id: here.dataset.id, fraction: Math.max(0, -top / here.offsetHeight),
+      section: section?.dataset.anchor, offset: section && Math.max(0, -section.getBoundingClientRect().top),
       start: scroller().scrollTop <= 1 };
   }
   function restore(pos) {
-    if (pos?.start || !pos || !slugs.includes(pos.id)) {
+    const slug = aliases.get(pos?.id) || pos?.id;
+    if (pos?.start || !pos || !slugs.includes(slug)) {
       scroller().scrollTop = 0;
       anchor = slugs[0];
     } else {
-      const target = article(pos.id);
+      const target = article(slug);
       const fraction = Number.isFinite(pos.fraction) ? Math.max(0, Math.min(1, pos.fraction)) : 0;
-      scroller().scrollTop += target.getBoundingClientRect().top + target.offsetHeight * fraction;
-      anchor = pos.id;
+      const section = typeof pos.section === "string" && [...target.querySelectorAll("[data-anchor]")]
+        .find(h => h.dataset.anchor === pos.section);
+      const offset = Number.isFinite(pos.offset) ? Math.max(0,pos.offset) : 0;
+      const top = target.getBoundingClientRect().top;
+      const jump = section ? section.getBoundingClientRect().top + offset : top + target.offsetHeight * fraction;
+      scroller().scrollTop += Math.min(jump, top + target.offsetHeight - 4);
+      anchor = slug;
     }
     paint();
   }
@@ -99,13 +195,19 @@
   function resume() {
     try { return JSON.parse(sessionStorage.getItem(storageKey())); } catch { return null; }
   }
-  function activate(id, focus = false) {
-    const section = id === "scientific-graph-table";
-    anchor = section ? "scientific" : id;
-    const target = section ? el("[data-anchor]") : article(id);
-    if (!target) return;
-    scroller().scrollTop += target.getBoundingClientRect().top;
-    if (focus) article(anchor).focus({ preventScroll: true });
+  function activate(id, focus = false, result) {
+    const slug = chapter(id);
+    const parent = article(slug);
+    if (!parent) return;
+    anchor = slug;
+    const target = result || headerFor(id) || parent;
+    const disclosure = target.closest("details");
+    if (disclosure) disclosure.open = true;
+    scroller().scrollTop += target.getBoundingClientRect().top - (result && result !== parent ? 18 : 0);
+    if (focus) {
+      const stop = target.matches("article, h3") ? target : parent;
+      stop.focus({ preventScroll: true });
+    }
     paint();
   }
   (dialog || window).addEventListener("scroll", () => {
@@ -127,23 +229,67 @@
     if (compact.matches || fullWidth) contents.setAttribute("aria-haspopup", "dialog");
     else contents.removeAttribute("aria-haspopup");
   }
-  const normal = t => t.normalize("NFKC").toLocaleLowerCase(lang);
+  const normal = t => t.normalize("NFKC").toLocaleLowerCase(lang)
+    .replace(/[−–]/g,"-").replace(/[×⋅·]/g,"*").replace(/\s+/g," ").trim();
+  function makeIndex() {
+    return slugs.map(id => {
+      const node = article(id);
+      const link = el('nav a[data-id="' + id + '"]');
+      const parts = [...node.querySelectorAll("h2,h3,p,.reader-route > div,tr,li,figcaption,summary,caption")]
+        .filter(n => !n.closest("[data-skip-search]")).map(element => {
+          const text = element.tagName === "TR" ? Array.from(element.cells, c => c.textContent).join(" ") :
+            element.textContent;
+          return { text, normal: normal(text), element };
+        });
+      return { article: node, link, parts, hit: null };
+    });
+  }
   function filter() {
-    const search = el("nav input");
-    const term = normal(search.value.trim());
+    const input = el("nav input");
+    const term = normal(input.value);
     let count = 0;
-    for (const link of live.querySelectorAll("nav a")) {
-      link.hidden = !!term && !normal(article(link.dataset.id).textContent).includes(term);
-      if (!link.hidden) count++;
+    for (const row of index) {
+      row.link.querySelector(".reader-snippet")?.remove();
+      const match = term && row.parts.find(part => part.normal.includes(term));
+      row.hit = match ? match.element : null;
+      row.link.hidden = !!term && !match;
+      if (!row.link.hidden) count++;
+      if (match && match.element.tagName !== "H2") {
+        const preview = document.createElement("span");
+        const start = Math.max(0, match.normal.indexOf(term) - 21);
+        preview.className = "reader-snippet";
+        preview.textContent = (start ? "…" : "") + match.text.slice(start, start + 82) +
+          (match.text.length > start + 82 ? "…" : "");
+        row.link.lastElementChild.append(preview);
+      }
+    }
+    for (const section of live.querySelectorAll("nav [data-group]")) {
+      section.hidden = !section.querySelector("a:not([hidden])");
     }
     el("[data-clear]").hidden = !term;
     el("[data-empty]").hidden = count > 0;
-    const status = el("[role=status]");
+    if (term) el(".reader-nav-list").scrollTop = 0;
+    const status = el("nav [role=status]");
     status.textContent = term ? status.dataset.countLabel + " · " + count : "";
+    status.classList.toggle("reader-sr", !term);
   }
   function resetSearch() {
     el("nav input").value = "";
     filter();
+  }
+  function find(opener) {
+    if (drawer().open) {
+      el("nav input").focus();
+      return;
+    }
+    if (el(".reader-rail").hidden) {
+      contentsOpener = opener || el("[data-contents]");
+      history.replaceState({ ...history.state, pctPosition: position() }, "");
+      const state = { ...history.state, pctIndex: true };
+      if (dialog) state.pctDepth = (state.pctDepth || 0) + 1;
+      history.pushState(state, "");
+      showIndex();
+    } else el("nav input").focus();
   }
   function showIndex() {
     if (drawer().open) return;
@@ -158,14 +304,24 @@
     el(".reader-rail").append(el("nav"));
     resetSearch();
     layout();
-    if (returnFocus) el("[data-contents]").focus({ preventScroll: true });
+    if (returnFocus) (contentsOpener?.isConnected ? contentsOpener : el("[data-contents]")).focus({ preventScroll: true });
+    contentsOpener = null;
   }
   function dismissIndex() {
     if (history.state?.pctIndex) history.back();
     else hideIndex(true);
   }
-  function render(pos, id) {
+  function render(pos, id, opening = false) {
+    const finish = (!opening && el("[data-finish]")?.value) || saved("sciFinish")?.replace(/^pin-/, "");
+    closePhoto();
     live.replaceChildren(sources.get(lang).content.cloneNode(true));
+    for (const caption of live.querySelectorAll("h3 + .reader-table-wrap caption")) {
+      if (caption.textContent === caption.closest(".reader-table-wrap").previousElementSibling.textContent)
+        caption.classList.add("reader-repeated");
+    }
+    index = makeIndex();
+    lastPaint = previousAnchor = previousHeading = "";
+    setDeck(["obsidian","daylight","retro"].includes(finish) ? finish : "obsidian");
     root.lang = lang;
     root.dir = lang === "ar" ? "rtl" : "ltr";
     document.title = "PCT · " + el("h1").textContent;
@@ -184,11 +340,12 @@
     preferences(args);
     dialog.showModal();
     document.body.dataset.manualOpen = "true";
-    render(resume(), slugFromHash());
+    render(resume(), slugFromHash(), true);
     el("[data-contents]").focus({ preventScroll: true });
   }
   function exitReader() {
     if (!dialog?.open) return;
+    closePhoto();
     hideIndex(false);
     remember();
     dialog.close();
@@ -208,6 +365,7 @@
     else { history.replaceState(null, "", location.pathname + location.search); exitReader(); }
   }
   function route() {
+    closePhoto();
     const id = slugFromHash();
     const url = location.href;
     const changed = url !== lastRoute;
@@ -223,10 +381,21 @@
     }
   }
   function navigate(id, fromIndex) {
+    const slug = chapter(id);
+    if (!slugs.includes(slug)) return;
     remember();
-    const term = normal(el("nav input").value.trim());
-    const changes = article(id)?.querySelector(".reader-changes");
-    if (term && changes && normal(changes.textContent).includes(term)) changes.open = true;
+    const hit = !id.includes("--") && index.find(row => row.article.dataset.id === slug)?.hit;
+    // A search opens the relevant line. The URL names its stable section so
+    // language changes and shared references still reach the same subject.
+    let target = null;
+    if (hit) {
+      if (hit.tagName !== "H2") {
+        target = hit;
+        for (const h of article(slug).querySelectorAll("[data-anchor]")) {
+          if (h === hit || (h.compareDocumentPosition(hit) & Node.DOCUMENT_POSITION_FOLLOWING)) id = h.dataset.anchor;
+        }
+      }
+    }
     const hash = (dialog || location.hash.startsWith("#/manual/") ? "#/manual/" : "#") + id;
     const state = { ...history.state };
     delete state.pctIndex;
@@ -242,7 +411,9 @@
     lastRoute = location.href;
     resetSearch();
     hover = keyFocus = null;
-    activate(id, !fromIndex);
+    el(".reader-hit")?.classList.remove("reader-hit");
+    target?.classList.add("reader-hit");
+    activate(id, !fromIndex, target);
   }
   if (dialog) {
     window.addEventListener("pcalc-open-manual", e => {
@@ -281,11 +452,21 @@
   // A second native modal leaves the outer reading document inert during pagination.
   // Restore the same index and search after the browser finishes its print preview.
   let printedSearch = null;
+  const paperLinks = new Map();
   let expandedForPrint = null;
   window.addEventListener("beforeprint", () => {
     if (active() && !expandedForPrint) {
-      expandedForPrint = el(".reader-changes:not([open])");
-      if (expandedForPrint) expandedForPrint.open = true;
+      closePhoto();
+      // Real DOM destinations keep PDF links local to the exported book.
+      for (const link of live.querySelectorAll("article a[data-chapter]")) {
+        const page = article(chapter(link.dataset.chapter));
+        if (!page) continue;
+        paperLinks.set(link, link.getAttribute("href"));
+        link.setAttribute("href", "#" + page.id);
+      }
+      expandedForPrint = [...live.querySelectorAll("details:not([open])")];
+      for (const section of expandedForPrint) section.open = true;
+      for (const image of live.querySelectorAll("img[loading]")) image.loading = "eager";
     }
     if (!drawer()?.open) return;
     printedSearch = el("nav input").value;
@@ -293,8 +474,10 @@
   });
   window.addEventListener("afterprint", () => {
     if (expandedForPrint) {
-      expandedForPrint.open = false;
+      for (const section of expandedForPrint) section.open = false;
       expandedForPrint = null;
+      for (const [link, href] of paperLinks) link.setAttribute("href", href);
+      paperLinks.clear();
     }
     if (printedSearch === null) return;
     if (active() && history.state?.pctIndex) {
@@ -307,6 +490,12 @@
   compact.addEventListener("change", () => { if (active()) layout(); });
   for (const media of [themeMedia, contrastMedia]) media.addEventListener("change", () => { if (active()) applyTheme(); });
   live.addEventListener("cancel", e => {
+    if (e.target === zoom()) {
+      e.preventDefault();
+      e.stopPropagation();
+      closePhoto();
+      return;
+    }
     if (e.target !== drawer()) return;
     e.preventDefault();
     e.stopPropagation();
@@ -315,14 +504,15 @@
   live.addEventListener("click", e => {
     const node = e.target.closest("button, a");
     if (!node) return;
-    if (node.matches("[data-contents]")) {
-      if (el(".reader-rail").hidden) {
-        history.replaceState({ ...history.state, pctPosition: position() }, "");
-        const state = { ...history.state, pctIndex: true };
-        if (dialog) state.pctDepth = (state.pctDepth || 0) + 1;
-        history.pushState(state, "");
-        showIndex();
-      } else el("nav input").focus();
+    if (node.matches("[data-contents], [data-find]")) find(node);
+    if (node.matches("[data-magnify]")) photo(node);
+    if (node.matches("[data-close-photo]")) closePhoto();
+    if (node.matches("[data-zoom]")) {
+      const area = el(".reader-photo");
+      const large = area.classList.toggle("unscaled");
+      node.textContent = large ? node.dataset.fit : node.dataset.enlarge;
+      area.scrollTop = 0;
+      area.scrollLeft = 0;
     }
     if (node.matches("[data-wide]")) {
       const pos = position();
@@ -332,7 +522,7 @@
     }
     if (node.matches("[data-dismiss]")) dismissIndex();
     if (node.matches("[data-print]")) window.print();
-    if (node.matches("[data-return]")) closeRoute();
+    if (node.matches("[data-return], [data-leave]")) closeRoute();
     if (node.matches("[data-clear]")) { resetSearch(); el("nav input").focus({ preventScroll: true }); }
     if (node.matches("nav a, a[data-chapter]")) {
       e.preventDefault();
@@ -341,6 +531,7 @@
   });
   live.addEventListener("change", e => {
     const pos = position();
+    if (e.target.matches("[data-finish]")) setDeck(e.target.value);
     if (e.target.matches(".reader-lang-select") && sources.has(e.target.value)) {
       remember();
       lang = e.target.value;
@@ -355,6 +546,26 @@
       restore(pos);
     }
   });
+  document.addEventListener("keydown", e => {
+    if (!active() || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || zoom()?.open) return;
+    const target = e.target;
+    if (e.key === "/" && !target.closest("input,textarea,select,[contenteditable]")) {
+      e.preventDefault();
+      find(target.closest("button,a"));
+    } else if (target.matches("nav input")) {
+      if (e.key === "Escape" && target.value) {
+        e.preventDefault();
+        resetSearch();
+      } else if (e.key === "ArrowDown" || e.key === "Enter") {
+        const match = el("nav a:not([hidden])");
+        if (match) {
+          e.preventDefault();
+          if (e.key === "Enter") navigate(match.dataset.id, drawer().open);
+          else match.focus();
+        }
+      }
+    }
+  }, true);
   live.addEventListener("input", e => { if (e.target.type === "search") filter(); });
   live.addEventListener("pointerdown", e => {
     if (e.pointerType === "touch") hover = null;

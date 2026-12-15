@@ -1,28 +1,10 @@
+import { FINANCE_MODES, financeFieldLabel } from "./instrument-directory.js";
 import { el, updateDraftText, trackDraftComposition } from "../dom.js";
 import { SVG_NS } from "../icons.js";
 import { engineCall } from "../engine.js";
 import { t, normalizeAsciiDigits, localizeDigits, calcErrorMessage, getCurrentLocale, normalizeLocale } from "../i18n.js";
 import { parseLocalizedNumber, splitLocalizedList, translateNumberDraft } from "../locale-number.js";
 
-const FINANCE_MODES = {
-  simple: { fields: "days rate pv basis", defaults: { days: "730", rate: "5", pv: "-3000" } },
-  tvm: { solve: "pmt fv pv n rate", fields: "n rate pv pmt fv payments compounds begin" },
-  cash: { solve: "npv irr nfv pbp", fields: "flows rate", defaults: { rate: "10" } },
-  amortization: { fields: "pm1 pm2 rate pv pmt payments compounds begin" },
-  conversion: { solve: "eff apr", fields: "rate compounds", defaults: { rate: "5", compounds: "6" } },
-  margin: { solve: "margin cost sell", fields: "cost sell margin", defaults: { cost: "80", sell: "100" } },
-  days: { solve: "between after before", fields: "start end days basis" },
-  depreciation: {
-    solve: "syd sl fp db rate",
-    fields: "life cost salvage rate months",
-    defaults: { rate: "20", cost: "12000" },
-  },
-  bond: {
-    solve: "price yield",
-    fields: "start end redemption coupon frequency rate price basis",
-    defaults: { rate: "4" },
-  },
-};
 const FINANCE_DEFAULTS = {
   n: "360",
   rate: "6",
@@ -48,50 +30,9 @@ const FINANCE_DEFAULTS = {
   frequency: "2",
   price: "-95.886162",
 };
-const FINANCE_CAPTIONS = {
-  n: "n",
-  rate: "I%",
-  pv: "PV",
-  pmt: "PMT",
-  fv: "FV",
-  payments: "P/Y",
-  compounds: "C/Y",
-  flows: "CF₀, CF₁, … / List 1–26",
-  basis: "D/Y",
-  pm1: "PM1",
-  pm2: "PM2",
-  margin: "MRG %",
-  start: "d₁",
-  end: "d₂",
-  days: "D",
-  life: "n",
-  months: "Y−1",
-  salvage: "FV",
-  redemption: "RDV",
-  coupon: "CPN %",
-  frequency: "M",
-  price: "PRC",
-  si: "SI",
-  sfv: "SFV",
-  sumInt: "ΣINT",
-  sumPrn: "ΣPRN",
-  periodDays: "PRD",
-  coupons: "N",
-  yield: "YLD %",
-  between: "d₂ − d₁",
-  after: "d₁ + D",
-  before: "d₁ − D",
-  first: "j = 1",
-  date: "d",
-};
 const FINANCE_INTEGERS = new Set("payments compounds basis pm1 pm2 days life months frequency".split(" "));
 
-function financeCaption(key) {
-  if (key === "cost") return t("percent.markup.cost");
-  if (key === "sell") return t("percent.markup.selling");
-  if (key === "begin") return t("finance.timing");
-  return FINANCE_CAPTIONS[key] ?? key.toUpperCase();
-}
+const financeCaption = key => financeFieldLabel(key, t);
 
 function financeDefaults(mode) {
   const spec = FINANCE_MODES[mode];

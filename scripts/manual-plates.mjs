@@ -1,0 +1,280 @@
+// Capture the actual PCT keypad and localized LCDs for the offline book.
+// Run against a built app. The output directory is only for reviewing new plates.
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { chromium } from "playwright-core";
+import { findLocalBrowser } from "./browser-boot.mjs";
+import { languageMenu } from "../Documentation/manual-source/examples.mjs";
+
+const out = resolve(process.argv[2] || "target/manual-plates");
+mkdirSync(out, { recursive: true });
+const url = pathToFileURL(resolve(process.argv[3] || "target/web-single/portable-calculator-tool.html")).href;
+const browser = await chromium.launch({ executablePath: findLocalBrowser(), args: ["--mute-audio"] });
+try {
+  // Fresh profile for each sequence keeps these illustrations independent.
+  for (const batch of ["overview", "inputs", "results"]) {
+    if (process.argv[5] && process.argv[5] !== batch) continue;
+    for (const [lang] of languageMenu) {
+      if (process.argv[4] && process.argv[4] !== "all" && process.argv[4] !== lang) continue;
+      const page = await browser.newPage({
+        viewport: { width: 1536, height: 1000 }, deviceScaleFactor: 2, reducedMotion: "reduce",
+      });
+      page.setDefaultTimeout(7000);
+      const press = id => page.locator('[data-key-id="' + id + '"]').click();
+      const card = page.locator("#card-scientific");
+      const lcd = page.locator("#sciLcd");
+      const shoot = async (name, clip) => {
+        await page.mouse.move(2, 2);
+        await page.evaluate(() => document.fonts.ready);
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const image = await page.screenshot({ clip, animations: "disabled", caret: "hide" });
+        writeFileSync(join(out, name + ".png"), image);
+      };
+      await page.goto(url + "?view=scientific&lang=" + lang);
+      await page.locator('html[data-engine-ready="true"]').waitFor();
+      assert.equal(await page.locator("html").getAttribute("lang"), lang);
+      const screen = async name => shoot(lang + "-" + name, await lcd.boundingBox());
+      const box = id => page.locator("#" + id);
+      const geometry = async node => {
+        await node.waitFor({ state: "visible" });
+        return node.boundingBox();
+      };
+      const area = async (name, start, end = start) => {
+        const first = await geometry(start);
+        const last = await geometry(end);
+        const left = Math.min(first.x, last.x), right = Math.max(first.x + first.width, last.x + last.width);
+        await shoot(lang + "-" + name, { x: left, y: first.y, width: right - left, height: last.y + last.height - first.y });
+      };
+      const field = key => page.locator(".lcd-content [data-graph-field=" + key + "]");
+      const open = async name => {
+        await press("home");
+        await page.locator("#sciHomeGrid [data-app=" + name + "]").click();
+        await page.locator('#card-scientific[data-lcd-app="' + name + '"]').waitFor();
+        await page.waitForTimeout(110);
+      };
+      const fill = async (kind, values) => {
+        for (const [field, value] of Object.entries(values)) {
+          const node = kind.startsWith("#") ? page.locator(kind + field) : lcd.locator("[data-" + kind + "-field=" + field + "]");
+          if (await node.evaluate(n => n.tagName) === "SELECT") await node.selectOption(value);
+          else await node.fill(value);
+        }
+      };
+      const graph = spec => fill("graph", spec);
+      if (batch === "overview") {
+        if (lang === "en") for (const finish of ["daylight", "retro", "obsidian"]) {
+          await page.locator("#settingsBtn").click();
+          await page.locator("[data-settings-target=scientific]").click();
+          await page.locator('[data-sci-finish-choice="' + finish + '"]').click();
+          await page.locator('html[data-sci-finish="' + finish + '"]').waitFor();
+          await page.keyboard.press("Escape");
+          await page.locator("#settingsModal").waitFor({ state: "hidden" });
+          const rect = await card.boundingBox();
+          const bottom = await page.locator(".instrument-glass").boundingBox();
+          const y = Math.round(bottom.y + bottom.height);
+          await shoot("deck-" + finish, { x: Math.round(rect.x + 15), y,
+            width: Math.round(rect.width - 30), height: Math.round(rect.y + rect.height - y - 28) });
+        }
+        await page.locator("#sciExprInput").fill("1/3+1/6");
+        await press("exe");
+        await page.waitForFunction(() => document.getElementById("sciDisplay").textContent !== "0");
+        await screen("answer");
+        await press("catalog");
+        await screen("catalog");
+        await press("home");
+        await page.locator("#sciLcd [data-app=calculate]").first().waitFor();
+        await screen("home");
+        await page.locator("#sciLcd [data-app=settings]").first().click();
+        await screen("settings");
+        await press("back");
+        await press("back");
+        await area("companion", page.locator(".companion-header"), page.locator(".sci-wb-topbar"));
+        for (const [index, id] of ["calculus", "complex", "base"].entries()) {
+          await open("calculate");
+          await press("tools");
+          await press(String(index + 1));
+          await page.locator('#card-scientific[data-lcd-app="' + id + '"]').waitFor();
+          await screen(id);
+        }
+        for (const app of ["equation", "distribution", "inequality", "recursion", "conic", "graph3d", "dynamic", "database", "financial", "probsim", "projected", "matrix", "geometry", "graph"]) {
+          await open(app);
+          if (app === "equation") await fill("#sci-equation-", { b: "0", c: "-4" });
+          if (app === "matrix") await fill("#sci-matrix-", { action: "det", A00: "1", A01: "2", A10: "3", A11: "4" });
+          if (app === "distribution") await fill("#sci-distribution-", { action: "binomial", n: "4", x: "2", query: "cdf" });
+          if (app === "inequality") {
+            await lcd.locator("[data-field=coefficients]").fill("1;-5;6");
+            await lcd.locator("[data-field=relation]").selectOption("lt");
+          }
+          if (app === "recursion") {
+            await lcd.locator("[data-field=seeds]").fill("1");
+            await lcd.locator("[data-field=rhs]").fill("2*a(n)");
+            await lcd.locator("[data-field=count]").fill("4");
+            await lcd.locator("[data-field=rhs]").focus();
+          }
+          if (app === "probsim") await fill("prob", { kind: "dice", trials: "60", seed: "123" });
+          if (app === "graph3d") {
+            await fill("g3", { kind: "sphere", radius: "5" });
+            await lcd.locator("[data-g3-action=draw]").click();
+            await lcd.locator("[data-g3-mode=graph]").waitFor();
+          }
+          if (app === "conic") await graph({ model: "ellipse", params: "0;0;5;3" });
+          if (app === "graph" || app === "dynamic") {
+            if (app === "graph") await press("prev");
+            await graph({ y1: "", y0: app === "graph" ? "x^2-4" : "A*x^2" });
+            await press("exe");
+            if (app === "graph") {
+              await lcd.locator(".ig-window[data-review]").waitFor();
+              await graph({ xMin: "-3", xMax: "3", yMin: "-5", yMax: "5" });
+              await screen("window");
+              await press("exe");
+              await lcd.locator(".ig-canvas").waitFor();
+            }
+          }
+          await screen(app);
+          if (["equation", "matrix", "distribution", "probsim", "inequality", "recursion"].includes(app)) {
+            await press("exe");
+            await page.waitForTimeout(200);
+            await screen(app + "-result");
+          }
+        }
+        await area("tabs", box("mainToolTabs"));
+        const tab = id => box("tab" + id + "Btn").click();
+        await tab("Standard");
+        await page.setViewportSize({ width: 1152, height: 836 });
+        for (const token of ["2", "add", "3", "mul", "4", "equals"])
+          await page.locator('[data-std-key="' + token + '"]').click();
+        await box("stdDisplay").filter({ hasText: "20" }).waitFor();
+        await area("standard", box("card-standard"));
+        await tab("Programmer");
+        await box("progWidthByte").click();
+        await box("progRowHex").click();
+        for (let n = 0; n < 2; n++) await page.locator('[data-prog-key="f"]').click();
+        await box("progRowDec").filter({ hasText: "255" }).waitFor();
+        await area("programmer", box("card-programmer"));
+        await tab("Units");
+        await box("unitsFromSelect").selectOption("in");
+        await box("unitsToSelect").selectOption("m");
+        await box("unitsValueInput").fill("1");
+        await box("calcUnitsBtn").click();
+        await box("unitsResult").filter({ hasText: "0254" }).waitFor();
+        await area("units", box("unitsFromSelect").locator("xpath=../.."), box("unitsResult"));
+        await tab("Percent");
+        await box("changeOrig").fill("80");
+        await box("changeNew").fill("100");
+        await box("calcChangeBtn").click();
+        await box("changeResult").filter({ hasText: "25" }).waitFor();
+        await area("percent", box("card-change"));
+        await tab("Date");
+        await page.locator("#dctModeStrip button").nth(2).click();
+        await box("addStart").fill("2024-01-31");
+        await box("addMonths").fill("1");
+        await box("calcAddBtn").click();
+        await box("addResult").filter({ hasText: "29" }).waitFor();
+        await area("date", box("card-add"));
+      } else if (batch === "inputs") {
+        await open("calculate");
+        await box("sciExprInput").fill("1/0");
+        await press("exe");
+        await box("sciError").waitFor();
+        await screen("error");
+        await press("ac");
+        await open("equation");
+        await fill("#sci-equation-", {action: "solver", equation:"H=V*T", target:"V", bindings:"H=12; T=2", x0:"1"});
+        await box("sci-equation-target").focus();
+        await screen("solver");
+        await press("exe");
+        await card.and(page.locator('[data-lcd-tab="result"]')).waitFor();
+        const messages = JSON.parse(readFileSync(resolve("web/i18n", lang + ".json"), "utf8"));
+        assert((await lcd.innerText()).includes(messages["sci.solveRange"]), lang + " solver warning");
+        await screen("solver-result");
+        await open("sheet");
+        await lcd.locator("[data-address=C1]").click();
+        await lcd.locator("[data-field=source]").fill("=A1*B1");
+        await screen("sheet-input");
+        await press("exe");
+        await lcd.locator("[data-address=C1]").filter({hasText:"12"}).waitFor();
+        await screen("sheet");
+        await open("database");
+        await fill("db", { search: "79" });
+        await lcd.locator("[data-db-entry]").first().click();
+        await screen("gold");
+        await open("financial");
+        await fill("finance", { mode:"tvm", n:"24", pv:"1200", fv:"0", rate:"0", payments:"12", compounds:"12" });
+        await lcd.locator("[data-finance-field=n]").focus();
+        await screen("loan");
+        await press("exe");
+        await lcd.locator("[data-finance-result]").first().waitFor();
+        await screen("loan-result");
+        await open("geometry");
+        const draw = async (group, tool, spec) => {
+          await lcd.locator("[data-geo-group=" + group + "]").click();
+          await lcd.locator("[data-geo-tool=" + tool + "]").click();
+          await fill("geo",spec);
+          await lcd.locator("[data-geo-action=apply]").click();
+          await lcd.locator("[data-geo-action=apply]").waitFor({state:"hidden"});
+        };
+        for (const [x, y] of [["-6","4"],["-6","-4"],["6","-4"]]) await draw("draw","point",{x,y});
+        await draw("draw","polygon",{ref0:"A",ref1:"B",ref2:"C"});
+        await screen("triangle");
+        await draw("measure","angle",{ref0:"A",ref1:"B",ref2:"C"});
+        await screen("angle");
+      } else if (batch === "results") {
+        await open("conic");
+        await graph({ model: "ellipse", params: "0;0;5;3" });
+        await press("exe");
+        await lcd.locator(".ig-canvas").waitFor();
+        const graphWindow = async (wide, high) => {
+          await press("tools");
+          await press("1");
+          await graph({ xMin: "-" + wide, xMax: wide, yMin: "-" + high, yMax: high });
+          await press("exe");
+          await lcd.locator(".ig-canvas").waitFor();
+        };
+        await graphWindow("9","4");
+        await screen("ellipse");
+        await open("projected");
+        await press("exe");
+        await lcd.locator(".ig-canvas").waitFor();
+        await graphWindow("2.9","1.3");
+        await screen("circle");
+        await open("graph");
+        await press("prev");
+        await graph({ y1: "", y0: "x^2-4" });
+        await press("exe");
+        await lcd.locator(".ig-window[data-review]").waitFor();
+        await graph({ xMin: "-3", xMax: "3", yMin: "-5", yMax: "5" });
+        await press("exe");
+        await lcd.locator(".ig-canvas").waitFor();
+        await press("tools");
+        await screen("graph-tools");
+        await press("6");
+        await graph({ start: "-2", step: "1", count: "5" });
+        await press("exe");
+        await lcd.locator("table").first().waitFor();
+        await screen("graph-values");
+        await open("stat");
+        await lcd.locator("[data-stat-field=csv]").setInputFiles({ name: "pairs.csv", mimeType:"text/csv", buffer:Buffer.from("1,3\n2,5\n3,7\n4,9\n") });
+        await lcd.locator("[data-stat-cell]").filter({hasText:/9|٩/}).first().waitFor();
+        await screen("stat");
+        await press("next");
+        await fill("stat",{ forecast:"5" });
+        await press("exe");
+        await lcd.locator("[data-stat-result]").first().waitFor();
+        await lcd.locator('[data-stat-result="forecast"]').filter({hasText:/11|١١/}).waitFor();
+        await screen("line");
+        await press("home");
+        await lcd.locator("[data-app=settings]").first().click();
+        await press("0");
+        await screen("start");
+        await press("back");
+        await press("2");
+        await screen("deg");
+      }
+      console.log(batch, lang);
+      await page.close();
+    }
+  }
+} finally {
+  await browser.close();
+}

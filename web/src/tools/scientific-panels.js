@@ -1,88 +1,13 @@
 /* Data entry for the Scientific workbench. Each form submits a closed Rust op.
  * Decimal inputs stay strings. Floating graph and distribution inputs are parsed
  * explicitly, so a blank field can never be silently submitted as zero. */
+import { SCI_OPERATIONS } from "./instrument-directory.js";
 import { engineCall } from "../engine.js";
 import { el, updateDraftText, trackDraftComposition } from "../dom.js";
 import { getCurrentLocale, localizeDigits, normalizeAsciiDigits, normalizeLocale, t } from "../i18n.js";
 import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList, translateNumberDraft, formatLocaleScalarInput } from "../locale-number.js";
 import { textbookExpression, textbookMatrix } from "./textbook.js";
 
-const SCI_OPERATIONS = {
-  calculus: [
-    ["derivative", "d/dx"],
-    ["secondDerivative", "d²/dx²"],
-    ["integral", "∫ dx"],
-    ["improperIntegral", "sci.improper"],
-    ["sum", "Σ"],
-    ["product", "Π"],
-  ],
-  complex: [
-    ["add", "A + B"],
-    ["sub", "A − B"],
-    ["mul", "A × B"],
-    ["div", "A ÷ B"],
-    ["abs", "|A|"],
-    ["arg", "arg(A)"],
-    ["conj", "conj(A)"],
-    ["pow", "Aᴮ"],
-    ["polar", "r ∠ θ → a + bi"],
-    ["toPolar", "a + bi → r ∠ θ"],
-  ],
-  equation: [
-    ["quadratic", "sci.quadratic"],
-    ["cubic", "sci.cubic"],
-    ["quartic", "lcd.quartic"],
-    ["quintic", "lcd.quintic"],
-    ["sextic", "lcd.sextic"],
-    ["linear", "sci.linear"],
-    ["root", "sci.root"],
-    ["solveN", "SolveN"],
-    ["solver", "sci.solver"],
-  ],
-  matrix: [
-    ["add", "A + B"],
-    ["sub", "A − B"],
-    ["mul", "A × B"],
-    ["rref", "RREF(A)"],
-    ["det", "det(A)"],
-    ["inverse", "A⁻¹"],
-    ["transpose", "Aᵀ"],
-    ["scale", "sA"],
-    ["pow", "Aⁿ"],
-    ["abs", "|Aᵢⱼ|"],
-    ["identity", "Iₙ"],
-    ["rowSwap", "Rᵢ ↔ Rⱼ"],
-    ["rowScale", "Rᵢ ← sRᵢ"],
-    ["rowAdd", "Rᵢ ← Rᵢ + sRⱼ"],
-    ["augment", "[A | B]"],
-    ["eigen", "sci.eigen"],
-    ["dot", "u · v"],
-    ["cross", "u × v"],
-    ["norm", "|u|"],
-    ["unit", "u / |u|"],
-    ["angle", "∠(u,v)"],
-    ["vAdd", "u + v"], ["vSub", "u − v"], ["vScale", "su"],
-  ],
-  stat: [
-    ["summary", "sci.summary"],
-    ["paired", "lcd.paired"],
-    ["linearReg", "y = a + bx"],
-    ["quadraticReg", "y = a + bx + cx²"],
-    ["exponentialReg", "y = a·exp(bx)"],
-    ["logarithmicReg", "y = a + b·ln(x)"],
-    ["powerReg", "y = a·xᵇ"],
-  ],
-  distribution: [
-    ["normal", "N(μ, σ²)"],
-    ["binomial", "Bin(n, p)"],
-    ["poisson", "Pois(λ)"],
-    ["geometric", "Geo(p)"],
-    ["hypergeometric", "Hypergeo(N,M,n)"],
-    ["studentT", "t(ν)"],
-    ["chiSquare", "χ²(ν)"],
-    ["f", "F(d₁,d₂)"],
-  ],
-};
 const SCI_STATS = [
   ["n", "n"],
   ["mean", "x̄"],
@@ -419,13 +344,30 @@ function sciencePlot(points, observations, range = null) {
 function byLcdFace() {
   return document.getElementById("card-scientific");
 }
+
+// Localize the explanatory text and preserve machine identifiers, raw
+// response objects and any as-yet untranslated warning without alteration.
+const scienceMessageKeys = new Map([
+  ["Bounded numerical search; does not prove uniqueness or absence of other roots.", "sci.solveRange"],
+  ["Finite-precision numerical evaluation.", "sci.finiteMath"],
+  ["The error estimate is heuristic. Finite samples can miss narrow peaks or interior singularities.", "sci.limitedSamples"],
+  ["The exact array holds fractions; the value array gives decimal projections.", "sci.fractionTable"],
+  ["Residual is the infinity norm of A times its computed inverse minus I. It does not bound forward error.", "sci.inverseResidual"],
+  ["converged", "sci.goalMet"], ["stalled", "sci.goalStalled"],
+  ["no_sign_change", "sci.goalNoSign"], ["domain_error", "sci.goalDomain"], ["not_converged", "sci.goalMissed"],
+]);
+
 export function scienceDiagnosticRows(data) {
   const labels = {method:"sci.method", methodMetadata:"sci.method", status:"sci.status", arithmeticTier:"sci.tier",
     warnings:"sci.warnings", limitations:"sci.limits", assumptions:"sci.assumptions",
     errorEstimate:"ε", evaluations:"N", conditionEstimate:"κ", iterations:"k", residualRms:"RMS", converged:"✓"};
   return Object.entries(labels).filter(([k]) => Object.hasOwn(data, k)).flatMap(([key,label]) => {
     const value = data[key];
-    const format = v => typeof v === "object" && v !== null ? JSON.stringify(v) : String(v ?? "—");
+    const format = v => {
+      if (key === "converged" && typeof v === "boolean") return v ? t("sci.reached") : t("sci.notReached");
+      if (["status","warnings","limitations"].includes(key) && scienceMessageKeys.has(v)) return t(scienceMessageKeys.get(v));
+      return typeof v === "object" && v !== null ? JSON.stringify(v) : String(v ?? "—");
+    };
     const parts = Array.isArray(value) ? value.map(format) : [format(value)];
     return parts.length ? [[label.startsWith("sci.") ? t(label) : label, parts.join(" · ")]] : [];
   });

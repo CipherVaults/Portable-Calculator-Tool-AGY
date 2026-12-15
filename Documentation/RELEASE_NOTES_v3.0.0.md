@@ -18,16 +18,23 @@ Scientific opens in **Calculate**. Press **HOME** to see the 17 apps and the new
 | Change the formula you just evaluated | Choose **Edit the formula** in the same setting. |
 | Draw without confirming the axes each time | Open Graph & Table, press the instrument’s Settings key and turn off **Check range before drawing**. You can still open **View window** to change the limits. |
 | Keep Retro keys with a dark workspace | Open **Settings → Scientific → AGY-100 Pro finish** and select **Retro Grey**. Changing the app theme keeps the same calculator in the main window and Mini. |
-| Look up a feature offline | Open **Manual** and search the 18 chapters. Quick start includes a short guide to the changes in all 12 interface languages. |
+| Look up a feature offline | Open **Manual** and press `/` to search the 44 chapters. Open a picture to enlarge it. **About PCT** goes directly to the last chapter. |
 
 Obsidian brings back the gold keys and blue details of v2.3. Fine-grained charcoal surrounds the keys. A gold line marks your place in the manual, with warm 18 px text on smooth pages at default scale. The reading area stays clear of texture, including in the standalone manual.
 
 The P on the title bar, in Mini and in About follows your app theme. Obsidian uses a gold P, Daylight uses a deep blue P on ivory and Retro has a stepped navy P. The Windows executable uses gold. The calculator uses the same three finishes as the 3D material study. The shell, keys and glass use pre-rendered materials. The LCD, lettering and controls stay live. New calculators and those previously set to follow the app start in Obsidian. Existing fixed finishes stay in place.
 
+## Inside the new manual
+
+Open **Manual → Finding your way around** to find the HOME map and the function reference. Examples show what to enter, what to expect and which settings affect the result. The other workspaces, shortcuts, storage, backups and error messages have their own sections. On a wide screen the sides show the index and the sections of the current chapter. On a phone the contents panel closes when you choose a topic.
+
+**Technical reference** explains numerical precision, known limitations, data editions and the checks behind a result. The [reviewer guide](REVIEWER_GUIDE.md) gives the commands and primary references for independent review.
+
 ## More ways to work
 
 - Store named matrices and vectors, work with complex matrix entries and solve polynomials up to degree six. Spreadsheet supports 2,048 cells. Recurrence can produce 999 rows.
 - Use weighted regression, binomial confidence intervals and one-way Welch ANOVA. The calculator distinguishes exact expressions, decimal arithmetic and numerical estimates. [Methods and limits](SCIENTIFIC_METHODS_AND_LIMITS.md) explains where rounding and search bounds matter.
+- A vertical hyperbola now shows the correct formula. Axis-aligned conics preserve zero coordinates and small offsets. Regression plots also work in the single-file calculator.
 - Graph labels keep their natural width. The plot looks for space around curves and markers. The accessible description retains the full formulas.
 - Switch languages while editing. Graph ranges keep their numerical meaning when the decimal separator changes. Japanese, Chinese and Korean keyboard composition can finish before the calculator handles a command.
 

@@ -59,6 +59,7 @@ const JS_BUNDLE_ORDER = [
   "src/history-dock.js",
   "src/tools/distribution-data.js",
   "src/tools/catalog-history.js",
+  "src/tools/instrument-directory.js",
   "src/storage-core.js",
   "src/platform-capabilities.js",
   "src/key-samples.js",
@@ -171,7 +172,14 @@ function copyDirClean(srcDir, dstDir) {
 }
 
 function stripModuleSyntax(code) {
-  let out = code.replace(/^import\s+[\s\S]*?\s+from\s+["'][^"']+["'];?\r?\n?/gm, "");
+  // This concatenator keeps the original declarations. A renamed, default
+  // or namespace import would leave an unbound name in the single-file app.
+  let out = code.replace(/^import\s+([\s\S]*?)\s+from\s+["'][^"']+["'];?\r?\n?/gm, (_, names) => {
+    if (!/^\{[\w$,\s]*\}$/.test(names) || /\bas\b/.test(names)) {
+      throw new Error("Standalone build requires named imports without aliases: " + names.trim());
+    }
+    return "";
+  });
   out = out.replace(/^export\s+(async\s+function|function|const|let|class)\b/gm, "$1");
   return out.trim();
 }

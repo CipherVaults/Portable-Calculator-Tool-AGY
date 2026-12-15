@@ -1136,9 +1136,20 @@ fn parse_mini_view(raw: &str) -> Option<&'static str> {
     }
 }
 
+// The contents, reading column and outline fit together from 76 rem.
+// Work in logical units so a high-DPI laptop uses the two-column layout
+// when the full width would leave no room for the window frame.
+fn manual_viewport(width: f64, height: f64) -> (f64, f64) {
+    (
+        (width - 40.0).clamp(480.0, 1480.0),
+        (height - 76.0).clamp(420.0, 940.0),
+    )
+}
+
 #[tauri::command]
 pub async fn open_manual_window(
     app: AppHandle,
+    window: WebviewWindow,
     theme: Option<String>,
     lang: Option<String>,
     scale: Option<String>,
@@ -1164,13 +1175,34 @@ pub async fn open_manual_window(
             scale.as_deref(),
             contrast.as_deref(),
         );
+        let monitor = window
+            .current_monitor()
+            .ok()
+            .flatten()
+            .or_else(|| app.primary_monitor().ok().flatten());
+        let (width, height) = monitor
+            .as_ref()
+            .map(|mon| {
+                let size = mon.work_area().size.to_logical::<f64>(mon.scale_factor());
+                manual_viewport(size.width, size.height)
+            })
+            .unwrap_or((1020.0, 740.0));
         let builder = WebviewWindowBuilder::new(&app, "manual", WebviewUrl::App(url.into()))
             .title("Portable Calculator Tool — User Manual")
             .additional_browser_args(WEBVIEW_ARGS)
-            .inner_size(1020.0, 740.0)
-            .min_inner_size(640.0, 520.0)
+            .inner_size(width, height)
+            .min_inner_size(480.0, 420.0)
+            .background_color(launch_surface(theme.as_deref(), contrast.as_deref(), None))
+            .visible(false)
             .resizable(true);
-        build_window(&app, builder).map_err(|_| "manual_window_failed".to_string())?;
+        let reader = build_window(&app, builder).map_err(|_| "manual_window_failed".to_string())?;
+        if let (Some(mon), Ok(frame)) = (monitor, reader.outer_size()) {
+            let area = mon.work_area();
+            let x = area.position.x + (area.size.width.saturating_sub(frame.width) / 2) as i32;
+            let y = area.position.y + (area.size.height.saturating_sub(frame.height) / 2) as i32;
+            let _ = reader.set_position(tauri::PhysicalPosition::new(x, y));
+        }
+        reveal_window(&reader);
         Ok(())
     })
     .await
@@ -1412,6 +1444,15 @@ pub fn report_smoke_result(app: AppHandle, state: State<'_, AppState>, ok: bool,
 mod tests {
     use super::*;
     use serde_json::Value;
+
+    #[test]
+    fn manual_uses_available_desktop_width_with_room_for_the_title_bar() {
+        assert_eq!(manual_viewport(1920.0, 1040.0), (1480.0, 940.0));
+        assert_eq!(manual_viewport(1366.0, 728.0), (1326.0, 652.0));
+        assert_eq!(manual_viewport(1280.0, 680.0), (1240.0, 604.0));
+        assert_eq!(manual_viewport(1024.0, 544.0), (984.0, 468.0));
+        assert_eq!(manual_viewport(760.0, 1140.0), (720.0, 940.0));
+    }
 
     #[test]
     fn placement_respects_scaled_taskbars_and_negative_origins() {

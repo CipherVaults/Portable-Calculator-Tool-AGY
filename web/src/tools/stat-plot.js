@@ -1,5 +1,5 @@
 import { SVG_NS } from "../icons.js";
-import { formatLocaleScalarInput as labelNumber } from "../locale-number.js";
+import { formatLocaleScalarInput } from "../locale-number.js";
 
 function statSvg(tag, attrs, text) {
   const node = document.createElementNS(SVG_NS, tag);
@@ -38,7 +38,7 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
               ...attrs,
             });
       mark.append(
-        statSvg("title", {}, labelNumber(id) + " · " + labelNumber(Number((100 * fraction).toPrecision(5))) + "%"),
+        statSvg("title", {}, formatLocaleScalarInput(id) + " · " + formatLocaleScalarInput(Number((100 * fraction).toPrecision(5))) + "%"),
       );
       svg.append(mark);
       if (fraction >= 0.055) {
@@ -47,7 +47,7 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
           statSvg(
             "text",
             { x, y, class: "stat-pie-label", "text-anchor": "middle" },
-            labelNumber(id),
+            formatLocaleScalarInput(id),
           ),
         );
       }
@@ -97,7 +97,7 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
   // on first display without clipping the density or changing its scale.
   const density = yMin >= 0 && layers.every(l => l.kind === "density" || l.kind === "tails");
   yMin = density ? Math.max(0, yc - spanY / 2) : yc - spanY / 2;
-  const number = (n) => labelNumber(Number(n.toPrecision(3)));
+  const number = (n) => formatLocaleScalarInput(Number(n.toPrecision(3)));
   const ordinates = Array.from({ length: 5 }, (_, i) => number(yMin + (spanY * i) / 4));
   // Reserve space for thin tails and negative or exponential labels.
   const left = Math.max(45, 9 + 7 * Math.max(...ordinates.map(text => text.length)));
@@ -147,7 +147,7 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
             "text-anchor": i === 0 ? "start" : i === categories.length - 1 ? "end" : "middle",
             class: "stat-tick",
           },
-          (layers[0].kind === "interaction" ? "A = " : "") + labelNumber(level),
+          (layers[0].kind === "interaction" ? "A = " : "") + formatLocaleScalarInput(level),
         ),
       );
     });
@@ -226,7 +226,7 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
             "data-stat-cutoff": side,
           });
           marker.append(
-            statSvg("title", {}, (side === "left" ? "x ≤ " : "x ≥ ") + labelNumber(cut)),
+            statSvg("title", {}, (side === "left" ? "x ≤ " : "x ≥ ") + formatLocaleScalarInput(cut)),
           );
           g.append(marker);
         }

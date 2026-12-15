@@ -1,0 +1,368 @@
+// Exercise the independent reader and replay the answer tables in the actual offline app.
+// Smoke tests of transcribed examples are separate from numerical acceptance limits.
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { chromium } from "playwright-core";
+import { findLocalBrowser } from "./browser-boot.mjs";
+import { operationCases, conicExamples, sheetExamples, financialExamples } from "./manual-operations.mjs";
+import { chapterOrder, languageMenu, functionExamples } from "../Documentation/manual-source/examples.mjs";
+
+function numbers(value) {
+  return value.replaceAll("−","-").replace(/- +(?=\d)/g, "-").match(/-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g) || [];
+}
+
+function verify(label, actual, expected) {
+  const values = numbers(actual).map(Number);
+  const context = label + " → " + actual + " (expected " + expected + ")";
+  assert(values.length && values.every(Number.isFinite), context);
+  const [value] = values;
+  if (label === "RanList#(3)") {
+    assert(values.length === 3 && values.every(x => x >= 0 && x < 1), context);
+    return;
+  }
+  if (label === "Ran#") return assert(values.length === 1 && value >= 0 && value < 1, context);
+  if (label === "RanInt#(1,6)") return assert(values.length === 1 && Number.isInteger(value) && value >= 1 && value <= 6, context);
+  if (label === "RanBin#(10,0.5)") return assert(values.length === 1 && Number.isInteger(value) && value >= 0 && value <= 10, context);
+  if (label === "RanNorm#(0,1)") return assert.equal(values.length, 1, context);
+  const wanted = numbers(expected.split("→").at(-1));
+  assert.equal(values.length, wanted.length, context);
+  for (const [i, target] of wanted.entries()) {
+    const digits = target.split(".")[1]?.length;
+    // Allow half of the last printed decimal place only where the example
+    // explicitly rounds. Approximate integers have no such allowance.
+    const allowance = expected.includes("≈") && digits ? 0.5 * 10 ** -digits : 0;
+    assert(Math.abs(values[i] - Number(target)) <= allowance + 1e-9, context);
+  }
+  if (label === "15/60▶Simp") assert.equal(actual, "5/20", context);
+}
+
+async function answers(page) {
+  const keys = (...ids) => page.evaluate(list => {
+    for (const id of list) document.querySelector('[data-key-id="' + id + '"]').click();
+  }, ids);
+  const formula = page.locator("#sciExprInput");
+  async function calculate(text) {
+    await keys("ac");
+    await formula.fill(text);
+    const result = await page.evaluate(() => new Promise(resolve => {
+      const display = document.querySelector("#sciDisplay");
+      const error = document.querySelector("#sciError");
+      const finish = failed => {
+        output.disconnect();
+        errors.disconnect();
+        clearTimeout(timeout);
+        resolve({ value: display.textContent, error: failed });
+      };
+      const output = new MutationObserver(() => { if (display.textContent) finish(""); });
+      const errors = new MutationObserver(() => {
+        if (!error.classList.contains("hidden") && error.textContent) finish(error.textContent);
+      });
+      output.observe(display, { childList: true, characterData: true, subtree: true });
+      errors.observe(error, { childList: true, attributes: true, characterData: true, subtree: true });
+      const timeout = setTimeout(() => finish("timeout"), 8000);
+      document.querySelector('[data-key-id="exe"]').click();
+    }));
+    assert(!result.error, text + " → " + result.error);
+    return result.value;
+  }
+  let entries = 0;
+  for (const [text, expected] of Object.values(functionExamples)) {
+    if (text === "Ans+1") assert.equal(await calculate("5"), "5");
+    if (text === "List 1") await calculate("{1,2,3}→List 1");
+    verify(text, await calculate(text), expected);
+    ++entries;
+  }
+
+  let panels = 0;
+  for (const [app, cases] of Object.entries(operationCases)) {
+    await keys("home");
+    const tools = app === "complex" || app === "calculus";
+    await page.locator("#sciHomeGrid [data-app=" + (tools ? "calculate" : app) + "]").click();
+    if (tools) await keys("tools", app === "complex" ? "2" : "1");
+    const prefix = "sci-" + app + "-";
+    const field = id => page.locator("#" + prefix + id);
+    for (const [id, [args, , expected]] of Object.entries(cases)) {
+      if (!await field("action").isVisible()) await keys("prev");
+      await field("action").selectOption(id);
+      if (await field("size").isVisible()) await field("size").selectOption(["dot","cross"].includes(id) ? "3" : "2");
+      await page.evaluate(({ prefix, args }) => {
+        const elements = [...document.querySelectorAll('input[id^="' + prefix + '"]')].filter(n => n.getBoundingClientRect().height);
+        for (const [i, value] of args.entries()) {
+          const node = elements[i];
+          node.value = value;
+          node.dispatchEvent(new Event("input", { bubbles: true }));
+          node.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      }, { prefix, args });
+      await keys("exe");
+      await page.locator('#card-scientific[data-lcd-tab="result"]').waitFor({ state: "attached" });
+      const lcd = await page.locator("#sciLcdViewport").innerText();
+      let result = lcd.split(/\n(?:Method|Arithmetic precision|Lft)/)[0].replace(/λ\d+ = /g, "");
+      if (app === "distribution") {
+        assert(result.startsWith("P(X ≤ "), result);
+        result = result.split("≈")[1].split("\np")[0];
+      }
+      verify(app + "." + id, result, expected);
+      ++panels;
+    }
+  }
+  return { entries, panels };
+}
+
+async function checkForms(page) {
+  const lcd = page.locator("#sciLcd");
+  const key = id => page.locator('[data-key-id="' + id + '"]').click();
+  const pick = async id => {
+    await key("home");
+    await lcd.locator("[data-app=" + id + "]").click();
+  };
+  await pick("conic");
+  const field = id => lcd.locator("[data-graph-field=" + id + "]");
+  for (const [id, [values, results]] of Object.entries(conicExamples)) {
+    await field("model").selectOption(id);
+    const label = await field("model").locator("option:checked").textContent();
+    if (id === "hyperbolaY") assert.equal(label, "(y−k)²/a²−(x−h)²/b²=1");
+    if (id === "hyperbolaX") assert.equal(label, "(x−h)²/a²−(y−k)²/b²=1");
+    if (id === "general") {
+      for (const [i, name] of [..."ABCDEF"].entries()) await field(name).fill(String(values[i]));
+    } else {
+      await field("params").fill(values.join(";"));
+    }
+    await key("exe");
+    await lcd.locator(".ig-canvas").waitFor();
+    await key("next");
+    await lcd.locator(".ig-features div").first().waitFor();
+    const lines = (await lcd.locator(".ig-features").innerText()).replaceAll("−", "-").split("\n");
+    assert(!lines.some(line => line.includes("+ -")), lines.join(" / "));
+    for (const expected of results) assert(lines.includes(expected), id + ": " + expected + " missing in " + lines.join(" / "));
+    await key("prev");
+    await key("prev");
+  }
+  console.log("Conic forms OK: " + Object.keys(conicExamples).length + " equations and feature sets.");
+
+  for (const [mode, [args, expected]] of Object.entries(financialExamples)) {
+    await pick("financial");
+    for (const [name, value] of Object.entries({ mode, ...args })) {
+      const node = lcd.locator("[data-finance-field=" + name + "]");
+      if (await node.evaluate(n => n.tagName) === "SELECT") await node.selectOption(value);
+      else await node.fill(value);
+    }
+    const names = await lcd.locator("[data-finance-field]").evaluateAll(nodes => nodes.map(n => n.dataset.financeField));
+    assert.deepEqual(names.sort(), Object.keys({ mode, ...args }).sort(), mode + " inputs");
+    await key("exe");
+    for (const [id, result] of Object.entries(expected)) {
+      const node = lcd.locator("[data-finance-result=" + id + "]");
+      await node.waitFor();
+      assert.equal(await node.textContent(), result, mode + "." + id);
+    }
+    await key("prev");
+  }
+  console.log("Financial OK: " + Object.keys(financialExamples).length + " modes, inputs and answers.");
+  await pick("sheet");
+  const cell = addr => lcd.locator("[data-address=" + addr + "]").first();
+  const put = async (addr, expression, value) => {
+    await cell(addr).click();
+    await lcd.locator("[data-field=source]").fill(expression);
+    await key("exe");
+    await page.waitForFunction(([addr, prefix]) => document.querySelector(
+      "#sciLcd [data-address=" + addr + "]")?.textContent?.trim().startsWith(prefix),
+      [addr, value.startsWith("≈") ? numbers(value)[0].slice(0, 7) : value]);
+    verify(addr + " " + expression, await cell(addr).textContent(), value);
+  };
+  await put("A1", "2", "2");
+  await put("A2", "4", "4");
+  await put("A3", "6", "6");
+  for (const [expr, value] of sheetExamples) await put("B1", expr, value);
+  console.log("Spreadsheet OK: " + sheetExamples.length + " cell formulas.");
+}
+
+async function checkStatistics(page) {
+  const lcd = page.locator("#sciLcd");
+  const press = key => page.locator('[data-key-id="' + key + '"]').click();
+  await press("home");
+  await lcd.locator("[data-app=stat]").click();
+  await lcd.locator("[data-stat-field=csv]").setInputFiles({
+    name: "pairs.csv", mimeType: "text/csv", buffer: Buffer.from("1,3\n2,5\n3,7\n4,9\n"),
+  });
+  await lcd.locator("[data-stat-cell]").filter({ hasText: "9" }).first().waitFor();
+  await press("next");
+  await lcd.locator("[data-stat-field=forecast]").fill("5");
+  await press("exe");
+  for (const [key, expected] of Object.entries({ coefficient0: 2, coefficient1: 1, mse: 0, forecast: 11 })) {
+    const output = lcd.locator("[data-stat-result=" + key + "]");
+    await output.waitFor();
+    assert.equal(await output.innerText(), String(expected), key);
+  }
+  const chart = lcd.locator("svg[data-stat-plot]");
+  await chart.waitFor();
+  assert.equal(await chart.locator("circle.stat-mark").count(), 4);
+  assert.match(await chart.locator("path.stat-line").first().getAttribute("d"), /[LM].*[LM]/);
+  assert(!/NaN|Infinity|undefined|not defined/.test(await lcd.innerText()));
+  console.log("Offline Statistics OK: four paired values, line, coefficients, MSe and prediction.");
+}
+
+async function navigation(page) {
+  const loc = selector => page.locator(selector);
+  const key = value => page.keyboard.press(value);
+  const tick = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const anchor = async (value) => {
+    await page.waitForFunction(id => document.querySelector(".reader-live nav [aria-current]")?.dataset.id === id, value);
+  };
+  const set = (selector, value) => loc(selector).selectOption(value);
+  const focus = selector => loc(selector).evaluate(el => el === document.activeElement);
+  const host = () => page.evaluate(() => {
+    const { lang, dir, dataset: { theme, scale, contrast } } = document.documentElement;
+    return { lang, dir, theme, scale, contrast, title: document.title, hash: location.hash };
+  });
+  const initial = await host();
+  await key("F1");
+  await loc("#shortcutsModal").waitFor();
+  await key("Escape");
+  await loc("#shortcutsModal").waitFor({ state: "hidden" });
+  await loc("#manualTopBtn").click();
+  const reader = loc(".reader-dialog");
+  await reader.waitFor();
+  await key("/");
+  const search = loc(".reader-live nav input");
+  assert(await focus(".reader-live nav input"));
+  await search.fill("does-not-exist-122345");
+  assert(await loc("[data-empty]").isVisible());
+  await key("Escape");
+  assert.equal(await search.inputValue(), "");
+  assert(await reader.isVisible());
+  await search.fill("RanNorm#");
+  assert(await loc('nav a[data-id="functions"] .reader-snippet').isVisible());
+  await key("Enter");
+  await loc(".reader-hit").waitFor();
+  assert.match(await loc(".reader-hit").innerText(), /RanNorm#/);
+  const fragment = (await host()).hash;
+  assert.match(fragment, /^#\/manual\/functions--/);
+  await anchor("functions");
+  const sub = loc("[data-outline] a").nth(1);
+  const section = await sub.getAttribute("data-chapter");
+  await sub.click();
+  assert.equal((await host()).hash, "#/manual/" + section);
+  await page.goBack();
+  await page.waitForFunction(hash => location.hash === hash, fragment);
+  await page.goForward();
+  await page.waitForFunction(hash => location.hash === hash, "#/manual/" + section);
+  await loc('nav a[data-id="scientific"]').click();
+  await anchor("scientific");
+  const decks = new Set();
+  for (const finish of ["obsidian", "retro", "daylight"]) {
+    await set("[data-finish]", finish);
+    const size = await loc("[data-deck] img").evaluate(async img => {
+      await img.decode();
+      return img.src.length;
+    });
+    decks.add(size);
+  }
+  assert.equal(decks.size, 3);
+  await loc("[data-deck]").click();
+  assert(await focus("[data-close-photo]"));
+  await loc("[data-zoom]").click();
+  assert(await loc(".reader-photo.unscaled img").isVisible());
+  await key("Escape");
+  await loc(".reader-zoom").waitFor({ state: "hidden" });
+  assert(await reader.isVisible() && await focus("[data-deck]"));
+  await set("[data-theme-select]", "retro");
+  assert.equal((await host()).theme, "retro");
+  assert.equal(await loc("[data-finish]").inputValue(), "daylight");
+  await set(".reader-lang-select", "ar");
+  assert.equal((await host()).dir, "rtl");
+  assert.equal(await loc("[data-finish]").inputValue(), "daylight");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await tick();
+  await loc("article[data-id=scientific] [data-find]").click();
+  await loc(".reader-index-dialog").waitFor();
+  await loc('nav a[data-id="distribution"]').click();
+  await anchor("distribution");
+  await loc("article[data-id=distribution] [data-magnify]").first().click();
+  await loc(".reader-zoom").waitFor();
+  await key("Escape");
+  await loc(".reader-zoom").waitFor({ state: "hidden" });
+  await loc("[data-return]").click();
+  await reader.waitFor({ state: "hidden" });
+  assert.deepEqual(await host(), initial);
+  assert(await page.evaluate(() => document.activeElement !== document.body && document.activeElement.getClientRects().length > 0));
+  await loc("#sciPhoneWorkspaces").click();
+  await loc("#manualTopBtn").click();
+  await reader.waitFor();
+  await loc(".reader-category [data-leave]").first().click();
+  await reader.waitFor({ state: "hidden" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await tick();
+  await loc("#manualTopBtn").click();
+  await reader.waitFor();
+  await loc(".reader-rail [data-leave]").click();
+  await reader.waitFor({ state: "hidden" });
+  assert(await focus("#manualTopBtn"));
+  const url = pathToFileURL(resolve("target/web/manual/index.html")).href;
+  await page.goto(url + "?lang=en#trials-sheets");
+  await anchor("spreadsheet");
+  await page.evaluate(() => { location.hash = "#shortcuts-privacy"; });
+  await anchor("shortcuts");
+  await loc(".reader-about").click();
+  await anchor("about-credits");
+  const totals = { screenshots: 0, anchors: 0, links: 0 };
+  let expected;
+  for (const [lang] of languageMenu) {
+    await set(".reader-lang-select", lang);
+    await tick();
+    const { shots, anchors, links, missing, chapters } = await page.evaluate(async () => {
+      const root = document.querySelector(".reader-live");
+      const shots = [...root.querySelectorAll("[data-plate] img")];
+      await Promise.all(shots.map(async img => {
+        img.loading = "eager";
+        await img.decode();
+        if (!(img.alt && img.naturalWidth === Number(img.getAttribute("width")) &&
+          img.naturalHeight === Number(img.getAttribute("height")))) throw Error(img.alt);
+      }));
+      const ids = selector => [...root.querySelectorAll(selector)];
+      const chapters = ids("article").map(a => a.dataset.id);
+      const anchors = ids("article [data-anchor]").map(h => h.dataset.anchor);
+      const destinations = new Set([...chapters, ...anchors]);
+      const links = ids("a[data-chapter]").map(a => a.dataset.chapter);
+      return { shots: new Set(shots.map(s => s.closest("[data-plate]").dataset.plate)).size,
+        anchors, links: links.length, missing: links.filter(id => !destinations.has(id)), chapters };
+    });
+    assert.deepEqual(chapters, chapterOrder);
+    assert.deepEqual(missing, []);
+    assert.equal(shots, 53);
+    assert.equal(new Set(anchors).size, anchors.length, lang);
+    expected ??= anchors;
+    assert.deepEqual(anchors, expected, lang);
+    totals.screenshots += shots;
+    totals.anchors += anchors.length;
+    totals.links += links;
+  }
+  console.log("Manual navigation OK:", totals);
+}
+
+export async function checkReference() {
+  const browser = await chromium.launch({ executablePath: findLocalBrowser(), args: ["--mute-audio"] });
+  try {
+    const context = await browser.newContext({ offline: true, viewport: { width: 1504, height: 950 } });
+    const problems = [];
+    context.on("page", page => {
+      page.setDefaultTimeout(8000);
+      page.on("pageerror", error => problems.push(error.message));
+      page.on("request", request => { if (/^https?:/.test(request.url())) problems.push(request.url()); });
+    });
+    const page = await context.newPage();
+    const app = pathToFileURL(resolve("target/web-single/portable-calculator-tool.html")).href;
+    await page.goto(app + "?lang=en&view=scientific");
+    await page.locator('html[data-engine-ready="true"]').waitFor({ state: "attached" });
+    const { entries, panels } = await answers(page);
+    console.log("Offline answer tables OK: " + entries + " CATALOG examples, " + panels + " menu results.");
+    await checkForms(page);
+    await checkStatistics(page);
+    await navigation(page);
+    assert.deepEqual(problems, []);
+  } finally {
+    await browser.close();
+  }
+}
+
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) await checkReference();

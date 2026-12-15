@@ -31,82 +31,8 @@ import {
   substituteScientificBindings,
 } from "./scientific-catalog.js";
 
-// The first three rows match the reference handset's number and letter keys.
-// Additional tools keep their own shortcuts on the following rows.
-const LCD_APPS = [
-  ["calculate", "lcd.calculate", "calculate"],
-  ["equation", "sci.equation", "equation"],
-  ["distribution", "sci.distribution", "distribution"],
-  ["stat", "lcd.stats", "statistics"],
-  ["graph", "lcd.graphTable", "graph"],
-  ["inequality", "lcd.inequality", "inequality"],
-  ["recursion", "lcd.recursion", "recursion"],
-  ["conic", "lcd.conic", "conic"],
-  ["graph3d", "g3.app", "graph3d"],
-  ["dynamic", "lcd.dynamic", "dyna"],
-  ["sheet", "lcd.sheet", "spreadsheet"],
-  ["database", "db.database", "database"],
-  ["financial", "finance.app", "financial"],
-  ["probsim", "prob.app", "probability"],
-  ["projected", "lcd.projected", "param"],
-  ["matrix", "sci.matrix", "matrix"],
-  ["geometry", "geo.app", "geometry"],
-  ["settings", "sci.barSettings", "settings"],
-];
-const LCD_NAMES = Object.fromEntries(LCD_APPS.map(([id, key]) => [id, key]));
-const LCD_TABS = {
-  calculate: ["worksheet", "history"],
-  graph: ["functions", "graph", "table", "link"],
-  dynamic: ["functions", "parameters", "graph"],
-  conic: ["parameters", "graph", "features"],
-  projected: ["functions", "graph", "table"],
-  sheet: ["cells", "formula", "chart"],
-  recursion: ["rule", "table", "web", "phase", "graph"],
-  inequality: ["coefficients", "result"],
-  stat: ["lists", "models", "chart", "tests", "intervals", "parameters", "result"],
-  distribution: ["parameters", "result"],
-  equation: ["coefficients", "result"],
-  matrix: ["parameters", "result"],
-  database: ["elements", "constants", "drawer"],
-  financial: ["parameters", "result"],
-  probsim: ["parameters", "result"],
-  graph3d: ["objects", "graph", "slice", "relations"],
-  geometry: ["canvas", "measurements", "animationTable"],
-  base: ["parameters", "result"],
-  calculus: ["parameters", "result"],
-  complex: ["parameters", "result"],
-};
-const LCD_TAB_NAMES = {
-  canvas: "geo.canvas",
-  measurements: "geo.measurements",
-  animationTable: "geo.table",
-  lists: "lab.lists",
-  models: "lab.models",
-  tests: "lab.tests",
-  intervals: "lab.intervals",
-  worksheet: "lcd.calculate",
-  history: "label.history",
-  functions: "lcd.functions",
-  graph: "sci.graph",
-  table: "sci.table",
-  parameters: "lcd.parameters",
-  features: "lcd.features",
-  cells: "lcd.cells",
-  formula: "lcd.formula",
-  rule: "lcd.rule",
-  elements: "db.elements",
-  constants: "db.constants",
-  drawer: "db.drawer",
-  web: "lcd.cobweb",
-  phase: "lcd.phase",
-  chart: "lcd.chart",
-  link: "lcd.graphLink",
-  coefficients: "lcd.coefficients",
-  result: "lcd.result",
-  objects: "g3.objects",
-  slice: "g3.slice",
-  relations: "g3.relations",
-};
+import { LCD_APPS, LCD_NAMES, LCD_TABS, LCD_TAB_NAMES, LCD_OPTION_KEYS } from "./instrument-directory.js";
+
 const LCD_ALPHA_KEYS = [
   "var-x",
   "fraction",
@@ -176,7 +102,6 @@ const LCD_SECOND = {
   minus: "-",
   plus: "□+□/60+□/3600",
 };
-const LCD_OPTION_KEYS = "123456789ABCDEFGHIJKL";
 const LCD_GRAPH_APPS = new Set(["graph", "dynamic", "conic", "projected"]);
 function lcdButton(text, run, attrs = {}) {
   const btn = el("button", { type: "button", text, attrs });

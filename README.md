@@ -16,9 +16,9 @@
 
 ## What's New in `v3.0.0`
 
-[Read the 3.0 patch notes](Documentation/RELEASE_NOTES_v3.0.0.md) for three examples to try and a guide to settings that change how the calculator behaves. A shorter version is available offline in **About** and **Manual → Quick start** in all 12 languages.
+[Read the 3.0 patch notes](Documentation/RELEASE_NOTES_v3.0.0.md) for three examples and the settings that affect them. Open **About** for a shorter summary in your language.
 
-- **Scientific starts at HOME.** On a fresh start, Calculate is highlighted. Existing sessions can resume your work. Choose whether to use the answer or edit the formula after a calculation. Review the graph range before drawing or switch that prompt off.
+- **Scientific opens in Calculate.** Press `HOME → I → 0` to choose Calculate, HOME or the last app at power-on. Switching workspaces preserves your draft. Choose whether to use an answer or edit the formula after a calculation.
 - **Independent finishes.** Choose the AGY-100 Pro finish separately from the app theme. The P on the title bar, Mini and About follows the app theme. Obsidian brings back gold keys, blue details and charcoal surfaces. The manual pairs a textured cover with smooth pages and warm ink.
 - **Offline updates.** The web app verifies each file before offering a new version. An incomplete update leaves the previous offline copy in place.
 
@@ -28,7 +28,7 @@
 - **Statistics.** Weighted regression (including zero-frequency rows), Wilson and Clopper–Pearson binomial intervals, one-way Welch ANOVA and explicit status for improper integrals.
 - **Scientific assurance (`SA3`).** Results state which arithmetic produced them: exact forms, 34-digit decimal or binary64 numerical methods, with diagnostics where they apply. See [Scientific Methods and Limits](Documentation/SCIENTIFIC_METHODS_AND_LIMITS.md).
 - **A layout for each platform.** The Windows and Linux desktop app keeps independent Basic and Scientific Mini windows, and Windows can bind the keyboard's Calculator key. Browsers, tablets and phones get the full workspace sized for touch: tapping the instrument's keys does not summon the on-screen keyboard, and the PWA installs to a phone home screen with standard, maskable and Apple touch icons.
-- **Mobile-first manual.** The offline manual has 18 chapters in 12 languages. On phones the header scrolls away, articles use the full width, and contents and search open as temporary panels. Wider screens show a contents rail.
+- **Illustrated offline manual.** Search 44 chapters in 12 languages. Each calculator app has a path from HOME, its controls and worked results. Select an image to enlarge it. Wide screens show the contents and a chapter outline alongside the text. On a phone, open Contents as needed. About and credits have their own entry at the end.
 - **Windows Minis.** The app prepares one Mini and waits for the calculator to paint before showing it. Keep a Mini ready in the system tray or turn that off in **Settings → Advanced**. Choose **Quit completely** before unplugging a portable drive.
 - **Precision fixes.** Powers of `e` are computed at the full 34 significant digits, and Student *t* and *F* results stay accurate at very large degrees of freedom.
 - **Safer data handling.** Full project backups include the memory bank, Scientific session, list files and Geometry figures. PCT validates a full backup before writing it. Keep your original copy until you have checked the restored data. Linux import recovery remains under review. Pinned, marked or noted history is never evicted silently.
@@ -43,7 +43,7 @@ Switch workspaces with **`Alt+1` – `Alt+6`**, jump anywhere with the Command P
 | Workspace | Shortcut | Highlights |
 | --- | :---: | --- |
 | **Standard** | `Alt+1` | 34-digit decimal arithmetic, Windows Calculator `%` behavior, repeat `=`, shared **20-slot Memory Bank**, handoffs to other tools |
-| **Scientific (`PCT AGY-100 PRO`)** | `Alt+2` | Handheld instrument with a synchronized desktop companion, **17-app in-LCD `HOME`**, Natural Display, Geometry, 2D and 3D graphing, Statistics & Data Lab, Financial (9 modes), Database (periodic table + CODATA 2022), Probability Simulation, Spreadsheet, general solver |
+| **Scientific (`PCT AGY-100 PRO`)** | `Alt+2` | Handheld instrument with a desktop companion that can follow the calculator or show an independent view, **17 HOME apps plus Settings**, Natural Display, Geometry, 2D and 3D graphing, Statistics & Data Lab, Financial (9 modes), Database (periodic table + CODATA 2022), Probability Simulation, Spreadsheet, general solver |
 | **Programmer** | `Alt+3` | Exact masked two's-complement **QWORD / DWORD / WORD / BYTE** math, live **HEX / DEC / OCT / BIN**, 64-bit toggle keypad, bitwise ops including XNOR, non-wrapping shifts, rotate through carry (`CF`) |
 | **Units** | `Alt+4` | **12 NIST SP 811 categories** in 34-digit decimal precision, exact affine temperatures, SI decimal and IEC binary data sizes, **All-Units Matrix** with exact-versus-rounded factor labels |
 | **Date** | `Alt+5` | Live or custom-start **Countdown** with 8 named marks and a 42-cell calendar, **Date Difference**, **Add / Subtract**, **Business Days** (US/UK/Egypt/custom holidays), **Age**, **Date Info** |
@@ -51,14 +51,14 @@ Switch workspaces with **`Alt+1` – `Alt+6`**, jump anywhere with the Command P
 
 ---
 
-## `PCT AGY-100 PRO` — Fixed-Deck Handheld and 17-App In-LCD OS
+## `PCT AGY-100 PRO`
 
 The **`PCT AGY-100 PRO`** is an original instrument design. Its key deck stays in place across every mode and language, including Arabic RTL. Menus such as `Catalog`, `Tools`, `G-Solv`, `Variable`, `Format` and `Settings` open inside the LCD, so key positions never shift.
 
 ![Native desktop Mini windows: a Basic Mini and a PCT AGY-100 PRO Mini with the HOME launcher](docs/screenshots/02-pocket-minis-in-lcd-os.png)
 *Desktop Mini windows (Windows app): independent Basic and Scientific Minis share History and keep their own sizes.*
 
-- **17-app `HOME` launcher (`1` – `H`):** `1` Calculate · `2` Statistics · `3` Distribution · `4` Spreadsheet · `5` Graph & Table · `6` Dynamic graph · `7` Conic · `8` Param / Polar · `9` Recursion · `A` Equation · `B` Inequality · `C` Matrix / Vector · `D` Database · `E` Financial · `F` Probability Sim · `G` 3D Graph · `H` Geometry.
+- **`HOME` shortcuts** — `1` Calculate · `2` Equation · `3` Distribution · `4` Statistics · `5` Graph & Table · `6` Inequality · `7` Recursion · `8` Conic · `9` 3D Graph · `A` Dynamic graph · `B` Spreadsheet · `C` Database · `D` Financial · `E` Probability Sim · `F` Param / Polar · `G` Matrix / Vector · `H` Geometry · `I` Settings.
 - **Natural Display and exact forms:** Textbook fractions, radicals, powers and matrices. **`FORMAT`** cycles exact fraction or radical, mixed fraction, decimal, engineering and scientific forms, with `FIX`, `SCI` and a normal-notation threshold. Also prime factorization, `SolveN`, numerical derivatives, signed definite integrals, finite sums and Base-N mode.
 - **Desktop Minis (desktop app only):** Open up to 50 Basic or Scientific Mini windows from the toolbar, **`Ctrl+Shift+M`** or, on Windows, the optional Calculator key binding. Pin a Mini on top, keep separate window sizes, share History across windows and restore saved work with **Edit & Re-run**. Browsers and phones use the regular workspace instead; existing browser Mini data can be imported once with a backup.
 
@@ -72,7 +72,7 @@ The **`PCT AGY-100 PRO`** is an original instrument design. Its key deck stays i
 | *Lock a length or angle, then drag a free point. The constraint holds and the measurements update on both displays.* | *Trace the locus of a constructed point and step an animation. The table can be sent to Statistics lists or the Spreadsheet.* |
 
 ![General multi-variable solver: H = V·T − 0.5·G·T² solved for V with H = 14, T = 2 and G = 9.8 gives V = 16.8 with method and residual details](docs/screenshots/20-multi-variable-solver.png)
-*General solver (`HOME → A → Solve for a variable`): `H = V·T − 0.5·G·T²` solved for `V` with `H = 14`, `T = 2`, `G = 9.8` gives `V = 16.8`. The result lists its method, status and residual.*
+*General solver (`HOME → 2 → Solve for a variable`) solves `H = V·T − 0.5·G·T²` for `V` with `H = 14`, `T = 2`, `G = 9.8` and returns `V = 16.8`. The result lists its method, status and residual.*
 
 ---
 
@@ -88,8 +88,8 @@ The handheld LCD and the desktop canvas draw from the same Rust graphing engine 
 ![2D graphing with shaded inequalities and interactive Modify parameter stepping](docs/screenshots/03-graph-2d-inequalities.png)
 *2D graphing with **shaded inequalities**, interactive **`Modify`** coefficient stepping and a linked table of values.*
 
-- **3D Graph (`HOME → G`):** Explicit surfaces `Z = f(X, Y)`, spheres, cylinders, cones, planes, parametric curves and surfaces, and surfaces of revolution about X or Y. View presets, auto-rotation, transparency, synchronized trace, **cross-sections** on X, Y or Z planes, and **relationship readouts** (intersection, angle, distance). Independent axis ranges and edge masks where a surface crosses an undefined region.
-- **2D graphing (`HOME → 5–9`):** Overlay Cartesian, polar and parametric curves, conic templates, Dyna parameter animation and recursion cobweb/phase plots. Shaded inequalities, **`G-Solv`** (roots, extrema, intercepts, intersections, signed integrals, `X-Cal`/`Y-Cal`), cusp and vertical-tangent classification, pole and domain splitting, a linked table of up to 200 rows, and SVG, PNG and formula-safe CSV export.
+- **3D Graph (`HOME → 9`).** Explicit surfaces `Z = f(X, Y)`, spheres, cylinders, cones, planes, parametric curves and surfaces, and surfaces of revolution about X or Y. View presets, auto-rotation, transparency, synchronized trace, **cross-sections** on X, Y or Z planes, and **relationship readouts** (intersection, angle, distance). Independent axis ranges and edge masks where a surface crosses an undefined region.
+- **2D graphing (`HOME → 5, 6, 7, 8, A or F`).** Overlay Cartesian, polar and parametric curves, conic templates, Dyna parameter animation and recursion cobweb/phase plots. Shaded inequalities, **`G-Solv`** (roots, extrema, intercepts, intersections, signed integrals, `X-Cal`/`Y-Cal`), cusp and vertical-tangent classification, pole and domain splitting, a linked table of up to 200 rows, and SVG, PNG and formula-safe CSV export.
 
 ---
 
@@ -113,9 +113,9 @@ The handheld LCD and the desktop canvas draw from the same Rust graphing engine 
 | ![Database with gold (79 Au) selected on the handheld LCD and the desktop companion](docs/screenshots/08-database-periodic-table.png) | ![Financial suite solving the monthly payment for n = 360, I% = 6, PV = 100000](docs/screenshots/09-financial-suite-tvm.png) |
 | *118 elements (IUPAC 2021 atomic weights, 4 May 2022 table) and **355 CODATA 2022** constants, offline.* | *Compound-interest TVM: `n = 360`, `I% = 6`, `PV = 100000` gives `PMT ≈ -599.5505252`.* |
 
-- **Database (`HOME → D`):** Browse elements by series and search constants. Store a value into a variable, a Spreadsheet cell or the current expression, or keep favorites in **My Drawer**. All 118 elements can be sent to four Spreadsheet columns.
-- **Financial (`HOME → E`):** Simple interest, compound interest (TVM), cash flow (`NPV`, `IRR`, `NFV`, `PBP`), amortization, interest conversion, cost/sell/margin, day count, depreciation and bonds.
-- **Probability Simulation (`HOME → F`):** Seeded coin, dice (4 to 20 faces), spinner, marbles, cards and random integers, including draws without replacement that continue from the remaining pool.
+- **Database (`HOME → C`).** Browse elements by series and search constants. Store a value into a variable, a Spreadsheet cell or the current expression, or keep favorites in **My Drawer**. All 118 elements can be sent to four Spreadsheet columns.
+- **Financial (`HOME → D`).** Simple interest, compound interest (TVM), cash flow (`NPV`, `IRR`, `NFV`, `PBP`), amortization, interest conversion, cost/sell/margin, day count, depreciation and bonds.
+- **Probability Simulation (`HOME → E`).** Compare binary outcomes, dice with 4 to 20 faces, spinners, marbles, cards or random integers. A seed reproduces a run. Without replacement, cards and marbles carry their remaining stock between trials. Integer draws repeat only across trials.
 
 ---
 
@@ -142,16 +142,16 @@ The handheld LCD and the desktop canvas draw from the same Rust graphing engine 
 
 | Phone Workspace (Web App, 390 × 844) | Mobile-First Manual Reader (Web App, 390 × 844) |
 | :---: | :---: |
-| ![The web app on a phone-sized screen with the PCT AGY-100 PRO instrument sized for touch](docs/screenshots/22-phone-scientific.png) | ![The offline manual on a phone-sized screen showing the Geometry chapter at full width](docs/screenshots/21-phone-manual-reader.png) |
-| *The web app on a phone-sized screen. Instrument keys respond to touch without opening the on-screen keyboard.* | *The offline manual on a phone-sized screen: full-width chapters, with contents and search on demand.* |
+| ![The web app on a phone-sized screen with the PCT AGY-100 PRO instrument sized for touch](docs/screenshots/22-phone-scientific.png) | ![The offline manual on a phone-sized screen showing the Conic parameters and resulting ellipse](docs/screenshots/24-guide-phone.png) |
+| *The instrument keys respond to touch without opening the on-screen keyboard.* | *The reference shows the parameter order, input screen and resulting graph on a phone-sized display.* |
 
 | Settings (High Contrast) | Arabic RTL |
 | :---: | :---: |
 | ![Settings dialog with themes, languages and high contrast](docs/screenshots/15-settings-high-contrast.png) | ![The app mirrored for Arabic right-to-left with numbers and dates kept left-to-right](docs/screenshots/16-arabic-rtl.png) |
 | *Six sections, high contrast on by default, **Terminal / Daylight / Retro / System** themes, 12 languages and 100–150% text scaling.* | *Mirrored Arabic RTL layout with a Western or Arabic-Indic digit choice and left-to-right isolation for math, HEX/BIN and dates.* |
 
-![The offline manual in the Windows app, 18 chapters in 12 languages](docs/screenshots/17-offline-manual-12lang.png)
-*Offline manual in the Windows app: **18 chapters in 12 languages** (`EN`, `العربية`, `ES`, `FR`, `DE`, `PT-BR`, `IT`, `RU`, `TR`, `中文`, `日本語`, `한국어`) with search, theme sync and print/PDF. A 146-page PDF of the `v2.3.0` edition is kept at [docs/Portable_Calculator_Tool_User_Manual.pdf](docs/Portable_Calculator_Tool_User_Manual.pdf).*
+![The Windows offline guide with navigation, the Scientific launcher and a table of HOME shortcuts](docs/screenshots/23-guide-desktop.png)
+*The reference covers all six workspaces. Press `/` to search while reading. Enlarge a display, follow a link to a related topic or use Print to save a PDF. The [older PDF](docs/Portable_Calculator_Tool_User_Manual.pdf) documents v2.3.0.*
 
 - **Three themes plus `System`:** **Terminal** (dark), **Daylight** (light) and **Retro** (classic Windows 95/98 bevels), each checked for WCAG AA contrast, with a 7:1 high-contrast mode and no flash on reload.
 - **12 offline languages:** Bundled locally with no network fetch and no `Intl` dependency, including Arabic and Slavic plural rules and localized number entry (for example German `1,5` and Arabic `١٫٥`).
@@ -240,6 +240,7 @@ node scripts/check-wasm.mjs
 node scripts/safety-eval.mjs --ci
 node scripts/security-v3-qa.mjs
 node scripts/browser-boot.mjs
+node scripts/manual-qa.mjs
 
 # 6. Desktop build and native visual QA (Windows)
 cargo build --release --locked -p portable-calculator-tool
@@ -257,7 +258,7 @@ node scripts/serve-web.mjs 4173
 ## Contributing, Governance & License
 
 - **Contributing:** Read [CONTRIBUTING.md](CONTRIBUTING.md). Pull requests target `dev`; `main` receives reviewed release promotions only. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
-- **Project records:** `Documentation/` holds the architecture, roadmap, [scientific methods and limits](Documentation/SCIENTIFIC_METHODS_AND_LIMITS.md), security hardening dossier and qualification records.
+- **Project records.** Start with the [reviewer guide](Documentation/REVIEWER_GUIDE.md) for numerical references, acceptance checks and open questions. See also [methods and limits](Documentation/SCIENTIFIC_METHODS_AND_LIMITS.md) and the [v3 scope matrix](Documentation/pbs/V3_CONFORMANCE_MATRIX.md).
 - **License:** Copyright 2026 Ahmed Emara. Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE) for attributions, third-party components and reference data. Releases before `v3.0.0` were published without an open-source license; their terms are unchanged.
 
 ---

@@ -1,4 +1,5 @@
 /* One per-window graph document, rendered independently at LCD and companion resolution. */
+import { conicModels, conicTemplates } from "./instrument-directory.js";
 import { engineCall, historySnapshot } from "../engine.js";
 import { plotDefaults, plotGuides } from "./plot-preferences.js";
 import { SVG_NS, buildIcon } from "../icons.js";
@@ -49,6 +50,17 @@ function igNumber(value) {
   if (!Number.isFinite(value)) return "—";
   return localizeDigits(String(Number(value.toPrecision(7))));
 }
+function igLineEquation(a, b, c) {
+  let equation = "";
+  for (const [value, variable] of [[a, "x"], [b, "y"], [c, ""]]) {
+    if (value === 0) continue;
+    const magnitude = Math.abs(value);
+    const sign = value < 0 ? "−" : "+";
+    equation += equation ? " " + sign + " " : value < 0 ? "−" : "";
+    equation += (variable && magnitude === 1 ? "" : igNumber(magnitude)) + variable;
+  }
+  return (equation || igNumber(0)) + " = " + igNumber(0);
+}
 function igTick(value, precision = 7) {
   return localizeDigits(String(Number(value.toPrecision(precision))));
 }
@@ -75,8 +87,6 @@ function igFormula(source) {
 }
 const lineStyles = ["solid", "dashed", "dotted"];
 const plotTypes = ["rect", "polar", "parametric"];
-const conicModels = ["general", "parabolaY", "parabolaX", "circleCenter", "ellipse", "hyperbolaX", "hyperbolaY", "polarConic", "parametricConic"];
-const conicLabels = ["Ax²+Bxy+Cy²+Dx+Ey+F=0", "y=ax²+bx+c", "x=ay²+by+c", "(x−h)²+(y−k)²=r²", "x²/a²+y²/b²=1", "x²/a²−y²/b²=1", "y²/b²−x²/a²=1", "r(θ)", "(x(t), y(t))"];
 
 function functionWire(f) {
   const spec = { id: f.id, expression: f.expression, enabled: f.enabled !== false };
@@ -1432,24 +1442,24 @@ export function createInstrumentGraph({
     } else if (kind === "sketchText") {
       field("text",t("bundle.text"),d.sketchText);
     } else if (kind === "conic") {
-      field("model", t("graph.plotType"), d.conicModel, conicModels.map((m,i)=>[m,conicLabels[i]]));
-      const defaults = { parabolaY:[1,0,0],parabolaX:[1,0,0],circleCenter:[0,0,2],
-        ellipse:[0,0,2,1],hyperbolaX:[0,0,2,1],hyperbolaY:[0,0,2,1],
-        polarConic:[1,0.5],parametricConic:[0,0,2,1] };
+      field("model", t("graph.plotType"), d.conicModel, conicModels.map(m => [m, conicTemplates[m].label]));
       field("params", t("lcd.parameters"), d.conicParams);
+      const hint = igElement("div", "ig-equation");
+      hint.dir = "ltr";
+      form.append(hint);
       const selectModel = () => {
         const model = inputs.get("model").value, label = inputs.get("params").parentElement;
-        label.firstChild.textContent = model === "polarConic" ? "ℓ; e" : model === "circleCenter" ? "h; k; r" :
-          model.startsWith("parabola") ? "a; b; c" : "h; k; a; b";
+        const template = conicTemplates[model];
+        label.firstChild.textContent = template.fields;
         label.hidden = model === "general";
+        hint.textContent = model === "general" ? template.label : [template.rule, template.range].filter(Boolean).join(" · ");
         for (const k of "ABCDEF") inputs.get(k).parentElement.hidden = model !== "general";
       };
       inputs.get("model").addEventListener("change", () => {
-        inputs.get("params").value = igListInput(defaults[inputs.get("model").value] || []);
+        inputs.get("params").value = igListInput(conicTemplates[inputs.get("model").value].defaults);
         inputs.get("params").dispatchEvent(new Event("input"));
         selectModel();
       });
-      form.append(igElement("div", "ig-equation", "Ax² + Bxy + Cy² + Dx + Ey + F = 0"));
       for (const [i, key] of Array.from("ABCDEF").entries()) field(key, key, d.coefficients[i]);
       selectModel();
     } else if (kind === "window") {
@@ -1784,7 +1794,7 @@ export function createInstrumentGraph({
       ["s", f.asymptotes || []],
     ]) {
       lines.forEach(([a, b, c], i) =>
-        render(tag + (i + 1), igNumber(a) + "x + " + igNumber(b) + "y + " + igNumber(c) + " = 0"),
+        render(tag + (i + 1), igLineEquation(a, b, c)),
       );
     }
     if (!output.childNodes.length) output.append(igElement("div", null, t("graph.noSolution")));

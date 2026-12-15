@@ -4,6 +4,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "nod
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
+import { checkReference } from "./manual-navigation-qa.mjs";
 import { launchCdpBrowser } from "./browser-boot.mjs";
 import { startStaticServer } from "./serve-web.mjs";
 import { languageMenu, chapterOrder, examples } from "../Documentation/manual-source/examples.mjs";
@@ -92,20 +93,31 @@ async function layoutSample(width, height, mobile, entry) {
     assert.equal(m.railHeight,0);
     assert.equal(m.railWidth,0);
     assert(m.articleWidth >= width*.92, JSON.stringify(m));
-  } else assert(m.railWidth >= 160 && m.articleWidth >= width*.58);
+  } else assert(m.railWidth >= 160 && m.articleWidth >= width*.58, JSON.stringify(m));
   metrics.push({entry,width,height,...m});
 }
 async function printCheck(expected) {
+  const screen = () => dom(() => [document.documentElement.dataset.theme,
+    getComputedStyle(document.querySelector(".reader-live article")).backgroundColor]);
+  const before = await screen();
   await page.send("Emulation.setEmulatedMedia", {media:"print"});
+  const paper = await dom(() => {
+    const css = selector => getComputedStyle(document.querySelector(selector));
+    const chapter = css(".reader-live article");
+    return [css("html").colorScheme, css("body").backgroundColor, chapter.backgroundColor, chapter.color];
+  });
+  assert(paper[0].includes("light") && !paper[0].includes("dark"), "Dark print theme: " + paper);
+  assert.deepEqual(paper.slice(1), ["rgb(255, 255, 255)", "rgb(255, 255, 255)", "rgb(0, 0, 0)"]);
   const printable = await dom(() => {
     const articles=[...document.querySelectorAll(".reader-live article")];
     return articles.filter(a => a.offsetHeight>0 && getComputedStyle(a).display!=="none").map(a=>a.dataset.id);
   });
   assert.deepEqual(printable,chapterOrder);
   const pdf = Buffer.from((await page.send("Page.printToPDF", {printBackground:true})).data,"base64");
-  assert((pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)||[]).length>=3,"Truncated print output");
+  assert((pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)||[]).length>=chapterOrder.length,"Truncated print output");
   if (proof) writeFileSync(join(proof,expected+".pdf"),pdf);
   await page.send("Emulation.setEmulatedMedia", {media:"screen"});
+  assert.deepEqual(await screen(), before, "Printing must restore the reader appearance");
 }
 async function verifyDrawer(touch) {
   if (touch) await pointer("[data-contents]",true);
@@ -125,8 +137,9 @@ async function closed() {
   await page.waitFor("!(" + indexOpen + ")");
   assert(await focused("[data-contents]"));
 }
-const fixtures = [["worksheet-lists","Factor(360)"],["database","196.966570"],["financial","−95.886162"],
-  ["graph-sketch","[A=1,2,3]"],["trials-sheets","CellProd(A1:A2)"],["geometry","3x + 4y = 25"],
+const fixtures = [["expressions","root(32,5)"],["functions","binomialCdf(10,5,0.5)"],
+  ["standards","STD-11"],["verification","SA3-08"],["worksheet-lists","Factor(360)"],["database","196.966570"],["financial","−95.886162"],
+  ["graph-sketch","[A=1,2,3]"],["spreadsheet","CellProd(A1:A2)"],["geometry","3x + 4y = 25"],
   ["statistics-lab","107.9199"],["graph-3d","x² + y² = 16"]];
 let rowCount=0;
 try {
@@ -134,6 +147,10 @@ try {
   await page.goto(server.url + "/manual/index.html?lang=en&theme=daylight");
   await page.waitFor(ready);
   for (const [lang] of languageMenu) {
+    // Exercise a fresh navigation history per locale. A long, synchronous
+    // run can otherwise exceed Chromium's same-document navigation budget.
+    await page.goto(server.url + "/manual/index.html?theme=daylight&start=" + lang);
+    await page.waitFor(ready);
     await select(".reader-lang-select",lang);
     assert.equal(await page.evaluate("document.documentElement.lang"),lang);
     assert.equal(await page.evaluate("document.documentElement.dir"),lang==="ar"?"rtl":"ltr");
@@ -142,7 +159,7 @@ try {
     assert.equal(await dom(()=>{const ids=[...document.querySelectorAll("[id]")].map(e=>e.id);return ids.length-new Set(ids).size}),0);
     const details = await dom(() => {
       const notes = document.querySelector(".reader-live .reader-changes");
-      const credits = document.querySelector('.reader-live article[data-id="shortcuts-privacy"]');
+      const credits = document.querySelector('.reader-live article[data-id="about-credits"]');
       return [notes.open, notes.querySelectorAll("li").length,
         credits.textContent.includes("GPT-6.3 Astra Persistent"),
         [...credits.querySelectorAll(".reader-tools li")].map(li => [
@@ -160,11 +177,11 @@ try {
     rowCount+=rows;
     for (const [id,example] of fixtures) {
       await click('nav a[data-id="'+id+'"]');
-      assert.equal(await page.evaluate("location.hash"),"#"+id);
+      assert.equal(await page.evaluate("location.hash"),"#"+id,lang+" / "+id);
       assert.equal(await dom(()=>document.querySelector(".reader-live nav [aria-current]").dataset.id),id);
       assert(await dom((slug,t)=>document.querySelector('article[data-id="'+slug+'"]').innerText.includes(t),id,example),lang+" / "+id);
     }
-    await filter(await dom(()=>document.querySelector("[data-anchor]").textContent));
+    await filter("STD-11");
     assert.equal(await dom(()=>document.querySelectorAll(".reader-live nav a:not([hidden])").length),1);
     await click("[data-clear]");
     assert.equal(await dom(()=>document.querySelector(".reader-live nav [aria-current]").dataset.id),"graph-3d");
@@ -176,10 +193,10 @@ try {
   for (const [lang,theme] of [["en","terminal"],["en","daylight"],["en","retro"],["ar","terminal"],["ja","daylight"]]) {
     await page.goto(server.url+"/manual/index.html?lang="+lang+"&theme="+theme+"#scientific-graph-table");
     await page.waitFor(ready);
-    assert(Math.abs(await dom(()=>document.querySelector("[data-anchor]").getBoundingClientRect().top))<=2);
+    assert(Math.abs(await dom(()=>document.querySelector("article[data-id=scientific-graph-table]").getBoundingClientRect().top))<=2);
     await pointer("nav a[data-id=units]");
     await rails("units",lang);
-    assert.equal(await dom(()=>document.querySelector(".reader-live nav [aria-current]").dataset.id),"scientific");
+    assert.equal(await dom(()=>document.querySelector(".reader-live nav [aria-current]").dataset.id),"scientific-graph-table");
     await dom(()=>document.querySelector(".reader-live nav input").focus());
     await press("Tab",9);
     await pointer("nav a[data-id=units]");
@@ -238,6 +255,7 @@ try {
     }
     clean();
   }
+  await select("[data-theme-select]", "terminal");
   await printCheck("standalone-manual");
   await page.setViewport({width:320,height:568});
   await page.goto(server.url+"/manual/index.html?lang=de#/manual/units");
@@ -346,3 +364,5 @@ try {
   await server.close();
   rmSync(isolated,{recursive:true,force:true});
 }
+
+await checkReference();
