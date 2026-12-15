@@ -213,6 +213,7 @@ function makeEntryId() {
 }
 
 function showRescueView(reason) {
+  window.pcalcOpening?.finish();
   delete document.documentElement.dataset.settingsPending;
   const rescue = byId("rescuePanel");
   const detail = byId("rescueDetail");
@@ -435,7 +436,7 @@ async function awaitMiniPromotion() {
 // A frame callback can fire before WebView2 has composited any content.
 // Wait for both the mounted layout and a contentful paint where supported.
 // The timer also handles runtimes that suspend hidden-window frame callbacks.
-function revealNativeWindow() {
+function revealNativeWindow(opening = false) {
   const invoke = window.__TAURI__?.core?.invoke;
   if (typeof invoke !== "function") return;
   let sent = false;
@@ -447,6 +448,10 @@ function revealNativeWindow() {
     sent = true;
     clearTimeout(timer);
     observer?.disconnect();
+    if (opening) {
+      if (window.pcalcOpening?.visible()) invoke("window_ready").catch(() => {});
+      return;
+    }
     performance.mark("pcalc:reveal-" + reason);
     if (document.body.classList.contains("is-mini-mode")) performance.mark("pcalc:mini-ready");
     invoke("window_ready").catch(() => {});
@@ -483,6 +488,23 @@ async function boot() {
     else template.remove();
   }
   await awaitMiniPromotion();
+  const opening = window.pcalcOpening;
+  const showProgress = () => revealNativeWindow(true);
+  if (nativeWindows) {
+    if (opening?.visible()) showProgress();
+    else window.addEventListener("pcalc-opening-visible", showProgress, { once: true });
+  }
+  opening?.advance(2);
+  if (window.pcalcStyles && !await window.pcalcStyles) {
+    window.pcalcStartupHelp();
+    if (nativeWindows) revealNativeWindow();
+    return;
+  }
+  // If just the prepaint script was interrupted, activate the sheet here.
+  if (!window.pcalcStyles) {
+    const sheet = document.querySelector('link[data-workspace-style]');
+    if (sheet) sheet.media = "all";
+  }
   // A parked Mini has no session. Start measuring only on promotion.
   try {
     diagnosticPanel = bindDiagnostics(() => {
@@ -610,6 +632,7 @@ async function boot() {
   }
 
   try {
+    opening?.advance(3);
     await initEngine();
   } catch (err) {
     showRescueView(t("diagnostic.boot"));
@@ -619,6 +642,7 @@ async function boot() {
     return;
   }
 
+  opening?.advance(4);
   let [settings, state, countdownsDoc, histLoad] = await Promise.all([
     initializePortableSettings(readContrastMirror()),
     loadDoc("state", DEFAULT_STATE),
@@ -656,6 +680,7 @@ async function boot() {
   });
   // Delay the native surface until the requested view has mounted. The web app
   // can finish setting its preferences without waiting for desktop chrome.
+  opening?.advance(5);
   if (!nativeWindows) delete document.documentElement.dataset.settingsPending;
   let historyEntries = histLoad.entries;
 
@@ -3646,6 +3671,8 @@ async function boot() {
   modals.syncAboutUi();
   renderStoreSafetyBanner();
 
+  window.removeEventListener("pcalc-opening-visible", showProgress);
+  if (!nativeWindows) opening?.finish();
   document.documentElement.dataset.engineReady = "true";
   document.documentElement.dataset.engineMode = mode;
   diagnosticPanel?.ready();
@@ -3738,6 +3765,7 @@ async function boot() {
   if (launch.desktopTray) {
     await connectDesktop({ flush: flushPending, noteOpen: () => noteModal.isOpen() });
   }
+  if (nativeWindows) opening?.finish();
   delete document.documentElement.dataset.settingsPending;
   if (nativeWindows) revealNativeWindow();
   await runTauriSmokeTestIfRequested();
@@ -3745,6 +3773,10 @@ async function boot() {
 
 boot().catch((err) => {
   // A partial startup still needs a usable, private report path.
+  if (!diagnosticPanel && document.documentElement.hasAttribute("data-settings-pending")) {
+    window.pcalcStartupHelp?.();
+  }
+  window.pcalcOpening?.finish();
   delete document.documentElement.dataset.settingsPending;
   if (diagnosticPanel) {
     showRescueView(t("diagnostic.boot"));

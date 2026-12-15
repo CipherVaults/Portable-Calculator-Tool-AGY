@@ -160,15 +160,18 @@ export function buildManual({ check = false } = {}) {
     .map(([theme, name]) => ' data-' + theme + '="data:image/svg+xml;base64,' +
       Buffer.from(read("assets/icon-" + name + ".svg")).toString("base64") + '"').join("");
   const body = '<div class="pct-reader"' + marks + '><div class="reader-live"></div>' + sharedDecks() + panes + '</div>';
-  const css = read("web/styles/tokens.css") + "\n" + read("web/manual/manual.css");
-  const js = read("web/manual/manual.js");
+  const css = ["web/styles/tokens.css", "web/styles/launch.css", "web/manual/manual.css"].map(read).join("\n");
+  const js = read("web/src/prepaint.js") + '\nwindow.addEventListener("DOMContentLoaded", function () {\n' +
+    '  window.pcalcOpening?.advance(2);\n  try {\n' + read("web/manual/manual.js") +
+    '\n  } catch (error) { window.pcalcStartupHelp(); throw error; }\n' +
+    '  window.pcalcOpening?.finish();\n}, { once: true });\n';
   const csp = "default-src 'none'; script-src 'sha256-" + hash(js) + "'; style-src 'sha256-" +
     hash(css) + "'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
-  const html = '<!DOCTYPE html>\n<html lang="en" data-theme="terminal"><head><meta charset="UTF-8">\n' +
+  const html = '<!DOCTYPE html>\n<html lang="en" data-theme="terminal" data-reader-start><head><meta charset="UTF-8">\n' +
     '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">\n' +
     '<meta http-equiv="Content-Security-Policy" content="' + csp + '">\n<title>PCT · ' + en.ui.title +
-    '</title>\n<link rel="icon" type="image/svg+xml">\n<style>' + css + '</style>\n</head><body class="manual-page">\n' + body +
-    '\n<script>' + js + '</script>\n</body></html>\n';
+    '</title>\n<link rel="icon" type="image/svg+xml">\n<script>' + js + '</script>\n<style>' + css +
+    '</style>\n</head><body class="manual-page">\n' + body + '\n</body></html>\n';
   const digest = bytes => createHash("sha256").update(bytes).digest("hex");
   const sha256 = digest(html);
   if (check) assert.equal(digest(readFileSync(new URL("web/manual/index.html", root))), sha256, "Manual bytes are stale. Run build-manual.mjs.");

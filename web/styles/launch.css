@@ -1,0 +1,126 @@
+/* Loaded with the theme before the heavier workspace stylesheet. */
+:root[data-settings-pending] {
+  background: var(--bg-canvas);
+  color: var(--text-body);
+  font-family: var(--font-ui);
+}
+:root[data-settings-pending] body { visibility: hidden; }
+:root[data-boot-wait][data-settings-pending] body > :not(.pct-opening, .reader-dialog) { display: none; }
+.pct-opening {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  visibility: visible;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: auto;
+  background: var(--bg-canvas);
+  color: var(--text-body);
+  font: 400 1rem/1.45 var(--font-ui);
+  text-align: center;
+}
+.pct-opening .launch-face {
+  box-sizing: border-box;
+  inline-size: min(100vi, 21rem);
+  max-inline-size: 100%;
+  margin: auto;
+  padding: 1.25rem;
+}
+.pct-opening img:not([hidden]) {
+  display: block;
+  inline-size: clamp(3.5rem, 10vmin, 5rem);
+  block-size: auto;
+  margin: 0 auto .85rem;
+}
+.pct-opening strong {
+  display: block;
+  color: var(--text-primary);
+  font-size: 1.15rem;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.pct-opening progress {
+  appearance: none;
+  display: block;
+  inline-size: 100%;
+  block-size: .55rem;
+  box-sizing: border-box;
+  margin: 1.55rem 0 .8rem;
+  border: 1px solid var(--text-subtle);
+  border-radius: .2rem;
+  overflow: hidden;
+  color: var(--accent-gold);
+  background: var(--bg-well);
+  accent-color: var(--accent-gold);
+}
+.pct-opening progress::-webkit-progress-bar { background: var(--bg-well); }
+.pct-opening progress::-webkit-progress-value { background: var(--accent-gold); }
+.pct-opening progress::-moz-progress-bar { background: var(--accent-gold); }
+.pct-opening .launch-label {
+  display: block;
+  color: var(--text-secondary);
+  font-size: .94rem;
+  min-block-size: 2.9em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.pct-opening .launch-wait { font-size: .92rem; margin: .5rem 0; }
+.startup-help .utility-btn,
+.pct-opening button {
+  min-block-size: 2.75rem;
+  padding: .5rem 1.25rem;
+  background: var(--bg-key);
+  border: 1px solid var(--text-label);
+  color: var(--text-primary);
+  border-radius: .3rem;
+  font: inherit;
+  cursor: pointer;
+}
+.pct-opening button:focus-visible { outline: 3px solid var(--accent-secondary); outline-offset: 3px; }
+:root[data-theme="retro"] .pct-opening progress {
+  border: 2px inset var(--bg-surface);
+  border-radius: 0;
+  block-size: 1rem;
+}
+:root[data-theme="retro"] .pct-opening progress::-webkit-progress-value {
+  background: repeating-linear-gradient(to right, var(--accent-gold) 0 .65rem, var(--bg-well) .65rem .8rem);
+}
+:root[data-theme="retro"] .pct-opening button { border: 2px outset var(--bg-surface); border-radius: 0; }
+@media (forced-colors: active) {
+  .pct-opening progress { appearance: auto; border: 1px solid CanvasText; }
+}
+
+/* The workspace bundle might be the failed resource. */
+body > .startup-help {
+  box-sizing: border-box;
+  inline-size: min(100%, 28rem);
+  margin-inline: auto;
+  margin-block: clamp(1rem, 18dvh, 10rem);
+  padding: clamp(.875rem, 5vi, 1.5rem);
+  color: var(--text-body);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-inline-start: .25rem solid var(--accent-gold);
+  font: 400 1rem/1.5 var(--font-ui);
+  overflow-wrap: anywhere;
+}
+body > .startup-help h1 {
+  color: var(--text-primary);
+  font-size: 1.25rem;
+  margin: 0 0 .5rem;
+}
+body > .startup-help p { font-size: 1rem; margin: 0 0 1rem; }
+
+@media (max-height: 30rem) {
+  body > .startup-help { margin-block: .75rem; padding-block: .75rem; }
+  body > .startup-help .utility-btn { margin-block-start: 0; padding: .4rem .6rem; }
+  .pct-opening .launch-face { padding-block: .55rem; }
+  .pct-opening img:not([hidden]) { inline-size: 2.8rem; margin-block-end: .4rem; }
+  .pct-opening progress { margin-block: .75rem .6rem; }
+  /* Leave room for long translations when a stalled request needs a retry. */
+  .pct-opening .launch-face:has(.launch-wait) strong { display: none; }
+  .pct-opening .launch-face:has(.launch-wait) .launch-label { min-block-size: auto; }
+  .pct-opening .launch-face:has(.launch-wait) img:not([hidden]) { margin-block-end: 0; }
+  .pct-opening .launch-wait { text-wrap: balance; }
+  .pct-opening button { padding: .35rem .65rem; }
+}

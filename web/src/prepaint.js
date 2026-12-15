@@ -155,7 +155,167 @@
     if (cs) cs.setAttribute("content", metaInfo.scheme);
   }
 
+  // These labels must work while the main translation bundle is still in flight.
+  var openingText = {
+    "en": ["Opening calculator", "Preparing display", "Starting calculation engine", "Loading saved settings", "Preparing workspace", "Opening manual", "Indexing chapters", "This is taking longer than usual."],
+    "ar": ["جارٍ فتح الآلة الحاسبة", "جارٍ إعداد الشاشة", "جارٍ تشغيل محرك الحساب", "جارٍ تحميل الإعدادات المحفوظة", "جارٍ إعداد مساحة العمل", "جارٍ فتح الدليل", "جارٍ فهرسة الفصول", "يستغرق هذا وقتًا أطول من المعتاد."],
+    "es": ["Abriendo la calculadora", "Preparando la pantalla", "Iniciando el motor de cálculo", "Cargando los ajustes guardados", "Preparando el espacio de trabajo", "Abriendo el manual", "Indexando los capítulos", "Está tardando más de lo habitual."],
+    "fr": ["Ouverture de la calculatrice", "Préparation de l’affichage", "Démarrage du moteur de calcul", "Chargement des réglages enregistrés", "Préparation de l’espace de travail", "Ouverture du manuel", "Indexation des chapitres", "Le chargement prend plus de temps que prévu."],
+    "de": ["Rechner wird geöffnet", "Anzeige wird vorbereitet", "Rechenkern wird gestartet", "Einstellungen werden geladen", "Arbeitsbereich wird vorbereitet", "Handbuch wird geöffnet", "Kapitel werden indiziert", "Dies dauert länger als üblich."],
+    "pt-br": ["Abrindo a calculadora", "Preparando a tela", "Iniciando o mecanismo de cálculo", "Carregando os ajustes salvos", "Preparando a área de trabalho", "Abrindo o manual", "Indexando os capítulos", "Está demorando mais que o normal."],
+    "it": ["Apertura della calcolatrice", "Preparazione dello schermo", "Avvio del motore di calcolo", "Caricamento delle impostazioni salvate", "Preparazione dell’area di lavoro", "Apertura del manuale", "Indicizzazione dei capitoli", "L’operazione sta richiedendo più tempo del solito."],
+    "ru": ["Открытие калькулятора", "Подготовка экрана", "Запуск вычислительного ядра", "Загрузка сохранённых настроек", "Подготовка рабочей области", "Открытие руководства", "Индексация глав", "Загрузка занимает больше времени, чем обычно."],
+    "tr": ["Hesap makinesi açılıyor", "Ekran hazırlanıyor", "Hesaplama motoru başlatılıyor", "Kayıtlı ayarlar yükleniyor", "Çalışma alanı hazırlanıyor", "Kılavuz açılıyor", "Bölümler dizine ekleniyor", "Bu işlem normalden uzun sürüyor."],
+    "zh-hans": ["正在打开计算器", "正在准备显示界面", "正在启动计算引擎", "正在加载已保存的设置", "正在准备工作区", "正在打开使用手册", "正在为各章建立索引", "加载时间比平时长。"],
+    "ja": ["電卓を開いています", "画面を準備しています", "計算エンジンを起動しています", "保存した設定を読み込んでいます", "作業スペースを準備しています", "マニュアルを開いています", "各章の索引を作成しています", "通常より時間がかかっています。"],
+    "ko": ["계산기 여는 중", "화면 준비 중", "계산 엔진 시작 중", "저장된 설정 불러오는 중", "작업 공간 준비 중", "사용 설명서 여는 중", "장별 색인 만드는 중", "평소보다 시간이 오래 걸리고 있습니다."],
+  };
+
+  function watchOpening(promoted) {
+    var root = document.documentElement;
+    var book = root.hasAttribute("data-reader-start");
+    var step = 1;
+    var screen, label, meter, mark, timer, waitTimer, sections;
+    var finished = false;
+
+    function words() {
+      return lookup(openingText, root.lang) || openingText.en;
+    }
+    function advance(value) {
+      if (finished || value < step) return;
+      step = value;
+      if (step > 1) sections?.disconnect();
+      // Nothing needs the workspace geometry until settings have arrived.
+      // Laying it out earlier can delay the very first progress frame.
+      if (step >= 5) root.removeAttribute("data-boot-wait");
+      if (!screen) return;
+      var image = document.getElementById("appThemeIcon") || document.querySelector(".pct-reader");
+      var src = image?.dataset[root.dataset.theme];
+      if (src && mark.getAttribute("src") !== src) {
+        mark.setAttribute("src", src);
+        mark.hidden = false;
+      }
+      var text = words()[book ? (step === 1 ? 5 : 6) : step - 1];
+      if (label.textContent !== text) label.textContent = text;
+      meter.value = book ? (step === 1 ? 1 : 13) : step;
+    }
+    function show() {
+      if (finished) return;
+      if (!document.body) {
+        timer = setTimeout(show, 50);
+        return;
+      }
+      screen = document.createElement("section");
+      screen.className = "pct-opening";
+      var face = document.createElement("div");
+      face.className = "launch-face";
+      mark = document.createElement("img");
+      mark.alt = "";
+      mark.hidden = true;
+      var title = document.createElement("strong");
+      title.dir = "ltr";
+      title.textContent = "Portable Calculator Tool";
+      meter = document.createElement("progress");
+      meter.max = book ? 14 : 6;
+      meter.setAttribute("aria-labelledby", "pctOpeningLabel");
+      label = document.createElement("span");
+      label.id = "pctOpeningLabel";
+      label.className = "launch-label";
+      label.setAttribute("role", "status");
+      face.append(mark, title, meter, label);
+      screen.append(face);
+      advance(step);
+      document.body.prepend(screen);
+      // The separate manual streams one template per language. A following
+      // sibling means the previous template has actually finished parsing.
+      var reader = book && document.querySelector(".pct-reader");
+      if (reader && step === 1) {
+        var count = function () {
+          var complete = reader.querySelectorAll("template[data-reader-source]").length - 1;
+          if (step === 1) meter.value = 1 + Math.max(0, complete);
+        };
+        sections = new MutationObserver(count);
+        sections.observe(reader, { childList: true });
+        count();
+      }
+      // In the one-file calculator the largest block is the manual's
+      // shared templates. Count completed siblings within the first step.
+      var embedded = !book && step === 1 && document.getElementById("pcalc-manual-template");
+      var forms = embedded && embedded.content.querySelector("template[data-form-count]");
+      if (forms) {
+        var total = Number(forms.dataset.formCount);
+        var parsed = function () {
+          var complete = Math.max(0, forms.content.childElementCount - 1);
+          if (step === 1 && total > 0) meter.value = 1 + Math.min(complete / total, 1);
+        };
+        sections = new MutationObserver(parsed);
+        sections.observe(forms.content, { childList: true });
+        parsed();
+      }
+      window.dispatchEvent(new Event("pcalc-opening-visible"));
+      // Never reload a slow device automatically. Before an editable session
+      // exists, a stalled resource can be retried explicitly.
+      waitTimer = setTimeout(function () {
+        if (finished || !root.hasAttribute("data-settings-pending")) return;
+        var message = document.createElement("p");
+        message.className = "launch-wait";
+        message.textContent = words()[7];
+        var retry = retryButton();
+        face.append(message, retry);
+      }, 12000);
+    }
+    function finish() {
+      finished = true;
+      clearTimeout(timer);
+      clearTimeout(waitTimer);
+      sections?.disconnect();
+      screen?.remove();
+      screen = label = mark = meter = sections = null;
+      root.removeAttribute("data-boot-wait");
+      root.removeAttribute("data-settings-pending");
+    }
+    if (!book) root.setAttribute("data-boot-wait", "");
+    // Count time spent fetching this page. A standby Mini starts its
+    // own clock on promotion, even if the page has been parked for hours.
+    var elapsed = promoted ? 0 : (window.performance?.now() || 0);
+    timer = setTimeout(show, Math.max(0, 500 - elapsed));
+    return { advance: advance, finish: finish, visible: function () { return !!screen; } };
+  }
+
+  // The workspace CSS loads alongside the program. Allow a simple first
+  // frame even when that larger request is slow, then wait for the sheet
+  // before measuring the calculator. A retry never starts a second session.
+  function watchStyles() {
+    if (!document.currentScript?.hasAttribute("data-split-styles")) return;
+    window.pcalcStyles = new Promise(function (resolve) {
+      var loaded = new Set();
+      function observe(event) {
+        var link = event.target;
+        if (!event.isTrusted || link?.tagName !== "LINK" || link.rel !== "stylesheet") return;
+        var href = link.getAttribute("href");
+        if (event.type === "error" &&
+            (href === "./styles/app.css" || href === "./styles/launch.css")) {
+          link.setAttribute("href", href + "?retry=1");
+          return;
+        }
+        if (href === "./styles/app.css" || href === "./styles/app.css?retry=1") {
+          if (event.type === "load") link.media = "all";
+        } else if (href !== "./styles/launch.css" && href !== "./styles/launch.css?retry=1") return;
+        if (event.type === "load" && loaded.add(link).size < 2) return;
+        document.removeEventListener("load", observe, true);
+        document.removeEventListener("error", observe, true);
+        resolve(event.type === "load");
+      }
+      document.addEventListener("load", observe, true);
+      document.addEventListener("error", observe, true);
+    });
+  }
+
   prepaint();
+  watchStyles();
+  if (!(window.__TAURI__?.core?.invoke && new URLSearchParams(location.search).has("standby"))) {
+    window.pcalcOpening = watchOpening();
+  }
   // Startup can lose the entry module before the app, localization or
   // storage code runs. Only a failed resource gets a second request. Never
   // repeat a boot that has already started or reload a user's active session.
@@ -168,10 +328,6 @@
       if (!event.isTrusted || !node?.getAttribute) return;
       if (node.tagName === "SCRIPT" && node.type === "module" &&
           node.getAttribute("src") === "./src/main.js") failed = true;
-      if (node.tagName === "LINK" && node.rel === "stylesheet" &&
-          node.getAttribute("href") === "./styles/app.css") {
-        node.setAttribute("href", "./styles/app.css?retry=1");
-      }
     }
     window.addEventListener("error", onError, true);
     window.addEventListener("load", function () {
@@ -183,9 +339,7 @@
     }, { once: true });
   }
 
-  function startupHelp() {
-    var root = document.documentElement;
-    if (!root.hasAttribute("data-settings-pending")) return;
+  function recoveryCopy() {
     // The usual translations ship in the script that just failed to load.
     var help = {
       en: ["PCT couldn’t load. Check your connection and try again.", "Try again"],
@@ -201,30 +355,43 @@
       ja: ["PCT を読み込めませんでした。接続を確認してから、もう一度お試しください。", "再試行"],
       ko: ["PCT를 불러올 수 없습니다. 연결을 확인하고 다시 시도하세요.", "다시 시도"],
     };
-    var copy = lookup(help, root.lang) || help.en;
+    return lookup(help, document.documentElement.lang) || help.en;
+  }
+  function retryButton() {
+    var button = document.createElement("button");
+    button.className = "utility-btn";
+    button.type = "button";
+    button.textContent = recoveryCopy()[1];
+    button.addEventListener("click", function () { window.location.reload(); });
+    return button;
+  }
+  function startupHelp() {
+    var root = document.documentElement;
+    if (!root.hasAttribute("data-settings-pending")) return;
     var panel = document.createElement("main");
     var title = document.createElement("h1");
     var message = document.createElement("p");
-    var button = document.createElement("button");
+    var button = retryButton();
     panel.className = "rescue-panel startup-help";
     title.className = "rescue-title";
     title.textContent = "PCT";
     message.className = "rescue-body";
     message.id = "startupMessage";
-    message.textContent = copy[0];
-    button.className = "utility-btn";
-    button.type = "button";
-    button.textContent = copy[1];
+    message.textContent = recoveryCopy()[0];
     button.setAttribute("aria-describedby", message.id);
-    button.addEventListener("click", function () { window.location.reload(); });
     panel.append(title, message, button);
     document.body.replaceChildren(panel);
     root.setAttribute("data-engine-ready", "error");
+    window.pcalcOpening?.finish();
     root.removeAttribute("data-settings-pending");
     button.focus();
   }
 
   watchStartup();
   // A pre-warmed standby Mini runs this again once promotion gives it its route.
-  window.pcalcPrepaint = prepaint;
+  window.pcalcStartupHelp = startupHelp;
+  window.pcalcPrepaint = function () {
+    prepaint();
+    window.pcalcOpening = watchOpening(true);
+  };
 })();

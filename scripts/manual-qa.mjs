@@ -299,6 +299,14 @@ try {
   clean();
   const calculator=join(isolated,"calculator.html");
   copyFileSync(resolve("target/web-single/portable-calculator-tool.html"),calculator);
+  // An initial link must work before the application has measured its shell.
+  await page.goto(pathToFileURL(calculator).href+"?lang=zh-Hans&theme=retro#/manual/matrices");
+  await page.waitFor('document.documentElement.dataset.engineReady==="true"');
+  await page.waitFor('document.querySelector(".reader-dialog")?.open');
+  await tick();
+  assert.equal(await dom(()=>document.querySelector(".reader-live nav [aria-current]").dataset.id),"matrices");
+  assert(Math.abs(await dom(()=>document.querySelector("article[data-id=matrices]").getBoundingClientRect().top))<=2);
+  assert.equal(await dom(()=>document.querySelector(".pct-opening")),null);
   await page.goto(pathToFileURL(calculator).href+"?lang=ja&theme=daylight");
   await page.waitFor('document.documentElement.dataset.engineReady==="true"');
   await click("#aboutBtn");

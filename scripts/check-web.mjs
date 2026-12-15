@@ -569,20 +569,32 @@ for (const file of [...walk(OUT_WEB), OUT_SINGLE]) {
   }
   for (const [search, theme, lang, scale, contrast, saved = null, pref = "pin-obsidian"] of cases) {
     const attrs = {};
+    const pending = new Set();
     const context = vm.createContext({
       URLSearchParams,
+      setTimeout(fn) { pending.add(fn); return fn; },
+      clearTimeout(fn) { pending.delete(fn); },
       window: {
         location: { search },
         localStorage: { getItem: key => key === "pcalc:v1:sciFinish" ? saved : null },
         matchMedia: () => ({ matches: false }),
       },
       document: {
-        documentElement: { setAttribute: (k, v) => { attrs[k] = String(v); } },
+        documentElement: {
+          setAttribute: (k, v) => { attrs[k] = String(v); },
+          hasAttribute: k => Object.hasOwn(attrs, k),
+          removeAttribute: k => { delete attrs[k]; },
+        },
         querySelectorAll: () => [],
         querySelector: () => null,
       },
     });
     vm.runInContext(prepaintSrc, context);
+    if (pending.size !== 1) errors.push("Expected one deferred startup screen");
+    context.window.pcalcOpening.finish();
+    if (pending.size || Object.hasOwn(attrs, "data-settings-pending") || Object.hasOwn(attrs, "data-boot-wait")) {
+      errors.push("A prompt start must cancel the screen and clear startup flags");
+    }
     const expected = pref.slice(4);
     if (attrs["data-sci-finish-pref"] !== pref || attrs["data-sci-finish"] !== expected) {
       errors.push("Wrong pre-paint Scientific finish for " + theme + " with " + saved);

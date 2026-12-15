@@ -32,6 +32,7 @@ export const BUILTIN_LOCALES = languageMenu.map(([locale]) => locale);
 
 const CSS_ORDER = [
   "styles/tokens.css",
+  "styles/launch.css",
   "styles/base.css",
   "styles/shell.css",
   "styles/components.css",
@@ -222,6 +223,7 @@ function buildServedPwa(stamp, served) {
   writeFileSync(index, stampBuild(served.html, stamp));
   writeFileSync(join(OUT_WEB, "src", "main.js"), served.js);
   mkdirSync(join(OUT_WEB, "styles"), { recursive: true });
+  writeFileSync(join(OUT_WEB, "styles", "launch.css"), served.launchCss);
   writeFileSync(join(OUT_WEB, "styles", "app.css"), served.css);
 
   // Copy engine.wasm
@@ -336,20 +338,25 @@ function packageModules(standalone) {
 
 // A cancelled dependency anywhere in an ES module graph can prevent the entry
 // point from running, before storage or diagnostics have even started. Load
-// one script and one stylesheet. The optional sound bank and Worker stay lazy.
+// the startup palette first, then let the program and workspace styles
+// load in parallel. The optional sound bank and Worker stay lazy.
 function prepareServedApp() {
   const src = readFileSync(join(WEB_SRC, "index.html"), "utf8");
   const links = CSS_ORDER.map(file => '  <link rel="stylesheet" href="./' + file + '">').join("\n");
   if (src.split(links).length !== 2) throw new Error("Served styles and portable style order differ");
-  const html = src.replace(links, '  <link rel="stylesheet" href="./styles/app.css">');
-  const css = CSS_ORDER.map(file => readFileSync(join(WEB_SRC, file), "utf8")).join("\n");
+  const html = src.replace('<script src="./src/prepaint.js"', '<script data-split-styles src="./src/prepaint.js"')
+    .replace(links, '  <link rel="stylesheet" href="./styles/launch.css">\n' +
+      '  <link rel="stylesheet" data-workspace-style media="print" href="./styles/app.css">');
+  const readCss = file => readFileSync(join(WEB_SRC, file), "utf8");
+  const launchCss = CSS_ORDER.slice(0, 3).map(readCss).join("\n");
+  const css = CSS_ORDER.slice(3).map(readCss).join("\n");
   const modules = packageModules(false);
   new Script('"use strict";\n' + modules, { filename: "served-app.js", displayErrors: false });
   // Retain the existing read/engine API for consumers of the running app.
   // Importing a second copy of storage or the engine would test different state.
   const js = modules + "\nexport { engineCall, restartEngineWorker, t, localizeDigits, getLocaleMeta, " +
     "getDigitsMode, loadHistoryEntries };\n";
-  return { html, js, css };
+  return { html, js, css, launchCss };
 }
 
 // The single-file app also contains the entire illustrated manual. Keep shared
@@ -400,7 +407,8 @@ function packManual(body) {
   if (langs.join() !== BUILTIN_LOCALES.join() || !body.includes('<div class="reader-live"></div>')) throw new Error("Missing embedded language");
   const prototypes = Array.from(shapes.keys(), html => "<template>" + html + "</template>").join("");
   return contents.replace('<div class="reader-live"></div>', match =>
-    match + '<template data-reader-forms="' + index + '">' + prototypes + '</template>');
+    match + '<template data-reader-forms="' + index + '" data-form-count="' + shapes.size + '">' +
+      prototypes + '</template>');
 }
 
 function prepareSingleFileHtml(manualBody) {
@@ -480,7 +488,7 @@ function main() {
   // The manual has its own publisher. Embed its checked-in reader without
   // rewriting that source as a side effect of packaging the calculator.
   const manualHtml = readFileSync(join(WEB_SRC, "manual", "index.html"), "utf8");
-  const body = /<body class="manual-page">\s*([\s\S]+?)\s*<script>/.exec(manualHtml)?.[1];
+  const body = /<body class="manual-page">\s*([\s\S]+?)\s*<\/body>/.exec(manualHtml)?.[1];
   if (!body) throw new Error("Missing published manual reader");
   const manual = { body, bytes: Buffer.byteLength(manualHtml) };
   // A syntax error must leave both previously built outputs available.

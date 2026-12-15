@@ -3,6 +3,77 @@
 import assert from "node:assert/strict";
 import { languageMenu } from "../Documentation/manual-source/examples.mjs";
 
+// Hold a single local resource until a real progress frame has rendered.
+// This exercises the screen without changing the product's clock or limits.
+async function verifySlowStart(context, base) {
+  const tab = await context.newPage();
+  const failures = [];
+  tab.on("pageerror", error => failures.push(error.name));
+  const screen = tab.locator(".pct-opening");
+  const ready = tab.locator('html[data-engine-ready="true"]');
+  const stages = [
+    ["src/main.js", "terminal", "en", 1],
+    ["styles/app.css", "retro", "ar", 2],
+    ["engine.wasm", "daylight", "ja", 3],
+  ];
+  try {
+    for (const [resource, theme, lang, phase] of stages) {
+      const pattern = "**/" + resource;
+      let release;
+      const gate = new Promise(resolve => { release = resolve; });
+      await tab.route(pattern, async route => { await gate; await route.continue(); });
+      try {
+        await tab.goto(base + "/?view=standard&theme=" + theme + "&lang=" + lang + "&scale=150",
+          { waitUntil: "commit" });
+        const meter = screen.locator('progress[value="' + phase + '"]');
+        await meter.waitFor();
+        const info = await meter.evaluate(async bar => {
+          const image = document.querySelector(".pct-opening img");
+          await image.decode();
+          const area = bar.getBoundingClientRect();
+          const prompt = document.getElementById(bar.getAttribute("aria-labelledby"));
+          const at = document.elementFromPoint(area.x + area.width / 2, area.y + area.height / 2);
+          return {
+            label: prompt.textContent, busy: document.documentElement.hasAttribute("data-settings-pending"),
+            direction: getComputedStyle(bar).direction, value: bar.value, max: bar.max,
+            theme: document.documentElement.dataset.theme, mark: image.naturalWidth,
+            visible: at === bar && area.width > 50 && area.left >= 0 && area.right <= innerWidth + 1 &&
+              area.top >= 0 && area.bottom <= innerHeight && document.body.scrollWidth <= innerWidth + 1,
+          };
+        });
+        assert.equal(info.direction, lang === "ar" ? "rtl" : "ltr");
+        assert.equal(info.theme, theme);
+        assert.equal(info.value, phase);
+        assert(info.max > info.value && info.busy && info.visible && info.mark >= 512, JSON.stringify(info));
+        assert.match(info.label, lang === "ar" ? /\p{Script=Arabic}/u :
+          lang === "ja" ? /\p{Script=Han}/u : /calculator/);
+      } finally {
+        release();
+      }
+      await ready.waitFor({ state: "attached" });
+      await screen.waitFor({ state: "detached" });
+      await tab.unroute(pattern);
+      await tab.locator('[data-std-key="7"]').click();
+      await tab.waitForFunction(() => document.getElementById("stdDisplay").textContent.trim() === "7");
+    }
+    let requests = 0;
+    await tab.route("**/styles/app.css*", route => { requests++; return route.abort("aborted"); });
+    await tab.goto(base + "/?theme=retro&lang=ar&scale=150");
+    const retry = tab.locator(".startup-help button");
+    await retry.waitFor();
+    assert.equal(requests, 2);
+    assert(await retry.evaluate(b => b === document.activeElement && b.getBoundingClientRect().right <= innerWidth + 1));
+    assert.equal(await screen.count(), 0);
+    await tab.unroute("**/styles/app.css*");
+    await retry.press("Enter");
+    await ready.waitFor({ state: "attached" });
+    assert.deepEqual(failures, []);
+    console.log("Launch progress OK. Delayed script, stylesheet and engine, RTL, three finishes, recovery and first key.");
+  } finally {
+    await tab.close();
+  }
+}
+
 export async function verifyStartupRecovery(browser, server) {
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 844 }, serviceWorkers: "block",
@@ -83,6 +154,7 @@ export async function verifyStartupRecovery(browser, server) {
     assert.deepEqual(scripts, [""]);
     assert.equal(workers, 1);
     assert.deepEqual(errors, []);
+    await verifySlowStart(ctx, server.url);
     console.log("Startup recovery OK. Lost module and stylesheet, single retry, one Worker, " +
       labels.size + " recovery languages, keyboard restart and retained draft.");
   } finally {
