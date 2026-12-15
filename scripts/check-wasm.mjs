@@ -15,13 +15,7 @@ import { MAX_WASM_BYTES } from "./wasm-limits.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const ENGINE_WASM = join(ROOT, "target", "engine", "engine.wasm");
-const BRIDGE_BIN = join(
-  ROOT,
-  "target",
-  "release",
-  "examples",
-  process.platform === "win32" ? "api_bridge.exe" : "api_bridge"
-);
+let bridgeBinary;
 
 const TIME_ZONES = ["UTC", "America/New_York", "Africa/Cairo"];
 const RANDOM_COUNT = 200_000;
@@ -89,7 +83,7 @@ export class WasmEngine {
 
 export class NativeBridge {
   constructor(tz) {
-    this.proc = spawn(BRIDGE_BIN, [], {
+    this.proc = spawn(bridgeBinary ?? buildBridge(), [], {
       cwd: ROOT,
       env: { ...process.env, TZ: tz },
       stdio: ["pipe", "pipe", "inherit"],
@@ -107,6 +101,11 @@ export class NativeBridge {
         if (resolveNext) resolveNext(line);
       }
     });
+  }
+
+  async callOne(op, req) {
+    const [response] = await this.callBatch([{ op, req }]);
+    return response;
   }
 
   async callBatch(items) {
@@ -133,14 +132,24 @@ export class NativeBridge {
   }
 }
 
+// Ask Cargo which executable this build actually produced. A default path
+// can point at a previous revision when a shared target directory is in use.
 export function buildBridge() {
   const r = spawnSync(
     "cargo",
-    ["build", "-p", "pcalc-api", "--release", "--example", "api_bridge", "--locked"],
-    { cwd: ROOT, stdio: "inherit" }
+    ["build", "-p", "pcalc-api", "--release", "--example", "api_bridge", "--locked",
+      "--message-format=json-render-diagnostics"],
+    { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 8 * 1024 * 1024 }
   );
   if (r.error) throw r.error;
   if (r.status !== 0) process.exit(r.status ?? 1);
+  const artifacts = r.stdout.trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line))
+    .filter(m => m.reason === "compiler-artifact" && m.target?.name === "api_bridge"
+      && m.target.kind.includes("example") && m.executable);
+  if (artifacts.length !== 1 || !existsSync(artifacts[0].executable))
+    throw new Error("Cargo did not produce one native calculation bridge");
+  bridgeBinary = artifacts[0].executable;
+  return bridgeBinary;
 }
 
 // Deterministic xorshift32 PRNG

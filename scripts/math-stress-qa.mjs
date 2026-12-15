@@ -385,13 +385,7 @@ async function main() {
   if (!cases.length || new Set(cases.map((c) => c.id)).size !== cases.length) {
     throw new Error("Empty manifest or duplicate case IDs");
   }
-  buildBridge();
-  const binary = join(
-    process.env.CARGO_TARGET_DIR || join(root, "target"),
-    "release",
-    "examples",
-    process.platform === "win32" ? "api_bridge.exe" : "api_bridge",
-  );
+  const binary = buildBridge();
   const bytes = readFileSync(ENGINE_WASM);
   const wasm = new WasmEngine((await WebAssembly.instantiate(bytes)).instance);
   let sprint;

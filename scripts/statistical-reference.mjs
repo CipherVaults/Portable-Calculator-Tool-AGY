@@ -43,9 +43,7 @@ assert.equal(new Set(plan.cases.map(c => c.id)).size, plan.cases.length);
 write("plan.json", plan);
 const inputs = plan.cases.map(({ op, req }) => ({ op, req: JSON.stringify(req) }));
 const lines = inputs.map(c => JSON.stringify(c)).join("\n") + "\n";
-buildBridge();
-const bridge = join(process.env.CARGO_TARGET_DIR || join(root, "target"), "release", "examples",
-  process.platform === "win32" ? "api_bridge.exe" : "api_bridge");
+const bridge = buildBridge();
 const wasm = new WasmEngine((await WebAssembly.instantiate(readFileSync(ENGINE_WASM))).instance);
 const native = run(bridge, [], lines).split(/\r?\n/);
 assert.equal(native.length, plan.cases.length);

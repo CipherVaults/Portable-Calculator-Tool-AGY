@@ -10,22 +10,13 @@
 // 5. Trace accuracy (f(x), dy/dx, snap) & Table of Values (deterministic grid + count <= 200 cap)
 // 6. 100% byte-identical native vs WASM output on every single oracle case
 // 7. Performance budget: 4 functions x 1200 px resample <= 16 ms WASM / <= 50 ms native IPC
-import { spawn, spawnSync } from "node:child_process";
+import { ENGINE_WASM, NativeBridge, buildBridge } from "./check-wasm.mjs";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const ENGINE_WASM = join(ROOT, "target", "engine", "engine.wasm");
-const BRIDGE_BIN = join(
-  ROOT,
-  "target",
-  "release",
-  "examples",
-  process.platform === "win32" ? "api_bridge.exe" : "api_bridge"
-);
-
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8");
 
@@ -78,50 +69,6 @@ class WasmEngine {
   }
 }
 
-class NativeBridge {
-  constructor() {
-    this.proc = spawn(BRIDGE_BIN, [], {
-      cwd: ROOT,
-      env: { ...process.env, TZ: "UTC" },
-      stdio: ["pipe", "pipe", "inherit"],
-    });
-    this.buffer = "";
-    this.pending = [];
-    this.proc.stdout.setEncoding("utf8");
-    this.proc.stdout.on("data", (chunk) => {
-      this.buffer += chunk;
-      let idx;
-      while ((idx = this.buffer.indexOf("\n")) !== -1) {
-        const line = this.buffer.slice(0, idx);
-        this.buffer = this.buffer.slice(idx + 1);
-        const fn = this.pending.shift();
-        if (fn) fn(line);
-      }
-    });
-  }
-  callOne(op, req) {
-    return new Promise((res) => {
-      this.pending.push(res);
-      this.proc.stdin.write(JSON.stringify({ op, req }) + "\n");
-    });
-  }
-  async close() {
-    this.proc.stdin.end();
-    await new Promise((res) => this.proc.once("close", res));
-  }
-}
-
-function ensureBridge() {
-  if (!existsSync(BRIDGE_BIN)) {
-    const r = spawnSync(
-      "cargo",
-      ["build", "-p", "pcalc-api", "--release", "--example", "api_bridge", "--locked"],
-      { cwd: ROOT, stdio: "inherit" }
-    );
-    if (r.status !== 0) process.exit(r.status ?? 1);
-  }
-}
-
 function noSegmentCrossesX(segments, xPole) {
   for (const seg of segments) {
     for (let i = 0; i + 1 < seg.length; i++) {
@@ -138,11 +85,11 @@ function noSegmentCrossesX(segments, xPole) {
 async function main() {
   auditLibmPurity();
   assert(existsSync(ENGINE_WASM), "Missing target/engine/engine.wasm — run build-wasm.mjs first");
-  ensureBridge();
+  buildBridge();
 
   const wasmMod = await WebAssembly.compile(readFileSync(ENGINE_WASM));
   const wasm = new WasmEngine(await WebAssembly.instantiate(wasmMod, {}));
-  const bridge = new NativeBridge();
+  const bridge = new NativeBridge("UTC");
 
   let checks = 0;
 
@@ -465,7 +412,7 @@ async function main() {
     checks += 2;
 
     console.log(
-      `check-graph-oracle OK: libm-only purity verified, ${checks} analytic discontinuity/pole/domain/root/intersection/trace/table/parity checks passed (100% native===WASM), 4-fn x 1200px perf: WASM median=${wasmMed.toFixed(2)}ms (max=${wasmMax.toFixed(2)}ms <= 16ms budget), Native IPC median=${natMed.toFixed(2)}ms (max=${natMax.toFixed(2)}ms <= 50ms budget).`
+      `check-graph-oracle OK: libm-only purity verified, ${checks} analytic discontinuity/pole/domain/root/intersection/trace/table/parity checks passed (100% native===WASM), 4-fn x 1200px perf: WASM median=${wasmMed.toFixed(2)}ms (16ms median budget, max=${wasmMax.toFixed(2)}ms), Native IPC median=${natMed.toFixed(2)}ms (50ms median budget, max=${natMax.toFixed(2)}ms).`
     );
   } finally {
     await bridge.close();
