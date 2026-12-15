@@ -36,6 +36,7 @@ Open **Manual → Finding your way around** to find the HOME map and the functio
 
 ## More ways to work
 
+- Financial shows the other valid rates when cash flows have several internal rates of return. It distinguishes a repeated answer, no solution and a calculation it could not verify. Expand the cash flows to see what was used. Restore keeps the original payments even if a worksheet list has changed.
 - Store named matrices and vectors, work with complex matrix entries and solve polynomials up to degree six. Spreadsheet supports 2,048 cells. Recurrence can produce 999 rows.
 - Use weighted regression, binomial confidence intervals and one-way Welch ANOVA. The calculator distinguishes exact expressions, decimal arithmetic and numerical estimates. [Methods and limits](SCIENTIFIC_METHODS_AND_LIMITS.md) explains where rounding and search bounds matter.
 - A vertical hyperbola now shows the correct formula. Axis-aligned conics preserve zero coordinates and small offsets. Regression plots also work in the single-file calculator.

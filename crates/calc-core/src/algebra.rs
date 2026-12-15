@@ -2,6 +2,7 @@
 pub mod expression;
 pub mod inequality;
 mod poly;
+pub mod positive;
 mod quartic;
 pub mod solver;
 

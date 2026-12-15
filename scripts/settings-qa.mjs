@@ -28,6 +28,7 @@ import { verifyKeySounds } from "./key-sound-qa.mjs";
 import { verifyGraphZoom } from "./graph-zoom-qa.mjs";
 import { verifyPlotOptions } from "./plot-options-qa.mjs";
 import { verifyGraphWindow } from "./graph-window-qa.mjs";
+import { verifyFinancialRoots } from "./financial-roots-qa.mjs";
 import { verifyFunctionRecall } from "./function-recall-qa.mjs";
 import { verifyCoefficientEntry } from "./coefficient-entry-qa.mjs";
 import { verifyGraphCorrection } from "./graph-correction-qa.mjs";
@@ -370,6 +371,7 @@ async function checkBrowserContexts() {
     () => verifyGraphCorrection(browser, server),
     () => verifyCoefficientEntry(browser, server),
     () => verifyFunctionRecall(browser, server),
+    () => verifyFinancialRoots(browser, server),
     () => verifyPercentageLocales(browser, server),
     () => verifyCompanionNavigation(browser, server),
     () => verifyInstrumentInput(browser, server),

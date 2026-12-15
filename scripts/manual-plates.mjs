@@ -16,7 +16,7 @@ const url = pathToFileURL(resolve(process.argv[3] || "target/web-single/portable
 const browser = await chromium.launch({ executablePath: findLocalBrowser(), args: ["--mute-audio"] });
 try {
   // Fresh profile for each sequence keeps these illustrations independent.
-  for (const batch of ["overview", "inputs", "results", "modify", "recall"]) {
+  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr"]) {
     if (process.argv[5] && process.argv[5] !== batch) continue;
     for (const [lang] of languageMenu) {
       if (process.argv[4] && process.argv[4] !== "all" && process.argv[4] !== lang) continue;
@@ -64,7 +64,15 @@ try {
         }
       };
       const graph = spec => fill("graph", spec);
-      if (batch === "recall") {
+      if (batch === "irr") {
+        await open("financial");
+        await fill("finance", { mode:"cash", solve:"irr", flows:"-100; 230; -132" });
+        await press("exe");
+        await lcd.locator('[data-irr-status="multiple"]').waitFor();
+        assert.equal(await lcd.locator('[data-finance-result="irr"]').innerText(), "10");
+        assert.equal(await lcd.locator('[data-irr-value="other"]').innerText(), "20%");
+        await screen("cash-rates");
+      } else if (batch === "recall") {
         await open("graph");
         const plot = lcd.locator(".ig-canvas:not([aria-busy=true])");
         await plot.waitFor();

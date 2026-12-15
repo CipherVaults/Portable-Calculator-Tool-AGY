@@ -435,7 +435,18 @@ export function renderBook(ctx) {
           h("modes", u.referenceCard) + p(c.methods) +
           table(app("finance.app"), [u.control, u.input, u.output], financeRows(app, esc, math)) +
           h("rates", app("finance.conversion")) + p(c.rate) +
-          h("cash", app("finance.cash")) + p(c.tip) + appendices();
+          h("cash", app("finance.cash")) + p(c.tip) +
+          h("irr", "IRR · " + app("finance.irrRate")) +
+          withPicture(p(c.irr) + p(c.rates), shoot("cash-rates", "IRR · 10% / 20%")) +
+          table(u.example + " · IRR", [u.input, u.output], [
+            [math("−100; 230; −132"), math("10% / 20%")],
+            [math("−100; 200; −99"), math("−10% / 10%")],
+            [math("100; −120; −99; 121"), math("10%") + " · " + esc(app("finance.irrRepeat"))],
+            [math("−100; 200; −101"), esc(app("finance.irrNone"))],
+            [math("0; 0"), esc(app("finance.irrSame"))],
+          ]) + p(c.residual) + p(c.savedRates, {
+            cashSeries: app("finance.irrFlows"), restoreRate: app("math.restore"), reprice: app("math.recalculate"),
+          }) + appendices();
         break;
       case "database":
         body = p(c.body) + p(c.test) + pair("database", app("db.elements"), "79 · Au", "gold") +
@@ -535,7 +546,7 @@ export function renderBook(ctx) {
       '<h2><small dir="ltr">' + num(i) + ' / </small>' + esc(c.title) + '</h2>' + route(id) +
       body + foot + '<footer class="reader-adjacent" data-skip-search>' + adjacent + '</footer></article>';
   }).join("\n");
-  assert.equal(used.size, 55, lang + " missing a screen");
+  assert.equal(used.size, 56, lang + " missing a screen");
   const printContents = '<section class="reader-paper-index"><h2>' + esc(u.contents) + '</h2><div>' +
     parts.map(([part, ids]) => '<section><h3>' + esc(u[part]) + '</h3>' +
       ids.map(id => '<a href="#reader-' + lang + '-' + id + '"><bdi dir="ltr">' +

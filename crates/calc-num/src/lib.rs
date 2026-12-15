@@ -11,6 +11,7 @@
 pub mod assurance;
 mod dec;
 mod error;
+pub mod positive;
 mod transcendental;
 mod u256;
 mod work;

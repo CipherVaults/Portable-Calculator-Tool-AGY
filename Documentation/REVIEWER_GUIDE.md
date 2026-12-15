@@ -64,6 +64,19 @@ Use `python3` if that is the interpreter on the host. The stress runner honors `
 * The manual suite checks the rendered book and replays 66 catalog entries, 57 menu cases, all nine conic forms, all nine financial modes and ten spreadsheet expressions through the single-file interface. It checks labels, representative results, rounding and ranges for random output. It does not replace the independent numerical oracle or a human review of terminology.
 * Check the actual delivered build again. A browser test does not exercise a native window or a physical touchscreen. A clean exit on one machine gives no result for abnormal shutdown on another.
 
+### Verify cash-flow rates
+
+Use the same checkout and WebAssembly build as above. Python 3.10 or later with the standard library suffices for the first command. The second command uses SymPy 1.14.0 in the test interpreter. Set the PYTHON environment variable if the executable is outside your path. The application runs without Python or SymPy.
+
+    node scripts/financial-reference.mjs
+    node scripts/financial-reference.mjs --symbolic
+
+The [reference generator and scorer](../scripts/financial-reference.py) fixes the inputs, expected roots and classifications before the [driver](../scripts/financial-reference.mjs) runs the engines. The first plan has 75 cases built from known factors, identities and high-precision sign brackets. It includes the maximum 255 amounts, changes of scale, repeated and closely spaced roots, trailing zeros, ties and explicit refusals. The second has 600 seeded integer polynomials, 125 repeated-root cases and 75 perturbed minima. Its independent count uses the square-free polynomial. Rational intervals no wider than 10⁻⁴⁸ give the positive growth factors.
+
+Open `target/math-stress/financial/registered/` and `target/math-stress/financial/symbolic/`, or the corresponding folders under PCT_MATH_QA_DIR. Each contains the pinned plan, unmodified response strings for both engines and a report with hashes and mismatches. Require identical responses, exact classifications, distinct rates in order, correct selection and the [residual condition](SCIENTIFIC_METHODS_AND_LIMITS.md#periodic-cash-flows). The allowed rate error is the larger of 10⁻²⁷ percentage points and 10⁻²⁹ times the absolute reference rate. The NPV residual field is cross-checked against an independent decimal evaluation with a scaled allowance of 10⁻³⁰. These checks cover the listed inputs. They provide no certification of investment suitability.
+
+To check what a reader sees, open Financial → Cash flow → IRR. Enter −100, 230 and −132 as three equally spaced flows. Verify both 10% and 20%, then expand the amounts. Repeat with a named list. Change that list before using Restore and Recalculate. The original and current series should give their own answers. The [browser check](../scripts/financial-roots-qa.mjs) also checks copied conclusions and the CSV evidence.
+
 ## Read the numbers
 
 For a reference value **E** and observation **A**, the numerical rule is **|A − E| ≤ atol + rtol × |E|**. At zero only the absolute allowance contributes. The sprint manifest starts with both allowances at zero. The case definition can select a profile or supply its own limits. The following are examples of declared test policies, never general claims of accuracy.

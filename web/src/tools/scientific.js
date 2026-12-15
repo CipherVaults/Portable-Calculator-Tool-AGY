@@ -930,6 +930,7 @@ export function initScientificTool({
       method: row.method ?? null, exactness: row.exactness ?? null, displayPolicy: { ...displayPolicy },
       warnings: [...(row.sampled ? [t("lcd.sampledRoots")] : []), ...[row.warnings, row.limitations].flatMap(v =>
         Array.isArray(v) ? v.map(w => typeof w === "string" ? w : JSON.stringify(w)) : v ? [String(v)] : [])],
+      ...(row.irr ? { irr: row.irr } : {}),
       bindingsSnapshot: structuredClone(row.bindings) };
   }
   async function calculateSource(source, unit, previousAns, request) {
@@ -2987,6 +2988,8 @@ export function initScientificTool({
         await controller.restore(data, !data.capsule);
         if (data.capsule && recalculate) {
           await controller.calculate(true, true);
+        } else if (data.capsule && controller.restoreRates?.(data.capsule.irr)) {
+          changeTab("result");
         } else if (data.capsule) {
           const lines = [entry.result, ...(data.capsule.warnings || [])];
           frame("menu", t("math.restore"), lines.map(label => ({ label })));

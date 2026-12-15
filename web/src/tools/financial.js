@@ -2,7 +2,7 @@ import { FINANCE_MODES, financeFieldLabel } from "./instrument-directory.js";
 import { el, updateDraftText, trackDraftComposition } from "../dom.js";
 import { SVG_NS } from "../icons.js";
 import { engineCall } from "../engine.js";
-import { t, normalizeAsciiDigits, localizeDigits, calcErrorMessage, getCurrentLocale, normalizeLocale } from "../i18n.js";
+import { t, normalizeAsciiDigits, localizeDigits, calcErrorMessage, getCurrentLocale, normalizeLocale, isRtlLocale } from "../i18n.js";
 import { parseLocalizedNumber, splitLocalizedList, translateNumberDraft } from "../locale-number.js";
 
 const FINANCE_DEFAULTS = {
@@ -14,7 +14,7 @@ const FINANCE_DEFAULTS = {
   payments: "12",
   compounds: "12",
   begin: "false",
-  flows: "-1000, 400, 500, 600",
+  flows: "-1000; 400; 500; 600",
   basis: "365",
   pm1: "1",
   pm2: "12",
@@ -144,6 +144,52 @@ function financeSchedule(schedule) {
   }
   table.append(body);
   return [chart, table];
+}
+
+// A historical IRR is a set of rates for one specific series of payments.
+// Validate imported snapshots before drawing them. Recalculate always reads the current list.
+function validRateSnapshot(snapshot) {
+  const number = v => typeof v === "string" && v.length <= 100 &&
+    /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d{1,5})?$/i.test(v);
+  const { selected, flows, roots, status, residual } = snapshot || {};
+  return Array.isArray(flows) && flows.length >= 2 && flows.length <= 255 && flows.every(number) &&
+    Array.isArray(roots) && roots.length >= 1 && roots.length < flows.length && roots.every(number) &&
+    roots.includes(selected) && new Set(roots).size === roots.length && number(residual) &&
+    (roots.length > 1 ? status === "multiple" : ["unique", "tangent"].includes(status));
+}
+
+function rateNote(status) {
+  if (status === "multiple") return t("finance.irrChoice");
+  if (status === "tangent") return t("finance.irrRepeat");
+  return "";
+}
+
+function rateDetails({ selected, flows, roots, status, residual }) {
+  const group = el("section", {
+    className: "financial-rates", dataset: { irrStatus: status }, attrs: { dir: isRtlLocale() ? "rtl" : "ltr" },
+  });
+  const amount = (value, key) => el("bdi", {
+    attrs: { dir: "ltr" }, dataset: { irrValue: key }, text: localizeDigits(value),
+  });
+  if (status === "multiple") {
+    const other = el("div", { className: "financial-other" }, [
+      el("strong", { text: t("finance.irrOthers") }),
+    ]);
+    const values = el("div");
+    for (const rate of roots)
+      if (rate !== selected) values.append(amount(rate + "%", "other"));
+    other.append(values);
+    group.append(other);
+  }
+  const note = rateNote(status);
+  if (note) group.append(el("p", { text: localizeDigits(note) }));
+  group.append(el("div", {}, [
+    el("span", { text: t("finance.irrNpv") + " " }), amount("≈ " + residual, "npv"),
+  ]));
+  const series = el("details", {}, [el("summary", { text: t("finance.irrFlows") })]);
+  flows.forEach((value, i) => series.append(amount("CF" + i + " = " + value, "flow")));
+  group.append(series);
+  return group;
 }
 
 export function createFinancialApp({ changeTab, record, openTool, readList }) {
@@ -283,6 +329,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     }
     const submit = el("button", { type: "submit", text: t("action.calculate") });
     form.append(submit, el("div", { className: "lcd-error", text: failure, attrs: { role: "alert" } }));
+    if (state.solve === "irr") form.querySelector('[role="alert"]').dir = "auto";
     form.dataset.financeSurface = surface;
   }
   function handoff(host) {
@@ -323,6 +370,11 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
         }),
       );
     }
+    if (result.irr) {
+      heading.dir = isRtlLocale() ? "rtl" : "ltr";
+      if (result.saved) heading.append(el("strong", { text: t("finance.irrSaved"), dataset: { irrSaved: "true" } }));
+      heading.append(el("span", { text: t("finance.irrRate") }));
+    }
     host.append(heading);
     const table = el("table", { className: "lcd-data", attrs: { dir: "ltr" } });
     const rows = el("tbody");
@@ -334,7 +386,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
       const cell = el("td");
       const exact = el("span", { text: localizeDigits(value), dataset: { financeResult: name } });
       if (
-        value.length > 15 &&
+        name !== "irr" && value.length > 15 &&
         /^[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(value) &&
         Number.isFinite(Number(value)) &&
         Number(value) !== 0
@@ -346,6 +398,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
         details.append(el("summary", { text: "≈ " + localizeDigits(rounded) }), exact);
         cell.append(details);
       } else cell.append(exact);
+      if (name === "irr") cell.append("%");
       rows.append(
         el("tr", { className: name === state.solve ? "financial-answer" : "" }, [
           el("th", { text: financeCaption(name), attrs: { scope: "row" } }),
@@ -355,6 +408,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     }
     table.append(rows);
     host.append(table);
+    if (result.irr) host.append(rateDetails(result.irr));
     if (result.schedule) host.append(...financeSchedule(result.schedule));
     if (result.coupons) {
       const memo = el("details", {}, [el("summary", { text: t("finance.coupons") })]);
@@ -373,10 +427,23 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
   async function calculate(save = true, show = save) {
     const current = ++ticket;
     try {
-      const response = await engineCall("financial.calculate", financialRequest(state, readList, locales));
+      const request = financialRequest(state, readList, locales);
+      const response = await engineCall("financial.calculate", request);
       if (ticket !== current) return;
-      if (response.ok !== "true") throw Error(calcErrorMessage(response.error) || t("sci.invalid"));
+      if (response.ok !== "true") {
+        const { code, field } = response.error || {};
+        if (request.solve === "irr") {
+          if (code === "irr_indeterminate") throw Error(t("finance.irrSame"));
+          if (code === "irr_unresolved") throw Error(t("finance.irrLimit"));
+          if (code === "domain_error" && field === "rate") throw Error(t("finance.irrNone"));
+        }
+        throw Error(calcErrorMessage(response.error) || t("sci.invalid"));
+      }
       result = response.result;
+      if (request.solve === "irr") {
+        const { values, roots, residual, status } = result;
+        result.irr = { selected: values.irr, flows: request.flows, roots, residual, status };
+      }
       failure = "";
       const first =
         result.values[state.solve] ??
@@ -386,10 +453,15 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
         Object.values(result.values)[0];
       for (const host of mirrors.values()) drawResult(host);
       if (show) changeTab("result");
-      if (save) record?.("financial", capture(), first, result);
+      if (save && result.irr) {
+        const rates = [first, ...result.roots.filter(r => r !== first)].map(r => r + "%");
+        const warnings = [rateNote(result.status)].filter(Boolean);
+        record?.("financial", capture(), "IRR ≈ " + rates.join(" · "), { ...result, warnings });
+      } else if (save) record?.("financial", capture(), first, result);
     } catch (e) {
       if (ticket !== current) return;
       failure = e.message;
+      if (show && state.solve === "irr") changeTab("parameters");
       result = null;
       for (const host of mirrors.values()) drawResult(host);
       for (const form of forms.values()) form.querySelector('[role="alert"]').textContent = failure;
@@ -437,6 +509,12 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     refreshLocale,
     move() {
       return false;
+    },
+    restoreRates(snapshot) {
+      if (state.mode !== "cash" || state.solve !== "irr" || !validRateSnapshot(snapshot)) return false;
+      result = { values: { irr: snapshot.selected }, irr: snapshot, saved: true };
+      for (const host of mirrors.values()) drawResult(host);
+      return true;
     },
     restore(data, commit = true) {
       const fields = data?.fields;

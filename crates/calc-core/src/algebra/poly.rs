@@ -19,7 +19,7 @@ fn trim_rat(poly: &mut RatPoly) {
     }
 }
 
-fn rat_div_rem(mut a: RatPoly, b: &RatPoly) -> Option<(RatPoly, RatPoly)> {
+pub(super) fn rat_div_rem(mut a: RatPoly, b: &RatPoly) -> Option<(RatPoly, RatPoly)> {
     let lead = *b.last()?;
     if lead.num == 0 {
         return None;
@@ -44,7 +44,7 @@ fn rat_div_rem(mut a: RatPoly, b: &RatPoly) -> Option<(RatPoly, RatPoly)> {
     Some((quotient, a))
 }
 
-fn rat_derivative(p: &RatPoly) -> Option<RatPoly> {
+pub(super) fn rat_derivative(p: &RatPoly) -> Option<RatPoly> {
     let mut out = Vec::with_capacity(p.len().saturating_sub(1));
     for (i, &c) in p.iter().enumerate().skip(1) {
         out.push(c.mul(Fraction {
@@ -56,7 +56,7 @@ fn rat_derivative(p: &RatPoly) -> Option<RatPoly> {
     Some(out)
 }
 
-fn rat_gcd(mut a: RatPoly, mut b: RatPoly) -> Option<RatPoly> {
+pub(super) fn rat_gcd(mut a: RatPoly, mut b: RatPoly) -> Option<RatPoly> {
     trim_rat(&mut a);
     trim_rat(&mut b);
     while !b.is_empty() {
