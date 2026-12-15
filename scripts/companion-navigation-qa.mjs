@@ -46,9 +46,25 @@ export async function verifyCompanionNavigation(browser, server) {
       assert.ok(covered < 2, lang + " header obscured the content");
     };
     try {
+      // A scroll assignment during initial construction forces a synchronous
+      // layout of the entire shell. Keep real scrolling on later tab changes.
+      await page.addInitScript(() => {
+        const top = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop");
+        window.earlyPanelScrolls = [];
+        Object.defineProperty(Element.prototype, "scrollTop", {
+          ...top,
+          set(value) {
+            if (!document.documentElement.dataset.engineReady &&
+                (this.id === "sciRightWorkbench" || this.id === "sciWbSolverPane"))
+              window.earlyPanelScrolls.push(this.id);
+            top.set.call(this, value);
+          },
+        });
+      });
       await page.goto(server.url + "/?view=scientific&lang=" + lang + "&theme=" + theme + "&scale=150&digits=latin");
       await page.waitForSelector("html[data-engine-ready=true]");
       await page.evaluate(() => document.fonts.ready);
+      assert.deepEqual(await page.evaluate(() => window.earlyPanelScrolls), [], lang);
       const initial = await bounds();
       if (width <= 390) {
         const hitAreas = await page.evaluate(() => {
@@ -94,8 +110,16 @@ export async function verifyCompanionNavigation(browser, server) {
       await press("End", "variable");
       await press("Enter", "variable", "variable");
       await reachLast("#sciWbSolverPane button");
+      await page.evaluate(() => {
+        for (const id of ["sciRightWorkbench", "sciWbSolverPane"]) {
+          const pane = document.getElementById(id);
+          pane.scrollTop = pane.scrollHeight;
+        }
+      });
       await press(back, "history", "variable");
       await press("Space", "history", "history");
+      assert.deepEqual(await page.evaluate(() =>
+        ["sciRightWorkbench", "sciWbSolverPane"].map(id => document.getElementById(id).scrollTop)), [0, 0], lang);
       assert.equal(await input.inputValue(), "6*7");
       await press("Home", "app", "history");
       await press("Enter", "app");

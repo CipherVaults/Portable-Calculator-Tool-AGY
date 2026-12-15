@@ -2675,10 +2675,15 @@ export function initScientificTool({
     }
     const workbench = byId("sciRightWorkbench");
     if (workbench.dataset.panel !== companionTab) {
+      const switching = workbench.hasAttribute("data-panel");
       workbench.dataset.panel = companionTab;
       workbench.classList.toggle("companion-list", ["home", "calculate", "history", "variable"].includes(companionTab));
-      workbench.scrollTop = 0;
-      host.scrollTop = 0;
+      // New panes already start at the top. Writing scrollTop during
+      // startup forces layout of the whole app before its first view.
+      if (switching) {
+        workbench.scrollTop = 0;
+        host.scrollTop = 0;
+      }
     }
     for (const button of byId("sciWorkbenchLayout").querySelectorAll("[data-wb-choice]")) {
       const selected = button.dataset.wbChoice === (directory || companionApps.has(companionTab) ? "app" : companionTab);
