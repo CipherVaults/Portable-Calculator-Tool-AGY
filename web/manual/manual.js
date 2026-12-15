@@ -196,6 +196,12 @@
       section: section?.dataset.anchor, offset: section && Math.max(0, -section.getBoundingClientRect().top),
       start: scroller().scrollTop <= 1 };
   }
+  // Resolve nearby estimates before positioning a deep link. In particular
+  // a chapter just above the destination can otherwise resize as we land.
+  function prepareJump(target) {
+    target.classList.add("reader-placed");
+    target.previousElementSibling?.classList.add("reader-placed");
+  }
   function restore(pos) {
     const slug = aliases.get(pos?.id) || pos?.id;
     if (pos?.start || !pos || !slugs.includes(slug)) {
@@ -203,6 +209,7 @@
       anchor = slugs[0];
     } else {
       const target = article(slug);
+      prepareJump(target);
       const fraction = Number.isFinite(pos.fraction) ? Math.max(0, Math.min(1, pos.fraction)) : 0;
       const section = typeof pos.section === "string" && [...target.querySelectorAll("[data-anchor]")]
         .find(h => h.dataset.anchor === pos.section);
@@ -226,10 +233,12 @@
     const parent = article(slug);
     if (!parent) return;
     anchor = slug;
+    prepareJump(parent);
     const target = result || headerFor(id) || parent;
     const disclosure = target.closest("details");
     if (disclosure) disclosure.open = true;
-    scroller().scrollTop += target.getBoundingClientRect().top - (result && result !== parent ? 18 : 0);
+    target.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
+    if (result && result !== parent) scroller().scrollTop -= 18;
     if (focus) {
       const stop = target.matches("article, h3") ? target : parent;
       stop.focus({ preventScroll: true });

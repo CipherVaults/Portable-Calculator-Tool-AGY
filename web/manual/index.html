@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="terminal"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HtNojMGT9fOfWDeydOPP2DLdWQrk5MWlyBQNv8m1rpg='; style-src 'sha256-BCyseDTNAr9sXzNSKO0B96s0u1Ktm6AMd93y4D1PGas='; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fbdMxT4J22PNnsZrwJoWoERpXzrGh6OzQPCUgrna0tM='; style-src 'sha256-rxWIEvskIp5WlH+v8YefYQWA/iyCvVHageCNLO5/DY4='; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>PCT · Offline user manual</title>
 <link rel="icon" type="image/svg+xml">
 <style>/* Portable Calculator Tool — Role-Based Design Tokens (3 Complete WCAG AA Themes)
@@ -1471,7 +1471,7 @@ html:has(.reader-index-dialog[open]), body:has(.reader-index-dialog[open]), .rea
   padding: clamp(1rem,2.5vw,2.15rem); border: 1px solid var(--reader-edge); border-inline-start: 4px solid var(--rail); border-radius: 4px;
 }
 @media screen {
-  .reader-articles article {
+  .reader-articles article:not(.reader-placed) {
     content-visibility: auto;
     contain-intrinsic-block-size: auto 100rem;
   }
@@ -3333,6 +3333,12 @@ html:has(.reader-zoom[open]), body:has(.reader-zoom[open]), .reader-dialog:has(.
       section: section?.dataset.anchor, offset: section && Math.max(0, -section.getBoundingClientRect().top),
       start: scroller().scrollTop <= 1 };
   }
+  // Resolve nearby estimates before positioning a deep link. In particular
+  // a chapter just above the destination can otherwise resize as we land.
+  function prepareJump(target) {
+    target.classList.add("reader-placed");
+    target.previousElementSibling?.classList.add("reader-placed");
+  }
   function restore(pos) {
     const slug = aliases.get(pos?.id) || pos?.id;
     if (pos?.start || !pos || !slugs.includes(slug)) {
@@ -3340,6 +3346,7 @@ html:has(.reader-zoom[open]), body:has(.reader-zoom[open]), .reader-dialog:has(.
       anchor = slugs[0];
     } else {
       const target = article(slug);
+      prepareJump(target);
       const fraction = Number.isFinite(pos.fraction) ? Math.max(0, Math.min(1, pos.fraction)) : 0;
       const section = typeof pos.section === "string" && [...target.querySelectorAll("[data-anchor]")]
         .find(h => h.dataset.anchor === pos.section);
@@ -3363,10 +3370,12 @@ html:has(.reader-zoom[open]), body:has(.reader-zoom[open]), .reader-dialog:has(.
     const parent = article(slug);
     if (!parent) return;
     anchor = slug;
+    prepareJump(parent);
     const target = result || headerFor(id) || parent;
     const disclosure = target.closest("details");
     if (disclosure) disclosure.open = true;
-    scroller().scrollTop += target.getBoundingClientRect().top - (result && result !== parent ? 18 : 0);
+    target.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
+    if (result && result !== parent) scroller().scrollTop -= 18;
     if (focus) {
       const stop = target.matches("article, h3") ? target : parent;
       stop.focus({ preventScroll: true });

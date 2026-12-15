@@ -178,7 +178,13 @@ try {
     for (const [id,example] of fixtures) {
       await click('nav a[data-id="'+id+'"]');
       assert.equal(await page.evaluate("location.hash"),"#"+id,lang+" / "+id);
-      assert.equal(await dom(()=>document.querySelector(".reader-live nav [aria-current]").dataset.id),id);
+      const selected = await dom(slug => {
+        const current = document.querySelector(".reader-live nav [aria-current]").dataset.id;
+        const chapter = document.querySelector('article[data-id="' + slug + '"]');
+        return { current, top: chapter.getBoundingClientRect().top };
+      }, id);
+      assert.equal(selected.current, id, lang + " / " + id + " index");
+      assert(Math.abs(selected.top) <= 2, lang + " / " + id + " offset " + selected.top);
       assert(await dom((slug,t)=>document.querySelector('article[data-id="'+slug+'"]').innerText.includes(t),id,example),lang+" / "+id);
     }
     await filter("STD-11");
