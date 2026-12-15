@@ -314,6 +314,7 @@
   "units.toUnit": "Hedef birim",
   "units.allStripTitle": "Tüm Birimlerin Karşılaştırması",
   "units.allEmpty": "Bu kategorideki tüm birimleri karşılaştırmak için yukarıya değer girin.",
+  "units.unavailable": "Dönüştürme tamamlanamadı. Yeniden deneyin.",
   "units.hint": "SI temel birimi veya kesin sıcaklık formülü ile 34 basamaklı dönüşüm",
   "date.result.monthEnd": "Ayın son gününe ayarlandı.",
   "date.result.excludeEnd": "Sonraki tarih hariç",

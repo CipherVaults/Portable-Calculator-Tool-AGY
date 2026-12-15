@@ -4,7 +4,7 @@
  */
 
 import { engineCall } from "../engine.js";
-import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList } from "../dom.js";
+import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList, updateDraftText } from "../dom.js";
 import { formatLocaleNumber, getCurrentLocale, getDigitsMode, localizeDigits, t } from "../i18n.js";
 import { formatLocaleScalarInput, parseLocalizedNumber } from "../locale-number.js";
 
@@ -39,7 +39,10 @@ export function initUnitsTool({
   let lastResult = null;
   let lastError = null;
   let stepText = "";
-  let busyChain = Promise.resolve();
+  let revision = 0;
+  let resetVersion = 0;
+  let preview = null;
+  let composition = null;
 
   const catPillsEl = byId("unitsCatPills");
   const phoneCategory = byId("phoneUnitCategory");
@@ -197,9 +200,10 @@ export function initUnitsTool({
     lastError = error;
     if (!valueInput || !valueErrorEl) return;
     if (error) {
-      valueInput.setAttribute("aria-invalid", "true");
+      if (error.messageKey === "units.unavailable") valueInput.removeAttribute("aria-invalid");
+      else valueInput.setAttribute("aria-invalid", "true");
       valueInput.setAttribute("aria-describedby", "unitsValueInput-error");
-      valueInput.classList.add("is-invalid");
+      valueInput.classList.toggle("is-invalid", error.messageKey !== "units.unavailable");
       if (error.messageKey) {
         valueErrorEl.textContent = t(error.messageKey);
       } else if (error.code === "overflow" || error.code === "underflow") {
@@ -380,7 +384,43 @@ export function initUnitsTool({
     allGridEl.replaceChildren(...tiles);
   }
 
+  // Keep the physical height of the result, steps and dock while a new value
+  // is on the way. A previous answer must no longer be offered as input.
+  function setBusy(pending) {
+    for (const node of [resultEl, allGridEl, traceEl, liveResultEl, exactTagEl, exactDefEl]) {
+      if (!node) continue;
+      if (pending) node.setAttribute("aria-busy", "true");
+      else node.removeAttribute("aria-busy");
+      node.inert = pending;
+    }
+    if (!pending) return;
+    lastResult = null;
+    stepText = "";
+    for (const button of [copyBtn, copyStepsBtn, toStdBtn, toPctBtn, toSciBtn,
+      resultEl?.querySelector(".units-full-copy-btn")]) {
+      if (button) button.disabled = true;
+    }
+  }
+
+  function invalidatePreview() {
+    revision++;
+    preview?.abort();
+    preview = null;
+    cancelAutoSave("units:" + activeCategoryId);
+  }
+
+  function resetConversion() {
+    resetVersion++;
+    composition = null;
+    updatePresets();
+    invalidatePreview();
+    if (valueInput) valueInput.value = "";
+    setValueError(null);
+    clearOutput();
+  }
+
   function clearOutput() {
+    setBusy(false);
     lastResult = null;
     stepText = "";
     if (exactTagEl) exactTagEl.textContent = t("units.exactDefinition");
@@ -413,88 +453,90 @@ export function initUnitsTool({
     if (parsed.empty) return;
     const sign = raw.startsWith("+") ? "+" : "";
     const pendingPoint = /[.,٫]$/.test(raw) ? "." : "";
-    valueInput.value = sign + formatLocaleScalarInput(parsed.canonical + pendingPoint, fieldLocale);
+    updateDraftText(valueInput, sign + formatLocaleScalarInput(parsed.canonical + pendingPoint, fieldLocale));
   }
 
-  function runConvert(saveMode = "none") {
-    busyChain = busyChain.then(async () => {
-      const cat = currentCategory();
-      if (!cat || !valueInput || !fromSelect || !toSelect) return;
-      const rawVal = valueInput.value.trim();
-      if (!rawVal) {
-        setValueError(null);
+  async function runConvert(saveMode = "none") {
+    const cat = currentCategory();
+    if (composition || !cat || !valueInput || !fromSelect || !toSelect) return;
+    invalidatePreview();
+    const ticket = revision;
+    const beforeReset = resetVersion;
+    const raw = valueInput.value.trim();
+    const parsed = parseLocalizedNumber(raw, fieldLocale);
+    updatePresets(parsed.ok ? parsed.canonical : null);
+    if (!raw || !parsed.ok || parsed.empty) {
+      setValueError(raw && !parsed.ok ? { code: parsed.code, messageKey: parsed.messageKey } : null);
+      clearOutput();
+      return;
+    }
+    const request = {
+      category: cat.id,
+      from: fromSelect.value,
+      to: toSelect.value,
+      value: parsed.canonical,
+      includeAll: true,
+    };
+    const manual = saveMode === "manual";
+    setValueError(null);
+    // Saving the already displayed conversion does not change its meaning.
+    if (!manual || lastResult?.from !== request.from || lastResult?.to !== request.to ||
+        lastResult?.input !== request.value) setBusy(true);
+    // A manual Save captures exactly the submitted amounts, even if the
+    // next edit starts immediately. Reset cancels outstanding saves too.
+    if (!manual) preview = new AbortController();
+    let resp;
+    try {
+      resp = await engineCall("units.convert", request, { signal: preview?.signal });
+    } catch {
+      resp = { ok: "false", error: { code: "engine_exception" } };
+    }
+    if (beforeReset !== resetVersion) return;
+    const current = ticket === revision;
+    if (!current && !manual) return;
+    if (current) {
+      preview = null;
+      setBusy(false);
+    }
+    if (resp.ok !== "true") {
+      if (current) {
+        const reason = resp.error;
+        const unavailable = !reason || ["engine_exception", "engine_not_ready", "timeout", "cancelled",
+          "worker_error", "worker_crashed", "worker_restarted"].includes(reason.code);
+        setValueError(unavailable ? { messageKey: "units.unavailable" } : reason);
         clearOutput();
-        cancelAutoSave("units:" + cat.id);
-        return;
       }
-      const parsed = parseLocalizedNumber(rawVal, fieldLocale);
-      if (!parsed.ok) {
-        setValueError({ code: parsed.code, messageKey: parsed.messageKey });
-        clearOutput();
-        cancelAutoSave("units:" + cat.id);
-        return;
-      }
-      const fromId = fromSelect.value;
-      const toId = toSelect.value;
-      const resp = await engineCall("units.convert", {
-        category: cat.id,
-        from: fromId,
-        to: toId,
-        value: parsed.canonical,
-        includeAll: true,
-      });
-      if (resp.ok !== "true") {
-        setValueError(resp.error || { code: "invalid_number" });
-        clearOutput();
-        cancelAutoSave("units:" + cat.id);
-        return;
-      }
-      setValueError(null);
-      const res = resp.result;
+      return;
+    }
+    const res = resp.result;
+    const primaryText = res.display + " " + res.toSymbol;
+    if (current) {
       lastResult = res;
-
-      const primaryText = res.display + " " + res.toSymbol;
       renderResultBox(res.display, {
         unitSymbol: res.toSymbol,
         fullValue: res.value,
         isApprox: isApproximateConversion(res),
         exactRatio: res.exactRatio || null,
       });
-
-      const steps = Array.isArray(res.steps) ? res.steps : [];
       renderSteps(res);
-
       renderSingleLiveResult(liveResultEl, primaryText);
       renderAllUnitsGrid(res.allUnits, res.to, res.from);
       if (copyBtn) copyBtn.disabled = false;
       if (toStdBtn) toStdBtn.disabled = false;
       if (toPctBtn) toPctBtn.disabled = false;
       if (toSciBtn) toSciBtn.disabled = false;
-
-      const histPayload = {
-        tool: "units",
-        calculator: cat.id,
-        expression: res.inputDisplay + " " + res.fromSymbol + " → " + res.toSymbol,
-        result: primaryText,
-        inputs: {
-          category: cat.id,
-          from: res.from,
-          to: res.to,
-          value: res.input,
-        },
-        ref: {
-          traceLines: steps.map((s) => s.text),
-        },
-        surface,
-      };
-      if (saveMode === "manual") {
-        cancelAutoSave("units:" + cat.id);
-        await recordHistory({ ...histPayload, savedBy: "manual" });
-      } else if (saveMode === "auto") {
-        scheduleAutoSave("units:" + cat.id, histPayload);
-      }
-    });
-    return busyChain;
+    }
+    const histPayload = {
+      tool: "units",
+      calculator: cat.id,
+      expression: res.inputDisplay + " " + res.fromSymbol + " → " + res.toSymbol,
+      result: primaryText,
+      inputs: { category: cat.id, from: res.from, to: res.to, value: res.input },
+      ref: { traceLines: res.steps.map(s => s.text) },
+      surface,
+    };
+    if (manual) await recordHistory({ ...histPayload, savedBy: "manual" });
+    else if (saveMode === "auto") scheduleAutoSave("units:" + cat.id, histPayload);
   }
 
   function selectCategory(catId, runImmediately = true, fromOverride = null, toOverride = null) {
@@ -513,38 +555,69 @@ export function initUnitsTool({
 
   // Sign ± toggle button
   signBtn?.addEventListener("click", () => {
-    if (!valueInput) return;
+    if (!valueInput || composition) return;
     useCurrentLocale();
     const raw = valueInput.value.trim();
     if (!raw) {
       valueInput.value = "-";
-    } else if (raw.startsWith("-")) {
+    } else if (/^[-−－]/.test(raw)) {
       valueInput.value = raw.slice(1);
     } else {
-      valueInput.value = "-" + raw;
+      valueInput.value = "-" + raw.replace(/^[+＋]/, "");
     }
     valueInput.focus();
     runConvert("auto");
   });
 
-  document.querySelectorAll("#card-units [data-unit-quick]").forEach((btn) => {
+  const presets = document.querySelectorAll("#card-units [data-unit-quick]");
+  function updatePresets(value = null) {
+    for (const chip of presets) {
+      const active = chip.dataset.unitQuick === value;
+      chip.classList.toggle("is-active", active);
+      chip.setAttribute("aria-pressed", String(active));
+      chip.textContent = formatLocaleNumber(chip.dataset.unitQuick);
+    }
+  }
+  for (const btn of presets) {
     btn.addEventListener("click", () => {
       if (!valueInput) return;
+      composition = null;
       useCurrentLocale();
-      valueInput.value = btn.dataset.unitQuick || "1";
-      document.querySelectorAll("#card-units [data-unit-quick]").forEach((chip) => {
-        chip.classList.toggle("is-active", chip === btn);
-      });
+      valueInput.value = formatLocaleScalarInput(btn.dataset.unitQuick || "1", fieldLocale);
       runConvert("auto");
     });
-  });
+  }
 
+  // Some IMEs send their final input after compositionend. Keep the
+  // punctuation rules from the start of entry until that input arrives.
+  valueInput?.addEventListener("compositionstart", () => {
+    composition = { raw: valueInput.value, locale: getCurrentLocale(), digits: getDigitsMode() };
+    invalidatePreview();
+    updatePresets();
+    setBusy(true);
+  });
+  valueInput?.addEventListener("compositionend", () => {
+    const started = composition;
+    if (!started) return;
+    setTimeout(() => {
+      if (composition !== started) return;
+      composition = null;
+      const changed = valueInput.value !== started.raw;
+      if (changed) {
+        fieldLocale = started.locale;
+        fieldDigits = started.digits;
+      }
+      relocalizeInput();
+      runConvert(changed ? "auto" : "none");
+    }, 0);
+  });
   valueInput?.addEventListener("input", () => {
+    if (composition) return;
     useCurrentLocale();
     runConvert("auto");
   });
   valueInput?.addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter") {
+    if (ev.key === "Enter" && !ev.isComposing && !ev.repeat) {
       ev.preventDefault();
       runConvert("manual");
     }
@@ -561,12 +634,7 @@ export function initUnitsTool({
   });
 
   calcBtn?.addEventListener("click", () => runConvert("manual"));
-  resetBtn?.addEventListener("click", () => {
-    if (valueInput) valueInput.value = "";
-    setValueError(null);
-    clearOutput();
-    cancelAutoSave("units:" + activeCategoryId);
-  });
+  resetBtn?.addEventListener("click", resetConversion);
 
   copyBtn?.addEventListener("click", () => {
     if (!lastResult) return;
@@ -606,7 +674,7 @@ export function initUnitsTool({
     }
     if (categories.length > 0) {
       selectCategory(activeCategoryId, false);
-      if (valueInput && !valueInput.value.trim()) {
+      if (valueInput && !resetVersion && !valueInput.value.trim()) {
         valueInput.value = "1";
       }
       await runConvert("none");
@@ -620,7 +688,9 @@ export function initUnitsTool({
     focusCategory,
     traceRows,
     onLocaleChanged() {
-      relocalizeInput();
+      if (!composition) relocalizeInput();
+      const selected = Array.from(presets).find(chip => chip.classList.contains("is-active"));
+      updatePresets(selected?.dataset.unitQuick);
       const cat = currentCategory();
       if (!cat) return;
       if (lastError) setValueError(lastError);
@@ -649,13 +719,10 @@ export function initUnitsTool({
       await readyPromise;
       selectCategory(catId, true);
     },
-    clearAll: () => {
-      if (valueInput) valueInput.value = "";
-      setValueError(null);
-      clearOutput();
-    },
+    clearAll: resetConversion,
     restoreEntry: async (entry) => {
       await readyPromise;
+      composition = null;
       const inp = entry?.inputs || {};
       const catId = inp.category || entry?.calculator || "length";
       selectCategory(catId, false, inp.from || null, inp.to || null);

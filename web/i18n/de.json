@@ -314,6 +314,7 @@
   "units.toUnit": "Zieleinheit",
   "units.allStripTitle": "Vergleich aller Einheiten",
   "units.allEmpty": "Oben einen Wert eingeben, um alle Einheiten dieser Kategorie zu vergleichen.",
+  "units.unavailable": "Die Umrechnung ist fehlgeschlagen. Versuchen Sie es erneut.",
   "units.hint": "Exakte 34-stellige Umrechnung über SI-Basiseinheit oder exakte affine Temperaturformel",
   "date.result.monthEnd": "Auf den letzten Tag des Monats begrenzt.",
   "date.result.excludeEnd": "Späteres Datum ausgeschlossen",

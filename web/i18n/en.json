@@ -314,6 +314,7 @@
   "units.toUnit": "To unit",
   "units.allStripTitle": "All Units Comparison",
   "units.allEmpty": "Enter a value above to compare across all units in this category.",
+  "units.unavailable": "The conversion could not finish. Try again.",
   "units.hint": "Exact 34-digit conversion via SI base unit or exact affine temperature formula",
   "date.result.monthEnd": "Clamped to the end of the month.",
   "date.result.excludeEnd": "Later date excluded",

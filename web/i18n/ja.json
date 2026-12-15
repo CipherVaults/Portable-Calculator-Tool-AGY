@@ -314,6 +314,7 @@
   "units.toUnit": "変換先の単位",
   "units.allStripTitle": "全単位比較",
   "units.allEmpty": "上に値を入力すると、このカテゴリの全単位と比較できます。",
+  "units.unavailable": "換算できませんでした。もう一度お試しください。",
   "units.hint": "SI基本単位または厳密な温度変換式による34桁精度の変換",
   "date.result.monthEnd": "月の最終日に調整しました。",
   "date.result.excludeEnd": "後の日付を含まない",

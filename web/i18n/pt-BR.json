@@ -314,6 +314,7 @@
   "units.toUnit": "Unidade de destino",
   "units.allStripTitle": "Comparação de todas as unidades",
   "units.allEmpty": "Digite um valor acima para comparar todas as unidades desta categoria.",
+  "units.unavailable": "Não foi possível concluir a conversão. Tente novamente.",
   "units.hint": "Conversão exata de 34 dígitos via unidade base SI ou fórmula afim de temperatura",
   "date.result.monthEnd": "Ajustado para o último dia do mês.",
   "date.result.excludeEnd": "Data posterior excluída",

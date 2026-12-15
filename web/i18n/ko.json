@@ -314,6 +314,7 @@
   "units.toUnit": "대상 단위",
   "units.allStripTitle": "모든 단위 비교",
   "units.allEmpty": "위에 값을 입력하면 이 카테고리의 모든 단위와 비교됩니다.",
+  "units.unavailable": "단위 변환을 완료하지 못했습니다. 다시 시도하세요.",
   "units.hint": "SI 기본 단위 또는 정확한 온도 변환식을 통한 34자리 정밀 변환",
   "date.result.monthEnd": "해당 월의 마지막 날로 조정했습니다.",
   "date.result.excludeEnd": "나중 날짜 제외",

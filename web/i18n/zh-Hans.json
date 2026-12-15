@@ -314,6 +314,7 @@
   "units.toUnit": "目标单位",
   "units.allStripTitle": "全单位对照",
   "units.allEmpty": "在上方输入数值以对比该类别下的所有单位。",
+  "units.unavailable": "未能完成换算。请重试。",
   "units.hint": "基于 SI 基本单位或精确温度仿射公式的 34 位精密换算",
   "date.result.monthEnd": "已调整为当月最后一天。",
   "date.result.excludeEnd": "不计较晚日期",

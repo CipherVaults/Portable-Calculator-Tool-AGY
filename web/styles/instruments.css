@@ -1411,6 +1411,24 @@
   min-inline-size: 0;
 }
 
+/* A conversion still in progress must not show amounts for a different
+   input. Retain the occupied space so the controls below stay in place. */
+.units-hero-result[aria-busy="true"] > *,
+#unitsAllGrid[aria-busy="true"] .units-tile-val,
+#unitsExactTag[aria-busy="true"],
+#unitsExactDefText[aria-busy="true"],
+#unitsTrace[aria-busy="true"],
+#unitsLiveResult[aria-busy="true"] {
+  visibility: hidden;
+}
+.units-hero-result[aria-busy="true"] {
+  position: relative;
+}
+.units-hero-result[aria-busy="true"]::after {
+  content: "…";
+  position: absolute;
+  inset-inline-end: 0.78rem;
+}
 .units-hero-result .result-primary {
   min-inline-size: 0;
   max-inline-size: 100%;
