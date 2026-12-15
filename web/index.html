@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="pct-build" content="development">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="dark">
@@ -1788,6 +1789,7 @@
         <button type="button" data-settings-target="date"><span data-settings-icon="clock" aria-hidden="true"></span><span data-i18n="modal.settings.sectionDate">Date &amp; Calendar</span></button>
         <button type="button" data-settings-target="percentage"><span data-settings-icon="graph" aria-hidden="true"></span><span data-i18n="modal.settings.sectionPercentage">Percentage &amp; Formatting</span></button>
         <button type="button" data-settings-target="history"><span data-settings-icon="book" aria-hidden="true"></span><span data-i18n="modal.settings.sectionHistory">History &amp; Privacy</span></button>
+        <button type="button" data-settings-target="diagnostics"><span data-settings-icon="diagnostics" aria-hidden="true"></span><span data-i18n="diagnostic.title">Diagnostics</span></button>
         <template data-desktop-session><button id="desktopSettingsNav" type="button" data-settings-target="advanced" hidden><span data-settings-icon="gear" aria-hidden="true"></span><span data-i18n="desktop.advanced">Advanced</span></button></template>
       </nav>
       <label class="settings-mobile-nav"><span class="sr-only" data-i18n="modal.settings.sectionMenu">Jump to section</span>
@@ -1799,6 +1801,7 @@
           <option value="date" data-i18n="tool.date">Date</option>
           <option value="percentage" data-i18n="tool.percent">Percentage</option>
           <option value="history" data-i18n="label.history">History</option>
+          <option value="diagnostics" data-i18n="diagnostic.title">Diagnostics</option>
         </select>
       </label>
       <div class="settings-sections">
@@ -2167,6 +2170,39 @@
           <div class="settings-status hidden" id="settingsImportStatus" role="status" aria-live="polite"></div>
           <button class="utility-btn" id="settingsClearHistory" type="button" data-i18n="action.clearHistory">Clear history</button>
           <p class="settings-privacy" data-i18n="modal.settings.privacyHint">Calculations stay on this device. PCT works offline and sends no telemetry.</p>
+        </section>
+        <section class="settings-category" id="diagnosticSection" aria-labelledby="settings-diagnostics">
+          <h2 id="settings-diagnostics" tabindex="-1" data-i18n="diagnostic.title">Diagnostics</h2>
+          <div class="settings-field">
+            <label class="settings-toggle-row" for="recordDiagnostics">
+              <span data-i18n="diagnostic.record">Keep technical errors on this device</span>
+              <input class="settings-checkbox" id="recordDiagnostics" type="checkbox" aria-describedby="recordHint">
+            </label>
+            <p class="settings-hint" id="recordHint" data-i18n="diagnostic.hint">PCT keeps up to 12 recent errors without your calculations or notes. Switching this off clears them. Nothing is sent automatically.</p>
+          </div>
+          <p class="settings-status is-error" id="diagnosticNote" hidden></p>
+          <p class="settings-hint" id="diagnosticExit" data-i18n="diagnostic.interrupted" hidden>A desktop session ended without an exit record. A forced quit or power loss can also cause this.</p>
+          <dl class="diagnostic-readings">
+            <div><dt data-i18n="diagnostic.startup">Startup (ms)</dt><dd id="diagnosticStartup">—</dd></div>
+            <div><dt data-i18n="diagnostic.median">Median (ms)</dt><dd id="diagnosticMedian">—</dd></div>
+            <div><dt data-i18n="diagnostic.peak">Slowest (ms)</dt><dd id="diagnosticPeak">—</dd></div>
+            <div><dt data-i18n="diagnostic.events">Recent errors</dt><dd id="diagnosticEvents">—</dd></div>
+          </dl>
+          <p class="settings-hint" data-i18n="diagnostic.metrics">Times cover up to 64 recent engine calls in this window. A dash means no measurement yet.</p>
+          <div class="settings-data-row">
+            <button class="utility-btn" type="button" id="diagnosticReview" aria-controls="diagnosticPreview" aria-expanded="false" data-i18n="diagnostic.review">Review report</button>
+            <button class="utility-btn" type="button" id="diagnosticClear" data-i18n="diagnostic.clear">Clear diagnostics</button>
+          </div>
+          <div id="diagnosticPreview" hidden>
+            <label class="settings-label" for="diagnosticReport" data-i18n="diagnostic.report">Report preview</label>
+            <textarea id="diagnosticReport" spellcheck="false" dir="ltr" readonly rows="9" aria-describedby="diagnosticShare"></textarea>
+            <p class="settings-hint" id="diagnosticShare" data-i18n="diagnostic.share">Check the report before sharing. Include the steps, what you expected and what happened. Use sample numbers.</p>
+            <div class="settings-data-row">
+              <button class="utility-btn" type="button" id="diagnosticSave" data-i18n="diagnostic.save">Save JSON</button>
+              <button class="utility-btn" type="button" id="diagnosticCopy" data-i18n="diagnostic.copy">Copy report</button>
+            </div>
+          </div>
+          <div role="status" id="diagnosticStatus" aria-live="polite"></div>
         </section>
         <template data-desktop-session><section class="settings-category" id="desktopSettings" aria-labelledby="settings-advanced" hidden>
           <h2 id="settings-advanced" tabindex="-1" data-i18n="desktop.advanced">Advanced</h2>

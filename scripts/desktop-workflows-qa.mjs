@@ -109,6 +109,56 @@ async function verifyLaunch(page, name) {
   receipt.launchBounds[name] = geometry;
 }
 
+async function verifyDesktopReport(main, mini) {
+  await click(main, "[data-settings-target=diagnostics]");
+  const inspect = 'window.__TAURI__.core.invoke("desktop_diagnostics",{action:"inspect"})';
+  assert.deepEqual(await main.evaluate(inspect), { enabled: true, previous: null });
+  await click(main, "#diagnosticReview");
+  await main.waitFor("document.activeElement?.id==='diagnosticReport' && diagnosticReport.value.length>0");
+  const data = await main.evaluate("JSON.parse(diagnosticReport.value)");
+  assert.equal(data.engine, "tauri");
+  assert.equal(data.host, "native_desktop");
+  assert.equal(data.nativeStatus, "on");
+  assert.equal(data.window, "main");
+  assert.equal(data.phase, "ready");
+  assert(data.engineRoundTrip.samples > 0);
+  assert.match(data.build, /^[0-9a-f]{16}$/);
+  assert.deepEqual(data.incidents, []);
+  receipt.reportBuild = data.build;
+  await capture(main, "diagnostics-native");
+  // Intercept the download before the OS file picker. Chromium checks the
+  // actual downloaded bytes in diagnostics-qa. This profile has no user data.
+  await main.evaluate(`window.savedPreview = new Promise(resolve => {
+    let blob;
+    const original = URL.createObjectURL;
+    URL.createObjectURL = value => {
+      if (value.type.startsWith("application/json")) {
+        blob = value;
+        URL.createObjectURL = original;
+      }
+      return original.call(URL, value);
+    };
+    document.addEventListener("click", function intercept(event) {
+      const link = event.target.closest("a[download]");
+      if (!link) return;
+      event.preventDefault();
+      document.removeEventListener("click", intercept, true);
+      blob.text().then(text => resolve([link.download, text === diagnosticReport.value]));
+    }, true);
+  }); true`);
+  await click(main, "#diagnosticSave");
+  assert.deepEqual(await main.evaluate("window.savedPreview"), ["PCT-diagnostics.json", true]);
+  await click(main, "#recordDiagnostics");
+  await main.waitFor("!recordDiagnostics.disabled && !recordDiagnostics.checked && diagnosticReport.value === ''");
+  assert.equal((await mini.evaluate(inspect)).enabled, false);
+  await click(main, "#diagnosticClear");
+  await main.waitFor("!diagnosticClear.disabled && diagnosticStatus.textContent.length>0");
+  assert.equal((await mini.evaluate(inspect)).enabled, false);
+  await click(main, "#recordDiagnostics");
+  await main.waitFor("!recordDiagnostics.disabled && recordDiagnostics.checked");
+  assert.equal((await mini.evaluate(inspect)).enabled, true);
+}
+
 async function verifyPower(page, name) {
   await page.send("Page.bringToFront");
   if (name === "main") await page.evaluate("(" + observeSound.toString() + ")()");
@@ -195,6 +245,7 @@ try {
   await basic.waitFor(saved + ".then(s=>s.miniBasicHistoryOpen===true)");
   await capture(basic, "basic-mini-history");
   await click(main, "#settingsBtn");
+  await verifyDesktopReport(main, basic);
   await click(main, '[data-settings-target="appearance"]');
   await capture(main, "settings-terminal");
   for (const theme of ["daylight", "retro"]) {

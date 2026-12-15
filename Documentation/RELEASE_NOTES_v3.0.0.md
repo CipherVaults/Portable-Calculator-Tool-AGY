@@ -48,6 +48,10 @@ Windows can keep one Mini ready for the next press of the Calculator key. The fi
 
 The installable web app checks every file before offering an update. If a file is missing or belongs to another build, the current offline copy stays in use. Close other calculator tabs before accepting an update. The standalone HTML file contains its own calculator and manual.
 
+## If something goes wrong
+
+Open **Settings → Diagnostics** to see startup time, recent calculator response times and technical errors. After an unexpected desktop exit, PCT may also show that the previous session ended early. Review a local report before choosing to save or copy it. Nothing is sent automatically. You can clear the record or switch recording off in the same place. The [diagnostics guide](DIAGNOSTICS.md) explains each field and its limits.
+
 ## Before trying the preview
 
 Keep a backup of your existing work. Full project backups include the memory bank, Scientific session, list files and Geometry figures. Import recovery on Linux and Windows shutdown under load still need independent verification. Keep your original data until you have checked the restored copy.

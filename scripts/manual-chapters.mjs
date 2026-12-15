@@ -458,7 +458,8 @@ export function renderBook(ctx) {
         body = h("power", "ON") + p(c.sleep) + h("workspace", mapped.workspace) + p(c.noTool) +
           h("expression", u.input) + withPicture(p(c.input) + p(c.errors), shoot("error", app("calc.divide"), "1 ÷ 0")) +
           h("messages", u.commonErrors) + table(u.diagnosis, [u.input, u.diagnosis, u.expectedResult], errorRows(app,esc,math)) +
-          h("graphs", mapped.graphApp) + p(c.graph) + h("data", mapped.history) + p(c.memory);
+          h("graphs", mapped.graphApp) + p(c.graph) + h("data", mapped.history) + p(c.memory) +
+          h("diagnostics", app("diagnostic.title")) + p(app("diagnostic.manual"));
         break;
       case "limits":
         body = p(c.tip) + h("tiers", u.accuracy) + table(u.accuracy, [u.scope,u.behavior], [

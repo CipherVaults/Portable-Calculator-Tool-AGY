@@ -3232,3 +3232,50 @@ body.is-mini-mode .history-result {
   #noteModal .note-modal-actions-right { flex: 1 1 100%; }
   #noteModal :is(.note-modal-actions, .note-decision-actions) button { flex: 1 1 6rem; padding-inline: .45rem; }
 }
+/* A small instrument readout, with a full-width, selectable JSON preview. */
+.diagnostic-readings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  margin: 0;
+  background: var(--bg-well);
+  border: 1px solid var(--border-strong);
+  border-radius: .65rem;
+  padding: .85rem;
+  gap: 1rem;
+}
+.diagnostic-readings > div { display: flex; flex-direction: column; justify-content: space-between; gap: .35rem; }
+.diagnostic-readings dt { color: var(--text-secondary); font-size: .78rem; line-height: 1.35; }
+.diagnostic-readings dd {
+  color: var(--text-primary);
+  font-size: 1.16rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+#diagnosticStatus { scroll-margin-block: 1.25rem; }
+#diagnosticStatus:empty { display: none; }
+#diagnosticSection .settings-data-row { margin-block-start: 0; }
+#diagnosticSection .utility-btn { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
+#diagnosticPreview:not([hidden]) {
+  display: grid;
+  min-inline-size: 0;
+  gap: .75rem;
+  scroll-margin-block: 1.25rem;
+}
+#diagnosticSection .utility-btn { scroll-margin-block: 1rem; }
+#diagnosticReport {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: .8rem;
+  background: var(--bg-well);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: .55rem;
+  font: .82rem/1.5 "Cascadia Mono", Consolas, monospace;
+  text-align: start;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+#diagnosticExit { padding-inline-start: .75rem; border-inline-start: 3px solid var(--accent-gold); }
+#rescuePanel:not(.hidden) { max-block-size: 90dvh; overflow: auto; }
+#rescuePanel .settings-category { padding-inline: 0; }

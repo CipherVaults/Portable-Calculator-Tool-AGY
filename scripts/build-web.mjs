@@ -65,6 +65,8 @@ const JS_BUNDLE_ORDER = [
   "src/key-samples.js",
   "src/key-sound.js",
   "src/storage.js",
+  "src/diagnostics.js",
+  "src/diagnostics-ui.js",
   "src/engine.js",
   "src/marks.js",
   "src/shortcuts.js",
@@ -188,11 +190,32 @@ function escapeScriptData(text) {
   return text.replace(/<\/script/gi, "<\\/script");
 }
 
-function buildServedPwa() {
+// A support reference for the packaged sources. No machine paths, wall
+// clock or local Git metadata. The release checksums still identify binaries.
+function diagnosticBuild(html) {
+  const digest = createHash("sha256").update(html);
+  const sources = ["Cargo.lock", "src-tauri/tauri.conf.json", "src-tauri/Cargo.toml", "web/sw.template.js"];
+  for (const dir of ["src-tauri/src", "crates/pcalc-store/src"]) {
+    for (const file of walkFiles(join(ROOT, dir))) {
+      if (file.endsWith(".rs") || file.endsWith(".js")) sources.push(relative(ROOT, file).replace(/\\/g, "/"));
+    }
+  }
+  for (const name of sources.sort()) digest.update(name + ":" + sha256Hex(readFileSync(join(ROOT, name))) + "\n");
+  return digest.digest("hex").slice(0, 16);
+}
+function stampBuild(html, stamp) {
+  const tag = '<meta name="pct-build" content="development">';
+  if (html.split(tag).length !== 2) throw new Error("Missing diagnostic build label");
+  return html.replace(tag, '<meta name="pct-build" content="' + stamp + '">');
+}
+
+function buildServedPwa(stamp) {
   rmSync(OUT_WEB, { recursive: true, force: true });
   mkdirSync(OUT_WEB, { recursive: true });
 
   copyDirClean(WEB_SRC, OUT_WEB);
+  const index = join(OUT_WEB, "index.html");
+  writeFileSync(index, stampBuild(readFileSync(index, "utf8"), stamp));
 
   // Copy engine.wasm
   copyFileSync(ENGINE_WASM, join(OUT_WEB, "engine.wasm"));
@@ -381,7 +404,10 @@ function main() {
   const manual = { body, bytes: Buffer.byteLength(manualHtml) };
   // A syntax error must leave both previously built outputs available.
   const single = prepareSingleFileHtml(manual.body);
-  const pwa = buildServedPwa();
+  const stamp = diagnosticBuild(single.html);
+  single.html = stampBuild(single.html, stamp);
+  single.bytes = Buffer.byteLength(single.html);
+  const pwa = buildServedPwa(stamp);
   rmSync(OUT_SINGLE_DIR, { recursive: true, force: true });
   mkdirSync(OUT_SINGLE_DIR, { recursive: true });
   writeFileSync(OUT_SINGLE_HTML, single.html, "utf8");

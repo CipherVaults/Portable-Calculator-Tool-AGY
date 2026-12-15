@@ -5,6 +5,7 @@ mod appkey;
 mod commands;
 #[cfg(windows)]
 mod desktop;
+mod diagnostics;
 mod project_links;
 
 use std::sync::atomic::Ordering;
@@ -104,6 +105,7 @@ fn main() {
 
     let smoke_test = flags.smoke_test;
     let ephemeral_store = smoke_test || flags.visual_qa;
+    let track_process = !ephemeral_store && !flags.no_single_instance;
     #[cfg(windows)]
     let tray_qa = flags.visual_qa && raw_args.iter().any(|a| a == "--tray-qa");
     #[cfg(windows)]
@@ -145,15 +147,18 @@ fn main() {
     }
     builder
         .setup(move |app| {
-            let store = if ephemeral_store {
-                DocStore::memory()
+            let (store, journal) = if ephemeral_store {
+                (DocStore::memory(), diagnostics::DesktopLog::open(None))
             } else {
                 let data_dir = app
                     .path()
                     .app_data_dir()
                     .map_err(|err| format!("failed to resolve app data dir: {err}"))?;
-                DocStore::in_dir(data_dir)
+                let log =
+                    diagnostics::DesktopLog::open(track_process.then_some(data_dir.as_path()));
+                (DocStore::in_dir(data_dir), log)
             };
+            app.manage(journal);
 
             let state = AppState::new(store, smoke_test, prefs.clone());
             let reported = state.smoke_reported.clone();
@@ -236,6 +241,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             engine_call,
+            diagnostics::desktop_diagnostics,
             #[cfg(windows)]
             desktop::desktop_attach,
             #[cfg(windows)]
@@ -277,6 +283,7 @@ fn main() {
             std::process::exit(1);
         })
         .run(|app, event| {
+            diagnostics::on_event(app, &event);
             #[cfg(windows)]
             if let tauri::RunEvent::ExitRequested {
                 code: None, api, ..
@@ -286,7 +293,5 @@ fn main() {
                     api.prevent_exit();
                 }
             }
-            #[cfg(not(windows))]
-            let _ = (app, event);
         });
 }

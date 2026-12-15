@@ -884,9 +884,10 @@ export function initModals({
   }
 
   return {
-    openSettings: () => {
+    openSettings: section => {
       syncSettingsUi();
       openModal(settingsModal, document.activeElement);
+      if (section === "diagnostics") showSection(section);
     },
     openAbout: () => {
       syncAboutUi();

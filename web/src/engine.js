@@ -9,6 +9,8 @@
  * - Automatic Worker termination & clean restart/recovery on crash or timeout
  */
 
+import { timeEngineCall, finishEngineCall, reportWorkerStop } from "./diagnostics.js";
+
 const ENGINE_DEFAULT_TIMEOUT_MS = 15000;
 const ENGINE_MAX_PENDING = 128;
 
@@ -116,6 +118,7 @@ function attachWorkerListeners(w, epoch) {
     if (epoch !== workerEpoch) return;
     const reason = event?.message || "Engine worker stopped unexpectedly.";
     terminateWorkerInstance();
+    if (!pending.size) reportWorkerStop();
     failAllPending(reason, "worker_crashed");
   };
   w.addEventListener("error", onCrash);
@@ -414,6 +417,18 @@ export async function initEngine() {
 }
 
 export async function engineCall(op, reqObj = {}, options = {}) {
+  const start = timeEngineCall();
+  try {
+    const answer = await dispatchToEngine(op, reqObj, options);
+    finishEngineCall(start, answer?.error?.code, op);
+    return answer;
+  } catch (error) {
+    finishEngineCall(start, "engine_exception", op);
+    throw error;
+  }
+}
+
+async function dispatchToEngine(op, reqObj, options) {
   const { timeoutMs = ENGINE_DEFAULT_TIMEOUT_MS, signal = null, group = null } = options || {};
   if (signal?.aborted) {
     return makeEngineError("cancelled", "Calculation cancelled.");

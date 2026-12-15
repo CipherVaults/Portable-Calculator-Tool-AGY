@@ -122,6 +122,10 @@ The identifiers match the offline manual. Public catalog descriptions establish 
 | STD-11 | [ASME VVUQ](https://www.asme.org/codes-standards/vvuq-standards) · [V&V 10-2019 (R2025)](https://www.asme.org/codes-standards/find-codes-standards/standard-for-verification-and-validation-in-computational-solid-mechanics/2019) | Verification and validation in computational solid mechanics. Its distinction between solving a model accurately and validating that model is useful here. PCT does not claim compliance with this sector standard. |
 | STD-12 | [WCAG 2.2](https://www.w3.org/TR/WCAG22/) | AA is a design target. Combine measured contrast, keyboard and reflow checks with assistive technology testing and human evaluation. |
 
+## Investigating an interruption
+
+Open **Settings → Diagnostics**. The [report field guide](DIAGNOSTICS.md) explains how to compare a reviewed report with a build and how to reproduce the storage and failure tests. Capture the inputs and the reference answer separately using synthetic data. The report deliberately omits them. A missing exit marker or a slow call alone cannot identify the cause of a failure.
+
 ## Keep a review record
 
 Record one decision per finding, including failed cases. A useful record contains the following fields.

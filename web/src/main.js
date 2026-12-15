@@ -7,7 +7,8 @@
  * - Two-Store Undo Toast, Shared Note Modal, JSON Bundle Export/Import & CSV Formula Defense
  */
 
-import { engineCall, historySnapshot, getEngineMeta, getEngineMode, initEngine } from "./engine.js";
+import { bindDiagnostics } from "./diagnostics-ui.js";
+import { engineCall, historySnapshot, getEngineMeta, getEngineMode, getEngineHealth, initEngine } from "./engine.js";
 import { connectDesktop } from "./desktop-session.js";
 import { byId, copyToClipboard, downloadTextFile, el, installCompositionHandling, percentageText, trapTabKey } from "./dom.js";
 import { platformCapabilities, observePlatform, unsupportedPlatform } from "./platform-capabilities.js";
@@ -472,6 +473,7 @@ function revealNativeWindow() {
   })));
 }
 
+let diagnosticPanel;
 async function boot() {
   installCompositionHandling();
   observePlatform();
@@ -481,6 +483,21 @@ async function boot() {
     else template.remove();
   }
   await awaitMiniPromotion();
+  // A parked Mini has no session. Start measuring only on promotion.
+  try {
+    diagnosticPanel = bindDiagnostics(() => {
+      const capabilities = platformCapabilities();
+      return {
+        host: capabilities.hostClass, layout: capabilities.layoutClass,
+        engine: getEngineMode(), workerRestarts: getEngineHealth().restartCount,
+        version: getEngineMeta()?.app || "3.0.0",
+        protectedDocuments: getAllStoreStatuses().filter(status => status.readOnly).length,
+      };
+    });
+  } catch {
+    // A reporting failure cannot prevent calculation.
+    byId("diagnosticSection")?.setAttribute("hidden", "");
+  }
   const launch = await detectLaunchContext();
   for (const template of document.querySelectorAll("template[data-desktop-session]")) {
     if (launch.desktopTray) template.replaceWith(template.content);
@@ -595,7 +612,8 @@ async function boot() {
   try {
     await initEngine();
   } catch (err) {
-    showRescueView(err instanceof Error ? err.message : String(err));
+    showRescueView(t("diagnostic.boot"));
+    diagnosticPanel?.rescue("engine_start");
     if (nativeWindows) revealNativeWindow();
     await runTauriSmokeTestIfRequested();
     return;
@@ -2711,6 +2729,7 @@ async function boot() {
     syncHistoryFilterOptions();
     renderHistory();
     noteModal.relabel();
+    diagnosticPanel?.refresh();
     standardTool?.onLocaleChanged?.();
     scientificTool?.onLocaleChanged?.();
 
@@ -3539,6 +3558,10 @@ async function boot() {
         keywords: ["manual", "guide", "help", "documentation", "pdf"], run: () => openOfflineManual(),
       },
       {
+        id: "action-diagnostics", kind: "action", group: gAct, label: t("diagnostic.title"),
+        keywords: ["diagnostics", "report", "crash", "bug", "performance"], run: () => modals.openSettings("diagnostics"),
+      },
+      {
         id: "action-about", kind: "action", group: gAct, label: t("palette.actionAbout"),
         keywords: ["about", "version"], run: () => modals.openAbout(),
       },
@@ -3621,6 +3644,7 @@ async function boot() {
 
   document.documentElement.dataset.engineReady = "true";
   document.documentElement.dataset.engineMode = mode;
+  diagnosticPanel?.ready();
 
   const openCompanion = byId("phoneCompanionBtn");
   const back = byId("phoneInstrumentBtn");
@@ -3716,8 +3740,12 @@ async function boot() {
 }
 
 boot().catch((err) => {
-  // Never leave a half-booted window blank: show what rendered and keep the error.
+  // A partial startup still needs a usable, private report path.
   delete document.documentElement.dataset.settingsPending;
+  if (diagnosticPanel) {
+    showRescueView(t("diagnostic.boot"));
+    diagnosticPanel.rescue("boot");
+  }
   revealNativeWindow();
   throw err;
 });

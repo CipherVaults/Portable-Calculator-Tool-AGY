@@ -85,6 +85,10 @@ export function buildIcon(name, size = 16) {
         svgEl("path", { class: "ico-stroke", d: "M15 21 H29 A8 8 0 1 1 29 35 H18" }),
         svgEl("path", { class: "ico-accent-b", d: "M20 15 L13 21 L20 27" }),
       ]);
+    case "diagnostics":
+      return svgEl("svg", attrs, [
+        svgEl("path", { class: "ico-stroke", d: "M6 26 H15 L20 13 L27 35 L32 21 L35 26 H42" }),
+      ]);
     case "graph":
       return svgEl("svg", attrs, [
         svgEl("line", { class: "ico-muted", x1: 10, y1: 35, x2: 38, y2: 35 }),

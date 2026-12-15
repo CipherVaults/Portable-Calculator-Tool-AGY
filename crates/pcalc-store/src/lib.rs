@@ -12,6 +12,7 @@
 //! - Per-note files in `notes/<id>.json` with strict identifier validation.
 #![forbid(unsafe_code)]
 
+pub mod diagnostics;
 pub mod docs;
 pub mod fs;
 

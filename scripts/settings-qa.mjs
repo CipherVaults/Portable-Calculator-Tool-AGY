@@ -20,6 +20,7 @@ import { verifyNoteAttachments } from "./note-attachments-qa.mjs";
 import { verifyNoteEditing } from "./note-editing-qa.mjs";
 import { verifyDialogDismissal } from "./dialog-dismissal-qa.mjs";
 import { verifyInstrumentPower } from "./instrument-power-qa.mjs";
+import { verifyDiagnostics } from "./diagnostics-qa.mjs";
 import { verifyKeySounds } from "./key-sound-qa.mjs";
 import { verifyGraphZoom } from "./graph-zoom-qa.mjs";
 import { verifyPlotOptions } from "./plot-options-qa.mjs";
@@ -41,7 +42,29 @@ const context = await browser.newContext({ viewport: { width: 1280, height: 800 
 const page = await context.newPage();
 const failures = [];
 page.on("pageerror", error => failures.push(error.message));
-const ready = async () => page.locator('html[data-engine-ready="true"]').waitFor();
+async function ready() {
+  // Distinguish a reported startup failure from a navigation timeout. Emit
+  // only finite-state labels so paths, storage contents and errors stay local.
+  try {
+    const root = page.locator('html:is([data-engine-ready="true"], [data-engine-ready="error"])');
+    await root.waitFor();
+    assert.equal(await root.getAttribute("data-engine-ready"), "true");
+  } catch (error) {
+    const state = await page.evaluate(() => {
+      const root = document.documentElement;
+      const known = (key, options) => options.includes(root.dataset[key]) ? root.dataset[key] : "other";
+      return {
+        document: document.readyState,
+        engine: known("engineReady", ["true", "error", "false"]),
+        mode: known("engineMode", ["worker", "worker-single", "wasm-single"]),
+        pending: root.hasAttribute("data-settings-pending"),
+        view: known("activeTool", ["standard", "scientific", "programmer", "units", "date", "percent"]),
+        rescue: !!document.querySelector("#rescuePanel:not(.hidden)"),
+      };
+    }).catch(() => null);
+    throw new Error("Shared profile startup failed " + JSON.stringify(state), { cause: error });
+  }
+}
 
 // Store raw bytes just as a previous app would. Read them back independently of the app.
 async function settingsRecord(raw, mirror) {
@@ -329,6 +352,7 @@ async function checkBrowserContexts() {
     () => verifyInstrumentSpeech(browser, server),
     () => verifyInstrumentPower(browser, server),
     () => verifyGraphZoom(browser, server, ["en", "ar", "ja"]),
+    () => verifyDiagnostics(browser, server, ["en", "ar", "ja"]),
     () => verifyKeySounds(browser, server, ["en", "ar", "ja"]),
     () => verifyDialogDismissal(browser, server),
     () => verifyNoteEditing(browser, server, ["en", "ar", "ja"]),
@@ -399,8 +423,8 @@ async function checkSharedProfile() {
   await page.reload();
   await ready();
   await page.locator("#settingsBtn").click();
-  assert.equal(await page.locator(".settings-category").count(), 6);
-  const sections = ["workspace", "appearance", "scientific", "date", "percentage", "history"];
+  assert.equal(await page.locator(".settings-category").count(), 7);
+  const sections = ["workspace", "appearance", "scientific", "date", "percentage", "history", "diagnostics"];
   assert.deepEqual(await page.locator(".settings-category h2").evaluateAll(nodes => nodes.map(n => n.id)), sections.map(s => "settings-" + s));
   await page.locator("[data-settings-target=appearance]").click();
   // Hold a real IDB write transaction while the two controls receive independent
@@ -552,7 +576,7 @@ async function checkSharedProfile() {
       await page.keyboard.press("Tab");
       await page.keyboard.press("Enter");
     }
-    for (const id of ["scientific", "scientific", "workspace", "appearance", "date", "percentage", "history"]) {
+    for (const id of ["scientific", "scientific", "workspace", "appearance", "date", "percentage", "history", "diagnostics"]) {
       const link = page.locator('[data-settings-target="' + id + '"]');
       if (await menu.isVisible()) await menu.selectOption(id);
       else {
