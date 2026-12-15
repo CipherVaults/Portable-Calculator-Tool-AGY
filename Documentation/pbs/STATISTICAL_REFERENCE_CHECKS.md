@@ -103,3 +103,66 @@ These results describe the numeric API on the recorded build. A different
 input path needs its own comparison, including entry and display checks. This
 is an internal reproduction of selected published values. It establishes no
 NIST endorsement, external audit or certification.
+
+### Decimal entry in Summary and ANOVA
+
+The Statistics summary form, one-way ANOVA (including Welch) and two-way
+ANOVA now send the entered responses as canonical decimal strings. Existing
+numeric callers keep their binary64 behaviour. This change does not extend
+to other inference procedures, regression, or plotting raw chart series.
+
+Each response accepts up to 34 significant digits after leading and trailing
+zeros are removed. The engine subtracts the same decimal baseline from every
+response before evaluating differences in binary64. For samples of one sign it
+chooses the observed endpoint nearest zero. Otherwise it uses zero. A row of
+zero frequency has no effect on the choice. The order of entry is immaterial
+to the choice. Summary locations and two-way interaction means retain the
+original units. The overall computation is approximate. In particular,
+sums, sums of squares, quantiles and absolute plot coordinates still have
+binary64 limits.
+
+The API accepts `decimalValues` instead of `values` on the corresponding
+requests. The two forms are mutually exclusive. For example, submit this
+object to `calc.stats`.
+
+```json
+{"action":"summary","decimalValues":["1000000000000.3","1000000000000.4","1000000000000.5"]}
+```
+
+The sample standard deviation is approximately 0.1. The response reports
+`arithmeticTier: mixed`, `inputTreatment: decimal34_centered` and
+`exactness: approximate`. If the required coordinates cannot be distinguished
+at working precision, the calculator refuses the request. A one-way F test can
+still operate on distinct offsets when the absolute values cannot be displayed
+separately. Factor labels and frequencies remain numeric.
+
+### Reproduction
+
+```text
+cargo test -p pcalc-api --locked --test decimal_statistics
+node scripts/statistical-reference.mjs --decimal
+node scripts/build-web.mjs
+node scripts/decimal-statistics-qa.mjs
+node scripts/decimal-statistics-qa.mjs --single
+```
+
+The independent decimal plan was frozen before changing the engine. Its
+SHA-256 is `bb79fce98e85f12f1054f97cd66742962d7223afb265218940c130035aeda9d5`.
+It uses the same source observations, tolerances, orderings and frequency
+variants for the affected operations. It omits the four regression requests.
+Both numerical comparisons now target the original decimals. A missing
+precision label or any missed target fails the command.
+
+With WASM `b6e8a21ab018104a8d37604be835ea3ff9119216cbdb37810614c44da17d7e62`,
+45 numerical answers met the targets, both refusals matched and all 47
+responses matched native output byte for byte. SmLs07 returned
+21.000000000000004 and SmLs08 returned 200.99999999999997. Running the
+original 51 numeric requests still exposes the same 11 input-resolution
+findings.
+
+The browser test enters measurements through the visible fields, checks a
+localized refusal, corrects the data, reads the displayed sample standard
+deviation and checks an independently constructed F statistic of 13.5 on
+both the LCD and the companion. It also checks the precision explanation in
+the selected language. Times in its report include browser automation overhead.
+These checks do not measure human response time.

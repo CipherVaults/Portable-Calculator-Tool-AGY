@@ -96,7 +96,7 @@ def observations(name, ref):
     return [tuple(D(v) for v in row.split()) for row in values]
 
 
-def manifest():
+def manifest(decimal=False):
     catalog = json.loads(REFERENCE.read_text(encoding="utf-8"))
     # An analytical analogue. The missing source file is not counted as
     # retrieved or checked against a published table.
@@ -122,6 +122,8 @@ def manifest():
             op, oracle = "stats.inference", one_way
             def request(rows):
                 return {"kind": "anova1", "values": [float(y) for _, y in rows], "factorA": [int(k) for k, _ in rows]}
+        if decimal and op == "stats.regression":
+            continue
         original = oracle(obs)
         rounded = oracle(projection)
         for field, printed in ref["cert"].items():
@@ -140,6 +142,14 @@ def manifest():
         for order, req in variants:
             if order == "reversed" and name in ("SmLs09", "PiDigits"):
                 continue
+            if decimal:
+                # Keep the user's decimal tokens, including source order. Derive
+                # no decimal strings from an intervening binary representation.
+                rows = obs if order == "source-order" else obs[::-1]
+                if order == "compressed":
+                    rows = [(x,) for x in counts]
+                del req["values"]
+                req["decimalValues"] = [str(row[-1]) for row in rows]
             expected_error = None
             if name == "SmLs09":
                 expected_error = "request_too_large"
@@ -186,11 +196,17 @@ def judge(plan, record):
         return {"status": "refused_as_expected" if ok else "wrong_limit", "expectedError": plan["error"]}
     if response.get("ok") != "true" or "error" in response:
         return {"status": "unexpected_refusal", "error": response.get("error", {}).get("code")}
+    centered = "decimalValues" in plan["req"]
+    if centered:
+        result = response["result"]
+        if (result.get("arithmeticTier") != "mixed" or result.get("exactness") != "approximate"
+                or result.get("inputTreatment") != "decimal34_centered"):
+            return {"status": "missing_precision_context"}
     results = {}
     for field, ref in plan["fields"].items():
         obs = number(response["result"], field)
         error = relative(obs, D(ref["decimal"]))
-        residual = relative(obs, D(ref["projected"]))
+        residual = relative(obs, D(ref["decimal" if centered else "projected"]))
         source_ok = error <= D(ref["relative"])
         arithmetic_ok = residual <= D(ref["arithmeticRelative"])
         results[field] = {"observed": str(obs), "reference": ref, "relativeError": str(error),
@@ -198,7 +214,7 @@ def judge(plan, record):
                           "arithmeticPass": arithmetic_ok}
     status = "meets_target"
     if not all(r["sourcePass"] for r in results.values()):
-        status = "input_resolution"
+        status = "source_failure" if centered else "input_resolution"
     if not all(r["arithmeticPass"] for r in results.values()):
         status = "arithmetic_failure"
     return {"status": status, "results": results}
@@ -245,16 +261,17 @@ def self_test(plans):
 
 
 if __name__ == "__main__":
-    register = manifest()
+    register = manifest(decimal="--decimal" in sys.argv)
+    args = [v for v in sys.argv[1:] if v != "--decimal"]
     payload = json.dumps(register, separators=(",", ":")).encode("ascii")
-    if sys.argv[1:] == ["plan"]:
+    if args == ["plan"]:
         print(json.dumps({"sha256": digest(payload), "catalogSha256": digest(REFERENCE.read_bytes()),
                           "cases": register}, separators=(",", ":")))
-    elif sys.argv[1:] == ["judge"]:
+    elif args == ["judge"]:
         evidence = json.load(sys.stdin)
         require(evidence["sha256"] == digest(payload), "The preregistered plan changed")
         print(json.dumps(score(register, evidence["records"]), separators=(",", ":")))
-    elif sys.argv[1:] == ["self-test"]:
+    elif args == ["self-test"] and "--decimal" not in sys.argv:
         self_test(register)
     else:
         raise SystemExit("Use plan, judge or self-test")

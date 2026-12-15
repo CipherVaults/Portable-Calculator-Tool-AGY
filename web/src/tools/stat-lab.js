@@ -808,7 +808,10 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
           ...(s.df.trim() ? { df: number("df") } : {}),
         });
     } else if (kind.startsWith("anova")) {
-      Object.assign(req, { factorA: vals(s.sample), values: vals(kind === "anova1" ? s.sample2 : s.values) });
+      // Committed responses are canonical decimals. Keep their last digits
+      // until the engine has removed a common baseline.
+      const responses = entry(kind === "anova1" ? s.sample2 : s.values).values;
+      Object.assign(req, { factorA: vals(s.sample), decimalValues: responses });
       if (kind === "anova2") req.factorB = vals(s.sample2);
     } else {
       if (!interval) req.alternative = s.alternative;
@@ -833,6 +836,8 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
   }
   async function callStats(op, req) {
     const response = await engineCall("stats." + op, req);
+    if (response.error?.code === "precision_loss") throw Error(t("sci.spreadLimit"));
+    if (response.error?.code === "invalid_number") throw Error(t("error.invalidNumber"));
     if (response.ok !== "true") throw Error(t("sci.invalid") + " · " + (response.error?.code ?? ""));
     return response.result;
   }
@@ -948,7 +953,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
           ...(outcome.limitations ?? []).map(statNote),
           ...(outcome.assumptions ?? []).map(statNote),
           ...diagnosticValues(outcome).map(([k, symbol]) => symbol + " = " + formatLocaleScalarInput(outcome[k])),
-          outcome.arithmeticTier,
+          outcome.inputTreatment === "decimal34_centered" ? t("sci.centeredNote") : outcome.arithmeticTier,
         ];
         await recordStatResult(label, [...numbers, ...info].filter(Boolean).join(" · "),
           {workbench:"stat", statTab:tab, fields:{...s}, numberLocales:savedLocales(), listFile:currentFile()}, outcome);
@@ -1059,7 +1064,9 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     }
     for (const [key, symbol] of diagnosticValues(outcome))
       body.push(readout(key, symbol, outcome[key]));
-    if (outcome.arithmeticTier) body.push(readout("precision", t("sci.tier"), outcome.arithmeticTier));
+    if (outcome.inputTreatment === "decimal34_centered")
+      body.push(el("p", { text: t("sci.centeredNote"), dataset: { statPrecision: "decimal34" } }));
+    else if (outcome.arithmeticTier) body.push(readout("precision", t("sci.tier"), outcome.arithmeticTier));
     const label = outcome.assumptions?.length ? t("sci.assumptions") : t("sci.method");
     shown.append(group(label + " · " + t("sci.tier"), ...body));
   }

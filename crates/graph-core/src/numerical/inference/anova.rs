@@ -21,7 +21,7 @@ pub(super) struct Row {
 pub(super) struct Interaction {
     levels_a: Vec<f64>,
     levels_b: Vec<f64>,
-    means: Vec<Vec<f64>>,
+    pub(super) means: Vec<Vec<f64>>,
 }
 
 #[derive(Clone, Copy, Default)]

@@ -858,6 +858,41 @@ pub(crate) fn summary_weighted(
     Ok((summary, moments))
 }
 
+/// Moments of decimal-centered observations. Absolute coordinates, modes,
+/// sums and quantiles retain the original units. Validate lengths before the
+/// weights can be indexed and do not report an underflowed spread as zero.
+pub fn centered_summary(
+    values: &[f64],
+    offsets: &[f64],
+    restore: impl Fn(f64) -> Option<f64>,
+    frequency: Option<&[f64]>,
+    quartile_mode: QuartileMode,
+) -> Result<Summary> {
+    if offsets.len() != values.len() {
+        return Err(domain("Supply an offset for each observation."));
+    }
+    let (mut summary, _) = summary_weighted(values, frequency, quartile_mode)?;
+    let moments = ShiftedMoments::compute(offsets, frequency)?;
+    summary.mean = finite(
+        restore(moments.display_mean()?)
+            .ok_or_else(|| domain("Cannot restore the absolute mean."))?,
+    )?;
+    let total = moments.total_weight;
+    summary.population_std = finite(libm::sqrt(moments.m2 / total))?;
+    if summary.population_std == 0.0 && summary.min != summary.max {
+        return Err(domain(
+            "The spread is too small to measure. Rescale the observations.",
+        ));
+    }
+    summary.sample_std = if total > 1.0 {
+        Some(finite(libm::sqrt(moments.m2 / (total - 1.0)))?)
+    } else {
+        None
+    };
+    summary.assurance.arithmetic_tier = "mixed";
+    Ok(summary)
+}
+
 fn summary(
     values: Vec<f64>,
     frequency: Option<Vec<f64>>,

@@ -348,6 +348,7 @@ function byLcdFace() {
 // Localize the explanatory text and preserve machine identifiers, raw
 // response objects and any as-yet untranslated warning without alteration.
 const scienceMessageKeys = new Map([
+  ["Population variance divides by total frequency. Sample variance divides by total frequency minus one.", "sci.varianceDivisor"],
   ["Bounded numerical search; does not prove uniqueness or absence of other roots.", "sci.solveRange"],
   ["Finite-precision numerical evaluation.", "sci.finiteMath"],
   ["The error estimate is heuristic. Finite samples can miss narrow peaks or interior singularities.", "sci.limitedSamples"],
@@ -364,6 +365,10 @@ export function scienceDiagnosticRows(data) {
   return Object.entries(labels).filter(([k]) => Object.hasOwn(data, k)).flatMap(([key,label]) => {
     const value = data[key];
     const format = v => {
+      if (data.inputTreatment === "decimal34_centered") {
+        if (key === "method" && v === "shiftedWeightedMoments") return t("sci.centeredMethod");
+        if (key === "arithmeticTier") return t("sci.centeredNote");
+      }
       if (key === "converged" && typeof v === "boolean") return v ? t("sci.reached") : t("sci.notReached");
       if (["status","warnings","limitations"].includes(key) && scienceMessageKeys.has(v)) return t(scienceMessageKeys.get(v));
       return typeof v === "object" && v !== null ? JSON.stringify(v) : String(v ?? "—");
@@ -965,10 +970,9 @@ export function mountScienceForm(
     if (op === "summary") {
       const split = splitLocalizedList(readField("values"), language("values"));
       if (!split.ok || !split.values.length) throw new Error(t(split.messageKey || "error.invalidNumber"));
-      const values = split.values.map(Number);
-      if (values.some((x) => !Number.isFinite(x)))
+      if (split.values.some(x => !scienceDecimalPattern.test(x)))
         throw new Error(t("error.invalidNumber"));
-      return ["calc.stats", { action: op, values }];
+      return ["calc.stats", { action: op, decimalValues: split.values }];
     }
     return [
       "calc.stats",
@@ -1018,6 +1022,8 @@ export function mountScienceForm(
           return;
         }
       }
+      if (response.error?.code === "precision_loss") throw new Error(t("sci.spreadLimit"));
+      if (response.error?.code === "invalid_number") throw new Error(t("error.invalidNumber"));
       if (response.ok !== "true") throw new Error(t("sci.invalid") + " " + (response.error?.message || ""));
       result = response.result;
       if (kind === "matrix" && args.aComplex && Array.isArray(result.value)) {

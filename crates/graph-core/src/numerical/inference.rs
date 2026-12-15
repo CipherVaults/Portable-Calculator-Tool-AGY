@@ -9,7 +9,7 @@ mod categorical;
 
 const MAX_N: u32 = 100_000;
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 enum Kind {
     Z1,
@@ -23,6 +23,7 @@ enum Kind {
     ChiGof,
     ChiInd,
     F2,
+    #[default]
     Anova1,
     Anova2,
 }
@@ -63,7 +64,7 @@ enum Sample {
     },
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Request {
     kind: Kind,
@@ -672,6 +673,40 @@ fn regression(req: &Request, out: &mut Output) -> Result<()> {
         residual_sd / libm::sqrt(xx),
         req.null.unwrap_or(0.0),
     )
+}
+
+/// A common translation preserves residuals, sums of squares and F. Restore
+/// the origin only on the interaction plot, whose axes show the input units.
+pub fn centered_anova(
+    offsets: Vec<f64>,
+    restore: impl Fn(f64) -> Option<f64>,
+    factor_a: Vec<f64>,
+    factor_b: Option<Vec<f64>>,
+    welch: bool,
+) -> Result<Output> {
+    let mut out = run(Request {
+        kind: if factor_b.is_some() {
+            Kind::Anova2
+        } else {
+            Kind::Anova1
+        },
+        values: Some(offsets),
+        factor_a: Some(factor_a),
+        factor_b,
+        welch,
+        ..Request::default()
+    })?;
+    if let Some(interaction) = &mut out.interaction {
+        for value in interaction.means.iter_mut().flatten() {
+            *value = finite(
+                restore(*value).ok_or_else(|| domain("Cannot restore the absolute response."))?,
+            )?;
+        }
+    }
+    if let Some(assurance) = &mut out.assurance {
+        assurance.arithmetic_tier = "mixed";
+    }
+    Ok(out)
 }
 
 pub fn run(req: Request) -> Result<Output> {

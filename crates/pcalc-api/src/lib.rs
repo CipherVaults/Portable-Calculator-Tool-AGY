@@ -15,6 +15,7 @@ mod platform;
 pub mod prog;
 mod scientific;
 mod stat_lists;
+mod statistics;
 pub mod store;
 pub mod units;
 mod wire_input;
@@ -646,11 +647,11 @@ fn dispatch(op: Op, req: &str) -> String {
         Op::CalcEquation => scientific::apply(req, scientific::equation),
         Op::CalcMatrix => scientific::apply(req, calc_core::algebra::matrix),
         Op::CalcVector => scientific::apply(req, calc_core::algebra::vector),
-        Op::CalcStats => scientific::apply(req, graph_core::numerical::stats),
+        Op::CalcStats => statistics::stats(req),
         Op::StatsLists => scientific::apply(req, stat_lists::transform),
         Op::StatsRegression => scientific::apply(req, graph_core::numerical::models::fit),
         Op::StatsChart => scientific::apply(req, graph_core::numerical::charts::chart),
-        Op::StatsInference => scientific::apply(req, graph_core::numerical::inference::run),
+        Op::StatsInference => statistics::inference(req),
         Op::DatabaseLookup => scientific::apply(req, database::lookup),
         Op::CalcSheet => scientific::apply(req, calc_core::sheet::recalculate),
         Op::CalcWorksheet => scientific::apply(req, calc_core::worksheet::run),
