@@ -1019,3 +1019,61 @@ A local stress run at E-102 captured two aborted module requests before the data
 * On clean checkouts of E-102 and E-103, `node scripts/math-stress-qa.mjs --v3-sprint` passed 96 reference comparisons, 547 engine cases with native and WASM parity, 645 UI observations, 49 additional engine cases and four additional UI observations. The E-103 run was repeated from a clean checkout because the initial test folder had no Git revision to record. Totals for individual subjects overlap those sets.
 * On E-103, `node scripts/build-web.mjs`, `node scripts/check-web.mjs`, `node scripts/check-i18n.mjs`, `node scripts/browser-boot.mjs`, `node scripts/settings-qa.mjs` (34 contexts), `node scripts/date-results-qa.mjs` (72 results), `node scripts/units-locale-qa.mjs` (1,296 conversions), `node scripts/manual-qa.mjs` (636 captures), `node scripts/safety-eval.mjs --ci` and `node scripts/security-v3-qa.mjs` passed. The staged tree passed the unsafe, Unicode and version checks. A separate local stress run completed 1,098 startup attempts in three isolated Chromium profiles. Settings QA also interrupts real requests, verifies the recovery screen in twelve languages and checks that only one worker starts and the saved expression survives.
 * The Windows build from `cargo build --release -p portable-calculator-tool --locked` passed `node scripts/desktop-tray-qa.mjs <out>` and `node scripts/desktop-workflows-qa.mjs <out> --stress` with no orphan WebViews detected. Installed upgrades, physical devices, independent recovery review and the full feature and standards audit are separate checks. No release or external certification is recorded.
+
+## E-104 · Review record through E-103
+
+[51ccacd](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/51ccacdaa233dc7c322d90017e354b751dbbc258) · Tree `c1e4e96861b97e4cee06824053b06a7539a5e78f`
+
+The project record separated working builds and outstanding release checks. No product code changed.
+
+## E-105 · Small normal probabilities
+
+[d5d910c](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/d5d910cae8589cc8d2b0d356fd84cb6373ff311e) · Tree `f341b12219662dc5deb65c7f9e17e666d89b424c` · [Run 49482422881](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49482422881) passed on Windows and failed on Ubuntu
+
+The normal distribution can return a decimal tail when the binary64 value loses relative precision. Below the supported range it reports an upper bound. A bound cannot become a point value through reuse. See [probability limits and reproduction](STATISTICAL_REFERENCE_CHECKS.md#very-small-normal-probabilities). The hosted Ubuntu failure involved diagnostics. E-107 records the separate lock investigation.
+
+## E-106 · Professional workloads
+
+[76aeb22](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/76aeb224203067dc2db321993e7279e0e0ab3833) · Tree `703256118a59e3ed276a362a3ecf633d2adf21ed`
+
+The [workload suite](PROFESSIONAL_REFERENCE_CHECKS.md) models civil engineering, economics, mathematics, laboratory science and teaching. It registers the inputs, reference methods and tolerances before the candidate runs. The preferred fields passed all 126 comparisons, including two expected refusals. Three narrow peaks used the full integration budget. Two 38-sigma checks missed the relative target on the compatibility fields. E-108 addresses integration. The two binary64 exceptions remain reproducible with `node scripts/professional-reference.mjs --strict`.
+
+## E-107 · Diagnostics lock lifetime
+
+[f0ac450](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/f0ac4509d2beb1c0e2159e36c169e8dafd2bc4b1) · Tree `dd1a412981dc440489d8f67a9d4070c1d2c8198b` · [Run 49486378984](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49486378984) passed
+
+With an extra handle still open, dropping the journal could leave the next session unable to acquire its lock. The deterministic regression reproduces that condition. The store now releases the lease explicitly. The original Ubuntu run did not identify who retained a handle. The independent review of multi-file recovery covers a different issue.
+
+## E-108 · Peaks and integration limits
+
+[1594d95](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/1594d95daf50c1fed5f27bf2a39274244a7b3422) · Tree `62c6b83bc910cf8b729026b3223728cd7131d8d2` · [Run 49502682613](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49502682613) passed
+
+A narrow feature or a pole between sample points could lead to a misleading finite result. The integrator now checks for likely features in the expression, preserves small coordinate differences and flags lost terms. All three registered narrow peaks converged. Scientific carries warnings into its two graph views and provides a route to edit the limits. The [integral review](PROFESSIONAL_REFERENCE_CHECKS.md#narrow-peaks-and-unresolved-areas) records the remaining finite-sampling risks.
+
+On this tree, `cargo test --workspace --locked` passed 429 tests. Formatting, both Clippy targets, date goldens, the double WASM build, parity and the 550 scientific oracle cases passed. The clean math sprint passed the same counts listed under E-109.
+
+## E-109 · Graph coefficient editing
+
+[d45a1ac](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/d45a1ac8a1482e1bd2607288917f95d2dc30182c) · Tree `f3b80fac2ede3acc98b8a030cd8c02cceddaeef3` · [Run 49518417750](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49518417750) passed
+
+The [fx-CG100 user guide](https://support.casio.com/global/en/calc/manual/fx-CG100_1AUGRAPHv220_en/JEAWSYadjpqxtp.html) informed the control sequence. The previous editor offered a phantom A for plain curves and ignored direct numerical entry. Modify now finds the active letters, respects fixed parameters and supports typed values, positive steps and cancellation. Copy uses an empty slot. Coefficients written into the formula become numbers. References to other lines remain linked.
+
+For a reproducible check, enter `Ax^2+Bx+C`. Set A to 2, B to 0.5, C to −0.25 and the step to 0.25. Copy the curve and increase B by one step. At x = 1 the live curve gives 2.5 and the copy gives 2.25. Each manual language shows the same example with a captured screen.
+
+### Verification through E-109
+
+* A clean `node scripts/math-stress-qa.mjs --v3-sprint` run checked 96 reference comparisons, 547 native and WASM cases and 645 on-screen observations. The 49 additional engine and four additional UI checks passed.
+* `node scripts/professional-reference.mjs --integrals --tails --ui` passed 546 integration probes, 1,425 normal probability probes, 126 preferred workload comparisons and 718 screen checks. The screen count includes the 645 from the main suite. The raw score remains 124 of 126.
+* `node scripts/build-manual.mjs --check` and `node scripts/manual-qa.mjs` passed with 528 localized chapters, 648 screen captures and 5,376 table rows. Offline A4 exports had 68–74 pages with 55 images per language including the keypad. All 44 internal chapter targets resolved in each export.
+* The web build, locale and CSS checks, browser boot, safety, security, unsafe-code, Unicode and version checks passed. `node scripts/settings-qa.mjs` passed 37 contexts. A separate run of the coefficient entry scenario covered all 12 languages. The Windows release-profile build passed the tray and workflow stress scripts with no orphan processes observed.
+* These tests exercise selected workflows. Hardware comparison, installation, independent recovery checks, standards review and owner acceptance remain open.
+
+### Windows package check
+
+On the clean E-109 checkout, `cargo tauri build --bundles nsis,msi --config <tools-config> -- --locked` used a private tools directory. The two packages initially embedded different, validly signed versions of the WebView2 bootstrapper. A second `cargo tauri bundle --bundles nsis --config <tools-config>` with the same bootstrapper as the MSI produced matching bootstrapper bytes. Check them again at release time.
+
+The executables extracted from both packages matched the Tauri build except for the three-byte bundle identifier. Both passed `--smoke-test`, tray and workflow stress checks with temporary profiles. Those tests covered the packaged executables. Setup, upgrade, repair, registration and removal on a clean Windows system still need verification.
+
+### Follow-up from Calculate
+
+After the copy comparison, Calculate rejected both `y1(1)` and `Y3(1)`. The [reference guide](https://support.casio.com/global/en/calc/manual/fx-CG100_1AUGRAPHv220_en/BONDSYslsipywd.html) describes function variables. Keep G20 open until the copied expression, current coefficients and saved-row replay all work from Calculate.

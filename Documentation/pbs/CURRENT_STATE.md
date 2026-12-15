@@ -6,12 +6,14 @@
 
 ## v3.0.0 development review · 15 December 2026
 
-The latest code recorded here is [cb1ceab](EXECUTION_AND_CODING_LEDGER.md#e-103--interrupted-web-startup) on `dev`. The [development ledger](EXECUTION_AND_CODING_LEDGER.md#development-review--15-december-2026) identifies the tested revisions, failures and follow-up checks. Release, promotion and owner acceptance remain open.
+The latest code recorded here is [d45a1ac](EXECUTION_AND_CODING_LEDGER.md#e-109--graph-coefficient-editing) on `dev`. The [development ledger](EXECUTION_AND_CODING_LEDGER.md#development-review--15-december-2026) identifies the tested revisions, failures and follow-up checks. Release, promotion and owner acceptance remain open.
 
 * New Scientific profiles open in [Calculate](EXECUTION_AND_CODING_LEDGER.md#e-94--opening-screen). The calculator Settings key and HOME tile offer Calculate, HOME or the last app. The companion can follow the calculator or show a separate view. The three [calculator finishes](EXECUTION_AND_CODING_LEDGER.md#e-93--independent-calculator-finishes) stay independent of the app theme. The selected finish also controls the brief shutdown signature.
 * [Key sounds](EXECUTION_AND_CODING_LEDGER.md#e-96--powered-off-keys) default to on in new profiles. Stored choices are preserved. The keys still respond physically when the screen is off. Only ON wakes the calculator.
 * The [offline reference](EXECUTION_AND_CODING_LEDGER.md#e-95--illustrated-reference) covers the six workspaces, Scientific and the surrounding app. Settings includes a local [diagnostic report](../DIAGNOSTICS.md). Users decide whether to export it. A web startup interrupted before the engine loads now has its own recovery path.
 * The [decimal measurement path](STATISTICAL_REFERENCE_CHECKS.md) protects small differences in supported summaries and ANOVA. The [plots and tables](EXECUTION_AND_CODING_LEDGER.md#e-102--multilingual-statistics) have checks for highly concentrated probability, RTL reading order and column alignment. See [review limits](../REVIEWER_GUIDE.md) before interpreting results.
+* [Professional checks](PROFESSIONAL_REFERENCE_CHECKS.md) cover five fields. All 126 preferred numerical and categorical checks matched on E-109. Two older normal probability fields still miss the registered relative error target. [Integral probes](PROFESSIONAL_REFERENCE_CHECKS.md#narrow-peaks-and-unresolved-areas) include narrow peaks, reversals and unreliable areas.
+* The graph editor supports direct coefficient entry and comparison curves. Calculate still rejects the copied function. See the [reproduction](EXECUTION_AND_CODING_LEDGER.md#follow-up-from-calculate).
 * The [countdown changes](EXECUTION_AND_CODING_LEDGER.md#e-91--linked-countdown-edits) address stale writes. Independent Ubuntu recovery, Windows shutdown, interrupted multi-file updates, real devices, package qualification and the broader scientific review remain open. See [Continuation State](CONTINUATION_STATE.md).
 
 ## Earlier v3.0.0 fidelity work · 14 December 2026

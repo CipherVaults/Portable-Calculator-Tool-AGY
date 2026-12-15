@@ -4,7 +4,7 @@
 
 ## Active v3.0.0 work · 15 December 2026
 
-Start from [E-103](EXECUTION_AND_CODING_LEDGER.md#e-103--interrupted-web-startup). Recheck a clean checkout. Verify the script retry with a saved Scientific draft, a cold first visit, an installed web app and an update from an older build. Keep both web outputs, Windows portable and installer builds and Linux in scope. Do not run a publishing workflow to perform a test.
+Start from [E-109](EXECUTION_AND_CODING_LEDGER.md#e-109--graph-coefficient-editing). Reproduce the copied-curve failure from Calculate. Include all five coefficients, bare and explicit arguments, angle settings, edits, saved answers and a missing slot. Verify the script retry with a saved Scientific draft, a cold first visit, an installed web app and an update from an older build. Keep both web outputs, Windows portable and installer builds and Linux in scope. Do not run a publishing workflow to perform a test.
 
 ### Accuracy and reference review
 
