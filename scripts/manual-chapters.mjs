@@ -333,6 +333,14 @@ export function renderBook(ctx) {
         break;
       case "graph-sketch":
         body = p(c.input) + p(c.check) + h("trace", "Trace · G-Solv") + p(c.trace) +
+          h("modify", app("bundle.modify")) +
+          withPicture(p(c.coefficients, { modify:app("bundle.modify") }) + p(c.adjust),
+            shoot("graph-modify", "A = 2 · B = 0.5 · C = −0.25 · Δ = 0.25")) +
+          table(u.example + " · y = 2x² + Bx − 0.25", [u.action, u.displayValue, u.output], [
+            [math("B"), math("B = 0.5"), math("y(1) = 2.25")],
+            [key("→"), math("B = 0.75"), math("y(1) = 2.5")],
+            [key("←"), math("B = 0.5"), math("y(1) = 2.25")],
+          ]) + p(c.snapshot, { copyLine:app("graph.copySlot") }) +
           h("regions", u.control) + p(c.body) + p(c.tip) + p(c.details) + appendices();
         break;
       case "dynamic-graph":
@@ -522,7 +530,7 @@ export function renderBook(ctx) {
       '<h2><small dir="ltr">' + num(i) + ' / </small>' + esc(c.title) + '</h2>' + route(id) +
       body + foot + '<footer class="reader-adjacent" data-skip-search>' + adjacent + '</footer></article>';
   }).join("\n");
-  assert.equal(used.size, 53, lang + " missing a screen");
+  assert.equal(used.size, 54, lang + " missing a screen");
   const printContents = '<section class="reader-paper-index"><h2>' + esc(u.contents) + '</h2><div>' +
     parts.map(([part, ids]) => '<section><h3>' + esc(u[part]) + '</h3>' +
       ids.map(id => '<a href="#reader-' + lang + '-' + id + '"><bdi dir="ltr">' +

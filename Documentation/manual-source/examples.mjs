@@ -48,11 +48,12 @@ export const keys = {
   store: "MS", recall: "MR", home: "HOME", solve: "G-Solv", ok: "OK", exe: "EXE",
   back: "↶", shift: "SHIFT", alpha: "ALPHA", format: "FORMAT", catalog: "CATALOG",
   tools: "TOOLS", dock: "Ctrl+H",
-  ac: "AC", editKeys: "← →", continueKeys: "× 4 EXE",
+  ac: "AC", chooseKeys: "↑ ↓", editKeys: "← →", continueKeys: "× 4 EXE",
   logKeys: "SHIFT ▫ˣ 2 → 16 EXE", rootKeys: "SHIFT √▫ 5 → 32 EXE",
 };
 
 export const values = {
+  ruleABC: "Ax² + Bx + C", stepSymbol: "Δ", localA: "(A=2)",
   quintic: "x⁵ − 15x⁴ + 85x³ − 225x² + 274x − 120 = 0",
   boundEq: "H=V*T", bindings: "H=12; T=2", matA: "[1,2; 3,4]", identity: "I₂",
   poleFn: "1/(3x − 1)", poleInterval: "[0, 1]", polePoint: "x = 1/3",

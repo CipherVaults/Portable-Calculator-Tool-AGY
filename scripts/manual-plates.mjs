@@ -6,6 +6,8 @@ import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { findLocalBrowser } from "./browser-boot.mjs";
+import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
+import { formatLocaleScalarInput } from "../web/src/locale-number.js";
 import { languageMenu } from "../Documentation/manual-source/examples.mjs";
 
 const out = resolve(process.argv[2] || "target/manual-plates");
@@ -14,7 +16,7 @@ const url = pathToFileURL(resolve(process.argv[3] || "target/web-single/portable
 const browser = await chromium.launch({ executablePath: findLocalBrowser(), args: ["--mute-audio"] });
 try {
   // Fresh profile for each sequence keeps these illustrations independent.
-  for (const batch of ["overview", "inputs", "results"]) {
+  for (const batch of ["overview", "inputs", "results", "modify"]) {
     if (process.argv[5] && process.argv[5] !== batch) continue;
     for (const [lang] of languageMenu) {
       if (process.argv[4] && process.argv[4] !== "all" && process.argv[4] !== lang) continue;
@@ -62,7 +64,30 @@ try {
         }
       };
       const graph = spec => fill("graph", spec);
-      if (batch === "overview") {
+      if (batch === "modify") {
+        await open("graph");
+        const settled = lcd.locator(".ig-canvas:not([aria-busy=true])");
+        await settled.waitFor();
+        await press("prev");
+        await graph({ y1: "", y0: "Ax^2+Bx+C" });
+        await press("exe");
+        if (await page.locator(".ig-window[data-review]").count()) await press("exe");
+        await settled.waitFor();
+        await press("tools");
+        await page.locator("#sciLcdMenu").getByRole("button",
+          { name:I18N_CATALOGS[lang]["bundle.modify"], exact:true }).click();
+        await press("right");
+        for (const [id, value] of [["Δ",0.25], ["C",-0.25], ["B",0.5]]) {
+          await lcd.locator('[data-coefficient="' + id + '"]').click();
+          const number = formatLocaleScalarInput(value, lang);
+          await field("coefficient").fill(number);
+          await press("exe");
+          await lcd.locator(".ig-current-coefficient").filter({ hasText:id + " = " + number }).waitFor();
+        }
+        await settled.waitFor();
+        assert.equal(await lcd.locator('[data-coefficient="A"]').innerText(), "A = 2");
+        await screen("graph-modify");
+      } else if (batch === "overview") {
         if (lang === "en") for (const finish of ["daylight", "retro", "obsidian"]) {
           await page.locator("#settingsBtn").click();
           await page.locator("[data-settings-target=scientific]").click();

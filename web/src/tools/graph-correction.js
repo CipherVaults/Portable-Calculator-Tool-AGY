@@ -7,6 +7,7 @@ import { calculationNotice, scientificErrorMessage } from "./scientific-errors.j
 
 export function graphErrorText(error) {
   const message = error?.message || "";
+  if (message === "Select up to five distinct alpha coefficients.") return t("graph.modifyGuide");
   if (message === "Unexpected end of expression.") return t("sci.needNumber");
   if (/^Unclosed '\(' in call to '\w+'\.$/.test(message)) return t("sci.closeGroup");
   if (/^Number literal '[^']+' overflows IEEE-754 f64\.$/.test(message)) return t("graph.numberLarge");
