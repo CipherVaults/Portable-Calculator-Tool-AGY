@@ -38,7 +38,40 @@ export async function checkTailArea(scope, messages, number) {
   assert(figures.ticks.length >= 4 && figures.ticks.every(t => number(t) > 0));
   assert(figures.ticks.some(t => number(t) > 13.5), "Axis omits every tick past the cutoff");
   assert.equal(new Set(figures.ticks).size, figures.ticks.length);
+  await checkReadingOrder(scope);
   return figures.fraction;
+}
+
+async function checkReadingOrder(scope) {
+  // Inspect individual glyph positions. Checking only textContent would
+  // miss mirrored operators or cells aligned against the wrong edge.
+  const shape = await scope.locator(".stat-result").evaluate(root => {
+    const caption = root.querySelector('[data-stat-result="plot.right"]').parentNode.querySelector("span bdi");
+    const glyph = i => {
+      const range = document.createRange();
+      range.setStart(caption.firstChild, i);
+      range.setEnd(caption.firstChild, i + 1);
+      return range.getBoundingClientRect().x;
+    };
+    const table = root.querySelector('[data-stat-table="anova"]');
+    const rtl = getComputedStyle(table).direction === "rtl";
+    const edge = cell => cell.querySelector("bdi").getBoundingClientRect()[rtl ? "left" : "right"];
+    const headings = Array.from(table.tHead.rows[0].cells);
+    const rows = Array.from(table.tBodies[0].rows);
+    const columns = headings.slice(1).map((cell, i) =>
+      Math.max(...rows.map(row => Math.abs(edge(cell) - edge(row.cells[i + 1])))));
+    return {
+      label: caption.textContent,
+      leftToRight: glyph(0) < glyph(caption.textContent.length - 1) && getComputedStyle(caption).direction === "ltr",
+      rowHeadings: rows.every(r => r.cells[0].scope === "row"),
+      aligned: Math.max(...columns),
+      split: rows.some(r => [...r.querySelectorAll('bdi[dir="ltr"]')].some(n => n.getClientRects().length > 1)),
+      contained: table.parentNode.clientWidth <= root.clientWidth + 1,
+    };
+  });
+  assert.equal(shape.label, "x ≥");
+  assert(shape.leftToRight && shape.rowHeadings && !shape.split && shape.contained, JSON.stringify(shape));
+  assert(shape.aligned <= 1.1, "Column misalignment " + shape.aligned);
 }
 
 export async function checkOrdinaryTails(g) {

@@ -968,7 +968,9 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     }
   }
   function readout(key, label, value, symbol = "") {
-    const caption = el("span", { text: label });
+    // Keep mathematical labels in their own bidi context. In an RTL
+    // interface a trailing inequality sign otherwise moves ahead of x.
+    const caption = el("span", {}, [el("bdi", { text: label, attrs: { dir: "auto" } })]);
     if (symbol) caption.append(" · ", el("bdi", { text: symbol, attrs: { dir: "ltr" } }));
     const name = symbol ? label + " · " + symbol : label;
     return el("div", { className: "stat-reading" }, [
@@ -983,7 +985,9 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         el(
           "tr",
           {},
-          headers.map((text) => el("th", { text, attrs: { scope: "col" } })),
+          headers.map(text => el("th", { attrs: { scope: "col" } }, [
+            el("bdi", { text, attrs: { dir: "auto" } }),
+          ])),
         ),
       ]),
     );
@@ -993,11 +997,19 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         el(
           "tr",
           {},
-          row.map((v) => el("td", { text: statDisplay(v), attrs: { dir: typeof v === "number" ? "ltr" : "auto" } })),
+          row.map((v, i) => {
+            const rowLabel = key === "anova" && i === 0;
+            // Alignment belongs to the table. Only the text inside a cell
+            // changes direction, so headers and values share the same edge.
+            const dir = typeof v === "number" || v == null ? "ltr" : "auto";
+            return el(rowLabel ? "th" : "td", rowLabel ? { attrs: { scope: "row" } } : {}, [
+              el("bdi", { text: statDisplay(v), attrs: { dir } }),
+            ]);
+          }),
         ),
       );
     table.append(body);
-    return table;
+    return el("div", { className: "stat-table-scroll" }, [table]);
   }
   function saveOutput(target, data) {
     if (entry(target).values.length) throw Error(statCaption("occupied"));

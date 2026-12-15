@@ -1026,7 +1026,12 @@
 .stat-data th:first-child { inline-size: 2.1em; }
 .stat-data button { inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stat-data th small { display: block; overflow-wrap: anywhere; }
-.stat-numeric :is(td,th) { text-align: end; overflow-wrap: anywhere; }
+.stat-table-scroll { min-inline-size:0; max-inline-size:100%; overflow-x:auto; overscroll-behavior-inline:contain; }
+.stat-numeric :is(td,th) { text-align:end; padding:.28em .45em; overflow-wrap:normal; }
+.stat-lcd .stat-numeric :is(td,th) { padding-inline:.28em; }
+.stat-numeric bdi[dir="ltr"] { white-space:nowrap; }
+.stat-numeric[data-stat-table="anova"] th:first-child { text-align:start; }
+.stat-numeric th[scope="row"] { font-weight:inherit; }
 .stat-tools { padding-block: .2em; min-inline-size: 0; }
 .stat-tools summary { cursor: pointer; font-weight: 600; }
 .stat-tools[open] summary { margin-block-end: .35em; }
