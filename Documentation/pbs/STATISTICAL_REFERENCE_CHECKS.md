@@ -1,0 +1,105 @@
+# Statistical reference checks for v3
+
+A correct calculation on rounded inputs can give an inaccurate answer to the
+question someone typed. These tests measure the two effects separately. For
+example, an analysis of variance (ANOVA) on the SmLs07 measurements should give
+an F statistic of 21. Rounding each measurement to a binary64 number first gives
+about 21.000812. Native and WebAssembly can agree on the latter down to the last
+byte.
+
+## Repeat the comparison
+
+Use the repository's locked Rust toolchain and WebAssembly build, Node.js and
+Python 3.11 or later. The statistical reference calculation uses only the Python
+standard library. No network request is made for data at test time.
+
+```text
+node scripts/build-wasm.mjs --check-twice
+python scripts/statistical-reference.py self-test
+node scripts/statistical-reference.mjs
+node scripts/statistical-reference.mjs --require-source
+```
+
+Set `PYTHON` to choose an interpreter and `PCT_MATH_QA_DIR` to change the
+output directory from `target/math-stress`. Save each run separately. Inspect
+the three JSON files in its `statistical-reference` directory.
+
+* `plan.json` gives each request, source link, input coverage, comparator,
+  printed reference values where available, and tolerances before execution.
+* `observations.json` records the response, request size, hashes of the request
+  and both responses, and byte comparison. A mismatch retains both responses.
+* `review.json` gives the measured errors for each field, the plan and artifact
+  hashes, tool versions and platform. Exact parity is required on errors too.
+
+The basic command fails on arithmetic, transport, refusal and new source-field
+regressions. It reports known input-resolution misses explicitly. The strict
+command fails on **any** missed source target. Keep its outcome alongside the
+basic result. The self-test introduces wrong answers, wrong refusals, missing
+records, byte mismatches and contradictory envelopes to check the judge.
+
+## Source coverage
+
+The [NIST Statistical Reference Datasets](https://www.itl.nist.gov/div898/strd/)
+provide observations and published comparisons. The compact numeric records in
+[the fixture](../../scripts/fixtures/statistical-references.json) include the
+source URL, row count, number of rows inspected and a subset of printed values.
+The scope is limited to the following outputs.
+
+| Family | Data reviewed | Fields compared |
+| --- | --- | --- |
+| Univariate | All rows of Lew, Lottery, Mavro, Michelso, NumAcc1–4 and PiDigits | Count, mean, population and sample standard deviations |
+| Polynomial fits | All rows of Norris and Pontius | Coefficients, residual mean square and R² |
+| One-way ANOVA | All rows of AtmWtAg, SiRstv, SmLs01, SmLs04, SmLs05, SmLs07, SmLs08 | Factor and error degrees of freedom, sums of squares, mean squares and F |
+| Reconstructed large problems | SmLs03, SmLs06, SmLs09 | Same ANOVA outputs where admitted |
+| Analytical control | Balanced 9 × 201 design | Same ANOVA outputs |
+
+For the three 18,009-row series the deterministic pattern was checked against
+1,243, 1,070 and 941 source rows respectively. These are **partial** source
+checks. The 9 × 201 control was constructed independently and receives no
+credit for SmLs02. Reversal and frequency compression check ordering and
+weighting. A frequency table for PiDigits tests summary statistics only.
+Autocorrelation, regression standard errors, nonlinear fits, p-values and
+real-device agreement need separate evidence.
+
+## Decision rules
+
+The [independent reference](../../scripts/statistical-reference.py) uses 82
+decimal digits. It evaluates the definitions on both the source decimals and
+the exact decimal expansions of each input's binary64 value. The two regression
+fits use a small high-precision linear system. Group means and corrected sums of
+squares determine ANOVA. Printed values must agree with the source calculation
+to relative error 5 × 10⁻¹⁴. That check covers only the fields printed in the
+fixture.
+
+* Counts and degrees of freedom must be exact. Other comparisons use absolute
+  error divided by the magnitude of the reference, or absolute error at zero.
+* The arithmetic limit is 10⁻¹⁰, with 10⁻⁹ for Pontius. The source limit is
+  the same except for NumAcc1 (10⁻¹³) and NumAcc4 (10⁻⁸). These are project
+  acceptance thresholds. They carry no certification or guarantee of fitness
+  for an individual decision.
+* A source miss with a passing projected comparison is an input-resolution
+  finding. A miss on the projected comparison is an arithmetic failure.
+* A raw list of 5,000 PiDigits values exceeds the 4,096-observation summary
+  limit. The largest SmLs09 request exceeds the 256 KiB inference limit.
+  These cases must return the declared errors without a numerical result.
+  A correct refusal counts separately from a correct numerical answer.
+
+## Initial binary64 results
+
+The engine at `a93b820` ran 51 requests under plan
+`1c47121a441f9a77c16badd343ab222cc3bf2dd3b2a79879046575e70c89ccc6`.
+All 51 pairs matched byte for byte. Of 49 numerical answers, 38 met every
+source target. Eleven passed the projected comparison but missed a source
+target. The other two requests returned their specified errors. The strict
+command failed as intended.
+
+| Input | Affected comparisons | Example |
+| --- | --- | --- |
+| NumAcc3 | Both standard deviations in three representations | Sample SD 0.1000000000349246 instead of 0.1 |
+| SmLs05, SmLs06 | Between-group sum and mean squares in both orders | Small differences around one million |
+| SmLs07, SmLs08 | Both sums and mean squares and F in both orders | SmLs08 F ≈ 201.0130041 instead of 201 |
+
+These results describe the numeric API on the recorded build. A different
+input path needs its own comparison, including entry and display checks. This
+is an internal reproduction of selected published values. It establishes no
+NIST endorsement, external audit or certification.
