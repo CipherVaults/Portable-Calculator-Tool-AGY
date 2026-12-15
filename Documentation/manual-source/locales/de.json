@@ -148,7 +148,7 @@
   "instrument-settings": {
     "title": "Rechnereinstellungen",
     "test": "Öffnen Sie {angle} und wählen Sie DEG. Der Sinus von 30 ergibt {decimal}. In RAD bedeutet dieselbe Zahl 30 Radiant. Stellen Sie danach Ihre ursprüngliche Einheit wieder ein.",
-    "wake": "{shift} und dann {ac} schalten das Display aus. ON öffnet die gewählte Startansicht. Der Arbeitsbereich kann ohne Verlust der laufenden Aufgabe gewechselt werden.",
+    "wake": "Drücke {shift} und dann {ac}, um das Display auszuschalten. Das PCT-Logo erscheint kurz in den Farben des Rechners. Die Tasten bewegen sich noch und können Geräusche machen. Nur ON führt einen Befehl aus. ON öffnet jederzeit die gewählte Startansicht. Beim Wechsel des Arbeitsbereichs bleibt deine Arbeit erhalten.",
     "check": "Probiere FIX 2 mit {third}. Du siehst zwei Nachkommastellen. SCI 2 zeigt zwei signifikante Stellen. ENG verwendet Zehnerpotenzen in Dreierschritten. Stelle danach NORM 1 wieder ein.",
     "options": "Blende Optionsnummern ein, um die Kürzel zu lernen. Wähle, ob {format} direkt umschaltet oder ein Menü öffnet. Ist ein Graph aktiv, kannst du Achsen, Raster und Beschriftung einstellen."
   },

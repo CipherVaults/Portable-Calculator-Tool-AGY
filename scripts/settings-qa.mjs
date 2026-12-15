@@ -19,6 +19,7 @@ import { verifyCountdownWrites } from "./countdown-writes-qa.mjs";
 import { verifyNoteAttachments } from "./note-attachments-qa.mjs";
 import { verifyNoteEditing } from "./note-editing-qa.mjs";
 import { verifyDialogDismissal } from "./dialog-dismissal-qa.mjs";
+import { verifyInstrumentPower } from "./instrument-power-qa.mjs";
 import { verifyKeySounds } from "./key-sound-qa.mjs";
 import { verifyGraphZoom } from "./graph-zoom-qa.mjs";
 import { verifyPlotOptions } from "./plot-options-qa.mjs";
@@ -326,6 +327,7 @@ async function checkBrowserContexts() {
     () => verifyCompanionModes(browser, server),
     () => verifyComposition(browser, server),
     () => verifyInstrumentSpeech(browser, server),
+    () => verifyInstrumentPower(browser, server),
     () => verifyGraphZoom(browser, server, ["en", "ar", "ja"]),
     () => verifyKeySounds(browser, server, ["en", "ar", "ja"]),
     () => verifyDialogDismissal(browser, server),

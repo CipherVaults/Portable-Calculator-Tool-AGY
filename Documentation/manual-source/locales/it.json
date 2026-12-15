@@ -148,7 +148,7 @@
   "instrument-settings": {
     "title": "Impostazioni della calcolatrice",
     "test": "Apri {angle} e scegli DEG. Calcola il seno di 30. Dovresti ottenere {decimal}. In RAD lo stesso numero indica 30 radianti. Ripristina l’unità precedente dopo la prova.",
-    "wake": "{shift} e poi {ac} spengono lo schermo. ON apre la schermata iniziale scelta. Cambiando area si conserva il lavoro in corso.",
+    "wake": "Premi {shift} e poi {ac} per spegnere lo schermo. Il logo PCT appare brevemente nei colori della calcolatrice. I tasti continuano a muoversi e possono emettere suoni, ma solo ON esegue un comando. Premi ON in qualsiasi momento per aprire la schermata iniziale scelta. Il lavoro resta intatto quando cambi area di lavoro.",
     "check": "Prova FIX 2 con {third}. Vedrai due decimali. SCI 2 mostra due cifre significative. ENG usa potenze di dieci a passi di tre. Alla fine torna a NORM 1.",
     "options": "Mostra i numeri delle opzioni per imparare le scorciatoie. Scegli se {format} alterna direttamente o apre un menu. Con un grafico attivo puoi regolare assi, griglia ed etichette nelle opzioni."
   },

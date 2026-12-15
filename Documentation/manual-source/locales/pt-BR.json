@@ -148,7 +148,7 @@
   "instrument-settings": {
     "title": "Ajustes da calculadora",
     "test": "Abra {angle} e escolha DEG. Calcule o seno de 30. O resultado deve ser {decimal}. Em RAD, o mesmo número indica 30 radianos. Restaure a unidade que estava usando.",
-    "wake": "{shift} e depois {ac} desligam a tela. ON abre a tela inicial escolhida. Trocar de espaço preserva a tarefa.",
+    "wake": "Pressione {shift} e depois {ac} para apagar a tela. O logotipo do PCT aparece por um instante nas cores da calculadora. As teclas ainda se movem e podem emitir sons, mas apenas ON executa um comando. Pressione ON a qualquer momento para abrir a tela inicial escolhida. Seu trabalho é preservado ao mudar de espaço de trabalho.",
     "check": "Teste FIX 2 com {third}. Você verá duas casas decimais. SCI 2 mostra dois algarismos significativos. ENG usa potências de dez em passos de três. Volte a NORM 1 ao terminar.",
     "options": "Ative os números das opções para aprender os atalhos. Escolha se {format} alterna diretamente ou abre um menu. Com um gráfico ativo, ajuste eixos, grade e rótulos nas opções do gráfico."
   },

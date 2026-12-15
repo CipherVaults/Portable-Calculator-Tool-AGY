@@ -11,11 +11,14 @@ import { PCT_KEY_BANKS } from "../web/src/key-samples.js";
 
 const stored = { enabled: true, touch: "roll", surface: "hand", volume: 17, release: 0 };
 
-test("unconfigured calculators are silent, including old and malformed settings", () => {
-  assert.deepEqual(keySoundDefaults, { enabled: false, touch: "auto", surface: "stone", volume: 24, release: 50 });
-  for (const raw of [undefined, null, {}, "true", [], 1, { enabled: 1, touch: 0, surface: "metal", volume: 120, release: -1 },
+test("new calculators use quiet keys while explicitly muted or malformed settings stay silent", () => {
+  assert.deepEqual(keySoundDefaults, { enabled: true, touch: "auto", surface: "stone", volume: 24, release: 50 });
+  assert.deepEqual(normalizeKeySound(undefined), keySoundDefaults);
+  const muted = { ...keySoundDefaults, enabled: false };
+  assert.deepEqual(normalizeKeySound({ ...stored, enabled: false }), { ...stored, enabled: false });
+  for (const raw of [null, {}, "true", [], 1, { enabled: 1, touch: 0, surface: "metal", volume: 120, release: -1 },
     { enabled: "true", touch: "__proto__", surface: "constructor", volume: "20", release: .5 }]) {
-    assert.deepEqual(normalizeKeySound(raw), keySoundDefaults);
+    assert.deepEqual(normalizeKeySound(raw), muted);
   }
   const value = normalizeKeySound({ ...stored, data: "unused", volume: 0, release: 100 });
   assert.deepEqual(value, { ...stored, volume: 0, release: 100 });
@@ -121,7 +124,7 @@ test("turning keys off, setting zero volume and hidden documents need no Web Aud
   t.after(() => { delete globalThis.document; });
   globalThis.document = { hidden: false, hasFocus: () => false };
   const player = createKeySoundPlayer("single_file", error => failed.push(error));
-  for (const [prefs, hidden] of [[keySoundDefaults, false], [{ ...stored, volume: 0 }, false], [stored, true]]) {
+  for (const [prefs, hidden] of [[{ ...keySoundDefaults, enabled: false }, false], [{ ...stored, volume: 0 }, false], [stored, true]]) {
     globalThis.document.hidden = hidden;
     player.configure(prefs);
     player.press(2, { dataset: { keyId: "5" } });

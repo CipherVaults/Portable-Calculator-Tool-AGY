@@ -1332,11 +1332,27 @@ export function initScientificTool({
       } : null,
     });
   }
+  let shutdownTimer;
+  function displayPower(sleeping) {
+    const next = sleeping ? "off" : "on";
+    if (card.dataset.lcdPower === next) return;
+    card.dataset.lcdPower = next;
+    if (!lcd) return;
+    lcd.dataset.power = next;
+    lcd.inert = sleeping;
+    window.clearTimeout(shutdownTimer);
+    if (sleeping) {
+      // The instrument is already off. ON can interrupt the mark immediately.
+      lcd.setAttribute("data-signature", "");
+      shutdownTimer = window.setTimeout(() => lcd.removeAttribute("data-signature"), 900);
+    } else {
+      lcd.removeAttribute("data-signature");
+    }
+  }
   function drawChrome() {
     const top = lcdScreenStack.at(-1);
     const sleeping = top?.kind === "sleep";
-    card.dataset.lcdPower = sleeping ? "off" : "on";
-    if (lcd) lcd.dataset.power = sleeping ? "off" : "on";
+    displayPower(sleeping);
     status.inert = sleeping;
     softbar.inert = sleeping;
     status.setAttribute("aria-hidden", String(sleeping));
@@ -1442,8 +1458,7 @@ export function initScientificTool({
     overlay?.remove();
     overlay = null;
     content.inert = false;
-    card.dataset.lcdPower = "on";
-    if (lcd) lcd.dataset.power = "on";
+    displayPower(false);
     status.inert = false;
     softbar.inert = false;
     status.setAttribute("aria-hidden", "false");
@@ -2148,6 +2163,7 @@ export function initScientificTool({
   }
 
   function dispatch(key, meta = null) {
+    if (key !== "on" && lcdScreenStack.at(-1)?.kind === "sleep") return;
     lastDeckInputWasTouch = Boolean(meta?.touch);
     blurSoftKeyboardIfNeeded();
     if (!lcdScreenStack.length && app === "calculate" && tab === "worksheet" &&
@@ -2193,7 +2209,6 @@ export function initScientificTool({
       focusWithoutSoftKeyboard(activeField());
       return;
     }
-    if (lcdScreenStack.at(-1)?.kind === "sleep") return;
     if (key === "tools" && lcdScreenStack.at(-1)?.kind === "recent") {
       const f = lcdScreenStack.at(-1);
       toggleCatalogPin(f, f.index);
@@ -2438,7 +2453,9 @@ export function initScientificTool({
       document.querySelector(".modal-backdrop:not(.hidden), .right-dock.is-drawer")
     )
       return;
+    const sleeping = lcdScreenStack.at(-1)?.kind === "sleep";
     if (ev.altKey) {
+      if (sleeping) return;
       const m = /^F([1-6])$/.exec(ev.key);
       if (m) {
         ev.preventDefault();
@@ -2456,6 +2473,10 @@ export function initScientificTool({
     if (ev.target.closest?.(".sci-right-workbench[aria-modal=true]") ||
         (ev.key === "Enter" && ev.target.closest?.(".sci-right-workbench button"))) return;
     if (ev.key === "Enter" && ev.target.closest?.(".catalog-pin, .distribution-details summary")) return;
+    if (sleeping && ev.key.length === 1 && ev.key !== " ") {
+      if (!ev.repeat) flashCharacter(ev.key, ev);
+      return;
+    }
     if (lcdScreenStack.length && /^[a-z0-9]$/i.test(ev.key)) {
       ev.preventDefault();
       if (!ev.repeat) selectOption(ev.key.toUpperCase());
@@ -2511,6 +2532,10 @@ export function initScientificTool({
     if (key) {
       ev.preventDefault();
       if (ev.repeat && ["exe", "home", "back"].includes(key)) return;
+      if (sleeping) {
+        if (!ev.repeat) hw.flash(key, ev);
+        return;
+      }
       if (key === "exe" && ev.shiftKey) modifier = "shift";
       dispatch(key);
       hw.flash(key, ev);

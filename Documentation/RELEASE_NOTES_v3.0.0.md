@@ -24,6 +24,10 @@ Obsidian brings back the gold keys and blue details of v2.3. Fine-grained charco
 
 The P on the title bar, in Mini and in About follows your app theme. Obsidian uses a gold P, Daylight uses a deep blue P on ivory and Retro has a stepped navy P. The Windows executable uses gold. The calculator uses the same three finishes as the 3D material study. The shell, keys and glass use pre-rendered materials. The LCD, lettering and controls stay live. New calculators and those previously set to follow the app start in Obsidian. Existing fixed finishes stay in place.
 
+Press **SHIFT** then **AC** to switch off the AGY-100 Pro display. Its PCT logo matches the calculator finish, even when the rest of the app uses another theme. Press **ON** at any time to open your chosen screen. While the display is off, the keys still move and sound. Only **ON** runs a command.
+
+New profiles start with quiet key sounds. **Settings → Scientific & Calculator → Key sounds** lets you mute them, hear a test press or adjust the sound when you let go. The defaults are Automatic, Marble, 24% volume and 50% key return. Saved choices, including mute, still apply.
+
 ## Inside the new manual
 
 Open **Manual → Finding your way around** to find the HOME map and the function reference. Examples show what to enter, what to expect and which settings affect the result. The other workspaces, shortcuts, storage, backups and error messages have their own sections. On a wide screen the sides show the index and the sections of the current chapter. On a phone the contents panel closes when you choose a topic.

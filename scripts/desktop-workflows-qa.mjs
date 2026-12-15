@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { observeSound } from "./key-sound-qa.mjs";
 import { cdpPages } from "./browser-boot.mjs";
 import { HOME_TILE_OVERFLOW } from "./scientific-ui-qa.mjs";
 import { chapterOrder, languageMenu } from "../Documentation/manual-source/examples.mjs";
@@ -24,7 +25,7 @@ await once(socket, "listening");
 const port = socket.address().port;
 await new Promise(resolve => socket.close(resolve));
 const env = { ...process.env, WEBVIEW2_USER_DATA_FOLDER: profile,
-  WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=" + port + " --remote-debugging-address=127.0.0.1" };
+  WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--mute-audio --remote-debugging-port=" + port + " --remote-debugging-address=127.0.0.1" };
 const start = performance.now();
 const app = spawn(exe, ["--visual-qa", "--view=standard"], { env, windowsHide: true, stdio: "ignore" });
 const exit = once(app, "exit");
@@ -108,6 +109,57 @@ async function verifyLaunch(page, name) {
   receipt.launchBounds[name] = geometry;
 }
 
+async function verifyPower(page, name) {
+  await page.send("Page.bringToFront");
+  if (name === "main") await page.evaluate("(" + observeSound.toString() + ")()");
+  else {
+    // First-use bank decoding can complete after the digit reaches the
+    // worksheet. Observe from the start and account for that pair first.
+    await page.waitFor("window.keyProbe.starts.length === 2");
+    receipt.firstStroke = await page.evaluate("window.keyProbe.starts.splice(0)");
+    assert.equal(receipt.firstStroke.length, 2);
+    assert.notEqual(receipt.firstStroke[0].id, receipt.firstStroke[1].id);
+    assert(receipt.firstStroke[0].level > receipt.firstStroke[1].level);
+  }
+  const sheet = 'document.getElementById("sciExprInput").value';
+  const draft = await page.evaluate(sheet);
+  const power = 'document.getElementById("sciLcd").dataset.power';
+  const visible = '!!document.querySelector("#sciLcd[data-signature]")';
+  const cap = id => '[data-key-id="' + id + '"]';
+  await click(page, cap("shift"));
+  await click(page, cap("ac"));
+  assert.equal(await page.evaluate(power), "off");
+  assert.equal(await page.evaluate(visible), true);
+  await capture(page, name + "-signature");
+  await pressDigit(page, "2");
+  await page.waitFor("window.keyProbe.starts.length === 2");
+  assert.equal(await page.evaluate(sheet), draft);
+  await page.waitFor("!" + visible);
+  await page.waitFor('getComputedStyle(document.querySelector(".lcd-signature")).visibility === "hidden"');
+  const point = await page.evaluate('(() => { const b = document.querySelector("[data-key-id=ac]").getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()');
+  await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1, buttons: 1 });
+  await page.waitFor('!!document.querySelector("[data-key-id=ac].is-key-held")');
+  assert.equal(await page.evaluate("window.keyProbe.starts.length"), 3);
+  await capture(page, name + "-held-off");
+  await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1, buttons: 0 });
+  assert.equal(await page.evaluate(power), "off");
+  const results = await page.evaluate("window.keyProbe.starts");
+  assert.equal(results.length, 4);
+  assert.notEqual(results[2].id, results[3].id);
+  assert(results[3].level > 0 && results[3].level <= results[2].level * .51);
+  assert.deepEqual(await page.evaluate("window.keyProbe.failures"), []);
+  await click(page, cap("on"));
+  assert.equal(await page.evaluate(power), "on");
+  assert.equal(await page.evaluate(sheet), draft);
+  await click(page, cap("shift"));
+  await click(page, cap("ac"));
+  await click(page, cap("on"));
+  assert.equal(await page.evaluate(visible), false);
+  assert.equal(await page.evaluate(sheet), draft);
+  receipt[name + "Sounds"] = results;
+  console.log(name, "power OK. Separate keydown and release signals with LCD off, immediate wake and draft retained.");
+}
+
 async function pressDigit(page, key) {
   for (const type of ["keyDown", "keyUp"]) {
     await page.send("Input.dispatchKeyEvent", {type, key, code:"Digit" + key, windowsVirtualKeyCode:key.charCodeAt(0)});
@@ -159,8 +211,14 @@ try {
   await verifyLaunch(sci, "scientific");
   assert.equal(await sci.evaluate('document.querySelector("#card-scientific").dataset.lcdApp'), "calculate");
   assert.equal(await sci.evaluate('!!document.getElementById("sciHomeGrid")'), false);
+  await sci.evaluate("(" + observeSound.toString() + ")()");
   await pressDigit(sci, "1");
   await sci.waitFor('sciExprInput.value === "1"');
+  await verifyPower(sci, "mini");
+  await click(main, "#tabScientificBtn");
+  await main.waitFor('document.documentElement.dataset.activeTool === "scientific"');
+  await verifyPower(main, "main");
+  await click(main, "#tabStandardBtn");
   await click(sci, '[data-key-id="home"]');
   await sci.waitFor('document.querySelectorAll("#sciHomeGrid [data-app]").length === 18 && sciHomeGrid.querySelector("[data-app=settings]") && sciHomeGrid.querySelector("[data-app=graph3d]") && sciHomeGrid.querySelector("[data-app=geometry]")');
   assert.deepEqual(await sci.evaluate(HOME_TILE_OVERFLOW), [], "Scientific Mini HOME icons and labels must stay inside their tiles");

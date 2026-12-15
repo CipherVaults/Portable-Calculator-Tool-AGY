@@ -154,7 +154,7 @@ function connectKeypad(deck, onKey, lightKey) {
       return;
     }
     held.button.classList.add("is-key-held");
-    if (!repeatKeys.has(held.button.dataset.keyId)) return;
+    if (held.passive || !repeatKeys.has(held.button.dataset.keyId)) return;
     held.repeated = true;
     onKey(held.button.dataset.keyId, { touch: held.touch });
     timer = window.setTimeout(repeat, 130);
@@ -166,7 +166,10 @@ function connectKeypad(deck, onKey, lightKey) {
     skipClick = null;
     pointerKind = event.pointerType;
     if (pointerKind === "mouse" || pointerKind === "touch") event.preventDefault();
-    held = { button, pointerId: event.pointerId, touch: pointerKind === "touch", repeated: false };
+    // If another input wakes the LCD during a hold, releasing the old key
+    // must not type a digit into the newly opened worksheet.
+    held = { button, pointerId: event.pointerId, touch: pointerKind === "touch", repeated: false,
+      passive: button.hasAttribute("aria-disabled") };
     lightKey(button, "pointer");
     keySoundDown(button, event);
     timer = window.setTimeout(repeat, 450);
@@ -193,10 +196,10 @@ function connectKeypad(deck, onKey, lightKey) {
   // swipe. Commit once on a valid touch release, even when no click follows.
   deck.addEventListener("pointerup", (event) => {
     if (!held || event.pointerId !== held.pointerId) return;
-    const { button, repeated, touch } = held;
+    const { button, repeated, touch, passive } = held;
     const valid = !button.disabled && !document.hidden && inside(button, event);
-    release(touch || !valid, valid);
-    if (touch && valid && !repeated) onKey(button.dataset.keyId, { touch: true });
+    release(touch || !valid || passive, valid);
+    if (touch && valid && !repeated && !passive) onKey(button.dataset.keyId, { touch: true });
   });
   for (const type of ["pointercancel", "lostpointercapture"]) {
     deck.addEventListener(type, (event) => {
@@ -298,9 +301,18 @@ export function mountInstrumentHardware(card, onKey) {
       const item = context.shortcut?.(id);
       const label = item ? t("sci.keyShortcut", { key, item }) : key;
       if (label !== button.getAttribute("aria-label")) button.setAttribute("aria-label", label);
-      // While the screen is off, ON is the only physical key that works.
+      // OFF disconnects the command, not the moving cap or its two sounds.
+      // Keep only ON in the tab order and expose the unavailable commands.
       const inactive = Boolean(context.sleeping) && id !== "on";
-      if (inactive !== button.disabled) button.disabled = inactive;
+      if (inactive !== button.hasAttribute("aria-disabled")) {
+        if (inactive) {
+          button.setAttribute("aria-disabled", "true");
+          button.tabIndex = -1;
+        } else {
+          button.removeAttribute("aria-disabled");
+          button.removeAttribute("tabindex");
+        }
+      }
     }
     if (context.announce !== false && changed && liveRegion) {
       if (mod === "shift") liveRegion.textContent = t("sci.modShiftOn");

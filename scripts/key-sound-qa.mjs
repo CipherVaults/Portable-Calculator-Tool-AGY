@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { SHIPPING_LOCALES } from "./scientific-startup-qa.mjs";
 
-function observeSound() {
+export function observeSound() {
   const targets = new WeakMap();
   const trace = window.keyProbe = { contexts: 0, decoded: 0, starts: [], states: [], failures: [] };
   const Context = window.AudioContext;
@@ -198,6 +198,16 @@ async function persistence(page, context, url) {
     await page.bringToFront();
     await page.locator('[data-std-key="5"]').click();
     assert.equal(await count(page), 0, "mute shared across windows");
+    const banks = [];
+    page.on("request", request => { if (request.url().endsWith("/key-samples.js")) banks.push(request.url()); });
+    await page.reload();
+    await ready(page);
+    await page.locator('[data-std-key="5"]').click();
+    await open(page);
+    assert.equal(await page.locator("#keySoundEnabled").isChecked(), false, "explicit mute survives reload");
+    assert.equal(await page.locator("#keySoundOptions").isVisible(), false);
+    assert.equal((await trace(page)).contexts, 0);
+    assert.deepEqual(banks, [], "muted reload skips the sound bank");
   } finally {
     await peer.close();
   }
@@ -223,7 +233,7 @@ async function offlineAndFaults(browser, url) {
         await ready(page);
       }
       await open(page);
-      await page.locator("#keySoundEnabled").click();
+      assert.equal(await page.locator("#keySoundEnabled").isChecked(), true, mode);
       await decoded(page, 1);
       await page.locator("#testKeySound").click();
       if (mode === "no audio") {
@@ -258,13 +268,11 @@ export async function verifyKeySounds(browser, server, languages = SHIPPING_LOCA
       await page.addInitScript(observeSound);
       await page.goto(url);
       await ready(page);
-      await hit('[data-std-key="5"]');
-      assert.equal(banks, 0, "page does not import disabled sound");
-      assert.equal((await trace(page)).contexts, 0);
-      await open(page);
-      assert.equal(await page.locator("#keySoundOptions").isVisible(), false);
-      await hit("#keySoundEnabled");
       await decoded(page, 1);
+      assert.equal(banks, 1, "only one sound-bank import");
+      assert.equal((await trace(page)).contexts, 0, "startup never opens audio");
+      await open(page);
+      assert.equal(await page.locator("#keySoundOptions").isVisible(), true);
       await controls(page, lang, t);
       assert.equal((await trace(page)).contexts, 0, "a key creates the audio context");
       if (lang === "en") {

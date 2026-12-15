@@ -36,7 +36,7 @@ export async function verifyDialogDismissal(browser, server) {
     await page.waitForSelector("html[data-engine-ready=true]");
     await click("settingsBtn");
     await page.locator("[data-settings-target=scientific]").click();
-    await click("keySoundEnabled");
+    assert.equal(await el("keySoundEnabled").isChecked(), true);
     await el("testKeySound").scrollIntoViewIfNeeded();
     const y = await drag("settingsModal", "testKeySound");
     assert.equal(await el("keySoundEnabled").isChecked(), true);

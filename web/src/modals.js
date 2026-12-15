@@ -137,7 +137,7 @@ export function initModals({
   }
   soundOn.addEventListener("change", () => {
     // Mute immediately even if storage is slow.
-    if (!soundOn.checked) keyAudio.configure(keySoundDefaults);
+    if (!soundOn.checked) keyAudio.configure({ enabled: false });
     saveSound({ enabled: soundOn.checked });
   });
   touchSelect.addEventListener("change", () => saveSound({ touch: touchSelect.value }));
@@ -146,7 +146,7 @@ export function initModals({
     control.addEventListener("input", () => showLevel(control));
     control.addEventListener("change", () => saveSound({ [key]: Number(control.value) }));
   }
-  byId("resetKeySound").addEventListener("click", () => saveSound({ ...keySoundDefaults, enabled: true }));
+  byId("resetKeySound").addEventListener("click", () => saveSound(keySoundDefaults));
   syncKeySound();
 
   function populateLanguageSelect() {

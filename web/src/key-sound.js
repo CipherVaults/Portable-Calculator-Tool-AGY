@@ -3,13 +3,15 @@
 import { platformCapabilities } from "./platform-capabilities.js";
 
 export const keySoundDefaults = Object.freeze({
-  enabled: false, touch: "auto", surface: "stone", volume: 24, release: 50,
+  enabled: true, touch: "auto", surface: "stone", volume: 24, release: 50,
 });
 
 export function normalizeKeySound(raw) {
   const percent = (n, fallback) => Number.isInteger(n) && n >= 0 && n <= 100 ? n : fallback;
   return {
-    enabled: raw?.enabled === true,
+    // Missing preferences include upgrades from versions without key sounds.
+    // Explicit mute, zero volume and malformed opt-ins must stay quiet.
+    enabled: raw === undefined ? keySoundDefaults.enabled : raw?.enabled === true,
     touch: ["pad", "tap", "roll"].includes(raw?.touch) ? raw.touch : "auto",
     surface: ["stone", "hand", "wood", "oak", "board", "cloth"].includes(raw?.surface) ? raw.surface : "stone",
     volume: percent(raw?.volume, keySoundDefaults.volume),

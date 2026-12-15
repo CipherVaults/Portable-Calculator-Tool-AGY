@@ -290,6 +290,63 @@
   border: 0;
   box-shadow: none;
 }
+/* A finish belongs to the instrument. The workspace and launcher can each
+   use different colors. Never delay waking or cover the active worksheet. */
+.lcd-signature {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-content: center;
+  justify-items: center;
+  gap: calc(9 * var(--sci-u));
+  pointer-events: none;
+  background: var(--face-glass);
+  color: var(--face-brand);
+  font: 500 calc(13 * var(--sci-u))/1.25 "Segoe UI", sans-serif;
+  letter-spacing: .035em;
+}
+.lcd-wordmark {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--sci-u));
+  font-size: calc(36 * var(--sci-u));
+  line-height: 1;
+  letter-spacing: -.025em;
+}
+.lcd-wordmark img {
+  display: none;
+  inline-size: calc(48 * var(--sci-u));
+  block-size: calc(48 * var(--sci-u));
+}
+:root[data-sci-finish="obsidian"] .lcd-obsidian,
+:root[data-sci-finish="daylight"] .lcd-daylight,
+:root[data-sci-finish="retro"] .lcd-retro {
+  display: block;
+}
+:root[data-sci-finish="daylight"] .lcd-signature,
+:root[data-sci-finish="retro"] .lcd-signature {
+  background: var(--face-base);
+  color: var(--face-ink);
+}
+:root[data-sci-finish="retro"] .lcd-wordmark {
+  font-family: "Cascadia Mono", Consolas, monospace;
+  color: var(--face-graphite);
+  letter-spacing: .015em;
+}
+#sciLcd[data-power="off"] > .lcd-signature {
+  display: grid;
+  visibility: hidden;
+  opacity: 0;
+}
+#sciLcd[data-power="off"][data-signature] > .lcd-signature {
+  visibility: visible;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #sciLcd[data-power="off"]:not([data-signature]) > .lcd-signature {
+    transition: opacity 160ms ease-out, visibility 0s linear 160ms;
+  }
+}
 #sciLcd[data-power="off"] {
   background: var(--face-lcd-off);
   box-shadow:

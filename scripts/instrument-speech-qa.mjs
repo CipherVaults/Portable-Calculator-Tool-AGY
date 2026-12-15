@@ -60,13 +60,13 @@ export async function verifyInstrumentSpeech(browser, server) {
       await page.locator("#sciPhoneZoom").tap();
       await hit("shift");
       await hit("ac");
-      assert.equal(await page.locator(".instrument-key:disabled").count(), 49);
+      assert.equal(await page.locator(".instrument-key[aria-disabled=true][tabindex='-1']").count(), 49);
       assert.equal(await page.evaluate(() => document.activeElement.id), "sciOnKey");
       await page.locator("#sciRestoreFace").tap();
       assert.equal(await page.evaluate(() => document.activeElement.id), "sciOnKey");
       await page.keyboard.press("Enter");
       await page.waitForSelector('#card-scientific[data-lcd-power="on"]');
-      assert.equal(await page.locator(".instrument-key:disabled").count(), 0);
+      assert.equal(await page.locator(".instrument-key[aria-disabled=true][tabindex='-1']").count(), 0);
       await check("on", words["sci.keyOn"]);
       assert.deepEqual(errors, []);
     } finally {
@@ -78,7 +78,7 @@ export async function verifyInstrumentSpeech(browser, server) {
 
 export async function verifySleepingKeys(page, lang) {
   const words = catalog(lang);
-  assert.equal(await page.locator(".instrument-key:disabled").count(), 49);
+  assert.equal(await page.locator(".instrument-key[aria-disabled=true][tabindex='-1']").count(), 49);
   assert.equal(await page.locator("#sciOnKey").getAttribute("aria-label"), words["sci.keyOn"]);
   assert.equal(await page.locator('[data-key-id="sin"]').getAttribute("aria-label"), words["sci.keySine"]);
 }

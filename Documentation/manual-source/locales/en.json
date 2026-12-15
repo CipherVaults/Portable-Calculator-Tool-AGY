@@ -148,7 +148,7 @@
   "instrument-settings": {
     "title": "Calculator settings",
     "test": "In {angle}, DEG interprets 30 as degrees and sin(30) gives {decimal}. In RAD the same input means 30 radians. Angle units affect trigonometric results and their inverses.",
-    "wake": "{shift} then {ac} turns the screen off. ON opens the selected start screen. Switching workspaces preserves the current task.",
+    "wake": "Press {shift} then {ac} to switch off the display. The PCT mark briefly appears in the calculator’s finish. Keys still move and can make sound, but only ON runs a command. Press ON at any time to open the selected start screen. Switching workspaces preserves your work.",
     "check": "For {third}, FIX 2 shows two decimal places. SCI 2 shows two significant digits. ENG uses powers of ten in multiples of three. NORM 1 and NORM 2 select different thresholds for switching to scientific notation.",
     "options": "Option numbers identify keyboard shortcuts. {format} switches directly or opens a menu, depending on its setting. When a graph is active, plot options control axes, grid and labels."
   },

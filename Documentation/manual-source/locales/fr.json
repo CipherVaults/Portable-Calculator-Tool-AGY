@@ -148,7 +148,7 @@
   "instrument-settings": {
     "title": "Réglages de la calculatrice",
     "test": "Ouvrez {angle} et choisissez DEG. Calculez le sinus de 30. Vous devez lire {decimal}. En mode RAD, ce même nombre représente 30 radians. Rétablissez votre unité après cet essai.",
-    "wake": "{shift} puis {ac} éteignent l’écran. ON ouvre l’écran de départ choisi. Changer d’espace conserve le travail en cours.",
+    "wake": "Appuyez sur {shift} puis sur {ac} pour éteindre l’écran. Le logo PCT apparaît brièvement aux couleurs de la calculatrice. Les touches bougent encore et peuvent émettre un son, mais seule la touche ON exécute une commande. ON ouvre à tout moment l’écran de démarrage choisi. Votre travail est conservé quand vous changez d’espace de travail.",
     "check": "Essayez FIX 2 avec {third}. Vous voyez deux décimales. SCI 2 affiche deux chiffres significatifs. ENG utilise des puissances de dix par pas de trois. Revenez à NORM 1 après l’essai.",
     "options": "Affichez les numéros des options pour apprendre les raccourcis. Choisissez si {format} bascule directement ou ouvre un menu. Les options d’un graphique actif permettent de régler axes, grille et légendes."
   },
