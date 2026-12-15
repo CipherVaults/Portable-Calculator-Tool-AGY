@@ -192,7 +192,7 @@ html:has(.reader-index-dialog[open]), body:has(.reader-index-dialog[open]), .rea
   }
   .pct-reader [data-id]::before { display: none; }
   .reader-graph, .reader-articles tr { break-inside: avoid; }
-  .reader-articles :is(h2,h3,caption,figcaption) { break-after: avoid; }
+  .reader-articles :is(h2,h3,caption,figcaption:not(:last-child)) { break-after: avoid; }
   .reader-articles thead { display: table-header-group; background: Canvas; }
   .reader-table-wrap { overflow: visible; }
 }
@@ -567,8 +567,10 @@ html:has(.reader-zoom[open]), body:has(.reader-zoom[open]), .reader-dialog:has(.
   .reader-outline, .reader-about, .reader-zoom, .reader-articles [data-find], .reader-keypad label { display: none !important; }
   .reader-articles { font-size: 10.6pt; }
   .reader-articles article { margin-block: 1.5rem .5rem; padding-block-start: 0; }
-  .reader-articles article:is([data-id=quick-start], [data-id=scientific], [data-id=equations], [data-id=scientific-graph-table],
-    [data-id=statistics-lab], [data-id=history], [data-id=limits], [data-id=about-credits]) { break-before: page; }
+  /* The first chapter follows the contents on a fresh sheet. Later
+     headings stay with their routes without forcing a nearly empty page
+     when a previous chapter ends just past a page boundary. */
+  .reader-articles article[data-id=quick-start] { break-before: page; }
   .reader-articles article + article .reader-category { border-block-start: 1px solid GrayText; padding-block-start: .7rem; }
   .reader-articles article:first-child { margin-block-start: 0; }
   .reader-articles h2 { font: 700 18pt/1.25 var(--font-ui); text-transform: none; }
@@ -589,7 +591,10 @@ html:has(.reader-zoom[open]), body:has(.reader-zoom[open]), .reader-dialog:has(.
   .reader-articles .reader-route, .reader-articles .reader-category { break-after: avoid; }
 }
 
+/* The folio always reads left to right. Space its edge facing the title,
+   including in Arabic where the chapter name is on its left. */
 .reader-articles h2 small { margin-inline-end: .35em; unicode-bidi: isolate; }
+.reader-articles:dir(rtl) h2 small { margin-inline: .55em 0; }
 .reader-articles .reader-plate figcaption b { display: inline-block; padding-inline-end: .6em; }
 .reader-articles [dir=ltr], .reader-articles kbd { unicode-bidi: isolate; }
 .reader-articles .reader-table-wrap tbody :is(th, td):has(bdi) { font-variant-numeric: tabular-nums; }
@@ -611,7 +616,13 @@ html:has(.reader-zoom[open]), body:has(.reader-zoom[open]), .reader-dialog:has(.
 @media print {
   @page {
     @bottom-left { content: "PCT   /   AGY-100 PRO"; font: 8pt sans-serif; }
-    @bottom-right { content: counter(page) "   /   " counter(pages); font: 8pt sans-serif; }
+    @bottom-right {
+      content: counter(page) "   /   " counter(pages);
+      direction: ltr;
+      unicode-bidi: isolate;
+      text-align: end;
+      font: 8pt sans-serif;
+    }
   }
   .reader-paper-index { display: block; font-size: 10pt; }
   .reader-paper-index > div { column-count: 2; column-gap: 9mm; }
@@ -622,6 +633,11 @@ html:has(.reader-zoom[open]), body:has(.reader-zoom[open]), .reader-dialog:has(.
   .reader-paper-index bdi { font: 9pt/1.7 monospace; }
   .reader-related { break-before: avoid; break-inside: avoid; }
   .reader-articles .reader-table-wrap { display: block; }
+  /* Keep short comparisons together. Long reference tables repeat their
+     headings and can flow onto as many sheets as the language requires. */
+  .reader-articles .reader-table-wrap:not(:has(tbody > tr:nth-child(6))) { break-inside: avoid; }
+  .reader-articles tbody > tr:first-child { break-after: avoid; }
+  .reader-articles tbody > tr:last-child { break-before: avoid; }
   .reader-articles :is(p,li) { widows: 3; orphans: 3; }
   .reader-articles :is(thead,caption,h2,h3,.reader-category,.reader-route) { break-after: avoid; }
   .reader-sources { break-inside: avoid; }

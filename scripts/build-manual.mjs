@@ -57,7 +57,19 @@ function validateLocale(locale, source, reference) {
   }
 }
 
+// A literal calculation inside a sentence needs its own direction, like a
+// named example. A pair of backticks delimits plain, escaped math only.
 function prose(text, labels = {}) {
+  const parts = text.split("`");
+  assert(parts.length % 2 === 1, "Unclosed expression " + text);
+  return parts.map((part, index) => {
+    if (index % 2 === 0) return prosePart(part, labels);
+    assert(part.trim() && !/[{}]/.test(part), "Invalid literal expression " + part);
+    return math(part);
+  }).join("");
+}
+
+function prosePart(text, labels) {
   return esc(text).replace(/\{(\w+)\}/g, (_, id) => {
     if (Object.hasOwn(labels, id)) return '<strong>' + esc(labels[id]) + '</strong>';
     if (Object.hasOwn(keys, id)) return key(keys[id]);

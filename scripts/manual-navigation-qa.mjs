@@ -333,6 +333,13 @@ async function navigation(page) {
       return { shots: new Set(shots.map(s => s.closest("[data-plate]").dataset.plate)).size,
         anchors, links: links.length, missing: links.filter(id => !destinations.has(id)), chapters };
     });
+    if (lang === "ar") {
+      const samples = await page.locator(".reader-live article bdi[dir=ltr]").allTextContents();
+      for (const phrase of ["−2", "−50", "−9999", "n − 1", "t = π/2", "x = 3", "10.25%", "25 − 9 = 16"])
+        assert(samples.includes(phrase), phrase);
+      assert(!await page.locator(".reader-live article").evaluateAll(articles =>
+        articles.some(article => article.textContent.includes("`"))));
+    }
     assert.deepEqual(chapters, chapterOrder);
     assert.deepEqual(missing, []);
     assert.equal(shots, 57);
