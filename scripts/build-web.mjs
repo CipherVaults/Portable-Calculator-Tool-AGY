@@ -63,6 +63,7 @@ const JS_BUNDLE_ORDER = [
   "src/tools/instrument-directory.js",
   "src/storage-core.js",
   "src/platform-capabilities.js",
+  "src/base64.js",
   "src/key-samples.js",
   "src/key-sound.js",
   "src/storage.js",

@@ -9,6 +9,7 @@
  * - Automatic Worker termination & clean restart/recovery on crash or timeout
  */
 
+import { decodeBase64 } from "./base64.js";
 import { timeEngineCall, finishEngineCall, reportWorkerStop } from "./diagnostics.js";
 
 const ENGINE_DEFAULT_TIMEOUT_MS = 15000;
@@ -29,16 +30,6 @@ let restartCount = 0;
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8");
-
-function decodeBase64(b64) {
-  const clean = b64.replace(/\s+/g, "");
-  const bin = atob(clean);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) {
-    out[i] = bin.charCodeAt(i);
-  }
-  return out;
-}
 
 function getTauriInvoke() {
   return window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === "function"

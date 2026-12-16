@@ -1,5 +1,6 @@
 // A press and its mechanical return are separate samples. Audio is optional
 // and never on the calculator's input, rendering or persistence critical path.
+import { decodeBase64 } from "./base64.js";
 import { platformCapabilities } from "./platform-capabilities.js";
 
 export const keySoundDefaults = Object.freeze({
@@ -77,7 +78,7 @@ const keyBanks = () => import("./key-samples.js").then(module => module.PCT_KEY_
 
 async function loadKeyBank(id) {
   const packed = (await keyBanks())[id];
-  const bytes = Uint8Array.from(atob(packed), ch => ch.charCodeAt(0));
+  const bytes = decodeBase64(packed);
   const pcm = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
   const data = await new Response(pcm).arrayBuffer();
   if (data.byteLength !== 4 * keyTakes * 2 * keyFrames * 2) throw new Error("Invalid key audio");

@@ -7,7 +7,18 @@ import {
   normalizeKeySound, keySoundDefaults, keySoundTouch, keyReturnLevel,
   keySoundProfile, createKeySoundPlayer,
 } from "../web/src/key-sound.js";
+import { decodeBase64 } from "../web/src/base64.js";
 import { PCT_KEY_BANKS } from "../web/src/key-samples.js";
+
+test("embedded binary data tolerates wrapping and preserves all byte values", () => {
+  const bytes = Uint8Array.from({ length: 256 }, (_, i) => i);
+  for (const length of [0, 1, 2, 3, 255, 256]) {
+    const input = bytes.slice(0, length);
+    const text = Buffer.from(input).toString("base64").replace(/.{7}/g, "$&\n \t");
+    assert.deepEqual(decodeBase64(text), input);
+  }
+  assert.throws(() => decodeBase64("$$invalid!"));
+});
 
 const stored = { enabled: true, touch: "roll", surface: "hand", volume: 17, release: 0 };
 
@@ -92,7 +103,9 @@ const digests = {
 
 for (const [id, digest] of Object.entries(digests)) {
   test(id + " has six distinct, paired takes per key shape with ample headroom", () => {
-    const data = gunzipSync(Buffer.from(PCT_KEY_BANKS[id], "base64"));
+    const bytes = decodeBase64(PCT_KEY_BANKS[id]);
+    assert.deepEqual(Buffer.from(bytes), Buffer.from(PCT_KEY_BANKS[id], "base64"));
+    const data = gunzipSync(bytes);
     assert.equal(data.length, 48 * 4512 * 2);
     assert.equal(createHash("sha256").update(data).digest("hex"), digest);
     const hashes = new Set();
