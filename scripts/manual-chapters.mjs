@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { formatLocaleScalarInput } from "../web/src/locale-number.js";
 import { fractionKeyPath } from "../web/src/tools/instrument-glyphs.js";
 import {
   chapterOrder, groups, homeGuide, examples, hardwareRows, shortcuts, afterResultExamples, functionExamples,
@@ -404,8 +405,33 @@ export function renderBook(ctx) {
           ]) + p(c.snapshot, { copyLine:app("graph.copySlot") }) +
           h("regions", u.control) + p(c.body) + p(c.tip) + p(c.details) + appendices();
         break;
-      case "dynamic-graph":
+      case "dynamic-graph": {
+        const n = value => formatLocaleScalarInput(value, lang);
+        const sweep = "B = 0 → " + n("0.3") + " · ΔB = " + n("0.1");
+        const curve = "A+B*x · A = 1";
+        const controls = {
+          setup: app("lcd.parameters"), rows: app("graph.sweepRow"), all: app("graph.sweepAll"),
+          letter: app("graph.sweepLetter"), fixed: app("graph.fixedCoefficients"),
+          trail: app("graph.trail"), clear: app("graph.clearTrail"),
+        };
         body = withPicture(p(c.first), shoot("dynamic", "A = −1 · y = −x²")) + p(c.check) +
+          h("playback", c.playTitle) +
+          withPicture(p(c.rows, controls) + p(c.constants, controls), shoot("sweep", curve + " · " + sweep)) +
+          table(u.example + " · " + sweep, ["B", "y = 1 + B×x", "y (x = 2)"], [
+            [math("0"), math("1"), math("1")],
+            ...["1", "2", "3"].map((digit, i) => {
+              const b = n("0." + digit);
+              return [math(b), math("1 + " + b + "×x"), math(n("1." + (i + 1) * 2))];
+            }),
+          ]) +
+          p(c.counter) +
+          table(app("graph.playMode"), [u.control, u.output], [
+            [esc(app("graph.once")), prose(c.once)],
+            [esc(app("graph.pingPong")), prose(c.reverse)],
+            [esc(app("graph.loop")), prose(c.loop)],
+            [esc(app("graph.speed") + " · " + app("graph.speedStep")), prose(c.oneStep)],
+          ], { formulaPairs:true }) +
+          p(c.limits) + p(c.traces, controls) +
           h("ranges", c.rangeTitle) +
           withPicture(p(c.rangeGuide),
             shoot("moving-region", "A = −1 · y > x − 1 · −1 ≤ x ≤ 1 · x = 2")) +
@@ -423,6 +449,7 @@ export function renderBook(ctx) {
             [esc(app("graph.useCurrent")), prose(c.loadRow)],
           ]) + appendices();
         break;
+      }
       case "conics":
         body = p(c.first) + pair("conic", "h = k = 0 · a = 5 · b = 3", "x ∈ [−9, 9] · y ∈ [−4, 4]", "ellipse") +
           h("features", app("lcd.features")) + p(c.check) + diagram("ellipse", c.title) +
@@ -618,7 +645,7 @@ export function renderBook(ctx) {
       '<h2><small dir="ltr">' + num(i) + ' / </small>' + esc(c.title) + '</h2>' + route(id) +
       body + foot + '<footer class="reader-adjacent" data-skip-search>' + adjacent + '</footer></article>';
   }).join("\n");
-  assert.equal(used.size, 61, lang + " missing a screen");
+  assert.equal(used.size, 62, lang + " missing a screen");
   const printContents = '<section class="reader-paper-index"><h2>' + esc(u.contents) + '</h2><div>' +
     parts.map(([part, ids]) => '<section><h3>' + esc(u[part]) + '</h3>' +
       ids.map(id => '<a href="#reader-' + lang + '-' + id + '"><bdi dir="ltr">' +

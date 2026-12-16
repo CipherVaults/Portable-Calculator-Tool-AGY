@@ -2409,6 +2409,7 @@ async function boot() {
     const normalized = VALID_TOOLS.has(routed) ? routed : "date";
     activeTool = isMiniMode && normalized !== "standard" && normalized !== "scientific" ? "standard" : normalized;
 
+    if (specimenOpen || activeTool !== "scientific") scientificTool?.onDeactivated?.();
     const specimenViewEl = byId("tool-specimen");
     const views = {
       standard: [byId("tool-standard"), byId("tabStandardBtn")],

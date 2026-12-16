@@ -123,23 +123,86 @@ fn coefficient_bindings(
     Ok(bindings)
 }
 
+// Honor entered tenths, hundredths, etc. when start and step both
+// round-trip through an exact integer scale. Powers 10^0 through 10^22
+// are exact in binary64. In this range, even a cancellation through zero
+// happens on the integer grid before the one division for display/use.
+fn sweep_grid(p: &DynamicParameter) -> (f64, f64, f64) {
+    const MAX_EXACT: f64 = 9_007_199_254_740_991.0;
+    let mut scale = 1.0;
+    for _ in 0..=22 {
+        if p.start.abs().max(p.end.abs()).max(p.step.abs()) * scale > MAX_EXACT {
+            break;
+        }
+        let origin = libm::round(p.start * scale);
+        let delta = libm::round(p.step * scale);
+        if origin / scale == p.start && delta / scale == p.step {
+            return (origin, delta, scale);
+        }
+        scale *= 10.0;
+    }
+    (p.start, p.step, 1.0)
+}
+
+// Compute every frame from the same origin, never from the previous frame.
+// Validate the entire bounded sequence before drawing even its first point.
+fn sweep_frame(p: &DynamicParameter, index: u32) -> Result<(u32, f64), GraphError> {
+    let invalid = |message: &str| {
+        GraphError::new(
+            "domain_error",
+            Some("parameter.step".to_owned()),
+            message,
+            None,
+        )
+    };
+    if !p.start.is_finite() || !p.end.is_finite() || !p.step.is_finite() || p.step == 0.0 {
+        return Err(invalid("Enter finite bounds and a nonzero step."));
+    }
+    // A tiny reversed interval divided by a huge step rounds to minus zero.
+    if (p.end > p.start && p.step < 0.0) || (p.end < p.start && p.step > 0.0) {
+        return Err(invalid("Step must point from Start toward End."));
+    }
+    let (origin, delta, scale) = sweep_grid(p);
+    let too_many = || invalid("A sweep must contain 1 to 200 frames.");
+    let mut value = p.start;
+    let mut previous = p.start;
+    let mut count = 1;
+    while previous != p.end {
+        let i = f64::from(count);
+        // A fused operation avoids overflowing an intermediate product
+        // even when the endpoints differ by more than binary64 MAX.
+        let next = libm::fma(i, delta, origin) / scale;
+        if (p.step > 0.0 && next > p.end) || (p.step < 0.0 && next < p.end) {
+            break;
+        }
+        if next == previous || (next == p.end && libm::fma(i + 1.0, delta, origin) / scale == next)
+        {
+            return Err(invalid("Step is too small to distinguish adjacent frames."));
+        }
+        if count >= 200 {
+            return Err(too_many());
+        }
+        if count == index {
+            value = next;
+        }
+        previous = next;
+        count += 1;
+    }
+    if index >= count {
+        return Err(domain("Frame index is outside the sweep."));
+    }
+    Ok((count, value))
+}
+
 pub fn dynamic_frame(req: DynamicRequest) -> Result<DynamicFrame, GraphError> {
     req.window.validate()?;
     let p = req.parameter;
-    if !coefficient_name(&p.id) || !p.step.is_finite() || p.step == 0.0 {
+    if !coefficient_name(&p.id) {
         return Err(domain(
             "Select a coefficient letter and a finite nonzero step.",
         ));
     }
-    let steps = (p.end - p.start) / p.step;
-    if !(0.0..200.0).contains(&steps) {
-        return Err(domain("A sweep must contain 1 to 200 frames."));
-    }
-    let frame_count = 1 + libm::floor(steps + 16.0 * f64::EPSILON * steps.abs().max(1.0)) as u32;
-    if frame_count > 200 || req.frame_index >= frame_count {
-        return Err(domain("Frame index is outside the sweep."));
-    }
-    let parameter_value = p.start + f64::from(req.frame_index) * p.step;
+    let (frame_count, parameter_value) = sweep_frame(&p, req.frame_index)?;
     let mut bindings = coefficient_bindings(&req.fixed_coefficients)?;
     if bindings
         .iter()

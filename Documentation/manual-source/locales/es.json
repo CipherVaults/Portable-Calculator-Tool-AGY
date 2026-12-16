@@ -279,6 +279,16 @@
     "check": "En cada cruce y debe valer cero. Comprueba ambas x en la tabla. Un salto vertical puede parecer un cruce. Evalúa también la expresión original en ese punto."
   },
   "dynamic-graph": {
+    "playTitle": "Elegir una curva y controlar la reproducción",
+    "rows": "En {setup}, elige `ƒ₂` en {rows} para dibujar solo `A+B*x`, aunque la fila esté desactivada. Los interruptores de {graphApp} no cambian. Elige {all} para volver a usarlos.",
+    "constants": "Elige `B` en {letter} y escribe `A=1` en {fixed}. Escribe cada letra fija una vez. Separa los valores con punto y coma, como en `A=1; C=2`. Omite la letra que varía.",
+    "counter": "El contador indica el fotograma actual y el total. Tócalo o pulsa {ok} o {exe} para iniciar o pausar. Las flechas `←` y `→` pausan la reproducción y desplazan un fotograma. Abrir {tools} también la pausa.",
+    "once": "Se detiene en el último fotograma. Vuelve a reproducir para empezar por el primero.",
+    "reverse": "Invierte el sentido en cada extremo.",
+    "loop": "Vuelve al primer fotograma después del último.",
+    "oneStep": "Cada pulsación avanza un fotograma. Al final, usa `←` para volver atrás.",
+    "limits": "Elige un paso distinto de cero hacia el final, con un máximo de 200 fotogramas distintos. Si un paso supera el límite, la secuencia termina en el último valor del intervalo. Si dos valores consecutivos se redondean al mismo número, aumenta la magnitud del paso.",
+    "traces": "{trail} conserva hasta 24 curvas anteriores y elimina fotogramas completos cuando falta espacio. Para borrarlas, abre {tools} y elige {clear}.",
     "rangeTitle": "Cómo leer la región en movimiento",
     "rangeGuide": "Con `A = −1`, la línea discontinua va de `(−1, −2)` a `(1, 0)`. La zona sombreada está por encima y excluye la línea. La vertical permanece en `x = 2` al variar A.",
     "rangeMode": "En {region}, `∪` muestra los puntos que cumplen al menos una desigualdad. `∩` conserva solo los que las cumplen todas. Una ecuación traza una línea sin añadir sombreado.",

@@ -279,6 +279,16 @@
     "check": "Em cada cruzamento y deve valer zero. Confira os dois valores de x na tabela. Um salto vertical pode parecer um cruzamento. Calcule também a expressão original nesse ponto."
   },
   "dynamic-graph": {
+    "playTitle": "Escolher uma curva e controlar a reprodução",
+    "rows": "Em {setup}, escolha `ƒ₂` em {rows} para traçar apenas `A+B*x`, mesmo se a linha estiver desativada. Os controles em {graphApp} ficam como estavam. Escolha {all} para voltar a usá-los.",
+    "constants": "Selecione `B` em {letter} e digite `A=1` em {fixed}. Use cada letra fixa uma única vez. Separe os valores com ponto e vírgula, como em `A=1; C=2`. Omita a letra que varia.",
+    "counter": "O contador mostra o quadro atual e o total. Toque nele ou pressione {ok} ou {exe} para iniciar ou pausar. As setas `←` e `→` pausam a reprodução e movem um quadro. Abrir {tools} também pausa a reprodução.",
+    "once": "Para no último quadro. Inicie de novo para voltar ao primeiro.",
+    "reverse": "Inverte o sentido em cada extremidade.",
+    "loop": "Volta ao primeiro quadro depois do último.",
+    "oneStep": "Cada toque avança um quadro. No fim, use `←` para voltar.",
+    "limits": "Escolha um passo diferente de zero em direção ao fim, com até 200 quadros distintos. Se o passo ultrapassar o limite, a sequência termina no último valor dentro do intervalo. Se dois valores consecutivos forem arredondados para o mesmo número, aumente o módulo do passo.",
+    "traces": "{trail} mantém até 24 curvas anteriores e remove quadros inteiros quando falta espaço. Para apagar o rastro, abra {tools} e escolha {clear}.",
     "rangeTitle": "Como ler a região em movimento",
     "rangeGuide": "Com `A = −1`, a linha tracejada vai de `(−1, −2)` a `(1, 0)`. A região sombreada fica acima dela e exclui a linha. A vertical permanece em `x = 2` quando A varia.",
     "rangeMode": "Em {region}, `∪` mostra os pontos que satisfazem pelo menos uma desigualdade. `∩` mostra apenas os que satisfazem todas. Uma equação traça uma linha sem acrescentar sombreamento.",

@@ -279,6 +279,16 @@
     "check": "A ogni incrocio y deve essere zero. Controlla entrambi i valori di x nella tabella. Un salto verticale può sembrare un incrocio. Calcola anche l’espressione originale in quel punto."
   },
   "dynamic-graph": {
+    "playTitle": "Scegliere una curva e controllare la riproduzione",
+    "rows": "In {setup}, scegli `ƒ₂` in {rows} per tracciare solo `A+B*x`, anche se la riga è disattivata. Gli interruttori in {graphApp} mantengono lo stato iniziale. Scegli {all} per tornare a usarli.",
+    "constants": "Scegli `B` in {letter} e inserisci `A=1` in {fixed}. Scrivi ogni lettera fissa una sola volta. Separa le voci con un punto e virgola, come in `A=1; C=2`. Ometti la lettera che varia.",
+    "counter": "Il contatore mostra il fotogramma corrente e il totale. Toccalo o premi {ok} o {exe} per avviare o sospendere la riproduzione. Le frecce `←` e `→` la sospendono e spostano di un fotogramma. Anche l’apertura di {tools} la sospende.",
+    "once": "Si ferma all’ultimo fotogramma. Riavvia per ripartire dal primo.",
+    "reverse": "Inverte la direzione a ogni estremo.",
+    "loop": "Torna al primo fotogramma dopo l’ultimo.",
+    "oneStep": "Ogni pressione avanza di un fotogramma. Alla fine, usa `←` per tornare indietro.",
+    "limits": "Scegli un passo diverso da zero verso il valore finale, con al massimo 200 fotogrammi distinti. Se il passo supera il limite, la sequenza termina all’ultimo valore dell’intervallo. Se due valori consecutivi vengono arrotondati allo stesso numero, aumenta il valore assoluto del passo.",
+    "traces": "{trail} conserva fino a 24 curve precedenti e rimuove fotogrammi interi quando manca spazio. Per cancellare la traccia, apri {tools} e scegli {clear}.",
     "rangeTitle": "Leggere la regione in movimento",
     "rangeGuide": "Per `A = −1` il bordo tratteggiato va da `(−1, −2)` a `(1, 0)`. La zona ombreggiata si trova sopra il bordo e lo esclude. La verticale resta in `x = 2` al variare di A.",
     "rangeMode": "In {region}, `∪` mostra i punti che soddisfano almeno una disequazione. `∩` mostra solo i punti che le soddisfano tutte. Un’equazione traccia una linea senza aggiungere ombreggiatura.",

@@ -75,7 +75,35 @@ try {
         const caption = await plot.getAttribute("aria-description");
         assert.ok(caption.includes("y>A+x") && caption.includes("[") && caption.includes("x="));
         assert.equal(await lcd.locator(".ig-readout").textContent(), "A = -1");
+        const counter = lcd.locator(".ig-play");
+        assert.ok((await counter.textContent()).endsWith("1/3"));
         await screen("moving-region");
+        for (let i = 0; i < 4 && await card.getAttribute("data-lcd-tab") !== "functions"; i++)
+          await press("prev");
+        await graph({ y0: "A*x^2", y1: "" });
+        await press("exe");
+        await plot.waitFor();
+        assert.equal(await lcd.locator(".ig-readout").textContent(), "A = -1");
+        assert.ok((await counter.textContent()).endsWith("1/3"));
+        await screen("dynamic");
+        for (let i = 0; i < 4 && await card.getAttribute("data-lcd-tab") !== "functions"; i++)
+          await press("prev");
+        await graph({ y1: "A+B*x" });
+        await press("exe");
+        await card.locator(".ig-canvas:not([aria-busy]), .ig-error").first().waitFor();
+        await press("prev");
+        await field("sweepRow").waitFor();
+        await graph({ sweepRow: "f2", paramId: "B", fixed: "A=1", start: "0",
+          end: formatLocaleScalarInput("0.3", lang), step: formatLocaleScalarInput("0.1", lang) });
+        await field("step").evaluate(el => {
+          el.blur();
+          el.closest("form").scrollTop = 0;
+        });
+        await screen("sweep");
+        await press("exe");
+        await plot.waitFor();
+        assert.ok((await counter.textContent()).endsWith("1/4"));
+        assert.equal(await lcd.locator(".ig-readout").textContent(), "B = 0");
       } else if (batch === "drafts") {
         const functions = async name => {
           await open(name);

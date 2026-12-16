@@ -279,6 +279,16 @@
     "check": "À chaque intersection, y doit valoir zéro. Vérifiez les deux valeurs de x dans le tableau. Un saut vertical peut donner l’impression d’un croisement. Évaluez aussi l’expression initiale à cet endroit."
   },
   "dynamic-graph": {
+    "playTitle": "Choisir une courbe et contrôler la lecture",
+    "rows": "Dans {setup}, sélectionnez `ƒ₂` sous {rows} pour tracer uniquement `A+B*x`, même si la ligne est désactivée. Les réglages de {graphApp} restent inchangés. Choisissez {all} pour les réutiliser.",
+    "constants": "Choisissez `B` sous {letter} et saisissez `A=1` dans {fixed}. Indiquez chaque lettre fixe une seule fois. Séparez les valeurs par un point-virgule, comme dans `A=1; C=2`. Omettez la lettre qui varie.",
+    "counter": "Le compteur indique le numéro de l’image et le nombre total d’images. Touchez-le ou appuyez sur {ok} ou {exe} pour lancer ou suspendre la lecture. Les flèches `←` et `→` la suspendent et déplacent le tracé d’une image. Ouvrir {tools} suspend aussi la lecture.",
+    "once": "La lecture s’arrête à la dernière image. Relancez-la pour repartir de la première.",
+    "reverse": "Le sens de lecture s’inverse à chaque extrémité.",
+    "loop": "La première image suit la dernière.",
+    "oneStep": "Chaque pression avance d’une image. À la fin, utilisez `←` pour revenir en arrière.",
+    "limits": "Choisissez un pas non nul en direction de la fin, avec au plus 200 images distinctes. Si le pas dépasse la borne, la séquence s’arrête à la dernière valeur de l’intervalle. Si deux valeurs successives donnent le même nombre après arrondi, augmentez la valeur absolue du pas.",
+    "traces": "{trail} conserve jusqu’à 24 courbes précédentes. Les images les plus anciennes sont retirées en entier si nécessaire. Pour les effacer, ouvrez {tools} puis choisissez {clear}.",
     "rangeTitle": "Lire la région en mouvement",
     "rangeGuide": "Pour `A = −1`, le trait discontinu va de `(−1, −2)` à `(1, 0)`. La partie ombrée se situe au-dessus et exclut ce trait. La verticale reste en `x = 2` quand A varie.",
     "rangeMode": "Dans {region}, `∪` retient les points qui vérifient au moins une inéquation. `∩` ne retient que ceux qui les vérifient toutes. Une équation trace une courbe sans ajouter d’ombrage.",

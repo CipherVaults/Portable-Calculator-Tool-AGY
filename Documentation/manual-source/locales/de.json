@@ -279,6 +279,16 @@
     "check": "An jedem Schnittpunkt sollte y gleich null sein. Prüfe beide x-Werte in der Tabelle. Ein senkrechter Sprung kann wie ein Schnitt aussehen. Setze den Wert auch in den ursprünglichen Term ein."
   },
   "dynamic-graph": {
+    "playTitle": "Eine Kurve wählen und die Wiedergabe steuern",
+    "rows": "Wähle in {setup} unter {rows} die Zeile `ƒ₂`, um nur `A+B*x` zu zeichnen. Das geht auch bei ausgeschalteter Zeile. Die Schalter in {graphApp} bleiben unverändert. Mit {all} gelten sie wieder.",
+    "constants": "Wähle unter {letter} den Buchstaben `B` und gib unter {fixed} den Wert `A=1` ein. Gib jeden festen Buchstaben nur einmal an. Trenne die Einträge mit einem Semikolon wie in `A=1; C=2`. Lass den veränderlichen Buchstaben weg.",
+    "counter": "Der Zähler zeigt das aktuelle Bild und die Gesamtzahl. Tippe darauf oder drücke {ok} oder {exe}, um die Wiedergabe zu starten oder anzuhalten. `←` und `→` halten sie an und wechseln um ein Bild. Auch das Öffnen von {tools} hält die Wiedergabe an.",
+    "once": "Hält beim letzten Bild an. Ein erneuter Start beginnt beim ersten Bild.",
+    "reverse": "Kehrt an beiden Enden die Richtung um.",
+    "loop": "Nach dem letzten Bild folgt wieder das erste.",
+    "oneStep": "Jeder Tastendruck führt ein Bild weiter. Am Ende gelangst du mit `←` zurück.",
+    "limits": "Wähle eine Schrittweite ungleich null in Richtung des Endwerts. Es sind bis zu 200 verschiedene Bilder möglich. Führt der nächste Schritt über die Grenze, endet die Folge beim letzten Wert im Bereich. Werden zwei aufeinanderfolgende Werte auf dieselbe Zahl gerundet, erhöhe den Betrag der Schrittweite.",
+    "traces": "{trail} bewahrt bis zu 24 frühere Kurven auf. Bei Platzmangel entfallen jeweils ganze Bilder. Wähle in {tools} den Eintrag {clear}, um die Spur zu entfernen.",
     "rangeTitle": "Die bewegte Fläche ablesen",
     "rangeGuide": "Bei `A = −1` verläuft die gestrichelte Grenze von `(−1, −2)` bis `(1, 0)`. Die schattierte Fläche liegt darüber und schließt die Grenze aus. Die Senkrechte bleibt bei `x = 2`, wenn sich A ändert.",
     "rangeMode": "Unter {region} zeigt `∪` die Punkte, die mindestens eine Ungleichung erfüllen. `∩` zeigt nur die Punkte, die alle erfüllen. Eine Gleichung zeichnet eine Linie ohne zusätzliche Schattierung.",

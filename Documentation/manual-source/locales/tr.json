@@ -279,6 +279,16 @@
     "check": "Her kesişimde y sıfır olmalıdır. İki x değerini tabloda kontrol edin. Düşey bir sıçrama kesişim gibi görünebilir. Asıl ifadeyi de o noktada hesaplayın."
   },
   "dynamic-graph": {
+    "playTitle": "Tek bir eğri seçme ve oynatmayı yönetme",
+    "rows": "{setup} bölümünde {rows} alanından `ƒ₂` satırını seçtiğinizde yalnızca `A+B*x` çizilir. Satır kapalı olsa da seçilebilir. {graphApp} bölümündeki anahtarlar değişmez. Yeniden bu anahtarları kullanmak için {all} seçeneğini seçin.",
+    "constants": "{letter} alanında `B` harfini seçin ve {fixed} alanına `A=1` girin. Her sabit harfi yalnızca bir kez yazın. Değerleri `A=1; C=2` örneğindeki gibi noktalı virgülle ayırın. Değişen harfi listeye eklemeyin.",
+    "counter": "Sayaç geçerli karenin numarasını ve toplam kare sayısını gösterir. Başlatmak veya duraklatmak için sayaca dokunun ya da {ok} veya {exe} tuşuna basın. `←` ve `→` okları oynatmayı duraklatıp bir kare ilerler veya geri gider. {tools} menüsü açıldığında da oynatma duraklar.",
+    "once": "Son karede durur. Yeniden başlattığınızda ilk kareye döner.",
+    "reverse": "Her iki uçta da yön değiştirir.",
+    "loop": "Son kareden sonra ilk kareye döner.",
+    "oneStep": "Her basışta bir kare ilerler. Sonda geri gitmek için `←` tuşunu kullanın.",
+    "limits": "Bitişe doğru sıfırdan farklı bir adım seçin. En fazla 200 farklı kare kullanılabilir. Adım sınırı aşarsa dizi aralıktaki son değerde biter. Ardışık iki değer aynı sayıya yuvarlanıyorsa adımın mutlak değerini artırın.",
+    "traces": "{trail} en fazla 24 önceki eğriyi tutar. Yer kalmadığında eski kareler bir bütün olarak kaldırılır. İzi silmek için {tools} menüsünden {clear} seçeneğini seçin.",
     "rangeTitle": "Hareketli bölgeyi okuma",
     "rangeGuide": "`A = −1` iken kesikli sınır `(−1, −2)` noktasından `(1, 0)` noktasına uzanır. Taralı bölge çizginin üstündedir ve çizgiyi içermez. A değişirken dikey doğru `x = 2` konumunda kalır.",
     "rangeMode": "{region} ayarında `∪` en az bir eşitsizliği sağlayan noktaları gösterir. `∩` yalnızca tüm eşitsizlikleri sağlayan noktaları gösterir. Denklem bir çizgi çizer ve tarama eklemez.",

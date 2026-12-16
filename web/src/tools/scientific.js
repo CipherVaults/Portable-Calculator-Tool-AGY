@@ -183,6 +183,7 @@ export function initScientificTool({
       session.schedule();
     },
     onTraceChange: () => session.schedule(),
+    isToolActive,
     confirmWindow: () => confirmGraphWindow,
     plotStyle: () => plotStyle,
     onEditFunction: (target, field, fromCompanion) => {
@@ -1506,6 +1507,7 @@ export function initScientificTool({
     if (next) changeTab(next);
   }
   function frame(kind, label, items, focus = true, selected, origin) {
+    if (app === "dynamic") graph.stop();
     if (lcdScreenStack.at(-1)?.label === label) return;
     if (!lcdScreenStack.length) {
       const f = activeField();
@@ -3301,6 +3303,7 @@ export function initScientificTool({
       return true;
     },
     getPersistState: () => session.getState(),
+    onDeactivated: () => graph.stop(),
     onActivated: () => {
       // Settings may have changed while Scientific was still unopened.
       // Once in use, switching workspaces never restarts the instrument.

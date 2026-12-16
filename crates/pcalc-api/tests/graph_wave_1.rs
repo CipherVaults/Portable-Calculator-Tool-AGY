@@ -497,3 +497,108 @@ fn dynamic_implicit_products_match_graph_without_requiring_an_equals_prefix() {
     q["parameter"]["id"] = json!("B");
     assert_eq!(run("graph.dynamic.frame", q)["ok"], "false");
 }
+
+fn sweep(start: f64, end: f64, step: f64, index: u32) -> Value {
+    let mut q = dynamic_request("A*0+x");
+    q["parameter"] = json!({"id":"A","start":start,"end":end,"step":step});
+    q["frameIndex"] = json!(index);
+    run("graph.dynamic.frame", q)
+}
+
+#[test]
+fn sweep_uses_the_requested_endpoint_only_on_a_landing() {
+    for (a, b, h, n, last) in [
+        (0.0, 0.3, 0.1, 4, 0.3),
+        (0.3, 0.0, -0.1, 4, 0.0),
+        (-0.7, 0.0, 0.1, 8, 0.0),
+        (100.0, 100.3, 0.1, 4, 100.3),
+        (6.4, 6.6, 0.2, 2, 6.6),
+        (6.6, 6.4, -0.2, 2, 6.4),
+        (0.0, 0.9999999999999999, 0.1, 10, 0.9),
+        (100.3, 100.0, -0.1, 4, 100.0),
+        (1.0, -1.0, -0.25, 9, -1.0),
+        (0.0, 1.0, 0.375, 3, 0.75),
+        (1.0, 0.0, -0.375, 3, 0.25),
+        (0.0, 0.999999999, 0.1, 10, 0.9),
+        (2.0, 2.0, -1.0, 1, 2.0),
+        (1.0, 1.01, 1.0, 1, 1.0),
+        (1.0, 200.0, 1.0, 200, 200.0),
+    ] {
+        let final_frame = sweep(a, b, h, n - 1);
+        assert_eq!(final_frame["ok"], "true", "{a} {b} {h} {n}: {final_frame}");
+        assert_eq!(final_frame["result"]["frameCount"], n);
+        assert_eq!(
+            final_frame["result"]["parameterValue"].as_f64(),
+            Some(last),
+            "{a} {b} {h}"
+        );
+        assert_eq!(sweep(a, b, h, n)["ok"], "false");
+    }
+}
+
+#[test]
+fn sweep_handles_finite_frames_even_when_subtraction_or_multiplication_overflows() {
+    for (a, b, h) in [(-f64::MAX, f64::MAX, f64::MAX), (1e308, -1e308, -1e308)] {
+        for (i, v) in [a, 0.0, b].into_iter().enumerate() {
+            let answer = sweep(a, b, h, i as u32);
+            assert_eq!(answer["ok"], "true", "{answer}");
+            assert_eq!(answer["result"]["frameCount"], 3);
+            assert_eq!(answer["result"]["parameterValue"].as_f64(), Some(v));
+        }
+    }
+}
+
+#[test]
+fn sweep_rejects_duplicate_rounded_frames_even_before_playback_starts() {
+    // Adding one to 2^53 produces 2^53. In the second case the first
+    // addition works and the later one is lost. Check the whole sweep.
+    let a = 9007199254740992.0;
+    for (start, end, step) in [
+        (a, a + 4.0, 1.0),
+        (a - 1.0, a + 2.0, 1.0),
+        (-a, -a - 2.0, -1.0),
+    ] {
+        let answer = sweep(start, end, step, 0);
+        assert_eq!(answer["ok"], "false");
+        assert_eq!(answer["error"]["field"], "parameter.step");
+    }
+}
+
+#[test]
+fn sweep_validates_direction_before_dividing_and_respects_the_cap() {
+    let tiny = f64::from_bits(1);
+    for (start, end, step) in [
+        (0.0, 1.0, 0.0),
+        (1.0, 0.0, 1.0),
+        (0.0, tiny, -f64::MAX),
+        (0.0, -tiny, f64::MAX),
+        (0.0, 200.0, 1.0),
+        (0.0, 1.0, tiny),
+    ] {
+        assert_eq!(
+            sweep(start, end, step, 0)["ok"],
+            "false",
+            "{start} {end} {step}"
+        );
+    }
+    let single = sweep(0.0, tiny, f64::MAX, 0);
+    assert_eq!(single["result"]["frameCount"], 1);
+    assert_eq!(single["result"]["parameterValue"].as_f64(), Some(0.0));
+    let small = sweep(tiny, 4.0 * tiny, tiny, 3);
+    assert_eq!(small["result"]["frameCount"], 4);
+    assert_eq!(small["result"]["parameterValue"].as_f64(), Some(4.0 * tiny));
+}
+
+#[test]
+fn decimal_sweep_reaches_zero_in_both_directions() {
+    for (i, expected) in [-0.3, -0.2, -0.1, 0.0, 0.1, 0.2, 0.3]
+        .into_iter()
+        .enumerate()
+    {
+        for (a, b, h, j) in [(-0.3, 0.3, 0.1, i), (0.3, -0.3, -0.1, 6 - i)] {
+            let reply = sweep(a, b, h, j as u32);
+            assert_eq!(reply["result"]["frameCount"], 7);
+            assert_eq!(reply["result"]["parameterValue"].as_f64(), Some(expected));
+        }
+    }
+}

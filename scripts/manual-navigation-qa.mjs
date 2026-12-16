@@ -456,8 +456,17 @@ async function navigation(page) {
     }
     assert.deepEqual(chapters, chapterOrder);
     assert.deepEqual(missing, []);
-    assert.equal(shots, 61);
+    assert.equal(shots, 62);
     const shared = page.locator(".reader-live article[data-id=dynamic-graph]");
+    assert(anchors.includes("dynamic-graph--playback"));
+    const decimal = ["fr", "de", "it", "es", "pt-BR", "ru", "tr"].includes(lang) ? "," : ".";
+    const tenth = i => "0" + decimal + i;
+    assert.equal(await shared.locator("[data-plate=sweep] img").getAttribute("alt"),
+      "A+B*x · A = 1 · B = 0 → " + tenth(3) + " · ΔB = " + tenth(1));
+    const frames = shared.locator("table").filter({ hasText: "y (x = 2)" });
+    assert.deepEqual(await frames.locator("tbody tr th bdi").allTextContents(), ["0", tenth(1), tenth(2), tenth(3)]);
+    assert.deepEqual(await frames.locator("tbody tr td:last-child bdi").allTextContents(),
+      ["1", "1" + decimal + "2", "1" + decimal + "4", "1" + decimal + "6"]);
     assert(anchors.includes("dynamic-graph--ranges"));
     assert.equal(await shared.locator("[data-plate=moving-region] img").getAttribute("alt"),
       "A = −1 · y > x − 1 · −1 ≤ x ≤ 1 · x = 2");

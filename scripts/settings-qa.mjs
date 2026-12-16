@@ -26,6 +26,7 @@ import { verifyPlotOptions } from "./plot-options-qa.mjs";
 import { verifyFinancialRoots } from "./financial-roots-qa.mjs";
 import { verifyFunctionRecall } from "./function-recall-qa.mjs";
 import { verifyCoefficientEntry } from "./coefficient-entry-qa.mjs";
+import { verifyDynamicGraph } from "./dynamic-graph-qa.mjs";
 import { verifyGraphCorrection } from "./graph-correction-qa.mjs";
 import { verifyLcdSettings } from "./lcd-settings-qa.mjs";
 import { verifyCompanionModes } from "./companion-mode-qa.mjs";
@@ -354,6 +355,7 @@ async function checkBrowserContexts() {
     () => verifyNoteAttachments(browser, server),
     () => verifyCountdownWrites(browser, server),
     () => verifyPlotOptions(browser, server, ["en", "ar", "ja"]),
+    () => verifyDynamicGraph(browser, server),
     () => verifyGraphCorrection(browser, server),
     () => verifyCoefficientEntry(browser, server),
     () => verifyFinancialRoots(browser, server),

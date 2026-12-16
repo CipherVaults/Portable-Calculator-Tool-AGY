@@ -94,6 +94,7 @@ const JS_BUNDLE_ORDER = [
   "src/tools/trace-labels.js",
   "src/tools/graph-coefficients.js",
   "src/tools/graph-correction.js",
+  "src/tools/dynamic-graph.js",
   "src/tools/instrument-graph.js",
   "src/tools/matrix-entry.js",
   "src/tools/scientific-panels.js",

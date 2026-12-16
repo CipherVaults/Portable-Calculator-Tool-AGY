@@ -279,6 +279,16 @@
     "check": "At each crossing y should be zero. Check both x values in the table. A vertical jump in a plot can look like a crossing, so also evaluate the original expression there."
   },
   "dynamic-graph": {
+    "playTitle": "Choose one curve and control playback",
+    "rows": "In {setup}, choose `ƒ₂` under {rows} to draw only `A+B*x`, even if its row is off. The switches in {graphApp} stay as you left them. Choose {all} to use those switches again.",
+    "constants": "Set {letter} to `B` and enter `A=1` under {fixed}. Enter each fixed letter once. Separate entries with a semicolon, as in `A=1; C=2`. Leave out the letter that varies.",
+    "counter": "The counter shows the current frame and the total. Tap it or press {ok} or {exe} to start or pause. The arrows `←` and `→` pause and move one frame. Opening {tools} also pauses playback.",
+    "once": "Stops at the last frame. Play again to restart at the first.",
+    "reverse": "Reverses direction at each end.",
+    "loop": "Returns to the first frame after the last.",
+    "oneStep": "Each press advances one frame. At the end, use `←` to go back.",
+    "limits": "Choose a nonzero step toward the end, with at most 200 distinct frames. A step that passes the end stops at the last value in range. If two adjacent values round to the same number, increase the size of the step.",
+    "traces": "{trail} keeps up to 24 earlier curves, dropping whole frames when space runs out. To remove them, open {tools} and choose {clear}.",
     "rangeTitle": "Read the moving region",
     "rangeGuide": "At `A = −1`, the dashed boundary runs from `(−1, −2)` to `(1, 0)`. The shaded part lies above it and excludes the boundary. The vertical line stays at `x = 2` as A changes.",
     "rangeMode": "In {region}, `∪` keeps points that satisfy at least one inequality. `∩` keeps only points that satisfy them all. An equation draws a line and adds no shading.",

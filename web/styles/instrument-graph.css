@@ -134,6 +134,38 @@
   unicode-bidi: isolate-override;
   font-variant-numeric: tabular-nums;
 }
+/* Keep both controls legible against the selected plotting surface.
+   The calculator face and the page can have independent finishes. */
+#sciLcdViewport .ig-plot .ig-play {
+  position: absolute;
+  inset-block-end: 1%;
+  inset-inline-end: 2%;
+  direction: ltr;
+  unicode-bidi: isolate;
+  min-block-size: max(24px, 2.05em);
+  min-inline-size: 5em;
+  padding: .16em .46em;
+  white-space: nowrap;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--graph-paper-axis);
+  border: 1px solid var(--graph-paper-border);
+  background: var(--graph-paper-bg);
+  border-radius: .3em;
+  cursor: pointer;
+}
+:root[data-contrast="more"] #sciLcdViewport .ig-play {
+  color: var(--text-primary);
+  border-color: var(--text-muted);
+  background: var(--bg-well);
+}
+#sciLcdViewport .ig-play:disabled { cursor: default; border-style: dotted; opacity: 1; }
+#sciLcdViewport .ig-play:enabled:is(:hover, :active) { border-color: currentColor; }
+#sciLcdViewport .ig-play:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.ig-plot:has(.ig-play) .ig-readout { max-inline-size: calc(94% - 8em); }
+.ig-form .ig-field[hidden] { display: none; }
+.ig-form.ig-sweep .ig-field > span { overflow-wrap: anywhere; }
+.ig-form.ig-sweep .ig-window-error { grid-column: 1 / -1; }
 .ig-readout {
   position: absolute;
   /* The graph's x axis grows toward the physical right in every locale. */

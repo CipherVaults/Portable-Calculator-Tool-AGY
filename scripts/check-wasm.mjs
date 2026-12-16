@@ -521,6 +521,24 @@ function getCalcGoldenCases() {
       }),
       expectOk: true, expectValues: [null, null, null, 6], expectErrors: ["syntax_error", "syntax_error", "syntax_error", null],
     },
+    // Validate frame counts, actual values and refusals on both engines.
+    ...[
+      [0, 0.3, 0.1, 3, 4, 0.3], [100, 100.3, 0.1, 3, 4, 100.3],
+      [6.4, 6.6, 0.2, 1, 2, 6.6], [0.3, 0, -0.1, 3, 4, 0], [-0.3, 0.3, 0.1, 3, 7, 0],
+      [-1e308, 1e308, 1e308, 2, 3, 1e308],
+      [Number.MIN_VALUE, 4*Number.MIN_VALUE, Number.MIN_VALUE, 3, 4, 4*Number.MIN_VALUE],
+      [1, 0, -0.375, 2, 3, 0.25], [0, 199, 1, 199, 200, 199],
+      [0, Number.MIN_VALUE, -1e308, 0], [2**53, 2**53+2, 1, 0], [0, 200, 1, 0],
+    ].map(([start,end,step,frameIndex,frameCount,parameterValue]) => ({
+      op: "graph.dynamic.frame",
+      req: JSON.stringify({
+        functions: [{id: "f1", expression: "A*0+x"}],
+        parameter: {id: "A", start, end, step}, window, pixelWidth: 24, frameIndex,
+      }),
+      ...(frameCount
+        ? { expectOk: true, expectFields: { frameIndex, frameCount, parameterValue } }
+        : { expectOk: false, expectCode: "domain_error", expectField: "parameter.step", expectSpan: null }),
+    })),
     // A failing expanded relation keeps its row, never a span in generated source.
     ...[
       [{ expression: "y=3..2" }, "syntax_error", "functions[1].expression", null],

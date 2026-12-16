@@ -6,6 +6,7 @@ import { SVG_NS, buildIcon } from "../icons.js";
 import { copyToClipboard, downloadTextFile, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
 import { coefficientValue, coefficientNames, coefficientBindings, substituteCoefficients,
   modifyRows, coefficientStep } from "./graph-coefficients.js";
+import { createSweepPlayer, fixedBindings, rememberSweep, sweepInputError, sweepRows } from "./dynamic-graph.js";
 import { graphCorrection, graphErrorText, graphIssue, markGraphField } from "./graph-correction.js";
 import { escapeCsvRow } from "../storage-core.js";
 import { normalizeAsciiDigits, localizeDigits, getCurrentLocale, getLocaleMeta, normalizeLocale } from "../i18n.js";
@@ -194,7 +195,7 @@ function igDocument(app, sharedFunctions = null) {
     parameterMax: 2 * Math.PI,
     xs: [], derivatives: false, viewStack: [], scales: {}, tableList: 1,
     conicModel: "general", conicParams: [], speed: "normal", playMode: "once",
-    trailOn: false, trail: [], fixedCoefficients: {},
+    trailOn: false, trail: [], fixedCoefficients: {}, sweepRow: "",
     tableStart: rectangular ? -1 : 0,
     tableStep: rectangular ? 0.5 : 0.25,
     count: 5,
@@ -345,7 +346,7 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
   }
   if (doc.trailOn) {
     ctx.save(); ctx.globalAlpha = 0.22;
-    for (const paths of doc.trail) for (const path of paths) stroke(path, p.textMuted, 1);
+    for (const layer of doc.trail) for (const paths of layer) for (const path of paths) stroke(path, p.textMuted, 1);
     ctx.restore();
   }
   const preview = !sample && doc.modify && doc.loading && !allocation && doc.previewCurves;
@@ -424,6 +425,10 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
     x:output.offsetLeft, y:output.offsetTop, width:output.offsetWidth, height:output.offsetHeight,
   };
   if (readout) avoid.push(readout);
+  const control = canvas.parentElement?.querySelector(".ig-play");
+  if (control) avoid.push({
+    x:control.offsetLeft, y:control.offsetTop, width:control.offsetWidth, height:control.offsetHeight,
+  });
   if ((traceVisible || solve?.points?.length) && point?.every(Number.isFinite)) keepPoint(point);
   if (pins) for (const pin of doc.tracePins) keepPoint(pin.point);
   if (doc.sketchMode && doc.sketchCursor) keepPoint(doc.sketchCursor, 6);
@@ -457,12 +462,12 @@ function igTranslateDraft(key, raw, from, to) {
   const scalar = text => translateNumberDraft(text, from, to, false, 512);
   const fixed = key === "fixed";
   if (!fixed && key !== "xs" && key !== "params") return scalar(raw);
-  const separator = fixed || raw.includes(";") ? /(;)/ : /(\s+)/;
+  const separator = fixed ? /([;；؛])/u : raw.includes(";") ? /(;)/ : /(\s+)/;
   const pieces = raw.split(separator);
   for (let i = 0; i < pieces.length; i += 2) {
     const part = pieces[i];
     if (!part.trim()) continue;
-    const start = fixed ? part.indexOf("=") + 1 : 0;
+    const start = fixed ? part.search(/[=＝]/u) + 1 : 0;
     if (fixed && !start) return { raw, locale: from };
     const next = scalar(part.slice(start));
     if (next.locale !== to) return { raw, locale: from };
@@ -480,6 +485,7 @@ export function createInstrumentGraph({
   t,
   onChange = () => {},
   onTraceChange = () => {},
+  isToolActive = () => true,
   confirmWindow = () => true,
   plotStyle = () => plotDefaults,
   onEditFunction = () => null,
@@ -507,7 +513,6 @@ export function createInstrumentGraph({
     lcd = null,
     companion = null;
   let currentForm = null,
-    timer = null,
     pending = 0,
     observer = null,
     submitTab = null;
@@ -515,6 +520,50 @@ export function createInstrumentGraph({
     if (!docs.has(targetApp)) docs.set(targetApp, igDocument(targetApp, sharedFunctions));
     return docs.get(targetApp);
   };
+  // The setup form may already have sampled this exact first frame to
+  // validate it. Reuse that reply only for the identical request.
+  const firstSweep = new WeakMap();
+  function sweepRequest(d) {
+    return {
+      functions: sweepRows(d.functions.map(functionWire), d.sweepRow),
+      region: d.region,
+      angleUnit: d.angleUnit,
+      parameter: d.parameter,
+      ...(Object.keys(d.fixedCoefficients).length ? { fixedCoefficients: d.fixedCoefficients } : {}),
+      ...(d.plotType === "rect" ? {} : { plotType: d.plotType, parameterMin: d.parameterMin, parameterMax: d.parameterMax }),
+      frameIndex: d.frame,
+      window: d.window,
+      pixelWidth: 512,
+    };
+  }
+  const player = createSweepPlayer({
+    active: () => app === "dynamic" && tab === "graph" && lcd?.isConnected && isToolActive(),
+    refresh: () => refresh(false, true), changed: onTraceChange,
+    update: () => {
+      for (const button of lcd?.querySelectorAll(".ig-play") || []) labelPlayback(button, getDoc());
+    },
+  });
+  const stop = player.stop;
+  function togglePlayback(d) {
+    if (player.playing()) stop();
+    else player.play(d);
+  }
+  function labelPlayback(button, d) {
+    const running = player.playing();
+    const step = d.speed === "step";
+    const frames = d.result?.frames;
+    const name = t(running ? "graph.stop" : step ? "graph.speedStep" : "geo.play");
+    const counter = localizeDigits(String(frames.frameIndex + 1) + "/" + frames.frameCount);
+    button.textContent = (running ? "Ⅱ" : step ? "▷" : "▶") + " " + counter;
+    button.setAttribute("aria-label", name + " · " + counter);
+    const output = button.parentElement?.querySelector(".ig-readout");
+    if (output) output.setAttribute("aria-live", running ? "off" : "polite");
+    button.title = name + " · OK";
+    button.disabled = frames.frameCount === 1 || (step && frames.frameIndex + 1 === frames.frameCount);
+  }
+  function sweepCaption(d) {
+    return d.parameter.id + " = " + localizeDigits(String(d.result.frames.parameterValue));
+  }
   // A draft is a sparse set of edits. Unrelated slots inherit the latest
   // shared values. If both editors changed one slot, freeze its other fields
   // too so a new relation or range cannot change the meaning of the draft.
@@ -552,7 +601,11 @@ export function createInstrumentGraph({
       if (!peer) continue;
       if (!submitting || peerId !== sourceApp) protectDraft(peer, peerId, previous);
       clearTracePins(peer);
-      if (peerId === "dynamic") peer.trail = [];
+      if (peerId === "dynamic") {
+        stop();
+        peer.trail = [];
+        firstSweep.delete(peer);
+      }
       peer.functions = sharedFunctions.map((f) => ({ ...f }));
       if (peer.modify && !prepareModify(peer)) peer.modify = false;
       const firstEnabled = peer.functions.findIndex((f) => f.enabled && f.expression.trim());
@@ -692,7 +745,7 @@ export function createInstrumentGraph({
     return {functions:d.functions.map(functionWire),angleUnit:d.angleUnit,window:d.window,region:d.region,coefficient:d.coefficient,
       coefficients:coefficientBindings(d),xs:d.xs.length ? d.xs : Array.from({length:d.count},(_,i)=>d.tableStart+i*d.tableStep),trace,selected:d.selected};
   }
-  async function refresh(changingCoefficient = false) {
+  async function refresh(changingCoefficient = false, advancing = false) {
     const d = getDoc(),
       token = ++pending,
       active = app;
@@ -730,7 +783,10 @@ export function createInstrumentGraph({
       tracePoint = null,
       frames = null, explore = null;
     try {
-      if (["graph","dynamic"].includes(active) && !d.functions.some(f => f.enabled && f.expression.trim())) {
+      if (active === "dynamic" && d.sweepRow && !d.functions.some(f => f.id === d.sweepRow && f.expression.trim()))
+        throw new Error(t("graph.sweepMissing"));
+      if (["graph", "dynamic"].includes(active) && !d.sweepRow &&
+          !d.functions.some(f => f.enabled && f.expression.trim())) {
         sample = {curves:[]};
       } else if (active === "conic") {
         conic = await call("graph.conic.analyze", {
@@ -741,19 +797,11 @@ export function createInstrumentGraph({
         });
         sample = { curves: [{ segments: conic.segments }] };
       } else if (active === "dynamic") {
-        frames = await call("graph.dynamic.frame", {
-          // Preserve relations, row addresses and local domains. The engine
-          // uses Graph & Table's parser with this frame's bindings.
-          functions: d.functions.map(functionWire),
-          region: d.region,
-          angleUnit: d.angleUnit,
-          parameter: d.parameter,
-          ...(Object.keys(d.fixedCoefficients).length ? { fixedCoefficients: d.fixedCoefficients } : {}),
-          ...(d.plotType === "rect" ? {} : { plotType: d.plotType, parameterMin: d.parameterMin, parameterMax: d.parameterMax }),
-          frameIndex: d.frame,
-          window: d.window,
-          pixelWidth: 512,
-        });
+        const request = sweepRequest(d);
+        const ready = firstSweep.get(d);
+        firstSweep.delete(d);
+        frames = ready && ready.key === JSON.stringify(request) ? ready.sample
+          : await call("graph.dynamic.frame", request);
         sample = frames.sample;
         if (sample.regionRuns) explore = sample;
       } else if (active === "graph" && (d.modify || coefficientNames(d).length || d.functions.some(f =>
@@ -825,8 +873,7 @@ export function createInstrumentGraph({
         return;
       }
       if (active === "dynamic" && d.trailOn && d.result?.sample && d.result.frames?.frameIndex !== d.frame) {
-        d.trail.push(...d.result.sample.curves.map(c => c.segments));
-        d.trail = d.trail.slice(-24);
+        rememberSweep(d.trail, d.result.sample);
       }
       d.result = { sample, table, solution, conic, frames, tracePoint, explore };
       if (d.action) {
@@ -854,7 +901,18 @@ export function createInstrumentGraph({
     d.loading = 0;
     d.previewCurves = null;
     d.traceRequest = null;
-    if (lcd) render();
+    // Do not replace a moving plot under a finger or keyboard focus.
+    // Only the sampled paths and coefficient change during playback.
+    const play = advancing && active === "dynamic" && tab === "graph" && d.result?.frames &&
+      lcd?.querySelector(".ig-play");
+    if (play) {
+      labelPlayback(play, d);
+      if (play.disabled && document.activeElement === play)
+        lcd.querySelector(".ig-canvas")?.focus({ preventScroll:true });
+      lcd.querySelector(".ig-readout").textContent = sweepCaption(d);
+      if (companion) renderCompanion();
+      repaint();
+    } else if (lcd) render();
     else if (companion && !companion.hidden) renderCompanion();
   }
   // Trace entry is a short-lived editor over the plot. Neither an unfinished
@@ -1157,7 +1215,10 @@ export function createInstrumentGraph({
   }
 
   function switchTab(next) {
-    if (next !== "graph") regionZoom = null;
+    if (next !== "graph") {
+      stop();
+      regionZoom = null;
+    }
     if (next !== "parameters") currentForm = null;
     tab = next;
     onChange(next);
@@ -1317,7 +1378,7 @@ export function createInstrumentGraph({
     else if (modifying(d)) coefficientStrip(wrap, d, compact);
     else if (sol?.error) readout = sol.error;
     else if (d.showSolution && sol?.integral != null) readout = "∫ = " + igNumber(sol.integral);
-    else if (d.result?.frames) readout = d.parameter.id + " = " + igNumber(d.result.frames.parameterValue);
+    else if (d.result?.frames) readout = sweepCaption(d);
     else if (d.action && sol && sol.integral == null)
       readout = sol.intervals.length
         ? "≡"
@@ -1338,6 +1399,17 @@ export function createInstrumentGraph({
     else if (tracing(d) && !d.loading && d.result) readout = t("graph.traceUndefined");
     if (readout) {
       const output = igElement("output", "ig-readout", readout);
+      if (d.result?.frames) {
+        output.dir = "ltr";
+        output.setAttribute("aria-live", player.playing() ? "off" : "polite");
+        if (compact) {
+          const control = igElement("button", "ig-play");
+          control.type = "button";
+          labelPlayback(control, d);
+          control.addEventListener("click", () => togglePlayback(d));
+          wrap.append(control);
+        }
+      }
       if (coordinate) {
         output.dir = "ltr";
         output.dataset.plotLabel = "coordinates";
@@ -1438,6 +1510,7 @@ export function createInstrumentGraph({
   // Repaints, restoring a session and other plot tools must never prompt.
   const reviewingWindow = () => app === "graph" && tab === "parameters" && currentForm === "drawWindow";
   function retirePlot(d) {
+    if (d === docs.get("dynamic")) d.trail = [];
     pending++;
     d.loading = 0;
     d.result = null;
@@ -1461,6 +1534,8 @@ export function createInstrumentGraph({
         : currentForm || { conic: "conic", projected: "projected", dynamic: "dynamic" }[app] || "window";
     if (app === "conic" && kind === "functions") kind = "conic";
     const draftKey = kind;
+    let validation = 0;
+    if (kind === "dynamic") form.classList.add("ig-sweep");
     if (kind === "drawWindow") kind = "window";
     const inputs = new Map(),
       draft = d.drafts.get(draftKey) || new Map();
@@ -1522,6 +1597,7 @@ export function createInstrumentGraph({
         if (form.dataset.dirty === "false") return;
         if (event.type === "change" && draft.get(key) === input.value) return;
         if (number && !composing.has(input)) locales.set(key, getCurrentLocale());
+        validation++;
         draft.set(key, input.value);
         d.drafts.set(draftKey, draft);
         form.dataset.dirty = "true";
@@ -1814,16 +1890,36 @@ export function createInstrumentGraph({
         form.lastElementChild.classList.add("ig-copy-column");
       }
     } else if (kind === "dynamic") {
-      field("paramId", t("lcd.variables"), d.parameter.id || "A", [..."ABCDEFGHIJKLMNOPQRSTUVWXYZk"].map(k=>[k,k]));
+      const options = d.functions.flatMap((f, i) => f.expression.trim()
+        ? [[f.id, "ƒ" + igSubscript(i) + " · " + igFormula(f.expression)]] : []);
+      const row = draft.get("sweepRow") ?? d.sweepRow;
+      if (row && !options.some(([id]) => id === row)) options.unshift([row, t("graph.sweepMissing")]);
+      field("sweepRow", t("graph.sweepRow"), row, [["", t("graph.sweepAll")], ...options]);
+      field("paramId", t("graph.sweepLetter"), d.parameter.id || "A", [..."ABCDEFGHIJKLMNOPQRSTUVWXYZk"].map(k => [k, k]));
       field("fixed", t("graph.fixedCoefficients"), d.fixedCoefficients);
-      field("plotType",t("graph.plotType"),d.plotType,plotTypes.map(k=>[k,t("graph."+k)]));
-      field("min","t₀",d.parameterMin); field("max","tₙ",d.parameterMax);
-      field("speed",t("graph.speed"),d.speed,[["slow",t("graph.speedSlow")],["normal",t("graph.speedNormal")],["fast",t("graph.speedFast")],["step",t("graph.speedStep")]]);
-      field("playMode",t("graph.playMode"),d.playMode,["once","pingPong","loop"].map(k=>[k,t("graph."+k)]));
-      field("trail",t("graph.trail"),d.trailOn ? "yes" : "no",booleanOptions);
-      field("start", (d.parameter.id || "A") + "₀", d.parameter.start);
-      field("end", (d.parameter.id || "A") + "ₙ", d.parameter.end);
-      field("step", "Δ" + (d.parameter.id || "A"), d.parameter.step);
+      field("start", "", d.parameter.start);
+      field("end", "", d.parameter.end);
+      field("step", "", d.parameter.step);
+      field("speed", t("graph.speed"), d.speed, ["Slow","Normal","Fast","Step"].map(k => [k.toLowerCase(), t("graph.speed" + k)]));
+      field("playMode", t("graph.playMode"), d.playMode, ["once","pingPong","loop"].map(k => [k, t("graph." + k)]));
+      field("trail", t("graph.trail") + " " + localizeDigits("(≤24)"), d.trailOn ? "yes" : "no", booleanOptions);
+      field("plotType", t("graph.plotType"), d.plotType, plotTypes.map(k => [k, t("graph." + k)]));
+      field("min", "t₀", d.parameterMin);
+      field("max", "tₙ", d.parameterMax);
+      const names = () => {
+        const id = val("paramId");
+        for (const [key, name] of [["start", t("geo.start") + " " + id + "₀"],
+          ["end", t("geo.end") + " " + id + "ₙ"], ["step", "Δ" + id]]) {
+          inputs.get(key).previousElementSibling.textContent = name;
+        }
+        for (const key of ["min", "max"])
+          inputs.get(key).closest(".ig-field").hidden = val("plotType") === "rect";
+      };
+      for (const key of ["paramId", "plotType"]) {
+        inputs.get(key).addEventListener("change", names);
+        inputs.get(key).addEventListener("input", names);
+      }
+      names();
     } else if (kind === "projected") {
       field("min", "t min", d.parameterMin);
       field("max", "t max", d.parameterMax);
@@ -1870,8 +1966,8 @@ export function createInstrumentGraph({
       marked?.removeAttribute("aria-invalid");
       marked?.removeAttribute("aria-errormessage");
     };
-    if (kind === "window") form.addEventListener("input", e => {
-      if (e.target.getAttribute("aria-errormessage") === "ig-window-error") clearIssue();
+    if (kind === "window" || kind === "dynamic") form.addEventListener("input", e => {
+      if (kind === "dynamic" || e.target.getAttribute("aria-errormessage") === "ig-window-error") clearIssue();
     });
     const rangeIssue = (key, message) => {
       clearIssue();
@@ -1883,14 +1979,16 @@ export function createInstrumentGraph({
       error.setAttribute("role", "alert");
       input.setAttribute("aria-invalid", "true");
       input.setAttribute("aria-errormessage", error.id);
-      input.closest(".ig-field").parentElement.after(error);
+      const field = input.closest(".ig-field");
+      (kind === "dynamic" ? field : field.parentElement).after(error);
       input.focus({ preventScroll:true });
-      input.select();
+      if (input.tagName === "INPUT") input.select();
       form.scrollTop = Math.max(0, error.getBoundingClientRect().bottom -
         form.getBoundingClientRect().bottom + form.scrollTop + 4);
     };
-    form.addEventListener("submit", (e) => {
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      const requestedTab = submitTab;
       const review = form.querySelector(".ig-compare");
       if (review) {
         review.focus({ preventScroll: true });
@@ -1902,7 +2000,9 @@ export function createInstrumentGraph({
         if (input.tagName === "SELECT" || kind === "functions" || kind === "sketchText") continue;
         if (["params","fixed","xs"].includes(key)) continue;
         if (["xScale","yScale","parameterPitch"].includes(key) && val(key) === "") continue;
+        if (kind === "dynamic" && input.closest(".ig-field").hidden) continue;
         if (!Number.isFinite(num(key))) {
+          if (kind === "dynamic") return rangeIssue(key, "error.invalidNumber");
           if (kind === "window") return rangeIssue(key, Object.hasOwn(d.window, key)
             ? "graph.errorInvalidBounds" : "graph.windowStep");
           input.setCustomValidity(t("graph.errorInvalidBounds"));
@@ -1989,19 +2089,42 @@ export function createInstrumentGraph({
         if (!params.every(Number.isFinite)) return;
         d.conicModel = val("model"); d.conicParams = params; d.coefficients = Array.from("ABCDEF", num);
       } else if (kind === "dynamic") {
-        const paramId = val("paramId"), fixed = {};
-        for (const binding of val("fixed").split(";").map(s=>s.trim()).filter(Boolean)) {
-          const parts = binding.split("=").map(s=>s.trim());
-          if (parts.length !== 2 || !/^[A-Za-z]$/.test(parts[0]) || parts[0].toUpperCase() === paramId.toUpperCase() ||
-              !parts[1] || !Number.isFinite(scalar(parts[1], "fixed"))) {
-            inputs.get("fixed").setCustomValidity(t("sci.invalid")); inputs.get("fixed").reportValidity(); inputs.get("fixed").setCustomValidity("");return;
+        const id = val("paramId"), row = val("sweepRow");
+        if (row && !d.functions.some(f => f.id === row && f.expression.trim()))
+          return rangeIssue("sweepRow", "graph.sweepMissing");
+        const fixed = fixedBindings(val("fixed"), id, raw => scalar(raw, "fixed"));
+        if (!fixed) return rangeIssue("fixed", "graph.sweepFixed");
+        const min = val("plotType") === "rect" ? d.parameterMin : num("min");
+        const max = val("plotType") === "rect" ? d.parameterMax : num("max");
+        if (val("plotType") !== "rect" && !(min < max)) return rangeIssue("max", "graph.windowOrder");
+        const candidate = {
+          parameter: { id, start: num("start"), end: num("end"), step: num("step") },
+          fixedCoefficients: fixed, plotType: val("plotType"), parameterMin: min, parameterMax: max,
+          speed: val("speed"), playMode: val("playMode"), trailOn: val("trail") === "yes",
+          sweepRow: row, trail: [], frame: 0,
+        };
+        // Commit nothing on a bad step. Ignore a late worker reply after
+        // editing, switching tools, opening a different form or leaving.
+        const attempt = ++validation;
+        const pendingForm = () => validation === attempt && form.isConnected && lcd?.contains(form) &&
+          isToolActive() && docs.get("dynamic") === d && app === "dynamic";
+        const request = sweepRequest({ ...d, ...candidate });
+        const key = JSON.stringify(request);
+        let sample;
+        try {
+          sample = await call("graph.dynamic.frame", request);
+        } catch (err) {
+          const message = sweepInputError(err.graphError);
+          if (message) {
+            if (pendingForm()) rangeIssue("step", message);
+            return;
           }
-          fixed[parts[0]] = scalar(parts[1], "fixed");
+          // Ordinary formula errors belong to the graph's row editor.
         }
-        d.fixedCoefficients = fixed; d.plotType = val("plotType"); d.parameterMin = num("min"); d.parameterMax = num("max");
-        d.speed = val("speed"); d.playMode = val("playMode"); d.trailOn = val("trail") === "yes"; d.trail = [];
-        d.parameter = { id: paramId, start: num("start"), end: num("end"), step: num("step") };
-        d.frame = 0;
+        if (!pendingForm()) return;
+        retirePlot(d);
+        Object.assign(d, candidate);
+        if (sample) firstSweep.set(d, { key, sample });
       } else if (kind === "window") {
         const win = Object.fromEntries(Object.keys(d.window).map((k) => [k,num(k)]));
         for (const axis of ["x","y"]) {
@@ -2056,7 +2179,7 @@ export function createInstrumentGraph({
       }
       form.dataset.dirty = "false";
       d.drafts.delete(draftKey);
-      const destination = submitTab || next;
+      const destination = requestedTab || next;
       if (kind === "functions" && destination === "graph" && askForWindow(true)) return;
       // Mounting an empty plot can already start a sample. Reuse that
       // revision instead of issuing a second set of identical worker calls.
@@ -2081,7 +2204,8 @@ export function createInstrumentGraph({
       const copy = error.cloneNode();
       copy.textContent = t(error.dataset.message);
       const field = form.querySelector("[aria-errormessage=ig-window-error]").dataset.graphField;
-      translated.querySelector("[data-graph-field=" + field + "]").closest(".ig-field").parentElement.after(copy);
+      const label = translated.querySelector("[data-graph-field=" + field + "]").closest(".ig-field");
+      (translated.classList.contains("ig-sweep") ? label : label.parentElement).after(copy);
     }
     syncTableColumns(getDoc(), translated);
     relabelControls(form, translated);
@@ -2152,6 +2276,7 @@ export function createInstrumentGraph({
       else regionZoom.cancelDrag();
     }
     const focused = document.activeElement;
+    const playerFocus = focused?.classList.contains("ig-play") && lcd?.contains(focused);
     const plotFocus = focused?.classList.contains("ig-canvas") &&
       [lcd, companion].find(host => host?.contains(focused));
     if (traceEditor && (!traceEditor.form.isConnected || traceEditor.doc !== d ||
@@ -2179,6 +2304,7 @@ export function createInstrumentGraph({
     const preview = lcd?.querySelector(".ig-root-picker canvas");
     if (preview) observer?.observe(preview);
     if (companion) renderCompanion();
+    if (playerFocus) lcd.querySelector(".ig-play:enabled, .ig-plot:has(.ig-play:disabled) canvas")?.focus({ preventScroll:true });
     if (plotFocus) plotFocus.querySelector(".ig-canvas")?.focus({ preventScroll:true });
     repaint();
   }
@@ -2251,7 +2377,7 @@ export function createInstrumentGraph({
     companion.append(igElement("h2", null, t(title)));
     const legend = igElement("div", "ig-legend");
     if (app !== "conic") {
-      d.functions.forEach((f, i) => {
+      sweepRows(d.functions, d.sweepRow).forEach((f, i) => {
         if (f.enabled === false || !f.expression.trim()) return;
         const plotted = d.result?.sample?.curves?.findIndex((curve) => curve.id === f.id);
         const color = (f.color ?? (plotted >= 0 ? plotted : i) % 6) + 1;
@@ -2316,6 +2442,24 @@ export function createInstrumentGraph({
       (btn?.disabled ? companion.querySelector(".ig-canvas") : btn)?.focus({ preventScroll:true });
     }
     repaint();
+  }
+  function commitDraft(nextTab) {
+    const review = reviewingWindow();
+    if (review && nextTab === "functions") {
+      const closed = lcd?.querySelector(".ig-window");
+      if (closed) closed.dataset.dirty = "false";
+      getDoc().drafts.delete("drawWindow");
+      return false;
+    }
+    const form = lcd?.querySelector(review ? ".ig-window" : 'form[data-dirty="true"]');
+    if (!form) return nextTab === "graph" && askForWindow();
+    submitTab = nextTab;
+    try {
+      form.requestSubmit();
+    } finally {
+      submitTab = null;
+    }
+    return true;
   }
   function edit(kind) {
     currentForm = kind;
@@ -2392,30 +2536,21 @@ export function createInstrumentGraph({
     }
     if (id === "dynamic") {
       const d = getDoc();
-      entries.push(
-        action(d.parameter.id + " ◀", () => move("left")), action(d.parameter.id + " ▶", () => move("right")),
-        action(t("geo.play"), () => {
-          stop();
-          if (d.speed === "step") { move("right"); return; }
-          let dir = 1;
-          const limit = () => (d.result?.frames?.frameCount || 1)-1;
-          if (d.frame >= limit()) d.frame = 0;
-          refresh();
-          timer = window.setInterval(() => {
-            if (d.loading) return;
-            const last = limit();
-            if (last < 1 || d.error) { stop(); return; }
-            if (d.frame+dir > last || d.frame+dir < 0) {
-              if (d.playMode === "once") { stop(); return; }
-              if (d.playMode === "loop") d.frame = 0;
-              else { dir *= -1; d.frame += dir; }
-            } else d.frame += dir;
-            refresh();
-          }, {slow:1000,normal:650,fast:240}[d.speed]);
-        }),
-        action(t("graph.stop"), stop),
-        action(t("graph.clearTrail"), () => { d.trail = []; render(); }),
-      );
+      // Opening Tools pauses playback. Show only actions that can
+      // actually operate on the current graph, never on an editor.
+      if (tab === "graph" && d.result?.frames && !d.error) {
+        const last = d.result.frames.frameCount - 1;
+        if (d.frame > 0) entries.push(action(d.parameter.id + " ◀", () => move("left")));
+        if (d.frame < last) entries.push(action(d.parameter.id + " ▶", () => move("right")));
+        if (last && (d.speed !== "step" || d.frame < last))
+          entries.push(action(t(d.speed === "step" ? "graph.speedStep" : "geo.play"), () => player.play(d)));
+        if (d.trail.length) entries.push(action(t("graph.clearTrail"), () => { d.trail = []; render(); }));
+      }
+      if (tab !== "parameters" || currentForm && currentForm !== "dynamic") {
+        entries.push(action(t("lcd.parameters"), () => {
+          if (tab !== "functions" || !commitDraft("parameters")) edit("dynamic");
+        }));
+      }
     }
     entries.push(action(t("lcd.graphWindow"), () => edit("window")));
     const active = getDoc();
@@ -2470,11 +2605,8 @@ export function createInstrumentGraph({
     if (recordHistory) entries.push(action(t("graph.saveHistory"), saveHistory));
     return entries;
   }
-  function stop() {
-    if (timer) window.clearInterval(timer);
-    timer = null;
-  }
   function exportPlot(kind) {
+    stop();
     const d = getDoc();
     if (!d.result?.sample) return;
     const width = 960,
@@ -2507,7 +2639,7 @@ export function createInstrumentGraph({
     const diag = d.result.solution || d.result.conic || d.result.frames;
     if (diag) {
       const description = document.createElementNS(SVG_NS,"desc");
-      description.textContent = [diagnosticText(diag.method),diag.arithmeticTier,...(diag.warnings||[]).map(diagnosticText),...(diag.limitations||[]).map(diagnosticText),
+      description.textContent = [d.result.frames ? sweepCaption(d) : "", diagnosticText(diag.method),diag.arithmeticTier,...(diag.warnings||[]).map(diagnosticText),...(diag.limitations||[]).map(diagnosticText),
         diag.truncated ? t("graph.truncated") : ""].filter(Boolean).join(" · ");
       svg.append(description);
     }
@@ -2529,6 +2661,10 @@ export function createInstrumentGraph({
       for(const [r,from,to,mask] of regionRuns) for(let i=0;(mask>>>i)!==0;i++) if(mask&(1<<i)) {
         make("rect",{x:width*from/cols,y:height*r/rows,width:width*(to-from)/cols,height:height/rows,fill:fills[i],"fill-opacity":0.26,"shape-rendering":"crispEdges"});
       }
+    }
+    if (d.trailOn) {
+      for (const layer of d.trail) for (const paths of layer) for (const path of paths)
+        make("polyline", { points:coordinates(path), fill:"none", stroke:p.textMuted, "stroke-opacity":0.22 });
     }
     for (const polygon of d.result.solution?.polygons || [])
       make("polygon", { points: coordinates(polygon), fill: p.shade });
@@ -2707,7 +2843,14 @@ export function createInstrumentGraph({
       d.trace = d.xs[d.row] ?? (d.tableStart + d.row * d.tableStep);
       d.traceActive = true;
     } else if (app === "dynamic") {
-      d.frame = Math.max(0, Math.min((d.result?.frames?.frameCount || 1) - 1, d.frame + delta));
+      if (key === "ok" || key === "exe") {
+        togglePlayback(d);
+        return true;
+      }
+      stop();
+      const next = Math.max(0, Math.min((d.result?.frames?.frameCount || 1) - 1, d.frame + delta));
+      if (d.frame === next) return true;
+      d.frame = next;
     } else if (d.action && d.showSolution && ["left", "right"].includes(key)) {
       if (d.loading) {
         const steps = d.traceRequest?.steps;
@@ -2816,6 +2959,7 @@ export function createInstrumentGraph({
         other,
         xs: d.xs, derivatives: d.derivatives, scales: d.scales, conicModel: d.conicModel,
         conicParams: d.conicParams, speed: d.speed, playMode: d.playMode, fixedCoefficients: d.fixedCoefficients,
+        ...(d.sweepRow ? { sweepRow: d.sweepRow } : {}),
         trailOn: d.trailOn, region:d.region,coefficient:d.coefficient,coefficientsByName:d.modifyCoefficients,modify:d.modify,modifyStep:d.modifyStep,modifyKey:d.modifyKey,
         drafts: Object.fromEntries([...d.drafts].map(([k, v]) => [k, Object.fromEntries(v)])),
         draftLocales: Object.fromEntries([...d.drafts].map(([kind, fields]) => [kind,
@@ -2885,6 +3029,8 @@ export function createInstrumentGraph({
       if (["slow","normal","fast","step"].includes(s.speed)) d.speed = s.speed;
       if (["once","pingPong","loop"].includes(s.playMode)) d.playMode = s.playMode;
       d.trailOn = s.trailOn === true;
+      if (id === "dynamic" && typeof s.sweepRow === "string" && /^f(?:[1-9]|1[0-9]|20)$/.test(s.sweepRow))
+        d.sweepRow = s.sweepRow;
       if(s.region==="intersection") d.region=s.region;
       if(Number.isFinite(s.coefficient))d.coefficient=s.coefficient;
       d.modify = id === "graph" && s.modify === true;
@@ -2950,6 +3096,7 @@ export function createInstrumentGraph({
     currentForm = forms.includes(snapshot.form) ? snapshot.form : null;
   }
   async function saveHistory(refreshFirst = true) {
+    stop();
     const d = getDoc();
     if (!recordHistory) return false;
     const ticket = d.revision + (refreshFirst ? 1 : 0);
@@ -2967,6 +3114,10 @@ export function createInstrumentGraph({
       table: { start: d.tableStart, step: d.tableStep, end: d.tableStart + d.tableStep * (d.count - 1) },
       trace: { active: d.traceActive, x: d.trace, parameter: d.trace },
       instrumentApp: app,
+      ...(app === "dynamic" ? {
+        speed: d.speed, playMode: d.playMode, trailOn: d.trailOn,
+        ...(d.sweepRow ? { sweepRow: d.sweepRow } : {}),
+      } : {}),
       ...(app === "graph" || app === "dynamic" ? { region: d.region } : {}),
       xs:d.xs, derivatives:d.derivatives, conicModel:d.conicModel, conicParams:d.conicParams,
       fixedCoefficients:d.fixedCoefficients, scales:d.scales,
@@ -2988,11 +3139,13 @@ export function createInstrumentGraph({
     const expression =
       app === "conic"
         ? "(A,B,C,D,E,F) = (" + d.coefficients.map(igNumber).join(", ") + ")"
+        : d.sweepRow ? d.functions.find(f => f.id === d.sweepRow)?.expression || ""
         : d.functions.map((f) => f.expression).join("; ");
     const solution = d.result.solution;
     const result =
       tab === "table"
         ? t("sci.table") + " · " + d.count
+        : d.result.frames ? sweepCaption(d)
         : solution?.integral != null
           ? "∫ = " + igNumber(solution.integral)
           : solution?.points?.length
@@ -3061,6 +3214,7 @@ export function createInstrumentGraph({
     mount(host, id, next, refreshPlot = true) {
       if (id !== app) leavePlot();
       else if (next !== "graph") {
+        stop();
         regionZoom = null;
         closeTraceEditor(false);
         getDoc().modify = false;
@@ -3121,24 +3275,7 @@ export function createInstrumentGraph({
     refresh,
     saveHistory,
     reviewingWindow,
-    commitDraft(nextTab) {
-      const review = reviewingWindow();
-      if (review && nextTab === "functions") {
-        const closed = lcd?.querySelector(".ig-window");
-        if (closed) closed.dataset.dirty = "false";
-        getDoc().drafts.delete("drawWindow");
-        return false;
-      }
-      const form = lcd?.querySelector(review ? ".ig-window" : 'form[data-dirty="true"]');
-      if (!form) return nextTab === "graph" && askForWindow();
-      submitTab = nextTab;
-      try {
-        form.requestSubmit();
-      } finally {
-        submitTab = null;
-      }
-      return true;
-    },
+    commitDraft,
     getPresets() {
       return Object.entries(instrumentPresetList).map(([id, [formulas]]) => ({
         id,
@@ -3150,6 +3287,7 @@ export function createInstrumentGraph({
       closeTraceEditor(false);
       for (const d of docs.values()) {
         if (d.angleUnit !== unit) {
+          d.trail = [];
           clearTracePins(d);
           if (d === docs.get("graph")) invalidateTable();
         }
@@ -3234,7 +3372,14 @@ export function createInstrumentGraph({
       if(d.xs.length) d.count=d.xs.length;
       d.trace = Number((d.plotType === "rect" ? inp.trace?.x : inp.trace?.parameter) ?? 0);
       d.traceActive = !!inp.trace?.active;
-      if (inp.parameter && app === "dynamic") d.parameter = inp.parameter;
+      if (app === "dynamic") {
+        stop();
+        if (inp.parameter) d.parameter = inp.parameter;
+        if (d.functions.some(f => f.id === inp.sweepRow)) d.sweepRow = inp.sweepRow;
+        if (["slow", "normal", "fast", "step"].includes(inp.speed)) d.speed = inp.speed;
+        if (["once", "pingPong", "loop"].includes(inp.playMode)) d.playMode = inp.playMode;
+        d.trailOn = inp.trailOn === true;
+      }
       if (Number.isInteger(inp.frame) && inp.frame >= 0) d.frame = inp.frame;
       if (Array.isArray(inp.coefficients) && inp.coefficients.length === 6)
         d.coefficients = inp.coefficients;
