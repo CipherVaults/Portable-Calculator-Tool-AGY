@@ -62,6 +62,41 @@ export function findLocalBrowser() {
   throw new Error("No local Chrome/Edge/Chromium binary found.");
 }
 
+// The browser has to start before any calculator page is timed. A cold
+// hosted runner can spend more than 15 seconds starting the browser alone.
+export function waitForTestBrowser(proc, timeoutMs = 60_000) {
+  return new Promise((resolveUrl, rejectUrl) => {
+    let tail = "";
+    const timer = setTimeout(() => {
+      finish(new Error("Test browser did not announce DevTools within " + timeoutMs + " ms.\n" + tail));
+    }, timeoutMs);
+
+    function finish(error, url) {
+      clearTimeout(timer);
+      proc.removeListener("error", finish);
+      proc.removeListener("exit", exited);
+      proc.stderr.removeListener("data", read);
+      proc.stderr.resume();
+      if (error) rejectUrl(error);
+      else resolveUrl(url);
+    }
+    function exited(code, signal) {
+      finish(new Error("Test browser exited before startup (" + (signal || code) + ").\n" + tail));
+    }
+    function read(chunk) {
+      const output = tail + chunk;
+      // A pipe can split a URL in the middle of the port or path.
+      const endpoint = output.match(/DevTools listening on (ws:\/\/[^\s]+)[\r\n]/);
+      tail = output.slice(-8192);
+      if (endpoint) finish(null, endpoint[1]);
+    }
+    proc.once("error", finish);
+    proc.once("exit", exited);
+    proc.stderr.setEncoding("utf8");
+    proc.stderr.on("data", read);
+  });
+}
+
 export async function launchCdpBrowser() {
   const bin = findLocalBrowser();
   const profileDir = mkdtempSync(join(tmpdir(), "pcalc-cdp-"));
@@ -80,34 +115,15 @@ export async function launchCdpBrowser() {
       `--user-data-dir=${profileDir}`,
       "about:blank",
     ],
-    { stdio: ["ignore", "pipe", "pipe"] }
+    { stdio: ["ignore", "ignore", "pipe"] }
   );
 
-  const wsUrl = await new Promise((resolveUrl, rejectUrl) => {
-    let stderr = "";
-    const timer = setTimeout(() => {
-      rejectUrl(new Error("Timed out waiting for headless browser DevTools endpoint.\n" + stderr));
-    }, 15000);
-    proc.stderr.setEncoding("utf8");
-    proc.stderr.on("data", (chunk) => {
-      stderr += chunk;
-      const m = stderr.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-      if (m) {
-        clearTimeout(timer);
-        resolveUrl(m[1]);
-      }
-    });
-    proc.once("exit", (code) => {
-      clearTimeout(timer);
-      rejectUrl(new Error(`Browser exited early (${code}).\n${stderr}`));
-    });
-  });
-
-  const httpBase = wsUrl.replace(/^ws:\/\//, "http://").replace(/\/devtools\/.*$/, "");
-
   async function close() {
-    proc.kill();
-    await new Promise((r) => proc.once("exit", r));
+    if (proc.pid && proc.exitCode === null && proc.signalCode === null) {
+      const exited = new Promise(resolve => proc.once("exit", resolve));
+      proc.kill();
+      await exited;
+    }
     try {
       rmSync(profileDir, { recursive: true, force: true });
     } catch {
@@ -115,7 +131,14 @@ export async function launchCdpBrowser() {
     }
   }
 
-  return { bin, ...cdpPages(httpBase), close };
+  try {
+    const wsUrl = await waitForTestBrowser(proc);
+    const httpBase = wsUrl.replace(/^ws:\/\//, "http://").replace(/\/devtools\/.*$/, "");
+    return { bin, ...cdpPages(httpBase), close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
 }
 
 export function cdpPages(httpBase) {
