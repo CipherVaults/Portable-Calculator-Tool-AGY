@@ -577,6 +577,7 @@
   "history.rerunBadge": "↳ Neuberechnung",
   "history.jumpParent": "Zur Ursprungsberechnung springen",
   "history.rerunBanner": "Neuberechnung bearbeiten, verknüpft mit: {{expr}}",
+  "history.warningUnreadable": "Ein gespeicherter Hinweis ist nicht lesbar. Prüfen Sie das Ergebnis, bevor Sie es verwenden.",
   "history.workingTitle": "gespeicherte Rechenschritte",
   "history.workingAnchor": "Zeitanker: {{anchor}}",
   "history.workingCalendar": "Kalender: {{cal}}",

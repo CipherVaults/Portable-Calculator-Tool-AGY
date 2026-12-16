@@ -577,6 +577,7 @@
   "history.rerunBadge": "↳ إعادة تشغيل",
   "history.jumpParent": "الانتقال إلى العملية الأصلية",
   "history.rerunBanner": "تعديل إعادة تشغيل مرتبطة بـ: {{expr}}",
+  "history.warningUnreadable": "تعذّرت قراءة تحذير محفوظ. تحقّق من النتيجة قبل استخدامها.",
   "history.workingTitle": "خطوات الحل المسجلة",
   "history.workingAnchor": "مرجع الساعة: {{anchor}}",
   "history.workingCalendar": "التقويم: {{cal}}",

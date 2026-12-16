@@ -577,6 +577,7 @@
   "history.rerunBadge": "↳ re-run",
   "history.jumpParent": "Jump to parent calculation",
   "history.rerunBanner": "Editing re-run linked to: {{expr}}",
+  "history.warningUnreadable": "A saved warning could not be read. Check this result before using it.",
   "history.workingTitle": "recorded working",
   "history.workingAnchor": "Clock anchor: {{anchor}}",
   "history.workingCalendar": "Calendar: {{cal}}",

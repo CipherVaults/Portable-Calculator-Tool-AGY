@@ -577,6 +577,7 @@
   "history.rerunBadge": "↳ 重算",
   "history.jumpParent": "跳转到原计算",
   "history.rerunBanner": "正在编辑关联重算: {{expr}}",
+  "history.warningUnreadable": "无法读取一条已保存的警告。使用前请核对结果。",
   "history.workingTitle": "已记录步骤",
   "history.workingAnchor": "时钟锚点: {{anchor}}",
   "history.workingCalendar": "日历: {{cal}}",

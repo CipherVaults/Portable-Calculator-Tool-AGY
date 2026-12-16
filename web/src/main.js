@@ -9,6 +9,7 @@
 
 import { bindDiagnostics } from "./diagnostics-ui.js";
 import { engineCall, historySnapshot, getEngineMeta, getEngineMode, getEngineHealth, initEngine } from "./engine.js";
+import { savedWarnings } from "./tools/scientific-errors.js";
 import { graphInputs, graphWorkingLines, savedFunctionGraph } from "./tools/function-recall.js";
 import { connectDesktop } from "./desktop-session.js";
 import { byId, copyToClipboard, downloadTextFile, el, installCompositionHandling, percentageText, trapTabKey } from "./dom.js";
@@ -1108,8 +1109,7 @@ async function boot() {
       const copy = el("button", { type: "button", className: "utility-btn", text: t("action.copySteps") });
       const status = el("span", { attrs: { role: "status" } });
       copy.addEventListener("click", async () => {
-        const warnings = input.capsule?.warnings;
-        const text = [...lines, ...(Array.isArray(warnings) ? warnings : [])].join("\n");
+        const text = [...lines, ...savedWarnings(input.capsule)].join("\n");
         const ok = await copyToClipboard(text);
         status.textContent = ok ? t("action.copied") : t("sci.copyFailed");
         if (ok) window.setTimeout(() => { status.textContent = ""; }, 1800);
@@ -1389,7 +1389,7 @@ async function boot() {
     });
     copyBtn.addEventListener("click", () => {
       const value = historySnapshot(entry)?.result ?? entry.result;
-      const warnings = Array.isArray(capsule?.warnings) ? capsule.warnings.filter(w => !value.includes(w)) : [];
+      const warnings = savedWarnings(capsule).filter(w => !value.includes(w));
       copyToClipboard([value, ...warnings].join("\n"), copyBtn, "⧉", "✓");
     });
 
@@ -1470,7 +1470,7 @@ async function boot() {
       el("div", { className: "history-card-body" }, [
         expression,
         result,
-        ...(capsule?.warnings || []).map(warning => el("div", { text: warning })),
+        ...savedWarnings(capsule).map(warning => el("div", { text: warning })),
       ]),
       el("div", { className: "history-card-foot" }, [
         el("span", { className: "history-time num-ltr", text: formatLocalTimeHHMM(entry.timestampMs) }),

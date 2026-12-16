@@ -577,6 +577,7 @@
   "history.rerunBadge": "↳ 재계산",
   "history.jumpParent": "원래 계산으로 이동",
   "history.rerunBanner": "연결된 재계산 편집 중: {{expr}}",
+  "history.warningUnreadable": "저장된 경고를 읽을 수 없습니다. 결과를 사용하기 전에 확인하세요.",
   "history.workingTitle": "기록된 계산 과정",
   "history.workingAnchor": "기준 시각: {{anchor}}",
   "history.workingCalendar": "달력: {{cal}}",

@@ -577,6 +577,7 @@
   "history.rerunBadge": "↳ riesecuzione",
   "history.jumpParent": "Vai al calcolo originale",
   "history.rerunBanner": "Modifica riesecuzione collegata a: {{expr}}",
+  "history.warningUnreadable": "Impossibile leggere un avviso salvato. Verifica il risultato prima di usarlo.",
   "history.workingTitle": "passaggi registrati",
   "history.workingAnchor": "Riferimento orologio: {{anchor}}",
   "history.workingCalendar": "Calendario: {{cal}}",

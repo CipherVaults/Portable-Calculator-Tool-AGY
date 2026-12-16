@@ -2,7 +2,7 @@
  * evaluates a preview, looks up history by text or changes the active Ans. */
 import { copyToClipboard, el } from "../dom.js";
 import { graphDefinitionLines, graphInputLine, graphSourceLabel, graphWorkingLines } from "./function-recall.js";
-import { calculationNotice } from "./scientific-errors.js";
+import { calculationNotice, savedWarnings } from "./scientific-errors.js";
 import { SVG_NS } from "../icons.js";
 import { localizeDigits, t } from "../i18n.js";
 import { normalizeExpressionNumbers } from "../locale-number.js";
@@ -163,8 +163,7 @@ function worksheetPrevious(state) {
       ]),
       el("span", { className: "sheet-link", text: description }),
     );
-    const warnings = row.capsule?.warnings;
-    for (const warning of Array.isArray(warnings) ? warnings : [])
+    for (const warning of savedWarnings(row.capsule))
       button.append(el("span", { className: "sheet-note", text: warning }));
     items.push(el("li", {}, [button]));
   }

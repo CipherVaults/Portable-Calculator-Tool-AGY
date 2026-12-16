@@ -3,6 +3,17 @@
  * messages intact so a more specific explanation is never lost. */
 import { calcErrorMessage, localizeDigits, t } from "../i18n.js";
 
+// Old History rows can contain a single string. The saved data stays
+// intact. Keep every readable warning and flag anything we cannot read.
+export function savedWarnings(capsule) {
+  const source = capsule?.warnings;
+  if (source == null) return [];
+  const entries = Array.isArray(source) ? source : [source];
+  const lines = entries.filter(item => typeof item === "string" && item.trim());
+  if (lines.length !== entries.length) lines.push(t("history.warningUnreadable"));
+  return lines;
+}
+
 const scientificMessages = new Map([
   ["Incomplete or unsupported expression node.", "sci.checkExpression"],
   ["Cannot divide by zero.", "calc.divide"],

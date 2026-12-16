@@ -1,6 +1,6 @@
 import { plotDefaults } from "./plot-preferences.js";
 import { engineCall, historySnapshot } from "../engine.js";
-import { calculationNotice, scientificErrorMessage } from "./scientific-errors.js";
+import { calculationNotice, savedWarnings, scientificErrorMessage } from "./scientific-errors.js";
 import { el, byId, focusableWithin } from "../dom.js";
 import { buildIcon } from "../icons.js";
 import { DISTRIBUTION_NAMES, isDistributionValue, distributionResults, distributionInput, referencedResults } from "./distribution-data.js";
@@ -545,7 +545,7 @@ export function initScientificTool({
     activeExample = null;
     exprRevision++;
     editingRow = position;
-    error.textContent = Array.isArray(row.capsule?.warnings) ? row.capsule.warnings.join(" · ") : "";
+    error.textContent = savedWarnings(row.capsule).join(" · ");
     error.classList.toggle("hidden", !error.textContent);
     expression.removeAttribute("aria-invalid");
     dmsText = null;
@@ -650,8 +650,8 @@ export function initScientificTool({
       const relation = row.tool === "scientific" && savedFunctionGraph(input) ? " ≈ " : " = ";
       formula.append(localizeDigits(source) + relation, el("strong", { text: localizeDigits(row.result) }));
       btn.replaceChildren(formula, el("span", { className: "companion-recall", text: t("platform.recall") }));
-      const notices = input?.capsule?.warnings;
-      if (Array.isArray(notices) && notices.length)
+      const notices = savedWarnings(input?.capsule);
+      if (notices.length)
         btn.append(el("span", { className: "companion-warning", text: notices.join(" · ") }));
     });
     if (anchor?.isConnected) pane.scrollTop += anchor.getBoundingClientRect().top - y;
@@ -677,7 +677,7 @@ export function initScientificTool({
           attrs: { dir: "ltr" },
           text: localizeDigits(row.source + (row.functionGraph ? " ≈ " : " = ") + row.display),
         }));
-        for (const warning of row.capsule?.warnings || []) button.append(" · " + warning);
+        for (const warning of savedWarnings(row.capsule)) button.append(" · " + warning);
         button.dataset.historyIndex = String(i);
         host.append(button);
       });
@@ -690,7 +690,7 @@ export function initScientificTool({
     rows.slice(0, 100).forEach((r, i) => {
       const input = historySnapshot(r)?.inputs || r.inputs;
       const relation = r.tool === "scientific" && savedFunctionGraph(input) ? " ≈ " : " = ";
-      const b = lcdButton([r.expression + relation + r.result, ...(input?.capsule?.warnings || [])].join(" · "), () => {
+      const b = lcdButton([r.expression + relation + r.result, ...savedWarnings(input?.capsule)].join(" · "), () => {
         recallHistory(r);
       });
       b.dataset.historyIndex = String(i);
@@ -2995,7 +2995,7 @@ export function initScientificTool({
         if (recalculate) await forms.get(app).recalculate(true);
         if (frozen) {
           const text = historySnapshot(entry)?.result ?? entry.result;
-          const lines = [...text.split("\n"), ...(data.capsule.warnings || []).filter(w => !text.includes(w))];
+          const lines = [...text.split("\n"), ...savedWarnings(data.capsule).filter(w => !text.includes(w))];
           results.set(app, { text, node: el("div", { className: "sci-saved-answer" },
             lines.map(line => el("p", { text: line, attrs: { dir: "auto" } }))) });
           changeTab("result");
@@ -3009,7 +3009,7 @@ export function initScientificTool({
         } else if (data.capsule && controller.restoreRates?.(data.capsule.irr)) {
           changeTab("result");
         } else if (data.capsule) {
-          const lines = [entry.result, ...(data.capsule.warnings || [])];
+          const lines = [entry.result, ...savedWarnings(data.capsule)];
           frame("menu", t("math.restore"), lines.map(label => ({ label })));
         } else {
           tab = app === "sheet" ? "cells" : app === "recursion" ? "table" : "result";
@@ -3040,7 +3040,7 @@ export function initScientificTool({
             variableData[key] = value;
         evaluated = true;
         paintValue();
-        error.textContent = (data.capsule.warnings || []).join(" · ");
+        error.textContent = savedWarnings(data.capsule).join(" · ");
         error.classList.toggle("hidden", !error.textContent);
         expression.removeAttribute("aria-invalid");
         refreshWorksheet();
@@ -3182,7 +3182,7 @@ export function initScientificTool({
     restoreEntry,
     showOriginal(entry) {
       const snap = historySnapshot(entry);
-      const lines = [snap?.result || entry.result, ...(snap?.inputs?.capsule?.warnings || [])];
+      const lines = [snap?.result || entry.result, ...savedWarnings(snap?.inputs?.capsule)];
       frame("menu", t("math.restore"), lines.map(label => ({ label })));
     },
     graph,

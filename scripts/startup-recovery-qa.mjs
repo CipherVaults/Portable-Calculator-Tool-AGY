@@ -1,6 +1,7 @@
 // Lose a real resource before any of the settings/engine code runs. Routing
 // is confined to a fresh browser context so the installed app is untouched.
 import assert from "node:assert/strict";
+import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
 import { languageMenu } from "../Documentation/manual-source/examples.mjs";
 
 // The full program and its styles do not exist yet. Verify the first
@@ -191,6 +192,79 @@ async function verifyNoScripts(browser, base) {
   }
 }
 
+// A successful engine start used to be followed by a failed History render
+// if even one saved warning was plain text. Seed from a genuine calculation
+// and compare all stored records after rendering, copying and restoring.
+export async function verifyWarningRecovery(browser, url, lang = "en") {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, serviceWorkers: "block" });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const fallback = I18N_CATALOGS[lang]["history.warningUnreadable"];
+  const warnings = ["Check the last digit", { old: true }, ["Check units", 7, null], ["A", "B"], null];
+  const expected = [[warnings[0]], [fallback], ["Check units", fallback], warnings[3], []];
+  async function records(values) {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("portable-calculator-tool-v1");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction("history_entries", values ? "readwrite" : "readonly");
+        const rows = tx.objectStore("history_entries");
+        const all = rows.getAll();
+        if (values) all.onsuccess = () => {
+          const seed = all.result[0];
+          if (!seed?.instrumentState?.inputs?.capsule) return tx.abort();
+          values.forEach((warning, index) => {
+            const entry = structuredClone(seed);
+            entry.id = "sample-" + index;
+            entry.timestampMs -= index + 1;
+            entry.pinned = index === 1;
+            if (warning === null) delete entry.instrumentState.inputs.capsule.warnings;
+            else entry.instrumentState.inputs.capsule.warnings = warning;
+            rows.put(entry);
+          });
+        };
+        tx.onabort = () => reject(tx.error || new Error("Missing test calculation"));
+        tx.oncomplete = () => resolve(all.result);
+      });
+    } finally { db.close(); }
+  }
+  try {
+    await page.goto(url + "?view=scientific&lang=" + lang);
+    await page.locator("#sciExprInput").fill("39+3");
+    await page.locator('[data-key-id="exe"]').click();
+    await page.locator("#historyList .history-result").first().waitFor({ state: "attached" });
+    await page.evaluate(records, warnings);
+    const before = await page.evaluate(records);
+    assert.equal(before.length, warnings.length + 1);
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.dataset.engineReady);
+    assert.deepEqual(errors, []);
+    assert.equal(await page.locator("html").getAttribute("data-engine-ready"), "true");
+    assert.equal(await page.locator(".pct-opening").count(), 0);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { value: {
+        writeText: async text => { window.copied = text; },
+      } });
+    });
+    for (const [index, lines] of expected.entries()) {
+      const card = page.locator('[data-entry-id="sample-' + index + '"]');
+      const visible = await card.locator(".history-card-body > div").allTextContents();
+      assert.deepEqual(visible.slice(2), lines);
+      await page.evaluate(() => { window.copied = null; });
+      await card.locator(".copy-btn").evaluate(button => button.click());
+      assert.equal(await page.evaluate(() => window.copied), ["42", ...lines].join("\n"));
+      await card.locator(".hcard-replay-btn").first().evaluate(button => button.click());
+      assert.equal(await page.locator("#sciError").textContent(), lines.join(" · "));
+      assert.equal(await page.locator("#sciExprInput").inputValue(), "39+3");
+    }
+    assert.deepEqual(await page.evaluate(records), before);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+}
+
 export async function verifyStartupRecovery(browser, server) {
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 844 }, serviceWorkers: "block",
@@ -272,6 +346,7 @@ export async function verifyStartupRecovery(browser, server) {
     assert.equal(workers, 1);
     assert.deepEqual(errors, []);
     await Promise.all([verifySlowStart(ctx, server.url), verifyNoScripts(browser, server.url)]);
+    await verifyWarningRecovery(browser, server.url + "/index.html");
     console.log("Startup recovery OK. Lost module and stylesheet, single retry, one Worker, " +
       labels.size + " recovery languages, keyboard restart and retained draft.");
   } finally {

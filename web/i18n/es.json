@@ -577,6 +577,7 @@
   "history.rerunBadge": "↳ recálculo",
   "history.jumpParent": "Ir al cálculo original",
   "history.rerunBanner": "Editando recálculo vinculado a: {{expr}}",
+  "history.warningUnreadable": "No se pudo leer un aviso guardado. Comprueba el resultado antes de usarlo.",
   "history.workingTitle": "pasos registrados",
   "history.workingAnchor": "Referencia de reloj: {{anchor}}",
   "history.workingCalendar": "Calendario: {{cal}}",

@@ -577,6 +577,7 @@
   "history.rerunBadge": "↳ relance",
   "history.jumpParent": "Aller au calcul parent",
   "history.rerunBanner": "Modification liée à : {{expr}}",
+  "history.warningUnreadable": "Un avertissement enregistré est illisible. Vérifiez le résultat avant de l’utiliser.",
   "history.workingTitle": "étapes enregistrées",
   "history.workingAnchor": "Repère horaire : {{anchor}}",
   "history.workingCalendar": "Calendrier : {{cal}}",

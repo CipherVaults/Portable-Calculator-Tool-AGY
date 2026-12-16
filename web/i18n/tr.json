@@ -577,6 +577,7 @@
   "history.rerunBadge": "↳ yeniden",
   "history.jumpParent": "Üst hesaplamaya git",
   "history.rerunBanner": "Şununla bağlantılı yeniden çalıştırma: {{expr}}",
+  "history.warningUnreadable": "Kayıtlı bir uyarı okunamadı. Sonucu kullanmadan önce kontrol edin.",
   "history.workingTitle": "kayıtlı adımlar",
   "history.workingAnchor": "Saat referansı: {{anchor}}",
   "history.workingCalendar": "Takvim: {{cal}}",

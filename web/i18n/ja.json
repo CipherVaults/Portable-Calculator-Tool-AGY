@@ -577,6 +577,7 @@
   "history.rerunBadge": "↳ 再計算",
   "history.jumpParent": "元の計算へ移動",
   "history.rerunBanner": "関連する再計算を編集中: {{expr}}",
+  "history.warningUnreadable": "保存した警告の一部を読み取れません。結果を使う前に確認してください。",
   "history.workingTitle": "記録された計算手順",
   "history.workingAnchor": "基準時刻: {{anchor}}",
   "history.workingCalendar": "カレンダー: {{cal}}",

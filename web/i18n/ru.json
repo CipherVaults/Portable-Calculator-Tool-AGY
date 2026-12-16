@@ -577,6 +577,7 @@
   "history.rerunBadge": "↳ пересчёт",
   "history.jumpParent": "Перейти к исходному расчёту",
   "history.rerunBanner": "Редактирование пересчёта для: {{expr}}",
+  "history.warningUnreadable": "Не удалось прочитать сохранённое предупреждение. Проверьте результат перед использованием.",
   "history.workingTitle": "записанные шаги",
   "history.workingAnchor": "Опорное время: {{anchor}}",
   "history.workingCalendar": "Календарь: {{cal}}",
