@@ -168,6 +168,10 @@
     "resources": "Mat A–Z und Vct A–Z speichern Matrizen und Vektoren. Der Katalog zeigt Funktionen und Reihenfolge der Argumente. Die Winkeleinheit gilt auch für Pol und Rec."
   },
   "expressions": {
+    "clipSelection": "Setzen Sie den Cursor zunächst an ein Ende des Textes. Erweitern Sie die Auswahl mit {editKeys}. Drücken Sie {ok} und wählen Sie {copyAction} oder {cutAction}. Mit {back} brechen Sie ab.",
+    "pasteText": "Fügt den im Rechner gespeicherten Text am Cursor ein. Die Taste liest die Zwischenablage des Systems nicht aus.",
+    "screenText": "In {calculate} werden die Formel und das Ergebnis oder die Fehlermeldung als Text kopiert. Wird das Kopieren blockiert, öffnen Sie {catalog} und wählen Sie am Listenende {savedText}, dann {selectAll}.",
+    "screenExample": "Das genaue Ergebnis von `1/6+1/3` ist `1/2`. Nach dem Kopieren der Anzeige fügt {pasteExample} nur `1/6+1/3` ein.",
     "title": "Ausdrücke eingeben",
     "editing": "Mit {shift} oder {alpha} erreichst du die aufgedruckte Zweitbelegung. Gib im gestapelten Bruch den Zähler ein, gehe nach unten zum Nenner und dann nach rechts aus dem Bruch. {format} ändert die Ergebnisdarstellung. {catalog} öffnet die Funktionen, {tools} die Werkzeuge der App. Prüfe die Winkeleinheit in den Geräteeinstellungen.",
     "orderTitle": "Welche Zahl kommt zuerst?",

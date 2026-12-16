@@ -168,6 +168,10 @@
     "resources": "Mat A–Z and Vct A–Z store matrices and vectors. The catalog lists function names and argument order. The angle unit also applies to Pol and Rec."
   },
   "expressions": {
+    "clipSelection": "Place the cursor at one end of the text first. Use {editKeys} to extend the selection. Press {ok} and choose {copyAction} or {cutAction}. Press {back} to cancel.",
+    "pasteText": "Insert the text saved in the calculator at the cursor. This key never reads the system clipboard.",
+    "screenText": "In {calculate}, copy the formula and its result or error as text. If copying is blocked, open {catalog}, choose {savedText} at the end of the list, then {selectAll}.",
+    "screenExample": "For `1/6+1/3` the exact result is `1/2`. After copying the screen, {pasteExample} pastes just `1/6+1/3`.",
     "title": "Entering expressions",
     "editing": "Use {shift} or {alpha} for the printed secondary legends. In a stacked fraction, enter the numerator, move down to the denominator, then right to leave it. {format} changes the result display. Open {catalog} for functions and {tools} for operations in the current app. Check the angle unit in instrument settings.",
     "orderTitle": "Which number goes first?",

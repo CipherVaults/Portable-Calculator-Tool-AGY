@@ -168,6 +168,10 @@
     "resources": "Mat A–Z e Vct A–Z memorizzano matrici e vettori. Il catalogo indica funzioni e ordine degli argomenti. L’unità angolare si applica anche a Pol e Rec."
   },
   "expressions": {
+    "clipSelection": "Posiziona prima il cursore a un’estremità del testo. Estendi la selezione con {editKeys}. Premi {ok} e scegli {copyAction} o {cutAction}. Premi {back} per annullare.",
+    "pasteText": "Inserisce nel punto indicato dal cursore il testo salvato nella calcolatrice. Questo tasto non legge gli appunti di sistema.",
+    "screenText": "In {calculate}, copia come testo la formula e il risultato o il messaggio di errore. Se la copia è bloccata, apri {catalog}, scegli {savedText} in fondo all’elenco e poi {selectAll}.",
+    "screenExample": "Il risultato esatto di `1/6+1/3` è `1/2`. Dopo aver copiato lo schermo, {pasteExample} incolla solo `1/6+1/3`.",
     "title": "Inserire espressioni",
     "editing": "Usa {shift} o {alpha} per le funzioni secondarie stampate. Nella frazione a due livelli inserisci il numeratore, scendi al denominatore e spostati a destra per uscire. {format} cambia la rappresentazione del risultato. Apri {catalog} per le funzioni e {tools} per le operazioni dell’app. Controlla l’unità angolare nelle impostazioni dello strumento.",
     "orderTitle": "Quale numero va inserito per primo?",

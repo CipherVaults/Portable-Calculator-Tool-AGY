@@ -267,7 +267,15 @@ export function renderBook(ctx) {
           table(u.referenceCard, [u.key, u.input, u.output], [
             [key("SHIFT · ▫ˣ"), math("log(16,2)"), math("4")],
             [key("SHIFT · √▫"), math("root(32,5)"), math("2")],
-          ]) + h("dms", "° ′ ″") + p(c.dms) + appendices() + more(c.check);
+          ]) + h("dms", "° ′ ″") + p(c.dms) +
+          '<div class="reader-key-reference">' + h("copy-text", app("math.copyScreen")) +
+          table(app("sci.keyClip"), [u.key, u.action], [
+            [key("SHIFT 0"), prose(c.clipSelection, { copyAction: app("sci.keyCopy"), cutAction: app("sci.cut") })],
+            [key("SHIFT ."), prose(c.pasteText)],
+            [key("SHIFT ×10ˣ"), prose(c.screenText, {
+              calculate: mapped.calculate, savedText: app("lcd.capture"), selectAll: app("sci.selectAll"),
+            })],
+          ]) + p(c.screenExample) + '</div>' + appendices() + more(c.check);
         break;
       case "functions":
         body = withPicture(p(c.pin) + p(c.input), shoot("catalog", app("sci.catalog"))) + p(c.test) +

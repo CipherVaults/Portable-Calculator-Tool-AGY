@@ -642,6 +642,8 @@ html:has(.reader-zoom[open]), body:has(.reader-zoom[open]), .reader-dialog:has(.
   /* Keep short comparisons together. Long reference tables repeat their
      headings and can flow onto as many sheets as the language requires. */
   .reader-articles .reader-table-wrap:not(:has(tbody > tr:nth-child(6))) { break-inside: avoid; }
+  .reader-articles .reader-key-reference { break-inside: avoid; }
+  .reader-articles .reader-key-reference .reader-table-wrap th kbd { white-space: nowrap; }
   .reader-articles tbody > tr:first-child { break-after: avoid; }
   .reader-articles tbody > tr:last-child { break-before: avoid; }
   .reader-articles :is(p,li) { widows: 3; orphans: 3; }

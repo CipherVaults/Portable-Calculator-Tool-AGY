@@ -168,6 +168,10 @@
     "resources": "Mat A–Z y Vct A–Z guardan matrices y vectores. El catálogo indica funciones y orden de argumentos. La unidad angular también se aplica a Pol y Rec."
   },
   "expressions": {
+    "clipSelection": "Sitúa primero el cursor en un extremo del texto. Amplía la selección con {editKeys}. Pulsa {ok} y elige {copyAction} o {cutAction}. Pulsa {back} para cancelar.",
+    "pasteText": "Inserta en el cursor el texto guardado en la calculadora. Esta tecla no lee el portapapeles del sistema.",
+    "screenText": "En {calculate}, copia como texto la fórmula y su resultado o mensaje de error. Si se bloquea la copia, abre {catalog}, elige {savedText} al final de la lista y pulsa {selectAll}.",
+    "screenExample": "El resultado exacto de `1/6+1/3` es `1/2`. Tras copiar la pantalla, {pasteExample} pega solo `1/6+1/3`.",
     "title": "Introducir expresiones",
     "editing": "Usa {shift} o {alpha} para las funciones secundarias impresas. En una fracción apilada, escribe el numerador, baja al denominador y sal hacia la derecha. {format} cambia la presentación del resultado. Abre {catalog} para consultar funciones y {tools} para ver las operaciones de la aplicación. Comprueba la unidad angular en los ajustes del instrumento.",
     "orderTitle": "¿Qué número va primero?",

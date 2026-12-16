@@ -168,6 +168,10 @@
     "resources": "Mat A–Z et Vct A–Z conservent matrices et vecteurs. Le catalogue indique les fonctions et l’ordre des arguments. L’unité d’angle vaut aussi pour Pol et Rec."
   },
   "expressions": {
+    "clipSelection": "Placez d’abord le curseur à une extrémité du texte. Étendez la sélection avec {editKeys}. Appuyez sur {ok} et choisissez {copyAction} ou {cutAction}. Pour annuler, appuyez sur {back}.",
+    "pasteText": "Insérez le texte mémorisé par la calculatrice à la position du curseur. Cette touche ne lit pas le presse-papiers du système.",
+    "screenText": "Dans {calculate}, copiez la formule et son résultat ou le message d’erreur sous forme de texte. Si la copie est bloquée, ouvrez {catalog}, choisissez {savedText} en fin de liste, puis {selectAll}.",
+    "screenExample": "Le résultat exact de `1/6+1/3` est `1/2`. Après la copie de l’écran, {pasteExample} colle uniquement `1/6+1/3`.",
     "title": "Saisie des expressions",
     "editing": "Utilisez {shift} ou {alpha} pour accéder aux fonctions secondaires imprimées. Dans une fraction, saisissez le numérateur, descendez au dénominateur, puis sortez par la droite. {format} change la présentation du résultat. Ouvrez {catalog} pour les fonctions et {tools} pour les opérations de l’application. Vérifiez l’unité d’angle dans les réglages de l’instrument.",
     "orderTitle": "Quel nombre saisir en premier ?",

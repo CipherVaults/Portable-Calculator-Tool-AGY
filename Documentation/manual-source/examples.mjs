@@ -48,6 +48,7 @@ export const keys = {
   store: "MS", recall: "MR", home: "HOME", solve: "G-Solv", ok: "OK", exe: "EXE",
   back: "↶", shift: "SHIFT", alpha: "ALPHA", format: "FORMAT", catalog: "CATALOG",
   tools: "TOOLS", dock: "Ctrl+H",
+  pasteExample: "AC SHIFT .",
   ac: "AC", chooseKeys: "↑ ↓", editKeys: "← →", continueKeys: "× 4 EXE",
   logKeys: "SHIFT ▫ˣ 2 → 16 EXE", rootKeys: "SHIFT √▫ 5 → 32 EXE",
 };

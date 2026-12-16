@@ -103,6 +103,25 @@
   font-weight: 650;
 }
 :root[dir="rtl"] .lcd-overlay:not(.lcd-home) { direction: rtl; }
+#sciLcdViewport .lcd-capture {
+  inset: 0;
+  max-inline-size: none;
+  max-block-size: none;
+  inline-size: auto;
+}
+#sciLcdViewport #sciScreenText {
+  flex: 1;
+  min-block-size: 0;
+  inline-size: 100%;
+  padding: 0.4em;
+  font: inherit;
+  line-height: 1.35;
+  color: var(--face-screen-ink);
+  background: var(--face-screen);
+  resize: none;
+  overscroll-behavior: contain;
+  user-select: text;
+}
 .lcd-menu-items {
   overflow: auto;
   scrollbar-width: thin;

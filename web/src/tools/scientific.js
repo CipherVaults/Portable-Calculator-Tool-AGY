@@ -1429,6 +1429,19 @@ export function initScientificTool({
       );
       return;
     }
+    if (top?.kind === "capture") {
+      softbar.replaceChildren(
+        lcdButton("▲", () => navigate("page-up"), { "aria-label": t("sci.cursorUp") }),
+        lcdButton(t("db.back"), back),
+        lcdButton(t("sci.selectAll"), () => {
+          const text = byId("sciScreenText");
+          text.focus({ preventScroll: true });
+          text.select();
+        }),
+        lcdButton("▼", () => navigate("page-down"), { "aria-label": t("sci.cursorDown") }),
+      );
+      return;
+    }
     if (top?.kind === "home") {
       softbar.replaceChildren(
         lcdButton("|←", () => navigate("left"), { "aria-label": t("sci.cursorLeft") }),
@@ -1629,7 +1642,7 @@ export function initScientificTool({
     if (!f) return;
     overlay = el("div", {
       className: "lcd-overlay lcd-" + f.kind,
-      attrs: { role: ["home", "recent"].includes(f.kind) ? "group" : "menu", "aria-label": f.label },
+      attrs: { role: ["home", "recent", "capture"].includes(f.kind) ? "group" : "menu", "aria-label": f.label },
     });
     overlay.dataset.menu = f.label;
     if (f.kind === "sleep") {
@@ -1646,6 +1659,16 @@ export function initScientificTool({
       overlay.append(el("div", {
         className: "catalog-hint", text: t("modal.settings.saveError"), attrs: { role: "alert" },
       }));
+    }
+    if (f.kind === "capture") {
+      const text = el("textarea", {
+        id: "sciScreenText", value: snapshot,
+        attrs: { readonly: "", "aria-label": f.label, dir: "auto", inputmode: "none", spellcheck: "false" },
+      });
+      overlay.append(text);
+      viewport.append(overlay);
+      if (focus) text.focus({ preventScroll: true });
+      return;
     }
     if (f.kind === "recent" && !catalogHistory.length)
       overlay.append(el("div", { className: "catalog-hint", text: t("sci.catalogEmpty") }));
@@ -1748,6 +1771,16 @@ export function initScientificTool({
     const f = lcdScreenStack.at(-1);
     if (!f) return false;
     if (f.kind === "sleep") return true;
+    if (f.kind === "capture") {
+      const text = byId("sciScreenText");
+      if (["ok", "exe", "left"].includes(key)) back();
+      else if (text && ["up", "down", "page-up", "page-down"].includes(key)) {
+        const line = parseFloat(getComputedStyle(text).lineHeight) || 16;
+        const distance = key.startsWith("page-") ? Math.max(line, text.clientHeight - line) : line;
+        text.scrollTop += key.endsWith("up") ? -distance : distance;
+      }
+      return true;
+    }
     if (key === "ok" || key === "exe" || (key === "right" && f.kind !== "home")) {
       activate(f);
       return true;
@@ -2098,14 +2131,6 @@ export function initScientificTool({
         t("sci.catalog"),
         [
           { label: t("label.history"), history: true },
-          ...(snapshot
-            ? [
-                {
-                  label: t("math.copyScreen"),
-                  run: () => frame("menu", t("math.copyScreen"), [{ label: snapshot, run: () => {} }]),
-                },
-              ]
-            : []),
           ...SCIENTIFIC_CATALOG.map(([k, tokens]) => {
             const items = tokens.map(catalogChoice);
             if (k === "lcd.variableData")
@@ -2117,6 +2142,8 @@ export function initScientificTool({
             items: CATALOG_SYMBOLS.map(catalogChoice),
           },
           base,
+          // Existing catalog shortcuts stay in place after copying.
+          ...(snapshot ? [{ label: t("lcd.capture"), section: "capture", items: [] }] : []),
         ],
       ],
       tools: [
@@ -2195,6 +2222,39 @@ export function initScientificTool({
     const idx = nodes.indexOf(document.activeElement);
     focusWithoutSoftKeyboard(nodes[Math.max(0, Math.min(nodes.length - 1, idx + (key === "up" ? -1 : 1)))]);
   }
+  // The typeset expression, editable source and spoken version describe
+  // one line. Copy it once in the syntax accepted by the calculator.
+  async function copyScreenText() {
+    const worksheet = !overlay && sheet.parentElement === content && !sheet.hidden;
+    let text;
+    if (worksheet) {
+      const source = expression.value;
+      const answer = expression.getAttribute("aria-invalid") === "true" ? ""
+        : !exactDisplay.hidden ? exactDisplay.getAttribute("aria-label")
+        : !display.hidden ? display.textContent : "";
+      text = [
+        source,
+        answer !== source && answer,
+        !graphSource.hidden && graphSource.textContent,
+        !latestAns.hidden && latestAns.textContent,
+        !error.classList.contains("hidden") && error.textContent,
+      ].filter(Boolean).join("\n");
+    } else {
+      // A menu covers the previous worksheet. Never copy through it.
+      text = byId("sciScreenText")?.value ?? (overlay || content).innerText;
+    }
+    snapshot = text.length <= 4096 ? text : text.slice(0, 4095).replace(/[\uD800-\uDBFF]$/, "") + "…";
+    // Pasting the screen's consecutive lines into one field could join
+    // the expression and result into a different number.
+    if (!overlay) clipboard = worksheet ? expression.value || (display.hidden ? "" : display.textContent) : snapshot;
+    hw.announce(t("math.copyScreen"));
+    try {
+      await navigator.clipboard?.writeText(snapshot);
+    } catch {
+      // The text remains available in CATALOG if the host refuses a write.
+    }
+  }
+
   function selectionMenu(field) {
     const { selectionStart: start, selectionEnd: end, selectionDirection: direction } = field;
     if (start === null || start === end) return;
@@ -2232,9 +2292,16 @@ export function initScientificTool({
         field.setSelectionRange(Math.min(clipAnchor, cursor), Math.max(clipAnchor, cursor), cursor < clipAnchor ? "backward" : "forward");
         return;
       }
+      if (field === expression && key === "back") {
+        // Cancel an unfinished selection at the original cursor. Leaving
+        // it active would replace those digits on the next keypress.
+        field.setSelectionRange(clipAnchor, clipAnchor);
+        clipAnchor = null;
+        return;
+      }
       if (key !== "shift") clipAnchor = null;
-      if (field === expression && (key === "ok" || key === "exe" || key === "back")) {
-        if (key !== "back") selectionMenu(field);
+      if (field === expression && (key === "ok" || key === "exe")) {
+        selectionMenu(field);
         return;
       }
     }
@@ -2314,6 +2381,16 @@ export function initScientificTool({
       hw.announce(t("sci.powerOff"));
       return;
     }
+    // Menu shortcuts have already been handled. Modified keys must
+    // never type, paste or arm an edit in the field behind the menu.
+    const reading = lcdScreenStack.at(-1)?.kind === "capture";
+    if (reading || (modifier && lcdScreenStack.length)) {
+      if (modifier === "shift" && key === "exp10") copyScreenText();
+      if (reading && key === "ac") back();
+      modifier = "";
+      drawChrome();
+      return;
+    }
     if (modifier === "shift" && key === "var-x") {
       modifier = "";
       if (canAssign()) {
@@ -2351,12 +2428,8 @@ export function initScientificTool({
           }
         }
       } else if (key === "decimal") insert(clipboard);
-      else if (key === "exp10") {
-        snapshot = content.innerText.slice(0, 4096);
-        clipboard = snapshot;
-        navigator.clipboard?.writeText(snapshot).catch(() => {});
-        hw.announce(t("math.copyScreen"));
-      } else if (key === "format") {
+      else if (key === "exp10") copyScreenText();
+      else if (key === "format") {
         if (formatKey === "toggle") showMenu("format");
         else chooseFormat(approximateDisplay || resultFormat === "decimal" ? "exact" : "decimal");
       } else if (key === "exe") {
@@ -2518,6 +2591,7 @@ export function initScientificTool({
     }
     const inField = ev.target.matches?.("input,textarea,select,[contenteditable=true]");
     if (inField && !viewport.contains(ev.target)) return;
+    if (ev.target.id === "sciScreenText" && !["Enter", "Escape"].includes(ev.key)) return;
     if (ev.target.closest?.("#sciWbSettings")) return;
     if (ev.target.closest?.(".sci-wb-tabs, .ig-edit-error, .companion-header, .companion-history") &&
         !/^[0-9+*/.()=-]$/.test(ev.key)) return;

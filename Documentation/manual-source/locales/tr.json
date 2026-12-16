@@ -168,6 +168,10 @@
     "resources": "Mat A–Z ve Vct A–Z matris ve vektörleri saklar. Katalog işlevleri ve bağımsız değişken sırasını gösterir. Açı birimi Pol ve Rec için de geçerlidir."
   },
   "expressions": {
+    "clipSelection": "Önce imleci metnin bir ucuna getirin. Seçimi {editKeys} ile genişletin. {ok} tuşuna basıp {copyAction} veya {cutAction} seçeneğini seçin. İptal etmek için {back} tuşuna basın.",
+    "pasteText": "Hesap makinesinde saklanan metni imlecin bulunduğu yere ekler. Bu tuş sistem panosunu okumaz.",
+    "screenText": "{calculate} ekranında formülü ve sonucu veya hata iletisini metin olarak kopyalar. Kopyalama engellenirse {catalog} menüsünü açın, listenin sonundaki {savedText} seçeneğini ve ardından {selectAll} seçeneğini seçin.",
+    "screenExample": "`1/6+1/3` işleminin tam sonucu `1/2` olur. Ekranı kopyaladıktan sonra {pasteExample} tuşlarına basarsanız yalnızca `1/6+1/3` yapıştırılır.",
     "title": "İfade girme",
     "editing": "Tuşlardaki ikincil işlevlere {shift} veya {alpha} ile erişin. Kesirde payı girin, paydaya inin ve sağa giderek kesirden çıkın. {format} sonuç gösterimini değiştirir. İşlevler için {catalog}, geçerli uygulamadaki işlemler için {tools} menüsünü açın. Açı birimini cihaz ayarlarından kontrol edin.",
     "orderTitle": "Önce hangi sayı girilir?",

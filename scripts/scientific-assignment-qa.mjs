@@ -365,6 +365,88 @@ test("an explicit History recalculation starts a new row after a pending correct
   checkScalar(state, [["2+1", "0", "3"], ["7+1", "3", "8"], ["7+1", "8", "8"]], {});
 });
 
+test("cancel a selection before OK without overwriting the selected digits", async ({ page, tap, read }) => {
+  await tap("1", "2", "3", "shift", "0", "left", "back");
+  assert.deepEqual(await page.evaluate("[sciExprInput.selectionStart, sciExprInput.selectionEnd]"), [3, 3]);
+  await tap("4");
+  assert.equal((await read()).source, "1234");
+  await tap("left", "left", "shift", "0", "right", "right", "back", "9");
+  assert.equal((await read()).source, "12934");
+});
+
+test("modified keys do not edit a covered worksheet", async ({ page, tap, read }) => {
+  await tap("4", "2", "shift", "0", "left", "left", "ok", "ok", "ac", "1", "2", "3");
+  for (const menu of [["home"], ["settings"], ["catalog"], ["variable"], ["tools"], ["shift", "format"]]) {
+    await tap(...menu);
+    const title = await page.evaluate('document.querySelector(".lcd-overlay")?.dataset.menu');
+    assert.ok(title, menu.join(" "));
+    for (const input of [["shift", "decimal"], ["alpha", "decimal"], ["alpha", "exp10"],
+      ["alpha", "format"], ["shift", "plus"], ["shift", "minus"]]) {
+      await tap(...input);
+      assert.equal((await read()).source, "123", title + " / " + input.join(" "));
+      assert.equal(await page.evaluate('document.querySelector(".lcd-overlay")?.dataset.menu'), title);
+    }
+    await tap("back");
+  }
+  await tap("shift", "decimal");
+  assert.equal((await read()).source, "12342");
+});
+
+test("copy the visible expression and answer once and paste only the formula", async ({ page, tap, read, submit }) => {
+  // Keep all writes inside this disposable tab.
+  await page.evaluate(`Object.defineProperty(navigator, "clipboard", { value: {
+    writeText(text) {
+      if (window.denyCopy) throw Error("copy unavailable");
+      window.screenCopy = text;
+      return Promise.resolve();
+    }
+  } })`);
+  const copy = async () => {
+    await page.evaluate("window.screenCopy = null");
+    await tap("shift", "exp10");
+    return page.evaluate("window.screenCopy");
+  };
+  const firstGroup = () => page.evaluate(
+    'sciLcdMenu.querySelector(\'[aria-keyshortcuts="1"]\').getAttribute("aria-label")');
+  await tap("catalog");
+  const group = await firstGroup();
+  assert.ok(group);
+  await tap("back", "3", "1", "4", "1", "5", "9");
+  assert.equal(await copy(), "314159");
+  for (const id of ["home", "settings", "catalog"]) {
+    await tap(id);
+    const active = await copy();
+    assert.ok(active?.length && !active.includes("314159"), id + " must not copy the covered formula");
+    await tap("back");
+    assert.equal((await read()).source, "314159");
+  }
+  await tap("ac", "sin", "3", "0", "close");
+  const before = await submit("sin(30)", 1);
+  assert.equal(await copy(), "sin(30)\n1/2");
+  checkUnchanged(before, await read());
+  await tap("ac", "shift", "decimal");
+  assert.equal((await read()).source, "sin(30)");
+  await tap("ac", "1", "divide", "0");
+  const failure = await submit("1/0", 1, true);
+  assert.equal(await copy(), "1/0\n" + failure.error);
+  await page.evaluate("window.denyCopy = true");
+  await tap("ac", "2", "plus", "3");
+  assert.equal(await copy(), null);
+  await tap("catalog");
+  assert.equal(await firstGroup(), group, "Copy must not renumber the catalog");
+  await page.evaluate("Array.from(sciLcdMenu.querySelectorAll('button')).at(-1).click()");
+  assert.deepEqual(await page.evaluate("[sciScreenText.readOnly, sciScreenText.value, document.activeElement === sciScreenText]"),
+    [true, "2+3", true]);
+  await page.evaluate("sciLcdSoftbar.querySelectorAll('button')[2].click()");
+  assert.equal(await page.evaluate("sciScreenText.value.slice(sciScreenText.selectionStart, sciScreenText.selectionEnd)"), "2+3");
+  await tap("plus", "back", "back");
+  assert.equal((await read()).source, "2+3");
+  await tap("ac", "shift", "decimal");
+  assert.equal((await read()).source, "2+3");
+  await tap("shift", "0", "left", "ok", "ok", "ac", "shift", "decimal");
+  assert.equal((await read()).source, "3");
+});
+
 export async function verifyScientificAssignment(browser) {
   const failures = [];
   for (const { name, run } of cases) {

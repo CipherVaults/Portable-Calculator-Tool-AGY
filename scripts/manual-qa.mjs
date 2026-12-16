@@ -155,6 +155,11 @@ try {
     assert.equal(await page.evaluate("document.documentElement.lang"),lang);
     assert.equal(await page.evaluate("document.documentElement.dir"),lang==="ar"?"rtl":"ltr");
     assert.equal(await dom(()=>document.querySelectorAll(".reader-live article").length),chapterOrder.length);
+    const clip = await dom(() => {
+      const chapter = document.querySelector('.reader-live article[data-id="expressions"]');
+      return ["SHIFT 0", "SHIFT .", "SHIFT ×10ˣ", "AC SHIFT .", "1/6+1/3"].every(t => chapter.textContent.includes(t));
+    });
+    assert(clip, lang + " / selecting text and copying a screen");
     assert.equal(await dom(()=>document.querySelector(".reader-lang-select").options.length),languageMenu.length);
     assert.equal(await dom(()=>{const ids=[...document.querySelectorAll("[id]")].map(e=>e.id);return ids.length-new Set(ids).size}),0);
     const details = await dom(() => {
