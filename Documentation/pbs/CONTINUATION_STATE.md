@@ -4,7 +4,9 @@
 
 ## Active v3.0.0 work · 16 December 2026
 
-Start from [E-140](EXECUTION_AND_CODING_LEDGER.md#e-140--keep-long-answers-visible). Enter a new formula in Graph & Table without drawing. Open Dynamic Graph from HOME, draw without changing anything, then return to Graph & Table. On the recorded tree the draft disappears. Test the reverse path, different edited rows, a same-row conflict, missing rows, reload and acceptance or cancellation with a localized range. Preserve the shared bank until the user submits.
+Start from [E-145](EXECUTION_AND_CODING_LEDGER.md#e-145--uncover-the-result-after-restoring-history). Review the 15-second limit while starting a fresh test browser. Distinguish a slow launch from a missing executable, an early browser exit and a fault in the calculator. Keep test setup timing separate from measurements of the first usable app frame.
+
+Recheck the [graph draft repair](EXECUTION_AND_CODING_LEDGER.md#e-142--preserve-unsubmitted-graph-edits) in both directions. Change the same row, reload, choose between versions, verify the domain and play one selected curve. Save mid-sweep, change the coefficient and restore the original. A narrow overlay must close after a successful restore. A wide side panel should remain usable. Include the native Minis and continued keyboard entry.
 
 Compare the time to a usable first frame against the earlier [startup observations](EXECUTION_AND_CODING_LEDGER.md#e-132--cover-the-transition-between-opening-screens). Check slow, offline and interrupted starts with a returning profile. Include older History records, a large saved workspace, an early manual request and a stalled first script. Separate a new web visit, an offline reload, standalone HTML, native launch and standby promotion. Verify the first key and the presence of the progress bar on screen.
 
@@ -13,7 +15,7 @@ Recheck alternate input and display modes, saved graph calls and [answer memorie
 ### Accuracy and reference review
 
 1. Compare the instrument against the fx-CG100 software guide at the operation and workflow level, including menus, input limits, corrections, output formats, saved state and exceptions. Track all 17 apps plus the Settings tile. Keep coefficient editing, cancellation, table values, named memory and numerical warnings in the comparison.
-2. Start with the [reviewer guide](../REVIEWER_GUIDE.md) and the [conformance register](V3_CONFORMANCE_MATRIX.md). Retain the historical status. Map 73 findings, 106 reference capabilities, eight assurance areas and twelve reference groups to actual checks, documented differences and remaining risks on the tested revision.
+2. Use the [review index](V3_REVIEW_INDEX.md#reproduce-the-named-observations) and [reviewer guide](../REVIEWER_GUIDE.md) with fresh reports. Preserve the [historical register](V3_CONFORMANCE_MATRIX.md). The 52 rows without named math examples need direct workflow checks or other evidence. Review the 117 archived inputs without individual field judgments. Check root and intersection residuals, discontinuities, graph settings and linked spreadsheets. Keep observed interface behavior separate from mathematical accuracy and standards claims.
 3. Reproduce the [statistical reference checks](STATISTICAL_REFERENCE_CHECKS.md) on both input paths. Use independent answers and tolerances selected before comparison. Include civil engineering, economics, mathematics, laboratory science and university teaching workflows. Test plausible wrong inputs, ill-conditioned cases, recovery and repeat use. Report native and WASM agreement separately from numerical and display accuracy.
 4. Recheck the Windows multi-file interruption case, independent Ubuntu import and recovery work, and shutdown under load. Keep the prior findings visible until independently reviewed. Check [diagnostics](../DIAGNOSTICS.md) on the actual package using invented data and verify that opting out is respected.
 

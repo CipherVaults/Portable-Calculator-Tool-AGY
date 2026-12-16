@@ -1,5 +1,7 @@
 # PCT v3 conformance matrix
 
+For later observations, see the [review index](V3_REVIEW_INDEX.md) and [engineering ledger](EXECUTION_AND_CODING_LEDGER.md#e-145--uncover-the-result-after-restoring-history). The entries below retain their original scope and dates.
+
 **Wave 1 local integration qualification.** This register tracks 73 findings, 106 reference-guide capabilities, eight scientific assurance gates and twelve standards or reference mappings. The baseline columns preserve the pre-merge assessments at `14f4fe478e35f3c4fceef35eb59a00eea9c319bf` and the E-13 results at `c5953b3`. E-14 records the local runs on the integrated tree based on `ec871cf7a37bde81745b691904a2eadbd65fd80d`. [Execution ledger](EXECUTION_AND_CODING_LEDGER.md)
 
 **Reading a row.** **V** records the stated example on its named surface. **P** means the full acceptance scenario still needs evidence. A suffix such as **API**, **browser**, **Windows** or **reader** points to observations in the lookup below. **D** identifies a later milestone and **X** an exclusion. The engine column names the operation or host under test. A mixed tier can combine exact identities, rounded scalars and sampled geometry.

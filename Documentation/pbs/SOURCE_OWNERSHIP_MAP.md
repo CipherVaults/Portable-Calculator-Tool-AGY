@@ -1,6 +1,6 @@
 # Source & Ownership Map — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-16
 
 | Question / Domain | Single Authoritative Owner | Supporting / Derived Files |
 |---|---|---|
@@ -25,5 +25,6 @@
 | Scientific history wire format and replay | `crates/pcalc-api/src/store.rs`, `web/src/tools/scientific.js` | `web/src/tools/scientific-panels.js`, `web/src/tools/graphing.js`, `web/src/storage.js` |
 | Offline manual chapters and worked examples | `Documentation/manual-source/` | `scripts/build-manual.mjs`, `scripts/manual-qa.mjs` |
 | Statistics, inferential distributions and list files | `crates/graph-core/src/numerical/`, `crates/pcalc-api/src/stat_lists.rs` | `web/src/tools/stat-lab.js`, `stat-lists.js` in the same directory, and the statistics oracles in `scripts/` |
+| Feature review, case IDs and follow-up checks | [v3 review index](V3_REVIEW_INDEX.md) | [Historical matrix](V3_CONFORMANCE_MATRIX.md), [report cross-check](../../scripts/check-v3-review.mjs), [reviewer guide](../REVIEWER_GUIDE.md) |
 | Cross-surface mathematical accuracy | `scripts/math-stress-oracle.py`, `scripts/math-stress-qa.mjs` | `scripts/math-stress-ui.mjs`, `scripts/math-stress-graphs.mjs`, `scripts/math-stress-workspaces.mjs` |
 | Product artwork and Windows rendering | [Icon and wordmark sources](../../assets/README.md), `assets/icon-master.svg`, `assets/logo.svg`, `web/src/icons.js` | `scripts/render-icons.mjs`, `scripts/generate-icons.py`, `src-tauri/icons/`, `web/src/install-icons/`, `scripts/desktop-visual-qa.ps1` |

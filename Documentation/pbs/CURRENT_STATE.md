@@ -6,12 +6,21 @@
 
 ## v3.0.0 development review · 16 December 2026
 
+The current application review covers [af77658](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/af77658bd1c6cc1b50736dbf2139d040f2d47c59) on `dev`. [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49906972687) and the [engineering ledger](EXECUTION_AND_CODING_LEDGER.md#e-145--uncover-the-result-after-restoring-history) separate the tested build from remaining acceptance decisions. Release, promotion and independent verification remain open.
+
+* **Graph editing** now preserves unfinished formulas when switching between the two graph apps. When both edit the same row you can compare the changes before drawing. [Draft handling](EXECUTION_AND_CODING_LEDGER.md#e-142--preserve-unsubmitted-graph-edits)
+* **Dynamic Graph** keeps domain limits and shading, can isolate a curve, and offers controlled playback with trails. Chapter 23 illustrates setup, playback and saving. [Decimal steps and timing](EXECUTION_AND_CODING_LEDGER.md#e-144--keep-decimal-steps-and-playback-in-sync)
+* **History** closes an overlay after restoring the calculation and leaves a side panel available. Check the restored value, focus and first subsequent key.
+* The [review index](V3_REVIEW_INDEX.md) connects the original 199 questions to cases and further work. The [continuation record](CONTINUATION_STATE.md) covers open numerical, device, packaging and recovery checks.
+
+## Earlier input and display review · 16 December 2026
+
 The latest revision covered here is [88bdfba](EXECUTION_AND_CODING_LEDGER.md#e-140--keep-long-answers-visible) on `dev`. [Both hosted jobs](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49809125268) passed. Release, promotion, independent verification and owner acceptance remain open.
 
 * In [Calculate](EXECUTION_AND_CODING_LEDGER.md#e-138--group-fractions-entered-from-the-keypad), stacked and mixed fractions keep their grouping. Check old formulas before reuse. Long answers retain their final digits and exponent. The expression can scroll on its own.
 * [Copying](EXECUTION_AND_CODING_LEDGER.md#e-137--copy-a-calculation-and-protect-menu-input) preserves the entered formula and answer. A menu now protects the draft underneath. History can open a row with an unreadable warning.
 * [Opening progress](EXECUTION_AND_CODING_LEDGER.md#e-136--show-progress-before-layout) includes the final preparation step. The separate [shutdown timing test](EXECUTION_AND_CODING_LEDGER.md#e-139--test-the-shutdown-deadline) checks the logo boundary.
-* **Known draft issue on this revision.** Drawing in Graph & Table or Dynamic Graph can discard unfinished edits in the other app. Finish the edit before switching. See [Continuation State](CONTINUATION_STATE.md) for this issue and the remaining numerical, hardware and recovery checks.
+* **Known draft issue on this revision.** Drawing in Graph & Table or Dynamic Graph can discard unfinished edits in the other app. The [later repair](EXECUTION_AND_CODING_LEDGER.md#e-142--preserve-unsubmitted-graph-edits) covers the recorded scenario.
 
 ## Earlier graph review · 16 December 2026
 

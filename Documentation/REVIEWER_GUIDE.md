@@ -6,6 +6,8 @@ The offline **Manual → Technical reference** explains Precision and limits, Nu
 
 ## Finding the evidence
 
+Find the feature in the [review index](pbs/V3_REVIEW_INDEX.md). It links case IDs to the reports, related checks and a further exercise for each row. Use the [reproduction steps](pbs/V3_REVIEW_INDEX.md#reproduce-the-named-observations) before interpreting a past result on a new build.
+
 | ID | Question | First place to inspect | Further evidence needed |
 | --- | --- | --- | --- |
 | SA3-01 | Which functions and numerical tiers are in scope? | [Coverage and limits by feature](pbs/V3_CONFORMANCE_MATRIX.md), [method cards](SCIENTIFIC_METHODS_AND_LIMITS.md) | Exact source revision, changes, flags, binary and asset digests |
