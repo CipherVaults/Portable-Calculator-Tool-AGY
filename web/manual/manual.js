@@ -80,8 +80,8 @@
     contrast = allow(args.contrast, contrasts) || allow(saved("contrast"), contrasts) || "high";
     scale = allow(args.scale, scales) || allow(saved("scale"), scales) || "100";
   }
-  function paint() {
-    if (preparing || !active()) return;
+  function paint(firstPage = false) {
+    if (!firstPage && (preparing || !active())) return;
     const selected = keyFocus || hover || anchor;
     if (lastPaint !== selected) {
       for (const node of live.querySelectorAll("[data-id]")) {
@@ -95,7 +95,7 @@
       const link = el('nav [data-id="' + anchor + '"]');
       link.setAttribute("aria-current", "location");
       const strip = el(".reader-nav-list");
-      if (!drawer().open && strip.clientHeight && !hover && !el("nav input").value &&
+      if (!firstPage && !drawer().open && strip.clientHeight && !hover && !el("nav input").value &&
           !strip.matches(":hover, :focus-within")) {
         const box = link.getBoundingClientRect(), rail = strip.getBoundingClientRect();
         if (box.top < rail.top || box.bottom > rail.bottom) {
@@ -116,7 +116,7 @@
       previousHeading = "";
     }
     let heading = anchor;
-    for (const h of article(anchor).querySelectorAll("[data-anchor]")) {
+    if (!firstPage) for (const h of article(anchor).querySelectorAll("[data-anchor]")) {
       if (h.getBoundingClientRect().top > 8) break;
       heading = h.dataset.anchor;
     }
@@ -126,7 +126,7 @@
       const current = outline().querySelector('[data-chapter="' + heading + '"]');
       current.setAttribute("aria-current", "location");
       const track = el(".reader-outline");
-      if (track.clientHeight && !track.matches(":hover, :focus-within")) {
+      if (!firstPage && track.clientHeight && !track.matches(":hover, :focus-within")) {
         const area = track.getBoundingClientRect(), item = current.getBoundingClientRect();
         if (item.top < area.top || item.bottom > area.bottom) track.scrollTop += item.top - area.top - 90;
       }
@@ -382,9 +382,17 @@
     hover = keyFocus = null;
     applyTheme();
     layout();
+    // The top of a fresh book is known before the first layout. Set its
+    // outline and selection while hidden. Only saved positions need measuring.
+    const firstPage = opening && !id && (!pos || pos.start);
+    if (firstPage) {
+      anchor = slugs[0];
+      paint(true);
+    }
     if (opening && !dialog.open) dialog.showModal();
     preparing = false;
-    if (id) activate(id);
+    if (firstPage) dialog.scrollTop = 0;
+    else if (id) activate(id);
     else restore(pos);
   }
   function present() {
@@ -415,7 +423,8 @@
     function afterFrame(fn) {
       timer = setTimeout(() => { stop(); fn(); }, 180);
       frame = requestAnimationFrame(() => {
-        frame = requestAnimationFrame(() => { stop(); fn(); });
+        clearTimeout(timer);
+        timer = setTimeout(fn, 0);
       });
     }
     function clear() {
@@ -709,7 +718,7 @@
   live.addEventListener("pointerleave", () => { hover = null; paint(); });
   live.addEventListener("focusin", e => {
     keyFocus = fromKeyboard || e.target.matches(":focus-visible") ? e.target.closest("[data-id]")?.dataset.id : null;
-    paint();
+    if ((keyFocus || hover || anchor) !== lastPaint) paint();
   });
   live.addEventListener("focusout", () => { keyFocus = null; paint(); });
 })();
