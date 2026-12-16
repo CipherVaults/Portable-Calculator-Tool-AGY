@@ -37,11 +37,16 @@ Open **Manual → Finding your way around** to find the HOME map and the functio
 ## More ways to work
 
 - Financial shows the other valid rates when cash flows have several internal rates of return. It distinguishes a repeated answer, no solution and a calculation it could not verify. Expand the cash flows to see what was used. Restore keeps the original payments even if a worksheet list has changed.
+- A vector result appears in **Vct Ans** and as a row in **Mat Ans**. A matrix with one row or one column updates both memories. A larger matrix changes only **Mat Ans**. A single number leaves both memories as they were.
 - Store named matrices and vectors, work with complex matrix entries and solve polynomials up to degree six. Spreadsheet supports 2,048 cells. Recurrence can produce 999 rows.
 - Use weighted regression, binomial confidence intervals and one-way Welch ANOVA. The calculator distinguishes exact expressions, decimal arithmetic and numerical estimates. [Methods and limits](SCIENTIFIC_METHODS_AND_LIMITS.md) explains where rounding and search bounds matter.
 - A vertical hyperbola now shows the correct formula. Axis-aligned conics preserve zero coordinates and small offsets. Regression plots also work in the single-file calculator.
 - Graph labels keep their natural width. The plot looks for space around curves and markers. The accessible description retains the full formulas.
 - Switch languages while editing. Graph ranges keep their numerical meaning when the decimal separator changes. Japanese, Chinese and Korean keyboard composition can finish before the calculator handles a command.
+
+## When opening takes longer
+
+On a slow start, a progress bar shows which part of the calculator or manual is opening. If the wait continues, choose **Try again** when it appears, or leave the window open to let it finish. If the browser only shows the PCT mark and the bar never advances, reload the page once your connection is back.
 
 ## Windows and offline use
 

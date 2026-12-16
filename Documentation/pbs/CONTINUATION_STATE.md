@@ -1,12 +1,12 @@
 # Continuation State — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-12-15
+**Last updated:** 2026-12-16
 
-## Active v3.0.0 work · 15 December 2026
+## Active v3.0.0 work · 16 December 2026
 
-Start from [E-115](EXECUTION_AND_CODING_LEDGER.md#e-115--read-signs-and-tables-in-print). Compare Mat Ans and Vct Ans after a vector, a single row, a single column, a scalar, an explicit save and reopening the calculator. A planar cross product left an earlier matrix visible in Mat Ans. Check complex components, unsupported shapes, old drafts, list transfer and the manual in each language. Keep the independent named registers intact.
+Start from [E-125](EXECUTION_AND_CODING_LEDGER.md#e-125--keep-all-browser-groups-in-the-hosted-checks). Keep the [slow-start observations](EXECUTION_AND_CODING_LEDGER.md#e-124--cover-the-first-web-requests) with the earlier timeouts. Recheck the time from pressing Manual to a usable page, search and repeated visits. Include a deep section, right-to-left text, the first keystroke and a saved draft. Separate a fresh web start, offline reload, standalone HTML, native launch and standby promotion. Check the mark and bar on screen as well as the readiness event.
 
-Recheck saved graph calls in History, clipboard and export after editing the original coefficients. Verify the script retry with a saved Scientific draft, a cold first visit, an installed web app and an update from an older build. Keep both web outputs, Windows portable and installer builds and Linux in scope. Do not run a publishing workflow to perform a test.
+Recheck saved graph calls in History, clipboard and export after editing the original coefficients. Compare the saved formula and value with a new calculation against the edited graph. Verify the [answer registers](EXECUTION_AND_CODING_LEDGER.md#e-117--share-compatible-matrix-and-vector-answers) on hardware. Keep both web outputs, Windows portable and installer builds and Linux in scope. Do not run a publishing workflow to perform a test.
 
 ### Accuracy and reference review
 

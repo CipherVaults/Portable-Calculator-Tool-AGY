@@ -1127,3 +1127,73 @@ Local Chromium output covered all 12 languages on A4 and US Letter. The 24 PDFs 
 ### Processor contention
 
 In a separate local run of `node scripts/math-stress-qa.mjs --v3-sprint` under heavy CPU load, 635 of 645 interface observations passed. Nine checks timed out waiting for startup and one waiting for HOME. The failures affected three 3D Graph checks and seven Statistics checks. All 547 engine cases passed. On the same revision a repeat with the original time limits passed 645 interface observations, 547 engine cases, 96 sprint checks, 49 additional engine cases and four additional interface checks. Keep both outcomes in the performance review. Neither run establishes a minimum hardware requirement.
+
+## Development review · 16 December 2026
+
+## E-116 · Record the reference review
+
+[3c27eed](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/3c27eedbd81748e37f342b0f8e1d12ad4bdb4b99) · Tree `ca292c9fd814cbc1a9f20d3d5678fb1d9a8b16d4` · [Run 49612442846](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49612442846) passed on Windows and Ubuntu
+
+Updated the status and continuation records through E-115. The first overloaded run and the successful repeat remain recorded together.
+
+## E-117 · Share compatible matrix and vector answers
+
+[1f88742](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/1f8874209c1a45988c3ea436c52bfb3faa6a3f71) · Tree `6b89a23de2a8ce05694001a4b34a1fe988236a7b` · [Run 49625003886](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49625003886) passed on Windows and Ubuntu
+
+The [register checks](../../scripts/matrix-entry-qa.mjs) exercise all 12 languages. A vector answer updates Vct Ans and a row in Mat Ans. A single matrix row or column updates Vct Ans. A larger matrix updates Mat Ans alone. A scalar leaves both memories intact. The manual explains these cases. The 24 A4 and Letter editions contain 1,742 pages in total. Page counters and the register comparison were checked. Human review covered selected pages. Confirm the vector orientation on hardware.
+
+## E-118 · Open one manual language at a time
+
+[dd4db92](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/dd4db921ecddf5b2871f87a31a3d8e6474f364c5) · Tree `a2bfa95d987bbea6cf80aebfb37303dc38362fee` · [Run 49637027889](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49637027889) caught a chapter jump on Ubuntu and timed out in Windows Settings
+
+The standalone calculator now stores shared element templates. A language opens from a sequence of template references and plain text. The [reader checks](../../scripts/manual-navigation-qa.mjs) compare the resulting document with the separate manual. On screen the browser can defer distant chapters. The print layout still includes the whole manual. A rapidly selected chapter could move when the chapter above it finished layout.
+
+## E-119 · Keep a chapter jump on its destination
+
+[9633a41](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/9633a41a1feffcbc38705b399c9927687a964e2d) · Tree `ae8cce9f903427b40ffd318f40129898d18fcb87` · [Run 49646841198](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49646841198) passed on Windows and Ubuntu
+
+The reader prepares the destination and its preceding chapter before aligning the chosen passage. Three local runs of `node scripts/manual-qa.mjs` each checked 528 chapter instances and 144 worked links. A further 220 fresh and 176 in-page destinations were checked. The tests inspect the on-screen offset as well as the selected chapter.
+
+## E-120 · Show progress during a slow start
+
+[664fab8](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/664fab8b4d838be2dde7fdc68c89fa791e04ddea) · Tree `5b450481ef1766cfc10e37013f5de57571fd39a5` · [Run 49666278829](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49666278829) passed on Ubuntu and on a second Windows attempt
+
+A half-second delay keeps quick starts clear. The bar advances with actual startup work. The separate reader counts the translated templates as they arrive. A dormant Mini stays hidden. A failed web request can retry once without starting a second editable session. A longer wait offers an explicit retry. The first Windows Settings attempt timed out.
+
+## E-121 · Skip a redundant initial layout
+
+[5803c9a](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/5803c9a94d1d6e40748cf9bc6810b9b3a02ec8dd) · Tree `80cb784231ea197743c2e442e5733adc7fe25ef8` · [Run 49678712157](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49678712157) passed on Ubuntu and timed out in Windows Settings
+
+A fresh Scientific panel starts at the top without a scroll write. Later switches still reset the position. The first local boot run reported a network buffer error. Two reruns passed. An unthrottled fresh web visit remained slower in the local sample.
+
+## E-122 · Decode sound and engine data once
+
+[af1e8f9](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/af1e8f969a01e29979e6e58f0ae91849cff3f3bb) · Tree `720328d713c624fe39980a94cf967fff2b6d015c` · [Run 49683273141](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49683273141) passed on Ubuntu and timed out in Windows Settings
+
+The embedded calculator engine and the selected sound bank use one typed-array decoder with a single-loop fallback. Local checks included 25 audio tests, 19 browser byte comparisons on both paths, 216 comparison launches and three interrupted updates. Decoding improved. Overall times also depend on the processor and resource delivery.
+
+## E-123 · Start the longest browser groups first
+
+[a1fcb60](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/a1fcb607093435bc043d01209bb9e8062074be01) · Tree `af3bf38db6a8da51b044048c77ad9cda34ab252a` · [Run 49687685042](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49687685042) passed on Ubuntu and timed out in Windows Settings
+
+All 41 calls retained the same arguments. Two Windows runs of `node scripts/settings-qa.mjs` took 301 and 309 seconds locally with four concurrent groups. The hosted Windows job still reached the existing eight-minute step limit.
+
+## E-124 · Cover the first web requests
+
+[f842cfd](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/f842cfdbd99dffb9654f477cfbb3f1fc6b13a341) · Tree `70d5393e2f4c630c16db02d25d43fb0481ea05aa`
+
+A self-contained PCT mark and short bar can appear before the first script and stylesheet arrive. The localized meter takes over when its palette is ready. A delayed first script still relies on the browser for a manual reload. Neither the operating system's process launch nor the first HTML response can be painted by the page.
+
+Local Chromium checks covered 72 delayed starts across 12 languages, three themes and two viewport sizes with 150% text. All 36 Mini retries and 36 delayed completions recovered. Eleven early-resource checks sampled the pixels of the indicator. A first attempt sampled a blank frame during heavy contention. The repeat measured the visible mark separately from the browser's first paint timestamp. Three interrupted service worker upgrades retained a draft and recovered offline.
+
+In 216 launches with three revisions, two formats, three CPU settings and two visits per context, every first digit reached the display. With 6× CPU throttling, the medians of six first visits per cell changed from 2,851 to 2,444 ms for the served calculator and from 4,287 to 3,816 ms for standalone HTML between E-119 and E-124. With no imposed slowdown the fresh web median rose from 652 to 780 ms. Background activity varied. These observations do not establish minimum hardware or a speed guarantee.
+
+A clean Windows checkout passed `node scripts/math-stress-qa.mjs --v3-sprint` with 96 sprint cases, 547 engine cases, 645 interface observations and 547 matched results. All 49 additional engine and four additional interface checks passed. The [professional checks](PROFESSIONAL_REFERENCE_CHECKS.md) still have two secondary raw probability fields outside the strict tolerance. The tray, native stress, browser boot, manual, safety and security suites passed locally. E-124 and E-125 were pushed together.
+
+## E-125 · Keep all browser groups in the hosted checks
+
+[1b56ca3](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/1b56ca392e968c8a75ac0a3c6336f77edbefb6ae) · Tree `6bdbdb0a20676638252bd883fa99fd6dd4b2a28a` · [Run 49696203907](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49696203907) passed on Windows and Ubuntu
+
+Run `node scripts/settings-qa.mjs`, `node scripts/date-results-qa.mjs` and `node scripts/units-locale-qa.mjs` together. Settings runs 31 groups. Ten input and display groups now run with the locale suite. Both share a [bounded queue](../../scripts/browser-groups.mjs) that reports failures after all tasks finish. The shared profile stays sequential.
+
+Local Windows runs passed all 41 groups, 72 Date results and 1,296 Units conversions. The groups took 280 and 215 seconds respectively, excluding the separate Date and Units checks. Two injected failures in a synthetic queue reached the caller after all 12 tasks completed. The web manifest and standalone HTML matched E-124. No workflow or timeout changed.

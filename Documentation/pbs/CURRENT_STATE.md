@@ -1,12 +1,20 @@
 # Current State — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-12-15
+**Last updated:** 2026-12-16
 **PBS Version:** AI PBS v1.1
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
 
-## v3.0.0 development review · 15 December 2026
+## v3.0.0 development review · 16 December 2026
 
-The latest code recorded here is [2805d1b](EXECUTION_AND_CODING_LEDGER.md#e-115--read-signs-and-tables-in-print) on `dev`. The [development ledger](EXECUTION_AND_CODING_LEDGER.md#development-review--15-december-2026) identifies the tested revisions, failures and follow-up checks. Release, promotion and owner acceptance remain open.
+The latest revision covered here is [1b56ca3](EXECUTION_AND_CODING_LEDGER.md#e-125--keep-all-browser-groups-in-the-hosted-checks) on `dev`. The [review through E-125](EXECUTION_AND_CODING_LEDGER.md#development-review--16-december-2026) includes the earlier failures. Release, promotion, independent verification and owner acceptance remain open.
+
+* [Slow openings](EXECUTION_AND_CODING_LEDGER.md#e-124--cover-the-first-web-requests) have a progress display and a manual retry. A suspended Mini stays out of sight. Under CPU throttling the first digit arrived sooner in the tested desktop browser. Fresh web starts without throttling need more work.
+* [Answer memories](EXECUTION_AND_CODING_LEDGER.md#e-117--share-compatible-matrix-and-vector-answers) share compatible results. Check the orientation of a recalled vector on hardware. The [manual](EXECUTION_AND_CODING_LEDGER.md#e-119--keep-a-chapter-jump-on-its-destination) has 44 chapters in each of 12 languages. Navigation checks count 696 screenshots, 2,052 anchors and 3,264 links.
+* The language tests now include [ten localized input and display groups](EXECUTION_AND_CODING_LEDGER.md#e-125--keep-all-browser-groups-in-the-hosted-checks). [Both hosted jobs](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49696203907) passed. Run both the Settings and locale suites. See [Continuation State](CONTINUATION_STATE.md) for the outstanding platform, performance and numerical checks.
+
+## Earlier v3.0.0 development review · 15 December 2026
+
+The 15 December review covered [2805d1b](EXECUTION_AND_CODING_LEDGER.md#e-115--read-signs-and-tables-in-print) on `dev`. The [development ledger](EXECUTION_AND_CODING_LEDGER.md#development-review--15-december-2026) identifies the tested revisions, failures and follow-up checks. Release, promotion and owner acceptance remain open.
 
 * New Scientific profiles open in [Calculate](EXECUTION_AND_CODING_LEDGER.md#e-94--opening-screen). The calculator Settings key and HOME tile offer Calculate, HOME or the last app. The companion can follow the calculator or show a separate view. The three [calculator finishes](EXECUTION_AND_CODING_LEDGER.md#e-93--independent-calculator-finishes) stay independent of the app theme. The selected finish also controls the brief shutdown signature.
 * [Key sounds](EXECUTION_AND_CODING_LEDGER.md#e-96--powered-off-keys) default to on in new profiles. Stored choices are preserved. The keys still respond physically when the screen is off. Only ON wakes the calculator.
