@@ -36,6 +36,7 @@ Open **Manual → Finding your way around** to find the HOME map and the functio
 
 ## More ways to work
 
+- In Calculate, expand a graph result to see the saved formula, inputs and angle. **Copy result** gives you the value. **Copy steps** adds the working. In History, **Restore original** keeps the old answer. Choose **Recalculate with current graph** to use your edited curves instead.
 - Financial shows the other valid rates when cash flows have several internal rates of return. It distinguishes a repeated answer, no solution and a calculation it could not verify. Expand the cash flows to see what was used. Restore keeps the original payments even if a worksheet list has changed.
 - A vector result appears in **Vct Ans** and as a row in **Mat Ans**. A matrix with one row or one column updates both memories. A larger matrix changes only **Mat Ans**. A single number leaves both memories as they were.
 - Store named matrices and vectors, work with complex matrix entries and solve polynomials up to degree six. Spreadsheet supports 2,048 cells. Recurrence can produce 999 rows.
@@ -46,7 +47,7 @@ Open **Manual → Finding your way around** to find the HOME map and the functio
 
 ## When opening takes longer
 
-On a slow start, a progress bar shows which part of the calculator or manual is opening. If the wait continues, choose **Try again** when it appears, or leave the window open to let it finish. If the browser only shows the PCT mark and the bar never advances, reload the page once your connection is back.
+On a slow start, a progress bar shows which part of the calculator or manual is opening. If the wait continues, choose **Try again** when it appears, or leave the window open to let it finish. If the browser shows **Reload PCT**, use that link when your connection returns. If only the PCT mark stays on screen, reload the page in your browser.
 
 ## Windows and offline use
 

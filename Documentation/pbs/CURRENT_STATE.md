@@ -6,7 +6,15 @@
 
 ## v3.0.0 development review · 16 December 2026
 
-The latest revision covered here is [1b56ca3](EXECUTION_AND_CODING_LEDGER.md#e-125--keep-all-browser-groups-in-the-hosted-checks) on `dev`. The [review through E-125](EXECUTION_AND_CODING_LEDGER.md#development-review--16-december-2026) includes the earlier failures. Release, promotion, independent verification and owner acceptance remain open.
+The latest revision covered here is [2f84f79](EXECUTION_AND_CODING_LEDGER.md#e-133--keep-graph-inputs-with-saved-answers) on `dev`. [Both hosted jobs](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49734186726) passed. Release, promotion, independent verification and owner acceptance remain open.
+
+* [Opening the calculator](EXECUTION_AND_CODING_LEDGER.md#e-132--cover-the-transition-between-opening-screens) now keeps a progress indicator through the transition to the themed display. A long wait offers a manual retry. A parked Mini stays hidden. A delay before the first response and a blocked first script remain separate cases.
+* The [manual](EXECUTION_AND_CODING_LEDGER.md#e-127--assemble-one-manual-language-at-a-time) builds one language at a time. A hidden Windows reader starts unfocused. A slow first opening inside the standalone file shows progress. Reopening in the same language reuses the previous document.
+* [Saved graph calculations](EXECUTION_AND_CODING_LEDGER.md#e-133--keep-graph-inputs-with-saved-answers) distinguish the original result from a recalculation with edited curves. Restoring an earlier input no longer changes the live graph angle. See [Continuation State](CONTINUATION_STATE.md) for the remaining checks.
+
+## Earlier opening review · 16 December 2026
+
+The preceding review covered [1b56ca3](EXECUTION_AND_CODING_LEDGER.md#e-125--keep-all-browser-groups-in-the-hosted-checks) on `dev`. The [review through E-125](EXECUTION_AND_CODING_LEDGER.md#development-review--16-december-2026) includes the earlier failures. Release, promotion, independent verification and owner acceptance remain open.
 
 * [Slow openings](EXECUTION_AND_CODING_LEDGER.md#e-124--cover-the-first-web-requests) have a progress display and a manual retry. A suspended Mini stays out of sight. Under CPU throttling the first digit arrived sooner in the tested desktop browser. Fresh web starts without throttling need more work.
 * [Answer memories](EXECUTION_AND_CODING_LEDGER.md#e-117--share-compatible-matrix-and-vector-answers) share compatible results. Check the orientation of a recalled vector on hardware. The [manual](EXECUTION_AND_CODING_LEDGER.md#e-119--keep-a-chapter-jump-on-its-destination) has 44 chapters in each of 12 languages. Navigation checks count 696 screenshots, 2,052 anchors and 3,264 links.

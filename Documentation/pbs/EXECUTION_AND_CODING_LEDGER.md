@@ -1197,3 +1197,61 @@ A clean Windows checkout passed `node scripts/math-stress-qa.mjs --v3-sprint` wi
 Run `node scripts/settings-qa.mjs`, `node scripts/date-results-qa.mjs` and `node scripts/units-locale-qa.mjs` together. Settings runs 31 groups. Ten input and display groups now run with the locale suite. Both share a [bounded queue](../../scripts/browser-groups.mjs) that reports failures after all tasks finish. The shared profile stays sequential.
 
 Local Windows runs passed all 41 groups, 72 Date results and 1,296 Units conversions. The groups took 280 and 215 seconds respectively, excluding the separate Date and Units checks. Two injected failures in a synthetic queue reached the caller after all 12 tasks completed. The web manifest and standalone HTML matched E-124. No workflow or timeout changed.
+
+## Startup and recall review · 16 December 2026
+
+The following measurements use Windows and local Chromium with changing background activity. CPU throttling exercises slow paths. It cannot establish timings for a particular device. Each hosted run below identifies the tested revision.
+
+## E-126 · Record the first opening checks
+
+[131a4ca](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/131a4ca18bb9d565ab5a30248fbb2e6153ffbfdc) · Tree `3cd3e729dc4a14b7ca8675801fe9dae76771ff30`
+
+The preceding review records the measurements through E-125, including earlier timeouts, and explains how to recover from a long wait. Documentation only.
+
+## E-127 · Assemble one manual language at a time
+
+[55d8f1e](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/55d8f1e86807328afdcde5edea7d836e23cda7dd) · Tree `3f942ce1655b351d917510028d0eb57ee0d723d9` · [Run 49706317158](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49706317158) passed on Windows and Ubuntu
+
+Desktop and served readers now share inert element definitions. Each reader builds only its selected language. The editable HTML remains an independent reference. At 6× CPU slowdown, three visits per condition gave median times to the second frame after readiness of 4,562 → 3,485 ms for English desktop, 4,822 → 3,376 ms for an Arabic phone layout and 6,093 → 4,868 ms for Japanese desktop. The browser counted about 145,580 → 21,830 nodes. Reported JavaScript heap use increased from 2.36 to 3.58 MB. Neither measurement represents total process memory.
+
+## E-128 · Keep focus while a reader opens
+
+[7701034](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/770103418249f63fd27f02d7653e972d9a7632f1) · Tree `4fd29b6301e003c8eff64289c5f4f4e101265391` · [Run 49710818554](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49710818554) passed on Windows and Ubuntu
+
+An early hidden Windows reader could take focus in about 80 ms. After the change the new reader starts unfocused. In three openings, no sample showed it in the foreground before it was visible. A repeated request during the last opening produced one reader and a working Mini. Sampling cannot rule out shorter interruptions.
+
+## E-129 · Show progress inside the standalone reader
+
+[c0f66ad](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/c0f66adfd257332db9fbab78d1c52e0a6e4a0b37) · Tree `a9ba86e9a6ad87655a8f294f59d85f8295fe0d63`
+
+A slow first visit to the embedded manual gives the reader an exit during indexing and layout. Reopening reuses only a matching language. Search and hover state reset. Three visits per condition at 6× gave warm medians of 685 → 290 ms in English and 550 → 237 ms in Arabic. The first opening was slightly slower. Tested locally and pushed with E-130.
+
+## E-130 · Avoid measuring a hidden first chapter
+
+[beb8f4e](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/beb8f4ed9015acf95f8163bc02c22e035ea92b9c) · Tree `02d210e68558df9f14e3f8205fcfd821713ef283` · [Run 49717934206](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49717934206) passed on Windows and Ubuntu
+
+Skip the initial measurement when the reader already knows that it must open at the top. Keep the saved position and links to sections. In a separate comparison, first openings changed from 1,915 → 1,769 ms for English and 2,277 → 2,017 ms for Arabic at 6×. Japanese at 4× changed from 2,031 → 1,867 ms. The comparison covered 90 opens in 30 sessions. A further 22 cases checked all languages, Back, Escape, overlapping requests, printing, search, the first key and an existing draft.
+
+## E-131 · Keep Retry available on long waits
+
+[8a2be88](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/8a2be88f99ea7c423fae9f7989e64f0de1c9080b) · Tree `213a5831d0eb3ff16a126b95b76a606138b358b8`
+
+A real delay exposed an invalid variable reference in the timeout. Holding the program, workspace styles, engine or early styles separately for about 14 seconds now leaves a usable retry control. A keyboard retry and three uninterrupted completions accepted the first 7 exactly once. A slow launch never forces a reload. Tested locally and pushed with E-132.
+
+## E-132 · Cover the transition between opening screens
+
+[6cba12a](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/6cba12abaf0228fabd3f0830d80c895213f509e0) · Tree `fe9b30f14456b574f0113464aee6203eac50cf7c` · [Run 49729009376](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49729009376) passed on Windows and Ubuntu
+
+A previous prototype could lose the opening card for one frame when the stylesheet arrived. Keep the initial indicator visible until the themed one can take over. Hide unstyled controls and keep them out of keyboard navigation. If both scripts fail, the initial document offers **Reload PCT**. The link can be delayed while the parser is stalled on the first script.
+
+Nineteen recordings showed no sampled solid frame after the first non-solid frame. First non-solid frames ranged from 137 to 681 ms. The browser cannot display the card until it receives some HTML. Among 144 visits and reloads, 36 were offline. The 6× fresh web median through the frame after the first digit was 2,549 ms against 2,696 ms on the earlier build. Standalone was 4,018 ms against 3,855 ms. The host load varied. Treat these results as observations on this system. The measurements do not show a universal speedup.
+
+## E-133 · Keep graph inputs with saved answers
+
+[2f84f79](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/2f84f79bb85ff2e7a3fbf165ed89a3ce831daf2e) · Tree `dabd521821ec73ad5458969765c0f602a711aedd` · [Run 49734186726](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49734186726) passed on Windows and Ubuntu
+
+A Calculate row now preserves the inputs behind its graph call. History can show the saved functions, bounds, coefficients and angle. Copy steps includes the working. Restoring a row in degrees previously changed the live graph angle. Restore now leaves a radian graph in radians. An explicit change in Settings still updates both.
+
+The [recall test](../../scripts/function-recall-qa.mjs) uses a graph returning 22 at X = 1. After editing the graph, restoring the row gives 22, correcting the earlier input to X = 2 gives 97 with the stored graph and recalculating against the edited graph gives 11. A live sine check at 1 radian still gives 0.8414709848078965. Twelve language runs covered the operation, clipboard and CSV. Twelve layouts covered the History control.
+
+On this tree `node scripts/manual-qa.mjs` checked 44 chapters in each of 12 languages, 696 screenshots, 2,052 anchors and 3,264 links. Browser boot, Settings, Date, Units, safety, security, Windows tray and desktop stress checks passed. A clean Windows checkout ran `node scripts/math-stress-qa.mjs --v3-sprint` with 96/96 references, 547/547 engine cases, 547/547 native and WASM matches, 645/645 interface observations, 49/49 additional engine checks and 4/4 additional interface checks. `node scripts/professional-reference.mjs --integrals --tails --ui` ran 718 checks. All 126 preferred answers matched, while [two secondary binary64 comparisons](PROFESSIONAL_REFERENCE_CHECKS.md) remain outside the raw target. Three interrupted offline updates retained the test result. Independent review, package checks and physical hardware comparisons remain open.
