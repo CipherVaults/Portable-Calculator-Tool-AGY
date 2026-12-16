@@ -500,10 +500,35 @@ async function boot() {
     if (nativeWindows) revealNativeWindow();
     return;
   }
-  // If just the prepaint script was interrupted, activate the sheet here.
-  if (!window.pcalcStyles) {
-    const sheet = document.querySelector('link[data-workspace-style]');
-    if (sheet) sheet.media = "all";
+  const shell = document.getElementById("pctPendingShell");
+  if (shell) {
+    // Without prepaint there is no stylesheet watcher. Wait for a pending
+    // print-media sheet, then require both styles before exposing controls.
+    if (!window.pcalcStyles) {
+      const launchStyle = document.querySelector('link[rel="stylesheet"][href="./styles/launch.css"]');
+      const workspace = document.querySelector("link[data-workspace-style]");
+      // A failed request may leave a sheet object whose rules cannot be read.
+      function styled() {
+        try {
+          return Boolean(launchStyle?.sheet?.cssRules.length && workspace?.sheet?.cssRules.length);
+        } catch {
+          return false;
+        }
+      }
+      if (!styled() && document.readyState !== "complete") {
+        await new Promise(resolve => window.addEventListener("load", resolve, { once: true }));
+      }
+      if (!styled()) {
+        document.documentElement.dataset.engineReady = "error";
+        const retry = document.querySelector("#pctFirstWait [data-script-retry]");
+        retry.setAttribute("visibility", "visible");
+        retry.querySelector("a").focus();
+        if (nativeWindows) revealNativeWindow();
+        return;
+      }
+      workspace.media = "all";
+    }
+    shell.replaceWith(...shell.childNodes);
   }
   // A parked Mini has no session. Start measuring only on promotion.
   try {

@@ -248,13 +248,17 @@
       // Laying it out earlier can delay the very first progress frame.
       if (step >= 5) root.removeAttribute("data-boot-wait");
       // Parsing a long document can outlast the initial timer.
-      if (book && step === 2 && !screen && performance.now() >= 500) {
+      if (book && step === 2 && !screen && performance.now() >= grace) {
         clearTimeout(timer);
         show();
       }
       if (!screen) return;
-      var image = document.getElementById("appThemeIcon") || document.querySelector(".pct-reader");
-      var src = image?.dataset[root.dataset.theme];
+      // The app header may still be in flight. The three embedded marks
+      // also keep a different launcher preference from changing the card.
+      var image = document.querySelector('script[data-split-styles], link[data-launcher][type="image/svg+xml"]');
+      var theme = root.dataset.theme;
+      var src = image?.dataset[theme === "terminal" ? "obsidian" : theme] ||
+        (document.getElementById("appThemeIcon") || document.querySelector(".pct-reader"))?.dataset[theme];
       if (src && mark.getAttribute("src") !== src) {
         mark.setAttribute("src", src);
         mark.hidden = false;
@@ -375,7 +379,10 @@
     // Count time spent fetching this page. A standby Mini starts its
     // own clock on promotion, even if the page has been parked for hours.
     var elapsed = promoted ? 0 : (window.performance?.now() || 0);
-    timer = setTimeout(show, Math.max(0, 500 - elapsed));
+    // A visible browser tab needs feedback as soon as a pause is noticeable.
+    // Native windows stay hidden until ready and keep the longer grace.
+    var grace = window.__TAURI__?.core?.invoke ? 500 : 120;
+    timer = setTimeout(show, Math.max(0, grace - elapsed));
     return { advance: advance, finish: finish, manualCard: manualCard, visible: function () { return !!screen; } };
   }
 
@@ -386,6 +393,8 @@
   function watchStyles() {
     if (!document.currentScript?.hasAttribute("data-split-styles")) return;
     firstWait = document.getElementById("pctFirstWait");
+    // From here the localized retry control takes over.
+    firstWait?.querySelector("[data-script-retry]")?.remove();
     window.pcalcStyles = new Promise(function (resolve) {
       var loaded = new Set();
       function observe(event) {

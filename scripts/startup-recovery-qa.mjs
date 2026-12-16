@@ -69,6 +69,7 @@ async function verifySlowStart(context, base) {
   ];
   try {
     await verifyFirstResources(tab, base);
+    await verifyMissingPalette(tab, base);
     for (const [resource, theme, lang, phase] of stages) {
       const pattern = "**/" + resource;
       let release;
@@ -136,6 +137,57 @@ async function verifySlowStart(context, base) {
     console.log("Launch progress OK. First paint and recovery, delayed script, stylesheet and engine, RTL, three finishes, recovery and first key.");
   } finally {
     await tab.close();
+  }
+}
+
+async function verifyMissingPalette(tab, base) {
+  for (const file of ["styles/app.css", "styles/launch.css"]) {
+    const css = "**/" + file;
+    await tab.route("**/src/prepaint.js", route => route.abort("aborted"));
+    await tab.route(css, route => route.abort("aborted"));
+    await tab.goto(base + "/?view=standard&lang=ar&theme=retro");
+    await tab.waitForSelector('html[data-engine-ready="error"]', { state: "attached" });
+    assert.equal(tab.workers().length, 0);
+    assert.equal(await tab.locator(".app").first().isVisible(), false);
+    const reload = tab.getByRole("link", { name: "Reload Portable Calculator Tool" });
+    assert.ok(await reload.evaluate(link => link === document.activeElement));
+    await tab.unroute(css);
+    await tab.unroute("**/src/prepaint.js");
+    await reload.click();
+    await tab.waitForSelector('html[data-engine-ready="true"]', { state: "attached" });
+    assert.equal(await tab.locator("#pctPendingShell").count(), 0);
+    assert.equal(await tab.locator("html").getAttribute("lang"), "ar");
+    await tab.locator('[data-std-key="7"]').click();
+    await tab.waitForFunction(() => document.getElementById("stdDisplay").textContent.trim() === "7");
+  }
+}
+
+// When both scripts are missing there is no JavaScript to supply a button.
+// The HTML alone must offer a keyboard route back to this same URL.
+async function verifyNoScripts(browser, base) {
+  const page = await browser.newPage({ serviceWorkers: "block" });
+  let lost = true;
+  const route = request => lost ? request.abort("aborted") : request.continue();
+  const start = base + "/?view=standard&lang=ja&theme=daylight";
+  try {
+    await page.route("**/src/prepaint.js", route);
+    await page.route("**/src/main.js*", route);
+    await page.goto(start);
+    const reload = page.getByRole("link", { name: "Reload Portable Calculator Tool" });
+    await reload.waitFor({ timeout: 24000 });
+    assert.equal(page.workers().length, 0);
+    assert.equal(await page.locator(".app").first().isVisible(), false);
+    lost = false;
+    await reload.press("Enter");
+    await page.waitForSelector('html[data-engine-ready="true"]', { state: "attached" });
+    assert.equal(page.url(), start);
+    assert.equal(await page.locator("html").getAttribute("lang"), "ja");
+    assert.equal(await page.locator("html").getAttribute("data-theme"), "daylight");
+    assert.equal(page.workers().length, 1);
+    await page.locator('[data-std-key="7"]').click();
+    await page.waitForFunction(() => document.getElementById("stdDisplay").textContent.trim() === "7");
+  } finally {
+    await page.close();
   }
 }
 
@@ -219,7 +271,7 @@ export async function verifyStartupRecovery(browser, server) {
     assert.deepEqual(scripts, [""]);
     assert.equal(workers, 1);
     assert.deepEqual(errors, []);
-    await verifySlowStart(ctx, server.url);
+    await Promise.all([verifySlowStart(ctx, server.url), verifyNoScripts(browser, server.url)]);
     console.log("Startup recovery OK. Lost module and stylesheet, single retry, one Worker, " +
       labels.size + " recovery languages, keyboard restart and retained draft.");
   } finally {

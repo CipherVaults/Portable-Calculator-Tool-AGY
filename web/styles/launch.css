@@ -9,7 +9,7 @@
   font-family: var(--font-ui);
 }
 :root[data-settings-pending] body { visibility: hidden; }
-:root[data-boot-wait][data-settings-pending] body > :not(.pct-opening, .reader-dialog) { display: none; }
+:root[data-boot-wait][data-settings-pending] body > :not(#pctFirstWait, .pct-opening, .reader-dialog) { display: none; }
 .pct-opening {
   position: fixed;
   inset: 0;

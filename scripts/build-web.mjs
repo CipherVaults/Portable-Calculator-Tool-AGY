@@ -338,9 +338,18 @@ function packageModules(standalone) {
   }).join("\n\n");
 }
 
+function appMark(file) {
+  return "data:image/svg+xml;base64," + readFileSync(join(ROOT, "assets", file)).toString("base64");
+}
+
+function launchMarks() {
+  return ["obsidian", "daylight", "retro"]
+    .map(k => ' data-' + k + '="' + appMark("icon-" + k + ".svg") + '"').join("");
+}
+
 // Even the first script and stylesheet can be held up on a slow link.
 // This self-contained image can paint while the HTML parser waits for
-// either one. Its half-second delay is local to the image, so a quick
+// either one. Its short delay is local to the image, so a quick
 // launch stays quiet. No inline script, event handler or CSS is needed.
 function initialProgress(tokens) {
   const ink = name => {
@@ -353,7 +362,7 @@ function initialProgress(tokens) {
   if (icon === logo) throw new Error("Unexpected launch mark dimensions");
   const diagram = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 190">
   <g visibility="hidden">
-    <set attributeName="visibility" to="visible" begin="0.5s" fill="freeze"/>
+    <set attributeName="visibility" to="visible" begin="0.12s" fill="freeze"/>
     <rect x="1" y="1" width="318" height="188" rx="20" fill="${ink("bg-surface")}" stroke="${ink("bg-surface-hover")}"/>
     ${icon}
     <text x="160" y="123" text-anchor="middle" font-family="system-ui" font-size="18" font-weight="bold"
@@ -368,6 +377,13 @@ function initialProgress(tokens) {
   <foreignObject x="50%" y="50%" width="294" height="116" transform="translate(-147 101)" font-family="system-ui" font-size="14">
     <div align="center"></div>
   </foreignObject>
+  <g data-script-retry visibility="hidden">
+    <set attributeName="visibility" to="visible" begin="12s" fill="freeze"/>
+    <a href="" aria-label="Reload Portable Calculator Tool">
+      <rect x="50%" y="50%" transform="translate(-96 100)" width="192" height="44" rx="7" fill="${ink("bg-surface")}" stroke="${ink("text-subtle")}"/>
+      <text x="50%" y="50%" transform="translate(0 128)" font-family="system-ui" font-size="16" font-weight="bold" text-anchor="middle" fill="${ink("text-primary")}">Reload PCT</text>
+    </a>
+  </g>
 </svg>`;
 }
 
@@ -388,11 +404,14 @@ function prepareServedApp() {
     '  <link rel="preload" as="script" href="./src/prepaint.js">',
     '  <link rel="preload" as="style" href="./styles/launch.css">',
     "</head>", "<body>", initialProgress(tokens),
-    '  <script data-split-styles src="./src/prepaint.js"></script>',
+    '  <script data-split-styles src="./src/prepaint.js"' + launchMarks() + '></script>',
     '  <link rel="stylesheet" href="./styles/launch.css">',
     '  <link rel="stylesheet" data-workspace-style media="print" href="./styles/app.css">',
     module,
-  ].join("\n"));
+    // Keep every control out of view and the tab order even if both the
+    // bootstrap and its stylesheet are unavailable.
+    '<div id="pctPendingShell" hidden inert>',
+  ].join("\n")).replace("</body>", "</div>\n</body>");
   const readCss = file => readFileSync(join(WEB_SRC, file), "utf8");
   const launchCss = CSS_ORDER.slice(0, 3).map(readCss).join("\n");
   const css = CSS_ORDER.slice(3).map(readCss).join("\n");
@@ -471,9 +490,6 @@ function prepareSingleFileHtml(manualBody) {
   checkInlineScript(jsBundle, "standalone-app.js");
   new Script(workerSrc, { filename: "standalone-worker.js", displayErrors: false });
   const wasmB64 = readFileSync(ENGINE_WASM).toString("base64");
-  const appMark = (file) => "data:image/svg+xml;base64," +
-    readFileSync(join(ROOT, "assets", file)).toString("base64");
-  const standaloneIcon = finish => appMark("icon-" + finish + ".svg");
 
   const styleHash = sha256Base64(cssCombined);
   const prepaintHash = sha256Base64(prepaintSrc);
@@ -502,8 +518,8 @@ function prepareSingleFileHtml(manualBody) {
 
   const headInject =
     `  <meta http-equiv="Content-Security-Policy" content="${singleCsp}">\n` +
-    '  <link rel="icon" type="image/svg+xml" data-launcher href="' + standaloneIcon("obsidian") + '"' +
-    ["obsidian", "daylight", "retro"].map(k => ' data-' + k + '="' + standaloneIcon(k) + '"').join("") + '>\n' +
+    '  <link rel="icon" type="image/svg+xml" data-launcher href="' + appMark("icon-obsidian.svg") + '"' +
+    launchMarks() + '>\n' +
     `  <script>${prepaintSrc}</script>\n` +
     `  <style>${cssCombined}</style>\n`;
 
