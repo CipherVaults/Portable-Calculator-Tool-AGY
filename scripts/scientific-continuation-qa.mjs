@@ -281,6 +281,64 @@ test("OK opens Copy or Cut on a selection without submitting the worksheet", asy
   assert.deepEqual([state.rows, state.evaluated], [[], false]);
 });
 
+test("the LCD shows all digits and keeps the scale intact", async ({ page, tap, result }) => {
+  await page.setViewport({ width: 390, height: 844 });
+  let count = 0;
+  for (const [formula, shown] of [
+    ["2^256", "1.157920892373161954235709850086879 × 10^77"],
+    ["1234567890123456789012345678901234/10^56", "1.234567890123456789012345678901234 × 10^-23"],
+    ["-123456789012345678901234567890123/987654321012345678987654321",
+      "-41152263004115226300411522630041/329218107004115226329218107"],
+    ["1/2", "1/2"],
+  ]) {
+    await tap("ac");
+    await page.evaluate("sciExprInput.focus()");
+    await page.send("Input.insertText", { text: formula });
+    await tap("exe");
+    const value = await result(++count);
+    assert.deepEqual([value.saved, value.shown, value.error], [formula, shown, ""]);
+    // The full string was already present when its last digits were off screen.
+    const check = await page.evaluate('(' + (() => {
+      const lcd = document.getElementById("sciLcdViewport");
+      const bounds = lcd.getBoundingClientRect();
+      const answer = document.getElementById(sciDisplay.hidden ? "sciExactDisplay" : "sciDisplay");
+      const range = document.createRange();
+      range.selectNodeContents(answer);
+      const rects = Array.from(range.getClientRects()).filter(r => r.width && r.height);
+      const scale = answer.querySelector(".lcd-scale");
+      return [
+        rects.length > 0 && rects.every(r => r.left >= bounds.left - 1 && r.right <= bounds.right + 1 &&
+          r.top >= bounds.top - 1 && r.bottom <= bounds.bottom + 1),
+        scale?.getClientRects().length || 0,
+        lcd.querySelector(".lcd-content").scrollLeft,
+      ];
+    }).toString() + ')()');
+    assert.deepEqual(check, [true, shown.includes("×") ? 1 : 0, 0], formula);
+  }
+});
+
+test("only the preview pans to a distant fraction and resets on EXE", async ({ page, tap, result }) => {
+  const lead = "1+".repeat(19);
+  const source = lead + "((11)/(2))" + "+3".repeat(12);
+  await tap("ac");
+  await page.evaluate("sciExprInput.focus()");
+  await page.send("Input.insertText", { text: source });
+  await page.waitFor("sciNatural.hasAttribute('data-before') && sciNatural.tabIndex === 0");
+  await page.evaluate("sciExprInput.setSelectionRange(" + (lead.length + 2) + "," + (lead.length + 4) + ")");
+  await tap("down");
+  await page.waitFor("sciNatural.querySelector('[data-math-slot=denominator].is-current')");
+  await page.waitFor("sciNatural.hasAttribute('data-after') && sciNatural.hasAttribute('data-before')");
+  assert.equal(await page.evaluate("(() => { const pane = sciNatural.getBoundingClientRect();" +
+    "const box = sciNatural.querySelector('.is-current').getBoundingClientRect();" +
+    "return box.left >= pane.left - 1 && box.right <= pane.right + 1; })()"), true);
+  await tap("4", "exe");
+  assert.equal((await result(1)).shown, "231/4");
+  await page.waitFor("sciNatural.scrollLeft === 0 && !sciNatural.hasAttribute('data-before')");
+  assert.equal(await page.evaluate("sciNatural.hasAttribute('data-after')"), true);
+  await tap("ac");
+  await page.waitFor("!sciNatural.hasAttribute('data-after') && !sciNatural.hasAttribute('tabindex')");
+});
+
 // Isolate each experiment on a different origin. Only a reload within the
 // same experiment should inherit a previous preference or worksheet.
 export async function verifyScientificContinuation(browser) {

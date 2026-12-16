@@ -168,7 +168,7 @@ export function initScientificTool({
   const mathEditor = createMathEditor(expression, natural, { captureResult, restoreResult });
   const exactDisplay = el("div", { id: "sciExactDisplay", attrs: { role: "math", dir: "ltr" } });
   const latestAns = el("div", { id: "sciLatestAns", attrs: { dir: "ltr", role: "status", hidden: "" } });
-  sheet.prepend(natural);
+  sheet.prepend(el("div", { className: "lcd-expression" }, [natural]));
   const graphSource = el("div", { id: "sciGraphSource", attrs: { dir: "auto", role: "status", hidden: "" } });
   sheet.append(exactDisplay, graphSource, latestAns);
   const content = el("div", { className: "lcd-content" });
@@ -724,13 +724,25 @@ export function initScientificTool({
     if (row.top < frame.top || row.height > frame.height) content.scrollTop += Math.floor(row.top - frame.top);
     else if (row.bottom > frame.bottom) content.scrollTop += Math.ceil(row.bottom - frame.bottom);
   }
+  function showNumericText(value) {
+    const text = localizeDigits(value);
+    display.toggleAttribute("data-long", value.length > 27);
+    // The factor, sign and exponent belong together. Let the mantissa
+    // wrap independently without inserting characters in copied results.
+    const marker = / × 10\^-?\d+$/.exec(value)?.index;
+    if (marker !== undefined) {
+      display.replaceChildren(text.slice(0, marker + 1),
+        el("span", { className: "lcd-scale", text: text.slice(marker + 1) }));
+    } else display.textContent = text;
+  }
   function paintValue() {
     showLatestAns();
     graphSource.hidden = !evaluated || !resultGraph || expression.getAttribute("aria-invalid") === "true";
     graphSource.textContent = graphSource.hidden ? "" : graphSourceLabel(resultGraph);
-    mathEditor.render();
+    mathEditor.render(evaluated);
     const { pretty, shown } = answerPresentation();
     exactDisplay.hidden = !pretty;
+    exactDisplay.toggleAttribute("data-long", !!pretty && /[0-9]{28}/.test(pretty));
     if (pretty) {
       exactDisplay.replaceChildren(textbookResult(pretty));
       exactDisplay.setAttribute("aria-label", pretty);
@@ -738,7 +750,7 @@ export function initScientificTool({
     // A previous answer remains available through Ans and History. It is
     // not the answer to the unfinished expression currently on the LCD.
     display.hidden = Boolean(pretty) || (!evaluated && expression.value !== "");
-    display.textContent = localizeDigits(shown);
+    showNumericText(shown);
     if (evaluated) revealWorksheetLine(pretty ? exactDisplay : display);
   }
   expression.maxLength = 4096;
@@ -1926,7 +1938,7 @@ export function initScientificTool({
             display.hidden = false;
             exactDisplay.hidden = true;
             dmsText = r.result.linearText;
-            display.textContent = localizeDigits(dmsText);
+            showNumericText(dmsText);
           } else {
             calculationNotice(error, scientificErrorMessage(r.error));
             error.classList.remove("hidden");

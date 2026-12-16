@@ -139,7 +139,61 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
       .filter((s) => start(s) <= field.selectionStart && field.selectionEnd <= end(s))
       .sort((a, b) => end(a) - start(a) - (end(b) - start(b)) || (a.contains(b) ? 1 : -1));
   }
+  // Only the natural expression pans. Keep the selected box in sight
+  // when it is wider than the LCD, without scrolling the whole worksheet.
+  let pendingPan = false, reviewing = false;
+  function showEdges() {
+    const width = view.clientWidth;
+    const extra = width ? view.scrollWidth - width : 0;
+    view.toggleAttribute("data-before", extra > 1 && view.scrollLeft > 1);
+    view.toggleAttribute("data-after", extra > 1 && view.scrollLeft + 1 < extra);
+    if (extra > 1) {
+      if (view.tabIndex !== 0) view.tabIndex = 0;
+    } else view.removeAttribute("tabindex");
+    return extra > 1;
+  }
+  view.addEventListener("scroll", showEdges, { passive: true });
+  if (typeof ResizeObserver === "function") new ResizeObserver(showEdges).observe(view);
+  view.addEventListener("keydown", event => {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    const step = view.clientWidth * .75;
+    const next = { ArrowLeft: view.scrollLeft - step, ArrowRight: view.scrollLeft + step,
+      Home: 0, End: view.scrollWidth }[event.key];
+    if (typeof next !== "number") return;
+    event.preventDefault();
+    view.scrollLeft = next;
+  });
+  function revealCaret() {
+    if (pendingPan || !view.isConnected) return;
+    pendingPan = true;
+    requestAnimationFrame(() => {
+      pendingPan = false;
+      if (!view.isConnected || !showEdges()) return;
+      if (reviewing) {
+        view.scrollLeft = 0;
+        return;
+      }
+      const cursor = field.selectionDirection === "backward" ? field.selectionStart : field.selectionEnd;
+      if (cursor === 0 || cursor === field.value.length) {
+        view.scrollLeft = cursor === 0 ? 0 : view.scrollWidth;
+        return;
+      }
+      const hits = Array.from(view.querySelectorAll("[data-math-start]"));
+      const part = hits.reverse().find(n => Number(n.dataset.mathStart) <= cursor && Number(n.dataset.mathEnd) >= cursor);
+      if (!part) return;
+      const frame = view.getBoundingClientRect();
+      const box = part.getBoundingClientRect();
+      if (box.width > frame.width - 4) {
+        const ratio = (cursor - Number(part.dataset.mathStart)) /
+          Math.max(1, Number(part.dataset.mathEnd) - Number(part.dataset.mathStart));
+        view.scrollLeft += box.left + box.width * ratio - frame.left - frame.width / 2;
+      } else if (box.left < frame.left + 2 || box.right > frame.right - 2) {
+        view.scrollLeft += (box.left + box.right - frame.left - frame.right) / 2;
+      }
+    });
+  }
   function highlight() {
+    revealCaret();
     const current = containing()[0];
     for (const s of slots()) s.classList.toggle("is-current", s === current);
     const names = { whole: "math.whole", numerator: "math.numerator", denominator: "math.denominator", exponent: "math.exponent",
@@ -153,7 +207,10 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
     field.setSelectionRange(a, b);
     highlight();
   }
-  function render() {
+  function render(showAnswer = false) {
+    reviewing = showAnswer;
+    const parsed = normalizeExpressionNumbers(field.value);
+    view.toggleAttribute("data-long", /[0-9]{28}/.test(parsed));
     if (!updating && expected !== field.value) {
       undoStack.length = 0;
       redoStack.length = 0;
@@ -166,7 +223,6 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
       visual.setAttribute("aria-hidden", "true");
       // Each digit and decimal separator maps to one UTF-16 code unit.
       // Parse localized numbers without moving the caret or changing the source.
-      const parsed = normalizeExpressionNumbers(field.value);
       visual.append(textbookExpression(parsed, true));
       view.append(visual, semanticExpression(parsed));
     }
@@ -385,6 +441,7 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
   view.addEventListener("pointerdown", pickLane);
   view.addEventListener("click", pickLane);
   field.addEventListener("select", highlight);
+  field.addEventListener("selectionchange", revealCaret);
   // A cancelled candidate must leave both Undo and Redo untouched.
   // Capture the caret before pre-edit but remember it only on commit.
   let beforeComposition = null;

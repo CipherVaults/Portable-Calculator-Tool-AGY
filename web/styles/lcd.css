@@ -412,6 +412,57 @@
   text-align: end;
   color: var(--hw-lcd-accent);
 }
+/* Long decimal and exact answers share the width of the LCD. Preserve
+   the user's precision and lettering when a value needs another line. */
+#sciDisplay,
+#sciExactDisplay,
+#sciExactDisplay .book-row {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  white-space: pre-wrap;
+  text-wrap: balance;
+}
+#sciExactDisplay :is(.book-row, .book-fraction, .book-radicand) {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+#sciExactDisplay .book-fraction {
+  grid-template-columns: minmax(0, 1fr);
+  max-inline-size: calc(100% - .24em);
+}
+#sciNatural[data-long],
+#sciDisplay[data-long],
+#sciExactDisplay[data-long] {
+  font-size: 1.18em;
+}
+#sciDisplay .lcd-scale {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+.lcd-expression { position: relative; }
+.lcd-expression:has([data-before])::before,
+.lcd-expression:has([data-after])::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(50% - .34em);
+  border-block: .34em solid transparent;
+  pointer-events: none;
+}
+.lcd-expression:has([data-before])::before {
+  inset-inline-start: -.6em;
+  border-inline-end: .41em solid currentColor;
+}
+.lcd-expression:has([data-after])::after {
+  inset-inline-end: -.6em;
+  border-inline-start: .41em solid currentColor;
+}
+#sciNatural:focus-visible { outline: 1px solid currentColor; }
+#sciNatural {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
 #sciDisplay {
   font:
     600 1.5em Cambria,
