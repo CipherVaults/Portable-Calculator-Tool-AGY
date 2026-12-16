@@ -161,8 +161,14 @@ export function buildManual({ check = false } = {}) {
       Buffer.from(read("assets/icon-" + name + ".svg")).toString("base64") + '"').join("");
   const body = '<div class="pct-reader"' + marks + '><div class="reader-live"></div>' + sharedDecks() + panes + '</div>';
   const css = ["web/styles/tokens.css", "web/styles/launch.css", "web/manual/manual.css"].map(read).join("\n");
-  const js = read("web/src/prepaint.js") + '\nwindow.addEventListener("DOMContentLoaded", function () {\n' +
-    '  window.pcalcOpening?.advance(2);\n  try {\n' + read("web/manual/manual.js") +
+  // Give a visible progress update a frame before laying out the selected
+  // language. Background tabs must still open when animation frames pause.
+  const js = read("web/src/prepaint.js") + '\nwindow.addEventListener("DOMContentLoaded", async function () {\n' +
+    '  window.pcalcOpening?.advance(2);\n' +
+    '  if (window.pcalcOpening?.visible() && !document.hidden) await new Promise(resolve => {\n' +
+    '    const timer = setTimeout(resolve, 150);\n' +
+    '    requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); resolve(); }));\n' +
+    '  });\n  try {\n' + read("web/manual/manual.js") +
     '\n  } catch (error) { window.pcalcStartupHelp(); throw error; }\n' +
     '  window.pcalcOpening?.finish();\n}, { once: true });\n';
   const csp = "default-src 'none'; script-src 'sha256-" + hash(js) + "'; style-src 'sha256-" +

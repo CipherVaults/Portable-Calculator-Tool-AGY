@@ -22,8 +22,7 @@
   function paneFor(language) {
     const source = sources.get(language).content;
     if (!forms) return source.cloneNode(true);
-    // Only the embedded single-file reader uses these instructions. Keep
-    // the other eleven translations as data until they are selected.
+    // Each packaged reader keeps the other eleven translations as data.
     shapes ??= Array.from(forms.content.children, template => {
       // SVG children live in a namespace wrapper in the template.
       const shape = template.content.firstElementChild;

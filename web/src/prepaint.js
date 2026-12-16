@@ -190,6 +190,11 @@
       // Nothing needs the workspace geometry until settings have arrived.
       // Laying it out earlier can delay the very first progress frame.
       if (step >= 5) root.removeAttribute("data-boot-wait");
+      // Parsing a long document can outlast the initial timer.
+      if (book && step === 2 && !screen && performance.now() >= 500) {
+        clearTimeout(timer);
+        show();
+      }
       if (!screen) return;
       var image = document.getElementById("appThemeIcon") || document.querySelector(".pct-reader");
       var src = image?.dataset[root.dataset.theme];
@@ -199,7 +204,7 @@
       }
       var text = words()[book ? (step === 1 ? 5 : 6) : step - 1];
       if (label.textContent !== text) label.textContent = text;
-      meter.value = book ? (step === 1 ? 1 : 13) : step;
+      meter.value = book ? (step === 1 ? 1 : 3) : step;
     }
     function show() {
       if (finished) return;
@@ -254,7 +259,7 @@
       title.dir = "ltr";
       title.textContent = "Portable Calculator Tool";
       meter = document.createElement("progress");
-      meter.max = book ? 14 : 6;
+      meter.max = book ? 4 : 6;
       meter.setAttribute("aria-labelledby", "pctOpeningLabel");
       label = document.createElement("span");
       label.id = "pctOpeningLabel";
@@ -264,31 +269,37 @@
       screen.append(face);
       advance(step);
       document.body.prepend(screen);
-      // The separate manual streams one template per language. A following
-      // sibling means the previous template has actually finished parsing.
-      var reader = book && document.querySelector(".pct-reader");
-      if (reader && step === 1) {
+      // A packed manual has two streams, the reusable shapes followed by
+      // the languages. Count an entry only when a sibling has arrived.
+      // A one-file calculator also parses this catalog in its first step.
+      if (step === 1 && (book || !document.querySelector("script[data-split-styles]"))) {
+        var forms, reader;
         var count = function () {
-          var complete = reader.querySelectorAll("template[data-reader-source]").length - 1;
-          if (step === 1) meter.value = 1 + Math.max(0, complete);
+          if (step !== 1) return;
+          if (!reader) {
+            reader = book ? document.querySelector(".pct-reader")
+              : document.getElementById("pcalc-manual-template")?.content;
+            if (!reader) return;
+            sections.disconnect();
+            sections.observe(reader, { childList: true, subtree: !book });
+          }
+          if (!forms) {
+            forms = reader.querySelector("template[data-form-count]");
+            if (forms) sections.observe(forms.content, { childList: true });
+          }
+          var total = Number(forms?.dataset.formCount || 0);
+          var parsed = forms ? Math.max(0, forms.content.childElementCount - 1) : 0;
+          var shapes = total ? Math.min(parsed / total, 1) : 0;
+          if (book) {
+            var languages = reader.querySelectorAll("template[data-reader-source]").length;
+            var done = Math.max(0, languages - 1) / 12;
+            // The reference HTML contains plain language templates only.
+            meter.value = !forms ? 1 + 2 * done : languages ? 2 + done : 1 + shapes;
+          } else meter.value = 1 + shapes;
         };
         sections = new MutationObserver(count);
-        sections.observe(reader, { childList: true });
+        sections.observe(document.body, { childList: true });
         count();
-      }
-      // In the one-file calculator the largest block is the manual's
-      // shared templates. Count completed siblings within the first step.
-      var embedded = !book && step === 1 && document.getElementById("pcalc-manual-template");
-      var forms = embedded && embedded.content.querySelector("template[data-form-count]");
-      if (forms) {
-        var total = Number(forms.dataset.formCount);
-        var parsed = function () {
-          var complete = Math.max(0, forms.content.childElementCount - 1);
-          if (step === 1 && total > 0) meter.value = 1 + Math.min(complete / total, 1);
-        };
-        sections = new MutationObserver(parsed);
-        sections.observe(forms.content, { childList: true });
-        parsed();
       }
       window.dispatchEvent(new Event("pcalc-opening-visible"));
       // Never reload a slow device automatically. Before an editable session

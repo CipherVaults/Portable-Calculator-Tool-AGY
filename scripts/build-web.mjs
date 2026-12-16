@@ -215,11 +215,12 @@ function stampBuild(html, stamp) {
   return html.replace(tag, '<meta name="pct-build" content="' + stamp + '">');
 }
 
-function buildServedPwa(stamp, served) {
+function buildServedPwa(stamp, served, manualHtml) {
   rmSync(OUT_WEB, { recursive: true, force: true });
   mkdirSync(OUT_WEB, { recursive: true });
 
   copyDirClean(WEB_SRC, OUT_WEB);
+  writeFileSync(join(OUT_WEB, "manual", "index.html"), manualHtml);
   const index = join(OUT_WEB, "index.html");
   writeFileSync(index, stampBuild(served.html, stamp));
   writeFileSync(join(OUT_WEB, "src", "main.js"), served.js);
@@ -404,7 +405,7 @@ function prepareServedApp() {
   return { html, js, css, launchCss };
 }
 
-// The single-file app also contains the entire illustrated manual. Keep shared
+// All packaged formats contain the entire illustrated manual. Keep shared
 // element shapes as inert HTML templates. Each language can only clone one of those
 // elements, step back to its parent, or append plain text. No markup parser
 // runs on strings in the application.
@@ -509,7 +510,7 @@ function prepareSingleFileHtml(manualBody) {
   outHtml = outHtml.replace("</head>", () => `${headInject}</head>`);
 
   const bodyInject =
-    `<template id="pcalc-manual-template">${packManual(manualBody)}</template>\n` +
+    `<template id="pcalc-manual-template">${manualBody}</template>\n` +
     `<script id="pcalc-worker-src" type="text/plain">${escapeScriptData(workerSrc)}</script>\n` +
     `<script id="pcalc-wasm-b64" type="application/octet-stream">${wasmB64}</script>\n` +
     `<script>${jsBundle}</script>\n`;
@@ -535,14 +536,17 @@ function main() {
   const manualHtml = readFileSync(join(WEB_SRC, "manual", "index.html"), "utf8");
   const body = /<body class="manual-page">\s*([\s\S]+?)\s*<\/body>/.exec(manualHtml)?.[1];
   if (!body) throw new Error("Missing published manual reader");
-  const manual = { body, bytes: Buffer.byteLength(manualHtml) };
+  // Keep the original as an independent reference. Package the same
+  // template catalog in the separate reader and the all-in-one HTML.
+  const packed = packManual(body);
+  const standalone = manualHtml.replace(body, () => packed);
   // A syntax error must leave both previously built outputs available.
   const served = prepareServedApp();
-  const single = prepareSingleFileHtml(manual.body);
+  const single = prepareSingleFileHtml(packed);
   const stamp = diagnosticBuild(single.html);
   single.html = stampBuild(single.html, stamp);
   single.bytes = Buffer.byteLength(single.html);
-  const pwa = buildServedPwa(stamp, served);
+  const pwa = buildServedPwa(stamp, served, standalone);
   rmSync(OUT_SINGLE_DIR, { recursive: true, force: true });
   mkdirSync(OUT_SINGLE_DIR, { recursive: true });
   writeFileSync(OUT_SINGLE_HTML, single.html, "utf8");

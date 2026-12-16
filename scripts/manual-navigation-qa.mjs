@@ -208,13 +208,14 @@ async function checkStatistics(page) {
   console.log("Offline Statistics OK: four paired values, line, coefficients, MSe and prediction.");
 }
 
-// The embedded file builds only one language. Check the complete mounted
-// document against the independent reader, down to SVG namespaces, alternate
-// text and the encoded images. The return button belongs only in the dialog.
+// Both distribution formats use the compact templates. The independently
+// published HTML remains the reference for all elements, SVG namespaces,
+// alternate text and image bytes. Only the dialog has a return button.
 async function compareReaders(page) {
   const published = await page.context().newPage();
+  const separate = await page.context().newPage();
+  const source = pathToFileURL(resolve("web/manual/index.html")).href;
   const url = pathToFileURL(resolve("target/web/manual/index.html")).href;
-  await published.goto(url + "?lang=en");
   const signature = tab => tab.evaluate(async () => {
     const root = document.querySelector(".reader-live").cloneNode(true);
     root.querySelector("[data-return]").removeAttribute("hidden");
@@ -224,19 +225,28 @@ async function compareReaders(page) {
     return Array.from(new Uint8Array(digest));
   });
   try {
+    await published.goto(source + "?lang=en");
+    await separate.goto(url + "?lang=en");
     await page.locator("#manualTopBtn").click();
     await page.locator(".reader-dialog[open]").waitFor();
+    for (const tab of [published, separate, page]) {
+      await tab.locator(".reader-live .reader-pane").waitFor();
+      assert.equal(await tab.locator("template[data-reader-forms]").count(), tab === published ? 0 : 1);
+    }
     for (const [lang] of languageMenu) {
-      for (const tab of [published, page]) {
+      for (const tab of [published, separate, page]) {
         await tab.locator(".reader-lang-select").selectOption(lang);
         await tab.locator('.reader-live .reader-pane[lang="' + lang + '"]').waitFor();
       }
-      assert.deepEqual(await signature(page), await signature(published), lang + " reader mismatch");
+      const reference = await signature(published);
+      assert.deepEqual(await signature(page), reference, lang + " embedded reader mismatch");
+      assert.deepEqual(await signature(separate), reference, lang + " separate reader mismatch");
     }
     await page.locator(".reader-live [data-return]").click();
     await page.locator(".reader-dialog").waitFor({ state: "hidden" });
     console.log("Reader parity OK in all " + languageMenu.length + " languages.");
   } finally {
+    await separate.close();
     await published.close();
   }
 }
