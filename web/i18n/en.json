@@ -1826,6 +1826,7 @@
   "graph.recallPoint": "Use a point such as Y1(2). A stored curve can’t be the formula for a sum, derivative or integral here.",
   "graph.recallLimit": "Use up to 16 function calls in one expression.",
   "graph.recallX": "Enter an argument such as Y1(2), or store a value in X first.",
+  "graph.recalculateCurrent": "Recalculate with current graph",
   "graph.recallDomain": "Check the graph formula, its references and the allowed range of x.",
   "graph.copySlot": "Copy to empty slot",
   "graph.absoluteIntegral": "Integral of absolute value",

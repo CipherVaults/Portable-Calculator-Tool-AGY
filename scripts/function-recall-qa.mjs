@@ -1,9 +1,14 @@
 // Follow real keys through Graph & Table, Calculate and a corrected worksheet.
 import assert from "node:assert/strict";
 import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
-import { validFunctionRecall } from "../web/src/tools/function-recall.js";
+import { graphDefinitionLines, graphInputs, savedFunctionGraph, validFunctionRecall, validGraphInputs } from "../web/src/tools/function-recall.js";
 
 export async function verifyFunctionRecall(browser, server, locales = ["en", "ar", "ja"]) {
+  const operands = graphInputs("Y1(Ans+2A)+1E3→T", "grad", "2", { A:"4", E:"9", T:"7", X:"8" });
+  assert.deepEqual(operands, { angleUnit:"grad", values:{ Ans:"2", A:"4" } });
+  assert.equal(validGraphInputs(operands, "Y1(Ans+2A)+1E3→T"), true);
+  assert.equal(validGraphInputs(operands, "Y1(X)"), false);
+  assert.deepEqual(graphInputs("Y1", "rad", "2", { X:"7" }).values, { X:"7" });
   for (const lang of locales) {
     const mobile = lang !== "en";
     const page = await browser.newPage({
@@ -143,7 +148,51 @@ export async function verifyFunctionRecall(browser, server, locales = ["en", "ar
       await page.reload();
       await page.waitForSelector("html[data-engine-ready=true]");
       await note.waitFor();
+      // Check what would be copied or exported without touching the user's
+      // clipboard or creating a download.
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, "clipboard", { value: {
+          writeText: async value => { window.copied = value; },
+        } });
+        const create = URL.createObjectURL.bind(URL);
+        URL.createObjectURL = blob => {
+          if (blob.type?.startsWith("text/csv")) blob.text().then(text => { window.csv = text; });
+          return create(blob);
+        };
+        document.addEventListener("click", event => {
+          if (event.target.matches("a[download]")) event.preventDefault();
+        }, true);
+      });
+      const copy = async button => {
+        await page.evaluate(() => { window.copied = null; });
+        await button.evaluate(el => el.click());
+        await page.waitForFunction(() => window.copied != null);
+        return page.evaluate(() => window.copied);
+      };
+      const past = await page.evaluate(async () => {
+        const { loadHistoryEntries } = await import("./src/main.js");
+        return (await loadHistoryEntries()).entries.find(e => e.expression === "Y2(X)→T");
+      });
+      const original = past.instrumentState;
+      assert.equal(original.result, "22");
+      assert.deepEqual(original.steps, ["Y2(X)→T ≈ 22"]);
+      assert.equal(original.inputs.capsule.bindingsSnapshot.X, "1");
+      assert.deepEqual(savedFunctionGraph(original.inputs), snapshot);
+      assert.deepEqual((await state()).calculator.functionInputs, { angleUnit:"deg", values:{ X:"1" } });
+      assert.equal(savedFunctionGraph({ ...original.inputs, functionGraph: { ...snapshot, functions:[null] } }), null);
+      const card = page.locator('[data-entry-id="' + past.id + '"]');
+      const lines = text => {
+        assert.match(text, /Y2\(X\)→T ≈ 22/);
+        assert.ok(text.includes(t("lcd.calculate") + " · DEG · X = 1"));
+        assert.match(text, /Y2 = Y1\(x\)\+1/);
+        assert.ok(text.includes("Y1 = Ax^4+Bx^3+Cx^2+Dx+F"));
+        assert.ok(text.includes("B = 4"));
+        assert.ok(text.includes(t("lcd.graphTable") + " · RAD · binary64"));
+        assert.ok(!text.includes("Y3") && !text.includes("x+8"));
+      };
       if (!mobile) {
+        assert.equal(await copy(page.locator('[data-sheet-action="copy"]')), "22");
+        lines(await copy(page.locator('[data-sheet-action="steps"]')));
         const details = page.locator(".sheet-graph");
         await details.locator("summary").click();
         assert.match(await details.innerText(), /Y2 = Y1\(x\)\+1/);
@@ -164,6 +213,52 @@ export async function verifyFunctionRecall(browser, server, locales = ["en", "ar
       assert.deepEqual(doc.worksheet.at(-1).functionGraph, snapshot);
       await calculate("Y2(X)",11);
       await calculate("T+1",98);
+
+      // The corrected worksheet gives 97. The historical point still
+      // uses X=1, while a fresh call now uses X=2 and Y1=x+8.
+      assert.equal(await card.locator(".history-result").textContent(), "≈ 22");
+      await card.locator("button[aria-expanded]").evaluate(el => el.click());
+      const work = card.locator(".history-working-panel");
+      await work.waitFor({ state: "attached" });
+      const ascii = text => text.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632));
+      lines(ascii(await work.textContent()));
+      const trace = await copy(work.locator(".working-copy button"));
+      lines(trace);
+      assert.ok(!trace.includes("T = ") && !trace.includes("A = 3"));
+      assert.equal(await copy(card.locator(".copy-btn")), "22");
+      await page.locator("#exportCsvBtn").evaluate(b => b.click());
+      await page.waitForFunction(() => window.csv);
+      const csv = await page.evaluate(() => window.csv);
+      const archived = csv.split("\r\n").find(line => line.includes(past.id + ",") && line.includes("Y2(X)→T,22,"));
+      assert.ok(archived?.includes('"' + JSON.stringify(original).replaceAll('"', '""') + '"'));
+      const actions = card.locator(".hcard-replay-btn");
+      assert.equal(await actions.nth(1).textContent(), t("graph.recalculateCurrent"));
+      await actions.nth(1).evaluate(b => b.click());
+      count++;
+      await page.waitForFunction(() => {
+        const doc = JSON.parse(localStorage.getItem("pcalc:instrument:main")).document;
+        return doc.symbols.T === "11" && doc.calculator.canonical === "11";
+      });
+      const recalculated = await state();
+      assert.equal(recalculated.worksheet.at(-1).functionGraph.functions.at(-1).expression, "x+8");
+      assert.equal(await copy(work.locator(".working-copy button")), trace);
+      await actions.first().evaluate(b => b.click());
+      await page.waitForFunction(() => {
+        const doc = JSON.parse(localStorage.getItem("pcalc:instrument:main")).document;
+        return doc.calculator.canonical === "22" && doc.symbols.X === "1";
+      });
+      assert.deepEqual((await state()).calculator.functionGraph, snapshot);
+      assert.deepEqual((await state()).calculator.functionInputs, { angleUnit:"deg", values:{ X:"1" } });
+      await note.waitFor();
+      // Restoring the result leaves the current graph alone.
+      assert.equal((await state()).options.graphAngle, "rad");
+      await calculate("Y2(X)", 10);
+      await app("graph");
+      await key("prev");
+      await field("y0").fill("sin(x)");
+      await draw();
+      await app("calculate");
+      await calculate("Y1(1)", 0.8414709848078965);
       if (!mobile) {
         // Exercise a hidden but addressable graph with a closed interval.
         await app("graph");
@@ -175,6 +270,12 @@ export async function verifyFunctionRecall(browser, server, locales = ["en", "ar
         await draw();
         await app("calculate");
         await calculate("Y1(4)",2);
+        const bounded = await copy(page.locator('[data-sheet-action="steps"]'));
+        assert.ok(bounded.includes("Y1 = sqrt(x) [0,4]"), bounded);
+        // Some saved documents have distinct range fields instead.
+        assert.deepEqual(graphDefinitionLines({
+          functions: [{ id: "f1", expression: "sqrt(x)", xMin: 0, xMax: 4 }], coefficients: {},
+        }), ["Y1 = sqrt(x) · 0 ≤ x · x ≤ 4"]);
         await reject("Y1(5)", "graph.recallDomain");
         await reject("Y1(-1)", "graph.recallDomain");
         await app("graph");

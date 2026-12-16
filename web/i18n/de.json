@@ -1826,6 +1826,7 @@
   "graph.recallPoint": "Geben Sie einen Punkt wie Y1(2) ein. Gespeicherte Kurven sind hier als Formel für Summen, Ableitungen und Integrale nicht zulässig.",
   "graph.recallLimit": "Verwenden Sie höchstens 16 Funktionsaufrufe pro Ausdruck.",
   "graph.recallX": "Geben Sie ein Argument wie Y1(2) ein oder speichern Sie zuerst einen Wert in X.",
+  "graph.recalculateCurrent": "Mit aktuellem Graphen neu berechnen",
   "graph.recallDomain": "Prüfen Sie die Formel, ihre Verweise und den zulässigen Bereich für x.",
   "graph.copySlot": "In freien Platz kopieren",
   "graph.absoluteIntegral": "Integral des Betrags",

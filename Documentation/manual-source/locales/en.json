@@ -163,6 +163,7 @@
     "edit": "To fix a line, open its history entry for editing. Change the input, press {exe} and inspect the following lines. An answer used through {ans} can change those lines too.",
     "recall": "In {graphApp}, enter {triple} in the first line and draw the graph. In {calculate}, press {variable}, choose {functions}, then select {yOne}. Type the number inside the parentheses and press {exe}. The graph stays available even when you hide the curve.",
     "point": "With no parentheses, {yOne} uses the number stored in {capX}. The argument uses the angle setting in {calculate}. The curve uses its own angle setting in {graphApp}. Expand the line marked {approx64} beside the answer on the desktop to see the equation and coefficients used.",
+    "savedGraph": "In {historyName}, open {working} on the saved line. {copyLines} includes the equations, bounds and coefficients used. {original} shows the saved result. {live} evaluates the same expression with the graph and variables you have now.",
     "bindings": "A new calculation reads the current graph. Correcting an earlier line keeps the saved equations, coefficients and graph angle, even when the value of {capX} changes. Use up to {sixteen} calls per line. Each slot must give one real value at that point. Check the range and any references if it fails. Enter the formula itself for a sum, sequence, derivative or integral.",
     "resources": "Mat A–Z and Vct A–Z store matrices and vectors. The catalog lists function names and argument order. The angle unit also applies to Pol and Rec."
   },

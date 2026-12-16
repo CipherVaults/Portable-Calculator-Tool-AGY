@@ -2,6 +2,7 @@
    by this row and their dependencies travel with it during worksheet replay. */
 import { t } from "../i18n.js";
 import { engineCall } from "../engine.js";
+import { worksheetStore } from "./worksheet.js";
 import { coefficientBindings } from "./graph-coefficients.js";
 import { scientificErrorMessage } from "./scientific-errors.js";
 
@@ -73,6 +74,69 @@ export function validFunctionRecall(snapshot) {
 
 export function graphSourceLabel(graph) {
   return "≈ " + t("lcd.graphTable") + " · " + graph.angleUnit.toUpperCase() + " · binary64";
+}
+
+// Display and copy the saved definition, even after the bank has changed.
+// The raw lines stay suitable for copying. Each view localizes its own digits.
+export function graphDefinitionLines(graph) {
+  const lines = graph.functions.map(f => {
+    const range = [f.xMin != null && f.xMin + " ≤ x", f.xMax != null && "x ≤ " + f.xMax].filter(Boolean);
+    return ["Y" + f.id.slice(1) + " = " + f.expression, ...range].join(" · ");
+  });
+  const coefficients = Object.entries(graph.coefficients).map(([k, v]) => k + " = " + v);
+  if (coefficients.length) lines.push(coefficients.join(" · "));
+  return lines;
+}
+
+export function savedFunctionGraph(input) {
+  if (typeof input?.expression !== "string" || !hasFunctionVariable(input.expression)) return null;
+  return validFunctionRecall(input.functionGraph) ? input.functionGraph : null;
+}
+
+// Only named operands of the expression belong in the copied working.
+// Do not include the assignment destination, all of memory, or the E in 1E3.
+function graphOperandNames(expression) {
+  const source = worksheetStore(expression)?.expression ?? expression;
+  const names = new Set();
+  for (const [part] of source.matchAll(/\[[^\]]*\]|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_]\w*/g)) {
+    if (/^[A-Z]$|^Ans$/.test(part)) names.add(part);
+    if (part === "x") names.add("X");
+  }
+  if (/(?<![A-Za-z_])[Yy]\d+\b(?!\s*\()/.test(source)) names.add("X");
+  return names;
+}
+
+const graphArgumentValue = value => typeof value === "string" && value.length <= 4096 &&
+  /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(value);
+
+export function graphInputs(expression, angleUnit, ans, bindings) {
+  if (!["deg", "rad", "grad"].includes(angleUnit)) return null;
+  const values = {};
+  for (const name of graphOperandNames(expression)) {
+    const value = name === "Ans" ? ans : bindings?.[name];
+    if (graphArgumentValue(value)) values[name] = value;
+  }
+  return { angleUnit, values };
+}
+
+export function validGraphInputs(input, expression) {
+  if (!input || typeof input !== "object" || Array.isArray(input) ||
+      !Object.keys(input).every(k => k === "angleUnit" || k === "values") ||
+      !["deg", "rad", "grad"].includes(input.angleUnit) ||
+      !input.values || typeof input.values !== "object" || Array.isArray(input.values)) return false;
+  const used = graphOperandNames(expression);
+  return Object.entries(input.values).every(([name,value]) => used.has(name) && graphArgumentValue(value));
+}
+
+export function graphInputLine(input) {
+  const terms = Object.entries(input.values).map(([name,value]) => name + " = " + value);
+  return [t("lcd.calculate"), input.angleUnit.toUpperCase(), ...terms].join(" · ");
+}
+
+export function graphWorkingLines(graph, source, result, input) {
+  const lines = [source + " ≈ " + result];
+  if (input) lines.push(graphInputLine(input));
+  return [...lines, graphSourceLabel(graph), ...graphDefinitionLines(graph)];
 }
 
 function pointArgument(source, after) {

@@ -1826,6 +1826,7 @@
   "graph.recallPoint": "Indiquez un point, par exemple Y1(2). Ici, une courbe enregistrée ne peut pas servir de formule pour une somme, une dérivée ou une intégrale.",
   "graph.recallLimit": "Limitez chaque expression à 16 appels de fonction.",
   "graph.recallX": "Entrez un argument comme Y1(2) ou enregistrez d’abord une valeur dans X.",
+  "graph.recalculateCurrent": "Recalculer avec le graphe actuel",
   "graph.recallDomain": "Vérifiez la formule, ses références et le domaine autorisé pour x.",
   "graph.copySlot": "Copier dans un emplacement libre",
   "graph.absoluteIntegral": "Intégrale de la valeur absolue",

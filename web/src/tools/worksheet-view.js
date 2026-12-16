@@ -1,7 +1,7 @@
 /* The companion reads the same confirmed worksheet as the LCD. It never
  * evaluates a preview, looks up history by text or changes the active Ans. */
 import { copyToClipboard, el } from "../dom.js";
-import { graphSourceLabel } from "./function-recall.js";
+import { graphDefinitionLines, graphInputLine, graphSourceLabel, graphWorkingLines } from "./function-recall.js";
 import { calculationNotice } from "./scientific-errors.js";
 import { SVG_NS } from "../icons.js";
 import { localizeDigits, t } from "../i18n.js";
@@ -98,16 +98,12 @@ function startWorksheet(view, pick) {
 }
 
 // The graph on screen may have changed. Explain the actual point calculation.
-function worksheetGraph(graph) {
+function worksheetGraph(graph, input) {
   const line = text => el("div", { text: localizeDigits(text), attrs: { dir: "ltr" } });
-  const coefficients = Object.entries(graph.coefficients).map(([k, v]) => k + " = " + v);
   return el("details", { className: "sheet-graph" }, [
     el("summary", { text: graphSourceLabel(graph) }),
-    ...graph.functions.map(f => {
-      const range = [f.xMin != null && f.xMin + " ≤ x", f.xMax != null && "x ≤ " + f.xMax].filter(Boolean);
-      return line(["Y" + f.id.slice(1) + " = " + f.expression, ...range].join(" · "));
-    }),
-    coefficients.length > 0 && line(coefficients.join(" · ")),
+    input && el("div", { text: localizeDigits(graphInputLine(input)), attrs: { dir: "auto" } }),
+    ...graphDefinitionLines(graph).map(line),
   ]);
 }
 
@@ -115,14 +111,17 @@ function worksheetAnswer(state) {
   const { primary, secondary, copyValue, notice } = state;
   const title = secondary ? primary.kind : t("lcd.result");
   const status = el("span", { className: "sheet-status", attrs: { role: "status" } });
-  const copy = worksheetAction(t("sci.copyAnswer"), async () => {
+  async function write(copy, lines) {
     const focused = document.activeElement === copy;
-    const ok = await copyToClipboard([copyValue, notice].filter(Boolean).join("\n"));
+    const ok = await copyToClipboard([...lines, notice].filter(Boolean).join("\n"));
     if (!copy.isConnected) return;
     if (focused && document.activeElement === document.body) copy.focus({ preventScroll: true });
     status.textContent = ok ? t("action.copied") : t("sci.copyFailed");
     if (ok) window.setTimeout(() => { status.textContent = ""; }, 1800);
-  }, "copy");
+  }
+  const copy = worksheetAction(t("sci.copyAnswer"), () => write(copy, [copyValue]), "copy");
+  const steps = state.graph && worksheetAction(t("action.copySteps"), () =>
+    write(steps, graphWorkingLines(state.graph, state.source, state.special || state.value, state.graphInputs)), "steps");
   const result = el("section", { className: "sheet-answer", attrs: { "aria-label": title } }, [
     el("h3", { className: "sheet-caption", text: title }),
     worksheetMath(primary.text, "sheet-value", true),
@@ -134,11 +133,11 @@ function worksheetAnswer(state) {
       el("span", { className: "sheet-caption", text: t("sci.ansPrefix") }),
       worksheetMath(state.latest, "sheet-other", true),
     ]),
-    state.graph && worksheetGraph(state.graph),
+    state.graph && worksheetGraph(state.graph, state.graphInputs),
     state.example && el("p", {
       className: "example-context", text: localizeDigits(t(state.example.answer, { n: state.value })),
     }),
-    el("div", { className: "sheet-controls" }, [copy, status]),
+    el("div", { className: "sheet-controls" }, [copy, steps, status]),
   ]);
   return result;
 }

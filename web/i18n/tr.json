@@ -1826,6 +1826,7 @@
   "graph.recallPoint": "Y1(2) gibi bir nokta girin. Burada kayıtlı eğriler toplam, türev veya integral formülü olarak kullanılamaz.",
   "graph.recallLimit": "Bir ifadede en fazla 16 fonksiyon çağrısı kullanın.",
   "graph.recallX": "Y1(2) gibi bir argüman girin veya önce X değişkenine bir değer kaydedin.",
+  "graph.recalculateCurrent": "Geçerli grafikle yeniden hesapla",
   "graph.recallDomain": "Grafik formülünü, başvurularını ve x için izin verilen aralığı kontrol edin.",
   "graph.copySlot": "Boş yuvaya kopyala",
   "graph.absoluteIntegral": "Mutlak değerin integrali",

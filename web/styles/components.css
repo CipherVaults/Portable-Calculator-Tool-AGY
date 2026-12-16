@@ -1982,7 +1982,24 @@ body.is-mini-mode .history-result {
   margin-block-end: 0.25rem;
 }
 
+.working-copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-block-start: .45rem;
+}
+
+.working-copy .utility-btn {
+  max-inline-size: 100%;
+  min-block-size: 2.75rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .working-steps-list {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
   list-style: none;
   color: var(--text-secondary);
   line-height: 1.5;

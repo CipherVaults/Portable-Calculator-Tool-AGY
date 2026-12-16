@@ -21,7 +21,7 @@ import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides,
 import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
-import { functionOptions, graphSourceLabel, hasFunctionVariable, recallPoints, validFunctionRecall } from "./function-recall.js";
+import { functionOptions, graphInputs, graphSourceLabel, hasFunctionVariable, recallPoints, savedFunctionGraph } from "./function-recall.js";
 import { renderWorksheet } from "./worksheet-view.js";
 import { textbookResult, textbookDecimal, textbookMixed } from "./textbook.js";
 import {
@@ -227,6 +227,7 @@ export function initScientificTool({
     approximateDisplay = false,
     evaluated = false,
     resultGraph = null,
+    resultInputs = null,
     resultCaret = null,
     awaitingResult = null,
     exprRevision = 0,
@@ -379,6 +380,7 @@ export function initScientificTool({
         exact,
         evaluated,
         ...(evaluated && resultGraph ? { functionGraph:resultGraph } : {}),
+        ...(evaluated && resultGraph && resultInputs ? { functionInputs:resultInputs } : {}),
         ...(answerReady() ? { answerReady: true } : {}),
         special: worksheetText,
         approximate: approximateDisplay,
@@ -436,13 +438,14 @@ export function initScientificTool({
   }
   function captureResult() {
     if (!evaluated || worksheetText) return null;
-    return { canonical, exact, resultGraph, approximateDisplay, ready: answerReady(), epoch: worksheetEpoch };
+    return { canonical, exact, resultGraph, resultInputs, approximateDisplay, ready: answerReady(), epoch: worksheetEpoch };
   }
   function restoreResult(saved) {
     if (saved.epoch !== worksheetEpoch) return;
     canonical = saved.canonical;
     exact = saved.exact;
     resultGraph = saved.resultGraph;
+    resultInputs = saved.resultInputs;
     evaluated = true;
     // Undo restores an editor snapshot, never the worksheet or its current Ans.
     if (saved.ready && canonical === ans) resultCaret = expression.selectionEnd;
@@ -552,7 +555,7 @@ export function initScientificTool({
     canonical = row.value;
     worksheetText = row.special || "";
     exact = row.exact;
-    resultGraph = row.functionGraph;
+    useRowGraph(row);
     evaluated = true;
     if (app === "calculate" && !lcdScreenStack.length) changeTab("worksheet");
     else setApp("calculate", "worksheet");
@@ -564,6 +567,10 @@ export function initScientificTool({
     onLaunchFromCompanion?.();
     focusWithoutSoftKeyboard(expression);
     session.schedule();
+  }
+  function useRowGraph(row) {
+    resultGraph = row.functionGraph;
+    resultInputs = resultGraph ? graphInputs(row.source, row.unit, row.prior, row.bindings) : null;
   }
   function worksheetView(host) {
     const invalid = expression.getAttribute("aria-invalid") === "true";
@@ -583,6 +590,7 @@ export function initScientificTool({
       latest: ready && canonical !== ans && !worksheetText ? ans : "",
       notice: error.classList.contains("hidden") ? "" : error.textContent,
       graph: ready ? resultGraph : null,
+      graphInputs: ready ? resultInputs : null,
       invalid, value: canonical, special: worksheetText, correction: editingRow,
       rows: worksheetRows, offset: worksheetStart,
       edit: openSheetEditor, example: activeExample?.source === expression.value ? activeExample : null,
@@ -639,7 +647,8 @@ export function initScientificTool({
       const source = row.tool === "scientific" && input?.expression
         ? row.expression.replace(/\*+|\/+/g, op => op === "*" ? "×" : op === "/" ? "÷" : op)
         : row.expression;
-      formula.append(localizeDigits(source) + " = ", el("strong", { text: localizeDigits(row.result) }));
+      const relation = row.tool === "scientific" && savedFunctionGraph(input) ? " ≈ " : " = ";
+      formula.append(localizeDigits(source) + relation, el("strong", { text: localizeDigits(row.result) }));
       btn.replaceChildren(formula, el("span", { className: "companion-recall", text: t("platform.recall") }));
       const notices = input?.capsule?.warnings;
       if (Array.isArray(notices) && notices.length)
@@ -679,7 +688,9 @@ export function initScientificTool({
       return;
     }
     rows.slice(0, 100).forEach((r, i) => {
-      const b = lcdButton([r.expression + " = " + r.result, ...((historySnapshot(r)?.inputs || r.inputs)?.capsule?.warnings || [])].join(" · "), () => {
+      const input = historySnapshot(r)?.inputs || r.inputs;
+      const relation = r.tool === "scientific" && savedFunctionGraph(input) ? " ≈ " : " = ";
+      const b = lcdButton([r.expression + relation + r.result, ...(input?.capsule?.warnings || [])].join(" · "), () => {
         recallHistory(r);
       });
       b.dataset.historyIndex = String(i);
@@ -767,7 +778,7 @@ export function initScientificTool({
     editFormula();
     exprRevision++;
     evaluated = false;
-    resultGraph = null;
+    resultGraph = resultInputs = null;
     approximateDisplay = false;
     worksheetText = "";
     error.classList.add("hidden");
@@ -1009,7 +1020,7 @@ export function initScientificTool({
       if (ticket === exprRevision) {
         canonical = value;
         exact = first.exact;
-        resultGraph = first.functionGraph;
+        useRowGraph(first);
         worksheetText = first.special;
         evaluated = true;
         if (awaitingResult === request && target === null && !first.special && expression.selectionStart === expression.selectionEnd)
@@ -1054,7 +1065,7 @@ export function initScientificTool({
             settings: settings(),
             inputs,
             result,
-            steps: [source + " = " + value],
+            steps: [source + (first.functionGraph ? " ≈ " : " = ") + value],
           },
         });
       }
@@ -2929,11 +2940,9 @@ export function initScientificTool({
   }
   function applySettings(s) {
     if (!s) return;
-    if (["deg", "rad", "grad"].includes(s.angleUnit)) {
-      angleUnit = s.angleUnit;
-      graphAngle = angleUnit;
-      graph.setAngle(graphAngle);
-    }
+    // A recalled Calculate row owns its input angle only. The live curves
+    // keep their angle until an explicit change in the instrument settings.
+    if (["deg", "rad", "grad"].includes(s.angleUnit)) angleUnit = s.angleUnit;
     if (["NORM", "FIX", "SCI", "ENG"].includes(s.numberFormat)) numberFormat = s.numberFormat;
     readPolicy(s.displayPolicy);
     if (s.complexMode) complexMode = s.complexMode;
@@ -3021,7 +3030,8 @@ export function initScientificTool({
       if (data.capsule && typeof data.canonical === "string") {
         canonical = ans = data.canonical;
         exact = data.exact ?? null;
-        resultGraph = validFunctionRecall(data.functionGraph) ? data.functionGraph : null;
+        resultGraph = savedFunctionGraph(data);
+        resultInputs = resultGraph ? graphInputs(data.expression, data.angleUnit, data.ans, data.capsule?.bindingsSnapshot) : null;
         worksheetText = data.special ?? "";
         seed = data.capsule.seed ?? seed;
         readPolicy(data.capsule.displayPolicy);
@@ -3104,6 +3114,7 @@ export function initScientificTool({
     exact = c.exact;
     evaluated = c.evaluated;
     resultGraph = c.functionGraph;
+    resultInputs = c.functionInputs;
     if (c.answerReady === true && evaluated && !worksheetText && c.start === c.end && canonical === ans)
       resultCaret = c.end;
     deferredForms.clear();

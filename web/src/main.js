@@ -9,6 +9,7 @@
 
 import { bindDiagnostics } from "./diagnostics-ui.js";
 import { engineCall, historySnapshot, getEngineMeta, getEngineMode, getEngineHealth, initEngine } from "./engine.js";
+import { graphInputs, graphWorkingLines, savedFunctionGraph } from "./tools/function-recall.js";
 import { connectDesktop } from "./desktop-session.js";
 import { byId, copyToClipboard, downloadTextFile, el, installCompositionHandling, percentageText, trapTabKey } from "./dom.js";
 import { platformCapabilities, observePlatform, unsupportedPlatform } from "./platform-capabilities.js";
@@ -20,6 +21,7 @@ import {
   formatLocalTimeHHMM,
   getCurrentLocale,
   getDigitsMode,
+  localizeDigits,
   loadI18n,
   normalizeLocale,
   setDigitsMode,
@@ -1085,14 +1087,35 @@ async function boot() {
 
   function renderWorkingPanel(entry) {
     const ref = entry.ref && typeof entry.ref === "object" ? entry.ref : null;
-    const lines = historySnapshot(entry)?.steps?.length ? historySnapshot(entry).steps :
+    const snapshot = historySnapshot(entry);
+    const input = snapshot?.inputs || entry.inputs;
+    const graph = entry.tool === "scientific" && savedFunctionGraph(input);
+    // Older rows used an equals sign for a sampled point. Derive these
+    // lines on demand without rewriting their snapshots or using live data.
+    const lines = graph ? graphWorkingLines(graph, input.expression, snapshot?.result ?? entry.result,
+      graphInputs(input.expression, input.angleUnit, input.ans, input.capsule?.bindingsSnapshot)) :
+      snapshot?.steps?.length ? snapshot.steps :
       Array.isArray(ref?.traceLines) && ref.traceLines.length > 0
         ? ref.traceLines
         : [entry.expression + " → " + entry.result];
     const listItems = entry.tool === "units" && unitsTool
       ? unitsTool.traceRows(lines, entry.inputs).map(row => el("li", {}, [row]))
-      : lines.map((line) => el("li", { className: "num-ltr", text: String(line) }));
+      : lines.map(line => graph
+        ? el("li", { text: localizeDigits(line), attrs: { dir: "auto" } })
+        : el("li", { className: "num-ltr", text: String(line) }));
     const metaNodes = [];
+    if (graph) {
+      const copy = el("button", { type: "button", className: "utility-btn", text: t("action.copySteps") });
+      const status = el("span", { attrs: { role: "status" } });
+      copy.addEventListener("click", async () => {
+        const warnings = input.capsule?.warnings;
+        const text = [...lines, ...(Array.isArray(warnings) ? warnings : [])].join("\n");
+        const ok = await copyToClipboard(text);
+        status.textContent = ok ? t("action.copied") : t("sci.copyFailed");
+        if (ok) window.setTimeout(() => { status.textContent = ""; }, 1800);
+      });
+      metaNodes.push(el("div", { className: "working-copy" }, [copy, status]));
+    }
     if (ref?.clockAnchor) {
       const a = ref.clockAnchor;
       const anchorText = a.nowDate
@@ -1310,7 +1333,9 @@ async function boot() {
       renderHistory();
     });
 
-    const capsule = (historySnapshot(entry)?.inputs || entry.inputs)?.capsule;
+    const input = historySnapshot(entry)?.inputs || entry.inputs;
+    const capsule = input?.capsule;
+    const graph = entry.tool === "scientific" && savedFunctionGraph(input);
     const restoreBtn = el("button", {
       type: "button",
       className: "hcard-replay-btn",
@@ -1323,8 +1348,8 @@ async function boot() {
     restoreBtn.disabled = !canRestoreHistoryEntry(entry);
     restoreBtn.addEventListener("click", () => restoreHistoryEntry(entry));
 
-    const replay = capsule ? el("button", { type: "button", className: "hcard-replay-btn", text: t("math.recalculate"),
-      attrs: { title: t("action.editRerun") } }) : null;
+    const replay = capsule ? el("button", { type: "button", className: "hcard-replay-btn", text: graph ? t("graph.recalculateCurrent") : t("math.recalculate"),
+      attrs: { title: graph ? t("graph.recalculateCurrent") : t("action.editRerun") } }) : null;
     replay?.addEventListener("click", () => restoreHistoryEntry(entry, true));
     const noteBtn = el("button", {
       type: "button",
@@ -1432,7 +1457,7 @@ async function boot() {
     const expression = el("div", { className: "history-inputs num-ltr", text: entry.expression });
     const full = historySnapshot(entry)?.result;
     const clipped = typeof full === "string" && full.length > entry.result.length && full.startsWith(entry.result);
-    const result = el("div", { className: "history-result num-ltr", text: entry.result + (clipped ? "…" : "") });
+    const result = el("div", { className: "history-result num-ltr", text: (graph ? "≈ " : "") + entry.result + (clipped ? "…" : "") });
     if (entry.tool === "percent") {
       percentageText(expression);
       percentageText(result);

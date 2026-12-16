@@ -257,7 +257,10 @@ export function renderBook(ctx) {
           withPicture(p(c.recall) + p(c.point), shoot("function-value", "Y1(10) ≈ 30")) +
           table(u.example + " · Y1 = 3x", [u.input, u.output], [
             ["Y1(10)", "30"], ["2 × Y1(1) + 1", "7"], ["10 → X", "10"], ["Y1", "30"],
-          ].map(row => row.map(math))) + p(c.bindings) + appendices();
+          ].map(row => row.map(math))) + p(c.bindings) + p(c.savedGraph, {
+            historyName: app("nav.history"), working: app("action.working"), copyLines: app("action.copySteps"),
+            original: app("math.restore"), live: app("graph.recalculateCurrent"),
+          }) + appendices();
         break;
       case "expressions":
         body = p(c.first) + p(c.editing) + h("order", c.orderTitle) + p(c.order) + p(c.typed) +

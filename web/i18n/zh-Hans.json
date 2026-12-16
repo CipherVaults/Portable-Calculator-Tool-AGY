@@ -1822,6 +1822,7 @@
   "graph.recallPoint": "请输入一个点，如 Y1(2)。这里不能把已存曲线用作求和、求导或积分的公式。",
   "graph.recallLimit": "一个表达式最多可调用 16 次函数。",
   "graph.recallX": "请输入参数，如 Y1(2)，或先给 X 赋值。",
+  "graph.recalculateCurrent": "用当前图像重新计算",
   "graph.recallDomain": "请检查图形公式、引用关系和 x 的取值范围。",
   "graph.copySlot": "复制到空槽位",
   "graph.absoluteIntegral": "绝对值积分",

@@ -1826,6 +1826,7 @@
   "graph.recallPoint": "Indique un punto como Y1(2). Aquí no se admite una curva guardada como fórmula de una suma, derivada o integral.",
   "graph.recallLimit": "Use hasta 16 llamadas a funciones por expresión.",
   "graph.recallX": "Introduzca un argumento como Y1(2) o guarde antes un valor en X.",
+  "graph.recalculateCurrent": "Recalcular con el gráfico actual",
   "graph.recallDomain": "Compruebe la fórmula, sus referencias y el intervalo permitido de x.",
   "graph.copySlot": "Copiar en una posición vacía",
   "graph.absoluteIntegral": "Integral del valor absoluto",
