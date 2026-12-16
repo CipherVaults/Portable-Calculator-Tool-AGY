@@ -456,7 +456,12 @@ async function navigation(page) {
     }
     assert.deepEqual(chapters, chapterOrder);
     assert.deepEqual(missing, []);
-    assert.equal(shots, 58);
+    assert.equal(shots, 59);
+    const fractions = page.locator(".reader-live article[data-id=expressions]");
+    assert.equal(await fractions.locator("svg.reader-fraction-key[aria-label]").count(), 4);
+    assert.equal(await fractions.locator("[data-plate=mixed-number] img").getAttribute("alt"), "3 × 2¼ = 27/4");
+    const controls = fractions.locator("table").filter({ has: page.locator("svg.reader-fraction-key") });
+    assert.deepEqual(await controls.locator("tbody tr td:last-child").allTextContents(), ["27/4", "−9/4", "9", "1/4"]);
     const registerTable = page.locator(".reader-live article[data-id=matrices] table")
       .filter({ hasText: "Vct Ans" });
     assert.equal(await registerTable.locator("tbody tr").count(), 4);

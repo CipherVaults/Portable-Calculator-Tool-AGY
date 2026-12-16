@@ -8,7 +8,7 @@ import { t, localizeDigits } from "../i18n.js";
 import { normalizeExpressionNumbers } from "../locale-number.js";
 import { mountInstrumentHardware, instrumentGlyph } from "./instrument-hardware.js";
 import { createInstrumentGraph } from "./instrument-graph.js";
-import { createMathEditor, mathDocument } from "./math-document.js";
+import { createMathEditor, mathDocument, fractionTemplate } from "./math-document.js";
 import { instrumentSettingItems, createSettingPanel, applyInstrumentDisplay } from "./instrument-settings.js";
 import { openInstrumentSession } from "./instrument-session.js";
 import { createDatabaseApp } from "./database.js";
@@ -23,7 +23,7 @@ import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
 import { functionOptions, graphInputs, graphSourceLabel, hasFunctionVariable, recallPoints, savedFunctionGraph } from "./function-recall.js";
 import { renderWorksheet } from "./worksheet-view.js";
-import { textbookResult, textbookDecimal, textbookMixed } from "./textbook.js";
+import { mixedTemplate, textbookResult, textbookDecimal, textbookMixed } from "./textbook.js";
 import {
   SCIENTIFIC_CATALOG, CATALOG_SYMBOLS, rememberCatalogInput, orderedCatalogHistory,
 } from "./catalog-history.js";
@@ -64,7 +64,7 @@ const LCD_ALPHA_KEYS = [
 ];
 const LCD_PRIMARY = {
   "var-x": "x",
-  fraction: "(□)/(□)",
+  fraction: fractionTemplate,
   radical: "sqrt(□)",
   power: "^(□)",
   square: "^2",
@@ -83,7 +83,7 @@ const LCD_PRIMARY = {
   decimal: ".",
 };
 const LCD_SECOND = {
-  fraction: "□+(□)/(□)",
+  fraction: mixedTemplate,
   radical: "(□)^(1/(□))",
   power: "log(□,□)",
   square: "log(□)",

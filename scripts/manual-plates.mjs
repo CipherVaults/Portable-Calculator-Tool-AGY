@@ -16,7 +16,7 @@ const url = pathToFileURL(resolve(process.argv[3] || "target/web-single/portable
 const browser = await chromium.launch({ executablePath: findLocalBrowser(), args: ["--mute-audio"] });
 try {
   // Fresh profile for each sequence keeps these illustrations independent.
-  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers"]) {
+  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers", "mixed"]) {
     if (process.argv[5] && process.argv[5] !== batch) continue;
     for (const [lang] of languageMenu) {
       if (process.argv[4] && process.argv[4] !== "all" && process.argv[4] !== lang) continue;
@@ -64,7 +64,17 @@ try {
         }
       };
       const graph = spec => fill("graph", spec);
-      if (batch === "registers") {
+      if (batch === "mixed") {
+        await open("calculate");
+        for (const key of ["ac", "3", "times", "shift", "fraction", "2", "right", "1", "down", "4", "exe"])
+          await press(key);
+        await page.waitForFunction(() => {
+          const exact = document.getElementById("sciExactDisplay");
+          return !exact.hidden && exact.getAttribute("aria-label") === "27/4";
+        });
+        assert.equal(await box("sciExprInput").inputValue(), "3*((2)+(1)/(4))");
+        await screen("mixed-number");
+      } else if (batch === "registers") {
         await open("matrix");
         await fill("#sci-matrix-", { action: "cross", size: "2", u00: "1", u01: "2", v00: "3", v01: "4" });
         await press("exe");

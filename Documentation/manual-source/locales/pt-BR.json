@@ -168,6 +168,8 @@
     "resources": "Mat A–Z e Vct A–Z guardam matrizes e vetores. O catálogo mostra as funções e a ordem dos argumentos. A unidade angular também se aplica a Pol e Rec."
   },
   "expressions": {
+    "mixedEntry": "Pressione {shift} e depois {fractionName}. Digite a parte inteira. Pressione {nextPart} para ir ao numerador e {below} para ir ao denominador. Pressione {nextPart} de novo para sair da fração.",
+    "grouping": "`2¼` significa `2 + 1/4`. Os parênteses mantêm as duas partes juntas na linha de entrada. Ao digitar `6/(2/3)`, você obtém `9`. Sem esses parênteses, `6/2/3` resulta em `1`.",
     "clipSelection": "Primeiro, posicione o cursor em uma das extremidades do texto. Amplie a seleção com {editKeys}. Pressione {ok} e escolha {copyAction} ou {cutAction}. Para cancelar, pressione {back}.",
     "pasteText": "Insere o texto salvo na calculadora na posição do cursor. Esta tecla não lê a área de transferência do sistema.",
     "screenText": "Em {calculate}, copie a fórmula e o resultado ou a mensagem de erro como texto. Se a cópia for bloqueada, abra {catalog}, escolha {savedText} no fim da lista e depois {selectAll}.",

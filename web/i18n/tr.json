@@ -1883,6 +1883,7 @@
   "math.copyScreen": "Ekran metnini kopyala",
   "math.restore": "Özgün sonucu geri yükle",
   "math.recalculate": "Şimdi yeniden hesapla",
+  "math.whole": "Tam kısım",
   "math.numerator": "Pay",
   "math.denominator": "Payda",
   "math.exponent": "Üs",

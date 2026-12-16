@@ -1879,6 +1879,7 @@
   "math.copyScreen": "画面の文字をコピー",
   "math.restore": "元の結果を復元",
   "math.recalculate": "今すぐ再計算",
+  "math.whole": "整数部分",
   "math.numerator": "分子",
   "math.denominator": "分母",
   "math.exponent": "指数",

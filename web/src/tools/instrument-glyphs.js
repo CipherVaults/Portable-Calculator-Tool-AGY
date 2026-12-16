@@ -326,6 +326,9 @@ const instrumentArtwork = {
 
 const instrumentSvgNamespace = ["http", "://www.w3.org/2000/svg"].join("");
 
+// The manual shows the same key beside the localized instructions.
+export const fractionKeyPath = instrumentArtwork.fraction[0][1].d;
+
 export function drawInstrumentGlyph(id) {
   const svg = document.createElementNS(instrumentSvgNamespace, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");

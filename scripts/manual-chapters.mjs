@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { fractionKeyPath } from "../web/src/tools/instrument-glyphs.js";
 import {
   chapterOrder, groups, homeGuide, examples, hardwareRows, shortcuts, afterResultExamples, functionExamples,
 } from "../Documentation/manual-source/examples.mjs";
@@ -262,8 +263,19 @@ export function renderBook(ctx) {
             original: app("math.restore"), live: app("graph.recalculateCurrent"),
           }) + appendices();
         break;
-      case "expressions":
-        body = p(c.first) + p(c.editing) + h("order", c.orderTitle) + p(c.order) + p(c.typed) +
+      case "expressions": {
+        const fractionName = app("sci.keyFraction");
+        const fractionKey = '<kbd dir="ltr"><svg class="reader-fraction-key" role="img" aria-label="' +
+          esc(fractionName) + '" viewBox="0 0 24 24"><path fill="currentColor" d="' + esc(fractionKeyPath) + '"/></svg></kbd>';
+        const sequence = (a, b) => '<bdi dir="ltr">' + key(a) + ' ' + fractionKey + ' ' + key(b) + '</bdi>';
+        body = p(c.first) + p(c.editing) + h("fractions", app("sci.formatMixed")) +
+          withPicture(p(c.mixedEntry, { fractionName }) + p(c.grouping), shoot("mixed-number", "3 × 2¼ = 27/4")) +
+          table(fractionName, [u.input, u.key, u.output], [
+            [math("3 × 2¼"), sequence("3 × SHIFT", "2 → 1 ↓ 4 EXE"), math("27/4")],
+            [math("−2¼"), sequence("− SHIFT", "2 → 1 ↓ 4 EXE"), math("−9/4")],
+            [math("6 ÷ (2/3)"), sequence("6 ÷ 2", "3 EXE"), math("9")],
+            [math("(1/2)²"), sequence("1", "2 → ▫² EXE"), math("1/4")],
+          ]) + h("order", c.orderTitle) + p(c.order) + p(c.typed) +
           table(u.referenceCard, [u.key, u.input, u.output], [
             [key("SHIFT · ▫ˣ"), math("log(16,2)"), math("4")],
             [key("SHIFT · √▫"), math("root(32,5)"), math("2")],
@@ -277,6 +289,7 @@ export function renderBook(ctx) {
             })],
           ]) + p(c.screenExample) + '</div>' + appendices() + more(c.check);
         break;
+      }
       case "functions":
         body = withPicture(p(c.pin) + p(c.input), shoot("catalog", app("sci.catalog"))) + p(c.test) +
           SCIENTIFIC_CATALOG.map(([name, tokens], n) => h("group-" + (n+1), app(name)) +
@@ -589,7 +602,7 @@ export function renderBook(ctx) {
       '<h2><small dir="ltr">' + num(i) + ' / </small>' + esc(c.title) + '</h2>' + route(id) +
       body + foot + '<footer class="reader-adjacent" data-skip-search>' + adjacent + '</footer></article>';
   }).join("\n");
-  assert.equal(used.size, 58, lang + " missing a screen");
+  assert.equal(used.size, 59, lang + " missing a screen");
   const printContents = '<section class="reader-paper-index"><h2>' + esc(u.contents) + '</h2><div>' +
     parts.map(([part, ids]) => '<section><h3>' + esc(u[part]) + '</h3>' +
       ids.map(id => '<a href="#reader-' + lang + '-' + id + '"><bdi dir="ltr">' +

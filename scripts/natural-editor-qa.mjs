@@ -21,18 +21,20 @@ export async function verifyNaturalEditor(page) {
   await click('#sciHomeGrid [data-app="calculate"]');
   if (await page.evaluate("document.querySelector('#card-scientific').dataset.lcdTab!=='worksheet'"))
     await key("prev");
+  // The fraction key groups both boxes as a single operand. The
+  // additional parentheses must survive Undo, Redo and History.
   await set("1+23");
   await key("fraction");
-  await source("1+(23)/(□)");
+  await source("1+((23)/(□))");
   await selection("□");
   await key("radical");
-  await source("1+(23)/(sqrt(□))");
+  await source("1+((23)/(sqrt(□)))");
   await key("9");
-  await source("1+(23)/(sqrt(9))");
+  await source("1+((23)/(sqrt(9)))");
   await key("up");
   await selection("23");
   await key("6");
-  await source("1+(6)/(sqrt(9))");
+  await source("1+((6)/(sqrt(9)))");
   await key("exe");
   await page.waitFor("document.getElementById('sciDisplay').textContent==='3'");
   await slot("radicand");
@@ -49,15 +51,15 @@ export async function verifyNaturalEditor(page) {
   await key("down");
   await selection("□");
   await key("3");
-  await source("(1)/(3)");
+  await source("((1)/(3))");
   await keyboard("z", 2);
-  await source("(1)/(□)");
+  await source("((1)/(□))");
   await selection("□");
   await keyboard("y", 2);
-  await source("(1)/(3)");
+  await source("((1)/(3))");
   await slot("denominator");
   await key("delete");
-  await source("(1)/(□)");
+  await source("((1)/(□))");
   await key("delete");
   await source("1");
   await set("");
@@ -145,9 +147,9 @@ export async function verifyNaturalEditor(page) {
   await set("1°30°");
   await key("fraction");
   await key("3");
-  await source("(1°30°)/(3)");
+  await source("((1°30°)/(3))");
   await key("exe");
-  await posted("(1°30°)/(3)", "0.5");
+  await posted("((1°30°)/(3))", "0.5");
   await set("2^1°30°");
   await slot("exponent");
   await selection("1°30°");

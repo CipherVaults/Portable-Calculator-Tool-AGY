@@ -49,6 +49,9 @@ export function adjacentNumbers(tokens) {
   return tokens.some((s, i) => i > 0 && number.test(s) && number.test(tokens[i - 1]));
 }
 
+export const mixedTemplate = "((□)+(□)/(□))";
+const mixedShape = [...mixedTemplate];
+
 export function textbookExpression(source, editable = false) {
   const raw = String(source || "0");
   if (raw.length > 2048) return bookText(raw);
@@ -93,15 +96,47 @@ export function textbookExpression(source, editable = false) {
       [node],
     );
   }
+  // Recognize the grouped sum only at the three integer boxes of
+  // the mixed-number key. More general edits are rendered as algebra.
+  function mixedAt(begin) {
+    return mixedShape.every((part, i) => part === "□"
+      ? /^(?:[0-9]+|□)$/.test(tokens[begin + i]) : part === tokens[begin + i]);
+  }
+  function mixedBody(begin) {
+    const group = "mixed:" + begin;
+    const part = (i, name, order) => lane(ranged(bookText(tokens[i]), i, i + 1, 100), name, group, order);
+    const whole = part(begin + 2, "whole", 0);
+    const top = part(begin + 6, "numerator", 1);
+    const bottom = part(begin + 10, "denominator", 2);
+    const fraction = bookFraction(top, bottom);
+    // A leading zero, an improper remainder or a zero denominator is
+    // clearer as a sum. Keep all three cursor stops in that case too.
+    const w = tokens[begin + 2], n = tokens[begin + 6], d = tokens[begin + 10];
+    const sum = /^0+$/.test(w) || /^0+$/.test(d) ||
+      (n !== "□" && d !== "□" && BigInt(n) >= BigInt(d));
+    return bookRow(whole, sum ? " + " : " ", fraction);
+  }
   function read(minPower = 0, depth = 0) {
     if (depth > 32 || pos >= tokens.length) throw new RangeError();
     const begin = pos;
     const first = tokens[pos++];
-    let left;
-    if (first === "(") {
+    let left, grouped = false;
+    if (first === "(" && mixedAt(begin)) {
+      left = bookRow("(", mixedBody(begin), ")");
+      pos = begin + mixedShape.length;
+    } else if (first === "(") {
       const body = read(0, depth + 1);
+      if (editable && pos === tokens.length) return ranged(bookRow("(", body), begin, pos, 0);
       if (tokens[pos++] !== ")") throw new RangeError();
-      left = bookRow("(", body, ")");
+      // A stacked bar already binds both boxes. Make the surrounding
+      // parentheses part of the same cursor stop as the fraction.
+      const inner = editable ? body.firstElementChild : body;
+      const bar = inner?.classList?.contains("book-fraction");
+      grouped = !bar;
+      if (bar) {
+        const parens = minPower || tokens[pos] === "^";
+        left = parens ? bookRow("(", inner, ")") : inner;
+      } else left = bookRow("(", body, ")");
     } else if (first === "-" || first === "+") {
       left = bookRow(first === "-" ? "−" : "+", read(minPower === 33 ? 33 : 25, depth + 1));
     } else if (/^[a-zA-Z_]/.test(first) && tokens[pos] === "(" && !worksheetSymbol(first)) {
@@ -111,6 +146,10 @@ export function textbookExpression(source, editable = false) {
         pos++;
         args.push(read(0, depth + 1));
       }
+      // Keep nested boxes usable while a typed call such as sin( is
+      // still open. Never add the missing delimiter to the expression.
+      if (editable && pos === tokens.length)
+        return ranged(bookRow(first, "(", ...args.flatMap((arg, i) => i ? [", ", arg] : [arg])), begin, pos, 0);
       if (tokens[pos++] !== ")") throw new RangeError();
       left = call(first, args, first + ":" + begin);
     } else if (/^(?:[\d.a-zA-Z_]|π|θ|Σ|□)/u.test(first)) {
@@ -119,7 +158,7 @@ export function textbookExpression(source, editable = false) {
       throw new RangeError();
     }
     left = ranged(left, begin, pos, 100);
-    if (editable && first === "(") left.dataset.mathGroupBody = "true";
+    if (editable && grouped) left.dataset.mathGroupBody = "true";
     while (pos < tokens.length) {
       const op = tokens[pos];
       if (op === "°") {

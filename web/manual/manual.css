@@ -351,6 +351,24 @@ html:has(.reader-index-dialog[open]), body:has(.reader-index-dialog[open]), .rea
   padding-block-start: .25em;
 }
 .reader-table-wrap kbd { display: inline; line-height: 1.75; }
+.reader-table-wrap .reader-fraction-key {
+  inline-size: 1.1em;
+  block-size: 1.1em;
+  vertical-align: -.17em;
+}
+@media screen {
+  .reader-table-wrap:has(.reader-fraction-key) { container-type: inline-size; }
+  @container (max-width: 28em) {
+    .reader-articles table:has(.reader-fraction-key) :is(th,td) {
+      overflow-wrap: normal;
+      padding-inline: .28em;
+    }
+    .reader-articles table:has(.reader-fraction-key) :is(kbd,td:last-child bdi) {
+      overflow-wrap: normal;
+    }
+    .reader-articles table:has(.reader-fraction-key) td:last-child bdi { white-space: nowrap; }
+  }
+}
 .reader-articles ul { padding-inline-start: 1.25em; }
 .reader-articles li { margin-block: .42em; }
 .reader-articles h2 { text-wrap: balance; }

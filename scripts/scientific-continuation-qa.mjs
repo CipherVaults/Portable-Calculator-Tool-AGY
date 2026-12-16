@@ -200,6 +200,64 @@ test("navigation cancels queued input without changing the submitted row", async
   assert.deepEqual([state.source, state.saved, state.rows, state.ans], ["2+3", "2+3", [first], "5"]);
 });
 
+test("ordinary and mixed fraction keys keep one operand through division, signs and powers", async ({ tap, result, read, load }) => {
+  const mixed = ["shift", "fraction", "2", "right", "1", "down", "4"];
+  const value = "((2)+(1)/(4))";
+  let count = 0;
+  for (const [keys, formula, exact] of [
+    [["2", "fraction", "3", "right", "plus", "shift", "fraction", "1", "right", "1", "down", "2"],
+      "((2)/(3))+((1)+(1)/(2))", "13/6"],
+    [["6", "divide", "2", "fraction", "3"], "6/((2)/(3))", "9"],
+    [["1", "fraction", "2", "right", "square"], "((1)/(2))^2", "1/4"],
+    [["minus", ...mixed], "-" + value, "-9/4"],
+    [["shift", "fraction", "shift", "minus", "2", "right", "1", "down", "4"], "-" + value, "-9/4"],
+    [["3", "times", ...mixed], "3*" + value, "27/4"],
+    [["6", "divide", ...mixed], "6/" + value, "8/3"],
+    [[...mixed, "right", "square"], value + "^2", "81/16"],
+    [[...mixed, "right", "times", "3"], value + "*3", "27/4"],
+    [["fraction", ...mixed, "right", "down", "8"], "((" + value + ")/(8))", "9/32"],
+  ]) {
+    await tap("ac", ...keys);
+    assert.equal((await read()).source, formula, keys.join(" "));
+    await tap("exe");
+    const state = await result(++count);
+    assert.deepEqual([state.source, state.saved, state.rows.at(-1)[0], state.shown, state.error],
+      [formula, formula, formula, exact, ""], keys.join(" "));
+  }
+  const before = await read();
+  await load();
+  const after = await read();
+  assert.deepEqual([after.source, after.value, after.rows], [before.source, before.value, before.rows]);
+});
+
+test("mixed number boxes work by pointer, keyboard and Undo inside an open call", async ({ page, tap, ctrl, read }) => {
+  const range = () => page.evaluate("[sciExprInput.selectionStart,sciExprInput.selectionEnd]");
+  const slot = name => page.evaluate("sciNatural.querySelector('[data-math-slot=" + name + "]').click()");
+  await tap("ac", "shift", "fraction");
+  assert.deepEqual(await range(), [2, 3]);
+  await page.send("Input.insertText", { text: "-" });
+  assert.equal((await read()).source, "-((□)+(□)/(□))");
+  await ctrl("z");
+  assert.equal((await read()).source, "((□)+(□)/(□))");
+  await ctrl("y");
+  assert.deepEqual(await range(), [3, 4]);
+  await tap("2", "right", "1", "down", "4");
+  await slot("whole");
+  await tap("8", "right", "3", "down", "5");
+  assert.equal((await read()).source, "-((8)+(3)/(5))");
+  await slot("whole");
+  await tap("delete", "delete");
+  assert.equal((await read()).source, "-((3)/(5))");
+  await tap("ac", "minus", "2");
+  await page.evaluate("sciExprInput.select()");
+  await tap("shift", "fraction", "1", "down", "4");
+  assert.equal((await read()).source, "-((2)+(1)/(4))");
+  await tap("ac", "sin", "shift", "fraction", "2", "right", "1", "down", "4");
+  assert.equal((await read()).source, "sin(((2)+(1)/(4))");
+  await tap("close");
+  assert.equal((await read()).source, "sin(((2)+(1)/(4)))");
+});
+
 test("OK opens Copy or Cut on a selection without submitting the worksheet", async ({ tap, page, committed }) => {
   const selection = () => page.evaluate("[sciExprInput.value, sciExprInput.selectionStart, sciExprInput.selectionEnd, sciExprInput.selectionDirection]");
   const actions = () => page.evaluate('[...document.querySelectorAll("#sciLcdMenu button")].map(b => b.textContent.trim())');

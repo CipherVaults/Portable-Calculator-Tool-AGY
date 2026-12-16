@@ -1,8 +1,13 @@
-import { adjacentNumbers, textbookExpression } from "./textbook.js";
+import { adjacentNumbers, mixedTemplate, textbookExpression } from "./textbook.js";
 import { el } from "../dom.js";
 import { t } from "../i18n.js";
 import { worksheetSymbol } from "./distribution-data.js";
 import { normalizeExpressionNumbers } from "../locale-number.js";
+
+// A key-built fraction has one outer pair of parentheses. Keep the
+// grouping in plain text so evaluation, history and paste agree about
+// the scope of a leading minus, division, or a following power.
+export const fractionTemplate = "((□)/(□))";
 
 // Slot offsets refer to the editable UTF-16 source. The same source can be pasted,
 // copied, restored from history, or assembled by inserting templates on the deck.
@@ -137,7 +142,7 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
   function highlight() {
     const current = containing()[0];
     for (const s of slots()) s.classList.toggle("is-current", s === current);
-    const names = { numerator: "math.numerator", denominator: "math.denominator", exponent: "math.exponent",
+    const names = { whole: "math.whole", numerator: "math.numerator", denominator: "math.denominator", exponent: "math.exponent",
       radicand: "math.radicand", base: "math.base", "log-base": "math.base",
       "root-index": "math.rootIndex", lower: "math.lower", upper: "math.upper" };
     if (current) field.setAttribute("aria-description", t(names[current.dataset.mathSlot] || "math.argument"));
@@ -198,9 +203,26 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
     const match = /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$|[A-Za-z_][A-Za-z_0-9]*$/u.exec(prefix);
     return match?.index ?? at;
   }
+  // While the whole-number box is empty, its minus belongs to the
+  // complete number. A manually typed sum keeps its normal meaning.
+  function signMixedNumber() {
+    const a = field.selectionStart, b = field.selectionEnd;
+    if (field.value.slice(a, b) !== "□") return false;
+    const lane = containing()[0];
+    if (lane?.dataset.mathSlot !== "whole") return false;
+    const owner = lane.parentElement.closest("[data-math-rank]");
+    if (!owner || (field.maxLength > 0 && field.value.length >= field.maxLength)) return false;
+    remember();
+    const at = Number(owner.dataset.mathStart);
+    field.setRangeText("-", at, at);
+    select(a + 1, b + 1);
+    changed();
+    return true;
+  }
   function insert(template, { erase = false, overwrite = false, replace = false, entry = null } = {}) {
     let a = field.selectionStart,
       b = field.selectionEnd;
+    if (!erase && !replace && template === "-" && signMixedNumber()) return true;
     let removingLane = false;
     if (erase) {
       const lane = containing()[0];
@@ -211,9 +233,9 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
         } else {
           const owner = lane.parentElement.closest("[data-math-rank]");
           const peers = slots().filter((s) => s.dataset.slotGroup === lane.dataset.slotGroup);
-          const left = peers.find(
-            (s) => s.dataset.mathSlot === "numerator" || s.dataset.mathSlot === "base",
-          );
+          const whole = peers.find((s) => s.dataset.mathSlot === "whole");
+          const left = whole ||
+            peers.find((s) => s.dataset.mathSlot === "numerator" || s.dataset.mathSlot === "base");
           if (owner) {
             a = Number(owner.dataset.mathStart);
             b = Number(owner.dataset.mathEnd);
@@ -223,6 +245,10 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
                 : owner.closest("[data-math-slot]")
                   ? "□"
                   : "";
+            if (lane === whole) {
+              const [n, d] = peers.slice(1).map((s) => field.value.slice(start(s), end(s)));
+              if (n !== "□" || d !== "□") template = "((" + n + ")/(" + d + "))";
+            }
           }
         }
         removingLane = true;
@@ -247,17 +273,28 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
       if (a === 0) return false;
       a -= Array.from(field.value.slice(0, a)).at(-1).length;
     }
-    const fraction = template === "(□)/(□)",
+    const fraction = template === fractionTemplate,
       power = template === "^(□)" || template === "^2";
     if (!erase && !replace && a === b && (fraction || power)) a = preceding(a);
+    if (!erase && !replace && a === b && template === mixedTemplate) {
+      const before = preceding(a);
+      const part = normalizeExpressionNumbers(field.value.slice(before, a));
+      if (/^[+-]?[0-9]+$/.test(part)) a = before + (/^[+-]/.test(part) ? 1 : 0);
+    }
+    // Preserve a selected whole number's leading sign, just as when
+    // typing the sign before opening the template.
+    if (!erase && !replace && template === mixedTemplate && a < b &&
+        /^[+-][0-9]+$/.test(normalizeExpressionNumbers(field.value.slice(a, b)))) a++;
     let chosen = replace ? "" : field.value.slice(a, b);
     if (chosen === "□") chosen = "";
     // Close trig explicitly unless wrapping a selected operand.
     let text = entry === "trig" && !chosen ? template.replace("□)", "") : template;
     if (power) {
       // Group multi-term bases and signed literals to keep power precedence exact.
-      const base =
-        chosen && /^(?:[\w.]+|\([^()]*\))$/u.test(chosen) ? chosen : "(" + (chosen || "□") + ")";
+      const group = chosen.startsWith("(") && chosen.endsWith(")") &&
+        view.querySelector('[data-math-rank="100"][data-math-start="' + a + '"][data-math-end="' + b + '"]');
+      const base = group || (chosen && /^(?:[\w.]+|\([^()]*\))$/u.test(chosen))
+        ? chosen : "(" + (chosen || "□") + ")";
       text = base + template;
     } else if (!erase && chosen && text.includes("□")) {
       text = text.replace("□", () => chosen);
@@ -359,6 +396,11 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
   });
   field.addEventListener("beforeinput", (event) => {
     if (event.defaultPrevented) return;
+    if (event.cancelable && !event.isComposing && event.inputType === "insertText" &&
+        event.data === "-" && signMixedNumber()) {
+      event.preventDefault();
+      return;
+    }
     if (!event.inputType.startsWith("history")) {
       remember();
       expected = null;

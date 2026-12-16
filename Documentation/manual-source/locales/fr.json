@@ -168,6 +168,8 @@
     "resources": "Mat A–Z et Vct A–Z conservent matrices et vecteurs. Le catalogue indique les fonctions et l’ordre des arguments. L’unité d’angle vaut aussi pour Pol et Rec."
   },
   "expressions": {
+    "mixedEntry": "Appuyez sur {shift}, puis sur {fractionName}. Saisissez la partie entière, puis appuyez sur {nextPart} pour le numérateur et sur {below} pour le dénominateur. Appuyez de nouveau sur {nextPart} pour sortir de la fraction.",
+    "grouping": "`2¼` signifie `2 + 1/4`. Les parenthèses regroupent les deux parties dans la ligne de saisie. Si vous tapez `6/(2/3)`, vous obtenez `9`. Sans ces parenthèses, `6/2/3` donne `1`.",
     "clipSelection": "Placez d’abord le curseur à une extrémité du texte. Étendez la sélection avec {editKeys}. Appuyez sur {ok} et choisissez {copyAction} ou {cutAction}. Pour annuler, appuyez sur {back}.",
     "pasteText": "Insérez le texte mémorisé par la calculatrice à la position du curseur. Cette touche ne lit pas le presse-papiers du système.",
     "screenText": "Dans {calculate}, copiez la formule et son résultat ou le message d’erreur sous forme de texte. Si la copie est bloquée, ouvrez {catalog}, choisissez {savedText} en fin de liste, puis {selectAll}.",

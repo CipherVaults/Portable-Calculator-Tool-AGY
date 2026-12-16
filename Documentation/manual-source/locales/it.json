@@ -168,6 +168,8 @@
     "resources": "Mat A–Z e Vct A–Z memorizzano matrici e vettori. Il catalogo indica funzioni e ordine degli argomenti. L’unità angolare si applica anche a Pol e Rec."
   },
   "expressions": {
+    "mixedEntry": "Premi {shift} e poi {fractionName}. Digita la parte intera, premi {nextPart} per passare al numeratore e {below} per passare al denominatore. Premi di nuovo {nextPart} per uscire dalla frazione.",
+    "grouping": "`2¼` significa `2 + 1/4`. Le parentesi tengono insieme le due parti nella riga di inserimento. Digitando `6/(2/3)` ottieni `9`. Senza le parentesi, `6/2/3` dà `1`.",
     "clipSelection": "Posiziona prima il cursore a un’estremità del testo. Estendi la selezione con {editKeys}. Premi {ok} e scegli {copyAction} o {cutAction}. Premi {back} per annullare.",
     "pasteText": "Inserisce nel punto indicato dal cursore il testo salvato nella calcolatrice. Questo tasto non legge gli appunti di sistema.",
     "screenText": "In {calculate}, copia come testo la formula e il risultato o il messaggio di errore. Se la copia è bloccata, apri {catalog}, scegli {savedText} in fondo all’elenco e poi {selectAll}.",

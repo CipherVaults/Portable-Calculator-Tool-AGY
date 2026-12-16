@@ -1891,6 +1891,7 @@
   "math.copyScreen": "Копировать текст экрана",
   "math.restore": "Восстановить оригинал",
   "math.recalculate": "Пересчитать сейчас",
+  "math.whole": "Целая часть",
   "math.numerator": "Числитель",
   "math.denominator": "Знаменатель",
   "math.exponent": "Показатель степени",

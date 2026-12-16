@@ -1883,6 +1883,7 @@
   "math.copyScreen": "Copier le texte de l’écran",
   "math.restore": "Restaurer l’original",
   "math.recalculate": "Recalculer maintenant",
+  "math.whole": "Partie entière",
   "math.numerator": "Numérateur",
   "math.denominator": "Dénominateur",
   "math.exponent": "Exposant",

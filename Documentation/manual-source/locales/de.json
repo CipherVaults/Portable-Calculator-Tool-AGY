@@ -168,6 +168,8 @@
     "resources": "Mat A–Z und Vct A–Z speichern Matrizen und Vektoren. Der Katalog zeigt Funktionen und Reihenfolge der Argumente. Die Winkeleinheit gilt auch für Pol und Rec."
   },
   "expressions": {
+    "mixedEntry": "Drücken Sie {shift} und dann {fractionName}. Geben Sie die ganze Zahl ein. Mit {nextPart} wechseln Sie zum Zähler, mit {below} zum Nenner. Drücken Sie erneut {nextPart}, um den Bruch zu verlassen.",
+    "grouping": "`2¼` bedeutet `2 + 1/4`. Die Klammern halten beide Teile in der Eingabezeile zusammen. Die Eingabe `6/(2/3)` ergibt `9`. Ohne diese Klammern ergibt `6/2/3` den Wert `1`.",
     "clipSelection": "Setzen Sie den Cursor zunächst an ein Ende des Textes. Erweitern Sie die Auswahl mit {editKeys}. Drücken Sie {ok} und wählen Sie {copyAction} oder {cutAction}. Mit {back} brechen Sie ab.",
     "pasteText": "Fügt den im Rechner gespeicherten Text am Cursor ein. Die Taste liest die Zwischenablage des Systems nicht aus.",
     "screenText": "In {calculate} werden die Formel und das Ergebnis oder die Fehlermeldung als Text kopiert. Wird das Kopieren blockiert, öffnen Sie {catalog} und wählen Sie am Listenende {savedText}, dann {selectAll}.",

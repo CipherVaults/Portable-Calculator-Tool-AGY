@@ -1883,6 +1883,7 @@
   "math.copyScreen": "Bildschirmtext kopieren",
   "math.restore": "Original wiederherstellen",
   "math.recalculate": "Jetzt neu berechnen",
+  "math.whole": "Ganzzahliger Teil",
   "math.numerator": "Zähler",
   "math.denominator": "Nenner",
   "math.exponent": "Hochzahl",

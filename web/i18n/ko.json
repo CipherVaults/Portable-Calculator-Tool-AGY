@@ -1879,6 +1879,7 @@
   "math.copyScreen": "화면 텍스트 복사",
   "math.restore": "원래 결과 복원",
   "math.recalculate": "지금 다시 계산",
+  "math.whole": "정수 부분",
   "math.numerator": "분자",
   "math.denominator": "분모",
   "math.exponent": "지수",

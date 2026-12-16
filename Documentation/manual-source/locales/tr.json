@@ -168,6 +168,8 @@
     "resources": "Mat A–Z ve Vct A–Z matris ve vektörleri saklar. Katalog işlevleri ve bağımsız değişken sırasını gösterir. Açı birimi Pol ve Rec için de geçerlidir."
   },
   "expressions": {
+    "mixedEntry": "Önce {shift}, ardından {fractionName} tuşuna basın. Tam kısmı girin. Paya geçmek için {nextPart}, paydaya geçmek için {below} tuşuna basın. Kesirden çıkmak için tekrar {nextPart} tuşuna basın.",
+    "grouping": "`2¼` ifadesi `2 + 1/4` anlamına gelir. Giriş satırındaki parantezler iki kısmı bir arada tutar. `6/(2/3)` yazarsanız sonuç `9` olur. Parantez olmadan `6/2/3` işleminin sonucu `1` olur.",
     "clipSelection": "Önce imleci metnin bir ucuna getirin. Seçimi {editKeys} ile genişletin. {ok} tuşuna basıp {copyAction} veya {cutAction} seçeneğini seçin. İptal etmek için {back} tuşuna basın.",
     "pasteText": "Hesap makinesinde saklanan metni imlecin bulunduğu yere ekler. Bu tuş sistem panosunu okumaz.",
     "screenText": "{calculate} ekranında formülü ve sonucu veya hata iletisini metin olarak kopyalar. Kopyalama engellenirse {catalog} menüsünü açın, listenin sonundaki {savedText} seçeneğini ve ardından {selectAll} seçeneğini seçin.",

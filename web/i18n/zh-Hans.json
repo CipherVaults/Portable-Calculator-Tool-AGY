@@ -1879,6 +1879,7 @@
   "math.copyScreen": "复制屏幕文字",
   "math.restore": "还原原始结果",
   "math.recalculate": "立即重新计算",
+  "math.whole": "整数部分",
   "math.numerator": "分子",
   "math.denominator": "分母",
   "math.exponent": "指数",

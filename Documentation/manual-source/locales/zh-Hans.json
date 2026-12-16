@@ -168,6 +168,8 @@
     "resources": "Mat A–Z 和 Vct A–Z 分别存储矩阵和向量。目录列出函数名和参数顺序。角度单位也适用于 Pol 和 Rec。"
   },
   "expressions": {
+    "mixedEntry": "先按 {shift}，再按{fractionName}键。输入整数部分后，按 {nextPart} 输入分子，按 {below} 输入分母。再次按 {nextPart} 退出分数。",
+    "grouping": "`2¼` 表示 `2 + 1/4`。输入行中的括号把两部分合为一个数。键入 `6/(2/3)` 得 `9`。省略括号后，`6/2/3` 的结果是 `1`。",
     "clipSelection": "先将光标移到文本的一端。用 {editKeys} 扩大选区，按 {ok}，再选{copyAction}或{cutAction}。按 {back} 取消。",
     "pasteText": "将计算器中保存的文本插入光标所在位置。此键不会读取系统剪贴板。",
     "screenText": "在{calculate}界面，将算式及其结果或错误信息复制为文本。如果复制被阻止，请打开 {catalog}，选列表末尾的{savedText}，再选{selectAll}。",
