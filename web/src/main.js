@@ -1242,7 +1242,12 @@ async function boot() {
     if (cardId) {
       setCardLineageIndicator(cardId, entry);
       const card = byId(cardId);
-      if (card) focusRestoredCard(card);
+      // A drawer can cover the entire workspace. Only dismiss it once
+      // the restored card exists and its tool is still the visible one.
+      if (card && !card.closest(".tool-view.hidden")) {
+        historyDock?.dismissForRestore();
+        focusRestoredCard(card);
+      }
     }
     return cardId;
   }

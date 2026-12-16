@@ -36,6 +36,7 @@ Open **Manual → Finding your way around** to find the HOME map and the functio
 
 ## More ways to work
 
+- When History covers the calculator, restoring a calculation closes the panel so you can keep typing. On a wide screen, History can stay open beside your work.
 - Enter **6 ÷** and use the fraction key to put **2** over **3**. The result is **9**. Typing `6/2/3` divides twice and gives **1**. **SHIFT** and the fraction key give you a whole number and two fraction boxes. If you saved a formula with the old fraction keys, check its parentheses before using it again.
 - Long answers wrap inside the display. Small arrows show when more of the formula lies to either side. Move through the formula to check it without shifting the result.
 - In Calculate, press **SHIFT** then **×10ˣ** to copy the formula and its answer or error. **SHIFT** then the decimal point pastes the formula. If your device blocks copying, find the saved text at the end of **CATALOG**.

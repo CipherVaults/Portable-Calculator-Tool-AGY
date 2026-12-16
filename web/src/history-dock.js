@@ -55,6 +55,9 @@ export function initHistoryDock({
   let userOverride = null;
   let drawerOpener = null;
   let wasDrawerOpen = false;
+  // A restored calculation must be reachable immediately. Dismissing a
+  // temporary overlay does not set a new preference for a wide layout.
+  let dismissedAfterRestore = false;
   if (isMiniMode && initialMiniOpen === true) {
     userOverride = true;
   } else if (isMiniMode && initialMiniOpen === false && window.innerWidth >= 540) {
@@ -91,6 +94,7 @@ export function initHistoryDock({
   }
 
   function computeEffectiveOpen() {
+    if (dismissedAfterRestore && userOverride === null && isDrawerMode()) return false;
     if (!isMiniMode && userOverride === null && platformCapabilities().layoutClass === "phone") return false;
     const settings = typeof getSettings === "function" ? getSettings() : {};
     const tool = typeof getActiveTool === "function" ? getActiveTool() : "standard";
@@ -202,6 +206,7 @@ export function initHistoryDock({
     if (!dockEl) return;
     const tool = typeof getActiveTool === "function" ? getActiveTool() : "standard";
     syncContextualTabs(tool);
+    if (userOverride !== null || !isDrawerMode()) dismissedAfterRestore = false;
 
     const open = computeEffectiveOpen();
     const drawer = open && isDrawerMode();
@@ -210,6 +215,7 @@ export function initHistoryDock({
     dockEl.dataset.dockSize = size;
     dockEl.dataset.dockOpen = String(open);
     dockEl.dataset.dockDrawer = String(drawer);
+    byId("phoneHistoryBtn")?.setAttribute("aria-expanded", String(open));
     dockEl.dataset.dockTool = tool;
     dockEl.classList.toggle("hidden", !open);
     dockEl.classList.toggle("is-drawer", drawer);
@@ -356,9 +362,11 @@ export function initHistoryDock({
   }
 
   function restoreDrawerFocus() {
-    const fallback = isMiniMode ? miniHistoryBtn : toggleBtn;
+    const phoneButton = byId("phoneHistoryBtn");
+    const fallback = isMiniMode ? miniHistoryBtn : phoneButton?.getClientRects().length ? phoneButton : toggleBtn;
     const target =
       drawerOpener &&
+      drawerOpener !== document.body &&
       drawerOpener.isConnected &&
       !dockEl?.contains(drawerOpener) &&
       drawerOpener.getClientRects?.().length > 0
@@ -414,6 +422,16 @@ export function initHistoryDock({
   dockEl?.addEventListener("keydown", event => {
     if (dockEl.classList.contains("is-drawer")) trapTabKey(dockEl, event);
   });
+
+  function dismissForRestore() {
+    if (!wasDrawerOpen) return;
+    // The destination takes focus. Do not bounce through the opener or
+    // resize a Mini as though the user had changed its dock preference.
+    drawerOpener = null;
+    userOverride = null;
+    dismissedAfterRestore = true;
+    syncDockState();
+  }
 
   function closeDrawerIfOpen() {
     if (dockEl && dockEl.classList.contains("is-drawer") && !dockEl.classList.contains("hidden")) {
@@ -480,6 +498,7 @@ export function initHistoryDock({
   return {
     sync: syncDockState,
     resetOverride: () => {
+      dismissedAfterRestore = false;
       userOverride = null;
       syncDockState();
     },
@@ -491,6 +510,7 @@ export function initHistoryDock({
     setMiniOpenState,
     setContextLabel,
     closeDrawerIfOpen,
+    dismissForRestore,
     renderMemory: renderDockMemory,
     isOpen: () => computeEffectiveOpen(),
   };
