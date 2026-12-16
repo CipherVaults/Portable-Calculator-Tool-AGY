@@ -61,11 +61,19 @@ export async function verifyInstrumentPower(browser, server) {
       const draft = await state();
       assert.equal(draft[1], "6*7");
       const off = ["off", ...draft.slice(1)];
+      // Time the 900 ms mark on the calculator's clock. With actual
+      // wall time, a busy runner can spend the whole interval checking
+      // the image and locating a key before the first press even arrives.
+      const now = Date.now();
+      await page.clock.install({ time: new Date(now) });
+      await page.clock.pauseAt(new Date(now + 10000));
+      const signature = () => lcd.evaluate(node => node.hasAttribute("data-signature"));
       const powerDown = async () => {
         await key("shift");
         await key("ac");
         assert.deepEqual(await state(), off);
         assert.equal(await lcd.evaluate(node => node.inert), true);
+        assert.equal(await signature(), true);
         assert.equal(await mark.isVisible(), true);
         const logo = mark.locator("img:visible");
         assert.equal(await logo.count(), 1);
@@ -75,15 +83,26 @@ export async function verifyInstrumentPower(browser, server) {
       };
       await powerDown();
       let before = await sounds();
+      await page.clock.runFor(400);
       await key("8");
       assert.equal(await sounds(), before + 2, "sleep still has down and up");
       assert.deepEqual(await state(), off);
-      assert.equal(await mark.isVisible(), true, "ordinary presses cannot skip the mark");
+      assert.equal(await signature(), true, "ordinary presses cannot skip the mark");
+      assert.equal(await mark.isVisible(), true);
       await key("on");
       assert.equal(await mark.isVisible(), false, "ON can interrupt it");
       assert.deepEqual(await state(), draft);
       await powerDown();
-      await page.waitForFunction(() => !document.getElementById("sciLcd").hasAttribute("data-signature"));
+      // The previous timer would fire 500 ms into this second cycle.
+      // A passive key must neither dismiss nor restart the new mark.
+      await page.clock.runFor(400);
+      await key("8");
+      await page.clock.runFor(499);
+      assert.equal(await signature(), true, "the second mark survives until 899 ms");
+      assert.equal(await mark.isVisible(), true);
+      await page.clock.runFor(1);
+      assert.equal(await signature(), false, "the mark expires at 900 ms");
+      await page.clock.resume();
       if (reduce) assert.equal(await mark.evaluate(el => getComputedStyle(el).transitionDuration), "0s");
       await mark.waitFor({ state: "hidden" });
       assert.equal(await lcd.evaluate(el => getComputedStyle(el).visibility), "visible");
