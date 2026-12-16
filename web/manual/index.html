@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="terminal" data-reader-start><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V5TZSlcVbHn5ElGtYHFXoQr9rpw5Pq5WHdO0OIfA4CQ='; style-src 'sha256-JmWIhjVDAST5tw2tBZDwzdUYSs9ZZILYe95Ms2nwF8s='; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CpORAuX7oJkmAvIRlf9gwXgbpZqGD+nXyOtLR8iqfYE='; style-src 'sha256-JmWIhjVDAST5tw2tBZDwzdUYSs9ZZILYe95Ms2nwF8s='; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>PCT · Offline user manual</title>
 <link rel="icon" type="image/svg+xml">
 <script>/* Portable Calculator Tool — Zero-Flash Pre-Paint Bootstrap
@@ -246,13 +246,13 @@
     function words() {
       return lookup(openingText, root.lang) || openingText.en;
     }
-    function advance(value) {
+    function advance(value, deferLayout) {
       if (finished || value < step) return;
       step = value;
       if (step > 1) sections?.disconnect();
       // Nothing needs the workspace geometry until settings have arrived.
       // Laying it out earlier can delay the very first progress frame.
-      if (step >= 5) root.removeAttribute("data-boot-wait");
+      if (step >= 5 && !deferLayout) root.removeAttribute("data-boot-wait");
       // Parsing a long document can outlast the initial timer.
       if (book && step === 2 && !screen && performance.now() >= grace) {
         clearTimeout(timer);

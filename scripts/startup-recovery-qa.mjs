@@ -113,6 +113,18 @@ async function verifySlowStart(context, base) {
               document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) === button;
           }));
           assert.equal(await meter.count(), 1);
+          // Check the state between the final meter change and mounting
+          // the controls. Do not assume a frame rate on busy CI machines.
+          await meter.evaluate(bar => {
+            const root = document.documentElement;
+            const watch = new MutationObserver(() => {
+              if (bar.value !== 5) return;
+              window.finalProgress = bar.isConnected && root.hasAttribute("data-boot-wait") &&
+                root.hasAttribute("data-settings-pending");
+              watch.disconnect();
+            });
+            watch.observe(bar, { attributes: true, attributeFilter: ["value"] });
+          });
         }
       } finally {
         release();
@@ -120,6 +132,9 @@ async function verifySlowStart(context, base) {
       await ready.waitFor({ state: "attached" });
       await screen.waitFor({ state: "detached" });
       await tab.unroute(pattern);
+      if (phase === 1) assert.equal(await tab.evaluate(() => window.finalProgress), true);
+      assert.equal(await tab.evaluate(() => performance.getEntriesByType("resource")
+        .filter(r => r.name.includes("/materials/")).length), 0);
       await tab.locator('[data-std-key="7"]').click();
       await tab.waitForFunction(() => document.getElementById("stdDisplay").textContent.trim() === "7");
     }
@@ -293,6 +308,14 @@ export async function verifyStartupRecovery(browser, server) {
     await ready.waitFor({ state: "attached" });
     assert.deepEqual(scripts, [""]);
     assert.deepEqual(styles, [""]);
+    // An img request starts before the CSS paints the keys. The first
+    // Scientific view should fetch just the selected shell and caps.
+    await page.waitForFunction(() => performance.getEntriesByType("resource")
+      .filter(r => r.name.includes("/materials/")).length >= 2);
+    const maps = await page.evaluate(() => performance.getEntriesByType("resource")
+      .filter(r => r.name.includes("/materials/"))
+      .map(r => r.initiatorType + " " + r.name.split("/").pop()).sort());
+    assert.deepEqual(maps, ["img agy-obsidian-caps.webp", "img agy-obsidian-shell.webp"]);
     await draft.fill("123/7+");
     await page.reload();
     await ready.waitFor({ state: "attached" });

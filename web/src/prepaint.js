@@ -240,13 +240,13 @@
     function words() {
       return lookup(openingText, root.lang) || openingText.en;
     }
-    function advance(value) {
+    function advance(value, deferLayout) {
       if (finished || value < step) return;
       step = value;
       if (step > 1) sections?.disconnect();
       // Nothing needs the workspace geometry until settings have arrived.
       // Laying it out earlier can delay the very first progress frame.
-      if (step >= 5) root.removeAttribute("data-boot-wait");
+      if (step >= 5 && !deferLayout) root.removeAttribute("data-boot-wait");
       // Parsing a long document can outlast the initial timer.
       if (book && step === 2 && !screen && performance.now() >= grace) {
         clearTimeout(timer);

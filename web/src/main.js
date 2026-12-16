@@ -103,6 +103,7 @@ import {
   normalizeFocusProfile,
   normalizeHistoryDockMode,
   resolveVisibleTools,
+  sciFinishChoice,
   sciStartChoice,
   sciStartEdits,
 } from "./focus-profiles.js";
@@ -225,6 +226,53 @@ function showRescueView(reason) {
   if (rescue) rescue.classList.remove("hidden");
   if (main) main.classList.add("hidden");
   document.documentElement.dataset.engineReady = "error";
+}
+
+function visibleTool(tool, visible) {
+  const tab = tool === "graphing" ? "scientific" : tool;
+  return visible.includes(tab) ? tool : visible[0] || tool;
+}
+
+// Start the two background images before the first expensive layout.
+// The single-file edition already carries them in its inline stylesheet.
+function prepareInstrumentFinish(tool, settings) {
+  if ((tool !== "scientific" && tool !== "graphing") || !document.querySelector("script[data-split-styles]") ||
+      matchMedia("(forced-colors: active)").matches) return;
+  const finish = sciFinishChoice(settings);
+  const ready = ["shell", "caps"].map(part => {
+    const image = new Image();
+    image.src = "./materials/agy-" + finish + "-" + part + ".webp";
+    return image.decode?.();
+  });
+  // Budget at most 40 ms alongside the progress frame. A missing or slow
+  // decorative image must never hold a calculator behind the splash.
+  return new Promise(resolve => {
+    const guard = setTimeout(resolve, 40);
+    const finishWait = () => { clearTimeout(guard); resolve(); };
+    Promise.all(ready).then(finishWait, finishWait);
+  });
+}
+
+// Leave the controls out of layout while painting the last progress stage.
+// A suspended tab or WebView may withhold animation frames indefinitely.
+async function prepareWorkspace(opening, tool, settings) {
+  const finishReady = prepareInstrumentFinish(tool, settings);
+  opening?.advance(5, true);
+  if (opening?.visible() && !document.hidden && performance.now() >= 500) {
+    await new Promise(resolve => {
+      let afterFrame;
+      const frame = requestAnimationFrame(() => { afterFrame = setTimeout(done, 0); });
+      const fallback = setTimeout(done, 120);
+      function done() {
+        cancelAnimationFrame(frame);
+        clearTimeout(afterFrame);
+        clearTimeout(fallback);
+        resolve();
+      }
+    });
+  }
+  if (finishReady) await finishReady;
+  document.documentElement.removeAttribute("data-boot-wait");
 }
 
 async function detectLaunchContext() {
@@ -706,9 +754,12 @@ async function boot() {
   applyContrastPref(launch.contrast || (hasDurableContrast ? settings.contrast : readContrastMirror()) || "high", {
     persistLocal: !launch.contrast && hasDurableContrast,
   });
-  // Delay the native surface until the requested view has mounted. The web app
-  // can finish setting its preferences without waiting for desktop chrome.
-  opening?.advance(5);
+  let activeTool = isMiniMode
+    ? (launch.view || settings.miniDefaultMode) === "scientific" ? "scientific" : "standard"
+    : launch.view || (VALID_TOOLS.has(state.lastRoute) ? state.lastRoute : "date");
+  const firstTool = isMiniMode ? activeTool : visibleTool(activeTool, resolveVisibleTools(settings));
+  await prepareWorkspace(opening, firstTool, settings);
+  // Delay the native surface until the requested view has mounted.
   if (!nativeWindows) delete document.documentElement.dataset.settingsPending;
   let historyEntries = histLoad.entries;
 
@@ -751,10 +802,6 @@ async function boot() {
       await deleteHistoryEntriesBatch(pruned.prunedIds);
     }
   }
-
-  let activeTool = isMiniMode
-    ? (launch.view || settings.miniDefaultMode) === "scientific" ? "scientific" : "standard"
-    : launch.view || (VALID_TOOLS.has(state.lastRoute) ? state.lastRoute : "date");
 
   let sharedMemoryBank = loadMemoryBank();
   let scientificTool = null;
@@ -2695,10 +2742,8 @@ async function boot() {
       });
       byId("phoneWorkspace").replaceChildren(...phoneOptions);
       syncPhoneWorkspace();
-      const effectiveTool = activeTool === "graphing" ? "scientific" : activeTool;
-      if (!visibleSet.has(effectiveTool) && visible.length > 0) {
-        setActiveTool(visible[0], false);
-      }
+      const nextTool = visibleTool(activeTool, visible);
+      if (nextTool !== activeTool) setActiveTool(nextTool, false);
     }
   }
 
