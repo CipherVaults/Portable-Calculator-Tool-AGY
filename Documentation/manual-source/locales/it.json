@@ -279,6 +279,11 @@
     "check": "A ogni incrocio y deve essere zero. Controlla entrambi i valori di x nella tabella. Un salto verticale può sembrare un incrocio. Calcola anche l’espressione originale in quel punto."
   },
   "dynamic-graph": {
+    "sharedTitle": "Due versioni di una riga del grafico",
+    "shared": "{graphApp} e {dynaApp} condividono 20 righe. Se esci con {home} prima di tracciare il grafico, la modifica in corso resta nell’app di origine. Le modifiche alle altre righe appaiono in entrambe le app.",
+    "compare": "Se modifichi la stessa riga in entrambe le app, espandi le due versioni per confrontare formula, stile e limiti. Qui la formula attuale è `A*x^2` e la tua modifica è `x+4`.",
+    "keepRow": "Mantieni `x+4` nell’editor. Premi {exe} per applicare la modifica.",
+    "loadRow": "Annulla questa modifica e torna a `A*x^2`. Le altre bozze restano disponibili.",
     "title": "Grafici dinamici",
     "first": "In una riga libera digita {dynExpr} per {dynamic}. Nei parametri scegli A da −1 a 1 con passo 1. Avanza di un fotogramma alla volta.",
     "check": "Per x = 2 le tre altezze sono −4, 0 e 4. A cambia il verso della curvatura. Se il grafico resta fermo, verifica che l’espressione attiva contenga la lettera scelta."

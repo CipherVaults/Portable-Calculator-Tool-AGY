@@ -279,6 +279,11 @@
     "check": "À chaque intersection, y doit valoir zéro. Vérifiez les deux valeurs de x dans le tableau. Un saut vertical peut donner l’impression d’un croisement. Évaluez aussi l’expression initiale à cet endroit."
   },
   "dynamic-graph": {
+    "sharedTitle": "Deux versions d’une ligne du graphique",
+    "shared": "{graphApp} et {dynaApp} partagent 20 lignes. Si vous passez par {home} avant le tracé, la saisie en cours reste dans son application. Les modifications des autres lignes apparaissent dans les deux applications.",
+    "compare": "Si vous modifiez la même ligne dans les deux applications, dépliez chaque version pour comparer la formule, le style et les bornes. Ici, la formule actuelle est `A*x^2` et votre saisie est `x+4`.",
+    "keepRow": "Garder `x+4` dans l’éditeur. Appuyez sur {exe} pour valider.",
+    "loadRow": "Abandonner cette modification et revenir à `A*x^2`. Les autres brouillons sont conservés.",
     "title": "Graphiques dynamiques",
     "first": "Dans un emplacement libre, entrez {dynExpr} pour {dynamic}. Dans les paramètres, choisissez A, de −1 à 1 par pas de 1. Avancez image par image.",
     "check": "Pour x = 2 les trois hauteurs sont −4, 0 et 4. A change le sens de la courbure. Si la courbe reste immobile, vérifiez que l’expression active contient la lettre choisie."

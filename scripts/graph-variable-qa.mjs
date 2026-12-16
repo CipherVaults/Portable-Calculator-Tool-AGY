@@ -45,6 +45,8 @@ export async function verifyGraphVariables(browser, {dir} = {}) {
       await page.evaluate("sciHomeGrid.querySelector('[data-app=" + app + "]').click()");
       for (let i=0; i<4 && !(await page.evaluate("!!" + input("y0"))); i++) await tap("prev");
       await page.waitFor("!!" + input("y0"));
+      if (app === "dynamic")
+        await verifySharedEdits({ page, tap, input, choose, value, saved });
       if (app === "projected") {
         await check("x0", "t");
         await check("y0", "t");
@@ -102,4 +104,78 @@ export async function verifyGraphVariables(browser, {dir} = {}) {
       await server.close();
     }
   }
+}
+
+// Graph and Dynamic Graph share plotted slots but keep independent edits.
+// Use HOME while editing, as switching to the plot tab commits the form.
+async function verifySharedEdits({ page, tap, input, choose, value, saved }) {
+  const enter = async app => {
+    await tap("home");
+    await page.evaluate("sciHomeGrid.querySelector('[data-app=" + app + "]').click()");
+    for (let i = 0; i < 4 && !(await page.evaluate("!!" + input("y0"))); i++) await tap("prev");
+    await page.waitFor("!!" + input("y0"));
+  };
+  const compare = 'sciLcdViewport.querySelector(".ig-compare")';
+  const versions = () => page.evaluate("Array.from(" + compare + ".querySelectorAll('summary bdi'), n => n.textContent)");
+  const resolve = action => page.evaluate(compare + ".querySelector('[data-graph-resolve=" + action + "]').click()");
+  const shared = "(" + saved + ")?.graph?.sharedFunctions";
+  await enter("graph");
+  await choose("y0", "x+4");
+  await choose("relation0", "y>");
+  await choose("y2", "2*x");
+  await enter("dynamic");
+  await tap("exe");
+  await enter("graph");
+  assert.equal(await value("y0"), "x+4");
+  assert.equal(await value("y2"), "2*x");
+  await enter("dynamic");
+  await choose("y1", "A*x^2");
+  await tap("exe");
+  await enter("graph");
+  assert.equal(await value("y0"), "x+4");
+  assert.equal(await value("y1"), "A*x^2");
+  assert.equal(await page.evaluate("!!" + compare), false);
+  await enter("dynamic");
+  await choose("y0", "A*x");
+  await choose("color0", "5");
+  await tap("exe");
+  await enter("graph");
+  assert.deepEqual(await versions(), ["A*x", "y>x+4"]);
+  await tap("exe");
+  assert.equal(await page.evaluate("document.activeElement === " + compare), true);
+  await page.waitFor(shared + '?.[0]?.expression === "A*x" && (' + saved +
+    ')?.graph?.documents?.graph?.drafts?.functions?.review0 === "yes"');
+  await page.goto(await page.evaluate("location.href"));
+  await page.waitFor('document.documentElement.dataset.engineReady==="true"',45000);
+  await enter("graph");
+  assert.deepEqual(await versions(), ["A*x", "y>x+4"]);
+  await resolve("current");
+  assert.equal(await value("y0"), "A*x");
+  assert.equal(await value("relation0"), "y=");
+  assert.equal(await value("color0"), "5");
+  assert.equal(await value("y2"), "2*x");
+  await choose("y0", "x+5");
+  await enter("dynamic");
+  await choose("y0", "A*x+1");
+  await tap("exe");
+  await enter("graph");
+  assert.deepEqual(await versions(), ["A*x+1", "x+5"]);
+  await resolve("edit");
+  await page.waitFor(shared + '?.[0]?.expression === "A*x+1"');
+  await tap("exe");
+  await page.waitFor('!!sciLcdViewport.querySelector(".ig-window[data-review]")');
+  await tap("exe");
+  await page.waitFor(shared + '?.[0]?.expression === "x+5" && ' + shared + '?.[2]?.expression === "2*x"');
+  await enter("dynamic");
+  assert.equal(await value("y0"), "x+5");
+  await choose("y0", "A*x+7");
+  await enter("graph");
+  await choose("y1", "x-7");
+  await tap("exe");
+  await page.waitFor('!!sciLcdViewport.querySelector(".ig-window[data-review]")');
+  await tap("exe");
+  await enter("dynamic");
+  assert.equal(await value("y0"), "A*x+7");
+  assert.equal(await value("y1"), "x-7");
+  console.log("Shared graph drafts passed in both directions, with separate edits, reload and both conflict choices.");
 }

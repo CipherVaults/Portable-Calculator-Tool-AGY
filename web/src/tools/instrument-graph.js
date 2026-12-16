@@ -105,6 +105,35 @@ function functionSlot(f, i) {
     lineStyle: lineStyles.includes(f.lineStyle) ? f.lineStyle : "solid" };
 }
 
+const graphRanges = ["xMin", "xMax", "parameterMin", "parameterMax", "parameterPitch"];
+const graphRangeLabels = ["xₘᵢₙ", "xₘₐₓ", "tₘᵢₙ", "tₘₐₓ", "Δt"];
+const graphRowKeys = ["enabled", "type", "x", "line", "color", ...graphRanges, "relation", "y"];
+function rowValues(f, i, graph) {
+  const expression = f?.expression || "";
+  const relation = graph ? /^\s*([xy])\s*(<=|>=|≤|≥|<|>|=)\s*/i.exec(expression) : null;
+  const sign = (relation?.[2] || "=").replace("≤", "<=").replace("≥", ">=");
+  const values = {
+    enabled: f?.enabled === false ? "no" : "yes",
+    type: f?.plotType || "rect",
+    x: f?.xExpression || "cos(t)",
+    line: f?.lineStyle || "solid",
+    color: String(f?.color ?? i % 6),
+    y: relation ? expression.slice(relation[0].length) : expression,
+  };
+  if (graph) values.relation = (relation?.[1]?.toLowerCase() || "y") + sign;
+  for (const key of graphRanges) values[key] = f?.[key] ?? "";
+  return values;
+}
+function draftExtent(draft) {
+  let count = 0;
+  for (const key of draft.keys()) {
+    const parts = /^([a-zA-Z]+)(\d{1,2})$/.exec(key);
+    if (parts && graphRowKeys.includes(parts[1]) && Number(parts[2]) < INSTRUMENT_MAX_FUNCTIONS)
+      count = Math.max(count, Number(parts[2]) + 1);
+  }
+  return count;
+}
+
 function igTraceAxis(d, index = d.selected) {
   const slot = d.functions[index];
   const type = slot?.plotType || d.plotType;
@@ -464,12 +493,42 @@ export function createInstrumentGraph({
     if (!docs.has(targetApp)) docs.set(targetApp, igDocument(targetApp, sharedFunctions));
     return docs.get(targetApp);
   };
-  function syncSharedFunctions(nextFunctions, sourceApp = null) {
+  // A draft is a sparse set of edits. Unrelated slots inherit the latest
+  // shared values. If both editors changed one slot, freeze its other fields
+  // too so a new relation or range cannot change the meaning of the draft.
+  function protectDraft(peer, id, before) {
+    const draft = peer.drafts.get("functions");
+    if (!draft?.size) return;
+    const locales = draftLocales.get(draft);
+    for (let i = 0; i < INSTRUMENT_MAX_FUNCTIONS; i++) {
+      if (draft.has("review" + i) || !graphRowKeys.some(key => draft.has(key + i))) continue;
+      const old = rowValues(before[i], i, id === "graph");
+      const next = rowValues(sharedFunctions[i], i, id === "graph");
+      if (graphRowKeys.every(key => old[key] === next[key])) continue;
+      // Ignore a change event that simply returned the field to its old value.
+      const text = (key, value) => graphRanges.includes(key) ? formatLocaleScalarInput(value) : value;
+      const matches = values => graphRowKeys.every(key =>
+        (draft.get(key + i) ?? text(key, old[key])) === text(key, values[key]));
+      if (matches(old) || matches(next)) {
+        for (const key of graphRowKeys) draft.delete(key + i);
+        continue;
+      }
+      for (const [key, value] of Object.entries(old)) {
+        if (draft.has(key + i)) continue;
+        draft.set(key + i, text(key, value));
+        locales?.set(key + i, getCurrentLocale());
+      }
+      draft.set("review" + i, "yes");
+    }
+  }
+  function syncSharedFunctions(nextFunctions, sourceApp = null, submitting = false) {
+    const previous = sharedFunctions;
     invalidateTable();
     sharedFunctions = nextFunctions.slice(0, INSTRUMENT_MAX_FUNCTIONS).map(functionSlot);
     for (const peerId of ["graph", "dynamic"]) {
       const peer = docs.get(peerId);
       if (!peer) continue;
+      if (!submitting || peerId !== sourceApp) protectDraft(peer, peerId, previous);
       clearTracePins(peer);
       peer.functions = sharedFunctions.map((f) => ({ ...f }));
       if (peer.modify && !prepareModify(peer)) peer.modify = false;
@@ -478,7 +537,6 @@ export function createInstrumentGraph({
         peer.selected = firstEnabled >= 0 ? firstEnabled : 0;
       }
       if (peerId !== sourceApp) {
-        peer.drafts.delete("functions");
         peer.result = null;
         peer.error = "";
       }
@@ -1478,6 +1536,84 @@ export function createInstrumentGraph({
       b.addEventListener("click", handler);
       form.append(b);
     };
+    function compareRow(i) {
+      const current = d.functions[i];
+      const label = t("graph.rowChanged", { name: "ƒ" + igSubscript(i) });
+      const box = igElement("div", "ig-compare");
+      box.setAttribute("role", "group");
+      box.setAttribute("aria-label", label);
+      box.tabIndex = -1;
+      const heading = igElement("strong", "", label);
+      heading.dir = "auto";
+      box.append(heading);
+      const describe = (mine) => {
+        const details = igElement("details");
+        const summary = igElement("summary");
+        const formula = igElement("bdi");
+        formula.dir = "ltr";
+        summary.dir = "auto";
+        summary.append(igElement("span", "", t(mine ? "graph.myEdit" : "graph.currentRow") + " · "), formula);
+        const properties = igElement("div");
+        details.append(summary, properties);
+        box.append(details);
+        const values = rowValues(current, i, app === "graph");
+        const update = () => {
+          const value = key => mine && draft.has(key + i) ? draft.get(key + i) : values[key];
+          const source = value("y")?.trim() || "";
+          const type = plotTypes.includes(value("type")) ? value("type") : "rect";
+          const sign = value("relation");
+          const prefix = type === "rect" && sign && sign !== "y=" && !/^[xy]\s*[<>≤≥=]/i.test(source) ? sign : "";
+          formula.textContent = source ? prefix + source : t("graph.emptyRow");
+          const line = lineStyles.includes(value("line")) ? value("line") : "solid";
+          const color = localizeDigits(String(Number(value("color")) + 1));
+          const settings = [t("graph." + type), t(value("enabled") === "no" ? "palette.stateOff" : "palette.stateOn"),
+            t("graph." + line), t("graph.color") + " " + color];
+          properties.replaceChildren(igElement("div", "", settings.join(" · ")));
+          const equation = text => {
+            const part = igElement("div", "", text);
+            part.dir = "ltr";
+            properties.append(part);
+          };
+          if (type === "parametric") equation("x(t) = " + value("x"));
+          graphRanges.forEach((key, index) => {
+            const raw = mine ? value(key) : formatLocaleScalarInput(value(key));
+            if (raw !== "") equation(graphRangeLabels[index] + " = " + raw);
+          });
+        };
+        update();
+        if (mine) {
+          const refresh = event => {
+            if (event.target.dataset.graphField?.match(/\d+$/)?.[0] === String(i)) update();
+          };
+          form.addEventListener("input", refresh);
+          form.addEventListener("change", refresh);
+        }
+      };
+      describe(false);
+      describe(true);
+      for (const keep of [true, false]) {
+        const button = igElement("button", "ig-submit", t(keep ? "graph.keepEdit" : "graph.useCurrent"));
+        button.type = "button";
+        button.dataset.graphResolve = keep ? "edit" : "current";
+        button.addEventListener("click", () => {
+          if (!form.isConnected || d !== getDoc()) return;
+          draft.delete("review" + i);
+          if (!keep) for (const key of graphRowKeys) draft.delete(key + i);
+          if (!draft.size) d.drafts.delete(draftKey);
+          // Never apply a choice to the plotted bank until the user submits.
+          form.dataset.dirty = "false";
+          lcd.replaceChildren();
+          formView(lcd);
+          const field = lcd.querySelector('[data-graph-field="y' + i + '"]') ||
+            lcd.querySelector('[data-graph-field="y0"]');
+          field?.focus({ preventScroll: true });
+          field?.scrollIntoView({ block: "nearest" });
+          onTraceChange();
+        });
+        box.append(button);
+      }
+      form.append(box);
+    }
     if (kind === "functions") {
       if (app === "projected")
         field(
@@ -1488,31 +1624,24 @@ export function createInstrumentGraph({
         );
       const isSharedBank = app === "graph" || app === "dynamic";
       const total = isSharedBank
-        ? Math.min(INSTRUMENT_MAX_FUNCTIONS, Math.max(2, d.functions.length + 1))
+        ? Math.min(INSTRUMENT_MAX_FUNCTIONS, Math.max(2, d.functions.length + 1, draftExtent(draft)))
         : 1;
       for (let i = 0; i < total; i++) {
         if (app === "projected") field("x" + i, "x(t)", d.functions[i]?.xExpression || "cos(t)");
+        const values = rowValues(d.functions[i], i, app === "graph");
         if (isSharedBank) {
-          const f = d.functions[i];
-          field("enabled"+i, t("graph.visible"), f?.enabled === false ? "no" : "yes", booleanOptions);
-          field("type"+i, t("graph.plotType"), f?.plotType || "rect", plotTypes.map(p => [p,t("graph."+p)]));
-          field("x"+i, "x(t)", f?.xExpression || "cos(t)");
-          field("line"+i, t("graph.lineStyle"), f?.lineStyle || "solid", lineStyles.map((k,j) => [k,["━━━━","┅┅┅","····"][j]+" "+t("graph."+k)]));
-          field("color"+i,t("graph.color"),f?.color ?? i%6, Array.from({length:6},(_,j) => [j,localizeDigits(String(j+1))]));
-          for (const [key,label] of [["xMin","xₘᵢₙ"],["xMax","xₘₐₓ"],["parameterMin","tₘᵢₙ"],["parameterMax","tₘₐₓ"],["parameterPitch","Δt"]])
-            field(key+i,label,f?.[key] ?? "");
-          const swatches = inputs.get("color"+i);
-          for (const [j,o] of [...swatches.options].entries()) o.className = "graph-legend-c" + (j+1);
+          if (draft.has("review" + i)) compareRow(i);
+          field("enabled"+i, t("graph.visible"), values.enabled, booleanOptions);
+          field("type"+i, t("graph.plotType"), values.type, plotTypes.map(p => [p,t("graph."+p)]));
+          field("x"+i, "x(t)", values.x);
+          field("line"+i, t("graph.lineStyle"), values.line, lineStyles.map((k,j) => [k,["━━━━","┅┅┅","····"][j]+" "+t("graph."+k)]));
+          field("color"+i, t("graph.color"), values.color, Array.from({length:6},(_,j) => [j,localizeDigits(String(j+1))]));
+          graphRanges.forEach((key, j) => field(key+i, graphRangeLabels[j], values[key]));
+          for (const [j,o] of [...inputs.get("color"+i).options].entries()) o.className = "graph-legend-c" + (j+1);
         }
-        const original=d.functions[i]?.expression || "";
-        const relation=app==="graph" ? /^\s*([xy])\s*(<=|>=|≤|≥|<|>|=)\s*/i.exec(original) : null;
-        if(app==="graph"){
-          const sign=(relation?.[2]||"=").replace("≤","<=").replace("≥",">=");
-          const axis=relation?.[1]?.toLowerCase()||"y";
-          field("relation"+i,"ƒ"+igSubscript(i),axis+sign,["y","x"].flatMap(a=>["=","<",">","<=",">="].map(s=>[a+s,a+s.replace("<=","≤").replace(">=","≥")])));
-        }
-        field("y" + i,app === "projected" ? "y(t) / r(θ)" : "ƒ" + igSubscript(i),
-          relation ? original.slice(relation[0].length) : original);
+        if (app === "graph")
+          field("relation"+i,"ƒ"+igSubscript(i),values.relation,["y","x"].flatMap(a=>["=","<",">","<=",">="].map(s=>[a+s,a+s.replace("<=","≤").replace(">=","≥")])));
+        field("y" + i, app === "projected" ? "y(t) / r(θ)" : "ƒ" + igSubscript(i), values.y);
         if(app==="graph"){
           const row=igElement("div","ig-function-row"), expr=inputs.get("y"+i), symbol=inputs.get("relation"+i);
           const exprLabel=expr.parentElement,symbolLabel=symbol.parentElement;
@@ -1746,6 +1875,12 @@ export function createInstrumentGraph({
     };
     form.addEventListener("submit", (e) => {
       e.preventDefault();
+      const review = form.querySelector(".ig-compare");
+      if (review) {
+        review.focus({ preventScroll: true });
+        review.scrollIntoView({ block: "start" });
+        return;
+      }
       let next = "graph";
       for (const [key, input] of inputs) {
         if (input.tagName === "SELECT" || kind === "functions" || kind === "sketchText") continue;
@@ -1769,7 +1904,7 @@ export function createInstrumentGraph({
           while (isSharedBank && functions.length < i)
             functions.push({ id: "f" + (functions.length + 1), expression: "", enabled: false });
           const ranges = {};
-          for (const key of ["xMin","xMax","parameterMin","parameterMax","parameterPitch"]) {
+          for (const key of graphRanges) {
             const index=key+i;
             if (!val(index)) continue;
             ranges[key]=num(index);
@@ -1798,7 +1933,7 @@ export function createInstrumentGraph({
           d.action = "";
         d.functions = functions;
         d.selected = Math.max(0,functions.findIndex((f) => f.enabled));
-        if (isSharedBank) syncSharedFunctions(functions, app);
+        if (isSharedBank) syncSharedFunctions(functions, app, true);
         const typed = new Map();
         for (const [key, input] of inputs) {
           if (/^[xy]\d+$/.test(key) && input.value.trim() !== val(key)) typed.set(key, input.value.trim());
@@ -2517,7 +2652,8 @@ export function createInstrumentGraph({
         select.focus({ preventScroll:true });
         return true;
       }
-      const fields = Array.from(form.querySelectorAll("input,select,button"));
+      const fields = Array.from(form.querySelectorAll("input,select,button,summary"))
+        .filter(node => !node.disabled && node.getClientRects().length);
       if (!fields.length) return false;
       const idx = fields.indexOf(document.activeElement);
       fields[Math.max(0, Math.min(fields.length - 1, idx + delta))].focus();

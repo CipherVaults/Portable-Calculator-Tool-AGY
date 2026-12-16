@@ -279,6 +279,11 @@
     "check": "At each crossing y should be zero. Check both x values in the table. A vertical jump in a plot can look like a crossing, so also evaluate the original expression there."
   },
   "dynamic-graph": {
+    "sharedTitle": "Two versions of a graph row",
+    "shared": "{graphApp} and {dynaApp} share 20 rows. If you leave through {home} before drawing, the unfinished edit stays in its own app. A change to another row appears in both apps.",
+    "compare": "If both apps change the same row, expand each version to compare the formula, style and limits. Here the current formula is `A*x^2` and your edit is `x+4`.",
+    "keepRow": "Keep `x+4` in the editor. Press {exe} to submit it.",
+    "loadRow": "Discard this edit and return to `A*x^2`. Other drafts stay in place.",
     "title": "Dynamic graphs",
     "first": "Open a free function slot and enter {dynExpr} for {dynamic}. Select A in the parameters, start at −1, end at 1 and step by 1. Advance one frame at a time.",
     "check": "At x = 2 the three heights are −4, 0 and 4. A changes the direction of the bend. If the graph stays still, check that the active expression contains the selected letter."

@@ -2522,7 +2522,7 @@ export function initScientificTool({
         openChoices(focused);
         return;
       }
-      if (focused.tagName === "BUTTON" && !focused.disabled) {
+      if (focused.matches(".ig-form summary, button:enabled")) {
         focused.click();
         return;
       }
@@ -2605,6 +2605,9 @@ export function initScientificTool({
     if (inField && !viewport.contains(ev.target)) return;
     if (ev.target.id === "sciScreenText" && !["Enter", "Escape"].includes(ev.key)) return;
     if (ev.target.closest?.("#sciWbSettings")) return;
+    // Enter on a disclosure reveals the row. Submitting here would skip
+    // the settings the keyboard user came to inspect.
+    if (!lcdScreenStack.length && ev.key === "Enter" && ev.target.matches?.(".ig-form summary")) return;
     if (ev.target.closest?.(".sci-wb-tabs, .ig-edit-error, .companion-header, .companion-history") &&
         !/^[0-9+*/.()=-]$/.test(ev.key)) return;
     if (ev.target.closest?.(".sheet-review") && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",

@@ -456,7 +456,14 @@ async function navigation(page) {
     }
     assert.deepEqual(chapters, chapterOrder);
     assert.deepEqual(missing, []);
-    assert.equal(shots, 59);
+    assert.equal(shots, 60);
+    const shared = page.locator(".reader-live article[data-id=dynamic-graph]");
+    assert(anchors.includes("dynamic-graph--shared"));
+    const caption = await shared.locator("[data-plate=graph-drafts] img").getAttribute("alt");
+    assert(caption.includes("A*x^2") && caption.endsWith("x+4"));
+    const choices = shared.locator("table").filter({ hasText: "x+4" });
+    assert.equal(await choices.locator("tbody tr").count(), 2);
+    assert.deepEqual(await choices.locator("tbody tr td bdi").allTextContents(), ["x+4", "A*x^2"]);
     const fractions = page.locator(".reader-live article[data-id=expressions]");
     assert.equal(await fractions.locator("svg.reader-fraction-key[aria-label]").count(), 4);
     assert.equal(await fractions.locator("[data-plate=mixed-number] img").getAttribute("alt"), "3 × 2¼ = 27/4");

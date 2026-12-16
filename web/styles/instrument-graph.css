@@ -353,6 +353,36 @@
 .ig-root-picker .ig-field { grid-template-columns: auto minmax(0, 1fr); gap: 0.25em; }
 .ig-root-picker .ig-field > span { max-inline-size: 7em; overflow-wrap: anywhere; }
 .ig-root-picker :is(select, button) { min-block-size: 1.9em; }
+.ig-form:has(.ig-compare) { grid-template-columns: minmax(0, 1fr); }
+.ig-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25em;
+  padding: 0.28em;
+  border: 1px solid var(--graph-paper-axis);
+  overflow-wrap: anywhere;
+}
+.ig-compare > :is(strong, details) { grid-column: 1 / -1; }
+.ig-compare summary { cursor: pointer; }
+.ig-compare details:not([open]) summary {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#sciLcdViewport .ig-compare .ig-submit {
+  justify-self: stretch;
+  padding: 0.22em;
+  font-weight: 650;
+  border: 1px solid currentColor;
+  min-inline-size: 0;
+  min-block-size: 2.3em;
+  white-space: normal;
+  line-height: 1.2;
+}
+#sciLcdViewport .ig-compare .ig-submit:is(:active, :hover) {
+  color: var(--graph-paper-bg);
+  background: var(--graph-paper-axis);
+}
 .ig-function-row { display: grid; grid-template-columns: minmax(4em, auto) minmax(0, 1fr); gap: 0.4em; }
 .ig-function-row .ig-field { display: block; }
 .ig-function-row .ig-field > span { display: none; }

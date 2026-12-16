@@ -405,7 +405,14 @@ export function renderBook(ctx) {
           h("regions", u.control) + p(c.body) + p(c.tip) + p(c.details) + appendices();
         break;
       case "dynamic-graph":
-        body = withPicture(p(c.first), shoot("dynamic", "A = −1 · y = −x²")) + p(c.check) + appendices();
+        body = withPicture(p(c.first), shoot("dynamic", "A = −1 · y = −x²")) + p(c.check) +
+          h("shared", c.sharedTitle) +
+          withPicture(p(c.shared, { dynaApp: app("lcd.dynamic") }) + p(c.compare),
+            shoot("graph-drafts", app("graph.currentRow") + " · A*x^2 / " + app("graph.myEdit") + " · x+4")) +
+          table(c.sharedTitle, [u.action, u.output], [
+            [esc(app("graph.keepEdit")), prose(c.keepRow)],
+            [esc(app("graph.useCurrent")), prose(c.loadRow)],
+          ]) + appendices();
         break;
       case "conics":
         body = p(c.first) + pair("conic", "h = k = 0 · a = 5 · b = 3", "x ∈ [−9, 9] · y ∈ [−4, 4]", "ellipse") +
@@ -602,7 +609,7 @@ export function renderBook(ctx) {
       '<h2><small dir="ltr">' + num(i) + ' / </small>' + esc(c.title) + '</h2>' + route(id) +
       body + foot + '<footer class="reader-adjacent" data-skip-search>' + adjacent + '</footer></article>';
   }).join("\n");
-  assert.equal(used.size, 59, lang + " missing a screen");
+  assert.equal(used.size, 60, lang + " missing a screen");
   const printContents = '<section class="reader-paper-index"><h2>' + esc(u.contents) + '</h2><div>' +
     parts.map(([part, ids]) => '<section><h3>' + esc(u[part]) + '</h3>' +
       ids.map(id => '<a href="#reader-' + lang + '-' + id + '"><bdi dir="ltr">' +

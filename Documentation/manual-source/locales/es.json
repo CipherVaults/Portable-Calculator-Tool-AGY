@@ -279,6 +279,11 @@
     "check": "En cada cruce y debe valer cero. Comprueba ambas x en la tabla. Un salto vertical puede parecer un cruce. Evalúa también la expresión original en ese punto."
   },
   "dynamic-graph": {
+    "sharedTitle": "Dos versiones de una fila del gráfico",
+    "shared": "{graphApp} y {dynaApp} comparten 20 filas. Si sales por {home} antes de dibujar, la edición pendiente permanece en su aplicación. Los cambios en otras filas aparecen en ambas aplicaciones.",
+    "compare": "Si editas la misma fila en ambas aplicaciones, despliega cada versión para comparar la fórmula, el estilo y los límites. Aquí la fórmula actual es `A*x^2` y tu edición es `x+4`.",
+    "keepRow": "Mantén `x+4` en el editor. Pulsa {exe} para aplicarla.",
+    "loadRow": "Descarta este cambio y vuelve a `A*x^2`. Los demás borradores se conservan.",
     "title": "Gráficos dinámicos",
     "first": "En un espacio libre, escribe {dynExpr} para {dynamic}. Elige A en los parámetros, empieza en −1, termina en 1 y usa paso 1. Avanza fotograma a fotograma.",
     "check": "Para x = 2 las tres alturas son −4, 0 y 4. A cambia el sentido de la curvatura. Si la gráfica no se mueve, comprueba que la expresión activa contenga la letra elegida."

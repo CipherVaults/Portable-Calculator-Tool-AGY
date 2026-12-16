@@ -16,7 +16,7 @@ const url = pathToFileURL(resolve(process.argv[3] || "target/web-single/portable
 const browser = await chromium.launch({ executablePath: findLocalBrowser(), args: ["--mute-audio"] });
 try {
   // Fresh profile for each sequence keeps these illustrations independent.
-  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers", "mixed"]) {
+  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers", "mixed", "drafts"]) {
     if (process.argv[5] && process.argv[5] !== batch) continue;
     for (const [lang] of languageMenu) {
       if (process.argv[4] && process.argv[4] !== "all" && process.argv[4] !== lang) continue;
@@ -64,7 +64,28 @@ try {
         }
       };
       const graph = spec => fill("graph", spec);
-      if (batch === "mixed") {
+      if (batch === "drafts") {
+        const functions = async name => {
+          await open(name);
+          for (let i = 0; i < 4 && await card.getAttribute("data-lcd-tab") !== "functions"; i++)
+            await press("prev");
+          await lcd.locator("[data-graph-field=y0]").waitFor();
+        };
+        await functions("graph");
+        await graph({ y0: "x+4" });
+        await functions("dynamic");
+        await graph({ y0: "A*x^2" });
+        await press("exe");
+        await page.locator("#card-scientific[data-lcd-tab=graph]").waitFor();
+        await functions("graph");
+        const choice = lcd.locator(".ig-compare");
+        await choice.waitFor();
+        assert.deepEqual(await choice.locator("summary bdi").allTextContents(), ["A*x^2", "x+4"]);
+        assert.deepEqual(await choice.locator("button").allTextContents(), [
+          I18N_CATALOGS[lang]["graph.keepEdit"], I18N_CATALOGS[lang]["graph.useCurrent"],
+        ]);
+        await screen("graph-drafts");
+      } else if (batch === "mixed") {
         await open("calculate");
         for (const key of ["ac", "3", "times", "shift", "fraction", "2", "right", "1", "down", "4", "exe"])
           await press(key);

@@ -279,6 +279,11 @@
     "check": "Her kesişimde y sıfır olmalıdır. İki x değerini tabloda kontrol edin. Düşey bir sıçrama kesişim gibi görünebilir. Asıl ifadeyi de o noktada hesaplayın."
   },
   "dynamic-graph": {
+    "sharedTitle": "Grafik satırının iki sürümü",
+    "shared": "{graphApp} ve {dynaApp} aynı 20 satırı kullanır. Grafiği çizmeden {home} ile çıkarsanız taslak kendi uygulamasında kalır. Diğer satırlardaki değişiklikler iki uygulamada da görünür.",
+    "compare": "İki uygulamada da aynı satır değiştiyse formülü, stili ve sınırları karşılaştırmak için iki sürümü de genişletin. Bu örnekte geçerli formül `A*x^2`, düzenlediğiniz formül ise `x+4`.",
+    "keepRow": "`x+4` düzenleyicide kalır. Değişikliği uygulamak için {exe} tuşuna basın.",
+    "loadRow": "Bu düzenlemeyi iptal edip `A*x^2` formülüne dönün. Diğer taslaklar korunur.",
     "title": "Dinamik grafikler",
     "first": "Boş bir satıra {dynamic} için {dynExpr} girin. Parametrelerde A’yı seçin. Başlangıcı −1, bitişi 1 ve adımı 1 yapın. Kare kare ilerleyin.",
     "check": "x = 2 için üç yükseklik −4, 0 ve 4’tür. A eğrilik yönünü değiştirir. Grafik değişmiyorsa seçtiğiniz harfin etkin ifadede olduğunu kontrol edin."

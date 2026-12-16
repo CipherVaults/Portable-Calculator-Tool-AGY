@@ -279,6 +279,11 @@
     "check": "Em cada cruzamento y deve valer zero. Confira os dois valores de x na tabela. Um salto vertical pode parecer um cruzamento. Calcule também a expressão original nesse ponto."
   },
   "dynamic-graph": {
+    "sharedTitle": "Duas versões de uma linha do gráfico",
+    "shared": "{graphApp} e {dynaApp} compartilham 20 linhas. Se você sair por {home} antes de traçar o gráfico, a edição pendente ficará no aplicativo de origem. Alterações em outras linhas aparecem nos dois aplicativos.",
+    "compare": "Se você editar a mesma linha nos dois aplicativos, expanda as versões para comparar a fórmula, o estilo e os limites. Aqui a fórmula atual é `A*x^2` e a sua edição é `x+4`.",
+    "keepRow": "Mantenha `x+4` no editor. Pressione {exe} para aplicar a alteração.",
+    "loadRow": "Descarte esta edição e volte a `A*x^2`. Os outros rascunhos são mantidos.",
     "title": "Gráficos dinâmicos",
     "first": "Em uma linha livre, digite {dynExpr} para {dynamic}. Nos parâmetros, escolha A de −1 a 1 com passo 1. Avance um quadro por vez.",
     "check": "Em x = 2 as três alturas são −4, 0 e 4. A muda o sentido da curvatura. Se o gráfico ficar parado, verifique se a expressão ativa contém a letra escolhida."
