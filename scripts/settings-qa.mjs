@@ -338,24 +338,27 @@ async function checkStartRecords() {
 }
 
 // All writes to the shared profile stay in one sequential task. The other
-// tasks own separate browser contexts. Three workers overlap navigations
-// without opening one browser per locale or weakening the hosted time limit.
+// tasks own separate browser contexts. Start the longest locale sweeps
+// early so one late group cannot leave the other workers idle. Bound the
+// number of concurrent groups even as more checks are added.
 async function checkBrowserContexts() {
   const queue = [
     checkSharedProfile,
-    () => verifyStartupRecovery(browser, server),
-    () => verifyOpeningScreen(browser, server),
-    () => verifyInstrumentFinish(browser, server),
     () => verifyWorksheetView(browser, server),
     () => verifyGraphWindow(browser, server),
     () => verifyStatisticsLocales(browser, server),
     () => verifyLcdSettings(browser, server),
-    () => verifyProbabilityLocales(browser, server),
-    () => verifyLauncherIcons(browser, server),
+    () => verifyFunctionRecall(browser, server),
+    () => verifyMatrixEntry(browser, server),
     () => verifySurfaces(browser, server.url),
     () => verifyNumberDrafts(browser, server),
-    () => verifySpatialNumbers(browser, server),
     () => verifyDistributionData(browser, server),
+    () => verifyStartupRecovery(browser, server),
+    () => verifyOpeningScreen(browser, server),
+    () => verifyInstrumentFinish(browser, server),
+    () => verifyProbabilityLocales(browser, server),
+    () => verifyLauncherIcons(browser, server),
+    () => verifySpatialNumbers(browser, server),
     () => verifyNormalTails(browser, server),
     () => verifyIntegrationLimits(browser, server),
     () => verifyCompanionModes(browser, server),
@@ -372,10 +375,8 @@ async function checkBrowserContexts() {
     () => verifyPlotOptions(browser, server, ["en", "ar", "ja"]),
     () => verifyGraphCorrection(browser, server),
     () => verifyCoefficientEntry(browser, server),
-    () => verifyFunctionRecall(browser, server),
     () => verifyFinancialRoots(browser, server),
     () => verifyUnitTransfers(browser, server),
-    () => verifyMatrixEntry(browser, server),
     () => verifyPercentageLocales(browser, server),
     () => verifyCompanionNavigation(browser, server),
     () => verifyInstrumentInput(browser, server),
@@ -398,7 +399,7 @@ async function checkBrowserContexts() {
       }
     }
   }
-  await Promise.all([runNext(), runNext(), runNext()]);
+  await Promise.all(Array.from({ length: 4 }, () => runNext()));
   if (failures.length) throw new AggregateError(failures, failures.length + " browser context checks failed");
   console.log(total + " browser context checks passed in " + Math.ceil((performance.now() - started) / 1000) + "s.");
 }
