@@ -1255,3 +1255,59 @@ A Calculate row now preserves the inputs behind its graph call. History can show
 The [recall test](../../scripts/function-recall-qa.mjs) uses a graph returning 22 at X = 1. After editing the graph, restoring the row gives 22, correcting the earlier input to X = 2 gives 97 with the stored graph and recalculating against the edited graph gives 11. A live sine check at 1 radian still gives 0.8414709848078965. Twelve language runs covered the operation, clipboard and CSV. Twelve layouts covered the History control.
 
 On this tree `node scripts/manual-qa.mjs` checked 44 chapters in each of 12 languages, 696 screenshots, 2,052 anchors and 3,264 links. Browser boot, Settings, Date, Units, safety, security, Windows tray and desktop stress checks passed. A clean Windows checkout ran `node scripts/math-stress-qa.mjs --v3-sprint` with 96/96 references, 547/547 engine cases, 547/547 native and WASM matches, 645/645 interface observations, 49/49 additional engine checks and 4/4 additional interface checks. `node scripts/professional-reference.mjs --integrals --tails --ui` ran 718 checks. All 126 preferred answers matched, while [two secondary binary64 comparisons](PROFESSIONAL_REFERENCE_CHECKS.md) remain outside the raw target. Three interrupted offline updates retained the test result. Independent review, package checks and physical hardware comparisons remain open.
+
+## E-134 · Document the previous opening and graph review
+
+[c6dd91a](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/c6dd91a2c46e5fa3c528d94defa6caa3b2dac736) · Tree `3effea5ba19c3792aafae8109e1ff6ef56bc9e54` · [Run 49739017135](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49739017135) passed on Windows and Ubuntu.
+
+Recorded the opening and History checks through E-133. Explained the difference between restoring an answer and evaluating against edited graph functions.
+
+## E-135 · Recover history with unreadable warnings
+
+[86c0649](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/86c06494726651dafb08c7fce14bdc1f2480ea18) · Tree `f5d92eb39f51eff429668e850955073413fdcd69` · [Run 49745635648](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49745635648) passed on Windows and Ubuntu after a retry. The first Ubuntu attempt stopped at a package index HTTP 403.
+
+A malformed warning on a saved calculation could prevent Scientific from opening. A plain string remains readable. An incomplete list keeps its readable warnings and adds a localized caution. Displaying the warning leaves the stored record intact.
+
+Eight profile checks included an older warning and a 4,000-row workspace. Additional served and standalone runs exercised five warning shapes in all 12 languages, including display, copy and restore. Deliberately altered records establish the consequence of malformed data. The source of such data in a real profile is unknown.
+
+## E-136 · Show progress before layout
+
+[f982f07](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/f982f075c5baa911af13b763052cd72d5b342322) · Tree `540ec00be874252b9a8a4ec267b9f7fff1b32490` · [Run 49756998313](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49756998313) passed on Windows and Ubuntu.
+
+After half a second the opening card has a chance to show the final status before layout. A 120 ms timer lets work continue if the browser withholds the next frame. Scientific begins loading the selected finish in parallel and budgets up to 40 ms for decoding. Standard, forced colors and standalone HTML skip this extra request.
+
+The final progress step was visible in nine of nine throttled observations, up from zero of nine. Twelve further recordings checked different finishes, stale settings, forced colors, failed requests and delayed image delivery. The first key worked before the delayed image arrived. A busy main thread can delay timers. A web page needs its first response before it can show anything.
+
+## E-137 · Copy a calculation and protect menu input
+
+[3cab4c6](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/3cab4c66b3b05c76fbb582234209a2634fd5c758) · Tree `75d5b5bf723f7b79240a25ce87dbcde1efef0af9` · [Run 49782938946](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49782938946) passed on Windows and Ubuntu.
+
+In Calculate, SHIFT followed by ×10ˣ copies the expression with its visible answer or error. SHIFT followed by the decimal key pastes the expression. The last item in CATALOG exposes the saved text when the host declines a clipboard write. The buffer holds at most 4,096 characters. Six shifted keys previously changed a draft behind a menu in 36 of 42 private checks. Four repeat groups protected it in all 168 attempts.
+
+The 48 served and standalone scenarios covered all languages at normal and enlarged scale using an isolated clipboard. A Windows tray exercise once observed an extra character during a simulated conflict. A repeat on the same executable passed. Keep this case in the native review.
+
+## E-138 · Group fractions entered from the keypad
+
+[2f9147f](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/2f9147f539d6724faf5de3808a329162dbbe2b9e) · Tree `a7a4aad30b19a76a3cb1422a6b01c36d535f58e4` · [Run 49795728684](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49795728684) passed on Ubuntu and on a Windows retry. See E-139 for the timing investigation.
+
+The fraction key now groups the numerator and denominator. With SHIFT, the three boxes make a single mixed number. Dividing 6 by a stacked 2/3 previously gave 1 and now gives 9. Multiplying 3 by a mixed 2¼ gives 27/4. Typed `6/2/3` still divides from left to right. Inspect old records manually because their syntax cannot reveal the intended grouping.
+
+A rational reference checked 409 results from 370 distinct inputs. Twenty-four sessions covered clicks and taps. The revised manual includes a captured mixed fraction in each language. Thirty-six reader layouts and 24 A4 and Letter exports were checked. The 1,768 exported pages included 60 illustrations per book.
+
+## E-139 · Test the shutdown deadline
+
+[00049f1](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/00049f111b074a1be5fdb315ed8022f07d3af237) · Tree `114d16ae781d9f47d65f2d398bea33ce4dbd502f`
+
+A slow Windows job could finish the 900 ms shutdown interval before its next click. Introducing a 1,160 ms test delay reproduced the failure locally. [The power check](../../scripts/instrument-power-qa.mjs) controls the browser clock, checks the signature at 899 ms and expects it to expire at 900 ms. Both early and late mutations were detected. Six additional trials included a delayed test and 4× and 6× emulated CPU slowdown. The shipped shutdown behavior is unchanged. This test first ran on the hosted service with E-140.
+
+## E-140 · Keep long answers visible
+
+[88bdfba](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/88bdfba0f20eb2db1ea88ee43a0fe2f35ffe3e7e) · Tree `9d776b60f333718746d3fca4440dc7072bfa02f5` · [Run 49809125268](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49809125268) passed on Windows and Ubuntu.
+
+An answer could contain the correct digits while some lay outside the LCD. In 198 matched observations, 99 answers were clipped before the change and none after it. The same expressions produced the same values. [The continuation tests](../../scripts/scientific-continuation-qa.mjs) check character bounds and the position of the selected fraction box. A further 2,304 display observations covered 32 examples, three font and size combinations, two browser formats and all twelve languages. These include 504 answers with exponents. A long expression pans separately from the answer.
+
+On the tested tree, `node scripts/manual-qa.mjs` checked 44 chapters per language, 708 images, 2,076 anchors and 3,264 links. Windows tray and desktop stress checks passed. Of 144 observed browser starts and reloads, 36 were offline. Three interrupted updates preserved the test result. No real device timing can be inferred from CPU throttling alone.
+
+A clean Windows checkout ran `node scripts/math-stress-qa.mjs --v3-sprint`. The 96 sprint examples, 547 engine checks, 547 native and WASM pairs, 645 interface observations, 49 further engine checks and four further interface checks passed. The separate `node scripts/professional-reference.mjs --integrals --tails --ui` run included 718 interface observations. All 126 preferred answers matched. The strict legacy field still misses two extreme tails. Of 51 [statistical comparisons](STATISTICAL_REFERENCE_CHECKS.md), 11 still lack sufficient input resolution on the legacy path. The separate decimal run met 45 targets and correctly refused two cases. The two strict legacy commands still fail.
+
+A manual-guided check filled 20 shared slots. Three layouts retained the expressions, enabled states, line styles and colors after editing the last slot in Dynamic Graph and reloading. A separate exercise found that drawing in one app can discard an unfinished draft in the other. Do not count stored-row continuity as draft recovery. Independent review, physical device comparison and release qualification remain open.

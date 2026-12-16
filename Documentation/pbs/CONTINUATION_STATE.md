@@ -4,7 +4,9 @@
 
 ## Active v3.0.0 work · 16 December 2026
 
-Start from [E-133](EXECUTION_AND_CODING_LEDGER.md#e-133--keep-graph-inputs-with-saved-answers). Compare the time to a usable first frame against the earlier [startup observations](EXECUTION_AND_CODING_LEDGER.md#e-132--cover-the-transition-between-opening-screens). Check slow, offline and interrupted starts with a returning profile. Include older History records, a large saved workspace, an early manual request and a stalled first script. Separate a new web visit, an offline reload, standalone HTML, native launch and standby promotion. Verify the first key and the presence of the progress bar on screen.
+Start from [E-140](EXECUTION_AND_CODING_LEDGER.md#e-140--keep-long-answers-visible). Enter a new formula in Graph & Table without drawing. Open Dynamic Graph from HOME, draw without changing anything, then return to Graph & Table. On the recorded tree the draft disappears. Test the reverse path, different edited rows, a same-row conflict, missing rows, reload and acceptance or cancellation with a localized range. Preserve the shared bank until the user submits.
+
+Compare the time to a usable first frame against the earlier [startup observations](EXECUTION_AND_CODING_LEDGER.md#e-132--cover-the-transition-between-opening-screens). Check slow, offline and interrupted starts with a returning profile. Include older History records, a large saved workspace, an early manual request and a stalled first script. Separate a new web visit, an offline reload, standalone HTML, native launch and standby promotion. Verify the first key and the presence of the progress bar on screen.
 
 Recheck alternate input and display modes, saved graph calls and [answer memories](EXECUTION_AND_CODING_LEDGER.md#e-117--share-compatible-matrix-and-vector-answers) on hardware. Keep both web outputs, Windows portable and installer builds and Linux in scope. Do not run a publishing workflow to perform a test.
 

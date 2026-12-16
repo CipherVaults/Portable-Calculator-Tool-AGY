@@ -36,6 +36,9 @@ Open **Manual → Finding your way around** to find the HOME map and the functio
 
 ## More ways to work
 
+- Enter **6 ÷** and use the fraction key to put **2** over **3**. The result is **9**. Typing `6/2/3` divides twice and gives **1**. **SHIFT** and the fraction key give you a whole number and two fraction boxes. If you saved a formula with the old fraction keys, check its parentheses before using it again.
+- Long answers wrap inside the display. Small arrows show when more of the formula lies to either side. Move through the formula to check it without shifting the result.
+- In Calculate, press **SHIFT** then **×10ˣ** to copy the formula and its answer or error. **SHIFT** then the decimal point pastes the formula. If your device blocks copying, find the saved text at the end of **CATALOG**.
 - In Calculate, expand a graph result to see the saved formula, inputs and angle. **Copy result** gives you the value. **Copy steps** adds the working. In History, **Restore original** keeps the old answer. Choose **Recalculate with current graph** to use your edited curves instead.
 - Financial shows the other valid rates when cash flows have several internal rates of return. It distinguishes a repeated answer, no solution and a calculation it could not verify. Expand the cash flows to see what was used. Restore keeps the original payments even if a worksheet list has changed.
 - A vector result appears in **Vct Ans** and as a row in **Mat Ans**. A matrix with one row or one column updates both memories. A larger matrix changes only **Mat Ans**. A single number leaves both memories as they were.

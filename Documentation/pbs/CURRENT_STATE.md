@@ -6,7 +6,16 @@
 
 ## v3.0.0 development review · 16 December 2026
 
-The latest revision covered here is [2f84f79](EXECUTION_AND_CODING_LEDGER.md#e-133--keep-graph-inputs-with-saved-answers) on `dev`. [Both hosted jobs](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49734186726) passed. Release, promotion, independent verification and owner acceptance remain open.
+The latest revision covered here is [88bdfba](EXECUTION_AND_CODING_LEDGER.md#e-140--keep-long-answers-visible) on `dev`. [Both hosted jobs](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49809125268) passed. Release, promotion, independent verification and owner acceptance remain open.
+
+* In [Calculate](EXECUTION_AND_CODING_LEDGER.md#e-138--group-fractions-entered-from-the-keypad), stacked and mixed fractions keep their grouping. Check old formulas before reuse. Long answers retain their final digits and exponent. The expression can scroll on its own.
+* [Copying](EXECUTION_AND_CODING_LEDGER.md#e-137--copy-a-calculation-and-protect-menu-input) preserves the entered formula and answer. A menu now protects the draft underneath. History can open a row with an unreadable warning.
+* [Opening progress](EXECUTION_AND_CODING_LEDGER.md#e-136--show-progress-before-layout) includes the final preparation step. The separate [shutdown timing test](EXECUTION_AND_CODING_LEDGER.md#e-139--test-the-shutdown-deadline) checks the logo boundary.
+* **Known draft issue on this revision.** Drawing in Graph & Table or Dynamic Graph can discard unfinished edits in the other app. Finish the edit before switching. See [Continuation State](CONTINUATION_STATE.md) for this issue and the remaining numerical, hardware and recovery checks.
+
+## Earlier graph review · 16 December 2026
+
+The preceding review covered [2f84f79](EXECUTION_AND_CODING_LEDGER.md#e-133--keep-graph-inputs-with-saved-answers) on `dev`. [Both hosted jobs](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49734186726) passed. Release, promotion, independent verification and owner acceptance remain open.
 
 * [Opening the calculator](EXECUTION_AND_CODING_LEDGER.md#e-132--cover-the-transition-between-opening-screens) now keeps a progress indicator through the transition to the themed display. A long wait offers a manual retry. A parked Mini stays hidden. A delay before the first response and a blocked first script remain separate cases.
 * The [manual](EXECUTION_AND_CODING_LEDGER.md#e-127--assemble-one-manual-language-at-a-time) builds one language at a time. A hidden Windows reader starts unfocused. A slow first opening inside the standalone file shows progress. Reopening in the same language reuses the previous document.
