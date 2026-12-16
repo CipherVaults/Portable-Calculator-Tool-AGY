@@ -99,6 +99,19 @@ async function verifySlowStart(context, base) {
         assert(info.max > info.value && info.busy && info.visible && info.mark >= 512, JSON.stringify(info));
         assert.match(info.label, lang === "ar" ? /\p{Script=Arabic}/u :
           lang === "ja" ? /\p{Script=Han}/u : /calculator/);
+        if (phase === 1) {
+          // Hold the script through the real slow-start timer. There must
+          // still be a way back if the connection never finishes.
+          const action = screen.getByRole("button");
+          await action.waitFor({ timeout: 24000 });
+          assert.ok(await action.evaluate(button => {
+            const note = document.getElementById(button.getAttribute("aria-describedby"));
+            const rect = button.getBoundingClientRect();
+            return note?.textContent.trim() && rect.top >= 0 && rect.bottom <= innerHeight &&
+              document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) === button;
+          }));
+          assert.equal(await meter.count(), 1);
+        }
       } finally {
         release();
       }

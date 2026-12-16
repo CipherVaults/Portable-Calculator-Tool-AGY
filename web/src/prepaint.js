@@ -352,9 +352,12 @@
         if (finished || !root.hasAttribute("data-settings-pending")) return;
         var message = document.createElement("p");
         message.className = "launch-wait";
+        message.id = "pctOpeningWait";
+        message.setAttribute("role", "status");
         message.textContent = words()[7];
         var retry = retryButton();
-        face.append(message, retry);
+        retry.setAttribute("aria-describedby", message.id);
+        card.label.after(message, retry);
       }, 12000);
     }
     function finish() {

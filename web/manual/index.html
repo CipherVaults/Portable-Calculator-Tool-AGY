@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="terminal" data-reader-start><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0BlYXeaQ0F8ZmcYGnw20Qo9sl73dzY1Ne4Wf+DZXySY='; style-src 'sha256-FFzp/ZVxpYDkXHaIzRzots0PMIBX0EeLRXWrlp4lBls='; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6XLzJdi0MCCA2tGNoJyZV7Mmj4qJWI3SfHtkAq/fXqk='; style-src 'sha256-FFzp/ZVxpYDkXHaIzRzots0PMIBX0EeLRXWrlp4lBls='; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>PCT · Offline user manual</title>
 <link rel="icon" type="image/svg+xml">
 <script>/* Portable Calculator Tool — Zero-Flash Pre-Paint Bootstrap
@@ -358,9 +358,12 @@
         if (finished || !root.hasAttribute("data-settings-pending")) return;
         var message = document.createElement("p");
         message.className = "launch-wait";
+        message.id = "pctOpeningWait";
+        message.setAttribute("role", "status");
         message.textContent = words()[7];
         var retry = retryButton();
-        face.append(message, retry);
+        retry.setAttribute("aria-describedby", message.id);
+        card.label.after(message, retry);
       }, 12000);
     }
     function finish() {
