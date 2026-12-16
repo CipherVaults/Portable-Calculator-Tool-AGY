@@ -173,6 +173,39 @@
     "ko": ["계산기 여는 중", "화면 준비 중", "계산 엔진 시작 중", "저장된 설정 불러오는 중", "작업 공간 준비 중", "사용 설명서 여는 중", "장별 색인 만드는 중", "평소보다 시간이 오래 걸리고 있습니다."],
   };
 
+  function launchCard(name, maximum) {
+    var screen = document.createElement("section");
+    screen.className = "pct-opening";
+    var face = document.createElement("div");
+    face.className = "launch-face";
+    var mark = document.createElement("img");
+    mark.alt = "";
+    mark.hidden = true;
+    var title = document.createElement("strong");
+    title.dir = "ltr";
+    title.textContent = "Portable Calculator Tool";
+    var meter = document.createElement("progress");
+    meter.max = maximum;
+    meter.setAttribute("aria-labelledby", name);
+    var label = document.createElement("span");
+    label.id = name;
+    label.className = "launch-label";
+    label.setAttribute("role", "status");
+    face.append(mark, title, meter, label);
+    screen.append(face);
+    return { screen: screen, label: label, mark: mark, meter: meter };
+  }
+
+  function manualCard(lang) {
+    var card = launchCard("pctReaderLabel", 3);
+    var text = lookup(openingText, lang) || openingText.en;
+    card.advance = function (step) {
+      card.meter.value = step;
+      card.label.textContent = step === 1 ? text[6] : text[1];
+    };
+    return card;
+  }
+
   function watchOpening(promoted) {
     var root = document.documentElement;
     var book = root.hasAttribute("data-reader-start");
@@ -272,25 +305,11 @@
         return;
       }
       clearTimeout(waitTimer);
-      screen = document.createElement("section");
-      screen.className = "pct-opening";
-      var face = document.createElement("div");
-      face.className = "launch-face";
-      mark = document.createElement("img");
-      mark.alt = "";
-      mark.hidden = true;
-      var title = document.createElement("strong");
-      title.dir = "ltr";
-      title.textContent = "Portable Calculator Tool";
-      meter = document.createElement("progress");
-      meter.max = book ? 4 : 6;
-      meter.setAttribute("aria-labelledby", "pctOpeningLabel");
-      label = document.createElement("span");
-      label.id = "pctOpeningLabel";
-      label.className = "launch-label";
-      label.setAttribute("role", "status");
-      face.append(mark, title, meter, label);
-      screen.append(face);
+      var card = launchCard("pctOpeningLabel", book ? 4 : 6);
+      screen = card.screen;
+      label = card.label;
+      mark = card.mark;
+      meter = card.meter;
       advance(step);
       document.body.prepend(screen);
       // A packed manual has two streams, the reusable shapes followed by
@@ -354,7 +373,7 @@
     // own clock on promotion, even if the page has been parked for hours.
     var elapsed = promoted ? 0 : (window.performance?.now() || 0);
     timer = setTimeout(show, Math.max(0, 500 - elapsed));
-    return { advance: advance, finish: finish, visible: function () { return !!screen; } };
+    return { advance: advance, finish: finish, manualCard: manualCard, visible: function () { return !!screen; } };
   }
 
   // The workspace CSS loads alongside the program. Allow a simple first

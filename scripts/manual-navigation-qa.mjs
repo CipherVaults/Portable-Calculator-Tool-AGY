@@ -251,6 +251,64 @@ async function compareReaders(page) {
   }
 }
 
+async function interruptedOpening(page) {
+  // Reproduce an expensive assembly without depending on the runner's CPU.
+  // Use the real controls, renderer, history and asynchronous paint callbacks.
+  const start = (lang, action) => page.evaluate(async ({ lang, action }) => {
+    const trigger = document.getElementById("manualTopBtn");
+    trigger.focus();
+    const original = performance.now.bind(performance);
+    let offset = 0;
+    try {
+      performance.now = () => original() + (offset += 100);
+      if (lang === "en") trigger.click();
+      else window.dispatchEvent(new CustomEvent("pcalc-open-manual", { detail: { lang } }));
+    } finally {
+      delete performance.now;
+    }
+    const card = document.querySelector(".reader-dialog[open] .pct-opening");
+    if (!card) return null;
+    const meter = card.querySelector("progress");
+    const first = [meter.value, meter.max, card.lang, card.querySelector(".launch-label").textContent];
+    if (action === "read") {
+      const stages = [meter.value];
+      const dialog = card.closest("dialog");
+      await new Promise((resolve, reject) => {
+        const observer = new MutationObserver(() => {
+          if (stages.at(-1) !== meter.value) stages.push(meter.value);
+          if (!card.isConnected) {
+            clearTimeout(timer);
+            observer.disconnect();
+            resolve();
+          }
+        });
+        const timer = setTimeout(() => {
+          observer.disconnect();
+          reject(Error("Manual remained busy"));
+        }, 8000);
+        observer.observe(dialog, { childList: true, subtree: true, attributes: true, attributeFilter: ["value"] });
+      });
+      dialog.querySelector("[data-return]").click();
+      return stages;
+    }
+    if (action === "button") card.querySelector("button").click();
+    if (action === "cancel") card.closest("dialog").dispatchEvent(new Event("cancel", { cancelable: true }));
+    if (action === "back") history.back();
+    return first;
+  }, { lang, action });
+  for (const [lang, action] of [["en", "button"], ["ar", "cancel"], ["ja", "back"]]) {
+    const first = await start(lang, action);
+    assert.deepEqual(first?.slice(0, 3), [1, 3, lang]);
+    assert(first[3].length);
+    await page.locator(".reader-dialog").waitFor({ state: "hidden" });
+    await page.waitForFunction(() => !location.hash && document.activeElement?.id === "manualTopBtn");
+    assert.equal(await page.locator(".reader-dialog .pct-opening, .reader-dialog [aria-busy=true]").count(), 0);
+    assert.equal(await page.locator("html").getAttribute("lang"), "en");
+  }
+  assert.deepEqual(await start("it", "read"), [1, 2]);
+  await page.locator(".reader-dialog").waitFor({ state: "hidden" });
+}
+
 async function navigation(page) {
   const loc = selector => page.locator(selector);
   const key = value => page.keyboard.press(value);
@@ -272,6 +330,7 @@ async function navigation(page) {
   await loc("#manualTopBtn").click();
   const reader = loc(".reader-dialog");
   await reader.waitFor();
+  await loc(".reader-live [data-contents]").waitFor();
   await key("/");
   const search = loc(".reader-live nav input");
   assert(await focus(".reader-live nav input"));
@@ -338,12 +397,24 @@ async function navigation(page) {
   await loc("#sciPhoneWorkspaces").click();
   await loc("#manualTopBtn").click();
   await reader.waitFor();
+  await loc(".reader-live .reader-pane").waitFor();
+  await page.evaluate(() => {
+    const pane = document.querySelector(".reader-live");
+    const input = pane.querySelector("nav input");
+    input.value = "RanNorm#";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    pane.querySelector("details").open = true;
+  });
+  assert(await loc(".reader-live .reader-snippet").count());
   await loc(".reader-category [data-leave]").first().click();
   await reader.waitFor({ state: "hidden" });
   await page.setViewportSize({ width: 1440, height: 900 });
   await tick();
   await loc("#manualTopBtn").click();
   await reader.waitFor();
+  await loc(".reader-rail [data-leave]").waitFor();
+  assert.equal(await search.inputValue(), "");
+  assert.equal(await loc(".reader-live .reader-snippet, .reader-live details[open]").count(), 0);
   await loc(".reader-rail [data-leave]").click();
   await reader.waitFor({ state: "hidden" });
   assert(await focus("#manualTopBtn"));
@@ -415,6 +486,7 @@ export async function checkReference() {
     const app = pathToFileURL(resolve("target/web-single/portable-calculator-tool.html")).href;
     await page.goto(app + "?lang=en&view=scientific");
     await page.locator('html[data-engine-ready="true"]').waitFor({ state: "attached" });
+    await interruptedOpening(page);
     await compareReaders(page);
     const { entries, panels } = await answers(page);
     console.log("Offline answer tables OK: " + entries + " CATALOG examples, " + panels + " menu results.");

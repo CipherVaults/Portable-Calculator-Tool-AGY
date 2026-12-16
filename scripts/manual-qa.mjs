@@ -328,7 +328,7 @@ try {
   assert.equal(whatsNew.toolCredits.length, 10);
   await click("#closeAboutXBtn");
   await click("#manualTopBtn");
-  await page.waitFor('document.querySelector(".reader-dialog")?.open');
+  await page.waitFor('document.querySelector(".reader-dialog[open] .reader-live .reader-changes") && !document.querySelector(".reader-dialog [aria-busy=true]")');
   const printed = await dom(() => {
     const notes = document.querySelector(".reader-live .reader-changes");
     const topics = [...notes.querySelectorAll("li")].map(n => n.textContent);

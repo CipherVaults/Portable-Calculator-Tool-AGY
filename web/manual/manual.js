@@ -18,7 +18,8 @@
   const forms = reader.querySelector("template[data-reader-forms]");
   const slugs = forms ? forms.dataset.readerForms.split(" ")
     : Array.from(sources.get("en").content.querySelectorAll("article"), a => a.dataset.id);
-  let shapes;
+  let shapes, mountedLanguage;
+  let preparing = false, loading;
   function paneFor(language) {
     const source = sources.get(language).content;
     if (!forms) return source.cloneNode(true);
@@ -45,7 +46,7 @@
   const themeMedia = matchMedia("(prefers-color-scheme: light)");
   const contrastMedia = matchMedia("(prefers-contrast: more)");
   const compact = matchMedia("(max-width: 55rem), (max-height: 30rem)");
-  const active = () => !dialog || dialog.open;
+  const active = () => !loading && (!dialog || dialog.open);
   const scroller = () => dialog || document.scrollingElement;
   const drawer = () => el(".reader-index-dialog");
   const outline = () => el("[data-outline]");
@@ -80,6 +81,7 @@
     scale = allow(args.scale, scales) || allow(saved("scale"), scales) || "100";
   }
   function paint() {
+    if (preparing || !active()) return;
     const selected = keyFocus || hover || anchor;
     if (lastPaint !== selected) {
       for (const node of live.querySelectorAll("[data-id]")) {
@@ -345,15 +347,31 @@
     if (history.state?.pctIndex) history.back();
     else hideIndex(true);
   }
-  function render(pos, id, opening = false) {
-    const finish = (!opening && el("[data-finish]")?.value) || saved("sciFinish")?.replace(/^pin-/, "");
-    closePhoto();
-    live.replaceChildren(paneFor(lang));
+  function mount(pane) {
+    live.replaceChildren(pane);
     for (const caption of live.querySelectorAll("h3 + .reader-table-wrap caption")) {
       if (caption.textContent === caption.closest(".reader-table-wrap").previousElementSibling.textContent)
         caption.classList.add("reader-repeated");
     }
     index = makeIndex();
+    mountedLanguage = lang;
+  }
+  function resetPane() {
+    // The closed dialog already owns one indexed document. Reuse it when
+    // the language matches, but begin with fresh search and navigation.
+    resetSearch();
+    for (const node of live.querySelectorAll(".reader-placed, .reader-hit"))
+      node.classList.remove("reader-placed", "reader-hit");
+    for (const node of live.querySelectorAll("details[open]")) node.open = false;
+    for (const node of live.querySelectorAll(".reader-table-wrap, .reader-nav-list, .reader-outline"))
+      node.scrollTop = node.scrollLeft = 0;
+    el(".reader-lang-select").value = lang;
+  }
+  function render(pos, id, opening = false) {
+    const finish = (!opening && el("[data-finish]")?.value) || saved("sciFinish")?.replace(/^pin-/, "");
+    closePhoto();
+    preparing = true;
+    if (!opening) mount(paneFor(lang));
     lastPaint = previousAnchor = previousHeading = "";
     setDeck(["obsidian","daylight","retro"].includes(finish) ? finish : "obsidian");
     root.lang = lang;
@@ -364,25 +382,95 @@
     hover = keyFocus = null;
     applyTheme();
     layout();
+    if (opening && !dialog.open) dialog.showModal();
+    preparing = false;
     if (id) activate(id);
     else restore(pos);
   }
-  function open(args) {
+  function present() {
+    render(resume(), slugFromHash(), true);
+    el("[data-contents]").focus({ preventScroll: true });
+  }
+  // A slow first visit needs a frame before indexing and one before layout.
+  // A suspended tab may not receive animation frames until it is visible.
+  function showProgress(pane) {
+    const card = window.pcalcOpening.manualCard(lang);
+    const back = document.createElement("button");
+    back.type = "button";
+    back.textContent = pane.querySelector("[data-return]").getAttribute("aria-label");
+    back.addEventListener("click", closeRoute);
+    card.label.after(back);
+    card.mark.src = reader.dataset[root.dataset.theme];
+    card.mark.hidden = false;
+    card.screen.lang = lang;
+    card.screen.dir = lang === "ar" ? "rtl" : "ltr";
+    dialog.setAttribute("aria-label", pane.querySelector("h1").textContent);
+    reader.setAttribute("aria-busy", "true");
+    reader.hidden = true;
+    let timer, frame;
+    function stop() {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    }
+    function afterFrame(fn) {
+      timer = setTimeout(() => { stop(); fn(); }, 180);
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => { stop(); fn(); });
+      });
+    }
+    function clear() {
+      stop();
+      loading = null;
+      reader.hidden = false;
+      reader.removeAttribute("aria-busy");
+      card.screen.remove();
+    }
+    function complete() {
+      if (pane) mount(pane);
+      clear();
+      present();
+    }
+    loading = { clear, complete };
+    card.advance(1);
+    dialog.append(card.screen);
+    dialog.showModal();
+    afterFrame(() => {
+      mount(pane);
+      pane = null;
+      card.advance(2);
+      afterFrame(complete);
+    });
+  }
+  function open(args, requested = false) {
     hostOpener = document.activeElement;
     hostState = { lang: root.lang, dir: root.dir, ...root.dataset, title: document.title };
     overrideLang = overrideTheme = false;
     preferences(args);
-    dialog.showModal();
     document.body.dataset.manualOpen = "true";
-    render(resume(), slugFromHash(), true);
-    el("[data-contents]").focus({ preventScroll: true });
+    if (lang === mountedLanguage) resetPane();
+    else {
+      // Measure real assembly work. A normal visit opens synchronously.
+      const started = performance.now();
+      const pane = paneFor(lang);
+      // On the measured slower devices this first portion alone took over
+      // 65 ms, followed by several hundred milliseconds of style and layout.
+      if (requested && performance.now() - started > 65 && window.pcalcOpening?.manualCard) {
+        showProgress(pane);
+        return;
+      }
+      mount(pane);
+    }
+    present();
   }
   function exitReader() {
     if (!dialog?.open) return;
-    closePhoto();
-    hideIndex(false);
-    remember();
+    if (!loading) {
+      closePhoto();
+      hideIndex(false);
+      remember();
+    }
     dialog.close();
+    loading?.clear();
     delete document.body.dataset.manualOpen;
     for (const k of ["theme", "contrast", "scale"]) {
       if (hostState[k] === undefined) delete root.dataset[k];
@@ -405,6 +493,8 @@
     const changed = url !== lastRoute;
     lastRoute = url;
     if (dialog && !location.hash.startsWith("#/manual")) { exitReader(); return; }
+    if (loading && !changed) return;
+    loading?.complete();
     if (dialog && !dialog.open) open(Object.fromEntries(params));
     if (history.state?.pctIndex) { showIndex(); return; }
     hideIndex(true);
@@ -453,7 +543,7 @@
     window.addEventListener("pcalc-open-manual", e => {
       if (dialog.open) return;
       history.pushState({ pctDepth: 1, pctHostEntry: true }, "", "#/manual");
-      open(e.detail);
+      open(e.detail, true);
       lastRoute = location.href;
     });
     dialog.addEventListener("cancel", e => { e.preventDefault(); closeRoute(); });
@@ -489,6 +579,7 @@
   const paperLinks = new Map();
   let expandedForPrint = null;
   window.addEventListener("beforeprint", () => {
+    loading?.complete();
     if (active() && !expandedForPrint) {
       closePhoto();
       // Real DOM destinations keep PDF links local to the exported book.
@@ -581,7 +672,9 @@
     }
   });
   document.addEventListener("keydown", e => {
-    if (!active() || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || zoom()?.open) return;
+    if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (loading && e.key === "/") loading.complete();
+    if (!active() || zoom()?.open) return;
     const target = e.target;
     if (e.key === "/" && !target.closest("input,textarea,select,[contenteditable]")) {
       e.preventDefault();
