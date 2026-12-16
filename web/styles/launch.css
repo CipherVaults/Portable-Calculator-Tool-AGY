@@ -1,4 +1,8 @@
 /* Loaded with the theme before the heavier workspace stylesheet. */
+/* If the prepaint request failed, keep the first indicator over the
+   unmounted controls until the main program has recovered. */
+#pctFirstWait { position: fixed; inset: 0; block-size: 100%; visibility: visible; }
+:root:not([data-settings-pending]) #pctFirstWait { display: none; }
 :root[data-settings-pending] {
   background: var(--bg-canvas);
   color: var(--text-body);

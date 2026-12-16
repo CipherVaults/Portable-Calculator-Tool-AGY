@@ -152,7 +152,9 @@
     var tc = document.querySelector('meta[name="theme-color"]');
     if (tc) tc.setAttribute("content", metaInfo.color);
     var cs = document.querySelector('meta[name="color-scheme"]');
-    if (cs) cs.setAttribute("content", metaInfo.scheme);
+    // Keep the first neutral card on its dark canvas until the chosen
+    // theme can paint. In particular, avoid a white flash on light themes.
+    if (cs && !document.currentScript?.hasAttribute("data-split-styles")) cs.setAttribute("content", metaInfo.scheme);
   }
 
   // These labels must work while the main translation bundle is still in flight.
@@ -205,6 +207,42 @@
         timer = setTimeout(show, 50);
         return;
       }
+      if (firstWait) {
+        // The first sheet has not arrived. Keep the self-contained
+        // placeholder visible and wait for its load event without polling.
+        firstWait.querySelector("image").setAttribute("aria-label", words()[0]);
+        afterPalette = show;
+        waitTimer = setTimeout(function () {
+          if (finished || !firstWait) return;
+          var target = firstWait.querySelector("div");
+          if (window.innerHeight < 450) {
+            firstWait.setAttribute("height", "336");
+            for (var part of firstWait.children) part.setAttribute("y", "33%");
+          }
+          var reason = document.createElement("div");
+          reason.setAttribute("role", "status");
+          reason.textContent = words()[7];
+          var retry = retryButton();
+          // Keep a full touch target even before the CSS is available.
+          var size = document.createElementNS(firstWait.namespaceURI, "svg");
+          size.setAttribute("aria-hidden", "true");
+          retry.setAttribute("aria-label", retry.textContent);
+          size.setAttribute("width", "190");
+          size.setAttribute("height", "36");
+          var caption = document.createElementNS(size.namespaceURI, "text");
+          caption.setAttribute("x", "50%");
+          caption.setAttribute("y", "23");
+          caption.setAttribute("text-anchor", "middle");
+          caption.setAttribute("font-size", "15");
+          caption.setAttribute("fill", "currentColor");
+          caption.textContent = retry.textContent;
+          size.append(caption);
+          retry.replaceChildren(size);
+          target.append(reason, retry);
+        }, 12000);
+        return;
+      }
+      clearTimeout(waitTimer);
       screen = document.createElement("section");
       screen.className = "pct-opening";
       var face = document.createElement("div");
@@ -285,8 +323,10 @@
   // The workspace CSS loads alongside the program. Allow a simple first
   // frame even when that larger request is slow, then wait for the sheet
   // before measuring the calculator. A retry never starts a second session.
+  var firstWait, afterPalette;
   function watchStyles() {
     if (!document.currentScript?.hasAttribute("data-split-styles")) return;
+    firstWait = document.getElementById("pctFirstWait");
     window.pcalcStyles = new Promise(function (resolve) {
       var loaded = new Set();
       function observe(event) {
@@ -301,6 +341,15 @@
         if (href === "./styles/app.css" || href === "./styles/app.css?retry=1") {
           if (event.type === "load") link.media = "all";
         } else if (href !== "./styles/launch.css" && href !== "./styles/launch.css?retry=1") return;
+        if (firstWait && href.startsWith("./styles/launch.css")) {
+          var scheme = document.querySelector('meta[name="color-scheme"]');
+          var theme = THEME_COLORS[document.documentElement.dataset.theme];
+          if (scheme && theme) scheme.setAttribute("content", theme.scheme);
+          firstWait.remove();
+          firstWait = null;
+          if (afterPalette) afterPalette();
+          afterPalette = null;
+        }
         if (event.type === "load" && loaded.add(link).size < 2) return;
         document.removeEventListener("load", observe, true);
         document.removeEventListener("error", observe, true);

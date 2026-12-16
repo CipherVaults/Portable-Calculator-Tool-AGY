@@ -337,6 +337,39 @@ function packageModules(standalone) {
   }).join("\n\n");
 }
 
+// Even the first script and stylesheet can be held up on a slow link.
+// This self-contained image can paint while the HTML parser waits for
+// either one. Its half-second delay is local to the image, so a quick
+// launch stays quiet. No inline script, event handler or CSS is needed.
+function initialProgress(tokens) {
+  const ink = name => {
+    const value = tokens.split("--" + name + ":")[1]?.trim().split(";")[0];
+    if (!/^#[0-9a-f]{6}$/i.test(value)) throw new Error("Missing initial color " + name);
+    return value;
+  };
+  const logo = readFileSync(join(ROOT, "assets", "icon-obsidian.svg"), "utf8");
+  const icon = logo.replace('width="1024" height="1024"', 'x="126" y="24" width="68" height="68"');
+  if (icon === logo) throw new Error("Unexpected launch mark dimensions");
+  const diagram = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 190">
+  <g visibility="hidden">
+    <set attributeName="visibility" to="visible" begin="0.5s" fill="freeze"/>
+    <rect x="1" y="1" width="318" height="188" rx="20" fill="${ink("bg-surface")}" stroke="${ink("bg-surface-hover")}"/>
+    ${icon}
+    <text x="160" y="123" text-anchor="middle" font-family="system-ui" font-size="18" font-weight="bold"
+      fill="${ink("text-primary")}">Portable Calculator Tool</text>
+    <rect x="29" y="148" width="262" height="8" rx="3" stroke="${ink("text-subtle")}" fill="${ink("bg-well")}"/>
+    <rect x="30" y="149" width="22" height="6" rx="2" fill="${ink("accent-gold")}"/>
+  </g>
+</svg>`;
+  const image = Buffer.from(diagram).toString("base64");
+  return `<svg id="pctFirstWait" width="100%" height="91vh" role="group" aria-label="Portable Calculator Tool">
+  <image role="progressbar" aria-label="PCT" x="50%" y="50%" width="300" height="178" transform="translate(-150 -89)" href="data:image/svg+xml;base64,${image}"/>
+  <foreignObject x="50%" y="50%" width="294" height="116" transform="translate(-147 101)" font-family="system-ui" font-size="14">
+    <div align="center"></div>
+  </foreignObject>
+</svg>`;
+}
+
 // A cancelled dependency anywhere in an ES module graph can prevent the entry
 // point from running, before storage or diagnostics have even started. Load
 // the startup palette first, then let the program and workspace styles
@@ -345,9 +378,20 @@ function prepareServedApp() {
   const src = readFileSync(join(WEB_SRC, "index.html"), "utf8");
   const links = CSS_ORDER.map(file => '  <link rel="stylesheet" href="./' + file + '">').join("\n");
   if (src.split(links).length !== 2) throw new Error("Served styles and portable style order differ");
-  const html = src.replace('<script src="./src/prepaint.js"', '<script data-split-styles src="./src/prepaint.js"')
-    .replace(links, '  <link rel="stylesheet" href="./styles/launch.css">\n' +
-      '  <link rel="stylesheet" data-workspace-style media="print" href="./styles/app.css">');
+  const boot = '  <script src="./src/prepaint.js"></script>';
+  const module = '  <script type="module" src="./src/main.js"></script>';
+  const head = [boot, links, module, "</head>", "<body>"].join("\n");
+  if (src.split(head).length !== 2) throw new Error("Served bootstrap tags changed");
+  const tokens = readFileSync(join(WEB_SRC, "styles/tokens.css"), "utf8");
+  const html = src.replace('<html lang="en">', '<html lang="en" data-settings-pending>').replace(head, [
+    '  <link rel="preload" as="script" href="./src/prepaint.js">',
+    '  <link rel="preload" as="style" href="./styles/launch.css">',
+    "</head>", "<body>", initialProgress(tokens),
+    '  <script data-split-styles src="./src/prepaint.js"></script>',
+    '  <link rel="stylesheet" href="./styles/launch.css">',
+    '  <link rel="stylesheet" data-workspace-style media="print" href="./styles/app.css">',
+    module,
+  ].join("\n"));
   const readCss = file => readFileSync(join(WEB_SRC, file), "utf8");
   const launchCss = CSS_ORDER.slice(0, 3).map(readCss).join("\n");
   const css = CSS_ORDER.slice(3).map(readCss).join("\n");

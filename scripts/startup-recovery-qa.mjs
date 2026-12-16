@@ -3,6 +3,57 @@
 import assert from "node:assert/strict";
 import { languageMenu } from "../Documentation/manual-source/examples.mjs";
 
+// The full program and its styles do not exist yet. Verify the first
+// progress mark independently of the later, localized progress element.
+async function verifyFirstResources(tab, base) {
+  for (const file of ["src/prepaint.js", "styles/launch.css"]) {
+    const url = "**/" + file;
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    await tab.route(url, async route => { await held; await route.continue(); });
+    try {
+      await tab.goto(base + "/?view=standard&lang=ar&theme=daylight", { waitUntil: "commit" });
+      const mark = tab.locator("#pctFirstWait [role=progressbar]");
+      await mark.waitFor();
+      const fit = await mark.evaluate(n => {
+        const area = n.getBoundingClientRect();
+        return n.getAttribute("href").startsWith("data:image/svg+xml;base64,") &&
+          area.left >= 0 && area.top >= 0 && area.right <= innerWidth + 1 && area.bottom <= innerHeight + 1 &&
+          !document.querySelector(".app") && !document.querySelector(".pct-opening");
+      });
+      assert.ok(fit, file);
+    } finally {
+      release();
+    }
+    await tab.waitForSelector('html[data-engine-ready="true"]', { state: "attached" });
+    await tab.unroute(url);
+    assert.equal(await tab.locator("#pctFirstWait").count(), 0);
+    await tab.locator('[data-std-key="7"]').click();
+    await tab.waitForFunction(() => document.getElementById("stdDisplay").textContent.trim() === "7");
+  }
+  // When prepaint is missing, there must be no unstyled interactive
+  // calculator between the placeholder and the later startup recovery.
+  let resume;
+  const hold = new Promise(resolve => { resume = resolve; });
+  await tab.route("**/src/prepaint.js", route => route.abort("aborted"));
+  await tab.route("**/src/main.js", async route => { await hold; await route.continue(); });
+  try {
+    await tab.goto(base + "/?view=standard&lang=ja", { waitUntil: "commit" });
+    const app = tab.locator(".app").first();
+    await app.waitFor({ state: "attached" });
+    assert.equal(await app.isVisible(), false);
+    assert.equal(await tab.locator("#pctFirstWait").isVisible(), true);
+  } finally {
+    resume();
+  }
+  await tab.waitForSelector('html[data-engine-ready="true"]', { state: "attached" });
+  await tab.unroute("**/src/main.js");
+  await tab.unroute("**/src/prepaint.js");
+  assert.equal(await tab.locator("#pctFirstWait").isVisible(), false);
+  await tab.locator('[data-std-key="7"]').click();
+  await tab.waitForFunction(() => document.getElementById("stdDisplay").textContent.trim() === "7");
+}
+
 // Hold a single local resource until a real progress frame has rendered.
 // This exercises the screen without changing the product's clock or limits.
 async function verifySlowStart(context, base) {
@@ -17,6 +68,7 @@ async function verifySlowStart(context, base) {
     ["engine.wasm", "daylight", "ja", 3],
   ];
   try {
+    await verifyFirstResources(tab, base);
     for (const [resource, theme, lang, phase] of stages) {
       const pattern = "**/" + resource;
       let release;
@@ -68,7 +120,7 @@ async function verifySlowStart(context, base) {
     await retry.press("Enter");
     await ready.waitFor({ state: "attached" });
     assert.deepEqual(failures, []);
-    console.log("Launch progress OK. Delayed script, stylesheet and engine, RTL, three finishes, recovery and first key.");
+    console.log("Launch progress OK. First paint and recovery, delayed script, stylesheet and engine, RTL, three finishes, recovery and first key.");
   } finally {
     await tab.close();
   }
