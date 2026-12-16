@@ -98,6 +98,15 @@ impl MiniRegistry {
         self.awaiting_paint.insert(label, self.window_seq);
     }
 
+    // A waiting manual or main window must never absorb the Calculator key.
+    fn mini_opening(&self) -> bool {
+        self.opening.contains(&true)
+            || self
+                .awaiting_paint
+                .keys()
+                .any(|label| label.starts_with("mini-"))
+    }
+
     fn take_awaiting(&mut self, label: &str) -> bool {
         self.awaiting_paint.remove(label).is_some()
     }
@@ -602,7 +611,7 @@ pub fn launch_mini_window(
                     .and_then(|()| win.set_focus())
                     .map_err(|_| "mini_unavailable".to_string());
             }
-            if reg.opening.contains(&true) || reg.awaiting_paint.keys().any(|k| k != "main") {
+            if reg.mini_opening() {
                 return Ok(());
             }
         }
@@ -772,7 +781,7 @@ fn reveal_window(win: &WebviewWindow) {
     let _ = win.set_focus();
 }
 
-/// A timer left behind by a closed main window must not reveal its replacement.
+/// A timer left behind by a closed window must not reveal its replacement.
 fn schedule_reveal(app: &AppHandle, label: String) {
     let ticket = lock_minis(&app.state::<AppState>())
         .ok()
@@ -1162,6 +1171,9 @@ pub async fn open_manual_window(
             .lock()
             .map_err(|_| "manual_window_failed")?;
         if let Some(existing) = app.get_webview_window("manual") {
+            if lock_minis(&state)?.awaiting_paint.contains_key("manual") {
+                return Ok(());
+            }
             let _ = existing.unminimize();
             let _ = existing.show();
             let _ = existing.set_focus();
@@ -1194,15 +1206,33 @@ pub async fn open_manual_window(
             .min_inner_size(480.0, 420.0)
             .background_color(launch_surface(theme.as_deref(), contrast.as_deref(), None))
             .visible(false)
+            // A hidden WebView can otherwise take input from the calculator
+            // while the reader is still preparing its first frame.
+            .focused(false)
             .resizable(true);
-        let reader = build_window(&app, builder).map_err(|_| "manual_window_failed".to_string())?;
+        // Use the same first-frame handoff as the main window on Windows.
+        // Register before creation, which can pump the WebView event loop.
+        if cfg!(windows) {
+            lock_minis(&state)?.wait_for_paint("manual".into());
+        }
+        let reader = match build_window(&app, builder) {
+            Ok(reader) => reader,
+            Err(_) => {
+                lock_minis(&state)?.take_awaiting("manual");
+                return Err("manual_window_failed".into());
+            }
+        };
         if let (Some(mon), Ok(frame)) = (monitor, reader.outer_size()) {
             let area = mon.work_area();
             let x = area.position.x + (area.size.width.saturating_sub(frame.width) / 2) as i32;
             let y = area.position.y + (area.size.height.saturating_sub(frame.height) / 2) as i32;
             let _ = reader.set_position(tauri::PhysicalPosition::new(x, y));
         }
-        reveal_window(&reader);
+        if cfg!(windows) {
+            schedule_reveal(&app, "manual".into());
+        } else {
+            reveal_window(&reader);
+        }
         Ok(())
     })
     .await
@@ -1475,6 +1505,28 @@ mod tests {
         assert!(!reg.take_timeout("main", old));
         assert!(reg.take_awaiting("main"));
         assert!(!reg.take_awaiting("main"));
+    }
+
+    #[test]
+    fn a_pending_manual_does_not_block_minis_or_reveal_a_later_reader() {
+        let mut reg = MiniRegistry::new();
+        reg.wait_for_paint("main".into());
+        reg.wait_for_paint("manual".into());
+        let old = reg.awaiting_paint["manual"];
+        assert!(!reg.mini_opening());
+        reg.forget("manual");
+        reg.wait_for_paint("manual".into());
+        assert!(!reg.take_timeout("manual", old));
+        for kind in ["window", "standby"] {
+            let label = reg.next_label(kind);
+            reg.wait_for_paint(label.clone());
+            assert!(reg.mini_opening());
+            assert!(reg.take_awaiting(&label));
+            assert!(!reg.mini_opening());
+        }
+        assert!(reg.take_awaiting("manual"));
+        assert!(!reg.take_awaiting("manual"));
+        assert!(reg.take_awaiting("main"));
     }
 
     #[test]

@@ -180,6 +180,30 @@
     var screen, label, meter, mark, timer, waitTimer, sections;
     var finished = false;
 
+    // The separate Windows manual starts hidden. Reveal its progress
+    // frame or its completed page, whichever paints first. A suspended
+    // WebView may withhold animation frames while its window is hidden.
+    var revealed = false, revealFrame, revealTimer;
+    function showReaderWindow() {
+      var invoke = book && window.__TAURI__?.core?.invoke;
+      if (!invoke || revealed) return;
+      clearTimeout(revealTimer);
+      cancelAnimationFrame(revealFrame);
+      function ready(reason) {
+        if (revealed) return;
+        revealed = true;
+        clearTimeout(revealTimer);
+        cancelAnimationFrame(revealFrame);
+        invoke("window_ready").then(function () {
+          performance.mark("pcalc:reveal-reader-" + reason);
+        }).catch(function () { /* The native timeout can still show this window. */ });
+      }
+      revealTimer = setTimeout(function () { ready("timeout"); }, document.hidden ? 250 : 1200);
+      revealFrame = requestAnimationFrame(function () {
+        revealFrame = requestAnimationFrame(function () { ready("frame"); });
+      });
+    }
+
     function words() {
       return lookup(openingText, root.lang) || openingText.en;
     }
@@ -301,6 +325,7 @@
         sections.observe(document.body, { childList: true });
         count();
       }
+      showReaderWindow();
       window.dispatchEvent(new Event("pcalc-opening-visible"));
       // Never reload a slow device automatically. Before an editable session
       // exists, a stalled resource can be retried explicitly.
@@ -322,6 +347,7 @@
       screen = label = mark = meter = sections = null;
       root.removeAttribute("data-boot-wait");
       root.removeAttribute("data-settings-pending");
+      showReaderWindow();
     }
     if (!book) root.setAttribute("data-boot-wait", "");
     // Count time spent fetching this page. A standby Mini starts its

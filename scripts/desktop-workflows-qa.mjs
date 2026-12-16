@@ -317,6 +317,7 @@ try {
   }
   await click(main, "#manualTopBtn");
   const manual = await attach(t => new URL(t.url).pathname === "/manual/index.html", false);
+  await verifyLaunch(manual, "manual");
   await manual.waitFor('document.querySelector(".reader-live .reader-lang-select")?.getClientRects().length > 0');
   for (const [lang] of languageMenu) {
     await manual.evaluate(`(() => {

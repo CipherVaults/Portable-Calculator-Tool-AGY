@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="terminal" data-reader-start><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yt0zvNPR4egOf31iQpr6kPjjcvoy6p3FIyCFyCCOMGc='; style-src 'sha256-FFzp/ZVxpYDkXHaIzRzots0PMIBX0EeLRXWrlp4lBls='; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yfX6J0x/XnlLVhiB9Wc1sy28UQKMH4ik+WqS3QdyKaM='; style-src 'sha256-FFzp/ZVxpYDkXHaIzRzots0PMIBX0EeLRXWrlp4lBls='; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>PCT · Offline user manual</title>
 <link rel="icon" type="image/svg+xml">
 <script>/* Portable Calculator Tool — Zero-Flash Pre-Paint Bootstrap
@@ -186,6 +186,30 @@
     var screen, label, meter, mark, timer, waitTimer, sections;
     var finished = false;
 
+    // The separate Windows manual starts hidden. Reveal its progress
+    // frame or its completed page, whichever paints first. A suspended
+    // WebView may withhold animation frames while its window is hidden.
+    var revealed = false, revealFrame, revealTimer;
+    function showReaderWindow() {
+      var invoke = book && window.__TAURI__?.core?.invoke;
+      if (!invoke || revealed) return;
+      clearTimeout(revealTimer);
+      cancelAnimationFrame(revealFrame);
+      function ready(reason) {
+        if (revealed) return;
+        revealed = true;
+        clearTimeout(revealTimer);
+        cancelAnimationFrame(revealFrame);
+        invoke("window_ready").then(function () {
+          performance.mark("pcalc:reveal-reader-" + reason);
+        }).catch(function () { /* The native timeout can still show this window. */ });
+      }
+      revealTimer = setTimeout(function () { ready("timeout"); }, document.hidden ? 250 : 1200);
+      revealFrame = requestAnimationFrame(function () {
+        revealFrame = requestAnimationFrame(function () { ready("frame"); });
+      });
+    }
+
     function words() {
       return lookup(openingText, root.lang) || openingText.en;
     }
@@ -307,6 +331,7 @@
         sections.observe(document.body, { childList: true });
         count();
       }
+      showReaderWindow();
       window.dispatchEvent(new Event("pcalc-opening-visible"));
       // Never reload a slow device automatically. Before an editable session
       // exists, a stalled resource can be retried explicitly.
@@ -328,6 +353,7 @@
       screen = label = mark = meter = sections = null;
       root.removeAttribute("data-boot-wait");
       root.removeAttribute("data-settings-pending");
+      showReaderWindow();
     }
     if (!book) root.setAttribute("data-boot-wait", "");
     // Count time spent fetching this page. A standby Mini starts its
