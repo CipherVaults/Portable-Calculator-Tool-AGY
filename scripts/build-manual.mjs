@@ -78,12 +78,18 @@ function prosePart(text, labels) {
   });
 }
 
-function table(caption, headings, rows) {
+function table(caption, headings, rows, { formulaPairs = false } = {}) {
+  // A narrow screen can stack each pair. Keep the native table roles
+  // explicit there for readers whose layout engine drops them on reflow.
+  const role = name => formulaPairs ? ' role="' + name + '"' : "";
+  const attrs = formulaPairs ? ' class="reader-formula-pairs" role="table"' : "";
   assert(rows.every(row => row.length === headings.length), caption + ": invalid row width");
-  return '<div class="reader-table-wrap"><table><caption>' + esc(caption) + '</caption><thead><tr>' +
-    headings.map(h => '<th scope="col">' + esc(h) + '</th>').join("") + '</tr></thead><tbody>' +
-    rows.map(([first, ...cells]) => '<tr><th scope="row">' + first + '</th>' +
-      cells.map(c => '<td>' + c + '</td>').join("") + '</tr>').join("") + '</tbody></table></div>';
+  return '<div class="reader-table-wrap"><table' + attrs + '><caption>' + esc(caption) +
+    '</caption><thead' + role("rowgroup") + '><tr' + role("row") + '>' +
+    headings.map(h => '<th scope="col"' + role("columnheader") + '>' + esc(h) + '</th>').join("") +
+    '</tr></thead><tbody' + role("rowgroup") + '>' +
+    rows.map(([first, ...cells]) => '<tr' + role("row") + '><th scope="row"' + role("rowheader") + '>' + first + '</th>' +
+      cells.map(c => '<td' + role("cell") + '>' + c + '</td>').join("") + '</tr>').join("") + '</tbody></table></div>';
 }
 
 function parabola(ui, app) {

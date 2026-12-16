@@ -652,6 +652,18 @@ pub fn sample(req: &SampleRequest) -> Result<SampleResult, GraphError> {
     sample_bound(req, &[])
 }
 
+pub(crate) fn validate_pixel_width(width: u32) -> Result<(), GraphError> {
+    if !(MIN_PIXEL_WIDTH..=MAX_PIXEL_WIDTH).contains(&width) {
+        return Err(GraphError::new(
+            "invalid_pixel_width",
+            Some("pixelWidth".to_string()),
+            format!("pixelWidth must be between {MIN_PIXEL_WIDTH} and {MAX_PIXEL_WIDTH}."),
+            None,
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) fn sample_bound(
     req: &SampleRequest,
     bindings: &[(&str, f64)],
@@ -674,14 +686,7 @@ pub(crate) fn sample_bound(
             None,
         ));
     }
-    if req.pixel_width < MIN_PIXEL_WIDTH || req.pixel_width > MAX_PIXEL_WIDTH {
-        return Err(GraphError::new(
-            "invalid_pixel_width",
-            Some("pixelWidth".to_string()),
-            format!("pixelWidth must be between {MIN_PIXEL_WIDTH} and {MAX_PIXEL_WIDTH}."),
-            None,
-        ));
-    }
+    validate_pixel_width(req.pixel_width)?;
 
     if !(req.x_max - req.x_min).is_finite() || !(req.y_max - req.y_min).is_finite() {
         return Err(crate::numerical::domain(

@@ -16,7 +16,7 @@ const url = pathToFileURL(resolve(process.argv[3] || "target/web-single/portable
 const browser = await chromium.launch({ executablePath: findLocalBrowser(), args: ["--mute-audio"] });
 try {
   // Fresh profile for each sequence keeps these illustrations independent.
-  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers", "mixed", "drafts"]) {
+  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers", "mixed", "drafts", "regions"]) {
     if (process.argv[5] && process.argv[5] !== batch) continue;
     for (const [lang] of languageMenu) {
       if (process.argv[4] && process.argv[4] !== "all" && process.argv[4] !== lang) continue;
@@ -64,7 +64,19 @@ try {
         }
       };
       const graph = spec => fill("graph", spec);
-      if (batch === "drafts") {
+      if (batch === "regions") {
+        await open("dynamic");
+        for (let i = 0; i < 4 && await card.getAttribute("data-lcd-tab") !== "functions"; i++)
+          await press("prev");
+        await graph({y0:"y>A+x,[-1,1]", y1:"x=2"});
+        await press("exe");
+        const plot = lcd.locator(".ig-canvas:not([aria-busy])");
+        await plot.waitFor();
+        const caption = await plot.getAttribute("aria-description");
+        assert.ok(caption.includes("y>A+x") && caption.includes("[") && caption.includes("x="));
+        assert.equal(await lcd.locator(".ig-readout").textContent(), "A = -1");
+        await screen("moving-region");
+      } else if (batch === "drafts") {
         const functions = async name => {
           await open(name);
           for (let i = 0; i < 4 && await card.getAttribute("data-lcd-tab") !== "functions"; i++)

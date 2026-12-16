@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 type Result<T> = core::result::Result<T, GraphError>;
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-enum Region {
+pub(crate) enum Region {
     #[default]
     Union,
     Intersection,
@@ -50,6 +50,19 @@ struct Rule<'a> {
     parameter: String,
     values: Vec<f64>,
 }
+fn graph_number(s: &str) -> Result<f64> {
+    let token = s.trim();
+    let number = if token.contains('−') {
+        token.replace('−', "-").parse::<f64>()
+    } else {
+        token.parse::<f64>()
+    };
+    number
+        .ok()
+        .filter(|n| n.is_finite())
+        .ok_or_else(|| domain("Invalid graph number."))
+}
+
 fn parse_rule(text: &str, coefficient: f64) -> Result<Rule<'_>> {
     let text = text.trim();
     // The arguments within a suffix may themselves contain commas.
@@ -109,13 +122,7 @@ fn parse_rule(text: &str, coefficient: f64) -> Result<Rule<'_>> {
             .map_or((None, fields), |(n, v)| (Some(n.trim()), v));
         let list = numbers
             .split(',')
-            .map(|v| {
-                v.trim()
-                    .parse::<f64>()
-                    .ok()
-                    .filter(|n| n.is_finite())
-                    .ok_or_else(|| domain("Invalid graph number."))
-            })
+            .map(graph_number)
             .collect::<Result<Vec<_>>>()?;
         if let Some(n) = name {
             if n.len() != 1
@@ -162,9 +169,7 @@ fn inline_family(src: &str) -> Result<Vec<String>> {
             .ok_or_else(|| domain("Unclosed graph list."))?;
         let values: Vec<_> = items.split(',').map(str::trim).collect();
         if values.len() > 24
-            || values
-                .iter()
-                .any(|item| !item.parse::<f64>().is_ok_and(f64::is_finite))
+            || values.iter().any(|item| graph_number(item).is_err())
             || prefix.contains('}')
         {
             return Err(domain("Use a bounded list of finite numbers."));
@@ -241,18 +246,19 @@ pub(crate) fn solve_source(
     let rules = functions
         .iter()
         .map(|f| slot_rule(f, 1.0))
-        .collect::<Result<Vec<_>>>()?;
+        .collect::<Vec<_>>();
+    let selected_rule = rules[selected].as_ref().map_err(Clone::clone)?;
     let mut expression = expand(
-        rules[selected].source,
+        selected_rule.source,
         &rules,
         &ids,
         "x",
         &mut vec![selected],
         0,
-        Some(bindings),
+        Expansion::Solve(bindings),
     )?;
     if has_suffix {
-        append_domain_gate(&mut expression, "x", rules[selected].domain);
+        append_domain_gate(&mut expression, "x", selected_rule.domain);
     }
     Ok(expression)
 }
@@ -270,19 +276,34 @@ fn append_domain_gate(expression: &mut String, argument: &str, domain: Option<[f
 
 // Expand addressed curve references with balanced argument parentheses. Length,
 // recursion and cyclic references are checked before compiling the result.
+#[derive(Clone, Copy)]
+enum Expansion<'a> {
+    Plot,
+    Frame,
+    Solve(&'a [(&'a str, f64)]),
+}
+
 fn expand(
     src: &str,
-    rules: &[Rule<'_>],
+    rules: &[Result<Rule<'_>>],
     ids: &[String],
     argument: &str,
     stack: &mut Vec<usize>,
     depth: u8,
-    solve_bindings: Option<&[(&str, f64)]>,
+    mode: Expansion<'_>,
 ) -> Result<String> {
+    let solve_bindings = match mode {
+        Expansion::Solve(values) => Some(values),
+        _ => None,
+    };
     if depth > 12 {
         return Err(domain("Composite function nesting exceeds its limit."));
     }
-    let current = stack.last().and_then(|&i| rules.get(i));
+    let current = stack
+        .last()
+        .and_then(|&i| rules.get(i))
+        .map(|row| row.as_ref().map_err(Clone::clone))
+        .transpose()?;
     if solve_bindings.is_some()
         && current.is_some_and(|r| {
             !r.cartesian
@@ -387,35 +408,24 @@ fn expand(
                     }
                     let i = end.ok_or_else(|| domain("Missing composite argument terminator."))?;
                     pos = src.len() - rest.len() + i + 1;
-                    expand(
-                        &rest[1..i],
-                        rules,
-                        ids,
-                        argument,
-                        stack,
-                        depth + 1,
-                        solve_bindings,
-                    )?
+                    expand(&rest[1..i], rules, ids, argument, stack, depth + 1, mode)?
                 } else {
                     argument.to_owned()
                 };
+                let target = rules[index].as_ref().map_err(Clone::clone)?;
                 stack.push(index);
-                let expanded = expand(
-                    rules[index].source,
-                    rules,
-                    ids,
-                    &inner,
-                    stack,
-                    depth + 1,
-                    solve_bindings,
-                )?;
+                let expanded = expand(target.source, rules, ids, &inner, stack, depth + 1, mode)?;
                 stack.pop();
                 out.push('(');
                 out.push_str(&expanded);
-                append_domain_gate(&mut out, &inner, rules[index].domain);
+                append_domain_gate(&mut out, &inner, target.domain);
                 out.push(')');
             } else if let Some(value) = bound(token) {
                 out.push_str(&format!("({value:e})"));
+            } else if matches!(mode, Expansion::Frame) && matches!(token, "X" | "Y" | "E") {
+                // Uppercase letters may be the moving or fixed coefficient.
+                // The compiler resolves them separately from x, y and e.
+                out.push_str(token);
             } else if word == "x" || word == "y" {
                 out.push('(');
                 out.push_str(argument);
@@ -521,6 +531,81 @@ impl Series {
     }
 }
 pub fn run(req: Request) -> Result<Output> {
+    render(req, None)
+}
+
+pub(crate) fn needs_relations(functions: &[FunctionSpec]) -> bool {
+    let special = |s: &str| {
+        s.contains(['=', '<', '>', '≤', '≥', '[', ']', '{', '}'])
+            || s.split(|c: char| !c.is_ascii_alphabetic()).any(|token| {
+                matches!(token.as_bytes(), [_, b'x' | b'y'])
+                    || token.as_bytes().first().is_some_and(u8::is_ascii_uppercase)
+                        && matches!(
+                            token.get(1..),
+                            Some("sin" | "cos" | "tan" | "exp" | "ln" | "sqrt")
+                        )
+            })
+            || s.as_bytes()
+                .windows(2)
+                .any(|pair| matches!(pair[0], b'y' | b'Y') && pair[1].is_ascii_digit())
+    };
+    functions.iter().any(|f| {
+        f.enabled && (special(&f.expression) || f.x_expression.as_deref().is_some_and(special))
+    })
+}
+
+struct Frame<'a> {
+    bindings: &'a [(&'a str, f64)],
+    width: u32,
+}
+
+/// Resolve per-slot projection and interval defaults before intersecting
+/// them with the optional domain in the formula.
+pub(crate) fn frame(
+    mut request: crate::SampleRequest,
+    bindings: &[(&str, f64)],
+    region: Region,
+) -> Result<Output> {
+    crate::sampler::validate_pixel_width(request.pixel_width)?;
+    for f in &mut request.functions {
+        let kind = *f.plot_type.get_or_insert(request.plot_type);
+        if kind != PlotType::Rect {
+            f.parameter_min = f.parameter_min.or(request.parameter_min);
+            f.parameter_max = f.parameter_max.or(request.parameter_max);
+        }
+    }
+    let req = Request {
+        functions: request.functions,
+        window: Window {
+            x_min: request.x_min,
+            x_max: request.x_max,
+            y_min: request.y_min,
+            y_max: request.y_max,
+        },
+        angle_unit: request.angle_unit,
+        region,
+        coefficient: None,
+        coefficients: Default::default(),
+        xs: Vec::new(),
+        trace: None,
+        selected: 0,
+    };
+    render(
+        req,
+        Some(Frame {
+            bindings,
+            width: request.pixel_width,
+        }),
+    )
+}
+
+fn render(req: Request, frame: Option<Frame<'_>>) -> Result<Output> {
+    let mode = if frame.is_some() {
+        Expansion::Frame
+    } else {
+        Expansion::Plot
+    };
+    let pixels = frame.as_ref().map_or(256, |f| f.width);
     req.window.validate()?;
     validate_functions_list(&req.functions)?;
     if req.functions.is_empty() || req.xs.len() > 200 || req.selected >= req.functions.len() {
@@ -544,8 +629,30 @@ pub fn run(req: Request) -> Result<Output> {
     let rules = req
         .functions
         .iter()
-        .map(|f| slot_rule(f, a))
-        .collect::<Result<Vec<_>>>()?;
+        .enumerate()
+        .map(|(i, f)| {
+            let rule = slot_rule(f, a).map_err(|mut e| {
+                e.field = Some(format!("functions[{i}].expression"));
+                e
+            })?;
+            if f.enabled
+                && rule.explicit_parameter
+                && frame.as_ref().is_some_and(|ctx| {
+                    ctx.bindings
+                        .iter()
+                        .any(|(name, _)| name.eq_ignore_ascii_case(&rule.parameter))
+                })
+            {
+                return Err(GraphError::new(
+                    "coefficient_conflict",
+                    Some(format!("functions[{i}].expression")),
+                    "A local parameter cannot also be swept or fixed.",
+                    None,
+                ));
+            }
+            Ok(rule)
+        })
+        .collect::<Vec<_>>();
     let ids = addresses(&req.functions);
     let mut curves = Vec::new();
     let mut series = Vec::new();
@@ -555,14 +662,17 @@ pub fn run(req: Request) -> Result<Output> {
         if !f.enabled {
             continue;
         }
-        let expression = expand(rule.source, &rules, &ids, "x", &mut vec![i], 0, None)?;
+        // An unused disabled formula must not prevent a valid row from
+        // drawing. A reference to it still requires a valid definition.
+        let rule = rule.as_ref().map_err(Clone::clone)?;
+        let expression = expand(rule.source, &rules, &ids, "x", &mut vec![i], 0, mode)?;
         let kind = f.plot_type.unwrap_or_default();
         let family = inline_family(&expression)?;
         // Inline lists are zipped across both coordinates. A coordinate
         // without a list is shared by every member of the other list.
         let mut x_family = Vec::new();
         if let (PlotType::Parametric, Some(x)) = (kind, f.x_expression.as_deref()) {
-            let x = expand(x, &rules, &ids, "x", &mut vec![i], 0, None)?;
+            let x = expand(x, &rules, &ids, "x", &mut vec![i], 0, mode)?;
             x_family = inline_family(&x)?;
             if x.contains('{') && expression.contains('{') && x_family.len() != family.len() {
                 return Err(domain("Inline lists in a curve must have equal lengths."));
@@ -577,7 +687,15 @@ pub fn run(req: Request) -> Result<Output> {
             if curves.len() >= 24 {
                 return Err(domain("A graph may display up to 24 parameter curves."));
             }
-            let mut bindings = vec![(rule.parameter.as_str(), *value)];
+            // Graph & Table supplies a default A. In a sweep, a missing
+            // coefficient must remain unbound rather than silently becoming 1.
+            let mut bindings = Vec::new();
+            if frame.is_none() || rule.explicit_parameter {
+                bindings.push((rule.parameter.as_str(), *value));
+            }
+            if let Some(ctx) = &frame {
+                bindings.extend_from_slice(ctx.bindings);
+            }
             bindings.extend(
                 req.coefficients
                     .iter()
@@ -638,7 +756,7 @@ pub fn run(req: Request) -> Result<Output> {
             let mut segments = Vec::new();
             if view.x_min < view.x_max && bounds[0] < bounds[1] {
                 let sample =
-                    sample_bound(&view.request(vec![spec], req.angle_unit, 256), &bindings)?;
+                    sample_bound(&view.request(vec![spec], req.angle_unit, pixels), &bindings)?;
                 if let Some(c) = sample.curves.into_iter().next() {
                     if let Some(e) = c.error {
                         return Err(e);

@@ -1,6 +1,7 @@
 //! Addressed graph calculations for the handheld and its desktop companion.
 use crate::assurance::Assurance;
 use crate::compiler::compile_bound;
+use crate::explore::{self, Region};
 use crate::numerical::{domain, integrate_at};
 use crate::sampler::{sample_bound, validate_functions_list, PlotType};
 use crate::{AngleUnit, FunctionSpec, GraphError, SampleRequest, SampleResult, TraceRequest};
@@ -64,6 +65,8 @@ pub struct DynamicParameter {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DynamicRequest {
     #[serde(default)]
+    region: Region,
+    #[serde(default)]
     fixed_coefficients: BTreeMap<String, f64>,
     #[serde(default)]
     plot_type: PlotType,
@@ -85,7 +88,16 @@ pub struct DynamicFrame {
     frame_index: u32,
     frame_count: u32,
     parameter_value: f64,
-    sample: SampleResult,
+    sample: DynamicSample,
+}
+
+// Keep the existing sample contract for ordinary functions. Extended rows
+// have the same geometry, family identity and region runs as graph.explore.
+#[derive(Serialize)]
+#[serde(untagged)]
+enum DynamicSample {
+    Functions(SampleResult),
+    Relations(explore::Output),
 }
 fn coefficient_name(id: &str) -> bool {
     matches!(id.as_bytes(), [c] if c.is_ascii_alphabetic() && !matches!(c, b'x' | b'y' | b't' | b'e'))
@@ -142,7 +154,11 @@ pub fn dynamic_frame(req: DynamicRequest) -> Result<DynamicFrame, GraphError> {
     request.plot_type = req.plot_type;
     request.parameter_min = req.parameter_min;
     request.parameter_max = req.parameter_max;
-    let sample = sample_bound(&request, &bindings)?;
+    let sample = if explore::needs_relations(&request.functions) {
+        DynamicSample::Relations(explore::frame(request, &bindings, req.region)?)
+    } else {
+        DynamicSample::Functions(sample_bound(&request, &bindings)?)
+    };
     Ok(DynamicFrame {
         frame_index: req.frame_index,
         frame_count,

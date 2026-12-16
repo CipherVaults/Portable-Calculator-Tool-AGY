@@ -456,8 +456,19 @@ async function navigation(page) {
     }
     assert.deepEqual(chapters, chapterOrder);
     assert.deepEqual(missing, []);
-    assert.equal(shots, 60);
+    assert.equal(shots, 61);
     const shared = page.locator(".reader-live article[data-id=dynamic-graph]");
+    assert(anchors.includes("dynamic-graph--ranges"));
+    assert.equal(await shared.locator("[data-plate=moving-region] img").getAttribute("alt"),
+      "A = −1 · y > x − 1 · −1 ≤ x ≤ 1 · x = 2");
+    const relations = shared.locator("table").filter({ hasText: "A*x+B,[B=1,2]" });
+    assert.deepEqual(await relations.locator("tbody tr th bdi").allTextContents(),
+      ["y>A+x,[-1,1]", "x=2", "A+x,[-1,1]", "A*x+B,[B=1,2]"]);
+    assert.deepEqual(await relations.locator("tbody tr td bdi").allTextContents(),
+      ["x = 0", "(0, 0)", "(0, −1)", "−2", "0", "−1 ≤ x ≤ 0", "y = −x + 1", "y = −x + 2"]);
+    assert.equal(await relations.getByRole("rowheader").count(), 3);
+    assert.equal(await relations.getByRole("columnheader").count(), 2);
+    assert.equal(await relations.getByRole("cell").count(), 3);
     assert(anchors.includes("dynamic-graph--shared"));
     const caption = await shared.locator("[data-plate=graph-drafts] img").getAttribute("alt");
     assert(caption.includes("A*x^2") && caption.endsWith("x+4"));

@@ -279,6 +279,12 @@
     "check": "Em cada cruzamento y deve valer zero. Confira os dois valores de x na tabela. Um salto vertical pode parecer um cruzamento. Calcule também a expressão original nesse ponto."
   },
   "dynamic-graph": {
+    "rangeTitle": "Como ler a região em movimento",
+    "rangeGuide": "Com `A = −1`, a linha tracejada vai de `(−1, −2)` a `(1, 0)`. A região sombreada fica acima dela e exclui a linha. A vertical permanece em `x = 2` quando A varia.",
+    "rangeMode": "Em {region}, `∪` mostra os pontos que satisfazem pelo menos uma desigualdade. `∩` mostra apenas os que satisfazem todas. Uma equação traça uma linha sem acrescentar sombreamento.",
+    "strict": "Para `x = 0`, o ponto `(0, 0)` fica dentro da região. O ponto `(0, −1)` está na borda excluída.",
+    "common": "Com os limites de linha `−2` e `0`, só aparece o intervalo comum `−1 ≤ x ≤ 0`.",
+    "family": "Aparecem duas retas, `y = −x + 1` e `y = −x + 2`. Varie A e deixe B fora dos coeficientes fixos.",
     "sharedTitle": "Duas versões de uma linha do gráfico",
     "shared": "{graphApp} e {dynaApp} compartilham 20 linhas. Se você sair por {home} antes de traçar o gráfico, a edição pendente ficará no aplicativo de origem. Alterações em outras linhas aparecem nos dois aplicativos.",
     "compare": "Se você editar a mesma linha nos dois aplicativos, expanda as versões para comparar a fórmula, o estilo e os limites. Aqui a fórmula atual é `A*x^2` e a sua edição é `x+4`.",

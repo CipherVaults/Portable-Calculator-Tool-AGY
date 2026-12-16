@@ -279,6 +279,12 @@
     "check": "At each crossing y should be zero. Check both x values in the table. A vertical jump in a plot can look like a crossing, so also evaluate the original expression there."
   },
   "dynamic-graph": {
+    "rangeTitle": "Read the moving region",
+    "rangeGuide": "At `A = −1`, the dashed boundary runs from `(−1, −2)` to `(1, 0)`. The shaded part lies above it and excludes the boundary. The vertical line stays at `x = 2` as A changes.",
+    "rangeMode": "In {region}, `∪` keeps points that satisfy at least one inequality. `∩` keeps only points that satisfy them all. An equation draws a line and adds no shading.",
+    "strict": "At `x = 0`, the point `(0, 0)` is inside. The point `(0, −1)` is on the excluded edge.",
+    "common": "With the row limits `−2` and `0`, only the common interval `−1 ≤ x ≤ 0` is drawn.",
+    "family": "Two lines appear, `y = −x + 1` and `y = −x + 2`. Leave B out of the fixed coefficients and vary A.",
     "sharedTitle": "Two versions of a graph row",
     "shared": "{graphApp} and {dynaApp} share 20 rows. If you leave through {home} before drawing, the unfinished edit stays in its own app. A change to another row appears in both apps.",
     "compare": "If both apps change the same row, expand each version to compare the formula, style and limits. Here the current formula is `A*x^2` and your edit is `x+4`.",

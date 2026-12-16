@@ -279,6 +279,12 @@
     "check": "A ogni incrocio y deve essere zero. Controlla entrambi i valori di x nella tabella. Un salto verticale può sembrare un incrocio. Calcola anche l’espressione originale in quel punto."
   },
   "dynamic-graph": {
+    "rangeTitle": "Leggere la regione in movimento",
+    "rangeGuide": "Per `A = −1` il bordo tratteggiato va da `(−1, −2)` a `(1, 0)`. La zona ombreggiata si trova sopra il bordo e lo esclude. La verticale resta in `x = 2` al variare di A.",
+    "rangeMode": "In {region}, `∪` mostra i punti che soddisfano almeno una disequazione. `∩` mostra solo i punti che le soddisfano tutte. Un’equazione traccia una linea senza aggiungere ombreggiatura.",
+    "strict": "Per `x = 0` il punto `(0, 0)` è interno. Il punto `(0, −1)` si trova sul bordo escluso.",
+    "common": "Con i limiti di riga `−2` e `0` appare solo l’intervallo comune `−1 ≤ x ≤ 0`.",
+    "family": "Appaiono due rette, `y = −x + 1` e `y = −x + 2`. Fai variare A e non inserire B fra i coefficienti fissi.",
     "sharedTitle": "Due versioni di una riga del grafico",
     "shared": "{graphApp} e {dynaApp} condividono 20 righe. Se esci con {home} prima di tracciare il grafico, la modifica in corso resta nell’app di origine. Le modifiche alle altre righe appaiono in entrambe le app.",
     "compare": "Se modifichi la stessa riga in entrambe le app, espandi le due versioni per confrontare formula, stile e limiti. Qui la formula attuale è `A*x^2` e la tua modifica è `x+4`.",

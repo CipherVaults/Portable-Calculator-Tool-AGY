@@ -70,10 +70,58 @@ export async function verifyGraphCorrection(browser, server) {
         await page.waitForSelector(".ig-companion tbody tr", { state: "attached" });
         assert.equal(await page.locator(".ig-edit-error").count(), 0);
       }
+      // Use the same worker and physical correction route as Graph & Table.
+      // Compare the actual line away from the two different formula captions.
+      const functions = async () => {
+        for (let i = 0; i < 4 && !(await field("y0").count()); i++) await key("prev");
+        await field("y0").waitFor();
+      };
+      const graph = async () => {
+        await key("exe");
+        const canvas = page.locator(".lcd-content .ig-canvas:not([aria-busy])");
+        await canvas.waitFor();
+        return canvas.evaluate(c => {
+          const ctx = c.getContext("2d");
+          const pixels = ctx.getImageData(0, Math.round(c.height * .32), c.width, Math.floor(c.height * .6));
+          let hash = 2166136261;
+          for (const v of pixels.data) hash = Math.imul(hash ^ v, 16777619) >>> 0;
+          return { label: c.getAttribute("aria-description"), hash };
+        });
+      };
+      await key("home");
+      await press("#sciHomeGrid [data-app=dynamic]");
+      await functions();
+      await field("y1").fill("");
+      await field("y0").fill("A+x,[1,−1]");
+      await key("exe");
+      await page.waitForSelector(".lcd-content .ig-edit-error");
+      await key("exe");
+      await field("y0").waitFor();
+      assert.equal(await field("y0").inputValue(), "A+x,[1,−1]");
+      assert.equal(await field("y0").getAttribute("aria-invalid"), "true");
+      await field("y0").fill("A+x");
+      const full = await graph();
+      await functions();
+      await field("y0").fill("Ａ＋ｘ，［−１，１］");
+      const inline = await graph();
+      assert.match(inline.label, /\[/);
+      assert.notEqual(inline.hash, full.hash, lang + " ignored the inline bounds");
+      await functions();
+      await field("y0").fill("A+x");
+      await field("xMin0").fill("-1");
+      await field("xMax0").fill("1");
+      assert.equal((await graph()).hash, inline.hash, lang + " range entry paths disagree");
+      await functions();
+      await field("y0").fill("y>A+x");
+      await field("y1").fill("x=2");
+      const region = await graph();
+      assert.match(region.label, /y>A\+x/);
+      assert.ok(region.label.includes("x="));
+      assert.notEqual(region.hash, inline.hash);
       assert.deepEqual(faults, []);
     } finally {
       await page.close();
     }
   }
-  console.log("Graph correction OK. Five languages at 150%, LCD, EXE, companion return, full-width, UTF-8 and parametric x(t).");
+  console.log("Graph correction OK. Five languages at 150%, LCD, EXE, companion return, full-width, UTF-8, parametric x(t), Dynamic Graph ranges and relations.");
 }

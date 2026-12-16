@@ -279,6 +279,12 @@
     "check": "En cada cruce y debe valer cero. Comprueba ambas x en la tabla. Un salto vertical puede parecer un cruce. Evalúa también la expresión original en ese punto."
   },
   "dynamic-graph": {
+    "rangeTitle": "Cómo leer la región en movimiento",
+    "rangeGuide": "Con `A = −1`, la línea discontinua va de `(−1, −2)` a `(1, 0)`. La zona sombreada está por encima y excluye la línea. La vertical permanece en `x = 2` al variar A.",
+    "rangeMode": "En {region}, `∪` muestra los puntos que cumplen al menos una desigualdad. `∩` conserva solo los que las cumplen todas. Una ecuación traza una línea sin añadir sombreado.",
+    "strict": "Para `x = 0`, el punto `(0, 0)` está dentro. El punto `(0, −1)` está en el borde excluido.",
+    "common": "Con los límites de fila `−2` y `0`, se dibuja solo el intervalo común `−1 ≤ x ≤ 0`.",
+    "family": "Aparecen dos rectas, `y = −x + 1` e `y = −x + 2`. Varía A y deja B fuera de los coeficientes fijos.",
     "sharedTitle": "Dos versiones de una fila del gráfico",
     "shared": "{graphApp} y {dynaApp} comparten 20 filas. Si sales por {home} antes de dibujar, la edición pendiente permanece en su aplicación. Los cambios en otras filas aparecen en ambas aplicaciones.",
     "compare": "Si editas la misma fila en ambas aplicaciones, despliega cada versión para comparar la fórmula, el estilo y los límites. Aquí la fórmula actual es `A*x^2` y tu edición es `x+4`.",

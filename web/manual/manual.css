@@ -350,6 +350,32 @@ html:has(.reader-index-dialog[open]), body:has(.reader-index-dialog[open]), .rea
   color: var(--reader-muted);
   padding-block-start: .25em;
 }
+@media screen {
+  /* Keep the short coordinates together, including in a right-to-left sentence. */
+  .reader-articles [data-id="dynamic-graph"] .reader-illustrated p bdi,
+  .reader-articles .reader-formula-pairs bdi { white-space: nowrap; }
+  .reader-table-wrap:has(.reader-formula-pairs) { container-type: inline-size; }
+  @container (max-width: 24em) {
+    /* Put the result under its formula when either column would be too narrow. */
+    .reader-articles .reader-formula-pairs,
+    .reader-formula-pairs :is(caption, tbody, tr, td, th) { display: block; }
+    .reader-formula-pairs thead {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      clip-path: inset(50%);
+      overflow: hidden;
+    }
+    .reader-articles .reader-formula-pairs tbody th {
+      font-weight: 650;
+      border-block-end: 0;
+      padding-block: .32em;
+    }
+    .reader-articles .reader-formula-pairs tbody td {
+      padding-block: .34em .78em;
+    }
+  }
+}
 .reader-table-wrap kbd { display: inline; line-height: 1.75; }
 .reader-table-wrap .reader-fraction-key {
   inline-size: 1.1em;

@@ -279,6 +279,12 @@
     "check": "An jedem Schnittpunkt sollte y gleich null sein. Prüfe beide x-Werte in der Tabelle. Ein senkrechter Sprung kann wie ein Schnitt aussehen. Setze den Wert auch in den ursprünglichen Term ein."
   },
   "dynamic-graph": {
+    "rangeTitle": "Die bewegte Fläche ablesen",
+    "rangeGuide": "Bei `A = −1` verläuft die gestrichelte Grenze von `(−1, −2)` bis `(1, 0)`. Die schattierte Fläche liegt darüber und schließt die Grenze aus. Die Senkrechte bleibt bei `x = 2`, wenn sich A ändert.",
+    "rangeMode": "Unter {region} zeigt `∪` die Punkte, die mindestens eine Ungleichung erfüllen. `∩` zeigt nur die Punkte, die alle erfüllen. Eine Gleichung zeichnet eine Linie ohne zusätzliche Schattierung.",
+    "strict": "Bei `x = 0` liegt `(0, 0)` in der Fläche. Der Punkt `(0, −1)` liegt auf dem ausgeschlossenen Rand.",
+    "common": "Mit den Zeilengrenzen `−2` und `0` wird nur das gemeinsame Intervall `−1 ≤ x ≤ 0` gezeichnet.",
+    "family": "Zwei Geraden erscheinen, `y = −x + 1` und `y = −x + 2`. Ändere A und lasse B in der Liste der festen Koeffizienten weg.",
     "sharedTitle": "Zwei Fassungen einer Graphenzeile",
     "shared": "{graphApp} und {dynaApp} teilen sich 20 Zeilen. Wenn Sie vor dem Zeichnen über {home} wechseln, bleibt der Entwurf in seiner App. Änderungen an anderen Zeilen erscheinen in beiden Apps.",
     "compare": "Wenn Sie dieselbe Zeile in beiden Apps bearbeiten, klappen Sie beide Fassungen auf und vergleichen Sie Formel, Stil und Grenzen. Hier ist `A*x^2` die aktuelle Formel und `x+4` Ihr Entwurf.",

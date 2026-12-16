@@ -7,6 +7,11 @@ import { calculationNotice, scientificErrorMessage } from "./scientific-errors.j
 
 export function graphErrorText(error) {
   const message = error?.message || "";
+  if (message === "Circular graph reference.") return t("graph.cyclic");
+  if (message === "Inequalities and horizontal relations require a Cartesian slot.") return t("graph.relationType");
+  if (error?.code === "coefficient_conflict") return t("graph.dynamicConflict");
+  if (["Invalid graph suffix.", "Invalid graph number.", "Use two domain endpoints.", "Domain endpoints must increase."].includes(message))
+    return t("graph.dynamicRange");
   if (message === "Select up to five distinct alpha coefficients.") return t("graph.modifyGuide");
   if (message === "Unexpected end of expression.") return t("sci.needNumber");
   if (/^Unclosed '\(' in call to '\w+'\.$/.test(message)) return t("sci.closeGroup");

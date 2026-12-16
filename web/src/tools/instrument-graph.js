@@ -66,6 +66,9 @@ function igLineEquation(a, b, c) {
 function igTick(value, precision = 7) {
   return localizeDigits(String(Number(value.toPrecision(precision))));
 }
+function normalizeGraphInput(raw) {
+  return normalizeExpressionNumbers(raw).replaceAll("，", ",").replaceAll("｛", "{").replaceAll("｝", "}");
+}
 function igFormula(source) {
   const superscript = {
     0: "⁰",
@@ -83,6 +86,7 @@ function igFormula(source) {
   return localizeDigits(
     source
       .replace(/\^(-?\d+)(?![.\d])/g, (_, power) => Array.from(power, (c) => superscript[c]).join(""))
+      .replace(/,(?=\S)/g, ", ")
       .replace(/\*/g, "×")
       .replace(/-/g, "−"),
   );
@@ -215,12 +219,21 @@ function igDocument(app, sharedFunctions = null) {
 }
 function igPlotLabels(doc) {
   return (doc.result?.sample?.curves || []).flatMap((curve, i) => {
-    if (!curve.expression) return [];
+    if (!curve.expression || curve.enabled === false || curve.familyIndex > 0) return [];
     const slot = doc.functions.findIndex(f => f.id === curve.id);
     const index = slot < 0 ? i : slot;
     return [{ text:igSeriesLabel(doc, index, curve.expression, true), color:doc.functions[index]?.color ?? i % 6 }];
   });
 }
+// A disabled row or a family changes the order of the plotted curves.
+// Region masks name sampled members. Each member uses its source row's ink.
+function regionColors(doc, palette) {
+  return doc.result.explore.curves.map((curve, i) => {
+    const slot = doc.functions.find(f => f.id === curve.id);
+    return palette.curves[slot?.color ?? i % palette.curves.length];
+  });
+}
+
 function igPaint(canvas, doc, compact, allocation, picking = null, options = plotDefaults, region = null, pan = null) {
   const { width, height } = allocation || canvas.getBoundingClientRect();
   if (width < 1 || height < 1) return;
@@ -290,10 +303,19 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
     const left = px(doc.window.xMin), top = py(doc.window.yMax);
     const cw = (px(doc.window.xMax) - left) / cols;
     const ch = (py(doc.window.yMin) - top) / rows;
-    ctx.save();ctx.globalAlpha=0.26;
-    for(const [row,start,end,mask] of regionRuns) {
-      for(let i=0; (mask>>>i)!==0; i++) if(mask & (1<<i)) {
-        ctx.fillStyle=p.curves[i%p.curves.length];ctx.fillRect(left+start*cw, top+row*ch, (end-start)*cw, ch);
+    const fills = regionColors(doc, p);
+    // Both rectangles sharing an edge must cover exactly the same device
+    // boundary. Fractional alpha on both sides used to leave pale stripes.
+    const edgeX = col => Math.round((left + col * cw) * w / width) * width / w;
+    const edgeY = row => Math.round((top + row * ch) * h / height) * height / h;
+    ctx.save();
+    ctx.globalAlpha = 0.26;
+    for (const [row, start, end, mask] of regionRuns) {
+      const x = edgeX(start), y = edgeY(row);
+      const dx = edgeX(end) - x, dy = edgeY(row + 1) - y;
+      for (let i = 0; (mask >>> i) !== 0; i++) if (mask & (1 << i)) {
+        ctx.fillStyle = fills[i];
+        ctx.fillRect(x, y, dx, dy);
       }
     }
     ctx.restore();
@@ -530,6 +552,7 @@ export function createInstrumentGraph({
       if (!peer) continue;
       if (!submitting || peerId !== sourceApp) protectDraft(peer, peerId, previous);
       clearTracePins(peer);
+      if (peerId === "dynamic") peer.trail = [];
       peer.functions = sharedFunctions.map((f) => ({ ...f }));
       if (peer.modify && !prepareModify(peer)) peer.modify = false;
       const firstEnabled = peer.functions.findIndex((f) => f.enabled && f.expression.trim());
@@ -618,17 +641,6 @@ export function createInstrumentGraph({
       },
     };
   }
-  function dynamicFunctionsForRequest(d) {
-    const out = [];
-    for (const f of d.functions) {
-      if (!f.enabled) continue;
-      const expr = String(f.expression || "").trim();
-      if (!expr || /^\s*x\s*(?:<=|>=|≤|≥|<|>|=)/i.test(expr)) continue;
-      const stripped = expr.replace(/^\s*y\s*(?:<=|>=|≤|≥|<|>|=)\s*/i, "").replace(/,?\s*\[[^\]]+\]\s*$/, "").trim();
-      if (stripped) out.push({ ...functionWire(f), expression: stripped });
-    }
-    return out;
-  }
   const label = (action) =>
     instrumentSolveNames[action]
       ? t(instrumentSolveNames[action])
@@ -639,7 +651,7 @@ export function createInstrumentGraph({
     const reply = await engineCall(op, data);
     if (reply.ok !== "true") {
       const err = new Error(reply.error?.message ? graphErrorText(reply.error) : t("graph.noSolution"));
-      if (op === "graph.explore") err.graphError = reply.error;
+      if (op === "graph.explore" || op === "graph.dynamic.frame") err.graphError = reply.error;
       throw err;
     }
     return reply.result;
@@ -730,7 +742,10 @@ export function createInstrumentGraph({
         sample = { curves: [{ segments: conic.segments }] };
       } else if (active === "dynamic") {
         frames = await call("graph.dynamic.frame", {
-          functions: dynamicFunctionsForRequest(d),
+          // Preserve relations, row addresses and local domains. The engine
+          // uses Graph & Table's parser with this frame's bindings.
+          functions: d.functions.map(functionWire),
+          region: d.region,
           angleUnit: d.angleUnit,
           parameter: d.parameter,
           ...(Object.keys(d.fixedCoefficients).length ? { fixedCoefficients: d.fixedCoefficients } : {}),
@@ -740,6 +755,7 @@ export function createInstrumentGraph({
           pixelWidth: 512,
         });
         sample = frames.sample;
+        if (sample.regionRuns) explore = sample;
       } else if (active === "graph" && (d.modify || coefficientNames(d).length || d.functions.some(f =>
         f.enabled && (/^\s*[xy]\s*(?:[<>≤≥]|=)/i.test(f.expression) ||
           /[\[{]|\by\d|\bA(?:x|y)?\b|\(\s*[a-z]\s*=/i.test(f.expression) ||
@@ -831,7 +847,7 @@ export function createInstrumentGraph({
       if (active === "graph") invalidateTable();
       d.issue = graphIssue(d.functions, err.graphError, err.curveId);
       const raw = d.issue && functionText.get(d.functions)?.get(d.issue.field);
-      if (raw && normalizeExpressionNumbers(raw) === d.issue.value) d.issue.typed = raw;
+      if (raw && normalizeGraphInput(raw) === d.issue.value) d.issue.typed = raw;
       d.error = String(err.message || err);
       d.result = null;
     }
@@ -1496,7 +1512,7 @@ export function createInstrumentGraph({
       } else {
         const raw = kind === "functions" && functionText.get(d.functions)?.get(key);
         input.value = draft.has(key) ? draft.get(key)
-          : raw && normalizeExpressionNumbers(raw) === String(value) ? raw : String(value);
+          : raw && normalizeGraphInput(raw) === String(value) ? raw : String(value);
       }
       input.dataset.graphField = key;
       inputs.set(key, input);
@@ -1518,7 +1534,7 @@ export function createInstrumentGraph({
     };
     const val = (k) => {
       const source = inputs.get(k)?.value.trim() || "";
-      return /^[xy]\d+$/.test(k) ? normalizeExpressionNumbers(source) : normalizeAsciiDigits(source);
+      return /^[xy]\d+$/.test(k) ? normalizeGraphInput(source) : normalizeAsciiDigits(source);
     };
     const scalar = (value, key) => {
       const parsed = parseLocalizedFiniteNumber(value, locales.get(key) || getCurrentLocale());
@@ -1676,7 +1692,7 @@ export function createInstrumentGraph({
         }
         updateVariable();
       }
-      if (app==="graph") field("region",t("bundle.region"),d.region,[["union","∪"],["intersection","∩"]]);
+      if (isSharedBank) field("region",t("bundle.region"),d.region,[["union","∪"],["intersection","∩"]]);
       if (app === "graph") {
         const linear = igElement("details");
         linear.append(igElement("summary","","ax + by + c = 0"));
@@ -1939,7 +1955,7 @@ export function createInstrumentGraph({
           if (/^[xy]\d+$/.test(key) && input.value.trim() !== val(key)) typed.set(key, input.value.trim());
         }
         if (typed.size) functionText.set(d.functions, typed);
-        if(app==="graph") d.region=val("region");
+        if (isSharedBank) d.region = val("region");
         if (app === "projected") d.plotType = val("plotType");
         if (app === "graph" && d.action && !assessSolveCapability(d,d.action).supported) d.action = "";
         if (d.functions.length === 1 && ["intersection", "areaBetween"].includes(d.action))
@@ -2509,8 +2525,9 @@ export function createInstrumentGraph({
     for (const [x, y] of dots) make("circle", { cx:px(x), cy:py(y), r:1.15, fill:p.axis });
     if(d.result.explore){
       const {grid:[cols,rows],regionRuns}=d.result.explore;
+      const fills = regionColors(d, p);
       for(const [r,from,to,mask] of regionRuns) for(let i=0;(mask>>>i)!==0;i++) if(mask&(1<<i)) {
-        make("rect",{x:width*from/cols,y:height*r/rows,width:width*(to-from)/cols,height:height/rows,fill:p.curves[i%p.curves.length],"fill-opacity":0.26});
+        make("rect",{x:width*from/cols,y:height*r/rows,width:width*(to-from)/cols,height:height/rows,fill:fills[i],"fill-opacity":0.26,"shape-rendering":"crispEdges"});
       }
     }
     for (const polygon of d.result.solution?.polygons || [])
@@ -2950,6 +2967,7 @@ export function createInstrumentGraph({
       table: { start: d.tableStart, step: d.tableStep, end: d.tableStart + d.tableStep * (d.count - 1) },
       trace: { active: d.traceActive, x: d.trace, parameter: d.trace },
       instrumentApp: app,
+      ...(app === "graph" || app === "dynamic" ? { region: d.region } : {}),
       xs:d.xs, derivatives:d.derivatives, conicModel:d.conicModel, conicParams:d.conicParams,
       fixedCoefficients:d.fixedCoefficients, scales:d.scales,
       modifyCoefficients:app === "graph" ? coefficientBindings(d) : d.modifyCoefficients,
@@ -3198,6 +3216,7 @@ export function createInstrumentGraph({
       if (conicModels.includes(inp.conicModel)) d.conicModel=inp.conicModel;
       if (Array.isArray(inp.conicParams) && inp.conicParams.length <= 6 && inp.conicParams.every(Number.isFinite)) d.conicParams=inp.conicParams;
       if (Array.isArray(inp.xs) && inp.xs.length <= 200 && inp.xs.every(Number.isFinite)) d.xs=inp.xs;
+      if (inp.region === "intersection") d.region = inp.region;
       d.derivatives=inp.derivatives===true;
       if (Number.isFinite(inp.modifyStep) && inp.modifyStep > 0) d.modifyStep = inp.modifyStep;
       for (const k of ["fixedCoefficients","modifyCoefficients"])

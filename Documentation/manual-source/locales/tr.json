@@ -279,6 +279,12 @@
     "check": "Her kesişimde y sıfır olmalıdır. İki x değerini tabloda kontrol edin. Düşey bir sıçrama kesişim gibi görünebilir. Asıl ifadeyi de o noktada hesaplayın."
   },
   "dynamic-graph": {
+    "rangeTitle": "Hareketli bölgeyi okuma",
+    "rangeGuide": "`A = −1` iken kesikli sınır `(−1, −2)` noktasından `(1, 0)` noktasına uzanır. Taralı bölge çizginin üstündedir ve çizgiyi içermez. A değişirken dikey doğru `x = 2` konumunda kalır.",
+    "rangeMode": "{region} ayarında `∪` en az bir eşitsizliği sağlayan noktaları gösterir. `∩` yalnızca tüm eşitsizlikleri sağlayan noktaları gösterir. Denklem bir çizgi çizer ve tarama eklemez.",
+    "strict": "`x = 0` için `(0, 0)` bölgenin içindedir. `(0, −1)` ise bölgeye dahil olmayan sınırdadır.",
+    "common": "Satır sınırları `−2` ve `0` olunca yalnızca ortak aralık `−1 ≤ x ≤ 0` çizilir.",
+    "family": "İki doğru görünür, `y = −x + 1` ve `y = −x + 2`. A değerini değiştirin ve B harfini sabit katsayılara eklemeyin.",
     "sharedTitle": "Grafik satırının iki sürümü",
     "shared": "{graphApp} ve {dynaApp} aynı 20 satırı kullanır. Grafiği çizmeden {home} ile çıkarsanız taslak kendi uygulamasında kalır. Diğer satırlardaki değişiklikler iki uygulamada da görünür.",
     "compare": "İki uygulamada da aynı satır değiştiyse formülü, stili ve sınırları karşılaştırmak için iki sürümü de genişletin. Bu örnekte geçerli formül `A*x^2`, düzenlediğiniz formül ise `x+4`.",

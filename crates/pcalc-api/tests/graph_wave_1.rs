@@ -251,3 +251,249 @@ fn addressed_solves_respect_local_coefficients_domains_and_family_ambiguity() {
     q["input"] = json!(1);
     close(&result("graph.solve", q)["points"][0][1], -0.998);
 }
+
+fn dynamic_request(expression: &str) -> Value {
+    json!({"functions":[{"id":"f1","expression":expression}],
+        "parameter":{"id":"A","start":-1,"end":1,"step":1},
+        "frameIndex":0,"window":window(),"pixelWidth":24})
+}
+
+#[test]
+fn dynamic_domains_intersect_the_row_limits_and_do_not_rewrite_the_input() {
+    let mut q = dynamic_request("y=A+x,[-1,2]");
+    q["functions"][0]["xMin"] = json!(-2);
+    q["functions"][0]["xMax"] = json!(1);
+    for frame in 0..3 {
+        q["frameIndex"] = json!(frame);
+        let out = result("graph.dynamic.frame", q.clone());
+        let line = &out["sample"]["curves"][0];
+        assert_eq!(line["expression"], "y=A+x,[-1,2]");
+        let path = line["segments"][0].as_array().unwrap();
+        assert_eq!(path.len(), 25);
+        for (k, p) in path.iter().enumerate() {
+            let x = -1.0 + k as f64 / 12.0;
+            close(&p[0], x);
+            close(&p[1], x + f64::from(frame) - 1.0);
+        }
+    }
+    q["functions"][0]["xMin"] = json!(-3);
+    q["functions"][0]["xMax"] = json!(-2);
+    assert_eq!(
+        result("graph.dynamic.frame", q)["sample"]["curves"][0]["segments"],
+        json!([])
+    );
+}
+
+#[test]
+fn dynamic_relations_match_pointwise_predicates_at_every_pixel_center() {
+    let mut q = dynamic_request("y>A+x,[-1,2]");
+    q["functions"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id":"f2","expression":"x≤1"}));
+    q["functions"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id":"f3","expression":"x=A+y"}));
+    for (frame, region) in [(0, "union"), (1, "intersection"), (2, "union")] {
+        q["frameIndex"] = json!(frame);
+        q["region"] = json!(region);
+        let sample = &result("graph.dynamic.frame", q.clone())["sample"];
+        assert_eq!(sample["curves"][0]["dashed"], true);
+        assert_eq!(sample["curves"][1]["dashed"], false);
+        let a = f64::from(frame) - 1.0;
+        let vertical = &sample["curves"][2];
+        assert_eq!(vertical["horizontal"], true);
+        let path = vertical["segments"][0].as_array().unwrap();
+        assert_eq!(path.len(), 25);
+        for p in path {
+            close(&p[0], a + p[1].as_f64().unwrap());
+        }
+        let w = sample["grid"][0].as_u64().unwrap() as usize;
+        let h = sample["grid"][1].as_u64().unwrap() as usize;
+        assert!(w > 0 && h > 0);
+        let mut masks = vec![vec![0; w]; h];
+        for run in sample["regionRuns"].as_array().unwrap() {
+            let idx = |i: usize| run[i].as_u64().unwrap() as usize;
+            let (y, lo, hi, mask) = (idx(0), idx(1), idx(2), idx(3));
+            assert!(lo < hi && hi <= w && mask > 0);
+            for x in &mut masks[y][lo..hi] {
+                assert_eq!(*x, 0);
+                *x = mask;
+            }
+        }
+        for (j, row) in masks.iter().enumerate() {
+            let y = 4.0 - (j as f64 + 0.5) * 8.0 / h as f64;
+            for (i, &cell) in row.iter().enumerate() {
+                let x = -3.0 + (i as f64 + 0.5) * 6.0 / w as f64;
+                let inside = usize::from((-1.0..=2.0).contains(&x) && y > a + x)
+                    | (usize::from(x <= 1.0) << 1);
+                assert_eq!(
+                    cell,
+                    if region == "intersection" && inside != 3 {
+                        0
+                    } else {
+                        inside
+                    },
+                    "{x} {y}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn dynamic_family_sweeps_keep_fixed_and_local_coefficients_distinct() {
+    let mut q = dynamic_request("A*x+B+C,[B=2,3]");
+    q["fixedCoefficients"] = json!({"C":4});
+    q["functions"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id":"f2","expression":"A*x+{1,2}"}));
+    let out = result("graph.dynamic.frame", q.clone());
+    let curves = out["sample"]["curves"].as_array().unwrap();
+    assert_eq!(curves.len(), 4);
+    for (i, b) in [6., 7., 1., 2.].iter().enumerate() {
+        assert_eq!(curves[i]["familyIndex"], i % 2);
+        close(&curves[i]["segments"][0][0][1], 3.0 + b);
+        close(&curves[i]["segments"][0][24][1], b - 3.0);
+    }
+    for expr in ["A*x,[a=1,2]", "A*x (A=9)", "A*x,[C=0,1]"] {
+        q["functions"][0]["expression"] = json!(expr);
+        let out = run("graph.dynamic.frame", q.clone());
+        assert_eq!(out["ok"], "false");
+        assert_eq!(out["error"]["field"], "functions[0].expression");
+    }
+}
+
+#[test]
+fn dynamic_projected_curve_limits_apply_to_the_parameter_in_degrees() {
+    let mut q = dynamic_request("A*sin(t),[30,120]");
+    q["angleUnit"] = json!("deg");
+    q["plotType"] = json!("parametric");
+    q["parameterMin"] = json!(0);
+    q["parameterMax"] = json!(90);
+    q["functions"][0]["xExpression"] = json!("t/90");
+    let out = result("graph.dynamic.frame", q.clone());
+    let path = out["sample"]["curves"][0]["segments"][0]
+        .as_array()
+        .unwrap();
+    assert_eq!(path.len(), 25);
+    close(&path[0][0], 1.0 / 3.0);
+    close(&path[0][1], -0.5);
+    close(&path[24][0], 1.0);
+    close(&path[24][1], -1.0);
+    q["plotType"] = json!("polar");
+    q["functions"][0] = json!({"id":"f1","expression":"A+3,[0,180]","parameterMin":45});
+    let p = &result("graph.dynamic.frame", q)["sample"]["curves"][0]["segments"][0];
+    close(&p[0][0], std::f64::consts::SQRT_2);
+    close(&p[24][1], 2.0);
+}
+
+#[test]
+fn dynamic_relations_do_not_shadow_coordinates_or_constants() {
+    for c in 'A'..='Z' {
+        let mut q = dynamic_request(&format!("y={c}*x+1E-2,[-1,1]"));
+        q["parameter"]["id"] = json!(c);
+        let out = result("graph.dynamic.frame", q.clone());
+        let p = &out["sample"]["curves"][0]["segments"][0];
+        close(&p[0][1], 1.01);
+        close(&p[24][1], -0.99);
+    }
+    let mut q = dynamic_request("y=X*x+Y+E-e+T");
+    q["parameter"]["id"] = json!("X");
+    q["fixedCoefficients"] = json!({"Y":1,"E":4,"T":3});
+    let out = result("graph.dynamic.frame", q);
+    close(
+        &out["sample"]["curves"][0]["segments"][0][0][1],
+        11.0 - std::f64::consts::E,
+    );
+}
+
+#[test]
+fn dynamic_suffix_errors_do_not_silently_produce_an_unrestricted_graph() {
+    for bad in [
+        "y=x,[1,1]",
+        "x,[3,2]",
+        "x,[1,]",
+        "x,[0,inf]",
+        "x,[0,1,2]",
+        "x,[1,2",
+        "x,[1,2]a",
+    ] {
+        let err = run("graph.dynamic.frame", dynamic_request(bad));
+        assert_eq!(err["ok"], "false", "{bad}");
+        assert_eq!(err["error"]["field"], "functions[0].expression");
+    }
+    let mut q = dynamic_request("x<2");
+    q["pixelWidth"] = json!(1);
+    assert_eq!(
+        run("graph.dynamic.frame", q.clone())["error"]["code"],
+        "invalid_pixel_width"
+    );
+    q["pixelWidth"] = json!(24);
+    q["plotType"] = json!("polar");
+    assert_eq!(run("graph.dynamic.frame", q)["ok"], "false");
+}
+
+#[test]
+fn enabled_graphs_ignore_unrelated_disabled_errors_but_validate_references() {
+    let mut q = dynamic_request("y=A*x,[−1,1]");
+    q["functions"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id":"f2","expression":"x,[2,1]","enabled":false}));
+    for op in ["graph.dynamic.frame", "graph.explore"] {
+        let mut req = if op == "graph.explore" {
+            json!({"functions":q["functions"],"window":window(),"coefficient":-1})
+        } else {
+            q.clone()
+        };
+        let out = result(op, req.clone());
+        let curves = if op == "graph.explore" {
+            &out["curves"]
+        } else {
+            &out["sample"]["curves"]
+        };
+        assert_eq!(curves.as_array().unwrap().len(), 1);
+        assert_eq!(curves[0]["segments"][0][0], json!([-1., 1.]));
+        req["functions"][0]["expression"] = json!("y2(x)");
+        let err = run(op, req.clone());
+        assert_eq!(err["ok"], "false");
+        assert_eq!(err["error"]["field"], "functions[1].expression");
+        req["functions"][1]["expression"] = json!("x+1");
+        let out = result(op, req);
+        let curve = if op == "graph.explore" {
+            &out["curves"][0]
+        } else {
+            &out["sample"]["curves"][0]
+        };
+        assert_eq!(curve["segments"][0][0], json!([-3., -2.]));
+    }
+}
+
+#[test]
+fn dynamic_implicit_products_match_graph_without_requiring_an_equals_prefix() {
+    for (expr, expected) in [
+        ("Ax", -1.0),
+        ("Asin(x)", -1.0_f64.sin()),
+        ("asin(x)", std::f64::consts::FRAC_PI_2),
+    ] {
+        let q = dynamic_request(expr);
+        let out = result("graph.dynamic.frame", q);
+        let path = &out["sample"]["curves"][0]["segments"];
+        let one = path
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|p| p.as_array().unwrap())
+            .find(|p| p[0] == 1.0)
+            .unwrap();
+        close(&one[1], expected);
+    }
+    let q = dynamic_request("y=B*x");
+    assert_eq!(run("graph.dynamic.frame", q)["ok"], "false");
+    let mut q = dynamic_request("y=A*x,[−1,1]");
+    q["parameter"]["id"] = json!("B");
+    assert_eq!(run("graph.dynamic.frame", q)["ok"], "false");
+}

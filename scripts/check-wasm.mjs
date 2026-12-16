@@ -391,6 +391,12 @@ function getCalcGoldenCases() {
     ...[[4,0,9,0,0,-36],[6.5,-5,6.5,0,0,-36],[1,0,1,0,0,-4],[1,0,-1,0,0,-1],[0,0,1,-4,0,0],[1,0,-1,0,0,0]].map(coefficients=>
       ["graph.conic.analyze",{model:"general",coefficients,window,pixelWidth:64}]),
     ...[0,1,2].map(frameIndex=>["graph.dynamic.frame",{functions:[{id:"f",expression:"A*x^2"}],parameter:{id:"A",start:-1,end:1,step:1},window,pixelWidth:64,frameIndex}]),
+    ...["union", "intersection"].map(region=>["graph.dynamic.frame", {
+      functions:[{id:"f1",expression:"y>Ax,[−1,1]"}, {id:"f2",expression:"x≤2"}],
+      parameter:{id:"A",start:1,end:-1,step:-1},region,window,pixelWidth:64,frameIndex:2,
+    }]),
+    ["graph.dynamic.frame", {functions:[{id:"f1",expression:"A*x+B,[B=1,2]"}],
+      parameter:{id:"A",start:0,end:1,step:0.2},window,pixelWidth:64,frameIndex:3}],
     ...["polar","parametric"].map(plotType=>["graph.projectedTable",{plotType,functions:[{id:"p",expression:"sin(t)",xExpression:"cos(t)"}],
       parameterStart:0,parameterStep:15,count:13,angleUnit:"deg"}]),
   ];
