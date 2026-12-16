@@ -1,5 +1,6 @@
 // Exercise the built Settings dialog and its durable IndexedDB migration in Chromium.
 import assert from "node:assert/strict";
+import { runBrowserGroups } from "./browser-groups.mjs";
 import { verifyStartupRecovery } from "./startup-recovery-qa.mjs";
 import { verifyOpeningScreen } from "./instrument-start-qa.mjs";
 import { verifyInstrumentFinish } from "./instrument-finish-qa.mjs";
@@ -9,13 +10,8 @@ import { verifyLauncherIcons } from "./launcher-icons-qa.mjs";
 import { verifyThemeLogos } from "./theme-logos-qa.mjs";
 import { verifySurfaces } from "./surface-qa.mjs";
 import { verifyProgrammerQueue } from "./programmer-queue-qa.mjs";
-import { verifyProbabilityLocales } from "./probability-locales-qa.mjs";
-import { verifySpatialNumbers } from "./spatial-locales-qa.mjs";
-import { verifyStatisticsLocales } from "./statistics-locales-qa.mjs";
-import { verifyNumberDrafts } from "./number-drafts-qa.mjs";
 import { verifyIntegrationLimits } from "./integration-limit-qa.mjs";
 import { verifyNormalTails } from "./normal-tail-qa.mjs";
-import { verifyDistributionData } from "./distribution-data-qa.mjs";
 import { verifyInstrumentSize } from "./instrument-size-qa.mjs";
 import { verifyInstrumentInput } from "./instrument-input-qa.mjs";
 import { verifyCountdownWrites } from "./countdown-writes-qa.mjs";
@@ -27,9 +23,6 @@ import { verifyDiagnostics } from "./diagnostics-qa.mjs";
 import { verifyKeySounds } from "./key-sound-qa.mjs";
 import { verifyGraphZoom } from "./graph-zoom-qa.mjs";
 import { verifyPlotOptions } from "./plot-options-qa.mjs";
-import { verifyGraphWindow } from "./graph-window-qa.mjs";
-import { verifyMatrixEntry } from "./matrix-entry-qa.mjs";
-import { verifyUnitTransfers } from "./unit-transfers-qa.mjs";
 import { verifyFinancialRoots } from "./financial-roots-qa.mjs";
 import { verifyFunctionRecall } from "./function-recall-qa.mjs";
 import { verifyCoefficientEntry } from "./coefficient-entry-qa.mjs";
@@ -37,9 +30,7 @@ import { verifyGraphCorrection } from "./graph-correction-qa.mjs";
 import { verifyLcdSettings } from "./lcd-settings-qa.mjs";
 import { verifyCompanionModes } from "./companion-mode-qa.mjs";
 import { verifyCompanionNavigation } from "./companion-navigation-qa.mjs";
-import { verifyWorksheetView } from "./worksheet-view-qa.mjs";
 import { verifyComposition } from "./composition-qa.mjs";
-import { verifyPercentageLocales } from "./percentage-qa.mjs";
 import { chromium } from "playwright-core";
 import { startStaticServer } from "./serve-web.mjs";
 import { findLocalBrowser } from "./browser-boot.mjs";
@@ -337,28 +328,18 @@ async function checkStartRecords() {
   console.log("Start preferences OK. Legacy choices, safe fallback, first activation, preserved neighbors and a refused write.");
 }
 
-// All writes to the shared profile stay in one sequential task. The other
-// tasks own separate browser contexts. Start the longest locale sweeps
-// early so one late group cannot leave the other workers idle. Bound the
-// number of concurrent groups even as more checks are added.
+// The shared profile is a single sequential task. Other groups use
+// fresh contexts. Locale-specific input checks run with Units and dates.
 async function checkBrowserContexts() {
-  const queue = [
+  await runBrowserGroups("Settings", [
     checkSharedProfile,
-    () => verifyWorksheetView(browser, server),
-    () => verifyGraphWindow(browser, server),
-    () => verifyStatisticsLocales(browser, server),
     () => verifyLcdSettings(browser, server),
     () => verifyFunctionRecall(browser, server),
-    () => verifyMatrixEntry(browser, server),
     () => verifySurfaces(browser, server.url),
-    () => verifyNumberDrafts(browser, server),
-    () => verifyDistributionData(browser, server),
     () => verifyStartupRecovery(browser, server),
     () => verifyOpeningScreen(browser, server),
     () => verifyInstrumentFinish(browser, server),
-    () => verifyProbabilityLocales(browser, server),
     () => verifyLauncherIcons(browser, server),
-    () => verifySpatialNumbers(browser, server),
     () => verifyNormalTails(browser, server),
     () => verifyIntegrationLimits(browser, server),
     () => verifyCompanionModes(browser, server),
@@ -376,32 +357,13 @@ async function checkBrowserContexts() {
     () => verifyGraphCorrection(browser, server),
     () => verifyCoefficientEntry(browser, server),
     () => verifyFinancialRoots(browser, server),
-    () => verifyUnitTransfers(browser, server),
-    () => verifyPercentageLocales(browser, server),
     () => verifyCompanionNavigation(browser, server),
     () => verifyInstrumentInput(browser, server),
     () => verifyInstrumentSize(browser, server),
     () => verifyCatalogHistory(browser, server),
     () => verifyProgrammerQueue(browser, server),
     () => verifyThemeLogos(browser, server.url),
-  ];
-  const failures = [];
-  const total = queue.length;
-  const started = performance.now();
-  async function runNext() {
-    while (queue.length) {
-      const check = queue.shift();
-      try {
-        await check();
-      } catch (error) {
-        failures.push(error);
-        console.error(error);
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: 4 }, () => runNext()));
-  if (failures.length) throw new AggregateError(failures, failures.length + " browser context checks failed");
-  console.log(total + " browser context checks passed in " + Math.ceil((performance.now() - started) / 1000) + "s.");
+  ]);
 }
 
 async function checkSharedProfile() {

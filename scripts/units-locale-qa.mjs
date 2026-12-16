@@ -1,8 +1,21 @@
+// Check the Units catalog first, then localized number entry and display
+// across the other tools using separate browser contexts.
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { findLocalBrowser } from "./browser-boot.mjs";
 import { startStaticServer } from "./serve-web.mjs";
 import { languageMenu } from "../Documentation/manual-source/examples.mjs";
+import { runBrowserGroups } from "./browser-groups.mjs";
+import { verifyWorksheetView } from "./worksheet-view-qa.mjs";
+import { verifyGraphWindow } from "./graph-window-qa.mjs";
+import { verifyStatisticsLocales } from "./statistics-locales-qa.mjs";
+import { verifyMatrixEntry } from "./matrix-entry-qa.mjs";
+import { verifyNumberDrafts } from "./number-drafts-qa.mjs";
+import { verifyDistributionData } from "./distribution-data-qa.mjs";
+import { verifyProbabilityLocales } from "./probability-locales-qa.mjs";
+import { verifySpatialNumbers } from "./spatial-locales-qa.mjs";
+import { verifyUnitTransfers } from "./unit-transfers-qa.mjs";
+import { verifyPercentageLocales } from "./percentage-qa.mjs";
 
 const server = await startStaticServer({ dir: process.env.PCT_WEB_QA_DIR });
 const browser = await chromium.launch({ executablePath: findLocalBrowser() });
@@ -99,6 +112,20 @@ try {
   assert.ok((await row.locator(".working-steps-list").innerText()).includes("معامل التحويل"));
   assert.deepEqual(errors, []);
   console.log("units-locale-qa OK: " + conversions + " rendered conversions and canonical history replay in Arabic.");
+
+  await page.close();
+  await runBrowserGroups("Localized input and display", [
+    () => verifyWorksheetView(browser, server),
+    () => verifyGraphWindow(browser, server),
+    () => verifyStatisticsLocales(browser, server),
+    () => verifyMatrixEntry(browser, server),
+    () => verifyNumberDrafts(browser, server),
+    () => verifyDistributionData(browser, server),
+    () => verifyProbabilityLocales(browser, server),
+    () => verifySpatialNumbers(browser, server),
+    () => verifyUnitTransfers(browser, server),
+    () => verifyPercentageLocales(browser, server),
+  ]);
 } finally {
   await browser.close();
   await server.close();
