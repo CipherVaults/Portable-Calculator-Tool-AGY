@@ -30,7 +30,7 @@ enum Kind {
 
 #[derive(Clone, Copy, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-enum Alternative {
+pub enum Alternative {
     Less,
     Greater,
     #[default]
@@ -155,7 +155,7 @@ struct MethodMetadata {
 
 #[derive(Serialize)]
 struct Plot {
-    // The samples always remain (x, f(x)). A log-axis display must transform
+    // The samples always remain (x, f(x)). A nonlinear axis must transform
     // the height as well so that area continues to represent probability.
     #[serde(rename = "xScale", skip_serializing_if = "Option::is_none")]
     x_scale: Option<&'static str>,
@@ -352,16 +352,60 @@ fn variance(s: Summary) -> Result<f64> {
 }
 
 impl Plot {
+    // All signed null distributions used here are centered at zero. Build
+    // the two halves from the same positive coordinates, including an exact
+    // zero, instead of subtracting independently rounded endpoint quantiles.
+    fn signed(family: Family, left: Option<f64>, right: Option<f64>) -> Result<Self> {
+        let cutoff = left.unwrap_or(0.0).abs().max(right.unwrap_or(0.0).abs());
+        let radius = (-quantile(family, 0.00001)?).max((cutoff * 1.04).min(f64::MAX));
+        // A two-observation t test has a Cauchy null. A uniform grid over
+        // both tails can put just one vertex on its entire central peak.
+        // For wide plots the display uses u = asinh(x / 2). Densify the
+        // peak in display space too, even with a very distant cutoff.
+        let compressed = radius > 12.0;
+        let edge = if compressed {
+            libm::asinh(radius * 0.5)
+        } else {
+            radius
+        };
+        let scale = if compressed { 0.625 } else { 1.25 };
+        let grid = libm::asinh(edge / scale);
+        const HALF: i32 = 160;
+        let mut xs = Vec::with_capacity((2 * HALF + 3) as usize);
+        xs.extend([-radius, 0.0, radius]);
+        for i in 1..HALF {
+            let u = scale * libm::sinh(grid * f64::from(i) / f64::from(HALF));
+            let x = if compressed { 2.0 * libm::sinh(u) } else { u };
+            xs.extend([-x, x]);
+        }
+        xs.extend(left);
+        xs.extend(right);
+        xs.sort_by(f64::total_cmp);
+        xs.dedup();
+        let points = xs
+            .into_iter()
+            .map(|x| Ok([x, probability(family, Query::Density { x })?]))
+            .collect::<Result<_>>()?;
+        Ok(Self {
+            x_scale: compressed.then_some("asinh"),
+            points,
+            left,
+            right,
+        })
+    }
+
     fn new(family: Family, left: Option<f64>, right: Option<f64>) -> Result<Self> {
         // Trim the infinite support and avoid sampling singular densities exactly at zero.
-        let signed = matches!(family, Family::Normal { .. } | Family::StudentT { .. });
+        if matches!(family, Family::Normal { .. } | Family::StudentT { .. }) {
+            return Self::signed(family, left, right);
+        }
         let lo = quantile(family, 0.001)?;
         let hi = quantile(family, 0.999)?;
         // Some F and chi-square densities have an integrable singularity
         // at zero. A uniform grid between the quantiles misses almost all
         // of the probability mass. Sample equal distances in log x for
         // positive laws spanning at least two orders of magnitude.
-        let log_axis = !signed && lo > 0.0 && hi / lo >= 100.0;
+        let log_axis = lo > 0.0 && hi / lo >= 100.0;
         let (lo, hi) = if log_axis {
             (
                 quantile(family, 0.0001)
@@ -413,7 +457,7 @@ impl Plot {
             let padding = (span * 0.03).max(cutoff.abs() * 0.01);
             xs.extend([cutoff - padding, cutoff + padding]);
         }
-        xs.retain(|&x| x.is_finite() && (signed || x > 0.0));
+        xs.retain(|&x| x.is_finite() && x > 0.0);
         xs.sort_by(f64::total_cmp);
         xs.dedup();
         let points = xs
@@ -421,13 +465,7 @@ impl Plot {
             .map(|x| Ok([x, probability(family, Query::Density { x })?]))
             .collect::<Result<_>>()?;
         Ok(Self {
-            x_scale: if log_axis {
-                Some("log10")
-            } else if !signed {
-                Some("positive")
-            } else {
-                None
-            },
+            x_scale: Some(if log_axis { "log10" } else { "positive" }),
             points,
             left,
             right,
@@ -528,7 +566,57 @@ fn estimate(
     estimate_shifted(req, out, family, point, 0.0, se, null)
 }
 
-fn means(req: &Request, out: &mut Output) -> Result<()> {
+// Work in standard-deviation units when the input is supplied as moments.
+// A finite SD may have a non-representable square even when both SE and
+// the standardized test statistic fit. Scale before pooling or weighting.
+fn moment_error(
+    req: &Request,
+    first: Summary,
+    second: Option<Summary>,
+    out: &mut Output,
+) -> Result<(f64, Option<f64>)> {
+    let n = f64::from(first.n);
+    let known = matches!(req.kind, Kind::Z1 | Kind::Z2);
+    let sd = |s: Summary, sigma: Option<f64>| -> Result<f64> {
+        if known {
+            return positive(required(sigma)?);
+        }
+        if s.n < 2 {
+            return Err(domain(
+                "A sample variance requires at least two observations.",
+            ));
+        }
+        required(s.sd)
+    };
+    let x = sd(first, req.sigma)?;
+    let Some(other) = second else {
+        return Ok((positive(x / libm::sqrt(n))?, (!known).then_some(n - 1.0)));
+    };
+    let y = sd(other, req.sigma2)?;
+    let m = f64::from(other.n);
+    if !known && req.pooled {
+        let df = n + m - 2.0;
+        let scale = positive(x.max(y))?;
+        let a = x / scale;
+        let b = y / scale;
+        let pooled = finite(scale * libm::sqrt(((n - 1.0) * a * a + (m - 1.0) * b * b) / df))?;
+        out.pooled_sd = Some(pooled);
+        return Ok((positive(pooled * libm::sqrt(1.0 / n + 1.0 / m))?, Some(df)));
+    }
+    let a = x / libm::sqrt(n);
+    let b = y / libm::sqrt(m);
+    let se = positive(libm::hypot(a, b))?;
+    let df = if known {
+        None
+    } else {
+        let va = (a / se) * (a / se);
+        let vb = (b / se) * (b / se);
+        Some(1.0 / (va * va / (n - 1.0) + vb * vb / (m - 1.0)))
+    };
+    Ok((se, df))
+}
+
+fn means(req: &Request, out: &mut Output, contrast: Option<f64>) -> Result<()> {
     use Kind::*;
     let first = summary(req.sample.as_ref(), false, false)?;
     out.samples.push(first);
@@ -540,6 +628,12 @@ fn means(req: &Request, out: &mut Output) -> Result<()> {
     } else {
         None
     };
+    if let Some(center) = contrast {
+        let (se, df) = moment_error(req, first, second, out)?;
+        out.df = df;
+        let family = df.map_or_else(normal, |df| Family::StudentT { df });
+        return estimate_shifted(req, out, family, center, 0.0, se, 0.0);
+    }
     let n = f64::from(first.n);
     let null = req.null.unwrap_or(0.0);
     let (var, df) = match req.kind {
@@ -780,7 +874,116 @@ pub fn centered_anova(
     Ok(out)
 }
 
+/// The decimal adapter supplies the contrast before rounding to binary64.
+/// These procedures depend only on sample moments and replication counts.
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum MomentKind {
+    T1,
+    T2,
+    Z1,
+    Z2,
+    F2,
+}
+
+pub struct Moments {
+    pub n: u32,
+    pub mean: f64,
+    pub sd: Option<f64>,
+}
+
+impl Moments {
+    fn as_sample(&self) -> Sample {
+        Sample::Summary {
+            n: self.n,
+            mean: Some(self.mean),
+            sd: self.sd,
+        }
+    }
+}
+
+pub struct MomentTest {
+    pub kind: MomentKind,
+    pub first: Moments,
+    pub second: Option<Moments>,
+    pub sigma: Option<f64>,
+    pub sigma2: Option<f64>,
+    pub pooled: bool,
+    pub interval: bool,
+    pub level: Option<f64>,
+    pub alternative: Alternative,
+}
+
+/// The test is evaluated relative to its null, or the interval relative to
+/// its estimate. No offset is serialized until the caller restores locations.
+pub struct RelativeResult(Output);
+
+impl RelativeResult {
+    pub fn radius(&self) -> Option<f64> {
+        self.0.upper
+    }
+
+    pub fn restore(
+        mut self,
+        estimate: Option<f64>,
+        interval: Option<(f64, f64)>,
+    ) -> Result<Output> {
+        if self.0.estimate.is_some() != estimate.is_some()
+            || self.0.upper.is_some() != interval.is_some()
+        {
+            return Err(domain("Supply the corresponding estimate and bounds."));
+        }
+        self.0.estimate = estimate.map(finite).transpose()?;
+        if let Some((lo, hi)) = interval {
+            self.0.lower = Some(finite(lo)?);
+            self.0.upper = Some(finite(hi)?);
+        }
+        if let Some(a) = &mut self.0.assurance {
+            a.arithmetic_tier = "mixed";
+        }
+        Ok(self.0)
+    }
+}
+
+pub fn centered_moments(test: MomentTest, contrast: f64) -> Result<RelativeResult> {
+    let kind = match test.kind {
+        MomentKind::T1 => Kind::T1,
+        MomentKind::T2 => Kind::T2,
+        MomentKind::Z1 => Kind::Z1,
+        MomentKind::Z2 => Kind::Z2,
+        MomentKind::F2 => Kind::F2,
+    };
+    if test.second.is_some() != matches!(kind, Kind::Z2 | Kind::T2 | Kind::F2)
+        || (test.pooled && !matches!(kind, Kind::T2))
+        || (test.level.is_some() && !test.interval)
+        || test.sigma.is_some() != matches!(kind, Kind::Z1 | Kind::Z2)
+        || test.sigma2.is_some() != matches!(kind, Kind::Z2)
+    {
+        return Err(domain(
+            "Check the samples, pooling and scales for this test.",
+        ));
+    }
+    let req = Request {
+        kind,
+        sample: Some(test.first.as_sample()),
+        sample2: test.second.as_ref().map(Moments::as_sample),
+        sigma: test.sigma,
+        sigma2: test.sigma2,
+        pooled: test.pooled,
+        interval: test.interval,
+        level: test.level,
+        alternative: test.alternative,
+        ..Request::default()
+    };
+    let center = if req.interval { 0.0 } else { finite(contrast)? };
+    run_with_contrast(req, Some(center)).map(RelativeResult)
+}
+
 pub fn run(req: Request) -> Result<Output> {
+    run_with_contrast(req, None)
+}
+
+fn run_with_contrast(req: Request, contrast: Option<f64>) -> Result<Output> {
     use Kind::*;
     if req.interval && !matches!(req.kind, Z1 | Z2 | T1 | T2 | PropZ1 | PropZ2) {
         return Err(domain("Choose a mean or proportion interval."));
@@ -828,14 +1031,29 @@ pub fn run(req: Request) -> Result<Output> {
             .push("The p-value is a null-model tail probability, not P(H0 true).");
     }
     match req.kind {
-        Z1 | Z2 | T1 | T2 => means(&req, &mut out)?,
+        Z1 | Z2 | T1 | T2 => means(&req, &mut out, contrast)?,
         PropZ1 | PropZ2 => proportions(&req, &mut out)?,
         RegT => regression(&req, &mut out)?,
         ChiGof | ChiInd => categorical::run(&req, &mut out)?,
         F2 => {
             let a = summary(req.sample.as_ref(), false, true)?;
             let b = summary(req.sample2.as_ref(), false, true)?;
-            let ratio = variance(a)? / positive(variance(b)?)?;
+            let ratio = if contrast.is_some() {
+                if a.n < 2 || b.n < 2 {
+                    return Err(domain(
+                        "A sample variance requires at least two observations.",
+                    ));
+                }
+                let x = required(a.sd)?;
+                let r = x / positive(required(b.sd)?)?;
+                if x == 0.0 {
+                    0.0
+                } else {
+                    positive(r * r)?
+                }
+            } else {
+                variance(a)? / positive(variance(b)?)?
+            };
             let (df1, df2) = (f64::from(a.n - 1), f64::from(b.n - 1));
             out.samples = vec![a, b];
             out.df = Some(df1);

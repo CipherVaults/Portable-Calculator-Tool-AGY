@@ -7,8 +7,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { startStaticServer } from "./serve-web.mjs";
 import { findLocalBrowser } from "./browser-boot.mjs";
-import { checkOrdinaryTails, checkTailArea } from "./plot-tail-qa.mjs";
+import { checkOrdinaryTails, checkTailArea, checkSignedTail } from "./plot-tail-qa.mjs";
 import { statsDriver } from "./stats-workbench-qa.mjs";
+import { fullHistoryResult } from "../web/src/engine.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const single = process.argv.includes("--single");
@@ -17,6 +18,28 @@ const selected = process.argv.includes("--quick") ? ["en", "ar", "de", "ja"] : l
 const output = join(process.env.PCT_MATH_QA_DIR || join(root, "target", "math-stress"),
   single ? "decimal-entry-single" : "decimal-entry");
 mkdirSync(output, { recursive: true });
+
+// An earlier version retained two complete working lines next to its
+// 512-code-point Statistics preview. Never substitute unrelated text.
+function checkPriorStatistics() {
+  const preview = "𝜎".repeat(512), full = preview + " = 2";
+  const old = {
+    tool: "scientific", expression: "Z", result: preview,
+    inputs: { workbench: "stat", statTab: "tests" }, ref: { traceLines: ["Z", full] },
+  };
+  assert.equal(fullHistoryResult(old), full);
+  assert.equal(fullHistoryResult({ ...old, instrumentState: { result: "saved" } }), "saved");
+  for (const changes of [
+    { ref: { traceLines: ["t", full] } }, { ref: { traceLines: ["Z", "other"] } },
+    { ref: { traceLines: ["Z", full, 1] } }, { ref: null }, { tool: "date" },
+    { inputs: { workbench: "stat", statTab: "lists" } }, { result: "𝜎".repeat(511) },
+    { inputs: { workbench: "graph" } },
+  ]) {
+    const row = { ...old, ...changes };
+    assert.equal(fullHistoryResult(row), row.result);
+  }
+}
+checkPriorStatistics();
 
 function asNumber(text) {
   const plain = text.trim().replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
@@ -116,7 +139,92 @@ async function exercise(browser, url, lang) {
     await g.pane.locator('[data-stat-precision="decimal34"]').waitFor();
     if (["ar", "en", "ja", "zh-Hans"].includes(lang))
       await page.screenshot({ path: join(output, lang + ".png") });
+    // The comparison value moves with the sample. Converting first to a
+    // JS number puts the answer on the other side of 0.05.
+    const local = text => localList(lang, [text]);
+    const numericText = text => text.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
+      .replace(/[,٫]/g, ".").replace(/−/g, "-");
+    await g.tab("lists");
+    await list(1, ["10000000000000001", "10000000000000002", "10000000000000003", "10000000000000004"]);
+    await g.tab("tests");
+    await g.edit("test", "t1");
+    await g.edit("source", "list");
+    await g.edit("sample", 1);
+    await g.edit("nullMean", local("10000000000000000"));
+    await g.run();
+    for (const scope of [g.pane, g.lcd]) {
+      const text = async k => numericText(await scope.locator('[data-stat-result="' + k + '"]').textContent());
+      assert.equal(await text("estimate"), "10000000000000002.5");
+      assert.equal(await text("difference"), "2.5");
+      record.shiftedT = Number(await text("statistic"));
+      record.shiftedP = Number(await text("p"));
+      assert(Math.abs(record.shiftedT - Math.sqrt(15)) < 1e-12);
+      assert(Math.abs(record.shiftedP - 0.030466291662170977) < 1e-13);
+      assert.equal(await scope.locator("[data-stat-precision]").textContent(), messages["sci.momentsNote"]);
+    }
+    const storedMean = await g.pane.locator('[data-stat-result="estimate"]').textContent();
+    await g.edit("nullMean", local("10000000000000002.5"));
+    await g.run();
+    assert.equal(asNumber(await g.pane.locator('[data-stat-result="p"]').textContent()), 1);
+    await g.tab("intervals");
+    await g.edit("interval", "z1");
+    await g.edit("source", "summary");
+    await g.edit("mean", local("100000000000000000000.25"));
+    await g.edit("n", local("4.000000000000000001"));
+    await g.edit("sigma", local("1"));
+    await g.action("run").click();
+    await g.pane.locator(".stat-error").waitFor();
+    assert.equal(await g.pane.locator(".stat-result").count(), 0);
+    await g.edit("n", local("40e-1"));
+    await g.edit("level", local("0.95"));
+    await g.run();
+    for (const scope of [g.pane, g.lcd]) {
+      const text = async k => numericText(await scope.locator('[data-stat-result="' + k + '"]').textContent());
+      assert.equal(await text("estimate"), "100000000000000000000.25");
+      assert.match(await text("lower"), /^99999999999999999999\.270018/);
+      assert.match(await text("upper"), /^100000000000000000001\.229981/);
+    }
+    // Mean = 1, sample SD = sqrt(2), n = 2 gives t = 1 on one degree
+    // of freedom. The two shaded tails should each occupy a quarter.
+    await g.tab("lists");
+    await list(1, [0, 2]);
+    await g.tab("tests");
+    await g.edit("test", "t1");
+    await g.edit("source", "list");
+    await g.edit("sample", 1);
+    await g.edit("nullMean", local("0"));
+    await g.run();
+    record.tShaded = await checkSignedTail(g.pane, messages, asNumber);
+    assert.equal(await checkSignedTail(g.lcd, messages, asNumber), record.tShaded);
     if (lang === "en") await checkOrdinaryTails(g);
+
+    // Inspect an earlier result after a different calculation and reload.
+    // Open the card through its button without depending on the dock layout.
+    await page.reload();
+    await loc('html[data-engine-ready="true"]').waitFor({ timeout: 30000 });
+    const row = loc("#historyList .history-item").filter({ hasText: storedMean }).first();
+    await row.waitFor({ state: "attached" });
+    const preview = await row.locator(".history-result").textContent();
+    assert(preview.includes(storedMean) && preview.endsWith("…"), preview);
+    await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true,
+      value: { writeText: async text => { window.statsCopy = text; } },
+    }));
+    await row.locator(".copy-btn").evaluate(b => b.click());
+    await page.waitForFunction(() => typeof window.statsCopy === "string");
+    const copied = await page.evaluate(() => window.statsCopy);
+    await row.locator(".hcard-replay-btn").first().evaluate(b => b.click());
+    for (const scope of [g.pane, g.lcd]) {
+      const saved = scope.locator(".stat-saved");
+      await saved.waitFor({ state: "attached" });
+      const full = await saved.textContent();
+      assert(full.startsWith(preview.slice(0, -1) + "\n"), lang);
+      assert(full.includes(messages["lab.meanDifference"]), lang);
+      assert(full.includes(messages["lab.scope"]), lang);
+      assert.equal(copied, full, lang);
+      assert(full.endsWith(messages["sci.momentsNote"]), lang);
+      assert.equal(await saved.evaluate(n => n.scrollWidth <= n.clientWidth + 1), true);
+      record.savedCharacters = Array.from(full).length;
+    }
     assert.deepEqual(errors, []);
     return record;
   } catch (error) {
@@ -140,7 +248,7 @@ try {
     console.log(JSON.stringify(record));
   }
   writeFileSync(join(output, "observations.json"), JSON.stringify({ single, browser: browser.version(), rows }, null, 2) + "\n");
-  console.log("Decimal entry, refusal, recovery and ANOVA OK", rows.length, single ? "single-file" : "served");
+  console.log("Decimal entry, refusal, recovery, ANOVA, shifted means, intervals and saved results OK", rows.length, single ? "single-file" : "served");
 } finally {
   await browser?.close();
   await server?.close();

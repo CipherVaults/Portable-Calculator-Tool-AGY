@@ -80,6 +80,8 @@ The [payment tests](../crates/pcalc-api/tests/bill_payments.rs) verify the sum, 
 
 For a precision check, enter 9007199254740992 and 9007199254740993 under Percentage Change. Verify the one-unit increase, then copy the signed rate and reopen it from History. Compare the exact request text, `arithmeticTier` and `valueExact` using [the input rules](SCIENTIFIC_METHODS_AND_LIMITS.md#percentage-change-and-the-original-digits). A JSON number already rounded by the caller cannot be reconstructed. Test the two fields as quoted decimals, as literal integer tokens and after parsing them into browser numbers.
 
+For Statistics, compare the two-sided t test on 1, 2, 3 and 4 against zero with the same test after adding 10¹⁶ to the four values and the hypothesis. Both give p ≈ 0.03046629. Check the [registered comparisons](pbs/STATISTICAL_REFERENCE_CHECKS.md#decimal-mean-tests-and-confidence-intervals) with `node scripts/decimal-inference-reference.mjs` and SciPy. Then change the list. **Restore original** should still show the saved numbers and complete notes. **Recalculate now** with a list uses the current contents of that list. For a summary it uses the stored fields. The manual's two Statistics illustrations give shorter checks for a test and an interval.
+
 ### Verify cash-flow rates
 
 Use the same checkout and WebAssembly build as above. Python 3.10 or later with the standard library suffices for the first command. The second command uses SymPy 1.14.0 in the test interpreter. Set the PYTHON environment variable if the executable is outside your path. The application runs without Python or SymPy.

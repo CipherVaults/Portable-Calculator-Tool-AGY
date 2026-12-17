@@ -74,6 +74,38 @@ async function checkReadingOrder(scope) {
   assert(shape.aligned <= 1.1, "Column misalignment " + shape.aligned);
 }
 
+// Check the actual paths, not just the number beside them. T with one
+// degree of freedom has a central peak and extremely long, symmetric tails.
+export async function checkSignedTail(scope, messages, number) {
+  const chart = scope.locator('svg[data-stat-plot="tails"]');
+  assert.equal(await chart.getAttribute("data-stat-x-scale"), "asinh");
+  assert((await chart.getAttribute("aria-label")).includes(messages["lab.signedDensity"]));
+  assert.equal(await scope.locator(".stat-scale-note").textContent(), messages["lab.signedDensity"]);
+  const shape = await chart.evaluate(svg => {
+    const baseline = Number(svg.querySelector(".stat-axis").getAttribute("y1"));
+    const area = el => {
+      const d = el.getAttribute("d");
+      if (/NaN|Infinity/.test(d)) throw Error("Nonfinite signed density");
+      const points = [...d.matchAll(/[ML]([-.0-9]+),([-.0-9]+)/g)].map(m => [Number(m[1]), baseline - Number(m[2])]);
+      return points.slice(1).reduce((sum, [x,y], i) => sum + (x - points[i][0]) * (y + points[i][1]) / 2, 0);
+    };
+    const total = area(svg.querySelector("path.stat-line"));
+    const shaded = [...svg.querySelectorAll("path.stat-area")].map(area);
+    const labels = [...svg.querySelectorAll(".stat-tick:not(.stat-ordinate):not(.stat-cutoff-label)")]
+      .map(t => ({ text: t.textContent, x: t.getBBox().x, width: t.getBBox().width })).sort((a,b) => a.x - b.x);
+    return { parts: shaded.map(value => value / total), ticks: labels.map(t => t.text),
+      separate: labels.every((t, i) => i === 0 || t.x > labels[i - 1].x + labels[i - 1].width) };
+  });
+  const ticks = shape.ticks.map(number);
+  assert(ticks.length >= 5 && ticks.includes(0) && shape.separate, JSON.stringify(shape));
+  assert(ticks.every((x,i) => x === -ticks[ticks.length - 1 - i]));
+  assert.equal(shape.parts.length, 2);
+  for (const fraction of shape.parts) assert(Math.abs(fraction - 0.25) < 0.0002, JSON.stringify(shape));
+  const p = number(await scope.locator('[data-stat-result="p"]').textContent());
+  assert.equal(p, 0.5);
+  return shape.parts[0] + shape.parts[1];
+}
+
 export async function checkOrdinaryTails(g) {
   await g.tab("tests");
   await g.edit("test", "z1");
@@ -83,6 +115,8 @@ export async function checkOrdinaryTails(g) {
   await g.run();
   const plot = g.pane.locator('svg[data-stat-plot="tails"]');
   assert.equal(await plot.getAttribute("data-stat-x-scale"), null);
+  const labels = await plot.locator(".stat-tick:not(.stat-ordinate)").allTextContents();
+  assert.equal(labels[2], "0");
   assert.equal(await g.pane.locator(".stat-scale-note").count(), 0);
   assert.equal(await plot.locator(".stat-area").count(), 2);
   assert.equal(await plot.locator("[data-stat-cutoff]").count(), 2);

@@ -1,10 +1,11 @@
 import { el, downloadTextFile, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
 import { engineCall } from "../engine.js";
 import { t, localizeDigits, getCurrentLocale, getLocaleMeta, normalizeLocale } from "../i18n.js";
-import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList,
+import { boundedDecimalInteger, parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList,
   formatLocaleScalarInput, normalizeExpressionNumbers, translateNumberDraft } from "../locale-number.js";
 import { extendedProbability, probabilityText } from "./distribution-data.js";
 import { statPlot } from "./stat-plot.js";
+import { statMessages, statNote } from "./scientific-errors.js";
 
 const statModels = {
   linearAxB: "ax + b",
@@ -71,32 +72,6 @@ function statTestTitle(id) {
 }
 // Only replace known engine messages. If a new limitation is introduced,
 // show the actual message until its translation is available.
-const statMessages = new Map([
-  ["Known population SD; normal sampling distribution of the mean.", "knownSigma"],
-  ["Independent groups; sample SD uses n - 1 and group variances may differ.", "welchT"],
-  ["Normally distributed observations; sample SD uses n - 1. Pooled samples assume equal variances.", "studentT"],
-  ["Binomial sampling; normal approximation with estimated standard error.", "waldRule"],
-  ["Binomial sampling; two-sided Wilson score inversion without continuity correction.", "wilsonRule"],
-  ["Independent Bernoulli trials with constant success probability; equal-tailed exact binomial interval.", "exactRule"],
-  ["Independent Bernoulli trials and sufficiently large expected counts for the normal approximation.", "proportionRule"],
-  ["Independent normal errors around a linear mean with constant variance.", "slopeRule"],
-  ["Independent counts with sufficiently large expected frequencies.", "chiRule"],
-  ["Independent normal samples; sample variances use n - 1.", "fRule"],
-  ["Independent normal samples; group variances may differ. Sample variances use n - 1.", "welchRule"],
-  ["Independent observations with normal, equal-variance errors.", "anovaRule"],
-  ["The p-value is a null-model tail probability, not P(H0 true).", "pMeaning"],
-  ["Inference depends on the model and sampling design.", "scope"],
-  ["Unreplicated additive model: interaction is confounded with residual error.", "unreplicated"],
-  ["Type I sequential sums of squares in order A, B, A x B.", "sequential"],
-  ["Frequency refinement is local within selected brackets; other oscillations may fit.", "waveLimit"],
-  ["Damped least squares refines local solutions; weakly observed asymptotes may be uncertain.", "logisticLimit"],
-  ["Predictions outside the observed range extrapolate.", "extrapolation"],
-]);
-function statNote(message) {
-  const key = statMessages.get(message);
-  return key ? statCaption(key) : String(message);
-}
-
 const statMethods = new Map([
   ["weighted_profile_frequency_search", "methodWave"],
   ["weighted_levenberg_marquardt", "methodLogistic"],
@@ -230,6 +205,16 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
   const locales = new Map(numericFields.map(key => [key, getCurrentLocale()]));
   const composing = new Map();
   const number = key => statNum(s[key], locales.get(key));
+  const decimal = key => {
+    const parsed = parseLocalizedNumber(s[key], locales.get(key));
+    if (!parsed.ok || parsed.empty) throw Error(t(parsed.messageKey || "error.invalidNumber"));
+    return parsed.canonical;
+  };
+  const count = (value, min) => {
+    const n = boundedDecimalInteger(value, min, 100000);
+    if (n === null) throw Error(t("sci.integerRange", { min: statNo(min), max: statNo(100000) }));
+    return n;
+  };
   const savedLocales = () => Object.fromEntries(numericFields.map(key => [key, locales.get(key)]));
   function refreshLocale() {
     const current = getCurrentLocale();
@@ -818,18 +803,29 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       if (!interval) req.alternative = s.alternative;
       if (kind === "regT") Object.assign(req, { x: vals(s.sample), y: vals(s.sample2), freq: freq(s.freq1) });
       else {
+        const proportion = kind.startsWith("prop");
         for (const suffix of kind.endsWith("2") ? ["", "2"] : [""]) {
-          const n = (k) => number(k + suffix);
+          const n = key => number(key + suffix);
           let sample;
-          if (s.source === "list")
-            sample = { values: vals(s["sample" + suffix]), freq: freq(s["freq" + (suffix || "1")]) };
-          else if (kind.startsWith("prop")) sample = { n: n("n"), successes: n("successes") };
-          else sample = { n: n("n"), mean: n("mean"), ...(!kind.startsWith("z") ? { sd: n("sd") } : {}) };
+          if (s.source === "list") {
+            const id = s["sample" + suffix], frequencies = s["freq" + (suffix || "1")];
+            // Keep the original decimal digits through the hypothesis subtraction.
+            // A repeated observation needs an exact integer frequency as well.
+            sample = proportion ? { values: vals(id) } : { decimalValues: entry(id).values };
+            if (Number(frequencies)) sample.freq = entry(frequencies).values.map(v => count(v, 0));
+          } else {
+            sample = { n: count(decimal("n" + suffix), 1) };
+            if (proportion) sample.successes = count(decimal("successes" + suffix), 0);
+            else {
+              sample.decimalMean = decimal("mean" + suffix);
+              if (!kind.startsWith("z")) sample.sd = n("sd");
+            }
+          }
           req["sample" + suffix] = sample;
           if (kind.startsWith("z")) req["sigma" + suffix] = n("sigma");
         }
-        if (!interval && ["z1", "z2", "t1", "t2", "propZ1"].includes(kind))
-          req.null = number(kind === "propZ1" ? "nullProp" : "nullMean");
+        if (!interval && kind === "propZ1") req.null = number("nullProp");
+        if (!interval && !proportion && kind !== "f2") req.decimalNull = decimal("nullMean");
         if (kind === "t2") req.pooled = s.pooled === "1";
       }
     }
@@ -939,10 +935,12 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
           lower:"L", upper:"U", se:"SE", r:"r", rSquared:"R²", mse:"MSE"}).filter(([key])=>outcome[key] != null)
           .map(([k,label]) => {
             const tail = k === "p" && extendedProbability(outcome);
-            if (!tail) return label + " = " + formatLocaleScalarInput(outcome[k]);
+            if (!tail) return label + " = " + formatLocaleScalarInput(outcome.location?.[k] ?? outcome[k]);
             const sign = tail.upperBound ? " " : " ≈ ";
             return label + sign + formatLocaleScalarInput(probabilityText(tail));
           });
+        if (outcome.location?.difference != null)
+          numbers.push(statCaption("meanDifference") + " = " + formatLocaleScalarInput(outcome.location.difference));
         if (next.model?.expression) numbers.unshift("ŷ = " + next.model.expression);
         for (const row of outcome.rows ?? []) {
           if (row.f != null || row.p != null)
@@ -959,9 +957,9 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
           ...(outcome.limitations ?? []).map(statNote),
           ...(outcome.assumptions ?? []).map(statNote),
           ...diagnosticValues(outcome).map(([k, symbol]) => symbol + " = " + formatLocaleScalarInput(outcome[k])),
-          outcome.inputTreatment === "decimal34_centered" ? t("sci.centeredNote") : outcome.arithmeticTier,
+          precisionNote(outcome) ?? outcome.arithmeticTier,
         ];
-        await recordStatResult(label, [...numbers, ...info].filter(Boolean).join(" · "),
+        await recordStatResult(label, numbers, info.filter(Boolean),
           {workbench:"stat", statTab:tab, fields:{...s}, numberLocales:savedLocales(), listFile:currentFile()}, outcome);
       }
     } catch (e) {
@@ -1067,6 +1065,11 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       );
     return actions(...buttons);
   }
+  function precisionNote(outcome) {
+    if (outcome.inputTreatment === "decimal34_moments") return t("sci.momentsNote");
+    if (outcome.inputTreatment === "decimal34_centered") return t("sci.centeredNote");
+    return null;
+  }
   function addNotes(shown, outcome, title) {
     const body = [];
     if (statMethods.has(outcome.method))
@@ -1082,8 +1085,9 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     }
     for (const [key, symbol] of diagnosticValues(outcome))
       body.push(readout(key, symbol, outcome[key]));
-    if (outcome.inputTreatment === "decimal34_centered")
-      body.push(el("p", { text: t("sci.centeredNote"), dataset: { statPrecision: "decimal34" } }));
+    const note = precisionNote(outcome);
+    if (note)
+      body.push(el("p", { text: note, dataset: { statPrecision: "decimal34" } }));
     else if (outcome.arithmeticTier) body.push(readout("precision", t("sci.tier"), outcome.arithmeticTier));
     const label = outcome.assumptions?.length ? t("sci.assumptions") : t("sci.method");
     shown.append(group(label + " · " + t("sci.tier"), ...body));
@@ -1092,14 +1096,17 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     const { model, inference, layers } = result;
     const shown = el("section", { className: "stat-result", attrs: { "aria-label": t("lcd.result") } });
     if (result.storedText !== undefined) {
-      shown.append(el("output", {text:result.storedText}));
+      shown.append(el("strong", { className: "stat-title", text: result.storedLabel, attrs: { dir: "auto" } }),
+        el("output", { className: "stat-saved", text: result.storedText, attrs: { dir: "auto" } }));
       return shown;
     }
     for (const warning of (inference || model)?.warnings ?? [])
       shown.append(el("p", { className: "stat-error", text: t("sci.warnings") + " · " + statNote(warning) }));
     const graph = document.createDocumentFragment();
     if (layers?.length) {
-      const scaleNote = inference?.plot?.xScale === "log10" ? statCaption("logDensity") : "";
+      const axis = inference?.plot?.xScale;
+      const scaleNote = axis === "log10" ? statCaption("logDensity")
+        : axis === "asinh" ? statCaption("signedDensity") : "";
       const label = [t(statTabs[tab]), scaleNote].filter(Boolean).join(" · ");
       graph.append(statPlot(layers, { zoom, cursor, traceLayer, label }));
       if (scaleNote) graph.append(el("p", { className: "stat-scale-note", text: scaleNote }));
@@ -1193,7 +1200,9 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       for (const [key, [label, symbol]] of Object.entries(labels))
         if (inference[key] != null) {
           const extended = key === "p" && tail;
-          const value = extended ? formatLocaleScalarInput(probabilityText(extended)) : inference[key];
+          const precise = inference.location?.[key];
+          const value = extended ? formatLocaleScalarInput(probabilityText(extended))
+            : precise != null ? formatLocaleScalarInput(precise) : inference[key];
           primary.append(readout(key, label, value, symbol));
         }
       shown.append(primary);
@@ -1204,6 +1213,9 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         shown.append(el("p", { className: "stat-note", text: t(key) }));
       }
       shown.append(graph);
+      if (inference.location?.difference != null)
+        shown.append(readout("difference", statCaption("meanDifference"),
+          formatLocaleScalarInput(inference.location.difference), "Δ"));
       const extra = {
         df: [statCaption("degrees"), inference.df2 == null ? "df" : "df₁"],
         df2: [statCaption("degrees"), "df₂"],
@@ -1364,9 +1376,9 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
   }
   return {
     calculate,
-    showOriginal(text) {
+    showOriginal(text, label) {
       generation++;
-      result = {storedText:text};
+      result = { storedText: text, storedLabel: label };
       message="";error=false;refresh();
     },
     refreshLocale,

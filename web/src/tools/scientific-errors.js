@@ -3,15 +3,42 @@
  * messages intact so a more specific explanation is never lost. */
 import { calcErrorMessage, localizeDigits, t } from "../i18n.js";
 
+// Use the same language for the live result, History card and Copy.
+export const statMessages = new Map([
+  ["Known population SD; normal sampling distribution of the mean.", "knownSigma"],
+  ["Independent groups; sample SD uses n - 1 and group variances may differ.", "welchT"],
+  ["Normally distributed observations; sample SD uses n - 1. Pooled samples assume equal variances.", "studentT"],
+  ["Binomial sampling; normal approximation with estimated standard error.", "waldRule"],
+  ["Binomial sampling; two-sided Wilson score inversion without continuity correction.", "wilsonRule"],
+  ["Independent Bernoulli trials with constant success probability; equal-tailed exact binomial interval.", "exactRule"],
+  ["Independent Bernoulli trials and sufficiently large expected counts for the normal approximation.", "proportionRule"],
+  ["Independent normal errors around a linear mean with constant variance.", "slopeRule"],
+  ["Independent counts with sufficiently large expected frequencies.", "chiRule"],
+  ["Independent normal samples; sample variances use n - 1.", "fRule"],
+  ["Independent normal samples; group variances may differ. Sample variances use n - 1.", "welchRule"],
+  ["Independent observations with normal, equal-variance errors.", "anovaRule"],
+  ["The p-value is a null-model tail probability, not P(H0 true).", "pMeaning"],
+  ["Inference depends on the model and sampling design.", "scope"],
+  ["Unreplicated additive model: interaction is confounded with residual error.", "unreplicated"],
+  ["Type I sequential sums of squares in order A, B, A x B.", "sequential"],
+  ["Frequency refinement is local within selected brackets; other oscillations may fit.", "waveLimit"],
+  ["Damped least squares refines local solutions; weakly observed asymptotes may be uncertain.", "logisticLimit"],
+  ["Predictions outside the observed range extrapolate.", "extrapolation"],
+]);
+export function statNote(message) {
+  const key = statMessages.get(message);
+  return key ? t("lab." + key) : String(message);
+}
+
 // Old History rows can contain a single string. The saved data stays
 // intact. Keep every readable warning and flag anything we cannot read.
-export function savedWarnings(capsule) {
+export function savedWarnings(capsule, included = "") {
   const source = capsule?.warnings;
   if (source == null) return [];
   const entries = Array.isArray(source) ? source : [source];
   const lines = entries.filter(item => typeof item === "string" && item.trim());
   if (lines.length !== entries.length) lines.push(t("history.warningUnreadable"));
-  return lines;
+  return lines.filter(line => !included.includes(line)).map(statNote).filter(line => !included.includes(line));
 }
 
 const scientificMessages = new Map([

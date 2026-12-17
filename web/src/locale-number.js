@@ -234,6 +234,23 @@ export function parseLocalizedNumber(raw, locale = getCurrentLocale()) {
   return localeNumFinalize(sign, intPart, null, expPart);
 }
 
+// Check the written decimal before Number can round a fractional count
+// to a neighboring integer. Accept 2.0 and 20e-1 as well as 2.
+export function boundedDecimalInteger(input, min, max) {
+  const text = String(input ?? "").trim().replace("−", "-");
+  if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) {
+    const [mantissa, exponent = "0"] = text.split(/[eE]/);
+    const fraction = mantissa.split(".")[1] ?? "";
+    const digits = mantissa.replace(/^[+-]/, "").replace(".", "");
+    const significant = digits.replace(/0+$/, "");
+    if (!significant || digits.length - significant.length + Number(exponent) >= fraction.length) {
+      const value = Number(text);
+      if (Number.isSafeInteger(value) && min <= value && value <= max) return value;
+    }
+  }
+  return null;
+}
+
 /**
  * Convenience wrapper for JS binary64 scalar fields: validates locale syntax AND finite IEEE-754 range.
  */

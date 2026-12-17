@@ -6,6 +6,7 @@ import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { findLocalBrowser } from "./browser-boot.mjs";
+import { statsDriver } from "./stats-workbench-qa.mjs";
 import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
 import { formatLocaleScalarInput } from "../web/src/locale-number.js";
 import { languageMenu } from "../Documentation/manual-source/examples.mjs";
@@ -16,7 +17,7 @@ const url = pathToFileURL(resolve(process.argv[3] || "target/web-single/portable
 const browser = await chromium.launch({ executablePath: findLocalBrowser(), args: ["--mute-audio"] });
 try {
   // Fresh profile for each sequence keeps these illustrations independent.
-  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers", "mixed", "drafts", "regions", "repairs", "cycles", "lists", "changes"]) {
+  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers", "mixed", "drafts", "regions", "repairs", "cycles", "lists", "changes", "inference"]) {
     if (process.argv[5] && process.argv[5] !== batch) continue;
     for (const [lang] of languageMenu) {
       if (process.argv[4] && process.argv[4] !== "all" && process.argv[4] !== lang) continue;
@@ -43,11 +44,12 @@ try {
         await node.waitFor({ state: "visible" });
         return node.boundingBox();
       };
-      const area = async (name, start, end = start) => {
+      const area = async (name, start, end = start, gutter = 0) => {
         const first = await geometry(start);
         const last = await geometry(end);
         const left = Math.min(first.x, last.x), right = Math.max(first.x + first.width, last.x + last.width);
-        await shoot(lang + "-" + name, { x: left, y: first.y, width: right - left, height: last.y + last.height - first.y });
+        await shoot(lang + "-" + name, { x: left - gutter, y: first.y - gutter,
+          width: right - left + 2 * gutter, height: last.y + last.height - first.y + 2 * gutter });
       };
       const field = key => page.locator(".lcd-content [data-graph-field=" + key + "]");
       const open = async name => {
@@ -64,7 +66,40 @@ try {
         }
       };
       const graph = spec => fill("graph", spec);
-      if (batch === "changes") {
+      if (batch === "inference") {
+        await open("stat");
+        const g = statsDriver(page);
+        const local = value => formatLocaleScalarInput(value, lang);
+        await g.tab("lists");
+        await g.reveal(g.field("batch"));
+        await g.field("batch").fill([0, 2].map(local).join("; "));
+        await g.action("saveList").click();
+        await g.pane.locator(".stat-feedback").waitFor();
+        await g.tab("tests");
+        await g.edit("test", "t1");
+        await g.edit("source", "list");
+        await g.edit("sample", 1);
+        await g.edit("nullMean", local(0));
+        await g.run();
+        const primary = g.pane.locator(".stat-primary");
+        const plot = g.pane.locator("svg[data-stat-plot=tails]");
+        assert.equal(await primary.locator("[data-stat-result=p]").textContent(), local("0.5"));
+        assert.equal(await plot.getAttribute("data-stat-x-scale"), "asinh");
+        await primary.scrollIntoViewIfNeeded();
+        await area("stat-tails", primary, plot, 6);
+        await g.tab("intervals");
+        await g.edit("interval", "z1");
+        await g.edit("source", "summary");
+        for (const [id, value] of Object.entries({ n: 4, mean: 50, sigma: 2, level: "0.95" }))
+          await g.edit(id, local(value));
+        await g.run();
+        const value = name => primary.locator('[data-stat-result="' + name + '"]').textContent();
+        assert.equal(await value("estimate"), local(50));
+        assert((await value("lower")).startsWith(local("48.04003")));
+        assert((await value("upper")).startsWith(local("51.95996")));
+        await primary.scrollIntoViewIfNeeded();
+        await area("stat-interval", primary, plot, 6);
+      } else if (batch === "changes") {
         await box("tabPercentBtn").click();
         const change = async (a, b) => {
           await box("changeOrig").fill(a);

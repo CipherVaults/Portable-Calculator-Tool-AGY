@@ -1380,6 +1380,7 @@
 .stat-result { display: grid; grid-template-columns: minmax(0,1fr); gap: .34em; min-inline-size: 0; overflow-wrap: anywhere; }
 .stat-result p { line-height: 1.45; margin-block: .24em; }
 .stat-title, .stat-equation { font-weight: 700; text-align: start; }
+.stat-result .stat-saved { white-space: pre-line; unicode-bidi: plaintext; line-height: 1.5; }
 .stat-companion .stat-primary { padding-block-end: .2em; }
 .stat-companion :is(.stat-title, .stat-equation) { margin-block-end: .38em; font-size: 1.08em; }
 .stat-companion .stat-primary .stat-reading { padding-block: .24em; }

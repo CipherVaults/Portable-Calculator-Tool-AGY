@@ -492,6 +492,21 @@ export function historySnapshot(entry) {
   return entry?.instrumentState;
 }
 
+// The History card is a preview. Older Statistics entries kept the full
+// result as the second working line. Only join an exact, truncated pair.
+export function fullHistoryResult(entry) {
+  const result = historySnapshot(entry)?.result;
+  if (typeof result === "string") return result;
+  const preview = entry?.result;
+  const lines = entry?.ref?.traceLines;
+  if (entry?.tool === "scientific" && entry.inputs?.workbench === "stat" &&
+      ["tests", "intervals", "models"].includes(entry.inputs.statTab) &&
+      typeof preview === "string" && preview.length >= 512 && Array.from(preview).length === 512 &&
+      Array.isArray(lines) && lines.length === 2 && lines[0] === entry.expression &&
+      typeof lines[1] === "string" && lines[1].startsWith(preview)) return lines[1];
+  return preview;
+}
+
 export function getEngineMeta() {
   return cachedMeta;
 }

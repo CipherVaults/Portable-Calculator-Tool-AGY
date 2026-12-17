@@ -6,6 +6,8 @@ use graph_core::numerical::{self, inference};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+mod means;
+
 #[derive(Deserialize)]
 #[serde(
     tag = "action",
@@ -258,6 +260,12 @@ pub(crate) fn inference(req: &str) -> String {
             Ok(result) => serialize_ok(&result),
             Err(e) => ApiError::from(e).to_json(),
         },
-        Err(_) => apply(req, anova),
+        Err(_) => match parse_strict_json::<AnovaRequest>(req) {
+            Ok(input) => match anova(input) {
+                Ok(result) => serialize_ok(&result),
+                Err(error) => error.to_json(),
+            },
+            Err(_) => apply(req, means::evaluate),
+        },
     }
 }

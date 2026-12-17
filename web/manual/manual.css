@@ -715,6 +715,17 @@ html:has(.reader-zoom[open]), body:has(.reader-zoom[open]), .reader-dialog:has(.
   .reader-articles tbody > tr:first-child { break-after: avoid; }
   .reader-articles tbody > tr:last-child { break-before: avoid; }
   .reader-articles :is(p,li) { widows: 3; orphans: 3; }
+  /* Keep each short test specification legible alongside its evidence.
+     In particular, a sample mean and its value belong on the same line. */
+  .reader-articles article[data-id="statistics-lab"] p { break-inside: avoid; }
+  .reader-articles article[data-id="statistics-lab"] h3[data-anchor] + p:has(+ figure) { break-after: avoid; }
+  .reader-articles article[data-id="statistics-lab"] p :is(bdi[dir="ltr"], kbd, .reader-term) {
+    display: inline-block;
+    max-inline-size: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+  }
+  .reader-articles article[data-id="statistics-lab"] p .reader-term :is(bdi[dir="ltr"], kbd) { display: inline; }
   .reader-articles :is(thead,caption,h2,h3,.reader-category,.reader-route) { break-after: avoid; }
   .reader-sources { break-inside: avoid; }
   .reader-articles figure, .reader-articles .reader-illustrated { break-inside: avoid; }

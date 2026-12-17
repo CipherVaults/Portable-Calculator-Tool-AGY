@@ -57,6 +57,7 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
   }
   const source = layers.length === 1 && layers[0].kind === "tails" ? layers[0] : null;
   const logAxis = source?.xScale === "log10";
+  const signedAxis = source?.xScale === "asinh";
   if (logAxis) {
     // Area must still represent probability. For u = log10(x), the height
     // is f(x) dx/du = f(x) x ln(10). Keep the original abscissae for labels.
@@ -64,6 +65,13 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
     const cut = x => Number.isFinite(x) ? (x > 0 ? Math.log10(x) : points[0][0]) : null;
     layers = [{ ...source, points, left: cut(source.left), right: cut(source.right) }];
     svg.setAttribute("data-stat-x-scale", "log10");
+  } else if (signedAxis) {
+    // u = asinh(x / 2). Since dx/du = hypot(2, x), multiply the density
+    // by that derivative to preserve the probability represented by area.
+    const cut = x => Number.isFinite(x) ? Math.asinh(x / 2) : null;
+    const points = source.points.map(([x, y]) => [cut(x), y * Math.hypot(2, x)]);
+    layers = [{ ...source, points, left: cut(source.left), right: cut(source.right) }];
+    svg.setAttribute("data-stat-x-scale", "asinh");
   }
   let xMin = Infinity,
     xMax = -Infinity,
@@ -122,7 +130,7 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
     const x = left + ((right - left) * i) / 4,
       y = bottom - ((bottom - top) * i) / 4;
     if (!boxesOnly) svg.append(line(left, y, right, y, "stat-grid"));
-    if (!categories && !logAxis)
+    if (!categories && !logAxis && !signedAxis)
       svg.append(
         line(x, top, x, bottom, "stat-grid"),
         statSvg(
@@ -157,6 +165,31 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
         statSvg("text", { x, y: bottom + 17, "text-anchor": anchor, class: "stat-tick" },
           formatLocaleScalarInput(tick)),
       );
+    }
+  }
+  if (signedAxis) {
+    // Label the original x values. Mirror tick pairs around zero and leave
+    // enough room for exponent signs even on a narrow, heavy-tailed chart.
+    const tick = (x, value) => {
+      svg.append(line(x, top, x, bottom, "stat-grid"), statSvg("text", {
+        x, y: bottom + 17, "text-anchor": "middle", class: "stat-tick",
+      }, formatLocaleScalarInput(value)));
+    };
+    tick(px(0), 0);
+    let previous = 6;
+    const radius = spanX / 2;
+    for (const fraction of [0.27, 0.56, 0.85]) {
+      const target = 2 * Math.sinh(radius * fraction);
+      const base = 10 ** Math.floor(Math.log10(target));
+      const mantissa = target / base;
+      const v = Number(((mantissa < 1.5 ? 1 : mantissa < 3.5 ? 2 : mantissa < 7.5 ? 5 : 10) * base).toPrecision(1));
+      const position = Math.asinh(v / 2);
+      const distance = px(position) - px(0);
+      const halfLabel = (String(v).length + 1) * 3.6;
+      if (distance - halfLabel < previous + 6 || px(-position) - halfLabel < left) continue;
+      tick(px(-position), -v);
+      tick(px(position), v);
+      previous = distance + halfLabel;
     }
   }
   if (categories)
@@ -253,7 +286,7 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
             "data-stat-cutoff": side,
           });
           marker.append(
-            statSvg("title", {}, (side === "left" ? "x ≤ " : "x ≥ ") + formatLocaleScalarInput(logAxis ? source[side] : cut)),
+            statSvg("title", {}, (side === "left" ? "x ≤ " : "x ≥ ") + formatLocaleScalarInput(source[side])),
           );
           g.append(marker);
           if (logAxis && !(Number.isFinite(source.left) && Number.isFinite(source.right))) {

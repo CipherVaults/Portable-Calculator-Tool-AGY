@@ -549,11 +549,20 @@ async function navigation(page) {
     }
     assert.deepEqual(chapters, chapterOrder);
     assert.deepEqual(missing, []);
-    assert.equal(shots, 70);
+    assert.equal(shots, 72);
     for (const anchor of ["percentage--bill", "percentage--rate", "spreadsheet--fault", "spreadsheet--address",
+      "statistics-lab--test-mean", "statistics-lab--mean-range",
       "scientific-graph-table--roots", "expressions--implicit"]) assert(anchors.includes(anchor), lang + " " + anchor);
     const bill = page.locator(".reader-live article[data-id=percentage]");
     const labels = I18N_CATALOGS[lang];
+    const inference = page.locator(".reader-live article[data-id=statistics-lab]");
+    const tail = "t = 1 · df = 1 · p = 0.5".replace(".", getLocaleMeta(lang).decimal);
+    const bounds = "95" + (lang === "ar" ? "٪" : "%") +
+      " · ≈ [48.04 … 51.96]".replaceAll(".", getLocaleMeta(lang).decimal);
+    for (const [id, expected] of [["stat-tails", tail], ["stat-interval", bounds]]) {
+      assert.equal(await inference.locator("[data-plate=" + id + "] img").getAttribute("alt"), expected, lang);
+    }
+    assert((await inference.textContent()).includes(labels["lab.meanDifference"]), lang);
     const split = "1 × 3.34 + 2 × 3.33 = 10.00".replaceAll(".", getLocaleMeta(lang).decimal);
     assert.equal(await bill.locator("[data-plate=bill] img").getAttribute("alt"), split);
     const small = "+0.0001".replace(".", getLocaleMeta(lang).decimal) + (lang === "ar" ? "٪" : "%");

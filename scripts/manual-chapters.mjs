@@ -547,7 +547,16 @@ export function renderBook(ctx) {
           list(["Z, t (" + app("lab.oneSample") + " / " + app("lab.twoSample") + ")", app("lab.prop") + " Z",
             app("lab.models") + " t", "χ² (" + app("lab.gof") + " / " + app("lab.independence") + ")",
             "F", "ANOVA (" + app("lab.oneWay") + " / " + app("lab.twoWay") + ")"].map(esc)) +
-          p(c.details) + appendices();
+          p(c.details) +
+          h("test-mean", app("lab.oneSample") + " t") +
+          p(c.meanTest, { tests: app("lab.tests"), data: app("lab.data") }) +
+          screen("stat-tails", "t = 1 · df = 1 · p = " + formatLocaleScalarInput("0.5", lang), app("lab.tests")) +
+          p(c.meanReading) +
+          h("mean-range", app("lab.oneSample") + " Z") +
+          p(c.meanInterval, { intervals: app("lab.intervals"), summary: app("lab.summary") }) +
+          screen("stat-interval", "95" + (lang === "ar" ? "٪" : "%") + " · ≈ [48.04 … 51.96]".replaceAll(".", getLocaleMeta(lang).decimal),
+            app("lab.intervals")) +
+          p(c.meanPrecision, { gap: app("lab.meanDifference") }) + appendices();
         break;
       case "distribution":
         body = p(c.first) + diagram("probability", c.title) + h("cdf", "P(X ≤ x)") + p(c.check) +
@@ -706,7 +715,7 @@ export function renderBook(ctx) {
       '<h2><small dir="ltr">' + num(i) + ' / </small>' + esc(c.title) + '</h2>' + route(id) +
       body + foot + '<footer class="reader-adjacent" data-skip-search>' + adjacent + '</footer></article>';
   }).join("\n");
-  assert.equal(used.size, 70, lang + " missing a screen");
+  assert.equal(used.size, 72, lang + " missing a screen");
   const printContents = '<section class="reader-paper-index"><h2>' + esc(u.contents) + '</h2><div>' +
     parts.map(([part, ids]) => '<section><h3>' + esc(u[part]) + '</h3>' +
       ids.map(id => '<a href="#reader-' + lang + '-' + id + '"><bdi dir="ltr">' +

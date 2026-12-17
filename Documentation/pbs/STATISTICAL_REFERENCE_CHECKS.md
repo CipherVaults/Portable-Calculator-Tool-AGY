@@ -262,3 +262,31 @@ and compare the coefficients at a common power of ten with relative
 tolerance 10⁻¹⁰. Run `node scripts/settings-qa.mjs` for the manual example,
 reload, reuse, History and the bound that clears a saved result. These
 finite checks provide evidence for the named cases only.
+
+## Decimal mean tests and confidence intervals
+
+A change of origin is a useful check. Start with 1, 2, 3 and 4, test against zero, then add 10¹⁶ to every observation **and** to the hypothesized mean. The two-sided one-sample t test gives the same statistic √15, three degrees of freedom and p ≈ 0.030466291662171 in both cases. Passing the shifted data through binary64 first gave about 0.079605 in the original browser check. That error crosses the common 0.05 threshold. A change of units or origin should preserve the decision whenever the supplied digits support it.
+
+For the formulas, see the NIST handbook on [one-sample Z and t tests](https://www.itl.nist.gov/div898/handbook/prc/section2/prc22.htm), [Welch and pooled two-sample tests](https://www.itl.nist.gov/div898/handbook/eda/section3/eda353.htm) and [reading a two-sided critical value](https://www.itl.nist.gov/div898/handbook/eda/section3/eda3672.htm). Choose pooling only when a common variance is justified. The two-sample mean tests here use independent samples. For paired measurements form the within-pair differences first.
+
+### Repeat the checks
+
+Use the normal workspace build and a Python interpreter with SciPy for the optional comparison. The engine itself has no Python dependency.
+
+```text
+cargo test -p pcalc-api --locked --test decimal_inference
+node scripts/build-wasm.mjs --check-twice
+node scripts/decimal-inference-reference.mjs
+node scripts/build-web.mjs
+node scripts/decimal-statistics-qa.mjs
+node scripts/decimal-statistics-qa.mjs --single
+```
+
+The [runner](../../scripts/decimal-inference-reference.mjs) writes the plan before calling the engines, compares each complete reply and saves the numerical fields for scoring. Look under `decimal-inference` in `PCT_MATH_QA_DIR` or `target/math-stress`. Preserve `plan.json`, `observations.json` and `summary.json` with the tested revision. The summary includes the engine hashes, package versions, largest discrepancies and failing cases.
+
+* The input digest is `2988177d8cc7abde7e4fce2c7e0208250b9f40b9c254de9a6f12ff38f3293fc2`. Seed 20261217 fixes 1,240 weighted and 120 summary requests. Another 26 reuse the order, reverse order or frequency representation of observations in the [NIST StRD collection](https://www.itl.nist.gov/div898/strd/). The hypotheses are our own. The remaining 36 cover translations, cancellation, boundaries and 11 expected refusals.
+* The [independent calculation](../../scripts/decimal-inference-reference.py) uses Python Decimal at precision 140 for the totals, residuals and contrasts, with SciPy for distribution functions. The relative limits are 2 × 10⁻³³ for returned locations, 3 × 10⁻¹⁵ for sample deviations, 5 × 10⁻¹³ for standard errors, degrees of freedom and test statistics, 5 × 10⁻¹⁰ for critical values and 2 × 10⁻⁹ for probabilities. Expected zeros must be zero. Both interval endpoints must straddle the estimate. Compare each half-width to the reference radius within 6 × 10⁻¹⁰ relative error. A check against the full coordinate alone can miss a collapsed interval.
+* The comparison covers 17,660 checks. A second pass deliberately changes a probability, collapses a confidence interval and accepts a bad request in memory. All three errors must be detected. Leave the original observations untouched.
+* Browser checks use the rendered calculator and companion. For 0 and 2 against zero, the t statistic is 1 with one degree of freedom. Each shaded tail represents 0.25. The test checks geometric area independently of the displayed probability. Sampling the curve is approximate and the graph has finite extent.
+
+The older binary64 comparison, including any differences against the original source digits, remains a separate measure. These examples establish behavior for specified inputs. They confer no certification or guarantee about other data or the assumptions of a particular study.

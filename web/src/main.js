@@ -8,7 +8,7 @@
  */
 
 import { bindDiagnostics } from "./diagnostics-ui.js";
-import { engineCall, historySnapshot, getEngineMeta, getEngineMode, getEngineHealth, initEngine } from "./engine.js";
+import { engineCall, fullHistoryResult, historySnapshot, getEngineMeta, getEngineMode, getEngineHealth, initEngine } from "./engine.js";
 import { savedWarnings } from "./tools/scientific-errors.js";
 import { worksheetPreview } from "./tools/worksheet.js";
 import { graphInputs, graphWorkingLines, savedFunctionGraph } from "./tools/function-recall.js";
@@ -1451,8 +1451,8 @@ async function boot() {
       },
     });
     copyBtn.addEventListener("click", () => {
-      const value = historySnapshot(entry)?.result ?? entry.result;
-      const warnings = savedWarnings(capsule).filter(w => !value.includes(w));
+      const value = fullHistoryResult(entry);
+      const warnings = savedWarnings(capsule, value);
       copyToClipboard([value, ...warnings].join("\n"), copyBtn, "⧉", "✓");
     });
 
@@ -1518,7 +1518,7 @@ async function boot() {
     }
 
     const expression = el("div", { className: "history-inputs num-ltr", text: entry.expression });
-    const full = historySnapshot(entry)?.result;
+    const full = fullHistoryResult(entry);
     const clipped = typeof full === "string" && full.length > entry.result.length && full.startsWith(entry.result);
     const result = el("div", { className: "history-result num-ltr", text: (graph ? "≈ " : "") + entry.result + (clipped ? "…" : "") });
     if (entry.tool === "percent") {

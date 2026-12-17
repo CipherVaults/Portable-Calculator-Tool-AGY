@@ -10,7 +10,9 @@ Verify complex real parts through the complex evaluator and lists of angles in *
 
 Use the [percentage change boundary tests](../../crates/pcalc-api/tests/percentage_change.rs) with the [recorded input rules](../SCIENTIFIC_METHODS_AND_LIMITS.md#percentage-change-and-the-original-digits). Preserve the archived request body exactly. A browser can round it before a calculator sees the second value.
 
-Next, separate loss in the original statistical inputs from error in the algorithm and loss when a probability is displayed. Keep the source values and reference limits fixed. Check that a user can see and reuse the best available answer, or identify why the calculator cannot represent it.
+For Statistics, repeat the [decimal inference comparison](STATISTICAL_REFERENCE_CHECKS.md#decimal-mean-tests-and-confidence-intervals), the [browser scenarios](../../scripts/decimal-statistics-qa.mjs) with and without `--single`, and Restore versus Recalculate after editing the selected list. A stored summary uses its original fields.
+
+Next, check discrete inputs at the edge of representable precision. Include proportions, frequency counts and ANOVA factor labels. Verify that near-integer observations cannot become a different category after parsing. Keep the source values and reference limits fixed.
 
 Keep the two strict tail discrepancies and eleven legacy precision cases visible. The remaining work includes installer and Linux testing, physical device and accessibility review, independent import recovery verification and owner acceptance. Keep release decisions separate.
 

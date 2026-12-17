@@ -1,5 +1,5 @@
 import { plotDefaults } from "./plot-preferences.js";
-import { engineCall, historySnapshot } from "../engine.js";
+import { engineCall, fullHistoryResult, historySnapshot } from "../engine.js";
 import { calculationNotice, savedWarnings, scientificErrorMessage } from "./scientific-errors.js";
 import { el, byId, focusableWithin, copyToClipboard } from "../dom.js";
 import { buildIcon } from "../icons.js";
@@ -279,11 +279,18 @@ export function initScientificTool({
     if (!statLab) {
       statLab = createStatLab({
         listBook, changeTab, changed: () => session.schedule(), angle: () => angleUnit,
-        recordStatResult: (expression, result, inputs, outcome) => recordHistory({
-          tool:"scientific", calculator:"scientific", surface, expression, result,
-          inputs:{...inputs, capsule:makeCapsule({unit:angleUnit,seed,bindings:Object.fromEntries(symbols),...outcome})},
-          ref:{traceLines:[expression,result]},
-        }),
+        recordStatResult: (expression, numbers, details, inputs, outcome) => {
+          const capsule = makeCapsule({unit:angleUnit,seed,bindings:Object.fromEntries(symbols),...outcome});
+          const preview = numbers.join(" · ") || expression;
+          const result = [preview, ...details].join("\n");
+          return recordHistory({
+            tool:"scientific", calculator:"scientific", surface, expression, result:preview,
+            instrumentState: {
+              version: 1, mode: "stats", settings: settings(), inputs: { ...inputs, capsule },
+              result, steps: [expression, ...numbers, ...details],
+            },
+          });
+        },
         saveFunction: (slot, formula, radians) => {
           const saved = graph.storeRegression(slot, formula, radians);
           if (saved) session.schedule();
@@ -3138,7 +3145,7 @@ export function initScientificTool({
       setApp("stat",data.statTab);
       dataLab().restore(data);
       if (recalculate) await dataLab().calculate();
-      else dataLab().showOriginal(entry.result);
+      else dataLab().showOriginal(fullHistoryResult(entry), entry.expression);
       return "card-scientific";
     }
     const distributions = {

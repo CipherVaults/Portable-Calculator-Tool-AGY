@@ -1,4 +1,5 @@
 import { engineCall } from "../engine.js";
+import { boundedDecimalInteger } from "../locale-number.js";
 import { scientificErrorMessage } from "./scientific-errors.js";
 import { localizeDigits, t } from "../i18n.js";
 
@@ -125,17 +126,8 @@ export function worksheetHistoryRow(row) {
 // destination. Check the written decimal scale before converting a bounded
 // index, count, endpoint or seed. Keep 2.0 and 20e-1 valid.
 function worksheetInteger(input, min, max, errorKey = "sci.integerRange") {
-  const text = String(input ?? "").trim().replace("−", "-");
-  if (worksheetDecimal.test(text)) {
-    const [mantissa, exponent = "0"] = text.split(/[eE]/);
-    const fraction = mantissa.split(".")[1] ?? "";
-    const digits = mantissa.replace(/^[+-]/, "").replace(".", "");
-    const significant = digits.replace(/0+$/, "");
-    if (!significant || digits.length - significant.length + Number(exponent) >= fraction.length) {
-      const value = Number(text);
-      if (Number.isSafeInteger(value) && min <= value && value <= max) return value;
-    }
-  }
+  const value = boundedDecimalInteger(input, min, max);
+  if (value !== null) return value;
   throw Error(t(errorKey, { min: localizeDigits(String(min)), max: localizeDigits(String(max)) }));
 }
 
