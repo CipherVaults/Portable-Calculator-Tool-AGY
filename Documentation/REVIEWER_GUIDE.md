@@ -66,6 +66,12 @@ Use `python3` if that is the interpreter on the host. The stress runner honors `
 * The manual suite checks the rendered book and replays 66 catalog entries, 57 menu cases, all nine conic forms, all nine financial modes and ten spreadsheet expressions through the single-file interface. It checks labels, representative results, rounding and ranges for random output. It does not replace the independent numerical oracle or a human review of terminology.
 * Check the actual delivered build again. A browser test does not exercise a native window or a physical touchscreen. A clean exit on one machine gives no result for abnormal shutdown on another.
 
+### Trace a spreadsheet error
+
+Enter `=1/0` in A1 and `=A1+2` in B1. Select B1 and check that the formula editor identifies A1. Follow the reference, replace the formula in A1 with 3 and press EXE. B1 should now read 5. Return to B1. Verify that History shows the selected result without saving the return button. With manual recalculation enabled, refresh the sheet before interpreting any error.
+
+For `calc.sheet.recalculate`, the original cell `error` remains stable. The optional `cause` gives the numeric failure code or identifies the failing reference by address. In `=IF(1,5,A1)`, the inactive branch does not read A1. Cycles are a separate structural check. The dependency graph includes both branches. See [the focused API tests](../crates/pcalc-api/tests/formula_parity.rs) and [the UI reference cases](pbs/V3_REVIEW_INDEX.md).
+
 ### Check payment amounts and rounding
 
 In Percentage, set the bill to 10, the tip to 0 and the number of people to 3. The payment groups should give 1 × 3.34 + 2 × 3.33 = 10.00. The rounded average of 3.33 alone would leave a shortfall of 0.01. Repeat with a bill of 10.01. Now two people pay 3.34. The person who pays the extra hundredth is up to the group.

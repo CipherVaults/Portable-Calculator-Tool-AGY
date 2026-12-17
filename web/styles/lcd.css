@@ -777,6 +777,58 @@
   padding: 0.22em 0.4em;
   text-align: start;
 }
+.sheet-output {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+}
+.sheet-scroll {
+  flex: 1;
+  min-block-size: 3.6em;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.sheet-scroll .lcd-data {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.sheet-scroll .lcd-data :is(td, th) {
+  border-block-start: 0;
+  border-inline-start: 0;
+}
+.sheet-scroll .lcd-data thead {
+  z-index: 2;
+}
+.sheet-scroll .lcd-data th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  color: var(--lcd-active-ink);
+  background: var(--lcd-active-bg);
+}
+.sheet-scroll .lcd-data td {
+  min-inline-size: 2.2em;
+}
+.lcd-data [data-sheet-error] {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sheet-context {
+  padding: .22em .4em;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.sheet-context bdi {
+  font-weight: 700;
+}
+#sciLcdViewport .sheet-context button {
+  display: inline-block;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .14em;
+  padding-inline: .25em;
+}
 .lcd-data thead {
   position: sticky;
   inset-block-start: 0;

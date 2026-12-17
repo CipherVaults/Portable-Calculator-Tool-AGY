@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
+import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
 import { findLocalBrowser } from "./browser-boot.mjs";
 import { operationCases, conicExamples, sheetExamples, financialExamples } from "./manual-operations.mjs";
 import { chapterOrder, languageMenu, functionExamples } from "../Documentation/manual-source/examples.mjs";
@@ -181,6 +182,46 @@ async function checkForms(page) {
   await put("A3", "6", "6");
   for (const [expr, value] of sheetExamples) await put("B1", expr, value);
   console.log("Spreadsheet OK: " + sheetExamples.length + " cell formulas.");
+}
+
+// Keep live labels and the actual input in sync when the user switches
+// languages. Rebuilding the form would lose the draft, selection or focus.
+async function checkSheetLanguage(page) {
+  const lcd = page.locator("#sciLcd");
+  const field = lcd.locator("[data-field=source]");
+  const pick = addr => lcd.locator('[data-address="' + addr + '"]').click();
+  const choose = async lang => {
+    await page.evaluate(code => {
+      const menu = document.getElementById("settingsLangSelect");
+      menu.value = code;
+      menu.dispatchEvent(new Event("change", { bubbles: true }));
+    }, lang);
+    await page.waitForFunction(code => document.documentElement.lang === code, lang);
+  };
+  for (const [addr, source] of [["A8", "=1/0"], ["B8", "=A8+2"]]) {
+    await pick(addr);
+    await field.fill(source);
+    await page.locator('[data-key-id="exe"]').click();
+    await lcd.locator('[data-address="' + addr + '"][data-sheet-error]').waitFor();
+  }
+  await pick("B8");
+  for (const [lang] of languageMenu) {
+    await choose(lang);
+    const labels = I18N_CATALOGS[lang];
+    assert.equal(await field.evaluate(f => f.closest("label").querySelector("span").textContent), labels["lcd.formula"]);
+    assert.equal(await lcd.locator('[data-sheet-jump="A8"]').textContent(), labels["lcd.sheetGo"].replace("{{cell}}", "A8"));
+    assert.equal(await field.inputValue(), "=A8+2");
+  }
+  await field.fill("=A8+21");
+  await field.focus();
+  await field.evaluate(f => f.setSelectionRange(2, 4));
+  for (const lang of ["ja", "ar", "en"]) {
+    await choose(lang);
+    assert.deepEqual(await field.evaluate(f => [f.value, f.selectionStart, f.selectionEnd,
+      document.activeElement === f, f.hasAttribute("aria-invalid")]), ["=A8+21", 2, 4, true, false]);
+    assert.equal(await lcd.locator("[data-sheet-jump]").count(), 0);
+  }
+  console.log("Spreadsheet labels and repair links in all languages, draft and selection preserved.");
 }
 
 async function checkStatistics(page) {
@@ -528,6 +569,7 @@ export async function checkReference() {
     const { entries, panels } = await answers(page);
     console.log("Offline answer tables OK: " + entries + " CATALOG examples, " + panels + " menu results.");
     await checkForms(page);
+    await checkSheetLanguage(page);
     await checkStatistics(page);
     await navigation(page);
     assert.deepEqual(problems, []);

@@ -117,7 +117,19 @@ pub struct OutputCell {
     value: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cause: Option<FormulaCause>,
 }
+
+/// Retain the original error category for clients that only use `error`.
+/// A cell address is present only when evaluating that reference failed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+struct FormulaCause {
+    code: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    address: Option<String>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct Output {
     revision: u32,
@@ -163,6 +175,9 @@ struct Cells<'a> {
     bindings: &'a BTreeMap<String, Dec>,
     angle: AngleUnit,
     budget: &'a StdCell<usize>,
+    // The static dependency list includes unused IF branches. Record the
+    // reference when it is actually read, without scanning the graph again.
+    failed_read: StdCell<Option<(&'static str, Address)>>,
 }
 
 impl Cells<'_> {
@@ -179,6 +194,7 @@ impl Cells<'_> {
         self.charge(1)?;
         match self.results.get(&address) {
             Some(cell) if cell.error.is_some() => {
+                self.failed_read.set(Some(("dependency_error", address)));
                 Err(invalid("Referenced cell contains an error."))
             }
             Some(cell) => Ok(cell.value.as_ref()),
@@ -195,11 +211,15 @@ impl Context for Cells<'_> {
         if let Some(&n) = self.bindings.get(name) {
             return Ok(n);
         }
-        match self.value(Address::parse(name)?)? {
+        let address = Address::parse(name)?;
+        match self.value(address)? {
             None => Ok(Dec::ZERO),
             Some(Value::Number(n)) => Ok(*n),
             Some(Value::Boolean(b)) => Ok(Dec::from_i64(i64::from(*b))),
-            _ => Err(invalid("Arithmetic requires a numeric cell.")),
+            Some(Value::Text(_)) => {
+                self.failed_read.set(Some(("text_operand", address)));
+                Err(invalid("Arithmetic requires a numeric cell."))
+            }
         }
     }
     fn call(&self, name: &str, args: &[Expr]) -> Result<Dec> {
@@ -487,36 +507,43 @@ fn evaluate_cell(
             source: source.to_owned(),
             value: None,
             error: Some("invalid_formula"),
+            cause: None,
         });
     }
     if let Some(expr) = &info.expression {
-        let (value, error) = match worksheet_value(
-            expr,
-            &Cells {
-                results: out,
-                angle,
-                budget,
-                bindings,
-            },
-        ) {
-            Ok(v) => (Some(v), None),
+        let cells = Cells {
+            results: out,
+            angle,
+            budget,
+            bindings,
+            failed_read: StdCell::new(None),
+        };
+        let (value, error, cause) = match worksheet_value(expr, &cells) {
+            Ok(v) => (Some(v), None, None),
             Err(calc_num::NumError::Domain(reason))
                 if reason == "Worksheet evaluation budget exceeded." =>
             {
                 return Err(invalid("Worksheet evaluation budget exceeded."));
             }
-            Err(calc_num::NumError::Domain(reason))
-                if reason == "Referenced cell contains an error." =>
-            {
-                (None, Some("dependency_error"))
+            Err(reason) => {
+                let (code, address) = match cells.failed_read.get() {
+                    Some((code, address)) => (code, Some(address.label())),
+                    None => (reason.code(), None),
+                };
+                let category = if code == "dependency_error" {
+                    "dependency_error"
+                } else {
+                    "formula_error"
+                };
+                (None, Some(category), Some(FormulaCause { code, address }))
             }
-            Err(_) => (None, Some("formula_error")),
         };
         Ok(OutputCell {
             address: adr.label(),
             source: source.to_owned(),
             value,
             error,
+            cause,
         })
     } else {
         let (committed_source, value) = commit_entry(source, angle, bindings);
@@ -525,6 +552,7 @@ fn evaluate_cell(
             source: committed_source,
             value: Some(value),
             error: None,
+            cause: None,
         })
     }
 }
@@ -599,6 +627,7 @@ fn calculate(grid: &Grid, angle: AngleUnit, bindings: &BTreeMap<String, Dec>) ->
                         source: source.clone(),
                         value: None,
                         error: Some("circular_reference"),
+                        cause: None,
                     },
                 );
                 cycle_nodes.push(adr);

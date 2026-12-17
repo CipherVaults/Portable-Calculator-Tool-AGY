@@ -16,6 +16,101 @@ fn sheet(cells: Value, fill: Value, bindings: Value) -> Value {
     reply["result"]["cells"].clone()
 }
 
+#[test]
+fn sheet_errors_identify_the_evaluated_reference_and_preserve_error_codes() {
+    let c = sheet(
+        json!([
+            {"address":"A1","source":"=1/0"},
+            {"address":"B1","source":"=A1+1"},
+            {"address":"C1","source":"=C1+1"},
+            {"address":"D1","source":"=2+)"},
+            {"address":"A2","source":"=IF(1,7,A1)"},
+            {"address":"B2","source":"=IF(0,A1,$D$1)"},
+            {"address":"C2","source":"=SUM(B1:D1)"},
+            {"address":"D2","source":"=sqrt(-1)"},
+            {"address":"A3","source":"text"},
+            {"address":"B3","source":"=A3*3"},
+            {"address":"C3","source":"=A3"},
+            {"address":"D3","source":"=CELLIF(1,D1,A1)+1"}
+        ]),
+        Value::Null,
+        json!({}),
+    );
+    let at = |address: &str| {
+        c.as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["address"] == address)
+            .unwrap()
+    };
+    for (addr, code, detail) in [
+        ("A1", "formula_error", json!({"code":"divide_by_zero"})),
+        (
+            "B1",
+            "dependency_error",
+            json!({"code":"dependency_error","address":"A1"}),
+        ),
+        ("C1", "circular_reference", Value::Null),
+        ("D1", "invalid_formula", Value::Null),
+        (
+            "B2",
+            "dependency_error",
+            json!({"code":"dependency_error","address":"D1"}),
+        ),
+        (
+            "C2",
+            "dependency_error",
+            json!({"code":"dependency_error","address":"B1"}),
+        ),
+        ("D2", "formula_error", json!({"code":"domain_error"})),
+        (
+            "B3",
+            "formula_error",
+            json!({"code":"text_operand","address":"A3"}),
+        ),
+        (
+            "D3",
+            "dependency_error",
+            json!({"code":"dependency_error","address":"D1"}),
+        ),
+    ] {
+        let cell = at(addr);
+        assert_eq!(cell["error"], code, "{cell}");
+        assert_eq!(cell["cause"], detail, "{cell}");
+        assert_eq!(cell["value"], Value::Null);
+    }
+    for (addr, value) in [("A2", "7"), ("A3", "text"), ("C3", "text")] {
+        assert_eq!(at(addr)["value"], value);
+        assert!(at(addr).get("cause").is_none() && at(addr).get("error").is_none());
+    }
+}
+
+#[test]
+fn sheet_errors_clear_after_fixing_a_distant_precedent() {
+    for (source, bad) in [("=1/0", true), ("3", false)] {
+        let reply = call(
+            "calc.sheet.recalculate",
+            json!({
+                "version":1,"revision":7,"angleUnit":"deg",
+                "cells":[{"address":"A1","source":"=Z999+1"},{"address":"Z999","source":"=1/0"}],
+                "edits":[{"address":"Z999","sourceOrNull":source}]
+            }),
+        );
+        assert_eq!(reply["ok"], "true", "{reply}");
+        let cells = &reply["result"]["cells"];
+        assert_eq!(cells[0]["source"], "=Z999+1");
+        if bad {
+            assert_eq!(cells[0]["cause"]["address"], "Z999");
+        } else {
+            assert_eq!(cells[0]["value"], "4");
+            assert_eq!(cells[1]["value"], "3");
+            for i in 0..2 {
+                assert!(cells[i].get("cause").is_none() && cells[i].get("error").is_none());
+            }
+        }
+    }
+}
+
 fn rule(name: &str, expression: &str) -> Value {
     json!({"id":name,"order":0,"rhs":expression,"seeds":[]})
 }

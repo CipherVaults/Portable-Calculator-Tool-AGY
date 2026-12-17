@@ -217,7 +217,8 @@ for (const file of walkJs(SRC_DIR)) {
   const rel = relative(ROOT, file).replace(/\\/g, "/");
   if (rel.endsWith("web/src/i18n-catalogs.js")) continue;
   const text = readFileSync(file, "utf8");
-  for (const m of text.matchAll(/\bt\(\s*["']([^"']+)["'](?:\s*,\s*\{([^}]*)\})?\s*\)/g)) {
+  // Include text bound to live LCD controls as well as direct translations.
+  for (const m of text.matchAll(/\b(?:t|translated)\(\s*["']([^"']+)["'](?:\s*,\s*\{([^}]*)\})?\s*\)/g)) {
     const key = m[1];
     referenced.add(key);
     if (!Object.prototype.hasOwnProperty.call(catalogs.en, key)) {

@@ -709,7 +709,7 @@ async function auxiliaryCases({ observe, open, tab, field, key, loc, read, page 
   for (const c of cases.filter((c) => c.op === "calc.sheet.recalculate")) {
     const cyclic = c.id === "sheet-cycle";
     const expected = cyclic
-      ? ["#circular_reference", "#circular_reference"]
+      ? [["circular_reference", "! Cycle", true], ["circular_reference", "! Cycle", true]]
       : c.req.cells.map((_, i) => c.checks["cells." + i + ".value"]);
     await observe(
       c.id,
@@ -728,7 +728,15 @@ async function auxiliaryCases({ observe, open, tab, field, key, loc, read, page 
         if (c.id !== "sheet-edited")
           for (const { address, source } of c.req.cells) await write(address, source);
         for (const { address, sourceOrNull } of c.req.edits || []) await write(address, sourceOrNull);
-        return Promise.all(c.req.cells.map((x) => read('[data-address="' + x.address + '"]')));
+        return Promise.all(c.req.cells.map((x) => {
+          const selector = '[data-address="' + x.address + '"]';
+          // Check both the stable error code and the plain-language English display.
+          if (cyclic) return loc(selector).evaluate(cell => [
+            cell.dataset.sheetError, cell.innerText.trim(),
+            cell.title.includes("refers back") && cell.getAttribute("aria-label") === cell.title,
+          ]);
+          return read(selector);
+        }));
       },
       { relative: c.rtol, absolute: c.atol },
     );
@@ -756,6 +764,39 @@ async function auxiliaryCases({ observe, open, tab, field, key, loc, read, page 
         seen.push(await read(cell));
       }
       return seen;
+    },
+  );
+  await observe(
+    "sheet-repair-ui",
+    "Follow a failed formula to the cell it reads, fix the divisor, then return to the result.",
+    ["formula_error", "divide_by_zero", "dependency_error", "D7", "=1/0", true, "true", "4", "9", false],
+    async () => {
+      await open("sheet");
+      await tab("cells");
+      const cell = address => loc('[data-address="' + address + '"]');
+      const source = "[data-field=source]";
+      for (const [address, formula] of [["D7", "=1/0"], ["A8", "=D7+5"]]) {
+        await cell(address).click();
+        await field(source, formula);
+        await key("exe");
+        await cell(address).waitFor();
+      }
+      const found = [
+        await cell("D7").getAttribute("data-sheet-error"),
+        await cell("D7").getAttribute("data-sheet-cause"),
+        await cell("A8").getAttribute("data-sheet-error"),
+      ];
+      await cell("A8").click();
+      await loc('[data-sheet-jump="D7"]').click();
+      found.push(await loc("[data-field=address]").inputValue(), await loc(source).inputValue());
+      await field(source, "4");
+      found.push((await loc(source).getAttribute("aria-invalid")) === null);
+      await key("exe");
+      await loc('[data-sheet-jump="A8"]').click();
+      found.push(await cell("A8").getAttribute("aria-selected"),
+        await read("[data-address=D7]"), await read("[data-address=A8]"),
+        await cell("A8").evaluate(item => item.hasAttribute("data-sheet-error")));
+      return found;
     },
   );
   const fib = cases.find((c) => c.id === "fibonacci");

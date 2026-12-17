@@ -2,9 +2,17 @@ import { el, downloadTextFile, updateDraftText, trackDraftComposition } from "..
 import { worksheetCsvText, worksheetReadCsv, worksheetRangePoints, worksheetPlot, worksheetBounds,
   worksheetAddress, worksheetWalk, worksheetRewrite } from "./worksheet-graphs.js";
 import { engineCall } from "../engine.js";
-import { t, normalizeAsciiDigits, localizeDigits, getCurrentLocale, normalizeLocale } from "../i18n.js";
+import { t, applyI18nToDom, normalizeAsciiDigits, localizeDigits, getCurrentLocale, normalizeLocale } from "../i18n.js";
 import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList, translateNumberDraft } from "../locale-number.js";
 
+// Bind labels without replacing the controls. The form can be detached
+// while another LCD tab is open, so refresh it on a language change too.
+function translated(key) {
+  return { text: t(key), dataset: { i18n: key } };
+}
+function captionProps(caption) {
+  return typeof caption === "string" ? { text: caption } : caption;
+}
 function lcdField(parent, caption, value, options) {
   const control = options
     ? el("select")
@@ -12,9 +20,9 @@ function lcdField(parent, caption, value, options) {
         type: "text",
         attrs: { maxlength: 4096, dir: "ltr", autocomplete: "off", spellcheck: "false" },
       });
-  if (options) for (const [id, text] of options) control.append(el("option", { value: id, text }));
+  if (options) for (const [id, text] of options) control.append(el("option", { value: id, ...captionProps(text) }));
   control.value = value;
-  parent.append(el("label", { className: "lcd-field" }, [el("span", { text: caption }), control]));
+  parent.append(el("label", { className: "lcd-field" }, [el("span", captionProps(caption)), control]));
   return control;
 }
 
@@ -27,7 +35,8 @@ function lcdGrid(headers, rows, select) {
   for (const row of rows) {
     const record = el("tr");
     for (const [i, value] of row.entries()) {
-      const cell = el("td", { text: localizeDigits(String(value ?? "")) });
+      const cell = el(select && !i ? "th" : "td", { text: localizeDigits(String(value ?? "")) });
+      if (select && !i) cell.setAttribute("scope", "row");
       if (select && i) select(cell, body.children.length, i - 1);
       record.append(cell);
     }
@@ -60,7 +69,12 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       updateDraftText(field, next.raw);
       locales.set(key, next.locale);
     }
+    applyI18nToDom(inputs);
     submit.textContent = t("action.calculate");
+    if (id === "sheet" && sheetCells.length) {
+      drawSheet();
+      syncCompanion();
+    }
   }
   function resetLocales(saved) {
     composing.clear();
@@ -225,11 +239,17 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     const title=t(id==="sheet"?"lcd.sheet":"lcd.recursion");
     const children=[el("h2",{text:title})];
     if (activePlot) children.push(worksheetPlot(activePlot.series,activePlot.title));
+    if (id === "sheet") {
+      const issue = explainCell(selected);
+      if (issue) children.push(el("p", { className: "sheet-context" }, [
+        el("bdi", { text: selected, attrs: { dir: "ltr" } }), " · ", issue.help,
+      ]));
+    }
     const data=output.querySelector("table")?.cloneNode(true);
     if(data){
       for(const cell of data.querySelectorAll("[data-address]")){
         const addr=cell.dataset.address;delete cell.dataset.address;
-        cell.addEventListener("click",()=>{sheetSelect(addr);changeTab("formula");});
+        cell.addEventListener("click",()=>{sheetSelect(addr);syncCompanion();changeTab("formula");});
       }
       children.push(data);
     }
@@ -259,12 +279,101 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     return result.values;
   }
   const sheetAddress = /^[A-Z][1-9]\d{0,2}$/;
+  // Keep machine codes and raw cell values out of localized display strings.
+  const issues = new Map();
+  let returnAddress = "";
+  let formulaNote, gridNote;
+  function explainCell(address) {
+    const issue = issues.get(address);
+    if (stale || !issue) return null;
+    const { error, cause } = issue;
+    const code = cause?.code || error;
+    const ref = sheetAddress.test(cause?.address) ? cause.address : "";
+    const vars = { cell: ref };
+    if (code === "circular_reference") return { label: t("lcd.sheetCycle"), help: t("lcd.sheetCycleHelp") };
+    if (code === "invalid_formula") return { label: t("lcd.sheetSyntax"), help: t("lcd.sheetSyntaxHelp") };
+    if (code === "divide_by_zero") return { label: "÷0", help: t("lcd.sheetZeroHelp") };
+    if (code === "overflow") return { label: t("lcd.sheetLimit"), help: t("lcd.sheetHighHelp") };
+    if (code === "underflow") return { label: t("lcd.sheetLimit"), help: t("lcd.sheetLowHelp") };
+    if (ref && code === "dependency_error") return { label: ref, help: t("lcd.sheetRefHelp", vars), ref };
+    if (ref && code === "text_operand") return { label: ref, help: t("lcd.sheetTextHelp", vars), ref };
+    return { label: t("lcd.sheetValue"), help: t("lcd.sheetValueHelp") };
+  }
+  function sheetUnedited() {
+    return value("address").toUpperCase() === selected &&
+      value("source") === (sources.get(selected) || "");
+  }
+  function followReference(address, back) {
+    if (!sheetUnedited() || stale || !sheetAddress.test(address)) return;
+    const from = back ? "" : returnAddress || selected;
+    sheetSelect(address);
+    returnAddress = from;
+    drawSheet();
+    syncCompanion();
+    changeTab(back ? "cells" : "formula");
+    if (back) revealSelection();
+    else fields.get("source").focus();
+  }
+  function showIssue(node, issue, editor) {
+    if (!node) return;
+    const dirty = !sheetUnedited();
+    const children = [];
+    if (issue && !(editor && dirty)) {
+      children.push(el("bdi", { text: selected, attrs: { dir: "ltr" } }), " · ", issue.help);
+    }
+    const button = (address, back) => {
+      const text = back ? t("lcd.sheetBack", { cell: address }) : t("lcd.sheetGo", { cell: address });
+      const jump = el("button", { type: "button", text, dataset: { sheetJump: address } });
+      jump.addEventListener("click", () => followReference(address, back));
+      children.push(" ", jump);
+    };
+    if (!dirty && !stale) {
+      if (editor && issue?.ref) button(issue.ref, false);
+      if (returnAddress && returnAddress !== selected) button(returnAddress, true);
+    }
+    node.replaceChildren(...children);
+    node.hidden = !children.length;
+  }
+  function updateSheetFeedback() {
+    if (!formulaNote) return;
+    const issue = explainCell(selected);
+    showIssue(formulaNote, issue, true);
+    showIssue(gridNote, issue, false);
+    const source = fields.get("source");
+    if (issue && sheetUnedited()) {
+      source.setAttribute("aria-invalid", "true");
+      source.setAttribute("aria-describedby", formulaNote.id);
+    } else {
+      source.removeAttribute("aria-invalid");
+      source.removeAttribute("aria-describedby");
+    }
+  }
+  function revealSelection() {
+    if (!output.isConnected) return;
+    const pane = output.querySelector(".sheet-scroll");
+    const cell = pane?.querySelector('[data-address="' + selected + '"]');
+    if (!cell) return;
+    // Scroll only the grid. Keep the row and column headings in view and
+    // leave the explanation and the surrounding page where they are.
+    const frame = pane.getBoundingClientRect();
+    const rect = cell.getBoundingClientRect();
+    const top = frame.top + pane.querySelector("thead").getBoundingClientRect().height;
+    const left = frame.left + cell.parentElement.cells[0].getBoundingClientRect().width;
+    const bottom = frame.top + pane.clientHeight;
+    const right = frame.left + pane.clientWidth;
+    if (rect.top < top) pane.scrollTop += Math.floor(rect.top - top);
+    else if (rect.bottom > bottom) pane.scrollTop += Math.ceil(rect.bottom - bottom);
+    if (rect.left < left || rect.width > right - left) pane.scrollLeft += Math.floor(rect.left - left);
+    else if (rect.right > right) pane.scrollLeft += Math.ceil(rect.right - right);
+  }
   function sheetSelect(address) {
     if (!sheetAddress.test(address)) return;
     selected = address;
+    returnAddress = "";
     if (fields.has("range")) fields.get("range").value = address;
     fields.get("address").value = address;
     fields.get("source").value = sources.get(address) || "";
+    updateSheetFeedback();
     output
       .querySelectorAll("[data-address]")
       .forEach((cell) => cell.setAttribute("aria-selected", String(cell.dataset.address === address)));
@@ -282,6 +391,15 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     const grid = lcdGrid(["", ...cols], rows, (cell, r, c) => {
       const addr = cols[c] + (r + firstRow);
       cell.dataset.address = addr;
+      const issue = explainCell(addr);
+      if (issue) {
+        const { error, cause } = issues.get(addr);
+        cell.dataset.sheetError = error;
+        cell.dataset.sheetCause = cause?.code || error;
+        cell.title = addr + " · " + issue.help;
+        cell.setAttribute("aria-label", cell.title);
+        cell.replaceChildren("! ", el("bdi", { text: issue.label, attrs: { dir: "auto" } }));
+      }
       if (tags.has(addr)) {
         cell.dataset.statColor = String(tags.get(addr));
         cell.classList.add("sheet-highlight-" + tags.get(addr));
@@ -308,21 +426,25 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
           return;
         }
         sheetSelect(addr);
+        syncCompanion();
         changeTab("formula");
       });
     });
-    output.replaceChildren(...(stale ? [el("strong", {text:t("sci.stale")})] : []),grid);
+    updateSheetFeedback();
+    const scroll = el("div", { className: "sheet-scroll", attrs: { dir: "ltr" } }, grid);
+    output.replaceChildren(...(stale ? [el("strong", {text:t("sci.stale")})] : []), gridNote, scroll);
+    revealSelection();
   }
   function drawResult(data) {
     if (id === "sheet") {
       sheetCells = data.cells;
+      issues.clear();
       for (const cell of sheetCells) {
+        if (cell.error) issues.set(cell.address, { error: cell.error.code || cell.error, cause: cell.cause });
         if (!cell.source) sources.delete(cell.address);
         else sources.set(cell.address, cell.source);
       }
-      values = new Map(
-        sheetCells.map((c) => [c.address, c.error ? "#" + (c.error.code || c.error) : c.value]),
-      );
+      values = new Map(sheetCells.map((c) => [c.address, c.value]));
       drawSheet();
     } else if (id === "recursion") {
       sequenceRows = data.rows;
@@ -437,7 +559,19 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       syncCompanion();
       if (show) changeTab(id === "sheet" ? "cells" : id === "recursion" ? "table" : "result");
       if (save) {
-        record?.(id, capture(), output.innerText.slice(0, 512), result.result);
+        // Keep transient navigation buttons out of the saved calculation.
+        // Lead with the selected result, even when the table exceeds 512 characters.
+        let summary;
+        if (id === "sheet") {
+          const issue = explainCell(selected);
+          const resultText = localizeDigits(String(values.get(selected) ?? ""));
+          const first = issue ? selected + " · " + issue.help
+            : resultText ? selected + " = " + resultText : selected;
+          summary = first + "\n" + output.querySelector("table").innerText;
+        } else {
+          summary = output.innerText;
+        }
+        record?.(id, capture(), summary.slice(0, 512), result.result);
       }
     } catch (e) {
       if (ticket === generation) error.textContent = e.message;
@@ -452,10 +586,18 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     return data;
   }
   if (id === "sheet") {
-    add("address", t("lcd.cell"), selected);
-    add("source", t("lcd.formula"), sources.get(selected));
-    function sheetButton(parent, text, run) {
-      const button = el("button",{type:"button",text});
+    add("address", translated("lcd.cell"), selected);
+    output.classList.add("sheet-output");
+    const formula = add("source", translated("lcd.formula"), sources.get(selected));
+    formulaNote = el("div", { className: "sheet-context", id: "sheetFormulaNote", attrs: { role: "status", dir: "auto", hidden: "" } });
+    gridNote = el("div", { className: "sheet-context", attrs: { dir: "auto", hidden: "" } });
+    inputs.append(formulaNote);
+    formula.addEventListener("input", updateSheetFeedback);
+    fields.get("address").addEventListener("input", updateSheetFeedback);
+    function sheetButton(parent, caption, run) {
+      const button = Array.isArray(caption)
+        ? el("button", { type: "button" }, [el("span", caption[0]), " · ", el("span", caption[1])])
+        : el("button", { type: "button", ...caption });
       parent.append(button);
       button.addEventListener("click",async()=>{
         try {error.textContent="";await run();}
@@ -463,21 +605,21 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       });
       return button;
     }
-    add("range", t("sci.range"), selected);
-    const recalc = add("recalc", t("sci.recalculate"), "auto", [["auto",t("sci.automatic")],["manual",t("sci.manual")]]);
-    staleBadge = el("output",{text:t("sci.stale")});
+    add("range", translated("sci.range"), selected);
+    const recalc = add("recalc", translated("sci.recalculate"), "auto", [["auto",translated("sci.automatic")],["manual",translated("sci.manual")]]);
+    staleBadge = el("output",{...translated("sci.stale")});
     staleBadge.hidden = true;
     inputs.append(staleBadge);
-    sheetButton(inputs,t("sci.recalculate"),()=>calculate(false,true,null,true));
+    sheetButton(inputs,translated("sci.recalculate"),()=>calculate(false,true,null,true));
     recalc.addEventListener("change",async()=>{
       if (recalc.value === "auto" && stale && await calculate(false,false,null,true)) staleBadge.hidden = true;
     });
-    const editGroup = el("details",{},[el("summary",{text:t("sci.range")})]);inputs.append(editGroup);
-    sheetButton(editGroup,t("action.copy"),()=>captureRange(false));
-    sheetButton(editGroup,t("sci.cut"),()=>captureRange(true));
-    sheetButton(editGroup,t("sci.keyPaste"),pasteRange);
-    const color = lcdField(editGroup,t("lab.color"),"0",["None","One","Two","Three"].map((k,i)=>[i,t("sci.color"+k)]));
-    sheetButton(editGroup,t("lab.color"),()=>{
+    const editGroup = el("details",{},[el("summary",{...translated("sci.range")})]);inputs.append(editGroup);
+    sheetButton(editGroup,translated("action.copy"),()=>captureRange(false));
+    sheetButton(editGroup,translated("sci.cut"),()=>captureRange(true));
+    sheetButton(editGroup,translated("sci.keyPaste"),pasteRange);
+    const color = lcdField(editGroup,translated("lab.color"),"0",["None","One","Two","Three"].map((k,i)=>[i,translated("sci.color"+k)]));
+    sheetButton(editGroup,translated("lab.color"),()=>{
       const next = new Map(tags);
       worksheetWalk(worksheetBounds(value("range")), address => {
         if (color.value === "0") next.delete(address);else next.set(address,Number(color.value));
@@ -485,34 +627,34 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       if (next.size>2048) throw Error(t("sci.invalid"));
       tags=next;drawSheet();changed();
     });
-    for (const [axis,caption] of [["row",t("lab.row")],["col",t("sci.column")]]) {
-      sheetButton(editGroup,t("lcd.insert")+" · "+caption,()=>shiftSheet(axis,1));
-      sheetButton(editGroup,t("sci.delete")+" · "+caption,()=>shiftSheet(axis,-1));
+    for (const [axis,caption] of [["row",translated("lab.row")],["col",translated("sci.column")]]) {
+      sheetButton(editGroup,[translated("lcd.insert"), caption],()=>shiftSheet(axis,1));
+      sheetButton(editGroup,[translated("sci.delete"), caption],()=>shiftSheet(axis,-1));
     }
-    const sortColumn = lcdField(editGroup,t("sci.column"),"A");
-    for (const ascending of [true,false]) sheetButton(editGroup,t(ascending?"lab.sortUp":"lab.sortDown"),()=>commitSheet(
+    const sortColumn = lcdField(editGroup,translated("sci.column"),"A");
+    for (const ascending of [true,false]) sheetButton(editGroup,translated(ascending?"lab.sortUp":"lab.sortDown"),()=>commitSheet(
       sources, tags, {sort:{range:value("range"),column:sortColumn.value.trim().toUpperCase(),ascending}}));
-    const fillDialog=el("dialog",{className:"lcd-output",attrs:{"aria-label":t("sci.sequenceFill")}});
+    const fillDialog=el("dialog",{className:"lcd-output",attrs:{"aria-label":t("sci.sequenceFill"),"data-i18n-aria-label":"sci.sequenceFill"}});
     const dialogError=el("output",{attrs:{role:"alert"}});
     editGroup.append(fillDialog);
     fields.set("seq",lcdField(fillDialog,"f(x)","x"));
-    fields.set("seqVariable",lcdField(fillDialog,t("db.variable"),"x"));
+    fields.set("seqVariable",lcdField(fillDialog,translated("db.variable"),"x"));
     fields.set("seqStart",lcdField(fillDialog,"x₀","1"));
     fields.set("seqStep",lcdField(fillDialog,"Δx","1"));
     fields.set("seqEnd",lcdField(fillDialog,"xₙ",""));
     fillDialog.append(dialogError);
-    sheetButton(fillDialog,t("lcd.fill"),async()=>{
+    sheetButton(fillDialog,translated("lcd.fill"),async()=>{
       try {if(await sequenceFill())fillDialog.close();}
       catch(e){dialogError.textContent=e.message;}
     });
-    sheetButton(fillDialog,t("action.cancel"),()=>fillDialog.close());
-    sheetButton(editGroup,t("sci.sequenceFill"),()=>{dialogError.textContent="";fillDialog.showModal();});
+    sheetButton(fillDialog,translated("action.cancel"),()=>fillDialog.close());
+    sheetButton(editGroup,translated("sci.sequenceFill"),()=>{dialogError.textContent="";fillDialog.showModal();});
     const listChoices=Array.from({length:26},(_,i)=>[String(i+1),String(i+1)]);
-    fields.set("list",lcdField(editGroup,t("geo.startList"),"1",listChoices));
-    sheetButton(editGroup,t("geo.exportLists"),sendRange);
-    const library = el("details",{},[el("summary",{text:t("sci.workbook")})]);inputs.append(library);
-    fields.set("bookName",lcdField(library,t("geo.name"),""));
-    const saved = lcdField(library,t("sci.workbook"),"",[]);
+    fields.set("list",lcdField(editGroup,translated("geo.startList"),"1",listChoices));
+    sheetButton(editGroup,translated("geo.exportLists"),sendRange);
+    const library = el("details",{},[el("summary",{...translated("sci.workbook")})]);inputs.append(library);
+    fields.set("bookName",lcdField(library,translated("geo.name"),""));
+    const saved = lcdField(library,translated("sci.workbook"),"",[]);
     function bookMenu() {
       saved.replaceChildren(...books.map(book=>el("option",{value:book.name,text:book.name})));
     }
@@ -526,8 +668,8 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       activeBook=name;
       bookMenu();saved.value=name;changed();error.textContent=t("pct.saved");
     }
-    sheetButton(library,t("db.save"),()=>saveBook(false));
-    sheetButton(library,t("sci.newWorkbook"),async()=>{
+    sheetButton(library,translated("db.save"),()=>saveBook(false));
+    sheetButton(library,translated("sci.newWorkbook"),async()=>{
       const name = fields.get("bookName").value.trim();
       if (!name || name.length>64 || books.length>=32 || books.some(book=>book.name===name)) throw Error(t("sci.invalid"));
       if (await commitSheet(new Map(),new Map())) {
@@ -536,8 +678,8 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         bookMenu();saved.value=name;changed();
       }
     });
-    sheetButton(library,t("sci.replaceWorkbook"),()=>saveBook(true));
-    sheetButton(library,t("sci.open"),async()=>{
+    sheetButton(library,translated("sci.replaceWorkbook"),()=>saveBook(true));
+    sheetButton(library,translated("sci.open"),async()=>{
       const book=books.find(b=>b.name===saved.value);
       if(!book)throw Error(t("sci.invalid"));
       if(await commitSheet(new Map(book.cells.map(c=>[c.address,c.source])),new Map(Object.entries(book.tags)))) {
@@ -545,10 +687,10 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       }
     });
     library.addEventListener("toggle",()=>{if(library.open)bookMenu();});
-    const grab = el("button",{type:"button",text:t("bundle.grab")});
+    const grab = el("button",{type:"button",...translated("bundle.grab")});
     grab.addEventListener("click",()=>{grabbing=true;changeTab("cells");});
     inputs.append(grab);
-    const csvFile=el("input",{type:"file",attrs:{accept:".csv,text/csv","aria-label":t("bundle.importCsv")}});
+    const csvFile=el("input",{type:"file",attrs:{accept:".csv,text/csv","aria-label":t("bundle.importCsv"),"data-i18n-aria-label":"bundle.importCsv"}});
     csvFile.addEventListener("change",async()=>{
       const file=csvFile.files[0]; if(!file)return;
       const token=++generation;
@@ -563,19 +705,19 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         changeTab("cells");
       }catch(e){if(token===generation)error.textContent=e.message;}finally{csvFile.value="";}
     });
-    const csvExport=el("button",{type:"button",text:t("action.exportCsv")});
-    const csvMode=add("csvMode",t("lab.csvFormat"),"value",[["value",t("lab.value")],["formula",t("lcd.formula")]]);
+    const csvExport=el("button",{type:"button",...translated("action.exportCsv")});
+    const csvMode=add("csvMode",translated("lab.csvFormat"),"value",[["value",translated("lab.value")],["formula",translated("lcd.formula")]]);
     csvExport.addEventListener("click",()=>{
       if(stale && csvMode.value==="value"){error.textContent=t("sci.stale");return;}
       const cells=csvMode.value==="formula"?serializeCells(sources):sheetCells;
       downloadTextFile("worksheet.csv",worksheetCsvText(cells,{mode:csvMode.value,angleUnit:angle()}),"text/csv;charset=utf-8");
     });
-    inputs.append(el("label",{className:"lcd-field"},[el("span",{text:t("bundle.importCsv")}),csvFile]),csvExport);
-    add("chartRange",t("bundle.chartRange"),"A1:B3");
-    const fillGroup = el("details", {}, [el("summary", { text: t("lcd.fill") })]);
+    inputs.append(el("label",{className:"lcd-field"},[el("span",{...translated("bundle.importCsv")}),csvFile]),csvExport);
+    add("chartRange",translated("bundle.chartRange"),"A1:B3");
+    const fillGroup = el("details", {}, [el("summary", { ...translated("lcd.fill") })]);
     inputs.append(fillGroup);
     const range = lcdField(fillGroup, "A1:D10", "C1:C10");
-    const fillBtn = el("button", { type: "button", text: t("lcd.fill") });
+    const fillBtn = el("button", { type: "button", ...translated("lcd.fill") });
     fillGroup.append(fillBtn);
     fillBtn.addEventListener("click", () => {
       const [topLeft, bottomRight] = range.value.toUpperCase().trim().split(":");
@@ -585,10 +727,13 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         bottomRight: bottomRight || topLeft,
       });
     });
-    fields.get("address").addEventListener("change", () => sheetSelect(value("address").toUpperCase()));
+    fields.get("address").addEventListener("change", () => {
+      sheetSelect(value("address").toUpperCase());
+      syncCompanion();
+    });
   } else if (id === "recursion") {
     add("rhs", "aₙ₊ₛ =", "a(n+1)+a(n)");
-    add("seeds", t("lcd.seeds"), "0,1");
+    add("seeds", translated("lcd.seeds"), "0,1");
     add("rhsB", "bₙ₊ₛ =", "");
     add("seedsB", "b₀, b₁", "1");
     add("rhsC", "cₙ₊ₛ =", "");
@@ -601,9 +746,9 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     add("nSequence","y(n)","a",series.slice(1));
     add("plotX","x","a",series);
     add("plotY","y","b",series);
-    add("exportColumn",t("sci.column"),"a",series);
-    add("list",t("lab.lists"),"1",Array.from({length:26},(_,i)=>[i+1,String(i+1)]));
-    const save = el("button",{type:"button",text:t("bundle.exportList")});
+    add("exportColumn",translated("sci.column"),"a",series);
+    add("list",translated("lab.lists"),"1",Array.from({length:26},(_,i)=>[i+1,String(i+1)]));
+    const save = el("button",{type:"button",...translated("bundle.exportList")});
     save.addEventListener("click",async()=>{
       try {
         if(!await calculate(false,false))return;
@@ -614,11 +759,11 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     });
     inputs.append(save);
   } else if (id === "inequality") {
-    const model = add("model", t("sci.operation"), "polynomial", [
+    const model = add("model", translated("sci.operation"), "polynomial", [
       ["polynomial", "p(x)"],
       ["expression", "f(x), x ∈ [a, b]"],
     ]);
-    add("coefficients", t("lcd.coefficients"), "1,0,-1");
+    add("coefficients", translated("lcd.coefficients"), "1,0,-1");
     add("expression", "f(x)", "sin(x)");
     add("lo", "a", "-4");
     add("hi", "b", "4");
@@ -639,11 +784,11 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     add("a", "A", "42");
     add(
       "radix",
-      t("lcd.base"),
+      translated("lcd.base"),
       "dec",
       ["dec", "hex", "bin", "oct"].map((k) => [k, k.toUpperCase()]),
     );
-    add("width", t("sci.dimensions"), "word", [
+    add("width", translated("sci.dimensions"), "word", [
       ["byte", "8"],
       ["word", "16"],
       ["dword", "32"],
@@ -651,11 +796,11 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     ]);
     add(
       "op",
-      t("sci.operation"),
+      translated("sci.operation"),
       "convert",
       ["convert", "and", "or", "xor", "xnor", "not", "lsh", "rsh"].map((k) => [
         k,
-        k === "convert" ? t("lcd.convert") : k.toUpperCase(),
+        k === "convert" ? translated("lcd.convert") : k.toUpperCase(),
       ]),
     );
     add("b", "B", "1");
@@ -730,6 +875,10 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         return;
       }
       host.replaceChildren(["result", "table", "cells"].includes(tab) ? output : inputs);
+      if (id === "sheet") {
+        updateSheetFeedback();
+        if (tab === "cells") revealSelection();
+      }
     },
     calculate,
     async storeTable(address, rows) {
@@ -772,12 +921,15 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       const r = Math.max(1, Math.min(999, Number(selected.slice(1)) + ({ up: -1, down: 1 }[key] || 0)));
       sheetSelect(String.fromCharCode(65 + c) + r);
       if (!output.querySelector('[aria-selected="true"]')) drawSheet();
-      output.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+      syncCompanion();
+      revealSelection();
       return true;
     },
     capture,
     restore(data, commit = true) {
       if (id === "sheet" && Array.isArray(data.cells)) {
+        returnAddress = "";
+        issues.clear();
         sources.clear();
         for (const cell of data.cells)
           if (cell && typeof cell.address === "string" && typeof cell.source === "string")

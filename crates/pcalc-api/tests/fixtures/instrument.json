@@ -92,5 +92,13 @@
   {"op":"percent.tip","req":{"bill":10,"tipPercent":0,"people":3},"path":"/result/paymentGroups/1/amount","expected":"3.33"},
   {"op":"percent.tip","req":{"bill":"9007199254740993.01","tipPercent":"0","people":"3"},"path":"/result/paymentGroups/1/amount","expected":"3002399751580331.00"},
   {"op":"percent.tip","req":{"bill":"0.01","tipPercent":"0","people":"1e34"},"path":"/result/paymentGroups/1/people","expected":"9999999999999999999999999999999999"},
-  {"op":"percent.tip","req":{"bill":"19.99","tipPercent":"15","people":"4"},"path":"/result/paymentGroups/0/amount","expected":"5.75"}
+  {"op":"percent.tip","req":{"bill":"19.99","tipPercent":"15","people":"4"},"path":"/result/paymentGroups/0/amount","expected":"5.75"},
+  {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"=1/0"}]},"path":"/result/cells/0/cause/code","expected":"divide_by_zero"},
+  {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"=A1+1"}]},"path":"/result/cells/0/error","expected":"circular_reference"},
+  {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"=A1+1"},{"address":"B1","source":"=A1"}]},"path":"/result/cells/1/cause/address","expected":"A1"},
+  {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"=2+)"},{"address":"B1","source":"=1/0"},{"address":"C1","source":"=IF(1,B1,A1)"}]},"path":"/result/cells/2/cause/address","expected":"B1"},
+  {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"=A1"},{"address":"B1","source":"=CELLIF(0,A1,6)"}]},"path":"/result/cells/1/value","expected":"6"},
+  {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"hello"},{"address":"B1","source":"=A1*3"}]},"path":"/result/cells/1/cause/code","expected":"text_operand"},
+  {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"=A1"},{"address":"B1","source":"=sqrt(-1)"}]},"path":"/result/cells/1/cause/code","expected":"domain_error"},
+  {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"=2+)"}]},"path":"/result/cells/0/error","expected":"invalid_formula"}
 ]
