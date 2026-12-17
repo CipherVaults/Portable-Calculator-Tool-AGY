@@ -116,6 +116,8 @@ export const sheetExamples = [
   ["=MEDIAN(A1:A3)", "4"], ["=MIN(A1:A3)", "2"], ["=MAX(A1:A3)", "6"],
   ["=STDEV(A1:A3)", "2"], ["=STDEVP(A1:A3)", "≈ 1.6329931619"],
   ["=A1+$A$1", "4"], ["=IF(A1>0,A1,0)", "2"],
+  ["=2A1", "4"], ["=2E2", "200"], ["=IF(1,7,1/0)", "7"],
+  ["=6/2(1+2)", "1"], ["=6/2*(1+2)", "9"],
 ];
 
 // Each feature is shown as a labelled line on the instrument. Use unequal

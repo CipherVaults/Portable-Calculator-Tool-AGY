@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
+import { getLocaleMeta } from "../web/src/i18n.js";
 import { findLocalBrowser } from "./browser-boot.mjs";
 import { operationCases, conicExamples, sheetExamples, financialExamples } from "./manual-operations.mjs";
 import { chapterOrder, languageMenu, functionExamples } from "../Documentation/manual-source/examples.mjs";
@@ -68,6 +69,9 @@ async function answers(page) {
     return result.value;
   }
   let entries = 0;
+  for (const [text, expected] of [
+    ["6/2(1+2)", "1"], ["6/2*(1+2)", "9"], ["(-8)^(1/3)", "−2"], ["(-8)^(2/3)", "4"],
+  ]) verify(text, await calculate(text), expected);
   for (const [text, expected] of Object.values(functionExamples)) {
     if (text === "Ans+1") assert.equal(await calculate("5"), "5");
     if (text === "List 1") await calculate("{1,2,3}→List 1");
@@ -181,7 +185,23 @@ async function checkForms(page) {
   await put("A2", "4", "4");
   await put("A3", "6", "6");
   for (const [expr, value] of sheetExamples) await put("B1", expr, value);
-  console.log("Spreadsheet OK: " + sheetExamples.length + " cell formulas.");
+  for (const [addr, source] of [["A1", "=1/0"], ["B1", "=A1+2"]]) {
+    await cell(addr).click();
+    await lcd.locator("[data-field=source]").fill(source);
+    await key("exe");
+    await lcd.locator('[data-address="' + addr + '"][data-sheet-error]').waitFor();
+  }
+  await put("C1", "=IF(1,7,A1)", "7");
+  await cell("B1").click();
+  await lcd.locator('[data-sheet-jump="A1"]:visible').click();
+  const source = lcd.locator("[data-field=source]");
+  assert.equal(await source.inputValue(), "=1/0");
+  await source.fill("3");
+  await key("exe");
+  await lcd.locator('[data-sheet-jump="B1"]:visible').click();
+  assert.equal(await cell("B1").textContent(), "5");
+  assert.equal(await cell("B1").getAttribute("data-sheet-error"), null);
+  console.log("Spreadsheet OK: " + sheetExamples.length + " cell formulas, conditional and repair.");
 }
 
 // Keep live labels and the actual input in sync when the user switches
@@ -497,7 +517,20 @@ async function navigation(page) {
     }
     assert.deepEqual(chapters, chapterOrder);
     assert.deepEqual(missing, []);
-    assert.equal(shots, 62);
+    assert.equal(shots, 65);
+    for (const anchor of ["percentage--bill", "spreadsheet--fault", "spreadsheet--address",
+      "scientific-graph-table--roots", "expressions--implicit"]) assert(anchors.includes(anchor), lang + " " + anchor);
+    const bill = page.locator(".reader-live article[data-id=percentage]");
+    const labels = I18N_CATALOGS[lang];
+    const split = "1 × 3.34 + 2 × 3.33 = 10.00".replaceAll(".", getLocaleMeta(lang).decimal);
+    assert.equal(await bill.locator("[data-plate=bill] img").getAttribute("alt"), split);
+    const billText = await bill.textContent();
+    for (const label of ["pct.paymentGroups", "pct.averageShare", "percent.tip.title"])
+      assert(billText.includes(labels[label]), lang + " " + label);
+    const sheet = await page.locator(".reader-live article[data-id=spreadsheet]").textContent();
+    for (const sample of [labels["lcd.sheetGo"].replace("{{cell}}", "A1"),
+      labels["lcd.sheetBack"].replace("{{cell}}", "B1"), "=IF(1,7,A1)", "=2*E2", "=2E2", "=A1+2"])
+      assert(sheet.includes(sample), lang + " " + sample);
     const shared = page.locator(".reader-live article[data-id=dynamic-graph]");
     assert(anchors.includes("distribution--tails"));
     const distribution = page.locator(".reader-live article[data-id=distribution]");
@@ -550,6 +583,38 @@ async function navigation(page) {
   console.log("Manual navigation OK:", totals);
 }
 
+// A short key sequence can fit in a paragraph but overrun its last
+// line when the border is repeated across wrapped fragments.
+async function checkSmallType(page) {
+  const url = pathToFileURL(resolve("target/web/manual/index.html")).href;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url + "?lang=en&theme=terminal&scale=150#expressions--order");
+  for (const [lang] of languageMenu) {
+    await page.locator(".reader-live .reader-lang-select").selectOption(lang, { force: true });
+    await page.locator('.reader-live .reader-pane[lang="' + lang + '"]').waitFor();
+    const issues = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const root = document.querySelector(".reader-live");
+      const lines = [...root.querySelectorAll("article p")];
+      if (!lines.length || document.documentElement.dataset.scale !== "150") return ["missing large text"];
+      const errors = lines.filter(p => p.scrollWidth > p.clientWidth + 2).map(p => p.textContent.slice(0, 50));
+      for (const unit of root.querySelectorAll("article p :is(kbd,bdi)")) {
+        const next = unit.nextSibling;
+        if (next?.nodeType !== Node.TEXT_NODE || !/^[.,!?،؛؟。，！？、：:;…%)）»”」』]/u.test(next.textContent)) continue;
+        const rect = [...unit.getClientRects()].at(-1);
+        if (!rect) continue;
+        const range = document.createRange();
+        range.setStart(next, 0);
+        range.setEnd(next, 1);
+        if (range.getBoundingClientRect().top >= rect.bottom) errors.push(unit.textContent + next.textContent[0]);
+      }
+      return errors;
+    });
+    assert.deepEqual(issues, [], lang + " reader paragraph width and punctuation");
+  }
+  console.log("Manual large text OK: paragraph widths and punctuation in all languages.");
+}
+
 export async function checkReference() {
   const browser = await chromium.launch({ executablePath: findLocalBrowser(), args: ["--mute-audio"] });
   try {
@@ -572,6 +637,7 @@ export async function checkReference() {
     await checkSheetLanguage(page);
     await checkStatistics(page);
     await navigation(page);
+    await checkSmallType(page);
     assert.deepEqual(problems, []);
   } finally {
     await browser.close();

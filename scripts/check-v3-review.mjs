@@ -60,7 +60,8 @@ assert.equal(new Set(ids).size, ids.length);
 const linked = new Set();
 const keys = [];
 const counts = { Examples: 0, Review: 0, Future: 0 };
-for (const line of doc("V3_REVIEW_INDEX.md").split("\n")) {
+const review = doc("V3_REVIEW_INDEX.md");
+for (const line of review.split("\n")) {
   if (!/^\| (?:[A-Z]+-?\d\d|SA3-\d\d) \|/.test(line)) continue;
   const cols = line.split("|").slice(1, -1).map(cell => cell.trim());
   assert.equal(cols.length, 6, line);
@@ -86,5 +87,12 @@ for (const line of doc("V3_REVIEW_INDEX.md").split("\n")) {
 }
 assert.deepEqual(keys, ids, "The review and matrix must name the same rows in order");
 assert.deepEqual(counts, { Examples: 132, Review: 52, Future: 15 });
-assert.equal(linked.size, 271);
+// Match the printed total as well as the individual names. A new link
+// must be reflected in the summary even if it passes the result lookup.
+const stated = review.match(/^\| Examples \| (\d+) \| [^|]*?\b(\d+) distinct case IDs\b/m);
+assert.ok(stated, "Missing example and case counts in the review index");
+assert.equal(Number(stated[1]), counts.Examples, "Example rows in the review summary");
+assert.equal(Number(stated[2]), linked.size, "Distinct case IDs in the review summary");
+assert.ok(linked.has("sheet-repair-ui"), "Spreadsheet navigation evidence is missing");
+assert.ok(linked.size >= 272, "Review coverage decreased");
 console.log("Review index OK", { revision, wasm, rows: keys.length, ...counts, linked: linked.size });

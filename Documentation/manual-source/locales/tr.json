@@ -100,6 +100,9 @@
     "compare": "Son sayıyı yanlış girdiyseniz CE ile silip yeniden yazın. Baştan başlamak için C kullanın. Bellekteki değer ekrandaki sayıdan bağımsızdır."
   },
   "percentage": {
+    "choose": "Hangi yüzde hesabını seçmeliyim?",
+    "payments": "Hesap tutarına `10`, bahşiş oranına `0`, kişi sayısına `3` girin. {payments} satırındaki her çiftin ilk sayısı kişi sayısını gösterir. Bir kişi `3,34`, diğer iki kişi ise kişi başına `3,33` öder. Toplam `10,00` olur.",
+    "average": "Her iki tutarı da kopyalamak için {copy} seçeneğini kullanın. {average} alanı, toplamın üçe bölümünü gösterir. Sonucu {standard} veya {scientific} ekranına aktarırken ortalamanın diğer ondalık basamakları da korunur.",
     "title": "Yüzdeler",
     "body": "Sorunuza uygun işlemi seçin. Değişim hesabında ilk alana eski değeri yazın. Değerleri yer değiştirince payda da değişir. Hızlı oran düğmeleriyle deneme yapıp sonucu veya işlem adımlarını kopyalayın.",
     "tip": "Örneklerde girdiler formdaki sıradadır. İlk değer sıfırsa yüzdesel değişim tanımsızdır. Maliyet üzerine kâr oranı için kârı maliyete, kâr marjı için aynı kârı satış fiyatına bölün.",
@@ -168,6 +171,8 @@
     "resources": "Mat A–Z ve Vct A–Z matris ve vektörleri saklar. Katalog işlevleri ve bağımsız değişken sırasını gösterir. Açı birimi Pol ve Rec için de geçerlidir."
   },
   "expressions": {
+    "implicitTitle": "Parantez önünde çarpma",
+    "implicit": "{calculate}, {sheet} ve {recursion} uygulamalarında `6/2(1+2)` sonucu `1` olur. Hesap makinesi önce `2(1+2)` ifadesini gruplar. Önce bölme yapmak ve `9` sonucunu almak için `6/2*(1+2)` yazın.",
     "mixedEntry": "Önce {shift}, ardından {fractionName} tuşuna basın. Tam kısmı girin. Paya geçmek için {nextPart}, paydaya geçmek için {below} tuşuna basın. Kesirden çıkmak için tekrar {nextPart} tuşuna basın.",
     "grouping": "`2¼` ifadesi `2 + 1/4` anlamına gelir. Giriş satırındaki parantezler iki kısmı bir arada tutar. `6/(2/3)` yazarsanız sonuç `9` olur. Parantez olmadan `6/2/3` işleminin sonucu `1` olur.",
     "clipSelection": "Önce imleci metnin bir ucuna getirin. Seçimi {editKeys} ile genişletin. {ok} tuşuna basıp {copyAction} veya {cutAction} seçeneğini seçin. İptal etmek için {back} tuşuna basın.",
@@ -257,6 +262,8 @@
     "rule": "Tablo en fazla üç kural ve 999 satır kabul eder. Adım sıfır olamaz. Negatif adım satırları ters sırada okur. İstenen hiçbir indis tanımlı ilk değerden önce gelemez. Bir kural gelecekteki bir değeri okuyamaz."
   },
   "scientific-graph-table": {
+    "rootTitle": "Negatif sayıların kökleri",
+    "root": "`x = −8` için `x^(1/3)` sonucu `−2`, `x^(2/3)` sonucu `4` olur. Kesri parantez içinde yazın. `0.3333333333333333` farklı bir üstür ve grafikte negatif `x` değerlerinde boşluk bırakabilir.",
     "title": "Grafik ve tablo",
     "graphTitle": "Grafiği değer tablosuyla karşılaştırma",
     "graphSteps": "{home} tuşuna basıp {graphApp} uygulamasını seçin. {functions} sekmesinde {curve} yazın ve ikinci satırı temizleyin. {exe} tuşuna basın.",
@@ -366,6 +373,12 @@
     "export": "Sütunlar seçtiğiniz listeden başlayarak art arda gelen listelere yazılır. Hangi listelerin veri içerdiğini önceden kontrol edin. Her liste en çok 999 öğe alır."
   },
   "spreadsheet": {
+    "faultTitle": "Hataya yol açan hücreyi bulma",
+    "fault": "Bu örnekte `A1` hücresinde `=1/0`, `B1` hücresinde `=A1+2` bulunur. Tabloda `A1` hücresinde `÷0` görünür. `B1` içindeki adres düzeltilmesi gereken hücreyi gösterir.",
+    "repair": "`B1` hücresini ve ardından {go} seçeneğini seçin. `=1/0` yerine `3` yazıp {exe} tuşuna basın. Elle hesaplama modunda {recalc} seçeneğini kullanın. {backCell} ile `B1` hücresine dönün. Sonuç `5` olur.",
+    "branch": "`IF` işlevinin kullanılmayan dalındaki hata sonucu etkilemez. `A1` içinde hâlâ `=1/0` varken `=IF(1,7,A1)` sonucu `7` olur. Ancak formülün kendi hücresine başvurması döngü oluşturabilir.",
+    "addressTitle": "Hücre adresi mi, üs mü?",
+    "address": "`=2A1` formülü `A1` değerini ikiyle çarpar. `E2` değerini ikiyle çarpmak için `=2*E2` yazın. Çarpma işareti olmadığında `=2E2` ifadesi `2 × 10²`, yani `200` anlamına gelir.",
     "title": "Elektronik tablo",
     "first": "Örnek sayfada birim fiyatı 6 olan iki ürünün toplamı 12’dir. C1 hücresinde {formula} bulunur. Boş bir sayfada ilk satırı oluşturmak için A1’i seçin, formül alanına 2 yazın ve {exe} tuşuna basın. Aynı şekilde B1’e 6, C1’e formülü girin.",
     "check": "C1’de 12 görünmelidir. A1’i 3 yapınca 18 beklenir. Eski değer kalırsa {recalc} kullanın. Başka bir hücre üzerinden bile olsa kendi hücresine dönen formül döngü oluşturur.",

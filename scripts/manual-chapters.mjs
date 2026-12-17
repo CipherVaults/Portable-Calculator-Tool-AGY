@@ -10,6 +10,7 @@ import { DISTRIBUTION_NAMES } from "../web/src/tools/distribution-data.js";
 import { standards, thresholds, strd, checks, books } from "./manual-reference.mjs";
 import { operationTable, errorRows, sheetExamples, conicExamples, financeRows } from "./manual-operations.mjs";
 import { figure, pictures } from "./manual-figures.mjs";
+import { getLocaleMeta } from "../web/src/i18n.js";
 
 assert.equal(new Set(chapterOrder).size, chapterOrder.length);
 assert.deepEqual(Object.keys(conicExamples), Object.keys(conicTemplates));
@@ -102,7 +103,13 @@ export function renderBook(ctx) {
   const appList = ids => ids.map(id => '<bdi>' + esc(app(id)) + '</bdi>').join(" · ");
   const named = text => '<bdi lang="en" dir="ltr">' + esc(text) + '</bdi>';
   const diagram = (id, name) => figure(id, name, esc);
-  const p = (s, extra) => '<p>' + prose(s, extra ? { ...mapped, ...extra } : mapped) + '</p>';
+  const p = (s, extra) => {
+    // After escaping the source, group punctuation with the short key or
+    // expression it follows. Keep punctuation outside the LTR isolate in RTL.
+    const text = prose(s, extra ? { ...mapped, ...extra } : mapped);
+    const term = /(<(bdi|kbd) dir="ltr">[^<]*<\/\2>)([.,!?،؛؟。，！？、：:;…%)）»”」』]+)/gu;
+    return '<p>' + text.replace(term, '<span class="reader-term">$1$3</span>') + '</p>';
+  };
   const list = lines => '<ul>' + lines.map(text => '<li>' + text + '</li>').join("") + '</ul>';
   const callout = (label, s) => '<div class="reader-note"><strong>' + esc(label) + '</strong>' + p(s) + '</div>';
   const withPicture = (text, screen) => '<div class="reader-illustrated"><div>' + text + '</div>' + screen + '</div>';
@@ -183,10 +190,17 @@ export function renderBook(ctx) {
             ["CE / C / ⌫", c.clear], ["Delete / Esc / Backspace", c.clear],
           ].map(([k,label]) => [key(k), esc(label)])) + p(c.tip) + appendices();
         break;
-      case "percentage":
+      case "percentage": {
+        const split = "1 × 3.34 + 2 × 3.33 = 10.00".replaceAll(".", getLocaleMeta(lang).decimal);
         body = p(c.check) + screen("percent", "80 → 100 · +25%", app("percent.change.title")) +
-          h("which", u.control) + p(c.body) + p(c.tip) + appendices() + more(c.recover);
+          h("which", c.choose) + p(c.body) + p(c.tip) +
+          h("bill", app("percent.tip.title")) + p(c.payments, { payments: app("pct.paymentGroups") }) +
+          screen("bill", split, app("pct.total")) + p(c.average, {
+            copy: app("action.copy"), average: app("pct.averageShare"),
+            standard: app("tool.standard"), scientific: app("tool.scientific"),
+          }) + appendices() + more(c.recover);
         break;
+      }
       case "units":
         body = p(c.body) + screen(id, "1 in = 0.0254 m", app("units.cat.length")) +
           h("conversion", app("units.cat.speed")) + p(c.check) + appendices() + more(c.tip) + p(c.recover);
@@ -276,7 +290,9 @@ export function renderBook(ctx) {
             [math("−2¼"), sequence("− SHIFT", "2 → 1 ↓ 4 EXE"), math("−9/4")],
             [math("6 ÷ (2/3)"), sequence("6 ÷ 2", "3 EXE"), math("9")],
             [math("(1/2)²"), sequence("1", "2 → ▫² EXE"), math("1/4")],
-          ]) + h("order", c.orderTitle) + p(c.order) + p(c.typed) +
+          ]) + h("implicit", c.implicitTitle) +
+          p(c.implicit, { sheet: app("lcd.sheet"), recursion: app("lcd.recursion") }) +
+          h("order", c.orderTitle) + p(c.order) + p(c.typed) +
           table(u.referenceCard, [u.key, u.input, u.output], [
             [key("SHIFT · ▫ˣ"), math("log(16,2)"), math("4")],
             [key("SHIFT · √▫"), math("root(32,5)"), math("2")],
@@ -390,7 +406,7 @@ export function renderBook(ctx) {
           pair("window", "x ∈ [−3, 3] · y ∈ [−5, 5]", "y₁ = x² − 4", "graph") +
           h("values", app("sci.table")) + p(c.graphRows) +
           pair("graph-tools", "TOOLS › 6 · " + mapped.table, "x ∈ [−2, 2] · Δx = 1", "graph-values") +
-          parabola(u, app) +
+          parabola(u, app) + h("roots", c.rootTitle) + p(c.root) +
           h("zoom", mapped.zoom) + p(c.graphZoom) + p(c.graphSkip, { settings: app("sci.barSettings") }) + appendices();
         break;
       case "graph-sketch":
@@ -525,6 +541,13 @@ export function renderBook(ctx) {
         body = p(c.first) + pair("sheet-input", "C1 = A1*B1", "C1 = 12", "sheet") + p(c.check) +
           h("cells", app("lcd.formula")) + p(c.cells) +
           table("A1 = 2 · A2 = 4 · A3 = 6", [u.input, u.output], sheetExamples.map(([expr, result]) => [math(expr), math(result)])) +
+          h("fault", c.faultTitle) + p(c.fault) +
+          pair("sheet-error", "B1 = A1+2 · A1 = 1/0", "A1 = 3 · B1 = 5", "sheet-repaired") +
+          p(c.repair, {
+            go: app("lcd.sheetGo").replace("{{cell}}", "A1"),
+            backCell: app("lcd.sheetBack").replace("{{cell}}", "B1"),
+          }) + p(c.branch) +
+          h("address", c.addressTitle) + p(c.address) +
           h("chart", app("lcd.chart")) + p(c.chart) +
           h("csv", app("lab.csvFormat")) + callout(u.warning, c.preserve) + appendices();
         break;
@@ -646,7 +669,7 @@ export function renderBook(ctx) {
       '<h2><small dir="ltr">' + num(i) + ' / </small>' + esc(c.title) + '</h2>' + route(id) +
       body + foot + '<footer class="reader-adjacent" data-skip-search>' + adjacent + '</footer></article>';
   }).join("\n");
-  assert.equal(used.size, 62, lang + " missing a screen");
+  assert.equal(used.size, 65, lang + " missing a screen");
   const printContents = '<section class="reader-paper-index"><h2>' + esc(u.contents) + '</h2><div>' +
     parts.map(([part, ids]) => '<section><h3>' + esc(u[part]) + '</h3>' +
       ids.map(id => '<a href="#reader-' + lang + '-' + id + '"><bdi dir="ltr">' +

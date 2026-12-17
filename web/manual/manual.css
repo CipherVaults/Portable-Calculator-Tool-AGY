@@ -340,6 +340,23 @@ html:has(.reader-index-dialog[open]), body:has(.reader-index-dialog[open]), .rea
 .pct-reader a { color: var(--reader-active); text-underline-offset: .18em; }
 .pct-reader :is(a, button, label, select, summary) { overflow-wrap: anywhere; }
 .reader-articles h3[data-anchor] { margin-block: 1.8rem .66rem; font-size: 1.24em; text-wrap: pretty; }
+/* Keep the heading and its focus outline clear of the top edge on direct
+   links. The existing heading box still marks the saved reading position. */
+@media screen {
+  .reader-articles h3[data-anchor] { margin-block-start: .95rem; padding-block-start: .85rem; }
+   .reader-articles p :is(bdi[dir="ltr"], kbd, .reader-term) {
+    display: inline-block;
+    max-inline-size: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+  }
+  .reader-articles p .reader-term :is(bdi[dir="ltr"], kbd) { display: inline; }
+  .reader-articles .reader-table-wrap thead th { overflow-wrap: normal; word-break: normal; }
+  .reader-articles p bdi[dir="ltr"] {
+    font: 500 .95em/1.4 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
 .reader-articles h3[data-anchor]:focus-visible { outline: 2px solid var(--reader-rail-active); outline-offset: .2rem; }
 .reader-articles .reader-table-wrap bdi { white-space: normal; overflow-wrap: anywhere; }
 .reader-table-wrap tbody :is(th,td) { vertical-align: top; line-height: 1.52; }
@@ -688,6 +705,10 @@ html:has(.reader-zoom[open]), body:has(.reader-zoom[open]), .reader-dialog:has(.
   .reader-articles .reader-table-wrap:not(:has(tbody > tr:nth-child(6))) { break-inside: avoid; }
   .reader-articles .reader-key-reference { break-inside: avoid; }
   .reader-articles .reader-key-reference .reader-table-wrap th kbd { white-space: nowrap; }
+  /* Keep column labels with the first data row even when a long table
+     spans pages. Chromium may otherwise print the heading alone twice. */
+  .reader-articles thead + tbody, .reader-articles thead + tbody > tr:first-child { break-before: avoid; }
+  .reader-articles thead tr { break-after: avoid; }
   .reader-articles tbody > tr:first-child { break-after: avoid; }
   .reader-articles tbody > tr:last-child { break-before: avoid; }
   .reader-articles :is(p,li) { widows: 3; orphans: 3; }

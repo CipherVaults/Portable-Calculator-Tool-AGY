@@ -100,6 +100,9 @@
     "compare": "If you mistype the last number, use CE and retype it. Use C to start over. A stored memory value is separate from the number on screen."
   },
   "percentage": {
+    "choose": "Which percentage calculation fits?",
+    "payments": "Enter `10` for the bill, `0` for the tip and `3` for the number of people. Under {payments}, the first number in each pair counts people. One pays `3.34` and two pay `3.33`. The three payments add up to `10.00`.",
+    "average": "Use the {copy} button to copy both amounts. {average} is the total divided by three. Sending the result to {standard} or {scientific} keeps the extra digits of that average.",
     "title": "Percentages",
     "body": "Choose the calculation that matches the question. In change mode enter the old amount first. Swapping the values changes the denominator. Use a quick percentage chip to try a rate, then copy the result or its working steps.",
     "tip": "The examples use the input order shown in the active form. A zero original amount makes percentage change undefined. For markup divide profit by cost. For margin divide the same profit by selling price.",
@@ -168,6 +171,8 @@
     "resources": "Mat A–Z and Vct A–Z store matrices and vectors. The catalog lists function names and argument order. The angle unit also applies to Pol and Rec."
   },
   "expressions": {
+    "implicitTitle": "Multiplication next to parentheses",
+    "implicit": "In {calculate}, {sheet} and {recursion}, `6/2(1+2)` gives `1`. The calculator groups `2(1+2)` first. Write `6/2*(1+2)` to divide first and get `9`.",
     "mixedEntry": "Press {shift}, then {fractionName}. Enter the whole number, press {nextPart} for the top number and {below} for the bottom number. Press {nextPart} again to leave the fraction.",
     "grouping": "`2¼` means `2 + 1/4`. The parentheses in the text line keep both parts together. When typing a division, `6/(2/3)` gives `9`. Without those parentheses, `6/2/3` gives `1`.",
     "clipSelection": "Place the cursor at one end of the text first. Use {editKeys} to extend the selection. Press {ok} and choose {copyAction} or {cutAction}. Press {back} to cancel.",
@@ -257,6 +262,8 @@
     "rule": "The table accepts up to three rules and 999 rows. The step must be nonzero. A negative step reads the table backwards. No requested index may come before the first defined value. A rule cannot read a future value."
   },
   "scientific-graph-table": {
+    "rootTitle": "Roots of negative numbers",
+    "root": "At `x = −8`, `x^(1/3)` gives `−2` and `x^(2/3)` gives `4`. Enter the fraction in parentheses. `0.3333333333333333` is a different exponent and can leave a gap on the negative side of the graph.",
     "title": "Graph and table",
     "graphTitle": "Compare a graph and its table",
     "graphSteps": "Press {home} and choose {graphApp}. In {functions}, set {curve} and clear the second line. Press {exe}.",
@@ -366,6 +373,12 @@
     "export": "Saving to lists writes consecutive columns starting at the selected list. Check which lists already contain data. Each list holds at most 999 entries."
   },
   "spreadsheet": {
+    "faultTitle": "Finding the cell that caused an error",
+    "fault": "In this example, `A1` contains `=1/0` and `B1` contains `=A1+2`. The grid shows `÷0` in `A1`. The address in `B1` points to the cell that needs attention.",
+    "repair": "Select `B1` and choose {go}. Replace `=1/0` with `3` and press {exe}. In manual mode, choose {recalc}. Select {backCell} to return to `B1`. Its result is `5`.",
+    "branch": "An error in an unused branch of `IF` does not affect the result. With `=1/0` still in `A1`, `=IF(1,7,A1)` gives `7`. A reference back to the formula itself can still create a cycle.",
+    "addressTitle": "Cell address or exponent?",
+    "address": "`=2A1` doubles `A1`. To double `E2`, type `=2*E2`. Without the multiplication sign, `=2E2` means `2 × 10²`, or `200`.",
     "title": "Spreadsheet",
     "first": "In the sample sheet, two items at 6 each cost 12. C1 holds the formula {formula}. To reproduce the first row on an empty sheet, select A1, type 2 in the formula field and press {exe}. Enter 6 in B1 and the formula in C1 the same way.",
     "check": "C1 should show 12. Change A1 to 3 and expect 18. If the previous number remains, use {recalc}. A formula that points back to its own cell, even through another cell, creates a cycle.",

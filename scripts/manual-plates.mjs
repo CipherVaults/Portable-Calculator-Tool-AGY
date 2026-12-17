@@ -16,7 +16,7 @@ const url = pathToFileURL(resolve(process.argv[3] || "target/web-single/portable
 const browser = await chromium.launch({ executablePath: findLocalBrowser(), args: ["--mute-audio"] });
 try {
   // Fresh profile for each sequence keeps these illustrations independent.
-  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers", "mixed", "drafts", "regions"]) {
+  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers", "mixed", "drafts", "regions", "repairs"]) {
     if (process.argv[5] && process.argv[5] !== batch) continue;
     for (const [lang] of languageMenu) {
       if (process.argv[4] && process.argv[4] !== "all" && process.argv[4] !== lang) continue;
@@ -64,7 +64,46 @@ try {
         }
       };
       const graph = spec => fill("graph", spec);
-      if (batch === "regions") {
+      if (batch === "repairs") {
+        // Use two broken cells as they are shown to the reader. Include
+        // the link back after repair so both directions are identifiable.
+        await open("sheet");
+        const cell = address => lcd.locator('[data-address="' + address + '"]');
+        const edit = lcd.locator("[data-field=source]");
+        for (const [address, expression] of [["A1", "=1/0"], ["B1", "=A1+2"]]) {
+          await cell(address).click();
+          await edit.fill(expression);
+          await press("exe");
+          await lcd.locator('[data-address="' + address + '"][data-sheet-error]').waitFor();
+        }
+        await cell("B1").click();
+        const jump = address => lcd.locator('[data-sheet-jump="' + address + '"]:visible');
+        await jump("A1").waitFor();
+        await jump("A1").scrollIntoViewIfNeeded();
+        await screen("sheet-error");
+        await jump("A1").click();
+        assert.equal(await edit.inputValue(), "=1/0");
+        await edit.fill("3");
+        await press("exe");
+        await jump("B1").waitFor();
+        assert.match(await cell("B1").textContent(), /^[5٥]$/);
+        await screen("sheet-repaired");
+        await jump("B1").click();
+        await page.locator("#tabPercentBtn").click();
+        await page.locator("[data-pct-mode=tip]").click();
+        await box("tipPeople").fill("3");
+        await box("tipBill").fill("10");
+        await box("tipPercent").fill("0");
+        await page.locator("#tipResult .pct-number").first().waitFor();
+        assert.deepEqual(await page.locator("#tipResult .pct-amount-name").allTextContents(),
+          ["pct.paymentGroups", "pct.averageShare", "pct.total", "pct.tip"].map(key => I18N_CATALOGS[lang][key]));
+        await page.setViewportSize({ width: 630, height: 960 });
+        const result = box("tipResult");
+        const bounds = await geometry(result);
+        await shoot(lang + "-bill", {
+          x: bounds.x - 8, y: bounds.y - 8, width: bounds.width + 16, height: bounds.height + 16,
+        });
+      } else if (batch === "regions") {
         await open("dynamic");
         for (let i = 0; i < 4 && await card.getAttribute("data-lcd-tab") !== "functions"; i++)
           await press("prev");

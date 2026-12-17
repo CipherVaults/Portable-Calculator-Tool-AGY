@@ -132,6 +132,18 @@ The [NIST StRD collection](https://www.nist.gov/itl/sed/products-services/statis
 | Pontius | Quadratic fit on raw x with intercept. Read coefficients in descending order. Residual mean square uses 37 degrees of freedom. Check R² too. | 9 |
 | SiRstv | One factor with five groups of five. Check the F statistic, sums of squares, degrees of freedom and mean squares as selected by the manifest. | 10 |
 
+### Checking the input and result formats
+
+Record the input representation and each result field separately. The following checks refer to [f7e8a18](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/f7e8a186b75e9efb51e39e1cfe5dc3703f938b74). The two strict commands returned a nonzero exit code. Keep those failures in the review record even if the preferred route meets its targets.
+
+| Command | What to inspect |
+| --- | --- |
+| `node scripts/statistical-reference.mjs --require-source` | Of 51 trials, 38 met their targets and two produced the expected refusals. Eleven lost input resolution on the numeric path. For NumAcc3 inspect the original order, reversed order and frequency table. For SmLs05 through SmLs08 inspect both orders. Compare the original decimal observations with the binary64 values before evaluating the standard deviations or ANOVA terms. |
+| `node scripts/statistical-reference.mjs --decimal` | This separate set covers 47 trials with decimal input. It met 45 targets and produced two expected refusals. Compare by dataset, field and order before drawing conclusions about the other set. |
+| `node scripts/professional-reference.mjs --strict` | All 126 cases matched the expected outcomes using the preferred fields. Reading the raw fields alone matched 124. Compare `science-gaussian-38` and `science-test-38` in the report and replay the saved requests. |
+
+At a standard normal score of 38, the upper tail is approximately `2.8854283600687843e-316`. In these two cases the engine returns `normalTail.decimal` as the string `2.885428360069e-316`. The numeric fields `value` and `p` serialize as `2.88542835e-316`. At this scale the spacing between adjacent binary64 numbers exceeds the comparison tolerance. Compare the decimal string in a higher precision type. Converting it back to binary64 first discards the extra precision.
+
 ## Standards and editions
 
 The identifiers match the offline manual. Public catalog descriptions establish the scope of ISO and ASME publications. A clause-by-clause assessment would need access to the full texts and a separate review.
@@ -174,5 +186,6 @@ For safety, make a shareable reproduction from synthetic inputs. Check screensho
 
 * [Manual source](manual-source/) contains localized prose, examples and original PCT screen captures. [Chapter assembly](../scripts/manual-chapters.mjs) reads the same [HOME directory and operations](../web/src/tools/instrument-directory.js) as the app. Adding an app, menu operation or catalog entry requires corresponding coverage.
 * Use `node scripts/manual-plates.mjs` on an existing build to produce review captures in `target/manual-plates`. Inspect the screens, use synthetic inputs only and strip metadata before adding an image. Keep the source images, translated labels, example answers and printed figures in agreement.
+* To reproduce the spreadsheet and split-bill figures, run `node scripts/manual-plates.mjs target/manual-plates target/web-single/portable-calculator-tool.html all repairs`. The first cell contains a division by zero. The link in B1 identifies A1, and replacing its formula with 3 gives 5 in B1. The three payments in the second example must total 10.00.
 * Run `node scripts/build-manual.mjs` after editing the source. Then check freshness, rebuild the web app and run the manual suite. `node scripts/manual-navigation-qa.mjs` runs just the offline answer and navigation checks on that build.
 * The [fx-CG100 software guide, version 2.20](https://www.casio.com/content/dam/casio/global/support/manuals/calculators/pdf/2022/mutual/f/fx-CG100_1AUGRAPH_Soft_v220_EN.pdf) informed the use of menu paths, paired displays, keystrokes and conditions. The PCT manual describes its own controls and results. Use the coverage matrix to compare scopes.

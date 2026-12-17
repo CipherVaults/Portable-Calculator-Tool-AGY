@@ -100,6 +100,9 @@
     "compare": "En cas d’erreur sur le dernier nombre, appuyez sur CE et retapez-le. C permet de tout recommencer. La valeur en mémoire est indépendante du nombre affiché."
   },
   "percentage": {
+    "choose": "Quel calcul de pourcentage choisir ?",
+    "payments": "Saisissez `10` pour l’addition, `0` pour le pourboire et `3` pour le nombre de personnes. Sous {payments}, le premier nombre de chaque paire indique combien de personnes paient ce montant. Une personne paie `3,34` et les deux autres paient chacune `3,33`, soit `10,00` au total.",
+    "average": "Choisissez {copy} pour copier les deux montants. Le champ {average} indique le total divisé par trois. L’envoi vers {standard} ou {scientific} conserve les décimales supplémentaires de cette moyenne.",
     "title": "Pourcentages",
     "body": "Choisissez le calcul qui correspond à la question. Pour une variation, entrez d’abord la valeur initiale. Inverser les valeurs change le dénominateur. Essayez un taux prédéfini, puis copiez le résultat ou les étapes.",
     "tip": "Les exemples suivent l’ordre des champs. Si la valeur initiale est nulle, la variation en pourcentage est indéfinie. Pour le taux de marge sur coût, divisez le bénéfice par le coût. Pour le taux sur vente, divisez-le par le prix de vente.",
@@ -168,6 +171,8 @@
     "resources": "Mat A–Z et Vct A–Z conservent matrices et vecteurs. Le catalogue indique les fonctions et l’ordre des arguments. L’unité d’angle vaut aussi pour Pol et Rec."
   },
   "expressions": {
+    "implicitTitle": "Multiplication devant une parenthèse",
+    "implicit": "Dans {calculate}, {sheet} et {recursion}, `6/2(1+2)` donne `1` car la calculatrice regroupe d’abord `2(1+2)`. Tapez `6/2*(1+2)` pour effectuer la division en premier et obtenir `9`.",
     "mixedEntry": "Appuyez sur {shift}, puis sur {fractionName}. Saisissez la partie entière, puis appuyez sur {nextPart} pour le numérateur et sur {below} pour le dénominateur. Appuyez de nouveau sur {nextPart} pour sortir de la fraction.",
     "grouping": "`2¼` signifie `2 + 1/4`. Les parenthèses regroupent les deux parties dans la ligne de saisie. Si vous tapez `6/(2/3)`, vous obtenez `9`. Sans ces parenthèses, `6/2/3` donne `1`.",
     "clipSelection": "Placez d’abord le curseur à une extrémité du texte. Étendez la sélection avec {editKeys}. Appuyez sur {ok} et choisissez {copyAction} ou {cutAction}. Pour annuler, appuyez sur {back}.",
@@ -257,6 +262,8 @@
     "rule": "La table accepte au plus trois règles et 999 lignes. Le pas doit être non nul. Un pas négatif parcourt les lignes en sens inverse. Aucun indice ne peut précéder la première valeur définie. Une règle ne peut pas lire une valeur future."
   },
   "scientific-graph-table": {
+    "rootTitle": "Racines de nombres négatifs",
+    "root": "Pour `x = −8`, `x^(1/3)` donne `−2` et `x^(2/3)` donne `4`. Saisissez la fraction entre parenthèses. L’exposant `0.3333333333333333` est différent et peut interrompre la courbe pour les valeurs négatives de `x`.",
     "title": "Graphique et tableau",
     "graphTitle": "Comparer une courbe à son tableau de valeurs",
     "graphSteps": "Appuyez sur {home} et choisissez {graphApp}. Dans {functions}, saisissez {curve} et effacez la deuxième ligne. Appuyez sur {exe}.",
@@ -366,6 +373,12 @@
     "export": "L’enregistrement dans des listes écrit les colonnes à partir de la liste choisie et dans les suivantes. Vérifiez quelles listes contiennent déjà des données. Chaque liste accepte au plus 999 valeurs."
   },
   "spreadsheet": {
+    "faultTitle": "Trouver la cellule à l’origine d’une erreur",
+    "fault": "Dans cet exemple, `A1` contient `=1/0` et `B1` contient `=A1+2`. La grille affiche `÷0` dans `A1`. L’adresse affichée dans `B1` désigne la cellule à corriger.",
+    "repair": "Sélectionnez `B1`, puis {go}. Remplacez `=1/0` par `3` et appuyez sur {exe}. En mode manuel, choisissez {recalc}. Sélectionnez {backCell} pour revenir à `B1`. Le résultat est `5`.",
+    "branch": "Une erreur dans une branche inutilisée de `IF` ne modifie pas le résultat. Même si `A1` contient `=1/0`, `=IF(1,7,A1)` renvoie `7`. Une référence à la cellule de la formule peut toutefois créer une boucle.",
+    "addressTitle": "Adresse de cellule ou exposant ?",
+    "address": "`=2A1` double la valeur de `A1`. Pour doubler celle de `E2`, tapez `=2*E2`. Sans le signe de multiplication, `=2E2` signifie `2 × 10²`, soit `200`.",
     "title": "Tableur",
     "first": "Dans la feuille d’exemple, deux articles à 6 coûtent 12. C1 contient {formula}. Pour reproduire la première ligne sur une feuille vide, sélectionnez A1, saisissez 2 dans le champ de formule et appuyez sur {exe}. Saisissez de même 6 en B1 et la formule en C1.",
     "check": "C1 doit afficher 12. Passez A1 à 3 pour obtenir 18. Si l’ancienne valeur reste affichée, utilisez {recalc}. Une formule qui renvoie à sa propre cellule, même par une autre cellule, crée un cycle.",

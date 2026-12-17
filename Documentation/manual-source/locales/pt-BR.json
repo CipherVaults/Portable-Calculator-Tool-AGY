@@ -100,6 +100,9 @@
     "compare": "Se errar o último número, pressione CE e digite-o outra vez. Use C para recomeçar. O valor na memória é independente do número na tela."
   },
   "percentage": {
+    "choose": "Qual cálculo de porcentagem usar?",
+    "payments": "Informe `10` como valor da conta, `0` de gorjeta e `3` pessoas. Em {payments}, o primeiro número de cada par indica quantas pessoas pagam aquele valor. Uma paga `3,34` e as outras duas pagam `3,33` cada. A soma é `10,00`.",
+    "average": "Use {copy} para copiar os dois valores. O campo {average} mostra o total dividido por três. O envio para {standard} ou {scientific} preserva as casas decimais adicionais da média.",
     "title": "Porcentagens",
     "body": "Escolha o cálculo conforme a pergunta. Em uma variação, informe primeiro o valor original. Inverter os valores altera o denominador. Experimente uma taxa nos botões rápidos e copie o resultado ou as etapas.",
     "tip": "Os exemplos seguem a ordem dos campos. Com valor inicial zero, a variação percentual é indefinida. Para calcular o acréscimo sobre o custo, divida o lucro pelo custo. Para a margem, divida-o pelo preço de venda.",
@@ -168,6 +171,8 @@
     "resources": "Mat A–Z e Vct A–Z guardam matrizes e vetores. O catálogo mostra as funções e a ordem dos argumentos. A unidade angular também se aplica a Pol e Rec."
   },
   "expressions": {
+    "implicitTitle": "Multiplicação antes dos parênteses",
+    "implicit": "Em {calculate}, {sheet} e {recursion}, `6/2(1+2)` dá `1` porque a calculadora agrupa `2(1+2)` primeiro. Digite `6/2*(1+2)` para dividir primeiro e obter `9`.",
     "mixedEntry": "Pressione {shift} e depois {fractionName}. Digite a parte inteira. Pressione {nextPart} para ir ao numerador e {below} para ir ao denominador. Pressione {nextPart} de novo para sair da fração.",
     "grouping": "`2¼` significa `2 + 1/4`. Os parênteses mantêm as duas partes juntas na linha de entrada. Ao digitar `6/(2/3)`, você obtém `9`. Sem esses parênteses, `6/2/3` resulta em `1`.",
     "clipSelection": "Primeiro, posicione o cursor em uma das extremidades do texto. Amplie a seleção com {editKeys}. Pressione {ok} e escolha {copyAction} ou {cutAction}. Para cancelar, pressione {back}.",
@@ -257,6 +262,8 @@
     "rule": "A tabela aceita até três regras e 999 linhas. O passo precisa ser diferente de zero. Um passo negativo percorre as linhas na ordem inversa. Nenhum índice pode anteceder o primeiro valor definido. Uma regra não pode ler um valor futuro."
   },
   "scientific-graph-table": {
+    "rootTitle": "Raízes de números negativos",
+    "root": "Para `x = −8`, `x^(1/3)` dá `−2` e `x^(2/3)` dá `4`. Digite a fração entre parênteses. O expoente `0.3333333333333333` é diferente e pode deixar uma lacuna no gráfico para valores negativos de `x`.",
     "title": "Gráfico e tabela",
     "graphTitle": "Comparar o gráfico com a tabela",
     "graphSteps": "Pressione {home} e escolha {graphApp}. Em {functions}, insira {curve} e limpe a segunda linha. Pressione {exe}.",
@@ -366,6 +373,12 @@
     "export": "As colunas são gravadas em listas consecutivas a partir da lista escolhida. Verifique quais listas já contêm dados. Cada lista aceita até 999 entradas."
   },
   "spreadsheet": {
+    "faultTitle": "Localizar a célula que causou o erro",
+    "fault": "Neste exemplo, `A1` contém `=1/0` e `B1` contém `=A1+2`. A grade mostra `÷0` em `A1`. O endereço que aparece em `B1` indica qual célula corrigir.",
+    "repair": "Selecione `B1` e escolha {go}. Troque `=1/0` por `3` e pressione {exe}. No modo manual, escolha {recalc}. Selecione {backCell} para voltar a `B1`. O resultado é `5`.",
+    "branch": "Um erro em um ramo não utilizado de `IF` não altera o resultado. Mesmo com `=1/0` em `A1`, a fórmula `=IF(1,7,A1)` retorna `7`. Uma referência à própria célula ainda pode gerar um ciclo.",
+    "addressTitle": "Endereço de célula ou expoente?",
+    "address": "`=2A1` dobra o valor de `A1`. Para dobrar o de `E2`, digite `=2*E2`. Sem o sinal de multiplicação, `=2E2` significa `2 × 10²`, ou seja, `200`.",
     "title": "Planilha",
     "first": "Na planilha de exemplo, dois itens a 6 cada custam 12. C1 contém {formula}. Para reproduzir a primeira linha em uma planilha vazia, selecione A1, digite 2 no campo de fórmula e pressione {exe}. Insira 6 em B1 e a fórmula em C1 da mesma forma.",
     "check": "C1 deve mostrar 12. Mude A1 para 3 e confira se aparece 18. Se o valor antigo permanecer, use {recalc}. Uma fórmula que aponta para a própria célula, mesmo por outra célula, cria um ciclo.",

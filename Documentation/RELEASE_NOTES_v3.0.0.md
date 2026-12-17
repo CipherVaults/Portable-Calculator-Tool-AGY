@@ -32,6 +32,8 @@ New profiles start with quiet key sounds. **Settings → Scientific & Calculator
 
 Open **Manual → Finding your way around** to find the HOME map and the function reference. Examples show what to enter, what to expect and which settings affect the result. The other workspaces, shortcuts, storage, backups and error messages have their own sections. On a wide screen the sides show the index and the sections of the current chapter. On a phone the contents panel closes when you choose a topic.
 
+The manual now shows how to find the source of a spreadsheet error, read an uneven bill split and enter a power with a fractional exponent. Each language has 65 screen captures plus the keypad. On screen, typed expressions stay together where space permits. Printed tables keep the column headings with the first row.
+
 **Technical reference** explains numerical precision, known limitations, data editions and the checks behind a result. The [reviewer guide](REVIEWER_GUIDE.md) gives the commands and primary references for independent review.
 
 ## More ways to work
@@ -70,6 +72,10 @@ The installable web app checks every file before offering an update. If a file i
 ## If something goes wrong
 
 Open **Settings → Diagnostics** to see startup time, recent calculator response times and technical errors. After an unexpected desktop exit, PCT may also show that the previous session ended early. Review a local report before choosing to save or copy it. Nothing is sent automatically. You can clear the record or switch recording off in the same place. The [diagnostics guide](DIAGNOSTICS.md) explains each field and its limits.
+
+## Precision at the limits
+
+When measurements are almost equal, rounding the input can hide the very differences you want to study. Keep the original digits. For extremely small normal probabilities, use the decimal result shown by PCT. Older programs reading only a numeric field can lose significant digits. The [reviewer guide](REVIEWER_GUIDE.md#checking-the-input-and-result-formats) identifies the affected tests and the fields to compare.
 
 ## Before trying the preview
 

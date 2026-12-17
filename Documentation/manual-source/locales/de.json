@@ -100,6 +100,9 @@
     "compare": "Haben Sie die letzte Zahl falsch eingegeben, drücken Sie CE und geben sie erneut ein. Mit C beginnen Sie von vorn. Der Speicherwert ist unabhängig von der Anzeige."
   },
   "percentage": {
+    "choose": "Welche Prozentrechnung passt?",
+    "payments": "Geben Sie `10` als Rechnungsbetrag, `0` als Trinkgeld und `3` als Personenzahl ein. Unter {payments} steht die erste Zahl jedes Paares für die Anzahl der Personen. Eine Person zahlt `3,34`, die beiden anderen jeweils `3,33`. Das ergibt zusammen `10,00`.",
+    "average": "Mit {copy} kopieren Sie beide Beträge. Das Feld {average} zeigt die Summe geteilt durch drei. Bei der Übergabe an {standard} oder {scientific} bleiben die weiteren Nachkommastellen des Durchschnitts erhalten.",
     "title": "Prozentrechnung",
     "body": "Wähle das Verfahren passend zur Frage. Gib bei einer Änderung den Ausgangswert zuerst ein. Beim Vertauschen ändert sich der Nenner. Probiere einen vorgegebenen Prozentsatz und kopiere das Ergebnis oder den Rechenweg.",
     "tip": "Die Beispiele folgen der Feldreihenfolge. Bei einem Ausgangswert von null ist die prozentuale Änderung undefiniert. Für den Aufschlag teilst du den Gewinn durch die Kosten, für die Marge durch den Verkaufspreis.",
@@ -168,6 +171,8 @@
     "resources": "Mat A–Z und Vct A–Z speichern Matrizen und Vektoren. Der Katalog zeigt Funktionen und Reihenfolge der Argumente. Die Winkeleinheit gilt auch für Pol und Rec."
   },
   "expressions": {
+    "implicitTitle": "Multiplikation vor einer Klammer",
+    "implicit": "In {calculate}, {sheet} und {recursion} ergibt `6/2(1+2)` den Wert `1`. Der Rechner fasst zuerst `2(1+2)` zusammen. Mit `6/2*(1+2)` wird zuerst dividiert. Das Ergebnis ist `9`.",
     "mixedEntry": "Drücken Sie {shift} und dann {fractionName}. Geben Sie die ganze Zahl ein. Mit {nextPart} wechseln Sie zum Zähler, mit {below} zum Nenner. Drücken Sie erneut {nextPart}, um den Bruch zu verlassen.",
     "grouping": "`2¼` bedeutet `2 + 1/4`. Die Klammern halten beide Teile in der Eingabezeile zusammen. Die Eingabe `6/(2/3)` ergibt `9`. Ohne diese Klammern ergibt `6/2/3` den Wert `1`.",
     "clipSelection": "Setzen Sie den Cursor zunächst an ein Ende des Textes. Erweitern Sie die Auswahl mit {editKeys}. Drücken Sie {ok} und wählen Sie {copyAction} oder {cutAction}. Mit {back} brechen Sie ab.",
@@ -257,6 +262,8 @@
     "rule": "Die Tabelle erlaubt bis zu drei Regeln und 999 Zeilen. Die Schrittweite darf nicht null sein. Eine negative Schrittweite ergibt die umgekehrte Reihenfolge. Kein Index darf vor dem ersten definierten Wert liegen. Eine Regel kann nicht auf künftige Werte zugreifen."
   },
   "scientific-graph-table": {
+    "rootTitle": "Wurzeln negativer Zahlen",
+    "root": "Für `x = −8` ergibt `x^(1/3)` den Wert `−2` und `x^(2/3)` den Wert `4`. Setzen Sie den Bruch in Klammern. Der Exponent `0.3333333333333333` ist ein anderer Wert und kann bei negativem `x` eine Lücke im Graphen verursachen.",
     "title": "Graph und Tabelle",
     "graphTitle": "Graph und Wertetabelle vergleichen",
     "graphSteps": "Drücke {home} und wähle {graphApp}. Gib unter {functions} die Funktion {curve} ein und leere die zweite Zeile. Drücke {exe}.",
@@ -366,6 +373,12 @@
     "export": "Die Spalten werden ab der gewählten Liste in aufeinanderfolgenden Listen gespeichert. Prüfen Sie vorher, welche Listen bereits Daten enthalten. Jede Liste fasst höchstens 999 Einträge."
   },
   "spreadsheet": {
+    "faultTitle": "Die Ursache eines Zellfehlers finden",
+    "fault": "In diesem Beispiel enthält `A1` die Formel `=1/0` und `B1` die Formel `=A1+2`. In `A1` steht `÷0`. Die Adresse in `B1` verweist auf die Zelle, die korrigiert werden muss.",
+    "repair": "Wählen Sie `B1` und dann {go}. Ersetzen Sie `=1/0` durch `3` und drücken Sie {exe}. Im manuellen Modus wählen Sie {recalc}. Mit {backCell} gelangen Sie zurück zu `B1`. Dort steht jetzt `5`.",
+    "branch": "Ein Fehler in einem ungenutzten Zweig von `IF` ändert das Ergebnis nicht. Selbst wenn in `A1` noch `=1/0` steht, liefert `=IF(1,7,A1)` den Wert `7`. Ein Verweis auf die eigene Zelle kann jedoch einen Zirkelbezug erzeugen.",
+    "addressTitle": "Zelladresse oder Exponent?",
+    "address": "`=2A1` verdoppelt den Wert in `A1`. Für den doppelten Wert von `E2` geben Sie `=2*E2` ein. Ohne Malzeichen bedeutet `=2E2` so viel wie `2 × 10²`, also `200`.",
     "title": "Tabellenkalkulation",
     "first": "Im Beispielblatt kosten zwei Artikel zu je 6 insgesamt 12. In C1 steht {formula}. Für die erste Zeile auf einem leeren Blatt wählen Sie A1, geben 2 im Formelfeld ein und drücken {exe}. Geben Sie ebenso 6 in B1 und die Formel in C1 ein.",
     "check": "C1 sollte 12 anzeigen. Ändere A1 auf 3 und prüfe, ob 18 erscheint. Bleibt der alte Wert, wähle {recalc}. Ein Verweis auf die eigene Zelle erzeugt einen Zirkelbezug, auch über eine andere Zelle.",

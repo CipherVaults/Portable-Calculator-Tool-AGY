@@ -10,7 +10,7 @@ The baseline is [af77658](https://github.com/CipherVaults/Portable-Calculator-To
 
 | Label | Rows | Interpretation |
 | --- | ---: | --- |
-| Examples | 132 | One or more of 271 distinct case IDs appears in the two reports below. Check each assertion and surface before inferring coverage. |
+| Examples | 132 | The examples link to 272 distinct case IDs in the two reports below. Check each assertion and surface before inferring coverage. |
 | Review | 52 | No named example from those reports has been linked. Separate interface tests, code inspection or an independent check may supply evidence. |
 | Future | 15 | The stated work is outside this v3 review. |
 
@@ -27,7 +27,9 @@ node scripts/math-stress-qa.mjs --v3-sprint
 node scripts/check-v3-review.mjs
 ```
 
-The [index check](../../scripts/check-v3-review.mjs) reads `V3_SPRINT_ORACLES.json` and `MATH_ACCURACY_REPORT.json` under `target/math-stress` or `PCT_MATH_QA_DIR`. It checks the revision, clean-source flags, WASM digest, case results and the references in the tables. To review saved evidence, supply a directory and a full source commit as arguments. Keep the corresponding engine bytes in `target/engine`. The baseline predates the checker. To verify that baseline with this checker, keep both checkouts and point the checker at the baseline output folder and commit.
+The [index check](../../scripts/check-v3-review.mjs) reads `V3_SPRINT_ORACLES.json` and `MATH_ACCURACY_REPORT.json` under `target/math-stress` or `PCT_MATH_QA_DIR`. It checks the revision, clean-source flags, WASM digest, case results and the references in the tables. To review saved evidence, supply a directory and a full source commit as arguments. Keep the corresponding engine bytes in `target/engine`. The historical baseline predates the checker. Use an index and reports from the same revision. Later rows can cite checks that had not yet been written at the baseline.
+
+The spreadsheet repair example is included in the [f7e8a18 run](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/f7e8a186b75e9efb51e39e1cfe5dc3703f938b74) with 648 screen observations. That run added the link and left the earlier count of 271 in the summary and checker. Reproduce the corrected count on this revision.
 
 The baseline had 96 sprint cases, 547 engine comparisons, 645 screen observations, 49 additional engine comparisons and four additional screen observations. A single ID may occur in several suites. Compare native and WASM agreement separately from the reference judgment. Check the actual screen result, warning and units. Record the expected result and tolerance before expanding the set.
 

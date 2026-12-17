@@ -100,6 +100,9 @@
     "compare": "Si te equivocas en el último número, pulsa CE y vuelve a escribirlo. Pulsa C para empezar de nuevo. El valor de la memoria es independiente del número en pantalla."
   },
   "percentage": {
+    "choose": "¿Qué cálculo de porcentajes corresponde?",
+    "payments": "Introduce `10` como importe de la cuenta, `0` de propina y `3` personas. En {payments}, el primer número de cada par indica cuántas personas pagan ese importe. Una paga `3,34` y las otras dos pagan `3,33` cada una. En total se pagan `10,00`.",
+    "average": "Usa {copy} para copiar ambos importes. El valor de {average} se obtiene al dividir el total entre tres. Al enviarlo a {standard} o a {scientific} se conservan los decimales adicionales de la media.",
     "title": "Porcentajes",
     "body": "Elige la operación que responda a la pregunta. Para calcular una variación, introduce primero el valor inicial. Si intercambias los valores cambia el denominador. Prueba una tasa con los botones rápidos y copia el resultado o el desarrollo.",
     "tip": "Los ejemplos siguen el orden de entrada del formulario. Con un valor inicial cero la variación porcentual es indefinida. Para el recargo divide el beneficio por el coste. Para el margen divídelo por el precio de venta.",
@@ -168,6 +171,8 @@
     "resources": "Mat A–Z y Vct A–Z guardan matrices y vectores. El catálogo indica funciones y orden de argumentos. La unidad angular también se aplica a Pol y Rec."
   },
   "expressions": {
+    "implicitTitle": "Multiplicación junto a un paréntesis",
+    "implicit": "En {calculate}, {sheet} y {recursion}, `6/2(1+2)` da `1` porque primero se agrupa `2(1+2)`. Escribe `6/2*(1+2)` para dividir primero y obtener `9`.",
     "mixedEntry": "Pulsa {shift} y luego {fractionName}. Escribe la parte entera, pulsa {nextPart} para el numerador y {below} para el denominador. Pulsa de nuevo {nextPart} para salir de la fracción.",
     "grouping": "`2¼` significa `2 + 1/4`. Los paréntesis mantienen juntas ambas partes en la línea de texto. Al escribir `6/(2/3)` se obtiene `9`. Sin esos paréntesis, `6/2/3` da `1`.",
     "clipSelection": "Sitúa primero el cursor en un extremo del texto. Amplía la selección con {editKeys}. Pulsa {ok} y elige {copyAction} o {cutAction}. Pulsa {back} para cancelar.",
@@ -257,6 +262,8 @@
     "rule": "La tabla admite hasta tres reglas y 999 filas. El paso debe ser distinto de cero. Un paso negativo recorre las filas al revés. Ningún índice puede preceder al primer valor definido. Una regla no puede leer un valor futuro."
   },
   "scientific-graph-table": {
+    "rootTitle": "Raíces de números negativos",
+    "root": "Para `x = −8`, `x^(1/3)` da `−2` y `x^(2/3)` da `4`. Escribe la fracción entre paréntesis. El exponente `0.3333333333333333` es diferente y puede dejar un hueco en la gráfica para valores negativos de `x`.",
     "title": "Gráfico y tabla",
     "graphTitle": "Comparar una gráfica con su tabla",
     "graphSteps": "Pulsa {home} y elige {graphApp}. En {functions}, introduce {curve} y borra la segunda línea. Pulsa {exe}.",
@@ -366,6 +373,12 @@
     "export": "Al guardar en listas, se escriben columnas consecutivas a partir de la lista elegida. Comprueba qué listas ya tienen datos. Cada lista admite hasta 999 entradas."
   },
   "spreadsheet": {
+    "faultTitle": "Localizar la celda que provoca un error",
+    "fault": "En este ejemplo, `A1` contiene `=1/0` y `B1` contiene `=A1+2`. La cuadrícula muestra `÷0` en `A1`. La dirección que aparece en `B1` señala la celda que hay que corregir.",
+    "repair": "Selecciona `B1` y pulsa {go}. Sustituye `=1/0` por `3` y pulsa {exe}. En modo manual, pulsa {recalc}. Elige {backCell} para volver a `B1`. El resultado es `5`.",
+    "branch": "Un error en una rama de `IF` que no se usa no afecta al resultado. Aunque `A1` contenga `=1/0`, `=IF(1,7,A1)` devuelve `7`. Si la fórmula hace referencia a su propia celda, puede formarse un ciclo.",
+    "addressTitle": "¿Dirección de celda o exponente?",
+    "address": "`=2A1` duplica el valor de `A1`. Para duplicar el de `E2`, escribe `=2*E2`. Sin el signo de multiplicación, `=2E2` significa `2 × 10²`, es decir, `200`.",
     "title": "Hoja de cálculo",
     "first": "En la hoja de ejemplo, dos artículos a 6 cada uno cuestan 12. C1 contiene {formula}. Para reproducir la primera fila en una hoja vacía, selecciona A1, escribe 2 en el campo de fórmula y pulsa {exe}. Introduce 6 en B1 y la fórmula en C1 del mismo modo.",
     "check": "C1 debe mostrar 12. Cambia A1 a 3 y espera 18. Si sigue el valor anterior, usa {recalc}. Una fórmula que apunta a su propia celda, incluso a través de otra, crea un ciclo.",
