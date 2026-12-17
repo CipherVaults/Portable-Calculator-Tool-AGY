@@ -2,7 +2,7 @@
 
 **Default download · Changes since 2.3.0 · `v3.0.0-beta.1`**
 
-[Open PCT](https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/) · [See the screenshots](https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/showcase/) · [Read the manual](https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/manual/index.html) · [Compare the source](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/compare/v2.3.0...v3.0.0-beta.1)
+[Open PCT](https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/open-beta-1.html) · [See the screenshots](https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/showcase/beta-1.html) · [Read the manual](https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/manual-beta-1.html) · [Compare the source](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/compare/v2.3.0...v3.0.0-beta.1)
 
 Beta 1 is the stable download and the starting point for subsequent 3.0 updates. The **Beta 1** name stays visible because verification for the final 3.0 release is still in progress.
 
@@ -10,7 +10,7 @@ Beta 1 is the stable download and the starting point for subsequent 3.0 updates.
 
 - **Windows x64** · [Setup](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/download/v3.0.0-beta.1/portable-calculator-tool-v3.0.0-beta.1-windows-x64-setup.exe) · [MSI](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/download/v3.0.0-beta.1/portable-calculator-tool-v3.0.0-beta.1-windows-x64.msi) · [Portable ZIP](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/download/v3.0.0-beta.1/portable-calculator-tool-v3.0.0-beta.1-windows-portable.zip). Choose one installer, or extract the ZIP and run the executable. Quit PCT from the tray before replacing the executable or disconnecting its drive.
 - **Linux x86-64** · [Debian package](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/download/v3.0.0-beta.1/portable-calculator-tool-v3.0.0-beta.1-linux-amd64.deb) · [AppImage](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/download/v3.0.0-beta.1/portable-calculator-tool-v3.0.0-beta.1-linux-x86_64.AppImage). Allow the AppImage to run as a program before opening it.
-- **Phones, tablets and browsers** · [Open the web app](https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/). On iPhone, use Safari’s Share menu and **Add to Home Screen**. On Android, use the browser’s install or home-screen command. Before relying on offline use, let the first online load finish and try reopening it offline.
+- **Phones, tablets and browsers** · [Open the web app](https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/open-beta-1.html). On iPhone, use Safari’s Share menu and **Add to Home Screen**. On Android, use the browser’s install or home-screen command. Before relying on offline use, let the first online load finish and try reopening it offline.
 - **An offline file or your own web server** · [Single HTML file](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/download/v3.0.0-beta.1/portable-calculator-tool-v3.0.0-beta.1-single-file.html) · [Web app ZIP](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/download/v3.0.0-beta.1/portable-calculator-tool-v3.0.0-beta.1-web-pwa.zip). Open the HTML directly. Serve the extracted web app over HTTPS or localhost for installation and offline updates.
 - [SHA-256 checksums for all seven files](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/download/v3.0.0-beta.1/SHA256SUMS.txt)
 

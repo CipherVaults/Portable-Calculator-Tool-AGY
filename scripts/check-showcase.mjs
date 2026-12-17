@@ -8,6 +8,78 @@ import { chromium } from "playwright-core";
 import { findLocalBrowser } from "./browser-boot.mjs";
 import { startStaticServer } from "./serve-web.mjs";
 
+// Simulate a browser which already controls the app, manual and demo with
+// the old cache-first worker. Keep the production worker and all new app
+// assets intact, including their integrity checks and real activation gate.
+async function checkUpgrade(browser, dir, route) {
+  let legacy = true;
+  const marker = '<span id="appFooter">Portable Calculator Tool · v2.3.0</span>';
+  const stub = `
+    self.addEventListener("install", e => e.waitUntil((async () => {
+      const cache = await caches.open("pcalc-legacy");
+      await cache.addAll(["./", "./index.html", "./manual/index.html", "./showcase/index.html"]);
+      await self.skipWaiting();
+    })()));
+    self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+    self.addEventListener("fetch", e => e.respondWith(caches.open("pcalc-legacy")
+      .then(c => c.match(e.request, {ignoreSearch:true})).then(hit => hit || fetch(e.request))));
+  `;
+  const site = await startStaticServer({ dir, fixture(rel) {
+    if (!legacy) return;
+    if (rel === "sw.js") return { body: Buffer.from(stub) };
+    if (rel.endsWith("index.html")) return { body: Buffer.from(marker) };
+  } });
+  const context = await browser.newContext({ viewport: { width:390, height:844 } });
+  const errors = [];
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(30000);
+    page.on("pageerror", e => errors.push(e.message));
+    await page.goto(site.url);
+    await page.evaluate(async () => {
+      localStorage.setItem("test:kept", "42");
+      await navigator.serviceWorker.register("./sw.js");
+      await navigator.serviceWorker.ready;
+    });
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    assert.match(await page.locator("#appFooter").innerText(), /v2\.3\.0/);
+    legacy = false;
+    if (route === "manual") {
+      await page.goto(site.url + "/showcase/beta-1.html");
+      await page.locator('a[lang="ja"]').click();
+      await page.locator('nav a[aria-current][data-id="geometry"]').waitFor({ state: "attached" });
+      assert.equal(await page.locator("html").getAttribute("lang"), "ja");
+      assert.equal(await page.locator(".reader-live article").count(), 44);
+    } else {
+      const inUse = await context.newPage();
+      await inUse.goto(site.url + "/?view=scientific");
+      await page.goto(site.url + "/open-beta-1.html?view=standard");
+      await page.locator("#actions:visible").waitFor();
+      assert.match(await page.locator("h1").innerText(), /Close the other/);
+      assert.match(await inUse.locator("#appFooter").innerText(), /v2\.3\.0/);
+      await inUse.close();
+      await page.getByRole("button", { name:"Try again" }).click();
+      await page.locator('html[data-engine-ready="true"]').waitFor({ state:"attached" });
+      assert.match(await page.locator("#appFooter").textContent(), /v3\.0\.0-beta\.1/);
+      assert.equal(new URL(page.url()).searchParams.get("view"), "standard");
+    }
+    assert.equal(new URL(page.url()).searchParams.get("build"), "3.0.0-beta.1");
+    assert.equal(await page.evaluate(() => localStorage.getItem("test:kept")), "42");
+    await context.setOffline(true);
+    await page.goto(site.url + "/manual/index.html?lang=ar#worksheet-lists");
+    await page.locator('nav a[aria-current][data-id="worksheet-lists"]').waitFor({ state: "attached" });
+    assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
+    assert.equal(await page.locator(".reader-live article").count(), 44);
+    await page.goto(site.url + "/index.html?view=standard");
+    await page.locator('html[data-engine-ready="true"]').waitFor({ state: "attached" });
+    assert.match(await page.locator("#appFooter").textContent(), /v3\.0\.0-beta\.1/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+    await site.close();
+  }
+}
+
 const dir = resolve(dirname(fileURLToPath(import.meta.url)), "..", "target", "pages");
 const site = await startStaticServer({ dir });
 const start = site.url + "/showcase/index.html";
@@ -94,7 +166,7 @@ try {
 
   // Verify the actual reader and app resolve the destinations in the tour.
   const views = internal.filter(url => url.searchParams.has("view"));
-  const guides = internal.filter(url => url.pathname === "/manual/index.html" && url.hash);
+  const guides = internal.filter(url => url.pathname === "/manual-beta-1.html" && url.hash);
   assert.equal(views.length, 6);
   assert.equal(guides.length, 8);
   for (const url of guides) {
@@ -109,6 +181,8 @@ try {
     await page.locator('[data-active-tool="' + tool + '"]').waitFor({ state: "attached" });
   }
   assert.deepEqual(errors, []);
+  for (const route of ["manual", "app"]) await checkUpgrade(browser, dir, route);
+  console.log("Old offline routes upgraded via demo and main, with a second tab and offline reopen");
   console.log("Showcase verified — 4 viewport sizes, 3 finishes, 6 panels, 6 workspaces, 8 chapters and 8 downloads");
 } finally {
   await browser?.close();

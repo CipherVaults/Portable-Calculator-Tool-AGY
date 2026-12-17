@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101216">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; connect-src 'self'; worker-src 'self'; script-src 'sha256-__SCRIPT_HASH__'; style-src 'sha256-__STYLE_HASH__'; base-uri 'none'; form-action 'none'">
+  <title>Opening PCT · 3.0 Beta 1</title>
+  <link rel="icon" type="image/png" href="icons/obsidian/favicon-32x32.png">
+  <style>
+    :root { color-scheme: dark; font: 100%/1.55 system-ui, sans-serif; color: #e9e5dd; background: #101216 }
+    * { box-sizing: border-box }
+    body { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; margin: 0 }
+    main { width: min(32rem, 100%); padding: clamp(1.35rem, 5vw, 2.5rem) }
+    header { display: flex; align-items: center; gap: .8rem; font-weight: 700; letter-spacing: .06em }
+    small { color: #f4c253; font-family: ui-monospace, monospace; font-weight: 500; letter-spacing: .05em }
+    h1 { margin: 1.35rem 0 .5rem; font-size: clamp(1.45rem, 4vw, 1.95rem); line-height: 1.2; letter-spacing: -.025em }
+    p { margin: 0 0 1.45rem; color: #c1c8d3 }
+    progress { display: block; width: 100%; height: .4rem; accent-color: #e9ac27 }
+    [hidden] { display: none }
+    button, a { display: inline-block; min-height: 2.75rem; padding: .75rem 1rem; font: 600 1rem/1.3 system-ui; cursor: pointer }
+    button { color: #17130c; background: #f3bc44; border: 1px solid #ffd477; border-radius: .6rem }
+    a { color: #bdd1ed; text-underline-offset: .2em }
+    :focus-visible { outline: 3px solid #f3d183; outline-offset: 3px }
+    @media (prefers-reduced-motion: reduce) { progress { visibility: hidden } }
+  </style>
+</head>
+<body>
+  <main>
+    <header><img src="icons/obsidian/192x192.png" alt="" width="44" height="44">PCT <small>3.0 BETA 1</small></header>
+    <div role="status" aria-live="polite" aria-atomic="true">
+      <h1>Opening the calculator</h1>
+      <p>Checking your offline copy…</p>
+    </div>
+    <progress aria-label="Checking the offline calculator"></progress>
+    <div id="actions" hidden>
+      <button type="button">Try again</button>
+      <a href="./">Use existing copy</a>
+    </div>
+    <noscript>Enable JavaScript to use the calculator and its interactive manual.</noscript>
+  </main>
+  <script>__LAUNCH_SCRIPT__</script>
+</body>
+</html>
