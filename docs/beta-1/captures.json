@@ -1,0 +1,174 @@
+{
+  "version": "3.0.0-beta.1",
+  "captureRevision": "2165144b2688c4ed15619026581e769ed681175d",
+  "images": [
+    {
+      "file": "graph-and-table.png",
+      "surface": "Chromium",
+      "width": 2944,
+      "height": 1924,
+      "sha256": "b2fb1561e1318d484cceb7648fcb9aec860dd3ecc3b9169678ef6b27d83981e3"
+    },
+    {
+      "file": "home.png",
+      "surface": "Chromium",
+      "width": 1472,
+      "height": 918,
+      "sha256": "887ad1033bf7ab4f7a5762378831ce7193275b42bcfe4144c9d620d40f5ac5c6"
+    },
+    {
+      "file": "geometry.png",
+      "surface": "Chromium",
+      "width": 1472,
+      "height": 918,
+      "sha256": "989b8610adececd8ce385e30736b2bea22da6afaec1855fa2cd171244edf8662"
+    },
+    {
+      "file": "surface.png",
+      "surface": "Chromium",
+      "width": 1472,
+      "height": 918,
+      "sha256": "f5d5ef4a3d9009823b16d8ab2df8accd2e333069362c7a1be269097fd4279fda"
+    },
+    {
+      "file": "statistics.png",
+      "surface": "Chromium",
+      "width": 1472,
+      "height": 918,
+      "sha256": "bafca7b78be9f8fab24bf667ced8059abc9d32eb1f4e08b4381a715d336ca866"
+    },
+    {
+      "file": "database.png",
+      "surface": "Chromium",
+      "width": 1472,
+      "height": 918,
+      "sha256": "170e279a82262ec4ffc02beaacc45212723c9c1a15a11db2864244f5e1eb0f50"
+    },
+    {
+      "file": "cash-flows.png",
+      "surface": "Chromium",
+      "width": 1472,
+      "height": 962,
+      "sha256": "d43f975930c2b81f013c724abdd8a1220d0576088b17faff0be5a7f1d3f5f427"
+    },
+    {
+      "file": "calculator-settings.png",
+      "surface": "Chromium",
+      "width": 1472,
+      "height": 970,
+      "sha256": "f43608806ce5841e23fbd489ee7302935fc8266f0e10a4f4ea0e4346f7ecc665"
+    },
+    {
+      "file": "app-icon.png",
+      "surface": "Chromium",
+      "width": 1472,
+      "height": 970,
+      "sha256": "5a51a00c55f23e488ffe418cb9616067934a523c56090df78d811f8435245c04"
+    },
+    {
+      "file": "calculate.png",
+      "surface": "Chromium",
+      "width": 1472,
+      "height": 918,
+      "sha256": "7de1b6e824188511057a67a01644d0a06641bb29f65028389e97f218d8920582"
+    },
+    {
+      "file": "manual.png",
+      "surface": "Chromium",
+      "width": 1472,
+      "height": 960,
+      "sha256": "8efc1c0d8471d63b1ede6eaff6ece06acd8c636539c1fc8336d8663fbd855fd9"
+    },
+    {
+      "file": "standard.png",
+      "surface": "Chromium",
+      "width": 1472,
+      "height": 910,
+      "sha256": "29721ca758838a7ebe95af07452fe0edf7a8eccf16e6f7508e5ab4a9e99d4958"
+    },
+    {
+      "file": "programmer.png",
+      "surface": "Chromium",
+      "width": 1472,
+      "height": 918,
+      "sha256": "46ee4cae6162486475fe6b39dacd7a974dad02e4dc1b48706ee33dc3f0cc3d57"
+    },
+    {
+      "file": "units.png",
+      "surface": "Chromium",
+      "width": 1472,
+      "height": 918,
+      "sha256": "d470cfc343e1a757b7290ac5372285264d27d7f13397cddde5a111909cc7a118"
+    },
+    {
+      "file": "date.png",
+      "surface": "Chromium",
+      "width": 1472,
+      "height": 918,
+      "sha256": "266504615f7e3b96610833315ad93ddf2f16f5e313978763c5ec237c7e5f6c9e"
+    },
+    {
+      "file": "phone-home.png",
+      "surface": "Chromium at phone width",
+      "width": 780,
+      "height": 1688,
+      "sha256": "fdc1af2fc12c4ba7677fbf7a1ac1a2b014f3c25bb01862c8a9c9936720523531"
+    },
+    {
+      "file": "phone-daylight.png",
+      "surface": "Chromium at phone width",
+      "width": 780,
+      "height": 1688,
+      "sha256": "20045a6a1597a57c15c8fc778e4db3da4fb2c4857433114e74ce00ea8d235e99"
+    },
+    {
+      "file": "phone-japanese.png",
+      "surface": "Chromium at phone width",
+      "width": 780,
+      "height": 1688,
+      "sha256": "a9290cda03c9775fb37b7b4aee5d4db7065139ff0d1668dfe8c8ea9baf98ecc2"
+    },
+    {
+      "file": "phone-arabic.png",
+      "surface": "Chromium at phone width",
+      "width": 864,
+      "height": 1794,
+      "sha256": "f22a90d458e36f896903c88db955cfadeed9de07fcb5b2103d0eca83e46e722f"
+    },
+    {
+      "file": "bill.png",
+      "surface": "Chromium at phone width",
+      "width": 780,
+      "height": 1820,
+      "sha256": "8c840a4627451e3f1e06e0bd18517bae036f0bf02a2f6672cf3d232ecc94837d"
+    },
+    {
+      "file": "mini.png",
+      "surface": "Windows WebView2",
+      "width": 395,
+      "height": 885,
+      "sha256": "fab833321504fbb60ebd9fcfe6aac880cb2e204dc6c4c941196d61549a0d08c7"
+    },
+    {
+      "file": "obsidian.png",
+      "surface": "Chromium instrument detail",
+      "width": 890,
+      "height": 1894,
+      "sha256": "e8dd1db45859583a8ea11e79f9f13e70d308391ae5861831fc089d5f81b0ae63"
+    },
+    {
+      "file": "daylight.png",
+      "surface": "Chromium instrument detail",
+      "width": 890,
+      "height": 1894,
+      "sha256": "d0c4e762e9c7283822ae94874d7e9a1da4bb312d6df84382d9d8f1fb5bb41ede"
+    },
+    {
+      "file": "retro.png",
+      "surface": "Chromium instrument detail",
+      "width": 890,
+      "height": 1894,
+      "sha256": "b8e6538f0538e6267fec85d252ad10199783bea30177cb645a0989e27e869624"
+    }
+  ]
+}

@@ -63,6 +63,11 @@ jobs:
       - name: Audit web DOM sinks, CSS tokens/logical/WCAG AA, CSP hashes & URLs
         run: node scripts/check-web.mjs
 
+      - name: Verify Pages packaging, showcase navigation and manual links
+        run: |
+          node scripts/build-showcase.mjs
+          node scripts/check-showcase.mjs
+
       - name: Validate i18n catalog keys and placeholders
         run: node scripts/check-i18n.mjs
 
@@ -192,6 +197,11 @@ jobs:
 
       - name: Audit web DOM sinks, CSS tokens/logical/WCAG AA, CSP hashes & URLs
         run: node scripts/check-web.mjs
+
+      - name: Verify Pages packaging, showcase navigation and manual links
+        run: |
+          node scripts/build-showcase.mjs
+          node scripts/check-showcase.mjs
 
       - name: Validate i18n catalog keys and placeholders
         run: node scripts/check-i18n.mjs
