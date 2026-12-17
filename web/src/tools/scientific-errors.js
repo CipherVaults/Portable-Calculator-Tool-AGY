@@ -28,6 +28,8 @@ const scientificMessages = new Map([
   ["Logarithm requires a positive argument and a positive base other than one.", "sci.logBase"],
   ["Negative base raised to an even-denominator rational exponent is undefined in real numbers.", "sci.realPower"],
   ["Factorial is undefined for negative integers.", "sci.negativeFact"],
+  ["A difference needs two entries.", "sci.deltaPair"],
+  ["Invalid random integer interval.", "sci.randomInterval"],
 ]);
 
 const tangentAngles = new Map([["90 degrees", "90°"], ["100 gradians", "100 gon"], ["pi/2", "π/2"]]);

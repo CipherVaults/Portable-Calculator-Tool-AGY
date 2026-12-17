@@ -32,11 +32,17 @@ New profiles start with quiet key sounds. **Settings → Scientific & Calculator
 
 Open **Manual → Finding your way around** to find the HOME map and the function reference. Examples show what to enter, what to expect and which settings affect the result. The other workspaces, shortcuts, storage, backups and error messages have their own sections. On a wide screen the sides show the index and the sections of the current chapter. On a phone the contents panel closes when you choose a topic.
 
-The manual now shows how to find the source of a spreadsheet error, read an uneven bill split and enter a power with a fractional exponent. Two new views show the same wave over 512 cycles and over just one. Each language has 67 screen captures plus the keypad. On screen, typed expressions stay together where space permits. Printed tables keep the column headings with the first row. The closing credits and their links stay together when printed, including in Russian on US Letter.
+The manual now shows how to find the source of a spreadsheet error, read an uneven bill split and enter a power with a fractional exponent. Two new views show the same wave over 512 cycles and over just one. Two more views show which angle belongs to each sine and how to find the 25th square in a list. Each language has 69 screen captures plus the keypad. On screen, typed expressions stay together where space permits. Printed tables keep the column headings with the first row. The closing credits and their links stay together when printed, including in Russian on US Letter.
 
 **Technical reference** explains numerical precision, known limitations, data editions and the checks behind a result. The [reviewer guide](REVIEWER_GUIDE.md) gives the commands and primary references for independent review.
 
 ## More ways to work
+
+- In **Calculate**, set the angle to degrees and enter `sin({30,45,60})`. The three answers start with 0.5, 0.7071 and 0.8660. Apply 26 functions to real lists, raise entries to a power or combine lists of equal length. A bad entry is identified by position and leaves the previous answers and the destination intact.
+- A fractional position such as `2.000000000000000001` could overwrite entry 2. Calculate now refuses the assignment and keeps the previous value. Factoring, random counts, integer bounds, sample modes and seeds also check for whole numbers before conversion.
+- Press **FORMAT** on a list to copy one value or the entire result. The companion numbers the rows and shows eight at a time. Even the last page of a 999-entry list copies in full with **Copy result**. Page changes leave a random sample alone.
+- `List Ans` and `Ans` keep separate answers. By default, an operator after a list continues from that list. **Edit the formula** keeps your original expression. Find `List Ans` under **VARIABLE → U … → List 1–26**. Shortcut 0 selects it when available. List controls no longer offer formatting or factors for an unrelated earlier number.
+- History now shows the ends and count of a long list. **Copy** and **Restore original** keep all its digits. **Show working** uses the actual list even for older entries that showed the preceding number. Worksheets avoid saving duplicate copies of each list. The recovery button stays under the pointer if moving focus starts another save.
 
 - In **Calculus**, an ordinary integral needs a value at both ends. For `1/sqrt(x)` from 0 to 1, choose **Open Improper integral** when prompted, then press **EXE**. The answer is 2. The calculator carries over the formula, limits and tolerance. If you entered breakpoints, it keeps them with the original method.
 - Recheck older areas involving a division by a number that can reach zero. A small multiplier could hide an unbounded term and produce a plausible answer. Calculus and Graph now check for that risk even at very small scales. Improper integration also handles more formulas with a vertical rise near either end, including `1/sqrt(1−x)` from 0 to 1. The manual explains how to distinguish that case from `1/x`, whose integral diverges there.
@@ -81,10 +87,14 @@ Open **Settings → Diagnostics** to see startup time, recent calculator respons
 
 ## Precision at the limits
 
+Recheck older sine, cosine and tangent results for very small negative angles and angles close to a quadrant boundary in degrees or gradians. For example, `sin(−1e−50)` in degrees is about −1.74533 × 10⁻⁵². Earlier versions could return zero or reject an angle near a tangent pole. At exactly 90° the tangent remains undefined.
+
+For a real cube root, `{-8,-27}^(1/3)` gives `{-2, -3}`. The calculator keeps the fraction you entered. A rounded decimal near one third is a different exponent. To calculate successive differences, give `ΔList` at least two entries.
+
 When measurements are almost equal, rounding the input can hide the very differences you want to study. Keep the original digits. For extremely small normal probabilities, use the decimal result shown by PCT. Older programs reading only a numeric field can lose significant digits. The [reviewer guide](REVIEWER_GUIDE.md#checking-the-input-and-result-formats) identifies the affected tests and the fields to compare.
 
 ## Before trying the preview
 
-Keep a backup of your existing work. Full project backups include the memory bank, Scientific session, list files and Geometry figures. Import recovery on Linux and Windows shutdown under load still need independent verification. Keep your original data until you have checked the restored copy.
+Keep a backup of your existing work. Full project backups include the memory bank, Scientific session, list files and Geometry figures. If the Scientific session exceeds 1 MiB, export before closing. An oversized session may be too large to import. After exporting, clearing a confirmed long answer with **AC** can bring the session below the limit. If the warning clears, make another backup. Import recovery on Linux and Windows shutdown under load still need independent verification. Keep your original data until you have checked the restored copy.
 
 The [project credits](../README.md#credits) are also in About and the offline manual. [Engineering status](pbs/CURRENT_STATE.md) tracks the remaining checks before release.

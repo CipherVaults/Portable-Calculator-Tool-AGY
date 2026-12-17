@@ -201,7 +201,15 @@
     "title": "Değişkenler, listeler ve bellek",
     "store": "Standart modda 12 girip {store} tuşuna basın. Ekranı temizleyip {recall} tuşuna basın. 12 geri gelmelidir. Bellek panelinden daha eski bir değer seçebilirsiniz.",
     "lists": "Hesaplama ekranında {sampleList} komutu List 1’e üç sayı yazar. Ardından {cList} ile birikimli toplamlar 1, 3 ve 6 bulunur. Her toplam önceki terimleri içerir.",
-    "warn": "Listeye yazmak içeriğini değiştirir. Önce saklamanız gereken veri olup olmadığına bakın. Özgün verilerle dönüştürülmüş değerleri ayrı tutun. Sonraki başarılı hesaplama {ans} değerini değiştirir."
+    "functionTitle": "Listeye fonksiyon uygulama",
+    "map": "Hesaplama modunda fonksiyon her öğeye sırayla uygulanır. Ondalık ayırıcı olarak nokta, öğeleri ayırmak için virgül kullanın. Örneklerde açı birimi derecedir (`Deg`). Burada `List 1` içinde 1, 2 ve 3 vardır. İlk öğenin sıra numarası 1’dir.",
+    "warn": "Yeni liste sonucu `List Ans` değerinin, tek bir sayı ise {ans} değerinin yerini alır. Bu iki değer ayrı ayrı saklanır. Numaralı bir listeye yazmak içeriğini değiştirir. Gereken verilerin bir kopyasını saklayın.",
+    "itemError": "`tan(90°)` tanımsız olduğu için ikinci öğede hata oluşur. Hesaplama durur. Önceki sonuçlar ve hedef liste değişmez.",
+    "unaryTitle": "Gerçek sayı listeleri için fonksiyonlar",
+    "unary": "`ln` için taban e, `log` için 10’dur. `trunc` kesirli kısmı atar. `frac(−2.7)` sonucu −0,7’dir. İki tam sayıya uzaklık eşitse `round` çift sayıyı seçer.",
+    "findRow": "Bir satırı bulma",
+    "pages": "`Seq(X,X,1,31)^2` ifadesi 1’den 31’e kadar sayıların karelerini verir. Son değer 961’dir. Yardımcı panelde 25 ile 31 arasındaki satırları seçin. 25. satırda 625 bulunur. {copyResult} ile 31 değerin tümü kopyalanır. Sayfayı değiştirmek rastgele örneklemde bile sonuçları değiştirmez.",
+    "listKeys": "Hesap makinesinde 625’i kopyalamak için {format} tuşuna basın, `21–30` aralığını ve ardından 25. satırı seçin. İlk menüde `0` tüm listeyi kopyalar. `List Ans` eklemek için {variable} tuşuna basın, `U` ile başlayan grubu açın, `List 1–26` öğesini seçip `0` tuşuna basın. Varsayılan ayarda liste sonucunun hemen ardından `× 2 EXE` her değeri iki katına çıkarır."
   },
   "companion": {
     "title": "Yardımcı paneli kullanma",
@@ -442,7 +450,8 @@
     "title": "Yedekleme ve gizlilik",
     "body": "CipherVaults uygulaması çalışmanızı telemetri göndermeden cihazda saklar. Saklama süresi korumasız geçmişe uygulanır. Sabitlenen, işaretlenen veya not eklenen kayıtlar korunur. Yedek için JSON, geçmişi incelemek için CSV olarak dışa aktarın. Desteklenmeyen yeni sürümlü belgeler salt okunur açılır.",
     "do": "{settingsApp} içinde {historySection} açıp {exportJson} seçin. Dosya ayarlar, geri sayımlar, geçmiş, notlar, bellek, bilimsel oturum, istatistik listeleri ve kayıtlı şekilleri içerir. Özel bir yerde saklayın.",
-    "recover": "{importJson} kullanmadan önce çalışmanızı dışa aktarın. İçe aktarma ayarları ve proje verilerini değiştirebilir. Ardından kayıtlı bir hesabı ve notu denetleyin. Depolama uyarısı görürseniz asıl dosyayı saklayın ve sunulursa kurtarma kopyasını dışa aktarın."
+    "recover": "{importJson} kullanmadan önce çalışmanızı dışa aktarın. İçe aktarma ayarları ve proje verilerini değiştirebilir. Ardından kayıtlı bir hesabı ve notu denetleyin. Depolama uyarısı görürseniz asıl dosyayı saklayın ve sunulursa kurtarma kopyasını dışa aktarın.",
+    "size": "Bilimsel hesap makinesi oturum başına en çok `1 MiB` kaydeder. Oturum bu sınırı aşarsa kapatmadan önce {recovery} seçeneğini kullanın. Dosya çalışma sayfasını saklar, ancak içe aktarırken aynı sınır geçerlidir. Dışa aktardıktan sonra onaylanmış sonucu {ac} ile ekrandan silmek yeterli yer açabilir. Uyarı kaybolursa tekrar dışa aktarın."
   },
   "troubleshooting": {
     "title": "Sorun giderme",

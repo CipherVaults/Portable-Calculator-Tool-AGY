@@ -304,6 +304,23 @@ async function compareReaders(page) {
       assert.deepEqual(await powers.evaluateAll(rows => rows.map(r => Array.from(r.cells, c => c.textContent))), [
         ["x^23", "x²³", "8388608"], ["x^2^3", "x^(2³)", "256"], ["(x^2)^3", "(x²)³", "64"],
       ], lang + " graph powers");
+      const listHeading = reader.locator('[data-anchor="memory--functions"]');
+      assert.equal(await listHeading.count(), 1, lang + " missing list reference");
+      const listRows = reader.locator('[data-anchor="memory--functions"] + .reader-illustrated + .reader-table-wrap tbody tr');
+      assert.deepEqual(await listRows.evaluateAll(rows => rows.map(r => Array.from(r.cells, c => c.textContent))), [
+        ["sin({30,45,60})", "≈ {0.5, 0.70710678, 0.86602540}"],
+        ["sin(30 × List 1)", "≈ {0.5, 0.86602540, 1}"],
+        ["sin(30 × List 1[1])", "0.5"], ["sqrt({1,4,9})", "{1, 2, 3}"], ["List Ans[2]", "2"],
+      ], lang + " list answers");
+      assert.equal(await reader.locator('[data-anchor="memory--real"] + ul bdi').count(), 26);
+      const paging = await reader.locator('[data-anchor="memory--rows"] + .reader-illustrated').textContent();
+      assert(paging.includes(I18N_CATALOGS[lang]["sci.copyAnswer"]) && paging.includes("Seq(X,X,1,31)^2"), lang);
+      const listKeys = await reader.locator('[data-anchor="memory--rows"] + .reader-illustrated + p').textContent();
+      for (const key of ["FORMAT", "21–30", "VARIABLE", "List 1–26", "List Ans", "× 2 EXE"])
+        assert(listKeys.includes(key), lang + " missing " + key);
+      const errorList = reader.locator('[data-anchor="memory--functions"] + .reader-illustrated + .reader-table-wrap + .reader-note strong bdi');
+      assert.equal(await errorList.textContent(), "tan({0,90}) → List 1");
+      assert.equal(await errorList.getAttribute("dir"), "ltr");
       const guide = reader.locator('[data-anchor="calculus--endpoint"]');
       assert.equal(await guide.textContent(), I18N_CATALOGS[lang]["sci.improper"]);
       const [step, limits] = await guide.evaluate(h => [h.nextElementSibling.textContent, h.nextElementSibling.nextElementSibling.textContent]);
@@ -532,7 +549,7 @@ async function navigation(page) {
     }
     assert.deepEqual(chapters, chapterOrder);
     assert.deepEqual(missing, []);
-    assert.equal(shots, 67);
+    assert.equal(shots, 69);
     for (const anchor of ["percentage--bill", "spreadsheet--fault", "spreadsheet--address",
       "scientific-graph-table--roots", "expressions--implicit"]) assert(anchors.includes(anchor), lang + " " + anchor);
     const bill = page.locator(".reader-live article[data-id=percentage]");

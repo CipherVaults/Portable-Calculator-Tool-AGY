@@ -33,6 +33,17 @@ const errors = [
   ["nPr(-3,2)", "sci.wholeArgs", { fn: "nPr" }],
   ["nCr(1,2)", "sci.rLimit", { fn: "nCr" }],
   ["m".repeat(44) + "(3)", "sci.checkExpression"],
+  ["DeltaList({42})", "sci.deltaPair"],
+  ["{1,2}+{3,4,5}", "sci.listMatch"],
+  ["List 25", "sci.listEmpty"],
+  ["RanSamp#({1,2},1,3)", "sci.sampleMode"],
+  ["RanInt#(3,3)", "sci.randomInterval"],
+  ["RanList#(1.00000000000000001)", "sci.integerRange", { min: 1, max: 999 }],
+  ["RanBin#(5.00000000000000001,0.5)", "sci.integerRange", { min: 1, max: 100000 }],
+  ["RanSamp#({3,4},3,1)", "sci.integerRange", { min: 1, max: 2 }],
+  ["RanInt#(1.00000000000000001,2)", "sci.integerRange", { min: -9999999999, max: 9999999999 }],
+  ["Ran#(8.00000000000000001)", "sci.integerRange", { min: 0, max: 4294967295 }],
+  ["Factor(2.00000000000000001)", "sci.integerRange", { min: 2, max: 999999999999 }],
   [tall("0"), "calc.divide"],
 ];
 

@@ -69,6 +69,12 @@ pub enum Request {
         denominator: i64,
         divisor: Option<u64>,
     },
+    Map {
+        function: crate::scientific::ListFunction,
+        values: Vec<Dec>,
+        #[serde(default, rename = "angleUnit")]
+        angle_unit: AngleUnit,
+    },
     List {
         operation: ListOp,
         values: Vec<Dec>,
@@ -100,15 +106,22 @@ pub enum ListOp {
     Subtract,
     Multiply,
     Divide,
+    Power,
     Cuml,
     Percent,
     Delta,
 }
 #[derive(Deserialize)]
-#[serde(untagged)]
+#[serde(untagged, deny_unknown_fields)]
 pub enum Operand {
     Scalar(Dec),
     List(Vec<Dec>),
+    // Keep the scalar parser's exact exponent. Quoted integers preserve
+    // denominators outside the range of exact JavaScript numbers.
+    Ratio {
+        numerator: String,
+        denominator: String,
+    },
 }
 #[derive(Serialize)]
 #[serde(untagged)]
@@ -144,6 +157,13 @@ pub enum Output {
     },
     List {
         values: Vec<Dec>,
+    },
+    Mapped {
+        values: Vec<Dec>,
+        #[serde(rename = "angleUnit")]
+        angle_unit: AngleUnit,
+        #[serde(flatten)]
+        assurance: Assurance,
     },
     Random {
         value: Dec,
@@ -201,49 +221,103 @@ fn next(seed: &mut u32) -> u32 {
     *seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
     *seed
 }
-fn list(op: ListOp, values: &[Dec], operand: Option<Operand>) -> Result<Vec<Dec>> {
+/// Errors point to the zero-based item within the request, independent
+/// of locale or the chunk size chosen by a caller. No partial result escapes.
+#[derive(Debug)]
+pub struct WorksheetError {
+    pub index: Option<usize>,
+    pub cause: calc_num::NumError,
+}
+
+impl From<calc_num::NumError> for WorksheetError {
+    fn from(cause: calc_num::NumError) -> Self {
+        Self { index: None, cause }
+    }
+}
+
+fn each<T>(
+    items: impl Iterator<Item = T>,
+    mut apply: impl FnMut(T) -> Result<Dec>,
+) -> std::result::Result<Vec<Dec>, WorksheetError> {
+    items
+        .enumerate()
+        .map(|(i, item)| {
+            apply(item).map_err(|cause| WorksheetError {
+                index: Some(i),
+                cause,
+            })
+        })
+        .collect()
+}
+
+fn check_length(values: &[Dec]) -> Result<()> {
     if values.is_empty() || values.len() > 999 {
         return Err(invalid("A list holds 1 to 999 entries."));
     }
+    Ok(())
+}
+
+fn list(
+    op: ListOp,
+    values: &[Dec],
+    operand: Option<Operand>,
+) -> std::result::Result<Vec<Dec>, WorksheetError> {
+    check_length(values)?;
+    if let Some(Operand::Ratio {
+        numerator,
+        denominator,
+    }) = &operand
+    {
+        if !matches!(op, ListOp::Power) {
+            return Err(invalid("A ratio operand requires a power.").into());
+        }
+        let n = numerator
+            .parse::<i128>()
+            .map_err(|_| invalid("Invalid numerator."))?;
+        let d = denominator
+            .parse::<i128>()
+            .map_err(|_| invalid("Invalid denominator."))?;
+        if d <= 0 {
+            return Err(invalid("A denominator must be positive.").into());
+        }
+        return each(values.iter(), |x| x.pow_rational(n, d));
+    }
     match op {
-        ListOp::Delta => values.windows(2).map(|w| w[1].sub(w[0])).collect(),
+        ListOp::Delta if values.len() < 2 => Err(invalid("A difference needs two entries.").into()),
+        ListOp::Delta => each(values.windows(2), |w| w[1].sub(w[0])),
         ListOp::Percent => {
             let total = values.iter().try_fold(Dec::ZERO, |a, b| a.add(*b))?;
-            values
-                .iter()
-                .map(|v| v.div(total)?.mul(Dec::HUNDRED))
-                .collect()
+            each(values.iter(), |v| v.div(total)?.mul(Dec::HUNDRED))
         }
         ListOp::Cuml => {
             let mut sum = Dec::ZERO;
-            values
-                .iter()
-                .map(|v| {
-                    sum = sum.add(*v)?;
-                    Ok(sum)
-                })
-                .collect()
+            each(values.iter(), |v| {
+                sum = sum.add(*v)?;
+                Ok(sum)
+            })
         }
         _ => {
             let rhs = match operand {
                 Some(Operand::Scalar(x)) => vec![x; values.len()],
                 Some(Operand::List(x)) if x.len() == values.len() => x,
-                _ => return Err(invalid("List dimensions must agree.")),
+                _ => return Err(invalid("List dimensions must agree.").into()),
             };
-            values
-                .iter()
-                .zip(rhs)
-                .map(|(a, b)| match op {
-                    ListOp::Add => a.add(b),
-                    ListOp::Subtract => a.sub(b),
-                    ListOp::Multiply => a.mul(b),
-                    _ => a.div(b),
-                })
-                .collect()
+            each(values.iter().zip(rhs), |(a, b)| match op {
+                ListOp::Add => a.add(b),
+                ListOp::Subtract => a.sub(b),
+                ListOp::Multiply => a.mul(b),
+                ListOp::Power => crate::scientific::list_power(*a, b),
+                _ => a.div(b),
+            })
         }
     }
 }
+
 pub fn run(request: Request) -> Result<Output> {
+    run_detailed(request).map_err(|error| error.cause)
+}
+
+pub fn run_detailed(request: Request) -> std::result::Result<Output, WorksheetError> {
     Ok(match request {
         Request::Solver(req) => Output::Solver(solver::solve(req)?),
         Request::MatrixBank(req) => Output::MatrixBank(crate::matrix_bank::apply(*req)?),
@@ -299,7 +373,7 @@ pub fn run(request: Request) -> Result<Output> {
             divisor,
         } => {
             if denominator == 0 {
-                return Err(invalid("Zero denominator."));
+                return Err(invalid("Zero denominator.").into());
             }
             let (mut a, mut b) = (numerator.unsigned_abs(), denominator.unsigned_abs());
             while b != 0 {
@@ -314,7 +388,7 @@ pub fn run(request: Request) -> Result<Output> {
                         .ok_or_else(|| invalid("Missing common factor."))?
                         .0
                 }
-                _ => return Err(invalid("The divisor must divide both terms.")),
+                _ => return Err(invalid("The divisor must divide both terms.").into()),
             };
             let factor =
                 i64::try_from(d).map_err(|_| invalid("Divisor exceeds the supported range."))?;
@@ -322,6 +396,22 @@ pub fn run(request: Request) -> Result<Output> {
                 numerator: numerator / factor,
                 denominator: denominator / factor,
                 divisor: d,
+            }
+        }
+        Request::Map {
+            function,
+            values,
+            angle_unit,
+        } => {
+            check_length(&values)?;
+            let values = each(values.into_iter(), |x| function.apply(x, angle_unit))?;
+            Output::Mapped {
+                values,
+                angle_unit,
+                assurance: Assurance::decimal(
+                    "elementwise",
+                    "Real entries within the domain of the selected function.",
+                ),
             }
         }
         Request::List {
@@ -344,7 +434,7 @@ pub fn run(request: Request) -> Result<Output> {
                 || step.is_zero()
                 || (start != end && (start > end) != step.is_negative())
             {
-                return Err(invalid("Invalid sequence bounds or variable."));
+                return Err(invalid("Invalid sequence bounds or variable.").into());
             }
             let var = variable.to_ascii_uppercase();
             let rule = parse_bound(&expression, true, &[var.as_str()])?;
@@ -356,7 +446,7 @@ pub fn run(request: Request) -> Result<Output> {
                 x <= end
             } {
                 if values.len() == 999 {
-                    return Err(invalid("Sequence exceeds 999 entries."));
+                    return Err(invalid("Sequence exceeds 999 entries.").into());
                 }
                 values.push(rule.evaluate(&Index(&var, x, angle_unit))?);
                 if x == end {
@@ -382,7 +472,7 @@ pub fn run(request: Request) -> Result<Output> {
                 || values.len() > 999
                 || (!replacement && count > values.len())
             {
-                return Err(invalid("Invalid sample size."));
+                return Err(invalid("Invalid sample size.").into());
             }
             let mut sample = Vec::with_capacity(count);
             for _ in 0..count {

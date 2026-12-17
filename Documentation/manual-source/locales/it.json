@@ -201,7 +201,15 @@
     "title": "Variabili, liste e memoria",
     "store": "In modalità standard digita 12 e premi {store}. Cancella il display e premi {recall}. Controlla che ricompaia 12. Il pannello della memoria permette di scegliere un valore precedente.",
     "lists": "In Calcolo, {sampleList} scrive tre numeri in List 1. Poi {cList} restituisce le somme cumulative 1, 3 e 6. Ogni somma include i termini precedenti.",
-    "warn": "Scrivere in una lista ne cambia il contenuto. Prima verifica se ci sono dati da conservare. Tieni separati originali e dati trasformati. Il calcolo successivo riuscito sostituisce il valore di {ans}."
+    "functionTitle": "Applicare una funzione a un elenco",
+    "map": "In Calcolo la funzione si applica a ogni elemento nell’ordine dell’elenco. Usa il punto decimale e separa gli elementi con la virgola. Gli esempi usano i gradi (`Deg`). Qui `List 1` contiene 1, 2 e 3. La prima posizione è 1.",
+    "warn": "Un nuovo elenco di risultati sostituisce `List Ans`. Un singolo numero sostituisce {ans}. Le due memorie sono indipendenti. Scrivere in un elenco numerato ne sostituisce il contenuto. Conserva una copia dei dati importanti.",
+    "itemError": "Il secondo elemento non è valido perché `tan(90°)` non è definita. Il calcolo si interrompe. I risultati precedenti e l’elenco di destinazione rimangono invariati.",
+    "unaryTitle": "Funzioni per elenchi di numeri reali",
+    "unary": "`ln` usa la base e, `log` la base 10. `trunc` elimina la parte frazionaria. `frac(−2.7)` restituisce −0,7. A parità di distanza da due interi, `round` sceglie quello pari.",
+    "findRow": "Trovare una riga",
+    "pages": "`Seq(X,X,1,31)^2` dà i quadrati dei numeri da 1 a 31, fino a 961. Nel pannello affiancato scegli le righe da 25 a 31. La riga 25 contiene 625. {copyResult} copia tutti i 31 valori. Cambiando pagina i risultati restano invariati anche per un campione casuale.",
+    "listKeys": "Per copiare 625 sulla calcolatrice, premi {format}, scegli `21–30` e poi la riga 25. Nel primo menu, `0` copia tutta la lista. Per inserire `List Ans`, premi {variable}, apri il gruppo che inizia con `U`, scegli `List 1–26` e premi `0`. Con le impostazioni iniziali, `× 2 EXE` subito dopo un risultato in forma di lista raddoppia ogni valore."
   },
   "companion": {
     "title": "Usare il pannello laterale",
@@ -442,7 +450,8 @@
     "title": "Backup e privacy",
     "body": "L’applicazione di CipherVaults salva il lavoro localmente senza telemetria. Il periodo di conservazione riguarda le voci non protette. Quelle fissate, contrassegnate o annotate vengono conservate. Esporta in JSON per un backup o in CSV per consultare la cronologia. Un documento di una versione successiva non supportata rimane di sola lettura.",
     "do": "In {settingsApp}, apri {historySection} e scegli {exportJson}. Il file include impostazioni, conti alla rovescia, cronologia, note, memoria, sessione scientifica, liste statistiche e figure salvate. Conservalo in un luogo riservato.",
-    "recover": "Esporta il lavoro prima di usare {importJson}. L’importazione può sostituire impostazioni e dati del progetto. Poi controlla un calcolo salvato e una nota. Se appare un avviso di archiviazione, conserva l’originale ed esporta una copia di recupero se disponibile."
+    "recover": "Esporta il lavoro prima di usare {importJson}. L’importazione può sostituire impostazioni e dati del progetto. Poi controlla un calcolo salvato e una nota. Se appare un avviso di archiviazione, conserva l’originale ed esporta una copia di recupero se disponibile.",
+    "size": "La calcolatrice scientifica salva fino a `1 MiB` per sessione. Se la sessione supera il limite, scegli {recovery} prima di chiudere. Il file conserva il foglio di calcolo, ma lo stesso limite vale per l’importazione. Dopo l’esportazione, cancellare il risultato confermato dal display con {ac} può liberare spazio sufficiente. Se l’avviso scompare, esporta una nuova copia."
   },
   "troubleshooting": {
     "title": "Risoluzione dei problemi",

@@ -348,6 +348,119 @@ impl EvalVal {
     }
 }
 
+// The worksheet keeps decimal list entries. Reconstruct exact literal
+// metadata only from that decimal, never by guessing a nearby angle.
+fn list_literal(dec: Dec) -> EvalVal {
+    EvalVal {
+        dec,
+        exact: ExactVal::from_literal(&dec.to_canonical_string()),
+        is_euler: false,
+    }
+}
+
+fn trig(name: &str, x: &EvalVal, unit: AngleUnit) -> Result<EvalVal, NumError> {
+    match exact::special_trig(name, x.exact.as_ref(), unit) {
+        TrigOutcome::Exact { exact, dec } => Ok(EvalVal {
+            dec,
+            exact: Some(exact),
+            is_euler: false,
+        }),
+        TrigOutcome::Pole(msg) => Err(NumError::Domain(msg.to_owned())),
+        TrigOutcome::Approx => match name {
+            "sin" => x.dec.sin(unit),
+            "cos" => x.dec.cos(unit),
+            _ => x.dec.tan(unit),
+        }
+        .map(EvalVal::approx),
+    }
+}
+
+fn inverse_trig(name: &str, x: &EvalVal, unit: AngleUnit) -> Result<EvalVal, NumError> {
+    if let Some((exact, dec)) = exact::special_inv_trig(name, x.exact.as_ref(), unit) {
+        return Ok(EvalVal {
+            dec,
+            exact: Some(exact),
+            is_euler: false,
+        });
+    }
+    match name {
+        "asin" | "arcsin" => x.dec.asin(unit),
+        "acos" | "arccos" => x.dec.acos(unit),
+        _ => x.dec.atan(unit),
+    }
+    .map(EvalVal::approx)
+}
+
+/// Closed set of real, single-argument functions for list calculations.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ListFunction {
+    Sin,
+    Cos,
+    Tan,
+    Asin,
+    Acos,
+    Atan,
+    Sinh,
+    Cosh,
+    Tanh,
+    Asinh,
+    Acosh,
+    Atanh,
+    Abs,
+    Sqrt,
+    Cbrt,
+    Exp,
+    Ln,
+    Log,
+    Log2,
+    Exp2,
+    Exp10,
+    Floor,
+    Ceil,
+    Round,
+    Trunc,
+    Frac,
+}
+
+impl ListFunction {
+    pub(crate) fn apply(self, x: Dec, unit: AngleUnit) -> Result<Dec, NumError> {
+        use ListFunction::*;
+        match self {
+            Sin => trig("sin", &list_literal(x), unit).map(|v| v.dec),
+            Cos => trig("cos", &list_literal(x), unit).map(|v| v.dec),
+            Tan => trig("tan", &list_literal(x), unit).map(|v| v.dec),
+            Asin => inverse_trig("asin", &list_literal(x), unit).map(|v| v.dec),
+            Acos => inverse_trig("acos", &list_literal(x), unit).map(|v| v.dec),
+            Atan => inverse_trig("atan", &list_literal(x), unit).map(|v| v.dec),
+            Sinh => x.sinh(),
+            Cosh => x.cosh(),
+            Tanh => x.tanh(),
+            Asinh => x.asinh(),
+            Acosh => x.acosh(),
+            Atanh => x.atanh(),
+            Abs => Ok(x.abs()),
+            Sqrt => x.sqrt(),
+            Cbrt => x.cbrt(),
+            Exp => x.exp(),
+            Ln => x.ln(),
+            Log => x.log10(),
+            Log2 => x.log2(),
+            Exp2 => Dec::TWO.pow(x),
+            Exp10 => Dec::TEN.pow(x),
+            Floor => x.floor(),
+            Ceil => x.ceil(),
+            Round => x.round(),
+            Trunc => Ok(x.trunc()),
+            Frac => x.sub(x.trunc()),
+        }
+    }
+}
+
+pub(crate) fn list_power(x: Dec, exponent: Dec) -> Result<Dec, NumError> {
+    eval_pow(&list_literal(x), &list_literal(exponent)).map(|v| v.dec)
+}
+
 fn eval_pow(left: &EvalVal, rhs: &EvalVal) -> Result<EvalVal, NumError> {
     if left.is_euler {
         // `e^x` is exp(x). Raising the rounded constant would multiply its ~1e-34 relative
@@ -872,25 +985,7 @@ impl<'a> Parser<'a> {
         match (name, args.len()) {
             ("sin" | "cos" | "tan", 1) => {
                 let x = &args[0];
-                let out = match exact::special_trig(name, x.exact.as_ref(), unit) {
-                    TrigOutcome::Exact { exact, dec } => EvalVal {
-                        dec,
-                        exact: Some(exact),
-                        is_euler: false,
-                    },
-                    TrigOutcome::Pole(msg) => {
-                        return Err(map_err(NumError::Domain(msg.to_string())));
-                    }
-                    TrigOutcome::Approx => {
-                        let r = match name {
-                            "sin" => x.dec.sin(unit),
-                            "cos" => x.dec.cos(unit),
-                            _ => x.dec.tan(unit),
-                        }
-                        .map_err(map_err)?;
-                        EvalVal::approx(r)
-                    }
-                };
+                let out = trig(name, x, unit).map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
                     format!(
@@ -904,23 +999,7 @@ impl<'a> Parser<'a> {
             }
             ("asin" | "arcsin" | "acos" | "arccos" | "atan" | "arctan", 1) => {
                 let x = &args[0];
-                let out = if let Some((exact, dec)) =
-                    exact::special_inv_trig(name, x.exact.as_ref(), unit)
-                {
-                    EvalVal {
-                        dec,
-                        exact: Some(exact),
-                        is_euler: false,
-                    }
-                } else {
-                    let r = match name {
-                        "asin" | "arcsin" => x.dec.asin(unit),
-                        "acos" | "arccos" => x.dec.acos(unit),
-                        _ => x.dec.atan(unit),
-                    }
-                    .map_err(map_err)?;
-                    EvalVal::approx(r)
-                };
+                let out = inverse_trig(name, x, unit).map_err(map_err)?;
                 let label = match name {
                     "asin" | "arcsin" => "asin",
                     "acos" | "arccos" => "acos",

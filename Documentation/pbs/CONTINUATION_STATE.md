@@ -6,7 +6,9 @@
 
 The [graph notation checks](../../scripts/graph-notation.test.mjs) cover distinct exponents and the [area checks](../../crates/pcalc-api/tests/integration_accuracy.rs) cover both integration methods. For the archived square-root integral, retain the ordinary endpoint refusal. Reproduce the separate value of 2 through **Open Improper integral** and **EXE**. Check reversed limits, History and the divergent counterexample in the manual.
 
-Revisit the archived complex real part and list of angles in Scientific, then the adjacent large integers in Percentage. Record which operation accepts the input, what precision the user sees and what happens after recall. Preserve the original test data. Document differences in the [review index](V3_REVIEW_INDEX.md) only when supported by a repeatable check.
+Verify complex real parts through the complex evaluator and lists of angles in **Calculate** through [the worksheet API](../SCIENTIFIC_METHODS_AND_LIMITS.md#real-lists-in-calculate). Keep the archived scalar-only requests unchanged. The [worksheet checks](../../scripts/worksheet-view-qa.mjs) include 999-entry recall, corrected assignments and a real recovery click after the autosave limit is reached.
+
+Compare adjacent large integers in Percentage next. Record which input formats preserve the difference, what precision the user sees and what happens after recall. Preserve the original test data. Document differences in the [review index](V3_REVIEW_INDEX.md) only when supported by a repeatable check.
 
 Keep the two strict tail discrepancies and eleven legacy precision cases visible. The remaining work includes installer and Linux testing, physical device and accessibility review, independent import recovery verification and owner acceptance. Keep release decisions separate.
 

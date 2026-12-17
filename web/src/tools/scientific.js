@@ -1,7 +1,7 @@
 import { plotDefaults } from "./plot-preferences.js";
 import { engineCall, historySnapshot } from "../engine.js";
 import { calculationNotice, savedWarnings, scientificErrorMessage } from "./scientific-errors.js";
-import { el, byId, focusableWithin } from "../dom.js";
+import { el, byId, focusableWithin, copyToClipboard } from "../dom.js";
 import { buildIcon } from "../icons.js";
 import { DISTRIBUTION_NAMES, isDistributionValue, distributionResults, distributionInput, referencedResults } from "./distribution-data.js";
 import { t, localizeDigits } from "../i18n.js";
@@ -17,7 +17,7 @@ import { createProbSimApp } from "./prob-sim.js";
 import { createGraph3dApp } from "./graph3d.js";
 import { createGeometryApp } from "./geometry.js";
 import { createStatLab } from "./stat-lab.js";
-import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay } from "./worksheet.js";
+import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay, worksheetListItems, worksheetHistoryRow, worksheetPreview } from "./worksheet.js";
 import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
@@ -425,31 +425,38 @@ export function initScientificTool({
     return true;
   }
   // Keep showing the result while the user navigates to correct its formula.
-  // Only an untouched, successful scalar submission can start an Ans chain.
+  // An untouched result can start a chain only while the corresponding
+  // answer memory still contains that result.
   function editFormula() {
     resultCaret = null;
     awaitingResult = null;
   }
+  function sameAnswer() {
+    if (!worksheetText) return canonical === ans;
+    const last = listBook.answer();
+    return !!last && worksheetText === "{" + last.join(", ") + "}";
+  }
   function answerReady() {
-    return resultCaret !== null && evaluated && canonical === ans && editingRow === null &&
+    return resultCaret !== null && evaluated && sameAnswer() && editingRow === null &&
       expression.selectionStart === resultCaret && expression.selectionEnd === resultCaret;
   }
   function followsAnswer() {
     return answerReady() && getPostResultMode() !== "edit";
   }
   function captureResult() {
-    if (!evaluated || worksheetText) return null;
-    return { canonical, exact, resultGraph, resultInputs, approximateDisplay, ready: answerReady(), epoch: worksheetEpoch };
+    if (!evaluated || (worksheetText && !worksheetListItems(worksheetText))) return null;
+    return { canonical, exact, worksheetText, resultGraph, resultInputs, approximateDisplay, ready: answerReady(), epoch: worksheetEpoch };
   }
   function restoreResult(saved) {
     if (saved.epoch !== worksheetEpoch) return;
     canonical = saved.canonical;
+    worksheetText = saved.worksheetText;
     exact = saved.exact;
     resultGraph = saved.resultGraph;
     resultInputs = saved.resultInputs;
     evaluated = true;
     // Undo restores an editor snapshot, never the worksheet or its current Ans.
-    if (saved.ready && canonical === ans) resultCaret = expression.selectionEnd;
+    if (saved.ready && sameAnswer()) resultCaret = expression.selectionEnd;
     chooseFormat(saved.approximateDisplay ? "decimal" : resultFormat, saved.approximateDisplay);
     session.schedule();
   }
@@ -473,7 +480,7 @@ export function initScientificTool({
     awaitingResult = null;
     // Replay dependent keys only after a successful result. A failed EXE
     // leaves its original draft and cannot silently multiply an older Ans.
-    if (request.ticket !== exprRevision || !request.queue.length || worksheetText) return;
+    if (request.ticket !== exprRevision || !request.queue.length || (worksheetText && !answerReady())) return;
     // The user may have opened another LCD screen while EXE was pending.
     // Never redirect worksheet keystrokes into a newly focused field.
     if (!isToolActive() || app !== "calculate" || tab !== "worksheet" ||
@@ -506,7 +513,7 @@ export function initScientificTool({
       }
       const replace = !erase && (waiting || followsAnswer());
       if (replace && operator.test(text))
-        text = "Ans" + text.replace(/^×/, "*").replace(/^÷/, "/").replace(/^−/, "-");
+        text = (worksheetText ? "List Ans" : "Ans") + text.replace(/^×/, "*").replace(/^÷/, "/").replace(/^−/, "-");
       if (wrapNext && !erase) {
         mathEditor.wrapFollowing();
         wrapNext = false;
@@ -728,6 +735,7 @@ export function initScientificTool({
   function showNumericText(value) {
     const text = localizeDigits(value);
     display.toggleAttribute("data-long", value.length > 27);
+    display.toggleAttribute("data-list", Boolean(worksheetListItems(value)));
     // The factor, sign and exponent belong together. Let the mantissa
     // wrap independently without inserting characters in copied results.
     const marker = / × 10\^-?\d+$/.exec(value)?.index;
@@ -1016,7 +1024,7 @@ export function initScientificTool({
         listEdit.apply(changedLists);
         replay.commit(symbols);
         if (!edited) writesAfter = [...writesAfter, ""].slice(-30);
-        const updated = (edited ? worksheetRows.slice(0, idx) : worksheetRows).concat(replacements);
+        const updated = (edited ? worksheetRows.slice(0, idx) : worksheetRows).concat(replacements.map(worksheetHistoryRow));
         worksheetStart += Math.max(0, updated.length - 30);
         worksheetRows = updated.slice(-30);
         if (ticket === exprRevision && editingRow !== null) {
@@ -1028,7 +1036,7 @@ export function initScientificTool({
       ans = row.value;
       // An intervening Undo may have restored a previous answer. An older
       // request can advance Ans, but cannot make that selection answer-ready.
-      if (ticket !== exprRevision && canonical !== ans) resultCaret = null;
+      if (ticket !== exprRevision && !sameAnswer()) resultCaret = null;
       const value = first.value;
       if (ticket === exprRevision) {
         canonical = value;
@@ -1036,7 +1044,7 @@ export function initScientificTool({
         useRowGraph(first);
         worksheetText = first.special;
         evaluated = true;
-        if (awaitingResult === request && target === null && !first.special && expression.selectionStart === expression.selectionEnd)
+        if (awaitingResult === request && target === null && sameAnswer() && expression.selectionStart === expression.selectionEnd)
           resultCaret = expression.selectionEnd;
         error.classList.toggle("hidden", !first.capsule.warnings.length);
         error.textContent = first.capsule.warnings.join(" · ");
@@ -1051,13 +1059,17 @@ export function initScientificTool({
       continueInput(request);
       if (save) {
         session.schedule();
+        // A 999-value result fits a history snapshot once. Keep the full
+        // answer in result for Copy and restore. Summarize the visible line.
+        const summary = worksheetPreview(first.special);
         const inputs = {
           expression: source,
           angleUnit: unit,
           complexMode,
           ans: first.prior,
           canonical: value,
-          capsule: first.capsule, exact: first.exact, special: first.special,
+          capsule: first.capsule, exact: first.exact,
+          ...(summary === first.special ? { special: first.special } : {}),
           ...(first.functionGraph ? { functionGraph:first.functionGraph } : {}),
           bindings: Object.fromEntries(symbols),
           ...(first.arithmeticTier ? { arithmeticTier: first.arithmeticTier } : {}),
@@ -1070,7 +1082,7 @@ export function initScientificTool({
           calculator: "scientific",
           surface,
           expression: source,
-          result,
+          result: summary || result,
           inputs,
           instrumentState: {
             version: 1,
@@ -1078,7 +1090,7 @@ export function initScientificTool({
             settings: settings(),
             inputs,
             result,
-            steps: [source + (first.functionGraph ? " ≈ " : " = ") + value],
+            steps: [source + (first.functionGraph ? " ≈ " : " = ") + (summary || value)],
           },
         });
       }
@@ -1525,7 +1537,12 @@ export function initScientificTool({
       items = [...functions, ...items];
       selected ??= 1;
     }
-    const shortcuts = kind === "catalog" || origin === "settings" || functions.length
+    const includeLastList = kind === "list-slots" && listBook.answer();
+    if (includeLastList) {
+      items = [{ label: "List Ans", run: () => insert("List Ans") }, ...items];
+      selected = 1;
+    }
+    const shortcuts = kind === "catalog" || kind === "list-result" || includeLastList || origin === "settings" || functions.length
       ? "0" + LCD_OPTION_KEYS : LCD_OPTION_KEYS;
     lcdScreenStack.push({ kind, label, items, shortcuts, index: selected ?? index, origin });
     drawChrome();
@@ -1721,7 +1738,13 @@ export function initScientificTool({
         b.setAttribute("aria-keyshortcuts", f.shortcuts[i]);
         if (showOptionNumbers) b.dataset.option = f.shortcuts[i];
       }
-      if (item.items || item.history) {
+      if (item.copyText && item.value) {
+        b.replaceChildren(
+          el("span", { text: t("action.copy") }),
+          el("bdi", { className: "lcd-list-number", text: item.value, attrs: { dir: "ltr" } }),
+        );
+      }
+      if (item.items || item.history || item.rows) {
         b.setAttribute("aria-haspopup", "menu");
         b.append(el("span", { className: "lcd-chevron", text: "›" }));
       }
@@ -1760,6 +1783,8 @@ export function initScientificTool({
       syncHomeHighlight();
       return openSettings(0, true);
     }
+    if (item.copyText) return copyListValue(item.copyText);
+    if (item.rows) return frame("menu", item.label, item.rows());
     if (item.history) return frame("recent", item.label, historyChoices());
     if (item.items) {
       // Start a list of settings at the top. Only a group of alternatives
@@ -1911,7 +1936,7 @@ export function initScientificTool({
         }))],
       },
       {
-        label: "List 1–26",
+        label: "List 1–26", section: "list-slots",
         items: scalar.map((_, i) => ({ label: "List " + (i + 1), run: () => insert("List " + (i + 1)) })),
       },
       { label: "Ans   " + ans, run: () => insert("Ans") },
@@ -1921,13 +1946,59 @@ export function initScientificTool({
       })),
     ];
   }
+  // FORMAT on a list uses its confirmed entries. A later replay can leave
+  // List Ans pointing at a different row, so never read it for this view.
+  function inspectList(items) {
+    const label = t("bundle.list") + " · " + localizeDigits(String(items.length));
+    // Build only the visible level. At most three selections reach any row.
+    function range(from, to) {
+      const count = to - from;
+      const step = count > 100 ? 100 : count > 10 ? 10 : 1;
+      const choices = [];
+      for (let i = from; i < to; i += step) {
+        const end = Math.min(i + step, to);
+        const start = localizeDigits(String(i + 1));
+        if (step > 1) {
+          choices.push({
+            label: t("sci.rowRange", { start, end: localizeDigits(String(end)) }),
+            rows: () => range(i, end),
+          });
+        } else {
+          const value = "[" + start + "] " + localizeDigits(items[i]);
+          choices.push({ label: t("action.copy") + " " + value, value, copyText: items[i] });
+        }
+      }
+      return choices;
+    }
+    frame("list-result", label, [
+      { label: t("sci.copyAnswer"), copyText: worksheetText },
+      ...range(0, items.length),
+    ]);
+  }
+  async function copyListValue(text) {
+    const menu = overlay;
+    const button = menu?.querySelector('button[aria-current="true"]');
+    const focused = button && document.activeElement === button;
+    const ok = await copyToClipboard(text);
+    if (!menu || overlay !== menu) return;
+    if (focused && document.activeElement === document.body) button.focus({ preventScroll: true });
+    const feedback = ok ? t("action.copied") : t("sci.copyFailed");
+    hw.announce(feedback);
+    const header = menu.querySelector("header");
+    if (!header) return;
+    const title = menu.dataset.menu;
+    header.textContent = feedback;
+    window.setTimeout(() => {
+      if (overlay === menu && header.textContent === feedback) header.textContent = title;
+    }, ok ? 1500 : 4000);
+  }
   function chooseFormat(format, temporary = false) {
     approximateDisplay = temporary;
     if (!temporary) resultFormat = format;
     dmsText = null;
     paintValue();
     refreshWorksheet();
-    if (evaluated && format === "dms") {
+    if (evaluated && !worksheetText && format === "dms") {
       const ticket = exprRevision;
       engineCall("calc.scientific.format", {
         value: { expression: canonical },
@@ -1935,7 +2006,7 @@ export function initScientificTool({
         angleUnit,
         digits: 6,
       }).then((r) => {
-        if (ticket === exprRevision && !approximateDisplay && resultFormat === "dms") {
+        if (ticket === exprRevision && !worksheetText && !approximateDisplay && resultFormat === "dms") {
           if (r.ok === "true") {
             display.hidden = false;
             exactDisplay.hidden = true;
@@ -2168,7 +2239,7 @@ export function initScientificTool({
               { label: t("sci.calculus"), run: () => setApp("calculus") },
               { label: t("sci.complex"), run: () => setApp("complex") },
               base,
-              ...(app === "calculate"
+              ...(app === "calculate" && !worksheetListItems(worksheetText)
                 ? [
                     {
                       label: t("lcd.factor"),
@@ -2404,6 +2475,13 @@ export function initScientificTool({
       modifier = "";
       drawChrome();
       return;
+    }
+    if (key === "format" && (!modifier || modifier === "shift") && canAssign() && evaluated) {
+      const entries = worksheetListItems(worksheetText);
+      if (entries) {
+        modifier = "";
+        return inspectList(entries);
+      }
     }
     if (modifier === "shift" && key === "var-x") {
       modifier = "";
@@ -2835,7 +2913,7 @@ export function initScientificTool({
         ...[...functionOptions(graph.functionBank(), insert), ...variables()].map((i) =>
           lcdButton(i.label, () => {
             setApp("calculate");
-            if (i.items) frame("menu", i.label, i.items);
+            if (i.items) frame(i.section ?? "menu", i.label, i.items);
             else i.run();
           }),
         ),
@@ -3123,7 +3201,8 @@ export function initScientificTool({
         exact = data.exact ?? null;
         resultGraph = savedFunctionGraph(data);
         resultInputs = resultGraph ? graphInputs(data.expression, data.angleUnit, data.ans, data.capsule?.bindingsSnapshot) : null;
-        worksheetText = data.special ?? "";
+        const savedAnswer = historySnapshot(entry)?.result;
+        worksheetText = data.special ?? (worksheetListItems(savedAnswer) ? savedAnswer : "");
         seed = data.capsule.seed ?? seed;
         readPolicy(data.capsule.displayPolicy);
         for (const [key, value] of Object.entries(data.capsule.bindingsSnapshot || {}))
@@ -3177,7 +3256,7 @@ export function initScientificTool({
     worksheetEpoch++;
     worksheetStart = 0;
     editingRow = null;
-    worksheetRows = Array.isArray(saved.worksheet) ? saved.worksheet : [];
+    worksheetRows = Array.isArray(saved.worksheet) ? saved.worksheet.map(worksheetHistoryRow) : [];
     writesAfter = worksheetOverrides(worksheetRows, saved.worksheetWrites);
     const target = c.correction;
     if (Number.isInteger(target?.index) &&
@@ -3206,7 +3285,7 @@ export function initScientificTool({
     evaluated = c.evaluated;
     resultGraph = c.functionGraph;
     resultInputs = c.functionInputs;
-    if (c.answerReady === true && evaluated && !worksheetText && c.start === c.end && canonical === ans)
+    if (c.answerReady === true && evaluated && c.start === c.end && sameAnswer())
       resultCaret = c.end;
     deferredForms.clear();
     for (const [id, data] of Object.entries(saved.forms || {})) {

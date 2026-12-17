@@ -10,6 +10,7 @@
 import { bindDiagnostics } from "./diagnostics-ui.js";
 import { engineCall, historySnapshot, getEngineMeta, getEngineMode, getEngineHealth, initEngine } from "./engine.js";
 import { savedWarnings } from "./tools/scientific-errors.js";
+import { worksheetPreview } from "./tools/worksheet.js";
 import { graphInputs, graphWorkingLines, savedFunctionGraph } from "./tools/function-recall.js";
 import { graphDiagnosticLabel } from "./tools/instrument-graph.js";
 import { connectDesktop } from "./desktop-session.js";
@@ -1139,10 +1140,13 @@ async function boot() {
     const snapshot = historySnapshot(entry);
     const input = snapshot?.inputs || entry.inputs;
     const graph = entry.tool === "scientific" && savedFunctionGraph(input);
-    // Older rows used an equals sign for a sampled point. Derive these
-    // lines on demand without rewriting their snapshots or using live data.
+    // Older rows used an equals sign for a sampled point or showed the
+    // previous scalar Ans for list results. Rebuild from the snapshot alone.
+    const special = entry.tool === "scientific" && snapshot?.mode === "runmat" &&
+      typeof input?.special === "string" && input.special;
     const lines = graph ? graphWorkingLines(graph, input.expression, snapshot?.result ?? entry.result,
       graphInputs(input.expression, input.angleUnit, input.ans, input.capsule?.bindingsSnapshot)) :
+      special ? [(input.expression || entry.expression) + " = " + worksheetPreview(special)] :
       snapshot?.steps?.length ? snapshot.steps :
       Array.isArray(ref?.traceLines) && ref.traceLines.length > 0
         ? ref.traceLines
@@ -1847,8 +1851,12 @@ async function boot() {
   let lastSessionPersistInfo = { state: "saved", reason: null };
 
   function renderSessionPersistBanner(info = lastSessionPersistInfo) {
-    lastSessionPersistInfo = info || { state: "saved", reason: null };
-    document.documentElement.dataset.sessionState = lastSessionPersistInfo.state;
+    const next = info || { state: "saved", reason: null };
+    document.documentElement.dataset.sessionState = next.state;
+    // Moving focus out of Calculate can queue a save between pointerdown
+    // and click. Leave Export in place until a retry has an actual outcome.
+    if (lastSessionPersistInfo.state === "quota-error" && (next.state === "unsaved" || next.state === "saving")) return;
+    lastSessionPersistInfo = next;
     if (!sessionPersistBanner || !sessionPersistText) return;
     const degraded = ["quota-error", "conflict", "read-only"].includes(lastSessionPersistInfo.state);
     sessionPersistBanner.dataset.state = lastSessionPersistInfo.state;

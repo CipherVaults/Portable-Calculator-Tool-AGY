@@ -161,6 +161,13 @@
   justify-content: start;
   border-radius: 0;
 }
+#sciLcdMenu .lcd-list-number {
+  margin-inline: .55em;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate-override;
+  text-align: start;
+}
 #sciLcdMenu .lcd-chevron { margin-inline-start: auto; }
 #sciLcdViewport #sciLcdMenu [aria-current="true"] {
   background: var(--face-strip);
@@ -434,6 +441,13 @@
 #sciDisplay[data-long],
 #sciExactDisplay[data-long] {
   font-size: 1.18em;
+}
+/* Break a list after the comma. Only split a number when a single
+   entry is wider than the display. Preserve the original copied text. */
+#sciDisplay[data-list] {
+  word-break: normal;
+  white-space: normal;
+  text-wrap: wrap;
 }
 #sciDisplay .lcd-scale {
   white-space: nowrap;

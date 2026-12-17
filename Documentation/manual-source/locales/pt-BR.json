@@ -201,7 +201,15 @@
     "title": "Variáveis, listas e memória",
     "store": "No modo padrão, digite 12 e pressione {store}. Limpe a tela e pressione {recall}. Confira se 12 reaparece. O painel de memória permite escolher valores anteriores.",
     "lists": "Em Calcular, {sampleList} grava três números em List 1. Depois, {cList} gera as somas acumuladas 1, 3 e 6. Cada soma inclui os termos anteriores.",
-    "warn": "Gravar em uma lista altera seu conteúdo. Confira primeiro se há dados importantes. Mantenha cópias separadas dos originais e dos valores transformados. O próximo cálculo bem-sucedido substitui {ans}."
+    "functionTitle": "Aplicar uma função a uma lista",
+    "map": "Em Calcular, a função é aplicada a cada item na ordem da lista. Use o ponto decimal e separe os itens com vírgulas. Os exemplos usam graus (`Deg`). Aqui `List 1` contém 1, 2 e 3. As posições começam em 1.",
+    "warn": "Um resultado em forma de lista substitui `List Ans`. Um único número substitui {ans}. As memórias são independentes. Gravar em uma lista numerada substitui seu conteúdo. Guarde uma cópia dos dados que precisar.",
+    "itemError": "O item 2 é inválido porque `tan(90°)` não está definida. O cálculo para e os resultados anteriores e a lista de destino permanecem intactos.",
+    "unaryTitle": "Funções para listas de números reais",
+    "unary": "`ln` usa a base e e `log` usa a base 10. `trunc` remove a parte fracionária. `frac(−2.7)` retorna −0,7. Se dois inteiros estiverem à mesma distância, `round` escolhe o par.",
+    "findRow": "Localizar uma linha",
+    "pages": "`Seq(X,X,1,31)^2` mostra os quadrados de 1 a 31, até 961. No painel auxiliar, escolha as linhas 25 a 31. A linha 25 contém 625. {copyResult} copia os 31 valores. A troca de página preserva os resultados, inclusive os de uma amostra aleatória.",
+    "listKeys": "Para copiar 625 na calculadora, pressione {format}, escolha `21–30` e depois a linha 25. A opção `0` no primeiro menu copia a lista inteira. Para inserir `List Ans`, pressione {variable}, abra o grupo que começa em `U`, escolha `List 1–26` e pressione `0`. Na configuração padrão, `× 2 EXE` logo após obter uma lista dobra cada valor."
   },
   "companion": {
     "title": "Como usar o painel auxiliar",
@@ -442,7 +450,8 @@
     "title": "Backup e privacidade",
     "body": "O aplicativo da CipherVaults armazena seu trabalho localmente, sem telemetria. O prazo de retenção vale para o histórico desprotegido. Entradas fixadas, marcadas ou anotadas são mantidas. Exporte em JSON para fazer backup ou CSV para analisar o histórico. Documentos de uma versão posterior incompatível ficam somente para leitura.",
     "do": "Em {settingsApp}, abra {historySection} e escolha {exportJson}. O arquivo inclui configurações, contagens regressivas, histórico, notas, memória, sessão científica, listas estatísticas e figuras salvas. Mantenha-o em local privado.",
-    "recover": "Exporte seu trabalho antes de usar {importJson}. A importação pode substituir configurações e dados do projeto. Confira depois um cálculo salvo e uma nota. Em caso de aviso de armazenamento, guarde o original e exporte uma cópia de recuperação se disponível."
+    "recover": "Exporte seu trabalho antes de usar {importJson}. A importação pode substituir configurações e dados do projeto. Confira depois um cálculo salvo e uma nota. Em caso de aviso de armazenamento, guarde o original e exporte uma cópia de recuperação se disponível.",
+    "size": "A calculadora científica salva até `1 MiB` por sessão. Se a sessão ultrapassar o limite, escolha {recovery} antes de fechar. O arquivo preserva a folha de cálculos, mas o mesmo limite vale para a importação. Após exportar, pressione {ac} para limpar o resultado confirmado do visor. Se isso liberar espaço suficiente e o aviso desaparecer, exporte outra cópia."
   },
   "troubleshooting": {
     "title": "Solução de problemas",

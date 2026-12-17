@@ -201,7 +201,15 @@
     "title": "Variables, listes et mémoire",
     "store": "En mode standard, tapez 12 et appuyez sur {store}. Effacez l’affichage et appuyez sur {recall}. Vérifiez que 12 réapparaît. Le volet mémoire donne accès aux valeurs plus anciennes.",
     "lists": "Dans Calcul, {sampleList} écrit trois nombres dans List 1. Ensuite, {cList} donne les sommes cumulées 1, 3 et 6. Chaque somme inclut les termes précédents.",
-    "warn": "Écrire dans une liste modifie son contenu. Vérifiez d’abord si elle contient des données à conserver. Gardez séparément les données originales et transformées. Le prochain calcul réussi remplace la valeur de {ans}."
+    "functionTitle": "Appliquer une fonction à une liste",
+    "map": "Dans Calcul, la fonction s’applique à chaque élément dans l’ordre. Utilisez le point décimal et séparez les éléments par des virgules. Les exemples sont en degrés (`Deg`). Ici, `List 1` contient 1, 2 et 3. La première position est 1.",
+    "warn": "Un résultat sous forme de liste remplace `List Ans`. Un nombre seul remplace {ans}. Ces deux mémoires sont indépendantes. Écrire dans une liste numérotée remplace son contenu. Conservez une copie des données utiles.",
+    "itemError": "Le deuxième élément pose problème car `tan(90°)` n’est pas définie. Le calcul s’arrête. Les résultats précédents et la liste de destination restent intacts.",
+    "unaryTitle": "Fonctions pour les listes de réels",
+    "unary": "`ln` utilise la base e et `log` la base 10. `trunc` supprime la partie fractionnaire. `frac(−2.7)` donne −0,7. À égale distance de deux entiers, `round` choisit l’entier pair.",
+    "findRow": "Retrouver une ligne",
+    "pages": "`Seq(X,X,1,31)^2` donne les carrés de 1 à 31, jusqu’à 961. Dans le volet associé, choisissez les lignes 25 à 31. La ligne 25 contient 625. {copyResult} copie les 31 valeurs. Changer de page conserve les résultats, même pour un échantillon aléatoire.",
+    "listKeys": "Pour copier 625 sur la calculatrice, appuyez sur {format}, choisissez `21–30`, puis la ligne 25. Dans le premier menu, `0` copie toute la liste. Pour insérer `List Ans`, appuyez sur {variable}, ouvrez le groupe qui commence par `U`, choisissez `List 1–26` et appuyez sur `0`. Par défaut, la séquence `× 2 EXE` juste après le calcul double chaque valeur de la liste."
   },
   "companion": {
     "title": "Le panneau compagnon",
@@ -442,7 +450,8 @@
     "title": "Sauvegarde et confidentialité",
     "body": "L’application de CipherVaults conserve vos données localement, sans télémétrie. La durée de conservation concerne l’historique non protégé. Les entrées épinglées, marquées ou annotées sont conservées. Exportez en JSON pour une sauvegarde ou en CSV pour consulter l’historique. Un document de version ultérieure non prise en charge reste en lecture seule.",
     "do": "Dans {settingsApp}, ouvrez {historySection} et choisissez {exportJson}. Le fichier contient les réglages, comptes à rebours, historique, notes, mémoire, session scientifique, listes statistiques et figures enregistrées. Gardez-le confidentiel.",
-    "recover": "Exportez votre travail avant d’utiliser {importJson}. L’importation peut remplacer des réglages et des données du projet. Vérifiez ensuite un calcul et une note. En cas d’alerte de stockage, conservez l’original et exportez une copie de secours si elle est proposée."
+    "recover": "Exportez votre travail avant d’utiliser {importJson}. L’importation peut remplacer des réglages et des données du projet. Vérifiez ensuite un calcul et une note. En cas d’alerte de stockage, conservez l’original et exportez une copie de secours si elle est proposée.",
+    "size": "La calculatrice scientifique peut enregistrer `1 MiB` par session. Si la session dépasse ce seuil, choisissez {recovery} avant de fermer. Le fichier conserve la feuille de calcul, mais la même limite s’applique à l’importation. Après l’exportation, effacer le résultat validé de l’écran avec {ac} peut libérer assez de place. Si l’alerte disparaît, exportez une nouvelle copie."
   },
   "troubleshooting": {
     "title": "Dépannage",

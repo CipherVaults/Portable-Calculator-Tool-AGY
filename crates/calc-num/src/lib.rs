@@ -129,6 +129,40 @@ mod tests {
     }
 
     #[test]
+    fn signed_turn_reduction_preserves_tiny_angles() {
+        for (unit, expected) in [
+            (AngleUnit::Deg, "-1.745329251994329576923690768488613e-52"),
+            (AngleUnit::Grad, "-1.570796326794896619231321691639751e-52"),
+        ] {
+            let tiny = d("-1e-50");
+            assert_eq!(tiny.sin(unit).unwrap(), d(expected));
+            assert_eq!(tiny.tan(unit).unwrap(), d(expected));
+            assert_eq!(tiny.cos(unit).unwrap(), Dec::ONE);
+        }
+    }
+
+    #[test]
+    fn signed_turn_reduction_preserves_neighbors_of_poles() {
+        for (unit, text) in [
+            (AngleUnit::Deg, "89.99999999999999999999999999999999"),
+            (AngleUnit::Deg, "90.00000000000000000000000000000001"),
+            (AngleUnit::Grad, "99.99999999999999999999999999999999"),
+            (AngleUnit::Grad, "100.0000000000000000000000000000001"),
+            (AngleUnit::Deg, "45.00000000000000000000000000000002"),
+            (AngleUnit::Grad, "49.99999999999999999999999999999999"),
+        ] {
+            let x = d(text);
+            let y = x.neg();
+            let t = x.tan(unit).unwrap();
+            assert_ne!(t.abs(), Dec::ONE, "{text}");
+            assert!(!x.cos(unit).unwrap().is_zero());
+            assert_eq!(y.tan(unit).unwrap(), t.neg(), "{text}");
+            assert_eq!(y.cos(unit).unwrap(), x.cos(unit).unwrap(), "{text}");
+            assert_eq!(y.sin(unit).unwrap(), x.sin(unit).unwrap().neg(), "{text}");
+        }
+    }
+
+    #[test]
     fn exact_trig_special_angles_deg_grad_rad() {
         assert_eq!(d("0").sin(AngleUnit::Deg).unwrap(), d("0"));
         assert_eq!(d("30").sin(AngleUnit::Deg).unwrap(), d("0.5"));

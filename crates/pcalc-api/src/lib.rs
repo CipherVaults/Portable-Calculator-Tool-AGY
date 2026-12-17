@@ -654,7 +654,7 @@ fn dispatch(op: Op, req: &str) -> String {
         Op::StatsInference => statistics::inference(req),
         Op::DatabaseLookup => scientific::apply(req, database::lookup),
         Op::CalcSheet => scientific::apply(req, calc_core::sheet::recalculate),
-        Op::CalcWorksheet => scientific::apply(req, calc_core::worksheet::run),
+        Op::CalcWorksheet => scientific::apply(req, calc_core::worksheet::run_detailed),
         Op::CalcProbSim => scientific::apply(req, graph_core::simulation::simulate),
         Op::Graph3dScene => scientific::apply(req, graph_core::spatial::scene),
         Op::Graph3dTrace => scientific::apply(req, graph_core::spatial::trace),

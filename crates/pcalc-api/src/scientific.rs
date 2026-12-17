@@ -10,6 +10,14 @@ impl From<NumError> for ApiError {
         ApiError::new(e.code(), None, e.message())
     }
 }
+impl From<calc_core::worksheet::WorksheetError> for ApiError {
+    fn from(e: calc_core::worksheet::WorksheetError) -> Self {
+        let mut error = ApiError::from(e.cause);
+        error.field = e.index.map(|i| format!("values[{i}]"));
+        error
+    }
+}
+
 impl From<GraphError> for ApiError {
     fn from(e: GraphError) -> Self {
         let mut error = ApiError::new(e.code, e.field, e.message);

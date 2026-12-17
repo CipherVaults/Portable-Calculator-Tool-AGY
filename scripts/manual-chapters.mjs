@@ -111,7 +111,7 @@ export function renderBook(ctx) {
     return '<p>' + text.replace(term, '<span class="reader-term">$1$3</span>') + '</p>';
   };
   const list = lines => '<ul>' + lines.map(text => '<li>' + text + '</li>').join("") + '</ul>';
-  const callout = (label, s) => '<div class="reader-note"><strong>' + esc(label) + '</strong>' + p(s) + '</div>';
+  const callout = (label, s, render = esc) => '<div class="reader-note"><strong>' + render(label) + '</strong>' + p(s) + '</div>';
   const withPicture = (text, screen) => '<div class="reader-illustrated"><div>' + text + '</div>' + screen + '</div>';
   const screen = (id, label, text = u.onScreen) => shoot(id, label, text, "app-shot");
   const partsFor = slug => parts.find(([, chapters]) => chapters.includes(slug))[0];
@@ -324,6 +324,25 @@ export function renderBook(ctx) {
         break;
       case "memory":
         body = p(c.store) + h("lists", app("lab.lists")) + p(c.lists) + callout(u.warning, c.warn) +
+          h("functions", c.functionTitle) +
+          withPicture(p(c.map), shoot("list-sine", "sin({30,45,60}) · Deg")) +
+          table(u.example + " · Deg", [u.input, u.output], [
+            ["sin({30,45,60})", "≈ {0.5, 0.70710678, 0.86602540}"],
+            ["sin(30 × List 1)", "≈ {0.5, 0.86602540, 1}"],
+            ["sin(30 × List 1[1])", "0.5"],
+            ["sqrt({1,4,9})", "{1, 2, 3}"],
+            ["List Ans[2]", "2"],
+          ].map(row => row.map(math)), { formulaPairs: true }) +
+          callout("tan({0,90}) → List 1", c.itemError, math) +
+          h("real", c.unaryTitle) +
+          list([
+            "sin cos tan asin acos atan", "sinh cosh tanh asinh acosh atanh",
+            "abs sqrt cbrt", "ln log log2 exp exp2 exp10", "floor ceil round trunc frac",
+          ].map(line => line.split(" ").map(math).join(" · "))) +
+          p(c.unary) +
+          h("rows", c.findRow) +
+          withPicture(p(c.pages, { copyResult: app("sci.copyAnswer") }), shoot("list-rows", "25² = 625 · 31² = 961")) +
+          p(c.listKeys) +
           h("variables", app("lcd.variableData")) + p(source["worksheet-lists"].resources) + appendices();
         break;
       case "companion":
@@ -618,7 +637,8 @@ export function renderBook(ctx) {
             hardwareRows.map((row, n) => [key(row), prose(source.scientific["row" + (n + 1)])]));
         break;
       case "backup":
-        body = p(c.body) + h("export", mapped.exportJson) + p(c.do) + h("import", mapped.importJson) + p(c.recover);
+        body = p(c.body) + h("export", mapped.exportJson) + p(c.do) + h("import", mapped.importJson) + p(c.recover) +
+          p(c.size, { recovery: app("persist.exportRecovery") });
         break;
       case "troubleshooting":
         body = h("power", "ON") + p(c.sleep) + h("workspace", mapped.workspace) + p(c.noTool) +
@@ -681,7 +701,7 @@ export function renderBook(ctx) {
       '<h2><small dir="ltr">' + num(i) + ' / </small>' + esc(c.title) + '</h2>' + route(id) +
       body + foot + '<footer class="reader-adjacent" data-skip-search>' + adjacent + '</footer></article>';
   }).join("\n");
-  assert.equal(used.size, 67, lang + " missing a screen");
+  assert.equal(used.size, 69, lang + " missing a screen");
   const printContents = '<section class="reader-paper-index"><h2>' + esc(u.contents) + '</h2><div>' +
     parts.map(([part, ids]) => '<section><h3>' + esc(u[part]) + '</h3>' +
       ids.map(id => '<a href="#reader-' + lang + '-' + id + '"><bdi dir="ltr">' +

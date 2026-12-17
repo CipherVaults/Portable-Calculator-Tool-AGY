@@ -249,12 +249,27 @@ enum TrigExact {
 }
 
 fn eval_sin_cos_deg_grad(x: Dec, full_turn: i64) -> Result<TrigExact, NumError> {
+    // Adding a full turn to a tiny negative argument can erase every
+    // significant digit or round a near-pole onto a pole. Reduce the
+    // magnitude instead, then use sin(-x) = -sin(x), cos(-x) = cos(x).
+    let pair = sin_cos_turn_magnitude(x.abs(), full_turn)?;
+    if x.is_negative() {
+        Ok(match pair {
+            TrigExact::Exact(s, c) => TrigExact::Exact(s.neg(), c),
+            TrigExact::Work(s, c) => TrigExact::Work(s.neg(), c),
+        })
+    } else {
+        Ok(pair)
+    }
+}
+
+fn sin_cos_turn_magnitude(x: Dec, full_turn: i64) -> Result<TrigExact, NumError> {
     let turn = Dec::from_i64(full_turn);
     let quarter = Dec::from_i64(full_turn / 4);
     let half_q = Dec::from_i64(full_turn / 8); // 45 deg or 50 grad
 
     // Exact decimal reduction into [0, full_turn)
-    let rem = x.rem_euclid(turn)?;
+    let rem = x.rem(turn)?;
     // Determine quadrant q in 0..4 and local angle r in [0, quarter)
     let mut q = 0u8;
     let mut r = rem;
@@ -685,57 +700,33 @@ impl Dec {
     /// Tangent with exact angle-unit reduction and exact pole detection (`tan(90°)` / `tan(100 grad)` -> domain error).
     pub fn tan(self, unit: AngleUnit) -> Result<Self, NumError> {
         match unit {
-            AngleUnit::Deg => {
-                // Exact 45° / 135° / 225° / 315° check
-                let rem = self.rem_euclid(Dec::from_i64(180))?;
-                if rem == Dec::from_i64(90) {
-                    return Err(NumError::Domain(
-                        "Tangent is undefined at odd multiples of 90 degrees.".to_string(),
-                    ));
+            AngleUnit::Deg | AngleUnit::Grad => {
+                let (turn, pole) = if unit == AngleUnit::Deg {
+                    (360, "Tangent is undefined at odd multiples of 90 degrees.")
+                } else {
+                    (
+                        400,
+                        "Tangent is undefined at odd multiples of 100 gradians.",
+                    )
+                };
+                let rem = self.abs().rem(Dec::from_i64(turn / 2))?;
+                // Keep exact diagonals without rounding a neighboring input
+                // onto 45 degrees or 50 gradians during sign conversion.
+                let diagonal = Dec::from_i64(turn / 8);
+                let opposite = Dec::from_i64(3 * turn / 8);
+                if rem == diagonal || rem == opposite {
+                    let t = if rem == diagonal {
+                        Dec::ONE
+                    } else {
+                        Dec::NEG_ONE
+                    };
+                    return Ok(if self.is_negative() { t.neg() } else { t });
                 }
-                if rem == Dec::from_i64(45) {
-                    return Ok(Dec::ONE);
-                }
-                if rem == Dec::from_i64(135) {
-                    return Ok(Dec::NEG_ONE);
-                }
-                match eval_sin_cos_deg_grad(self, 360)? {
-                    TrigExact::Exact(s, c) => {
-                        if c.is_zero() {
-                            Err(NumError::Domain(
-                                "Tangent is undefined at odd multiples of 90 degrees.".to_string(),
-                            ))
-                        } else {
-                            s.div(c)
-                        }
+                match eval_sin_cos_deg_grad(self, turn)? {
+                    TrigExact::Exact(_, c) if c.is_zero() => {
+                        Err(NumError::Domain(pole.to_string()))
                     }
-                    TrigExact::Work(s, c) => s.div(c)?.to_dec(),
-                }
-            }
-            AngleUnit::Grad => {
-                let rem = self.rem_euclid(Dec::from_i64(200))?;
-                if rem == Dec::from_i64(100) {
-                    return Err(NumError::Domain(
-                        "Tangent is undefined at odd multiples of 100 gradians.".to_string(),
-                    ));
-                }
-                if rem == Dec::from_i64(50) {
-                    return Ok(Dec::ONE);
-                }
-                if rem == Dec::from_i64(150) {
-                    return Ok(Dec::NEG_ONE);
-                }
-                match eval_sin_cos_deg_grad(self, 400)? {
-                    TrigExact::Exact(s, c) => {
-                        if c.is_zero() {
-                            Err(NumError::Domain(
-                                "Tangent is undefined at odd multiples of 100 gradians."
-                                    .to_string(),
-                            ))
-                        } else {
-                            s.div(c)
-                        }
-                    }
+                    TrigExact::Exact(s, c) => s.div(c),
                     TrigExact::Work(s, c) => s.div(c)?.to_dec(),
                 }
             }

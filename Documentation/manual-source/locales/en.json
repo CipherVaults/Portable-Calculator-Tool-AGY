@@ -201,7 +201,15 @@
     "title": "Variables, lists and memory",
     "store": "{store} stores the displayed value. After storing 12 in Standard and clearing the display, {recall} returns 12. The memory drawer selects older entries.",
     "lists": "In Calculate, {sampleList} writes three numbers to List 1. Then {cList} produces the running totals 1, 3 and 6. Each term includes the previous ones.",
-    "warn": "Writing to a list changes its contents. Check for data you need first. Keep separate copies of original data and transformed values. An answer in {ans} is replaced by the next successful calculation."
+    "functionTitle": "Applying a function to a list",
+    "map": "In Calculate, functions act on each entry in order. Separate entries with commas and use decimal points in numbers. The examples use degrees (`Deg`). `List 1` holds 1, 2 and 3. The first position is 1.",
+    "warn": "A new list result replaces `List Ans`. A single number replaces {ans}. The two answers are separate. Writing to a numbered list replaces its contents, so keep a copy of any data you need.",
+    "itemError": "Item 2 is invalid because `tan(90°)` is undefined. The calculation stops. The previous answers and the destination list stay unchanged.",
+    "unaryTitle": "Functions for real lists",
+    "unary": "Use `ln` for base e and `log` for base 10. `trunc` removes the fractional part. `frac(−2.7)` returns −0.7. At a tie, `round` selects the even integer.",
+    "findRow": "Finding a row",
+    "pages": "`Seq(X,X,1,31)^2` gives the squares from 1 to 961. In the companion, choose rows 25 to 31. Row 25 contains 625. {copyResult} copies all 31 values. Changing pages keeps the same results, even for a random sample.",
+    "listKeys": "To copy 625 on the calculator, press {format}, choose `21–30`, then row 25. Choose `0` at the first menu to copy the whole list. To insert `List Ans`, press {variable}, open the group starting at `U`, choose `List 1–26` and press `0`. By default, pressing `× 2 EXE` immediately after a list doubles each entry."
   },
   "companion": {
     "title": "Using the companion",
@@ -442,7 +450,8 @@
     "title": "Backup and privacy",
     "body": "CipherVaults stores your work locally without telemetry. Retention applies to unprotected history. Pinned entries and entries with marks or notes are kept. Export JSON for a portable backup or CSV to examine history. A newer unsupported document stays read-only.",
     "do": "In {settingsApp}, open {historySection} and choose {exportJson}. The file includes settings, countdowns, history, notes, memory, the Scientific session, statistical lists and saved figures. Keep it private.",
-    "recover": "Export your current work before using {importJson}. Imports can replace settings and project data. Check a saved calculation and a note afterwards. If you see a storage warning, keep the original file and export a recovery copy if offered."
+    "recover": "Export your current work before using {importJson}. Imports can replace settings and project data. Check a saved calculation and a note afterwards. If you see a storage warning, keep the original file and export a recovery copy if offered.",
+    "size": "Scientific can save `1 MiB` per session. If the session is too large, choose {recovery} before closing. The file keeps the worksheet, but the same size limit applies when you import it. After exporting, {ac} clears a confirmed result from the display and may free enough space. If the warning disappears, export again."
   },
   "troubleshooting": {
     "title": "Troubleshooting",

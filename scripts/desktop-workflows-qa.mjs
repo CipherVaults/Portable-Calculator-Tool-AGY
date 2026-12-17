@@ -217,6 +217,38 @@ async function verifyMiniEndpoint(page) {
   await key("home");
 }
 
+async function verifyMiniLists(page) {
+  const key = id => click(page, '[data-key-id="' + id + '"]');
+  const run = async (source, expected) => {
+    await key("ac");
+    await page.evaluate(`(() => {
+      sciExprInput.value = ${JSON.stringify(source)};
+      sciExprInput.dispatchEvent(new Event("input", { bubbles:true }));
+    })()`);
+    await key("exe");
+    if (expected) {
+      await page.waitFor("!sciDisplay.hidden && sciDisplay.textContent === " + JSON.stringify(expected));
+      assert.equal(await page.evaluate("sciError.classList.contains('hidden')"), true);
+    } else {
+      await page.waitFor('sciExprInput.getAttribute("aria-invalid") === "true"');
+    }
+  };
+  await run("{30,45,60}→List 1", "{30, 45, 60}");
+  await run("sin(List 1)", "{0.5, 0.707106781186547524400844362104849, 0.8660254037844386467637231707529362}");
+  await capture(page, "scientific-mini-sine");
+  await run("tan({0,90})→List 1");
+  assert.match(await page.evaluate("sciError.textContent"), /Item 2\b/);
+  await capture(page, "scientific-mini-list-error");
+  await run("List 1", "{30, 45, 60}");
+  await run("sin({-1e-50,0,30})", "{-1.745329251994329576923690768488613e-52, 0, 0.5}");
+  await run("Seq(X,X,1,31)^2", "{" + Array.from({ length: 31 }, (_, i) => (i + 1) ** 2).join(", ") + "}");
+  assert(await page.evaluate("sciDisplay.scrollWidth <= sciDisplay.clientWidth + 1"));
+  await capture(page, "scientific-mini-squares");
+  await run("List Ans[31]", "961");
+  receipt.miniListLast = await page.evaluate("sciDisplay.textContent");
+  await key("ac");
+}
+
 async function verifyPower(page, name) {
   await page.send("Page.bringToFront");
   if (name === "main") await page.evaluate("(" + observeSound.toString() + ")()");
@@ -339,6 +371,7 @@ try {
   await verifyMiniPowers(sci);
   await verifyMiniEndpoint(sci);
   await click(sci, '[data-app="calculate"]');
+  await verifyMiniLists(sci);
   await click(sci, '[data-key-id="format"]');
   await capture(sci, "scientific-mini-format");
   await delay(500);

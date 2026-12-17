@@ -6,6 +6,7 @@ import { calculationNotice, savedWarnings } from "./scientific-errors.js";
 import { SVG_NS } from "../icons.js";
 import { localizeDigits, t } from "../i18n.js";
 import { normalizeExpressionNumbers } from "../locale-number.js";
+import { worksheetListItems } from "./worksheet.js";
 import { textbookExpression, textbookResult } from "./textbook.js";
 
 // Allow a long decimal to use several lines. Keep the exponent attached
@@ -107,9 +108,68 @@ function worksheetGraph(graph, input) {
   ]);
 }
 
+// Render a window of the confirmed list. Paging must never evaluate the
+// expression again, advance a random seed or change what Copy returns.
+function listAnswer(items) {
+  const size = 8;
+  const pages = Math.ceil(items.length / size);
+  const digits = n => localizeDigits(String(n));
+  const body = el("tbody");
+  const label = t("bundle.list") + " · " + digits(items.length);
+  const grid = el("table", { className: "sheet-list", attrs: { "aria-label": label } }, [
+    el("thead", {}, [el("tr", {}, [
+      el("th", { text: t("lab.row"), attrs: { scope: "col" } }),
+      el("th", { text: t("lab.value"), attrs: { scope: "col" } }),
+    ])]),
+    body,
+  ]);
+  function range(index) {
+    const first = index * size;
+    return t("sci.rowRange", { start: digits(first + 1), end: digits(Math.min(first + size, items.length)) });
+  }
+  let page = 0;
+  const previous = worksheetAction("‹", () => show(page - 1), "previous");
+  const next = worksheetAction("›", () => show(page + 1), "next");
+  previous.setAttribute("aria-label", t("db.previous"));
+  next.setAttribute("aria-label", t("db.next"));
+  const jump = el("select", { attrs: { "aria-label": t("sci.rows") } },
+    Array.from({ length: pages }, (_, i) => el("option", { value: String(i), text: range(i) })));
+  jump.addEventListener("change", () => show(jump.selectedIndex));
+  const current = el("span", { attrs: { role: "status" }, className: "sr-only" });
+  function show(index) {
+    if (index < 0 || index >= pages) return;
+    page = index;
+    jump.selectedIndex = index;
+    // Keep keyboard focus on the same control at the beginning and end.
+    previous.setAttribute("aria-disabled", String(page === 0));
+    next.setAttribute("aria-disabled", String(page === pages - 1));
+    const start = index * size;
+    body.replaceChildren(...items.slice(start, start + size).map((value, i) => {
+      const decimal = /^([+-]?\d+(?:\.\d+)?)(?:e([+-]?\d+))?$/i.exec(value);
+      return el("tr", {}, [
+        el("th", { text: digits(start + i + 1), attrs: { scope: "row" } }),
+        el("td", { attrs: { dir: "ltr" } }, [
+          decimal ? worksheetNumber(decimal) : document.createTextNode(localizeDigits(value)),
+        ]),
+      ]);
+    }));
+    current.textContent = t("sci.rows") + " " + range(index);
+  }
+  show(0);
+  return el("div", { className: "sheet-list-view" }, [
+    pages > 1 && el("div", { className: "sheet-pages" }, [
+      previous, jump, next, current,
+    ]),
+    grid,
+  ]);
+}
+
 function worksheetAnswer(state) {
   const { primary, secondary, copyValue, notice } = state;
-  const title = secondary ? primary.kind : t("lcd.result");
+  const items = worksheetListItems(state.special);
+  const expanded = items && (items.length > 5 || state.special.length > 27);
+  const title = items ? t("bundle.list") + " · " + localizeDigits(String(items.length))
+    : secondary ? primary.kind : t("lcd.result");
   const status = el("span", { className: "sheet-status", attrs: { role: "status" } });
   async function write(copy, lines) {
     const focused = document.activeElement === copy;
@@ -122,9 +182,11 @@ function worksheetAnswer(state) {
   const copy = worksheetAction(t("sci.copyAnswer"), () => write(copy, [copyValue]), "copy");
   const steps = state.graph && worksheetAction(t("action.copySteps"), () =>
     write(steps, graphWorkingLines(state.graph, state.source, state.special || state.value, state.graphInputs)), "steps");
+  const caption = el("h3", { className: "sheet-caption", text: title });
+  const controls = el("div", { className: "sheet-controls" }, [copy, steps, status]);
   const result = el("section", { className: "sheet-answer", attrs: { "aria-label": title } }, [
-    el("h3", { className: "sheet-caption", text: title }),
-    worksheetMath(primary.text, "sheet-value", true),
+    expanded ? el("div", { className: "sheet-list-head" }, [caption, controls]) : caption,
+    expanded ? listAnswer(items) : worksheetMath(primary.text, "sheet-value", true),
     secondary && el("div", { className: "sheet-pair" }, [
       el("span", { className: "sheet-caption", text: secondary.kind }),
       worksheetMath(secondary.text, "sheet-other", true),
@@ -137,7 +199,7 @@ function worksheetAnswer(state) {
     state.example && el("p", {
       className: "example-context", text: localizeDigits(t(state.example.answer, { n: state.value })),
     }),
-    el("div", { className: "sheet-controls" }, [copy, steps, status]),
+    !expanded && controls,
   ]);
   return result;
 }
@@ -153,7 +215,7 @@ function worksheetPrevious(state) {
         row.value === state.value && (row.special || "") === state.special) continue;
     const number = localizeDigits(String(position + 1));
     const description = t("sci.recallRow", { row: number });
-    const answer = row.special || row.exact || row.display;
+    const answer = row.special ? row.display : row.exact || row.display;
     const button = worksheetAction("", () => state.recall(position, row), "recall");
     button.dataset.row = String(position);
     button.append(

@@ -201,7 +201,15 @@
     "title": "Variablen, Listen und Speicher",
     "store": "Geben Sie in Standard 12 ein und drücken Sie {store}. Leeren Sie die Anzeige und drücken Sie {recall}. Es sollte wieder 12 erscheinen. Ältere Werte finden Sie im Speicherfenster.",
     "lists": "Im Rechenblatt schreibt {sampleList} drei Zahlen in List 1. Anschließend liefert {cList} die laufenden Summen 1, 3 und 6. Jede Summe enthält die vorigen Werte.",
-    "warn": "Das Beschreiben einer Liste ändert ihren Inhalt. Prüfen Sie vorher, ob Sie die Daten noch brauchen. Bewahren Sie Original und umgerechnete Werte getrennt auf. Die nächste erfolgreiche Rechnung ersetzt {ans}."
+    "functionTitle": "Eine Funktion auf eine Liste anwenden",
+    "map": "Im Rechenmodus wird die Funktion der Reihe nach auf jeden Eintrag angewendet. Verwenden Sie einen Dezimalpunkt und trennen Sie die Einträge mit Kommas. Die Beispiele verwenden Grad (`Deg`). Hier enthält `List 1` die Zahlen 1, 2 und 3. Die Zählung beginnt bei 1.",
+    "warn": "Ein neues Listenergebnis ersetzt `List Ans`. Eine einzelne Zahl ersetzt {ans}. Die Speicher sind voneinander unabhängig. Beim Schreiben in eine nummerierte Liste wird ihr Inhalt ersetzt. Sichern Sie wichtige Daten vorher.",
+    "itemError": "Eintrag 2 ist ungültig, weil `tan(90°)` nicht definiert ist. Die Berechnung endet. Die bisherigen Ergebnisse und die Zielliste bleiben erhalten.",
+    "unaryTitle": "Funktionen für Listen reeller Zahlen",
+    "unary": "`ln` verwendet die Basis e und `log` die Basis 10. `trunc` entfernt die Nachkommastellen. `frac(−2.7)` ergibt −0,7. Bei gleichem Abstand zu zwei ganzen Zahlen wählt `round` die gerade Zahl.",
+    "findRow": "Eine Zeile finden",
+    "pages": "`Seq(X,X,1,31)^2` liefert die Quadratzahlen von 1 bis 961. Wählen Sie in der Begleitansicht die Zeilen 25 bis 31. Zeile 25 enthält 625. {copyResult} kopiert alle 31 Werte. Beim Blättern bleiben die Ergebnisse auch bei einer Zufallsstichprobe erhalten.",
+    "listKeys": "Um 625 am Rechner zu kopieren, drücken Sie {format} und wählen `21–30`, dann Zeile 25. Im ersten Menü kopiert `0` die ganze Liste. Für `List Ans` drücken Sie {variable}, öffnen die Gruppe ab `U`, wählen `List 1–26` und drücken `0`. In der Grundeinstellung verdoppelt `× 2 EXE` direkt nach einem Listenergebnis jeden Wert."
   },
   "companion": {
     "title": "Begleitfenster nutzen",
@@ -442,7 +450,8 @@
     "title": "Datensicherung und Datenschutz",
     "body": "Die Anwendung von CipherVaults speichert deine Arbeit lokal ohne Telemetrie. Die Aufbewahrungsfrist betrifft ungeschützte Einträge. Angeheftete, markierte oder kommentierte Einträge bleiben erhalten. Exportiere JSON als Sicherung oder CSV zur Auswertung. Dokumente in einem neueren unbekannten Format bleiben schreibgeschützt.",
     "do": "Wähle in {settingsApp} unter {historySection} den Eintrag {exportJson}. Die Datei enthält Einstellungen, Countdowns, Verlauf, Notizen, Speicher, wissenschaftliche Sitzung, Statistiklisten und gespeicherte Figuren. Bewahre sie vertraulich auf.",
-    "recover": "Exportiere deine Arbeit vor {importJson}. Der Import kann Einstellungen und Projektdaten ersetzen. Prüfe danach eine Rechnung und eine Notiz. Behalte bei Speicherwarnungen die Originaldatei und exportiere nach Möglichkeit eine Rettungskopie."
+    "recover": "Exportiere deine Arbeit vor {importJson}. Der Import kann Einstellungen und Projektdaten ersetzen. Prüfe danach eine Rechnung und eine Notiz. Behalte bei Speicherwarnungen die Originaldatei und exportiere nach Möglichkeit eine Rettungskopie.",
+    "size": "Der wissenschaftliche Rechner speichert bis zu `1 MiB` je Sitzung. Wählen Sie bei einer zu großen Sitzung vor dem Schließen {recovery}. Die Datei enthält das Arbeitsblatt, doch beim Import gilt dieselbe Grenze. Nach dem Export können Sie das bestätigte Ergebnis mit {ac} aus der Anzeige löschen. Falls dadurch genug Platz frei wird und die Warnung erlischt, exportieren Sie erneut."
   },
   "troubleshooting": {
     "title": "Fehler beheben",

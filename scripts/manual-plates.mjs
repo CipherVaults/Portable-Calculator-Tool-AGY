@@ -16,7 +16,7 @@ const url = pathToFileURL(resolve(process.argv[3] || "target/web-single/portable
 const browser = await chromium.launch({ executablePath: findLocalBrowser(), args: ["--mute-audio"] });
 try {
   // Fresh profile for each sequence keeps these illustrations independent.
-  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers", "mixed", "drafts", "regions", "repairs", "cycles"]) {
+  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers", "mixed", "drafts", "regions", "repairs", "cycles", "lists"]) {
     if (process.argv[5] && process.argv[5] !== batch) continue;
     for (const [lang] of languageMenu) {
       if (process.argv[4] && process.argv[4] !== "all" && process.argv[4] !== lang) continue;
@@ -64,7 +64,22 @@ try {
         }
       };
       const graph = spec => fill("graph", spec);
-      if (batch === "cycles") {
+      if (batch === "lists") {
+        await open("calculate");
+        const compute = async (source, rows) => {
+          await press("ac");
+          await box("sciExprInput").fill(source);
+          await press("exe");
+          await page.waitForFunction(n => document.querySelectorAll(".sheet-list tbody tr").length === n, rows);
+        };
+        await compute("sin({30,45,60})", 3);
+        await screen("list-sine");
+        await compute("Seq(X,X,1,31)^2", 8);
+        await page.locator(".sheet-pages select").selectOption("3");
+        assert.equal(await page.locator(".sheet-list tbody tr").count(), 7);
+        assert.equal(await page.locator(".sheet-list tbody td").last().textContent(), "961");
+        await area("list-rows", page.locator(".sheet-answer"));
+      } else if (batch === "cycles") {
         const labels = I18N_CATALOGS[lang];
         const menu = value => page.locator("#sciLcdMenu button").filter({ hasText:value }).click();
         await open("graph");
