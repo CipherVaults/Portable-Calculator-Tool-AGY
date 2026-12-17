@@ -17,10 +17,17 @@ $prefix = Join-Path $files "portable-calculator-tool-v$version-windows"
 $fixture = Join-Path $env:RUNNER_TEMP "pct-update-fixture"
 New-Item -Path $fixture -ItemType Directory | Out-Null
 $archive = Join-Path $fixture "native.tar"
-git archive --format=tar --output=$archive HEAD Cargo.toml Cargo.lock crates src-tauri rust-toolchain.toml
+# Tauri embeds these source icons at compile time, separately from frontendDist.
+git archive --format=tar --output=$archive HEAD Cargo.toml Cargo.lock crates src-tauri rust-toolchain.toml web/src/install-icons
 if ($LASTEXITCODE) { throw "Unable to prepare the upgrade fixture" }
 tar -xf $archive -C $fixture
 if ($LASTEXITCODE) { throw "Unable to unpack the upgrade fixture" }
+foreach ($image in "192x192.png", "daylight/192x192.png", "retro/192x192.png") {
+    $path = "web/src/install-icons/$image"
+    if ((Get-FileHash -LiteralPath "$fixture/$path").Hash -ne (Get-FileHash -LiteralPath $path).Hash) {
+        throw "The fixture must use the original launcher image at $path"
+    }
+}
 New-Item -Path "$fixture/target" -ItemType Directory | Out-Null
 Copy-Item -LiteralPath "target/web" -Destination "$fixture/target/web" -Recurse
 foreach ($path in "src-tauri/Cargo.toml","src-tauri/tauri.conf.json","Cargo.lock","crates/pcalc-api/Cargo.toml","crates/pcalc-store/Cargo.toml","crates/pcalc-wasm/Cargo.toml") {
