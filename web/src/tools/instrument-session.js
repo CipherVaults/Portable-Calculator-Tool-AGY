@@ -86,6 +86,10 @@ function instrumentSeed(n) {
   return (Number.isSafeInteger(n) && n >= 0) ||
     (typeof n === "string" && /^(?:0|[1-9]\d{0,19})$/.test(n) && BigInt(n) <= 18446744073709551615n);
 }
+export function validNumberedSeries(series) {
+  return series == null || (instrumentSessionOwn(series) && Object.keys(series).length === 2 &&
+    Number.isInteger(series.id) && series.id >= 1 && series.id <= 9 && instrumentSeed(series.step));
+}
 function instrumentCells(cells) {
   return Array.isArray(cells) && cells.length <= 2048 && cells.every((cell) =>
     instrumentSessionOwn(cell) && /^[A-Z][1-9]\d{0,2}$/.test(cell.address) &&
@@ -126,6 +130,7 @@ function instrumentWorksheet(v) {
         (row.exact === null || instrumentSessionText(row.exact)) &&
         instrumentBindings(row.bindings) &&
         (row.functionGraph === undefined || validFunctionRecall(row.functionGraph)) &&
+        validNumberedSeries(row.series) && validNumberedSeries(row.nextSeries) &&
         instrumentSeed(row.seed) &&
         instrumentSeed(row.nextSeed),
     )
@@ -150,6 +155,7 @@ export function isInstrumentSessionDocument(s) {
     (s.catalogHistory !== undefined && !isCatalogHistory(s.catalogHistory)) ||
     (s.variableData !== undefined && !instrumentBindings(s.variableData)) ||
     (s.statLab?.numberLocales !== undefined && !instrumentNumberLocales(s.statLab)) ||
+    !validNumberedSeries(s.series) ||
     (s.seed !== undefined && !instrumentSeed(s.seed)) ||
     (s.lists !== undefined &&
       !(

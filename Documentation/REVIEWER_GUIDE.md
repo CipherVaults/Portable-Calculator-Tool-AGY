@@ -84,6 +84,10 @@ For Statistics, compare the two-sided t test on 1, 2, 3 and 4 against zero with 
 
 To check group identity, repeat the [one-way and two-way ANOVA examples](pbs/STATISTICAL_REFERENCE_CHECKS.md#decimal-group-labels-and-whole-counts) with adjacent 17-digit group identifiers. The results should still give F = 100 and F = 1201 for A. Run `node scripts/anova-label-reference.mjs` for the 204 designs, five label encodings and negative controls. For proportions, replace a 1 with 1.00000000000000001. Confirm the error identifies the item, then correct it and run the test again.
 
+To check a numbered series, enter `Ran#0`, `Ran#1`, `RanList#(2,1)` and `Ran#1`. The four PCT values begin with 0.566561, 0.745781, 0.971002 and 0.444359. After a reset, `RanList#(4,1)` should give the same values in order. Compare with `Ran#(1)`, which starts with 0.236455. Opening an original History item restores its saved result and starting position. Recalculate starts at the current position.
+
+After building WASM, run `node scripts/numbered-draw-reference.mjs`. It checks both engines against integer arithmetic at all nine indices, across JavaScript's integer boundary and near the last 64-bit position. After building the web calculator, run `node scripts/numbered-draw-qa.mjs` and repeat with `--single`. Check a corrected count, a later division by zero, a 999-item list, reload, History and Statistics. The visual check for Arabic measures the position of each character in the reset command.
+
 For normal draws, start with a fresh Calculate worksheet. `RanNorm#(1,0)` should succeed. `RanNorm#(0,1)` should flag the first argument. Compare `RanNorm#(8,68,3)` and `NormAvg#(68,8,3)` from the same starting state. Swapping just one pair of values must change the result. Both numbers are positive, so a range check alone cannot catch reversed arguments. Run `node scripts/normal-draw-qa.mjs` and repeat with `--single` after building the web files. Check the saved formula, the next draw and the message when correcting an input.
 
 ### Verify cash-flow rates

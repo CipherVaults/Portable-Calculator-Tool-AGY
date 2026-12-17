@@ -199,6 +199,8 @@
     "pin": "Press {catalog} and choose a group, then an entry. Open {catalog} again and press 0 for recent entries. Pin an entry you want to keep in this ten-item list.",
     "input": "Each square is a required value. A template ending in an opening parenthesis needs its argument and a closing parenthesis. In DEG, {fnExample} gives {decimal}.",
     "test": "Examples use DEG and NORM 1. List 1 contains 1, 2 and 3 in that order. Use a different list number to protect existing data. Random draws can differ.",
+    "numbered": "Enter `Ran#0` before each numbered example above. Three uses of `Ran#1` give the same three values as `RanList#(3,1)`. The next draw in series 1 is about 0.444359. Resetting keeps Ans.",
+    "seriesSeed": "Choose a series from 1 to 9. Switching series or using `Ran#` or `RanList#(3)` restarts the sequence. Parentheses in `Ran#(1)` set a seed. Each Statistics list fill starts at the first draw. These values belong to PCT.",
     "normalOrder": "In `RanNorm#(2,50,3)`, the standard deviation is 2 and the mean is 50. The result is a list of three random draws. The first argument must be positive. Omit the count for a single number, or enter an integer from 1 to 999 for a list.",
     "normalRecall": "Earlier PCT previews put the mean first. When you reopen a saved formula, `NormAvg#(50,2,3)` keeps that order. If you paste a formula from an earlier preview, change the name to `NormAvg#` and leave its arguments in place."
   },

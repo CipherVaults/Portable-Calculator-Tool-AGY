@@ -277,6 +277,19 @@
   font-variant-numeric: tabular-nums lining-nums;
   unicode-bidi: isolate-override;
 }
+/* Give long values the width of the column. Keep the full row heading
+ * for assistive technology when only the index symbol fits on screen. */
+.sheet-list-view { container-type: inline-size; }
+.sheet-command { white-space: nowrap; unicode-bidi: isolate-override; }
+.sheet-list-index { display: none; }
+.sheet-list[data-long] td { font-size: clamp(1rem, 5.25cqi, 1.18rem); }
+@container (max-width: 25rem) {
+  .sheet-answer:has(.sheet-list[data-long]) { padding-inline: clamp(.16rem, 5cqi - .5rem, .65rem); }
+  .sheet-list-view .sheet-list th:first-child { inline-size: 2.12rem; padding-inline: .1em; }
+  .sheet-list-view .sheet-list td { padding-inline: .08em; }
+  .sheet-list-view .sheet-list-index { display: inline; }
+  .sheet-list-view .sheet-list-row { display: none; }
+}
 .sheet-review .sheet-pair {
   gap: .1em .8em;
   color: var(--text-secondary);

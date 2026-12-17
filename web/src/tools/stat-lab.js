@@ -4,7 +4,7 @@ import { t, localizeDigits, getCurrentLocale, getLocaleMeta, normalizeLocale } f
 import { boundedDecimalInteger, parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList,
   formatLocaleScalarInput, normalizeExpressionNumbers, translateNumberDraft } from "../locale-number.js";
 import { extendedProbability, probabilityText } from "./distribution-data.js";
-import { normalGuide, normalOrderTag, normalSignature, savedWorksheetSource } from "./worksheet.js";
+import { drawGuide, drawSignature, normalOrderTag, savedWorksheetSource } from "./worksheet.js";
 import { interactionKey, statPlot } from "./stat-plot.js";
 import { statMessages, statNote } from "./scientific-errors.js";
 
@@ -412,7 +412,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     return label;
   }
   function showOrder(label, value) {
-    const signature = normalSignature(value);
+    const signature = drawSignature(value);
     let hint = label.querySelector(".sheet-draw-hint");
     if (!signature) return hint?.remove();
     if (!hint) {
@@ -420,7 +420,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       label.append(hint);
     }
     hint.textContent = localizeDigits(signature);
-    hint.title = normalGuide(value);
+    hint.title = drawGuide(value, null, true);
   }
   const input = (k, title, opts = {}) => field(k, title, s[k], opts);
   function seriesOptions(optional = false) {

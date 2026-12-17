@@ -16,7 +16,9 @@ Repeat the [group and count checks](STATISTICAL_REFERENCE_CHECKS.md#decimal-grou
 
 For a saved worksheet with a mean-first draw, verify the `NormAvg#` label, the saved value and the next draw after editing an earlier row. Include the Statistics list editor. Use a fresh profile for new `RanNorm#` examples. The [reviewer guide](../REVIEWER_GUIDE.md) gives both spellings.
 
-Next, compare the numbered `Ran#` and `RanList#` commands with the [device catalog](https://support.casio.com/global/en/calc/manual/fx-CG100_1AUGRAPHv220_en/BONDSYppplcdpd.html). Check how a change of series, a reset, a plain draw and a list affect the next result. Keep explicit PCT seeds distinct from numbered series. Test list continuation, editing and recall before claiming support.
+Compare numbered draws with the [device catalog](https://support.casio.com/global/en/calc/manual/fx-CG100_1AUGRAPHv220_en/BONDSYppplcdpd.html) for how to select, change and reset the sequence. Use the PCT values in the [reviewer guide](../REVIEWER_GUIDE.md) for arithmetic. Include copy, reload, correction, two different History actions and the independent Statistics fill.
+
+Next, follow the two 38σ results in the professional comparison from the request to the displayed digits, Copy and History. Distinguish the limits of the binary64 field from the decimal tail and any lost precision in caller inputs. Keep the original raw comparisons, their targets and the eleven statistical input differences visible.
 
 Keep the two strict tail discrepancies and eleven legacy precision cases visible. The remaining work includes installer and Linux testing, physical device and accessibility review, independent import recovery verification and owner acceptance. Keep release decisions separate.
 

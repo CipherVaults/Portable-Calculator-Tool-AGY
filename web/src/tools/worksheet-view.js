@@ -6,15 +6,21 @@ import { calculationNotice, savedWarnings } from "./scientific-errors.js";
 import { SVG_NS } from "../icons.js";
 import { localizeDigits, t } from "../i18n.js";
 import { normalizeExpressionNumbers } from "../locale-number.js";
-import { normalGuide, normalSignature, worksheetListItems } from "./worksheet.js";
+import { drawGuide, drawSignature, worksheetListItems } from "./worksheet.js";
 import { textbookExpression, textbookResult } from "./textbook.js";
 
 // Allow a long decimal to use several lines. Keep the exponent attached
 // to its base. Fractions, roots and structured expressions pan as one unit.
-function worksheetNumber(decimal) {
+function worksheetNumber(decimal, inList = false) {
   const number = s => localizeDigits(s.replace("-", "−"));
+  const digits = number(decimal[1]);
+  // A break opportunity near the middle avoids leaving a lone digit on
+  // the last line of a narrow list. No extra characters in copied numbers.
+  const mid = inList && digits.length > 20 ? Math.ceil(digits.length / 2) : digits.length;
   return el("span", { className: "sheet-number" }, [
-    document.createTextNode(number(decimal[1])),
+    document.createTextNode(digits.slice(0, mid)),
+    mid < digits.length && el("wbr"),
+    mid < digits.length && document.createTextNode(digits.slice(mid)),
     decimal[2] && el("span", { className: "sheet-power" }, [
       document.createTextNode(" × " + localizeDigits("10")),
       el("sup", { text: number(decimal[2]) }),
@@ -119,9 +125,16 @@ function listAnswer(items) {
   const digits = n => localizeDigits(String(n));
   const body = el("tbody");
   const label = t("bundle.list") + " · " + digits(items.length);
-  const grid = el("table", { className: "sheet-list", attrs: { "aria-label": label } }, [
+  const long = items.some(value => value.length > 20);
+  const grid = el("table", {
+    className: "sheet-list", attrs: { "aria-label": label },
+    ...(long ? { dataset: { long: "true" } } : {}),
+  }, [
     el("thead", {}, [el("tr", {}, [
-      el("th", { text: t("lab.row"), attrs: { scope: "col" } }),
+      el("th", { attrs: { scope: "col", "aria-label": t("lab.row") } }, [
+        el("span", { className: "sheet-list-row", text: t("lab.row") }),
+        el("span", { className: "sheet-list-index", text: "#", attrs: { "aria-hidden": "true" } }),
+      ]),
       el("th", { text: t("lab.value"), attrs: { scope: "col" } }),
     ])]),
     body,
@@ -152,7 +165,7 @@ function listAnswer(items) {
       return el("tr", {}, [
         el("th", { text: digits(start + i + 1), attrs: { scope: "row" } }),
         el("td", { attrs: { dir: "ltr" } }, [
-          decimal ? worksheetNumber(decimal) : document.createTextNode(localizeDigits(value)),
+          decimal ? worksheetNumber(decimal, true) : document.createTextNode(localizeDigits(value)),
         ]),
       ]);
     }));
@@ -255,14 +268,23 @@ const mathSize = typeof ResizeObserver === "function" && new ResizeObserver(entr
   }
 });
 
+// Arabic digits can pull the # and series number to the other side of
+// the Latin function name. Keep each command together within the prose.
+export function drawGuideParagraph(source, position) {
+  const parts = drawGuide(source, position).split(/(Ran#\d|RanNorm#|NormAvg#)/g);
+  return el("p", {}, parts.map((part, i) => i % 2
+    ? el("bdi", { className: "sheet-command", attrs: { dir: "ltr" }, text: localizeDigits(part) })
+    : part));
+}
+
 export function renderWorksheet(host, state) {
   const { source, primary, notice, invalid, correction } = state;
-  const signature = normalSignature(source);
+  const signature = drawSignature(source);
   // At large text sizes, put the result and Copy before the longer
   // explanation. Invalid input still belongs next to the correction.
   const footer = primary && signature && !invalid;
   const note = notice && calculationNotice(el("p", { className: "sheet-note" }), notice);
-  const guide = signature && el("p", { text: normalGuide(source) });
+  const guide = signature && drawGuideParagraph(source, state.position);
   const caption = correction === null ? t("sci.exprLabel")
     : t("sci.editRow", { row: localizeDigits(String(correction + 1)) });
   const view = el("section", { className: "sheet-review", attrs: { "aria-label": t("lcd.calculate") } });

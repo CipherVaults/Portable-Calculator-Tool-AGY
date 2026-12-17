@@ -10,7 +10,8 @@
 import { bindDiagnostics } from "./diagnostics-ui.js";
 import { engineCall, fullHistoryResult, historySnapshot, getEngineMeta, getEngineMode, getEngineHealth, initEngine } from "./engine.js";
 import { savedWarnings } from "./tools/scientific-errors.js";
-import { normalGuide, normalSignature, savedWorksheetSource, worksheetPreview } from "./tools/worksheet.js";
+import { drawSignature, savedWorksheetSource, worksheetPreview } from "./tools/worksheet.js";
+import { drawGuideParagraph } from "./tools/worksheet-view.js";
 import { graphInputs, graphWorkingLines, savedFunctionGraph } from "./tools/function-recall.js";
 import { graphDiagnosticLabel } from "./tools/instrument-graph.js";
 import { connectDesktop } from "./desktop-session.js";
@@ -1527,7 +1528,7 @@ async function boot() {
     }
 
     const formula = historyFormula(entry);
-    const guide = entry.tool === "scientific" && input?.expression ? normalSignature(formula) : "";
+    const guide = entry.tool === "scientific" && input?.expression ? drawSignature(formula) : "";
     const expression = el("div", { className: "history-inputs num-ltr", text: formula });
     const full = fullHistoryResult(entry);
     const clipped = typeof full === "string" && full.length > entry.result.length && full.startsWith(entry.result);
@@ -1546,7 +1547,7 @@ async function boot() {
         result,
         ...(guide ? [el("div", { className: "sheet-draw-hint" }, [
           el("bdi", { text: localizeDigits(guide), attrs: { dir: "ltr" } }),
-          el("p", { text: normalGuide(formula) }),
+          drawGuideParagraph(formula, input.capsule?.nextSeries),
         ])] : []),
         ...savedWarnings(capsule).map(warning => el("div", { text: warning })),
       ]),

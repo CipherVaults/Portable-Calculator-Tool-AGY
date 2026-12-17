@@ -61,6 +61,13 @@ pub enum Request {
         #[serde(with = "random::counter")]
         step: u64,
     },
+    RanStreamList {
+        #[serde(rename = "streamId")]
+        stream_id: u8,
+        #[serde(with = "random::counter")]
+        step: u64,
+        count: usize,
+    },
     Factor {
         value: u64,
     },
@@ -147,6 +154,7 @@ pub enum Output {
     },
     Draws(random::Draws),
     Stream(random::Stream),
+    StreamList(random::StreamList),
     Factors {
         factors: Vec<(u64, u32)>,
     },
@@ -364,6 +372,11 @@ pub fn run_detailed(request: Request) -> std::result::Result<Output, WorksheetEr
         }
         Request::RanList { seed, count } => Output::Draws(random::list(seed, count)?),
         Request::RanStream { stream_id, step } => Output::Stream(random::stream(stream_id, step)?),
+        Request::RanStreamList {
+            stream_id,
+            step,
+            count,
+        } => Output::StreamList(random::stream_list(stream_id, step, count)?),
         Request::Factor { value } => Output::Factors {
             factors: factors(value)?,
         },
@@ -548,6 +561,44 @@ mod tests {
             angle_unit: AngleUnit::Grad
         })
         .is_err());
+    }
+
+    #[test]
+    fn numbered_lists_seek_without_skipping_or_rounding_positions() {
+        for id in 1..=9 {
+            let first = random::stream_list(id, 0, 999).unwrap();
+            assert_eq!(first.next_step, 999);
+            assert_eq!(
+                first.values,
+                random::list(u64::from(id), 999).unwrap().values
+            );
+            for pos in [0, 1, 47, 998] {
+                assert_eq!(
+                    first.values[pos as usize],
+                    random::stream(id, pos).unwrap().value
+                );
+            }
+            let offset = (1_u64 << 53) + 13;
+            let one = random::stream_list(id, offset, 1).unwrap();
+            let tail = random::stream_list(id, one.next_step, 2).unwrap();
+            let combined = random::stream_list(id, offset, 3).unwrap();
+            assert_eq!(one.values, [random::stream(id, offset).unwrap().value]);
+            assert_eq!(one.values, &combined.values[..1]);
+            assert_eq!(tail.values, &combined.values[1..]);
+            assert_eq!(combined.next_step, tail.next_step);
+        }
+        let end = random::stream_list(9, u64::MAX - 2, 2).unwrap();
+        assert_eq!(end.next_step, u64::MAX);
+        for (id, pos, n) in [
+            (0, 0, 1),
+            (10, 0, 1),
+            (1, 0, 0),
+            (1, 0, 1000),
+            (1, u64::MAX - 1, 2),
+            (1, u64::MAX, 1),
+        ] {
+            assert!(random::stream_list(id, pos, n).is_err());
+        }
     }
 
     #[test]

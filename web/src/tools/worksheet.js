@@ -151,11 +151,31 @@ export function normalSignature(text) {
   return calls.length ? calls.join(" · ") + " · σ > 0" : "";
 }
 
-export function normalGuide(text) {
-  const signature = normalSignature(text);
-  if (!signature) return "";
-  const prior = /\bNormAvg#/i.test(text) ? t("sci.earlierMean") + " " : "";
-  return prior + localizeDigits(t("sci.normalArgs"));
+export function drawSignature(text) {
+  const calls = [normalSignature(text)];
+  if (/\bRanList#/i.test(text)) calls.push("RanList#(n[, a]) · 1 ≤ a ≤ 9");
+  if (/\bRan#\s*\(/i.test(text)) calls.push("Ran#(s) · 0 ≤ s ≤ 4294967295");
+  if (/\bRan#(?!\s*\()/i.test(text)) calls.push("Ran# a · 1 ≤ a ≤ 9 · Ran#0 ↺");
+  return calls.filter(Boolean).join(" · ");
+}
+
+export function drawGuide(text, position, fill = false) {
+  const lines = [];
+  if (normalSignature(text)) {
+    if (/\bNormAvg#/i.test(text)) lines.push(t("sci.earlierMean"));
+    lines.push(t("sci.normalArgs"));
+  }
+  if (/\bRan#\s*\(/i.test(text)) lines.push(t("sci.seedArgs"));
+  const list = /\bRanList#/i.test(text);
+  if (list || /\bRan#(?!\s*\()/i.test(text)) {
+    if (list) lines.push(t("sci.seriesCount"));
+    if (position) lines.push(t("sci.seriesAt", { id: String(position.id), n: String(position.step) }) + " ·");
+    lines.push(t("sci.seriesArgs"));
+    if (fill) lines.push(t("sci.seriesFill"));
+  }
+  // A native tooltip cannot contain direction markup. Keep literal
+  // command digits Latin there. Formatted guides localize them in isolation.
+  return lines.join(" ").split(/(Ran#\d)/g).map((part, i) => i % 2 ? part : localizeDigits(part)).join("");
 }
 
 function worksheetArguments(text) {
@@ -198,7 +218,7 @@ const worksheetAliases = new Map([
   ["arcsinh", "asinh"], ["arccosh", "acosh"], ["arctanh", "atanh"],
 ]);
 const worksheetListExpression =
-  /\{|\bList\s*(?:\d+|Ans)\b|(?:\b(?:Seq|Cuml|Percent|DeltaList|Ran(?:Int|Norm|Bin|List|Samp)#|NormAvg#|Pol|Rec|SolveN)|ΔList)\s*\(/i;
+  /\{|\bRan#|\bList\s*(?:\d+|Ans)\b|(?:\b(?:Seq|Cuml|Percent|DeltaList|Ran(?:Int|Norm|Bin|List|Samp)#|NormAvg#|Pol|Rec|SolveN)|ΔList)\s*\(/i;
 
 // Split at the weakest outer operator. Choosing the last at each precedence
 // gives subtraction and division their ordinary left associativity.
@@ -231,7 +251,7 @@ function worksheetSplit(input) {
   return sum !== -1 ? sum : product !== -1 ? product : power;
 }
 
-export async function worksheetCommand(source, { lists, seed, angleUnit, bindings = {} }) {
+export async function worksheetCommand(source, { lists, seed, series = null, angleUnit, bindings = {} }) {
   const text = source.trim();
   const listNumber = (s) => {
     const id = /^List\s*(2[0-6]|1\d|[1-9]|Ans)$/i.exec(s)?.[1];
@@ -239,6 +259,7 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
   };
   let destination,
     nextSeed = seed,
+    nextSeries = series,
     sampled = false;
   const provenance = {};
   const warnings = new Set(), limitations = new Set();
@@ -268,9 +289,23 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
       for (const item of [result[key] ?? []].flat()) collected.add(typeof item === "string" ? item : JSON.stringify(item));
     }
     if (result.values) result.values = result.values.map(String);
-    nextSeed = result.nextSeed ?? result.seed ?? nextSeed;
+    // Indexed draws have a separate position. The engine also reports
+    // their initial seed, which must never replace the ordinary generator.
+    if (request.action === "ranStream" || request.action === "ranStreamList")
+      nextSeries = { id: result.streamId, step: result.nextStep };
+    else {
+      if (request.action === "random" || request.action === "ranList") nextSeries = null;
+      nextSeed = result.nextSeed ?? result.seed ?? nextSeed;
+    }
     if (result.coverage === "sampledWindow") sampled = true;
     return result;
+  }
+  function numbered(id, count) {
+    const streamId = worksheetInteger(id, 1, 9);
+    const step = nextSeries?.id === streamId ? nextSeries.step : 0;
+    return calculate("calc.worksheet", count === undefined
+      ? { action: "ranStream", streamId, step }
+      : { action: "ranStreamList", streamId, step, count });
   }
   async function combine(left, right, operation) {
     if (!left || !right || [left, right].some((v) => v.value === undefined && !v.values))
@@ -317,6 +352,12 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
       if (!result?.values) throw Error(t("sci.invalid"));
       return result.values;
     }
+    // A keypad can append a digit directly after #. Parentheses remain
+    // the explicit seed syntax used by earlier PCT builds.
+    // A plus or minus after a bare draw is an operator regardless of
+    // spacing. Only an unsigned number can name a series here.
+    const indexed = /^Ran#\s*([\d.].*)$/i.exec(input);
+    if (indexed && worksheetDecimal.test(indexed[1])) return numbered(indexed[1]);
     const listExpression = worksheetListExpression.test(input);
     if (listExpression) {
       const at = worksheetSplit(input);
@@ -374,7 +415,7 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
         "rannorm#": [2, 3],
         "normavg#": [2, 3],
         "ranbin#": [2, 3],
-        "ranlist#": [1],
+        "ranlist#": [1, 2],
         pol: [2],
         rec: [2],
         solven: [1, 2, 3, 4],
@@ -407,6 +448,7 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
             : { action: "rec", r: a, theta: b, angleUnit });
           return { values: polar ? [pair.r, pair.theta] : [pair.x, pair.y] };
         }
+        if (name === "ranlist#" && b !== undefined) return numbered(b, worksheetInteger(a, 1, 999));
         let params;
         if (name === "ranint#") {
           const endpointInt = value => worksheetInteger(value, -9999999999, 9999999999);
@@ -487,6 +529,10 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
     if (!Array.isArray(data) || !data.length) throw Error(t("sci.listEmpty"));
     return worksheetInteger((await resolve(source, depth))?.value, 1, data.length) - 1;
   }
+  // Reset is a standalone action, never a numeric operand. Keep Ans and
+  // the ordinary seed intact. The caller commits only completed rows.
+  if (!assignment && /^Ran#\s*0$/i.test(input))
+    return { display: t("sci.seriesReset"), seed, series: null, method: "series_reset" };
   const r = await resolve(input, assignment?.[3] ? 1 : 0);
   if (!r) return null;
   let destinationValues = r.values;
@@ -507,6 +553,7 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
     display,
     value: r.value,
     seed: nextSeed,
+    series: nextSeries,
     destination,
     destinationValues,
     values: r.values,

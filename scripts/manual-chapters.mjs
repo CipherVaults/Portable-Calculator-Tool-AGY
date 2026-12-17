@@ -322,7 +322,10 @@ export function renderBook(ctx) {
             table(app(name), [app("sci.catalog"), u.input, u.output], tokens.map(token => [
               math(token), ...functionExamples[token].map(math),
             ])) +
-            (name === "sci.probComb" ? '<div class="reader-draw-example">' + p(c.normalOrder) + p(c.normalRecall) + '</div>' : "")
+            (name === "sci.probComb"
+              ? '<div class="reader-draw-example">' + p(c.numbered) + p(c.seriesSeed) + '</div>' +
+                '<div class="reader-draw-example">' + p(c.normalOrder) + p(c.normalRecall) + '</div>'
+              : "")
           ).join("") +
           h("symbols", app("lcd.symbols")) + '<p>' + CATALOG_SYMBOLS.map(key).join(" ") + '</p>' +
           h("stored", app("sci.distribution")) + p(source.distribution.batch) +

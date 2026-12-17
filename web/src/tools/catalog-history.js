@@ -8,7 +8,7 @@ export const SCIENTIFIC_CATALOG = [
   ["sci.decimalMode", ["Int(", "Intg(", "Frac(", "Rnd(", "RndFix(□,□)", "MOD(□,□)", "MOD_Exp(□,□,□)"]],
   ["sci.trigHyp", ["sin(", "cos(", "tan(", "asin(", "acos(", "atan(", "sinh(", "cosh(", "tanh("]],
   ["sci.logExp", ["ln(", "log(", "log2(", "exp(", "sqrt(", "cbrt("]],
-  ["sci.probComb", ["npr(", "ncr(", "gcd(", "lcm(", "!", "RanInt#(□,□)", "RanNorm#(□,□)", "RanBin#(□,□)", "RanList#(□)"]],
+  ["sci.probComb", ["npr(", "ncr(", "gcd(", "lcm(", "!", "RanInt#(□,□)", "RanNorm#(□,□)", "RanBin#(□,□)", "RanList#(□)", "Ran#□", "RanList#(□,□)"]],
   ["sci.matrix", ["det(1,0,0,1)", "dot(1,0,0,0,1,0)", "norm(1,2,3)"]],
   ["sci.constants", ["π", "e", "Ans"]],
   ["lcd.variableData", ["25.4[cm]→[in]", "List 1", "{1,2,3}→List 1", "Seq(x^2,x,1,5,1)", "Cuml(List 1)", "Percent(List 1)", "ΔList(List 1)", "Ran#", "Ran#(1)", "RanSamp#(List 1,2,1)", "SolveN(x^2-1,-2,2)", "15/60▶Simp"]],

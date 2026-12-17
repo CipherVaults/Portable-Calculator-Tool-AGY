@@ -199,6 +199,8 @@
     "pin": "Pressione {catalog}, escolha um grupo e uma entrada. Abra {catalog} de novo e pressione 0 para ver as entradas recentes. Fixe o que quiser manter nessa lista de dez itens.",
     "input": "Preencha cada quadrado. Se o modelo terminar com um parêntese aberto, digite o argumento e feche-o. Em DEG, experimente {fnExample} e confira se o resultado é {decimal}.",
     "test": "Os exemplos usam DEG e NORM 1. Para os exemplos de listas, digite 1, 2 e 3 nessa ordem em uma lista vazia. Troque o número de List 1 pelo da sua lista. Sorteios podem variar.",
+    "numbered": "Digite `Ran#0` antes de cada exemplo de série numerada na tabela. Executar `Ran#1` três vezes dá os mesmos três valores que `RanList#(3,1)`. O próximo valor da série 1 é cerca de 0,444359. A reinicialização mantém Ans.",
+    "seriesSeed": "Escolha uma série de 1 a 9. Trocar de série ou usar `Ran#` ou `RanList#(3)` reinicia a sequência. Os parênteses em `Ran#(1)` definem a semente. Em Estatística, cada preenchimento de lista começa no primeiro sorteio. Os valores são próprios do PCT.",
     "normalOrder": "Em `RanNorm#(2,50,3)`, o desvio padrão é 2 e a média é 50. O resultado é uma lista de três valores aleatórios. O primeiro argumento deve ser positivo. Omita a quantidade para obter um único valor ou digite um inteiro de 1 a 999 para obter uma lista.",
     "normalRecall": "Nas versões preliminares do PCT, a média vinha primeiro. Ao reabrir uma fórmula salva, `NormAvg#(50,2,3)` mantém essa ordem. Se colar uma fórmula de uma versão anterior, mude o nome para `NormAvg#` e mantenha os argumentos na mesma ordem."
   },

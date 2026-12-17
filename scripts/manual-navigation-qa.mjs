@@ -75,6 +75,7 @@ async function answers(page) {
   for (const [text, expected] of Object.values(functionExamples)) {
     if (text === "Ans+1") assert.equal(await calculate("5"), "5");
     if (text === "List 1") await calculate("{1,2,3}→List 1");
+    if (text === "Ran#1" || text === "RanList#(3,1)") await calculate("Ran#0");
     verify(text, await calculate(text), expected);
     ++entries;
   }

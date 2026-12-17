@@ -228,24 +228,61 @@ pub(super) fn binomial(seed: u64, trials: u32, p: Dec, count: usize) -> Result<D
     )
 }
 
-pub(super) fn stream(stream_id: u8, step: u64) -> Result<Stream> {
+fn seek(stream_id: u8, step: u64, count: u64) -> Result<(Generator, u64)> {
     if !(1..=9).contains(&stream_id) {
         return Err(invalid("Stream ID must be 1 to 9."));
     }
+    // The generator's internal word wraps, but a saved position must not.
     let next_step = step
-        .checked_add(1)
+        .checked_add(count)
         .ok_or_else(|| invalid("Stream step limit reached."))?;
-    let seed = u64::from(stream_id);
-    let mut rng = Generator(seed.wrapping_add(step.wrapping_mul(INCREMENT)));
+    let start = u64::from(stream_id).wrapping_add(step.wrapping_mul(INCREMENT));
+    Ok((Generator(start), next_step))
+}
+
+pub(super) fn stream(stream_id: u8, step: u64) -> Result<Stream> {
+    let (mut rng, next_step) = seek(stream_id, step, 1)?;
     Ok(Stream {
         value: rng.uniform()?,
         stream_id,
-        seed,
+        seed: u64::from(stream_id),
         next_step,
         rng_algorithm: ALGORITHM,
         assurance: Assurance::decimal(
             "indexed_uniform_64_bit_grid",
             "Zero-based position in the identified stream.",
+        ),
+    })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StreamList {
+    pub values: Vec<Dec>,
+    pub stream_id: u8,
+    pub seed: u64,
+    #[serde(with = "counter")]
+    pub next_step: u64,
+    pub rng_algorithm: &'static str,
+    #[serde(flatten)]
+    pub assurance: Assurance,
+}
+
+pub(super) fn stream_list(stream_id: u8, step: u64, count: usize) -> Result<StreamList> {
+    if !(1..=999).contains(&count) {
+        return Err(invalid("Sample count must be 1 to 999."));
+    }
+    let (mut rng, next_step) = seek(stream_id, step, count as u64)?;
+    let values = (0..count).map(|_| rng.uniform()).collect::<Result<_>>()?;
+    Ok(StreamList {
+        values,
+        stream_id,
+        seed: u64::from(stream_id),
+        next_step,
+        rng_algorithm: ALGORITHM,
+        assurance: Assurance::decimal(
+            "indexed_uniform_64_bit_grid",
+            "Consecutive values from a zero-based position in the identified stream.",
         ),
     })
 }

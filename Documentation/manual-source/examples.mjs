@@ -373,6 +373,8 @@ export const functionExamples = {
   "RanNorm#(□,□)": ["RanNorm#(1,0)", "σ = 1, μ = 0"],
   "RanBin#(□,□)": ["RanBin#(10,0.5)", "0 … 10"],
   "RanList#(□)": ["RanList#(3)", "{a, b, c}, 0 ≤ a, b, c < 1"],
+  "Ran#□": ["Ran#1", "≈ 0.5665615752"],
+  "RanList#(□,□)": ["RanList#(3,1)", "≈ {0.566562, 0.745782, 0.971003}"],
   // sci.matrix
   "det(1,0,0,1)": ["det(1,2,3,4)", "−2"],
   "dot(1,0,0,0,1,0)": ["dot(1,2,3,3,2,1)", "10"],

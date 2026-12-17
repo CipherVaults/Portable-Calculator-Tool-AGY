@@ -1441,3 +1441,15 @@ Earlier saved expressions, including unfinished drafts, reopen with `NormAvg#`. 
 In a separate comparison, 1,090 outputs from the browser agreed with a 100-digit evaluation of the same transform. The largest absolute difference divided by the largest magnitude among the reference result, mean and deviation was below 2.21 × 10⁻³³. All continuation states matched. A list with 999 entries survived reload. Zero, 1,000 and a value just above one failed the integer range check without advancing the state. These checks establish examples for PCT's generator. They do not certify a distribution or reproduce the hardware sequence.
 
 The 12 guides place both examples under the command table. In the first English proof, a line ended between a function name and its arguments. The final 24 A4 and US Letter editions keep both spellings on the same page as the command row, including in Arabic. The 1,997 pages had 44 chapter destinations and 74 images in each edition. Numbered sequences still require separate verification.
+
+[97acbfc](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/97acbfcbccbf8a1888521e34bbc47779a37ddbc1) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50103157534) passed on Windows and Ubuntu.
+
+## E-163 · Continue numbered draws through lists and worksheet edits
+
+The earlier worksheet rejected `Ran# 1` and `RanList#(3,1)`. A number in parentheses already set a seed. The [device command reference](https://support.casio.com/global/en/calc/manual/fx-CG100_1AUGRAPHv220_en/BONDSYppplcdpd.html) distinguishes a numbered series and its reset. PCT now supports these controls while retaining the earlier seed syntax. PCT's actual numbers differ from those of the device.
+
+A scalar and a list use the same starting rule. Selecting a different series starts it afresh. Reset keeps both answer memories. A correction replays dependent rows from their saved inputs. Tests changed a count from two to four and followed the resulting change in a later scalar. Another correction caused division by zero after a series change and left the original worksheet intact. Statistics list fills run independently.
+
+A separate integer implementation checked 63,567 values in 517 requests including 13 refusals. Native and WebAssembly responses matched byte for byte. The comparison included all nine series, 999 draws at once, positions above the largest safe JavaScript integer and the last possible batch before overflow. The [reviewer guide](../REVIEWER_GUIDE.md) lists the commands.
+
+At 150% text on a 390-pixel phone, the row label column took 115 pixels of a 307-pixel table. A compact heading frees space for the value while keeping the translated heading for assistive technology. A line break near the middle preserves the copied number. A separate Arabic check found the browser drawing the number and # to the left of Ran even though the text matched. The worksheet and History now isolate the command. All 24 A4 and US Letter manuals include the command examples. Physical device comparison and independent review remain open.

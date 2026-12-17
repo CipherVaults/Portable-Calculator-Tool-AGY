@@ -10,14 +10,14 @@ import { mountInstrumentHardware, instrumentGlyph } from "./instrument-hardware.
 import { createInstrumentGraph } from "./instrument-graph.js";
 import { createMathEditor, mathDocument, fractionTemplate } from "./math-document.js";
 import { instrumentSettingItems, createSettingPanel, applyInstrumentDisplay } from "./instrument-settings.js";
-import { openInstrumentSession } from "./instrument-session.js";
+import { openInstrumentSession, validNumberedSeries } from "./instrument-session.js";
 import { createDatabaseApp } from "./database.js";
 import { createFinancialApp } from "./financial.js";
 import { createProbSimApp } from "./prob-sim.js";
 import { createGraph3dApp } from "./graph3d.js";
 import { createGeometryApp } from "./geometry.js";
 import { createStatLab } from "./stat-lab.js";
-import { normalGuide, normalOrderTag, normalSignature, savedWorksheetSource } from "./worksheet.js";
+import { drawGuide, drawSignature, normalOrderTag, normalSignature, savedWorksheetSource } from "./worksheet.js";
 import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay, worksheetListItems, worksheetHistoryRow, worksheetPreview } from "./worksheet.js";
 import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
@@ -255,6 +255,7 @@ export function initScientificTool({
     formatKey = session.initial?.options.formatKey ?? "toggle",
     exponentKey = session.initial?.options.exponentKey ?? "engineering",
     seed = session.initial?.seed ?? 1,
+    series = session.initial?.series ?? null,
     worksheetText = session.initial?.calculator.special ?? "";
   let worksheetRows = [];
   let writesAfter = [], manualRevision = 0;
@@ -380,6 +381,7 @@ export function initScientificTool({
       lists: { ...(session.readListFile(1) === null ? session.initial?.lists : {}),
         ...(listBook.answer() ? { Ans: listBook.answer() } : {}) },
       seed,
+      ...(series ? { series } : {}),
       variableData,
       calculator: {
         expression: expression.value,
@@ -525,7 +527,7 @@ export function initScientificTool({
       }
       const replace = !erase && (waiting || followsAnswer());
       if (replace && operator.test(text))
-        text = (worksheetText ? "List Ans" : "Ans") + text.replace(/^×/, "*").replace(/^÷/, "/").replace(/^−/, "-");
+        text = (worksheetListItems(worksheetText) ? "List Ans" : "Ans") + text.replace(/^×/, "*").replace(/^÷/, "/").replace(/^−/, "-");
       if (wrapNext && !erase) {
         mathEditor.wrapFollowing();
         wrapNext = false;
@@ -561,7 +563,8 @@ export function initScientificTool({
   }
   let resultNotes = null;
   function showResultNotes(capsule) {
-    resultNotes = capsule?.warnings ? { warnings: capsule.warnings } : null;
+    resultNotes = capsule?.warnings ? { warnings: capsule.warnings,
+      nextSeries: validNumberedSeries(capsule.nextSeries) ? capsule.nextSeries : null } : null;
     const lines = savedWarnings(resultNotes);
     // A successful draw can carry a sampling limitation. Keep it visible,
     // but reserve the error styling and alert for a rejected calculation.
@@ -625,6 +628,7 @@ export function initScientificTool({
       copyValue: pretty ? exact : worksheetText || (format === "dms" && dmsText) || canonical,
       latest: ready && canonical !== ans && !worksheetText ? ans : "",
       notice: error.classList.contains("hidden") ? "" : error.textContent,
+      position: ready ? resultNotes?.nextSeries : null,
       graph: ready ? resultGraph : null,
       graphInputs: ready ? resultInputs : null,
       invalid, value: canonical, special: worksheetText, correction: editingRow,
@@ -775,11 +779,11 @@ export function initScientificTool({
   }
   function paintValue() {
     showLatestAns();
-    const signature = normalSignature(expression.value);
+    const signature = drawSignature(expression.value);
     drawHint.hidden = !signature;
     if (signature) {
       drawHint.textContent = localizeDigits(signature);
-      drawHint.append(el("span", { className: "sr-only", text: normalGuide(expression.value), attrs: { dir: "auto" } }));
+      drawHint.append(el("span", { className: "sr-only", text: drawGuide(expression.value, evaluated ? resultNotes?.nextSeries : null), attrs: { dir: "auto" } }));
       expression.setAttribute("aria-describedby", drawHint.id);
     } else {
       drawHint.replaceChildren();
@@ -856,7 +860,7 @@ export function initScientificTool({
     if (graphApp() && ev.target.matches("select")) refreshKeyNames(false);
   });
   sheet.querySelector("#sciEvalBtn").addEventListener("click", () => evaluate());
-  async function computeRow(source, unit, previousAns, bindings, state, listData, bank, saved) {
+  async function computeRow(source, unit, previousAns, bindings, state, listData, bank, saved, position) {
     const store = worksheetStore(source);
     if (!store && /(?:→|->)\s*(?:[A-Za-z]+|[Yy][0-9]+)?\s*$/.test(source) && !/(?:→|->)\s*List\s*Ans\s*$/i.test(source))
       throw Error(t("sci.assignHint"));
@@ -869,7 +873,13 @@ export function initScientificTool({
       if (!previousAns.endsWith("i")) numbers.Ans = previousAns;
       recall = await recallPoints(formula, bank, saved, unit, numbers);
     }
-    const row = await computeValue(recall?.expression ?? formula, unit, previousAns, bindings, state, listData);
+    const row = await computeValue(recall?.expression ?? formula, unit, previousAns, bindings, state, listData, position);
+    // Store the position before each row, even across ordinary calculations.
+    // A correction replays the suffix on a draft and can still roll back.
+    if (position) {
+      row.series = position;
+      if (row.nextSeries === undefined) row.nextSeries = position;
+    }
     if (store && (row.special || row.values || row.destination)) throw Error(t("sci.assignHint"));
     if (!recall) return store ? { ...row, source } : row;
     // Display and store the entered expression. Decimal rendering of a
@@ -878,7 +888,7 @@ export function initScientificTool({
       exactness:"approximate", arithmeticTier:"binary64", precision:null,
       method:row.method || "direct_evaluation" };
   }
-  async function computeValue(source, unit, previousAns, bindings, state, listData) {
+  async function computeValue(source, unit, previousAns, bindings, state, listData, position) {
     if (source.includes("□")) throw Error(t("sci.invalid"));
     const named = /^(FResult|RResult|SimResult|PlyResult)$/.exec(source.trim());
     if (named && Array.isArray(bindings[named[1]])) {
@@ -915,6 +925,7 @@ export function initScientificTool({
     const command = await worksheetCommand(indexed, {
       lists: listData,
       seed: state,
+      series: position,
       angleUnit: unit,
       bindings: { ...scalarBindings, Ans: previousAns.endsWith("i") ? "0" : previousAns },
     });
@@ -930,6 +941,7 @@ export function initScientificTool({
         exact: null,
         display: command.display,
         nextSeed: command.seed ?? state,
+        nextSeries: command.series,
         destination: command.destination,
         destinationValues: command.destinationValues,
         values: command.values,
@@ -1002,6 +1014,8 @@ export function initScientificTool({
       warnings: [...(row.sampled ? [t("lcd.sampledRoots")] : []), ...[row.warnings, row.limitations].flatMap(v =>
         Array.isArray(v) ? v.map(w => typeof w === "string" ? w : JSON.stringify(w)) : v ? [String(v)] : [])],
       ...(row.irr ? { irr: row.irr } : {}),
+      ...(row.series ? { series: row.series } : {}),
+      ...(row.nextSeries ? { nextSeries: row.nextSeries } : {}),
       bindingsSnapshot: structuredClone(row.bindings) };
   }
   async function calculateSource(source, unit, previousAns, request) {
@@ -1022,7 +1036,7 @@ export function initScientificTool({
       let row = await computeRow(source, unit, edited?.prior ?? previousAns, bindings, edited?.seed ?? seed, {
         ...draftLists,
         ...edited?.readLists,
-      }, request.functions, edited?.functionGraph);
+      }, request.functions, edited?.functionGraph, edited ? edited.series ?? null : series);
       const reads = (line, sourceLists) =>
         Object.fromEntries(
           [...line.matchAll(/List\s*(2[0-6]|1\d|[1-9]|Ans)\b/gi)]
@@ -1049,7 +1063,7 @@ export function initScientificTool({
           const later = worksheetRows[i];
           const atRow = { ...draftLists, ...later.readLists, ...changedLists };
           row = await computeRow(later.source, later.unit, row.value, replay.bindingsAt(later.bindings),
-            row.nextSeed, atRow, null, later.functionGraph);
+            row.nextSeed, atRow, null, later.functionGraph, row.nextSeries ?? null);
           advance(i);
           row.capsule = makeCapsule(row);
           row.readLists = reads(later.source, atRow);
@@ -1071,6 +1085,7 @@ export function initScientificTool({
           refreshTitle();
         }
         seed = row.nextSeed;
+        series = row.nextSeries ?? null;
       }
       ans = row.value;
       // An intervening Undo may have restored a previous answer. An older
@@ -3243,6 +3258,7 @@ export function initScientificTool({
         const savedAnswer = historySnapshot(entry)?.result;
         worksheetText = data.special ?? (worksheetListItems(savedAnswer) ? savedAnswer : "");
         seed = data.capsule.seed ?? seed;
+        series = validNumberedSeries(data.capsule.series) ? data.capsule.series ?? null : null;
         readPolicy(data.capsule.displayPolicy);
         for (const [key, value] of Object.entries(data.capsule.bindingsSnapshot || {}))
           if (!/^[A-Z]$/.test(key) && (!DISTRIBUTION_NAMES.includes(key) || isDistributionValue(value)))
@@ -3289,6 +3305,7 @@ export function initScientificTool({
     formatKey = o.formatKey ?? "toggle";
     exponentKey = o.exponentKey ?? "engineering";
     seed = saved.seed ?? 1;
+    series = saved.series ?? null;
     worksheetText = c.special ?? "";
     exprRevision++;
     worksheetEpoch++;
