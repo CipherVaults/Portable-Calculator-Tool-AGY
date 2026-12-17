@@ -434,33 +434,62 @@ async function registerServiceWorkerIfServed(save) {
     const button = el("button", { type: "button", className: "utility-btn", text: t("platform.saveReload"),
       dataset: { i18n: "platform.saveReload" } });
     const notice = el("section", { className: "settings-status", attrs: { role: "status" } }, [message, button]);
-    let requested = false;
-    const offer = () => {
-      if (registration.waiting && workers.controller && !notice.isConnected) byId("miniLaunchStatus").after(notice);
+    let offered = null;
+    let requested = null;
+    const available = () => {
+      const next = registration.waiting;
+      // WebKit can briefly expose the first installation as waiting while
+      // it takes control. An update must replace a distinct active worker.
+      return next?.state === "installed" && registration.active?.state === "activated" &&
+        workers.controller && workers.controller !== next && registration.active !== next ? next : null;
     };
-    const watch = () => registration.installing?.addEventListener("statechange", offer);
-    watch();
-    offer();
+    const offer = () => {
+      const next = available();
+      if (next === offered) return;
+      offered = next;
+      if (!next) {
+        notice.remove();
+        return;
+      }
+      message.dataset.i18n = "platform.updateReady";
+      message.textContent = t("platform.updateReady");
+      button.disabled = false;
+      if (!notice.isConnected) byId("miniLaunchStatus").after(notice);
+    };
+    const watch = () => {
+      registration.installing?.addEventListener("statechange", offer);
+      offer();
+    };
+    registration.waiting?.addEventListener("statechange", offer);
     registration.addEventListener("updatefound", watch);
-    workers.addEventListener("controllerchange", () => { if (requested) location.reload(); });
+    watch();
+    workers.addEventListener("controllerchange", () => {
+      if (requested && workers.controller === requested) location.reload();
+      else offer();
+    });
     workers.addEventListener("message", event => {
-      if (event.data === "pcalc-other-tabs") {
-        requested = false;
+      if (requested && event.source === requested && event.data === "pcalc-other-tabs") {
+        requested = null;
         button.disabled = false;
         message.dataset.i18n = "platform.otherTabs";
         message.textContent = t("platform.otherTabs");
       }
     });
     button.addEventListener("click", async () => {
+      const target = offered;
+      if (!target || available() !== target) return offer();
       button.disabled = true;
-      if (!registration.waiting || !await save()) {
+      let saved = false;
+      try { saved = await save(); } catch { /* Keep the current session. */ }
+      if (target !== offered || available() !== target) return offer();
+      if (!saved) {
         button.disabled = false;
         message.dataset.i18n = "platform.saveFailed";
         message.textContent = t("platform.saveFailed");
         return;
       }
-      requested = true;
-      registration.waiting.postMessage("pcalc-activate-saved");
+      requested = target;
+      target.postMessage("pcalc-activate-saved");
     });
   } catch { /* Offline use and file-based boot remain available. */ }
 }

@@ -2,6 +2,46 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { startStaticServer } from "./serve-web.mjs";
 
+// A different build can still expose a compatible ABI. Add an empty custom
+// section to a copy, so accepting the wrong engine would otherwise succeed.
+async function verifyOfflineEngine(page) {
+  const result = await page.evaluate(`(async () => {
+    const url = new URL("engine.wasm", location.href).href;
+    const cache = await caches.open((await caches.keys()).find(k => k.startsWith("pcalc:")));
+    const original = await cache.match(url);
+    const source = new Uint8Array(await original.clone().arrayBuffer());
+    const altered = new Uint8Array(source.length + 3);
+    altered.set(source);
+    altered.set([0, 1, 0], source.length);
+    const integrity = document.querySelector('meta[name="pct-engine"]').content;
+    async function initialize() {
+      const worker = new Worker("src/worker/engine-worker.js");
+      let timer;
+      try {
+        return await new Promise((resolve, reject) => {
+          timer = setTimeout(() => reject(Error("Worker did not respond")), 20000);
+          worker.onmessage = e => resolve(e.data.ok);
+          worker.onerror = () => reject(Error("Worker startup failed"));
+          worker.postMessage({id: 1, type: "init", wasmUrl: url, integrity});
+        });
+      } finally {
+        clearTimeout(timer);
+        worker.terminate();
+      }
+    }
+    const valid = WebAssembly.validate(altered);
+    let accepted;
+    try {
+      await cache.put(url, new Response(altered, {headers: {"Content-Type": "application/wasm"}}));
+      accepted = await initialize();
+    } finally {
+      await cache.put(url, original);
+    }
+    return {valid, accepted, restored: await initialize()};
+  })()`);
+  assert.deepEqual(result, {valid: true, accepted: false, restored: true});
+}
+
 // Exercise the emitted worker in a browser, with its own loopback origin.
 // A different cache name stands in for an installed version of this app.
 export async function verifyOfflineUpdate(browser) {
@@ -54,6 +94,7 @@ export async function verifyOfflineUpdate(browser) {
     await page.goto(start);
     await page.waitFor(ready, 30000);
     assert.deepEqual(await versions(), [oldName]);
+    assert.equal(await page.evaluate("!!" + save), false, "Fresh installation offered an update");
     await page.evaluate("sciHomeBtn.click()");
     await page.evaluate(`document.querySelector('#sciHomeGrid [data-app="calculate"]').click()`);
     await page.waitFor('document.getElementById("sciExprInput").offsetWidth > 0');
@@ -85,8 +126,9 @@ export async function verifyOfflineUpdate(browser) {
     await other.close();
     other = null;
     await page.waitFor("!" + save + ".disabled");
-    await page.evaluate("window.beforeUpdate = true; " + save + ".click()");
-    await page.waitFor("!window.beforeUpdate && " + ready, 30000);
+    await page.loadDuring(() => page.evaluate("setTimeout(() => " + save + ".click(), 0)"));
+    await page.waitFor(ready, 30000);
+    assert.equal(await page.evaluate("!!" + save), false, "Installed update still offered");
     assert.deepEqual(await versions(), [cacheName]);
     const cached = await page.evaluate(`(async () => {
       const cache = await caches.open((await caches.keys()).find(k => k.startsWith("pcalc:")));
@@ -116,6 +158,7 @@ export async function verifyOfflineUpdate(browser) {
     await page.send("Network.emulateNetworkConditions", {
       offline:true, latency:0, downloadThroughput:0, uploadThroughput:0,
     });
+    await verifyOfflineEngine(page);
     for (const path of ["/","/index.html"]) {
       await page.goto(server.url + path + "?view=scientific&lang=ja");
       await page.waitFor(ready, 20000);
@@ -125,7 +168,7 @@ export async function verifyOfflineUpdate(browser) {
     await page.goto(server.url + "/manual/index.html?lang=ar&theme=retro#units");
     await page.waitFor('document.querySelector(".reader-live article")', 20000);
     assert.deepEqual(await page.evaluate("[document.documentElement.lang,location.hash]"), ["ar","#units"]);
-    console.log("Offline update OK. Rejected missing and stale files, verified cache repair, held for a second tab," +
+    console.log("Offline update OK. Rejected missing files, stale code and mismatched WASM, verified cache repair, held for a second tab," +
       " preserved the draft and reopened both entry points offline with " + cached.length + " assets.");
   } finally {
     if (other) await other.close();

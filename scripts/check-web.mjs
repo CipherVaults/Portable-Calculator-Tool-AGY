@@ -457,6 +457,11 @@ if (!existsSync(join(OUT_WEB, "index.html"))) {
   }
   if (!existsSync(join(OUT_WEB, "engine.wasm"))) {
     errors.push("target/web/engine.wasm missing");
+  } else {
+    const hash = createHash("sha256").update(readFileSync(join(OUT_WEB, "engine.wasm"))).digest("base64");
+    const tags = servedHtml.match(/<meta name="pct-engine"[^>]*>/g) || [];
+    if (tags.length !== 1 || tags[0] !== '<meta name="pct-engine" content="sha256-' + hash + '">')
+      errors.push("target/web/index.html: expected exactly one matching WebAssembly digest");
   }
   if (!existsSync(join(OUT_WEB, "sw.js"))) {
     errors.push("target/web/sw.js missing");

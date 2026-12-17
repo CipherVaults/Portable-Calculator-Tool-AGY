@@ -231,7 +231,7 @@ async function spawnWorkerFromConfig(cfg) {
     const res = await postWorkerRaw(
       w,
       epoch,
-      { type: "init", wasmUrl: cfg.wasmUrl },
+      { type: "init", wasmUrl: cfg.wasmUrl, integrity: cfg.integrity },
       [],
       { timeoutMs: 20000 },
     );
@@ -400,6 +400,7 @@ export async function initEngine() {
     kind: "worker",
     workerUrl: workerUrl.href,
     wasmUrl: wasmUrl.href,
+    integrity: document.querySelector('meta[name="pct-engine"]')?.content,
   };
   await spawnWorkerFromConfig(cfg);
   workerConfig = cfg;

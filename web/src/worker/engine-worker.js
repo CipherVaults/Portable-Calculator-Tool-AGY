@@ -41,6 +41,29 @@ function callRaw(op, reqJson) {
   return decoder.decode(new Uint8Array(wasmExports.memory.buffer, outPtr, outLen));
 }
 
+// A dedicated worker can be offline even while the page is controlled.
+// Use only this installation's caches, and only bytes for this page's build.
+// Two revisions can coexist while another tab still has work to save.
+async function loadServedEngine(wasmUrl, integrity) {
+  if (!/^sha256-[A-Za-z0-9+/]{43}=$/.test(integrity)) {
+    throw new Error("Missing calculation engine integrity metadata.");
+  }
+  const prefix = "pcalc:" + new URL(".", wasmUrl).href + ":";
+  try {
+    for (const cacheName of await caches.keys()) {
+      if (!cacheName.startsWith(prefix)) continue;
+      const cached = await caches.match(wasmUrl, { cacheName });
+      if (!cached?.ok) continue;
+      const data = await cached.arrayBuffer();
+      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+      if ("sha256-" + btoa(String.fromCharCode(...hash)) === integrity) return data;
+    }
+  } catch { /* Cache storage may be unavailable. Verify the normal request below. */ }
+  const response = await fetch(wasmUrl, { cache: "no-store", integrity });
+  if (!response.ok) throw new Error("Failed to fetch engine.wasm (HTTP " + response.status + ")");
+  return response.arrayBuffer();
+}
+
 async function initEngine(msg) {
   if (typeof WebAssembly !== "object" || typeof WebAssembly.instantiate !== "function") {
     throw new Error("WebAssembly is not supported in this browser.");
@@ -51,12 +74,7 @@ async function initEngine(msg) {
   } else if (ArrayBuffer.isView(msg.wasmBytes)) {
     bytes = new Uint8Array(msg.wasmBytes.buffer, msg.wasmBytes.byteOffset, msg.wasmBytes.byteLength);
   } else {
-    const wasmUrl = msg.wasmUrl || "../../engine.wasm";
-    const resp = await fetch(wasmUrl, { cache: "no-store" });
-    if (!resp.ok) {
-      throw new Error("Failed to fetch engine.wasm (HTTP " + resp.status + ")");
-    }
-    bytes = new Uint8Array(await resp.arrayBuffer());
+    bytes = new Uint8Array(await loadServedEngine(msg.wasmUrl, msg.integrity));
   }
   const { instance } = await WebAssembly.instantiate(bytes, {});
   const exports = instance.exports;

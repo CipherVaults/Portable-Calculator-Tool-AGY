@@ -211,10 +211,11 @@ function diagnosticBuild(html) {
   for (const name of sources.sort()) digest.update(name + ":" + sha256Hex(readFileSync(join(ROOT, name))) + "\n");
   return digest.digest("hex").slice(0, 16);
 }
-function stampBuild(html, stamp) {
+function stampBuild(html, stamp, engineIntegrity = "") {
   const tag = '<meta name="pct-build" content="development">';
   if (html.split(tag).length !== 2) throw new Error("Missing diagnostic build label");
-  return html.replace(tag, '<meta name="pct-build" content="' + stamp + '">');
+  const engine = engineIntegrity ? '\n  <meta name="pct-engine" content="' + engineIntegrity + '">' : "";
+  return html.replace(tag, '<meta name="pct-build" content="' + stamp + '">' + engine);
 }
 
 function buildServedPwa(stamp, served, manualHtml) {
@@ -224,7 +225,8 @@ function buildServedPwa(stamp, served, manualHtml) {
   copyDirClean(WEB_SRC, OUT_WEB);
   writeFileSync(join(OUT_WEB, "manual", "index.html"), manualHtml);
   const index = join(OUT_WEB, "index.html");
-  writeFileSync(index, stampBuild(served.html, stamp));
+  const integrity = "sha256-" + sha256Base64(readFileSync(ENGINE_WASM));
+  writeFileSync(index, stampBuild(served.html, stamp, integrity));
   writeFileSync(join(OUT_WEB, "src", "main.js"), served.js);
   mkdirSync(join(OUT_WEB, "styles"), { recursive: true });
   writeFileSync(join(OUT_WEB, "styles", "launch.css"), served.launchCss);

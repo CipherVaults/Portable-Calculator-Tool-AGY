@@ -131,7 +131,11 @@ jobs:
         timeout-minutes: 10
         run: node scripts/browser-boot.mjs
 
-      - name: Run Settings IDB migration & 72-combo layout QA (Ubuntu)
+      - name: Check first installation, two-tab updates and offline calculation (Ubuntu)
+        timeout-minutes: 5
+        run: node scripts/offline-browsers-qa.mjs
+
+      - name: Run Settings IDB migration & 120-combination layout QA (Ubuntu)
         timeout-minutes: 8
         run: node scripts/settings-qa.mjs
 
@@ -264,7 +268,11 @@ jobs:
         timeout-minutes: 10
         run: node scripts/browser-boot.mjs
 
-      - name: Run Settings IDB migration & 72-combo layout QA (Windows)
+      - name: Check first installation, two-tab updates and offline calculation (Windows)
+        timeout-minutes: 5
+        run: node scripts/offline-browsers-qa.mjs
+
+      - name: Run Settings IDB migration & 120-combination layout QA (Windows)
         timeout-minutes: 8
         run: node scripts/settings-qa.mjs
 
