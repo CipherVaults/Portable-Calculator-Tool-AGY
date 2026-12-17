@@ -1,6 +1,22 @@
 //! Bounded closed-form levels of a coordinate depending on one parameter.
-use super::{quadratic::reduce, CompiledProgram, OpCode};
+use super::{quadratic::reduce, AngleUnit, CompiledProgram, OpCode};
 use core::f64::consts::{PI, TAU};
+
+/// Start of the postfix operand ending just before `end`.
+pub(super) fn operand_start(ops: &[OpCode], end: usize) -> Option<usize> {
+    use OpCode::*;
+    let mut need = 1i32;
+    let mut start = end;
+    while need > 0 {
+        start = start.checked_sub(1)?;
+        need += match ops[start] {
+            PushConst(_) | PushX | PushY => -1,
+            Add | Sub | Mul | Div | Pow | OddPower { .. } | Mod | Min | Max => 1,
+            _ => 0,
+        };
+    }
+    Some(start)
+}
 
 /// Separate amplitude and offset from one sine/cosine term in postfix bytecode.
 /// Other variables outside its argument would couple the parameters again.
@@ -9,16 +25,7 @@ fn level_expression(ops: &[OpCode], value: f64) -> Option<(&[OpCode], Option<OpC
     let Some(index) = ops.iter().position(|op| matches!(op, Sin | Cos)) else {
         return Some((ops, None, value));
     };
-    let mut need = 1i32;
-    let mut start = index;
-    while need > 0 {
-        start = start.checked_sub(1)?;
-        need += match ops[start] {
-            PushConst(_) | PushX | PushY => -1,
-            Add | Sub | Mul | Div | Pow | Mod | Min | Max => 1,
-            _ => 0,
-        };
-    }
+    let start = operand_start(ops, index)?;
     if ops[..start]
         .iter()
         .chain(&ops[index + 1..])
@@ -82,23 +89,29 @@ impl CompiledProgram {
                 return None;
             }
             if value.abs() <= 1.0 {
+                let (period, half_period) = match self.angle_unit {
+                    AngleUnit::Rad => (TAU, PI),
+                    AngleUnit::Deg => (360.0, 180.0),
+                    AngleUnit::Grad => (400.0, 200.0),
+                };
+                let to_unit = period / TAU;
                 let (angle, other) = if trig == OpCode::Sin {
-                    let t = libm::asin(value);
-                    (t, PI - t)
+                    let t = libm::asin(value) * to_unit;
+                    (t, half_period - t)
                 } else {
-                    let t = libm::acos(value);
+                    let t = libm::acos(value) * to_unit;
                     (t, -t)
                 };
                 let (p, q) = (b * lo + f, b * hi + f);
                 for phase in [angle, other] {
-                    let start = libm::ceil((p.min(q) - phase) / TAU);
-                    let end = libm::floor((p.max(q) - phase) / TAU);
+                    let start = libm::ceil((p.min(q) - phase) / period);
+                    let end = libm::floor((p.max(q) - phase) / period);
                     // Very wide or poorly resolved phase intervals cannot be enumerated exactly.
                     if end - start > 128.0 || start.abs().max(end.abs()) > 1e14 {
                         return None;
                     }
                     for k in (start as i64)..=(end as i64) {
-                        roots.push((phase + TAU * k as f64 - f) / b);
+                        roots.push((phase + period * k as f64 - f) / b);
                     }
                 }
             }

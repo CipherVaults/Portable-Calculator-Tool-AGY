@@ -1,7 +1,7 @@
 /* Portable Calculator Tool — Classic Windows 95 / 98 Retro Frame & Theme Rules
  * Inspired by classic PCT Retro & FFmpeg Encoder Win95/98 raised/sunken 3D bevel chrome.
  * Pure logical CSS properties + role tokens ONLY (zero raw color literals, zero @keyframes).
- * Scientific Pro (.sci-hw-scope) is intentionally excluded and retains its sculpted Obsidian/Daylight finish!
+ * Scientific Pro uses its own moulding and keys, including the grey case with blue trim.
  */
 
 :root[data-theme="retro"] body {
@@ -140,6 +140,8 @@
 
 :root[data-theme="retro"] .desktop-toolbar .utility-btn,
 :root[data-theme="retro"] .focus-profile-chip,
+:root[data-theme="retro"] .settings-rail button,
+:root[data-theme="retro"] .settings-up,
 :root[data-theme="retro"] .utility-btn,
 :root[data-theme="retro"] .calc-btn,
 :root[data-theme="retro"] .reset-btn,
@@ -157,6 +159,8 @@
   color: var(--text-on-accent);
 }
 
+:root[data-theme="retro"] .settings-rail button:not(:hover),
+:root[data-theme="retro"] .settings-up:not(:hover),
 :root[data-theme="retro"] .reset-btn,
 :root[data-theme="retro"] .copy-btn,
 :root[data-theme="retro"] .utility-btn,
@@ -165,6 +169,8 @@
   color: var(--text-primary);
 }
 
+:root[data-theme="retro"] .settings-rail button:active,
+:root[data-theme="retro"] .settings-up:active,
 :root[data-theme="retro"] .focus-profile-chip:active,
 :root[data-theme="retro"] .utility-btn:active,
 :root[data-theme="retro"] .calc-btn:active,
@@ -183,15 +189,13 @@
   border-radius: 0;
 }
 
-:root[data-theme="retro"] .right-dock:not(.is-drawer),
-:root[data-theme="retro"] .sci-right-workbench {
+:root[data-theme="retro"] .right-dock:not(.is-drawer) {
   block-size: calc(100dvh - 7.45rem);
   max-block-size: calc(100dvh - 7.45rem);
 }
 
 @media (min-width: 1024px) {
-  :root[data-theme="retro"]:not([data-scale="130"]):not([data-scale="150"]) body:not(.is-mini-mode) .right-dock:not(.is-drawer),
-  :root[data-theme="retro"]:not([data-scale="130"]):not([data-scale="150"]) body:not(.is-mini-mode) .sci-right-workbench {
+  :root[data-theme="retro"]:not([data-scale="130"]):not([data-scale="150"]) body:not(.is-mini-mode) .right-dock:not(.is-drawer) {
     position: static;
     block-size: 100%;
     max-block-size: 100%;
@@ -475,7 +479,7 @@
 :root[data-theme="retro"] .calc-screen,
 :root[data-theme="retro"] .inst-display-well,
 :root[data-theme="retro"] .history-list,
-:root[data-theme="retro"] input,
+:root[data-theme="retro"] input:where(:not(.settings-checkbox)),
 :root[data-theme="retro"] select,
 :root[data-theme="retro"] textarea {
   background: var(--bg-well);

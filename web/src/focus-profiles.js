@@ -1,7 +1,8 @@
+import { applyLauncherPreference } from "./launcher-icon.js";
 /* Portable Calculator Tool — Customizable Focus Profiles & Hardware Preferences
  * Allows Casual users, Students, Engineers, and All-in-One users to hide unneeded
  * workspaces without losing safe defaults, and governs Scientific Pro hardware finish
- * (exempt from Retro Win95/98 gray), Right History Dock mode, and Tactile 3D Keys.
+ * in all themes, Right History Dock mode, and Tactile 3D Keys.
  */
 
 export const ALL_WORKSPACE_TOOLS = Object.freeze([
@@ -62,10 +63,51 @@ export function normalizeFocusProfile(raw) {
   return Object.prototype.hasOwnProperty.call(FOCUS_PRESETS, low) ? low : "all";
 }
 
-export function normalizeSciFinish(raw) {
-  if (!raw || typeof raw !== "string") return "obsidian";
-  const low = raw.trim().toLowerCase();
-  return low === "daylight" ? "daylight" : "obsidian";
+// The calculator has its own finish. An explicit selection always wins.
+// The retired automatic setting opens in Obsidian. Documents from before
+// that setting keep their original Daylight or Obsidian preference.
+const SCI_FINISHES = ["obsidian", "daylight", "retro"];
+
+export function sciFinishChoice(settings) {
+  const choice = settings?.cardLayouts?.scientific?.finish;
+  if (SCI_FINISHES.includes(choice)) return choice;
+  if (choice == null && settings?.sciFinish === "daylight") return "daylight";
+  return "obsidian";
+}
+
+export function sciFinishEdits(raw) {
+  const finish = SCI_FINISHES.includes(raw) ? raw : "obsidian";
+  return {
+    // The old portable field accepts only the two original finishes.
+    ...(finish !== "retro" ? { sciFinish: finish } : {}),
+    cardLayouts: (layouts) => ({
+      ...layouts,
+      scientific: { ...layouts?.scientific, finish },
+    }),
+  };
+}
+
+// The physical ON key and both Settings views read the same durable choice.
+// Keep the intent of explicit two-way preferences from earlier previews.
+const SCI_STARTS = ["calculate", "home", "resume"];
+
+export function sciStartChoice(settings) {
+  const prefs = settings?.cardLayouts?.scientific;
+  if (SCI_STARTS.includes(prefs?.startScreen)) return prefs.startScreen;
+  if (prefs?.resumeOnPowerOn === true) return "resume";
+  if (prefs?.resumeOnPowerOn === false) return "home";
+  return "calculate";
+}
+
+export function sciStartEdits(startScreen) {
+  if (!SCI_STARTS.includes(startScreen)) return null;
+  return {
+    cardLayouts: layouts => {
+      const scientific = { ...layouts?.scientific, startScreen };
+      delete scientific.resumeOnPowerOn;
+      return { ...layouts, scientific };
+    },
+  };
 }
 
 export function normalizeHistoryDockMode(raw) {
@@ -97,24 +139,25 @@ export function detectMatchingProfile(tools) {
 
 export function applyWorkspacePrefsToDom(settings, { persistLocal = true } = {}) {
   const profile = normalizeFocusProfile(settings?.focusProfile);
-  const sciFinish = normalizeSciFinish(settings?.sciFinish);
+  const sciFinish = sciFinishChoice(settings);
+  const pref = "pin-" + sciFinish;
   const dockMode = normalizeHistoryDockMode(settings?.historyDock);
   const tactile = settings?.tactileKeys !== false;
 
   if (typeof document !== "undefined") {
     const root = document.documentElement;
     root.dataset.focusProfile = profile;
-    root.dataset.retroFinish = sciFinish;
-    root.dataset.sciFinish = root.dataset.theme === "retro" ? sciFinish
-      : root.dataset.theme === "daylight" ? "daylight" : "obsidian";
+    root.dataset.sciFinishPref = pref;
+    root.dataset.sciFinish = sciFinish;
     root.dataset.historyDock = dockMode;
     root.dataset.tactileKeys = tactile ? "on" : "off";
+    applyLauncherPreference(settings, persistLocal);
   }
 
   if (persistLocal) {
     try {
       window.localStorage.setItem(LS_PROFILE_KEY, profile);
-      window.localStorage.setItem(LS_SCI_FINISH_KEY, sciFinish);
+      window.localStorage.setItem(LS_SCI_FINISH_KEY, pref);
       window.localStorage.setItem(LS_DOCK_MODE_KEY, dockMode);
       window.localStorage.setItem(LS_TACTILE_KEY, tactile ? "on" : "off");
     } catch {

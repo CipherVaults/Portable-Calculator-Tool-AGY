@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 128 128">
+  <title>Portable Calculator Tool</title>
+  <defs>
+    <path id="letter" fill-rule="evenodd" d="M24 28H28V24H32V20H84V24H92V28H100V36H104V56H100V64H92V68H84V72H48V108H24ZM44 40V52H80V48H84V44H80V40Z"/>
+    <path id="keys" d="M56 80H104V92H56ZM56 96H104V108H56Z"/>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="7" fill="#273445"/>
+  <path d="M4 4H124V120H4Z" fill="#82868d"/>
+  <path d="M4 4H124L117 11H11V113L4 120Z" fill="#faf9f4"/>
+  <path d="M10 10H118V114H10Z" fill="#d4d0c8"/>
+  <use xlink:href="#letter" x="1" y="2" fill="#fdfcf6"/>
+  <use xlink:href="#letter" fill="#0a386f"/>
+  <path d="M24 28H28V24H32V20H84V24H32V28H28V108H24Z" fill="#2b5998"/>
+  <use xlink:href="#keys" x="1" y="2" fill="#fcfbf5"/>
+  <use xlink:href="#keys" fill="#914921"/>
+</svg>

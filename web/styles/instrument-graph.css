@@ -15,10 +15,21 @@
 .worksheet-chart { display: block; inline-size: 100%; block-size: auto; aspect-ratio: 5 / 2; }
 .prob-chart { display: block; inline-size: 100%; block-size: auto; aspect-ratio: 160 / 49; }
 .prob-export { justify-content: start; flex-wrap: wrap; }
-.prob-export .lcd-field { display: inline-flex; align-items: center; gap: 0.4em; }
+.prob-export .lcd-field { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4em; }
+.prob-export output { flex-basis: 100%; line-height: 1.4; }
+.prob-results > *, .prob-parameters > *, .prob-parameters .lcd-field > * { min-inline-size: 0; }
+.prob-parameters .lcd-field > span, .prob-note, .prob-heading { overflow-wrap: anywhere; }
+.prob-parameters .lcd-field > span:lang(ko), .prob-note:lang(ko) { word-break: keep-all; }
+.prob-parameters .prob-note { line-height: 1.35; padding-block: .2em; }
+#sciLcdViewport .prob-heading { border-color: var(--graph-paper-grid-major); }
+.prob-frequencies summary { cursor: pointer; padding-block: .35em; }
 .prob-frequencies table { inline-size: 100%; }
 #sciWbSolverPane .prob-results { max-inline-size: 58rem; gap: 1rem; padding: 1rem; border: 1px solid var(--border-default); border-radius: 0.5rem; background: var(--bg-surface); }
 #sciWbSolverPane .prob-export :is(select,button) { padding-block: 0.4rem; padding-inline: 0.65rem; }
+.prob-limit { line-height: 1.4; overflow-wrap: anywhere; }
+.prob-frequencies thead th { overflow-wrap: anywhere; }
+.prob-frequencies :is(td,th) { font-variant-numeric: tabular-nums; }
+#sciWbSolverPane .prob-frequencies :is(td,th):last-child { text-align: end; }
 #sciWbSolverPane .prob-frequencies :is(td,th) { text-align: start; border-block-end: 1px solid var(--border-subtle); }
 .ig-canvas {
   display: block;
@@ -26,14 +37,324 @@
   block-size: 100%;
   touch-action: manipulation;
 }
+.ig-readout[hidden], .ig-coordinate[hidden], .ig-legend[hidden] { display: none; }
+.ig-plot-heading, .ig-zoom-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+  min-inline-size: 0;
+}
+.ig-plot-heading {
+  justify-content: space-between;
+  row-gap: .5rem;
+}
+.ig-plot-heading .ig-legend { min-inline-size: 0; }
+.ig-zoom-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  margin-inline-start: auto;
+  gap: .35rem;
+  max-inline-size: 100%;
+}
+.ig-zoom-tools .utility-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-block-size: 2.6rem;
+  min-inline-size: 2.6rem;
+  padding-inline: .5rem;
+  font: 600 .9rem/1.25 var(--font-ui);
+  overflow-wrap: anywhere;
+}
+.ig-zoom-tools [data-zoom-command="box"] {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ig-zoom-tools [data-zoom-command="box"] span { grid-area: 1 / 1; }
+.ig-zoom-tools [aria-pressed="false"] span:last-child,
+.ig-zoom-tools [aria-pressed="true"] span:first-child { visibility: hidden; }
+.ig-zoom-tools .utility-btn:not([data-zoom-command="box"]) {
+  font-size: 1.26rem;
+  line-height: 1;
+}
+.ig-zoom-tools .utility-btn:disabled {
+  opacity: .55;
+  cursor: default;
+  color: var(--text-secondary);
+  border-color: var(--key3d-op-border);
+}
+.ig-zoom-tools .utility-btn[aria-pressed="true"] {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+  box-shadow: var(--key3d-pressed-shadow);
+}
+.ig-zoom-tools .utility-btn:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+.ig-zoom-tools .utility-btn:dir(rtl) svg { transform: scaleX(-1); }
+@media (pointer: coarse) {
+  .ig-zoom-tools .utility-btn { min-block-size: 44px; min-inline-size: 44px; }
+}
+
+.ig-canvas[data-region] {
+  cursor: crosshair;
+  touch-action: none;
+}
+.ig-region-prompt {
+  position: absolute;
+  inset-inline: 2%;
+  inset-block-end: 2%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 .6em;
+  inline-size: fit-content;
+  max-inline-size: 96%;
+  padding: .1em .35em;
+  font: inherit;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  color: var(--graph-paper-axis);
+  background: var(--graph-paper-bg);
+  pointer-events: none;
+}
+.ig-region-top { inset-block: 2% auto; }
+:root[data-contrast="more"] .ig-plot {
+  background: var(--bg-well);
+}
+:root[data-contrast="more"] :is(.ig-region-prompt, .ig-readout, .ig-cycle-strip) {
+  background: var(--bg-well);
+  color: var(--text-primary);
+}
+.ig-region-prompt bdi {
+  unicode-bidi: isolate-override;
+  font-variant-numeric: tabular-nums;
+}
+/* Keep both controls legible against the selected plotting surface.
+   The calculator face and the page can have independent finishes. */
+#sciLcdViewport .ig-plot :is(.ig-play, .ig-cycle) {
+  position: absolute;
+  inset-block-end: 1%;
+  inset-inline-end: 2%;
+  direction: ltr;
+  unicode-bidi: isolate;
+  min-block-size: max(24px, 2.05em);
+  min-inline-size: 5em;
+  padding: .16em .46em;
+  white-space: nowrap;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--graph-paper-axis);
+  border: 1px solid var(--graph-paper-border);
+  background: var(--graph-paper-bg);
+  border-radius: .3em;
+  cursor: pointer;
+}
+#sciLcdViewport .ig-plot:has(.ig-cycle-strip) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ig-cycle-strip {
+  display: flex;
+  align-items: center;
+  gap: .45em;
+  padding: .12em .35em;
+  border-block-start: 1px solid var(--graph-paper-border);
+  background: var(--graph-paper-bg);
+  color: var(--graph-paper-axis);
+}
+#sciLcdViewport .ig-cycle-strip .ig-readout,
+#sciLcdViewport .ig-plot .ig-cycle {
+  position: static;
+  max-inline-size: 45%;
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#sciLcdViewport .ig-plot .ig-cycle { direction: inherit; }
+.ig-cycle-metric {
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate-override;
+}
+.ig-plot-heading > [data-zoom-command="cycle"] {
+  min-block-size: 2.6rem;
+  padding-inline: .6rem;
+}
+:root[data-contrast="more"] #sciLcdViewport :is(.ig-play, .ig-cycle) {
+  color: var(--text-primary);
+  border-color: var(--text-muted);
+  background: var(--bg-well);
+}
+#sciLcdViewport .ig-play:disabled { cursor: default; border-style: dotted; opacity: 1; }
+#sciLcdViewport :is(.ig-play, .ig-cycle):enabled:is(:hover, :active) { border-color: currentColor; }
+#sciLcdViewport :is(.ig-play, .ig-cycle):focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.ig-plot:has(.ig-play) .ig-readout { max-inline-size: calc(94% - 8em); }
+.ig-form .ig-field[hidden] { display: none; }
+.ig-form.ig-sweep .ig-field > span { overflow-wrap: anywhere; }
+.ig-form.ig-sweep .ig-window-error { grid-column: 1 / -1; }
 .ig-readout {
   position: absolute;
+  /* The graph's x axis grows toward the physical right in every locale. */
   inset-inline-start: 2%;
   inset-block-end: 1%;
+  max-inline-size: 96%;
+  overflow-wrap: anywhere;
   color: var(--graph-paper-axis);
   background: var(--graph-paper-bg);
   font: inherit;
   pointer-events: none;
+}
+/* Arithmetic retains its written order, including two adjacent signed
+   Arabic-Indic numbers. Interface labels still follow the document. */
+.ig-readout[dir="ltr"],
+.ig-trace-entry :is(input, output[dir="ltr"]),
+.ig-trace-pin,
+.ig-analysis .ig-coordinate,
+.ig-legend .ig-series,
+.ig-table th,
+.ig-table td {
+  direction: ltr;
+  unicode-bidi: isolate-override;
+}
+.ig-readout-end:dir(ltr),
+.ig-readout:not(.ig-readout-end):dir(rtl) {
+  inset-inline: auto 2%;
+}
+.ig-plot:has(.ig-trace-entry) .ig-readout {
+  display: none;
+}
+/* Give the graph its own remaining space. Selection and editing must
+   leave the curve and the axis labels visible, even on the smaller LCD. */
+.ig-plot:has(.ig-coefficients) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.ig-plot .ig-readout.ig-coefficients {
+  --ig-paper: var(--graph-paper-bg);
+  --ig-ink: var(--graph-paper-axis);
+  position: relative;
+  inset: auto;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow-x: auto;
+  display: flex;
+  justify-content: safe center;
+  gap: .25em;
+  padding: .18em;
+  border-block-start: 1px solid currentColor;
+  scrollbar-width: thin;
+  pointer-events: auto;
+}
+:root[data-contrast="more"] .ig-plot .ig-coefficients {
+  --ig-paper: var(--bg-well);
+  --ig-ink: var(--text-primary);
+}
+.ig-plot:has(.ig-trace-entry) .ig-coefficients { visibility: hidden; }
+.ig-coefficients .ig-coefficient,
+#sciLcdViewport .ig-coefficients button {
+  flex: none;
+  min-block-size: max(2em, 24px);
+  min-inline-size: max(2.4em, 24px);
+  block-size: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--ig-ink);
+  background: var(--ig-paper);
+  padding: .12em .45em;
+  border: 1px solid color-mix(in srgb, currentColor 36%, transparent);
+  border-radius: .24em;
+  white-space: nowrap;
+}
+.ig-coefficients button { cursor: pointer; }
+.ig-coefficients span { cursor: default; }
+.ig-coefficients .ig-current-coefficient,
+#sciLcdViewport .ig-coefficients button.ig-current-coefficient {
+  color: var(--ig-paper);
+  background: var(--ig-ink);
+  border-color: var(--ig-ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+.ig-coefficients button:is(:hover, :focus-visible),
+#sciLcdViewport .ig-coefficients button:is(:hover, :focus-visible) {
+  border-color: currentColor;
+  outline: 1px solid currentColor;
+  outline-offset: -3px;
+}
+.ig-modify-guide {
+  grid-column: 1 / -1;
+  padding: .3em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.ig-modify-issue {
+  position: absolute;
+  inset-inline: .2em;
+  inset-block-start: .2em;
+  background: var(--graph-paper-bg);
+  color: var(--graph-paper-axis);
+  padding: .35em;
+}
+.ig-trace-entry {
+  position: absolute;
+  inset-inline: 3%;
+  inset-block-end: 4%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .35em;
+  padding: .35em;
+  background: var(--graph-paper-bg);
+  color: var(--graph-paper-axis);
+  border: 1px solid currentColor;
+  border-radius: .35em;
+}
+#sciLcdViewport .ig-trace-entry :is(input, button) {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  block-size: auto;
+  min-block-size: max(2em, 24px);
+  font: inherit;
+  padding: .25em .45em;
+  color: inherit;
+  background: inherit;
+  border: 1px solid currentColor;
+  border-radius: .2em;
+}
+#sciLcdViewport .ig-trace-entry button {
+  min-inline-size: max(2.5em, 24px);
+  cursor: pointer;
+}
+#sciLcdViewport .ig-trace-entry [type="submit"] {
+  background: var(--graph-paper-axis);
+  color: var(--graph-paper-bg);
+}
+.ig-trace-entry output {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+.ig-trace-entry output:empty {
+  display: none;
+}
+@media (pointer: coarse) {
+  #sciLcdViewport .ig-trace-entry :is(input, button) {
+    min-block-size: 44px;
+    font-size: max(1em, 16px);
+  }
+  #sciLcdViewport .ig-trace-entry button {
+    min-inline-size: 44px;
+  }
 }
 .ig-table {
   border-collapse: collapse;
@@ -66,6 +387,66 @@
   padding: 0.3em 0.55em;
   color: var(--graph-paper-axis);
   background: var(--graph-paper-bg);
+}
+.ig-window { grid-template-columns: minmax(0, 1fr); gap: 0.32em; }
+.ig-window-heading,
+.ig-window-bounds,
+.ig-window-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.24em 0.7em;
+  align-items: center;
+}
+.ig-window-heading { grid-template-columns: minmax(0, 1fr) auto; overflow-wrap: anywhere; }
+.ig-window-steps {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block-start: 1px solid var(--graph-paper-border);
+  padding-block-start: 0.28em;
+}
+.ig-window .ig-field { grid-template-columns: auto minmax(0, 1fr); gap: 0.32em; }
+.ig-window :is(.ig-field, .ig-window-heading) { font-size: 1.1em; }
+#sciLcdViewport .ig-window .ig-field input { min-block-size: 2.15em; font-variant-numeric: tabular-nums; }
+#sciLcdViewport .ig-window .ig-submit { white-space: normal; line-height: 1.22; min-block-size: 2.23em; padding-inline: 0.6em; }
+.ig-window input[aria-invalid] { outline: 2px solid currentColor; outline-offset: -2px; }
+.ig-window-error { font-weight: 700; overflow-wrap: anywhere; font-size: 0.93em; }
+.ig-root-picker {
+  grid-template: minmax(2.8em, 1fr) auto / minmax(0, 1fr) auto;
+  align-content: stretch;
+  padding: 0.2em;
+}
+.ig-root-picker > .ig-plot { grid-column: 1 / -1; }
+.ig-root-picker .ig-field { grid-template-columns: auto minmax(0, 1fr); gap: 0.25em; }
+.ig-root-picker .ig-field > span { max-inline-size: 7em; overflow-wrap: anywhere; }
+.ig-root-picker :is(select, button) { min-block-size: 1.9em; }
+.ig-form:has(.ig-compare) { grid-template-columns: minmax(0, 1fr); }
+.ig-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25em;
+  padding: 0.28em;
+  border: 1px solid var(--graph-paper-axis);
+  overflow-wrap: anywhere;
+}
+.ig-compare > :is(strong, details) { grid-column: 1 / -1; }
+.ig-compare summary { cursor: pointer; }
+.ig-compare details:not([open]) summary {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#sciLcdViewport .ig-compare .ig-submit {
+  justify-self: stretch;
+  padding: 0.22em;
+  font-weight: 650;
+  border: 1px solid currentColor;
+  min-inline-size: 0;
+  min-block-size: 2.3em;
+  white-space: normal;
+  line-height: 1.2;
+}
+#sciLcdViewport .ig-compare .ig-submit:is(:active, :hover) {
+  color: var(--graph-paper-bg);
+  background: var(--graph-paper-axis);
 }
 .ig-function-row { display: grid; grid-template-columns: minmax(4em, auto) minmax(0, 1fr); gap: 0.4em; }
 .ig-function-row .ig-field { display: block; }
@@ -105,6 +486,91 @@
   display: block;
   padding: 0.4em;
   overflow-wrap: anywhere;
+}
+.ig-correction {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  min-inline-size: 0;
+  gap: 0.35em;
+  overflow-wrap: anywhere;
+}
+.ig-edit-error {
+  max-inline-size: 100%;
+  padding: 0.4em 0.8em;
+  font: inherit;
+  font-weight: 600;
+  white-space: normal;
+}
+.ig-companion .ig-correction {
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(.7rem, 2.2vw, 1.4rem);
+  gap: .8rem;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-panel);
+  background: linear-gradient(135deg, var(--bg-surface), var(--bg-well));
+}
+.ig-companion .ig-error {
+  padding: 0;
+  color: var(--text-body);
+  line-height: 1.45;
+  max-inline-size: 52ch;
+}
+.ig-error:lang(ko) { word-break: keep-all; }
+.ig-problem-formula {
+  max-inline-size: 100%;
+  font-family: var(--font-mono);
+  font-size: 1.25em;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  unicode-bidi: isolate;
+}
+.ig-problem-formula mark {
+  background: var(--accent-danger-tint);
+  border-block-end: .12em solid var(--accent-danger);
+  color: var(--text-primary);
+}
+.ig-problem-formula mark.ig-caret {
+  border-inline-start: .12em solid var(--accent-danger);
+}
+.ig-companion .ig-edit-error {
+  min-block-size: 44px;
+  padding: .5rem .9rem;
+  background: var(--accent-secondary-tint);
+  color: var(--accent-secondary);
+  border: 1px solid var(--accent-secondary-border);
+  border-radius: var(--radius-chrome);
+  line-height: 1.35;
+  cursor: pointer;
+}
+.ig-companion .ig-edit-error:is(:hover, :focus-visible) {
+  border-color: var(--accent-gold);
+  color: var(--text-primary);
+  background: var(--bg-key-hover);
+}
+#sciLcdViewport .ig-correction {
+  font: 500 clamp(13px, 1.25em, 17px)/1.3 var(--font-ui);
+  gap: .25em;
+  padding: .3em .45em;
+}
+#sciLcdViewport .ig-error {
+  padding: 0;
+}
+#sciLcdViewport .ig-edit-error {
+  min-block-size: 24px;
+  min-inline-size: 44px;
+  max-inline-size: calc(100% - 0.8em);
+  padding: 0.2em 0.5em;
+  border: 1px solid currentColor;
+  background: var(--graph-paper-axis);
+  color: var(--graph-paper-bg);
+}
+@media (pointer: coarse) {
+  #sciLcdViewport .ig-edit-error { min-block-size: 44px; }
+}
+#sciLcdViewport .ig-edit-error:focus-visible {
+  outline: 2px solid var(--graph-paper-axis);
+  outline-offset: 1px;
 }
 .ig-companion {
   display: flex;

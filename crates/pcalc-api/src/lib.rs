@@ -11,9 +11,11 @@ mod database;
 mod financial;
 pub mod graph;
 pub mod percent;
+mod platform;
 pub mod prog;
 mod scientific;
 mod stat_lists;
+mod statistics;
 pub mod store;
 pub mod units;
 mod wire_input;
@@ -97,6 +99,8 @@ pub enum Op {
     Graph3dSlice,
     Graph3dRelate,
     GraphExplore,
+    GeometryScene,
+    GeometryAnimate,
     CalcRecurrence,
     CalcInequality,
     CalcScientificFormat,
@@ -130,7 +134,7 @@ pub enum Op {
 
 impl Op {
     /// Complete closed list of operations.
-    pub const ALL: [Op; 66] = [
+    pub const ALL: [Op; 68] = [
         Op::DateDaysBetween,
         Op::DateAddSubtract,
         Op::DateBusinessDays,
@@ -173,6 +177,8 @@ impl Op {
         Op::Graph3dSlice,
         Op::Graph3dRelate,
         Op::GraphExplore,
+        Op::GeometryScene,
+        Op::GeometryAnimate,
         Op::CalcRecurrence,
         Op::CalcInequality,
         Op::CalcScientificFormat,
@@ -243,6 +249,8 @@ impl Op {
             Op::Graph3dSlice => "graph3d.slice",
             Op::Graph3dRelate => "graph3d.relate",
             Op::GraphExplore => "graph.explore",
+            Op::GeometryScene => "geometry.scene",
+            Op::GeometryAnimate => "geometry.animate",
             Op::CalcRecurrence => "calc.recurrence.table",
             Op::CalcInequality => "calc.inequality.solve",
             Op::CalcScientificFormat => "calc.scientific.format",
@@ -315,6 +323,8 @@ impl Op {
             "graph3d.slice" => Some(Op::Graph3dSlice),
             "graph3d.relate" => Some(Op::Graph3dRelate),
             "graph.explore" => Some(Op::GraphExplore),
+            "geometry.scene" => Some(Op::GeometryScene),
+            "geometry.animate" => Some(Op::GeometryAnimate),
             "calc.recurrence.table" => Some(Op::CalcRecurrence),
             "calc.inequality.solve" => Some(Op::CalcInequality),
             "calc.scientific.format" => Some(Op::CalcScientificFormat),
@@ -376,7 +386,6 @@ impl Op {
             | Op::CalcVector
             | Op::CalcStats
             | Op::DatabaseLookup
-            | Op::CalcSheet
             | Op::CalcWorksheet
             | Op::CalcProbSim
             | Op::Graph3dScene
@@ -384,6 +393,8 @@ impl Op {
             | Op::Graph3dSlice
             | Op::Graph3dRelate
             | Op::GraphExplore
+            | Op::GeometryScene
+            | Op::GeometryAnimate
             | Op::CalcRecurrence
             | Op::CalcInequality
             | Op::CalcScientificFormat
@@ -408,7 +419,7 @@ impl Op {
             Op::HistoryValidateDoc => CAP_HISTORY,
             Op::NotesValidate => CAP_NOTES,
             Op::StatsLists => CAP_IMPORT,
-            Op::StatsRegression | Op::StatsChart | Op::StatsInference => CAP_STORE,
+            Op::StatsRegression | Op::StatsChart | Op::StatsInference | Op::CalcSheet => CAP_STORE,
         }
     }
 
@@ -435,6 +446,11 @@ pub struct ApiError {
 }
 
 impl ApiError {
+    /// A known host capability has no implementation in the requested profile.
+    pub const UNSUPPORTED_PLATFORM: StaticError = StaticError {
+        code: "unsupported_platform",
+        message: "This operation is unavailable on the selected platform.",
+    };
     /// Static unknown-op error descriptor.
     pub const UNKNOWN_OP: StaticError = StaticError {
         code: "unknown_op",
@@ -535,10 +551,6 @@ pub(crate) fn parse_strict_json<T: for<'de> Deserialize<'de>>(req: &str) -> Resu
     Ok(value)
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct EmptyRequest {}
-
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct EngineVersions {
@@ -557,16 +569,19 @@ struct MetaVersionsResult {
     app: &'static str,
     engines: EngineVersions,
     history_snapshot_field: &'static str,
+    platform_profiles: platform::Profiles,
 }
 
 fn call_meta_versions(req: &str) -> String {
     let trimmed = req.trim();
     if !trimmed.is_empty() {
-        if let Err(err) = parse_strict_json::<EmptyRequest>(trimmed) {
+        if let Err(err) = parse_strict_json::<platform::Request>(trimmed).and_then(platform::check)
+        {
             return err.to_json();
         }
     }
     let result = MetaVersionsResult {
+        platform_profiles: platform::Profiles,
         api: API_VERSION,
         app: APP_VERSION,
         history_snapshot_field: store::HISTORY_SNAPSHOT_FIELD,
@@ -632,20 +647,22 @@ fn dispatch(op: Op, req: &str) -> String {
         Op::CalcEquation => scientific::apply(req, scientific::equation),
         Op::CalcMatrix => scientific::apply(req, calc_core::algebra::matrix),
         Op::CalcVector => scientific::apply(req, calc_core::algebra::vector),
-        Op::CalcStats => scientific::apply(req, graph_core::numerical::stats),
+        Op::CalcStats => statistics::stats(req),
         Op::StatsLists => scientific::apply(req, stat_lists::transform),
         Op::StatsRegression => scientific::apply(req, graph_core::numerical::models::fit),
         Op::StatsChart => scientific::apply(req, graph_core::numerical::charts::chart),
-        Op::StatsInference => scientific::apply(req, graph_core::numerical::inference::run),
+        Op::StatsInference => statistics::inference(req),
         Op::DatabaseLookup => scientific::apply(req, database::lookup),
         Op::CalcSheet => scientific::apply(req, calc_core::sheet::recalculate),
-        Op::CalcWorksheet => scientific::apply(req, calc_core::worksheet::run),
+        Op::CalcWorksheet => scientific::apply(req, calc_core::worksheet::run_detailed),
         Op::CalcProbSim => scientific::apply(req, graph_core::simulation::simulate),
         Op::Graph3dScene => scientific::apply(req, graph_core::spatial::scene),
         Op::Graph3dTrace => scientific::apply(req, graph_core::spatial::trace),
         Op::Graph3dSlice => scientific::apply(req, graph_core::spatial::slice),
         Op::Graph3dRelate => scientific::apply(req, graph_core::spatial::relate),
         Op::GraphExplore => scientific::apply(req, graph_core::explore::run),
+        Op::GeometryScene => scientific::apply(req, graph_core::geometry::scene),
+        Op::GeometryAnimate => scientific::apply(req, graph_core::geometry::animate),
         Op::CalcRecurrence => scientific::apply(req, calc_core::recurrence::table),
         Op::CalcInequality => scientific::apply(req, scientific::inequality),
         Op::CalcScientificFormat => scientific::apply(req, calc_core::format::format),
@@ -751,6 +768,7 @@ mod tests {
             ("stats.chart", CAP_STORE),
             ("stats.regression", CAP_STORE),
             ("stats.inference", CAP_STORE),
+            ("calc.sheet.recalculate", CAP_STORE),
             ("date.days_between", CAP_ENGINE),
             ("percent.change", CAP_ENGINE),
             ("calc.standard.press", CAP_ENGINE),
@@ -763,6 +781,8 @@ mod tests {
             ("prog.toggle_bit", CAP_ENGINE),
             ("units.catalog", CAP_ENGINE),
             ("units.convert", CAP_ENGINE),
+            ("geometry.scene", CAP_ENGINE),
+            ("geometry.animate", CAP_ENGINE),
             ("graph3d.scene", CAP_ENGINE),
             ("graph3d.trace", CAP_ENGINE),
             ("graph3d.slice", CAP_ENGINE),

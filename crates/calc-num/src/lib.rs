@@ -1,4 +1,4 @@
-//! Pure, deterministic 34-digit IEEE-754 decimal128-class numeric engine
+//! Pure, deterministic 34-significant-digit decimal arithmetic engine
 //! with 63-digit internal working precision for transcendentals.
 //!
 //! Invariants:
@@ -8,15 +8,20 @@
 //! - Zero floating-point (`f32`/`f64`) instructions — 100% deterministic native & WASM parity
 #![forbid(unsafe_code)]
 
+pub mod assurance;
 mod dec;
 mod error;
+pub mod positive;
+mod sample;
 mod transcendental;
 mod u256;
 mod work;
 
 pub use dec::{group_decimal_str, Dec, FormatOptions, PRECISION, SCI_EXP_MAX, SCI_EXP_MIN};
 pub use error::NumError;
+pub use sample::SampleMoments;
 pub use transcendental::AngleUnit;
+pub use u256::pow_mod_u128;
 
 /// Decoupled engine crate version reported by `meta.versions`.
 pub const ENGINE_VERSION: &str = "1.0.0";
@@ -27,6 +32,39 @@ mod tests {
 
     fn d(s: &str) -> Dec {
         Dec::parse(s).unwrap()
+    }
+
+    #[test]
+    fn dot_product_uses_wide_accumulation_and_decimal34_range() {
+        assert_eq!(
+            Dec::dot_product(&[d("1e34"), Dec::ONE, d("-1e34")], &[Dec::ONE; 3]),
+            Ok(Dec::ONE)
+        );
+        assert_eq!(
+            Dec::dot_product(&[d("1e9999"), d("-1e9999")], &[Dec::TWO; 2]),
+            Ok(Dec::ZERO)
+        );
+        assert_eq!(
+            Dec::dot_product(&[d("1e-4999")], &[d("1e-5000")]),
+            Ok(d("1e-9999"))
+        );
+        assert_eq!(
+            Dec::dot_product(&[d("1e-5000")], &[d("1e-5000")]),
+            Err(NumError::Underflow)
+        );
+        assert_eq!(
+            Dec::dot_product(&[d("1e5000")], &[d("1e5000")]),
+            Err(NumError::Overflow)
+        );
+        assert!(Dec::dot_product(&[Dec::ONE], &[]).is_err());
+        // Last retained digit is respectively even and odd before the halfway increment.
+        for (x, result) in [("2", "2"), ("3", "4")] {
+            let integer = d("1e33").add(d(x)).unwrap();
+            assert_eq!(
+                Dec::dot_product(&[integer, Dec::HALF], &[Dec::ONE; 2]),
+                Ok(d("1e33").add(d(result)).unwrap())
+            );
+        }
     }
 
     #[test]
@@ -90,6 +128,40 @@ mod tests {
         assert!(matches!(d("0.5").acosh(), Err(NumError::Domain(_))));
         assert!(matches!(d("1").atanh(), Err(NumError::Domain(_))));
         assert!(matches!(d("-1").factorial(), Err(NumError::Domain(_))));
+    }
+
+    #[test]
+    fn signed_turn_reduction_preserves_tiny_angles() {
+        for (unit, expected) in [
+            (AngleUnit::Deg, "-1.745329251994329576923690768488613e-52"),
+            (AngleUnit::Grad, "-1.570796326794896619231321691639751e-52"),
+        ] {
+            let tiny = d("-1e-50");
+            assert_eq!(tiny.sin(unit).unwrap(), d(expected));
+            assert_eq!(tiny.tan(unit).unwrap(), d(expected));
+            assert_eq!(tiny.cos(unit).unwrap(), Dec::ONE);
+        }
+    }
+
+    #[test]
+    fn signed_turn_reduction_preserves_neighbors_of_poles() {
+        for (unit, text) in [
+            (AngleUnit::Deg, "89.99999999999999999999999999999999"),
+            (AngleUnit::Deg, "90.00000000000000000000000000000001"),
+            (AngleUnit::Grad, "99.99999999999999999999999999999999"),
+            (AngleUnit::Grad, "100.0000000000000000000000000000001"),
+            (AngleUnit::Deg, "45.00000000000000000000000000000002"),
+            (AngleUnit::Grad, "49.99999999999999999999999999999999"),
+        ] {
+            let x = d(text);
+            let y = x.neg();
+            let t = x.tan(unit).unwrap();
+            assert_ne!(t.abs(), Dec::ONE, "{text}");
+            assert!(!x.cos(unit).unwrap().is_zero());
+            assert_eq!(y.tan(unit).unwrap(), t.neg(), "{text}");
+            assert_eq!(y.cos(unit).unwrap(), x.cos(unit).unwrap(), "{text}");
+            assert_eq!(y.sin(unit).unwrap(), x.sin(unit).unwrap().neg(), "{text}");
+        }
     }
 
     #[test]
@@ -194,5 +266,142 @@ mod tests {
         assert_eq!(group_decimal_str("1234567.8901", ','), "1,234,567.8901");
         assert_eq!(group_decimal_str("-1234567", ','), "-1,234,567");
         assert_eq!(group_decimal_str("1.2345e+20", ','), "1.2345e+20");
+    }
+
+    #[test]
+    fn num02_large_integer_powers_of_negative_bases() {
+        // Odd/even parity outside i64::MAX (both positive and negative exponents)
+        assert_eq!(d("-1").pow(d("9223372036854775809")).unwrap(), d("-1"));
+        assert_eq!(d("-1").pow(d("-9223372036854775809")).unwrap(), d("-1"));
+        assert_eq!(d("-1").pow(d("9223372036854775808")).unwrap(), d("1"));
+        assert_eq!(d("-1").pow(d("-9223372036854775808")).unwrap(), d("1"));
+        assert_eq!(d("-1").pow(d("1e20")).unwrap(), d("1"));
+        assert_eq!(d("-1").pow(d("-1e20")).unwrap(), d("1"));
+        assert_eq!(
+            d("-1")
+                .pow(d("1234567890123456789012345678901235"))
+                .unwrap(),
+            d("-1")
+        );
+        assert_eq!(
+            d("-1")
+                .pow(d("1234567890123456789012345678901234"))
+                .unwrap(),
+            d("1")
+        );
+
+        // Magnitude near 1 raised to 1e20 must match positive-base magnitude instead of false overflow
+        let pos = d("1.000000000000000000000000000000001")
+            .pow(d("1e20"))
+            .unwrap();
+        let neg_even = d("-1.000000000000000000000000000000001")
+            .pow(d("1e20"))
+            .unwrap();
+        assert_eq!(neg_even, pos);
+        assert!(neg_even.is_positive());
+        assert_eq!(
+            neg_even.to_canonical_string(),
+            "1.000000000000100000000000005"
+        );
+
+        // Odd large exponent just above i64::MAX preserves negative sign and magnitude
+        let pos_odd = d("1.000000000000000000000000000000001")
+            .pow(d("9223372036854775809"))
+            .unwrap();
+        let neg_odd = d("-1.000000000000000000000000000000001")
+            .pow(d("9223372036854775809"))
+            .unwrap();
+        assert_eq!(neg_odd, pos_odd.neg());
+        assert!(neg_odd.is_negative());
+
+        // Base just below magnitude 1 raised to 1e20 (even -> positive, no false underflow)
+        let pos_below = d("0.999999999999999999999999999999999")
+            .pow(d("1e20"))
+            .unwrap();
+        let neg_below = d("-0.999999999999999999999999999999999")
+            .pow(d("1e20"))
+            .unwrap();
+        assert_eq!(neg_below, pos_below);
+        assert!(neg_below.is_positive());
+
+        // Genuine overflow / underflow for non-unit bases still trigger cleanly
+        assert_eq!(d("-2").pow(d("1e20")), Err(NumError::Overflow));
+        assert_eq!(d("-2").pow(d("-1e20")), Err(NumError::Underflow));
+        assert_eq!(d("-0.5").pow(d("1e20")), Err(NumError::Underflow));
+        assert_eq!(d("-0.5").pow(d("-1e20")), Err(NumError::Overflow));
+    }
+
+    #[test]
+    fn num29_asinh_tiny_argument_precision() {
+        // Must never collapse to 0 or lose significant digits
+        assert_eq!(d("1e-80").asinh().unwrap(), d("1e-80"));
+        assert_eq!(d("-1e-80").asinh().unwrap(), d("-1e-80"));
+        let tiny_34 = d("1.234567890123456789012345678901234e-50");
+        assert_eq!(tiny_34.asinh().unwrap(), tiny_34);
+        assert_eq!(tiny_34.neg().asinh().unwrap(), tiny_34.neg());
+
+        // Regime transitions & cubic correction accuracy: asinh(1e-10) = 1e-10 - (1/6)e-30 + ...
+        assert_eq!(
+            d("1e-10").asinh().unwrap().to_canonical_string(),
+            "9.999999999999999999983333333333333e-11"
+        );
+        // Continuity across 0.1 boundary (series vs ln(x + sqrt(x^2 + 1)))
+        for s in [
+            "0.05",
+            "0.0999999999999999999999999999999999",
+            "0.1",
+            "0.2",
+            "1",
+            "1e20",
+            "1e50",
+        ] {
+            let x = d(s);
+            let y = x.asinh().unwrap();
+            assert_eq!(x.neg().asinh().unwrap(), y.neg());
+            if x.sci_exp() < 3 {
+                let back = y.sinh().unwrap();
+                let rel = back.sub(x).unwrap().abs().div(x).unwrap();
+                assert!(
+                    rel <= d("1e-33"),
+                    "asinh roundtrip failed for {s}: rel={rel}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn num03_rational_powers_and_odd_roots() {
+        assert_eq!(d("-8").pow_rational(1, 3).unwrap(), d("-2"));
+        assert_eq!(d("-8").pow_rational(2, 3).unwrap(), d("4"));
+        assert_eq!(d("-8").pow_rational(-1, 3).unwrap(), d("-0.5"));
+        assert_eq!(d("-32").pow_rational(1, 5).unwrap(), d("-2"));
+        assert_eq!(d("-32").pow(d("0.2")).unwrap(), d("-2"));
+        assert_eq!(d("-32").pow(d("0.4")).unwrap(), d("4"));
+        assert!(matches!(
+            d("-1").pow_rational(1, 2),
+            Err(NumError::Domain(_))
+        ));
+        assert!(matches!(
+            d("-8").pow_rational(1, 4),
+            Err(NumError::Domain(_))
+        ));
+        assert!(matches!(d("-1").pow(d("0.5")), Err(NumError::Domain(_))));
+        assert_eq!(
+            Dec::pi_rational(1, 6).unwrap(),
+            d("0.5235987755982988730771072305465838")
+        );
+    }
+
+    #[test]
+    fn num26_strict_canonical_decimal_parsing() {
+        for bad in [
+            "1,5", "1,2,3", "1,000", "1_000", "1 000", "١٫٥", "١", "1.2.3",
+        ] {
+            assert!(
+                matches!(Dec::parse(bad), Err(NumError::Parse(_))),
+                "expected Dec::parse({bad:?}) to fail"
+            );
+        }
+        assert_eq!(Dec::parse("  -1.5e+2  ").unwrap(), d("-150"));
     }
 }

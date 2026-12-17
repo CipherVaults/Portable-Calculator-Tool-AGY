@@ -118,7 +118,7 @@
 }
 
 .mode-dot-gold { background: var(--dot-gold); }
-.mode-dot-emerald { background: var(--dot-emerald); }
+.mode-dot-indigo { background: var(--dot-indigo); }
 .mode-dot-blue { background: var(--dot-blue); }
 .mode-dot-purple { background: var(--dot-purple); }
 .mode-dot-pink { background: var(--dot-pink); }
@@ -207,9 +207,9 @@
 }
 
 .pct-delta-chip.is-pos {
-  background: var(--hero-emerald-bg);
-  border: 1px solid var(--hero-emerald-border);
-  color: var(--hero-emerald);
+  background: var(--accent-detail-bg);
+  border: 1px solid var(--accent-detail-border);
+  color: var(--accent-detail);
 }
 
 .pct-delta-chip.is-neg {
@@ -220,6 +220,9 @@
 
 .pct-handoff-pills {
   display: inline-flex;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   align-items: center;
   gap: 0.35rem;
 }
@@ -235,7 +238,8 @@
   padding-inline: 0.68rem;
   min-block-size: 28px;
   cursor: pointer;
-  white-space: nowrap;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
   transition: border-color var(--transition), color var(--transition), background var(--transition);
 }
 
@@ -264,7 +268,7 @@
 #tool-percent .pct-hero-result .result-value {
   font-size: 2.35rem;
   font-weight: 800;
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
@@ -275,7 +279,114 @@
   margin-block-start: 0.28rem;
 }
 
-/* Visual Ratio Bar (ArtCraft 05A blue + emerald/red segmented track, zero runtime .style writes) */
+/* Use the same native text faces as the controls. In particular the mono
+   stack substitutes Courier New, MS Gothic or NSimSun for translated prose. */
+#tool-percent .pct-hero-result .pct-phrase,
+.history-card-body .pct-phrase {
+  font-family: var(--font-ui);
+  letter-spacing: normal;
+  line-height: 1.35;
+  unicode-bidi: isolate;
+}
+.pct-phrase:is(:lang(ja), :lang(zh), :lang(ko)) {
+  word-break: keep-all;
+  text-wrap: balance;
+}
+.pct-tail {
+  display: inline-block;
+  white-space: nowrap;
+  unicode-bidi: isolate;
+  direction: ltr;
+}
+.pct-number {
+  display: inline-block;
+  max-inline-size: 100%;
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate-override;
+  overflow-wrap: anywhere;
+}
+#tool-percent .pct-breakdown {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .16rem;
+}
+#tool-percent .pct-amount-name {
+  font-family: var(--font-ui);
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.35;
+  letter-spacing: normal;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+#tool-percent .pct-breakdown .pct-amount-name { font-size: .9rem; }
+#tool-percent .pct-breakdown .pct-number { justify-self: start; }
+#tool-percent .pct-detail {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: .75rem;
+}
+#tool-percent .pct-detail .pct-number { color: var(--text-primary); }
+#tool-percent .pct-payments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: .32em;
+  row-gap: .06em;
+  min-inline-size: 0;
+  justify-self: start;
+  font-variant-numeric: tabular-nums;
+}
+#tool-percent .pct-group {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+#tool-percent .pct-multiplier {
+  color: var(--text-secondary);
+  font-size: .68em;
+  font-weight: 600;
+}
+#tool-percent .pct-number:lang(ar) { font-family: var(--font-ui); }
+:is(.pct-amount-name, .pct-phrase):lang(ko) { word-break: keep-all; }
+#tool-percent:lang(ar) .pct-chip-btn {
+  font-family: var(--font-ui);
+  unicode-bidi: isolate-override;
+  letter-spacing: normal;
+}
+
+/* The signed decimal rate stays selectable, even on a small phone. */
+.pct-precision {
+  font-size: .88rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  min-inline-size: 0;
+}
+.pct-precision summary {
+  cursor: pointer;
+  inline-size: fit-content;
+  padding-block: .3em;
+  font-weight: 650;
+}
+.pct-precision .pct-number {
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+  user-select: text;
+}
+#tool-percent #changeResult .result-value:has(.pct-tail) {
+  font-size: clamp(1rem, 1.6vw, 1.55rem);
+  overflow-wrap: anywhere;
+}
+#changeResult .result-sub {
+  font-family: var(--font-ui);
+  white-space: normal;
+  line-height: 1.45;
+  text-align: start;
+}
+
+/* Visual Ratio Bar (ArtCraft 05A segmented track, zero runtime .style writes) */
 .pct-ratio-wrap {
   display: flex;
   flex-direction: column;
@@ -284,6 +395,8 @@
 
 .pct-ratio-caption {
   display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .6rem;
   justify-content: space-between;
   align-items: center;
   font-size: 0.68rem;
@@ -291,6 +404,19 @@
   color: var(--text-muted);
 }
 
+.pct-ratio-caption > span {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-inline-size: 0;
+  column-gap: .35em;
+  overflow-wrap: anywhere;
+}
+.pct-ratio-caption bdi {
+  font-variant-numeric: tabular-nums;
+  min-inline-size: 0;
+}
 .pct-ratio-track {
   display: grid;
   grid-template-columns: repeat(10, minmax(0, 1fr));
@@ -303,33 +429,23 @@
 }
 
 .pct-ratio-seg {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: 100%;
   background: var(--bg-surface);
   border-radius: 999px;
-  opacity: 0.22;
-  transition: opacity var(--transition), background var(--transition);
+  overflow: hidden;
+  color: var(--ratio-base-bg);
 }
 
-.pct-ratio-wrap[data-ratio-step="1"] .pct-ratio-seg:nth-child(-n+1),
-.pct-ratio-wrap[data-ratio-step="2"] .pct-ratio-seg:nth-child(-n+2),
-.pct-ratio-wrap[data-ratio-step="3"] .pct-ratio-seg:nth-child(-n+3),
-.pct-ratio-wrap[data-ratio-step="4"] .pct-ratio-seg:nth-child(-n+4),
-.pct-ratio-wrap[data-ratio-step="5"] .pct-ratio-seg:nth-child(-n+5),
-.pct-ratio-wrap[data-ratio-step="6"] .pct-ratio-seg:nth-child(-n+6),
-.pct-ratio-wrap[data-ratio-step="7"] .pct-ratio-seg:nth-child(-n+7),
-.pct-ratio-wrap[data-ratio-step="8"] .pct-ratio-seg:nth-child(-n+8),
-.pct-ratio-wrap[data-ratio-step="9"] .pct-ratio-seg:nth-child(-n+9),
-.pct-ratio-wrap[data-ratio-step="10"] .pct-ratio-seg:nth-child(-n+10) {
-  opacity: 1;
-  background: var(--ratio-base-bg);
-}
-
-.pct-ratio-wrap[data-ratio-dir="pos"] .pct-ratio-seg:nth-child(n+6) {
-  background: var(--ratio-delta-pos-bg);
-}
-
-.pct-ratio-wrap[data-ratio-dir="neg"] .pct-ratio-seg:nth-child(n+6) {
-  background: var(--ratio-delta-neg-bg);
-}
+.pct-ratio-seg::-webkit-progress-bar { background: transparent; }
+.pct-ratio-seg::-webkit-progress-value { background: currentColor; border-radius: 999px; }
+.pct-ratio-seg::-moz-progress-bar { background: currentColor; border-radius: 999px; }
+.pct-ratio-wrap[data-ratio-dir="pos"] .pct-ratio-seg:nth-child(n+6) { color: var(--ratio-delta-pos-bg); }
+.pct-ratio-wrap[data-ratio-dir="neg"] .pct-ratio-seg:nth-child(n+6) { color: var(--ratio-delta-neg-bg); }
 
 /* Side-by-Side Recessed Input Stage (ArtCraft 05A) */
 .pct-input-stage {
@@ -456,6 +572,10 @@
 }
 
 /* Circular Centered Swap Dial (ArtCraft 05A & 06A) */
+#tool-percent :is(.pct-swap-dial, .copy-btn, .calc-btn, .reset-btn) {
+  -webkit-tap-highlight-color: transparent;
+}
+
 .pct-swap-dial {
   display: inline-flex;
   align-items: center;
@@ -475,9 +595,11 @@
   transition: border-color var(--transition), color var(--transition), transform 80ms ease;
 }
 
-.pct-swap-dial:hover {
-  border-color: var(--accent-gold);
-  color: var(--accent-gold);
+@media (hover: hover) {
+  .pct-swap-dial:hover {
+    border-color: var(--accent-gold);
+    color: var(--accent-gold);
+  }
 }
 
 .pct-swap-dial:active {
@@ -528,9 +650,9 @@
 }
 
 .pct-chip-btn.is-active {
-  background: var(--key3d-teal-grad);
-  border-color: var(--key3d-teal-border);
-  color: var(--key3d-teal-fg);
+  background: var(--key3d-alt-grad);
+  border-color: var(--key3d-alt-border);
+  color: var(--key3d-alt-fg);
 }
 
 /* Bold Bottom Action Bar (Wide Gold CTA + Sculpted Secondary Buttons) */
@@ -573,9 +695,9 @@
 
 .dct-hero-meta .cd-phase {
   border-radius: 999px;
-  background: var(--hero-emerald-bg);
-  border: 1px solid var(--hero-emerald-border);
-  color: var(--hero-emerald);
+  background: var(--accent-detail-bg);
+  border: 1px solid var(--accent-detail-border);
+  color: var(--accent-detail);
   padding-block: 0.14rem;
   padding-inline: 0.62rem;
   font-size: 0.66rem;
@@ -632,7 +754,7 @@
 }
 
 .dct-seg-box-sec .dct-seg-val {
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
 }
 
 .dct-seg-lbl {
@@ -662,7 +784,7 @@
 
 .dct-inline-summary .result-sub {
   font-size: 0.72rem;
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
   margin-block-start: 0.16rem;
 }
 
@@ -713,9 +835,9 @@
 }
 
 .dct-pill-new {
-  background: var(--key3d-teal-grad);
-  border-color: var(--key3d-teal-border);
-  color: var(--key3d-teal-fg);
+  background: var(--key3d-alt-grad);
+  border-color: var(--key3d-alt-border);
+  color: var(--key3d-alt-fg);
 }
 
 .dct-pill-danger {
@@ -825,7 +947,7 @@
 }
 
 .dct-controls-card .cd-from-label {
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
   font-weight: 700;
   text-transform: uppercase;
   font-size: 0.66rem;
@@ -933,7 +1055,7 @@
 #tool-date .dct-hero-result .result-value {
   font-size: 1.92rem;
   font-weight: 800;
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
   letter-spacing: -0.015em;
   line-height: 1.2;
 }
@@ -1109,7 +1231,7 @@
   padding-inline: 0.68rem;
   background: var(--inst-input-bg);
   border: 1px solid var(--inst-input-border);
-  border-inline-start: 3px solid var(--hero-emerald);
+  border-inline-start: 3px solid var(--accent-detail);
   border-radius: var(--radius-chrome);
   margin: 0;
   font-size: var(--text-xs);
@@ -1315,7 +1437,7 @@
 }
 
 .units-side-label-to {
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
 }
 
 .units-select {
@@ -1346,14 +1468,40 @@
 
 .units-hero-result {
   background: var(--inst-display-bg);
-  border: 1px solid var(--hero-emerald-border);
+  border: 1px solid var(--accent-detail-border);
   border-radius: var(--radius-key);
   padding-block: 0.55rem;
   padding-inline: 0.78rem;
   min-block-size: 54px;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.28rem;
   margin: 0;
+  min-inline-size: 0;
+}
+
+/* A conversion still in progress must not show amounts for a different
+   input. Retain the occupied space so the controls below stay in place. */
+.units-hero-result[aria-busy="true"] > *,
+#unitsAllGrid[aria-busy="true"] .units-tile-val,
+#unitsExactTag[aria-busy="true"],
+#unitsExactDefText[aria-busy="true"],
+#unitsTrace[aria-busy="true"],
+#unitsLiveResult[aria-busy="true"] {
+  visibility: hidden;
+}
+.units-hero-result[aria-busy="true"] {
+  position: relative;
+}
+.units-hero-result[aria-busy="true"]::after {
+  content: "…";
+  position: absolute;
+  inset-inline-end: 0.78rem;
+}
+.units-hero-result .result-primary {
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
 .units-hero-result .result-prefix {
@@ -1363,9 +1511,73 @@
 .units-hero-result .result-value {
   font-size: 1.24rem;
   font-weight: 800;
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
   line-height: 1.24;
-  overflow-wrap: anywhere;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.32em;
+  row-gap: 0.1em;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.units-result-num {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.units-result-unit {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.units-full-disclosure {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  max-inline-size: 100%;
+}
+
+.units-full-summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-weight: 600;
+  list-style-position: inside;
+}
+
+.units-full-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-block-start: 0.25rem;
+}
+
+.units-full-code {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-primary);
+  overflow-x: auto;
+  max-inline-size: 100%;
+  white-space: nowrap;
+}
+
+.units-full-copy-btn {
+  background: var(--inst-input-bg);
+  border: 1px solid var(--inst-input-border);
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding-block: 0.16rem;
+  padding-inline: 0.45rem;
+  cursor: pointer;
 }
 
 .units-exact-strip {
@@ -1429,8 +1641,8 @@
 
 .units-all-tile.is-target,
 .units-all-tile.is-selected {
-  border-color: var(--hero-emerald-border);
-  background: var(--hero-emerald-bg);
+  border-color: var(--accent-detail-border);
+  background: var(--accent-detail-bg);
 }
 
 .units-tile-head {
@@ -1454,7 +1666,7 @@
 }
 
 .units-tile-tag-src { color: var(--accent-gold); }
-.units-tile-tag-tgt { color: var(--hero-emerald); }
+.units-tile-tag-tgt { color: var(--accent-detail); }
 
 .units-tile-val {
   display: block;
@@ -1486,6 +1698,7 @@
 }
 
 .prog-single-stage {
+  container: programmer / inline-size;
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
@@ -1527,9 +1740,9 @@
 }
 
 #card-programmer .prog-shift-group .mode-btn.active {
-  background: var(--key3d-teal-grad);
-  border-color: var(--key3d-teal-border);
-  color: var(--key3d-teal-fg);
+  background: var(--key3d-alt-grad);
+  border-color: var(--key3d-alt-border);
+  color: var(--key3d-alt-fg);
 }
 
 .prog-hero-screen {
@@ -1545,7 +1758,17 @@
 .prog-hero-val {
   font-size: 2.15rem;
   font-weight: 800;
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
+}
+
+/* Prefer a break between digit groups, including 64-bit binary. A single
+   localized unsigned number may still be wider than its entire line. */
+#card-programmer :is(.prog-hero-val, .prog-radix-val, .prog-radix-sub) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 #card-programmer .prog-radix-rows {
@@ -1568,11 +1791,14 @@
   background: var(--accent-gold-tint);
 }
 
+/* Seven logic keys above six shift/rotate keys. Use the full width on both rows. */
 #card-programmer .prog-ops-grid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.32rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .32rem;
 }
+#card-programmer .prog-ops-grid .calc-key { flex: 1 0 calc((100% - 1.92rem) / 7); }
+#card-programmer .prog-ops-grid .calc-key:nth-last-child(-n+6) { flex-basis: calc((100% - 1.6rem) / 6); }
 
 #card-programmer .prog-ops-grid .calc-key {
   min-block-size: 32px;
@@ -1594,6 +1820,50 @@
   font-weight: 700;
 }
 
+/* Keep word sizes paired when the instrument is narrow or text is large. */
+#card-programmer :is(.prog-topbar-right, .prog-pill-group, .prog-shift-group) {
+  max-inline-size: 100%;
+  flex-wrap: wrap;
+}
+#card-programmer .prog-topbar .mode-btn {
+  flex: 1 0 auto;
+  white-space: nowrap;
+  direction: ltr;
+}
+@container programmer (max-width: 23rem) {
+  #card-programmer .prog-radix-row {
+    flex-wrap: wrap;
+    column-gap: .36rem;
+    row-gap: .12rem;
+    min-block-size: 44px;
+    padding-inline: .45rem;
+  }
+  #card-programmer .prog-radix-val-group { gap: .1rem; }
+  #card-programmer .prog-pill-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    inline-size: 100%;
+  }
+  #card-programmer :is(.prog-topbar-right, .prog-shift-group) {
+    flex: 1 1 auto;
+  }
+  #card-programmer :is(.prog-topbar .mode-btn, .prog-carry-btn, .calc-key) {
+    min-block-size: 44px;
+    padding-inline: .15rem;
+  }
+  #card-programmer .prog-ops-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  #card-programmer .prog-ops-grid .calc-key { grid-column: span 3; }
+  #card-programmer .prog-ops-grid .calc-key:nth-child(n+5):nth-child(-n+7) { grid-column: span 4; }
+  #card-programmer .prog-ops-grid .calc-key:nth-last-child(-n+2) { grid-column: span 6; }
+}
+@container programmer (max-width: 14rem) {
+  #card-programmer .prog-keypad .calc-key[data-prog-key="mod"] { font-size: .74rem; }
+  #card-programmer .prog-keypad { gap: .18rem; }
+}
+
 /* Right Dock 16 Sculpted 4-Bit Nibble Pods (ArtCraft 06B) */
 .prog-bit-panel {
   display: flex;
@@ -1608,10 +1878,23 @@
   justify-content: flex-end;
 }
 
+.right-dock .prog-bit-summary-badge { overflow-wrap: anywhere; }
+.right-dock .prog-preset-btn {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* A nibble is four adjacent bits. Keep each four-button group intact. */
+.right-dock .prog-bit-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(200px, 9.75rem)), 1fr));
+}
+.right-dock .prog-bit-grid .prog-bit-btn { padding-inline: 0; }
+.right-dock .prog-nibble { min-inline-size: 0; }
+
 .prog-bit-summary-badge {
   font-size: 0.74rem;
   font-weight: 700;
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
 }
 
 .prog-bit-grid {
@@ -1632,8 +1915,8 @@
 }
 
 .prog-nibble.has-active-bits {
-  border-color: var(--hero-emerald-border);
-  background: var(--hero-emerald-bg);
+  border-color: var(--accent-detail-border);
+  background: var(--accent-detail-bg);
 }
 
 .prog-nibble-bits {
@@ -1669,7 +1952,7 @@
 }
 
 .prog-nibble-hex.is-nonzero {
-  color: var(--hero-emerald);
+  color: var(--accent-detail);
   font-weight: 700;
 }
 
@@ -1709,10 +1992,10 @@
   cursor: pointer;
 }
 
-.prog-preset-teal {
-  background: var(--key3d-teal-grad);
-  border-color: var(--key3d-teal-border);
-  color: var(--key3d-teal-fg);
+.prog-preset-alt {
+  background: var(--key3d-alt-grad);
+  border-color: var(--key3d-alt-border);
+  color: var(--key3d-alt-fg);
 }
 
 .prog-handoff-row {
@@ -2186,6 +2469,12 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+@media (max-width: 640px) {
+  :root[data-scale="150"] .inst-mode-strip-dct {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  }
+}
+
 :root[data-scale="150"] .dct-hero-row,
 :root[data-scale="150"] .dct-split-body,
 :root[data-scale="150"] .dct-dual-stage,
@@ -2212,3 +2501,359 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
 :root[data-scale="150"] #card-units .units-cat-pills {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+
+/* Compact navigation mirrors the full-size tab strips. */
+.phone-switch { display: none; }
+@media (max-width: 640px) {
+  :root[data-layout="phone"] body:not(.is-mini-mode) #mainToolTabs,
+  #tool-percent .inst-shell-head, #pctModeStrip,
+  #tool-date .inst-shell-head, #dctModeStrip { display: none; }
+  :root[data-layout="phone"] body:not(.is-mini-mode) .header-brand-text {
+    position: absolute;
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+  :root[data-layout="phone"] body:not(.is-mini-mode) #titlebarDragRegion {
+    flex-wrap: wrap;
+    gap: .4rem;
+  }
+  :root[data-layout="phone"] body:not(.is-mini-mode) #phoneWorkspace,
+  #phonePctMode, #phoneUnitCategory, #phoneDateMode {
+    display: block;
+    min-inline-size: 0;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    padding-inline: .35rem;
+    background: var(--inst-subcard-bg);
+    color: var(--text-primary);
+    font: inherit;
+    font-weight: 700;
+    border: 1px solid var(--inst-subcard-border);
+    border-radius: var(--radius-key);
+  }
+  #phonePctMode, #phoneUnitCategory, #phoneDateMode { inline-size: 100%; color: var(--accent-gold); font-size: max(1rem, 16px); }
+  #phoneWorkspace { flex: 1 1 9.2rem; inline-size: 9.2rem; }
+  #focusProfileChipBtn { max-inline-size: 100%; min-block-size: 44px; }
+  #focusProfileChipLabel { white-space: normal; overflow-wrap: anywhere; }
+  #tool-percent .inst-shell, #card-units, #tool-date .inst-shell { min-inline-size: 0; padding: .45rem; }
+  #card-units .inst-shell-head, #card-units .units-cat-pills { display: none; }
+  #phoneUnitCategory { margin-block-end: .45rem; }
+  #card-units .units-stage-card { padding: 0; border: none; background: transparent; box-shadow: none; }
+  #card-units .units-dual-row { gap: .3rem; }
+  #card-units .units-side-box { padding: .5rem; gap: .35rem; }
+  #card-units .units-side-label { font-size: .82rem; letter-spacing: normal; overflow-wrap: anywhere; }
+  #card-units .units-select { min-inline-size: 0; min-block-size: 44px; font-size: max(1rem, 16px); padding-inline: .35rem; }
+  #card-units .units-value-row { padding-inline: .45rem .12rem; }
+  #card-units .units-value-row input { min-inline-size: 0; inline-size: 100%; }
+  #unitsSwapBtn, #unitsSignBtn { inline-size: 44px; min-block-size: 44px; }
+  #unitsSwapBtn { block-size: 44px; justify-self: center; }
+  #card-units .units-exact-strip { flex-wrap: wrap; }
+  #card-units .units-exact-text { overflow-wrap: anywhere; }
+  #tool-percent .inst-bare-card { gap: .6rem; min-inline-size: 0; }
+  #tool-percent .pct-input-stage {
+    container: percentage / inline-size;
+    padding: .4rem 0;
+    box-shadow: none;
+    border: none;
+    background: transparent;
+  }
+  #tool-percent :is(.pct-dual-inputs,.pct-triple-inputs) {
+    grid-template-columns: minmax(0,1fr) 44px minmax(0,1fr);
+    gap: 4px;
+  }
+  #tool-percent .pct-triple-inputs .pct-field-card:last-child {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(4rem, 36%);
+    align-items: center;
+    gap: .4rem;
+  }
+  #tool-percent .pct-triple-inputs .pct-field-card:last-child .field-error { grid-column: 1 / -1; }
+  #tool-percent .pct-big-input {
+    min-inline-size: 0;
+    inline-size: 100%;
+    font-size: max(1.1rem, 16px);
+    padding-inline: .35rem;
+    min-block-size: 48px;
+  }
+  #tool-percent .pct-input-stage .mode-toggle { flex-wrap: wrap; }
+  #tool-percent .pct-input-stage .mode-btn {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-block-size: 44px;
+  }
+  #tool-percent .pct-field-card { min-inline-size: 0; }
+  #tool-percent .pct-field-card label { text-transform: none; letter-spacing: normal; overflow-wrap: anywhere; font-size: .82rem; }
+  #tool-percent .pct-big-input-wrap { padding-inline: 5px 2px; gap: 2px; }
+  #tool-percent .pct-big-input-wrap input { font-size: 1.1rem; min-inline-size: 0; inline-size: 100%; }
+  #tool-percent .sign-toggle-btn { inline-size: 44px; min-block-size: 44px; }
+  #tool-percent .pct-swap-dial { inline-size: 44px; block-size: 44px; margin-block-end: .35rem; }
+  #tool-percent .pct-hero-well { padding: .72rem; min-inline-size: 0; }
+  :root[data-layout="phone"] #tool-percent .pct-mode-badge,
+  :root[data-layout="phone"] #tool-percent .pct-hero-top:not(:has(.pct-delta-chip:not(.hidden))) {
+    display: none;
+  }
+  #tool-percent :is(.pct-mode-badge, .pct-delta-chip, .pct-ratio-caption > span) {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  #tool-percent .pct-ratio-caption { gap: .5rem; }
+  #tool-percent .pct-hero-result .result-value { font-size: 1.85rem; overflow-wrap: anywhere; }
+  #tool-percent .pct-action-bar { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .45rem; }
+  #tool-percent .pct-cta-primary { grid-column: 1 / -1; }
+  #tool-percent .pct-action-bar button, #tool-percent .pct-handoff-btn {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    min-block-size: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding-inline: .45rem;
+  }
+  #tool-percent .pct-handoff-pills { justify-content: center; align-items: stretch; }
+  #tool-percent .pct-handoff-btn { flex: 1 1 auto; }
+  #tool-percent .pct-hero-result .result-sub {
+    font-size: .86rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  #tool-percent .pct-quick-chips { display:grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
+  #tool-percent .pct-quick-heading { overflow-wrap: anywhere; letter-spacing: normal; }
+  #card-discount .pct-quick-chips { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  #card-tax .pct-quick-chips { grid-template-columns: repeat(auto-fit, minmax(46px, 1fr)); }
+  #tool-percent .pct-chip-btn { min-block-size: 44px; padding-inline: .15rem; }
+}
+/* Keep four-digit amounts, the caret and longer words together when
+   large text leaves too little room to place both inputs side by side. */
+@container percentage (width < max(14rem, 158px + 5.6rem)) {
+  #tool-percent :is(.pct-dual-inputs, .pct-triple-inputs) {
+    grid-template-columns: minmax(0,1fr) 44px;
+    gap: .4rem;
+  }
+  #tool-percent .pct-swap-dial {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: center;
+    margin-block: 0;
+    rotate: 90deg;
+  }
+}
+@media (max-width: 390px) {
+  :root[data-layout="phone"] body:not(.is-mini-mode) #phoneWorkspace {
+    font-size: max(.9rem, 16px);
+    padding-inline: .2rem;
+  }
+  #phonePctMode { font-size: max(.78rem, 16px); padding-inline: .15rem; }
+}
+@media (max-width: 359px) {
+  #tool-percent .pct-quick-chips { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #tool-percent .pct-hero-result .result-value { font-size: 1.62rem; }
+  #tool-percent .inst-shell { padding-inline: .25rem; }
+  #tool-percent .pct-hero-well { padding-inline: .5rem; }
+}
+
+/* Keep the sign before the number while retaining right-aligned RTL fields. */
+:root[dir="rtl"] #tool-percent input[inputmode="decimal"] {
+  direction: ltr;
+  text-align: end;
+}
+
+/* Date cards may be narrow beside the History pane on a full desktop. */
+#tool-date .dct-controls-card { container: date-controls / inline-size; }
+#tool-date .dct-calendar-card { container: calendar / inline-size; }
+#tool-date .dct-hero-clock-card { container: countdown / inline-size; }
+#tool-date .dct-input-stage { container: date-entry / inline-size; }
+#tool-date .dct-mode-hero { container: date-result / inline-size; }
+#tool-date :is(.dct-pill-btn, .mode-btn, .today-btn, .dct-bottom-cta button, .dct-controls-card label, .dct-input-stage label, .inst-mode-pill, .date-working button) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  text-wrap: balance;
+}
+#tool-date :is(.dct-op-toggle, .dct-from-toggle, .dct-leap-row .mode-toggle) {
+  max-inline-size: 100%;
+  flex-wrap: wrap;
+}
+#tool-date :is(.dct-op-toggle, .dct-from-toggle, .dct-leap-row) .mode-btn {
+  flex: 1 1 auto;
+}
+#tool-date :is(.cd-target-row, .dct-custom-start-row, .cd-label-mark-row) {
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+}
+#tool-date :is(.dct-controls-card, .dct-input-stage) .date-row {
+  flex-wrap: wrap;
+  gap: .3rem;
+}
+#tool-date .date-row input {
+  flex: 1 1 10.5rem;
+  min-inline-size: min(100%, 10.5rem);
+  max-inline-size: 100%;
+}
+#tool-date :is(.input-row, .date-row, .dct-seg-box, .dct-info-hero, .dct-hero-summary, .dct-cal-chip, .dct-cal-chip span) {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+#tool-date :is(.dct-ctrl-actions, .dct-bottom-cta) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.2rem), 1fr));
+}
+#tool-date .dct-cal-chip { flex-wrap: wrap; max-inline-size: 100%; }
+#tool-date .dct-seg-lbl { letter-spacing: normal; text-align: center; overflow-wrap: anywhere; }
+#tool-date .dct-seg-box { padding-inline: .14rem; }
+#tool-date .dct-seg-val { font-size: clamp(1rem, 8.8cqi, 1.95rem); }
+#tool-date #cdSegDays.long-days { font-size: clamp(.88rem, 4.3cqi, 1.36rem); }
+#tool-date .dct-hero-result .result-value {
+  text-wrap: balance;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  font-size: clamp(1.08rem, 7cqi, 1.92rem);
+}
+#tool-date :is(.info-val, .info-key) { min-inline-size: 0; overflow-wrap: anywhere; }
+#tool-date .mini-cal-weekdays, #tool-date .mini-cal-grid {
+  column-gap: clamp(2px, .95cqi, .28rem);
+}
+#tool-date .mini-cal-cell {
+  min-inline-size: 0;
+  padding-inline: 0;
+  min-block-size: 38px;
+  font-size: clamp(.75rem, 5.4cqi, .95rem);
+}
+#tool-date .mini-cal-dow {
+  font-size: clamp(11px, 4.1cqi, .68rem);
+  text-transform: none;
+  letter-spacing: normal;
+}
+#tool-date .mini-cal-nav { flex: none; padding-inline: .3rem; }
+#tool-date .mini-cal-title { min-inline-size: 0; overflow-wrap: anywhere; text-wrap: balance; }
+#tool-date .mini-cal-head { gap: .25rem; }
+@container calendar (max-width: 22rem) {
+  #tool-date .mini-cal-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  #tool-date .mini-cal-today { grid-column: 1 / -1; justify-self: stretch; }
+}
+@container date-controls (max-width: 28rem) {
+  #tool-date :is(.cd-target-row, .dct-custom-start-row, .cd-label-mark-row, .dct-target-row) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container date-controls (max-width: 25.8rem) {
+  #tool-date .dct-ctrl-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container date-controls (max-width: 19.6rem) {
+  #tool-date .dct-bottom-cta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #tool-date .dct-bottom-cta .calc-btn { grid-column: 1 / -1; }
+}
+@container date-entry (max-width: 32rem) {
+  #tool-date :is(.dct-dual-stage, .dct-add-top-row) { grid-template-columns: minmax(0, 1fr); }
+  #tool-date .dct-swap-dial { justify-self: center; }
+}
+@container date-entry (max-width: 14rem) {
+  #tool-date .dct-add-grid { column-gap: .36rem; }
+  #tool-date .dct-offset-wrap input { padding-inline: .15rem; }
+}
+@container date-result (max-width: 19rem) {
+  #tool-date .dct-info-hero .info-rows { grid-template-columns: minmax(0,1fr); gap: .1rem; }
+  #tool-date .info-key:not(:first-child) { margin-block-start: .35rem; }
+}
+@container countdown (max-width: 41rem) {
+  #tool-date .dct-hero-row { grid-template-columns: minmax(0, 1fr); gap: .45rem; }
+  #tool-date .dct-seg-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .28rem; }
+}
+@container countdown (max-width: 16rem) {
+  #tool-date .dct-seg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (pointer: coarse) {
+  #tool-date :is(.mini-cal-cell, .mini-cal-nav, .today-btn, .dct-pill-btn, .mode-btn, .dct-bottom-cta button, .input-row input, .input-row select, .quick-pill, .date-working button) {
+    min-block-size: 44px;
+  }
+}
+@media (max-width: 640px) {
+  :root[data-active-tool="date"] #mainWorkspace { padding-inline: .3rem; }
+  #tool-date .inst-shell { padding: .35rem; gap: .45rem; }
+  #card-countdown-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: .45rem; }
+  #tool-date :is(.dct-controls-card, .dct-calendar-card, .dct-input-stage, .dct-mode-hero, .dct-hero-clock-card) {
+    padding: .46rem;
+  }
+  #tool-date .dct-calendar-card { padding-inline: .2rem; }
+  #tool-date .dct-hero-clock-card .dct-hero-meta { flex-wrap: wrap; }
+  #tool-date .dct-ctrl-actions { gap: .3rem; }
+  #tool-date .dct-pill-btn, #tool-date .dct-bottom-cta button {
+    padding: .2rem .32rem;
+    line-height: 1.2;
+  }
+  #tool-date :is(.dct-offset-wrap .sign-toggle-btn, .dct-swap-dial) { min-inline-size: 44px; min-block-size: 44px; }
+  #tool-date .dct-add-grid .input-row { align-self: end; }
+  #tool-date .dct-op-toggle .mode-btn { padding-inline: .32rem; }
+  #tool-date .dct-custom-start-row { padding-inline: .28rem; }
+  #tool-date .date-row .today-btn { flex: 1 1 auto; }
+}
+
+#cdSavedSelect {
+  min-inline-size: 0;
+  inline-size: 100%;
+  min-block-size: 44px;
+  color: var(--text-primary);
+  background: var(--inst-input-bg);
+  border: 1px solid var(--inst-input-border);
+  border-radius: var(--radius-key);
+  font: inherit;
+  padding-inline: .38rem;
+}
+#cdDetailsBtn {
+  margin-block-start: .25rem;
+  min-block-size: 32px;
+  padding-inline: .7rem;
+  border: 1px solid var(--inst-subcard-border);
+  border-radius: var(--radius-key);
+  background: var(--inst-subcard-bg);
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  white-space: normal;
+  max-inline-size: 100%;
+}
+#cdStatus { overflow-wrap: anywhere; text-wrap: pretty; }
+#cdStatus:lang(ja), #cdStatus:lang(zh-Hans), #cdStatus:lang(ko) { text-wrap: balance; }
+#tool-date .dct-ctrl-actions { padding-block-start: .45rem; border-block-start: 1px solid var(--inst-subcard-border); }
+@media (pointer: coarse) {
+  #cdDetailsBtn { min-block-size: 44px; }
+}
+@media (max-width: 640px) {
+  #tool-date .dct-bottom-cta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #tool-date .dct-bottom-cta .calc-btn { grid-column: 1 / -1; }
+  #tool-date .dct-seg-box { padding-block: .3rem; }
+  #tool-date .dct-hero-summary { text-align: center; }
+  #tool-date .dct-hero-row { gap: .1rem; }
+}
+#cdDetailsBtn:hover, #cdDetailsBtn[aria-expanded="true"] { border-color: var(--accent-gold); color: var(--accent-gold); }
+:root[dir="rtl"] #tool-date :is(.result-value, .result-sub, .date-working li, .info-val) {
+  direction: rtl;
+  text-align: start;
+}
+#tool-date .date-number, #tool-date .cd-from-stamp { direction: ltr; unicode-bidi: isolate-override; }
+#tool-date .date-number { overflow-wrap: anywhere; }
+#tool-date .mini-cal-nav:focus-visible, #tool-date .mini-cal-cell:focus-visible { z-index: 1; }
+
+/* Standard. Recessed seats, fine grain and printed legends. No luminous hover. */
+:root[data-theme="terminal"] #card-standard .std-keypad .calc-key {
+  font-family: Bahnschrift, "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: 1.43rem;
+  border-radius: calc(var(--radius-key) + 2px);
+}
+:root[data-theme="terminal"] #card-standard .std-keypad .calc-key:hover {
+  filter: none;
+  border-color: var(--accent-detail);
+}
+:root[data-theme="terminal"] #card-standard .std-keypad .calc-key-op:hover { color: var(--std-op-fg); }
+:root[data-theme="terminal"] #card-standard .std-keypad .calc-key-eq:hover { color: var(--key3d-eq-fg); }
+
+:root[data-theme="terminal"] #card-standard .std-keypad .calc-key:is(
+  [data-std-key="div"], [data-std-key="mul"], [data-std-key="sub"], [data-std-key="add"]
+) { color: var(--print-gold); }
+:root[data-theme="terminal"] #card-standard .section-title { color: var(--text-secondary); }
+:root[data-theme="terminal"] #card-standard .std-hero-screen .calc-expr-line { color: var(--accent-detail); }

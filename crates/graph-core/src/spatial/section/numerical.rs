@@ -132,15 +132,14 @@ impl Grid<'_> {
     }
 }
 pub(super) fn contours(cut: Cut, surface: &Surface) -> Section {
-    let (s_range, t_range) = surface.domain(cut.extent);
-    let n = cut.n;
-    let cols = n + 1;
-    let rows = if t_range.is_some() { cols } else { 1 };
+    let (s_range, t_range) = surface.domain(&cut.view);
+    let cols = cut.nu + 1;
+    let rows = if t_range.is_some() { cut.nv + 1 } else { 1 };
     let mut samples = Vec::with_capacity(cols * rows);
     for j in 0..rows {
-        let t = t_range.map_or(0.0, |r| interpolate(r, j, n));
+        let t = t_range.map_or(0.0, |r| interpolate(r, j, cut.nv));
         for i in 0..cols {
-            let s = interpolate(s_range, i, n);
+            let s = interpolate(s_range, i, cut.nu);
             samples.push(Sample {
                 st: [s, t],
                 point: surface.at(s, t),
@@ -169,7 +168,7 @@ pub(super) fn contours(cut: Cut, surface: &Surface) -> Section {
         points: vec![None; slots],
         edges: vec![Vec::new(); slots],
     };
-    for i in 0..n {
+    for i in 0..cut.nu {
         if rows == 1 {
             let p = grid.samples[i].point;
             let q = grid.samples[i + 1].point;
@@ -183,7 +182,7 @@ pub(super) fn contours(cut: Cut, surface: &Surface) -> Section {
                 grid.root(i, i + 1);
             }
         } else {
-            for j in 0..n {
+            for j in 0..cut.nv {
                 let a = j * cols + i;
                 let b = a + 1;
                 let c = a + cols;

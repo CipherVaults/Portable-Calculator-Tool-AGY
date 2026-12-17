@@ -21,18 +21,20 @@ export async function verifyNaturalEditor(page) {
   await click('#sciHomeGrid [data-app="calculate"]');
   if (await page.evaluate("document.querySelector('#card-scientific').dataset.lcdTab!=='worksheet'"))
     await key("prev");
+  // The fraction key groups both boxes as a single operand. The
+  // additional parentheses must survive Undo, Redo and History.
   await set("1+23");
   await key("fraction");
-  await source("1+(23)/(□)");
+  await source("1+((23)/(□))");
   await selection("□");
   await key("radical");
-  await source("1+(23)/(sqrt(□))");
+  await source("1+((23)/(sqrt(□)))");
   await key("9");
-  await source("1+(23)/(sqrt(9))");
+  await source("1+((23)/(sqrt(9)))");
   await key("up");
   await selection("23");
   await key("6");
-  await source("1+(6)/(sqrt(9))");
+  await source("1+((6)/(sqrt(9)))");
   await key("exe");
   await page.waitFor("document.getElementById('sciDisplay').textContent==='3'");
   await slot("radicand");
@@ -49,15 +51,15 @@ export async function verifyNaturalEditor(page) {
   await key("down");
   await selection("□");
   await key("3");
-  await source("(1)/(3)");
+  await source("((1)/(3))");
   await keyboard("z", 2);
-  await source("(1)/(□)");
+  await source("((1)/(□))");
   await selection("□");
   await keyboard("y", 2);
-  await source("(1)/(3)");
+  await source("((1)/(3))");
   await slot("denominator");
   await key("delete");
-  await source("(1)/(□)");
+  await source("((1)/(□))");
   await key("delete");
   await source("1");
   await set("");
@@ -121,6 +123,48 @@ export async function verifyNaturalEditor(page) {
     await key("exe");
     await decimal(value);
   }
+  // SHIFT + ends one component at a time (guide pp. 21, 289 and 300).
+  const dms = async () => { await key("shift"); await key("plus"); };
+  const posted = (input, expected) => page.waitFor(
+    '((c)=>c?.evaluated && c.expression===' + JSON.stringify(input) +
+    ' && c.canonical===' + JSON.stringify(expected) +
+    ')(JSON.parse(localStorage.getItem("pcalc:instrument:main"))?.document?.calculator)',
+  );
+  await set("1");
+  await dms();
+  await source("1°");
+  await key("1");
+  await key("5");
+  await dms();
+  await source("1°15°");
+  await key("exe");
+  await posted("1°15°", "1.25");
+  await set("1°30°");
+  await key("square");
+  await source("(1°30°)^2");
+  await key("exe");
+  await posted("(1°30°)^2", "2.25");
+  await set("1°30°");
+  await key("fraction");
+  await key("3");
+  await source("((1°30°)/(3))");
+  await key("exe");
+  await posted("((1°30°)/(3))", "0.5");
+  await set("2^1°30°");
+  await slot("exponent");
+  await selection("1°30°");
+  await set("");
+  for (const digit of ["1", "2", "3"]) {
+    await key(digit);
+    await key("exp10");
+    await key("2");
+    await key("right");
+    await dms();
+  }
+  const sexagesimal = "1ᴇ(2)°2ᴇ(2)°3ᴇ(2)°";
+  await source(sexagesimal);
+  await key("exe");
+  await posted(sexagesimal, "103.4166666666666666666666666666667");
   // The approximate key applies only to this submission.
   await set("1/3");
   await key("exe");

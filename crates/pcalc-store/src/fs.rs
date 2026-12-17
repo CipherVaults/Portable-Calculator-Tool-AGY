@@ -137,6 +137,15 @@ pub fn write_atomic_private(path: &Path, data: &[u8]) -> Result<(), String> {
 
 /// Acquires an exclusive cross-process OS lock on `lock_path`.
 pub fn acquire_exclusive_lock(lock_path: &Path) -> Result<File, String> {
+    let file = open_lock(lock_path)?;
+    file.lock()
+        .map_err(|err| format!("failed to lock store: {err}"))?;
+    Ok(file)
+}
+
+// The run marker needs a nonblocking process lease. Document writes still
+// take the blocking lock above, with exactly the same file validation.
+pub(crate) fn open_lock(lock_path: &Path) -> Result<File, String> {
     let parent = lock_path
         .parent()
         .ok_or_else(|| "lock path has no parent directory".to_string())?;
@@ -156,12 +165,8 @@ pub fn acquire_exclusive_lock(lock_path: &Path) -> Result<File, String> {
         opts.mode(0o600);
     }
 
-    let file = opts
-        .open(lock_path)
-        .map_err(|err| format!("failed to open lock file: {err}"))?;
-    file.lock()
-        .map_err(|err| format!("failed to lock store: {err}"))?;
-    Ok(file)
+    opts.open(lock_path)
+        .map_err(|err| format!("failed to open lock file: {err}"))
 }
 
 /// Returns true only when `path` does not exist.

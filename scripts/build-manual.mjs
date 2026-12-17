@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { languageMenu, chapterOrder, keys, values, examples, shortcuts, hardwareRows } from "../Documentation/manual-source/examples.mjs";
+import { languageMenu, chapterOrder, keys, values } from "../Documentation/manual-source/examples.mjs";
+
+import { renderBook } from "./manual-chapters.mjs";
+import { sharedDecks } from "./manual-figures.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8").replaceAll("\r\n", "\n");
@@ -15,6 +18,29 @@ const esc = (text) => String(text).replace(/[&<>"']/g, c => (
 const math = (text) => '<bdi dir="ltr">' + esc(text) + '</bdi>';
 const key = (text) => '<kbd dir="ltr">' + esc(text) + '</kbd>';
 const hash = (text) => createHash("sha256").update(text).digest("base64");
+// Use the About list verbatim in each language. Model names are proper names.
+const aboutPage = read("web/index.html");
+const credits = aboutPage.match(/<ul id="aboutAiCredits"[^>]*>([\s\S]*?)<\/ul>/);
+assert(credits, "About credits are missing");
+const models = [...credits[1].matchAll(/<li [^>]*>([^<]+)<\/li>/g)].map(match => match[1].trim());
+assert(models.length && new Set(models).size === models.length, "Expected distinct AI credits");
+const developmentModels = models.join(" · ");
+assert(read("README.md").includes(developmentModels), "README and About credits disagree");
+// Proper names and role identifiers come from About. The manual translates
+// the role using the same catalog, then isolates each name in RTL text.
+const tools = aboutPage.match(/<details id="aboutTools">([\s\S]*?)<\/details>/);
+assert(tools, "About tool credits are missing");
+const toolCredits = [...tools[1].matchAll(
+  /<dt data-i18n="(modal\.about\.tools\.\w+)">([^<]+)<\/dt>\s*<dd><bdi dir="ltr" lang="en">([^<]+)<\/bdi><\/dd>/g
+)].map(([, key, label, name]) => ({ key, label, name }));
+assert(toolCredits.length && toolCredits.length === (tools[1].match(/<dt\b/g) || []).length, "Incomplete tool credits");
+assert.equal(new Set(toolCredits.map(t => t.key)).size, toolCredits.length, "Duplicate tool role");
+const readme = read("README.md");
+const english = json("web/i18n/en.json");
+for (const { key, label, name } of toolCredits) {
+  assert.equal(label, esc(english[key]), "English tool role differs from About");
+  assert(readme.includes("| " + label + " | " + name + " |"), "README and About disagree on " + name);
+}
 const placeholders = (t) => [...t.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
 
 function validateLocale(locale, source, reference) {
@@ -31,20 +57,39 @@ function validateLocale(locale, source, reference) {
   }
 }
 
-function prose(text) {
+// A literal calculation inside a sentence needs its own direction, like a
+// named example. A pair of backticks delimits plain, escaped math only.
+function prose(text, labels = {}) {
+  const parts = text.split("`");
+  assert(parts.length % 2 === 1, "Unclosed expression " + text);
+  return parts.map((part, index) => {
+    if (index % 2 === 0) return prosePart(part, labels);
+    assert(part.trim() && !/[{}]/.test(part), "Invalid literal expression " + part);
+    return math(part);
+  }).join("");
+}
+
+function prosePart(text, labels) {
   return esc(text).replace(/\{(\w+)\}/g, (_, id) => {
+    if (Object.hasOwn(labels, id)) return '<strong>' + esc(labels[id]) + '</strong>';
     if (Object.hasOwn(keys, id)) return key(keys[id]);
     assert(Object.hasOwn(values, id), "unknown manual token " + id);
     return math(values[id]);
   });
 }
 
-function table(caption, headings, rows) {
+function table(caption, headings, rows, { formulaPairs = false } = {}) {
+  // A narrow screen can stack each pair. Keep the native table roles
+  // explicit there for readers whose layout engine drops them on reflow.
+  const role = name => formulaPairs ? ' role="' + name + '"' : "";
+  const attrs = formulaPairs ? ' class="reader-formula-pairs" role="table"' : "";
   assert(rows.every(row => row.length === headings.length), caption + ": invalid row width");
-  return '<div class="reader-table-wrap"><table><caption>' + esc(caption) + '</caption><thead><tr>' +
-    headings.map(h => '<th scope="col">' + esc(h) + '</th>').join("") + '</tr></thead><tbody>' +
-    rows.map(([first, ...cells]) => '<tr><th scope="row">' + first + '</th>' +
-      cells.map(c => '<td>' + c + '</td>').join("") + '</tr>').join("") + '</tbody></table></div>';
+  return '<div class="reader-table-wrap"><table' + attrs + '><caption>' + esc(caption) +
+    '</caption><thead' + role("rowgroup") + '><tr' + role("row") + '>' +
+    headings.map(h => '<th scope="col"' + role("columnheader") + '>' + esc(h) + '</th>').join("") +
+    '</tr></thead><tbody' + role("rowgroup") + '>' +
+    rows.map(([first, ...cells]) => '<tr' + role("row") + '><th scope="row"' + role("rowheader") + '>' + first + '</th>' +
+      cells.map(c => '<td' + role("cell") + '>' + c + '</td>').join("") + '</tr>').join("") + '</tbody></table></div>';
 }
 
 function parabola(ui, app) {
@@ -64,73 +109,49 @@ function localePane(lang, source, catalog) {
     assert.equal(typeof catalog[id], "string", lang + ": missing app label " + id);
     return catalog[id];
   };
+  const worked = (rows, input = math) => table(u.example, [u.action, u.input, u.output], rows.map(
+    ([label, a, b]) => [esc(app(label)), input(a), math(b)]
+  ));
   const options = languageMenu.map(([id, , name]) => '<option lang="' + id + '" value="' + id + '"' +
-    (id === lang ? ' selected' : '') + '>' + name + '</option>').join("");
-  const buttons = languageMenu.map(([id, label, name]) => '<button type="button" data-lang="' + id +
-    '" lang="' + id + '" aria-label="' + name + '" aria-pressed="' + (id === lang) + '">' + label + '</button>').join("");
-  const number = i => String(i + 1).padStart(2, "0");
-  const title = id => source[id].title;
-  const nav = chapterOrder.map((id, i) => '<a href="#' + id + '" data-id="' + id + '"><small>' +
-    number(i) + '</small>' + esc(title(id)) + '</a>').join("\n");
-  const articles = chapterOrder.map((id, i) => {
-    const c = source[id];
-    let body;
-    const p = s => '<p>' + prose(s) + '</p>';
-    if (id === "scientific") {
-      body = '<h3 data-anchor="scientific-graph-table">' + esc(c.graphTitle) + '</h3>' +
-        p(c.graphSteps) + parabola(u, app) + p(c.graphRead) + '<hr><h3>PCT AGY-100 PRO</h3>' +
-        p(c.keys) + p(c.editing) + table(c.deck, [u.key, u.action],
-          hardwareRows.map((row, i) => [key(row), prose(c["row" + (i + 1)])])) +
-        p(c.trace) + p(c.apps);
-    } else if (id === "statistics-lab") {
-      body = p(c.body) + p(c.csv) + '<h3>' + esc(app("lab.models")) + '</h3>' + p(c.models) +
-        math("ax+b · a+bx · Med–Med · ax²+bx+c · ax³+bx²+cx+d · ax⁴+bx³+cx²+dx+e · a+b ln(x) · aeᵇˣ · abˣ · axᵇ · a sin(bx+c)+d · c/(1+a exp(−bx))") +
-        '<h3>' + esc(app("lab.graph")) + '</h3>' + p(c.charts) +
-        '<p>' + ["box","histogram","broken","pie","bar","qq","density"].map(k => esc(app("lab."+k))).join(" · ") + '</p>' +
-        '<h3>' + esc(app("lab.tests")) + ' / ' + esc(app("lab.intervals")) + '</h3>' + p(c.inference) +
-        '<p>' + ["Z, t (" + app("lab.oneSample") + " / " + app("lab.twoSample") + ")", app("lab.prop") + " Z",
-          app("lab.models") + " t", "χ² (" + app("lab.gof") + " / " + app("lab.independence") + ")",
-          "F", "ANOVA (" + app("lab.oneWay") + " / " + app("lab.twoWay") + ")"].map(esc).join(" · ") + '</p>';
-    } else if (id === "graph-3d") {
-      body = p(c.body) + p(c.templates) + p(c.functions) +
-        '<h3>' + esc(app("g3.window")) + '</h3>' + p(c.view) +
-        '<h3>' + esc(app("g3.slice")) + '</h3>' + p(c.slice) +
-        '<h3>' + esc(app("g3.relations")) + '</h3>' + p(c.relations);
-    } else {
-      body = p(c.body) + p(c.tip);
-    }
-    if (id === "date-countdown") body += p(c.closures) + p(app("date.info.subtitle"));
-    if (id === "minis-dock") body += p(c.history);
-    if (examples[id]) body += table(u.example, [u.action, u.input, u.output], examples[id].map(
-      ([label, a, b]) => [esc(app(label)), math(a), math(b)]
-    ));
-    if (id === "scientific") body += p(c.errors);
-    if (id === "standard") body += table(c.memory, [u.key, u.action], [
-      ["MC / MR", c.recall], ["M+ / M− / MS", c.adjust], ["1/x · x² · √x", c.unary],
-      ["CE / C / ⌫", c.clear], ["Delete / Esc / Backspace", c.clear],
-    ].map(([k, label]) => [key(k), esc(label)]));
-    if (id === "shortcuts-privacy") body += table(c.title, [u.key, u.action],
-      shortcuts.map(([k, label]) => [key(k), esc(app(label))]));
-    return '<article data-id="' + id + '" id="reader-' + lang + '-' + id + '" tabindex="-1"><h2>' +
-      '<small>' + number(i) + ' / </small>' + esc(c.title) + '</h2>' + body + '</article>';
-  }).join("\n");
+    (id === lang ? ' selected' : '') + '>' + (id === 'pt-BR' ? 'Português (BR)' : name) + '</option>').join("");
+  const { nav, articles, printContents } = renderBook({
+    lang, app, source, esc, prose, math, key, table, worked, parabola, developmentModels, toolCredits,
+  });
   const themes = ["terminal", "daylight", "retro", "system"].map(t => '<option value="' + t + '">' +
     esc(app("modal.settings.theme" + t[0].toUpperCase() + t.slice(1))) + '</option>').join("");
   return '<template data-reader-source="' + lang + '"><div class="reader-pane" lang="' + lang +
     '" dir="' + (lang === "ar" ? "rtl" : "ltr") + '"><header class="reader-header"><div class="reader-heading">' +
-    '<div><p class="reader-product">PCT <span>/</span> AGY-100 PRO</p><h1>' + esc(u.title) + '</h1><p>' +
-    esc(u.reference) + '</p></div><div class="reader-actions"><select data-theme-select aria-label="' +
-    esc(app("modal.settings.theme")) + '">' + themes + '</select><button data-print type="button">' + esc(u.print) +
-    '</button><button data-return type="button" hidden>' + esc(u.back) + '</button></div></div>' +
-    '<div class="reader-languages" role="group" aria-label="' + esc(app("modal.settings.language")) +
-    '"><strong>' + esc(app("modal.settings.language")) + '</strong><div class="reader-lang-buttons">' +
-    buttons + '</div><select class="reader-lang-select" aria-label="' + esc(app("modal.settings.language")) + '">' +
-    options + '</select></div></header><div class="reader-layout"><nav aria-label="' + esc(u.contents) +
-    '"><input type="search" placeholder="' + esc(u.search) + '" aria-label="' + esc(u.search) +
-    '"><button data-clear hidden type="button">' + esc(u.clear) + '</button><h2>' + esc(u.contents) +
-    '</h2>' + nav + '</nav><main class="reader-articles">' + articles + '<p data-empty hidden>' +
-    esc(u.empty) + '</p></main></div><p role="status" class="reader-sr" data-count-label="' +
-    esc(u.matches) + '"></p></div></template>';
+    '<div class="reader-brand"><img class="reader-mark" alt="" draggable="false">' +
+    '<div><p class="reader-product">PCT <span>/</span> AGY-100 PRO</p><h1>' + esc(u.title) +
+    '</h1></div></div><button data-return type="button" hidden aria-label="' + esc(u.back) +
+    '" title="' + esc(u.back) + '">' + (lang === "ar" ? "↪" : "↩") + '</button><div class="reader-actions"><button data-contents aria-expanded="false" type="button" ' +
+    'aria-controls="reader-index-' + lang + '" aria-label="' + esc(u.contents + " · " + u.search) +
+    '" title="' + esc(u.search) + '"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" ' +
+    'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M3 5h2m4 0h12M3 11h2m4 0h4m-10 6h2m4 0h2"/>' +
+    '<circle cx="17" cy="15" r="3.5"/><path d="m19.5 17.5 3 3"/></svg><span>' + esc(u.contents) + '</span>' +
+    '</button><select class="reader-lang-select" aria-label="' + esc(app("modal.settings.language")) + '">' +
+    options + '</select><select data-theme-select aria-label="' + esc(app("modal.settings.theme")) + '">' + themes +
+    '</select><button data-wide type="button" aria-pressed="false">' + esc(u.readWide) +
+    '</button><a class="reader-about" href="#about-credits" data-chapter="about-credits">' +
+    esc(u.aboutLink) + '</a></div></div></header>' +
+    printContents + '<div class="reader-layout"><aside class="reader-rail"><nav id="reader-index-' + lang + '" aria-label="' +
+    esc(u.contents) + '"><div class="reader-index-heading"><h2>' + esc(u.contents) +
+    '</h2><button data-leave type="button" aria-label="' + esc(u.back) + '" title="' + esc(u.back) + '">' +
+    (lang === "ar" ? "↪" : "↩") + ' PCT</button><button data-dismiss type="button" hidden>' + esc(app("window.close")) +
+    '</button></div><input type="search" placeholder="' + esc(u.search) + '" aria-label="' + esc(u.search) +
+    '"><button data-clear hidden type="button">' + esc(u.clear) + '</button><p role="status" class="reader-sr" data-count-label="' +
+    esc(u.matches) + '"></p><p data-empty hidden>' + esc(u.empty) + '</p><div class="reader-nav-list">' + nav + '</div>' +
+    '<button data-print type="button">' + esc(u.print) + '</button><p class="reader-edition">' +
+    'PCT · v' + esc(json("src-tauri/tauri.conf.json").version) + '</p></nav></aside><main class="reader-articles">' +
+    articles + '</main><aside class="reader-outline" aria-label="' + esc(u.onPage) +
+    '"><h2>' + esc(u.onPage) + '</h2><div data-outline></div><div data-see-also></div>' +
+    '<button type="button" data-find>' + esc(u.search) + ' <kbd>/</kbd></button></aside></div>' +
+    '<dialog class="reader-index-dialog" aria-label="' + esc(u.contents) + '"></dialog>' +
+    '<dialog class="reader-zoom" aria-label="' + esc(u.outputFigures) + '"><div class="reader-photo-header">' +
+    '<b></b><button type="button" data-zoom data-enlarge="' + esc(u.enlarge) + '" data-fit="' + esc(u.fit) +
+    '">' + esc(u.enlarge) + '</button><button type="button" data-close-photo>' + esc(app("window.close")) +
+    '</button></div><div class="reader-photo" tabindex="0"></div></dialog></div></template>';
 }
 
 export function buildManual({ check = false } = {}) {
@@ -140,22 +161,37 @@ export function buildManual({ check = false } = {}) {
     validateLocale(lang, source, en);
     return localePane(lang, source, json("web/i18n/" + lang + ".json"));
   }).join("\n");
-  const body = '<div class="pct-reader"><div class="reader-live"></div>' + panes + '</div>';
-  const css = read("web/styles/tokens.css") + "\n" + read("web/manual/manual.css");
-  const js = read("web/manual/manual.js");
+  // One offline set shared by all languages, including the embedded reader.
+  const marks = [["terminal", "obsidian"], ["daylight", "daylight"], ["retro", "retro"]]
+    .map(([theme, name]) => ' data-' + theme + '="data:image/svg+xml;base64,' +
+      Buffer.from(read("assets/icon-" + name + ".svg")).toString("base64") + '"').join("");
+  const body = '<div class="pct-reader"' + marks + '><div class="reader-live"></div>' + sharedDecks() + panes + '</div>';
+  const css = ["web/styles/tokens.css", "web/styles/launch.css", "web/manual/manual.css"].map(read).join("\n");
+  // Give a visible progress update a frame before laying out the selected
+  // language. Background tabs must still open when animation frames pause.
+  const js = read("web/src/prepaint.js") + '\nwindow.addEventListener("DOMContentLoaded", async function () {\n' +
+    '  window.pcalcOpening?.advance(2);\n' +
+    '  if (window.pcalcOpening?.visible() && !document.hidden) await new Promise(resolve => {\n' +
+    '    const timer = setTimeout(resolve, 150);\n' +
+    '    requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); resolve(); }));\n' +
+    '  });\n  try {\n' + read("web/manual/manual.js") +
+    '\n  } catch (error) { window.pcalcStartupHelp(); throw error; }\n' +
+    '  window.pcalcOpening?.finish();\n}, { once: true });\n';
   const csp = "default-src 'none'; script-src 'sha256-" + hash(js) + "'; style-src 'sha256-" +
-    hash(css) + "'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
-  const html = '<!DOCTYPE html>\n<html lang="en" data-theme="terminal"><head><meta charset="UTF-8">\n' +
+    hash(css) + "'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  const html = '<!DOCTYPE html>\n<html lang="en" data-theme="terminal" data-reader-start><head><meta charset="UTF-8">\n' +
     '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">\n' +
     '<meta http-equiv="Content-Security-Policy" content="' + csp + '">\n<title>PCT · ' + en.ui.title +
-    '</title>\n<style>' + css + '</style>\n</head><body class="manual-page">\n' + body +
-    '\n<script>' + js + '</script>\n</body></html>\n';
-  if (check) assert.equal(read("web/manual/index.html") === html, true, "Manual is stale. Run build-manual.mjs.");
+    '</title>\n<link rel="icon" type="image/svg+xml">\n<script>' + js + '</script>\n<style>' + css +
+    '</style>\n</head><body class="manual-page">\n' + body + '\n</body></html>\n';
+  const digest = bytes => createHash("sha256").update(bytes).digest("hex");
+  const sha256 = digest(html);
+  if (check) assert.equal(digest(readFileSync(new URL("web/manual/index.html", root))), sha256, "Manual bytes are stale. Run build-manual.mjs.");
   else writeFileSync(new URL("web/manual/index.html", root), html, "utf8");
-  return { body, bytes: Buffer.byteLength(html) };
+  return { body, bytes: Buffer.byteLength(html), sha256 };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { bytes } = buildManual({ check: process.argv.includes("--check") });
-  console.log("Manual OK: " + languageMenu.length + " languages × " + chapterOrder.length + " chapters, " + bytes + " bytes.");
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) {
+  const { bytes, sha256 } = buildManual({ check: process.argv.includes("--check") });
+  console.log("Manual OK: " + languageMenu.length + " languages × " + chapterOrder.length + " chapters, " + bytes + " bytes, SHA-256 " + sha256 + ".");
 }

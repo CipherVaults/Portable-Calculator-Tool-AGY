@@ -22,11 +22,17 @@ export async function bundleUiCases({ page, loc, key, menu, field, open, tab, ob
         await field("#sci-distribution-x", "0,1,2");
         await key("exe");
         await loc('#card-scientific[data-lcd-tab="result"]').waitFor();
-        const text = await read(".lcd-content");
-        return text
-          .match(/\[([^\]]+)\]/)?.[1]
-          .split(",")
-          .map((s) => Number(s.trim()));
+        const target = ".lcd-content .distribution-answer > strong";
+        await loc(target).waitFor({ state: "visible" });
+        const text = (await read(target)).trim();
+        const list = /^\[([^\]]+)\]$/.exec(text);
+        if (!list) throw Error("Missing displayed probability list: " + text);
+        return list[1].split(";").map(s => {
+          const number = s.trim().replaceAll("−", "-").replace(/\s*×\s*10\^([+-]?\d+)$/, "e$1");
+          if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(number))
+            throw Error("Invalid displayed probability: " + s);
+          return Number(number);
+        });
       },
       1e-12,
     );
@@ -43,7 +49,7 @@ export async function bundleUiCases({ page, loc, key, menu, field, open, tab, ob
       }
       await loc(".lcd-content button[type=submit]").click();
       await loc(".lcd-content canvas").waitFor();
-      return loc(".lcd-content table tr").evaluateAll(
+      return loc(".lcd-content .prob-frequencies tbody tr").evaluateAll(
         (trs, { kind, sides }) =>
           Object.fromEntries(
             trs.map((tr) => {
@@ -76,12 +82,14 @@ export async function bundleUiCases({ page, loc, key, menu, field, open, tab, ob
     }
     await field("[data-graph-field=region]", c.req.region || "union");
     await key("exe");
+    await loc(".ig-window[data-review]").waitFor();
     if (c.req.functions.length > count) {
+      await key("exe");
       await tab("functions");
       await field("[data-graph-field=y" + count + "]", c.req.functions[count].expression);
       await key("exe");
+      await loc(".ig-window[data-review]").waitFor();
     }
-    await soft("View window");
     for (const [k, v] of Object.entries(c.req.window)) await field("[data-graph-field=" + k + "]", v);
     await key("exe");
     await loc(".lcd-content canvas").waitFor();
@@ -279,6 +287,9 @@ export async function bundleUiCases({ page, loc, key, menu, field, open, tab, ob
     ["12", true, true],
     async () => {
       await open("sheet");
+      await key("settings");
+      await menu(/angle unit/i);
+      await menu("RAD");
       await tab("formula");
       await loc(".lcd-content input[type=file]").setInputFiles({
         name: "curve.csv",
@@ -295,7 +306,7 @@ export async function bundleUiCases({ page, loc, key, menu, field, open, tab, ob
       const csv = await readFile(await (await download).path(), "utf8");
       await tab("chart");
       await loc(".lcd-content canvas").waitFor();
-      return [result, true, csv.startsWith("3,4,12")];
+      return [result, true, csv === "PCT-Worksheet,1,rad,value\r\n3,4,12\r\n4,5,0"];
     },
   );
   await observe(

@@ -10,64 +10,82 @@
   color: var(--reader-ink); background: var(--reader-shell); font: 1rem/1.55 var(--font-ui);
   letter-spacing: normal; text-align: start; min-inline-size: 0;
 }
-.reader-pane { display: flex; flex-direction: column; block-size: 100dvh; }
+.reader-pane { min-inline-size: 0; overflow: visible; }
+.reader-dialog { overflow: auto; overscroll-behavior: contain; }
+html:has(.reader-dialog[open]), body[data-manual-open] { overflow: hidden; }
+html:has(.reader-index-dialog[open]), body:has(.reader-index-dialog[open]), .reader-dialog:has(.reader-index-dialog[open]) { overflow: hidden; }
+.reader-index-dialog {
+  margin-block: 0; margin-inline: 0 auto; padding: 0; border: 0;
+  inline-size: min(100%, 24rem); max-inline-size: 100%; block-size: 100dvh; max-block-size: 100dvh;
+  background: var(--reader-nav); color: var(--reader-ink); overflow: auto; overscroll-behavior: contain;
+}
+.reader-index-dialog::backdrop { background: var(--reader-shell); opacity: .78; }
+.reader-index-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-block-end: .75rem; }
+.reader-index-heading h2 { margin: 0; font-size: 1.3rem; }
+.reader-edition { font-size: .85rem; color: var(--reader-muted); }
 .reader-header { padding: 1.05rem clamp(1rem,3vw,3rem); border-block-end: 1px solid var(--reader-edge); }
-.reader-heading, .reader-languages, .reader-actions, .reader-lang-buttons { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
+.reader-heading, .reader-actions { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
 .reader-heading { justify-content: space-between; gap: 1rem; }
+.reader-heading .reader-actions select { field-sizing: content; }
+.reader-brand { display: flex; gap: .78rem; align-items: center; min-inline-size: 0; }
+.reader-mark { inline-size: 3.1rem; block-size: 3.1rem; flex: none; }
+.reader-brand > div { min-inline-size: 0; overflow-wrap: anywhere; }
+.reader-heading [data-return] { order: 1; }
 .reader-heading h1 { font: 700 clamp(1.45rem, 2.5vw, 2.2rem)/1.2 var(--font-ui); margin: .25rem 0; color: var(--reader-ink); }
 .reader-heading p { margin: 0; font-size: .95rem; color: var(--reader-muted); }
 .reader-heading .reader-product { font: 700 .76rem/1.1 var(--font-mono); letter-spacing: .045em; color: var(--reader-ink); }
+.reader-actions [data-contents] svg { display: none; }
 .reader-product span { color: var(--reader-active); }
-.reader-languages { margin-block-start: .85rem; gap: .7rem; }
-.reader-languages strong { font-size: .87rem; }
 .pct-reader :is(button, select, input) {
   font: inherit; background: var(--reader-well); color: var(--reader-ink); border: 1px solid var(--reader-edge);
-  border-radius: 4px; padding: .4rem .72rem; min-block-size: 2.15rem; text-transform: none; box-shadow: none;
+  border-radius: 4px; padding: .4rem .72rem; min-block-size: 2.75rem; min-inline-size: 0; max-inline-size: 100%; text-transform: none; box-shadow: none;
 }
 .pct-reader :is(button, select) { cursor: pointer; }
-.pct-reader .reader-lang-buttons button { min-inline-size: 2.5rem; font-size: .85rem; }
 .pct-reader input { inline-size: 100%; min-inline-size: 0; }
 .pct-reader input::placeholder { color: var(--reader-muted); opacity: 1; }
 .pct-reader button[aria-pressed="true"] { color: var(--reader-selected-ink); background: var(--reader-selection); font-weight: 700; }
 .pct-reader :is(button, select, input, a, article):focus-visible { outline: 3px solid var(--reader-active); outline-offset: 2px; }
-.reader-lang-select { display: none; }
-.reader-layout { flex: 1; min-block-size: 0; display: grid; grid-template-columns: clamp(12rem,24%,19rem) minmax(0,1fr); }
-.reader-layout nav {
-  overflow: auto; padding: 1.2rem clamp(.75rem,2vw,1.4rem); background: var(--reader-nav);
-  border-inline-end: 1px solid var(--reader-edge);
-}
-.reader-layout nav h2 { margin: 1.1rem 0 .6rem; font: 650 .85rem/1.4 var(--font-mono); color: var(--reader-muted); }
-.reader-layout nav a, .reader-articles article {
-  --rail: var(--reader-gold);
+.reader-layout { display: grid; grid-template-columns: clamp(13rem, 23%, 19rem) minmax(0, 1fr); align-items: start; }
+.reader-layout:has(.reader-rail[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.reader-rail { position: sticky; inset-block-start: 0; max-block-size: 100dvh; overflow: auto; background: var(--reader-nav); border-inline-end: 1px solid var(--reader-edge); }
+.pct-reader nav { padding: 1rem; }
+.pct-reader nav a, .reader-articles article {
+  --rail: var(--reader-rail-idle);
   --rail-inner: var(--reader-keyline, transparent);
   --rail-inner-width: 1px;
   position: relative; overflow-wrap: anywhere;
 }
-.reader-layout nav a {
-  display: flex; gap: .65rem; align-items: baseline; padding: .45rem .65rem; margin-block: .3rem;
+.pct-reader nav a {
+  display: flex; gap: .65rem; align-items: center; min-block-size: 2.75rem; padding: .45rem .65rem; margin-block: .3rem;
   border-inline-start: 4px solid var(--rail);
   border-radius: 2px; color: var(--reader-ink); text-decoration: none; font-size: .95rem;
 }
-.reader-layout small { font: 650 .77rem/1.3 var(--font-mono); }
-.reader-layout nav small { flex: 0 0 2.2ch; white-space: nowrap; }
-.reader-layout nav a[aria-current] { font-weight: 700; }
-.reader-layout .reading[data-id] {
-  --rail: var(--reader-emerald);
+.pct-reader small { font: 650 .77rem/1.3 var(--font-mono); }
+.pct-reader nav small { flex: 0 0 2.2ch; white-space: nowrap; }
+.pct-reader nav a[aria-current] { font-weight: 700; }
+.pct-reader .reading[data-id] {
+  --rail: var(--reader-rail-active);
   --rail-inner: var(--reader-halo);
   --rail-inner-width: 3px;
 }
-.reader-layout :is(article,nav a)[data-id]::before {
+.pct-reader :is(article,nav a)[data-id]::before {
   content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: var(--rail-inner-width);
   background: var(--rail-inner); pointer-events: none;
 }
-.reader-layout nav a.reading { background: var(--reader-halo); }
+.pct-reader nav a.reading { background: var(--reader-halo); }
 .reader-articles {
-  min-inline-size: 0; overflow: auto; padding: 0 clamp(.85rem,2.4vw,2rem) 1rem;
+  min-inline-size: 0; overflow: visible; padding: 0 clamp(.85rem,2.4vw,2rem) 1rem;
   border-block-start: clamp(.85rem,2.4vw,2rem) solid var(--reader-shell);
 }
 .reader-articles article {
   max-inline-size: 72rem; margin-inline: auto; margin-block: 0 1rem; background: var(--reader-card);
   padding: clamp(1rem,2.5vw,2.15rem); border: 1px solid var(--reader-edge); border-inline-start: 4px solid var(--rail); border-radius: 4px;
+}
+@media screen {
+  .reader-articles article:not(.reader-placed) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 100rem;
+  }
 }
 .reader-articles h2 {
   font: 700 .89rem/1.45 var(--font-mono); text-transform: uppercase; margin: 0 0 1.1rem;
@@ -75,12 +93,40 @@
 }
 .reader-articles article.reading h2 { color: var(--reader-active); }
 .reader-articles h3 { font: 700 clamp(1.3rem,2vw,1.85rem)/1.28 var(--font-ui); margin: 0 0 .65rem; color: var(--reader-ink); }
+.reader-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: .85rem 1.35rem;
+  list-style: none;
+  padding-inline-start: 0;
+  overflow-wrap: anywhere;
+}
+.reader-tools li { break-inside: avoid; }
+.reader-changes {
+  max-inline-size: 76ch;
+  overflow-wrap: anywhere;
+  margin-block: 1rem;
+  border-block: 1px solid var(--reader-page-line);
+}
+.reader-changes summary {
+  color: var(--reader-active);
+  font-weight: 600;
+  cursor: pointer;
+  min-block-size: 44px;
+  padding-block: .7rem;
+}
+.reader-changes ul { padding-inline-start: 1.35rem; margin-block: .25rem 1rem; }
+.reader-changes li + li { margin-block-start: .6rem; }
 .reader-articles p { max-inline-size: 76ch; margin: .5rem 0 1rem; font-size: 1.04rem; }
 .reader-articles hr { margin-block: 1.25rem; border: 0; border-block-start: 1px solid var(--reader-edge); }
 .reader-articles kbd { font: .88em/1.3 var(--font-mono); border: 1px solid var(--reader-edge); padding: .05em .25em; border-radius: 3px; white-space: normal; }
 .reader-graph { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap: 1.15rem; border-block-start: 1px solid var(--reader-edge); padding-block-start: 1rem; margin-block: 1rem; }
 .reader-graph figure { margin: 0; min-inline-size: 0; }
-.reader-table-wrap { overflow: auto; }
+.reader-table-wrap { max-inline-size: 100%; overflow-x: auto; }
+.reader-table-wrap bdi { white-space: nowrap; }
+.reader-adjacent { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem; border-block-start: 1px solid var(--reader-edge); padding-block-start: .5rem; }
+.reader-adjacent a { display: inline-flex; align-items: center; min-block-size: 2.75rem; color: var(--reader-active); }
+.reader-adjacent a[rel="next"] { margin-inline-start: auto; }
 .reader-articles table { border-collapse: collapse; inline-size: 100%; margin: 0 0 1rem; font-size: .92rem; }
 .reader-articles caption, .reader-graph figcaption { padding: 0 0 .55rem; text-align: start; font-weight: 700; color: var(--reader-ink); }
 .reader-articles :is(th,td) { padding: .32rem .6rem; border-block-end: 1px solid var(--reader-edge); text-align: start; }
@@ -98,39 +144,644 @@
 :root[data-theme="retro"] .reader-header { background: var(--reader-title); color: var(--reader-title-ink); }
 :root[data-theme="retro"] .reader-heading :is(h1,p,span) { color: var(--reader-title-ink); }
 :root[data-theme="retro"] .pct-reader :is(button,select,article) { border-radius: 0; }
-@media (max-width: 53rem) {
-  .reader-lang-buttons { display: none; } .reader-lang-select { display: inline-block; }
-  .reader-layout { grid-template-columns: minmax(10rem,28%) minmax(0,1fr); }
-}
-@media (max-width: 39rem) {
-  .reader-header { padding: .65rem .85rem; }
-  .reader-layout { display: flex; flex-direction: column; }
-  .reader-layout nav { max-block-size: 23dvh; border-inline-end: 0; border-block-end: 1px solid var(--reader-edge); padding: .55rem .8rem; }
-  .reader-layout nav h2 { margin-block: .4rem; }
-  .reader-languages { margin-block-start: .4rem; }
-  .reader-heading { gap: .4rem; }
-  .reader-articles { flex: 1; } .reader-graph { grid-template-columns: 1fr; }
+@media (max-width: 55rem), (max-height: 30rem) {
+  .reader-header { padding: .45rem .75rem; }
+  .reader-heading { gap: .36rem .5rem; container-type: inline-size; }
+  .reader-brand { gap: .5rem; }
+  .reader-mark { inline-size: clamp(2rem, 9vw, 2.5rem); block-size: auto; }
+  .reader-heading h1 { font-size: 1.125rem; margin: .2rem 0; }
+  .reader-dialog .reader-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .reader-heading [data-return] { order: 0; min-inline-size: 2.75rem; margin-inline-start: auto; }
+  .reader-actions { gap: .36rem; min-inline-size: 0; grid-column: 1 / -1; }
+  .reader-actions :is(button,select) { font-size: .88rem; padding-inline: .45rem; }
+  .reader-actions select { flex: 1 0 auto; }
+  @container (max-width: 23em) {
+    .reader-actions { flex-basis: 100%; }
+    .reader-actions select { padding-inline: .28rem; }
+    .reader-actions [data-contents] {
+      display: grid;
+      place-items: center;
+      min-inline-size: 2.75rem;
+      padding: .25rem;
+      flex: none;
+    }
+    .reader-actions [data-contents] svg { display: block; inline-size: 1.42rem; block-size: 1.42rem; }
+    .reader-actions [data-contents] span { display: none; }
+  }
+  @container (max-width: 17em) {
+    .reader-heading .reader-product { display: none; }
+    .reader-heading h1 { font-size: 1.06rem; }
+  }
+  .reader-actions [data-wide], .reader-rail { display: none; }
+  .reader-layout { display: block; }
+  .reader-articles { padding: .45rem clamp(.25rem, 1.5vw, .75rem); border: 0; }
+  .reader-articles article { padding: .9rem clamp(.6rem, 2.2vw, 1rem); }
+  .reader-graph { grid-template-columns: minmax(0, 1fr); }
 }
 @media (forced-colors: active) {
-  .reader-layout [data-id] { border-inline-start-color: GrayText; }
-  .reader-layout .reading[data-id] { border-inline-start-color: Highlight; outline: 1px solid Highlight; }
+  .pct-reader [data-id] { border-inline-start-color: GrayText; }
+  .pct-reader .reading[data-id] { border-inline-start-color: Highlight; outline: 1px solid Highlight; }
 }
 @media print {
-  body[data-manual-open] > :not(.reader-dialog), .reader-actions, .reader-languages, .reader-layout nav,
+  body[data-manual-open] > :not(.reader-dialog), .reader-actions, [data-return], .reader-rail, .reader-index-dialog, .reader-adjacent, .pct-reader nav,
   .pct-reader [data-empty], .reader-sr { display: none !important; }
-  .reader-dialog, .pct-reader, .reader-pane, .reader-layout, .reader-articles, .reader-live {
+  .reader-dialog[open], .pct-reader, .reader-pane, .reader-layout, .reader-articles, .reader-live {
     display: block; position: static; inline-size: auto; block-size: auto; max-block-size: none;
     margin: 0; padding: 0; overflow: visible; background: Canvas; color: CanvasText;
   }
+  html:has(.reader-dialog[open], .reader-index-dialog[open]), body:has(.reader-dialog[open], .reader-index-dialog[open]) { block-size: auto; overflow: visible; }
   .pct-reader .reader-articles article[hidden], .reader-articles article {
     display: block !important; border: 0; padding: 0; margin: 1rem 0; background: Canvas; color: CanvasText;
   }
   .pct-reader .reader-header, .pct-reader .reader-header *, .pct-reader .reader-articles :is(h2,h3,caption,figcaption) {
     background: Canvas !important; color: CanvasText !important;
   }
-  .reader-layout [data-id]::before { display: none; }
+  .pct-reader [data-id]::before { display: none; }
   .reader-graph, .reader-articles tr { break-inside: avoid; }
-  .reader-articles :is(h2,h3,caption,figcaption) { break-after: avoid; }
+  .reader-articles :is(h2,h3,caption,figcaption:not(:last-child)) { break-after: avoid; }
   .reader-articles thead { display: table-header-group; background: Canvas; }
   .reader-table-wrap { overflow: visible; }
+}
+
+/* A shallow binding on the page edge. Only the current chapter carries
+   the full selection accent, including on the right in Arabic. */
+@media screen {
+  .reader-header {
+    background-color: var(--reader-nav);
+    background-image: var(--plate-light);
+    border-color: var(--reader-page-line);
+    box-shadow: var(--plate-rim);
+  }
+  .reader-rail { border-color: var(--reader-page-line); }
+  .reader-rail, .reader-index-dialog { background-image: var(--plate-grain); }
+  .reader-heading .reader-product span { color: var(--reader-folio); }
+  .reader-articles article {
+    border-block-color: var(--reader-page-line);
+    border-inline-end-color: var(--reader-page-line);
+    box-shadow: var(--plate-lift);
+  }
+  .reader-articles article:not(.reading), .pct-reader nav a:not(.reading) {
+    --rail-inner: transparent;
+  }
+  .reader-articles h2 {
+    color: var(--reader-ink);
+    font: 650 clamp(1.2rem, 1.5vw, 1.53rem)/1.35 var(--font-ui);
+    text-transform: none;
+    letter-spacing: normal;
+    text-wrap: pretty;
+    margin-block-end: .86rem;
+  }
+  .reader-articles h2 small {
+    color: var(--reader-folio);
+    font: 650 .8rem/1.4 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    vertical-align: .14em;
+  }
+  .reader-articles :is(hr, td, th, .reader-adjacent, .reader-graph) { border-color: var(--reader-page-line); }
+  .reader-articles kbd {
+    box-decoration-break: clone;
+    background-color: var(--plate-button);
+    background-image: var(--plate-cap);
+    border-color: var(--reader-edge);
+    border-block-end-width: 2px;
+    color: var(--reader-ink);
+    font-weight: 600;
+  }
+  .reader-adjacent { padding-block-start: .8rem; }
+  .pct-reader a { text-underline-offset: .2em; }
+  .pct-reader nav small { color: var(--reader-muted); font-variant-numeric: tabular-nums; }
+  .pct-reader nav a.reading small { color: var(--reader-active); }
+  .pct-reader nav a:not(.reading):hover { background-color: var(--reader-card); }
+  .pct-reader :is(button, select) {
+    background-color: var(--plate-button);
+    background-image: var(--plate-cap);
+    box-shadow: var(--plate-lift);
+  }
+  .pct-reader :is(button, select):hover { border-color: var(--reader-active); }
+  .pct-reader input, .pct-reader button:active { box-shadow: var(--plate-socket); }
+  .pct-reader button[aria-pressed="true"] {
+    background-color: var(--reader-selection);
+    background-image: none;
+    box-shadow: var(--plate-socket);
+  }
+  :root:not([data-theme="retro"]) .reader-articles article { border-radius: .55rem; }
+  :root:not([data-theme="retro"]) .pct-reader :is(select, input, button) { border-radius: .42rem; }
+  :root[data-theme="retro"] .reader-articles article { box-shadow: var(--bevel-sunken); }
+  :root[data-theme="retro"] .reader-heading .reader-product span { color: var(--reader-title-ink); }
+  :root[data-contrast="more"] .pct-reader :is(article, .reader-rail, .reader-heading) {
+    border-block-color: var(--reader-edge);
+    border-inline-end-color: var(--reader-edge);
+  }
+  :root[data-contrast="more"] .reader-articles h2 small { color: var(--reader-ink); }
+}
+@media (forced-colors: active) {
+  .pct-reader .reading[data-id] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .pct-reader nav a[aria-current] { text-decoration: underline; }
+}
+
+/* A printed instruction label inside a molded surround. Keep the reading
+   area flat, follow text scaling and reserve the slim keyline for the edge. */
+@media screen {
+  :root[data-theme="terminal"] .reader-articles article {
+    font-size: 1.125rem;
+    line-height: 1.55;
+    max-inline-size: 58rem;
+    box-shadow: var(--label-edge);
+    border-radius: .56em;
+  }
+  :root[data-theme="terminal"] .reader-articles p {
+    font-size: 1em;
+    line-height: 1.55;
+    max-inline-size: 70ch;
+  }
+  :root[data-theme="terminal"] .reader-articles kbd {
+    background: var(--label-chip);
+    border-color: var(--reader-edge);
+    border-width: 1px;
+    border-radius: .24em;
+  }
+}
+@media screen and (forced-colors: none) {
+  :root[data-theme="terminal"] :is(.reader-header, .reader-rail, .reader-index-dialog) {
+    background-image: var(--plate-grain);
+  }
+  :root[data-theme="terminal"] .pct-reader nav a.reading small,
+  :root[data-theme="terminal"] .reader-articles h2 small {
+    color: var(--reader-folio);
+  }
+  :root[data-theme="terminal"] .reader-articles article.reading h2 small {
+    color: var(--reader-rail-active);
+  }
+  :root[data-theme="terminal"] .reader-articles :is(kbd, thead) {
+    background-color: var(--label-chip);
+  }
+  :root[data-theme="terminal"] .reader-articles kbd {
+    border-block-end-width: 2px;
+    box-shadow: var(--plate-lift);
+  }
+  :root[data-theme="terminal"] .reader-graph {
+    --reader-plot: var(--reader-graph-bed);
+    --reader-grid: var(--reader-graph-grid);
+    --reader-axis: var(--reader-graph-axis);
+    --reader-curve: var(--reader-graph-ink);
+  }
+}
+@media print {
+  .pct-reader :is(a, summary, kbd, h2 small, .reader-edition) {
+    color: CanvasText;
+    background: Canvas;
+    box-shadow: none;
+  }
+}
+
+
+/* The outer page scrolls once. The two reference columns have reserved
+   space, so no persistent toolbar sits on top of a paragraph or a chart. */
+.pct-reader a { color: var(--reader-active); text-underline-offset: .18em; }
+.pct-reader :is(a, button, label, select, summary) { overflow-wrap: anywhere; }
+.reader-articles h3[data-anchor] { margin-block: 1.8rem .66rem; font-size: 1.24em; text-wrap: pretty; }
+/* Keep the heading and its focus outline clear of the top edge on direct
+   links. The existing heading box still marks the saved reading position. */
+@media screen {
+  .reader-articles h3[data-anchor] { margin-block-start: .95rem; padding-block-start: .85rem; }
+   .reader-articles p :is(bdi[dir="ltr"], kbd, .reader-term) {
+    display: inline-block;
+    max-inline-size: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+  }
+  .reader-articles p .reader-term :is(bdi[dir="ltr"], kbd) { display: inline; }
+  .reader-articles .reader-table-wrap thead th { overflow-wrap: normal; word-break: normal; }
+  .reader-articles p bdi[dir="ltr"] {
+    font: 500 .95em/1.4 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+.reader-articles h3[data-anchor]:focus-visible { outline: 2px solid var(--reader-rail-active); outline-offset: .2rem; }
+.reader-articles .reader-table-wrap bdi { white-space: normal; overflow-wrap: anywhere; }
+.reader-table-wrap tbody :is(th,td) { vertical-align: top; line-height: 1.52; }
+.reader-table-wrap :is(td, th) { padding-block: .52em; }
+.reader-table-wrap thead th { font-weight: 650; }
+.reader-table-wrap caption {
+  font: 650 .85rem/1.4 var(--font-ui);
+  color: var(--reader-muted);
+  padding-block-start: .25em;
+}
+@media screen {
+  /* Keep the short coordinates together, including in a right-to-left sentence. */
+  .reader-articles [data-id="dynamic-graph"] .reader-illustrated p bdi,
+  .reader-articles .reader-formula-pairs bdi { white-space: nowrap; }
+  .reader-table-wrap:has(.reader-formula-pairs) { container-type: inline-size; }
+  @container (max-width: 24em) {
+    /* Put the result under its formula when either column would be too narrow. */
+    .reader-articles .reader-formula-pairs,
+    .reader-formula-pairs :is(caption, tbody, tr, td, th) { display: block; }
+    .reader-formula-pairs thead {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      clip-path: inset(50%);
+      overflow: hidden;
+    }
+    .reader-articles .reader-formula-pairs tbody th {
+      font-weight: 650;
+      border-block-end: 0;
+      padding-block: .32em;
+    }
+    .reader-articles .reader-formula-pairs tbody td {
+      padding-block: .34em .78em;
+    }
+  }
+}
+.reader-table-wrap kbd { display: inline; line-height: 1.75; }
+.reader-table-wrap .reader-fraction-key {
+  inline-size: 1.1em;
+  block-size: 1.1em;
+  vertical-align: -.17em;
+}
+@media screen {
+  .reader-table-wrap:has(.reader-fraction-key) { container-type: inline-size; }
+  @container (max-width: 28em) {
+    .reader-articles table:has(.reader-fraction-key) :is(th,td) {
+      overflow-wrap: normal;
+      padding-inline: .28em;
+    }
+    .reader-articles table:has(.reader-fraction-key) :is(kbd,td:last-child bdi) {
+      overflow-wrap: normal;
+    }
+    .reader-articles table:has(.reader-fraction-key) td:last-child bdi { white-space: nowrap; }
+  }
+}
+.reader-articles ul { padding-inline-start: 1.25em; }
+.reader-articles li { margin-block: .42em; }
+.reader-articles h2 { text-wrap: balance; }
+.reader-articles [data-find] { display: none; }
+.reader-category {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: .4em; color: var(--reader-folio);
+  font-size: .83rem; font-weight: 650; margin-block-end: .65rem;
+}
+.reader-route {
+  display: grid; gap: .4rem; font-size: .88em; line-height: 1.5;
+  padding-block: .75em; margin-block: .75rem 1.2rem;
+  border-block: 1px solid var(--reader-page-line);
+}
+.reader-route > div { display: flex; align-items: baseline; gap: .35em .58em; flex-wrap: wrap; }
+.reader-route b { color: var(--reader-muted); font-weight: 550; margin-inline-end: .28em; }
+.reader-route i { color: var(--reader-folio); font-style: normal; }
+.reader-pane[dir="rtl"] :is(.reader-route i, .reader-adjacent a::before, .reader-adjacent a::after) { transform: scaleX(-1); }
+.reader-articles .reader-note {
+  border-inline-start: .22em solid var(--reader-folio); margin: 1.1em 0 1.45em;
+  padding: .2em 1em .23em;
+}
+.reader-note > strong { color: var(--reader-folio); font-size: .93em; }
+.reader-articles .reader-note p { margin-block: .1em; }
+.reader-related { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4em 1em; font-size: .93em; }
+.reader-articles .reader-related { margin-block: 1.55em 1em; }
+.reader-related strong { color: var(--reader-muted); }
+.reader-sources { font-size: .9em; margin-block-end: .7rem; }
+.reader-sources summary { font-weight: 600; color: var(--reader-active); cursor: pointer; }
+.reader-sources li, .reader-file { font-family: var(--font-mono); user-select: text; }
+.reader-articles .reader-file { font-size: .86em; }
+.reader-articles .reader-route kbd { white-space: normal; }
+.reader-adjacent { gap: .35rem 1.4rem; font-size: .92em; }
+.reader-adjacent a { gap: .42rem; text-decoration: none; }
+.reader-adjacent a:hover { text-decoration: underline; }
+.reader-adjacent a[rel=prev]::before { content: "←"; }
+.reader-adjacent a[rel=next]::after { content: "→"; }
+.reader-articles article .reader-hit { outline: 2px solid var(--reader-folio); outline-offset: -2px; }
+.reader-articles article tr.reader-hit { background-color: var(--reader-halo); }
+
+.reader-illustrated, .reader-pair {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr));
+  gap: 1rem 1.45rem;
+  margin-block: .7rem 1.3rem;
+}
+.reader-illustrated > div { min-inline-size: 0; }
+.reader-illustrated > div > p:first-child { margin-block-start: 0; }
+.reader-plate, .reader-keypad, .reader-diagram {
+  margin: .9em auto 1.25em; inline-size: 100%;
+  min-inline-size: 0; max-inline-size: 38rem;
+}
+.reader-illustrated figure, .reader-pair figure { margin-block: .1rem; }
+.reader-lcd, .reader-keypad { max-inline-size: 25rem; }
+.reader-pair .reader-lcd { align-self: start; }
+.reader-articles .reader-plate figcaption, .reader-diagram figcaption, .reader-keypad figcaption {
+  color: var(--reader-muted); font-size: .82em; line-height: 1.45; margin-block-start: .45rem;
+}
+.reader-plate figcaption b { color: var(--reader-ink); font-weight: 600; padding-inline-end: .25em; }
+.reader-plate figcaption { unicode-bidi: isolate; }
+.reader-keypad figcaption label { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5em; align-items: center; }
+.reader-keypad figcaption select { font-size: 1em; }
+.pct-reader button[data-magnify] {
+  inline-size: 100%; padding: 0; display: block; overflow: hidden;
+  cursor: zoom-in; position: relative; min-block-size: 0; border: 1px solid var(--reader-page-line);
+  background: transparent; box-shadow: none;
+}
+.pct-reader .reader-lcd button[data-magnify] {
+  padding: .32rem; border-color: var(--reader-edge); background: var(--reader-graph-bed, var(--reader-shell)); box-shadow: inset 0 1px var(--reader-edge);
+}
+.pct-reader [data-magnify] img { display: block; inline-size: 100%; block-size: auto; }
+.pct-reader button[data-magnify]:hover { outline: 2px solid var(--reader-active); outline-offset: 2px; }
+.reader-diagram { max-inline-size: 29rem; text-align: center; }
+.reader-diagram svg {
+  display: block; direction: ltr; inline-size: 100%; color: var(--reader-ink);
+  font: 13px/1.2 var(--font-ui); text-anchor: middle; overflow: visible;
+}
+.reader-diagram text { fill: currentColor; }
+.reader-diagram .axes { fill: none; stroke: currentColor; stroke-width: 1.25; }
+.reader-diagram .curve, .reader-diagram .dashed {
+  fill: none; stroke: var(--reader-active); stroke-width: 2.6;
+}
+.reader-diagram .dashed { stroke-dasharray: 5 4; stroke-width: 1.6; }
+.reader-diagram .open { fill: var(--reader-card); stroke: var(--reader-folio); stroke-width: 2.5; }
+.reader-diagram .mark, .reader-diagram .gold { fill: var(--reader-folio); }
+.reader-diagram .tint { fill: var(--reader-active); }
+.reader-diagram .fill { fill: var(--reader-active); opacity: .18; }
+.reader-diagram .muted { fill: none; stroke: currentColor; stroke-width: 1.3; }
+
+html:has(.reader-zoom[open]), body:has(.reader-zoom[open]), .reader-dialog:has(.reader-zoom[open]) { overflow: hidden; }
+.reader-zoom {
+  padding: 0; margin: auto; background: var(--reader-shell); color: var(--reader-ink);
+  border: 1px solid var(--reader-edge); border-radius: .52rem; overflow: hidden;
+  inline-size: min(70rem,94vw); block-size: min(54rem,90dvh);
+  max-inline-size: 100vw; max-block-size: 100dvh;
+}
+.reader-zoom::backdrop { background: var(--reader-shell); opacity: .87; }
+.reader-zoom[open] { display: grid; grid-template-rows: auto minmax(0,1fr); }
+.reader-photo-header { display: flex; align-items: center; gap: .72rem; flex-wrap: wrap; padding: .6rem; }
+.reader-photo-header b { flex: 1 0 min(100%,9em); overflow-wrap: anywhere; font-size: .9em; }
+.reader-photo { min-block-size: 0; min-inline-size: 0; display: flex; overflow: auto; overscroll-behavior: contain; direction: ltr; }
+.reader-photo img { margin: auto; flex: none; block-size: auto; inline-size: 100%; max-block-size: 100%; object-fit: contain; }
+.reader-photo.unscaled img { inline-size: max(140%,48rem); max-block-size: none; max-inline-size: none; }
+.reader-outline { display: none; }
+.reader-nav-list h3 {
+  padding-inline: .5rem; margin: .9rem 0 .3rem; color: var(--reader-folio);
+  font-size: .8rem; font-weight: 700; letter-spacing: .015em;
+}
+.reader-snippet { display: block; font-weight: 400; font-size: .85em; color: var(--reader-muted); }
+.pct-reader nav a { align-items: baseline; padding: .53rem .52rem; gap: .52rem; font-size: .92rem; margin-block: .06rem; }
+.reader-about { display: flex; align-items: center; min-block-size: 2.75rem; padding: .22rem .42rem; font-size: .95rem; }
+:root[data-theme=retro] .reader-heading .reader-about { color: var(--reader-title-ink); }
+.reader-layout:has(.reader-rail[hidden]) .reader-articles [data-find], .reader-index-dialog [data-dismiss] { display: block; }
+.reader-articles button[data-find] { font-size: .86rem; min-block-size: 2.5rem; padding: .25rem .7rem; }
+.reader-pane :is(.reader-index-dialog, .reader-rail) nav {
+  display: flex; flex-direction: column; block-size: 100dvh;
+}
+.reader-index-dialog .reader-nav-list, .reader-rail .reader-nav-list {
+  flex: 1 1 auto; min-block-size: 5rem; overflow-y: auto; padding: 0 .33rem .35rem; margin: .35rem -.3rem .6rem;
+  scrollbar-width: thin; overscroll-behavior: contain; scrollbar-color: var(--reader-edge) transparent;
+}
+.reader-rail .reader-edition, .reader-index-dialog .reader-edition, .reader-rail [role=status] {
+  margin-block: .6rem .1rem; font-size: .82em;
+}
+.reader-pane .reader-index-dialog nav > :not(.reader-nav-list), .reader-pane .reader-rail nav > :not(.reader-nav-list) { flex-shrink: 0; }
+.pct-reader nav [data-clear] { font-size: .85em; min-block-size: 2.4rem; margin-block-start: .35rem; }
+.reader-articles :is(th,td) :is(kbd,bdi) { overflow-wrap: anywhere; }
+.reader-articles bdi { unicode-bidi: isolate; }
+/* Keep each field together, including dates and signed amounts in RTL text. */
+.reader-field-list { display: flex; flex-wrap: wrap; gap: .12em .95em; }
+.reader-field-list > span { max-inline-size: 100%; min-inline-size: 0; }
+.reader-route i { display: inline-block; }
+
+@media screen {
+  .reader-heading, .reader-layout { max-inline-size: 113rem; margin-inline: auto; }
+  .reader-header { padding: 1rem clamp(.75rem, 1.75vw, 2rem); }
+  .reader-heading h1 { font-size: clamp(1.3rem, 1.9vw, 2rem); }
+  .reader-articles article { margin-block: 0 1.8rem; max-inline-size: 58rem; }
+  .reader-articles article:last-of-type { min-block-size: 100dvh; }
+  .reader-articles h2 { font-size: clamp(1.5rem, 2vw, 2.05rem); font-weight: 690; }
+  .reader-articles article.reading h2 { color: var(--reader-ink); }
+  .reader-articles p { font-size: 1.075rem; }
+  .reader-articles article .reader-diagram text { font-size: 13px; }
+  .reader-articles table tbody th:has(> kbd) { min-inline-size: 5rem; }
+  .reader-articles :is(th,td) a { font-weight: 600; }
+  :root[data-theme=terminal] .reader-articles article { max-inline-size: 58rem; }
+  .reader-rail { min-inline-size: 0; }
+  .reader-layout:has(.reader-rail[hidden]) .reader-articles article { max-inline-size: 76rem; }
+  .reader-layout:has(.reader-rail[hidden]) .reader-articles article p { max-inline-size: 82ch; }
+  .reader-outline { scrollbar-width: thin; }
+}
+@media screen and (min-width: 76rem) and (min-height: 30.01rem) {
+  .reader-layout:not(:has(.reader-rail[hidden])) {
+    grid-template-columns: minmax(16rem,1.08fr) minmax(0,3.45fr) minmax(13.8rem,.94fr);
+    gap: 0;
+  }
+  .reader-layout:not(:has(.reader-rail[hidden])) .reader-outline {
+    display: block; position: sticky; inset-block-start: 0; max-block-size: 100dvh; overflow: auto;
+    min-inline-size: 0; padding-block: clamp(1rem,2.35vw,2rem) 2rem;
+    padding-inline: .45rem clamp(.7rem,1.3vw,1.3rem); overflow-wrap: anywhere;
+  }
+  .reader-outline h2 { color: var(--reader-folio); font-size: .95rem; margin: 0 0 .85em; }
+  .reader-outline a {
+    display: block; text-decoration: none; color: var(--reader-muted); font-size: .94rem;
+    padding: .52em .75em; line-height: 1.35; border-inline-start: 2px solid var(--reader-page-line);
+  }
+  .reader-outline .reader-leaf { font-weight: 650; color: var(--reader-ink); }
+  .reader-outline a[aria-current] { color: var(--reader-ink); background: var(--reader-halo); border-color: var(--reader-rail-active); }
+  .reader-outline a:hover { text-decoration: underline; }
+  .reader-outline .reader-related { display: block; margin-block: 1.4rem; }
+  .reader-outline .reader-related a { border: 0; color: var(--reader-active); padding-inline-start: 0; }
+  .reader-outline .reader-related strong { display: block; color: var(--reader-folio); margin-block-end: .3rem; }
+  .reader-outline [data-find] { font-size: .9em; }
+}
+@media screen and (max-width: 75.99rem) {
+  .reader-articles article { padding-inline: clamp(.7rem,2.1vw,1.9rem); }
+}
+@media screen and (min-width:55.01rem) {
+  .reader-layout:has(.reader-rail[hidden]) .reader-articles { border-block-start-width: 1.2rem; }
+}
+@media screen and (max-width:55rem), screen and (max-height:30rem) {
+  .reader-header { padding: .55rem .72rem; }
+  .reader-heading h1 { font-size: 1.15rem; }
+  .reader-articles article { margin-block-end: 1rem; }
+  .reader-articles h2 { font-size: 1.45rem; }
+  .reader-category { margin-block-end: .32rem; }
+  .reader-articles .reader-table-wrap :is(th, td) { padding-inline: .38rem; }
+  .reader-articles article .reader-table-wrap :is(th,td) { min-inline-size: 0; }
+  .reader-articles .reader-table-wrap { overscroll-behavior-inline: contain; }
+  .reader-route { font-size: .84em; gap: .4rem; }
+  .reader-articles .reader-route div { gap: .25rem .47rem; }
+  .reader-about { font-size: .85rem; }
+  .reader-articles .reader-route i { font-size: 1em; }
+  .reader-articles h3[data-anchor] { font-size: 1.15em; }
+  .reader-articles figure { max-inline-size: 100%; }
+  .reader-zoom { inline-size: 100vw; block-size: 100dvh; }
+  .reader-photo-header { gap: .4rem; }
+  .reader-photo-header :is(b,button) { font-size: .85rem; }
+}
+@media screen and (max-width: 40rem) {
+  .reader-heading .reader-about { display: none; }
+  .reader-illustrated, .reader-pair { grid-template-columns: minmax(0,1fr); }
+  .reader-articles table { font-size: .86rem; }
+    .reader-articles h2 { font-size: clamp(1.06rem,6vw,1.45rem); hyphens: auto; }
+}
+@media screen and (max-height: 28rem) {
+  .reader-index-dialog nav { min-block-size: 18rem; }
+  .reader-index-dialog .reader-edition { display: none; }
+  .reader-index-dialog nav { padding: .45rem; }
+}
+@media (forced-colors: active) {
+  .reader-outline a[aria-current], .reader-articles article .reader-hit { outline: 2px solid Highlight; }
+  .reader-diagram svg * { forced-color-adjust: auto; }
+  .reader-diagram :is(.curve, .dashed, .open, .muted) { stroke: CanvasText; }
+  .reader-diagram :is(.tint,.gold,.mark) { fill: Highlight; stroke: CanvasText; }
+}
+@page { size: auto; margin: 16mm 14mm; }
+@media print {
+  .reader-outline, .reader-about, .reader-zoom, .reader-articles [data-find], .reader-keypad label { display: none !important; }
+  .reader-articles { font-size: 10.6pt; }
+  .reader-articles article { margin-block: 1.5rem .5rem; padding-block-start: 0; }
+  /* The first chapter follows the contents on a fresh sheet. Later
+     headings stay with their routes without forcing a nearly empty page
+     when a previous chapter ends just past a page boundary. */
+  .reader-articles article[data-id=quick-start] { break-before: page; }
+  .reader-articles article + article .reader-category { border-block-start: 1px solid GrayText; padding-block-start: .7rem; }
+  .reader-articles article:first-child { margin-block-start: 0; }
+  .reader-articles h2 { font: 700 18pt/1.25 var(--font-ui); text-transform: none; }
+  .reader-articles h3[data-anchor] { font-size: 12.5pt; margin-block-start: 12pt; }
+  .reader-articles p, :root .reader-articles :is(td, th, caption, li, tr, .reader-category, b, strong, figcaption, small, a, kbd, span, summary) {
+    color: CanvasText !important; font-size: 1em; background: Canvas; box-shadow: none;
+  }
+  .reader-articles table { table-layout: auto; font-size: 9pt; }
+  .reader-articles .reader-table-wrap :is(bdi, kbd) { overflow-wrap: anywhere; white-space: normal; }
+  .reader-articles .reader-table-wrap :is(th, td) { padding: .3em .48em; }
+  .reader-illustrated, .reader-pair { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .reader-articles figure, .reader-articles .reader-pair, .reader-note, .reader-route { break-inside: avoid; }
+  .reader-articles .reader-plate { max-inline-size: 130mm; }
+  .reader-articles :is(.reader-keypad, .reader-diagram, .reader-lcd) { max-inline-size: 86mm; }
+  .reader-articles article { --reader-page-line: GrayText; --reader-ink: CanvasText; --reader-folio: CanvasText; --reader-active: CanvasText; }
+  .reader-articles :is(svg, img) { print-color-adjust: exact; }
+  .reader-articles article .reader-hit { outline: 0; }
+  .reader-articles .reader-route, .reader-articles .reader-category { break-after: avoid; }
+}
+
+/* The folio always reads left to right. Space its edge facing the title,
+   including in Arabic where the chapter name is on its left. */
+.reader-articles h2 small { margin-inline-end: .35em; unicode-bidi: isolate; }
+.reader-articles:dir(rtl) h2 small { margin-inline: .55em 0; }
+.reader-articles .reader-plate figcaption b { display: inline-block; padding-inline-end: .6em; }
+.reader-articles [dir=ltr], .reader-articles kbd { unicode-bidi: isolate; }
+.reader-articles .reader-table-wrap tbody :is(th, td):has(bdi) { font-variant-numeric: tabular-nums; }
+.reader-articles .reader-table-wrap th:has(kbd) { font-weight: 550; }
+.reader-articles :is(td,th) { hyphens: auto; }
+.reader-articles :is(bdi,kbd) { hyphens: none; }
+:root .reader-nav-list a small { line-height: 1.6; }
+.reader-articles .reader-table-wrap { min-inline-size: 0; }
+
+@media screen and (min-width: 76rem) {
+  .reader-articles { padding-inline: clamp(1rem,1.5vw,1.8rem); }
+}
+
+/* Captions that duplicate the section heading stay available to table readers. */
+.reader-articles h3 + .reader-table-wrap caption.reader-repeated {
+  position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); padding: 0;
+}
+.reader-paper-index { display: none; }
+@media print {
+  @page {
+    @bottom-left { content: "PCT   /   AGY-100 PRO"; font: 8pt sans-serif; }
+    @bottom-right {
+      content: counter(page) "   /   " counter(pages);
+      direction: ltr;
+      unicode-bidi: isolate;
+      text-align: end;
+      font: 8pt sans-serif;
+    }
+  }
+  .reader-paper-index { display: block; font-size: 10pt; }
+  .reader-paper-index > div { column-count: 2; column-gap: 9mm; }
+  .reader-paper-index section { break-inside: avoid; margin-block-end: 3mm; }
+  .reader-paper-index h2 { margin-block: .5em; font-size: 15pt; }
+  .reader-paper-index h3 { margin: 0 0 .38em; font-size: 11pt; border-block-end: 1px solid GrayText; }
+  .reader-paper-index a { display: flex; gap: .6em; text-decoration: none; padding-block: .12em; }
+  .reader-paper-index bdi { font: 9pt/1.7 monospace; }
+  .reader-related { break-before: avoid; break-inside: avoid; }
+  /* Keep the short closing chapter with its links. A table ending near
+     the bottom of a Letter sheet can strand those links on another page. */
+  .reader-articles article[data-id="about-credits"] { break-inside: avoid; }
+  .reader-articles .reader-table-wrap { display: block; }
+  /* Keep short comparisons together. Long reference tables repeat their
+     headings and can flow onto as many sheets as the language requires. */
+  .reader-articles .reader-table-wrap:not(:has(tbody > tr:nth-child(6))) { break-inside: avoid; }
+  .reader-articles .reader-key-reference { break-inside: avoid; }
+  .reader-articles .reader-key-reference .reader-table-wrap th kbd { white-space: nowrap; }
+  /* Keep column labels with the first data row even when a long table
+     spans pages. Chromium may otherwise print the heading alone twice. */
+  .reader-articles thead + tbody, .reader-articles thead + tbody > tr:first-child { break-before: avoid; }
+  .reader-articles thead tr { break-after: avoid; }
+  .reader-articles tbody > tr:first-child { break-after: avoid; }
+  .reader-articles tbody > tr:last-child { break-before: avoid; }
+  .reader-articles :is(p,li) { widows: 3; orphans: 3; }
+  /* Keep both orders next to the command table. A line break after #
+     can otherwise separate the function name from its arguments. */
+  .reader-articles .reader-draw-example { break-before: avoid; break-inside: avoid; }
+  .reader-articles .reader-draw-example bdi { white-space: nowrap; }
+  /* Keep each short test specification legible alongside its evidence.
+     In particular, a sample mean and its value belong on the same line. */
+  .reader-articles article[data-id="statistics-lab"] p { break-inside: avoid; }
+  .reader-articles article[data-id="statistics-lab"] h3[data-anchor] + p:has(+ figure) { break-after: avoid; }
+  .reader-articles article[data-id="statistics-lab"] p :is(bdi[dir="ltr"], kbd, .reader-term) {
+    display: inline-block;
+    max-inline-size: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+  }
+  .reader-articles article[data-id="statistics-lab"] p .reader-term :is(bdi[dir="ltr"], kbd) { display: inline; }
+  .reader-articles :is(thead,caption,h2,h3,.reader-category,.reader-route) { break-after: avoid; }
+  .reader-sources { break-inside: avoid; }
+  .reader-articles figure, .reader-articles .reader-illustrated { break-inside: avoid; }
+}
+
+/* Close the one-file reader from the contents rail or a chapter, without
+   pinning a toolbar over the document on narrow screens. */
+.pct-reader [data-leave], .reader-jumps { display: none; }
+@media screen {
+  .reader-layout:has(.reader-rail[hidden]) .reader-jumps {
+    display: flex; flex-wrap: wrap; gap: .35rem; justify-content: end;
+  }
+  .reader-dialog .reader-layout [data-leave] {
+    display: block; padding: .25rem .55rem; min-block-size: 2.5rem;
+    font-size: .86rem; white-space: nowrap;
+  }
+  .reader-category, .reader-index-heading { flex-wrap: wrap; }
+  .reader-category > span { flex: 1 1 7rem; min-inline-size: 0; }
+  .reader-index-heading h2 { min-inline-size: 0; overflow-wrap: anywhere; }
+  .reader-index-heading button { margin-inline-start: auto; }
+}
+
+/* Printable paper is independent of the app finish. Canvas follows the
+   inherited screen color scheme unless the document opts into light here. */
+@media print {
+  :root:has(.manual-page, .reader-dialog[open]), body.manual-page, body[data-manual-open],
+  :root .reader-dialog[open], :root .pct-reader {
+    color-scheme: only light !important;
+    background: Canvas !important;
+    color: CanvasText !important;
+  }
+  :root .pct-reader, :root .reader-articles article {
+    --reader-active: var(--graph-paper-curve-1);
+    --reader-folio: var(--graph-paper-curve-3);
+    --reader-ink: CanvasText;
+    --reader-muted: var(--graph-paper-text);
+    --reader-graph-bed: Canvas;
+    --reader-page-line: var(--graph-paper-border);
+    --reader-card: Canvas;
+    --reader-shell: Canvas;
+    --reader-edge: var(--graph-paper-border);
+    --reader-halo: Canvas;
+  }
+  :root .pct-reader .reader-articles :is(h2,h3,thead th),
+  :root .pct-reader .reader-paper-index h3 { color: var(--graph-paper-axis) !important; }
+  :root .pct-reader .reader-articles h2 small,
+  :root .reader-paper-index bdi { color: var(--graph-paper-curve-1) !important; }
+  .reader-dialog[open]::backdrop { display: none; }
+  .reader-articles :is(.reader-plate, .reader-keypad, .reader-diagram) button,
+  .reader-articles svg { background: Canvas; border-color: var(--graph-paper-border); box-shadow: none; }
+  .reader-articles .reader-table-wrap :is(th,td) { border-color: var(--graph-paper-border); }
+  .reader-articles .reader-table-wrap thead tr { border-block-end: 1pt solid var(--graph-paper-axis); }
+  .reader-articles .reader-table-wrap thead th { font-weight: 700; }
+  .reader-articles .reader-route { border-color: var(--graph-paper-border); }
 }

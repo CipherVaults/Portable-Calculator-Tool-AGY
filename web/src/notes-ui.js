@@ -5,22 +5,23 @@
  */
 
 import { engineCall } from "./engine.js";
-import { byId, clearFieldError, el, setFieldError, trapTabKey } from "./dom.js";
-import { t } from "./i18n.js";
+import { byId, clearFieldError, copyToClipboard, el, setFieldError, onBackdropDismiss, trapTabKey } from "./dom.js";
+import { formatLocaleNumber, getCurrentLocale, t } from "./i18n.js";
+import { platformCapabilities } from "./platform-capabilities.js";
 import {
   CURRENT_SCHEMA_VERSION,
+  MAX_HISTORY_PROTECTED,
   MAX_NOTE_BODY_BYTES,
   MAX_NOTE_HEADLINE_CHARS,
   NOTE_PRESETS,
   byteLengthUtf8,
-  checkNoteLimits,
 } from "./storage-core.js";
-import { deleteNote, loadNote, saveNote } from "./storage.js";
+import { commitNoteEdit, loadNote } from "./storage.js";
 
 function formatBytesCompact(bytes) {
-  if (bytes < 1024) return bytes + " B";
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KiB";
-  return (bytes / (1024 * 1024)).toFixed(2) + " MiB";
+  if (bytes < 1024) return formatLocaleNumber(bytes) + " B";
+  if (bytes < 1024 * 1024) return formatLocaleNumber((bytes / 1024).toFixed(1)) + " KiB";
+  return formatLocaleNumber((bytes / (1024 * 1024)).toFixed(2)) + " MiB";
 }
 
 export function initNoteModal() {
@@ -37,208 +38,272 @@ export function initNoteModal() {
   const closeXBtn = byId("closeNoteXBtn");
   const cancelBtn = byId("cancelNoteBtn");
 
-  let activeContext = null;
-  let activePreset = "short";
-  let isReadOnly = false;
-  let lastTrigger = null;
+  const copyDraft = byId("copyNoteDraft");
+  copyDraft.addEventListener("click", async () => {
+    const text = [headlineInput.value, bodyInput.value].filter(Boolean).join("\n");
+    await copyToClipboard(text, copyDraft, t("action.copy"), t("action.copied"));
+    if (copyDraft.isConnected && !copyDraft.hidden) copyDraft.focus();
+  });
 
-  function renderPresetButtons() {
-    const btns = NOTE_PRESETS.map((p) => {
-      const btn = el("button", {
-        type: "button",
-        className: p.id === activePreset ? "mode-btn active" : "mode-btn",
-        text: t(p.labelKey),
-        attrs: { "aria-pressed": String(p.id === activePreset) },
-        dataset: { preset: p.id },
-      });
-      btn.addEventListener("click", () => {
-        activePreset = p.id;
-        renderPresetButtons();
-        updateCounters();
-      });
-      return btn;
+  const fields = byId("noteEditorFields"), actions = byId("noteActions");
+  const guideButton = byId("noteGuideBtn"), guide = byId("noteGuide");
+  const decision = byId("noteDecision"), prompt = byId("notePrompt");
+  const keep = byId("noteKeepBtn"), proceed = byId("noteProceedBtn"), progress = byId("noteProgress");
+  const isWeb = platformCapabilities().hostClass !== "native_desktop";
+  let context, pending, busy, lastField, activePreset;
+  const isOpen = () => !modal.classList.contains("hidden");
+  const dirty = () => Boolean(context && !context.readOnly &&
+    (headlineInput.value !== context.headline || bodyInput.value !== context.body));
+
+  function warnOnUnload(event) {
+    if (!dirty() && !busy) return;
+    event.preventDefault();
+    event.returnValue = true;
+  }
+
+  function syncUnload() {
+    // Native close and quit already consult noteOpen. The browser needs
+    // its own protection, only while there is a draft or pending write.
+    if (!isWeb) return;
+    if (busy || dirty()) window.addEventListener("beforeunload", warnOnUnload);
+    else window.removeEventListener("beforeunload", warnOnUnload);
+  }
+
+  function setGuide(open) {
+    guide.hidden = !open;
+    guideButton.setAttribute("aria-expanded", String(open));
+  }
+
+  function showError(message = "") {
+    copyDraft.hidden = !message || !dirty() || !(headlineInput.value || bodyInput.value);
+    errorBox.textContent = message;
+    errorBox.classList.toggle("hidden", !message);
+  }
+
+  function selectPreset(id) {
+    activePreset = id;
+    for (const btn of presetGroup.children) {
+      const selected = btn.dataset.preset === id;
+      btn.classList.toggle("active", selected);
+      btn.setAttribute("aria-pressed", String(selected));
+    }
+    updateCounters();
+  }
+
+  guideButton.addEventListener("click", () => setGuide(guide.hidden));
+  for (const preset of NOTE_PRESETS) {
+    const btn = el("button", {
+      type: "button", className: "mode-btn", text: t(preset.labelKey),
+      dataset: { preset: preset.id, i18n: preset.labelKey },
     });
-    presetGroup.replaceChildren(...btns);
+    btn.addEventListener("click", () => selectPreset(preset.id));
+    presetGroup.append(btn);
   }
 
   function updateCounters() {
-    const hVal = headlineInput.value;
-    const hChars = Array.from(hVal).length;
-    headlineCount.textContent = hChars + " / " + MAX_NOTE_HEADLINE_CHARS;
-
-    const bVal = bodyInput.value;
-    const bBytes = byteLengthUtf8(bVal);
-    const words = bVal.trim() ? bVal.trim().split(/\s+/).length : 0;
-    const presetObj = NOTE_PRESETS.find((p) => p.id === activePreset);
-    const presetNote =
-      presetObj && presetObj.softChars
-        ? " · " + t("note.presetGuide", { chars: presetObj.softChars.toLocaleString("en-US") })
-        : "";
-    bodyStats.textContent =
-      words.toLocaleString("en-US") +
-      " words · " +
-      formatBytesCompact(bBytes) +
-      " / 6.00 MiB" +
-      presetNote;
-
-    if (bBytes > MAX_NOTE_BODY_BYTES) {
-      setFieldError(bodyInput, t("note.errorTooLarge"));
-      saveBtn.disabled = true;
-    } else {
-      clearFieldError(bodyInput);
-      saveBtn.disabled = isReadOnly;
+    if (!context) return;
+    const count = Array.from(headlineInput.value).length;
+    headlineCount.textContent = formatLocaleNumber(count) + " / " + formatLocaleNumber(MAX_NOTE_HEADLINE_CHARS);
+    const body = bodyInput.value;
+    const bytes = byteLengthUtf8(body);
+    // Whitespace is not a word boundary in Chinese or Japanese. The
+    // character count also corresponds to the selected length guide.
+    let characters = 0;
+    for (let i = 0; i < body.length; i++, characters++) if (body.codePointAt(i) > 0xffff) i++;
+    const stats = [el("span", { text: t("note.characters") + " " + formatLocaleNumber(characters) })];
+    if (!["ja", "zh-Hans"].includes(getCurrentLocale())) {
+      let words = 0;
+      const run = /\S+/g;
+      while (run.test(body)) words++;
+      stats.push(el("span", { text: t("note.words") + " " + formatLocaleNumber(words) }));
     }
-
-    if (hChars > MAX_NOTE_HEADLINE_CHARS) {
-      setFieldError(headlineInput, t("note.errorHeadlineLong"));
-      saveBtn.disabled = true;
-    } else {
-      clearFieldError(headlineInput);
-    }
+    bodyStats.replaceChildren(...stats);
+    const preset = NOTE_PRESETS.find(p => p.id === activePreset);
+    const hint = preset?.softChars ? t("note.presetGuide", { chars: formatLocaleNumber(preset.softChars) }) : "";
+    byId("noteGuideDetails").replaceChildren(
+      el("span", { text: hint }),
+      el("bdi", { text: formatBytesCompact(bytes) + " / " + formatBytesCompact(MAX_NOTE_BODY_BYTES), attrs: { dir: "ltr" } }),
+    );
+    const tooLong = count > MAX_NOTE_HEADLINE_CHARS;
+    const tooBig = bytes > MAX_NOTE_BODY_BYTES;
+    if (tooLong) setFieldError(headlineInput, t("note.errorHeadlineLong"));
+    else clearFieldError(headlineInput);
+    if (tooBig) setFieldError(bodyInput, t("note.errorTooLarge"));
+    else clearFieldError(bodyInput);
+    saveBtn.disabled = context.readOnly || tooLong || tooBig || Boolean(busy);
+    syncUnload();
   }
 
-  function closeModal() {
+  function updateActions() {
+    const paused = Boolean(pending || busy);
+    fields.inert = paused;
+    actions.hidden = paused;
+    if (paused) copyDraft.hidden = true;
+    closeXBtn.disabled = Boolean(busy);
+    decision.hidden = !pending;
+    progress.hidden = !busy;
+    if (pending) {
+      const remove = pending.action === "delete";
+      prompt.textContent = t(remove ? "note.deletePrompt" : "note.discardPrompt");
+      proceed.textContent = t(remove ? "note.delete" : "note.discard");
+    }
+    progress.textContent = busy ? t(busy === "delete" ? "note.deleting" : "note.saving") : "";
+    syncUnload();
+  }
+
+  function resume() {
+    pending = null;
+    updateActions();
+    (lastField || headlineInput).focus();
+  }
+
+  function ask(action, after) {
+    if (!context || context.readOnly || busy || pending) return;
+    pending = { action, after };
+    updateActions();
+    keep.focus();
+  }
+
+  function finish(after) {
+    const trigger = context?.trigger;
+    const fallback = context?.relatedTrigger;
     modal.classList.add("hidden");
-    activeContext = null;
-    if (lastTrigger && typeof lastTrigger.focus === "function") {
-      lastTrigger.focus();
-    }
+    pending = busy = context = lastField = null;
+    fields.inert = false;
+    headlineInput.value = bodyInput.value = titleEl.textContent = "";
+    syncUnload();
+    // Saving a note can redraw History and replace its original button.
+    const target = trigger?.isConnected ? trigger : fallback?.();
+    target?.focus({ preventScroll: true });
+    if (after) after();
   }
 
-  async function openNoteEditor({ targetType, id, targetTitle, existingLink, onSaved, onDeleted, trigger }) {
-    lastTrigger = trigger || document.activeElement;
-    activeContext = { targetType, id, targetTitle, existingLink, onSaved, onDeleted };
-    isReadOnly = false;
-    errorBox.classList.add("hidden");
-    errorBox.textContent = "";
+  function requestClose(after) {
+    if (!isOpen()) return false;
+    if (busy) return true;
+    if (pending) resume();
+    else if (dirty()) ask("discard", after);
+    else finish(after);
+    return true;
+  }
+
+  async function openNoteEditor({ id, targetTitle, targetValue, existingLink, targetType, onCommitted, trigger, relatedTrigger }) {
+    if (context) return;
+    context = { id, targetType, onCommitted, trigger: trigger || document.activeElement, relatedTrigger };
+    const stored = await loadNote(id, true);
+    context.original = stored;
+    context.readOnly = Boolean(stored?._readOnly);
+    context.attached = Boolean(stored || existingLink);
+    titleEl.replaceChildren(el("bdi", { text: targetTitle || id }));
+    if (targetValue) titleEl.append(" · ", el("bdi", { text: targetValue, attrs: { dir: "ltr" } }));
+    headlineInput.value = stored?.headline ?? existingLink?.headline ?? "";
+    bodyInput.value = stored?.body ?? "";
+    // The DOM normalizes line breaks. Compare against what can be edited.
+    context.headline = headlineInput.value;
+    context.body = bodyInput.value;
+    headlineInput.readOnly = bodyInput.readOnly = context.readOnly;
+    deleteBtn.classList.toggle("hidden", !context.attached || context.readOnly);
+    showError(context.readOnly ? t("note.errorReadOnly") : "");
     clearFieldError(headlineInput);
     clearFieldError(bodyInput);
-
-    titleEl.textContent = targetTitle || id;
-    headlineInput.value = existingLink?.headline || "";
-    bodyInput.value = "";
-    headlineInput.disabled = false;
-    bodyInput.disabled = false;
-    saveBtn.disabled = false;
-    deleteBtn.classList.toggle("hidden", !existingLink);
-
-    const stored = await loadNote(id);
-    if (stored && stored._readOnly) {
-      isReadOnly = true;
-      headlineInput.disabled = true;
-      bodyInput.disabled = true;
-      saveBtn.disabled = true;
-      deleteBtn.classList.add("hidden");
-      errorBox.textContent = t("note.errorReadOnly");
-      errorBox.classList.remove("hidden");
-    } else if (stored) {
-      headlineInput.value = stored.headline || "";
-      bodyInput.value = stored.body || "";
-      deleteBtn.classList.remove("hidden");
-      const len = bodyInput.value.length;
-      if (len > 50000) activePreset = "100k";
-      else if (len > 500) activePreset = "long";
-      else activePreset = "short";
-    } else {
-      activePreset = "short";
-    }
-
-    renderPresetButtons();
-    updateCounters();
+    updateActions();
+    setGuide(false);
+    selectPreset(context.body.length > 50000 ? "100k" : context.body.length > 500 ? "long" : "short");
     modal.classList.remove("hidden");
-    headlineInput.focus();
+    modal.querySelector(".modal-card").scrollTop = 0;
+    headlineInput.focus({ preventScroll: true });
   }
 
-  headlineInput.addEventListener("input", updateCounters);
-  bodyInput.addEventListener("input", updateCounters);
-
-  saveBtn.addEventListener("click", async () => {
-    if (!activeContext || isReadOnly) return;
-    const headline = headlineInput.value.replace(/[\r\n]+/g, " ").trim();
+  async function writeNote(action) {
+    if (!context || context.readOnly || busy || pending) return;
+    const { id, targetType, original, onCommitted } = context;
+    const headline = headlineInput.value.trim();
     const body = bodyInput.value;
-
-    if (!headline && !body.trim()) {
-      // Empty note removes the attachment cleanly
-      await deleteNote(activeContext.id);
-      if (typeof activeContext.onDeleted === "function") {
-        await activeContext.onDeleted(activeContext.id);
+    if (action === "save") {
+      if (saveBtn.disabled) return;
+      if (!headline && !body.trim()) {
+        if (context.attached) ask("delete");
+        else finish();
+        return;
       }
-      closeModal();
-      return;
     }
-
-    const lim = checkNoteLimits(headline, body);
-    if (!lim.ok) {
-      if (lim.field === "headline") setFieldError(headlineInput, lim.message);
-      if (lim.field === "body") setFieldError(bodyInput, lim.message);
-      errorBox.textContent = lim.message;
-      errorBox.classList.remove("hidden");
-      return;
+    busy = action;
+    showError();
+    updateActions();
+    progress.focus();
+    let error = "";
+    try {
+      let noteDoc = null;
+      if (action === "save") {
+        // Limit by Unicode scalar values. Keep the intermediate substring
+        // small even when the body approaches the per-note limit.
+        const title = headline || Array.from(body.trimStart().slice(0, 120)).slice(0, 60).join("").replace(/[\r\n]+/g, " ").trim();
+        noteDoc = { schemaVersion: CURRENT_SCHEMA_VERSION, id, headline: title, body, updatedAtMs: Date.now() };
+        const validated = await engineCall("notes.validate", noteDoc);
+        if (validated.ok !== "true") error = t("note.errorSaveFailed");
+      }
+      if (!error) {
+        const result = await commitNoteEdit(targetType, id, original, noteDoc);
+        if (result.ok) await onCommitted(result.document);
+        else if (result.error === "protected_cap_reached")
+          error = t("history.protectedCapReached", { max: MAX_HISTORY_PROTECTED });
+        else if (result.error === "conflict") error = t("note.changed");
+        else if (result.error === "read_only") error = t("note.errorReadOnly");
+        else if (result.error === "unconfirmed") error = t("note.unconfirmed");
+        else error = t("note.errorSaveFailed");
+      }
+    } catch {
+      error = t("note.errorSaveFailed");
     }
-
-    const noteDoc = {
-      schemaVersion: CURRENT_SCHEMA_VERSION,
-      id: activeContext.id,
-      headline: headline || body.trim().slice(0, 60).replace(/[\r\n]+/g, " "),
-      body,
-      updatedAtMs: Date.now(),
-    };
-
-    const validated = await engineCall("notes.validate", noteDoc);
-    if (validated.ok !== "true") {
-      const msg = validated.error?.message || t("note.errorSaveFailed");
-      errorBox.textContent = msg;
-      errorBox.classList.remove("hidden");
-      return;
+    busy = null;
+    if (!error) finish();
+    else {
+      updateActions();
+      updateCounters();
+      showError(error);
+      (lastField || headlineInput).focus();
     }
+  }
 
-    const saved = await saveNote(noteDoc);
-    if (!saved.ok) {
-      errorBox.textContent = saved.message || t("note.errorSaveFailed");
-      errorBox.classList.remove("hidden");
-      return;
-    }
-
-    const link = {
-      headline: noteDoc.headline,
-      hasBody: noteDoc.body.trim().length > 0,
-    };
-    if (typeof activeContext.onSaved === "function") {
-      await activeContext.onSaved(activeContext.id, link, noteDoc);
-    }
-    closeModal();
+  for (const input of [headlineInput, bodyInput]) {
+    input.addEventListener("focus", () => { lastField = input; });
+    input.addEventListener("input", updateCounters);
+  }
+  keep.addEventListener("click", resume);
+  proceed.addEventListener("click", () => {
+    if (!pending) return;
+    const { action, after } = pending;
+    pending = null;
+    if (action === "delete") writeNote("delete");
+    else finish(after);
   });
-
-  deleteBtn.addEventListener("click", async () => {
-    if (!activeContext || isReadOnly) return;
-    const res = await deleteNote(activeContext.id);
-    if (!res.ok) {
-      errorBox.textContent = t("note.errorReadOnly");
-      errorBox.classList.remove("hidden");
-      return;
-    }
-    if (typeof activeContext.onDeleted === "function") {
-      await activeContext.onDeleted(activeContext.id);
-    }
-    closeModal();
+  saveBtn.addEventListener("click", () => writeNote("save"));
+  deleteBtn.addEventListener("click", () => ask("delete"));
+  closeXBtn.addEventListener("click", () => requestClose());
+  cancelBtn.addEventListener("click", () => requestClose());
+  modal.addEventListener("keydown", ev => {
+    if (ev.isComposing || ev.keyCode === 229) return;
+    const mod = (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey;
+    if (mod && ev.key.toLowerCase() === "k") return;
+    // Keep calculator and workspace shortcuts out of the note editor.
+    ev.stopPropagation();
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      if (!ev.repeat) requestClose();
+    } else if (mod && ev.key.toLowerCase() === "s") {
+      ev.preventDefault();
+      if (!ev.repeat) writeNote("save");
+    } else trapTabKey(pending ? decision : modal, ev);
   });
-
-  closeXBtn.addEventListener("click", closeModal);
-  cancelBtn.addEventListener("click", closeModal);
-  modal.addEventListener("keydown", (ev) => trapTabKey(modal.querySelector(".modal-card") || modal, ev));
-  modal.addEventListener("click", (ev) => {
-    if (ev.target === modal) closeModal();
-  });
+  onBackdropDismiss(modal, () => requestClose());
 
   return {
-    openNoteEditor,
-    closeIfOpen: () => {
-      if (!modal.classList.contains("hidden")) {
-        closeModal();
-        return true;
-      }
-      return false;
+    openNoteEditor, closeIfOpen: requestClose, isOpen,
+    relabel() {
+      if (!isOpen()) return;
+      updateActions();
+      updateCounters();
+      if (context.readOnly) showError(t("note.errorReadOnly"));
     },
-    isOpen: () => !modal.classList.contains("hidden"),
   };
 }

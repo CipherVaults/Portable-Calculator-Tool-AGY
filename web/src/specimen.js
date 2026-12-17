@@ -162,7 +162,7 @@ export function initSpecimenView({ onSelectTheme, onSelectLocale, onSelectDigits
       el("div", { className: "specimen-block-title", text: t("specimen.accentsTitle") }),
       el("div", { className: "specimen-swatch-list" }, [
         makeSwatchRow("--accent-gold", "spec-accent-gold", ratioVsSurface(cs, "--accent-gold")),
-        makeSwatchRow("--accent-green", "spec-accent-green", ratioVsSurface(cs, "--accent-green")),
+        makeSwatchRow("--accent-secondary", "spec-accent-secondary", ratioVsSurface(cs, "--accent-secondary")),
         makeSwatchRow("--accent-danger", "spec-accent-danger", ratioVsSurface(cs, "--accent-danger")),
         makeSwatchRow("--graph-curve-1", "spec-curve-1", ratioVsSurface(cs, "--graph-curve-1", "--bg-well")),
         makeSwatchRow("--graph-curve-2", "spec-curve-2", ratioVsSurface(cs, "--graph-curve-2", "--bg-well")),

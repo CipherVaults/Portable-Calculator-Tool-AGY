@@ -52,8 +52,90 @@ const FOCUSABLE_SELECTOR =
 export function focusableWithin(container) {
   if (!container) return [];
   return [...container.querySelectorAll(FOCUSABLE_SELECTOR)].filter(
-    (node) => node.getClientRects().length > 0 && !node.closest(".hidden, [inert]")
+    (node) => node.tabIndex >= 0 && !node.matches(":disabled") &&
+      node.getClientRects().length > 0 && !node.closest(".hidden, [inert]")
   );
+}
+
+// While a native input method owns a candidate, its arrows, Enter and Escape
+// belong to the candidate list. Leave the browser default untouched. Hold
+// draft input outside the calculator until the native edit is confirmed.
+export function installCompositionHandling(doc = document) {
+  const pending = new WeakMap();
+  const waiting = new Set();
+  const recent = new WeakMap();
+  const field = target => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+
+  // An accepted composition may still be waiting for a final native input.
+  // Finish that edit before EXE, a shortcut or a tap can observe the value.
+  // A late fallback must never invalidate an answer that is already in flight.
+  function publish(node, edit) {
+    if (pending.get(node) !== edit || edit.active) return;
+    pending.delete(node);
+    waiting.delete(node);
+    if (!node.isConnected || node.value === edit.original) return;
+    const input = new InputEvent("input", {
+      bubbles: true, inputType: "insertFromComposition", data: edit.data,
+    });
+    edit.published = node.value;
+    edit.event = input;
+    recent.set(node, edit);
+    node.dispatchEvent(input);
+  }
+  function finishAccepted() {
+    for (const node of waiting) publish(node, pending.get(node));
+  }
+  doc.addEventListener("keydown", event => {
+    if (event.isComposing || event.keyCode === 229 || pending.get(event.target)?.active) {
+      event.stopImmediatePropagation();
+      return;
+    }
+    finishAccepted();
+  }, true);
+  for (const type of ["pointerdown", "pointerup", "click", "focusout"])
+    doc.addEventListener(type, finishAccepted, true);
+  doc.addEventListener("compositionstart", event => {
+    const node = event.target;
+    if (!field(node)) return;
+    finishAccepted();
+    recent.delete(node);
+    pending.set(node, { active: true, original: node.value });
+  }, true);
+  doc.addEventListener("beforeinput", event => {
+    if (pending.has(event.target)) event.stopImmediatePropagation();
+  }, true);
+  doc.addEventListener("input", event => {
+    const node = event.target;
+    const edit = pending.get(node);
+    if (!edit) {
+      const previous = recent.get(node);
+      if (previous && previous.event !== event) {
+        recent.delete(node);
+        if (node.value === previous.published && /composition/i.test(event.inputType))
+          event.stopImmediatePropagation();
+      }
+      return;
+    }
+    if (!edit.active) {
+      pending.delete(node);
+      waiting.delete(node);
+    }
+    if (edit.active || node.value === edit.original) event.stopImmediatePropagation();
+  }, true);
+  doc.addEventListener("compositionend", event => {
+    const node = event.target;
+    const edit = pending.get(node);
+    if (!edit) return;
+    edit.active = false;
+    edit.data = event.data;
+    waiting.add(node);
+    // Prefer a native commit when it arrives first. Otherwise publish
+    // exactly once, even if the last native input still had isComposing.
+    setTimeout(() => {
+      publish(node, edit);
+      if (recent.get(node) === edit) recent.delete(node);
+    }, 0);
+  }, true);
 }
 
 /** Keydown handler body for a modal: keeps Tab / Shift+Tab inside `container`. */
@@ -81,49 +163,107 @@ export function trapTabKey(container, ev) {
   return false;
 }
 
+const DOM_RENDER_CACHE = new WeakMap();
+
 export function clear(node) {
-  if (node) node.replaceChildren();
+  if (node) {
+    DOM_RENDER_CACHE.delete(node);
+    node.replaceChildren();
+  }
 }
 
 export function setText(node, text) {
   if (node) node.textContent = String(text);
 }
 
+// A line ending in "e-" can look like the end of the answer. Keep the
+// exponent, percent sign and a few preceding digits on the same line.
+// The text stays intact for selection, speech, History and copying.
+function keepRateSuffix(node) {
+  const text = node.textContent;
+  const tail = /[0-9٠-٩]{4}(?:[eE][+\-−]?[0-9٠-٩]+)?[%٪]$/.exec(text);
+  if (tail && tail.index >= 6) {
+    node.replaceChildren(text.slice(0, tail.index), el("span", { className: "pct-tail", text: tail[0] }));
+  }
+  return node;
+}
+
+// A translated sentence is not one LTR formula. Keep each numeric token,
+// its sign and its percent symbol together without adding control characters
+// to history, clipboard text or accessible names.
+export function percentageText(node) {
+  const text = node.textContent;
+  if (node.firstElementChild) return node;
+  if (node.classList.contains("pct-number") ||
+      !/[\p{Script=Arabic}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}٪]/u.test(text)) {
+    return keepRateSuffix(node);
+  }
+  node.dir = "auto";
+  node.classList.remove("num-ltr");
+  node.classList.add("pct-phrase");
+  const tokens = /[<≥≤>]?[-+−]?[0-9٠-٩]+(?:[.,٫][0-9٠-٩]+)?(?:[eE][+-]?[0-9٠-٩]+)?[%٪]?/g;
+  const parts = [];
+  let end = 0;
+  for (const match of text.matchAll(tokens)) {
+    if (match.index > end) parts.push(text.slice(end, match.index));
+    parts.push(keepRateSuffix(el("bdi", { className: "pct-number", text: match[0], attrs: { dir: "ltr" } })));
+    end = match.index + match[0].length;
+  }
+  if (end === 0) return node;
+  if (end < text.length) parts.push(text.slice(end));
+  node.replaceChildren(...parts);
+  return node;
+}
+
 export function renderInlineResult(container, primaryText, subLines = [], warningText = null) {
   if (!container) return;
   if (!primaryText) {
-    container.replaceChildren(
-      el("div", { className: "result-primary" }, [
-        el("span", { className: "result-prefix", text: "=", attrs: { "aria-hidden": "true" } }),
-        el("span", { className: "result-value", text: "—" }),
-      ])
-    );
+    const sig = "empty";
+    const prev = DOM_RENDER_CACHE.get(container);
+    if (prev && prev.sig === sig && container.firstChild === prev.first) return;
+    const primary = el("div", { className: "result-primary" }, [
+      el("span", { className: "result-prefix", text: "=", attrs: { "aria-hidden": "true" } }),
+      el("span", { className: "result-value", text: "—" }),
+    ]);
+    container.replaceChildren(primary);
+    DOM_RENDER_CACHE.set(container, { sig, first: primary });
     return;
   }
-  const nodes = [
-    el("div", { className: "result-primary" }, [
-      el("span", { className: "result-prefix", text: "=", attrs: { "aria-hidden": "true" } }),
-      el("span", { className: "result-value num-ltr", text: localizeDigits(primaryText) }),
-    ]),
-  ];
+  const primaryDisplay = localizeDigits(primaryText);
+  const subDisplays = [];
   for (const line of subLines) {
-    if (line) {
-      nodes.push(el("span", { className: "result-sub num-ltr", text: localizeDigits(line) }));
-    }
+    if (line) subDisplays.push(localizeDigits(line));
   }
-  if (warningText) {
-    nodes.push(el("span", { className: "result-warning", text: warningText }));
+  const warnDisplay = warningText ? String(warningText) : "";
+  const sig = "val\0" + primaryDisplay + "\0" + subDisplays.join("\0") + "\0" + warnDisplay;
+  const prev = DOM_RENDER_CACHE.get(container);
+  if (prev && prev.sig === sig && container.firstChild === prev.first) return;
+  const primary = el("div", { className: "result-primary" }, [
+    el("span", { className: "result-prefix", text: "=", attrs: { "aria-hidden": "true" } }),
+    el("span", { className: "result-value num-ltr", text: primaryDisplay }),
+  ]);
+  const nodes = [primary];
+  for (const line of subDisplays) {
+    nodes.push(el("span", { className: "result-sub num-ltr", text: line }));
+  }
+  if (warnDisplay) {
+    nodes.push(el("span", { className: "result-warning", text: warnDisplay }));
   }
   container.replaceChildren(...nodes);
+  DOM_RENDER_CACHE.set(container, { sig, first: primary });
 }
 
 export function renderErrorResult(container, message) {
   if (!container) return;
+  DOM_RENDER_CACHE.delete(container);
   container.replaceChildren(el("span", { className: "error-text", text: message }));
 }
 
 export function renderTraceList(listEl, lines, isHint = false) {
   if (!listEl) return;
+  const sig = (isHint ? "H\0" : "T\0") + lines.length + "\0" + lines.join("\0");
+  const prev = DOM_RENDER_CACHE.get(listEl);
+  if (prev && prev.sig === sig && listEl.firstChild === prev.first) return;
   const items = lines.map((line) =>
     el("li", {
       className: isHint ? "trace-hint" : "num-ltr",
@@ -131,14 +271,17 @@ export function renderTraceList(listEl, lines, isHint = false) {
     })
   );
   listEl.replaceChildren(...items);
+  DOM_RENDER_CACHE.set(listEl, { sig, first: items[0] ?? null });
 }
 
 export function renderSingleLiveResult(node, text) {
   if (!node) return;
-  node.replaceChildren(
-    el("span", { className: "live-result-arrow", text: "→", attrs: { "aria-hidden": "true" } }),
-    el("span", { className: "num-ltr", text: text ? localizeDigits(text) : "—" })
-  );
+  const display = text ? localizeDigits(text) : "—";
+  const prev = DOM_RENDER_CACHE.get(node);
+  if (prev && prev.sig === display && node.firstChild === prev.first) return;
+  const arrow = el("span", { className: "live-result-arrow", text: "→", attrs: { "aria-hidden": "true" } });
+  node.replaceChildren(arrow, el("span", { className: "num-ltr", text: display }));
+  DOM_RENDER_CACHE.set(node, { sig: display, first: arrow });
 }
 
 /**
@@ -253,4 +396,82 @@ export async function copyToClipboard(text, btn, defaultLabel, copiedLabel) {
     }, 1200);
   }
   return ok;
+}
+
+// The document composition handler may still need to publish the final
+// native edit. Keep the field's original locale until that edit has run.
+// A newer composition or a form reset invalidates the pending callback.
+export function trackDraftComposition(root, active, keyFor, refresh) {
+  root.addEventListener("compositionstart", event => active.set(keyFor(event.target), event));
+  root.addEventListener("compositionend", event => {
+    const key = keyFor(event.target);
+    const started = active.get(key);
+    if (!started) return;
+    setTimeout(() => {
+      if (active.get(key) !== started) return;
+      active.delete(key);
+      refresh();
+    }, 0);
+  });
+}
+
+// Retain the user's selection when changed punctuation needs a new spelling.
+// Keep the end anchored if normalization adds or removes grouping characters.
+export function updateDraftText(input, raw) {
+  if (input.value === raw) return;
+  const { selectionStart, selectionEnd, selectionDirection, value } = input;
+  input.value = raw;
+  if (document.activeElement === input && selectionStart !== null) {
+    const offset = n => n === value.length ? raw.length : Math.min(n, raw.length);
+    input.setSelectionRange(offset(selectionStart), offset(selectionEnd), selectionDirection);
+  }
+}
+
+// Keep the active native editor, open groups and scroll positions. A
+// language change does not change which controls belong to the panel.
+export function relabelControls(node, translated) {
+  if (node.nodeName !== translated.nodeName) return false;
+  if (node.nodeType === Node.TEXT_NODE) {
+    if (node.data !== translated.data) node.data = translated.data;
+    return true;
+  }
+  for (const name of ["aria-label", "title", "placeholder", "dir"]) {
+    if (translated.hasAttribute(name)) node.setAttribute(name, translated.getAttribute(name));
+  }
+  if (node.matches("input, textarea")) return true;
+  if (node.childNodes.length !== translated.childNodes.length) return false;
+  for (let i = 0; i < node.childNodes.length; i++)
+    if (!relabelControls(node.childNodes[i], translated.childNodes[i])) return false;
+  return true;
+}
+
+// A click may be retargeted to the common ancestor of down and up.
+// Releasing a slider, a scroll or a text selection outside the card can
+// therefore look like a backdrop click. Require a short, deliberate tap.
+export function onBackdropDismiss(backdrop, dismiss) {
+  if (!backdrop) return;
+  let start = null;
+  function reset() { start = null; }
+  backdrop.addEventListener("pointerdown", event => {
+    start = event.target === backdrop && event.isPrimary && event.button === 0
+      ? { id: event.pointerId, x: event.clientX, y: event.clientY, released: false } : null;
+  }, true);
+  function check(event) {
+    if (!start || event.pointerId !== start.id) return;
+    if (event.target !== backdrop || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) {
+      reset();
+    } else if (event.type === "pointerup") {
+      start.released = document.elementFromPoint(event.clientX, event.clientY) === backdrop;
+    }
+  }
+  backdrop.addEventListener("pointermove", check, true);
+  backdrop.addEventListener("pointerup", check, true);
+  backdrop.addEventListener("pointercancel", reset, true);
+  backdrop.addEventListener("dragstart", reset, true);
+  backdrop.addEventListener("click", event => {
+    // Assistive activation may have no pointing device or down/up pair.
+    const deliberate = start?.released || (!event.detail && !event.pointerType);
+    reset();
+    if (event.target === backdrop && deliberate) dismiss();
+  });
 }

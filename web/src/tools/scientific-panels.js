@@ -1,73 +1,15 @@
 /* Data entry for the Scientific workbench. Each form submits a closed Rust op.
  * Decimal inputs stay strings. Floating graph and distribution inputs are parsed
  * explicitly, so a blank field can never be silently submitted as zero. */
+import { distributionCount, distributionProbability, extendedProbability, probabilityText } from "./distribution-data.js";
+import { mountMatrixEntry, matrixAnswer, matrixAnswerBank } from "./matrix-entry.js";
+import { SCI_OPERATIONS } from "./instrument-directory.js";
 import { engineCall } from "../engine.js";
-import { el } from "../dom.js";
-import { localizeDigits, normalizeAsciiDigits, t } from "../i18n.js";
+import { el, updateDraftText, trackDraftComposition } from "../dom.js";
+import { getCurrentLocale, localizeDigits, normalizeAsciiDigits, normalizeLocale, t } from "../i18n.js";
+import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList, translateNumberDraft, formatLocaleScalarInput } from "../locale-number.js";
 import { textbookExpression, textbookMatrix } from "./textbook.js";
 
-const SCI_OPERATIONS = {
-  calculus: [
-    ["derivative", "d/dx"],
-    ["secondDerivative", "d²/dx²"],
-    ["integral", "∫ dx"],
-    ["sum", "Σ"],
-    ["product", "Π"],
-  ],
-  complex: [
-    ["add", "A + B"],
-    ["sub", "A − B"],
-    ["mul", "A × B"],
-    ["div", "A ÷ B"],
-    ["abs", "|A|"],
-    ["arg", "arg(A)"],
-    ["conj", "conj(A)"],
-    ["pow", "Aᴮ"],
-    ["polar", "r ∠ θ → a + bi"],
-    ["toPolar", "a + bi → r ∠ θ"],
-  ],
-  equation: [
-    ["quadratic", "sci.quadratic"],
-    ["cubic", "sci.cubic"],
-    ["quartic", "lcd.quartic"],
-    ["linear", "sci.linear"],
-    ["root", "sci.root"],
-    ["solveN", "SolveN"],
-  ],
-  matrix: [
-    ["add", "A + B"],
-    ["sub", "A − B"],
-    ["mul", "A × B"],
-    ["rref", "RREF(A)"],
-    ["det", "det(A)"],
-    ["inverse", "A⁻¹"],
-    ["transpose", "Aᵀ"],
-    ["dot", "u · v"],
-    ["cross", "u × v"],
-    ["norm", "|u|"],
-    ["unit", "u / |u|"],
-    ["angle", "∠(u,v)"],
-  ],
-  stat: [
-    ["summary", "sci.summary"],
-    ["paired", "lcd.paired"],
-    ["linearReg", "y = a + bx"],
-    ["quadraticReg", "y = a + bx + cx²"],
-    ["exponentialReg", "y = a·exp(bx)"],
-    ["logarithmicReg", "y = a + b·ln(x)"],
-    ["powerReg", "y = a·xᵇ"],
-  ],
-  distribution: [
-    ["normal", "N(μ, σ²)"],
-    ["binomial", "Bin(n, p)"],
-    ["poisson", "Pois(λ)"],
-    ["geometric", "Geo(p)"],
-    ["hypergeometric", "Hypergeo(N,M,n)"],
-    ["studentT", "t(ν)"],
-    ["chiSquare", "χ²(ν)"],
-    ["f", "F(d₁,d₂)"],
-  ],
-};
 const SCI_STATS = [
   ["n", "n"],
   ["mean", "x̄"],
@@ -81,10 +23,62 @@ const SCI_STATS = [
   ["q3", "Q₃"],
   ["max", "max"],
 ];
-const SCI_VECTOR_OPS = ["dot", "cross", "norm", "unit", "angle"];
+const VECTOR_ARITHMETIC = { vAdd: "add", vSub: "sub", vScale: "scale" };
+const SCI_VECTOR_OPS = ["dot", "cross", "norm", "unit", "angle", "vAdd", "vSub", "vScale"];
+const scienceDecimalPattern = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+const solverIdentifier = /^[A-Z_][A-Z0-9_]*$/;
+const solverConstants = new Set(["E", "PI", "TRUE", "FALSE"]);
+function scienceDecimalInput(raw, locale) {
+  const normalized = normalizeAsciiDigits(String(raw)).trim();
+  const parsed = parseLocalizedNumber(normalized, locale);
+  if (!parsed.ok || parsed.empty || !scienceDecimalPattern.test(parsed.canonical)) throw Error(t("error.invalidNumber"));
+  return parsed.canonical;
+}
+function scienceComplexPair(raw, locale) {
+  const text = String(raw).replace(/\s/g, "").replaceAll("−", "-").replaceAll("－", "-")
+    .replaceAll("＋", "+").replace(/[Ｅｅ]/g, "e").replaceAll("ｉ", "i");
+  if (!text.endsWith("i")) return [scienceDecimalInput(text, locale), "0"];
+  const term = text.slice(0, -1);
+  const pos = Array.from(term).findIndex((c, i) => i > 0 && /[+-]/.test(c) && !/e/i.test(term[i-1]));
+  const imaginary = pos < 0 ? term : term.slice(pos);
+  return [pos < 0 ? "0" : scienceDecimalInput(term.slice(0, pos), locale),
+    imaginary === "" || imaginary === "+" ? "1" : imaginary === "-" ? "-1" : scienceDecimalInput(imaginary, locale)];
+}
+
+// Compound inputs have their own syntax. Never run a number formatter
+// over the variable names, formulas, exponents or list separators in them.
+function scientificDraft(raw, from, to, key, max) {
+  if (key === "bindings") {
+    let valid = true;
+    const text = raw.split(/([;\n])/).map(pair => {
+      if (!pair.trim() || pair === ";") return pair;
+      const assignment = /^(\s*[A-Z_][A-Z0-9_]*\s*=\s*)(.+?)(\s*)$/i.exec(pair);
+      if (!assignment) { valid = false; return pair; }
+      const next = translateNumberDraft(assignment[2], from, to);
+      if (next.locale !== to) valid = false;
+      return assignment[1] + next.raw + assignment[3];
+    }).join("");
+    return valid && text.length <= max ? { raw: text, locale: to } : { raw, locale: from };
+  }
+  if (/[iｉ]\s*$/.test(raw) && from && from !== to) {
+    try {
+      const [real, imaginary] = scienceComplexPair(raw, from);
+      try {
+        const [x, y] = scienceComplexPair(raw, to);
+        if (x === real && y === imaginary) return { raw, locale: to };
+      } catch { /* A translated decimal separator may be necessary. */ }
+      const text = formatLocaleScalarInput(real, to) + (/^[+-]/.test(imaginary) ? "" : "+") +
+        formatLocaleScalarInput(imaginary, to) + "i";
+      const [a, b] = scienceComplexPair(text, to);
+      if (a === real && b === imaginary && text.length <= max) return { raw: text, locale: to };
+    } catch { /* Keep the exact draft and its original syntax until edited. */ }
+    return { raw, locale: from };
+  }
+  return translateNumberDraft(raw, from, to, ["values", "xs", "ys", "breakpoints", "x"].includes(key), max);
+}
 
 function scienceLabel(text) {
-  return /^(sci|lcd)\./.test(text)
+  return /^(sci|lcd|lab|math|bundle|db)\./.test(text)
     ? el("span", { text: t(text), dataset: { i18n: text } })
     : el("span", { text });
 }
@@ -100,8 +94,34 @@ function scienceComplex(z, decimal = String) {
 }
 
 function scienceAnswer(res, decimal, polar) {
+  if (res.target && Object.hasOwn(res, "lft")) {
+    const rows = [[res.target, res.value], ["Lft", res.lft], ["Rgt", res.rgt], ["Lft − Rgt", res.residual]];
+    const lines = rows.map(([key, value], i) =>
+      key + (i === 0 && String(res.residual) !== "0" ? " ≈ " : " = ") + (value ?? "—"));
+    return { text: lines.join(" · "), node: el("div", { className: "book-results" },
+      lines.map(text => el("span", { text: localizeDigits(text) }))) };
+  }
+  if (Array.isArray(res.eigenvalues)) {
+    const text = res.eigenvalues.map((z, i) => "λ" + (i+1) + " = " +
+      (typeof z === "object" ? scienceComplex(Array.isArray(z) ? {re:z[0], im:z[1]} : z, decimal) : decimal(String(z)))).join(" · ");
+    return {text, node:el("span", {text:localizeDigits(text)})};
+  }
+  if (Array.isArray(res.valueComplex)) {
+    const display = z => scienceComplex(Array.isArray(z) ? {re:z[0], im:z[1]} : z, decimal);
+    if (!Array.isArray(res.valueComplex[0])) {
+      const text = display(res.valueComplex);
+      return {text, node:el("span",{text:localizeDigits(text)})};
+    }
+    const rows = res.valueComplex.map(row => row.map(display));
+    return {text:rows.map(row => "[" + row.join(", ") + "]").join(" "), node:textbookMatrix(rows)};
+  }
+  if (Object.hasOwn(res, "zLow")) {
+    const text = ["zLow", "zUp", "low", "high"].map(k => k + " = " + (res[k] ?? "—")).join(" · ");
+    return {text, node:el("span",{text:localizeDigits(text)})};
+  }
   if (res.probabilities) {
-    const items = res.probabilities.map((p) => p.endpoint || decimal(String(p.value)));
+    const items = res.probabilities.map((p) => Object.hasOwn(p, "zLow") ? scienceAnswer(p, decimal).text :
+      p.endpoint || decimal(String(p.value)));
     const text = "[" + items.join(", ") + "]";
     return { text, node: el("span", { text: localizeDigits(text) }) };
   }
@@ -111,7 +131,7 @@ function scienceAnswer(res, decimal, polar) {
   }
   if (res.endpoint) return { text: res.endpoint, node: el("span", { text: res.endpoint }) };
   if (Array.isArray(res.roots)) {
-    const roots = res.roots.map((z, i) => "x" + "₁₂₃₄"[i] + " = " + scienceComplex(z, decimal));
+    const roots = res.roots.map((z, i) => "x" + ("₁₂₃₄₅₆"[i] || String(i + 1)) + " = " + scienceComplex(z, decimal));
     return {
       text: roots.join("  ·  "),
       node: el(
@@ -178,7 +198,196 @@ function scienceAnswer(res, decimal, polar) {
   return { text, node: textbookExpression(text) };
 }
 
-function sciencePlot(points, observations, shadeTo = null) {
+// An unsuccessful search can return a finite sample. Keep it available for
+// checking the residual, but never format it as a solution (even in a preview).
+function solverFailure(result, bounded) {
+  const title = t("sci.solveUnconfirmed");
+  const reason = t(scienceMessageKeys.get(result.status) || "sci.goalMissed");
+  const advice = t(result.status === "domain_error" ? "sci.solveDomain" :
+    bounded ? "sci.solveBounds" : "sci.solveRetry");
+  const trial = result.value == null ? [] : [
+    [t("sci.solveTest") + " (" + result.target + ")", result.value],
+    [t("sci.solveLeft"), result.lft],
+    [t("sci.solveRight"), result.rgt],
+    [t("sci.solveDifference"), result.residual],
+  ];
+  const readings = [...trial,
+    [t("sci.solveIterations"), result.iterations],
+    [t("sci.method"), t(bounded ? "sci.solveInterval" : "sci.solveStart")],
+    [t("sci.tier"), result.arithmeticTier === "decimal34" ? "Decimal34" : result.arithmeticTier],
+  ].filter(([, value]) => value != null);
+  const notices = [...(result.warnings || []), ...(result.limitations || [])].map(message =>
+    scienceMessageKeys.has(message) ? t(scienceMessageKeys.get(message)) : String(message));
+  const text = [title, reason, advice, ...readings.map(row => row.join(" ")), ...notices].join(" · ");
+  const node = el("div", {
+    className: "book-results area-result", dataset: { solverStatus: result.status }, attrs: { dir: "auto" },
+  }, [
+    el("strong", { className: "area-warning", text: title }),
+    el("span", { text: reason }),
+    el("small", { text: advice }),
+  ]);
+  const meta = el("dl", { className: "area-readings" });
+  for (const [key, value] of readings) {
+    meta.append(el("dt", { text: key }), el("dd", { text: localizeDigits(String(value)), attrs: { dir: "ltr" } }));
+  }
+  const notes = notices.map(text => el("p", { className: "area-note", text }));
+  const details = el("details", { className: "area-details", attrs: { dir: "auto" } }, [
+    el("summary", { text: t("sci.areaDetails") }), meta, ...notes,
+  ]);
+  const companion = el("section", { className: "area-companion" }, [
+    node.cloneNode(true), meta.cloneNode(true), ...notes.map(item => item.cloneNode(true)),
+  ]);
+  return { text, node, details, companion, reviseSolver: true, localize: () => solverFailure(result, bounded) };
+}
+
+// Keep a failed accuracy check visible on the LCD, in History and
+// on the companion. A grid of identical samples cannot establish zero.
+function integralAnswer(result, answer, formula, bounds) {
+  const missed = result.status === "unresolved_narrow_feature";
+  const limited = result.status === "budget_exhausted";
+  const warning = missed || limited;
+  const status = t(missed ? "sci.areaUnknown" : limited ? "sci.areaEstimate" : "sci.goalMet");
+  const pole = missed && result.limitations?.some(reason => areaMessages.get(reason) === "sci.areaPole");
+  const advice = warning ? t(pole ? "sci.areaPole" : missed ? "sci.areaSplit" : "sci.areaLimit") : "";
+  const method = result.method === "tanhSinh" ? "Tanh–sinh" : t("graph.gauss");
+  const rows = [
+    [t("sci.method"), method],
+    [t("sci.tier"), result.arithmeticTier],
+    [t("sci.areaError"), result.errorEstimate == null ? "—" : Number(result.errorEstimate).toExponential(3)],
+    [t("sci.areaWork"), String(result.evaluations)],
+  ];
+  const text = [warning && status, !missed && answer.text, warning ? advice : status,
+    ...rows.map(row => row.join(" = ")), t("sci.limitedSamples")].filter(Boolean).join(" · ");
+  const children = [];
+  if (warning) children.push(el("strong", { className: "area-warning", text: status }));
+  if (!missed) children.push(el("bdi", { attrs: { dir: "ltr" } }, [answer.node]));
+  children.push(el("small", { text: advice || status }));
+  const node = el("div", {
+    className: "book-results area-result", dataset: { areaStatus: result.status }, attrs: { dir: "auto" },
+  }, children);
+  const meta = el("dl", { className: "area-readings" });
+  for (const [key, value] of rows) {
+    meta.append(el("dt", { text: key }), el("dd", { text: value, attrs: { dir: "auto" } }));
+  }
+  const hint = el("p", { className: "area-note", text: t("sci.limitedSamples") });
+  const details = el("details", { className: "area-details", attrs: { dir: "auto" } }, [
+    el("summary", { text: t("sci.areaDetails") }), meta, hint,
+  ]);
+  const companion = el("section", { className: "area-companion" }, [
+    el("h3", { text: t("lcd.integral") }),
+    el("div", { className: "area-expression", attrs: { dir: "ltr" },
+      text: "∫ [" + bounds.join(", ") + "]  " + formula + " dx" }),
+    node.cloneNode(true), meta.cloneNode(true), hint.cloneNode(true),
+  ]);
+  return { text, node, details, companion, reviseArea: warning && !pole };
+}
+
+function discreteFamily(kind) {
+  return ["binomial", "poisson", "geometric", "hypergeometric"].includes(kind);
+}
+
+function distributionCaption(query, family) {
+  const { kind, x, lo, hi, p, area } = query;
+  if (kind === "interval") return "P(" + lo + " ≤ X ≤ " + hi + ")";
+  if (kind === "survival") return "P(X > " + x + ")";
+  if (kind === "cdf") return "P(X ≤ " + x + ")";
+  if (kind === "inverse") return "Q(" + p + ")";
+  if (kind === "invNormCenter") return "P(x₁ ≤ X ≤ x₂) = " + area;
+  return discreteFamily(family) ? "P(X = " + x + ")" : "f(" + x + ")";
+}
+
+function distributionAnswer(args, result, decimal) {
+  const query = args.query ?? args.queries[0];
+  const describe = row => {
+    if (row.endpoint) return row.endpoint === "negativeInfinity" ? "−∞" : "+∞";
+    if (row.tail === "center")
+      return "[" + decimal(String(row.low)) + "; " + decimal(String(row.high)) + "]";
+    const tail = extendedProbability(row);
+    if (tail) {
+      if (tail.upperBound) return probabilityText(tail);
+      const formatted = decimal(tail.decimal);
+      // A fixed number of decimal places would display zero for this result.
+      return /^0(?:\.0*)?$/.test(formatted) ? probabilityText(tail) : formatted;
+    }
+    return decimal(String(row.value));
+  };
+  const value = result.probabilities ? "[" + result.probabilities.map(describe).join("; ") + "]" : describe(result);
+  const caption = args.query ? distributionCaption(query, args.family.kind) : "";
+  const marker = query.kind === "invNormCenter" ? " ⇒ " :
+    extendedProbability(result)?.upperBound ? " " :
+    result.arithmeticTier === "exact" || result.endpoint ? " = " : " ≈ ";
+  const text = caption ? caption + marker + value : value;
+  const node = el("div", { className: "distribution-answer", attrs: { dir: "ltr" } }, [
+    ...(caption ? [el("span", { text: localizeDigits(caption + marker) })] : []),
+    el("strong", { text: localizeDigits(value) }),
+  ]);
+  const details = el("details", { className: "distribution-details" }, [
+    el("summary", { text: t("sci.method") + " · " + t("sci.tier") }),
+  ]);
+  if (result.probabilities) details.append(scienceLabel("sci.distOrder"));
+  const rows = result.probabilities ?? [result];
+  const precisionNotes = [];
+  if (rows.some(row => extendedProbability(row)?.decimal)) precisionNotes.push("sci.distScaled");
+  if (rows.some(row => extendedProbability(row)?.upperBound)) precisionNotes.push("sci.distBound");
+  for (const key of precisionNotes) details.append(scienceLabel(key));
+  // Preserve the original method ID, precision and all caveats in the
+  // calculation record. Keep the visible notes in the selected language.
+  const explanatoryNotes = new Map([
+    ["Finite-precision distribution kernel on its supported parameter domain.", "sci.distFinite"],
+    ["Exact integer binomial counts. Probabilities round once to binary64.", "sci.distCounts"],
+    ["Each query uses the same distribution parameters.", "sci.distParameters"],
+  ]);
+  const notes = new Set([...(result.limitations || []), ...(result.warnings || [])]);
+  const first = result.probabilities?.[0] ?? result;
+  if (result.probabilities) {
+    for (const row of result.probabilities)
+      for (const line of [...(row.limitations || []), ...(row.warnings || [])]) notes.add(line);
+  }
+  for (const line of notes)
+    details.append(explanatoryNotes.has(line) ? scienceLabel(explanatoryNotes.get(line)) : el("span", { text: line }));
+  if (query.kind === "invNormCenter" && args.query)
+    details.append(el("bdi", { text: localizeDigits("zLow = " + result.zLow + " · zUp = " + result.zUp), attrs: { dir: "ltr" } }));
+  details.append(el("code", { text: first.method + " · " + first.arithmeticTier, attrs: { dir: "ltr" } }));
+  return { text, node, details, notes: [...precisionNotes.map(k => t(k)),
+    ...[...notes].map(line => explanatoryNotes.has(line) ? t(explanatoryNotes.get(line)) : line)] };
+}
+
+function distributionView(args, data, decimal, plot) {
+  // Only rebuild the text. Locale changes must never submit another request,
+  // change stored results or add a second history entry.
+  const localize = () => {
+    const answer = distributionAnswer(args, data, decimal);
+    if (plot) {
+      plot.setAttribute("aria-label", t("sci.graph") + " · " + localizeDigits(answer.text));
+      answer.node = el("div", { className: "lcd-stat-result" }, [answer.node, plot]);
+    }
+    return answer;
+  };
+  return { ...localize(), localize };
+}
+
+async function normalCurve(query, result) {
+  // Draw in standard units. Sampling mu + k*sigma can overflow, or collapse
+  // to just mu when the spread is smaller than the spacing of nearby floats.
+  const xs = Array.from({ length: 129 }, (_, i) => i / 16 - 4);
+  const queries = xs.map(x => ({ kind: "density", x }));
+  if (query.kind === "inverse") queries.push(query);
+  const response = await engineCall("calc.stats", {
+    action: "distributionBatch", family: { kind: "normal", mean: 0, sigma: 1 }, queries,
+  });
+  const rows = response.result?.probabilities;
+  if (!rows) return null;
+  let range = null;
+  if (query.kind === "cdf" && result.bounds?.zUp !== undefined) range = [-Infinity, result.bounds.zUp];
+  if (query.kind === "survival" && result.bounds?.zLow !== undefined) range = [result.bounds.zLow, Infinity];
+  if (query.kind === "interval" && result.bounds?.zLow !== undefined && result.bounds?.zUp !== undefined)
+    range = [result.bounds.zLow, result.bounds.zUp];
+  if (query.kind === "invNormCenter") range = [result.zLow, result.zUp];
+  if (query.kind === "inverse" && Number.isFinite(rows.at(-1).value)) range = [-Infinity, rows.at(-1).value];
+  return sciencePlot(xs.map((x, i) => [x, rows[i].value]), [], range);
+}
+
+function sciencePlot(points, observations, range = null) {
   const canvas = el("canvas", {
     className: "lcd-stat-plot",
     attrs: { role: "img", "aria-label": t("sci.graph") },
@@ -202,17 +411,24 @@ function sciencePlot(points, observations, shadeTo = null) {
   ctx.strokeStyle = colors.getPropertyValue("--hw-lcd-accent");
   ctx.fillStyle = ctx.strokeStyle;
   ctx.lineWidth = 2.5;
-  if (shadeTo !== null) {
-    const shade = samples.filter((p) => p[0] <= shadeTo);
-    if (shade.length) {
+  if (range) {
+    // Clip the continuous curve at both bounds rather than dropping an
+    // entire sample interval at either end of a narrow band.
+    const left = Math.max(x0, range[0]), right = Math.min(x1, range[1]);
+    if (left < right) {
+      const x = project([left, 0])[0];
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(...project([shade[0][0], 0]));
-      for (const p of shade) ctx.lineTo(...project(p));
-      ctx.lineTo(...project([shade.at(-1)[0], 0]));
+      ctx.rect(x, 0, project([right, 0])[0] - x, canvas.height);
+      ctx.clip();
+      ctx.beginPath();
+      ctx.moveTo(...project([x0, 0]));
+      for (const point of samples) ctx.lineTo(...project(point));
+      ctx.lineTo(...project([x1, 0]));
       ctx.closePath();
-      ctx.globalAlpha = 0.22;
+      ctx.globalAlpha = 0.27;
       ctx.fill();
-      ctx.globalAlpha = 1;
+      ctx.restore();
     }
   }
   ctx.beginPath();
@@ -231,10 +447,61 @@ function byLcdFace() {
   return document.getElementById("card-scientific");
 }
 
+const areaMessages = new Map([
+  ["No finite value at an integration endpoint.", "sci.areaEndpoint"],
+  ["The interval contains a possible pole.", "sci.areaPole"],
+  ["The result is outside the finite real domain.", "sci.areaDomain"],
+  ["An improper integral requires distinct finite endpoints.", "sci.areaDistinct"],
+  ["Supply at most 200 breakpoints strictly inside the integration interval.", "sci.areaBreaks"],
+  ["Integration tolerance must be finite and positive.", "sci.areaTolerance"],
+  ["Insufficient resolution near an integration endpoint.", "sci.areaConvergence"],
+  ["The transformed integrand does not decay at an endpoint.", "sci.areaConvergence"],
+  ["Improper integral diverges or its transformed tails did not converge within tolerance.", "sci.areaConvergence"],
+  ["Too many interior features. Use shorter intervals.", "sci.areaLimit"],
+]);
+
+// Localize the explanatory text and preserve machine identifiers, raw
+// response objects and any as-yet untranslated warning without alteration.
+const scienceMessageKeys = new Map([
+  ["Population variance divides by total frequency. Sample variance divides by total frequency minus one.", "sci.varianceDivisor"],
+  ["Bounded numerical search; does not prove uniqueness or absence of other roots.", "sci.solveRange"],
+  ["Finite-precision numerical evaluation.", "sci.finiteMath"],
+  ["The error estimate is heuristic. Finite samples can miss narrow peaks or interior singularities.", "sci.limitedSamples"],
+  ["The exact array holds fractions; the value array gives decimal projections.", "sci.fractionTable"],
+  ["Residual is the infinity norm of A times its computed inverse minus I. It does not bound forward error.", "sci.inverseResidual"],
+  ["Row-scaled rational elimination certifies pivot columns; displayed values use Decimal34.", "sci.pivotProof"],
+  ["Numerical rank uses a relative 1e-32 cancellation cutoff and can change with input perturbations.", "sci.rankCut"],
+  ["Ill-conditioned matrix: small backward residuals can coexist with large forward errors.", "sci.illConditioned"],
+  ["Ill-conditioned matrix: the infinity-norm condition estimate exceeds the Decimal34 exponent range.", "sci.conditionRange"],
+  ["converged", "sci.goalMet"], ["stalled", "sci.goalStalled"],
+  ["no_sign_change", "sci.goalNoSign"], ["domain_error", "sci.goalDomain"], ["not_converged", "sci.goalMissed"],
+]);
+
+export function scienceDiagnosticRows(data) {
+  const labels = {method:"sci.method", methodMetadata:"sci.method", status:"sci.status", arithmeticTier:"sci.tier",
+    warnings:"sci.warnings", limitations:"sci.limits", assumptions:"sci.assumptions",
+    errorEstimate:"ε", evaluations:"N", conditionEstimate:"κ", iterations:"k", residualRms:"RMS", converged:"✓"};
+  return Object.entries(labels).filter(([k]) => Object.hasOwn(data, k)).flatMap(([key,label]) => {
+    const value = data[key];
+    const format = v => {
+      if (data.inputTreatment === "decimal34_centered") {
+        if (key === "method" && v === "shiftedWeightedMoments") return t("sci.centeredMethod");
+        if (key === "arithmeticTier") return t("sci.centeredNote");
+      }
+      if (key === "converged" && typeof v === "boolean") return v ? t("sci.reached") : t("sci.notReached");
+      if (["status","warnings","limitations"].includes(key) && scienceMessageKeys.has(v)) return t(scienceMessageKeys.get(v));
+      return typeof v === "object" && v !== null ? JSON.stringify(v) : String(v ?? "—");
+    };
+    const parts = Array.isArray(value) ? value.map(format) : [format(value)];
+    return parts.length ? [[label.startsWith("sci.") ? t(label) : label, parts.join(" · ")]] : [];
+  });
+}
+
 export function mountScienceForm(
   kind,
   host,
-  { angleUnit, complexMode, decimal, preview, publish, recordHistory, surface },
+  { angleUnit, settings, complexMode, decimal, preview, publish, recordHistory, surface, bindings = () => ({}),
+    readList, storeList, changed: schedule = () => {}, capsule },
 ) {
   const actions = SCI_OPERATIONS[kind];
   const action = el("select", { id: "sci-" + kind + "-action" });
@@ -244,10 +511,16 @@ export function mountScienceForm(
     action.append(opt);
   }
   const size = el("select", { id: "sci-" + kind + "-size" }, [
+    el("option", { value: "1", text: "1 × 1" }),
     el("option", { value: "2", text: "2 × 2" }),
     el("option", { value: "3", text: "3 × 3" }),
     el("option", { value: "4", text: "4 × 4" }),
+    el("option", { value: "5", text: "5 × 5" }),
+    el("option", { value: "6", text: "6 × 6" }),
   ]);
+  size.value = "2";
+  for (let dimension = 7; dimension <= 16; dimension++)
+    size.append(el("option",{value:dimension,text:dimension}));
   const sizeWrap = el("label", { className: "sci-field" }, [scienceLabel("sci.dimensions"), size]);
   const fields = el("div", { className: "sci-fields" });
   const error = el("div", { className: "field-error", attrs: { role: "alert" } });
@@ -272,20 +545,68 @@ export function mountScienceForm(
   ]);
   host.append(form);
   let inputs = new Map();
+  const locales = new WeakMap();
+  const composing = new WeakMap();
   const drafts = new Map();
   let currentKey = "";
   let revision = 0;
+  let restoringTicket = null;
   let result = null;
   let polarResult = null;
   let curve = null;
+  let bank = {};
+  let rectangle = null;
 
+  function clearMessage() {
+    error.replaceChildren();
+    form.querySelector("[data-area-open]")?.remove();
+  }
+  function areaError(key, offer, restoring) {
+    result = null;
+    preview(kind, expression());
+    error.id = "sci-calculus-error";
+    error.dir = "auto";
+    error.replaceChildren(el("span", { text: t(key), dataset: { i18n: key } }));
+    let target = error;
+    if (offer) {
+      // This is an explicit copy. Never change methods, discard a
+      // breakpoint or save a calculation on the user's behalf.
+      const open = el("button", {
+        type: "button", text: t("sci.areaOpen"),
+        dataset: { areaOpen: "improper", i18n: "sci.areaOpen" },
+        attrs: { "aria-describedby": error.id, dir: "auto" },
+      });
+      open.addEventListener("click", () => {
+        const prior = snapshot();
+        action.value = "improperIntegral";
+        rebuild();
+        setValues(prior);
+        changed();
+        schedule();
+        action.focus();
+      });
+      form.append(open);
+      target = open;
+    }
+    if (!restoring && form.isConnected) target.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
   function readField(name) {
     return (inputs.get(name)?.value || "").trim();
   }
+  function language(name) {
+    return locales.get(inputs.get(name)) ?? getCurrentLocale();
+  }
   function numeric(name) {
-    const raw = normalizeAsciiDigits(readField(name));
-    if (!raw || !Number.isFinite(Number(raw))) throw new Error(t("error.invalidNumber"));
-    return Number(raw);
+    const parsed = parseLocalizedFiniteNumber(readField(name), language(name));
+    if (!parsed.ok || parsed.empty) throw new Error(t(parsed.messageKey || "error.invalidNumber"));
+    return parsed.number;
+  }
+  function decimalText(name) {
+    const raw = readField(name);
+    const parsed = parseLocalizedNumber(raw, language(name));
+    if (parsed.ok && !parsed.empty) return parsed.canonical;
+    if (parsed.code === "malformed_grouping") throw new Error(t(parsed.messageKey));
+    return normalizeAsciiDigits(raw);
   }
   function field(parent, key, label, value, numericOnly = true) {
     const control = el("input", {
@@ -298,12 +619,12 @@ export function mountScienceForm(
     inputs.set(key, control);
     parent.append(el("label", { className: "sci-field" }, [scienceLabel(label), control]));
   }
-  function grid(name, rows, cols, defaults) {
+  function grid(name, rows, cols, defaults, parent = fields) {
     const matrix = el("div", { className: "sci-matrix-input", attrs: { dir: "ltr" } });
     for (let r = 0; r < rows; r++) {
       const row = el("div", { className: "sci-matrix-input-row" });
       for (let c = 0; c < cols; c++) {
-        const id = name + r + c;
+        const id = cellKey(name, r, c);
         const value = Array.isArray(defaults) ? defaults[r][c] : r === c ? "1" : "0";
         const input = el("input", {
           type: "text",
@@ -322,30 +643,243 @@ export function mountScienceForm(
       }
       matrix.append(row);
     }
-    fields.append(el("fieldset", { className: "sci-grid-field" }, [el("legend", { text: name }), matrix]));
+    parent.append(el("fieldset", { className: "sci-grid-field" }, [el("legend", { text: name }), matrix]));
   }
-  function valuesGrid(name, rows, cols) {
+  function optional(parent, key, label, initial = "") {
+    field(parent,key,label,initial,false);
+    inputs.get(key).required = false;
+  }
+  function choice(parent, key, label, choices) {
+    const control = el("select", {id:"sci-" + kind + "-" + key}, choices.map(([value,text]) => el("option",{value,text})));
+    inputs.set(key,control);
+    parent.append(el("label",{className:"sci-field"},[scienceLabel(label),control]));
+    return control;
+  }
+  function cellKey(name, row, col) {
+    return name + row + (row >= 10 || col >= 10 ? "_" : "") + col;
+  }
+  function valuesGrid(name, rows, cols, read = decimalText) {
     return Array.from({ length: rows }, (_, r) =>
-      Array.from({ length: cols }, (_, c) => normalizeAsciiDigits(readField(name + r + c))),
+      Array.from({ length: cols }, (_, c) => read(cellKey(name, r, c))),
     );
   }
   function snapshot() {
-    return Object.fromEntries(Array.from(inputs, ([k, v]) => [k, v.value]));
+    const fields = Object.fromEntries(Array.from(inputs, ([k, v]) => [k, v.value]));
+    const numberLocales = Object.fromEntries(Array.from(inputs)
+      .filter(([, input]) => locales.has(input))
+      .map(([k, input]) => [k, locales.get(input)]));
+    return { fields, numberLocales };
+  }
+  function tracksNumber(key, input) {
+    return input.tagName === "INPUT" && !["equation", "expression", "target"].includes(key);
+  }
+  function refreshLocale() {
+    const current = getCurrentLocale();
+    for (const [key, input] of inputs) {
+      if (key === "query") input.setAttribute("aria-label", t("sci.operation"));
+      if (!tracksNumber(key, input) || composing.has(input)) continue;
+      const next = scientificDraft(input.value, locales.get(input), current, key, input.maxLength);
+      updateDraftText(input, next.raw);
+      locales.set(input, next.locale);
+    }
+    rectangle?.feedback();
+    for (const label of form.querySelectorAll("[data-i18n]")) label.textContent = t(label.dataset.i18n);
+  }
+  function matrixOperand(name) {
+    const n = Number(size.value);
+    const vector = name === "u" || name === "v";
+    const [rows, cols] = rectangle ? rectangle.size() : [vector ? 1 : n, n];
+    // Parse both parts of a complex cell with its own input locale, once.
+    return valuesGrid(name, rows, cols, readField("matrixMode") === "complex"
+      ? key => scienceComplexPair(readField(key), language(key)) : decimalText);
+  }
+  function registerControls(vector, dimension) {
+    const kind = vector ? "vct" : "mat", prefix = vector ? "Vct " : "Mat ";
+    const names = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "Ans"];
+    const feedback = el("bdi", { className: "matrix-status", attrs: { role: "status", dir: "ltr" } });
+    const group = el("details", { className: "matrix-register" }, [
+      el("summary", {}, [
+        el("span", { text: t("sci.register"), dataset: { i18n: "sci.register" } }),
+        feedback,
+      ]),
+    ]);
+    fields.append(group);
+    group.addEventListener("toggle", () => {
+      if (!group.open || !group.isConnected) return;
+      // Keep the disclosure and its first choices in sight inside the LCD.
+      // Never move the surrounding app or the user's document scroll.
+      const viewport = group.closest(".lcd-content");
+      if (!viewport) return;
+      const box = group.getBoundingClientRect(), frame = viewport.getBoundingClientRect();
+      if (box.bottom > frame.bottom) viewport.scrollTop += box.top - frame.top;
+    });
+    const register = choice(group, "register", "db.name", names.map(name => [name, prefix + name]));
+    const operand = choice(group, "operand", "sci.operand", (vector ? ["u", "v"] : ["A", "B"])
+      .filter((name, i) => !i || inputs.has(name + "00")).map(name => [name, name]));
+    const memory = el("div", { className: "register-actions" });
+    group.append(memory);
+    const lists = choice(group, "list", "bundle.list", Array.from({length:26}, (_, i) => [i+1, String(i+1)]));
+    if (!vector) {
+      field(group, "column", "sci.column", "1");
+      // Only list transfer uses this field. An empty column in the collapsed
+      // register controls must never prevent EXE from submitting a matrix.
+      inputs.get("column").required = false;
+    }
+    const transfer = el("div", { className: "register-actions" });
+    group.append(transfer);
+    async function run(op) {
+      const ticket = ++revision;
+      error.textContent = feedback.textContent = "";
+      const name = register.value;
+      const item = bank[kind]?.[name];
+      const req = {action:"matrixBank", op, kind, name, bank:{[kind]: item ? {[name]:item} : {}}};
+      const current = operand.value;
+      const mode = readField("matrixMode");
+      if (!item && (op === "recall" || op === "toList"))
+        throw Error(prefix + name + " · " + t("sci.emptyRegister"));
+      if (op === "store") {
+        // Save just the chosen operand. A draft in the other grid or an
+        // unfinished scale factor has no bearing on that register.
+        const rows = matrixOperand(current);
+        req.value = vector ? rows[0] : rows;
+      }
+      if (op === "toList" || op === "fromList") {
+        if (!vector) {
+          const column = numeric("column");
+          if (!Number.isInteger(column) || column < 1 || column > (item?.[0]?.length ?? 1))
+            throw Error(t("sci.registerColumn"));
+          req.column = column - 1;
+        }
+        if (op === "fromList") {
+          req.list = readList(Number(lists.value));
+          if (!req.list?.length || req.list.length > 16 || (!vector && item && item.length !== req.list.length))
+            throw Error(t("sci.registerLength"));
+        }
+      }
+      const response = await engineCall("calc.worksheet", req);
+      if (ticket !== revision) return;
+      if (response.ok !== "true") throw Error(response.error?.message || t("sci.invalid"));
+      const {value, bank:next} = response.result;
+      if (op === "toList") {
+        if (value.some(cell => Array.isArray(cell) && cell[1] !== "0"))
+          throw Error(t("sci.realList"));
+        const real = value.map(cell => Array.isArray(cell) ? cell[0] : cell);
+        if (!storeList(Number(lists.value), real)) throw Error(t("sci.invalid"));
+      }
+      if (op === "recall") {
+        const rows = vector ? [value] : value;
+        const asText = cell => Array.isArray(cell)
+          ? scienceComplex({ re: cell[0], im: cell[1] }).replaceAll("−", "-").replaceAll(" ", "")
+          : String(cell);
+        const rectangular = !vector && (rows.length !== rows[0].length || action.value === "rref");
+        const needed = vector ? value.length : rows.length;
+        // Check the destination before a rebuild can discard a user's draft.
+        if (rectangular && current !== "A") throw Error(t("sci.registerRectangle"));
+        if (vector && action.value === "cross" && ![2, 3].includes(needed))
+          throw Error(t("sci.crossLength"));
+        if (vector && !inputs.has("matrixMode") && value.some(cell => Array.isArray(cell) && cell[1] !== "0"))
+          throw Error(t("sci.complexVector"));
+        if (rectangular) action.value = "rref";
+        if (rectangular ? !rectangle : needed !== dimension) {
+          size.value = String(needed);
+          rebuild();
+        }
+        if (inputs.has("matrixMode"))
+          inputs.get("matrixMode").value = rows.some(row => row.some(Array.isArray)) ? "complex" : mode;
+        if (rectangular) rectangle.load(rows.map(row => row.map(asText)));
+        else rows.forEach((row, r) => row.forEach((v, c) => {
+          const cell = inputs.get(cellKey(current, r, c));
+          cell.value = asText(v);
+          locales.set(cell, "en");
+        }));
+        refreshLocale();
+        inputs.get("register").value = name;
+        inputs.get("operand").value = current;
+        inputs.get("list").value = lists.value;
+        changed();
+        if (!group.isConnected) {
+          const controls = inputs.get("register").closest("details");
+          controls.open = true;
+          controls.querySelector('[data-matrix-bank="recall"]').focus({ preventScroll: true });
+        }
+      }
+      bank = {...bank, [kind]:{...bank[kind], ...next[kind]}};
+      const registerName = prefix + name;
+      const list = t("bundle.list") + " " + lists.value;
+      const route = op === "store" ? [current, registerName]
+        : op === "recall" ? [registerName, current]
+        : op === "toList" ? [registerName, list] : [list, registerName];
+      // Resizing can replace the old controls. A successful transfer belongs
+      // to the current register panel, away from the calculation error alert.
+      const status = fields.querySelector(".matrix-status");
+      status.replaceChildren(el("bdi", { text: route[0] }), " → ", el("bdi", { text: route[1] }));
+      schedule();
+    }
+    for (const [op, key] of [["store", "db.save"], ["recall", "platform.recall"],
+      ["toList", null], ["fromList", null]]) {
+      const button = el("button", { type: "button", dataset: { matrixBank: op } });
+      if (key) {
+        button.dataset.i18n = key;
+        button.textContent = t(key);
+        memory.append(button);
+      } else {
+        const list = el("bdi", { text: t("bundle.list"), dataset: { i18n: "bundle.list" } });
+        const label = el("bdi", { attrs: { dir: "ltr" } }, op === "toList"
+          ? [prefix.trim() + " → ", list] : [list, " → " + prefix.trim()]);
+        button.append(label);
+        transfer.append(button);
+      }
+      button.addEventListener("click", () => run(op).catch(e => {
+        error.textContent = e.message;
+        error.scrollIntoView({ block: "nearest" });
+      }));
+    }
+  }
+  function distributionFields() {
+    if (kind !== "distribution") return;
+    const query = inputs.get("query");
+    if (query.selectedIndex < 0) query.value = "cdf";
+    const q = query.value;
+    const lower = inputs.get("lo");
+    lower.disabled = lower.parentElement.hidden = q !== "interval";
+    const key = q === "interval" ? "math.upper" : q === "inverse" ? "sci.queryProbability" :
+      q === "invNormCenter" ? "sci.queryArea" : "sci.queryValue";
+    const label = inputs.get("x").parentElement.firstElementChild;
+    label.dataset.i18n = key;
+    label.textContent = t(key);
   }
   function setValues(saved) {
-    for (const [k, input] of inputs) if (typeof saved?.[k] === "string") input.value = saved[k];
+    if (rectangle && saved?.fields) {
+      inputs.get("matrixMode").value = saved.fields.matrixMode === "complex" ? "complex" : "real";
+      rectangle.restore(saved.fields);
+    }
+    for (const [k, input] of inputs) {
+      if (typeof saved?.fields?.[k] !== "string") continue;
+      if (rectangle && ["rows", "cols", "rowText", "rowSyntax"].includes(k)) continue;
+      input.value = saved.fields[k];
+      if (tracksNumber(k, input))
+        locales.set(input, normalizeLocale(saved.numberLocales?.[k]) ?? getCurrentLocale());
+    }
+    distributionFields();
+    refreshLocale();
   }
   function rebuild() {
     drafts.set(currentKey, snapshot());
     const op = action.value;
     const vector = kind === "matrix" && SCI_VECTOR_OPS.includes(op);
+    const allowSize1 = kind === "matrix" && !vector;
+    const allowLarge = (kind === "equation" && op === "linear") || (kind === "matrix" && !vector);
     for (const option of size.options) {
-      option.disabled = vector && option.value === "4";
+      const v = Number(option.value);
+      option.disabled = vector ? (op === "cross" && (v < 2 || v > 3)) :
+        ((!allowSize1 && v === 1) || v > (kind === "matrix" ? 16 : allowLarge ? 6 : 4));
       option.textContent = vector ? option.value + "D" : option.value + " × " + option.value;
     }
-    if (vector && size.value === "4") size.value = "3";
+    if (size.selectedOptions[0]?.disabled) size.value = vector ? "3" : "2";
     const n = Number(size.value);
-    currentKey = op + ":" + n;
+    currentKey = op === "rref" ? op : op + ":" + n;
+    rectangle = null;
+    go.hidden = false;
     inputs = new Map();
     fields.replaceChildren();
     sizeWrap.hidden = !((kind === "matrix" && op !== "rref") || (kind === "equation" && op === "linear"));
@@ -365,6 +899,8 @@ export function mountScienceForm(
         field(fields, "a", series ? "k₀" : "a", series ? "1" : "0");
         field(fields, "b", series ? "k₁" : "b", series ? "10" : "1");
       }
+      if (op === "integral") optional(fields, "breakpoints", "sci.breaks");
+      if (["integral", "improperIntegral"].includes(op)) optional(fields, "tolerance", "ε");
     } else if (kind === "complex") {
       const polar = op === "polar";
       field(fields, "ar", polar ? "r" : "Re(A)", polar ? "2" : "1");
@@ -374,40 +910,64 @@ export function mountScienceForm(
         field(fields, "bi", "Im(B)", "0");
       }
     } else if (kind === "equation") {
-      if (op === "linear") {
+      if (op === "solver") {
+        field(fields, "equation", "sci.exprLabel", "H = V*T - 0.5*G*T^2", false);
+        field(fields, "target", "sci.target", "V", false);
+        optional(fields, "bindings", "lcd.variables", "H=14; T=2; G=9.8");
+        optional(fields, "lower", "xₘᵢₙ");
+        optional(fields, "upper", "xₘₐₓ");
+        optional(fields, "x0", "x₀", "1");
+      } else if (op === "linear") {
         grid("A", n, n);
-        grid("b", n, 1, [["1"], ["2"], ["3"], ["4"]]);
+        grid("b", n, 1, [["1"], ["2"], ["3"], ["4"], ["5"], ["6"]]);
       } else {
         const defaults =
-          op === "quartic"
-            ? ["1", "0", "0", "0", "-1"]
-            : op === "cubic"
-              ? ["1", "-6", "11", "-6"]
-              : ["1", "-3", "2"];
+          op === "sextic"
+            ? ["1", "0", "0", "0", "0", "0", "-1"]
+            : op === "quintic"
+              ? ["1", "0", "0", "0", "0", "-1"]
+              : op === "quartic"
+                ? ["1", "0", "0", "0", "-1"]
+                : op === "cubic"
+                  ? ["1", "-6", "11", "-6"]
+                  : ["1", "-3", "2"];
         defaults.forEach((v, i) =>
-          field(fields, "abcde"[i], "abcde"[i] + " · x" + "⁰¹²³⁴"[defaults.length - 1 - i], v),
+          field(fields, "abcdefg"[i], "abcdefg"[i] + " · x" + "⁰¹²³⁴⁵⁶"[defaults.length - 1 - i], v),
         );
       }
     } else if (kind === "matrix") {
       if (SCI_VECTOR_OPS.includes(op)) {
-        grid("u", 1, Math.min(n, 3), [["1", "0", "0"]]);
-        if (!["norm", "unit"].includes(op)) grid("v", 1, Math.min(n, 3), [["0", "1", "0"]]);
+        grid("u", 1, n, [Array.from({length:n}, (_, i) => i === 0 ? "1" : "0")]);
+        if (!["norm", "unit", "vScale"].includes(op))
+          grid("v", 1, n, [Array.from({length:n}, (_, i) => i === 1 ? "1" : "0")]);
       } else if (op === "rref") {
-        field(fields, "matrix", "A", "1,2,5;2,5,12", false);
+        rectangle = mountMatrixEntry({
+          fields, inputs, locales, grid, cellKey, refreshLocale, changed, go,
+          validate: raw => readField("matrixMode") === "complex"
+            ? scienceComplexPair(raw, "en") : scienceDecimalInput(raw, "en"),
+        });
       } else {
         grid("A", n, n);
-        if (["add", "sub", "mul"].includes(op)) grid("B", n, n);
+        if (["add", "sub", "mul", "augment"].includes(op)) grid("B", n, n);
       }
+      if (!vector || Object.hasOwn(VECTOR_ARITHMETIC, op))
+        choice(fields, "matrixMode", "sci.complexMode", [["real", "ℝ"], ["complex", "a + bi"]]);
+      if (["vScale","scale","rowScale","rowAdd"].includes(op)) field(fields,"scalar","s","2");
+      if (op === "pow") field(fields,"exponent","n","2");
+      if (["rowScale","rowSwap","rowAdd"].includes(op)) field(fields,"rowA","i","1");
+      if (["rowSwap","rowAdd"].includes(op)) field(fields,"rowB","j","2");
+      registerControls(vector, n);
     } else if (kind === "distribution") {
-      const query = el("select", { id: "sci-distribution-query" });
+      const query = el("select", { id: "sci-distribution-query", attrs: { "aria-label": t("sci.operation") } });
       for (const [v, label] of [
         ["cdf", "P(X ≤ x)"],
         ["survival", "P(X > x)"],
         ["interval", "P(a ≤ X ≤ b)"],
         ["inverse", "Q(p)"],
-        ["density", "f(x)"],
+        ["density", discreteFamily(op) ? "P(X = x)" : "f(x)"],
       ])
         query.append(el("option", { value: v, text: label }));
+      if (op === "normal") query.append(el("option",{value:"invNormCenter",text:"P(zₗ ≤ Z ≤ zᵤ)"}));
       fields.append(query);
       inputs.set("query", query);
       for (const [id, label, v] of {
@@ -434,8 +994,9 @@ export function mountScienceForm(
         ],
       }[op])
         field(fields, id, label, v);
-      field(fields, "x", "x / p / b", "1");
-      field(fields, "lo", "a", "0");
+      field(fields, "lo", "math.lower", "0");
+      field(fields, "x", "sci.queryValue", "1", false);
+      query.addEventListener("change", distributionFields);
     } else if (op === "summary") {
       field(fields, "values", "sci.sample", "2, 4, 4, 6", false);
     } else if (kind === "stat") {
@@ -452,7 +1013,9 @@ export function mountScienceForm(
   function expression() {
     const op = action.value;
     const f = readField("expression");
+    if (op === "solver") return readField("equation");
     if (op === "root") return f + " = 0";
+    if (op === "rref") return "RREF(A) · " + readField("rows") + " × " + readField("cols");
     if (kind === "calculus") {
       return (
         op +
@@ -477,16 +1040,20 @@ export function mountScienceForm(
           : op + "(" + a + ")";
     }
     if (op === "linear") return "A x = b";
-    if (["quartic", "cubic", "quadratic"].includes(op)) {
+    if (["sextic", "quintic", "quartic", "cubic", "quadratic"].includes(op)) {
       const vars =
-        op === "quartic"
-          ? ["x^4", "x^3", "x^2", "x", ""]
-          : op === "cubic"
-            ? ["x^3", "x^2", "x", ""]
-            : ["x^2", "x", ""];
+        op === "sextic"
+          ? ["x^6", "x^5", "x^4", "x^3", "x^2", "x", ""]
+          : op === "quintic"
+            ? ["x^5", "x^4", "x^3", "x^2", "x", ""]
+            : op === "quartic"
+              ? ["x^4", "x^3", "x^2", "x", ""]
+              : op === "cubic"
+                ? ["x^3", "x^2", "x", ""]
+                : ["x^2", "x", ""];
       return (
         vars
-          .map((v, i) => (readField("abcde"[i]) || "0") + v)
+          .map((v, i) => (readField("abcdefg"[i]) || "0") + v)
           .join(" + ")
           .replace(/\+ -/g, "− ") + " = 0"
       );
@@ -506,16 +1073,40 @@ export function mountScienceForm(
         : op === "sum" || op === "product"
           ? { start: numeric("a"), end: numeric("b") }
           : { a: numeric("a"), b: numeric("b") };
-      return ["calc.calculus", { action: op, expression: f, angleUnit: angle, ...bounds }];
+      const options = {};
+      if (readField("breakpoints")) {
+        const parsed = splitLocalizedList(readField("breakpoints"), language("breakpoints"));
+        if (!parsed.ok || !parsed.values.length || !parsed.values.every(v => Number.isFinite(Number(v))))
+          throw Error(t("error.invalidNumber"));
+        options.breakpoints = parsed.values.map(Number);
+      }
+      if (readField("tolerance")) options.tolerance = numeric("tolerance");
+      return ["calc.calculus", { action: op, expression: f, angleUnit: angle, ...bounds, ...options }];
     }
     if (kind === "complex") {
-      const pair = (k) => [k + "r", k + "i"].map((key) => normalizeAsciiDigits(readField(key)));
+      const pair = (k) => [k + "r", k + "i"].map((key) => decimalText(key));
       return [
         "calc.complex",
         { action: op, a: pair("a"), angleUnit: angle, ...(inputs.has("br") ? { b: pair("b") } : {}) },
       ];
     }
     if (kind === "equation") {
+      if (op === "solver") {
+        const target = readField("target").toUpperCase();
+        if (!solverIdentifier.test(target) || solverConstants.has(target)) throw Error(t("sci.invalid"));
+        const parameters = Object.fromEntries(Object.entries(bindings()).filter(([k, v]) =>
+          solverIdentifier.test(k) && !solverConstants.has(k) && scienceDecimalPattern.test(v)));
+        for (const pair of readField("bindings").split(/[;\n]/).filter(v => v.trim())) {
+          const parsed = /^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.+?)\s*$/i.exec(pair);
+          const name = parsed?.[1].toUpperCase();
+          if (!name || solverConstants.has(name)) throw Error(t("sci.invalid"));
+          parameters[name] = scienceDecimalInput(parsed[2], language("bindings"));
+        }
+        delete parameters[target];
+        return ["calc.worksheet", { action: "solver", equation: normalizeAsciiDigits(readField("equation")), target,
+          bindings: parameters, lower: readField("lower") ? decimalText("lower") : null,
+          upper: readField("upper") ? decimalText("upper") : null, x0: readField("x0") ? decimalText("x0") : null, angleUnit: angle }];
+      }
       if (op === "solveN")
         return [
           "calc.equation",
@@ -532,57 +1123,76 @@ export function mountScienceForm(
         "calc.equation",
         {
           action: "polynomial",
-          coefficients: Array.from(inputs.keys(), (k) => normalizeAsciiDigits(readField(k))),
+          coefficients: Array.from(inputs.keys(), (k) => decimalText(k)),
         },
       ];
     }
     if (kind === "matrix") {
-      if (SCI_VECTOR_OPS.includes(op)) {
-        return [
-          "calc.vector",
-          {
-            action: op,
-            angleUnit: angle,
-            a: valuesGrid("u", 1, Math.min(n, 3))[0],
-            ...(inputs.has("v00") ? { b: valuesGrid("v", 1, Math.min(n, 3))[0] } : {}),
-          },
-        ];
+      const vector = SCI_VECTOR_OPS.includes(op);
+      const complex = readField("matrixMode") === "complex";
+      const name = vector ? "v" : "B";
+      const a = matrixOperand(vector ? "u" : "A");
+      const b = inputs.has(name + "00") ? matrixOperand(name) : null;
+      const action = VECTOR_ARITHMETIC[op] ?? op;
+      if (vector && !complex) {
+        return ["calc.vector", {
+          action, angleUnit: angle, a: a[0],
+          ...(b ? { b: b[0] } : {}),
+          ...(op === "vScale" ? { scalar: decimalText("scalar") } : {}),
+        }];
       }
-      if (op === "rref")
-        return [
-          "calc.matrix",
-          {
-            action: op,
-            a: readField("matrix")
-              .split(";")
-              .map((row) =>
-                normalizeAsciiDigits(row)
-                  .trim()
-                  .split(/[\s,،]+/),
-              ),
-          },
-        ];
-      return [
-        "calc.matrix",
-        { action: op, a: valuesGrid("A", n, n), ...(inputs.has("B00") ? { b: valuesGrid("B", n, n) } : {}) },
-      ];
+      // Complex vector addition, subtraction and scaling are the same
+      // single-row operations used by the register engine. Keep the pair
+      // representation all the way through display, memory and History.
+      const request = complex
+        ? { action, aComplex: a, ...(b ? { bComplex: b } : {}) }
+        : { action, a, ...(b ? { b } : {}) };
+      if (inputs.has("scalar")) {
+        if (request.aComplex) request.scalarComplex = scienceComplexPair(readField("scalar"), language("scalar"));
+        else request.scalar = decimalText("scalar");
+      }
+      if (inputs.has("exponent")) request.exponent = numeric("exponent");
+      if (inputs.has("rowA")) request.rowA = numeric("rowA") - 1;
+      if (inputs.has("rowB")) request.rowB = numeric("rowB") - 1;
+      if (op === "identity") request.size = n;
+      return ["calc.matrix", request];
     }
     if (kind === "distribution") {
       const q = readField("query");
       const family = { kind: op };
-      for (const k of inputs.keys()) if (!["query", "x", "lo"].includes(k)) family[k] = numeric(k);
-      const terms = normalizeAsciiDigits(readField("x"))
-        .trim()
-        .split(/[\s,;،]+/);
-      if (!terms[0] || terms.length > 200 || terms.some((v) => !Number.isFinite(Number(v))))
-        throw Error(t("error.invalidNumber"));
+      const forward = op === "normal" && ["cdf", "density", "survival", "interval"].includes(q);
+      for (const k of inputs.keys()) {
+        if (["query", "x", "lo"].includes(k)) continue;
+        if (forward) family[k] = scienceDecimalInput(readField(k), language(k));
+        else if (k === "p") family[k] = distributionProbability(decimalText(k), t);
+        else if (["n", "population", "successes", "draws"].includes(k))
+          family[k] = distributionCount(decimalText(k), 0, k === "draws" ? 200 : 100000, t);
+        else family[k] = numeric(k);
+      }
+      if (forward && Number(family.sigma) === 0 && /[1-9]/.test(family.sigma.split(/[Ee]/)[0]))
+        throw Error(t("sci.spreadLimit"));
+      if (forward && !(Number(family.sigma) > 0)) throw Error(t("sci.positiveSigma"));
+      const split = splitLocalizedList(readField("x"), language("x"));
+      if (!split.ok || !split.values.length || split.values.length > 999 || split.values.some((v) => !Number.isFinite(Number(v))))
+        throw Error(t(split.messageKey || "error.invalidNumber"));
+      const terms = split.values;
+      const endpoint = token => {
+        if (forward) return token;
+        if (q === "inverse" || q === "invNormCenter") return distributionProbability(token, t);
+        const v = Number(token);
+        // Fractional cutoffs are allowed. A rounded integer can move the
+        // cutoff across an atom and change which outcomes are included.
+        if (discreteFamily(op) && Number.isInteger(v) && v >= 0 && v <= 1e9)
+          return distributionCount(token, 0, 1e9, t);
+        return v;
+      };
       const makeQuery = (x) =>
-        q === "interval"
-          ? { kind: q, lo: numeric("lo"), hi: x }
+        q === "invNormCenter" ? { kind: q, area: x } : q === "interval"
+          ? { kind: q, lo: endpoint(scienceDecimalInput(readField("lo"), language("lo"))), hi: x }
           : q === "inverse"
             ? { kind: q, p: x }
             : { kind: q, x };
-      const queries = terms.map((v) => makeQuery(Number(v)));
+      const queries = terms.map((v) => makeQuery(endpoint(v)));
       return [
         "calc.stats",
         queries.length === 1
@@ -591,11 +1201,11 @@ export function mountScienceForm(
       ];
     }
     if (kind === "stat" && op !== "summary") {
-      const list = (k) =>
-        normalizeAsciiDigits(readField(k))
-          .trim()
-          .split(/[\s,;،]+/)
-          .map(Number);
+      const list = (k) => {
+        const split = splitLocalizedList(readField(k), language(k));
+        if (!split.ok) throw new Error(t(split.messageKey || "error.invalidNumber"));
+        return split.values.map(Number);
+      };
       const xy = { x: list("xs"), y: list("ys") };
       return [
         "calc.stats",
@@ -610,13 +1220,11 @@ export function mountScienceForm(
       ];
     }
     if (op === "summary") {
-      const values = normalizeAsciiDigits(readField("values"))
-        .split(/[\s,;،]+/)
-        .filter(Boolean)
-        .map(Number);
-      if (!values.length || values.some((x) => !Number.isFinite(x)))
+      const split = splitLocalizedList(readField("values"), language("values"));
+      if (!split.ok || !split.values.length) throw new Error(t(split.messageKey || "error.invalidNumber"));
+      if (split.values.some(x => !scienceDecimalPattern.test(x)))
         throw new Error(t("error.invalidNumber"));
-      return ["calc.stats", { action: op, values }];
+      return ["calc.stats", { action: op, decimalValues: split.values }];
     }
     return [
       "calc.stats",
@@ -624,8 +1232,11 @@ export function mountScienceForm(
     ];
   }
   function changed() {
+    const status = fields.querySelector(".matrix-status");
+    if (status) status.textContent = "";
+    rectangle?.feedback();
     revision++;
-    error.textContent = "";
+    clearMessage();
     result = null;
     polarResult = null;
     curve = null;
@@ -633,16 +1244,36 @@ export function mountScienceForm(
   }
   function show() {
     preview(kind, expression());
-    if (result) publish(kind, scienceAnswer(result, decimal, complexMode() === "polar" && polarResult));
+    if (result) publish(kind, {...panelAnswer(), data:result});
   }
-  async function calculate(save = true) {
+  function panelAnswer() {
+    if (kind === "equation" && result.target && result.converged === false)
+      return solverFailure(result, Boolean(readField("lower")));
+    const answer = scienceAnswer(result, decimal, complexMode() === "polar" && polarResult);
+    if (kind === "calculus" && ["gaussKronrod15", "tanhSinh"].includes(result.method)) {
+      return integralAnswer(result, answer, readField("expression"), [readField("a"), readField("b")]);
+    }
+    if (kind === "matrix")
+      return matrixAnswer(answer, result, scienceDiagnosticRows(result).filter(([, value]) => value !== "—"));
+    const diagnostics = scienceDiagnosticRows(result).map(([k, v]) => k + " = " + v);
+    if (diagnostics.length) {
+      answer.text += " · " + diagnostics.join(" · ");
+      answer.node = el("div",{className:"book-results"},[answer.node, ...diagnostics.map(text => el("small",{text}))]);
+    }
+    return answer;
+  }
+  async function calculate(save = true, restoring = false) {
+    // EXE inside the paste editor confirms the preview. The next EXE computes.
+    if (save && rectangle?.applyRows()) return;
     const ticket = ++revision;
+    if (restoring) restoringTicket = ticket;
     const expr = expression(),
+      submittedSettings = kind === "matrix" ? settings() : null,
       values = snapshot(),
       opKey = action.value,
       sizeKey = size.value,
       submittedAngle = angleUnit();
-    error.textContent = "";
+    clearMessage();
     try {
       const [name, args] = request();
       const response = await engineCall(name, args);
@@ -656,8 +1287,24 @@ export function mountScienceForm(
           return;
         }
       }
+      if (response.error?.code === "domain_error" && name === "calc.calculus" &&
+          (opKey === "integral" || opKey === "improperIntegral")) {
+        const key = areaMessages.get(response.error.message);
+        if (key) {
+          const offer = key === "sci.areaEndpoint" && opKey === "integral" && !args.breakpoints &&
+            ["a", "b"].includes(response.error.field);
+          areaError(key, offer, restoring);
+          return;
+        }
+      }
+      if (response.error?.code === "precision_loss") throw new Error(t("sci.spreadLimit"));
+      if (response.error?.code === "invalid_number") throw new Error(t("error.invalidNumber"));
       if (response.ok !== "true") throw new Error(t("sci.invalid") + " " + (response.error?.message || ""));
       result = response.result;
+      if (kind === "matrix" && args.aComplex && Array.isArray(result.value)) {
+        if (Array.isArray(result.value[0]?.[0]) || (opKey === "det" && !Array.isArray(result.value[0])))
+          result = {...result, valueComplex:result.value};
+      }
       if (Object.hasOwn(result, "re")) {
         const a = [result.re, result.im];
         if (a.every((value) => value === "0")) polarResult = ["0", "0"];
@@ -671,7 +1318,19 @@ export function mountScienceForm(
           polarResult = polar.every((r) => r.ok === "true") ? polar.map((r) => r.result.re) : null;
         }
       }
-      const answer = scienceAnswer(result, decimal, complexMode() === "polar" && polarResult);
+      if (kind === "distribution" && args.query && args.family.kind === "normal") {
+        const plot = await normalCurve(args.query, result);
+        if (ticket !== revision) return;
+        curve = plot;
+      }
+      const answer = kind === "distribution" ? distributionView(args, result, decimal, curve) : panelAnswer();
+      if (kind === "matrix" && !restoring) {
+        const next = matrixAnswerBank(bank, name, result.value);
+        if (bank !== next) {
+          bank = next;
+          schedule();
+        }
+      }
       if (kind === "stat" && result.predictions) {
         const xs = args.x,
           ys = args.y;
@@ -696,28 +1355,35 @@ export function mountScienceForm(
         );
         answer.node = el("div", {}, [answer.node, predictions]);
       }
-      if (kind === "distribution" && args.query && args.family.kind === "normal") {
-        const { mean, sigma } = args.family;
-        const xs = Array.from({ length: 65 }, (_, i) => mean + (i / 8 - 4) * sigma);
-        const points = await Promise.all(
-          xs.map(async (x) => {
-            const r = await engineCall("calc.stats", { action: "normalPdf", x, mean, sigma });
-            return [x, r.result?.value];
-          }),
-        );
-        if (ticket !== revision) return;
-        curve = sciencePlot(points, [], args.query.kind === "cdf" ? args.query.x : null);
-      }
-      if (curve) answer.node = el("div", { className: "lcd-stat-result" }, [answer.node, curve]);
-      publish(kind, { ...answer, data: result });
+      if (kind !== "distribution" && curve) answer.node = el("div", { className: "lcd-stat-result" }, [answer.node, curve]);
+      publish(kind, { ...answer, data: result }, args, restoring);
       if (save) {
+        const saved = { workbench: kind, op: opKey, size: sizeKey, ...values, angleUnit: submittedAngle };
+        if (capsule) saved.capsule = capsule({
+          ...result, unit: submittedAngle, ...(args.bindings ? { bindings: args.bindings } : {}),
+        });
+        if (kind === "equation" && opKey === "solver" && saved.capsule) {
+          saved.capsule.solverConverged = result.converged;
+        }
+        if ((submittedSettings || opKey === "solver") && saved.capsule) {
+          // The instrument shows these warnings in the localized result itself.
+          saved.capsule.warnings = saved.capsule.warnings.map(w =>
+            scienceMessageKeys.has(w) ? t(scienceMessageKeys.get(w)) : w);
+        }
         await recordHistory({
           tool: "scientific",
           calculator: "scientific",
           expression: expr,
           result: answer.text,
-          inputs: { workbench: kind, op: opKey, size: sizeKey, fields: values, angleUnit: submittedAngle },
+          inputs: saved,
           ref: { traceLines: [expr, answer.text] },
+          // The History card is a short preview. Retain every row for recall,
+          // copying and CSV, including the last cell of a wide reduction.
+          ...(submittedSettings ? { instrumentState: {
+            version: 1, mode: SCI_VECTOR_OPS.includes(opKey) ? "vector" : "matrix",
+            settings: submittedSettings, inputs: saved, result: answer.text,
+            steps: [expr, ...answer.text.split("\n").slice(1).filter(line => line.length < 512)],
+          } } : {}),
           savedBy: "manual",
           surface,
         });
@@ -727,34 +1393,48 @@ export function mountScienceForm(
       result = null;
       error.textContent = err.message || t("sci.invalid");
       preview(kind, expr);
+    } finally {
+      if (restoringTicket === ticket) restoringTicket = null;
     }
   }
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
     calculate();
   });
-  fields.addEventListener("input", changed);
+  trackDraftComposition(fields, composing, input => input, refreshLocale);
+  fields.addEventListener("input", event => {
+    if (locales.has(event.target) && !composing.has(event.target)) locales.set(event.target, getCurrentLocale());
+    changed();
+  });
   action.addEventListener("change", rebuild);
   size.addEventListener("change", rebuild);
   rebuild();
   return {
-    capture: () => ({ op: action.value, size: size.value, fields: snapshot() }),
+    capture: () => ({ op: action.value, size: size.value, ...snapshot(), ...(kind === "matrix" ? {bank:structuredClone(bank)} : {}) }),
+    refreshLocale,
     hasResult: () => Boolean(result),
-    recalculate: () => calculate(false),
+    restoring: () => restoringTicket === revision,
+    recalculate: (record = false) => calculate(record),
     show,
     clear: () => {
       drafts.clear();
-      for (const field of inputs.values()) field.value = "";
+      rectangle?.close();
+      for (const field of inputs.values()) {
+        if (kind === "matrix" && field.tagName === "SELECT") continue;
+        if (kind === "distribution" && field === inputs.get("query")) continue;
+        field.value = "";
+      }
       changed();
     },
-    restore: async (data, commit = true) => {
+    restore: async (data, commit = true, restoring = false) => {
       if (!actions.some(([id]) => id === data.op)) return;
       action.value = data.op;
-      size.value = ["2", "3", "4"].includes(data.size) ? data.size : "2";
+      size.value = /^(?:[1-9]|1[0-6])$/.test(data.size) ? data.size : "2";
+      if (kind === "matrix" && data.bank) bank = structuredClone(data.bank);
       rebuild();
-      setValues(data.fields);
+      setValues(data);
       changed();
-      if (commit) await calculate(false);
+      if (commit) await calculate(false, restoring);
     },
   };
 }

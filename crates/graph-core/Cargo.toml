@@ -3,8 +3,8 @@ name = "graph-core"
 version = "1.0.0"
 edition = "2021"
 description = "Pure, deterministic libm-only bytecode expression compiler, adaptive curve sampler, trace & table engine for Portable Calculator Tool."
-authors = ["Mohamed Sayed", "Ahmed Emara", "Antigravity"]
-license = "UNLICENSED"
+authors = ["Ahmed Emara"]
+license = "Apache-2.0"
 publish = false
 
 [dependencies]

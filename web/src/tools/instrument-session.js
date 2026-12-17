@@ -1,14 +1,20 @@
-import { t } from "../i18n.js";
+import { validFunctionRecall, validGraphInputs } from "./function-recall.js";
+import { validPlotOptions } from "./plot-preferences.js";
+import { normalizeLocale, t } from "../i18n.js";
+import { DISTRIBUTION_NAMES, isDistributionValue } from "./distribution-data.js";
+import { isCatalogHistory } from "./catalog-history.js";
 
-/* One local document per named instrument. Store only plain, bounded data and
-   preserve envelopes from newer implementations verbatim. */
-const INSTRUMENT_SESSION_LIMIT = 384 * 1024;
+/* One local document per named instrument. Store only plain, bounded data,
+   preserve envelopes from newer implementations verbatim, and expose explicit
+   observable persistence state (saved | saving | unsaved | quota-error | conflict | read-only). */
+export const INSTRUMENT_SESSION_LIMIT = 1024 * 1024;
 const INSTRUMENT_FORM_LIMIT = 4096;
 const instrumentSessionApps = new Set([
   "database",
   "financial",
   "probsim",
   "graph3d",
+  "geometry",
   "calculate",
   "graph",
   "dynamic",
@@ -25,6 +31,9 @@ const instrumentSessionApps = new Set([
   "base",
   "calculus",
 ]);
+const numberDraftApps = new Set([
+  "distribution", "equation", "calculus", "complex", "stat", "matrix", "financial", "sheet", "recursion", "inequality", "graph3d", "probsim",
+]);
 const instrumentSessionOwn = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const instrumentSessionText = (v, max = INSTRUMENT_FORM_LIMIT) => typeof v === "string" && v.length <= max;
 const instrumentDecimalPart = "(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?";
@@ -38,8 +47,13 @@ const instrumentNumberPattern = new RegExp(
     ")?i)$",
 );
 const instrumentSessionNumber = (v) => instrumentSessionText(v, 192) && instrumentNumberPattern.test(v);
-function instrumentSessionFields(fields) {
-  if (!instrumentSessionOwn(fields) || Object.keys(fields).length > 96) return false;
+function instrumentNumberLocales(data) {
+  return instrumentSessionOwn(data.fields) && instrumentSessionOwn(data.numberLocales) &&
+    Object.entries(data.numberLocales).every(([name, locale]) =>
+      Object.hasOwn(data.fields, name) && typeof locale === "string" && normalizeLocale(locale) === locale);
+}
+function instrumentSessionFields(fields, limit = 160) {
+  if (!instrumentSessionOwn(fields) || Object.keys(fields).length > limit) return false;
   return Object.entries(fields).every(
     ([k, v]) =>
       /^[a-zA-Z0-9_-]{1,48}$/.test(k) &&
@@ -53,6 +67,7 @@ function instrumentBindings(v) {
     instrumentSessionOwn(v) &&
     Object.entries(v).every(
       ([k, n]) =>
+        DISTRIBUTION_NAMES.includes(k) ? isDistributionValue(n) :
         (/^[A-Z]$/.test(k) || instrumentScalarNames.has(k)) &&
         (instrumentSessionNumber(n) ||
           (instrumentScalarNames.has(k) &&
@@ -68,7 +83,36 @@ function instrumentBindings(v) {
   );
 }
 function instrumentSeed(n) {
-  return Number.isInteger(n) && n >= 0 && n <= 0xffffffff;
+  return (Number.isSafeInteger(n) && n >= 0) ||
+    (typeof n === "string" && /^(?:0|[1-9]\d{0,19})$/.test(n) && BigInt(n) <= 18446744073709551615n);
+}
+export function validNumberedSeries(series) {
+  return series == null || (instrumentSessionOwn(series) && Object.keys(series).length === 2 &&
+    Number.isInteger(series.id) && series.id >= 1 && series.id <= 9 && instrumentSeed(series.step));
+}
+function instrumentCells(cells) {
+  return Array.isArray(cells) && cells.length <= 2048 && cells.every((cell) =>
+    instrumentSessionOwn(cell) && /^[A-Z][1-9]\d{0,2}$/.test(cell.address) &&
+    instrumentSessionText(cell.source, 1024));
+}
+function instrumentCellTags(tags) {
+  return instrumentSessionOwn(tags) && Object.keys(tags).length <= 2048 &&
+    Object.entries(tags).every(([address, tag]) => /^[A-Z][1-9]\d{0,2}$/.test(address) && [1, 2, 3].includes(tag));
+}
+function instrumentWorkbooks(books) {
+  return Array.isArray(books) && books.length <= 32 &&
+    new Set(books.map(book => book?.name)).size === books.length &&
+    books.every(book => instrumentSessionOwn(book) && instrumentSessionText(book.name, 64) && book.name.trim() &&
+      instrumentCells(book.cells) && instrumentCellTags(book.tags ?? {}));
+}
+function instrumentRegisterBank(bank) {
+  const decimal = v => instrumentSessionNumber(v) && !v.endsWith("i");
+  const cell = v => decimal(v) || (Array.isArray(v) && v.length === 2 && v.every(decimal));
+  return instrumentSessionOwn(bank) && Object.entries(bank).every(([kind, registers]) =>
+    ["mat", "vct"].includes(kind) && instrumentSessionOwn(registers) && Object.entries(registers).every(([key, value]) =>
+      /^(?:[A-Z]|Ans)$/.test(key) && Array.isArray(value) && value.length > 0 && value.length <= 16 &&
+      (kind === "vct" ? value.every(cell) : value.every(row => Array.isArray(row) && row.length === value[0]?.length &&
+        row.length > 0 && row.length <= 16 && row.every(cell)))));
 }
 function instrumentWorksheet(v) {
   return (
@@ -85,12 +129,14 @@ function instrumentWorksheet(v) {
         instrumentSessionText(row.special, 65536) &&
         (row.exact === null || instrumentSessionText(row.exact)) &&
         instrumentBindings(row.bindings) &&
+        (row.functionGraph === undefined || validFunctionRecall(row.functionGraph)) &&
+        validNumberedSeries(row.series) && validNumberedSeries(row.nextSeries) &&
         instrumentSeed(row.seed) &&
         instrumentSeed(row.nextSeed),
     )
   );
 }
-function instrumentSessionDocument(s) {
+export function isInstrumentSessionDocument(s) {
   if (
     !instrumentSessionOwn(s) ||
     !instrumentSessionApps.has(s.app) ||
@@ -106,7 +152,10 @@ function instrumentSessionDocument(s) {
   if (
     (s.listFile !== undefined && (!Number.isInteger(s.listFile) || s.listFile < 1 || s.listFile > 6)) ||
     (s.worksheet !== undefined && !instrumentWorksheet(s.worksheet)) ||
+    (s.catalogHistory !== undefined && !isCatalogHistory(s.catalogHistory)) ||
     (s.variableData !== undefined && !instrumentBindings(s.variableData)) ||
+    (s.statLab?.numberLocales !== undefined && !instrumentNumberLocales(s.statLab)) ||
+    !validNumberedSeries(s.series) ||
     (s.seed !== undefined && !instrumentSeed(s.seed)) ||
     (s.lists !== undefined &&
       !(
@@ -132,9 +181,16 @@ function instrumentSessionDocument(s) {
     !instrumentSessionNumber(c.canonical) ||
     !(c.exact === null || instrumentSessionText(c.exact)) ||
     typeof c.evaluated !== "boolean" ||
+    (c.functionGraph !== undefined && !validFunctionRecall(c.functionGraph)) ||
+    (c.functionInputs !== undefined && (!c.functionGraph || !validGraphInputs(c.functionInputs, c.expression))) ||
     ![c.start, c.end].every((v) => Number.isInteger(v) && v >= 0 && v <= c.expression.length) ||
     ![o.angleUnit, o.graphAngle].every((v) => ["deg", "rad", "grad"].includes(v)) ||
+    (o.plot !== undefined && !validPlotOptions(o.plot)) ||
+    (o.confirmGraphWindow !== undefined && typeof o.confirmGraphWindow !== "boolean") ||
     (o.showOptionNumbers !== undefined && typeof o.showOptionNumbers !== "boolean") ||
+    (o.lcdFont !== undefined && !["classic", "book", "mono"].includes(o.lcdFont)) ||
+    (o.lcdSize !== undefined && ![100, 115, 130].includes(o.lcdSize)) ||
+    (o.lcdLight !== undefined && ![100, 92, 84].includes(o.lcdLight)) ||
     !["NORM", "SCI", "FIX", "ENG"].includes(o.numberFormat) ||
     !["real", "complex", "rect", "polar", "a+bi"].includes(o.complexMode) ||
     !["exact", "decimal", "mixed", "improper", "eng", "sci", "dms"].includes(o.resultFormat)
@@ -146,24 +202,25 @@ function instrumentSessionDocument(s) {
     ([id, data]) =>
       instrumentSessionApps.has(id) &&
       instrumentSessionOwn(data) &&
-      instrumentSessionFields(data.fields) &&
+      instrumentSessionFields(data.fields, id === "matrix" ? 530 : 160) &&
+      (data.numberLocales === undefined || (numberDraftApps.has(id) && instrumentNumberLocales(data))) &&
       (data.op === undefined || instrumentSessionText(data.op, 40)) &&
       (data.size === undefined || instrumentSessionText(data.size, 4)) &&
-      (data.cells === undefined ||
-        (id === "sheet" &&
-          Array.isArray(data.cells) &&
-          data.cells.length <= 256 &&
-          data.cells.every(
-            (c) =>
-              instrumentSessionOwn(c) &&
-              /^[A-Z][1-9]\d{0,2}$/.test(c.address) &&
-              instrumentSessionText(c.source, 1024),
-          ))),
+      (data.cells === undefined || (id === "sheet" && instrumentCells(data.cells))) &&
+      (data.stale === undefined || (id === "sheet" && typeof data.stale === "boolean")) &&
+      (data.tags === undefined || (id === "sheet" && instrumentCellTags(data.tags))) &&
+      (data.books === undefined || (id === "sheet" && instrumentWorkbooks(data.books))) &&
+      (data.activeBook === undefined || (id === "sheet" && instrumentSessionText(data.activeBook,64) &&
+        (data.activeBook === "" || data.books?.some(book => book.name === data.activeBook)))) &&
+      (data.bank === undefined || (id === "matrix" && instrumentRegisterBank(data.bank))),
   );
 }
-export function openInstrumentSession(surface) {
-  const named = /^pcalc-mini-([1-9]\d?)$/.exec(window.name);
-  const number = Number(named?.[1] || new URLSearchParams(location.search).get("slot"));
+
+export function openInstrumentSession(surface, { storageOverride = null } = {}) {
+  const named = /^pcalc-mini-([1-9]\d?)$/.exec(typeof window !== "undefined" ? window.name || "" : "");
+  const slotParam =
+    typeof location !== "undefined" ? new URLSearchParams(location.search).get("slot") : null;
+  const number = Number(named?.[1] || slotParam);
   const slotted = Number.isInteger(number) && number >= 1 && number <= 50;
   const key = "pcalc:instrument:" + (surface === "mini" ? (slotted ? "mini-" + number : "mini") : "main");
   let raw = null,
@@ -172,74 +229,351 @@ export function openInstrumentSession(surface) {
     readOnly = false,
     storage = null,
     timer = null,
-    previous = null;
+    previous = null,
+    attachedCapture = null;
+
+  let persistState = "saved";
+  let persistReason = null;
+  let lastBytes = 0;
+  let lastUpdatedAt = Date.now();
+  const stateListeners = new Set();
+
+  function snapshotState() {
+    return {
+      state: persistState,
+      reason: persistReason,
+      bytes: lastBytes,
+      limit: INSTRUMENT_SESSION_LIMIT,
+      readOnly,
+      key,
+      updatedAt: lastUpdatedAt,
+    };
+  }
+
+  function setPersistState(nextState, reason = null, bytes = lastBytes) {
+    const changed = nextState !== persistState || reason !== persistReason || bytes !== lastBytes;
+    persistState = nextState;
+    persistReason = reason;
+    lastBytes = bytes;
+    lastUpdatedAt = Date.now();
+    if (changed) {
+      const info = snapshotState();
+      for (const fn of stateListeners) {
+        try {
+          fn(info);
+        } catch {
+          // isolate subscriber failures
+        }
+      }
+    }
+  }
+
   try {
-    storage = surface === "mini" && !slotted ? window.sessionStorage : window.localStorage;
+    storage =
+      storageOverride ||
+      (surface === "mini" && !slotted ? window.sessionStorage : window.localStorage);
     raw = storage.getItem(key);
     if (raw !== null) {
-      if (raw.length > INSTRUMENT_SESSION_LIMIT) throw Error();
-      const value = JSON.parse(raw);
-      if (
-        value?.version !== 1 ||
-        !Number.isSafeInteger(value.revision) ||
-        value.revision < 0 ||
-        !instrumentSessionDocument(value.document)
-      )
-        throw Error();
-      revision = value.revision;
-      initial = value.document;
+      lastBytes = new TextEncoder().encode(raw).byteLength;
+      if (raw.length > INSTRUMENT_SESSION_LIMIT || lastBytes > INSTRUMENT_SESSION_LIMIT) {
+        readOnly = true;
+        persistState = "read-only";
+        persistReason = "oversize";
+      } else {
+        let value = null;
+        try {
+          value = JSON.parse(raw);
+        } catch {
+          readOnly = true;
+          persistState = "read-only";
+          persistReason = "corrupt";
+        }
+        if (!readOnly) {
+          if (typeof value?.version === "number" && value.version > 1) {
+            readOnly = true;
+            persistState = "read-only";
+            persistReason = "newer_schema";
+          } else if (
+            value?.version !== 1 ||
+            !Number.isSafeInteger(value.revision) ||
+            value.revision < 0 ||
+            !isInstrumentSessionDocument(value.document)
+          ) {
+            readOnly = true;
+            persistState = "read-only";
+            persistReason = "corrupt";
+          } else {
+            revision = value.revision;
+            initial = value.document;
+            persistState = "saved";
+            persistReason = null;
+          }
+        }
+      }
     }
   } catch {
     readOnly = true;
+    persistState = "read-only";
+    persistReason = "storage_unavailable";
   }
-  function flush(capture) {
+
+  function flush(capture = attachedCapture) {
     clearTimeout(timer);
     timer = null;
-    if (readOnly || !storage) return;
+    if (typeof capture !== "function") return false;
+    if (readOnly || !storage) {
+      setPersistState(persistState === "conflict" ? "conflict" : "read-only", persistReason || "storage_unavailable");
+      return false;
+    }
+    setPersistState("saving", null);
+    let doc;
     try {
-      const doc = capture();
-      if (!instrumentSessionDocument(doc)) return;
-      const serialized = JSON.stringify(doc);
-      if (serialized === previous) return;
-      const next = JSON.stringify({ version: 1, revision: revision + 1, document: doc });
-      if (
-        next.length > INSTRUMENT_SESSION_LIMIT ||
-        new TextEncoder().encode(next).byteLength > INSTRUMENT_SESSION_LIMIT
-      )
-        return;
+      doc = capture();
+    } catch {
+      setPersistState("unsaved", "capture_failed");
+      return false;
+    }
+    if (!isInstrumentSessionDocument(doc)) {
+      setPersistState("unsaved", "invalid_document");
+      return false;
+    }
+    const serialized = JSON.stringify(doc);
+    if (serialized === previous) {
+      setPersistState("saved", null);
+      return true;
+    }
+    const next = JSON.stringify({ version: 1, revision: revision + 1, document: doc });
+    const byteLen = new TextEncoder().encode(next).byteLength;
+    if (next.length > INSTRUMENT_SESSION_LIMIT || byteLen > INSTRUMENT_SESSION_LIMIT) {
+      setPersistState("quota-error", "oversize", byteLen);
+      return false;
+    }
+    try {
       // Another live window can acquire the same storage namespace during
       // reload or restore. Its newer document wins over our stale generation.
       if (storage.getItem(key) !== raw) {
         readOnly = true;
-        return;
+        setPersistState("conflict", "generation_conflict", byteLen);
+        return false;
       }
       storage.setItem(key, next);
       revision++;
       raw = next;
       previous = serialized;
-    } catch {
-      /* The previous atomic localStorage write remains available. */
+      setPersistState("saved", null, byteLen);
+      return true;
+    } catch (err) {
+      const reason =
+        err && (err.name === "QuotaExceededError" || err.code === 22 || err.code === 1014)
+          ? "quota_exceeded"
+          : "write_failed";
+      setPersistState("quota-error", reason, byteLen);
+      return false;
     }
   }
-  return {
+
+  const api = {
     initial,
-    readListFile(number) {
-      return storage?.getItem(key + ":lists:" + number) ?? null;
+    key,
+    getState: snapshotState,
+    onStateChange(fn) {
+      if (typeof fn !== "function") return () => {};
+      stateListeners.add(fn);
+      try {
+        fn(snapshotState());
+      } catch {
+        // isolate subscriber failures
+      }
+      return () => stateListeners.delete(fn);
     },
-    writeListFile(number, original, next) {
-      const fileKey = key + ":lists:" + number;
-      if (readOnly || !storage || storage.getItem(fileKey) !== original)
+    flushNow() {
+      return flush(attachedCapture);
+    },
+    readListFile(num) {
+      try {
+        return storage?.getItem(key + ":lists:" + num) ?? null;
+      } catch {
+        return null;
+      }
+    },
+    writeListFile(num, original, next) {
+      const fileKey = key + ":lists:" + num;
+      if (readOnly || !storage) {
+        setPersistState(persistState === "conflict" ? "conflict" : "read-only", persistReason || "storage_unavailable");
         throw Error(t("lab.storage"));
-      try { storage.setItem(fileKey, next); }
-      catch { throw Error(t("lab.storage")); }
+      }
+      let currentVal = null;
+      try {
+        currentVal = storage.getItem(fileKey);
+      } catch {
+        setPersistState("quota-error", "write_failed");
+        throw Error(t("lab.storage"));
+      }
+      if (currentVal !== original) {
+        setPersistState("conflict", "list_conflict");
+        throw Error(t("lab.storage"));
+      }
+      try {
+        storage.setItem(fileKey, next);
+      } catch (err) {
+        const reason =
+          err && (err.name === "QuotaExceededError" || err.code === 22 || err.code === 1014)
+            ? "quota_exceeded"
+            : "write_failed";
+        setPersistState("quota-error", reason);
+        throw Error(t("lab.storage"));
+      }
     },
-    attach(capture, element) {
-      if (readOnly) return;
-      previous = JSON.stringify(capture());
+    exportAllListFiles() {
+      const out = {};
+      if (!storage) return out;
+      for (let i = 1; i <= 6; i++) {
+        try {
+          const item = storage.getItem(key + ":lists:" + i);
+          if (item !== null) {
+            const parsed = JSON.parse(item);
+            if (parsed?.version === 1 && Array.isArray(parsed.lists)) {
+              out[String(i)] = parsed;
+            }
+          }
+        } catch {
+          // ignore unreadable single list file
+        }
+      }
+      return out;
+    },
+    snapshotRawListFiles() {
+      const snap = {};
+      if (!storage) return snap;
+      for (let i = 1; i <= 6; i++) {
+        try {
+          snap[String(i)] = storage.getItem(key + ":lists:" + i);
+        } catch {
+          snap[String(i)] = null;
+        }
+      }
+      return snap;
+    },
+    restoreRawListFiles(snap) {
+      if (!storage || !snap) return false;
+      try {
+        for (let i = 1; i <= 6; i++) {
+          const k = key + ":lists:" + i;
+          const v = snap[String(i)];
+          if (v === null || v === undefined) storage.removeItem(k);
+          else storage.setItem(k, v);
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    // SA3-07: data written by a newer app version, or by a newer generation in
+    // another window, must never be overwritten by a backup import.
+    protectsNewerData() {
+      return readOnly && (persistReason === "newer_schema" || persistState === "conflict");
+    },
+    importAllListFiles(listFiles) {
+      if (!storage || !listFiles || typeof listFiles !== "object") return true;
+      if (api.protectsNewerData()) return false;
+      try {
+        for (let i = 1; i <= 6; i++) {
+          const k = key + ":lists:" + i;
+          const fileDoc = listFiles[String(i)];
+          if (fileDoc === undefined) continue;
+          if (fileDoc === null) storage.removeItem(k);
+          else storage.setItem(k, JSON.stringify(fileDoc));
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    importForReload(parts) {
+      if (!storage || readOnly || storage.getItem(key) !== raw) return false;
+      const oldLists = api.snapshotRawListFiles();
+      if (!api.importAllListFiles(parts.statListFiles) || !api.replaceDocument(parts.scientificSession)) {
+        api.restoreRawListFiles(oldLists);
+        return false;
+      }
+      // The replacement owns this generation. Keep pagehide and pending
+      // debounce callbacks from writing the departing instrument over it.
+      clearTimeout(timer);
+      readOnly = true;
+      return true;
+    },
+    replaceDocument(doc) {
+      if (!storage || !isInstrumentSessionDocument(doc) || api.protectsNewerData()) return false;
+      const next = JSON.stringify({ version: 1, revision: revision + 1, document: doc });
+      const byteLen = new TextEncoder().encode(next).byteLength;
+      if (next.length > INSTRUMENT_SESSION_LIMIT || byteLen > INSTRUMENT_SESSION_LIMIT) {
+        setPersistState("quota-error", "oversize", byteLen);
+        return false;
+      }
+      try {
+        storage.setItem(key, next);
+        revision++;
+        raw = next;
+        previous = JSON.stringify(doc);
+        readOnly = false;
+        setPersistState("saved", null, byteLen);
+        return true;
+      } catch {
+        setPersistState("quota-error", "quota_exceeded", byteLen);
+        return false;
+      }
+    },
+    snapshotRawEnvelope() {
+      return raw;
+    },
+    restoreRawEnvelope(prevRaw) {
+      if (!storage) return false;
+      try {
+        if (prevRaw === null || prevRaw === undefined) storage.removeItem(key);
+        else storage.setItem(key, prevRaw);
+        raw = prevRaw ?? null;
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    attach(read, element) {
+      // A save can already be queued when composition starts. Freeze the
+      // last accepted state for timers, explicit saves and pagehide alike.
+      let composing = null;
+      const capture = () => composing && element.contains(composing.target) ? composing.snapshot : read();
+      attachedCapture = capture;
+      if (readOnly) {
+        setPersistState(persistState, persistReason);
+        return;
+      }
+      try {
+        previous = JSON.stringify(capture());
+      } catch {
+        previous = null;
+      }
       const schedule = () => {
+        if (readOnly) {
+          setPersistState(persistState === "conflict" ? "conflict" : "read-only", persistReason);
+          return;
+        }
         clearTimeout(timer);
+        setPersistState("unsaved", null);
         timer = setTimeout(() => flush(capture), 180);
       };
+      element.addEventListener("compositionstart", event => {
+        composing = { target: event.target, snapshot: null };
+        try {
+          composing.snapshot = read();
+        } catch {
+          setPersistState("unsaved", "capture_failed");
+        }
+      }, true);
+      element.addEventListener("compositionend", event => {
+        if (event.target !== composing?.target) return;
+        composing = null;
+        schedule();
+      }, true);
       for (const event of ["input", "change", "click", "keyup"]) element.addEventListener(event, schedule);
       window.addEventListener("pagehide", () => flush(capture));
       document.addEventListener("visibilitychange", () => {
@@ -249,4 +583,6 @@ export function openInstrumentSession(surface) {
     },
     schedule() {},
   };
+
+  return api;
 }

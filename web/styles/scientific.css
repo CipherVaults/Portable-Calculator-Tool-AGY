@@ -14,6 +14,12 @@
   overflow: hidden;
 }
 
+/* Keep the instrument anchored to the space available in the app.
+   In a split view the companion scrolls inside its own grid cell. */
+:root[data-split="available"] body:not(.is-mini-mode) .sci-right-workbench {
+  contain: size;
+}
+
 .sci-wb-topbar {
   display: flex;
   align-items: center;
@@ -51,6 +57,410 @@
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
+}
+
+/* Calculate stays typeset in the companion, including when the LCD uses
+   a different physical finish. Let the toolbar scroll out of the way. */
+#sciRightWorkbench.companion-list {
+  overflow: auto;
+  scrollbar-width: thin;
+  scroll-padding-block: .5rem;
+}
+#sciRightWorkbench.companion-list :is(.sci-wb-stage, .companion-header, #sciWbSolverPane) {
+  flex: none;
+  overflow: visible;
+}
+#sciRightWorkbench[data-panel="calculate"] #companionDocument {
+  border: none;
+  padding-inline: .4rem;
+  font: 600 .87rem var(--font-mono);
+  color: var(--text-secondary);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+#sciRightWorkbench[data-panel="calculate"] #sciWbSolverPane:not([hidden]) {
+  display: block;
+  container-type: inline-size;
+  overflow: visible;
+}
+.sheet-review {
+  max-inline-size: 62rem;
+  margin-inline: auto;
+  padding-block: clamp(.45rem, 2cqi, 1.25rem);
+  padding-inline: clamp(.1rem, 1.5cqi, 1.45rem);
+  color: var(--text-primary);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.sheet-review :is(h2, h3, p, ol) { margin: 0; }
+.sheet-review :is(h2, h3) {
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.sheet-review :is(.sheet-controls, .sheet-pair) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  gap: .5rem .8rem;
+}
+.sheet-current {
+  --sheet-pad: clamp(.67rem, 2.5cqi, 1.65rem);
+  overflow: clip;
+  background: linear-gradient(135deg, var(--bg-surface), var(--bg-well));
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-panel);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sheet-formula, .sheet-answer {
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--sheet-pad);
+  gap: .4rem;
+}
+.sheet-answer {
+  border-block-start: 1px solid var(--border-default);
+  background: var(--accent-secondary-tint-soft);
+}
+.sheet-formula .sheet-caption { color: var(--text-secondary); }
+.sheet-review .sheet-math {
+  display: block;
+  font-family: "Cambria Math", Cambria, "Times New Roman", serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 400;
+  white-space: pre;
+  line-height: 1.26;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow: auto;
+  padding-block: .09em;
+  user-select: text;
+  scrollbar-width: thin;
+}
+.sheet-math, .sheet-math .book-row, .sheet-math > span {
+  direction: ltr;
+  unicode-bidi: isolate-override;
+}
+.sheet-review :is(.sheet-caption, .sheet-status, .example-context, .sheet-note) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.sheet-number {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sheet-power {
+  display: inline-block;
+  white-space: pre;
+  unicode-bidi: isolate-override;
+  direction: ltr;
+}
+.sheet-power sup { font-size: .7em; }
+.sheet-source {
+  font-size: clamp(1.37rem, 4.25cqi, 2.55rem);
+}
+@container (min-width: 36rem) {
+  .sheet-current:has(.sheet-answer) { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); }
+  .sheet-answer {
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--border-default);
+  }
+  .sheet-source { margin-block-end: auto; }
+  .sheet-current:has(.sheet-list-view) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .sheet-current:has(.sheet-list-view) .sheet-source {
+    font-size: clamp(1.27rem, 3.4cqi, 2rem);
+    margin-block-end: .5rem;
+  }
+  .sheet-current:has(.sheet-list-view) .sheet-formula .sheet-controls {
+    margin-block-start: 0;
+  }
+}
+.sheet-graph {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+}
+.sheet-graph > summary { cursor: pointer; padding-block: .35em; }
+.sheet-graph > div { padding-block: .15em; }
+.sheet-answer > .sheet-caption { color: var(--accent-secondary); }
+.sheet-draw-footer {
+  grid-column: 1 / -1;
+  border-block-start: 1px solid var(--border-default);
+  padding: calc(.6 * var(--sheet-pad)) var(--sheet-pad);
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+.sheet-draw-footer .sheet-note {
+  font-size: inherit;
+  font-weight: 400;
+  padding-block-start: .3em;
+}
+.sheet-value {
+  font-size: clamp(1.65rem, 5cqi, 3.2rem);
+  color: var(--accent-secondary);
+}
+/* Preserve the full precision without making a single decimal look like
+   several large numbers. Scale to the answer column, keep the user's text
+   size as a floor, and balance any remaining wrap at narrow widths. */
+.sheet-answer:has(.sheet-value[data-extent]) { container-type: inline-size; }
+.sheet-value[data-extent] .sheet-number { text-wrap: balance; }
+.sheet-value[data-extent="short"] { font-size: clamp(1.15rem, 8cqi, 2.7rem); }
+.sheet-value[data-extent="medium"] { font-size: clamp(1.06rem, 5.9cqi, 2.1rem); }
+.sheet-value[data-extent="long"] { font-size: clamp(1rem, 4.55cqi, 1.7rem); }
+.sheet-value[data-extent="extended"] { font-size: clamp(1rem, 3.6cqi, 1.5rem); }
+@container (min-width: 36rem) {
+  .sheet-current:has(.sheet-value:is([data-extent="long"], [data-extent="extended"])) {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  }
+}
+.sheet-list-head, .sheet-pages {
+  display: flex;
+  gap: .4rem;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.sheet-list-head, .sheet-list-view, .sheet-list { inline-size: 100%; }
+.sheet-list-head .sheet-caption { color: var(--accent-secondary); }
+.sheet-list-head .sheet-controls { padding-block: 0; }
+.sheet-pages {
+  margin-block: .25rem .4rem;
+  font-variant-numeric: tabular-nums;
+  justify-content: flex-start;
+}
+#sciWbSolverPane .sheet-pages button, #sciWbSolverPane .sheet-pages select {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  line-height: 1.1;
+  padding: .3rem .55rem;
+}
+#sciWbSolverPane .sheet-pages button {
+  font-size: 1.5rem;
+  font-family: var(--font-ui);
+}
+#sciWbSolverPane .sheet-pages button[aria-disabled="true"] {
+  opacity: .5;
+  cursor: default;
+}
+.sheet-list {
+  font-variant-numeric: tabular-nums lining-nums;
+  border-collapse: collapse;
+  table-layout: fixed;
+  user-select: text;
+}
+.sheet-list :is(th, td) {
+  text-align: start;
+  border-block-end: 1px solid var(--border-default);
+  padding: .34em .35em;
+  vertical-align: baseline;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.sheet-list th {
+  color: var(--text-secondary);
+  font-weight: 500;
+  font-size: .91rem;
+}
+.sheet-list th:first-child { inline-size: 4.8rem; }
+.sheet-list td {
+  text-wrap: balance;
+  font: 1.18rem/1.3 "Cambria Math", Cambria, "Times New Roman", serif;
+  font-variant-numeric: tabular-nums lining-nums;
+  unicode-bidi: isolate-override;
+}
+/* Give long values the width of the column. Keep the full row heading
+ * for assistive technology when only the index symbol fits on screen. */
+.sheet-list-view { container-type: inline-size; }
+.sheet-command { white-space: nowrap; unicode-bidi: isolate-override; }
+.sheet-list-index { display: none; }
+.sheet-list[data-long] td { font-size: clamp(1rem, 5.25cqi, 1.18rem); }
+@container (max-width: 25rem) {
+  .sheet-answer:has(.sheet-list[data-long]) { padding-inline: clamp(.16rem, 5cqi - .5rem, .65rem); }
+  .sheet-list-view .sheet-list th:first-child { inline-size: 2.12rem; padding-inline: .1em; }
+  .sheet-list-view .sheet-list td { padding-inline: .08em; }
+  .sheet-list-view .sheet-list-index { display: inline; }
+  .sheet-list-view .sheet-list-row { display: none; }
+}
+.sheet-review .sheet-pair {
+  gap: .1em .8em;
+  color: var(--text-secondary);
+}
+.sheet-other { font-size: clamp(1.12rem, 2.5cqi, 1.55rem); }
+.sheet-review .sheet-controls { margin-block-start: auto; padding-block-start: .3rem; }
+#sciWbSolverPane .sheet-controls button, #sciWbSolverPane .sheet-previous button {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  white-space: normal;
+  padding: .5rem .9rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+#sciWbSolverPane .sheet-controls :is([data-sheet-action=copy], [data-sheet-action=submit]) {
+  background: var(--accent-secondary-tint);
+  border-color: var(--accent-secondary-border);
+  color: var(--accent-secondary);
+}
+#sciWbSolverPane .sheet-controls button:is(:hover,:focus-visible) {
+  border-color: var(--accent-gold);
+  color: var(--text-primary);
+  background: var(--bg-key-hover);
+}
+.sheet-status { color: var(--text-secondary); }
+.sheet-note {
+  color: var(--text-primary);
+  font-weight: 600;
+  padding-block-start: .75rem;
+}
+.sheet-previous { margin-block-start: 1.55rem; }
+.sheet-review .sheet-hint, .sheet-review > p {
+  color: var(--text-secondary);
+  font-size: .94rem;
+  margin-block: .4rem .9rem;
+}
+.sheet-review ol { list-style: none; padding: 0; }
+.sheet-previous li { border-block-start: 1px solid var(--border-default); }
+#sciWbSolverPane .sheet-previous button {
+  inline-size: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(43%);
+  align-items: baseline;
+  gap: .35rem .8rem;
+  background: transparent;
+  border-radius: 0;
+  border: 1px solid transparent;
+  color: var(--text-primary);
+  box-shadow: none;
+  font: 500 1rem var(--font-ui);
+}
+.sheet-previous .sci-history-math {
+  font: 1.15rem "Cambria Math", Cambria, "Times New Roman", serif;
+  white-space: normal;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.sheet-previous .sci-history-math:last-of-type { color: var(--accent-secondary); }
+.sheet-previous .sheet-note { grid-column: 1 / -1; padding: 0; }
+.sheet-equation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .1rem .45rem;
+  justify-self: start;
+  min-inline-size: 0;
+}
+.sheet-link {
+  font: 600 .88rem var(--font-ui);
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+#sciWbSolverPane .sheet-previous button:is(:hover, :focus-visible) {
+  border-color: var(--accent-secondary);
+  background: var(--bg-key-hover);
+}
+@container (max-width: 28rem) {
+  #sciWbSolverPane .sheet-previous button {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: .2rem;
+  }
+}
+:root[data-theme=retro] .sheet-current {
+  border-radius: 0;
+  border: 2px inset var(--border-default);
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  #sciWbSolverPane .sheet-controls button { border: 1px solid ButtonText; }
+  .sheet-current, .sheet-previous li { border-color: CanvasText; }
+}
+.sheet-review :is(.example-context, .example-prompt, .sheet-hint, .sheet-link) {
+  text-wrap: pretty;
+  line-break: strict;
+}
+.sheet-review:lang(ko) :is(.example-context, .example-prompt, .sheet-hint, .sheet-link, .sheet-controls, p) {
+  word-break: keep-all;
+}
+.sheet-review .example-context { line-height: 1.52; color: var(--text-body); }
+.sheet-review .sci-directory-title {
+  margin-block: .65rem .35rem;
+  font-size: clamp(1.4rem, 3.7cqi, 2rem);
+}
+#sciWbSolverPane .sheet-review .sci-examples {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  padding: .4rem 0;
+}
+#sciWbSolverPane .sheet-review .sci-examples button {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-content: start;
+  gap: .8rem;
+  min-inline-size: 0;
+  padding: clamp(.75rem, 2cqi, 1.5rem);
+  background: linear-gradient(150deg, var(--bg-key), var(--bg-surface));
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-panel);
+  font: 500 1rem/1.5 var(--font-ui);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#sciWbSolverPane .sheet-review .sci-examples button:is(:hover,:focus-visible) {
+  background: var(--bg-key-hover);
+  border-color: var(--accent-secondary);
+}
+.sci-examples svg {
+  inline-size: min(100%, 8.5rem);
+  margin-block-start: .25rem;
+  margin-inline: auto;
+  stroke: var(--accent-secondary);
+  stroke-width: 1.65;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
+}
+.sci-examples .example-fill { fill: var(--accent-secondary-tint); }
+.sci-examples .example-accent {
+  fill: var(--accent-gold-tint-strong);
+  stroke: var(--accent-gold);
+}
+.sheet-review .example-equation {
+  user-select: none;
+  display: grid;
+  place-items: center;
+  min-block-size: 3.65rem;
+  border-block-start: 1px solid var(--border-default);
+  padding-block-start: .55rem;
+  font-size: 1.45rem;
+  text-align: center;
+  color: var(--accent-secondary);
+}
+@container (max-width: 42rem) {
+  #sciWbSolverPane .sheet-review .sci-examples {
+    grid-template-columns: minmax(0,1fr);
+  }
+  #sciWbSolverPane .sheet-review .sci-examples button {
+    grid-template: "icon prompt" auto "icon example" auto / minmax(2.4rem, 24%) minmax(0,1fr);
+    gap: .35rem .85rem;
+    align-items: center;
+  }
+  .sci-examples svg { grid-area: icon; }
+  .sci-examples .example-prompt { grid-area: prompt; }
+  .sheet-review .example-equation { grid-area: example; display: block; min-block-size: 0; text-align: start; font-size: 1.2rem; border: 0; padding: 0; }
+}
+:root[data-theme=retro] #sciWbSolverPane .sheet-review .sci-examples button { border-radius: 0; }
+@media (forced-colors: active) {
+  .sci-examples svg, .sci-examples .example-accent { stroke: ButtonText; }
+  .sci-examples :is(.example-fill, .example-accent) { fill: none; }
 }
 
 .sci-wb-pane.hidden {
@@ -213,7 +623,8 @@
 }
 
 .sci-workform input,
-.sci-workform select {
+.sci-workform select,
+.sheet-pages select {
   font: inherit;
   color: var(--text-primary);
   background: var(--inst-input-bg);
@@ -307,11 +718,13 @@
   padding: 0;
   border: 0;
   border-radius: calc(49 * var(--sci-u));
-  background: var(--face-base);
+  background: var(--face-coat) var(--face-base);
   box-shadow: inset 0 0 0 calc(2 * var(--sci-u)) var(--face-edge),
     inset 0 0 0 calc(5 * var(--sci-u)) var(--face-rim),
     inset 0 0 0 calc(7.5 * var(--sci-u)) var(--face-seam),
-    inset 0 0 0 calc(10 * var(--sci-u)) var(--face-lip);
+    inset 0 0 0 calc(10 * var(--sci-u)) var(--face-lip),
+    inset calc(2 * var(--sci-u)) calc(5 * var(--sci-u)) calc(7 * var(--sci-u)) calc(9 * var(--sci-u)) var(--face-bounce),
+    inset calc(-2 * var(--sci-u)) calc(-4 * var(--sci-u)) calc(6 * var(--sci-u)) calc(9 * var(--sci-u)) var(--face-groove);
   overflow: hidden;
   direction: ltr;
   font-family: Bahnschrift, "Segoe UI", sans-serif;
@@ -323,8 +736,11 @@
   inline-size: calc(340 * var(--sci-u));
   block-size: calc(288.5 * var(--sci-u));
   border-radius: calc(36 * var(--sci-u));
-  box-shadow: inset 0 0 0 calc(1.8 * var(--sci-u)) var(--face-glass-lip);
-  background: var(--face-glass);
+  box-shadow: inset 0 0 0 calc(1.8 * var(--sci-u)) var(--face-glass-lip),
+    inset 0 calc(3 * var(--sci-u)) calc(1.5 * var(--sci-u)) var(--face-glint),
+    0 calc(1.5 * var(--sci-u)) calc(2.5 * var(--sci-u)) var(--face-groove);
+  background: linear-gradient(125deg, var(--face-glint), transparent 31%, transparent 62%, var(--face-glint) 130%),
+    var(--face-glass);
 }
 .instrument-brand, .instrument-imprint {
   position: absolute;
@@ -392,13 +808,81 @@
   inline-size: calc(104 * var(--sci-u));
   block-size: calc(16 * var(--sci-u));
 }
+/* Two buttons share one moving cap. Only its skin and the printed arrows
+   move. The well and both accessible touch targets stay registered. */
 .instrument-rocker {
   inset-inline-start: calc(296.7 * var(--sci-u));
   inset-block-start: calc(317.4 * var(--sci-u));
   inline-size: calc(36.6 * var(--sci-u));
   block-size: calc(83.6 * var(--sci-u));
-  background: var(--face-graphite);
-  box-shadow: inset 0 calc(-2 * var(--sci-u)) 0 calc(1.8 * var(--sci-u)) var(--face-well);
+  pointer-events: none;
+  box-shadow: 0 0 0 calc(.6 * var(--sci-u)) var(--face-contact),
+    0 calc(1.5 * var(--sci-u)) calc(1.7 * var(--sci-u)) var(--face-contact);
+}
+.instrument-rocker::before, .instrument-rocker::after {
+  content: "";
+  position: absolute;
+  transform-origin: center;
+}
+.instrument-rocker::before {
+  inset: calc(.7 * var(--sci-u)) calc(1.1 * var(--sci-u)) calc(2.6 * var(--sci-u));
+  border-radius: inherit;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--face-screen) 6%, transparent), transparent 43%),
+    var(--face-graphite);
+  box-shadow:
+    inset 0 calc(.85 * var(--sci-u)) calc(.65 * var(--sci-u)) color-mix(in srgb, var(--face-screen) 25%, transparent),
+    inset 0 calc(-1.2 * var(--sci-u)) calc(1.4 * var(--sci-u)) var(--face-contact),
+    0 calc(1.4 * var(--sci-u)) 0 var(--face-contact);
+}
+/* The narrow raised grip catches a highlight on one edge of each rib. */
+.instrument-rocker::after {
+  --ridge-step: calc(3.25 * var(--sci-u));
+  --ridge-glint: color-mix(in srgb, var(--face-screen) 19%, transparent);
+  --ledge: calc(.68 * var(--sci-u));
+  inset-inline: 23%;
+  inset-block-start: calc(50% - 1.1 * var(--sci-u));
+  block-size: calc(.95 * var(--sci-u));
+  border-radius: var(--sci-u);
+  background: var(--face-contact);
+  box-shadow:
+    0 calc(-1 * var(--ridge-step) - var(--ledge)) 0 var(--ridge-glint),
+    0 calc(-1 * var(--ridge-step)) 0 var(--face-contact),
+    0 calc(-1 * var(--ledge)) 0 var(--ridge-glint),
+    0 calc(var(--ridge-step) - var(--ledge)) 0 var(--ridge-glint),
+    0 var(--ridge-step) 0 var(--face-contact);
+}
+.instrument-rocker:has(+ .instrument-deck [data-key-id="page-up"]:is(.is-pointer-down, .is-key-pressed)) {
+  --page-pitch: 3.2deg;
+  --page-edge: 0deg;
+  --pivot-settle: .6;
+}
+.instrument-rocker:has(+ .instrument-deck [data-key-id="page-down"]:is(.is-pointer-down, .is-key-pressed)) {
+  --page-pitch: -3.2deg;
+  --page-edge: 180deg;
+  --pivot-settle: .13;
+}
+.instrument-rocker:has(+ .instrument-deck [data-key-id^="page-"]:is(.is-pointer-down, .is-key-pressed))::before {
+  background: linear-gradient(var(--page-edge), transparent 27%, var(--face-contact) 116%), var(--face-graphite);
+  box-shadow: inset 0 0 var(--sci-u) var(--face-contact),
+    inset 0 calc(.45 * var(--sci-u)) 0 color-mix(in srgb, var(--face-screen) 13%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-tactile-keys="off"]) .instrument-rocker::before,
+  :root:not([data-tactile-keys="off"]) .instrument-rocker::after {
+    transition: transform .085s ease-out;
+  }
+  :root:not([data-tactile-keys="off"]) .instrument-rocker:has(+ .instrument-deck [data-key-id^="page-"]:is(.is-pointer-down, .is-key-pressed))::before,
+  :root:not([data-tactile-keys="off"]) .instrument-rocker:has(+ .instrument-deck [data-key-id^="page-"]:is(.is-pointer-down, .is-key-pressed))::after {
+    transform: perspective(calc(116 * var(--sci-u))) translateY(calc(var(--pivot-settle) * var(--sci-u)))
+      translateZ(calc(-2.65 * var(--sci-u))) rotateX(var(--page-pitch));
+    transition-duration: .05s;
+  }
+  :root:not([data-tactile-keys="off"]) #tool-scientific:not(.instrument-enlarged)
+    .instrument-deck:has([data-key-id^="page-"]:is(.is-pointer-down, .is-key-pressed))
+    .instrument-key[data-key-id^="page-"]:not(.is-pointer-down, .is-key-pressed) .instrument-cap {
+    translate: 0 min(.19px, calc(.105 * var(--sci-u)));
+  }
 }
 .instrument-deck { display: contents; }
 .instrument-key[data-column="0"] { --cx: 52; }
@@ -422,12 +906,24 @@
 .instrument-key:is([data-row="5"], [data-row="6"], [data-row="7"], [data-row="8"])[data-column="2"] { --cx: 183; }
 .instrument-key:is([data-row="5"], [data-row="6"], [data-row="7"], [data-row="8"])[data-column="3"] { --cx: 247; }
 .instrument-key:is([data-row="5"], [data-row="6"], [data-row="7"], [data-row="8"])[data-column="4"] { --cx: 310; }
+/* The close rows are 45 units apart. At phone widths from 352 to
+   360 CSS px borrow up to one unit from the larger gaps per row.
+   Centre the printed cap and legend on the original moulding. */
+:root[data-layout="phone"] #tool-scientific:not(.instrument-enlarged) .instrument-key {
+  --phone-target: clamp(45 * var(--sci-u), 44px, 46 * var(--sci-u));
+}
+.instrument-key[data-row="0"] { --extra-rows: 2; }
+.instrument-key:is([data-row="1"], [data-row="2"]):not([data-key-id="down"]) { --extra-rows: 1; }
+.instrument-key[data-row="4"] { --extra-rows: -1; }
 #card-scientific .instrument-key {
+  --hit-size: var(--phone-target, calc(45 * var(--sci-u)));
+  --row-gap: calc(var(--hit-size) - 45 * var(--sci-u));
+  --cap-offset: calc(var(--dy, 0) * var(--sci-u) + var(--extra-rows, 0) * var(--row-gap));
   position: absolute;
-  inset-inline-start: calc((var(--cx) - 22.5) * var(--sci-u));
-  inset-block-start: calc((var(--cy) - var(--dy, 0) - 22.5) * var(--sci-u));
-  inline-size: calc(45 * var(--sci-u));
-  block-size: calc(45 * var(--sci-u));
+  inset-inline-start: calc(var(--cx) * var(--sci-u) - var(--hit-size) / 2);
+  inset-block-start: calc(var(--cy) * var(--sci-u) - var(--cap-offset) - var(--hit-size) / 2);
+  inline-size: var(--hit-size);
+  block-size: var(--hit-size);
   min-inline-size: 0;
   min-block-size: 0;
   padding: 0;
@@ -437,26 +933,41 @@
   border-radius: 50%;
   box-shadow: none;
   cursor: pointer;
-  touch-action: manipulation;
+  /* A sideways slide off a key cancels it. Keep vertical page scrolling
+     and pinch zoom available without turning the slide into browser Back. */
+  touch-action: pan-y pinch-zoom;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 .instrument-cap {
   position: absolute;
   inset-inline-start: 50%;
-  inset-block-start: calc(50% + var(--dy, 0) * var(--sci-u));
+  inset-block-start: calc(50% + var(--cap-offset));
   transform: translate(-50%, -50%);
   inline-size: calc(var(--diameter, 31.5) * var(--sci-u));
   aspect-ratio: 1;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--crown, var(--face-cap));
+  /* Keep the reading surface broad. The shoulder darkens only near its rim.
+     The light is separate from the pigment and the stationary key well. */
+  --glint: 37% 19%;
+  --sheen: color-mix(in srgb, var(--face-screen) 19%, transparent);
+  --shade: color-mix(in srgb, var(--face-strip) 22%, transparent);
+  --edge-light: color-mix(in srgb, var(--face-screen) 46%, transparent);
+  --depth: calc(1.6 * var(--sci-u));
+  background:
+    radial-gradient(ellipse 69% 60% at var(--glint), var(--sheen), transparent 92%),
+    radial-gradient(circle closest-side, transparent 76%, var(--shade) 108%),
+    var(--crown, var(--face-cap));
   color: var(--ink, var(--face-ink));
-  box-shadow: inset 0 calc(.7 * var(--sci-u)) 0 color-mix(in srgb, var(--face-brand) 54%, transparent),
-    0 calc(1.35 * var(--sci-u)) 0 calc(.7 * var(--sci-u)) var(--face-well),
-    0 calc(1.8 * var(--sci-u)) 0 calc(.95 * var(--sci-u)) var(--face-reflection);
-  transition: translate .06s ease, filter .06s ease;
+  box-shadow:
+    inset 0 calc(.85 * var(--sci-u)) calc(.65 * var(--sci-u)) var(--edge-light),
+    inset 0 calc(-1 * var(--sci-u)) calc(1.2 * var(--sci-u)) var(--shade),
+    0 0 0 calc(.65 * var(--sci-u)) var(--face-contact),
+    0 var(--depth) calc(.55 * var(--sci-u)) var(--face-well),
+    calc(.44 * var(--depth)) calc(1.34 * var(--depth)) calc(1.35 * var(--depth)) var(--face-contact);
+  transition: translate .06s ease, box-shadow .06s ease;
   pointer-events: none;
 }
 .instrument-cap svg { inline-size: 76%; block-size: 76%; overflow: visible; }
@@ -465,8 +976,12 @@
   --ink: var(--face-light-ink);
   --diameter: 31;
 }
+.instrument-key:is([data-row="0"], [data-row="1"], [data-key-id="down"]) .instrument-cap {
+  --sheen: color-mix(in srgb, var(--face-screen) 9%, transparent);
+}
 .instrument-key:is([data-row="0"], [data-row="1"], [data-row="2"], [data-row="3"]) .instrument-cap svg { inline-size: 59%; block-size: 59%; }
-.instrument-key[data-key-id="ok"] { --diameter: 34; }
+.instrument-key[data-key-id="ok"] { --diameter: 34; --crown: var(--face-ok); }
+.instrument-key[data-key-id="exe"] { --crown: var(--face-exe); }
 .instrument-key[data-key-id="down"] { --cy: 425; --dy: -1; }
 .instrument-key[data-key-id="shift"] { --crown: var(--face-shift); }
 .instrument-key[data-key-id="alpha"] { --crown: var(--face-alpha); }
@@ -476,11 +991,13 @@
 .instrument-key:is([data-key-id="on"], [data-key-id="ok"]) .instrument-cap svg { inline-size: 88%; block-size: 88%; }
 .instrument-key[data-key-id="delete"] .instrument-cap svg { inline-size: 57%; block-size: 57%; }
 .instrument-key:is([data-key-id="ac"], [data-key-id="exe"], [data-key-id="format"], [data-key-id="exp10"]) .instrument-cap svg { inline-size: 89%; block-size: 89%; }
+/* Optical adjustment for the italic e and its exponent box. */
+.instrument-key[data-key-id="exp"] .instrument-cap svg { translate: calc(.35 * var(--sci-u)) 0; }
 .instrument-key:is([data-key-id="up"], [data-key-id="down"], [data-key-id="left"], [data-key-id="right"])::before {
   content: "";
   position: absolute;
   inset-inline-start: 50%;
-  inset-block-start: calc(50% + var(--dy) * var(--sci-u));
+  inset-block-start: calc(50% + var(--cap-offset));
   transform: translate(-50%, -50%);
   border-radius: 50%;
   inline-size: calc(43.6 * var(--sci-u));
@@ -492,11 +1009,11 @@
   box-shadow: none;
 }
 .instrument-key:is([data-row="5"], [data-row="6"], [data-row="7"], [data-row="8"]) .instrument-cap text { font-weight: 450; }
-.instrument-key:is([data-key-id="ac"], [data-key-id="exe"], [data-key-id="format"], [data-key-id="exp10"]) .instrument-cap text { font-weight: 650; }
+.instrument-key:is([data-key-id="ac"], [data-key-id="exe"], [data-key-id="exp10"]) .instrument-cap text { font-weight: 650; }
 .instrument-legend {
   position: absolute;
   inset-inline-start: 50%;
-  inset-block-end: calc(50% + (var(--diameter, 31.5) / 2 - var(--dy, 0) + 1) * var(--sci-u));
+  inset-block-end: calc(50% + (var(--diameter, 31.5) / 2 + 1) * var(--sci-u) - var(--cap-offset));
   transform: translateX(-50%);
   inline-size: calc((var(--diameter, 31.5) + 6) * var(--sci-u));
   display: flex;
@@ -511,31 +1028,47 @@
 .instrument-legend svg { inline-size: calc(10 * var(--sci-u)); block-size: calc(10 * var(--sci-u)); display: block; }
 .instrument-key:is([data-row="0"], [data-row="1"], [data-row="2"]) .instrument-legend {
   justify-content: center;
-  inset-block-end: calc(50% + (var(--diameter, 31.5) / 2 - var(--dy, 0) + 5) * var(--sci-u));
+  inset-block-end: calc(50% + (var(--diameter, 31.5) / 2 + 5) * var(--sci-u) - var(--cap-offset));
   color: var(--face-silk);
 }
-.instrument-key:is([data-key-id="shift"], [data-key-id="alpha"]) .instrument-legend { color: var(--face-teal-ink); }
-.instrument-key[data-key-id="settings"] .instrument-legend {
-  translate: 0 calc(2 * var(--sci-u));
+.instrument-key[data-key-id="shift"] .instrument-legend { color: var(--face-teal-ink); }
+.instrument-key[data-key-id="alpha"] .instrument-legend { color: var(--face-amber-ink); }
+/* Centre SETTINGS in the travel gap. A depressed ON still clears the ink. */
+#tool-scientific:not(.instrument-enlarged) .instrument-key[data-key-id="settings"] .instrument-legend {
+  translate: 0 calc(4 * var(--sci-u));
 }
+.instrument-key[data-key-id="ac"] .instrument-legend { justify-content: center; }
 .instrument-key[data-key-id="ac"] .instrument-secondary {
   padding-inline: calc(2.2 * var(--sci-u));
-  margin-inline-start: calc(-10 * var(--sci-u));
   border-radius: calc(3 * var(--sci-u));
   background: var(--face-off);
   color: var(--face-ink);
   font-size: calc(12 * var(--sci-u));
   font-weight: 750;
+  /* The 9.9-unit badge leaves room for the closing parenthesis to
+     travel in the 12.25-unit gap on both the main and Mini keypads. */
+  line-height: .75;
+  padding-block-start: .075em;
 }
-.instrument-key:is(:active, .is-key-pressed) .instrument-cap {
-  translate: 0 min(2px, calc(1.6 * var(--sci-u)));
-  filter: brightness(.89);
+.instrument-key:is(.is-pointer-down, .is-key-pressed) .instrument-cap {
+  translate: 0 min(2px, calc(.036 * var(--diameter, 31.5) * var(--sci-u)));
+  --depth: calc(.35 * var(--sci-u));
+  --glint: 43% 27%;
+  --edge-light: color-mix(in srgb, var(--face-screen) 21%, transparent);
+  --shade: color-mix(in srgb, var(--face-strip) 30%, transparent);
 }
-#card-scientific .instrument-key:focus-visible { outline: 2px solid var(--face-teal-ink); outline-offset: 0; }
-:root[data-tactile-keys="off"] .instrument-key:is(:active, .is-key-pressed) .instrument-cap { translate: none; }
+.instrument-key:is(.is-key-held, [aria-pressed="true"]) .instrument-cap {
+  outline: 2px solid var(--face-teal-ink);
+  outline-offset: 1px;
+}
+.instrument-key[data-key-id="alpha"][aria-pressed="true"] .instrument-cap { outline-color: var(--face-amber-ink); }
+#card-scientific .instrument-key:disabled { cursor: default; }
+#card-scientific:not([data-lcd-power="off"]) .instrument-key:disabled .instrument-cap { background: var(--cap-bevel); box-shadow: none; }
+#card-scientific .instrument-key:focus-visible { outline: 2px solid var(--face-focus); outline-offset: 0; }
+:root[data-tactile-keys="off"] .instrument-key:is(.is-pointer-down, .is-key-pressed) .instrument-cap { translate: none; }
 @media (prefers-reduced-motion: reduce) {
   .instrument-key .instrument-cap { transition: none; }
-  .instrument-key:is(:active, .is-key-pressed) .instrument-cap { translate: none; }
+  .instrument-key:is(.is-pointer-down, .is-key-pressed) .instrument-cap { translate: none; }
 }
 .instrument-phone-nav { display: none; }
 body.is-mini-mode .sci-workbench-layout {
@@ -551,47 +1084,36 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
   min-block-size: 36px;
 }
 :root[data-active-tool="scientific"] body.is-mini-mode #miniHistoryBtn { display: none; }
-@media (max-width: 290px) {
-  body.is-mini-mode .mini-header-start, body.is-mini-mode .mini-header-actions { gap: 0; }
-  body.is-mini-mode .mini-header-actions .mini-tool-btn,
-  body.is-mini-mode .mini-win-captions .win-caption-btn { inline-size: 20px; }
-  body.is-mini-mode .mini-header-bar { padding-inline-start: 2px; gap: 0; }
+@media (max-width: 275px) {
+  body.is-mini-mode .mini-header-actions { gap: 0; }
+  body.is-mini-mode .mini-header-bar { padding-inline: 2px; gap: 0; }
 }
-@media (max-width: 960px) {
-  .sci-workbench-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .sci-workbench-layout > :is(.workbench-splitter, .sci-right-workbench) { display: none; }
-  :root[data-active-tool="scientific"] body:not(.is-mini-mode) {
-    padding: 0;
-  }
-  :root[data-active-tool="scientific"] body:not(.is-mini-mode) #mainWorkspace {
-    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
-    padding-inline: 0;
-  }
-  :root[data-active-tool="scientific"] body:not(.is-mini-mode):not(.instrument-navigation-open) .header,
-  :root[data-active-tool="scientific"] body:not(.is-mini-mode) :is(.app-footer, .quick-nav) { display: none; }
-  body:not(.is-mini-mode) .instrument-phone-nav {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-inline: .65rem;
-    font-size: var(--text-sm);
-    color: var(--text-primary);
-  }
-  .instrument-phone-nav button {
-    background: transparent;
-    color: var(--text-primary);
-    padding-inline: .3rem;
-    min-block-size: 44px;
-    border: 0;
-    box-shadow: none;
-  }
-  body:not(.is-mini-mode) .instrument-slot {
-    block-size: max(calc(min(100vw, 360px) * 187.5 / 88), calc(100dvh - 44px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
-  }
+/* Use the same split decision as navigation, including phones turned
+   on their side and tablets with enough room for a companion. */
+:root[data-active-tool="scientific"][data-split="unavailable"] body:not(.is-mini-mode) {
+  padding: 0;
+}
+:root[data-active-tool="scientific"][data-split="unavailable"] body:not(.is-mini-mode) #mainWorkspace {
+  padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+:root[data-active-tool="scientific"][data-split="unavailable"] body:not(.is-mini-mode):not(.instrument-navigation-open) .header,
+:root[data-active-tool="scientific"][data-split="unavailable"] body:not(.is-mini-mode) :is(.app-footer, .quick-nav) { display: none; }
+:root[data-active-tool="scientific"][data-split="unavailable"] body:not(.is-mini-mode):not(.instrument-navigation-open) .app {
+  /* Collapse the unused landscape rail when the header is closed. */
+  display: flex;
+}
+/* Fill what remains after the actual navigation, safe area and frame.
+   Keep a usable minimum on shorter screens and let the page scroll. */
+:root[data-split="unavailable"] body:not(.is-mini-mode) #tool-scientific:not(.instrument-enlarged) .sci-workbench-layout {
+  min-block-size: calc(min(100vw, 352px) * 187.5 / 88);
+}
+/* Keep split panels usable beside a large-text dock. Otherwise both
+   follow the actual space left by the translated header and footer. */
+:root[data-split="available"] body:not(.is-mini-mode) .sci-workbench-layout {
+  min-block-size: min(420px, 60dvh);
 }
 @media (min-width: 961px) {
-  body:not(.is-mini-mode) .sci-workbench-layout { min-block-size: min(600px, calc(100dvh - 160px)); }
   :root[data-focus-profile="student"] .sci-workbench-layout { grid-template-columns: minmax(0, 1fr); }
   :root[data-focus-profile="student"] .sci-workbench-layout > :is(.workbench-splitter, .sci-right-workbench) { display: none; }
 }
@@ -612,8 +1134,8 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
   color: var(--text-secondary);
 }
 .sci-wb-tabs > [aria-selected="true"] {
-  border-block-end-color: var(--accent-green);
-  color: var(--accent-green);
+  border-block-end-color: var(--accent-secondary);
+  color: var(--accent-secondary);
   font-weight: 700;
 }
 
@@ -621,17 +1143,38 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
 .instrument-enlarged .instrument-zoom-bar {
   display: flex;
   justify-content: end;
-  padding-inline: .5rem;
+  padding: .2rem .4rem .4rem;
 }
-.instrument-zoom-bar button { min-block-size: 44px; color: var(--text-primary); background: var(--bg-key); }
+.instrument-zoom-bar button {
+  display: inline-flex;
+  gap: .5em;
+  align-items: center;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  font: 600 var(--text-sm)/1.2 var(--font-ui);
+  padding: .35em .8em;
+  border-radius: var(--radius-chrome);
+  border: 1px solid var(--accent-secondary-border);
+  background: var(--accent-secondary-tint-soft);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.instrument-zoom-bar svg {
+  flex: 0 0 auto;
+  inline-size: 1.2em;
+  block-size: 1.2em;
+}
 .instrument-enlarged .instrument-slot {
+  /* Keep both dimensions contained so a tall keypad never stretches
+     the workbench or moves the companion beside it. */
   display: block;
-  container-type: normal;
   overflow: auto;
   overscroll-behavior: contain;
 }
 .instrument-enlarged #card-scientific {
-  --sci-u: 1.2px;
+  /* Follow the space inside the panel. Six key stations share the
+     available width, with room for their legends and travel. */
+  --sci-u: clamp(1px, calc((100cqi - 1.2rem) / 246), 2.2px);
   aspect-ratio: auto;
   display: flex;
   flex-direction: column;
@@ -658,6 +1201,16 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
   grid-template-rows: 1.6em minmax(0, 1fr) 1.8em;
   font-size: 1rem;
 }
+/* Format and unit must stay intact even on a narrow screen at 150%. */
+.instrument-enlarged :is(#sciLcdStatus, #sciLcdSoftbar) {
+  font-size: clamp(14px, .78em, 18px);
+}
+.instrument-enlarged #sciLcdStatus {
+  white-space: nowrap;
+  gap: .45em;
+}
+.instrument-enlarged #sciLcdStatus b:empty { display: none; }
+.instrument-enlarged #sciLcdStatus strong { min-inline-size: 0; }
 .instrument-enlarged .instrument-deck {
   display: grid;
   grid-template-columns: repeat(30, minmax(0, 1fr));
@@ -667,20 +1220,294 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
   position: relative;
   inset: auto;
   inline-size: 100%;
-  block-size: max(64px, 4rem);
+  block-size: max(64px, calc(59 * var(--sci-u)));
   grid-column: span 5;
 }
 .instrument-enlarged #card-scientific .instrument-key:is([data-row="5"], [data-row="6"], [data-row="7"], [data-row="8"]) { grid-column: span 6; }
 .instrument-enlarged .instrument-key::before { display: none; }
 .instrument-enlarged .instrument-key:is([data-key-id="page-up"], [data-key-id="page-down"]) .instrument-cap { background: var(--face-graphite); }
-.instrument-enlarged .instrument-key .instrument-cap { inset-block-start: 63%; }
-.instrument-enlarged .instrument-key .instrument-legend { inset-block-start: 0; inset-block-end: auto; }
-@media (max-width: 330px) {
+.instrument-enlarged .instrument-key .instrument-cap { inset-block-start: 60%; }
+.instrument-enlarged .instrument-key .instrument-legend {
+  inline-size: calc(var(--diameter, 31.5) * var(--sci-u));
+  inset-block-end: calc(40% + (var(--diameter, 31.5) / 2 + 4) * var(--sci-u));
+}
+.instrument-enlarged #sciLcd:focus-visible {
+  outline: 2px solid var(--face-focus);
+  outline-offset: 2px;
+}
+.instrument-zoom-bar:last-child {
+  justify-content: center;
+  padding-block: .45rem;
+}
+.instrument-zoom-bar:last-child button { min-inline-size: min(100%, 12rem); justify-content: center; }
+@container instrument (max-width: 287px) {
   .instrument-enlarged .instrument-deck { grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); }
   .instrument-enlarged #card-scientific .instrument-key:nth-child(n) { grid-column: span 1; }
 }
-@media (max-width: 960px) {
-  body:not(.is-mini-mode) .instrument-enlarged .instrument-slot {
-    block-size: calc(100dvh - 90px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+:root[data-split="unavailable"] body:not(.is-mini-mode) #tool-scientific.instrument-enlarged {
+  block-size: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--instrument-frame, 0px));
+}
+:root[data-theme="retro"] #tool-scientific.instrument-enlarged { --instrument-frame: 4px; }
+
+/* System palettes suppress fills and shadows. Keep the same silhouettes and
+   make focus, held keys and the joined page rocker visible without colour. */
+@media (forced-colors: active) {
+  #card-scientific, .instrument-glass, .instrument-lcd,
+  .instrument-rocker, .instrument-key:not([data-key-id^="page-"]) .instrument-cap {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
   }
+  #card-scientific .instrument-key:focus-visible { outline: 2px dashed Highlight; outline-offset: -2px; }
+  #card-scientific .instrument-key:is(.is-key-held, [aria-pressed="true"], .is-pointer-down, .is-key-pressed) .instrument-cap {
+    outline: 3px double ButtonText;
+    outline-offset: -2px;
+  }
+}
+
+/* Orthographic passes from the AGY assembly. Each finish supplies a
+   fixed shell and a six by nine sheet of unprinted, independently moving
+   keys. The LCD, ink, focus and hit areas stay live at every resolution. */
+:root[data-sci-finish="obsidian"] .sci-hw-scope {
+  --agy-shell: url("../materials/agy-obsidian-shell.webp");
+  --agy-caps: url("../materials/agy-obsidian-caps.webp");
+}
+:root[data-sci-finish="daylight"] .sci-hw-scope {
+  --agy-shell: url("../materials/agy-daylight-shell.webp");
+  --agy-caps: url("../materials/agy-daylight-caps.webp");
+}
+:root[data-sci-finish="retro"] .sci-hw-scope {
+  --agy-shell: url("../materials/agy-retro-shell.webp");
+  --agy-caps: url("../materials/agy-retro-caps.webp");
+}
+
+@media (forced-colors: none) {
+  #tool-scientific:not(.instrument-enlarged) #card-scientific::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--agy-shell) center / 100% 100% no-repeat;
+  }
+  .instrument-glass, .instrument-yoke::before, .instrument-yoke::after { z-index: -2; }
+  /* The molded part includes the four wells. */
+  .instrument-deck .instrument-key::before { display: none; }
+  .instrument-key[data-column="0"] { --map-x: 0%; }
+  .instrument-key[data-column="1"] { --map-x: 20%; }
+  .instrument-key[data-column="2"] { --map-x: 40%; }
+  .instrument-key[data-column="3"] { --map-x: 60%; }
+  .instrument-key[data-column="4"] { --map-x: 80%; }
+  .instrument-key[data-column="5"] { --map-x: 100%; }
+  .instrument-key[data-row="0"] { --map-y: 0%; }
+  .instrument-key[data-row="1"] { --map-y: 12.5%; }
+  .instrument-key[data-row="2"] { --map-y: 25%; }
+  .instrument-key[data-row="3"] { --map-y: 37.5%; }
+  .instrument-key[data-row="4"] { --map-y: 50%; }
+  .instrument-key[data-row="5"] { --map-y: 62.5%; }
+  .instrument-key[data-row="6"] { --map-y: 75%; }
+  .instrument-key[data-row="7"] { --map-y: 87.5%; }
+  .instrument-key[data-row="8"] { --map-y: 100%; }
+  .instrument-enlarged .instrument-key[data-key-id^="page-"] { --map-x: 0%; --map-y: 0%; }
+  .instrument-key:not([data-key-id^="page-"]) .instrument-cap,
+  .instrument-enlarged .instrument-key[data-key-id^="page-"] .instrument-cap {
+    background: var(--agy-caps) var(--map-x) var(--map-y) / 600% 900% no-repeat var(--crown, var(--face-cap));
+  }
+  #tool-scientific:not(.instrument-enlarged) .instrument-key:not([data-key-id^="page-"]) .instrument-cap {
+    box-shadow: 0 var(--depth) calc(.65 * var(--sci-u)) var(--face-contact);
+  }
+  .instrument-key:not([data-key-id^="page-"]):is(.is-pointer-down, .is-key-pressed) .instrument-cap::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 calc(1.5 * var(--sci-u)) calc(1.5 * var(--sci-u)) var(--face-contact);
+  }
+  .instrument-rocker::before {
+    inset: 0;
+    background: var(--agy-caps) 100% 0% / 600% 450% no-repeat var(--face-graphite);
+    box-shadow: none;
+  }
+  .instrument-rocker::after { opacity: 0; }
+  .instrument-rocker:has(+ .instrument-deck [data-key-id^="page-"]:is(.is-pointer-down, .is-key-pressed))::before {
+    background: linear-gradient(var(--page-edge), transparent 39%, var(--face-contact) 125%),
+      var(--agy-caps) 100% 0% / 600% 450% no-repeat var(--face-graphite);
+  }
+}
+
+/* Compact navigation stays in the flow of the page. */
+.companion-header {
+  container-type: inline-size;
+  flex: none;
+  gap: .4rem .8rem;
+}
+.companion-nav, .companion-tools, .companion-modes {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  gap: .36rem;
+}
+.companion-nav { flex: 1 1 auto; }
+.companion-tools { margin-inline-start: auto; }
+.companion-header button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .42rem;
+  min-inline-size: 36px;
+  min-block-size: 36px;
+  padding: .42rem .66rem;
+  font: 600 var(--text-sm)/1.25 var(--font-ui);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-transform: none;
+}
+.companion-header button svg {
+  flex: none;
+  inline-size: 1.14rem;
+  block-size: 1.14rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root[dir="rtl"] #companionBackBtn svg { transform: scaleX(-1); }
+.companion-nav .utility-btn:disabled { opacity: .55; cursor: default; }
+.companion-modes {
+  background: var(--bg-well);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-chrome);
+  padding: 2px;
+  gap: 2px;
+}
+.companion-modes button {
+  background: transparent;
+  box-shadow: none;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  border-radius: var(--radius-chrome);
+}
+.companion-modes button:hover { color: var(--text-primary); }
+.companion-modes [aria-pressed="true"] {
+  background: var(--settings-selection);
+  color: var(--settings-selection-ink);
+  border-color: var(--border-strong);
+  box-shadow: var(--plate-lift);
+}
+.companion-modes [aria-pressed="true"] svg { color: var(--accent-gold); }
+:root[data-theme="retro"] .companion-modes [aria-pressed="true"] { box-shadow: var(--bevel-sunken); }
+.companion-header button:focus-visible { outline-offset: -2px; }
+#companionDocument {
+  min-inline-size: 0;
+  padding-inline-start: .5rem;
+  font: 600 var(--text-sm)/1.35 var(--font-ui);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+#sciRightWorkbench .companion-note {
+  max-inline-size: 55ch;
+  margin-block: .65rem;
+  color: var(--text-secondary);
+  font: 400 var(--text-sm)/1.55 var(--font-ui);
+}
+#sciRightWorkbench .companion-launch { align-self: start; white-space: normal; }
+.companion-history {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: .9rem .65rem;
+  border: 0;
+  border-block-end: 1px solid var(--border-default);
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--text-body);
+  font: inherit;
+  text-align: start;
+  background: transparent;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.companion-history:is(:hover, :focus-visible) { background: var(--bg-surface-hover); }
+.companion-history bdi { font-variant-numeric: tabular-nums; }
+.companion-history strong { font-size: 1.13em; }
+.companion-history .companion-recall { color: var(--accent-secondary); font-size: var(--text-sm); font-weight: 600; }
+.companion-history .companion-warning { flex-basis: 100%; font-size: var(--text-sm); }
+#sciRightWorkbench[data-panel="history"] #sciWbSolverPane { gap: 0; }
+@container (max-width: 49rem) {
+  .companion-header #companionSettingsBtn span { display: none; }
+  .companion-modes button { padding-inline: .5rem; }
+  .companion-header #companionDocument { font-size: .82rem; }
+}
+@container (max-width: 38rem) {
+  .companion-header #companionDocument { display: none; }
+  .companion-nav { flex: 0 1 auto; }
+  .companion-header .companion-modes svg { display: none; }
+}
+@container (max-width: 29rem) {
+  .companion-tools { inline-size: 100%; }
+  .companion-nav { flex: 1 1 100%; }
+  .companion-header #companionDocument { display: inline; margin-inline-start: auto; }
+  .companion-modes { flex: 1; }
+  .companion-modes button { flex: 1 1 auto; }
+}
+@media (forced-colors: active) {
+  .companion-modes [aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
+}
+#sciRightWorkbench[data-mode="independent"] .ig-canvas { pointer-events: none; touch-action: auto; }
+.companion-header button[hidden] { display: none; }
+
+.ig-companion > h2:first-child {
+  position: absolute;
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#sciWbGraphPane > output.ig-details {
+  display: block;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--text-secondary);
+  max-inline-size: 95ch;
+}
+
+.companion-nav button { flex: none; overflow-wrap: normal; }
+.companion-history .sci-history-math {
+  font: 1.16rem "Cambria Math", Cambria, "Times New Roman", serif;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.companion-history .sci-history-math strong { color: var(--accent-secondary); }
+#sciRightWorkbench:is([data-panel="graph"], [data-panel="table"]) {
+  overflow: auto;
+  scrollbar-width: thin;
+  scroll-padding-block: .5rem;
+}
+#sciRightWorkbench:is([data-panel="graph"], [data-panel="table"]) :is(.sci-wb-stage, .ig-companion) {
+  flex: 1 0 auto;
+  overflow: visible;
+}
+#sciWbGraphPane.ig-companion {
+  container-type: inline-size;
+  padding-block-start: .6rem;
+}
+#sciWbGraphPane.ig-companion > .ig-plot {
+  flex: 1 0 auto;
+  block-size: clamp(11rem, min(43dvh, 74cqi), 34rem);
+}
+.ig-legend { row-gap: .36rem; }
+.ig-legend .ig-series { max-inline-size: 100%; overflow-wrap: anywhere; }
+.ig-table-box:not(:has(tr:nth-child(12))) { max-block-size: none; }
+@container (max-width: 33rem) {
+  .ig-companion > .ig-details { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 580px) {
+  .sci-wb-tabs { column-gap: .25rem; row-gap: 0; }
+  .sci-wb-tabs > [role="tab"] { padding-inline: .35rem; }
 }

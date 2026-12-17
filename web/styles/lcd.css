@@ -1,3 +1,9 @@
+/* Workspace focus colors and the classic input bevel stop at the LCD. */
+#sciLcd {
+  --focus-ring-color: var(--lcd-active-ink);
+  --inst-input-focus-border: var(--lcd-active-ink);
+}
+
 #sciLcdStatus,
 #sciLcdSoftbar {
   display: flex;
@@ -13,11 +19,6 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   font-weight: 500;
-}
-#sciLcdStatus svg {
-  inline-size: 1.15em;
-  block-size: 1.15em;
-  flex: none;
 }
 #sciLcdSoftbar {
   gap: 0;
@@ -102,6 +103,25 @@
   font-weight: 650;
 }
 :root[dir="rtl"] .lcd-overlay:not(.lcd-home) { direction: rtl; }
+#sciLcdViewport .lcd-capture {
+  inset: 0;
+  max-inline-size: none;
+  max-block-size: none;
+  inline-size: auto;
+}
+#sciLcdViewport #sciScreenText {
+  flex: 1;
+  min-block-size: 0;
+  inline-size: 100%;
+  padding: 0.4em;
+  font: inherit;
+  line-height: 1.35;
+  color: var(--face-screen-ink);
+  background: var(--face-screen);
+  resize: none;
+  overscroll-behavior: contain;
+  user-select: text;
+}
 .lcd-menu-items {
   overflow: auto;
   scrollbar-width: thin;
@@ -141,6 +161,13 @@
   justify-content: start;
   border-radius: 0;
 }
+#sciLcdMenu .lcd-list-number {
+  margin-inline: .55em;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate-override;
+  text-align: start;
+}
 #sciLcdMenu .lcd-chevron { margin-inline-start: auto; }
 #sciLcdViewport #sciLcdMenu [aria-current="true"] {
   background: var(--face-strip);
@@ -151,6 +178,55 @@
   color: var(--face-strip);
   background: var(--face-strip-ink);
 }
+/* The history cursor never jumps when a pin changes. Token syntax stays
+   left-to-right, with an independent tap target on the leading edge. */
+#sciLcdViewport .lcd-recent {
+  min-inline-size: min(95%, 15em);
+}
+.catalog-hint {
+  padding: .48em .65em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.catalog-row {
+  display: grid;
+  --pin-size: max(2em, 28px);
+  grid-template-columns: var(--pin-size) minmax(0, 1fr);
+  align-items: stretch;
+}
+@media (any-pointer: coarse) {
+  .catalog-row { --pin-size: max(2em, 34px); }
+}
+#sciLcdViewport #sciLcdMenu .catalog-row button {
+  min-width: 0;
+  min-height: var(--pin-size);
+  padding-inline: .36em;
+}
+.catalog-row bdi {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+#sciLcdViewport #sciLcdMenu .catalog-row .catalog-pin {
+  grid-column: 1;
+  grid-row: 1;
+  justify-content: center;
+  padding: 0;
+  color: var(--face-strip);
+  border-inline-end: 1px solid var(--face-screen-lip);
+}
+.catalog-pin svg {
+  flex: none;
+  width: 1.3em;
+  height: 1.3em;
+  transform: rotate(35deg);
+}
+.catalog-pin .ico-accent-a {
+  stroke: currentColor;
+  stroke-width: 2.5;
+}
+.catalog-pin[aria-pressed="true"] svg { transform: none; }
+.catalog-pin[aria-pressed="true"] path { fill: currentColor; }
 #sciLcdViewport button:focus-visible,
 #sciLcdViewport select:focus-visible,
 #sciLcdViewport input:focus-visible {
@@ -158,6 +234,7 @@
   outline-offset: -2px;
 }
 #sciLcdViewport .lcd-home,
+#sciLcdViewport .lcd-settings-page,
 #sciLcdViewport .lcd-sleep {
   inset: 0;
   inline-size: 100%;
@@ -171,20 +248,38 @@
   flex: 1;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: repeat(4, minmax(0, 1fr));
+  /* Three readable rows. Longer labels can grow their row. The remaining
+     shortcuts scroll inside the LCD, with the deck staying in place. */
+  container-type: size;
+  align-content: start;
+  grid-auto-rows: minmax(min-content, max-content);
   gap: 0;
   padding: 0.1em;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 #sciLcdViewport #sciHomeGrid button {
+  min-block-size: calc(100cqb / 3);
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 0.12em;
-  padding: 0.08em;
+  gap: .2em;
+  padding: .18em .1em;
   text-align: center;
-  font-size: 0.86em;
+  overflow-wrap: anywhere;
+  font-size: .97em;
   line-height: 1.05;
+}
+#sciHomeGrid button > span {
+  flex: none;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+#sciHomeGrid:lang(ja) button > span {
+  font-family: "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-weight: 600;
+  line-height: 1.18;
 }
 #sciHomeGrid [data-option]::after {
   content: attr(data-option);
@@ -194,11 +289,11 @@
   font-weight: 700;
 }
 #sciHomeGrid svg {
-  inline-size: 2.15em;
-  block-size: 2.15em;
-  padding: 0.25em;
+  inline-size: 2em;
+  block-size: 2em;
+  padding: 0.2em;
   box-sizing: border-box;
-  border-radius: 0.55em;
+  border-radius: 0.46em;
   color: var(--hw-home-tile-fg);
   background: var(--hw-home-tile-1);
   flex-shrink: 0;
@@ -217,7 +312,80 @@
   background: var(--hw-home-tile-2);
 }
 #sciLcdViewport .lcd-sleep {
-  background: var(--face-strip);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+/* A finish belongs to the instrument. The workspace and launcher can each
+   use different colors. Never delay waking or cover the active worksheet. */
+.lcd-signature {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-content: center;
+  justify-items: center;
+  gap: calc(9 * var(--sci-u));
+  pointer-events: none;
+  background: var(--face-glass);
+  color: var(--face-brand);
+  font: 500 calc(13 * var(--sci-u))/1.25 "Segoe UI", sans-serif;
+  letter-spacing: .035em;
+}
+.lcd-wordmark {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--sci-u));
+  font-size: calc(36 * var(--sci-u));
+  line-height: 1;
+  letter-spacing: -.025em;
+}
+.lcd-wordmark img {
+  display: none;
+  inline-size: calc(48 * var(--sci-u));
+  block-size: calc(48 * var(--sci-u));
+}
+:root[data-sci-finish="obsidian"] .lcd-obsidian,
+:root[data-sci-finish="daylight"] .lcd-daylight,
+:root[data-sci-finish="retro"] .lcd-retro {
+  display: block;
+}
+:root[data-sci-finish="daylight"] .lcd-signature,
+:root[data-sci-finish="retro"] .lcd-signature {
+  background: var(--face-base);
+  color: var(--face-ink);
+}
+:root[data-sci-finish="retro"] .lcd-wordmark {
+  font-family: "Cascadia Mono", Consolas, monospace;
+  color: var(--face-graphite);
+  letter-spacing: .015em;
+}
+#sciLcd[data-power="off"] > .lcd-signature {
+  display: grid;
+  visibility: hidden;
+  opacity: 0;
+}
+#sciLcd[data-power="off"][data-signature] > .lcd-signature {
+  visibility: visible;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #sciLcd[data-power="off"]:not([data-signature]) > .lcd-signature {
+    transition: opacity 160ms ease-out, visibility 0s linear 160ms;
+  }
+}
+#sciLcd[data-power="off"] {
+  background: var(--face-lcd-off);
+  box-shadow:
+    0 0 0 calc(2 * var(--sci-u)) var(--face-screen-edge),
+    0 0 0 calc(3.5 * var(--sci-u)) var(--face-screen-lip),
+    inset 0 0 calc(8 * var(--sci-u)) var(--face-lcd-off-inset);
+}
+#sciLcd[data-power="off"] > #sciLcdStatus,
+#sciLcd[data-power="off"] > #sciLcdSoftbar,
+#sciLcd[data-power="off"] > #sciLcdViewport > .lcd-content {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 #sciWorksheet {
   padding: 0.55em 0.7em;
@@ -233,15 +401,115 @@
 #sciNatural {
   min-block-size: 1.6em;
 }
+/* Arabic-Indic digits can reverse terms around an operator even inside an
+   LTR block. Keep each math row in entry order, including stacked operands. */
+#sciExprInput:not(:placeholder-shown),
+#sciDisplay,
+#sciLatestAns,
+.sci-history-math,
+.distribution-answer > :is(span, strong),
+.distribution-details bdi[dir="ltr"],
+#sciNatural > [aria-hidden="true"],
+#sciNatural .book-row,
+#sciExactDisplay,
+#sciExactDisplay .book-row {
+  direction: ltr;
+  unicode-bidi: isolate-override;
+}
 #sciExactDisplay,
 #sciDisplay {
   text-align: end;
   color: var(--hw-lcd-accent);
 }
+/* Long decimal and exact answers share the width of the LCD. Preserve
+   the user's precision and lettering when a value needs another line. */
+#sciDisplay,
+#sciExactDisplay,
+#sciExactDisplay .book-row {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  white-space: pre-wrap;
+  text-wrap: balance;
+}
+#sciExactDisplay :is(.book-row, .book-fraction, .book-radicand) {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+#sciExactDisplay .book-fraction {
+  grid-template-columns: minmax(0, 1fr);
+  max-inline-size: calc(100% - .24em);
+}
+#sciNatural[data-long],
+#sciDisplay[data-long],
+#sciExactDisplay[data-long] {
+  font-size: 1.18em;
+}
+/* Break a list after the comma. Only split a number when a single
+   entry is wider than the display. Preserve the original copied text. */
+#sciDisplay[data-list] {
+  word-break: normal;
+  white-space: normal;
+  text-wrap: wrap;
+}
+#sciDisplay .lcd-scale {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+.lcd-expression { position: relative; }
+.lcd-expression:has([data-before])::before,
+.lcd-expression:has([data-after])::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(50% - .34em);
+  border-block: .34em solid transparent;
+  pointer-events: none;
+}
+.lcd-expression:has([data-before])::before {
+  inset-inline-start: -.6em;
+  border-inline-end: .41em solid currentColor;
+}
+.lcd-expression:has([data-after])::after {
+  inset-inline-end: -.6em;
+  border-inline-start: .41em solid currentColor;
+}
+#sciNatural:focus-visible { outline: 1px solid currentColor; }
+#sciNatural {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
 #sciDisplay {
   font:
     600 1.5em Cambria,
     serif;
+}
+#sciDrawHint {
+  font-size: .94em;
+  margin-block: .2em;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.sheet-draw-hint {
+  font-size: .95em;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.sheet-draw-hint p { margin: .2em 0 0; }
+#sciGraphSource {
+  margin-block-start: .4em;
+  text-align: end;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+#sciLatestAns {
+  border-block-start: 1px solid currentColor;
+  margin-block-start: .25em;
+  padding-block-start: .18em;
+  text-align: end;
+  font-size: .94em;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 #sciExprInput {
   inline-size: 100%;
@@ -282,10 +550,115 @@
   font: inherit;
   color: inherit;
 }
+#sciLcdViewport .sci-field > span,
+#sciLcdViewport .sci-grid-field legend,
+#sciLcdViewport .book-stats dt {
+  color: var(--face-screen-ink);
+  overflow-wrap: anywhere;
+}
+#sciLcdViewport .sci-field > span:lang(ko) { word-break: keep-all; }
+.distribution-answer {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  padding: .25em .4em;
+  gap: .18em .5em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.distribution-answer strong { font-size: 1.14em; }
+.distribution-details { padding: .24em .4em; overflow-wrap: anywhere; }
+.distribution-details :is(span, code, bdi) { display: block; margin-block-start: .35em; }
+.distribution-details summary { cursor: pointer; font-weight: 650; }
+:root[dir="rtl"] .distribution-details { direction: rtl; }
+.book-results.area-result {
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.area-result bdi { max-inline-size: 100%; }
+.area-result small { font-size: inherit; }
+.area-details {
+  padding: .25em .45em;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.area-details summary { cursor: pointer; font-weight: 650; }
+.area-readings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: .45em .8em;
+  margin-block: .8em;
+  overflow-wrap: anywhere;
+}
+.area-readings dd { margin: 0; font-weight: 600; }
+.area-note { margin-block: .65em; }
+#sciLcdViewport .area-warning { color: var(--lcd-error-ink); }
+#sciWbSolverPane .area-companion {
+  max-inline-size: 65ch;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.area-companion h3 { margin-block: 0 .5em; }
+.area-companion .area-expression {
+  font-family: var(--font-mono);
+  border-block-end: 1px solid var(--border-subtle);
+  padding-block-end: .75em;
+}
+.area-companion .area-result { margin-block: 1em; }
+.area-companion .area-result bdi { font-size: 1.45em; font-weight: 650; }
+.area-companion .area-warning {
+  border-inline-start: .2em solid var(--accent-gold);
+  padding-inline-start: .55em;
+}
+.area-companion .area-readings { margin-block: 1.25em; }
+.area-companion .area-note,
+.area-companion .area-readings dt { color: var(--text-secondary); }
+
+.distribution-reuse {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35em;
+  padding: .18em;
+}
+#sciLcdViewport .distribution-reuse button {
+  display: inline-flex;
+  gap: .45em;
+  align-items: center;
+  padding: .2em .5em;
+  min-inline-size: 36px;
+  min-block-size: max(1.85em, 30px);
+  justify-content: center;
+  background: var(--face-strip);
+  color: var(--face-strip-ink);
+  font-weight: 650;
+}
+#sciLcdViewport :is(#sci-calculus-error, [data-area-open]) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  font: inherit;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#sciLcdViewport [data-area-open] {
+  min-block-size: max(1.8em, 30px);
+  padding: .24em .45em;
+  color: var(--face-strip-ink);
+  background: var(--face-strip);
+  font-weight: 650;
+}
+#sciLcdViewport [data-area-open]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
 #sciLcdViewport .sci-form-controls,
 #sciLcdViewport .sci-fields {
   display: grid;
-  grid-template-columns: 1fr;
+  margin-block-end: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.15em;
 }
 #sciLcdViewport .sci-fields *,
@@ -294,6 +667,7 @@
 }
 #sciLcdViewport input,
 #sciLcdViewport select {
+  box-shadow: none;
   background: var(--face-screen);
   color: var(--face-screen-ink);
   padding: 0.12em 0.3em;
@@ -308,15 +682,130 @@
   display: flex;
   gap: 0.2em;
 }
-#sciLcdViewport .sci-matrix-input-row input {
-  inline-size: 23%;
+/* Keep the disclosure and EXE on the same line in the two-row
+   calculator view. Larger grids and open registers scroll with the form. */
+#sciLcdViewport .sci-workform:has(#sci-matrix-action) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-block: .22em;
+  gap: .1em .35em;
 }
+#sciLcdViewport .sci-fields:has(#sci-matrix-register) { display: contents; }
+#sciLcdViewport .sci-workform:has(#sci-matrix-action) :is(.sci-form-controls, .field-error),
+#sciLcdViewport .sci-fields:has(#sci-matrix-register) > :not(details:not([open])) { grid-column: 1 / -1; }
+#sciLcdViewport .sci-fields:has(#sci-matrix-register) > details:not([open]) { align-self: center; }
+#sciLcdViewport .matrix-register > summary { cursor: pointer; }
+#sciLcdViewport .matrix-register[open] > summary { margin-block-end: .2em; }
+#sciLcdViewport .matrix-register summary:has(.matrix-status:not(:empty)) > span { margin-inline-end: .65em; }
+#sciLcdViewport .matrix-register .matrix-status {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+#sciLcdViewport .register-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .4em;
+  margin-block: .25em .4em;
+}
+#sciLcdViewport .register-actions button {
+  min-inline-size: 0;
+  min-block-size: max(24px, 1.8em);
+  padding: .12em .25em;
+  border: 1px solid var(--face-screen-lip);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#sciLcdViewport .register-actions button:is(:hover, :focus-visible, :active) {
+  color: var(--face-strip-ink);
+  background: var(--face-strip);
+}
+#sciLcdViewport .matrix-register :is(select, input) { min-inline-size: 0; }
+:root[dir="rtl"] #sciLcdViewport .matrix-register { direction: rtl; }
+#sciLcdViewport #sci-matrix-submit { grid-column: 2; }
+#sciLcdViewport #sci-matrix-rowText:focus-visible {
+  outline: 2px solid var(--lcd-active-ink);
+  outline-offset: -2px;
+}
+#sciLcdViewport .sci-matrix-input {
+  overflow-x: auto;
+  padding: .15em;
+  scroll-padding-inline: .2em;
+}
+#sciLcdViewport .sci-matrix-input-row input {
+  flex: 1 1 0;
+  min-inline-size: 4.25em;
+  inline-size: 0;
+}
+#sciLcdViewport .matrix-entry [hidden],
+#sciLcdViewport .sci-workform button[hidden] { display: none; }
+#sciLcdViewport .matrix-shape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .2em .45em;
+}
+#sciLcdViewport .matrix-shape label {
+  display: inline-flex;
+  align-items: center;
+  gap: .25em;
+}
+#sciLcdViewport .matrix-paste {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .25em;
+}
+#sciLcdViewport .matrix-paste textarea {
+  resize: vertical;
+  min-inline-size: 0;
+  background: var(--face-screen);
+  color: var(--face-screen-ink);
+  border: 1px solid var(--face-screen-lip);
+}
+#sciLcdViewport .matrix-shape button {
+  background: var(--face-strip);
+  color: var(--face-strip-ink);
+  padding: .2em .5em;
+  border: 1px solid var(--face-screen-lip);
+}
+#sciLcdViewport .matrix-paste textarea[aria-invalid="true"] + div .matrix-size { font-weight: bold; }
+#sciLcdViewport .matrix-answer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .3em;
+  inline-size: 100%;
+  padding: .35em .45em;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+#sciLcdViewport .matrix-scroll { overflow-x: auto; direction: ltr; }
+#sciLcdViewport .matrix-answer summary { cursor: pointer; font-weight: 650; }
+#sciLcdViewport .matrix-facts { display: flex; flex-wrap: wrap; gap: .2em 1em; }
+#sciLcdViewport .matrix-method > div { margin-block: .25em; }
+:root[dir="rtl"] #sciLcdViewport .matrix-answer { direction: rtl; }
+#sciLcdViewport .matrix-answer > .matrix-scroll:first-child {
+  font-size: 1.13em;
+  font-variant-numeric: tabular-nums;
+}
+#sciLcdViewport .matrix-exact td { white-space: nowrap; text-align: center; }
+#sciLcdViewport .sci-saved-answer { overflow-wrap: anywhere; padding-inline: .45em; }
 #sciLcdViewport form button[type="submit"] {
   padding: 0.25em 0.6em;
   background: var(--face-strip);
   color: var(--face-strip-ink);
   justify-self: end;
 }
+/* An unsuccessful EXE leaves Ans intact. Keep the old result out of
+   this attempt, including in the accessibility tree. */
+#sciWorksheet:has(#sciExprInput[aria-invalid="true"]) :is(#sciDisplay, #sciExactDisplay, #sciLatestAns) {
+  display: none;
+}
+#sciError {
+  text-align: start;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+#sciError[role="status"] { color: inherit; }
+#sciError:lang(ko), .sheet-note:lang(ko) { word-break: keep-all; }
 #sciLcdViewport .lcd-error,
 #sciError,
 #sciLcdViewport .field-error {
@@ -335,6 +824,58 @@
   border: 1px solid var(--face-screen-lip);
   padding: 0.22em 0.4em;
   text-align: start;
+}
+.sheet-output {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+}
+.sheet-scroll {
+  flex: 1;
+  min-block-size: 3.6em;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.sheet-scroll .lcd-data {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.sheet-scroll .lcd-data :is(td, th) {
+  border-block-start: 0;
+  border-inline-start: 0;
+}
+.sheet-scroll .lcd-data thead {
+  z-index: 2;
+}
+.sheet-scroll .lcd-data th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  color: var(--lcd-active-ink);
+  background: var(--lcd-active-bg);
+}
+.sheet-scroll .lcd-data td {
+  min-inline-size: 2.2em;
+}
+.lcd-data [data-sheet-error] {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sheet-context {
+  padding: .22em .4em;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.sheet-context bdi {
+  font-weight: 700;
+}
+#sciLcdViewport .sheet-context button {
+  display: inline-block;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .14em;
+  padding-inline: .25em;
 }
 .lcd-data thead {
   position: sticky;
@@ -360,6 +901,91 @@
 #sciWbSolverPane button {
   text-align: start;
   padding: 0.45em;
+}
+/* Keep the companion useful when the instrument is waiting on HOME or
+   an empty worksheet. The selections go through the normal app and editor. */
+.sci-directory-title {
+  margin-block: .75rem .45rem;
+  color: var(--text-primary);
+  font-size: 1.35rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.sci-directory {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(14rem, 22%)), 1fr));
+  align-items: stretch;
+  gap: .15rem 1rem;
+  padding: .125rem .2rem 1rem;
+}
+#sciWbSolverPane .sci-directory button {
+  min-inline-size: 0;
+  min-block-size: 5.75rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .62rem;
+  padding: .75rem .5rem;
+  border: 0;
+  border-block-start: 1px solid var(--border-subtle);
+  border-radius: 0;
+  color: var(--text-primary);
+  box-shadow: none;
+  background: transparent;
+  text-transform: none;
+  font: inherit;
+  line-height: 1.38;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.sci-directory button > span { display: grid; gap: .2rem; }
+.sci-directory strong { font-size: 1rem; }
+.sci-directory button > span > span {
+  font-size: .855rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+.sci-directory svg {
+  inline-size: 1.78rem;
+  block-size: 1.78rem;
+  color: var(--accent-secondary);
+}
+.sci-directory button:nth-child(4n+2) svg { color: var(--mark-milestone); }
+.sci-directory button:nth-child(4n+3) svg { color: var(--accent-gold); }
+.sci-directory button:nth-child(4n) svg { color: var(--mark-deadline); }
+.sci-directory kbd {
+  font: 600 .82rem var(--font-mono);
+  padding: .12rem .32rem;
+  border: 1px solid var(--border-default);
+  border-radius: .25rem;
+  color: var(--text-secondary);
+  background: var(--bg-well);
+}
+#sciWbSolverPane .sci-directory button[aria-current=true] {
+  background: var(--accent-secondary-tint);
+  border-color: var(--accent-secondary);
+}
+#sciWbSolverPane .sci-directory button:is(:hover, :focus-visible) {
+  color: var(--accent-gold);
+  background: var(--bg-key-hover);
+  border-color: var(--accent-gold);
+}
+.sci-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  padding: .25rem;
+}
+#sciWbSolverPane .sci-examples button {
+  min-block-size: 44px;
+  padding-inline: 1.25rem;
+  font-size: 1.3rem;
+}
+@media (forced-colors: active) {
+  #sciWbSolverPane .sci-directory button[aria-current=true] {
+    border-inline-start: 3px solid Highlight;
+  }
 }
 #sciWbStage [hidden],
 #sciLcd [hidden] {
@@ -405,6 +1031,38 @@
 .financial-results td {
   text-align: end;
   overflow-wrap: anywhere;
+}
+.financial-rates {
+  display: grid;
+  padding-inline: 0.26em;
+  text-align: start;
+  min-width: 0;
+  gap: 0.24em;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.financial-rates p {
+  margin: 0;
+}
+.financial-rates summary {
+  cursor: pointer;
+}
+.financial-other {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.15em 0.7em;
+}
+.financial-other > div {
+  min-width: 0;
+  margin-inline-start: auto;
+  text-align: end;
+}
+.financial-other bdi,
+.financial-rates details > bdi {
+  display: block;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 .financial-results .financial-answer {
   color: var(--lcd-active-ink);
@@ -591,6 +1249,8 @@
 }
 #sciWbSolverPane .g3-plot-tools button[aria-pressed="true"] { background: var(--graph-paper-axis); color: var(--graph-paper-bg); }
 .g3-legend, .g3-tabs, .g3-button-row, .g3-stepper { display: flex; flex-wrap: wrap; gap: .32rem; }
+.g3-pending { align-self: center; font-size: .88em; font-weight: 600; overflow-wrap: anywhere; }
+.g3-readouts small { display: block; margin-block-start: .24em; line-height: 1.35; }
 #sciWbSolverPane .g3-legend button {
   display: inline-flex;
   align-items: center;
@@ -723,14 +1383,40 @@
 .stat-data th:first-child { inline-size: 2.1em; }
 .stat-data button { inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stat-data th small { display: block; overflow-wrap: anywhere; }
-.stat-numeric :is(td,th) { text-align: end; overflow-wrap: anywhere; }
+.stat-table-scroll { min-inline-size:0; max-inline-size:100%; overflow-x:auto; overscroll-behavior-inline:contain; }
+.stat-numeric :is(td,th) { text-align:end; padding:.28em .45em; overflow-wrap:normal; }
+.stat-lcd .stat-numeric :is(td,th) { padding-inline:.28em; }
+.stat-numeric bdi[dir="ltr"] { white-space:nowrap; }
+.stat-numeric[data-stat-table="anova"] th:first-child { text-align:start; }
+.stat-numeric[data-stat-table="interaction"] th small { display:block; font-weight:500; }
+.stat-numeric th[scope="row"] { font-weight:inherit; }
 .stat-tools { padding-block: .2em; min-inline-size: 0; }
 .stat-tools summary { cursor: pointer; font-weight: 600; }
 .stat-tools[open] summary { margin-block-end: .35em; }
-.stat-result { display: grid; gap: .34em; min-inline-size: 0; }
+.stat-result { display: grid; grid-template-columns: minmax(0,1fr); gap: .34em; min-inline-size: 0; overflow-wrap: anywhere; }
+.stat-result p { line-height: 1.45; margin-block: .24em; }
+.stat-title, .stat-equation { font-weight: 700; text-align: start; }
+.stat-result .stat-saved { white-space: pre-line; unicode-bidi: plaintext; line-height: 1.5; }
+.stat-companion .stat-primary { padding-block-end: .2em; }
+.stat-companion :is(.stat-title, .stat-equation) { margin-block-end: .38em; font-size: 1.08em; }
+.stat-companion .stat-primary .stat-reading { padding-block: .24em; }
+.stat-companion .stat-primary output { font-weight: 600; }
+.stat-companion .stat-primary ~ .stat-plot { max-block-size: clamp(12rem,31vh,21rem); }
+.stat-companion .stat-result .stat-tools > summary { padding-block: .32em; }
+.stat-companion .stat-result :is(p,summary) { max-inline-size: 65ch; }
+.stat-lcd .stat-primary { line-height: 1.25; }
+.stat-lcd .stat-result summary { min-block-size: 26px; line-height: 1.4; padding-block: .36em; box-sizing: border-box; }
+.stat-lcd .stat-result p { font-size: max(1em,12px); }
+.stat-lcd .stat-result summary:focus-visible { outline-offset: -2px; }
+@media (pointer: coarse) {
+  .stat-lcd .stat-result summary { min-block-size: 32px; padding-block: .56em; }
+}
+.stat-lcd .stat-reading { border-color: var(--graph-paper-border); }
+.stat-result .stat-reading[hidden] { display: none; }
 .stat-result .stat-field { max-inline-size: 26em; }
 .stat-result > button { justify-self: start; }
-.stat-reading { display:flex; justify-content:space-between; gap:1em; border-block-end:1px solid var(--border-subtle); }
+.stat-reading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:0 .65em; border-block-end:1px solid var(--border-subtle); }
+.stat-reading > span { margin-inline-end: auto; }
 .stat-reading output, .stat-equation, .stat-stored-expression { font-family: var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stat-error { font-weight: 700; }
 .stat-plot {
@@ -741,33 +1427,311 @@
 .stat-plot .stat-cursor { stroke-dasharray: 4 3; }
 .stat-grid { stroke:var(--graph-paper-grid-major); stroke-width:.7; }
 .stat-tick { font:11px var(--font-mono); fill:var(--graph-paper-axis); }
-.stat-plot [data-channel="0"] { color:var(--graph-paper-curve-1); }
-.stat-plot [data-channel="1"] { color:var(--graph-paper-curve-2); }
-.stat-plot [data-channel="2"] { color:var(--graph-paper-curve-3); }
-.stat-plot [data-channel="3"] { color:var(--graph-paper-curve-4); }
-.stat-plot [data-channel="4"] { color:var(--graph-paper-curve-5); }
-.stat-plot [data-channel="5"] { color:var(--graph-paper-curve-6); }
+:is(.stat-plot, .stat-group-key) [data-channel="0"] { color:var(--graph-paper-curve-1); }
+:is(.stat-plot, .stat-group-key) [data-channel="1"] { color:var(--graph-paper-curve-2); }
+:is(.stat-plot, .stat-group-key) [data-channel="2"] { color:var(--graph-paper-curve-3); }
+:is(.stat-plot, .stat-group-key) [data-channel="3"] { color:var(--graph-paper-curve-4); }
+:is(.stat-plot, .stat-group-key) [data-channel="4"] { color:var(--graph-paper-curve-5); }
+:is(.stat-plot, .stat-group-key) [data-channel="5"] { color:var(--graph-paper-curve-6); }
 .stat-line, .stat-box { fill:none; stroke:currentColor; stroke-width:1.9; }
 .stat-mark, .stat-area, .stat-slice { fill:currentColor; }
 .stat-area { opacity:.4; }
+.stat-plot .stat-cutoff-label {
+  fill:var(--graph-paper-axis); stroke:var(--graph-paper-bg); stroke-width:3; paint-order:stroke; font-weight:700;
+}
+.stat-tail-boundary { stroke:currentColor; stroke-dasharray:3 3; stroke-width:1.1; }
+.stat-result .stat-scale-note { line-height:1.4; font-size:.9em; margin:.35em 0 .6em; }
 .stat-bar { fill:currentColor; fill-opacity:.6; stroke:currentColor; stroke-width:.9; }
 .stat-trace { fill:var(--graph-paper-bg); stroke:var(--graph-paper-axis); stroke-width:2; }
 .stat-pie-label { fill:var(--graph-paper-axis); stroke:var(--graph-paper-bg); stroke-width:3; paint-order:stroke; font: 600 12px var(--font-ui); }
 .stat-legend { display: flex; flex-wrap: wrap; gap: .25em .7em; font-size: .9em; }
-.stat-legend span { padding-inline-start: .35em; }
-.stat-lab .stat-data button[data-stat-color="1"], #sciLcdViewport [data-stat-color="1"], .stat-legend [data-channel="0"] { border-inline-start: .35em solid var(--graph-paper-curve-1); }
-.stat-lab .stat-data button[data-stat-color="2"], #sciLcdViewport [data-stat-color="2"], .stat-legend [data-channel="1"] { border-inline-start: .35em solid var(--graph-paper-curve-2); }
-.stat-lab .stat-data button[data-stat-color="3"], #sciLcdViewport [data-stat-color="3"], .stat-legend [data-channel="2"] { border-inline-start: .35em solid var(--graph-paper-curve-3); }
-.stat-legend [data-channel="3"] { border-inline-start: .35em solid var(--graph-paper-curve-4); }
-.stat-legend [data-channel="4"] { border-inline-start: .35em solid var(--graph-paper-curve-5); }
-.stat-legend [data-channel="5"] { border-inline-start: .35em solid var(--graph-paper-curve-6); }
+.stat-legend span { padding-inline-start: .35em; overflow-wrap:anywhere; }
+.stat-group-point { fill:currentColor; stroke:var(--graph-paper-bg); stroke-width:1; stroke-linejoin:round; }
+.stat-series-hidden { display:none; }
+.stat-legend button[data-stat-series] {
+  display:inline-flex; gap:.4em; align-items:center; max-inline-size:100%; min-inline-size:0;
+}
+.stat-legend [data-stat-series] bdi { overflow-wrap:anywhere; white-space:normal; }
+.stat-group-key { flex:none; inline-size:1.15em; block-size:1.15em; background:var(--graph-paper-bg); border-radius:.2em; }
+.stat-numeric[data-stat-table="interaction"] tr[aria-current] > * { font-weight:700; border-block:1px solid currentColor; }
+#sciLcdViewport .stat-legend button[data-stat-series] { border:1px solid currentColor; padding:.1em .35em; }
+#sciLcdViewport .stat-legend button[data-stat-series][aria-pressed="true"] { text-decoration:underline; }
+.stat-lab .stat-data button[data-stat-color="1"], #sciLcdViewport [data-stat-color="1"], .stat-legend span[data-channel="0"] { border-inline-start: .35em solid var(--graph-paper-curve-1); }
+.stat-lab .stat-data button[data-stat-color="2"], #sciLcdViewport [data-stat-color="2"], .stat-legend span[data-channel="1"] { border-inline-start: .35em solid var(--graph-paper-curve-2); }
+.stat-lab .stat-data button[data-stat-color="3"], #sciLcdViewport [data-stat-color="3"], .stat-legend span[data-channel="2"] { border-inline-start: .35em solid var(--graph-paper-curve-3); }
+.stat-legend span[data-channel="3"] { border-inline-start: .35em solid var(--graph-paper-curve-4); }
+.stat-legend span[data-channel="4"] { border-inline-start: .35em solid var(--graph-paper-curve-5); }
+.stat-legend span[data-channel="5"] { border-inline-start: .35em solid var(--graph-paper-curve-6); }
 .stat-lcd .stat-field { grid-template-columns: minmax(4em,.8fr) minmax(4.5em,1.2fr); align-items: center; gap: .15em; }
 .stat-lcd .stat-fields, .stat-lcd .stat-result { gap: .15em; }
 #sciLcdViewport .stat-lcd .stat-actions button, #sciLcdViewport .stat-lcd > button, #sciLcdViewport .stat-lcd .stat-result > button {
   border: 1px solid currentColor; padding: .1em .35em;
 }
 .stat-lcd .stat-plot { max-block-size: 8em; }
+.stat-lcd .stat-primary ~ .stat-plot { max-block-size: 12em; }
 .stat-lcd :is(.stat-data,.stat-numeric) { font-size:.92em; }
 .stat-lcd .stat-data :is(td,th), .stat-lcd .stat-numeric :is(td,th) { border-color:var(--graph-paper-border); }
 .stat-lcd .stat-field :is(input,textarea,select) { color:var(--hw-lcd-fg); background:var(--hw-lcd-bg); }
 [dir="rtl"] .stat-lab { direction: rtl; }
+
+#sciWbSolverPane:not([hidden]):has(.geo-companion) { display: block; overflow: auto; min-inline-size: 0; scrollbar-gutter: stable; }
+.lcd-content:has(.geo-lcd) { scrollbar-gutter: stable; }
+.geo-app { display: grid; align-content: start; min-inline-size: 0; gap: .35em; }
+.geo-companion { padding: .8em; color: var(--text-primary); gap: .65em; }
+.geo-header, .geo-panel-heading, .geo-reading { display: flex; align-items: baseline; justify-content: space-between; gap: .65em; }
+.geo-header :is(h2,strong) { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.geo-header span, .geo-selection { font-size: .85em; }
+.geo-toolbar, .geo-options { display: flex; gap: .3em; flex-wrap: wrap; }
+.geo-companion button, .geo-companion :is(input,select) {
+  font: inherit; color: var(--text-primary); background: var(--bg-surface);
+  border: 1px solid var(--border-default); border-radius: .3em; padding: .32em .55em;
+}
+.geo-companion button { cursor: pointer; }
+.geo-companion .geo-toolbar button { font-weight: 600; }
+.geo-toolbar button::before { content: attr(data-option); margin-inline-end: .36em; font-family: var(--font-mono); }
+.geo-companion button[aria-pressed="true"] { background: var(--text-primary); color: var(--bg-surface); }
+.geo-companion button:disabled { opacity: .55; cursor: default; }
+.geo-canvas {
+  display: block; box-sizing: border-box; inline-size: 100%; block-size: auto; min-inline-size: 0;
+  direction: ltr; border: 1px solid var(--graph-paper-border); background: var(--graph-paper-bg);
+  color: var(--graph-paper-axis); touch-action: none; user-select: none;
+}
+.geo-companion .geo-canvas { max-block-size: 50vh; }
+.geo-grid { stroke: var(--graph-paper-grid-major); stroke-width: .7; }
+.geo-axis { stroke: var(--graph-paper-axis); stroke-width: 1.2; }
+.geo-axis-label, .geo-prompt { fill: var(--graph-paper-axis); font: 13px var(--font-ui); pointer-events: none; }
+.geo-prompt { font-size: 21px; font-weight: 600; stroke: var(--graph-paper-bg); stroke-width: 5; paint-order: stroke; }
+.geo-stroke { fill: none; stroke: var(--graph-paper-curve-1); stroke-width: 2.4; pointer-events: stroke; }
+.geo-shade { fill: var(--graph-paper-curve-1); fill-opacity: .2; pointer-events: none; }
+.geo-point { fill: var(--graph-paper-axis); stroke: var(--graph-paper-bg); stroke-width: 1.4; cursor: grab; }
+.geo-point:active { cursor: grabbing; }
+.geo-selected.geo-stroke, .geo-selected .geo-stroke { stroke: var(--graph-paper-curve-2); stroke-width: 3.25; }
+.geo-selected.geo-point { stroke: var(--graph-paper-curve-2); stroke-width: 3; }
+.geo-label, .geo-annotation {
+  fill: var(--graph-paper-axis); font: 600 15px var(--font-ui);
+  stroke: var(--graph-paper-bg); stroke-width: 3; paint-order: stroke; pointer-events: none;
+}
+.geo-annotation { fill: var(--graph-paper-curve-2); }
+.geo-locus { fill: none; stroke: var(--graph-paper-curve-3); stroke-width: 3; stroke-dasharray: 6 3; pointer-events: none; }
+.geo-samples { fill: none; stroke: none; pointer-events: none; }
+.geo-sample-dot { fill: var(--graph-paper-curve-3); }
+.geo-cursor, .geo-lock { stroke: var(--graph-paper-curve-2); stroke-width: 1.7; fill: none; pointer-events: none; }
+.geo-controls:not(:empty) { padding: .4em; border: 1px solid var(--border-default); }
+.geo-panel-heading { margin-block-end: .25em; align-items: center; }
+.geo-panel-heading button { line-height: 1; }
+.geo-form { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(10em,100%),1fr)); align-items: end; gap: .4em; }
+.geo-field { display: grid; gap: .13em; min-inline-size: 0; }
+.geo-field > span { font-size: .85em; font-weight: 600; }
+.geo-field :is(input,select) { box-sizing: border-box; inline-size: 100%; min-inline-size: 0; }
+.geo-field input { direction: ltr; }
+.geo-field input[data-geo-field="name"] { direction: inherit; }
+.geo-readings { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(13em,100%),1fr)); gap: .35em; }
+.geo-reading { padding: .3em .48em; border-inline-start: .2em solid var(--graph-paper-curve-1); background: var(--bg-well); align-items: center; }
+.geo-reading span, .geo-reading output { overflow-wrap: anywhere; }
+.geo-reading output, .geo-table { font-variant-numeric: tabular-nums; }
+.geo-table-wrap { overflow: auto; max-block-size: 24em; }
+.geo-table { border-collapse: collapse; inline-size: 100%; text-align: end; }
+.geo-table :is(th,td) { padding: .2em .45em; border-block-end: 1px solid var(--border-default); text-align: end; }
+.geo-table caption { text-align: start; font-weight: 700; padding-block-end: .3em; }
+.geo-error { font-weight: 700; }
+.geo-status:empty, .geo-readings:empty, .geo-selection:empty, .geo-table-wrap:empty, .geo-controls:empty { display: none; }
+.geo-lcd { padding: .1em .16em; color: var(--hw-lcd-fg); gap: .13em; grid-template-columns: minmax(0,1fr); }
+.geo-lcd .geo-header { font-size: .82em; }
+.geo-lcd nav { grid-row: 3; }
+.geo-lcd .geo-toolbar { display: grid; gap: 0; grid-template-columns: repeat(6,minmax(0,1fr)); }
+#sciLcdViewport .geo-lcd .geo-toolbar button {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-inline-end: 1px solid currentColor;
+  padding: .12em; font-size: .72em; line-height: 1.1;
+}
+.geo-lcd .geo-toolbar button::before { margin-inline-end: .12em; }
+.geo-lcd .geo-canvas { grid-row: 2; inline-size: 100%; block-size: 7.8em; }
+.geo-lcd .geo-selection, .geo-lcd .geo-status { font-size: .78em; }
+.geo-lcd .geo-controls { scroll-margin-block: .3em; }
+.geo-lcd .geo-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+#sciLcdViewport .geo-lcd .geo-options button { padding: .15em; text-align: start; }
+.geo-lcd .geo-form { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .18em; }
+.geo-lcd .geo-field :is(input,select) { color: var(--hw-lcd-fg); background: var(--hw-lcd-bg); }
+.geo-lcd .geo-form button { border: 1px solid currentColor !important; }
+.geo-lcd .geo-reading { background: var(--hw-lcd-bg); color: var(--hw-lcd-fg); }
+.geo-lcd[data-geo-tab="measurements"] .geo-canvas,
+.geo-lcd[data-geo-tab="animationTable"] .geo-canvas { block-size: 3em; }
+.geo-lcd[data-geo-tab="animationTable"] .geo-table-wrap { grid-row: 4; }
+.geo-lcd[data-geo-tab="measurements"] .geo-readings { grid-row: 4; }
+.geo-lcd[data-geo-panel="menu"] .geo-canvas,
+.geo-lcd[data-geo-panel="menu"] .geo-selection { display: none; }
+.geo-lcd[data-geo-panel="menu"] nav { grid-row: 2; }
+.geo-lcd[data-geo-panel="menu"] .geo-controls { grid-row: 3; }
+
+/* Instrument appearance changes the LCD content only. Keep the key grid,
+   soft keys and status rails registered to the physical face. */
+.sci-hw-scope { --lcd-white: var(--face-screen); }
+[data-lcd-light="92"] {
+  --face-screen: color-mix(in srgb, var(--lcd-white) 92%, var(--face-screen-ink));
+}
+[data-lcd-light="84"] {
+  --face-screen: color-mix(in srgb, var(--lcd-white) 84%, var(--face-screen-ink));
+}
+[data-lcd-size="115"] { --lcd-zoom: 1.15; }
+[data-lcd-size="130"] { --lcd-zoom: 1.3; }
+#sciLcd[data-lcd-size] #sciLcdViewport { font-size: calc(1em * var(--lcd-zoom, 1)); }
+[data-lcd-font="book"] {
+  --lcd-type: "Cambria Math", Cambria, "Times New Roman", "Yu Mincho", "Noto Serif CJK JP", serif;
+}
+[data-lcd-font="mono"] { --lcd-type: var(--font-mono); }
+#sciLcd:is([data-lcd-font="book"], [data-lcd-font="mono"]) :is(#sciLcdViewport, #sciNatural, #sciExactDisplay, #sciDisplay) {
+  font-family: var(--lcd-type);
+}
+#sciLcdViewport #sciLcdMenu [data-setting] {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  gap: .4em;
+}
+/* Use whole rows in the launcher. A translation that needs more than
+   one line can still grow, including with larger LCD lettering. */
+#sciLcdViewport .lcd-settings-page #sciLcdMenu {
+  flex: 1;
+  min-block-size: 0;
+  container-type: size;
+  padding-block: 0;
+  --visible-rows: 6;
+}
+#sciLcd[data-lcd-size="115"] .lcd-settings-page #sciLcdMenu { --visible-rows: 5; }
+#sciLcd[data-lcd-size="130"] .lcd-settings-page #sciLcdMenu { --visible-rows: 4; }
+#sciLcdViewport .lcd-settings-page #sciLcdMenu:not(:has(> :nth-child(5))) { --visible-rows: 4; }
+#sciLcdViewport .lcd-settings-page #sciLcdMenu button {
+  min-block-size: calc(100cqb / var(--visible-rows));
+  padding-block: .18em;
+  border-block-end: 1px solid var(--face-screen-lip);
+}
+#sciLcdViewport .lcd-setting-value {
+  margin-inline-start: auto;
+  max-inline-size: 55%;
+  text-align: end;
+  font-weight: 600;
+}
+#sciLcdViewport .lcd-setting-value + .lcd-chevron { margin-inline-start: 0; }
+#sciLcdViewport .lcd-check {
+  flex: none;
+  margin-inline-start: auto;
+}
+#sciLcdViewport .lcd-overlay header { overflow-wrap: anywhere; }
+#sciRightWorkbench[data-settings] {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scroll-padding-block: .5rem;
+}
+#sciRightWorkbench[data-settings] :is(.sci-wb-topbar, .sci-wb-stage, #companionHomeBtn, #companionDocument) {
+  display: none;
+}
+#sciWbSettings {
+  inline-size: min(100%, 44rem);
+  margin-inline: auto;
+  padding-block: .8rem 2rem;
+}
+#sciWbSettings > h2 {
+  font: 650 1.34rem/1.25 var(--font-ui);
+  color: var(--text-primary);
+  margin: 0 0 .85rem;
+  overflow-wrap: anywhere;
+}
+#sciWbSettings .instrument-choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+  border-block-start: 1px solid var(--border-default);
+}
+#sciWbSettings .instrument-choice {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-block-size: max(44px, 3.65rem);
+  min-inline-size: 0;
+  padding: .7rem .62rem;
+  border: none;
+  border-block-end: 1px solid var(--border-default);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-body);
+  font: 600 1rem/1.4 var(--font-ui);
+  overflow-wrap: anywhere;
+  text-align: start;
+  text-transform: none;
+  white-space: normal;
+}
+#sciWbSettings .instrument-choice:is(:hover, :focus-visible) { background: var(--bg-surface-hover); }
+#sciWbSettings .instrument-choice[aria-current="true"] {
+  background: var(--settings-selection);
+  color: var(--settings-selection-ink);
+  border-inline-start: .2rem solid var(--accent-gold);
+  padding-inline-start: .42rem;
+}
+.instrument-choice kbd {
+  min-inline-size: 1.6em;
+  padding: .14em;
+  background: var(--bg-well);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-chrome);
+  font: 600 var(--text-sm)/1.2 var(--font-mono);
+  text-align: center;
+}
+.instrument-choice kbd, .instrument-marker { flex: none; }
+.instrument-text {
+  flex: 1;
+  display: flex;
+  min-inline-size: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .24rem .85rem;
+}
+.instrument-text bdi { min-inline-size: 0; }
+.instrument-detail {
+  max-inline-size: 100%;
+  font: 500 .94rem/1.4 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width: 31rem) {
+  .instrument-text { flex-direction: column; align-items: start; }
+  .instrument-text bdi { max-inline-size: 100%; }
+  .instrument-detail { font-size: var(--text-sm); }
+  #sciWbSettings .instrument-choice { gap: .6rem; }
+}
+#companionSettingsBtn[aria-expanded="true"] .settings-sliders,
+#companionSettingsBtn[aria-expanded="false"] .settings-done { display: none; }
+#sciLcd[data-lcd-font="mono"]:lang(ar) .lcd-overlay {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.instrument-marker {
+  font-size: 1.17rem;
+  inline-size: 1.3em;
+  color: var(--accent-secondary);
+  text-align: center;
+  line-height: 1;
+}
+.instrument-plot-preview {
+  display: block;
+  inline-size: 100%;
+  block-size: clamp(6rem, 18vh, 12rem);
+  margin-block-end: .85em;
+  outline: 1px solid var(--border-default);
+  border-radius: .28em;
+}
+.instrument-sample {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1em;
+  padding: .8em;
+  margin-block-end: .85em;
+  border: 2px solid var(--face-screen-lip);
+  border-radius: .28em;
+  color: var(--face-screen-ink);
+  background: var(--face-screen);
+  font: calc(1.2rem * var(--lcd-zoom, 1))/1.3 var(--lcd-type, Cambria, serif);
+}
+.instrument-sample strong { color: var(--hw-lcd-accent); }
+@media (forced-colors: active) {
+  #sciWbSettings .instrument-choice[aria-current="true"] { border-inline-start-color: Highlight; }
+}

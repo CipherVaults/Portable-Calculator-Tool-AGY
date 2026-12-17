@@ -1,5 +1,9 @@
 // VectorCraft masters expressed as SVG primitives for the offline renderer.
 const instrumentArtwork = {
+  "geometry": [
+    ["path", {"d":"M3 20L9 4L21 18ZM9 4L12 19","fill":"none","stroke":"currentColor","stroke-width":"1.6","stroke-linejoin":"round"}],
+    ["circle", {"cx":"12","cy":"13","r":"5","fill":"none","stroke":"currentColor","stroke-width":"1.5"}]
+  ],
   "graph3d": [
     ["path", {"d":"M2 14L8 5L15 8L22 4L18 14L12 20L6 19ZM2 14L9 13L15 8M6 19L12 12L18 14M8 5L9 13L12 20M12 12L22 4","fill":"none","stroke":"currentColor","stroke-width":"1.65","stroke-linejoin":"round"}]
   ],
@@ -19,11 +23,6 @@ const instrumentArtwork = {
     ["circle", {"cx": "7", "cy": "17", "r": "1.6", "fill": "currentColor"}],
     ["circle", {"cx": "17", "cy": "17", "r": "1.6", "fill": "currentColor"}]
   ],
-  "battery": [
-    ["rect", {"x":"2","y":"5","width":"17","height":"14","rx":"1","fill":"none","stroke":"currentColor","stroke-width":"2"}],
-    ["rect", {"x":"5","y":"8","width":"11","height":"8","fill":"currentColor"}],
-    ["rect", {"x":"20","y":"9","width":"2","height":"6","fill":"currentColor"}]
-  ],
   "mixed-fraction": [
     ["rect", {"x":"0","y":"9","width":"6","height":"5","fill":"currentColor"}],
     ["rect", {"x":"14","y":"2","width":"8","height":"5","fill":"currentColor"}],
@@ -31,40 +30,46 @@ const instrumentArtwork = {
     ["rect", {"x":"14","y":"16","width":"8","height":"6","fill":"none","stroke":"currentColor","stroke-width":"1.6"}]
   ],
   "0": [
-    ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "0"]
+    ["text", {"x": "12", "y": "18.6", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "0"]
   ],
   "1": [
-    ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "1"]
+    ["text", {"x": "12.5", "y": "18.6", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "1"]
   ],
   "2": [
-    ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "2"]
+    ["text", {"x": "12", "y": "18.6", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "2"]
   ],
   "3": [
-    ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "3"]
+    ["text", {"x": "12", "y": "18.6", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "3"]
   ],
   "4": [
-    ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "4"]
+    ["text", {"x": "12", "y": "18.6", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "4"]
   ],
   "5": [
-    ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "5"]
+    ["text", {"x": "11.65", "y": "18.6", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "5"]
   ],
   "6": [
-    ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "6"]
+    ["text", {"x": "12", "y": "18.6", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "6"]
   ],
   "7": [
-    ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "7"]
+    ["text", {"x": "12", "y": "18.6", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "7"]
   ],
   "8": [
-    ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "8"]
+    ["text", {"x": "11.65", "y": "18.6", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "8"]
   ],
   "9": [
-    ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "9"]
+    ["text", {"x": "12", "y": "18.6", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "9"]
   ],
   "ac": [
     ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "13", "fill": "currentColor"}, "AC"]
   ],
   "alpha": [
-    ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "10.5", "fill": "currentColor"}, "ALPHA"]
+    // Original condensed lettering. The diagonal feet leave clearance at the round edge.
+    ["path", { fill: "currentColor", "fill-rule": "evenodd", transform: "translate(-1.6 7.8) scale(.08 .084)",
+      d: "M0 100 25 0H44L69 100H51L46 78H23L18 100ZM26 62H43L34.5 22Z " +
+         "M78 0H95V84H128V100H78Z " +
+         "M137 0H166Q194 0 194 32T166 65H154V100H137ZM154 16V49H164Q177 49 177 32T164 16Z " +
+         "M205 0H222V41H246V0H263V100H246V57H222V100H205Z " +
+         "M271 100 296 0H315L340 100H322L317 78H294L289 100ZM297 62H314L305.5 22Z" }]
   ],
   "back": [
     ["polyline", {"points": "10.000,4.000 3.000,10.000 10.000,16.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
@@ -127,19 +132,17 @@ const instrumentArtwork = {
     ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "."]
   ],
   "delete": [
-    ["polygon", {"points": "1.000,12.000 7.000,4.000 23.000,4.000 23.000,20.000 7.000,20.000", "fill": "currentColor"}],
-    ["polyline", {"points": "9.000,8.000 17.000,16.000", "fill": "none", "stroke": "var(--face-glyph-cutout)", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
-    ["polyline", {"points": "17.000,8.000 9.000,16.000", "fill": "none", "stroke": "var(--face-glyph-cutout)", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}]
+    ["path", {"d": "M1.5 12 L7.5 4 L22.5 4 L22.5 20 L7.5 20 Z M4.1 12 L8.5 18 L20.5 18 L20.5 6 L8.5 6 Z M10.2 9.2 L11.6 7.8 L14.3 10.6 L17 7.8 L18.4 9.2 L15.7 12 L18.4 14.8 L17 16.2 L14.3 13.4 L11.6 16.2 L10.2 14.8 L12.9 12 Z", "fill-rule": "evenodd", "fill": "currentColor"}]
   ],
   "distribution": [
     ["polyline", {"points": "1.000,21.000 23.000,21.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
     ["polyline", {"points": "1.000,18.000 4.000,17.000 6.000,14.000 8.000,8.000 10.000,4.000 12.000,3.000 14.000,4.000 16.000,8.000 18.000,14.000 20.000,17.000 23.000,18.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}]
   ],
   "divide": [
-    ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "÷"]
+    ["text", {"x": "12", "y": "17.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "÷"]
   ],
   "down": [
-    ["polyline", {"points": "4.000,8.000 12.000,17.000 20.000,8.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}]
+    ["polygon", {"points": "4,9 5.6,7.4 12,14.6 18.4,7.4 20,9 12,18", "fill-rule": "evenodd", "fill": "currentColor", "transform": "translate(0 -0.625)"}]
   ],
   "dyna": [
     ["polyline", {"points": "2.000,5.000 22.000,5.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
@@ -156,7 +159,7 @@ const instrumentArtwork = {
     ["polyline", {"points": "17.000,4.000 22.000,4.000 22.000,20.000 17.000,20.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}]
   ],
   "exe": [
-    ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "10.5", "fill": "currentColor"}, "EXE"]
+    ["path", {"d": "M1 7 L7 7 L7 8.8 L3 8.8 L3 11.1 L6.6 11.1 L6.6 12.9 L3 12.9 L3 15.2 L7 15.2 L7 17 L1 17 Z M8 7 L10.2 7 L12.2 10.2 L14.2 7 L16.3 7 L13.2 11.9 L16.4 17 L14.2 17 L12.1 13.5 L10 17 L7.8 17 L11 11.9 Z M17.1 7 L23.1 7 L23.1 8.8 L19.1 8.8 L19.1 11.1 L22.7 11.1 L22.7 12.9 L19.1 12.9 L19.1 15.2 L23.1 15.2 L23.1 17 L17.1 17 Z", "fill-rule": "evenodd", "fill": "currentColor", "transform": "translate(-0.125 0)"}]
   ],
   "exp": [
     ["text", {"x": "0", "y": "20.8", "font-family": "Cambria Math", "font-size": "20", "font-weight": "600", "fill": "currentColor"}, "𝑒"],
@@ -166,16 +169,19 @@ const instrumentArtwork = {
     ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "10.5", "fill": "currentColor"}, "×10ˣ"]
   ],
   "format": [
-    ["polyline", {"points": "4.830,6.439 5.427,5.780 6.079,5.180 6.780,4.645 7.524,4.180 8.305,3.787 9.117,3.472 9.953,3.235 10.806,3.079 11.668,3.006 12.534,3.016 13.395,3.108 14.245,3.283 15.075,3.539 15.881,3.872 16.654,4.282 17.388,4.764 18.078,5.315 18.718,5.929", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
-    ["polyline", {"points": "15.000,4.000 19.000,6.000 19.000,2.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
-    ["polyline", {"points": "19.277,17.428 18.685,18.105 18.036,18.722 17.335,19.274 16.590,19.756 15.805,20.163 14.988,20.492 14.146,20.742 13.286,20.908 12.414,20.990 11.540,20.988 10.669,20.901 9.809,20.730 8.968,20.477 8.153,20.143 7.370,19.732 6.627,19.247 5.929,18.692 5.282,18.071", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
-    ["polyline", {"points": "9.000,20.000 5.000,18.000 5.000,22.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
-    ["text", {"x": "1.5", "y": "13.161999999999999", "font-family": "Bahnschrift", "font-size": "5.8", "font-weight": "600", "fill": "currentColor"}, "FORMAT"]
+    // Keep both arrows off the rim and leave the wordmark on the flat centre.
+    ["path", { d: "M5.5 6.4A9 9 0 0 1 18.5 6.4M15.1 5.85 18.5 6.4 18.4 3.1 M18.5 17.6A9 9 0 0 1 5.5 17.6M8.9 18.15 5.5 17.6 5.6 20.9",
+      fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }],
+    ["path", { fill: "currentColor", "fill-rule": "evenodd", transform: "translate(1.29 9.2) scale(.051 .056)",
+      d: "M0 0H51V16H17V43H45V59H17V100H0Z " +
+         "M59 31Q59 0 89 0T119 31V69Q119 100 89 100T59 69ZM76 31V69Q76 84 89 84T102 69V31Q102 16 89 16T76 31Z " +
+         "M132 0H163Q189 0 189 31Q189 52 174 59L193 100H174L158 63H149V100H132ZM149 16V47H161Q172 47 172 31T161 16Z " +
+         "M204 100V0H222L242 53 262 0H280V100H264V40L248 80H236L220 40V100Z " +
+         "M290 100 315 0H334L359 100H341L336 78H313L308 100ZM316 62H333L324.5 22Z " +
+         "M360 0H420V16H399V100H381V16H360Z" }]
   ],
   "fraction": [
-    ["rect", {"x": "6", "y": "2", "width": "12", "height": "6", "fill": "currentColor", "stroke": "currentColor", "stroke-width": "0"}],
-    ["polyline", {"points": "2.000,12.000 22.000,12.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
-    ["rect", {"x": "6", "y": "16", "width": "12", "height": "6", "fill": "none", "stroke": "currentColor", "stroke-width": "1.65"}]
+    ["path", {"d": "M8 2 L16 2 L16 7 L8 7 Z M3 11 L21 11 L21 13 L3 13 Z M8 17 L16 17 L16 22 L8 22 Z", "fill-rule": "evenodd", "fill": "currentColor"}]
   ],
   "graph": [
     ["polyline", {"points": "2.000,12.000 22.000,12.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
@@ -191,7 +197,7 @@ const instrumentArtwork = {
     ["polyline", {"points": "16.000,8.000 21.000,12.000 16.000,16.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}]
   ],
   "left": [
-    ["polyline", {"points": "16.000,4.000 7.000,12.000 16.000,20.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}]
+    ["polygon", {"points": "15,4 16.6,5.6 9.4,12 16.6,18.4 15,20 6,12", "fill-rule": "evenodd", "fill": "currentColor", "transform": "translate(0.625 0)"}]
   ],
   "matrix": [
     ["polyline", {"points": "7.000,2.000 2.000,2.000 2.000,22.000 7.000,22.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
@@ -202,7 +208,7 @@ const instrumentArtwork = {
     ["rect", {"x": "14", "y": "15", "width": "3", "height": "3", "fill": "currentColor", "stroke": "currentColor", "stroke-width": "0"}]
   ],
   "minus": [
-    ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "−"]
+    ["text", {"x": "12", "y": "17.3", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "−"]
   ],
   "next": [
     ["polyline", {"points": "21.000,3.000 21.000,21.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
@@ -237,7 +243,7 @@ const instrumentArtwork = {
     ["rect", {"x": "9", "y": "8", "width": "13", "height": "14", "fill": "currentColor", "stroke": "currentColor", "stroke-width": "0"}]
   ],
   "plus": [
-    ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "+"]
+    ["text", {"x": "12", "y": "17.3", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "+"]
   ],
   "power": [
     ["rect", {"x": "2", "y": "10", "width": "11", "height": "11", "fill": "currentColor", "stroke": "currentColor", "stroke-width": "0"}],
@@ -249,8 +255,7 @@ const instrumentArtwork = {
     ["polyline", {"points": "6.000,12.000 22.000,12.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}]
   ],
   "radical": [
-    ["polyline", {"points": "1.000,13.000 5.000,12.000 8.000,19.000 12.000,4.000 23.000,4.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
-    ["rect", {"x": "14", "y": "9", "width": "8", "height": "9", "fill": "currentColor", "stroke": "currentColor", "stroke-width": "0"}]
+    ["polygon", {"points": "2,12 5,10 8,15 12,3 22,3 22,5 13.4,5 8.7,21 7,21 4,13 3,13.7", "fill-rule": "evenodd", "fill": "currentColor"}]
   ],
   "recursion": [
     ["polyline", {"points": "2.000,21.000 2.000,16.000 7.000,16.000 7.000,12.000 12.000,12.000 12.000,8.000 17.000,8.000 17.000,4.000 22.000,4.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
@@ -259,7 +264,7 @@ const instrumentArtwork = {
     ["circle", {"cx": "17", "cy": "8", "r": "1.2", "fill": "currentColor", "stroke": "currentColor", "stroke-width": "0"}]
   ],
   "right": [
-    ["polyline", {"points": "8.000,4.000 17.000,12.000 8.000,20.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}]
+    ["polygon", {"points": "9,4 18,12 9,20 7.4,18.4 14.6,12 7.4,5.6", "fill-rule": "evenodd", "fill": "currentColor", "transform": "translate(-0.625 0)"}]
   ],
   "settings": [
     ["polyline", {"points": "1.000,5.000 23.000,5.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}],
@@ -296,7 +301,7 @@ const instrumentArtwork = {
     ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "13", "fill": "currentColor"}, "tan"]
   ],
   "times": [
-    ["text", {"x": "12", "y": "16.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "×"]
+    ["text", {"x": "12", "y": "17.5", "text-anchor": "middle", "font-family": "Segoe UI", "font-weight": "600", "font-size": "19", "fill": "currentColor"}, "×"]
   ],
   "tools": [
     ["circle", {"cx": "3.3", "cy": "12", "r": "2.5", "fill": "none", "stroke": "currentColor", "stroke-width": "1.7"}],
@@ -304,7 +309,7 @@ const instrumentArtwork = {
     ["circle", {"cx": "20.7", "cy": "12", "r": "2.5", "fill": "none", "stroke": "currentColor", "stroke-width": "1.7"}]
   ],
   "up": [
-    ["polyline", {"points": "4.000,16.000 12.000,7.000 20.000,16.000", "fill": "none", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"}]
+    ["polygon", {"points": "4,15 12,6 20,15 18.4,16.6 12,9.4 5.6,16.6", "fill-rule": "evenodd", "fill": "currentColor", "transform": "translate(0 0.625)"}]
   ],
   "var-x": [
     ["text", {"x": "0", "y": "12.13", "font-family": "Cambria Math", "font-size": "17", "font-weight": "600", "fill": "currentColor"}, "𝑥"],
@@ -320,6 +325,9 @@ const instrumentArtwork = {
 };
 
 const instrumentSvgNamespace = ["http", "://www.w3.org/2000/svg"].join("");
+
+// The manual shows the same key beside the localized instructions.
+export const fractionKeyPath = instrumentArtwork.fraction[0][1].d;
 
 export function drawInstrumentGlyph(id) {
   const svg = document.createElementNS(instrumentSvgNamespace, "svg");

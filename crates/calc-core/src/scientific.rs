@@ -14,8 +14,11 @@ use calc_num::{AngleUnit, Dec, NumError};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+use crate::assurance::Assurance;
+use crate::fraction::Fraction;
 use crate::memory::MemoryBank;
 use crate::{CalcError, CalcSpan, StepKind, TraceStep};
+use exact::{ExactVal, TrigOutcome};
 
 /// Maximum UTF-8 byte length of a scientific expression.
 pub const MAX_EXPR_BYTES: usize = 4096;
@@ -117,23 +120,29 @@ fn tokenize(input: &str, bindings: &BTreeMap<String, Dec>) -> Result<Vec<Token>,
                     break;
                 }
             }
-            // Consume scientific exponent ONLY if `e`/`E` is immediately followed by `[+-]?[0-9]+`
-            // so `2e` or `2e + 1` lexes cleanly as `2` * `e`!
-            if i < bytes.len() && (bytes[i] == b'e' || bytes[i] == b'E') {
-                let mut probe = i + 1;
-                if probe < bytes.len() && (bytes[probe] == b'+' || bytes[probe] == b'-') {
-                    probe += 1;
-                }
-                if probe < bytes.len() && bytes[probe].is_ascii_digit() {
-                    i = probe;
-                    while i < bytes.len() && bytes[i].is_ascii_digit() {
-                        i += 1;
-                    }
-                }
+            i = crate::formula::exponent_end(bytes, i);
+            // Implicit multiplication accepts 2π and (2)3. Two bare literals
+            // are ambiguous, especially repeated decimals and pasted digit groups.
+            if let Some(Token {
+                kind: TokenKind::Number(_),
+                span,
+            }) = tokens.last()
+            {
+                let message = if start == span.end {
+                    "Remove the extra decimal point or insert an operator."
+                } else {
+                    "Use an operator between numbers."
+                };
+                return Err(CalcError::new(
+                    "syntax_error",
+                    Some("expression".to_string()),
+                    message.to_string(),
+                    Some(CalcSpan { start, end: i }),
+                ));
             }
             let slice = input.get(start..i).unwrap_or("");
             tokens.push(Token {
-                kind: TokenKind::Number(slice.to_string()),
+                kind: TokenKind::Number(slice.replace('−', "-")),
                 span: CalcSpan { start, end: i },
             });
             continue;
@@ -286,11 +295,196 @@ fn can_start_implicit_factor(tok: &Token) -> bool {
     }
 }
 
+#[derive(Clone)]
+struct EvalVal {
+    dec: Dec,
+    exact: Option<ExactVal>,
+    /// Set only for the bare constant `e` (a parenthesized `(e)` keeps it). Any operation
+    /// builds a new value without it, so `e^x` can be routed to the `exp` kernel instead
+    /// of raising the rounded 34-digit constant to a power.
+    is_euler: bool,
+}
+
+impl EvalVal {
+    fn approx(dec: Dec) -> Self {
+        Self {
+            dec,
+            exact: None,
+            is_euler: false,
+        }
+    }
+
+    fn euler() -> Self {
+        Self {
+            dec: Dec::E,
+            exact: None,
+            is_euler: true,
+        }
+    }
+
+    /// Operand text for the step trace: the constant `e` is shown by name, because its
+    /// powers are computed by the `exp` kernel rather than from the rounded digits.
+    fn trace_text(&self) -> String {
+        if self.is_euler {
+            "e".to_string()
+        } else {
+            self.dec.to_canonical_string()
+        }
+    }
+
+    fn with_exact(dec: Dec, exact: Option<ExactVal>) -> Self {
+        let dec = match exact
+            .as_ref()
+            .and_then(|e| e.to_dec_exact_single().ok().flatten())
+        {
+            Some(d) => d,
+            None => dec,
+        };
+        Self {
+            dec,
+            exact,
+            is_euler: false,
+        }
+    }
+}
+
+// The worksheet keeps decimal list entries. Reconstruct exact literal
+// metadata only from that decimal, never by guessing a nearby angle.
+fn list_literal(dec: Dec) -> EvalVal {
+    EvalVal {
+        dec,
+        exact: ExactVal::from_literal(&dec.to_canonical_string()),
+        is_euler: false,
+    }
+}
+
+fn trig(name: &str, x: &EvalVal, unit: AngleUnit) -> Result<EvalVal, NumError> {
+    match exact::special_trig(name, x.exact.as_ref(), unit) {
+        TrigOutcome::Exact { exact, dec } => Ok(EvalVal {
+            dec,
+            exact: Some(exact),
+            is_euler: false,
+        }),
+        TrigOutcome::Pole(msg) => Err(NumError::Domain(msg.to_owned())),
+        TrigOutcome::Approx => match name {
+            "sin" => x.dec.sin(unit),
+            "cos" => x.dec.cos(unit),
+            _ => x.dec.tan(unit),
+        }
+        .map(EvalVal::approx),
+    }
+}
+
+fn inverse_trig(name: &str, x: &EvalVal, unit: AngleUnit) -> Result<EvalVal, NumError> {
+    if let Some((exact, dec)) = exact::special_inv_trig(name, x.exact.as_ref(), unit) {
+        return Ok(EvalVal {
+            dec,
+            exact: Some(exact),
+            is_euler: false,
+        });
+    }
+    match name {
+        "asin" | "arcsin" => x.dec.asin(unit),
+        "acos" | "arccos" => x.dec.acos(unit),
+        _ => x.dec.atan(unit),
+    }
+    .map(EvalVal::approx)
+}
+
+/// Closed set of real, single-argument functions for list calculations.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ListFunction {
+    Sin,
+    Cos,
+    Tan,
+    Asin,
+    Acos,
+    Atan,
+    Sinh,
+    Cosh,
+    Tanh,
+    Asinh,
+    Acosh,
+    Atanh,
+    Abs,
+    Sqrt,
+    Cbrt,
+    Exp,
+    Ln,
+    Log,
+    Log2,
+    Exp2,
+    Exp10,
+    Floor,
+    Ceil,
+    Round,
+    Trunc,
+    Frac,
+}
+
+impl ListFunction {
+    pub(crate) fn apply(self, x: Dec, unit: AngleUnit) -> Result<Dec, NumError> {
+        use ListFunction::*;
+        match self {
+            Sin => trig("sin", &list_literal(x), unit).map(|v| v.dec),
+            Cos => trig("cos", &list_literal(x), unit).map(|v| v.dec),
+            Tan => trig("tan", &list_literal(x), unit).map(|v| v.dec),
+            Asin => inverse_trig("asin", &list_literal(x), unit).map(|v| v.dec),
+            Acos => inverse_trig("acos", &list_literal(x), unit).map(|v| v.dec),
+            Atan => inverse_trig("atan", &list_literal(x), unit).map(|v| v.dec),
+            Sinh => x.sinh(),
+            Cosh => x.cosh(),
+            Tanh => x.tanh(),
+            Asinh => x.asinh(),
+            Acosh => x.acosh(),
+            Atanh => x.atanh(),
+            Abs => Ok(x.abs()),
+            Sqrt => x.sqrt(),
+            Cbrt => x.cbrt(),
+            Exp => x.exp(),
+            Ln => x.ln(),
+            Log => x.log10(),
+            Log2 => x.log2(),
+            Exp2 => Dec::TWO.pow(x),
+            Exp10 => Dec::TEN.pow(x),
+            Floor => x.floor(),
+            Ceil => x.ceil(),
+            Round => x.round(),
+            Trunc => Ok(x.trunc()),
+            Frac => x.sub(x.trunc()),
+        }
+    }
+}
+
+pub(crate) fn list_power(x: Dec, exponent: Dec) -> Result<Dec, NumError> {
+    eval_pow(&list_literal(x), &list_literal(exponent)).map(|v| v.dec)
+}
+
+fn eval_pow(left: &EvalVal, rhs: &EvalVal) -> Result<EvalVal, NumError> {
+    if left.is_euler {
+        // `e^x` is exp(x). Raising the rounded constant would multiply its ~1e-34 relative
+        // rounding error by |x| (1.8e-31 at x = 1000).
+        return Ok(EvalVal::approx(rhs.dec.exp()?));
+    }
+    if let Some(exp_f) = rhs.exact.as_ref().and_then(ExactVal::rational) {
+        let dec = if exp_f.den > 1 {
+            left.dec.pow_rational(exp_f.num, exp_f.den)?
+        } else {
+            left.dec.pow(rhs.dec)?
+        };
+        let exact = left.exact.as_ref().and_then(|e| e.pow_rat(exp_f));
+        return Ok(EvalVal::with_exact(dec, exact));
+    }
+    Ok(EvalVal::approx(left.dec.pow(rhs.dec)?))
+}
+
 struct Parser<'a> {
     tokens: &'a [Token],
     pos: usize,
     angle_unit: AngleUnit,
     ans: Dec,
+    ans_exact: Option<ExactVal>,
     steps: Vec<TraceStep>,
 }
 
@@ -323,7 +517,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn expression(&mut self, minimum: u8, depth: usize) -> Result<(Dec, CalcSpan), CalcError> {
+    fn expression(&mut self, minimum: u8, depth: usize) -> Result<(EvalVal, CalcSpan), CalcError> {
         let token = self.peek().ok_or_else(|| {
             CalcError::new(
                 "syntax_error",
@@ -343,14 +537,20 @@ impl<'a> Parser<'a> {
                     start,
                     end: rhs.end,
                 };
-                let result = match op {
-                    TokenKind::Minus => Ok(value.neg()),
-                    TokenKind::Sqrt => value.sqrt(),
-                    TokenKind::Cbrt => value.cbrt(),
-                    _ => Ok(value),
+                let dec = match op {
+                    TokenKind::Minus => Ok(value.dec.neg()),
+                    TokenKind::Sqrt => value.dec.sqrt(),
+                    TokenKind::Cbrt => value.dec.cbrt(),
+                    _ => Ok(value.dec),
                 }
                 .map_err(|e| CalcError::from_num(e, Some("expression".into()), Some(span)))?;
-                (result, span)
+                let exact = match op {
+                    TokenKind::Minus => value.exact.and_then(ExactVal::neg),
+                    TokenKind::Sqrt => value.exact.as_ref().and_then(ExactVal::sqrt),
+                    TokenKind::Cbrt => value.exact.as_ref().and_then(ExactVal::cbrt),
+                    _ => value.exact,
+                };
+                (EvalVal::with_exact(dec, exact), span)
             }
             _ => self.parse_postfix(depth)?,
         };
@@ -360,8 +560,9 @@ impl<'a> Parser<'a> {
                     break;
                 }
                 span.end = next.span.end;
-                left = units_core::convert_symbols(left, from, to)
+                let converted = units_core::convert_symbols(left.dec, from, to)
                     .map_err(|e| CalcError::new(e.code, e.field, e.message, Some(span)))?;
+                left = EvalVal::approx(converted);
                 self.pos += 1;
                 continue;
             }
@@ -401,35 +602,87 @@ impl<'a> Parser<'a> {
             span.end = right_span.end;
             let truth = |yes| Dec::from_i64(i64::from(yes));
             let result = match op {
-                "+" => left.add(rhs),
-                "−" => left.sub(rhs),
-                "×" => left.mul(rhs),
-                "÷" => left.div(rhs),
-                "^" => left.pow(rhs),
-                "ᴇ" if rhs.is_integer() => Dec::TEN.pow(rhs).and_then(|scale| left.mul(scale)),
+                "+" => {
+                    let dec = left.dec.add(rhs.dec);
+                    let exact = left
+                        .exact
+                        .clone()
+                        .zip(rhs.exact.clone())
+                        .and_then(|(a, b)| a.add(b, 1));
+                    dec.map(|d| EvalVal::with_exact(d, exact))
+                }
+                "−" => {
+                    let dec = left.dec.sub(rhs.dec);
+                    let exact = left
+                        .exact
+                        .clone()
+                        .zip(rhs.exact.clone())
+                        .and_then(|(a, b)| a.add(b, -1));
+                    dec.map(|d| EvalVal::with_exact(d, exact))
+                }
+                "×" => {
+                    let dec = left.dec.mul(rhs.dec);
+                    let exact = left
+                        .exact
+                        .as_ref()
+                        .zip(rhs.exact.as_ref())
+                        .and_then(|(a, b)| a.mul(b));
+                    dec.map(|d| EvalVal::with_exact(d, exact))
+                }
+                "÷" => {
+                    let dec = left.dec.div(rhs.dec);
+                    let exact = left
+                        .exact
+                        .as_ref()
+                        .zip(rhs.exact.as_ref())
+                        .and_then(|(a, b)| a.div(b));
+                    dec.map(|d| EvalVal::with_exact(d, exact))
+                }
+                "^" => eval_pow(&left, &rhs),
+                "ᴇ" if rhs.dec.is_integer() => {
+                    let dec = Dec::TEN.pow(rhs.dec).and_then(|scale| left.dec.mul(scale));
+                    let exact = left
+                        .exact
+                        .as_ref()
+                        .zip(rhs.exact.as_ref())
+                        .and_then(|(a, b)| {
+                            let exp = b.rational()?;
+                            if exp.den != 1 {
+                                return None;
+                            }
+                            a.mul(&ExactVal::constant(10).pow_int(exp.num)?)
+                        });
+                    dec.map(|d| EvalVal::with_exact(d, exact))
+                }
                 "ᴇ" => Err(NumError::Domain(
                     "Scientific notation requires an integer exponent.".into(),
                 )),
-                "ncr" => Dec::ncr(left, rhs),
-                "npr" => Dec::npr(left, rhs),
-                "intdiv" => left.div(rhs).map(Dec::trunc),
-                "mod" | "rmdr" => left.rem(rhs),
-                "=" => Ok(truth(left == rhs)),
-                "≤" | "<=" => Ok(truth(left <= rhs)),
-                "≥" | ">=" => Ok(truth(left >= rhs)),
-                "<" => Ok(truth(left < rhs)),
-                ">" => Ok(truth(left > rhs)),
-                "<>" | "≠" | "!=" => Ok(truth(left != rhs)),
-                "and" => Ok(truth(!left.is_zero() && !rhs.is_zero())),
-                "or" => Ok(truth(!left.is_zero() || !rhs.is_zero())),
-                "xor" => Ok(truth(left.is_zero() != rhs.is_zero())),
-                _ => match (left.to_i64_exact(), rhs.to_i64_exact()) {
-                    (Some(a), Some(b)) => Ok(Dec::from_i64(match op {
+                "ncr" => Dec::ncr(left.dec, rhs.dec).map(EvalVal::approx),
+                "npr" => Dec::npr(left.dec, rhs.dec).map(EvalVal::approx),
+                "intdiv" => left.dec.div(rhs.dec).map(|d| EvalVal::approx(d.trunc())),
+                "mod" | "rmdr" => left.dec.rem(rhs.dec).map(EvalVal::approx),
+                "=" => Ok(EvalVal::approx(truth(left.dec == rhs.dec))),
+                "≤" | "<=" => Ok(EvalVal::approx(truth(left.dec <= rhs.dec))),
+                "≥" | ">=" => Ok(EvalVal::approx(truth(left.dec >= rhs.dec))),
+                "<" => Ok(EvalVal::approx(truth(left.dec < rhs.dec))),
+                ">" => Ok(EvalVal::approx(truth(left.dec > rhs.dec))),
+                "<>" | "≠" | "!=" => Ok(EvalVal::approx(truth(left.dec != rhs.dec))),
+                "and" => Ok(EvalVal::approx(truth(
+                    !left.dec.is_zero() && !rhs.dec.is_zero(),
+                ))),
+                "or" => Ok(EvalVal::approx(truth(
+                    !left.dec.is_zero() || !rhs.dec.is_zero(),
+                ))),
+                "xor" => Ok(EvalVal::approx(truth(
+                    left.dec.is_zero() != rhs.dec.is_zero(),
+                ))),
+                _ => match (left.dec.to_i64_exact(), rhs.dec.to_i64_exact()) {
+                    (Some(a), Some(b)) => Ok(EvalVal::approx(Dec::from_i64(match op {
                         "bitand" => a & b,
                         "bitor" => a | b,
                         "bitxor" => a ^ b,
                         _ => !(a ^ b),
-                    })),
+                    }))),
                     _ => Err(NumError::Domain(
                         "Bitwise operands must be signed 64-bit integers.".into(),
                     )),
@@ -440,9 +693,9 @@ impl<'a> Parser<'a> {
                 StepKind::Step,
                 format!(
                     "{} {op} {} = {}",
-                    left.to_canonical_string(),
-                    rhs.to_canonical_string(),
-                    result.to_canonical_string()
+                    left.trace_text(),
+                    rhs.dec.to_canonical_string(),
+                    result.dec.to_canonical_string()
                 ),
             );
             left = result;
@@ -450,7 +703,7 @@ impl<'a> Parser<'a> {
         Ok((left, span))
     }
 
-    fn parse_postfix(&mut self, depth: usize) -> Result<(Dec, CalcSpan), CalcError> {
+    fn parse_postfix(&mut self, depth: usize) -> Result<(EvalVal, CalcSpan), CalcError> {
         let (mut val, mut span) = self.parse_primary(depth)?;
         while let Some(tok) = self.peek() {
             match tok.kind {
@@ -461,18 +714,19 @@ impl<'a> Parser<'a> {
                         start: span.start,
                         end,
                     };
-                    let res = val.factorial().map_err(|e| {
+                    let res = val.dec.factorial().map_err(|e| {
                         CalcError::from_num(e, Some("expression".to_string()), Some(span))
                     })?;
+                    let exact = val.exact.as_ref().and_then(ExactVal::factorial);
                     self.push_step(
                         StepKind::Step,
                         format!(
                             "{}! = {}",
-                            val.to_canonical_string(),
+                            val.dec.to_canonical_string(),
                             res.to_canonical_string()
                         ),
                     );
-                    val = res;
+                    val = EvalVal::with_exact(res, exact);
                 }
                 TokenKind::Pow2 => {
                     let end = tok.span.end;
@@ -481,18 +735,21 @@ impl<'a> Parser<'a> {
                         start: span.start,
                         end,
                     };
-                    let res = val.mul(val).map_err(|e| {
+                    let res = if val.is_euler {
+                        Dec::from_i64(2).exp()
+                    } else {
+                        val.dec.mul(val.dec)
+                    }
+                    .map_err(|e| {
                         CalcError::from_num(e, Some("expression".to_string()), Some(span))
                     })?;
+                    let exact = val.exact.as_ref().and_then(|e| e.pow_int(2));
+                    let next = EvalVal::with_exact(res, exact);
                     self.push_step(
                         StepKind::Step,
-                        format!(
-                            "{}² = {}",
-                            val.to_canonical_string(),
-                            res.to_canonical_string()
-                        ),
+                        format!("{}² = {}", val.trace_text(), next.dec.to_canonical_string()),
                     );
-                    val = res;
+                    val = next;
                 }
                 TokenKind::Pow3 => {
                     let end = tok.span.end;
@@ -501,18 +758,21 @@ impl<'a> Parser<'a> {
                         start: span.start,
                         end,
                     };
-                    let res = val.pow_int(3).map_err(|e| {
+                    let res = if val.is_euler {
+                        Dec::from_i64(3).exp()
+                    } else {
+                        val.dec.pow_int(3)
+                    }
+                    .map_err(|e| {
                         CalcError::from_num(e, Some("expression".to_string()), Some(span))
                     })?;
+                    let exact = val.exact.as_ref().and_then(|e| e.pow_int(3));
+                    let next = EvalVal::with_exact(res, exact);
                     self.push_step(
                         StepKind::Step,
-                        format!(
-                            "{}³ = {}",
-                            val.to_canonical_string(),
-                            res.to_canonical_string()
-                        ),
+                        format!("{}³ = {}", val.trace_text(), next.dec.to_canonical_string()),
                     );
-                    val = res;
+                    val = next;
                 }
                 TokenKind::Percent => {
                     let end = tok.span.end;
@@ -521,18 +781,20 @@ impl<'a> Parser<'a> {
                         start: span.start,
                         end,
                     };
-                    let res = val.div(Dec::HUNDRED).map_err(|e| {
+                    let res = val.dec.div(Dec::HUNDRED).map_err(|e| {
                         CalcError::from_num(e, Some("expression".to_string()), Some(span))
                     })?;
+                    let exact = val.exact.as_ref().and_then(|e| e.div_const(100));
+                    let next = EvalVal::with_exact(res, exact);
                     self.push_step(
                         StepKind::Step,
                         format!(
                             "{}% = {}",
-                            val.to_canonical_string(),
-                            res.to_canonical_string()
+                            val.dec.to_canonical_string(),
+                            next.dec.to_canonical_string()
                         ),
                     );
-                    val = res;
+                    val = next;
                 }
                 _ => break,
             }
@@ -540,7 +802,7 @@ impl<'a> Parser<'a> {
         Ok((val, span))
     }
 
-    fn parse_primary(&mut self, depth: usize) -> Result<(Dec, CalcSpan), CalcError> {
+    fn parse_primary(&mut self, depth: usize) -> Result<(EvalVal, CalcSpan), CalcError> {
         let Some(tok) = self.next_token() else {
             return Err(CalcError::new(
                 "syntax_error",
@@ -551,12 +813,26 @@ impl<'a> Parser<'a> {
         };
 
         match &tok.kind {
-            TokenKind::Bound(value) => Ok((*value, tok.span)),
+            TokenKind::Bound(value) => Ok((
+                EvalVal {
+                    dec: *value,
+                    exact: ExactVal::from_literal(&value.to_canonical_string()),
+                    is_euler: false,
+                },
+                tok.span,
+            )),
             TokenKind::Number(raw) => {
                 let val = Dec::parse(raw).map_err(|e| {
                     CalcError::from_num(e, Some("expression".to_string()), Some(tok.span))
                 })?;
-                Ok((val, tok.span))
+                Ok((
+                    EvalVal {
+                        dec: val,
+                        exact: ExactVal::from_literal(raw),
+                        is_euler: false,
+                    },
+                    tok.span,
+                ))
             }
             TokenKind::LParen => {
                 let start = tok.span.start;
@@ -587,13 +863,27 @@ impl<'a> Parser<'a> {
             TokenKind::Ident(name) => {
                 // Constants
                 if name == "pi" {
-                    return Ok((Dec::PI, tok.span));
+                    return Ok((
+                        EvalVal {
+                            dec: Dec::PI,
+                            exact: Some(ExactVal::pi()),
+                            is_euler: false,
+                        },
+                        tok.span,
+                    ));
                 }
                 if name == "e" {
-                    return Ok((Dec::E, tok.span));
+                    return Ok((EvalVal::euler(), tok.span));
                 }
                 if name == "ans" {
-                    return Ok((self.ans, tok.span));
+                    return Ok((
+                        EvalVal {
+                            dec: self.ans,
+                            exact: self.ans_exact.clone(),
+                            is_euler: false,
+                        },
+                        tok.span,
+                    ));
                 }
 
                 // Function calls must be followed by '('
@@ -616,7 +906,7 @@ impl<'a> Parser<'a> {
                 self.check_depth(depth + 1, tok.span)?;
                 self.pos += 1; // consume '('
 
-                // Parse 1 or 2 arguments
+                // The largest catalog signature has three operands.
                 let mut args = Vec::new();
                 if let Some(next) = self.peek() {
                     if next.kind == TokenKind::RParen {
@@ -633,11 +923,11 @@ impl<'a> Parser<'a> {
                 while let Some(next) = self.peek() {
                     if next.kind == TokenKind::Comma {
                         self.pos += 1;
-                        if args.len() >= 2 {
+                        if args.len() >= 3 {
                             return Err(CalcError::new(
                                 "syntax_error",
                                 Some("expression".to_string()),
-                                format!("Function '{name}' accepts at most 2 arguments."),
+                                format!("Function '{name}' accepts at most 3 arguments."),
                                 Some(next.span),
                             ));
                         }
@@ -685,100 +975,49 @@ impl<'a> Parser<'a> {
     fn eval_function(
         &mut self,
         name: &str,
-        args: &[Dec],
+        args: &[EvalVal],
         span: CalcSpan,
-    ) -> Result<Dec, CalcError> {
+    ) -> Result<EvalVal, CalcError> {
         let unit = self.angle_unit;
         let map_err =
             |e: NumError| CalcError::from_num(e, Some("expression".to_string()), Some(span));
 
         match (name, args.len()) {
-            ("sin", 1) => {
-                let x = args[0];
-                let r = x.sin(unit).map_err(map_err)?;
+            ("sin" | "cos" | "tan", 1) => {
+                let x = &args[0];
+                let out = trig(name, x, unit).map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
                     format!(
-                        "sin({} {}) = {}",
-                        x.to_canonical_string(),
+                        "{name}({} {}) = {}",
+                        x.dec.to_canonical_string(),
                         unit.tag(),
-                        r.to_canonical_string()
+                        out.dec.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(out)
             }
-            ("cos", 1) => {
-                let x = args[0];
-                let r = x.cos(unit).map_err(map_err)?;
+            ("asin" | "arcsin" | "acos" | "arccos" | "atan" | "arctan", 1) => {
+                let x = &args[0];
+                let out = inverse_trig(name, x, unit).map_err(map_err)?;
+                let label = match name {
+                    "asin" | "arcsin" => "asin",
+                    "acos" | "arccos" => "acos",
+                    _ => "atan",
+                };
                 self.push_step(
                     StepKind::Step,
                     format!(
-                        "cos({} {}) = {}",
-                        x.to_canonical_string(),
-                        unit.tag(),
-                        r.to_canonical_string()
-                    ),
-                );
-                Ok(r)
-            }
-            ("tan", 1) => {
-                let x = args[0];
-                let r = x.tan(unit).map_err(map_err)?;
-                self.push_step(
-                    StepKind::Step,
-                    format!(
-                        "tan({} {}) = {}",
-                        x.to_canonical_string(),
-                        unit.tag(),
-                        r.to_canonical_string()
-                    ),
-                );
-                Ok(r)
-            }
-            ("asin" | "arcsin", 1) => {
-                let x = args[0];
-                let r = x.asin(unit).map_err(map_err)?;
-                self.push_step(
-                    StepKind::Step,
-                    format!(
-                        "asin({}) = {} {}",
-                        x.to_canonical_string(),
-                        r.to_canonical_string(),
+                        "{label}({}) = {} {}",
+                        x.dec.to_canonical_string(),
+                        out.dec.to_canonical_string(),
                         unit.tag()
                     ),
                 );
-                Ok(r)
-            }
-            ("acos" | "arccos", 1) => {
-                let x = args[0];
-                let r = x.acos(unit).map_err(map_err)?;
-                self.push_step(
-                    StepKind::Step,
-                    format!(
-                        "acos({}) = {} {}",
-                        x.to_canonical_string(),
-                        r.to_canonical_string(),
-                        unit.tag()
-                    ),
-                );
-                Ok(r)
-            }
-            ("atan" | "arctan", 1) => {
-                let x = args[0];
-                let r = x.atan(unit).map_err(map_err)?;
-                self.push_step(
-                    StepKind::Step,
-                    format!(
-                        "atan({}) = {} {}",
-                        x.to_canonical_string(),
-                        r.to_canonical_string(),
-                        unit.tag()
-                    ),
-                );
-                Ok(r)
+                Ok(out)
             }
             ("sinh", 1) => {
-                let x = args[0];
+                let x = args[0].dec;
                 let r = x.sinh().map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
@@ -788,10 +1027,10 @@ impl<'a> Parser<'a> {
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
             ("cosh", 1) => {
-                let x = args[0];
+                let x = args[0].dec;
                 let r = x.cosh().map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
@@ -801,10 +1040,10 @@ impl<'a> Parser<'a> {
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
             ("tanh", 1) => {
-                let x = args[0];
+                let x = args[0].dec;
                 let r = x.tanh().map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
@@ -814,10 +1053,10 @@ impl<'a> Parser<'a> {
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
             ("asinh" | "arcsinh", 1) => {
-                let x = args[0];
+                let x = args[0].dec;
                 let r = x.asinh().map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
@@ -827,10 +1066,10 @@ impl<'a> Parser<'a> {
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
             ("acosh" | "arccosh", 1) => {
-                let x = args[0];
+                let x = args[0].dec;
                 let r = x.acosh().map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
@@ -840,10 +1079,10 @@ impl<'a> Parser<'a> {
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
             ("atanh" | "arctanh", 1) => {
-                let x = args[0];
+                let x = args[0].dec;
                 let r = x.atanh().map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
@@ -853,10 +1092,10 @@ impl<'a> Parser<'a> {
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
             ("ln", 1) => {
-                let x = args[0];
+                let x = args[0].dec;
                 let r = x.ln().map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
@@ -866,10 +1105,10 @@ impl<'a> Parser<'a> {
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
             ("log" | "log10", 1) => {
-                let x = args[0];
+                let x = args[0].dec;
                 let r = x.log10().map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
@@ -879,10 +1118,10 @@ impl<'a> Parser<'a> {
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
             ("log2", 1) => {
-                let x = args[0];
+                let x = args[0].dec;
                 let r = x.log2().map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
@@ -892,10 +1131,10 @@ impl<'a> Parser<'a> {
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
             ("exp", 1) => {
-                let x = args[0];
+                let x = args[0].dec;
                 let r = x.exp().map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
@@ -905,10 +1144,10 @@ impl<'a> Parser<'a> {
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
             ("exp10" | "pow10", 1) => {
-                let x = args[0];
+                let x = args[0].dec;
                 let r = Dec::TEN.pow(x).map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
@@ -918,10 +1157,10 @@ impl<'a> Parser<'a> {
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
             ("exp2" | "pow2", 1) => {
-                let x = args[0];
+                let x = args[0].dec;
                 let r = Dec::TWO.pow(x).map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
@@ -931,62 +1170,68 @@ impl<'a> Parser<'a> {
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
             ("sqrt", 1) => {
-                let x = args[0];
-                let r = x.sqrt().map_err(map_err)?;
+                let x = &args[0];
+                let r = x.dec.sqrt().map_err(map_err)?;
+                let exact = x.exact.as_ref().and_then(ExactVal::sqrt);
+                let out = EvalVal::with_exact(r, exact);
                 self.push_step(
                     StepKind::Step,
                     format!(
                         "√({}) = {}",
-                        x.to_canonical_string(),
-                        r.to_canonical_string()
+                        x.dec.to_canonical_string(),
+                        out.dec.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(out)
             }
             ("cbrt", 1) => {
-                let x = args[0];
-                let r = x.cbrt().map_err(map_err)?;
+                let x = &args[0];
+                let r = x.dec.cbrt().map_err(map_err)?;
+                let exact = x.exact.as_ref().and_then(ExactVal::cbrt);
+                let out = EvalVal::with_exact(r, exact);
                 self.push_step(
                     StepKind::Step,
                     format!(
                         "∛({}) = {}",
-                        x.to_canonical_string(),
-                        r.to_canonical_string()
+                        x.dec.to_canonical_string(),
+                        out.dec.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(out)
             }
             ("abs", 1) => {
-                let x = args[0];
-                let r = x.abs();
+                let x = &args[0];
+                let r = x.dec.abs();
+                let exact = x.exact.as_ref().and_then(ExactVal::abs_exact);
+                let out = EvalVal::with_exact(r, exact);
                 self.push_step(
                     StepKind::Step,
                     format!(
                         "|{}| = {}",
-                        x.to_canonical_string(),
-                        r.to_canonical_string()
+                        x.dec.to_canonical_string(),
+                        out.dec.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(out)
             }
-            ("floor", 1) => {
-                let x = args[0];
+            ("floor" | "intg", 1) => {
+                let x = args[0].dec;
                 let r = x.floor().map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
                     format!(
-                        "floor({}) = {}",
+                        "{name}({}) = {}",
                         x.to_canonical_string(),
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
             ("ceil", 1) => {
-                let x = args[0];
+                let x = args[0].dec;
                 let r = x.ceil().map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
@@ -996,10 +1241,10 @@ impl<'a> Parser<'a> {
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
             ("round", 1) => {
-                let x = args[0];
+                let x = args[0].dec;
                 let r = x.round().map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
@@ -1009,73 +1254,144 @@ impl<'a> Parser<'a> {
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
-            ("trunc", 1) => {
-                let x = args[0];
+            ("trunc" | "int", 1) => {
+                let x = args[0].dec;
                 let r = x.trunc();
                 self.push_step(
                     StepKind::Step,
                     format!(
-                        "trunc({}) = {}",
+                        "{name}({}) = {}",
                         x.to_canonical_string(),
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
+            }
+            ("frac", 1) => {
+                let x = args[0].dec;
+                Ok(EvalVal::approx(x.sub(x.trunc()).map_err(map_err)?))
+            }
+            ("rep" | "conjg", 1) => Ok(args[0].clone()),
+            ("imp", 1) => Ok(EvalVal::with_exact(Dec::ZERO, Some(ExactVal::constant(0)))),
+            ("rnd", 1) => Ok(EvalVal::approx(
+                args[0].dec.round_significant(10).map_err(map_err)?,
+            )),
+            ("rndfix", 2) => {
+                let places = args[1]
+                    .dec
+                    .to_u64_exact()
+                    .filter(|&n| n <= 9)
+                    .ok_or_else(|| {
+                        map_err(NumError::Domain(
+                            "RndFix accepts 0 to 9 decimal places.".into(),
+                        ))
+                    })?;
+                Ok(EvalVal::approx(
+                    args[0].dec.round_places(places as u32).map_err(map_err)?,
+                ))
+            }
+            ("mod_exp" | "modexp", 3) => {
+                // Use the typed integer before its decimal display projection.
+                let integer = |arg: &EvalVal| {
+                    let fraction = match &arg.exact {
+                        Some(symbolic) => symbolic.rational(),
+                        None if arg.dec.is_integer() => {
+                            Fraction::literal(&arg.dec.to_canonical_string())
+                        }
+                        None => None,
+                    };
+                    fraction
+                        .filter(|f| f.den == 1)
+                        .map(|f| f.num)
+                        .ok_or_else(|| {
+                            map_err(NumError::Domain(
+                                "Modular powers require exact signed 128-bit integers.".into(),
+                            ))
+                        })
+                };
+                let base = integer(&args[0])?;
+                let exponent = integer(&args[1])?;
+                let modulus = integer(&args[2])?;
+                if exponent < 0 || modulus <= 0 {
+                    return Err(map_err(NumError::Domain(
+                        "The exponent must be nonnegative and the modulus positive.".into(),
+                    )));
+                }
+                let residue = calc_num::pow_mod_u128(
+                    base.rem_euclid(modulus) as u128,
+                    exponent as u128,
+                    modulus as u128,
+                )
+                .map_err(map_err)?;
+                Ok(EvalVal::with_exact(
+                    Dec::from_parts(false, residue, 0).map_err(map_err)?,
+                    args.iter()
+                        .all(|arg| arg.exact.is_some())
+                        .then(|| ExactVal::constant(residue as i128)),
+                ))
             }
             ("fact" | "factorial", 1) => {
-                let x = args[0];
-                let r = x.factorial().map_err(map_err)?;
+                let x = &args[0];
+                let r = x.dec.factorial().map_err(map_err)?;
+                let exact = x.exact.as_ref().and_then(ExactVal::factorial);
                 self.push_step(
                     StepKind::Step,
-                    format!("{}! = {}", x.to_canonical_string(), r.to_canonical_string()),
+                    format!(
+                        "{}! = {}",
+                        x.dec.to_canonical_string(),
+                        r.to_canonical_string()
+                    ),
                 );
-                Ok(r)
+                Ok(EvalVal::with_exact(r, exact))
             }
             ("sq" | "sqr", 1) => {
-                let x = args[0];
-                let r = x.mul(x).map_err(map_err)?;
+                let x = &args[0];
+                let r = x.dec.mul(x.dec).map_err(map_err)?;
+                let exact = x.exact.as_ref().and_then(|e| e.pow_int(2));
+                let out = EvalVal::with_exact(r, exact);
                 self.push_step(
                     StepKind::Step,
                     format!(
                         "({})² = {}",
-                        x.to_canonical_string(),
-                        r.to_canonical_string()
+                        x.dec.to_canonical_string(),
+                        out.dec.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(out)
             }
             ("inv", 1) => {
-                let x = args[0];
-                let r = Dec::ONE.div(x).map_err(map_err)?;
+                let x = &args[0];
+                let r = Dec::ONE.div(x.dec).map_err(map_err)?;
+                let exact = x.exact.as_ref().and_then(|e| ExactVal::constant(1).div(e));
+                let out = EvalVal::with_exact(r, exact);
                 self.push_step(
                     StepKind::Step,
                     format!(
                         "1/({}) = {}",
-                        x.to_canonical_string(),
-                        r.to_canonical_string()
+                        x.dec.to_canonical_string(),
+                        out.dec.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(out)
             }
             ("pow", 2) => {
-                let (x, y) = (args[0], args[1]);
-                let r = x.pow(y).map_err(map_err)?;
+                let out = eval_pow(&args[0], &args[1]).map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
                     format!(
                         "{}^{} = {}",
-                        x.to_canonical_string(),
-                        y.to_canonical_string(),
-                        r.to_canonical_string()
+                        args[0].dec.to_canonical_string(),
+                        args[1].dec.to_canonical_string(),
+                        out.dec.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(out)
             }
             ("mod", 2) => {
-                let (x, y) = (args[0], args[1]);
-                let r = x.rem(y).map_err(map_err)?;
+                let (x, y) = (args[0].dec, args[1].dec);
+                let r = x.rem_euclid(y).map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
                     format!(
@@ -1085,15 +1401,15 @@ impl<'a> Parser<'a> {
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
             (op @ ("gcd" | "lcm"), 2) => {
-                if !args[0].is_integer() || !args[1].is_integer() {
+                if !args[0].dec.is_integer() || !args[1].dec.is_integer() {
                     return Err(map_err(NumError::Domain(
                         "Integer operands are required.".to_string(),
                     )));
                 }
-                let (mut a, mut b) = (args[0].abs(), args[1].abs());
+                let (mut a, mut b) = (args[0].dec.abs(), args[1].dec.abs());
                 while !b.is_zero() {
                     let rem = a.rem(b).map_err(map_err)?;
                     (a, b) = (b, rem);
@@ -1102,19 +1418,20 @@ impl<'a> Parser<'a> {
                     a
                 } else {
                     args[0]
+                        .dec
                         .abs()
                         .div(a)
-                        .and_then(|v| v.mul(args[1].abs()))
+                        .and_then(|v| v.mul(args[1].dec.abs()))
                         .map_err(map_err)?
                 };
                 self.push_step(
                     StepKind::Step,
-                    format!("{op}({}, {}) = {result}", args[0], args[1]),
+                    format!("{op}({}, {}) = {result}", args[0].dec, args[1].dec),
                 );
-                Ok(result)
+                Ok(EvalVal::approx(result))
             }
             ("npr" | "perm", 2) => {
-                let (n, r_arg) = (args[0], args[1]);
+                let (n, r_arg) = (args[0].dec, args[1].dec);
                 let r = Dec::npr(n, r_arg).map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
@@ -1125,10 +1442,10 @@ impl<'a> Parser<'a> {
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
             ("ncr" | "comb", 2) => {
-                let (n, r_arg) = (args[0], args[1]);
+                let (n, r_arg) = (args[0].dec, args[1].dec);
                 let r = Dec::ncr(n, r_arg).map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
@@ -1139,10 +1456,10 @@ impl<'a> Parser<'a> {
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
             ("root" | "yroot", 2) => {
-                let (x, n) = (args[0], args[1]);
+                let (x, n) = (args[0].dec, args[1].dec);
                 if n.is_zero() {
                     return Err(map_err(NumError::DivideByZero));
                 }
@@ -1154,8 +1471,7 @@ impl<'a> Parser<'a> {
                     // Odd integer root of negative number
                     if let Some(ni) = n.to_i64_exact() {
                         if (ni & 1) != 0 {
-                            let inv = Dec::ONE.div(n).map_err(map_err)?;
-                            x.abs().pow(inv).map_err(map_err)?.neg()
+                            x.pow_rational(1, i128::from(ni)).map_err(map_err)?
                         } else {
                             return Err(map_err(NumError::Domain(
                                 "Even root of a negative number is undefined in real numbers."
@@ -1167,23 +1483,32 @@ impl<'a> Parser<'a> {
                             "Root of negative number requires an odd integer index.".to_string(),
                         )));
                     }
+                } else if let Some(nf) = args[1].exact.as_ref().and_then(ExactVal::rational) {
+                    x.pow_rational(nf.den, nf.num).map_err(map_err)?
                 } else {
                     let inv = Dec::ONE.div(n).map_err(map_err)?;
                     x.pow(inv).map_err(map_err)?
                 };
+                let exact = args[1]
+                    .exact
+                    .as_ref()
+                    .and_then(ExactVal::rational)
+                    .and_then(|nf| Fraction::new(nf.den, nf.num))
+                    .and_then(|inv| args[0].exact.as_ref()?.pow_rat(inv));
+                let out = EvalVal::with_exact(r, exact);
                 self.push_step(
                     StepKind::Step,
                     format!(
                         "root({}, {}) = {}",
                         x.to_canonical_string(),
                         n.to_canonical_string(),
-                        r.to_canonical_string()
+                        out.dec.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(out)
             }
             ("log" | "logbase", 2) => {
-                let (x, base) = (args[0], args[1]);
+                let (x, base) = (args[0].dec, args[1].dec);
                 let r = x.log_base(base).map_err(map_err)?;
                 self.push_step(
                     StepKind::Step,
@@ -1194,7 +1519,7 @@ impl<'a> Parser<'a> {
                         r.to_canonical_string()
                     ),
                 );
-                Ok(r)
+                Ok(EvalVal::approx(r))
             }
             (fn_name, arity) => Err(CalcError::new(
                 "unknown_function",
@@ -1221,6 +1546,8 @@ pub struct SciEvalResult {
     pub display: String,
     /// Structured trace rows for the live formula console.
     pub steps: Vec<TraceStep>,
+    #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub method_metadata: Option<Assurance>,
 }
 
 /// Evaluate a scientific expression string under `angle_unit` with optional previous `ans`.
@@ -1264,11 +1591,17 @@ pub(crate) fn scientific_eval_bound(
         ));
     }
 
+    let ans_exact = match ans {
+        Some(raw) if !raw.trim().is_empty() => ExactVal::from_literal(raw.trim()),
+        _ => Some(ExactVal::constant(0)),
+    };
+
     let mut parser = Parser {
         tokens: &tokens,
         pos: 0,
         angle_unit,
         ans: ans_dec,
+        ans_exact,
         steps: vec![TraceStep {
             kind: StepKind::Input,
             text: trimmed.to_string(),
@@ -1284,20 +1617,35 @@ pub(crate) fn scientific_eval_bound(
         ));
     }
 
-    let canon = val.to_canonical_string();
-    let display = val.to_display_string();
+    let canon = val.dec.to_canonical_string();
+    let display = val.dec.to_display_string();
     parser.steps.push(TraceStep {
         kind: StepKind::Result,
         text: format!("= {canon}"),
     });
 
+    let catalog_call = tokens.windows(2).any(|pair| {
+        matches!(&pair[0].kind, TokenKind::Ident(name) if matches!(name.as_str(),
+            "int" | "intg" | "frac" | "rnd" | "rndfix" | "mod" | "modexp" | "mod_exp" | "rep" | "imp" | "conjg"))
+            && pair[1].kind == TokenKind::LParen
+    });
+    let method_metadata = catalog_call.then(|| {
+        if val.exact.is_some() {
+            let mut metadata = Assurance::exact("typed_catalog_expression", "Real-valued expression with defined catalog operands.");
+            metadata.limitations.push("The exact field gives the symbolic value. The value field is its decimal projection.");
+            metadata
+        } else {
+            Assurance::decimal("decimal_catalog_expression", "Real-valued expression with defined catalog operands.")
+        }
+    });
     Ok(SciEvalResult {
-        exact: exact::evaluate(&tokens, ans, angle_unit),
+        exact: val.exact.map(ExactVal::render),
         expression: trimmed.to_string(),
         angle_unit,
         value: canon,
         display,
         steps: parser.steps,
+        method_metadata,
     })
 }
 
@@ -1643,4 +1991,137 @@ pub fn scientific_press(mut state: SciState, key: &SciKey) -> Result<SciState, C
         state.exact = None;
     }
     Ok(state)
+}
+
+#[cfg(test)]
+mod catalog_tests {
+    use super::*;
+    #[test]
+    fn exponent_signs_keep_the_number_and_the_original_byte_offsets() {
+        let eval = |source| scientific_eval(source, AngleUnit::Rad, None).unwrap().value;
+        for literal in ["1e-3", "1e−3", "1E−3", ".1E−2"] {
+            assert_eq!(eval(literal), "0.001", "{literal}");
+        }
+        assert_eq!(eval("1e−3*5"), "0.005");
+        assert_eq!(eval("(-32)^2e−1"), "-2");
+        assert_eq!(eval("1e − 3"), eval("e-3"));
+        assert_eq!(eval("e−3"), eval("e-3"));
+        assert_eq!(eval("1e−2e−1"), eval("0.01*e-1"));
+        assert_eq!(eval("1e−2e-1"), eval("0.01*e-1"));
+    }
+
+    #[test]
+    fn adjacent_number_literals_require_an_operator() {
+        for (expr, start, end) in [
+            ("1.2.3", 3, 5),
+            ("1..3", 2, 4),
+            (".2.8", 2, 4),
+            ("1.0e-3.5", 6, 8),
+            ("1.0e−3.5", 8, 10),
+            ("1e2.5", 3, 5),
+            ("12 345", 3, 6),
+            ("2 1/3", 2, 3),
+            ("1\t2", 2, 3),
+            ("1\u{202f}000", 4, 7),
+            ("π+sin(3.4.5)", 10, 12),
+        ] {
+            let err = scientific_eval(expr, AngleUnit::Deg, None).unwrap_err();
+            assert_eq!(err.code, "syntax_error", "{expr}");
+            assert_eq!(err.span, Some(CalcSpan { start, end }), "{expr}");
+        }
+        for expr in [
+            "(2)3", "2π", "2e", "2e3", "1.2e-3", "2sin(30)", "2. * .5", "2+1/3",
+        ] {
+            assert!(
+                scientific_eval(expr, AngleUnit::Deg, None).is_ok(),
+                "{expr}"
+            );
+        }
+    }
+
+    #[test]
+    fn scalar_catalog_examples_and_rounding_ties() {
+        for (expression, value) in [
+            ("Int(-3.5)", "-3"),
+            ("int(3.5)", "3"),
+            ("Intg(-3.5)", "-4"),
+            ("intg(3.5)", "3"),
+            ("Frac(-3.5)", "-0.5"),
+            ("frac(3.5)", "0.5"),
+            ("RnD(1/3)", "0.3333333333"),
+            ("RndFix(1.23456,3)", "1.235"),
+            ("rndfix(-2.5,0)", "-2"),
+            ("rndfix(-3.5,0)", "-4"),
+            ("MOD(17,3)", "2"),
+            ("mod(-17,3)", "1"),
+            ("MOD_Exp(2,100,97)", "16"),
+            ("modexp(-2,3,5)", "2"),
+            ("modexp(0,0,1)", "0"),
+            ("Rep(-4)", "-4"),
+            ("ImP(-4)", "0"),
+            ("Conjg(-4)", "-4"),
+        ] {
+            let out = scientific_eval(expression, AngleUnit::Rad, None).unwrap();
+            assert_eq!(out.value, value, "{expression}");
+        }
+        let out = scientific_eval("modexp(12345678901234567890123456789123456789,321,9876543210123456789987654321012345679)", AngleUnit::Rad, None).unwrap();
+        assert_eq!(
+            out.exact.as_deref(),
+            Some("6519738306331673478902365883485314680")
+        );
+    }
+
+    #[test]
+    fn catalog_arity_and_domains() {
+        for expr in [
+            "mod(1,0)",
+            "modexp(1,-1,3)",
+            "modexp(0,0,0)",
+            "modexp(2,3.5,3)",
+            "modexp(2,2)",
+            "modexp(2,2,3,4)",
+            "intg(1,2)",
+            "rndfix(2,10)",
+            "rndfix(2,-1)",
+            "rndfix(2,0.5)",
+        ] {
+            assert!(
+                scientific_eval(expr, AngleUnit::Rad, None).is_err(),
+                "{expr}"
+            );
+        }
+    }
+
+    #[test]
+    fn powers_of_e_use_exp_not_the_rounded_constant() {
+        // Expected values: mpmath 1.4.1 exp() at 80 digits, rounded to 34 significant digits
+        // (generator: ref_exp.py, kept with the PR handoff notes).
+        for (expression, expected) in [
+            ("e^(1000)", "1.970071114017046993888879352243323e+434"),
+            ("e^(-10000)", "1.135483865314736098540938875066248e-4343"),
+            ("e^(1/3)", "1.395612425086089528628125319602587"),
+            ("e^(2.5)", "12.18249396070347343807017595116797"),
+            ("(e)^(100)", "2.688117141816135448412625551580014e+43"),
+            ("e^(-1000.5)", "3.078724698804883464177286839363786e-435"),
+            ("e^(23025)", "4.270176462662951634812865930866055e+9999"),
+            ("e^(0.001)", "1.001000500166708341668055753993058"),
+            ("e^2", "7.389056098930650227230427460575008"),
+            ("e\u{b2}", "7.389056098930650227230427460575008"),
+            ("e\u{b3}", "20.08553692318766774092852965458172"),
+        ] {
+            let out = scientific_eval(expression, AngleUnit::Rad, None).unwrap();
+            assert_eq!(
+                Dec::parse(&out.value).unwrap(),
+                Dec::parse(expected).unwrap(),
+                "{expression}"
+            );
+        }
+        let out = scientific_eval("e^(1000)", AngleUnit::Rad, None).unwrap();
+        assert!(
+            out.steps
+                .iter()
+                .any(|step| step.text.starts_with("e ^ 1000 =")),
+            "trace should name the constant e"
+        );
+    }
 }

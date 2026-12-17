@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   CURRENT_SCHEMA_VERSION,
+  MAX_BUNDLE_IMPORT_BYTES,
   MAX_HISTORY_PROTECTED,
   MAX_HISTORY_UNPROTECTED,
   MAX_NOTE_BODY_BYTES,
@@ -18,6 +19,7 @@ import {
   checkNoteLimits,
   enforceHistoryCaps,
   inspectRawSchemaVersion,
+  preflightExportBundle,
   pruneHistoryByRetention,
   sanitizeCsvCell,
   validateImportBundle,
@@ -182,9 +184,10 @@ async function runDeterministicSafetyChecks() {
   }
   const capped = enforceHistoryCaps(synthetic);
   assert(capped.unprotectedCount === MAX_HISTORY_UNPROTECTED, `Expected 2000 unprotected, got ${capped.unprotectedCount}`);
-  assert(capped.protectedCount === MAX_HISTORY_PROTECTED, `Expected 2000 protected, got ${capped.protectedCount}`);
-  assert(capped.evictedIds.length === 200, `Expected 200 evicted, got ${capped.evictedIds.length}`);
-  assert(capped.evictedIds.includes("u-0") && capped.evictedIds.includes("p-0"), "Oldest entries must be evicted first");
+  assert(capped.protectedCount === 2100, `UX-07: Expected all 2100 protected entries preserved without silent eviction, got ${capped.protectedCount}`);
+  assert(capped.protectedCapExceeded === true, "UX-07: protectedCapExceeded must flag overflow instead of silently evicting");
+  assert(capped.evictedIds.length === 100, `Expected 100 unprotected evicted, got ${capped.evictedIds.length}`);
+  assert(capped.evictedIds.includes("u-0") && !capped.evictedIds.includes("p-0"), "Only oldest unprotected entries may be auto-evicted; protected entries must NEVER be evicted");
   assert(!capped.evictedIds.includes("u-2099") && !capped.evictedIds.includes("p-2099"), "Newest entries must be kept");
 
   const nowMs = Date.now();
@@ -262,6 +265,32 @@ async function runDeterministicSafetyChecks() {
   badNoteBundle.parts.notes[0].body = overMaxBody;
   const importBigNote = await validateImportBundle(JSON.stringify(badNoteBundle), async (op, p) => wasmCall(op, p));
   assert(importBigNote.ok === false && importBigNote.code === "note_too_large", "Oversized note in bundle must fail atomic validation");
+
+  // UX-04 & UX-05: Full v2 project bundle + 3x6 MiB note bundle preflight within import budget
+  const threeLargeNotesBundle = buildExportBundle({
+    appVersion: "3.0.0",
+    historyEntries: [],
+    notes: [0, 1, 2].map((i) => ({
+      schemaVersion: 1,
+      id: `big-${i}`,
+      headline: `Big Note ${i}`,
+      body: exactMaxBody,
+      updatedAtMs: 1700000000000 + i,
+    })),
+    project: {
+      projectVersion: 1,
+      memoryBank: { slots: [{ value: "42", display: "42" }] },
+      scientificSession: null,
+      statListFiles: {},
+      geometryFigures: {},
+    },
+  });
+  const preflightBig = preflightExportBundle(threeLargeNotesBundle);
+  assert(preflightBig.ok && preflightBig.bytes > 16 * 1024 * 1024 && preflightBig.bytes <= MAX_BUNDLE_IMPORT_BYTES,
+    `UX-05: 3x6 MiB export (${preflightBig.bytes} B) must fit within aligned import limit (${MAX_BUNDLE_IMPORT_BYTES} B)`);
+  const reimportedBig = await validateImportBundle(preflightBig.json, async (op, p) => wasmCall(op, p));
+  assert(reimportedBig.ok && reimportedBig.counts.notes === 3 && reimportedBig.counts.memorySlots === 1,
+    "UX-04/UX-05: Full project bundle with 3x6 MiB notes must re-import cleanly");
 
   // 5. Shortcut Registry conflict detection
   const reg = createShortcutRegistry();

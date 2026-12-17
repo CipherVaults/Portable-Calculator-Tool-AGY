@@ -16,12 +16,53 @@ pub(super) struct Row {
     p: Option<f64>,
 }
 
+// A decimal adapter may supply distinct labels whose binary64 projections
+// coincide. Only the ranks enter the linear algebra. Restore the exact keys
+// in the same order as the cells, keeping numeric API responses unchanged.
+#[derive(Serialize)]
+#[serde(untagged)]
+enum Levels {
+    Numeric(Vec<f64>),
+    Decimal(Vec<String>),
+}
+
+impl Levels {
+    fn restore(&mut self, labels: Option<Vec<String>>) -> Result<()> {
+        let Some(labels) = labels else { return Ok(()) };
+        let Self::Numeric(ranks) = self else {
+            return Err(domain("Factor labels are already assigned."));
+        };
+        if ranks.len() != labels.len()
+            || !ranks.iter().enumerate().all(|(i, &rank)| rank == i as f64)
+        {
+            return Err(domain("Factor labels must match the interaction grid."));
+        }
+        *self = Self::Decimal(labels);
+        Ok(())
+    }
+}
+
+impl Output {
+    /// Attach sorted factor names to the axes of a zero-based coded ANOVA.
+    pub fn with_factor_labels(
+        mut self,
+        a: Option<Vec<String>>,
+        b: Option<Vec<String>>,
+    ) -> Result<Self> {
+        if let Some(grid) = &mut self.interaction {
+            grid.levels_a.restore(a)?;
+            grid.levels_b.restore(b)?;
+        }
+        Ok(self)
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Interaction {
-    levels_a: Vec<f64>,
-    levels_b: Vec<f64>,
-    means: Vec<Vec<f64>>,
+    levels_a: Levels,
+    levels_b: Levels,
+    pub(super) means: Vec<Vec<f64>>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -144,6 +185,42 @@ fn additive(
     Err(domain("The weighted additive model did not converge."))
 }
 
+/// Welch's one-way F test with Satterthwaite denominator degrees of freedom.
+fn welch(rows: &[Cell], out: &mut Output) -> Result<()> {
+    let vars = rows.iter().map(|c| {
+        if c.n < 2 || c.m2 <= 0. {
+            return Err(domain("Welch ANOVA requires at least two observations and positive variance in every group."));
+        }
+        let n = f64::from(c.n);
+        positive(c.m2 / (n-1.) / n)
+    }).collect::<Result<Vec<_>>>()?;
+    // Relative inverse variances avoid overflowing a reciprocal.
+    let scale = vars.iter().copied().fold(f64::INFINITY, f64::min);
+    let weights: Vec<_> = vars.iter().map(|v| scale / v).collect();
+    let total = sum(weights.iter().copied())?;
+    let origin = rows[0].mean;
+    let offset = sum(rows
+        .iter()
+        .zip(&weights)
+        .map(|(c, w)| (c.mean - origin) * (w / total)))?;
+    let k = rows.len() as f64;
+    let correction = sum(rows
+        .iter()
+        .zip(&weights)
+        .map(|(c, w)| squared(1. - w / total) / f64::from(c.n - 1)))?;
+    let df1 = k - 1.;
+    let df2 = (k * k - 1.) / (3. * correction);
+    let numerator = sum(rows
+        .iter()
+        .zip(&vars)
+        .map(|(c, v)| squared(((c.mean - origin) - offset) / libm::sqrt(*v))))?
+        / df1;
+    let f = numerator / (1. + 2. * (k - 2.) * correction / (k * k - 1.));
+    out.df = Some(df1);
+    out.df2 = Some(df2);
+    test(out, Family::F { df1, df2 }, Alternative::Greater, f)
+}
+
 pub(super) fn run(req: &Request, out: &mut Output) -> Result<()> {
     let factors = required(req.factor_a.as_deref())?;
     let data = required(req.values.as_deref())?;
@@ -160,6 +237,9 @@ pub(super) fn run(req: &Request, out: &mut Output) -> Result<()> {
     for (&a, &v) in factors.iter().zip(data) {
         rows[index(&levels_a, a)?].push(v - origin);
         total.push(v - origin);
+    }
+    if req.welch {
+        return welch(&rows, out);
     }
     let ss_a = sum(rows
         .iter()
@@ -211,8 +291,14 @@ pub(super) fn run(req: &Request, out: &mut Output) -> Result<()> {
     let df_ab = df_a * df_b;
     let mut effects = vec![("factorA", df_a, ss_a), ("factorB", df_b, ss_b)];
     let (error_df, error_ss) = if cell_count == data.len() {
+        out.method_metadata.sums_of_squares = Some("unreplicated_additive");
+        out.assumptions
+            .push("Unreplicated additive model: interaction is confounded with residual error.");
         (df_ab, ss_ab)
     } else {
+        out.method_metadata.sums_of_squares = Some("type_i_sequential");
+        out.assumptions
+            .push("Type I sequential sums of squares in order A, B, A x B.");
         effects.push(("interaction", df_ab, ss_ab));
         (
             total.n - cell_count as u32,
@@ -227,8 +313,8 @@ pub(super) fn run(req: &Request, out: &mut Output) -> Result<()> {
         })
         .collect::<Result<_>>()?;
     out.interaction = Some(Interaction {
-        levels_a,
-        levels_b,
+        levels_a: Levels::Numeric(levels_a),
+        levels_b: Levels::Numeric(levels_b),
         means,
     });
     finish(out, &effects, error_df, error_ss, total)

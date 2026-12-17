@@ -22,6 +22,7 @@ crates/**/fixtures/** text eol=lf
 *.svg text eol=lf
 
 *.png binary
+*.webp binary
 *.ico binary
 *.icns binary
 *.wasm binary

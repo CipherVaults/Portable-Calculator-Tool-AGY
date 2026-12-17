@@ -1,4 +1,4 @@
-/* Portable Calculator Tool — Clean-Room Theme-Adaptive App Icons & Shell Icon Factory
+/* Portable Calculator Tool — Shell Icon Factory
  * Pure semantic SVG DOM construction (ZERO innerHTML, ZERO inline style attributes, ZERO external fetches).
  * All fills/strokes are driven by CSS classes bound to role tokens in web/styles/tokens.css.
  */
@@ -14,55 +14,6 @@ function svgEl(tag, attrs = {}, children = []) {
     if (child) node.appendChild(child);
   }
   return node;
-}
-
-/**
- * Renders the theme-adaptive App Icon matching the active theme:
- * - "terminal": Dark obsidian rounded badge with luminous gold ± mark
- * - "daylight": Crisp archival white rounded badge with deep ochre ± mark
- * - "retro": Authentic beveled Windows 95/98 classic calculator icon (navy screen + 2x3 raised grid)
- */
-export function buildThemeAppIcon(theme = "terminal", size = 24) {
-  const resolved = theme === "retro" ? "retro" : theme === "daylight" ? "daylight" : "terminal";
-  if (resolved === "retro") {
-    return svgEl(
-      "svg",
-      {
-        class: "app-theme-svg app-theme-svg-retro",
-        viewBox: "0 0 48 48",
-        width: size,
-        height: size,
-        "aria-hidden": "true",
-        focusable: "false",
-      },
-      [
-        svgEl("rect", { class: "ico-retro-body", x: 4, y: 4, width: 40, height: 40 }),
-        svgEl("path", { class: "ico-retro-hi", d: "M5 42 V5 H42" }),
-        svgEl("rect", { class: "ico-retro-scr", x: 9, y: 9, width: 30, height: 10 }),
-        svgEl("rect", { class: "ico-retro-key", x: 9, y: 23, width: 8, height: 6 }),
-        svgEl("rect", { class: "ico-retro-key", x: 20, y: 23, width: 8, height: 6 }),
-        svgEl("rect", { class: "ico-retro-key-green", x: 31, y: 23, width: 8, height: 6 }),
-        svgEl("rect", { class: "ico-retro-key", x: 9, y: 32, width: 8, height: 6 }),
-        svgEl("rect", { class: "ico-retro-key", x: 20, y: 32, width: 8, height: 6 }),
-        svgEl("rect", { class: "ico-retro-key-navy", x: 31, y: 32, width: 8, height: 6 }),
-      ]
-    );
-  }
-  return svgEl(
-    "svg",
-    {
-      class: "app-theme-svg app-theme-svg-modern",
-      viewBox: "0 0 48 48",
-      width: size,
-      height: size,
-      "aria-hidden": "true",
-      focusable: "false",
-    },
-    [
-      svgEl("rect", { class: "ico-modern-badge", x: 4, y: 4, width: 40, height: 40, rx: 10 }),
-      svgEl("path", { class: "ico-modern-mark", d: "M16 19 H32 M24 11 V27 M16 34 H32" }),
-    ]
-  );
 }
 
 /**
@@ -133,6 +84,10 @@ export function buildIcon(name, size = 16) {
       return svgEl("svg", attrs, [
         svgEl("path", { class: "ico-stroke", d: "M15 21 H29 A8 8 0 1 1 29 35 H18" }),
         svgEl("path", { class: "ico-accent-b", d: "M20 15 L13 21 L20 27" }),
+      ]);
+    case "diagnostics":
+      return svgEl("svg", attrs, [
+        svgEl("path", { class: "ico-stroke", d: "M6 26 H15 L20 13 L27 35 L32 21 L35 26 H42" }),
       ]);
     case "graph":
       return svgEl("svg", attrs, [
@@ -226,9 +181,4 @@ export function buildIcon(name, size = 16) {
 export function mountIcon(container, name, size = 16) {
   if (!container) return;
   container.replaceChildren(buildIcon(name, size));
-}
-
-export function mountThemeAppIcon(container, theme = "terminal", size = 24) {
-  if (!container) return;
-  container.replaceChildren(buildThemeAppIcon(theme, size));
 }

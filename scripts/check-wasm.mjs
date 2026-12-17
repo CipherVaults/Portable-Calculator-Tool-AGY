@@ -8,19 +8,14 @@
 // 5. float_roundtrip last-bit IEEE-754 parity checks.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { MAX_WASM_BYTES } from "./wasm-limits.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const ENGINE_WASM = join(ROOT, "target", "engine", "engine.wasm");
-const BRIDGE_BIN = join(
-  ROOT,
-  "target",
-  "release",
-  "examples",
-  process.platform === "win32" ? "api_bridge.exe" : "api_bridge"
-);
+let bridgeBinary;
 
 const TIME_ZONES = ["UTC", "America/New_York", "Africa/Cairo"];
 const RANDOM_COUNT = 200_000;
@@ -88,7 +83,7 @@ export class WasmEngine {
 
 export class NativeBridge {
   constructor(tz) {
-    this.proc = spawn(BRIDGE_BIN, [], {
+    this.proc = spawn(bridgeBinary ?? buildBridge(), [], {
       cwd: ROOT,
       env: { ...process.env, TZ: tz },
       stdio: ["pipe", "pipe", "inherit"],
@@ -106,6 +101,11 @@ export class NativeBridge {
         if (resolveNext) resolveNext(line);
       }
     });
+  }
+
+  async callOne(op, req) {
+    const [response] = await this.callBatch([{ op, req }]);
+    return response;
   }
 
   async callBatch(items) {
@@ -132,14 +132,24 @@ export class NativeBridge {
   }
 }
 
+// Ask Cargo which executable this build actually produced. A default path
+// can point at a previous revision when a shared target directory is in use.
 export function buildBridge() {
   const r = spawnSync(
     "cargo",
-    ["build", "-p", "pcalc-api", "--release", "--example", "api_bridge", "--locked"],
-    { cwd: ROOT, stdio: "inherit" }
+    ["build", "-p", "pcalc-api", "--release", "--example", "api_bridge", "--locked",
+      "--message-format=json-render-diagnostics"],
+    { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 8 * 1024 * 1024 }
   );
   if (r.error) throw r.error;
   if (r.status !== 0) process.exit(r.status ?? 1);
+  const artifacts = r.stdout.trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line))
+    .filter(m => m.reason === "compiler-artifact" && m.target?.name === "api_bridge"
+      && m.target.kind.includes("example") && m.executable);
+  if (artifacts.length !== 1 || !existsSync(artifacts[0].executable))
+    throw new Error("Cargo did not produce one native calculation bridge");
+  bridgeBinary = artifacts[0].executable;
+  return bridgeBinary;
 }
 
 // Deterministic xorshift32 PRNG
@@ -381,11 +391,38 @@ function getCalcGoldenCases() {
     ...[[4,0,9,0,0,-36],[6.5,-5,6.5,0,0,-36],[1,0,1,0,0,-4],[1,0,-1,0,0,-1],[0,0,1,-4,0,0],[1,0,-1,0,0,0]].map(coefficients=>
       ["graph.conic.analyze",{model:"general",coefficients,window,pixelWidth:64}]),
     ...[0,1,2].map(frameIndex=>["graph.dynamic.frame",{functions:[{id:"f",expression:"A*x^2"}],parameter:{id:"A",start:-1,end:1,step:1},window,pixelWidth:64,frameIndex}]),
+    ...["union", "intersection"].map(region=>["graph.dynamic.frame", {
+      functions:[{id:"f1",expression:"y>Ax,[−1,1]"}, {id:"f2",expression:"x≤2"}],
+      parameter:{id:"A",start:1,end:-1,step:-1},region,window,pixelWidth:64,frameIndex:2,
+    }]),
+    ["graph.dynamic.frame", {functions:[{id:"f1",expression:"A*x+B,[B=1,2]"}],
+      parameter:{id:"A",start:0,end:1,step:0.2},window,pixelWidth:64,frameIndex:3}],
     ...["polar","parametric"].map(plotType=>["graph.projectedTable",{plotType,functions:[{id:"p",expression:"sin(t)",xExpression:"cos(t)"}],
       parameterStart:0,parameterStep:15,count:13,angleUnit:"deg"}]),
   ];
   return [
     ...graphCases.map(([op,req])=>({op,req:JSON.stringify(req),expectOk:true})),
+    {
+      op: "calc.recurrence.table",
+      req: JSON.stringify({
+        rules: [{ id: "a", order: 0, rhs: "n", seeds: [] }],
+        initialIndex: 0, start: 0, step: 1, count: 999,
+      }),
+      expectOk: true,
+      expectFields: { completed: 999, work: 999 },
+    },
+    ...[
+      ["speed of light in vacuum", "299792458", true, "0", "exact"],
+      ["Newtonian constant of gravitation", "6.67430e-11", false, "0.00015e-11", "approximate"],
+    ].map(([key, value, definitionExact, standardUncertainty, exactness]) => ({
+      op: "database.lookup",
+      req: JSON.stringify({ library: "constants", key }),
+      expectOk: true,
+      expectFields: {
+        value, definitionExact, standardUncertainty, exactness,
+        constantsEdition: "NIST-CODATA-2022", errorEstimate: null, rigorousBound: null,
+      },
+    })),
     // Exact 34-digit decimal arithmetic & half-even rounding
     { op: "calc.scientific.eval", req: '{"expression":"0.1 + 0.2","angleUnit":"deg"}', expectOk: true, expectValue: "0.3" },
     { op: "calc.scientific.eval", req: '{"expression":"1 / 3","angleUnit":"deg"}', expectOk: true, expectValue: "0.3333333333333333333333333333333333" },
@@ -395,6 +432,24 @@ function getCalcGoldenCases() {
     { op: "calc.scientific.eval", req: '{"expression":"2^3^2","angleUnit":"deg"}', expectOk: true, expectValue: "512" },
     { op: "calc.scientific.eval", req: '{"expression":"-2^2","angleUnit":"deg"}', expectOk: true, expectValue: "-4" },
     { op: "calc.scientific.eval", req: '{"expression":"3(4+5)","angleUnit":"deg"}', expectOk: true, expectValue: "27" },
+    // Named Distribution results include normalized bounds and must not alias uppercase memories.
+    { op: "calc.scientific.document", req: JSON.stringify({ version: 1, root: {kind: "expression",
+      source:"P+p+(x2InvN-x1InvN)+xInv+zLow+zUp+tLow+tUp"}, bindings: {
+        P:"9",p:"0.25",xInv:"1",x1InvN:"3",x2InvN:"7",zLow:"-1",zUp:"2",tLow:"-3",tUp:"4"
+      }}), expectOk: true, expectValue: "16.25" },
+    ...[{kind:"normal",mean:4,sigma:2}, {kind:"studentT",df:10}].map(family => ({
+      op:"calc.stats", req:JSON.stringify({action:"distributionBatch",family,queries:[
+        {kind:"interval",lo:-2,hi:8},{kind:"cdf",x:4},{kind:"survival",x:6},{kind:"inverse",p:0.5}
+      ]}), expectOk:true,
+    })),
+    { op:"calc.stats", req:JSON.stringify({action:"distribution",family:{kind:"normal",mean:-1e308,sigma:1e308},
+      query:{kind:"cdf",x:1e308}}), expectOk:true },
+    // Reject ambiguous literals before implicit multiplication, including raw document fallback.
+    ...["1.2.3", ".2.8", "1..3", "1e2.5", "12 345", "2 1/3", "1\u202f000"].flatMap(expression => [
+      { op: "calc.scientific.eval", req: JSON.stringify({ expression, angleUnit: "deg" }), expectOk: false, expectCode: "syntax_error" },
+      { op: "calc.scientific.document", req: JSON.stringify({ version: 1, root: { kind: "expression", source: expression } }), expectOk: false, expectCode: "domain_error" },
+    ]),
+    { op: "calc.scientific.eval", req: '{"expression":"1.2 * .3","angleUnit":"deg"}', expectOk: true, expectValue: "0.36" },
     { op: "calc.scientific.eval", req: '{"expression":"2sin(30)","angleUnit":"deg"}', expectOk: true, expectValue: "1" },
     // Exact trig reduction (Deg & Grad) + poles
     { op: "calc.scientific.eval", req: '{"expression":"sin(30)","angleUnit":"deg"}', expectOk: true, expectValue: "0.5" },
@@ -458,6 +513,44 @@ function getCalcGoldenCases() {
     { op: "graph.sample", req: '{"functions":[{"id":"f1","expression":"floor(x)","enabled":true}],"xMin":-3,"xMax":3,"yMin":-5,"yMax":5,"pixelWidth":300,"angleUnit":"rad"}', expectOk: true },
     { op: "graph.trace", req: '{"functions":[{"id":"f1","expression":"x^2 - 4","enabled":true},{"id":"f2","expression":"sin(x)","enabled":true}],"x":2,"angleUnit":"rad","snapXRange":[-10,10]}', expectOk: true },
     { op: "graph.table", req: '{"functions":[{"id":"f1","expression":"2x + 1","enabled":true},{"id":"f2","expression":"1/x","enabled":true}],"xStart":-2,"xStep":1,"count":5,"angleUnit":"rad"}', expectOk: true },
+    {
+      op: "graph.table",
+      req: JSON.stringify({
+        functions: ["1.2.3x", "2 1/3", "1\u202f000", "2x"].map((expression, i) => ({ id: "f" + i, expression, enabled: true })),
+        xStart: 3, xStep: 1, count: 1, angleUnit: "rad",
+      }),
+      expectOk: true, expectValues: [null, null, null, 6], expectErrors: ["syntax_error", "syntax_error", "syntax_error", null],
+    },
+    // Validate frame counts, actual values and refusals on both engines.
+    ...[
+      [0, 0.3, 0.1, 3, 4, 0.3], [100, 100.3, 0.1, 3, 4, 100.3],
+      [6.4, 6.6, 0.2, 1, 2, 6.6], [0.3, 0, -0.1, 3, 4, 0], [-0.3, 0.3, 0.1, 3, 7, 0],
+      [-1e308, 1e308, 1e308, 2, 3, 1e308],
+      [Number.MIN_VALUE, 4*Number.MIN_VALUE, Number.MIN_VALUE, 3, 4, 4*Number.MIN_VALUE],
+      [1, 0, -0.375, 2, 3, 0.25], [0, 199, 1, 199, 200, 199],
+      [0, Number.MIN_VALUE, -1e308, 0], [2**53, 2**53+2, 1, 0], [0, 200, 1, 0],
+    ].map(([start,end,step,frameIndex,frameCount,parameterValue]) => ({
+      op: "graph.dynamic.frame",
+      req: JSON.stringify({
+        functions: [{id: "f1", expression: "A*0+x"}],
+        parameter: {id: "A", start, end, step}, window, pixelWidth: 24, frameIndex,
+      }),
+      ...(frameCount
+        ? { expectOk: true, expectFields: { frameIndex, frameCount, parameterValue } }
+        : { expectOk: false, expectCode: "domain_error", expectField: "parameter.step", expectSpan: null }),
+    })),
+    // A failing expanded relation keeps its row, never a span in generated source.
+    ...[
+      [{ expression: "y=3..2" }, "syntax_error", "functions[1].expression", null],
+      [{ plotType: "parametric", expression: "sin(t)", xExpression: "π+foo(t)" }, "unknown_identifier", "functions[1].xExpression", [3, 6]],
+    ].map(([bad, expectCode, expectField, expectSpan]) => ({
+      op: "graph.explore",
+      req: JSON.stringify({
+        functions: [{ id: "f1", expression: "2x" }, { id: "f2", ...bad }],
+        window: { xMin: -3, xMax: 3, yMin: -3, yMax: 3 },
+      }),
+      expectOk: false, expectCode, expectField, expectSpan,
+    })),
     { op: "graph.sample", req: '{"functions":[],"xMin":5,"xMax":5,"yMin":-1,"yMax":1}', expectOk: false, expectCode: "invalid_bounds" },
   ];
 }
@@ -749,7 +842,7 @@ async function checkGeneratedInstrumentRequests(wasm, bridge) {
     add("calc.recurrence.table", {
       rules: [{ id: "a", order: 1, seeds: [String(b)], rhs: `a(n)+${a}` }],
       initialIndex: 0, start: 0, step: 1, count: last + 1, withCumulative: true,
-    }, { count: 201 }, `rows.${last}.sums.a`, (last + 1) * b + a * last * (last + 1) / 2);
+    }, { count: 1000 }, `rows.${last}.sums.a`, (last + 1) * b + a * last * (last + 1) / 2);
 
     const hi = b + c;
     add("calc.inequality.solve", {
@@ -778,6 +871,21 @@ async function checkGeneratedInstrumentRequests(wasm, bridge) {
       {object:{kind:"explicit", z:"x+"}}, "point.2", a*a+b);
     add("graph3d.relate", {first:line, second:{kind:"plane", normal:[0,0,1], offset:b+c}},
       {second:shell}, "distance", c);
+    const points = [{id:"O",kind:"point",x:a,y:b},{id:"P",kind:"point",x:a+c,y:b}];
+    const segment = {id:"S",kind:"segment",refs:["O","P"]};
+    const lock = {kind:"length",refs:["O","P"],value:c};
+    add("geometry.scene", {
+      objects:points, constraints:[lock], drag:{id:"P",x:a+c/2,y:b+c/3}, measures:[{kind:"x",refs:["P"]}],
+    }, {constraints:[{...lock,value:-c}]}, "values.0", a+c/2);
+    add("geometry.scene", {
+      objects:[...points,segment,{id:"R",kind:"rotate",refs:["S","O"],value:17*a+b}],
+      measures:[{kind:"length",refs:["R"]}],
+    }, {measures:[{kind:"length",refs:["absent"]}]}, "values.0", c);
+    const motion = {driver:"D",trace:"D",steps:5};
+    add("geometry.animate", {
+      objects:[...points,{id:"C",kind:"circle",refs:["O","P"]},{id:"D",kind:"attached",refs:["C"],value:0}],
+      measures:[{kind:"y",refs:["D"]}], animation:motion,
+    }, {animation:{...motion,steps:1}}, "rows.1.1", b+c);
     add("graph.solve", {
       functions, window, selectedId: "u", action: "integral", bounds: [-c, c],
     }, { selectedId: "absent" }, "integral", 2 * b * c);
@@ -805,10 +913,10 @@ async function checkGeneratedInstrumentRequests(wasm, bridge) {
     add("calc.matrix", {
       action: "inverse", a: [["1", String(b)], ["0", "1"]],
     }, { a: [["1", String(b)], ["2", String(2 * b)]] }, "value.0.1", -b);
-    // The roots of (x²-a²)(x²+c²) are ±a and ±ic.
+    // The roots of (x²-a²)(x²+c²) are ±a and ±ic. Degree 7 (8 coefficients) exceeds the degree-6 cap.
     add("calc.equation", {
       action: "polynomial", coefficients: ["1", "0", String(c * c - a * a), "0", String(-a * a * c * c)],
-    }, { coefficients: ["1", "0", "0", "0", "0", "1"] }, "roots.0.re", -a);
+    }, { coefficients: ["1", "0", "0", "0", "0", "0", "0", "1"] }, "roots.0.re", -a);
   }
 
   let accepted = 0;
@@ -840,6 +948,7 @@ async function main() {
   buildBridge();
 
   const wasmBytes = readFileSync(ENGINE_WASM);
+  if (wasmBytes.length > MAX_WASM_BYTES) throw new Error(`WASM exceeds the ${MAX_WASM_BYTES} byte budget.`);
   const wasmMod = await WebAssembly.compile(wasmBytes);
 
   const dateGolden = JSON.parse(
@@ -972,17 +1081,26 @@ async function main() {
         if (parsed.ok !== "true") {
           throw new Error(`calc golden #${j} expected ok:true, got ${wasmOut}`);
         }
-        if (item.expectValue !== undefined && parsed.result.value !== item.expectValue) {
-          throw new Error(
-            `calc golden #${j} value mismatch: want ${item.expectValue}, got ${parsed.result.value}`
-          );
+        if (item.expectValues) {
+          const codes = parsed.result.columns.map(c => c.error?.code ?? null);
+          if (JSON.stringify(codes) !== JSON.stringify(item.expectErrors) ||
+              JSON.stringify(parsed.result.rows[0]?.values) !== JSON.stringify(item.expectValues)) {
+            throw new Error("Graph table column results or syntax diagnostics changed: " + wasmOut);
+          }
         }
-        if (item.expectDisplay !== undefined && parsed.result.display !== item.expectDisplay) {
-          throw new Error(
-            `calc golden #${j} display mismatch: want ${item.expectDisplay}, got ${parsed.result.display}`
-          );
+        const expectedFields = { value: item.expectValue, display: item.expectDisplay, ...item.expectFields };
+        for (const [field, expected] of Object.entries(expectedFields)) {
+          if (expected !== undefined && parsed.result[field] !== expected) {
+            throw new Error(`calc golden #${j} (${item.op}) ${field}: want ${expected}, got ${parsed.result[field]}`);
+          }
         }
       } else {
+        if (item.expectField) {
+          const { field, span } = parsed.error || {};
+          const range = span ? [span.start, span.end] : null;
+          if (field !== item.expectField || JSON.stringify(range) !== JSON.stringify(item.expectSpan))
+            throw new Error("Graph input location changed: " + wasmOut);
+        }
         if (parsed.ok !== "false" || parsed.error.code !== item.expectCode) {
           throw new Error(
             `calc golden #${j} error mismatch: want ${item.expectCode}, got ${wasmOut}`
@@ -1108,6 +1226,8 @@ async function main() {
     ["graph3d.trace", 64 * 1024],
     ["graph3d.slice", 64 * 1024],
     ["graph3d.relate", 64 * 1024],
+    ["geometry.scene", 64 * 1024],
+    ["geometry.animate", 64 * 1024],
     ["graph.solve", 64 * 1024],
     ["graph.dynamic.frame", 64 * 1024],
     ["graph.projectedTable", 64 * 1024],
@@ -1119,7 +1239,7 @@ async function main() {
     ["calc.matrix", 64 * 1024],
     ["calc.vector", 64 * 1024],
     ["calc.stats", 64 * 1024],
-    ["calc.sheet.recalculate", 64 * 1024],
+    ["calc.sheet.recalculate", 256 * 1024],
     ["calc.worksheet", 64 * 1024],
     ["financial.calculate", 64 * 1024],
     ["graph.explore", 64 * 1024],
@@ -1222,7 +1342,7 @@ async function main() {
   console.log("check-wasm OK: ALL PARITY CHECKS PASSED.");
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((err) => {
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) main().catch((err) => {
   console.error(`check-wasm FAIL: ${err.message}`);
   process.exit(1);
 });

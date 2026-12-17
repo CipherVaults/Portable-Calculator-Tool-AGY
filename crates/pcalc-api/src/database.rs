@@ -32,6 +32,9 @@ pub(crate) struct Output {
     /// record without repeating field names for each item.
     columns: &'static [&'static str],
     rows: Vec<Vec<&'static str>>,
+    /// A single identified constant has the same provenance as its worksheet value.
+    #[serde(flatten)]
+    constant: Option<calc_core::database::Constant>,
 }
 
 pub(crate) fn lookup(req: Request) -> Result<Output, ApiError> {
@@ -85,7 +88,18 @@ pub(crate) fn lookup(req: Request) -> Result<Output, ApiError> {
             "Unknown reference entry",
         ));
     }
-    Ok(Output { columns, rows })
+    let constant = match (req.library, req.key, rows.as_slice()) {
+        (Library::Constants, Some(_), [row]) => row
+            .first()
+            .map(|name| calc_core::database::lookup(name))
+            .transpose()?,
+        _ => None,
+    };
+    Ok(Output {
+        columns,
+        rows,
+        constant,
+    })
 }
 
 #[cfg(test)]

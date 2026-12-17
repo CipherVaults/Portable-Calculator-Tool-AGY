@@ -4,17 +4,18 @@
  */
 
 import { engineCall } from "../engine.js";
-import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList } from "../dom.js";
-import { localizeDigits, t } from "../i18n.js";
+import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList, updateDraftText } from "../dom.js";
+import { formatLocaleNumber, getCurrentLocale, getDigitsMode, localizeDigits, t } from "../i18n.js";
+import { formatLocaleScalarInput, parseLocalizedNumber } from "../locale-number.js";
 
 export const UNIT_CATEGORY_DOTS = {
   length: "",
-  mass: "rail-dot-green",
+  mass: "rail-dot-secondary",
   temperature: "rail-dot-deadline",
   area: "rail-dot-milestone",
   volume: "rail-dot-work",
   speed: "rail-dot-personal",
-  time: "rail-dot-green",
+  time: "rail-dot-secondary",
   data: "rail-dot-milestone",
   energy: "",
   power: "rail-dot-urgent",
@@ -33,13 +34,18 @@ export function initUnitsTool({
   surface = "main",
 }) {
   let categories = [];
+  let fieldLocale = getCurrentLocale(), fieldDigits = getDigitsMode();
   let activeCategoryId = "length";
   let lastResult = null;
   let lastError = null;
   let stepText = "";
-  let busyChain = Promise.resolve();
+  let revision = 0;
+  let resetVersion = 0;
+  let preview = null;
+  let composition = null;
 
   const catPillsEl = byId("unitsCatPills");
+  const phoneCategory = byId("phoneUnitCategory");
   const catBadgeEl = byId("unitsActiveCategoryBadge");
   const valueInput = byId("unitsValueInput");
   const signBtn = byId("unitsSignBtn");
@@ -53,6 +59,7 @@ export function initUnitsTool({
   const resultEl = byId("unitsResult");
   const allPanelEl = byId("unitsAllPanel");
   const allGridEl = byId("unitsAllGrid");
+  const exactTagEl = byId("unitsExactTag");
   const exactDefEl = byId("unitsExactDefText");
   const dockUnitsHost = byId("dockUnitsHost");
   const traceEl = byId("unitsTrace");
@@ -90,7 +97,12 @@ export function initUnitsTool({
     const cat = categories.find(item => item.id === inputs?.category);
     const from = cat?.units.find(unit => unit.id === inputs.from);
     const to = cat?.units.find(unit => unit.id === inputs.to);
-    const math = text => el("bdi", { className: "num-ltr", text: localizeDigits(text) });
+    // Only localize numeric punctuation in the displayed working. The stored
+    // trace and exact values retain their original machine-readable spelling.
+    const math = text => el("bdi", {
+      className: "num-ltr",
+      text: text.replace(/\d+(?:,\d{3})*(?:\.\d+)?/g, displayNumber),
+    });
     const labeled = (label, value) => [label, " · ", math(value)];
     const definitionLabels = {
       "Exact": "units.exactDefinition", "Binary": "units.trace.binary", "Decimal": "units.trace.decimal",
@@ -107,10 +119,31 @@ export function initUnitsTool({
         if (split >= 0) return labeled(t("units.trace.base"), line.slice(split + 3));
       }
       if (line.startsWith("SI base: ")) return labeled(t("units.trace.base"), line.slice(9));
-      if (line.startsWith("Exact factor: ")) return labeled(t("units.trace.factor"), line.slice(14));
+      if (line.startsWith("Conversion factor: ")) {
+        const rhs = line.slice(19);
+        const factorLabel = t("units.trace.factor") + " (" + t("units.approxLabel") + ")";
+        return labeled(factorLabel, rhs);
+      }
+      if (line.startsWith("Approximate factor: ")) {
+        return labeled(t("units.trace.factor") + " (" + t("units.approxLabel") + ")", line.slice(20));
+      }
+      if (line.startsWith("Rounded factor: ")) {
+        return labeled(t("units.trace.factor") + " (" + t("units.approxLabel") + ")", line.slice(16));
+      }
+      if (line.startsWith("Exact factor: ")) {
+        const rhs = line.slice(14);
+        const factorApprox = isLongDecimalRatio(rhs);
+        const factorLabel = factorApprox
+          ? t("units.trace.factor") + " (" + t("units.approxLabel") + ")"
+          : t("units.trace.factor");
+        return labeled(factorLabel, rhs);
+      }
       if (line.startsWith("Formula: ")) return labeled(t("units.trace.formula"), line.slice(9));
       if (line === "Note: value is below absolute zero (0 K / −273.15 °C).") {
         return labeled(t("units.trace.belowZero"), "0 K / −273.15 °C");
+      }
+      if (line.startsWith("Note: SI base intermediate exceeds")) {
+        return [t("units.trace.directRange")];
       }
       if (!line.startsWith("Definition: ")) return [math(line)];
       const note = line.slice(12);
@@ -129,11 +162,31 @@ export function initUnitsTool({
     return lines.map(line => el("bdi", { attrs: { dir: "auto" } }, parts(String(line))));
   }
 
+  function isLongDecimalRatio(text) {
+    const matches = String(text ?? "").match(/\d+\.\d{24,}/g);
+    return Boolean(matches && matches.length > 0);
+  }
+
+  function isApproximateConversion(res) {
+    if (!res) return false;
+    if (res.exact === false || res.factorExact === false || res.inverseFactorExact === false) return true;
+    const steps = Array.isArray(res.steps) ? res.steps : [];
+    if (steps.some((s) => /^(?:Approximate|Rounded|Conversion) factor:/i.test(String(s.text || "")))) return true;
+    if (res.factor && isLongDecimalRatio(res.factor)) return true;
+    if (res.value && isLongDecimalRatio(res.value)) return true;
+    return false;
+  }
+
   function renderSteps(res) {
     const rows = traceRows(res.steps.map(step => step.text), res);
     stepText = rows.map(row => row.textContent).join("\n");
     if (traceEl) traceEl.replaceChildren(...rows.map(row => el("li", {}, [row.cloneNode(true)])));
     if (copyStepsBtn) copyStepsBtn.disabled = !rows.length;
+    if (exactTagEl) {
+      exactTagEl.textContent = isApproximateConversion(res)
+        ? t("units.approxFactor")
+        : t("units.exactDefinition");
+    }
     if (exactDefEl) exactDefEl.replaceChildren(...rows.flatMap((row, i) => i ? [" · ", row] : [row]));
   }
 
@@ -147,10 +200,13 @@ export function initUnitsTool({
     lastError = error;
     if (!valueInput || !valueErrorEl) return;
     if (error) {
-      valueInput.setAttribute("aria-invalid", "true");
+      if (error.messageKey === "units.unavailable") valueInput.removeAttribute("aria-invalid");
+      else valueInput.setAttribute("aria-invalid", "true");
       valueInput.setAttribute("aria-describedby", "unitsValueInput-error");
-      valueInput.classList.add("is-invalid");
-      if (error.code === "overflow" || error.code === "underflow") {
+      valueInput.classList.toggle("is-invalid", error.messageKey !== "units.unavailable");
+      if (error.messageKey) {
+        valueErrorEl.textContent = t(error.messageKey);
+      } else if (error.code === "overflow" || error.code === "underflow") {
         const limit = error.code === "overflow" ? "1e9999" : "1e-9999";
         valueErrorEl.textContent = t("units.trace.range") + " (" + limit + ")";
       } else {
@@ -166,14 +222,71 @@ export function initUnitsTool({
     }
   }
 
-  function renderResultBox(text, isError = false) {
-    if (!resultEl) return;
-    const prefix = el("span", { className: "result-prefix", text: "=", attrs: { "aria-hidden": "true" } });
-    const valSpan = el("span", { className: isError ? "result-value is-error" : "result-value num-ltr", text });
-    resultEl.replaceChildren(el("div", { className: "result-primary" }, [prefix, valSpan]));
+  // Preserve the engine's displayed precision, including very long values.
+  // Its grouping character is always a comma, independent of the input locale.
+  function displayNumber(text) {
+    return formatLocaleNumber(text.replaceAll(",", ""), { grouping: text.includes(",") });
   }
 
-  function renderCategoryPills() {
+  function renderResultBox(
+    text,
+    { isError = false, unitSymbol = "", fullValue = null, isApprox = false, exactRatio = null } = {},
+  ) {
+    if (!resultEl) return;
+    const prefix = el("span", { className: "result-prefix", text: "=", attrs: { "aria-hidden": "true" } });
+    if (isError || !unitSymbol) {
+      const valSpan = el("span", { className: isError ? "result-value is-error" : "result-value num-ltr", text });
+      resultEl.replaceChildren(el("div", { className: "result-primary" }, [prefix, valSpan]));
+      return;
+    }
+    const localizedNum = displayNumber(text);
+    const numSpan = el("span", {
+      className: "units-result-num num-ltr",
+      text: localizedNum,
+      attrs: { title: (fullValue || text) + " " + unitSymbol },
+    });
+    const unitSpan = el("span", { className: "units-result-unit", text: unitSymbol });
+    const valSpan = el("span", { className: "result-value num-ltr" }, [numSpan, " ", unitSpan]);
+    const children = [el("div", { className: "result-primary" }, [prefix, valSpan])];
+
+    const canonicalFull = String(fullValue ?? text);
+    if (canonicalFull.length > 18 || canonicalFull !== text || isApprox || exactRatio) {
+      const copyExactBtn = el("button", {
+        type: "button",
+        className: "units-full-copy-btn",
+        text: t("units.copyCanonical"),
+      });
+      copyExactBtn.addEventListener("click", () => {
+        copyToClipboard(canonicalFull, copyExactBtn, t("units.copyCanonical"), t("action.copied"));
+      });
+      const bodyNodes = [
+        el("code", {
+          className: "units-full-code num-ltr",
+          text: localizeDigits(canonicalFull) + " " + unitSymbol,
+        }),
+        copyExactBtn,
+      ];
+      if (exactRatio) {
+        bodyNodes.push(
+          el("span", {
+            className: "units-exact-text num-ltr",
+            text: t("units.exactRatio") + ": " + localizeDigits(exactRatio),
+          }),
+        );
+      }
+      const disclosure = el("details", { className: "units-full-disclosure" }, [
+        el("summary", {
+          className: "units-full-summary",
+          text: isApprox ? t("units.approxSummary") : t("units.fullValue"),
+        }),
+        el("div", { className: "units-full-body" }, bodyNodes),
+      ]);
+      children.push(disclosure);
+    }
+    resultEl.replaceChildren(...children);
+  }
+
+  function renderCategoryPills(refreshLabels = false) {
     if (!catPillsEl) return;
     const pills = categories.map((cat) => {
       const dotClass = UNIT_CATEGORY_DOTS[cat.id] || "";
@@ -194,8 +307,23 @@ export function initUnitsTool({
       btn.addEventListener("click", () => selectCategory(cat.id, true));
       return btn;
     });
+    const keepFocus = catPillsEl.contains(document.activeElement);
     catPillsEl.replaceChildren(...pills);
+    if (refreshLabels || !phoneCategory.options.length) {
+      phoneCategory.replaceChildren(...categories.map(cat =>
+        el("option", { value: cat.id, text: categoryName(cat) })));
+    }
+    phoneCategory.value = activeCategoryId;
+    if (keepFocus) focusCategory();
   }
+
+  function focusCategory() {
+    const control = phoneCategory.getClientRects().length ? phoneCategory :
+      catPillsEl.querySelector('[aria-pressed="true"]');
+    control?.focus();
+  }
+
+  phoneCategory.addEventListener("change", () => selectCategory(phoneCategory.value));
 
   function populateUnitSelects(cat, fromOverride = null, toOverride = null) {
     if (!cat || !fromSelect || !toSelect) return;
@@ -241,7 +369,7 @@ export function initUnitsTool({
         },
         [
           el("div", { className: "units-tile-head" }, headChildren),
-          el("bdi", { className: "units-tile-val num-ltr", text: localizeDigits(item.display) }),
+          el("bdi", { className: "units-tile-val num-ltr", text: displayNumber(item.display) }),
           el("span", { className: "units-tile-name", text: unitName(item) }),
         ]
       );
@@ -256,9 +384,46 @@ export function initUnitsTool({
     allGridEl.replaceChildren(...tiles);
   }
 
-  function clearOutput() {
+  // Keep the physical height of the result, steps and dock while a new value
+  // is on the way. A previous answer must no longer be offered as input.
+  function setBusy(pending) {
+    for (const node of [resultEl, allGridEl, traceEl, liveResultEl, exactTagEl, exactDefEl]) {
+      if (!node) continue;
+      if (pending) node.setAttribute("aria-busy", "true");
+      else node.removeAttribute("aria-busy");
+      node.inert = pending;
+    }
+    if (!pending) return;
     lastResult = null;
     stepText = "";
+    for (const button of [copyBtn, copyStepsBtn, toStdBtn, toPctBtn, toSciBtn,
+      resultEl?.querySelector(".units-full-copy-btn")]) {
+      if (button) button.disabled = true;
+    }
+  }
+
+  function invalidatePreview() {
+    revision++;
+    preview?.abort();
+    preview = null;
+    cancelAutoSave("units:" + activeCategoryId);
+  }
+
+  function resetConversion() {
+    resetVersion++;
+    composition = null;
+    updatePresets();
+    invalidatePreview();
+    if (valueInput) valueInput.value = "";
+    setValueError(null);
+    clearOutput();
+  }
+
+  function clearOutput() {
+    setBusy(false);
+    lastResult = null;
+    stepText = "";
+    if (exactTagEl) exactTagEl.textContent = t("units.exactDefinition");
     if (exactDefEl) exactDefEl.textContent = t("units.hint");
     renderResultBox("—");
     renderTraceList(traceEl, [t("units.hint")], true);
@@ -271,73 +436,107 @@ export function initUnitsTool({
     if (toSciBtn) toSciBtn.disabled = true;
   }
 
-  function runConvert(saveMode = "none") {
-    busyChain = busyChain.then(async () => {
-      const cat = currentCategory();
-      if (!cat || !valueInput || !fromSelect || !toSelect) return;
-      const rawVal = valueInput.value.trim();
-      if (!rawVal) {
-        setValueError(null);
+  function useCurrentLocale() {
+    fieldLocale = getCurrentLocale();
+    fieldDigits = getDigitsMode();
+  }
+
+  // A period in 1.234 can change from decimal point to thousands separator.
+  // Parse with the locale used for entry. Keep invalid drafts untouched and
+  // invalid until the user edits, even if a new locale would accept the text.
+  function relocalizeInput() {
+    if (fieldLocale === getCurrentLocale() && fieldDigits === getDigitsMode()) return;
+    const raw = valueInput.value.trim();
+    const parsed = parseLocalizedNumber(raw, fieldLocale);
+    if (!parsed.ok) return;
+    useCurrentLocale();
+    if (parsed.empty) return;
+    const sign = raw.startsWith("+") ? "+" : "";
+    const pendingPoint = /[.,٫]$/.test(raw) ? "." : "";
+    updateDraftText(valueInput, sign + formatLocaleScalarInput(parsed.canonical + pendingPoint, fieldLocale));
+  }
+
+  async function runConvert(saveMode = "none") {
+    const cat = currentCategory();
+    if (composition || !cat || !valueInput || !fromSelect || !toSelect) return;
+    invalidatePreview();
+    const ticket = revision;
+    const beforeReset = resetVersion;
+    const raw = valueInput.value.trim();
+    const parsed = parseLocalizedNumber(raw, fieldLocale);
+    updatePresets(parsed.ok ? parsed.canonical : null);
+    if (!raw || !parsed.ok || parsed.empty) {
+      setValueError(raw && !parsed.ok ? { code: parsed.code, messageKey: parsed.messageKey } : null);
+      clearOutput();
+      return;
+    }
+    const request = {
+      category: cat.id,
+      from: fromSelect.value,
+      to: toSelect.value,
+      value: parsed.canonical,
+      includeAll: true,
+    };
+    const manual = saveMode === "manual";
+    setValueError(null);
+    // Saving the already displayed conversion does not change its meaning.
+    if (!manual || lastResult?.from !== request.from || lastResult?.to !== request.to ||
+        lastResult?.input !== request.value) setBusy(true);
+    // A manual Save captures exactly the submitted amounts, even if the
+    // next edit starts immediately. Reset cancels outstanding saves too.
+    if (!manual) preview = new AbortController();
+    let resp;
+    try {
+      resp = await engineCall("units.convert", request, { signal: preview?.signal });
+    } catch {
+      resp = { ok: "false", error: { code: "engine_exception" } };
+    }
+    if (beforeReset !== resetVersion) return;
+    const current = ticket === revision;
+    if (!current && !manual) return;
+    if (current) {
+      preview = null;
+      setBusy(false);
+    }
+    if (resp.ok !== "true") {
+      if (current) {
+        const reason = resp.error;
+        const unavailable = !reason || ["engine_exception", "engine_not_ready", "timeout", "cancelled",
+          "worker_error", "worker_crashed", "worker_restarted"].includes(reason.code);
+        setValueError(unavailable ? { messageKey: "units.unavailable" } : reason);
         clearOutput();
-        cancelAutoSave("units:" + cat.id);
-        return;
       }
-      const fromId = fromSelect.value;
-      const toId = toSelect.value;
-      const resp = await engineCall("units.convert", {
-        category: cat.id,
-        from: fromId,
-        to: toId,
-        value: rawVal,
-        includeAll: true,
-      });
-      if (resp.ok !== "true") {
-        setValueError(resp.error || { code: "invalid_number" });
-        clearOutput();
-        cancelAutoSave("units:" + cat.id);
-        return;
-      }
-      setValueError(null);
-      const res = resp.result;
+      return;
+    }
+    const res = resp.result;
+    const primaryText = res.display + " " + res.toSymbol;
+    if (current) {
       lastResult = res;
-
-      const primaryText = res.display + " " + res.toSymbol;
-      renderResultBox(localizeDigits(primaryText));
-
-      const steps = Array.isArray(res.steps) ? res.steps : [];
+      renderResultBox(res.display, {
+        unitSymbol: res.toSymbol,
+        fullValue: res.value,
+        isApprox: isApproximateConversion(res),
+        exactRatio: res.exactRatio || null,
+      });
       renderSteps(res);
-
       renderSingleLiveResult(liveResultEl, primaryText);
       renderAllUnitsGrid(res.allUnits, res.to, res.from);
       if (copyBtn) copyBtn.disabled = false;
       if (toStdBtn) toStdBtn.disabled = false;
       if (toPctBtn) toPctBtn.disabled = false;
       if (toSciBtn) toSciBtn.disabled = false;
-
-      const histPayload = {
-        tool: "units",
-        calculator: cat.id,
-        expression: res.inputDisplay + " " + res.fromSymbol + " → " + res.toSymbol,
-        result: primaryText,
-        inputs: {
-          category: cat.id,
-          from: res.from,
-          to: res.to,
-          value: res.input,
-        },
-        ref: {
-          traceLines: steps.map((s) => s.text),
-        },
-        surface,
-      };
-      if (saveMode === "manual") {
-        cancelAutoSave("units:" + cat.id);
-        await recordHistory({ ...histPayload, savedBy: "manual" });
-      } else if (saveMode === "auto") {
-        scheduleAutoSave("units:" + cat.id, histPayload);
-      }
-    });
-    return busyChain;
+    }
+    const histPayload = {
+      tool: "units",
+      calculator: cat.id,
+      expression: res.inputDisplay + " " + res.fromSymbol + " → " + res.toSymbol,
+      result: primaryText,
+      inputs: { category: cat.id, from: res.from, to: res.to, value: res.input },
+      ref: { traceLines: res.steps.map(s => s.text) },
+      surface,
+    };
+    if (manual) await recordHistory({ ...histPayload, savedBy: "manual" });
+    else if (saveMode === "auto") scheduleAutoSave("units:" + cat.id, histPayload);
   }
 
   function selectCategory(catId, runImmediately = true, fromOverride = null, toOverride = null) {
@@ -356,33 +555,69 @@ export function initUnitsTool({
 
   // Sign ± toggle button
   signBtn?.addEventListener("click", () => {
-    if (!valueInput) return;
+    if (!valueInput || composition) return;
+    useCurrentLocale();
     const raw = valueInput.value.trim();
     if (!raw) {
       valueInput.value = "-";
-    } else if (raw.startsWith("-")) {
+    } else if (/^[-−－]/.test(raw)) {
       valueInput.value = raw.slice(1);
     } else {
-      valueInput.value = "-" + raw;
+      valueInput.value = "-" + raw.replace(/^[+＋]/, "");
     }
     valueInput.focus();
     runConvert("auto");
   });
 
-  document.querySelectorAll("#card-units [data-unit-quick]").forEach((btn) => {
+  const presets = document.querySelectorAll("#card-units [data-unit-quick]");
+  function updatePresets(value = null) {
+    for (const chip of presets) {
+      const active = chip.dataset.unitQuick === value;
+      chip.classList.toggle("is-active", active);
+      chip.setAttribute("aria-pressed", String(active));
+      chip.textContent = formatLocaleNumber(chip.dataset.unitQuick);
+    }
+  }
+  for (const btn of presets) {
     btn.addEventListener("click", () => {
       if (!valueInput) return;
-      valueInput.value = btn.dataset.unitQuick || "1";
-      document.querySelectorAll("#card-units [data-unit-quick]").forEach((chip) => {
-        chip.classList.toggle("is-active", chip === btn);
-      });
+      composition = null;
+      useCurrentLocale();
+      valueInput.value = formatLocaleScalarInput(btn.dataset.unitQuick || "1", fieldLocale);
       runConvert("auto");
     });
-  });
+  }
 
-  valueInput?.addEventListener("input", () => runConvert("auto"));
+  // Some IMEs send their final input after compositionend. Keep the
+  // punctuation rules from the start of entry until that input arrives.
+  valueInput?.addEventListener("compositionstart", () => {
+    composition = { raw: valueInput.value, locale: getCurrentLocale(), digits: getDigitsMode() };
+    invalidatePreview();
+    updatePresets();
+    setBusy(true);
+  });
+  valueInput?.addEventListener("compositionend", () => {
+    const started = composition;
+    if (!started) return;
+    setTimeout(() => {
+      if (composition !== started) return;
+      composition = null;
+      const changed = valueInput.value !== started.raw;
+      if (changed) {
+        fieldLocale = started.locale;
+        fieldDigits = started.digits;
+      }
+      relocalizeInput();
+      runConvert(changed ? "auto" : "none");
+    }, 0);
+  });
+  valueInput?.addEventListener("input", () => {
+    if (composition) return;
+    useCurrentLocale();
+    runConvert("auto");
+  });
   valueInput?.addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter") {
+    if (ev.key === "Enter" && !ev.isComposing && !ev.repeat) {
       ev.preventDefault();
       runConvert("manual");
     }
@@ -399,12 +634,7 @@ export function initUnitsTool({
   });
 
   calcBtn?.addEventListener("click", () => runConvert("manual"));
-  resetBtn?.addEventListener("click", () => {
-    if (valueInput) valueInput.value = "";
-    setValueError(null);
-    clearOutput();
-    cancelAutoSave("units:" + activeCategoryId);
-  });
+  resetBtn?.addEventListener("click", resetConversion);
 
   copyBtn?.addEventListener("click", () => {
     if (!lastResult) return;
@@ -444,7 +674,7 @@ export function initUnitsTool({
     }
     if (categories.length > 0) {
       selectCategory(activeCategoryId, false);
-      if (valueInput && !valueInput.value.trim()) {
+      if (valueInput && !resetVersion && !valueInput.value.trim()) {
         valueInput.value = "1";
       }
       await runConvert("none");
@@ -455,22 +685,32 @@ export function initUnitsTool({
 
   return {
     ready: readyPromise,
+    focusCategory,
     traceRows,
     onLocaleChanged() {
+      if (!composition) relocalizeInput();
+      const selected = Array.from(presets).find(chip => chip.classList.contains("is-active"));
+      updatePresets(selected?.dataset.unitQuick);
       const cat = currentCategory();
       if (!cat) return;
       if (lastError) setValueError(lastError);
-      renderCategoryPills();
+      renderCategoryPills(true);
       populateUnitSelects(cat, fromSelect.value, toSelect.value);
       if (typeof onCategorySelected === "function") {
         onCategorySelected(cat.id, categoryName(cat), cat.units.length);
       }
       if (lastResult) {
-        renderResultBox(localizeDigits(lastResult.display + " " + lastResult.toSymbol));
+        renderResultBox(lastResult.display, {
+          unitSymbol: lastResult.toSymbol,
+          fullValue: lastResult.value,
+          isApprox: isApproximateConversion(lastResult),
+          exactRatio: lastResult.exactRatio || null,
+        });
         renderSteps(lastResult);
         renderAllUnitsGrid(lastResult.allUnits, lastResult.to, lastResult.from);
-      } else if (exactDefEl) {
-        exactDefEl.textContent = t("units.hint");
+      } else {
+        if (exactTagEl) exactTagEl.textContent = t("units.exactDefinition");
+        if (exactDefEl) exactDefEl.textContent = t("units.hint");
       }
     },
     getCategories: () => categories,
@@ -479,18 +719,16 @@ export function initUnitsTool({
       await readyPromise;
       selectCategory(catId, true);
     },
-    clearAll: () => {
-      if (valueInput) valueInput.value = "";
-      setValueError(null);
-      clearOutput();
-    },
+    clearAll: resetConversion,
     restoreEntry: async (entry) => {
       await readyPromise;
+      composition = null;
       const inp = entry?.inputs || {};
       const catId = inp.category || entry?.calculator || "length";
       selectCategory(catId, false, inp.from || null, inp.to || null);
       if (valueInput && inp.value !== undefined) {
-        valueInput.value = String(inp.value);
+        useCurrentLocale();
+        valueInput.value = formatLocaleScalarInput(inp.value, fieldLocale);
       }
       await runConvert("none");
       return "card-units";

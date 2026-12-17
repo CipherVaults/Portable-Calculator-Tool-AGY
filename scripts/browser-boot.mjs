@@ -4,17 +4,25 @@
 // 2. Live Standard (200+10%=220, 20-slot memory, handoff), Scientific (sin(30)+cos(90)+tan(45)=1.5, span error),
 //    Date (Countdown + 42-cell mini calendar, Date Difference), Percentage (Change, Tip, ± toggle), Tool-Scoped History
 // 3. Zero console errors, zero uncaught page errors, zero duplicate '->' lines, ZERO raw i18n dotted keys
-// 4. Zero horizontal overflow at 360px, 390px, 440px, and 1280px on six tools and six Scientific modes + Mini mode (390x600)
+// 4. Zero horizontal overflow at 360px, 390px, 440px, and 1280px on the full browser workspace and its Scientific modes
 // 5. Hard Desktop-CSP (`connect-src 'none'`) simulation asserting 0 CSP errors & 0 raw i18n keys across all tools and Scientific modes
 // 6. Single-file offline HTML boot via file:// with live Standard, Scientific, Date & Percentage ops
 // 7. No-WASM rescue view verification when WebAssembly is unavailable
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { verifyEnlargedInstrument } from "./instrument-geometry-qa.mjs";
 import { verifyScientificUi } from "./scientific-ui-qa.mjs";
+import { verifyArabicExpressions } from "./scientific-rtl-qa.mjs";
+import { SHIPPING_LOCALES, verifyScientificStartup } from "./scientific-startup-qa.mjs";
+import { verifyGraphVariables } from "./graph-variable-qa.mjs";
+import { verifyGraphTrace } from "./graph-trace-qa.mjs";
+import { verifyScientificAssignment } from "./scientific-assignment-qa.mjs";
+import { verifyScientificContinuation } from "./scientific-continuation-qa.mjs";
+import { verifyPhoneWorkspaces } from "./phone-workspaces-qa.mjs";
+import { verifyOfflineUpdate } from "./offline-update-qa.mjs";
 import { verifyInstrumentSession } from "./instrument-session-qa.mjs";
 import { startStaticServer } from "./serve-web.mjs";
 
@@ -54,6 +62,41 @@ export function findLocalBrowser() {
   throw new Error("No local Chrome/Edge/Chromium binary found.");
 }
 
+// The browser has to start before any calculator page is timed. A cold
+// hosted runner can spend more than 15 seconds starting the browser alone.
+export function waitForTestBrowser(proc, timeoutMs = 60_000) {
+  return new Promise((resolveUrl, rejectUrl) => {
+    let tail = "";
+    const timer = setTimeout(() => {
+      finish(new Error("Test browser did not announce DevTools within " + timeoutMs + " ms.\n" + tail));
+    }, timeoutMs);
+
+    function finish(error, url) {
+      clearTimeout(timer);
+      proc.removeListener("error", finish);
+      proc.removeListener("exit", exited);
+      proc.stderr.removeListener("data", read);
+      proc.stderr.resume();
+      if (error) rejectUrl(error);
+      else resolveUrl(url);
+    }
+    function exited(code, signal) {
+      finish(new Error("Test browser exited before startup (" + (signal || code) + ").\n" + tail));
+    }
+    function read(chunk) {
+      const output = tail + chunk;
+      // A pipe can split a URL in the middle of the port or path.
+      const endpoint = output.match(/DevTools listening on (ws:\/\/[^\s]+)[\r\n]/);
+      tail = output.slice(-8192);
+      if (endpoint) finish(null, endpoint[1]);
+    }
+    proc.once("error", finish);
+    proc.once("exit", exited);
+    proc.stderr.setEncoding("utf8");
+    proc.stderr.on("data", read);
+  });
+}
+
 export async function launchCdpBrowser() {
   const bin = findLocalBrowser();
   const profileDir = mkdtempSync(join(tmpdir(), "pcalc-cdp-"));
@@ -72,34 +115,15 @@ export async function launchCdpBrowser() {
       `--user-data-dir=${profileDir}`,
       "about:blank",
     ],
-    { stdio: ["ignore", "pipe", "pipe"] }
+    { stdio: ["ignore", "ignore", "pipe"] }
   );
 
-  const wsUrl = await new Promise((resolveUrl, rejectUrl) => {
-    let stderr = "";
-    const timer = setTimeout(() => {
-      rejectUrl(new Error("Timed out waiting for headless browser DevTools endpoint.\n" + stderr));
-    }, 15000);
-    proc.stderr.setEncoding("utf8");
-    proc.stderr.on("data", (chunk) => {
-      stderr += chunk;
-      const m = stderr.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-      if (m) {
-        clearTimeout(timer);
-        resolveUrl(m[1]);
-      }
-    });
-    proc.once("exit", (code) => {
-      clearTimeout(timer);
-      rejectUrl(new Error(`Browser exited early (${code}).\n${stderr}`));
-    });
-  });
-
-  const httpBase = wsUrl.replace(/^ws:\/\//, "http://").replace(/\/devtools\/.*$/, "");
-
   async function close() {
-    proc.kill();
-    await new Promise((r) => proc.once("exit", r));
+    if (proc.pid && proc.exitCode === null && proc.signalCode === null) {
+      const exited = new Promise(resolve => proc.once("exit", resolve));
+      proc.kill();
+      await exited;
+    }
     try {
       rmSync(profileDir, { recursive: true, force: true });
     } catch {
@@ -107,7 +131,14 @@ export async function launchCdpBrowser() {
     }
   }
 
-  return { bin, ...cdpPages(httpBase), close };
+  try {
+    const wsUrl = await waitForTestBrowser(proc);
+    const httpBase = wsUrl.replace(/^ws:\/\//, "http://").replace(/\/devtools\/.*$/, "");
+    return { bin, ...cdpPages(httpBase), close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
 }
 
 export function cdpPages(httpBase) {
@@ -119,8 +150,10 @@ export function cdpPages(httpBase) {
     return attach(await resp.json());
   }
 
-  async function findPages() {
-    const response = await fetch(httpBase + "/json/list");
+  async function findPages(timeoutMs = 5000) {
+    // A stalled WebView can keep the socket open for minutes. Bound the
+    // request itself so the caller's window discovery deadline still applies.
+    const response = await fetch(httpBase + "/json/list", { signal: AbortSignal.timeout(timeoutMs) });
     return (await response.json()).filter((t) => t.type === "page");
   }
 
@@ -129,7 +162,7 @@ export function cdpPages(httpBase) {
     let lastError = "";
     while (Date.now() < deadline) {
       try {
-        const pages = await findPages();
+        const pages = await findPages(Math.max(1, Math.min(5000, deadline - Date.now())));
         const target = pages.find(match);
         if (target) return await attach(target);
         lastError = pages.map((p) => p.url).join(", ");
@@ -199,20 +232,34 @@ export function cdpPages(httpBase) {
       await send("Emulation.setTouchEmulationEnabled", { enabled: mobile });
     }
 
+    // Subscribe before the action. Never evaluate a success predicate in
+    // the departing document, even if it briefly reports the same status.
+    async function loadDuring(action, timeoutMs = 60_000) {
+      let committed = false;
+      let timer, message, closed;
+      const loaded = new Promise((resolveLoad, rejectLoad) => {
+        closed = () => rejectLoad(new Error("CDP target closed during navigation"));
+        message = (ev) => {
+          const msg = JSON.parse(String(ev.data));
+          if (msg.method === "Page.frameNavigated" && !msg.params.frame.parentId) committed = true;
+          if (committed && msg.method === "Page.loadEventFired") resolveLoad();
+        };
+        ws.addEventListener("message", message);
+        ws.addEventListener("close", closed);
+        timer = setTimeout(() => rejectLoad(new Error("No new document loaded within " + timeoutMs + " ms")), timeoutMs);
+      });
+      try {
+        await Promise.all([loaded, action()]);
+      } finally {
+        clearTimeout(timer);
+        ws.removeEventListener("message", message);
+        ws.removeEventListener("close", closed);
+      }
+    }
+
     async function goto(url) {
       errors.length = 0;
-      const loadDone = new Promise((res) => {
-        const handler = (ev) => {
-          const msg = JSON.parse(String(ev.data));
-          if (msg.method === "Page.loadEventFired") {
-            ws.removeEventListener("message", handler);
-            res();
-          }
-        };
-        ws.addEventListener("message", handler);
-      });
-      await send("Page.navigate", { url });
-      await loadDone;
+      await loadDuring(() => send("Page.navigate", { url }));
     }
 
     async function evaluate(expression, userGesture = false) {
@@ -259,6 +306,7 @@ export function cdpPages(httpBase) {
       disconnect: () => ws.close(),
       send,
       setViewport,
+      loadDuring,
       goto,
       evaluate,
       waitFor,
@@ -285,14 +333,37 @@ async function hitMiniShortcut(main) {
   await main.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
 }
 
+async function verifyRejectedMiniRoute(page, browser, host, layout) {
+  await page.waitFor('document.documentElement.dataset.engineReady === "true"');
+  const state = await page.evaluate(`(() => {
+    const { host, layout, surface } = document.documentElement.dataset;
+    const params = new URL(location.href).searchParams;
+    const notice = document.getElementById("miniLaunchStatus");
+    return { host, layout, surface, params: Object.fromEntries(params),
+      scientific: !document.getElementById("tool-scientific").classList.contains("hidden"),
+      notice: notice.dataset.i18n === "platform.miniRoute" && notice.offsetWidth > 0,
+      nativeControls: !!document.querySelector("#miniPopoutBtn, #miniHeaderBar, #miniModePreference, #desktopAppKeyBox, #winCaptions")
+    };
+  })()`);
+  assert(state.host === host && state.layout === layout && state.surface === "main" && state.scientific &&
+    state.notice && !state.nativeControls && state.params.view === "scientific" && state.params.lang === "de" &&
+    ["mini", "slot", "hist"].every(key => !(key in state.params)), "Legacy Mini route: " + JSON.stringify(state));
+  const pageIds = async () => (await browser.findPages()).map(target => target.id).sort().join(",");
+  const before = await pageIds();
+  await hitMiniShortcut(page);
+  assert(await pageIds() === before, "Browser Mini shortcut opened another window");
+  assert(!await page.evaluate('Object.keys(localStorage).some(key => key.startsWith("pcalc:instrument:mini"))'),
+    "Rejected Mini route created slot storage");
+  assert(!page.getErrors().length, "Rejected Mini route errors: " + page.getErrors().join("\n"));
+}
+
 // Follow the launch button and shortcut into a second, independently booted surface.
-// The same flow runs on both the PWA and the packaged Tauri/WebView2 application.
-export async function verifyMiniWindow(main, browser, desktop) {
+// This flow runs against the packaged Tauri/WebView2 application.
+export async function verifyMiniWindow(main, browser) {
   await main.evaluate('document.getElementById("tabStandardBtn").click()');
   await main.evaluate('document.getElementById("miniPopoutBtn").click()', true);
   const isMini = (target) => new URL(target.url).searchParams.get("mini") === "1";
   const mini = await browser.waitForPage(isMini);
-  if (!desktop) await mini.setViewport({ width: 390, height: 600 });
   await mini.waitFor('document.documentElement?.dataset.surface === "mini" && document.documentElement?.dataset.engineReady === "true"');
   for (const attr of ["lang", "dir", "data-theme-pref"]) {
     const read = 'document.documentElement.getAttribute(' + JSON.stringify(attr) + ')';
@@ -323,9 +394,7 @@ export async function verifyMiniWindow(main, browser, desktop) {
       const choice = document.getElementById("settingsMiniModeSelect");
       choice.value = ${JSON.stringify(value)};
       choice.dispatchEvent(new Event("change", {bubbles:true})); })()`);
-    const saved = desktop
-      ? 'window.__TAURI__.core.invoke("store_load", {name:"settings"}).then(r => JSON.parse(r.doc || "{}").miniDefaultMode)'
-      : 'localStorage.getItem("pcalc:mini-default")';
+    const saved = 'window.__TAURI__.core.invoke("store_load", {name:"settings"}).then(r => JSON.parse(r.doc || "{}").miniDefaultMode)';
     await main.waitFor('Promise.resolve(' + saved + ').then(value => value === ' + JSON.stringify(value) + ')');
     await main.evaluate('document.getElementById("closeSettingsBtn").click()');
   }
@@ -338,36 +407,11 @@ export async function verifyMiniWindow(main, browser, desktop) {
   await second.evaluate(`(() => {
     const row = [...document.querySelectorAll("#historyList .history-result")]
       .find(result => result.textContent === "88").closest("[data-entry-id]");
-    [...row.querySelectorAll("button")].find(button => button.textContent === "↺").click();
+    row.querySelector("button.hcard-replay-btn[aria-label]:enabled").click();
   })()`);
   await second.waitFor('document.getElementById("sciExprInput").value === "9^2+7" && document.getElementById("sciDisplay").textContent.trim() === "88"');
   await second.evaluate('document.getElementById("miniHistoryBtn").click()');
   await second.waitFor('document.getElementById("historySection").offsetWidth > 0');
-  if (!desktop) {
-    assert(await second.evaluate('window.name === "pcalc-mini-2"'), "Second popup has the wrong name");
-    const independent = await browser.newPage();
-    const mainUrl = await main.evaluate("location.href");
-    await independent.goto(mainUrl);
-    await independent.waitFor('document.documentElement?.dataset.engineReady === "true"');
-    await independent.evaluate('document.getElementById("miniPopoutBtn").click()', true);
-    const third = await browser.waitForPage(target => isMini(target) && new URL(target.url).searchParams.get("slot") === "3");
-    await third.waitFor('document.documentElement?.dataset.engineReady === "true" && window.name === "pcalc-mini-3"');
-    await third.close();
-    await independent.close();
-    // Keep the two real pop-outs live and reserve all remaining slots in this test tab.
-    await main.evaluate(`Promise.all(Array.from({length:48}, (_, i) => new Promise(ready => {
-      navigator.locks.request("pcalc-mini-" + (i+3), () => {
-        ready();
-        return new Promise(release => addEventListener("qa-release-mini", release, {once:true}));
-      });
-    })))`);
-    await second.evaluate('document.getElementById("miniNewBtn").click()', true);
-    await second.waitFor('document.getElementById("miniLaunchStatus").offsetWidth && document.getElementById("miniLaunchStatus").textContent.includes("50")');
-    assert((await browser.findPages()).filter(isMini).length === 2, "Mini cap opened an excess popup");
-    await main.evaluate('dispatchEvent(new Event("qa-release-mini"))');
-    await second.evaluate('document.getElementById("miniFullAppBtn").click()', true);
-    await main.waitFor("document.hasFocus()");
-  }
   async function closeMini(page) {
     try {
       await page.evaluate(`document.dispatchEvent(new KeyboardEvent("keydown",
@@ -390,33 +434,29 @@ export async function verifyMiniWindow(main, browser, desktop) {
   assert(new URL((await browser.findPages()).find(p => p.id === reused.targetId).url).searchParams.get("slot") === "2", "Closed Mini slot was not reused");
   await reused.waitFor('document.documentElement?.dataset.engineReady === "true" && document.getElementById("miniTabStandardBtn").getAttribute("aria-selected") === "true"');
   await closeMini(reused);
-  if (desktop) {
-    const initialNative = await mini.evaluate('window.__TAURI__.core.invoke("get_launch_config")');
-    assert(initialNative.mini && initialNative.alwaysOnTop === false, "Mini window must open unpinned by default");
-    for (const pinned of [true, false]) {
-      await mini.evaluate('document.getElementById("miniPinBtn").click()');
-      await mini.waitFor('document.getElementById("miniPinBtn").getAttribute("aria-pressed") === "' + pinned + '"');
-      const native = await mini.evaluate('window.__TAURI__.core.invoke("get_launch_config")');
-      assert(native.mini && native.alwaysOnTop === pinned, "Native pin state disagrees with Mini button");
-      if (pinned) {
-        const ratio = await mini.evaluate(`(() => {
-          const style = getComputedStyle(document.getElementById("miniPinBtn"));
-          const luminance = color => color.match(/[0-9.]+/g).slice(0,3).map(Number).map(v => {
-            const s = v / 255;
-            return s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4;
-          }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-          if (style.backgroundColor === "rgba(0, 0, 0, 0)") return 0;
-          const a = luminance(style.color), b = luminance(style.backgroundColor);
-          return (Math.max(a,b) + .05) / (Math.min(a,b) + .05);
-        })()`);
-        assert(ratio >= 4.5, "Pinned Mini caption contrast: " + ratio);
-      }
+  const initialNative = await mini.evaluate('window.__TAURI__.core.invoke("get_launch_config")');
+  assert(initialNative.mini && initialNative.alwaysOnTop === false, "Mini window must open unpinned by default");
+  for (const pinned of [true, false]) {
+    await mini.evaluate('document.getElementById("miniPinBtn").click()');
+    await mini.waitFor('document.getElementById("miniPinBtn").getAttribute("aria-pressed") === "' + pinned + '"');
+    const native = await mini.evaluate('window.__TAURI__.core.invoke("get_launch_config")');
+    assert(native.mini && native.alwaysOnTop === pinned, "Native pin state disagrees with Mini button");
+    if (pinned) {
+      const ratio = await mini.evaluate(`(() => {
+        const style = getComputedStyle(document.getElementById("miniPinBtn"));
+        const luminance = color => color.match(/[0-9.]+/g).slice(0,3).map(Number).map(v => {
+          const s = v / 255;
+          return s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4;
+        }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+        if (style.backgroundColor === "rgba(0, 0, 0, 0)") return 0;
+        const a = luminance(style.color), b = luminance(style.backgroundColor);
+        return (Math.max(a,b) + .05) / (Math.min(a,b) + .05);
+      })()`);
+      assert(ratio >= 4.5, "Pinned Mini caption contrast: " + ratio);
     }
-    const invalidDoc = await mini.evaluate('window.__TAURI__.core.invoke("store_load", { name: "invalid" }).then(() => null, error => String(error))');
-    assert(invalidDoc === "unknown_doc", "Invalid desktop read did not reach the framework error callback");
-  } else {
-    assert(await mini.evaluate('document.getElementById("miniPinBtn").offsetWidth === 0'), "Web Mini exposes desktop pin control");
   }
+  const invalidDoc = await mini.evaluate('window.__TAURI__.core.invoke("store_load", { name: "invalid" }).then(() => null, error => String(error))');
+  assert(invalidDoc === "unknown_doc", "Invalid desktop read did not reach the framework error callback");
   await mini.evaluate('document.getElementById("miniFullAppBtn").click()', true);
   await main.waitFor("document.hasFocus()");
   await main.evaluate('document.getElementById("tabScientificBtn").click()');
@@ -555,7 +595,15 @@ async function runBootTests() {
 
     // Exercise the twelve-app instrument through its physical controls and live Rust engine.
     await verifyScientificUi(page);
+    await verifyScientificContinuation(browser);
+    await verifyScientificAssignment(browser);
+    await verifyGraphTrace(browser);
+    await verifyGraphVariables(browser);
+    await verifyScientificStartup(browser);
+    await verifyArabicExpressions(browser);
     await verifyInstrumentSession(browser);
+    await verifyOfflineUpdate(browser);
+    await verifyPhoneWorkspaces(browser);
 
     // Test Countdown + 42-cell mini calendar
     await page.evaluate(`(() => {
@@ -760,30 +808,19 @@ async function runBootTests() {
     assert(servedErrors.length === 0, `Served PWA console/page errors:\n${servedErrors.join("\n")}`);
     await page.close();
 
-    // Open the real named popup with override preferences, then reopen it by keyboard.
-    const opener = await browser.newPage();
-    await opener.goto(server.url + "/index.html?view=standard&theme=retro&lang=de");
-    await opener.waitFor('document.documentElement?.dataset.engineReady === "true" && document.documentElement.lang === "de"');
-    const miniPage = await verifyMiniWindow(opener, browser, false);
-    await miniPage.close();
-    await hitMiniShortcut(opener);
-    const reopened = await browser.waitForPage((t) => t.id !== miniPage.targetId && new URL(t.url).searchParams.get("mini") === "1");
-    await reopened.waitFor('document.documentElement?.dataset.engineReady === "true" && document.documentElement.dataset.surface === "mini"');
-    await reopened.close();
-    await opener.close();
-
-    // Legacy or insecure origins may lack Web Locks. Explain safe alternatives
-    // without spawning an uncounted popup or affecting the running calculator.
-    const legacy = await browser.newPage();
-    await legacy.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: 'Object.defineProperty(navigator, "locks", { value: undefined })',
-    });
-    await legacy.goto(server.url + "/index.html?lang=en&view=standard");
-    await legacy.waitFor('document.documentElement?.dataset.engineReady === "true"');
-    await legacy.evaluate('document.getElementById("miniPopoutBtn").click()', true);
-    await legacy.waitFor('document.getElementById("miniLaunchStatus").textContent.includes("Web Locks")');
-    assert(!(await browser.findPages()).some(target => new URL(target.url).searchParams.get("mini") === "1"), "Legacy browser opened an uncounted Mini");
-    await legacy.close();
+    for (const [layout, viewport, mini] of [
+      ["desktop", { width: 1280, height: 800 }, "1&slot=49"],
+      ["phone", { width: 390, height: 844, mobile: true }, "49"],
+    ]) {
+      const route = await browser.newPage();
+      try {
+        await route.setViewport(viewport);
+        await route.goto(server.url + "/index.html?mini=" + mini + "&hist=1&view=standard&lang=de");
+        await verifyRejectedMiniRoute(route, browser, "browser_pwa", layout);
+      } finally {
+        await route.close();
+      }
+    }
 
     // 3. HARD Desktop-CSP (`connect-src 'none'`) simulation + zero-raw-key DOM assertion
     const desktopCspPage = await browser.newPage();
@@ -819,12 +856,14 @@ async function runBootTests() {
             return JSON.stringify({ ok: "false", error: { code: "stub", field: null, message: "stub" } });
           }
         }
-      };`,
+      };
+      window.__TAURI_INTERNALS__ = { invoke: window.__TAURI__.core.invoke };`,
     });
     await desktopCspPage.goto(`${desktopCspServer.url}/index.html`);
-    await desktopCspPage.waitFor(`document.documentElement?.dataset.engineReady === "true" && document.documentElement.dataset.engineMode === "tauri"`);
-    // Verify 0 raw i18n keys across en, ar (RTL), de, ja, en-XA, ar-XB under strict connect-src 'none' Desktop CSP!
-    for (const loc of ["en", "ar", "de", "ja", "en-XA", "ar-XB"]) {
+    await desktopCspPage.waitFor(`document.documentElement?.dataset.engineReady === "true" &&
+      document.documentElement.dataset.engineMode === "tauri" && document.documentElement.dataset.host === "native_desktop"`);
+    // Change languages in place under the strict desktop CSP, including RTL.
+    for (const loc of [...SHIPPING_LOCALES, "en-XA", "ar-XB"]) {
       if (loc === "en-XA" || loc === "ar-XB") {
         // The preference picker lists the twelve shipping translations. Exercise QA
         // pseudo-locales through their supported launch parameter under the same CSP.
@@ -868,7 +907,9 @@ async function runBootTests() {
     // 4. Single-file offline HTML boot via file://
     const singlePage = await browser.newPage();
     await singlePage.setViewport({ width: 1280, height: 800 });
-    await singlePage.goto(pathToFileURL(OUT_SINGLE).href);
+    await singlePage.goto(pathToFileURL(OUT_SINGLE).href + "?mini=1&slot=49&hist=1&view=standard&lang=de");
+    await verifyRejectedMiniRoute(singlePage, browser, "single_file", "desktop");
+    await singlePage.goto(pathToFileURL(OUT_SINGLE).href + "?lang=en");
     await singlePage.waitFor(`document.documentElement?.dataset.engineReady === "true"`);
     await assertZeroRawI18nKeys(singlePage, "Single-File HTML");
 
@@ -902,12 +943,10 @@ async function runBootTests() {
     })()`);
     await singlePage.waitFor(`document.getElementById("betweenResult").textContent.includes("365 days")`);
 
-    const filePopup = await verifyMiniWindow(singlePage, browser, false);
-    await filePopup.close();
     await singlePage.evaluate('tabScientificBtn.click(); sciHomeBtn.click()');
-    await singlePage.waitFor('sciHomeGrid.querySelector("[data-app=graph3d]")?.dataset.option === "G"');
+    await singlePage.waitFor('sciHomeGrid.querySelector("[data-app=graph3d]")?.dataset.option === "9"');
     for (const type of ["keyDown","keyUp"]) await singlePage.send("Input.dispatchKeyEvent",
-      {type, key:"g", code:"KeyG", windowsVirtualKeyCode:71});
+      {type, key:"9", code:"Digit9", windowsVirtualKeyCode:57});
     const scope = "#sciWbSolverPane ";
     await singlePage.waitFor('document.querySelector("#card-scientific").dataset.lcdApp === "graph3d"');
     await singlePage.evaluate(`(() => {
@@ -938,7 +977,7 @@ async function runBootTests() {
     await rescuePage.close();
 
     console.log(
-      "browser-boot OK: served PWA (Web Worker WASM) + Desktop-CSP connect-src 'none' (0 raw i18n keys) + Mini Pop-Out + single-file file:// HTML + live Standard/Scientific/Date/Percent ops + 0 overflow (360/390/440/1280px) + 0 console/page errors + no-WASM rescue view verified."
+      "browser-boot OK: served PWA (Web Worker WASM) + Desktop-CSP connect-src 'none' (0 raw i18n keys) + rejected browser Mini routes and confirmed migration + single-file file:// HTML + live Standard/Scientific/Date/Percent ops + 0 overflow (360/390/440/1280px) + 0 console/page errors + no-WASM rescue view verified."
     );
   } finally {
     await browser.close();
@@ -947,10 +986,10 @@ async function runBootTests() {
   }
 }
 
-const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isMain = process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
 if (isMain) {
   runBootTests().catch((err) => {
-    console.error(`browser-boot FAIL: ${err.message}`);
+    console.error(`browser-boot FAIL: ${err.stack || err.message}`);
     process.exit(1);
   });
 }

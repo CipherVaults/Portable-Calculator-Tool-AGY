@@ -7,13 +7,25 @@
  * - Two-Store Undo Toast, Shared Note Modal, JSON Bundle Export/Import & CSV Formula Defense
  */
 
-import { engineCall, historySnapshot, getEngineMeta, getEngineMode, initEngine } from "./engine.js";
-import { byId, copyToClipboard, downloadTextFile, el } from "./dom.js";
-import { fitScientificMini, isFittedScientificMini, focusWebMain, openWebMini, registerWebMini } from "./mini-windows.js";
+import { bindDiagnostics } from "./diagnostics-ui.js";
+import { engineCall, fullHistoryResult, historySnapshot, getEngineMeta, getEngineMode, getEngineHealth, initEngine } from "./engine.js";
+import { savedWarnings } from "./tools/scientific-errors.js";
+import { drawSignature, savedWorksheetSource, worksheetApproximate, worksheetPreview, worksheetRelation } from "./tools/worksheet.js";
+import { drawGuideParagraph } from "./tools/worksheet-view.js";
+import { graphInputs, graphWorkingLines, savedFunctionGraph } from "./tools/function-recall.js";
+import { graphDiagnosticLabel } from "./tools/instrument-graph.js";
+import { connectDesktop } from "./desktop-session.js";
+import { byId, copyToClipboard, downloadTextFile, el, installCompositionHandling, percentageText, trapTabKey } from "./dom.js";
+import { platformCapabilities, observePlatform, unsupportedPlatform } from "./platform-capabilities.js";
+import { offerMiniMigration } from "./mini-migration.js";
+import { fitMiniTabs, fitScientificMini, isFittedScientificMini } from "./mini-windows.js";
 import {
   LOCALE_META,
   applyI18nToDom,
   formatLocalTimeHHMM,
+  getCurrentLocale,
+  getDigitsMode,
+  localizeDigits,
   loadI18n,
   normalizeLocale,
   setDigitsMode,
@@ -24,15 +36,19 @@ import {
 import { applyTheme, initThemeSystem, normalizeThemePreference, onThemeChange } from "./theme.js";
 import { initSpecimenView } from "./specimen.js";
 import {
+  MAX_BUNDLE_IMPORT_BYTES,
+  MAX_COUNTDOWNS,
   MAX_HISTORY_PROTECTED,
   MAX_HISTORY_UNPROTECTED,
   buildExportBundle,
   buildHistoryCsv,
   isProtectedEntry,
+  preflightExportBundle,
   pruneHistoryByRetention,
   validateImportBundle,
 } from "./storage-core.js";
 import {
+  commitCountdownEdit,
   DEFAULT_COUNTDOWNS,
   DEFAULT_SETTINGS,
   DEFAULT_STATE,
@@ -40,20 +56,27 @@ import {
   deleteHistoryEntriesBatch,
   deleteHistoryEntry,
   deleteNote,
+  exportGeometryFigures,
   getAllStoreStatuses,
+  getLastHistoryError,
   getStoreStatus,
+  importGeometryFigures,
   initializePortableSettings,
   loadAllNotesMap,
   loadDoc,
   loadHistoryEntries,
+  loadMemoryBank,
   loadNote,
   patchHistoryEntry,
   putHistoryEntriesBatch,
   putHistoryEntry,
   readChangedHistory,
+  restoreRawGeometryFigures,
   saveDoc,
+  saveMemoryBank,
   saveSettings,
   saveNote,
+  snapshotRawGeometryFigures,
 } from "./storage.js";
 import { getMarkMeta } from "./marks.js";
 import { createShortcutRegistry, isEditableTarget } from "./shortcuts.js";
@@ -75,17 +98,20 @@ import {
   normalizeTextScale,
 } from "./a11y-prefs.js";
 import { initFindPalette, paletteFold } from "./palette.js";
-import { mountIcon, mountThemeAppIcon } from "./icons.js";
+import { mountIcon } from "./icons.js";
 import { initHistoryDock } from "./history-dock.js";
 import {
   FOCUS_PRESETS,
   applyWorkspacePrefsToDom,
   normalizeFocusProfile,
   normalizeHistoryDockMode,
-  normalizeSciFinish,
   resolveVisibleTools,
+  sciFinishChoice,
+  sciStartChoice,
+  sciStartEdits,
 } from "./focus-profiles.js";
 
+const FALLBACK_APP_VERSION = "3.0.0-beta.1";
 const AUTO_SAVE_DEBOUNCE_MS = 800;
 const HISTORY_PAGE_SIZE = 60;
 const LS_MINI_BASIC_HIST = "pcalc:mini-basic-hist";
@@ -102,30 +128,30 @@ const RAW_I18N_KEY_RE =
 
 const STANDARD_NAV = [
   { href: "#card-standard", key: "nav.standard", calc: "standard", dot: "" },
-  { href: "#stdMemoryPanel", key: "nav.stdMemory", calc: "stdMemory", dot: "rail-dot-green" },
+  { href: "#stdMemoryPanel", key: "nav.stdMemory", calc: "stdMemory", dot: "rail-dot-secondary" },
   { href: "#historySection", key: "nav.history", calc: "history", dot: "rail-dot-milestone" },
 ];
 
 const SCIENTIFIC_NAV = [
   { href: "#card-scientific", key: "nav.scientific", calc: "scientific", dot: "" },
-  { href: "#sciMemoryPanel", key: "nav.sciMemory", calc: "sciMemory", dot: "rail-dot-green" },
+  { href: "#sciMemoryPanel", key: "nav.sciMemory", calc: "sciMemory", dot: "rail-dot-secondary" },
   { href: "#historySection", key: "nav.history", calc: "history", dot: "rail-dot-milestone" },
 ];
 
 const PROGRAMMER_NAV = [
   { href: "#card-programmer", key: "nav.progKeypad", calc: "programmer", dot: "" },
-  { href: "#progBitPanel", key: "nav.progBits", calc: "progBits", dot: "rail-dot-green" },
+  { href: "#progBitPanel", key: "nav.progBits", calc: "progBits", dot: "rail-dot-secondary" },
   { href: "#historySection", key: "nav.history", calc: "history", dot: "rail-dot-milestone" },
 ];
 
 const UNITS_NAV = [
   { href: "#card-units", key: "nav.unitLength", calc: "length", dot: "" },
-  { href: "#card-units", key: "nav.unitMass", calc: "mass", dot: "rail-dot-green" },
+  { href: "#card-units", key: "nav.unitMass", calc: "mass", dot: "rail-dot-secondary" },
   { href: "#card-units", key: "nav.unitTemperature", calc: "temperature", dot: "rail-dot-deadline" },
   { href: "#card-units", key: "nav.unitArea", calc: "area", dot: "rail-dot-milestone" },
   { href: "#card-units", key: "nav.unitVolume", calc: "volume", dot: "rail-dot-work" },
   { href: "#card-units", key: "nav.unitSpeed", calc: "speed", dot: "rail-dot-personal" },
-  { href: "#card-units", key: "nav.unitTime", calc: "time", dot: "rail-dot-green" },
+  { href: "#card-units", key: "nav.unitTime", calc: "time", dot: "rail-dot-secondary" },
   { href: "#card-units", key: "nav.unitData", calc: "data", dot: "rail-dot-milestone" },
   { href: "#card-units", key: "nav.unitEnergy", calc: "energy", dot: "" },
   { href: "#card-units", key: "nav.unitPower", calc: "power", dot: "rail-dot-urgent" },
@@ -136,28 +162,28 @@ const UNITS_NAV = [
 
 const GRAPHING_NAV = [
   { href: "#card-graph-plot", key: "nav.graphPlot", calc: "graph-plot", dot: "" },
-  { href: "#graphFunctionsPanel", key: "nav.graphFunctions", calc: "graph-functions", dot: "rail-dot-green" },
+  { href: "#graphFunctionsPanel", key: "nav.graphFunctions", calc: "graph-functions", dot: "rail-dot-secondary" },
   { href: "#card-graph-table", key: "nav.graphTable", calc: "graph-table", dot: "rail-dot-milestone" },
   { href: "#historySection", key: "nav.history", calc: "history", dot: "rail-dot-personal" },
 ];
 
 const DATE_NAV = [
   { href: "#card-countdown", key: "nav.countdown", calc: "countdown", dot: "" },
-  { href: "#card-between", key: "nav.between", calc: "between", dot: "rail-dot-green" },
+  { href: "#card-between", key: "nav.between", calc: "between", dot: "rail-dot-secondary" },
   { href: "#card-add", key: "nav.add", calc: "add", dot: "rail-dot-milestone" },
   { href: "#card-business", key: "nav.business", calc: "business", dot: "rail-dot-work" },
   { href: "#card-age", key: "nav.age", calc: "age", dot: "rail-dot-personal" },
-  { href: "#card-info", key: "nav.info", calc: "info", dot: "rail-dot-green" },
+  { href: "#card-info", key: "nav.info", calc: "info", dot: "rail-dot-secondary" },
   { href: "#historySection", key: "nav.history", calc: "history", dot: "rail-dot-milestone" },
 ];
 
 const PERCENT_NAV = [
   { href: "#card-change", key: "nav.change", calc: "change", dot: "" },
-  { href: "#card-percent", key: "nav.percent", calc: "percent", dot: "rail-dot-green" },
+  { href: "#card-percent", key: "nav.percent", calc: "percent", dot: "rail-dot-secondary" },
   { href: "#card-what", key: "nav.what", calc: "what", dot: "rail-dot-milestone" },
   { href: "#card-discount", key: "nav.discount", calc: "discount", dot: "rail-dot-personal" },
   { href: "#card-base", key: "nav.base", calc: "base", dot: "rail-dot-work" },
-  { href: "#card-markup", key: "nav.markup", calc: "markup", dot: "rail-dot-green" },
+  { href: "#card-markup", key: "nav.markup", calc: "markup", dot: "rail-dot-secondary" },
   { href: "#card-tax", key: "nav.tax", calc: "tax", dot: "" },
   { href: "#card-tip", key: "nav.tip", calc: "tip", dot: "rail-dot-milestone" },
   { href: "#historySection", key: "nav.history", calc: "history", dot: "rail-dot-milestone" },
@@ -195,6 +221,7 @@ function makeEntryId() {
 }
 
 function showRescueView(reason) {
+  window.pcalcOpening?.finish();
   delete document.documentElement.dataset.settingsPending;
   const rescue = byId("rescuePanel");
   const detail = byId("rescueDetail");
@@ -203,6 +230,53 @@ function showRescueView(reason) {
   if (rescue) rescue.classList.remove("hidden");
   if (main) main.classList.add("hidden");
   document.documentElement.dataset.engineReady = "error";
+}
+
+function visibleTool(tool, visible) {
+  const tab = tool === "graphing" ? "scientific" : tool;
+  return visible.includes(tab) ? tool : visible[0] || tool;
+}
+
+// Start the two background images before the first expensive layout.
+// The single-file edition already carries them in its inline stylesheet.
+function prepareInstrumentFinish(tool, settings) {
+  if ((tool !== "scientific" && tool !== "graphing") || !document.querySelector("script[data-split-styles]") ||
+      matchMedia("(forced-colors: active)").matches) return;
+  const finish = sciFinishChoice(settings);
+  const ready = ["shell", "caps"].map(part => {
+    const image = new Image();
+    image.src = "./materials/agy-" + finish + "-" + part + ".webp";
+    return image.decode?.();
+  });
+  // Budget at most 40 ms alongside the progress frame. A missing or slow
+  // decorative image must never hold a calculator behind the splash.
+  return new Promise(resolve => {
+    const guard = setTimeout(resolve, 40);
+    const finishWait = () => { clearTimeout(guard); resolve(); };
+    Promise.all(ready).then(finishWait, finishWait);
+  });
+}
+
+// Leave the controls out of layout while painting the last progress stage.
+// A suspended tab or WebView may withhold animation frames indefinitely.
+async function prepareWorkspace(opening, tool, settings) {
+  const finishReady = prepareInstrumentFinish(tool, settings);
+  opening?.advance(5, true);
+  if (opening?.visible() && !document.hidden && performance.now() >= 500) {
+    await new Promise(resolve => {
+      let afterFrame;
+      const frame = requestAnimationFrame(() => { afterFrame = setTimeout(done, 0); });
+      const fallback = setTimeout(done, 120);
+      function done() {
+        cancelAnimationFrame(frame);
+        clearTimeout(afterFrame);
+        clearTimeout(fallback);
+        resolve();
+      }
+    });
+  }
+  if (finishReady) await finishReady;
+  document.documentElement.removeAttribute("data-boot-wait");
 }
 
 async function detectLaunchContext() {
@@ -228,6 +302,7 @@ async function detectLaunchContext() {
     params.get("specimen") === "true" ||
     window.location.hash === "#/specimen";
   let alwaysOnTop = false;
+  let desktopTray = false;
 
   const invoke = window.__TAURI__?.core?.invoke;
   if (typeof invoke === "function") {
@@ -235,14 +310,17 @@ async function detectLaunchContext() {
       const cfg = await invoke("get_launch_config");
       if (cfg && typeof cfg === "object") {
         if (cfg.mini) mini = true;
+        desktopTray = cfg.desktopTray === true;
         if (!view && typeof cfg.view === "string" && VALID_TOOLS.has(cfg.view)) {
           view = cfg.view;
         }
-        if (!theme && typeof cfg.theme === "string") {
+        // A promoted or secondary Mini gets its own explicit flags in
+        // its route. The original process may have started hours earlier.
+        if (!mini && !theme && typeof cfg.theme === "string") {
           const parsedTheme = normalizeThemePreference(cfg.theme);
           if (parsedTheme) theme = parsedTheme;
         }
-        if (!lang && typeof cfg.lang === "string") {
+        if (!mini && !lang && typeof cfg.lang === "string") {
           const parsedLang = normalizeLocale(cfg.lang);
           if (parsedLang) lang = parsedLang;
         }
@@ -256,7 +334,17 @@ async function detectLaunchContext() {
       // ignore if command unavailable
     }
   }
-  return { mini, view, theme, lang, digits, miniHist, scale, contrast, specimen, alwaysOnTop };
+  const legacyMiniSlot = /^(?:[1-9]|[1-4]\d|50)$/.test(params.get("mini") || "");
+  const rejectedMini = (mini || legacyMiniSlot) && platformCapabilities().miniWindows === "unavailable";
+  if (rejectedMini) {
+    const route = new URL(window.location.href);
+    for (const key of ["mini", "slot", "hist"]) route.searchParams.delete(key);
+    route.searchParams.set("view", "scientific");
+    window.history.replaceState(window.history.state, "", route.href);
+    mini = false;
+    view = "scientific";
+  }
+  return { mini, rejectedMini: rejectedMini ? unsupportedPlatform() : null, view, theme, lang, digits, miniHist, scale, contrast, specimen, alwaysOnTop, desktopTray };
 }
 
 async function runTauriSmokeTestIfRequested() {
@@ -336,18 +424,216 @@ async function runTauriSmokeTestIfRequested() {
   }
 }
 
-function registerServiceWorkerIfServed() {
-  if (window.__TAURI__) return;
-  if (window.location.protocol !== "https:" && window.location.protocol !== "http:") return;
-  if (!("serviceWorker" in navigator)) return;
-  if (document.getElementById("pcalc-wasm-b64")) return;
-  navigator.serviceWorker.register("./sw.js").catch(() => {
-    // Non-fatal on restricted environments
-  });
+async function registerServiceWorkerIfServed(save) {
+  if (platformCapabilities().hostClass !== "browser_pwa" || !navigator.serviceWorker ||
+      !["http:", "https:"].includes(location.protocol)) return;
+  try {
+    const workers = navigator.serviceWorker;
+    const registration = await workers.register("./sw.js");
+    const message = el("span", { text: t("platform.updateReady"), dataset: { i18n: "platform.updateReady" } });
+    const button = el("button", { type: "button", className: "utility-btn", text: t("platform.saveReload"),
+      dataset: { i18n: "platform.saveReload" } });
+    const notice = el("section", { className: "settings-status", attrs: { role: "status" } }, [message, button]);
+    let offered = null;
+    let requested = null;
+    const available = () => {
+      const next = registration.waiting;
+      // WebKit can briefly expose the first installation as waiting while
+      // it takes control. An update must replace a distinct active worker.
+      return next?.state === "installed" && registration.active?.state === "activated" &&
+        workers.controller && workers.controller !== next && registration.active !== next ? next : null;
+    };
+    const offer = () => {
+      const next = available();
+      if (next === offered) return;
+      offered = next;
+      if (!next) {
+        notice.remove();
+        return;
+      }
+      message.dataset.i18n = "platform.updateReady";
+      message.textContent = t("platform.updateReady");
+      button.disabled = false;
+      if (!notice.isConnected) byId("miniLaunchStatus").after(notice);
+    };
+    const watch = () => {
+      registration.installing?.addEventListener("statechange", offer);
+      offer();
+    };
+    registration.waiting?.addEventListener("statechange", offer);
+    registration.addEventListener("updatefound", watch);
+    watch();
+    workers.addEventListener("controllerchange", () => {
+      if (requested && workers.controller === requested) location.reload();
+      else offer();
+    });
+    workers.addEventListener("message", event => {
+      if (requested && event.source === requested && event.data === "pcalc-other-tabs") {
+        requested = null;
+        button.disabled = false;
+        message.dataset.i18n = "platform.otherTabs";
+        message.textContent = t("platform.otherTabs");
+      }
+    });
+    button.addEventListener("click", async () => {
+      const target = offered;
+      if (!target || available() !== target) return offer();
+      button.disabled = true;
+      let saved = false;
+      try { saved = await save(); } catch { /* Keep the current session. */ }
+      if (target !== offered || available() !== target) return offer();
+      if (!saved) {
+        button.disabled = false;
+        message.dataset.i18n = "platform.saveFailed";
+        message.textContent = t("platform.saveFailed");
+        return;
+      }
+      requested = target;
+      target.postMessage("pcalc-activate-saved");
+    });
+  } catch { /* Offline use and file-based boot remain available. */ }
 }
 
+// The route a cold native Mini opens with, as built by the desktop shell.
+const PROMOTED_MINI_ROUTE =
+  /^\?mini=1&slot=(?:[1-9]|[1-4]\d|50)&view=(?:standard|scientific)(?:&[A-Za-z]+=[A-Za-z0-9-]+)*$/;
+
+// A pre-warmed standby Mini parks here, hidden, before it reads any setting,
+// history row or slot session. Promotion hands it the route a cold Mini would
+// have opened with, so the rest of boot runs unchanged on current data.
+async function awaitMiniPromotion() {
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (typeof invoke !== "function" || !new URLSearchParams(window.location.search).has("standby")) return;
+  let promotion;
+  try {
+    promotion = await invoke("mini_standby_wait");
+  } catch {
+    // Retired at shutdown: stay parked until the window closes.
+    await new Promise(() => {});
+  }
+  if (!promotion || typeof promotion.route !== "string" || !PROMOTED_MINI_ROUTE.test(promotion.route)) return;
+  window.history.replaceState(null, "", window.location.pathname + promotion.route);
+  window.pcalcPrepaint?.();
+  performance.mark("pcalc:mini-promoted");
+}
+
+// A frame callback can fire before WebView2 has composited any content.
+// Wait for both the mounted layout and a contentful paint where supported.
+// The timer also handles runtimes that suspend hidden-window frame callbacks.
+function revealNativeWindow(opening = false) {
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (typeof invoke !== "function") return;
+  let sent = false;
+  let layout = false;
+  let painted = false;
+  let observer;
+  const ready = reason => {
+    if (sent) return;
+    sent = true;
+    clearTimeout(timer);
+    observer?.disconnect();
+    if (opening) {
+      if (window.pcalcOpening?.visible()) invoke("window_ready").catch(() => {});
+      return;
+    }
+    performance.mark("pcalc:reveal-" + reason);
+    if (document.body.classList.contains("is-mini-mode")) performance.mark("pcalc:mini-ready");
+    invoke("window_ready").catch(() => {});
+  };
+  const canObserve = window.PerformanceObserver?.supportedEntryTypes?.includes("paint");
+  // A new Windows profile can spend more than half a second compiling
+  // shaders. A fully suspended host needs a short fallback instead.
+  const timer = setTimeout(() => ready("timeout"),
+    canObserve && document.visibilityState === "visible" ? 1200 : 250);
+  if (canObserve) {
+    observer = new PerformanceObserver(entries => {
+      if (!entries.getEntriesByName("first-contentful-paint").length) return;
+      painted = true;
+      performance.mark("pcalc:content");
+      if (layout) ready("paint");
+    });
+    observer.observe({ type: "paint", buffered: true });
+  }
+  document.body.getBoundingClientRect();
+  document.fonts.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+    layout = true;
+    performance.mark("pcalc:layout");
+    if (painted || !observer) ready("layout");
+  })));
+}
+
+let diagnosticPanel;
 async function boot() {
+  installCompositionHandling();
+  observePlatform();
+  const nativeWindows = platformCapabilities().miniWindows === "available";
+  for (const template of document.querySelectorAll("template[data-native-controls]")) {
+    if (nativeWindows) template.replaceWith(template.content);
+    else template.remove();
+  }
+  await awaitMiniPromotion();
+  const opening = window.pcalcOpening;
+  const showProgress = () => revealNativeWindow(true);
+  if (nativeWindows) {
+    if (opening?.visible()) showProgress();
+    else window.addEventListener("pcalc-opening-visible", showProgress, { once: true });
+  }
+  opening?.advance(2);
+  if (window.pcalcStyles && !await window.pcalcStyles) {
+    window.pcalcStartupHelp();
+    if (nativeWindows) revealNativeWindow();
+    return;
+  }
+  const shell = document.getElementById("pctPendingShell");
+  if (shell) {
+    // Without prepaint there is no stylesheet watcher. Wait for a pending
+    // print-media sheet, then require both styles before exposing controls.
+    if (!window.pcalcStyles) {
+      const launchStyle = document.querySelector('link[rel="stylesheet"][href="./styles/launch.css"]');
+      const workspace = document.querySelector("link[data-workspace-style]");
+      // A failed request may leave a sheet object whose rules cannot be read.
+      function styled() {
+        try {
+          return Boolean(launchStyle?.sheet?.cssRules.length && workspace?.sheet?.cssRules.length);
+        } catch {
+          return false;
+        }
+      }
+      if (!styled() && document.readyState !== "complete") {
+        await new Promise(resolve => window.addEventListener("load", resolve, { once: true }));
+      }
+      if (!styled()) {
+        document.documentElement.dataset.engineReady = "error";
+        const retry = document.querySelector("#pctFirstWait [data-script-retry]");
+        retry.setAttribute("visibility", "visible");
+        retry.querySelector("a").focus();
+        if (nativeWindows) revealNativeWindow();
+        return;
+      }
+      workspace.media = "all";
+    }
+    shell.replaceWith(...shell.childNodes);
+  }
+  // A parked Mini has no session. Start measuring only on promotion.
+  try {
+    diagnosticPanel = bindDiagnostics(() => {
+      const capabilities = platformCapabilities();
+      return {
+        host: capabilities.hostClass, layout: capabilities.layoutClass,
+        engine: getEngineMode(), workerRestarts: getEngineHealth().restartCount,
+        version: getEngineMeta()?.app || FALLBACK_APP_VERSION,
+        protectedDocuments: getAllStoreStatuses().filter(status => status.readOnly).length,
+      };
+    });
+  } catch {
+    // A reporting failure cannot prevent calculation.
+    byId("diagnosticSection")?.setAttribute("hidden", "");
+  }
   const launch = await detectLaunchContext();
+  for (const template of document.querySelectorAll("template[data-desktop-session]")) {
+    if (launch.desktopTray) template.replaceWith(template.content);
+    else template.remove();
+  }
   initThemeSystem(launch.theme || null, { persistLocal: !launch.theme });
   initA11yPrefs({ scale: launch.scale, contrast: launch.contrast });
   await loadI18n(launch.lang || null, launch.digits || null, { persistLocal: false });
@@ -363,25 +649,19 @@ async function boot() {
   document.body.classList.toggle("is-tauri-desktop", Boolean(window.__TAURI__));
   document.documentElement.dataset.surface = isMiniMode ? "mini" : "main";
 
-  function syncThemeAppIcons() {
-    const resolvedTheme = document.documentElement.dataset.theme || "terminal";
-    mountThemeAppIcon(byId("appThemeIcon"), resolvedTheme, 24);
-    mountThemeAppIcon(byId("miniThemeIcon"), resolvedTheme, 18);
-    mountThemeAppIcon(byId("aboutThemeIcon"), resolvedTheme, 44);
-    mountIcon(byId("settingsBtnIcon"), "gear", 15);
-    mountIcon(byId("manualTopIcon"), "manual", 14);
-    mountIcon(byId("dockToggleIcon"), "clock", 15);
-    mountIcon(byId("miniPinIcon"), "pin", 14);
-    mountIcon(byId("miniHistoryIcon"), "clock", 14);
-    mountIcon(byId("clearHistoryTrashIcon"), "trash", 15);
-    mountIcon(byId("winMinGlyph"), "winMin", 11);
-    mountIcon(byId("winMaxGlyph"), "winMax", 11);
-    mountIcon(byId("winCloseGlyph"), "winClose", 11);
-    mountIcon(byId("miniWinMinGlyph"), "winMin", 10);
-    mountIcon(byId("miniWinMaxGlyph"), "winMax", 10);
-    mountIcon(byId("miniWinCloseGlyph"), "winClose", 10);
-  }
-  syncThemeAppIcons();
+  // The shell glyphs follow CSS tokens. Keep the current maximize/restore glyph on theme changes.
+  mountIcon(byId("settingsBtnIcon"), "gear", 15);
+  mountIcon(byId("manualTopIcon"), "manual", 14);
+  mountIcon(byId("dockToggleIcon"), "clock", 15);
+  mountIcon(byId("miniPinIcon"), "pin", 14);
+  mountIcon(byId("miniHistoryIcon"), "clock", 14);
+  mountIcon(byId("clearHistoryTrashIcon"), "trash", 15);
+  mountIcon(byId("winMinGlyph"), "winMin", 11);
+  mountIcon(byId("winMaxGlyph"), "winMax", 11);
+  mountIcon(byId("winCloseGlyph"), "winClose", 11);
+  mountIcon(byId("miniWinMinGlyph"), "winMin", 10);
+  mountIcon(byId("miniWinMaxGlyph"), "winMax", 10);
+  mountIcon(byId("miniWinCloseGlyph"), "winClose", 10);
 
   // Wire custom frameless desktop window chrome (decorations: false on Tauri)
   (function wireFramelessChrome() {
@@ -452,33 +732,54 @@ async function boot() {
     status.textContent = t(key || "mini.unavailable");
     status.classList.remove("hidden");
   }
-  if (isMiniMode && !window.__TAURI__) {
-    try {
-      await registerWebMini();
-    } catch (error) {
-      showMiniLaunchStatus(error);
-      return;
-    }
+  if (launch.rejectedMini || history.state?.importedMini) {
+    const notice = byId("miniLaunchStatus");
+    notice.dataset.i18n = launch.rejectedMini ? "platform.miniRoute" : "platform.miniImported";
+    notice.textContent = t(notice.dataset.i18n);
+    if (history.state?.importedMini) history.replaceState({ ...history.state, importedMini: false }, "");
+    notice.classList.remove("hidden");
   }
 
   try {
+    opening?.advance(3);
     await initEngine();
   } catch (err) {
-    showRescueView(err instanceof Error ? err.message : String(err));
+    showRescueView(t("diagnostic.boot"));
+    diagnosticPanel?.rescue("engine_start");
+    if (nativeWindows) revealNativeWindow();
     await runTauriSmokeTestIfRequested();
     return;
   }
 
+  opening?.advance(4);
   let [settings, state, countdownsDoc, histLoad] = await Promise.all([
     initializePortableSettings(readContrastMirror()),
     loadDoc("state", DEFAULT_STATE),
     loadDoc("countdowns", DEFAULT_COUNTDOWNS),
     loadHistoryEntries(),
   ]);
-  async function writeSettings(fields) {
+  // Track writes already underway when a Windows close request arrives.
+  // Only the originating window should commit its pending work.
+  const pendingWrites = new Set();
+  function trackWrite(operation) {
+    if (launch.desktopTray) {
+      pendingWrites.add(operation);
+      const done = () => pendingWrites.delete(operation);
+      operation.then(done, done);
+    }
+    return operation;
+  }
+
+  function writeSettings(fields) {
+    return trackWrite(commitSettings(fields));
+  }
+  async function commitSettings(fields) {
     const saved = await saveSettings(fields);
     if (!saved) return false;
     for (const key of Object.keys(fields)) settings[key] = saved[key];
+    // An older read cannot undo this window's successful edit. If a read
+    // is in progress, repeat it to include other fields changed by a peer.
+    if (displayReading) reconcileDisplayPreferences();
     return true;
   }
   const settingsStatus = getStoreStatus("settings");
@@ -486,7 +787,13 @@ async function boot() {
   applyContrastPref(launch.contrast || (hasDurableContrast ? settings.contrast : readContrastMirror()) || "high", {
     persistLocal: !launch.contrast && hasDurableContrast,
   });
-  delete document.documentElement.dataset.settingsPending;
+  let activeTool = isMiniMode
+    ? (launch.view || settings.miniDefaultMode) === "scientific" ? "scientific" : "standard"
+    : launch.view || (VALID_TOOLS.has(state.lastRoute) ? state.lastRoute : "date");
+  const firstTool = isMiniMode ? activeTool : visibleTool(activeTool, resolveVisibleTools(settings));
+  await prepareWorkspace(opening, firstTool, settings);
+  // Delay the native surface until the requested view has mounted.
+  if (!nativeWindows) delete document.documentElement.dataset.settingsPending;
   let historyEntries = histLoad.entries;
 
   if (!settings.dateCalendar) settings.dateCalendar = structuredClone(DEFAULT_SETTINGS.dateCalendar);
@@ -497,7 +804,6 @@ async function boot() {
   if (!settings.digits) settings.digits = "latin";
   if (!settings.miniDefaultMode) settings.miniDefaultMode = "standard";
   settings.focusProfile = normalizeFocusProfile(settings.focusProfile);
-  settings.sciFinish = normalizeSciFinish(settings.sciFinish);
   settings.historyDock = normalizeHistoryDockMode(settings.historyDock);
   if (!Array.isArray(settings.visibleTools)) settings.visibleTools = [];
   if (typeof settings.tactileKeys !== "boolean") settings.tactileKeys = true;
@@ -530,11 +836,8 @@ async function boot() {
     }
   }
 
-  let activeTool = isMiniMode
-    ? (launch.view || settings.miniDefaultMode) === "scientific" ? "scientific" : "standard"
-    : launch.view || (VALID_TOOLS.has(state.lastRoute) ? state.lastRoute : "date");
-
-  let sharedMemoryBank = { slots: [] };
+  let sharedMemoryBank = loadMemoryBank();
+  let scientificTool = null;
   let historyVisibleLimit = HISTORY_PAGE_SIZE;
   const expandedWorkingIds = new Set();
   const pendingParentByCard = new Map();
@@ -586,16 +889,12 @@ async function boot() {
             btn.setAttribute("aria-pressed", String(on));
           });
         }
-        if (isMiniMode && ev.data?.type === "mini_preferences") {
-          const theme = normalizeThemePreference(ev.data.theme);
-          const lang = normalizeLocale(ev.data.lang);
-          if (theme) applyTheme(theme, { persistLocal: false });
-          if (lang) setLocale(lang, { persistLocal: false });
-          refreshLocalizedUi();
-        }
         if (ev.data && ev.data.type === "history_updated") {
           const ids = ev.data.ids;
           await reloadSharedHistory(Array.isArray(ids) && ids.length <= 64 && ids.every((id) => typeof id === "string") ? ids : null);
+        }
+        if (ev.data && ev.data.type === "memory_updated" && ev.data.bank) {
+          setSharedMemoryBank(ev.data.bank, { persist: false, broadcast: false });
         }
       });
     } catch {
@@ -861,22 +1160,58 @@ async function boot() {
     banner.replaceChildren(
       el("span", {
         className: "lineage-text",
-        text: t("history.rerunBanner", { expr: parentEntry.expression }),
+        text: t("history.rerunBanner", { expr: historyFormula(parentEntry) }),
       }),
       cancelBtn
     );
   }
 
+  // Keep saved records intact. Display the same unambiguous spelling
+  // that Calculate will restore, including in the working steps.
+  function historyFormula(entry, line = entry.expression) {
+    if (entry.tool !== "scientific") return line;
+    const input = historySnapshot(entry)?.inputs || entry.inputs;
+    return input?.expression ? savedWorksheetSource(line, input) : line;
+  }
   function renderWorkingPanel(entry) {
     const ref = entry.ref && typeof entry.ref === "object" ? entry.ref : null;
-    const lines = historySnapshot(entry)?.steps?.length ? historySnapshot(entry).steps :
+    const snapshot = historySnapshot(entry);
+    const input = snapshot?.inputs || entry.inputs;
+    const graph = entry.tool === "scientific" && savedFunctionGraph(input);
+    // Older rows used an equals sign for a sampled point or showed the
+    // previous scalar Ans for list results. Rebuild from the snapshot alone.
+    const special = entry.tool === "scientific" && snapshot?.mode === "runmat" &&
+      typeof input?.special === "string" && input.special;
+    const lines = graph ? graphWorkingLines(graph, input.expression, snapshot?.result ?? entry.result,
+      graphInputs(input.expression, input.angleUnit, input.ans, input.capsule?.bindingsSnapshot)) :
+      special ? [(input.expression || entry.expression) + worksheetRelation(input.capsule) + worksheetPreview(special)] :
+      snapshot?.steps?.length ? snapshot.steps :
       Array.isArray(ref?.traceLines) && ref.traceLines.length > 0
         ? ref.traceLines
         : [entry.expression + " → " + entry.result];
     const listItems = entry.tool === "units" && unitsTool
       ? unitsTool.traceRows(lines, entry.inputs).map(row => el("li", {}, [row]))
-      : lines.map((line) => el("li", { className: "num-ltr", text: String(line) }));
+      : lines.map((line, index) => {
+        if (graph) return el("li", { text: localizeDigits(line), attrs: { dir: "auto" } });
+        if (entry.tool === "graphing" && index >= 2) {
+          const label = graphDiagnosticLabel(String(line), t);
+          if (label !== line) return el("li", { text: label, attrs: { dir: "auto" } });
+        }
+        const item = el("li", { className: "num-ltr", text: historyFormula(entry, String(line)) });
+        return entry.tool === "percent" ? percentageText(item) : item;
+      });
     const metaNodes = [];
+    if (graph || entry.tool === "percent") {
+      const copy = el("button", { type: "button", className: "utility-btn", text: t("action.copySteps") });
+      const status = el("span", { attrs: { role: "status" } });
+      copy.addEventListener("click", async () => {
+        const text = (graph ? [...lines, ...savedWarnings(input.capsule)] : lines).join("\n");
+        const ok = await copyToClipboard(text);
+        status.textContent = ok ? t("action.copied") : t("sci.copyFailed");
+        if (ok) window.setTimeout(() => { status.textContent = ""; }, 1800);
+      });
+      metaNodes.push(el("div", { className: "working-copy" }, [copy, status]));
+    }
     if (ref?.clockAnchor) {
       const a = ref.clockAnchor;
       const anchorText = a.nowDate
@@ -910,6 +1245,11 @@ async function boot() {
 
   let visibleHistoryRows = new Map();
   let matchingHistoryEntries = [];
+  let historyProtectedCount = 0;
+  let historyUnprotectedCount = 0;
+  let historyRenderedFilter = null;
+  let historyMoreBtn = null;
+  let historyMoreRemaining = 0;
   function canRestoreHistoryEntry(entry) {
     return !isMiniMode || ["standard", "scientific", "graphing"].includes(entry.tool);
   }
@@ -926,7 +1266,7 @@ async function boot() {
   }
 
   // Shared by the History row "restore" button and the Find palette.
-  async function restoreHistoryEntry(entry) {
+  async function restoreHistoryEntry(entry, recalculate = false) {
     if (!canRestoreHistoryEntry(entry)) return null;
     if (entry.tool !== activeTool) {
       setActiveTool(entry.tool, true);
@@ -937,20 +1277,26 @@ async function boot() {
     if (entry.tool === "date") cardId = await dateTool.restoreEntry(entry);
     else if (entry.tool === "percent") cardId = await percentTool.restoreEntry(entry);
     else if (entry.tool === "standard") cardId = await standardTool.restoreEntry(entry);
-    else if (entry.tool === "scientific") cardId = await scientificTool.restoreEntry(entry);
+    else if (entry.tool === "scientific") cardId = await scientificTool.restoreEntry(entry, recalculate);
     else if (entry.tool === "programmer") cardId = await programmerTool.restoreEntry(entry);
     else if (entry.tool === "units") cardId = await unitsTool.restoreEntry(entry);
     else if (entry.tool === "graphing") {
       const input = historySnapshot(entry)?.inputs || entry.inputs || {};
       const graphApp = ["polar","parametric"].includes(input.plotType) ? "projected" : "graph";
       scientificTool.setMode(input.instrumentApp || graphApp);
-      await graphingTool.restoreEntry(entry);
+      await graphingTool.restoreEntry(entry, { recalculate, angleUnit: scientificTool.settings().angleUnit });
+      if (input.capsule && !recalculate) scientificTool.showOriginal(entry);
       cardId = "card-scientific";
     }
     if (cardId) {
       setCardLineageIndicator(cardId, entry);
       const card = byId(cardId);
-      if (card) focusRestoredCard(card);
+      // A drawer can cover the entire workspace. Only dismiss it once
+      // the restored card exists and its tool is still the visible one.
+      if (card && !card.closest(".tool-view.hidden")) {
+        historyDock?.dismissForRestore();
+        focusRestoredCard(card);
+      }
     }
     return cardId;
   }
@@ -965,8 +1311,10 @@ async function boot() {
   }
 
   function historyHaystack(entry) {
+    const raw = entry.expression || "";
+    const display = /\bRanNorm#/i.test(raw) ? historyFormula(entry) : raw;
     return (
-      (entry.expression || "").toLowerCase() +
+      raw.toLowerCase() + (display !== raw ? " " + display.toLowerCase() : "") +
       " " +
       (entry.result || "").toLowerCase() +
       " " +
@@ -976,11 +1324,362 @@ async function boot() {
     );
   }
 
-  function renderHistory(reuseRows = false) {
+  function currentHistoryFilter() {
     const rawModeFilter = historyModeFilter?.value || "current";
-    const modeFilter = rawModeFilter === "current" ? activeTool : rawModeFilter;
-    const calcFilter = historyFilter.value || "all";
-    const query = (historySearch?.value || "").trim().toLowerCase();
+    return {
+      modeFilter: rawModeFilter === "current" ? activeTool : rawModeFilter,
+      calcFilter: historyFilter.value || "all",
+      query: (historySearch?.value || "").trim().toLowerCase(),
+    };
+  }
+
+  function entryMatchesHistoryFilter(entry, filter, isProtected) {
+    if (filter.modeFilter === "pinned") {
+      if (!isProtected) return false;
+    } else if (filter.modeFilter !== "all") {
+      if (entry.tool !== filter.modeFilter && !(entry.tool === "graphing" && filter.modeFilter === "scientific")) {
+        return false;
+      }
+    }
+    if (filter.calcFilter !== "all" && entry.calculator !== filter.calcFilter) return false;
+    if (filter.query && !historyHaystack(entry).includes(filter.query)) return false;
+    return true;
+  }
+
+  function updateHistoryHeaderCounts(matchedLength) {
+    historyCount.textContent = t("label.historyCountCap", {
+      total: historyEntries.length,
+      prot: historyProtectedCount,
+      maxProt: MAX_HISTORY_PROTECTED,
+      unprot: historyUnprotectedCount,
+      maxUnprot: MAX_HISTORY_UNPROTECTED,
+    });
+    const dockStatusEl = byId("dockHistoryStatusText");
+    if (dockStatusEl) {
+      const modeBadgeText = settings.historyMode !== "manual" ? t("history.modeAutoBadge") : t("history.modeManualBadge");
+      dockStatusEl.textContent = modeBadgeText + " · " + matchedLength + " / " + historyEntries.length;
+    }
+    if (historySection) {
+      historySection.dataset.totalEntries = String(historyEntries.length);
+    }
+  }
+
+  function ensureHistoryMoreButton(remaining) {
+    if (remaining <= 0) {
+      if (historyMoreBtn) {
+        historyMoreBtn.remove();
+        historyMoreBtn = null;
+        historyMoreRemaining = 0;
+      }
+      return null;
+    }
+    if (!historyMoreBtn) {
+      historyMoreBtn = el("button", {
+        type: "button",
+        className: "history-load-more",
+        text: t("history.loadMore", { count: remaining }),
+      });
+      historyMoreBtn.addEventListener("click", () => {
+        historyVisibleLimit += HISTORY_PAGE_SIZE;
+        renderHistory(true);
+      });
+      historyMoreRemaining = remaining;
+    } else if (historyMoreRemaining !== remaining) {
+      historyMoreBtn.textContent = t("history.loadMore", { count: remaining });
+      historyMoreRemaining = remaining;
+    }
+    return historyMoreBtn;
+  }
+
+  function buildHistoryRow(entry, isLatest) {
+    const isExpanded = expandedWorkingIds.has(entry.id);
+    const isProtected = isProtectedEntry(entry);
+    const markMeta = getMarkMeta(entry.mark);
+
+    const pinBtn = el("button", {
+      type: "button",
+      className: entry.pinned ? "hcard-star-btn is-pinned" : "hcard-star-btn",
+      text: entry.pinned ? "★" : "☆",
+      attrs: {
+        "aria-pressed": String(Boolean(entry.pinned)),
+        "aria-label": entry.pinned ? t("action.unpin") : t("action.pin"),
+        title: entry.pinned ? t("action.unpin") : t("action.pin"),
+      },
+    });
+    pinBtn.addEventListener("click", async () => {
+      if (getStoreStatus("history").readOnly) return;
+      const nextPinned = !entry.pinned;
+      if (!await patchHistoryEntry(entry.id, { pinned: nextPinned })) {
+        if (getLastHistoryError() === "protected_cap_reached") {
+          showImportStatus(t("history.protectedCapReached", { max: MAX_HISTORY_PROTECTED }), true);
+          return;
+        }
+        return reloadSharedHistory();
+      }
+      await reloadSharedHistory();
+      notifyHistorySync();
+    });
+
+    const workingBtn = el("button", {
+      type: "button",
+      className: isExpanded ? "hcard-icon-btn is-active" : "hcard-icon-btn",
+      text: "≡",
+      attrs: {
+        "aria-expanded": String(isExpanded),
+        "aria-label": t("action.showWorking"),
+        title: t("action.showWorking"),
+      },
+    });
+    workingBtn.addEventListener("click", () => {
+      if (expandedWorkingIds.has(entry.id)) expandedWorkingIds.delete(entry.id);
+      else expandedWorkingIds.add(entry.id);
+      renderHistory();
+    });
+
+    const input = historySnapshot(entry)?.inputs || entry.inputs;
+    const capsule = input?.capsule;
+    const graph = entry.tool === "scientific" && savedFunctionGraph(input);
+    const restoreBtn = el("button", {
+      type: "button",
+      className: "hcard-replay-btn",
+      text: capsule ? t("math.restore") : t("action.restore"),
+      attrs: {
+        "aria-label": capsule ? t("math.restore") : t("action.editRerunAria", { calc: historyLabel(entry) }),
+        title: capsule ? t("math.restore") : t("action.editRerun"),
+      },
+    });
+    restoreBtn.disabled = !canRestoreHistoryEntry(entry);
+    restoreBtn.addEventListener("click", () => restoreHistoryEntry(entry));
+
+    const replay = capsule ? el("button", { type: "button", className: "hcard-replay-btn", text: graph ? t("graph.recalculateCurrent") : t("math.recalculate"),
+      attrs: { title: graph ? t("graph.recalculateCurrent") : t("action.editRerun") } }) : null;
+    replay?.addEventListener("click", () => restoreHistoryEntry(entry, true));
+    const noteBtn = el("button", {
+      type: "button",
+      className: entry.note ? "hcard-icon-btn has-note" : "hcard-icon-btn",
+      text: "✎",
+      dataset: { noteEntry: entry.id },
+      attrs: {
+        "aria-label": entry.note ? t("action.editNote") : t("action.addNote"),
+        title: entry.note ? t("action.editNote") : t("action.addNote"),
+      },
+    });
+    noteBtn.addEventListener("click", (ev) => {
+      noteModal.openNoteEditor({
+        targetType: "history",
+        relatedTrigger: () => Array.from(historyList.querySelectorAll("[data-note-entry]"))
+          .find(button => button.dataset.noteEntry === entry.id),
+        id: entry.id,
+        targetTitle: historyLabel(entry),
+        targetValue: historyFormula(entry),
+        existingLink: entry.note,
+        trigger: ev.currentTarget,
+        onCommitted: async () => {
+          await reloadSharedHistory();
+          notifyHistorySync();
+        },
+      });
+    });
+
+    const copyBtn = el("button", {
+      type: "button",
+      className: "hcard-icon-btn copy-btn",
+      text: "⧉",
+      attrs: {
+        "aria-label": t("action.copy"),
+        title: t("action.copy"),
+      },
+    });
+    copyBtn.addEventListener("click", () => {
+      const value = fullHistoryResult(entry);
+      const warnings = savedWarnings(capsule, value);
+      copyToClipboard([value, ...warnings].join("\n"), copyBtn, "⧉", "✓");
+    });
+
+    const delBtn = el("button", {
+      type: "button",
+      className: "hcard-icon-btn hcard-del-btn",
+      text: "×",
+      attrs: {
+        "aria-label": t("action.deleteHistoryItem"),
+        title: t("action.deleteHistoryItem"),
+      },
+    });
+    delBtn.addEventListener("click", async () => {
+      if (getStoreStatus("history").readOnly) return;
+      const notesSnap = [];
+      if (entry.note) {
+        const fullNote = await loadNote(entry.id);
+        if (fullNote?._readOnly) return showImportStatus(t("note.errorReadOnly"), true);
+        if (fullNote) notesSnap.push(fullNote);
+      }
+      historyEntries = historyEntries.filter((x) => x.id !== entry.id);
+      expandedWorkingIds.delete(entry.id);
+      if (!await deleteHistoryEntry(entry.id)) return reloadSharedHistory();
+      if (entry.note) await deleteNote(entry.id);
+      renderHistory();
+      notifyHistorySync();
+      showUndoToast({
+        kind: "delete",
+        entries: [entry],
+        notes: notesSnap,
+        label: notesSnap.length > 0 ? t("undo.deletedWithNote") : t("undo.deletedEntry"),
+      });
+    });
+
+    const headTags = [
+      el("span", { className: "history-calc", text: historyLabel(entry) }),
+    ];
+    if (markMeta) {
+      headTags.push(
+        el("span", {
+          className: "history-mark " + markMeta.className,
+          text: markMeta.glyph,
+          attrs: { title: t(markMeta.labelKey) },
+        })
+      );
+    }
+    if (entry.parentId) {
+      const lineageBtn = el("button", {
+        type: "button",
+        className: "history-lineage-badge",
+        text: t("history.rerunBadge"),
+        attrs: { title: t("history.jumpParent") },
+      });
+      lineageBtn.addEventListener("click", () => {
+        const parentRow = historyList.querySelector('[data-entry-id="' + entry.parentId + '"]');
+        if (parentRow) {
+          parentRow.scrollIntoView({ block: "nearest" });
+          parentRow.classList.add("is-highlighted");
+          window.setTimeout(() => parentRow.classList.remove("is-highlighted"), 1000);
+        }
+      });
+      headTags.push(lineageBtn);
+    }
+
+    const formula = historyFormula(entry);
+    const guide = entry.tool === "scientific" && input?.expression ? drawSignature(formula) : "";
+    const expression = el("div", { className: "history-inputs num-ltr", text: formula });
+    const full = fullHistoryResult(entry);
+    const clipped = typeof full === "string" && full.length > entry.result.length && full.startsWith(entry.result);
+    const approximate = entry.tool === "scientific" && worksheetApproximate(capsule, graph);
+    const result = el("div", { className: "history-result num-ltr", text: (approximate ? "≈ " : "") + entry.result + (clipped ? "…" : "") });
+    if (entry.tool === "percent") {
+      percentageText(expression);
+      percentageText(result);
+    }
+    const rowBody = [
+      el("div", { className: "history-card-head" }, [
+        el("div", { className: "history-card-tags" }, headTags),
+        pinBtn,
+      ]),
+      el("div", { className: "history-card-body" }, [
+        expression,
+        result,
+        ...(guide ? [el("div", { className: "sheet-draw-hint" }, [
+          el("bdi", { text: localizeDigits(guide), attrs: { dir: "ltr" } }),
+          drawGuideParagraph(formula, input.capsule?.nextSeries),
+        ])] : []),
+        ...savedWarnings(capsule, entry.result).map(warning => el("div", { text: warning })),
+      ]),
+      el("div", { className: "history-card-foot" }, [
+        el("span", { className: "history-time num-ltr", text: formatLocalTimeHHMM(entry.timestampMs) }),
+        el("div", { className: "history-row-actions" }, [workingBtn, noteBtn, copyBtn, delBtn, restoreBtn, replay]),
+      ]),
+    ];
+
+    if (entry.note && entry.note.headline) {
+      const noteLine = el("button", {
+        type: "button",
+        className: "history-note-chip",
+        text: t("note.chipPrefix") + " " + entry.note.headline + (entry.note.hasBody ? " · …" : ""),
+      });
+      noteLine.addEventListener("click", (ev) => {
+        noteBtn.click(ev);
+      });
+      rowBody.push(noteLine);
+    }
+
+    if (isExpanded) {
+      rowBody.push(renderWorkingPanel(entry));
+    }
+
+    const rowClasses = ["history-item"];
+    if (isProtected) rowClasses.push("is-protected");
+    if (isLatest) rowClasses.push("is-latest");
+    if (isExpanded) rowClasses.push("is-expanded");
+
+    return el(
+      "div",
+      {
+        className: rowClasses.join(" "),
+        dataset: { entryId: entry.id },
+      },
+      rowBody
+    );
+  }
+
+  function prependNewHistoryEntry(entry) {
+    const filter = currentHistoryFilter();
+    const filterStable =
+      historyRenderedFilter &&
+      historyRenderedFilter.modeFilter === filter.modeFilter &&
+      historyRenderedFilter.calcFilter === filter.calcFilter &&
+      historyRenderedFilter.query === filter.query;
+    const isNewest = historyEntries.length === 0 || (historyEntries[0].timestampMs || 0) <= (entry.timestampMs || 0);
+    if (!filterStable || !isNewest) {
+      mergeChangedRows([entry.id], [entry]);
+      return;
+    }
+
+    historyEntries.unshift(entry);
+    scientificTool?.onHistoryUpdated();
+    const isProtected = isProtectedEntry(entry);
+    if (isProtected) historyProtectedCount += 1;
+    else historyUnprotectedCount += 1;
+
+    if (!entryMatchesHistoryFilter(entry, filter, isProtected)) {
+      updateHistoryHeaderCounts(matchingHistoryEntries.length);
+      return;
+    }
+
+    const prevFirst = matchingHistoryEntries.length > 0 ? visibleHistoryRows.get(matchingHistoryEntries[0]) : null;
+    matchingHistoryEntries.unshift(entry);
+    updateHistoryHeaderCounts(matchingHistoryEntries.length);
+
+    if (prevFirst) prevFirst.classList.remove("is-latest");
+    const row = buildHistoryRow(entry, true);
+    visibleHistoryRows.set(entry, row);
+
+    if (matchingHistoryEntries.length === 1) {
+      historyList.replaceChildren(row);
+    } else {
+      historyList.insertBefore(row, historyList.firstChild);
+      if (visibleHistoryRows.size > historyVisibleLimit) {
+        const droppedEntry = matchingHistoryEntries[historyVisibleLimit];
+        const droppedRow = visibleHistoryRows.get(droppedEntry);
+        if (droppedRow) {
+          droppedRow.remove();
+          visibleHistoryRows.delete(droppedEntry);
+        }
+      }
+    }
+
+    const remaining = matchingHistoryEntries.length - Math.min(matchingHistoryEntries.length, historyVisibleLimit);
+    const moreBtn = ensureHistoryMoreButton(remaining);
+    if (moreBtn && moreBtn.parentNode !== historyList) {
+      historyList.appendChild(moreBtn);
+    }
+  }
+
+  function renderHistory(reuseRows = false) {
+    scientificTool?.onHistoryUpdated();
+    const filter = currentHistoryFilter();
+    historyRenderedFilter = filter;
+    if (!reuseRows) {
+      historyMoreBtn = null;
+      historyMoreRemaining = 0;
+    }
 
     syncHistoryScopeButtons();
 
@@ -988,38 +1687,23 @@ async function boot() {
     let unprotectedTotal = 0;
     const matched = [];
     for (const e of historyEntries) {
-      if (isProtectedEntry(e)) protectedTotal += 1;
+      const isProtected = isProtectedEntry(e);
+      if (isProtected) protectedTotal += 1;
       else unprotectedTotal += 1;
-
-      if (modeFilter === "pinned") {
-        if (!isProtectedEntry(e)) continue;
-      } else if (modeFilter !== "all") {
-        if (e.tool !== modeFilter && !(e.tool === "graphing" && modeFilter === "scientific")) continue;
+      if (entryMatchesHistoryFilter(e, filter, isProtected)) {
+        matched.push(e);
       }
-      if (calcFilter !== "all" && e.calculator !== calcFilter) continue;
-      if (query && !historyHaystack(e).includes(query)) continue;
-      matched.push(e);
     }
 
+    historyProtectedCount = protectedTotal;
+    historyUnprotectedCount = unprotectedTotal;
     matchingHistoryEntries = matched;
-    historyCount.textContent = t("label.historyCountCap", {
-      total: historyEntries.length,
-      prot: protectedTotal,
-      maxProt: MAX_HISTORY_PROTECTED,
-      unprot: unprotectedTotal,
-      maxUnprot: MAX_HISTORY_UNPROTECTED,
-    });
-    const dockStatusEl = byId("dockHistoryStatusText");
-    if (dockStatusEl) {
-      const modeBadgeText = settings.historyMode !== "manual" ? t("history.modeAutoBadge") : t("history.modeManualBadge");
-      dockStatusEl.textContent = modeBadgeText + " · " + matched.length + " / " + historyEntries.length;
-    }
-    if (historySection) {
-      historySection.dataset.totalEntries = String(historyEntries.length);
-    }
+    updateHistoryHeaderCounts(matched.length);
 
     if (matched.length === 0) {
       visibleHistoryRows.clear();
+      historyMoreBtn = null;
+      historyMoreRemaining = 0;
       historyList.replaceChildren(
         el("div", {
           className: "history-empty",
@@ -1039,219 +1723,15 @@ async function boot() {
         nextVisibleRows.set(entry, previous);
         return previous;
       }
-      const isExpanded = expandedWorkingIds.has(entry.id);
-      const isProtected = isProtectedEntry(entry);
-      const markMeta = getMarkMeta(entry.mark);
-
-      const pinBtn = el("button", {
-        type: "button",
-        className: entry.pinned ? "hcard-star-btn is-pinned" : "hcard-star-btn",
-        text: entry.pinned ? "★" : "☆",
-        attrs: {
-          "aria-pressed": String(Boolean(entry.pinned)),
-          "aria-label": entry.pinned ? t("action.unpin") : t("action.pin"),
-          title: entry.pinned ? t("action.unpin") : t("action.pin"),
-        },
-      });
-      pinBtn.addEventListener("click", async () => {
-        if (getStoreStatus("history").readOnly) return;
-        if (!await patchHistoryEntry(entry.id, { pinned: !entry.pinned })) return reloadSharedHistory();
-        await reloadSharedHistory();
-        notifyHistorySync();
-      });
-
-      const workingBtn = el("button", {
-        type: "button",
-        className: isExpanded ? "hcard-icon-btn is-active" : "hcard-icon-btn",
-        text: "≡",
-        attrs: {
-          "aria-expanded": String(isExpanded),
-          "aria-label": t("action.showWorking"),
-          title: t("action.showWorking"),
-        },
-      });
-      workingBtn.addEventListener("click", () => {
-        if (expandedWorkingIds.has(entry.id)) expandedWorkingIds.delete(entry.id);
-        else expandedWorkingIds.add(entry.id);
-        renderHistory();
-      });
-
-      const restoreBtn = el("button", {
-        type: "button",
-        className: "hcard-replay-btn",
-        text: t("action.restore"),
-        attrs: {
-          "aria-label": t("action.editRerunAria", { calc: historyLabel(entry) }),
-          title: t("action.editRerun"),
-        },
-      });
-      restoreBtn.disabled = !canRestoreHistoryEntry(entry);
-      restoreBtn.addEventListener("click", () => restoreHistoryEntry(entry));
-
-      const noteBtn = el("button", {
-        type: "button",
-        className: entry.note ? "hcard-icon-btn has-note" : "hcard-icon-btn",
-        text: "✎",
-        attrs: {
-          "aria-label": entry.note ? t("action.editNote") : t("action.addNote"),
-          title: entry.note ? t("action.editNote") : t("action.addNote"),
-        },
-      });
-      noteBtn.addEventListener("click", (ev) => {
-        noteModal.openNoteEditor({
-          targetType: "history",
-          id: entry.id,
-          targetTitle: historyLabel(entry) + " · " + entry.expression,
-          existingLink: entry.note,
-          trigger: ev.currentTarget,
-          onSaved: async (_id, link) => {
-            if (!await patchHistoryEntry(entry.id, { note: link })) return reloadSharedHistory();
-            await reloadSharedHistory();
-            notifyHistorySync();
-          },
-          onDeleted: async () => {
-            if (!await patchHistoryEntry(entry.id, { note: null })) return reloadSharedHistory();
-            await reloadSharedHistory();
-            notifyHistorySync();
-          },
-        });
-      });
-
-      const copyBtn = el("button", {
-        type: "button",
-        className: "hcard-icon-btn copy-btn",
-        text: "⧉",
-        attrs: {
-          "aria-label": t("action.copy"),
-          title: t("action.copy"),
-        },
-      });
-      copyBtn.addEventListener("click", () =>
-        copyToClipboard(historySnapshot(entry)?.result ?? entry.result, copyBtn, "⧉", "✓")
-      );
-
-      const delBtn = el("button", {
-        type: "button",
-        className: "hcard-icon-btn hcard-del-btn",
-        text: "×",
-        attrs: {
-          "aria-label": t("action.deleteHistoryItem"),
-          title: t("action.deleteHistoryItem"),
-        },
-      });
-      delBtn.addEventListener("click", async () => {
-        if (getStoreStatus("history").readOnly) return;
-        const notesSnap = [];
-        if (entry.note) {
-          const fullNote = await loadNote(entry.id);
-          if (fullNote?._readOnly) return showImportStatus(t("note.errorReadOnly"), true);
-          if (fullNote) notesSnap.push(fullNote);
-        }
-        historyEntries = historyEntries.filter((x) => x.id !== entry.id);
-        expandedWorkingIds.delete(entry.id);
-        if (!await deleteHistoryEntry(entry.id)) return reloadSharedHistory();
-        if (entry.note) await deleteNote(entry.id);
-        renderHistory();
-        notifyHistorySync();
-        showUndoToast({
-          kind: "delete",
-          entries: [entry],
-          notes: notesSnap,
-          label: notesSnap.length > 0 ? t("undo.deletedWithNote") : t("undo.deletedEntry"),
-        });
-      });
-
-      const headTags = [
-        el("span", { className: "history-calc", text: historyLabel(entry) }),
-      ];
-      if (markMeta) {
-        headTags.push(
-          el("span", {
-            className: "history-mark " + markMeta.className,
-            text: markMeta.glyph,
-            attrs: { title: t(markMeta.labelKey) },
-          })
-        );
-      }
-      if (entry.parentId) {
-        const lineageBtn = el("button", {
-          type: "button",
-          className: "history-lineage-badge",
-          text: t("history.rerunBadge"),
-          attrs: { title: t("history.jumpParent") },
-        });
-        lineageBtn.addEventListener("click", () => {
-          const parentRow = historyList.querySelector('[data-entry-id="' + entry.parentId + '"]');
-          if (parentRow) {
-            parentRow.scrollIntoView({ block: "nearest" });
-            parentRow.classList.add("is-highlighted");
-            window.setTimeout(() => parentRow.classList.remove("is-highlighted"), 1000);
-          }
-        });
-        headTags.push(lineageBtn);
-      }
-
-      const rowBody = [
-        el("div", { className: "history-card-head" }, [
-          el("div", { className: "history-card-tags" }, headTags),
-          pinBtn,
-        ]),
-        el("div", { className: "history-card-body" }, [
-          el("div", { className: "history-inputs num-ltr", text: entry.expression }),
-          el("div", { className: "history-result num-ltr", text: entry.result }),
-        ]),
-        el("div", { className: "history-card-foot" }, [
-          el("span", { className: "history-time num-ltr", text: formatLocalTimeHHMM(entry.timestampMs) }),
-          el("div", { className: "history-row-actions" }, [workingBtn, noteBtn, copyBtn, delBtn, restoreBtn]),
-        ]),
-      ];
-
-      if (entry.note && entry.note.headline) {
-        const noteLine = el("button", {
-          type: "button",
-          className: "history-note-chip",
-          text: t("note.chipPrefix") + " " + entry.note.headline + (entry.note.hasBody ? " · …" : ""),
-        });
-        noteLine.addEventListener("click", (ev) => {
-          noteBtn.click(ev);
-        });
-        rowBody.push(noteLine);
-      }
-
-      if (isExpanded) {
-        rowBody.push(renderWorkingPanel(entry));
-      }
-
-      const rowClasses = ["history-item"];
-      if (isProtected) rowClasses.push("is-protected");
-      if (idx === 0) rowClasses.push("is-latest");
-
-      const row = el(
-        "div",
-        {
-          className: rowClasses.join(" "),
-          dataset: { entryId: entry.id },
-        },
-        rowBody
-      );
+      const row = buildHistoryRow(entry, idx === 0);
       nextVisibleRows.set(entry, row);
       return row;
     });
     visibleHistoryRows = nextVisibleRows;
 
-    if (matched.length > slice.length) {
-      const remaining = matched.length - slice.length;
-      const moreBtn = el("button", {
-        type: "button",
-        className: "history-load-more",
-        text: t("history.loadMore", { count: remaining }),
-      });
-      moreBtn.addEventListener("click", () => {
-        historyVisibleLimit += HISTORY_PAGE_SIZE;
-        renderHistory();
-      });
-      rows.push(moreBtn);
-    }
+    const remaining = matched.length - slice.length;
+    const moreBtn = ensureHistoryMoreButton(remaining);
+    if (moreBtn) rows.push(moreBtn);
 
     if (reuseRows) {
       let next = historyList.firstChild;
@@ -1269,7 +1749,10 @@ async function boot() {
     }
   }
 
-  async function recordHistory({
+  function recordHistory(fields) {
+    return trackWrite(commitHistory(fields));
+  }
+  async function commitHistory({
     tool,
     calculator,
     expression,
@@ -1286,12 +1769,14 @@ async function boot() {
     const cardKey = tool + ":" + calculator;
     const parentEntry = pendingParentByCard.get(cardKey) || null;
 
+    const rawExpr = String(expression);
+    const rawRes = String(result);
     const entry = {
       id: makeEntryId(),
       tool,
       calculator,
-      expression: Array.from(String(expression)).slice(0, 512).join(""),
-      result: Array.from(String(result)).slice(0, 512).join(""),
+      expression: rawExpr.length <= 512 ? rawExpr : Array.from(rawExpr).slice(0, 512).join(""),
+      result: rawRes.length <= 512 ? rawRes : Array.from(rawRes).slice(0, 512).join(""),
       timestampMs: Date.now(),
       pinned: false,
       mark: mark || null,
@@ -1331,7 +1816,11 @@ async function boot() {
 
     const evictedIds = [];
     if (!await putHistoryEntry(entry, evictedIds)) {
-      showImportStatus(t("store.historyWriteFailed"), true);
+      if (getLastHistoryError() === "protected_cap_reached") {
+        showImportStatus(t("history.protectedCapReached", { max: MAX_HISTORY_PROTECTED }), true);
+      } else {
+        showImportStatus(t("store.historyWriteFailed"), true);
+      }
       await reloadSharedHistory();
       return null;
     }
@@ -1340,7 +1829,11 @@ async function boot() {
       await reloadSharedHistory();
     } else {
       await historyRefresh;
-      mergeChangedRows([entry.id, ...evictedIds], evictedIds.includes(entry.id) ? [] : [entry]);
+      if (evictedIds.length === 0) {
+        prependNewHistoryEntry(entry);
+      } else {
+        mergeChangedRows([entry.id, ...evictedIds], evictedIds.includes(entry.id) ? [] : [entry]);
+      }
     }
     notifyHistorySync([entry.id, ...evictedIds]);
 
@@ -1353,7 +1846,7 @@ async function boot() {
   }
 
   function cancelAutoSave(cardKey) {
-    const timer = autoSaveTimers.get(cardKey);
+    const timer = autoSaveTimers.get(cardKey)?.timer;
     if (timer) {
       window.clearTimeout(timer);
       autoSaveTimers.delete(cardKey);
@@ -1363,11 +1856,12 @@ async function boot() {
   function scheduleAutoSave(cardKey, payload) {
     if (settings.historyMode !== "auto" || getStoreStatus("history").readOnly) return;
     cancelAutoSave(cardKey);
-    const timer = window.setTimeout(() => {
+    const commit = () => {
       autoSaveTimers.delete(cardKey);
-      recordHistory({ ...payload, savedBy: "auto" });
-    }, AUTO_SAVE_DEBOUNCE_MS);
-    autoSaveTimers.set(cardKey, timer);
+      return recordHistory({ ...payload, savedBy: "auto" });
+    };
+    const timer = window.setTimeout(commit, AUTO_SAVE_DEBOUNCE_MS);
+    autoSaveTimers.set(cardKey, { timer, commit });
   }
 
   historySearch?.addEventListener("input", () => {
@@ -1399,19 +1893,69 @@ async function boot() {
     }
   }
 
+  const sessionPersistBanner = byId("sessionPersistBanner");
+  const sessionPersistText = byId("sessionPersistText");
+  const sessionPersistExportBtn = byId("sessionPersistExportBtn");
+  let lastSessionPersistInfo = { state: "saved", reason: null };
+
+  function renderSessionPersistBanner(info = lastSessionPersistInfo) {
+    const next = info || { state: "saved", reason: null };
+    document.documentElement.dataset.sessionState = next.state;
+    // Moving focus out of Calculate can queue a save between pointerdown
+    // and click. Leave Export in place until a retry has an actual outcome.
+    if (lastSessionPersistInfo.state === "quota-error" && (next.state === "unsaved" || next.state === "saving")) return;
+    lastSessionPersistInfo = next;
+    if (!sessionPersistBanner || !sessionPersistText) return;
+    const degraded = ["quota-error", "conflict", "read-only"].includes(lastSessionPersistInfo.state);
+    sessionPersistBanner.dataset.state = lastSessionPersistInfo.state;
+    sessionPersistBanner.classList.toggle("hidden", !degraded);
+    if (!degraded) {
+      sessionPersistText.textContent = "";
+      return;
+    }
+    let msgKey = "persist.readOnly";
+    if (lastSessionPersistInfo.state === "quota-error") {
+      msgKey = lastSessionPersistInfo.reason === "oversize" ? "persist.oversize" : "persist.quotaError";
+    } else if (lastSessionPersistInfo.state === "conflict") {
+      msgKey = "persist.conflict";
+    } else if (lastSessionPersistInfo.reason === "newer_schema") {
+      msgKey = "persist.newerSchema";
+    }
+    sessionPersistText.textContent = t(msgKey);
+  }
+  sessionPersistExportBtn?.addEventListener("click", () => handleExportJson());
+
   async function handleExportJson() {
     const notesMap = await loadAllNotesMap();
+    const project = {
+      projectVersion: 1,
+      memoryBank: { slots: sharedMemoryBank.slots.map((s) => ({ ...s })) },
+      scientificSession: scientificTool?.captureProjectSession?.() ?? null,
+      statListFiles: scientificTool?.exportStatListFiles?.() ?? {},
+      geometryFigures: exportGeometryFigures(),
+    };
     const bundle = buildExportBundle({
-      appVersion: meta?.app || "2.3.0",
+      appVersion: meta?.app || FALLBACK_APP_VERSION,
       settings,
       countdowns: countdownsDoc,
       historyEntries,
       notes: [...notesMap.values()],
+      project,
     });
+    const preflight = preflightExportBundle(bundle);
+    if (!preflight.ok) {
+      showImportStatus(
+        t("export.errorTooLarge", {
+          maxMb: Math.round(preflight.maxBytes / (1024 * 1024)),
+        }),
+        true,
+      );
+      return;
+    }
     const stamp = new Date().toISOString().slice(0, 10);
     downloadTextFile(
       "portable-calculator-bundle-" + stamp + ".json",
-      JSON.stringify(bundle, null, 2) + "\n",
+      preflight.json,
       "application/json;charset=utf-8"
     );
     showImportStatus(
@@ -1441,7 +1985,7 @@ async function boot() {
   importFileInput?.addEventListener("change", async () => {
     const file = importFileInput.files?.[0];
     if (!file) return;
-    if (file.size > 16 * 1024 * 1024) {
+    if (file.size > MAX_BUNDLE_IMPORT_BYTES) {
       showImportStatus(t("import.errorTooLarge"), true);
       return;
     }
@@ -1452,49 +1996,215 @@ async function boot() {
       return;
     }
     const b = validated.bundle;
+
+    // -----------------------------------------------------------------------
+    // UX-06: Preflight ALL merged state & store writability BEFORE mutating!
+    // -----------------------------------------------------------------------
+    let nextSettings = null;
     if (b.settings) {
-      if (b.settings.schemaVersion === 1) {
-        b.settings = { ...b.settings, schemaVersion: 2, contrast: settings.contrast || "high" };
-      }
-      if (!await saveDoc("settings", b.settings, { replace: true })) {
+      if (getStoreStatus("settings").readOnly) {
         showImportStatus(t("import.errorFailed", { reason: t("action.settings") }), true);
         return;
       }
-      settings = b.settings;
+      nextSettings =
+        b.settings.schemaVersion === 1
+          ? { ...b.settings, schemaVersion: 2, contrast: settings.contrast || "high" }
+          : { ...b.settings };
+      const settingsCheck = await engineCall("settings.validate", nextSettings);
+      if (settingsCheck.ok !== "true") {
+        showImportStatus(t("import.errorFailed", { reason: settingsCheck.error?.message || t("action.settings") }), true);
+        return;
+      }
+      nextSettings = settingsCheck.result.doc;
+    }
+
+    let nextCountdowns = null;
+    if (b.countdowns?.items.length) {
+      if (getStoreStatus("countdowns").readOnly) {
+        showImportStatus(t("import.errorFailed", { reason: t("nav.countdown") }), true);
+        return;
+      }
+      const mergedCd = new Map((countdownsDoc.items || []).map((it) => [it.id, it]));
+      for (const it of b.countdowns.items || []) mergedCd.set(it.id, it);
+      nextCountdowns = { schemaVersion: 1, items: [...mergedCd.values()] };
+      if (nextCountdowns.items.length > MAX_COUNTDOWNS) {
+        showImportStatus(t("import.errorFailed", { reason: t("nav.countdown") }), true);
+        return;
+      }
+      const cdCheck = await engineCall("countdowns.validate", nextCountdowns);
+      if (cdCheck.ok !== "true") {
+        showImportStatus(t("import.errorFailed", { reason: cdCheck.error?.message || t("nav.countdown") }), true);
+        return;
+      }
+      nextCountdowns = cdCheck.result.doc;
+    }
+
+    const prevNotesSnapshot = new Map();
+    if (b.notes.length > 0) {
+      for (const noteDoc of b.notes) {
+        const existing = await loadNote(noteDoc.id);
+        if (existing?._readOnly) {
+          showImportStatus(t("import.errorFailed", { reason: t("note.errorReadOnly") }), true);
+          return;
+        }
+        prevNotesSnapshot.set(noteDoc.id, existing);
+      }
+    }
+
+    if (b.historyEntries.length > 0) {
+      if (getStoreStatus("history").readOnly) {
+        showImportStatus(t("import.errorFailed", { reason: t("store.historyWriteFailed") }), true);
+        return;
+      }
+      const mergedHist = new Map(historyEntries.map((row) => [row.id, row]));
+      const prevProtected = historyEntries.reduce((n, row) => n + Number(isProtectedEntry(row)), 0);
+      for (const row of b.historyEntries) mergedHist.set(row.id, row);
+      const nextProtected = [...mergedHist.values()].reduce((n, row) => n + Number(isProtectedEntry(row)), 0);
+      if (nextProtected > MAX_HISTORY_PROTECTED && nextProtected > prevProtected) {
+        showImportStatus(t("history.protectedCapReached", { max: MAX_HISTORY_PROTECTED }), true);
+        return;
+      }
+    }
+
+    // SA3-07: a Scientific session saved by a newer app version (or a newer
+    // generation from another window) stays read-only; never overwrite it.
+    const touchesSession =
+      Boolean(b.project?.scientificSession) || Object.keys(b.project?.statListFiles || {}).length > 0;
+    if (touchesSession) {
+      const sessionState = scientificTool?.getPersistState?.();
+      if (sessionState?.readOnly && (sessionState.reason === "newer_schema" || sessionState.state === "conflict")) {
+        const reasonKey = sessionState.reason === "newer_schema" ? "persist.newerSchema" : "persist.conflict";
+        showImportStatus(t("import.errorFailed", { reason: t(reasonKey) }), true);
+        return;
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Atomic staged commit with full rollback stack on ANY stage failure
+    // -----------------------------------------------------------------------
+    const prevSettingsSnap = structuredClone(settings);
+    const prevCountdownsSnap = structuredClone(countdownsDoc);
+    const prevMemorySnap = structuredClone(sharedMemoryBank);
+    const prevProjectSnap = scientificTool?.snapshotProjectStorage?.() || null;
+    const prevGeoSnap = snapshotRawGeometryFigures();
+    const prevHistoryById = new Map(historyEntries.map((row) => [row.id, row]));
+    const rollbackStack = [];
+
+    async function rollbackAll() {
+      for (let i = rollbackStack.length - 1; i >= 0; i--) {
+        try {
+          await rollbackStack[i]();
+        } catch {
+          // best-effort rollback of prior stages
+        }
+      }
+    }
+
+    try {
+      if (nextSettings) {
+        if (!await saveDoc("settings", nextSettings, { replace: true })) {
+          throw Error(t("action.settings"));
+        }
+        rollbackStack.push(() => saveDoc("settings", prevSettingsSnap, { replace: true }));
+      }
+
+      if (nextCountdowns) {
+        if (!await saveDoc("countdowns", nextCountdowns)) {
+          throw Error(t("nav.countdown"));
+        }
+        rollbackStack.push(() => saveDoc("countdowns", prevCountdownsSnap));
+      }
+
+      if (b.notes.length > 0) {
+        const committedNoteIds = [];
+        rollbackStack.push(async () => {
+          for (const id of committedNoteIds.reverse()) {
+            const prior = prevNotesSnapshot.get(id);
+            if (prior) await saveNote(prior);
+            else await deleteNote(id);
+          }
+        });
+        for (const noteDoc of b.notes) {
+          if (!(await saveNote(noteDoc)).ok) {
+            throw Error(t("note.errorSaveFailed"));
+          }
+          committedNoteIds.push(noteDoc.id);
+        }
+      }
+
+      if (b.historyEntries.length > 0) {
+        const saved = await putHistoryEntriesBatch(b.historyEntries);
+        if (!saved) {
+          throw Error(
+            getLastHistoryError() === "protected_cap_reached"
+              ? t("history.protectedCapReached", { max: MAX_HISTORY_PROTECTED })
+              : t("store.historyWriteFailed"),
+          );
+        }
+        const addedIds = b.historyEntries.filter((e) => !prevHistoryById.has(e.id)).map((e) => e.id);
+        const overwrittenRows = b.historyEntries.map((e) => prevHistoryById.get(e.id)).filter(Boolean);
+        rollbackStack.push(async () => {
+          if (addedIds.length > 0) await deleteHistoryEntriesBatch(addedIds);
+          if (overwrittenRows.length > 0) await putHistoryEntriesBatch(overwrittenRows);
+          await reloadSharedHistory();
+        });
+      }
+
+      // SA3-07: register each project stage's rollback BEFORE it runs. These stages
+      // write several localStorage keys one by one, so a quota or write failure in
+      // the middle of a stage must still restore the keys that stage already wrote.
+      if (b.project) {
+        if (b.project.geometryFigures) {
+          rollbackStack.push(() => restoreRawGeometryFigures(prevGeoSnap));
+          if (!importGeometryFigures(b.project.geometryFigures)) {
+            throw Error(t("geo.app"));
+          }
+        }
+        if (b.project.memoryBank) {
+          rollbackStack.push(() => saveMemoryBank(prevMemorySnap));
+          if (!saveMemoryBank(b.project.memoryBank)) {
+            throw Error(t("rail.memoryStatus"));
+          }
+        }
+        if (b.project.scientificSession || b.project.statListFiles) {
+          rollbackStack.push(() => scientificTool?.restoreProjectStorage?.(prevProjectSnap));
+          const okProj = scientificTool?.applyImportedProject?.({
+            scientificSession: b.project.scientificSession,
+            statListFiles: b.project.statListFiles,
+          });
+          if (okProj === false) {
+            throw Error(t("tool.scientific"));
+          }
+        }
+      }
+    } catch (err) {
+      await rollbackAll();
+      await reloadSharedHistory();
+      showImportStatus(t("import.errorFailed", { reason: err?.message || t("sci.invalid") }), true);
+      return;
+    }
+
+    // Commit succeeded across every store — now synchronize live UI state
+    if (nextSettings) {
+      settings = nextSettings;
       if (!launch.contrast) applyContrastPref(settings.contrast);
       applyTheme(settings.theme, { persistLocal: true });
+      launch.lang = launch.digits = launch.theme = null;
       setLocale(settings.language, { persistLocal: true });
       setDigitsMode(settings.digits, { persistLocal: true });
+      notifyLocaleChange();
       refreshLocalizedUi();
       modals.syncSettingsUi();
       syncConfirmCdCheckbox();
     }
-    if (b.countdowns?.items.length) {
-      const mergedCd = new Map((countdownsDoc.items || []).map((it) => [it.id, it]));
-      for (const it of b.countdowns.items || []) mergedCd.set(it.id, it);
-      const nextDoc = { schemaVersion: 1, items: [...mergedCd.values()] };
-      if (nextDoc.items.length > 200 || !await saveDoc("countdowns", nextDoc)) {
-        showImportStatus(t("import.errorFailed", { reason: t("nav.countdown") }), true);
-        return;
-      }
-      countdownsDoc = nextDoc;
+    if (nextCountdowns) {
+      countdownsDoc = nextCountdowns;
       dateTool.onCountdownsReplaced();
     }
-    if (b.notes.length > 0) {
-      for (const noteDoc of b.notes) {
-        if (!(await saveNote(noteDoc)).ok) {
-          showImportStatus(t("import.errorFailed", { reason: t("note.errorSaveFailed") }), true);
-          return;
-        }
-      }
+    if (b.project?.memoryBank) {
+      setSharedMemoryBank(b.project.memoryBank, { persist: false, broadcast: true });
     }
     if (b.historyEntries.length > 0) {
-      const saved = await putHistoryEntriesBatch(b.historyEntries);
-      if (!saved) {
-        await reloadSharedHistory();
-        showImportStatus(t("import.errorFailed", { reason: t("store.historyWriteFailed") }), true);
-        return;
-      }
       await reloadSharedHistory();
       notifyHistorySync();
     }
@@ -1766,6 +2476,7 @@ async function boot() {
     const normalized = VALID_TOOLS.has(routed) ? routed : "date";
     activeTool = isMiniMode && normalized !== "standard" && normalized !== "scientific" ? "standard" : normalized;
 
+    if (specimenOpen || activeTool !== "scientific") scientificTool?.onDeactivated?.();
     const specimenViewEl = byId("tool-specimen");
     const views = {
       standard: [byId("tool-standard"), byId("tabStandardBtn")],
@@ -1797,8 +2508,15 @@ async function boot() {
     miniStdBtn?.setAttribute("aria-selected", String(activeTool === "standard"));
     miniSciBtn?.classList.toggle("active", activeTool === "scientific");
     miniSciBtn?.setAttribute("aria-selected", String(activeTool === "scientific"));
+    if (miniStdBtn) miniStdBtn.tabIndex = activeTool === "standard" ? 0 : -1;
+    if (miniSciBtn) miniSciBtn.tabIndex = activeTool === "scientific" ? 0 : -1;
 
     document.documentElement.dataset.activeTool = activeTool;
+    syncPhoneWorkspace();
+    const workspaceMenu = byId("sciPhoneWorkspaces");
+    if (activeTool !== "scientific" && workspaceMenu.getAttribute("aria-expanded") === "true") {
+      workspaceMenu.click();
+    }
     historyDock?.sync();
 
     renderNavigation();
@@ -1811,22 +2529,16 @@ async function boot() {
     }
   }
 
-  // Mini Pop-Out Launcher (Tauri native window OR Web popup window)
+  // Only pass explicit session overrides. Ordinary Minis share the saved preferences.
   async function launchMiniPopout(newWindow = false, modeOverride = null) {
-    const theme = document.documentElement.dataset.themePref;
-    const lang = document.documentElement.lang;
+    if (!nativeWindows) return unsupportedPlatform();
+    const { theme, lang } = launch;
     const view = modeOverride === "scientific" || modeOverride === "standard" ? modeOverride : null;
-    syncChannel?.postMessage({ type: "mini_preferences", theme, lang });
     const invoke = window.__TAURI__?.core?.invoke;
     byId("miniLaunchStatus").classList.add("hidden");
     try {
-      if (typeof invoke === "function") {
-        await invoke(newWindow ? "open_new_mini_window" : "open_mini_window", { theme, lang, view });
-      } else {
-        let mode = settings.miniDefaultMode;
-        try { mode = localStorage.getItem("pcalc:mini-default") || mode; } catch { /* IDB preference remains available */ }
-        await openWebMini({ newWindow, theme, lang, mode: (view || mode) === "scientific" ? "scientific" : "standard" });
-      }
+      await invoke(newWindow ? "open_new_mini_window" : "open_mini_window", { theme, lang, view });
+      return { ok: true };
     } catch (error) {
       showMiniLaunchStatus(error);
     }
@@ -2053,7 +2765,7 @@ async function boot() {
       }
       return;
     }
-    focusWebMain();
+    return unsupportedPlatform();
   });
 
   byId("tabStandardBtn")?.addEventListener("click", () => { specimenOpen = false; setActiveTool("standard"); });
@@ -2068,7 +2780,6 @@ async function boot() {
 
   let specimenView = null;
   let standardTool = null;
-  let scientificTool = null;
   let programmerTool = null;
   let unitsTool = null;
   let graphingTool = null;
@@ -2076,8 +2787,8 @@ async function boot() {
   let dateToolRef = null;
   let historyDock = null;
 
-  function applyFocusProfileTabs() {
-    applyWorkspacePrefsToDom(settings, { persistLocal: true });
+  function applyFocusProfileTabs(persistLocal = true) {
+    applyWorkspacePrefsToDom(settings, { persistLocal });
     const profile = normalizeFocusProfile(settings.focusProfile);
     const visible = resolveVisibleTools(settings);
     const visibleSet = new Set(visible);
@@ -2086,37 +2797,131 @@ async function boot() {
       chipLabel.textContent = t(FOCUS_PRESETS[profile]?.labelKey || "focus.profileAll");
     }
     if (!isMiniMode) {
+      const phoneOptions = [];
       document.querySelectorAll("#mainToolTabs [data-tool-tab]").forEach((tab) => {
         const toolId = tab.dataset.toolTab;
         const hidden = !visibleSet.has(toolId);
         tab.classList.toggle("hidden", hidden);
+        if (!hidden) {
+          const option = new Option(tab.textContent, toolId);
+          option.dataset.i18n = tab.dataset.i18n;
+          phoneOptions.push(option);
+        }
       });
-      const effectiveTool = activeTool === "graphing" ? "scientific" : activeTool;
-      if (!visibleSet.has(effectiveTool) && visible.length > 0) {
-        setActiveTool(visible[0], false);
-      }
+      byId("phoneWorkspace").replaceChildren(...phoneOptions);
+      syncPhoneWorkspace();
+      const nextTool = visibleTool(activeTool, visible);
+      if (nextTool !== activeTool) setActiveTool(nextTool, false);
     }
-    const sciFinish = normalizeSciFinish(settings.sciFinish);
-    document.querySelectorAll("#sciQuickFinishToggle [data-sci-quick-finish]").forEach((btn) => {
-      const on = btn.dataset.sciQuickFinish === sciFinish;
-      btn.classList.toggle("active", on);
-      btn.setAttribute("aria-pressed", String(on));
-    });
   }
+
+  function syncPhoneWorkspace() {
+    const picker = byId("phoneWorkspace");
+    if (isMiniMode || !picker.options.length) return;
+    // Handoffs, history and shortcuts can open a tool outside a focus preset.
+    // Reflect that destination without changing the saved list of visible tools.
+    picker.querySelector("option:disabled")?.remove();
+    picker.value = activeTool;
+    if (!picker.value) {
+      const tab = document.querySelector('#mainToolTabs [aria-selected="true"]');
+      if (!tab) return;
+      const current = new Option(tab.textContent, activeTool);
+      current.disabled = true;
+      picker.add(current);
+      picker.value = activeTool;
+    }
+  }
+
+  function focusWorkspaceControl() {
+    const controls = [
+      byId("phoneWorkspace"),
+      document.querySelector('#mainToolTabs [aria-selected="true"]'),
+      byId("sciPhoneWorkspaces"),
+      byId("mainWorkspace"),
+    ];
+    controls.find(control => control?.getClientRects().length)?.focus();
+  }
+
+  const workspacePicker = byId("phoneWorkspace");
+  let steppingWorkspace = false;
+  workspacePicker.addEventListener("keydown", event => {
+    steppingWorkspace = !event.altKey && ["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key);
+  });
+  workspacePicker.addEventListener("pointerdown", () => { steppingWorkspace = false; });
+  workspacePicker.addEventListener("blur", () => { steppingWorkspace = false; });
+  workspacePicker.addEventListener("change", () => {
+    // Native selects commit each arrow-key step. Do not hide the control
+    // midway through a keyboard trip from Standard to Programmer.
+    const menu = byId("sciPhoneWorkspaces");
+    if (steppingWorkspace && workspacePicker.value === "scientific" && menu.getAttribute("aria-expanded") !== "true") {
+      menu.click();
+    }
+    setActiveTool(workspacePicker.value);
+    if (!workspacePicker.getClientRects().length) focusWorkspaceControl();
+  });
+
+  // Transfer focus only when a breakpoint removes the user's current control.
+  // A focused editor, an open dialog or an ordinary click must win the race.
+  document.addEventListener("focusout", event => {
+    const old = event.target;
+    if (isMiniMode || event.relatedTarget || old.getClientRects().length) return;
+    const switches = "#phoneWorkspace, #mainToolTabs [data-tool-tab], #sciPhoneWorkspaces, #phonePctMode, #pctModeStrip [data-pct-mode], #phoneDateMode, #dctModeStrip [data-dct-mode], #phoneUnitCategory, #unitsCatPills [data-unit-cat]";
+    if (!old.matches(switches)) return;
+    requestAnimationFrame(() => {
+      if (document.activeElement !== document.body || old.getClientRects().length) return;
+      const isPercent = old.matches("#phonePctMode, [data-pct-mode]") && activeTool === "percent";
+      const isDate = old.matches("#phoneDateMode, [data-dct-mode]") && activeTool === "date";
+      if (isPercent || isDate) {
+        const phone = byId(isDate ? "phoneDateMode" : "phonePctMode");
+        const active = byId(isDate ? "dctModeStrip" : "pctModeStrip").querySelector('[aria-selected="true"]');
+        (phone.getClientRects().length ? phone : active)?.focus();
+      } else if (old.matches("#phoneUnitCategory, [data-unit-cat]") && activeTool === "units") {
+        unitsTool.focusCategory();
+      } else {
+        focusWorkspaceControl();
+      }
+    });
+  });
 
   byId("focusProfileChipBtn")?.addEventListener("click", () => {
     modals.openSettings();
   });
 
-  function refreshLocalizedUi() {
+  function moveTab(ev) {
+    const visibleTabs = [...ev.currentTarget.querySelectorAll('[role="tab"]')].filter(
+      (btn) => !btn.classList.contains("hidden"),
+    );
+    if (visibleTabs.length < 2) return;
+    const idx = visibleTabs.indexOf(document.activeElement);
+    if (idx < 0) return;
+    const rtl = document.documentElement.dir === "rtl";
+    let nextIdx = -1;
+    if (ev.key === "ArrowRight") nextIdx = (idx + (rtl ? -1 : 1) + visibleTabs.length) % visibleTabs.length;
+    else if (ev.key === "ArrowLeft") nextIdx = (idx + (rtl ? 1 : -1) + visibleTabs.length) % visibleTabs.length;
+    else if (ev.key === "Home") nextIdx = 0;
+    else if (ev.key === "End") nextIdx = visibleTabs.length - 1;
+    if (nextIdx >= 0) {
+      ev.preventDefault();
+      const target = visibleTabs[nextIdx];
+      if (target !== document.activeElement) target.click();
+      target.focus();
+    }
+  }
+  byId("mainToolTabs")?.addEventListener("keydown", moveTab);
+  document.querySelector(".mini-mode-tabs")?.addEventListener("keydown", moveTab);
+
+  function refreshLocalizedUi(persistLocal = true) {
     applyI18nToDom(document);
     document.title = t("app.pageTitle");
     updateFooterText();
+    renderSessionPersistBanner();
     syncHistoryModeBadge();
-    applyFocusProfileTabs();
+    applyFocusProfileTabs(persistLocal);
     renderNavigation();
     syncHistoryFilterOptions();
     renderHistory();
+    noteModal.relabel();
+    diagnosticPanel?.refresh();
     standardTool?.onLocaleChanged?.();
     scientificTool?.onLocaleChanged?.();
 
@@ -2138,13 +2943,17 @@ async function boot() {
   async function handleSelectLocale(nextLocale) {
     const norm = normalizeLocale(nextLocale) || "en";
     if (!await writeSettings({ language: norm })) return;
+    launch.lang = null;
     setLocale(norm, { persistLocal: true });
+    notifyLocaleChange();
     refreshLocalizedUi();
   }
 
   async function handleSelectDigits(nextDigits) {
     if (!await writeSettings({ digits: nextDigits })) return;
+    launch.digits = null;
     setDigitsMode(nextDigits, { persistLocal: true });
+    notifyLocaleChange();
     refreshLocalizedUi();
   }
 
@@ -2162,33 +2971,58 @@ async function boot() {
     modals.syncSettingsUi();
   }
 
+  // Notifications only request a fresh read. The portable store is authoritative,
+  // even when signals arrive out of order or localStorage has been disabled.
+  let displayRead = 0;
+  let displayReading = false;
+  function notifyLocaleChange() {
+    try { syncChannel?.postMessage({ type: "locale_changed" }); }
+    catch { /* The storage event and window activation are fallbacks. */ }
+  }
+
   async function reconcileDisplayPreferences() {
+    const ticket = ++displayRead;
+    displayReading = true;
     const latest = await loadDoc("settings", DEFAULT_SETTINGS);
+    if (ticket !== displayRead) return;
+    displayReading = false;
     if (getStoreStatus("settings").status !== "ok") return;
     if (!launch.contrast && latest.schemaVersion === 2) {
       settings.contrast = latest.contrast;
       applyContrastPref(latest.contrast, { persistLocal: false });
     }
-    settings.sciFinish = normalizeSciFinish(latest.sciFinish);
+    const previousStart = sciStartChoice(settings);
+    settings.sciFinish = latest.sciFinish;
     settings.tactileKeys = latest.tactileKeys !== false;
+    settings.cardLayouts = latest.cardLayouts ?? structuredClone(DEFAULT_SETTINGS.cardLayouts);
     if (!launch.theme) {
       settings.theme = latest.theme;
       applyTheme(latest.theme, { persistLocal: false });
     }
-    applyWorkspacePrefsToDom(settings, { persistLocal: false });
+    settings.language = normalizeLocale(latest.language) || "en";
+    settings.digits = latest.digits === "arabic-indic" ? "arabic-indic" : "latin";
+    const languageChanged = !launch.lang && getCurrentLocale() !== settings.language;
+    const digitsChanged = !launch.digits && getDigitsMode() !== settings.digits;
+    if (languageChanged) setLocale(settings.language, { persistLocal: false });
+    if (digitsChanged) setDigitsMode(settings.digits, { persistLocal: false });
+    if (languageChanged || digitsChanged) refreshLocalizedUi(false);
+    else applyWorkspacePrefsToDom(settings, { persistLocal: false });
+    if (previousStart !== sciStartChoice(settings)) scientificTool?.onStartChanged();
     modals.syncSettingsUi();
   }
 
-  // Other windows (Main, Minis) pick up text size / contrast changes from shared localStorage.
+  // Text size is local to this device. Other keys mirror saved preferences.
+  const displayKeys = new Set(["pcalc:v1:launcher", "pcalc:v1:contrast", "pcalc:v1:sciFinish", "pcalc:v1:theme",
+    "pcalc:v1:tactileKeys", "pcalc:v1:lang", "pcalc:v1:digits"]);
   window.addEventListener("storage", (ev) => {
     if (ev.key === "pcalc:v1:scale") applyTextScale(ev.newValue, { persistLocal: false });
-    else if (["pcalc:v1:contrast", "pcalc:v1:sciFinish", "pcalc:v1:theme", "pcalc:v1:tactileKeys"].includes(ev.key)) reconcileDisplayPreferences();
+    else if (displayKeys.has(ev.key)) reconcileDisplayPreferences();
   });
-  if (window.__TAURI__ && isMiniMode) {
+  if (window.__TAURI__) {
     window.addEventListener("focus", () => {
+      reconcileDisplayPreferences();
       try {
         const savedScale = normalizeTextScale(localStorage.getItem("pcalc:v1:scale"));
-        reconcileDisplayPreferences();
         if (savedScale && !launch.scale) applyTextScale(savedScale, { persistLocal: false });
       } catch {
         // storage may be disabled
@@ -2256,7 +3090,6 @@ async function boot() {
   });
 
   onThemeChange(() => {
-    syncThemeAppIcons();
     if (specimenOpen) specimenView?.render();
   });
 
@@ -2270,12 +3103,34 @@ async function boot() {
   });
 
   // Initialize Modals & Tools
+  const postResultMode = () => settings.cardLayouts?.scientific?.postResultMode === "edit" ? "edit" : "answer";
+  // This preference belongs to the calculator, including the Scientific Mini.
+  // A write from the LCD must not reset the workspace or reopen a modal.
+  async function saveStartScreen(value) {
+    const edits = sciStartEdits(value);
+    if (!edits || !await writeSettings(edits)) return false;
+    try { syncChannel?.postMessage({ type: "scientific_start_changed" }); }
+    catch { /* The window activation read still sees the committed value. */ }
+    modals.syncSettingsUi();
+    scientificTool?.onStartChanged();
+    return true;
+  }
   const modals = initModals({
+    saveStartScreen,
     getSettings: () => settings,
-    updateSettings: async (edits) => {
+    updateSettings: async (edits, { soundOnly = false } = {}) => {
+      if (soundOnly) {
+        if (!await writeSettings(edits)) return false;
+        syncChannel?.postMessage({ type: "key_sound_changed" });
+        return true;
+      }
       const prevRetention = settings.historyRetentionDays;
       const previousMode = settings.miniDefaultMode;
+      const previousContinuation = postResultMode();
       if (!await writeSettings(edits)) return false;
+      if (previousContinuation !== postResultMode()) {
+        syncChannel?.postMessage({ type: "scientific_continuation_changed" });
+      }
       if (previousMode !== settings.miniDefaultMode) {
         syncChannel?.postMessage({ type: "mini_default", mode: settings.miniDefaultMode });
       }
@@ -2300,12 +3155,19 @@ async function boot() {
       return true;
     },
     resetCardLayouts: async () => {
-      if (!await writeSettings({ cardLayouts: DEFAULT_SETTINGS.cardLayouts })) return false;
+      if (!await writeSettings({
+        cardLayouts: (layouts) => ({
+          ...DEFAULT_SETTINGS.cardLayouts,
+          ...(layouts?.scientific ? { scientific: layouts.scientific } : {}),
+          ...(layouts?.appearance ? { appearance: layouts.appearance } : {}),
+        }),
+      })) return false;
       applyCardLayout("date");
       applyCardLayout("percent");
       renderNavigation();
       return true;
     },
+    getActiveTool: () => activeTool,
     getShortcutBindings: () => shortcuts.listBindings(),
     onExportJson: handleExportJson,
     onExportCsv: handleExportCsv,
@@ -2347,6 +3209,11 @@ async function boot() {
       sel.dispatchEvent(new Event("change", { bubbles: true }));
       syncMiniModeSegButtons();
     });
+  });
+  // A Mini may already be open. Read the committed preference from the store
+  // so a delayed notification cannot restore an older choice.
+  syncChannel?.addEventListener("message", (ev) => {
+    if (["scientific_continuation_changed", "scientific_start_changed", "locale_changed", "key_sound_changed"].includes(ev.data?.type)) reconcileDisplayPreferences();
   });
   byId("settingsMiniModeSelect")?.addEventListener("change", syncMiniModeSegButtons);
   byId("settingsBtn")?.addEventListener("click", syncMiniModeSegButtons);
@@ -2392,7 +3259,7 @@ async function boot() {
         findPalette.close();
         return true;
       }
-      noteModal.closeIfOpen();
+      if (noteModal.closeIfOpen(() => findPalette.open())) return true;
       modals.closeAnyModal();
       findPalette.open();
       return true;
@@ -2426,11 +3293,14 @@ async function boot() {
       handler: () => {
         if (isMiniMode && mode !== "standard" && mode !== "scientific") return false;
         setActiveTool(mode);
+        if (!isMiniMode && (document.activeElement === document.body || !document.activeElement?.getClientRects().length)) {
+          focusWorkspaceControl();
+        }
         return true;
       },
     });
   });
-  shortcuts.register({
+  if (nativeWindows) shortcuts.register({
     id: "open-mini",
     chords: "mod+shift+m",
     displayKeys: ["Ctrl+Shift+M"],
@@ -2509,11 +3379,21 @@ async function boot() {
   });
   shortcuts.attach(document);
 
-  function setSharedMemoryBank(nextBank) {
+  function setSharedMemoryBank(nextBank, { persist = true, broadcast = true } = {}) {
     if (nextBank && Array.isArray(nextBank.slots)) {
-      sharedMemoryBank = { slots: nextBank.slots.map((s) => ({ ...s })) };
+      sharedMemoryBank = { slots: nextBank.slots.slice(0, 20).map((s) => ({ ...s })) };
     } else {
       sharedMemoryBank = { slots: [] };
+    }
+    if (persist) {
+      saveMemoryBank(sharedMemoryBank);
+    }
+    if (broadcast) {
+      try {
+        syncChannel?.postMessage({ type: "memory_updated", bank: sharedMemoryBank });
+      } catch {
+        // ignore
+      }
     }
     standardTool?.onMemoryUpdated();
     scientificTool?.onMemoryUpdated();
@@ -2582,15 +3462,23 @@ async function boot() {
   const dateTool = initDateTool({
     getSettings: () => settings,
     getCountdowns: () => countdownsDoc,
-    saveCountdowns: async (nextDoc) => {
-      countdownsDoc = nextDoc;
-      await saveDoc("countdowns", countdownsDoc);
+    adoptCountdowns: doc => { countdownsDoc = doc; },
+    saveCountdowns: async edit => {
+      const result = await commitCountdownEdit(edit);
+      if (result.document) countdownsDoc = result.document;
+      return result;
     },
     recordHistory,
     scheduleAutoSave,
     cancelAutoSave,
     openSettings: modals.openSettings,
-    openNoteEditor: noteModal.openNoteEditor,
+    openNoteEditor: options => noteModal.openNoteEditor({
+      ...options,
+      onCommitted(doc) {
+        countdownsDoc = doc;
+        options.onCommitted();
+      },
+    }),
     onCountdownsChanged: (count) => {
       historyDock?.setContextLabel("date", t("nav.countdown") + " (" + count + ")");
     },
@@ -2622,6 +3510,8 @@ async function boot() {
   });
 
   scientificTool = initScientificTool({
+    onLaunchFromCompanion: returnToInstrument,
+    getPostResultMode: postResultMode,
     openTool:isMiniMode ? undefined : (_tool,entry)=>restoreHistoryEntry(entry),
     getHistory: () => historyEntries,
     onSubmodeChanged: (mode) => {
@@ -2629,13 +3519,11 @@ async function boot() {
 
       renderNavigation();
     },
+    onPersistStateChange: (info) => renderSessionPersistBanner(info),
+    getStartScreen: () => sciStartChoice(settings),
+    saveStartScreen,
     onOpenHistoryDock: () => historyDock?.openHistory(),
     isToolActive: () => activeTool === "scientific",
-    onSelectSciFinish: async (choice) => {
-      await writeSettings({ sciFinish: normalizeSciFinish(choice) });
-      applyFocusProfileTabs();
-      modals.syncSettingsUi();
-    },
     getMemoryBank: () => sharedMemoryBank,
     setMemoryBank: setSharedMemoryBank,
     recordHistory,
@@ -2712,8 +3600,8 @@ async function boot() {
   function switchModeFromPalette(mode) {
     specimenOpen = false;
     setActiveTool(mode, !isMiniMode);
-    const [mainTab, miniTab] = MODE_TABS[mode] || [];
-    byId(isMiniMode ? miniTab : mainTab)?.focus();
+    if (isMiniMode) byId(MODE_TABS[mode]?.[1])?.focus();
+    else focusWorkspaceControl();
   }
 
   function revealCard(tool, calc) {
@@ -2785,7 +3673,7 @@ async function boot() {
           run: async () => {
             switchModeFromPalette("units");
             await unitsTool.selectCategory(item.calc);
-            byId("unitsCatPills")?.querySelector('[data-unit-cat="' + item.calc + '"]')?.focus();
+            unitsTool.focusCategory();
           },
         });
       }
@@ -2800,7 +3688,7 @@ async function boot() {
       }
     }
 
-    items.push(
+    if (nativeWindows) items.push(
       {
         id: "action-mini-basic", kind: "action", group: gAct, label: t("palette.actionMiniBasic"),
         keywords: ["mini", "pop-out", "basic", "window"], run: () => launchMiniPopout(true, "standard"),
@@ -2862,6 +3750,10 @@ async function boot() {
         keywords: ["manual", "guide", "help", "documentation", "pdf"], run: () => openOfflineManual(),
       },
       {
+        id: "action-diagnostics", kind: "action", group: gAct, label: t("diagnostic.title"),
+        keywords: ["diagnostics", "report", "crash", "bug", "performance"], run: () => modals.openSettings("diagnostics"),
+      },
+      {
         id: "action-about", kind: "action", group: gAct, label: t("palette.actionAbout"),
         keywords: ["about", "version"], run: () => modals.openAbout(),
       },
@@ -2899,7 +3791,7 @@ async function boot() {
       const headline = entry.note?.headline;
       out.push({
         id: "history-" + entry.id, kind: "history", group, ltr: true,
-        label: (entry.expression || "") + " → " + (entry.result || ""),
+        label: (historyFormula(entry) || "") + " → " + (entry.result || ""),
         hint: historyLabel(entry) + " · " + formatLocalTimeHHMM(entry.timestampMs) + (headline ? " · ✎ " + headline : ""),
         keywords: [headline || ""],
         run: async () => {
@@ -2938,15 +3830,121 @@ async function boot() {
   syncHistoryModeBadge();
   applyFocusProfileTabs();
   setActiveTool(activeTool, false, { keepSpecimen: specimenOpen });
-  syncThemeAppIcons();
+  if (isMiniMode) fitMiniTabs(byId("miniHeaderBar"));
   modals.syncAboutUi();
   renderStoreSafetyBanner();
 
+  window.removeEventListener("pcalc-opening-visible", showProgress);
+  if (!nativeWindows) opening?.finish();
   document.documentElement.dataset.engineReady = "true";
   document.documentElement.dataset.engineMode = mode;
+  diagnosticPanel?.ready();
 
-  registerServiceWorkerIfServed();
+  const openCompanion = byId("phoneCompanionBtn");
+  const back = byId("phoneInstrumentBtn");
+  const layout = byId("sciWorkbenchLayout");
+  const companionPanel = byId("sciRightWorkbench");
+  const showSheet = (on, moveFocus = true) => {
+    layout.dataset.companionSheet = String(on);
+    const compact = platformCapabilities().companionSplit === "unavailable";
+    openCompanion.setAttribute("aria-expanded", String(compact && on));
+    if (compact && on) {
+      companionPanel.setAttribute("role", "dialog");
+      companionPanel.setAttribute("aria-modal", "true");
+    } else {
+      companionPanel.removeAttribute("role");
+      companionPanel.removeAttribute("aria-modal");
+    }
+    if (moveFocus && compact) (on ? back : openCompanion).focus();
+  };
+  openCompanion.addEventListener("click", () => {
+    if (platformCapabilities().companionSplit === "available") return;
+    if (!history.state?.companion) history.pushState({ ...history.state, companion: true }, "");
+    showSheet(true);
+  });
+  const closeSheet = () => {
+    showSheet(false);
+    if (history.state?.companion) history.back();
+  };
+  let returningToInstrument = false;
+  function focusInstrument(afterHistory = false, preferred = null) {
+    const lcd = byId("sciLcd");
+    const input = lcd.contains(preferred) ? preferred : byId("sciExprInput");
+    const target = input?.getClientRects().length && !input.closest("[inert]") ? input : byId("sciHomeBtn");
+    target?.focus({ preventScroll: true });
+    const reveal = () => {
+      if (activeTool !== "scientific" || layout.dataset.companionSheet === "true" || !lcd.getClientRects().length) return;
+      lcd.scrollIntoView({ block: "nearest", inline: "nearest" });
+    };
+    // Browser scroll restoration finishes after popstate. Reveal the LCD
+    // only for an explicit launch, leaving ordinary Back at its old position.
+    if (afterHistory) requestAnimationFrame(reveal);
+    else reveal();
+  }
+  function returnToInstrument(preferred = null) {
+    if (companionPanel.getAttribute("aria-modal") === "true") {
+      showSheet(false, false);
+      if (history.state?.companion) {
+        returningToInstrument = { preferred };
+        // Focus the requested field while the tap can still invoke a keyboard.
+        preferred?.focus({ preventScroll: true });
+        history.back();
+        return;
+      }
+    }
+    focusInstrument(false, preferred);
+  }
+  back.addEventListener("click", closeSheet);
+  window.addEventListener("popstate", () => {
+    const active = activeTool === "scientific";
+    showSheet(Boolean(history.state?.companion), active && !returningToInstrument);
+    if (returningToInstrument && active) focusInstrument(true, returningToInstrument.preferred);
+    returningToInstrument = false;
+  });
+  window.addEventListener("resize", () => {
+    showSheet(layout.dataset.companionSheet === "true" || companionPanel.contains(document.activeElement), false);
+  });
+  companionPanel.addEventListener("keydown", event => {
+    if (companionPanel.getAttribute("aria-modal") !== "true" || trapTabKey(companionPanel, event)) return;
+    if (event.key === "Escape") {
+      event.preventDefault(); event.stopPropagation(); closeSheet();
+    }
+  });
+  byId("phoneSettingsBtn").addEventListener("click", () => modals.openSettings());
+  byId("phoneHistoryBtn").addEventListener("click", () => historyDock.openHistory());
+  if (history.state?.companion) showSheet(true, false);
+  if (!nativeWindows) offerMiniMigration(scientificTool, () => setActiveTool("scientific"));
+  async function flushPending() {
+    const writes = [...pendingWrites];
+    let saved = scientificTool.flushSession();
+    for (const pending of [...autoSaveTimers.values()]) {
+      window.clearTimeout(pending.timer);
+      if (!await pending.commit()) saved = false;
+    }
+    const results = await Promise.allSettled(writes);
+    return saved && results.every(result => result.status === "fulfilled" && result.value);
+  }
+  registerServiceWorkerIfServed(async () => await flushPending() && saveDoc("state", state));
+  if (launch.desktopTray) {
+    await connectDesktop({ flush: flushPending, noteOpen: () => noteModal.isOpen() });
+  }
+  if (nativeWindows) opening?.finish();
+  delete document.documentElement.dataset.settingsPending;
+  if (nativeWindows) revealNativeWindow();
   await runTauriSmokeTestIfRequested();
 }
 
-boot();
+boot().catch((err) => {
+  // A partial startup still needs a usable, private report path.
+  if (!diagnosticPanel && document.documentElement.hasAttribute("data-settings-pending")) {
+    window.pcalcStartupHelp?.();
+  }
+  window.pcalcOpening?.finish();
+  delete document.documentElement.dataset.settingsPending;
+  if (diagnosticPanel) {
+    showRescueView(t("diagnostic.boot"));
+    diagnosticPanel.rescue("boot");
+  }
+  revealNativeWindow();
+  throw err;
+});

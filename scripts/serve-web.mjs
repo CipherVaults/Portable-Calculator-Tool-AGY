@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Loopback-only (127.0.0.1) static HTTP server for target/web/.
 import { createServer } from "node:http";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,11 +17,12 @@ const MIME = {
   ".webmanifest": "application/manifest+json; charset=utf-8",
   ".wasm": "application/wasm",
   ".png": "image/png",
+  ".webp": "image/webp",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
 };
 
-export function startStaticServer({ dir = DEFAULT_DIR, port = 0, extraHeaders = {} } = {}) {
+export function startStaticServer({ dir = DEFAULT_DIR, port = 0, extraHeaders = {}, fixture } = {}) {
   const baseDir = resolve(dir);
   const server = createServer((req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") {
@@ -39,8 +40,10 @@ export function startStaticServer({ dir = DEFAULT_DIR, port = 0, extraHeaders = 
     }
     const ext = extname(safePath).toLowerCase();
     const contentType = MIME[ext] || "application/octet-stream";
-    const body = readFileSync(safePath);
-    res.writeHead(200, {
+    // Only an in-process QA caller can substitute a deployment response.
+    const override = fixture?.(rel);
+    const body = override?.body ?? readFileSync(safePath);
+    res.writeHead(override?.status ?? 200, {
       "Content-Type": contentType,
       "Content-Length": body.length,
       "X-Content-Type-Options": "nosniff",
@@ -60,13 +63,17 @@ export function startStaticServer({ dir = DEFAULT_DIR, port = 0, extraHeaders = 
         server,
         port: addr.port,
         url: `http://127.0.0.1:${addr.port}`,
-        close: () => new Promise((r) => server.close(() => r())),
+        close: () => new Promise((done) => {
+          server.close(done);
+          // Chromium can keep a speculative connection open after its test tab closes.
+          server.closeAllConnections();
+        }),
       });
     });
   });
 }
 
-const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isMain = process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
 if (isMain) {
   const port = Number(process.argv[2] || 4173);
   if (!existsSync(DEFAULT_DIR)) {

@@ -3,8 +3,8 @@ name = "percent-core"
 version = "2.3.0"
 edition = "2021"
 description = "Pure percentage calculation engine for Portable Calculator Tool."
-authors = ["Mohamed Sayed", "Ahmed Emara", "DeepSeek", "ChatGPT", "Antigravity"]
-license = "UNLICENSED"
+authors = ["Ahmed Emara"]
+license = "Apache-2.0"
 publish = false
 
 [dependencies]

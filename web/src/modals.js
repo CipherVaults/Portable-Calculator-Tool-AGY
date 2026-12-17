@@ -1,7 +1,9 @@
+import { bindKeySound, keySoundDefaults, normalizeKeySound } from "./key-sound.js";
+import { launcherChoice, launcherEdits } from "./launcher-icon.js";
 /* Portable Calculator Tool — Settings, About & Keyboard Shortcuts Modals */
 
 import { engineCall, getEngineMeta, getEngineMode } from "./engine.js";
-import { byId, copyToClipboard, el, trapTabKey } from "./dom.js";
+import { byId, copyToClipboard, el, onBackdropDismiss, trapTabKey } from "./dom.js";
 import {
   LOCALE_META,
   formatLocaleNumber,
@@ -11,7 +13,7 @@ import {
   tp,
 } from "./i18n.js";
 import { mountIcon } from "./icons.js";
-import { getActiveTheme, getThemePreference, onThemeChange } from "./theme.js";
+import { getThemePreference } from "./theme.js";
 import { getA11yPrefs } from "./a11y-prefs.js";
 import { extractCalendarSpec } from "./storage.js";
 import {
@@ -20,7 +22,9 @@ import {
   detectMatchingProfile,
   normalizeFocusProfile,
   normalizeHistoryDockMode,
-  normalizeSciFinish,
+  sciFinishChoice,
+  sciStartChoice,
+  sciFinishEdits,
   resolveVisibleTools,
 } from "./focus-profiles.js";
 
@@ -34,8 +38,10 @@ const SETTINGS_HOLIDAYS = {
 export function initModals({
   getSettings,
   updateSettings,
+  saveStartScreen,
   resetCardLayouts,
   getShortcutBindings,
+  getActiveTool,
   onExportJson,
   onExportCsv,
   onTriggerImport,
@@ -81,7 +87,67 @@ export function initModals({
   const openSpecimenBtn = byId("openSpecimenBtn");
   const focusProfileHint = byId("focusProfileHint");
   const settingsTactileCheckbox = byId("settingsTactileCheckbox");
+  const startScreen = byId("sciStartScreen");
+  const postResultSelect = byId("sciAfterResult");
   const resetFocusDefaultsBtn = byId("resetFocusDefaultsBtn");
+
+  // Only a small preference object belongs in settings. Audio, PCM buffers
+  // and live key state never enter a saved worksheet or a backup.
+  const soundOn = byId("keySoundEnabled"), soundOptions = byId("keySoundOptions");
+  const touchSelect = byId("keySoundTouch"), surfaceSelect = byId("keySoundSurface");
+  const soundVolume = byId("keySoundVolume"), soundRelease = byId("keySoundRelease");
+  const keyAudio = bindKeySound(failed => { byId("keySoundError").hidden = !failed; });
+  const readSound = () => normalizeKeySound(getSettings().cardLayouts?.scientific?.keySound);
+  let soundWrites = 0;
+  function showLevel(control) {
+    const n = Number(control.value);
+    const unit = getCurrentLocale() === "ar" && getDigitsMode() === "arabic-indic" ? "٪" : "%";
+    const text = getCurrentLocale() === "tr" ? "%" + formatLocaleNumber(n) : formatLocaleNumber(n) + unit;
+    byId(control.id + "Value").textContent = text;
+    control.setAttribute("aria-valuetext", text);
+  }
+  function syncKeySound() {
+    const prefs = readSound();
+    byId("keySoundAuto").textContent = t("modal.sound.auto") + " · " +
+      (keyAudio.automatic === "tap" ? t("modal.sound.tap") : t("modal.sound.pad"));
+    if (soundWrites) return;
+    soundOn.checked = prefs.enabled;
+    soundOptions.hidden = !prefs.enabled;
+    touchSelect.value = prefs.touch;
+    surfaceSelect.value = prefs.surface;
+    soundVolume.value = String(prefs.volume);
+    soundRelease.value = String(prefs.release);
+    for (const control of [soundVolume, soundRelease]) showLevel(control);
+    keyAudio.configure(prefs);
+  }
+  async function saveSound(patch) {
+    soundWrites++;
+    try {
+      await updateSettings({
+        cardLayouts: layouts => {
+          const scientific = layouts?.scientific || {};
+          const keySound = { ...normalizeKeySound(scientific.keySound), ...patch };
+          return { ...layouts, scientific: { ...scientific, keySound } };
+        },
+      }, { soundOnly: true });
+    } finally {
+      soundWrites--;
+      syncKeySound();
+    }
+  }
+  soundOn.addEventListener("change", () => {
+    // Mute immediately even if storage is slow.
+    if (!soundOn.checked) keyAudio.configure({ enabled: false });
+    saveSound({ enabled: soundOn.checked });
+  });
+  touchSelect.addEventListener("change", () => saveSound({ touch: touchSelect.value }));
+  surfaceSelect.addEventListener("change", () => saveSound({ surface: surfaceSelect.value }));
+  for (const [control, key] of [[soundVolume, "volume"], [soundRelease, "release"]]) {
+    control.addEventListener("input", () => showLevel(control));
+    control.addEventListener("change", () => saveSound({ [key]: Number(control.value) }));
+  }
+  byId("resetKeySound").addEventListener("click", () => saveSound(keySoundDefaults));
+  syncKeySound();
 
   function populateLanguageSelect() {
     if (!settingsLangSelect) return;
@@ -96,37 +162,86 @@ export function initModals({
 
   const scrollPane = byId("settingsScroll");
   const sectionSelect = byId("settingsSectionSelect");
-  const sectionLinks = Array.from(settingsModal.querySelectorAll("[data-settings-target]"));
-  const sectionHeadings = sectionLinks.map(link => byId("settings-" + link.dataset.settingsTarget));
-  function markSection(id) {
-    sectionSelect.value = id;
-    for (const link of sectionLinks) {
-      if (link.dataset.settingsTarget === id) link.setAttribute("aria-current", "location");
-      else link.removeAttribute("aria-current");
-    }
+  const saveError = byId("settingsSaveError");
+  function resetWarning() {
+    scrollPane.querySelector(".modal-header").after(saveError);
   }
-  function showSection(id, focus = false) {
+  saveError.addEventListener("settings-write-failed", event => {
+    const target = event.detail;
+    const row = target?.closest(".settings-category > *");
+    if (!row || !scrollPane.contains(row) || !row.getClientRects().length) {
+      resetWarning();
+      return;
+    }
+    row.after(saveError);
+    requestAnimationFrame(() => {
+      if (!saveError.hidden && target === document.activeElement && row.nextElementSibling === saveError) {
+        saveError.scrollIntoView({ block: "nearest" });
+      }
+    });
+  });
+  const sectionLinks = Array.from(settingsModal.querySelectorAll("[data-settings-target]"));
+  // A single scroll surface leaves the whole dialog available for reading.
+  // Navigation is an action. Do not turn the last choice into a selection
+  // that prevents jumping to the same heading twice.
+  function showSection(id) {
     const heading = byId("settings-" + id);
     if (!heading || !scrollPane.contains(heading)) return;
-    const delta = heading.parentElement.getBoundingClientRect().top - scrollPane.getBoundingClientRect().top;
-    scrollPane.scrollTop += delta;
-    markSection(id);
-    if (focus) heading.focus({ preventScroll: true });
+    const section = heading.closest(".settings-category");
+    scrollPane.scrollTop += section.getBoundingClientRect().top - scrollPane.getBoundingClientRect().top;
+    heading.focus({ preventScroll: true });
   }
   for (const link of sectionLinks) {
-    link.addEventListener("click", event => showSection(link.dataset.settingsTarget, event.detail === 0));
+    const id = link.dataset.settingsTarget;
+    link.addEventListener("click", () => showSection(id));
+    const heading = byId("settings-" + id);
+    const back = el("button", {
+      type: "button", className: "settings-up", text: "↑",
+      attrs: {
+        "aria-label": t("modal.settings.backToSections"),
+        "data-i18n-aria-label": "modal.settings.backToSections",
+        "title": t("modal.settings.backToSections"),
+        "data-i18n-title": "modal.settings.backToSections",
+      },
+    });
+    const row = el("div", { className: "settings-heading" });
+    heading.before(row);
+    row.append(heading, back);
+    back.addEventListener("click", () => {
+      scrollPane.scrollTop = 0;
+      const target = sectionSelect.getClientRects().length ? sectionSelect : link;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "nearest" });
+    });
   }
-  sectionSelect.addEventListener("change", () => showSection(sectionSelect.value));
-  scrollPane.addEventListener("scroll", () => {
-    const top = scrollPane.getBoundingClientRect().top + 2;
-    let active = sectionLinks[0];
-    for (const [index, heading] of sectionHeadings.entries()) {
-      if (heading.parentElement.getBoundingClientRect().top <= top) active = sectionLinks[index];
+  // A collapsed native select emits change on every arrow or type-ahead
+  // key. Give keyboard users a chance to reach the second item and beyond.
+  let browsingSections = false;
+  function jumpToSelection() {
+    const id = sectionSelect.value;
+    browsingSections = false;
+    sectionSelect.value = "";
+    if (id) showSection(id);
+  }
+  sectionSelect.addEventListener("keydown", event => {
+    if (event.isComposing) return;
+    if (event.key === "Enter" && browsingSections && sectionSelect.value) {
+      event.preventDefault();
+      jumpToSelection();
+      return;
     }
-    if (scrollPane.scrollTop + scrollPane.clientHeight >= scrollPane.scrollHeight - 1) active = sectionLinks.at(-1);
-    markSection(active.dataset.settingsTarget);
-  }, { passive: true });
-  markSection("workspace");
+    if (event.altKey || event.ctrlKey || event.metaKey || event.key === " ") {
+      browsingSections = false;
+    } else if (event.key.length === 1 ||
+        ["ArrowDown", "ArrowUp", "Home", "End", "PageDown", "PageUp"].includes(event.key)) {
+      browsingSections = true;
+    }
+  });
+  sectionSelect.addEventListener("pointerdown", () => { browsingSections = false; });
+  sectionSelect.addEventListener("blur", () => { browsingSections = false; });
+  sectionSelect.addEventListener("change", () => {
+    if (!browsingSections) jumpToSelection();
+  });
   settingsModal.querySelectorAll("[data-settings-icon]").forEach(node => mountIcon(node, node.dataset.settingsIcon, 17));
   byId("settingsFormatLink").addEventListener("click", () => {
     showSection("appearance");
@@ -175,15 +290,13 @@ export function initModals({
     host.querySelectorAll("input").forEach(input => { input.checked = !excluded.includes(input.dataset.holiday); });
   }
   function syncFinishField() {
-    const field = byId("settingsFinishField");
-    const hide = getActiveTheme() !== "retro";
-    if (hide && field.contains(document.activeElement)) {
-      showSection("appearance");
-      settingsModal.querySelector("[data-theme-choice].active")?.focus();
-    }
-    field.hidden = hide;
+    const sciFinish = sciFinishChoice(getSettings());
+    document.querySelectorAll("#settingsSciFinishToggle [data-sci-finish-choice]").forEach((btn) => {
+      const on = btn.dataset.sciFinishChoice === sciFinish;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
   }
-  onThemeChange(syncFinishField);
 
   async function syncDesktopAppKeyUi() {
     const invoke = window.__TAURI__?.core?.invoke;
@@ -224,6 +337,10 @@ export function initModals({
     const opener = trigger || document.activeElement;
     lastTriggers.set(modal, opener && opener !== document.body ? opener : null);
     modal.classList.remove("hidden");
+    if (modal === settingsModal) {
+      resetWarning();
+      scrollPane.scrollTop = 0;
+    }
     const closeBtn = modal.querySelector(".modal-close-x");
     if (closeBtn) closeBtn.focus();
   }
@@ -245,6 +362,16 @@ export function initModals({
 
   function renderShortcutsModal() {
     if (!shortcutsList || typeof getShortcutBindings !== "function") return;
+    const help = byId("sciContinuationHelp");
+    help.hidden = getActiveTool() !== "scientific";
+    if (!help.hidden) {
+      const edit = getSettings().cardLayouts?.scientific?.postResultMode === "edit";
+      const hint = byId(edit ? "afterResultEdit" : "afterResultAnswer");
+      help.replaceChildren(
+        el("strong", { text: t(edit ? "modal.settings.editFormula" : "modal.settings.useResult") }),
+        " · ", ...Array.from(hint.childNodes, node => node.cloneNode(true)),
+      );
+    }
     const bindings = getShortcutBindings();
     const rows = bindings.map((b) => {
       const keyNodes = [];
@@ -263,6 +390,7 @@ export function initModals({
   }
 
   function syncSettingsUi() {
+    syncKeySound();
     const settings = getSettings();
     const activeProfile = normalizeFocusProfile(settings.focusProfile);
     const visibleTools = resolveVisibleTools(settings);
@@ -278,12 +406,6 @@ export function initModals({
     document.querySelectorAll("#settingsVisibleToolsGrid [data-vis-tool]").forEach((cb) => {
       cb.checked = visibleSet.has(cb.dataset.visTool);
     });
-    const sciFinish = normalizeSciFinish(settings.sciFinish);
-    document.querySelectorAll("#settingsSciFinishToggle [data-sci-finish-choice]").forEach((btn) => {
-      const on = btn.dataset.sciFinishChoice === sciFinish;
-      btn.classList.toggle("active", on);
-      btn.setAttribute("aria-pressed", String(on));
-    });
     const dockMode = normalizeHistoryDockMode(settings.historyDock);
     document.querySelectorAll("#settingsDockModeToggle [data-dock-choice]").forEach((btn) => {
       const on = btn.dataset.dockChoice === dockMode;
@@ -293,8 +415,14 @@ export function initModals({
     if (settingsTactileCheckbox) {
       settingsTactileCheckbox.checked = settings.tactileKeys !== false;
     }
+    startScreen.value = sciStartChoice(settings);
+    const editFormula = settings.cardLayouts?.scientific?.postResultMode === "edit";
+    postResultSelect.value = editFormula ? "edit" : "answer";
+    byId("afterResultAnswer").hidden = editFormula;
+    byId("afterResultEdit").hidden = !editFormula;
 
-    byId("settingsMiniModeSelect").value = settings.miniDefaultMode || "standard";
+    const miniMode = byId("settingsMiniModeSelect");
+    if (miniMode) miniMode.value = settings.miniDefaultMode || "standard";
     syncFinishField();
     const instrument = getInstrumentSettings();
     byId("settingsInstrumentLink").hidden = !visibleSet.has("scientific");
@@ -303,6 +431,19 @@ export function initModals({
       byId("settingsNumberValue").textContent = instrument.numberFormat;
       byId("settingsComplexValue").textContent = ({ real: "ℝ", rect: "a+bi", polar: "r∠θ" })[instrument.complexMode];
     }
+    const host = document.documentElement.dataset.host;
+    const native = host === "native_desktop";
+    byId("launcherField").hidden = native && !/Windows/i.test(navigator.userAgent);
+    const icon = launcherChoice(getSettings(), native);
+    for (const btn of document.querySelectorAll("[data-launcher-choice]")) {
+      const active = btn.dataset.launcherChoice === icon;
+      btn.setAttribute("aria-pressed", String(active));
+      btn.classList.toggle("active", active);
+    }
+    const hint = byId("launcherHint");
+    hint.dataset.i18n = native ? "modal.settings.launcherWindows" : host === "single_file"
+      ? "modal.settings.launcherFile" : "modal.settings.launcherWeb";
+    hint.textContent = t(hint.dataset.i18n);
     const themePref = getThemePreference();
     document.querySelectorAll("#settingsThemeToggle [data-theme-choice]").forEach((btn) => {
       const on = btn.dataset.themeChoice === themePref;
@@ -460,7 +601,7 @@ export function initModals({
 
   document.querySelectorAll("#settingsSciFinishToggle [data-sci-finish-choice]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      await updateSettings({ sciFinish: normalizeSciFinish(btn.dataset.sciFinishChoice) });
+      await updateSettings(sciFinishEdits(btn.dataset.sciFinishChoice));
       syncSettingsUi();
     });
   });
@@ -477,11 +618,44 @@ export function initModals({
     syncSettingsUi();
   });
 
+  postResultSelect.addEventListener("change", async () => {
+    const postResultMode = postResultSelect.value === "edit" ? "edit" : "answer";
+    postResultSelect.disabled = true;
+    try {
+      await updateSettings({
+        cardLayouts: (layouts) => ({
+          ...(layouts || {}),
+          scientific: { ...(layouts?.scientific || {}), postResultMode },
+        }),
+      });
+    } finally {
+      postResultSelect.disabled = false;
+      syncSettingsUi();
+    }
+  });
+
+  startScreen.addEventListener("change", async () => {
+    startScreen.disabled = true;
+    try {
+      await saveStartScreen(startScreen.value);
+    } finally {
+      startScreen.disabled = false;
+      startScreen.value = sciStartChoice(getSettings());
+    }
+  });
+
   resetFocusDefaultsBtn?.addEventListener("click", async () => {
-    await updateSettings({ focusProfile: "all", visibleTools: [], sciFinish: "obsidian", historyDock: "auto", tactileKeys: true });
+    await updateSettings({ focusProfile: "all", visibleTools: [], historyDock: "auto", tactileKeys: true });
     syncSettingsUi();
   });
 
+  for (const btn of document.querySelectorAll("[data-launcher-choice]")) {
+    btn.addEventListener("click", async () => {
+      const edits = launcherEdits(btn.dataset.launcherChoice);
+      if (edits) await updateSettings(edits);
+      syncSettingsUi();
+    });
+  }
   document.querySelectorAll("#settingsThemeToggle [data-theme-choice]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       if (typeof onSelectTheme === "function") {
@@ -512,7 +686,7 @@ export function initModals({
     syncSettingsUi();
   });
 
-  byId("settingsMiniModeSelect").addEventListener("change", async (event) => {
+  byId("settingsMiniModeSelect")?.addEventListener("change", async (event) => {
     await updateSettings({ miniDefaultMode: event.target.value });
     syncSettingsUi();
   });
@@ -697,15 +871,9 @@ export function initModals({
     if (typeof onOpenManual === "function") onOpenManual();
   });
 
-  settingsModal.addEventListener("click", (ev) => {
-    if (ev.target === settingsModal) closeModal(settingsModal);
-  });
-  aboutModal.addEventListener("click", (ev) => {
-    if (ev.target === aboutModal) closeModal(aboutModal);
-  });
-  shortcutsModal?.addEventListener("click", (ev) => {
-    if (ev.target === shortcutsModal) closeModal(shortcutsModal);
-  });
+  onBackdropDismiss(settingsModal, () => closeModal(settingsModal));
+  onBackdropDismiss(aboutModal, () => closeModal(aboutModal));
+  onBackdropDismiss(shortcutsModal, () => closeModal(shortcutsModal));
 
   function closeAnyModal() {
     let closed = false;
@@ -716,9 +884,10 @@ export function initModals({
   }
 
   return {
-    openSettings: () => {
+    openSettings: section => {
       syncSettingsUi();
       openModal(settingsModal, document.activeElement);
+      if (section === "diagnostics") showSection(section);
     },
     openAbout: () => {
       syncAboutUi();

@@ -3,6 +3,58 @@ import { verifyInstrumentGraph } from "./instrument-graph-qa.mjs";
 import { verifyNaturalEditor } from "./natural-editor-qa.mjs";
 import assert from "node:assert/strict";
 
+// Page expression listing HOME tiles whose icon or label spills outside the tile (an empty list passes).
+export const HOME_TILE_OVERFLOW = `[...document.querySelectorAll("#sciHomeGrid [data-app]")].filter((tile) => {
+  const box = tile.getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(tile);
+  const content = range.getBoundingClientRect();
+  return content.top < box.top - 0.5 || content.bottom > box.bottom + 0.5 ||
+    content.left < box.left - 0.5 || content.right > box.right + 0.5;
+}).map((tile) => tile.dataset.app)`;
+
+// Keep the submission and recall in one event turn. The order is reproducible
+// regardless of whether the engine is a Web Worker or a native invocation.
+export async function verifyWorksheetRecall(page) {
+  const saved = 'JSON.parse(localStorage.getItem("pcalc:instrument:main"))?.document';
+  const result = `(() => {
+    const doc = ${saved};
+    const display = sciDisplay.hidden ? sciExactDisplay.getAttribute("aria-label") : sciDisplay.textContent;
+    return [sciExprInput.value, display, doc.calculator.expression, doc.calculator.canonical,
+      doc.calculator.ans, doc.worksheet.slice(-2).map(r => [r.source, r.value])];
+  })()`;
+  const type = source => page.evaluate(`(() => {
+    sciExprInput.value = ${JSON.stringify(source)};
+    sciExprInput.dispatchEvent(new Event("input", {bubbles:true}));
+  })()`);
+  const press = id => `document.querySelector('[data-key-id="${id}"]').click()`;
+  const waitForRow = source => page.waitFor(
+    `(${saved})?.worksheet?.at(-1)?.source === ${JSON.stringify(source)}`,
+  );
+  await page.evaluate(press("ac"));
+  await type("2+3");
+  await page.evaluate(press("exe"));
+  await waitForRow("2+3");
+  await type("7+8");
+  await page.evaluate(`(() => {
+    ${press("exe")};
+    ${press("next")};
+    sciLcdViewport.querySelector('[data-history-index="0"]').click();
+  })()`);
+  await waitForRow("7+8");
+  assert.deepEqual(await page.evaluate(result),
+    ["2+3", "5", "2+3", "5", "15", [["2+3","5"], ["7+8","15"]]],
+    "A delayed answer cannot take over a recalled formula or overwrite its row");
+  await type("2+4");
+  await page.evaluate(press("exe"));
+  await page.waitFor(`(${saved})?.worksheet?.at(-2)?.source === "2+4"`);
+  assert.deepEqual(await page.evaluate(result),
+    ["2+4", "6", "2+4", "6", "15", [["2+4","6"], ["7+8","15"]]],
+    "The correction stays on the recalled row, even after the other answer lands");
+  assert.equal(await page.evaluate(`(${saved}).worksheet.at(-1).prior`), "6");
+  await page.evaluate(press("ac"));
+}
+
 export async function verifyScientificUi(page) {
   const click = (selector) =>
     page.evaluate("document.querySelector(" + JSON.stringify(selector) + ").click()");
@@ -11,13 +63,13 @@ export async function verifyScientificUi(page) {
     await key("home");
     await click('[data-app="' + app + '"]');
   };
-  const set = (selector, value) =>
+  const set = (selector, value, event = null) =>
     page.evaluate(
       "(()=>{const f=document.querySelector(" +
         JSON.stringify(selector) +
         ");f.value=" +
         JSON.stringify(value) +
-        ';f.dispatchEvent(new Event(f.tagName==="SELECT"?"change":"input",{bubbles:true}));})()',
+        ';f.dispatchEvent(new Event(' + JSON.stringify(event) + ' ?? (f.tagName==="SELECT"?"change":"input"),{bubbles:true}));})()',
     );
 
   const waitText = (text) =>
@@ -27,7 +79,7 @@ export async function verifyScientificUi(page) {
   await click("#tabScientificBtn");
   await verifyInstrumentRegistration(page);
   await key("home");
-  assert.equal(await page.evaluate('document.querySelectorAll("#sciHomeGrid [data-app]").length'), 16);
+  assert.equal(await page.evaluate('document.querySelectorAll("#sciHomeGrid [data-app]").length'), 18);
   assert.equal(await page.evaluate('sciHomeGrid.querySelectorAll("[data-app=graph3d]").length'), 1);
   assert.equal(
     await page.evaluate(
@@ -40,12 +92,16 @@ export async function verifyScientificUi(page) {
     const viewport = sciLcdViewport.getBoundingClientRect();
     return Math.abs(home.width - viewport.width) < 1 && Math.abs(home.height - viewport.height) < 1;
   })()`), "HOME should cover the full LCD content area");
+  assert.deepEqual(await page.evaluate(HOME_TILE_OVERFLOW), [], "HOME icons and labels must stay inside their tiles");
   const centres = await page.evaluate(
     '[...document.querySelectorAll(".instrument-cap")].map(b=>[b.getBoundingClientRect().x,b.getBoundingClientRect().y])',
   );
   assert.equal(centres.length, 50);
-  assert.equal(await page.evaluate('sciHomeGrid.querySelector("[data-app=equation]").dataset.option'), "A");
+  assert.equal(await page.evaluate('sciHomeGrid.querySelector("[data-app=dynamic]").dataset.option'), "A");
   await key("var-x");
+  await page.waitFor('document.querySelector("#card-scientific").dataset.lcdApp === "dynamic"');
+  await key("home");
+  await key("2");
   await page.waitFor('document.querySelector("#card-scientific").dataset.lcdApp === "equation"');
   await key("home");
   await key("3");
@@ -57,6 +113,13 @@ export async function verifyScientificUi(page) {
   await key("next");
   assert.equal(await page.evaluate("sciLcdSoftbar.lastElementChild.disabled"), true);
   await open("calculate");
+  await verifyWorksheetRecall(page);
+  assert.deepEqual(
+    await page.evaluate('[sciLcdStatus.firstElementChild.textContent, sciLcdStatus.querySelector("svg") !== null]'),
+    ["Deg", false],
+    "Lead with the actual angle unit without a simulated battery",
+  );
+  await verifyWorksheetEntry(page, key);
   await set("#sciExprInput", "1/3+sqrt(2)");
   await key("exe");
   await page.waitFor(
@@ -123,10 +186,25 @@ export async function verifyScientificUi(page) {
   await open("equation");
   await key("exe");
   await waitText("= 2");
+  await key("prev");
+  await set("#sci-equation-action", "solver");
+  await set("#sci-equation-equation", "TEMP=DELTA_T+1");
+  await set("#sci-equation-target", "TEMP");
+  await set("#sci-equation-bindings", "DELTA_T=7");
+  await key("exe");
+  await waitText("TEMP = 8");
   await open("matrix");
   await set("#sci-matrix-action", "rref");
   await key("exe");
   await page.waitFor('document.querySelectorAll("#sciLcdViewport .book-matrix-row").length===2');
+  await key("prev");
+  await set("#sci-matrix-action", "scale");
+  await set("#sci-matrix-size", "1");
+  await set("#sci-matrix-matrixMode", "complex");
+  await set("#sci-matrix-A00", "1+i");
+  await set("#sci-matrix-scalar", "i");
+  await key("exe");
+  await page.waitFor('/[-−]1\\s*\\+\\s*i/.test(document.querySelector("#sciLcdViewport .book-matrix-row")?.textContent)');
   await open("stat");
   for (const tab of ["lists", "models", "chart", "tests", "intervals", "parameters"]) {
     await page.waitFor('document.querySelector("#card-scientific").dataset.lcdTab === ' + JSON.stringify(tab));
@@ -137,6 +215,56 @@ export async function verifyScientificUi(page) {
   await open("distribution");
   await key("exe");
   await waitText("0.84134");
+  await open("probsim");
+  // With every draw fixed at 1 the single outcome and the three-draw
+  // total differ. The chart name must describe what its bars count.
+  assert.equal(await page.evaluate(
+    'sciLcdViewport.querySelector("[data-prob-field=kind]").selectedOptions[0].textContent',
+  ), "0 or 1");
+  await set("#sciLcdViewport [data-prob-field=weights]", "0; 1");
+  await set("#sciLcdViewport [data-prob-field=trials]", "8");
+  for (const [draws, title] of [["1", "0 or 1"], ["3", "Total · 0–3"]]) {
+    await set("#sciLcdViewport [data-prob-field=draws]", draws);
+    await click("#sciLcdViewport [data-prob-action=restart]");
+    await page.waitFor('sciLcdViewport.querySelector(\'[data-prob-progress="8"]\')');
+    assert.deepEqual(await page.evaluate('[' +
+      'sciLcdViewport.querySelector(".prob-heading strong").textContent,' +
+      'sciLcdViewport.querySelector(".prob-chart").getAttribute("aria-label"),' +
+      '[...sciLcdViewport.querySelectorAll(".prob-frequencies tbody tr > *")].map(c=>c.textContent),' +
+      'sciLcdViewport.querySelector(".prob-export output").textContent.includes("Σ x")]'),
+      [title, title, [draws, "8"], draws === "1"]);
+    await key("prev");
+  }
+  // With this seed the first pair overflows the signed sum and the second fits.
+  for (const [field, value] of Object.entries({
+    kind: "integer", trials: "1", seed: "39", draws: "2", min: "1073741822", max: "1073741825",
+  })) await set('#sciLcdViewport [data-prob-field="' + field + '"]', value);
+  await click('#sciLcdViewport [data-prob-action="restart"]');
+  await page.waitFor('document.querySelector(\'#sciLcdViewport [data-prob-progress="1"]\')');
+  await key("prev");
+  await click('#sciLcdViewport [data-prob-action="continue"]');
+  await page.waitFor('document.querySelector(\'#sciLcdViewport [data-prob-progress="2"]\')');
+  const preview = await page.evaluate('document.querySelector("#sciLcdViewport .prob-export output").textContent');
+  assert.match(preview, /x1 → .*1 · x2 → .*2$/);
+  assert.ok(!preview.includes("Σ"));
+
+  await open("graph3d");
+  const pane = "#sciWbSolverPane ";
+  await set(pane + '[data-g3-field="z"]', "sin(x)+cos(y)");
+  await click(pane + '[data-g3-action="draw"]');
+  await page.waitFor('document.querySelector("#sciWbSolverPane .g3-window summary")');
+  await click(pane + ".g3-window summary");
+  for (const [field, value] of Object.entries({ zRange: "-3; 1", uResolution: "8", vResolution: "12" })) {
+    await set(pane + '[data-g3-field="' + field + '"]', value, "change");
+  }
+  await click(pane + '[data-g3-tab="slice"]');
+  await page.waitFor('document.querySelector(\'#sciWbSolverPane [data-g3-result="resolution"]\')?.textContent === "8 × 12"');
+  assert.equal(await page.evaluate('document.querySelector(\'#sciWbSolverPane [data-g3-result="sampleExtent"]\').textContent'),
+    "X (-5, 5) · Y (-5, 5) · Z (-3, 1)");
+  assert.deepEqual(await page.evaluate(`(() => {
+    const slider = document.querySelector('#sciWbSolverPane [data-g3-field="slider"]');
+    return [slider.min, slider.max, slider.step];
+  })()`), ["-3", "1", "0.02"]);
   await open("calculate");
   await key("tools");
   await page.evaluate(
@@ -160,6 +288,100 @@ export async function verifyScientificUi(page) {
   await verifyInstrumentGraph(page);
   await verifyNaturalEditor(page);
   console.log(
-    "scientific-ui OK: sixteen HOME apps, five fixed-deck overlays, nested BACK, exact/mixed calculation, sheet recalc, recurrence, inequality, RREF, statistics, probability, Base-N and plots.",
+    "scientific-ui OK: seventeen HOME apps plus Settings, five fixed-deck overlays, nested BACK, exact/mixed calculation, sheet recalc, recurrence, inequality, RREF, statistics, probability, Base-N and plots.",
   );
+}
+
+async function verifyWorksheetEntry(page, key) {
+  const source = async expected => assert.equal(await page.evaluate("sciExprInput.value"), expected);
+  const lane = async name => assert.deepEqual(await page.evaluate(`[
+    sciNatural.querySelector(".is-current")?.dataset.mathSlot,
+    sciExprInput.value.slice(sciExprInput.selectionStart, sciExprInput.selectionEnd)
+  ]`), [name, "□"]);
+  const type = async ch => {
+    assert(await page.evaluate("document.activeElement === sciExprInput"), "worksheet lost keyboard focus");
+    for (const type of ["keyDown", "keyUp"]) {
+      await page.send("Input.dispatchKeyEvent", {type, key:ch,
+        ...(type === "keyDown" && ch.length === 1 ? {text:ch} : {})});
+    }
+  };
+  const result = async value => {
+    await page.waitFor(`sciDisplay.textContent === ${JSON.stringify(value)} && !sciExprInput.hasAttribute("aria-invalid")`);
+  };
+  for (const focused of [false, true]) {
+    const digits = async text => { for (const ch of text) await (focused ? type(ch) : key(ch)); };
+    const right = () => focused ? type("ArrowRight") : key("right");
+    const run = () => focused ? type("Enter") : key("exe");
+    await key("ac");
+    await key("sin");
+    await source("sin(");
+    await digits("30");
+    await (focused ? type(")") : key("close"));
+    await source("sin(30)");
+    await run();
+    await result("0.5");
+    await key("ac");
+    await key("sin");
+    await digits("30");
+    await run();
+    await page.waitFor('sciExprInput.getAttribute("aria-invalid") === "true"');
+    await source("sin(30");
+    await (focused ? type(")") : key("close"));
+    await run();
+    await result("0.5");
+    for (const [op, fn, first, second, a, b, value] of [
+      ["power", "log", "log-base", "argument", "2", "16", "4"],
+      ["radical", "root", "root-index", "radicand", "5", "32", "2"],
+    ]) {
+      await key("ac");
+      await key("shift");
+      await key(op);
+      await lane(first);
+      await digits(a);
+      await source(fn + "(□," + a + ")");
+      await right();
+      await lane(second);
+      await digits(b);
+      await source(fn + "(" + b + "," + a + ")");
+      await right();
+      assert(await page.evaluate("sciExprInput.selectionStart === sciExprInput.value.length"), "Right must leave the call");
+      await run();
+      await result(value);
+    }
+  }
+  for (const trig of ["sin", "cos", "tan"]) {
+    await key("ac");
+    await key(trig);
+    await source(trig + "(");
+    await key("ac");
+    await key("shift");
+    await key(trig);
+    await source("a" + trig + "(");
+  }
+  await key("ac");
+  for (const id of ["shift", "power", "2", "right", "shift", "radical", "5", "right", "3", "2"]) await key(id);
+  await source("log(root(32,5),2)");
+  await key("exe");
+  await result("1");
+  for (const [text, value] of [["(32)^(1/(5))","2"], ["root(-8,3)","-2"], ["log(2,16)","0.25"]]) {
+    await key("ac");
+    await page.evaluate("sciExprInput.focus()");
+    await page.send("Input.insertText", {text});
+    await source(text);
+    await type("Enter");
+    await result(value);
+  }
+  const saved = 'JSON.parse(localStorage.getItem("pcalc:instrument:main"))?.document.worksheet';
+  await page.waitFor('(' + saved + ')?.at(-1)?.source === "log(2,16)"');
+  const rows = await page.evaluate(saved);
+  for (const formula of ["sin(30)", "log(16,2)", "root(32,5)", "(32)^(1/(5))", "log(2,16)"]) {
+    assert(rows.some(row => row.source === formula), "Missing saved source " + formula);
+  }
+  assert(!rows.some(row => row.source === "sin(30"), "Unclosed trig draft was committed");
+  await key("next");
+  await page.waitFor('sciLcdViewport.querySelector("[data-history-index]")?.textContent.startsWith("log(2,16) = 0.25")');
+  await page.evaluate('sciLcdViewport.querySelector("[data-history-index]").click()');
+  await source("log(2,16)");
+  await result("0.25");
+  console.log("entry OK: deck + focused typing, six trig openers, correction, base/index first, nested calls, legacy power, odd negative root, saved rows and recall.");
 }

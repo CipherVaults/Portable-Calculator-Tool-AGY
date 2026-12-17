@@ -1,11 +1,73 @@
 //! Exact list arithmetic and bounded, reproducible worksheet commands.
-use crate::formula::{invalid, parse_mode, Context, Expr, Result};
-use calc_num::Dec;
+mod random;
+use crate::algebra::{self, solver, Complex};
+use crate::assurance::Assurance;
+use crate::formula::{invalid, parse_bound, Context, Expr, Result};
+use calc_num::{AngleUnit, Dec};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Request {
+    Solver(solver::SolverRequest),
+    MatrixBank(Box<crate::matrix_bank::Request>),
+    Constant {
+        key: String,
+    },
+    Pol {
+        x: Dec,
+        y: Dec,
+        #[serde(default, rename = "angleUnit")]
+        angle_unit: AngleUnit,
+    },
+    Rec {
+        r: Dec,
+        theta: Dec,
+        #[serde(default, rename = "angleUnit")]
+        angle_unit: AngleUnit,
+    },
+    RanInt {
+        #[serde(with = "random::counter")]
+        seed: u64,
+        min: i64,
+        max: i64,
+        #[serde(default = "one")]
+        count: usize,
+    },
+    RanNorm {
+        #[serde(with = "random::counter")]
+        seed: u64,
+        mean: Dec,
+        sigma: Dec,
+        #[serde(default = "one")]
+        count: usize,
+    },
+    RanBin {
+        #[serde(with = "random::counter")]
+        seed: u64,
+        n: u32,
+        p: Dec,
+        #[serde(default = "one")]
+        count: usize,
+    },
+    RanList {
+        #[serde(with = "random::counter")]
+        seed: u64,
+        count: usize,
+    },
+    RanStream {
+        #[serde(rename = "streamId")]
+        stream_id: u8,
+        #[serde(with = "random::counter")]
+        step: u64,
+    },
+    RanStreamList {
+        #[serde(rename = "streamId")]
+        stream_id: u8,
+        #[serde(with = "random::counter")]
+        step: u64,
+        count: usize,
+    },
     Factor {
         value: u64,
     },
@@ -13,6 +75,12 @@ pub enum Request {
         numerator: i64,
         denominator: i64,
         divisor: Option<u64>,
+    },
+    Map {
+        function: crate::scientific::ListFunction,
+        values: Vec<Dec>,
+        #[serde(default, rename = "angleUnit")]
+        angle_unit: AngleUnit,
     },
     List {
         operation: ListOp,
@@ -25,6 +93,8 @@ pub enum Request {
         start: Dec,
         end: Dec,
         step: Dec,
+        #[serde(default, rename = "angleUnit")]
+        angle_unit: AngleUnit,
     },
     Random {
         seed: u32,
@@ -43,19 +113,48 @@ pub enum ListOp {
     Subtract,
     Multiply,
     Divide,
+    Power,
     Cuml,
     Percent,
     Delta,
 }
 #[derive(Deserialize)]
-#[serde(untagged)]
+#[serde(untagged, deny_unknown_fields)]
 pub enum Operand {
     Scalar(Dec),
     List(Vec<Dec>),
+    // Keep the scalar parser's exact exponent. Quoted integers preserve
+    // denominators outside the range of exact JavaScript numbers.
+    Ratio {
+        numerator: String,
+        denominator: String,
+    },
 }
 #[derive(Serialize)]
 #[serde(untagged)]
 pub enum Output {
+    Solver(solver::SolverOutput),
+    MatrixBank(crate::matrix_bank::Output),
+    Constant(crate::database::Constant),
+    Pol {
+        r: Dec,
+        theta: Dec,
+        #[serde(rename = "angleUnit")]
+        angle_unit: AngleUnit,
+        #[serde(flatten)]
+        assurance: Assurance,
+    },
+    Rec {
+        x: Dec,
+        y: Dec,
+        #[serde(rename = "angleUnit")]
+        angle_unit: AngleUnit,
+        #[serde(flatten)]
+        assurance: Assurance,
+    },
+    Draws(random::Draws),
+    Stream(random::Stream),
+    StreamList(random::StreamList),
     Factors {
         factors: Vec<(u64, u32)>,
     },
@@ -67,6 +166,13 @@ pub enum Output {
     List {
         values: Vec<Dec>,
     },
+    Mapped {
+        values: Vec<Dec>,
+        #[serde(rename = "angleUnit")]
+        angle_unit: AngleUnit,
+        #[serde(flatten)]
+        assurance: Assurance,
+    },
     Random {
         value: Dec,
         seed: u32,
@@ -75,6 +181,9 @@ pub enum Output {
         values: Vec<Dec>,
         seed: u32,
     },
+}
+fn one() -> usize {
+    1
 }
 fn factors(mut value: u64) -> Result<Vec<(u64, u32)>> {
     if !(2..=999_999_999_999).contains(&value) {
@@ -100,7 +209,7 @@ fn factors(mut value: u64) -> Result<Vec<(u64, u32)>> {
     }
     Ok(output)
 }
-struct Index<'a>(&'a str, Dec);
+struct Index<'a>(&'a str, Dec, AngleUnit);
 impl Context for Index<'_> {
     fn name(&self, name: &str) -> Result<Dec> {
         if name == self.0 {
@@ -112,55 +221,162 @@ impl Context for Index<'_> {
     fn call(&self, _: &str, _: &[Expr]) -> Result<Dec> {
         Err(invalid("Unknown sequence function."))
     }
+    fn angle(&self) -> AngleUnit {
+        self.2
+    }
 }
 fn next(seed: &mut u32) -> u32 {
     *seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
     *seed
 }
-fn list(op: ListOp, values: &[Dec], operand: Option<Operand>) -> Result<Vec<Dec>> {
+/// Errors point to the zero-based item within the request, independent
+/// of locale or the chunk size chosen by a caller. No partial result escapes.
+#[derive(Debug)]
+pub struct WorksheetError {
+    pub index: Option<usize>,
+    pub cause: calc_num::NumError,
+}
+
+impl From<calc_num::NumError> for WorksheetError {
+    fn from(cause: calc_num::NumError) -> Self {
+        Self { index: None, cause }
+    }
+}
+
+fn each<T>(
+    items: impl Iterator<Item = T>,
+    mut apply: impl FnMut(T) -> Result<Dec>,
+) -> std::result::Result<Vec<Dec>, WorksheetError> {
+    items
+        .enumerate()
+        .map(|(i, item)| {
+            apply(item).map_err(|cause| WorksheetError {
+                index: Some(i),
+                cause,
+            })
+        })
+        .collect()
+}
+
+fn check_length(values: &[Dec]) -> Result<()> {
     if values.is_empty() || values.len() > 999 {
         return Err(invalid("A list holds 1 to 999 entries."));
     }
+    Ok(())
+}
+
+fn list(
+    op: ListOp,
+    values: &[Dec],
+    operand: Option<Operand>,
+) -> std::result::Result<Vec<Dec>, WorksheetError> {
+    check_length(values)?;
+    if let Some(Operand::Ratio {
+        numerator,
+        denominator,
+    }) = &operand
+    {
+        if !matches!(op, ListOp::Power) {
+            return Err(invalid("A ratio operand requires a power.").into());
+        }
+        let n = numerator
+            .parse::<i128>()
+            .map_err(|_| invalid("Invalid numerator."))?;
+        let d = denominator
+            .parse::<i128>()
+            .map_err(|_| invalid("Invalid denominator."))?;
+        if d <= 0 {
+            return Err(invalid("A denominator must be positive.").into());
+        }
+        return each(values.iter(), |x| x.pow_rational(n, d));
+    }
     match op {
-        ListOp::Delta => values.windows(2).map(|w| w[1].sub(w[0])).collect(),
+        ListOp::Delta if values.len() < 2 => Err(invalid("A difference needs two entries.").into()),
+        ListOp::Delta => each(values.windows(2), |w| w[1].sub(w[0])),
         ListOp::Percent => {
             let total = values.iter().try_fold(Dec::ZERO, |a, b| a.add(*b))?;
-            values
-                .iter()
-                .map(|v| v.div(total)?.mul(Dec::HUNDRED))
-                .collect()
+            each(values.iter(), |v| v.div(total)?.mul(Dec::HUNDRED))
         }
         ListOp::Cuml => {
             let mut sum = Dec::ZERO;
-            values
-                .iter()
-                .map(|v| {
-                    sum = sum.add(*v)?;
-                    Ok(sum)
-                })
-                .collect()
+            each(values.iter(), |v| {
+                sum = sum.add(*v)?;
+                Ok(sum)
+            })
         }
         _ => {
             let rhs = match operand {
                 Some(Operand::Scalar(x)) => vec![x; values.len()],
                 Some(Operand::List(x)) if x.len() == values.len() => x,
-                _ => return Err(invalid("List dimensions must agree.")),
+                _ => return Err(invalid("List dimensions must agree.").into()),
             };
-            values
-                .iter()
-                .zip(rhs)
-                .map(|(a, b)| match op {
-                    ListOp::Add => a.add(b),
-                    ListOp::Subtract => a.sub(b),
-                    ListOp::Multiply => a.mul(b),
-                    _ => a.div(b),
-                })
-                .collect()
+            each(values.iter().zip(rhs), |(a, b)| match op {
+                ListOp::Add => a.add(b),
+                ListOp::Subtract => a.sub(b),
+                ListOp::Multiply => a.mul(b),
+                ListOp::Power => crate::scientific::list_power(*a, b),
+                _ => a.div(b),
+            })
         }
     }
 }
+
 pub fn run(request: Request) -> Result<Output> {
+    run_detailed(request).map_err(|error| error.cause)
+}
+
+pub fn run_detailed(request: Request) -> std::result::Result<Output, WorksheetError> {
     Ok(match request {
+        Request::Solver(req) => Output::Solver(solver::solve(req)?),
+        Request::MatrixBank(req) => Output::MatrixBank(crate::matrix_bank::apply(*req)?),
+        Request::Constant { key } => Output::Constant(crate::database::lookup(&key)?),
+        Request::Pol { x, y, angle_unit } => Output::Pol {
+            r: algebra::norm(&[x, y])?,
+            theta: Complex { re: x, im: y }.arg(angle_unit)?,
+            angle_unit,
+            assurance: Assurance::decimal(
+                "scaled_norm_atan2",
+                "Real coordinates excluding the origin.",
+            ),
+        },
+        Request::Rec {
+            r,
+            theta,
+            angle_unit,
+        } => {
+            let z = Complex::polar(r, theta, angle_unit)?;
+            Output::Rec {
+                x: z.re,
+                y: z.im,
+                angle_unit,
+                assurance: Assurance::decimal(
+                    "polar_projection",
+                    "Nonnegative radius and finite angle.",
+                ),
+            }
+        }
+        Request::RanInt {
+            seed,
+            min,
+            max,
+            count,
+        } => Output::Draws(random::integers(seed, min, max, count)?),
+        Request::RanNorm {
+            seed,
+            mean,
+            sigma,
+            count,
+        } => Output::Draws(random::normal(seed, mean, sigma, count)?),
+        Request::RanBin { seed, n, p, count } => {
+            Output::Draws(random::binomial(seed, n, p, count)?)
+        }
+        Request::RanList { seed, count } => Output::Draws(random::list(seed, count)?),
+        Request::RanStream { stream_id, step } => Output::Stream(random::stream(stream_id, step)?),
+        Request::RanStreamList {
+            stream_id,
+            step,
+            count,
+        } => Output::StreamList(random::stream_list(stream_id, step, count)?),
         Request::Factor { value } => Output::Factors {
             factors: factors(value)?,
         },
@@ -170,7 +386,7 @@ pub fn run(request: Request) -> Result<Output> {
             divisor,
         } => {
             if denominator == 0 {
-                return Err(invalid("Zero denominator."));
+                return Err(invalid("Zero denominator.").into());
             }
             let (mut a, mut b) = (numerator.unsigned_abs(), denominator.unsigned_abs());
             while b != 0 {
@@ -185,7 +401,7 @@ pub fn run(request: Request) -> Result<Output> {
                         .ok_or_else(|| invalid("Missing common factor."))?
                         .0
                 }
-                _ => return Err(invalid("The divisor must divide both terms.")),
+                _ => return Err(invalid("The divisor must divide both terms.").into()),
             };
             let factor =
                 i64::try_from(d).map_err(|_| invalid("Divisor exceeds the supported range."))?;
@@ -193,6 +409,22 @@ pub fn run(request: Request) -> Result<Output> {
                 numerator: numerator / factor,
                 denominator: denominator / factor,
                 divisor: d,
+            }
+        }
+        Request::Map {
+            function,
+            values,
+            angle_unit,
+        } => {
+            check_length(&values)?;
+            let values = each(values.into_iter(), |x| function.apply(x, angle_unit))?;
+            Output::Mapped {
+                values,
+                angle_unit,
+                assurance: Assurance::decimal(
+                    "elementwise",
+                    "Real entries within the domain of the selected function.",
+                ),
             }
         }
         Request::List {
@@ -208,16 +440,17 @@ pub fn run(request: Request) -> Result<Output> {
             start,
             end,
             step,
+            angle_unit,
         } => {
             if variable.len() != 1
                 || !variable.bytes().all(|b| b.is_ascii_alphabetic())
                 || step.is_zero()
                 || (start != end && (start > end) != step.is_negative())
             {
-                return Err(invalid("Invalid sequence bounds or variable."));
+                return Err(invalid("Invalid sequence bounds or variable.").into());
             }
-            let rule = parse_mode(&expression, true)?;
             let var = variable.to_ascii_uppercase();
+            let rule = parse_bound(&expression, true, &[var.as_str()])?;
             let mut values = Vec::new();
             let mut x = start;
             while if step.is_negative() {
@@ -226,9 +459,9 @@ pub fn run(request: Request) -> Result<Output> {
                 x <= end
             } {
                 if values.len() == 999 {
-                    return Err(invalid("Sequence exceeds 999 entries."));
+                    return Err(invalid("Sequence exceeds 999 entries.").into());
                 }
-                values.push(rule.evaluate(&Index(&var, x))?);
+                values.push(rule.evaluate(&Index(&var, x, angle_unit))?);
                 if x == end {
                     break;
                 }
@@ -252,7 +485,7 @@ pub fn run(request: Request) -> Result<Output> {
                 || values.len() > 999
                 || (!replacement && count > values.len())
             {
-                return Err(invalid("Invalid sample size."));
+                return Err(invalid("Invalid sample size.").into());
             }
             let mut sample = Vec::with_capacity(count);
             for _ in 0..count {
@@ -276,4 +509,201 @@ pub fn run(request: Request) -> Result<Output> {
             }
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn d(s: &str) -> Dec {
+        Dec::parse(s).unwrap()
+    }
+
+    #[test]
+    fn polar_and_rectangular_coordinates() {
+        let Output::Pol {
+            r,
+            theta,
+            assurance,
+            ..
+        } = run(Request::Pol {
+            x: d("3"),
+            y: d("4"),
+            angle_unit: AngleUnit::Deg,
+        })
+        .unwrap()
+        else {
+            panic!("expected polar coordinates");
+        };
+        assert_eq!(
+            (r, theta),
+            (d("5"), d("53.13010235415597870314438744090659"))
+        );
+        assert_eq!(assurance.rigorous_bound, None);
+        let Output::Rec { x, y, .. } = run(Request::Rec {
+            r: d("2"),
+            theta: d("60"),
+            angle_unit: AngleUnit::Deg,
+        })
+        .unwrap() else {
+            panic!("expected rectangular coordinates");
+        };
+        assert_eq!((x, y), (Dec::ONE, d("1.732050807568877293527446341505872")));
+        assert!(run(Request::Pol {
+            x: Dec::ZERO,
+            y: Dec::ZERO,
+            angle_unit: AngleUnit::Rad
+        })
+        .is_err());
+        assert!(run(Request::Rec {
+            r: Dec::NEG_ONE,
+            theta: Dec::ZERO,
+            angle_unit: AngleUnit::Grad
+        })
+        .is_err());
+    }
+
+    #[test]
+    fn numbered_lists_seek_without_skipping_or_rounding_positions() {
+        for id in 1..=9 {
+            let first = random::stream_list(id, 0, 999).unwrap();
+            assert_eq!(first.next_step, 999);
+            assert_eq!(
+                first.values,
+                random::list(u64::from(id), 999).unwrap().values
+            );
+            for pos in [0, 1, 47, 998] {
+                assert_eq!(
+                    first.values[pos as usize],
+                    random::stream(id, pos).unwrap().value
+                );
+            }
+            let offset = (1_u64 << 53) + 13;
+            let one = random::stream_list(id, offset, 1).unwrap();
+            let tail = random::stream_list(id, one.next_step, 2).unwrap();
+            let combined = random::stream_list(id, offset, 3).unwrap();
+            assert_eq!(one.values, [random::stream(id, offset).unwrap().value]);
+            assert_eq!(one.values, &combined.values[..1]);
+            assert_eq!(tail.values, &combined.values[1..]);
+            assert_eq!(combined.next_step, tail.next_step);
+        }
+        let end = random::stream_list(9, u64::MAX - 2, 2).unwrap();
+        assert_eq!(end.next_step, u64::MAX);
+        for (id, pos, n) in [
+            (0, 0, 1),
+            (10, 0, 1),
+            (1, 0, 0),
+            (1, 0, 1000),
+            (1, u64::MAX - 1, 2),
+            (1, u64::MAX, 1),
+        ] {
+            assert!(random::stream_list(id, pos, n).is_err());
+        }
+    }
+
+    #[test]
+    fn seeded_samplers_replay_and_respect_domains() {
+        let int = random::integers(1, 1, 6, 5).unwrap();
+        assert_eq!(int.values, [6, 2, 1, 6, 4].map(Dec::from_i64));
+        assert_eq!(int.rng_algorithm, "splitmix64-v1");
+        assert_eq!(int.seed, 1);
+        assert_eq!(int.assurance.condition_estimate, None);
+        let list = random::list(1, 4).unwrap();
+        assert_eq!(list.values[0], d("0.5665615751722809616806354748863583"));
+        let stream = random::stream(1, 3).unwrap();
+        assert_eq!(stream.value, list.values[3]);
+        assert_eq!(stream.next_step, 4);
+        assert_ne!(stream.value, random::stream(2, 3).unwrap().value);
+        assert_eq!(
+            random::list(list.next_seed, 1).unwrap().values[0],
+            random::stream(1, 4).unwrap().value
+        );
+        let samples = random::normal(2, d("5"), d("1.75"), 4).unwrap().values;
+        assert_eq!(
+            samples,
+            random::normal(2, d("5"), d("1.75"), 4).unwrap().values
+        );
+        assert_ne!(samples[0], samples[1]);
+        for probability in ["0", "1", "0.5", "0.333333333333333333333", "1e-100"] {
+            let result = random::binomial(22, 100, d(probability), 3).unwrap().values;
+            assert_eq!(
+                result,
+                random::binomial(22, 100, d(probability), 3).unwrap().values
+            );
+            assert!(result
+                .iter()
+                .all(|v| v.is_integer() && *v >= Dec::ZERO && *v <= d("100")));
+            if probability == "0" {
+                assert_eq!(result, vec![Dec::ZERO; 3]);
+            }
+            if probability == "1" {
+                assert_eq!(result, vec![d("100"); 3]);
+            }
+        }
+        assert_eq!(random::list(1, 999).unwrap().values.len(), 999);
+        for count in [0, 1000] {
+            assert!(random::list(1, count).is_err());
+        }
+        for (lo, hi) in [
+            (1, 1),
+            (1, 0),
+            (i64::MIN, i64::MAX),
+            (-5_000_000_000, 5_000_000_000),
+        ] {
+            assert!(random::integers(1, lo, hi, 1).is_err());
+        }
+        assert!(random::normal(1, Dec::ZERO, Dec::ZERO, 1).is_err());
+        assert!(random::binomial(1, 0, d("0.5"), 1).is_err());
+        assert!(random::binomial(1, 100001, d("0.5"), 1).is_err());
+        assert!(random::binomial(1, 1, d("1.1"), 1).is_err());
+        for id in [0, 10] {
+            assert!(random::stream(id, 1).is_err());
+        }
+        assert!(random::stream(1, u64::MAX).is_err());
+    }
+
+    #[test]
+    fn num25_seq_respects_explicit_angle_unit() {
+        let deg_out = run(Request::Seq {
+            expression: "sin(k)".to_string(),
+            variable: "k".to_string(),
+            start: d("30"),
+            end: d("30"),
+            step: d("1"),
+            angle_unit: AngleUnit::Deg,
+        })
+        .unwrap();
+        let Output::List { values } = deg_out else {
+            panic!("expected list output");
+        };
+        assert_eq!(values, vec![d("0.5")]);
+
+        let rad_out = run(Request::Seq {
+            expression: "sin(k)".to_string(),
+            variable: "k".to_string(),
+            start: d("30"),
+            end: d("30"),
+            step: d("1"),
+            angle_unit: AngleUnit::Rad,
+        })
+        .unwrap();
+        let Output::List { values: rad_vals } = rad_out else {
+            panic!("expected list output");
+        };
+        assert_eq!(rad_vals, vec![d("30").sin(AngleUnit::Rad).unwrap()]);
+
+        let grad_out = run(Request::Seq {
+            expression: "sin(k)".to_string(),
+            variable: "k".to_string(),
+            start: d("100"),
+            end: d("100"),
+            step: d("1"),
+            angle_unit: AngleUnit::Grad,
+        })
+        .unwrap();
+        let Output::List { values: grad_vals } = grad_out else {
+            panic!("expected list output");
+        };
+        assert_eq!(grad_vals, vec![d("1")]);
+    }
 }

@@ -29,7 +29,27 @@ pub(super) fn schedule(
     let n = d(life);
     let basis = cost.sub(salvage)?;
     let fraction = d(months).div(d(12))?;
+    let solved_rate = if matches!(method, Target::Rate) {
+        if !cost.is_positive() {
+            return Err(invalid(
+                "cost",
+                "Cost must be positive to solve the fixed-percent depreciation rate.",
+            ));
+        }
+        // OS 2.20 p. 151 Fixed-Percent depreciation rate: I% = (1 - (FV / PV)^(1 / n)) * 100
+        let ratio = if salvage.is_zero() {
+            Dec::ONE
+        } else if salvage == cost {
+            Dec::ZERO
+        } else {
+            Dec::ONE.sub(salvage.div(cost)?.pow(Dec::ONE.div(n)?)?)?
+        };
+        Some(ratio)
+    } else {
+        None
+    };
     let ratio = match method {
+        Target::Rate => solved_rate.unwrap_or(Dec::ZERO),
         Target::Fp => require(rate, "rate")?.div(Dec::HUNDRED)?,
         Target::Db => require(rate, "rate")?.div(Dec::HUNDRED)?.div(n)?,
         Target::Syd | Target::Sl => Dec::ZERO,
@@ -55,7 +75,13 @@ pub(super) fn schedule(
         .mul(whole.add(remaining_life.sub(whole)?.mul(Dec::TWO)?)?)?
         .div(Dec::TWO)?;
     let mut remaining = basis;
-    let mut out = Output::values(&[("first", first)]);
+    let mut out = if let Some(r) = solved_rate {
+        let mut o = Output::values(&[("rate", r.mul(Dec::HUNDRED)?), ("first", first)]);
+        o.method = Some("fixedPercentClosedForm");
+        o
+    } else {
+        Output::values(&[("first", first)])
+    };
     for year in 1..=life + u16::from(months != 12) {
         let charge = if year == 1 {
             first

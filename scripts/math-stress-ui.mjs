@@ -1,5 +1,6 @@
 // Install the pinned browser driver with npm ci --prefix scripts. Use the installed
 // Chromium browser, or set PCT_CHROMIUM to a specific local executable.
+import { preferLastApp } from "./instrument-start-qa.mjs";
 import { chromium } from "playwright-core";
 import { findLocalBrowser } from "./browser-boot.mjs";
 import { startStaticServer } from "./serve-web.mjs";
@@ -9,11 +10,13 @@ import { bundleUiCases } from "./math-stress-bundle.mjs";
 import { financialCases } from "./math-stress-financial.mjs";
 import { graphCases } from "./math-stress-graphs.mjs";
 import { graph3dCases } from "./math-stress-3d.mjs";
+import { geometryCases } from "./math-stress-geometry.mjs";
 import { runStatsUi } from "./stats-workbench-qa.mjs";
 import { runListUi } from "./stats-lists-qa.mjs";
 
 const numeric = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i;
 const normalize = (v) => String(v).trim().replaceAll("−", "-").replaceAll(" ", "");
+const decimalNotation = (s) => s.replace(/\s*×\s*10\^([+-]?\d+)/g, "e$1");
 
 function differences(actual, expected, tolerance, errors) {
   if (Array.isArray(expected))
@@ -28,8 +31,8 @@ function differences(actual, expected, tolerance, errors) {
       typeof actual === "object" &&
       Object.entries(expected).every(([key, val]) => differences(actual[key], val, tolerance, errors))
     );
-  const a = normalize(actual),
-    b = normalize(expected);
+  const b = normalize(expected);
+  const a = numeric.test(b) ? decimalNotation(normalize(actual)) : normalize(actual);
   if (!numeric.test(a) || !numeric.test(b)) return a === b;
   // Match decimal coefficients at a common scale before subtraction. Binary64
   // subtraction here would silently pass adjacent 34-digit mantissas.
@@ -65,6 +68,8 @@ export async function runMathUi(cases = [], serverOptions = {}) {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(server.url + "/?view=scientific&lang=en");
     await page.waitForSelector('html[data-engine-ready="true"]');
+    // Saved-form exercises explicitly ask for their previous tab on restart.
+    await preferLastApp(page);
     const loc = (s) => page.locator(s);
     const key = (id) => loc('[data-key-id="' + id + '"]').click();
     const menu = (v) =>
@@ -123,6 +128,11 @@ export async function runMathUi(cases = [], serverOptions = {}) {
       if (!pass) console.error("UI FAIL", id, JSON.stringify(actual));
     };
     const ui = { page, loc, key, menu, field, open, tab, read, workspace, observe };
+    if (cases.length && cases.every(c => c.op.startsWith("geometry."))) {
+      await geometryCases(ui, cases);
+      if (errors.length) throw Error("Geometry browser errors: " + errors.join(", "));
+      return rows;
+    }
     if (cases.length && cases.every(c => c.op.startsWith("stats."))) {
       await runStatsUi(ui, cases);
       await runListUi(ui, cases);
@@ -141,6 +151,14 @@ export async function runMathUi(cases = [], serverOptions = {}) {
       await menu(/angle unit/i);
       await menu(unit.toUpperCase());
       currentAngle = unit;
+    };
+    let currentComplex = "Real";
+    const setComplex = async (mode) => {
+      if (!mode || mode === currentComplex) return;
+      await key("settings");
+      await menu(/complex mode/i);
+      await menu(mode);
+      currentComplex = mode;
     };
     const format = async (name) => {
       await key("shift");
@@ -193,6 +211,7 @@ export async function runMathUi(cases = [], serverOptions = {}) {
           await key("settings");
           await menu(/number format|decimal mode|display format/i);
           await menu("SCI");
+          await menu("SCI 5");
         } else await format(names[representation]);
         if (["exact", "improper", "mixed"].includes(representation))
           return loc("#sciExactDisplay:visible").getAttribute("aria-label");
@@ -203,6 +222,7 @@ export async function runMathUi(cases = [], serverOptions = {}) {
           await key("settings");
           await menu(/number format|decimal mode|display format/i);
           await menu("NORM");
+          await menu("NORM 1");
         }
         return actual.replace(" × 10^", "e");
       });
@@ -219,11 +239,17 @@ export async function runMathUi(cases = [], serverOptions = {}) {
         c.equation,
         error ? "domain error" : checkExact ? c.checks.exact : c.checks.value,
         async () => {
+          await setComplex(c.op === "calc.complex.eval" ? "a+bi" : "Real");
           await angle(c.req.angleUnit || "deg");
           await key("ac");
           await expr(c.req.expression, c.id === "calc-cancel");
           if (error) {
             const message = await answer("#sciError");
+            if (c.req.expression === "asin(2)" && error === "domain_error") {
+              const invalid = await loc("#sciExprInput").getAttribute("aria-invalid");
+              return invalid === "true" && normalize(message) ===
+                "asin accepts values from -1 to 1, including both endpoints." ? "domain error" : message;
+            }
             return /domain|zero|positive|range|undefined|negative|between|must be/i.test(message)
               ? "domain error"
               : message;
@@ -249,6 +275,33 @@ export async function runMathUi(cases = [], serverOptions = {}) {
         { relative: c.rtol, absolute: c.atol },
       );
     }
+    await setComplex("Real");
+    await observe(
+      "ux01-real-vs-complex-mode",
+      "Real mode rejects sqrt(-1) and (-1)^(1/2) while accepting 1+i; Complex a+bi evaluates both to i",
+      ["domain error", "domain error", "1+i", "i", "i"],
+      async () => {
+        await setComplex("Real");
+        await key("ac");
+        await expr("sqrt(-1)");
+        const r1 = /domain|undefined|negative|complex/i.test(await answer("#sciError")) ? "domain error" : await read("#sciError");
+        await key("ac");
+        await expr("(-1)^(1/2)");
+        const r2 = /domain|undefined|negative|complex|real/i.test(await answer("#sciError")) ? "domain error" : await read("#sciError");
+        await key("ac");
+        await expr("1+i");
+        const r3 = (await answer("#sciDisplay")).replace(/\s+/g, "");
+        await setComplex("a+bi");
+        await key("ac");
+        await expr("sqrt(-1)");
+        const r4 = (await answer("#sciDisplay")).replace(/\s+/g, "");
+        await key("ac");
+        await expr("(-1)^(1/2)");
+        const r5 = (await answer("#sciDisplay")).replace(/\s+/g, "");
+        await setComplex("Real");
+        return [r1, r2, r3, r4, r5];
+      },
+    );
     await open("calculate");
     for (const [name, source, label, expected] of [
       ["exact", "17/3", /exact/i, "17/3"],
@@ -395,6 +448,7 @@ export async function runMathUi(cases = [], serverOptions = {}) {
     await graph3dCases(ui, cases);
     await runStatsUi(ui, cases);
     await runListUi(ui, cases);
+    await geometryCases(ui, cases);
     if (errors.length)
       rows.push({
         id: "browser-errors",
@@ -411,7 +465,7 @@ export async function runMathUi(cases = [], serverOptions = {}) {
 }
 
 function gridFields(prefix, matrix) {
-  return Object.fromEntries(matrix.flatMap((row, i) => row.map((v, j) => [prefix + i + j, v])));
+  return Object.fromEntries(matrix.flatMap((row, i) => row.map((v, j) => [prefix + i + (i >= 10 || j >= 10 ? "_" : "") + j, v])));
 }
 
 async function sciencePanels(ui, cases, angle) {
@@ -458,7 +512,7 @@ async function sciencePanels(ui, cases, angle) {
       size = r.a.length;
       values =
         action === "rref"
-          ? { matrix: r.a.map((row) => row.join(",")).join(";") }
+          ? { rows: r.a.length, cols: r.a[0].length, ...gridFields("A", r.a) }
           : {
               ...gridFields(vector ? "u" : "A", vector ? [r.a] : r.a),
               ...(r.b ? gridFields(vector ? "v" : "B", vector ? [r.b] : r.b) : {}),
@@ -520,6 +574,13 @@ async function sciencePanels(ui, cases, angle) {
         }
         await page.waitForSelector('#card-scientific[data-lcd-tab="result"]');
         const host = loc(".lcd-content");
+        if (kind === "distribution") {
+          // Read the rendered number independently of the event caption,
+          // reusable variables and expandable precision notes below it.
+          const value = ".lcd-content .distribution-answer > strong";
+          await loc(value).waitFor({ state: "visible" });
+          return decimalNotation(normalize(await read(value)));
+        }
         if (view === "matrix") {
           const matrix = await host
             .locator(".book-matrix-row")
@@ -527,7 +588,7 @@ async function sciencePanels(ui, cases, angle) {
           return Array.isArray(expected[0]) ? matrix : matrix.flat();
         }
         const parseComplex = (s) => {
-          s = normalize(s).replaceAll(" ", "");
+          s = decimalNotation(normalize(s)).replaceAll(" ", "");
           if (!s.endsWith("i")) return [s, "0"];
           const body = s.slice(0, -1);
           const j = Array.from(body).findIndex(
@@ -539,8 +600,18 @@ async function sciencePanels(ui, cases, angle) {
             imaginary === "" || imaginary === "+" ? "1" : imaginary === "-" ? "-1" : imaginary,
           ];
         };
-        if (view === "complex") return parseComplex(await host.innerText());
-        if (view === "polar") return (await host.innerText()).split("∠").map((s) => s.trim());
+        const readQuantity = () => host.evaluate(el => {
+          // The result precedes its diagnostic rows. Preserve the exponent in
+          // textbook superscripts when converting the displayed number to text.
+          const group = el.querySelector(".book-results:has(> small)");
+          const primary = el.querySelector(".matrix-answer > .matrix-scroll");
+          if (primary && !primary.getClientRects().length) throw Error("Hidden matrix answer");
+          const value = (primary ?? group?.firstChild ?? el).cloneNode(true);
+          for (const sup of value.querySelectorAll?.("sup") ?? []) sup.prepend("^");
+          return value.textContent;
+        });
+        if (view === "complex") return parseComplex(await readQuantity());
+        if (view === "polar") return (await readQuantity()).split("∠").map((s) => s.trim());
         if (view === "roots") {
           const arr = (await host.locator(".book-results span").allTextContents()).map((s) =>
             parseComplex(s.split("=")[1]),
@@ -590,7 +661,7 @@ async function sciencePanels(ui, cases, angle) {
             result.predictions = await host.locator("tbody td:nth-child(2)").allTextContents();
           return result;
         }
-        return normalize(await host.innerText()).replace(/\s/g, "");
+        return normalize(await readQuantity()).replace(/\s/g, "");
       },
       { relative: c.rtol, absolute: c.atol },
     );
@@ -638,7 +709,7 @@ async function auxiliaryCases({ observe, open, tab, field, key, loc, read, page 
   for (const c of cases.filter((c) => c.op === "calc.sheet.recalculate")) {
     const cyclic = c.id === "sheet-cycle";
     const expected = cyclic
-      ? ["#circular_reference", "#circular_reference"]
+      ? [["circular_reference", "! Cycle", true], ["circular_reference", "! Cycle", true]]
       : c.req.cells.map((_, i) => c.checks["cells." + i + ".value"]);
     await observe(
       c.id,
@@ -657,11 +728,77 @@ async function auxiliaryCases({ observe, open, tab, field, key, loc, read, page 
         if (c.id !== "sheet-edited")
           for (const { address, source } of c.req.cells) await write(address, source);
         for (const { address, sourceOrNull } of c.req.edits || []) await write(address, sourceOrNull);
-        return Promise.all(c.req.cells.map((x) => read('[data-address="' + x.address + '"]')));
+        return Promise.all(c.req.cells.map((x) => {
+          const selector = '[data-address="' + x.address + '"]';
+          // Check both the stable error code and the plain-language English display.
+          if (cyclic) return loc(selector).evaluate(cell => [
+            cell.dataset.sheetError, cell.innerText.trim(),
+            cell.title.includes("refers back") && cell.getAttribute("aria-label") === cell.title,
+          ]);
+          return read(selector);
+        }));
       },
       { relative: c.rtol, absolute: c.atol },
     );
   }
+  await observe(
+    "sheet-product-ui",
+    "Divide by an implied product or an explicit product. Read a negative cube root from another cell.",
+    ["1", "9", "-8", "-2", "-800"],
+    async () => {
+      await open("sheet");
+      await tab("cells");
+      const seen = [];
+      for (const [address, source] of [
+        ["A6", "=6/2(1+2)"],
+        ["B6", "=6/2*(1+2)"],
+        ["C6", "-8"],
+        ["D6", "=C6^(1/3)"],
+        ["A7", "=1e2C6"],
+      ]) {
+        const cell = '[data-address="' + address + '"]';
+        await loc(cell).click();
+        await field("[data-field=source]", source);
+        await key("exe");
+        await loc(cell).filter({ hasText: /\S/ }).waitFor();
+        seen.push(await read(cell));
+      }
+      return seen;
+    },
+  );
+  await observe(
+    "sheet-repair-ui",
+    "Follow a failed formula to the cell it reads, fix the divisor, then return to the result.",
+    ["formula_error", "divide_by_zero", "dependency_error", "D7", "=1/0", true, "true", "4", "9", false],
+    async () => {
+      await open("sheet");
+      await tab("cells");
+      const cell = address => loc('[data-address="' + address + '"]');
+      const source = "[data-field=source]";
+      for (const [address, formula] of [["D7", "=1/0"], ["A8", "=D7+5"]]) {
+        await cell(address).click();
+        await field(source, formula);
+        await key("exe");
+        await cell(address).waitFor();
+      }
+      const found = [
+        await cell("D7").getAttribute("data-sheet-error"),
+        await cell("D7").getAttribute("data-sheet-cause"),
+        await cell("A8").getAttribute("data-sheet-error"),
+      ];
+      await cell("A8").click();
+      await loc('[data-sheet-jump="D7"]').click();
+      found.push(await loc("[data-field=address]").inputValue(), await loc(source).inputValue());
+      await field(source, "4");
+      found.push((await loc(source).getAttribute("aria-invalid")) === null);
+      await key("exe");
+      await loc('[data-sheet-jump="A8"]').click();
+      found.push(await cell("A8").getAttribute("aria-selected"),
+        await read("[data-address=D7]"), await read("[data-address=A8]"),
+        await cell("A8").evaluate(item => item.hasAttribute("data-sheet-error")));
+      return found;
+    },
+  );
   const fib = cases.find((c) => c.id === "fibonacci");
   if (fib)
     await observe(
@@ -691,6 +828,23 @@ async function auxiliaryCases({ observe, open, tab, field, key, loc, read, page 
     await loc(".lcd-content tbody tr:nth-child(11)").waitFor();
     return (await loc(".lcd-content tbody tr:last-child td").allTextContents()).slice(1);
   });
+  await observe(
+    "recursion-product-ui",
+    "n(n+1)+(-8)^(n/3) for n from 0 through 3, including running totals",
+    [[0, 1, 1], [1, 0, 1], [2, 10, 11], [3, 4, 15]],
+    async () => {
+      await open("recursion");
+      await tab("rule");
+      await field("[data-field=seeds]", "");
+      await field("[data-field=rhs]", "n(n+1)+(-8)^(n/3)");
+      await field("[data-field=count]", 4);
+      await key("exe");
+      await loc('[data-lcd-tab="table"] .lcd-content tbody tr:nth-child(4)').waitFor();
+      return loc(".lcd-content tbody tr").evaluateAll((rows) =>
+        rows.map((tr) => [...tr.cells].map((td) => td.textContent)),
+      );
+    },
+  );
   for (const [values, rel, expected] of [
     ["1,-5,6", "lt", "(2, 3)"],
     ["1,0,-1,0", "ge", "[-1, 0] ∪ [1, +∞)"],

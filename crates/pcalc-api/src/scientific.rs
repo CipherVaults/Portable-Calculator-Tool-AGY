@@ -10,6 +10,14 @@ impl From<NumError> for ApiError {
         ApiError::new(e.code(), None, e.message())
     }
 }
+impl From<calc_core::worksheet::WorksheetError> for ApiError {
+    fn from(e: calc_core::worksheet::WorksheetError) -> Self {
+        let mut error = ApiError::from(e.cause);
+        error.field = e.index.map(|i| format!("values[{i}]"));
+        error
+    }
+}
+
 impl From<GraphError> for ApiError {
     fn from(e: GraphError) -> Self {
         let mut error = ApiError::new(e.code, e.field, e.message);
@@ -91,15 +99,21 @@ pub(crate) enum Equation {
 pub(crate) enum Solution {
     Polynomial {
         roots: Vec<Complex>,
+        #[serde(rename = "arithmeticTier")]
+        arithmetic_tier: &'static str,
     },
     Linear {
         values: Vec<Dec>,
+        #[serde(rename = "arithmeticTier")]
+        arithmetic_tier: &'static str,
     },
     Classified(algebra::LinearFamily),
     Window(numerical::RootList),
     Certified {
         values: Vec<Dec>,
         coverage: &'static str,
+        #[serde(rename = "arithmeticTier")]
+        arithmetic_tier: &'static str,
     },
     Root(numerical::Number),
 }
@@ -108,12 +122,14 @@ pub(crate) fn equation(req: Equation) -> Result<Solution, ApiError> {
     match req {
         Equation::Polynomial { coefficients } => Ok(Solution::Polynomial {
             roots: algebra::polynomial(&coefficients)?,
+            arithmetic_tier: "decimal34",
         }),
         Equation::ClassifiedLinear { matrix, rhs } => {
             Ok(Solution::Classified(algebra::classify_linear(matrix, rhs)?))
         }
         Equation::Linear { matrix, rhs } => Ok(Solution::Linear {
             values: algebra::linear(matrix, rhs)?,
+            arithmetic_tier: "decimal34",
         }),
         Equation::SolveN {
             expression,
@@ -138,6 +154,7 @@ pub(crate) fn equation(req: Equation) -> Result<Solution, ApiError> {
                 Some(values) => Ok(Solution::Certified {
                     values,
                     coverage: "certifiedRealRootCount",
+                    arithmetic_tier: "decimal34",
                 }),
                 None => {
                     let (lo, hi) = a.zip(b).ok_or_else(|| {

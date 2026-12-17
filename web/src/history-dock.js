@@ -8,8 +8,9 @@
  * Zero runtime .style writes; pure data-attributes and CSS classes.
  */
 
-import { byId, el } from "./dom.js";
-import { t } from "./i18n.js";
+import { byId, el, trapTabKey } from "./dom.js";
+import { localizeDigits, t } from "./i18n.js";
+import { platformCapabilities } from "./platform-capabilities.js";
 
 const WIDTH_STEPS = ["md", "lg", "sm"];
 const LS_DOCK_SIZE_KEY = "pcalc:v1:dockSize";
@@ -38,6 +39,7 @@ export function initHistoryDock({
   const contextPane = byId("dockContextPane");
   const historyPane = byId("historySection");
   const memoryPane = byId("dockMemoryPane");
+  const memoryButton = byId("stdMemDrawerBtn");
   const memoryListEl = byId("dockMemoryList");
   const memoryCountEl = byId("dockMemoryCount");
   const dockBackdrop = byId("dockDrawerBackdrop");
@@ -51,6 +53,11 @@ export function initHistoryDock({
   let lastTool = null;
   let dctSubmode = "countdown";
   let userOverride = null;
+  let drawerOpener = null;
+  let wasDrawerOpen = false;
+  // A restored calculation must be reachable immediately. Dismissing a
+  // temporary overlay does not set a new preference for a wide layout.
+  let dismissedAfterRestore = false;
   if (isMiniMode && initialMiniOpen === true) {
     userOverride = true;
   } else if (isMiniMode && initialMiniOpen === false && window.innerWidth >= 540) {
@@ -79,7 +86,7 @@ export function initHistoryDock({
     if (isMiniMode) {
       return window.innerWidth < 540;
     }
-    return window.innerWidth < 960;
+    return platformCapabilities().layoutClass === "phone" || window.innerWidth < 960;
   }
 
   function hasContextPanel(tool) {
@@ -87,6 +94,8 @@ export function initHistoryDock({
   }
 
   function computeEffectiveOpen() {
+    if (dismissedAfterRestore && userOverride === null && isDrawerMode()) return false;
+    if (!isMiniMode && userOverride === null && platformCapabilities().layoutClass === "phone") return false;
     const settings = typeof getSettings === "function" ? getSettings() : {};
     const tool = typeof getActiveTool === "function" ? getActiveTool() : "standard";
     const mode = settings?.historyDock || "auto";
@@ -177,14 +186,18 @@ export function initHistoryDock({
 
     tabContextBtn?.classList.toggle("active", isCtx);
     tabContextBtn?.setAttribute("aria-selected", String(isCtx));
+    tabContextBtn?.setAttribute("tabindex", isCtx ? "0" : "-1");
     tabHistoryBtn?.classList.toggle("active", isHist);
     tabHistoryBtn?.setAttribute("aria-selected", String(isHist));
+    tabHistoryBtn?.setAttribute("tabindex", isHist ? "0" : "-1");
     tabMemoryBtn?.classList.toggle("active", isMem);
     tabMemoryBtn?.setAttribute("aria-selected", String(isMem));
+    tabMemoryBtn?.setAttribute("tabindex", isMem ? "0" : "-1");
 
     contextPane?.classList.toggle("hidden", !isCtx);
     historyPane?.classList.toggle("hidden", !isHist);
     memoryPane?.classList.toggle("hidden", !isMem);
+    memoryButton?.setAttribute("aria-expanded", String(isMem && computeEffectiveOpen()));
 
     if (isMem) renderDockMemory();
   }
@@ -193,6 +206,7 @@ export function initHistoryDock({
     if (!dockEl) return;
     const tool = typeof getActiveTool === "function" ? getActiveTool() : "standard";
     syncContextualTabs(tool);
+    if (userOverride !== null || !isDrawerMode()) dismissedAfterRestore = false;
 
     const open = computeEffectiveOpen();
     const drawer = open && isDrawerMode();
@@ -201,6 +215,7 @@ export function initHistoryDock({
     dockEl.dataset.dockSize = size;
     dockEl.dataset.dockOpen = String(open);
     dockEl.dataset.dockDrawer = String(drawer);
+    byId("phoneHistoryBtn")?.setAttribute("aria-expanded", String(open));
     dockEl.dataset.dockTool = tool;
     dockEl.classList.toggle("hidden", !open);
     dockEl.classList.toggle("is-drawer", drawer);
@@ -214,13 +229,26 @@ export function initHistoryDock({
       dockBackdrop.classList.toggle("hidden", !drawer);
     }
     if (toggleBtn) {
-      toggleBtn.setAttribute("aria-expanded", String(open && !drawer));
+      toggleBtn.setAttribute("aria-expanded", String(open));
       toggleBtn.classList.toggle("active", open);
     }
     if (miniHistoryBtn) {
       miniHistoryBtn.setAttribute("aria-pressed", String(open));
+      miniHistoryBtn.setAttribute("aria-expanded", String(open));
       miniHistoryBtn.classList.toggle("active", open);
     }
+    if (drawer) {
+      if (!wasDrawerOpen) dockEl.scrollTop = 0;
+      dockEl.setAttribute("role", "dialog");
+      dockEl.setAttribute("aria-modal", "true");
+      if (!wasDrawerOpen && !dockEl.contains(document.activeElement)) {
+        dockEl.querySelector('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
+      }
+    } else {
+      dockEl.removeAttribute("role");
+      dockEl.removeAttribute("aria-modal");
+    }
+    wasDrawerOpen = drawer;
     if (widthCycleBtn) {
       widthCycleBtn.dataset.dockSize = size;
     }
@@ -270,16 +298,21 @@ export function initHistoryDock({
     const bank = typeof getMemoryBank === "function" ? getMemoryBank() : { slots: [] };
     const slots = Array.isArray(bank?.slots) ? bank.slots : [];
     if (memoryCountEl) {
-      memoryCountEl.textContent = "(" + slots.length + " / 20)";
+      memoryCountEl.textContent = localizeDigits("(" + slots.length + " / 20)");
     }
     if (tabMemoryCountEl) {
-      tabMemoryCountEl.textContent = slots.length > 0 ? "(" + slots.length + ")" : "";
+      tabMemoryCountEl.textContent = slots.length > 0 ? localizeDigits("(" + slots.length + ")") : "";
     }
     if (!memoryListEl) return;
+    const focused = memoryListEl.contains(document.activeElement) ? document.activeElement : null;
+    const row = focused?.closest(".mem-slot-row");
+    const index = row ? [...memoryListEl.children].indexOf(row) : -1;
+    const action = row ? [...row.querySelectorAll(".mem-slot-btn")].indexOf(focused) : -1;
     if (slots.length === 0) {
       memoryListEl.replaceChildren(
         el("div", { className: "mem-empty", text: t("std.memoryEmpty") })
       );
+      if (focused) tabMemoryBtn?.focus();
       return;
     }
     const rows = slots.map((slot, idx) => {
@@ -316,18 +349,43 @@ export function initHistoryDock({
       clearBtn.addEventListener("click", () => onMemoryAction?.("mc", idx));
 
       return el("div", { className: "mem-slot-row" }, [
-        el("span", { className: "mem-slot-idx num-ltr", text: "M" + (idx + 1) }),
-        el("span", { className: "mem-slot-val num-ltr", text: slot.display || slot.value }),
+        el("span", { className: "mem-slot-idx num-ltr", text: "M" + localizeDigits(idx + 1) }),
+        el("span", { className: "mem-slot-val num-ltr", text: localizeDigits(slot.display || slot.value) }),
         el("div", { className: "mem-slot-actions" }, [recallBtn, plusBtn, minusBtn, clearBtn]),
       ]);
     });
     memoryListEl.replaceChildren(...rows);
+    if (index >= 0 && action >= 0) {
+      const replacement = rows[Math.min(index, rows.length - 1)];
+      replacement.querySelectorAll(".mem-slot-btn")[action]?.focus({ preventScroll: true });
+    }
   }
 
-  function toggleDock(forceState, { silent = false } = {}) {
+  function restoreDrawerFocus() {
+    const phoneButton = byId("phoneHistoryBtn");
+    const fallback = isMiniMode ? miniHistoryBtn : phoneButton?.getClientRects().length ? phoneButton : toggleBtn;
+    const target =
+      drawerOpener &&
+      drawerOpener !== document.body &&
+      drawerOpener.isConnected &&
+      !dockEl?.contains(drawerOpener) &&
+      drawerOpener.getClientRects?.().length > 0
+        ? drawerOpener
+        : fallback;
+    drawerOpener = null;
+    if (target && typeof target.focus === "function" && target.getClientRects?.().length > 0) {
+      target.focus({ preventScroll: true });
+    }
+  }
+
+  function toggleDock(forceState, { silent = false, restoreFocus = true } = {}) {
     const currentlyOpen = computeEffectiveOpen();
     const next = typeof forceState === "boolean" ? forceState : !currentlyOpen;
     const tool = typeof getActiveTool === "function" ? getActiveTool() : "standard";
+    const closingDrawer = wasDrawerOpen && !next;
+    if (!currentlyOpen && next && isDrawerMode()) {
+      drawerOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
     userOverride = next;
     syncDockState();
     if (!silent && typeof onUserToggleDock === "function") {
@@ -335,11 +393,16 @@ export function initHistoryDock({
     }
     if (next && activeTab === "history") {
       byId("historySearch")?.focus();
+    } else if (closingDrawer && restoreFocus) {
+      restoreDrawerFocus();
     }
     return next;
   }
 
   function openHistoryAndFocus() {
+    if (!computeEffectiveOpen() && isDrawerMode()) {
+      drawerOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
     userOverride = true;
     setDockTab("history");
     syncDockState();
@@ -347,18 +410,61 @@ export function initHistoryDock({
   }
 
   function openMemoryTab() {
+    if (!computeEffectiveOpen() && isDrawerMode()) {
+      drawerOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
     userOverride = true;
     setDockTab("memory");
+    syncDockState();
+    tabMemoryBtn?.focus();
+  }
+
+  dockEl?.addEventListener("keydown", event => {
+    if (dockEl.classList.contains("is-drawer")) trapTabKey(dockEl, event);
+  });
+
+  function dismissForRestore() {
+    if (!wasDrawerOpen) return;
+    // The destination takes focus. Do not bounce through the opener or
+    // resize a Mini as though the user had changed its dock preference.
+    drawerOpener = null;
+    userOverride = null;
+    dismissedAfterRestore = true;
     syncDockState();
   }
 
   function closeDrawerIfOpen() {
     if (dockEl && dockEl.classList.contains("is-drawer") && !dockEl.classList.contains("hidden")) {
-      toggleDock(false);
+      toggleDock(false, { restoreFocus: true });
       return true;
     }
     return false;
   }
+
+  const dockTabs = [
+    [tabContextBtn, "context"],
+    [tabHistoryBtn, "history"],
+    [tabMemoryBtn, "memory"],
+  ];
+  const dockTablist = tabHistoryBtn?.closest('[role="tablist"]');
+  dockTablist?.addEventListener("keydown", (ev) => {
+    const visibleTabs = dockTabs.filter(([btn]) => btn && !btn.classList.contains("hidden"));
+    if (visibleTabs.length < 2) return;
+    const idx = visibleTabs.findIndex(([btn]) => btn === document.activeElement);
+    if (idx < 0) return;
+    const rtl = document.documentElement.dir === "rtl";
+    let nextIdx = -1;
+    if (ev.key === "ArrowRight") nextIdx = (idx + (rtl ? -1 : 1) + visibleTabs.length) % visibleTabs.length;
+    else if (ev.key === "ArrowLeft") nextIdx = (idx + (rtl ? 1 : -1) + visibleTabs.length) % visibleTabs.length;
+    else if (ev.key === "Home") nextIdx = 0;
+    else if (ev.key === "End") nextIdx = visibleTabs.length - 1;
+    if (nextIdx >= 0) {
+      ev.preventDefault();
+      const [targetBtn, targetTab] = visibleTabs[nextIdx];
+      setDockTab(targetTab);
+      targetBtn.focus();
+    }
+  });
 
   toggleBtn?.addEventListener("click", () => toggleDock());
   closeDrawerBtn?.addEventListener("click", () => toggleDock(false));
@@ -392,6 +498,7 @@ export function initHistoryDock({
   return {
     sync: syncDockState,
     resetOverride: () => {
+      dismissedAfterRestore = false;
       userOverride = null;
       syncDockState();
     },
@@ -403,6 +510,7 @@ export function initHistoryDock({
     setMiniOpenState,
     setContextLabel,
     closeDrawerIfOpen,
+    dismissForRestore,
     renderMemory: renderDockMemory,
     isOpen: () => computeEffectiveOpen(),
   };

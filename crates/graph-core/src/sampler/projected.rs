@@ -1,26 +1,42 @@
 //! Cartesian projection for polar and parametric plots. The independent variable
 //! always stays in the user's chosen unit, including trace and integral bounds.
 use super::*;
-use crate::numerical::{domain, integrate};
+use crate::numerical::{domain, integrate_at};
 
-struct Projection {
+pub(crate) struct Projection {
+    kind: PlotType,
     y: CompiledProgram,
     x: Option<CompiledProgram>,
     unit: AngleUnit,
 }
 impl Projection {
-    fn new(spec: &FunctionSpec, kind: PlotType, unit: AngleUnit) -> Result<Self, GraphError> {
-        let y = compile(spec.expression.trim(), unit)?;
+    pub(crate) fn new(
+        spec: &FunctionSpec,
+        kind: PlotType,
+        unit: AngleUnit,
+        bindings: &[(&str, f64)],
+    ) -> Result<Self, GraphError> {
+        let y = crate::compiler::compile_bound(spec.expression.trim(), unit, bindings)?;
         let x = if kind == PlotType::Parametric {
-            Some(compile(spec.x_expression.as_deref().unwrap_or("t"), unit)?)
+            let source = spec.x_expression.as_deref().unwrap_or("t");
+            Some(
+                crate::compiler::compile_bound(source, unit, bindings).map_err(|mut error| {
+                    if error.field.as_deref() == Some("expression") {
+                        error.field = Some("xExpression".into());
+                    }
+                    error
+                })?,
+            )
         } else {
             None
         };
-        Ok(Self { y, x, unit })
+        Ok(Self { y, x, unit, kind })
     }
-    fn at(&self, t: f64) -> [f64; 2] {
+    pub(crate) fn at(&self, t: f64) -> [f64; 2] {
         let y = self.y.eval(t);
-        if let Some(x) = &self.x {
+        if self.kind == PlotType::Rect {
+            [t, y]
+        } else if let Some(x) = &self.x {
             [x.eval(t), y]
         } else {
             [
@@ -29,15 +45,88 @@ impl Projection {
             ]
         }
     }
-    fn tangent(&self, t: f64) -> [f64; 2] {
-        let h = 0.0001 * t.abs().max(1.0);
-        let (a, b, c, d) = (
-            self.at(t - 2.0 * h),
-            self.at(t - h),
-            self.at(t + h),
-            self.at(t + 2.0 * h),
-        );
-        std::array::from_fn(|i| ((a[i] - d[i]) + 8.0 * (c[i] - b[i])) / (12.0 * h))
+    // For polar curves the independent variable may be in degrees or
+    // gradians. The derivative of the angle includes radians per unit.
+    fn polar_tangent(&self, t: f64, dr: f64) -> [f64; 2] {
+        let c = crate::compiler::eval_cos(t, self.unit);
+        let s = crate::compiler::eval_sin(t, self.unit);
+        let angular = self.y.eval(t) * crate::compiler::angle_scale(self.unit);
+        [dr * c - angular * s, dr * s + angular * c]
+    }
+
+    // The line integral y dx needs only dx/dt. Quadrature samples the
+    // endpoints for a magnitude check, so take the interior limit there.
+    fn integrand(&self, t: f64, bounds: [f64; 2], amplitude: f64) -> f64 {
+        let [lo, hi] = bounds;
+        let inside = if t == lo {
+            t.next_up()
+        } else if t == hi {
+            t.next_down()
+        } else {
+            t
+        };
+        let point = self.at(t);
+        if !point.iter().all(|v| v.is_finite()) {
+            return f64::NAN;
+        }
+        let dx = if let Some(x) = &self.x {
+            x.integral_derivative(inside, bounds)
+        } else {
+            self.y
+                .integral_derivative(inside, bounds)
+                .map(|dr| self.polar_tangent(inside, dr)[0])
+        };
+        let y = if self.x.is_some() {
+            amplitude
+        } else {
+            amplitude * crate::compiler::eval_sin(t, self.unit)
+        };
+        y * dx.unwrap_or(f64::NAN)
+    }
+
+    pub(crate) fn slope(&self, t: f64, bounds: [f64; 2]) -> (Option<f64>, DerivativeStatus) {
+        use DerivativeStatus::{Cusp, DomainError, Finite, Unresolved, Vertical};
+        let y = self.y.derivative_in(t, bounds);
+        if self.kind == PlotType::Rect {
+            return (y.value, y.status);
+        }
+        let [dx, dy] = if let Some(x) = &self.x {
+            let x = x.derivative_in(t, bounds);
+            match (x.status, y.status) {
+                (DomainError, _) | (_, DomainError) => return (None, DomainError),
+                (Finite, Finite) => match (x.value, y.value) {
+                    (Some(dx), Some(dy)) => [dx, dy],
+                    _ => return (None, Unresolved),
+                },
+                (Finite, Vertical) => return (None, Vertical),
+                (Vertical, Finite) => return (Some(0.0), Finite),
+                (Cusp, Finite) if y.value != Some(0.0) => return (None, Cusp),
+                (Finite, Cusp) if x.value != Some(0.0) => return (None, Cusp),
+                _ => return (None, Unresolved),
+            }
+        } else if let Some(dr) = y.value {
+            self.polar_tangent(t, dr)
+        } else if y.status == Vertical {
+            // An infinite radius derivative dominates angular motion.
+            [
+                crate::compiler::eval_cos(t, self.unit),
+                crate::compiler::eval_sin(t, self.unit),
+            ]
+        } else {
+            return (None, y.status);
+        };
+        if !dx.is_finite() || !dy.is_finite() || (dx == 0.0 && dy == 0.0) {
+            return (None, Unresolved);
+        }
+        if dx == 0.0 {
+            return (None, Vertical);
+        }
+        let slope = dy / dx;
+        if slope.is_finite() {
+            (Some(clean_zero(slope)), Finite)
+        } else {
+            (None, Unresolved)
+        }
     }
 }
 
@@ -105,43 +194,36 @@ pub(super) fn area(
     })
 }
 
-pub(super) fn trace(req: &TraceRequest) -> Result<TraceResult, GraphError> {
-    let mut values = Vec::with_capacity(req.functions.len());
-    for spec in &req.functions {
-        let mut value = TraceValue {
-            id: spec.id.clone(),
-            expression: spec.expression.clone(),
-            enabled: spec.enabled,
-            x_coordinate: None,
-            y: None,
-            dy_dx: None,
-            snap: None,
-            error: None,
-        };
-        if spec.enabled && !spec.expression.trim().is_empty() {
-            match Projection::new(spec, req.plot_type, req.angle_unit) {
-                Err(err) => value.error = Some(err),
-                Ok(p) => {
-                    let [x, y] = p.at(req.x);
-                    let [dx, dy] = p.tangent(req.x);
-                    if x.is_finite() && y.is_finite() {
-                        value.x_coordinate = Some(clean_zero(x));
-                        value.y = Some(clean_zero(y));
-                        let slope = dy / dx;
-                        if slope.is_finite() && dx.abs() > 1e-12 * dy.abs() {
-                            value.dy_dx = Some(clean_zero(slope));
-                        }
-                    }
+pub(super) fn trace(spec: &FunctionSpec, kind: PlotType, req: &TraceRequest) -> TraceValue {
+    let mut value = TraceValue {
+        id: spec.id.clone(),
+        expression: spec.expression.clone(),
+        enabled: spec.enabled,
+        x_coordinate: None,
+        y: None,
+        dy_dx: None,
+        derivative_status: None,
+        snap: None,
+        error: None,
+    };
+    if spec.enabled && !spec.expression.trim().is_empty() && in_domain(spec, kind, req.x) {
+        match Projection::new(spec, kind, req.angle_unit, &[]) {
+            Err(err) => value.error = Some(err),
+            Ok(p) => {
+                let [x, y] = p.at(req.x);
+                if x.is_finite() && y.is_finite() {
+                    value.x_coordinate = Some(clean_zero(x));
+                    value.y = Some(clean_zero(y));
+                    let (slope, status) = p.slope(req.x, curve_domain(spec, kind));
+                    value.dy_dx = slope;
+                    value.derivative_status = Some(status);
+                } else {
+                    value.derivative_status = Some(DerivativeStatus::DomainError);
                 }
             }
         }
-        values.push(value);
     }
-    Ok(TraceResult {
-        x: req.x,
-        angle_unit: req.angle_unit,
-        values,
-    })
+    value
 }
 
 fn crossing(p: &Projection, mut a: f64, mut b: f64, axis: usize) -> Option<[f64; 2]> {
@@ -174,45 +256,59 @@ fn crossing(p: &Projection, mut a: f64, mut b: f64, axis: usize) -> Option<[f64;
     Some(p.at(a + (b - a) * 0.5))
 }
 
-fn sample_curve(
+pub(super) fn sample_curve(
     req: &SampleRequest,
     spec: &FunctionSpec,
-    lo: f64,
-    hi: f64,
-) -> Result<CurveSample, GraphError> {
-    let mut curve = CurveSample {
-        id: spec.id.clone(),
-        expression: spec.expression.clone(),
-        enabled: spec.enabled,
-        error: None,
-        segments: Vec::new(),
-        roots: Vec::new(),
-        discontinuities: Vec::new(),
-        minima: Vec::new(),
-        maxima: Vec::new(),
-        y_intercept: None,
-        integral: None,
+    kind: PlotType,
+    bindings: &[(&str, f64)],
+) -> Result<(CurveSample, u32), GraphError> {
+    let mut curve = CurveSample::empty(spec, kind);
+    let lo = spec.parameter_min.or(req.parameter_min).unwrap_or(0.0);
+    let turn = match req.angle_unit {
+        AngleUnit::Rad => core::f64::consts::TAU,
+        AngleUnit::Deg => 360.0,
+        AngleUnit::Grad => 400.0,
+    };
+    let hi = spec.parameter_max.or(req.parameter_max).unwrap_or(turn);
+    if lo >= hi || !(hi - lo).is_finite() {
+        return Err(domain("Parameter bounds must be finite and increasing."));
+    }
+    let pitch = spec.parameter_pitch.or(req.parameter_pitch);
+    let intervals = if let Some(pitch) = pitch {
+        let n = libm::ceil((hi - lo) / pitch).max(1.0);
+        if n > f64::from(MAX_PIXEL_WIDTH) {
+            return Err(domain(
+                "Parameter pitch exceeds the per-curve sampling budget.",
+            ));
+        }
+        n as u32
+    } else {
+        req.pixel_width
     };
     if !spec.enabled || spec.expression.trim().is_empty() {
-        return Ok(curve);
+        return Ok((curve, intervals + 1));
     }
-    let proj = match Projection::new(spec, req.plot_type, req.angle_unit) {
+    let step = pitch.unwrap_or((hi - lo) / f64::from(intervals));
+    let parameter = |i| {
+        if i == intervals {
+            hi
+        } else {
+            lo + f64::from(i) * step
+        }
+    };
+    let proj = match Projection::new(spec, kind, req.angle_unit, bindings) {
         Ok(p) => p,
         Err(e) => {
             curve.error = Some(e);
-            return Ok(curve);
+            return Ok((curve, intervals + 1));
         }
     };
     let scale = [req.x_max - req.x_min, req.y_max - req.y_min];
     let tol = 1e-7 * scale[0];
     let mut path: Vec<[f64; 2]> = Vec::new();
-    let step = (hi - lo) / f64::from(req.pixel_width);
-    for i in 0..=req.pixel_width {
-        let t = if i == req.pixel_width {
-            hi
-        } else {
-            lo + f64::from(i) * step
-        };
+    for i in 0..=intervals {
+        let t = parameter(i);
+        let previous_t = parameter(i.saturating_sub(1));
         let point = proj.at(t);
         let valid = point.iter().all(|v| v.is_finite())
             && point[0] >= req.x_min - 2.0 * scale[0]
@@ -226,25 +322,27 @@ fn sample_curve(
             continue;
         }
         if let Some(prev) = path.last() {
-            let mid = proj.at(t - step * 0.5);
+            let mid = proj.at(previous_t + (t - previous_t) * 0.5);
             let discontinuous = (0..2).any(|i| {
                 !mid[i].is_finite() || (mid[i] - (point[i] + prev[i]) * 0.5).abs() > scale[i] * 0.05
             });
             if discontinuous {
                 curve.segments.push(core::mem::take(&mut path));
                 if curve.discontinuities.len() < MAX_DISCONTINUITIES_PER_CURVE {
-                    curve.discontinuities.push(t - step * 0.5);
+                    curve
+                        .discontinuities
+                        .push(previous_t + (t - previous_t) * 0.5);
                 }
             } else {
                 if curve.roots.len() < MAX_ROOTS_PER_CURVE {
-                    if let Some(p) = crossing(&proj, t - step, t, 1) {
+                    if let Some(p) = crossing(&proj, previous_t, t, 1) {
                         if !curve.roots.iter().any(|v| (v - p[0]).abs() <= tol) {
                             curve.roots.push(p[0]);
                         }
                     }
                 }
                 if curve.y_intercept.is_none() {
-                    curve.y_intercept = crossing(&proj, t - step, t, 0).map(|p| p[1]);
+                    curve.y_intercept = crossing(&proj, previous_t, t, 0).map(|p| p[1]);
                 }
                 if req.extrema && path.len() >= 2 {
                     let l = path[path.len() - 2][1];
@@ -253,7 +351,8 @@ fn sample_curve(
                     let high = m >= l && m > r;
                     let low = m <= l && m < r;
                     if (high && curve.maxima.len() < 64) || (low && curve.minima.len() < 64) {
-                        let at = extreme(t - 2.0 * step, t, high, |t| proj.at(t)[1]);
+                        let at =
+                            extreme(parameter(i.saturating_sub(2)), t, high, |t| proj.at(t)[1]);
                         let vertex = proj.at(at);
                         if high {
                             curve.maxima.push(vertex);
@@ -271,10 +370,32 @@ fn sample_curve(
     }
     curve.roots.sort_by(f64::total_cmp);
     if let Some(range) = req.integral.as_ref().filter(|r| r.id == spec.id) {
-        let value = integrate(&|t| proj.at(t)[1] * proj.tangent(t)[0], range.a, range.b)?;
+        let interval = [range.a.min(range.b), range.a.max(range.b)];
+        let mut points = Vec::new();
+        // Projected area uses y dx. A scale too small to affect the
+        // rendered position can still hide a pole in dx/dt.
+        if range.a != range.b
+            && proj
+                .x
+                .as_ref()
+                .is_some_and(|x| x.has_possible_pole(interval))
+        {
+            return Err(crate::numerical::unresolved_area());
+        }
+        let y = proj.y.for_integration(interval, &mut points);
+        let value = integrate_at(
+            &|t, low| proj.integrand(t, interval, y.eval_pair(t, low)),
+            range.a,
+            range.b,
+            &points,
+            proj.y.may_have_flat_tail(),
+        )?;
+        if range.a != range.b && y.unresolved() {
+            return Err(crate::numerical::unresolved_area());
+        }
         curve.integral = Some(area(range, value, |t| proj.at(t))?);
     }
-    Ok(curve)
+    Ok((curve, intervals + 1))
 }
 
 #[derive(Clone, Copy)]
@@ -304,7 +425,7 @@ impl Edge {
     }
 }
 
-fn intersections(
+pub(super) fn intersections(
     curves: &[CurveSample],
     req: &SampleRequest,
 ) -> Result<Vec<IntersectionPoint>, GraphError> {
@@ -388,38 +509,4 @@ fn intersections(
         }
     }
     Ok(hits)
-}
-
-pub(super) fn sample(req: &SampleRequest) -> Result<SampleResult, GraphError> {
-    let lo = req.parameter_min.unwrap_or(0.0);
-    let turn = match req.angle_unit {
-        AngleUnit::Rad => core::f64::consts::TAU,
-        AngleUnit::Deg => 360.0,
-        AngleUnit::Grad => 400.0,
-    };
-    let hi = req.parameter_max.unwrap_or(turn);
-    if lo >= hi || !(hi - lo).is_finite() {
-        return Err(domain("Parameter bounds must be finite and increasing."));
-    }
-    let curves = req
-        .functions
-        .iter()
-        .map(|s| sample_curve(req, s, lo, hi))
-        .collect::<Result<Vec<_>, _>>()?;
-    let hits = if curves.len() > 1 {
-        intersections(&curves, req)?
-    } else {
-        Vec::new()
-    };
-    Ok(SampleResult {
-        x_min: req.x_min,
-        x_max: req.x_max,
-        y_min: req.y_min,
-        y_max: req.y_max,
-        angle_unit: req.angle_unit,
-        pixel_width: req.pixel_width,
-        sample_count: req.pixel_width + 1,
-        curves,
-        intersections: hits,
-    })
 }

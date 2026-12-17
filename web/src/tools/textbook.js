@@ -2,6 +2,7 @@
  * Incomplete expressions remain editable and fall back to their literal text. */
 import { el } from "../dom.js";
 import { localizeDigits } from "../i18n.js";
+import { worksheetSymbol } from "./distribution-data.js";
 
 function bookText(text) {
   return document.createTextNode(localizeDigits(String(text)));
@@ -33,6 +34,24 @@ export function textbookMatrix(rows) {
   );
 }
 
+// A mixed number is one value, not an expression with adjacent factors.
+// Limit this notation to the display. Typed expressions use normal precedence.
+export function textbookResult(source) {
+  const mixed = /^(-?\d+) (\d+)\/(\d+)$/.exec(source);
+  if (!mixed) return textbookExpression(source);
+  return bookRow(bookText(mixed[1].replace("-", "−")), " ", bookFraction(bookText(mixed[2]), bookText(mixed[3])));
+}
+
+// Let the engine diagnose adjacent literals in the original source. A
+// structured product would change the calculation and hide the separator.
+export function adjacentNumbers(tokens) {
+  const number = /^(?:\d|\.\d)/;
+  return tokens.some((s, i) => i > 0 && number.test(s) && number.test(tokens[i - 1]));
+}
+
+export const mixedTemplate = "((□)+(□)/(□))";
+const mixedShape = [...mixedTemplate];
+
 export function textbookExpression(source, editable = false) {
   const raw = String(source || "0");
   if (raw.length > 2048) return bookText(raw);
@@ -42,7 +61,7 @@ export function textbookExpression(source, editable = false) {
   );
   const tokens = matches.map((match) => match[0]);
   // Bound parser recursion and DOM growth even on pasted, unvalidated input.
-  if (tokens.length > 256) return bookText(raw);
+  if (tokens.length > 256 || adjacentNumbers(tokens)) return bookText(raw);
   let pos = 0;
   function ranged(node, begin, end, rank) {
     if (!editable) return node;
@@ -77,24 +96,60 @@ export function textbookExpression(source, editable = false) {
       [node],
     );
   }
+  // Recognize the grouped sum only at the three integer boxes of
+  // the mixed-number key. More general edits are rendered as algebra.
+  function mixedAt(begin) {
+    return mixedShape.every((part, i) => part === "□"
+      ? /^(?:[0-9]+|□)$/.test(tokens[begin + i]) : part === tokens[begin + i]);
+  }
+  function mixedBody(begin) {
+    const group = "mixed:" + begin;
+    const part = (i, name, order) => lane(ranged(bookText(tokens[i]), i, i + 1, 100), name, group, order);
+    const whole = part(begin + 2, "whole", 0);
+    const top = part(begin + 6, "numerator", 1);
+    const bottom = part(begin + 10, "denominator", 2);
+    const fraction = bookFraction(top, bottom);
+    // A leading zero, an improper remainder or a zero denominator is
+    // clearer as a sum. Keep all three cursor stops in that case too.
+    const w = tokens[begin + 2], n = tokens[begin + 6], d = tokens[begin + 10];
+    const sum = /^0+$/.test(w) || /^0+$/.test(d) ||
+      (n !== "□" && d !== "□" && BigInt(n) >= BigInt(d));
+    return bookRow(whole, sum ? " + " : " ", fraction);
+  }
   function read(minPower = 0, depth = 0) {
     if (depth > 32 || pos >= tokens.length) throw new RangeError();
     const begin = pos;
     const first = tokens[pos++];
-    let left;
-    if (first === "(") {
+    let left, grouped = false;
+    if (first === "(" && mixedAt(begin)) {
+      left = bookRow("(", mixedBody(begin), ")");
+      pos = begin + mixedShape.length;
+    } else if (first === "(") {
       const body = read(0, depth + 1);
+      if (editable && pos === tokens.length) return ranged(bookRow("(", body), begin, pos, 0);
       if (tokens[pos++] !== ")") throw new RangeError();
-      left = bookRow("(", body, ")");
+      // A stacked bar already binds both boxes. Make the surrounding
+      // parentheses part of the same cursor stop as the fraction.
+      const inner = editable ? body.firstElementChild : body;
+      const bar = inner?.classList?.contains("book-fraction");
+      grouped = !bar;
+      if (bar) {
+        const parens = minPower || tokens[pos] === "^";
+        left = parens ? bookRow("(", inner, ")") : inner;
+      } else left = bookRow("(", body, ")");
     } else if (first === "-" || first === "+") {
-      left = bookRow(first === "-" ? "−" : "+", read(25, depth + 1));
-    } else if (/^[a-zA-Z_]/.test(first) && tokens[pos] === "(" && !/^(?:[A-Z]|pi|e|Ans)$/.test(first)) {
+      left = bookRow(first === "-" ? "−" : "+", read(minPower === 33 ? 33 : 25, depth + 1));
+    } else if (/^[a-zA-Z_]/.test(first) && tokens[pos] === "(" && !worksheetSymbol(first)) {
       pos++;
       const args = [read(0, depth + 1)];
       while (tokens[pos] === ",") {
         pos++;
         args.push(read(0, depth + 1));
       }
+      // Keep nested boxes usable while a typed call such as sin( is
+      // still open. Never add the missing delimiter to the expression.
+      if (editable && pos === tokens.length)
+        return ranged(bookRow(first, "(", ...args.flatMap((arg, i) => i ? [", ", arg] : [arg])), begin, pos, 0);
       if (tokens[pos++] !== ")") throw new RangeError();
       left = call(first, args, first + ":" + begin);
     } else if (/^(?:[\d.a-zA-Z_]|π|θ|Σ|□)/u.test(first)) {
@@ -103,9 +158,23 @@ export function textbookExpression(source, editable = false) {
       throw new RangeError();
     }
     left = ranged(left, begin, pos, 100);
-    if (editable && first === "(") left.dataset.mathGroupBody = "true";
+    if (editable && grouped) left.dataset.mathGroupBody = "true";
     while (pos < tokens.length) {
       const op = tokens[pos];
+      if (op === "°") {
+        if (minPower > 31) break;
+        // All components belong to one operand. Fraction, square and the
+        // exponent cursor must see the same source range as the evaluator.
+        const parts = [left, tokens[pos++]];
+        for (const suffix of ["′", "″"]) {
+          if (!/^[.\d]/.test(tokens[pos])) break;
+          const number = read(32, depth + 1);
+          if (tokens[pos] !== suffix && tokens[pos] !== "°") throw new RangeError();
+          parts.push(number, tokens[pos++]);
+        }
+        left = ranged(bookRow(...parts), begin, pos, 31);
+        continue;
+      }
       if (op === "!" || op === "%") {
         pos++;
         left = ranged(bookRow(left, op), begin, pos, 60);
@@ -115,7 +184,7 @@ export function textbookExpression(source, editable = false) {
       const power = { "=": 5, "+": 10, "-": 10, "*": 20, "/": 20, "⁄":29, "^": 30, "ᴇ":32 }[op];
       const implicit = power === undefined && /^[\d.(a-zA-Zπθ]/u.test(op);
       if (!implicit && power === undefined) throw new RangeError();
-      const p = implicit ? (/^(?:π|pi|e|Ans|[A-Z]|Xbar|R2|FResult|RResult|SimResult|PlyResult)$/.test(op) ? 28 : 24) : power;
+      const p = implicit ? (worksheetSymbol(op) ? 28 : 24) : power;
       if (p < minPower) break;
       const group = op + ":" + pos;
       if (!implicit) pos++;
@@ -126,7 +195,7 @@ export function textbookExpression(source, editable = false) {
           const exponent = lane(right,"exponent",group,1,true);
           // In the stacked entry style the mantissa and power of ten form one
           // visible operand. A sexagesimal suffix supplies its own boundary.
-          const value = bookRow(lane(left,"base",group,0), " × 10", el("sup",{},[exponent]));
+          const value = bookRow(lane(left,"base",group,0), bookText(" × 10"), el("sup",{},[exponent]));
           left = ["°","′","″"].includes(tokens[pos]) ? value : bookRow("(",value,")");
         } else left = bookRow(left, " ᴇ ", right);
       } else if (op === "/" || op === "⁄")
@@ -156,12 +225,18 @@ export function textbookExpression(source, editable = false) {
         el("span", { className: "book-radicand" }, [lane(args[0], "radicand", group, 0)]),
       );
     }
+    if (name === "root" && args.length === 2)
+      return bookRow(
+        el("sup", {}, [lane(args[1], "root-index", group, 0)]),
+        "√",
+        el("span", { className: "book-radicand" }, [lane(args[0], "radicand", group, 1)]),
+      );
     if (name === "log" && args.length === 2)
       return bookRow(
         "log",
-        el("sub", {}, [lane(args[1], "log-base", group, 1)]),
+        el("sub", {}, [lane(args[1], "log-base", group, 0)]),
         "(",
-        lane(args[0], "argument", group, 0),
+        lane(args[0], "argument", group, 1),
         ")",
       );
     if (name === "exp" && args.length === 1)
@@ -209,48 +284,45 @@ export function textbookExpression(source, editable = false) {
   }
 }
 
-// Decimal display formatting operates on the canonical string without coercing
-// a 34-digit engine result to a binary double. FIX displays six decimal places.
-export function textbookDecimal(value, mode) {
+// Round the coefficient as decimal digits. Only the bounded exponent and
+// digit counts are converted to machine numbers.
+export function textbookDecimal(value, mode, { fixDigits = 6, sciDigits = 10, norm = 1 } = {}) {
   const source = String(value);
-  const match = source.match(/^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/);
-  if (!match || mode === "NORM") return source;
-  const [, sign, whole, fraction = "", exp = "0"] = match;
-  const digits = whole + fraction;
-  const first = digits.search(/[1-9]/);
-  if (first === -1) return mode === "FIX" ? "0.000000" : "0 × 10^0";
-  const shift = whole.length + Number(exp);
-  const significant = digits.slice(first).replace(/0+$/, "");
-  const exponent = shift - first - 1;
-  if (mode === "ENG") {
-    const power = Math.floor(exponent / 3) * 3;
-    const point = exponent - power + 1;
-    const mantissa = significant.padEnd(point, "0");
-    return (
-      sign +
-      mantissa.slice(0, point) +
-      (mantissa.length > point ? "." + mantissa.slice(point) : "") +
-      " × 10^" +
-      power
-    );
+  const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(source);
+  if (!match) return source;
+  const [, sign, whole, fraction = "", power = "0"] = match;
+  const raw = whole + fraction;
+  const first = raw.search(/[1-9]/);
+  let exponent = whole.length - first - 1 + Number(power);
+  if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 20000) return source;
+  let digits = first < 0 ? "0" : raw.slice(first).replace(/0+$/, "");
+  if (first < 0) exponent = 0;
+  function roundAt(count) {
+    if (count < 0) return "0";
+    const keep = digits.slice(0, count);
+    const tail = digits.slice(count);
+    const inc = tail[0] > "5" || (tail[0] === "5" &&
+      (/[1-9]/.test(tail.slice(1)) || /[13579]$/.test(keep)));
+    return String(BigInt(keep || "0") + (inc ? 1n : 0n));
   }
-  const scientific =
-    sign +
-    significant[0] +
-    (significant.length > 1 ? "." + significant.slice(1) : "") +
-    " × 10^" +
-    exponent;
-  if (mode === "SCI" || shift > 80) return scientific;
-  if (shift < -6) return "0.000000";
-  const padded = (shift <= 0 ? "0".repeat(1 - shift) : "") + digits;
-  const point = Math.max(1, shift);
-  const fixed = padded.padEnd(point + 7, "0");
-  let units = BigInt(fixed.slice(0, point + 6));
-  const round = fixed.slice(point + 6);
-  if (round[0] > "5" || (round[0] === "5" && (/[1-9]/.test(round.slice(1)) || units % 2n !== 0n)))
-    units++;
-  const out = String(units).padStart(7, "0");
-  return (units === 0n ? "" : sign) + out.slice(0, -6) + "." + out.slice(-6);
+  const decimal = (coefficient, point) => point <= 0 ? "0." + "0".repeat(-point) + coefficient :
+    coefficient.padEnd(point, "0").slice(0, point) + (coefficient.length > point ? "." + coefficient.slice(point) : "");
+  if (mode === "NORM" && exponent < 10 && exponent >= (norm === 2 ? -9 : -2))
+    return (digits === "0" ? "" : sign) + decimal(digits, exponent + 1);
+  if (mode === "FIX" && exponent < 80) {
+    const count = exponent + 1 + fixDigits;
+    const units = count >= digits.length ? digits.padEnd(count, "0") : roundAt(count);
+    const padded = units.padStart(fixDigits + 1, "0");
+    return (/^0+$/.test(units) ? "" : sign) + (fixDigits ?
+      padded.slice(0, -fixDigits) + "." + padded.slice(-fixDigits) : padded);
+  }
+  if (mode === "SCI") {
+    const rounded = roundAt(sciDigits).padEnd(sciDigits, "0");
+    if (rounded.length > sciDigits) exponent++;
+    digits = rounded.slice(0, sciDigits);
+  }
+  const scale = mode === "ENG" ? Math.floor(exponent / 3) * 3 : exponent;
+  return (first < 0 ? "" : sign) + decimal(digits, exponent - scale + 1) + " × 10^" + scale;
 }
 
 // An exact engine fraction can be divided into a signed whole part and a proper remainder.

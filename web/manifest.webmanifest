@@ -1,7 +1,7 @@
 {
   "name": "Portable Calculator Tool",
   "short_name": "Calculator",
-  "description": "Offline dark-terminal Standard, Scientific, Date, and Percentage Calculator backed by a deterministic 34-digit Rust/WASM engine.",
+  "description": "Offline calculator for everyday math, scientific work, programming, units, dates and percentages.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -9,20 +9,28 @@
   "theme_color": "#0E0F12",
   "icons": [
     {
-      "src": "./icons/128x128.png",
-      "sizes": "128x128",
-      "type": "image/png"
-    },
-    {
-      "src": "./icons/192x192.png",
+      "src": "./icons/obsidian/192x192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "./icons/512x512.png",
+      "src": "./icons/obsidian/512x512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/obsidian/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/obsidian/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

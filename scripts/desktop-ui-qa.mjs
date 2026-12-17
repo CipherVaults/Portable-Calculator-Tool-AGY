@@ -40,7 +40,8 @@ async function verifyConcurrentHistory(main, mini) {
 }
 
 const browser = cdpPages("http://127.0.0.1:" + port);
-const main = await browser.waitForPage((t) => /^https?:\/\/tauri\.localhost\//.test(t.url));
+// A parked standby Mini (?standby=1) is hidden and is never the Main window.
+const main = await browser.waitForPage((t) => /^https?:\/\/tauri\.localhost\//.test(t.url) && !/[?&]standby=/.test(t.url));
 try {
   await main.waitFor('document.documentElement?.dataset.engineReady === "true" && document.documentElement.dataset.engineMode === "tauri"');
   if (scene === "mini") {

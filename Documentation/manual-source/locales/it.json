@@ -1,45 +1,143 @@
 {
   "ui": {
     "title": "Manuale utente offline",
-    "reference": "Guida allo strumento · v2.3",
     "contents": "Indice",
-    "search": "Cerca un capitolo…",
+    "search": "Cerca nel manuale",
     "clear": "Cancella ricerca",
-    "empty": "Nessun capitolo contiene questo testo.",
+    "empty": "Nessun risultato. Prova una parola più breve o il nome di un tasto.",
     "matches": "Capitoli trovati",
-    "print": "Stampa / PDF",
+    "print": "Stampa o salva in PDF",
     "example": "Esempi svolti",
     "input": "Dati",
     "output": "Risultato",
     "key": "Tasto",
     "action": "Funzione",
     "applications": "Applicazioni e operazioni",
-    "back": "Torna alla calcolatrice"
+    "back": "Torna alla calcolatrice",
+    "readWide": "Larghezza piena",
+    "desktopOnly": "solo nell’app per computer",
+    "about": "Informazioni e crediti",
+    "aboutBody": "Portable Calculator Tool è stato creato da Ahmed Emara, che ne è il proprietario, ed è pubblicato da CipherVaults come open source con la Apache License 2.0. Funziona offline e non invia telemetria.",
+    "aiCredits": "Crediti di sviluppo con IA",
+    "basics": "Calcoli quotidiani",
+    "instrument": "AGY-100 PRO",
+    "algebra": "Algebra e analisi",
+    "graphing": "Grafici e geometria",
+    "data": "Dati e probabilità",
+    "workspace": "Area di lavoro e riferimenti",
+    "onPage": "In questo capitolo",
+    "related": "Vedi anche",
+    "aboutLink": "Informazioni su PCT",
+    "ifWrong": "Se il risultato non torna",
+    "steps": "Passaggi",
+    "referenceCard": "Guida rapida",
+    "commonErrors": "Errori comuni",
+    "continueWork": "Riprendi un calcolo",
+    "keyMap": "Guida ai tasti",
+    "next": "Avanti",
+    "previous": "Indietro",
+    "searchHits": "Risultati della ricerca",
+    "review": "Riferimenti tecnici",
+    "path": "Percorso",
+    "control": "Comando",
+    "behavior": "Effetto",
+    "defaults": "Predefinito",
+    "validRange": "Valori validi",
+    "scope": "Ambito",
+    "evidence": "Riscontri",
+    "tests": "Controlli",
+    "replay": "Riprodurre un risultato",
+    "sources": "Fonti",
+    "assumptions": "Ipotesi",
+    "routes": "Menu e schede",
+    "outputFigures": "Guida allo schermo",
+    "accuracy": "Precisione",
+    "expectedResult": "Risultato previsto",
+    "warning": "Importante",
+    "onScreen": "Schermo",
+    "problem": "Problema",
+    "diagnosis": "Causa e rimedio",
+    "supportTitle": "Disponibilità",
+    "measuredLimit": "Limiti",
+    "matchSection": "Sezioni trovate",
+    "seeTopic": "Apri sezione",
+    "readingTitle": "Posizione di lettura",
+    "displayValue": "Valore mostrato",
+    "facts": "Riferimento",
+    "resetSearch": "Tutti i capitoli",
+    "scopeBuild": "Registra versione, piattaforme e operazioni supportate.",
+    "reproduce": "Riproduci i risultati precedenti dai comandi e dal motore di calcolo.",
+    "methodClaim": "Definisci metodo, dominio, criterio di errore e condizioni di fallimento prima del test.",
+    "statCheck": "Confronta le statistiche con dati indipendenti usando le stesse convenzioni.",
+    "unitCheck": "Controlla definizioni delle unità, costanti, edizioni e incertezze.",
+    "warnings": "Segui gli avvisi dal calcolo alla cronologia, alla copia e all’esportazione.",
+    "recovery": "Verifica importazioni non valide, salvataggi interrotti, limiti e ripristino.",
+    "independent": "Ripeti i controlli dal codice sorgente e registra separatamente la revisione indipendente.",
+    "enlarge": "Ingrandisci",
+    "fit": "Adatta alla finestra",
+    "sourceNote": "I dati di pubblicazione e gli indirizzi sono forniti per la consultazione. Il manuale funziona offline.",
+    "intro": "Apri un capitolo a scelta. Seleziona un’immagine per ingrandirla. Puoi cercare parole, funzioni e nomi dei tasti.",
+    "plainLre": "LRE misura la concordanza in cifre decimali. Un valore più alto indica un migliore accordo con il riferimento. La tabella riporta il minimo per ogni prova.",
+    "rawScreens": "Le schermate mostrano una configurazione. La visualizzazione e i colori dipendono dalle impostazioni."
   },
   "quick-start": {
-    "title": "Per iniziare",
-    "body": "Apri un’area di lavoro dalla barra superiore. Nelle modalità standard, scientifica e programmatore puoi digitare subito numeri e operatori. Prova {quick}, quindi premi {enter} per ottenere {five}. Usa la barra del titolo per spostare, ridurre, ingrandire o chiudere la finestra.",
-    "tip": "Dal menu dei profili puoi mostrare tutte e sei le aree, una selezione per l’uso quotidiano, lo studio o l’ingegneria, oppure una tua combinazione. Nascondere un’area conserva il lavoro salvato. Cambia area con {workspaces}, cerca un comando con {palette} o apri una Mini indipendente con {mini}."
+    "title": "Trova uno strumento",
+    "tip": "Scegli un profilo per mostrare le aree di lavoro che ti servono. Le aree nascoste conservano i dati. Cambia area con {workspaces} e cerca un comando con {palette}.",
+    "lead": "La finestra principale ha sei aree. La Scientifica include la AGY-100 PRO con il proprio menu {home}. Il tasto {settings} regola la calcolatrice. {settingsApp} sulla barra dell’app gestisce PCT.",
+    "recover": "Se manca un’area di lavoro, apri {settingsApp} e controlla {workspace}. Il profilo attivo determina quali schede sono visibili.",
+    "phone": "Sul telefono {switchBar} mostra la barra sopra la tastiera scientifica. Scegli {openManual}. Nella versione in un solo file la freccia di ritorno riporta al calcolo."
   },
   "standard": {
-    "title": "Calcolatrice standard e memoria condivisa",
+    "title": "Standard e memoria condivisa",
     "body": "La calcolatrice esegue le operazioni nell’ordine di inserimento. Prova {standard} e premi di nuovo uguale per ripetere l’ultima operazione. Per un aumento digita {percent}. Il tasto percentuale calcola prima un decimo del primo importo e poi lo aggiunge.",
     "tip": "Memorizza un risultato con {store}, cancella il display e richiamalo con {recall}. I venti posti sono visibili nel cassetto della memoria o nel pannello laterale e sono condivisi con la scientifica. Se dividi per zero, cancella la voce e scegli un divisore diverso da zero.",
     "memory": "Tasti di memoria e correzione",
     "recall": "Svuota la memoria / richiama la prima voce",
     "adjust": "Somma in memoria / sottrai dalla memoria / memorizza",
     "unary": "Reciproco / quadrato / radice quadrata",
-    "clear": "Cancella la voce / azzera il calcolo / elimina una cifra"
+    "clear": "Cancella la voce / azzera il calcolo / elimina una cifra",
+    "test": "Per {chain} la Standard restituisce {twenty} procedendo da sinistra a destra. La Scientifica dà {fourteen} per la priorità della moltiplicazione. Le parentesi fissano l’ordine.",
+    "compare": "Se sbagli l’ultimo numero, premi CE e riscrivilo. Usa C per ricominciare. La memoria è indipendente dal numero visualizzato."
+  },
+  "percentage": {
+    "choose": "Quale calcolo percentuale scegliere?",
+    "payments": "Inserisci `10` per il conto, `0` per la mancia e `3` per il numero di persone. In {payments}, il primo numero di ogni coppia indica quante persone pagano quella cifra. Una persona paga `3,34` e le altre due pagano `3,33` a testa. Il totale è `10,00`.",
+    "average": "Usa {copy} per copiare entrambi gli importi. Il campo {average} indica il totale diviso per tre. L’invio a {standard} o {scientific} conserva le cifre decimali aggiuntive della media.",
+    "title": "Percentuali",
+    "body": "Inserisci prima il valore iniziale. Il tasso è `(nuovo − iniziale) ÷ iniziale × 100`. La freccia mostra la differenza in unità. Ogni segmento della barra vale dieci punti percentuali, fino a un massimo del 100%. I pulsanti delle percentuali applicano il tasso al valore iniziale e compilano il nuovo valore. Se il campo del valore originale è vuoto, i pulsanti usano `100`.",
+    "negative": "Da `−100` a `−80` il valore aumenta di `20`. Dividendo per il valore iniziale negativo si ottiene `−20%`. La calcolatrice mostra il segno del tasso e spiega perché i segni sono opposti.",
+    "precision": "Da `1000000` a `1000001` la variazione è `+0,0001%`. Con due decimali sembrerebbe zero. Apri {digits} per leggere il tasso calcolato con un massimo di 34 cifre significative. Se il valore iniziale è positivo, la sezione si apre automaticamente quando l’arrotondamento nasconderebbe la variazione.",
+    "record": "Usa {copy} per copiare il tasso con il segno. In {history}, apri `≡` accanto a un calcolo percentuale e scegli {steps} per copiare i passaggi registrati. I risultati precedenti restano invariati. Scegli `↺` per ripetere il calcolo con i dati salvati.",
+    "tip": "Gli esempi seguono l’ordine dei campi. Se il valore iniziale è zero la variazione percentuale è indefinita. Per il ricarico dividi l’utile per il costo. Per il margine dividilo per il prezzo di vendita.",
+    "check": "Il prezzo di un biglietto passa da 80 a 100. L’aumento è 20 su 80, cioè il 25%. Inverti i prezzi. La diminuzione è 20 su 100, cioè il 20%.",
+    "recover": "Con uno sconto del 25% su 120 togli 30 e ottieni 90. Aumentando 90 del 25% ottieni 112,50. Per risalire a 120, dividi 90 per 0,75."
+  },
+  "units": {
+    "title": "Conversione di unità",
+    "body": "Scegli una delle dodici grandezze, seleziona le unità di partenza e arrivo e inserisci il valore. Scambiale per verificare il percorso inverso. Il pannello di confronto esprime la stessa quantità nelle altre unità della categoria.",
+    "tip": "Per la temperatura serve una traslazione oltre al fattore di scala. Inserisci {cold} e confronta Celsius e Fahrenheit. Lunghezza e temperatura sono grandezze diverse e non si convertono tra loro.",
+    "check": "Converti 36 km/h in m/s. Un chilometro ha 1.000 metri e un’ora ha 3.600 secondi. Dividendo 36.000 per 3.600 ottieni 10.",
+    "recover": "Per la memoria controlla il prefisso. Un kilobyte (kB) equivale a 1.000 byte, un kibibyte (KiB) a 1.024. La differenza cresce con il file."
+  },
+  "date-countdown": {
+    "title": "Date e conti alla rovescia",
+    "body": "Per ottenere un intervallo ripetibile, scegli un inizio personalizzato, imposta entrambe le date e gli orari e salva il conto con un nome. Il conteggio in tempo reale parte dall’orologio locale. Modificando un conto protetto puoi aggiornarlo o crearne uno separato.",
+    "tip": "Imposta inizio settimana, fine settimana e festività regionali prima di contare i giorni lavorativi. Aggiungi le chiusure locali. L’opzione per la data finale include l’ultimo giorno. Gli esempi distinguono i calcoli di calendario dal tempo trascorso.",
+    "closures": "Per una ricorrenza o una chiusura annuale, inserisci data e nome tra le festività personalizzate e attiva la ripetizione annuale. Lasciala disattivata per una chiusura una tantum. Controlla nello stesso calendario quali giorni sono considerati festivi nel fine settimana.",
+    "check": "Aggiungi un mese al 31 gennaio 2024. Febbraio termina il 29, quindi la data si ferma a quel giorno. Aggiungere un numero fisso di giorni risponde a una domanda diversa.",
+    "recover": "Per uno scarto di un giorno, verifica se è compresa la data finale. Per i giorni lavorativi controlla prima i fine settimana e le festività."
+  },
+  "programmer": {
+    "title": "Programmatore e bit",
+    "body": "Scegli prima la lunghezza della parola. Le quattro letture mostrano gli stessi bit in esadecimale, decimale, ottale e binario. In modalità byte inserisci {hex} in esadecimale. Gli otto bit valgono uno. Senza segno il valore è {u255}, in complemento a due con segno è {negOne}.",
+    "tip": "Inverti il bit 7 per azzerare il segno. Il valore esadecimale diventa {sevenF}. Sono disponibili anche parole da 16, 32 e 64 bit. Nello scorrimento a destra quello logico inserisce zeri, quello aritmetico estende il segno. La rotazione con riporto include il bit di riporto.",
+    "details": "XNOR imposta un bit a 1 quando i due bit in ingresso coincidono. A otto bit, XNOR tra 0F e 33 dà C3 in esadecimale.",
+    "check": "Per verificare i bit, scegli 8 bit e HEX. Digita 0F, scegli AND, inserisci 33 e calcola. Rimangono attivi solo i due bit meno significativi. Il risultato è 03.",
+    "recover": "Se una cifra non è disponibile, controlla la base. In binario sono ammessi solo 0 e 1. Scegli la lunghezza della parola prima di inserire un valore lungo per includere i bit più significativi."
   },
   "scientific": {
-    "title": "Calcolatrice scientifica",
-    "graphTitle": "Confrontare un grafico con la sua tabella",
-    "graphSteps": "Apri {home}, scegli l’app per grafici e tabelle e inserisci {curve} come prima funzione. Traccia la curva. Nella tabella parti da {minusTwo} con passo {one}. Confronta ogni riga con il punto corrispondente.",
-    "graphRead": "Il minimo è in {vertex}. Le radici sono {roots}. Usa {solve} sul grafico per trovare una radice o il minimo. Se la soluzione è fuori dalla finestra, amplia i limiti e riprova.",
+    "title": "Orientarsi nella calcolatrice",
     "keys": "Seleziona una app sul display con le frecce e {ok}, oppure toccala direttamente. {exe} esegue il calcolo, {back} torna indietro di un livello e {home} apre il menu iniziale. Il bilanciere cambia pagina. Sul desktop il pannello di supporto segue lo strumento.",
-    "editing": "Usa {shift} o {alpha} per le funzioni secondarie stampate. Nella frazione a due livelli inserisci il numeratore, scendi al denominatore e spostati a destra per uscire. {format} cambia la rappresentazione del risultato. Apri {catalog} per le funzioni e {tools} per le operazioni dell’app. Controlla l’unità angolare nelle impostazioni dello strumento.",
-    "apps": "Prova i dati seguenti nelle rispettive app. Nel foglio elettronico modifica una cella sorgente e conferma per aggiornare quelle dipendenti. In statistica distingui la densità dalla probabilità cumulata.",
-    "errors": "Nell’app di calcolo, {negativeRoot} restituisce la radice complessa principale. Una matrice singolare non è invertibile. Scorri il menu con le frecce, conferma con {enter} e torna all’editor con Esc.",
     "deck": "Tasti dello strumento, dall’alto in basso",
     "row1": "Riattiva la calcolatrice o apri il menu delle applicazioni. Le frecce esterne cambiano scheda. Scorri un elenco con la freccia su o con il tasto per cambiare pagina.",
     "row2": "Apri le impostazioni, torna indietro, spostati a sinistra o a destra, conferma o scendi di una pagina. Sulla tastiera puoi usare Esc, le frecce e Pag Giù.",
@@ -50,85 +148,394 @@
     "row7": "Inserisci cifre, moltiplica o dividi. Sulla tastiera usa * o /.",
     "row8": "Inserisci cifre, somma o sottrai. Sulla tastiera usa + o −.",
     "row9": "Inserisci zero, un punto decimale o un esponente di dieci. Scegli il formato del risultato o calcola con Invio.",
-    "trace": "Puoi tracciare fino a sei funzioni insieme. Aggiungi {secondCurve}, apri {tools} e attiva il tracciamento. Leggi le coordinate con le frecce sinistra e destra. In {solve} scegli l’intersezione delle prime due curve, poi passa da una soluzione all’altra."
+    "access": "La calcolatrice scientifica si apre sul foglio dei calcoli. Inizia a scrivere. Premi {home} per le app. Usa le frecce e {ok}, tocca il nome o premi il numero o la lettera. Cerca la lettera sopra il tasto. In questo menu non serve {alpha}.",
+    "return": "{home} e poi {settingsShortcut} aprono le impostazioni della calcolatrice. Premi {back} una volta per la griglia delle app e di nuovo per il calcolo aperto. Il tasto con i cursori apre direttamente le impostazioni."
   },
-  "programmer": {
-    "title": "Programmatore e matrice di bit",
-    "body": "Scegli prima la lunghezza della parola. Le quattro letture mostrano gli stessi bit in esadecimale, decimale, ottale e binario. In modalità byte inserisci {hex} in esadecimale. Gli otto bit valgono uno. Senza segno il valore è {u255}, in complemento a due con segno è {negOne}.",
-    "tip": "Inverti il bit 7 per azzerare il segno. Il valore esadecimale diventa {sevenF}. Sono disponibili anche parole da 16, 32 e 64 bit. Nello scorrimento a destra quello logico inserisce zeri, quello aritmetico estende il segno. La rotazione con riporto include il bit di riporto."
-  },
-  "units": {
-    "title": "Conversione delle unità",
-    "body": "Scegli una delle dodici grandezze, seleziona le unità di partenza e arrivo e inserisci il valore. Scambiale per verificare il percorso inverso. Il pannello di confronto esprime la stessa quantità nelle altre unità della categoria.",
-    "tip": "Per la temperatura serve una traslazione oltre al fattore di scala. Inserisci {cold} e confronta Celsius e Fahrenheit. Lunghezza e temperatura sono grandezze diverse e non si convertono tra loro."
-  },
-  "date-countdown": {
-    "title": "Date e conto alla rovescia",
-    "body": "Per ottenere un intervallo ripetibile, scegli un inizio personalizzato, imposta entrambe le date e gli orari e salva il conto con un nome. Il conteggio in tempo reale parte dall’orologio locale. Modificando un conto protetto puoi aggiornarlo o crearne uno separato.",
-    "tip": "Imposta inizio settimana, fine settimana e festività regionali prima di contare i giorni lavorativi. Aggiungi le chiusure locali. L’opzione per la data finale include l’ultimo giorno. Gli esempi distinguono i calcoli di calendario dal tempo trascorso.",
-    "closures": "Per una ricorrenza o una chiusura annuale, inserisci data e nome tra le festività personalizzate e attiva la ripetizione annuale. Lasciala disattivata per una chiusura una tantum. Controlla nello stesso calendario quali giorni sono considerati festivi nel fine settimana."
-  },
-  "percentage": {
-    "title": "Percentuali",
-    "body": "Scegli il calcolo adatto alla domanda. Per una variazione inserisci prima il valore iniziale. Scambiare i valori cambia il denominatore. Prova un tasso con i pulsanti rapidi e copia il risultato o i passaggi.",
-    "tip": "Gli esempi seguono l’ordine dei campi. Se il valore iniziale è zero la variazione percentuale è indefinita. Per il ricarico dividi l’utile per il costo. Per il margine dividilo per il prezzo di vendita."
-  },
-  "minis-dock": {
-    "title": "Finestre Mini e pannello laterale",
-    "body": "Apri una Mini di base o scientifica dal menu della finestra o con {mini}. Nelle impostazioni desktop puoi associare il tasto Calcolatrice all’apertura di una nuova Mini a ogni pressione. Possono essercene fino a 50. Usa la puntina per tenerne una in primo piano.",
-    "tip": "Sul desktop la Mini di base si apre a {basic}, oppure a {wide} con la cronologia, e ricorda dimensioni e stato del pannello. La scientifica parte da {sciSize} se lo spazio lo consente, inclusa la barra da 36 pixel. All’apertura l’altezza è limitata all’82% dello schermo. Trascina un angolo per mantenere le proporzioni. {dock} apre cronologia e memoria nella finestra principale.",
-    "history": "Cerca nella cronologia per strumento. Apri una voce per vedere i passaggi o aggiungere una nota. Fissa un risultato per conservarlo quando scadono le voci precedenti non protette."
-  },
-  "appearance": {
-    "title": "Temi, lingua e accessibilità",
-    "body": "Scegli il tema terminale, chiaro, rétro o del dispositivo. Il contrasto elevato è attivo per impostazione predefinita. La modalità standard usa i colori più tenui del tema. L’opzione del dispositivo segue la sua preferenza di contrasto. Nel tema rétro puoi scegliere la finitura della scientifica.",
-    "tip": "Sono disponibili dodici lingue e dimensioni del testo dal 100% al 150%. In arabo la navigazione è speculare e sono disponibili le cifre arabo-indiane. Le formule conservano il loro verso di lettura. Cambiare lingua qui mantiene il capitolo e la lingua della calcolatrice."
-  },
-  "shortcuts-privacy": {
-    "title": "Scorciatoie, riservatezza e limiti",
-    "body": "L’applicazione di CipherVaults salva il lavoro localmente senza telemetria. Il periodo di conservazione riguarda le voci non protette. Quelle fissate, contrassegnate o annotate vengono conservate. Esporta in JSON per un backup o in CSV per consultare la cronologia. Un documento di una versione successiva non supportata rimane di sola lettura.",
-    "tip": "L’aritmetica decimale usa fino a 34 cifre significative. Grafici e solutori numerici usano approssimazioni. Le date civili vanno da {dateLo} a {dateHi}. I calendari delle festività regionali coprono {years}. Le stime del calendario islamico tabulare sono regolabili fino a due giorni in entrambe le direzioni."
+  "instrument-settings": {
+    "title": "Impostazioni della calcolatrice",
+    "test": "Apri {angle} e scegli DEG. Calcola il seno di 30. Dovresti ottenere {decimal}. In RAD lo stesso numero indica 30 radianti. Ripristina l’unità precedente dopo la prova.",
+    "wake": "Premi {shift} e poi {ac} per spegnere lo schermo. Il logo PCT appare brevemente nei colori della calcolatrice. I tasti continuano a muoversi e possono emettere suoni, ma solo ON esegue un comando. Premi ON in qualsiasi momento per aprire la schermata iniziale scelta. Il lavoro resta intatto quando cambi area di lavoro.",
+    "check": "Prova FIX 2 con {third}. Vedrai due decimali. SCI 2 mostra due cifre significative. ENG usa potenze di dieci a passi di tre. Alla fine torna a NORM 1.",
+    "options": "Mostra i numeri delle opzioni per imparare le scorciatoie. Scegli se {format} alterna direttamente o apre un menu. Con un grafico attivo puoi regolare assi, griglia ed etichette nelle opzioni."
   },
   "worksheet-lists": {
-    "title": "Calcolo, cronologia ed elenchi",
+    "title": "Calcolo e modifica",
+    "nextKeys": "Apri {settings} e scegli {section}. In {calculate}, premi {ac} prima di ogni esempio. Dopo il primo {exe}, attendi che appaia {five} senza spostare il cursore.",
+    "correction": "Per impostazione predefinita, un operatore usa il risultato e una cifra avvia un nuovo calcolo. Se modifichi la formula, la moltiplicazione ha la precedenza. Per correggere la formula in entrambe le modalità, sposta prima il cursore. Dopo {quick} {exe}, premi {editKeys} e poi {continueKeys} per ottenere {fourteen}.",
+    "ansChain": "Per inserire {ans}, premi {alpha} e poi {format}. Prova {ansChain} su tre righe separate. L’ultimo risultato è {seven}. Sostituisci il primo {two} con {five} e premi {exe}. I risultati diventano {updated}. La riga corretta mostra {five} e {ans} contiene l’ultimo risultato, {sixteen}. Per salvare {five} in A, premi in sequenza {five}, {shift}, x, {alpha}, x e {exe}. A × 3 dà 15. Modifica l’assegnazione e premi di nuovo {exe} per ricalcolare le righe successive. Per annullare, premi {ac} prima di {exe}. Il comando separato A ← Ans del menu VARIABLE salva l’ultimo risultato in A.",
     "body": "In Calcolo, i tasti 1–9 e A–L selezionano una voce anche con i numeri nascosti. Le schede unidirezionali si fermano all’ultima, quelle cicliche tornano alla prima. SHIFT+INS racchiude un termine. Modificando una voce della cronologia si ricalcolano le successive che usano Ans.",
-    "tip": "Di norma FORMAT alterna valore esatto e decimale e SHIFT+FORMAT apre il menu dei formati. Puoi invertire le funzioni nelle impostazioni. SHIFT+EXE approssima. Scegli ×10^(□), E o ᴇ per il tasto esponente. Usa gli elenchi 1–26 con Seq o RanSamp#. Ripeti il seme per riprodurre il campione. La ricerca numerica di SolveN può perdere radici molto vicine. Apri VARIABLE per inserire statistiche, l’ultima tabella o una soluzione di equazione. Righe e colonne delle matrici si numerano da 1."
+    "tip": "Di norma FORMAT alterna valore esatto e decimale e SHIFT+FORMAT apre il menu dei formati. Puoi invertire le funzioni nelle impostazioni. SHIFT+EXE approssima. Scegli ×10^(□), E o ᴇ per il tasto esponente. Usa gli elenchi 1–26 con Seq o RanSamp#. Ripeti il seme per riprodurre il campione. La ricerca numerica di SolveN può perdere radici molto vicine. Apri VARIABLE per inserire statistiche, l’ultima tabella o una soluzione di equazione. Righe e colonne delle matrici si numerano da 1.",
+    "first": "Inserisci {oneHalf} e premi {exe}. Il risultato equivale a {half}. Usa {format} per confrontarlo con {decimal}. Entrambe le forme rappresentano lo stesso numero.",
+    "edit": "Per correggere una riga, aprila in modifica dalla cronologia. Cambia l’espressione, premi {exe} e controlla le righe successive. Quelle che usavano il risultato tramite {ans} possono cambiare.",
+    "recall": "In {graphApp}, inserisci {triple} nella prima riga e traccia il grafico. In {calculate}, premi {variable}, scegli {functions} e seleziona {yOne}. Digita il numero tra parentesi e premi {exe}. La funzione resta disponibile anche se nascondi la curva.",
+    "point": "Senza parentesi, {yOne} usa il numero memorizzato in {capX}. L’argomento segue l’unità angolare di {calculate}. La curva mantiene quella di {graphApp}. Sul computer, espandi la riga con {approx64} accanto al risultato per vedere l’equazione e i coefficienti usati.",
+    "savedGraph": "In {historyName}, apri {working} sulla riga salvata. {copyLines} include le equazioni, i limiti e i coefficienti usati. {original} mostra il risultato salvato. {live} valuta la stessa espressione con il grafico e le variabili attuali.",
+    "bindings": "Un nuovo calcolo usa il grafico attuale. Quando correggi una riga precedente, le equazioni, i coefficienti e l’unità angolare salvati restano invariati anche se cambia {capX}. Ogni riga accetta fino a {sixteen} chiamate. Ogni funzione deve fornire un solo valore reale nel punto scelto. In caso di errore, verifica il dominio e i riferimenti. Per somme, successioni, derivate e integrali, digita direttamente la formula.",
+    "resources": "Mat A–Z e Vct A–Z memorizzano matrici e vettori. Il catalogo indica funzioni e ordine degli argomenti. L’unità angolare si applica anche a Pol e Rec."
   },
-  "database": {
-    "title": "Tavola periodica e costanti",
-    "body": "Apri la banca dati da HOME. Seleziona un elemento per leggere peso atomico, configurazione elettronica e serie chimica. Cerca per simbolo, nome o numero atomico. La ricerca per peso parte dal minimo inserito. Ingrandisci con +.",
-    "tip": "Ogni costante indica valore, unità e incertezza. La stella salva la scheda nel cassetto personale. Puoi salvare un valore tuo o ripristinare quello pubblicato. Scegli A–Z o digita un indirizzo di cella prima del trasferimento. Inserisci invia il valore a Calcolo."
+  "expressions": {
+    "powersTitle": "Potenze nelle etichette dei grafici",
+    "powers": "In {graphApp}, digita `^` prima dell’intero esponente. In `x^2^3` l’esponente è `2³ = 8`. Incollando `x²³` si eleva prima al quadrato e poi al cubo. Per elevare `x` alla potenza 23 digita `x^23`.",
+    "signs": "In `1e−3` e `1e-3` il segno fa parte dell’esponente. Entrambe le forme danno `0.001`. Per sottrarre tre al numero di Eulero digita `e − 3`.",
+    "implicitTitle": "Moltiplicazione prima di una parentesi",
+    "implicit": "In {calculate}, {sheet} e {recursion}, `6/2(1+2)` dà `1` perché la calcolatrice raggruppa prima `2(1+2)`. Scrivi `6/2*(1+2)` per eseguire prima la divisione e ottenere `9`.",
+    "mixedEntry": "Premi {shift} e poi {fractionName}. Digita la parte intera, premi {nextPart} per passare al numeratore e {below} per passare al denominatore. Premi di nuovo {nextPart} per uscire dalla frazione.",
+    "grouping": "`2¼` significa `2 + 1/4`. Le parentesi tengono insieme le due parti nella riga di inserimento. Digitando `6/(2/3)` ottieni `9`. Senza le parentesi, `6/2/3` dà `1`.",
+    "clipSelection": "Posiziona prima il cursore a un’estremità del testo. Estendi la selezione con {editKeys}. Premi {ok} e scegli {copyAction} o {cutAction}. Premi {back} per annullare.",
+    "pasteText": "Inserisce nel punto indicato dal cursore il testo salvato nella calcolatrice. Questo tasto non legge gli appunti di sistema.",
+    "screenText": "In {calculate}, copia come testo la formula e il risultato o il messaggio di errore. Se la copia è bloccata, apri {catalog}, scegli {savedText} in fondo all’elenco e poi {selectAll}.",
+    "screenExample": "Il risultato esatto di `1/6+1/3` è `1/2`. Dopo aver copiato lo schermo, {pasteExample} incolla solo `1/6+1/3`.",
+    "title": "Inserire espressioni",
+    "editing": "Usa {shift} o {alpha} per le funzioni secondarie stampate. Nella frazione a due livelli inserisci il numeratore, scendi al denominatore e spostati a destra per uscire. {format} cambia la rappresentazione del risultato. Apri {catalog} per le funzioni e {tools} per le operazioni dell’app. Controlla l’unità angolare nelle impostazioni dello strumento.",
+    "orderTitle": "Quale numero va inserito per primo?",
+    "order": "Per {logValue}, inserisci prima la base con {logKeys}. Per {rootValue}, inserisci prima l’indice con {rootKeys}. La freccia destra passa alla casella successiva.",
+    "typed": "Se scrivi la formula, metti il numero al primo posto in {logText} e {rootText}.",
+    "dms": "In {calculate}, premi {dmsMark} dopo ogni valore in gradi, primi o secondi. Prova {dmsKeys} per inserire 1 grado e 15 primi. Il risultato è {dmsFraction} (1,25°). La conversione in radianti si esegue a parte.",
+    "first": "Qual è la base della potenza? In {checkSign} l’esponente riguarda solo 3 e il risultato è −9. In {wrapped} viene elevato al quadrato tutto il numero negativo e si ottiene 9.",
+    "check": "Per {logValue} i tasti della calcolatrice e la scrittura testuale chiedono i due valori in ordine diverso. Controlla la casella attiva. Chiudi la parentesi prima di inserire un operatore esterno."
   },
-  "financial": {
-    "title": "Calcoli finanziari",
-    "body": "Scegli modalità e incognita. Inserisci le uscite con segno meno. Per un prestito imposta n, I%, PV, FV, P/Y, C/Y e la scadenza a inizio o fine periodo, poi calcola PMT. Nell’ammortamento INT e PRN si riferiscono a PM1, BAL a PM2 e le somme all’intero intervallo.",
-    "tip": "I flussi iniziano al periodo zero. PBP attualizza i flussi futuri. SL, FP, SYD e DB producono il prospetto di ammortamento e il grafico del valore contabile. Per un’obbligazione inserisci regolamento, scadenza e frequenza delle cedole. Espandi le date sotto corso secco, rateo e prezzo totale. I pulsanti Percentuale e Data trasferiscono i dati. Per i flussi di cassa si può inserire il nome di una lista del foglio di calcolo, per esempio List 1. Con tre flussi, IRR sceglie il tasso valido più vicino a zero. Per liste più lunghe la ricerca dei cambi di segno può tralasciare alcune radici."
+  "functions": {
+    "title": "Catalogo e funzioni",
+    "pin": "Premi {catalog}, scegli un gruppo e poi una voce. Riapri {catalog} e premi 0 per le voci recenti. Fissa le voci che vuoi conservare nell’elenco di dieci elementi.",
+    "input": "Compila ogni quadratino. Se il modello termina con una parentesi aperta, scrivi l’argomento e chiudila. In DEG prova {fnExample} e controlla che dia {decimal}.",
+    "test": "Gli esempi usano DEG e NORM 1. Per le liste inserisci 1, 2 e 3 in quest’ordine in una lista libera. Sostituisci il numero di List 1 con il tuo. Le estrazioni casuali possono variare.",
+    "numbered": "Inserisci `Ran#0` prima di ogni esempio di serie numerata nella tabella. Tre esecuzioni di `Ran#1` danno gli stessi valori di `RanList#(3,1)`. Il valore successivo della serie 1 è circa 0,444359. L’azzeramento conserva Ans.",
+    "seriesSeed": "Scegli una serie da 1 a 9. Cambiare serie o usare `Ran#` o `RanList#(3)` riavvia la sequenza. Le parentesi di `Ran#(1)` impostano il seme. In Statistica ogni riempimento di lista parte dalla prima estrazione. Questi valori sono specifici di PCT.",
+    "normalOrder": "In `RanNorm#(2,50,3)` la deviazione standard è 2 e la media è 50. Il risultato è una lista di tre valori casuali. Il primo argomento deve essere positivo. Ometti il numero di estrazioni per ottenere un solo valore o inserisci un intero da 1 a 999 per ottenere una lista.",
+    "normalRecall": "Le versioni di anteprima precedenti di PCT indicavano prima la media. Quando riapri una formula salvata, `NormAvg#(50,2,3)` mantiene questo ordine. Se incolli una vecchia formula, cambia il nome in `NormAvg#` senza spostare gli argomenti."
+  },
+  "memory": {
+    "title": "Variabili, liste e memoria",
+    "store": "In modalità standard digita 12 e premi {store}. Cancella il display e premi {recall}. Controlla che ricompaia 12. Il pannello della memoria permette di scegliere un valore precedente.",
+    "lists": "In Calcolo, {sampleList} scrive tre numeri in List 1. Poi {cList} restituisce le somme cumulative 1, 3 e 6. Ogni somma include i termini precedenti.",
+    "functionTitle": "Applicare una funzione a un elenco",
+    "map": "In Calcolo la funzione si applica a ogni elemento nell’ordine dell’elenco. Usa il punto decimale e separa gli elementi con la virgola. Gli esempi usano i gradi (`Deg`). Qui `List 1` contiene 1, 2 e 3. La prima posizione è 1.",
+    "warn": "Un nuovo elenco di risultati sostituisce `List Ans`. Un singolo numero sostituisce {ans}. Le due memorie sono indipendenti. Scrivere in un elenco numerato ne sostituisce il contenuto. Conserva una copia dei dati importanti.",
+    "itemError": "Il secondo elemento non è valido perché `tan(90°)` non è definita. Il calcolo si interrompe. I risultati precedenti e l’elenco di destinazione rimangono invariati.",
+    "unaryTitle": "Funzioni per elenchi di numeri reali",
+    "unary": "`ln` usa la base e, `log` la base 10. `trunc` elimina la parte frazionaria. `frac(−2.7)` restituisce −0,7. A parità di distanza da due interi, `round` sceglie quello pari.",
+    "findRow": "Trovare una riga",
+    "pages": "`Seq(X,X,1,31)^2` dà i quadrati dei numeri da 1 a 31, fino a 961. Nel pannello affiancato scegli le righe da 25 a 31. La riga 25 contiene 625. {copyResult} copia tutti i 31 valori. Cambiando pagina i risultati restano invariati anche per un campione casuale.",
+    "listKeys": "Per copiare 625 sulla calcolatrice, premi {format}, scegli `21–30` e poi la riga 25. Nel primo menu, `0` copia tutta la lista. Per inserire `List Ans`, premi {variable}, apri il gruppo che inizia con `U`, scegli `List 1–26` e premi `0`. Con le impostazioni iniziali, `× 2 EXE` subito dopo un risultato in forma di lista raddoppia ogni valore."
+  },
+  "companion": {
+    "title": "Usare il pannello laterale",
+    "dual": "Calcola {quick}. Imposta il pannello su {independent} e apri {history}. Digita una nuova espressione sulla calcolatrice. Puoi consultare il risultato precedente mentre lavori.",
+    "help": "Su uno schermo stretto passa dalla calcolatrice al pannello e viceversa. Scegli {linked} per rivedere la stessa attività su entrambi."
+  },
+  "equations": {
+    "title": "Equazioni e risolutore",
+    "first": "Per un polinomio porta a zero il membro di destra. Scegli il grado e inserisci i coefficienti in ordine decrescente fino alla costante. Scrivi zero per le potenze mancanti. Per {simple} usa 1, 0, −4. Premi {exe} e sostituisci ogni radice nell’espressione originale.",
+    "linear": "Per {pair} e {pair2} scegli un sistema lineare a due incognite. Inserisci in A le righe (1, 1) e (1, −1) e in b i valori 5 e 1. La soluzione è x = 3, y = 2. Verifica entrambe le equazioni.",
+    "general": "Nel risolutore inserisci {linear}, scegli x e risolvi. Ottieni 6. Con più incognite, assegna un valore a tutte tranne quella cercata. Cambia la stima iniziale o gli estremi per cercare un’altra radice. La ricerca numerica può perderne alcune.",
+    "coefficients": "Per {quintic} inserisci tutti e sei i coefficienti, compreso il termine noto. Le soluzioni sono 1, 2, 3, 4 e 5. Un valore vicino a 1 può terminare con una lunga serie di nove. La tabella arrotonda le radici numeriche.",
+    "unconfirmed": "{solveStatus} si riferisce a questa ricerca. Il valore di prova indica solo un punto esaminato. Per `X² = 1`, la differenza `X² − 1` vale `3` sia in `−2` sia in `2`, quindi il risolutore non rileva un cambio di segno. Scegli {solveEdit}. Cerca in `[-2, 0]` per trovare `−1` e in `[0, 2]` per trovare `1`.",
+    "bound": "In {boundEq} scegli V come incognita. Inserisci {bindings} nel campo delle variabili e parti da 1. Il risultato è 6. Il valore iniziale guida la ricerca. Gli estremi inferiore e superiore la delimitano."
+  },
+  "inequalities": {
+    "title": "Disequazioni",
+    "first": "Per {smaller} scegli il modello polinomiale, inserisci 1, −5, 6 e seleziona il segno minore stretto. La scomposizione dà {closeRoots}. Per {halfWay} un fattore è positivo e l’altro negativo.",
+    "test": "La soluzione è {between}. Passa a ≤ e ripeti. Ora gli estremi sono inclusi perché il prodotto si annulla in entrambi. Per un’espressione generale scegli il modello a intervallo e controlla gli estremi."
+  },
+  "matrices": {
+    "title": "Matrici e vettori",
+    "first": "Scegli det(A), dimensione 2 e valori reali. Inserisci {mat} per righe e premi {exe}. Il risultato è −2 perché i prodotti delle diagonali sono 4 e 6.",
+    "check": "Se il determinante è zero non esiste inversa. Prova {singular}. La seconda riga è il doppio della prima. Verifica che le righe siano indipendenti prima di invertire.",
+    "vector": "Per misurare uno spostamento scegli la norma del vettore e digita {vect}. Le due componenti perpendicolari formano un triangolo rettangolo. La lunghezza è 5. Per ottenere un versore la lunghezza deve essere diversa da zero.",
+    "read": "Le matrici tra parentesi quadre si leggono per righe. In {matA} la prima riga contiene 1 e 2, la seconda 3 e 4. Ogni valore ha la sua casella. In {identity} la diagonale contiene tutti uno, gli altri elementi sono zero.",
+    "eigen": "Si possono calcolare gli autovalori di matrici quadrate di ordine 1 e 2. Per gli ordini 3 e 4 la matrice deve essere reale e simmetrica rispetto alla diagonale principale. Il menu delle dimensioni serve anche ad altre operazioni.",
+    "grid": "{matrixRref} calcola la forma ridotta a scala per righe. Scegli {rows} e {cols} separatamente da 1 a 16. Inserisci un numero in ogni casella. Per un complesso come {complexCell} seleziona prima {complexForm}. Riducendo una dimensione elimini le celle esterne alla nuova griglia.",
+    "pivots": "Se l’ultima colonna contiene i termini noti di due equazioni, le righe in figura danno {rrefX} e {rrefY}. Il {rank} conta le righe non nulle dopo la riduzione. {pivot} indica la posizione del primo 1 di ogni riga non nulla, a partire dalla colonna 1. Il calcolo include tutte le colonne inserite.",
+    "paste": "Usa {paste} per più righe. Seleziona il {format} adatto al segno decimale e al separatore di colonna. Separa le righe con un a capo o un punto e virgola. Ometti i separatori delle migliaia. Ogni riga richiede lo stesso numero di valori. Scrivi 0 in una cella vuota solo se il suo valore è zero.",
+    "apply": "{apply} o la prima pressione di {exe} mostra la griglia per il controllo. Nella griglia premi {exe} per calcolare. Nei vecchi dati salvati la virgola separa le colonne e il punto indica i decimali, anche dopo aver cambiato lingua.",
+    "precision": "Una riga con 3 e 1 dà 1 e l’approssimazione decimale di {oneThird}. Apri {exactRows} per leggere le frazioni disponibili. {method} mostra i dettagli. In caso di avviso sul rango numerico, una variazione minima di righe quasi dipendenti può cambiare il rango.",
+    "register": "Un registro conserva una copia. Apri i registri nella schermata di inserimento. In {name} scegli da `Mat A` a `Mat Z` o da `Vct A` a `Vct Z`. Indica la sorgente in {gridName}. Il comando {saveTo} sostituisce solo il contenuto di quel registro.",
+    "recall": "Il comando {recallFrom} copia i valori nella griglia selezionata. Qui `Vct Ans → u` inserisce `[0,0,−2]` in `u`. Con `|u|`, premi {exe} per ottenere `2`. Richiama una matrice rettangolare in `A` per aprire `RREF(A)`.",
+    "answers": "Un risultato vettoriale occupa anche una riga in `Mat Ans`. Una matrice di una sola riga o colonna viene salvata anche in `Vct Ans`. Uno scalare lascia invariati entrambi i registri. La tabella mostra risultati consecutivi. Il punto e virgola separa le righe.",
+    "components": "Per `u × v` usa due o tre componenti reali per vettore. Anche con vettori nel piano il risultato ha tre componenti. Per le componenti complesse scegli `u + v`, `u − v` o `su` e seleziona `a + bi`.",
+    "lists": "Le frecce usano il registro salvato. Scegli il numero in {listName}. `Vct → Lista` copia il vettore. `Mat → Lista` copia la colonna indicata in {colLabel}, contando da 1. Entrambe le azioni sostituiscono l’elenco del file attivo. Sono ammessi solo valori reali.",
+    "column": "La freccia inversa scrive da 1 a 16 valori in un registro. Per una matrice esistente, la lunghezza deve coincidere con il numero di righe. In un registro vuoto usa la colonna 1. Da `[6,8]` si ottiene `[6;8]`. Richiama il registro per vedere la matrice nella griglia."
+  },
+  "complex-numbers": {
+    "title": "Numeri complessi",
+    "first": "Per {imag}, scegli il modulo di A. Scrivi 3 in Re(A) e 4 in Im(A). Premi {exe}. Le componenti sono perpendicolari, quindi la distanza dall’origine è 5.",
+    "test": "Scegli conj(A) con gli stessi dati. Cambia solo il segno della parte immaginaria e ottieni {conj}. Per arg(A), controlla l’unità angolare prima di confrontare i risultati.",
+    "polar": "In forma polare il primo valore è la distanza dall’origine e il secondo è l’angolo rispetto al semiasse reale positivo. Per {diagPoint} l’angolo è 45° in DEG o circa 0,785398 in RAD. Controlla l’unità prima di inserire la coppia polare."
+  },
+  "calculus": {
+    "title": "Analisi e serie",
+    "first": "Scegli d/dx, inserisci {quadratic} e imposta x₀ a 3. La pendenza è 6. Ora scegli l’integrale con a = 0 e b = 1. Per {integral} il risultato è circa un terzo.",
+    "check": "La derivata misura la variazione in un punto. L’integrale somma aree con segno. Invertendo gli estremi cambia il segno. Se la funzione è discontinua nell’intervallo, esamina il grafico prima di fidarti del calcolo numerico.",
+    "breaks": "Nell’intervallo da −1 a 1 la pendenza di {cusp} cambia in zero. Nell’integrale a estremi finiti inserisci 0 come punto di suddivisione interno. Ogni metà vale 0,5 e il totale è 1. Suddividere l’intervallo non rende convergente un integrale divergente.",
+    "endpoints": "La funzione `1/sqrt(x)` non è definita in zero. Il suo integrale da `0` a `1` vale `2`. Se il calcolo ordinario si ferma a questo estremo, scegli {openEnd}. Si conservano formula, estremi e tolleranza. Premi {exe} per calcolare.",
+    "reverseBounds": "L’opzione appare solo senza punti di suddivisione interni. Invertendo gli estremi si ottiene `−2`. L’integrale di `1/x` sullo stesso intervallo diverge.",
+    "pole": "Per {poleFn} su {poleInterval} il denominatore si annulla in {polePoint}. Gli integrali su entrambi i lati divergono. Anche se il grafico sembra bilanciato, l’integrale ordinario non esiste. Cambiare la tolleranza non risolve il problema."
+  },
+  "bases": {
+    "title": "Base-N",
+    "first": "Scegli HEX, 8 bit e conversione. Inserisci 2A in A e premi {exe}. Leggi 42 in DEC e {eightBits} in BIN. La lettera A vale dieci, quindi il valore è 2 × 16 + 10.",
+    "check": "Se A viene rifiutata, verifica la base. In binario sono ammessi solo 0 e 1. La larghezza si misura in bit. Con 8 bit senza segno il valore massimo è 255."
+  },
+  "recursion": {
+    "title": "Successioni",
+    "first": "Per {rec}, scrivi a destra solo {rule} e indica un unico valore iniziale, 1. Lascia vuote le regole per b e c. Imposta n₀ e n a 0, N a 4 e Δn a 1.",
+    "check": "Premi {exe}. I primi quattro valori sono {seq}. Ciascuno è il doppio del precedente. Due valori iniziali indicherebbero all’editor una regola del secondo ordine.",
+    "rule": "La tabella accetta fino a tre regole e 999 righe. Il passo deve essere diverso da zero. Un passo negativo percorre le righe a ritroso. Nessun indice può precedere il primo valore definito. Una regola non può leggere un valore futuro."
+  },
+  "scientific-graph-table": {
+    "rootTitle": "Radici di numeri negativi",
+    "root": "Con `x = −8`, `x^(1/3)` dà `−2` e `x^(2/3)` dà `4`. Inserisci la frazione tra parentesi. L’esponente `0.3333333333333333` è diverso e può lasciare un vuoto nel grafico per i valori negativi di `x`.",
+    "title": "Grafico e tabella",
+    "graphTitle": "Confrontare un grafico con la sua tabella",
+    "graphSteps": "Premi {home} e scegli {graphApp}. In {functions} inserisci {curve} e svuota la seconda riga. Premi {exe}.",
+    "graphRead": "Il minimo è in {vertex}. Le radici sono {roots}. Usa {solve} sul grafico per trovare una radice o il minimo. Se la soluzione è fuori dalla finestra, amplia i limiti e riprova.",
+    "graphZoom": "Per osservare un’intersezione, apri {tools} e scegli {zoom}, poi {box}. Trascina per tracciare un rettangolo o tocca due angoli opposti. Se usi le frecce, premi {ok} in ogni angolo. Premi {back} per eliminare il primo angolo e di nuovo per annullare. Con {previous} torni alla vista precedente. Scegli {square} per dare a un’unità la stessa lunghezza su entrambi gli assi del display della calcolatrice.",
+    "wave": "In modalità `Rad`, traccia `sin(1024*pi*x)` da `x = 0` a `x = 1`. L’intervallo contiene 512 periodi. Le linee tratteggiate indicano il minimo e il massimo. La fascia tra le due linee mostra i valori assunti dall’onda.",
+    "waveArea": "Scegli {tools} → {solve} → {absolute} con estremi `0` e `1`. Entrambe le metà di ogni periodo contribuiscono positivamente. L’area è `2/π ≈ 0.6366198`. Nell’integrale ordinario le due metà si compensano e il risultato è zero.",
+    "oneCycle": "{cycle} mostra un periodo di lunghezza `T = 1/512`. Il risultato si riferisce ancora a `[0, 1]`. Scegli {previous} per tornare indietro. Per misurare un solo periodo, imposta l’estremo superiore su `0,001953125`.",
+    "graphSkip": "Per disegnare subito la prossima volta, apri le {settings} della calcolatrice in {graphApp} e disattiva {prompt}.",
+    "graphRange": "Il minimo è in {vertex}. In {window}, i limiti {rangeX} e {rangeY} mostrano il minimo e le due radici. {exe} traccia la curva. L’editor si trova anche in {tools}.",
+    "graphRows": "In {tools} scegli {table}. Con inizio {minusTwo}, passo {one} e {five} righe ottieni questa tabella se la lista dei singoli valori di x è vuota. Gli zeri sono {roots}."
   },
   "graph-sketch": {
-    "title": "Regioni, disegni e tabelle collegate",
+    "title": "Esplorare, risolvere e disegnare",
     "body": "In Grafico e tabella inserisci ciascun confine come funzione. Scegli unione o intersezione delle aree. Una linea tratteggiata esclude il confine, una continua lo include. Usa x=f(y) per grafici orizzontali. Aggiungi la lista dei parametri o il dominio chiuso dopo l’espressione.",
-    "tip": "Scegli Modifica in TOOLS e varia il coefficiente con le frecce laterali. Seleziona uno strumento e indica un punto sul grafico. Segmento e cerchio richiedono due punti. Trascina per disegnare a mano libera. Apri la tabella collegata per individuare un valore sulla curva. Il bilanciere nasconde o mostra le schede."
+    "coefficients": "Apri {tools} e scegli {modify}. In {ruleABC}, B è il coefficiente che moltiplica x. Le funzioni tracciate possono condividere fino a cinque coefficienti. Se non ci sono valori regolabili, si apre l’elenco delle funzioni. Un valore fissato su una riga, come {localA}, resta invariato.",
+    "adjust": "Con {chooseKeys} seleziona una lettera e con {editKeys} sottrai o aggiungi un passo. Seleziona {stepSymbol} per impostare un passo positivo. Tocca il valore o digita direttamente il numero e premi {exe}. Durante l’inserimento, {back} annulla la modifica. Sul grafico, {back} termina la regolazione e conserva i valori.",
+    "snapshot": "Per confrontare due versioni, scegli {tools} → {copyLine}. Seleziona la sorgente e una riga vuota. La copia sostituisce i coefficienti nella formula con i valori correnti. I riferimenti alle altre righe restano collegati.",
+    "tip": "Seleziona uno strumento e indica un punto sul grafico. Segmento e cerchio richiedono due punti. Trascina per disegnare a mano libera. Apri la tabella collegata per individuare un valore sulla curva. Il bilanciere nasconde o mostra le schede.",
+    "details": "Traccia curve cartesiane, polari e parametriche nella stessa finestra. Nel grafico dinamico varia B tenendo fisso A. Nelle coniche scegli un modello polare o parametrico e verifica nell’equazione le coordinate di un punto della curva.",
+    "trace": "La calcolatrice scientifica condivide 20 spazi per le funzioni con il grafico dinamico. Aggiungi {secondCurve}, apri {tools} e attiva il tracciamento. Spostati con le frecce sinistra e destra per leggere le coordinate. Con il tracciamento attivo, inserisci un valore e premi {ok} o {exe} per raggiungerlo. Premi {back} per annullare l’inserimento. Su un punto del grafico, premi {ok} per contrassegnarlo. Premi di nuovo {ok} sullo stesso punto per rimuovere il contrassegno. Quando non stai inserendo un valore, {back} termina il tracciamento e rimuove tutti i contrassegni. In {solve} scegli l’intersezione delle prime due curve, poi passa da una soluzione all’altra.",
+    "input": "Per trovare dove la curva interseca l’asse x, traccia {curve}. Cerca due incroci. In {solve} scegli una radice e, se richiesto, seleziona la curva. Passa all’altro incrocio con le frecce.",
+    "check": "A ogni incrocio y deve essere zero. Controlla entrambi i valori di x nella tabella. Un salto verticale può sembrare un incrocio. Calcola anche l’espressione originale in quel punto."
   },
-  "trials-sheets": {
-    "title": "Simulazioni, ricorrenze e fogli",
-    "body": "Simula monete, dadi, ruote, biglie, carte o interi. Imposta seme, prove e pesi disponibili. Avvia il calcolo, leggi le barre delle frequenze e scegli la lista per l’esportazione. Anche le distribuzioni geometrica e ipergeometrica accettano liste di input.",
-    "tip": "Per il diagramma a ragnatela usa una ricorrenza di primo ordine con passo 1. Il diagramma di fase abbina termini consecutivi. Importare CSV sostituisce il foglio corrente. Esportalo prima se serve una copia. Indica un intervallo come A1:B3 per il grafico. CellIf seleziona un ramo, CellProd moltiplica un intervallo e Grab legge una cella."
+  "dynamic-graph": {
+    "playTitle": "Scegliere una curva e controllare la riproduzione",
+    "rows": "In {setup}, scegli `ƒ₂` in {rows} per tracciare solo `A+B*x`, anche se la riga è disattivata. Gli interruttori in {graphApp} mantengono lo stato iniziale. Scegli {all} per tornare a usarli.",
+    "constants": "Scegli `B` in {letter} e inserisci `A=1` in {fixed}. Scrivi ogni lettera fissa una sola volta. Separa le voci con un punto e virgola, come in `A=1; C=2`. Ometti la lettera che varia.",
+    "counter": "Il contatore mostra il fotogramma corrente e il totale. Toccalo o premi {ok} o {exe} per avviare o sospendere la riproduzione. Le frecce `←` e `→` la sospendono e spostano di un fotogramma. Anche l’apertura di {tools} la sospende.",
+    "once": "Si ferma all’ultimo fotogramma. Riavvia per ripartire dal primo.",
+    "reverse": "Inverte la direzione a ogni estremo.",
+    "loop": "Torna al primo fotogramma dopo l’ultimo.",
+    "oneStep": "Ogni pressione avanza di un fotogramma. Alla fine, usa `←` per tornare indietro.",
+    "limits": "Scegli un passo diverso da zero verso il valore finale, con al massimo 200 fotogrammi distinti. Se il passo supera il limite, la sequenza termina all’ultimo valore dell’intervallo. Se due valori consecutivi vengono arrotondati allo stesso numero, aumenta il valore assoluto del passo.",
+    "traces": "{trail} conserva fino a 24 curve precedenti e rimuove fotogrammi interi quando manca spazio. Per cancellare la traccia, apri {tools} e scegli {clear}.",
+    "rangeTitle": "Leggere la regione in movimento",
+    "rangeGuide": "Per `A = −1` il bordo tratteggiato va da `(−1, −2)` a `(1, 0)`. La zona ombreggiata si trova sopra il bordo e lo esclude. La verticale resta in `x = 2` al variare di A.",
+    "rangeMode": "In {region}, `∪` mostra i punti che soddisfano almeno una disequazione. `∩` mostra solo i punti che le soddisfano tutte. Un’equazione traccia una linea senza aggiungere ombreggiatura.",
+    "strict": "Per `x = 0` il punto `(0, 0)` è interno. Il punto `(0, −1)` si trova sul bordo escluso.",
+    "common": "Con i limiti di riga `−2` e `0` appare solo l’intervallo comune `−1 ≤ x ≤ 0`.",
+    "family": "Appaiono due rette, `y = −x + 1` e `y = −x + 2`. Fai variare A e non inserire B fra i coefficienti fissi.",
+    "sharedTitle": "Due versioni di una riga del grafico",
+    "shared": "{graphApp} e {dynaApp} condividono 20 righe. Se esci con {home} prima di tracciare il grafico, la modifica in corso resta nell’app di origine. Le modifiche alle altre righe appaiono in entrambe le app.",
+    "compare": "Se modifichi la stessa riga in entrambe le app, espandi le due versioni per confrontare formula, stile e limiti. Qui la formula attuale è `A*x^2` e la tua modifica è `x+4`.",
+    "keepRow": "Mantieni `x+4` nell’editor. Premi {exe} per applicare la modifica.",
+    "loadRow": "Annulla questa modifica e torna a `A*x^2`. Le altre bozze restano disponibili.",
+    "title": "Grafici dinamici",
+    "first": "In una riga libera digita {dynExpr} per {dynamic}. Nei parametri scegli A da −1 a 1 con passo 1. Avanza di un fotogramma alla volta.",
+    "check": "Per x = 2 le tre altezze sono −4, 0 e 4. A cambia il verso della curvatura. Se il grafico resta fermo, verifica che l’espressione attiva contenga la lettera scelta."
+  },
+  "conics": {
+    "title": "Coniche",
+    "first": "Scegli l’ellisse e inserisci per h, k, a e b, nell’ordine, 0, 0, 5 e 3. Otterrai {focus}. Qui a e b sono metà della larghezza e dell’altezza.",
+    "check": "Gli estremi dell’asse maggiore sono {locus}. I fuochi sono più vicini al centro, in {oval}, perché 25 − 9 = 16. Confrontali nella vista delle caratteristiche.",
+    "syntax": "Per l’equazione generale, inserisci ogni coefficiente nella sua casella. Nelle altre forme, separa i valori con il punto e virgola. C indica il centro, R il raggio, V un vertice e F un fuoco. Le lettere del risultato sono indipendenti dalle etichette dei campi."
+  },
+  "parametric": {
+    "title": "Curve parametriche e polari",
+    "first": "In RAD scegli il grafico parametrico. Imposta {circleX} e {circleY}. Per {period} usa come estremi 0 e circa 6,283185. Segui il punto a partire da (1, 0).",
+    "check": "Per t = π/2 il punto è vicino a (0, 1). In coordinate polari la stessa circonferenza ha raggio 1 a ogni angolo. Se sembra ovale, confronta le scale degli assi."
   },
   "graph-3d": {
-    "title": "Grafico 3D",
+    "title": "Grafici 3D",
     "body": "Nella calcolatrice scientifica premi {home} e apri Grafico 3D. Scegli una posizione, il tipo di oggetto e i suoi valori. Puoi disegnare insieme fino a tre oggetti. La Mini autonoma usa gli stessi comandi. Sul desktop strumento e pannello condividono la scena.",
     "templates": "Definisci una retta con due punti distinti oppure con un punto e una direzione non nulla. Per un piano inserisci la normale e il membro destro di {plane3d}, oppure tre punti non allineati. La sfera richiede centro e raggio positivo. Il cilindro usa il centro e l’asse. Il cono parte dal vertice nella direzione dell’asse. Entrambi richiedono raggio e altezza positivi.",
     "functions": "Per una superficie esplicita inserisci il membro destro di {surface3d}. Per una curva parametrica esprimi X, Y e Z in funzione di s e specifica l’intervallo. Per una superficie aggiungi t e un secondo intervallo. Per una superficie di rotazione inserisci {profileX} attorno a X o {profileY} attorno a Y e l’intervallo sull’asse.",
     "view": "Trascina o usa le frecce per ruotare. Regola lo zoom, scegli la vista isometrica, frontale, dall’alto o laterale oppure ripristina la vista. Attiva la rotazione automatica da {tools}. Mostra o nascondi assi, riquadro e griglia e regola la trasparenza. La traccia indica le coordinate. Cambia scheda con i tasti dedicati e torna indietro con {back}.",
     "slice": "Scegli il taglio X, Y o Z per fissare la coordinata. Sposta il cursore o inserisci un valore. Leggi il contorno nelle due coordinate rimanenti. La sezione di una sfera può essere un cerchio, un punto di tangenza o l’insieme vuoto. Le curve sono disegnate mediante spezzate. Aumenta le suddivisioni per vedere dettagli più fini delle funzioni campionate. Per una funzione immessa, una griglia finita può non rilevare piccole componenti o tangenze. Se la ricerca non trova contorni alla risoluzione attuale, controlla l’equazione e l’intervallo dei parametri. Regola l’estensione della vista o aumenta le suddivisioni della griglia, quindi ripeti la sezione.",
-    "relations": "Seleziona due rette, due piani o una retta e un piano. Leggi il punto o la retta di intersezione, l’angolo in gradi e la distanza minima. L’intersezione ad angolo retto è ortogonale. Due rette non parallele che non si incontrano sono sghembe. Oggetti paralleli distinti hanno distanza positiva. Gli oggetti coincidenti occupano la stessa retta o lo stesso piano. Ogni punto di una retta contenuta in un piano ha distanza zero dal piano. Le coordinate esatte sono frazioni calcolate dai valori binari a 64 bit memorizzati. L’angolo e la distanza sono arrotondati per la visualizzazione."
+    "relations": "Seleziona due rette, due piani o una retta e un piano. Leggi il punto o la retta di intersezione, l’angolo in gradi e la distanza minima. L’intersezione ad angolo retto è ortogonale. Due rette non parallele che non si incontrano sono sghembe. Oggetti paralleli distinti hanno distanza positiva. Gli oggetti coincidenti occupano la stessa retta o lo stesso piano. Ogni punto di una retta contenuta in un piano ha distanza zero dal piano. Le coordinate esatte sono frazioni calcolate dai valori binari a 64 bit memorizzati. L’angolo e la distanza sono arrotondati per la visualizzazione.",
+    "details": "Imposta separatamente gli intervalli di X, Y e Z. Confronta la superficie con 2 e 50 suddivisioni. Ruotando y=f(x) intorno a Y, ogni punto descrive un cerchio di raggio |x|. Esamina una sezione tra le linee della griglia.",
+    "check": "Traccia {circle} con centro (0, 0, 0) e raggio 5. Taglia a {slice}. Il raggio della sezione è {rad}. A z = 5 rimane un punto. Oltre 5 la sezione scompare."
+  },
+  "geometry": {
+    "title": "Geometria",
+    "draw": "Apri Geometria da {home}. Disegna i punti liberi e selezionali in ordine per creare un segmento, un cerchio o un poligono. Per il cerchio scegli il centro, poi un punto della circonferenza. I due schermi mostrano lo stesso disegno. Salva la figura con un nome per riaprirla.",
+    "construct": "Costruisci un punto medio, un’intersezione o una tangente dagli oggetti esistenti. Per una trasformazione scegli l’oggetto e poi l’asse, il centro o il vettore di traslazione. La rotazione è espressa in gradi. Un’omotetia di rapporto 2 quadruplica l’area.",
+    "measure": "Misura angoli, lunghezze e aree. Per mantenere un angolo retto durante il trascinamento, seleziona il vertice per secondo e blocca l’angolo a 90°. Usa @1 e @2 per le prime due misure. L’area di intersezione di due cerchi è la superficie comune.",
+    "animate": "Posiziona un punto su un percorso e sceglilo come punto mobile. Scegli il punto da tracciare, aggiungi le sue coordinate alle misure e registra la tabella. Ogni riga contiene il parametro e le misure del passo. Scegli una lista o una cella iniziale per l’esportazione. L’esportazione sostituisce liste consecutive a partire da quella scelta. Il foglio accetta 2048 celle occupate in A1:Z999. Riduci i passi o le misure se manca spazio.",
+    "details": "Dai un nome alla costruzione e contrassegna i punti da misurare. Nascondi una guida o cambiane il colore. Trascina un punto libero e osserva gli oggetti che lo seguono. Riapri la costruzione salvata per verificare le impostazioni.",
+    "check": "Costruisci un triangolo ABC. Seleziona A, B e C in ordine e blocca a 90° l’angolo in B. Trascina un punto libero. Verifica che l’angolo resti fisso anche se cambiano le lunghezze dei lati."
   },
   "statistics-lab": {
     "title": "Statistica e laboratorio dati",
     "body": "Apri Statistica da HOME. Scegli uno dei sei file e una delle sue 26 liste. Inserisci i dati, assegna un nome alla lista e colora le celle. L’ordinamento collegato sposta righe e colori in base alla prima lista. Le liste devono avere uguale lunghezza. L’importazione CSV sostituisce il file scelto. Esportalo prima per conservarne una copia.",
     "models": "Riempi una lista con {seqLab} oppure calcola da una lista esistente con {doubleList}. In Regressione scegli le liste X e Y, il modello e il punto di previsione. Salva l’equazione in una funzione vuota o i residui (osservato meno previsto) in una lista vuota.",
     "charts": "Scegli il grafico e le liste. Imposta inizio e ampiezza delle classi, sovrapponi la densità normale oppure mostra i valori anomali oltre le soglie di 1,5 intervalli interquartili. Per dati appaiati puoi usare tre grafici insieme. La traccia segue i punti e lo zoom cambia la scala.",
+    "meanTest": "Per una prova bilaterale con `μ₀ = 0`, inserisci `0` e `2` in due righe della lista 1. In {tests} scegli il test t a un campione e {data}, poi la lista 1 senza frequenze. La media e l’errore standard valgono 1. Si ottiene `t = 1` con un grado di libertà.",
+    "meanReading": "Ciascuna coda colorata rappresenta un quarto della probabilità. In totale `p = 0,5`. La scala comprime gli estremi della curva. Le linee tratteggiate indicano `−1` e `1`. Sotto l’ipotesi nulla, metà dei campioni darebbe una statistica distante da zero almeno quanto quella osservata.",
+    "meanInterval": "In {intervals} scegli Z a un campione e {summary}. Con `n = 4`, `x̄ = 50`, deviazione standard della popolazione nota `σ = 2` e livello `0,95`, l’errore standard è 1. L’intervallo al 95% va da circa 48,04 a 51,96. Le due code colorate coprono il 5% restante.",
+    "trialCounts": "Per una proporzione, inserisci `1` per un successo e `0` per un insuccesso. La frequenza indica quante prove rappresenta una riga. Tre successi su cinque prove danno `3/5`.",
+    "observedCounts": "Inserisci le frequenze osservate come numeri interi a partire da zero. Quelle attese possono avere decimali. Per il test di indipendenza vai a capo dopo ogni riga e separa le colonne con spazi. Servono almeno due righe e due colonne, con lo stesso numero di valori in ogni riga.",
+    "oneWayGroups": "Ogni riga associa un codice di gruppo in `A` a una misura in `Y`. In {tests}, scegli ANOVA a un fattore e disattiva Welch. Le medie dei gruppi qui sotto sono 1, 11 e 21. Il risultato è `F = 100` con 2 e 3 gradi di libertà.",
+    "twoWayGroups": "Mantieni `A`, aggiungi `B` e sostituisci `Y` come in tabella. Scegli ANOVA a due fattori. Ogni linea collega le medie per un valore di `B`. Per `A = 2` le due medie sono 10 e 13.",
+    "readGroups": "Il primo valore di F si riferisce ad `A`. Qui si ottiene `F = 1201` per `A` e `F = 49` per `B`. Con una sola misura per combinazione, il modello assume effetti additivi. Per verificare separatamente `A × B` servono repliche.",
+    "groupCodes": "I codici dei gruppi ammettono fino a 34 cifre significative. Valori come `1` e `1,0` indicano lo stesso gruppo. Per i codici lunghi, `A[1]` sul grafico corrisponde alla prima colonna di dati della tabella.",
+    "meanPrecision": "Quando le misure hanno molte cifre iniziali in comune, inserisci tutte le cifre dei dati e del valore ipotizzato. Nel test della media, {gap} indica la differenza con segno prima della divisione per l’errore standard. Sommare la stessa quantità a entrambi lascia invariata la differenza.",
     "inference": "Scegli liste o statistiche di sintesi quando disponibili. Le procedure Z per le medie richiedono deviazioni standard della popolazione note. Per due campioni usa la varianza combinata nel test t se è ragionevole assumere varianze uguali. Scegli l’ipotesi alternativa o il livello di confidenza. Leggi il valore p con la coda ombreggiata. Il grafico di interazione dell’ANOVA a due fattori unisce le medie delle celle sui livelli del primo fattore.",
-    "csv": "Per sostituire solo alcune colonne scegli Lista come destinazione e seleziona la prima lista. In esportazione puoi separare i campi con virgole o punti e virgola. Con il punto e virgola è disponibile la virgola decimale."
+    "csv": "Per sostituire solo alcune colonne scegli Lista come destinazione e seleziona la prima lista. In esportazione puoi separare i campi con virgole o punti e virgola. Con il punto e virgola è disponibile la virgola decimale.",
+    "details": "invNormCenter restituisce due limiti con uguale probabilità nelle code. Una frequenza nulla esclude l’osservazione dall’adattamento ponderato. Per una proporzione binomiale scegli Wilson o Clopper–Pearson e annota il metodo. Per gruppi indipendenti con varianze diverse usa l’ANOVA a una via di Welch.",
+    "test": "Inserisci {xs} nella lista X e {ys} nella lista Y, un’osservazione per riga. Scegli la regressione lineare e prevedi il valore per x = 5. La retta stimata è {model}, quindi {prediction}.",
+    "check": "Sottrai il valore stimato da quello osservato in ogni riga. Qui i quattro residui sono zero. La previsione resta fuori dall’intervallo osservato. Altri dati potrebbero cambiarla."
+  },
+  "distribution": {
+    "tailsTitle": "Probabilità molto piccole",
+    "tails": "Per la distribuzione t di Student, scegli {studentLaw} e {rightArea}. Inserisci {studentDf} gradi di libertà e {studentX}. Il risultato è circa {studentArea}. Sottraendo da 1 la probabilità cumulata arrotondata si può ottenere zero.",
+    "catalogTail": "In {calculate} l’esponente si conserva quando riutilizzi il numero. I primi due esempi danno una probabilità cumulativa e l’altezza della curva. Il terzo indica la probabilità di non ottenere alcun successo in 2000 prove indipendenti con uguali possibilità di successo e insuccesso. Se è disponibile solo un limite superiore, il calcolo si ferma e `Ans` conserva il valore precedente.",
+    "reuseTail": "In {calculate}, {studentScale} dà circa {studentResult}. Il simbolo {areaBound} indica una probabilità positiva ma troppo piccola per essere memorizzata. La calcolatrice cancella `p`. Se il simbolo compare per una voce, non si può riutilizzare l’intero elenco.",
+    "title": "Distribuzioni",
+    "first": "In quattro prove indipendenti con uguale probabilità di successo e insuccesso, la probabilità di due successi esatti è 0,375. Scegli la binomiale e {mass} con x = 2 e {laws}.",
+    "check": "Cambia solo la domanda in {tail}. Ora contano anche zero e un successo. La risposta è 0,6875. Per misure continue usa un intervallo. La densità in un punto è un’altezza.",
+    "batch": "Per più valori, scrivi 1, 2 e 3 separati da punti e virgola nel campo x. Mantieni i parametri fissi. In Calcolo, p[2] richiama la probabilità del secondo dato. Per un risultato solo usa p.",
+    "shape": "Per una variabile discreta un singolo valore può avere probabilità positiva. Per una variabile continua la probabilità di un singolo valore è zero. Per un intervallo scegli l’apposita opzione. L’inversa riceve una probabilità e restituisce un’ascissa."
+  },
+  "probability": {
+    "title": "Simulazione di probabilità",
+    "first": "Scegli dadi, un lancio, sei facce, 60 prove e seme {seed}. Lascia vuoti i pesi. Scegli {restart}. La probabilità di ogni faccia è {fair}, quindi il conteggio atteso è {totals}.",
+    "check": "Dieci è la media su molte ripetizioni. Una serie può dare un conteggio diverso. Riavviare con gli stessi dati ripete la sequenza. {continueTrial} la prolunga.",
+    "extra": "Prova un disco con due esiti. Nei pesi scrivi 1 e 3 separati da un punto e virgola. Con il rapporto {weights} al secondo esito spettano tre parti su quattro. In modalità probabilità la somma deve essere 1.",
+    "sum": "Scegli da 1 a 999 prove per esecuzione. Per i dadi e gli esiti binari, il grafico conta le occorrenze della somma di ogni prova. Per gli interi casuali, conta ogni estrazione.",
+    "replace": "Senza reinserimento, le carte o le biglie disponibili diminuiscono di prova in prova. Ogni categoria parte con dieci biglie, a meno che si indichino le quantità come pesi. Gli interi casuali devono essere diversi solo nella stessa prova.",
+    "export": "Le colonne vengono salvate in liste consecutive a partire da quella scelta. Controlla quali liste contengono già dati. Ogni lista può contenere fino a 999 voci."
+  },
+  "spreadsheet": {
+    "faultTitle": "Individuare la cella che causa un errore",
+    "fault": "In questo esempio, `A1` contiene `=1/0` e `B1` contiene `=A1+2`. Nella griglia compare `÷0` in `A1`. L’indirizzo in `B1` indica la cella da correggere.",
+    "repair": "Seleziona `B1` e scegli {go}. Sostituisci `=1/0` con `3` e premi {exe}. In modalità manuale scegli {recalc}. Scegli {backCell} per tornare a `B1`. Il risultato è `5`.",
+    "branch": "Un errore in un ramo inutilizzato di `IF` non cambia il risultato. Anche se `A1` contiene `=1/0`, `=IF(1,7,A1)` restituisce `7`. Un riferimento alla cella stessa può comunque creare un ciclo.",
+    "addressTitle": "Indirizzo di cella o esponente?",
+    "address": "`=2A1` raddoppia il valore di `A1`. Per raddoppiare quello di `E2` inserisci `=2*E2`. Senza il segno di moltiplicazione, `=2E2` significa `2 × 10²`, cioè `200`.",
+    "title": "Foglio di calcolo",
+    "first": "Nel foglio di esempio, due articoli da 6 ciascuno costano 12. C1 contiene {formula}. Per riprodurre la prima riga in un foglio vuoto, seleziona A1, digita 2 nel campo della formula e premi {exe}. Inserisci nello stesso modo 6 in B1 e la formula in C1.",
+    "check": "C1 dovrebbe mostrare 12. Cambia A1 in 3 e verifica che appaia 18. Se resta il vecchio numero, usa {recalc}. Una formula che rimanda alla propria cella, anche tramite un’altra, crea un ciclo.",
+    "chart": "Inserisci tre coppie di numeri in A e B e traccia {range}. A fornisce x e B fornisce y. Con una sola colonna x è il numero di riga. Le righe con numeri mancanti vengono saltate.",
+    "preserve": "Salva la cartella con un nome prima di importare un CSV. L’importazione sostituisce il foglio corrente. Esporta i valori per conservare i risultati o le formule per conservare i calcoli. Ordina righe intere per tenere insieme le misure abbinate.",
+    "cells": "La griglia va da A1 a Z999 e accetta 2048 celle occupate. Quando si ricopia una formula, {cell} si sposta con essa. {fixedCell} mantiene fisse entrambe le coordinate. La tabella usa 2, 4 e 6 nelle celle da A1 ad A3."
+  },
+  "financial": {
+    "title": "Finanza",
+    "body": "Scegli modalità e incognita. Inserisci le uscite con segno meno. Per un prestito imposta n, I%, PV, FV, P/Y, C/Y e la scadenza a inizio o fine periodo, poi calcola PMT. Nell’ammortamento INT e PRN si riferiscono a PM1, BAL a PM2 e le somme all’intero intervallo.",
+    "tip": "I flussi iniziano al periodo zero. PBP attualizza i flussi futuri. SL, FP, SYD e DB producono il prospetto di ammortamento e il grafico del valore contabile. Per un’obbligazione inserisci regolamento, scadenza e frequenza delle cedole. Espandi le date sotto corso secco, rateo e prezzo totale. I pulsanti Percentuale e Data trasferiscono i dati. Per i flussi di cassa si può inserire il nome di una lista del foglio di calcolo, per esempio List 1.",
+    "irr": "Il tasso interno di rendimento (IRR) è il tasso per periodo che azzera il valore attuale netto (VAN). Seleziona IRR e inserisci da 2 a 255 importi in ordine, separati da punti e virgola. Il primo si riferisce a oggi. Usa il segno meno per i pagamenti e zero per i periodi senza movimenti. Gli intervalli devono essere uguali. Con flussi mensili ottieni un tasso mensile.",
+    "rates": "Se paghi 100 oggi, ricevi 230 dopo un periodo e paghi 132 dopo due periodi, sia il 10% sia il 20% azzerano il VAN. PCT mostra prima il tasso più vicino a zero. A parità di distanza mostra prima il più basso. L’ordine non indica quale tasso utilizzare.",
+    "residual": "La riga del VAN mostra il saldo residuo al tasso visualizzato. Una radice multipla compare una volta sola. Messaggi distinti indicano che non esiste un tasso valido, che gli importi sono tutti nulli o che non è stato possibile separare o verificare tutti i tassi superiori a −100%. Nell’ultimo caso il numero di soluzioni è ignoto.",
+    "savedRates": "Apri {cashSeries} per controllare gli importi a partire da CF0. Se hai inserito List 1 e poi hai modificato la lista, {restoreRate} mostra gli importi e i tassi originali. {reprice} usa il contenuto attuale di List 1.",
+    "test": "Prova {tvm} con interesse zero. Calcola {flow}. Imposta {pay} a 1200, n a 24, FV e I% a zero ed entrambe le frequenze annue a 12. Il risultato è −50 a rata.",
+    "check": "Hai ricevuto 1200 e restituito 24 rate di 50. I flussi hanno verso opposto. Se una rata sembra errata, controlla i segni, il tasso annuo, la frequenza e il momento del pagamento.",
+    "glossary": "PV è il valore attuale e FV il valore finale. PMT indica la rata periodica e n il numero di rate. P/Y indica i pagamenti annui e C/Y le capitalizzazioni annue.",
+    "rate": "Digita 5 per un tasso annuo del 5%. Con due capitalizzazioni annue, il 10% nominale dà il 5% per periodo e il 10,25% effettivo annuo. Gli esempi prevedono pagamenti a fine periodo.",
+    "methods": "La tabella presenta i dati e il risultato richiesto per ogni modalità. Il conteggio dei giorni include il 29 febbraio. Nell’esempio dell’obbligazione il regolamento avviene alla data della cedola e il tasso cedolare coincide con il rendimento. Il prezzo negativo indica il pagamento dell’acquirente."
+  },
+  "database": {
+    "title": "Elementi e costanti",
+    "body": "Apri la banca dati da HOME. Seleziona un elemento per leggere peso atomico, configurazione elettronica e serie chimica. Cerca per simbolo, nome o numero atomico. La ricerca per peso parte dal minimo inserito. Ingrandisci con +.",
+    "tip": "Ogni costante indica valore, unità e incertezza. La stella salva la scheda nel cassetto personale. Puoi salvare un valore tuo o ripristinare quello pubblicato. Scegli A–Z o digita un indirizzo di cella prima del trasferimento. Inserisci invia il valore a Calcolo.",
+    "details": "Trasferisci tutti i 118 elementi nel foglio in un solo passaggio. Ogni riga contiene numero atomico, simbolo, configurazione elettronica e peso atomico. Controlla la destinazione prima del trasferimento.",
+    "test": "Cerca {gold}. Il numero atomico dell’oro è 79. Cercando 79 dovresti trovare lo stesso elemento. Il peso atomico è una proprietà diversa.",
+    "check": "Prima di inserire una costante, confronta la sua unità con quelle dell’espressione. Se hai cambiato un valore salvato, controlla il cassetto prima di riusarlo. Il ripristino sostituisce il tuo valore."
+  },
+  "history": {
+    "title": "Cronologia e note",
+    "history": "Cerca nella cronologia per strumento. Apri una voce per vedere i passaggi o aggiungere una nota. Fissa un risultato per conservarlo quando scadono le voci precedenti non protette.",
+    "safe": "Prima di cancellare dati, fissa le voci importanti ed esporta una copia di sicurezza. Fissare una voce evita la scadenza automatica senza creare una seconda copia.",
+    "find": "Apri {history}. Se manca un risultato, scegli {allTools} e cancella la ricerca. Allega una nota con le unità o il motivo di una scelta. Cerca una parola della nota."
+  },
+  "minis-dock": {
+    "title": "Finestre mini e area di notifica",
+    "body": "Nell’app per computer, {mini} apre una Mini di base o scientifica. Su Windows puoi assegnare al tasto Calcolatrice l’apertura di una nuova Mini e usare la puntina per tenerla in primo piano. Sul web e sul telefono usa l’area principale. Le finestre Mini indipendenti e il tasto Calcolatrice del sistema sono funzioni dell’app per computer. Si possono aprire fino a 50 Mini alla volta.",
+    "tip": "Sul desktop la Mini di base si apre a {basic}, oppure a {wide} con la cronologia, e ricorda dimensioni e stato del pannello. La scientifica parte da {sciSize} se lo spazio lo consente, inclusa la barra da 36 pixel. All’apertura l’altezza è limitata all’82% dello schermo. Trascina un angolo per mantenere le proporzioni. {dock} apre cronologia e memoria nella finestra principale.",
+    "tray": "In Windows, {keepTray} tiene pronta una Mini dopo la chiusura dell’ultima finestra. Puoi cambiarlo in {settingsApp}, sotto {advanced}. Prima di scollegare un’unità portatile, fai clic destro sull’icona di notifica e scegli {quit}."
+  },
+  "appearance": {
+    "title": "Temi, lingua e accessibilità",
+    "body": "Scegli il tema Ossidiana, chiaro, rétro o del dispositivo. Il contrasto elevato è attivo per impostazione predefinita. La modalità standard usa i colori più tenui del tema. L’opzione del dispositivo segue la sua preferenza di contrasto. Scegli la finitura di AGY-100 Pro nella sezione Scientifica. La finitura resta la stessa quando cambi il tema dell’app. Per esempio, puoi usare il grigio rétro in un’area di lavoro scura. La calcolatrice scientifica Mini usa la stessa finitura. L’icona dell’app può seguire il tema o rimanere invariata. Il browser potrebbe chiedere conferma prima di aggiornare l’icona installata. I collegamenti aggiunti alla barra delle applicazioni di Windows o a Start possono conservare l’icona originale.",
+    "tip": "Sono disponibili dodici lingue e dimensioni del testo dal 100% al 150%. In arabo la navigazione è speculare e sono disponibili le cifre arabo-indiane. Le formule conservano il loro verso di lettura. Cambiare lingua qui mantiene il capitolo e la lingua della calcolatrice.",
+    "after": "Dopo {quick} in modalità scientifica, moltiplica per 4. Scegli {useResult} per ottenere 20 o {editFormula} per conservare l’espressione e ottenere 14. Puoi cambiare la scelta in {scientificSection}."
+  },
+  "shortcuts": {
+    "title": "Scorciatoie da tastiera",
+    "note": "Premi F1 o ? per la guida ai tasti. Prima di usare una scorciatoia dell’area di lavoro, esci dal campo di testo. Chiudi i menu con Esc. Il browser o il sistema può riservare alcuni tasti."
+  },
+  "backup": {
+    "title": "Backup e privacy",
+    "body": "L’applicazione di CipherVaults salva il lavoro localmente senza telemetria. Il periodo di conservazione riguarda le voci non protette. Quelle fissate, contrassegnate o annotate vengono conservate. Esporta in JSON per un backup o in CSV per consultare la cronologia. Un documento di una versione successiva non supportata rimane di sola lettura.",
+    "do": "In {settingsApp}, apri {historySection} e scegli {exportJson}. Il file include impostazioni, conti alla rovescia, cronologia, note, memoria, sessione scientifica, liste statistiche e figure salvate. Conservalo in un luogo riservato.",
+    "recover": "Esporta il lavoro prima di usare {importJson}. L’importazione può sostituire impostazioni e dati del progetto. Poi controlla un calcolo salvato e una nota. Se appare un avviso di archiviazione, conserva l’originale ed esporta una copia di recupero se disponibile.",
+    "size": "La calcolatrice scientifica salva fino a `1 MiB` per sessione. Se la sessione supera il limite, scegli {recovery} prima di chiudere. Il file conserva il foglio di calcolo, ma lo stesso limite vale per l’importazione. Dopo l’esportazione, cancellare il risultato confermato dal display con {ac} può liberare spazio sufficiente. Se l’avviso scompare, esporta una nuova copia."
+  },
+  "troubleshooting": {
+    "title": "Risoluzione dei problemi",
+    "errors": "In modalità complessa, {negativeRoot} dà la radice quadrata principale. In modalità reale lo stesso ingresso produce un errore di dominio. Una matrice singolare non è invertibile. Scorri il menu con le frecce, conferma con {enter} e torna all’editor con Esc.",
+    "noTool": "Manca una scheda della calcolatrice? Apri {workspace} in {settingsApp}. Scegli un profilo che mostri lo strumento o visualizzali tutti e sei. Una Mini offre meno strumenti della finestra principale.",
+    "input": "Se una riga dà errore, cerca caselle vuote, parentesi mancanti o un separatore decimale errato. Prova prima {exName}. Se ottieni 3, ricomponi l’espressione un pezzo alla volta.",
+    "graph": "Se il grafico è vuoto, verifica funzione attiva, variabile e intervallo visibile. Prova {quadratic} con entrambi gli assi da −5 a 5. Se la tabella contiene valori, controlla i limiti verticali.",
+    "memory": "Un nome mancante può indicare una lista in un altro file. Controlla il numero del file e la lista prima di scrivere. Per un risultato precedente consulta {history} prima di modificare la memoria.",
+    "sleep": "Se lo schermo è scuro, premi ON. L’app chiusa potrebbe essere ancora nell’area di notifica di Windows. Aprila da lì prima di avviare un’altra finestra."
+  },
+  "limits": {
+    "title": "Precisione e limiti",
+    "tip": "L’aritmetica decimale usa fino a 34 cifre significative. Grafici e solutori numerici usano approssimazioni. Le date civili vanno da {dateLo} a {dateHi}. I calendari delle festività regionali coprono {years}. Le stime del calendario islamico tabulare sono regolabili fino a due giorni in entrambe le direzioni.",
+    "extensions": "Convenzioni di riferimento ed estensioni PCT",
+    "scopeLabel": "Ambito",
+    "conventionLabel": "Convenzione",
+    "referenceMode": "Sistema di riferimento 2.20",
+    "referenceRule": "Zero può avere un esponente positivo. Il fattoriale accetta interi non negativi. I dadi di riferimento hanno 4, 6, 8, 12 o 20 facce.",
+    "pctMode": "Estensioni scientifiche PCT",
+    "pctRule": "PCT calcola 0^0 = 1, estende il fattoriale tramite Γ(x+1) dove il valore è finito, accetta gradi di libertà frazionari positivi per χ² e F e offre dadi con qualsiasi numero intero di facce da 4 a 20.",
+    "details": "FIX imposta i decimali, SCI le cifre significative e NORM1/2 la soglia per la notazione esponenziale dei valori piccoli. Il calcolo esatto conserva le forme simboliche supportate. decimal34 arrotonda a 34 cifre significative. Grafici e inferenza usano binary64. Una stima dell’errore assente resta sconosciuta. Il risultato numerico da solo non convalida un modello fisico.",
+    "compare": "PCT usa menu, regole di calcolo e archiviazione propri. Le istruzioni di una calcolatrice fisica possono differire. Usa i nomi di questa guida per verificare quali operazioni sono disponibili.",
+    "exact": "Un intero, una frazione ridotta o un’espressione simbolica supportata possono essere esatti. Ad esempio {third} è esatto. La visualizzazione decimale è arrotondata. La memoria per i valori esatti ha limiti.",
+    "decimal": "PCT memorizza fino a 34 cifre decimali significative, con esponenti da −9999 a 9999. Le operazioni di base arrotondano al più vicino e in caso di parità alla cifra pari. Arrotondamenti intermedi e cancellazione possono ridurre la precisione.",
+    "binary": "La virgola mobile binaria ha 53 bit significativi. Vicino a {large} la distanza tra valori consecutivi è 2. Grafici, calcolo numerico e molte statistiche usano questa rappresentazione.",
+    "model": "Molte cifre sullo schermo non provano che la formula descriva bene la realtà. Incertezza dei dati, errore numerico e arrotondamento sullo schermo sono aspetti distinti."
+  },
+  "methods": {
+    "title": "Metodi numerici",
+    "algebra": "Il residuo misura quanto la soluzione soddisfa l’equazione. Con radici vicine o una matrice quasi singolare, un residuo piccolo può accompagnare un grande errore nella soluzione.",
+    "calculus": "Le derivate numeriche usano punti vicini. L’integrazione stima aree con segno su sottointervalli. Il campionamento può saltare picchi stretti, poli e discontinuità. Una stima dell’errore non garantisce un limite.",
+    "statistics": "La varianza della popolazione divide per n. La consueta varianza campionaria divide per n − 1 e richiede almeno due osservazioni. La stima dipende da modello, ordine, pesi e dati mancanti.",
+    "measurement": "Una temperatura e una differenza di temperatura seguono regole diverse. {tempAbs} include uno scostamento che non serve in {tempDiff}. Una costante misurata può avere un’incertezza anche conservando tutte le cifre pubblicate.",
+    "words": "Un intero a larghezza fissa conserva solo i bit della parola scelta. Le letture con e senza segno interpretano gli stessi bit. Il massimo senza segno su b bit è {bitLimit}.",
+    "warning": "Registra gli avvisi insieme ai risultati. Una stima dell’errore o un’incertezza assente è ignota. Solo uno zero esplicito vale zero. Un limite di iterazioni o un errore di dominio non è una risposta numerica."
+  },
+  "standards": {
+    "title": "Norme e fonti",
+    "lead": "Questi identificatori rimandano ai documenti di verifica di PCT. Indicano fonti, obiettivi e controlli. PCT non dichiara certificazioni, conformità integrale o approvazioni esterne.",
+    "format": "Riferimento per arrotondamento, intervalli ed eccezioni in virgola mobile. PCT ha un profilo decimal34 proprio. Il numero di cifre non dimostra la conformità a decimal128.",
+    "interval": "Riferimento storico per l’aritmetica intervallare, classificato inattivo e riservato. La versione 3 non fornisce intervalli di inclusione garantiti.",
+    "si": "Riferimento per definizioni SI e prefissi decimali. Anche un rapporto definito può richiedere un arrotondamento sullo schermo.",
+    "constants": "Edizione usata per le costanti fisiche. Conserva l’unità e l’incertezza tipo pubblicata con il valore misurato.",
+    "gum": "Guida ai modelli di misura, agli ingressi, alla non linearità e ai resoconti. La versione 3 distingue incertezza e arrotondamento. La propagazione generale esula dal suo ambito.",
+    "multi": "La propagazione Monte Carlo e le uscite multiple sono riferimenti futuri. Le prove casuali di Probabilità non propagano l’incertezza di misura.",
+    "strd": "Quattro insiemi statistici controllano alcuni momenti, un adattamento quadratico e un’analisi della varianza. I valori di riferimento riguardano i dati e non certificano l’app.",
+    "dlmf": "Identità scelte per funzioni speciali, rami e code di probabilità. Contano sia la formula sia il dominio.",
+    "model": "Gli obiettivi di qualità includono correttezza, usabilità, prestazioni e affidabilità. Le evidenze riguardano la versione e la piattaforma provate.",
+    "tests": "Riferimento per il processo di prova. Ogni controllo richiede un ingresso definito, un esito atteso, una regola di confronto e un’osservazione conservata.",
+    "vvuq": "Indicazioni per la revisione dei modelli dalla meccanica computazionale. Verificare il metodo numerico non dimostra l’idoneità del modello all’uso previsto.",
+    "access": "Gli obiettivi di accessibilità includono tastiera, stato attivo, contrasto e ridisposizione. Una prova nel browser da sola non dimostra la conformità AA."
+  },
+  "verification": {
+    "title": "Verifica e revisione",
+    "lead": "Identifica la versione compilata e l’operazione esatte. Registra piattaforma, versione, dati originali in ordine, unità, modalità angolare, risultato, metodo e avvisi. Conserva il valore salvato e quello mostrato.",
+    "compare": "Per alcuni casi approssimati A è il valore osservato ed E il riferimento indipendente. Si applica {comparison}. Quando E è zero conta solo la tolleranza assoluta.",
+    "check": "Queste soglie valgono per prove specifiche. Le regole del singolo caso hanno priorità. Campi esatti e codici di errore richiedono una corrispondenza esatta. Controlla la coda piccola separatamente quando l’altra probabilità è vicina a uno.",
+    "versions": "Le versioni nativa e WebAssembly condividono il codice di calcolo. Risultati uguali dimostrano l’accordo per quel dato. Riferimenti indipendenti verificano separatamente la matematica.",
+    "evidence": "Nei sorgenti si trovano note sui metodi, matrice di copertura, prove e codice di valutazione. Usa la revisione della versione esaminata. Un obiettivo documentato può non avere ancora un esito registrato.",
+    "exclusions": "Interfaccia di laboratorio, ambiente di programmazione e propagazione generale dell’incertezza sono esclusi da questa versione. Le istruzioni per l’hardware possono differire.",
+    "follow": "Per un risultato contestato, conserva l’ingresso minimo che lo riproduce e la fonte del valore previsto. Confronta lo schermo, il pannello, la cronologia e l’esportazione quando disponibili.",
+    "assessment": "Gli otto punti seguenti indicano le evidenze da cercare. Una prova superata vale per i propri dati, impostazioni e piattaforma. La revisione indipendente richiede una valutazione separata."
+  },
+  "about-credits": {
+    "title": "Informazioni e riconoscimenti",
+    "build": "PCT condivide il codice di calcolo Rust tra l’app desktop e la versione WebAssembly. Quando l’app è disponibile sul dispositivo puoi lavorare offline. La calcolatrice, la guida e le note si riferiscono a questa versione."
   }
 }

@@ -1,8 +1,18 @@
-import { el, downloadTextFile } from "../dom.js";
-import { worksheetCsvCells, worksheetCsvText, worksheetRangePoints, worksheetPlot } from "./worksheet-graphs.js";
+import { el, downloadTextFile, updateDraftText, trackDraftComposition } from "../dom.js";
+import { worksheetCsvText, worksheetReadCsv, worksheetRangePoints, worksheetPlot, worksheetBounds,
+  worksheetAddress, worksheetWalk, worksheetRewrite } from "./worksheet-graphs.js";
 import { engineCall } from "../engine.js";
-import { t, normalizeAsciiDigits, localizeDigits } from "../i18n.js";
+import { t, applyI18nToDom, normalizeAsciiDigits, localizeDigits, getCurrentLocale, normalizeLocale } from "../i18n.js";
+import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList, translateNumberDraft } from "../locale-number.js";
 
+// Bind labels without replacing the controls. The form can be detached
+// while another LCD tab is open, so refresh it on a language change too.
+function translated(key) {
+  return { text: t(key), dataset: { i18n: key } };
+}
+function captionProps(caption) {
+  return typeof caption === "string" ? { text: caption } : caption;
+}
 function lcdField(parent, caption, value, options) {
   const control = options
     ? el("select")
@@ -10,9 +20,9 @@ function lcdField(parent, caption, value, options) {
         type: "text",
         attrs: { maxlength: 4096, dir: "ltr", autocomplete: "off", spellcheck: "false" },
       });
-  if (options) for (const [id, text] of options) control.append(el("option", { value: id, text }));
+  if (options) for (const [id, text] of options) control.append(el("option", { value: id, ...captionProps(text) }));
   control.value = value;
-  parent.append(el("label", { className: "lcd-field" }, [el("span", { text: caption }), control]));
+  parent.append(el("label", { className: "lcd-field" }, [el("span", captionProps(caption)), control]));
   return control;
 }
 
@@ -25,7 +35,8 @@ function lcdGrid(headers, rows, select) {
   for (const row of rows) {
     const record = el("tr");
     for (const [i, value] of row.entries()) {
-      const cell = el("td", { text: localizeDigits(String(value ?? "")) });
+      const cell = el(select && !i ? "th" : "td", { text: localizeDigits(String(value ?? "")) });
+      if (select && !i) cell.setAttribute("scope", "row");
       if (select && i) select(cell, body.children.length, i - 1);
       record.append(cell);
     }
@@ -34,13 +45,51 @@ function lcdGrid(headers, rows, select) {
   table.append(body);
   return table;
 }
+function recurrenceValue(row, key) {
+  if (key === "n") return row.n;
+  return key.startsWith("Σ") ? row.sums?.[key.slice(1)] : row.values?.[key];
+}
 
-export function createLcdApp(id, { angle, changeTab, record, publishVariable }) {
+export function createLcdApp(id, { angle, changeTab, record, publishVariable, storeList, listBook, openListEditor, setSheetAngle,
+    bindings = () => ({}), changed = () => {} }) {
   const inputs = el("form", { className: "lcd-form" });
   const output = el("div", { className: "lcd-output", attrs: { "aria-live": "polite" } });
   const error = el("div", { className: "lcd-error", attrs: { role: "alert" } });
   const submit = el("button", { type: "submit", text: t("action.calculate") });
   const fields = new Map();
+  const locales = new Map();
+  const composing = new Map();
+  const lists = new Set(["coefficients", "seeds", "seedsB", "seedsC"]);
+  function refreshLocale() {
+    const current = getCurrentLocale();
+    for (const [key, previous] of locales) {
+      if (composing.has(key)) continue;
+      const field = fields.get(key);
+      const next = translateNumberDraft(field.value, previous, current, lists.has(key), field.maxLength);
+      updateDraftText(field, next.raw);
+      locales.set(key, next.locale);
+    }
+    applyI18nToDom(inputs);
+    submit.textContent = t("action.calculate");
+    if (id === "sheet" && sheetCells.length) {
+      drawSheet();
+      syncCompanion();
+    }
+  }
+  function resetLocales(saved) {
+    composing.clear();
+    const numbers = {
+      sheet: ["seqStart", "seqStep", "seqEnd"],
+      inequality: ["coefficients", "lo", "hi"],
+      recursion: ["seeds", "seedsB", "seedsC", "initial", "start", "count", "step"],
+    };
+    for (const key of numbers[id] || []) {
+      // Previously each comma in these particular lists separated two items.
+      const previous = normalizeLocale(saved?.[key]) ?? (lists.has(key) ? "en" : getCurrentLocale());
+      locales.set(key, previous);
+    }
+    refreshLocale();
+  }
   let revision = 0,
     sheetCells = [],
     selected = "C3",
@@ -59,16 +108,148 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
   let values = new Map(),
     sheetDraft = null, sequenceRows = [], grabbing = false;
   let companion=null,activePlot=null,lcdHost=null;
+  let tags = new Map(), books = [], clip = null, stale = false;
+  let activeBook = "";
+  let staleBadge;
+  function setSheetStale(next) {
+    stale = next;
+    if (staleBadge) staleBadge.hidden = !next;
+  }
+  const serializeCells = map => Array.from(map, ([address, source]) => ({address, source}));
+  function sheetBindings() {
+    const vars = Object.fromEntries(Object.entries(bindings()).filter(([name, val]) =>
+      /^[A-Z]$/.test(name) && typeof val === "string" && !val.endsWith("i")));
+    return Object.keys(vars).length ? { bindings: vars } : {};
+  }
+  async function commitSheet(next, nextTags = tags, options = {}) {
+    if (next.size > 2048 || nextTags.size > 2048) throw Error(t("sci.invalid"));
+    const ticket = ++generation;
+    const result = await engineCall("calc.sheet.recalculate", {
+      version: 1, revision: revision + 1, angleUnit: angle(), cells: serializeCells(next), ...sheetBindings(), ...options,
+    });
+    if (ticket !== generation) return false;
+    if (result.ok !== "true") throw Error(result.error?.message || t("sci.invalid"));
+    revision++;
+    sources.clear();
+    tags = nextTags;
+    setSheetStale(false);
+    drawResult(result.result);
+    sheetSelect(selected);
+    syncCompanion();
+    changed();
+    return true;
+  }
+  function captureRange(cut) {
+    const rect = worksheetBounds(value("range"));
+    const cells = [];
+    worksheetWalk(rect, address => cells.push({ address, source: sources.get(address), tag: tags.get(address) }));
+    clip = { rect, cells, cut };
+  }
+  async function pasteRange() {
+    if (!clip) throw Error(t("sci.invalid"));
+    const origin = worksheetBounds(value("address"));
+    const dx = origin.col - clip.rect.col, dy = origin.row - clip.rect.row;
+    const next = new Map(sources), nextTags = new Map(tags);
+    const selection = clip;
+    if (clip.cut) {
+      for (const {address, source, tag} of clip.cells) {
+        if (sources.get(address) !== source || tags.get(address) !== tag) throw Error(t("sci.invalid"));
+        next.delete(address); nextTags.delete(address);
+      }
+    }
+    for (const cell of clip.cells) {
+      const {col, row} = worksheetBounds(cell.address);
+      const address = worksheetAddress(col + dx, row + dy);
+      if (cell.source === undefined) next.delete(address);
+      else next.set(address, worksheetRewrite(cell.source, (c, r, fixedC, fixedR) =>
+        [c + (fixedC ? 0 : dx), r + (fixedR ? 0 : dy)]));
+      if (cell.tag === undefined) nextTags.delete(address);
+      else nextTags.set(address, cell.tag);
+    }
+    if (await commitSheet(next, nextTags) && selection.cut && clip === selection) clip = null;
+  }
+  async function shiftSheet(axis, delta) {
+    const pivot = worksheetBounds(value("address"))[axis];
+    function move(c, r) {
+      const coordinate = axis === "col" ? c : r;
+      if (coordinate === pivot && delta < 0) return null;
+      if (coordinate < pivot) return [c, r];
+      return axis === "col" ? [c + delta, r] : [c, r + delta];
+    }
+    const next = new Map(), nextTags = new Map();
+    for (const address of new Set([...sources.keys(), ...tags.keys()])) {
+      const {col, row} = worksheetBounds(address);
+      const position = move(col, row);
+      if (!position) continue;
+      const destination = worksheetAddress(...position);
+      if (sources.has(address)) next.set(destination, worksheetRewrite(sources.get(address), move));
+      if (tags.has(address)) nextTags.set(destination, tags.get(address));
+    }
+    await commitSheet(next, nextTags);
+  }
+  async function sequenceFill() {
+    const rect = worksheetBounds(value("range"));
+    const count = rect.width * rect.height;
+    const ticket = ++generation;
+    const decimal = name => {
+      const parsed = parseLocalizedNumber(value(name), locales.get(name));
+      if (!parsed.ok || parsed.empty) throw Error(t("error.invalidNumber"));
+      return parsed.canonical;
+    };
+    const start = decimal("seqStart"), step = decimal("seqStep"), variable = value("seqVariable"), expression = value("seq");
+    if (!/^[A-Za-z]$/.test(variable)) throw Error(t("sci.invalid"));
+    async function evaluate(source) {
+      const response = await engineCall("calc.scientific.eval",{expression:source,angleUnit:angle()});
+      if (response.ok !== "true") throw Error(response.error?.message || t("sci.invalid"));
+      return response.result.value;
+    }
+    const bound = i => i === 0 ? Promise.resolve(start) : evaluate("("+start+")+"+i+"*("+step+")");
+    const end = await bound(count-1);
+    if (value("seqEnd") && await evaluate("("+decimal("seqEnd")+")-("+end+")") !== "0") throw Error(t("sci.invalid"));
+    const entries=[];
+    for(let first=0;first<count;first+=999) {
+      if(ticket!==generation)return;
+      const last=Math.min(first+998,count-1);
+      const result=await engineCall("calc.worksheet",{action:"seq", variable, expression, start:await bound(first),
+        end:last===count-1?end:await bound(last),step,angleUnit:angle()});
+      if(result.ok!=="true" || result.result.values.length!==last-first+1)throw Error(result.error?.message||t("sci.invalid"));
+      entries.push(...result.result.values);
+    }
+    if (ticket !== generation) return;
+    const next = new Map(sources);
+    worksheetWalk(rect, (address, c, r) => next.set(address, String(entries[r*rect.width+c])));
+    return commitSheet(next);
+  }
+  function sendRange() {
+    if (stale) throw Error(t("sci.stale"));
+    const rect = worksheetBounds(value("range"));
+    const first = number("list");
+    if (first + rect.width - 1 > 26) throw Error(t("sci.invalid"));
+    const columns = Object.fromEntries(Array.from({length:rect.width}, (_, i) => [first + i, []]));
+    worksheetWalk(rect, (address, c) => {
+      const val = values.get(address);
+      if (typeof val !== "string" || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(val)) throw Error(t("sci.invalid"));
+      columns[first+c].push(val);
+    });
+    listBook.beginWorksheet().apply(columns);
+    openListEditor?.();
+  }
   function syncCompanion() {
     if (!companion?.isConnected || lcdHost?.closest("#card-scientific")?.dataset.lcdApp!==id) return;
     const title=t(id==="sheet"?"lcd.sheet":"lcd.recursion");
     const children=[el("h2",{text:title})];
     if (activePlot) children.push(worksheetPlot(activePlot.series,activePlot.title));
+    if (id === "sheet") {
+      const issue = explainCell(selected);
+      if (issue) children.push(el("p", { className: "sheet-context" }, [
+        el("bdi", { text: selected, attrs: { dir: "ltr" } }), " · ", issue.help,
+      ]));
+    }
     const data=output.querySelector("table")?.cloneNode(true);
     if(data){
       for(const cell of data.querySelectorAll("[data-address]")){
         const addr=cell.dataset.address;delete cell.dataset.address;
-        cell.addEventListener("click",()=>{sheetSelect(addr);changeTab("formula");});
+        cell.addEventListener("click",()=>{sheetSelect(addr);syncCompanion();changeTab("formula");});
       }
       children.push(data);
     }
@@ -88,21 +269,111 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
     return normalizeAsciiDigits(fields.get(key).value.trim());
   }
   function number(key) {
-    const source = value(key);
-    if (!source || !Number.isFinite(Number(source))) throw Error(t("error.invalidNumber"));
-    return Number(source);
+    const parsed = parseLocalizedFiniteNumber(fields.get(key).value, locales.get(key));
+    if (!parsed.ok || parsed.empty) throw Error(t(parsed.messageKey || "error.invalidNumber"));
+    return parsed.number;
   }
   function list(key) {
-    return value(key)
-      .split(/[\s,;،]+/)
-      .filter(Boolean);
+    const result = splitLocalizedList(value(key), locales.get(key));
+    if (!result.ok) throw Error(t(result.messageKey || "error.invalidNumber"));
+    return result.values;
   }
   const sheetAddress = /^[A-Z][1-9]\d{0,2}$/;
+  // Keep machine codes and raw cell values out of localized display strings.
+  const issues = new Map();
+  let returnAddress = "";
+  let formulaNote, gridNote;
+  function explainCell(address) {
+    const issue = issues.get(address);
+    if (stale || !issue) return null;
+    const { error, cause } = issue;
+    const code = cause?.code || error;
+    const ref = sheetAddress.test(cause?.address) ? cause.address : "";
+    const vars = { cell: ref };
+    if (code === "circular_reference") return { label: t("lcd.sheetCycle"), help: t("lcd.sheetCycleHelp") };
+    if (code === "invalid_formula") return { label: t("lcd.sheetSyntax"), help: t("lcd.sheetSyntaxHelp") };
+    if (code === "divide_by_zero") return { label: "÷0", help: t("lcd.sheetZeroHelp") };
+    if (code === "overflow") return { label: t("lcd.sheetLimit"), help: t("lcd.sheetHighHelp") };
+    if (code === "underflow") return { label: t("lcd.sheetLimit"), help: t("lcd.sheetLowHelp") };
+    if (ref && code === "dependency_error") return { label: ref, help: t("lcd.sheetRefHelp", vars), ref };
+    if (ref && code === "text_operand") return { label: ref, help: t("lcd.sheetTextHelp", vars), ref };
+    return { label: t("lcd.sheetValue"), help: t("lcd.sheetValueHelp") };
+  }
+  function sheetUnedited() {
+    return value("address").toUpperCase() === selected &&
+      value("source") === (sources.get(selected) || "");
+  }
+  function followReference(address, back) {
+    if (!sheetUnedited() || stale || !sheetAddress.test(address)) return;
+    const from = back ? "" : returnAddress || selected;
+    sheetSelect(address);
+    returnAddress = from;
+    drawSheet();
+    syncCompanion();
+    changeTab(back ? "cells" : "formula");
+    if (back) revealSelection();
+    else fields.get("source").focus();
+  }
+  function showIssue(node, issue, editor) {
+    if (!node) return;
+    const dirty = !sheetUnedited();
+    const children = [];
+    if (issue && !(editor && dirty)) {
+      children.push(el("bdi", { text: selected, attrs: { dir: "ltr" } }), " · ", issue.help);
+    }
+    const button = (address, back) => {
+      const text = back ? t("lcd.sheetBack", { cell: address }) : t("lcd.sheetGo", { cell: address });
+      const jump = el("button", { type: "button", text, dataset: { sheetJump: address } });
+      jump.addEventListener("click", () => followReference(address, back));
+      children.push(" ", jump);
+    };
+    if (!dirty && !stale) {
+      if (editor && issue?.ref) button(issue.ref, false);
+      if (returnAddress && returnAddress !== selected) button(returnAddress, true);
+    }
+    node.replaceChildren(...children);
+    node.hidden = !children.length;
+  }
+  function updateSheetFeedback() {
+    if (!formulaNote) return;
+    const issue = explainCell(selected);
+    showIssue(formulaNote, issue, true);
+    showIssue(gridNote, issue, false);
+    const source = fields.get("source");
+    if (issue && sheetUnedited()) {
+      source.setAttribute("aria-invalid", "true");
+      source.setAttribute("aria-describedby", formulaNote.id);
+    } else {
+      source.removeAttribute("aria-invalid");
+      source.removeAttribute("aria-describedby");
+    }
+  }
+  function revealSelection() {
+    if (!output.isConnected) return;
+    const pane = output.querySelector(".sheet-scroll");
+    const cell = pane?.querySelector('[data-address="' + selected + '"]');
+    if (!cell) return;
+    // Scroll only the grid. Keep the row and column headings in view and
+    // leave the explanation and the surrounding page where they are.
+    const frame = pane.getBoundingClientRect();
+    const rect = cell.getBoundingClientRect();
+    const top = frame.top + pane.querySelector("thead").getBoundingClientRect().height;
+    const left = frame.left + cell.parentElement.cells[0].getBoundingClientRect().width;
+    const bottom = frame.top + pane.clientHeight;
+    const right = frame.left + pane.clientWidth;
+    if (rect.top < top) pane.scrollTop += Math.floor(rect.top - top);
+    else if (rect.bottom > bottom) pane.scrollTop += Math.ceil(rect.bottom - bottom);
+    if (rect.left < left || rect.width > right - left) pane.scrollLeft += Math.floor(rect.left - left);
+    else if (rect.right > right) pane.scrollLeft += Math.ceil(rect.right - right);
+  }
   function sheetSelect(address) {
     if (!sheetAddress.test(address)) return;
     selected = address;
+    returnAddress = "";
+    if (fields.has("range")) fields.get("range").value = address;
     fields.get("address").value = address;
     fields.get("source").value = sources.get(address) || "";
+    updateSheetFeedback();
     output
       .querySelectorAll("[data-address]")
       .forEach((cell) => cell.setAttribute("aria-selected", String(cell.dataset.address === address)));
@@ -120,12 +391,31 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
     const grid = lcdGrid(["", ...cols], rows, (cell, r, c) => {
       const addr = cols[c] + (r + firstRow);
       cell.dataset.address = addr;
+      const issue = explainCell(addr);
+      if (issue) {
+        const { error, cause } = issues.get(addr);
+        cell.dataset.sheetError = error;
+        cell.dataset.sheetCause = cause?.code || error;
+        cell.title = addr + " · " + issue.help;
+        cell.setAttribute("aria-label", cell.title);
+        cell.replaceChildren("! ", el("bdi", { text: issue.label, attrs: { dir: "auto" } }));
+      }
+      if (tags.has(addr)) {
+        cell.dataset.statColor = String(tags.get(addr));
+        cell.classList.add("sheet-highlight-" + tags.get(addr));
+      }
       cell.tabIndex = -1;
       cell.setAttribute("aria-selected", String(addr === selected));
       cell.addEventListener("click", (event) => {
         if(event.shiftKey) {
           fields.get("chartRange").value=selected+":"+addr;
-          changeTab("chart");return;
+          fields.get("range").value=selected+":"+addr;
+          const rect = worksheetBounds(value("range"));
+          output.querySelectorAll("[data-address]").forEach(item => {
+            const {col,row} = worksheetBounds(item.dataset.address);
+            item.setAttribute("aria-selected", String(col>=rect.col && col<rect.col+rect.width && row>=rect.row && row<rect.row+rect.height));
+          });
+          return;
         }
         if (grabbing) {
           const source = fields.get("source");
@@ -136,21 +426,25 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
           return;
         }
         sheetSelect(addr);
+        syncCompanion();
         changeTab("formula");
       });
     });
-    output.replaceChildren(grid);
+    updateSheetFeedback();
+    const scroll = el("div", { className: "sheet-scroll", attrs: { dir: "ltr" } }, grid);
+    output.replaceChildren(...(stale ? [el("strong", {text:t("sci.stale")})] : []), gridNote, scroll);
+    revealSelection();
   }
   function drawResult(data) {
     if (id === "sheet") {
       sheetCells = data.cells;
+      issues.clear();
       for (const cell of sheetCells) {
+        if (cell.error) issues.set(cell.address, { error: cell.error.code || cell.error, cause: cell.cause });
         if (!cell.source) sources.delete(cell.address);
         else sources.set(cell.address, cell.source);
       }
-      values = new Map(
-        sheetCells.map((c) => [c.address, c.error ? "#" + (c.error.code || c.error) : c.value]),
-      );
+      values = new Map(sheetCells.map((c) => [c.address, c.value]));
       drawSheet();
     } else if (id === "recursion") {
       sequenceRows = data.rows;
@@ -189,6 +483,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
           version: 1,
           revision: ++revision,
           angleUnit: angle(),
+          ...sheetBindings(),
           cells: [...sources].map(([address, source]) => ({ address, source })),
           edits: sheetDraft ? [sheetDraft] : [],
           ...(fill ? { fill } : {}),
@@ -202,13 +497,16 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
         {
           rules: [
             { id: "a", order: seeds.length, rhs: value("rhs"), seeds },
-            ...(value("rhsB") ? [{ id:"b", order:list("seedsB").length, rhs:value("rhsB"), seeds:list("seedsB") }] : [])
+            ...["B", "C"].filter(k => fields.has("rhs"+k) && value("rhs"+k)).map(k => ({
+              id:k.toLowerCase(), order:list("seeds"+k).length, rhs:value("rhs"+k), seeds:list("seeds"+k),
+            })),
           ],
           initialIndex: number("initial"),
           start: number("start"),
           count: number("count"),
           step: number("step"),
           withCumulative: true,
+          angleUnit: angle(),
         },
       ];
     }
@@ -235,10 +533,24 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
     const ticket = ++generation;
     try {
       const [op, req] = request(fill, readSheet);
+      if (id === "sheet" && value("recalc") === "manual" && save && sheetDraft) {
+        const {address, sourceOrNull} = sheetDraft;
+        if (!sheetAddress.test(address) || (sourceOrNull?.length ?? 0) > 1024 ||
+          (sourceOrNull && !sources.has(address) && sources.size >= 2048)) throw Error(t("sci.invalid"));
+        if (sourceOrNull) sources.set(address, sourceOrNull); else sources.delete(address);
+        selected = address;
+        setSheetStale(true);
+        drawSheet();
+        syncCompanion();
+        changed();
+        if (show) changeTab("cells");
+        return true;
+      }
       const result = await engineCall(op, req);
       if (ticket !== generation) return;
       if (result.ok !== "true") throw Error(result.error?.message || t("sci.invalid"));
       error.textContent = "";
+      if (id === "sheet") setSheetStale(false);
       if (id === "sheet" && sheetDraft) {
         if (sheetDraft.sourceOrNull === null) sources.delete(sheetDraft.address);
         selected = sheetDraft.address;
@@ -247,7 +559,19 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
       syncCompanion();
       if (show) changeTab(id === "sheet" ? "cells" : id === "recursion" ? "table" : "result");
       if (save) {
-        record?.(id, capture(), output.innerText.slice(0, 512));
+        // Keep transient navigation buttons out of the saved calculation.
+        // Lead with the selected result, even when the table exceeds 512 characters.
+        let summary;
+        if (id === "sheet") {
+          const issue = explainCell(selected);
+          const resultText = localizeDigits(String(values.get(selected) ?? ""));
+          const first = issue ? selected + " · " + issue.help
+            : resultText ? selected + " = " + resultText : selected;
+          summary = first + "\n" + output.querySelector("table").innerText;
+        } else {
+          summary = output.innerText;
+        }
+        record?.(id, capture(), summary.slice(0, 512), result.result);
       }
     } catch (e) {
       if (ticket === generation) error.textContent = e.message;
@@ -257,37 +581,143 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
   }
   function capture() {
     const data = { fields: Object.fromEntries([...fields].map(([k, f]) => [k, f.value])) };
-    if (id === "sheet") data.cells = [...sources].map(([address, source]) => ({ address, source }));
+    if (locales.size) data.numberLocales = Object.fromEntries(locales);
+    if (id === "sheet") Object.assign(data, {cells: serializeCells(sources), tags: Object.fromEntries(tags), books, activeBook, stale});
     return data;
   }
   if (id === "sheet") {
-    add("address", t("lcd.cell"), selected);
-    add("source", t("lcd.formula"), sources.get(selected));
-    const grab = el("button",{type:"button",text:t("bundle.grab")});
+    add("address", translated("lcd.cell"), selected);
+    output.classList.add("sheet-output");
+    const formula = add("source", translated("lcd.formula"), sources.get(selected));
+    formulaNote = el("div", { className: "sheet-context", id: "sheetFormulaNote", attrs: { role: "status", dir: "auto", hidden: "" } });
+    gridNote = el("div", { className: "sheet-context", attrs: { dir: "auto", hidden: "" } });
+    inputs.append(formulaNote);
+    formula.addEventListener("input", updateSheetFeedback);
+    fields.get("address").addEventListener("input", updateSheetFeedback);
+    function sheetButton(parent, caption, run) {
+      const button = Array.isArray(caption)
+        ? el("button", { type: "button" }, [el("span", caption[0]), " · ", el("span", caption[1])])
+        : el("button", { type: "button", ...caption });
+      parent.append(button);
+      button.addEventListener("click",async()=>{
+        try {error.textContent="";await run();}
+        catch(e){error.textContent=e.message;}
+      });
+      return button;
+    }
+    add("range", translated("sci.range"), selected);
+    const recalc = add("recalc", translated("sci.recalculate"), "auto", [["auto",translated("sci.automatic")],["manual",translated("sci.manual")]]);
+    staleBadge = el("output",{...translated("sci.stale")});
+    staleBadge.hidden = true;
+    inputs.append(staleBadge);
+    sheetButton(inputs,translated("sci.recalculate"),()=>calculate(false,true,null,true));
+    recalc.addEventListener("change",async()=>{
+      if (recalc.value === "auto" && stale && await calculate(false,false,null,true)) staleBadge.hidden = true;
+    });
+    const editGroup = el("details",{},[el("summary",{...translated("sci.range")})]);inputs.append(editGroup);
+    sheetButton(editGroup,translated("action.copy"),()=>captureRange(false));
+    sheetButton(editGroup,translated("sci.cut"),()=>captureRange(true));
+    sheetButton(editGroup,translated("sci.keyPaste"),pasteRange);
+    const color = lcdField(editGroup,translated("lab.color"),"0",["None","One","Two","Three"].map((k,i)=>[i,translated("sci.color"+k)]));
+    sheetButton(editGroup,translated("lab.color"),()=>{
+      const next = new Map(tags);
+      worksheetWalk(worksheetBounds(value("range")), address => {
+        if (color.value === "0") next.delete(address);else next.set(address,Number(color.value));
+      });
+      if (next.size>2048) throw Error(t("sci.invalid"));
+      tags=next;drawSheet();changed();
+    });
+    for (const [axis,caption] of [["row",translated("lab.row")],["col",translated("sci.column")]]) {
+      sheetButton(editGroup,[translated("lcd.insert"), caption],()=>shiftSheet(axis,1));
+      sheetButton(editGroup,[translated("sci.delete"), caption],()=>shiftSheet(axis,-1));
+    }
+    const sortColumn = lcdField(editGroup,translated("sci.column"),"A");
+    for (const ascending of [true,false]) sheetButton(editGroup,translated(ascending?"lab.sortUp":"lab.sortDown"),()=>commitSheet(
+      sources, tags, {sort:{range:value("range"),column:sortColumn.value.trim().toUpperCase(),ascending}}));
+    const fillDialog=el("dialog",{className:"lcd-output",attrs:{"aria-label":t("sci.sequenceFill"),"data-i18n-aria-label":"sci.sequenceFill"}});
+    const dialogError=el("output",{attrs:{role:"alert"}});
+    editGroup.append(fillDialog);
+    fields.set("seq",lcdField(fillDialog,"f(x)","x"));
+    fields.set("seqVariable",lcdField(fillDialog,translated("db.variable"),"x"));
+    fields.set("seqStart",lcdField(fillDialog,"x₀","1"));
+    fields.set("seqStep",lcdField(fillDialog,"Δx","1"));
+    fields.set("seqEnd",lcdField(fillDialog,"xₙ",""));
+    fillDialog.append(dialogError);
+    sheetButton(fillDialog,translated("lcd.fill"),async()=>{
+      try {if(await sequenceFill())fillDialog.close();}
+      catch(e){dialogError.textContent=e.message;}
+    });
+    sheetButton(fillDialog,translated("action.cancel"),()=>fillDialog.close());
+    sheetButton(editGroup,translated("sci.sequenceFill"),()=>{dialogError.textContent="";fillDialog.showModal();});
+    const listChoices=Array.from({length:26},(_,i)=>[String(i+1),String(i+1)]);
+    fields.set("list",lcdField(editGroup,translated("geo.startList"),"1",listChoices));
+    sheetButton(editGroup,translated("geo.exportLists"),sendRange);
+    const library = el("details",{},[el("summary",{...translated("sci.workbook")})]);inputs.append(library);
+    fields.set("bookName",lcdField(library,translated("geo.name"),""));
+    const saved = lcdField(library,translated("sci.workbook"),"",[]);
+    function bookMenu() {
+      saved.replaceChildren(...books.map(book=>el("option",{value:book.name,text:book.name})));
+    }
+    function saveBook(replace) {
+      const name = fields.get("bookName").value.trim();
+      if (!name || name.length>64) throw Error(t("sci.invalid"));
+      const index=books.findIndex(b=>b.name===name);
+      if ((index>=0)!==replace || (index<0 && books.length>=32)) throw Error(t("sci.invalid"));
+      const book={name,cells:serializeCells(sources),tags:Object.fromEntries(tags)};
+      if(index>=0) books[index]=book;else books.push(book);
+      activeBook=name;
+      bookMenu();saved.value=name;changed();error.textContent=t("pct.saved");
+    }
+    sheetButton(library,translated("db.save"),()=>saveBook(false));
+    sheetButton(library,translated("sci.newWorkbook"),async()=>{
+      const name = fields.get("bookName").value.trim();
+      if (!name || name.length>64 || books.length>=32 || books.some(book=>book.name===name)) throw Error(t("sci.invalid"));
+      if (await commitSheet(new Map(),new Map())) {
+        books.push({name,cells:[],tags:{}});
+        activeBook=name;
+        bookMenu();saved.value=name;changed();
+      }
+    });
+    sheetButton(library,translated("sci.replaceWorkbook"),()=>saveBook(true));
+    sheetButton(library,translated("sci.open"),async()=>{
+      const book=books.find(b=>b.name===saved.value);
+      if(!book)throw Error(t("sci.invalid"));
+      if(await commitSheet(new Map(book.cells.map(c=>[c.address,c.source])),new Map(Object.entries(book.tags)))) {
+        activeBook=book.name;fields.get("bookName").value=book.name;changed();
+      }
+    });
+    library.addEventListener("toggle",()=>{if(library.open)bookMenu();});
+    const grab = el("button",{type:"button",...translated("bundle.grab")});
     grab.addEventListener("click",()=>{grabbing=true;changeTab("cells");});
     inputs.append(grab);
-    const csvFile=el("input",{type:"file",attrs:{accept:".csv,text/csv","aria-label":t("bundle.importCsv")}});
+    const csvFile=el("input",{type:"file",attrs:{accept:".csv,text/csv","aria-label":t("bundle.importCsv"),"data-i18n-aria-label":"bundle.importCsv"}});
     csvFile.addEventListener("change",async()=>{
       const file=csvFile.files[0]; if(!file)return;
       const token=++generation;
       try{
-        if(file.size>256*1024)throw Error(t("sci.invalid"));
-        const cells=worksheetCsvCells(await file.text());
-        const response=await engineCall("calc.sheet.recalculate",{version:1,revision:revision+1,cells});
+        if(file.size>1024*1024)throw Error(t("sci.invalid"));
+        const csv = worksheetReadCsv(await file.text(), angle());
+        const response=await engineCall("calc.sheet.recalculate",{version:1,revision:revision+1,...csv,...sheetBindings()});
         if(token!==generation)return;
         if(response.ok!=="true")throw Error(response.error?.message||t("sci.invalid"));
-        sources.clear();revision++; selected="A1";drawResult(response.result);sheetSelect("A1");error.textContent="";
+        setSheetAngle?.(csv.angleUnit);
+        sources.clear();tags.clear();revision++;selected="A1";setSheetStale(false);drawResult(response.result);sheetSelect("A1");error.textContent="";changed();
         changeTab("cells");
       }catch(e){if(token===generation)error.textContent=e.message;}finally{csvFile.value="";}
     });
-    const csvExport=el("button",{type:"button",text:t("action.exportCsv")});
-    csvExport.addEventListener("click",()=>downloadTextFile("worksheet.csv",worksheetCsvText(sheetCells),"text/csv;charset=utf-8"));
-    inputs.append(el("label",{className:"lcd-field"},[el("span",{text:t("bundle.importCsv")}),csvFile]),csvExport);
-    add("chartRange",t("bundle.chartRange"),"A1:B3");
-    const fillGroup = el("details", {}, [el("summary", { text: t("lcd.fill") })]);
+    const csvExport=el("button",{type:"button",...translated("action.exportCsv")});
+    const csvMode=add("csvMode",translated("lab.csvFormat"),"value",[["value",translated("lab.value")],["formula",translated("lcd.formula")]]);
+    csvExport.addEventListener("click",()=>{
+      if(stale && csvMode.value==="value"){error.textContent=t("sci.stale");return;}
+      const cells=csvMode.value==="formula"?serializeCells(sources):sheetCells;
+      downloadTextFile("worksheet.csv",worksheetCsvText(cells,{mode:csvMode.value,angleUnit:angle()}),"text/csv;charset=utf-8");
+    });
+    inputs.append(el("label",{className:"lcd-field"},[el("span",{...translated("bundle.importCsv")}),csvFile]),csvExport);
+    add("chartRange",translated("bundle.chartRange"),"A1:B3");
+    const fillGroup = el("details", {}, [el("summary", { ...translated("lcd.fill") })]);
     inputs.append(fillGroup);
     const range = lcdField(fillGroup, "A1:D10", "C1:C10");
-    const fillBtn = el("button", { type: "button", text: t("lcd.fill") });
+    const fillBtn = el("button", { type: "button", ...translated("lcd.fill") });
     fillGroup.append(fillBtn);
     fillBtn.addEventListener("click", () => {
       const [topLeft, bottomRight] = range.value.toUpperCase().trim().split(":");
@@ -297,22 +727,43 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
         bottomRight: bottomRight || topLeft,
       });
     });
-    fields.get("address").addEventListener("change", () => sheetSelect(value("address").toUpperCase()));
+    fields.get("address").addEventListener("change", () => {
+      sheetSelect(value("address").toUpperCase());
+      syncCompanion();
+    });
   } else if (id === "recursion") {
     add("rhs", "aₙ₊ₛ =", "a(n+1)+a(n)");
-    add("seeds", t("lcd.seeds"), "0,1");
+    add("seeds", translated("lcd.seeds"), "0,1");
     add("rhsB", "bₙ₊ₛ =", "");
     add("seedsB", "b₀, b₁", "1");
+    add("rhsC", "cₙ₊ₛ =", "");
+    add("seedsC", "c₀, c₁", "1");
     add("initial", "n₀", "0");
     add("start", "n", "0");
     add("count", "N", "6");
     add("step", "Δn", "1");
+    const series = ["n","a","b","c","Σa","Σb","Σc"].map(k=>[k,k]);
+    add("nSequence","y(n)","a",series.slice(1));
+    add("plotX","x","a",series);
+    add("plotY","y","b",series);
+    add("exportColumn",translated("sci.column"),"a",series);
+    add("list",translated("lab.lists"),"1",Array.from({length:26},(_,i)=>[i+1,String(i+1)]));
+    const save = el("button",{type:"button",...translated("bundle.exportList")});
+    save.addEventListener("click",async()=>{
+      try {
+        if(!await calculate(false,false))return;
+        const column=sequenceRows.map(row=>recurrenceValue(row,value("exportColumn")));
+        if (!storeList(Number(value("list")),column)) throw Error(t("sci.invalid"));
+        error.textContent=t("pct.saved");
+      } catch(e) {error.textContent=e.message;}
+    });
+    inputs.append(save);
   } else if (id === "inequality") {
-    const model = add("model", t("sci.operation"), "polynomial", [
+    const model = add("model", translated("sci.operation"), "polynomial", [
       ["polynomial", "p(x)"],
       ["expression", "f(x), x ∈ [a, b]"],
     ]);
-    add("coefficients", t("lcd.coefficients"), "1,0,-1");
+    add("coefficients", translated("lcd.coefficients"), "1,0,-1");
     add("expression", "f(x)", "sin(x)");
     add("lo", "a", "-4");
     add("hi", "b", "4");
@@ -333,11 +784,11 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
     add("a", "A", "42");
     add(
       "radix",
-      t("lcd.base"),
+      translated("lcd.base"),
       "dec",
       ["dec", "hex", "bin", "oct"].map((k) => [k, k.toUpperCase()]),
     );
-    add("width", t("sci.dimensions"), "word", [
+    add("width", translated("sci.dimensions"), "word", [
       ["byte", "8"],
       ["word", "16"],
       ["dword", "32"],
@@ -345,14 +796,22 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
     ]);
     add(
       "op",
-      t("sci.operation"),
+      translated("sci.operation"),
       "convert",
-      ["convert", "and", "or", "xor", "not", "lsh", "rsh"].map((k) => [
+      ["convert", "and", "or", "xor", "xnor", "not", "lsh", "rsh"].map((k) => [
         k,
-        k === "convert" ? t("lcd.convert") : k.toUpperCase(),
+        k === "convert" ? translated("lcd.convert") : k.toUpperCase(),
       ]),
     );
     add("b", "B", "1");
+  }
+  resetLocales();
+  for (const key of locales.keys()) {
+    const field = fields.get(key);
+    trackDraftComposition(field, composing, () => key, refreshLocale);
+    field.addEventListener("input", () => {
+      if (!composing.has(key)) locales.set(key, getCurrentLocale());
+    });
   }
   inputs.append(submit, error);
   inputs.addEventListener("submit", (e) => {
@@ -365,6 +824,8 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
   });
   if (id === "sheet") calculate(false, false, null, true);
   return {
+    refreshLocale,
+    documentName: () => id==="sheet" ? activeBook : "",
     renderCompanion(host) {companion=host;syncCompanion();},
     render(host, tab) {
       lcdHost=host;activePlot=null;
@@ -373,15 +834,16 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
         catch(e){host.replaceChildren(el("output",{text:e.message}));}
         return;
       }
-      if (id === "recursion" && ["phase","web"].includes(tab)) {
+      if (id === "recursion" && ["graph","phase","web"].includes(tab)) {
         const container=el("div",{className:"lcd-output"});host.replaceChildren(container);
         const draw = async()=>{
           if (!await calculate(false,false)) throw Error(error.textContent);
           if (!container.isConnected) return;
-          if (tab==="phase") {
-            const points=sequenceRows.map(r=>[Number(r.values.a),Number(r.values.b)]);
+          if (tab!=="web") {
+            const x=tab==="graph"?"n":value("plotX"), y=tab==="graph"?value("nSequence"):value("plotY");
+            const points=sequenceRows.map(r=>[recurrenceValue(r,x),recurrenceValue(r,y)].map(v=>v==null?NaN:Number(v)));
             if (!points.every(p=>p.every(Number.isFinite))) throw Error(t("bundle.twoRules"));
-            plot(container,[points],"aₙ, bₙ");return;
+            plot(container,[points],x+", "+y);return;
           }
           if (list("seeds").length!==1 || number("step")!==1) throw Error(t("bundle.webRule"));
           const sequence=sequenceRows.map(r=>Number(r.values.a));
@@ -390,18 +852,63 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
           for(let i=1;i<sequence.length;i++)staircase.push([sequence[i-1],sequence[i]],[sequence[i],sequence[i]]);
           const lo=Math.min(...sequence),hi=Math.max(...sequence),pad=Math.max((hi-lo)/12,0.05);
           const expression=value("rhs").replace(/\ba\s*\(\s*n\s*\)/gi,"(x)");
-          const curve=await engineCall("graph.sample",{functions:[{id:"a",expression}],xMin:lo-pad,xMax:hi+pad,yMin:lo-pad,yMax:hi+pad,pixelWidth:256});
+          const curve=await engineCall("graph.sample",{functions:[{id:"a",expression}],angleUnit:angle(),xMin:lo-pad,xMax:hi+pad,yMin:lo-pad,yMax:hi+pad,pixelWidth:256});
           if(!container.isConnected)return;
           if(curve.ok!=="true" || curve.result.curves[0].error)throw Error(t("bundle.webRule"));
           const paths=curve.result.curves[0].segments;
-          plot(container,[[[lo-pad,lo-pad],[hi+pad,hi+pad]],staircase,...paths],"aₙ, aₙ₊₁");
+          const view=el("div"),controls=el("div",{className:"lcd-field"});
+          container.replaceChildren(controls,view);
+          let position=1, timer=null;
+          const paint=()=>plot(view,[[[lo-pad,lo-pad],[hi+pad,hi+pad]],staircase.slice(0,position),...paths],"aₙ, aₙ₊₁");
+          function stop(){clearInterval(timer);timer=null;}
+          function step(){
+            if(!view.isConnected || position===staircase.length){stop();return;}
+            position=Math.min(position+2,staircase.length);paint();
+          }
+          for(const [label,run] of [[t("graph.tableStep"),step],[t("geo.play"),()=>{if(timer===null){step();timer=setInterval(step,500);}else stop();}],
+            [t("g3.reset"),()=>{stop();position=1;paint();}]]) {
+            const b=el("button",{type:"button",text:label});b.addEventListener("click",run);controls.append(b);
+          }
+          paint();
         };
         draw().catch(e=>{container.textContent=e.message;});
         return;
       }
       host.replaceChildren(["result", "table", "cells"].includes(tab) ? output : inputs);
+      if (id === "sheet") {
+        updateSheetFeedback();
+        if (tab === "cells") revealSelection();
+      }
     },
     calculate,
+    async storeTable(address, rows) {
+      if (id !== "sheet" || !sheetAddress.test(address) || !rows.length || !rows[0].length) return false;
+      const column = address.charCodeAt(0), row = Number(address.slice(1));
+      if (column + rows[0].length > 91 || row + rows.length > 1000) return false;
+      const next = new Map(sources);
+      for (const [r, cells] of rows.entries()) {
+        if (cells.length !== rows[0].length || !cells.every(v =>
+          Number.isFinite(v) || (typeof v === "string" && v.length <= 1023))) return false;
+        cells.forEach((v, c) => {
+          const numeric = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(String(v));
+          next.set(String.fromCharCode(column + c) + (row + r), numeric ? String(v) : "'" + v);
+        });
+      }
+      if (next.size > 2048) return false;
+      const ticket = ++generation;
+      const result = await engineCall("calc.sheet.recalculate", {
+        version: 1, revision: revision + 1, angleUnit: angle(), ...sheetBindings(),
+        cells: Array.from(next, ([key, source]) => ({ address: key, source })),
+      });
+      if (ticket !== generation || result.ok !== "true") return false;
+      revision++;
+      selected = address;
+      setSheetStale(false);
+      drawResult(result.result);
+      sheetSelect(address);
+      syncCompanion();
+      return true;
+    },
     async storeCell(address,valueToStore) {
       if(id!=="sheet" || !sheetAddress.test(address)) return false;
       fields.get("address").value=address;
@@ -414,22 +921,35 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable }) 
       const r = Math.max(1, Math.min(999, Number(selected.slice(1)) + ({ up: -1, down: 1 }[key] || 0)));
       sheetSelect(String.fromCharCode(65 + c) + r);
       if (!output.querySelector('[aria-selected="true"]')) drawSheet();
-      output.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+      syncCompanion();
+      revealSelection();
       return true;
     },
     capture,
     restore(data, commit = true) {
       if (id === "sheet" && Array.isArray(data.cells)) {
+        returnAddress = "";
+        issues.clear();
         sources.clear();
         for (const cell of data.cells)
           if (cell && typeof cell.address === "string" && typeof cell.source === "string")
             sources.set(cell.address, cell.source);
+        tags = new Map(Object.entries(data.tags || {}));
+        books = structuredClone(data.books || []);
+        activeBook = books.some(book=>book.name===data.activeBook) ? data.activeBook : "";
       }
       for (const [key, v] of Object.entries(data.fields || {}))
         if (fields.has(key) && typeof v === "string") fields.get(key).value = v;
+      resetLocales(data.numberLocales);
       if (id === "inequality") fields.get("model").dispatchEvent(new Event("change"));
       if (id === "sheet" && sheetAddress.test(value("address").toUpperCase())) {
         selected = value("address").toUpperCase();
+      }
+      if (id === "sheet" && data.stale === true && value("recalc") === "manual") {
+        generation++;
+        setSheetStale(true);
+        values.clear();sheetCells=[];drawSheet();
+        return Promise.resolve();
       }
       return id === "sheet"
         ? calculate(false, false, null, true)

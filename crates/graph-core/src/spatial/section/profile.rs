@@ -46,7 +46,12 @@ fn from_paths(paths: Vec<Vec<Range>>) -> Section {
 }
 pub(super) fn explicit(cut: Cut, p: &CompiledProgram) -> Section {
     let fixed = p.fix(cut.i == 0, cut.value);
-    let mut out = from_paths(paths(cut, [-cut.extent, cut.extent], None, &fixed));
+    let mut out = from_paths(paths(
+        cut,
+        cut.view.axes[usize::from(cut.i == 0)],
+        None,
+        &fixed,
+    ));
     if out.kind == "empty" {
         out = out.sampled();
     }

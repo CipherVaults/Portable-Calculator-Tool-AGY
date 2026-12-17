@@ -10,9 +10,11 @@
 //!   pairwise intersections, cursor trace (`dy/dx`), and deterministic Table of Values.
 #![forbid(unsafe_code)]
 
+pub mod assurance;
 pub mod compiler;
 pub mod conic;
 pub mod explore;
+pub mod geometry;
 pub mod instrument;
 pub mod numerical;
 pub mod sampler;
@@ -20,8 +22,8 @@ pub mod simulation;
 pub mod spatial;
 
 pub use compiler::{
-    compile, AngleUnit, CompiledProgram, GraphError, GraphSpan, OpCode, MAX_DEPTH, MAX_EXPR_BYTES,
-    MAX_OPS, MAX_STACK, MAX_TOKENS,
+    compile, AngleUnit, CompiledProgram, DerivativeStatus, GraphError, GraphSpan, OpCode,
+    MAX_DEPTH, MAX_EXPR_BYTES, MAX_OPS, MAX_STACK, MAX_TOKENS,
 };
 pub use sampler::{
     sample, table, trace, CurveSample, FunctionSpec, IntersectionPoint, SampleRequest,
@@ -43,6 +45,53 @@ mod tests {
             expression: expr.to_string(),
             enabled: true,
             x_expression: None,
+            plot_type: None,
+            parameter_min: None,
+            parameter_max: None,
+            parameter_pitch: None,
+            x_min: None,
+            x_max: None,
+        }
+    }
+
+    #[test]
+    fn exponent_signs_keep_the_number_and_the_original_byte_offsets() {
+        let eval = |source| compile(source, AngleUnit::Rad).unwrap().eval(2.);
+        for literal in ["1e-3", "1e−3", "1E−3", ".1E−2"] {
+            assert_eq!(eval(literal), 0.001, "{literal}");
+        }
+        assert_eq!(eval("1e−3x"), 0.002);
+        assert_eq!(eval("x^1e−3"), eval("x^0.001"));
+        assert!((eval("(-32)^2e−1") + 2.).abs() < 1e-14);
+        assert_eq!(eval("1e − 3"), eval("e-3"));
+        assert_eq!(eval("1e−x"), eval("e-x"));
+        assert_eq!(eval("e−3"), eval("e-3"));
+        assert_eq!(eval("1e−2e−1"), eval("0.01*e-1"));
+    }
+
+    #[test]
+    fn adjacent_number_literals_require_an_operator() {
+        for (expr, start, end) in [
+            ("1.2.3", 3, 5),
+            ("1..3", 2, 4),
+            (".2.8", 2, 4),
+            ("1.0e-3.5", 6, 8),
+            ("1.0e−3.5", 8, 10),
+            ("1e2.5", 3, 5),
+            ("12 345", 3, 6),
+            ("2 1/3", 2, 3),
+            ("1\t2", 2, 3),
+            ("1\u{202f}000", 4, 7),
+            ("π+sin(3.4.5)", 10, 12),
+        ] {
+            let err = compile(expr, AngleUnit::Deg).unwrap_err();
+            assert_eq!(err.code, "syntax_error", "{expr}");
+            assert_eq!(err.span, Some(GraphSpan { start, end }), "{expr}");
+        }
+        for expr in [
+            "(2)3", "2π", "2e", "2e3", "1.2e-3", "2sin(30)", "2. * .5", "2+1/3",
+        ] {
+            assert!(compile(expr, AngleUnit::Deg).is_ok(), "{expr}");
         }
     }
 
@@ -65,6 +114,83 @@ mod tests {
 
         let lhs = compile("y = 2x + 5", AngleUnit::Rad).unwrap();
         assert_eq!(lhs.eval(4.0), 13.0);
+    }
+
+    #[test]
+    fn graph_removes_paired_offsets_without_discarding_the_measured_term() {
+        for (formula, expected) in [
+            ("(1e20+1)-1e20", 1.0),
+            ("(1e20+x)-1e20", 0.125),
+            ("x+1e20-1e20", 0.125),
+            ("1e20-(1e20+x)", -0.125),
+            ("-(-1e20-x)-1e20", 0.125),
+            ("1e20-(1e20-x)", 0.125),
+            ("(1e20+x+7)-(1e20+2)", 5.125),
+            ("(1e20+1e90+3)-(1e90+1e20+2)", 1.0),
+            ("(1e20+x*x)-1e20", 0.015625),
+            ("1/((1e20+1)-1e20)", 1.0),
+            ("1e20+(1/(x+1))-1e20", 1.0 / 1.125),
+            ("(1e20+1e-310)-1e20", 1e-310),
+        ] {
+            let p = compile(formula, AngleUnit::Rad).unwrap();
+            assert_eq!(p.eval(0.125), expected, "{formula}");
+        }
+        let p = compiler::compile_bound("a+x-a", AngleUnit::Rad, &[("a", 1e20)]).unwrap();
+        assert_eq!(p.op_count(), 5);
+        assert_eq!(p.eval(f64::MAX), f64::MAX);
+        assert_eq!(p.eval(f64::from_bits(1)), f64::from_bits(1));
+    }
+
+    #[test]
+    fn graph_offsets_respect_domains_powers_and_intermediate_overflow() {
+        let eval = |s: &str, x| compile(s, AngleUnit::Rad).unwrap().eval(x);
+        assert!(!eval("1e20+1/(x-1)-1e20", 1.).is_finite());
+        assert!(eval("1e20+sqrt(x)-1e20", -1.).is_nan());
+        assert!(!eval("(1e308+1e308)-1e308", 0.).is_finite());
+        assert!(!eval("(x+1e308)-1e308", f64::MAX).is_finite());
+        assert!(!eval("(x+1e20)+(x-1e20)", f64::MAX).is_finite());
+        assert_eq!(eval("1e20+x*1e20", 2.), 3e20);
+        assert_eq!(eval("(1e20+x)*2-1e20", 1.), 1e20);
+        assert_eq!(eval("abs(1e20+x)-1e20", -2e20), 0.);
+        assert_eq!(eval("1e20+(x^(1/3))-1e20", -8.), -2.);
+        assert!(eval("1e20+(x^0.3333333333333333)-1e20", -8.).is_nan());
+        assert_eq!(eval("(x+1e20)-2e20", 1e20), 0.);
+        assert_eq!(eval("x+1e20+1e20", 0.), 2e20);
+        assert!(compile("1e20+bad-1e20", AngleUnit::Rad).is_err());
+        let long = "1e20-1e20+".repeat(128) + "x";
+        assert!(compile(&long, AngleUnit::Rad).is_err());
+    }
+
+    #[test]
+    fn parametric_errors_identify_the_coordinate_and_keep_other_values() {
+        let pair = |id, x: &str, y| {
+            let mut spec = fn_spec(id, y);
+            spec.plot_type = Some(sampler::PlotType::Parametric);
+            spec.x_expression = Some(x.to_string());
+            spec
+        };
+        let result = table(&TableRequest {
+            functions: vec![
+                fn_spec("f1", "2x"),
+                pair("f2", "π+1.2.3", "t"),
+                pair("f3", "t", "1 2"),
+            ],
+            plot_type: sampler::PlotType::Rect,
+            xs: Some(vec![2.0]),
+            x_start: None,
+            x_step: None,
+            count: None,
+            angle_unit: AngleUnit::Rad,
+            derivatives: false,
+        })
+        .unwrap();
+        let x = result.columns[1].error.as_ref().unwrap();
+        assert_eq!(x.field.as_deref(), Some("xExpression"));
+        assert_eq!(x.span, Some(GraphSpan { start: 6, end: 8 }));
+        let y = result.columns[2].error.as_ref().unwrap();
+        assert_eq!(y.field.as_deref(), Some("expression"));
+        assert_eq!(y.span, Some(GraphSpan { start: 2, end: 3 }));
+        assert_eq!(result.rows[0].values, [Some(4.0), None, None]);
     }
 
     #[test]
@@ -94,6 +220,9 @@ mod tests {
             parameter_min: None,
             parameter_max: None,
             integral: None,
+            parameter_pitch: None,
+            x_scale: None,
+            y_scale: None,
             extrema: false,
             pixel_width: 1200,
             angle_unit: AngleUnit::Rad,
@@ -127,6 +256,9 @@ mod tests {
             parameter_min: None,
             parameter_max: None,
             integral: None,
+            parameter_pitch: None,
+            x_scale: None,
+            y_scale: None,
             extrema: false,
             pixel_width: 1200,
             angle_unit: AngleUnit::Rad,
@@ -162,6 +294,9 @@ mod tests {
             parameter_min: None,
             parameter_max: None,
             integral: None,
+            parameter_pitch: None,
+            x_scale: None,
+            y_scale: None,
             extrema: false,
             pixel_width: 600,
             angle_unit: AngleUnit::Rad,
@@ -182,6 +317,9 @@ mod tests {
             parameter_min: None,
             parameter_max: None,
             integral: None,
+            parameter_pitch: None,
+            x_scale: None,
+            y_scale: None,
             extrema: false,
             pixel_width: 600,
             angle_unit: AngleUnit::Rad,
@@ -208,6 +346,9 @@ mod tests {
             parameter_min: None,
             parameter_max: None,
             integral: None,
+            parameter_pitch: None,
+            x_scale: None,
+            y_scale: None,
             extrema: false,
             pixel_width: 1200,
             angle_unit: AngleUnit::Rad,
@@ -244,10 +385,12 @@ mod tests {
 
         let tb = table(&TableRequest {
             functions: vec![fn_spec("f1", "2x + 1"), fn_spec("f2", "1/x")],
-            x_start: -1.0,
-            x_step: 1.0,
+            x_start: Some(-1.0),
+            x_step: Some(1.0),
+            xs: None,
+            plot_type: Default::default(),
             derivatives: false,
-            count: 3,
+            count: Some(3),
             angle_unit: AngleUnit::Rad,
         })
         .unwrap();
@@ -258,5 +401,81 @@ mod tests {
         assert_eq!(tb.rows[1].values, vec![Some(1.0), None]);
         assert_eq!(tb.rows[2].x, 1.0);
         assert_eq!(tb.rows[2].values, vec![Some(3.0), Some(1.0)]);
+    }
+
+    #[test]
+    fn mg01_precedence_and_ad_derivatives_cover_edge_cases() {
+        let p_imp = compile("6/2(1+2)", AngleUnit::Rad).unwrap();
+        assert_eq!(p_imp.eval(0.0), 1.0);
+
+        let p_exp = compile("6/2*(1+2)", AngleUnit::Rad).unwrap();
+        assert_eq!(p_exp.eval(0.0), 9.0);
+
+        let p_trig = compile("sin(x)/2cos(x)", AngleUnit::Rad).unwrap();
+        assert!((p_trig.eval(1.0) - 0.5 * libm::tan(1.0)).abs() < 1e-12);
+
+        let p_pow = compile("2^-x^2", AngleUnit::Rad).unwrap();
+        assert!((p_pow.eval(2.0) - libm::pow(2.0, -4.0)).abs() < 1e-12);
+
+        let offset = compile("1e20 + x", AngleUnit::Rad).unwrap();
+        assert_eq!(numerical::derivative(&offset, 0.0).unwrap(), 1.0);
+
+        let abs_prog = compile("abs(x)", AngleUnit::Rad).unwrap();
+        assert!(numerical::derivative(&abs_prog, 0.0).is_err());
+
+        let tr = trace(&TraceRequest {
+            functions: vec![
+                fn_spec("f1", "abs(x)"),
+                fn_spec("f2", "cbrt(x)"),
+                fn_spec("f3", "cbrt(x)^2"),
+                fn_spec("f4", "sqrt(x^2)"),
+                fn_spec("f5", "abs(x^2)"),
+            ],
+            x: 0.0,
+            angle_unit: AngleUnit::Rad,
+            plot_type: Default::default(),
+            snap_x_range: None,
+        })
+        .unwrap();
+        assert_eq!(tr.values[0].derivative_status, Some(DerivativeStatus::Cusp));
+        assert_eq!(
+            tr.values[1].derivative_status,
+            Some(DerivativeStatus::Vertical)
+        );
+        assert_eq!(tr.values[2].derivative_status, Some(DerivativeStatus::Cusp));
+        assert_eq!(tr.values[3].derivative_status, Some(DerivativeStatus::Cusp));
+        assert_eq!(
+            tr.values[4].derivative_status,
+            Some(DerivativeStatus::Finite)
+        );
+        assert_eq!(tr.values[4].dy_dx, Some(0.0));
+    }
+
+    #[test]
+    fn temme_gamma_and_beta_small_tail_are_continuous_across_boundaries() {
+        use numerical::distribution::{evaluate, Family, Probability, Query};
+        // Overlap check across Temme boundary (a = 199 vs a = 200 vs a = 500)
+        for &(lam, k) in &[
+            (199.0, 198.0),
+            (200.0, 200.0),
+            (500.0, 500.0),
+            (100_000.0, 100_000.0),
+        ] {
+            let Probability::Finite { value: cdf } =
+                evaluate(Family::Poisson { lambda: lam }, Query::Cdf { x: k }).unwrap()
+            else {
+                panic!("expected finite cdf");
+            };
+            let Probability::Finite { value: sf } =
+                evaluate(Family::Poisson { lambda: lam }, Query::Survival { x: k }).unwrap()
+            else {
+                panic!("expected finite sf");
+            };
+            assert!(
+                (cdf + sf - 1.0).abs() < 1e-13,
+                "lam={lam}, k={k}: {cdf}+{sf}"
+            );
+            assert!(cdf > 0.45 && cdf < 0.55, "lam={lam}, k={k}: cdf={cdf}");
+        }
     }
 }

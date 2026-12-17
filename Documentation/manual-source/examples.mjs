@@ -6,22 +6,91 @@ export const languageMenu = [
   ["zh-Hans", "中文", "简体中文"], ["ja", "日本語", "日本語"], ["ko", "한국어", "한국어"],
 ];
 
-export const chapterOrder = [
-  "quick-start", "standard", "scientific", "programmer", "units",
-  "date-countdown", "percentage", "minis-dock", "appearance", "shortcuts-privacy",
-  "worksheet-lists", "database", "financial", "graph-sketch", "trials-sheets", "graph-3d", "statistics-lab",
-];
+export const groups = {
+  basics: ["quick-start", "standard", "percentage", "units", "date-countdown", "programmer"],
+  instrument: ["scientific", "instrument-settings", "worksheet-lists", "expressions", "functions", "memory", "companion"],
+  algebra: ["equations", "inequalities", "matrices", "complex-numbers", "calculus", "bases", "recursion"],
+  graphing: ["scientific-graph-table", "graph-sketch", "dynamic-graph", "conics", "parametric", "graph-3d", "geometry"],
+  data: ["statistics-lab", "distribution", "probability", "spreadsheet", "financial", "database"],
+  workspace: ["history", "minis-dock", "appearance", "shortcuts", "backup", "troubleshooting"],
+  review: ["limits", "methods", "standards", "verification", "about-credits"],
+};
+
+export const chapterOrder = Object.values(groups).flat();
+
+// Every HOME destination must have instructions. The labels, shortcut order
+// and available tabs come from the calculator itself during the build.
+export const homeGuide = {
+  calculate: "worksheet-lists",
+  equation: "equations",
+  distribution: "distribution",
+  stat: "statistics-lab",
+  graph: "scientific-graph-table",
+  inequality: "inequalities",
+  recursion: "recursion",
+  conic: "conics",
+  graph3d: "graph-3d",
+  dynamic: "dynamic-graph",
+  sheet: "spreadsheet",
+  database: "database",
+  financial: "financial",
+  probsim: "probability",
+  projected: "parametric",
+  matrix: "matrices",
+  geometry: "geometry",
+  settings: "instrument-settings",
+};
 
 export const keys = {
+  settings: "SETTINGS", variable: "VARIABLE", settingsShortcut: "I", startShortcut: "0",
+  dmsMark: "SHIFT +", dmsKeys: "1 SHIFT + 15 SHIFT + EXE",
   enter: "Enter", workspaces: "Alt+1 … Alt+6", palette: "Ctrl+K", mini: "Ctrl+Shift+M",
   store: "MS", recall: "MR", home: "HOME", solve: "G-Solv", ok: "OK", exe: "EXE",
   back: "↶", shift: "SHIFT", alpha: "ALPHA", format: "FORMAT", catalog: "CATALOG",
   tools: "TOOLS", dock: "Ctrl+H",
+  nextPart: "→", below: "↓", pasteExample: "AC SHIFT .",
+  ac: "AC", chooseKeys: "↑ ↓", editKeys: "← →", continueKeys: "× 4 EXE",
+  logKeys: "SHIFT ▫ˣ 2 → 16 EXE", rootKeys: "SHIFT √▫ 5 → 32 EXE",
 };
 
 export const values = {
+  matrixRref: "RREF(A)", complexForm: "a + bi", complexCell: "2−3i", rrefX: "x = 1", rrefY: "y = 2", oneThird: "1/3",
+  triple: "3x", yOne: "Y1", capX: "X", approx64: "≈ … binary64",
+  ruleABC: "Ax² + Bx + C", stepSymbol: "Δ", localA: "(A=2)",
+  quintic: "x⁵ − 15x⁴ + 85x³ − 225x² + 274x − 120 = 0",
+  boundEq: "H=V*T", bindings: "H=12; T=2", matA: "[1,2; 3,4]", identity: "I₂",
+  poleFn: "1/(3x − 1)", poleInterval: "[0, 1]", polePoint: "x = 1/3",
+  diagPoint: "1+i", cusp: "abs(x)", cell: "A1", fixedCell: "$A$1",
+  large: "10¹⁶", tempAbs: "0 °C = 273.15 K", tempDiff: "Δ1 °C = Δ1 K", bitLimit: "2ᵇ − 1",
+  comparison: "|A − E| ≤ atol + rtol × |E|", eightBits: "0010 1010", rule: "2*a(n)", dynExpr: "A*x^2",
+  third: "1/3", sixth: "1/6", half: "1/2", decimal: "0.5",
+  chain: "2 + 3 × 4 =", twenty: "20", compare: "2 + 3 × 4", bracket: "(2 + 3) × 4",
+  fnExample: "sin(30)", sampleList: "{1,2,3}→List 1", cList: "Cuml(List 1)",
+  linear: "2x + 6 = 18", pair: "x + y = 5", pair2: "x − y = 1",
+  smaller: "x² − 5x + 6 < 0", between: "2 < x < 3", halfWay: "x = 2.5",
+  mat: "[(1, 2), (3, 4)]", singular: "[(1, 2), (2, 4)]", vect: "(3, 4)",
+  imag: "3 + 4i", conj: "3 − 4i", quadratic: "x²", integral: "∫₀¹ x² dx",
+  rec: "a(n + 1) = 2a(n)", seq: "1, 2, 4, 8", simple: "x² − 4",
+  oneHalf: "1/3 + 1/6", closeRoots: "(x − 2)(x − 3)", cube: "x³",
+  dynamic: "y = Ax²", focus: "x²/25 + y²/9 = 1", oval: "(±4, 0)", locus: "(±5, 0)",
+  circleX: "x(t) = cos(t)", circleY: "y(t) = sin(t)", period: "0 ≤ t ≤ 2π",
+  circle: "x² + y² + z² = 25", slice: "z = 3", rad: "√(25 − 9) = 4",
+  xs: "1, 2, 3, 4", ys: "3, 5, 7, 9", model: "y = 2x + 1", prediction: "y(5) = 11",
+  laws: "n = 4, p = 0.5, k = 2", mass: "P(X = 2)", tail: "P(X ≤ 2)",
+  studentLaw: "t(ν)", rightArea: "P(X > x)", studentDf: "ν = 999", studentX: "x = 100",
+  studentArea: "5.60646 × 10⁻⁵²³", studentScale: "p*10^523", studentResult: "5.60646",
+  areaBound: "< 1 × 10⁻⁹⁹⁹⁹",
+  seed: "123", fair: "1/6", totals: "1/6 × 60 = 10", weights: "1 : 3",
+  formula: "=A1*B1", range: "A1:B3", pay: "PV", flow: "PMT", gold: "Au",
+  exName: "sqrt(9)", broken: "sqrt(−9)", checkSign: "−3²", wrapped: "(−3)²",
+  dmsFraction: "5/4",
+  motion: "H = V·T − 0.5·G·T²", motionData: "H = 14, T = 2, G = 9.8", velocity: "V = 16.8",
   seqLab: "Seq(x²,x,1,5)", doubleList: "List 1 × 2",
   quick: "2 + 3", five: "5", standard: "2 + 3 = 5", percent: "200 + 10 % = 220",
+  ans: "Ans", ansChain: "2 EXE · Ans × 3 EXE · Ans + 1 EXE", updated: "5, 15, 16",
+  two: "2", seven: "7", fourteen: "14", sixteen: "16",
+  logValue: "log₂(16) = 4", rootValue: "⁵√32 = 2", logText: "log(16,2)", rootText: "root(32,5)",
+  rangeX: "−3 ≤ x ≤ 3", rangeY: "−5 ≤ y ≤ 5",
   curve: "y₁ = x² − 4", minusTwo: "−2", one: "1", vertex: "(0, −4)", roots: "x = −2, x = 2",
   hex: "FF", u255: "255", negOne: "−1", sevenF: "7F", cold: "−40",
   basic: "380 × 590", wide: "655 × 590", sciSize: "336 × 754",
@@ -44,8 +113,23 @@ export const hardwareRows = [
   "0 · . · ×10ˣ · FORMAT · EXE",
 ];
 
+export const afterResultExamples = [
+  ["modal.settings.useResult", ["2 + 3 EXE", "× 4 EXE"], "5 × 4 = 20"],
+  ["modal.settings.editFormula", ["2 + 3 EXE", "× 4 EXE"], "2 + 3 × 4 = 14"],
+  ["modal.settings.useResult", ["2 + 3 EXE", "7 EXE"], "7"],
+  ["modal.settings.editFormula", ["2 + 3 EXE", "7 EXE"], "2 + 37 = 39"],
+];
+
 export const examples = {
+  geometry: [
+    ["geo.lockAngle", "A(0,0), B(3,0), C(0,4), ∠BAC = 90°", "AB² + AC² = BC² = 25"],
+    ["geo.tangent", "x² + y² = 25, T(3,4)", "3x + 4y = 25"],
+    ["geo.dilate", "A = 6, k = 2", "A′ = 24"],
+    ["geo.expression", "@1 = 24, @2 = 6", "@1 / @2 = 4"],
+    ["geo.record", "P(t) = (5 cos(2πt), 5 sin(2πt)), M = (O + P)/2", "t = 0.25 → M(0, 2.5)"],
+  ],
   "statistics-lab": [
+    ["lcd.stats", "1, 2, 3, 4", "n = 4, x̄ = 2.5"],
     ["lab.fill", "Seq(x^2,x,1,5)", "{1, 4, 9, 16, 25}"],
     ["lab.models", "X = {1,2,3,4}, Y = {3,5,7,9}", "ŷ = 2x + 1, r² = 1, ŷ(5) = 11"],
     ["lab.residuals", "ŷ = 2x + 1, Y = {3,5,7,9}", "{0, 0, 0, 0}"],
@@ -72,6 +156,7 @@ export const examples = {
     ["g3.skew", "(t, 0, 0), (0, s, 2)", "90°, d = 2"],
   ],
   "worksheet-lists": [
+    ["lcd.calculate", "1/3 + 1/6", "1/2"],
     ["lcd.calculate", "−2^2 · (−2)^2", "−4 · 4"],
     ["=Factor", "Factor(360)", "2³ × 3² × 5"],
     ["=▶Simp", "18/24 ▶Simp 3", "6/8"],
@@ -106,6 +191,10 @@ export const examples = {
     ["finance.depreciation", "SYD, PV = 12000, FV = 0, n = 5, Y−1 = 12", "4000, 3200, 2400, 1600, 800"],
     ["finance.bond", "2024-06-01 → 2028-12-15; RDV = 100, CPN = 3, YLD = 4, M = 2, D/Y = 365", "PRC ≈ −95.886162"],
   ],
+  "scientific-graph-table": [
+    ["lcd.graphTable", "y₁ = x² − 4, x = 2", "y₁ = 0"],
+    ["=y₁ = x² − 4", "x = −2, 0, 2", "y₁ = 0, −4, 0"],
+  ],
   "graph-sketch": [
     ["=∩", "y ≥ x, y < 2", "(0,1) ∈ R"],
     ["=x = f(y)", "x = y², y = −2", "(4, −2)"],
@@ -113,30 +202,84 @@ export const examples = {
     ["=A", "Ax²−1, [A=1,2,3]", "x = 2 ⇒ 3, 7, 11"],
     ["=x ∈ [a,b]", "x², [0,2]", "(0,0) … (2,4)"],
   ],
-  "trials-sheets": [
-    ["=P(X=k)", "p = 0.25, k = 2", "0.1875"],
-    ["=P(X=k)", "N = 10, K = 4, n = 3, k = 2", "0.3"],
+  "distribution": [
+    ["sci.distribution", "μ = 0, σ = 1, x = 0", "Φ(0) = 0.5"],
+    ["=P(X = 2)", "n = 4, p = 0.5", "6/16 = 0.375"],
+    ["=P(X ≤ 2)", "n = 4, p = 0.5", "11/16 = 0.6875"],
+    ["=Geo · P(X = k)", "p = 0.25, k = 2", "0.1875"],
+    ["=HGeo · P(X = k)", "N = 10, K = 4, n = 3, k = 2", "0.3"],
+  ],
+  "recursion": [
     ["lcd.recursion", "a(n+1) = 2a(n), a₀ = 1", "(1,2), (2,4), (4,8)"],
+    ["lcd.recursion", "a₀ = 0, a₁ = 1, aₙ₊₂ = aₙ₊₁ + aₙ", "0, 1, 1, 2, 3, 5"],
+    ["=aₙ", "aₙ = n², n = 1…4", "1, 4, 9, 16"],
+  ],
+  "spreadsheet": [
+    ["lcd.sheet", "A1: 2, B1: 6, C1: =A1*B1", "C1 = 12"],
     ["=CellIf", "A1 = 2; =CellIf(A1,7,9)", "7"],
     ["=CellProd", "A1 = 2, A2 = 3; =CellProd(A1:A2)", "6"],
     ["=Grab", "A1 = 2; =Grab(A1)", "2"],
+    ["=A1:A3", "A1 = 2, A2 = 3, A3 = 7", "=CellSum(A1:A3) → 12"],
   ],
-  scientific: [
-    ["lcd.calculate", "1/3 + 1/6", "1/2"],
-    ["lcd.stats", "1, 2, 3, 4", "n = 4, x̄ = 2.5"],
-    ["sci.distribution", "μ = 0, σ = 1, x = 0", "Φ(0) = 0.5"],
-    ["lcd.sheet", "A1: 2, B1: 6, C1: =A1*B1", "C1 = 12"],
-    ["lcd.graphTable", "y₁ = x² − 4, x = 2", "y₁ = 0"],
+  "dynamic-graph": [
     ["lcd.dynamic", "y = A·sin(x), x = π/2 (RAD)", "A = 2 ⇒ y = 2"],
+    ["=y = Ax²", "x = 2, A = −1, 0, 1", "y = −4, 0, 4"],
+  ],
+  "conics": [
     ["lcd.conic", "x²/25 + y²/9 = 1", "c = 4, e = 0.8"],
+    ["=(x − h)² + (y − k)² = r²", "h = 2, k = −1, r = 3", "(5, −1), (2, 2) ∈ C"],
+  ],
+  "parametric": [
     ["lcd.projected", "x = cos(t), y = sin(t)", "t = 0 ⇒ (1, 0)"],
-    ["lcd.recursion", "a₀ = 0, a₁ = 1, aₙ₊₂ = aₙ₊₁ + aₙ", "0, 1, 1, 2, 3, 5"],
+    ["=r = 2", "θ = π/2 (RAD)", "(x, y) = (0, 2)"],
+  ],
+  "equations": [
+    ["=2x + 6 = 18", "2x = 12", "x = 6"],
+    ["=x + y = 5", "x − y = 1", "x = 3, y = 2"],
     ["sci.equation", "x³ − 6x² + 11x − 6 = 0", "x ∈ {1, 2, 3}"],
+  ],
+  "inequalities": [
     ["lcd.inequality", "x² − 5x + 6 < 0", "2 < x < 3"],
+    ["=(x − 2)(x − 3) ≤ 0", "x = 2, 2.5, 3", "2 ≤ x ≤ 3"],
+    ["=x² + 1 < 0", "x ∈ ℝ", "∅"],
+  ],
+  "matrices": [
     ["sci.matrix", "A = [(1, 2), (3, 4)]", "det(A) = −2"],
+    ["=Aᵀ", "A = [(1, 2), (3, 4)]", "[(1, 3), (2, 4)]"],
+    ["=u · v", "u = (1, 2, 3), v = (3, 2, 1)", "10"],
+    ["=‖v‖", "v = (3, 4)", "5"],
+  ],
+  "calculus": [
+    ["=d/dx", "x², x = 3", "6"],
     ["sci.calculus", "∫₀¹ x² dx", "≈ 0.3333333333"],
+    ["=Σ", "k², k = 1…3", "14"],
+    ["=∏", "k, k = 1…4", "24"],
+  ],
+  "complex-numbers": [
     ["sci.complex", "(3 + 4i)/(1 − 2i)", "−1 + 2i"],
-    ["=TOOLS → Base-N", "DEC 31", "HEX 1F, BIN 11111"],
+    ["=|z|", "z = 3 + 4i", "5"],
+    ["=Conjg", "3 + 4i", "3 − 4i"],
+  ],
+  "bases": [
+    ["=Base-N", "DEC 31", "HEX 1F, BIN 0001 1111"],
+    ["=HEX", "2A", "DEC 42, OCT 52, BIN 0010 1010"],
+  ],
+  "probability": [
+    ["=P(6)", "1, 2, 3, 4, 5, 6", "1/6 ≈ 16.67%"],
+    ["=P(2)", "1, 2 · 1:3", "3/4 = 75%"],
+  ],
+  "expressions": [
+    ["lcd.calculate", "1/3 + 1/6", "1/2"],
+    ["=−x²", "x = 3", "−9"],
+    ["=(−x)²", "x = 3", "9"],
+  ],
+  "standard": [
+    ["=2 + 3 × 4", "(2 + 3) × 4", "20"],
+    ["=200 + 10 %", "200 + 20", "220"],
+  ],
+  "memory": [
+    ["=MS", "12, MS, C, MR", "12"],
+    ["=M+", "12, MS, 3, M+, MR", "15"],
   ],
   programmer: [
     ["=AND", "1100 AND 1010", "1000"], ["=OR", "1100 OR 1010", "1110"],
@@ -176,3 +319,86 @@ export const shortcuts = [
   ["Alt+S", "shortcut.openSettings"], ["? / F1", "shortcut.openHelp"],
   ["Ctrl+Z", "shortcut.undoDelete"], ["Esc", "shortcut.closeModal"],
 ];
+
+// The left column is the exact inserted template. Angles here use DEG.
+// Keep the table in lockstep with the physical CATALOG menu (checked at build time).
+export const functionExamples = {
+  // sci.calculus
+  "derivative(□,□)": ["derivative(x^2,3)", "6"],
+  "secondDerivative(□,□)": ["secondDerivative(x^3,2)", "≈ 12"],
+  "integral(□,□,□)": ["integral(x^2,0,1)", "≈ 0.3333333333"],
+  "sum(□,□,□)": ["sum(x^2,1,3)", "14"],
+  "product(□,□,□)": ["product(x,1,4)", "24"],
+  // sci.complex
+  "cabs(3,4)": ["cabs(3,4)", "5"],
+  "carg(1,1)": ["carg(1,1)", "45°"],
+  "Arg(": ["Arg(1+i)", "45°"],
+  "ReP(": ["ReP(3+4i)", "3"],
+  "ImP(": ["ImP(3+4i)", "4"],
+  "Conjg(": ["Conjg(3+4i)", "3 − 4i"],
+  "Pol(□,□)": ["Pol(3,4)", "≈ {5, 53.130102°}"],
+  "Rec(□,□)": ["Rec(5,0)", "{5, 0}"],
+  // sci.decimalMode
+  "Int(": ["Int(-1.7)", "−1"],
+  "Intg(": ["Intg(-1.7)", "−2"],
+  "Frac(": ["Frac(-1.7)", "−0.7"],
+  "Rnd(": ["Rnd(1.23456789)", "1.23456789"],
+  "RndFix(□,□)": ["RndFix(1.2345,2)", "1.23"],
+  "MOD(□,□)": ["MOD(17,5)", "2"],
+  "MOD_Exp(□,□,□)": ["MOD_Exp(2,5,7)", "4"],
+  // sci.trigHyp
+  "sin(": ["sin(30)", "0.5"],
+  "cos(": ["cos(60)", "0.5"],
+  "tan(": ["tan(45)", "1"],
+  "asin(": ["asin(0.5)", "30°"],
+  "acos(": ["acos(0.5)", "60°"],
+  "atan(": ["atan(1)", "45°"],
+  "sinh(": ["sinh(0)", "0"],
+  "cosh(": ["cosh(0)", "1"],
+  "tanh(": ["tanh(0)", "0"],
+  // sci.logExp
+  "ln(": ["ln(1)", "0"],
+  "log(": ["log(100)", "2"],
+  "log2(": ["log2(8)", "3"],
+  "exp(": ["exp(0)", "1"],
+  "sqrt(": ["sqrt(9)", "3"],
+  "cbrt(": ["cbrt(8)", "2"],
+  // sci.probComb
+  "npr(": ["npr(5,2)", "20"],
+  "ncr(": ["ncr(5,2)", "10"],
+  "gcd(": ["gcd(18,24)", "6"],
+  "lcm(": ["lcm(6,8)", "24"],
+  "!": ["5!", "120"],
+  "RanInt#(□,□)": ["RanInt#(1,6)", "1, 2, 3, 4, 5, 6"],
+  "RanNorm#(□,□)": ["RanNorm#(1,0)", "σ = 1, μ = 0"],
+  "RanBin#(□,□)": ["RanBin#(10,0.5)", "0 … 10"],
+  "RanList#(□)": ["RanList#(3)", "{a, b, c}, 0 ≤ a, b, c < 1"],
+  "Ran#□": ["Ran#1", "≈ 0.5665615752"],
+  "RanList#(□,□)": ["RanList#(3,1)", "≈ {0.566562, 0.745782, 0.971003}"],
+  // sci.matrix
+  "det(1,0,0,1)": ["det(1,2,3,4)", "−2"],
+  "dot(1,0,0,0,1,0)": ["dot(1,2,3,3,2,1)", "10"],
+  "norm(1,2,3)": ["norm(3,4,0)", "5"],
+  // sci.constants
+  "π": ["π", "≈ 3.141592654"],
+  "e": ["e", "≈ 2.718281828"],
+  "Ans": ["Ans+1", "Ans = 5 → 6"],
+  // lcd.variableData
+  "25.4[cm]→[in]": ["25.4[cm]→[in]", "10"],
+  "List 1": ["List 1", "{1, 2, 3}"],
+  "{1,2,3}→List 1": ["{1,2,3}→List 1", "{1, 2, 3}"],
+  "Seq(x^2,x,1,5,1)": ["Seq(x^2,x,1,5,1)", "{1, 4, 9, 16, 25}"],
+  "Cuml(List 1)": ["Cuml(List 1)", "{1, 3, 6}"],
+  "Percent(List 1)": ["Percent(List 1)", "≈ {16.67, 33.33, 50}"],
+  "ΔList(List 1)": ["ΔList(List 1)", "{1, 1}"],
+  "Ran#": ["Ran#", "0 ≤ x < 1"],
+  "Ran#(1)": ["Ran#(1)", "≈ 0.2364555253"],
+  "RanSamp#(List 1,2,1)": ["RanSamp#(List 1,2,1)", "{1, 3}"],
+  "SolveN(x^2-1,-2,2)": ["SolveN(x^2-1,-2,2)", "{−1, 1}"],
+  "15/60▶Simp": ["15/60▶Simp", "5/20"],
+  // sci.distribution
+  "normalPdf(0,0,1)": ["normalPdf(0,0,1)", "≈ 0.3989422804"],
+  "normalCdf(0,0,1)": ["normalCdf(0,0,1)", "0.5"],
+  "binomialPmf(10,5,0.5)": ["binomialPmf(10,5,0.5)", "0.24609375"],
+  "binomialCdf(10,5,0.5)": ["binomialCdf(10,5,0.5)", "0.623046875"],
+};

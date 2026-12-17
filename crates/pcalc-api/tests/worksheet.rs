@@ -7,6 +7,50 @@ fn result(op: &str, request: Value) -> Value {
     reply["result"].clone()
 }
 #[test]
+fn numbered_batches_share_the_position_of_individual_draws() {
+    let query = |step: &str, count: usize| {
+        json!({
+            "action":"ranStreamList","streamId":4,"step":step,"count":count
+        })
+    };
+    let start = 9_007_199_254_740_991_u64;
+    let batch = result("calc.worksheet", query(&start.to_string(), 3));
+    assert_eq!(batch["nextStep"], "9007199254740994");
+    assert_eq!(batch["streamId"], 4);
+    assert_eq!(batch["rngAlgorithm"], "splitmix64-v1");
+    assert!(batch.get("nextSeed").is_none());
+    for i in 0..3 {
+        let scalar = result(
+            "calc.worksheet",
+            json!({
+                "action":"ranStream","streamId":4,"step":(start+i as u64).to_string()
+            }),
+        );
+        assert_eq!(batch["values"][i], scalar["value"]);
+    }
+    let full = result("calc.worksheet", query("0", 999));
+    assert_eq!(full["values"].as_array().unwrap().len(), 999);
+    assert_eq!(full["nextStep"], 999);
+    let mut extra = query("0", 1);
+    extra["seed"] = json!(5);
+    for request in [
+        extra,
+        query("0", 0),
+        query("0", 1000),
+        query("00", 1),
+        query("-1", 1),
+        query("18446744073709551614", 2),
+        json!({"action":"ranStreamList","streamId":4,"step":1,"count":1.1}),
+        json!({"action":"ranStreamList","streamId":10,"step":1,"count":1}),
+        json!({"action":"ranStreamList","streamId":0,"step":1,"count":1}),
+    ] {
+        let reply: Value =
+            serde_json::from_str(&call("calc.worksheet", &request.to_string())).unwrap();
+        assert_eq!(reply["ok"], "false", "{reply}");
+    }
+}
+
+#[test]
 fn factor_and_reduce_by_one_common_factor_at_a_time() {
     assert_eq!(
         result("calc.worksheet", json!({"action":"factor","value":360}))["factors"],

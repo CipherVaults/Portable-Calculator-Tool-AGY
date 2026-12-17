@@ -8,9 +8,11 @@
  */
 
 import { engineCall, historySnapshot } from "./engine.js";
+import { platformCapabilities } from "./platform-capabilities.js";
 import { t } from "./i18n.js";
 import {
   CURRENT_SCHEMA_VERSION,
+  MAX_COUNTDOWNS,
   MAX_HISTORY_UNPROTECTED,
   MAX_HISTORY_PROTECTED,
   byteLengthUtf8,
@@ -18,6 +20,7 @@ import {
   enforceHistoryCaps,
   inspectRawSchemaVersion,
   isProtectedEntry,
+  setOwnEntry,
 } from "./storage-core.js";
 
 const DB_NAME = "portable-calculator-tool-v1";
@@ -29,7 +32,14 @@ const BACKUPS_STORE = "backups";
 const HISTORY_META_KEY = "history_meta";
 const HISTORY_COUNTS_KEY = "history_counts";
 const LS_PREFIX = "pcalc:v1:";
+const LS_MEMORY_BANK_KEY = "pcalc:v1:memoryBank";
+const GEO_FIGURE_PREFIX = "pcalc:geometry:figure:";
 const MAX_BACKUPS_PER_STEM = 3;
+let lastHistoryError = null;
+
+export function getLastHistoryError() {
+  return lastHistoryError;
+}
 
 export const DEFAULT_CALENDAR = Object.freeze({
   weekend: [6, 7],
@@ -64,6 +74,13 @@ export const DEFAULT_SETTINGS = Object.freeze({
     date: { order: ["countdown", "between", "add", "business", "age", "info"], collapsed: [] },
     percent: { order: ["change", "percent", "what", "discount", "base", "markup", "tax", "tip"], collapsed: [] },
   },
+});
+
+// Write the new instrument preference only into a fresh settings record.
+// A record from an older installation can still carry the two-color field.
+const FIRST_RUN_SETTINGS = Object.freeze({
+  ...DEFAULT_SETTINGS,
+  cardLayouts: { ...DEFAULT_SETTINGS.cardLayouts, scientific: { finish: "obsidian" } },
 });
 
 export const DEFAULT_STATE = Object.freeze({
@@ -167,6 +184,17 @@ function openIdb() {
   return cachedDbPromise;
 }
 
+function openIdbTx(db, stores, mode) {
+  if (mode === "readwrite") {
+    try {
+      return db.transaction(stores, mode, { durability: "relaxed" });
+    } catch {
+      // Fall back to default options if durability is unsupported.
+    }
+  }
+  return db.transaction(stores, mode);
+}
+
 function idbReq(request) {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
@@ -180,6 +208,32 @@ function idbTxDone(tx) {
     tx.onerror = () => reject(tx.error || new Error("IDB transaction failed"));
     tx.onabort = () => reject(tx.error || new Error("IDB transaction aborted"));
   });
+}
+
+// Preserve any namespaced Mini documents alongside shared history. Copy
+// their original IDB values in the same transaction as the source read.
+export async function readLegacyMiniDocs(preserve = false) {
+  const db = await openIdb();
+  const tx = db.transaction(preserve ? [DOCS_STORE, BACKUPS_STORE] : [DOCS_STORE],
+    preserve ? "readwrite" : "readonly");
+  const done = idbTxDone(tx);
+  try {
+    const docs = tx.objectStore(DOCS_STORE);
+    const keys = (await idbReq(docs.getAllKeys())).filter(key =>
+      typeof key === "string" && /^pcalc:(?:mini(?:-|$)|instrument:mini(?:-|:|$))/.test(key)).sort();
+    const entries = Object.fromEntries(await Promise.all(keys.map(async key => [key, await idbReq(docs.get(key))])));
+    if (keys.length && preserve) {
+      const backups = tx.objectStore(BACKUPS_STORE);
+      const key = "preserved-mini:docs";
+      if (await idbReq(backups.getKey(key)) === undefined) backups.add({ key, entries });
+    }
+    return Object.fromEntries(Object.entries(entries).map(([key, value]) => {
+      try { return [key, typeof value === "string" ? value : JSON.stringify(value)]; }
+      catch { return [key, null]; }
+    }));
+  } finally {
+    await done;
+  }
 }
 
 async function idbDocsGet(name) {
@@ -266,7 +320,8 @@ export async function listCorruptBackups() {
   try {
     const db = await openIdb();
     const tx = db.transaction(BACKUPS_STORE, "readonly");
-    return await idbReq(tx.objectStore(BACKUPS_STORE).getAll());
+    const records = await idbReq(tx.objectStore(BACKUPS_STORE).getAll());
+    return records.filter(record => record.key !== "preserved-mini:docs");
   } catch {
     return [];
   }
@@ -386,7 +441,7 @@ async function commitSettings(fields, { migrate = false, replace = false } = {})
         if ((await engineCall("settings.validate", current)).ok !== "true") return null;
       }
       if (migrate && current?.schemaVersion === 2) return current;
-      const base = current || DEFAULT_SETTINGS;
+      const base = current || FIRST_RUN_SETTINGS;
       const next = replace ? { ...fields } : { ...base };
       if (!replace) {
         // Rerun field edits against the current document after a conflict. In
@@ -440,18 +495,22 @@ export async function initializePortableSettings(mirror) {
   return doc;
 }
 
-function bySettingsSaveResult(saved) {
+function bySettingsSaveResult(saved, source = null) {
   const notice = typeof document === "undefined" ? null : document.getElementById("settingsSaveError");
-  if (notice) notice.hidden = saved;
+  if (!notice) return;
+  if (!saved) notice.dispatchEvent(new CustomEvent("settings-write-failed", { detail: source }));
+  notice.hidden = saved;
 }
 
 export function saveSettings(edits, { replace = false } = {}) {
   const fields = Object.fromEntries(Object.entries(edits).map(([key, edit]) =>
     [key, typeof edit === "function" ? edit : structuredClone(edit)]));
+  // A different control may have focus by the time a queued write finishes.
+  const source = typeof document === "undefined" ? null : document.activeElement;
   const write = async () => {
     const saved = await commitSettings(fields, { replace }).catch(() => null);
-    bySettingsSaveResult(Boolean(saved));
-    if (saved) {
+    bySettingsSaveResult(Boolean(saved), source);
+    if (saved && getStorageTauriInvoke() && platformCapabilities().miniWindows === "available") {
       try {
         window.localStorage.setItem("pcalc:mini-default", saved.miniDefaultMode === "scientific" ? "scientific" : "standard");
       } catch { /* Already durable. */ }
@@ -642,6 +701,7 @@ function isStructurallyValidHistoryRecord(rec) {
 // Mini and Main can save at the same time. Apply each row-level change to the
 // latest canonical document and let the native lock compare the exact snapshot.
 async function mutateDesktopHistory(invoke, edit) {
+  lastHistoryError = null;
   async function compareAndSave() {
     for (let attempt = 0; attempt <= 50; attempt++) {
       const snapshot = await invoke("store_load", { name: "history" });
@@ -651,18 +711,29 @@ async function mutateDesktopHistory(invoke, edit) {
       }
       const expected = snapshot.doc ?? null;
       const current = expected === null ? [] : JSON.parse(expected).entries;
-      const { kept } = enforceHistoryCaps(edit(current));
-      const json = JSON.stringify({ schemaVersion: CURRENT_SCHEMA_VERSION, entries: kept });
+      const prevProtected = current.reduce((n, row) => n + Number(isProtectedEntry(row)), 0);
+      const nextRaw = edit(current);
+      const capped = enforceHistoryCaps(nextRaw);
+      if (capped.protectedCapExceeded && capped.protectedCount > prevProtected) {
+        lastHistoryError = "protected_cap_reached";
+        return false;
+      }
+      const json = JSON.stringify({ schemaVersion: CURRENT_SCHEMA_VERSION, entries: capped.kept });
       const result = await invoke("store_save_if", { name: "history", expected, json });
       if (result.ok) return true;
-      if (result.error !== "conflict") return false;
+      if (result.error !== "conflict") {
+        lastHistoryError = result.error || "write_failed";
+        return false;
+      }
     }
+    lastHistoryError = "conflict";
     return false;
   }
   try {
     if (navigator.locks) return await navigator.locks.request("pcalc-desktop-history", compareAndSave);
     return await compareAndSave();
   } catch {
+    lastHistoryError = "write_failed";
     return false;
   }
 }
@@ -822,66 +893,110 @@ export async function loadHistoryEntries() {
 }
 
 // IndexedDB serializes overlapping readwrite transactions across the entire origin.
-// Maintain the two cap counts with the rows, then evict oldest-first only on overflow.
-async function mutateWebHistory(entries, deletedIds, evictedIds = [], patchExisting = false) {
+// Maintain the two cap counts with the rows, then evict oldest-first ONLY for unprotected
+// entries (UX-07: NEVER silently evict pinned/marked/noted protected entries).
+async function mutateWebHistory(entries, deletedIds, evictedIds = [], patchExisting = false, note = null) {
+  lastHistoryError = null;
+  let tx;
   try {
     const db = await openIdb();
-    const tx = db.transaction([HISTORY_STORE, DOCS_STORE], "readwrite");
+    // The body, its parent and both history counts must commit together.
+    tx = note ? db.transaction([HISTORY_STORE, DOCS_STORE, NOTES_STORE], "readwrite")
+      : openIdbTx(db, [HISTORY_STORE, DOCS_STORE], "readwrite");
     const store = tx.objectStore(HISTORY_STORE);
     const docs = tx.objectStore(DOCS_STORE);
     const changes = new Map(entries.map((entry) => [entry.id, entry]));
     for (const id of deletedIds) changes.set(id, null);
-    const [counts, oldRows] = await Promise.all([
+    const [counts, oldRows, failure, meta] = await Promise.all([
       idbReq(docs.get(HISTORY_COUNTS_KEY)),
       Promise.all(Array.from(changes.keys(), (id) => idbReq(store.get(id)))),
+      note && checkNoteSnapshot(tx, note),
+      note && idbReq(docs.get(HISTORY_META_KEY)),
     ]);
+    if (note) {
+      const row = oldRows[0];
+      if (failure) note.error = failure;
+      else if (!row) note.error = "conflict";
+      else if ((meta != null && inspectRawSchemaVersion(meta).status !== "ok") ||
+          row.schemaVersion > CURRENT_SCHEMA_VERSION || historySnapshot(row)?.version > CURRENT_SCHEMA_VERSION)
+        note.error = "read_only";
+      if (note.error) {
+        abortNoteEdit(tx);
+        return false;
+      }
+    }
     if (patchExisting && oldRows.some(needsHistoryMigration)) {
       await idbTxDone(tx);
       const refreshed = await loadHistoryEntries();
-      return !refreshed.status.readOnly && mutateWebHistory(entries, deletedIds, evictedIds, true);
+      return !refreshed.status.readOnly && mutateWebHistory(entries, deletedIds, evictedIds, true, note);
     }
-    let { total, protected: protectedCount } = counts ?? { total: 0, protected: 0 };
+    const prevCounts = counts ?? { total: 0, protected: 0 };
+    let { total, protected: protectedCount } = prevCounts;
+    const prevProtectedCount = prevCounts.protected;
     for (const row of oldRows) {
       if (!row) {
-        if (patchExisting) return false;
+        if (patchExisting) {
+          tx.abort();
+          return false;
+        }
         continue;
       }
       if (patchExisting) changes.set(row.id, { ...row, ...changes.get(row.id) });
       total--;
       if (isProtectedEntry(row)) protectedCount--;
     }
-    for (const [id, entry] of changes) {
+    let nextProtectedCount = protectedCount;
+    let nextTotal = total;
+    for (const entry of changes.values()) {
       if (entry) {
-        store.put(entry);
-        total++;
-        if (isProtectedEntry(entry)) protectedCount++;
-      } else store.delete(id);
+        nextTotal++;
+        if (isProtectedEntry(entry)) nextProtectedCount++;
+      }
     }
-    if (protectedCount > MAX_HISTORY_PROTECTED || total - protectedCount > MAX_HISTORY_UNPROTECTED) {
+    // UX-07: Refuse adding beyond 2,000 protected entries rather than silently deleting an older protected item.
+    if (nextProtectedCount > MAX_HISTORY_PROTECTED && nextProtectedCount > prevProtectedCount) {
+      lastHistoryError = "protected_cap_reached";
+      try {
+        tx.abort();
+      } catch {
+        // ignore abort error
+      }
+      return false;
+    }
+    total = nextTotal;
+    protectedCount = nextProtectedCount;
+    for (const [id, entry] of changes) {
+      if (entry) store.put(entry);
+      else store.delete(id);
+    }
+    if (total - protectedCount > MAX_HISTORY_UNPROTECTED) {
       const cursorRequest = store.index("by_timestamp").openCursor();
       await new Promise((resolve, reject) => {
         cursorRequest.onerror = () => reject(cursorRequest.error);
         cursorRequest.onsuccess = () => {
           const cursor = cursorRequest.result;
-          if (!cursor || (protectedCount <= MAX_HISTORY_PROTECTED && total - protectedCount <= MAX_HISTORY_UNPROTECTED)) {
+          if (!cursor || total - protectedCount <= MAX_HISTORY_UNPROTECTED) {
             resolve();
             return;
           }
-          const protectedRow = isProtectedEntry(cursor.value);
-          if (protectedRow ? protectedCount > MAX_HISTORY_PROTECTED : total - protectedCount > MAX_HISTORY_UNPROTECTED) {
+          if (!isProtectedEntry(cursor.value)) {
             evictedIds.push(cursor.primaryKey);
             cursor.delete();
             total--;
-            if (protectedRow) protectedCount--;
           }
           cursor.continue();
         };
       });
     }
     docs.put({ total, protected: protectedCount }, HISTORY_COUNTS_KEY);
+    if (note) applyNote(tx.objectStore(NOTES_STORE), note);
     await idbTxDone(tx);
     return true;
   } catch {
+    // A synchronous exception while queuing the final request does not
+    // by itself abort earlier writes in the same transaction.
+    if (note) abortNoteEdit(tx);
+    if (!lastHistoryError) lastHistoryError = "write_failed";
     return false;
   }
 }
@@ -949,8 +1064,288 @@ export async function deleteHistoryEntriesBatch(ids) {
 /* SEPARATE NOTES STORE (`notes` IDB object store / `pcalc-store` `notes/`)  */
 /* ========================================================================= */
 
-export async function loadNote(id) {
+// Keep an editor's original snapshot. Closing another window or deleting
+// the parent row must never cause a later Save to recreate that row.
+function noteMatches(current, expected) {
+  if (current == null || expected == null) return current == null && expected == null;
+  return current.schemaVersion === expected.schemaVersion && current.id === expected.id &&
+    current.updatedAtMs === expected.updatedAtMs && current.headline === expected.headline &&
+    current.body === expected.body && !current._readOnly && !expected._readOnly;
+}
+
+function applyNote(store, change) {
+  if (change.next) store.put(change.next);
+  else store.delete(change.id);
+}
+
+async function checkNoteSnapshot(tx, change) {
+  const stored = await idbReq(tx.objectStore(NOTES_STORE).get(change.id));
+  if (stored == null) return change.before ? "conflict" : null;
+  const inspected = inspectRawSchemaVersion(stored);
+  if (inspected.status !== "ok") return "read_only";
+  return noteMatches(inspected.parsed, change.before) ? null : "conflict";
+}
+
+function abortNoteEdit(tx) {
+  try { tx?.abort(); } catch { /* The failed request may already have aborted it. */ }
+}
+
+function parentWithLink(doc, field, change) {
+  const rows = doc?.[field];
+  if (!Array.isArray(rows) || !rows.some(row => row.id === change.id)) return null;
+  return { ...doc, [field]: rows.map(row => row.id === change.id ? { ...row, note: change.link } : row) };
+}
+
+// Only replace the edited countdown. Read the latest document even for a
+// rename, since another window may have attached a note or added a date.
+function sameCountdown(row, before) {
+  if (!row || !before) return !row && !before;
+  return ["id", "title", "targetDate", "targetTime", "targetUtcOffsetMinutes",
+    "startDate", "startTime", "mark", "savedAtMs", "finishedSeenAtMs"]
+    .every(field => (row[field] ?? null) === (before[field] ?? null));
+}
+
+async function readCountdownsForEdit(invoke, db) {
+  let raw;
+  if (invoke) {
+    const result = await invoke("store_load", { name: "countdowns" });
+    if (result.status !== "empty" && (result.status !== "ok" || !result.doc)) return null;
+    raw = result.doc ?? null;
+  } else if (db) {
+    const tx = db.transaction(DOCS_STORE, "readonly");
+    raw = await idbReq(tx.objectStore(DOCS_STORE).get("countdowns")) ?? null;
+  } else {
+    raw = window.localStorage.getItem(LS_PREFIX + "countdowns");
+  }
+  const checked = raw == null ? { status: "ok", parsed: DEFAULT_COUNTDOWNS }
+    : inspectRawSchemaVersion(raw, "countdowns");
+  if (checked.status !== "ok") return null;
+  const doc = checked.parsed;
+  if ((await engineCall("countdowns.validate", doc)).ok !== "true" ||
+      new Set(doc.items.map(row => row.id)).size !== doc.items.length) return null;
+  return { raw, doc };
+}
+
+function applyCountdownEdit(doc, edit) {
+  const { kind, before, item } = edit;
+  const id = before?.id ?? item.id;
+  const row = doc.items.find(candidate => candidate.id === id);
+  if (!sameCountdown(row, before)) return { error: "changed" };
+  // A stale editor may rename an item with a new note. It may never
+  // delete the note or duplicate an old body without seeing the change.
+  if (kind !== "save" && (!row ||
+      row.note?.headline !== before.note?.headline ||
+      row.note?.hasBody !== before.note?.hasBody)) return { error: "changed" };
+  const items = doc.items.slice();
+  if (kind === "remove") items.splice(items.indexOf(row), 1);
+  else if (kind === "save" && row) {
+    items[items.indexOf(row)] = { ...item, note: row.note ?? null };
+  } else {
+    if (items.length >= MAX_COUNTDOWNS) return { error: "full" };
+    if (items.some(existing => existing.id === item.id)) return { error: "changed" };
+    items.unshift(item);
+  }
+  return { next: { ...doc, items } };
+}
+
+async function saveWebCountdown(db, expected, json, edit, note) {
+  if (!db) {
+    // Single-file storage has no note store without IndexedDB.
+    if (note || edit.before?.note) return "read_only";
+    const key = LS_PREFIX + "countdowns";
+    if (window.localStorage.getItem(key) !== expected) return "conflict";
+    window.localStorage.setItem(key, json);
+    return null;
+  }
+  let tx;
+  try {
+    tx = db.transaction(note ? [DOCS_STORE, NOTES_STORE] : [DOCS_STORE], "readwrite");
+    const docs = tx.objectStore(DOCS_STORE);
+    const [raw, failure, changed] = await Promise.all([
+      idbReq(docs.get("countdowns")),
+      note && checkNoteSnapshot(tx, note),
+      edit.kind === "copy" && edit.source && checkNoteSnapshot(tx, edit.source),
+    ]);
+    if (failure || changed || JSON.stringify(raw ?? null) !== JSON.stringify(expected)) {
+      abortNoteEdit(tx);
+      return failure || changed ? "changed" : "conflict";
+    }
+    docs.put(json, "countdowns");
+    if (note) applyNote(tx.objectStore(NOTES_STORE), note);
+    await idbTxDone(tx);
+    return null;
+  } catch {
+    abortNoteEdit(tx);
+    return "write_failed";
+  }
+}
+
+async function saveNativeCountdown(invoke, expected, json, edit, note) {
+  const compare = (before, next) => invoke("store_save_if", {
+    name: "countdowns", expected: before, json: next,
+  });
+  if (edit.kind === "copy" && edit.source && !noteMatches(await loadNote(edit.source.id, true), edit.source.before))
+    return "changed";
+  if (note && !noteMatches(await loadNote(note.id, true), note.before)) return "changed";
+  const copy = note?.next;
+  if (copy && !(await saveNote(copy)).ok) return "write_failed";
+  try {
+    // Save before removing any attached body. If the parent write fails,
+    // only an unused copy made by this operation can need cleanup.
+    const result = await compare(expected, json);
+    if (!result.ok) {
+      if (copy && (!noteMatches(await loadNote(copy.id, true), copy) || !(await deleteNote(copy.id)).ok))
+        return "unconfirmed";
+      return result.error || "write_failed";
+    }
+    if (note?.before && !(await deleteNote(note.id)).ok) {
+      if (!noteMatches(await loadNote(note.id, true), note.before) || !(await compare(result.doc ?? json, expected)).ok)
+        return "unconfirmed";
+      return "write_failed";
+    }
+    return null;
+  } catch {
+    // A missing IPC response is not proof that the change was rejected.
+    return "unconfirmed";
+  }
+}
+
+export async function commitCountdownEdit(edit) {
+  if (getStoreStatus("countdowns").readOnly) return { error: "read_only" };
+  const { kind, before, item, source } = edit;
+  if (!["save", "remove", "copy"].includes(kind) || (kind !== "remove" && !item?.id) ||
+      (kind !== "save" && !before?.id) || (kind === "save" && before && before.id !== item.id))
+    return { error: "invalid" };
+  if (source && (!source.before || source.id !== before?.id || source.before._readOnly ||
+      source.before.id !== source.id || source.before.headline !== before.note?.headline))
+    return { error: "read_only" };
+  if (kind !== "save" && Boolean(before.note) !== Boolean(source)) return { error: "changed" };
+  const note = kind === "remove" && source ? { ...source, next: null }
+    : kind === "copy" && source ? { id: item.id, before: null,
+      next: { ...source.before, id: item.id, updatedAtMs: item.savedAtMs } } : null;
+  try {
+    const invoke = getStorageTauriInvoke();
+    const db = invoke ? null : await openIdb().catch(() => null);
+    const commit = async () => {
+      if (note?.next && (await engineCall("notes.validate", note.next)).ok !== "true") return { error: "read_only" };
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const loaded = await readCountdownsForEdit(invoke, db);
+        if (!loaded) return { error: "read_only" };
+        const { next, error } = applyCountdownEdit(loaded.doc, edit);
+        if (error) return { error, latest: loaded.doc };
+        if ((await engineCall("countdowns.validate", next)).ok !== "true") return { error: "invalid" };
+        const json = JSON.stringify(next);
+        const failure = invoke ? await saveNativeCountdown(invoke, loaded.raw, json, edit, note)
+          : await saveWebCountdown(db, loaded.raw, json, edit, note);
+        if (!failure) return { document: next };
+        if (failure !== "conflict") return { error: failure, latest: failure === "changed" ? loaded.doc : null };
+      }
+      return { error: "changed" };
+    };
+    if (!db && navigator.locks) return await navigator.locks.request("pcalc-note-edit", commit);
+    return await commit();
+  } catch {
+    return { error: "write_failed" };
+  }
+}
+
+async function writeCountdownNote(change) {
+  let tx;
+  try {
+    const db = await openIdb();
+    tx = db.transaction([DOCS_STORE, NOTES_STORE], "readwrite");
+    const docs = tx.objectStore(DOCS_STORE);
+    const [raw, failure] = await Promise.all([idbReq(docs.get("countdowns")), checkNoteSnapshot(tx, change)]);
+    const checked = inspectRawSchemaVersion(raw);
+    const updated = checked.status === "ok" && parentWithLink(checked.parsed, "items", change);
+    if (failure || !updated) {
+      abortNoteEdit(tx);
+      return { ok: false, error: failure || (raw && checked.status !== "ok" ? "read_only" : "conflict") };
+    }
+    docs.put(JSON.stringify(updated), "countdowns");
+    applyNote(tx.objectStore(NOTES_STORE), change);
+    await idbTxDone(tx);
+    return { ok: true, document: updated };
+  } catch {
+    abortNoteEdit(tx);
+    return { ok: false, error: "write_failed" };
+  }
+}
+
+// Existing native stores keep separate files. Serialize participating
+// editors, compare the note snapshot, and update only its link on the
+// latest parent document. Never undo a change made by another writer.
+async function writeDesktopNote(invoke, name, change) {
+  async function prepareLink() {
+    const result = await invoke("store_load", { name });
+    if (result.status !== "ok") return { error: result.status === "empty" ? "conflict" : "read_only" };
+    const expected = result.doc;
+    const doc = JSON.parse(expected);
+    const history = name === "history";
+    const next = parentWithLink(doc, history ? "entries" : "items", change);
+    if (!next) return { error: "conflict" };
+    if (history) {
+      const capped = enforceHistoryCaps(next.entries);
+      if (capped.protectedCapExceeded &&
+          capped.protectedCount > doc.entries.filter(isProtectedEntry).length) return { error: "protected_cap_reached" };
+      next.entries = capped.kept;
+    }
+    return { expected, next };
+  }
+
+  const storeNote = value => value ? saveNote(value) : deleteNote(change.id);
+  async function commit() {
+    const current = await loadNote(change.id, true);
+    if (current?._readOnly) return { ok: false, error: "read_only" };
+    if (!noteMatches(current, change.before)) return { ok: false, error: "conflict" };
+    let plan = await prepareLink();
+    if (plan.error) return { ok: false, error: plan.error };
+    const body = await storeNote(change.next);
+    if (!body.ok) return { ok: false, error: body.error };
+    let error = "write_failed";
+    try {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        if (attempt) plan = await prepareLink();
+        if (plan.error) { error = plan.error; break; }
+        const result = await invoke("store_save_if", { name, expected: plan.expected, json: JSON.stringify(plan.next) });
+        if (result.ok) return { ok: true, document: plan.next };
+        error = result.error;
+        if (error !== "conflict") break;
+      }
+    } catch {
+      // After an interrupted IPC response the commit outcome is unknown.
+      return { ok: false, error: "unconfirmed" };
+    }
+    const now = await loadNote(change.id, true);
+    if (!noteMatches(now, change.next) || !(await storeNote(current)).ok) {
+      return { ok: false, error: "unconfirmed" };
+    }
+    return { ok: false, error };
+  }
+  return navigator.locks ? navigator.locks.request("pcalc-note-edit", commit) : commit();
+}
+
+export async function commitNoteEdit(target, id, before, next) {
+  if (!["history", "countdown"].includes(target) || !id || (next && next.id !== id) || (before && before.id !== id))
+    return { ok: false, error: "invalid" };
+  const name = target === "history" ? "history" : "countdowns";
+  if (before?._readOnly || getStoreStatus(name).readOnly) return { ok: false, error: "read_only" };
+  const link = next ? { headline: next.headline, hasBody: Boolean(next.body.trim()) } : null;
+  const change = { id, before, next, link };
+  try {
+    const invoke = getStorageTauriInvoke();
+    if (invoke) return await writeDesktopNote(invoke, name, change);
+    if (target === "countdown") return await writeCountdownNote(change);
+    const ok = await mutateWebHistory([{ id, note: link }], [], [], true, change);
+    return { ok, error: ok ? null : change.error || lastHistoryError || "write_failed" };
+  } catch {
+    return { ok: false, error: "write_failed" };
+  }
+}
+
+export async function loadNote(id, editing = false) {
   if (!id) return null;
+  const unreadable = editing ? { _readOnly: true, _status: "unreadable" } : null;
   const invoke = getStorageTauriInvoke();
   if (invoke) {
     try {
@@ -961,10 +1356,9 @@ export async function loadNote(id) {
       if (outcome && outcome.status === "newer") {
         return { _readOnly: true, _status: "newer", schemaVersion: outcome.schemaVersion };
       }
-    } catch {
-      // ignore
-    }
-    return null;
+      if (outcome?.status === "empty") return null;
+    } catch { /* An editor must distinguish a failed read from absence. */ }
+    return unreadable;
   }
   try {
     const db = await openIdb();
@@ -981,7 +1375,7 @@ export async function loadNote(id) {
     }
     return check.parsed;
   } catch {
-    return null;
+    return unreadable;
   }
 }
 
@@ -1124,4 +1518,116 @@ export function formatCalendarSummary(settings) {
     holText += " + " + t("cal.customCount", { n: spec.customHolidays.length });
   }
   return weekendText + " · " + holText;
+}
+
+/* ========================================================================= */
+/* PERSISTENT 20-SLOT MEMORY BANK & GEOMETRY FIGURES BACKUP (UX-04 / UX-11)  */
+/* ========================================================================= */
+
+function sanitizeMemoryBank(raw) {
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.slots)) return { slots: [] };
+  const slots = [];
+  for (const s of raw.slots) {
+    if (slots.length >= 20) break;
+    if (!s || typeof s !== "object" || typeof s.value !== "string" || !s.value || s.value.length > 192) continue;
+    slots.push({
+      value: s.value,
+      ...(typeof s.display === "string" && s.display.length <= 256 ? { display: s.display } : {}),
+    });
+  }
+  return { slots };
+}
+
+export function loadMemoryBank() {
+  try {
+    const raw = window.localStorage.getItem(LS_MEMORY_BANK_KEY);
+    if (!raw) return { slots: [] };
+    const parsed = JSON.parse(raw);
+    if (parsed?.version !== 1) return { slots: [] };
+    return sanitizeMemoryBank(parsed.bank);
+  } catch {
+    return { slots: [] };
+  }
+}
+
+export function saveMemoryBank(bank) {
+  const clean = sanitizeMemoryBank(bank);
+  try {
+    window.localStorage.setItem(LS_MEMORY_BANK_KEY, JSON.stringify({ version: 1, bank: clean }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function exportGeometryFigures() {
+  const figures = {};
+  try {
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (!k || !k.startsWith(GEO_FIGURE_PREFIX)) continue;
+      const name = k.slice(GEO_FIGURE_PREFIX.length);
+      if (!name) continue;
+      const raw = window.localStorage.getItem(k);
+      if (!raw) continue;
+      let parsed = null;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        // One unreadable figure must not drop the remaining figures from the backup.
+        continue;
+      }
+      if (parsed?.version === 1 && parsed.figure) {
+        setOwnEntry(figures, name, parsed);
+      }
+    }
+  } catch {
+    // ignore storage enumeration failures
+  }
+  return figures;
+}
+
+export function snapshotRawGeometryFigures() {
+  const snap = {};
+  try {
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith(GEO_FIGURE_PREFIX)) {
+        snap[k] = window.localStorage.getItem(k);
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return snap;
+}
+
+export function restoreRawGeometryFigures(snap) {
+  try {
+    const toRemove = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith(GEO_FIGURE_PREFIX)) toRemove.push(k);
+    }
+    for (const k of toRemove) window.localStorage.removeItem(k);
+    for (const [k, v] of Object.entries(snap || {})) {
+      if (typeof v === "string") window.localStorage.setItem(k, v);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function importGeometryFigures(figures) {
+  if (!figures || typeof figures !== "object") return true;
+  try {
+    for (const [name, doc] of Object.entries(figures)) {
+      if (!name || !doc || typeof doc !== "object") continue;
+      window.localStorage.setItem(GEO_FIGURE_PREFIX + name, JSON.stringify(doc));
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }

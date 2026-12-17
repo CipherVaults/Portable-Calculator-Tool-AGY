@@ -3,6 +3,8 @@
  * localStorage for zero-flash pre-paint, and notifies subscribers (e.g. Canvas 2D Graphing).
  */
 
+import { syncLauncherIcon } from "./launcher-icon.js";
+
 export const VALID_THEME_PREFS = Object.freeze(["terminal", "daylight", "retro", "system"]);
 export const VALID_RESOLVED_THEMES = Object.freeze(["terminal", "daylight", "retro"]);
 
@@ -64,9 +66,13 @@ export function applyTheme(pref, { persistLocal = true } = {}) {
   if (typeof document !== "undefined") {
     const root = document.documentElement;
     root.dataset.theme = resolved;
-    root.dataset.sciFinish = resolved === "retro" ? root.dataset.retroFinish || "obsidian"
-      : resolved === "daylight" ? "daylight" : "obsidian";
     root.dataset.themePref = norm;
+    // In-app marks follow the workspace, even with a fixed launcher icon.
+    syncLauncherIcon();
+    for (const mark of document.querySelectorAll("img.app-icon")) {
+      const source = mark.dataset[resolved];
+      if (source && mark.getAttribute("src") !== source) mark.setAttribute("src", source);
+    }
     const meta = THEME_META[resolved] || THEME_META.terminal;
     const tc = document.querySelector('meta[name="theme-color"]');
     if (tc) tc.setAttribute("content", meta.themeColor);

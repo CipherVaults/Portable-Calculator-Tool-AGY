@@ -118,12 +118,27 @@ pub(super) enum Request {
 }
 
 #[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(super) struct Output {
     values: BTreeMap<&'static str, String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     schedule: Vec<depreciation::Year>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     coupons: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    roots: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    status: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    residual: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    method: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    arithmetic_tier: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    selection: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    exactness: Option<&'static str>,
 }
 
 impl Output {
@@ -133,6 +148,7 @@ impl Output {
                 .iter()
                 .map(|(name, v)| (*name, v.to_canonical_string()))
                 .collect(),
+            arithmetic_tier: Some("decimal34"),
             ..Self::default()
         }
     }
@@ -259,49 +275,48 @@ fn rate_root(f: impl Fn(Dec) -> DecimalResult) -> Result<Dec> {
     Err(invalid("rate", "No rate root was bracketed."))
 }
 
-fn cash_irr(flows: &[Dec]) -> Result<Dec> {
-    if let [c, b, a] = flows {
-        // c + b*x + a*x² = 0 where x = 1/(1+i). Use q to avoid
-        // cancellation in the smaller root, then convert positive x to i.
-        let no_root = || invalid("rate", "No valid real rate exists.");
-        let positive_growth = |g: Dec| -> Result<Dec> {
-            if g.is_positive() {
-                Ok(g.sub(Dec::ONE)?)
-            } else {
-                Err(no_root())
-            }
-        };
-        if a.is_zero() {
-            return positive_growth(b.neg().div(*c)?);
-        }
-        if c.is_zero() {
-            return positive_growth(a.neg().div(*b)?);
-        }
-        let discriminant = b.mul(*b)?.sub(d(4).mul(*a)?.mul(*c)?)?;
-        if discriminant.is_negative() {
-            return Err(no_root());
-        }
-        let root = discriminant.sqrt()?;
-        let q = b
-            .add(if b.is_negative() { root.neg() } else { root })?
-            .neg()
-            .div(Dec::TWO)?;
-        // x1=q/a and x2=c/q. Zero discount factors are inadmissible.
-        let first = positive_growth(a.div(q)?);
-        let second = positive_growth(q.div(*c)?);
-        return match (first, second) {
-            (Ok(x), Ok(y)) => Ok(if (x.abs(), x) <= (y.abs(), y) { x } else { y }),
-            (Ok(x), _) | (_, Ok(x)) => Ok(x),
-            _ => Err(no_root()),
-        };
+fn cash_irr(flows: &[Dec]) -> Result<Output> {
+    if flows.iter().all(|f| f.is_zero()) {
+        return Err(ApiError::new(
+            "irr_indeterminate",
+            Some("flows".to_owned()),
+            "Every admissible rate gives zero net present value for these cash flows.".to_owned(),
+        ));
     }
-    rate_root(|r| {
-        let growth = Dec::ONE.add(r)?;
-        flows
-            .iter()
-            .rev()
-            .try_fold(Dec::ZERO, |v, f| v.div(growth)?.add(*f))
-    })
+    let unresolved = || {
+        ApiError::new(
+            "irr_unresolved",
+            Some("rate".to_owned()),
+            "The calculation could not separate and verify all rates at the available precision."
+                .to_owned(),
+        )
+    };
+    let rates = calc_core::algebra::positive::cash_returns(flows).map_err(|_| unresolved())?;
+    let chosen = rates
+        .iter()
+        .min_by_key(|r| (r.value.abs(), r.value))
+        .ok_or_else(|| invalid("rate", "No valid real rate exists."))?;
+    let percent = |r: Dec| r.mul(Dec::HUNDRED).map_err(|_| unresolved());
+    let mut out = Output::values(&[("irr", percent(chosen.value)?)]);
+    for rate in &rates {
+        let residual =
+            calc_num::positive::discounted_residual(flows, rate.value).map_err(|_| unresolved())?;
+        if rate.value == chosen.value {
+            out.residual = Some(residual.to_canonical_string());
+        }
+        out.roots.push(percent(rate.value)?.to_canonical_string());
+    }
+    out.status = Some(if rates.len() > 1 {
+        "multiple"
+    } else if chosen.repeated {
+        "tangent"
+    } else {
+        "unique"
+    });
+    out.method = Some("descartesSubdivision");
+    out.selection = Some("nearestZeroLowerTie");
+    out.exactness = Some("approximate");
+    Ok(out)
 }
 
 pub(super) fn calculate(req: Request) -> Result<Output> {
@@ -415,12 +430,7 @@ pub(super) fn calculate(req: Request) -> Result<Output> {
                 ));
             }
             if matches!(solve, T::Irr) {
-                if !flows.iter().any(|f| f.is_negative()) || !flows.iter().any(|f| f.is_positive())
-                {
-                    return Err(invalid("flows", "IRR requires both receipts and payments."));
-                }
-                let r = cash_irr(&flows)?;
-                return Ok(Output::values(&[("irr", r.mul(Dec::HUNDRED)?)]));
+                return cash_irr(&flows);
             }
             let growth = Dec::ONE.add(periodic(require(rate, "rate")?, 1, 1)?)?;
             let mut discount = Dec::ONE;

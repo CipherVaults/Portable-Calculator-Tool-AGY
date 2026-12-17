@@ -152,6 +152,7 @@ pub enum ProgOp {
     And,
     Or,
     Xor,
+    Xnor,
     Nand,
     Nor,
     Lsh,
@@ -174,6 +175,7 @@ impl ProgOp {
             ProgOp::And => "AND",
             ProgOp::Or => "OR",
             ProgOp::Xor => "XOR",
+            ProgOp::Xnor => "XNOR",
             ProgOp::Nand => "NAND",
             ProgOp::Nor => "NOR",
             ProgOp::Lsh => "LSH",
@@ -231,6 +233,7 @@ pub enum ProgKey {
     And,
     Or,
     Xor,
+    Xnor,
     Nand,
     Nor,
     Not,
@@ -302,6 +305,7 @@ impl ProgKey {
             ProgKey::And => Some(ProgOp::And),
             ProgKey::Or => Some(ProgOp::Or),
             ProgKey::Xor => Some(ProgOp::Xor),
+            ProgKey::Xnor => Some(ProgOp::Xnor),
             ProgKey::Nand => Some(ProgOp::Nand),
             ProgKey::Nor => Some(ProgOp::Nor),
             ProgKey::Lsh => Some(ProgOp::Lsh),
@@ -713,6 +717,7 @@ pub fn apply_binary_op(
         ProgOp::And => ((a & b) & mask, carry),
         ProgOp::Or => ((a | b) & mask, carry),
         ProgOp::Xor => ((a ^ b) & mask, carry),
+        ProgOp::Xnor => (!(a ^ b) & mask, carry),
         ProgOp::Nand => ((!(a & b)) & mask, carry),
         ProgOp::Nor => ((!(a | b)) & mask, carry),
         ProgOp::Lsh => {
@@ -1533,6 +1538,23 @@ mod tests {
         assert_eq!(b0.bits[7], 1);
         let bad = prog_toggle_bit(b0, 8);
         assert_eq!(bad.unwrap_err().code, "domain_error");
+    }
+
+    #[test]
+    fn xnor_masks_the_complement_at_each_word_width() {
+        use ProgKey::*;
+        for width in [
+            WordWidth::Byte,
+            WordWidth::Word,
+            WordWidth::Dword,
+            WordWidth::Qword,
+        ] {
+            let lhs = prog_eval(None, &[SetWidth { width }, D1]).unwrap();
+            let pending = prog_press(lhs, &Xnor).unwrap();
+            assert_eq!(pending.pending_op, Some(ProgOp::Xnor));
+            let out = prog_eval(Some(pending), &[D2, Equals]).unwrap();
+            assert_eq!(out.readouts.dec_unsigned, (width.mask() & !3).to_string());
+        }
     }
 
     #[test]

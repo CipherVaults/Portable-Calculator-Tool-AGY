@@ -36,6 +36,12 @@ export async function verifyInstrumentGraph(page) {
     await key("exe");
     await tab("graph");
   };
+  const draw = async () => {
+    await key("exe");
+    await page.waitFor("!!document.querySelector('.ig-window[data-review]')");
+    await key("exe");
+    await tab("graph");
+  };
   const readout = "document.querySelector('.lcd-content .ig-readout')?.textContent";
   await click("#tabScientificBtn");
   await click('[data-wb-choice="graph"]');
@@ -43,7 +49,7 @@ export async function verifyInstrumentGraph(page) {
   await showTab("functions");
   await field("y0", "x^3-x");
   await field("y1", "x/5-0.5");
-  await key("exe");
+  await draw();
   await key("tools");
   await menu("View window");
   for (const [k, v] of Object.entries({ xMin: -2.8, xMax: 2.8, yMin: -1.2, yMax: 1.2 }))
@@ -95,8 +101,7 @@ export async function verifyInstrumentGraph(page) {
   await key("catalog");
   await key("back");
   await page.waitFor("document.querySelector('[data-graph-field=y0]')?.value==='x^2'");
-  await key("exe");
-  await tab("graph");
+  await draw();
   await key("tools");
   await menu("View window");
   await field("xMin", -6);
@@ -210,7 +215,7 @@ export async function verifyInstrumentGraph(page) {
   await key("prev");
   await field("y0", "x^3-x");
   await field("y1", "x/5-0.5");
-  await key("exe");
+  await draw();
   await key("tools");
   await menu("View window");
   await field("xMin", -2.8);
@@ -222,6 +227,9 @@ export async function verifyInstrumentGraph(page) {
   await field("step", 0.5);
   await field("count", 5);
   await key("exe");
+  // The previous table is discarded on a range change. Wait for the
+  // restored example's computed point before selecting it.
+  await page.waitFor('document.querySelector(\'.lcd-content tr[data-row="1"] td:nth-child(2)\')?.textContent==="0.375"');
   await click('.lcd-content tr[data-row="1"]');
   await key("prev");
   await solve("Integral", { a: -1, b: 0 });

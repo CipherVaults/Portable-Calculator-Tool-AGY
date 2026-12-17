@@ -1,3 +1,24 @@
+// Read an equation from the actual LCD. Signs are printed with a math minus,
+// coefficients of 1 can be implicit, and a missing variable contributes zero.
+export function readConicLine(text) {
+  const input = text.replaceAll("−", "-").replace(/\s+/g, "");
+  if (!input.endsWith("=0")) throw Error("Expected a line with a zero right-hand side: " + text);
+  const lhs = input.slice(0, -2);
+  const term = /([+-]?)(?:(\d+(?:\.\d+)?(?:e[+-]?\d+)?)([xy]?)|([xy]))/iy;
+  const seen = new Set(), values = { x: 0, y: 0, "": 0 };
+  while (term.lastIndex < lhs.length) {
+    const match = term.exec(lhs);
+    if (!match || (match.index && !match[1])) throw Error("Invalid conic term: " + text);
+    const name = match[3] ?? match[4];
+    const value = (match[1] === "-" ? -1 : 1) * Number(match[2] ?? 1);
+    if (seen.has(name) || !Number.isFinite(value)) throw Error("Unexpected conic coefficient: " + text);
+    seen.add(name);
+    values[name] = value;
+  }
+  if (!values.x && !values.y) throw Error("Degenerate displayed line: " + text);
+  return [values.x, values.y, values[""]];
+}
+
 // The LCD formats coordinates to seven significant digits. Check the displayed
 // coordinates and the actual polylines sent to its 2D canvas.
 export async function graphCases({ page, loc, key, menu, field, open, tab, read, observe }, cases, angle) {
@@ -56,10 +77,21 @@ export async function graphCases({ page, loc, key, menu, field, open, tab, read,
         );
     }, w);
   };
+  function projectedFields(r) {
+    const fn = r.functions[0];
+    // A polar curve has one editable radius. The x(t) field only belongs
+    // to a parametric pair, even if it was visible in the previous plot.
+    if (r.plotType === "polar") return { plotType: "polar", y0: fn.expression };
+    return { plotType: r.plotType, x0: fn.xExpression, y0: fn.expression };
+  }
   const functions = async (type, args) => {
     await open(type);
     await tab("functions");
     await set(args);
+    if (type === "graph") {
+      await loc(".ig-window[data-review]").waitFor();
+      await key("exe");
+    }
     await loc(".lcd-content canvas").waitFor();
   };
   const windowRange = async (window) => {
@@ -122,9 +154,7 @@ export async function graphCases({ page, loc, key, menu, field, open, tab, read,
           const fn = r.functions[0];
           await functions(
             projected ? "projected" : "graph",
-            projected
-              ? { plotType: r.plotType, x0: fn.xExpression || "0", y0: fn.expression }
-              : { y0: fn.expression, y1: "" },
+            projected ? projectedFields(r) : { y0: fn.expression, y1: "" },
           );
           await tool("Table of Values");
           await set({
@@ -159,10 +189,10 @@ export async function graphCases({ page, loc, key, menu, field, open, tab, read,
           const groups = {};
           for (const line of lines) {
             const [label, ...rest] = line.trim().split(/\s+/);
-            groups[label] =
-              rest
-                .join(" ")
-                .match(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/gi)
+            const value = rest.join(" ").replaceAll("−", "-");
+            groups[label] = /^(?:d|s|Axis)\d+$/.test(label)
+              ? readConicLine(value)
+              : value.match(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/gi)
                 ?.map(Number) ?? [];
           }
           const result = {};
@@ -193,7 +223,11 @@ export async function graphCases({ page, loc, key, menu, field, open, tab, read,
           if (k["features.center"]) result["features.center"] = groups.C;
           if (k.$asymptoteSlopes)
             result.$asymptoteSlopes = [groups.s1, groups.s2].map(([a, b]) => -a / b).sort((a, b) => a - b);
-          if (k.$directrixX !== undefined) result.$directrixX = -groups.d1[2] / groups.d1[0];
+          if (k.$directrixX !== undefined) {
+            const [a, b, c] = groups.d1;
+            if (!a || b !== 0) throw Error("Expected a vertical directrix");
+            result.$directrixX = -c / a;
+          }
           if (k.$vertexRadius) result.$vertexRadius = Math.hypot(...groups.V1.map((v, i) => v - groups.C[i]));
           return result;
         },
@@ -205,12 +239,7 @@ export async function graphCases({ page, loc, key, menu, field, open, tab, read,
         c.equation,
         k.$curveSamples,
         async () => {
-          const fn = r.functions[0];
-          await functions("projected", {
-            plotType: r.plotType,
-            x0: fn.xExpression || "0",
-            y0: fn.expression,
-          });
+          await functions("projected", projectedFields(r));
           const view = { xMin: r.xMin, xMax: r.xMax, yMin: r.yMin, yMax: r.yMax };
           await windowRange(view);
           const curves = await paths(view);

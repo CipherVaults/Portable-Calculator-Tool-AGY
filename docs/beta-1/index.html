@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101216">
+  <meta name="description" content="Explore Portable Calculator Tool 3.0 Beta 1. Compare instrument finishes, inspect real calculations and get the offline app for Windows, Linux or the web.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Portable Calculator Tool · 3.0 Beta 1</title>
+  <link rel="icon" type="image/png" href="../icons/obsidian/favicon-32x32.png">
+  <link rel="stylesheet" href="showcase.css">
+  <script defer src="showcase.js"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to the calculator</a>
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
+    <symbol id="out" viewBox="0 0 20 20"><path d="M5 15 15 5M5 5h10v10"/></symbol>
+    <symbol id="down" viewBox="0 0 20 20"><path d="M10 2v11m-4.5-4.5L10 13l4.5-4.5M3 14v3h14v-3"/></symbol>
+    <symbol id="arrow" viewBox="0 0 20 20"><path d="M2 10h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="expand" viewBox="0 0 20 20"><path d="M3 8V3h5M3 3l5 5m9 4v5h-5m5 0-5-5M12 3h5v5M8 17H3v-5"/></symbol>
+    <symbol id="close" viewBox="0 0 20 20"><path d="M4 4l12 12m0-12L4 16"/></symbol>
+  </svg>
+  <header>
+    <nav class="wrap mast" aria-label="Main">
+      <a class="brand" href="#top" aria-label="PCT home"><img src="../icons/obsidian/192x192.png" width="192" height="192" alt="">PCT</a>
+      <div class="navlinks">
+        <a href="#scientific">Scientific</a>
+        <a href="#everyday">Everyday</a>
+        <a href="#manual">Manual</a>
+        <a href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/tag/v3.0.0-beta.1">Release notes</a>
+      </div>
+      <a class="external" href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY">GitHub <svg aria-hidden="true"><use href="#out"/></svg></a>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="name">
+      <div class="wrap spread">
+        <div class="intro">
+          <p class="eyebrow">Version 3.0 <span>Beta 1</span></p>
+          <h1 id="name">Portable<br>Calculator Tool</h1>
+          <p class="lead">Split a bill, trace a curve or test a hypothesis. Use all six workspaces offline on your phone or computer.</p>
+          <div class="actions">
+            <a class="button primary" href="../">Open calculator <svg aria-hidden="true"><use href="#out"/></svg></a>
+            <a class="button" href="#download"><svg aria-hidden="true"><use href="#down"/></svg> Download</a>
+          </div>
+          <p class="platforms">Windows <span>·</span> Linux <span>·</span> Web <span>·</span> Free and open source</p>
+        </div>
+        <div class="exhibit">
+          <!-- With u = 303 + 182x and v = 307 − 148y, the cubic is exact. -->
+          <svg class="traces" viewBox="0 0 660 614" aria-hidden="true" fill="none">
+            <defs>
+              <pattern id="minor" x="30" y="11" width="45.5" height="37" patternUnits="userSpaceOnUse">
+                <path d="M45.5 0H0v37" stroke="#737f93" stroke-width=".85"/>
+              </pattern>
+            </defs>
+            <rect width="660" height="614" fill="url(#minor)" opacity=".5"/>
+            <path class="axis" d="M0 307H660M303 0V614"/>
+            <path class="curve" d="M-61 1195 C181.6667 -975.6667 424.3333 1589.6667 667 -581"/>
+            <path class="line" d="M-61 440.2 667 321.8"/>
+            <circle cx="121" cy="307" r="4.5"/>
+            <circle cx="485" cy="307" r="4.5"/>
+          </svg>
+          <fieldset class="finishes">
+            <legend class="sr">Compare AGY-100 Pro finishes</legend>
+            <input class="sr" type="radio" id="obsidian" name="finish" checked>
+            <label for="obsidian">Obsidian</label>
+            <a class="face" data-zoom href="obsidian.png"><img src="obsidian.png" width="890" height="1894" alt="AGY-100 Pro in Obsidian showing the integral of x cubed minus x" fetchpriority="high"><span class="sr">Enlarge calculator</span></a>
+            <input class="sr" type="radio" id="daylight" name="finish">
+            <label for="daylight">Daylight</label>
+            <a class="face" data-zoom href="daylight.png"><img src="daylight.png" width="890" height="1894" alt="AGY-100 Pro in Daylight showing the integral of x cubed minus x" loading="lazy"><span class="sr">Enlarge calculator</span></a>
+            <input class="sr" type="radio" id="retro" name="finish">
+            <label for="retro">Retro Grey</label>
+            <a class="face" data-zoom href="retro.png"><img src="retro.png" width="890" height="1894" alt="AGY-100 Pro in Retro Grey showing the integral of x cubed minus x" loading="lazy"><span class="sr">Enlarge calculator</span></a>
+          </fieldset>
+          <p class="caption">AGY-100 Pro <span>/</span> Choose a finish</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="block wrap" id="scientific" aria-labelledby="tour">
+      <p class="eyebrow">01 <span>Scientific</span></p>
+      <div class="title">
+        <h2 id="tour">From the keypad to the graph</h2>
+        <a href="../?view=scientific">Open Scientific <svg aria-hidden="true"><use href="#out"/></svg></a>
+      </div>
+      <p class="deck">Use the keypad and the large panel together, or keep History open while you calculate. Explore six of the 17 apps on HOME.</p>
+      <div class="tour">
+        <div class="picker" aria-label="Scientific examples">
+          <a id="choose-graph-and-table" href="#graph-and-table">Graph & Table</a>
+          <a id="choose-geometry" href="#geometry">Geometry</a>
+          <a id="choose-surface" href="#surface">3D Graph</a>
+          <a id="choose-statistics" href="#statistics">Statistics</a>
+          <a id="choose-cash-flows" href="#cash-flows">Financial</a>
+          <a id="choose-database" href="#database">Database</a>
+        </div>
+        <figure class="panel" id="graph-and-table">
+          <a class="art" data-zoom href="graph-and-table.png"><img src="graph-and-table.png" width="2944" height="1924" alt="A linked graph, its integral and five rows of sampled values" loading="lazy"><span class="magnify"><svg aria-hidden="true"><use href="#expand"/></svg><span class="sr">Enlarge screenshot</span></span></a>
+          <figcaption>
+            <h3>Measure a shaded area</h3>
+            <p>Plot y₁ = x³ − x and y₂ = x/5 − 0.5. The gold area under the first curve from −1 to 0 is 0.25. The calculator, the larger graph and the table share the same inputs.</p>
+            <a href="../manual/index.html#scientific-graph-table">Read the guide <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          </figcaption>
+        </figure>
+        <figure class="panel" id="geometry">
+          <a class="art" data-zoom href="geometry.png"><img src="geometry.png" width="1472" height="918" alt="A midpoint tracing a green circle on the Geometry canvas, with the recorded coordinates below" loading="lazy"><span class="magnify"><svg aria-hidden="true"><use href="#expand"/></svg><span class="sr">Enlarge screenshot</span></span></a>
+          <figcaption>
+            <h3>Trace the path of a point</h3>
+            <p>P moves on the blue circle. M sits halfway from the center to P, so it traces a smaller circle. The green path shows every position of M. Send the recorded coordinates to a list or a sheet.</p>
+            <a href="../manual/index.html#geometry">Read the guide <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          </figcaption>
+        </figure>
+        <figure class="panel" id="surface">
+          <a class="art" data-zoom href="surface.png"><img src="surface.png" width="1472" height="918" alt="The Daylight instrument shows the cross section of a wave in three dimensions" loading="lazy"><span class="magnify"><svg aria-hidden="true"><use href="#expand"/></svg><span class="sr">Enlarge screenshot</span></span></a>
+          <figcaption>
+            <h3>Cut through a surface</h3>
+            <p>A horizontal plane meets a rippled surface. Move the section through the model and read the contour separately. Change the viewing angle to check where the two meet.</p>
+            <a href="../manual/index.html#graph-3d">Read the guide <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          </figcaption>
+        </figure>
+        <figure class="panel" id="statistics">
+          <a class="art" data-zoom href="statistics.png"><img src="statistics.png" width="1472" height="918" alt="A two-sided one-sample Z test in Retro with both tails shaded" loading="lazy"><span class="magnify"><svg aria-hidden="true"><use href="#expand"/></svg><span class="sr">Enlarge screenshot</span></span></a>
+          <figcaption>
+            <h3>Read both tails of a test</h3>
+            <p>Inspect the estimate, test statistic and p-value together. The blue areas mark the two tails. Open the explanation to review the assumptions behind the test.</p>
+            <a href="../manual/index.html#statistics-lab">Read the guide <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          </figcaption>
+        </figure>
+        <figure class="panel" id="cash-flows">
+          <a class="art" data-zoom href="cash-flows.png"><img src="cash-flows.png" width="1472" height="962" alt="The Financial panel reports two internal rates of return for a three-period cash flow" loading="lazy"><span class="magnify"><svg aria-hidden="true"><use href="#expand"/></svg><span class="sr">Enlarge screenshot</span></span></a>
+          <figcaption>
+            <h3>Find both possible rates</h3>
+            <p>The cash flows −100, 230 and −132 have two internal rates of return. PCT shows both 10% and 20% and lets you inspect the payments that produced them.</p>
+            <a href="../manual/index.html#financial">Read the guide <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          </figcaption>
+        </figure>
+        <figure class="panel" id="database">
+          <a class="art" data-zoom href="database.png"><img src="database.png" width="1472" height="918" alt="The interactive periodic table with hydrogen selected" loading="lazy"><span class="magnify"><svg aria-hidden="true"><use href="#expand"/></svg><span class="sr">Enlarge screenshot</span></span></a>
+          <figcaption>
+            <h3>Look up a value and use it</h3>
+            <p>Select an element on the periodic table, check its source and send the value to a calculation. The Database also includes CODATA 2022 physical constants.</p>
+            <a href="../manual/index.html#database">Read the guide <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+    <section class="paper" id="everyday" aria-labelledby="workspaces">
+      <div class="wrap block">
+        <div class="bill">
+          <div>
+            <p class="eyebrow">02 <span>Everyday</span></p>
+            <h2 id="workspaces">Who pays the extra cent?</h2>
+            <p class="deck">Add a 15% tip to 80 and the total comes to 92. Splitting it three ways means two people pay 30.67 and one pays 30.66. PCT shows the amounts to pay and the average separately.</p>
+            <a href="../?view=percent">Open Percentage <svg aria-hidden="true"><use href="#out"/></svg></a>
+          </div>
+          <div class="example">
+            <a data-zoom class="phone" href="bill.png"><img src="bill.png" width="780" height="1820" alt="Tip and split in the Daylight theme, with the payments that add up to 92" loading="lazy"></a>
+          </div>
+        </div>
+        <div class="daily">
+          <figure>
+            <a class="art" data-zoom href="standard.png"><img src="standard.png" width="1472" height="910" alt="Standard calculator showing 365 divided by 2 and three saved values" loading="lazy"><span class="magnify"><svg aria-hidden="true"><use href="#expand"/></svg><span class="sr">Enlarge screenshot</span></span></a>
+            <figcaption><h3><a href="../?view=standard">Standard <svg aria-hidden="true"><use href="#out"/></svg></a></h3><p>Keep the last result in view and store up to 20 values for later.</p></figcaption>
+          </figure>
+          <figure>
+            <a class="art" data-zoom href="programmer.png"><img src="programmer.png" width="1472" height="918" alt="64-bit Programmer with the hexadecimal value FA30 CC55 selected" loading="lazy"><span class="magnify"><svg aria-hidden="true"><use href="#expand"/></svg><span class="sr">Enlarge screenshot</span></span></a>
+            <figcaption><h3><a href="../?view=programmer">Programmer <svg aria-hidden="true"><use href="#out"/></svg></a></h3><p>Switch bases, flip individual bits and check the same word in four representations.</p></figcaption>
+          </figure>
+          <figure>
+            <a class="art" data-zoom href="units.png"><img src="units.png" width="1472" height="918" alt="The Units workspace shows one kilometre in miles alongside the other units of length" loading="lazy"><span class="magnify"><svg aria-hidden="true"><use href="#expand"/></svg><span class="sr">Enlarge screenshot</span></span></a>
+            <figcaption><h3><a href="../?view=units">Units <svg aria-hidden="true"><use href="#out"/></svg></a></h3><p>Compare conversions across a whole category and inspect the conversion factor.</p></figcaption>
+          </figure>
+          <figure>
+            <a class="art" data-zoom href="date.png"><img src="date.png" width="1472" height="918" alt="Date Difference showing 366 days between the starts of 2024 and 2025" loading="lazy"><span class="magnify"><svg aria-hidden="true"><use href="#expand"/></svg><span class="sr">Enlarge screenshot</span></span></a>
+            <figcaption><h3><a href="../?view=date">Date <svg aria-hidden="true"><use href="#out"/></svg></a></h3><p>Count days across a leap year or plan a deadline with a countdown.</p></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+    <section class="wrap block" id="manual" aria-labelledby="read">
+      <p class="eyebrow">03 <span>Reference</span></p>
+      <div class="title">
+        <h2 id="read">See the keys and the answer</h2>
+        <a href="../manual/index.html">Open the manual <svg aria-hidden="true"><use href="#out"/></svg></a>
+      </div>
+      <p class="deck">Search 44 illustrated chapters offline in any of 12 languages. Check a key sequence, compare a result or look up the method and its limits.</p>
+      <div class="reader">
+        <a class="art" data-zoom href="manual.png"><img src="manual.png" width="1472" height="960" alt="The graph guide shows how to set the window, draw the curve and compare it with a table" loading="lazy"><span class="magnify"><svg aria-hidden="true"><use href="#expand"/></svg><span class="sr">Enlarge screenshot</span></span></a>
+        <a class="phone" data-zoom href="phone-arabic.png"><img src="phone-arabic.png" width="864" height="1794" alt="The Arabic manual shows how to enter one third plus one sixth" loading="lazy"></a>
+      </div>
+      <div class="sources">
+        <a href="../manual/index.html?lang=ar#worksheet-lists" lang="ar" dir="rtl">الحساب والتعديل <svg aria-hidden="true"><use href="#out"/></svg></a>
+        <a href="../manual/index.html?lang=ja#geometry" lang="ja">幾何 <svg aria-hidden="true"><use href="#out"/></svg></a>
+        <a href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/blob/v3.0.0-beta.1/Documentation/SCIENTIFIC_METHODS_AND_LIMITS.md">Methods and limits <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+        <a href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/blob/v3.0.0-beta.1/Documentation/REVIEWER_GUIDE.md">Reviewer guide <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+    </section>
+    <section class="get" id="download" aria-labelledby="install">
+      <div class="block wrap">
+        <p class="eyebrow">04 <span>Download</span></p>
+        <div class="title">
+          <h2 id="install">Get 3.0 Beta 1</h2>
+          <a href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/tag/v3.0.0-beta.1">Full release notes <svg aria-hidden="true"><use href="#out"/></svg></a>
+        </div>
+        <p class="deck">Beta 1 is the default download while final testing continues. Export a project backup before updating. Calculations stay on this device.</p>
+        <div class="downloads">
+          <div>
+            <h3>Windows</h3><p>64-bit PC</p>
+            <a href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/download/v3.0.0-beta.1/portable-calculator-tool-v3.0.0-beta.1-windows-x64-setup.exe">Setup <svg aria-hidden="true"><use href="#down"/></svg></a>
+            <a href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/download/v3.0.0-beta.1/portable-calculator-tool-v3.0.0-beta.1-windows-x64.msi">MSI <svg aria-hidden="true"><use href="#down"/></svg></a>
+            <a href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/download/v3.0.0-beta.1/portable-calculator-tool-v3.0.0-beta.1-windows-portable.zip">Portable ZIP <svg aria-hidden="true"><use href="#down"/></svg></a>
+          </div>
+          <div>
+            <h3>Linux</h3><p>x86-64</p>
+            <a href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/download/v3.0.0-beta.1/portable-calculator-tool-v3.0.0-beta.1-linux-amd64.deb">Debian package <svg aria-hidden="true"><use href="#down"/></svg></a>
+            <a href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/download/v3.0.0-beta.1/portable-calculator-tool-v3.0.0-beta.1-linux-x86_64.AppImage">AppImage <svg aria-hidden="true"><use href="#down"/></svg></a>
+          </div>
+          <div>
+            <h3>Web</h3><p>Phone, tablet or desktop</p>
+            <a href="../">Open calculator <svg aria-hidden="true"><use href="#out"/></svg></a>
+            <a href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/download/v3.0.0-beta.1/portable-calculator-tool-v3.0.0-beta.1-single-file.html">Single HTML file <svg aria-hidden="true"><use href="#down"/></svg></a>
+            <a href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/download/v3.0.0-beta.1/portable-calculator-tool-v3.0.0-beta.1-web-pwa.zip">Self-host ZIP <svg aria-hidden="true"><use href="#down"/></svg></a>
+          </div>
+        </div>
+        <p class="install">On iPhone, open the calculator in Safari and choose <strong>Share → Add to Home Screen</strong>. On Android, use the browser’s install command. Let the first online load finish and try opening the calculator offline.</p>
+        <a class="checksum" href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/download/v3.0.0-beta.1/SHA256SUMS.txt">SHA-256 checksums <svg aria-hidden="true"><use href="#down"/></svg></a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <span>Portable Calculator Tool · © 2026 Ahmed Emara</span>
+    <a href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/blob/v3.0.0-beta.1/LICENSE">Apache 2.0</a>
+    <a href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY">Source code <svg aria-hidden="true"><use href="#out"/></svg></a>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+  <dialog id="viewer" aria-labelledby="description">
+    <div class="bar">
+      <span id="description"></span>
+      <button type="button" id="size">Actual size</button>
+      <button type="button" id="dismiss" aria-label="Close image" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <div class="canvas" tabindex="0" role="region" aria-label="Screenshot"></div>
+  </dialog>
+</body>
+</html>

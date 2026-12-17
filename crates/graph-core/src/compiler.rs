@@ -1,8 +1,17 @@
 //! Expression lexer, recursive-descent parser, and stack-based bytecode compiler
 //! for deterministic `libm`-only `y = f(x)` evaluation.
 #![forbid(unsafe_code)]
+mod exponent;
+mod integration;
 mod levels;
+mod offset;
+mod poles;
 mod quadratic;
+mod tangent;
+mod wave;
+pub use tangent::DerivativeStatus;
+pub(crate) use tangent::{angle_scale, DerivativeEvaluation, DerivativeMethod};
+pub use wave::WaveBand;
 
 use serde::{Deserialize, Serialize};
 
@@ -76,6 +85,7 @@ impl GraphError {
 #[derive(Debug, Clone, PartialEq)]
 enum TokenKind {
     Number(f64),
+    Bound(f64),
     Ident(String),
     Plus,
     Minus,
@@ -96,6 +106,37 @@ enum TokenKind {
 struct Token {
     kind: TokenKind,
     span: GraphSpan,
+}
+
+// Preserve byte offsets in the original expression. A bare e, or one
+// separated from the sign or digits by a space, remains Euler's constant.
+pub(crate) fn exponent_end(src: &[u8], pos: usize) -> usize {
+    if !matches!(src.get(pos), Some(b'e' | b'E')) {
+        return pos;
+    }
+    let tail = &src[pos + 1..];
+    let sign = if tail.starts_with("−".as_bytes()) {
+        '−'.len_utf8()
+    } else {
+        usize::from(matches!(tail.first(), Some(b'+' | b'-')))
+    };
+    let count = tail[sign..]
+        .iter()
+        .take_while(|b| b.is_ascii_digit())
+        .count();
+    if count == 0 {
+        pos
+    } else {
+        pos + 1 + sign + count
+    }
+}
+
+fn ascii_literal(s: &str) -> std::borrow::Cow<'_, str> {
+    if s.contains('−') {
+        std::borrow::Cow::Owned(s.replace('−', "-"))
+    } else {
+        std::borrow::Cow::Borrowed(s)
+    }
 }
 
 fn tokenize(input: &str) -> Result<Vec<Token>, GraphError> {
@@ -154,23 +195,29 @@ fn tokenize(input: &str) -> Result<Vec<Token>, GraphError> {
                     break;
                 }
             }
-            // Scientific exponent only when `e`/`E` is followed by `[+-]?[0-9]+`
-            // so `2e`, `e^x`, `2exp(x)` lex cleanly as implicit multiplication!
-            if i < bytes.len() && (bytes[i] == b'e' || bytes[i] == b'E') {
-                let mut probe = i + 1;
-                if probe < bytes.len() && (bytes[probe] == b'+' || bytes[probe] == b'-') {
-                    probe += 1;
-                }
-                if probe < bytes.len() && bytes[probe].is_ascii_digit() {
-                    i = probe;
-                    while i < bytes.len() && bytes[i].is_ascii_digit() {
-                        i += 1;
-                    }
-                }
+            i = exponent_end(bytes, i);
+            // Implicit multiplication accepts 2π and (2)3. Two bare literals
+            // are ambiguous, especially repeated decimals and pasted digit groups.
+            if let Some(Token {
+                kind: TokenKind::Number(_),
+                span,
+            }) = tokens.last()
+            {
+                let message = if start == span.end {
+                    "Remove the extra decimal point or insert an operator."
+                } else {
+                    "Use an operator between numbers."
+                };
+                return Err(GraphError::new(
+                    "syntax_error",
+                    Some("expression".to_string()),
+                    message.to_string(),
+                    Some(GraphSpan { start, end: i }),
+                ));
             }
             let slice = input.get(start..i).unwrap_or("");
             let span = GraphSpan { start, end: i };
-            let val: f64 = slice.parse().map_err(|_| {
+            let val: f64 = ascii_literal(slice).parse().map_err(|_| {
                 GraphError::new(
                     "syntax_error",
                     Some("expression".to_string()),
@@ -264,6 +311,10 @@ pub enum OpCode {
     Mul,
     Div,
     Pow,
+    /// A non-integer constant power proven to have an odd denominator.
+    OddPower {
+        odd_numerator: bool,
+    },
     Mod,
     Min,
     Max,
@@ -308,6 +359,14 @@ impl CompiledProgram {
         self.ops.len()
     }
 
+    pub(crate) fn ops(&self) -> &[OpCode] {
+        &self.ops
+    }
+
+    pub(crate) fn angle_unit(&self) -> AngleUnit {
+        self.angle_unit
+    }
+
     /// Evaluates the compiled bytecode at `x` with zero heap allocation and
     /// 100% deterministic `libm`-only math (bit-identical across native & wasm32).
     pub fn eval(&self, x: f64) -> f64 {
@@ -315,11 +374,17 @@ impl CompiledProgram {
     }
 
     pub(crate) fn eval_pair(&self, x: f64, y: f64) -> f64 {
+        self.eval_observed(x, y, |_| {})
+    }
+
+    // Only quadrature records which powers and exponentials survive
+    // rounding. Other users keep the ordinary allocation-free evaluator.
+    fn eval_observed(&self, x: f64, y: f64, observed: impl Fn(usize)) -> f64 {
         let mut stack = [0.0_f64; MAX_STACK];
         let mut sp = 0usize;
         let unit = self.angle_unit;
 
-        for &op in &self.ops {
+        for (index, &op) in self.ops.iter().enumerate() {
             match op {
                 OpCode::PushConst(v) => {
                     if sp >= MAX_STACK {
@@ -363,12 +428,16 @@ impl CompiledProgram {
                     sp -= 1;
                     stack[sp - 1] /= stack[sp];
                 }
-                OpCode::Pow => {
+                OpCode::Pow | OpCode::OddPower { .. } => {
                     if sp < 2 {
                         return f64::NAN;
                     }
                     sp -= 1;
-                    stack[sp - 1] = libm::pow(stack[sp - 1], stack[sp]);
+                    let base = stack[sp - 1];
+                    stack[sp - 1] = op.power(base, stack[sp]);
+                    if base == 0.0 || stack[sp - 1] != 0.0 {
+                        observed(index);
+                    }
                 }
                 OpCode::Mod => {
                     if sp < 2 {
@@ -509,6 +578,9 @@ impl CompiledProgram {
                         return f64::NAN;
                     }
                     stack[sp - 1] = libm::exp(stack[sp - 1]);
+                    if stack[sp - 1] != 0.0 {
+                        observed(index);
+                    }
                 }
                 OpCode::Sqrt => {
                     if sp < 1 {
@@ -664,8 +736,20 @@ fn is_infix_ident(name: &str) -> bool {
 
 fn can_start_implicit_factor(tok: &Token) -> bool {
     match &tok.kind {
-        TokenKind::Number(_) | TokenKind::LParen | TokenKind::Sqrt | TokenKind::Cbrt => true,
+        TokenKind::Number(_)
+        | TokenKind::Bound(_)
+        | TokenKind::LParen
+        | TokenKind::Sqrt
+        | TokenKind::Cbrt => true,
         TokenKind::Ident(name) => !is_infix_ident(name),
+        _ => false,
+    }
+}
+
+fn is_tight_implicit_factor(tok: &Token) -> bool {
+    match &tok.kind {
+        TokenKind::Bound(_) => true,
+        TokenKind::Ident(name) => !is_infix_ident(name) && function_arity(name).is_none(),
         _ => false,
     }
 }
@@ -704,6 +788,7 @@ fn function_arity(name: &str) -> Option<(usize, OpCode)> {
 }
 
 struct Compiler<'a> {
+    exponents: Option<exponent::Exponents<'a>>,
     tokens: &'a [Token],
     variables: Option<[&'a str; 2]>,
     pos: usize,
@@ -766,6 +851,7 @@ impl<'a> Compiler<'a> {
             | OpCode::Mul
             | OpCode::Div
             | OpCode::Pow
+            | OpCode::OddPower { .. }
             | OpCode::Mod
             | OpCode::Min
             | OpCode::Max => {
@@ -773,6 +859,11 @@ impl<'a> Compiler<'a> {
             }
             _ => {}
         }
+        let op = if let Some(checker) = &mut self.exponents {
+            checker.track(op, span)
+        } else {
+            op
+        };
         self.ops.push(op);
         Ok(())
     }
@@ -816,80 +907,17 @@ impl<'a> Compiler<'a> {
     }
 
     fn parse_add_sub(&mut self, depth: usize) -> Result<GraphSpan, GraphError> {
-        let mut span = self.parse_mul_div(depth)?;
-        while let Some(tok) = self.peek() {
-            match tok.kind {
-                TokenKind::Plus => {
-                    self.pos += 1;
-                    let rspan = self.parse_mul_div(depth)?;
-                    span = GraphSpan {
-                        start: span.start,
-                        end: rspan.end,
-                    };
-                    self.emit(OpCode::Add, span)?;
-                }
-                TokenKind::Minus => {
-                    self.pos += 1;
-                    let rspan = self.parse_mul_div(depth)?;
-                    span = GraphSpan {
-                        start: span.start,
-                        end: rspan.end,
-                    };
-                    self.emit(OpCode::Sub, span)?;
-                }
-                _ => break,
-            }
-        }
-        Ok(span)
+        self.parse_expr(0, depth)
     }
 
-    fn parse_mul_div(&mut self, depth: usize) -> Result<GraphSpan, GraphError> {
-        let mut span = self.parse_unary(depth)?;
-        while let Some(tok) = self.peek() {
-            match &tok.kind {
-                TokenKind::Star => {
-                    self.pos += 1;
-                    let rspan = self.parse_unary(depth)?;
-                    span = GraphSpan {
-                        start: span.start,
-                        end: rspan.end,
-                    };
-                    self.emit(OpCode::Mul, span)?;
-                }
-                TokenKind::Slash => {
-                    self.pos += 1;
-                    let rspan = self.parse_unary(depth)?;
-                    span = GraphSpan {
-                        start: span.start,
-                        end: rspan.end,
-                    };
-                    self.emit(OpCode::Div, span)?;
-                }
-                TokenKind::Ident(name) if name == "mod" => {
-                    self.pos += 1;
-                    let rspan = self.parse_unary(depth)?;
-                    span = GraphSpan {
-                        start: span.start,
-                        end: rspan.end,
-                    };
-                    self.emit(OpCode::Mod, span)?;
-                }
-                _ if can_start_implicit_factor(tok) => {
-                    // Implicit multiplication: `2x`, `3sin(x)`, `2pi`, `(x+1)(x-1)`
-                    let rspan = self.parse_unary(depth)?;
-                    span = GraphSpan {
-                        start: span.start,
-                        end: rspan.end,
-                    };
-                    self.emit(OpCode::Mul, span)?;
-                }
-                _ => break,
-            }
-        }
-        Ok(span)
-    }
-
-    fn parse_unary(&mut self, depth: usize) -> Result<GraphSpan, GraphError> {
+    /// Pratt parser matching scientific Calculate precedence (OS 2.20 p. 299):
+    /// - 4: `+`, `-` (left-associative)
+    /// - 5: `*`, `/`, `mod` (left-associative)
+    /// - 8: implicit multiplication before `(`, function call, `√`, `∛`, literal
+    /// - 9: unary prefix `+`, `-`, `√`, `∛`
+    /// - 10: tight implicit multiplication before variable, constant, or bound parameter
+    /// - 12: `^` (right-associative)
+    fn parse_expr(&mut self, min_prec: u8, depth: usize) -> Result<GraphSpan, GraphError> {
         let Some(tok) = self.peek() else {
             return Err(GraphError::new(
                 "syntax_error",
@@ -898,74 +926,94 @@ impl<'a> Compiler<'a> {
                 None,
             ));
         };
-        match tok.kind {
+        let mut span = match tok.kind {
             TokenKind::Plus => {
                 let start = tok.span.start;
                 self.check_depth(depth + 1, tok.span)?;
                 self.pos += 1;
-                let rspan = self.parse_unary(depth + 1)?;
-                Ok(GraphSpan {
+                let rspan = self.parse_expr(9, depth + 1)?;
+                GraphSpan {
                     start,
                     end: rspan.end,
-                })
+                }
             }
             TokenKind::Minus => {
                 let start = tok.span.start;
                 self.check_depth(depth + 1, tok.span)?;
                 self.pos += 1;
-                let rspan = self.parse_unary(depth + 1)?;
-                let span = GraphSpan {
+                let rspan = self.parse_expr(9, depth + 1)?;
+                let full = GraphSpan {
                     start,
                     end: rspan.end,
                 };
-                self.emit(OpCode::Neg, span)?;
-                Ok(span)
+                self.emit(OpCode::Neg, full)?;
+                full
             }
             TokenKind::Sqrt => {
                 let start = tok.span.start;
                 self.check_depth(depth + 1, tok.span)?;
                 self.pos += 1;
-                let rspan = self.parse_unary(depth + 1)?;
-                let span = GraphSpan {
+                let rspan = self.parse_expr(9, depth + 1)?;
+                let full = GraphSpan {
                     start,
                     end: rspan.end,
                 };
-                self.emit(OpCode::Sqrt, span)?;
-                Ok(span)
+                self.emit(OpCode::Sqrt, full)?;
+                full
             }
             TokenKind::Cbrt => {
                 let start = tok.span.start;
                 self.check_depth(depth + 1, tok.span)?;
                 self.pos += 1;
-                let rspan = self.parse_unary(depth + 1)?;
-                let span = GraphSpan {
+                let rspan = self.parse_expr(9, depth + 1)?;
+                let full = GraphSpan {
                     start,
                     end: rspan.end,
                 };
-                self.emit(OpCode::Cbrt, span)?;
-                Ok(span)
+                self.emit(OpCode::Cbrt, full)?;
+                full
             }
-            _ => self.parse_power(depth),
-        }
-    }
+            _ => self.parse_postfix(depth)?,
+        };
 
-    fn parse_power(&mut self, depth: usize) -> Result<GraphSpan, GraphError> {
-        let bspan = self.parse_postfix(depth)?;
-        if let Some(tok) = self.peek() {
-            if tok.kind == TokenKind::Caret {
-                self.check_depth(depth + 1, tok.span)?;
-                self.pos += 1;
-                // Right-associative: `2^3^2 = 2^(3^2)` and `e^-x = e^(-x)`
-                let espan = self.parse_unary(depth + 1)?;
-                let span = GraphSpan {
-                    start: bspan.start,
-                    end: espan.end,
-                };
-                self.emit(OpCode::Pow, span)?;
-                return Ok(span);
+        while let Some(tok) = self.peek() {
+            let (priority, op, implied, right_assoc) = match &tok.kind {
+                TokenKind::Plus => (4, OpCode::Add, false, false),
+                TokenKind::Minus => (4, OpCode::Sub, false, false),
+                TokenKind::Star => (5, OpCode::Mul, false, false),
+                TokenKind::Slash => (5, OpCode::Div, false, false),
+                TokenKind::Ident(name) if name == "mod" => (5, OpCode::Mod, false, false),
+                TokenKind::Caret => (12, OpCode::Pow, false, true),
+                _ if can_start_implicit_factor(tok) => (
+                    if is_tight_implicit_factor(tok) { 10 } else { 8 },
+                    OpCode::Mul,
+                    true,
+                    false,
+                ),
+                _ => break,
+            };
+            if priority < min_prec {
+                break;
             }
+            let op_span = tok.span;
+            if !implied {
+                self.pos += 1;
+            }
+            let next_depth = if right_assoc {
+                self.check_depth(depth + 1, op_span)?;
+                depth + 1
+            } else {
+                depth
+            };
+            let next_min = if right_assoc { priority } else { priority + 1 };
+            let rspan = self.parse_expr(next_min, next_depth)?;
+            span = GraphSpan {
+                start: span.start,
+                end: rspan.end,
+            };
+            self.emit(op, span)?;
         }
-        Ok(bspan)
+        Ok(span)
     }
 
     fn parse_postfix(&mut self, depth: usize) -> Result<GraphSpan, GraphError> {
@@ -1007,7 +1055,7 @@ impl<'a> Compiler<'a> {
         };
 
         match &tok.kind {
-            TokenKind::Number(val) => {
+            TokenKind::Number(val) | TokenKind::Bound(val) => {
                 self.emit(OpCode::PushConst(*val), tok.span)?;
                 Ok(tok.span)
             }
@@ -1186,10 +1234,15 @@ pub(crate) fn compile_variables(
     let mut tokens = tokenize(expression)?;
     for token in &mut tokens {
         if let TokenKind::Ident(name) = &token.kind {
-            if let Some((_, value)) = bindings
-                .iter()
-                .find(|(id, _)| name.eq_ignore_ascii_case(id))
-            {
+            if let Some((_, value)) = bindings.iter().find(|(id, _)| {
+                // Uppercase coordinate/constant names are valid coefficients.
+                // Preserve the lowercase independent variables and Euler constant.
+                if matches!(*id, "X" | "T" | "Y" | "E") {
+                    expression.get(token.span.start..token.span.end) == Some(*id)
+                } else {
+                    name.eq_ignore_ascii_case(id)
+                }
+            }) {
                 if !value.is_finite() {
                     return Err(GraphError::new(
                         "invalid_binding",
@@ -1198,7 +1251,7 @@ pub(crate) fn compile_variables(
                         Some(token.span),
                     ));
                 }
-                token.kind = TokenKind::Number(*value);
+                token.kind = TokenKind::Bound(*value);
             }
         }
     }
@@ -1211,6 +1264,13 @@ pub(crate) fn compile_variables(
         ));
     }
     let mut compiler = Compiler {
+        exponents: tokens
+            .iter()
+            .any(|tok| {
+                matches!(&tok.kind, TokenKind::Caret)
+                    || matches!(&tok.kind, TokenKind::Ident(name) if name=="pow")
+            })
+            .then(|| exponent::Exponents::new(expression)),
         tokens: &tokens,
         variables,
         pos: 0,
@@ -1238,6 +1298,7 @@ pub(crate) fn compile_variables(
             Some(extra.span),
         ));
     }
+    offset::cancel_offsets(&mut compiler.ops);
     Ok(CompiledProgram {
         ops: compiler.ops,
         angle_unit,

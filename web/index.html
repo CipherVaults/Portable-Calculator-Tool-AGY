@@ -2,16 +2,20 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="pct-build" content="development">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0E0F12">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Portable Calculator Tool · offline · local</title>
+  <link rel="manifest" href="./manifest.webmanifest" data-launcher data-obsidian="./manifest.webmanifest" data-daylight="./manifest-daylight.webmanifest" data-retro="./manifest-retro.webmanifest" data-obsidian-on-daylight="./manifest-obsidian-on-daylight.webmanifest" data-obsidian-on-retro="./manifest-obsidian-on-retro.webmanifest" data-daylight-on-obsidian="./manifest-daylight-on-obsidian.webmanifest" data-daylight-on-retro="./manifest-daylight-on-retro.webmanifest" data-retro-on-obsidian="./manifest-retro-on-obsidian.webmanifest" data-retro-on-daylight="./manifest-retro-on-daylight.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/obsidian/apple-touch-icon.png" data-launcher data-obsidian="./icons/obsidian/apple-touch-icon.png" data-daylight="./icons/daylight/apple-touch-icon.png" data-retro="./icons/retro/apple-touch-icon.png">
+  <link rel="icon" type="image/x-icon" href="./icons/obsidian/favicon.ico" data-launcher data-obsidian="./icons/obsidian/favicon.ico" data-daylight="./icons/daylight/favicon.ico" data-retro="./icons/retro/favicon.ico">
+  <link rel="icon" sizes="32x32" type="image/png" href="./icons/obsidian/favicon-32x32.png" data-launcher data-obsidian="./icons/obsidian/favicon-32x32.png" data-daylight="./icons/daylight/favicon-32x32.png" data-retro="./icons/retro/favicon-32x32.png">
   <script src="./src/prepaint.js"></script>
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" type="image/png" href="./icons/128x128.png">
   <link rel="stylesheet" href="./styles/tokens.css">
+  <link rel="stylesheet" href="./styles/launch.css">
   <link rel="stylesheet" href="./styles/base.css">
   <link rel="stylesheet" href="./styles/shell.css">
   <link rel="stylesheet" href="./styles/components.css">
@@ -21,15 +25,18 @@
   <link rel="stylesheet" href="./styles/retro-win95.css">
   <link rel="stylesheet" href="./styles/instrument-graph.css">
   <link rel="stylesheet" href="./styles/lcd.css">
+  <link rel="stylesheet" href="./styles/platform.css">
   <script type="module" src="./src/main.js"></script>
 </head>
 <body>
 <a class="skip-link" id="skipToMainLink" href="#mainWorkspace" data-i18n="a11y.skipToMain">Skip to calculator</a>
+<template id="mathNamespace"><math></math></template>
 <div class="app">
   <header class="header" id="appHeader">
     <div class="desktop-titlebar" id="desktopTitlebar">
       <div class="header-brand" id="titlebarDragRegion">
-        <span class="app-theme-icon-slot" id="appThemeIcon" aria-hidden="true"></span>
+        <img class="app-icon" id="appThemeIcon" src="./icons/icon-obsidian.svg" data-terminal="./icons/icon-obsidian.svg" data-daylight="./icons/icon-daylight.svg" data-retro="./icons/icon-retro.svg" width="24" height="24" alt="" draggable="false">
+        <select id="phoneWorkspace" class="phone-switch" aria-label="Calculator tool" data-i18n-aria-label="access.toolTabs"></select>
         <div class="header-brand-text">
           <h1 class="desktop-titlebar-title">PCT</h1>
         </div>
@@ -48,29 +55,29 @@
           <button class="tool-tab" id="tabPercentBtn" data-tool-tab="percent" type="button" role="tab" aria-selected="false" aria-controls="tool-percent" data-i18n="tool.percent">Percentage</button>
         </div>
         <div class="header-actions">
-          <button class="utility-btn mini-launch-btn" id="miniPopoutBtn" type="button" title="Open Mini Calculator Pop-Out (Ctrl+Shift+M)" data-i18n-title="access.miniPopOut" data-i18n="action.mini">Mini ↗</button>
+          <template data-native-controls><button class="utility-btn mini-launch-btn" id="miniPopoutBtn" type="button" title="Open Mini Calculator Pop-Out (Ctrl+Shift+M)" data-i18n-title="access.miniPopOut" data-i18n="action.mini">Mini ↗</button></template>
           <button class="utility-btn palette-trigger-btn" id="paletteBtn" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Find (Ctrl+K)" data-i18n-title="access.find" data-i18n-aria-label="palette.trigger"><span class="palette-trigger-label">Ctrl+K</span></button>
           <button class="utility-btn dock-toggle-btn" id="historyDockToggleBtn" type="button" aria-expanded="true" aria-controls="rightHistoryDock" title="Toggle History &amp; Memory Dock (Ctrl+H)" data-i18n-title="access.dockToggle" data-i18n-aria-label="dock.toggle"><span class="dock-toggle-icon" id="dockToggleIcon" aria-hidden="true"></span></button>
           <button class="utility-btn icon-only-btn" id="settingsBtn" type="button" title="Settings" data-i18n-title="modal.settings.title" aria-label="Settings" data-i18n-aria-label="action.settings"><span class="btn-icon-slot" id="settingsBtnIcon" aria-hidden="true"></span></button>
           <button class="utility-btn" id="shortcutsBtn" type="button" aria-label="Help and Shortcuts" data-i18n-aria-label="access.help" title="Keyboard Shortcuts &amp; Quick Help (?)" data-i18n-title="access.helpShortcut" data-i18n="action.help">Help</button>
-          <button class="utility-btn" id="manualTopBtn" type="button" title="Open Offline User Manual (F1)" data-i18n-title="access.manualShortcut"><span class="btn-icon-slot" id="manualTopIcon" aria-hidden="true"></span><span data-i18n="action.manual">Manual</span></button>
+          <button class="utility-btn" id="manualTopBtn" type="button" title="Open Offline User Manual" data-i18n-title="access.manualShortcut"><span class="btn-icon-slot" id="manualTopIcon" aria-hidden="true"></span><span data-i18n="action.manual">Manual</span></button>
         </div>
       </div>
-      <div class="win-captions" id="winCaptions" dir="ltr" aria-label="Window controls" data-i18n-aria-label="access.windowControls">
+      <template data-native-controls><div class="win-captions" id="winCaptions" dir="ltr" aria-label="Window controls" data-i18n-aria-label="access.windowControls">
         <button class="win-caption-btn" id="winMinBtn" type="button" aria-label="Minimize" data-i18n-aria-label="window.minimize"><span class="win-cap-glyph" id="winMinGlyph" aria-hidden="true">—</span></button>
         <button class="win-caption-btn" id="winMaxBtn" type="button" aria-label="Maximize" data-i18n-aria-label="window.maximize"><span class="win-cap-glyph" id="winMaxGlyph" aria-hidden="true">□</span></button>
         <button class="win-caption-btn win-caption-close" id="winCloseBtn" type="button" aria-label="Close" data-i18n-aria-label="window.close"><span class="win-cap-glyph" id="winCloseGlyph" aria-hidden="true">✕</span></button>
-      </div>
+      </div></template>
     </div>
   </header>
 
-  <!-- Compact Mini Pop-Out Header (visible only in Mini mode — single sleek 38px bar with normal OS captions) -->
-  <div class="mini-header-bar" id="miniHeaderBar">
+  <!-- Compact Mini Pop-Out Header (visible only in Mini mode — single 36px bar with normal OS captions) -->
+  <template data-native-controls><div class="mini-header-bar" id="miniHeaderBar">
     <div class="mini-header-start" id="miniDragRegion">
-      <span class="app-theme-icon-slot mini-app-icon-slot" id="miniThemeIcon" aria-hidden="true"></span>
+      <img class="app-icon mini-app-icon-slot" id="miniThemeIcon" src="./icons/icon-obsidian.svg" data-terminal="./icons/icon-obsidian.svg" data-daylight="./icons/icon-daylight.svg" data-retro="./icons/icon-retro.svg" width="18" height="18" alt="" draggable="false">
       <div class="tool-tabs mini-mode-tabs" role="tablist" aria-label="Mini calculator mode" data-i18n-aria-label="access.miniMode">
-        <button class="tool-tab active" id="miniTabStandardBtn" type="button" role="tab" aria-selected="true" data-i18n="mini.basic">Basic</button>
-        <button class="tool-tab" id="miniTabScientificBtn" type="button" role="tab" aria-selected="false" data-i18n="mini.sciPro">Sci Pro</button>
+        <button class="tool-tab active" id="miniTabStandardBtn" type="button" role="tab" aria-selected="true" aria-controls="tool-standard" title="Basic" data-i18n-title="mini.basic"><span data-i18n="mini.basic">Basic</span></button>
+        <button class="tool-tab" id="miniTabScientificBtn" type="button" role="tab" aria-selected="false" aria-controls="tool-scientific" title="Scientific Pro · AGY-100 PRO" data-i18n-title="mini.advanced"><span class="mini-full" data-i18n="tool.scientific">Scientific</span><span class="mini-short" data-i18n="mini.sciPro">Sci</span></button>
       </div>
     </div>
     <div class="mini-header-actions">
@@ -84,7 +91,7 @@
       <button class="win-caption-btn" id="miniWinMaxBtn" type="button" aria-label="Maximize" data-i18n-aria-label="window.maximize"><span class="win-cap-glyph" id="miniWinMaxGlyph" aria-hidden="true">□</span></button>
       <button class="win-caption-btn win-caption-close" id="miniWinCloseBtn" type="button" aria-label="Close" data-i18n-aria-label="window.close"><span class="win-cap-glyph" id="miniWinCloseGlyph" aria-hidden="true">✕</span></button>
     </div>
-  </div>
+  </div></template>
 
   <section class="rescue-panel hidden" id="rescuePanel" role="alert">
     <h2 class="rescue-title" data-i18n="rescue.title">WebAssembly Engine Unavailable</h2>
@@ -95,6 +102,10 @@
   <main id="mainWorkspace" tabindex="-1">
     <div id="miniLaunchStatus" class="settings-status hidden" role="status" aria-live="polite"></div>
     <div class="store-safety-banner hidden" id="storeSafetyBanner" role="alert"></div>
+    <div class="session-persist-banner hidden" id="sessionPersistBanner" role="status" aria-live="polite" aria-atomic="true">
+      <span class="session-persist-text" id="sessionPersistText"></span>
+      <button class="utility-btn session-persist-export-btn" id="sessionPersistExportBtn" type="button" data-i18n="persist.exportRecovery">Export Recovery JSON</button>
+    </div>
     <nav class="quick-nav" id="quickNav" aria-label="Jump to calculator" data-i18n-aria-label="access.jumpCalculator"></nav>
 
     <div class="sr-only" id="layoutLiveStatus" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -148,16 +159,16 @@
           <div class="std-instrument-body">
             <div class="calc-screen std-hero-screen">
               <div class="calc-expr-line num-ltr" id="stdExprLine">&nbsp;</div>
-              <div class="calc-display-value num-ltr" id="stdDisplay" role="status" aria-live="polite">0</div>
+              <div class="calc-display-value num-ltr" id="stdDisplay" tabindex="-1" role="status" aria-live="polite">0</div>
               <div class="calc-screen-error hidden" id="stdError" role="alert"></div>
             </div>
             <div class="calc-mem-bar" role="group" aria-label="Standard memory toolbar" data-i18n-aria-label="access.stdMem">
-              <button class="calc-mem-btn" id="stdMemMc" type="button" data-std-key="mc" disabled>MC</button>
-              <button class="calc-mem-btn" id="stdMemMr" type="button" data-std-key="mr" disabled>MR</button>
-              <button class="calc-mem-btn" id="stdMemMPlus" type="button" data-std-key="m_plus">M+</button>
-              <button class="calc-mem-btn" id="stdMemMMinus" type="button" data-std-key="m_minus">M−</button>
-              <button class="calc-mem-btn" id="stdMemMs" type="button" data-std-key="ms">MS</button>
-              <button class="calc-mem-btn" id="stdMemDrawerBtn" type="button" aria-expanded="false">M▾ (0)</button>
+              <button class="calc-mem-btn" id="stdMemMc" type="button" dir="ltr" title="Clear all memory slots" data-i18n-title="std.memoryClear" data-std-key="mc" disabled>MC</button>
+              <button class="calc-mem-btn" id="stdMemMr" type="button" dir="ltr" title="Recall the latest saved value" data-i18n-title="std.memoryRecall" data-std-key="mr" disabled>MR</button>
+              <button class="calc-mem-btn" id="stdMemMPlus" type="button" dir="ltr" title="Add to the latest saved value" data-i18n-title="std.memoryAdd" data-std-key="m_plus">M+</button>
+              <button class="calc-mem-btn" id="stdMemMMinus" type="button" dir="ltr" title="Subtract from the latest saved value" data-i18n-title="std.memorySubtract" data-std-key="m_minus">M−</button>
+              <button class="calc-mem-btn" id="stdMemMs" type="button" dir="ltr" title="Save this value in a new slot" data-i18n-title="std.memoryStore" data-std-key="ms">MS</button>
+              <button class="calc-mem-btn" id="stdMemDrawerBtn" type="button" dir="ltr" aria-controls="dockMemoryPane" aria-expanded="false" data-i18n-title="std.memoryTitle">M<span id="stdMemoryCount">0</span></button>
             </div>
             <div class="std-keypad" role="group" aria-label="Standard calculator keypad" data-i18n-aria-label="access.stdKeys">
               <button class="calc-key calc-key-op" type="button" data-std-key="percent" aria-label="Percent" data-i18n-aria-label="access.percent">%</button>
@@ -200,34 +211,71 @@
     <!-- =================================================================== -->
     <section class="tool-view hidden" id="tool-scientific" role="tabpanel" aria-labelledby="tabScientificBtn">
       <nav class="instrument-phone-nav">
-        <button id="sciPhoneWorkspaces" type="button" aria-expanded="false" aria-controls="mainToolTabs"><span aria-hidden="true">☰</span> <span data-i18n="lcd.workspaces">Workspaces</span></button>
-        <button id="sciPhoneZoom" type="button" aria-pressed="false" data-i18n-aria-label="modal.settings.textSize">⊕</button>
-        <strong data-i18n="tool.scientific">Scientific Pro</strong>
+        <button type="button" id="sciPhoneWorkspaces" aria-expanded="false" aria-controls="appHeader" data-i18n-title="lcd.workspaces">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg>
+          <span data-i18n="sci.barSwitch">Switch</span>
+        </button>
+        <button type="button" id="sciPhoneZoom" aria-pressed="false" aria-controls="card-scientific" data-i18n-title="sci.largeKeys">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5M7 10.5h7"/><path class="zoom-plus" d="M10.5 7v7"/></svg>
+          <span data-i18n="sci.barZoom">Zoom</span>
+        </button>
+        <button type="button" id="phoneCompanionBtn" aria-controls="sciRightWorkbench" aria-expanded="false" data-i18n-title="platform.companion">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2.5"/><path d="M12 5v14m4-10h2m-2 4h2"/></svg>
+          <span data-i18n="sci.barPanel">Panel</span>
+        </button>
+        <button type="button" id="phoneHistoryBtn" aria-controls="rightHistoryDock" data-i18n-title="label.history">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v5h5M3.6 9a9 9 0 1 1-.25 5.5M12 7v5l3.5 2"/></svg>
+          <span data-i18n="sci.barHistory">History</span>
+        </button>
+        <button type="button" id="phoneSettingsBtn" data-i18n-title="action.settings">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h3m5 0h10M3 12h10m5 0h3M3 18h4m5 0h9"/><circle cx="8.5" cy="6" r="2.2"/><circle cx="15.5" cy="12" r="2.2"/><circle cx="9.5" cy="18" r="2.2"/></svg>
+          <span data-i18n="sci.barSettings">Settings</span>
+        </button>
       </nav>
-      <div class="instrument-zoom-bar"><button type="button" id="sciRestoreFace" aria-controls="card-scientific">⊖ 100%</button></div>
       <div class="sci-workbench-layout" id="sciWorkbenchLayout" data-wb-tab="graph">
         <div class="instrument-slot">
+          <div class="instrument-zoom-bar">
+            <button type="button" id="sciRestoreFace" aria-controls="card-scientific">
+              <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5M8 12h8"/></svg>
+              <span data-i18n="sci.regularKeys">Standard layout</span>
+            </button>
+          </div>
           <article class="calc-section sci-hw-scope" id="card-scientific" data-calc="scientific" dir="ltr">
             <div class="instrument-glass" aria-hidden="true"></div>
             <div class="instrument-brand" aria-hidden="true"><strong>PCT</strong><span>AGY-100 PRO</span></div>
-            <div class="instrument-lcd" id="sciLcd">
+            <div class="instrument-lcd" id="sciLcd" role="group" aria-labelledby="sciLcdStatus" tabindex="-1">
               <div id="sciLcdStatus"></div>
               <div id="sciLcdViewport">
                 <div id="sciWorksheet">
                   <label class="sr-only" for="sciExprInput" data-i18n="sci.exprLabel">Expression</label>
-                  <input class="num-ltr" type="text" id="sciExprInput" autocomplete="off" spellcheck="false" dir="ltr" data-i18n-placeholder="sci.exprPlaceholder">
+                  <input class="num-ltr" type="text" id="sciExprInput" inputmode="none" autocomplete="off" spellcheck="false" dir="ltr" data-i18n-placeholder="sci.exprPlaceholder">
                   <button id="sciEvalBtn" type="button" data-i18n="sci.evalBtn">Evaluate</button>
                   <div class="num-ltr" id="sciDisplay" role="status" aria-live="polite">0</div>
                   <div class="hidden" id="sciError" role="alert"></div>
                 </div>
               </div>
               <div id="sciLcdSoftbar"></div>
+              <div class="lcd-signature" aria-hidden="true" dir="ltr">
+                <div class="lcd-wordmark">
+                  <img src="./icons/icon-obsidian.svg" class="lcd-obsidian" alt="">
+                  <img src="./icons/icon-daylight.svg" class="lcd-daylight" alt="">
+                  <img src="./icons/icon-retro.svg" class="lcd-retro" alt="">
+                  <strong>PCT</strong>
+                </div>
+                <span>Portable Calculator Tool</span>
+              </div>
             </div>
-            <span class="instrument-imprint" aria-hidden="true">NATURAL DISPLAY · 34-DIGIT RUST CORE</span>
+            <span class="instrument-imprint" aria-hidden="true">NATURAL DISPLAY · DECIMAL34 &amp; BINARY64 CORE</span>
             <div class="instrument-yoke" aria-hidden="true"></div>
             <div class="instrument-rocker" aria-hidden="true"></div>
             <div class="instrument-deck"></div>
           </article>
+          <div class="instrument-zoom-bar">
+            <button type="button" id="sciShowDisplay" aria-controls="sciLcd">
+              <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16m-8 16V8m-6 6 6-6 6 6"/></svg>
+              <span data-i18n="sci.showDisplay">Show display</span>
+            </button>
+          </div>
         </div>
 
         <!-- Vertical Splitter Grab Handle (ArtCraft 02A) -->
@@ -235,6 +283,41 @@
 
         <!-- Synchronized Right Scientific Workbench (ArtCraft 02A: Archival White Graph + Side-by-Side Functions & Value Table) -->
         <section class="sci-right-workbench" id="sciRightWorkbench" aria-label="Scientific Pro Workbench" data-i18n-aria-label="access.sciBench">
+          <div class="companion-header">
+            <div class="companion-nav">
+              <button type="button" id="phoneInstrumentBtn" class="utility-btn" data-i18n-title="access.jumpCalculator" data-i18n-aria-label="access.jumpCalculator">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M8 6h8v4H8zM9 14h.3m5.5 0h.3M9 18h.3m5.5 0h.3"/></svg>
+              </button>
+              <button type="button" id="companionBackBtn" class="utility-btn">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l-7 7 7 7M3 12h17"/></svg>
+                <span data-i18n="db.back">Back</span>
+              </button>
+              <button type="button" id="companionHomeBtn" class="utility-btn" data-i18n-title="lcd.apps" data-i18n-aria-label="lcd.apps">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-7v-6h-4v6H3z"/></svg>
+              </button>
+              <span id="companionDocument"></span>
+            </div>
+            <div class="companion-tools">
+              <div class="companion-modes" role="group" data-i18n-aria-label="platform.companion">
+                <button id="companionLinkBtn" type="button" aria-pressed="true" data-i18n-title="platform.followTip" aria-describedby="companionLinkHint">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6m-5-1 3.6-3.6a4.25 4.25 0 0 1 6 6L16 14m-2 2-3.6 3.6a4.25 4.25 0 0 1-6-6L8 10"/></svg>
+                  <span data-i18n="platform.follow">Linked</span>
+                </button>
+                <button id="companionPinBtn" type="button" aria-pressed="false" data-i18n-title="platform.pinTip" aria-describedby="companionPinHint">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="7.5" height="16" rx="1.5"/><rect x="14" y="4" width="7.5" height="16" rx="1.5"/></svg>
+                  <span data-i18n="platform.pin">Independent</span>
+                </button>
+              </div>
+              <button id="companionSettingsBtn" aria-controls="sciWbSettings" aria-expanded="false" type="button" class="utility-btn" data-i18n-title="platform.instrumentSettings" data-i18n-aria-label="platform.instrumentSettings">
+                <svg class="settings-sliders" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9m4 0h5M3 12h4m4 0h10M3 18h11m4 0h3"/><circle cx="14" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg>
+                <svg class="settings-done" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>
+                <span data-i18n="sci.barSettings">Settings</span>
+              </button>
+            </div>
+            <span id="companionLinkHint" data-i18n="platform.followTip" hidden></span>
+            <span id="companionPinHint" data-i18n="platform.pinTip" hidden></span>
+          </div>
+          <section id="sciWbSettings" aria-labelledby="sciWbSettingsTitle" hidden></section>
           <div class="sci-wb-topbar">
             <div class="sci-wb-tabs" role="tablist" aria-label="Scientific workbench panels" data-i18n-aria-label="access.sciPanels"></div>
           </div>
@@ -272,7 +355,7 @@
 
               <div class="calc-screen prog-hero-screen">
                 <div class="calc-expr-line num-ltr" id="progExprLine">&nbsp;</div>
-                <div class="calc-display-value prog-hero-val num-ltr" id="progDisplay" role="status" aria-live="polite">0</div>
+                <div class="calc-display-value prog-hero-val num-ltr" id="progDisplay" tabindex="-1" role="status" aria-live="polite">0</div>
                 <div class="calc-screen-error hidden" id="progError" role="alert"></div>
               </div>
 
@@ -285,7 +368,7 @@
                   <span class="prog-radix-tag">DEC</span>
                   <span class="prog-radix-val-group">
                     <span class="prog-radix-val num-ltr" id="progValDec">0</span>
-                    <span class="prog-radix-sub num-ltr hidden" id="progValDecUnsigned"></span>
+                    <span class="prog-radix-sub hidden" id="progValDecUnsigned"></span>
                   </span>
                 </button>
                 <button class="prog-radix-row" id="progRowOct" type="button" data-prog-radix="oct" aria-pressed="false">
@@ -302,6 +385,7 @@
                 <button class="calc-key calc-key-fn" type="button" data-prog-key="and">AND</button>
                 <button class="calc-key calc-key-fn" type="button" data-prog-key="or">OR</button>
                 <button class="calc-key calc-key-fn" type="button" data-prog-key="xor">XOR</button>
+                <button class="calc-key calc-key-fn" type="button" data-prog-key="xnor">XNOR</button>
                 <button class="calc-key calc-key-fn" type="button" data-prog-key="not">NOT</button>
                 <button class="calc-key calc-key-fn" type="button" data-prog-key="nand">NAND</button>
                 <button class="calc-key calc-key-fn" type="button" data-prog-key="nor">NOR</button>
@@ -360,7 +444,7 @@
                 <div class="prog-presets-row">
                   <button class="prog-preset-btn" id="progPresetInvertBtn" data-i18n="prog.invert" type="button" data-prog-key="not">Invert All (~x)</button>
                   <button class="prog-preset-btn" id="progPresetClearBtn" data-i18n="prog.clearBits" type="button" data-prog-key="clear">Clear All (0)</button>
-                  <button class="prog-preset-btn prog-preset-teal" id="progCopyBtn" type="button" data-i18n="action.copy">Copy HEX/BIN</button>
+                  <button class="prog-preset-btn prog-preset-alt" id="progCopyBtn" type="button" data-i18n="action.copy">Copy HEX/BIN</button>
                 </div>
                 <div class="prog-handoff-row">
                   <span class="handoff-label" data-i18n="std.handoffLabel">SEND TO:</span>
@@ -385,12 +469,13 @@
             <span class="inst-shell-sub" id="unitsActiveCategoryBadge">Length · 11 units · exact NIST SP 811</span>
           </div>
           <div class="calc-card-body">
+            <select class="phone-switch" id="phoneUnitCategory" aria-label="Unit converter categories" data-i18n-aria-label="access.unitCats"></select>
             <div class="units-cat-pills" id="unitsCatPills" role="group" aria-label="Unit converter categories" data-i18n-aria-label="access.unitCats"></div>
 
             <div class="units-stage-card">
               <div class="units-dual-row">
                 <div class="units-side-box units-side-from">
-                  <span class="units-side-label" data-i18n="units.fromValue">FROM VALUE &amp; UNIT</span>
+                  <label class="units-side-label" for="unitsValueInput" data-i18n="units.fromValue">FROM VALUE &amp; UNIT</label>
                   <select class="units-select" id="unitsFromSelect" aria-label="From unit" data-i18n-aria-label="units.fromUnit"></select>
                   <div class="units-value-row pct-big-input-wrap">
                     <input class="num-ltr" type="text" inputmode="decimal" id="unitsValueInput" value="1" autocomplete="off" spellcheck="false" data-i18n-placeholder="units.valuePlaceholder" placeholder="100">
@@ -410,7 +495,7 @@
                 </div>
               </div>
               <div class="units-exact-strip">
-                <span class="units-exact-tag" data-i18n="units.exactDefinition">Exact definition</span>
+                <span class="units-exact-tag" id="unitsExactTag" data-i18n="units.exactDefinition">Exact definition</span>
                 <span class="units-exact-text" id="unitsExactDefText"></span>
               </div>
             </div>
@@ -614,8 +699,9 @@
           <span class="inst-shell-title" id="dctHeaderTitle" data-i18n="date.countdown.title">Countdown</span>
           <span class="inst-shell-sub" id="dctHeaderSub" data-i18n="date.countdown.subtitle">Live time remaining from now until a target date and optional local time, with saved countdowns and mini calendar.</span>
         </div>
+        <select id="phoneDateMode" class="phone-switch" data-i18n-aria-label="access.dateModes" aria-label="Date calculator modes"></select>
         <div class="inst-mode-strip inst-mode-strip-dct" id="dctModeStrip" role="tablist" aria-label="Date calculator modes" data-i18n-aria-label="access.dateModes">
-          <button class="inst-mode-pill is-active" type="button" role="tab" aria-selected="true" data-dct-mode="countdown"><span class="mode-dot mode-dot-emerald" aria-hidden="true"></span><span data-i18n="nav.countdown">Countdown</span></button>
+          <button class="inst-mode-pill is-active" type="button" role="tab" aria-selected="true" data-dct-mode="countdown"><span class="mode-dot mode-dot-indigo" aria-hidden="true"></span><span data-i18n="nav.countdown">Countdown</span></button>
           <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-dct-mode="between"><span class="mode-dot mode-dot-blue" aria-hidden="true"></span><span data-i18n="nav.between">Date Diff</span></button>
           <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-dct-mode="add"><span class="mode-dot mode-dot-gold" aria-hidden="true"></span><span data-i18n="nav.add">Add / Sub</span></button>
           <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-dct-mode="business"><span class="mode-dot mode-dot-purple" aria-hidden="true"></span><span data-i18n="nav.business">Business Days</span></button>
@@ -657,8 +743,10 @@
                   </div>
                   <div class="dct-hero-summary">
                     <div class="countdown-big is-idle num-ltr sr-only" id="cdClock" role="timer" aria-labelledby="cdTitle">—</div>
-                    <div class="result dct-inline-summary" id="cdResult" role="status" aria-live="polite">
-                      <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
+                    <span class="sr-only" id="cdAnnouncement" role="status" aria-atomic="true"></span>
+                    <button class="link-btn hidden" type="button" id="cdDetailsBtn" aria-controls="cdDetails" aria-expanded="false" data-i18n="date.countdown.showDetails">Show details</button>
+                    <div id="cdDetails" hidden>
+                      <div class="result dct-inline-summary" id="cdResult"></div>
                     </div>
                   </div>
                 </div>
@@ -666,24 +754,7 @@
 
               <div class="dct-split-body">
                 <div class="dct-controls-card">
-                  <select class="sr-only" id="cdSavedSelect" aria-label="Saved countdown" data-i18n-aria-label="date.countdown.savedLabel"></select>
-                  <div class="dct-ctrl-actions">
-                    <button class="dct-pill-btn dct-pill-new" id="cdNewBtn" type="button" data-i18n="action.new">+ New</button>
-                    <button class="dct-pill-btn" id="cdDuplicateBtn" type="button" disabled data-i18n="action.duplicate">Duplicate</button>
-                    <button class="dct-pill-btn" id="cdNoteBtn" type="button" disabled data-i18n="action.note">Note</button>
-                    <button class="dct-pill-btn dct-pill-danger" id="cdForgetBtn" type="button" data-i18n="action.forget">Delete</button>
-                  </div>
-                  <button class="cd-note-chip hidden" id="cdNoteChip" type="button"></button>
-                  <div class="cd-label-mark-row">
-                    <div class="input-row">
-                      <label for="cdLabel" data-i18n="date.countdown.nameLabel">Countdown name</label>
-                      <input type="text" id="cdLabel" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-placeholder="date.countdown.namePlaceholder" placeholder="e.g., Release day or Milestone">
-                    </div>
-                    <div class="input-row">
-                      <label for="cdMarkSelect" data-i18n="date.countdown.markLabel">Mark</label>
-                      <select id="cdMarkSelect" aria-label="Countdown mark" data-i18n-aria-label="access.mark"></select>
-                    </div>
-                  </div>
+                  <select class="hidden" id="cdSavedSelect" aria-label="Saved countdown" data-i18n-aria-label="date.countdown.savedLabel"></select>
                   <div class="cd-target-section">
                     <div class="cd-target-row">
                       <div class="input-row">
@@ -729,11 +800,33 @@
                       </div>
                     </div>
                   </div>
+                  <div class="cd-label-mark-row">
+                    <div class="input-row">
+                      <label for="cdLabel" data-i18n="date.countdown.nameLabel">Countdown name</label>
+                      <input type="text" id="cdLabel" dir="auto" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-placeholder="date.countdown.namePlaceholder" placeholder="e.g., Release day or Milestone">
+                    </div>
+                    <div class="input-row">
+                      <label for="cdMarkSelect" data-i18n="date.countdown.markLabel">Mark</label>
+                      <select id="cdMarkSelect" aria-label="Countdown mark" data-i18n-aria-label="access.mark"></select>
+                    </div>
+                  </div>
+                  <div id="cdWriteWarning" hidden>
+                    <p id="cdWriteMessage" role="alert"></p>
+                    <button class="utility-btn" id="cdReviewSaved" type="button" data-i18n="date.countdown.loadSaved" hidden>Load saved</button>
+                    <button class="utility-btn" id="cdSaveNew" type="button" data-i18n="date.countdown.saveNew" hidden>Save as new</button>
+                  </div>
                   <div class="dct-bottom-cta">
                     <button class="calc-btn dct-cta-primary" id="calcCdBtn" type="button" data-i18n="action.calculate">Save Countdown</button>
                     <button class="copy-btn" id="copyCdBtn" type="button" data-i18n="action.copy">Copy</button>
                     <button class="reset-btn" id="resetCdBtn" type="button" data-i18n="action.clear">Clear</button>
                   </div>
+                  <div class="dct-ctrl-actions">
+                    <button class="dct-pill-btn dct-pill-new" id="cdNewBtn" type="button" data-i18n="action.new">+ New</button>
+                    <button class="dct-pill-btn" id="cdDuplicateBtn" type="button" disabled data-i18n="action.duplicate">Duplicate</button>
+                    <button class="dct-pill-btn" id="cdNoteBtn" type="button" disabled data-i18n="action.note">Note</button>
+                    <button class="dct-pill-btn dct-pill-danger" id="cdForgetBtn" type="button" data-i18n="action.forget">Delete</button>
+                  </div>
+                  <button class="cd-note-chip hidden" id="cdNoteChip" type="button"></button>
                 </div>
 
                 <div class="dct-calendar-card right-panel">
@@ -1085,13 +1178,14 @@
         <div class="inst-shell-head">
           <span class="inst-shell-title" data-i18n="tool.percent">Percentage</span>
         </div>
+        <select id="phonePctMode" class="phone-switch" aria-label="Percentage calculator modes" data-i18n-aria-label="access.pctModes"></select>
         <div class="inst-mode-strip inst-mode-strip-pct" id="pctModeStrip" role="tablist" aria-label="Percentage calculator modes" data-i18n-aria-label="access.pctModes">
           <button class="inst-mode-pill is-active" type="button" role="tab" aria-selected="true" data-pct-mode="change"><span class="mode-dot mode-dot-gold" aria-hidden="true"></span><span data-i18n="nav.change">% Change</span></button>
-          <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="percent"><span class="mode-dot mode-dot-emerald" aria-hidden="true"></span><span data-i18n="nav.percent">X is % of Y</span></button>
+          <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="percent"><span class="mode-dot mode-dot-indigo" aria-hidden="true"></span><span data-i18n="nav.percent">X is % of Y</span></button>
           <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="what"><span class="mode-dot mode-dot-blue" aria-hidden="true"></span><span data-i18n="nav.what">X% of Y</span></button>
           <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="discount"><span class="mode-dot mode-dot-purple" aria-hidden="true"></span><span data-i18n="nav.discount">Discount</span></button>
           <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="base"><span class="mode-dot mode-dot-pink" aria-hidden="true"></span><span data-i18n="nav.base">Reverse %</span></button>
-          <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="markup"><span class="mode-dot mode-dot-emerald" aria-hidden="true"></span><span data-i18n="nav.markup">Markup &amp; Margin</span></button>
+          <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="markup"><span class="mode-dot mode-dot-indigo" aria-hidden="true"></span><span data-i18n="nav.markup">Markup &amp; Margin</span></button>
           <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="tax"><span class="mode-dot mode-dot-gold" aria-hidden="true"></span><span data-i18n="nav.tax">Tax / VAT</span></button>
           <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="tip"><span class="mode-dot mode-dot-cyan" aria-hidden="true"></span><span data-i18n="nav.tip">Tip &amp; Split</span></button>
         </div>
@@ -1103,7 +1197,7 @@
               <div class="pct-hero-top">
                 <div class="pct-hero-badges">
                   <span class="pct-mode-badge" data-i18n="percent.change.title">Percentage Change</span>
-                  <span class="pct-delta-chip hidden" id="changeDeltaChip"></span>
+                  <span class="pct-delta-chip hidden" id="changeDeltaChip" dir="ltr"></span>
                 </div>
                 <div class="pct-handoff-pills">
                   <button class="pct-handoff-btn" type="button" data-pct-handoff="standard" data-pct-source="change" data-i18n="sci.toStandard">→ Standard</button>
@@ -1113,9 +1207,24 @@
               <div class="result pct-hero-result" id="changeResult" role="status" aria-live="polite">
                 <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
               </div>
-              <div class="pct-ratio-wrap" id="changeRatioBar" data-ratio-step="0" data-ratio-dir="neutral" aria-hidden="true">
+              <details id="changePrecision" class="pct-precision" hidden>
+                <summary data-i18n="percent.change.digits">More digits</summary>
+                <bdi id="changePreciseValue" class="pct-number" dir="ltr"></bdi>
+              </details>
+              <div class="pct-ratio-wrap" id="changeRatioBar" data-ratio-dir="neutral" aria-hidden="true">
                 <div class="pct-ratio-caption"><span><span data-i18n="percent.change.orig">Original value</span> <bdi id="changeRatioOrigLabel"></bdi></span><span><span data-i18n="percent.change.new">New value</span> <bdi id="changeRatioLabel">—</bdi></span></div>
-                <div class="pct-ratio-track"><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span></div>
+                <div class="pct-ratio-track">
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                </div>
               </div>
             </div>
             <div class="pct-input-stage">
@@ -1137,8 +1246,8 @@
                 </div>
               </div>
               <div class="pct-quick-section">
-                <span class="pct-quick-heading" data-i18n="pct.quickApply">Apply to new value</span>
-                <div class="pct-quick-chips" role="group" aria-label="Quick percentage delta chips" data-i18n-aria-label="access.quickChange">
+                <span class="pct-quick-heading" data-i18n="pct.quickApply" id="changePresetLabel">Apply to original value</span>
+                <div class="pct-quick-chips" role="group" aria-labelledby="changePresetLabel">
                   <button class="pct-chip-btn num-ltr" type="button" data-pct-delta="-25">−25%</button>
                   <button class="pct-chip-btn num-ltr" type="button" data-pct-delta="-15">−15%</button>
                   <button class="pct-chip-btn num-ltr" type="button" data-pct-delta="-10">−10%</button>
@@ -1566,7 +1675,7 @@
   </main>
 
   <footer class="app-footer" id="appFooterBar">
-    <span class="app-footer-text" id="appFooter">Portable Calculator Tool · v2.3.0 · offline · local · CipherVaults</span>
+    <span class="app-footer-text" id="appFooter">Portable Calculator Tool · v3.0.0-beta.1 · offline · local · CipherVaults</span>
     <span class="app-footer-links">
       <button class="footer-link-btn" id="clearAllBtn" type="button" data-i18n="action.clearAll">clear</button>
       <button class="footer-link-btn" id="aboutBtn" type="button" data-i18n="action.about">about</button>
@@ -1586,28 +1695,28 @@
 <!-- ===================================================================== -->
 <div class="modal-backdrop hidden" id="aboutModal" role="dialog" aria-modal="true" aria-labelledby="aboutModalTitle">
   <div class="modal-card">
-    <div class="modal-header">
-      <div class="modal-title" id="aboutModalTitle" data-i18n="modal.about.title">ABOUT // PORTABLE CALCULATOR TOOL</div>
-      <button class="modal-close-x" id="closeAboutXBtn" type="button" aria-label="Close About dialog" data-i18n-aria-label="access.closeAbout">[ × ]</button>
-    </div>
+    <div id="aboutModalTitle" class="sr-only" data-i18n="modal.about.title">About Portable Calculator Tool</div>
     <div class="about-identity">
-      <span class="app-theme-icon-slot about-theme-icon-slot" id="aboutThemeIcon" aria-hidden="true"></span>
-      <div>
+      <img class="app-icon" id="aboutThemeIcon" src="./icons/icon-obsidian.svg" data-terminal="./icons/icon-obsidian.svg" data-daylight="./icons/icon-daylight.svg" data-retro="./icons/icon-retro.svg" width="44" height="44" alt="" draggable="false">
+      <div class="about-nameplate">
         <div class="about-app-name" data-i18n="app.title">Portable Calculator Tool</div>
-        <div class="about-version-pill" id="aboutVersionPill">v2.3.0</div>
+        <div class="about-version-pill" id="aboutVersionPill" dir="ltr">v3.0.0-beta.1</div>
       </div>
+      <button class="modal-close-x" id="closeAboutXBtn" type="button" aria-label="Close About dialog" data-i18n-aria-label="access.closeAbout">×</button>
     </div>
-    <div class="about-box">
-      <div class="about-box-title" data-i18n="modal.about.engines">Calculation engines</div>
-      <div class="credits-row math-ltr" id="aboutEngines"></div>
-    </div>
-    <div class="about-box about-links">
-      <div><a id="aboutWebApp" href="https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/" target="_blank" rel="noopener noreferrer" data-i18n="modal.about.webApp">Live web app</a>
-        <button class="utility-btn" type="button" data-copy-link="aboutWebApp" data-i18n="action.copy">Copy</button></div>
-      <div><a id="aboutRepository" href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY" target="_blank" rel="noopener noreferrer" data-i18n="modal.about.repository">GitHub repository</a>
-        <button class="utility-btn" type="button" data-copy-link="aboutRepository" data-i18n="action.copy">Copy</button></div>
-    </div>
-    <div class="about-box">
+    <details class="about-box about-changes" id="aboutChanges">
+      <summary tabindex="0" data-i18n="news.v3.title">What’s new in 3.0</summary>
+      <ul>
+        <li data-i18n="news.v3.geometry">Open Geometry from HOME in Scientific. Lock the length of one side of a triangle, then drag a corner and watch the angles change.</li>
+        <li data-i18n="news.v3.solve">In the equation solver, choose the unknown and enter the values you know. You can solve the same equation for a different variable.</li>
+        <li data-i18n="news.v3.answer">After a Scientific calculation, use the answer or keep editing the formula. Choose the behavior in Settings.</li>
+        <li data-i18n="news.v3.graph">Review the axis ranges before drawing a graph. Turn off the prompt if you prefer to draw immediately.</li>
+        <li data-i18n="news.v3.sound">Quiet key sounds are on by default. Adjust or mute them in Settings. Even with the screen off, you can hear a key press and release.</li>
+        <li data-i18n="news.v3.theme">Choose the AGY-100 Pro finish independently of the app theme. Settings and the manual now use softer, warmer colors.</li>
+        <li data-i18n="news.v3.tray">On Windows, you can keep one Mini ready in the system tray. Choose Quit completely before unplugging a portable drive.</li>
+      </ul>
+    </details>
+    <div class="about-box about-credits">
       <div class="about-box-title" data-i18n="modal.about.credits">CREDITS</div>
       <div class="credits-row">
         <span class="credit-pill credit-pill-gold">Ahmed Emara</span>
@@ -1616,7 +1725,43 @@
       <div class="credits-row">
         <span class="credit-pill credit-pill-slate" data-i18n="modal.about.publisher">Published by CipherVaults · Antigravity Edition · Rust + Raw-ABI WASM</span>
       </div>
+      <div class="credits-row">
+        <span class="credit-pill credit-pill-slate" id="aboutLicense" data-i18n="modal.about.license">© 2026 Ahmed Emara · Open source under the Apache License 2.0</span>
+      </div>
+      <div class="credits-label" id="aiCreditsLabel" data-i18n="modal.about.aiCredits">AI development credits</div>
+      <ul id="aboutAiCredits" aria-labelledby="aiCreditsLabel">
+        <li class="credit-pill" dir="ltr" lang="en">Gemini 4 Neon xHigh</li>
+        <li class="credit-pill" dir="ltr" lang="en">GPT-6.2 Astra Ultra</li>
+        <li class="credit-pill" dir="ltr" lang="en">Claude Opus 5.5 xHigh</li>
+        <li class="credit-pill" dir="ltr" lang="en">GPT-6.3 Astra Persistent</li>
+      </ul>
+      <details id="aboutTools">
+        <summary data-i18n="modal.about.tools">Tools used</summary>
+        <p data-i18n="modal.about.toolInfo">We used ArtCraft and other tools to design, build and test PCT. You don’t need to install them.</p>
+        <dl>
+          <div><dt data-i18n="modal.about.tools.layout">Interface and key markings</dt><dd><bdi dir="ltr" lang="en">FigCraft · VectorCraft</bdi></dd></div>
+          <div><dt data-i18n="modal.about.tools.shape">Case and key geometry</dt><dd><bdi dir="ltr" lang="en">CADCraft · SolidCraft</bdi></dd></div>
+          <div><dt data-i18n="modal.about.tools.surface">Materials and surface grain</dt><dd><bdi dir="ltr" lang="en">MaterialCraft · TextureCraft</bdi></dd></div>
+          <div><dt data-i18n="modal.about.tools.video">Video analysis</dt><dd><bdi dir="ltr" lang="en">FilmCraft · FFmpeg</bdi></dd></div>
+          <div><dt data-i18n="modal.about.tools.audio">Key sound studies</dt><dd><bdi dir="ltr" lang="en">SoundCraft</bdi></dd></div>
+          <div><dt data-i18n="modal.about.tools.model">3D modeling and assembly</dt><dd><bdi dir="ltr" lang="en">Blender</bdi></dd></div>
+          <div><dt data-i18n="modal.about.tools.lighting">Path-traced lighting references</dt><dd><bdi dir="ltr" lang="en">Unreal Engine 5.9</bdi></dd></div>
+          <div><dt data-i18n="modal.about.tools.live">Interactive 3D prototype</dt><dd><bdi dir="ltr" lang="en">WebGL 2</bdi></dd></div>
+          <div><dt data-i18n="modal.about.tools.runtime">Calculation engine and desktop app</dt><dd><bdi dir="ltr" lang="en">Rust · WebAssembly · Tauri</bdi></dd></div>
+          <div><dt data-i18n="modal.about.tools.tests">Automated tests</dt><dd><bdi dir="ltr" lang="en">Playwright · GitHub Actions</bdi></dd></div>
+        </dl>
+      </details>
     </div>
+    <div class="about-box about-links">
+      <div><a id="aboutWebApp" href="https://ciphervaults.github.io/Portable-Calculator-Tool-AGY/" target="_blank" rel="noopener noreferrer" data-i18n="modal.about.webApp">Live web app</a>
+        <button class="utility-btn" type="button" data-copy-link="aboutWebApp" data-i18n="action.copy">Copy</button></div>
+      <div><a id="aboutRepository" href="https://github.com/CipherVaults/Portable-Calculator-Tool-AGY" target="_blank" rel="noopener noreferrer" data-i18n="modal.about.repository">GitHub repository</a>
+        <button class="utility-btn" type="button" data-copy-link="aboutRepository" data-i18n="action.copy">Copy</button></div>
+    </div>
+    <details class="about-box about-runtime">
+      <summary tabindex="0" data-i18n="modal.about.engines">Calculation engines</summary>
+      <div class="credits-row math-ltr" id="aboutEngines"></div>
+    </details>
     <div class="about-box">
       <div class="about-box-title" data-i18n="modal.about.privacy">PRIVACY &amp; RUNTIME</div>
       <div class="privacy-indicators">
@@ -1645,32 +1790,37 @@
 <!-- SETTINGS MODAL (ArtCraft 04A: Focus Profiles & Hardware Preferences)  -->
 <!-- ===================================================================== -->
 <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
-  <div class="modal-card modal-card-wide settings-shell">
+  <div class="modal-card modal-card-wide settings-shell" id="settingsScroll">
     <header class="modal-header">
       <h2 class="modal-title" id="settingsModalTitle"><span class="settings-header-icon" data-settings-icon="mini" aria-hidden="true"></span><span aria-hidden="true">PCT / </span><span data-i18n="modal.settings.title">Settings</span></h2>
       <button class="modal-close-x" id="closeSettingsXBtn" type="button" data-i18n-aria-label="window.close" aria-label="Close">×</button>
     </header>
+    <p id="settingsSaveError" role="alert" class="settings-error" hidden data-i18n="modal.settings.saveError">Your settings could not be saved on this device.</p>
     <div class="settings-body">
       <nav class="settings-rail" aria-labelledby="settingsNavLabel">
-        <strong id="settingsNavLabel" data-i18n="modal.settings.title">Settings</strong>
+        <span id="settingsNavLabel" class="sr-only" data-i18n="modal.settings.sectionMenu">Jump to section</span>
         <button type="button" data-settings-target="workspace"><span data-settings-icon="focus" aria-hidden="true"></span><span data-i18n="modal.settings.sectionWorkspace">Workspace &amp; Focus</span></button>
         <button type="button" data-settings-target="appearance"><span data-settings-icon="sliders" aria-hidden="true"></span><span data-i18n="modal.settings.sectionAppearance">Appearance &amp; Language</span></button>
         <button type="button" data-settings-target="scientific"><span data-settings-icon="mini" aria-hidden="true"></span><span data-i18n="modal.settings.sectionScientific">Scientific &amp; Calculator</span></button>
         <button type="button" data-settings-target="date"><span data-settings-icon="clock" aria-hidden="true"></span><span data-i18n="modal.settings.sectionDate">Date &amp; Calendar</span></button>
         <button type="button" data-settings-target="percentage"><span data-settings-icon="graph" aria-hidden="true"></span><span data-i18n="modal.settings.sectionPercentage">Percentage &amp; Formatting</span></button>
         <button type="button" data-settings-target="history"><span data-settings-icon="book" aria-hidden="true"></span><span data-i18n="modal.settings.sectionHistory">History &amp; Privacy</span></button>
+        <button type="button" data-settings-target="diagnostics"><span data-settings-icon="diagnostics" aria-hidden="true"></span><span data-i18n="diagnostic.title">Diagnostics</span></button>
+        <template data-desktop-session><button id="desktopSettingsNav" type="button" data-settings-target="advanced" hidden><span data-settings-icon="gear" aria-hidden="true"></span><span data-i18n="desktop.advanced">Advanced</span></button></template>
       </nav>
-      <label class="settings-mobile-nav"><span data-i18n="modal.settings.title">Settings</span>
+      <label class="settings-mobile-nav"><span class="sr-only" data-i18n="modal.settings.sectionMenu">Jump to section</span>
         <select id="settingsSectionSelect" class="history-filter">
-          <option value="workspace" data-i18n="modal.settings.sectionWorkspace">Workspace &amp; Focus</option>
-          <option value="appearance" data-i18n="modal.settings.sectionAppearance">Appearance &amp; Language</option>
-          <option value="scientific" data-i18n="modal.settings.sectionScientific">Scientific &amp; Calculator</option>
-          <option value="date" data-i18n="modal.settings.sectionDate">Date &amp; Calendar</option>
-          <option value="percentage" data-i18n="modal.settings.sectionPercentage">Percentage &amp; Formatting</option>
-          <option value="history" data-i18n="modal.settings.sectionHistory">History &amp; Privacy</option>
+          <option value="" disabled selected data-i18n="modal.settings.sectionMenu">Jump to section</option>
+          <option value="workspace" data-i18n="lcd.workspaces">Workspaces</option>
+          <option value="appearance" data-i18n="modal.settings.mobileAppearance">Theme &amp; Language</option>
+          <option value="scientific" data-i18n="tool.scientific">Scientific</option>
+          <option value="date" data-i18n="tool.date">Date</option>
+          <option value="percentage" data-i18n="tool.percent">Percentage</option>
+          <option value="history" data-i18n="label.history">History</option>
+          <option value="diagnostics" data-i18n="diagnostic.title">Diagnostics</option>
         </select>
       </label>
-      <div class="settings-scroll" id="settingsScroll">
+      <div class="settings-sections">
         <section class="settings-category" aria-labelledby="settings-workspace">
           <h2 id="settings-workspace" tabindex="-1" data-i18n="modal.settings.sectionWorkspace">Workspace &amp; Focus</h2>
           <h3 data-i18n="focus.presetLabel">Focus profile preset</h3>
@@ -1702,7 +1852,7 @@
             <label class="settings-toggle-row visible-tool-pill" for="visToolDate"><span data-i18n="tool.date">Date &amp; Countdowns</span><input class="settings-checkbox" type="checkbox" id="visToolDate" data-vis-tool="date" checked></label>
             <label class="settings-toggle-row visible-tool-pill" for="visToolPercent"><span data-i18n="tool.percent">Percentage Calculator</span><input class="settings-checkbox" type="checkbox" id="visToolPercent" data-vis-tool="percent" checked></label>
           </div>
-          <div class="settings-pref-row">
+          <template data-native-controls><div class="settings-pref-row" id="miniModePreference">
             <span class="settings-pref-label" data-i18n="mini.defaultMode">Default Mini Calculator (Shortcut / Button)</span>
             <div class="settings-pref-control">
               <div class="mode-toggle" id="settingsMiniModeToggle" role="group" aria-label="Default Mini Calculator" data-i18n-aria-label="mini.defaultMode">
@@ -1715,7 +1865,7 @@
                 <option value="scientific" data-i18n="mini.advanced">Scientific Pro (AGY-100)</option>
               </select>
             </div>
-          </div>
+          </div></template>
 
           <div class="settings-pref-row">
             <span class="settings-pref-label" data-i18n="modal.settings.dockMode">History &amp; Memory Panel Position</span>
@@ -1727,14 +1877,14 @@
               </div>
             </div>
           </div>
-          <div class="about-box desktop-appkey-box hidden" id="desktopAppKeyBox">
+          <template data-native-controls><div class="about-box desktop-appkey-box hidden" id="desktopAppKeyBox">
             <div class="about-box-title" data-i18n="modal.settings.desktop">DESKTOP &amp; CALCULATOR KEY</div>
             <label class="settings-toggle-row" for="appKey18Checkbox">
               <span data-i18n="modal.settings.appkeyToggle">Open Mini Pop-Out with the keyboard Calculator key</span>
               <input class="settings-checkbox" type="checkbox" id="appKey18Checkbox">
             </label>
             <p class="settings-hint" id="appKey18Status" data-i18n="modal.settings.appkeyHint">Backs up your prior Windows calculator binding and restores it when disabled or uninstalled.</p>
-          </div>
+          </div></template>
           <div class="about-box">
             <div class="about-box-title" data-i18n="modal.settings.layout">LAYOUT</div>
             <button class="utility-btn" id="resetLayoutBtn" type="button" data-i18n="action.resetLayout">reset card order &amp; expand all</button>
@@ -1747,12 +1897,38 @@
           <div class="settings-field">
             <span class="settings-label" data-i18n="modal.settings.theme">Theme</span>
             <div class="mode-toggle" id="settingsThemeToggle" role="group" aria-label="Theme" data-i18n-aria-label="modal.settings.theme">
-              <button class="mode-btn active" data-theme-choice="terminal" type="button" aria-pressed="true" data-i18n="modal.settings.themeTerminal">Terminal</button>
+              <button class="mode-btn active" data-theme-choice="terminal" type="button" aria-pressed="true" data-i18n="modal.settings.themeTerminal">Obsidian</button>
               <button class="mode-btn" data-theme-choice="daylight" type="button" aria-pressed="false" data-i18n="modal.settings.themeDaylight">Daylight</button>
               <button class="mode-btn" data-theme-choice="retro" type="button" aria-pressed="false" data-i18n="modal.settings.themeRetro">Retro</button>
               <button class="mode-btn" data-theme-choice="system" type="button" aria-pressed="false" data-i18n="modal.settings.themeSystem">System</button>
             </div>
            </div>
+          <div class="settings-field" id="launcherField">
+            <span class="settings-label" id="launcherLabel" data-i18n="modal.settings.launcher">App icon</span>
+            <div class="launcher-choices" role="group" aria-labelledby="launcherLabel" aria-describedby="launcherHint">
+              <button type="button" class="mode-btn" data-launcher-choice="auto" aria-pressed="false">
+                <span class="launcher-art launcher-stack" id="launcherPreview" aria-hidden="true">
+                  <img src="./icons/icon-obsidian.svg" alt="" draggable="false">
+                  <img src="./icons/icon-daylight.svg" alt="" draggable="false">
+                  <img src="./icons/icon-retro.svg" alt="" draggable="false">
+                </span>
+                <span data-i18n="modal.settings.launcherAuto">Follow app theme</span>
+              </button>
+              <button type="button" class="mode-btn" data-launcher-choice="obsidian" aria-pressed="false">
+                <img class="launcher-art" src="./icons/icon-obsidian.svg" draggable="false" alt="">
+                <span data-i18n="modal.settings.launcherGold">Gold</span>
+              </button>
+              <button type="button" class="mode-btn" data-launcher-choice="daylight" aria-pressed="false">
+                <img class="launcher-art" src="./icons/icon-daylight.svg" draggable="false" alt="">
+                <span data-i18n="modal.settings.themeDaylight">Daylight</span>
+              </button>
+              <button type="button" class="mode-btn" data-launcher-choice="retro" aria-pressed="false">
+                <img class="launcher-art" src="./icons/icon-retro.svg" draggable="false" alt="">
+                <span data-i18n="modal.settings.themeRetro">Retro</span>
+              </button>
+            </div>
+            <p id="launcherHint" class="settings-hint" data-i18n="modal.settings.launcherWeb">Your browser may ask before changing an installed icon.</p>
+          </div>
           <fieldset id="settingsContrastToggle" class="settings-contrast"><legend data-i18n="modal.settings.contrast">Contrast</legend>
             <label class="contrast-card">
               <input type="radio" name="settingsContrast" value="high" data-contrast-choice="high" aria-describedby="contrastMoreHint" checked>
@@ -1797,17 +1973,78 @@
         </section>
         <section class="settings-category" aria-labelledby="settings-scientific">
           <h2 id="settings-scientific" tabindex="-1" data-i18n="modal.settings.sectionScientific">Scientific &amp; Calculator</h2>
+          <div class="settings-field">
+            <label class="settings-label" for="sciStartScreen" data-i18n="lcd.startScreen">Opening screen</label>
+            <select class="history-filter" id="sciStartScreen" aria-describedby="sciStartHint">
+              <option value="calculate" data-i18n="lcd.calculate">Calculate</option>
+              <option value="home" data-i18n="sci.home">HOME</option>
+              <option value="resume" data-i18n="lcd.resume">Last app</option>
+            </select>
+            <p class="settings-hint" id="sciStartHint" data-i18n="lcd.startHint">Choose what appears at launch and after pressing ON to wake the calculator. Your drafts stay in place.</p>
+          </div>
+          <div class="settings-field">
+            <label class="settings-label" for="sciAfterResult" data-i18n="modal.settings.afterResult">After a Scientific calculation</label>
+            <select class="history-filter" id="sciAfterResult" aria-describedby="afterResultHint">
+              <option value="answer" data-i18n="modal.settings.useResult">Use the answer</option>
+              <option value="edit" data-i18n="modal.settings.editFormula">Edit the formula</option>
+            </select>
+            <div class="settings-hint" id="afterResultHint" aria-live="polite" aria-atomic="true">
+              <span id="afterResultAnswer"><span data-i18n="modal.settings.answerHint">A new digit starts over. An operator uses the answer.</span> <bdi dir="ltr">2 + 3 = 5 → 5 × 4 = 20</bdi></span>
+              <span id="afterResultEdit" hidden><span data-i18n="modal.settings.editHint">Keep typing in the original formula.</span> <bdi dir="ltr">2 + 3 = 5 → 2 + 3 × 4 = 14</bdi></span>
+            </div>
+          </div>
           <label class="settings-toggle-row" for="settingsTactileCheckbox">
             <span><strong data-i18n="modal.settings.tactileKeys">Tactile keys</strong><span class="contrast-description" data-i18n="modal.settings.tactileHint">Keys move slightly when you press them.</span></span>
             <input class="settings-checkbox" type="checkbox" id="settingsTactileCheckbox" checked>
           </label>
-          <div class="settings-field" id="settingsFinishField" hidden>
-            <span class="settings-label" data-i18n="modal.settings.sciFinish">Scientific Pro hardware finish</span>
-            <div class="mode-toggle" id="settingsSciFinishToggle" role="group" aria-label="Scientific Pro hardware finish" data-i18n-aria-label="modal.settings.sciFinish">
+          <label class="settings-toggle-row" for="keySoundEnabled">
+            <span><strong data-i18n="modal.sound.sound">Key sounds</strong><span class="contrast-description" data-i18n="modal.sound.soundHint">Soft presses and releases in Standard, Scientific and Programmer.</span></span>
+            <input class="settings-checkbox" type="checkbox" id="keySoundEnabled" aria-controls="keySoundOptions">
+          </label>
+          <div id="keySoundOptions" hidden>
+            <div class="settings-field">
+              <label class="settings-label" for="keySoundTouch" data-i18n="modal.sound.touch">Touch</label>
+              <select class="history-filter" id="keySoundTouch">
+                <option value="auto" id="keySoundAuto">Automatic</option>
+                <option value="pad" data-i18n="modal.sound.pad">Thumb press</option>
+                <option value="tap" data-i18n="modal.sound.tap">Fingertip</option>
+                <option value="roll" data-i18n="modal.sound.roll">Resting thumb</option>
+              </select>
+            </div>
+            <div class="settings-field">
+              <label class="settings-label" for="keySoundSurface" data-i18n="modal.sound.surface">Surface</label>
+              <select class="history-filter" id="keySoundSurface">
+                <option value="stone" data-i18n="modal.sound.stone">Marble</option>
+                <option value="hand" data-i18n="modal.sound.hand">Held in hand</option>
+                <option value="wood" data-i18n="modal.sound.wood">Wooden desk</option>
+                <option value="oak" data-i18n="modal.sound.oak">Heavy oak</option>
+                <option value="board" data-i18n="modal.sound.board">Hollow desk</option>
+                <option value="cloth" data-i18n="modal.sound.cloth">Soft bedding</option>
+              </select>
+            </div>
+            <div class="settings-field key-sound-slider">
+              <label class="settings-label" for="keySoundVolume"><span data-i18n="modal.sound.volume">Volume</span><span class="key-sound-value" aria-hidden="true" id="keySoundVolumeValue" dir="ltr"></span></label>
+              <input type="range" min="0" max="100" step="1" id="keySoundVolume" value="24">
+            </div>
+            <div class="settings-field key-sound-slider">
+              <label class="settings-label" for="keySoundRelease"><span data-i18n="modal.sound.release">Key return</span><span class="key-sound-value" aria-hidden="true" id="keySoundReleaseValue" dir="ltr"></span></label>
+              <input type="range" min="0" max="100" step="1" id="keySoundRelease" value="50" aria-describedby="keyReturnHint">
+            </div>
+            <div class="settings-hint" id="keyReturnHint" data-i18n="modal.sound.releaseHint">Quick taps have a softer return. Set this to 0% to hear only the press.</div>
+            <div class="key-sound-actions">
+              <button type="button" id="testKeySound" data-i18n="modal.sound.test">Press and hold</button>
+              <button type="button" id="resetKeySound" data-i18n="modal.sound.reset">Reset sound</button>
+            </div>
+            <div role="status" class="settings-hint" id="keySoundError" hidden data-i18n="modal.sound.error">Sound is unavailable. You can keep calculating.</div>
+          </div>
+          <div class="settings-field" id="settingsFinishField">
+            <span class="settings-label" data-i18n="modal.settings.sciFinish">AGY-100 Pro finish</span>
+            <div class="mode-toggle" id="settingsSciFinishToggle" role="group" aria-label="AGY-100 Pro finish" aria-describedby="settingsFinishHint" data-i18n-aria-label="modal.settings.sciFinish">
               <button class="mode-btn active" data-sci-finish-choice="obsidian" type="button" aria-pressed="true" data-i18n="modal.settings.sciFinishObsidian">Obsidian Dark</button>
               <button class="mode-btn" data-sci-finish-choice="daylight" type="button" aria-pressed="false" data-i18n="modal.settings.sciFinishDaylight">Daylight Ivory</button>
+              <button class="mode-btn" data-sci-finish-choice="retro" type="button" aria-pressed="false" data-i18n="modal.settings.sciFinishRetro">Retro Grey</button>
             </div>
-            <p class="settings-hint" data-i18n="modal.settings.sciFinishHint">Scientific Pro preserves its sculpted handheld hardware finish even when Classic Win95/98 Retro is active.</p>
+            <p class="settings-hint" id="settingsFinishHint" data-i18n="modal.settings.sciFinishHint">This finish stays the same when you change the app theme. The Scientific Mini uses it too.</p>
           </div>
           <div class="instrument-pref-summary">
             <span><span data-i18n="sci.angleUnit">Angle unit</span> <bdi id="settingsAngleValue" dir="ltr"></bdi></span>
@@ -1950,51 +2187,125 @@
           <button class="utility-btn" id="settingsClearHistory" type="button" data-i18n="action.clearHistory">Clear history</button>
           <p class="settings-privacy" data-i18n="modal.settings.privacyHint">Calculations stay on this device. PCT works offline and sends no telemetry.</p>
         </section>
+        <section class="settings-category" id="diagnosticSection" aria-labelledby="settings-diagnostics">
+          <h2 id="settings-diagnostics" tabindex="-1" data-i18n="diagnostic.title">Diagnostics</h2>
+          <div class="settings-field">
+            <label class="settings-toggle-row" for="recordDiagnostics">
+              <span data-i18n="diagnostic.record">Keep technical errors on this device</span>
+              <input class="settings-checkbox" id="recordDiagnostics" type="checkbox" aria-describedby="recordHint">
+            </label>
+            <p class="settings-hint" id="recordHint" data-i18n="diagnostic.hint">PCT keeps up to 12 recent errors without your calculations or notes. Switching this off clears them. Nothing is sent automatically.</p>
+          </div>
+          <p class="settings-status is-error" id="diagnosticNote" hidden></p>
+          <p class="settings-hint" id="diagnosticExit" data-i18n="diagnostic.interrupted" hidden>A desktop session ended without an exit record. A forced quit or power loss can also cause this.</p>
+          <dl class="diagnostic-readings">
+            <div><dt data-i18n="diagnostic.startup">Startup (ms)</dt><dd id="diagnosticStartup">—</dd></div>
+            <div><dt data-i18n="diagnostic.median">Median (ms)</dt><dd id="diagnosticMedian">—</dd></div>
+            <div><dt data-i18n="diagnostic.peak">Slowest (ms)</dt><dd id="diagnosticPeak">—</dd></div>
+            <div><dt data-i18n="diagnostic.events">Recent errors</dt><dd id="diagnosticEvents">—</dd></div>
+          </dl>
+          <p class="settings-hint" data-i18n="diagnostic.metrics">Times cover up to 64 recent engine calls in this window. A dash means no measurement yet.</p>
+          <div class="settings-data-row">
+            <button class="utility-btn" type="button" id="diagnosticReview" aria-controls="diagnosticPreview" aria-expanded="false" data-i18n="diagnostic.review">Review report</button>
+            <button class="utility-btn" type="button" id="diagnosticClear" data-i18n="diagnostic.clear">Clear diagnostics</button>
+          </div>
+          <div id="diagnosticPreview" hidden>
+            <label class="settings-label" for="diagnosticReport" data-i18n="diagnostic.report">Report preview</label>
+            <textarea id="diagnosticReport" spellcheck="false" dir="ltr" readonly rows="9" aria-describedby="diagnosticShare"></textarea>
+            <p class="settings-hint" id="diagnosticShare" data-i18n="diagnostic.share">Check the report before sharing. Include the steps, what you expected and what happened. Use sample numbers.</p>
+            <div class="settings-data-row">
+              <button class="utility-btn" type="button" id="diagnosticSave" data-i18n="diagnostic.save">Save JSON</button>
+              <button class="utility-btn" type="button" id="diagnosticCopy" data-i18n="diagnostic.copy">Copy report</button>
+            </div>
+          </div>
+          <div role="status" id="diagnosticStatus" aria-live="polite"></div>
+        </section>
+        <template data-desktop-session><section class="settings-category" id="desktopSettings" aria-labelledby="settings-advanced" hidden>
+          <h2 id="settings-advanced" tabindex="-1" data-i18n="desktop.advanced">Advanced</h2>
+          <div class="settings-field">
+            <label class="settings-toggle-row" for="desktopResident">
+              <span data-i18n="desktop.stay">Keep PCT in the tray when the last calculator closes</span>
+              <input id="desktopResident" class="settings-checkbox" type="checkbox" aria-describedby="desktopHint" checked>
+            </label>
+            <p class="settings-hint" id="desktopHint" data-i18n="desktop.hint"></p>
+            <p id="desktopError" role="alert" class="settings-error" hidden data-i18n="modal.settings.saveError"></p>
+          </div>
+          <button type="button" class="utility-btn" id="desktopQuitNow" data-i18n="desktop.quit">Quit completely</button>
+        </section></template>
       </div>
     </div>
     <footer class="modal-footer settings-modal-footer">
-      <p id="settingsSaveError" role="alert" class="settings-error" hidden data-i18n="modal.settings.saveError">Your settings could not be saved on this device.</p>
       <button class="calc-btn" id="closeSettingsBtn" type="button" data-i18n="action.done">Done</button>
     </footer>
   </div>
 </div>
 
 <!-- ===================================================================== -->
+<!-- Windows tray choice, outside the settings and note dialogs. -->
+<template data-desktop-session><dialog id="desktopClose" aria-labelledby="desktopTitle" aria-describedby="desktopInfo desktopRemember">
+  <h2 id="desktopTitle"></h2>
+  <p id="desktopInfo"></p>
+  <p id="desktopRemember" data-i18n="desktop.remember"></p>
+  <p id="desktopChoiceError" role="alert" class="settings-error" hidden data-i18n="modal.settings.saveError"></p>
+  <div class="desktop-close-actions">
+    <button id="desktopKeep" type="button" class="calc-btn" data-i18n="desktop.keep">Keep in tray</button>
+    <button id="desktopQuit" type="button" class="utility-btn"></button>
+    <button id="desktopCancel" type="button" class="utility-btn" data-i18n="action.cancel">cancel</button>
+  </div>
+</dialog></template>
+
 <!-- SHARED NOTE EDITOR MODAL (HISTORY & COUNTDOWNS · SEPARATE STORE)      -->
 <!-- ===================================================================== -->
-<div class="modal-backdrop hidden" id="noteModal" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">
+<div class="modal-backdrop hidden" id="noteModal" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle" aria-describedby="noteModalTargetTitle">
   <div class="modal-card modal-card-wide">
     <div class="modal-header">
-      <div class="modal-title" id="noteModalTitle" data-i18n="note.modalTitle">NOTE // ATTACHED RECORD</div>
-      <button class="modal-close-x" id="closeNoteXBtn" type="button" aria-label="Close Note editor" data-i18n-aria-label="access.closeNote">[ × ]</button>
+      <h2 class="modal-title" id="noteModalTitle" data-i18n="note.modalTitle">Note</h2>
+      <button class="modal-close-x" id="closeNoteXBtn" type="button" aria-label="Close Note editor" data-i18n-aria-label="access.closeNote">×</button>
     </div>
-    <div class="note-target-title num-ltr" id="noteModalTargetTitle"></div>
-    <div class="input-row">
-      <div class="note-field-header">
-        <label for="noteHeadlineInput" data-i18n="note.headlineLabel">Headline (single line, max 120 chars)</label>
-        <span class="note-counter num-ltr" id="noteHeadlineCount">0 / 120</span>
+    <div class="note-target-title" id="noteModalTargetTitle"></div>
+    <div id="noteEditorFields">
+      <div class="input-row">
+        <div class="note-field-header">
+          <label for="noteHeadlineInput" data-i18n="note.headlineLabel">Title</label>
+          <span class="note-counter num-ltr" id="noteHeadlineCount">0 / 120</span>
+        </div>
+        <input type="text" id="noteHeadlineInput" dir="auto" maxlength="240" autocomplete="off" aria-describedby="noteHeadlineCount" data-i18n-placeholder="note.headlinePlaceholder" placeholder="Optional title">
       </div>
-      <input type="text" id="noteHeadlineInput" maxlength="120" autocomplete="off" data-i18n-placeholder="note.headlinePlaceholder" placeholder="Short summary shown in History &amp; Countdowns">
-    </div>
-    <div class="settings-field">
-      <span class="settings-label" data-i18n="note.presetLabel">Length guide</span>
-      <div class="mode-toggle" id="notePresetGroup" role="group" aria-label="Note length presets" data-i18n-aria-label="access.notePresets"></div>
-    </div>
-    <div class="input-row">
-      <div class="note-field-header">
-        <label for="noteBodyInput" data-i18n="note.bodyLabel">Body (stored separately, 6 MiB guard)</label>
-        <span class="note-counter num-ltr" id="noteBodyStats">0 words · 0 B / 6.00 MiB</span>
+      <div class="input-row">
+        <div class="note-field-header">
+          <label for="noteBodyInput" data-i18n="note.bodyLabel">Your notes</label>
+        </div>
+        <textarea class="note-textarea" dir="auto" id="noteBodyInput" data-i18n-placeholder="note.bodyPlaceholder" placeholder="Show your working or add a reminder…"></textarea>
       </div>
-      <textarea class="note-textarea" id="noteBodyInput" data-i18n-placeholder="note.bodyPlaceholder" placeholder="Add detailed working notes, assumptions, or context..."></textarea>
+      <div class="note-foot">
+        <button type="button" id="noteGuideBtn" class="note-guide-toggle" aria-controls="noteGuide" aria-expanded="false">
+          <span data-i18n="note.presetLabel">Length guide</span>
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="note-counter" id="noteBodyStats"></div>
+      </div>
+      <div id="noteGuide" hidden>
+        <div class="mode-toggle" id="notePresetGroup" role="group" aria-label="Note length presets" data-i18n-aria-label="access.notePresets"></div>
+        <div class="note-counter" id="noteGuideDetails"></div>
+      </div>
     </div>
     <p class="settings-error hidden" id="noteModalError" role="alert"></p>
-    <div class="note-modal-actions">
-      <button class="reset-btn hidden" id="deleteNoteBtn" type="button" data-i18n="action.deleteNote">delete note</button>
+    <button class="utility-btn" type="button" id="copyNoteDraft" data-i18n="action.copy" hidden>copy</button>
+    <div class="note-modal-actions" id="noteActions">
+      <button class="reset-btn hidden" id="deleteNoteBtn" type="button" data-i18n="note.delete">Delete</button>
       <div class="note-modal-actions-right">
-        <button class="reset-btn" id="cancelNoteBtn" type="button" data-i18n="action.cancel">cancel</button>
-        <button class="calc-btn" id="saveNoteBtn" type="button" data-i18n="action.saveNote">save note</button>
+        <button class="reset-btn" id="cancelNoteBtn" type="button" data-i18n="note.cancel">Cancel</button>
+        <button class="calc-btn" id="saveNoteBtn" type="button" aria-keyshortcuts="Control+S Meta+S" data-i18n="note.save">Save</button>
       </div>
     </div>
+    <div id="noteDecision" role="group" aria-labelledby="notePrompt" hidden>
+      <p id="notePrompt"></p>
+      <div class="note-decision-actions">
+        <button class="calc-btn" type="button" id="noteKeepBtn" data-i18n="note.keepEditing">Keep editing</button>
+        <button class="reset-btn" type="button" id="noteProceedBtn" aria-describedby="notePrompt"></button>
+      </div>
+    </div>
+    <div role="status" tabindex="-1" id="noteProgress" hidden></div>
   </div>
 </div>
 
@@ -2008,6 +2319,7 @@
       <button class="modal-close-x" id="closeShortcutsXBtn" type="button" aria-label="Close Keyboard Shortcuts dialog" data-i18n-aria-label="access.closeHelp">[ × ]</button>
     </div>
     <p class="settings-hint" data-i18n="modal.shortcuts.subtitle">Conflict-free shortcuts across Date, Percentage, History, and Modals.</p>
+    <div class="settings-hint" id="sciContinuationHelp" hidden></div>
     <ul class="shortcuts-list" id="shortcutsList"></ul>
     <div class="modal-footer">
       <button class="utility-btn" id="openManualBtn" type="button" data-i18n="manual.openBtn">Open User Manual (HTML)</button>
@@ -2038,7 +2350,7 @@
 <!-- ===================================================================== -->
 <!-- CONFIRM SAVED COUNTDOWN MODIFICATION MODAL (THEME-MATCHED)            -->
 <!-- ===================================================================== -->
-<div class="modal-backdrop hidden" id="confirmCountdownModal" role="dialog" aria-modal="true" aria-labelledby="cdConfirmTitle">
+<div class="modal-backdrop hidden" id="confirmCountdownModal" role="dialog" aria-modal="true" aria-labelledby="cdConfirmTitle" aria-describedby="cdConfirmBody">
   <div class="modal-card cd-confirm-card">
     <div class="modal-header">
       <div class="modal-title" id="cdConfirmTitle" data-i18n="date.countdown.confirmTitle">Modify saved countdown?</div>
@@ -2053,6 +2365,7 @@
       <button class="reset-btn" id="cdConfirmCancelBtn" type="button" data-i18n="action.cancel">Cancel</button>
       <button class="utility-btn" id="cdConfirmNewBtn" type="button" data-i18n="date.countdown.confirmNew">Start new countdown</button>
       <button class="calc-btn" id="cdConfirmUpdateBtn" type="button" data-i18n="date.countdown.confirmUpdate">Update saved</button>
+      <button class="reset-btn" id="cdConfirmDeleteBtn" type="button" data-i18n="action.forget" hidden>Delete</button>
     </div>
   </div>
 </div>
