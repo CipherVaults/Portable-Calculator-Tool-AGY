@@ -47,22 +47,34 @@ jobs:
           $profile = "$env:RUNNER_TEMP/pct-portable"
           New-Item -ItemType Directory -Path $profile | Out-Null
           Copy-Item -LiteralPath $exe -Destination $profile
-          whoami /groups | Select-String 'S-1-16-'
-          $node = (Get-Command node.exe -CommandType Application).Source
-          $script = Join-Path $PWD 'scripts/installed-session-qa.mjs'
-          $probe = Join-Path $env:RUNNER_TEMP 'pct-probe.ps1'
-          $out = Join-Path $env:RUNNER_TEMP 'pct-probe.log'
-          $done = Join-Path $env:RUNNER_TEMP 'pct-probe.exit'
-          if ($probe -notmatch '^[A-Za-z]:\\[A-Za-z0-9_\\.-]+$') { throw "Expected hosted runner temporary path" }
-          @"
-          Set-Location -LiteralPath '$PWD'
-          whoami /groups | Select-String 'S-1-16-' | Out-File -LiteralPath '$out'
-          & '$node' '$script' portable save 3.0.0-beta.1 *>> '$out'
-          if (!`$LASTEXITCODE) { & '$node' '$script' portable read 3.0.0-beta.1 *>> '$out' }
-          [System.IO.File]::WriteAllText('$done', [string]`$LASTEXITCODE)
-          "@ | Set-Content -LiteralPath $probe
-          runas.exe /trustlevel:0x20000 /env "pwsh.exe -NoLogo -NoProfile -NonInteractive -File $probe"
-          if ($LASTEXITCODE) { throw "Unable to start a standard account test" }
-          for ($i=0; $i -lt 130 -and !(Test-Path -LiteralPath $done); $i++) { Start-Sleep -Seconds 1 }
-          if (Test-Path -LiteralPath $out) { Get-Content -LiteralPath $out }
-          if (!(Test-Path -LiteralPath $done) -or (Get-Content -LiteralPath $done -Raw) -ne '0') { throw "Standard account test failed" }
+          # Only the hosted Windows image runs elevated. WebView2 drops environment
+          # flags from elevated processes. Use the documented per-executable setting
+          # for this one test, on loopback, and refuse to replace an existing value.
+          function Test-PctWebView([string]$Format, [string]$Phase, [string]$Expected) {
+              if (!$IsWindows -or $env:GITHUB_ACTIONS -ne "true" -or $env:RUNNER_ENVIRONMENT -ne "github-hosted") {
+                  throw "The session check requires a disposable GitHub-hosted runner."
+              }
+              $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+              try {
+                  $listener.Start()
+                  $port = $listener.LocalEndpoint.Port
+              } finally { $listener.Stop() }
+              $app = 'portable-calculator-tool.exe'
+              $flags = "--mute-audio --remote-debugging-port=$port --remote-debugging-address=127.0.0.1"
+              $path = 'SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+              $key = [Microsoft.Win32.Registry]::LocalMachine.CreateSubKey($path)
+              try {
+                  if ($key.GetValueNames() -contains $app) { throw "Existing test configuration for $app" }
+                  $key.SetValue($app, $flags, [Microsoft.Win32.RegistryValueKind]::String)
+                  try {
+                      node scripts/installed-session-qa.mjs $Format $Phase $Expected $port
+                      if ($LASTEXITCODE) { throw "$Format $Phase did not preserve the worksheet and History" }
+                  } finally {
+                      if ($key.GetValue($app) -cne $flags) { throw "WebView2 test configuration changed" }
+                      $key.DeleteValue($app)
+                      if ($key.GetValueNames() -contains $app) { throw "Failed to remove the test setting" }
+                  }
+              } finally { $key.Dispose() }
+          }
+          Test-PctWebView portable save 3.0.0-beta.1
+          Test-PctWebView portable read 3.0.0-beta.1
