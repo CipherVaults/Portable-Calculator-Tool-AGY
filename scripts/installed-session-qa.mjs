@@ -3,7 +3,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { createServer } from "node:net";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { cdpPages } from "./browser-boot.mjs";
@@ -16,17 +15,13 @@ assert(["save", "read"].includes(phase));
 assert(/^\d+\.\d+\.\d+(-beta\.\d+)?$/.test(version));
 const dir = join(process.env.RUNNER_TEMP, "pct-" + source);
 const exe = join(dir, "portable-calculator-tool.exe");
-const socket = createServer();
-socket.listen(0, "127.0.0.1");
-await once(socket, "listening");
-const port = socket.address().port;
-await new Promise(resolve => socket.close(resolve));
+const port = Number(process.argv[5]);
+assert(Number.isInteger(port) && port > 0 && port < 65536);
 const browser = cdpPages("http://127.0.0.1:" + port);
 // Use the regular native store. Each format gets a fresh WebView profile,
 // shared by both installations. No effect on the user's running instance.
 const app = spawn(exe, ["--no-single-instance", "--view=standard"], {
-  env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: dir + "-web",
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--mute-audio --remote-debugging-port=" + port + " --remote-debugging-address=127.0.0.1" },
+  env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: dir + "-web" },
   windowsHide: true, stdio: "ignore",
 });
 const exit = once(app, "exit");
@@ -37,6 +32,7 @@ try {
     const url = new URL(t.url);
     return url.hostname === "tauri.localhost" && !url.searchParams.has("mini") && !url.searchParams.has("standby");
   }, 45000);
+  console.log(source, phase, "connected to WebView2");
   await page.waitFor('document.documentElement?.dataset?.engineReady === "true" && document.documentElement.dataset.engineMode === "tauri"');
   assert((await page.evaluate('document.getElementById("appFooter").textContent')).includes("v" + version + " ·"));
   const click = async selector => {
