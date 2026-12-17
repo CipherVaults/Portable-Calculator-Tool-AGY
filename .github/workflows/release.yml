@@ -47,13 +47,22 @@ jobs:
           $profile = "$env:RUNNER_TEMP/pct-portable"
           New-Item -ItemType Directory -Path $profile | Out-Null
           Copy-Item -LiteralPath $exe -Destination $profile
-          $good = 0
-          foreach ($style in @("fixed", "auto")) {
-            node scripts/installed-session-qa.mjs portable save 3.0.0-beta.1 $style
-            if ($LASTEXITCODE) { continue }
-            node scripts/installed-session-qa.mjs portable read 3.0.0-beta.1 $style
-            if (!$LASTEXITCODE) { $good++ }
-          }
-          if (!$good) { throw "Neither window check completed" }
-          Write-Output "Completed checks $good of 2"
-          exit 0
+          whoami /groups | Select-String 'S-1-16-'
+          $node = (Get-Command node.exe -CommandType Application).Source
+          $script = Join-Path $PWD 'scripts/installed-session-qa.mjs'
+          $probe = Join-Path $env:RUNNER_TEMP 'pct-probe.ps1'
+          $out = Join-Path $env:RUNNER_TEMP 'pct-probe.log'
+          $done = Join-Path $env:RUNNER_TEMP 'pct-probe.exit'
+          if ($probe -notmatch '^[A-Za-z]:\\[A-Za-z0-9_\\.-]+$') { throw "Expected hosted runner temporary path" }
+          @"
+          Set-Location -LiteralPath '$PWD'
+          whoami /groups | Select-String 'S-1-16-' | Out-File -LiteralPath '$out'
+          & '$node' '$script' portable save 3.0.0-beta.1 *>> '$out'
+          if (!`$LASTEXITCODE) { & '$node' '$script' portable read 3.0.0-beta.1 *>> '$out' }
+          [System.IO.File]::WriteAllText('$done', [string]`$LASTEXITCODE)
+          "@ | Set-Content -LiteralPath $probe
+          runas.exe /trustlevel:0x20000 /env "pwsh.exe -NoLogo -NoProfile -NonInteractive -File $probe"
+          if ($LASTEXITCODE) { throw "Unable to start a standard account test" }
+          for ($i=0; $i -lt 130 -and !(Test-Path -LiteralPath $done); $i++) { Start-Sleep -Seconds 1 }
+          if (Test-Path -LiteralPath $out) { Get-Content -LiteralPath $out }
+          if (!(Test-Path -LiteralPath $done) -or (Get-Content -LiteralPath $done -Raw) -ne '0') { throw "Standard account test failed" }
