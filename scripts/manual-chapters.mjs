@@ -292,6 +292,10 @@ export function renderBook(ctx) {
             [math("(1/2)²"), sequence("1", "2 → ▫² EXE"), math("1/4")],
           ]) + h("implicit", c.implicitTitle) +
           p(c.implicit, { sheet: app("lcd.sheet"), recursion: app("lcd.recursion") }) +
+          h("powers", c.powersTitle) + p(c.powers) +
+          table(c.powersTitle, [u.input, u.onScreen, "x = 2"], [
+            ["x^23", "x²³", "8388608"], ["x^2^3", "x^(2³)", "256"], ["(x^2)^3", "(x²)³", "64"],
+          ].map(row => row.map(math))) + p(c.signs) +
           h("order", c.orderTitle) + p(c.order) + p(c.typed) +
           table(u.referenceCard, [u.key, u.input, u.output], [
             [key("SHIFT · ▫ˣ"), math("log(16,2)"), math("4")],
@@ -387,6 +391,8 @@ export function renderBook(ctx) {
           withPicture(p(c.check), shoot("calculus", "d(x²)/dx = 2x · x = 2 → 4", u.example)) +
           h("area", "∫₀¹ x² dx") + diagram("calculus", c.title) +
           h("breaks", app("sci.breaks")) + p(c.breaks) +
+          h("endpoint", app("sci.improper")) +
+          p(c.endpoints, { openEnd: app("sci.areaOpen") }) + p(c.reverseBounds) +
           h("status", app("sci.areaDetails")) +
           table(app("lcd.integral"), [u.onScreen, u.action], [
             ["sci.goalMet", "sci.limitedSamples"],

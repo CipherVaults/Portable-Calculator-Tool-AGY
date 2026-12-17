@@ -2,15 +2,11 @@
 use super::{quadratic::reduce, AngleUnit, CompiledProgram, OpCode};
 use core::f64::consts::{PI, TAU};
 
-/// Separate amplitude and offset from one sine/cosine term in postfix bytecode.
-/// Other variables outside its argument would couple the parameters again.
-fn level_expression(ops: &[OpCode], value: f64) -> Option<(&[OpCode], Option<OpCode>, f64)> {
+/// Start of the postfix operand ending just before `end`.
+pub(super) fn operand_start(ops: &[OpCode], end: usize) -> Option<usize> {
     use OpCode::*;
-    let Some(index) = ops.iter().position(|op| matches!(op, Sin | Cos)) else {
-        return Some((ops, None, value));
-    };
     let mut need = 1i32;
-    let mut start = index;
+    let mut start = end;
     while need > 0 {
         start = start.checked_sub(1)?;
         need += match ops[start] {
@@ -19,6 +15,17 @@ fn level_expression(ops: &[OpCode], value: f64) -> Option<(&[OpCode], Option<OpC
             _ => 0,
         };
     }
+    Some(start)
+}
+
+/// Separate amplitude and offset from one sine/cosine term in postfix bytecode.
+/// Other variables outside its argument would couple the parameters again.
+fn level_expression(ops: &[OpCode], value: f64) -> Option<(&[OpCode], Option<OpCode>, f64)> {
+    use OpCode::*;
+    let Some(index) = ops.iter().position(|op| matches!(op, Sin | Cos)) else {
+        return Some((ops, None, value));
+    };
+    let start = operand_start(ops, index)?;
     if ops[..start]
         .iter()
         .chain(&ops[index + 1..])

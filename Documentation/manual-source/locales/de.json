@@ -171,6 +171,9 @@
     "resources": "Mat A–Z und Vct A–Z speichern Matrizen und Vektoren. Der Katalog zeigt Funktionen und Reihenfolge der Argumente. Die Winkeleinheit gilt auch für Pol und Rec."
   },
   "expressions": {
+    "powersTitle": "Potenzen in der Legende",
+    "powers": "In {graphApp} steht `^` vor dem gesamten Exponenten. Bei `x^2^3` ist der Exponent `2³ = 8`. Die Eingabe `x²³` quadriert zuerst und nimmt dann die dritte Potenz. Für `x` hoch 23 geben Sie `x^23` ein.",
+    "signs": "Bei `1e−3` und `1e-3` gehört das Vorzeichen zum Exponenten. Beide Eingaben ergeben `0.001`. Für die Eulersche Zahl minus drei geben Sie `e − 3` ein.",
     "implicitTitle": "Multiplikation vor einer Klammer",
     "implicit": "In {calculate}, {sheet} und {recursion} ergibt `6/2(1+2)` den Wert `1`. Der Rechner fasst zuerst `2(1+2)` zusammen. Mit `6/2*(1+2)` wird zuerst dividiert. Das Ergebnis ist `9`.",
     "mixedEntry": "Drücken Sie {shift} und dann {fractionName}. Geben Sie die ganze Zahl ein. Mit {nextPart} wechseln Sie zum Zähler, mit {below} zum Nenner. Drücken Sie erneut {nextPart}, um den Bruch zu verlassen.",
@@ -248,6 +251,8 @@
     "first": "Wähle d/dx, gib {quadratic} ein und setze x₀ auf 3. Die Steigung beträgt 6. Wähle dann das Integral mit a = 0 und b = 1. Für {integral} erhältst du ungefähr ein Drittel.",
     "check": "Die Ableitung misst die Änderung an einer Stelle. Das Integral addiert Flächen mit Vorzeichen. Vertauschte Grenzen kehren das Vorzeichen um. Bei Unstetigkeiten im Intervall prüfe zuerst den Graphen.",
     "breaks": "Zwischen −1 und 1 ändert {cusp} bei null die Steigung. Gib beim Integral mit endlichen Grenzen 0 als innere Trennstelle ein. Beide Hälften ergeben je 0,5 und zusammen 1. Eine Trennstelle behebt keine Divergenz.",
+    "endpoints": "Die Funktion `1/sqrt(x)` ist bei null nicht definiert. Ihr Integral von `0` bis `1` ist `2`. Wenn die gewöhnliche Integration hier abbricht, wählen Sie {openEnd}. Formel, Grenzen und Toleranz bleiben erhalten. Drücken Sie zum Berechnen {exe}.",
+    "reverseBounds": "Die Option erscheint nur ohne innere Teilungspunkte. Vertauschte Grenzen ergeben `−2`. Das Integral von `1/x` im selben Intervall divergiert.",
     "pole": "Bei {poleFn} im Intervall {poleInterval} wird der Nenner an der Stelle {polePoint} null. Die Integrale auf beiden Seiten divergieren. Auch wenn der Graph ausgeglichen aussieht, existiert kein gewöhnliches Integral. Eine andere Toleranz ändert daran nichts."
   },
   "bases": {

@@ -171,6 +171,9 @@
     "resources": "Mat A–Z and Vct A–Z store matrices and vectors. The catalog lists function names and argument order. The angle unit also applies to Pol and Rec."
   },
   "expressions": {
+    "powersTitle": "Powers in graph labels",
+    "powers": "In {graphApp}, type `^` before the whole exponent. In `x^2^3`, the exponent is `2³ = 8`. Pasting `x²³` applies square and then cube. To raise `x` to the power 23, type `x^23`.",
+    "signs": "In `1e−3` and `1e-3` the sign belongs to the exponent. Both give `0.001`. For Euler’s number minus three, type `e − 3`.",
     "implicitTitle": "Multiplication next to parentheses",
     "implicit": "In {calculate}, {sheet} and {recursion}, `6/2(1+2)` gives `1`. The calculator groups `2(1+2)` first. Write `6/2*(1+2)` to divide first and get `9`.",
     "mixedEntry": "Press {shift}, then {fractionName}. Enter the whole number, press {nextPart} for the top number and {below} for the bottom number. Press {nextPart} again to leave the fraction.",
@@ -248,6 +251,8 @@
     "first": "Choose d/dx, enter {quadratic} and set x₀ to 3. The slope is 6. Now choose the integral with a = 0 and b = 1. For {integral} expect about one third.",
     "check": "A derivative measures change at a point. An integral adds signed areas. Reversing its bounds changes the sign. If the function breaks inside the interval, inspect its graph before trusting a numerical answer.",
     "breaks": "For {cusp} on [−1, 1], the slope changes at zero. With a finite integral, enter 0 as an interior breakpoint. The two halves each contribute 0.5 and the total is 1. A breakpoint cannot make a divergent integral finite.",
+    "endpoints": "For `1/sqrt(x)` from `0` to `1`, the value at zero is undefined. The integral is `2`. If the ordinary integral stops at this endpoint, select {openEnd}. The formula, limits and tolerance carry over. Press {exe} to calculate.",
+    "reverseBounds": "The option appears only without interior breakpoints. Reversing the limits gives `−2`. For `1/x` on the same interval the integral diverges.",
     "pole": "For {poleFn} on {poleInterval}, the denominator vanishes at {polePoint}. The two sides diverge. No ordinary integral exists, even if the graph looks balanced. Changing the tolerance cannot fix this."
   },
   "bases": {

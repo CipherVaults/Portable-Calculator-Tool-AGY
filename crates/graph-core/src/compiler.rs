@@ -5,6 +5,7 @@ mod exponent;
 mod integration;
 mod levels;
 mod offset;
+mod poles;
 mod quadratic;
 mod tangent;
 mod wave;

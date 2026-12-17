@@ -171,6 +171,9 @@
     "resources": "Mat A–Z et Vct A–Z conservent matrices et vecteurs. Le catalogue indique les fonctions et l’ordre des arguments. L’unité d’angle vaut aussi pour Pol et Rec."
   },
   "expressions": {
+    "powersTitle": "Puissances dans les légendes",
+    "powers": "Dans {graphApp}, tapez `^` avant l’exposant entier. Dans `x^2^3`, l’exposant vaut `2³ = 8`. Coller `x²³` élève au carré puis au cube. Pour élever `x` à la puissance 23, tapez `x^23`.",
+    "signs": "Dans `1e−3` et `1e-3`, le signe fait partie de l’exposant. Les deux saisies donnent `0.001`. Pour soustraire trois au nombre d’Euler, tapez `e − 3`.",
     "implicitTitle": "Multiplication devant une parenthèse",
     "implicit": "Dans {calculate}, {sheet} et {recursion}, `6/2(1+2)` donne `1` car la calculatrice regroupe d’abord `2(1+2)`. Tapez `6/2*(1+2)` pour effectuer la division en premier et obtenir `9`.",
     "mixedEntry": "Appuyez sur {shift}, puis sur {fractionName}. Saisissez la partie entière, puis appuyez sur {nextPart} pour le numérateur et sur {below} pour le dénominateur. Appuyez de nouveau sur {nextPart} pour sortir de la fraction.",
@@ -248,6 +251,8 @@
     "first": "Choisissez d/dx, entrez {quadratic} et fixez x₀ à 3. La pente vaut 6. Choisissez ensuite l’intégrale avec a = 0 et b = 1. Pour {integral}, vous obtenez environ un tiers.",
     "check": "La dérivée mesure la variation en un point. L’intégrale cumule des aires signées. Inverser les bornes change le signe. En cas de discontinuité dans l’intervalle, examinez la courbe avant de vous fier au calcul numérique.",
     "breaks": "Sur l’intervalle de −1 à 1, la pente de {cusp} change en zéro. Pour l’intégrale sur cet intervalle fini, saisir 0 comme point de coupure intérieur. Chaque moitié donne 0,5 et le total vaut 1. Une coupure ne rend pas convergente une intégrale divergente.",
+    "endpoints": "La fonction `1/sqrt(x)` n’est pas définie en zéro. Son intégrale de `0` à `1` vaut `2`. Si le calcul ordinaire s’arrête à cette borne, choisissez {openEnd}. La formule, les bornes et la tolérance sont conservées. Appuyez sur {exe} pour calculer.",
+    "reverseBounds": "L’option apparaît en l’absence de points de subdivision intérieurs. Inverser les bornes donne `−2`. L’intégrale de `1/x` sur le même intervalle diverge.",
     "pole": "Pour {poleFn} sur {poleInterval}, le dénominateur s’annule en {polePoint}. Les intégrales de chaque côté divergent. Même si la courbe semble équilibrée, l’intégrale ordinaire n’existe pas. Changer la tolérance n’y remédie pas."
   },
   "bases": {

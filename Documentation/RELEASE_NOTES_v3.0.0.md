@@ -38,6 +38,8 @@ The manual now shows how to find the source of a spreadsheet error, read an unev
 
 ## More ways to work
 
+- In **Calculus**, an ordinary integral needs a value at both ends. For `1/sqrt(x)` from 0 to 1, choose **Open Improper integral** when prompted, then press **EXE**. The answer is 2. The calculator carries over the formula, limits and tolerance. If you entered breakpoints, it keeps them with the original method.
+- Recheck older areas involving a division by a number that can reach zero. A small multiplier could hide an unbounded term and produce a plausible answer. Calculus and Graph now check for that risk even at very small scales. Improper integration also handles more formulas with a vertical rise near either end, including `1/sqrt(1−x)` from 0 to 1. The manual explains how to distinguish that case from `1/x`, whose integral diverges there.
 - Very small normal and Student’s t probabilities keep their exponent in Distribution and Statistics. In Distribution, you can reuse a result such as `5.60646 × 10⁻⁵²³` in Calculate. If the display shows `< 1 × 10⁻⁹⁹⁹⁹`, the probability is positive but too small to save. Distribution clears `p` so you cannot accidentally reuse an older answer.
 - When History covers the calculator, restoring a calculation closes the panel so you can keep typing. On a wide screen, History can stay open beside your work.
 - Enter **6 ÷** and use the fraction key to put **2** over **3**. The result is **9**. Typing `6/2/3` divides twice and gives **1**. **SHIFT** and the fraction key give you a whole number and two fraction boxes. If you saved a formula with the old fraction keys, check its parentheses before using it again.

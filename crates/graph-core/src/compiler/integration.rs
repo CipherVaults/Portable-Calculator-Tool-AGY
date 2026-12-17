@@ -11,6 +11,7 @@ use std::cell::Cell;
 pub(crate) struct Integrand {
     program: CompiledProgram,
     unseen: Vec<Cell<bool>>,
+    pub(crate) possible_pole: bool,
 }
 
 impl Integrand {
@@ -19,18 +20,17 @@ impl Integrand {
             .eval_observed(x, low, |i| self.unseen[i].set(false))
     }
 
-    pub(crate) fn missed_term(&self) -> bool {
-        self.unseen.iter().any(Cell::get)
+    pub(crate) fn unresolved(&self) -> bool {
+        self.possible_pole || self.unseen.iter().any(Cell::get)
     }
 }
 
 impl CompiledProgram {
     pub(crate) fn for_integration(&self, bounds: [f64; 2], points: &mut Vec<f64>) -> Integrand {
-        self.translated(bounds, points).observed_integrand()
-    }
-
-    pub(crate) fn observed_integrand(self) -> Integrand {
-        let program = self;
+        // This check belongs to the original expression. The integration
+        // copy may use a second variable for a coordinate's roundoff.
+        let possible_pole = bounds[0] < bounds[1] && self.has_possible_pole(bounds);
+        let program = self.translated(bounds, points);
         let unseen = program
             .ops
             .iter()
@@ -41,7 +41,11 @@ impl CompiledProgram {
                 ))
             })
             .collect();
-        Integrand { program, unseen }
+        Integrand {
+            program,
+            unseen,
+            possible_pole,
+        }
     }
 
     pub(crate) fn may_have_flat_tail(&self) -> bool {
@@ -132,14 +136,14 @@ impl CompiledProgram {
                     }
                     // In a small neighbourhood a subtraction of two almost
                     // equal elementary values can dominate the whole error.
-                    if let [root] = &points[from..] {
-                        if starts.len() + 3 <= MAX_STACK && hi.abs().max(lo.abs()) <= 4.0 {
-                            if let Some(replacement) =
-                                centered_difference(expr, *root, self.angle_unit)
-                            {
-                                ops.truncate(output);
-                                ops.extend(replacement);
-                            }
+                    let roots = &points[from..];
+                    if let Some(&root) = roots.first().filter(|_| starts.len() + 3 <= MAX_STACK) {
+                        let small = roots.len() == 1 && hi.abs().max(lo.abs()) <= 4.0;
+                        if let Some(replacement) =
+                            centered_difference(expr, root, self.angle_unit, small)
+                        {
+                            ops.truncate(output);
+                            ops.extend(replacement);
                         }
                     }
                 }
@@ -183,13 +187,22 @@ fn series_residual(function: OpCode, r: f64, target: f64) -> f64 {
     sum + correction
 }
 
-fn centered_difference(ops: &[OpCode], root: f64, unit: AngleUnit) -> Option<Vec<OpCode>> {
+// One factorization resolves both roots of c-x². The trigonometric
+// and exponential identities need a single root in the series range.
+fn centered_difference(
+    ops: &[OpCode],
+    root: f64,
+    unit: AngleUnit,
+    small: bool,
+) -> Option<Vec<OpCode>> {
     use OpCode::*;
     let (f, c, negate) = match *ops {
         [PushX, f, PushConst(c), Sub] => (f, c, false),
         [PushConst(c), PushX, f, Sub] => (f, c, true),
-        [PushX, PushConst(2.0), Pow, PushConst(c), Sub] => (Sq, c, false),
-        [PushConst(c), PushX, PushConst(2.0), Pow, Sub] => (Sq, c, true),
+        [PushX, PushConst(2.0), Pow, PushConst(c), Sub]
+        | [PushX, PushX, Mul, PushConst(c), Sub] => (Sq, c, false),
+        [PushConst(c), PushX, PushConst(2.0), Pow, Sub]
+        | [PushConst(c), PushX, PushX, Mul, Sub] => (Sq, c, true),
         _ => return None,
     };
     let mut code = vec![PushX, PushConst(root), Sub, PushY, Add];
@@ -201,7 +214,7 @@ fn centered_difference(ops: &[OpCode], root: f64, unit: AngleUnit) -> Option<Vec
             code.push(Mul);
             libm::fma(root, root, -c)
         }
-        Exp | Sin | Cos if f == Exp || unit == AngleUnit::Rad => {
+        Exp | Sin | Cos if small && (f == Exp || unit == AngleUnit::Rad) => {
             // Sum-to-product identities. The small factor is evaluated
             // directly at (x-r)/2 instead of subtracting rounded values.
             let (first, second, scale) = match f {

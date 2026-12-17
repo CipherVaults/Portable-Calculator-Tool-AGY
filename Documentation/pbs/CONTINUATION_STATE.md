@@ -4,9 +4,9 @@
 
 ## Active v3.0.0 work · 17 December 2026
 
-Begin with the [graph changes](EXECUTION_AND_CODING_LEDGER.md#e-153--preserve-a-small-term-between-large-offsets). Type `x^2^3`, `x^1e-3` and `(x^2)^3` in Graph & Table. Compare the editor, legend, table heading and saved result at x = 2. Check for adjacent superscripts that might read as one integer. Include the phone layout, the Windows Mini and right-to-left display.
+The [graph notation checks](../../scripts/graph-notation.test.mjs) cover distinct exponents and the [area checks](../../crates/pcalc-api/tests/integration_accuracy.rs) cover both integration methods. For the archived square-root integral, retain the ordinary endpoint refusal. Reproduce the separate value of 2 through **Open Improper integral** and **EXE**. Check reversed limits, History and the divergent counterexample in the manual.
 
-Revisit the archived square-root endpoint integral, complex real part, list of angles and adjacent large integers in Percentage. Record which operation accepts the input, what precision the user sees and what happens after recall. Preserve the original test data. Document differences in the [review index](V3_REVIEW_INDEX.md) only when supported by a repeatable check.
+Revisit the archived complex real part and list of angles in Scientific, then the adjacent large integers in Percentage. Record which operation accepts the input, what precision the user sees and what happens after recall. Preserve the original test data. Document differences in the [review index](V3_REVIEW_INDEX.md) only when supported by a repeatable check.
 
 Keep the two strict tail discrepancies and eleven legacy precision cases visible. The remaining work includes installer and Linux testing, physical device and accessibility review, independent import recovery verification and owner acceptance. Keep release decisions separate.
 

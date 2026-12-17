@@ -372,6 +372,16 @@ pub(super) fn sample_curve(
     if let Some(range) = req.integral.as_ref().filter(|r| r.id == spec.id) {
         let interval = [range.a.min(range.b), range.a.max(range.b)];
         let mut points = Vec::new();
+        // Projected area uses y dx. A scale too small to affect the
+        // rendered position can still hide a pole in dx/dt.
+        if range.a != range.b
+            && proj
+                .x
+                .as_ref()
+                .is_some_and(|x| x.has_possible_pole(interval))
+        {
+            return Err(crate::numerical::unresolved_area());
+        }
         let y = proj.y.for_integration(interval, &mut points);
         let value = integrate_at(
             &|t, low| proj.integrand(t, interval, y.eval_pair(t, low)),
@@ -380,7 +390,7 @@ pub(super) fn sample_curve(
             &points,
             proj.y.may_have_flat_tail(),
         )?;
-        if range.a != range.b && y.missed_term() {
+        if range.a != range.b && y.unresolved() {
             return Err(crate::numerical::unresolved_area());
         }
         curve.integral = Some(area(range, value, |t| proj.at(t))?);

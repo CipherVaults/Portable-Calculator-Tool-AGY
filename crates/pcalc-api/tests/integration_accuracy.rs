@@ -26,6 +26,136 @@ fn check(expression: &str, a: f64, b: f64, answer: f64) {
     );
 }
 
+fn open_interval(expression: &str, a: f64, b: f64) -> Value {
+    let req = json!({"action":"improperIntegral","a":a,"b":b,
+        "expression":expression,"tolerance":1e-12,"angleUnit":"rad"});
+    serde_json::from_str(&call("calc.calculus", &req.to_string())).unwrap()
+}
+
+#[test]
+fn improper_endpoints_keep_their_distance_after_translation_and_reflection() {
+    use std::f64::consts::PI;
+    for (expr, lo, hi, expected) in [
+        ("1/sqrt(x)", 0., 1., 2.),
+        ("1/sqrt(1-x)", 0., 1., 2.),
+        ("1/sqrt(x-1)", 1., 2., 2.),
+        ("1/sqrt(2-x)", 1., 2., 2.),
+        ("ln(1-x)", 0., 1., -1.),
+        ("(1-x)^(-0.9)", 0., 1., 10.),
+        ("1/sqrt(1000001-x)", 1e6, 1e6 + 1., 2.),
+        ("1/sqrt(x-1000000)", 1e6, 1e6 + 1., 2.),
+        ("1/sqrt(x+1000000)", -1e6, -1e6 + 9., 6.),
+        ("1/sqrt(x*(1-x))", 0., 1., PI),
+        ("1/sqrt((x-2)*(6-x))", 2., 6., PI),
+        ("1/sqrt(1-x^2)", -1., 1., PI),
+        ("1/sqrt(1-x*x)", -1., 1., PI),
+        ("1/sqrt(25-x²)", -5., 5., PI),
+        ("1/sqrt(x^2-1)", 1., 2., (2.0 + 3.0_f64.sqrt()).ln()),
+        ("1/sqrt(2*x-6)", 3., 5., 2.),
+        ("1/sqrt(1-x^2)", 0., 1., PI / 2.),
+        ("(x-1)^(-0.25)", 1., 17., 32. / 3.),
+    ] {
+        for (a, b, v) in [(lo, hi, expected), (hi, lo, -expected)] {
+            let out = open_interval(expr, a, b);
+            let r = &out["result"];
+            assert_eq!(out["ok"], "true", "{expr} {a} {b}: {out}");
+            assert_eq!(r["method"], "tanhSinh");
+            assert_eq!(r["convergence"], "converged");
+            assert!(r["rigorousBound"].is_null());
+            assert!(
+                (r["value"].as_f64().unwrap() - v).abs() < 4e-12 * (1. + v.abs()),
+                "{expr}: {r}"
+            );
+            assert!((1..=16_384).contains(&r["evaluations"].as_u64().unwrap()));
+        }
+    }
+}
+
+#[test]
+fn improper_interior_poles_cannot_pass_by_scaling_the_numerator() {
+    for expr in [
+        "1e-20/(x-0.25)",
+        "1e-20/(3*x-1)",
+        "1e-20/(x^2-0.17)",
+        "1e-20/(x-0.125)^2",
+        "1e-20/(x*(1-x))",
+        "1e-20/(1-x)",
+        "1e-20/(x-0.123456789)",
+        "1e-20*tan(3*x)",
+        "1e-20/cos(3*x)",
+        "1e-20/(sin(5*x)-0.1)",
+        "1e-20/(exp(x)-2)",
+        "1e-20/(1-x^2)",
+        "1/(1-x)",
+        "1/(1-x)^2",
+        "1e-20/(1-x)^1.001",
+        "1e-20/sqrt((x-0.4)^2)",
+        "1e-20/(x-0.375)+x",
+        "x+1e-200/(1-x)",
+        "x+1e-200*(1/(1-x*x))",
+        "1e-20/(x^3+x-0.33)^2",
+        "1e-20/(x^3-0.1)",
+        "1e-20/cos(pi*x/2)",
+    ] {
+        for (a, b) in [(0., 1.), (1., 0.)] {
+            let out = open_interval(expr, a, b);
+            assert_eq!(out["error"]["code"], "domain_error", "{expr}: {out}");
+        }
+    }
+}
+
+#[test]
+fn improper_endpoint_hints_do_not_override_other_failures() {
+    for (expr, a, b, field) in [
+        ("1/sqrt(x)", 0., 1., Some("a")),
+        ("1/sqrt(x)", 1., 0., Some("b")),
+        ("ln(1-x)", 0., 1., Some("b")),
+        ("1/sqrt(x*(1-x))", 0., 1., Some("a")),
+        ("1/x", 0., 1., None),
+        ("sqrt(x)", -1., 1., None),
+        ("1/sqrt(x)+1/(x-0.25)", 0., 1., None),
+    ] {
+        let req = json!({"action":"integral", "expression":expr, "a":a,"b":b});
+        let out: Value = serde_json::from_str(&call("calc.calculus", &req.to_string())).unwrap();
+        assert_eq!(out["error"]["code"], "domain_error", "{expr}: {out}");
+        assert_eq!(out["error"]["field"].as_str(), field, "{expr}: {out}");
+    }
+}
+
+#[test]
+fn open_nodes_on_a_tiny_interval_do_not_collapse_onto_either_end() {
+    for expr in ["1e60/sqrt(x)", "1e60/sqrt(1e-120-x)"] {
+        let out = open_interval(expr, 0., 1e-120);
+        assert_eq!(out["ok"], "true", "{expr}: {out}");
+        assert!((out["result"]["value"].as_f64().unwrap() - 2.0).abs() < 1e-11);
+    }
+}
+
+#[test]
+fn improper_finite_interior_features_must_be_resolved_or_refused() {
+    // The exact area of the Gaussian is sqrt(pi) to well beyond binary64.
+    for (expr, answer) in [
+        (
+            "1+exp(-((x-0.33)/1e-6)^2)/1e-6",
+            1. + std::f64::consts::PI.sqrt(),
+        ),
+        (
+            "1+1e-6/((x-0.33)^2+1e-12)",
+            1. + 330000.0_f64.atan() + 670000.0_f64.atan(),
+        ),
+    ] {
+        let out = open_interval(expr, 0., 1.);
+        if out["ok"] == "true" {
+            assert!(
+                (out["result"]["value"].as_f64().unwrap() - answer).abs() < 4e-10,
+                "{expr}: {out}"
+            );
+        } else {
+            assert_eq!(out["error"]["code"], "domain_error", "{out}");
+        }
+    }
+}
+
 #[test]
 fn dense_repeats_report_their_range_without_changing_trace_or_table() {
     let f = json!([{"id":"f1","expression":"3-2*sin(1024*pi*x)"}]);
@@ -251,6 +381,49 @@ fn reject_graph(formula: &str) {
     let out: Value = serde_json::from_str(&call("graph.solve", &req.to_string())).unwrap();
     assert_eq!(out["ok"], "false", "{formula}: {out}");
     assert_eq!(out["error"]["code"], "domain_error", "{formula}: {out}");
+}
+
+#[test]
+fn agreement_below_absolute_tolerance_does_not_remove_a_pole() {
+    for expr in [
+        "1e-20/(3*x-1)",
+        "x+1e-20/(exp(x)-2)^2",
+        "1e-80*tan(3*x)",
+        "1e-80/(x^3+x-0.33)",
+        "x+1e-60/cos(pi*x/2)",
+    ] {
+        let r = result(
+            "calc.calculus",
+            json!({"action":"integral","expression":expr,"a":0,"b":1,"angleUnit":"rad"}),
+        );
+        assert_eq!(r["status"], "unresolved_narrow_feature", "{expr}: {r}");
+        assert_eq!(r["convergence"], "not_converged");
+        assert!(r["limitations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v == "The interval contains a possible pole."));
+        reject_graph(expr);
+    }
+    // A sharply varying but strictly positive denominator remains usable.
+    check(
+        "1/(1+(3*x-1)^2)",
+        0.,
+        1.,
+        (1_f64.atan() + 2_f64.atan()) / 3.,
+    );
+}
+
+#[test]
+fn projected_area_rejects_poles_in_either_coordinate() {
+    for (x, y) in [("t", "t+1e-20/(exp(t)-2)^2"), ("t+1e-20/(3*t-1)", "1")] {
+        let req = json!({"functions":[{"id":"f1","plotType":"parametric","xExpression":x,
+            "expression":y,"parameterMin":0,"parameterMax":1}],
+            "xMin":-4,"xMax":4,"yMin":-4,"yMax":4,"pixelWidth":32,
+            "integral":{"id":"f1","a":0,"b":1}});
+        let out: Value = serde_json::from_str(&call("graph.sample", &req.to_string())).unwrap();
+        assert_eq!(out["error"]["code"], "domain_error", "{x} {y}");
+    }
 }
 
 #[test]

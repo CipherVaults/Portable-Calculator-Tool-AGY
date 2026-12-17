@@ -654,7 +654,7 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
                 }
                 res.polygons.push(polygon);
             }
-            if left.missed_term() || right.as_ref().is_some_and(|g| g.missed_term()) {
+            if left.unresolved() || right.as_ref().is_some_and(|g| g.unresolved()) {
                 return Err(crate::numerical::unresolved_area());
             }
             res.work += quadrature_evaluations.get();

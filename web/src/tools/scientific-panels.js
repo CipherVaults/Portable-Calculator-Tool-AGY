@@ -204,7 +204,8 @@ function integralAnswer(result, answer, formula, bounds) {
   const limited = result.status === "budget_exhausted";
   const warning = missed || limited;
   const status = t(missed ? "sci.areaUnknown" : limited ? "sci.areaEstimate" : "sci.goalMet");
-  const advice = warning ? t(missed ? "sci.areaSplit" : "sci.areaLimit") : "";
+  const pole = missed && result.limitations?.some(reason => areaMessages.get(reason) === "sci.areaPole");
+  const advice = warning ? t(pole ? "sci.areaPole" : missed ? "sci.areaSplit" : "sci.areaLimit") : "";
   const method = result.method === "tanhSinh" ? "Tanh–sinh" : t("graph.gauss");
   const rows = [
     [t("sci.method"), method],
@@ -235,7 +236,7 @@ function integralAnswer(result, answer, formula, bounds) {
       text: "∫ [" + bounds.join(", ") + "]  " + formula + " dx" }),
     node.cloneNode(true), meta.cloneNode(true), hint.cloneNode(true),
   ]);
-  return { text, node, details, companion, reviseArea: warning };
+  return { text, node, details, companion, reviseArea: warning && !pole };
 }
 
 function discreteFamily(kind) {
@@ -403,6 +404,19 @@ function byLcdFace() {
   return document.getElementById("card-scientific");
 }
 
+const areaMessages = new Map([
+  ["No finite value at an integration endpoint.", "sci.areaEndpoint"],
+  ["The interval contains a possible pole.", "sci.areaPole"],
+  ["The result is outside the finite real domain.", "sci.areaDomain"],
+  ["An improper integral requires distinct finite endpoints.", "sci.areaDistinct"],
+  ["Supply at most 200 breakpoints strictly inside the integration interval.", "sci.areaBreaks"],
+  ["Integration tolerance must be finite and positive.", "sci.areaTolerance"],
+  ["Insufficient resolution near an integration endpoint.", "sci.areaConvergence"],
+  ["The transformed integrand does not decay at an endpoint.", "sci.areaConvergence"],
+  ["Improper integral diverges or its transformed tails did not converge within tolerance.", "sci.areaConvergence"],
+  ["Too many interior features. Use shorter intervals.", "sci.areaLimit"],
+]);
+
 // Localize the explanatory text and preserve machine identifiers, raw
 // response objects and any as-yet untranslated warning without alteration.
 const scienceMessageKeys = new Map([
@@ -500,6 +514,39 @@ export function mountScienceForm(
   let bank = {};
   let rectangle = null;
 
+  function clearMessage() {
+    error.replaceChildren();
+    form.querySelector("[data-area-open]")?.remove();
+  }
+  function areaError(key, offer, restoring) {
+    result = null;
+    preview(kind, expression());
+    error.id = "sci-calculus-error";
+    error.dir = "auto";
+    error.replaceChildren(el("span", { text: t(key), dataset: { i18n: key } }));
+    let target = error;
+    if (offer) {
+      // This is an explicit copy. Never change methods, discard a
+      // breakpoint or save a calculation on the user's behalf.
+      const open = el("button", {
+        type: "button", text: t("sci.areaOpen"),
+        dataset: { areaOpen: "improper", i18n: "sci.areaOpen" },
+        attrs: { "aria-describedby": error.id, dir: "auto" },
+      });
+      open.addEventListener("click", () => {
+        const prior = snapshot();
+        action.value = "improperIntegral";
+        rebuild();
+        setValues(prior);
+        changed();
+        schedule();
+        action.focus();
+      });
+      form.append(open);
+      target = open;
+    }
+    if (!restoring && form.isConnected) target.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
   function readField(name) {
     return (inputs.get(name)?.value || "").trim();
   }
@@ -1125,7 +1172,7 @@ export function mountScienceForm(
     if (status) status.textContent = "";
     rectangle?.feedback();
     revision++;
-    error.textContent = "";
+    clearMessage();
     result = null;
     polarResult = null;
     curve = null;
@@ -1160,7 +1207,7 @@ export function mountScienceForm(
       opKey = action.value,
       sizeKey = size.value,
       submittedAngle = angleUnit();
-    error.textContent = "";
+    clearMessage();
     try {
       const [name, args] = request();
       const response = await engineCall(name, args);
@@ -1171,6 +1218,16 @@ export function mountScienceForm(
         if (family.result?.classification === "inconsistent") {
           error.textContent = "∅ · " + t("graph.noSolution");
           preview(kind, expr);
+          return;
+        }
+      }
+      if (response.error?.code === "domain_error" && name === "calc.calculus" &&
+          (opKey === "integral" || opKey === "improperIntegral")) {
+        const key = areaMessages.get(response.error.message);
+        if (key) {
+          const offer = key === "sci.areaEndpoint" && opKey === "integral" && !args.breakpoints &&
+            ["a", "b"].includes(response.error.field);
+          areaError(key, offer, restoring);
           return;
         }
       }

@@ -299,6 +299,16 @@ async function compareReaders(page) {
         await tab.locator(".reader-lang-select").selectOption(lang);
         await tab.locator('.reader-live .reader-pane[lang="' + lang + '"]').waitFor();
       }
+      const reader = published.locator(".reader-live");
+      const powers = reader.locator('[data-anchor="expressions--powers"] + p + div tbody tr');
+      assert.deepEqual(await powers.evaluateAll(rows => rows.map(r => Array.from(r.cells, c => c.textContent))), [
+        ["x^23", "x²³", "8388608"], ["x^2^3", "x^(2³)", "256"], ["(x^2)^3", "(x²)³", "64"],
+      ], lang + " graph powers");
+      const guide = reader.locator('[data-anchor="calculus--endpoint"]');
+      assert.equal(await guide.textContent(), I18N_CATALOGS[lang]["sci.improper"]);
+      const [step, limits] = await guide.evaluate(h => [h.nextElementSibling.textContent, h.nextElementSibling.nextElementSibling.textContent]);
+      assert(step.includes("1/sqrt(x)") && step.includes(I18N_CATALOGS[lang]["sci.areaOpen"]), lang + " endpoint action");
+      assert(limits.includes("−2") && limits.includes("1/x"), lang + " reversed interval");
       const reference = await signature(published);
       assert.deepEqual(await signature(page), reference, lang + " embedded reader mismatch");
       assert.deepEqual(await signature(separate), reference, lang + " separate reader mismatch");

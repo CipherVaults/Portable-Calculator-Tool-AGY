@@ -188,6 +188,35 @@ async function verifyMiniPowers(page) {
   await click(page, '[data-key-id="home"]');
 }
 
+async function verifyMiniEndpoint(page) {
+  const key = id => click(page, '[data-key-id="' + id + '"]');
+  await click(page, '#sciHomeGrid [data-app="calculate"]');
+  await key("tools");
+  await click(page, '#sciLcdMenu [aria-label="Calculus"]');
+  await page.waitFor('document.querySelector("#sci-calculus-action")');
+  await page.evaluate(`(() => {
+    for (const [name, value] of Object.entries({ action:"integral", expression:"1/sqrt(x)", a:"0", b:"1" })) {
+      const node = document.getElementById("sci-calculus-" + name);
+      node.value = value;
+      node.dispatchEvent(new Event(name === "action" ? "change" : "input", { bubbles:true }));
+    }
+  })()`);
+  await key("exe");
+  await page.waitFor('document.querySelector("[data-area-open]")');
+  await capture(page, "scientific-mini-endpoint");
+  await click(page, "[data-area-open]");
+  assert.equal(await page.evaluate('document.querySelector("#sci-calculus-action").value'), "improperIntegral");
+  assert.equal(await page.evaluate('document.querySelector("#sci-calculus-expression").value'), "1/sqrt(x)");
+  assert.equal(await page.evaluate('document.querySelector(".lcd-content .area-result") === null'), true);
+  await key("exe");
+  const result = 'document.querySelector(".lcd-content [data-area-status=converged] bdi")';
+  await page.waitFor(result + " !== null");
+  receipt.miniEndpoint = await page.evaluate(result + ".textContent");
+  assert(Math.abs(Number(receipt.miniEndpoint) - 2) < 1e-10, receipt.miniEndpoint);
+  await capture(page, "scientific-mini-improper");
+  await key("home");
+}
+
 async function verifyPower(page, name) {
   await page.send("Page.bringToFront");
   if (name === "main") await page.evaluate("(" + observeSound.toString() + ")()");
@@ -308,6 +337,7 @@ try {
   await capture(basic, "dual-basic");
   await capture(sci, "dual-scientific");
   await verifyMiniPowers(sci);
+  await verifyMiniEndpoint(sci);
   await click(sci, '[data-app="calculate"]');
   await click(sci, '[data-key-id="format"]');
   await capture(sci, "scientific-mini-format");

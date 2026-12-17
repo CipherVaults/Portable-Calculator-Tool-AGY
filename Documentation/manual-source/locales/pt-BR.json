@@ -171,6 +171,9 @@
     "resources": "Mat A–Z e Vct A–Z guardam matrizes e vetores. O catálogo mostra as funções e a ordem dos argumentos. A unidade angular também se aplica a Pol e Rec."
   },
   "expressions": {
+    "powersTitle": "Potências nas legendas dos gráficos",
+    "powers": "Em {graphApp}, digite `^` antes de todo o expoente. Em `x^2^3`, o expoente é `2³ = 8`. Colar `x²³` eleva ao quadrado e depois ao cubo. Para elevar `x` a 23, digite `x^23`.",
+    "signs": "Em `1e−3` e `1e-3`, o sinal faz parte do expoente. As duas entradas dão `0.001`. Para subtrair três do número de Euler, digite `e − 3`.",
     "implicitTitle": "Multiplicação antes dos parênteses",
     "implicit": "Em {calculate}, {sheet} e {recursion}, `6/2(1+2)` dá `1` porque a calculadora agrupa `2(1+2)` primeiro. Digite `6/2*(1+2)` para dividir primeiro e obter `9`.",
     "mixedEntry": "Pressione {shift} e depois {fractionName}. Digite a parte inteira. Pressione {nextPart} para ir ao numerador e {below} para ir ao denominador. Pressione {nextPart} de novo para sair da fração.",
@@ -248,6 +251,8 @@
     "first": "Escolha d/dx, digite {quadratic} e defina x₀ como 3. A inclinação é 6. Agora escolha a integral com a = 0 e b = 1. Para {integral} o resultado é aproximadamente um terço.",
     "check": "A derivada mede a variação em um ponto. A integral soma áreas com sinal. Inverter os limites troca o sinal. Se a função for descontínua no intervalo, examine o gráfico antes de confiar no cálculo numérico.",
     "breaks": "No intervalo de −1 a 1, a inclinação de {cusp} muda em zero. Para a integral com limites finitos, use 0 como ponto de divisão interno. Cada metade contribui com 0,5 e o total é 1. Dividir o intervalo não torna convergente uma integral divergente.",
+    "endpoints": "A função `1/sqrt(x)` não está definida em zero. Sua integral de `0` a `1` vale `2`. Se o cálculo comum parar nesse limite, escolha {openEnd}. A fórmula, os limites e a tolerância são mantidos. Pressione {exe} para calcular.",
+    "reverseBounds": "A opção só aparece sem pontos de divisão internos. Inverter os limites dá `−2`. A integral de `1/x` no mesmo intervalo diverge.",
     "pole": "Em {poleFn} no intervalo {poleInterval}, o denominador é zero em {polePoint}. As integrais nos dois lados divergem. Mesmo que o gráfico pareça equilibrado, a integral comum não existe. Alterar a tolerância não resolve o problema."
   },
   "bases": {

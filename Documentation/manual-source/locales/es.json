@@ -171,6 +171,9 @@
     "resources": "Mat A–Z y Vct A–Z guardan matrices y vectores. El catálogo indica funciones y orden de argumentos. La unidad angular también se aplica a Pol y Rec."
   },
   "expressions": {
+    "powersTitle": "Potencias en las etiquetas de las gráficas",
+    "powers": "En {graphApp}, escribe `^` antes del exponente completo. En `x^2^3`, el exponente es `2³ = 8`. Al pegar `x²³` se eleva al cuadrado y luego al cubo. Para elevar `x` a 23, escribe `x^23`.",
+    "signs": "En `1e−3` y `1e-3` el signo forma parte del exponente. Ambas entradas dan `0.001`. Para restar tres al número de Euler, escribe `e − 3`.",
     "implicitTitle": "Multiplicación junto a un paréntesis",
     "implicit": "En {calculate}, {sheet} y {recursion}, `6/2(1+2)` da `1` porque primero se agrupa `2(1+2)`. Escribe `6/2*(1+2)` para dividir primero y obtener `9`.",
     "mixedEntry": "Pulsa {shift} y luego {fractionName}. Escribe la parte entera, pulsa {nextPart} para el numerador y {below} para el denominador. Pulsa de nuevo {nextPart} para salir de la fracción.",
@@ -248,6 +251,8 @@
     "first": "Elige d/dx, introduce {quadratic} y fija x₀ en 3. La pendiente es 6. Ahora elige la integral con a = 0 y b = 1. Para {integral} obtendrás aproximadamente un tercio.",
     "check": "La derivada mide el cambio en un punto. La integral suma áreas con signo. Al invertir los límites cambia el signo. Si la función se interrumpe dentro del intervalo, mira la gráfica antes de confiar en la aproximación.",
     "breaks": "En el intervalo de −1 a 1, la pendiente de {cusp} cambia en cero. En la integral finita introduce 0 como punto de división interior. Cada mitad aporta 0,5 y la suma es 1. Dividir el intervalo no vuelve convergente una integral divergente.",
+    "endpoints": "La función `1/sqrt(x)` no está definida en cero. Su integral de `0` a `1` vale `2`. Si la integral ordinaria se detiene en ese extremo, elige {openEnd}. Se conservan la fórmula, los límites y la tolerancia. Pulsa {exe} para calcular.",
+    "reverseBounds": "La opción solo aparece si no hay puntos de división internos. Invertir los límites da `−2`. La integral de `1/x` en el mismo intervalo diverge.",
     "pole": "En {poleFn} sobre {poleInterval}, el denominador se anula en {polePoint}. Las integrales a ambos lados divergen. Aunque la gráfica parezca equilibrada, la integral ordinaria no existe. Cambiar la tolerancia no lo resuelve."
   },
   "bases": {

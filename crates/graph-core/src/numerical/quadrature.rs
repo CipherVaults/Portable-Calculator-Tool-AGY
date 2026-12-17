@@ -1,9 +1,9 @@
 use super::{domain, finite, CompiledProgram, Number, Result, SumAccumulator, QUADRATURE};
 
 const BUDGET: usize = 16_384;
-const LIMITS: &[&str] = &[
-    "The error estimate is heuristic. Finite samples can miss narrow peaks or interior singularities.",
-];
+const POLE: &str = "The interval contains a possible pole.";
+const SAMPLED: &str =
+    "The error estimate is heuristic. Finite samples can miss narrow peaks or interior singularities.";
 
 fn tolerance(requested: Option<f64>) -> Result<f64> {
     let t = requested.unwrap_or(1e-11);
@@ -21,7 +21,7 @@ fn result(
     status: &'static str,
 ) -> Result<Number> {
     let mut out = Number::binary64(finite(value)?, method);
-    out.assurance.limitations = LIMITS;
+    out.assurance.limitations = &[SAMPLED];
     out.assurance.error_estimate = error;
     out.assurance.convergence = if status == "converged" {
         "converged"
@@ -107,6 +107,12 @@ pub(super) fn compiled(
 ) -> Result<Number> {
     let mut points = Vec::new();
     let integrand = p.for_integration([a.min(b), a.max(b)], &mut points);
+    // Only offer a change of method on an endpoint failure. Keep the
+    // ordinary integral strict, including breakpoint and tolerance errors.
+    let review = breaks.is_empty()
+        && a != b
+        && (b - a).is_finite()
+        && target.is_none_or(|t| t.is_finite() && t > 0.0);
     let out = adaptive(
         &|x, low| integrand.eval_pair(x, low),
         a,
@@ -115,15 +121,36 @@ pub(super) fn compiled(
         breaks,
         &points,
         p.may_have_flat_tail(),
-    )?;
-    if a != b && integrand.missed_term() {
-        return result(
+    )
+    .map_err(|mut error| {
+        if review && error.code == "domain_error" {
+            let end = [("a", a), ("b", b)]
+                .into_iter()
+                .find(|(_, x)| !p.eval(*x).is_finite());
+            if let Some((field, _)) = end {
+                if integrand.possible_pole {
+                    return domain(POLE);
+                }
+                if (1..8).all(|i| p.eval(a + (b - a) * (f64::from(i) / 8.0)).is_finite()) {
+                    error.field = Some(field.to_owned());
+                    error.message = "No finite value at an integration endpoint.".to_owned();
+                }
+            }
+        }
+        error
+    })?;
+    if a != b && integrand.unresolved() {
+        let mut uncertain = result(
             out.value,
             "gaussKronrod15",
             None,
             out.evaluations.unwrap_or_default(),
             "unresolved_narrow_feature",
-        );
+        )?;
+        if integrand.possible_pole {
+            uncertain.assurance.limitations = &[POLE, SAMPLED];
+        }
+        return Ok(uncertain);
     }
     // A constant expression or a structural cancellation can establish
     // zero when a page of identical samples alone cannot.
@@ -247,8 +274,82 @@ pub(super) fn adaptive(
     }
 }
 
-/// Double exponential change of variables on a bounded open interval. Compute
-/// the distance from the nearer endpoint directly to avoid 1 - tanh cancellation.
+// The trapezoid grids are nested. At double resolution the even nodes
+// already contributed half their old weight. Only sample the odd nodes.
+struct OpenPiece {
+    left: f64,
+    right: f64,
+    value: f64,
+    tail: f64,
+    extent: u32,
+}
+
+impl OpenPiece {
+    fn new(left: f64, right: f64, eval: &impl Fn(f64, f64) -> f64) -> Result<Self> {
+        let (width, rem) = add_parts(right, -left);
+        let (x, low) = add_parts(left, 0.5 * width);
+        let center = finite(eval(x, low + 0.5 * rem))?;
+        let value = finite((center * core::f64::consts::FRAC_PI_4) * width)?;
+        // Use the furthest whole step whose distance is still a normal
+        // number. Underflow is not evidence that the tail has decayed.
+        let extent = (3..=6u32)
+            .rev()
+            .find(|&k| {
+                let q = libm::exp(-core::f64::consts::PI * libm::sinh(f64::from(k)));
+                (width * (q / (1.0 + q))).is_normal()
+            })
+            .ok_or_else(|| domain("Insufficient resolution near an integration endpoint."))?;
+        Ok(Self {
+            left,
+            right,
+            extent,
+            value,
+            tail: 0.0,
+        })
+    }
+
+    fn refine(&mut self, divisions: u32, eval: &impl Fn(f64, f64) -> f64) -> Result<f64> {
+        let width = self.right - self.left;
+        let first = divisions == 1;
+        let h = 1.0 / f64::from(divisions);
+        let mut sum = SumAccumulator::default();
+        sum.add(if first { self.value } else { self.value * 0.5 });
+        let mut prior = [0.0; 2];
+        for i in (1..=self.extent * divisions).step_by(if first { 1 } else { 2 }) {
+            let t = f64::from(i) * h;
+            let q = libm::exp(-core::f64::consts::PI * libm::sinh(t));
+            let offset = width * (q / (1.0 + q));
+            let weight =
+                width * (core::f64::consts::PI * libm::cosh(t) * q / ((1.0 + q) * (1.0 + q)));
+            let nodes = [add_parts(self.left, offset), add_parts(self.right, -offset)];
+            for (side, (x, low)) in nodes.into_iter().enumerate() {
+                let term = finite(eval(x, low) * weight)?;
+                sum.add(term * h);
+                // The same terminal nodes occur on every grid. Require
+                // decay separately on each side even for tiny numerators.
+                if first && i == self.extent - 1 {
+                    prior[side] = term.abs();
+                }
+                if first && i == self.extent {
+                    if term != 0.0 && term.abs() >= 0.5 * prior[side] {
+                        return Err(domain(
+                            "The transformed integrand does not decay at an endpoint.",
+                        ));
+                    }
+                    self.tail = self.tail.max(term.abs());
+                }
+            }
+        }
+        let next = finite(sum.value())?;
+        let error = (next - self.value).abs().max(self.tail);
+        self.value = next;
+        Ok(error)
+    }
+}
+
+/// Double exponential change of variables on a bounded open interval.
+/// Keep each distance from its own endpoint. Even when the rounded
+/// coordinate equals that endpoint its low part is still significant.
 pub(super) fn improper(p: &CompiledProgram, a: f64, b: f64, target: Option<f64>) -> Result<Number> {
     let target = tolerance(target)?;
     if a == b {
@@ -257,64 +358,67 @@ pub(super) fn improper(p: &CompiledProgram, a: f64, b: f64, target: Option<f64>)
         ));
     }
     let (lo, hi) = (a.min(b), a.max(b));
-    let width = finite(hi - lo)?;
-    // Check the original bytecode here. Tanh-sinh uses open endpoints
-    // and makes no interior cuts or changes of representation.
-    let original = p.clone().observed_integrand();
-    let center = finite(original.eval_pair(lo + width * 0.5, 0.0))?;
-    let mut previous: Option<f64> = None;
+    finite(hi - lo)?;
+    let mut points = Vec::new();
+    let integrand = p.for_integration([lo, hi], &mut points);
+    if integrand.possible_pole {
+        return Err(domain(POLE));
+    }
+    points.retain(|&x| lo < x && x < hi);
+    points.sort_by(f64::total_cmp);
+    points.dedup();
+    if points.len() > 32 {
+        return Err(domain("Too many interior features. Use shorter intervals."));
+    }
+    // A break introduced by the rule must be finite. Never erase a
+    // singularity by treating it as two independent open endpoints.
+    // The pole check examined both endpoints of the original program.
+    let mut evaluations = 2usize;
+    for &x in &points {
+        finite(p.eval(x))?;
+        evaluations += 1;
+    }
+    points.insert(0, lo);
+    points.push(hi);
+    let mut pieces = Vec::new();
+    for pair in points.windows(2) {
+        pieces.push(OpenPiece::new(pair[0], pair[1], &|x, low| {
+            integrand.eval_pair(x, low)
+        })?);
+        evaluations += 1;
+    }
     let mut stable = 0;
-    let mut evaluations = 1;
-    for level in 0..=8 {
-        let divisions = 1 << level;
-        let h = 1.0 / f64::from(divisions);
+    for level in 0..=10 {
+        let divisions = 1u32 << level;
+        let increment =
+            divisions.max(2) as usize * pieces.iter().map(|p| p.extent as usize).sum::<usize>();
+        if evaluations + increment > BUDGET {
+            break;
+        }
         let mut total = SumAccumulator::default();
-        total.add((center * (core::f64::consts::FRAC_PI_4 * h)) * width);
-        let mut tails = [f64::INFINITY; 2];
-        let mut checkpoint = [0.0; 2];
-        let mut prior = [0.0; 2];
-        for i in 1..=6 * divisions {
-            let t = f64::from(i) * h;
-            let q = libm::exp(-core::f64::consts::PI * libm::sinh(t));
-            let offset = width * (q / (1.0 + q));
-            let weight =
-                width * (core::f64::consts::PI * libm::cosh(t) * q / ((1.0 + q) * (1.0 + q)));
-            for (side, x) in [lo + offset, hi - offset].into_iter().enumerate() {
-                if x <= lo || x >= hi {
-                    continue;
-                }
-                let term = finite(original.eval_pair(x, 0.0) * weight)?;
-                total.add(term * h);
-                tails[side] = term.abs();
-                if i % divisions == 0 {
-                    prior[side] = checkpoint[side];
-                    checkpoint[side] = term.abs();
-                }
-                evaluations += 1;
-            }
+        let mut error = 0.0;
+        for piece in &mut pieces {
+            // Compare refinements before summing. Cancellation between
+            // neighbouring pieces must not conceal their separate errors.
+            error += piece.refine(divisions, &|x, low| integrand.eval_pair(x, low))?;
+            total.add(piece.value);
         }
+        evaluations += increment;
         let value = finite(total.value())?;
-        if let Some(old) = previous {
-            let error = (value - old).abs().max(tails[0]).max(tails[1]);
-            // Small amplitude alone cannot establish convergence: even a tiny
-            // 1/x pole has a growing transformed tail. Check each end separately.
-            let decaying = (0..2).all(|s| tails[s] == 0.0 || tails[s] < 0.5 * prior[s]);
-            if decaying && error <= target * (1.0 + value.abs()) {
-                stable += 1;
-                if stable >= 2 && !original.missed_term() {
-                    return result(
-                        if a > b { -value } else { value },
-                        "tanhSinh",
-                        Some(error),
-                        evaluations,
-                        "converged",
-                    );
-                }
-            } else {
-                stable = 0;
+        if level > 0 && error <= target * (1.0 + value.abs()) {
+            stable += 1;
+            if stable >= 2 && !integrand.unresolved() {
+                return result(
+                    if a > b { -value } else { value },
+                    "tanhSinh",
+                    Some(error),
+                    evaluations,
+                    "converged",
+                );
             }
+        } else {
+            stable = 0;
         }
-        previous = Some(value);
     }
     Err(domain(
         "Improper integral diverges or its transformed tails did not converge within tolerance.",

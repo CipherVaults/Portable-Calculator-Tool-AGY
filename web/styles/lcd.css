@@ -607,6 +607,25 @@
   color: var(--face-strip-ink);
   font-weight: 650;
 }
+#sciLcdViewport :is(#sci-calculus-error, [data-area-open]) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  font: inherit;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#sciLcdViewport [data-area-open] {
+  min-block-size: max(1.8em, 30px);
+  padding: .24em .45em;
+  color: var(--face-strip-ink);
+  background: var(--face-strip);
+  font-weight: 650;
+}
+#sciLcdViewport [data-area-open]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
 #sciLcdViewport .sci-form-controls,
 #sciLcdViewport .sci-fields {
   display: grid;
