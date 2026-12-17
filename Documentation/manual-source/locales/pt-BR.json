@@ -104,7 +104,10 @@
     "payments": "Informe `10` como valor da conta, `0` de gorjeta e `3` pessoas. Em {payments}, o primeiro número de cada par indica quantas pessoas pagam aquele valor. Uma paga `3,34` e as outras duas pagam `3,33` cada. A soma é `10,00`.",
     "average": "Use {copy} para copiar os dois valores. O campo {average} mostra o total dividido por três. O envio para {standard} ou {scientific} preserva as casas decimais adicionais da média.",
     "title": "Porcentagens",
-    "body": "Escolha o cálculo conforme a pergunta. Em uma variação, informe primeiro o valor original. Inverter os valores altera o denominador. Experimente uma taxa nos botões rápidos e copie o resultado ou as etapas.",
+    "body": "Insira primeiro o valor inicial. A taxa é `(novo − inicial) ÷ inicial × 100`. A seta indica a diferença em unidades. Cada segmento da barra equivale a dez pontos percentuais, até o máximo de 100%. Os botões de porcentagem aplicam a taxa ao valor inicial e preenchem o novo valor. Se o valor original estiver em branco, esses botões usam `100`.",
+    "negative": "De `−100` para `−80`, o valor aumenta em `20`. Dividir pelo valor inicial negativo resulta em `−20%`. A calculadora mostra o sinal da taxa e explica por que os sinais são opostos.",
+    "precision": "De `1000000` para `1000001`, a variação é de `+0,0001%`. Com duas casas decimais, pareceria zero. Abra {digits} para ver a taxa calculada com até 34 algarismos significativos. Se o valor inicial for positivo, a seção abre automaticamente quando o arredondamento ocultaria a variação.",
+    "record": "Use {copy} para copiar a taxa com o sinal. Em {history}, abra `≡` em um cálculo de porcentagem e escolha {steps} para copiar as etapas gravadas. Os registros antigos mantêm seus resultados. Use `↺` para refazer o cálculo com os dados salvos.",
     "tip": "Os exemplos seguem a ordem dos campos. Com valor inicial zero, a variação percentual é indefinida. Para calcular o acréscimo sobre o custo, divida o lucro pelo custo. Para a margem, divida-o pelo preço de venda.",
     "check": "Um ingresso sobe de 80 para 100. O aumento é de 20 sobre 80, ou 25%. Inverta os preços. A queda é de 20 sobre 100, ou 20%.",
     "recover": "Em um desconto de 25% sobre 120, subtraia 30 para chegar a 90. Um aumento de 25% sobre 90 resulta em 112,50. Para recuperar 120, divida 90 por 0,75."

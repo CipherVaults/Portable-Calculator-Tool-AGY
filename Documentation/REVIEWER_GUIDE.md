@@ -78,7 +78,7 @@ In Percentage, set the bill to 10, the tip to 0 and the number of people to 3. T
 
 The [payment tests](../crates/pcalc-api/tests/bill_payments.rs) verify the sum, headcount and largest difference. For `percent.tip`, divide the displayed total in hundredths by the headcount. The remainder is the number of people who pay one extra hundredth. Uneven splits return two `paymentGroups` with string fields `people` and `amount`. The two-place rule is independent of currency. A uniform split, a total in scientific notation or a headcount beyond the unsigned 128-bit range omits this field. `perPersonExact` is the decimal34 average before display rounding. Older API labels and copy strings still report the average. The app builds the visible and copied breakdown from the structured result.
 
-For a precision check, enter 9007199254740992 and 9007199254740993 under Percentage Change. The app sends decimal strings and shows an increase of one unit. In a raw `percent.change` request, quote both integers to reproduce this result. Unquoted JSON numbers use the legacy binary64 calculation, in which these two inputs round to the same number. Always record the original request text and the returned `arithmeticTier`.
+For a precision check, enter 9007199254740992 and 9007199254740993 under Percentage Change. Verify the one-unit increase, then copy the signed rate and reopen it from History. Compare the exact request text, `arithmeticTier` and `valueExact` using [the input rules](SCIENTIFIC_METHODS_AND_LIMITS.md#percentage-change-and-the-original-digits). A JSON number already rounded by the caller cannot be reconstructed. Test the two fields as quoted decimals, as literal integer tokens and after parsing them into browser numbers.
 
 ### Verify cash-flow rates
 

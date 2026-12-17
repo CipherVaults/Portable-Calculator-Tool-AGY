@@ -104,7 +104,10 @@
     "payments": "Enter `10` for the bill, `0` for the tip and `3` for the number of people. Under {payments}, the first number in each pair counts people. One pays `3.34` and two pay `3.33`. The three payments add up to `10.00`.",
     "average": "Use the {copy} button to copy both amounts. {average} is the total divided by three. Sending the result to {standard} or {scientific} keeps the extra digits of that average.",
     "title": "Percentages",
-    "body": "Choose the calculation that matches the question. In change mode enter the old amount first. Swapping the values changes the denominator. Use a quick percentage chip to try a rate, then copy the result or its working steps.",
+    "body": "Enter the old value first. The rate is `(new − old) ÷ old × 100`. The arrow shows the difference in units. The bar shows the size of the rate, with ten percentage points per segment and a maximum of 100%. A quick percentage button applies a rate to the old value and fills the new one. If the original value is blank, these buttons start from `100`.",
+    "negative": "From `−100` to `−80`, the amount rises by `20`. Dividing by the negative starting value gives `−20%`. The calculator shows the sign of the rate and explains why the signs differ.",
+    "precision": "From `1000000` to `1000001`, the change is `+0.0001%`. At two decimal places this would look like zero. Open {digits} to see the calculated rate, up to 34 significant digits. For a positive starting value, this section opens automatically if rounding would hide the change.",
+    "record": "Use {copy} for the signed rate. In {history}, open `≡` on a percentage calculation and choose {steps} to copy its recorded working. Older entries keep their original results. Choose `↺` to calculate again from the saved inputs.",
     "tip": "The examples use the input order shown in the active form. A zero original amount makes percentage change undefined. For markup divide profit by cost. For margin divide the same profit by selling price.",
     "check": "A ticket goes from 80 to 100. The increase is 20 out of 80, or 25%. Swap the prices. The fall is 20 out of 100, or 20%.",
     "recover": "For a 25% discount on 120, subtract 30 to get 90. A 25% increase on 90 gives 112.50. To recover 120, divide 90 by 0.75."

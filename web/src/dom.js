@@ -176,12 +176,28 @@ export function setText(node, text) {
   if (node) node.textContent = String(text);
 }
 
+// A line ending in "e-" can look like the end of the answer. Keep the
+// exponent, percent sign and a few preceding digits on the same line.
+// The text stays intact for selection, speech, History and copying.
+function keepRateSuffix(node) {
+  const text = node.textContent;
+  const tail = /[0-9٠-٩]{4}(?:[eE][+\-−]?[0-9٠-٩]+)?[%٪]$/.exec(text);
+  if (tail && tail.index >= 6) {
+    node.replaceChildren(text.slice(0, tail.index), el("span", { className: "pct-tail", text: tail[0] }));
+  }
+  return node;
+}
+
 // A translated sentence is not one LTR formula. Keep each numeric token,
 // its sign and its percent symbol together without adding control characters
 // to history, clipboard text or accessible names.
 export function percentageText(node) {
   const text = node.textContent;
-  if (node.firstElementChild || !/[\p{Script=Arabic}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}٪]/u.test(text)) return node;
+  if (node.firstElementChild) return node;
+  if (node.classList.contains("pct-number") ||
+      !/[\p{Script=Arabic}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}٪]/u.test(text)) {
+    return keepRateSuffix(node);
+  }
   node.dir = "auto";
   node.classList.remove("num-ltr");
   node.classList.add("pct-phrase");
@@ -190,7 +206,7 @@ export function percentageText(node) {
   let end = 0;
   for (const match of text.matchAll(tokens)) {
     if (match.index > end) parts.push(text.slice(end, match.index));
-    parts.push(el("bdi", { className: "pct-number", text: match[0], attrs: { dir: "ltr" } }));
+    parts.push(keepRateSuffix(el("bdi", { className: "pct-number", text: match[0], attrs: { dir: "ltr" } })));
     end = match.index + match[0].length;
   }
   if (end === 0) return node;

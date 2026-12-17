@@ -549,15 +549,20 @@ async function navigation(page) {
     }
     assert.deepEqual(chapters, chapterOrder);
     assert.deepEqual(missing, []);
-    assert.equal(shots, 69);
-    for (const anchor of ["percentage--bill", "spreadsheet--fault", "spreadsheet--address",
+    assert.equal(shots, 70);
+    for (const anchor of ["percentage--bill", "percentage--rate", "spreadsheet--fault", "spreadsheet--address",
       "scientific-graph-table--roots", "expressions--implicit"]) assert(anchors.includes(anchor), lang + " " + anchor);
     const bill = page.locator(".reader-live article[data-id=percentage]");
     const labels = I18N_CATALOGS[lang];
     const split = "1 × 3.34 + 2 × 3.33 = 10.00".replaceAll(".", getLocaleMeta(lang).decimal);
     assert.equal(await bill.locator("[data-plate=bill] img").getAttribute("alt"), split);
+    const small = "+0.0001".replace(".", getLocaleMeta(lang).decimal) + (lang === "ar" ? "٪" : "%");
+    assert.equal(await bill.locator("[data-plate=percent-small] img").getAttribute("alt"),
+      "1000000 → 1000001 · " + small, lang);
     const billText = await bill.textContent();
-    for (const label of ["pct.paymentGroups", "pct.averageShare", "percent.tip.title"])
+    assert(billText.includes("−100") && billText.includes("−80") && billText.includes("−20%"), lang);
+    for (const label of ["pct.paymentGroups", "pct.averageShare", "percent.tip.title",
+      "percent.change.digits", "action.copySteps", "label.history"])
       assert(billText.includes(labels[label]), lang + " " + label);
     const sheet = await page.locator(".reader-live article[data-id=spreadsheet]").textContent();
     for (const sample of [labels["lcd.sheetGo"].replace("{{cell}}", "A1"),

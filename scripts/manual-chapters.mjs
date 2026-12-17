@@ -193,7 +193,12 @@ export function renderBook(ctx) {
       case "percentage": {
         const split = "1 × 3.34 + 2 × 3.33 = 10.00".replaceAll(".", getLocaleMeta(lang).decimal);
         body = p(c.check) + screen("percent", "80 → 100 · +25%", app("percent.change.title")) +
-          h("which", c.choose) + p(c.body) + p(c.tip) +
+          h("which", c.choose) + p(c.body) + p(c.tip) + p(c.negative) +
+          h("rate", app("percent.change.digits")) +
+          p(c.precision, { digits: app("percent.change.digits") }) +
+          screen("percent-small", "1000000 → 1000001 · +" + formatLocaleScalarInput("0.0001", lang) +
+            (lang === "ar" ? "٪" : "%"), app("percent.change.title")) +
+          p(c.record, { copy: app("action.copy"), steps: app("action.copySteps") }) +
           h("bill", app("percent.tip.title")) + p(c.payments, { payments: app("pct.paymentGroups") }) +
           screen("bill", split, app("pct.total")) + p(c.average, {
             copy: app("action.copy"), average: app("pct.averageShare"),
@@ -701,7 +706,7 @@ export function renderBook(ctx) {
       '<h2><small dir="ltr">' + num(i) + ' / </small>' + esc(c.title) + '</h2>' + route(id) +
       body + foot + '<footer class="reader-adjacent" data-skip-search>' + adjacent + '</footer></article>';
   }).join("\n");
-  assert.equal(used.size, 69, lang + " missing a screen");
+  assert.equal(used.size, 70, lang + " missing a screen");
   const printContents = '<section class="reader-paper-index"><h2>' + esc(u.contents) + '</h2><div>' +
     parts.map(([part, ids]) => '<section><h3>' + esc(u[part]) + '</h3>' +
       ids.map(id => '<a href="#reader-' + lang + '-' + id + '"><bdi dir="ltr">' +

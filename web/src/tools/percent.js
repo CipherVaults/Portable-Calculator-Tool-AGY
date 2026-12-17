@@ -294,10 +294,25 @@ export function initPercentTool({
   const changeRatioOrigLabel = byId("changeRatioOrigLabel");
   const changeDeltaChip = byId("changeDeltaChip");
 
+  const changePrecision = byId("changePrecision");
+  const changePreciseValue = byId("changePreciseValue");
+  const segments = changeRatioBar.querySelectorAll(".pct-ratio-seg");
+  let lastPreciseChange = null;
+  function showChangeDigits(exact = null, text = "", tiny = false) {
+    // Keep a reader's choice on Copy and Save. Reveal a new change if
+    // rounding it to two places would otherwise produce zero.
+    if (lastPreciseChange !== exact) changePrecision.open = tiny;
+    lastPreciseChange = exact;
+    changePreciseValue.textContent = text;
+    if (text) percentageText(changePreciseValue);
+    changePrecision.hidden = exact === null;
+  }
+
   function updateChangeRatioBar(origVal, newVal, pct, delta = null) {
     if (!changeRatioBar) return;
     if (!Number.isFinite(pct) || delta === null) {
-      changeRatioBar.dataset.ratioStep = "0";
+      for (const segment of segments) segment.value = 0;
+      if (!Number.isFinite(pct)) showChangeDigits();
       changeRatioBar.dataset.ratioDir = "neutral";
       if (changeRatioLabel) changeRatioLabel.textContent = "—";
       if (changeRatioOrigLabel) changeRatioOrigLabel.textContent = "—";
@@ -308,8 +323,10 @@ export function initPercentTool({
       }
       return;
     }
-    const step = Math.max(1, Math.min(10, Math.round(Math.abs(pct) / 10)));
-    changeRatioBar.dataset.ratioStep = pct === 0 ? "0" : String(step);
+    // Each segment represents ten percentage points, including partial fills.
+    segments.forEach((segment, i) => {
+      segment.value = Math.min(10, Math.max(0, Math.abs(pct) - 10 * i));
+    });
     changeRatioBar.dataset.ratioDir = pct > 0 ? "pos" : pct < 0 ? "neg" : "neutral";
     if (changeRatioOrigLabel) changeRatioOrigLabel.textContent = formatLocaleScalarInput(origVal);
     if (changeRatioLabel) changeRatioLabel.textContent = formatLocaleScalarInput(newVal);
@@ -374,30 +391,40 @@ export function initPercentTool({
       return;
     }
     const r = resp.result;
-    const key = r.value > 0 ? "percent.change.increase" : r.value < 0 ? "percent.change.decrease" : "percent.change.unchanged";
-    const localized = text => {
-      const magnitude = text.split("%", 1)[0];
-      // The two-place label can round a genuine change down to zero.
-      const value = magnitude === "0.00" && r.value !== 0 ? "<" + formatLocaleScalarInput("0.01")
-        : formatLocaleScalarInput(magnitude);
-      return t(key, { value });
-    };
-    renderAmount(changeResult, localized(r.label));
+    const exact = r.valueExact ?? String(r.value);
+    const magnitude = r.label.split("%", 1)[0];
+    const rounded = magnitude.replace(/(\.\d)0$/, "$1").replace(/\.0$/, "");
+    const more = rounded !== exact.replace(/^-/, "");
+    const tiny = magnitude === "0.00" && exact !== "0";
+    const key = exact === "0" ? "percent.change.unchanged"
+      : exact.startsWith("-") ? "percent.change.decrease" : "percent.change.increase";
+    const value = (tiny ? "<" : "") + formatLocaleScalarInput(tiny ? "0.01" : magnitude);
+    // Use the decimal digits directly. The signed rate is the same for
+    // Copy, History and Show working, even if the headline is only a bound.
+    const sign = exact === "0" ? "" : exact.startsWith("-") ? "-" : "+";
+    const rate = formatResult(sign + (more ? exact.replace(/^-/, "") : magnitude) + "%");
+    // When the starting value is negative, calling +20 units a decrease
+    // would be misleading. Name the sign of the rate and explain the base.
+    const negativeBase = a.startsWith("-") && exact !== "0";
+    const headline = !negativeBase ? t(key, { value }) : tiny ? rate : formatResult(sign + magnitude + "%");
+    renderAmount(changeResult, headline, negativeBase ? [t("percent.change.negativeBase")] : []);
+    if (more && !(negativeBase && tiny)) showChangeDigits(exact, rate, tiny);
+    else showChangeDigits();
     const delta = difference.ok === "true" && !difference.result.error ? difference.result.display : null;
     updateChangeRatioBar(a, b, r.value, delta);
     renderTraceList(changeTrace, [exprLine]);
-    renderSingleLiveResult(changeLiveResult, localized(r.liveResult));
-    copyTexts.change = localized(r.label);
-    handoffValues.change = r.valueExact || String(r.value);
-    stepTexts.change = exprLine + "\n→ " + localized(r.liveResult);
+    renderSingleLiveResult(changeLiveResult, rate);
+    copyTexts.change = rate;
+    handoffValues.change = exact;
+    stepTexts.change = exprLine + "\n→ " + rate;
     if (copyStepsChangeBtn) copyStepsChangeBtn.disabled = false;
 
     const payload = {
       tool: "percent",
       calculator: "change",
       expression: a + " → " + b,
-      result: localized(r.label),
-      ref: { traceLines: [exprLine, "→ " + localized(r.liveResult)] },
+      result: rate,
+      ref: { traceLines: [exprLine, "→ " + rate] },
       inputs: { ...request, numberFormat: "canonical" },
     };
     if (record) {

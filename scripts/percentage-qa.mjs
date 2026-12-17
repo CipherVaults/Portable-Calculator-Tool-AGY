@@ -225,8 +225,92 @@ export async function verifyPercentageLocales(browser, server) {
     await page.locator("#stdToPercentBtn").click();
     await page.waitForFunction(() => document.getElementById("changeOrig").value === "0,02468");
     await checkBillPayments(page, choose, digits);
+    await checkChangePrecision(browser, server);
     assert.deepEqual(errors, []);
     console.log("Percentage OK. Eight populated tools in twelve languages, both Arabic digit sets, history replays, invalid drafts, swap, uneven bills and exact handoff.");
+  } finally { await page.close(); }
+}
+
+// Keep the 34-digit decimal result through the clipboard and the saved
+// record. A short headline like "<0.01%" cannot be used as the answer.
+async function checkChangePrecision(browser, server) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 860 } });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const x = "9007199254740992", y = "9007199254740993";
+  const up = "+1.11022302462515654042363166809082e-14%";
+  const down = "-1.110223024625156417164115227307739e-14%";
+  const copy = async selector => {
+    await page.evaluate(() => { window.qaCopy = null; });
+    await page.locator(selector).click();
+    await page.waitForFunction(() => window.qaCopy !== null);
+    return page.evaluate(() => window.qaCopy);
+  };
+  const submit = async (a, b) => {
+    await page.fill("#changeOrig", a);
+    await page.fill("#changeNew", b);
+    await page.waitForFunction(([from, to]) =>
+      document.getElementById("changeRatioOrigLabel").textContent === from &&
+      document.getElementById("changeRatioLabel").textContent === to, [a, b]);
+  };
+  const segments = () => page.locator("#changeRatioBar progress").evaluateAll(nodes => nodes.map(n => n.value));
+  const detail = page.locator("#changePrecision"), rate = page.locator("#changePreciseValue");
+  try {
+    await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async text => { window.qaCopy = text; } },
+    }));
+    await page.goto(server.url + "/?view=percent&lang=en");
+    await page.locator("html[data-engine-ready=true]").waitFor({ state: "attached" });
+    await submit(x, y);
+    assert.equal(await detail.evaluate(d => d.open), true);
+    assert.equal(await rate.textContent(), up);
+    assert.equal(await page.textContent("#changeDeltaChip"), "▲ +1");
+    const gauge = await segments();
+    assert.ok(gauge[0] > 0 && gauge[0] < 1e-13 && gauge.slice(1).every(v => v === 0));
+    await detail.locator("summary").press("Enter");
+    assert.equal(await copy("#copyChangeBtn"), up);
+    await page.locator("#historyList [data-entry-id]").first().waitFor({ state: "attached" });
+    assert.equal(await detail.evaluate(d => d.open), false, "Copy keeps a closed disclosure closed");
+    const saved = (await page.evaluate(historyRows)).find(e => e.result === up && e.savedBy === "manual");
+    assert.ok(saved);
+    assert.equal(saved.inputs.originalValue, x);
+    assert.equal(saved.inputs.newValue, y);
+    await page.click("#swapChangeBtn");
+    await page.waitForFunction(v => document.getElementById("changePreciseValue").textContent === v, down);
+    assert.equal(await detail.evaluate(d => d.open), true);
+    assert.equal(await page.textContent("#changeDeltaChip"), "▼ −1");
+    await submit("80", "100");
+    assert.deepEqual(await segments(), [10, 10, 5, 0, 0, 0, 0, 0, 0, 0]);
+    assert.ok(await detail.isHidden());
+    assert.equal(await rate.textContent(), "");
+    await submit("-100", "-80");
+    assert.equal(await page.textContent("#changeResult .result-value"), "-20.00%");
+    assert.equal(await page.textContent("#changeDeltaChip"), "▲ +20");
+    assert.match(await page.textContent("#changeResult .result-sub"), /negative/);
+    await submit("-1000000", "-999999");
+    assert.equal(await page.textContent("#changeResult .result-value"), "-0.0001%");
+    await page.fill("#changeOrig", "0");
+    await page.locator('#changeOrig[aria-invalid="true"]').waitFor();
+    assert.equal(await rate.textContent(), "");
+    assert.ok((await segments()).every(v => v === 0));
+    await page.click("#resetChangeBtn");
+    await page.click('[data-pct-delta="10"]');
+    await page.waitForFunction(() => document.getElementById("changeNew").value === "110");
+    assert.equal(await page.inputValue("#changeOrig"), "100");
+    await page.reload();
+    const row = '[data-entry-id="' + saved.id + '"]';
+    await page.locator(row).first().waitFor({ state: "attached" });
+    if (!await page.locator(row).first().isVisible()) await page.keyboard.press("Alt+h");
+    await page.locator(row + " button[aria-expanded]").first().click();
+    const steps = await copy(row + " .working-copy button");
+    assert.equal(steps, saved.ref.traceLines.join("\n"));
+    assert.ok(steps.includes(x) && steps.includes(y) && steps.endsWith(up));
+    await page.locator(row + " .hcard-replay-btn").first().click();
+    await page.waitForFunction(v => document.getElementById("changePreciseValue").textContent === v, up);
+    assert.equal(await page.inputValue("#changeOrig"), x);
+    assert.equal(await page.inputValue("#changeNew"), y);
+    assert.deepEqual(errors, []);
+    console.log("Percentage change OK. Decimal recall, signed results, partial segments, presets and working steps.");
   } finally { await page.close(); }
 }
 

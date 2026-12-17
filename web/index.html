@@ -1207,9 +1207,24 @@
               <div class="result pct-hero-result" id="changeResult" role="status" aria-live="polite">
                 <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
               </div>
-              <div class="pct-ratio-wrap" id="changeRatioBar" data-ratio-step="0" data-ratio-dir="neutral" aria-hidden="true">
+              <details id="changePrecision" class="pct-precision" hidden>
+                <summary data-i18n="percent.change.digits">More digits</summary>
+                <bdi id="changePreciseValue" class="pct-number" dir="ltr"></bdi>
+              </details>
+              <div class="pct-ratio-wrap" id="changeRatioBar" data-ratio-dir="neutral" aria-hidden="true">
                 <div class="pct-ratio-caption"><span><span data-i18n="percent.change.orig">Original value</span> <bdi id="changeRatioOrigLabel"></bdi></span><span><span data-i18n="percent.change.new">New value</span> <bdi id="changeRatioLabel">—</bdi></span></div>
-                <div class="pct-ratio-track"><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span><span class="pct-ratio-seg"></span></div>
+                <div class="pct-ratio-track">
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                  <progress class="pct-ratio-seg" max="10" value="0"></progress>
+                </div>
               </div>
             </div>
             <div class="pct-input-stage">
@@ -1231,8 +1246,8 @@
                 </div>
               </div>
               <div class="pct-quick-section">
-                <span class="pct-quick-heading" data-i18n="pct.quickApply">Apply to new value</span>
-                <div class="pct-quick-chips" role="group" aria-label="Quick percentage delta chips" data-i18n-aria-label="access.quickChange">
+                <span class="pct-quick-heading" data-i18n="pct.quickApply" id="changePresetLabel">Apply to original value</span>
+                <div class="pct-quick-chips" role="group" aria-labelledby="changePresetLabel">
                   <button class="pct-chip-btn num-ltr" type="button" data-pct-delta="-25">−25%</button>
                   <button class="pct-chip-btn num-ltr" type="button" data-pct-delta="-15">−15%</button>
                   <button class="pct-chip-btn num-ltr" type="button" data-pct-delta="-10">−10%</button>

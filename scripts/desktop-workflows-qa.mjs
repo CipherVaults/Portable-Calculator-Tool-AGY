@@ -217,6 +217,30 @@ async function verifyMiniEndpoint(page) {
   await key("home");
 }
 
+async function verifyPercentageChange(page) {
+  await click(page, "#tabPercentBtn");
+  await page.waitFor('document.getElementById("changeOrig").getClientRects().length > 0');
+  await page.evaluate(`(() => {
+    for (const [id, value] of [["changeOrig", "9007199254740992"], ["changeNew", "9007199254740993"]]) {
+      const field = document.getElementById(id);
+      field.value = value;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  })()`);
+  const up = "+1.11022302462515654042363166809082e-14%";
+  await page.waitFor('changePreciseValue.textContent === ' + JSON.stringify(up));
+  assert.ok(await page.evaluate("changePrecision.open && changeDeltaChip.textContent === '▲ +1'"));
+  await capture(page, "percentage-change");
+  await click(page, "#calcChangeBtn");
+  await page.waitFor('Array.from(document.querySelectorAll("#historyList .history-result")).some(n => n.textContent === ' +
+    JSON.stringify(up) + ')');
+  await click(page, "#swapChangeBtn");
+  await page.waitFor('changePreciseValue.textContent === "-1.110223024625156417164115227307739e-14%"');
+  assert.equal(await page.evaluate("changeDeltaChip.textContent"), "▼ −1");
+  await click(page, "#resetChangeBtn");
+  await page.waitFor('changePrecision.hidden && changePreciseValue.textContent === ""');
+}
+
 async function verifyMiniLists(page) {
   const key = id => click(page, '[data-key-id="' + id + '"]');
   const run = async (source, expected) => {
@@ -408,6 +432,7 @@ try {
     }
     console.log("Repeated Mini launch bursts", receipt.bursts);
   }
+  await verifyPercentageChange(main);
   await click(main, "#manualTopBtn");
   const manual = await attach(t => new URL(t.url).pathname === "/manual/index.html", false);
   await verifyLaunch(manual, "manual");

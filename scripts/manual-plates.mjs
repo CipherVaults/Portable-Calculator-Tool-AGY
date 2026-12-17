@@ -16,7 +16,7 @@ const url = pathToFileURL(resolve(process.argv[3] || "target/web-single/portable
 const browser = await chromium.launch({ executablePath: findLocalBrowser(), args: ["--mute-audio"] });
 try {
   // Fresh profile for each sequence keeps these illustrations independent.
-  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers", "mixed", "drafts", "regions", "repairs", "cycles", "lists"]) {
+  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers", "mixed", "drafts", "regions", "repairs", "cycles", "lists", "changes"]) {
     if (process.argv[5] && process.argv[5] !== batch) continue;
     for (const [lang] of languageMenu) {
       if (process.argv[4] && process.argv[4] !== "all" && process.argv[4] !== lang) continue;
@@ -64,7 +64,24 @@ try {
         }
       };
       const graph = spec => fill("graph", spec);
-      if (batch === "lists") {
+      if (batch === "changes") {
+        await box("tabPercentBtn").click();
+        const change = async (a, b) => {
+          await box("changeOrig").fill(a);
+          await box("changeNew").fill(b);
+          await box("calcChangeBtn").click();
+          await box("changeRatioLabel").filter({ hasText: b }).waitFor();
+        };
+        await change("80", "100");
+        await box("changeResult").filter({ hasText: "25" }).waitFor();
+        assert.equal(await page.locator("#changeRatioBar progress").nth(2).evaluate(el => el.value), 5);
+        await area("percent", box("card-change"));
+        await change("1000000", "1000001");
+        await page.locator("#changePrecision[open]").waitFor();
+        const amount = "+" + formatLocaleScalarInput("0.0001", lang) + (lang === "ar" ? "٪" : "%");
+        assert.equal(await box("changePreciseValue").textContent(), amount, lang);
+        await area("percent-small", page.locator("#card-change .pct-hero-well"));
+      } else if (batch === "lists") {
         await open("calculate");
         const compute = async (source, rows) => {
           await press("ac");
@@ -392,12 +409,6 @@ try {
         await box("calcUnitsBtn").click();
         await box("unitsResult").filter({ hasText: "0254" }).waitFor();
         await area("units", box("unitsFromSelect").locator("xpath=../.."), box("unitsResult"));
-        await tab("Percent");
-        await box("changeOrig").fill("80");
-        await box("changeNew").fill("100");
-        await box("calcChangeBtn").click();
-        await box("changeResult").filter({ hasText: "25" }).waitFor();
-        await area("percent", box("card-change"));
         await tab("Date");
         await page.locator("#dctModeStrip button").nth(2).click();
         await box("addStart").fill("2024-01-31");

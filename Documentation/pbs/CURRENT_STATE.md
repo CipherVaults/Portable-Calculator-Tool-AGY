@@ -6,11 +6,11 @@
 
 ## v3.0.0 development review · 17 December 2026
 
-The latest calculation changes are in [3dd7834](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/3dd7834c34646a8d3fc473ff5673e531649b6ba0) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50025019644). The [ledger](EXECUTION_AND_CODING_LEDGER.md#e-146--connect-review-questions-to-examples) lists the intervening revisions and the checks for each change. A follow-up keeps the printed About section and its links together in all twelve editions.
+The verified Scientific list build is [7ab4308](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/7ab43085db1188d7468998431d1ce0a5cba73f63) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50058919678). Its [ledger entry](EXECUTION_AND_CODING_LEDGER.md#e-158--carry-list-answers-through-calculation-storage-and-recall) corrects the original Rust test count. The next change preserves small percentage differences through copying and recall. The ledger separates the engine comparisons from hosted, device and release checks.
 
 * **Graph & Table** preserves a small difference between large offsets. For a supported wave too dense to plot it shows the range and offers a view of one cycle. The area still refers to the interval the reader selected.
-* **Scientific** retains very small Student t probabilities through recall. Formulas with real odd roots and implied products agree in more tools. Spreadsheet can trace a failed calculation to the input cell.
-* **Percentage** gives the two payment amounts when a bill does not split evenly. The illustrated manual covers these payments, spreadsheet repair and the difference between a range and a single cycle.
+* **Scientific** retains very small Student t probabilities through recall. Formulas with real odd roots and implied products agree in more tools. Spreadsheet can trace a failed calculation to the input cell. Calculate applies 26 functions to lists and keeps the full list through History. Check [which integral method applies](../SCIENTIFIC_METHODS_AND_LIMITS.md) before trusting results near undefined points.
+* **Percentage** gives the two payment amounts when a bill does not split evenly. Copy and History keep the signed percentage change. The illustrated manual covers tiny changes, payment groups, worksheet repair and the difference between a range and a single cycle.
 * **Review** still requires independent checks. The [review index](V3_REVIEW_INDEX.md) covers 199 questions, with 52 awaiting named examples or other direct evidence and 15 classed as future work. The [earlier precision findings](V3_REVIEW_INDEX.md#findings-to-keep-visible) remain visible. Development builds are for evaluation. Release and promotion are pending.
 
 ## Earlier v3.0.0 development review · 16 December 2026

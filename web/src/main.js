@@ -1159,14 +1159,15 @@ async function boot() {
           const label = graphDiagnosticLabel(String(line), t);
           if (label !== line) return el("li", { text: label, attrs: { dir: "auto" } });
         }
-        return el("li", { className: "num-ltr", text: String(line) });
+        const item = el("li", { className: "num-ltr", text: String(line) });
+        return entry.tool === "percent" ? percentageText(item) : item;
       });
     const metaNodes = [];
-    if (graph) {
+    if (graph || entry.tool === "percent") {
       const copy = el("button", { type: "button", className: "utility-btn", text: t("action.copySteps") });
       const status = el("span", { attrs: { role: "status" } });
       copy.addEventListener("click", async () => {
-        const text = [...lines, ...savedWarnings(input.capsule)].join("\n");
+        const text = (graph ? [...lines, ...savedWarnings(input.capsule)] : lines).join("\n");
         const ok = await copyToClipboard(text);
         status.textContent = ok ? t("action.copied") : t("sci.copyFailed");
         if (ok) window.setTimeout(() => { status.textContent = ""; }, 1800);

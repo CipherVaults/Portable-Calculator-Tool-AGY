@@ -8,7 +8,9 @@ The [graph notation checks](../../scripts/graph-notation.test.mjs) cover distinc
 
 Verify complex real parts through the complex evaluator and lists of angles in **Calculate** through [the worksheet API](../SCIENTIFIC_METHODS_AND_LIMITS.md#real-lists-in-calculate). Keep the archived scalar-only requests unchanged. The [worksheet checks](../../scripts/worksheet-view-qa.mjs) include 999-entry recall, corrected assignments and a real recovery click after the autosave limit is reached.
 
-Compare adjacent large integers in Percentage next. Record which input formats preserve the difference, what precision the user sees and what happens after recall. Preserve the original test data. Document differences in the [review index](V3_REVIEW_INDEX.md) only when supported by a repeatable check.
+Use the [percentage change boundary tests](../../crates/pcalc-api/tests/percentage_change.rs) with the [recorded input rules](../SCIENTIFIC_METHODS_AND_LIMITS.md#percentage-change-and-the-original-digits). Preserve the archived request body exactly. A browser can round it before a calculator sees the second value.
+
+Next, separate loss in the original statistical inputs from error in the algorithm and loss when a probability is displayed. Keep the source values and reference limits fixed. Check that a user can see and reuse the best available answer, or identify why the calculator cannot represent it.
 
 Keep the two strict tail discrepancies and eleven legacy precision cases visible. The remaining work includes installer and Linux testing, physical device and accessibility review, independent import recovery verification and owner acceptance. Keep release decisions separate.
 

@@ -1381,3 +1381,25 @@ The new integration method handles a bounded sine or cosine with a linear phase 
 In the Russian US Letter edition, the last page contained only links to related chapters. The printable reader now keeps the credits and their links together whenever the article fits on a page. The [navigation check](../../scripts/manual-navigation-qa.mjs) also inspects print styling.
 
 The 24 new PDF exports covered 1,873 pages in A4 and US Letter. All 5,354 internal links resolved. Each edition had 68 images and 44 chapter destinations. Scanning the extracted text found no page with fewer than three body lines or repeated text across a page break. The browser check counted 804 screenshots, 2,196 anchors and 3,300 link observations. In a separate 36-layout check, closing the enlarged cycle picture returned focus to its button. The local Windows development build opened the reference in all twelve languages, restored both Minis and exited the tray cleanly.
+
+[8c57c1b](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/8c57c1ba694b14d62344806ac03aaef0a3afe303) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50027753438) confirmed both hosted jobs for the print fix.
+
+## E-156 · Read pasted exponents and distinguish powers
+
+[b997be6](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/b997be6056ceb8638e913a5026c145fdb833e313) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50033087469). The minus in `1e−3` now belongs to the exponent in Calculate, Graph, Recursion and Spreadsheet. Display and speech preserve the grouping in powers. The comparison covered 3,120 numerical cases and 30,285 graph positions.
+
+## E-157 · Distinguish a pole from an integrable endpoint
+
+[5c76a75](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/5c76a75a7ebcb345697e2014718a824f7a96048d) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50042209826). A small multiplier could conceal an undefined interior point. Inspect the expression before sampling. For an integral such as `1/sqrt(1−x)` on [0, 1], the improper method preserves the distance from the upper endpoint. The method switch carries the formula and bounds and waits for evaluation. The comparison covered 5,912 cases. Finite sampling cannot establish convergence for arbitrary inputs.
+
+## E-158 · Carry list answers through calculation, storage and recall
+
+[7ab4308](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/7ab43085db1188d7468998431d1ce0a5cba73f63) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50058919678). Calculate applies 26 functions and preserves an exact scalar exponent for list powers. The review caught small negative angles collapsing to zero, fractional indices selecting an unintended row, stale scalar formatting of a list and an export button that moved during a click. Both engines agreed on 804 extra requests covering 29,023 checked values and 156 refusals. See the [API tests](../../crates/pcalc-api/tests/worksheet_functions.rs) and [worksheet checks](../../scripts/worksheet-view-qa.mjs).
+
+**Correction to the commit message.** The 273 tests before the commit came from `cargo test --locked -p pcalc-api -p calc-core -p calc-num`. The separate `cargo test --workspace --locked` on the clean Windows checkout passed 491 tests with zero ignored. Native workspace and WASM lint, the date fixture check and both hosted jobs passed.
+
+## E-159 · Preserve small percentage changes
+
+Compared against 7ab4308. The wire check sent 47,648 requests to native and WASM. Their replies matched byte for byte. The 1,825 inherited change examples and 15,683 browser number pairs kept the earlier replies. An independent 34-digit decimal calculation checked 15,683 quoted pairs and 14,450 pairs with extra integer digits. Among those intentionally difficult cases, 4,989 had previously collapsed to zero.
+
+The [wire examples](../../crates/pcalc-api/tests/percentage_change.rs) distinguish a browser number, a supplied integer token and quoted input. The [interface checks](../../scripts/percentage-qa.mjs) cover the signed clipboard result, working steps, original inputs after reload and partial gauge segments. Quoting both values remains the reliable method for preserving a caller's own digits.

@@ -288,6 +288,16 @@
   line-height: 1.35;
   unicode-bidi: isolate;
 }
+.pct-phrase:is(:lang(ja), :lang(zh), :lang(ko)) {
+  word-break: keep-all;
+  text-wrap: balance;
+}
+.pct-tail {
+  display: inline-block;
+  white-space: nowrap;
+  unicode-bidi: isolate;
+  direction: ltr;
+}
 .pct-number {
   display: inline-block;
   max-inline-size: 100%;
@@ -347,6 +357,35 @@
   letter-spacing: normal;
 }
 
+/* The signed decimal rate stays selectable, even on a small phone. */
+.pct-precision {
+  font-size: .88rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  min-inline-size: 0;
+}
+.pct-precision summary {
+  cursor: pointer;
+  inline-size: fit-content;
+  padding-block: .3em;
+  font-weight: 650;
+}
+.pct-precision .pct-number {
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+  user-select: text;
+}
+#tool-percent #changeResult .result-value:has(.pct-tail) {
+  font-size: clamp(1rem, 1.6vw, 1.55rem);
+  overflow-wrap: anywhere;
+}
+#changeResult .result-sub {
+  font-family: var(--font-ui);
+  white-space: normal;
+  line-height: 1.45;
+  text-align: start;
+}
+
 /* Visual Ratio Bar (ArtCraft 05A segmented track, zero runtime .style writes) */
 .pct-ratio-wrap {
   display: flex;
@@ -356,6 +395,8 @@
 
 .pct-ratio-caption {
   display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .6rem;
   justify-content: space-between;
   align-items: center;
   font-size: 0.68rem;
@@ -363,6 +404,19 @@
   color: var(--text-muted);
 }
 
+.pct-ratio-caption > span {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-inline-size: 0;
+  column-gap: .35em;
+  overflow-wrap: anywhere;
+}
+.pct-ratio-caption bdi {
+  font-variant-numeric: tabular-nums;
+  min-inline-size: 0;
+}
 .pct-ratio-track {
   display: grid;
   grid-template-columns: repeat(10, minmax(0, 1fr));
@@ -375,33 +429,23 @@
 }
 
 .pct-ratio-seg {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: 100%;
   background: var(--bg-surface);
   border-radius: 999px;
-  opacity: 0.22;
-  transition: opacity var(--transition), background var(--transition);
+  overflow: hidden;
+  color: var(--ratio-base-bg);
 }
 
-.pct-ratio-wrap[data-ratio-step="1"] .pct-ratio-seg:nth-child(-n+1),
-.pct-ratio-wrap[data-ratio-step="2"] .pct-ratio-seg:nth-child(-n+2),
-.pct-ratio-wrap[data-ratio-step="3"] .pct-ratio-seg:nth-child(-n+3),
-.pct-ratio-wrap[data-ratio-step="4"] .pct-ratio-seg:nth-child(-n+4),
-.pct-ratio-wrap[data-ratio-step="5"] .pct-ratio-seg:nth-child(-n+5),
-.pct-ratio-wrap[data-ratio-step="6"] .pct-ratio-seg:nth-child(-n+6),
-.pct-ratio-wrap[data-ratio-step="7"] .pct-ratio-seg:nth-child(-n+7),
-.pct-ratio-wrap[data-ratio-step="8"] .pct-ratio-seg:nth-child(-n+8),
-.pct-ratio-wrap[data-ratio-step="9"] .pct-ratio-seg:nth-child(-n+9),
-.pct-ratio-wrap[data-ratio-step="10"] .pct-ratio-seg:nth-child(-n+10) {
-  opacity: 1;
-  background: var(--ratio-base-bg);
-}
-
-.pct-ratio-wrap[data-ratio-dir="pos"] .pct-ratio-seg:nth-child(n+6) {
-  background: var(--ratio-delta-pos-bg);
-}
-
-.pct-ratio-wrap[data-ratio-dir="neg"] .pct-ratio-seg:nth-child(n+6) {
-  background: var(--ratio-delta-neg-bg);
-}
+.pct-ratio-seg::-webkit-progress-bar { background: transparent; }
+.pct-ratio-seg::-webkit-progress-value { background: currentColor; border-radius: 999px; }
+.pct-ratio-seg::-moz-progress-bar { background: currentColor; border-radius: 999px; }
+.pct-ratio-wrap[data-ratio-dir="pos"] .pct-ratio-seg:nth-child(n+6) { color: var(--ratio-delta-pos-bg); }
+.pct-ratio-wrap[data-ratio-dir="neg"] .pct-ratio-seg:nth-child(n+6) { color: var(--ratio-delta-neg-bg); }
 
 /* Side-by-Side Recessed Input Stage (ArtCraft 05A) */
 .pct-input-stage {
@@ -528,6 +572,10 @@
 }
 
 /* Circular Centered Swap Dial (ArtCraft 05A & 06A) */
+#tool-percent :is(.pct-swap-dial, .copy-btn, .calc-btn, .reset-btn) {
+  -webkit-tap-highlight-color: transparent;
+}
+
 .pct-swap-dial {
   display: inline-flex;
   align-items: center;
@@ -547,9 +595,11 @@
   transition: border-color var(--transition), color var(--transition), transform 80ms ease;
 }
 
-.pct-swap-dial:hover {
-  border-color: var(--accent-gold);
-  color: var(--accent-gold);
+@media (hover: hover) {
+  .pct-swap-dial:hover {
+    border-color: var(--accent-gold);
+    color: var(--accent-gold);
+  }
 }
 
 .pct-swap-dial:active {

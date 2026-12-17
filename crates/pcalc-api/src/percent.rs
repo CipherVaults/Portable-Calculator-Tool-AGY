@@ -22,7 +22,9 @@ use crate::{parse_strict_json, serialize_ok, ApiError};
 
 /// Wire number for `percent.*` operations (`ROOT-04`).
 ///
-/// - JSON numbers preserve exact legacy IEEE-754 `f64` parity (`binary64` tier).
+/// - Browser JSON numbers use the legacy IEEE-754 `f64` path (`binary64`).
+///   For a pair of integer tokens, percentage change also preserves digits
+///   which a binary64 client cannot send. See `preserve_integer_pair`.
 /// - Canonical decimal strings route through `percent-core`'s 34-digit decimal
 ///   arithmetic (`decimal34` tier), preserving differences beyond `2^53`.
 #[derive(Debug, Clone)]
@@ -36,6 +38,14 @@ enum PercentInput {
 impl PercentInput {
     fn is_decimal(&self) -> bool {
         matches!(self, Self::Str(_))
+    }
+
+    fn integer_token(&self) -> Option<i128> {
+        match self {
+            Self::Unsigned(v) => Some(i128::from(*v)),
+            Self::Signed(v) => Some(i128::from(*v)),
+            Self::Float(_) | Self::Str(_) => None,
+        }
     }
 
     fn as_f64(&self) -> f64 {
@@ -327,12 +337,30 @@ fn map_decimal_scalar(res: Result<DecimalScalarResult, DecimalError>) -> String 
     }
 }
 
+// Only the signed/unsigned integer visitors still have the original digits.
+// A browser prints a binary64 number as a shortest round-trip decimal. In
+// this integer range that spelling is plain digits. Keep that route intact,
+// even when the printed number differs from the exact stored binary value.
+// A different integer spelling carries information that converting both
+// operands to binary64 would discard before subtraction.
+fn preserve_integer_pair(original: &PercentInput, new: &PercentInput) -> bool {
+    let (Some(a), Some(b)) = (original.integer_token(), new.integer_token()) else {
+        return false;
+    };
+    [a, b]
+        .into_iter()
+        .any(|n| n.unsigned_abs() > (1_u128 << 53) && (n as f64).to_string() != n.to_string())
+}
+
 pub(crate) fn call_change(req: &str) -> String {
     let r: ChangeReq = match parse_strict_json(req) {
         Ok(v) => v,
         Err(e) => return e.to_json(),
     };
-    if r.original_value.is_decimal() || r.new_value.is_decimal() {
+    if r.original_value.is_decimal()
+        || r.new_value.is_decimal()
+        || preserve_integer_pair(&r.original_value, &r.new_value)
+    {
         let orig = match r.original_value.as_decimal_str("originalValue") {
             Ok(v) => v,
             Err(e) => return e.to_json(),
