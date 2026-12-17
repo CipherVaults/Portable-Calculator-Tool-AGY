@@ -32,6 +32,10 @@ export async function verifyLauncherIcons(browser, server) {
         const pages = links.filter(node => node.rel === "manifest");
         if (!matches || icons.length !== 3 || pages.length !== 1) return false;
         const manifest = await (await caches.match(pages[0].href)).json();
+        const apple = icons.find(node => node.rel === "apple-touch-icon");
+        const touch = new Image();
+        touch.src = apple.href;
+        await touch.decode();
         const color = document.querySelector('meta[name="theme-color"]').content;
         const sizes = await Promise.all(manifest.icons.map(async entry => {
           const img = new Image();
@@ -41,7 +45,9 @@ export async function verifyLauncherIcons(browser, server) {
             entry.sizes === img.naturalWidth + "x" + img.naturalHeight ? entry.purpose + entry.sizes : "";
         }));
         return logo.getAttribute("src") === logo.dataset[theme] &&
-          [manifest.id, manifest.start_url, manifest.scope].every(url => url === "./") &&
+          !("id" in manifest) && manifest.start_url === "./index.html" && manifest.scope === "./" &&
+          new URL(manifest.start_url, pages[0].href).href === new URL("./index.html", location.href).href &&
+          apple?.sizes.value === "180x180" && touch.naturalWidth === 180 && touch.naturalHeight === 180 &&
           manifest.theme_color === color && manifest.background_color === color &&
           sizes.join(" ") === "any192x192 any512x512 maskable192x192 maskable512x512";
       }, { theme, icon });

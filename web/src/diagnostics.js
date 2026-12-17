@@ -197,7 +197,7 @@ export function createDiagnosticSession({ read, write, now, environment, native 
     return {
       schemaVersion: 1,
       product: "PCT",
-      version: typeof e.version === "string" && /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(e.version) ? e.version : "unknown",
+      version: typeof e.version === "string" && /^\d{1,3}\.\d{1,3}\.\d{1,3}(?:-beta\.[1-9]\d{0,2})?$/.test(e.version) ? e.version : "unknown",
       build: stampCode(e.build),
       host: safeDiagnostic(e.host, safeSurface),
       os: safeDiagnostic(e.os, ["windows", "linux", "macos", "android", "ios"]),

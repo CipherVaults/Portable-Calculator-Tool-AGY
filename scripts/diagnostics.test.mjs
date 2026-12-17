@@ -17,6 +17,14 @@ function fixture(options = {}) {
   return { session: createDiagnosticSession(env), env, read: env.read, step: n => { time += n; } };
 }
 
+test("release and numbered beta builds keep their version without admitting arbitrary text", () => {
+  const report = version => fixture({ environment: () => ({ ...base, version }) }).session.snapshot().version;
+  for (const v of ["3.0.0", "3.0.0-beta.1", "3.0.0-beta.12"]) assert.equal(report(v), v);
+  for (const v of ["3.0.0-beta.0", "3.0.0-beta.9999", "3.0.0-" + privateText, "3.0.0-beta.1+" + privateText]) {
+    assert.equal(report(v), "unknown");
+  }
+});
+
 test("healthy sessions make no diagnostic writes and use a bounded timing window", () => {
   const { session, step, read } = fixture();
   session.promote();

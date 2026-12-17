@@ -1,6 +1,6 @@
 [package]
 name = "pcalc-wasm"
-version = "3.0.0"
+version = "3.0.0-beta.1"
 edition = "2021"
 description = "Raw-ABI WebAssembly build of the unified Portable Calculator engine (zero wasm-bindgen)."
 authors = ["Ahmed Emara"]

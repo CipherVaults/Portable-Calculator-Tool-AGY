@@ -111,6 +111,7 @@ import {
   sciStartEdits,
 } from "./focus-profiles.js";
 
+const FALLBACK_APP_VERSION = "3.0.0-beta.1";
 const AUTO_SAVE_DEBOUNCE_MS = 800;
 const HISTORY_PAGE_SIZE = 60;
 const LS_MINI_BASIC_HIST = "pcalc:mini-basic-hist";
@@ -591,7 +592,7 @@ async function boot() {
       return {
         host: capabilities.hostClass, layout: capabilities.layoutClass,
         engine: getEngineMode(), workerRestarts: getEngineHealth().restartCount,
-        version: getEngineMeta()?.app || "3.0.0",
+        version: getEngineMeta()?.app || FALLBACK_APP_VERSION,
         protectedDocuments: getAllStoreStatuses().filter(status => status.readOnly).length,
       };
     });
@@ -1905,7 +1906,7 @@ async function boot() {
       geometryFigures: exportGeometryFigures(),
     };
     const bundle = buildExportBundle({
-      appVersion: meta?.app || "3.0.0",
+      appVersion: meta?.app || FALLBACK_APP_VERSION,
       settings,
       countdowns: countdownsDoc,
       historyEntries,

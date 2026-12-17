@@ -29,9 +29,25 @@ const errors = [];
 const semver = /^\d+\.\d+\.\d+$/;
 
 // 1. App version group
-const tauriConfVer = JSON.parse(read("src-tauri/tauri.conf.json")).version;
-if (!semver.test(tauriConfVer || "")) {
+const config = JSON.parse(read("src-tauri/tauri.conf.json"));
+const tauriConfVer = config.version;
+// Only the app has a beta channel. Keep engine contracts numeric and independent.
+const appVersion = /^\d{1,3}\.\d{1,3}\.\d{1,3}(?:-beta\.[1-9]\d{0,2})?$/;
+if (!appVersion.test(tauriConfVer || "")) {
   errors.push(`src-tauri/tauri.conf.json: invalid semver "${tauriConfVer}"`);
+}
+const wix = config.bundle?.windows?.wix?.version;
+const baseVersion = tauriConfVer?.split("-")[0];
+if ((wix || baseVersion !== tauriConfVer) && wix !== baseVersion) {
+  errors.push("Windows Installer must use the three numeric parts of the app version");
+}
+const html = read("web/index.html");
+if (!html.includes('id="aboutVersionPill" dir="ltr">v' + tauriConfVer + '</div>') ||
+    !html.includes('id="appFooter">Portable Calculator Tool · v' + tauriConfVer + ' ·')) {
+  errors.push("web/index.html has a stale About or footer version");
+}
+if (!read("web/src/main.js").includes('const FALLBACK_APP_VERSION = "' + tauriConfVer + '";')) {
+  errors.push("web/src/main.js has a stale fallback app version");
 }
 const appCrates = [
   "src-tauri/Cargo.toml",

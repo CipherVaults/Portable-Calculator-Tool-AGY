@@ -1,6 +1,6 @@
 [package]
 name = "pcalc-api"
-version = "3.0.0"
+version = "3.0.0-beta.1"
 edition = "2021"
 description = "Unified closed-op JSON API and store validators for Portable Calculator Tool."
 authors = ["Ahmed Emara"]

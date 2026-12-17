@@ -252,7 +252,9 @@ function buildServedPwa(stamp, served, manualHtml) {
       src: "./icons/" + finish + "/" + src, sizes: size + "x" + size, type: "image/png", purpose,
     });
     const variant = {
-      ...manifest, id: "./", start_url: "./", scope: "./", background_color: color, theme_color: color,
+      // Without an explicit id the browser uses the resolved start URL.
+      // A relative id like "./" instead identifies the entire hosting origin.
+      ...manifest, background_color: color, theme_color: color,
       icons: [icon("192x192.png", 192, "any"), icon("512x512.png", 512, "any"),
         icon("maskable-192.png", 192, "maskable"), icon("maskable-512.png", 512, "maskable")],
     };

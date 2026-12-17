@@ -143,7 +143,7 @@ function localePane(lang, source, catalog) {
     '"><button data-clear hidden type="button">' + esc(u.clear) + '</button><p role="status" class="reader-sr" data-count-label="' +
     esc(u.matches) + '"></p><p data-empty hidden>' + esc(u.empty) + '</p><div class="reader-nav-list">' + nav + '</div>' +
     '<button data-print type="button">' + esc(u.print) + '</button><p class="reader-edition">' +
-    'PCT · v3.0.0</p></nav></aside><main class="reader-articles">' +
+    'PCT · v' + esc(json("src-tauri/tauri.conf.json").version) + '</p></nav></aside><main class="reader-articles">' +
     articles + '</main><aside class="reader-outline" aria-label="' + esc(u.onPage) +
     '"><h2>' + esc(u.onPage) + '</h2><div data-outline></div><div data-see-also></div>' +
     '<button type="button" data-find>' + esc(u.search) + ' <kbd>/</kbd></button></aside></div>' +
