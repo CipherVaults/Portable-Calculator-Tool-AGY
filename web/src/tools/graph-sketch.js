@@ -72,6 +72,12 @@ export async function placeSketch(doc, p, explore, repaint) {
     } else doc.sketchStart = p;
   } else if (kind === "inverse") {
     const selected = doc.functions[doc.selected]?.id;
+    if (doc.result?.sample?.curves.some(c => c.id === selected && c.wave)) {
+      doc.sketchNotice = "dense";
+      repaint();
+      return { rejected: true, status: "dense" };
+    }
+    doc.sketchNotice = "";
     const paths =
       doc.result?.sample?.curves
         .filter((c) => c.id === selected)

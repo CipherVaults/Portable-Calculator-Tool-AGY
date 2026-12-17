@@ -126,7 +126,7 @@
 :root[data-contrast="more"] .ig-plot {
   background: var(--bg-well);
 }
-:root[data-contrast="more"] :is(.ig-region-prompt, .ig-readout) {
+:root[data-contrast="more"] :is(.ig-region-prompt, .ig-readout, .ig-cycle-strip) {
   background: var(--bg-well);
   color: var(--text-primary);
 }
@@ -136,7 +136,7 @@
 }
 /* Keep both controls legible against the selected plotting surface.
    The calculator face and the page can have independent finishes. */
-#sciLcdViewport .ig-plot .ig-play {
+#sciLcdViewport .ig-plot :is(.ig-play, .ig-cycle) {
   position: absolute;
   inset-block-end: 1%;
   inset-inline-end: 2%;
@@ -154,14 +154,47 @@
   border-radius: .3em;
   cursor: pointer;
 }
-:root[data-contrast="more"] #sciLcdViewport .ig-play {
+#sciLcdViewport .ig-plot:has(.ig-cycle-strip) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ig-cycle-strip {
+  display: flex;
+  align-items: center;
+  gap: .45em;
+  padding: .12em .35em;
+  border-block-start: 1px solid var(--graph-paper-border);
+  background: var(--graph-paper-bg);
+  color: var(--graph-paper-axis);
+}
+#sciLcdViewport .ig-cycle-strip .ig-readout,
+#sciLcdViewport .ig-plot .ig-cycle {
+  position: static;
+  max-inline-size: 45%;
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#sciLcdViewport .ig-plot .ig-cycle { direction: inherit; }
+.ig-cycle-metric {
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate-override;
+}
+.ig-plot-heading > [data-zoom-command="cycle"] {
+  min-block-size: 2.6rem;
+  padding-inline: .6rem;
+}
+:root[data-contrast="more"] #sciLcdViewport :is(.ig-play, .ig-cycle) {
   color: var(--text-primary);
   border-color: var(--text-muted);
   background: var(--bg-well);
 }
 #sciLcdViewport .ig-play:disabled { cursor: default; border-style: dotted; opacity: 1; }
-#sciLcdViewport .ig-play:enabled:is(:hover, :active) { border-color: currentColor; }
-#sciLcdViewport .ig-play:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+#sciLcdViewport :is(.ig-play, .ig-cycle):enabled:is(:hover, :active) { border-color: currentColor; }
+#sciLcdViewport :is(.ig-play, .ig-cycle):focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 .ig-plot:has(.ig-play) .ig-readout { max-inline-size: calc(94% - 8em); }
 .ig-form .ig-field[hidden] { display: none; }
 .ig-form.ig-sweep .ig-field > span { overflow-wrap: anywhere; }

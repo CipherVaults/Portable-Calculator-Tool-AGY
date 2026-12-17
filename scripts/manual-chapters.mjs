@@ -407,7 +407,13 @@ export function renderBook(ctx) {
           h("values", app("sci.table")) + p(c.graphRows) +
           pair("graph-tools", "TOOLS › 6 · " + mapped.table, "x ∈ [−2, 2] · Δx = 1", "graph-values") +
           parabola(u, app) + h("roots", c.rootTitle) + p(c.root) +
-          h("zoom", mapped.zoom) + p(c.graphZoom) + p(c.graphSkip, { settings: app("sci.barSettings") }) + appendices();
+          h("zoom", mapped.zoom) + p(c.graphZoom) + p(c.graphSkip, { settings: app("sci.barSettings") }) +
+          h("cycles", app("graph.oneCycle")) + p(c.wave) +
+          p(c.waveArea, { absolute:app("graph.absoluteIntegral") }) +
+          '<div class="reader-pair">' +
+          shoot("graph-band", "y ∈ [−1, 1] · 0 ≤ x ≤ 1", app("graph.waveArea")) +
+          shoot("graph-cycle", "y = sin(1024πx) · T = 1/512", app("graph.oneCycle")) +
+          '</div>' + p(c.oneCycle, { cycle:app("graph.oneCycle") }) + appendices();
         break;
       case "graph-sketch":
         body = p(c.input) + p(c.check) + h("trace", "Trace · G-Solv") + p(c.trace) +
@@ -669,7 +675,7 @@ export function renderBook(ctx) {
       '<h2><small dir="ltr">' + num(i) + ' / </small>' + esc(c.title) + '</h2>' + route(id) +
       body + foot + '<footer class="reader-adjacent" data-skip-search>' + adjacent + '</footer></article>';
   }).join("\n");
-  assert.equal(used.size, 65, lang + " missing a screen");
+  assert.equal(used.size, 67, lang + " missing a screen");
   const printContents = '<section class="reader-paper-index"><h2>' + esc(u.contents) + '</h2><div>' +
     parts.map(([part, ids]) => '<section><h3>' + esc(u[part]) + '</h3>' +
       ids.map(id => '<a href="#reader-' + lang + '-' + id + '"><bdi dir="ltr">' +

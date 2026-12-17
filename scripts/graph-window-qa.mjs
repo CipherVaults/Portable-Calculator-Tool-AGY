@@ -62,7 +62,7 @@ export async function verifyGraphWindow(browser, server) {
           return send.call(this, message, ...rest);
         };
       });
-      await page.goto(server.url + "/?view=scientific&lang=" + lang + "&theme=" + theme + "&scale=150");
+      await page.goto(server.url + "/?view=scientific&lang=" + lang + "&theme=" + theme + "&contrast=" + (index % 2 ? "normal" : "high") + "&scale=150");
       await page.waitForSelector("html[data-engine-ready=true]");
       await preferLastApp(page);
       await key("home");
@@ -177,6 +177,62 @@ export async function verifyGraphWindow(browser, server) {
       assert.deepEqual(paired, ["-2","-1","0","1","2"].map(x => [x, x]), lang + " paired offsets");
       await key("prev");
       await draw();
+      // A coarse polyline invents a slow wave here. A full-interval
+      // area should survive inspecting one cycle and going back.
+      await key("prev");
+      await field("y0").fill("sin(1024*pi*x)");
+      await key("exe");
+      const chart = page.locator(".lcd-content .ig-canvas:not([aria-busy=true])");
+      const cycle = page.locator(".lcd-content .ig-cycle");
+      await chart.waitFor();
+      const descriptionWithBand = await chart.getAttribute("aria-description");
+      assert(descriptionWithBand.includes("sin(1024×π×x)") && descriptionWithBand.includes(t["graph.waveRange"]), lang);
+      await key("tools");
+      await press(menu("G-Solv"));
+      await press(menu(t["graph.absoluteIntegral"]));
+      await field("a").fill("0");
+      await field("b").fill("1");
+      await key("exe");
+      const area = page.locator(".lcd-content .ig-readout");
+      await area.waitFor();
+      const full = await area.innerText();
+      assert.equal(full, "∫ = 0.6366198", lang);
+      assert.equal(await cycle.innerText(), t["graph.oneCycle"]);
+      const contrast = await cycle.evaluate(n => {
+        const metric = n.parentElement.querySelector(".ig-cycle-metric");
+        const luminance = rgb => rgb.match(/\d+/g).slice(0,3).reduce((sum, v, i) => {
+          const s = Number(v)/255;
+          return sum + [.2126,.7152,.0722][i] * (s <= .04045 ? s/12.92 : ((s+.055)/1.055)**2.4);
+        }, 0);
+        const light = luminance(getComputedStyle(metric).color);
+        let layer = metric;
+        while (getComputedStyle(layer).backgroundColor === "rgba(0, 0, 0, 0)") layer = layer.parentElement;
+        const dark = luminance(getComputedStyle(layer).backgroundColor);
+        const plot = n.closest(".ig-plot").querySelector("canvas");
+        return {
+          ratio:(Math.max(light,dark)+.05)/(Math.min(light,dark)+.05),
+          high:document.documentElement.dataset.contrast === "more",
+          clear:plot.getBoundingClientRect().bottom <= n.getBoundingClientRect().top + .5,
+        };
+      });
+      assert(contrast.clear && contrast.ratio >= (contrast.high ? 7 : 4.5), lang + " visible graph scale");
+      await press(cycle);
+      await chart.waitFor();
+      assert.equal(await cycle.innerText(), t["graph.viewBack"]);
+      assert.equal(await area.innerText(), full);
+      assert(!(await chart.getAttribute("aria-description")).includes(t["graph.waveRange"]), lang);
+      await page.waitForFunction(() => {
+        const d = JSON.parse(localStorage.getItem("pcalc:instrument:main"))?.document.graph.documents.graph;
+        return d?.window.xMin === 0 && d.window.xMax === 1/512;
+      });
+      assert.deepEqual((await saved()).graph.documents.graph.bounds, [0,1]);
+      if (touch) await press(cycle);
+      else await key("back");
+      await chart.waitFor();
+      assert.equal(await cycle.innerText(), t["graph.oneCycle"]);
+      assert.equal(await area.innerText(), full);
+      await key("back");
+      await draw();
       await key("tools");
       await press(menu(t["lcd.graphWindow"]));
       assert.equal(await field("xMin").inputValue(), "-3");
@@ -269,5 +325,5 @@ export async function verifyGraphWindow(browser, server) {
       await page.close();
     }
   }
-  console.log("Graph window OK. 12 locales, three themes, Back, validation, one sample per confirmation, five table rows, paired offsets, direct draw, manual range, reload, decimal key and localized bounds.");
+  console.log("Graph window OK. 12 locales, three themes, Back, validation, one sample per confirmation, five table rows, paired offsets, cycle zoom and area, direct draw, manual range, reload, decimal key and localized bounds.");
 }

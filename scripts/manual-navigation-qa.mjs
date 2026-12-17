@@ -517,7 +517,7 @@ async function navigation(page) {
     }
     assert.deepEqual(chapters, chapterOrder);
     assert.deepEqual(missing, []);
-    assert.equal(shots, 65);
+    assert.equal(shots, 67);
     for (const anchor of ["percentage--bill", "spreadsheet--fault", "spreadsheet--address",
       "scientific-graph-table--roots", "expressions--implicit"]) assert(anchors.includes(anchor), lang + " " + anchor);
     const bill = page.locator(".reader-live article[data-id=percentage]");
@@ -531,6 +531,15 @@ async function navigation(page) {
     for (const sample of [labels["lcd.sheetGo"].replace("{{cell}}", "A1"),
       labels["lcd.sheetBack"].replace("{{cell}}", "B1"), "=IF(1,7,A1)", "=2*E2", "=2E2", "=A1+2"])
       assert(sheet.includes(sample), lang + " " + sample);
+    const cycles = page.locator(".reader-live article[data-id=scientific-graph-table]");
+    assert(anchors.includes("scientific-graph-table--cycles"), lang);
+    const cycleText = await cycles.textContent();
+    const upper = ["fr","it","ru","pt-BR","tr","de","es"].includes(lang) ? "0,001953125" : "0.001953125";
+    for (const item of ["sin(1024*pi*x)", "2/π ≈ 0.6366198", "T = 1/512", upper,
+      labels["graph.absoluteIntegral"], labels["graph.oneCycle"], labels["graph.viewBack"]])
+      assert(cycleText.includes(item), lang + " missing " + item);
+    assert.equal(await cycles.locator("[data-plate=graph-band] img").getAttribute("alt"), "y ∈ [−1, 1] · 0 ≤ x ≤ 1");
+    assert.equal(await cycles.locator("[data-plate=graph-cycle] img").getAttribute("alt"), "y = sin(1024πx) · T = 1/512");
     const shared = page.locator(".reader-live article[data-id=dynamic-graph]");
     assert(anchors.includes("distribution--tails"));
     const distribution = page.locator(".reader-live article[data-id=distribution]");

@@ -27,6 +27,43 @@ fn check(expression: &str, a: f64, b: f64, answer: f64) {
 }
 
 #[test]
+fn dense_repeats_report_their_range_without_changing_trace_or_table() {
+    let f = json!([{"id":"f1","expression":"3-2*sin(1024*pi*x)"}]);
+    let mut view = json!({"xMin":0,"xMax":1,"yMin":0,"yMax":6});
+    let mut request = view.clone();
+    request["functions"] = f.clone();
+    request["pixelWidth"] = json!(256);
+    let wide = result("graph.sample", request.clone());
+    let expected = json!({"domain":[0.,1.],"range":[1.,5.],"period":1./512.});
+    assert_eq!(wide["curves"][0]["wave"], expected);
+    let x = 1. / 2048.;
+    let trace = result("graph.trace", json!({"functions":f, "x":x}));
+    assert_eq!(trace["values"][0]["y"], 1.);
+    let r = result(
+        "graph.explore",
+        json!({"window":view,"functions":f,"xs":[x]}),
+    );
+    assert_eq!(r["curves"][0]["wave"], expected);
+    assert_eq!(r["table"]["rows"][0]["values"][0], 1.);
+    request["xMax"] = json!(1. / 512.);
+    assert!(result("graph.sample", request)["curves"][0]
+        .get("wave")
+        .is_none());
+    view["xMin"] = json!(-2.);
+    let restricted = result(
+        "graph.explore",
+        json!({"window":view, "angleUnit":"deg", "coefficient":2,
+        "functions":[{"id":"f1","expression":"A*sin(184320*x), [0,1]"},
+                     {"id":"f2","expression":"sin(184320*x)+x"}]}),
+    );
+    assert_eq!(
+        restricted["curves"][0]["wave"],
+        json!({"domain":[0.,1.],"range":[-2.,2.],"period":1./512.})
+    );
+    assert!(restricted["curves"][1].get("wave").is_none());
+}
+
+#[test]
 fn change_of_variable_preserves_area_even_over_a_nonzero_baseline() {
     // Substitute u = g(x)/w. All endpoints are over 1,000 widths from zero.
     let area = std::f64::consts::PI.sqrt();
@@ -93,6 +130,68 @@ fn an_unresolved_peak_does_not_become_conclusive_on_a_constant_background() {
             4.0 + area * 1e-6 * std::f64::consts::PI.sqrt(),
         );
     }
+}
+
+#[test]
+fn repeated_graph_areas_cannot_be_inferred_from_the_drawing_grid() {
+    let tau = std::f64::consts::TAU;
+    for (expr, unit, action, expected) in [
+        ("sin(1024*pi*x)", "rad", "absoluteIntegral", 4. / tau),
+        ("cos(1024*pi*x)-1", "rad", "absoluteIntegral", 1.),
+        (
+            "1-2*cos(1024*pi*x)",
+            "rad",
+            "absoluteIntegral",
+            1. / 3. + 4. * 3.0_f64.sqrt() / tau,
+        ),
+        ("3*sin(-36000*x+35)", "deg", "absoluteIntegral", 12. / tau),
+        ("cos(40000*x)-1", "grad", "integral", 1.),
+        ("sin(1024.5*pi*x)", "rad", "absoluteIntegral", 4. / tau),
+        (
+            "2*sin(1024.5*pi*x)",
+            "rad",
+            "integral",
+            -4. / (1024.5 * tau),
+        ),
+    ] {
+        let r = result(
+            "graph.solve",
+            json!({
+                "window":{"xMin":0,"xMax":1,"yMin":-4,"yMax":4},
+                "functions":[{"id":"f","expression":expr}],
+                "selectedId":"f","bounds":[1,0],"angleUnit":unit,"action":action
+            }),
+        );
+        assert!(
+            (r["integral"].as_f64().unwrap() - expected).abs() < 2e-13,
+            "{expr}: {r}"
+        );
+        assert_eq!(r["method"], "periodic_wave_area");
+        assert_eq!(r["coverage"], json!([0.0, 1.0]));
+        assert_eq!(r["work"], 0);
+        assert_eq!(r["searchIntervals"], 0);
+        assert_eq!(r["exactness"], "approximate");
+        assert_eq!(r["convergence"], "not_applicable");
+        assert!(r["rigorousBound"].is_null());
+        assert_eq!(r["polygons"], json!([]));
+    }
+}
+
+#[test]
+fn area_against_a_horizontal_line_is_symmetric_and_respects_the_domain() {
+    let mut q = json!({"window":{"xMin":-1,"xMax":2,"yMin":-4,"yMax":4},
+        "functions":[{"id":"f","expression":"2*sin(1024*pi*x)+1","xMin":0},
+            {"id":"g","expression":"1","xMax":1}],
+        "action":"areaBetween","bounds":[0,1],"selectedId":"f","otherId":"g","angleUnit":"rad"});
+    for (left, right) in [("f", "g"), ("g", "f")] {
+        q["selectedId"] = json!(left);
+        q["otherId"] = json!(right);
+        let r = result("graph.solve", q.clone());
+        assert!((r["integral"].as_f64().unwrap() - 4. / std::f64::consts::PI).abs() < 2e-13);
+    }
+    q["bounds"] = json!([0, 1.5]);
+    let r: Value = serde_json::from_str(&call("graph.solve", &q.to_string())).unwrap();
+    assert_eq!(r["error"]["code"], "domain_error");
 }
 
 #[test]

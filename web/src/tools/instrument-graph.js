@@ -49,6 +49,27 @@ function igElement(tag, cls, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
+// Keep the engine's method identifiers and limitations intact in History.
+// Translate them when presenting the graph or reading an older result.
+const graphDiagnosticKeys = new Map([
+  ["adaptive_gauss_kronrod", "graph.gauss"],
+  ["periodic_wave_area", "graph.waveArea"],
+  ["Too many cycles to shade reliably. Reduce the interval to inspect the curve.", "graph.denseCycles"],
+  ["sampled_residual_search", "graph.residual"],
+  ["sampled_extremum_refinement", "graph.extremum"],
+  ["sampled_common_domain", "graph.common"],
+  ["principal_axis_reduction", "graph.principal"],
+  ["direct_evaluation", "graph.direct"],
+  ["Finite sampling can miss narrow features, isolated roots and domain breaks.", "graph.samplingLimit"],
+  ["Values are rounded to binary64 precision.", "graph.binaryRounding"],
+  ["Classification uses floating-point tolerances. Segments are samples for display.", "graph.conicLimit"],
+]);
+
+export function graphDiagnosticLabel(value, translate) {
+  const key = graphDiagnosticKeys.get(value);
+  return key ? translate(key) : value;
+}
+
 function igNumber(value) {
   if (!Number.isFinite(value)) return "—";
   return localizeDigits(String(Number(value.toPrecision(7))));
@@ -87,6 +108,7 @@ function igFormula(source) {
   return localizeDigits(
     source
       .replace(/\^(-?\d+)(?![.\d])/g, (_, power) => Array.from(power, (c) => superscript[c]).join(""))
+      .replace(/(^|[^a-z_])pi(?![a-z_0-9])/gi, "$1π")
       .replace(/,(?=\S)/g, ", ")
       .replace(/\*/g, "×")
       .replace(/-/g, "−"),
@@ -217,6 +239,35 @@ function igDocument(app, sharedFunctions = null) {
     revision: 0,
     drafts: new Map(),
   };
+}
+// The two dashed edges indicate the extrema, not individual samples or an
+// area of integration. Trace and the table still evaluate the expression.
+function plotPaths(curve) {
+  if (!curve.wave) return curve.segments;
+  const { domain:[left, right], range } = curve.wave;
+  return range.map(y => [[left, y], [right, y]]);
+}
+function waveLabel(wave) {
+  return "y ∈ [" + wave.range.map(igNumber).join(", ") + "]   T = " + igNumber(wave.period);
+}
+function waveOf(d) {
+  const curves = d.result?.sample?.curves || [];
+  const id = d.functions[d.selected]?.id;
+  return (curves.find(c => c.id === id && c.wave) || curves.find(c => c.wave))?.wave;
+}
+function cycleWindow(d) {
+  const wave = waveOf(d);
+  if (!wave) return null;
+  const { domain:[left, right], range:[low, high], period } = wave;
+  const start = d.action && d.showSolution && d.result.solution?.integral != null
+    ? Math.min(...d.bounds) : 0;
+  const xMin = Math.max(left, Math.min(right - period, start));
+  const pad = (high - low) * .18;
+  const next = { xMin, xMax: xMin + period, yMin: low - pad, yMax: high + pad };
+  return validZoomView(next) ? next : null;
+}
+function showingCycle(d) {
+  return d.window === d.cycleView && d.viewStack.length > 0;
 }
 function igPlotLabels(doc) {
   return (doc.result?.sample?.curves || []).flatMap((curve, i) => {
@@ -350,17 +401,28 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
     ctx.restore();
   }
   const preview = !sample && doc.modify && doc.loading && !allocation && doc.previewCurves;
+  const bandEdges = new Set();
   for (const [i, curve] of (sample?.curves || preview || []).entries()) {
     const slot = doc.functions.find(f => f.id === curve.id) || doc.functions[i];
     const dash = slot?.lineStyle === "dotted" ? [1,3] : slot?.lineStyle === "dashed" || curve.dashed ? [4,3] : [];
     ctx.save();
-    ctx.setLineDash(dash);
+    ctx.setLineDash(curve.wave ? [5, 3] : dash);
     const selected = picking === curve.id;
     if (preview || (picking && !selected)) ctx.globalAlpha = 0.42;
     const weight = (compact ? 1.55 : 2.2) * (selected ? 2 : 1);
-    for (const path of curve.segments) {
+    const ink = p.curves[slot?.color ?? i % 6];
+    if (curve.wave) {
+      const { domain:[lo,hi], range:[min,max] } = curve.wave;
+      ctx.save();
+      ctx.globalAlpha *= .12;
+      ctx.fillStyle = ink;
+      ctx.fillRect(px(lo), py(max), px(hi) - px(lo), py(min) - py(max));
+      ctx.restore();
+    }
+    for (const path of plotPaths(curve)) {
       paths.push(path);
-      stroke(path, p.curves[slot?.color ?? i % 6], weight);
+      if (curve.wave) bandEdges.add(path);
+      stroke(path, ink, curve.wave ? weight * .75 : weight);
     }
     ctx.restore();
   }
@@ -420,7 +482,7 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
     ctx.fill();
   }
   const pins = traceVisible && doc.tracePins?.length;
-  const output = canvas.parentElement?.querySelector(".ig-readout");
+  const output = canvas.parentElement?.querySelector(":scope > .ig-readout");
   const readout = output && !output.hidden && {
     x:output.offsetLeft, y:output.offsetTop, width:output.offsetWidth, height:output.offsetHeight,
   };
@@ -436,9 +498,16 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
   const firstTick = avoid.length;
   paintPlotTicks(ctx, scene, ticks);
   let formulas = null;
-  if (legend) {
-    const labels = igPlotLabels(doc).slice(0,3).map(({text, color}) => ({ text, color:p.curves[color] }));
-    formulas = paintCurveLabels(ctx, scene, labels);
+  const periodInStrip = !!canvas.parentElement?.querySelector(".ig-cycle-strip");
+  const bands = (sample?.curves || []).flatMap((c,i) => c.wave ? [{
+    text:periodInStrip && c.wave === waveOf(doc) ? "y ∈ [" + c.wave.range.map(igNumber).join(", ") + "]" : waveLabel(c.wave), color:p.curves[doc.functions.find(f => f.id === c.id)?.color ?? i % 6],
+  }] : []);
+  if (legend || bands.length) {
+    const labels = legend ? igPlotLabels(doc).map(({text, color}) => ({ text, color:p.curves[color] })) : [];
+    // A range label can sit over its own dashed edge. Do not let that
+    // full-width guide suppress every possible location for the label.
+    const room = bands.length ? { ...scene, paths:paths.filter(path => !bandEdges.has(path)) } : scene;
+    formulas = paintCurveLabels(ctx, room, [...bands, ...labels].slice(0,3));
   }
   if (pins) {
     paintTraceLabels(ctx, {
@@ -1078,6 +1147,10 @@ export function createInstrumentGraph({
       finishModify(d);
       return true;
     }
+    if (app === "graph" && tab === "graph" && showingCycle(d) && canInspectCycle(d)) {
+      previousWindow(d);
+      return true;
+    }
     if (app === "graph" && tab === "graph" && d.action && d.showSolution) {
       d.showSolution = false;
       d.action = "";
@@ -1278,22 +1351,7 @@ export function createInstrumentGraph({
     observer?.observe(canvas);
     return plot;
   }
-  // Keep the original engine method and limits in saved diagnostics.
-  // Translate the labels where the graph is read.
-  function diagnosticText(value) {
-    const names = new Map([
-      ["adaptive_gauss_kronrod", "graph.gauss"],
-      ["sampled_residual_search", "graph.residual"],
-      ["sampled_extremum_refinement", "graph.extremum"],
-      ["sampled_common_domain", "graph.common"],
-      ["principal_axis_reduction", "graph.principal"],
-      ["direct_evaluation", "graph.direct"],
-      ["Finite sampling can miss narrow features, isolated roots and domain breaks.", "graph.samplingLimit"],
-      ["Values are rounded to binary64 precision.", "graph.binaryRounding"],
-      ["Classification uses floating-point tolerances. Segments are samples for display.", "graph.conicLimit"],
-    ]);
-    return names.has(value) ? t(names.get(value)) : value;
-  }
+  const diagnosticText = value => graphDiagnosticLabel(value, t);
   function updateRegionPrompt(canvas, state) {
     const prompt = canvas.parentElement.querySelector(".ig-region-prompt");
     const label = t(state.invalid ? "graph.zoomInvalid" : state.start ? "graph.zoomOpposite" : "graph.zoomFirst");
@@ -1301,6 +1359,13 @@ export function createInstrumentGraph({
     if (prompt.firstChild.textContent !== label) prompt.firstChild.textContent = label;
     if (prompt.lastChild.textContent !== coords) prompt.lastChild.textContent = coords;
     prompt.classList.toggle("ig-region-top", state.cursor[1] > 0.5);
+  }
+  function plotDescription(d) {
+    const rows = igPlotLabels(d).map(row => row.text);
+    for (const c of d.result?.sample?.curves || []) {
+      if (c.wave) rows.push(t("graph.waveRange") + " " + waveLabel(c.wave));
+    }
+    return rows.join(" · ");
   }
   function canvasView(host, compact) {
     const wrap = igElement("div", "ig-plot"),
@@ -1312,7 +1377,7 @@ export function createInstrumentGraph({
     canvas.setAttribute("aria-busy", "true");
     canvas.tabIndex = 0;
     const activeDoc=getDoc();
-    const description = igPlotLabels(activeDoc).map(row => row.text).join(" · ");
+    const description = plotDescription(activeDoc);
     if (description) canvas.setAttribute("aria-description", description);
     if (regionZoom) {
       const pick = regionZoom;
@@ -1373,7 +1438,7 @@ export function createInstrumentGraph({
       sol = d.action ? d.result?.solution : null;
     const point = d.action ? sol?.points?.[d.solutionIndex] : d.result?.tracePoint;
     let readout = "", coordinate = false;
-    if (d.sketchNotice) readout = t("graph.noTangent");
+    if (d.sketchNotice) readout = t(d.sketchNotice === "dense" ? "graph.waveRange" : "graph.noTangent");
     else if (d.sketchMode) readout = t("bundle." + d.sketchMode);
     else if (modifying(d)) coefficientStrip(wrap, d, compact);
     else if (sol?.error) readout = sol.error;
@@ -1399,6 +1464,7 @@ export function createInstrumentGraph({
     else if (tracing(d) && !d.loading && d.result) readout = t("graph.traceUndefined");
     if (readout) {
       const output = igElement("output", "ig-readout", readout);
+      if (sol?.integral != null && d.showSolution) output.dir = "ltr";
       if (d.result?.frames) {
         output.dir = "ltr";
         output.setAttribute("aria-live", player.playing() ? "off" : "polite");
@@ -1420,6 +1486,30 @@ export function createInstrumentGraph({
         output.classList.add("ig-readout-end");
       wrap.append(output);
     }
+    if (compact && app === "graph" && tab === "graph" && canInspectCycle(d)) {
+      const previous = showingCycle(d);
+      const control = igElement("button", "ig-cycle", t(previous ? "graph.viewBack" : "graph.oneCycle"));
+      control.type = "button";
+      control.dataset.zoomCommand = previous ? "previous" : "cycle";
+      control.addEventListener("click", () => {
+        if (lcd?.inert || !control.isConnected || d !== getDoc()) return;
+        if (previous) previousWindow(d);
+        else inspectCycle(d);
+      });
+      // Leave the crest and trough visible even when the period starts at
+      // a zero. Keep the original integration bounds next to its value.
+      const strip = igElement("div", "ig-cycle-strip");
+      const output = wrap.querySelector(".ig-readout");
+      const wave = waveOf(d);
+      const period = previous ? d.window.xMax - d.window.xMin : wave.period;
+      const metric = previous && output ? "[" + d.bounds.map(igNumber).join(", ") + "]" :
+        "T = " + igNumber(period);
+      if (output) strip.append(output);
+      const scale = igElement("bdi", "ig-cycle-metric", metric);
+      scale.dir = "ltr";
+      strip.append(scale, control);
+      wrap.append(strip);
+    }
     if (tracing(d) && d.tracePins.length) {
       const list = igElement("ol", "sr-only");
       list.setAttribute("aria-label", t("graph.pinnedPoints"));
@@ -1435,8 +1525,11 @@ export function createInstrumentGraph({
       if (diagnostics.truncated) notes.push(t("graph.truncated"));
       if (notes.length) host.append(igElement("output","ig-details",notes.join(" · ")));
     }
+    if (!compact && waveOf(d)) host.append(igElement("p", "ig-details", t("graph.waveRange")));
     if (app === "graph" && d.result?.sample?.curves?.length &&
-        !d.result.sample.curves.some(c => c.segments.some(path =>
+        !d.result.sample.curves.some(c => c.wave
+          ? c.wave.range[0] <= d.window.yMax && c.wave.range[1] >= d.window.yMin
+          : c.segments.some(path =>
           path.some(([x,y]) => x >= d.window.xMin && x <= d.window.xMax && y >= d.window.yMin && y <= d.window.yMax)))) {
       const fit = igElement("button", "ig-submit", t("graph.autoFit"));
       fit.type = "button";
@@ -2351,7 +2444,12 @@ export function createInstrumentGraph({
     const previous = add("previous", t("graph.viewBack"), null, () => previousWindow(d),
       !!regionZoom || !d.viewStack.length);
     previous.append(buildIcon("back", 28));
-    heading.append(legend, group);
+    heading.append(legend);
+    if (!showingCycle(d) && canInspectCycle(d)) {
+      const cycle = add("cycle", t("graph.oneCycle"), t("graph.oneCycle"), () => inspectCycle(d));
+      heading.append(cycle);
+    }
+    heading.append(group);
     return heading;
   }
   function renderCompanion() {
@@ -2558,6 +2656,7 @@ export function createInstrumentGraph({
     if (id === "graph" && tab === "graph" && !active.error) {
       entries.push({ label:t("graph.zoomMenu"), items:[
         action(t("graph.zoomBox"), startRegion),
+        ...(cycleWindow(active) ? [action(t("graph.oneCycle"), () => inspectCycle(active))] : []),
         action(t("access.zoomIn"), () => zoom(0.75)),
         action(t("access.zoomOut"), () => zoom(4 / 3)),
         action(t("graph.zoomSquare"), () => {
@@ -2637,6 +2736,7 @@ export function createInstrumentGraph({
       return node;
     };
     const diag = d.result.solution || d.result.conic || d.result.frames;
+    if (waveOf(d)) make("title", {}).textContent = plotDescription(d);
     if (diag) {
       const description = document.createElementNS(SVG_NS,"desc");
       description.textContent = [d.result.frames ? sweepCaption(d) : "", diagnosticText(diag.method),diag.arithmeticTier,...(diag.warnings||[]).map(diagnosticText),...(diag.limitations||[]).map(diagnosticText),
@@ -2670,13 +2770,18 @@ export function createInstrumentGraph({
       make("polygon", { points: coordinates(polygon), fill: p.shade });
     for (const [i, curve] of d.result.sample.curves.entries()) {
       const slot = d.functions.find(f=>f.id===curve.id) || d.functions[i];
-      for (const path of curve.segments)
+      if (curve.wave) {
+        const { domain:[lo,hi], range:[min,max] } = curve.wave;
+        make("rect", { x:px(lo), y:py(max), width:px(hi)-px(lo), height:py(min)-py(max),
+          fill:p.curves[slot?.color ?? i%6], "fill-opacity":.12 });
+      }
+      for (const path of plotPaths(curve))
         make("polyline", {
           points: coordinates(path),
           fill: "none",
           stroke: p.curves[slot?.color ?? i%6],
-          "stroke-width": 2,
-          ...(slot?.lineStyle === "dotted" ? {"stroke-dasharray":"1 3"} : curve.dashed || slot?.lineStyle === "dashed" ? {"stroke-dasharray":"4 3"} : {}),
+          "stroke-width": curve.wave ? 1.5 : 2,
+          ...(curve.wave ? {"stroke-dasharray":"5 3"} : slot?.lineStyle === "dotted" ? {"stroke-dasharray":"1 3"} : curve.dashed || slot?.lineStyle === "dashed" ? {"stroke-dasharray":"4 3"} : {}),
         });
     }
     for(const item of d.sketches) {
@@ -2688,7 +2793,7 @@ export function createInstrumentGraph({
     // All SVG text, including annotations, is appended as plain text nodes.
     const measures = igElement("canvas").getContext("2d");
     if (measures && ticks.length) {
-      const paths = d.result.sample.curves.flatMap(curve => curve.segments);
+      const paths = d.result.sample.curves.flatMap(plotPaths);
       const avoid = [];
       measures.font = "12px " + p.fontMono;
       for (const item of d.sketches) {
@@ -2736,6 +2841,7 @@ export function createInstrumentGraph({
       })).table : await call("graph.table",request);
       if (regionZoom || current !== d.revision || d !== getDoc()) return;
       const ys = data.rows.flatMap(r=>r.values).filter(Number.isFinite);
+      for (const curve of d.result?.sample?.curves || []) if (curve.wave) ys.push(...curve.wave.range);
       if (!ys.length) throw Error(t("graph.noSolution"));
       const lo=Math.min(...ys), hi=Math.max(...ys), pad=Math.max((hi-lo)/12,Math.abs(lo)*0.005,0.5);
       applyZoom(d, { ...view, yMin:lo-pad, yMax:hi+pad });
@@ -2743,6 +2849,17 @@ export function createInstrumentGraph({
       if (regionZoom || current !== d.revision || d !== getDoc()) return;
       d.issue=null; d.error=err.message; render();
     }
+  }
+  function canInspectCycle(d) {
+    return !regionZoom && !tracing(d) && !modifying(d) && !d.sketchMode &&
+      (!d.showSolution || d.result?.solution?.integral != null) &&
+      (showingCycle(d) || !!cycleWindow(d));
+  }
+  function inspectCycle(d) {
+    const next = cycleWindow(d);
+    if (!next || d !== getDoc()) return;
+    d.cycleView = next;
+    applyZoom(d, next);
   }
   function applyZoom(d, next, remember = true) {
     if (!next || !validZoomView(next) || Object.keys(next).every(axis => d.window[axis] === next[axis])) return false;

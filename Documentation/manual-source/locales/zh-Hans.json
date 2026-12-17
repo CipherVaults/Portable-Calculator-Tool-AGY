@@ -269,6 +269,9 @@
     "graphSteps": "按 {home}，选择{graphApp}。在{functions}中输入 {curve}，清空第二行，然后按 {exe}。",
     "graphRead": "曲线在 {vertex} 处达到最小值，两个零点为 {roots}。用图像中的 {solve} 查找零点或极小值。若解不在窗口范围内，请扩大坐标范围后重试。",
     "graphZoom": "要仔细查看交点，请打开 {tools}，依次选择{zoom}和{box}。拖出一个矩形，或轻触矩形的两个对角。使用方向键时，在每个角按 {ok}。按 {back} 撤销第一个角，再按一次取消操作。选择{previous}可恢复之前的视图。选择{square}后，计算器屏幕上两条坐标轴的单位长度相同。",
+    "wave": "将角度单位设为 `Rad`，绘制 `sin(1024*pi*x)` 从 `x = 0` 到 `x = 1` 的图像。这段区间内有 512 个周期。两条虚线标出最小值和最大值，中间的色带表示波形的取值范围。",
+    "waveArea": "选择 {tools} → {solve} → {absolute}，输入下限 `0` 和上限 `1`。每个周期的前后两半都按正值计算，因此面积为 `2/π ≈ 0.6366198`。在普通定积分中，两部分正负相抵，结果为零。",
+    "oneCycle": "选择 {cycle} 可查看长度为 `T = 1/512` 的一个周期。计算结果仍对应整个区间 `[0, 1]`。选择 {previous} 即可返回。只求一个周期的面积时，将上限改为 `0.001953125`。",
     "graphSkip": "如果希望下次直接绘图，在{graphApp}中打开计算器的{settings}，关闭{prompt}。",
     "graphRange": "最低点为 {vertex}。在 {window} 中，{rangeX} 和 {rangeY} 可显示最低点和两个根。按 {exe} 绘制曲线。也可在 {tools} 打开范围编辑器。",
     "graphRows": "在 {tools} 中选择 {table}。各个 x 值的列表为空时，起点 {minusTwo}、步长 {one}、行数 {five} 生成下表。零点为 {roots}。"

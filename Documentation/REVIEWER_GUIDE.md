@@ -140,6 +140,19 @@ The graph compiler matches opposite signed **binary64** constants through additi
 
 Run `cargo test -p graph-core -p pcalc-api --locked` for the arithmetic, slopes, poles, overflow and grouped expressions. The instrument fixtures also exercise roots, a 3D trace and integration. After rebuilding the web assets, `node scripts/units-locale-qa.mjs` checks the table in twelve languages.
 
+### Inspecting a dense periodic graph
+
+Use **Graph & Table**, radians and `sin(1024*pi*x)` over `[0,1]`. There are 512 cycles. The two dashed boundaries at −1 and 1 show the range. A regular grid can misrepresent this function even if the sampled values themselves are correct.
+
+* Choose **TOOLS → G-Solv → Integral of absolute value**, with bounds 0 and 1. The expected result is `2/π`, about 0.6366198 on the LCD. The signed integral is zero up to rounding. For `cos(1024*pi*x)-1` the signed integral is −1 and its absolute area is 1. Reversing the limits changes only the signed result.
+* Select **One cycle**. The horizontal span becomes `1/512`. The LCD keeps the original result and shows its bounds. **Previous window** returns to the wider graph. To change the area, change its bounds. From 0 to 0.001953125 the absolute area under the sine is `1/(256π)`. Use the appropriate decimal separator.
+* Check Trace at `x = 1/2048`. The sine has value 1 there. The table and Trace use the expression, even when the LCD and exported graph show a band. In a multi-curve view the selected wave takes priority. A band can also appear when the sampling grid has fewer than eight samples per period but the integral has only a few cycles.
+* Save the plot, switch languages and expand the History entry. Method and limitation text should follow the selected language. Repeat the screenshot sequence with `node scripts/manual-plates.mjs target/manual-plates target/web-single/portable-calculator-tool.html all cycles`.
+
+**Scope of the shortcut.** For `graph.solve`, the compiled operations must identify one sine or cosine with affine phase and constant scale and offset. Area between curves can use a constant reference line. Angle conversion respects radians, degrees and gradians. The solver uses complete cycles and the incomplete pieces at the ends. It handles from 64 to 1,000,000 periods subject to phase, scale, cancellation and finiteness checks. Formula recognition does not infer periodicity from the sampled points. Products of two waves, variable amplitudes, nested trigonometric functions and other unsupported shapes retain the existing numerical path and its work limits.
+
+`periodic_wave_area` is a binary64 result. It has no sampled area polygons and no quadrature convergence test. Read `toleranceKind` and `convergence` as `not_applicable`. The zero tolerance field gives no error bound. The separate range display is limited to recognized rectangular waves. It cannot rule out sampling artifacts in arbitrary curves, regions or root searches. The [test cases](../crates/pcalc-api/tests/integration_accuracy.rs) cover sign, offsets, angular units, domain clipping, Trace, table values and a shorter interval.
+
 ### Checking the input and result formats
 
 Record the input representation and each result field separately. The following checks refer to [f7e8a18](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/f7e8a186b75e9efb51e39e1cfe5dc3703f938b74). The two strict commands returned a nonzero exit code. Keep those failures in the review record even if the preferred route meets its targets.

@@ -7,8 +7,10 @@ mod levels;
 mod offset;
 mod quadratic;
 mod tangent;
+mod wave;
 pub use tangent::DerivativeStatus;
 pub(crate) use tangent::{angle_scale, DerivativeEvaluation, DerivativeMethod};
+pub use wave::WaveBand;
 
 use serde::{Deserialize, Serialize};
 

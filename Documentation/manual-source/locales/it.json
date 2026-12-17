@@ -269,6 +269,9 @@
     "graphSteps": "Premi {home} e scegli {graphApp}. In {functions} inserisci {curve} e svuota la seconda riga. Premi {exe}.",
     "graphRead": "Il minimo è in {vertex}. Le radici sono {roots}. Usa {solve} sul grafico per trovare una radice o il minimo. Se la soluzione è fuori dalla finestra, amplia i limiti e riprova.",
     "graphZoom": "Per osservare un’intersezione, apri {tools} e scegli {zoom}, poi {box}. Trascina per tracciare un rettangolo o tocca due angoli opposti. Se usi le frecce, premi {ok} in ogni angolo. Premi {back} per eliminare il primo angolo e di nuovo per annullare. Con {previous} torni alla vista precedente. Scegli {square} per dare a un’unità la stessa lunghezza su entrambi gli assi del display della calcolatrice.",
+    "wave": "In modalità `Rad`, traccia `sin(1024*pi*x)` da `x = 0` a `x = 1`. L’intervallo contiene 512 periodi. Le linee tratteggiate indicano il minimo e il massimo. La fascia tra le due linee mostra i valori assunti dall’onda.",
+    "waveArea": "Scegli {tools} → {solve} → {absolute} con estremi `0` e `1`. Entrambe le metà di ogni periodo contribuiscono positivamente. L’area è `2/π ≈ 0.6366198`. Nell’integrale ordinario le due metà si compensano e il risultato è zero.",
+    "oneCycle": "{cycle} mostra un periodo di lunghezza `T = 1/512`. Il risultato si riferisce ancora a `[0, 1]`. Scegli {previous} per tornare indietro. Per misurare un solo periodo, imposta l’estremo superiore su `0,001953125`.",
     "graphSkip": "Per disegnare subito la prossima volta, apri le {settings} della calcolatrice in {graphApp} e disattiva {prompt}.",
     "graphRange": "Il minimo è in {vertex}. In {window}, i limiti {rangeX} e {rangeY} mostrano il minimo e le due radici. {exe} traccia la curva. L’editor si trova anche in {tools}.",
     "graphRows": "In {tools} scegli {table}. Con inizio {minusTwo}, passo {one} e {five} righe ottieni questa tabella se la lista dei singoli valori di x è vuota. Gli zeri sono {roots}."

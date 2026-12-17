@@ -269,6 +269,9 @@
     "graphSteps": "Press {home} and choose {graphApp}. In {functions}, set {curve} and clear the second line. Press {exe}.",
     "graphRead": "The curve reaches its minimum at {vertex}. Its two roots are {roots}. Use {solve} on the graph to locate a root or the minimum. If a solution lies outside the window, expand the bounds and try again.",
     "graphZoom": "To inspect a crossing, open {tools} and choose {zoom}, then {box}. Drag a box or tap two opposite corners. With the arrow keys, press {ok} at each corner. Press {back} to undo the first corner, then again to cancel. Use {previous} to return to the earlier view. Choose {square} to show one unit at the same length on both axes of the calculator screen.",
+    "wave": "In `Rad`, plot `sin(1024*pi*x)` from `x = 0` to `x = 1`. All 512 cycles fit in this interval. The dashed lines mark the lowest and highest values. The band between them shows the range of the wave.",
+    "waveArea": "Choose {tools} → {solve} → {absolute} with limits `0` and `1`. Both halves of each cycle count positively, so the area is `2/π ≈ 0.6366198`. The ordinary signed integral is zero because the two halves cancel.",
+    "oneCycle": "{cycle} shows a single period, `T = 1/512`. The answer still covers `[0, 1]`. Choose {previous} to return. To measure just one period, change the upper limit to `0.001953125`.",
     "graphSkip": "To draw directly next time, turn off {prompt} in the instrument’s {settings} while {graphApp} is open.",
     "graphRange": "The minimum is {vertex}. In {window}, the bounds {rangeX} and {rangeY} show the minimum and both roots. {exe} draws the curve. The range editor is also in {tools}.",
     "graphRows": "In {tools} choose {table}. A start of {minusTwo}, step of {one} and {five} rows give this table when the individual x list is empty. Zero appears at {roots}."

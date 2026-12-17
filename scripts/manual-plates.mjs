@@ -16,7 +16,7 @@ const url = pathToFileURL(resolve(process.argv[3] || "target/web-single/portable
 const browser = await chromium.launch({ executablePath: findLocalBrowser(), args: ["--mute-audio"] });
 try {
   // Fresh profile for each sequence keeps these illustrations independent.
-  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers", "mixed", "drafts", "regions", "repairs"]) {
+  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers", "mixed", "drafts", "regions", "repairs", "cycles"]) {
     if (process.argv[5] && process.argv[5] !== batch) continue;
     for (const [lang] of languageMenu) {
       if (process.argv[4] && process.argv[4] !== "all" && process.argv[4] !== lang) continue;
@@ -64,7 +64,36 @@ try {
         }
       };
       const graph = spec => fill("graph", spec);
-      if (batch === "repairs") {
+      if (batch === "cycles") {
+        const labels = I18N_CATALOGS[lang];
+        const menu = value => page.locator("#sciLcdMenu button").filter({ hasText:value }).click();
+        await open("graph");
+        await press("prev");
+        await graph({ y0:"sin(1024*pi*x)", y1:"" });
+        await press("exe");
+        await lcd.locator(".ig-window[data-review]").waitFor();
+        await graph({ xMin:"0", xMax:"1", yMin:"-2", yMax:"2" });
+        await press("exe");
+        const cycle = lcd.locator(".ig-cycle");
+        await cycle.waitFor();
+        await press("tools");
+        await menu("G-Solv");
+        await menu(labels["graph.absoluteIntegral"]);
+        await graph({ a:"0", b:"1" });
+        await press("exe");
+        const answer = lcd.locator(".ig-readout");
+        const ready = lcd.locator(".ig-canvas:not([aria-busy=true])");
+        await answer.waitFor();
+        await ready.waitFor();
+        assert.equal(await answer.innerText(), "∫ = 0.6366198");
+        assert.equal(await cycle.innerText(), labels["graph.oneCycle"]);
+        await screen("graph-band");
+        await cycle.click();
+        await ready.waitFor();
+        assert.equal(await cycle.innerText(), labels["graph.viewBack"]);
+        assert.equal(await answer.innerText(), "∫ = 0.6366198");
+        await screen("graph-cycle");
+      } else if (batch === "repairs") {
         // Use two broken cells as they are shown to the reader. Include
         // the link back after repair so both directions are identifiable.
         await open("sheet");

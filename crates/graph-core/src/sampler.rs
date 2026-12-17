@@ -133,6 +133,8 @@ pub struct SampleRequest {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CurveSample {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wave: Option<crate::compiler::WaveBand>,
     #[serde(skip)]
     pub(crate) truncated_extrema: [bool; 2],
     pub plot_type: PlotType,
@@ -769,6 +771,7 @@ pub(crate) fn sample_bound(
 impl CurveSample {
     fn empty(spec: &FunctionSpec, plot_type: PlotType) -> Self {
         Self {
+            wave: None,
             truncated_extrema: [false; 2],
             plot_type,
             id: spec.id.clone(),
@@ -1072,6 +1075,7 @@ fn sample_rect(
         };
 
         curves.push(CurveSample {
+            wave: prog.wave_band(x_min, x_max, req.pixel_width),
             segments,
             roots,
             y_intercept,

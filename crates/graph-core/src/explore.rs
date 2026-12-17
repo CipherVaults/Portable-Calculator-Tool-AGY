@@ -467,6 +467,8 @@ fn expand(
 }
 #[derive(Serialize)]
 struct Curve {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    wave: Option<crate::compiler::WaveBand>,
     #[serde(rename = "familyIndex", skip_serializing_if = "Option::is_none")]
     family_index: Option<usize>,
     id: String,
@@ -753,6 +755,7 @@ fn render(req: Request, frame: Option<Frame<'_>>) -> Result<Output> {
                     view.x_max = view.x_max.min(b[1]);
                 }
             }
+            let mut wave = None;
             let mut segments = Vec::new();
             if view.x_min < view.x_max && bounds[0] < bounds[1] {
                 let sample =
@@ -760,6 +763,9 @@ fn render(req: Request, frame: Option<Frame<'_>>) -> Result<Output> {
                 if let Some(c) = sample.curves.into_iter().next() {
                     if let Some(e) = c.error {
                         return Err(e);
+                    }
+                    if !rule.horizontal && rule.relation == Relation::Eq {
+                        wave = c.wave;
                     }
                     segments = c.segments;
                 }
@@ -770,6 +776,7 @@ fn render(req: Request, frame: Option<Frame<'_>>) -> Result<Output> {
                 }
             }
             curves.push(Curve {
+                wave,
                 family_index: (family_size > 1).then_some(index),
                 id: f.id.clone(),
                 expression: f.expression.clone(),

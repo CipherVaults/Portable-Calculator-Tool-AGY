@@ -11,6 +11,7 @@ import { bindDiagnostics } from "./diagnostics-ui.js";
 import { engineCall, historySnapshot, getEngineMeta, getEngineMode, getEngineHealth, initEngine } from "./engine.js";
 import { savedWarnings } from "./tools/scientific-errors.js";
 import { graphInputs, graphWorkingLines, savedFunctionGraph } from "./tools/function-recall.js";
+import { graphDiagnosticLabel } from "./tools/instrument-graph.js";
 import { connectDesktop } from "./desktop-session.js";
 import { byId, copyToClipboard, downloadTextFile, el, installCompositionHandling, percentageText, trapTabKey } from "./dom.js";
 import { platformCapabilities, observePlatform, unsupportedPlatform } from "./platform-capabilities.js";
@@ -1148,9 +1149,14 @@ async function boot() {
         : [entry.expression + " → " + entry.result];
     const listItems = entry.tool === "units" && unitsTool
       ? unitsTool.traceRows(lines, entry.inputs).map(row => el("li", {}, [row]))
-      : lines.map(line => graph
-        ? el("li", { text: localizeDigits(line), attrs: { dir: "auto" } })
-        : el("li", { className: "num-ltr", text: String(line) }));
+      : lines.map((line, index) => {
+        if (graph) return el("li", { text: localizeDigits(line), attrs: { dir: "auto" } });
+        if (entry.tool === "graphing" && index >= 2) {
+          const label = graphDiagnosticLabel(String(line), t);
+          if (label !== line) return el("li", { text: label, attrs: { dir: "auto" } });
+        }
+        return el("li", { className: "num-ltr", text: String(line) });
+      });
     const metaNodes = [];
     if (graph) {
       const copy = el("button", { type: "button", className: "utility-btn", text: t("action.copySteps") });

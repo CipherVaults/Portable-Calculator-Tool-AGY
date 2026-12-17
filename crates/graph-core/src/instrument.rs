@@ -591,6 +591,21 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
                 return Ok(res);
             }
             let (lo, hi) = (a.min(b), a.max(b));
+            if let Some(area) = f.wave_area(other.as_ref(), lo, hi, req.action != Integral) {
+                res.integral = Some(if a > b && req.action == Integral {
+                    -area
+                } else {
+                    area
+                });
+                res.assurance = Assurance::new(
+                    "periodic_wave_area",
+                    &["Too many cycles to shade reliably. Reduce the interval to inspect the curve."],
+                );
+                res.assurance.convergence = "not_applicable";
+                res.tolerance = 0.;
+                res.tolerance_kind = "not_applicable";
+                return Ok(res);
+            }
             let mut cuts = vec![lo];
             let (crossings, work, truncated) = zeros(&diff, lo, hi, true);
             res.search_intervals = SEARCH_INTERVALS;

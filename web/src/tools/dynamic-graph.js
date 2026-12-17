@@ -34,7 +34,7 @@ export function sweepInputError(error) {
 // Store only complete past frames. A frame with several curves must not
 // leave a misleading half-drawn trail when the 24-curve budget is reached.
 export function rememberSweep(trail, sample) {
-  const layer = sample.curves.filter(c => c.enabled !== false && c.segments?.length).map(c => c.segments);
+  const layer = sample.curves.filter(c => c.enabled !== false && !c.wave && c.segments?.length).map(c => c.segments);
   if (!layer.length) return;
   trail.push(layer);
   let size = trail.reduce((n, paths) => n + paths.length, 0);
