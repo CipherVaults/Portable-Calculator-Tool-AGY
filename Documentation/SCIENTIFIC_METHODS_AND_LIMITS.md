@@ -87,6 +87,24 @@ For [100, −120, −99, 121], P(g) = (10g − 11)²(g + 1). There is one distin
 
 **Wave 1.** Test a zero-weight row outside a power-fit domain, a total frequency above 4,096, a central Normal interval and the 999-query limit. For a two-sided proportion interval, distinguish the Wilson score inversion from equal-tailed Clopper–Pearson beta quantiles with endpoint rules at zero/all successes. Welch one-way ANOVA uses group counts, means, variances and adjusted denominator degrees of freedom. Use SciPy as an independent binary64 reference for its supported branches. Test pooled continuation with both RNG state and remaining inventory. Structured exports must keep each draw, trial and derived count aligned. The worksheet Ran family has its own stream contract, distinct from Probability Simulation's generator.
 
+#### Decimal group labels and whole counts
+
+A factor label identifies a group. Its distance from the next label is irrelevant. For example, three groups with observations (0, 2), (10, 12) and (20, 22) give F = 100 in ordinary one-way ANOVA. This answer also applies when the group codes are 10000000000000000, 10000000000000001 and 10000000000000002. Converting those codes directly to binary64 would merge the first two groups.
+
+For `stats.inference` with `kind` set to `anova1` or `anova2`, send the observations in `decimalValues` and each factor column as an array of decimal strings. The following request has three groups.
+
+```json
+{
+  "kind": "anova1",
+  "factorA": ["10000000000000000", "1e16", "10000000000000001", "10000000000000001.0", "10000000000000002", "10000000000000002"],
+  "decimalValues": ["0", "2", "10", "12", "20", "22"]
+}
+```
+
+The decimal parser accepts finite values within its exponent range and up to 34 significant digits. Equal values, including both signs of zero, share a group. The API orders distinct values numerically and assigns consecutive ranks before fitting the model. Ranks are exact within the request limits. Two-way results return canonical decimal strings for those levels. A factor column supplied entirely as JSON numbers retains the binary64 interface and numeric levels. Keep each column homogeneous. A caller that already rounded an identifier has lost the original distinction. Means, sums of squares, F ratios and probabilities still have numerical error. See the [reference checks](pbs/STATISTICAL_REFERENCE_CHECKS.md#decimal-group-labels-and-whole-counts) for tested ranges and tolerances.
+
+The list editor checks the written digits of binary outcomes, observed counts, supplied degrees of freedom and frequencies before conversion to a browser number. A proportion observation must equal 0 or 1. An observed chi-square count must be a nonnegative integer no greater than 9007199254740991. Expected counts may be fractional. The model may impose additional bounds on totals, degrees of freedom and positive denominators. Preserve original list text when investigating a rejected entry.
+
 #### Preserving the difference from a hypothesis
 
 The Statistics workspace sends list data for mean tests as `decimalValues` and summary means as `decimalMean`. A test of means can include `decimalNull`. Keep these numbers as decimal strings. An optional `freq` has one nonnegative whole replication count per observation, with a positive total up to 100,000 per sample, subject to the operation's request byte limit. Zero-weight values do not contribute. The UI also checks that counts such as `4.000000000000000001` are integral before conversion.

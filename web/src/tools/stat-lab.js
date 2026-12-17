@@ -4,7 +4,7 @@ import { t, localizeDigits, getCurrentLocale, getLocaleMeta, normalizeLocale } f
 import { boundedDecimalInteger, parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList,
   formatLocaleScalarInput, normalizeExpressionNumbers, translateNumberDraft } from "../locale-number.js";
 import { extendedProbability, probabilityText } from "./distribution-data.js";
-import { statPlot } from "./stat-plot.js";
+import { interactionKey, statPlot } from "./stat-plot.js";
 import { statMessages, statNote } from "./scientific-errors.js";
 
 const statModels = {
@@ -115,20 +115,14 @@ const statSeq = (n) => Array.from({ length: n }, (_, i) => i + 1);
 const statChoice = (values) => values.map((v) => [String(v), statNo(v)]);
 const statDisplay = (n) =>
   n == null ? "—" : typeof n === "number" ? formatLocaleScalarInput(Number(n.toPrecision(15))) : String(n);
-const statListText = (raw, locale) => {
-  const split = splitLocalizedList(raw, locale);
-  if (!split.ok) throw Error(t(split.messageKey || "error.invalidNumber"));
-  return split.values.map((v) => {
-    const n = Number(v);
-    if (!Number.isFinite(n)) throw Error(t("error.invalidNumber"));
-    return n;
-  });
-};
 const statDecimalText = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
-function statBatch(raw, locale) {
+function statDigits(raw, locale) {
   const split = splitLocalizedList(raw, locale);
   if (!split.ok) throw Error(t(split.messageKey || "error.invalidNumber"));
-  const values = split.values;
+  return split.values;
+}
+function statBatch(raw, locale) {
+  const values = statDigits(raw, locale);
   if (values.length > 999 || !values.every((v) => v.length <= 192 && statDecimalText.test(v)))
     throw Error(t("error.invalidNumber"));
   return values;
@@ -194,6 +188,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     generation = 0,
     cursor = null,
     traceLayer = 0,
+    selectedSeries = null,
     zoom = 1;
   let lcd = null,
     pane = null,
@@ -210,23 +205,34 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     if (!parsed.ok || parsed.empty) throw Error(t(parsed.messageKey || "error.invalidNumber"));
     return parsed.canonical;
   };
-  const count = (value, min) => {
-    const n = boundedDecimalInteger(value, min, 100000);
-    if (n === null) throw Error(t("sci.integerRange", { min: statNo(min), max: statNo(100000) }));
+  const count = (value, min, max = 100000) => {
+    const n = boundedDecimalInteger(value, min, max);
+    if (n === null && max === Number.MAX_SAFE_INTEGER && Number(value) <= max)
+      throw Error(statCaption("wholeCount"));
+    if (n === null) throw Error(t("sci.integerRange", { min: statNo(min), max: statNo(max) }));
     return n;
   };
+  // Check the written digits before a near-integer can round to a valid
+  // count. A list or table error should point to the item needing repair.
+  const integers = (values, min, max, name, item = statCaption("row")) => values.map((v, index) => {
+    try {
+      return count(v, min, max);
+    } catch (e) {
+      throw Error(name + " · " + item + " " + statNo(index + 1) + " · " + e.message);
+    }
+  });
   const savedLocales = () => Object.fromEntries(numericFields.map(key => [key, locales.get(key)]));
   function refreshLocale() {
     const current = getCurrentLocale();
     for (const [key, from] of locales) {
-      if (composing.has(key)) continue;
+      if (key === "row" || composing.has(key)) continue;
       const data = key === "batch" || key === "value" ? selection : s;
       if (!data) continue;
       const raw = data[key];
       if (key === "table") {
         // Each semicolon separates rows. A change of decimal punctuation
         // must preserve the number of observations in each row.
-        const parts = raw.split(/([;\n])/);
+        const parts = raw.split(/([;；؛\n\r])/);
         let valid = true;
         const text = parts.map((row, i) => {
           if (i % 2) return row;
@@ -266,10 +272,12 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     if (!statDecimalText.test(value) || !Number.isFinite(Number(value))) throw Error(t("error.invalidNumber"));
     return Number(value);
   });
-  const freq = (id) => (Number(id) ? vals(id) : undefined);
+  const counts = (id, max) => integers(entry(id).values, 0, max, t("bundle.list") + " " + statNo(id));
+  const freq = (id, max = 1000000000) => Number(id) ? counts(id, max) : undefined;
   function discard() {
     generation++;
     result = null;
+    selectedSeries = null;
     cursor = null;
     zoom = 1;
     traceLayer = 0;
@@ -385,9 +393,13 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
           const other = host?.querySelector(`[data-stat-field="${key}"]`);
           if (other && other !== control) other.value = input;
         }
-        if (result && !["functionSlot", "residualList", "contributionList", "traceLayer"].includes(key)) {
+        // A message belongs to the previous input. Do not keep reporting a
+        // rejected count (or "Saved") while the user edits its replacement.
+        // Remove the obsolete output in place so the draft keeps its caret.
+        if ((result || message) && !["functionSlot", "residualList", "contributionList", "traceLayer"].includes(key)) {
           discard();
-          for (const host of [lcd, pane]) host?.querySelector(".stat-result")?.remove();
+          for (const host of [lcd, pane])
+            host?.querySelectorAll(".stat-result, .stat-error, .stat-feedback").forEach(n => n.remove());
         }
         generation++;
         changed();
@@ -505,16 +517,17 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       colors.splice(row - 1, direction === "delete" ? 1 : 0, ...(direction === "delete" ? [] : [0]));
       writeList(id, { values, colors });
     }
-    const selectedRow = field("row", statCaption("row"), row, {
+    // Keep the last valid selection while a row number is being typed.
+    // A failed edit must never change which row Save or Delete targets.
+    const selectedRow = field("row", statCaption("row"), statNo(row), {
       math: true,
-      edit: (v) => {
-        s.row = v;
-      },
+      edit: () => {},
     });
-    selectedRow.lastChild.addEventListener(
-      "change",
-      guard(() => change(() => selected(id, Math.trunc(number("row"))))),
-    );
+    selectedRow.lastChild.addEventListener("change", guard(() => {
+      const value = parseLocalizedNumber(selectedRow.lastChild.value, locales.get("row"));
+      const next = count(value.canonical, 1, Math.min(999, d.values.length + 1));
+      change(() => selected(id, next));
+    }));
     const importer = el("input", {
       type: "file",
       dataset: { statField: "csv" },
@@ -533,7 +546,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       }),
     );
     async function sort(descending) {
-      const siblings = statListText(s.linked, locales.get("linked"));
+      const siblings = integers(statBatch(s.linked, locales.get("linked")), 1, 26, statCaption("linked"));
       await listBook.sort(currentFile(), id, siblings, descending);
       change(loadedCell);
     }
@@ -785,23 +798,24 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       if (kind === "chiInd")
         req.table = s.table
           .trim()
-          .split(/[;\n]+/)
-          .map(row => statListText(row, locales.get("table")));
+          .split(/[;；؛\n\r]+/)
+          .map((row, i) => integers(statDigits(row, locales.get("table")), 0, Number.MAX_SAFE_INTEGER,
+            statCaption("row") + " " + statNo(i + 1), t("sci.column")));
       else
         Object.assign(req, {
-          observed: vals(s.sample),
+          observed: counts(s.sample, Number.MAX_SAFE_INTEGER),
           expected: vals(s.sample2),
-          ...(s.df.trim() ? { df: number("df") } : {}),
+          ...(s.df.trim() ? { df: count(decimal("df"), 1, Math.max(1, entry(s.sample).values.length - 1)) } : {}),
         });
     } else if (kind.startsWith("anova")) {
-      // Committed responses are canonical decimals. Keep their last digits
-      // until the engine has removed a common baseline.
+      // Preserve both the responses and the factor IDs. Adjacent decimal
+      // labels can round to the same binary64 value before grouping.
       const responses = entry(kind === "anova1" ? s.sample2 : s.values).values;
-      Object.assign(req, { factorA: vals(s.sample), decimalValues: responses });
-      if (kind === "anova2") req.factorB = vals(s.sample2);
+      Object.assign(req, { factorA: entry(s.sample).values, decimalValues: responses });
+      if (kind === "anova2") req.factorB = entry(s.sample2).values;
     } else {
       if (!interval) req.alternative = s.alternative;
-      if (kind === "regT") Object.assign(req, { x: vals(s.sample), y: vals(s.sample2), freq: freq(s.freq1) });
+      if (kind === "regT") Object.assign(req, { x: vals(s.sample), y: vals(s.sample2), freq: freq(s.freq1, 100000) });
       else {
         const proportion = kind.startsWith("prop");
         for (const suffix of kind.endsWith("2") ? ["", "2"] : [""]) {
@@ -811,8 +825,8 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
             const id = s["sample" + suffix], frequencies = s["freq" + (suffix || "1")];
             // Keep the original decimal digits through the hypothesis subtraction.
             // A repeated observation needs an exact integer frequency as well.
-            sample = proportion ? { values: vals(id) } : { decimalValues: entry(id).values };
-            if (Number(frequencies)) sample.freq = entry(frequencies).values.map(v => count(v, 0));
+            sample = proportion ? { values: counts(id, 1) } : { decimalValues: entry(id).values };
+            if (Number(frequencies)) sample.freq = counts(frequencies, 100000);
           } else {
             sample = { n: count(decimal("n" + suffix), 1) };
             if (proportion) sample.successes = count(decimal("successes" + suffix), 0);
@@ -833,6 +847,8 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
   }
   async function callStats(op, req) {
     const response = await engineCall("stats." + op, req);
+    if (["factorA", "factorB"].includes(response.error?.field))
+      throw Error(response.error.field.slice(-1) + " · " + statCaption("groupDigits"));
     if (response.error?.code === "precision_loss") throw Error(t("sci.spreadLimit"));
     if (response.error?.code === "invalid_number") throw Error(t("error.invalidNumber"));
     if (response.ok !== "true") throw Error(t("sci.invalid") + " · " + (response.error?.code ?? ""));
@@ -922,6 +938,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         next = { inference, level: request.level, layers: inference.plot ? [{ kind: "tails", ...inference.plot }] : [] };
       }
       if (task !== generation) return;
+      selectedSeries = null;
       result = next;
       cursor = null;
       traceLayer = 0;
@@ -982,15 +999,16 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       el("output", { text: statDisplay(value), dataset: { statResult: key }, attrs: { dir: "ltr", "aria-label": name } }),
     ]);
   }
-  function numericTable(headers, rows, key) {
+  function numericTable(headers, rows, key, indexed = false) {
     const table = el("table", { className: "stat-numeric", dataset: { statTable: key } });
     table.append(
       el("thead", {}, [
         el(
           "tr",
           {},
-          headers.map(text => el("th", { attrs: { scope: "col" } }, [
-            el("bdi", { text, attrs: { dir: "auto" } }),
+          headers.map((text, i) => el("th", { attrs: { scope: "col" } }, [
+            ...(indexed && i ? [el("small", { text: "A[" + statNo(i) + "]", attrs: { dir: "ltr" } })] : []),
+            el("bdi", { text, attrs: { dir: key === "interaction" ? "ltr" : "auto" } }),
           ])),
         ),
       ]),
@@ -1002,10 +1020,10 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
           "tr",
           {},
           row.map((v, i) => {
-            const rowLabel = key === "anova" && i === 0;
+            const rowLabel = (key === "anova" || key === "interaction") && i === 0;
             // Alignment belongs to the table. Only the text inside a cell
             // changes direction, so headers and values share the same edge.
-            const dir = typeof v === "number" || v == null ? "ltr" : "auto";
+            const dir = typeof v === "number" || v == null || key === "interaction" ? "ltr" : "auto";
             return el(rowLabel ? "th" : "td", rowLabel ? { attrs: { scope: "row" } } : {}, [
               el("bdi", { text: statDisplay(v), attrs: { dir } }),
             ]);
@@ -1013,7 +1031,9 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         ),
       );
     table.append(body);
-    return el("div", { className: "stat-table-scroll" }, [table]);
+    // Match the numerical x-axis and the initial scroll position in RTL.
+    const attrs = key === "interaction" ? { dir: "ltr" } : {};
+    return el("div", { className: "stat-table-scroll", attrs }, [table]);
   }
   function saveOutput(target, data) {
     if (entry(target).values.length) throw Error(statCaption("occupied"));
@@ -1091,6 +1111,39 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     else if (outcome.arithmeticTier) body.push(readout("precision", t("sci.tier"), outcome.arithmeticTier));
     const label = outcome.assumptions?.length ? t("sci.assumptions") : t("sci.method");
     shown.append(group(label + " · " + t("sci.tier"), ...body));
+  }
+  // Filtering is a reading aid. Leave the full table and the recorded answer
+  // intact, and update both views without replacing the focused button.
+  function syncInteraction(root) {
+    const plot = root?.querySelector('svg[data-stat-plot^="interaction"]');
+    if (!plot) return;
+    const active = selectedSeries;
+    let title = statCaption("interaction");
+    root.querySelectorAll("[data-stat-series]").forEach((button, i) => {
+      button.setAttribute("aria-pressed", String(i === active));
+      if (i === active) title += " · " + button.textContent;
+    });
+    plot.setAttribute("aria-label", title);
+    plot.querySelectorAll('[data-stat-layer="interaction"]').forEach((layer, i) => {
+      layer.classList.toggle("stat-series-hidden", active !== null && active !== i);
+    });
+    root.querySelectorAll('[data-stat-table="interaction"] tbody tr').forEach((row, i) => {
+      if (i === active) row.setAttribute("aria-current", "true");
+      else row.removeAttribute("aria-current");
+    });
+  }
+  function seriesKey(value, index) {
+    const hint = statCaption("isolate");
+    const button = el("button", {
+      type: "button", dataset: { statSeries: index },
+      attrs: { title: hint, "aria-description": hint, "aria-pressed": "false" },
+    }, [interactionKey(index), el("bdi", { text: "B = " + value, attrs: { dir: "ltr" } })]);
+    button.addEventListener("click", () => {
+      selectedSeries = selectedSeries === index ? null : index;
+      syncInteraction(lcd);
+      syncInteraction(pane);
+    });
+    return button;
   }
   function resultPanel() {
     const { model, inference, layers } = result;
@@ -1241,28 +1294,29 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       }
       if (inference.interaction) {
         const { levelsA, levelsB, means } = inference.interaction;
+        const labelsA = levelsA.map(v => formatLocaleScalarInput(v));
+        const labelsB = levelsB.map(v => formatLocaleScalarInput(v));
+        // Use column numbers only when the original identifiers would
+        // overlap. Put the same key above the full label in the table.
+        const indexed = labelsA.length > 5 || labelsA.some(v => v.length > (labelsA.length > 3 ? 3 : 8));
         const lines = means.map((r, i) => ({
           kind: "interaction",
           points: r.map((v, j) => [j + 1, v]),
           channel: i % 6,
           categories: levelsA,
+          indexed,
         }));
         shown.append(
           statPlot(lines, { cursor: null, traceLayer: 0, zoom: 1, label: statCaption("interaction") }),
           el(
             "div",
             { className: "stat-legend" },
-            levelsB.map((v, i) =>
-              el("span", {
-                text: "B = " + statDisplay(v),
-                dataset: { channel: i % 6 },
-              }),
-            ),
+            labelsB.map(seriesKey),
           ),
           numericTable(
-            ["B ∖ A", ...levelsA.map(statDisplay)],
-            levelsB.map((v, i) => [v, ...means[i]]),
-            "interaction",
+            ["B ∖ A", ...labelsA],
+            labelsB.map((v, i) => [v, ...means[i]]),
+            "interaction", indexed,
           ),
         );
       }
@@ -1372,6 +1426,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       const note = previous.querySelector(".stat-lesson[open]");
       if (note && note.contains(document.activeElement)) revealNote(note);
     }
+    if (result?.inference?.interaction) syncInteraction(host);
     renderCache = null;
   }
   return {
@@ -1498,7 +1553,8 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       ]) {
         const limit = k === "row" ? 999 : k === "slot" ? 3 : k === "functionSlot" ? 6 : 26;
         const min = ["freq", "freq1", "freq2", "extraBar", "extraBar2"].includes(k) ? 0 : 1;
-        if (!Number.isInteger(Number(s[k])) || Number(s[k]) < min || Number(s[k]) > limit) s[k] = defaults[k];
+        const index = boundedDecimalInteger(s[k], min, limit);
+        s[k] = index === null ? defaults[k] : String(index);
       }
       for (const key of numericFields)
         locales.set(key, normalizeLocale(saved.numberLocales?.[key]) ?? getCurrentLocale());

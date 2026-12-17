@@ -8,6 +8,39 @@ function statSvg(tag, attrs, text) {
   return node;
 }
 
+// The shape is part of the key. It must survive grayscale printing and
+// repeat in the legend even if the page theme differs from the graph paper.
+function interactionPoint(index, x, y) {
+  const shape = index % 6;
+  const d = [
+    "M-3.8 0a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0 -7.6 0Z",
+    "M-3.6 -3.6h7.2v7.2h-7.2Z",
+    "M0 -5L4.8 3.5H-4.8Z",
+    "M0 -5L4.8 0L0 5L-4.8 0Z",
+    "M-1.6 -4.8h3.2v3.2h3.2v3.2h-3.2v3.2h-3.2v-3.2h-3.2v-3.2h3.2Z",
+    "M0 5L4.8 -3.5H-4.8Z",
+  ][shape];
+  return statSvg("path", {
+    d, transform: `translate(${x},${y})`, class: "stat-group-point", "data-shape": shape,
+  });
+}
+
+export function interactionKey(index) {
+  const key = statSvg("svg", {
+    class: "stat-group-key", viewBox: "-7 -7 14 14", "aria-hidden": "true",
+  });
+  const group = statSvg("g", { "data-channel": index % 6 });
+  group.append(interactionPoint(index, 0, 0));
+  key.append(group);
+  return key;
+}
+
+function categoryTick(i, n) {
+  if (n <= 5) return true;
+  const step = (n - 1) / 4;
+  return Math.round(Math.round(i / step) * step) === i;
+}
+
 // Every layer shares one data-space window. Only the chart marks are clipped when zooming.
 export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
   const width = 440,
@@ -194,7 +227,11 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
   }
   if (categories)
     categories.forEach((level, i) => {
-      if (i % Math.ceil(categories.length / 6) !== 0 && i !== categories.length - 1) return;
+      if (layers[0].indexed) {
+        // Cover both endpoints without squeezing a final tick into a
+        // partial stride, even with hundreds of groups.
+        if (!categoryTick(i, categories.length)) return;
+      } else if (i % Math.ceil(categories.length / 6) !== 0 && i !== categories.length - 1) return;
       const x = px(i + 1);
       svg.append(
         line(x, top, x, bottom, "stat-grid"),
@@ -206,7 +243,8 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
             "text-anchor": i === 0 ? "start" : i === categories.length - 1 ? "end" : "middle",
             class: "stat-tick",
           },
-          (layers[0].kind === "interaction" ? "A = " : "") + formatLocaleScalarInput(level),
+          layers[0].indexed ? "A[" + formatLocaleScalarInput(i + 1) + "]"
+            : (layers[0].kind === "interaction" ? "A = " : "") + formatLocaleScalarInput(level),
         ),
       );
     });
@@ -304,6 +342,10 @@ export function statPlot(layers, { zoom, cursor, traceLayer, label }) {
         }
       }
       if (l.points?.length) g.append(path(l.points));
+      if (l.kind === "interaction") l.points.forEach(([x, y], j) => {
+        if (l.points.length <= 30 || categoryTick(j, l.points.length))
+          g.append(interactionPoint(i, px(x), py(y)));
+      });
     }
     if (l.overlay?.length) g.append(path(l.overlay));
     if (l.curve?.length) g.append(path(l.curve));

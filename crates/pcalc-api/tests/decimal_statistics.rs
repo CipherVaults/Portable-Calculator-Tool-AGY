@@ -85,6 +85,102 @@ fn one_way_translation_survives_even_when_absolute_binary64_would_merge_rows() {
 }
 
 #[test]
+fn one_way_groups_are_invariant_to_distinct_decimal_codes() {
+    for welch in [false, true] {
+        let mut input = json!({"kind":"anova1","welch":welch,
+            "factorA":[1,1,2,2,3,3],"decimalValues":["0","2","10","12","20","22"]});
+        let control = result("stats.inference", input.clone());
+        if !welch {
+            check_close(&control["statistic"], 100.0);
+        }
+        for codes in [
+            [
+                "1e16",
+                "10000000000000000",
+                "10000000000000001",
+                "10000000000000001.00",
+                "10000000000000002",
+                "10000000000000002",
+            ],
+            ["-0", "0.0", "1e-400", "0.1e-399", "1e400", "10e399"],
+            [
+                "-1.000000000000000000000000000000001",
+                "-1000000000000000000000000000000001e-33",
+                "-1",
+                "-1.0",
+                "1.00",
+                "1",
+            ],
+        ] {
+            input["factorA"] = json!(codes);
+            let actual = result("stats.inference", input.clone());
+            assert_eq!(actual, control);
+        }
+    }
+}
+
+#[test]
+fn crossed_labels_sort_by_decimal_value_and_retain_every_digit() {
+    let mut input = json!({"kind":"anova2","factorA":[3,3,1,1,2,2],"factorB":[2,1,2,1,2,1],
+        "decimalValues":["22","20","2","0","13","10"]});
+    let control = result("stats.inference", input.clone());
+    assert_eq!(control["interaction"]["levelsA"], json!([1.0, 2.0, 3.0]));
+    assert_eq!(control["interaction"]["levelsB"], json!([1.0, 2.0]));
+    assert_eq!(
+        control["interaction"]["means"],
+        json!([[0.0, 10.0, 20.0], [2.0, 13.0, 22.0]])
+    );
+    for both in [false, true] {
+        input["factorA"] = json!(["10", "1e1", "-2", "-2.0", "0", "-0"]);
+        if both {
+            input["factorB"] = json!([
+                "10000000000000001",
+                "1e16",
+                "10000000000000001",
+                "1e16",
+                "10000000000000001",
+                "1e16"
+            ]);
+        }
+        let mut expected = control.clone();
+        expected["interaction"]["levelsA"] = json!(["-2", "0", "10"]);
+        if both {
+            expected["interaction"]["levelsB"] = json!(["10000000000000000", "10000000000000001"]);
+        }
+        assert_eq!(result("stats.inference", input.clone()), expected);
+    }
+}
+
+#[test]
+fn malformed_or_excessively_precise_categories_cannot_be_merged() {
+    let base = json!({"kind":"anova2","factorA":["1","1","2","2"],"factorB":["1","2","1","2"],
+        "decimalValues":["0","2","10","13"]});
+    for field in ["factorA", "factorB"] {
+        for (bad, code) in [
+            ("1.0000000000000000000000000000000001", "precision_loss"),
+            ("abc", "invalid_number"),
+            ("NaN", "invalid_number"),
+        ] {
+            let mut input = base.clone();
+            input[field][0] = json!(bad);
+            let reply = request("stats.inference", input);
+            assert_eq!(reply["error"]["field"], field, "{reply}");
+            assert_eq!(reply["error"]["code"], code, "{reply}");
+        }
+        for bad in [
+            json!([]),
+            json!(["1", "2"]),
+            json!([1, "1", "2", "2"]),
+            json!(["0", "-0", "0.0", "0e2"]),
+        ] {
+            let mut input = base.clone();
+            input[field] = bad;
+            assert_eq!(request("stats.inference", input)["ok"], "false");
+        }
+    }
+}
+
+#[test]
 fn two_way_interaction_restores_absolute_response_units() {
     let r = result(
         "stats.inference",

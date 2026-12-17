@@ -8,6 +8,7 @@ import { chromium } from "playwright-core";
 import { startStaticServer } from "./serve-web.mjs";
 import { findLocalBrowser } from "./browser-boot.mjs";
 import { checkOrdinaryTails, checkTailArea, checkSignedTail } from "./plot-tail-qa.mjs";
+import { checkDiscrete } from "./discrete-statistics-qa.mjs";
 import { statsDriver } from "./stats-workbench-qa.mjs";
 import { fullHistoryResult } from "../web/src/engine.js";
 
@@ -225,6 +226,7 @@ async function exercise(browser, url, lang) {
       assert.equal(await saved.evaluate(n => n.scrollWidth <= n.clientWidth + 1), true);
       record.savedCharacters = Array.from(full).length;
     }
+    record.discrete = await checkDiscrete({ g, list, local, lang, numericText, asNumber, messages });
     assert.deepEqual(errors, []);
     return record;
   } catch (error) {
@@ -248,7 +250,7 @@ try {
     console.log(JSON.stringify(record));
   }
   writeFileSync(join(output, "observations.json"), JSON.stringify({ single, browser: browser.version(), rows }, null, 2) + "\n");
-  console.log("Decimal entry, refusal, recovery, ANOVA, shifted means, intervals and saved results OK", rows.length, single ? "single-file" : "served");
+  console.log("Decimal entry, refusal, recovery, decimal labels, count validation, ANOVA, shifted means, intervals and saved results OK", rows.length, single ? "single-file" : "served");
 } finally {
   await browser?.close();
   await server?.close();

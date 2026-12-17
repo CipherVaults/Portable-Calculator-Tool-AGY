@@ -25,6 +25,66 @@ enum SummaryRequest {
     },
 }
 
+// Numeric clients keep the original contract. Decimal list clients avoid
+// losing a category before the inference engine even receives the data.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum FactorColumn {
+    Numeric(Vec<f64>),
+    Decimal(Vec<String>),
+}
+
+struct CodedFactor {
+    values: Vec<f64>,
+    labels: Option<Vec<String>>,
+}
+
+impl FactorColumn {
+    fn encode(self, field: &'static str) -> Result<CodedFactor, ApiError> {
+        match self {
+            Self::Numeric(values) => Ok(CodedFactor {
+                values,
+                labels: None,
+            }),
+            Self::Decimal(tokens) => {
+                let mut order = BTreeMap::new();
+                let mut keys = Vec::with_capacity(tokens.len());
+                for token in tokens {
+                    let value =
+                        parse_observation(&token).map_err(|err| {
+                            ApiError::new(err.code, Some(field.into()),
+                            "Use finite decimal factor labels with at most 34 significant digits.")
+                        })?;
+                    order.insert(value, 0.0);
+                    keys.push(value);
+                }
+                // The request byte limit keeps every rank exactly representable.
+                let mut labels = Vec::with_capacity(order.len());
+                for (i, (key, rank)) in order.iter_mut().enumerate() {
+                    *rank = i as f64;
+                    labels.push(key.to_canonical_string());
+                }
+                let values = keys
+                    .into_iter()
+                    .map(|key| {
+                        order.get(&key).copied().ok_or_else(|| {
+                            ApiError::new(
+                                "domain_error",
+                                Some(field.into()),
+                                "Unknown factor level.",
+                            )
+                        })
+                    })
+                    .collect::<Result<_, _>>()?;
+                Ok(CodedFactor {
+                    values,
+                    labels: Some(labels),
+                })
+            }
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(
     tag = "kind",
@@ -35,14 +95,14 @@ enum SummaryRequest {
 enum AnovaRequest {
     Anova1 {
         decimal_values: Vec<String>,
-        factor_a: Vec<f64>,
+        factor_a: FactorColumn,
         #[serde(default)]
         welch: bool,
     },
     Anova2 {
         decimal_values: Vec<String>,
-        factor_a: Vec<f64>,
-        factor_b: Vec<f64>,
+        factor_a: FactorColumn,
+        factor_b: FactorColumn,
     },
 }
 
@@ -232,13 +292,23 @@ fn anova(request: AnovaRequest) -> Result<Centered<inference::Output>, ApiError>
         } => (decimal_values, factor_a, Some(factor_b), false),
     };
     let data = series(values, None, b.is_some())?;
-    Ok(Centered::new(inference::centered_anova(
+    let a = a.encode("factorA")?;
+    let (b_values, b_labels) = match b {
+        Some(column) => {
+            let b = column.encode("factorB")?;
+            (Some(b.values), b.labels)
+        }
+        None => (None, None),
+    };
+    let output = inference::centered_anova(
         data.offsets,
         |offset| restore(data.origin, offset),
-        a,
-        b,
+        a.values,
+        b_values,
         welch,
-    )?))
+    )?
+    .with_factor_labels(a.labels, b_labels)?;
+    Ok(Centered::new(output))
 }
 
 // Decode ordinary numeric requests directly, without an untagged serde

@@ -17,7 +17,7 @@ const url = pathToFileURL(resolve(process.argv[3] || "target/web-single/portable
 const browser = await chromium.launch({ executablePath: findLocalBrowser(), args: ["--mute-audio"] });
 try {
   // Fresh profile for each sequence keeps these illustrations independent.
-  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers", "mixed", "drafts", "regions", "repairs", "cycles", "lists", "changes", "inference"]) {
+  for (const batch of ["overview", "inputs", "results", "modify", "recall", "irr", "rows", "registers", "mixed", "drafts", "regions", "repairs", "cycles", "lists", "changes", "inference", "factors"]) {
     if (process.argv[5] && process.argv[5] !== batch) continue;
     for (const [lang] of languageMenu) {
       if (process.argv[4] && process.argv[4] !== "all" && process.argv[4] !== lang) continue;
@@ -66,7 +66,31 @@ try {
         }
       };
       const graph = spec => fill("graph", spec);
-      if (batch === "inference") {
+      if (batch === "factors") {
+        await open("stat");
+        const g = statsDriver(page);
+        await g.tab("lists");
+        for (const [i, data] of [[1, [1, 1, 2, 2, 3, 3]], [2, [0, 1, 0, 1, 0, 1]], [3, [0, 2, 10, 13, 20, 22]]]) {
+          await g.edit("list", i);
+          await g.reveal(g.field("batch"));
+          await g.field("batch").fill(data.map(v => formatLocaleScalarInput(v, lang)).join("; "));
+          await g.action("saveList").click();
+          await g.pane.locator(".stat-feedback").waitFor();
+        }
+        await g.tab("tests");
+        await g.edit("test", "anova2");
+        await g.edit("sample", 1);
+        await g.edit("sample2", 2);
+        await g.edit("values", 3);
+        await g.run();
+        const plot = g.pane.locator('svg[data-stat-plot^="interaction"]');
+        const grid = g.pane.locator('[data-stat-table="interaction"]');
+        assert.deepEqual(await grid.locator("tbody td").allTextContents(),
+          [0, 10, 20, 2, 13, 22].map(v => formatLocaleScalarInput(v, lang)));
+        await g.pane.locator(".stat-result .stat-legend").last().evaluate(n =>
+          n.scrollIntoView({ block: "center", behavior: "instant" }));
+        await area("stat-groups", plot, grid, 4);
+      } else if (batch === "inference") {
         await open("stat");
         const g = statsDriver(page);
         const local = value => formatLocaleScalarInput(value, lang);

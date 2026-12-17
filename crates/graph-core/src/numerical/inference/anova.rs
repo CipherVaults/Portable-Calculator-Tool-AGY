@@ -16,11 +16,52 @@ pub(super) struct Row {
     p: Option<f64>,
 }
 
+// A decimal adapter may supply distinct labels whose binary64 projections
+// coincide. Only the ranks enter the linear algebra. Restore the exact keys
+// in the same order as the cells, keeping numeric API responses unchanged.
+#[derive(Serialize)]
+#[serde(untagged)]
+enum Levels {
+    Numeric(Vec<f64>),
+    Decimal(Vec<String>),
+}
+
+impl Levels {
+    fn restore(&mut self, labels: Option<Vec<String>>) -> Result<()> {
+        let Some(labels) = labels else { return Ok(()) };
+        let Self::Numeric(ranks) = self else {
+            return Err(domain("Factor labels are already assigned."));
+        };
+        if ranks.len() != labels.len()
+            || !ranks.iter().enumerate().all(|(i, &rank)| rank == i as f64)
+        {
+            return Err(domain("Factor labels must match the interaction grid."));
+        }
+        *self = Self::Decimal(labels);
+        Ok(())
+    }
+}
+
+impl Output {
+    /// Attach sorted factor names to the axes of a zero-based coded ANOVA.
+    pub fn with_factor_labels(
+        mut self,
+        a: Option<Vec<String>>,
+        b: Option<Vec<String>>,
+    ) -> Result<Self> {
+        if let Some(grid) = &mut self.interaction {
+            grid.levels_a.restore(a)?;
+            grid.levels_b.restore(b)?;
+        }
+        Ok(self)
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Interaction {
-    levels_a: Vec<f64>,
-    levels_b: Vec<f64>,
+    levels_a: Levels,
+    levels_b: Levels,
     pub(super) means: Vec<Vec<f64>>,
 }
 
@@ -272,8 +313,8 @@ pub(super) fn run(req: &Request, out: &mut Output) -> Result<()> {
         })
         .collect::<Result<_>>()?;
     out.interaction = Some(Interaction {
-        levels_a,
-        levels_b,
+        levels_a: Levels::Numeric(levels_a),
+        levels_b: Levels::Numeric(levels_b),
         means,
     });
     finish(out, &effects, error_df, error_ss, total)

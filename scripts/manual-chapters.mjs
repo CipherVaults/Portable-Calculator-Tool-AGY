@@ -533,7 +533,14 @@ export function renderBook(ctx) {
           pair("triangle", "A(−6, 4) · B(−6, −4) · C(6, −4)", "∠ABC = 90°", "angle") + diagram("triangle", c.title) +
           h("move", app("geo.animate")) + p(c.animate) + appendices();
         break;
-      case "statistics-lab":
+      case "statistics-lab": {
+        const n = value => formatLocaleScalarInput(value, lang);
+        const groups = (label, rows) => table("ANOVA · " + app(label), [u.input, app("lab.values")],
+          rows.map(([variable, values], i) => [
+            math(variable) + " · " + esc(app("bundle.list") + " " + n(i + 1)),
+            math(values.map(n).join("  ")),
+          ]));
+        const a = ["A", [1, 1, 2, 2, 3, 3]];
         body = p(c.body) +
           h("csv", app("lab.csvFormat")) + p(c.csv) +
           h("fit", app("lab.models")) + p(c.test) +
@@ -556,8 +563,21 @@ export function renderBook(ctx) {
           p(c.meanInterval, { intervals: app("lab.intervals"), summary: app("lab.summary") }) +
           screen("stat-interval", "95" + (lang === "ar" ? "٪" : "%") + " · ≈ [48.04 … 51.96]".replaceAll(".", getLocaleMeta(lang).decimal),
             app("lab.intervals")) +
-          p(c.meanPrecision, { gap: app("lab.meanDifference") }) + appendices();
+          p(c.meanPrecision, { gap: app("lab.meanDifference") }) +
+          h("counts", app("lab.prop") + " · χ²") + p(c.trialCounts) + p(c.observedCounts) +
+          table("χ² · " + app("lab.gof"), [u.input, app("lab.values")], [
+            [esc(app("lab.observed")), math("10  20  30")],
+            [esc(app("lab.expected")), math("15  20  25")],
+            [esc(u.output), math("χ² ≈ " + n("2.6667") + " · df = 2 · p ≈ " + n("0.2636"))],
+          ]) +
+          h("one-way", "ANOVA · " + app("lab.oneWay")) + p(c.oneWayGroups, { tests: app("lab.tests") }) +
+          groups("lab.oneWay", [a, ["Y", [0, 2, 10, 12, 20, 22]]]) +
+          h("two-way", "ANOVA · " + app("lab.twoWay")) + p(c.twoWayGroups) +
+          groups("lab.twoWay", [a, ["B", [0, 1, 0, 1, 0, 1]], ["Y", [0, 2, 10, 13, 20, 22]]]) +
+          screen("stat-groups", "B = 0 → 0, 10, 20 · B = 1 → 2, 13, 22", app("lab.interaction")) +
+          p(app("lab.isolate")) + p(c.readGroups) + p(c.groupCodes) + appendices();
         break;
+      }
       case "distribution":
         body = p(c.first) + diagram("probability", c.title) + h("cdf", "P(X ≤ x)") + p(c.check) +
           pair("distribution", "n = 4 · p = 0.5 · x = 2", "P(X ≤ 2) = 0.6875") +
@@ -715,7 +735,7 @@ export function renderBook(ctx) {
       '<h2><small dir="ltr">' + num(i) + ' / </small>' + esc(c.title) + '</h2>' + route(id) +
       body + foot + '<footer class="reader-adjacent" data-skip-search>' + adjacent + '</footer></article>';
   }).join("\n");
-  assert.equal(used.size, 72, lang + " missing a screen");
+  assert.equal(used.size, 73, lang + " missing a screen");
   const printContents = '<section class="reader-paper-index"><h2>' + esc(u.contents) + '</h2><div>' +
     parts.map(([part, ids]) => '<section><h3>' + esc(u[part]) + '</h3>' +
       ids.map(id => '<a href="#reader-' + lang + '-' + id + '"><bdi dir="ltr">' +

@@ -12,7 +12,9 @@ Use the [percentage change boundary tests](../../crates/pcalc-api/tests/percenta
 
 For Statistics, repeat the [decimal inference comparison](STATISTICAL_REFERENCE_CHECKS.md#decimal-mean-tests-and-confidence-intervals), the [browser scenarios](../../scripts/decimal-statistics-qa.mjs) with and without `--single`, and Restore versus Recalculate after editing the selected list. A stored summary uses its original fields.
 
-Next, check discrete inputs at the edge of representable precision. Include proportions, frequency counts and ANOVA factor labels. Verify that near-integer observations cannot become a different category after parsing. Keep the source values and reference limits fixed.
+Repeat the [group and count checks](STATISTICAL_REFERENCE_CHECKS.md#decimal-group-labels-and-whole-counts) using both the small and long codes. Changing an identifier must preserve group membership when the assignment is one-to-one. Check that both views clear old errors during correction.
+
+Next, trace normal random draws from calculator entry through worksheet storage and recall. Compare argument order against the device reference. Keep the meaning of existing saved expressions intact, including examples where both arguments are positive. Check the manual, input errors and sample count limits together.
 
 Keep the two strict tail discrepancies and eleven legacy precision cases visible. The remaining work includes installer and Linux testing, physical device and accessibility review, independent import recovery verification and owner acceptance. Keep release decisions separate.
 

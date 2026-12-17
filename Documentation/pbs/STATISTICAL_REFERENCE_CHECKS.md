@@ -290,3 +290,35 @@ The [runner](../../scripts/decimal-inference-reference.mjs) writes the plan befo
 * Browser checks use the rendered calculator and companion. For 0 and 2 against zero, the t statistic is 1 with one degree of freedom. Each shaded tail represents 0.25. The test checks geometric area independently of the displayed probability. Sampling the curve is approximate and the graph has finite extent.
 
 The older binary64 comparison, including any differences against the original source digits, remains a separate measure. These examples establish behavior for specified inputs. They confer no certification or guarantee about other data or the assumptions of a particular study.
+
+## Decimal group labels and whole counts
+
+### Reproduce the two examples
+
+Use Statistics → Tests. For ordinary one-way ANOVA with Welch off, enter A = (1, 1, 2, 2, 3, 3) and Y = (0, 2, 10, 12, 20, 22). The means are 1, 11 and 21. The between-group sum of squares is 400 with 2 degrees of freedom. The within-group sum is 6 with 3 degrees of freedom. Dividing the two mean squares gives **F = 100**, p ≈ 0.00179654.
+
+For two-way ANOVA, retain A, add B = (0, 1, 0, 1, 0, 1) and replace Y with (0, 2, 10, 13, 20, 22). The means at A = 2 are 10 and 13. With one value per cell, the additive fit gives **F = 1201** for A, p ≈ 0.00083195. There is no separate interaction test in this design. The graph connects cell means. Selecting a B series isolates it visually while retaining the other row of the table and the same fitted result.
+
+In each example replace A with the [long decimal identifiers](../SCIENTIFIC_METHODS_AND_LIMITS.md#decimal-group-labels-and-whole-counts). Keep the two responses in each group together. Verify both F values and the order of the groups. Check the full column headers against the short axis labels. Reverse the two factors to put the long names in the row headers of the table. The table should transpose. Sequential sums of squares can depend on factor order in an unbalanced design.
+
+### Independent numerical comparison
+
+Use the Python interpreter in `PYTHON` with NumPy and SciPy supporting `f_oneway(equal_var=False)`. These packages are test dependencies only. The recorded comparison used NumPy 2.5.5 and SciPy 1.18.1.
+
+```text
+node scripts/build-wasm.mjs --check-twice
+cargo test -p pcalc-api --test decimal_statistics --locked
+node scripts/anova-label-reference.mjs
+node scripts/build-web.mjs
+node scripts/decimal-statistics-qa.mjs
+node scripts/decimal-statistics-qa.mjs --single
+```
+
+The [generator](../../scripts/anova-label-reference.py) fixes seed 62312026 before it sees an engine answer. The [comparator](../../scripts/anova-label-reference.mjs) checks the request digest, the complete native and WebAssembly responses, and the reference quantities. It writes the plan, observations without density curves and a summary under `anova-labels` inside the math QA output directory. The summary identifies the exact inputs, engine binaries, library versions and largest differences. The input SHA-256 is `8cd55fb8bebc2704aace93c20a4bd298cc7e290e693e7a2e179d231aa0f6c697`.
+
+- Compare 60 ordinary and 60 Welch tests with SciPy on groups of 3 to 11 observations. Each test has 2 to 9 groups.
+- Compare 84 complete two-factor layouts, 28 each with one observation per cell, three per cell and varying replication. Use 2 to 6 levels of A and 2 to 5 levels of B. Compute cell averages from exact rational sums. Fit an intercept, then A, then B, then the interaction where replication permits it. Differences of residual sums of squares give sequential effect sums. Divide each effect mean square by the final residual mean square. Use the F survival function for the right tail.
+- Repeat each design with numeric ranks, adjacent integers around 10¹⁶, negative 34-digit integers, signed values around zero and decimals separated by 10⁻³⁴. Vary the spelling within a group. The 816 renamings must retain all fields outside the interaction grid exactly. Compare the grid levels and means independently. Degrees of freedom, source names and canonical group labels must match exactly.
+- For p use absolute error at most 10⁻¹² + 10⁻⁹ × |reference|. For the remaining approximate quantities use 3 × 10⁻¹⁰ + 10⁻¹⁰ × |reference|. The 1,020 requests yield 19,170 comparisons. The check must also detect a changed p-value, a merged group label and two interchanged cell means in a copy of the observations.
+
+The [interface cases](../../scripts/discrete-statistics-qa.mjs) cover the LCD and companion view, localized decimal punctuation, the linked graph and table, a fractional editor index, fractions mistaken for whole counts and recovery after editing. Verify that a binary list containing `1.00000000000000001` flags the item, that `1.0` works and that fractional expected chi-square counts remain valid. This evidence covers the specified inputs and tolerances. External review and a general error bound are separate questions.
