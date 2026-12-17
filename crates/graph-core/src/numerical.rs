@@ -7,6 +7,9 @@ pub mod models;
 mod normal_tail;
 mod quadrature;
 pub mod regression;
+mod scaled_probability;
+mod student_cutoff;
+mod student_tail;
 use crate::{compile, AngleUnit, CompiledProgram, GraphError};
 use serde::{Deserialize, Serialize};
 
@@ -1022,7 +1025,9 @@ pub struct MeasuredProbability {
     #[serde(skip_serializing_if = "Option::is_none")]
     bounds: Option<CumulativeBounds>,
     #[serde(rename = "normalTail", skip_serializing_if = "Option::is_none")]
-    normal_tail: Option<normal_tail::NormalTail>,
+    normal_tail: Option<scaled_probability::ScaledProbability>,
+    #[serde(rename = "studentTail", skip_serializing_if = "Option::is_none")]
+    student_tail: Option<scaled_probability::ScaledProbability>,
     #[serde(flatten)]
     assurance: crate::assurance::Assurance,
 }
@@ -1059,10 +1064,16 @@ fn probability(
         }
     }
     let bounds = cumulative_bounds(family, &query);
-    let (probability, normal_tail) = distribution::evaluate_measured(family, query)?;
+    let (probability, extended) = distribution::evaluate_measured(family, query)?;
+    let (normal_tail, student_tail) = if matches!(family, distribution::Family::StudentT { .. }) {
+        (None, extended)
+    } else {
+        (extended, None)
+    };
     Ok(MeasuredProbability {
         bounds,
         normal_tail,
+        student_tail,
         probability,
         assurance,
     })

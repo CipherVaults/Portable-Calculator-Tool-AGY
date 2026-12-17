@@ -737,7 +737,7 @@
   "sci.distFinite": "Calculations use finite precision within the supported parameter range.",
   "sci.distCounts": "Binomial counts are exact. Probabilities round once to 64-bit floating point.",
   "sci.distParameters": "The same distribution parameters apply to every value.",
-  "sci.distScaled": "The exponent is kept separately to preserve this tiny normal probability.",
+  "sci.distScaled": "The exponent is kept separately to preserve this very small probability.",
   "sci.distBound": "This probability is positive but smaller than the calculator can store. The bound is for reference only.",
   "sci.distOrder": "Each position gives the result for the corresponding input.",
   "sci.summary": "1-variable statistics",

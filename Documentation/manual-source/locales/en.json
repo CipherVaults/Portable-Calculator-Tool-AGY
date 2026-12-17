@@ -347,6 +347,9 @@
     "check": "Subtract the fitted value from the observation in each row. All four residuals are zero here. The prediction still goes beyond the observed range. More data could change it."
   },
   "distribution": {
+    "tailsTitle": "Very small probabilities",
+    "tails": "For the Student t distribution, select {studentLaw} and {rightArea}. Enter {studentDf} degrees of freedom and {studentX}. The result is about {studentArea}. Subtracting a rounded cumulative probability from 1 can give zero here.",
+    "reuseTail": "In {calculate}, {studentScale} gives about {studentResult}. A result marked {areaBound} is positive but too small to store. The calculator clears `p` in that case. If any item in a list has this mark, the whole list is unavailable for reuse.",
     "title": "Distributions",
     "first": "With four independent attempts and equal odds of success and failure, the probability of exactly two successes is 0.375. Select binomial and {mass}, using x = 2 with {laws}.",
     "check": "Change only the question to {tail}. Now zero and one success count as well. The answer is 0.6875. For continuous measurements, use an interval. A density at one point is a height.",

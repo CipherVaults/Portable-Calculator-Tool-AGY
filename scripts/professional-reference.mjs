@@ -66,7 +66,8 @@ assert.deepEqual(result.inconclusive, []);
 
 // These cases include probabilities below the binary64 subnormal range.
 // Compare coefficients at a common power rather than coercing to zero.
-function checkNormal(plan, name) {
+function checkTailPlan(plan, name) {
+  const student = name.startsWith("student");
   const requests = plan.rows.map(({ op, req }) => ({ op, req: JSON.stringify(req) }));
   const input = requests.map(msg => JSON.stringify(msg)).join("\n") + "\n";
   const native = run(bridge, [], input).split(/\r?\n/);
@@ -75,10 +76,11 @@ function checkNormal(plan, name) {
     const answer = wasm.call(op, req);
     const { ok, result } = JSON.parse(answer);
     const { goal } = plan.rows[i];
-    let actual = result?.normalTail;
+    let actual = student ? result?.studentTail : result?.normalTail;
+    const number = op === "stats.inference" ? result?.p : result?.value;
     // Ordinary narrow intervals use the regular binary64 field.
-    if (!actual && name === "narrow" && result?.value > 0)
-      actual = { decimal: result.value.toExponential() };
+    if (!actual && (student || name === "narrow") && number > 0)
+      actual = { decimal: number.toExponential() };
     const parity = native[i] === answer;
     let relative = null;
     let accepted = false;
@@ -90,7 +92,8 @@ function checkNormal(plan, name) {
     } else if (goal.upperBound) {
       accepted = goal.upperBound === actual?.upperBound && !actual.decimal;
     }
-    const pass = ok === "true" && parity && accepted;
+    const wrongFamily = student ? result?.normalTail : result?.studentTail;
+    const pass = ok === "true" && parity && !wrongFamily && accepted;
     return { index: i, pass, parity, actual, relative, ...(!pass && { answer, native: native[i] }) };
   });
   const numbers = observations.filter(row => row.relative !== null);
@@ -100,7 +103,7 @@ function checkNormal(plan, name) {
     bounds: observations.filter(row => row.actual?.upperBound).length,
     maxRelative: Math.max(...numbers.map(row => row.relative)),
   };
-  console.log("Normal " + name, summary);
+  console.log((student ? "Student t " : "Normal ") + name, summary);
   write(name + "-results.json", { summary, observations, hashes: evidence.hashes, inputs: hash(input) });
   assert.equal(summary.passed, summary.total);
 }
@@ -108,7 +111,10 @@ function checkNormal(plan, name) {
 if (process.argv.includes("--tails")) {
   const plans = JSON.parse(run(python, [join(here, "normal-tail-reference.py")]));
   write("normal-plans.json", plans);
-  for (const name of ["tails", "narrow", "cutoff"]) checkNormal(plans[name], name);
+  for (const name of ["tails", "narrow", "cutoff"]) checkTailPlan(plans[name], name);
+  const student = JSON.parse(run(python, [join(here, "student-tail-reference.py")]));
+  write("student-plans.json", student);
+  for (const name of ["student", "student-cutoff"]) checkTailPlan(student[name], name);
 }
 
 // Judge the original plans in full. An inconclusive answer that happens

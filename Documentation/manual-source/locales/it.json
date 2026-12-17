@@ -347,6 +347,9 @@
     "check": "Sottrai il valore stimato da quello osservato in ogni riga. Qui i quattro residui sono zero. La previsione resta fuori dall’intervallo osservato. Altri dati potrebbero cambiarla."
   },
   "distribution": {
+    "tailsTitle": "Probabilità molto piccole",
+    "tails": "Per la distribuzione t di Student, scegli {studentLaw} e {rightArea}. Inserisci {studentDf} gradi di libertà e {studentX}. Il risultato è circa {studentArea}. Sottraendo da 1 la probabilità cumulata arrotondata si può ottenere zero.",
+    "reuseTail": "In {calculate}, {studentScale} dà circa {studentResult}. Il simbolo {areaBound} indica una probabilità positiva ma troppo piccola per essere memorizzata. La calcolatrice cancella `p`. Se il simbolo compare per una voce, non si può riutilizzare l’intero elenco.",
     "title": "Distribuzioni",
     "first": "In quattro prove indipendenti con uguale probabilità di successo e insuccesso, la probabilità di due successi esatti è 0,375. Scegli la binomiale e {mass} con x = 2 e {laws}.",
     "check": "Cambia solo la domanda in {tail}. Ora contano anche zero e un successo. La risposta è 0,6875. Per misure continue usa un intervallo. La densità in un punto è un’altezza.",

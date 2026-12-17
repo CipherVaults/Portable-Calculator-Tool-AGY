@@ -2,19 +2,9 @@
 //! A regular f64 result is still returned for clients of the original API.
 //! Its spacing is too coarse for a relative error target near 38 sigma.
 use super::distribution::{standardized_z, Family, Query};
-use serde::Serialize;
-
-/// The worksheet accepts decimal exponents down to -9999. A strict upper
-/// bound is deliberately distinct from a decimal that could be recalled.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) enum NormalTail {
-    Decimal(String),
-    UpperBound(&'static str),
-}
+use super::scaled_probability::{from_decade, ScaledProbability, HI, LIMIT, LO};
 
 const MIN_Z: f64 = 37.0;
-const LIMIT: NormalTail = NormalTail::UpperBound("1e-9999");
 const LOG_SQRT_TAU: f64 = 0.918_938_533_204_672_8;
 
 // Q(z) divided by the standard normal density. For z >= 37, the first
@@ -58,34 +48,15 @@ fn log_interval(z: f64, width: f64, span: f64, sigma: f64) -> f64 {
 // entire tail. Near the worksheet limit a one-ulp change in z decides
 // whether the value is storable. HI is an exact multiple of 2^-16, so
 // e * HI is exact here. LO is the remainder of ln(10).
-fn scaled(z: f64, factor_log: f64) -> NormalTail {
-    const HI: f64 = 2.302_581_787_109_375;
-    const LO: f64 = 0.000_003_305_884_670_684_018;
+fn scaled(z: f64, factor_log: f64) -> ScaledProbability {
     let ln = -0.5 * z * z - LOG_SQRT_TAU + factor_log;
-    let mut exponent = libm::floor(ln * core::f64::consts::LOG10_E) as i32;
+    let exponent = libm::floor(ln * core::f64::consts::LOG10_E) as i32;
     let e = exponent as f64;
-    let mut remainder = libm::fma(-0.5 * z, z, -e * HI) + (factor_log - LOG_SQRT_TAU - e * LO);
-    if remainder < 0.0 {
-        exponent -= 1;
-        remainder += core::f64::consts::LN_10;
-    } else if remainder >= core::f64::consts::LN_10 {
-        exponent += 1;
-        remainder -= core::f64::consts::LN_10;
-    }
-    if exponent < -9999 {
-        return LIMIT;
-    }
-    let fraction = libm::exp(remainder);
-    let mut digits = format!("{fraction:.12}");
-    if digits.starts_with("10.") {
-        digits = "1".to_owned();
-        exponent += 1;
-    }
-    let coefficient = digits.trim_end_matches('0').trim_end_matches('.');
-    NormalTail::Decimal(format!("{coefficient}e{exponent}"))
+    let remainder = libm::fma(-0.5 * z, z, -e * HI) + (factor_log - LOG_SQRT_TAU - e * LO);
+    from_decade(exponent, remainder)
 }
 
-pub(super) fn tail(z: f64, two_sided: bool) -> Option<NormalTail> {
+pub(super) fn tail(z: f64, two_sided: bool) -> Option<ScaledProbability> {
     if z < MIN_Z || z.is_nan() {
         return None;
     }
@@ -105,7 +76,7 @@ pub(super) fn interval(
     sigma: f64,
     lo: f64,
     hi: f64,
-) -> Option<(f64, Option<NormalTail>)> {
+) -> Option<(f64, Option<ScaledProbability>)> {
     if lo >= hi {
         return None;
     }
@@ -126,7 +97,7 @@ pub(super) fn interval(
 
 /// An unscaled field may be zero after rounding. Keep an independent
 /// exponent for a positive tail and preserve the distinction from zero.
-pub(super) fn query(family: Family, q: &Query) -> Option<NormalTail> {
+pub(super) fn query(family: Family, q: &Query) -> Option<ScaledProbability> {
     let Family::Normal { mean, sigma } = family else {
         return None;
     };

@@ -3,7 +3,7 @@ import { engineCall } from "../engine.js";
 import { t, localizeDigits, getCurrentLocale, getLocaleMeta, normalizeLocale } from "../i18n.js";
 import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList,
   formatLocaleScalarInput, normalizeExpressionNumbers, translateNumberDraft } from "../locale-number.js";
-import { normalTailText } from "./distribution-data.js";
+import { extendedProbability, probabilityText } from "./distribution-data.js";
 import { statPlot } from "./stat-plot.js";
 
 const statModels = {
@@ -938,9 +938,10 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         const numbers = Object.entries({estimate:"θ̂", statistic:statSymbol(kind), p:"p", df:"df", df2:"df₂",
           lower:"L", upper:"U", se:"SE", r:"r", rSquared:"R²", mse:"MSE"}).filter(([key])=>outcome[key] != null)
           .map(([k,label]) => {
-            if (k !== "p" || !outcome.normalTail) return label + " = " + formatLocaleScalarInput(outcome[k]);
-            const sign = outcome.normalTail.upperBound ? " " : " ≈ ";
-            return label + sign + formatLocaleScalarInput(normalTailText(outcome.normalTail));
+            const tail = k === "p" && extendedProbability(outcome);
+            if (!tail) return label + " = " + formatLocaleScalarInput(outcome[k]);
+            const sign = tail.upperBound ? " " : " ≈ ";
+            return label + sign + formatLocaleScalarInput(probabilityText(tail));
           });
         if (next.model?.expression) numbers.unshift("ŷ = " + next.model.expression);
         for (const row of outcome.rows ?? []) {
@@ -1188,17 +1189,18 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         lower: [statCaption("lower")], upper: [statCaption("upper")], estimate: [statCaption("estimate"), "θ̂"],
         statistic: [statCaption("statistic"), statSymbol(kind)], p: [statCaption("pValue")],
       };
+      const tail = extendedProbability(inference);
       for (const [key, [label, symbol]] of Object.entries(labels))
         if (inference[key] != null) {
-          const extended = key === "p" && inference.normalTail;
-          const value = extended ? formatLocaleScalarInput(normalTailText(extended)) : inference[key];
+          const extended = key === "p" && tail;
+          const value = extended ? formatLocaleScalarInput(probabilityText(extended)) : inference[key];
           primary.append(readout(key, label, value, symbol));
         }
       shown.append(primary);
       const explanation = inference.assumptions?.find(m => statMessages.get(m) === "pMeaning");
       if (explanation) shown.append(lesson(explanation));
-      if (inference.normalTail) {
-        const key = inference.normalTail.upperBound ? "sci.distBound" : "sci.distScaled";
+      if (tail) {
+        const key = tail.upperBound ? "sci.distBound" : "sci.distScaled";
         shown.append(el("p", { className: "stat-note", text: t(key) }));
       }
       shown.append(graph);

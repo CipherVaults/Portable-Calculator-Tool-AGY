@@ -1,6 +1,6 @@
 //! Bounded probability kernels. Compute the smaller tail directly to preserve
 //! tiny probabilities; inversion uses the same monotone tail on a finite bracket.
-use super::{domain, finite, Result};
+use super::{domain, finite, scaled_probability::ScaledProbability, student_tail, Result};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Deserialize)]
@@ -367,7 +367,7 @@ fn gamma_upper_fraction(a: f64, x: f64) -> Result<f64> {
     Err(domain("Gamma iteration limit exceeded."))
 }
 
-fn beta_fraction(a: f64, b: f64, x: f64) -> Result<f64> {
+pub(super) fn beta_fraction(a: f64, b: f64, x: f64) -> Result<f64> {
     let mut c = 1.0;
     let mut d = 1.0 / guard(1.0 - (a + b) * x / (a + 1.0));
     let mut h = d;
@@ -394,7 +394,7 @@ fn beta_fraction(a: f64, b: f64, x: f64) -> Result<f64> {
 /// Above `LOG_BETA_STIRLING_MIN` the difference `lgamma(l) - lgamma(l + s)` is formed from
 /// Stirling's series, where the large terms cancel analytically:
 /// `-(l - 1/2) ln(1 + s/l) - s ln(l + s) + s + delta(l) - delta(l + s)`.
-fn log_beta(a: f64, b: f64) -> f64 {
+pub(super) fn log_beta(a: f64, b: f64) -> f64 {
     let (small, large) = if a <= b { (a, b) } else { (b, a) };
     if large < LOG_BETA_STIRLING_MIN {
         return libm::lgamma(a) + libm::lgamma(b) - libm::lgamma(a + b);
@@ -455,7 +455,7 @@ fn polygamma_012(mut z: f64) -> (f64, f64, f64) {
 }
 
 /// Cancellation-free `ln(a * B(a, b)) = ln(Gamma(1 + a)) + ln(Gamma(b)) - ln(Gamma(a + b))`.
-fn log_a_beta(a: f64, b: f64) -> f64 {
+pub(super) fn log_a_beta(a: f64, b: f64) -> f64 {
     if a <= 1e-4 * b.min(1.0) {
         let (psi0, psi1, psi2) = polygamma_012(b);
         let z2 = core::f64::consts::PI * core::f64::consts::PI / 6.0;
@@ -888,12 +888,7 @@ impl Family {
                 } else {
                     let u = ax / libm::sqrt(df);
                     if u > 1e100 {
-                        let a = df * 0.5;
-                        let log_tail = -core::f64::consts::LN_2
-                            - libm::log(a)
-                            - log_beta(a, 0.5)
-                            - df * libm::log(u);
-                        libm::exp(log_tail).clamp(0.0, 0.5)
+                        libm::exp(student_tail::asymptote(df, ax)).clamp(0.0, 0.5)
                     } else {
                         let ratio = u * u;
                         let t = 1.0 / (1.0 + ratio);
@@ -969,15 +964,7 @@ impl Family {
                     + x * libm::log(p)
                     + (n - x) * libm::log1p(-p)
             }
-            Self::StudentT { df } => {
-                let u = x.abs() / libm::sqrt(df);
-                let log_1p_u2 = if u <= 1e100 {
-                    libm::log1p(u * u)
-                } else {
-                    2.0 * libm::log(u)
-                };
-                -0.5 * libm::log(df) - log_beta(0.5, df * 0.5) - (df + 1.0) * 0.5 * log_1p_u2
-            }
+            Self::StudentT { df } => student_tail::log_density(df, x),
             Self::ChiSquare { df } => {
                 if x < 0.0 {
                     return Ok(0.0);
@@ -1284,7 +1271,7 @@ pub fn evaluate(f: Family, q: Query) -> Result<Probability> {
 pub(super) fn evaluate_measured(
     f: Family,
     q: Query,
-) -> Result<(Probability, Option<super::normal_tail::NormalTail>)> {
+) -> Result<(Probability, Option<ScaledProbability>)> {
     if !f.valid() {
         return Err(domain(
             "Distribution parameters are outside the supported range.",
@@ -1299,6 +1286,32 @@ pub(super) fn evaluate_measured(
                 tail,
             ));
         }
+    }
+    if let Family::StudentT { df } = f {
+        let cutoff = match q {
+            Query::Cdf { x } => Some(-x),
+            Query::Survival { x } | Query::RightInclusive { x } => Some(x),
+            Query::Interval { lo, hi } => {
+                if let Some((value, tail)) = student_tail::interval(df, lo, hi)? {
+                    return Ok((
+                        Probability::Finite {
+                            value: bounded(value)?,
+                        },
+                        tail,
+                    ));
+                }
+                None
+            }
+            _ => None,
+        };
+        let probability = evaluate_validated(f, q)?;
+        let tail = match (cutoff, &probability) {
+            (Some(x), Probability::Finite { value }) if *value < 1e-295 => {
+                student_tail::tail(df, x, false)?
+            }
+            _ => None,
+        };
+        return Ok((probability, tail));
     }
     let tail = super::normal_tail::query(f, &q);
     Ok((evaluate_validated(f, q)?, tail))

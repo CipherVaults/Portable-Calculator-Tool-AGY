@@ -500,7 +500,8 @@ export function renderBook(ctx) {
       case "distribution":
         body = p(c.first) + diagram("probability", c.title) + h("cdf", "P(X ≤ x)") + p(c.check) +
           pair("distribution", "n = 4 · p = 0.5 · x = 2", "P(X ≤ 2) = 0.6875") +
-          h("batch", app("lab.lists")) + p(c.batch) + p(c.shape) + appendices();
+          h("batch", app("lab.lists")) + p(c.batch) + p(c.shape) +
+          h("tails", c.tailsTitle) + p(c.tails) + p(c.reuseTail) + appendices();
         break;
       case "probability":
         body = p(c.first) + pair("probsim", "n = 60 · 123", "13 + 8 + 7 + 12 + 6 + 14 = 60") +

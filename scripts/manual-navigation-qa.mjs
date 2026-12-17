@@ -458,6 +458,11 @@ async function navigation(page) {
     assert.deepEqual(missing, []);
     assert.equal(shots, 62);
     const shared = page.locator(".reader-live article[data-id=dynamic-graph]");
+    assert(anchors.includes("distribution--tails"));
+    const distribution = page.locator(".reader-live article[data-id=distribution]");
+    const tailText = await distribution.textContent();
+    for (const item of ["t(ν)", "P(X > x)", "ν = 999", "x = 100", "5.60646 × 10⁻⁵²³", "p*10^523", "< 1 × 10⁻⁹⁹⁹⁹"])
+      assert(tailText.includes(item), lang + " missing " + item);
     assert(anchors.includes("dynamic-graph--playback"));
     const decimal = ["fr", "de", "it", "es", "pt-BR", "ru", "tr"].includes(lang) ? "," : ".";
     const tenth = i => "0" + decimal + i;

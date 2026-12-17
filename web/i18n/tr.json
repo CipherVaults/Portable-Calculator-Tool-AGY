@@ -737,7 +737,7 @@
   "sci.distFinite": "Desteklenen parametre aralığında sonlu hassasiyetle hesaplanır.",
   "sci.distCounts": "Binom sayımları kesindir. Olasılıklar bir kez 64 bit kayan noktalı sayıya yuvarlanır.",
   "sci.distParameters": "Her değere aynı dağılım parametreleri uygulanır.",
-  "sci.distScaled": "Normal dağılımdaki bu çok küçük olasılığın duyarlılığını korumak için üs ayrı tutulur.",
+  "sci.distScaled": "Bu çok küçük olasılığın duyarlılığını korumak için üs ayrı tutulur.",
   "sci.distBound": "Olasılık pozitif, ancak kaydedilemeyecek kadar küçük. Sınır yalnızca bilgi amaçlıdır.",
   "sci.distOrder": "Sonuçlar giriş sırasıyla gösterilir.",
   "sci.summary": "Tek değişkenli istatistik",

@@ -737,7 +737,7 @@
   "sci.distFinite": "Die Berechnung erfolgt mit begrenzter Genauigkeit im unterstützten Parameterbereich.",
   "sci.distCounts": "Die Anzahlen der Binomialverteilung sind exakt. Wahrscheinlichkeiten werden einmal auf 64-Bit-Gleitkommazahlen gerundet.",
   "sci.distParameters": "Für alle Werte gelten dieselben Verteilungsparameter.",
-  "sci.distScaled": "Bei dieser sehr kleinen Wahrscheinlichkeit der Normalverteilung wird der Exponent separat gespeichert.",
+  "sci.distScaled": "Bei dieser sehr kleinen Wahrscheinlichkeit wird der Exponent separat gespeichert.",
   "sci.distBound": "Die Wahrscheinlichkeit ist positiv, aber zu klein zum Speichern. Die Grenze dient nur zur Orientierung.",
   "sci.distOrder": "Die Ergebnisse folgen der Reihenfolge der Eingaben.",
   "sci.summary": "Univariate Statistik",

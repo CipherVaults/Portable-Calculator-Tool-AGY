@@ -54,8 +54,31 @@ export async function verifyNormalTails(browser, server, locales = ["en", "ar", 
       assert.notEqual(await expr.getAttribute("aria-invalid"), "true", await page.locator("#sciError").innerText());
       assert.match((await saved()).worksheet.at(-1).value, /^3\.6558935409\d+$/);
       await open("distribution");
-      if (await answer.count()) await key("prev");
+      await answer.waitFor();
+      await key("prev");
       assert.equal(await tail("215", /<\s*1 × 10\^-9999/, "sci.distBound"), undefined);
+      assert.equal(await page.locator('.distribution-reuse [data-result-name="p"]').count(), 0);
+      await key("prev");
+      await field("action").selectOption("studentT");
+      await field("df").fill("999");
+      const precise = await tail("100", /5[.,]60646.*523/);
+      assert.match(precise, /^5\.6064616394\d+e-523$/);
+      await page.reload();
+      await page.waitForSelector("html[data-engine-ready=true]");
+      assert.equal((await saved()).variableData.p, precise);
+      await open("calculate");
+      await expr.fill("p*10^523");
+      await key("exe");
+      await page.waitForFunction(() => {
+        const d = JSON.parse(localStorage.getItem("pcalc:instrument:main")).document;
+        return d.worksheet?.at(-1)?.value?.startsWith("5.6064616394");
+      });
+      await open("distribution");
+      await answer.waitFor();
+      await key("prev");
+      await field("action").selectOption("studentT");
+      await field("df").fill("2000000");
+      assert.equal(await tail("500", /<\s*1 × 10\^-9999/, "sci.distBound"), undefined);
       assert.equal(await page.locator('.distribution-reuse [data-result-name="p"]').count(), 0);
       await open("stat");
       const stats = statsDriver(page, mobile);
@@ -72,6 +95,18 @@ export async function verifyNormalTails(browser, server, locales = ["en", "ar", 
           assert.match(actual, want, lang + " " + actual);
         }
       }
+      for (const [k, v] of Object.entries({
+        test: "t2", alternative: "twoSided", source: "summary",
+        n: 50000, mean: 1, sd: 1, n2: 50000, mean2: 0, sd2: 1, pooled: 1, nullMean: 0,
+      })) await stats.edit(k, v);
+      await stats.run();
+      for (const p of new Set([stats.pane, stats.lcd])) {
+        assert.match(await p.locator('[data-stat-result="p"]').innerText(), /1[.,]82309.*4848/);
+        assert((await p.innerText()).includes(I18N_CATALOGS[lang]["sci.distScaled"]));
+      }
+      const history = page.locator(mobile ? "#phoneHistoryBtn" : "#historyDockToggleBtn");
+      if (await history.getAttribute("aria-expanded") !== "true") await history.click();
+      await page.locator("#historySection").getByText(/1[.,]82309.*4848/).first().waitFor();
       assert.deepEqual(errors, []);
     } finally {
       await page.close();

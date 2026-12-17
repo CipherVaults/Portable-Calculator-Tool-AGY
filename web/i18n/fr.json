@@ -737,7 +737,7 @@
   "sci.distFinite": "Le calcul utilise une précision finie dans la plage de paramètres prise en charge.",
   "sci.distCounts": "Les dénombrements binomiaux sont exacts. Les probabilités sont arrondies une seule fois en virgule flottante sur 64 bits.",
   "sci.distParameters": "Les paramètres de la loi sont identiques pour chaque valeur.",
-  "sci.distScaled": "L’exposant est conservé séparément pour préserver cette très faible probabilité de la loi normale.",
+  "sci.distScaled": "L’exposant est conservé séparément pour préserver cette très faible probabilité.",
   "sci.distBound": "La probabilité est positive, mais trop faible pour être enregistrée. La borne est donnée à titre indicatif.",
   "sci.distOrder": "Les résultats suivent l’ordre de saisie.",
   "sci.summary": "Statistiques à une variable",

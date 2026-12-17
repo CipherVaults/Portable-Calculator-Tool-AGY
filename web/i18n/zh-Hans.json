@@ -733,7 +733,7 @@
   "sci.distFinite": "在支持的参数范围内使用有限精度计算。",
   "sci.distCounts": "二项式计数为精确值。概率仅舍入一次，结果为 64 位浮点数。",
   "sci.distParameters": "所有数值均使用相同的分布参数。",
-  "sci.distScaled": "指数单独保存，以保留正态分布中这个极小的概率。",
+  "sci.distScaled": "指数单独保存，以保留这个极小的概率。",
   "sci.distBound": "此概率大于零，但小于计算器能存储的最小正数。上界仅供参考。",
   "sci.distOrder": "结果与输入值的顺序一一对应。",
   "sci.summary": "单变量统计",

@@ -347,6 +347,9 @@
     "check": "Subtraia o valor ajustado do observado em cada linha. Aqui os quatro resíduos são zero. A previsão ainda está fora do intervalo observado. Novos dados podem mudá-la."
   },
   "distribution": {
+    "tailsTitle": "Probabilidades muito pequenas",
+    "tails": "Para a distribuição t de Student, selecione {studentLaw} e {rightArea}. Informe {studentDf} graus de liberdade e {studentX}. O resultado é aproximadamente {studentArea}. Subtrair de 1 a probabilidade acumulada arredondada pode dar zero.",
+    "reuseTail": "Em {calculate}, {studentScale} dá aproximadamente {studentResult}. A indicação {areaBound} significa que a probabilidade é positiva, mas pequena demais para ser armazenada. A calculadora apaga `p`. Se algum item tiver essa indicação, a lista inteira fica indisponível para outros cálculos.",
     "title": "Distribuições",
     "first": "Em quatro tentativas independentes com chances iguais de sucesso e fracasso, a probabilidade de exatamente dois sucessos é 0,375. Selecione a binomial e {mass} com x = 2 e {laws}.",
     "check": "Mude apenas a pergunta para {tail}. Agora zero e um sucesso também contam. A resposta é 0,6875. Para medidas contínuas use um intervalo. A densidade em um ponto indica uma altura.",

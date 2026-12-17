@@ -210,3 +210,55 @@ Run `cargo test --locked -p pcalc-api --test inference` and, after the
 web build, `node scripts/settings-qa.mjs`. The latter checks Distribution
 and Statistics on the LCD, the desktop panel, reuse in a second expression
 and the disappearance of a stale result when only a bound is available.
+
+## Very small Student’s t probabilities
+
+For two independent samples of 50,000 observations each, with means 1
+and 0, sample standard deviations 1 and equal variances assumed, a
+two-sided t test of equal means gives about 158.113883 for the statistic
+and 99,998 degrees of freedom. Its p-value is about **1.82309 × 10⁻⁴⁸⁴⁸**.
+This is a numerical example. The p-value alone does not describe the
+practical size of the difference or establish the assumptions.
+
+In Distribution, select `t(ν)`, `P(X > x)`, `ν = 999` and `x = 100`.
+The probability is about 5.60646 × 10⁻⁵²³. In Calculate, `p*10^523`
+returns about 5.60646. Below the worksheet limit, Distribution clears
+the old value of `p`, including when one member of a list is a bound.
+The displayed p-value for a test in Statistics goes to History.
+It does not replace the Distribution variable.
+
+The normal field rules above also apply to `studentTail` in each
+Student t CDF, survival or interval result from `calc.stats` and to
+one- and two-sided Student t test results from `stats.inference`.
+A positive probability below `1e-9999` has an `upperBound`. A small
+positive result within the worksheet range has a `decimal` string when
+its natural logarithm is below −690. The legacy numeric field can round
+to zero in both cases. An interval whose endpoints are equal has an
+exactly zero probability and no extended field. Input and test statistic
+rounding remain relevant near a cutoff. These fields do not extend the
+range of density, quantile or other distribution queries.
+
+For positive t, use the [Student t right tail](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/TDist.html)
+with z = ν/(ν+t²). Evaluate half the regularized incomplete beta in log
+space using the [continued fraction](https://dlmf.nist.gov/8.17#E22).
+For very short intervals the calculator integrates relative to the density
+at the nearer endpoint. When ν is very small, the substitution
+t = √ν sinh(y) gives a bounded integral even when both cumulative values
+round to 0.5. A ratio that overflows for large t is handled in logarithms.
+
+At the worksheet limit a rounded natural logarithm can lose the distinction
+between adjacent inputs. A second calculation evaluates the logarithm
+relative to the limit, retaining the low part of each intermediate.
+It uses the [logarithm series](https://dlmf.nist.gov/4.6#E4) and the
+[shifted log-gamma expansion](https://dlmf.nist.gov/5.11#E8).
+
+After building the web files, run `node scripts/professional-reference.mjs --tails`
+with the reference Python environment. The [Student reference generator](../../scripts/student-tail-reference.py)
+uses high-precision incomplete beta and a separate change of variables for
+large shape parameters. It registers 519 distribution and test cases and
+236 cases around the minimum storable probability. Compare native and
+WebAssembly responses byte for byte, require the right kind of result,
+and compare the coefficients at a common power of ten with relative
+tolerance 10⁻¹⁰. Run `node scripts/settings-qa.mjs` for the manual example,
+reload, reuse, History and the bound that clears a saved result. These
+finite checks provide evidence for the named cases only.

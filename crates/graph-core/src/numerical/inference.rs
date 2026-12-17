@@ -104,7 +104,9 @@ pub struct Output {
     #[serde(skip_serializing_if = "Option::is_none")]
     p: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    normal_tail: Option<super::normal_tail::NormalTail>,
+    normal_tail: Option<super::scaled_probability::ScaledProbability>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    student_tail: Option<super::scaled_probability::ScaledProbability>,
     #[serde(skip_serializing_if = "Option::is_none")]
     df: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -467,13 +469,18 @@ fn test(out: &mut Output, family: Family, alternative: Alternative, statistic: f
     };
     out.statistic = Some(x);
     out.p = Some(p);
-    if let Family::Normal { .. } = family {
-        let z = match alternative {
-            Alternative::Less => -x,
-            Alternative::Greater => x,
-            Alternative::TwoSided => x.abs(),
-        };
-        out.normal_tail = super::normal_tail::tail(z, matches!(alternative, Alternative::TwoSided));
+    let z = match alternative {
+        Alternative::Less => -x,
+        Alternative::Greater => x,
+        Alternative::TwoSided => x.abs(),
+    };
+    let both = matches!(alternative, Alternative::TwoSided);
+    match family {
+        Family::Normal { .. } => out.normal_tail = super::normal_tail::tail(z, both),
+        Family::StudentT { df } if p < 1e-295 => {
+            out.student_tail = super::student_tail::tail(df, z, both)?;
+        }
+        _ => {}
     }
     out.plot = Plot::new(family, low, high).ok();
     Ok(())

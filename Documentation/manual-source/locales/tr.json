@@ -347,6 +347,9 @@
     "check": "Her satırda gözlenen değerden modelin değerini çıkarın. Burada dört artık da sıfırdır. Yine de tahmin gözlem aralığının dışındadır. Yeni veriler tahmini değiştirebilir."
   },
   "distribution": {
+    "tailsTitle": "Çok küçük olasılıklar",
+    "tails": "Student t dağılımı için {studentLaw} ve {rightArea} seçeneklerini seçin. Serbestlik derecesi olarak {studentDf}, değer olarak {studentX} girin. Sonuç yaklaşık {studentArea} olur. Yuvarlanmış birikimli olasılığı 1’den çıkarırsanız sıfır elde edebilirsiniz.",
+    "reuseTail": "{calculate} bölümünde {studentScale} işlemi yaklaşık {studentResult} verir. {areaBound} işareti, olasılığın pozitif olduğunu ancak saklanamayacak kadar küçük kaldığını gösterir. Hesap makinesi bu durumda `p` değerini siler. Listedeki tek bir öğede bile bu işaret varsa listenin tamamı yeniden kullanılamaz.",
     "title": "Dağılımlar",
     "first": "Başarı ve başarısızlık şansı eşit dört bağımsız denemede tam iki başarı olasılığı 0,375’tir. Binom ve {mass} seçin. x = 2 ve {laws} kullanılır.",
     "check": "Yalnızca soruyu {tail} olarak değiştirin. Artık sıfır ve bir başarı da sayılır. Sonuç 0,6875’tir. Sürekli ölçümlerde aralık kullanın. Bir noktadaki yoğunluk eğrinin yüksekliğidir.",
