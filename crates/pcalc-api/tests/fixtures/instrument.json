@@ -100,5 +100,14 @@
   {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"=A1"},{"address":"B1","source":"=CELLIF(0,A1,6)"}]},"path":"/result/cells/1/value","expected":"6"},
   {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"hello"},{"address":"B1","source":"=A1*3"}]},"path":"/result/cells/1/cause/code","expected":"text_operand"},
   {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"=A1"},{"address":"B1","source":"=sqrt(-1)"}]},"path":"/result/cells/1/cause/code","expected":"domain_error"},
-  {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"=2+)"}]},"path":"/result/cells/0/error","expected":"invalid_formula"}
+  {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"=2+)"}]},"path":"/result/cells/0/error","expected":"invalid_formula"},
+  {"op":"graph.table","req":{"functions":[{"id":"y1","expression":"(1e20+1)-1e20"}],"angleUnit":"rad","xStart":1,"xStep":1,"count":1},"path":"/result/rows/0/values/0","expected":1,"tol":0},
+  {"op":"graph.trace","req":{"functions":[{"id":"y1","expression":"(1e20+x)-1e20"}],"angleUnit":"rad","x":-0.25},"path":"/result/values/0/y","expected":-0.25,"tol":0},
+  {"op":"graph.trace","req":{"functions":[{"id":"y1","expression":"1e20-(1e20+x)"}],"angleUnit":"rad","x":-0.25},"path":"/result/values/0/dyDx","expected":-1,"tol":0},
+  {"op":"graph.trace","req":{"functions":[{"id":"y1","expression":"1e20+1/(x-2)-1e20"}],"angleUnit":"rad","x":2},"path":"/result/values/0/y","expected":null},
+  {"op":"graph.trace","req":{"functions":[{"id":"y1","expression":"(1e308+1e308)-1e308"}],"angleUnit":"rad","x":0},"path":"/result/values/0/y","expected":null},
+  {"op":"graph.explore","req":{"functions":[{"id":"y1","expression":"A+(x*x)-A"}],"window":{"xMin":-2,"xMax":2,"yMin":-3,"yMax":3},"angleUnit":"rad","coefficients":{"A":100000000000000000000},"xs":[-1],"trace":-1},"path":"/result/tracePoint/1","expected":1,"tol":0},
+  {"op":"graph.solve","req":{"functions":[{"id":"y1","expression":"(1e20+x)-1e20-0.5"}],"window":{"xMin":-2,"xMax":2,"yMin":-3,"yMax":3},"selectedId":"y1","action":"root","angleUnit":"rad"},"path":"/result/points/0/0","expected":0.5,"tol":1e-10},
+  {"op":"graph3d.trace","req":{"object":{"kind":"explicit","z":"1e20+(x*y)-1e20"},"s":-2,"t":3},"path":"/result/point/2","expected":-6,"tol":0},
+  {"op":"calc.calculus","req":{"action":"integral","expression":"(1e20+x)-1e20","a":0,"b":1,"angleUnit":"rad"},"path":"/result/value","expected":0.5,"tol":1e-12}
 ]

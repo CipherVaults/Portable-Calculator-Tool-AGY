@@ -4,6 +4,7 @@
 mod exponent;
 mod integration;
 mod levels;
+mod offset;
 mod quadratic;
 mod tangent;
 pub use tangent::DerivativeStatus;
@@ -1276,6 +1277,7 @@ pub(crate) fn compile_variables(
             Some(extra.span),
         ));
     }
+    offset::cancel_offsets(&mut compiler.ops);
     Ok(CompiledProgram {
         ops: compiler.ops,
         angle_unit,

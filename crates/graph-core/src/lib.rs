@@ -101,6 +101,51 @@ mod tests {
     }
 
     #[test]
+    fn graph_removes_paired_offsets_without_discarding_the_measured_term() {
+        for (formula, expected) in [
+            ("(1e20+1)-1e20", 1.0),
+            ("(1e20+x)-1e20", 0.125),
+            ("x+1e20-1e20", 0.125),
+            ("1e20-(1e20+x)", -0.125),
+            ("-(-1e20-x)-1e20", 0.125),
+            ("1e20-(1e20-x)", 0.125),
+            ("(1e20+x+7)-(1e20+2)", 5.125),
+            ("(1e20+1e90+3)-(1e90+1e20+2)", 1.0),
+            ("(1e20+x*x)-1e20", 0.015625),
+            ("1/((1e20+1)-1e20)", 1.0),
+            ("1e20+(1/(x+1))-1e20", 1.0 / 1.125),
+            ("(1e20+1e-310)-1e20", 1e-310),
+        ] {
+            let p = compile(formula, AngleUnit::Rad).unwrap();
+            assert_eq!(p.eval(0.125), expected, "{formula}");
+        }
+        let p = compiler::compile_bound("a+x-a", AngleUnit::Rad, &[("a", 1e20)]).unwrap();
+        assert_eq!(p.op_count(), 5);
+        assert_eq!(p.eval(f64::MAX), f64::MAX);
+        assert_eq!(p.eval(f64::from_bits(1)), f64::from_bits(1));
+    }
+
+    #[test]
+    fn graph_offsets_respect_domains_powers_and_intermediate_overflow() {
+        let eval = |s: &str, x| compile(s, AngleUnit::Rad).unwrap().eval(x);
+        assert!(!eval("1e20+1/(x-1)-1e20", 1.).is_finite());
+        assert!(eval("1e20+sqrt(x)-1e20", -1.).is_nan());
+        assert!(!eval("(1e308+1e308)-1e308", 0.).is_finite());
+        assert!(!eval("(x+1e308)-1e308", f64::MAX).is_finite());
+        assert!(!eval("(x+1e20)+(x-1e20)", f64::MAX).is_finite());
+        assert_eq!(eval("1e20+x*1e20", 2.), 3e20);
+        assert_eq!(eval("(1e20+x)*2-1e20", 1.), 1e20);
+        assert_eq!(eval("abs(1e20+x)-1e20", -2e20), 0.);
+        assert_eq!(eval("1e20+(x^(1/3))-1e20", -8.), -2.);
+        assert!(eval("1e20+(x^0.3333333333333333)-1e20", -8.).is_nan());
+        assert_eq!(eval("(x+1e20)-2e20", 1e20), 0.);
+        assert_eq!(eval("x+1e20+1e20", 0.), 2e20);
+        assert!(compile("1e20+bad-1e20", AngleUnit::Rad).is_err());
+        let long = "1e20-1e20+".repeat(128) + "x";
+        assert!(compile(&long, AngleUnit::Rad).is_err());
+    }
+
+    #[test]
     fn parametric_errors_identify_the_coordinate_and_keep_other_values() {
         let pair = |id, x: &str, y| {
             let mut spec = fn_spec(id, y);

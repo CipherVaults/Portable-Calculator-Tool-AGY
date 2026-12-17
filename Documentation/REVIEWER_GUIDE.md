@@ -132,6 +132,14 @@ The [NIST StRD collection](https://www.nist.gov/itl/sed/products-services/statis
 | Pontius | Quadratic fit on raw x with intercept. Read coefficients in descending order. Residual mean square uses 37 degrees of freedom. Check R² too. | 9 |
 | SiRstv | One factor with five groups of five. Check the F statistic, sums of squares, degrees of freedom and mean squares as selected by the manifest. | 10 |
 
+### Checking large offsets in graphs
+
+Enter `(1e20+x)-1e20` and set the table to start at −2 with a step of 1 and five rows. Both columns must read −2, −1, 0, 1, 2. Trace has slope 1. With `(1e20+1/(x-2))-1e20`, the value at 2 is undefined. Check the curve and the numbers independently. Agreement between the two engines alone once hid a flat line.
+
+The graph compiler matches opposite signed **binary64** constants through addition, subtraction and negation. It keeps the original operators and evaluates the remaining expression at each point. It limits eligible offsets to magnitude `1e280`, stops at a second independent term and never cancels through a product, quotient, power or function call. Previously rounded literals cannot regain lost digits. Do not infer arbitrary precision or general symbolic simplification from these examples.
+
+Run `cargo test -p graph-core -p pcalc-api --locked` for the arithmetic, slopes, poles, overflow and grouped expressions. The instrument fixtures also exercise roots, a 3D trace and integration. After rebuilding the web assets, `node scripts/units-locale-qa.mjs` checks the table in twelve languages.
+
 ### Checking the input and result formats
 
 Record the input representation and each result field separately. The following checks refer to [f7e8a18](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/f7e8a186b75e9efb51e39e1cfe5dc3703f938b74). The two strict commands returned a nonzero exit code. Keep those failures in the review record even if the preferred route meets its targets.

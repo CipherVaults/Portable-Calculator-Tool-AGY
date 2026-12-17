@@ -163,6 +163,20 @@ export async function verifyGraphWindow(browser, server) {
       await key("prev");
       await key("next");
       await draw();
+      // An offset can erase every small x in both engines. Check the
+      // displayed values against x itself, using the same five inputs.
+      await key("prev");
+      await field("y0").fill("(1e20+x)-1e20");
+      await key("exe");
+      await draw();
+      await key("next");
+      const values = page.locator(".lcd-content tbody tr");
+      await values.nth(4).waitFor({ state:"attached" });
+      const paired = await values.evaluateAll(all =>
+        all.map(row => Array.from(row.cells).slice(0, 2).map(cell => cell.textContent)));
+      assert.deepEqual(paired, ["-2","-1","0","1","2"].map(x => [x, x]), lang + " paired offsets");
+      await key("prev");
+      await draw();
       await key("tools");
       await press(menu(t["lcd.graphWindow"]));
       assert.equal(await field("xMin").inputValue(), "-3");
@@ -255,5 +269,5 @@ export async function verifyGraphWindow(browser, server) {
       await page.close();
     }
   }
-  console.log("Graph window OK. 12 locales, three themes, Back, validation, one sample per confirmation, five table rows, direct draw, manual range, reload, decimal key and localized bounds.");
+  console.log("Graph window OK. 12 locales, three themes, Back, validation, one sample per confirmation, five table rows, paired offsets, direct draw, manual range, reload, decimal key and localized bounds.");
 }
