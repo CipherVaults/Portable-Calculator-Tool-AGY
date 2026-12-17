@@ -78,7 +78,7 @@ function Invoke-PctInstaller([string]$Program, [string[]]$Arguments) {
 # The hosted Windows image runs elevated. WebView2 drops environment
 # flags from elevated processes. Use the documented per-executable setting
 # for this one test, on loopback, and refuse to replace an existing value.
-function Test-PctWebView([string]$Format, [string]$Phase, [string]$Expected) {
+function Test-PctWebView([string]$Format, [string]$Phase, [string]$Expected, [string]$Executable) {
     if (!$IsWindows -or $env:GITHUB_ACTIONS -ne "true" -or $env:RUNNER_ENVIRONMENT -ne "github-hosted") {
         throw "The session check requires a disposable GitHub-hosted runner."
     }
@@ -95,7 +95,7 @@ function Test-PctWebView([string]$Format, [string]$Phase, [string]$Expected) {
         if ($key.GetValueNames() -contains $app) { throw "Existing test configuration for $app" }
         $key.SetValue($app, $flags, [Microsoft.Win32.RegistryValueKind]::String)
         try {
-            node scripts/installed-session-qa.mjs $Format $Phase $Expected $port
+            node scripts/installed-session-qa.mjs $Format $Phase $Expected $port $Executable
             if ($LASTEXITCODE) { throw "$Format $Phase did not preserve the worksheet and History" }
         } finally {
             if ($key.GetValue($app) -cne $flags) { throw "WebView2 test configuration changed" }
@@ -104,10 +104,10 @@ function Test-PctWebView([string]$Format, [string]$Phase, [string]$Expected) {
         }
     } finally { $key.Dispose() }
 }
-function Test-PctSession([string]$Format, [string]$Phase, [string]$Expected, [string]$Hash) {
-    $exe = Join-Path $env:RUNNER_TEMP "pct-$Format/portable-calculator-tool.exe"
+function Test-PctSession([string]$Format, [string]$Phase, [string]$Expected, [string]$Hash, [string]$Directory) {
+    $exe = Join-Path $Directory "portable-calculator-tool.exe"
     if ((Get-FileHash -LiteralPath $exe).Hash -ne $Hash) { throw "Wrong installed program for $Format $Expected" }
-    Test-PctWebView $Format $Phase $Expected
+    Test-PctWebView $Format $Phase $Expected $exe
 }
 function Assert-PctUninstalled([string]$Directory) {
     $exe = Join-Path $Directory "portable-calculator-tool.exe"
@@ -117,27 +117,45 @@ function Assert-PctUninstalled([string]$Directory) {
 
 $portable = Join-Path $env:RUNNER_TEMP "pct-portable"
 Expand-Archive -LiteralPath "$prefix-portable.zip" -DestinationPath $portable
-Test-PctSession portable save $version $firstHash.UNK
+Test-PctSession portable save $version $firstHash.UNK $portable
 Copy-Item -LiteralPath $second -Destination $portable -Force
-Test-PctSession portable read $next $secondHash.UNK
+Test-PctSession portable read $next $secondHash.UNK $portable
 
 $msi = Join-Path $env:RUNNER_TEMP "pct-msi"
 $options = @("/qn", "/norestart", ('INSTALLDIR="' + $msi + '"'))
 Invoke-PctInstaller msiexec.exe (@("/i", ('"' + $prefix + '-x64.msi"')) + $options)
-Test-PctSession msi save $version $firstHash.MSI
+Test-PctSession msi save $version $firstHash.MSI $msi
 Invoke-PctInstaller msiexec.exe (@("/i", ('"' + $packages[0].FullName + '"')) + $options)
-Test-PctSession msi read $next $secondHash.MSI
+Test-PctSession msi read $next $secondHash.MSI $msi
 Invoke-PctInstaller msiexec.exe @("/x", ('"' + $packages[0].FullName + '"'), "/qn", "/norestart")
 Assert-PctUninstalled $msi
 
-$nsis = Join-Path $env:RUNNER_TEMP "pct-nsis"
-$options = @("/S", "/CURRENTUSER", "/D=$nsis")
+# In "both" mode MultiUser.nsh selects the per-user Programs directory
+# during initialization, after NSIS has processed /D. Test the normal user
+# choice. Verify the Windows registration before opening either installation.
+function Confirm-PctSetup([object]$Record, [string]$Expected, [string]$Local) {
+    $location = $Record.InstallLocation.Trim('"')
+    if ($Record.DisplayVersion -cne $Expected -or $Record.CurrentUser -ne "1" -or
+        $Record.MainBinaryName -ne "portable-calculator-tool.exe" -or
+        $location -ne (Join-Path $Local "Programs\Portable Calculator Tool") -or
+        $Record.UninstallString.Trim('"') -ne (Join-Path $location "uninstall.exe")) {
+        throw "Unexpected per-user Setup registration for $Expected"
+    }
+    return $location
+}
+$setupKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Portable Calculator Tool"
+if (Test-Path -LiteralPath $setupKey) { throw "Setup is already registered" }
+$options = @("/S", "/CurrentUser")
 Invoke-PctInstaller "$prefix-x64-setup.exe" $options
-Test-PctSession nsis save $version $firstHash.NSS
+$nsis = Confirm-PctSetup (Get-ItemProperty -LiteralPath $setupKey) $version $env:LOCALAPPDATA
+Test-PctSession nsis save $version $firstHash.NSS $nsis
 Invoke-PctInstaller $settings[0].FullName $options
-Test-PctSession nsis read $next $secondHash.NSS
-Invoke-PctInstaller "$nsis/uninstall.exe" @("/S", "/CURRENTUSER")
+$updated = Confirm-PctSetup (Get-ItemProperty -LiteralPath $setupKey) $next $env:LOCALAPPDATA
+if ($updated -ne $nsis) { throw "Setup moved the application during the upgrade" }
+Test-PctSession nsis read $next $secondHash.NSS $updated
+Invoke-PctInstaller "$nsis/uninstall.exe" $options
 Assert-PctUninstalled $nsis
+if (Test-Path -LiteralPath $setupKey) { throw "Setup is still registered after uninstall" }
 foreach ($file in $original) {
     if ((Get-FileHash -LiteralPath $file.Path).Hash -ne $file.Hash) { throw "A release asset changed" }
 }

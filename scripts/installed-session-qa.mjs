@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { join } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { cdpPages } from "./browser-boot.mjs";
 
@@ -14,7 +14,10 @@ assert(["nsis", "msi", "portable"].includes(source));
 assert(["save", "read"].includes(phase));
 assert(/^\d+\.\d+\.\d+(-beta\.\d+)?$/.test(version));
 const dir = join(process.env.RUNNER_TEMP, "pct-" + source);
-const exe = join(dir, "portable-calculator-tool.exe");
+// The caller verifies the installed file's full hash. Keep the WebView
+// profile under RUNNER_TEMP even when Setup picks a different program path.
+const exe = process.argv[6];
+assert(isAbsolute(exe) && basename(exe) === "portable-calculator-tool.exe");
 const port = Number(process.argv[5]);
 assert(Number.isInteger(port) && port > 0 && port < 65536);
 const browser = cdpPages("http://127.0.0.1:" + port);
