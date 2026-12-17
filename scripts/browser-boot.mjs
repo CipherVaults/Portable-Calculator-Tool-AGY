@@ -232,20 +232,34 @@ export function cdpPages(httpBase) {
       await send("Emulation.setTouchEmulationEnabled", { enabled: mobile });
     }
 
+    // Subscribe before the action. Never evaluate a success predicate in
+    // the departing document, even if it briefly reports the same status.
+    async function loadDuring(action, timeoutMs = 60_000) {
+      let committed = false;
+      let timer, message, closed;
+      const loaded = new Promise((resolveLoad, rejectLoad) => {
+        closed = () => rejectLoad(new Error("CDP target closed during navigation"));
+        message = (ev) => {
+          const msg = JSON.parse(String(ev.data));
+          if (msg.method === "Page.frameNavigated" && !msg.params.frame.parentId) committed = true;
+          if (committed && msg.method === "Page.loadEventFired") resolveLoad();
+        };
+        ws.addEventListener("message", message);
+        ws.addEventListener("close", closed);
+        timer = setTimeout(() => rejectLoad(new Error("No new document loaded within " + timeoutMs + " ms")), timeoutMs);
+      });
+      try {
+        await Promise.all([loaded, action()]);
+      } finally {
+        clearTimeout(timer);
+        ws.removeEventListener("message", message);
+        ws.removeEventListener("close", closed);
+      }
+    }
+
     async function goto(url) {
       errors.length = 0;
-      const loadDone = new Promise((res) => {
-        const handler = (ev) => {
-          const msg = JSON.parse(String(ev.data));
-          if (msg.method === "Page.loadEventFired") {
-            ws.removeEventListener("message", handler);
-            res();
-          }
-        };
-        ws.addEventListener("message", handler);
-      });
-      await send("Page.navigate", { url });
-      await loadDone;
+      await loadDuring(() => send("Page.navigate", { url }));
     }
 
     async function evaluate(expression, userGesture = false) {
@@ -292,6 +306,7 @@ export function cdpPages(httpBase) {
       disconnect: () => ws.close(),
       send,
       setViewport,
+      loadDuring,
       goto,
       evaluate,
       waitFor,
@@ -974,7 +989,7 @@ async function runBootTests() {
 const isMain = process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
 if (isMain) {
   runBootTests().catch((err) => {
-    console.error(`browser-boot FAIL: ${err.message}`);
+    console.error(`browser-boot FAIL: ${err.stack || err.message}`);
     process.exit(1);
   });
 }

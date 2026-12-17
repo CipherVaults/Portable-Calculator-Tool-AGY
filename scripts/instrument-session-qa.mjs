@@ -105,8 +105,12 @@ export async function verifyInstrumentSession(browser) {
     assert.deepEqual(await originals(), fixtures);
     const activeBeforeImport = await main.evaluate('localStorage.getItem("pcalc:instrument:main")');
     await main.evaluate('window.confirm = () => true');
-    await click(main, action);
+    await main.loadDuring(() => main.evaluate(
+      `setTimeout(() => document.querySelector(${JSON.stringify(action)}).click(), 0)`,
+    ));
+    assert.equal(await main.evaluate('performance.getEntriesByType("navigation")[0]?.type'), "reload");
     await main.waitFor('document.documentElement?.dataset.engineReady === "true" && document.querySelector("#miniLaunchStatus")?.dataset.i18n === "platform.miniImported"');
+    assert.equal(await main.evaluate("history.state?.importedMini"), false);
     assert.equal(await main.evaluate("(" + saved + ").calculator.expression"), "8/3");
     await open(main, "calculate");
     assert.equal(await main.evaluate("sciExprInput.value"), "8/3");
