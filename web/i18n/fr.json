@@ -155,6 +155,8 @@
   "pct.total": "Total",
   "pct.net": "Net",
   "pct.tip": "Pourboire",
+  "pct.paymentGroups": "Personnes × montant par personne",
+  "pct.averageShare": "Moyenne par personne",
   "pct.each": "Par personne",
   "app.title": "Calculatrice Portable",
   "app.tagline": "hors ligne · local · moteur Rust 34 chiffres",

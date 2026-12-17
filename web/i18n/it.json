@@ -155,6 +155,8 @@
   "pct.total": "Totale",
   "pct.net": "Netto",
   "pct.tip": "Mancia",
+  "pct.paymentGroups": "Persone × importo a testa",
+  "pct.averageShare": "Media a persona",
   "pct.each": "A persona",
   "app.title": "Calcolatrice Portatile",
   "app.tagline": "offline · locale · motore Rust a 34 cifre",

@@ -224,7 +224,70 @@ export async function verifyPercentageLocales(browser, server) {
     await page.waitForFunction(() => document.getElementById("stdDisplay").textContent === "0.02468");
     await page.locator("#stdToPercentBtn").click();
     await page.waitForFunction(() => document.getElementById("changeOrig").value === "0,02468");
+    await checkBillPayments(page, choose, digits);
     assert.deepEqual(errors, []);
-    console.log("Percentage OK. Eight populated tools in twelve languages, both Arabic digit sets, 16 history replays, invalid drafts, swap and exact handoff.");
+    console.log("Percentage OK. Eight populated tools in twelve languages, both Arabic digit sets, history replays, invalid drafts, swap, uneven bills and exact handoff.");
   } finally { await page.close(); }
+}
+
+async function checkBillPayments(page, choose, digits) {
+  await choose("en");
+  await page.locator('[data-pct-mode="tip"]').click();
+  await page.fill("#tipPeople", "3");
+  await page.fill("#tipBill", "10");
+  await page.fill("#tipPercent", "0");
+  const split = page.locator("#tipResult .pct-payments");
+  await split.waitFor();
+  assert.equal(await split.textContent(), "1 × 3.34 + 2 × 3.33");
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+    configurable: true, value: { writeText: async text => { window.qaPayment = text; } },
+  }));
+  // Copy commits a manual entry. Wait for it before checking storage or replay.
+  const oldIds = (await page.evaluate(historyRows)).map(row => String(row.id));
+  await page.click("#copyTipBtn");
+  await page.waitForFunction(() => window.qaPayment);
+  const summary = await page.evaluate(() => window.qaPayment);
+  assert.ok(summary.includes("1 × 3.34 + 2 × 3.33") && summary.includes("10.00"), summary);
+  await page.waitForFunction(ids => [...document.querySelectorAll("#historyList [data-entry-id]")]
+    .some(item => !ids.includes(item.dataset.entryId)), oldIds);
+  const saved = await page.evaluate(historyRows);
+  const row = saved.find(r => r.calculator === "tip" && r.result === summary);
+  assert.ok(row, "Save the displayed payments with the calculation");
+  assert.equal(row.inputs.people, "3");
+  assert.equal(row.savedBy, "manual");
+  assert.ok(!oldIds.includes(String(row.id)));
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.selectOption("#phonePctMode", "tip");
+  const check = async (lang, eastern = false) => {
+    const show = n => format(n, lang, eastern);
+    const expected = show("1") + " × " + show("3.34") + " + " + show("2") + " × " + show("3.33");
+    await page.waitForFunction(text => document.querySelector("#tipResult .pct-payments")?.textContent === text, expected);
+    assert.equal(await split.getAttribute("dir"), "ltr");
+    assert.deepEqual(await split.locator(".pct-group .pct-number").allTextContents(), [show("3.34"), show("3.33")]);
+    assert.deepEqual(await split.evaluate(elem => {
+      const box = elem.closest("#tipResult").getBoundingClientRect();
+      return [...elem.querySelectorAll(".pct-number")].filter(n => {
+        const r = n.getBoundingClientRect();
+        return r.left < box.left - 1 || r.right > box.right + 1 || !r.width;
+      }).map(n => n.textContent);
+    }), [], lang);
+  };
+  for (const lang of locales) {
+    await choose(lang);
+    await check(lang);
+    if (lang === "ar") {
+      await digits("arabic-indic");
+      await check(lang, true);
+      await digits("latin");
+    }
+  }
+  await page.fill("#tipPeople", "4");
+  await page.waitForFunction(() => document.getElementById("tipResult").textContent.includes("2.50"));
+  assert.equal(await split.count(), 0);
+  await page.click("#resetTipBtn");
+  await page.locator('[data-entry-id="' + row.id + '"] .hcard-replay-btn').first().evaluate(b => b.click());
+  await check("en");
+  await page.locator('[data-pct-handoff=standard][data-pct-source=tip]').click();
+  await page.waitForFunction(() => document.getElementById("stdDisplay").textContent.startsWith("3.333333333333"));
 }

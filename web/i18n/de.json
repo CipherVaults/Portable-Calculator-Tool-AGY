@@ -155,6 +155,8 @@
   "pct.total": "Gesamt",
   "pct.net": "Netto",
   "pct.tip": "Trinkgeld",
+  "pct.paymentGroups": "Personen × Betrag pro Person",
+  "pct.averageShare": "Durchschnitt pro Person",
   "pct.each": "Pro Person",
   "app.title": "Portables Rechner-Werkzeug",
   "app.tagline": "offline · lokal · 34-stellige Rust-Engine",

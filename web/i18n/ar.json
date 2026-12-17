@@ -155,6 +155,8 @@
   "pct.total": "الإجمالي",
   "pct.net": "الصافي",
   "pct.tip": "الإكرامية",
+  "pct.paymentGroups": "عدد الأشخاص × حصة الفرد",
+  "pct.averageShare": "متوسط حصة الفرد",
   "pct.each": "لكل فرد",
   "app.title": "أداة الحاسبة المحمولة",
   "app.tagline": "دون اتصال · محلي · محرك Rust بدقة 34 رقمًا",

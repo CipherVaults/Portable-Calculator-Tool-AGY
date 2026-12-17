@@ -227,8 +227,22 @@ export function initPercentTool({
   }
   translatePresets();
 
-  function paintBreakdown(result, liveResult, fields) {
+  function paymentFigure(groups) {
+    // Wrap between groups. Keep the count and amount in mathematical order
+    // even when the surrounding labels read from right to left.
+    return el("bdi", { className: "pct-payments", attrs: { dir: "ltr" } },
+      groups.map(([count, amount], i) => el("span", { className: "pct-group" }, [
+        el("span", { className: "pct-multiplier", text: (i ? " + " : "") + count + " × " }),
+        el("span", { className: "pct-number", text: amount }),
+      ])),
+    );
+  }
+
+  function paintBreakdown(result, liveResult, fields, groups) {
     const amounts = fields.map(([label, value]) => [t(label), formatResult(value)]);
+    if (groups) {
+      amounts.unshift([t("pct.paymentGroups"), groups.map(pair => pair.join(" × ")).join(" + ")]);
+    }
     const rows = amounts.map(([label, value]) => label + ": " + value);
     // Reuse unchanged live regions while typing. Give the amount its own
     // line so a translated label cannot push a colon onto the figure.
@@ -236,7 +250,8 @@ export function initPercentTool({
       const parts = amounts.map(([label, value], index) => {
         const name = el("span", { className: "pct-amount-name", text: label });
         const separator = el("span", { className: "sr-only", text: ": " });
-        const figure = el("bdi", { className: "pct-number", text: value, attrs: { dir: "ltr" } });
+        const figure = index === 0 && groups ? paymentFigure(groups)
+          : el("bdi", { className: "pct-number", text: value, attrs: { dir: "ltr" } });
         const line = [name, separator, figure];
         if (index) return el("div", { className: "result-sub pct-detail" }, line);
         return el("div", { className: "result-primary" }, [
@@ -1051,8 +1066,13 @@ export function initPercentTool({
       return;
     }
     const r = resp.result;
-    const fields = [["pct.each", r.perPersonText], ["pct.total", r.totalText], ["pct.tip", r.tipText]];
-    const summary = paintBreakdown(tipResult, tipLiveResult, fields);
+    const groups = r.paymentGroups?.map(g => [formatResult(g.people), formatResult(g.amount)]);
+    const fields = [
+      [groups ? "pct.averageShare" : "pct.each", r.perPersonText],
+      ["pct.total", r.totalText],
+      ["pct.tip", r.tipText],
+    ];
+    const summary = paintBreakdown(tipResult, tipLiveResult, fields, groups);
     renderTraceList(tipTrace, lines);
     copyTexts.tip = summary;
     handoffValues.tip = r.perPersonExact;

@@ -86,5 +86,11 @@
   {"op":"graph.trace","req":{"functions":[{"id":"y1","expression":"x^(1/3)"}],"angleUnit":"rad","x":0},"path":"/result/values/0/derivativeStatus","expected":"vertical"},
   {"op":"graph.trace","req":{"functions":[{"id":"y1","expression":"x^0.3333333333333333"}],"angleUnit":"rad","x":-8},"path":"/result/values/0/y","expected":null},
   {"op":"graph3d.trace","req":{"object":{"kind":"explicit","z":"x^(1/3)+y^(2/3)"},"s":-8,"t":-27},"path":"/result/point/2","expected":7,"tol":1e-12},
-  {"op":"calc.calculus","req":{"action":"integral","expression":"x^(1/3)","a":-8,"b":-1,"angleUnit":"rad"},"path":"/result/value","expected":-11.25,"tol":1e-10}
+  {"op":"calc.calculus","req":{"action":"integral","expression":"x^(1/3)","a":-8,"b":-1,"angleUnit":"rad"},"path":"/result/value","expected":-11.25,"tol":1e-10},
+  {"op":"percent.tip","req":{"bill":"10","tipPercent":"0","people":"3"},"path":"/result/paymentGroups/0/amount","expected":"3.34"},
+  {"op":"percent.tip","req":{"bill":"10.01","tipPercent":"0","people":"3"},"path":"/result/paymentGroups/0/people","expected":"2"},
+  {"op":"percent.tip","req":{"bill":10,"tipPercent":0,"people":3},"path":"/result/paymentGroups/1/amount","expected":"3.33"},
+  {"op":"percent.tip","req":{"bill":"9007199254740993.01","tipPercent":"0","people":"3"},"path":"/result/paymentGroups/1/amount","expected":"3002399751580331.00"},
+  {"op":"percent.tip","req":{"bill":"0.01","tipPercent":"0","people":"1e34"},"path":"/result/paymentGroups/1/people","expected":"9999999999999999999999999999999999"},
+  {"op":"percent.tip","req":{"bill":"19.99","tipPercent":"15","people":"4"},"path":"/result/paymentGroups/0/amount","expected":"5.75"}
 ]

@@ -155,6 +155,8 @@
   "pct.total": "합계",
   "pct.net": "세전 금액",
   "pct.tip": "팁",
+  "pct.paymentGroups": "인원수 × 1인당 금액",
+  "pct.averageShare": "1인당 평균 금액",
   "pct.each": "1인당",
   "app.title": "휴대용 계산기 도구",
   "app.tagline": "오프라인 · 로컬 · 34자리 Rust 엔진",

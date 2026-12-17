@@ -155,6 +155,8 @@
   "pct.total": "总计",
   "pct.net": "净额",
   "pct.tip": "小费",
+  "pct.paymentGroups": "人数 × 每人应付金额",
+  "pct.averageShare": "人均金额",
   "pct.each": "每人",
   "app.title": "便携式计算器工具",
   "app.tagline": "离线 · 本地 · 34位 Rust 引擎",

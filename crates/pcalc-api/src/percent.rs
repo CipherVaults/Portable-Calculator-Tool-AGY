@@ -246,6 +246,8 @@ struct TipApiResult {
     total_exact: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     per_person_exact: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    payment_groups: Option<[percent_core::PaymentGroup; 2]>,
     tip_text: String,
     total_text: String,
     per_person_text: String,
@@ -734,6 +736,7 @@ pub(crate) fn call_tip(req: &str) -> String {
                     tip_exact: Some(tip_exact),
                     total_exact: Some(total_exact),
                     per_person_exact: Some(per_person_exact),
+                    payment_groups: percent_core::payment_groups(&total_text, &people),
                     tip_text,
                     total_text,
                     per_person_text,
@@ -777,6 +780,7 @@ pub(crate) fn call_tip(req: &str) -> String {
                 tip_exact: None,
                 total_exact: None,
                 per_person_exact: None,
+                payment_groups: percent_core::payment_groups(&total_text, &people.to_string()),
                 tip_text,
                 total_text,
                 per_person_text,

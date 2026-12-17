@@ -155,6 +155,8 @@
   "pct.total": "合計",
   "pct.net": "税抜額",
   "pct.tip": "チップ",
+  "pct.paymentGroups": "人数 × 1人あたりの支払額",
+  "pct.averageShare": "1人あたりの平均額",
   "pct.each": "1人あたり",
   "app.title": "ポータブル計算ツール",
   "app.tagline": "オフライン · ローカル · 34桁 Rust エンジン",

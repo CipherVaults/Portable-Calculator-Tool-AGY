@@ -319,6 +319,26 @@
   column-gap: .75rem;
 }
 #tool-percent .pct-detail .pct-number { color: var(--text-primary); }
+#tool-percent .pct-payments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: .32em;
+  row-gap: .06em;
+  min-inline-size: 0;
+  justify-self: start;
+  font-variant-numeric: tabular-nums;
+}
+#tool-percent .pct-group {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+#tool-percent .pct-multiplier {
+  color: var(--text-secondary);
+  font-size: .68em;
+  font-weight: 600;
+}
 #tool-percent .pct-number:lang(ar) { font-family: var(--font-ui); }
 :is(.pct-amount-name, .pct-phrase):lang(ko) { word-break: keep-all; }
 #tool-percent:lang(ar) .pct-chip-btn {

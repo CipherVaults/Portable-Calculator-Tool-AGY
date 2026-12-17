@@ -404,6 +404,15 @@ impl PctDec {
     }
 
     #[inline]
+    pub(crate) fn as_count(self) -> Option<u128> {
+        if !self.is_positive() || !self.is_integer() {
+            return None;
+        }
+        let scale = 10u128.checked_pow(u32::try_from(self.exp).ok()?)?;
+        self.coeff.checked_mul(scale)
+    }
+
+    #[inline]
     pub(crate) const fn neg(self) -> Self {
         if self.coeff == 0 {
             Self::ZERO

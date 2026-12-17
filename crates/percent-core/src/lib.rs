@@ -557,6 +557,41 @@ pub struct DecimalTaxResult {
     pub copy_text: String,
 }
 
+/// One group of people who pay the same two-place amount.
+/// Counts and amounts are strings so that a JSON client need not round either.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PaymentGroup {
+    pub people: String,
+    pub amount: String,
+}
+
+/// Distribute the displayed total rather than rounding each payment separately.
+/// Both arithmetic tiers can supply their own formatted total. No second round
+/// trip through binary64, and no allocation proportional to the party size.
+/// Equal splits, scientific notation and counts outside u128 need no groups.
+pub fn payment_groups(total_text: &str, people: &str) -> Option<[PaymentGroup; 2]> {
+    let (major, minor) = total_text.split_once('.')?;
+    if minor.len() != 2 || !minor.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let cents = major
+        .parse::<u128>()
+        .ok()?
+        .checked_mul(100)?
+        .checked_add(minor.parse::<u128>().ok()?)?;
+    let n = PctDec::parse(people).ok()?.as_count()?;
+    let extra = cents.checked_rem(n)?;
+    if extra == 0 {
+        return None;
+    }
+    let base = cents.checked_div(n)?;
+    let group = |count: u128, amount: u128| PaymentGroup {
+        people: count.to_string(),
+        amount: format!("{}.{:02}", amount / 100, amount % 100),
+    };
+    Some([group(extra, base.checked_add(1)?), group(n - extra, base)])
+}
+
 /// Exact 34-digit tip-split outcome (`ROOT-04`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]

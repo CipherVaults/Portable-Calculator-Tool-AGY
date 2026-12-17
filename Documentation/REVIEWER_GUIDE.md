@@ -66,6 +66,14 @@ Use `python3` if that is the interpreter on the host. The stress runner honors `
 * The manual suite checks the rendered book and replays 66 catalog entries, 57 menu cases, all nine conic forms, all nine financial modes and ten spreadsheet expressions through the single-file interface. It checks labels, representative results, rounding and ranges for random output. It does not replace the independent numerical oracle or a human review of terminology.
 * Check the actual delivered build again. A browser test does not exercise a native window or a physical touchscreen. A clean exit on one machine gives no result for abnormal shutdown on another.
 
+### Check payment amounts and rounding
+
+In Percentage, set the bill to 10, the tip to 0 and the number of people to 3. The payment groups should give 1 × 3.34 + 2 × 3.33 = 10.00. The rounded average of 3.33 alone would leave a shortfall of 0.01. Repeat with a bill of 10.01. Now two people pay 3.34. The person who pays the extra hundredth is up to the group.
+
+The [payment tests](../crates/pcalc-api/tests/bill_payments.rs) verify the sum, headcount and largest difference. For `percent.tip`, divide the displayed total in hundredths by the headcount. The remainder is the number of people who pay one extra hundredth. Uneven splits return two `paymentGroups` with string fields `people` and `amount`. The two-place rule is independent of currency. A uniform split, a total in scientific notation or a headcount beyond the unsigned 128-bit range omits this field. `perPersonExact` is the decimal34 average before display rounding. Older API labels and copy strings still report the average. The app builds the visible and copied breakdown from the structured result.
+
+For a precision check, enter 9007199254740992 and 9007199254740993 under Percentage Change. The app sends decimal strings and shows an increase of one unit. In a raw `percent.change` request, quote both integers to reproduce this result. Unquoted JSON numbers use the legacy binary64 calculation, in which these two inputs round to the same number. Always record the original request text and the returned `arithmeticTier`.
+
 ### Verify cash-flow rates
 
 Use the same checkout and WebAssembly build as above. Python 3.10 or later with the standard library suffices for the first command. The second command uses SymPy 1.14.0 in the test interpreter. Set the PYTHON environment variable if the executable is outside your path. The application runs without Python or SymPy.

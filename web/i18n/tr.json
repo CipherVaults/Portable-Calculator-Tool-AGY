@@ -155,6 +155,8 @@
   "pct.total": "Toplam",
   "pct.net": "Net",
   "pct.tip": "Bahşiş",
+  "pct.paymentGroups": "Kişi sayısı × kişi başına tutar",
+  "pct.averageShare": "Kişi başına ortalama",
   "pct.each": "Kişi başı",
   "app.title": "Taşınabilir Hesap Makinesi",
   "app.tagline": "çevrimdışı · yerel · 34 basamaklı Rust motoru",
