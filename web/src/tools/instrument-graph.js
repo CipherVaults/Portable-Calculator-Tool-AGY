@@ -86,6 +86,23 @@ function igLineEquation(a, b, c) {
   }
   return (equation || igNumber(0)) + " = " + igNumber(0);
 }
+// Keep the expression editable. Only reduce a ratio when integer division
+// is exact, so e.g. 3x = 1 still reads as x = 1/3 in the function list.
+function igLinearExpression(a, b, c) {
+  const divisor = b || a;
+  const sign = divisor > 0 ? -1 : 1;
+  const denominator = Math.abs(divisor);
+  const constant = sign * c;
+  if (!a || !b) {
+    if (!c || denominator === 1) return String(constant);
+    if (Number.isSafeInteger(c) && Number.isSafeInteger(divisor) && c % divisor === 0)
+      return String(constant / denominator);
+    return constant + "/" + denominator;
+  }
+  let body = (a * sign < 0 ? "-" : "") + (Math.abs(a) === 1 ? "" : Math.abs(a) + "*") + "x";
+  if (constant) body += (constant > 0 ? "+" : "") + constant;
+  return denominator === 1 ? body : "(" + body + ")/" + denominator;
+}
 function igTick(value, precision = 7) {
   return localizeDigits(String(Number(value.toPrecision(precision))));
 }
@@ -1605,6 +1622,12 @@ export function createInstrumentGraph({
     lcd?.querySelector(".ig-window .ig-submit")?.focus({ preventScroll:true });
     return true;
   }
+  function showFieldMessage(input, error) {
+    const field = input.closest(".ig-field");
+    // Window bounds are paired. Other fields can live in folded details.
+    const group = input.closest(".ig-terms, .ig-window-bounds, .ig-window-steps");
+    (group || field || input).after(error);
+  }
   function formView(host) {
     const d = getDoc(),
       form = igElement("form", "ig-form");
@@ -1795,10 +1818,10 @@ export function createInstrumentGraph({
           ["parametric", "polar"].map((x) => [x, t("graph." + x)]),
         );
       const isSharedBank = app === "graph" || app === "dynamic";
-      const total = isSharedBank
+      let total = isSharedBank
         ? Math.min(INSTRUMENT_MAX_FUNCTIONS, Math.max(2, d.functions.length + 1, draftExtent(draft)))
         : 1;
-      for (let i = 0; i < total; i++) {
+      const appendRow = (i, before = null) => {
         if (app === "projected") field("x" + i, "x(t)", d.functions[i]?.xExpression || "cos(t)");
         const values = rowValues(d.functions[i], i, app === "graph");
         if (isSharedBank) {
@@ -1818,11 +1841,12 @@ export function createInstrumentGraph({
           const row=igElement("div","ig-function-row"), expr=inputs.get("y"+i), symbol=inputs.get("relation"+i);
           const exprLabel=expr.parentElement,symbolLabel=symbol.parentElement;
           symbol.setAttribute("aria-label",t("graph.plotType")+" "+String(i+1));
-          row.append(symbolLabel,exprLabel);form.append(row);
+          row.append(symbolLabel, exprLabel);
+          form.insertBefore(row, before);
           const detail = igElement("details");
           detail.append(igElement("summary", "", t("graph.plotType") + " · ƒ" + igSubscript(i)));
           for (const prefix of ["enabled","type","x","line","color","xMin","xMax","parameterMin","parameterMax","parameterPitch"]) detail.append(inputs.get(prefix+i).parentElement);
-          form.append(detail);
+          form.insertBefore(detail, before);
         }
         const type = inputs.get(app === "projected" ? "plotType" : "type"+i);
         const axis = inputs.get("relation"+i);
@@ -1847,32 +1871,69 @@ export function createInstrumentGraph({
           selector.addEventListener("input", updateVariable);
         }
         updateVariable();
-      }
+      };
+      for (let i = 0; i < total; i++) appendRow(i);
       if (isSharedBank) field("region",t("bundle.region"),d.region,[["union","∪"],["intersection","∩"]]);
       if (app === "graph") {
-        const linear = igElement("details");
-        linear.append(igElement("summary","","ax + by + c = 0"));
-        for (const [key,initial] of [["a",1],["b",1],["c",0]]) {
-          field("linear"+key,key,initial); linear.append(inputs.get("linear"+key).parentElement);
+        const linear = igElement("details", "ig-linear");
+        linear.append(igElement("summary", "", "ax + by + c = 0"));
+        const terms = igElement("div", "ig-terms");
+        const coefficients = ["lineara", "linearb", "linearc"];
+        for (const key of coefficients) {
+          field(key, key.slice(-1), key === "linearc" ? 0 : 1);
+          terms.append(inputs.get(key).parentElement);
         }
-        addButton(t("lcd.insert"),() => {
-          const target = Array.from(inputs).find(([k,n]) => /^y\d+$/.test(k) && !n.value.trim());
-          const a=num("lineara"), b=num("linearb"), c=num("linearc");
-          if (!target || ![a,b,c].every(Number.isFinite) || (!a && !b)) {
-            const input=inputs.get("lineara");
-            input.setCustomValidity(t(target ? "sci.invalid" : "lab.occupied")); input.reportValidity(); input.setCustomValidity("");
-            return;
+        const insert = igElement("button", "ig-submit", t("lcd.insert"));
+        insert.type = "button";
+        insert.addEventListener("click", () => {
+          const values = [];
+          for (const key of coefficients) {
+            const raw = inputs.get(key).value;
+            const result = parseLocalizedFiniteNumber(raw, locales.get(key) || getCurrentLocale());
+            if (!result.ok || result.empty) return rangeIssue(key, result.messageKey || "error.invalidNumber");
+            // A nonzero b rounded to zero would silently turn the line vertical.
+            if (result.number === 0 && /[1-9]/.test(result.canonical.split(/[eE]/)[0]))
+              return rangeIssue(key, "graph.coefficientSmall");
+            values.push(result.number);
           }
-          const index=target[0].slice(1), fields={};
-          fields["relation"+index]=b ? "y=" : "x=";
-          fields["type"+index]="rect"; fields["enabled"+index]="yes";
-          fields["y"+index]=b ? "-(("+a+")*x+("+c+"))/("+b+")" : "-("+c+")/("+a+")";
-          for (const [key,value] of Object.entries(fields)) {
-            const input=inputs.get(key); input.value=value; input.dispatchEvent(new Event("input"));
+          const [a, b, c] = values;
+          if (!a && !b) return rangeIssue("lineara", c ? "graph.lineNone" : "graph.lineAll");
+
+          // A draft need not be plotted before the next line is added. Leave
+          // any unresolved Graph/Dyna edit untouched, even if its text is blank.
+          let index = 0;
+          while (index < total && (val("y" + index) || draft.has("review" + index))) index++;
+          if (index === INSTRUMENT_MAX_FUNCTIONS) return rangeIssue(null, "graph.linesFull");
+          clearIssue();
+          if (index === total) {
+            appendRow(total, inputs.get("region").parentElement);
+            total++;
+            refreshNumbers();
           }
-          target[1].focus();
+          const fields = {
+            relation: b ? "y=" : "x=", type: "rect", enabled: "yes",
+            y: igLinearExpression(a, b, c),
+          };
+          for (const [name, value] of Object.entries(fields)) {
+            const input = inputs.get(name + index);
+            input.value = value;
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          const expression = inputs.get("y" + index);
+          expression.focus({ preventScroll: true });
+          expression.scrollIntoView({ block: "nearest" });
         });
-        linear.append(form.lastElementChild); form.append(linear);
+        linear.addEventListener("keydown", event => {
+          if (event.key === "Enter" && !event.isComposing && event.target.matches("input")) {
+            event.preventDefault();
+            insert.click();
+          }
+        });
+        linear.addEventListener("toggle", () => {
+          if (linear.open && linear.isConnected) linear.scrollIntoView({ block: "nearest" });
+        });
+        linear.append(terms, insert);
+        form.append(linear);
       }
     } else if (kind === "copySlot") {
       const sources = d.functions.flatMap((f, i) => f.enabled && f.expression.trim()
@@ -2046,23 +2107,32 @@ export function createInstrumentGraph({
       marked?.removeAttribute("aria-invalid");
       marked?.removeAttribute("aria-errormessage");
     };
-    if (kind === "window" || kind === "dynamic") form.addEventListener("input", e => {
-      if (kind === "dynamic" || e.target.getAttribute("aria-errormessage") === "ig-window-error") clearIssue();
+    if (["window", "dynamic", "functions"].includes(kind)) form.addEventListener("input", e => {
+      const key = e.target.dataset.graphField || "";
+      const issue = form.querySelector(".ig-window-error");
+      if (!issue) return;
+      if (kind === "dynamic" || e.target.getAttribute("aria-errormessage") === "ig-window-error" ||
+          (issue.closest(".ig-linear") && (key.startsWith("linear") || /^y\d+$/.test(key)))) clearIssue();
     });
     const rangeIssue = (key, message) => {
       clearIssue();
-      const input = inputs.get(key);
+      const input = key ? inputs.get(key) : form.querySelector(".ig-linear button");
       const error = igElement("div", "ig-window-error", t(message));
       error.id = "ig-window-error";
       error.dataset.message = message;
       error.dir = "auto";
       error.setAttribute("role", "alert");
-      input.setAttribute("aria-invalid", "true");
+      if (key) input.setAttribute("aria-invalid", "true");
       input.setAttribute("aria-errormessage", error.id);
-      const field = input.closest(".ig-field");
-      (kind === "dynamic" ? field : field.parentElement).after(error);
+      const detail = input.closest("details");
+      if (detail) detail.open = true;
+      showFieldMessage(input, error);
       input.focus({ preventScroll:true });
       if (input.tagName === "INPUT") input.select();
+      if (detail && detail.offsetHeight <= form.clientHeight) {
+        detail.scrollIntoView({ block: "nearest" });
+        return;
+      }
       form.scrollTop = Math.max(0, error.getBoundingClientRect().bottom -
         form.getBoundingClientRect().bottom + form.scrollTop + 4);
     };
@@ -2104,14 +2174,11 @@ export function createInstrumentGraph({
             const index=key+i;
             if (!val(index)) continue;
             ranges[key]=num(index);
-            if (!Number.isFinite(ranges[key]) || (key==="parameterPitch" && ranges[key]<=0)) {
-              inputs.get(index).setCustomValidity(t("graph.errorInvalidBounds")); inputs.get(index).reportValidity(); inputs.get(index).setCustomValidity("");
-              return;
-            }
+            if (!Number.isFinite(ranges[key])) return rangeIssue(index, "error.invalidNumber");
+            if (key === "parameterPitch" && ranges[key] <= 0) return rangeIssue(index, "graph.windowStep");
           }
-          if (ranges.xMin>=ranges.xMax || ranges.parameterMin>=ranges.parameterMax) {
-            const n=inputs.get("xMin"+i);n.setCustomValidity(t("graph.errorInvalidBounds"));n.reportValidity();n.setCustomValidity("");return;
-          }
+          if (ranges.xMin >= ranges.xMax) return rangeIssue("xMax" + i, "graph.windowOrder");
+          if (ranges.parameterMin >= ranges.parameterMax) return rangeIssue("parameterMax" + i, "graph.windowOrder");
           functions.push({
             ...ranges,id: "f" + (i + 1),
             enabled: val("enabled"+i) !== "no",
@@ -2284,8 +2351,8 @@ export function createInstrumentGraph({
       const copy = error.cloneNode();
       copy.textContent = t(error.dataset.message);
       const field = form.querySelector("[aria-errormessage=ig-window-error]").dataset.graphField;
-      const label = translated.querySelector("[data-graph-field=" + field + "]").closest(".ig-field");
-      (translated.classList.contains("ig-sweep") ? label : label.parentElement).after(copy);
+      const input = translated.querySelector(field ? "[data-graph-field=" + field + "]" : ".ig-linear button");
+      showFieldMessage(input, copy);
     }
     syncTableColumns(getDoc(), translated);
     relabelControls(form, translated);
@@ -2885,7 +2952,7 @@ export function createInstrumentGraph({
     }
     applyZoom(d, next);
   }
-  function move(direction) {
+  function move(direction, previous = null) {
     const d = getDoc(),
       key = String(direction).toLowerCase(),
       delta = key === "page-up" ? -5 : key === "page-down" ? 5 : ["left", "up"].includes(key) ? -1 : 1;
@@ -2896,7 +2963,11 @@ export function createInstrumentGraph({
     const form = lcd?.querySelector("form");
     if (form) {
       if (key === "ok" || key === "exe") {
-        form.requestSubmit();
+        // A touch on the keypad can move focus out of the LCD before EXE.
+        const field = form.contains(document.activeElement) ? document.activeElement : previous;
+        if (form.contains(field) && field.matches(".ig-linear[open] :is(input, button)"))
+          field.closest("details").querySelector("button").click();
+        else form.requestSubmit();
         return true;
       }
       if (form.classList.contains("ig-root-picker") && ["up","down"].includes(key)) {

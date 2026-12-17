@@ -299,7 +299,8 @@
   },
   "graph-sketch": {
     "title": "Esplorare, risolvere e disegnare",
-    "body": "In Grafico e tabella inserisci ciascun confine come funzione. Scegli unione o intersezione delle aree. Una linea tratteggiata esclude il confine, una continua lo include. Usa x=f(y) per grafici orizzontali. Aggiungi la lista dei parametri o il dominio chiuso dopo l’espressione.",
+    "body": "In Grafico e tabella inserisci ciascun confine come funzione. Scegli unione o intersezione delle aree. Una linea tratteggiata esclude il confine, una continua lo include. Usa `x = f(y)` quando y è il valore di ingresso. Ad esempio, `x = 1` è una retta verticale. Aggiungi la lista dei parametri o il dominio chiuso dopo l’espressione.",
+    "lines": "In {functions}, apri `ax + by + c = 0`. Inserisci i tre coefficienti e scegli {insert} o premi {exe} nel campo di un coefficiente. L’equazione appare nella prima riga vuota. Puoi aggiungere altre rette allo stesso modo. Premi {exe} da una riga di funzione per tracciarle e conferma la finestra se richiesto.",
     "coefficients": "Apri {tools} e scegli {modify}. In {ruleABC}, B è il coefficiente che moltiplica x. Le funzioni tracciate possono condividere fino a cinque coefficienti. Se non ci sono valori regolabili, si apre l’elenco delle funzioni. Un valore fissato su una riga, come {localA}, resta invariato.",
     "adjust": "Con {chooseKeys} seleziona una lettera e con {editKeys} sottrai o aggiungi un passo. Seleziona {stepSymbol} per impostare un passo positivo. Tocca il valore o digita direttamente il numero e premi {exe}. Durante l’inserimento, {back} annulla la modifica. Sul grafico, {back} termina la regolazione e conserva i valori.",
     "snapshot": "Per confrontare due versioni, scegli {tools} → {copyLine}. Seleziona la sorgente e una riga vuota. La copia sostituisce i coefficienti nella formula con i valori correnti. I riferimenti alle altre righe restano collegati.",

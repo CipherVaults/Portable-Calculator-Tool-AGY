@@ -2689,7 +2689,7 @@ export function initScientificTool({
         return;
       }
       if (graphApp()) {
-        graph.move("ok");
+        graph.move("ok", lastField);
         return;
       }
       if (aux.has(app)) aux.get(app).calculate();

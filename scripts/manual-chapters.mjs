@@ -461,6 +461,14 @@ export function renderBook(ctx) {
             [key("→"), math("B = 0.75"), math("y(1) = 2.5")],
             [key("←"), math("B = 0.5"), math("y(1) = 2.25")],
           ]) + p(c.snapshot, { copyLine:app("graph.copySlot") }) +
+          h("lines", "ax + by + c = 0") + p(c.lines, { functions:app("lcd.functions"), insert:app("lcd.insert") }) +
+          table(u.example, ["a, b, c", u.input, u.output], [
+            [math("2, 0, −2"), math("2x − 2 = 0"), math("x = 1")],
+            [math("0, −2, 1"), math("−2y + 1 = 0"), math("y = 1/2")],
+            [math("2, −1, −3"), math("2x − y − 3 = 0"), math("y = 2x − 3")],
+            [math("0, 0, 0"), math("0 = 0"), esc(app("graph.lineAll"))],
+            [math("0, 0, 3"), math("3 = 0"), esc(app("graph.lineNone"))],
+          ]) +
           h("regions", u.control) + p(c.body) + p(c.tip) + p(c.details) + appendices();
         break;
       case "dynamic-graph": {

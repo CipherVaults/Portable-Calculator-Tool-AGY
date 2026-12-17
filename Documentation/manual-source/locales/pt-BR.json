@@ -299,7 +299,8 @@
   },
   "graph-sketch": {
     "title": "Percorrer, resolver e desenhar",
-    "body": "Em Gráfico e tabela, digite cada fronteira como função. Escolha união ou interseção para combinar as regiões. A linha tracejada exclui a fronteira e a contínua a inclui. Use x=f(y) para gráficos horizontais. Acrescente a lista de parâmetros ou o domínio fechado à expressão.",
+    "body": "Em Gráfico e tabela, digite cada fronteira como função. Escolha união ou interseção para combinar as regiões. A linha tracejada exclui a fronteira e a contínua a inclui. Use `x = f(y)` quando y for o valor de entrada. Por exemplo, `x = 1` é uma reta vertical. Acrescente a lista de parâmetros ou o domínio fechado à expressão.",
+    "lines": "Em {functions}, abra `ax + by + c = 0`. Digite os três coeficientes e escolha {insert} ou pressione {exe} no campo de um coeficiente. A equação aparece na primeira linha vazia. Para adicionar outras retas, repita o procedimento. Pressione {exe} em uma linha de função para traçar o gráfico e confirme a janela se solicitado.",
     "coefficients": "Abra {tools} e escolha {modify}. Em {ruleABC}, B é o coeficiente que multiplica x. As funções traçadas podem compartilhar até cinco letras. Se não houver nenhuma para ajustar, a lista de funções será aberta. Um valor fixado em uma linha, como {localA}, permanece fixo.",
     "adjust": "Use {chooseKeys} para escolher uma letra e {editKeys} para subtrair ou somar um passo. Selecione {stepSymbol} para definir um passo positivo. Toque no valor ou digite o número diretamente e pressione {exe}. Durante a digitação, {back} cancela a edição. No gráfico, {back} encerra o ajuste e mantém os valores.",
     "snapshot": "Para comparar duas versões, escolha {tools} → {copyLine}. Selecione a origem e uma linha vazia. Na cópia, os coeficientes da fórmula são substituídos pelos números atuais. As referências a outras linhas continuam vinculadas.",

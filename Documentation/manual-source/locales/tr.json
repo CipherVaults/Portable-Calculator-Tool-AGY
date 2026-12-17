@@ -299,7 +299,8 @@
   },
   "graph-sketch": {
     "title": "İzleme, çözme ve çizme",
-    "body": "Grafik ve tablo ekranında her sınırı bir fonksiyon olarak girin. Tarama için birleşim veya kesişim seçin. Kesikli çizgi sınırı dışarıda bırakır, düz çizgi sınırı içerir. Yatay grafik için x=f(y) kullanın. İfadenin ardından parametre listesi veya kapalı aralık girin.",
+    "body": "Grafik ve tablo ekranında her sınırı bir fonksiyon olarak girin. Tarama için birleşim veya kesişim seçin. Kesikli çizgi sınırı dışarıda bırakır, düz çizgi sınırı içerir. Giriş değeri y ise `x = f(y)` kullanın. Örneğin `x = 1` dikey bir doğrudur. İfadenin ardından parametre listesi veya kapalı aralık girin.",
+    "lines": "{functions} bölümünde `ax + by + c = 0` şablonunu açın. Üç katsayıyı girip {insert} seçeneğini kullanın veya bir katsayı alanında {exe} tuşuna basın. Denklem ilk boş satırda görünür. Aynı şekilde başka doğrular da ekleyebilirsiniz. Çizmek için bir fonksiyon satırında {exe} tuşuna basın ve istenirse görüntüleme penceresini onaylayın.",
     "coefficients": "{tools} menüsünden {modify} seçeneğini açın. {ruleABC} ifadesinde B, x ile çarpılan katsayıdır. Çizilen fonksiyonlar en fazla beş katsayıyı paylaşabilir. Ayarlanabilir katsayı yoksa fonksiyon listesi açılır. Bir satırda sabitlenen değer, örneğin {localA}, aynı kalır.",
     "adjust": "{chooseKeys} ile harfi seçin. {editKeys} ile değeri bir adım azaltın veya artırın. Pozitif bir adım belirlemek için {stepSymbol} seçeneğini kullanın. Değere dokunun veya sayıyı doğrudan yazıp {exe} tuşuna basın. Yazarken {back} düzenlemeyi iptal eder. Grafikte {back} ayarı sonlandırır ve değerleri korur.",
     "snapshot": "İki sürümü karşılaştırmak için {tools} → {copyLine} yolunu izleyin. Kaynağı ve boş bir satırı seçin. Kopyada formüldeki katsayıların yerini o anki sayısal değerleri alır. Diğer satırlara yapılan başvurular bağlı kalır.",

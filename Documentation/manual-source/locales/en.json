@@ -299,7 +299,8 @@
   },
   "graph-sketch": {
     "title": "Trace, solve and sketch",
-    "body": "In Graph & Table, enter each boundary as a function. Choose union or intersection for combined shading. A dashed line excludes the boundary and a solid line includes it. Use x=f(y) for a horizontal graph. Set a parameter list or a closed domain after the expression.",
+    "body": "In Graph & Table, enter each boundary as a function. Choose union or intersection for combined shading. A dashed line excludes the boundary and a solid line includes it. Use `x = f(y)` when y is the input. For example, `x = 1` is a vertical line. Set a parameter list or a closed domain after the expression.",
+    "lines": "In {functions}, open `ax + by + c = 0`. Enter the three coefficients and choose {insert}, or press {exe} in a coefficient field. The first empty row shows the new equation. Add more lines the same way. Press {exe} from a function row to plot them and confirm the viewing window if asked.",
     "coefficients": "Open {tools} → {modify}. In {ruleABC}, B is the coefficient that multiplies x. The plotted functions can share up to five of these letters. With no adjustable letter, the calculator opens the function list. A value fixed on a single line, such as {localA}, stays fixed.",
     "adjust": "Use {chooseKeys} to select a letter and {editKeys} to subtract or add one step. Select {stepSymbol} to set a positive step. To replace a number, tap its value or type directly and press {exe}. While typing, {back} cancels the edit. On the graph, {back} ends adjustment and keeps the values.",
     "snapshot": "To compare two versions, use {tools} → {copyLine}. Choose the source and an empty line. The copy replaces the letters in that formula with their current numbers. References to other lines remain linked.",

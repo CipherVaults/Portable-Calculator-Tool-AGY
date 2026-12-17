@@ -299,7 +299,8 @@
   },
   "graph-sketch": {
     "title": "Rastrear, resolver y dibujar",
-    "body": "En Gráfico y tabla, introduzca cada frontera como función. Elija unión o intersección para combinar los sombreados. Una línea discontinua excluye la frontera y una continua la incluye. Use x=f(y) para gráficos horizontales. Añada al final la lista de parámetros o el dominio cerrado.",
+    "body": "En Gráfico y tabla, introduzca cada frontera como función. Elija unión o intersección para combinar los sombreados. Una línea discontinua excluye la frontera y una continua la incluye. Use `x = f(y)` cuando la entrada sea y. Por ejemplo, `x = 1` es una recta vertical. Añada al final la lista de parámetros o el dominio cerrado.",
+    "lines": "En {functions}, abra `ax + by + c = 0`. Introduzca los tres coeficientes y elija {insert} o pulse {exe} en el campo de un coeficiente. La ecuación aparece en la primera fila vacía. Puede añadir más rectas del mismo modo. Pulse {exe} en una fila de función para dibujarlas y confirme la ventana gráfica si se le pide.",
     "coefficients": "Abra {tools} y elija {modify}. En {ruleABC}, B es el coeficiente que multiplica a x. Las funciones representadas pueden compartir hasta cinco letras. Si no hay ninguna que ajustar, se abre la lista de funciones. Un valor fijado en una línea, como {localA}, permanece fijo.",
     "adjust": "Use {chooseKeys} para seleccionar una letra y {editKeys} para restar o sumar un paso. Seleccione {stepSymbol} para fijar un paso positivo. Toque el valor o escriba el número directamente y pulse {exe}. Durante la edición, {back} cancela la entrada. En la gráfica, {back} termina el ajuste y conserva los valores.",
     "snapshot": "Para comparar dos versiones, elija {tools} → {copyLine}. Seleccione el origen y una línea vacía. En la copia se sustituyen las letras de la fórmula por sus valores actuales. Las referencias a otras líneas siguen vinculadas.",
