@@ -4,6 +4,12 @@
 **PBS Version:** AI PBS v1.1
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
 
+## 3.0 Beta 1 · 17 December 2026
+
+The maintainer selected **3.0 Beta 1** for the default download and hosted web app. The agreed baseline for future upgrades is `v3.0.0-beta.1`. The [complete change record](../RELEASE_NOTES_v3.0.0-beta.1.md) covers the changes since 2.3.0 and the [remaining limits](../RELEASE_NOTES_v3.0.0-beta.1.md#limits). The final 3.0 review continues separately.
+
+The product baseline [edd734c](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/edd734c9bc34d31b36c335ac0cc25ae6131c4202) passed [Windows and Ubuntu CI](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50124604023). The packaging work adds an explicit beta version, a common installation identity across web icons and an upgrade check using a temporary successor. See [the gallery](../../docs/beta-1/captures.json) for screenshot provenance. The [release page](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/tag/v3.0.0-beta.1) and [Actions runs](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions) establish publication and artifact status. Earlier pending states below describe their respective builds.
+
 ## v3.0.0 development review · 17 December 2026
 
 The numbered draw build [ac016d4](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/ac016d44833bdf79e9b3a21a3776d7c4ba1e5196) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50114269759) passed on Windows and Ubuntu. The next change keeps small probabilities and densities usable in Calculate. The target is **3.0 Beta 1** as the default download and live web app. The baseline for testing future updates is Beta 1.

@@ -4,10 +4,11 @@ Portable Calculator Tool (`PCT`, `AGY-100 PRO`) is an offline, local-first calcu
 
 ## How the app is built to limit risk
 
-- **No network access at runtime.** The desktop and web Content Security Policy sets `connect-src 'none'`, `object-src 'none'`, `base-uri 'none'` and `form-action 'none'`, with no `unsafe-inline` or `unsafe-eval`. The app has no telemetry, accounts, cloud sync or update checks. The only outbound destinations are two fixed links in the About dialog (the live web app and this repository), which open only when you click them.
+- **Calculations run locally.** The web app downloads its files, including the WebAssembly module, from the serving site. The browser checks for a new service worker, which verifies application assets against the build hashes before caching them. The desktop and single-file editions include their resources. The calculator has no accounts, cloud sync or telemetry. PCT never uploads calculations, notes or diagnostic reports. Following a link to GitHub or the web app opens the destination in your browser.
+- **Content restrictions.** The calculator document sets `connect-src 'none'`, `object-src 'none'`, `base-uri 'none'` and `form-action 'none'`. The browser builds permit WebAssembly compilation. The single-file build authorizes its embedded scripts and styles by hash.
 - **Least-privilege desktop shell.** The Tauri capability manifest (`src-tauri/capabilities/default.json`) grants an empty permission list (`"permissions": []`). The app exposes a small, fixed set of its own commands; window labels, theme, language and link targets pass through closed allowlists.
 - **Memory-safe engines.** All calculation crates use `#![forbid(unsafe_code)]` and contain no panicking calls in non-test code. `unsafe` exists only in the four raw WebAssembly ABI exports (`crates/pcalc-wasm`). `scripts/check-unsafe.mjs` enforces both rules.
-- **Bounded, validated inputs.** Every surface calls one JSON API (`pcalc-api`) with a closed list of operations. Request sizes are checked before parsing, unknown fields are rejected, and the WebAssembly engine has a fixed 64 MiB memory ceiling. Imported backups are validated in full before anything is written, and a failed import rolls back the stages it already wrote.
+- **Bounded, validated inputs.** Every surface uses the same JSON API (`pcalc-api`) with a closed list of operations. It checks request sizes before parsing and rejects unknown fields. The WebAssembly engine has a 64 MiB memory ceiling. The app checks backups before applying them and attempts to roll back completed stages on failure. See the recovery limits below.
 - **Deterministic builds.** The WebAssembly engine is built twice and must be byte-identical, with local paths remapped out of the binary. Native and WebAssembly results are compared on every CI run.
 - **No HTML injection sinks.** The web UI builds the DOM with element APIs only; `scripts/check-web.mjs` blocks `innerHTML`-style sinks, `eval`, inline style writes and external URLs.
 - **Supply chain.** Every GitHub Action is pinned to a full commit SHA, checkouts set `persist-credentials: false`, and workflow permissions default to read-only.
@@ -16,8 +17,8 @@ Portable Calculator Tool (`PCT`, `AGY-100 PRO`) is an offline, local-first calcu
 
 | Version | Status |
 |---|---|
-| 3.0.x | Release candidate on the `dev` branch. Fixes land here first. |
-| 2.3.x | Latest published release. Supported until 3.0.0 is published. |
+| 3.0 Beta 1 | Default download for the 3.0 series. Fixes land on `dev` first. |
+| 2.3.x | Supported until the final 3.0.0 release. |
 | Earlier than 2.3 | Not supported. Please upgrade. |
 
 ## Reporting a vulnerability
@@ -49,8 +50,8 @@ Out of scope:
 ## Honest limits
 
 - **Data on your device is not encrypted by the app.** History, notes and settings are stored in the browser's storage (IndexedDB/localStorage) and, on desktop, also in the app's data folder in your user profile. Anyone with access to your account can read them.
-- **Browser imports are staged, not fully atomic.** Imports are validated completely before any write, and a failed stage rolls back the stages already written. Browser storage has no single transaction across all stores, so a crash or forced tab close during an import can leave part of it applied. Export a backup before large imports.
+- **Import recovery has limits.** Browser storage has no single transaction across all stores. A crash or forced tab close during an import can leave part of it applied. Independent review of Linux import recovery is still open. Export a backup before importing and verify the restored data before discarding the original.
 - **Long calculations are bounded, not cancellable mid-step.** The web engine runs in a Worker that is restarted after a timeout. When a browser blocks the single-file build's Worker, it falls back to calling the engine directly, and the desktop engine call is synchronous; both rely on the engine's fixed work limits instead of a timeout.
 - **Exported files are yours to protect.** CSV exports neutralize spreadsheet formula triggers (`=`, `+`, `-`, `@`, tab, carriage return), but exported data leaves the app's protection once saved.
 - **Not a certified instrument.** Results are verified against independent references for the documented cases, but the app has no institutional certification for regulated, safety-critical or legal decisions. See [Scientific Methods and Limits](Documentation/SCIENTIFIC_METHODS_AND_LIMITS.md).
-- **External AI or automation tools** that read the app's files or screen follow their own data policies. The app itself sends nothing anywhere.
+- **External software.** Tools that read the app's files or screen follow their own data policies. Review diagnostic reports and exported data before sharing them.

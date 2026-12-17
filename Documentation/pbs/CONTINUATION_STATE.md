@@ -2,6 +2,12 @@
 
 **Last updated:** 2026-12-17
 
+## 3.0 Beta 1 and subsequent fixes · 17 December 2026
+
+Treat the [Beta 1 release](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/releases/tag/v3.0.0-beta.1) as the update baseline. Verify the annotated tag against the reviewed source, compare all seven files with the release checksum list and confirm the live app, guide and showcase on the deployed origin. Check each update against saved work in disposable profiles. Keep the installed identity, working presets and existing backups intact.
+
+Carry forward the two strict probability comparisons, eleven rounded-input cases, physical phone and assistive technology checks, Windows shutdown under load, independent Linux import recovery review and owner acceptance. New fixes belong on `dev` with their own evidence and change notes. Keep the Beta 1 tag, downloads and original screenshot record unchanged.
+
 ## Active v3.0.0 work · 17 December 2026
 
 The [graph notation checks](../../scripts/graph-notation.test.mjs) cover distinct exponents and the [area checks](../../crates/pcalc-api/tests/integration_accuracy.rs) cover both integration methods. For the archived square-root integral, retain the ordinary endpoint refusal. Reproduce the separate value of 2 through **Open Improper integral** and **EXE**. Check reversed limits, History and the divergent counterexample in the manual.

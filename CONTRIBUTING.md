@@ -12,7 +12,7 @@ Report security problems privately as described in [SECURITY.md](SECURITY.md), n
 
 - Rust: the toolchain pinned in `rust-toolchain.toml` (installed automatically by `rustup`, including the `wasm32-unknown-unknown` target).
 - Node.js 22 and npm.
-- Python 3 for the reference oracles. The math stress suite also needs `mpmath`, `numpy` and `scipy`.
+- Python 3 for the reference checks. The math stress suite also needs `mpmath`, `numpy` and `scipy`. The optional `node scripts/financial-reference.mjs --symbolic` check uses SymPy (tested with `sympy==1.14.0`).
 - Chromium or Chrome for the browser test suites.
 - On Linux, the Tauri system libraries (WebKitGTK 4.1, GTK 3; see `.github/workflows/ci.yml`).
 - On Windows, run `cargo` commands from PowerShell. In Git Bash, `/usr/bin/link` can shadow the MSVC linker.
@@ -27,7 +27,7 @@ node scripts/build-web.mjs                  # PWA (target/web) and single-file H
 cargo build --release --locked -p portable-calculator-tool   # desktop app
 ```
 
-Serve the web build locally with `node scripts/serve-web.mjs`.
+Serve the web build locally with `node scripts/serve-web.mjs`. For the separate Pages showcase, run `node scripts/build-showcase.mjs` after the web build. It verifies the application hashes and original images, then stages the web app and `showcase/` in `target/pages/`. The offline app and its downloadable ZIP exclude the gallery.
 
 ## Checks to run before a pull request
 
@@ -41,6 +41,8 @@ cargo test --workspace --locked
 cargo run -p date-core --example gen_golden --locked -- --check
 node scripts/check-wasm.mjs
 node scripts/check-web.mjs
+node scripts/build-showcase.mjs
+node scripts/check-showcase.mjs
 node scripts/check-i18n.mjs
 node scripts/check-unsafe.mjs
 node scripts/check-unicode.mjs
@@ -52,6 +54,7 @@ node scripts/check-scientific-oracle.mjs
 node scripts/safety-eval.mjs --ci
 node scripts/security-v3-qa.mjs
 node scripts/browser-boot.mjs
+node scripts/manual-qa.mjs
 ```
 
 Never report a check as passed if you skipped it or ran only part of it.

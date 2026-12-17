@@ -1467,3 +1467,11 @@ The independent [comparison](../../scripts/distribution-precision-reference.mjs)
 The 999-value sine list exposed a discrepancy between the LCD and History. The worksheet, recorded steps, result card and calculator now use the same saved approximation marker. A literal list keeps its equals sign. Copy still returns the complete list without any marker. [The regression check](../../scripts/worksheet-view-qa.mjs) covers the two signs, copy, reload, correction and recovery at the session limit.
 
 The next release target is 3.0 Beta 1. Keep a complete change record from 2.3.0 and establish a consistent installation identity for future updates.
+
+## E-165 · Prepare the 3.0 Beta 1 upgrade baseline
+
+[Windows and Ubuntu](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50124604023) passed for [the last calculation change](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/edd734c9bc34d31b36c335ac0cc25ae6131c4202). The release identity is `3.0.0-beta.1`. The Windows installers use separate numeric package versions. Debian uses a tilde so its beta sorts before the final build. A disposable upgrade fixture exercises both installers and portable replacement. The fixture is excluded from distribution.
+
+A browser update rehearsal used the new release and a synthetic successor at the same project URL. Desktop and phone-sized profiles kept a saved result, note and very small probability through offline reopening. The nine theme and icon combinations resolved to one installation identity. Hardware installation remains a separate check.
+
+The [release notes](../RELEASE_NOTES_v3.0.0-beta.1.md) cover the changes since 2.3.0. The [capture record](../../docs/beta-1/captures.json) identifies 24 original screenshots. [Pages packaging](../../scripts/build-showcase.mjs) stages the gallery separately from the 63 application assets. The [showcase check](../../scripts/check-showcase.mjs) exercised the finish and zoom controls at four viewport sizes. It also checked six examples, six workspace launches and eight manual links. The [release workflow](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/workflows/release.yml) records package results by commit.
