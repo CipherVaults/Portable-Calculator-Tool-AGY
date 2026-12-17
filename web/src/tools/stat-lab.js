@@ -4,6 +4,7 @@ import { t, localizeDigits, getCurrentLocale, getLocaleMeta, normalizeLocale } f
 import { boundedDecimalInteger, parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList,
   formatLocaleScalarInput, normalizeExpressionNumbers, translateNumberDraft } from "../locale-number.js";
 import { extendedProbability, probabilityText } from "./distribution-data.js";
+import { normalGuide, normalOrderTag, normalSignature, savedWorksheetSource } from "./worksheet.js";
 import { interactionKey, statPlot } from "./stat-plot.js";
 import { statMessages, statNote } from "./scientific-errors.js";
 
@@ -392,6 +393,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         for (const host of [lcd, pane]) {
           const other = host?.querySelector(`[data-stat-field="${key}"]`);
           if (other && other !== control) other.value = input;
+          if (key === "formula" && other) showOrder(other.parentElement, input);
         }
         // A message belongs to the previous input. Do not keep reporting a
         // rejected count (or "Saved") while the user edits its replacement.
@@ -405,7 +407,20 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         changed();
       }
     });
-    return el("label", { className: "stat-field" }, [el("span", { text: caption }), control]);
+    const label = el("label", { className: "stat-field" }, [el("span", { text: caption }), control]);
+    if (key === "formula") showOrder(label, control.value);
+    return label;
+  }
+  function showOrder(label, value) {
+    const signature = normalSignature(value);
+    let hint = label.querySelector(".sheet-draw-hint");
+    if (!signature) return hint?.remove();
+    if (!hint) {
+      hint = el("small", { className: "sheet-draw-hint", attrs: { dir: "ltr" } });
+      label.append(hint);
+    }
+    hint.textContent = localizeDigits(signature);
+    hint.title = normalGuide(value);
   }
   const input = (k, title, opts = {}) => field(k, title, s[k], opts);
   function seriesOptions(optional = false) {
@@ -977,7 +992,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
           precisionNote(outcome) ?? outcome.arithmeticTier,
         ];
         await recordStatResult(label, numbers, info.filter(Boolean),
-          {workbench:"stat", statTab:tab, fields:{...s}, numberLocales:savedLocales(), listFile:currentFile()}, outcome);
+          {workbench:"stat", statTab:tab, fields:{...s}, ...normalOrderTag(s.formula), numberLocales:savedLocales(), listFile:currentFile()}, outcome);
       }
     } catch (e) {
       if (task === generation) {
@@ -1525,12 +1540,12 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       return false;
     },
     capture() {
-      return { fields: { ...s }, numberLocales: savedLocales(), charts: charts.map((c) => ({ ...c })) };
+      return { fields: { ...s }, ...normalOrderTag(s.formula), numberLocales: savedLocales(), charts: charts.map((c) => ({ ...c })) };
     },
     restore(saved) {
       if (!saved?.fields) return;
       for (const k of Object.keys(s)) {
-        const v = saved.fields[k];
+        const v = k === "formula" ? savedWorksheetSource(saved.fields[k], saved) : saved.fields[k];
         if (typeof v === "string" && v.length <= 4096) s[k] = v;
       }
       for (const k of [

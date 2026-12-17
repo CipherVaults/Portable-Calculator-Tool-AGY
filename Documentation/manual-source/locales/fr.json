@@ -198,7 +198,9 @@
     "title": "Catalogue et fonctions",
     "pin": "Appuyez sur {catalog}, choisissez un groupe puis une entrée. Rouvrez {catalog} et appuyez sur 0 pour retrouver les entrées récentes. Épinglez celles à garder dans cette liste de dix éléments.",
     "input": "Remplissez chaque carré. Si le modèle se termine par une parenthèse ouverte, saisissez l’argument et refermez-la. En DEG, essayez {fnExample} et vérifiez que la réponse vaut {decimal}.",
-    "test": "Les exemples utilisent DEG et NORM 1. Pour les listes, placez 1, 2 et 3 dans cet ordre dans une liste libre. Remplacez le numéro de List 1 par le vôtre. Les tirages aléatoires varient. Le second argument du générateur normal est un écart-type positif."
+    "test": "Les exemples utilisent DEG et NORM 1. Pour les listes, placez 1, 2 et 3 dans cet ordre dans une liste libre. Remplacez le numéro de List 1 par le vôtre. Les tirages aléatoires varient.",
+    "normalOrder": "Dans `RanNorm#(2,50,3)`, l’écart type vaut 2 et la moyenne vaut 50. Le résultat est une liste de trois tirages. Le premier argument doit être strictement positif. Omettez le nombre de tirages pour obtenir une valeur ou entrez un entier de 1 à 999 pour obtenir une liste.",
+    "normalRecall": "Les aperçus précédents de PCT plaçaient la moyenne en premier. À la réouverture d’une formule, `NormAvg#(50,2,3)` conserve cet ordre. Si vous collez une ancienne formule, remplacez son nom par `NormAvg#` sans déplacer les arguments."
   },
   "memory": {
     "title": "Variables, listes et mémoire",

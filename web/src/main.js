@@ -10,7 +10,7 @@
 import { bindDiagnostics } from "./diagnostics-ui.js";
 import { engineCall, fullHistoryResult, historySnapshot, getEngineMeta, getEngineMode, getEngineHealth, initEngine } from "./engine.js";
 import { savedWarnings } from "./tools/scientific-errors.js";
-import { worksheetPreview } from "./tools/worksheet.js";
+import { normalGuide, normalSignature, savedWorksheetSource, worksheetPreview } from "./tools/worksheet.js";
 import { graphInputs, graphWorkingLines, savedFunctionGraph } from "./tools/function-recall.js";
 import { graphDiagnosticLabel } from "./tools/instrument-graph.js";
 import { connectDesktop } from "./desktop-session.js";
@@ -1129,12 +1129,19 @@ async function boot() {
     banner.replaceChildren(
       el("span", {
         className: "lineage-text",
-        text: t("history.rerunBanner", { expr: parentEntry.expression }),
+        text: t("history.rerunBanner", { expr: historyFormula(parentEntry) }),
       }),
       cancelBtn
     );
   }
 
+  // Keep saved records intact. Display the same unambiguous spelling
+  // that Calculate will restore, including in the working steps.
+  function historyFormula(entry, line = entry.expression) {
+    if (entry.tool !== "scientific") return line;
+    const input = historySnapshot(entry)?.inputs || entry.inputs;
+    return input?.expression ? savedWorksheetSource(line, input) : line;
+  }
   function renderWorkingPanel(entry) {
     const ref = entry.ref && typeof entry.ref === "object" ? entry.ref : null;
     const snapshot = historySnapshot(entry);
@@ -1159,7 +1166,7 @@ async function boot() {
           const label = graphDiagnosticLabel(String(line), t);
           if (label !== line) return el("li", { text: label, attrs: { dir: "auto" } });
         }
-        const item = el("li", { className: "num-ltr", text: String(line) });
+        const item = el("li", { className: "num-ltr", text: historyFormula(entry, String(line)) });
         return entry.tool === "percent" ? percentageText(item) : item;
       });
     const metaNodes = [];
@@ -1273,8 +1280,10 @@ async function boot() {
   }
 
   function historyHaystack(entry) {
+    const raw = entry.expression || "";
+    const display = /\bRanNorm#/i.test(raw) ? historyFormula(entry) : raw;
     return (
-      (entry.expression || "").toLowerCase() +
+      raw.toLowerCase() + (display !== raw ? " " + display.toLowerCase() : "") +
       " " +
       (entry.result || "").toLowerCase() +
       " " +
@@ -1431,7 +1440,7 @@ async function boot() {
           .find(button => button.dataset.noteEntry === entry.id),
         id: entry.id,
         targetTitle: historyLabel(entry),
-        targetValue: entry.expression,
+        targetValue: historyFormula(entry),
         existingLink: entry.note,
         trigger: ev.currentTarget,
         onCommitted: async () => {
@@ -1517,7 +1526,9 @@ async function boot() {
       headTags.push(lineageBtn);
     }
 
-    const expression = el("div", { className: "history-inputs num-ltr", text: entry.expression });
+    const formula = historyFormula(entry);
+    const guide = entry.tool === "scientific" && input?.expression ? normalSignature(formula) : "";
+    const expression = el("div", { className: "history-inputs num-ltr", text: formula });
     const full = fullHistoryResult(entry);
     const clipped = typeof full === "string" && full.length > entry.result.length && full.startsWith(entry.result);
     const result = el("div", { className: "history-result num-ltr", text: (graph ? "≈ " : "") + entry.result + (clipped ? "…" : "") });
@@ -1533,6 +1544,10 @@ async function boot() {
       el("div", { className: "history-card-body" }, [
         expression,
         result,
+        ...(guide ? [el("div", { className: "sheet-draw-hint" }, [
+          el("bdi", { text: localizeDigits(guide), attrs: { dir: "ltr" } }),
+          el("p", { text: normalGuide(formula) }),
+        ])] : []),
         ...savedWarnings(capsule).map(warning => el("div", { text: warning })),
       ]),
       el("div", { className: "history-card-foot" }, [
@@ -3744,7 +3759,7 @@ async function boot() {
       const headline = entry.note?.headline;
       out.push({
         id: "history-" + entry.id, kind: "history", group, ltr: true,
-        label: (entry.expression || "") + " → " + (entry.result || ""),
+        label: (historyFormula(entry) || "") + " → " + (entry.result || ""),
         hint: historyLabel(entry) + " · " + formatLocalTimeHHMM(entry.timestampMs) + (headline ? " · ✎ " + headline : ""),
         keywords: [headline || ""],
         run: async () => {

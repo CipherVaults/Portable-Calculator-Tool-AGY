@@ -4,7 +4,9 @@
 import { calcErrorMessage, localizeDigits, t } from "../i18n.js";
 
 // Use the same language for the live result, History card and Copy.
+export const normalTailLimit = "Finite uniform resolution limits the sampled normal tails.";
 export const statMessages = new Map([
+  [normalTailLimit, "normalTailLimit"],
   ["Known population SD; normal sampling distribution of the mean.", "knownSigma"],
   ["Independent groups; sample SD uses n - 1 and group variances may differ.", "welchT"],
   ["Normally distributed observations; sample SD uses n - 1. Pooled samples assume equal variances.", "studentT"],
@@ -42,6 +44,7 @@ export function savedWarnings(capsule, included = "") {
 }
 
 const scientificMessages = new Map([
+  ["Standard deviation must be positive.", "sci.positiveSigma"],
   ["Incomplete or unsupported expression node.", "sci.checkExpression"],
   ["Cannot divide by zero.", "calc.divide"],
   ["Expected an operand.", "sci.needNumber"],

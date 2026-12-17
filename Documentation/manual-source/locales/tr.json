@@ -198,7 +198,9 @@
     "title": "Katalog ve işlevler",
     "pin": "{catalog} tuşuna basıp bir grup ve ardından bir öğe seçin. Son kullanılanlar için {catalog} menüsünü yeniden açıp 0’a basın. Bu on öğelik listede saklamak istediklerinizi sabitleyin.",
     "input": "Her kareye bir değer girin. Şablon açık parantezle bitiyorsa bağımsız değişkeni yazıp parantezi kapatın. DEG modunda {fnExample} deneyin. Sonuç {decimal} olmalı.",
-    "test": "Örnekler DEG ve NORM 1 kullanır. Liste örnekleri için boş bir listeye sırayla 1, 2 ve 3 girin. List 1 numarasını kendi listenize göre değiştirin. Rastgele çekilişler değişebilir. Normal dağılım üreticisinin ikinci değeri pozitif standart sapmadır."
+    "test": "Örnekler DEG ve NORM 1 kullanır. Liste örnekleri için boş bir listeye sırayla 1, 2 ve 3 girin. List 1 numarasını kendi listenize göre değiştirin. Rastgele çekilişler değişebilir.",
+    "normalOrder": "`RanNorm#(2,50,3)` için standart sapma 2, ortalama 50’dir. Sonuç üç rastgele değerden oluşan bir listedir. İlk bağımsız değişken pozitif olmalıdır. Tek sayı için çekiliş sayısını yazmayın. Liste için 1 ile 999 arasında bir tam sayı girin.",
+    "normalRecall": "Önceki PCT önizlemelerinde önce ortalama girilirdi. Kayıtlı bir formülü yeniden açtığınızda `NormAvg#(50,2,3)` bu sırayı korur. Eski bir formülü yapıştırırken bağımsız değişkenlerin yerini değiştirmeden işlevin adını `NormAvg#` yapın."
   },
   "memory": {
     "title": "Değişkenler, listeler ve bellek",

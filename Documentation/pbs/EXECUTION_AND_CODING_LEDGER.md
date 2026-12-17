@@ -1427,3 +1427,17 @@ The [independent reference](STATISTICAL_REFERENCE_CHECKS.md#decimal-group-labels
 A binary list ending in 1.00000000000000001 previously gave an estimate of 0.5 for the four observations 0, 1, 0 and that final entry. Regression weights and observed chi-square counts had similar failures. The [browser scenarios](../../scripts/discrete-statistics-qa.mjs) exercise both refusal and correction. An initial multilingual run exposed stale warnings during correction. The regression now checks both calculator views while editing and the recomputed result. The interaction graph uses marker shapes and a selectable legend, with full group names retained in the table.
 
 The guide has 73 screen captures per language, 876 in all, plus the keypad in each edition. Across A4 and US Letter the 24 review files had 1,995 pages, 44 chapter destinations and 74 images per file, with no broken internal links. The raw reference exclusions and independent release checks remain open.
+
+[06ef4b9](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/06ef4b99029a28fa599426b2de6642d34fec8cbe) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50093760176) passed on Windows and Ubuntu.
+
+## E-162 · Put the standard deviation first without changing saved draws
+
+The [fx-CG100 v2.20 command reference](https://support.casio.com/global/en/calc/manual/fx-CG100_1AUGRAPHv220_en/BONDSYppplcdpd.html) puts the standard deviation before the mean. The earlier calculator refused `RanNorm#(1,0)` and accepted `RanNorm#(0,1)`. The more dangerous case was `RanNorm#(8,68,3)`. Both numbers pass the range checks. The earlier calculator drew around 8 with a spread of 68. The corrected one draws around 68 with a spread of 8.
+
+Calculate and the Statistics list editor identify the arguments at entry. A successful draw has a sampling note. Invalid input gives an error. The worksheet keeps the note once on screen and includes it on each applicable button for a reader navigating row by row. Long decimals use the column width. Copy precedes the extended explanation on a phone.
+
+Earlier saved expressions, including unfinished drafts, reopen with `NormAvg#`. Both names have the same length. Keeping arguments in place protects selections and the evaluation order of nested draws. A test opened five real preview rows, including a list assignment and a draw inside another draw. Correcting an earlier entry preserved every saved value and random state. History found the same entry under both names. Plain text from another build has no order marker.
+
+In a separate comparison, 1,090 outputs from the browser agreed with a 100-digit evaluation of the same transform. The largest absolute difference divided by the largest magnitude among the reference result, mean and deviation was below 2.21 × 10⁻³³. All continuation states matched. A list with 999 entries survived reload. Zero, 1,000 and a value just above one failed the integer range check without advancing the state. These checks establish examples for PCT's generator. They do not certify a distribution or reproduce the hardware sequence.
+
+The 12 guides place both examples under the command table. In the first English proof, a line ended between a function name and its arguments. The final 24 A4 and US Letter editions keep both spellings on the same page as the command row, including in Arabic. The 1,997 pages had 44 chapter destinations and 74 images in each edition. Numbered sequences still require separate verification.

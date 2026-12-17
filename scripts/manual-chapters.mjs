@@ -321,7 +321,9 @@ export function renderBook(ctx) {
           SCIENTIFIC_CATALOG.map(([name, tokens], n) => h("group-" + (n+1), app(name)) +
             table(app(name), [app("sci.catalog"), u.input, u.output], tokens.map(token => [
               math(token), ...functionExamples[token].map(math),
-            ]))).join("") +
+            ])) +
+            (name === "sci.probComb" ? '<div class="reader-draw-example">' + p(c.normalOrder) + p(c.normalRecall) + '</div>' : "")
+          ).join("") +
           h("symbols", app("lcd.symbols")) + '<p>' + CATALOG_SYMBOLS.map(key).join(" ") + '</p>' +
           h("stored", app("sci.distribution")) + p(source.distribution.batch) +
           table(app("lcd.variableData"), [app("lcd.result"), app("lab.lists")],

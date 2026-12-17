@@ -198,7 +198,9 @@
     "title": "Catalogo e funzioni",
     "pin": "Premi {catalog}, scegli un gruppo e poi una voce. Riapri {catalog} e premi 0 per le voci recenti. Fissa le voci che vuoi conservare nell’elenco di dieci elementi.",
     "input": "Compila ogni quadratino. Se il modello termina con una parentesi aperta, scrivi l’argomento e chiudila. In DEG prova {fnExample} e controlla che dia {decimal}.",
-    "test": "Gli esempi usano DEG e NORM 1. Per le liste inserisci 1, 2 e 3 in quest’ordine in una lista libera. Sostituisci il numero di List 1 con il tuo. Le estrazioni casuali possono variare. Il secondo argomento del generatore normale è una deviazione standard positiva."
+    "test": "Gli esempi usano DEG e NORM 1. Per le liste inserisci 1, 2 e 3 in quest’ordine in una lista libera. Sostituisci il numero di List 1 con il tuo. Le estrazioni casuali possono variare.",
+    "normalOrder": "In `RanNorm#(2,50,3)` la deviazione standard è 2 e la media è 50. Il risultato è una lista di tre valori casuali. Il primo argomento deve essere positivo. Ometti il numero di estrazioni per ottenere un solo valore o inserisci un intero da 1 a 999 per ottenere una lista.",
+    "normalRecall": "Le versioni di anteprima precedenti di PCT indicavano prima la media. Quando riapri una formula salvata, `NormAvg#(50,2,3)` mantiene questo ordine. Se incolli una vecchia formula, cambia il nome in `NormAvg#` senza spostare gli argomenti."
   },
   "memory": {
     "title": "Variabili, liste e memoria",

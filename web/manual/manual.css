@@ -715,6 +715,10 @@ html:has(.reader-zoom[open]), body:has(.reader-zoom[open]), .reader-dialog:has(.
   .reader-articles tbody > tr:first-child { break-after: avoid; }
   .reader-articles tbody > tr:last-child { break-before: avoid; }
   .reader-articles :is(p,li) { widows: 3; orphans: 3; }
+  /* Keep both orders next to the command table. A line break after #
+     can otherwise separate the function name from its arguments. */
+  .reader-articles .reader-draw-example { break-before: avoid; break-inside: avoid; }
+  .reader-articles .reader-draw-example bdi { white-space: nowrap; }
   /* Keep each short test specification legible alongside its evidence.
      In particular, a sample mean and its value belong on the same line. */
   .reader-articles article[data-id="statistics-lab"] p { break-inside: avoid; }

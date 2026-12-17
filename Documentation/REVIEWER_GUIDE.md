@@ -84,6 +84,8 @@ For Statistics, compare the two-sided t test on 1, 2, 3 and 4 against zero with 
 
 To check group identity, repeat the [one-way and two-way ANOVA examples](pbs/STATISTICAL_REFERENCE_CHECKS.md#decimal-group-labels-and-whole-counts) with adjacent 17-digit group identifiers. The results should still give F = 100 and F = 1201 for A. Run `node scripts/anova-label-reference.mjs` for the 204 designs, five label encodings and negative controls. For proportions, replace a 1 with 1.00000000000000001. Confirm the error identifies the item, then correct it and run the test again.
 
+For normal draws, start with a fresh Calculate worksheet. `RanNorm#(1,0)` should succeed. `RanNorm#(0,1)` should flag the first argument. Compare `RanNorm#(8,68,3)` and `NormAvg#(68,8,3)` from the same starting state. Swapping just one pair of values must change the result. Both numbers are positive, so a range check alone cannot catch reversed arguments. Run `node scripts/normal-draw-qa.mjs` and repeat with `--single` after building the web files. Check the saved formula, the next draw and the message when correcting an input.
+
 ### Verify cash-flow rates
 
 Use the same checkout and WebAssembly build as above. Python 3.10 or later with the standard library suffices for the first command. The second command uses SymPy 1.14.0 in the test interpreter. Set the PYTHON environment variable if the executable is outside your path. The application runs without Python or SymPy.

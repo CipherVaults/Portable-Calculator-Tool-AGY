@@ -370,7 +370,7 @@ export const functionExamples = {
   "lcm(": ["lcm(6,8)", "24"],
   "!": ["5!", "120"],
   "RanInt#(□,□)": ["RanInt#(1,6)", "1, 2, 3, 4, 5, 6"],
-  "RanNorm#(□,□)": ["RanNorm#(0,1)", "μ = 0, σ = 1"],
+  "RanNorm#(□,□)": ["RanNorm#(1,0)", "σ = 1, μ = 0"],
   "RanBin#(□,□)": ["RanBin#(10,0.5)", "0 … 10"],
   "RanList#(□)": ["RanList#(3)", "{a, b, c}, 0 ≤ a, b, c < 1"],
   // sci.matrix

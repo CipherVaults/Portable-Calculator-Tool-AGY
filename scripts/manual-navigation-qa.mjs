@@ -26,7 +26,7 @@ function verify(label, actual, expected) {
   if (label === "Ran#") return assert(values.length === 1 && value >= 0 && value < 1, context);
   if (label === "RanInt#(1,6)") return assert(values.length === 1 && Number.isInteger(value) && value >= 1 && value <= 6, context);
   if (label === "RanBin#(10,0.5)") return assert(values.length === 1 && Number.isInteger(value) && value >= 0 && value <= 10, context);
-  if (label === "RanNorm#(0,1)") return assert.equal(values.length, 1, context);
+  if (label === "RanNorm#(1,0)") return assert.equal(values.length, 1, context);
   const wanted = numbers(expected.split("→").at(-1));
   assert.equal(values.length, wanted.length, context);
   for (const [i, target] of wanted.entries()) {

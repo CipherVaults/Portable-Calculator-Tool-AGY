@@ -14,7 +14,9 @@ For Statistics, repeat the [decimal inference comparison](STATISTICAL_REFERENCE_
 
 Repeat the [group and count checks](STATISTICAL_REFERENCE_CHECKS.md#decimal-group-labels-and-whole-counts) using both the small and long codes. Changing an identifier must preserve group membership when the assignment is one-to-one. Check that both views clear old errors during correction.
 
-Next, trace normal random draws from calculator entry through worksheet storage and recall. Compare argument order against the device reference. Keep the meaning of existing saved expressions intact, including examples where both arguments are positive. Check the manual, input errors and sample count limits together.
+For a saved worksheet with a mean-first draw, verify the `NormAvg#` label, the saved value and the next draw after editing an earlier row. Include the Statistics list editor. Use a fresh profile for new `RanNorm#` examples. The [reviewer guide](../REVIEWER_GUIDE.md) gives both spellings.
+
+Next, compare the numbered `Ran#` and `RanList#` commands with the [device catalog](https://support.casio.com/global/en/calc/manual/fx-CG100_1AUGRAPHv220_en/BONDSYppplcdpd.html). Check how a change of series, a reset, a plain draw and a list affect the next result. Keep explicit PCT seeds distinct from numbered series. Test list continuation, editing and recall before claiming support.
 
 Keep the two strict tail discrepancies and eleven legacy precision cases visible. The remaining work includes installer and Linux testing, physical device and accessibility review, independent import recovery verification and owner acceptance. Keep release decisions separate.
 

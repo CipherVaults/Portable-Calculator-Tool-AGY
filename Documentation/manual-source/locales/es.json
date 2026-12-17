@@ -198,7 +198,9 @@
     "title": "Catálogo y funciones",
     "pin": "Pulsa {catalog}, elige un grupo y luego una entrada. Abre {catalog} otra vez y pulsa 0 para consultar las recientes. Fija las que quieras conservar en esta lista de diez.",
     "input": "Rellena todos los cuadrados. Si la plantilla termina con un paréntesis abierto, escribe el argumento y ciérralo. En DEG prueba {fnExample} y comprueba que da {decimal}.",
-    "test": "Los ejemplos usan DEG y NORM 1. Para las listas, guarda 1, 2 y 3 en ese orden en una lista vacía. Sustituye el número de List 1 por el tuyo. Las muestras aleatorias pueden variar. El segundo argumento del generador normal es una desviación típica positiva."
+    "test": "Los ejemplos usan DEG y NORM 1. Para las listas, guarda 1, 2 y 3 en ese orden en una lista vacía. Sustituye el número de List 1 por el tuyo. Las muestras aleatorias pueden variar.",
+    "normalOrder": "En `RanNorm#(2,50,3)` la desviación estándar es 2 y la media es 50. El resultado es una lista de tres valores aleatorios. El primer argumento debe ser positivo. Omite la cantidad para obtener un número o escribe un entero del 1 al 999 para obtener una lista.",
+    "normalRecall": "Las versiones preliminares de PCT ponían primero la media. Al abrir una fórmula guardada, `NormAvg#(50,2,3)` conserva ese orden. Si pegas una fórmula de una versión anterior, cambia el nombre a `NormAvg#` y mantén el orden de los argumentos."
   },
   "memory": {
     "title": "Variables, listas y memoria",

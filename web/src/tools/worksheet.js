@@ -131,6 +131,33 @@ function worksheetInteger(input, min, max, errorKey = "sci.integerRange") {
   throw Error(t(errorKey, { min: localizeDigits(String(min)), max: localizeDigits(String(max)) }));
 }
 
+// Earlier previews used RanNorm#(mean, deviation). Mark the order only
+// on new expressions that need it. Give unmarked saved calls an explicit
+// name of the same length so offsets, incomplete drafts and the order of
+// nested random draws survive recall. Never guess from signs or magnitudes.
+export function normalOrderTag(text) {
+  return /\bRanNorm#/i.test(text) ? { normalOrder: "sigmaFirst" } : {};
+}
+
+export function savedWorksheetSource(text, owner) {
+  if (typeof text !== "string" || owner?.normalOrder === "sigmaFirst") return text;
+  return text.replace(/\bRanNorm#/gi, "NormAvg#");
+}
+
+export function normalSignature(text) {
+  const calls = [];
+  if (/\bRanNorm#/i.test(text)) calls.push("RanNorm#(σ, μ[, n])");
+  if (/\bNormAvg#/i.test(text)) calls.push("NormAvg#(μ, σ[, n])");
+  return calls.length ? calls.join(" · ") + " · σ > 0" : "";
+}
+
+export function normalGuide(text) {
+  const signature = normalSignature(text);
+  if (!signature) return "";
+  const prior = /\bNormAvg#/i.test(text) ? t("sci.earlierMean") + " " : "";
+  return prior + localizeDigits(t("sci.normalArgs"));
+}
+
 function worksheetArguments(text) {
   const result = [];
   let start = 0,
@@ -171,7 +198,7 @@ const worksheetAliases = new Map([
   ["arcsinh", "asinh"], ["arccosh", "acosh"], ["arctanh", "atanh"],
 ]);
 const worksheetListExpression =
-  /\{|\bList\s*(?:\d+|Ans)\b|(?:\b(?:Seq|Cuml|Percent|DeltaList|Ran(?:Int|Norm|Bin|List|Samp)#|Pol|Rec|SolveN)|ΔList)\s*\(/i;
+  /\{|\bList\s*(?:\d+|Ans)\b|(?:\b(?:Seq|Cuml|Percent|DeltaList|Ran(?:Int|Norm|Bin|List|Samp)#|NormAvg#|Pol|Rec|SolveN)|ΔList)\s*\(/i;
 
 // Split at the weakest outer operator. Choosing the last at each precedence
 // gives subtraction and division their ordinary left associativity.
@@ -330,7 +357,7 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
     }
     let request,
       endpoint = "calc.worksheet";
-    const call = /^(Seq|Cuml|Percent|ΔList|DeltaList|RanSamp#|RanInt#|RanNorm#|RanBin#|RanList#|Ran#|Pol|Rec|SolveN|Factor)\s*\((.*)\)$/i.exec(input);
+    const call = /^(Seq|Cuml|Percent|ΔList|DeltaList|RanSamp#|RanInt#|RanNorm#|NormAvg#|RanBin#|RanList#|Ran#|Pol|Rec|SolveN|Factor)\s*\((.*)\)$/i.exec(input);
     const simplify = /^\(?(-?\d+)\)?\s*\/\s*\(?(-?\d+)\)?\s*(?:▶Simp|Simp)\s*(\d+)?$/i.exec(input);
     if (call) {
       const args = worksheetArguments(call[2]);
@@ -345,6 +372,7 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
         "ran#": [1],
         "ranint#": [2, 3],
         "rannorm#": [2, 3],
+        "normavg#": [2, 3],
         "ranbin#": [2, 3],
         "ranlist#": [1],
         pol: [2],
@@ -364,7 +392,7 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
           step: args[4] ?? "1",
           angleUnit,
         };
-      else if (["ranint#", "rannorm#", "ranbin#", "ranlist#", "pol", "rec"].includes(name)) {
+      else if (["ranint#", "rannorm#", "normavg#", "ranbin#", "ranlist#", "pol", "rec"].includes(name)) {
         const operands = [];
         for (const arg of args) {
           const item = await child(arg);
@@ -385,7 +413,8 @@ export async function worksheetCommand(source, { lists, seed, angleUnit, binding
           params = { action: "ranInt", min: endpointInt(a), max: endpointInt(b) };
         } else if (name === "ranbin#") {
           params = { action: "ranBin", n: worksheetInteger(a, 1, 100000), p: b };
-        } else if (name === "rannorm#") params = { action: "ranNorm", mean: a, sigma: b };
+        } else if (name === "rannorm#") params = { action: "ranNorm", sigma: a, mean: b };
+        else if (name === "normavg#") params = { action: "ranNorm", mean: a, sigma: b };
         else params = { action: "ranList" };
         const batch = await calculate(endpoint, {
           ...params, seed: nextSeed, count: worksheetInteger(name === "ranlist#" ? a : count ?? 1, 1, 999),

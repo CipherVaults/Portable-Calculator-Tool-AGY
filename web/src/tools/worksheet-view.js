@@ -6,7 +6,7 @@ import { calculationNotice, savedWarnings } from "./scientific-errors.js";
 import { SVG_NS } from "../icons.js";
 import { localizeDigits, t } from "../i18n.js";
 import { normalizeExpressionNumbers } from "../locale-number.js";
-import { worksheetListItems } from "./worksheet.js";
+import { normalGuide, normalSignature, worksheetListItems } from "./worksheet.js";
 import { textbookExpression, textbookResult } from "./textbook.js";
 
 // Allow a long decimal to use several lines. Keep the exponent attached
@@ -25,8 +25,11 @@ function worksheetNumber(decimal) {
 function worksheetMath(source, className, result = false) {
   const value = normalizeExpressionNumbers(source);
   const decimal = /^(-?\d+(?:\.\d+)?)(?: × 10\^(-?\d+))?$/.exec(value);
+  const width = decimal ? decimal[1].length + (decimal[2] ? 5 + decimal[2].length : 0) : 0;
+  const extent = width > 37 ? "extended" : width > 28 ? "long" : width > 20 ? "medium" : width > 13 ? "short" : null;
   return el("span", {
     className: "sheet-math " + className,
+    ...(result && extent ? { dataset: { extent } } : {}),
     attrs: { dir: "ltr", role: "math", "aria-label": localizeDigits(value) },
   }, [
     el("span", { attrs: { "aria-hidden": "true" } }, [
@@ -206,6 +209,8 @@ function worksheetAnswer(state) {
 
 function worksheetPrevious(state) {
   const { rows, offset, source, primary, correction } = state;
+  const tail = t("lab.normalTailLimit");
+  let tailShown = Boolean(primary && state.notice.includes(tail));
   const items = [];
   for (let i = rows.length - 1; i >= 0 && items.length < 5; i--) {
     const row = rows[i];
@@ -225,8 +230,13 @@ function worksheetPrevious(state) {
       ]),
       el("span", { className: "sheet-link", text: description }),
     );
-    for (const warning of savedWarnings(row.capsule))
-      button.append(el("span", { className: "sheet-note", text: warning }));
+    for (const warning of savedWarnings(row.capsule)) {
+      // State the common sampling limit once in the visible worksheet.
+      // Keep every row self-contained for a reader navigating by button.
+      const repeated = warning === tail && tailShown;
+      button.append(el("span", { className: repeated ? "sr-only" : "sheet-note", text: warning }));
+      if (warning === tail) tailShown = true;
+    }
     items.push(el("li", {}, [button]));
   }
   if (!items.length) return null;
@@ -247,6 +257,12 @@ const mathSize = typeof ResizeObserver === "function" && new ResizeObserver(entr
 
 export function renderWorksheet(host, state) {
   const { source, primary, notice, invalid, correction } = state;
+  const signature = normalSignature(source);
+  // At large text sizes, put the result and Copy before the longer
+  // explanation. Invalid input still belongs next to the correction.
+  const footer = primary && signature && !invalid;
+  const note = notice && calculationNotice(el("p", { className: "sheet-note" }), notice);
+  const guide = signature && el("p", { text: normalGuide(source) });
   const caption = correction === null ? t("sci.exprLabel")
     : t("sci.editRow", { row: localizeDigits(String(correction + 1)) });
   const view = el("section", { className: "sheet-review", attrs: { "aria-label": t("lcd.calculate") } });
@@ -262,10 +278,15 @@ export function renderWorksheet(host, state) {
         el("h2", { className: "sheet-caption", text: caption }),
         state.example && el("p", { className: "example-context", text: localizeDigits(t(state.example.question)) }),
         source && worksheetMath(source, "sheet-source"),
-        notice && calculationNotice(el("p", { className: "sheet-note" }), notice),
+        signature && el("div", { className: "sheet-draw-hint" }, [
+          el("bdi", { text: localizeDigits(signature), attrs: { dir: "ltr" } }),
+          !footer && guide,
+        ]),
+        !footer && note,
         controls,
       ]),
       primary && worksheetAnswer(state),
+      footer && el("div", { className: "sheet-draw-footer sheet-draw-hint" }, [guide, note]),
     ]));
   }
   const previous = worksheetPrevious(state);

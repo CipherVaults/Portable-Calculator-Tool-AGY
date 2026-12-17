@@ -1,6 +1,6 @@
 import { plotDefaults } from "./plot-preferences.js";
 import { engineCall, fullHistoryResult, historySnapshot } from "../engine.js";
-import { calculationNotice, savedWarnings, scientificErrorMessage } from "./scientific-errors.js";
+import { calculationNotice, normalTailLimit, savedWarnings, scientificErrorMessage } from "./scientific-errors.js";
 import { el, byId, focusableWithin, copyToClipboard } from "../dom.js";
 import { buildIcon } from "../icons.js";
 import { DISTRIBUTION_NAMES, isDistributionValue, distributionResults, distributionInput, referencedResults } from "./distribution-data.js";
@@ -17,6 +17,7 @@ import { createProbSimApp } from "./prob-sim.js";
 import { createGraph3dApp } from "./graph3d.js";
 import { createGeometryApp } from "./geometry.js";
 import { createStatLab } from "./stat-lab.js";
+import { normalGuide, normalOrderTag, normalSignature, savedWorksheetSource } from "./worksheet.js";
 import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay, worksheetListItems, worksheetHistoryRow, worksheetPreview } from "./worksheet.js";
 import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
@@ -170,6 +171,8 @@ export function initScientificTool({
   const latestAns = el("div", { id: "sciLatestAns", attrs: { dir: "ltr", role: "status", hidden: "" } });
   sheet.prepend(el("div", { className: "lcd-expression" }, [natural]));
   const graphSource = el("div", { id: "sciGraphSource", attrs: { dir: "auto", role: "status", hidden: "" } });
+  const drawHint = el("div", { id: "sciDrawHint", attrs: { dir: "ltr", hidden: "" } });
+  expression.after(drawHint);
   sheet.append(exactDisplay, graphSource, latestAns);
   const content = el("div", { className: "lcd-content" });
   viewport.replaceChildren(content);
@@ -370,7 +373,7 @@ export function initScientificTool({
         formatKey,
         exponentKey,
       },
-      worksheet: worksheetRows,
+      worksheet: worksheetRows.map(row => ({ ...row, ...normalOrderTag(row.source) })),
       worksheetWrites: writesAfter.slice(),
       ...(catalogHistory.length ? { catalogHistory: catalogHistory.map(item => ({ ...item })) } : {}),
       listFile: listBook.active(),
@@ -380,6 +383,7 @@ export function initScientificTool({
       variableData,
       calculator: {
         expression: expression.value,
+        ...normalOrderTag(expression.value),
         ...(worksheetRows[index] ? { correction: { index, source: worksheetRows[index].source } } : {}),
         start: expression.selectionStart || 0,
         end: expression.selectionEnd || 0,
@@ -452,7 +456,7 @@ export function initScientificTool({
   }
   function captureResult() {
     if (!evaluated || (worksheetText && !worksheetListItems(worksheetText))) return null;
-    return { canonical, exact, worksheetText, resultGraph, resultInputs, approximateDisplay, ready: answerReady(), epoch: worksheetEpoch };
+    return { canonical, exact, worksheetText, resultGraph, resultInputs, approximateDisplay, resultNotes, ready: answerReady(), epoch: worksheetEpoch };
   }
   function restoreResult(saved) {
     if (saved.epoch !== worksheetEpoch) return;
@@ -461,6 +465,7 @@ export function initScientificTool({
     exact = saved.exact;
     resultGraph = saved.resultGraph;
     resultInputs = saved.resultInputs;
+    showResultNotes(saved.resultNotes);
     evaluated = true;
     // Undo restores an editor snapshot, never the worksheet or its current Ans.
     if (saved.ready && sameAnswer()) resultCaret = expression.selectionEnd;
@@ -554,14 +559,30 @@ export function initScientificTool({
     onLaunchFromCompanion?.();
     focusWithoutSoftKeyboard(expression);
   }
+  let resultNotes = null;
+  function showResultNotes(capsule) {
+    resultNotes = capsule?.warnings ? { warnings: capsule.warnings } : null;
+    const lines = savedWarnings(resultNotes);
+    // A successful draw can carry a sampling limitation. Keep it visible,
+    // but reserve the error styling and alert for a rejected calculation.
+    const info = lines.length === 1 && lines[0] === t("lab.normalTailLimit");
+    error.setAttribute("role", info ? "status" : "alert");
+    error.textContent = lines.join(" · ");
+    error.classList.toggle("hidden", !lines.length);
+  }
+  function showCalculationError(message) {
+    resultNotes = null;
+    error.setAttribute("role", "alert");
+    calculationNotice(error, message);
+    error.classList.remove("hidden");
+  }
   function recallWorksheetRow(position, row) {
     if (worksheetRows[position - worksheetStart] !== row) return;
     // A recalled row owns the display even if another EXE is in flight.
     activeExample = null;
     exprRevision++;
     editingRow = position;
-    error.textContent = savedWarnings(row.capsule).join(" · ");
-    error.classList.toggle("hidden", !error.textContent);
+    showResultNotes(row.capsule);
     expression.removeAttribute("aria-invalid");
     dmsText = null;
     editFormula();
@@ -660,7 +681,7 @@ export function initScientificTool({
       const formula = el("bdi", { className: "sci-history-math", attrs: { dir: "ltr" } });
       const input = historySnapshot(row)?.inputs || row.inputs;
       const source = row.tool === "scientific" && input?.expression
-        ? row.expression.replace(/\*+|\/+/g, op => op === "*" ? "×" : op === "/" ? "÷" : op)
+        ? savedWorksheetSource(row.expression, input).replace(/\*+|\/+/g, op => op === "*" ? "×" : op === "/" ? "÷" : op)
         : row.expression;
       const relation = row.tool === "scientific" && savedFunctionGraph(input) ? " ≈ " : " = ";
       formula.append(localizeDigits(source) + relation, el("strong", { text: localizeDigits(row.result) }));
@@ -705,7 +726,8 @@ export function initScientificTool({
     rows.slice(0, 100).forEach((r, i) => {
       const input = historySnapshot(r)?.inputs || r.inputs;
       const relation = r.tool === "scientific" && savedFunctionGraph(input) ? " ≈ " : " = ";
-      const b = lcdButton([r.expression + relation + r.result, ...savedWarnings(input?.capsule)].join(" · "), () => {
+      const source = r.tool === "scientific" && input?.expression ? savedWorksheetSource(r.expression, input) : r.expression;
+      const b = lcdButton([source + relation + r.result, ...savedWarnings(input?.capsule)].join(" · "), () => {
         recallHistory(r);
       });
       b.dataset.historyIndex = String(i);
@@ -753,6 +775,16 @@ export function initScientificTool({
   }
   function paintValue() {
     showLatestAns();
+    const signature = normalSignature(expression.value);
+    drawHint.hidden = !signature;
+    if (signature) {
+      drawHint.textContent = localizeDigits(signature);
+      drawHint.append(el("span", { className: "sr-only", text: normalGuide(expression.value), attrs: { dir: "auto" } }));
+      expression.setAttribute("aria-describedby", drawHint.id);
+    } else {
+      drawHint.replaceChildren();
+      expression.removeAttribute("aria-describedby");
+    }
     graphSource.hidden = !evaluated || !resultGraph || expression.getAttribute("aria-invalid") === "true";
     graphSource.textContent = graphSource.hidden ? "" : graphSourceLabel(resultGraph);
     mathEditor.render(evaluated);
@@ -1053,8 +1085,7 @@ export function initScientificTool({
         evaluated = true;
         if (awaitingResult === request && target === null && sameAnswer() && expression.selectionStart === expression.selectionEnd)
           resultCaret = expression.selectionEnd;
-        error.classList.toggle("hidden", !first.capsule.warnings.length);
-        error.textContent = first.capsule.warnings.join(" · ");
+        showResultNotes(first.capsule);
         expression.removeAttribute("aria-invalid");
         chooseFormat(approximate ? "decimal" : resultFormat, approximate);
         if (companionTab !== "calculate") drawCompanionList();
@@ -1071,6 +1102,7 @@ export function initScientificTool({
         const summary = worksheetPreview(first.special);
         const inputs = {
           expression: source,
+          ...normalOrderTag(source),
           angleUnit: unit,
           complexMode,
           ans: first.prior,
@@ -1105,8 +1137,7 @@ export function initScientificTool({
       if (awaitingResult === request) awaitingResult = null;
       if (ticket === exprRevision) {
         graphSource.hidden = true;
-        calculationNotice(error, e.message);
-        error.classList.remove("hidden");
+        showCalculationError(e.message);
         expression.setAttribute("aria-invalid", "true");
         revealWorksheetLine(error);
         refreshWorksheet();
@@ -1290,6 +1321,7 @@ export function initScientificTool({
     if (answer?.details) content.append(answer.details);
   }
   function render(refreshPlot = true, languageChange = false) {
+    if (languageChange && resultNotes && !error.classList.contains("hidden")) showResultNotes(resultNotes);
     if (!graphApp()) graph.unmount();
     if (app === "calculate") {
       sheet.hidden = tab === "history";
@@ -2020,8 +2052,7 @@ export function initScientificTool({
             dmsText = r.result.linearText;
             showNumericText(dmsText);
           } else {
-            calculationNotice(error, scientificErrorMessage(r.error));
-            error.classList.remove("hidden");
+            showCalculationError(scientificErrorMessage(r.error));
           }
           revealWorksheetLine(r.ok === "true" ? display : error);
           refreshWorksheet();
@@ -3134,6 +3165,7 @@ export function initScientificTool({
   async function restoreEntry(entry, recalculate = false) {
     editFormula();
     let data = historySnapshot(entry)?.inputs || entry.inputs || {};
+    if (data.expression) data = { ...data, expression: savedWorksheetSource(data.expression, data) };
     if (recalculate && data.expression) {
       replaceFormula(data.expression);
       await evaluate(true);
@@ -3217,8 +3249,7 @@ export function initScientificTool({
             variableData[key] = value;
         evaluated = true;
         paintValue();
-        error.textContent = savedWarnings(data.capsule).join(" · ");
-        error.classList.toggle("hidden", !error.textContent);
+        showResultNotes(data.capsule);
         expression.removeAttribute("aria-invalid");
         refreshWorksheet();
         session.schedule();
@@ -3263,12 +3294,13 @@ export function initScientificTool({
     worksheetEpoch++;
     worksheetStart = 0;
     editingRow = null;
-    worksheetRows = Array.isArray(saved.worksheet) ? saved.worksheet.map(worksheetHistoryRow) : [];
+    worksheetRows = Array.isArray(saved.worksheet) ? saved.worksheet.map(row =>
+      worksheetHistoryRow({ ...row, source: savedWorksheetSource(row.source, row) })) : [];
     writesAfter = worksheetOverrides(worksheetRows, saved.worksheetWrites);
     const target = c.correction;
     if (Number.isInteger(target?.index) &&
         target.index >= 0 && target.index < worksheetRows.length &&
-        worksheetRows[target.index].source === target.source)
+        saved.worksheet[target.index].source === target.source)
       editingRow = target.index;
     for (const k of Object.keys(variableData)) delete variableData[k];
     if (saved.variableData && typeof saved.variableData === "object") {
@@ -3283,13 +3315,21 @@ export function initScientificTool({
     }
     symbols.clear();
     for (const [id, v] of Object.entries(saved.symbols || {})) symbols.set(id, v);
-    expression.value = c.expression;
+    expression.value = savedWorksheetSource(c.expression, c);
     editFormula();
     expression.setSelectionRange(c.start, c.end);
     ans = c.ans;
     canonical = c.canonical;
     exact = c.exact;
     evaluated = c.evaluated;
+    // Restore the qualification attached to this answer without running
+    // the formula. A correction can leave the active row before the end
+    // of the worksheet. Match the actual result as well as its source.
+    const original = evaluated && worksheetRows.slice().reverse().find(row =>
+      row.source === expression.value && row.value === canonical && (row.special || "") === worksheetText);
+    showResultNotes(original?.capsule ?? (evaluated && normalSignature(expression.value)
+      ? { warnings: [normalTailLimit] } : null));
+    expression.removeAttribute("aria-invalid");
     resultGraph = c.functionGraph;
     resultInputs = c.functionInputs;
     if (c.answerReady === true && evaluated && c.start === c.end && sameAnswer())

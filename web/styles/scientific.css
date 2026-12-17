@@ -191,9 +191,35 @@
 .sheet-graph > summary { cursor: pointer; padding-block: .35em; }
 .sheet-graph > div { padding-block: .15em; }
 .sheet-answer > .sheet-caption { color: var(--accent-secondary); }
+.sheet-draw-footer {
+  grid-column: 1 / -1;
+  border-block-start: 1px solid var(--border-default);
+  padding: calc(.6 * var(--sheet-pad)) var(--sheet-pad);
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+.sheet-draw-footer .sheet-note {
+  font-size: inherit;
+  font-weight: 400;
+  padding-block-start: .3em;
+}
 .sheet-value {
   font-size: clamp(1.65rem, 5cqi, 3.2rem);
   color: var(--accent-secondary);
+}
+/* Preserve the full precision without making a single decimal look like
+   several large numbers. Scale to the answer column, keep the user's text
+   size as a floor, and balance any remaining wrap at narrow widths. */
+.sheet-answer:has(.sheet-value[data-extent]) { container-type: inline-size; }
+.sheet-value[data-extent] .sheet-number { text-wrap: balance; }
+.sheet-value[data-extent="short"] { font-size: clamp(1.15rem, 8cqi, 2.7rem); }
+.sheet-value[data-extent="medium"] { font-size: clamp(1.06rem, 5.9cqi, 2.1rem); }
+.sheet-value[data-extent="long"] { font-size: clamp(1rem, 4.55cqi, 1.7rem); }
+.sheet-value[data-extent="extended"] { font-size: clamp(1rem, 3.6cqi, 1.5rem); }
+@container (min-width: 36rem) {
+  .sheet-current:has(.sheet-value:is([data-extent="long"], [data-extent="extended"])) {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  }
 }
 .sheet-list-head, .sheet-pages {
   display: flex;
