@@ -96,9 +96,10 @@ function scienceComplex(z, decimal = String) {
 function scienceAnswer(res, decimal, polar) {
   if (res.target && Object.hasOwn(res, "lft")) {
     const rows = [[res.target, res.value], ["Lft", res.lft], ["Rgt", res.rgt], ["Lft − Rgt", res.residual]];
-    const text = rows.map(([k, v]) => k + " = " + (v ?? "—")).join(" · ");
-    return { text, node: el("div", {className:"book-results"}, rows.map(([k, v]) =>
-      el("span", {text:localizeDigits(k + " = " + (v ?? "—"))}))) };
+    const lines = rows.map(([key, value], i) =>
+      key + (i === 0 && String(res.residual) !== "0" ? " ≈ " : " = ") + (value ?? "—"));
+    return { text: lines.join(" · "), node: el("div", { className: "book-results" },
+      lines.map(text => el("span", { text: localizeDigits(text) }))) };
   }
   if (Array.isArray(res.eigenvalues)) {
     const text = res.eigenvalues.map((z, i) => "λ" + (i+1) + " = " +
@@ -195,6 +196,48 @@ function scienceAnswer(res, decimal, polar) {
   }
   const text = decimal(String(res.value));
   return { text, node: textbookExpression(text) };
+}
+
+// An unsuccessful search can return a finite sample. Keep it available for
+// checking the residual, but never format it as a solution (even in a preview).
+function solverFailure(result, bounded) {
+  const title = t("sci.solveUnconfirmed");
+  const reason = t(scienceMessageKeys.get(result.status) || "sci.goalMissed");
+  const advice = t(result.status === "domain_error" ? "sci.solveDomain" :
+    bounded ? "sci.solveBounds" : "sci.solveRetry");
+  const trial = result.value == null ? [] : [
+    [t("sci.solveTest") + " (" + result.target + ")", result.value],
+    [t("sci.solveLeft"), result.lft],
+    [t("sci.solveRight"), result.rgt],
+    [t("sci.solveDifference"), result.residual],
+  ];
+  const readings = [...trial,
+    [t("sci.solveIterations"), result.iterations],
+    [t("sci.method"), t(bounded ? "sci.solveInterval" : "sci.solveStart")],
+    [t("sci.tier"), result.arithmeticTier === "decimal34" ? "Decimal34" : result.arithmeticTier],
+  ].filter(([, value]) => value != null);
+  const notices = [...(result.warnings || []), ...(result.limitations || [])].map(message =>
+    scienceMessageKeys.has(message) ? t(scienceMessageKeys.get(message)) : String(message));
+  const text = [title, reason, advice, ...readings.map(row => row.join(" ")), ...notices].join(" · ");
+  const node = el("div", {
+    className: "book-results area-result", dataset: { solverStatus: result.status }, attrs: { dir: "auto" },
+  }, [
+    el("strong", { className: "area-warning", text: title }),
+    el("span", { text: reason }),
+    el("small", { text: advice }),
+  ]);
+  const meta = el("dl", { className: "area-readings" });
+  for (const [key, value] of readings) {
+    meta.append(el("dt", { text: key }), el("dd", { text: localizeDigits(String(value)), attrs: { dir: "ltr" } }));
+  }
+  const notes = notices.map(text => el("p", { className: "area-note", text }));
+  const details = el("details", { className: "area-details", attrs: { dir: "auto" } }, [
+    el("summary", { text: t("sci.areaDetails") }), meta, ...notes,
+  ]);
+  const companion = el("section", { className: "area-companion" }, [
+    node.cloneNode(true), meta.cloneNode(true), ...notes.map(item => item.cloneNode(true)),
+  ]);
+  return { text, node, details, companion, reviseSolver: true, localize: () => solverFailure(result, bounded) };
 }
 
 // Keep a failed accuracy check visible on the LCD, in History and
@@ -1204,6 +1247,8 @@ export function mountScienceForm(
     if (result) publish(kind, {...panelAnswer(), data:result});
   }
   function panelAnswer() {
+    if (kind === "equation" && result.target && result.converged === false)
+      return solverFailure(result, Boolean(readField("lower")));
     const answer = scienceAnswer(result, decimal, complexMode() === "polar" && polarResult);
     if (kind === "calculus" && ["gaussKronrod15", "tanhSinh"].includes(result.method)) {
       return integralAnswer(result, answer, readField("expression"), [readField("a"), readField("b")]);
@@ -1317,7 +1362,10 @@ export function mountScienceForm(
         if (capsule) saved.capsule = capsule({
           ...result, unit: submittedAngle, ...(args.bindings ? { bindings: args.bindings } : {}),
         });
-        if (submittedSettings && saved.capsule) {
+        if (kind === "equation" && opKey === "solver" && saved.capsule) {
+          saved.capsule.solverConverged = result.converged;
+        }
+        if ((submittedSettings || opKey === "solver") && saved.capsule) {
           // The instrument shows these warnings in the localized result itself.
           saved.capsule.warnings = saved.capsule.warnings.map(w =>
             scienceMessageKeys.has(w) ? t(scienceMessageKeys.get(w)) : w);

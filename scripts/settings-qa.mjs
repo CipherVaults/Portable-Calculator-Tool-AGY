@@ -11,6 +11,7 @@ import { verifyThemeLogos } from "./theme-logos-qa.mjs";
 import { verifySurfaces } from "./surface-qa.mjs";
 import { verifyProgrammerQueue } from "./programmer-queue-qa.mjs";
 import { verifyIntegrationLimits } from "./integration-limit-qa.mjs";
+import { verifySolverOutcomes } from "./solver-outcomes-qa.mjs";
 import { verifyNormalTails } from "./normal-tail-qa.mjs";
 import { verifyInstrumentSize } from "./instrument-size-qa.mjs";
 import { verifyInstrumentInput } from "./instrument-input-qa.mjs";
@@ -344,6 +345,7 @@ async function checkBrowserContexts() {
     () => verifyLauncherIcons(browser, server),
     () => verifyNormalTails(browser, server),
     () => verifyIntegrationLimits(browser, server),
+    () => verifySolverOutcomes(browser, server),
     () => verifyCompanionModes(browser, server),
     () => verifyComposition(browser, server),
     () => verifyInstrumentSpeech(browser, server),

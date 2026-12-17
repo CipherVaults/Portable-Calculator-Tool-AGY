@@ -689,7 +689,7 @@ export function initScientificTool({
       const relation = row.tool === "scientific" ? worksheetRelation(input?.capsule, savedFunctionGraph(input)) : " = ";
       formula.append(localizeDigits(source) + relation, el("strong", { text: localizeDigits(row.result) }));
       btn.replaceChildren(formula, el("span", { className: "companion-recall", text: t("platform.recall") }));
-      const notices = savedWarnings(input?.capsule);
+      const notices = savedWarnings(input?.capsule, row.result);
       if (notices.length)
         btn.append(el("span", { className: "companion-warning", text: notices.join(" · ") }));
     });
@@ -730,7 +730,7 @@ export function initScientificTool({
       const input = historySnapshot(r)?.inputs || r.inputs;
       const relation = r.tool === "scientific" ? worksheetRelation(input?.capsule, savedFunctionGraph(input)) : " = ";
       const source = r.tool === "scientific" && input?.expression ? savedWorksheetSource(r.expression, input) : r.expression;
-      const b = lcdButton([source + relation + r.result, ...savedWarnings(input?.capsule)].join(" · "), () => {
+      const b = lcdButton([source + relation + r.result, ...savedWarnings(input?.capsule, r.result)].join(" · "), () => {
         recallHistory(r);
       });
       b.dataset.historyIndex = String(i);
@@ -1328,6 +1328,15 @@ export function initScientificTool({
         row.append(button);
       }
       if (row.childElementCount) content.append(row);
+    }
+    if (kind === "equation" && answer?.reviseSolver) {
+      const action = lcdButton(t("sci.solveEdit"), () => {
+        changeTab("coefficients");
+        const lower = byId("sci-equation-lower");
+        (lower?.value ? lower : byId("sci-equation-x0"))?.focus();
+      });
+      action.dataset.solverEdit = "true";
+      content.append(el("div", { className: "distribution-reuse" }, [action]));
     }
     if (kind === "calculus" && answer?.reviseArea) {
       const action = lcdButton(t("sci.breaks"), () => {
@@ -3478,8 +3487,8 @@ export function initScientificTool({
       for (const controller of aux.values()) controller.refreshLocale?.();
       statLab?.refreshLocale();
       if (graphApp()) graph.refreshLocale();
-      const saved = results.get("distribution");
-      if (saved?.localize) {
+      for (const saved of [results.get("distribution"), results.get("equation")]) {
+        if (!saved?.localize) continue;
         const expanded = saved.details.open;
         Object.assign(saved, saved.localize());
         saved.details.open = expanded;

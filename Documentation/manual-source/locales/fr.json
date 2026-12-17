@@ -229,6 +229,7 @@
     "linear": "Pour {pair} et {pair2}, choisissez un système linéaire à deux inconnues. Entrez les lignes (1, 1) et (1, −1) dans A, puis 5 et 1 dans b. La solution est x = 3, y = 2. Vérifiez les deux équations.",
     "general": "Dans le solveur, entrez {linear}, sélectionnez x et résolvez. Le résultat vaut 6. Avec plusieurs inconnues, fixez toutes les valeurs sauf celle recherchée. Modifiez la valeur initiale ou les bornes pour chercher une autre racine. La recherche numérique peut en manquer.",
     "coefficients": "Pour {quintic}, saisir les six coefficients, y compris la constante. Les solutions sont 1, 2, 3, 4 et 5. Une valeur proche de 1 peut se terminer par une longue suite de 9. Le tableau arrondit les racines numériques.",
+    "unconfirmed": "{solveStatus} décrit le résultat de cette recherche. La valeur testée indique un point examiné. Pour `X² = 1`, la différence `X² − 1` vaut `3` en `−2` comme en `2`. Le solveur ne détecte donc aucun changement de signe. Choisissez {solveEdit}. Cherchez dans `[-2, 0]` pour obtenir `−1` et dans `[0, 2]` pour obtenir `1`.",
     "bound": "Dans {boundEq}, choisir V comme inconnue. Saisir {bindings} dans le champ des variables et partir de 1. Le résultat est 6. La valeur initiale guide la recherche. Les bornes inférieure et supérieure la limitent."
   },
   "inequalities": {

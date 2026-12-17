@@ -108,10 +108,12 @@ export function worksheetListItems(text) {
 // The LCD, companion and saved History must describe the same answer.
 // A result may have many displayed digits and still be an approximation.
 export function worksheetApproximate(capsule, graph) {
-  return Boolean(graph) || capsule?.exactness === "approximate";
+  // Solver entries already carry the relation beside the target variable.
+  return Boolean(graph) || (capsule?.solverConverged == null && capsule?.exactness === "approximate");
 }
 
 export function worksheetRelation(capsule, graph) {
+  if (!graph && capsule?.solverConverged != null) return " · ";
   return worksheetApproximate(capsule, graph) ? " ≈ " : " = ";
 }
 

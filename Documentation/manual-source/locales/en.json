@@ -229,6 +229,7 @@
     "linear": "For {pair} and {pair2}, choose a two-variable linear system. Enter rows (1, 1) and (1, −1) in A and 5, 1 in b. The solution is x = 3, y = 2. Check both equations.",
     "general": "In Solver, enter {linear}, choose x and solve. The answer is 6. For several unknowns, bind all except the target. Change the starting value or bounds to look for another root. A numerical search can miss roots.",
     "coefficients": "For {quintic}, enter all six coefficients, including the constant. The solutions are 1, 2, 3, 4 and 5. A result close to 1 can end in a long string of nines. The list below rounds numerical roots.",
+    "unconfirmed": "{solveStatus} describes this search. A test value is only a point the solver checked. For `X² = 1`, the difference `X² − 1` is `3` at both `−2` and `2`, so the solver sees no sign change. Choose {solveEdit}. Search `[-2, 0]` for `−1` and `[0, 2]` for `1`.",
     "bound": "In {boundEq}, choose V as the target. Enter {bindings} in the variables field and start at 1. The missing value is 6. A starting value guides the search. A lower and upper bound restrict it."
   },
   "inequalities": {

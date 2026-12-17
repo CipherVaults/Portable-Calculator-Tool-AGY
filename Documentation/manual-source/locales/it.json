@@ -229,6 +229,7 @@
     "linear": "Per {pair} e {pair2} scegli un sistema lineare a due incognite. Inserisci in A le righe (1, 1) e (1, −1) e in b i valori 5 e 1. La soluzione è x = 3, y = 2. Verifica entrambe le equazioni.",
     "general": "Nel risolutore inserisci {linear}, scegli x e risolvi. Ottieni 6. Con più incognite, assegna un valore a tutte tranne quella cercata. Cambia la stima iniziale o gli estremi per cercare un’altra radice. La ricerca numerica può perderne alcune.",
     "coefficients": "Per {quintic} inserisci tutti e sei i coefficienti, compreso il termine noto. Le soluzioni sono 1, 2, 3, 4 e 5. Un valore vicino a 1 può terminare con una lunga serie di nove. La tabella arrotonda le radici numeriche.",
+    "unconfirmed": "{solveStatus} si riferisce a questa ricerca. Il valore di prova indica solo un punto esaminato. Per `X² = 1`, la differenza `X² − 1` vale `3` sia in `−2` sia in `2`, quindi il risolutore non rileva un cambio di segno. Scegli {solveEdit}. Cerca in `[-2, 0]` per trovare `−1` e in `[0, 2]` per trovare `1`.",
     "bound": "In {boundEq} scegli V come incognita. Inserisci {bindings} nel campo delle variabili e parti da 1. Il risultato è 6. Il valore iniziale guida la ricerca. Gli estremi inferiore e superiore la delimitano."
   },
   "inequalities": {

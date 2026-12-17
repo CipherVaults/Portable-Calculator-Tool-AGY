@@ -229,6 +229,7 @@
     "linear": "Für {pair} und {pair2} wählen Sie ein lineares System mit zwei Unbekannten. Geben Sie in A die Zeilen (1, 1) und (1, −1) und in b die Werte 5 und 1 ein. Die Lösung ist x = 3, y = 2. Prüfen Sie beide Gleichungen.",
     "general": "Geben Sie im Solver {linear} ein, wählen Sie x und lösen Sie die Gleichung. Das Ergebnis ist 6. Belegen Sie alle weiteren Variablen mit Werten. Ändern Sie Startwert oder Grenzen, um eine andere Nullstelle zu suchen. Numerische Verfahren können Nullstellen übersehen.",
     "coefficients": "Gib für {quintic} alle sechs Koeffizienten einschließlich des konstanten Glieds ein. Die Lösungen sind 1, 2, 3, 4 und 5. Ein Wert nahe 1 kann mit einer langen Folge von Neunen enden. Die Tabelle rundet die numerisch bestimmten Nullstellen.",
+    "unconfirmed": "{solveStatus} bezieht sich auf diesen Suchlauf. Der Testwert zeigt, welche Stelle geprüft wurde. Bei `X² = 1` ergibt die Differenz `X² − 1` an beiden Grenzen `−2` und `2` den Wert `3`. Es gibt dort keinen Vorzeichenwechsel. Wählen Sie {solveEdit}. Im Intervall `[-2, 0]` finden Sie `−1`, in `[0, 2]` finden Sie `1`.",
     "bound": "Wähle in {boundEq} die Zielvariable V. Gib im Variablenfeld {bindings} ein und starte bei 1. Die Lösung ist 6. Der Startwert lenkt die Suche. Unter- und Obergrenze schränken sie ein."
   },
   "inequalities": {

@@ -229,6 +229,7 @@
     "linear": "Para {pair} e {pair2}, escolha um sistema linear com duas incógnitas. Digite as linhas (1, 1) e (1, −1) em A e os valores 5 e 1 em b. A solução é x = 3, y = 2. Confira as duas equações.",
     "general": "No solucionador, digite {linear}, escolha x e resolva. O resultado é 6. Com várias incógnitas, atribua valores a todas, exceto à procurada. Altere a estimativa inicial ou os limites para buscar outra raiz. A busca numérica pode deixar raízes de fora.",
     "coefficients": "Para {quintic}, digite os seis coeficientes, inclusive o termo constante. As soluções são 1, 2, 3, 4 e 5. Um valor próximo de 1 pode terminar com muitos noves. A tabela arredonda as raízes numéricas.",
+    "unconfirmed": "{solveStatus} descreve o resultado desta busca. O valor testado indica apenas um ponto avaliado. Em `X² = 1`, a diferença `X² − 1` vale `3` tanto em `−2` quanto em `2`, por isso o cálculo não detecta mudança de sinal. Escolha {solveEdit}. Busque em `[-2, 0]` para obter `−1` e em `[0, 2]` para obter `1`.",
     "bound": "Em {boundEq}, escolha V como incógnita. Digite {bindings} no campo de variáveis e comece em 1. O resultado é 6. O valor inicial orienta a busca. Os limites inferior e superior restringem o intervalo."
   },
   "inequalities": {

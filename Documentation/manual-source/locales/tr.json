@@ -229,6 +229,7 @@
     "linear": "{pair} ve {pair2} için iki bilinmeyenli doğrusal sistem seçin. A’ya (1, 1) ve (1, −1) satırlarını, b’ye 5 ve 1 yazın. Çözüm x = 3 ve y = 2 olur. İki denklemi de kontrol edin.",
     "general": "Çözücüye {linear} girin, x’i seçip çözün. Sonuç 6 olur. Çok bilinmeyenli bir denklemde aranan dışındaki değişkenlere değer verin. Başka kök aramak için başlangıcı veya sınırları değiştirin. Sayısal arama bazı kökleri atlayabilir.",
     "coefficients": "{quintic} için sabit terim dahil altı katsayının tümünü girin. Çözümler 1, 2, 3, 4 ve 5’tir. 1’e yakın bir değerin sonunda çok sayıda dokuz olabilir. Tablodaki sayısal kökler yuvarlanmıştır.",
+    "unconfirmed": "“{solveStatus}” iletisi bu aramanın sonucunu bildirir. Deneme değeri yalnızca kontrol edilen bir noktadır. `X² = 1` denkleminde `X² − 1` farkı hem `−2` hem de `2` için `3` olduğundan işaret değişimi algılanmaz. {solveEdit} seçeneğini kullanın. `−1` kökünü bulmak için `[-2, 0]`, `1` kökünü bulmak için `[0, 2]` aralığında arayın.",
     "bound": "{boundEq} için bilinmeyen olarak V’yi seçin. Değişkenler alanına {bindings} girin ve 1’den başlayın. Sonuç 6’dır. Başlangıç değeri aramayı yönlendirir. Alt ve üst sınırlar arama aralığını belirler."
   },
   "inequalities": {

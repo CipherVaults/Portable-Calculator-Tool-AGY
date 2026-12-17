@@ -367,6 +367,7 @@ export function renderBook(ctx) {
         body = p(c.first) + pair("equation", "x² − 4 = 0", "x₁ = −2 · x₂ = 2") +
           h("linear", "A · x = b") + p(c.linear) + h("solve", app("sci.solver")) + p(c.general) + p(c.bound) +
           pair("solver", "H = V × T · H = 12 · T = 2", "V = 6 · 12 − 12 = 0") +
+          p(c.unconfirmed, { solveStatus: app("sci.solveUnconfirmed"), solveEdit: app("sci.solveEdit") }) +
           h("polynomial", "x⁵") + p(c.coefficients) + appendices();
         break;
       case "inequalities":

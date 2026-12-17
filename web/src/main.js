@@ -1580,7 +1580,7 @@ async function boot() {
           el("bdi", { text: localizeDigits(guide), attrs: { dir: "ltr" } }),
           drawGuideParagraph(formula, input.capsule?.nextSeries),
         ])] : []),
-        ...savedWarnings(capsule).map(warning => el("div", { text: warning })),
+        ...savedWarnings(capsule, entry.result).map(warning => el("div", { text: warning })),
       ]),
       el("div", { className: "history-card-foot" }, [
         el("span", { className: "history-time num-ltr", text: formatLocalTimeHHMM(entry.timestampMs) }),
