@@ -2,7 +2,7 @@
 mod random;
 use crate::algebra::{self, solver, Complex};
 use crate::assurance::Assurance;
-use crate::formula::{invalid, parse_mode, Context, Expr, Result};
+use crate::formula::{invalid, parse_bound, Context, Expr, Result};
 use calc_num::{AngleUnit, Dec};
 use serde::{Deserialize, Serialize};
 
@@ -346,8 +346,8 @@ pub fn run(request: Request) -> Result<Output> {
             {
                 return Err(invalid("Invalid sequence bounds or variable."));
             }
-            let rule = parse_mode(&expression, true)?;
             let var = variable.to_ascii_uppercase();
+            let rule = parse_bound(&expression, true, &[var.as_str()])?;
             let mut values = Vec::new();
             let mut x = start;
             while if step.is_negative() {

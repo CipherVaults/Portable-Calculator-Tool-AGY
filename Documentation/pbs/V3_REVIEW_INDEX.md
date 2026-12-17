@@ -10,7 +10,7 @@ The baseline is [af77658](https://github.com/CipherVaults/Portable-Calculator-To
 
 | Label | Rows | Interpretation |
 | --- | ---: | --- |
-| Examples | 132 | One or more of 269 distinct case IDs appears in the two reports below. Check each assertion and surface before inferring coverage. |
+| Examples | 132 | One or more of 271 distinct case IDs appears in the two reports below. Check each assertion and surface before inferring coverage. |
 | Review | 52 | No named example from those reports has been linked. Separate interface tests, code inspection or an independent check may supply evidence. |
 | Future | 15 | The stated work is outside this v3 review. |
 
@@ -80,7 +80,7 @@ The baseline had 96 sprint cases, 547 engine comparisons, 645 screen observation
 
 | ID | Area | Link status | Named cases | Related check | Further exercise |
 | --- | --- | --- | --- | --- | --- |
-| MG-01 | Implicit multiplication precedence across views | Examples | `audit-mg01-calc`, `audit-mg01-trace`, `audit-mg01-table`, `audit-mg01-explore`, `audit-mg01-solve`, `audit-mg01-3d` | [scientific-continuation-qa.mjs](../../scripts/scientific-continuation-qa.mjs) | Follow one implicit product from keypad through every supported graph, table, recurrence, worksheet and solver. |
+| MG-01 | Implicit multiplication precedence across views | Examples | `audit-mg01-calc`, `audit-mg01-trace`, `audit-mg01-table`, `audit-mg01-explore`, `audit-mg01-solve`, `audit-mg01-3d`, `sheet-product-ui`, `recursion-product-ui` | [scientific-continuation-qa.mjs](../../scripts/scientific-continuation-qa.mjs) | Follow one implicit product from keypad through every supported graph, table, recurrence, worksheet and solver. |
 | MG-02 | Cusps and vertical tangents | Examples | `audit-mg02-abs`, `audit-mg02-absA`, `geo-function-cusp` | [graph-trace-qa.mjs](../../scripts/graph-trace-qa.mjs) | Check labels for an undefined derivative, a cusp and a vertical tangent, including a parameter update. |
 | MG-03 | Coincident curves with invalid regions | Examples | `audit-mg03-empty`, `audit-mg03-sqrt`, `audit-mg03-invx` | [graph-correction-qa.mjs](../../scripts/graph-correction-qa.mjs) | Check empty and disjoint domains before reporting a coincident interval or point. |
 | MG-04 | Initial index for cumulative sums | Examples | `audit-mg04-cumsum`, `bundle-recursion` | [manual-navigation-qa.mjs](../../scripts/manual-navigation-qa.mjs) | Compare first terms and sums from a nonzero start for explicit, first-order and second-order definitions. |

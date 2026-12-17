@@ -733,6 +733,31 @@ async function auxiliaryCases({ observe, open, tab, field, key, loc, read, page 
       { relative: c.rtol, absolute: c.atol },
     );
   }
+  await observe(
+    "sheet-product-ui",
+    "Divide by an implied product or an explicit product. Read a negative cube root from another cell.",
+    ["1", "9", "-8", "-2", "-800"],
+    async () => {
+      await open("sheet");
+      await tab("cells");
+      const seen = [];
+      for (const [address, source] of [
+        ["A6", "=6/2(1+2)"],
+        ["B6", "=6/2*(1+2)"],
+        ["C6", "-8"],
+        ["D6", "=C6^(1/3)"],
+        ["A7", "=1e2C6"],
+      ]) {
+        const cell = '[data-address="' + address + '"]';
+        await loc(cell).click();
+        await field("[data-field=source]", source);
+        await key("exe");
+        await loc(cell).filter({ hasText: /\S/ }).waitFor();
+        seen.push(await read(cell));
+      }
+      return seen;
+    },
+  );
   const fib = cases.find((c) => c.id === "fibonacci");
   if (fib)
     await observe(
@@ -762,6 +787,23 @@ async function auxiliaryCases({ observe, open, tab, field, key, loc, read, page 
     await loc(".lcd-content tbody tr:nth-child(11)").waitFor();
     return (await loc(".lcd-content tbody tr:last-child td").allTextContents()).slice(1);
   });
+  await observe(
+    "recursion-product-ui",
+    "n(n+1)+(-8)^(n/3) for n from 0 through 3, including running totals",
+    [[0, 1, 1], [1, 0, 1], [2, 10, 11], [3, 4, 15]],
+    async () => {
+      await open("recursion");
+      await tab("rule");
+      await field("[data-field=seeds]", "");
+      await field("[data-field=rhs]", "n(n+1)+(-8)^(n/3)");
+      await field("[data-field=count]", 4);
+      await key("exe");
+      await loc('[data-lcd-tab="table"] .lcd-content tbody tr:nth-child(4)').waitFor();
+      return loc(".lcd-content tbody tr").evaluateAll((rows) =>
+        rows.map((tr) => [...tr.cells].map((td) => td.textContent)),
+      );
+    },
+  );
   for (const [values, rel, expected] of [
     ["1,-5,6", "lt", "(2, 3)"],
     ["1,0,-1,0", "ge", "[-1, 0] ∪ [1, +∞)"],

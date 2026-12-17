@@ -1,6 +1,7 @@
 //! Expression lexer, recursive-descent parser, and stack-based bytecode compiler
 //! for deterministic `libm`-only `y = f(x)` evaluation.
 #![forbid(unsafe_code)]
+mod exponent;
 mod integration;
 mod levels;
 mod quadratic;
@@ -288,6 +289,10 @@ pub enum OpCode {
     Mul,
     Div,
     Pow,
+    /// A non-integer constant power proven to have an odd denominator.
+    OddPower {
+        odd_numerator: bool,
+    },
     Mod,
     Min,
     Max,
@@ -401,13 +406,13 @@ impl CompiledProgram {
                     sp -= 1;
                     stack[sp - 1] /= stack[sp];
                 }
-                OpCode::Pow => {
+                OpCode::Pow | OpCode::OddPower { .. } => {
                     if sp < 2 {
                         return f64::NAN;
                     }
                     sp -= 1;
                     let base = stack[sp - 1];
-                    stack[sp - 1] = libm::pow(base, stack[sp]);
+                    stack[sp - 1] = op.power(base, stack[sp]);
                     if base == 0.0 || stack[sp - 1] != 0.0 {
                         observed(index);
                     }
@@ -761,6 +766,7 @@ fn function_arity(name: &str) -> Option<(usize, OpCode)> {
 }
 
 struct Compiler<'a> {
+    exponents: Option<exponent::Exponents<'a>>,
     tokens: &'a [Token],
     variables: Option<[&'a str; 2]>,
     pos: usize,
@@ -823,6 +829,7 @@ impl<'a> Compiler<'a> {
             | OpCode::Mul
             | OpCode::Div
             | OpCode::Pow
+            | OpCode::OddPower { .. }
             | OpCode::Mod
             | OpCode::Min
             | OpCode::Max => {
@@ -830,6 +837,11 @@ impl<'a> Compiler<'a> {
             }
             _ => {}
         }
+        let op = if let Some(checker) = &mut self.exponents {
+            checker.track(op, span)
+        } else {
+            op
+        };
         self.ops.push(op);
         Ok(())
     }
@@ -1230,6 +1242,13 @@ pub(crate) fn compile_variables(
         ));
     }
     let mut compiler = Compiler {
+        exponents: tokens
+            .iter()
+            .any(|tok| {
+                matches!(&tok.kind, TokenKind::Caret)
+                    || matches!(&tok.kind, TokenKind::Ident(name) if name=="pow")
+            })
+            .then(|| exponent::Exponents::new(expression)),
         tokens: &tokens,
         variables,
         pos: 0,

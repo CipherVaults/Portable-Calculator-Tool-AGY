@@ -15,7 +15,7 @@ fn level_expression(ops: &[OpCode], value: f64) -> Option<(&[OpCode], Option<OpC
         start = start.checked_sub(1)?;
         need += match ops[start] {
             PushConst(_) | PushX | PushY => -1,
-            Add | Sub | Mul | Div | Pow | Mod | Min | Max => 1,
+            Add | Sub | Mul | Div | Pow | OddPower { .. } | Mod | Min | Max => 1,
             _ => 0,
         };
     }

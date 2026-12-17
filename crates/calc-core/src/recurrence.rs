@@ -172,7 +172,9 @@ pub fn table(req: Request) -> Result<Output> {
         {
             return Err(invalid("Invalid sequence name, order or seeds."));
         }
-        expressions.push(formula::parse(&r.rhs)?);
+        expressions.push(formula::parse_with(&r.rhs, true, &|name| {
+            matches!(name, "N" | "PI" | "TRUE" | "FALSE")
+        })?);
     }
 
     let mut same_gen_deps = vec![BTreeSet::new(); req.rules.len()];

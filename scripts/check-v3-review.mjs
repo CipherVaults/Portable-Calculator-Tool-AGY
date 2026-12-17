@@ -86,5 +86,5 @@ for (const line of doc("V3_REVIEW_INDEX.md").split("\n")) {
 }
 assert.deepEqual(keys, ids, "The review and matrix must name the same rows in order");
 assert.deepEqual(counts, { Examples: 132, Review: 52, Future: 15 });
-assert.equal(linked.size, 269);
+assert.equal(linked.size, 271);
 console.log("Review index OK", { revision, wasm, rows: keys.length, ...counts, linked: linked.size });

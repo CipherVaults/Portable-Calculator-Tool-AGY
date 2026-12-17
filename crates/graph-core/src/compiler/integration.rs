@@ -34,7 +34,12 @@ impl CompiledProgram {
         let unseen = program
             .ops
             .iter()
-            .map(|op| Cell::new(matches!(op, OpCode::Pow | OpCode::Exp)))
+            .map(|op| {
+                Cell::new(matches!(
+                    op,
+                    OpCode::Pow | OpCode::OddPower { .. } | OpCode::Exp
+                ))
+            })
             .collect();
         Integrand { program, unseen }
     }
@@ -63,7 +68,7 @@ impl CompiledProgram {
             ops.push(op);
             match op {
                 PushX | PushConst(_) | PushY => starts.push((i, ops.len() - 1)),
-                Mul | Div | Min | Max | Mod | Pow => {
+                Mul | Div | Min | Max | Mod | Pow | OddPower { .. } => {
                     starts.pop();
                 }
                 Add | Sub => {

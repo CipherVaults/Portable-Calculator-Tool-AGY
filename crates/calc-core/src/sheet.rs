@@ -286,7 +286,12 @@ fn inspect(
     let Some(raw) = source.strip_prefix('=') else {
         return Ok(Formula::default());
     };
-    let Ok(expression) = formula::parse(raw) else {
+    let Ok(expression) = formula::parse_with(raw, true, &|name| {
+        matches!(name, "PI" | "TRUE" | "FALSE")
+            || bindings.contains_key(name)
+            || (name.as_bytes().last().is_some_and(u8::is_ascii_digit)
+                && Address::parse(name).is_ok())
+    }) else {
         return Ok(Formula {
             invalid: true,
             ..Formula::default()
@@ -374,7 +379,9 @@ fn commit_entry(
     if let Ok(n) = Dec::parse(trimmed) {
         return (source.to_owned(), Value::Number(n));
     }
-    if let Ok(expr) = formula::parse_mode(trimmed, true) {
+    if let Ok(expr) = formula::parse_with(trimmed, true, &|name| {
+        matches!(name, "PI" | "TRUE" | "FALSE") || bindings.contains_key(name)
+    }) {
         if let Ok(n) = expr.evaluate(&ConstContext { angle, bindings }) {
             return (n.to_canonical_string(), Value::Number(n));
         }
@@ -413,7 +420,11 @@ fn translate(source: &str, from: Address, to: Address) -> Result<String> {
     let mut start = 0;
     let mut out = String::new();
     while pos < bytes.len() {
-        if !(bytes[pos].is_ascii_alphanumeric() || matches!(bytes[pos], b'$' | b'_')) {
+        if bytes[pos].is_ascii_digit() || bytes[pos] == b'.' {
+            pos = formula::number_end(bytes, pos);
+            continue;
+        }
+        if !(bytes[pos].is_ascii_alphabetic() || matches!(bytes[pos], b'$' | b'_')) {
             pos += 1;
             continue;
         }

@@ -157,7 +157,7 @@ impl CompiledProgram {
                 PushConst(v) => stack.push((v, 0.0)),
                 PushX => stack.push((x, 1.0)),
                 PushY => stack.push((0.0, 0.0)),
-                Add | Sub | Mul | Div | Pow | Mod | Min | Max => {
+                Add | Sub | Mul | Div | Pow | OddPower { .. } | Mod | Min | Max => {
                     let (Some((b, db)), Some((a, da))) = (stack.pop(), stack.pop()) else {
                         return SidedDual::NeedsFallback;
                     };
@@ -220,8 +220,8 @@ impl CompiledProgram {
                             }
                             (val, der)
                         }
-                        Pow => {
-                            let p = libm::pow(a, b);
+                        Pow | OddPower { .. } => {
+                            let p = op.power(a, b);
                             if !p.is_finite() {
                                 return SidedDual::DomainError;
                             }
@@ -233,7 +233,7 @@ impl CompiledProgram {
                                     if da == 0.0 {
                                         return SidedDual::NeedsFallback;
                                     }
-                                    if non_int && da * dir < 0.0 {
+                                    if op == Pow && non_int && da * dir < 0.0 {
                                         return SidedDual::DomainError;
                                     }
                                     if b < 0.0 {
@@ -246,17 +246,27 @@ impl CompiledProgram {
                                     } else if b == 1.0 {
                                         (0.0, da)
                                     } else {
-                                        // 0 < b < 1, approaching 0 from the valid side
-                                        let sign = if da > 0.0 { 1.0 } else { -1.0 };
+                                        // At a simple zero an even numerator folds the
+                                        // curve upward on both sides, irrespective of da.
+                                        let sign = if matches!(
+                                            op,
+                                            OddPower {
+                                                odd_numerator: false
+                                            }
+                                        ) {
+                                            dir
+                                        } else {
+                                            da.signum()
+                                        };
                                         (0.0, sign * f64::INFINITY)
                                     }
-                                } else if a < 0.0 && libm::floor(b) != b {
+                                } else if op == Pow && a < 0.0 && libm::floor(b) != b {
                                     return SidedDual::DomainError;
                                 } else {
                                     let der = if da == 0.0 {
                                         0.0
                                     } else {
-                                        b * libm::pow(a, b - 1.0) * da
+                                        op.power_slope(a, b) * da
                                     };
                                     if der.is_nan() {
                                         return SidedDual::NeedsFallback;
@@ -809,7 +819,7 @@ impl CompiledProgram {
                 PushConst(v) => stack.push((v, 0.)),
                 PushX => stack.push((x, 1.)),
                 PushY => stack.push((0., 0.)),
-                Add | Sub | Mul | Div | Pow | Mod | Min | Max => {
+                Add | Sub | Mul | Div | Pow | OddPower { .. } | Mod | Min | Max => {
                     let (Some((b, db)), Some((a, da))) = (stack.pop(), stack.pop()) else {
                         return f64::NAN;
                     };
@@ -818,14 +828,14 @@ impl CompiledProgram {
                         Sub => (a - b, da - db),
                         Mul => (a * b, da * b + a * db),
                         Div => (a / b, (da - db * (a / b)) / b),
-                        Pow => {
-                            let p = libm::pow(a, b);
+                        Pow | OddPower { .. } => {
+                            let p = op.power(a, b);
                             let slope = if db != 0. {
                                 p * (db * libm::log(a) + b * da / a)
                             } else if b == 0. {
                                 0.
                             } else {
-                                b * libm::pow(a, b - 1.) * da
+                                op.power_slope(a, b) * da
                             };
                             (p, slope)
                         }
