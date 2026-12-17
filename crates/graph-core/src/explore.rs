@@ -225,12 +225,14 @@ fn addresses(functions: &[FunctionSpec]) -> Vec<String> {
 }
 
 /// Resolve addressed Cartesian functions using the same substitution and cycle
-/// limits as Explore. Keep unaddressed expressions in their original spelling.
+/// limits as Explore. The solver must see the full domain of the selected
+/// row before it lays out its search grid or accepts integration bounds.
+/// A reference such as y1(x + 1) still checks its own transformed argument.
 pub(crate) fn solve_source(
     functions: &[FunctionSpec],
     selected: usize,
     bindings: &[(&str, f64)],
-) -> Result<String> {
+) -> Result<(String, [f64; 2])> {
     let ids = addresses(functions);
     let expression = &functions[selected].expression;
     let has_reference = expression
@@ -241,14 +243,15 @@ pub(crate) fn solve_source(
             .rfind('(')
             .is_some_and(|p| expression[p..].contains('='));
     if !has_reference && !has_suffix && bindings.is_empty() {
-        return Ok(expression.clone());
+        let domain = crate::sampler::curve_domain(&functions[selected], PlotType::Rect);
+        return Ok((expression.clone(), domain));
     }
     let rules = functions
         .iter()
         .map(|f| slot_rule(f, 1.0))
         .collect::<Vec<_>>();
     let selected_rule = rules[selected].as_ref().map_err(Clone::clone)?;
-    let mut expression = expand(
+    let expression = expand(
         selected_rule.source,
         &rules,
         &ids,
@@ -257,10 +260,10 @@ pub(crate) fn solve_source(
         0,
         Expansion::Solve(bindings),
     )?;
-    if has_suffix {
-        append_domain_gate(&mut expression, "x", selected_rule.domain);
-    }
-    Ok(expression)
+    let domain = selected_rule
+        .domain
+        .unwrap_or([f64::NEG_INFINITY, f64::INFINITY]);
+    Ok((expression, domain))
 }
 
 fn append_domain_gate(expression: &mut String, argument: &str, domain: Option<[f64; 2]>) {

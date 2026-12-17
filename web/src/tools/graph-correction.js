@@ -8,6 +8,9 @@ import { calculationNotice, scientificErrorMessage } from "./scientific-errors.j
 export function graphErrorText(error) {
   const message = error?.message || "";
   if (message === "Circular graph reference.") return t("graph.cyclic");
+  if (message === "Integral bounds exceed the selected curve domain.") return t("graph.areaRange");
+  if (message === "The selected curves have no common search interval in the window.") return t("graph.searchOverlap");
+  if (message === "The function is undefined at this coordinate.") return t("graph.pointDomain");
   if (message === "Inequalities and horizontal relations require a Cartesian slot.") return t("graph.relationType");
   if (error?.code === "coefficient_conflict") return t("graph.dynamicConflict");
   if (["Invalid graph suffix.", "Invalid graph number.", "Use two domain endpoints.", "Domain endpoints must increase."].includes(message))

@@ -296,6 +296,7 @@
     "graphSkip": "如果希望下次直接绘图，在{graphApp}中打开计算器的{settings}，关闭{prompt}。",
     "graphRange": "最低点为 {vertex}。在 {window} 中，{rangeX} 和 {rangeY} 可显示最低点和两个根。按 {exe} 绘制曲线。也可在 {tools} 打开范围编辑器。",
     "graphVisibility": "打开公式下方的{plotType}，关闭{visible}，然后按 {exe}。该行仍保留公式、颜色和线型。图像、表格和 CSV 会跳过这一行。隐藏 `y₁` 后，`y₂` 的编号保持不变。",
+    "graphDomains": "两个函数在交点处都必须有定义。计算面积时，两个函数在整个区间内都必须有定义。以 `y₁ = x` 和 `y₂ = 0 [1,2]` 为例，延长直线会在 `x = 0` 处相交，但该点在 `[1,2]` 之外，因此 `G-Solv` 找不到交点。从 `1` 到 `2` 的面积为 `1.5`。",
     "graphCompare": "使用{intersect}时，请显示两条 `y = f(x)` 形式的曲线。在 `G-Solv` 中选择 `y₁ = x + 1` 和 `y₂ = 2x`，交点为 `(1, 2)`。隐藏其中任何一条曲线都会结束比较。",
     "graphLists": "选择{list}和{column}，然后按{replace}。该列中的数值会覆盖所选列表的内容，请先确认列表编号。如果隐藏了该列，请先选择另一列再复制。要将列表用作表格的输入，请按{list} → `x`，再按 {exe}。",
     "graphRows": "在 {tools} 中选择 {table}。各个 x 值的列表为空时，起点 {minusTwo}、步长 {one}、行数 {five} 生成下表。零点为 {roots}。"

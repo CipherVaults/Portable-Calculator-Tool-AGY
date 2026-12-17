@@ -447,7 +447,7 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
     avoid.push({ x:cx-8, y:cy-8, width:16, height:16 });
     paintPlotTicks(ctx, { paths, avoid, width, height, textSize, palette:p, px, py }, ticks);
     paintRegionZoom(ctx, region, width, height, p);
-    if (sample) canvas.removeAttribute("aria-busy");
+    if (sample && !doc.loading) canvas.removeAttribute("aria-busy");
     return true;
   }
   if(doc.sketchMode && doc.sketchCursor) {
@@ -523,7 +523,7 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
       readout, formulas, ticks:avoid.slice(firstTick),
     });
   }
-  if (sample) canvas.removeAttribute("aria-busy");
+  if (sample && !doc.loading) canvas.removeAttribute("aria-busy");
   return true;
 }
 
@@ -688,33 +688,18 @@ export function createInstrumentGraph({
       }
     }
   }
-  function resolveBoundaryExpression(rawExpr, d) {
-    const trimmed = String(rawExpr || "").trim();
-    if (!trimmed) return { ok: false, reason: t("graph.noSolution") };
-    if (/^\s*x\s*(?:<=|>=|≤|≥|<|>|=)/i.test(trimmed)) {
+  // Strip only the outer relation. Both ranges and coefficient bindings
+  // belong to the Rust parser, just as they do when the graph is drawn.
+  function resolveBoundaryExpression(rawExpr) {
+    const body = rawExpr.trim();
+    if (/^x\s*[<>=≤≥]/i.test(body))
       return { ok: false, reason: t("graph.solveUnsupportedHorizontal") };
-    }
-    if (/\{|\[[^\]]*=/.test(trimmed)) {
+    if (/\{|\[[^\]]*=/.test(body))
       return { ok: false, reason: t("graph.solveUnsupportedFamily") };
-    }
-    let body = trimmed;
-    let domain = null;
-    const bracketAt = body.lastIndexOf("[");
-    if (bracketAt >= 0 && body.endsWith("]")) {
-      const inside = body.slice(bracketAt + 1, -1).split(",").map((s) => Number(s.trim()));
-      if (inside.length === 2 && inside.every(Number.isFinite) && inside[0] < inside[1]) {
-        domain = inside;
-        body = body.slice(0, bracketAt).replace(/,\s*$/, "").trim();
-      } else {
-        return { ok: false, reason: t("graph.solveUnsupported") };
-      }
-    }
-    const rel = /^\s*y\s*(<=|>=|≤|≥|<|>|=)\s*/i.exec(body);
-    const isInequality = Boolean(rel && rel[1] !== "=");
-    let rhs = rel ? body.slice(rel[0].length).trim() : body;
-    if (!rhs) return { ok: false, reason: t("graph.noSolution") };
-    rhs = substituteCoefficients(d, rhs);
-    return { ok: true, expression: rhs, isInequality, relation: rel?.[1] || "=", domain };
+    const rel = /^y\s*(<=|>=|≤|≥|<|>|=)\s*/i.exec(body);
+    const expression = rel ? body.slice(rel[0].length).trim() : body;
+    if (!expression) return { ok: false, reason: t("graph.noSolution") };
+    return { ok:true, expression, isInequality:Boolean(rel && rel[1] !== "=") };
   }
   const visibleRow = f => f?.enabled && f.expression.trim() !== "";
   const needsPair = name => name === "intersection" || name === "areaBetween";
@@ -730,48 +715,45 @@ export function createInstrumentGraph({
     if (!visibleRow(d.functions[d.selected]))
       d.selected = Math.max(0, d.functions.findIndex(visibleRow));
   }
-  function solveRow(d, row, actionName) {
+  function solveRow(row, actionName) {
     if (!visibleRow(row)) return { ok: false, reason: t("graph.noSolution") };
     if (row.plotType && row.plotType !== "rect") return { ok: false, reason: t("graph.solveUnsupported") };
-    const check = resolveBoundaryExpression(row.expression, d);
+    const check = resolveBoundaryExpression(row.expression);
     if (check.isInequality && ["integral", "areaBetween", "absoluteIntegral"].includes(actionName))
       return { ok: false, reason: t("graph.solveUnsupportedInequalityIntegral") };
     return check;
   }
   function assessSolveCapability(d, actionName) {
     const selected = d.functions[d.selected];
-    const selCheck = solveRow(d, selected, actionName);
+    const selCheck = solveRow(selected, actionName);
     if (!selCheck.ok) return { supported: false, reason: selCheck.reason };
     let otherFn = null;
     let otherCheck = null;
     if (needsPair(actionName)) {
       otherFn = d.functions.find(f => f.id === d.other && f.id !== selected.id && visibleRow(f));
       if (!otherFn) return { supported: false, reason: t("graph.needTwo") };
-      otherCheck = solveRow(d, otherFn, actionName);
+      otherCheck = solveRow(otherFn, actionName);
       if (!otherCheck.ok) return { supported: false, reason: otherCheck.reason };
     }
-    const composite = /\by(?:[1-9]|1\d|20)\b/i.test(selCheck.expression + (otherCheck?.expression || ""));
-    const solveFunctions = composite ? d.functions.map(functionWire) :
-      [{ id: selected.id, expression: selCheck.expression, enabled: true }];
-    if (!composite && otherFn && otherCheck?.ok)
-      solveFunctions.push({ id: otherFn.id, expression: otherCheck.expression, enabled: true });
-    const win = { ...d.window };
-    if (selCheck.domain) {
-      win.xMin = Math.max(win.xMin, selCheck.domain[0]);
-      win.xMax = Math.min(win.xMax, selCheck.domain[1]);
-      if (!(win.xMin < win.xMax)) return { supported: false, reason: t("graph.noSolution") };
-    }
+    // A mixed plot, a restricted expression or a reference must not change
+    // which rows the solver receives. Include hidden definitions for yN(x).
+    const solveFunctions = d.functions.map(row => {
+      const spec = functionWire(row);
+      if (row === selected) spec.expression = selCheck.expression;
+      else if (row === otherFn) spec.expression = otherCheck.expression;
+      return spec;
+    });
     return {
       supported: true,
       boundary: selCheck.isInequality || Boolean(otherCheck?.isInequality),
       request: {
         functions: solveFunctions,
         coefficients: coefficientBindings(d),
-        window: win,
+        window: d.window,
         angleUnit: d.angleUnit,
         selectedId: selected.id,
         action: actionName,
-        ...(["intersection", "areaBetween"].includes(actionName) ? { otherId: otherFn?.id } : {}),
+        ...(otherFn ? { otherId: otherFn.id } : {}),
         ...(["integral", "areaBetween", "absoluteIntegral"].includes(actionName)
           ? { bounds: d.bounds }
           : {}),
@@ -795,7 +777,7 @@ export function createInstrumentGraph({
     return reply.result;
   }
   function solveChoices(d, kind) {
-    return d.functions.flatMap((f, i) => solveRow(d, f, kind).ok
+    return d.functions.flatMap((f, i) => solveRow(f, kind).ok
       ? [[f.id, "y" + igSubscript(i) + " = " + f.expression]] : []);
   }
   function startSolution(d, action) {
@@ -805,22 +787,6 @@ export function createInstrumentGraph({
     d.showSolution = true;
     d.solutionIndex = 0;
     if (d.result) d.result.solution = null;
-  }
-  function solveRequest(d) {
-    const selected = d.functions[d.selected];
-    return {
-      functions: d.functions.map(functionWire),
-      coefficients: coefficientBindings(d),
-      window: d.window,
-      angleUnit: d.angleUnit,
-      selectedId: selected.id,
-      action: d.action,
-      ...(needsPair(d.action) ? { otherId: d.other } : {}),
-      ...(["integral", "areaBetween", "absoluteIntegral"].includes(d.action)
-        ? { bounds: d.bounds }
-        : {}),
-      ...(["xCal", "yCal"].includes(d.action) ? { input: d.input } : {}),
-    };
   }
   function exploreRequest(d,trace=d.trace) {
     return {functions:d.functions.map(functionWire),angleUnit:d.angleUnit,window:d.window,region:d.region,coefficient:d.coefficient,
@@ -835,6 +801,13 @@ export function createInstrumentGraph({
     d.error = "";
     d.issue = null;
     d.loading = token;
+    // A new solve can keep the previous curves on screen. Those pixels
+    // say nothing about whether the current sample and answer are ready.
+    for (const host of [lcd, companion]) {
+      for (const canvas of host?.querySelectorAll("canvas[data-instrument-graph]") || []) {
+        if (canvas.dataset.instrumentGraph === active) canvas.setAttribute("aria-busy", "true");
+      }
+    }
     if (!tracing(d)) clearTracePins(d);
     d.pinFull = false;
     const base = { functions: d.functions.map(functionWire), angleUnit: d.angleUnit };
@@ -892,19 +865,6 @@ export function createInstrumentGraph({
           /[\[{]|\by\d/i.test(f.xExpression || ""))))) {
         explore=await call("graph.explore", exploreRequest(d));
         sample={curves:explore.curves};table=explore.table;tracePoint=explore.tracePoint;
-        if (d.action) {
-          const capability = assessSolveCapability(d, d.action);
-          if (!capability.supported) {
-            solution = { error: capability.reason, points: [], intervals: [], polygons: [] };
-          } else {
-            try {
-              solution = await call("graph.solve", capability.request);
-              if (capability.boundary) solution = { ...solution, boundary: true };
-            } catch (err) {
-              solution = { error: String(err.message || err), points: [], intervals: [], polygons: [] };
-            }
-          }
-        }
       } else {
         const projected = active === "projected";
         const result = await Promise.all([
@@ -930,13 +890,6 @@ export function createInstrumentGraph({
         [sample, table] = result;
         const tp = result[2].values[selected];
         if (tp?.y != null) tracePoint = [tp.xCoordinate ?? at, tp.y];
-        if (d.action && !projected && (!d.functions[d.selected]?.plotType || d.functions[d.selected].plotType === "rect")) {
-          try {
-            solution = await call("graph.solve", solveRequest(d));
-          } catch (err) {
-            solution = { error: String(err.message || err), points: [], intervals: [], polygons: [] };
-          }
-        }
       }
       const failed = sample?.curves.find(c => c.error);
       if (failed) {
@@ -944,6 +897,19 @@ export function createInstrumentGraph({
         err.graphError = failed.error;
         err.curveId = failed.id;
         throw err;
+      }
+      if (active === "graph" && table && d.action && token === pending) {
+        const capability = assessSolveCapability(d, d.action);
+        if (!capability.supported) {
+          solution = { error: capability.reason, points: [], intervals: [], polygons: [] };
+        } else {
+          try {
+            solution = await call("graph.solve", capability.request);
+            if (capability.boundary) solution = { ...solution, boundary:true };
+          } catch (err) {
+            solution = { error: String(err.message || err), points: [], intervals: [], polygons: [] };
+          }
+        }
       }
       // A later arrow can supersede this cursor, but its predecessor may
       // still owe the user a mark. A fresh pins array closes that session.
@@ -2744,7 +2710,7 @@ export function createInstrumentGraph({
           "integral",
           "areaBetween", "absoluteIntegral",
         ].map((name) => {
-          const rows = dNow.functions.filter(visibleRow).map(f => solveRow(dNow, f, name));
+          const rows = dNow.functions.filter(visibleRow).map(f => solveRow(f, name));
           if (rows.filter(row => row.ok).length < (needsPair(name) ? 2 : 1)) {
             const reason = rows.find(row => !row.ok)?.reason ||
               t(needsPair(name) ? "graph.needTwo" : "graph.noSolution");

@@ -17,4 +17,14 @@ These changes are on the development branch. For the published build and its kno
 - The column picker remembers the chosen column by name as the table changes. If it disappears, the calculator asks for a new selection and leaves the destination list alone. A successful copy shows the column and the list number.
 - The manual shows how to hide and restore a row, compare curves and move numbers between a table and a list in all 12 languages.
 
+### Restricted domains and close crossings
+
+- **G-Solv** now applies both curves’ limits in either order. For `y₁ = x` and `y₂ = 0 [1,2]`, it reports no crossing. The area from 1 to 2 is 1.5. Asking for the area from −1 to 0 points out that the interval is outside the second curve. An unrelated vertical line no longer changes that decision.
+- A very short common interval gets the full search grid. If two closed ranges share only an endpoint, G-Solv compares the two values there directly. A formula such as `y₁(x + 1)` still checks the input to `y₁` after the shift.
+- Improved the test for overlapping curves. The parallel lines `x` and `x + 1e-12` no longer appear identical. Two roots a few billionths apart can remain separate in a narrow window. Scaling a curve by `1e-200` no longer hides sign changes just because multiplying two samples would round to zero.
+- When a previous plot stays visible, the calculator now keeps it marked as busy for assistive technology until it draws the new result. A fast redraw could previously signal that an intersection was ready while the calculation was still running.
+- The calculator explains out-of-range requests in all 12 languages. If a search ends without a match, the message now says that no solution was found. The manual now includes a worked example. Sampling still cannot guarantee every solution, and differences lost when values round to the same number may remain invisible.
+
+[Solver regression tests](../crates/pcalc-api/tests/graph_wave_1.rs) · [Native and web comparisons](../scripts/check-wasm.mjs)
+
 [Line template tests](../scripts/graph-lines-qa.mjs) · [Row and list tests](../scripts/graph-rows-qa.mjs) · [Review index](pbs/V3_REVIEW_INDEX.md)

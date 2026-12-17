@@ -970,6 +970,39 @@ async function main() {
   const instrumentCases = JSON.parse(
     readFileSync(join(ROOT, "crates/pcalc-api/tests/fixtures/instrument.json"), "utf8")
   );
+  // Keep these additive probes separate from the inherited instrument fixture.
+  // Both selected-row orders must use the same interval before sampling.
+  const domainWindow = {xMin:-3, xMax:3, yMin:-4, yMax:4};
+  for (const [selectedId, otherId] of [["f1", "f2"], ["f2", "f1"]]) {
+    const narrow = {
+      window:domainWindow, action:"intersection", selectedId, otherId,
+      functions:[{id:"f1", expression:"x-1.000002"}, {id:"f2", expression:"0 [1.000001,1.000003]"}],
+    };
+    const crossing = {
+      ...narrow,
+      functions:[{id:"f1", expression:"x", xMax:1.75}, {id:"f2", expression:"0, [1,2]", xMin:0.5}],
+    };
+    const checkPair = (left, right, path, expected) => ({
+      op:"graph.solve",
+      req:{...narrow,functions:[{id:"f1",expression:left},{id:"f2",expression:right}]},
+      path, expected,
+    });
+    instrumentCases.push(
+      checkPair("x [0,1]", "1 [1,2]", "/result/points", [[1,1]]),
+      checkPair("x", "x+1e-12", "/result/intervals", []),
+      checkPair("x-2e-12", "0 [1e-12,4e-12]", "/result/points", [[2e-12,0]]),
+      checkPair("(x-1.000000001)*(x-1.000000003)", "0 [1.0000000005,1.0000000035]",
+        "/result/points", [[1.000000001,0],[1.000000003,0]]),
+      checkPair("1e-200*(x-1.00001)", "0 [1,2]", "/result/points", [[1.00001,0]]),
+      checkPair("1e-200*(floor(x)-0.5)", "0 [0,2]", "/result/points", []),
+      {op:"graph.solve", req:narrow, path:"/result/points/0/0", expected:1.000002, tol:1e-10},
+      {op:"graph.solve", req:crossing, path:"/result/coverage", expected:[1, 1.75]},
+      {op:"graph.solve", req:{...crossing, action:"areaBetween", bounds:[1.75,1]},
+        path:"/result/integral", expected:1.03125, tol:1e-10},
+      {op:"graph.solve", req:{...crossing, action:"areaBetween", bounds:[0.999999,1]},
+        path:"/error/code", expected:"domain_error"},
+    );
+  }
   const calcGoldens = getCalcGoldenCases();
 
   const tzDigests = [];

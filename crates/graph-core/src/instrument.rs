@@ -339,10 +339,12 @@ fn zeros(eval: &impl Fn(f64) -> f64, a: f64, b: f64, integral_cuts: bool) -> (Ve
         eval(x)
     };
     let mut insert = |x: f64| {
-        if roots
-            .iter()
-            .all(|old: &f64| (*old - x).abs() > 1e-8 * (1.0 + (b - a).abs()))
-        {
+        // Duplicate refinements scale with this search span. A fixed
+        // coordinate floor can merge every root of a short interval.
+        if roots.iter().all(|old: &f64| {
+            let roundoff = 2.0 * f64::EPSILON * x.abs().max(old.abs());
+            (*old - x).abs() > (1e-8 * (b - a).abs()).max(roundoff)
+        }) {
             roots.push(x);
         }
     };
@@ -359,7 +361,14 @@ fn zeros(eval: &impl Fn(f64) -> f64, a: f64, b: f64, integral_cuts: bool) -> (Ve
         if v == 0.0 {
             insert(x);
         }
-        if prev.1.is_finite() && v.is_finite() && prev.1 * v < 0.0 {
+        // Multiplication can underflow to signed zero even for two
+        // normal, nonzero values on opposite sides of a crossing.
+        if prev.1.is_finite()
+            && v.is_finite()
+            && prev.1 != 0.0
+            && v != 0.0
+            && prev.1.is_sign_negative() != v.is_sign_negative()
+        {
             let (mut lo, mut hi) = (prev.0, x);
             for _ in 0..60 {
                 let mid = lo + (hi - lo) * 0.5;
@@ -379,7 +388,11 @@ fn zeros(eval: &impl Fn(f64) -> f64, a: f64, b: f64, integral_cuts: bool) -> (Ve
                 }
             }
             let candidate = lo + (hi - lo) * 0.5;
-            if f(candidate).abs() <= ROOT_TOLERANCE * prev.1.abs().min(v.abs()).max(1.0) {
+            // A step which merely changes sign should not become a root
+            // when the entire expression is multiplied by a small number.
+            let tolerance =
+                (ROOT_TOLERANCE * prev.1.abs().max(v.abs())).min(0.25 * prev.1.abs().min(v.abs()));
+            if f(candidate).abs() <= tolerance {
                 insert(candidate);
             }
         }
@@ -415,6 +428,7 @@ fn zeros(eval: &impl Fn(f64) -> f64, a: f64, b: f64, integral_cuts: bool) -> (Ve
 
 const SEARCH_INTERVALS: u32 = 512;
 const ROOT_TOLERANCE: f64 = 1e-9;
+const COINCIDENCE_TOLERANCE: f64 = 4.0 * f64::EPSILON;
 
 pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
     use Action::*;
@@ -439,7 +453,8 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
     };
     let bindings = coefficient_bindings(&req.coefficients)?;
     let (main_index, main) = lookup(&req.selected_id)?;
-    let source = crate::explore::solve_source(&req.functions, main_index, &bindings)?;
+    let (source, [mut lower, mut upper]) =
+        crate::explore::solve_source(&req.functions, main_index, &bindings)?;
     let f = compile_bound(&source, req.angle_unit, &bindings)?;
     if matches!(req.action, Intersection | AreaBetween) != req.other_id.is_some()
         || matches!(req.action, Integral | AbsoluteIntegral | AreaBetween) != req.bounds.is_some()
@@ -449,16 +464,14 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
             "The selected action has missing or inapplicable arguments.",
         ));
     }
-    let mut lower = main.x_min.unwrap_or(f64::NEG_INFINITY);
-    let mut upper = main.x_max.unwrap_or(f64::INFINITY);
     let other = if let Some(id) = &req.other_id {
         if id == &req.selected_id {
             return Err(domain("Select two distinct curve IDs."));
         }
-        let (index, spec) = lookup(id)?;
-        lower = lower.max(spec.x_min.unwrap_or(f64::NEG_INFINITY));
-        upper = upper.min(spec.x_max.unwrap_or(f64::INFINITY));
-        let source = crate::explore::solve_source(&req.functions, index, &bindings)?;
+        let (index, _) = lookup(id)?;
+        let (source, [lo, hi]) = crate::explore::solve_source(&req.functions, index, &bindings)?;
+        lower = lower.max(lo);
+        upper = upper.min(hi);
         Some(compile_bound(&source, req.angle_unit, &bindings)?)
     } else {
         None
@@ -467,7 +480,9 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
     if matches!(req.action, Maximum | Minimum | Root | XCal | Intersection) {
         win.x_min = win.x_min.max(lower);
         win.x_max = win.x_max.min(upper);
-        if win.x_min >= win.x_max {
+        if win.x_min > win.x_max
+            || (win.x_min == win.x_max && matches!(req.action, Maximum | Minimum))
+        {
             return Err(domain(
                 "The selected curves have no common search interval in the window.",
             ));
@@ -545,6 +560,24 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
             }
             res.work = sampled.sample_count;
         }
+        Root | XCal | Intersection if win.x_min == win.x_max => {
+            // Closed ranges can meet at just one coordinate. Evaluate it
+            // once instead of building a grid of identical samples.
+            let x = win.x_min;
+            let y = f.eval(x);
+            let target = other
+                .as_ref()
+                .map_or(req.input.unwrap_or(0.0), |g| g.eval(x));
+            if y.is_finite() && y == target {
+                res.points.push([x, y]);
+            }
+            res.assurance.method = "direct_evaluation";
+            res.assurance.limitations = &["Values are rounded to binary64 precision."];
+            res.assurance.convergence = "not_applicable";
+            res.tolerance = 0.0;
+            res.tolerance_kind = "exact_binary64_comparison";
+            res.work = if other.is_some() { 2 } else { 1 };
+        }
         Root | XCal | Intersection => {
             res.search_intervals = SEARCH_INTERVALS;
             if let Some(g) = other.as_ref().filter(|_| req.action == Intersection) {
@@ -552,7 +585,7 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
                     coincident_common_domain(&f, g, win)
                 {
                     res.assurance.method = "sampled_common_domain";
-                    res.tolerance = 1e-11;
+                    res.tolerance = COINCIDENCE_TOLERANCE;
                     res.tolerance_kind = "scaled_coincidence_check";
                     res.intervals = dom_intervals.iter().map(|iv| [iv.start, iv.end]).collect();
                     res.domain_intervals = dom_intervals;
@@ -699,6 +732,12 @@ fn coincident_common_domain(
     let mut gx = Vec::with_capacity(N + 1);
     let mut defined = Vec::with_capacity(N + 1);
     let mut defined_count = 0usize;
+    // A tolerance in graph units can mark two separate parallel lines as
+    // coincident. Compare at the scale of the evaluated values, and require
+    // at least one exact agreement even when the roundoff is small.
+    let agrees =
+        |vf: f64, vg: f64| (vf - vg).abs() <= COINCIDENCE_TOLERANCE * vf.abs().max(vg.abs());
+    let mut exact = identical_ops;
     let mut mismatch = false;
 
     for i in 0..=N {
@@ -713,12 +752,8 @@ fn coincident_common_domain(
         let ok = vf.is_finite() && vg.is_finite();
         if ok {
             defined_count += 1;
-            if !identical_ops {
-                let scale = 1.0 + vf.abs().max(vg.abs());
-                if (vf - vg).abs() > 1e-11 * scale {
-                    mismatch = true;
-                }
-            }
+            exact |= vf == vg;
+            mismatch |= !identical_ops && !agrees(vf, vg);
         }
         xs.push(x);
         fx.push(vf);
@@ -730,7 +765,7 @@ fn coincident_common_domain(
         return None;
     }
 
-    // Verify algebraic coincidence on 32 golden-ratio interior probes when ops differ.
+    // Check 32 off-grid points for differences hidden by the regular grid.
     const PHI_FRAC: f64 = 0.618_033_988_749_894_9;
     let mut probe_defined = 0usize;
     for k in 0..32 {
@@ -741,16 +776,14 @@ fn coincident_common_domain(
         work += if identical_ops { 1 } else { 2 };
         if vf.is_finite() && vg.is_finite() {
             probe_defined += 1;
-            if !identical_ops {
-                let scale = 1.0 + vf.abs().max(vg.abs());
-                if (vf - vg).abs() > 1e-11 * scale {
-                    return None;
-                }
+            exact |= vf == vg;
+            if !identical_ops && !agrees(vf, vg) {
+                return None;
             }
         }
     }
 
-    if !identical_ops && (defined_count + probe_defined) < 16 {
+    if !exact || (!identical_ops && (defined_count + probe_defined) < 16) {
         return None;
     }
 
@@ -782,13 +815,12 @@ fn coincident_common_domain(
             }
         }
         let mut boundary = 0.5 * (x_good + x_bad);
-        if boundary.abs() <= 1e-12 * span.max(1.0)
-            && (x_good.min(x_bad)..=x_good.max(x_bad)).contains(&0.0)
+        if boundary.abs() <= 1e-12 * span && (x_good.min(x_bad)..=x_good.max(x_bad)).contains(&0.0)
         {
             boundary = 0.0;
-        } else if (boundary - a).abs() <= 1e-12 * span.max(1.0) {
+        } else if (boundary - a).abs() <= 1e-12 * span {
             boundary = a;
-        } else if (boundary - b).abs() <= 1e-12 * span.max(1.0) {
+        } else if (boundary - b).abs() <= 1e-12 * span {
             boundary = b;
         }
         *work += if identical_ops { 1 } else { 2 };
@@ -899,7 +931,7 @@ fn coincident_common_domain(
             return None;
         }
         let mut x_pole = 0.5 * (lo + hi);
-        if x_pole.abs() <= 1e-11 * span.max(1.0) && x0 <= 0.0 && 0.0 <= x1 && !both_ok(0.0) {
+        if x_pole.abs() <= 1e-11 * span && x0 <= 0.0 && 0.0 <= x1 && !both_ok(0.0) {
             x_pole = 0.0;
         }
         Some(clean_zero_coord(x_pole))
@@ -919,7 +951,7 @@ fn coincident_common_domain(
                          start_inc: bool,
                          end: f64,
                          end_inc: bool| {
-        if end > start + 1e-13 * span.max(1.0) {
+        if end > start + 1e-13 * span {
             intervals.push(DomainInterval {
                 start: clean_zero_coord(start),
                 end: clean_zero_coord(end),

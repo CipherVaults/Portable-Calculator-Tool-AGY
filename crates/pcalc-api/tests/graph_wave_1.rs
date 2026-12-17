@@ -252,6 +252,170 @@ fn addressed_solves_respect_local_coefficients_domains_and_family_ambiguity() {
     close(&result("graph.solve", q)["points"][0][1], -0.998);
 }
 
+#[test]
+fn solve_domain_uses_the_overlap_in_either_curve_order() {
+    let base = json!({
+        "functions":[
+            {"id":"f1","expression":"x","xMin":-2,"xMax":1.75},
+            {"id":"f2","expression":"0, [1, 2]","xMin":0.5,"xMax":2.5}
+        ],
+        "window":window(), "action":"intersection"
+    });
+    for (first, second) in [("f1", "f2"), ("f2", "f1")] {
+        let mut q = base.clone();
+        q["selectedId"] = json!(first);
+        q["otherId"] = json!(second);
+        let crossing = result("graph.solve", q.clone());
+        assert_eq!(crossing["coverage"], json!([1.0, 1.75]));
+        assert_eq!(crossing["points"], json!([]));
+        assert_eq!(crossing["intervals"], json!([]));
+        q["action"] = json!("areaBetween");
+        for bounds in [[-1.0, 0.0], [1.75, 1.750001], [0.999999, 1.0], [0.5, 0.5]] {
+            q["bounds"] = json!(bounds);
+            let bad = run("graph.solve", q.clone());
+            assert_eq!(bad["error"]["code"], "domain_error", "{bad}");
+            assert_eq!(
+                bad["error"]["message"],
+                "Integral bounds exceed the selected curve domain."
+            );
+        }
+        for bounds in [[1.0, 1.75], [1.75, 1.0]] {
+            q["bounds"] = json!(bounds);
+            close(&result("graph.solve", q.clone())["integral"], 1.03125);
+        }
+    }
+}
+
+#[test]
+fn solve_domain_finds_a_narrow_crossing_and_keeps_endpoints() {
+    let mut q = json!({
+        "functions":[{"id":"f1","expression":"x-1.000002"},
+            {"id":"f2","expression":"0 [1.000001,1.000003]"}],
+        "window":window(), "action":"intersection","selectedId":"f1","otherId":"f2"
+    });
+    for (first, second) in [("f1", "f2"), ("f2", "f1")] {
+        q["selectedId"] = json!(first);
+        q["otherId"] = json!(second);
+        let crossing = result("graph.solve", q.clone());
+        assert_eq!(crossing["coverage"], json!([1.000001, 1.000003]));
+        assert_eq!(crossing["points"].as_array().unwrap().len(), 1);
+        close(&crossing["points"][0][0], 1.000002);
+    }
+    q["functions"][0]["expression"] = json!("x - 1");
+    q["functions"][1]["expression"] = json!("0 [1, 2]");
+    close(&result("graph.solve", q.clone())["points"][0][0], 1.0);
+    q["functions"][0]["xMax"] = json!(-1);
+    assert_eq!(run("graph.solve", q)["error"]["code"], "domain_error");
+}
+
+#[test]
+fn solve_domain_limits_one_curve_without_moving_its_references() {
+    let mut q = json!({
+        "functions":[{"id":"f1","expression":"x [1,2]","enabled":false},
+            {"id":"f2","expression":"y1(x+1) - 1.5 [0.25,0.75]"}],
+        "window":window(), "action":"root","selectedId":"f2"
+    });
+    let root = result("graph.solve", q.clone());
+    assert_eq!(root["coverage"], json!([0.25, 0.75]));
+    close(&root["points"][0][0], 0.5);
+    q["action"] = json!("yCal");
+    q["input"] = json!(0.25);
+    close(&result("graph.solve", q.clone())["points"][0][1], -0.25);
+    q["input"] = json!(0.1);
+    assert_eq!(
+        run("graph.solve", q.clone())["error"]["code"],
+        "domain_error"
+    );
+    q["functions"][1]["expression"] = json!("y1(x+1) - 1.5 [−1,1]");
+    q["input"] = json!(-0.5);
+    assert_eq!(run("graph.solve", q)["error"]["code"], "domain_error");
+}
+
+#[test]
+fn solve_domain_compares_one_shared_endpoint_without_inventing_an_interval() {
+    let mut q = json!({
+        "functions":[{"id":"f1","expression":"x [0,1]"},
+            {"id":"f2","expression":"1 [1,2]"}],
+        "window":window(), "action":"intersection"
+    });
+    for (first, second) in [("f1", "f2"), ("f2", "f1")] {
+        q["selectedId"] = json!(first);
+        q["otherId"] = json!(second);
+        let crossing = result("graph.solve", q.clone());
+        assert_eq!(crossing["points"], json!([[1.0, 1.0]]));
+        assert_eq!(crossing["coverage"], json!([1.0, 1.0]));
+        assert_eq!(crossing["searchIntervals"], 0);
+        assert_eq!(crossing["intervals"], json!([]));
+        assert_eq!(crossing["method"], "direct_evaluation");
+    }
+    for rhs in ["1.000000000001 [1,2]", "sqrt(-x) [1,2]"] {
+        q["functions"][1]["expression"] = json!(rhs);
+        assert_eq!(result("graph.solve", q.clone())["points"], json!([]));
+    }
+    let mut single = json!({"functions":[{"id":"f1","expression":"x - 1 [0,1]"}],
+        "window":{"xMin":1,"xMax":3,"yMin":-3,"yMax":3}, "action":"root", "selectedId":"f1"});
+    assert_eq!(
+        result("graph.solve", single.clone())["points"],
+        json!([[1.0, 0.0]])
+    );
+    single["action"] = json!("xCal");
+    single["input"] = json!(1.0);
+    assert_eq!(result("graph.solve", single)["points"], json!([]));
+}
+
+#[test]
+fn solve_domain_does_not_flatten_a_narrow_search_to_one_point_or_one_curve() {
+    let mut q = json!({"functions":[{"id":"f1","expression":"x"},
+        {"id":"f2","expression":"x [0,1e-13]"}], "window":window(),
+        "action":"intersection","selectedId":"f1","otherId":"f2"});
+    let same = result("graph.solve", q.clone());
+    assert_eq!(same["intervals"], json!([[0.0, 1e-13]]));
+    assert_eq!(same["points"], json!([]));
+    for (a, b) in [
+        ("x", "x+1e-12"),
+        ("1e12", "1000000000001"),
+        ("x - 1", "0 [1.000000000001,1.000000000002]"),
+    ] {
+        q["functions"][0]["expression"] = json!(a);
+        q["functions"][1]["expression"] = json!(b);
+        let no_crossing = result("graph.solve", q.clone());
+        assert_eq!(no_crossing["points"], json!([]), "{a} and {b}");
+        assert_eq!(no_crossing["intervals"], json!([]), "{a} and {b}");
+    }
+    q["functions"][0]["expression"] = json!("x-2e-12");
+    q["functions"][1]["expression"] = json!("0 [1e-12,4e-12]");
+    let tiny = result("graph.solve", q.clone());
+    assert_eq!(tiny["points"], json!([[2e-12, 0.0]]));
+    assert_eq!(tiny["intervals"], json!([]));
+    q["functions"][0]["expression"] = json!("(x-1.000000001)*(x-1.000000003)");
+    q["functions"][1]["expression"] = json!("0 [1.0000000005,1.0000000035]");
+    let pair = result("graph.solve", q);
+    assert_eq!(
+        pair["points"],
+        json!([[1.000000001, 0.0], [1.000000003, 0.0]])
+    );
+}
+
+#[test]
+fn solve_domain_sign_changes_survive_scaling_and_reject_jumps() {
+    let mut q = json!({"functions":[{"id":"f1","expression":"x"}],
+        "window":window(),"action":"root","selectedId":"f1"});
+    for scale in ["1", "1e-200", "1e200"] {
+        q["functions"][0]["expression"] = json!(format!("{scale}*(x-1.00001) [1,2]"));
+        assert_eq!(
+            result("graph.solve", q.clone())["points"],
+            json!([[1.00001, 0.0]]),
+            "{scale}"
+        );
+        q["functions"][0]["expression"] = json!(format!("{scale}*(floor(x)-0.5) [0,2]"));
+        assert_eq!(
+            result("graph.solve", q.clone())["points"],
+            json!([]),
+            "jump at {scale}"
+        );
+    }
+}
+
 fn dynamic_request(expression: &str) -> Value {
     json!({"functions":[{"id":"f1","expression":expression}],
         "parameter":{"id":"A","start":-1,"end":1,"step":1},

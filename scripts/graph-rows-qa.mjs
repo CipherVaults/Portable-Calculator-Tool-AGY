@@ -76,6 +76,14 @@ export async function verifyGraphRows(browser, server, languages = ["en", "ar", 
             const q = JSON.parse(message.req);
             window.solves.push([q.action, q.selectedId, q.otherId]);
           }
+          if (window.holdGraph && message?.op === window.holdGraph) {
+            window.resumeGraph = next => {
+              window.resumeGraph = null;
+              window.holdGraph = next;
+              send.call(this, message, ...args);
+            };
+            return;
+          }
           return send.call(this, message, ...args);
         };
         // Keep this test independent of the person's system clipboard.
@@ -101,7 +109,20 @@ export async function verifyGraphRows(browser, server, languages = ["en", "ar", 
       assert.deepEqual(await choices(), ["f2", "f1"]);
       await control("other").selectOption("f2");
       assert.deepEqual(await choices(), ["f1", "f2"]);
+      // Reusing a curve does not mean the new intersection is ready. Hold
+      // each real request separately, even on machines with a fast worker.
+      await page.evaluate(() => { window.holdGraph = "graph.sample"; });
       await key("exe");
+      for (const next of ["graph.solve", null]) {
+        await page.waitForFunction(() => !!window.resumeGraph);
+        const interim = await lcd.evaluate(async host => {
+          await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
+          const plot = host.querySelector(".ig-canvas");
+          return [window.holdGraph, plot?.getAttribute("aria-busy"), !!host.querySelector(".ig-readout")];
+        });
+        assert.deepEqual(interim, [next ? "graph.sample" : "graph.solve", "true", false], lang + " pending comparison");
+        await page.evaluate(op => window.resumeGraph(op), next);
+      }
       await plot();
       assert.deepEqual((await solves()).at(-1), ["intersection", "f1", "f2"]);
       const result = lcd.locator(".ig-readout");
@@ -200,8 +221,63 @@ export async function verifyGraphRows(browser, server, languages = ["en", "ar", 
       await table("x / y,x1,y3", "-1,1,2");
       await edit({relation0:"y=",y0:"x"});
       await table("x,y₁,y₃,dy₁/dx,dy₃/dx", "-1,-1,2,1,-1");
+      // G-Solv must search the common domain even when a relation in an
+      // unrelated row selects the mixed-graph rendering path.
+      const compare = async (name, first, expected) => {
+        await solve(name, ["f1","f2"]);
+        await control("selected").selectOption(first);
+        await key("exe");
+        await plot();
+        assert.equal(await result.innerText(), expected, lang + " " + first + " " + name);
+        assert.ok(await result.evaluate(n => {
+          const b = n.getBoundingClientRect(), host = n.closest(".ig-plot").getBoundingClientRect();
+          return b.height > 0 && b.top >= host.top - 1 && b.bottom <= host.bottom + 1 &&
+            b.left >= host.left - 1 && b.right <= host.right + 1;
+        }), lang + " readout");
+      };
+      await edit({enabled1:"yes", y1:"0 [1,2]", y2:""});
+      for (const first of ["f1", "f2"]) {
+        await compare("graph.intersect", first, t["graph.noSolution"]);
+        await compare("lcd.areaBetween", first, t["graph.areaRange"]);
+      }
+      await edit({y1:"0", xMin1:"1", xMax1:"2"});
+      await compare("graph.intersect", "f1", t["graph.noSolution"]);
+      await edit({relation2:"x=", y2:"1"});
+      await compare("graph.intersect", "f1", t["graph.noSolution"]);
+      await compare("lcd.areaBetween", "f2", t["graph.areaRange"]);
+      await edit({xMax0:"-1"});
+      await compare("graph.intersect", "f1", t["graph.searchOverlap"]);
+      await tool("G-Solv");
+      await menuButton(t["graph.intercept"]);
+      await control("selected").selectOption("f1");
+      await key("exe");
+      await plot();
+      assert.equal(await result.innerText(), t["graph.pointDomain"]);
+      await edit({xMax0:"", xMin1:"", xMax1:"", y1:"0 [-1,1]"});
+      await solve("graph.intersect", ["f1","f2"]);
+      await key("exe");
+      await plot();
+      assert.match(await result.innerText(), /\([0٠], [0٠]\)/);
+      await solve("lcd.areaBetween", ["f1","f2"]);
+      await key("exe");
+      await plot();
+      assert.match(await result.innerText(), /∫ = [0٠][.٫][5٥]/);
+      await edit({y1:"0 [1,2]"});
+      await solve("lcd.areaBetween", ["f1","f2"]);
+      await control("a").fill("1");
+      await control("b").fill("2");
+      await key("exe");
+      await plot();
+      assert.match(await result.innerText(), /∫ = [1١][.٫][5٥]/);
+      await edit({y0:"x [0,1]", y1:"1 [1,2]"});
+      await solve("graph.intersect", ["f1","f2"]);
+      await key("exe");
+      await plot();
+      assert.match(await result.innerText(), /\([1١], [1١]\)/);
+      await edit({y0:"x", y1:"x+1e-12"});
+      await compare("graph.intersect", "f2", t["graph.noSolution"]);
       assert.deepEqual(faults, []);
-      console.log("Graph rows OK", lang, "· visibility, pair selection, derivatives, list, CSV, SVG and reload");
+      console.log("Graph rows OK", lang, "· visibility, curve bounds in both orders, derivatives, list, CSV, SVG and reload");
     } finally {
       await page.close();
     }

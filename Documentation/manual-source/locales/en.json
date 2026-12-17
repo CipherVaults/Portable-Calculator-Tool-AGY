@@ -296,6 +296,7 @@
     "graphSkip": "To draw directly next time, turn off {prompt} in the instrument’s {settings} while {graphApp} is open.",
     "graphRange": "The minimum is {vertex}. In {window}, the bounds {rangeX} and {rangeY} show the minimum and both roots. {exe} draws the curve. The range editor is also in {tools}.",
     "graphVisibility": "Open {plotType} under a formula. Turn {visible} off and press {exe}. The formula, color and line style stay in their row. The graph, table and CSV skip that row. Hiding `y₁` leaves `y₂` in place.",
+    "graphDomains": "Both curves must exist at an intersection and throughout the interval used for area. With `y₁ = x` and `y₂ = 0 [1,2]`, the lines would meet at `x = 0`, outside `[1,2]`. `G-Solv` reports no crossing. The area from `1` to `2` is `1.5`.",
     "graphCompare": "For {intersect}, show two curves of the form `y = f(x)`. With `y₁ = x + 1` and `y₂ = 2x`, choose both in `G-Solv`. The crossing is `(1, 2)`. Hiding either curve ends this comparison.",
     "graphLists": "Choose {list} and {column}, then {replace}. This overwrites the selected list with the numbers in that column. Check the list number first. If you hide that column, select another before copying. To use the list as the table input, press {list} → `x` and then {exe}.",
     "graphRows": "In {tools} choose {table}. A start of {minusTwo}, step of {one} and {five} rows give this table when the individual x list is empty. Zero appears at {roots}."
