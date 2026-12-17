@@ -295,6 +295,9 @@
     "oneCycle": "{cycle} seçeneği, uzunluğu `T = 1/512` olan tek bir periyodu gösterir. Sonuç hâlâ `[0, 1]` aralığının tamamı için geçerlidir. Geri dönmek için {previous} seçeneğini kullanın. Yalnızca bir periyodun alanını ölçmek için üst sınırı `0,001953125` yapın.",
     "graphSkip": "Bir dahaki sefere doğrudan çizmek için {graphApp} açıkken hesap makinesinin {settings} menüsünden {prompt} seçeneğini kapatın.",
     "graphRange": "En düşük nokta {vertex} konumundadır. {window} içindeki {rangeX} ve {rangeY} sınırları minimumu ve iki kökü gösterir. {exe} eğriyi çizer. Aralık düzenleyicisi {tools} içinde de bulunur.",
+    "graphVisibility": "Formülün altındaki {plotType} bölümünü açın. {visible} seçeneğini kapatıp {exe} tuşuna basın. Formül, renk ve çizgi stili satırda saklanır. Grafik, tablo ve CSV bu satırı atlar. `y₁` gizlense de `y₂` kendi numarasını korur.",
+    "graphCompare": "{intersect} için `y = f(x)` biçiminde iki eğri gösterin. `G-Solv` menüsünde `y₁ = x + 1` ile `y₂ = 2x` eğrilerini seçin. Kesişim noktası `(1, 2)` olur. Eğrilerden birini gizlemek karşılaştırmayı bitirir.",
+    "graphLists": "{list} ve {column} seçimini yapıp {replace} düğmesine basın. Sütundaki sayılar seçili listenin içeriğinin üzerine yazılır. Önce liste numarasını kontrol edin. Sütunu gizlediyseniz kopyalamadan önce başka bir sütun seçin. Listeyi tabloya girdi olarak vermek için {list} → `x` ve ardından {exe} tuşuna basın.",
     "graphRows": "{tools} içinde {table} seçin. Tek tek x değerleri listesi boşken başlangıç {minusTwo}, adım {one} ve satır sayısı {five} bu tabloyu verir. Kökler {roots} olur."
   },
   "graph-sketch": {

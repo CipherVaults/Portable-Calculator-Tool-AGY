@@ -388,6 +388,33 @@
   color: var(--graph-paper-axis);
   background: var(--graph-paper-bg);
 }
+/* The LCD resets button minimums. Grid rows must scroll at their content
+   height rather than shrink the controls around their painted labels. */
+.ig-form { grid-auto-rows: max-content; }
+#sciLcdViewport .ig-form > button {
+  min-block-size: max(2.2em, 24px);
+  min-inline-size: 24px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.ig-table-tools, .ig-curve-pair { grid-template-columns: minmax(0, 1fr); }
+.ig-table-tools .ig-field > span, .ig-curve-pair .ig-field > span { overflow-wrap: anywhere; }
+#sciLcdViewport :is(.ig-table-tools, .ig-curve-pair) :is(input, select) {
+  min-block-size: max(2.1em, 24px);
+}
+#sciLcdViewport .ig-table-tools > button[type="button"] {
+  color: var(--graph-paper-axis);
+  border: 1px solid var(--graph-paper-border);
+  font-weight: 650;
+  padding: 0.25em 0.5em;
+}
+#sciLcdViewport .ig-table-tools > button[type="button"]:enabled:is(:active, :hover, :focus-visible) {
+  background: var(--graph-paper-axis);
+  color: var(--graph-paper-bg);
+}
+.ig-table-notice { overflow-wrap: anywhere; font-weight: 650; }
+.ig-table-notice:empty { display: none; }
 .ig-window { grid-template-columns: minmax(0, 1fr); gap: 0.32em; }
 .ig-window-heading,
 .ig-window-bounds,

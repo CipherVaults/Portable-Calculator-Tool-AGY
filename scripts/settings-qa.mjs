@@ -30,6 +30,7 @@ import { verifyCoefficientEntry } from "./coefficient-entry-qa.mjs";
 import { verifyHistoryRestore } from "./history-restore-qa.mjs";
 import { verifyDynamicGraph } from "./dynamic-graph-qa.mjs";
 import { verifyGraphLines } from "./graph-lines-qa.mjs";
+import { verifyGraphRows } from "./graph-rows-qa.mjs";
 import { verifyGraphCorrection } from "./graph-correction-qa.mjs";
 import { verifyLcdSettings } from "./lcd-settings-qa.mjs";
 import { verifyCompanionModes } from "./companion-mode-qa.mjs";
@@ -363,6 +364,7 @@ async function checkBrowserContexts() {
     () => verifyDynamicGraph(browser, server),
     () => verifyGraphCorrection(browser, server),
     () => verifyGraphLines(browser, server),
+    () => verifyGraphRows(browser, server),
     () => verifyCoefficientEntry(browser, server),
     () => verifyFinancialRoots(browser, server),
     () => verifyCompanionNavigation(browser, server),

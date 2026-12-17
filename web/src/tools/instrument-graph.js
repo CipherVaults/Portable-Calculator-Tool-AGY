@@ -681,10 +681,7 @@ export function createInstrumentGraph({
       }
       peer.functions = sharedFunctions.map((f) => ({ ...f }));
       if (peer.modify && !prepareModify(peer)) peer.modify = false;
-      const firstEnabled = peer.functions.findIndex((f) => f.enabled && f.expression.trim());
-      if (peer.selected >= peer.functions.length || !peer.functions[peer.selected]?.enabled) {
-        peer.selected = firstEnabled >= 0 ? firstEnabled : 0;
-      }
+      reconcileSelection(peer);
       if (peerId !== sourceApp) {
         peer.result = null;
         peer.error = "";
@@ -719,23 +716,38 @@ export function createInstrumentGraph({
     rhs = substituteCoefficients(d, rhs);
     return { ok: true, expression: rhs, isInequality, relation: rel?.[1] || "=", domain };
   }
-  function assessSolveCapability(d, actionName) {
-    const selected = d.functions[d.selected] || d.functions.find((f) => f.enabled);
-    if (!selected?.enabled) return { supported: false, reason: t("graph.noSolution") };
-    if (selected.plotType && selected.plotType !== "rect") return { supported:false,reason:t("graph.solveUnsupported") };
-    const selCheck = resolveBoundaryExpression(selected.expression, d);
-    if (!selCheck.ok) return { supported: false, reason: selCheck.reason };
-    if (selCheck.isInequality && ["integral", "areaBetween", "absoluteIntegral"].includes(actionName)) {
-      return { supported: false, reason: t("graph.solveUnsupportedInequalityIntegral") };
+  const visibleRow = f => f?.enabled && f.expression.trim() !== "";
+  const needsPair = name => name === "intersection" || name === "areaBetween";
+  function reconcileSelection(d) {
+    // Reconcile the saved solve before choosing a replacement trace row.
+    // Otherwise hiding A in A ∩ B silently requests B ∩ B (or C ∩ B).
+    if (d.action && !assessSolveCapability(d, d.action).supported) {
+      d.action = "";
+      d.showSolution = false;
+      d.solutionIndex = 0;
+      if (d.result) d.result.solution = null;
     }
+    if (!visibleRow(d.functions[d.selected]))
+      d.selected = Math.max(0, d.functions.findIndex(visibleRow));
+  }
+  function solveRow(d, row, actionName) {
+    if (!visibleRow(row)) return { ok: false, reason: t("graph.noSolution") };
+    if (row.plotType && row.plotType !== "rect") return { ok: false, reason: t("graph.solveUnsupported") };
+    const check = resolveBoundaryExpression(row.expression, d);
+    if (check.isInequality && ["integral", "areaBetween", "absoluteIntegral"].includes(actionName))
+      return { ok: false, reason: t("graph.solveUnsupportedInequalityIntegral") };
+    return check;
+  }
+  function assessSolveCapability(d, actionName) {
+    const selected = d.functions[d.selected];
+    const selCheck = solveRow(d, selected, actionName);
+    if (!selCheck.ok) return { supported: false, reason: selCheck.reason };
     let otherFn = null;
     let otherCheck = null;
-    if (["intersection", "areaBetween"].includes(actionName)) {
-      otherFn =
-        d.functions.find((f) => f.id === d.other && f.enabled) ||
-        d.functions.find((f) => f.id !== selected.id && f.enabled);
-      if (!otherFn) return { supported: false, reason: t("graph.noSolution") };
-      otherCheck = resolveBoundaryExpression(otherFn.expression, d);
+    if (needsPair(actionName)) {
+      otherFn = d.functions.find(f => f.id === d.other && f.id !== selected.id && visibleRow(f));
+      if (!otherFn) return { supported: false, reason: t("graph.needTwo") };
+      otherCheck = solveRow(d, otherFn, actionName);
       if (!otherCheck.ok) return { supported: false, reason: otherCheck.reason };
     }
     const composite = /\by(?:[1-9]|1\d|20)\b/i.test(selCheck.expression + (otherCheck?.expression || ""));
@@ -782,9 +794,8 @@ export function createInstrumentGraph({
     }
     return reply.result;
   }
-  function rootChoices(d) {
-    return d.functions.flatMap((f,i) => f.enabled && f.expression.trim() &&
-      assessSolveCapability({...d, selected:i}, "root").supported
+  function solveChoices(d, kind) {
+    return d.functions.flatMap((f, i) => solveRow(d, f, kind).ok
       ? [[f.id, "y" + igSubscript(i) + " = " + f.expression]] : []);
   }
   function startSolution(d, action) {
@@ -797,9 +808,6 @@ export function createInstrumentGraph({
   }
   function solveRequest(d) {
     const selected = d.functions[d.selected];
-    const other =
-      d.functions.find((f) => f.id === d.other && f.enabled) ||
-      d.functions.find((f) => f.id !== selected.id && f.enabled);
     return {
       functions: d.functions.map(functionWire),
       coefficients: coefficientBindings(d),
@@ -807,7 +815,7 @@ export function createInstrumentGraph({
       angleUnit: d.angleUnit,
       selectedId: selected.id,
       action: d.action,
-      ...(["intersection", "areaBetween"].includes(d.action) ? { otherId: other?.id } : {}),
+      ...(needsPair(d.action) ? { otherId: d.other } : {}),
       ...(["integral", "areaBetween", "absoluteIntegral"].includes(d.action)
         ? { bounds: d.bounds }
         : {}),
@@ -822,6 +830,7 @@ export function createInstrumentGraph({
     const d = getDoc(),
       token = ++pending,
       active = app;
+    if (active === "graph" && needsPair(d.action)) reconcileSelection(d);
     d.revision++;
     d.error = "";
     d.issue = null;
@@ -1557,12 +1566,23 @@ export function createInstrumentGraph({
       cols.push({label:(c.horizontal?"x":"y")+c.id.slice(1),read:r=>r.values[i]});
     });
     else d.functions.forEach((f,i)=>{
+      // The worker leaves gaps for disabled rows. Keep the original
+      // indices for lookups and worksheet references, never renumber Y₃.
+      if (!visibleRow(f)) return;
       const sub=igSubscript(i);
       if (projected || (mixed && f.plotType && f.plotType!=="rect"))
         cols.push({label:"x"+sub,read:r=>projected ? r.values[i]?.xCoordinate : r.xCoordinates?.[i]});
       cols.push({label:"y"+sub,read:r=>projected ? r.values[i]?.y : r.values[i]});
     });
-    if (table.rows.some(r=>r.derivatives)) d.functions.forEach((_,i)=>cols.push({label:"dy"+igSubscript(i)+"/dx",read:r=>r.derivatives?.[i]}));
+    if (table.rows.some(r => r.derivatives)) d.functions.forEach((f, i) => {
+      if (visibleRow(f)) cols.push({label:"dy"+igSubscript(i)+"/dx",read:r=>r.derivatives?.[i]});
+    });
+    const seen = new Map();
+    for (const col of cols) {
+      const i = seen.get(col.label) || 0;
+      col.key = col.label + ":" + i;
+      seen.set(col.label, i + 1);
+    }
     return cols;
   }
   function displayTable(host, compact) {
@@ -1998,6 +2018,7 @@ export function createInstrumentGraph({
     } else if (kind === "trace") {
       field("trace", igTraceAxis(d), d.trace);
     } else if (kind === "table") {
+      form.classList.add("ig-table-tools");
       field("start", t("graph.tableStart"), d.tableStart);
       field("step", t("graph.tableStep"), d.tableStep);
       field("count", t("graph.tableRows"), d.count);
@@ -2006,29 +2027,59 @@ export function createInstrumentGraph({
         field("derivatives", "dy/dx", d.derivatives ? "yes" : "no", booleanOptions);
         const lists = Array.from({length:26}, (_,i)=>[i+1,t("bundle.list")+" "+localizeDigits(String(i+1))]);
         field("list", t("bundle.list"), d.tableList, lists);
+        const notice = igElement("div", "ig-table-notice");
+        notice.setAttribute("role", "status");
+        const message = text => {
+          notice.textContent = text;
+          notice.scrollIntoView({block:"nearest", inline:"nearest"});
+        };
+        form.addEventListener("input", () => { notice.textContent = ""; });
+        const listName = () => inputs.get("list").selectedOptions[0].text;
         addButton(t("bundle.list")+" → x", () => {
           try {
             const values = readList(Number(val("list")));
-            if (!values.length || values.length > 200) throw Error(t("sci.tableRange"));
-            const x = inputs.get("xs"); x.value = igListInput(values); x.dispatchEvent(new Event("input"));
-          } catch(err) { inputs.get("xs").setCustomValidity(err.message); inputs.get("xs").reportValidity(); inputs.get("xs").setCustomValidity(""); }
+            if (!values.length) return message(t("sci.listEmpty"));
+            if (values.length > 200) return message(t("sci.tableRange"));
+            const x = inputs.get("xs");
+            x.value = igListInput(values);
+            x.dispatchEvent(new Event("input", {bubbles:true}));
+            x.focus();
+            x.scrollIntoView({block:"nearest", inline:"nearest"});
+          } catch (err) { message(err.message || t("sci.invalid")); }
         });
-        field("column", t("graph.tableTitle"), "0", []);
+        field("column", t("sci.column"), "0", []);
         const column = inputs.get("column");
-        column.dataset.preferred = draft.get("column") || "0";
+        // Save a column by label and occurrence, not its shifting position.
+        // A Beta 1 draft containing just an index needs a fresh choice.
+        column.dataset.preferred = draft.get("columnKey") || (draft.has("column") ? "" : (d.tableColumnKey ?? "first"));
+        const remember = () => {
+          const key = column.selectedOptions[0]?.dataset.key;
+          if (key) {
+            draft.set("columnKey", key);
+            column.dataset.preferred = key;
+          }
+        };
+        column.addEventListener("input", remember);
+        column.addEventListener("change", remember);
         addButton(t("graph.replaceList"), () => {
           // A retained form may span a worker response. Read the currently
           // committed rows at the moment the user copies a column.
           const table = d.result?.table;
-          if (!table?.rows.length || column.selectedIndex < 0) return;
-          const values = table.rows.map(tableColumns(d,table)[column.selectedIndex].read);
-          if (!values.every(Number.isFinite) || storeList(Number(val("list")),values) === false) {
-            column.setCustomValidity(t("sci.invalid"));
-            column.reportValidity();
-            column.setCustomValidity("");
+          if (d.loading || !table?.rows.length) return;
+          const source = tableColumns(d, table)[column.selectedIndex];
+          if (!source || source.key !== column.selectedOptions[0]?.dataset.key) {
+            column.focus();
+            return message(t("graph.chooseColumn"));
           }
+          const values = table.rows.map(source.read);
+          if (!values.every(Number.isFinite)) return message(t("sci.realList"));
+          try {
+            if (storeList(Number(val("list")), values) === false) return message(t("sci.invalid"));
+            message(source.label + " → " + listName() + " · " + t("pct.saved"));
+          } catch (err) { message(err.message || t("sci.invalid")); }
         });
         form.lastElementChild.classList.add("ig-copy-column");
+        form.append(notice);
       }
     } else if (kind === "dynamic") {
       const options = d.functions.flatMap((f, i) => f.expression.trim()
@@ -2065,14 +2116,13 @@ export function createInstrumentGraph({
       field("min", "t min", d.parameterMin);
       field("max", "t max", d.parameterMax);
     } else {
-      const choices = kind === "root" ? rootChoices(d) :
-        d.functions.flatMap((f, i) => f.enabled && f.expression.trim()
-        ? [[f.id, "y" + igSubscript(i) + " = " + f.expression]] : []);
+      const choices = solveChoices(d, kind);
       // A cancelled draft may outlive a removed or disabled slot.
       const valid = id => choices.some(([key]) => key === id);
       for (const key of ["selected", "other"]) if (!valid(draft.get(key))) draft.delete(key);
       const current = d.functions[d.selected]?.id;
-      field("selected", kind === "root" ? label(kind) : "y", valid(current) ? current : choices[0]?.[0], choices);
+      field("selected", kind === "root" ? label(kind) : needsPair(kind) ? t("graph.firstCurve") : "y",
+        valid(current) ? current : choices[0]?.[0], choices);
       if (kind === "root") {
         // Keep a native picker for touch and assistive technology. Highlight
         // the proposed curve without changing the committed selection.
@@ -2083,9 +2133,28 @@ export function createInstrumentGraph({
         choice.addEventListener("input", repaint);
         choice.addEventListener("change", repaint);
       }
-      if (["areaBetween", "intersection"].includes(kind)) {
+      if (needsPair(kind)) {
+        form.classList.add("ig-curve-pair");
         const fallback = choices.find(([key]) => key !== val("selected"))?.[0];
-        field("other", "y′", valid(d.other) && d.other !== val("selected") ? d.other : fallback, choices);
+        if (draft.get("other") === val("selected")) draft.delete("other");
+        field("other", t("graph.secondCurve"), valid(d.other) && d.other !== val("selected") ? d.other : fallback, choices);
+        // Choosing the other curve swaps the two. Keep both selectors usable
+        // with exactly two options, including native pickers and arrow keys.
+        const pair = ["selected", "other"];
+        let before = pair.map(val);
+        for (const [i, key] of pair.entries()) {
+          const select = inputs.get(key);
+          select.dir = "ltr";
+          const distinct = () => {
+            if (val(key) === val(pair[1 - i])) {
+              inputs.get(pair[1 - i]).value = before[i];
+              draft.set(pair[1 - i], before[i]);
+            }
+            before = pair.map(val);
+          };
+          select.addEventListener("input", distinct);
+          select.addEventListener("change", distinct);
+        }
       }
       if (["areaBetween", "integral", "absoluteIntegral"].includes(kind)) {
         field("a", "a", d.bounds[0]);
@@ -2195,8 +2264,8 @@ export function createInstrumentGraph({
         if (app === "graph" && form.dataset.dirty === "true" && d.action === "integral" && !d.showSolution)
           d.action = "";
         d.functions = functions;
-        d.selected = Math.max(0,functions.findIndex((f) => f.enabled));
         if (isSharedBank) syncSharedFunctions(functions, app, true);
+        else d.selected = Math.max(0, functions.findIndex(visibleRow));
         const typed = new Map();
         for (const [key, input] of inputs) {
           if (/^[xy]\d+$/.test(key) && input.value.trim() !== val(key)) typed.set(key, input.value.trim());
@@ -2204,9 +2273,6 @@ export function createInstrumentGraph({
         if (typed.size) functionText.set(d.functions, typed);
         if (isSharedBank) d.region = val("region");
         if (app === "projected") d.plotType = val("plotType");
-        if (app === "graph" && d.action && !assessSolveCapability(d,d.action).supported) d.action = "";
-        if (d.functions.length === 1 && ["intersection", "areaBetween"].includes(d.action))
-          d.action = "";
       } else if (kind === "copySlot") {
         const slot = Number(val("destination"));
         const src = d.functions.find(f => f.enabled && f.id === val("selected"));
@@ -2299,7 +2365,11 @@ export function createInstrumentGraph({
         if (xs.length > 200 || !xs.every(Number.isFinite)) {
           inputs.get("xs").setCustomValidity(t("sci.tableRange")); inputs.get("xs").reportValidity(); inputs.get("xs").setCustomValidity(""); return;
         }
-        d.xs = xs; d.derivatives = val("derivatives") === "yes"; d.tableList = Number(val("list")) || 1;
+        d.xs = xs;
+        d.derivatives = val("derivatives") === "yes";
+        d.tableList = Number(val("list")) || 1;
+        const column = inputs.get("column");
+        if (column) d.tableColumnKey = column.selectedOptions[0]?.dataset.key ?? column.dataset.preferred;
         d.tableStart = num("start");
         d.tableStep = num("step");
         d.count = xs.length || num("count");
@@ -2313,7 +2383,7 @@ export function createInstrumentGraph({
         if (index < 0) return;
         if (inputs.has("other") && val("selected") === val("other")) {
           const other = inputs.get("other");
-          other.setCustomValidity(t("sci.invalid"));
+          other.setCustomValidity(t("graph.needTwo"));
           other.reportValidity();
           other.setCustomValidity("");
           return;
@@ -2389,11 +2459,15 @@ export function createInstrumentGraph({
     if (!column) return;
     const table = d.result?.table;
     const schema = table?.rows.length ? tableColumns(d, table) : [];
-    column.disabled = column.form.querySelector(".ig-copy-column").disabled = !schema.length;
-    if (column.length === schema.length && schema.every((c,i) => c.label === column.options[i].text)) return;
-    const preferred = column.value || column.dataset.preferred;
-    column.replaceChildren(...schema.map((c,i) => new Option(c.label, String(i))));
-    if (schema[Number(preferred)]) column.value = preferred;
+    column.disabled = column.form.querySelector(".ig-copy-column").disabled = !!d.loading || !schema.length;
+    if (column.length === schema.length && schema.every((c,i) => c.key === column.options[i].dataset.key)) return;
+    const preferred = column.selectedOptions[0]?.dataset.key ?? column.dataset.preferred;
+    column.replaceChildren(...schema.map((c, i) => {
+      const option = new Option(c.label, String(i));
+      option.dataset.key = c.key;
+      return option;
+    }));
+    if (preferred !== "first") column.selectedIndex = schema.findIndex(c => c.key === preferred);
   }
   function editIssue(d, fromCompanion) {
     const issue = d.issue;
@@ -2670,14 +2744,16 @@ export function createInstrumentGraph({
           "integral",
           "areaBetween", "absoluteIntegral",
         ].map((name) => {
-          const cap = assessSolveCapability(dNow, name);
-          if (!cap.supported && !(name === "root" && rootChoices(dNow).length)) {
+          const rows = dNow.functions.filter(visibleRow).map(f => solveRow(dNow, f, name));
+          if (rows.filter(row => row.ok).length < (needsPair(name) ? 2 : 1)) {
+            const reason = rows.find(row => !row.ok)?.reason ||
+              t(needsPair(name) ? "graph.needTwo" : "graph.noSolution");
             return action(label(name) + " · " + t("graph.unsupportedTag"), () => {
               leavePlot();
               startSolution(dNow, name);
               dNow.result = {
                 ...(dNow.result || {}),
-                solution: { error: cap.reason, points: [], intervals: [], polygons: [] },
+                solution: { error: reason, points: [], intervals: [], polygons: [] },
               };
               switchTab("graph");
             });
@@ -3264,6 +3340,7 @@ export function createInstrumentGraph({
           [key, normalizeLocale(source?.[key]) || getCurrentLocale()])));
         d.drafts.set(kind, draft);
       }
+      if (id === "graph" || id === "dynamic") reconcileSelection(d);
       if (d.modify && !prepareModify(d)) d.modify = false;
       docs.set(id, d);
     }
@@ -3573,12 +3650,15 @@ export function createInstrumentGraph({
       d.showSolution = !!d.action;
       d.input = Number(inp.solve?.input ?? 0);
       d.bounds = [Number(inp.solve?.a ?? -1), Number(inp.solve?.b ?? 0)];
-      d.selected = Math.max(
-        0,
-        d.functions.findIndex((f) => f.id === inp.solve?.curve),
-      );
+      const savedCurve = d.functions.findIndex(f => f.id === inp.solve?.curve);
+      if (savedCurve < 0 && needsPair(d.action)) {
+        d.action = "";
+        d.showSolution = false;
+      }
+      d.selected = Math.max(0, savedCurve);
       d.other = inp.solve?.other;
       d.solutionIndex = Math.max(0, inp.solve?.index || 0);
+      if (app === "graph" || app === "dynamic") reconcileSelection(d);
       docs.set(app, d);
       switchTab(historySnapshot(entry)?.mode === "table" ? "table" : "graph");
       if (options.recalculate) {

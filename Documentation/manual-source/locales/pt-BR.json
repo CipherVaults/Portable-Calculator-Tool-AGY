@@ -295,6 +295,9 @@
     "oneCycle": "{cycle} mostra um período de comprimento `T = 1/512`. O resultado continua valendo para `[0, 1]`. Escolha {previous} para voltar. Para medir apenas um período, altere o limite superior para `0,001953125`.",
     "graphSkip": "Para traçar o gráfico diretamente na próxima vez, abra {settings} na calculadora com {graphApp} em uso e desative {prompt}.",
     "graphRange": "O mínimo fica em {vertex}. Em {window}, os limites {rangeX} e {rangeY} mostram o mínimo e as duas raízes. {exe} traça a curva. O editor de intervalo também fica em {tools}.",
+    "graphVisibility": "Abra {plotType} abaixo da fórmula. Desative {visible} e pressione {exe}. A linha conserva a fórmula, a cor e o estilo do traço. O gráfico, a tabela e o CSV omitem essa linha. Se você ocultar `y₁`, `y₂` mantém o número.",
+    "graphCompare": "Para usar {intersect}, exiba duas curvas da forma `y = f(x)`. Selecione `y₁ = x + 1` e `y₂ = 2x` em `G-Solv`. Elas se cruzam em `(1, 2)`. Ocultar qualquer uma delas encerra a comparação.",
+    "graphLists": "Escolha {list} e {column} e pressione {replace}. Os números da coluna substituem o conteúdo da lista escolhida. Confira primeiro o número da lista. Se ocultar a coluna, selecione outra antes de copiar. Para usar a lista como entrada da tabela, pressione {list} → `x` e depois {exe}.",
     "graphRows": "Em {tools} escolha {table}. Com início {minusTwo}, passo {one} e {five} linhas, obtém-se esta tabela quando a lista de valores individuais de x está vazia. O zero ocorre em {roots}."
   },
   "graph-sketch": {

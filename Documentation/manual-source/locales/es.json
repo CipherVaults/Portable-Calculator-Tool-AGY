@@ -295,6 +295,9 @@
     "oneCycle": "{cycle} muestra un período de longitud `T = 1/512`. El resultado sigue correspondiendo a `[0, 1]`. Para volver, elige {previous}. Para medir solo un período, cambia el límite superior a `0,001953125`.",
     "graphSkip": "Para dibujar directamente la próxima vez, abre {settings} en la calculadora con {graphApp} en pantalla y desactiva {prompt}.",
     "graphRange": "El mínimo está en {vertex}. En {window}, los límites {rangeX} y {rangeY} muestran el mínimo y ambas raíces. {exe} dibuja la curva. El editor de rango también está en {tools}.",
+    "graphVisibility": "Abre {plotType} debajo de la fórmula. Desactiva {visible} y pulsa {exe}. La fila conserva la fórmula, el color y el estilo de línea. La gráfica, la tabla y el CSV omiten esa fila. Si ocultas `y₁`, `y₂` conserva su número.",
+    "graphCompare": "Para usar {intersect}, muestra dos curvas de la forma `y = f(x)`. Selecciona `y₁ = x + 1` e `y₂ = 2x` en `G-Solv`. Se cortan en `(1, 2)`. Si ocultas una de las dos, termina la comparación.",
+    "graphLists": "Elige {list} y {column} y pulsa {replace}. Los números de la columna sustituyen el contenido de la lista elegida. Comprueba primero el número de lista. Si ocultas la columna, elige otra antes de copiar. Para usar la lista como entrada de la tabla, pulsa {list} → `x` y luego {exe}.",
     "graphRows": "En {tools} elige {table}. Con inicio {minusTwo}, paso {one} y {five} filas se obtiene esta tabla si la lista de x individuales está vacía. El cero aparece en {roots}."
   },
   "graph-sketch": {

@@ -442,7 +442,18 @@ export function renderBook(ctx) {
           pair("window", "x ∈ [−3, 3] · y ∈ [−5, 5]", "y₁ = x² − 4", "graph") +
           h("values", app("sci.table")) + p(c.graphRows) +
           pair("graph-tools", "TOOLS › 6 · " + mapped.table, "x ∈ [−2, 2] · Δx = 1", "graph-values") +
-          parabola(u, app) + h("roots", c.rootTitle) + p(c.root) +
+          parabola(u, app) + p(c.graphLists, {
+            list:app("bundle.list"), column:app("sci.column"), replace:app("graph.replaceList")
+          }) +
+          h("visibility", app("graph.visible") + " · G-Solv") +
+          p(c.graphVisibility, { plotType:app("graph.plotType"), visible:app("graph.visible") }) +
+          p(c.graphCompare, { intersect:app("graph.intersect") }) +
+          table("G-Solv", [u.action, app("graph.firstCurve"), app("graph.secondCurve"), u.output], [
+            [esc(app("graph.intersect")), math("y₁ = x + 1"), math("y₂ = 2x"), math("(1, 2)")],
+            [esc(app("lcd.areaBetween")) + "<br>" + math("a = −1, b = 0"), math("y₂ = 2x"),
+              math("y₃ = 1 − x"), math("∫ = 2.5")],
+          ]) +
+          h("roots", c.rootTitle) + p(c.root) +
           h("zoom", mapped.zoom) + p(c.graphZoom) + p(c.graphSkip, { settings: app("sci.barSettings") }) +
           h("cycles", app("graph.oneCycle")) + p(c.wave) +
           p(c.waveArea, { absolute:app("graph.absoluteIntegral") }) +
