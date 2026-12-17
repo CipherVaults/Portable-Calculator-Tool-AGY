@@ -2,7 +2,8 @@ name: Release — Desktop (Windows + Linux), Web PWA & Single-File HTML
 
 on:
   push:
-    tags: ["v*"]
+    # Beta artifacts are built on demand and published after verification.
+    tags: ["v*", "!v*-beta.*"]
   workflow_dispatch:
 
 permissions:
@@ -46,6 +47,9 @@ jobs:
           node scripts/check-unicode.mjs
           node scripts/check-versions.mjs
           node scripts/check-wasm.mjs
+          node scripts/build-manual.mjs --check
+          node --test scripts/diagnostics.test.mjs
+          node scripts/distribution-precision-reference.mjs
 
       - name: Stage Web PWA zip & Single-File HTML
         id: meta
@@ -113,7 +117,7 @@ jobs:
         run: |
           $out = Join-Path $env:RUNNER_TEMP "smoke-stdout.txt"
           $err = Join-Path $env:RUNNER_TEMP "smoke-stderr.txt"
-          $p = Start-Process -FilePath .\target\release\portable-calculator-tool.exe -ArgumentList '--smoke-test' -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          $p = Start-Process -FilePath .\target\release\portable-calculator-tool.exe -ArgumentList '--smoke-test' -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
           Get-Content $out, $err -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) {
             Write-Error "Windows release smoke test failed with exit code $($p.ExitCode)."
@@ -130,8 +134,7 @@ jobs:
           TAG: ${{ needs.build-web.outputs.tag }}
           VER: ${{ needs.build-web.outputs.version }}
         run: |
-          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue dist-windows
-          New-Item -ItemType Directory -Force -Path dist-windows | Out-Null
+          New-Item -ItemType Directory -Path dist-windows | Out-Null
           $nsis = Get-ChildItem -Path "target/release/bundle/nsis" -Filter "*${env:VER}*setup*.exe" -File
           $msi = Get-ChildItem -Path "target/release/bundle/msi" -Filter "*${env:VER}*.msi" -File
           if ($nsis.Count -ne 1 -or $msi.Count -ne 1) {
@@ -141,6 +144,12 @@ jobs:
           Copy-Item $msi[0].FullName "dist-windows/portable-calculator-tool-${env:TAG}-windows-x64.msi"
           Compress-Archive -Path "target/release/portable-calculator-tool.exe" -DestinationPath "dist-windows/portable-calculator-tool-${env:TAG}-windows-portable.zip" -Force
           Get-ChildItem dist-windows
+
+      - name: Exercise the staged installers and portable zip through a simulated beta update
+        if: contains(needs.build-web.outputs.version, '-beta.')
+        shell: pwsh
+        timeout-minutes: 20
+        run: ./scripts/windows-upgrade-qa.ps1
 
       - name: Upload Windows release artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -170,6 +179,7 @@ jobs:
             pkg-config \
             patchelf \
             squashfs-tools \
+            xauth \
             xvfb
 
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # toolchain from rust-toolchain.toml
@@ -205,22 +215,12 @@ jobs:
             ./target/release/portable-calculator-tool --smoke-test | tee /tmp/smoke-linux-release.txt
           grep -q "SMOKE_TEST_OK" /tmp/smoke-linux-release.txt
 
-      - name: Stage Linux .deb and .AppImage
+      - name: Stage packages, check Debian ordering and run the installed deb and AppImage
         shell: bash
+        timeout-minutes: 10
         env:
           TAG: ${{ needs.build-web.outputs.tag }}
-        run: |
-          set -euo pipefail
-          rm -rf dist-linux
-          mkdir -p dist-linux
-          shopt -s nullglob
-          DEBS=(target/release/bundle/deb/*.deb)
-          APPS=(target/release/bundle/appimage/*.AppImage)
-          test "${#DEBS[@]}" -eq 1
-          test "${#APPS[@]}" -eq 1
-          cp "${DEBS[0]}" "dist-linux/portable-calculator-tool-${TAG}-linux-amd64.deb"
-          cp "${APPS[0]}" "dist-linux/portable-calculator-tool-${TAG}-linux-x86_64.AppImage"
-          ls -lh dist-linux
+        run: bash scripts/linux-packages-qa.sh
 
       - name: Upload Linux release artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -276,7 +276,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish GitHub Release on v* tag
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-beta.')
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
