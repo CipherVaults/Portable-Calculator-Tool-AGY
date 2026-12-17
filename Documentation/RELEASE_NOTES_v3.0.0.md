@@ -2,6 +2,8 @@
 
 **Development preview** · Changes since 2.3.0
 
+For the published baseline, use the [full 3.0 Beta 1 release notes](RELEASE_NOTES_v3.0.0-beta.1.md). The working notes below record earlier development.
+
 Scientific opens in **Calculate**. Press **HOME** to see the 17 apps and the new **Settings** tile (I). Choose **Opening screen** to start on HOME or return to your last app and tab instead. The same choice applies when you turn the calculator back on. Switching tools keeps your current work in place.
 
 ## Three things to try
