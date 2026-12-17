@@ -1,10 +1,19 @@
 # Current State — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-12-16
+**Last updated:** 2026-12-17
 **PBS Version:** AI PBS v1.1
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
 
-## v3.0.0 development review · 16 December 2026
+## v3.0.0 development review · 17 December 2026
+
+The latest calculation changes are in [3dd7834](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/3dd7834c34646a8d3fc473ff5673e531649b6ba0) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50025019644). The [ledger](EXECUTION_AND_CODING_LEDGER.md#e-146--connect-review-questions-to-examples) lists the intervening revisions and the checks for each change. A follow-up keeps the printed About section and its links together in all twelve editions.
+
+* **Graph & Table** preserves a small difference between large offsets. For a supported wave too dense to plot it shows the range and offers a view of one cycle. The area still refers to the interval the reader selected.
+* **Scientific** retains very small Student t probabilities through recall. Formulas with real odd roots and implied products agree in more tools. Spreadsheet can trace a failed calculation to the input cell.
+* **Percentage** gives the two payment amounts when a bill does not split evenly. The illustrated manual covers these payments, spreadsheet repair and the difference between a range and a single cycle.
+* **Review** still requires independent checks. The [review index](V3_REVIEW_INDEX.md) covers 199 questions, with 52 awaiting named examples or other direct evidence and 15 classed as future work. The [earlier precision findings](V3_REVIEW_INDEX.md#findings-to-keep-visible) remain visible. Development builds are for evaluation. Release and promotion are pending.
+
+## Earlier v3.0.0 development review · 16 December 2026
 
 The current application review covers [af77658](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/af77658bd1c6cc1b50736dbf2139d040f2d47c59) on `dev`. [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49906972687) and the [engineering ledger](EXECUTION_AND_CODING_LEDGER.md#e-145--uncover-the-result-after-restoring-history) separate the tested build from remaining acceptance decisions. Release, promotion and independent verification remain open.
 

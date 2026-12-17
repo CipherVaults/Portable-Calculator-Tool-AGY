@@ -1337,3 +1337,47 @@ The local Windows run of `cargo test --workspace --locked` passed 448 tests. `no
 On Windows, the local tree `44946260655a5414e49c1e651ed924cc60872cf0` passed the 33 Settings browser checks, 72 populated Date results and ten localized input and display groups. Both Windows Mini modes restored a result in a four-window exercise across four languages. The 408 restore observations and 50 cross-tool and recalculation checks used separate test profiles. A clean checkout repeated 113 of these observations. `node scripts/desktop-tray-qa.mjs` and `node scripts/desktop-workflows-qa.mjs --stress` passed on the test binary. Local browser measurements included 144 starts and reloads, 36 of them offline, three interrupted updates and 12 early reader starts. Simulated load does not represent a particular phone or computer.
 
 On the clean checkout, `node scripts/math-stress-qa.mjs --v3-sprint` passed 96 sprint examples, 547 engine comparisons, 645 interface observations, 49 extra engine cases and four extra screen observations. The local `node scripts/professional-reference.mjs --integrals --tails --ui` run included 718 on-screen checks. Keep the two strict binary64 and 11 legacy input-resolution misses visible in the [review index](V3_REVIEW_INDEX.md#findings-to-keep-visible). The Windows development executable has SHA-256 `df7234f0d6a568bbe9aa7424269d8472c88fffeb4ae3ef93864f9b7885d78cf5`. Its web cache is `pcalc-f3a990598eba`. The runtime engine and generated reader bytes remain unchanged from E-144.
+
+## E-146 · Connect review questions to examples
+
+[dc4b9df](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/dc4b9dfe78eec389a04d4cfe35fedcc6b067f7bd) was included in the E-147 push. The [review index](V3_REVIEW_INDEX.md) connects 132 of 199 questions to examples and leaves 52 for review and 15 for future work. Its original baseline linked 269 different cases. The checker accepted the intact report and rejected all twelve altered reports. A passing example establishes only the behavior it exercises.
+
+## E-147 · Recognize a slow test browser
+
+[e60e4db](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/e60e4db34931585e3df1db9eb0f443f723ff6ea8) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49914556140). The test runner waits up to 60 seconds for a complete connection line and stops waiting when the browser exits. A failed start now cleans up its process. Four isolated checks and 16 fresh launches exercised the change. Timings for the first usable calculator screen still use the original thresholds.
+
+## E-148 · Keep very small probabilities through recall
+
+[a1d7f78](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/a1d7f7895d8c193c0b35eba286f69bb24771f3d5) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49976224243). For a Student t distribution with 999 degrees of freedom, the right tail above 100 is about 5.60646 × 10⁻⁵²³. An earlier field rounded it to zero. Distribution and the two-sample t test now retain scaled results. The stored two-sample example with 50,000 observations per group gives about 1.82309 × 10⁻⁴⁸⁴⁸. Recall preserves the value. A probability smaller than the supported range is shown as an upper bound and clears any previous reusable value.
+
+## E-149 · Read the same formula consistently
+
+[6fc5a06](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/6fc5a0695863860e0f216403f4e7cba82589092d) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49995230068). Enter −8 in A1 and `=A1^(1/3)` in B1. Spreadsheet now gives −2, matching Calculate and Recursion. The distinction between an exact fractional power and a rounded decimal matters for a negative base. Checks of implied multiplication and real roots covered 7,007 values and derivatives from 5,005 paired requests, plus 504 interface observations across the twelve languages.
+
+## E-150 · Reconcile all shares of a bill
+
+[8e45a9c](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/8e45a9c6721791ad85227a445f7e86c1e4ed0139) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/49999683076). In Tip & Bill Split, three people sharing 10.00 with no tip pay 3.34, 3.33 and 3.33. The summary gives both amounts and the number of people paying each. An independent decimal calculation rounded the total to hundredths and split that integer. The 7,292 comparisons included 6,309 uneven splits and 983 equal splits.
+
+## E-151 · Trace an error to the cell that needs repair
+
+[f7e8a18](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/f7e8a186b75e9efb51e39e1cfe5dc3703f938b74) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50005887846). If A1 contains `=1/0` and B1 contains `=A1+2`, B1 can take the reader to the error in A1 and back again. Changing languages keeps the active edit. History records the result without the temporary navigation link. Both engines returned identical results for 6,000 workbooks with 42,000 cells. Comparing the replies without the added cause confirmed the earlier values and error categories.
+
+## E-152 · Illustrate spreadsheet repair and uneven bills
+
+[652a983](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/652a983c7b21c2363ca1d0fe833a5ea500e37248) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50011641916). The reference shows the failed and repaired sheet and explains how to read a split payment. All twelve languages gained the same illustrations and table layout fixes. The A4 and US Letter exports had 44 chapter destinations and 66 images each. All 5,354 internal links resolved across 1,860 pages.
+
+## E-153 · Preserve a small term between large offsets
+
+[8317177](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/83171772bd40030cee9bc12c2f36c33d5eb90c9c) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50015297586). Near the origin, the graph of `(1e20+x)-1e20` had a flat zero line. The corrected plot follows x, with a slope of 1. Both engines agreed even when the old answer was wrong. Against independent expectations 3,852 of 4,824 targeted stress cases failed before the fix. All 4,824 passed afterwards. The test deliberately overrepresents extreme offsets.
+
+## E-154 · Inspect one cycle
+
+[3dd7834](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/3dd7834c34646a8d3fc473ff5673e531649b6ba0) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50025019644). In radian mode, `sin(1024*pi*x)` on [0, 1] completes 512 cycles. Its signed area is zero and its absolute area is 2/π. When there are too few samples to draw the curve, Graph & Table shows the range of a supported wave. The reader can inspect a single cycle, then return to the original bounds and area. The illustrated guide includes both views.
+
+The new integration method handles a bounded sine or cosine with a linear phase and an optional constant offset, subject to explicit scale and period limits. It does not claim an adaptive error estimate. The targeted check compared 242 cases against high-precision quadrature, with the same answers from native and WebAssembly. It also covered 1,338 interface observations across 36 layouts. The first US Letter export left the final links by themselves in Russian.
+
+## E-155 · Keep About together in print
+
+In the Russian US Letter edition, the last page contained only links to related chapters. The printable reader now keeps the credits and their links together whenever the article fits on a page. The [navigation check](../../scripts/manual-navigation-qa.mjs) also inspects print styling.
+
+The 24 new PDF exports covered 1,873 pages in A4 and US Letter. All 5,354 internal links resolved. Each edition had 68 images and 44 chapter destinations. Scanning the extracted text found no page with fewer than three body lines or repeated text across a page break. The browser check counted 804 screenshots, 2,196 anchors and 3,300 link observations. In a separate 36-layout check, closing the enlarged cycle picture returned focus to its button. The local Windows development build opened the reference in all twelve languages, restored both Minis and exited the tray cleanly.

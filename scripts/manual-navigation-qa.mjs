@@ -486,6 +486,11 @@ async function navigation(page) {
   await anchor("shortcuts");
   await loc(".reader-about").click();
   await anchor("about-credits");
+  await page.emulateMedia({ media:"print" });
+  const credits = page.locator(".reader-live article[data-id=about-credits]");
+  assert.equal(await credits.evaluate(el => getComputedStyle(el).breakInside), "avoid");
+  assert(await credits.locator(".reader-related a").first().isVisible());
+  await page.emulateMedia({ media:"screen" });
   const totals = { screenshots: 0, anchors: 0, links: 0 };
   let expected;
   for (const [lang] of languageMenu) {

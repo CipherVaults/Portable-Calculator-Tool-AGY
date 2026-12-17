@@ -32,7 +32,7 @@ New profiles start with quiet key sounds. **Settings → Scientific & Calculator
 
 Open **Manual → Finding your way around** to find the HOME map and the function reference. Examples show what to enter, what to expect and which settings affect the result. The other workspaces, shortcuts, storage, backups and error messages have their own sections. On a wide screen the sides show the index and the sections of the current chapter. On a phone the contents panel closes when you choose a topic.
 
-The manual now shows how to find the source of a spreadsheet error, read an uneven bill split and enter a power with a fractional exponent. Two new views show the same wave over 512 cycles and over just one. Each language has 67 screen captures plus the keypad. On screen, typed expressions stay together where space permits. Printed tables keep the column headings with the first row.
+The manual now shows how to find the source of a spreadsheet error, read an uneven bill split and enter a power with a fractional exponent. Two new views show the same wave over 512 cycles and over just one. Each language has 67 screen captures plus the keypad. On screen, typed expressions stay together where space permits. Printed tables keep the column headings with the first row. The closing credits and their links stay together when printed, including in Russian on US Letter.
 
 **Technical reference** explains numerical precision, known limitations, data editions and the checks behind a result. The [reviewer guide](REVIEWER_GUIDE.md) gives the commands and primary references for independent review.
 

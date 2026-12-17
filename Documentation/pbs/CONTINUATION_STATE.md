@@ -1,8 +1,16 @@
 # Continuation State — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-12-16
+**Last updated:** 2026-12-17
 
-## Active v3.0.0 work · 16 December 2026
+## Active v3.0.0 work · 17 December 2026
+
+Begin with the [graph changes](EXECUTION_AND_CODING_LEDGER.md#e-153--preserve-a-small-term-between-large-offsets). Type `x^2^3`, `x^1e-3` and `(x^2)^3` in Graph & Table. Compare the editor, legend, table heading and saved result at x = 2. Check for adjacent superscripts that might read as one integer. Include the phone layout, the Windows Mini and right-to-left display.
+
+Revisit the archived square-root endpoint integral, complex real part, list of angles and adjacent large integers in Percentage. Record which operation accepts the input, what precision the user sees and what happens after recall. Preserve the original test data. Document differences in the [review index](V3_REVIEW_INDEX.md) only when supported by a repeatable check.
+
+Keep the two strict tail discrepancies and eleven legacy precision cases visible. The remaining work includes installer and Linux testing, physical device and accessibility review, independent import recovery verification and owner acceptance. Keep release decisions separate.
+
+## Earlier v3.0.0 work · 16 December 2026
 
 Start from [E-145](EXECUTION_AND_CODING_LEDGER.md#e-145--uncover-the-result-after-restoring-history). Review the 15-second limit while starting a fresh test browser. Distinguish a slow launch from a missing executable, an early browser exit and a fault in the calculator. Keep test setup timing separate from measurements of the first usable app frame.
 

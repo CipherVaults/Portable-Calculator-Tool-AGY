@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="terminal" data-reader-start><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CpORAuX7oJkmAvIRlf9gwXgbpZqGD+nXyOtLR8iqfYE='; style-src 'sha256-qgjc63BL+X85iZMX1RGJCea+GfG1KzGpfeqC/x3ySBc='; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CpORAuX7oJkmAvIRlf9gwXgbpZqGD+nXyOtLR8iqfYE='; style-src 'sha256-sMV1kUwkdEh0ar3i9wF2QiINVse17m5o101S0ngCyU8='; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>PCT · Offline user manual</title>
 <link rel="icon" type="image/svg+xml">
 <script>/* Portable Calculator Tool — Zero-Flash Pre-Paint Bootstrap
@@ -3470,6 +3470,9 @@ html:has(.reader-zoom[open]), body:has(.reader-zoom[open]), .reader-dialog:has(.
   .reader-paper-index a { display: flex; gap: .6em; text-decoration: none; padding-block: .12em; }
   .reader-paper-index bdi { font: 9pt/1.7 monospace; }
   .reader-related { break-before: avoid; break-inside: avoid; }
+  /* Keep the short closing chapter with its links. A table ending near
+     the bottom of a Letter sheet can strand those links on another page. */
+  .reader-articles article[data-id="about-credits"] { break-inside: avoid; }
   .reader-articles .reader-table-wrap { display: block; }
   /* Keep short comparisons together. Long reference tables repeat their
      headings and can flow onto as many sheets as the language requires. */
