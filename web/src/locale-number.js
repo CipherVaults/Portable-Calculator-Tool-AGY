@@ -255,6 +255,9 @@ export function parseLocalizedFiniteNumber(raw, locale = getCurrentLocale()) {
 export function normalizeExpressionNumbers(raw) {
   return localeNumNormalizeDigits(raw)
     .replace(/[Ａ-Ｚａ-ｚ＿（）［］＊／＾！％＜＝＞]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    // Use the same minus in pasted numbers, editor tokens and list inputs.
+    // U+2212 occupies one UTF-16 position, as does the keyboard hyphen.
+    .replaceAll("−", "-")
     .replaceAll("\u066B", ".");
 }
 

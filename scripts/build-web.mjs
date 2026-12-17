@@ -93,6 +93,7 @@ const JS_BUNDLE_ORDER = [
   "src/tools/graph-zoom.js",
   "src/tools/trace-labels.js",
   "src/tools/graph-coefficients.js",
+  "src/tools/graph-notation.js",
   "src/tools/graph-correction.js",
   "src/tools/dynamic-graph.js",
   "src/tools/instrument-graph.js",

@@ -59,7 +59,8 @@ The manual now shows how to find the source of a spreadsheet error, read an unev
 - A vertical hyperbola now shows the correct formula. Axis-aligned conics preserve zero coordinates and small offsets. Regression plots also work in the single-file calculator.
 - In Dynamic Graph, pick a single row without changing Graph & Table. Tap the frame counter or press **OK** to play or pause. Decimal steps now reach endpoints such as 6.6 from 6.4 by 0.2. Conflicting letters and steps too small to distinguish stay in the editor for correction.
 - Dynamic Graph keeps the limits written in a formula, shades inequalities and plots vertical lines. A letter used for a list must be different from the moving and fixed coefficients. Chapter 23 shows what each example should look like.
-- Graph labels keep their natural width. The plot looks for space around curves and markers. The accessible description retains the full formulas.
+- Graph labels keep their natural width. The plot looks for space around curves and markers. The visible label and the accessible description now distinguish `(x^2)^3`, `x^23` and `x^2^3`. At x = 2 they give 64, 8,388,608 and 256.
+- In a number such as `1e−3`, you can paste a mathematical minus or type a hyphen. Both mean 0.001 in Calculate, Graph and spreadsheet formulas. To subtract 3 from Euler’s number, enter `e − 3`. Earlier builds could mistake a pasted negative exponent for subtraction. Recalculate affected entries to check earlier results.
 - Switch languages while editing. Graph ranges keep their numerical meaning when the decimal separator changes. Japanese, Chinese and Korean keyboard composition can finish before the calculator handles a command.
 
 ## When opening takes longer

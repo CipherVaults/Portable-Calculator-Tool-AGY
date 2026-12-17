@@ -6,6 +6,7 @@ import { SVG_NS, buildIcon } from "../icons.js";
 import { copyToClipboard, downloadTextFile, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
 import { coefficientValue, coefficientNames, coefficientBindings, substituteCoefficients,
   modifyRows, coefficientStep } from "./graph-coefficients.js";
+import { graphPowerText } from "./graph-notation.js";
 import { createSweepPlayer, fixedBindings, rememberSweep, sweepInputError, sweepRows } from "./dynamic-graph.js";
 import { graphCorrection, graphErrorText, graphIssue, markGraphField } from "./graph-correction.js";
 import { escapeCsvRow } from "../storage-core.js";
@@ -92,22 +93,8 @@ function normalizeGraphInput(raw) {
   return normalizeExpressionNumbers(raw).replaceAll("，", ",").replaceAll("｛", "{").replaceAll("｝", "}");
 }
 function igFormula(source) {
-  const superscript = {
-    0: "⁰",
-    1: "¹",
-    2: "²",
-    3: "³",
-    4: "⁴",
-    5: "⁵",
-    6: "⁶",
-    7: "⁷",
-    8: "⁸",
-    9: "⁹",
-    "-": "⁻",
-  };
   return localizeDigits(
-    source
-      .replace(/\^(-?\d+)(?![.\d])/g, (_, power) => Array.from(power, (c) => superscript[c]).join(""))
+    graphPowerText(source)
       .replace(/(^|[^a-z_])pi(?![a-z_0-9])/gi, "$1π")
       .replace(/,(?=\S)/g, ", ")
       .replace(/\*/g, "×")

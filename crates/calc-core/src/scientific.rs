@@ -120,20 +120,7 @@ fn tokenize(input: &str, bindings: &BTreeMap<String, Dec>) -> Result<Vec<Token>,
                     break;
                 }
             }
-            // Consume scientific exponent ONLY if `e`/`E` is immediately followed by `[+-]?[0-9]+`
-            // so `2e` or `2e + 1` lexes cleanly as `2` * `e`!
-            if i < bytes.len() && (bytes[i] == b'e' || bytes[i] == b'E') {
-                let mut probe = i + 1;
-                if probe < bytes.len() && (bytes[probe] == b'+' || bytes[probe] == b'-') {
-                    probe += 1;
-                }
-                if probe < bytes.len() && bytes[probe].is_ascii_digit() {
-                    i = probe;
-                    while i < bytes.len() && bytes[i].is_ascii_digit() {
-                        i += 1;
-                    }
-                }
-            }
+            i = crate::formula::exponent_end(bytes, i);
             // Implicit multiplication accepts 2π and (2)3. Two bare literals
             // are ambiguous, especially repeated decimals and pasted digit groups.
             if let Some(Token {
@@ -155,7 +142,7 @@ fn tokenize(input: &str, bindings: &BTreeMap<String, Dec>) -> Result<Vec<Token>,
             }
             let slice = input.get(start..i).unwrap_or("");
             tokens.push(Token {
-                kind: TokenKind::Number(slice.to_string()),
+                kind: TokenKind::Number(slice.replace('−', "-")),
                 span: CalcSpan { start, end: i },
             });
             continue;
@@ -1931,12 +1918,27 @@ pub fn scientific_press(mut state: SciState, key: &SciKey) -> Result<SciState, C
 mod catalog_tests {
     use super::*;
     #[test]
+    fn exponent_signs_keep_the_number_and_the_original_byte_offsets() {
+        let eval = |source| scientific_eval(source, AngleUnit::Rad, None).unwrap().value;
+        for literal in ["1e-3", "1e−3", "1E−3", ".1E−2"] {
+            assert_eq!(eval(literal), "0.001", "{literal}");
+        }
+        assert_eq!(eval("1e−3*5"), "0.005");
+        assert_eq!(eval("(-32)^2e−1"), "-2");
+        assert_eq!(eval("1e − 3"), eval("e-3"));
+        assert_eq!(eval("e−3"), eval("e-3"));
+        assert_eq!(eval("1e−2e−1"), eval("0.01*e-1"));
+        assert_eq!(eval("1e−2e-1"), eval("0.01*e-1"));
+    }
+
+    #[test]
     fn adjacent_number_literals_require_an_operator() {
         for (expr, start, end) in [
             ("1.2.3", 3, 5),
             ("1..3", 2, 4),
             (".2.8", 2, 4),
             ("1.0e-3.5", 6, 8),
+            ("1.0e−3.5", 8, 10),
             ("1e2.5", 3, 5),
             ("12 345", 3, 6),
             ("2 1/3", 2, 3),

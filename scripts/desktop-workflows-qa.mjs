@@ -159,6 +159,35 @@ async function verifyDesktopReport(main, mini) {
   assert.equal((await mini.evaluate(inspect)).enabled, true);
 }
 
+// A Mini has no companion legend. Confirm that the formula painted
+// on the instrument and the answer in its table agree after editing.
+async function verifyMiniPowers(page) {
+  await click(page, '#sciHomeGrid [data-app="graph"]');
+  await click(page, '[data-key-id="prev"]');
+  await page.waitFor('document.querySelector(".lcd-content [data-graph-field=y2]")');
+  await page.evaluate(`["x^2^3", "(x^2)^3", "1e−3*x"].forEach((formula, i) => {
+    const field = document.querySelector(".lcd-content [data-graph-field=y" + i + "]");
+    field.value = formula;
+    field.dispatchEvent(new Event("input", {bubbles:true}));
+  })`);
+  await click(page, '[data-key-id="exe"]');
+  await page.waitFor('document.querySelector(".lcd-content .ig-window[data-review]") !== null');
+  await click(page, '[data-key-id="exe"]');
+  const chart = 'document.querySelector(".lcd-content .ig-canvas:not([aria-busy=true])")';
+  await page.waitFor(chart + " !== null");
+  const label = await page.evaluate(chart + '.getAttribute("aria-description")');
+  assert.equal(label, "y₁  x^(2³) · y₂  (x²)³ · y₃  1e−3×x");
+  await capture(page, "scientific-mini-powers");
+  await click(page, '[data-key-id="next"]');
+  const row = 'document.querySelector(".lcd-content tr[data-row=\'3\']")';
+  await page.waitFor(row + "?.cells.length === 4");
+  const numbers = await page.evaluate("Array.from(" + row + ".cells, c => Number(c.textContent))");
+  assert.deepEqual(numbers, [.5, .00390625, .015625, .0005]);
+  receipt.miniPowers = { label, numbers };
+  await capture(page, "scientific-mini-power-table");
+  await click(page, '[data-key-id="home"]');
+}
+
 async function verifyPower(page, name) {
   await page.send("Page.bringToFront");
   if (name === "main") await page.evaluate("(" + observeSound.toString() + ")()");
@@ -278,6 +307,7 @@ try {
   assert.deepEqual(receipt.dualSlots, ["1", "2"]);
   await capture(basic, "dual-basic");
   await capture(sci, "dual-scientific");
+  await verifyMiniPowers(sci);
   await click(sci, '[data-app="calculate"]');
   await click(sci, '[data-key-id="format"]');
   await capture(sci, "scientific-mini-format");

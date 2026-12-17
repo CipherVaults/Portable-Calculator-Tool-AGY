@@ -107,6 +107,37 @@ struct Token {
     span: GraphSpan,
 }
 
+// Preserve byte offsets in the original expression. A bare e, or one
+// separated from the sign or digits by a space, remains Euler's constant.
+pub(crate) fn exponent_end(src: &[u8], pos: usize) -> usize {
+    if !matches!(src.get(pos), Some(b'e' | b'E')) {
+        return pos;
+    }
+    let tail = &src[pos + 1..];
+    let sign = if tail.starts_with("−".as_bytes()) {
+        '−'.len_utf8()
+    } else {
+        usize::from(matches!(tail.first(), Some(b'+' | b'-')))
+    };
+    let count = tail[sign..]
+        .iter()
+        .take_while(|b| b.is_ascii_digit())
+        .count();
+    if count == 0 {
+        pos
+    } else {
+        pos + 1 + sign + count
+    }
+}
+
+fn ascii_literal(s: &str) -> std::borrow::Cow<'_, str> {
+    if s.contains('−') {
+        std::borrow::Cow::Owned(s.replace('−', "-"))
+    } else {
+        std::borrow::Cow::Borrowed(s)
+    }
+}
+
 fn tokenize(input: &str) -> Result<Vec<Token>, GraphError> {
     if input.len() > MAX_EXPR_BYTES {
         return Err(GraphError::new(
@@ -163,20 +194,7 @@ fn tokenize(input: &str) -> Result<Vec<Token>, GraphError> {
                     break;
                 }
             }
-            // Scientific exponent only when `e`/`E` is followed by `[+-]?[0-9]+`
-            // so `2e`, `e^x`, `2exp(x)` lex cleanly as implicit multiplication!
-            if i < bytes.len() && (bytes[i] == b'e' || bytes[i] == b'E') {
-                let mut probe = i + 1;
-                if probe < bytes.len() && (bytes[probe] == b'+' || bytes[probe] == b'-') {
-                    probe += 1;
-                }
-                if probe < bytes.len() && bytes[probe].is_ascii_digit() {
-                    i = probe;
-                    while i < bytes.len() && bytes[i].is_ascii_digit() {
-                        i += 1;
-                    }
-                }
-            }
+            i = exponent_end(bytes, i);
             // Implicit multiplication accepts 2π and (2)3. Two bare literals
             // are ambiguous, especially repeated decimals and pasted digit groups.
             if let Some(Token {
@@ -198,7 +216,7 @@ fn tokenize(input: &str) -> Result<Vec<Token>, GraphError> {
             }
             let slice = input.get(start..i).unwrap_or("");
             let span = GraphSpan { start, end: i };
-            let val: f64 = slice.parse().map_err(|_| {
+            let val: f64 = ascii_literal(slice).parse().map_err(|_| {
                 GraphError::new(
                     "syntax_error",
                     Some("expression".to_string()),

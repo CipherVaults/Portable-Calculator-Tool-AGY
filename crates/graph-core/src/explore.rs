@@ -363,15 +363,7 @@ fn expand(
             {
                 pos += 1;
             }
-            if matches!(bytes.get(pos), Some(b'e' | b'E')) {
-                let digits = pos + 1 + usize::from(matches!(bytes.get(pos + 1), Some(b'+' | b'-')));
-                if bytes.get(digits).is_some_and(u8::is_ascii_digit) {
-                    pos = digits + 1;
-                    while bytes.get(pos).is_some_and(u8::is_ascii_digit) {
-                        pos += 1;
-                    }
-                }
-            }
+            pos = crate::compiler::exponent_end(bytes, pos);
             out.push_str(&src[start..pos]);
         } else if !ch.is_ascii_alphabetic() {
             out.push(ch);
@@ -930,6 +922,25 @@ fn render(req: Request, frame: Option<Frame<'_>>) -> Result<Output> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exponent_marker_is_not_the_coefficient_e() {
+        for s in ["1E−3", "1E-3", "1e−3"] {
+            let source = format!("{s}*x+E");
+            let expanded = expand(
+                &source,
+                &[],
+                &[],
+                "x",
+                &mut vec![],
+                0,
+                Expansion::Solve(&[("E", 2.)]),
+            )
+            .unwrap();
+            let program = crate::compile(&expanded, crate::AngleUnit::Rad).unwrap();
+            assert_eq!(program.eval(3.), 2.003, "{expanded}");
+        }
+    }
 
     #[test]
     fn inline_lists_preserve_signed_literals_and_refuse_unequal_lengths() {

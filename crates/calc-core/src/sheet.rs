@@ -830,6 +830,26 @@ mod tests {
     }
 
     #[test]
+    fn exponent_signs_survive_fill_and_relative_references() {
+        let source = "=1E−3A1";
+        let from = Address::parse("B1").unwrap();
+        let to = Address::parse("B2").unwrap();
+        let filled = translate(source, from, to).unwrap();
+        assert_eq!(filled, "=1E−3A2");
+        let out = recalculate(request(vec![
+            cell("A1", "5"),
+            cell("A2", "7"),
+            cell("B1", source),
+            cell("B2", &filled),
+        ]))
+        .unwrap();
+        for (address, value) in [("B1", "0.005"), ("B2", "0.007")] {
+            let c = out.cells.iter().find(|c| c.address == address).unwrap();
+            assert_eq!(c.value, Some(Value::Number(d(value))));
+        }
+    }
+
+    #[test]
     fn alpha_bindings_resolve_in_references_and_expressions() {
         let mut req = request(vec![
             cell("A1", "=a"),

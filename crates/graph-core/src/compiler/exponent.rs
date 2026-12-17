@@ -98,7 +98,7 @@ impl<'a> Exponents<'a> {
             PushConst(v) => self
                 .source
                 .get(span.start..span.end)
-                .and_then(Ratio::literal)
+                .and_then(|s| Ratio::literal(&super::ascii_literal(s)))
                 .filter(|r| r.value() == v),
             PushX | PushY => None,
             Add | Sub | Mul | Div | Mod | Min | Max | Pow | OddPower { .. } => {

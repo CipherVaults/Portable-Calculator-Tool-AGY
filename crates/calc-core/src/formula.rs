@@ -169,6 +169,29 @@ fn arithmetic(op: u8, a: Dec, b: Dec) -> Result<Dec> {
     }
 }
 
+// Preserve byte offsets in the original expression. A bare e, or one
+// separated from the sign or digits by a space, remains Euler's constant.
+pub(crate) fn exponent_end(src: &[u8], pos: usize) -> usize {
+    if !matches!(src.get(pos), Some(b'e' | b'E')) {
+        return pos;
+    }
+    let tail = &src[pos + 1..];
+    let sign = if tail.starts_with("−".as_bytes()) {
+        '−'.len_utf8()
+    } else {
+        usize::from(matches!(tail.first(), Some(b'+' | b'-')))
+    };
+    let count = tail[sign..]
+        .iter()
+        .take_while(|b| b.is_ascii_digit())
+        .count();
+    if count == 0 {
+        pos
+    } else {
+        pos + 1 + sign + count
+    }
+}
+
 // Sheet fill must skip exactly the same numeric prefix as the evaluator.
 // In 1e2A1 the E2 belongs to the number, but A1 is a relative reference.
 pub(crate) fn number_end(src: &[u8], mut pos: usize) -> usize {
@@ -178,16 +201,7 @@ pub(crate) fn number_end(src: &[u8], mut pos: usize) -> usize {
     {
         pos += 1;
     }
-    if matches!(src.get(pos), Some(b'e' | b'E')) {
-        let digits = pos + 1 + usize::from(matches!(src.get(pos + 1), Some(b'+' | b'-')));
-        if src.get(digits).is_some_and(u8::is_ascii_digit) {
-            pos = digits;
-            while src.get(pos).is_some_and(u8::is_ascii_digit) {
-                pos += 1;
-            }
-        }
-    }
-    pos
+    exponent_end(src, pos)
 }
 
 struct Parser<'a> {
@@ -350,6 +364,13 @@ pub(crate) fn parse_with(
     if source.len() > 1024 {
         return Err(invalid("Formula exceeds 1024 bytes."));
     }
+    let normalized;
+    let source = if source.contains('−') {
+        normalized = source.replace('−', "-");
+        normalized.as_str()
+    } else {
+        source
+    };
     let mut parser = Parser {
         src: source.as_bytes(),
         pos: 0,

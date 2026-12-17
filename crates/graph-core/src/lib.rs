@@ -55,12 +55,28 @@ mod tests {
     }
 
     #[test]
+    fn exponent_signs_keep_the_number_and_the_original_byte_offsets() {
+        let eval = |source| compile(source, AngleUnit::Rad).unwrap().eval(2.);
+        for literal in ["1e-3", "1e−3", "1E−3", ".1E−2"] {
+            assert_eq!(eval(literal), 0.001, "{literal}");
+        }
+        assert_eq!(eval("1e−3x"), 0.002);
+        assert_eq!(eval("x^1e−3"), eval("x^0.001"));
+        assert!((eval("(-32)^2e−1") + 2.).abs() < 1e-14);
+        assert_eq!(eval("1e − 3"), eval("e-3"));
+        assert_eq!(eval("1e−x"), eval("e-x"));
+        assert_eq!(eval("e−3"), eval("e-3"));
+        assert_eq!(eval("1e−2e−1"), eval("0.01*e-1"));
+    }
+
+    #[test]
     fn adjacent_number_literals_require_an_operator() {
         for (expr, start, end) in [
             ("1.2.3", 3, 5),
             ("1..3", 2, 4),
             (".2.8", 2, 4),
             ("1.0e-3.5", 6, 8),
+            ("1.0e−3.5", 8, 10),
             ("1e2.5", 3, 5),
             ("12 345", 3, 6),
             ("2 1/3", 2, 3),

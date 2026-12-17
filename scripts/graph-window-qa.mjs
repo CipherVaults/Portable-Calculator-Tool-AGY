@@ -167,6 +167,7 @@ export async function verifyGraphWindow(browser, server) {
       // displayed values against x itself, using the same five inputs.
       await key("prev");
       await field("y0").fill("(1e20+x)-1e20");
+      await field("y1").fill("x");
       await key("exe");
       await draw();
       await key("next");
@@ -177,10 +178,38 @@ export async function verifyGraphWindow(browser, server) {
       assert.deepEqual(paired, ["-2","-1","0","1","2"].map(x => [x, x]), lang + " paired offsets");
       await key("prev");
       await draw();
+      // These three expressions once shared the label x²³. At x = 2
+      // their values are 64, 8388608 and 256. Check the ink as well as
+      // the accessible name, the companion legend and the table.
+      const readyPlot = page.locator(".lcd-content .ig-canvas:not([aria-busy=true])");
+      for (const [source, expected, atTwo] of [
+        [["x²³","x^23","x^2³"], ["(x²)³","x²³","x^(2³)"], [64,8388608,256]],
+        [["x^2^3","x^1e-3","(x^2)^3"], ["x^(2³)","x^(1e−3)","(x²)³"], [256,1.000693,64]],
+        [["1e-3*x","1e−3*x","x^-2x"], ["1e−3×x","1e−3×x","x^(−2x)"], [0.002,0.002,0.0625]],
+      ]) {
+        await key("prev");
+        for (const [i, formula] of source.entries()) await field("y" + i).fill(formula);
+        await key("exe");
+        await readyPlot.waitFor();
+        const compact = expected.map((text,i) => "y" + "₁₂₃"[i] + "  " + text);
+        assert.equal(await readyPlot.getAttribute("aria-description"), compact.join(" · "), lang);
+        const inked = await readyPlot.evaluate(canvas => window.inkFor(canvas).map(item => item.text));
+        for (const label of compact) assert(inked.includes(label), lang + " " + JSON.stringify(inked));
+        assert.deepEqual(await page.locator(".ig-companion .ig-series").allTextContents(),
+          expected.map((text,i) => "●Y" + "₁₂₃"[i] + " = " + text), lang);
+        await key("next");
+        await values.nth(4).waitFor({ state:"attached" });
+        assert.deepEqual(await values.nth(4).evaluate(r => Array.from(r.cells, c => Number(c.textContent))),
+          [2, ...atTwo], lang);
+        await key("prev");
+        await readyPlot.waitFor();
+      }
       // A coarse polyline invents a slow wave here. A full-interval
       // area should survive inspecting one cycle and going back.
       await key("prev");
       await field("y0").fill("sin(1024*pi*x)");
+      await field("y1").fill("");
+      await field("y2").fill("");
       await key("exe");
       const chart = page.locator(".lcd-content .ig-canvas:not([aria-busy=true])");
       const cycle = page.locator(".lcd-content .ig-cycle");
@@ -325,5 +354,5 @@ export async function verifyGraphWindow(browser, server) {
       await page.close();
     }
   }
-  console.log("Graph window OK. 12 locales, three themes, Back, validation, one sample per confirmation, five table rows, paired offsets, cycle zoom and area, direct draw, manual range, reload, decimal key and localized bounds.");
+  console.log("Graph window OK. 12 locales, three themes, Back, validation, one sample per confirmation, five table rows, paired offsets, powers, exponent signs, cycle zoom and area, direct draw, manual range, reload, decimal key and localized bounds.");
 }
