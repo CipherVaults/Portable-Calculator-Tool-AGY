@@ -407,6 +407,8 @@
 #sciDisplay,
 #sciLatestAns,
 .sci-history-math,
+.distribution-answer > :is(span, strong),
+.distribution-details bdi[dir="ltr"],
 #sciNatural > [aria-hidden="true"],
 #sciNatural .book-row,
 #sciExactDisplay,

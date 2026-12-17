@@ -95,6 +95,20 @@ pub(super) fn interval(
     Some((libm::exp(ln), extended))
 }
 
+// The height of a normal curve also includes 1 / sigma. A fixed z cutoff
+// for a cumulative probability would discard representable densities when
+// sigma is small, or miss tiny densities with a very large sigma.
+fn density(z: f64, sigma: f64) -> Option<ScaledProbability> {
+    // Even at the smallest positive binary64 scale, phi(220) / sigma
+    // is below 1e-9999. Avoid squaring an unbounded standardized value.
+    if z.abs() >= 220.0 {
+        return Some(LIMIT);
+    }
+    let factor_log = -libm::log(sigma);
+    let ln = -0.5 * z * z - LOG_SQRT_TAU + factor_log;
+    (ln < -690.0).then(|| scaled(z, factor_log))
+}
+
 /// An unscaled field may be zero after rounding. Keep an independent
 /// exponent for a positive tail and preserve the distinction from zero.
 pub(super) fn query(family: Family, q: &Query) -> Option<ScaledProbability> {
@@ -103,6 +117,7 @@ pub(super) fn query(family: Family, q: &Query) -> Option<ScaledProbability> {
     };
     let z = |x| standardized_z(x, mean, sigma);
     match *q {
+        Query::Density { x } => density(z(x), sigma),
         Query::Cdf { x } => tail(-z(x), false),
         Query::Survival { x } | Query::RightInclusive { x } => tail(z(x), false),
         _ => None,

@@ -6,7 +6,7 @@ import { calculationNotice, savedWarnings } from "./scientific-errors.js";
 import { SVG_NS } from "../icons.js";
 import { localizeDigits, t } from "../i18n.js";
 import { normalizeExpressionNumbers } from "../locale-number.js";
-import { drawGuide, drawSignature, worksheetListItems } from "./worksheet.js";
+import { drawGuide, drawSignature, worksheetListItems, worksheetApproximate } from "./worksheet.js";
 import { textbookExpression, textbookResult } from "./textbook.js";
 
 // Allow a long decimal to use several lines. Keep the exponent attached
@@ -239,7 +239,7 @@ function worksheetPrevious(state) {
     button.append(
       el("bdi", { className: "sheet-equation", attrs: { dir: "ltr" } }, [
         el("span", { className: "sci-history-math", text: localizeDigits(row.source.replaceAll("*", "×")) }),
-        el("span", { className: "sci-history-math", text: (row.functionGraph ? "≈ " : "= ") + localizeDigits(answer) }),
+        el("span", { className: "sci-history-math", text: (worksheetApproximate(row.capsule, row.functionGraph) ? "≈ " : "= ") + localizeDigits(answer) }),
       ]),
       el("span", { className: "sheet-link", text: description }),
     );

@@ -389,6 +389,7 @@
   "distribution": {
     "tailsTitle": "Sehr kleine Wahrscheinlichkeiten",
     "tails": "Wählen Sie für die Student-t-Verteilung {studentLaw} und {rightArea}. Geben Sie {studentDf} Freiheitsgrade und {studentX} ein. Das Ergebnis beträgt ungefähr {studentArea}. Zieht man die gerundete kumulierte Wahrscheinlichkeit von 1 ab, kann hier null herauskommen.",
+    "catalogTail": "In {calculate} bleibt der Exponent bei der Weiterverwendung erhalten. Die ersten beiden Beispiele liefern eine kumulierte Wahrscheinlichkeit und die Höhe der Kurve. Das dritte zeigt die Wahrscheinlichkeit für keinen einzigen Erfolg bei 2 000 unabhängigen Versuchen mit gleichen Chancen. Ist nur eine obere Schranke verfügbar, stoppt die Berechnung und `Ans` behält den letzten Wert.",
     "reuseTail": "In {calculate} ergibt {studentScale} ungefähr {studentResult}. Bei {areaBound} ist die Wahrscheinlichkeit positiv, aber zu klein zum Speichern. Der Rechner löscht dann `p`. Steht diese Angabe bei einem Listeneintrag, lässt sich die gesamte Liste nicht weiterverwenden.",
     "title": "Verteilungen",
     "first": "Bei vier unabhängigen Versuchen mit gleichen Chancen auf Erfolg und Misserfolg beträgt die Wahrscheinlichkeit für genau zwei Erfolge 0,375. Wählen Sie Binomialverteilung und {mass} mit x = 2 und {laws}.",

@@ -1453,3 +1453,17 @@ A scalar and a list use the same starting rule. Selecting a different series sta
 A separate integer implementation checked 63,567 values in 517 requests including 13 refusals. Native and WebAssembly responses matched byte for byte. The comparison included all nine series, 999 draws at once, positions above the largest safe JavaScript integer and the last possible batch before overflow. The [reviewer guide](../REVIEWER_GUIDE.md) lists the commands.
 
 At 150% text on a 390-pixel phone, the row label column took 115 pixels of a 307-pixel table. A compact heading frees space for the value while keeping the translated heading for assistive technology. A line break near the middle preserves the copied number. A separate Arabic check found the browser drawing the number and # to the left of Ran even though the text matched. The worksheet and History now isolate the command. All 24 A4 and US Letter manuals include the command examples. Physical device comparison and independent review remain open.
+
+[The numbered command build](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/ac016d44833bdf79e9b3a21a3776d7c4ba1e5196) passed [Windows and Ubuntu checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50114269759).
+
+## E-164 · Preserve very small results in Calculate and Distribution
+
+Calculate read the rounded numeric field even when the operation returned a separate exponent. A normal cumulative probability at −40 standard deviations therefore became zero. Its logarithm failed. The result now remains usable in an expression, in Ans and in the worksheet. At the lower limit, a bound is reported and the last good answer is retained. A check of character positions found the less-than sign and exponent out of order in Arabic. Both the message and Distribution now isolate the mathematical part.
+
+Forward normal queries subtract the decimal mean before conversion to binary64. The old calculation of `normalCdf(1.0000000000000001,1,1e-16)` gave 0.5. The corrected result starts with 0.841344746. Density and binomial tails carry an exponent where an ordinary float loses significant digits. The app checks written trial counts and probability endpoints before rounding.
+
+The independent [comparison](../../scripts/distribution-precision-reference.mjs) covers 1,258 requests. It checks exact integer ratios for dyadic binomial examples and standard normal references for 18 decimal offsets. The public [API tests](../../crates/pcalc-api/tests/distribution_precision.rs) include exact zero, a strict bound and a difference that would overflow before division. [Browser verification](../../scripts/distribution-precision-qa.mjs) passed on the served and single-file calculators in all twelve languages. Further details and limitations are in the [reviewer guide](../REVIEWER_GUIDE.md). The two original 38σ numeric comparisons and the eleven statistical differences in pre-rounded inputs remain recorded.
+
+The 999-value sine list exposed a discrepancy between the LCD and History. The worksheet, recorded steps, result card and calculator now use the same saved approximation marker. A literal list keeps its equals sign. Copy still returns the complete list without any marker. [The regression check](../../scripts/worksheet-view-qa.mjs) covers the two signs, copy, reload, correction and recovery at the session limit.
+
+The next release target is 3.0 Beta 1. Keep a complete change record from 2.3.0 and establish a consistent installation identity for future updates.

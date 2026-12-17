@@ -583,12 +583,20 @@ export function renderBook(ctx) {
           p(app("lab.isolate")) + p(c.readGroups) + p(c.groupCodes) + appendices();
         break;
       }
-      case "distribution":
+      case "distribution": {
+        const n = value => formatLocaleScalarInput(value, lang);
         body = p(c.first) + diagram("probability", c.title) + h("cdf", "P(X ≤ x)") + p(c.check) +
           pair("distribution", "n = 4 · p = 0.5 · x = 2", "P(X ≤ 2) = 0.6875") +
           h("batch", app("lab.lists")) + p(c.batch) + p(c.shape) +
-          h("tails", c.tailsTitle) + p(c.tails) + p(c.reuseTail) + appendices();
+          h("tails", c.tailsTitle) + p(c.tails) + p(c.reuseTail) + p(c.catalogTail) +
+          table(app("sci.distribution"), [u.input, u.output], [
+            [math("normalCdf(-40,0,1)"), math("≈ " + n("3.65589") + " × 10⁻³⁵⁰")],
+            [math("normalPdf(40,0,1)"), math("≈ " + n("1.46327") + " × 10⁻³⁴⁸")],
+            [math("binomialPmf(2000,0,0.5)"), math("≈ " + n("8.70981") + " × 10⁻⁶⁰³")],
+            [math("Ans*10^603"), math("≈ " + n("8.70981"))],
+          ]) + appendices();
         break;
+      }
       case "probability":
         body = p(c.first) + pair("probsim", "n = 60 · 123", "13 + 8 + 7 + 12 + 6 + 14 = 60") +
           p(c.check) + h("trials", app("bundle.trials")) + p(c.sum) +

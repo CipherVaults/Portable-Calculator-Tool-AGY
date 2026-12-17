@@ -1,8 +1,9 @@
 /* Catalog insertions use the same Rust operations as the corresponding workbench.
  * Separate structured functions are reduced to decimal operands before Run-Mat evaluation. */
 import { engineCall } from "../engine.js";
-import { scientificErrorMessage } from "./scientific-errors.js";
-import { t } from "../i18n.js";
+import { scaledResultNote, scientificErrorMessage } from "./scientific-errors.js";
+import { distributionCount, distributionProbability, extendedProbability, probabilityText } from "./distribution-data.js";
+import { localizeDigits, t } from "../i18n.js";
 
 const SCIENTIFIC_ARGUMENTS = {
   derivative: 2,
@@ -22,9 +23,21 @@ const SCIENTIFIC_ARGUMENTS = {
 };
 const SCIENTIFIC_CALL = new RegExp("\\b(" + Object.keys(SCIENTIFIC_ARGUMENTS).join("|") + ")\\s*\\(", "g");
 
-async function catalogValue(op, args) {
+async function catalogValue(op, args, details) {
   const response = await engineCall(op, args);
+  if (response.error?.code === "precision_loss") throw Error(t("sci.spreadLimit"));
   if (response.ok !== "true") throw new Error(scientificErrorMessage(response.error));
+  if (details) {
+    details.method = details.method && details.method !== response.result.method
+      ? "distributionExpression" : response.result.method;
+    const tail = extendedProbability(response.result);
+    if (tail?.upperBound) throw Error(t("sci.distBound") + " (" + localizeDigits(probabilityText(tail)) + ")");
+    if (tail?.decimal) {
+      details.note = scaledResultNote;
+      return tail.decimal;
+    }
+    if (!Number.isFinite(response.result.value)) throw Error(t("sci.spreadLimit"));
+  }
   return String(response.result.value ?? response.result.re);
 }
 
@@ -35,7 +48,7 @@ export function substituteScientificBindings(source, bindings) {
     token => typeof bindings[token] === "string" ? "(" + bindings[token] + ")" : token);
 }
 
-export async function reduceCatalogExpression(expression, angleUnit, ans, bindings = {}) {
+export async function reduceCatalogExpression(expression, angleUnit, ans, bindings = {}, details = {}) {
   let reduced = expression;
   // Bound IPC fan-out independently from the engine's ordinary expression cap.
   for (let count = 0; ; count++) {
@@ -95,10 +108,22 @@ export async function reduceCatalogExpression(expression, angleUnit, ans, bindin
         ...(name === "dot" ? { b: values.slice(3) } : {}),
       });
     } else {
-      const args = name.startsWith("normal")
-        ? { x: nums[0], mean: nums[1], sigma: nums[2] }
-        : { n: nums[0], k: nums[1], p: nums[2] };
-      value = await catalogValue("calc.stats", { action: name, ...args });
+      if (name.startsWith("normal")) {
+        if (nums[2] === 0 && /[1-9]/.test(values[2].split(/[Ee]/)[0])) throw Error(t("sci.spreadLimit"));
+        if (!(nums[2] > 0)) throw Error(t("sci.positiveSigma"));
+        value = await catalogValue("calc.stats", {
+          action: "distribution",
+          family: { kind: "normal", mean: values[1], sigma: values[2] },
+          query: { kind: name === "normalCdf" ? "cdf" : "density", x: values[0] },
+        }, details);
+      } else {
+        value = await catalogValue("calc.stats", {
+          action: name,
+          n: distributionCount(values[0], 0, 10000, t),
+          k: distributionCount(values[1], -2147483648, 2147483647, t),
+          p: distributionProbability(values[2], t),
+        }, details);
+      }
     }
     reduced = reduced.slice(0, call.index) + "(" + value + ")" + reduced.slice(end + 1);
   }

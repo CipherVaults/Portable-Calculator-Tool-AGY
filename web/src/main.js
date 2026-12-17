@@ -10,7 +10,7 @@
 import { bindDiagnostics } from "./diagnostics-ui.js";
 import { engineCall, fullHistoryResult, historySnapshot, getEngineMeta, getEngineMode, getEngineHealth, initEngine } from "./engine.js";
 import { savedWarnings } from "./tools/scientific-errors.js";
-import { drawSignature, savedWorksheetSource, worksheetPreview } from "./tools/worksheet.js";
+import { drawSignature, savedWorksheetSource, worksheetApproximate, worksheetPreview, worksheetRelation } from "./tools/worksheet.js";
 import { drawGuideParagraph } from "./tools/worksheet-view.js";
 import { graphInputs, graphWorkingLines, savedFunctionGraph } from "./tools/function-recall.js";
 import { graphDiagnosticLabel } from "./tools/instrument-graph.js";
@@ -1154,7 +1154,7 @@ async function boot() {
       typeof input?.special === "string" && input.special;
     const lines = graph ? graphWorkingLines(graph, input.expression, snapshot?.result ?? entry.result,
       graphInputs(input.expression, input.angleUnit, input.ans, input.capsule?.bindingsSnapshot)) :
-      special ? [(input.expression || entry.expression) + " = " + worksheetPreview(special)] :
+      special ? [(input.expression || entry.expression) + worksheetRelation(input.capsule) + worksheetPreview(special)] :
       snapshot?.steps?.length ? snapshot.steps :
       Array.isArray(ref?.traceLines) && ref.traceLines.length > 0
         ? ref.traceLines
@@ -1532,7 +1532,8 @@ async function boot() {
     const expression = el("div", { className: "history-inputs num-ltr", text: formula });
     const full = fullHistoryResult(entry);
     const clipped = typeof full === "string" && full.length > entry.result.length && full.startsWith(entry.result);
-    const result = el("div", { className: "history-result num-ltr", text: (graph ? "≈ " : "") + entry.result + (clipped ? "…" : "") });
+    const approximate = entry.tool === "scientific" && worksheetApproximate(capsule, graph);
+    const result = el("div", { className: "history-result num-ltr", text: (approximate ? "≈ " : "") + entry.result + (clipped ? "…" : "") });
     if (entry.tool === "percent") {
       percentageText(expression);
       percentageText(result);

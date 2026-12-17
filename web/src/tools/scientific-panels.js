@@ -1,7 +1,7 @@
 /* Data entry for the Scientific workbench. Each form submits a closed Rust op.
  * Decimal inputs stay strings. Floating graph and distribution inputs are parsed
  * explicitly, so a blank field can never be silently submitted as zero. */
-import { extendedProbability, probabilityText } from "./distribution-data.js";
+import { distributionCount, distributionProbability, extendedProbability, probabilityText } from "./distribution-data.js";
 import { mountMatrixEntry, matrixAnswer, matrixAnswerBank } from "./matrix-entry.js";
 import { SCI_OPERATIONS } from "./instrument-directory.js";
 import { engineCall } from "../engine.js";
@@ -1117,18 +1117,39 @@ export function mountScienceForm(
     if (kind === "distribution") {
       const q = readField("query");
       const family = { kind: op };
-      for (const k of inputs.keys()) if (!["query", "x", "lo"].includes(k)) family[k] = numeric(k);
+      const forward = op === "normal" && ["cdf", "density", "survival", "interval"].includes(q);
+      for (const k of inputs.keys()) {
+        if (["query", "x", "lo"].includes(k)) continue;
+        if (forward) family[k] = scienceDecimalInput(readField(k), language(k));
+        else if (k === "p") family[k] = distributionProbability(decimalText(k), t);
+        else if (["n", "population", "successes", "draws"].includes(k))
+          family[k] = distributionCount(decimalText(k), 0, k === "draws" ? 200 : 100000, t);
+        else family[k] = numeric(k);
+      }
+      if (forward && Number(family.sigma) === 0 && /[1-9]/.test(family.sigma.split(/[Ee]/)[0]))
+        throw Error(t("sci.spreadLimit"));
+      if (forward && !(Number(family.sigma) > 0)) throw Error(t("sci.positiveSigma"));
       const split = splitLocalizedList(readField("x"), language("x"));
       if (!split.ok || !split.values.length || split.values.length > 999 || split.values.some((v) => !Number.isFinite(Number(v))))
         throw Error(t(split.messageKey || "error.invalidNumber"));
       const terms = split.values;
+      const endpoint = token => {
+        if (forward) return token;
+        if (q === "inverse" || q === "invNormCenter") return distributionProbability(token, t);
+        const v = Number(token);
+        // Fractional cutoffs are allowed. A rounded integer can move the
+        // cutoff across an atom and change which outcomes are included.
+        if (discreteFamily(op) && Number.isInteger(v) && v >= 0 && v <= 1e9)
+          return distributionCount(token, 0, 1e9, t);
+        return v;
+      };
       const makeQuery = (x) =>
         q === "invNormCenter" ? { kind: q, area: x } : q === "interval"
-          ? { kind: q, lo: numeric("lo"), hi: x }
+          ? { kind: q, lo: endpoint(scienceDecimalInput(readField("lo"), language("lo"))), hi: x }
           : q === "inverse"
             ? { kind: q, p: x }
             : { kind: q, x };
-      const queries = terms.map((v) => makeQuery(Number(v)));
+      const queries = terms.map((v) => makeQuery(endpoint(v)));
       return [
         "calc.stats",
         queries.length === 1

@@ -84,6 +84,12 @@ For Statistics, compare the two-sided t test on 1, 2, 3 and 4 against zero with 
 
 To check group identity, repeat the [one-way and two-way ANOVA examples](pbs/STATISTICAL_REFERENCE_CHECKS.md#decimal-group-labels-and-whole-counts) with adjacent 17-digit group identifiers. The results should still give F = 100 and F = 1201 for A. Run `node scripts/anova-label-reference.mjs` for the 204 designs, five label encodings and negative controls. For proportions, replace a 1 with 1.00000000000000001. Confirm the error identifies the item, then correct it and run the test again.
 
+For a normal probability, enter `normalCdf(-40,0,1)` in Calculate. Check for about 3.65589 × 10⁻³⁵⁰. Close and reopen the calculator, then enter `Ans*10^350`. The result should begin with 3.65589. Enter `ln(normalCdf(-40,0,1))` to get about −804.608442. Compare the first result with the upper tail at 40 in Distribution. The corresponding density at 40 is about 1.46327 × 10⁻³⁴⁸.
+
+For a fair binomial model, `binomialPmf(2000,0,0.5)` is 2⁻²⁰⁰⁰, about 8.70981 × 10⁻⁶⁰³. Enter `normalCdf(-215,0,1)`. A strict upper bound should appear. `Ans*10^603` should still start with 8.70981. For a location check, compare `normalCdf(1.0000000000000001,1,1e-16)` with `normalCdf(1,0,1)`.
+
+After building the engine and web app, run `node scripts/distribution-precision-reference.mjs`, `node scripts/distribution-precision-qa.mjs` and the same browser command with `--single`. The reference comparison uses integer cross multiplication, including a relative tolerance of 10⁻¹¹ for positive binomial cases. A conversion of both answers to ordinary floating point would hide a spurious zero.
+
 To check a numbered series, enter `Ran#0`, `Ran#1`, `RanList#(2,1)` and `Ran#1`. The four PCT values begin with 0.566561, 0.745781, 0.971002 and 0.444359. After a reset, `RanList#(4,1)` should give the same values in order. Compare with `Ran#(1)`, which starts with 0.236455. Opening an original History item restores its saved result and starting position. Recalculate starts at the current position.
 
 After building WASM, run `node scripts/numbered-draw-reference.mjs`. It checks both engines against integer arithmetic at all nine indices, across JavaScript's integer boundary and near the last 64-bit position. After building the web calculator, run `node scripts/numbered-draw-qa.mjs` and repeat with `--single`. Check a corrected count, a later division by zero, a 999-item list, reload, History and Statistics. The visual check for Arabic measures the position of each character in the reset command.

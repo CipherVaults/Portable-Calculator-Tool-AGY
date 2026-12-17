@@ -389,6 +389,7 @@
   "distribution": {
     "tailsTitle": "Probabilidades muy pequeñas",
     "tails": "Para la distribución t de Student, elige {studentLaw} y {rightArea}. Introduce {studentDf} grados de libertad y {studentX}. El resultado es aproximadamente {studentArea}. Restar de 1 la probabilidad acumulada redondeada puede dar cero.",
+    "catalogTail": "En {calculate}, el exponente se conserva al reutilizar el número. Los dos primeros ejemplos dan una probabilidad acumulada y la altura de la curva. El tercero indica la probabilidad de no obtener ningún éxito en 2000 ensayos independientes con igual probabilidad de éxito y fracaso. Si solo hay una cota superior, el cálculo se detiene y `Ans` conserva su valor anterior.",
     "reuseTail": "En {calculate}, {studentScale} da aproximadamente {studentResult}. La indicación {areaBound} significa que la probabilidad es positiva, pero demasiado pequeña para guardarla. La calculadora borra `p`. Si un elemento de la lista lleva esa indicación, la lista entera deja de estar disponible para otros cálculos.",
     "title": "Distribuciones",
     "first": "En cuatro intentos independientes con iguales opciones de éxito y fracaso, la probabilidad de dos éxitos exactos es 0,375. Elige binomial y {mass} con x = 2 y {laws}.",

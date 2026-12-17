@@ -1,5 +1,22 @@
 /* A distribution result is a finite decimal or an ordered list. Never
  * materialize a missing bound as zero, or drop a row and shift the indices. */
+import { boundedDecimalInteger } from "../locale-number.js";
+import { localizeDigits } from "../i18n.js";
+
+export function distributionCount(token, min, max, t) {
+  const value = boundedDecimalInteger(token, min, max);
+  if (value === null) throw Error(t("sci.integerRange", { min: localizeDigits(String(min)), max: localizeDigits(String(max)) }));
+  return value;
+}
+
+export function distributionProbability(token, t) {
+  const value = Number(token);
+  if (value > 0 && value < 1) return value;
+  // Never silently convert a nearby decimal to a certain or impossible event.
+  if (boundedDecimalInteger(token, 0, 1) === null) throw Error(t("sci.probabilityRange"));
+  return value;
+}
+
 export const DISTRIBUTION_NAMES = ["p", "xInv", "x1InvN", "x2InvN", "zLow", "zUp", "tLow", "tUp"];
 const scalarNames = new Set(["π", "pi", "e", "Ans", "Xbar", "R2", "FResult", "RResult", "SimResult", "PlyResult",
   ...DISTRIBUTION_NAMES]);
@@ -17,7 +34,7 @@ export function worksheetSymbol(token) {
 // Keep the decimal string intact. Decimal34 extends well below the
 // binary64 range. A strict bound must never turn into a stored zero.
 export function extendedProbability(row) {
-  return row.studentTail ?? row.normalTail;
+  return row.studentTail ?? row.normalTail ?? row.binomialTail;
 }
 
 export function probabilityText(tail) {

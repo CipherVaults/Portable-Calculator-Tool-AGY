@@ -389,6 +389,7 @@
   "distribution": {
     "tailsTitle": "Probabilités très faibles",
     "tails": "Pour la loi de Student, choisissez {studentLaw} puis {rightArea}. Saisissez {studentDf} degrés de liberté et {studentX}. Le résultat vaut environ {studentArea}. Soustraire de 1 la probabilité cumulée arrondie peut donner zéro.",
+    "catalogTail": "Dans {calculate}, l’exposant est conservé quand vous réutilisez le nombre. Les deux premiers exemples donnent une probabilité cumulée et la hauteur de la courbe. Le troisième donne la probabilité de ne réussir aucun des 2 000 essais indépendants à chances égales. Si seule une borne supérieure est disponible, le calcul s’arrête et `Ans` conserve sa valeur précédente.",
     "reuseTail": "Dans {calculate}, {studentScale} donne environ {studentResult}. La mention {areaBound} indique une probabilité positive, mais trop petite pour être enregistrée. La calculatrice efface alors `p`. Si un seul élément porte cette mention, la liste entière devient indisponible pour les calculs suivants.",
     "title": "Lois de probabilité",
     "first": "Sur quatre essais indépendants avec autant de chances de succès que d’échec, la probabilité de deux succès exactement est 0,375. Choisissez la loi binomiale et {mass} avec x = 2 et {laws}.",

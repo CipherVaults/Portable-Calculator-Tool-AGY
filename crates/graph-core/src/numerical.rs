@@ -1028,6 +1028,8 @@ pub struct MeasuredProbability {
     normal_tail: Option<scaled_probability::ScaledProbability>,
     #[serde(rename = "studentTail", skip_serializing_if = "Option::is_none")]
     student_tail: Option<scaled_probability::ScaledProbability>,
+    #[serde(rename = "binomialTail", skip_serializing_if = "Option::is_none")]
+    binomial_tail: Option<scaled_probability::ScaledProbability>,
     #[serde(flatten)]
     assurance: crate::assurance::Assurance,
 }
@@ -1065,15 +1067,17 @@ fn probability(
     }
     let bounds = cumulative_bounds(family, &query);
     let (probability, extended) = distribution::evaluate_measured(family, query)?;
-    let (normal_tail, student_tail) = if matches!(family, distribution::Family::StudentT { .. }) {
-        (None, extended)
-    } else {
-        (extended, None)
+    let (normal_tail, student_tail, binomial_tail) = match family {
+        distribution::Family::Normal { .. } => (extended, None, None),
+        distribution::Family::StudentT { .. } => (None, extended, None),
+        distribution::Family::Binomial { .. } => (None, None, extended),
+        _ => (None, None, None),
     };
     Ok(MeasuredProbability {
         bounds,
         normal_tail,
         student_tail,
+        binomial_tail,
         probability,
         assurance,
     })
@@ -1149,11 +1153,34 @@ pub fn stats(req: StatsRequest) -> Result<Stats> {
                 }
                 0.5 * libm::erfc(-score * core::f64::consts::FRAC_1_SQRT_2)
             } else {
-                distribution::normal_density(x, mean, sigma)
+                let value = distribution::normal_density(x, mean, sigma);
+                // Retain the legacy numeric field and attach the same
+                // scaled answer as the Distribution panel where needed.
+                if value < 1e-299 {
+                    return Ok(Stats::Probability(probability(
+                        distribution::Family::Normal { mean, sigma },
+                        distribution::Query::Density { x },
+                    )?));
+                }
+                value
             }
         }
         BinomialPmf { n, k, p } | BinomialCdf { n, k, p } => {
-            binomial(n, k, p, matches!(req, BinomialCdf { .. }))?
+            let cumulative = matches!(req, BinomialCdf { .. });
+            let value = binomial(n, k, p, cumulative)?;
+            if value < 1e-295 && k >= 0 && k <= n as i32 && p > 0.0 && p < 1.0 {
+                let x = f64::from(k);
+                let query = if cumulative {
+                    distribution::Query::Cdf { x }
+                } else {
+                    distribution::Query::Density { x }
+                };
+                return Ok(Stats::Probability(probability(
+                    distribution::Family::Binomial { n, p },
+                    query,
+                )?));
+            }
+            value
         }
     };
     Ok(Stats::Distribution(Number::binary64(

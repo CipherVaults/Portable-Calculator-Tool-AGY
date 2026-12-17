@@ -4,6 +4,7 @@
 import { calcErrorMessage, localizeDigits, t } from "../i18n.js";
 
 // Use the same language for the live result, History card and Copy.
+export const scaledResultNote = "A small intermediate value uses a separate exponent.";
 export const normalTailLimit = "Finite uniform resolution limits the sampled normal tails.";
 export const statMessages = new Map([
   [normalTailLimit, "normalTailLimit"],
@@ -28,6 +29,7 @@ export const statMessages = new Map([
   ["Predictions outside the observed range extrapolate.", "extrapolation"],
 ]);
 export function statNote(message) {
+  if (message === scaledResultNote) return t("sci.distScaled");
   const key = statMessages.get(message);
   return key ? t("lab." + key) : String(message);
 }
@@ -70,12 +72,13 @@ const mixedExample = () => localizeDigits("2+1/3");
 // An example inside Arabic prose must retain the calculation's reading order.
 // Keep textContent, copying and accessible names free of directional controls.
 export function calculationNotice(node, text) {
-  const example = mixedExample();
+  const example = text.match(/< [0-9٠-٩]+ × [0-9٠-٩]+\^-[0-9٠-٩]+/)?.[0] ?? mixedExample();
   const index = text.indexOf(example);
   if (index < 0) node.textContent = text;
   else {
     const math = document.createElement("bdi");
     math.dir = "ltr";
+    math.className = "sheet-command";
     math.textContent = example;
     node.replaceChildren(text.slice(0, index), math, text.slice(index + example.length));
   }

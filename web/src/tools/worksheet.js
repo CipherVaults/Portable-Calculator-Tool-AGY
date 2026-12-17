@@ -105,6 +105,16 @@ export function worksheetListItems(text) {
   return items.length <= 999 && items.every(item => worksheetDecimal.test(item)) ? items : null;
 }
 
+// The LCD, companion and saved History must describe the same answer.
+// A result may have many displayed digits and still be an approximation.
+export function worksheetApproximate(capsule, graph) {
+  return Boolean(graph) || capsule?.exactness === "approximate";
+}
+
+export function worksheetRelation(capsule, graph) {
+  return worksheetApproximate(capsule, graph) ? " ≈ " : " = ";
+}
+
 export function worksheetPreview(text) {
   const items = text?.length > 60 && worksheetListItems(text);
   return items?.length > 3 ? "{" + items[0] + ", …, " + items.at(-1) + "} · " + items.length : text;

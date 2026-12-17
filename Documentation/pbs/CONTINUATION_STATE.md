@@ -18,7 +18,7 @@ For a saved worksheet with a mean-first draw, verify the `NormAvg#` label, the s
 
 Compare numbered draws with the [device catalog](https://support.casio.com/global/en/calc/manual/fx-CG100_1AUGRAPHv220_en/BONDSYppplcdpd.html) for how to select, change and reset the sequence. Use the PCT values in the [reviewer guide](../REVIEWER_GUIDE.md) for arithmetic. Include copy, reload, correction, two different History actions and the independent Statistics fill.
 
-Next, follow the two 38σ results in the professional comparison from the request to the displayed digits, Copy and History. Distinguish the limits of the binary64 field from the decimal tail and any lost precision in caller inputs. Keep the original raw comparisons, their targets and the eleven statistical input differences visible.
+Use the [probability comparisons](../REVIEWER_GUIDE.md) to check a decimal offset, a normal density, a cumulative probability and a binomial mass. Keep the two raw comparisons at 38σ and eleven differences in rounded inputs visible. Test launcher identity and updates from Beta 1, then verify the published packages against the selected tree. Review the complete changes from 2.3.0 and use the actual release build for the gallery.
 
 Keep the two strict tail discrepancies and eleven legacy precision cases visible. The remaining work includes installer and Linux testing, physical device and accessibility review, independent import recovery verification and owner acceptance. Keep release decisions separate.
 

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 mod means;
+mod normal;
 
 #[derive(Deserialize)]
 #[serde(
@@ -313,14 +314,20 @@ fn anova(request: AnovaRequest) -> Result<Centered<inference::Output>, ApiError>
 
 // Decode ordinary numeric requests directly, without an untagged serde
 // intermediate on every chart or distribution call. Each alternative has a
-// closed schema. Both pass through exactly the same per-operation byte cap.
+// closed schema. All pass through the same per-operation byte cap.
 pub(crate) fn stats(req: &str) -> String {
     match parse_strict_json::<numerical::StatsRequest>(req) {
         Ok(input) => match numerical::stats(input) {
             Ok(result) => serialize_ok(&result),
             Err(e) => ApiError::from(e).to_json(),
         },
-        Err(_) => apply(req, summary),
+        Err(_) => match parse_strict_json::<normal::Forward>(req) {
+            Ok(input) => match normal::evaluate(input) {
+                Ok(result) => serialize_ok(&result),
+                Err(error) => error.to_json(),
+            },
+            Err(_) => apply(req, summary),
+        },
     }
 }
 

@@ -389,6 +389,7 @@
   "distribution": {
     "tailsTitle": "Probabilità molto piccole",
     "tails": "Per la distribuzione t di Student, scegli {studentLaw} e {rightArea}. Inserisci {studentDf} gradi di libertà e {studentX}. Il risultato è circa {studentArea}. Sottraendo da 1 la probabilità cumulata arrotondata si può ottenere zero.",
+    "catalogTail": "In {calculate} l’esponente si conserva quando riutilizzi il numero. I primi due esempi danno una probabilità cumulativa e l’altezza della curva. Il terzo indica la probabilità di non ottenere alcun successo in 2000 prove indipendenti con uguali possibilità di successo e insuccesso. Se è disponibile solo un limite superiore, il calcolo si ferma e `Ans` conserva il valore precedente.",
     "reuseTail": "In {calculate}, {studentScale} dà circa {studentResult}. Il simbolo {areaBound} indica una probabilità positiva ma troppo piccola per essere memorizzata. La calcolatrice cancella `p`. Se il simbolo compare per una voce, non si può riutilizzare l’intero elenco.",
     "title": "Distribuzioni",
     "first": "In quattro prove indipendenti con uguale probabilità di successo e insuccesso, la probabilità di due successi esatti è 0,375. Scegli la binomiale e {mass} con x = 2 e {laws}.",

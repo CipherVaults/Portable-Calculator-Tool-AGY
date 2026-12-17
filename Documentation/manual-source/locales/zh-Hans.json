@@ -389,6 +389,7 @@
   "distribution": {
     "tailsTitle": "极小的概率",
     "tails": "要计算学生 t 分布的右尾概率，请选择 {studentLaw} 和 {rightArea}，输入自由度 {studentDf} 和 {studentX}。结果约为 {studentArea}。如果先对累积概率取近似值，再用 1 减去它，可能会得到零。",
+    "catalogTail": "在{calculate}中再次使用数值时，指数也会保留。前两个示例分别给出累积概率和曲线高度。第三个示例给出在 2000 次独立且成败机会均等的试验中一次也不成功的概率。如果只能给出上界，计算将停止，`Ans` 保留原值。",
     "reuseTail": "在{calculate}中，{studentScale} 的结果约为 {studentResult}。{areaBound} 表示概率大于零，但数值太小，无法存储。此时计算器会清除 `p`。如果列表中有任何一项带有这个标记，整个列表都无法用于后续计算。",
     "title": "概率分布",
     "first": "四次独立尝试，每次成功与失败的可能性相同，恰好成功两次的概率为 0.375。选择二项分布和 {mass}，设 x = 2，输入 {laws}。",

@@ -318,13 +318,16 @@ async function verifyListRecall(page, base) {
     return entry.locator(".history-working-panel li").first().textContent();
   };
   assert.equal(await work("{1,2,3}"), "{1,2,3} = {1, 2, 3}");
+  assert.equal(await card("{1,2,3}").locator(".history-result").textContent(), "{1, 2, 3}");
   const wave = n => "sin(Seq(X,X,1,999)+" + n + ")";
   for (let i = 1; i <= 7; i++) await submit(wave(i), i + 2);
   const answer = await result.textContent();
   assert.equal(answer.split(", ").length, 999);
   assert.ok(answer.length > 30000);
   const line = await work(wave(7));
-  assert.ok(line.startsWith(wave(7) + " = {") && line.endsWith("} · 999") && line.length < 200);
+  assert.equal((await state()).worksheet.at(-1).capsule.exactness, "approximate");
+  assert.match(await card(wave(7)).locator(".history-result").textContent(), /^≈ \{/);
+  assert.ok(line.startsWith(wave(7) + " ≈ {") && line.endsWith("} · 999") && line.length < 200);
   await card(wave(7)).locator(".copy-btn").evaluate(b => b.click());
   await page.waitForFunction(() => !!window.copiedList);
   assert.equal(await page.evaluate(() => window.copiedList), answer);

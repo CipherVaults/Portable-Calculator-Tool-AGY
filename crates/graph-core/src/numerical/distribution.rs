@@ -36,7 +36,7 @@ pub enum Family {
         df2: f64,
     },
 }
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Query {
     Density {
@@ -86,7 +86,7 @@ pub enum Query {
         p: f64,
     },
 }
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 pub enum LegacyCenterName {
     #[serde(rename = "invNormCenter")]
     InvNormCenter,
@@ -537,26 +537,7 @@ fn beta(a: f64, b: f64, x: f64, xc: f64) -> Result<(f64, f64)> {
         let (q, p) = beta_small_a(b, a, xc, log_xc)?;
         return Ok((p, q));
     }
-    let l = if a >= 10.0 && b >= 10.0 {
-        let ab = a + b;
-        let da = (x * b - xc * a) / a;
-        let db = (xc * a - x * b) / b;
-        let t1 = if da.abs() < 0.5 {
-            a * libm::log1p(da)
-        } else {
-            a * (log_x + libm::log(ab / a))
-        };
-        let t2 = if db.abs() < 0.5 {
-            b * libm::log1p(db)
-        } else {
-            b * (log_xc + libm::log(ab / b))
-        };
-        t1 + t2 + 0.5 * libm::log((a * b) / (core::f64::consts::TAU * ab)) + stirling_delta(ab)
-            - stirling_delta(a)
-            - stirling_delta(b)
-    } else {
-        a * log_x + b * log_xc - log_beta(a, b)
-    };
+    let l = log_beta_weight(a, b, x, xc, log_x, log_xc);
     if x < (a + 1.0) / (a + b + 2.0) {
         let p = bounded(libm::exp(l + libm::log(beta_fraction(a, b, x)? / a)))?;
         Ok((p, 1.0 - p))
@@ -1268,6 +1249,85 @@ pub fn evaluate(f: Family, q: Query) -> Result<Probability> {
     evaluate_measured(f, q).map(|(probability, _)| probability)
 }
 
+fn log_beta_weight(a: f64, b: f64, x: f64, xc: f64, log_x: f64, log_xc: f64) -> f64 {
+    if a >= 10.0 && b >= 10.0 {
+        let ab = a + b;
+        let da = (x * b - xc * a) / a;
+        let db = (xc * a - x * b) / b;
+        let t1 = if da.abs() < 0.5 {
+            a * libm::log1p(da)
+        } else {
+            a * (log_x + libm::log(ab / a))
+        };
+        let t2 = if db.abs() < 0.5 {
+            b * libm::log1p(db)
+        } else {
+            b * (log_xc + libm::log(ab / b))
+        };
+        t1 + t2 + 0.5 * libm::log((a * b) / (core::f64::consts::TAU * ab)) + stirling_delta(ab)
+            - stirling_delta(a)
+            - stirling_delta(b)
+    } else {
+        a * log_x + b * log_xc - log_beta(a, b)
+    }
+}
+
+// log Bin(n,p)[k] = log(p^k (1-p)^(n-k) / B(k,n-k)) + log(n / (k(n-k))).
+// Factoring the beta weight avoids subtracting three large log factorials.
+fn log_binomial_mass(n: f64, k: f64, p: f64) -> f64 {
+    if k == 0.0 {
+        return n * libm::log1p(-p);
+    }
+    if k == n {
+        return n * libm::log(p);
+    }
+    let r = n - k;
+    log_beta_weight(k, r, p, 1.0 - p, libm::log(p), libm::log1p(-p)) + libm::log(n / (k * r))
+}
+
+// Only for a positive mass that approaches the limits of binary64. Clamp the
+// support in floating point before converting, so negative k never becomes 0.
+// Start at the largest included term and sum smaller terms relative to it.
+fn binomial_tail(n: u32, p: f64, query: &Query) -> Option<ScaledProbability> {
+    if n == 0 || p == 0.0 || p == 1.0 {
+        return None;
+    }
+    let end = f64::from(n);
+    let (left, right) = match *query {
+        Query::Density { x } if libm::floor(x) == x => (x, x),
+        Query::Cdf { x } => (0.0, libm::floor(x)),
+        Query::Survival { x } => (libm::floor(x) + 1.0, end),
+        Query::RightInclusive { x } => (libm::ceil(x), end),
+        Query::Interval { lo, hi } => (libm::ceil(lo), libm::floor(hi)),
+        _ => return None,
+    };
+    let (left, right) = (left.max(0.0), right.min(end));
+    if left > right {
+        return None;
+    }
+    let (lo, hi) = (left as u32, right as u32);
+    let peak = (libm::floor((end + 1.0) * p) as u32).clamp(lo, hi);
+    let mut total = 1.0;
+    let mut term = 1.0;
+    for i in (lo + 1..=peak).rev() {
+        term *= (f64::from(i) * (1.0 - p)) / (f64::from(n - i + 1) * p);
+        total += term;
+        if term < 1e-19 {
+            break;
+        }
+    }
+    term = 1.0;
+    for i in peak..hi {
+        term *= (f64::from(n - i) * p) / (f64::from(i + 1) * (1.0 - p));
+        total += term;
+        if term < 1e-19 {
+            break;
+        }
+    }
+    let ln = log_binomial_mass(end, f64::from(peak), p) + libm::log(total);
+    Some(super::scaled_probability::from_log(ln))
+}
+
 pub(super) fn evaluate_measured(
     f: Family,
     q: Query,
@@ -1312,6 +1372,14 @@ pub(super) fn evaluate_measured(
             _ => None,
         };
         return Ok((probability, tail));
+    }
+    if let Family::Binomial { n, p } = f {
+        let result = evaluate_validated(f, q)?;
+        let tail = match &result {
+            Probability::Finite { value } if *value < 1e-295 => binomial_tail(n, p, &q),
+            _ => None,
+        };
+        return Ok((result, tail));
     }
     let tail = super::normal_tail::query(f, &q);
     Ok((evaluate_validated(f, q)?, tail))

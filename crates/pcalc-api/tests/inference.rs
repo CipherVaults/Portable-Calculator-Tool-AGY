@@ -188,6 +188,37 @@ fn decimal(tail: &Value, coefficient: f64, power: &str) {
 }
 
 #[test]
+fn tiny_normal_densities_keep_the_scale_and_the_decimal_exponent() {
+    let run = |req: Value| {
+        let answer: Value = serde_json::from_str(&call("calc.stats", &req.to_string())).unwrap();
+        assert_eq!(answer["ok"], "true", "{answer}");
+        answer["result"].clone()
+    };
+    for (x, sigma, coefficient, exponent) in [
+        (38.0, 1.0, 1.097221052007593, "-314"),
+        (-40.0, 1.0, 1.463270250838303, "-348"),
+        (80.0, 2.0, 7.316351254191516, "-349"),
+        (0.0, 1e308, 3.989422804014327, "-309"),
+        (2.15e-98, 1e-100, 9.32603577119, "-9939"),
+    ] {
+        let panel = run(
+            json!({"action":"distribution","family":{"kind":"normal","mean":0,"sigma":sigma},
+            "query":{"kind":"density","x":x}}),
+        );
+        let catalog = run(json!({"action":"normalPdf","x":x,"mean":0,"sigma":sigma}));
+        assert_eq!(panel["normalTail"], catalog["normalTail"]);
+        assert_eq!(panel["value"], catalog["value"]);
+        decimal(&catalog["normalTail"], coefficient, exponent);
+    }
+    let center = run(json!({"action":"normalPdf","x":0,"mean":0,"sigma":1}));
+    assert!(center.get("normalTail").is_none());
+    for x in [215.0, -220.0, 1e308] {
+        let far = run(json!({"action":"normalPdf","x":x,"mean":0,"sigma":1}));
+        assert_eq!(far["normalTail"], json!({"upperBound":"1e-9999"}));
+    }
+}
+
+#[test]
 fn tiny_normal_probabilities_survive_the_public_api() {
     let sample = |z: f64, alt: &str| {
         result(json!({"kind":"z1","sigma":10,"sample":{"mean":z,"n":100},"alternative":alt}))

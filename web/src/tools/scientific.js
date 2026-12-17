@@ -1,6 +1,6 @@
 import { plotDefaults } from "./plot-preferences.js";
 import { engineCall, fullHistoryResult, historySnapshot } from "../engine.js";
-import { calculationNotice, normalTailLimit, savedWarnings, scientificErrorMessage } from "./scientific-errors.js";
+import { calculationNotice, normalTailLimit, savedWarnings, scaledResultNote, scientificErrorMessage } from "./scientific-errors.js";
 import { el, byId, focusableWithin, copyToClipboard } from "../dom.js";
 import { buildIcon } from "../icons.js";
 import { DISTRIBUTION_NAMES, isDistributionValue, distributionResults, distributionInput, referencedResults } from "./distribution-data.js";
@@ -18,7 +18,7 @@ import { createGraph3dApp } from "./graph3d.js";
 import { createGeometryApp } from "./geometry.js";
 import { createStatLab } from "./stat-lab.js";
 import { drawGuide, drawSignature, normalOrderTag, normalSignature, savedWorksheetSource } from "./worksheet.js";
-import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay, worksheetListItems, worksheetHistoryRow, worksheetPreview } from "./worksheet.js";
+import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay, worksheetListItems, worksheetHistoryRow, worksheetPreview, worksheetRelation } from "./worksheet.js";
 import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
@@ -566,9 +566,8 @@ export function initScientificTool({
     resultNotes = capsule?.warnings ? { warnings: capsule.warnings,
       nextSeries: validNumberedSeries(capsule.nextSeries) ? capsule.nextSeries : null } : null;
     const lines = savedWarnings(resultNotes);
-    // A successful draw can carry a sampling limitation. Keep it visible,
-    // but reserve the error styling and alert for a rejected calculation.
-    const info = lines.length === 1 && lines[0] === t("lab.normalTailLimit");
+    // Keep limitations visible. Reserve alert styling for a rejected calculation.
+    const info = lines.length === 1 && [t("lab.normalTailLimit"), t("sci.distScaled")].includes(lines[0]);
     error.setAttribute("role", info ? "status" : "alert");
     error.textContent = lines.join(" · ");
     error.classList.toggle("hidden", !lines.length);
@@ -687,7 +686,7 @@ export function initScientificTool({
       const source = row.tool === "scientific" && input?.expression
         ? savedWorksheetSource(row.expression, input).replace(/\*+|\/+/g, op => op === "*" ? "×" : op === "/" ? "÷" : op)
         : row.expression;
-      const relation = row.tool === "scientific" && savedFunctionGraph(input) ? " ≈ " : " = ";
+      const relation = row.tool === "scientific" ? worksheetRelation(input?.capsule, savedFunctionGraph(input)) : " = ";
       formula.append(localizeDigits(source) + relation, el("strong", { text: localizeDigits(row.result) }));
       btn.replaceChildren(formula, el("span", { className: "companion-recall", text: t("platform.recall") }));
       const notices = savedWarnings(input?.capsule);
@@ -715,7 +714,7 @@ export function initScientificTool({
         button.append(el("bdi", {
           className: "sci-history-math",
           attrs: { dir: "ltr" },
-          text: localizeDigits(row.source + (row.functionGraph ? " ≈ " : " = ") + row.display),
+          text: localizeDigits(row.source + worksheetRelation(row.capsule, row.functionGraph) + row.display),
         }));
         for (const warning of savedWarnings(row.capsule)) button.append(" · " + warning);
         button.dataset.historyIndex = String(i);
@@ -729,7 +728,7 @@ export function initScientificTool({
     }
     rows.slice(0, 100).forEach((r, i) => {
       const input = historySnapshot(r)?.inputs || r.inputs;
-      const relation = r.tool === "scientific" && savedFunctionGraph(input) ? " ≈ " : " = ";
+      const relation = r.tool === "scientific" ? worksheetRelation(input?.capsule, savedFunctionGraph(input)) : " = ";
       const source = r.tool === "scientific" && input?.expression ? savedWorksheetSource(r.expression, input) : r.expression;
       const b = lcdButton([source + relation + r.result, ...savedWarnings(input?.capsule)].join(" · "), () => {
         recallHistory(r);
@@ -749,7 +748,11 @@ export function initScientificTool({
     const pretty = evaluated && !worksheetText &&
       (format === "mixed" ? textbookMixed(exact) : ["exact", "improper"].includes(format) ? exact : null);
     const mode = format === "eng" ? "ENG" : format === "sci" ? "SCI" : numberFormat;
-    const decimal = textbookDecimal(canonical, mode, displayPolicy);
+    let decimal = textbookDecimal(canonical, mode, displayPolicy);
+    // As in Distribution, keep a tiny nonzero result legible even under FIX.
+    if (mode === "FIX" && resultNotes?.warnings?.includes(scaledResultNote) &&
+        /^0(?:\.0*)?$/.test(decimal) && /[1-9]/.test(canonical.split(/[Ee]/)[0]))
+      decimal = textbookDecimal(canonical, "NORM", displayPolicy);
     const shown = (evaluated && (worksheetText || (format === "dms" && dmsText))) || decimal;
     return { format, mode, pretty, decimal, shown };
   }
@@ -948,7 +951,8 @@ export function initScientificTool({
         sampled: command.sampled, warnings: command.warnings ?? [], limitations: command.limitations ?? [],
         method: command.method ?? null, arithmeticTier: command.arithmeticTier ?? null, exactness: command.exactness ?? null,
       };
-    const reduced = await reduceCatalogExpression(indexed, unit, previousAns, scalarBindings);
+    const distribution = {};
+    const reduced = await reduceCatalogExpression(indexed, unit, previousAns, scalarBindings, distribution);
     const root = mathDocument(reduced);
     const complexAns = previousAns.endsWith("i");
     const complexSource = substituteScientificBindings(reduced, bindings);
@@ -989,11 +993,11 @@ export function initScientificTool({
       special: "",
       exact: reduced === indexed ? (r.result.exact ?? null) : null,
       display: value,
-      arithmeticTier: r.result.arithmeticTier ?? "decimal34",
-      precision: r.result.precision ?? null,
-      method: r.result.method ?? null,
-      exactness: r.result.exactness ?? (r.result.exact != null ? "exact" : null),
-      warnings: r.result.warnings ?? [],
+      arithmeticTier: distribution.method ? "mixed" : r.result.arithmeticTier ?? "decimal34",
+      precision: distribution.method ? null : r.result.precision ?? null,
+      method: distribution.method ?? r.result.method ?? null,
+      exactness: distribution.method ? "approximate" : r.result.exactness ?? (r.result.exact != null ? "exact" : null),
+      warnings: distribution.note ? [distribution.note, ...(r.result.warnings ?? [])] : r.result.warnings ?? [],
       limitations: r.result.limitations ?? [],
     };
 
@@ -1144,7 +1148,7 @@ export function initScientificTool({
             settings: settings(),
             inputs,
             result,
-            steps: [source + (first.functionGraph ? " ≈ " : " = ") + (summary || value)],
+            steps: [source + worksheetRelation(first.capsule, first.functionGraph) + (summary || value)],
           },
         });
       }

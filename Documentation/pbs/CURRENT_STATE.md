@@ -6,10 +6,11 @@
 
 ## v3.0.0 development review · 17 December 2026
 
-The verified normal-draw build is [97acbfc](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/97acbfcbccbf8a1888521e34bbc47779a37ddbc1) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50103157534). It preserves the meaning of saved formulas from earlier previews. The next change adds numbered series and a check of each value against an independent calculation.
+The numbered draw build [ac016d4](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/ac016d44833bdf79e9b3a21a3776d7c4ba1e5196) · [Hosted checks](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/50114269759) passed on Windows and Ubuntu. The next change keeps small probabilities and densities usable in Calculate. The target is **3.0 Beta 1** as the default download and live web app. The baseline for testing future updates is Beta 1.
 
 * **Graph & Table** preserves a small difference between large offsets. For a supported wave too dense to plot it shows the range and offers a view of one cycle. The area still refers to the interval the reader selected.
 * **Scientific** retains very small Student t probabilities through recall. Formulas with real odd roots and implied products agree in more tools. Spreadsheet can trace a failed calculation to the input cell. Calculate applies 26 functions to lists and keeps the full list through History. Check [which integral method applies](../SCIENTIFIC_METHODS_AND_LIMITS.md) before trusting results near undefined points.
+* **Distribution** and Calculate retain tiny normal and binomial results. The [reviewer guide](../REVIEWER_GUIDE.md) includes independent numerical comparisons, refusal cases and checks after reload.
 * **Calculate** shares one position between numbered scalar and list draws. Correcting the list length updates later results. The [reviewer guide](../REVIEWER_GUIDE.md) shows the expected digits and the difference between a series and an explicit seed.
 * **Calculate** and the **Statistics** list editor take the standard deviation first in `RanNorm#`. The manual shows the earlier mean-first spelling `NormAvg#` alongside the new form. Check the [review procedure](../REVIEWER_GUIDE.md) for comparisons from the same starting state.
 * **Statistics** distinguishes group codes with up to 34 significant digits. The two-way means table retains the full codes, and selecting one line helps identify it in the graph. Fractional count errors identify the entry to correct.
