@@ -219,6 +219,19 @@ Record one decision per finding, including failed cases. A useful record contain
 
 For safety, make a shareable reproduction from synthetic inputs. Check screenshots, paths, exported records and logs for private material before distributing them. Keep any personal diagnostic evidence out of the public repository. A report that a process ended unexpectedly cannot by itself identify a crash or its cause.
 
+## Offline installation and updates
+
+After building the web app, run `node scripts/offline-browsers-qa.mjs` with a local Chromium browser. To repeat across engines, install the browser builds matched to the repository lockfile and run the following commands from the root.
+
+```text
+node scripts/node_modules/playwright-core/cli.js install firefox webkit
+node scripts/offline-browsers-qa.mjs chromium firefox webkit
+```
+
+Each test starts a new profile at a loopback address, checks that the first installation offers no update, then supplies a replacement service worker. With two calculator tabs open, **Save & reload** must wait. With one tab left, the update must finish, remove its prompt and allow an offline multiplication and Arabic manual lookup. These profiles cannot establish behavior on a physical phone.
+
+Run `node scripts/browser-boot.mjs` to check the stored calculation engine. This test adds an empty section to a private copy of the WebAssembly module. The bytes still form a valid module. The worker must reject them, then accept the restored original. The same suite checks an interrupted update and verifies an unfinished scientific expression after reopening offline.
+
 ## Maintaining the illustrated reference
 
 * [Manual source](manual-source/) contains localized prose, examples and original PCT screen captures. [Chapter assembly](../scripts/manual-chapters.mjs) reads the same [HOME directory and operations](../web/src/tools/instrument-directory.js) as the app. Adding an app, menu operation or catalog entry requires corresponding coverage.
