@@ -96,6 +96,11 @@ for (const htmlPath of webFiles.filter(file => extname(file) === ".html")) {
         errors.push(rel + ": standalone " + tag + " hash mismatch");
       }
     }
+    const mark = readFileSync(join(ROOT, "assets", "icon-obsidian.svg")).toString("base64");
+    const icon = html.slice(0, html.indexOf("<script>")).match(/<link rel="icon" [^>]*href="([^"]+)"/);
+    if (icon?.[1] !== "data:image/svg+xml;base64," + mark || !policy.split("; ").includes("img-src data:")) {
+      errors.push(rel + ": expected the packaged manual icon before startup and data-only images");
+    }
     if (!policy.includes("connect-src 'none'") || policy.includes("'unsafe-inline'")) {
       errors.push(rel + ": manual CSP permits unexpected resources");
     }

@@ -2,6 +2,10 @@
 
 These changes are on the development branch. For the published build and its known limits, see [3.0 Beta 1](RELEASE_NOTES_v3.0.0-beta.1.md).
 
+## Manual
+
+- Firefox can show the bundled PCT icon while the manual opens. This prevents a blocked request for a site icon before the reader applies your chosen finish or launcher icon.
+
 ## Graph & Table
 
 - Insert several straight lines before drawing. The `ax + by + c = 0` template fills the first available row and opens another one as needed, up to 20. It leaves pending Graph and Dyna conflicts for you to resolve.

@@ -162,9 +162,10 @@ export function buildManual({ check = false } = {}) {
     return localePane(lang, source, json("web/i18n/" + lang + ".json"));
   }).join("\n");
   // One offline set shared by all languages, including the embedded reader.
-  const marks = [["terminal", "obsidian"], ["daylight", "daylight"], ["retro", "retro"]]
-    .map(([theme, name]) => ' data-' + theme + '="data:image/svg+xml;base64,' +
-      Buffer.from(read("assets/icon-" + name + ".svg")).toString("base64") + '"').join("");
+  const icon = name => "data:image/svg+xml;base64," +
+    Buffer.from(read("assets/icon-" + name + ".svg")).toString("base64");
+  const logos = { terminal: icon("obsidian"), daylight: icon("daylight"), retro: icon("retro") };
+  const marks = Object.entries(logos).map(([theme, url]) => ' data-' + theme + '="' + url + '"').join("");
   const body = '<div class="pct-reader"' + marks + '><div class="reader-live"></div>' + sharedDecks() + panes + '</div>';
   const css = ["web/styles/tokens.css", "web/styles/launch.css", "web/manual/manual.css"].map(read).join("\n");
   // Give a visible progress update a frame before laying out the selected
@@ -182,7 +183,8 @@ export function buildManual({ check = false } = {}) {
   const html = '<!DOCTYPE html>\n<html lang="en" data-theme="terminal" data-reader-start><head><meta charset="UTF-8">\n' +
     '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">\n' +
     '<meta http-equiv="Content-Security-Policy" content="' + csp + '">\n<title>PCT · ' + en.ui.title +
-    '</title>\n<link rel="icon" type="image/svg+xml">\n<script>' + js + '</script>\n<style>' + css +
+    // A missing href makes Firefox try /favicon.ico before syncReaderMark can apply a saved choice.
+    '</title>\n<link rel="icon" type="image/svg+xml" href="' + logos.terminal + '">\n<script>' + js + '</script>\n<style>' + css +
     '</style>\n</head><body class="manual-page">\n' + body + '\n</body></html>\n';
   const digest = bytes => createHash("sha256").update(bytes).digest("hex");
   const sha256 = digest(html);
