@@ -49,6 +49,23 @@ for (const shot of shots.images) {
 }
 for (const file of ["index.html", "showcase.css", "showcase.js"]) include(gallery, file);
 
+// Keep the published app bytes and its installation scope identical to the
+// tagged PWA. Versioned Pages links also reach people whose previous worker
+// returns its cached fronts for /, index.html and manual/index.html.
+const launchSource = name => readFileSync(join(gallery, name), "utf8").replaceAll("\r\n", "\n");
+const source = launchSource("open.js");
+assert(!/<\/script/i.test(source));
+const template = launchSource("open.html");
+const style = template.match(/<style>([\s\S]+?)<\/style>/)[1];
+const hash = text => createHash("sha256").update(text, "utf8").digest("base64");
+const launcher = template.replace("__STYLE_HASH__", hash(style))
+  .replace("__SCRIPT_HASH__", hash(source)).replace("__LAUNCH_SCRIPT__", () => source);
+assert(!/__\w+__/.test(launcher));
+for (const name of ["open-beta-1.html", "manual-beta-1.html", "showcase/beta-1.html"]) {
+  assert(!output.has(name));
+  output.set(name, name.startsWith("showcase/") ? output.get("showcase/index.html") : Buffer.from(launcher));
+}
+
 // Fail on surplus files instead of publishing a stale asset or removing an
 // unrecognized output. A fresh checkout starts with an empty target/pages.
 function validateDestination(dir, prefix = "") {
