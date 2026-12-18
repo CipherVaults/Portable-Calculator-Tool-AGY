@@ -2,7 +2,7 @@
 """Independent 60-digit Python `decimal` mathematical oracle for `calc-num` and `calc-core`.
 
 Spawns the native `api_bridge` binary over NDJSON and verifies:
-1. Exact 34-digit IEEE-754 half-even decimal arithmetic (+, -, *, /, mod, sqrt, cbrt, floor/ceil/round/trunc).
+1. 34-digit decimal round-to-nearest, ties-to-even arithmetic (+, -, *, /, mod, sqrt, cbrt, floor/ceil/round/trunc).
 2. Transcendentals (exp, ln, log10, log2, pow, sin/cos/tan/asin/acos/atan in Deg/Rad/Grad,
    sinh/cosh/tanh/asinh/acosh/atanh, factorial/Gamma, nPr, nCr) against an independent 60+ digit
    Python `decimal` implementation (<= 1 ULP at the 34th significant digit, exact on special values).
@@ -20,20 +20,12 @@ import decimal
 from decimal import Decimal, localcontext
 import json
 import math
-import os
 from pathlib import Path
 import random
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent.parent
-BRIDGE_BIN = (
-    ROOT
-    / "target"
-    / "release"
-    / "examples"
-    / ("api_bridge.exe" if os.name == "nt" else "api_bridge")
-)
 
 ORACLE_PREC = 80  # >= 60 digits working precision for independent reference
 DEC34_PREC = 34
@@ -275,25 +267,28 @@ def ulp_diff_34(got_str: str, expected_high: Decimal) -> int:
 # Bridge Client
 # ---------------------------------------------------------------------------
 
+def build_bridge() -> Path:
+    # Let Cargo check freshness and locate the artifact even with a custom target directory.
+    build = subprocess.run(
+        ["cargo", "build", "-p", "pcalc-api", "--release", "--example", "api_bridge",
+         "--locked", "--message-format=json-render-diagnostics"],
+        cwd=ROOT, check=True, stdout=subprocess.PIPE, encoding="utf-8",
+    )
+    paths = []
+    for line in build.stdout.splitlines():
+        message = json.loads(line)
+        if (message["reason"] == "compiler-artifact" and message["target"]["name"] == "api_bridge"
+                and "example" in message["target"]["kind"] and message["executable"]):
+            paths.append(Path(message["executable"]))
+    if len(paths) != 1 or not paths[0].is_file():
+        raise RuntimeError("Expected one native api_bridge executable from Cargo")
+    return paths[0]
+
+
 class Bridge:
     def __init__(self) -> None:
-        if not BRIDGE_BIN.exists():
-            subprocess.run(
-                [
-                    "cargo",
-                    "build",
-                    "-p",
-                    "pcalc-api",
-                    "--release",
-                    "--example",
-                    "api_bridge",
-                    "--locked",
-                ],
-                cwd=ROOT,
-                check=True,
-            )
         self.proc = subprocess.Popen(
-            [str(BRIDGE_BIN)],
+            [str(build_bridge())],
             cwd=ROOT,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
@@ -361,7 +356,7 @@ def main() -> None:
     bridge = Bridge()
     checks = 0
     try:
-        # 1. Exact 34-digit IEEE-754 decimal arithmetic & rounding
+        # 1. 34-digit decimal arithmetic & rounding
         with localcontext() as ctx:
             ctx.prec = DEC34_PREC
             ctx.rounding = decimal.ROUND_HALF_EVEN
