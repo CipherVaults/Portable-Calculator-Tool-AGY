@@ -23,6 +23,9 @@ export async function verifySolverOutcomes(browser, server, locales = ["en", "ar
     const openHistory = async () => {
       if (!await history.isVisible()) await toggle.click();
       await history.waitFor();
+      // Firefox may expose the reserved card box before laying out its contents.
+      await history.scrollIntoViewIfNeeded();
+      await history.locator(".history-result").waitFor();
     };
     async function fill(equation, lower, upper, guess) {
       for (const [id, value] of Object.entries({ equation, target: "X", bindings: "", lower, upper, x0: guess }))
@@ -53,6 +56,20 @@ export async function verifySolverOutcomes(browser, server, locales = ["en", "ar
     try {
       // Exercise the real Copy control without touching the system clipboard.
       await page.addInitScript(() => {
+        // Hold one validation until History is visible. A successful solve
+        // renders on the LCD before its storage transaction can finish.
+        const send = Worker.prototype.postMessage;
+        Worker.prototype.postMessage = function (message, ...args) {
+          if (window.deferSolverSave && message?.op === "history.validate_entry") {
+            window.deferSolverSave = false;
+            window.finishSolverSave = () => {
+              window.finishSolverSave = null;
+              send.call(this, message, ...args);
+            };
+            return;
+          }
+          return send.call(this, message, ...args);
+        };
         Object.defineProperty(navigator, "clipboard", { value: {
           writeText: async value => { window.copiedSolverText = value; },
         } });
@@ -81,6 +98,7 @@ export async function verifySolverOutcomes(browser, server, locales = ["en", "ar
       await frozen.waitFor();
       assert.equal(await frozen.innerText(), saved);
       await openHistory();
+      let previous;
       await history.locator(".hcard-replay-btn").last().click();
       await edit.waitFor();
       await edit.click();
@@ -90,6 +108,7 @@ export async function verifySolverOutcomes(browser, server, locales = ["en", "ar
       for (const [lower, upper, root] of [["-2", "0", "-1"], ["0", "2", "1"], ["1", "2", "1"]]) {
         await field("lower").fill(lower);
         await field("upper").fill(upper);
+        if (lower === "-2") await page.evaluate(() => { window.deferSolverSave = true; });
         await key("exe");
         await lcd.locator(".book-results").first().waitFor();
         const lines = (await lcd.innerText()).split("\n");
@@ -108,7 +127,22 @@ export async function verifySolverOutcomes(browser, server, locales = ["en", "ar
           assert((scale * scale - value * value) * 10n ** 28n <= scale * scale);
           assert(lines.some(line => line.startsWith("Lft − Rgt = -")));
           await openHistory();
-          assert((await history.locator(".history-result").innerText()).startsWith(lines[0]));
+          if (lower === "-2") {
+            await page.waitForFunction(() => !!window.finishSolverSave);
+            previous = await history.getAttribute("data-entry-id");
+            assert(previous);
+            assert((await history.locator(".history-result").innerText()).startsWith(head));
+            await page.evaluate(() => window.finishSolverSave());
+          }
+          await page.waitForFunction(old => {
+            const id = document.querySelector("#historyList .history-item")?.dataset.entryId;
+            return id && id !== old;
+          }, previous);
+          previous = await history.getAttribute("data-entry-id");
+          await history.scrollIntoViewIfNeeded();
+          await history.locator(".history-result").waitFor();
+          const result = await history.locator(".history-result").innerText();
+          assert(result.startsWith(lines[0]), lang + " " + lines[0] + " vs " + result);
           await page.locator("#dockCloseBtn").click();
         }
         assert.equal(await edit.count(), 0);
