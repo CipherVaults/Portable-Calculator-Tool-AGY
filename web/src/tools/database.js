@@ -210,7 +210,9 @@ export function createDatabaseApp({
         : view === "constants"
           ? constants
           : [...favorites].map((key) => byKey.get(key)).filter(Boolean);
-    const q = normalizeAsciiDigits(query).trim().toLowerCase();
+    const input = normalizeAsciiDigits(query).trim();
+    const q = input.toLowerCase();
+    const symbolMatches = r => r.number ? r.symbol.toLowerCase() === q : r.symbol !== "-" && r.symbol === input;
     const picked = library.filter((r) => !group || r.category === group);
     if (!q) return picked;
     if (view === "elements" && searchBy === "weight") {
@@ -227,7 +229,7 @@ export function createDatabaseApp({
         return r.name.toLowerCase().includes(q);
       return (
         r.name.toLowerCase().includes(q) ||
-        r.symbol.toLowerCase() === q ||
+        symbolMatches(r) ||
         r.number === q ||
         numberValue(r) === q ||
         (r.number && decimal(q) && Number(numberValue(r)) === Number(q))
@@ -237,7 +239,7 @@ export function createDatabaseApp({
     // as lithium. The original edition order breaks ties.
     const exactMatch = (r) =>
       r.name.toLowerCase() === q ||
-      r.symbol.toLowerCase() === q ||
+      symbolMatches(r) ||
       r.number === q;
     return matches.sort(
       (a, b) => Number(exactMatch(b)) - Number(exactMatch(a)),
@@ -269,6 +271,8 @@ export function createDatabaseApp({
       attrs: {
         "aria-label": t("db.search"),
         placeholder: t("db.search"),
+        autocapitalize: "off",
+        spellcheck: "false",
         maxlength: 96,
         "data-db-field": "search",
       },
@@ -393,12 +397,17 @@ export function createDatabaseApp({
     return scroller;
   }
 
+  function recordName(r) {
+    if (r.number) return r.number + " · " + r.symbol + "   " + r.name;
+    return r.symbol === "-" ? r.name : r.symbol + " · " + r.name;
+  }
+
   function listBox(items) {
     const list = el("div", { className: "db-list" });
     if (!items.length) return el("p", { text: t("db.empty") });
     for (const record of items.slice(page * pageSize, (page + 1) * pageSize)) {
       const b = dbButton(
-        (record.number ? record.symbol + " · " : "") + record.name,
+        record.number ? record.symbol + " · " + record.name : recordName(record),
         () => choose(record),
         {
           "aria-pressed": String(record.key === selected),
@@ -408,6 +417,7 @@ export function createDatabaseApp({
       b.append(
         el("small", {
           text:
+            (overrides.has(record.key) ? t("db.custom") + " · " : "") +
             localizeDigits(numberValue(record)) +
             (record.unit && record.unit !== "1" ? " " + record.unit : ""),
         }),
@@ -451,12 +461,13 @@ export function createDatabaseApp({
 
   function details(r, companion) {
     const panel = el("section", { className: "db-detail" });
-    const weight = overrides.has(r.key) ? numberValue(r) : r.reference;
+    const custom = overrides.has(r.key);
+    const weight = custom ? numberValue(r) : r.reference;
     const value = r.number
       ? weight
       : numberValue(r) + (r.unit === "1" ? "" : " " + r.unit);
     const heading = el("strong", {
-      text: (r.number ? r.number + " · " + r.symbol + "   " : "") + r.name,
+      text: recordName(r),
     });
     const headingRow = el("div", { className: "db-actions" }, [
       heading,
@@ -489,27 +500,31 @@ export function createDatabaseApp({
       }),
       el("p", { text: dbCaption(r.category) }),
     );
-    if (r.number && /^\[\d+\]$/.test(r.reference))
+    if (custom) panel.append(el("small", { text: t("db.custom"), attrs: { "data-db-custom": "" } }));
+    if (!custom && r.number && /^\[\d+\]$/.test(r.reference))
       panel.append(el("small", { text: t("db.massNumber") + " · " + r.reference }));
-    if (!r.number) panel.append(el("small", { text: "NIST-CODATA-2022 · BIPM-SI-9th-v4.01-2026" }));
+    if (!custom && !r.number) panel.append(el("small", {
+      text: "NIST-CODATA-2022 · BIPM-SI-9th-v4.01-2026", attrs: { dir: "ltr" },
+    }));
     if (r.configuration)
       panel.append(el("p", { text: r.configuration, attrs: { dir: "ltr" } }));
-    if (r.low && r.low !== "-")
+    if (!custom && r.low && r.low !== "-")
       panel.append(
         el("p", {
           text: "[" + r.low + ", " + r.high + "]",
           attrs: { dir: "ltr" },
         }),
       );
-    if (r.uncertainty && !overrides.has(r.key))
-      panel.append(
-        el("p", {
-          text:
-            r.uncertainty === "(exact)"
-              ? t("db.exact")
-              : "u = " + r.uncertainty,
-        }),
-      );
+    if (!custom && r.uncertainty) {
+      const measured = r.uncertainty !== "(exact)";
+      const unit = r.unit === "1" ? "" : " " + r.unit;
+      panel.append(el("p", {
+        text: measured
+          ? localizeDigits("u = " + r.uncertainty + unit)
+          : t(r.valueStatus === "rounded" ? "units.approxFactor" : "db.exact"),
+        attrs: { "data-db-precision": r.valueStatus, dir: measured ? "ltr" : "auto" },
+      }));
+    }
     const actions = el("div", { className: "db-actions" });
     const select = dbSelector(
       t("db.variable"),

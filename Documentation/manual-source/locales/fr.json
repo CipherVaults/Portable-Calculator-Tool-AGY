@@ -441,6 +441,7 @@
     "methods": "Le tableau réunit les données et le résultat demandé pour chaque mode. Le calcul des jours inclut le 29 février. Dans l’exemple obligataire, le règlement a lieu à une date de coupon et le taux du coupon est égal au rendement. Le prix négatif représente le paiement de l’acheteur."
   },
   "database": {
+    "precision": "Les symboles distinguent les majuscules des minuscules. G désigne la constante de gravitation et gₙ la pesanteur normale. Une définition exacte peut donner une valeur décimale arrondie. Seul le nombre est transféré.",
     "title": "Éléments et constantes",
     "body": "Ouvrez la base de données depuis HOME. Choisissez un élément pour consulter sa masse atomique, sa configuration électronique et sa famille chimique. Recherchez son nom, son symbole ou son numéro atomique. La recherche par masse part du minimum saisi. Agrandissez le tableau avec +.",
     "tip": "Une constante affiche sa valeur, son unité et son incertitude. L’étoile conserve la fiche dans votre tiroir. Enregistrez une valeur personnelle ou rétablissez la valeur publiée. Choisissez A–Z ou saisissez une adresse de cellule avant le transfert. Insérer envoie la valeur vers Calcul.",

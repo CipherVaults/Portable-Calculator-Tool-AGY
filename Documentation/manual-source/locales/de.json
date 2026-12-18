@@ -441,6 +441,7 @@
     "methods": "Die Tabelle zeigt Eingaben und gesuchtes Ergebnis für jeden Modus. Das Beispiel zur Tageszählung schließt den 29. Februar ein. Im Anleihebeispiel ist der Abrechnungstag ein Kupontermin und der Kuponzins entspricht der Rendite. Der negative Preis stellt die Zahlung des Käufers dar."
   },
   "database": {
+    "precision": "Bei Symbolen zählt die Groß- und Kleinschreibung. G steht für die Gravitationskonstante und gₙ für die Normfallbeschleunigung. Auch bei exakter Definition kann die Dezimalzahl gerundet sein. Nur der Zahlenwert wird übertragen.",
     "title": "Elemente und Konstanten",
     "body": "Öffnen Sie die Datenbank über HOME. Ein Element zeigt Atomgewicht, Elektronenkonfiguration und Stoffgruppe. Suchen Sie nach Symbol, Name oder Ordnungszahl. Die Gewichtssuche beginnt beim eingegebenen Mindestwert. Mit + vergrößern Sie die Tabelle.",
     "tip": "Eine Konstante zeigt Wert, Einheit und Unsicherheit. Der Stern speichert den Eintrag im persönlichen Fach. Eigene Werte lassen sich speichern und zurücksetzen. Wählen Sie vor dem Übertragen A–Z oder eine Zelladresse. Einfügen übernimmt den Wert ins Rechenfenster.",

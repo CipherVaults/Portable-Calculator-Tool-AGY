@@ -1415,6 +1415,7 @@
   "db.empty": "Nessuna voce",
   "db.favorite": "Preferito",
   "db.back": "Indietro",
+  "db.custom": "Valore personalizzato",
   "db.exact": "Esatto",
   "db.variable": "Variabile",
   "db.toVariable": "Salva in variabile",

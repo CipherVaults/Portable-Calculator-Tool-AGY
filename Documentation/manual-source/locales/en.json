@@ -441,6 +441,7 @@
     "methods": "Inputs and the requested result appear together for each mode. The days example crosses 29 February. The bond example uses a coupon date and equal coupon and yield rates. Its negative price represents the buyer’s payment."
   },
   "database": {
+    "precision": "Symbols are case-sensitive. Use G for gravitation and gₙ for standard gravity. An exact definition may have a rounded decimal value. Transfers copy only the number.",
     "title": "Elements and constants",
     "body": "Open Database from HOME. Select an element to see its atomic weight, electron configuration and chemical series. Search by symbol, name or atomic number, or select weight to find values at or above your entry. Use + to enlarge the grid.",
     "tip": "Select a constant to read its value, unit and uncertainty. A star saves the record in My Drawer. Save a personal value or reset it to its published value. Select A–Z or enter a cell address before transferring the number. Insert sends it to Calculate.",

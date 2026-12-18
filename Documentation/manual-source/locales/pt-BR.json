@@ -441,6 +441,7 @@
     "methods": "A tabela mostra as entradas e o resultado solicitado em cada modo. A contagem de dias inclui 29 de fevereiro. No exemplo do título, a liquidação ocorre em uma data de pagamento do cupom e a taxa do cupom é igual ao rendimento. O preço negativo representa o pagamento do comprador."
   },
   "database": {
+    "precision": "Os símbolos diferenciam maiúsculas de minúsculas. Use G para a constante gravitacional e gₙ para a gravidade padrão. Uma definição exata pode ter um valor decimal arredondado. Só o número é transferido.",
     "title": "Elementos e constantes",
     "body": "Abra o banco de dados em HOME. Selecione um elemento para ver peso atômico, configuração eletrônica e série química. Pesquise por nome, símbolo ou número atômico. A busca por peso começa no mínimo informado. Amplie a tabela com +.",
     "tip": "A constante mostra valor, unidade e incerteza. A estrela guarda a ficha na gaveta pessoal. Salve um valor próprio ou restaure o publicado. Escolha A–Z ou digite o endereço da célula antes da transferência. Inserir envia o valor para Calcular.",

@@ -1415,6 +1415,7 @@
   "db.empty": "Kayıt yok",
   "db.favorite": "Favori",
   "db.back": "Geri",
+  "db.custom": "Özel değer",
   "db.exact": "Kesin",
   "db.variable": "Değişken",
   "db.toVariable": "Değişkene kaydet",

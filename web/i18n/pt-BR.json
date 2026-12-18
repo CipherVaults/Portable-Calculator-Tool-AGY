@@ -1415,6 +1415,7 @@
   "db.empty": "Nenhuma entrada",
   "db.favorite": "Favorito",
   "db.back": "Voltar",
+  "db.custom": "Valor personalizado",
   "db.exact": "Exato",
   "db.variable": "Variável",
   "db.toVariable": "Salvar na variável",

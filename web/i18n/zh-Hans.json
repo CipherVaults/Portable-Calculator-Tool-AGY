@@ -1411,6 +1411,7 @@
   "db.empty": "无条目",
   "db.favorite": "收藏",
   "db.back": "返回",
+  "db.custom": "自定义值",
   "db.exact": "精确值",
   "db.variable": "变量",
   "db.toVariable": "存入变量",

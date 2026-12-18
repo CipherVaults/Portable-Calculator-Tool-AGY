@@ -672,6 +672,7 @@ export function renderBook(ctx) {
         break;
       case "database":
         body = p(c.body) + p(c.test) + pair("database", app("db.elements"), "79 · Au", "gold") +
+          h("constants", app("db.constants")) + p(c.precision) +
           h("drawer", app("db.drawer")) + p(c.tip) + p(c.check) + h("sheet", app("lcd.sheet")) + p(c.details) + appendices();
         break;
       case "history":

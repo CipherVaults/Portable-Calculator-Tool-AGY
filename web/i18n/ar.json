@@ -1431,6 +1431,7 @@
   "db.empty": "لا توجد عناصر",
   "db.favorite": "المفضلة",
   "db.back": "رجوع",
+  "db.custom": "قيمة مخصّصة",
   "db.exact": "دقيق",
   "db.variable": "متغير",
   "db.toVariable": "حفظ في متغير",

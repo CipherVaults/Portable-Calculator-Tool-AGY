@@ -1411,6 +1411,7 @@
   "db.empty": "項目がありません",
   "db.favorite": "お気に入り",
   "db.back": "戻る",
+  "db.custom": "ユーザー設定値",
   "db.exact": "厳密値",
   "db.variable": "変数",
   "db.toVariable": "変数に保存",

@@ -376,6 +376,33 @@ function generateRandomRequests(count, seed) {
   return out;
 }
 
+function constantCases() {
+  const tsv = readFileSync(join(ROOT, "crates/pcalc-api/data/constants-2022.tsv"), "utf8");
+  const cases = [{ op: "database.lookup", req: '{"library":"constants"}', expectOk: true }];
+  for (const line of tsv.trimEnd().split(/\r?\n/)) {
+    const [name, value, , uncertainty, symbol, , reference] = line.split("\t");
+    const definitionExact = uncertainty === "(exact)";
+    const expectFields = {
+      name, value, reference, definitionExact,
+      standardUncertainty: definitionExact ? "0" : uncertainty,
+      constantsEdition: "NIST-CODATA-2022", errorEstimate: null, rigorousBound: null,
+    };
+    for (const key of symbol === "-" ? [name] : [name, symbol]) {
+      cases.push(
+        { op: "database.lookup", req: JSON.stringify({ library: "constants", key }), expectOk: true, expectFields },
+        { op: "calc.worksheet", req: JSON.stringify({ action: "constant", key }), expectOk: true, expectFields },
+      );
+    }
+  }
+  for (const key of ["g", "H", "C", "f", "-"]) {
+    cases.push(
+      { op: "database.lookup", req: JSON.stringify({ library: "constants", key }), expectOk: false, expectCode: "not_found" },
+      { op: "calc.worksheet", req: JSON.stringify({ action: "constant", key }), expectOk: false, expectCode: "domain_error" },
+    );
+  }
+  return cases;
+}
+
 function getCalcGoldenCases() {
   const window = {xMin:-4,xMax:4,yMin:-3,yMax:3};
   const functions = [{id:"u",expression:"x^3-x"},{id:"v",expression:"x/5-0.5"}];
@@ -411,7 +438,10 @@ function getCalcGoldenCases() {
       expectOk: true,
       expectFields: { completed: 999, work: 999 },
     },
+    ...constantCases(),
     ...[
+      ["molar gas constant", "8.31446261815324", true, "0", "exact"],
+      ["reduced Planck constant", "1.054571817646156391262428003302281e-34", true, "0", "approximate"],
       ["speed of light in vacuum", "299792458", true, "0", "exact"],
       ["Newtonian constant of gravitation", "6.67430e-11", false, "0.00015e-11", "approximate"],
     ].map(([key, value, definitionExact, standardUncertainty, exactness]) => ({

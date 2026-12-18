@@ -441,6 +441,7 @@
     "methods": "La tabella presenta i dati e il risultato richiesto per ogni modalità. Il conteggio dei giorni include il 29 febbraio. Nell’esempio dell’obbligazione il regolamento avviene alla data della cedola e il tasso cedolare coincide con il rendimento. Il prezzo negativo indica il pagamento dell’acquirente."
   },
   "database": {
+    "precision": "I simboli distinguono maiuscole e minuscole. G indica la costante di gravitazione e gₙ la gravità standard. Una definizione esatta può avere un valore decimale arrotondato. Si trasferisce solo il numero.",
     "title": "Elementi e costanti",
     "body": "Apri la banca dati da HOME. Seleziona un elemento per leggere peso atomico, configurazione elettronica e serie chimica. Cerca per simbolo, nome o numero atomico. La ricerca per peso parte dal minimo inserito. Ingrandisci con +.",
     "tip": "Ogni costante indica valore, unità e incertezza. La stella salva la scheda nel cassetto personale. Puoi salvare un valore tuo o ripristinare quello pubblicato. Scegli A–Z o digita un indirizzo di cella prima del trasferimento. Inserisci invia il valore a Calcolo.",

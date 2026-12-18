@@ -25,6 +25,8 @@ import random
 import subprocess
 import sys
 
+from codata_oracle import verify as verify_codata
+
 ROOT = Path(__file__).resolve().parent.parent
 
 ORACLE_PREC = 80  # >= 60 digits working precision for independent reference
@@ -356,6 +358,8 @@ def main() -> None:
     bridge = Bridge()
     checks = 0
     try:
+        verify_codata(bridge)
+
         # 1. 34-digit decimal arithmetic & rounding
         with localcontext() as ctx:
             ctx.prec = DEC34_PREC

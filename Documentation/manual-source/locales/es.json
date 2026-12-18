@@ -441,6 +441,7 @@
     "methods": "La tabla reúne los datos y el resultado solicitado en cada modo. El cálculo de días incluye el 29 de febrero. En el ejemplo del bono, la liquidación coincide con el pago del cupón y el tipo del cupón coincide con el rendimiento. El precio negativo representa el pago del comprador."
   },
   "database": {
+    "precision": "Los símbolos distinguen mayúsculas y minúsculas. Usa G para la constante de gravitación y gₙ para la gravedad estándar. Una definición exacta puede tener un valor decimal redondeado. Solo se transfiere el número.",
     "title": "Elementos y constantes",
     "body": "Abra la base de datos desde HOME. Elija un elemento para consultar su peso atómico, configuración electrónica y serie química. Busque por símbolo, nombre o número atómico. La búsqueda por peso parte del mínimo indicado. Amplíe la tabla con +.",
     "tip": "Cada constante muestra el valor, la unidad y la incertidumbre. La estrella guarda la ficha en el cajón personal. Guarde un valor propio o restablezca el publicado. Elija A–Z o escriba una dirección de celda antes de transferir. Insertar lleva el valor a Calcular.",

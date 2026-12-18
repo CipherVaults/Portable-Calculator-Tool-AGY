@@ -441,6 +441,7 @@
     "methods": "Tablo her mod için girdileri ve istenen sonucu gösterir. Gün sayısı örneği 29 Şubat’ı içerir. Tahvil örneğinde takas günü bir kupon ödeme tarihidir ve kupon oranı getiri oranına eşittir. Fiyatın eksi olması alıcının ödeme yaptığını gösterir."
   },
   "database": {
+    "precision": "Sembollerde büyük ve küçük harf ayrımı vardır. G evrensel kütle çekim sabitini, gₙ standart yer çekimi ivmesini gösterir. Tanım kesin olsa da ondalık değer yuvarlanabilir. Yalnızca sayı aktarılır.",
     "title": "Elementler ve sabitler",
     "body": "HOME üzerinden veri tabanını açın. Bir element seçerek atom ağırlığını, elektron dizilimini ve kimyasal grubunu görün. Simge, ad veya atom numarasıyla arayın. Ağırlık araması girdiğiniz alt sınırdan başlar. Tabloyu + ile büyütün.",
     "tip": "Bir sabit seçildiğinde değeri, birimi ve belirsizliği gösterilir. Yıldızla kaydı kişisel çekmeceye ekleyin. Kendi değerinizi kaydedebilir veya yayımlanan değere dönebilirsiniz. Aktarmadan önce A–Z arasından değişken seçin ya da hücre adresi girin. Ekle komutu değeri hesap ekranına gönderir.",

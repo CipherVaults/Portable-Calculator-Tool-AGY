@@ -21,12 +21,42 @@ pub struct Constant {
     pub assurance: Assurance,
 }
 
-pub fn lookup(key: &str) -> Result<Constant, NumError> {
-    let key = if key.eq_ignore_ascii_case("speed_of_light_vacuum") {
-        "speed of light in vacuum"
+/// Precision of the archived decimal, separate from the definition and the
+/// printed NIST prefix. Ten abbreviated expressions terminate within 34 digits.
+/// scripts/codata_oracle.py derives these from SI at two working precisions.
+pub fn value_status(name: &str, uncertainty: &str, reference: &str) -> &'static str {
+    if uncertainty != "(exact)" {
+        return "measured";
+    }
+    if !reference.contains("...")
+        || matches!(
+            name,
+            "conventional value of ampere-90"
+                | "conventional value of coulomb-90"
+                | "conventional value of watt-90"
+                | "Faraday constant"
+                | "first radiation constant for spectral radiance"
+                | "inverse meter-joule relationship"
+                | "kilogram-joule relationship"
+                | "molar gas constant"
+                | "molar Planck constant"
+                | "molar volume of ideal gas (273.15 K, 100 kPa)"
+        )
+    {
+        "exact"
     } else {
-        key
-    };
+        "rounded"
+    }
+}
+
+/// Names ignore ASCII case. Physical symbols are case-sensitive in both APIs.
+pub fn matches_key(key: &str, name: &str, symbol: &str) -> bool {
+    key.eq_ignore_ascii_case(name)
+        || (symbol != "-" && key == symbol)
+        || (name == "speed of light in vacuum" && key.eq_ignore_ascii_case("speed_of_light_vacuum"))
+}
+
+pub fn lookup(key: &str) -> Result<Constant, NumError> {
     let mut matches = CONSTANTS.lines().filter_map(|line| {
         let mut fields = line.split('\t');
         let (name, value, unit, uncertainty, symbol, _category, reference) = (
@@ -38,12 +68,12 @@ pub fn lookup(key: &str) -> Result<Constant, NumError> {
             fields.next()?,
             fields.next()?,
         );
-        if !(key.eq_ignore_ascii_case(name) || symbol != "-" && key == symbol) {
+        if !matches_key(key, name, symbol) {
             return None;
         }
         let definition_exact = uncertainty == "(exact)";
         let domain = "Archived CODATA 2022 constants in their stated units.";
-        let assurance = if definition_exact && !reference.contains("...") {
+        let assurance = if value_status(name, uncertainty, reference) == "exact" {
             Assurance::exact("catalog_lookup", domain)
         } else {
             let mut metadata = Assurance::decimal("catalog_lookup", domain);
@@ -98,6 +128,11 @@ mod tests {
         );
         assert_eq!(g.assurance.error_estimate, None);
         assert_eq!(g.assurance.rigorous_bound, None);
+        let gas = lookup("molar gas constant").unwrap();
+        assert_eq!(gas.value, "8.31446261815324");
+        assert!(gas.reference.contains("..."));
+        assert_eq!(gas.assurance.exactness, "exact");
+        assert!(gas.assurance.limitations.is_empty());
         let reduced = lookup("reduced Planck constant").unwrap();
         assert!(reduced.definition_exact);
         assert_eq!(reduced.assurance.exactness, "approximate");
