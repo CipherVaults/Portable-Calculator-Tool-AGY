@@ -12,6 +12,10 @@ These changes are on the development branch. For the published build and its kno
 - **Saved** below the countdown clock shows the number of saved events. Tap it to open one or start another with **+ New**. The empty list and the name field explain how to save. Saving the first event no longer inserts a picker above the mobile form.
 - Opening a saved countdown now closes the temporary list, brings the selected result into view and returns keyboard focus. The desktop side panel stays open. The list shows both times for a custom start, wraps long note titles and keeps the Open button in place while scrolling. Arabic text keeps the original order of a name such as “Signal Variation 42”.
 
+## Web app updates
+
+- Once the update is downloaded, **Try again** can finish opening the calculator or manual even if the connection drops while you close the other tabs. It briefly rechecks for a window that is still closing. If another tab stays open, the update waits and leaves its work alone.
+
 ## Manual
 
 - The Date and Percentage chapters explain how to change modes on a phone, how to choose between two similar percentage formulas and how to save and reopen countdowns. The instructions use the actual button names in all 12 languages.

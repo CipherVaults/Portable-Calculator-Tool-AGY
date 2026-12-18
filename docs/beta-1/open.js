@@ -25,12 +25,20 @@
   const open = () => location.replace(target.href);
   document.querySelector("a").href = target.href;
   if (manual) title.textContent = "Opening the manual";
-  retry.addEventListener("click", () => location.reload());
+  let retryAction;
+  retry.addEventListener("click", () => {
+    const again = retryAction;
+    retryAction = null;
+    if (again) again();
+    else location.reload();
+  });
 
   let finished = false;
+  let timeout;
   const stop = (heading, text) => {
     if (finished) return;
     finished = true;
+    clearTimeout(timeout);
     title.textContent = heading;
     detail.textContent = text;
     meter.hidden = true;
@@ -43,6 +51,7 @@
   const done = () => {
     if (finished) return;
     finished = true;
+    clearTimeout(timeout);
     open();
   };
 
@@ -55,7 +64,10 @@
     const reg = await sw.getRegistration(scope.href);
     if (!reg?.active || reg.scope !== scope.href || reg.active.scriptURL !== workerUrl) return done();
     const current = async () => {
-      const response = await fetch(new URL("index.html", scope), { cache: "no-store" });
+      // Revalidate in the HTTP cache but let the controlling worker reply.
+      // Firefox can reject a no-store fetch while offline even when the
+      // verified page is already available through that worker.
+      const response = await fetch(new URL("index.html", scope), { cache: "no-cache" });
       if (!response.ok) throw Error("Unable to check the installed calculator");
       const page = await response.text();
       // Let the normal app handle future updates and its own unsaved work.
@@ -66,12 +78,43 @@
     title.textContent = "Updating your offline copy";
     detail.textContent = "Keep this tab open while PCT downloads and checks the calculator and its illustrated manual. Your saved work stays on this device.";
     let requested;
-    sw.addEventListener("message", event => {
-      if (requested && event.source === requested && event.data === "pcalc-other-tabs") otherTabs();
-    });
-    sw.addEventListener("controllerchange", async () => {
+    const verify = async () => {
       if (finished || sw.controller?.scriptURL !== workerUrl) return;
       try { if (await current()) done(); else failed(); } catch { failed(); }
+    };
+    sw.addEventListener("controllerchange", verify);
+
+    // The entry page itself is outside the offline bundle. Once the new
+    // worker is installed, a reload here could strand an offline user.
+    let remaining = 0;
+    const ask = worker => {
+      if (finished || worker !== requested) return;
+      if (sw.controller === worker) return verify();
+      if (reg.waiting !== worker || worker.state !== "installed") return failed();
+      try { worker.postMessage("pcalc-activate-saved"); } catch { failed(); }
+    };
+    sw.addEventListener("message", event => {
+      const worker = requested;
+      if (finished || !worker || event.source !== worker || event.data !== "pcalc-other-tabs") return;
+      // A just-closed window can still appear in clients.matchAll. Only
+      // retry after an explicit click. Every request goes through the same
+      // worker check, including the last one if another tab stays open.
+      if (remaining > 0) {
+        remaining--;
+        setTimeout(() => ask(worker), 500);
+        return;
+      }
+      retryAction = () => {
+        finished = false;
+        actions.hidden = true;
+        meter.hidden = false;
+        title.textContent = "Checking for other PCT tabs";
+        detail.textContent = "Your update is downloaded. Keep this tab open while it finishes.";
+        timeout = setTimeout(failed, 180000);
+        remaining = 3;
+        ask(worker);
+      };
+      otherTabs();
     });
     const activate = () => {
       const next = reg.waiting;
@@ -79,7 +122,7 @@
       requested = next;
       // This entry page contains no editable work. The waiting worker
       // independently refuses activation if another in-scope window exists.
-      next.postMessage("pcalc-activate-saved");
+      ask(next);
     };
     const watch = () => {
       const installing = reg.installing;
@@ -100,6 +143,6 @@
       }
     }
   }
-  setTimeout(failed, 180000);
+  timeout = setTimeout(failed, 180000);
   launch().catch(failed);
 })();

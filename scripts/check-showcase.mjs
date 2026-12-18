@@ -31,8 +31,9 @@ async function checkUpgrade(browser, dir, route) {
   } });
   const context = await browser.newContext({ viewport: { width:390, height:844 } });
   const errors = [];
+  let page;
   try {
-    const page = await context.newPage();
+    page = await context.newPage();
     page.setDefaultTimeout(30000);
     page.on("pageerror", e => errors.push(e.message));
     await page.goto(site.url);
@@ -57,8 +58,39 @@ async function checkUpgrade(browser, dir, route) {
       await page.locator("#actions:visible").waitFor();
       assert.match(await page.locator("h1").innerText(), /Close the other/);
       assert.match(await inUse.locator("#appFooter").innerText(), /v2\.3\.0/);
-      await inUse.close();
-      await page.getByRole("button", { name:"Try again" }).click();
+      const retry = page.getByRole("button", { name: "Try again" });
+      if (route === "offline-retry") {
+        await inUse.evaluate(() => {
+          const draft = document.createElement("input");
+          draft.id = "testDraft";
+          document.body.append(draft);
+        });
+        await inUse.locator("#testDraft").fill("unsaved");
+        await page.evaluate(() => {
+          window.blocked = 0;
+          navigator.serviceWorker.addEventListener("message", event => {
+            if (event.data === "pcalc-other-tabs") window.blocked++;
+          });
+        });
+        // The offline bundle is complete but does not contain this launcher.
+        // Keep the other tab open through a whole retry. It must stay usable.
+        await context.setOffline(true);
+        await retry.click();
+        await page.waitForFunction(() => window.blocked > 0);
+        await page.locator("#actions:visible").waitFor();
+        assert.match(await page.locator("h1").innerText(), /Close the other/);
+        assert.equal(await inUse.locator("#testDraft").inputValue(), "unsaved");
+        assert.match(await inUse.locator("#appFooter").innerText(), /v2\.3\.0/);
+        // Close during the next retry, only after a real refusal. No sleep
+        // or timing guess about when the worker still sees this client.
+        await page.evaluate(() => { window.blocked = 0; });
+        await retry.click();
+        await page.waitForFunction(() => window.blocked > 0);
+        await inUse.close();
+      } else {
+        await inUse.close();
+        await retry.click();
+      }
       await page.locator('html[data-engine-ready="true"]').waitFor({ state:"attached" });
       assert.match(await page.locator("#appFooter").textContent(), /v3\.0\.0-beta\.1/);
       assert.equal(new URL(page.url()).searchParams.get("view"), "standard");
@@ -74,6 +106,21 @@ async function checkUpgrade(browser, dir, route) {
     await page.locator('html[data-engine-ready="true"]').waitFor({ state: "attached" });
     assert.match(await page.locator("#appFooter").textContent(), /v3\.0\.0-beta\.1/);
     assert.deepEqual(errors, []);
+  } catch (error) {
+    const status = await page?.evaluate(async () => {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      return {
+        path: location.pathname,
+        title: document.querySelector("h1")?.textContent,
+        ready: document.documentElement.dataset.engineReady,
+        online: navigator.onLine,
+        worker: navigator.serviceWorker?.controller?.state,
+        waiting: reg?.waiting?.state,
+        installing: reg?.installing?.state,
+      };
+    }).catch(() => null);
+    console.error("Offline upgrade check failed", { route, status, errors });
+    throw error;
   } finally {
     await context.close();
     await site.close();
@@ -181,8 +228,8 @@ try {
     await page.locator('[data-active-tool="' + tool + '"]').waitFor({ state: "attached" });
   }
   assert.deepEqual(errors, []);
-  for (const route of ["manual", "app"]) await checkUpgrade(browser, dir, route);
-  console.log("Old offline routes upgraded via demo and main, with a second tab and offline reopen");
+  for (const route of ["manual", "app", "offline-retry"]) await checkUpgrade(browser, dir, route);
+  console.log("Old offline routes upgraded via demo and main, with a second tab, offline retry and offline reopen");
   console.log("Showcase verified — 4 viewport sizes, 3 finishes, 6 panels, 6 workspaces, 8 chapters and 8 downloads");
 } finally {
   await browser?.close();
